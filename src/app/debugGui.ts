@@ -243,7 +243,7 @@ export const DEFAULT_GLOBAL_RESOLUTION = 1024;
 export const TIME_RATES = [0, 1, 4, 16, 64, 256] as const;
 
 export class DebugGui {
-  readonly gui = new GUI({ title: 'Wanderglobe' });
+  readonly gui = new GUI({ title: 'Debug' });
   readonly status: DebugGuiStatus = {
     generation: 'idle',
     altitudeKm: 0,

@@ -7,6 +7,7 @@
  * URL: ?seed=, ?gres=512|1024|2048, ?mode=map|walk|fly, ?lat=&lon= (degrees), ?tod= (hours),
  * ?weather=<preset>, ?dev (the debug panel and `window.wanderglobe`).
  */
+import '../style.css';
 import './app.css';
 import { Vector2, WebGPURenderer } from 'three/webgpu';
 import {
@@ -252,6 +253,7 @@ async function main(): Promise<void> {
   const radPerPixel = () => (globe.camera.fov * DEG) / Math.max(1, window.innerHeight);
   let picked: Vec3d | null = null;
 
+  const narrowWindow = () => window.matchMedia('(max-width: 640px)').matches;
   const setMode = (mode: AppMode) => {
     const was = viewParams.mode;
     if (mode === was) return;
@@ -271,6 +273,8 @@ async function main(): Promise<void> {
       map.inputEnabled = true;
       start.visible = true;
       help.hidden = true;
+      // On a narrow window the start screen sits under the debug panel's title bar.
+      if (dev && narrowWindow()) gui.gui.close();
     } else {
       if (was === 'map') {
         globe.resetAtmosphere();
@@ -1049,6 +1053,11 @@ async function main(): Promise<void> {
     },
   );
   if (!dev) gui.gui.hide();
+  else {
+    // The start screen keeps clear of the debug panel (app.css, .wg-debug).
+    document.body.classList.add('wg-debug');
+    if (viewParams.mode === 'map' && narrowWindow()) gui.gui.close();
+  }
   const overlay = new FrameTimeOverlay();
   runComputeSmokeTest(renderer)
     .then((ok) => (gui.status.compute = ok ? 'ok' : 'WRONG RESULT'))

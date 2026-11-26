@@ -88,6 +88,23 @@
   gap: 8px;
 }
 
+/*
+ * With the debug panel (lil-gui: fixed at the top right, 245px wide, 15px from the edge),
+ * the start screen stands to its left; on a narrow window, under its collapsed title bar.
+ */
+.wg-debug .wg-start {
+  right: calc(16px + 245px + 15px);
+  width: min(30rem, calc(100vw - 292px));
+}
+
+@media (max-width: 640px) {
+  .wg-debug .wg-start {
+    top: 48px;
+    right: 16px;
+    width: calc(100vw - 32px);
+  }
+}
+
 .wg-row {
   display: flex;
   gap: 8px;
