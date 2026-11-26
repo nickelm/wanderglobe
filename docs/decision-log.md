@@ -4,7 +4,7 @@ Every decision that cannot be derived from the code, with its date, rationale an
 
 Status words: **holds**, **superseded**, **open**. Ids are `D-nnn` and never reused.
 
-The entries dated 2026-11-26 were written on the day the design document arrived. D-001 to D-025 record what the code base already embodied, taken from the former `CLAUDE.md` rules and the extraction notes (`docs/archive/extraction-notes.md`); D-026 to D-041 record the decisions of `docs/design.md` by section; D-042 to D-051 are the conflicts between the code and the design, of which D-042 to D-047 were decided the same day and D-048 to D-051 stay open; D-052 to D-064 record Niklas's answers to the first proposals.
+The entries dated 2026-11-26 were written on the day the design document arrived. D-001 to D-025 record what the code base already embodied, taken from the former `CLAUDE.md` rules and the extraction notes (`docs/archive/extraction-notes.md`); D-026 to D-041 record the decisions of `docs/design.md` by section; D-042 to D-051 are the conflicts between the code and the design, of which D-042 to D-047 were decided the same day and D-048 to D-051 stay open; D-052 to D-064 record Niklas's answers to the first proposals; from D-065 on, entries come from the work packages.
 
 ## Decisions that hold from the globe
 
@@ -278,3 +278,11 @@ Mob families per biome and god aspect with a level range per zone; encounter tem
 ### D-064 · 2026-11-26 · holds · Landmarks chosen from what exists, scored by visibility
 
 The landmark placer chooses among the world's wonders and prominent features, scoring candidates by how much of the zone sees them through the line-of-sight helpers; built landmarks come later through the graph and the edit system (D-045). P-015.
+
+## From the work packages
+
+Questions that came up while building a package, recorded open with what the code does meanwhile.
+
+### D-065 · 2026-11-26 · open · Is the game headless?
+
+**Question.** WP-1.3 says the game drives the renderer and the renderer never imports the game's rules. It does not say whether `src/game/` may import `src/render/`. The lint rules (`eslint.config.js`) follow the package as written: `render` never imports `game`; `game` may import `render`, `history` in full and, of `world`, only `world/graph/` and `world/edits/`; it never imports the app pages or `lil-gui`. Two further choices the rules make today: `Math.random` is banned in all of `game`, combat included, not only in the director; and `history` has no public face yet, so `game` may import any of its modules. **Recommendation.** Keep the game headless: forbid `game` → `render` and the graphics packages, and let the app read the game's state and drive the renderer, so the director, combat and quests run in Node tests and in workers. Keep the ban on `Math.random` across the game, so that a fight replays from its seed and a save restores exactly. Narrow `game` → `history` to `src/history/index.ts` once the history record exists (phase 3). Both edits are one line each in `eslint.config.js` and `tests/layering.test.ts`; no code depends on either today.

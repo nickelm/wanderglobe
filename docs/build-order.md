@@ -8,21 +8,25 @@ Package ids are `WP-<phase>.<n>`. Decisions are `D-nnn` in `docs/decision-log.md
 
 Clean up the extracted globe; establish the repository structure, seeds, saving and loading, and the documentation process.
 
-### WP-1.1 Documentation process — in review
+### WP-1.1 Documentation process — done
 
 Apply the design document across the repository's documentation. Rewrite `CLAUDE.md` as the working guide and `README.md` as the public description; create `TODO.md`, this file, `docs/decision-log.md` and `docs/proposals/`; archive the extraction notes and the superseded guides under `docs/archive/`; add status notes to `docs/world-design.md` and `docs/visual-style.md`.
 
 **Done when:** the files exist and agree with each other; `tests/scrub.test.ts` passes on every Markdown file; `docs/design.md` is committed; the summary of code-versus-design conflicts is in the decision log as open entries.
 
+Commit `0bc2389`; signed off 2026-11-26, when Niklas asked for the next package.
+
 ### WP-1.2 Vocabulary and provenance — done
 
 Commit `270b6cc`: the scrub test stores its terms base64-encoded and covers the earlier project's vocabulary and the terms of modern weapons; the provenance notes were rewritten; the last vehicle-only effects went. WP-1.1 moves the notes to `docs/archive/`.
 
-### WP-1.3 Repository structure for the game
+### WP-1.3 Repository structure for the game — in review
 
 Add the folders the design needs and the rules that keep them apart: `src/history/` (the history simulation) and `src/game/` (the director, characters, combat, quests), empty but for an `index.ts` and a header comment each. Extend the layering rules in `eslint.config.js`: `core` and `world` never import `history` or `game`; `history` reads `world` through `src/world/graph/` and the height function; `game` reads `world` and `history` the same way; `render` never imports `game`'s rules (the game drives the renderer, not the reverse). Rename "demo" to "shell" in the comments of `src/app/` where the app is meant. Update the directory maps in `CLAUDE.md` and `README.md`.
 
 **Done when:** `npm run lint` enforces the new edges (a deliberate violation fails), `npm run check` is green, the maps are current.
+
+Built 2026-11-26: the two folders, the rules in `eslint.config.js` (the world-through-the-graph edge is a regular expression, since gitignore-style negation cannot re-include `world/graph/` inside an excluded `world/`), `tests/layering.test.ts` with one deliberate violation per edge, the maps in `CLAUDE.md` and `README.md`. Whether the game may import the renderer is open (D-065).
 
 ### WP-1.4 Seeds, saving and loading
 

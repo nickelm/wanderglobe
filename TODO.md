@@ -6,9 +6,9 @@ The live list. Detail lives in `docs/build-order.md` (packages) and `docs/decisi
 
 | Package | Title                             | Status         | Notes                                                                                                        |
 | ------- | --------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------ |
-| WP-1.1  | Documentation process             | in review      | This pass: CLAUDE.md, README.md, build order, decision log, proposals, archive. `docs/design.md` to commit.  |
+| WP-1.1  | Documentation process             | done           | Commit `0bc2389`; signed off 2026-11-26.                                                                     |
 | WP-1.2  | Vocabulary and provenance         | done           | Commit `270b6cc` (scrub test extended and encoded, provenance notes rewritten); notes archived in WP-1.1.    |
-| WP-1.3  | Repository structure for the game | open           | `src/history/`, `src/game/`, layering rules in `eslint.config.js`. Code; starts after WP-1.1 sign-off.       |
+| WP-1.3  | Repository structure for the game | in review      | `src/history/`, `src/game/`, layering rules and `tests/layering.test.ts`; D-065 open.                        |
 | WP-1.4  | Seeds, saving and loading         | open           | Profiles hold worlds, worlds hold characters (D-047); a save record beside the world cache; start screen.    |
 | WP-1.5  | Generation timing baseline        | open           | Report `StageTiming`; record the numbers in `docs/world-design.md`; set the budget for history and director. |
 | WP-1.6  | Planet size                       | decided, to do | D-042: radius 500 km, landforms keep their size; `PLANET_RADIUS`, the scale section, `GENERATOR_VERSION`.    |
@@ -25,6 +25,7 @@ Open entries in `docs/decision-log.md`, each with what the code does today and a
 - [ ] **D-049 UI typeface and panels**: keep the monospaced or pixel face of the style guide for the game, or choose one for a fantasy RPG.
 - [ ] **D-050 Controls**: mouse-capture look (today) or click-drag look as in the reference games, before the character work of phase 2.
 - [ ] **D-051 Deployment**: keep deploying on every push to `main`, or deploy from a release branch under the sign-off process.
+- [ ] **D-065 Headless game**: may `src/game/` import the renderer (allowed today, as WP-1.3 is written), or does the app drive it?
 - [ ] **P-002** the shape of the difficulty curve (cap 100 is set, D-052); **P-005** binding versus defeating an aspect.
 
 Decided on 2026-11-26: D-042 planet size, D-043 no modern-era content, D-044 zones, D-045 director nudges, D-046 history owns cultures and names, D-047 save model, and the proposal answers D-052 to D-064.
@@ -39,7 +40,6 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 - [ ] No browser smoke test drives the shell; `tools/browser/launch.mjs` and `page.mjs` are the pieces it would be built from.
 - [ ] The atmosphere above 20 km was never tuned; the free camera renders from orbit anyway.
 - [ ] The "city" target `tools/render.preview.ts` picks on seed 1983 stands on a steep valley side; another seed or `TARGET=town` shows planned streets.
-- [ ] `docs/design.md` is untracked until the WP-1.1 commit.
 
 ## Next: Phase 2, Walkable World
 

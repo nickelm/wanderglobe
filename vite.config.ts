@@ -61,7 +61,7 @@ export default defineConfig(({ command, isPreview }) => ({
   build: {
     // WebGPU-only project: every supported browser handles modern syntax and top-level await.
     target: 'esnext',
-    // Three pages: the demo, the model viewer and the effects sandbox.
+    // Three pages: the shell, the model viewer and the effects sandbox.
     rollupOptions: {
       input: {
         main: join(import.meta.dirname, 'index.html'),

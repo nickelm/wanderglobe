@@ -11,6 +11,23 @@ const RENDER_APP = {
   group: [...layer('render'), ...layer('app'), ...layer('sandbox'), ...layer('viewer')],
   message: 'World and core code must not depend on render or the app.',
 };
+const PAGES = [...layer('app'), ...layer('sandbox'), ...layer('viewer')];
+const ABOVE_WORLD = {
+  group: [...layer('history'), ...layer('game')],
+  message: 'Core and world sit below the history simulation and the game and must not import them.',
+};
+/**
+ * The history simulation and the game read the world through the world graph and the one
+ * height function only (CLAUDE.md, rules 9 and 12): any import of a world module but
+ * world/graph and world/edits. A regular expression, because gitignore-style negation cannot
+ * re-include a folder inside an excluded one; the renderer's own world folder is not the world
+ * layer.
+ */
+const WORLD_THROUGH_GRAPH = {
+  regex: '^(?!.*(^|/)render/world(/|$))(.*/)?world(/(?!(graph|edits)(/|$)).*)?$',
+  message:
+    'Read the world through src/world/graph/ and the height function in src/world/edits/; add a missing fact to the graph builder.',
+};
 const GRAPHICS_PACKAGES = [
   { name: 'three/webgpu', message: 'Headless layers must not depend on the renderer.' },
   { name: 'three/tsl', message: 'Headless layers must not depend on shader code.' },
@@ -58,6 +75,7 @@ export default tseslint.config(
               group: [...layer('world'), ...layer('workers')],
               message: 'src/core is the leaf layer and must not import world or workers.',
             },
+            ABOVE_WORLD,
           ],
         },
       ],
@@ -72,7 +90,7 @@ export default tseslint.config(
         'error',
         {
           paths: [{ name: 'lil-gui', message: 'Debug UI belongs in src/app.' }],
-          patterns: [RENDER_APP],
+          patterns: [RENDER_APP, ABOVE_WORLD],
         },
       ],
       'no-restricted-properties': NO_MATH_RANDOM,
@@ -93,6 +111,7 @@ export default tseslint.config(
               message:
                 'The settlement generator reads the world graph, rivers, canopy and biomes only.',
             },
+            ABOVE_WORLD,
           ],
         },
       ],
@@ -107,6 +126,48 @@ export default tseslint.config(
     },
   },
   {
+    // The history simulation: a deterministic, headless stage between the world and the game.
+    files: ['src/history/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: GRAPHICS_PACKAGES,
+          patterns: [
+            RENDER_APP,
+            WORLD_THROUGH_GRAPH,
+            {
+              group: [...layer('workers'), ...layer('game')],
+              message:
+                'The history simulation is a stage the workers run; the game reads it, not the reverse.',
+            },
+          ],
+        },
+      ],
+      'no-restricted-properties': NO_MATH_RANDOM,
+    },
+  },
+  {
+    // The game: the director (a deterministic stage), characters, combat and quests.
+    files: ['src/game/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [{ name: 'lil-gui', message: 'Debug UI belongs in src/app.' }],
+          patterns: [
+            WORLD_THROUGH_GRAPH,
+            {
+              group: PAGES,
+              message: 'The game must not depend on the app pages; the app wires it up.',
+            },
+          ],
+        },
+      ],
+      'no-restricted-properties': NO_MATH_RANDOM,
+    },
+  },
+  {
     files: ['src/render/**'],
     rules: {
       'no-restricted-imports': [
@@ -114,8 +175,13 @@ export default tseslint.config(
         {
           patterns: [
             {
-              group: [...layer('app'), ...layer('sandbox'), ...layer('viewer')],
+              group: PAGES,
               message: 'The renderer must not depend on the app pages.',
+            },
+            {
+              group: layer('game'),
+              message:
+                "The renderer must not import the game's rules; the game drives the renderer.",
             },
           ],
         },

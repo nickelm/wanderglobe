@@ -1,5 +1,5 @@
 /**
- * The demo: WebGPU checks, the renderer, the world and map scenes, the start screen
+ * The shell: WebGPU checks, the renderer, the world and map scenes, the start screen
  * (seed, Generate, progress), the world built or loaded from the browser's cache, the
  * world map to pick a spot, a walker on the ground with a chase camera, a free camera
  * from standing height to orbit, and a debug panel for time of day, weather and the look.

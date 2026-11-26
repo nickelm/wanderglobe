@@ -43,6 +43,8 @@ URL parameters: `?seed=`, `?mode=map|walk|fly`, `?lat=&lon=` (degrees), `?tod=` 
 ```
 src/core/     units, float64 vectors, coordinates, the cube-sphere grid, seeded RNG, names, the calendar
 src/world/    the generation pipeline, the world graph, settlements, road alignment, terrain edits, weather, the world store
+src/history/  the history simulation (phase 3; empty for now)
+src/game/     the director, characters, combat and quests (phases 4–9; empty for now)
 src/render/   the world view, the map, the model builder, the weather feed
 src/app/      the shell: start screen, walker, debug panel, audio
 src/data/     model specs (JSON)
