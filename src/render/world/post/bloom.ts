@@ -1,7 +1,7 @@
 /**
  * Bloom for the world view (visual-style Part I, _Post-Processing_:
- * "thresholded so only the sun, emissive lights, afterburners, and bright sky
- * glints bloom"). It runs every frame, so it is built from few, small passes:
+ * "thresholded so only the sun, emissive lights and bright sky glints
+ * bloom"). It runs every frame, so it is built from few, small passes:
  *
  * 1. **Prefilter** to a quarter of the resolution (1/16 of the pixels): 16
  *    bilinear taps in a tent over an 8 × 8 pixel window, each thresholded on

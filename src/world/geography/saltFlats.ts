@@ -9,7 +9,7 @@ import type { Point, SaltFlatSite } from '../graph/graph';
 import type { FeatureBuilder } from './builder';
 import type { GeographyInput } from './context';
 
-/** Shortest straight run (m) of a playa that can take an airstrip. */
+/** Shortest straight run (m) of a playa that counts as a salt flat. */
 export const SALT_FLAT_MIN_RUN = 4_000;
 
 export function extractSaltFlats(

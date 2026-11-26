@@ -2,7 +2,7 @@
  * Units. Wanderglobe uses SI throughout: meters, seconds, radians, kilograms.
  *
  * Convert at the boundary (UI input, data tables) using the constants below,
- * e.g. `cruiseSpeed = 480 * KNOT`, `ceiling = 50_000 * FOOT`, `lat = 52 * DEG`.
+ * e.g. `shipSpeed = 8 * KNOT`, `range = 3 * KM`, `lat = 52 * DEG`.
  * Never store values in non-SI units.
  *
  * The aliases are documentation only; they do not brand the number type.

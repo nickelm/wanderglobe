@@ -6,8 +6,8 @@
  *
  * - **Where:** it starts over a station's spot (observerStations.ts) at the
  *   station's eye height, then flies: W/S (and the stick) move along the view
- *   direction, so looking down while moving forward descends; A/D strafe
- *   level; R/F (and the height slider) climb and sink straight up and down.
+ *   direction, so looking down while moving forward descends; A/D step
+ *   sideways, level; R/F (and the height slider) climb and sink straight up and down.
  *   It keeps its altitude above sea level rather than following the ground,
  *   never closer than 2 m to the ground under the eye (`groundAt`, checked
  *   after each move) nor more than 20 km above it, the world view's

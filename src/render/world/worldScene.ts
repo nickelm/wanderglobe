@@ -162,8 +162,7 @@ export class WorldScene {
    */
   precipitation: Precipitation | null = null;
   /**
-   * Smoke, fire, explosions, contrails and vortices: the
-   * owners of sources (the app, the city layer) track emitters and send effect events to
+   * Smoke, fire and explosions: the owners of sources (the app, the city layer) track emitters and send effect events to
    * it; the scene steps and draws it each frame.
    */
   readonly effects: EffectsSystem;
@@ -253,7 +252,7 @@ export class WorldScene {
       this.clouds.group,
       this.actors,
     );
-    // Smoke, fire, explosions and ribbons: one system for every source.
+    // Smoke, fire and explosions: one system for every source.
     this.effects = new EffectsSystem(this.lighting, options.radius, this.flashLights);
     this.effects.groundAt = (d) =>
       this.useTiles && this.terrainReady ? this.terrain.displayHeightAt(d) : 0;
@@ -464,13 +463,6 @@ export class WorldScene {
     // World object placement: float64 subtraction first, then write float32.
     placePlanetCentered(this.globe.group, o.eye);
     this.beforeDraw?.(o.eye);
-    // The air contrails and vortices form in: the surface temperature under the camera and
-    // the cloud cover for humidity.
-    if (this.weatherView?.ready) {
-      const r = this.weatherView.report(this.scratch.copy(o.eye).normalize(), this.gameTime);
-      this.effects.air.temperature = r.temperature;
-      this.effects.air.humidity = Math.min(1, r.cloudCover * 0.8 + (r.precipitation > 0 ? 0.2 : 0));
-    }
     // After the owners have moved their sources and fired their events this frame.
     const w = this.weatherState.wind.value;
     this.effects.update(this.renderer, {
@@ -504,15 +496,12 @@ export class WorldScene {
         fovY: (this.camera.fov * Math.PI) / 180,
         aspect: this.camera.aspect,
       };
-      this.forest.setDownwash(this.groundCover.currentDownwash, o.eye, effectDt);
       this.forest.update(o.eye, aboveGround, cull);
       this.groundCover.update(o.eye, aboveGround, cull, {
         view: this.weatherView,
         gameTime: this.gameTime,
         dt: effectDt,
       });
-      // A downwash's ring on water.
-      this.terrain.water.setDownwash(this.groundCover.currentDownwash, o.eye);
       this.structures.setInk(
         this.structures.inkWidth,
         (this.camera.fov * Math.PI) / 180 / this.viewportHeight,

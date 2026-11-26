@@ -55,7 +55,7 @@ src/render/world/   the world view: worldScene.ts; camera/ (observer, chase, sta
                clouds/ (volumetrics, the weather texture), forest/, ground/, props/, city/ (planned settlements),
                infra/ (roads, railways, bridges, structures, lights), lighting/ (sun, sky, terrain shadows), weather/
                (weather state, precipitation, lightning), post/ (the pipeline: volumetrics, bloom, grade, grain),
-               effects/ (toon smoke, fire, blasts, ribbons)
+               effects/ (toon smoke, fire, bursts)
 src/render/map/     the world map: mapScene.ts, mapCamera.ts, mapRelief.ts, zoom bands, biome fill, hillshade, patterns,
                glyphs, labels/ (SDF atlas, styles, band tables, placement), infra/ (roads, railways, yards, city glyphs,
                urban fill), overlays/ (the generic line and mark layer)
@@ -74,7 +74,7 @@ tools/         offline previews, output in tools/out/ (gitignored); browser/ lau
 
 Lint enforces the ones marked ⚙ (`eslint.config.js`).
 
-1. **SI units everywhere.** Meters, seconds, radians, kilograms. Convert at the boundary with `src/core/units.ts` (`480 * KNOT`, `52 * DEG`). Never store non-SI values.
+1. **SI units everywhere.** Meters, seconds, radians, kilograms. Convert at the boundary with `src/core/units.ts` (`3 * KM`, `52 * DEG`). Never store non-SI values.
 2. **World time** is a float64 count of seconds since the world's epoch (`WorldTime`); the calendar maps it onto days and seasons.
 3. **World coordinates** are planet-centered Cartesian, float64, in meters. +Y through the north pole, +Z through latitude 0 / longitude 0, +X through 90° E. Use `src/core/coords.ts`. Cube faces are 0..5 = +X, −X, +Y, −Y, +Z, −Z with the equi-angular warp; the order is fixed because baked maps depend on it.
 4. **Camera-relative rendering.** The three.js camera stays at the origin. Every object's GPU position is `worldPos − cameraEye`, subtracted in float64 before it is written into float32 (`placeCameraRelative`, `placePlanetCentered` in `src/render/common/cameraRelative.ts`). Never put planet-scale coordinates into an `Object3D`.

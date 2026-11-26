@@ -453,8 +453,6 @@ export interface Stream {
   jitter: number;
   /** Share of the source's velocity it keeps. */
   inherit: number;
-  /** Radial speed (m/s) out across the ground (downwash). */
-  radial?: number;
   /** Chance (0..1) that a due puff is shed: flicker. */
   chance?: number;
 }
@@ -467,7 +465,6 @@ export const PRESET_IDS = [
   'burning-building',
   'chimney',
   'cooling-tower',
-  'dust-wash',
   'waterfall-mist',
   'signal-smoke',
   'campfire',
@@ -565,24 +562,6 @@ export const EMITTERS: Readonly<Partial<Record<PresetId, EmitterPreset>>> = {
     duration: null,
     prewarm: true,
     range: 25_000,
-  },
-  'dust-wash': {
-    id: 'dust-wash',
-    label: 'Dust wash (a downwash over the ground)',
-    streams: [
-      stream({
-        look: 'dust',
-        rate: 40,
-        size: [0.12, 0.22],
-        up: 0.6,
-        spread: 1,
-        jitter: 0.3,
-        radial: 12,
-      }),
-    ],
-    duration: null,
-    prewarm: false,
-    range: 3_000,
   },
   'waterfall-mist': {
     id: 'waterfall-mist',

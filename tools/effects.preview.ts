@@ -3,7 +3,7 @@
  * writes PNGs, and times the stress scene.
  *
  *   npx vitest run --config vitest.tools.config.ts tools/effects.preview.ts
- *   env: SHOTS (all: airburst,impact,depot,trails,chimneys,downwash,campfire,night,stress),
+ *   env: SHOTS (all: airburst,impact,depot,chimneys,campfire,night,stress),
  *        W × H (960 × 540), POST=0, OUT (tools/out/effects),
  *        PERF=n (frames timed in the stress scene, 20), FPS (steps per second, 30)
  *
@@ -60,7 +60,6 @@ const SHOTS: Record<string, Shot> = {
     },
     at: [3],
   },
-  trails: { view: 'trails', setup: (s) => s.trail(), at: [30] },
   chimneys: {
     view: 'works',
     setup: (s) => {
@@ -69,7 +68,6 @@ const SHOTS: Record<string, Shot> = {
     },
     at: [2],
   },
-  downwash: { view: 'pad', setup: (s) => s.hover(30), at: [4] },
   campfire: {
     view: 'range',
     setup: (s) => {
@@ -131,7 +129,7 @@ it('renders the effects sandbox', async () => {
     const file = join(out, `effects-${name}.png`);
     writeFileSync(file, sheet(frames, width, height));
     console.log(
-      `${name}: ${frames.length} frame(s), ${s.live} puffs, ${s.emitters} emitters, ${s.ribbons} ribbon points → ${file}`,
+      `${name}: ${frames.length} frame(s), ${s.live} puffs, ${s.emitters} emitters → ${file}`,
     );
   }
   sandbox.dispose();

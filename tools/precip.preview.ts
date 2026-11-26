@@ -1,7 +1,7 @@
 /**
  * Rain, snow, dust and lightning on a scene that costs almost nothing to draw
  * (src/render/world/weather/precipitation.ts, lightning.ts): a ground plane, a
- * dark hangar and a box the size of a fighter 25 m ahead, under a plain sky.
+ * dark barn and a box the size of a hay cart 25 m ahead, under a plain sky.
  * For judging the particles' look and for timing them on their own;
  * `tools/render.preview.ts` (`WEATHER=`, `RAIN=`, `LIGHTNING=`) shows them in
  * the real scene.
@@ -164,14 +164,14 @@ it('renders precipitation on a plain scene', async () => {
   const ground = new Mesh(new PlaneGeometry(40_000, 40_000), flat(0.16, 0.2, 0.1));
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -2;
-  const apron = new Mesh(new PlaneGeometry(60, 400), flat(0.2, 0.2, 0.21));
-  apron.rotation.x = -Math.PI / 2;
-  apron.position.set(0, -1.98, -200);
-  const hangar = new Mesh(new BoxGeometry(40, 12, 30), flat(0.05, 0.06, 0.07));
-  hangar.position.set(-45, 4, -90);
+  const track = new Mesh(new PlaneGeometry(60, 400), flat(0.2, 0.2, 0.21));
+  track.rotation.x = -Math.PI / 2;
+  track.position.set(0, -1.98, -200);
+  const barn = new Mesh(new BoxGeometry(40, 12, 30), flat(0.05, 0.06, 0.07));
+  barn.position.set(-45, 4, -90);
   const cart = new Mesh(new BoxGeometry(10, 3, 15), flat(0.09, 0.1, 0.12));
   cart.position.set(4, 0, -25);
-  scene.add(ground, apron, hangar, cart);
+  scene.add(ground, track, barn, cart);
   // NEAR (m) sets the near plane: the free camera's is a tenth of its height above the ground.
   const camera = new PerspectiveCamera(
     45,

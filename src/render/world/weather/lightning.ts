@@ -140,7 +140,7 @@ const BOLT_HALO = 6;
 /**
  * Share of the air's extinction that dims a bolt. A channel is some ten thousand times as
  * bright as the display's range holds, so it shows through rain at more than twice the
- * distance at which a hangar is lost in it.
+ * distance at which a barn is lost in it.
  */
 const BOLT_PENETRATION = 0.35;
 /** How far the channel's top is inside the cloud, above its base (m). */

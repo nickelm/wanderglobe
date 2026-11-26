@@ -143,27 +143,8 @@ const STIFFNESS: Partial<Record<CoverKind, number>> = {
 /** Tip lean (fraction of the plant's height) per m/s of wind across it, and its most. */
 const LEAN_PER_SPEED = 0.05;
 const MAX_LEAN = 0.85;
-/** The wash's lean per m/s against the wind's. */
-const WASH_GAIN = 1.8;
 /** Length (m) of the waves a wind drives across a meadow. */
 const WIND_WAVE = 9;
-/** Spacing of the downwash's travelling rings, in rotor radii, and their least spacing (m). */
-const WASH_RING = 0.8;
-
-/**
- * A rotor's downwash at the ground: where it meets the ground,
- * the outwash speed there (m/s) and the rotor's radius (m).
- */
-export interface GroundDownwash {
-  /** Planet-centered point where the disc's axis meets the ground (m). */
-  center: Readonly<Vec3d>;
-  /** Outwash speed near one rotor radius out (m/s). */
-  speed: number;
-  /** Rotor radius (m). */
-  radius: number;
-  /** The source's speed over the ground (m/s), if known. */
-  groundSpeed?: number;
-}
 
 /** What the layer needs from the air each frame. */
 export interface CoverAir {
@@ -559,7 +540,7 @@ export class GroundCoverLayer {
   private seed = 0;
   private dirty = true;
   private readonly anchor = new Vec3d();
-  /** The air over the ring (relative to the anchor) and the rotor's wash, as uniforms. */
+  /** The air over the ring (relative to the anchor), as uniforms. */
   private readonly air = {
     time: uniform(0),
     at: uniform(new Vector3()),
@@ -567,13 +548,7 @@ export class GroundCoverLayer {
     dNorth: uniform(new Vector3()),
     east: uniform(new Vector3(1, 0, 0)),
     north: uniform(new Vector3(0, 0, 1)),
-    washCenter: uniform(new Vector3(0, -1e7, 0)),
-    washSpeed: uniform(0),
-    washRadius: uniform(1),
   };
-  private downwash: GroundDownwash | null = null;
-  /** The wind at the ground under the eye this frame (world, m/s): for the rotor's dust. */
-  readonly groundWind = new Vec3d();
   private readonly wscratch = [new Vec3d(), new Vec3d(), new Vec3d(), new Vec3d(), new Vec3d()];
   private readonly center = new Vec3d();
   private filledAt: Vec3d | null = null;
@@ -643,29 +618,10 @@ export class GroundCoverLayer {
       const k = clamp(range.sub(dist).div(max(range.mul(0.3), 1)), 0, 1);
       const s = params.x.mul(k.mul(k).mul(k.mul(-2).add(3))).mul(float(1).sub(buried));
       // Wind: the weather's air at the ground, a linear field over the
-      // ring, across the ground, plus the rotor's outwash in travelling rings.
+      // ring, across the ground.
       const wind = air.at
         .add(air.dEast.mul(dot(foot, air.east)))
         .add(air.dNorth.mul(dot(foot, air.north)));
-      const offset = foot.sub(air.washCenter);
-      const across = offset.sub(up.mul(dot(offset, up)));
-      const r = length(across);
-      const R = max(air.washRadius, 0.5);
-      const outward = across.div(max(r, 0.01));
-      const ring = max(R.mul(WASH_RING), 1.5);
-      const pulse = sin(
-        r
-          .sub(air.time.mul(air.washSpeed.mul(0.5).add(2)))
-          .div(ring)
-          .mul(2 * Math.PI),
-      )
-        .mul(0.35)
-        .add(0.65);
-      const reach = smoothstep(0, R.mul(0.5), r)
-        .mul(min(float(1), R.mul(1.6).div(max(r, 0.01))))
-        // The wall jet spreads and slows; past about eight rotor radii it is gone.
-        .mul(smoothstep(R.mul(10), R.mul(6), r));
-      const wash = outward.mul(air.washSpeed.mul(reach).mul(pulse));
       const breeze = wind.sub(up.mul(dot(wind, up)));
       const breezeSpeed = length(breeze);
       // Gusts roll over a meadow as waves along the wind.
@@ -677,9 +633,7 @@ export class GroundCoverLayer {
       )
         .mul(0.25)
         .add(0.75);
-      // The rotor's wash lays the grass down harder than a wind of its speed: it blows down
-      // onto the plants as well as across them.
-      const flow = breeze.mul(waves).add(wash.mul(WASH_GAIN));
+      const flow = breeze.mul(waves);
       const speed = length(flow);
       const along = flow.div(max(speed, 1e-3));
       const lean = min(speed.mul(LEAN_PER_SPEED), MAX_LEAN).mul(stiffness);
@@ -763,16 +717,6 @@ export class GroundCoverLayer {
   }
 
   /** Builds and draws the cover around `eye`. Call once per frame after the terrain. */
-  /** A rotor's downwash this frame, or null. */
-  setDownwash(d: GroundDownwash | null): void {
-    this.downwash = d;
-  }
-
-  /** The downwash set for this frame, or null. */
-  get currentDownwash(): GroundDownwash | null {
-    return this.downwash;
-  }
-
   update(
     eye: Readonly<Vec3d>,
     heightAboveGround: number,
@@ -899,7 +843,7 @@ export class GroundCoverLayer {
   /**
    * The air's uniforms for this frame: the weather's wind and gusts at the ground
    * under the eye and 50 m east, west, north and south of it (a linear field over the
-   * ring), and the downwash, all relative to the anchor.
+   * ring), relative to the anchor.
    */
   private updateAir(eye: Readonly<Vec3d>, aboveGround: number, R: number, a?: CoverAir): void {
     const u = this.air;
@@ -921,7 +865,6 @@ export class GroundCoverLayer {
       return airVelocity(a?.view ?? null, p, R, a?.gameTime ?? 0, 0.5, out);
     };
     const w0 = at(0, 0, this.wscratch[4]!);
-    this.groundWind.copy(w0);
     u.at.value.set(w0.x, w0.y, w0.z);
     const STEP = 50;
     const e1 = at(STEP, 0, new Vec3d());
@@ -945,18 +888,6 @@ export class GroundCoverLayer {
     const de = ox * east.x + oy * east.y + oz * east.z;
     const dn = ox * north.x + oy * north.y + oz * north.z;
     u.at.value.addScaledVector(u.dEast.value, de).addScaledVector(u.dNorth.value, dn);
-    const d = this.downwash;
-    if (d && d.speed > 0) {
-      u.washCenter.value.set(
-        d.center.x - this.anchor.x,
-        d.center.y - this.anchor.y,
-        d.center.z - this.anchor.z,
-      );
-      u.washSpeed.value = d.speed;
-      u.washRadius.value = d.radius;
-    } else {
-      u.washSpeed.value = 0;
-    }
   }
 
   /** Copies the items within range and in view into the meshes, relative to an anchor at the eye. */

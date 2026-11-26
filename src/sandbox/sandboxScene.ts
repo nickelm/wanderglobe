@@ -1,8 +1,7 @@
 /**
  * The effects sandbox's scene: a patch of the planet with the real sky and light, a few
  * props to cut into (chimneys, a cooling tower, a fuel depot, a low wall), the effects
- * system, and scripted actors that exercise the presets: blasts, fires, a trail pass high
- * up, a hovering craft's dust wash.
+ * system, and scripted actors that exercise the presets: blasts and fires.
  *
  * No DOM: the sandbox page (`effects.html`, `main.ts`) drives it with buttons, and
  * `tools/effects.preview.ts` renders it headless for screenshots and timings.
@@ -42,7 +41,6 @@ import { EffectsSystem } from '../render/world/effects/effectsSystem';
 import { FlashLights } from '../render/world/effects/flashLights';
 import { BLAST_PRESETS, EMITTERS } from '../render/world/effects/presets';
 import type { PresetId } from '../render/world/effects/presets';
-import { contrailForms } from '../render/world/effects/ribbons';
 import { seededRandom } from '../render/world/effects/emitters';
 import { PlanetLighting } from '../render/world/lighting/planetLighting';
 import { SimPipeline } from '../render/world/post/simPipeline';
@@ -67,7 +65,6 @@ export const SITES = {
   depot: [-600, 900],
   yard: [-300, -400],
   falls: [-1400, 200],
-  pad: [250, -250],
 } as const;
 
 /** Camera stations: where it stands (east, north, height above ground) and what it looks at. */
@@ -81,8 +78,6 @@ export const VIEWS: Record<
   depot: { eye: [-1500, -900, 180], at: [-600, 900, 150] },
   far: { eye: [-12_000, -15_800, 400], at: [0, 0, 300], fov: 20 },
   sky: { eye: [0, -3000, 300], at: [0, 2000, 4000] },
-  trails: { eye: [4000, -4500, 300], at: [-2000, -4500, 10_000], fov: 60 },
-  pad: { eye: [180, -330, 12], at: [250, -250, 4] },
 };
 
 interface Actor {
@@ -106,9 +101,6 @@ export class EffectsSandbox {
   readonly eye = new Vec3d();
   /** Wind (world, m/s). */
   readonly wind = new Vec3d();
-  /** Surface temperature (°C) and humidity 0..1, for the trails. */
-  temperature = 15;
-  humidity = 0.5;
   private readonly up: Vec3d;
   private readonly east: Vec3d;
   private readonly north: Vec3d;
@@ -247,9 +239,6 @@ export class EffectsSandbox {
   spawn(id: PresetId): void {
     const r = this.rand;
     switch (id) {
-      case 'dust-wash':
-        this.hover();
-        return;
       case 'campfire':
         this.effects.spawnPreset('campfire', this.site('range', 0.3), `campfire:${this.key++}`);
         return;
@@ -316,51 +305,9 @@ export class EffectsSandbox {
     this.effects.explode(at, EXPLOSION_SIZES[size], kind);
   }
 
-  /** Something hovering over the pad (a flying mount, say), its wash raising dust for `seconds`. */
-  hover(seconds = 30, look: 'dust' | 'snow-dust' | 'spray' = 'dust'): void {
-    let age = 0;
-    const effects = this.effects;
-    const ground = this.site('pad', 0);
-    const tint: [number, number, number] = look === 'dust' ? [0.62, 0.5, 0.36] : [1, 1, 1];
-    this.actors.push({
-      step: (dt) => {
-        age += dt;
-        effects.track('wash', 'dust-wash', { pos: ground, scale: 7, strength: 1, tint, look });
-        return age < seconds;
-      },
-    });
-  }
-
-  /** A fast flier at 10 km leaving trails (if the air is cold enough). */
-  trail(seconds = 60): void {
-    let age = 0;
-    const effects = this.effects;
-    const alt = 10_000;
-    const key = `ct${this.key++}`;
-    this.actors.push({
-      step: (dt, t) => {
-        age += dt;
-        const n = -8000 + age * 230;
-        for (const side of [-1, 1]) {
-          const p = this.local(-2000 + side * 3, n, alt);
-          effects.ribbons.trail(
-            `${key}:${side}`,
-            'contrail',
-            p,
-            contrailForms(alt, this.temperature),
-            effects.time,
-            this.humidity,
-          );
-        }
-        void t;
-        return age < seconds;
-      },
-    });
-  }
-
   /**
-   * The stress scene: 20 blasts of every size and kind, 30 burning columns and 12 trails
-   * across the sky at once (the budget check).
+   * The stress scene: 20 blasts of every size and kind and 30 burning columns at once
+   * (the budget check).
    */
   stress(): void {
     const r = this.rand;
@@ -370,7 +317,6 @@ export class EffectsSandbox {
       const at = this.local(-3000 + 6000 * r(), -1500 + 4500 * r(), 0);
       this.effects.spawnPreset(i % 3 === 0 ? 'fuel-fire' : 'burning-building', at, `stress:${i}`);
     }
-    for (let i = 0; i < 12; i++) this.trail(60);
   }
 
   /** Everything off: actors, emitters, columns, puffs. */
@@ -487,7 +433,6 @@ export class EffectsSandbox {
     const brick = lit(0.32, 0.16, 0.1);
     const concrete = lit(0.42, 0.41, 0.38);
     const steel = lit(0.5, 0.5, 0.48);
-    const olive = lit(0.18, 0.2, 0.12);
     const place = (
       geo: BufferGeometry,
       mat: MeshBasicNodeMaterial,
@@ -525,9 +470,6 @@ export class EffectsSandbox {
       place(new BoxGeometry(40, 12, 30), concrete, yd[0] + i * 55, yd[1], 6);
     // A low wall on the range for puffs to cut into.
     place(new BoxGeometry(120, 6, 2), concrete, 0, 60, 3);
-    // The pad's hovering stand-in.
-    const hp = SITES.pad;
-    place(new BoxGeometry(2.4, 2.4, 12), olive, hp[0], hp[1], 12);
   }
 
   dispose(): void {

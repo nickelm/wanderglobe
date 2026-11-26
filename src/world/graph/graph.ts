@@ -283,7 +283,7 @@ export const FeatureKind = {
   Forest: 14,
   Wetland: 15,
   River: 16,
-  /** A playa of a closed basin: also a natural airstrip site. */
+  /** A playa of a closed basin: a long, flat, open run of salt. */
   SaltFlat: 17,
   /** A natural wonder candidate; its `measure` is the `WonderKind`. */
   Wonder: 18,

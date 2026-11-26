@@ -1,7 +1,7 @@
 /**
  * The stylized effects' CPU side: life curves, the puff
  * model's forces, the pool's slots and governor, emitters' counts, spacing and distance
- * detail, explosion recipes, ribbons' conditions and the effect event queue.
+ * detail, explosion recipes and the effect event queue.
  */
 import { describe, expect, it } from 'vitest';
 import { Vec3d } from '../src/core/vec3d';
@@ -26,7 +26,6 @@ import {
   lookMotion,
   PRESET_IDS,
 } from '../src/render/world/effects/presets';
-import { contrailAltitude, contrailForms, vortexForms } from '../src/render/world/effects/ribbons';
 import { EffectQueue } from '../src/world/effects/events';
 import type { EffectEvent } from '../src/world/effects/events';
 
@@ -260,7 +259,7 @@ describe('emitters', () => {
 
 describe('presets and explosions', () => {
   it('covers every source once', () => {
-    expect(PRESET_IDS.length).toBe(11);
+    expect(PRESET_IDS.length).toBe(10);
     for (const id of PRESET_IDS) expect(EMITTERS[id] ?? BLAST_PRESETS[id], id).toBeTruthy();
     for (const e of Object.values(EMITTERS))
       for (const s of e!.streams) expect(LOOK_IDS).toContain(s.look);
@@ -281,25 +280,6 @@ describe('presets and explosions', () => {
     expect(looks(air)).toContain('burst-smoke');
     expect(explosionRecipe('water', 40).bursts.map((b) => b.look)).toContain('spray');
     expect(explosionRecipe('fuel', 300).fire).toBe('fuel-fire');
-  });
-});
-
-describe('ribbons', () => {
-  it('forms contrails only above the contrail altitude', () => {
-    const alt = contrailAltitude(15);
-    expect(alt).toBeGreaterThan(8000);
-    expect(alt).toBeLessThan(9000);
-    expect(contrailForms(alt - 100, 15)).toBe(false);
-    expect(contrailForms(alt + 100, 15)).toBe(true);
-    // Colder days bring it down.
-    expect(contrailAltitude(-20)).toBeLessThan(alt);
-  });
-
-  it('forms vortices only above a load factor, lower in humid air', () => {
-    expect(vortexForms(2, 1)).toBe(false);
-    expect(vortexForms(4, 1)).toBe(true);
-    expect(vortexForms(4, 0)).toBe(false);
-    expect(vortexForms(6.5, 0)).toBe(true);
   });
 });
 

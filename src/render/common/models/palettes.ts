@@ -90,9 +90,6 @@ export const MODEL_COLORS: Record<string, string> = {
 
 /** Emissive colors (visual-style, Light and Emissives). */
 export const EMISSIVE_COLORS: Record<string, string> = {
-  'signal-red': '#FF3B30',
-  'signal-green': '#34C759',
-  'signal-white': '#FFFFFF',
   beacon: '#FF3B30',
   lamp: '#FFD27A',
   flood: '#FFD27A',

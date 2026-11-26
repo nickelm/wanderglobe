@@ -47,7 +47,7 @@ Controls:
 
 URL parameters: `?seed=`, `?gres=512|1024|2048` (the global grid), `?mode=map|walk|fly`, `?lat=&lon=` (degrees; with a mode other than map the walk starts there once the terrain exists), `?tod=` (local hour), `?weather=clear|fair|overcast|drizzle|rain|storm|snow|blizzard|fog|duststorm|live`, `?align=0` (skip the road alignment), `?dev` (the debug panel: world parameters, the clock and its rate, the map's look, lighting, the atmosphere, GPU self-tests, and `window.wanderglobe` for scripts).
 
-Two more pages: `viewer.html` turns any model spec on a turntable (with a silhouette mode), and `effects.html` is the effects sandbox: toon smoke, fire, blasts, chimneys, a campfire, a dust wash and trails, with a stress scene.
+Two more pages: `viewer.html` turns any model spec on a turntable (with a silhouette mode), and `effects.html` is the effects sandbox: toon smoke, fire, blasts, chimneys and a campfire, with a stress scene.
 
 ## Layout
 

@@ -5,14 +5,13 @@
  * - **Puffs** live in a pool of `POOL_CAPACITY` on the GPU (`puffCompute.ts`), stepped by a
  *   compute pass each frame and drawn in one call as sphere impostors (`puffMaterial.ts`).
  * - **Emitters** (`emitters.ts`) shed them: fixed sources (chimneys, columns) and moving
- *   ones (a torch carried, a wash over the ground), by key. A moving source's owner calls
+ *   ones (a torch carried), by key. A moving source's owner calls
  *   `track` each frame; one not tracked for `STALE` seconds stops.
  * - **Explosions** are bursts of puffs (flash, fireball, smoke), debris, a scorch and a
  *   shockwave ring (`debris.ts`) and a flash light (`flashLights.ts`), by `explosionRecipe`.
  * - **Events** (`world/effects/events.ts`) come in through `handle`; long-lived columns come
  *   in whole through `setColumns`, from a game layer's own states, so a burning building
  *   smokes again when the camera comes back.
- * - **Ribbons** (`ribbons.ts`) draw thin trails: a comet's, a fast flier's, a spell's.
  *
  * Effects are cosmetic: nothing here reaches a game's state. Puffs are stored relative to a
  * floating anchor near the camera, and everything is placed camera-relative.
@@ -33,7 +32,6 @@ import { PuffBuffers } from './puffCompute';
 import { puffMaterial } from './puffMaterial';
 import { BLAST_PRESETS, EMITTERS, explosionRecipe, LOOK_INDEX, LOOKS } from './presets';
 import type { Burst, PresetId } from './presets';
-import { Ribbons } from './ribbons';
 
 /** Seconds after its last `track` that a moving source stops. */
 export const STALE = 0.5;
@@ -67,7 +65,6 @@ export interface EffectsStats {
   debris: number;
   marks: number;
   lights: number;
-  ribbons: number;
   /** Compute dispatches this frame. */
   dispatches: number;
   /** Live puffs dropped because the pool was full, since the start. */
@@ -89,7 +86,6 @@ export class EffectsSystem implements EffectSink {
   readonly buffers: PuffBuffers;
   readonly lights: FlashLights;
   readonly debris: Debris;
-  readonly ribbons: Ribbons;
   readonly stats: EffectsStats = {
     live: 0,
     spawned: 0,
@@ -99,17 +95,11 @@ export class EffectsSystem implements EffectSink {
     debris: 0,
     marks: 0,
     lights: 0,
-    ribbons: 0,
     dispatches: 0,
     overwritten: 0,
     rateScale: 1,
   };
   enabled = true;
-  /**
-   * The air for contrails and vortices: the surface temperature (°C) under the camera and a
-   * humidity 0..1 (the weather's cloud cover); the scene sets it from the weather.
-   */
-  readonly air = { temperature: 15, humidity: 0.4 };
   /** Ground height (m above the radius) along a unit direction, or null if unknown. */
   groundAt: (dir: Readonly<Vec3d>) => number | null = () => 0;
   private readonly geometry = new InstancedBufferGeometry();
@@ -157,7 +147,6 @@ export class EffectsSystem implements EffectSink {
     this.mesh.frustumCulled = false;
     this.group.add(this.mesh);
     this.debris = new Debris(this.group, lighting);
-    this.ribbons = new Ribbons(this.group, lighting);
   }
 
   /** The distance from the planet's center of the ground under a world point. */
@@ -484,7 +473,6 @@ export class EffectsSystem implements EffectSink {
     this.lights.update(f.eye, now);
     const pixel = f.pixelAngle ?? 0.0012;
     this.minAngle.value = pixel * 0.9;
-    this.ribbons.update(now, f.eye, pixel);
     this.geometry.instanceCount = this.pool.highWater;
     this.mesh.visible = this.enabled && this.pool.highWater > 0;
     const s = this.stats;
@@ -496,7 +484,6 @@ export class EffectsSystem implements EffectSink {
     s.debris = this.debris.chunks.length;
     s.marks = this.debris.marks.length;
     s.lights = this.lights.count;
-    s.ribbons = this.ribbons.points;
     s.dispatches = this.buffers.dispatches;
     s.overwritten = this.pool.overwritten;
     s.rateScale = rateScale;
@@ -520,7 +507,6 @@ export class EffectsSystem implements EffectSink {
     this.pending.length = 0;
     this.debris.clear();
     this.lights.clear();
-    this.ribbons.clear();
   }
 
   dispose(): void {
@@ -528,6 +514,5 @@ export class EffectsSystem implements EffectSink {
     this.geometry.dispose();
     (this.mesh.material as { dispose(): void }).dispose();
     this.debris.dispose();
-    this.ribbons.dispose();
   }
 }

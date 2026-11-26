@@ -296,7 +296,7 @@ async function start(): Promise<void> {
         state.lights &&
         !state.silhouette &&
         (k === 'beacon' ? blink : true) &&
-        (k === 'afterburner' || night || k.startsWith('nav') || k === 'beacon');
+        (night || k === 'beacon');
     }
     renderer.render(scene, camera);
   });

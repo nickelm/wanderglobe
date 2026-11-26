@@ -1,6 +1,6 @@
 /**
- * The effects system inside the app's WorldScene on Dawn: its puffs, debris,
- * marks and ribbons compile and draw with the scene's full lighting (cloud and terrain
+ * The effects system inside the app's WorldScene on Dawn: its puffs, debris
+ * and marks compile and draw with the scene's full lighting (cloud and terrain
  * shadow hooks, the flash lights on every surface) without GPU errors, and a cut clears them.
  */
 import { describe, expect, it } from 'vitest';
@@ -14,7 +14,7 @@ import { headlessRenderer } from './renderer';
 const gpu = await testGpu();
 
 describe.skipIf(!gpu)('effects in the WorldScene', () => {
-  it('draws explosions, columns, trails and ribbons without GPU errors', async () => {
+  it('draws explosions, columns and trails without GPU errors', async () => {
     const head = await headlessRenderer(gpu!.device, 256, 128);
     const R = DEFAULT_PLANET_PARAMS.radius;
     const scene = new WorldScene(head.renderer, {
@@ -41,7 +41,6 @@ describe.skipIf(!gpu)('effects in the WorldScene', () => {
       for (let i = 0; i < 6; i++) {
         const p = new Vec3d(i * 50, R + 1000, 0);
         fx.track('m', 'signal-smoke', { pos: p, vel: new Vec3d(600, 0, 0) });
-        fx.ribbons.trail('c', 'contrail', p, true, fx.time);
         scene.render(1 / 30);
         await gpu!.finish();
       }
@@ -49,7 +48,6 @@ describe.skipIf(!gpu)('effects in the WorldScene', () => {
     expect(fx.stats.live).toBeGreaterThan(20);
     expect(fx.stats.debris).toBeGreaterThan(0);
     expect(fx.stats.marks).toBeGreaterThan(0);
-    expect(fx.stats.ribbons).toBeGreaterThan(0);
     // A cut: the puffs go, the columns (state) stay.
     scene.resetAtmosphere();
     scene.render(1 / 30);

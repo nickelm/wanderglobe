@@ -61,8 +61,6 @@ async function start(): Promise<void> {
     windFrom: 270,
     sunElevation: 35,
     sunAzimuth: 220,
-    temperature: 15,
-    humidity: 0.5,
     kind: 'ground' as ExplosionKind,
     effects: true,
   };
@@ -88,23 +86,13 @@ async function start(): Promise<void> {
   for (const size of Object.keys(EXPLOSION_SIZES) as ExplosionSize[]) {
     blasts.add({ [size]: () => sandbox.explosion(size, state.kind) }, size);
   }
-  const actors = gui.addFolder('Actors');
-  actors.add({ 'trail pass': () => sandbox.trail() }, 'trail pass');
-  actors.add({ 'hover (dust)': () => sandbox.hover(30, 'dust') }, 'hover (dust)');
-  actors.add({ 'hover (snow)': () => sandbox.hover(30, 'snow-dust') }, 'hover (snow)');
-  actors.add({ 'hover (spray)': () => sandbox.hover(30, 'spray') }, 'hover (spray)');
-  const air = gui.addFolder('Wind, sun and air');
+  const air = gui.addFolder('Wind and sun');
   const wind = () => sandbox.setWind(state.windSpeed, state.windFrom);
   const sun = () => sandbox.setSun(state.sunElevation, state.sunAzimuth);
   air.add(state, 'windSpeed', 0, 30, 0.5).name('wind (m/s)').onChange(wind);
   air.add(state, 'windFrom', 0, 360, 5).name('wind from (°)').onChange(wind);
   air.add(state, 'sunElevation', -20, 90, 1).name('sun elevation (°)').onChange(sun);
   air.add(state, 'sunAzimuth', 0, 360, 5).name('sun azimuth (°)').onChange(sun);
-  air
-    .add(state, 'temperature', -40, 40, 1)
-    .name('surface (°C)')
-    .onChange((v: number) => (sandbox.temperature = v));
-  air.add(state, 'humidity', 0, 1, 0.05).onChange((v: number) => (sandbox.humidity = v));
   gui.add({ 'stress test': () => sandbox.stress() }, 'stress test');
   gui.add({ measure: () => measure() }, 'measure').name('measure (?gputime)');
   gui.add({ reset: () => sandbox.reset() }, 'reset');
@@ -203,7 +191,7 @@ async function start(): Promise<void> {
       xs.length ? [...xs].sort((a, b) => a - b)[xs.length >> 1]! : NaN;
     statsEl.textContent =
       `${fps.toFixed(0)} fps   puffs ${s.live} (drawn ${s.drawn})   spawned ${s.spawned}/frame\n` +
-      `emitters ${s.emitters}   columns ${s.columns}   debris ${s.debris}   marks ${s.marks}   lights ${s.lights}   ribbon points ${s.ribbons}\n` +
+      `emitters ${s.emitters}   columns ${s.columns}   debris ${s.debris}   marks ${s.marks}   lights ${s.lights}\n` +
       `governor ${s.rateScale.toFixed(2)}   overwritten ${s.overwritten}` +
       (query.has('gputime')
         ? `\nGPU compute ${timing.compute.toFixed(3)} ms   render ${timing.render.toFixed(2)} ms` +

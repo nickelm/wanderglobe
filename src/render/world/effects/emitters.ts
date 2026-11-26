@@ -51,13 +51,13 @@ export interface EmitterSource {
   vel?: Readonly<Vec3d>;
   /** Which way it points (unit, world); its motion's direction if unset. */
   dir?: Readonly<Vec3d>;
-  /** Multiplies the looks' colors (downwash dust takes the ground's color). */
+  /** Multiplies the looks' colors (dust takes the ground's color). */
   tint?: readonly [number, number, number];
-  /** Scales sizes, speeds and spacing (a rotor's radius, a fire's size). */
+  /** Scales sizes, speeds and spacing (a fire's size). */
   scale?: number;
-  /** Scales rates (a wash's strength, a fire's intensity), 0..1 or more. */
+  /** Scales rates (a fire's intensity), 0..1 or more. */
   strength?: number;
-  /** Look to use in place of each stream's first look (downwash: dust, snow or spray). */
+  /** Look to use in place of each stream's first look (dust, snow or spray). */
   look?: (typeof LOOKS)[number]['id'];
   /** Distance from the planet's center of the ground below (m). */
   floor: number;
@@ -176,17 +176,6 @@ export class Emitter {
       .addScaled(up, s.up * scale)
       .add(spread);
     if (src.vel) vel.addScaled(src.vel, s.inherit);
-    if (s.radial) {
-      // Out across the ground in any direction (a rotor's wall jet).
-      const t = new Vec3d(0, 1, 0).cross(up);
-      if (t.length() < 1e-6) t.set(1, 0, 0);
-      t.normalize();
-      const b = up.clone().cross(t);
-      const a = r() * 2 * Math.PI;
-      const sp = s.radial * Math.sqrt(scale) * (0.6 + 0.6 * r());
-      vel.addScaled(t, Math.cos(a) * sp).addScaled(b, Math.sin(a) * sp);
-      pos.addScaled(t, Math.cos(a) * scale * 0.6).addScaled(b, Math.sin(a) * scale * 0.6);
-    }
     if (s.jitter > 0) {
       const j = new Vec3d(r() - 0.5, r() - 0.5, r() - 0.5).scale(2 * s.jitter * scale);
       pos.add(j);

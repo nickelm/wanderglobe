@@ -2,8 +2,8 @@
  * On-screen controls for the observer camera on touch screens:
  * what the keyboard does on a desktop.
  *
- * - **Flight stick** (bottom left): push to fly; up flies along the view
- *   (looking down while pushing descends), sideways strafes level. Speed grows
+ * - **Move stick** (bottom left): push to move; up moves along the view
+ *   (looking down while pushing descends), sideways steps level. Speed grows
  *   with the push, as W/A/S/D at full deflection; a small dead zone keeps a
  *   resting thumb still.
  * - **Height slider** (bottom right): push up to climb and down to sink
