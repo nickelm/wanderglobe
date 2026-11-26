@@ -1,0 +1,1213 @@
+/**
+ * The demo: WebGPU checks, the renderer, the world and map scenes, the start screen
+ * (seed, Generate, progress), the world built or loaded from the browser's cache, the
+ * world map to pick a spot, a walker on the ground with a chase camera, a free camera
+ * from standing height to orbit, and a debug panel for time of day, weather and the look.
+ *
+ * URL: ?seed=, ?gres=512|1024|2048, ?mode=map|walk|fly, ?lat=&lon= (degrees), ?tod= (hours),
+ * ?weather=<preset>, ?dev (the debug panel and `window.wanderglobe`).
+ */
+import './app.css';
+import { Vector2, WebGPURenderer } from 'three/webgpu';
+import {
+  daysPerYear,
+  defaultEpoch,
+  formatLocalDate,
+  localDayOfYear,
+  localSolarTime,
+  seasonPhase,
+  sunDirection,
+  withLocalTime,
+} from '../core/calendar';
+import type { WorldCalendar, OrbitParams } from '../core/calendar';
+import { latLonToDirection } from '../core/coords';
+import { CubeGrid } from '../core/cubeGrid';
+import { tileKeyString } from '../core/tiles';
+import { DEG, HOUR, KM } from '../core/units';
+import type { WorldTime } from '../core/units';
+import { Vec3d } from '../core/vec3d';
+import { makeZoneShift } from '../render/common/zoneLook';
+import { recordsOf } from '../render/world/city/cityLayer';
+import { WorldScene } from '../render/world/worldScene';
+import { WorldMapScene } from '../render/map/mapScene';
+import { INFRA_LAYERS } from '../render/map/infra/infraModel';
+import { buildFontAtlas } from '../render/map/labels/fontAtlas';
+import { fetchLabelFonts } from '../render/map/labels/fonts';
+import { InfraScene } from '../render/world/infra/infraScene';
+import { roadStations, wonderStations } from '../render/world/camera/observerStations';
+import type { ObserverStation } from '../render/world/camera/observerStations';
+import { sitedWonders, tileWonders, wonderWet } from '../render/common/terrain/tileWonders';
+import { VIEW_MODES } from '../render/common/globeMesh';
+import type { ViewMode } from '../render/common/globeMesh';
+import { runComputeSmokeTest } from '../render/common/computeSmokeTest';
+import { QualityGovernor } from '../render/common/qualityGovernor';
+import { RenderScaleController } from '../render/common/renderScale';
+import {
+  describeAdapter,
+  isOnWebGpuBackend,
+  probeWebGpu,
+  requestRendererDevice,
+  rendererDevice,
+  showFatalError,
+  showSoftwareAdapterNotice,
+  showWebGpuRequired,
+  softwareAdapterNotice,
+} from '../render/common/webgpuSupport';
+import type { TileViewMode } from '../render/common/terrain/tileMesh';
+import { DEFAULT_LOD } from '../render/common/terrain/quadtree';
+import { DEFAULT_TILE_MEMORY_MIB } from '../render/common/terrain/terrainBudget';
+import { WeatherFeed } from '../render/weather/weatherFeed';
+import { GpuContext } from '../world/gpu/gpuContext';
+import { TileSynthesizer } from '../world/gpu/tileSynth';
+import { GPU_SELF_TESTS, runSelfTest } from '../world/gpu/selfTests';
+import { RiverIndex } from '../world/riverIndex';
+import { buildGlobalWorld, GlobalPassCancelled, restoreGlobalWorld } from '../world/globalPipeline';
+import type { GlobalWorld } from '../world/globalPipeline';
+import { GENERATOR_VERSION, WorldStore, worldKey } from '../world/worldStore';
+import { DEFAULT_PLANET_PARAMS } from '../world/params';
+import type { PlanetParams } from '../world/params';
+import type { World } from '../world/pipeline';
+import type { GraphWorld } from '../world/worldBuild';
+import { WonderKind } from '../world/graph/graph';
+import { CITY_POPULATION } from '../world/settlements/tiers';
+import {
+  ALIGNMENT_VERSION,
+  alignmentCorridors,
+  alignmentStats,
+  matchBridges,
+} from '../world/networks/alignments';
+import type { Alignments } from '../world/networks/alignments';
+import { AlignmentCancelled, buildAlignments } from '../world/networks/build';
+import { linkTasks } from '../world/networks/tasks';
+import { taskRivers } from '../world/networks/riverCrossings';
+import { groundCover } from '../world/networks/tileHeights';
+import { globalMapSampler, HeightService, terrainEditsFor } from '../world/edits';
+import { buildWeatherClimate, meanGround } from '../world/weather/climate';
+import { WeatherGrid } from '../world/weather/grid';
+import { WEATHER_PRESETS } from '../world/weather/presets';
+import type { WeatherPreset } from '../world/weather/presets';
+import { AlignmentPool } from '../workers/alignmentPool';
+import { GenerationCancelled, WorldgenClient } from '../workers/worldgenClient';
+import { WeatherAudio } from './audio/weatherAudio';
+import {
+  applyAtmosphere,
+  GOVERNOR_STEPS,
+  governorStatus,
+  readAtmosphere,
+} from './atmosphereSettings';
+import { BuildScreen } from './buildScreen';
+import { BuildStamp } from './buildStamp';
+import { DebugGui, DEFAULT_GLOBAL_RESOLUTION, GLOBAL_RESOLUTIONS } from './debugGui';
+import type {
+  AppMode,
+  AtmosphereGuiParams,
+  LightingGuiParams,
+  MapGuiParams,
+  TimeGuiParams,
+  ViewGuiParams,
+  WorldGuiParams,
+} from './debugGui';
+import { FrameTimeOverlay } from './frameTimeOverlay';
+import { MouseCapture } from './mouseCapture';
+import { StartScreen } from './startScreen';
+import { Walker, WalkerFigure, WALKER_RIG } from './walker';
+import { weatherLine } from './weatherLine';
+
+declare global {
+  interface Window {
+    wanderglobe?: unknown;
+  }
+}
+
+/** The map camera's altitude over a spot when the map opens. */
+const MAP_ALTITUDE = 350 * KM;
+
+async function main(): Promise<void> {
+  // First, so the deployed version shows even if WebGPU is missing.
+  new BuildStamp(__BUILD_COMMIT__, __BUILD_TIME__);
+  const probe = await probeWebGpu();
+  if ('problem' in probe) {
+    showWebGpuRequired(probe.problem);
+    return;
+  }
+  const query = new URLSearchParams(location.search);
+  // A software adapter cannot generate the world (the tab hangs and eats memory): the app
+  // does not start on one unasked.
+  if (softwareAdapterNotice(probe.adapter, query)) {
+    console.warn(`WebGPU software adapter: ${describeAdapter(probe.adapter)}`);
+    await showSoftwareAdapterNotice(describeAdapter(probe.adapter));
+  }
+
+  const container = document.getElementById('app')!;
+  const device = await requestRendererDevice(probe.adapter, probe.limits);
+  // Reversed depth: the observer camera needs a near plane under a meter with the horizon
+  // thousands of kilometers away.
+  const renderer = new WebGPURenderer({ antialias: true, device, reversedDepthBuffer: true });
+  renderer.setPixelRatio(window.devicePixelRatio);
+  container.appendChild(renderer.domElement);
+  await renderer.init();
+  if (!isOnWebGpuBackend(renderer)) {
+    renderer.dispose();
+    renderer.domElement.remove();
+    showWebGpuRequired('The renderer could not start a WebGPU device and fell back to WebGL 2.');
+    return;
+  }
+  // Adaptive resolution: the canvas backing store follows the frame time.
+  const renderScale = new RenderScaleController();
+  const applyRenderScale = (scale: number, now: number) => {
+    renderScale.set(scale, now);
+    renderer.setPixelRatio(window.devicePixelRatio * renderScale.scale);
+    onResize();
+  };
+
+  // ---- URL and parameters
+  const gresWanted = Number(query.get('gres'));
+  const worldParams: WorldGuiParams = {
+    seed: query.get('seed') ?? String(DEFAULT_PLANET_PARAMS.seed),
+    resolution: 256,
+    globalResolution: (GLOBAL_RESOLUTIONS as readonly number[]).includes(gresWanted)
+      ? gresWanted
+      : DEFAULT_GLOBAL_RESOLUTION,
+    plateCount: DEFAULT_PLANET_PARAMS.plateCount,
+    oceanFraction: DEFAULT_PLANET_PARAMS.oceanFraction,
+    reliefScale: DEFAULT_PLANET_PARAMS.reliefScale,
+    temperatureOffset: DEFAULT_PLANET_PARAMS.temperatureOffset,
+    moistureScale: DEFAULT_PLANET_PARAMS.moistureScale,
+    erosionStrength: DEFAULT_PLANET_PARAMS.erosionStrength,
+  };
+  const viewParams: ViewGuiParams = {
+    mode: 'map',
+    color: 'biome',
+    exaggeration: 1,
+    wireframe: false,
+    tiles: true,
+    geomorph: true,
+    sse: DEFAULT_LOD.sseThreshold,
+    tileMemory: DEFAULT_TILE_MEMORY_MIB,
+    prefetch: true,
+    trees: true,
+    groundCover: true,
+    treeRange: 0.5,
+    edgeTreeRange: 2,
+    canopyShell: true,
+    canopyRange: 12,
+    buildings: true,
+    ink: true,
+    inkWidth: 1.5,
+    nightLights: 1,
+    renderScale: 'auto',
+    targetFps: 30,
+  };
+  const urlWeather = query.get('weather') as WeatherPreset | null;
+  const weatherPreset: WeatherPreset =
+    urlWeather && WEATHER_PRESETS.includes(urlWeather) ? urlWeather : 'fair';
+  const dev = query.has('dev') || import.meta.env.DEV;
+
+  // ---- The clock
+  const orbitParams: OrbitParams = DEFAULT_PLANET_PARAMS;
+  let calendar: WorldCalendar = defaultEpoch(new Vec3d(0, 0.6, 0.8), orbitParams);
+  let gameTime: WorldTime = 0;
+  const timeParams: TimeGuiParams = { rate: 1, day: 0, hours: 0, date: '', weather: '—' };
+
+  // ---- Scenes
+  let grid = new CubeGrid(worldParams.resolution);
+  const radius = DEFAULT_PLANET_PARAMS.radius;
+  const globe = new WorldScene(renderer, { radius, grid, input: false });
+  globe.planetOrbit = orbitParams;
+  globe.calendar = calendar;
+  globe.globe.setFaceSeed(worldParams.seed);
+  globe.terrain.budgetMiB = viewParams.tileMemory;
+  const audio = new WeatherAudio();
+  audio.attach();
+  globe.lightning.onThunder = (e) => {
+    if (viewParams.mode !== 'map') audio.thunder(e);
+  };
+  const map = new WorldMapScene(renderer, { radius, grid, input: false, weather: globe.clouds });
+  map.setFaceSeed(worldParams.seed);
+  void fetchLabelFonts()
+    .then((fonts) => map.setLabelFonts(buildFontAtlas(fonts)))
+    .catch((e: unknown) => console.warn('Label fonts failed to load; the map has no names.', e));
+  const weatherGrid = new WeatherGrid();
+  const weatherFeed = new WeatherFeed(globe.weather, weatherPreset);
+  const gpu = new GpuContext(rendererDevice(renderer));
+
+  // ---- The walker, its figure and the cameras
+  const walker = new Walker(radius);
+  const figure = new WalkerFigure(globe.lighting);
+  figure.group.visible = false;
+  globe.actors.add(figure.group);
+  globe.chase.rig = WALKER_RIG;
+  globe.chase.stickyLook = true;
+  /** The one height function for the walker: the drawn surface, else the height service. */
+  let heights: HeightService | null = null;
+  walker.groundAt = (d) => {
+    const drawn = globe.terrainReady ? globe.terrain.displaySurfaceAt(d) : null;
+    if (drawn !== null) return drawn;
+    return heights
+      ? Math.max(0, heights.height(d)) * globe.terrain.exaggerationUniform.value
+      : null;
+  };
+  walker.waterAt = (d) => (globe.terrainReady ? (globe.terrain.groundAt(d)?.water ?? null) : null);
+  const capture = new MouseCapture(renderer.domElement);
+  const radPerPixel = () => (globe.camera.fov * DEG) / Math.max(1, window.innerHeight);
+  let picked: Vec3d | null = null;
+
+  const setMode = (mode: AppMode) => {
+    const was = viewParams.mode;
+    if (mode === was) return;
+    viewParams.mode = mode;
+    if (mode === 'map') {
+      // The world view's render targets are not kept while the map shows.
+      globe.pipeline?.release();
+      audio.cancelThunder();
+      capture.release();
+      figure.group.visible = false;
+      const from = was === 'fly' ? globe.observer : globe.chase;
+      map.orbit.lat = from.lat;
+      map.orbit.lon = from.lon;
+      map.orbit.heading = 0;
+      map.orbit.targetAltitude = Math.max(map.orbit.targetAltitude, MAP_ALTITUDE);
+      globe.inputEnabled = false;
+      map.inputEnabled = true;
+      start.visible = true;
+      help.hidden = true;
+    } else {
+      if (was === 'map') {
+        globe.resetAtmosphere();
+        renderScale.reset(performance.now());
+      }
+      map.inputEnabled = false;
+      start.visible = false;
+      help.hidden = false;
+      if (mode === 'walk') {
+        if (was === 'fly') {
+          // Down from the free camera: the walker drops onto the ground under it.
+          walker.setPlace(globe.observer.spot, globe.observer.heading);
+        }
+        globe.cameraMode = 'chase';
+        globe.inputEnabled = false;
+        globe.chase.resetView();
+        globe.chase.reset();
+        walker.update(0, globe.chase.target);
+        figure.group.visible = true;
+        help.innerHTML =
+          '<kbd>W A S D</kbd> walk · mouse looks (click to capture) · <kbd>Shift</kbd> run · <kbd>V</kbd> fly · <kbd>M</kbd> map';
+      } else {
+        capture.release();
+        figure.group.visible = true;
+        globe.observer.place(walker.spot, walker.heading, 0, 2);
+        globe.cameraMode = 'observer';
+        globe.inputEnabled = true;
+        help.innerHTML =
+          '<kbd>W A S D</kbd> move · <kbd>R F</kbd> climb and descend · <kbd>Q E</kbd> turn · drag to look · <kbd>Shift</kbd> faster · <kbd>V</kbd> walk · <kbd>M</kbd> map';
+      }
+    }
+    writeUrl();
+  };
+
+  const writeUrl = () => {
+    const url = new URL(location.href);
+    url.searchParams.set('seed', worldParams.seed);
+    url.searchParams.set('gres', String(worldParams.globalResolution));
+    url.searchParams.set('mode', viewParams.mode);
+    if (viewParams.mode !== 'map') {
+      url.searchParams.set('lat', (walker.place.lat / DEG).toFixed(4));
+      url.searchParams.set('lon', (walker.place.lon / DEG).toFixed(4));
+      url.searchParams.set('tod', String(start.options.timeOfDay));
+      url.searchParams.set('weather', weatherFeed.preset);
+    } else {
+      for (const k of ['lat', 'lon', 'tod']) url.searchParams.delete(k);
+    }
+    history.replaceState(null, '', url);
+  };
+
+  /** Enters the walk at `dir`: the clock set to the chosen local hour there, the weather ready. */
+  const enterWalk = (dir: Readonly<Vec3d>) => {
+    const lon = Math.atan2(dir.x, dir.z);
+    gameTime = withLocalTime(
+      2 * orbitParams.solarDay,
+      lon,
+      start.options.timeOfDay * HOUR,
+      orbitParams,
+      calendar,
+    );
+    weatherFeed.preset = start.options.weather;
+    atmosphere.weather = start.options.weather;
+    weatherFeed.finish(gameTime);
+    walker.setPlace(dir, 0);
+    setMode('walk');
+    globe.resetAtmosphere();
+  };
+
+  // ---- The start screen and the help line
+  const start = new StartScreen(
+    {
+      generate: (seed) => {
+        worldParams.seed = seed;
+        gui.refresh();
+        void regenerate();
+      },
+      walk: () => {
+        if (picked && globe.terrainReady) enterWalk(picked);
+      },
+      weatherChanged: (preset) => {
+        weatherFeed.preset = preset;
+        atmosphere.weather = preset;
+      },
+    },
+    worldParams.seed,
+  );
+  start.options.weather = weatherPreset;
+  if (query.has('tod')) start.options.timeOfDay = Number(query.get('tod'));
+  const help = document.createElement('div');
+  help.className = 'wg-panel wg-help';
+  help.hidden = true;
+  document.body.appendChild(help);
+  map.onGroundPick = (dir) => {
+    picked = dir.clone();
+    start.setSpot(
+      { lat: Math.asin(dir.y) / DEG, lon: Math.atan2(dir.x, dir.z) / DEG },
+      globe.terrainReady,
+    );
+  };
+
+  // ---- Keys and the mouse in the world view
+  const typing = (e: KeyboardEvent) => {
+    const t = e.target as HTMLElement | null;
+    return !!t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.isContentEditable);
+  };
+  const held = new Set<string>();
+  const applyWalkKeys = () => {
+    const i = walker.input;
+    i.forward = (held.has('KeyW') ? 1 : 0) - (held.has('KeyS') ? 1 : 0);
+    i.right = (held.has('KeyD') ? 1 : 0) - (held.has('KeyA') ? 1 : 0);
+    i.run = held.has('ShiftLeft') || held.has('ShiftRight');
+  };
+  window.addEventListener('keydown', (e) => {
+    if (typing(e)) return;
+    if (e.code === 'KeyV' && viewParams.mode !== 'map' && globe.terrainReady) {
+      setMode(viewParams.mode === 'walk' ? 'fly' : 'walk');
+      return;
+    }
+    if (e.code === 'KeyM' && viewParams.mode !== 'map') {
+      setMode('map');
+      return;
+    }
+    if (viewParams.mode === 'walk') {
+      held.add(e.code);
+      applyWalkKeys();
+    }
+  });
+  window.addEventListener('keyup', (e) => {
+    held.delete(e.code);
+    applyWalkKeys();
+  });
+  window.addEventListener('blur', () => {
+    held.clear();
+    applyWalkKeys();
+  });
+  renderer.domElement.addEventListener('pointerdown', (e) => {
+    if (viewParams.mode === 'walk' && e.button === 0 && !capture.captured) capture.grab();
+  });
+  renderer.domElement.addEventListener('pointermove', (e) => {
+    if (viewParams.mode !== 'walk' || !capture.captured) return;
+    const rpp = radPerPixel();
+    walker.turn(e.movementX * rpp);
+    globe.chase.look(0, e.movementY, rpp);
+  });
+  renderer.domElement.addEventListener('wheel', (e) => {
+    if (viewParams.mode !== 'walk') return;
+    e.preventDefault();
+    globe.chase.zoomBy(Math.sign(e.deltaY));
+  });
+
+  // ---- World generation
+  const worldgen = new WorldgenClient();
+  let generation = 0;
+  let globalWorld: GlobalWorld | null = null;
+  let synth: TileSynthesizer | null = null;
+  let stations: ObserverStation[] = [];
+  const store = new WorldStore();
+  const buildScreen = new BuildScreen();
+  void navigator.storage?.persist?.().catch(() => false);
+
+  const regenerate = async () => {
+    const token = ++generation;
+    const params: PlanetParams = {
+      ...DEFAULT_PLANET_PARAMS,
+      seed: worldParams.seed,
+      plateCount: worldParams.plateCount,
+      oceanFraction: worldParams.oceanFraction,
+      reliefScale: worldParams.reliefScale,
+      temperatureOffset: worldParams.temperatureOffset,
+      moistureScale: worldParams.moistureScale,
+      erosionStrength: worldParams.erosionStrength,
+    };
+    const resolution = worldParams.resolution;
+    const globalN = Math.max(worldParams.globalResolution, resolution);
+    globe.terrainReady = false;
+    heights = null;
+    picked = null;
+    start.setSpot(null, false);
+    if (viewParams.mode !== 'map') setMode('map');
+    writeUrl();
+    gui.status.generation = 'starting';
+    const t0 = performance.now();
+    const status = (stage: string, f: number, phase = -1, note = stage) => {
+      if (token !== generation) return;
+      gui.status.generation = `${stage} (${Math.round(f * 100)}%)`;
+      start.setStatus(`World ${worldParams.seed}: ${stage} (${Math.round(f * 100)}%)`);
+      if (phase >= 0) buildScreen.progress(phase, f, stage, note);
+    };
+    const showTectonic = (world: World) => {
+      if (grid.n !== resolution) {
+        grid = new CubeGrid(resolution);
+        globe.globe.setGrid(grid);
+        map.setGrid(grid);
+      }
+      globe.globe.setFaceSeed(worldParams.seed);
+      globe.globe.setWorld(world);
+      map.setFaceSeed(worldParams.seed);
+      map.setWorld(world);
+      globe.climate.setWorld(world);
+      calendar = defaultEpoch(new Vec3d(...world.info.mainContinent), orbitParams);
+      globe.calendar = calendar;
+      gameTime = 0;
+      globe.weather.fill(0);
+      globe.resetAtmosphere();
+      // The map opens over the main continent.
+      const c = world.info.mainContinent;
+      map.orbit.lat = Math.asin(Math.max(-1, Math.min(1, c[1])));
+      map.orbit.lon = Math.atan2(c[0], c[2]);
+      map.orbit.targetAltitude = MAP_ALTITUDE * 3;
+      // The weather model from the coarse climate, until the eroded ground refines it.
+      const climate = buildWeatherClimate(
+        { ...world.maps, resolution: world.info.resolution, reliefScale: world.info.reliefScale },
+        weatherGrid,
+        radius,
+      );
+      globe.weather.setGround(climate.ground.slice());
+      globe.lightning.seed = worldParams.seed;
+      weatherFeed.setWorld({
+        seed: worldParams.seed,
+        radius,
+        orbit: orbitParams,
+        calendar,
+        climate,
+      });
+    };
+    /** The river index, the sited wonders and the tile synthesizer of a global world. */
+    const terrainOf = (global: GlobalWorld, params: PlanetParams, gw: GraphWorld) => {
+      const riverIndex = new RiverIndex(global.finish.rivers, {
+        height: global.height,
+        radius: params.radius,
+        lakeDepth: global.finish.drainage.lakeDepth,
+        channels: global.finish.channels,
+      });
+      const wonders = sitedWonders(
+        gw.graph,
+        params.radius,
+        globalMapSampler(global.height, global.n),
+        wonderWet(global),
+      );
+      const tiles = new TileSynthesizer(global.grid, {
+        seed: params.seed,
+        reliefScale: params.reliefScale,
+        radius: params.radius,
+        biome: global.finish.biome,
+        lakeDepth: global.finish.drainage.lakeDepth,
+        height: global.height,
+        forest: global.finish.forest,
+        treeline: global.finish.treeline,
+        lithology: global.finish.lithology,
+        basinCell: global.finish.drainage.basinCell,
+        basinLevel: global.finish.drainage.basinLevel,
+        index: riverIndex,
+        wonders: tileWonders(wonders),
+      });
+      return { riverIndex, synth: tiles, wonders };
+    };
+    /** Every road and railway aligned over level-6 tiles by a worker pool; ?align=0 skips it. */
+    const alignNetworks = async (
+      gw: GraphWorld,
+      params: PlanetParams,
+      terrain: ReturnType<typeof terrainOf>,
+      phase: number,
+    ): Promise<Alignments | null> => {
+      if (query.get('align') === '0') {
+        buildScreen.done(phase, 'skipped (align=0): coarse roads, no corridors');
+        return null;
+      }
+      const tasks = linkTasks(gw.graph, params.radius);
+      const pool = new AlignmentPool(params.radius, params.seed);
+      try {
+        const al = await buildAlignments({
+          tasks,
+          radius: params.radius,
+          workers: pool.size,
+          synthesize: async (keys) => {
+            const byKey = new Map(
+              (await terrain.synth.generate(keys)).map((t) => [
+                tileKeyString(t.key),
+                { height: t.height, cover: groundCover(t.material) },
+              ]),
+            );
+            return keys.map((k) => byKey.get(tileKeyString(k))!);
+          },
+          rivers: (keys) => taskRivers(terrain.riverIndex, keys, params.radius),
+          run: (task, tiles, rivers) => pool.run(task, tiles, rivers),
+          onProgress: (f, done, total) =>
+            status(
+              `aligning roads and railways: ${done} of ${total} links`,
+              f,
+              phase,
+              `aligning ${total} roads and railway lines`,
+            ),
+          cancelled: () => token !== generation,
+        });
+        const m = matchBridges(al, { road: gw.graph.bridges, rail: gw.graph.railways.bridges });
+        const s = alignmentStats(al);
+        console.info(
+          `Alignment: ${s.links} links, ${s.km.toFixed(0)} km in ${(al.ms / 1000).toFixed(1)} s on ` +
+            `${pool.size} workers; ${m.crossings} river crossings, ${m.matched} of ${m.networkBridges} bridges matched`,
+        );
+        buildScreen.done(
+          phase,
+          `${s.links} links, ${s.km.toFixed(0)} km on ${pool.size} workers; ${m.crossings} bridges`,
+        );
+        return al;
+      } finally {
+        pool.dispose();
+      }
+    };
+    const showGlobal = (
+      world: World,
+      global: GlobalWorld,
+      params: PlanetParams,
+      gw: GraphWorld,
+      alignments: Alignments | null,
+      terrain: ReturnType<typeof terrainOf> = terrainOf(global, params, gw),
+    ) => {
+      const old = globalWorld;
+      const oldSynth = synth;
+      const { riverIndex } = terrain;
+      synth = terrain.synth;
+      const infra = new InfraScene(gw.graph, params.radius, alignments);
+      // The one height function: the aligned corridors over the global grid, river channels last.
+      const edits = terrainEditsFor({
+        radius: params.radius,
+        channels: riverIndex,
+        corridors: alignments ? alignmentCorridors(alignments) : [],
+      });
+      heights = new HeightService(params.radius, global.height, global.n, edits);
+      globe.terrain.setWorld({
+        synth,
+        seed: params.seed,
+        radius: params.radius,
+        reliefScale: params.reliefScale,
+        rivers: riverIndex,
+        infra,
+        edits,
+        zoneShift: global.finish.zones ? makeZoneShift(global.finish.zones, global.n) : undefined,
+      });
+      const propWonders = (kind: number) =>
+        terrain.wonders.filter((w) => w.kind === kind).map((w) => new Vec3d(...w.dir));
+      globe.props.setMaps(
+        global.finish.province && global.finish.lithology
+          ? {
+              n: global.n,
+              province: global.finish.province,
+              lithology: global.finish.lithology,
+              biome: global.finish.biome,
+              karstWonders: propWonders(WonderKind.KarstBay),
+              pillarWonders: propWonders(WonderKind.PillarForest),
+            }
+          : null,
+      );
+      globe.shadows.setHeights(global.height, global.n);
+      globe.weather.setGround(meanGround(weatherGrid, globalMapSampler(global.height, global.n)));
+      globe.setInfrastructure(infra);
+      globe.cities.setWorld({
+        graph: gw.graph,
+        radius: params.radius,
+        seed: params.seed,
+        height: global.height,
+        lake: global.finish.drainage.lakeDepth,
+        n: global.n,
+        biomeOf: (i) => world.maps.biome[gw.graph.settlements.cells[i]!] ?? 0,
+        rivers: riverIndex.segments,
+        recordOf: recordsOf(infra.sites),
+        roads: infra.roadLines,
+        rails: infra.railLines,
+      });
+      let urbanFlushed = 0;
+      globe.cities.onPlan = (i, plan) => {
+        map.relief.urban.applyPlan(i, plan, params.radius);
+        if (performance.now() - urbanFlushed > 3000) {
+          urbanFlushed = performance.now();
+          map.relief.urban.flush();
+        } else setTimeout(() => map.relief.urban.flush(), 3100);
+      };
+      globe.cities.prefetch(
+        [...gw.graph.settlements.population.keys()].filter(
+          (i) => gw.graph.settlements.population[i]! >= CITY_POPULATION,
+        ),
+      );
+      globe.bridges.setAlignments(alignments, {
+        road: gw.graph.bridges,
+        rail: gw.graph.railways.bridges,
+      });
+      globe.terrainReady = true;
+      governor.warmUp(performance.now());
+      stations = wonderStations(
+        gw.graph.features,
+        gw.graph.wonders,
+        params.radius,
+        globalMapSampler(global.height, global.n),
+        new Map(terrain.wonders.map((w) => [w.feature, w.dir])),
+      );
+      if (alignments) stations.push(...roadStations(alignments, params.radius));
+      globe.climate.setValleyFloor(global.finish.display.valleyFloor ?? null, world.maps.height);
+      map.setValleyFloor(global.finish.display.valleyFloor ?? null);
+      map.setZones(global.finish.zones?.records ?? null);
+      map.setTerrainWorld({
+        synth,
+        seed: params.seed,
+        radius: params.radius,
+        reliefScale: params.reliefScale,
+        biome: global.finish.biome,
+        biomeResolution: global.n,
+        height: global.height,
+        rivers: riverIndex,
+      });
+      if (old || oldSynth) {
+        setTimeout(() => {
+          oldSynth?.dispose();
+          old?.grid.dispose();
+        }, 3000);
+      }
+      globalWorld = global;
+      const d = global.finish.display;
+      let maxHeight = -Infinity;
+      for (const h of d.height) maxHeight = Math.max(maxHeight, h);
+      const display: World = {
+        maps: {
+          ...world.maps,
+          height: d.height,
+          biome: d.biome,
+          discharge: d.discharge,
+          lakeDepth: d.lakeDepth,
+        },
+        info: { ...world.info, maxHeight },
+      };
+      globe.globe.setWorld(display);
+      map.setWorld(display);
+      map.setGraph(gw.graph);
+      start.setSpot(
+        picked
+          ? { lat: Math.asin(picked.y) / DEG, lon: Math.atan2(picked.x, picked.z) / DEG }
+          : null,
+        true,
+      );
+      start.setStatus(`World ${worldParams.seed} is ready: click the map, then Walk here.`);
+      // A spot in the URL starts the walk at once.
+      if (pendingWalk) {
+        const p = pendingWalk;
+        pendingWalk = null;
+        enterWalk(p);
+      }
+    };
+    map.setGraph(null);
+    const key = worldKey(params, resolution, globalN);
+    buildScreen.begin(`World ${worldParams.seed}`, [
+      'Planet and its graph',
+      `Terrain at ${globalN}²: detail, erosion, rivers`,
+      'Roads and railways',
+    ]);
+    try {
+      const stored = await store.load(key).catch((err: unknown) => {
+        console.warn('World cache unavailable', err);
+        return null;
+      });
+      if (token !== generation) return;
+      if (stored?.map) {
+        buildScreen.begin(`World ${worldParams.seed}`, ['Stored world', 'Roads and railways']);
+        buildScreen.done(0, "loaded from the browser's world cache");
+        showTectonic(stored.tectonic);
+        const restored = restoreGlobalWorld(gpu, stored.global);
+        const terrain = terrainOf(restored, params, stored.map);
+        const current =
+          stored.alignments?.version === ALIGNMENT_VERSION ? stored.alignments : undefined;
+        if (current) buildScreen.done(1, 'stored with the world');
+        const alignments = current ?? (await alignNetworks(stored.map, params, terrain, 1));
+        if (token !== generation) return;
+        showGlobal(stored.tectonic, restored, params, stored.map, alignments, terrain);
+        buildScreen.finish();
+        gui.status.generation = `cached (${((performance.now() - t0) / 1000).toFixed(1)} s)`;
+        if (!current && alignments)
+          store
+            .save({ ...stored, alignments })
+            .catch((err: unknown) => console.warn('Could not cache the alignments', err));
+        return;
+      }
+      // 1. The coarse pass (the tectonic world and its graph) in the worker, shown at once.
+      const generated = await worldgen.generate(params, resolution, (stage, f) =>
+        status(stage, f, 0),
+      );
+      if (token !== generation) return;
+      const { map, ...world } = generated;
+      buildScreen.done(
+        0,
+        `${(world.info.landFraction * 100).toFixed(0)}% land, ${world.info.landmassCount} landmasses, ` +
+          `${map.graph.settlements.cells.length} settlements, ${map.graph.roads.count} roads, ` +
+          `${map.graph.railways.lines.count} railway lines`,
+      );
+      showTectonic(world);
+      console.table(map.timings.map((t) => ({ stage: t.stage, ms: Math.round(t.ms) })));
+      // 2. The global pass: GPU detail and erosion here, drainage and rivers in the worker.
+      const global = await buildGlobalWorld(gpu, params, world, {
+        n: globalN,
+        finish: (input) => worldgen.finish(input),
+        onProgress: (stage, f) => status(stage, f, 1),
+        cancelled: () => token !== generation,
+      });
+      if (token !== generation) {
+        global.grid.dispose();
+        return;
+      }
+      buildScreen.done(1, `${global.finish.rivers.count} rivers`);
+      // 3. Roads and railways aligned on the eroded world.
+      const terrain = terrainOf(global, params, map);
+      const alignments = await alignNetworks(map, params, terrain, 2);
+      if (token !== generation) {
+        global.grid.dispose();
+        return;
+      }
+      showGlobal(world, global, params, map, alignments, terrain);
+      buildScreen.finish();
+      gui.status.generation = `done in ${((performance.now() - t0) / 1000).toFixed(1)} s`;
+      // 4. Cache it, so this world loads instantly next time.
+      store
+        .save({
+          key,
+          version: GENERATOR_VERSION,
+          savedAt: Date.now(),
+          tectonic: world,
+          map,
+          global: {
+            n: global.n,
+            height: global.height,
+            uplift: global.uplift,
+            finish: global.finish,
+          },
+          alignments: alignments ?? undefined,
+        })
+        .catch((err: unknown) => console.warn('Could not cache the world', err));
+    } catch (err) {
+      if (token !== generation) return;
+      buildScreen.finish();
+      if (
+        err instanceof GenerationCancelled ||
+        err instanceof GlobalPassCancelled ||
+        err instanceof AlignmentCancelled
+      ) {
+        gui.status.generation = 'cancelled';
+        start.setStatus('Generation cancelled.');
+      } else {
+        gui.status.generation = 'error (see console)';
+        start.setStatus('Generation failed (see the console).');
+        console.error(err);
+      }
+    }
+  };
+  /** A spot from the URL, walked to as soon as the terrain exists. */
+  let pendingWalk: Vec3d | null =
+    query.has('lat') && query.has('lon') && query.get('mode') !== 'map'
+      ? latLonToDirection(Number(query.get('lat')) * DEG, Number(query.get('lon')) * DEG)
+      : null;
+
+  // ---- The debug panel
+  const TILE_MODE_FOR: Record<string, TileViewMode> = {
+    biome: 'biome',
+    rivers: 'biome',
+    height: 'height',
+    'tile level': 'level',
+    'tile borders': 'borders',
+    forest: 'forest',
+  };
+  const COLOR_MODES = [...VIEW_MODES, 'forest', 'tile level', 'tile borders'];
+  let tilesBlocked = false;
+  const gui = new DebugGui(worldParams, viewParams, COLOR_MODES, {
+    regenerate: () => void regenerate(),
+    clearCache: () => {
+      store
+        .clear()
+        .then(() => (gui.status.generation = 'world cache cleared'))
+        .catch((err: unknown) => console.warn('Could not clear the world cache', err));
+    },
+    cancel: () => {
+      generation++;
+      worldgen.cancel();
+      buildScreen.finish();
+      gui.status.generation = 'cancelled';
+    },
+    viewChanged: (v) => {
+      const tileMode = TILE_MODE_FOR[v.color];
+      tilesBlocked = tileMode === undefined;
+      const gridMode = (
+        (VIEW_MODES as readonly string[]).includes(v.color) ? v.color : 'biome'
+      ) as ViewMode;
+      globe.globe.setViewMode(gridMode);
+      map.setViewMode(gridMode);
+      globe.globe.wireframe = v.wireframe;
+      globe.useTiles = v.tiles && !tilesBlocked;
+      map.useTiles = v.tiles && !tilesBlocked;
+      if (tileMode) {
+        globe.terrain.setMode(tileMode);
+        map.relief.setMode(tileMode);
+      }
+      globe.terrain.geomorph = v.geomorph;
+      globe.terrain.lod.sseThreshold = v.sse;
+      globe.terrain.budgetMiB = v.tileMemory;
+      globe.terrain.prefetch.enabled = v.prefetch;
+      globe.forest.enabled = v.trees;
+      globe.groundCover.enabled = v.groundCover;
+      globe.forest.nearRange.value = v.treeRange * KM;
+      globe.forest.edgeRange.value = Math.max(v.edgeTreeRange, v.treeRange) * KM;
+      globe.terrain.canopy.enabled.value = v.canopyShell ? 1 : 0;
+      globe.terrain.canopy.range.value = v.canopyRange * KM;
+      globe.structures.enabled = v.buildings;
+      globe.structures.ink = v.ink;
+      globe.structures.setInk(v.inkWidth, 0);
+      globe.structures.lightBrightness.value = v.nightLights;
+      renderScale.targetMs = 1000 / v.targetFps;
+      const fixed = RenderScaleController.fixed(v.renderScale);
+      applyRenderScale(fixed ?? renderScale.scale, performance.now());
+    },
+    shapeChanged: (v) => {
+      globe.globe.setExaggeration(v.exaggeration);
+      globe.terrain.setExaggeration(v.exaggeration);
+    },
+    modeChanged: (m) => {
+      if (m !== 'map' && !globe.terrainReady) {
+        viewParams.mode = 'map';
+        return;
+      }
+      if (m !== 'map' && viewParams.mode === 'map' && picked) enterWalk(picked);
+      else setMode(m);
+      if (m === 'fly' && viewParams.mode === 'walk') setMode('fly');
+    },
+  });
+  gui.status.backend = `WebGPU on ${describeAdapter(probe.adapter)}`;
+  gui.addTimeControls(timeParams, daysPerYear(orbitParams), {
+    rateChanged: (r) => (timeParams.rate = r),
+    dayChanged: (d) => {
+      const lon = cameraLon();
+      const days = d - localDayOfYear(gameTime, lon, orbitParams, calendar);
+      gameTime += days * orbitParams.solarDay;
+      globe.resetAtmosphere();
+    },
+    hoursChanged: (h) => {
+      gameTime = withLocalTime(gameTime, cameraLon(), h * HOUR, orbitParams, calendar);
+      globe.resetAtmosphere();
+    },
+  });
+  const relief = map.relief;
+  const mapParams: MapGuiParams = {
+    exaggeration: relief.exaggeration.value,
+    hillshade: relief.hillshadeStrength.value,
+    lightElevation: Math.round(relief.hillshadeElevation.value / DEG),
+    ambient: relief.ambient.value,
+    patterns: true,
+    night: 1,
+    twilight: 1,
+    seasons: true,
+    weather: true,
+    cloudOpacity: 1,
+    graticule: false,
+    rangeRings: true,
+    finish: 1,
+    glyphs: true,
+    labels: true,
+    towns: true,
+    roads: true,
+    railways: true,
+    sites: true,
+  };
+  gui.addMapControls(mapParams, (m) => {
+    if (m.exaggeration !== relief.exaggeration.value) {
+      relief.exaggeration.value = m.exaggeration;
+      map.globe.setExaggeration(m.exaggeration);
+    }
+    relief.hillshadeStrength.value = m.hillshade;
+    relief.hillshadeElevation.value = m.lightElevation * DEG;
+    relief.ambient.value = m.ambient;
+    relief.patterns.value = m.patterns ? 1 : 0;
+    relief.nightStrength.value = m.night;
+    relief.twilightStrength.value = m.twilight;
+    relief.seasons.value = m.seasons ? 1 : 0;
+    relief.weatherOn.value = m.weather ? 1 : 0;
+    relief.cloudOpacity.value = m.cloudOpacity;
+    map.showGraticule = m.graticule;
+    map.showRings = m.rangeRings;
+    map.showGlyphs = m.glyphs;
+    map.showLabels = m.labels;
+    map.showTowns = m.towns;
+    for (const layer of INFRA_LAYERS) map.setInfraVisible(layer, m[layer]);
+    relief.finish.value = m.finish;
+  });
+  const lighting = globe.lighting;
+  const lightParams: LightingGuiParams = {
+    atmosphere: true,
+    airDensity: lighting.atmosphere.params.density,
+    exposure: renderer.toneMappingExposure,
+    skyLight: lighting.skyLight.value,
+    nightLight: lighting.nightLight.value,
+    waves: globe.terrain.water.waveStrength.value,
+    foam: globe.terrain.water.foamStrength.value,
+    temperatureShift: 0,
+    detail: globe.terrain.land.detail.value,
+    microFacets: globe.terrain.micro.strength.value,
+    facets: globe.terrain.land.facets.value > 0,
+    farmland: globe.terrain.land.farmland.value > 0,
+    riverLegibility: globe.terrain.riverStyle.legibility.value,
+    riverWhiteWater: true,
+    riverBanks: true,
+    roads: true,
+    roadLegibility: globe.terrain.roadStyle.legibility.value,
+    nightLights: globe.terrain.roadStyle.lights.value,
+    clouds: true,
+    cloudCover: 0,
+  };
+  gui.addLightingControls(lightParams, (l) => {
+    lighting.atmosphere.enabled.value = l.atmosphere ? 1 : 0;
+    if (l.airDensity !== lighting.atmosphere.params.density)
+      lighting.atmosphere.setDensity(l.airDensity);
+    renderer.toneMappingExposure = l.exposure;
+    lighting.skyLight.value = l.skyLight;
+    lighting.nightLight.value = l.nightLight;
+    globe.terrain.water.waveStrength.value = l.waves;
+    globe.terrain.water.foamStrength.value = l.foam;
+    globe.terrain.land.detail.value = l.detail;
+    globe.terrain.micro.strength.value = l.microFacets;
+    globe.terrain.land.facets.value = l.facets ? 1 : 0;
+    globe.terrain.land.farmland.value = l.farmland ? 1 : 0;
+    globe.terrain.riverStyle.legibility.value = l.riverLegibility;
+    globe.terrain.riverStyle.whiteWater.value = l.riverWhiteWater ? 1 : 0;
+    globe.terrain.riverStyle.bank.value = l.riverBanks ? 1 : 0;
+    globe.terrain.roadStyle.enabled.value = l.roads ? 1 : 0;
+    globe.terrain.roadStyle.legibility.value = l.roadLegibility;
+    globe.terrain.roadStyle.lights.value = l.nightLights;
+    globe.clouds.enabled.value = l.clouds ? 1 : 0;
+    globe.clouds.coverageBias.value = l.cloudCover;
+  });
+  const atmosphere: AtmosphereGuiParams = readAtmosphere(globe, audio, weatherPreset);
+  const governor = new QualityGovernor(GOVERNOR_STEPS);
+  let governed = atmosphere.autoQuality;
+  const applyAtmosphereSettings = () => {
+    const now = performance.now();
+    if (atmosphere.autoQuality && !governed) governor.reset(now);
+    governed = atmosphere.autoQuality;
+    if (applyAtmosphere(atmosphere, globe, audio, governor.level)) renderScale.reset(now);
+    atmosphere.status = governorStatus(atmosphere, governor.level);
+  };
+  applyAtmosphereSettings();
+  globe.onCut = () => {
+    governor.warmUp(performance.now());
+    audio.cancelThunder();
+  };
+  gui.addAtmosphereControls(atmosphere, applyAtmosphereSettings, (preset) => {
+    weatherFeed.preset = preset;
+    start.options.weather = preset;
+    globe.resetAtmosphere();
+  });
+  let audioHeld = false;
+  const holdAudio = () => {
+    if (!audio.started) return;
+    const hold = document.hidden || globe.paused || viewParams.mode === 'map';
+    if (hold === audioHeld) return;
+    audioHeld = hold;
+    if (hold) audio.suspend();
+    else audio.resume();
+  };
+  document.addEventListener('visibilitychange', () => {
+    holdAudio();
+    governor.hold(performance.now());
+  });
+  window.addEventListener('pagehide', (e) => {
+    if (!e.persisted) audio.dispose();
+  });
+  gui.addSelfTests(
+    GPU_SELF_TESTS.map((t) => t.name),
+    async (report) => {
+      for (const t of GPU_SELF_TESTS) {
+        report(t.name, 'running');
+        const failure = await runSelfTest(gpu, t);
+        report(t.name, failure ?? 'ok');
+        if (failure) console.error(`GPU self-test "${t.name}" failed: ${failure}`);
+      }
+    },
+  );
+  if (!dev) gui.gui.hide();
+  const overlay = new FrameTimeOverlay();
+  runComputeSmokeTest(renderer)
+    .then((ok) => (gui.status.compute = ok ? 'ok' : 'WRONG RESULT'))
+    .catch((err: unknown) => {
+      gui.status.compute = 'error';
+      console.error('GPU compute smoke test failed', err);
+    });
+
+  const onResize = () => {
+    globe.resize(window.innerWidth, window.innerHeight);
+    map.resize(window.innerWidth, window.innerHeight);
+    const size = renderer.getDrawingBufferSize(new Vector2());
+    gui.status.resolution = `${size.x}×${size.y} (${Math.round(renderScale.scale * 100)}% of ${window.devicePixelRatio}×)`;
+  };
+  window.addEventListener('resize', onResize);
+  onResize();
+  /** The longitude under the view's camera. */
+  const cameraLon = () =>
+    viewParams.mode === 'map'
+      ? map.orbit.lon
+      : viewParams.mode === 'fly'
+        ? globe.observer.lon
+        : walker.place.lon;
+  map.inputEnabled = true;
+  gui.gui.controllersRecursive().forEach((c) => c.updateDisplay());
+  // Apply the View folder's starting values.
+  gui.refresh();
+  if (dev) {
+    window.wanderglobe = {
+      globe,
+      map,
+      walker,
+      weatherFeed,
+      renderScale,
+      governor,
+      audio,
+      atmosphere,
+      stations: () => stations,
+      mode: () => viewParams.mode,
+      setMode,
+      enterWalk,
+    };
+  }
+  const viewApply = gui.view;
+  // The scene keeps its own defaults until a View control changes; apply ours once.
+  (gui as unknown as { view: ViewGuiParams }).view = viewApply;
+  void regenerate();
+
+  // ---- The frame loop
+  let last = performance.now();
+  let lastClockText = 0;
+  const here = new Vec3d();
+  await renderer.setAnimationLoop((now) => {
+    const frameMs = now - last;
+    last = now;
+    if (buildScreen.active) return;
+    overlay.record(frameMs, now);
+    if (viewParams.renderScale === 'auto') {
+      const scale = renderScale.record(frameMs, now);
+      if (scale !== null) applyRenderScale(scale, now);
+    }
+    if (atmosphere.autoQuality && viewParams.mode !== 'map' && globe.terrainReady) {
+      const warming = governor.warming;
+      const level = governor.record({
+        frameMs,
+        nowMs: now,
+        targetMs: renderScale.targetMs,
+        scale: renderScale.scale,
+        minScale: renderScale.minScale,
+        maxScale: renderScale.maxScale,
+        adaptive: viewParams.renderScale === 'auto',
+        loading: globe.terrain.stats.pending > 0,
+      });
+      if (warming && !governor.warming) renderScale.reset(now);
+      if (level !== null) {
+        applyAtmosphereSettings();
+        renderScale.reset(now);
+      }
+    } else governor.hold(now);
+    const dt = Math.min(frameMs, 100) / 1000;
+    gameTime += dt * timeParams.rate;
+    globe.gameTime = gameTime;
+    globe.paused = timeParams.rate === 0;
+    holdAudio();
+    sunDirection(gameTime, orbitParams, calendar, globe.sun);
+    globe.terrain.land.seasonPhase.value = seasonPhase(gameTime, orbitParams, calendar);
+    map.sun.copy(globe.sun);
+    map.relief.seasonPhase.value = globe.terrain.land.seasonPhase.value;
+    globe.clouds.time.value = gameTime;
+    // The weather the scene reads at the camera.
+    const weather = viewParams.mode === 'map' ? null : weatherFeed.update(gameTime);
+    globe.weatherView = weather?.ready ? weather : null;
+    if (viewParams.mode === 'walk') {
+      walker.update(dt, globe.chase.target);
+      globe.chase.lookHeld = false;
+    }
+    if (viewParams.mode !== 'map') {
+      const rpp = radPerPixel();
+      globe.beforeDraw = (eye) =>
+        figure.place(walker, eye, rpp, viewParams.ink ? viewParams.inkWidth : 0);
+    } else globe.beforeDraw = null;
+    if (viewParams.mode === 'map') map.render(dt);
+    else globe.render(dt);
+    const listening = viewParams.mode !== 'map';
+    const falling = globe.precipitation?.levels;
+    const state = globe.weatherState;
+    audio.update({
+      rain: listening ? (falling?.rain ?? state.rain.value) : 0,
+      snow: listening ? (falling?.snow ?? state.snow.value) : 0,
+      dust: listening ? (falling?.dust ?? state.dust.value) : 0,
+      wind: listening ? state.wind.value.length() : 0,
+    });
+    const lon = cameraLon();
+    timeParams.day = localDayOfYear(gameTime, lon, orbitParams, calendar);
+    timeParams.hours = localSolarTime(gameTime, lon, orbitParams, calendar) / HOUR;
+    timeParams.date = formatLocalDate(gameTime, lon, orbitParams, calendar);
+    if (now - lastClockText > 200) {
+      lastClockText = now;
+      if (viewParams.mode === 'walk') here.copy(walker.spot);
+      else if (viewParams.mode === 'fly') here.copy(globe.observer.spot);
+      else latLonToDirection(map.orbit.lat, map.orbit.lon, here);
+      timeParams.weather = weatherLine(weather?.ready ? weather : null, here, gameTime);
+      // Snow lies where the preset makes it snow: the land takes the preset's temperature shift.
+      globe.terrain.land.temperatureOffset.value =
+        lightParams.temperatureShift +
+        (globe.terrainReady ? weatherFeed.temperatureShift(here, gameTime) : 0);
+    }
+    const o =
+      viewParams.mode === 'map'
+        ? map.orbit
+        : viewParams.mode === 'fly'
+          ? globe.observer
+          : globe.chase;
+    gui.status.altitudeKm = o.altitude / KM;
+    gui.status.latDeg = o.lat / DEG;
+    gui.status.lonDeg = o.lon / DEG;
+    gui.status.band = viewParams.mode === 'map' ? map.bands.band : '—';
+    const ts = globe.terrain.stats;
+    const fs = globe.forest.stats;
+    gui.status.trees = globe.forest.group.visible
+      ? `${fs.instances} trees in ${fs.tiles} tiles${fs.pending ? `, ${fs.pending} loading` : ''}`
+      : 'off';
+    const bs = globe.structures.stats;
+    gui.status.buildings = globe.structures.group.visible
+      ? `${bs.instances} in ${bs.tiles} tiles${bs.pending ? `, ${bs.pending} loading` : ''}`
+      : 'off';
+    gui.status.walker =
+      viewParams.mode === 'walk'
+        ? `${walker.speed.toFixed(1)} m/s, ground ${(walker.groundHeight ?? 0).toFixed(0)} m, heading ${((walker.heading / DEG + 360) % 360).toFixed(0)}°`
+        : '—';
+    gui.status.tiles = !globe.terrainReady
+      ? 'waiting for the global pass'
+      : viewParams.mode === 'map'
+        ? `map: ${map.relief.stats.drawn} drawn, L${map.relief.stats.deepest} deepest, ${map.relief.stats.pending} loading`
+        : `${ts.drawn} drawn, L${ts.deepest} deepest, ${ts.meshes} meshes, ${ts.pending} loading`;
+  });
+}
+
+main().catch((err: unknown) => {
+  console.error(err);
+  showFatalError(String(err));
+});

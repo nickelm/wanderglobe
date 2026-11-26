@@ -1,0 +1,429 @@
+# Wanderglobe: Visual Style Guide
+
+*The source of truth for how the world looks: rendering, models and the map. Companion to `docs/world-design.md`. Part I covers the world view, from standing height to about 20 km; Part II the illustrated map of the globe. Above 20 km the free camera keeps Part I's renderer but nothing in Part I is tuned for orbit.*
+
+## Summary
+
+One world, two views, each with its own visual language.
+
+- **The world view** is low-poly and painterly: faceted, flat-shaded terrain and models under a soft, physical sky with volumetric clouds, aerial perspective and long shadows. Every model is built in code from a small spec, carries its color per face, and reads from its silhouette.
+- **The map** is an illustrated globe: hand-drawn relief, painted biome fills with procedural patterns, low-poly glyphs for mountains, forests and towns, cartographic labels, and the night side and the weather drawn as information. It abstracts, exaggerates and labels.
+
+Both views draw the same world and share its palette family; nothing else is shared between them.
+
+# Part I: The World View
+
+## Principles
+
+1. **Hard geometry, soft air.** Geometry is faceted and flat-shaded; atmosphere, clouds and light are soft and continuous.
+2. **Silhouette first.** Every model must be identifiable from its outline alone: a conifer from a broadleaf, a house from a hall, at a glance and at a distance.
+3. **Color by face, not by texture.** Models carry color in vertex colors. No photographic textures and no normal maps on models.
+4. **Sturdy and slightly cartoony.** Proportions are chunky: thick trunks, broad canopies, wide stances, blocky people. Nothing is spindly. Thin features that would alias or flicker get thickened or removed.
+5. **Light does the drama.** Scenes look best at low sun angles. Haze, bloom on emissive lights and long shadows give scale and mood without adding polygons.
+6. **Readable at every height.** The style must hold from a character's eye at 1.7 m, where the ground shows height and drift, to a few kilometers up, where terrain, forests, rivers and towns read as a patchwork. Detail that only reads at 10 m lives in the ground cover and costs nothing above a few hundred meters.
+7. **Every place has a look.** A region should be recognizable within seconds of arriving: zones carry their own palette shift, haze, light, vegetation and landforms, and each world has a few memorable wonders. The palette leans bright, and slightly outlandish scenery is welcome where it plausibly extends something on Earth.
+
+## Rendering Model
+
+- **Flat shading.** All models and terrain use per-face normals. `MeshStandardNodeMaterial` with `flatShading: true` derives normals from screen-space derivatives, so terrain chunks need no special geometry.
+- **Color source.** Models use vertex colors. Terrain colors come from the biome maps, quantized to a few shades per biome so adjacent faces read as distinct facets.
+- **Materials.** Mostly rough, non-metallic surfaces (roughness 0.8 to 1.0). Canopies, water and wet surfaces get lower roughness for specular highlights.
+- **Lighting.** One directional sun plus hemispheric sky light, with the sky light's colors taken from the current sky gradient so shadows pick up the sky's tint. Terrain casts shadows through a height-field shadow baked around the camera, with soft edges that widen with distance and reach hundreds of kilometers at low sun; trees, buildings and figures receive them and cast none yet. Shadows are deep and blue, never black: under a low sun, surfaces are exposed up to 1.7× over the sky so the ground stays readable under a bright dusk sky. Sunlit snow sparkles toward a low sun, and rain darkens the ground and leaves a sheen on pavement.
+- **Ambient occlusion.** Baked per vertex into model colors at build time. Screen-space AO is optional and off by default.
+- **Ink outlines on models, no cel shading.** Models (buildings, bridges, props, figures) carry a dark ink outline, `#1A1B1D` and about 1.5 to 2 px wide, around their silhouettes and where their parts meet, drawn by an inflated back-face hull. It is on by default and switchable in the debug panel; terrain, trees and clouds stay unoutlined, and shading keeps its flat facets without cel bands.
+
+## Terrain
+
+- **Facets by design.** Flat shading makes the LOD mesh's triangles visible. Near the ground, target facets of roughly 20 to 60 m, so mountains look carved; the finest tile level gives 24 m. With distance the LOD coarsens the mesh at the rate it shrinks on screen, so facets stay about 20 to 40 px across while growing in meters; haze softens them toward the horizon.
+- **Shade quantization.** Each biome has three to five shades (four by default). The shader picks a shade from slope, altitude, moisture and a low-frequency noise term, then holds it constant per face, with the whole land albedo evaluated at the face's center. This gives a mottled, painted look without textures.
+- **Rock and snow.** Steep faces switch to rock shades (three per face); cold faces switch to snow (two shades), which slides off faces steeper than about 30–45°, so high ranges show gray rock between snowfields. Transitions follow face boundaries rather than blending smoothly. Near the snow line, low-frequency noise and a per-face jitter make a patchy band hundreds of meters wide, each face all snow or all bare, and trees decide the same way at their own spot in the band.
+- **Dry rock.** In horizontally layered sedimentary rock under a dry climate (red rock deserts above all), rock is layered: each 75 m stratum is a cliff in one of the sandstone shades over a foot of red shale, and the dry ground below the cliffs takes a red tint. Rocky deserts and sand seas have no benches; their mountains are bare faceted rock in the rocky desert's shades. Only layered sedimentary rock is terraced.
+- **Rock by lithology.** Rock faces take their shades from the rock beneath: granite pale gray, schist darker and greenish, sandstone in the strata shades, limestone near white, basalt and volcanic ash near black (`#2E2B2B` to `#4A3F3A`), with black sand on volcanic coasts.
+- **Natural wonders.** The tiles shape the chosen wonders a height field can hold, heightened from Earth: a tepui is a table some 6 km across, 900 m above the ground on sheer walls; a caldera is a rim 350 m high round a bowl holding a crater lake; a monolith is a dome 380 m high on near-vertical flanks over a plain; a blue hole is a round shaft 125 m deep in shallow sea. A wonder stands on the most even ground within 8 km of its place, and where none is even enough it stays unshaped rather than drawing walls. Falls, travertine terraces and mineral bands wait for river and color work, and the basalt causeway for its props; the karst bay and pillar forest are fields of props.
+- **Glaciers and fjords.** Glaciers fill the heads of high troughs in the glacier shades, below arêtes and cirques; troughs that reach the sea are fjords with steep walls and deep, dark water.
+- **Closed basins.** Salt lakes in brine colors, turquoise to pink with salinity, and playas as perfectly flat white crust (`#F1EEE6`, `#E6E1D3`), with pale rings of former shorelines on the slopes around them.
+- **Gullies.** Soft rock under a semi-arid climate is cut by dense gullies and badlands; gullies finer than the mesh are darker shade lines along the downslope direction, fading in below about 2 km.
+- **Water in motion.** River water on steep facets (falls and rapids) is drawn as white water rather than a reflecting surface.
+- **Silt.** Warm rivers' water is brown under its sky reflection; cold and temperate rivers stay clear.
+- **Shallows and reefs.** Water color counts the first few tens of meters of depth at Earth depth, so lagoons, reef flats, skerry sounds and lake margins read turquoise over sand and deeper water darkens; warm coasts carry reefs with a surf line on the crest. Lakes keep a darker water color so shallow ones still read as water, and lakes in dry land are white salt pans, the playas of closed basins.
+- **Coasts.** Headlands of coasts with relief end in cliffs, with rocks and stacks offshore; the coves between them hold sand beaches (`#C9B48A`) over a pale, shallow shelf. Glaciated coasts keep their bare-rock skerries, and islets raised from the sea are bare rock.
+- **Wetlands.** Flat, wet ground at a river's, a lake's or the sea's level is olive marsh (`#6B7A4E`) with dark pools drawn as water; warm, low coasts grow mangroves.
+- **Rivers run downhill.** A river's water surface never rises downstream, through canyons, confluences and falls alike.
+- **River banks and white water.** Bars of sand on lowland rivers and gravel on steep or glacial ones lie along the water, and a narrow darker band marks the bank where a river is drawn at its true width. Fast reaches foam along their banks and, on the steepest, across the channel; lakes have a faint foam line at the shore.
+- **Natural banks.** No river runs straight: every channel wanders a little and narrows and swells along its course, and its banks are ragged at a few widths and finer, from noise fixed to the ground. The detail shows where a river is drawn near its true width and gives way to a smooth line at a distance, so far rivers do not shimmer. Trees grow to the drawn water's edge but never stand in it.
+- **Meanders and floodplains.** Large lowland rivers wind across level floodplains in bends about 10–14 widths long, with oxbow lakes and abandoned channels left by cutoffs; mountain streams run nearly straight in their valleys. Oxbows and delta distributaries keep the river's darker bank.
+- **Farmland.** Near settlements and on flat lowland, a Voronoi field pattern assigns each cell a crop color (wheat, green crop, fallow, pasture). Field cells are a few hundred meters across with slight color variation; each face takes the field at its center, so field edges follow facets, and distant fields draw toward their mean color. Fields are cells of a Voronoi diagram on the sea-level sphere with an integer hash the CPU shares, so hedgerows follow their boundaries.
+- **Rivers from above.** Rivers render as bright ribbons that mirror the sky color, with a narrow darker bank. They are the most visible terrain feature from altitude.
+- **Roads and railways.** Thin, muted gray-brown lines from vector data, visible below about 3 km, drawn in the terrain shader with no ribbon geometry. Closer in, roads are asphalt or gravel with shoulders and center and edge lines below about 1 km; railways draw as ballast strips (rails are planned). Embankments and cuttings are terrain shaped by analytic edits, their banks a little lighter (fill) or darker (cut) than the ground beside them, and mountain roads climb in switchbacks. Lowland roads wind gently and cross rivers squarely; motorways and railways keep long straights and wide curves. Tunnels draw nothing between their portals, and bridges draw nothing on the ground.
+- **Ground detail near the ground.** Below a few hundred meters the ground gains detail in the same faceted, slightly cartoony style, never photographic. Fine relief is stepped: virtual micro-facets about 0.5–4 m across by land cover, each with one normal and one shade, as a bump map that keeps the facet rule; they are costly near the ground and off by default. Snow keeps its own normal and sparkle; wet ground, ice and smooth rock glint per micro-facet toward the sun. Ground cover is fat and chunky: grass in tufts of a few wide, blunt blades with dark bases and light tips, sparse muted flower tufts in meadows, tussocks, reed clumps and lumpy bushes, and hefty low-poly boulders of a dozen to forty faces; each takes its color from the ground under it. Cover sways with the gusts and flattens under a dust wash. Dust, grit and spray kicked up from the ground are wispy and soft, like the rest of the air.
+- **Settlements.** Settlements are planned: streets follow a tensor field of arterials, rings, coasts, rails and contours, with organic old cores in the cultures that have them; blocks are split into parcels with street frontage; each parcel holds one building by district and cultural style (temperate red tile and slate; gray concrete slabs and microdistricts; ochre and white stucco under flat and low roofs; wooden houses under steep dark roofs; flat roofs and courtyards in arid land; grids with a downtown of towers and suburbs on large lots; pastel shophouses round a skyline). Towers stand in business districts: a downtown at the center in the grid and shophouse cultures, a business district off the center near a main road in the others. Buildings are flat-shaded, vertex-colored and slightly chunky, with oversized eaves and chimneys, window bands in the wall shader within about 1.4 km, and plinths down to the lowest ground under them. Detail by distance: building kits within 0.6 km, boxes and roofs within 2 km, block prisms to 12 km, and beyond that only the ground's roof colors. The urban ground is drawn in the terrain: asphalt streets with pale sidewalks, paths and stairs, courtyards, gardens, parks, squares, parking, concrete, gravel and ballast from per-chunk feature fields; off the blocks the natural ground shows, and woods and parks inside a town keep their trees and canopy at every distance. Towns without a plan near the camera draw an interim street grid turned to their main road: asphalt `#7A7062`, sidewalks `#B8B0A2`, squares `#C9BCA4`, parks `#6F8A4E`, lawns `#7E9456`, yards `#A69A80`, courtyards `#A89F8E`, parking `#8C877E`, concrete `#9A968E`, gravel `#8A8172`, ballast `#6E665C`. Landmarks (churches, halls, towers, stadiums, monuments, stacks, cooling towers, cranes) stand out; stacks and cooling towers carry plumes of solid puffs that drift with the wind (*Effects*). At night about a third of windows light up, scaled by each settlement's lighting level, and streetlights line the streets; from afar the blocks show their windows as scattered points of light and the main streets keep their lamps out to about 12 km. The ground itself is not lit where no lamp stands: a planned town's soft glow on the terrain shows only beyond about 12 km, and the countryside's speckled village glow only from orbit. Damaged buildings are blackened with broken roofs; rubble is a low mound. The map draws settlements its own way (Part II).
+
+## Vegetation
+
+Trees are the defining element of the landscape and deserve the most care. They are blocky, sturdy and slightly cartoony.
+
+### Tree Kit
+
+| Type | Biomes | Construction | Triangles |
+|---|---|---|---|
+| Conifer (fir, pine) | Boreal, temperate, mountains | Two or three stacked 5- or 6-sided pyramids on a short, thick trunk; the pine an umbrella crown | 30–60 |
+| Broadleaf, oak | Temperate, savanna edges | One to three chunky low-poly blobs on a thick trunk | 40–80 |
+| Birch, poplar | Temperate, river banks | Tall narrow faceted column, pale trunk | 20–40 |
+| Palm | Tropical coasts | Short segmented trunk, four to six flat blade fronds (planned) | 30–50 |
+| Acacia | Savanna | Flat, wide, faceted canopy disc on a forked trunk | 30–50 |
+| Shrub | All | Single low faceted blob | 12–24 |
+| Dead | Arid land, tundra, fire scars | Trunk with two or three angular branches | 12–30 |
+
+The kit is built from model specs of class `tree`: fir, pine, oak, broadleaf, birch, poplar, acacia, shrub and dead tree, 20–70 triangles each, with far models of five of them and two bare winter models, a branching broadleaf and a birch. Crowns are jittered icospheres, lumpy and faceted, and carry two or three of the canopy shades below, so value varies within a tree as well as between trees.
+
+### Proportions and Variation
+
+- **Sturdy proportions.** Canopy width at least half the tree's height; trunk width at least a tenth. No thin branches.
+- **Variation per instance.** Random scale (0.8 to 1.3), yaw, a small tilt (under 4°), and a hue and value shift within the biome's canopy shades. Shift value more than hue: dark and light greens side by side read better than green and yellow.
+- **Placement.** Trees grow in clusters with clear forest edges. Forest boundaries follow the density map with a sharp threshold, and a thin band of scattered trees and shrubs softens the edge. Inside a forest, crowns stand on a jittered 8 m lattice, about the width of a crown, so the canopy closes, and each tree's top stands at its stand's canopy height.
+- **Stands.** A forest is a mosaic of stands 100–400 m across, each with a composition, a height and a shade, so stand boundaries are steps in the canopy skyline and patches from above. Conifers take cold and north-facing slopes and the ground toward the tree line, broadleaf warm valleys, birch edges, clearings and riverbanks. Below an annual mean of about 6 °C forests are all conifer, and in the cold all pointed firs; pines join conifer stands as it warms. A forest's edge trees stand lower and grow to the stand's height a little inside, and the fringe in front of a forest takes after its stands.
+- **Seasons.** Deciduous crowns turn yellow, orange or red as the surface temperature falls through about 12–7 °C (birch yellow, oak orange to red, broadleaf any), brown through 5–1 °C, and below about 0 °C each tree, at its own threshold, takes a bare branching model; the canopy shell over leafless stands is the gray-brown of bare twigs with the ground's snow showing through. Conifers and tropical forest keep their leaves. Grass and the forest floor brown from 12 °C on; snow covers the sloped faces of conifers' tiers, so a snowy conifer reads white.
+- **Lines and singles.** Hedgerows on field boundaries, rows of poplars or birches along some roads, woods along rivers and streams, and a lone large tree every few square kilometers of open land: what a traveller navigates by. Hedgerows follow a region's climate, not its biome: temperate maritime climates on rolling farmland are hedged like bocage, continental plains keep a few shelterbelts on their field edges, and a regional term over a few hundred kilometers lets regions of similar climate differ. A hedge is a line of shrubs about 3 m tall with a tree every ten meters or so, on the boundary of the fields the terrain paints. Rows of trees stand just outside a road's clearing on one side or both, on a fifth to a third of the roads: poplars in temperate land, birches in the cold, broadleaf in warm country, none in arid land. Woods along rivers and streams in open land stand in up to four rows on each bank, the nearest nearly closed and the outer ones thinning. About one in three cells of open land about 770 m across holds a landmark tree, 1.6–2 times the usual size (an oak; a fir in the cold, broadleaf in the tropics, an acacia in savanna, a dead tree in arid land), the same in every visit.
+- **Shades.** Near trees keep the canopy shades of the palette; contrast comes from stands and species rather than brighter greens.
+
+### Level of Detail
+
+A forest is a volume with a canopy height H: zero in the open, the stand's height inside a forest, with the edge on the forest density contour. Line of sight and anything a game drops into a forest read the same H. Three layers draw it:
+
+| Layer | Representation | Range (laptop default) |
+|---|---|---|
+| Near trees | Instanced tree kit: crowns only inside stands, whole trees on edges and in the open | 0–600 m |
+| Edge trees | Whole trees along forest edges, in the fringe and in the open | 0–1.2 km |
+| Canopy shell | The terrain tile mesh drawn again, lifted by H, faceted, in the stand's canopy shade | 0–12 km |
+
+Beyond 350 m every tree takes its far model, one cone or one lumpy blob on a trunk (18–28 triangles).
+
+- **Understory.** Near the camera the shell sinks to about 60% of H and fills the gaps between instanced crowns, so no ground shows through a closed stand; toward the near band's edge it rises to H as the near trees shrink into it.
+- **Edges.** The shell rises from the ground a mesh cell inside the forest's edge to its height a cell further in, behind and below the edge trees' crowns. Lanes open through it along roads and over towns.
+- **Ranges scale with the machine** (quality tiers below); the shell does not, so a slower machine sees fewer individual trees but keeps every tree line.
+- **Shadows.** Trees cast none for now; baked occlusion in the crowns and the dark understory carry the depth cue.
+
+Beyond the shell's range, forests are dark canopy masses in the terrain shading with a sharp edge on the forest density contour. The map draws no individual trees at all (Part II).
+
+## Water
+
+- **Ocean.** Calm, deep-colored water with faint, large facets from a low-frequency normal pattern. Color shifts from deep blue-green offshore to teal in shallows, with a pale foam line at the coast. From altitude the sea must not read as one repeating texture: gusts and calms that do not repeat break its glint into patches and streaks along the wind, while the sun's sparkle off resolved waves stays in low views, a long swell runs at sea, broad patches shift its color slightly, and storms raise whitecaps.
+- **Reflections.** Fresnel blend toward the sky color, plus a stretched sun glint that forms a soft column at low sun angles. Rivers drawn wider than a pixel for legibility reflect only their true width, so distant rivers do not glitter.
+- **Rivers and lakes.** Same material, calmer, with stronger sky reflection.
+
+## Sky, Atmosphere, and Clouds
+
+- **Aerial perspective.** The single most important effect for scale. Distant terrain fades toward the horizon color of the sky, with a slight violet cast at dusk. Haze is tuned so ridges 30 to 60 km away read as layered silhouettes. Clear air shows about a third of the physically consistent haze over ground nearer than about 20 km, so the ground keeps its palette, and the full amount toward the horizon; weather raises it.
+- **Sky gradient.** A physically motivated sky from a sky-view lookup table with multiple scattering, soft and free of facets, then color-graded toward warm, painterly tones: in-scattered light gains saturation around sunrise and sunset. The sun is a small white-hot disk with a halo; the moon shows its phase; stars come out in deep twilight and turn with the planet.
+- **Time of day.** Full day-night cycle. Golden hour and dusk are the showcase; midday uses a pale, slightly hazy sky; night relies on emissive lights, moonlight and a dark blue ambient: under a moonless sky the land is a silhouette, under a full moon it shows dimly.
+- **Clouds.** Soft, volumetric cumulus, stratus decks and storm towers that contrast with the hard geometry. They are marched in 3D at a third of the resolution (a quarter and a half at the other quality levels), shaped by the live weather field (cover, cloud base, precipitation, storm cells) and by tiling noise volumes; the weather decides how deep a cloud grows, from 700 m heaps with flat bases to anvil towers of 11 km. Cloud bases stand on the mean height of the ground as drawn, so over high ranges cloud hangs among the peaks and summits break through it. Clouds catch warm light on top and stay cool and gray underneath; at low sun their sides turn gold, then pink, and a thin cirrus sheet high up keeps color above the horizon after the ground is in shade. Their shadows drift over the terrain under them, and under a closed deck the sky light turns gray and dim. The camera moves below, through and above them. Clouds never flicker or crawl: the march samples at fixed offsets that the filter averages, with no per-frame jitter.
+- **Fog, haze and dust.** Fog lies on the low ground and thins with height, in banks and flat wisps that drift with the wind; it takes the light's color, gold toward a low sun, blue-gray in shade, and dark at night. Mountain and cloud shadows cut through it as shafts at low sun. A dust storm is an ochre layer with a billowing wall, and from inside it the sun is a dull disk. Clear air costs nothing.
+- **Rain and snow.** Far precipitation is gray veils that hang from the cloud base and lean with the wind. Near the camera it is particles: drizzle as sparse fine dashes, rain as steady streaks, a downpour as a dense leaning sheet in gust bands; snow as soft flakes that sway, a blizzard as flakes streaming flat. Streaks follow the particle's motion relative to the camera, so rain from a fast camera radiates from the direction of travel. Particles take the light of the air they fall through and never glow against it; nothing falls above the cloud.
+- **Lightning.** A jagged, branching bolt with bloom from the cloud base to the ground, a short pulse of blue-white light on the ground and in the cloud and rain around it, and thunder after the delay its distance gives. A flash lights the murk toward the strike and never turns the frame white.
+
+## Zones
+
+A zone is a named region 16–63 km across with a coherent look. Its recipe shifts the biome colors within limits (hue by up to ±10°, warm hues of rock and sand only toward orange so red never turns pink; saturation and value by up to ±12%), and sets the haze color and density, the sky grading and the sun's warmth, the weights of the tree and ground cover kits, the landform props, the cloud regime and ambient particles (dust, mist, drifting snow, pollen). Where a ridge, river, coast or escarpment divides two zones, the change happens there; elsewhere it blends over about 1–2.5 km. Today the palette shift is applied per vertex, and haze, grading, warmth, clouds and particles are stored in the recipe but not yet applied. Zones keep the world coherent: the shift never takes a biome outside its own family of colors, and every zone stays under the same sun and sky.
+
+## Models
+
+### Polygon Budgets
+
+| Model | Triangles |
+|---|---|
+| Person (the walker and any figure of its class) | 60–150 |
+| Craft (a cart, a boat, a vehicle a game may add) | 80–400 |
+| Building | 12–200 |
+| Tree | 20–80, far models 18–28 |
+| Ground cover (tufts, reeds, bushes, boulders, slabs, pebbles) | 8–40 |
+| Bridge, viaduct | About 300 (short beam) to 1,500 (long truss or viaduct) |
+| Tunnel portal | 100–200 |
+| Landform prop: karst tower, sandstone pillar, inselberg | 30–200, far versions near 30 |
+| Landform prop: sea stack or arch, hoodoo cluster, natural arch, basalt column cluster (planned) | 30–200 |
+
+### People
+
+Figures are toy-like: a blocky torso, a round head with a simple face or none, short limbs as boxes, wide stance, oversized feet. The walker in the demo is one spec of class `person` (`figure-walker`): a six-sided torso, a blob head, mirrored box arms, legs and boots, in skin, cloth and leather model colors. A game's characters follow the same construction and budget; variation comes from color groups and scale, not from finer geometry.
+
+### Buildings
+
+- **Kits.** Houses (gabled, with oversized eaves and chimneys), larger houses, blocks, tower blocks, halls, stacks and tanks for industry. Plain boxes and arched shells in pale concrete and muted paint, with large openings that create deep shadow.
+- **Night.** Windows, streetlights, floodlights and beacons as emissive points.
+- **Bridge kit.** Abutments, wall and column piers, beam deck segments, truss panels, arch ribs, viaduct arches, suspension towers and tunnel portals, built from model specs and assembled per bridge record by type, span and deck elevation. Each structure is unique in length, height and grade, so its parts are merged into one mesh per structure rather than instanced, drawn within about 12 km of the camera. Pale concrete and steel trusses in a muted gray, with a dark deck underside so a bridge reads from above and in silhouette from below. Culverts under streams narrower than about 5 m have no model.
+
+### Landform Props
+
+Tower karst, sandstone pillars, sea stacks and arches, hoodoos, natural arches, basalt columns and small inselbergs are props: instanced, flat-shaded meshes from model specs, placed on the terrain by province and rock, taking their rock colors from the lithology. Today three kinds exist (tower karst, sandstone pillars, inselbergs) and use their specs' colors; the other kinds and lithology colors are planned. They are tall and chunky, never spindly: towers lean and bulge with undercut bases, arches keep thick spans, and columns cluster in hexagonal blocks. Karst towers may stand taller and denser than on Earth, and drowned towers rise from shallow sea. Props have levels of detail like the trees and count against the scene's triangle budget. Tower karst grows in limestone under a wet, warm climate and stands in clumped fields with gaps, scattered towers on other limestone; pillars stand in layered sandstone in dry country, inselbergs alone on old granite under open, warm country. Karst-bay and pillar-forest wonders crowd them within 6 km.
+
+### Procedural Model Builders
+
+Buildings, trees, props, bridges and figures are generated in code from small JSON specifications rather than modeled by hand. This suits the low-poly style, keeps assets reviewable as text and makes new kinds cheap to add. The specs live in `src/data/models/`. A spec names its budget class and a color per face group (a hex color or a named model color), and lists parts: lofts through 4- to 8-sided cross-sections, thin diamond-section planforms, boxes (optionally beveled), frustums, cylinders, icosphere blobs and domes, arched shells with a dark door wall, gabled houses and lattice masts, any of them mirrored across the centerline, and animated parts on named channels (swing, hinge, turn, fold, extend). The builder bakes per-vertex ambient occlusion (eight short rays per vertex, plus darkening toward the ground for buildings) and lays material schemes (burnt, rock, lichen, sandstone, timber, cloth) as large patches from a smooth noise over face centers, one color per face. The model viewer is `viewer.html`, with a silhouette mode; `tools/models.preview.ts` renders the same views and silhouettes to PNG without a GPU.
+
+## Palette
+
+Starting values; final values get tuned in the model viewer and on the globe.
+
+### Terrain and Water
+
+The terrain takes each biome's middle shade; zones shift them within the limits of *Zones*.
+
+| Element | Shades |
+|---|---|
+| Deep ocean | `#1E3A4C` |
+| Shallow water | `#2F6B73` |
+| Coral lagoon | `#3FD1C7`, `#7FE3D6`, atoll sand `#F2E6C8` |
+| Beach and sand | `#C9B48A`, `#B9A276` |
+| River gravel | `#999185` |
+| Tropical rainforest | `#1F7A3A`, `#2A8C45`, `#3FA052` |
+| Cloud forest | `#3E8C5A`, `#5BA37A` |
+| Monsoon forest | `#4E8F3A`, `#6FA04A` |
+| Mangrove | `#2F6E4A`, `#3E7F55` |
+| Savanna | `#C9B458`, `#B8A24A`, `#D6C46A` |
+| Sand sea | `#E3A35A`, `#D98C45`, `#EDB873` |
+| Rocky desert | `#B9825A`, `#A0694A`, `#C99A70` |
+| Red rock | `#A85E36`, `#B46A3C`, `#C98552` (sienna and burnt orange, never salmon) |
+| Fog desert | `#C8B9A0`, `#B5A58C` |
+| Cold desert and steppe | `#B7A77C`, `#A39468` |
+| Mediterranean scrub | `#8A9A5B`, `#9FA86A`, `#7C8B50` |
+| Temperate grassland | `#8DB255`, `#7FA34A`, `#A3C266` |
+| Temperate deciduous forest | `#3F7A35`, `#4E8C3F`, `#5E9C48` |
+| Temperate rainforest | `#22593A`, `#2E6B44` |
+| Moorland and heath | `#8A6A7A`, `#9C7F8C` (heather), `#7A6248`, `#4A3B2E` (peat) |
+| Wetland | `#5E8A55`, `#6E9A60`, pools `#4D7A80` |
+| Marsh (tile cover) | `#6B7A4E`, dark pools |
+| Boreal forest | `#2C5236`, `#355E3E` |
+| Tundra | `#9A9A70`, `#8A8A62`, `#B0A27A` |
+| Alpine meadow | `#7DAA5A`, `#96BC6E` |
+| Glacier and ice | `#CFE6F0`, `#A9D3E6` |
+| Salt flat | `#F1EEE6`, `#E6E1D3` |
+| Brine | `#E59AA8` (pink), `#5FC7C2` (turquoise) |
+| Travertine | `#F3EBDD`, pools `#6FD3D0` |
+| Volcanic rock and black sand | `#2E2B2B`, `#3A3634`, `#4A3F3A` |
+| Mineral bands | `#C65A4A`, `#E0A35A`, `#D9C27A`, `#8FA36A`, `#B58AA0` |
+| Farmland | `#C8A85A` (wheat), `#6E8B3D` (green crop), `#8A6A45` (fallow), `#7F944F` (pasture) |
+| Rock | `#6E665E`, `#857B70`, `#5C554F` |
+| Dry rock (strata) | `#B06A3A`, `#C4925C`, `#965532`, `#D6BC8E`, `#A0603A` (cliffs), `#A06A48` (shale) |
+| Snow | `#E8ECEF`, `#D5DCE2` |
+| Roads | `#7A7062` |
+| Settlements | `#C9BFAF`, `#B5A898` (walls), `#8E5A48`, `#5E5E62` (roofs) |
+
+### Light and Emissives
+
+| Element | Color |
+|---|---|
+| Golden-hour sun | `#FF9A4D` |
+| Dusk sky, horizon to zenith | `#F6B07A` to `#7C6A8A` |
+| Midday sky | `#C9D8E3` |
+| Fire (campfires, fuel fires, burning buildings), from flash through flame | flash `#FFF9E7`, fire `#FFEDB3` to `#ED7C3F`, glowing |
+| Lamps and streetlights | `#FFD27A` |
+| Windows at night | warm white, a third of them lit |
+| Signal lights | `#FF3B30` (red), `#34C759` (green), `#FFFFFF` (white) |
+
+## Effects
+
+Smoke, fire, explosions and trails. One effects system draws every source, from a campfire to a factory chimney (`src/render/world/effects/`).
+
+- **Puffs.** Smoke and fire are solid, round puffs: sphere impostors that write depth, so they cut into each other, the ground and buildings without sorting. Each is lit in three bands of the sun's light (highlight, midtone, shadow) with a thin rim of sky light, takes the terrain's and the clouds' shadows like the ground, and is slightly squashed with a lumpy outline. Puffs fade by an ordered 4 × 4 dither, never by alpha blending; the visible dissolve is part of the look. No soft photographic smoke textures.
+- **Life.** A puff swells fast, grows slowly, rises, drifts with the wind (weaker near the ground), darkens and shrinks away. Columns fan out into cones as they rise, so their outline is a chain of lumps, not a tube.
+- **Color.** Fire is emissive, in saturated yellow, orange and red, cooling to dark gray smoke; a saturated flame is held under a peak brightness, so it stays orange through tone mapping and bloom, at night too, while a flash stays white. The lower third of a burning column takes its fire's orange light on its underside, faint by day and a warm glow at night. Smoke runs from white (steam `#F6F6F6`) through mid gray (stacks `#B3B3B3`, burning buildings `#818181`) to near black (fuel fires `#3F3F3F`); dirt thrown up by a blast is brown `#958169`. These are albedos before light; the toon bands darken their shadow sides. A dust wash takes the ground's own color.
+- **Silhouettes.** A column reads as a chain of balls against the sky and the terrain. A puff is never drawn smaller than about a pixel, so a far plume stays a line.
+- **Explosions** are punchy and short; columns are tall and slow. An explosion has five layers, sized by the cube root of its energy: a brief bright flash with a short point light (at most four at once) that lights the ground, a fireball of glowing puffs going yellow to orange to red, a smoke cluster (dirt on the ground, dark gray in the air, white water and black smoke on water), a few flat-shaded debris chunks on ballistic paths, some trailing puffs, and on the ground a dark ragged scorch (minutes) and, for large blasts, a pale ring running out in half a second. Three recipes: in the air, on the ground, on water.
+- **Sources.** Burning buildings stand as steady gray columns leaning with the wind; fuel fires as tall black columns over a bed of fire; a campfire as a small flame with thin gray smoke. Chimneys shed gray puffs downwind; cooling towers large white steam puffs; waterfalls soft white mist; a signal smoke is a low, dense orange column drifting with the wind. A dust wash is a ring of ground-colored puffs blown out from a point, for anything that beats the ground.
+- **Ribbons.** Trails are thin white tubes along a path: a strip facing the camera, shaded across its width as a round tube in the puffs' bands with a rim, lumpy in width, never thinner than about a pixel and a half nor wider than about 1.4° from the camera, widening and dissolving with age; a ribbon dissolves within about 15–60 m of the lens, so a camera on the trail never sees it as a wall. A game may use them for anything that streaks.
+- **Persistence.** Columns come from the game layer's state: a building set burning is already tall when the camera comes back.
+- **Budget.** At most 20,000 puffs in one draw, two triangles each, stepped by one compute pass; far emitters shed fewer, larger puffs, and a governor scales every emitter down as the pool fills. Target: compute under 0.5 ms, puffs under 1.0 ms with 10,000 on screen.
+
+## Post-Processing
+
+- **Tone mapping.** AgX, with exposure tied to time of day: the pipeline's exposure is constant and the sun's illuminance carries a twilight gain instead, so lamps and moonlight keep their level.
+- **Color grading.** A grade per time-of-day band (dawn, day, golden hour, dusk, night: gain tint, saturation, gamma and lift), blended as the sun moves.
+- **Bloom.** Thresholded so only the sun, emissive lights, fire, lightning bolts and bright sky glints bloom. The threshold follows the time of day, low at night and high by day.
+- **Film grain.** Faint, constant in strength and cheap, with a dither of half a code value so sky gradients never band. It fades out toward black, so night skies and unlit ground stay clean.
+- **Pixelation (optional).** Render at 50 to 75% internal resolution and upscale with nearest-neighbor sampling. This gives stair-stepped edges and doubles as a performance setting for weaker devices. Default to 75% on desktop and offer a toggle.
+
+## User Interface
+
+- **Typeface.** A clean monospaced or pixel-style face under an open license (Share Tech Mono or JetBrains Mono for body text, a pixel face for headings).
+- **Panels.** Dark translucent backgrounds (`#000000` at 55 to 70% opacity), white text, amber (`#FFB347`) for highlights and selected items. Square corners, no drop shadows. The start screen, the build screen and the debug panel follow this.
+- **Cards.** A short label line (place name, coordinates) in the lower right and an action hint at the bottom center where a view needs one.
+
+## Performance Budgets
+
+Targets for a mid-range laptop in a desktop browser at 1080p:
+
+- 60 fps at the default 75% internal resolution.
+- Under 500 draw calls per frame, through instancing and merged cluster meshes.
+- Under 2 million triangles per frame in the densest view (low over forest near a town).
+- Trees: near and edge radii by quality tier, to be stepped by the quality governor after the atmospheric effects: tablet 400 m and 1 km, laptop 600 m and 1.2 km (the defaults), desktop 1 km and 2 km. Over dense forest at the laptop tier, trees take about 0.46 M triangles in about 100 draws, and terrain with canopy shell about 0.55 M. At least 30 fps on a laptop over forest at treetop height, and on a tablet at its tier.
+- Settlements: in the standard city views (a large city from 5 km and 1 km, a town from 300 m) at most 40 draw calls and 0.3 M triangles for buildings, and at most 1.5 ms of frame time over the same view without them.
+- Landform props: within about 6 km of the camera, instanced by kind, with two levels of detail; together at most 0.3 M triangles and 40 draw calls in the densest karst view.
+- Atmospheric effects scale with the machine: the volumetric stage marches a quarter, a third (default) or a half of the resolution, and a governor steps its quality and then the particle count down before the frame rate falls under the target, and back up when there is headroom. In clear weather the volumetric stage and the particle overlay leave the frame; the pipeline's bloom and grade remain.
+
+## What to Avoid
+
+- Smooth shading on models or close terrain.
+- Photographic textures, and smooth or noisy high-frequency texture; fine ground detail is stepped micro-facets and chunky cover.
+- Saturated primary colors outside emissives and UI highlights. The brightest natural surfaces (brine, travertine pools, coral lagoons) stay small in area, and zone shifts never push a biome out of its color family.
+- Cel-shading bands, and ink lines on terrain, trees or clouds (models carry their optional outline). Smoke and fire puffs are the one toon-shaded element.
+- Soft, photographic smoke textures and alpha-blended smoke sprites.
+- Thin geometry such as masts, railings and fine branches that alias at distance; omit them or thicken them.
+- Uniform scatter of identical trees; forests need clusters, edges and value variation.
+- Gore of any kind on figures.
+
+## Acceptance Checks
+
+Before a visual change closes, capture these views and compare them with the look described here.
+
+1. 5 km over a mixed landscape of forest, farmland, a river and a town.
+2. 500 m over conifer forest with a forest edge and a road, and 30 m above a forest edge with a hedgerow, looking along the tree line.
+3. A mountain range at low sun, with faceted rock faces and layered haze.
+4. A town at dusk with its windows and streetlights lit.
+5. Coastline with shallow water, a beach and sun glint.
+6. Silhouette test: every model rendered solid black against a pale sky, where each kind must be identifiable.
+7. Standing height: the walker's chase view at 1.7 m over grassland, scrub and scree, and 5 m and 30 m above them: the ground shows height and drift, with no visible repetition, shimmer, or cover that floats, sinks or does not match the ground.
+8. The camera never clips terrain or buildings in the walk view or a low pass through a valley.
+9. Zones: two adjacent zones from 2 km and 10 km, one across a barrier and one across a blend; each recognizable at a glance, the boundary at the barrier or soft over 1–2.5 km, never a seam.
+10. Landmarks: an alpine range with glacial valleys, a basin-and-range desert with a salt flat, a moorland, a jungle river, a karst bay at 300 m with props within budget, and one natural wonder.
+
+Checks 1–5 are the views `mixed`, `conifer`, `range`, `dusk` and `beach` in `tools/render.preview.ts` (`VIEWS=checks`), aimed at places the preview finds in each world; check 6 runs in the model viewer and `tools/models.preview.ts`. Check 7 is the views `eye`, `hover` and `skid`. Checks 9 and 10 are the `zones` view and the spots `alpine`, `basin`, `moor`, `jungle`, `karst` and `wonder`.
+
+# Part II: The Map
+
+The map is where a traveller reads the world: where the ranges stand, which rivers drain them, which roads cross the passes, how far the next town lies. Photographic rendering hides these answers among detail; a map that abstracts, exaggerates and labels shows them directly. Part I's facets, physical sky, aerial perspective and post-processing chain do not apply here.
+
+## Map Principles
+
+1. **Abstract, exaggerate, label.** Show what a traveller needs and drop what only reads up close. Relief, rivers, roads and cities are drawn larger and clearer than life.
+2. **Illustrated, not photographic.** Painted fills, procedural patterns and low-poly glyphs. Glyphs are flat-shaded with solid colors, the same model language as Part I at map scale.
+3. **Crisp at every zoom.** Patterns, glyphs, line widths and text are sized in screen pixels within each zoom band, so nothing blurs or swims at the zoom floor.
+4. **Time and weather are information.** The map always shows night and cloud, styled so that the geography beneath stays readable.
+5. **Color carries meaning.** Geography uses natural tones; a game's own marks (routes, quests, parties) should take the saturated colors the geography leaves free.
+
+## Camera and Zoom
+
+- **Range.** From about 3,000 km altitude, where the full globe fills the screen, down to a floor of about 100 km, where the view spans roughly 200 km of ground. The floor is tuned so that glyphs, patterns and labels stay sharp at the closest zoom.
+- **Tilt.** Straight down at globe scale, pitching smoothly to about 50° at the floor, so relief and glyphs read in perspective up close. Tilt follows the altitude and is never set by hand; the user pans, zooms and turns the heading.
+- **Panning** moves the map as one sheet anywhere on the globe, over the poles included: the camera travels along great circles and carries the screen's up direction with it, so the heading never spins near a pole.
+- **Zoom bands.** Content appears and disappears by band, with short fades (about a third of a second). The band changes only once the altitude clears an edge by 8%, so a view resting on an edge does not flicker.
+
+| Band | Altitude | Content |
+|---|---|---|
+| Globe | above 1,500 km | Continents, oceans, terminator and weather |
+| Continent | 400–1,500 km | Mountain ranges, deserts, major forests, major rivers, cities, motorways, shipping routes, straits, wonders |
+| Region | below 400 km | Peaks with elevations, all towns, all roads with route numbers and names, railways, minor rivers, bridges, ports, zone names |
+
+## Base Map
+
+- **Relief.** A cube-sphere mesh displaced from the world's heights with 4× vertical exaggeration (tunable), and a moderate quadtree so the floor stays sharp: the terrain tiles capped at level 6, vertices about 380 m apart.
+- **Hillshade.** A fixed light from the upper left of the screen, following cartographic convention, plus soft ambient light. The relief light never moves with the sun, so ranges always read the same way. It stands low, 20° above the local ground, at every point of the globe, and shading is relative to flat ground at twice the plain strength, so flat land keeps its palette color everywhere and slopes brighten or darken strongly.
+- **Biome painting.** A softened, illustrative version of the biome palette (see *Map Palette*), with a procedural pattern per biome generated in the shader: stippled canopy for forests; dune ripples for sand deserts; a faint field grid for farmland; tussocks for tundra; reed marks for wetlands; cracked-ice lines for ice caps; rock hatching on steep slopes; heather stipple for moorland; a polygonal crust for salt flats; sparse tower dots for tower karst; banding for mineral hills. Biome boundaries blend over a few kilometers. Pattern scale is screen-stable: patterns are anchored to the ground, and each point picks its period from its pixel footprint, crossfading between powers of two. Farmland lies on settled land in open lowland biomes, outside forests; its field grid shows from the Continent band down.
+- **Coasts and water.** Water gets depth tints in a few flat bands, a lighter halo along coasts, and the faint parallel coastal lines of old printed maps. The bands split at reference depths of 200 m (shelf) and 3,000 m (deep). Coastlines carry a thin dark outline, about 1.2 px wide. The halo fades out over the first 11 px from the coast, and three faint lines run 7, 14 and 22 px out, measured at the map scale of the screen center so they stay fixed to the ground while the view orbits. Lakes and wide rivers use the same treatment; narrow rivers are blue lines whose width follows discharge, kept at least a pixel wide: 1 px at 25 m wide, a pixel more per fourfold width, at most 3.5 px. Rivers show from the Continent band down: rivers at least 60 m wide at Continent scale, at least 15 m wide in the Region band. Each band's rivers are generalized, simplified to a fraction of a pixel at the band's scale, so major meanders stay legible and the small bends drop out.
+- **Graticule.** Optional latitude and longitude lines, and range rings around a picked spot. There is no hex grid. Lines are a pixel wide at a round spacing (30° down to 0.5°) about 120 px apart, the equator a little stronger; rings fall at multiples of a round distance (25 to 500 km) about 90 px apart, eight of them. Both are dark by day and light by night.
+
+## Day, Night, and Weather
+
+The map always shows night and weather. They are stylized, not physical.
+
+- **Day and night.** The sun from the ephemeris draws a terminator across the map with a soft, warm twilight band. The night side darkens and shifts to a deep blue, but stays bright enough to read relief, coasts and labels. Day fades into night across civil twilight (±6°), the night tint is a multiply by `#1B2A4A` scaled so its blue channel sits at 0.62 in sRGB, and the warm band peaks on the terminator over about ±4°. Settlement lights glow on the night side, sized by population, as small warm points with a soft halo: a core from 0.9 px for villages to 3.5 px for the largest cities, a halo about four times wider, `#FFD27A`, blended additively. Lights thin out with scale so they never merge into a glow: at the globe only towns of about 16,000 and up show, at the floor every village.
+- **Seasons.** The seasonal snow line, sea ice and frozen lakes show in the base map, from the climate and the season as in the world view: snow on land below about 0 °C, sea ice below about −3 °C sea-level air temperature, lake ice below about −1.5 °C. Sea ice is `#E4ECF0`, a little bluer than the snow fill.
+- **Clouds and precipitation.** Cloud cover from the live weather field draws as soft, translucent white shapes, thick enough to see where a front of weather lies, never so opaque that the map vanishes. The map draws them from the same baked cloud field as the world view, with crisp one-pixel edges at two cover levels, 28% above cover 0.5 and 45% above 0.75, and a thin slate outline at the outer edge, with anti-diagonal hatching about 8 px apart under precipitating cloud; both darken with the night tint. Clouds move with world time. A toggle can hide them; they are on by default.
+- **No physical sky.** No atmosphere scattering, aerial perspective or limb haze. A thin, pale rim around the globe is enough to separate it from the background.
+
+## Geographic Glyphs
+
+- **Mountains.** Low-poly peak glyphs (faceted pyramids with snow caps above the snow line), instanced along ridge lines detected from uplift and prominence. Glyph size scales with prominence, and spacing keeps ranges legible as chains. Hills get smaller, rounded mounds. Chains space glyphs about half a glyph's width apart along the ridge, zigzagging across it, and the higher parts of a range fill with smaller glyphs; peaks get their own glyph sized by prominence. A glyph is snow-capped where the annual mean temperature at its point is below freezing.
+- **Forests.** Pattern fill everywhere, plus sparse, oversized forest tokens (clumps of three to seven stylized trees, each token about 2 to 5 km across) in the Region band only. Individual trees never appear.
+- **Other landforms.** Dune glyphs in sand deserts: crescents with their horns downwind.
+- **Natural wonders.** Each chosen wonder has a glyph of its own kind (a tepui, a falls, a cluster of towers, a caldera), larger than the mountain glyphs around it and drawn on top of them, with a small star mark, from the Continent band down.
+- **Sizes and bands.** Glyphs have a Continent set and a Region set, each fading with its band. Continent mountains are 30–50 km across (peaks up to 60 km), Region mountains 10–17 km (peaks up to 22 km), wider than their spacing so chains overlap into massifs, so a glyph stays roughly the same size in pixels within its band.
+- **Shading and color.** Flat shading from face normals, lit from the screen's upper left like the hillshade, then the map's night tint and paper finish. Rock `#8C8379` with snow `#F1F3F2`, mounds `#A99B73`, trees `#4E6A48`, dunes `#D8BD8C` with a `#C4A473` slip face.
+
+## Settlements and Infrastructure
+
+- **Cities.** Each settlement's urban extent is a tinted fill; planned cities take their extent from their blocks and tint industry, rail yards and ports toward `#A8A49C`. An oversized low-poly building cluster marks its center, with size and style set by class: village, town, city. The fill is `#CBB8A0` over the land fills and patterns, under snow, the hillshade and the night, from the Continent band down, with a crisp edge and a 1.3 px `#8E7A64` outline where its texels span several pixels; it comes from the graph's urban polygons rasterized at about 0.8 km, drawn 1.6 times their size and at least 1.6 texels (about 1.3 km) in radius, so towns read larger than life and villages show. The glyphs are flat-shaded like the geographic glyphs: three gabled houses for a village, houses round a hall and a church tower for a town, blocks of mixed heights round two towers for a city. Walls are `#E9E1D2` with terracotta roofs `#A65E45` in villages and towns, `#E4DDD0` with slate roofs `#7D7A78` in cities. Cities (20 km across) show from the Continent band; in the Region band villages are 2.6 km, towns 4.8 km and cities 8 km across.
+- **Roads.** A road hierarchy (motorway, trunk, secondary) drawn as screen-space ribbons with a darker casing, colored and sized by class. In the Region band motorways are 3 px, trunk roads 2.3 px and secondary roads 1.4 px, with 0.8, 0.7 and 0.55 px casings; motorways also show from the Continent band at 1.5 px. Roads are smoothed through the coarse grid's cell centers and draped on the relief below the glyphs, so a building cluster or a mountain covers the road it stands on. Bridge marks are two 13 px bars along the road, either side of it, `#2A2A2A` (rail bridges in the rail color). Route numbers ("M4", "R12") and the names of pass and coast roads run along the road in 10.5 px brown sans. In the Region band each bridge carries its name ("Brann Bridge", "Oskel Viaduct"), and tunnels draw as dashed stretches of their road or railway.
+- **Railways.** Thin dark lines with cross-ticks, linking major cities and ports, with rail yards marked. A 1.2 px line with 6 px ticks every 9 px, in the Region band.
+- **Ports.** A quay with three jetties on a pale rounded 22 px tile with a 2 px rim, facing the screen so the map's tilt does not squash it, in the Region band. Symbols at a town stand on its edge, 1.5 built-up radii out and spread round it, so they do not cover its glyph or name. The same badge style is the right one for any mark a game adds.
+
+## Labels
+
+- **Typography.** Cartographic conventions: water features in blue italic; landforms in brown, letter-spaced capitals; settlements in dark type with a light halo, sized by class. The faces, under the SIL Open Font License and bundled from npm: EB Garamond Medium Italic for water, and Fira Sans Medium (Semibold for cities) for landforms and settlements. Panels keep the Part I UI typeface. Sizes (CSS px): oceans 22, seas 17, bays, straits and lakes 14, rivers 13; continents 19 with wide letter spacing, ranges, deserts, forests and plateaus 13, hills, plains and wetlands 11, islands 12, peaks 11; cities 14, towns 12, villages 10.5; roads 10.5 in brown `#5A3E2B`. Every style has a halo (`#F4EFE4`, or a pale `#E6EFF2` thinner one for water) so text stays legible over glyphs and the night side.
+- **Placement.** Point labels for cities and peaks ("Mount Kessar 1,210 m", with the peak's true height), curved labels along polylines for rivers, ranges and roads, and widely spaced area labels across deserts, forests, seas and regions. Point labels try right, left, above and below their anchor; line labels sit at the middle of the visible stretch or at stations either side, never upside down and never bending more than about 30° between letters; area labels spread their letters along the feature's axis to fill about 60% of it, or sit level on the anchor where the axis is short or steep.
+- **Zones and wonders.** Zone names ("the Oskel Waste", "the Varden Highlands") are area labels in the landform style at 13 px in the Continent band and 12 px in the Region band; they replace the labels of the deserts, forests, plains, plateaus and wetlands inside them. A world has thousands of zones, so the map names few of them: zones of about 50 km and more, at least 250 km apart, in the Continent band; zones of about 25 km and more, at least 75 km apart, in the Region band; the larger zone keeps its name. Wonders take a point label in italic landform brown, 12 px, next to their glyph.
+- **Band content.** Which labels show in which band, with the least importance each needs, is a table in `src/render/map/labels/labelModel.ts`: oceans and continents at the Globe band; seas, ranges, major deserts, forests, plateaus and rivers, straits, cities and the highest peaks at the Continent band; everything, down to hills, wetlands, towns, villages over 10,000 people, roads (route numbers, pass and coast road names) and bridges, at the Region band.
+- **Budgets.** Names of land areas (zones, salt pans, hills, wetlands, deserts, forests, plateaus, plains) show only where the area spans at least 120 px on screen, so the larger areas carry names when the map is far out and smaller ones join as it closes in. At most eight of them and five named peaks show at once, the most important first; among near equals, those nearer the screen's center win. Seas, oceans, continents, islands, ranges, rivers and settlements are not budgeted.
+- **Collision.** A screen-space placement pass, run when the camera settles or changes band, ranks labels by importance and drops those that collide. Labels fade in and out rather than popping. Between passes, placed labels follow the camera with the placement they won.
+- **Rendering.** Signed-distance-field text rendered by the WebGPU pipeline, so text stays sharp at any size: an atlas generated at load time from the font files (opentype.js), drawn as instanced screen-space quads by a TSL shader.
+
+## Map Palette
+
+Starting values, tuned on the globe. Land colors are lighter, softer versions of Part I's terrain shades: each biome's fill is derived from Part I's middle shade mixed about 35% toward paper `#F4EFE4`, and its pattern darker in the same hue. Fills blend across biome boundaries over about 9 km.
+
+### Land and Water
+
+| Element | Fill | Pattern or line |
+|---|---|---|
+| Grassland | `#A3AE78` | none |
+| Farmland | `#C9B57A` | field grid `#B3A066` |
+| Temperate forest | `#6E8A5A` | stipple `#556F45` |
+| Conifer forest | `#5E7A5C` | stipple `#465F46` |
+| Rainforest | `#5F8A55` | stipple `#4A7142` |
+| Savanna | `#C2B57E` | none |
+| Desert | `#DCC195` | dune ripples `#C9AA7A` |
+| Tundra | `#B1AD94` | tussocks `#99957C` |
+| Wetland | `#8FA083` | reeds `#6F8366` |
+| Steep rock | `#9C948A` | hatching `#7E766D` |
+| Snow and ice cap | `#F1F3F2` | cracks `#C9D3D8` |
+| Urban extent | `#CBB8A0` | none |
+| Shelf water | `#8DB5C4` | coastal lines `#A9C9D4` |
+| Mid-depth water | `#6C97AC` | none |
+| Deep water | `#4F7A93` | none |
+| Coastal halo | `#B9D5DC` | coastline `#2F4756` |
+
+### Lines, Labels, and Time
+
+| Element | Color |
+|---|---|
+| Motorway | `#C0563A`, casing `#6A2E20` |
+| Trunk road | `#D99A4E`, casing `#7A5428` |
+| Secondary road | `#F2E6C8`, casing `#8A7B62` |
+| Railway | `#3E3A36` |
+| River | `#5D8FB0` |
+| Water labels | `#2F5F86` |
+| Landform labels | `#6B4A2E` |
+| Settlement labels | `#22252A`, halo `#F4EFE4` |
+| Pick marker and figure mark | `#FFB347` |
+| Night tint | `#1B2A4A`, as a multiply that keeps relief visible |
+| Twilight band | `#E3A06A` |
+| Night lights | `#FFD27A` |
+| Clouds | `#FFFFFF` at 25 to 45% opacity; precipitation hatching `#7C8FA6` |
+
+## Map Post-Processing
+
+- A light vignette and a subtle, constant paper grain: corners darken by 20%, and each pixel varies by ±6%, fixed to the screen. A thin pale rim (`#D9E4E8`, about 1.5 px) outlines the globe against the background `#1E2630`.
+- No bloom except a soft halo on night lights, no pixelation, and no physical tone curve per time of day. The map renders with no tone curve at all, so its colors reach the screen as the palette gives them.
+
+## Map Performance
+
+Targets for the same mid-range laptop at 1080p: 60 fps at every band, with glyphs instanced, under 300 draw calls, and the label placement pass within a few milliseconds when it runs.
+
+## What to Avoid on the Map
+
+- Photographic textures or physical haze that hides the map.
+- Individual trees and buildings.
+- A hex grid.
+- Overlapping or popping labels.
+- Saturated fills on geography.
+- Night or cloud so dark or opaque that relief, coasts and labels disappear.
+
+## Map Acceptance Checks
+
+Before a visual change to the map closes, capture and check:
+
+1. The Globe band with the terminator in view: a legible night side with settlement lights, weather clouds over the map, and readable ocean and continent names.
+2. A screenshot at each zoom band with no overlapping labels.
+3. A legibility test: a new viewer finds the three largest mountain ranges, the largest river and the largest city within ten seconds.
+4. Fills, lines and labels distinguishable under common color-vision deficiencies (`CVD=1` in the render preview).
+5. Glyphs, patterns and text sharp at the zoom floor on a 1080p display.
+
+Checks 1, 2, 4 and 5 are the `SCENE=map` views `globe`, `night`, `continent`, `region`, `floor`, `cities` and `sharp` in `tools/render.preview.ts`; check 3 is done by a person.

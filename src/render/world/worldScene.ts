@@ -1,0 +1,612 @@
+/**
+ * The world view's scene: the M1 debug cube-sphere, the tiled terrain,
+ * the sun and two cameras, rendered camera-relative (see common/cameraRelative.ts):
+ *
+ * - the **observer camera** at a base or port, the world view's own, from the
+ *   ground to 20 km;
+ * - the **free camera**, an orbit camera from orbit down to 500 m, a development
+ *   tool behind a dev flag;
+ * - the **chase camera** behind the walker.
+ *
+ * The frame goes through the post-processing pipeline (post/simPipeline.ts);
+ * `postEnabled = false`, or a pipeline that fails, draws directly as before.
+ */
+import {
+  AgXToneMapping,
+  AmbientLight,
+  DirectionalLight,
+  Group,
+  PerspectiveCamera,
+  Scene,
+  Vector2,
+} from 'three/webgpu';
+import type { WebGPURenderer } from 'three/webgpu';
+import { placePlanetCentered } from '../common/cameraRelative';
+import { EARTH_ORBIT } from '../../core/calendar';
+import type { WorldCalendar, OrbitParams } from '../../core/calendar';
+import type { CubeGrid } from '../../core/cubeGrid';
+import { celestialRotation, moonDirection, moonIlluminatedFraction } from '../../core/moon';
+import { DEG } from '../../core/units';
+import { Vec3d } from '../../core/vec3d';
+import { ObserverCamera, OBSERVER_FINE_GROUND_HEIGHT } from './camera/observerCamera';
+import { ChaseCamera } from './camera/chaseCamera';
+import { ClimateTexture } from '../common/climateTexture';
+import { CloudLayer } from './clouds/cloudLayer';
+import { Volumetrics } from './clouds/volumetrics';
+import { WeatherTexture } from './clouds/weatherTexture';
+import { ForestLayer } from './forest/forestLayer';
+import { GroundCoverLayer } from './ground/groundCoverLayer';
+import { PropLayer } from './props/propLayer';
+import { GlobeMesh } from '../common/globeMesh';
+import { PlanetLighting } from './lighting/planetLighting';
+import { TerrainShadow } from './lighting/terrainShadow';
+import { WeatherState } from './weather/weatherState';
+import { Lightning } from './weather/lightning';
+import { Precipitation } from './weather/precipitation';
+import { TerrainRenderer } from './terrain/terrainRenderer';
+import { MotionEstimate } from '../common/terrain/prefetch';
+import { OrbitCamera, attachOrbitInput } from '../common/orbitCamera';
+import { CityLayer } from './city/cityLayer';
+import { EffectsSystem } from './effects/effectsSystem';
+import { FlashLights } from './effects/flashLights';
+import { StructureLayer } from './infra/structureLayer';
+import { BridgeLayer } from './infra/bridgeLayer';
+import type { InfraScene } from './infra/infraScene';
+import { SimPipeline } from './post/simPipeline';
+import type { WeatherView } from '../../world/weather/frame';
+
+export type WorldCameraMode = 'observer' | 'free' | 'chase';
+
+/** What the scene reads from either camera each frame. */
+interface ViewCamera {
+  readonly eye: Vec3d;
+  readonly forward: Vec3d;
+  readonly up: Vec3d;
+  near: number;
+  far: number;
+}
+
+export interface WorldSceneOptions {
+  radius: number;
+  grid: CubeGrid;
+  /** Attach mouse and keyboard input to the canvas (default true; off for headless renders). */
+  input?: boolean;
+}
+
+/**
+ * The time the ground has had to get wet or to dry in a frame (s): the frame's game seconds
+ * where the game clock runs faster than real time, else the frame's real seconds (`effectDt`,
+ * 0 while paused). A clock that stands still or was set back counts as real time.
+ */
+export function wetnessStep(effectDt: number, gameStep: number): number {
+  return effectDt > 0 && gameStep > effectDt ? gameStep : effectDt;
+}
+
+export class WorldScene {
+  readonly scene = new Scene();
+  readonly camera: PerspectiveCamera;
+  /** The free (debug) camera. */
+  readonly orbit: OrbitCamera;
+  /** The observer camera: a free camera from standing height to orbit. */
+  readonly observer: ObserverCamera;
+  /** The chase camera behind a walker or a craft; its input is the app's. */
+  readonly chase: ChaseCamera;
+  /** Characters, mounts and other actors, placed camera-relative by their owners in `beforeDraw`. */
+  readonly actors = new Group();
+  /**
+   * Called each frame once the camera has moved, before drawing, with the eye:
+   * where actor owners place their objects camera-relative.
+   */
+  beforeDraw: ((eye: Readonly<Vec3d>) => void) | null = null;
+  readonly globe: GlobeMesh;
+  /** Sun and camera uniforms shared by every lit planet material. */
+  readonly lighting: PlanetLighting;
+  /** Climate fields by direction for shaders; set with the world. */
+  readonly climate = new ClimateTexture();
+  /** Live cloud cover and precipitation from the clock. */
+  readonly weather = new WeatherTexture();
+  /** The weather at the camera as uniforms for every effect (weather/weatherState.ts). */
+  readonly weatherState = new WeatherState();
+  /**
+   * Mountain shadows on everything the sun lights (lighting/terrainShadow.ts). They need the
+   * world's global heights: `shadows.setHeights(global.height, global.n)` with the terrain's world.
+   */
+  readonly shadows: TerrainShadow;
+  /** Tiled LOD terrain; drawn instead of the M1 grid mesh once a world has a global pass. */
+  readonly terrain: TerrainRenderer;
+  /** The tree kit near the camera, on the terrain's canopy shell. */
+  readonly forest: ForestLayer;
+  /** Ground cover near a low camera. */
+  readonly groundCover: GroundCoverLayer;
+  /** Landform props: tower karst, pillars, inselbergs. */
+  readonly props: PropLayer;
+  /** Buildings of towns and industry near the camera. */
+  readonly structures: StructureLayer;
+  /** Settlements drawn from their plans. */
+  readonly cities: CityLayer;
+  /** Off draws the old town scatter instead of planned settlements. */
+  citiesOn = true;
+  /** Bridges and viaducts of the aligned roads and railways. */
+  readonly bridges: BridgeLayer;
+  /** Cloud coverage, cloud shadows and the shell far above the view. */
+  readonly clouds: CloudLayer;
+  /**
+   * Raymarched clouds, fog, dust and rain shafts (clouds/volumetrics.ts), drawn by the
+   * pipeline; `volumetrics.quality` sets their cost. Without a pipeline the shell stands in.
+   */
+  readonly volumetrics: Volumetrics;
+  /** Unit vector toward the sun, world frame. Set by the app from the ephemeris. */
+  readonly sun = new Vec3d(1, 0.6, 0.8).normalize();
+  /**
+   * Game time of the frame (s), set by the app each frame before `render`: the moon and the
+   * stars are placed from it, with `planetOrbit` and `calendar` (core/moon.ts).
+   */
+  gameTime = 0;
+  /** The planet's orbit and the world's calendar, for the moon and the stars (set by the app). */
+  planetOrbit: OrbitParams = EARTH_ORBIT;
+  calendar: WorldCalendar = { startDay: 0, startTimeOfDay: 0 };
+  /** Unit vector toward the moon, world frame: from the ephemeris at `gameTime`, each frame. */
+  readonly moon = new Vec3d(0, -1, 0);
+  /** The weather read at the camera each frame, or null for clear air (set by the app). */
+  weatherView: WeatherView | null = null;
+  /**
+   * The post-processing pipeline: volumetrics, overlay, bloom, grade, grain
+   * (post/simPipeline.ts). Null if it could not be built or failed while drawing.
+   */
+  pipeline: SimPipeline | null = null;
+  /** Draw through the pipeline; false draws the scene directly, with the renderer's tone curve only. */
+  postEnabled = true;
+  /**
+   * Rain, snow and dust near the camera (weather/precipitation.ts), drawn in the pipeline's
+   * overlay; null without a pipeline. `precipitation.enabled` switches the particles.
+   */
+  precipitation: Precipitation | null = null;
+  /**
+   * Smoke, fire, explosions, contrails and vortices: the
+   * owners of sources (the app, the city layer) track emitters and send effect events to
+   * it; the scene steps and draws it each frame.
+   */
+  readonly effects: EffectsSystem;
+  /** The explosions' flash lights, which light every surface. */
+  readonly flashLights = new FlashLights();
+  private readonly effectsWind = new Vec3d();
+  /**
+   * Lightning: flashes, the bolt and thunder (weather/lightning.ts). The app sets its `seed`
+   * (the world's) and `onThunder`; `lightning.enabled` switches it. Without a pipeline it
+   * still flashes and thunders, without a bolt.
+   */
+  readonly lightning: Lightning;
+  /** Draw the tiled terrain when available (otherwise the M1 grid mesh). */
+  useTiles = true;
+  /** Whether the terrain has a world to draw (set by the app). */
+  terrainReady = false;
+  /** The game time of the last frame's weather update, for the ground's wetness. */
+  private wetAt = Number.NaN;
+  /**
+   * Called on every cut (`resetAtmosphere`): the app holds what it measures from the next
+   * frames, which load tiles and compile shaders, and stops sounds that were on their way.
+   */
+  onCut: (() => void) | null = null;
+  /**
+   * True while the game clock stands still (set by the app): the weather's animation, the
+   * particles and the lightning hold, while the camera still moves.
+   */
+  paused = false;
+  private detachInput: (() => void) | null = null;
+  private mode: WorldCameraMode = 'free';
+  private readonly scratch = new Vec3d();
+  /** The camera's velocity, for the terrain's look-ahead. */
+  private readonly motion = new MotionEstimate();
+  /** The viewport's height in CSS pixels: what the terrain's LOD and the input count in. */
+  private viewportHeight = 1;
+  private readonly bufferSize = new Vector2();
+  private readonly sunLight = new DirectionalLight(0xffffff, 2.5);
+
+  constructor(
+    private readonly renderer: WebGPURenderer,
+    options: WorldSceneOptions,
+  ) {
+    this.camera = new PerspectiveCamera(45, 1, 1, 2);
+    this.orbit = new OrbitCamera(options.radius);
+    this.observer = new ObserverCamera(options.radius);
+    this.chase = new ChaseCamera(options.radius);
+    this.lighting = new PlanetLighting(options.radius);
+    // The explosions' flashes light every surface: hooked before lit materials are built.
+    this.lighting.localLight = (relative) => this.flashLights.at(relative);
+    // Clouds first: their shadow hook must be in place before lit materials are built.
+    this.clouds = new CloudLayer(options.radius, this.lighting, this.weather);
+    this.lighting.sunVisibility = (p) => this.clouds.shadow(p);
+    this.lighting.overcast = (p) => this.clouds.overcast(p);
+    // Likewise the terrain's shadow; its bake reads the terrain's tiles.
+    this.shadows = new TerrainShadow(this.lighting.sunDirection, options.radius);
+    this.lighting.terrainShadow = (p) => this.shadows.visibility(p);
+    this.terrain = new TerrainRenderer(this.lighting, this.climate);
+    this.shadows.tiles = this.terrain;
+    this.forest = new ForestLayer(this.terrain, this.lighting, this.climate, this.terrain.land);
+    this.groundCover = new GroundCoverLayer(
+      this.terrain,
+      this.lighting,
+      this.climate,
+      this.terrain.land,
+    );
+    this.props = new PropLayer(this.terrain, this.lighting);
+    this.structures = new StructureLayer(this.terrain, this.lighting);
+    this.cities = new CityLayer(this.terrain, this.lighting);
+    // Woods and parks inside planned towns keep their trees and canopy.
+    const cityBuilt = (d: Readonly<Vec3d>) => (this.cities.enabled ? this.cities.builtAt(d) : null);
+    this.forest.cityBuilt = cityBuilt;
+    this.terrain.cityBuilt = cityBuilt;
+    this.cities.onNearPlan = () => this.forest.clear();
+    this.bridges = new BridgeLayer(this.terrain, this.lighting);
+    // The sky, drawn behind everything: its LUT, the sun, the moon and the stars.
+    this.scene.backgroundNode = this.lighting.atmosphere.skyNode();
+    this.globe = new GlobeMesh(options.grid, options.radius);
+    this.scene.add(
+      this.globe.group,
+      this.terrain.group,
+      this.forest.group,
+      this.groundCover.group,
+      this.props.group,
+      this.structures.group,
+      this.cities.group,
+      this.bridges.group,
+      this.clouds.group,
+      this.actors,
+    );
+    // Smoke, fire, explosions and ribbons: one system for every source.
+    this.effects = new EffectsSystem(this.lighting, options.radius, this.flashLights);
+    this.effects.groundAt = (d) =>
+      this.useTiles && this.terrainReady ? this.terrain.displayHeightAt(d) : 0;
+    this.cities.effects = this.effects;
+    this.scene.add(this.effects.group);
+
+    // Scene lights serve only the M1 grid mesh (a debug view); the terrain lights itself.
+    // Light directions are translation-invariant, so camera-relative offsets do not affect them.
+    this.scene.add(this.sunLight, new AmbientLight(0xffffff, 0.35));
+    renderer.toneMapping = AgXToneMapping;
+    try {
+      this.pipeline = new SimPipeline(renderer);
+    } catch (error) {
+      console.warn('Post-processing is unavailable; the world view draws directly.', error);
+    }
+    this.volumetrics = new Volumetrics({
+      lighting: this.lighting,
+      clouds: this.clouds,
+      weather: this.weather,
+      state: this.weatherState,
+    });
+    if (this.pipeline) this.volumetrics.attach(this.pipeline);
+    this.lightning = new Lightning(
+      options.radius,
+      this.weatherState,
+      this.lighting,
+      this.pipeline?.sceneDistance ?? null,
+    );
+    this.lightning.groundAt = (d) =>
+      this.useTiles && this.terrainReady ? this.terrain.displayHeightAt(d) : null;
+    if (this.pipeline) {
+      this.precipitation = new Precipitation(
+        this.weatherState,
+        this.lighting,
+        this.pipeline.sceneDistance,
+      );
+      this.pipeline.overlay.add(this.precipitation.group, this.lightning.group);
+    }
+    this.inputEnabled = options.input !== false;
+  }
+
+  /**
+   * Whether mouse, touch and keyboard drive this scene's camera. Both views share one
+   * canvas, so only the active view listens.
+   */
+  get inputEnabled(): boolean {
+    return this.detachInput !== null;
+  }
+
+  set inputEnabled(on: boolean) {
+    if (on === this.inputEnabled) return;
+    if (on && this.mode === 'chase') {
+      // The chase target's input belongs to the app.
+      this.detachInput = () => {};
+    } else if (on) {
+      this.detachInput = attachOrbitInput(
+        this.renderer.domElement,
+        this.mode === 'observer' ? this.observer : this.orbit,
+        () => (this.camera.fov * Math.PI) / 180 / this.viewportHeight,
+      );
+    } else {
+      this.detachInput!();
+      this.detachInput = null;
+    }
+  }
+
+  /** Which camera draws the view; input follows it. */
+  get cameraMode(): WorldCameraMode {
+    return this.mode;
+  }
+
+  set cameraMode(mode: WorldCameraMode) {
+    if (mode === this.mode) return;
+    const listening = this.inputEnabled;
+    this.inputEnabled = false;
+    this.mode = mode;
+    this.inputEnabled = listening;
+  }
+
+  /**
+   * Infrastructure drawn on the terrain: buildings and tree
+   * clearings here; roads and lights come with the terrain world.
+   */
+  setInfrastructure(scene: InfraScene | null): void {
+    this.structures.setScene(scene);
+    this.forest.setInfrastructure(scene);
+    this.groundCover.setInfrastructure(scene);
+    this.props.setInfrastructure(scene);
+  }
+
+  resize(width: number, height: number): void {
+    this.renderer.setSize(width, height, false);
+    this.viewportHeight = Math.max(1, height);
+    this.camera.aspect = width / Math.max(1, height);
+    this.camera.updateProjectionMatrix();
+  }
+
+  /** Advances camera easing and renders one frame. `dt` is real seconds since the last frame. */
+  render(dt: number): void {
+    const tiles = this.useTiles && this.terrainReady;
+    let o: ViewCamera;
+    /** Height of the eye above the ground (m). */
+    let aboveGround: number;
+    if (this.mode === 'chase') {
+      const ch = this.chase;
+      ch.terrainMaxHeight = this.globe.maxDisplayedHeight;
+      ch.groundAt = tiles ? (d) => this.terrain.displaySurfaceAt(d) : null;
+      ch.update(dt);
+      this.camera.fov = ch.fov / DEG;
+      o = ch;
+      aboveGround = ch.height;
+    } else if (this.mode === 'observer') {
+      const ob = this.observer;
+      ob.terrainMaxHeight = this.globe.maxDisplayedHeight;
+      // The finest drawn surface, asked after each move so the observer never dips into it;
+      // from high up the coarse tiles' height, so orbit does not pin a fine tile under the eye.
+      ob.groundAt = tiles
+        ? (d) =>
+            ob.height > OBSERVER_FINE_GROUND_HEIGHT
+              ? this.terrain.displayHeightAt(d)
+              : this.terrain.displaySurfaceAt(d)
+        : null;
+      ob.update(dt);
+      this.camera.fov = ob.fov / DEG;
+      o = ob;
+      aboveGround = ob.height;
+    } else {
+      const fc = this.orbit;
+      fc.terrainMaxHeight = this.globe.maxDisplayedHeight;
+      // Ground clamp and near plane from the tile data under the camera (null until loaded).
+      fc.groundHeight = tiles
+        ? this.terrain.displayHeightAt(this.scratch.copy(fc.eye).normalize())
+        : null;
+      fc.update(dt);
+      this.camera.fov = 45;
+      o = fc;
+      aboveGround = fc.altitude - Math.max(0, fc.groundHeight ?? 0);
+    }
+
+    // Camera at the origin, oriented from float64 vectors.
+    this.camera.position.set(0, 0, 0);
+    this.camera.up.set(o.up.x, o.up.y, o.up.z);
+    this.camera.lookAt(o.forward.x, o.forward.y, o.forward.z);
+    this.camera.near = o.near;
+    this.camera.far = o.far;
+    this.camera.updateProjectionMatrix();
+
+    // The effects' clock: real seconds, none while the game is paused.
+    const effectDt = this.paused ? 0 : dt;
+    this.sunLight.position.set(this.sun.x, this.sun.y, this.sun.z);
+    // The shell shows only where the pipeline does not draw the volumetric clouds.
+    this.clouds.volumetric =
+      this.postEnabled &&
+      this.pipeline !== null &&
+      this.pipeline.volumetricsEnabled &&
+      this.pipeline.volumetrics === this.volumetrics.source;
+    this.clouds.update(o.eye);
+    moonDirection(this.gameTime, this.planetOrbit, this.calendar, this.moon);
+    this.lighting.update(o.eye, this.sun, this.moon);
+    // The ground gets wet and dries in game time: under time acceleration a shower's wet
+    // ground would otherwise last for hours of game time (3 real minutes at 60×). Never
+    // slower than real time, so a view whose game clock stands still settles (previews).
+    const wetDt = wetnessStep(effectDt, this.gameTime - this.wetAt);
+    this.wetAt = this.gameTime;
+    this.weatherState.update(
+      this.weatherView,
+      o.eye,
+      o.eye.length() - this.lighting.radius,
+      this.gameTime,
+      effectDt,
+      wetDt,
+    );
+    // Which marches run this frame and between which heights, the key light, the fog's drift.
+    this.volumetrics.groundScale = this.terrain.exaggerationUniform.value;
+    this.volumetrics.update(o.eye, effectDt);
+    // Lightning first: its flash lights the particles too. Particles and the bolt have a least
+    // width in pixels of the drawing buffer, which the render scale and the display's pixel
+    // ratio make finer or coarser than CSS pixels; in CSS pixels a skyfall thinned to dots at
+    // a low render scale.
+    const fovY = (this.camera.fov * Math.PI) / 180;
+    const bufferHeight = Math.max(1, this.renderer.getDrawingBufferSize(this.bufferSize).y);
+    this.lightning.update({
+      view: this.weatherView,
+      eye: o.eye,
+      gameTime: this.gameTime,
+      dt: effectDt,
+      pixelAngle: fovY / bufferHeight,
+    });
+    this.precipitation?.update({
+      eye: o.eye,
+      forward: o.forward,
+      up: o.up,
+      dt: effectDt,
+      fovY,
+      aspect: this.camera.aspect,
+      viewportHeight: bufferHeight,
+      aboveGround,
+      near: o.near,
+    });
+    this.lighting.atmosphere.sky.setCelestial(
+      this.lighting.sunElevation,
+      this.lighting.night,
+      moonIlluminatedFraction(this.sun, this.moon),
+      celestialRotation(this.gameTime, this.planetOrbit, this.calendar),
+      this.weatherState.clock.value,
+    );
+
+    // World object placement: float64 subtraction first, then write float32.
+    placePlanetCentered(this.globe.group, o.eye);
+    this.beforeDraw?.(o.eye);
+    // The air contrails and vortices form in: the surface temperature under the camera and
+    // the cloud cover for humidity.
+    if (this.weatherView?.ready) {
+      const r = this.weatherView.report(this.scratch.copy(o.eye).normalize(), this.gameTime);
+      this.effects.air.temperature = r.temperature;
+      this.effects.air.humidity = Math.min(1, r.cloudCover * 0.8 + (r.precipitation > 0 ? 0.2 : 0));
+    }
+    // After the owners have moved their sources and fired their events this frame.
+    const w = this.weatherState.wind.value;
+    this.effects.update(this.renderer, {
+      eye: o.eye,
+      dt: effectDt,
+      wind: this.effectsWind.set(w.x, w.y, w.z),
+      pixelAngle: fovY / bufferHeight,
+    });
+
+    // Micro-facets only while the camera is low enough to see them.
+    this.terrain.micro.setCamera(aboveGround);
+    this.globe.group.visible = !tiles;
+    this.terrain.group.visible = tiles;
+    if (tiles) {
+      this.terrain.update({
+        eye: o.eye,
+        velocity: this.motion.update(o.eye, dt),
+        forward: o.forward,
+        up: o.up,
+        fovY: (this.camera.fov * Math.PI) / 180,
+        aspect: this.camera.aspect,
+        viewportHeight: this.viewportHeight,
+        radius: this.orbit.radius,
+        maxHeight: this.globe.maxDisplayedHeight,
+      });
+      // Trees and buildings skip tiles outside the frustum.
+      const cull = {
+        eye: o.eye,
+        forward: o.forward,
+        up: o.up,
+        fovY: (this.camera.fov * Math.PI) / 180,
+        aspect: this.camera.aspect,
+      };
+      this.forest.setDownwash(this.groundCover.currentDownwash, o.eye, effectDt);
+      this.forest.update(o.eye, aboveGround, cull);
+      this.groundCover.update(o.eye, aboveGround, cull, {
+        view: this.weatherView,
+        gameTime: this.gameTime,
+        dt: effectDt,
+      });
+      // A downwash's ring on water.
+      this.terrain.water.setDownwash(this.groundCover.currentDownwash, o.eye);
+      this.structures.setInk(
+        this.structures.inkWidth,
+        (this.camera.fov * Math.PI) / 180 / this.viewportHeight,
+      );
+      // Settlements from their plans replace the town scatter where they draw.
+      this.cities.enabled = this.structures.enabled && this.citiesOn && this.cities.hasWorld;
+      this.structures.towns = !this.cities.enabled;
+      this.structures.update(o.eye, aboveGround, cull);
+      this.cities.update(o.eye, aboveGround, cull);
+      this.props.update(o.eye, aboveGround);
+      this.bridges.update(o.eye, aboveGround);
+    } else {
+      this.bridges.group.visible = false;
+      this.forest.group.visible = false;
+      this.groundCover.group.visible = false;
+      this.props.group.visible = false;
+      this.structures.group.visible = false;
+      this.cities.group.visible = false;
+    }
+
+    // Cloud coverage for shadows, re-baked when the clouds have moved.
+    this.clouds.bake(this.renderer, performance.now());
+    // The sky-view LUT, re-baked when the camera's height or the lights have changed.
+    this.lighting.atmosphere.bakeSky(this.renderer);
+    // Mountain shadows, a compute pass or so per frame while the sun is low.
+    this.shadows.exaggeration = this.terrain.exaggerationUniform.value;
+    if (tiles) this.shadows.update(this.renderer, o.eye, this.sun, dt);
+    else this.shadows.strength.value = 0;
+    // Rain darkens the ground.
+    this.terrain.land.wetness.value = this.weatherState.wetness.value;
+    // The sea follows the wind: the gusts' streaks run along it, and storms raise
+    // whitecaps. Only the direction is taken: the wind is read at the camera's height.
+    const wind = this.weatherState.wind.value;
+    const windSpeed = wind.length();
+    if (windSpeed > 0.5) this.terrain.water.windDirection.value.copy(wind).divideScalar(windSpeed);
+    else this.terrain.water.windDirection.value.set(0, 0, 0);
+    this.terrain.water.seaState.value = 1 + 0.9 * this.weatherState.storm.value;
+    this.draw(o.eye);
+  }
+
+  /** Draws the frame through the pipeline, or directly without one. */
+  private draw(eye: Readonly<Vec3d>): void {
+    const pipeline = this.postEnabled ? this.pipeline : null;
+    if (pipeline) {
+      // The time-of-day grade follows the sun's elevation at the camera; the sun rises in the east.
+      const up = this.scratch.copy(eye).normalize();
+      pipeline.sunElevation.value = Math.asin(Math.min(1, Math.max(-1, up.dot(this.sun))));
+      const eastward = this.sun.x * up.z - this.sun.z * up.x;
+      pipeline.morning.value = Math.min(1, Math.max(-1, eastward / 0.2));
+      try {
+        pipeline.render(this.scene, this.camera);
+        return;
+      } catch (error) {
+        console.warn('Post-processing failed; the world view draws directly.', error);
+        pipeline.dispose();
+        this.pipeline = null;
+      }
+    }
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  /**
+   * After a camera cut or a jump of the game clock (a new flight, another station, a seek):
+   * the effects that remember the last frame start over. The ground takes its wetness from
+   * the weather at the new place, fog banks and particles forget the old camera, no thunder
+   * plays for the time skipped, and the mountain shadows fade in again.
+   */
+  resetAtmosphere(): void {
+    this.weatherState.reset();
+    this.volumetrics.reset();
+    this.precipitation?.reset();
+    this.lightning.reset();
+    this.effects.clear();
+    this.shadows.reset();
+    this.onCut?.();
+  }
+
+  dispose(): void {
+    this.inputEnabled = false;
+    this.globe.dispose();
+    this.terrain.dispose();
+    this.forest.dispose();
+    this.groundCover.dispose();
+    this.props.dispose();
+    this.structures.dispose();
+    this.cities.dispose();
+    this.bridges.dispose();
+    this.clouds.dispose();
+    this.weather.dispose();
+    this.shadows.dispose();
+    this.lighting.atmosphere.dispose();
+    this.precipitation?.dispose();
+    this.effects.dispose();
+    this.lightning.dispose();
+    this.pipeline?.dispose();
+  }
+}

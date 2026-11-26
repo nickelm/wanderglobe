@@ -1,0 +1,116 @@
+/*
+ * The demo's panels: dark translucent panels, white monospaced text, amber for highlights
+ * and selection, square corners, no drop shadows.
+ */
+.wg-panel {
+  position: fixed;
+  background: rgb(0 0 0 / 0.66);
+  color: #f2f2f2;
+  font:
+    13px/1.45 'JetBrains Mono',
+    'Share Tech Mono',
+    ui-monospace,
+    Consolas,
+    monospace;
+  padding: 12px 14px;
+  border-radius: 0;
+  box-sizing: border-box;
+  z-index: 20;
+}
+
+.wg-panel[hidden] {
+  display: none;
+}
+
+.wg-panel h1,
+.wg-panel h2 {
+  margin: 0 0 8px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.wg-panel h2 {
+  font-size: 13px;
+  margin-top: 10px;
+}
+
+.wg-panel .wg-note {
+  color: #b9c0c8;
+  font-size: 12px;
+}
+
+.wg-panel button,
+.wg-panel select,
+.wg-panel input[type='text'] {
+  font: inherit;
+  color: #f2f2f2;
+  background: rgb(255 255 255 / 0.08);
+  border: 1px solid rgb(255 255 255 / 0.3);
+  border-radius: 0;
+  padding: 3px 8px;
+}
+
+.wg-panel select option {
+  color: #f2f2f2;
+  background: #1c2024;
+}
+
+.wg-panel button {
+  cursor: pointer;
+}
+
+.wg-panel button:hover:not(:disabled) {
+  border-color: #ffb347;
+  color: #ffb347;
+}
+
+.wg-panel button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.wg-panel button.wg-primary {
+  border-color: #ffb347;
+  color: #ffb347;
+  padding: 6px 18px;
+  font-weight: 600;
+}
+
+/* The start screen: a column on the right, over the map. */
+.wg-start {
+  top: 16px;
+  right: 16px;
+  width: min(30rem, calc(100vw - 32px));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.wg-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.wg-panel input[type='range'] {
+  width: 10rem;
+  accent-color: #ffb347;
+}
+
+/* The help line at the bottom while walking or flying. */
+.wg-help {
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  padding: 6px 12px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.wg-help kbd {
+  color: #ffb347;
+  font: inherit;
+}

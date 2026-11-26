@@ -1,0 +1,8 @@
+dist
+node_modules
+coverage
+package-lock.json
+tools/out
+# Authored by hand; the sources of truth for the world and its look. Do not reformat.
+docs/world-design.md
+docs/visual-style.md

@@ -1,0 +1,110 @@
+/**
+ * Model palettes and patch schemes (visual-style, Palette), as data shared by
+ * the model builder and the model viewer. Colors are sRGB hex strings as the
+ * guide writes them; the builder converts them to linear.
+ */
+
+/** A patch scheme: large flat patches over the faces of `camo` groups (rock, timber, cloth). */
+export interface CamoScheme {
+  name: string;
+  /** Patch colors, drawn by a low-frequency pattern over face centers. */
+  colors: readonly string[];
+  /** Underside color for faces facing down, if any. */
+  underside?: string;
+  /** Patch size (m): the pattern's feature size. */
+  patch: number;
+}
+
+/** The patch schemes. */
+export const SCHEMES: Record<string, CamoScheme> = {
+  // Burnt: every patched face charred to browns and black.
+  burnt: { name: 'Burnt', colors: ['#2E2A26', '#3B342D', '#211F1C'], patch: 1.5 },
+  // Ground cover: rock shades per face, and gray rock with lichen, cool grays a little
+  // darker than warm open ground so boulders stand out from it; the bounce light keeps
+  // their shaded sides from going black.
+  rock: { name: 'Rock', colors: ['#77736E', '#8A857E', '#64605B'], patch: 0.35 },
+  'rock-lichen': {
+    name: 'Rock with lichen',
+    colors: ['#77736E', '#8A857E', '#8F8E5E', '#64605B'],
+    patch: 0.3,
+  },
+  sandstone: { name: 'Sandstone', colors: ['#B8693C', '#C98D58', '#A65A36'], patch: 0.5 },
+  // Timber and cloth, for figures and props.
+  timber: { name: 'Timber', colors: ['#6B4F32', '#7D5C3A', '#5A4229'], patch: 0.4 },
+  cloth: { name: 'Cloth', colors: ['#6C7A9C', '#5B6888'], patch: 0.3 },
+};
+
+/** Named colors specs may use for a group (the style guide's tables, plus model materials). */
+export const MODEL_COLORS: Record<string, string> = {
+  // Buildings (pale concrete and muted paint).
+  concrete: '#A9A69E',
+  'concrete-dark': '#8D8A83',
+  // Bridge decks.
+  asphalt: '#55565A',
+  'paint-green': '#5E6B4F',
+  'paint-sand': '#B3A585',
+  'paint-white': '#D9D7D0',
+  steel: '#7A7C7E',
+  opening: '#1A1B1D',
+  glass: '#2C3A44',
+  earth: '#6E6450',
+  // Settlements (Part I, Terrain and Water: walls and roofs).
+  wall: '#C9BFAF',
+  'wall-dark': '#B5A898',
+  'roof-red': '#8E5A48',
+  'roof-gray': '#5E5E62',
+  // Vegetation (Part I, Palette: the canopy shades of temperate and conifer forest, plus
+  // a lighter birch green and barks; tree kit).
+  'leaf-conifer-dark': '#24382A',
+  'leaf-conifer': '#2C4434',
+  'leaf-conifer-light': '#35503C',
+  'leaf-dark': '#2F4A2A',
+  leaf: '#3B5A33',
+  'leaf-light': '#466B3B',
+  'leaf-birch': '#52713A',
+  'leaf-birch-light': '#5F7E40',
+  'leaf-dry': '#6B6A3A',
+  bark: '#4A3A2C',
+  'bark-dark': '#3A2E24',
+  'bark-pale': '#BDB8AA',
+  'bark-dead': '#6A625A',
+  // Ground cover: grass from Part I's grassland shades, dry grass from
+  // savanna's, reeds, and muted flowers; the cover takes the ground's color in the scene.
+  'grass-dark': '#6B7C40',
+  grass: '#7A8C4A',
+  'grass-light': '#8A9A55',
+  'grass-dry': '#A89A5A',
+  'grass-dry-light': '#B8AA68',
+  reed: '#7F8A4A',
+  'reed-head': '#5A3E28',
+  'flower-cream': '#E3D9B8',
+  'flower-yellow': '#D4B04A',
+  'flower-violet': '#9A86AE',
+  // Figures.
+  skin: '#B88A6A',
+  cloth: '#6C7A9C',
+  'cloth-dark': '#3B3F4A',
+  leather: '#2A2724',
+  timber: '#6B4F32',
+};
+
+/** Emissive colors (visual-style, Light and Emissives). */
+export const EMISSIVE_COLORS: Record<string, string> = {
+  'signal-red': '#FF3B30',
+  'signal-green': '#34C759',
+  'signal-white': '#FFFFFF',
+  beacon: '#FF3B30',
+  lamp: '#FFD27A',
+  flood: '#FFD27A',
+  window: '#FFC98A',
+  ember: '#FFB347',
+};
+
+export function hexToLinear(hex: string): [number, number, number] {
+  const v = parseInt(hex.slice(1), 16);
+  const lin = (c: number) => {
+    const s = c / 255;
+    return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  };
+  return [lin((v >> 16) & 255), lin((v >> 8) & 255), lin(v & 255)];
+}

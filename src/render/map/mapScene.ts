@@ -1,0 +1,585 @@
+/**
+ * The world map's scene (visual-style, The World Map): an illustrated globe from about
+ * 3,000 km down to a zoom floor of about 100 km. It has its own Three.js scene and
+ * camera and stays resident beside the world view's scene; the app renders whichever
+ * view is active.
+ *
+ * The base map is the relief mesh (mapRelief.ts) once the world's global pass exists;
+ * before that, the cell-grid globe (common/globeMesh.ts) at the same 4× relief stands
+ * in. The relief has the cartographic hillshade; the fallback globe has a scene light
+ * fixed at the screen's upper left. There is no physical sky, aerial perspective or
+ * atmosphere here, only a flat background. Everything is placed camera-relative
+ * (common/cameraRelative.ts).
+ */
+import { SectionTimer } from '../common/sectionTimer';
+import type { ZoneRecord } from '../../world/zones';
+import {
+  AmbientLight,
+  DirectionalLight,
+  NoToneMapping,
+  PerspectiveCamera,
+  Scene,
+  Vector3,
+} from 'three/webgpu';
+import type { WebGPURenderer } from 'three/webgpu';
+import { uniform } from 'three/tsl';
+import type { CubeGrid } from '../../core/cubeGrid';
+import type { WorldSeed } from '../../core/rng';
+import { Vec3d } from '../../core/vec3d';
+import type { World } from '../../world/pipeline';
+import type { WorldGraph } from '../../world/graph/graph';
+import { placePlanetCentered } from '../common/cameraRelative';
+import { GlobeMesh } from '../common/globeMesh';
+import type { ViewMode } from '../common/globeMesh';
+import { attachOrbitInput } from '../common/orbitCamera';
+import { MapCamera } from './mapCamera';
+import { MAP_EXAGGERATION, MapRelief } from './mapRelief';
+import type { MapReliefWorld } from './mapRelief';
+import { mapLightList, MapLights } from './mapLights';
+import { backgroundNode } from './mapFinish';
+import { graticuleStep, pickSphere, ringStep } from './graticule';
+import type { WeatherField } from '../common/weatherField';
+import { ZOOM_BANDS, ZoomBands } from './zoomBands';
+import { GlyphLayer } from './glyphLayer';
+import { drawOverlay, LabelLayer, SETTLE_TIME } from './labels/labelLayer';
+import { buildLabels } from './labels/labelModel';
+import { perspectiveView } from './labels/labelPlacement';
+import type { LabelView } from './labels/labelPlacement';
+import type { FontAtlas } from './labels/fontAtlas';
+import { layoutGlyphs } from './glyphLayout';
+import { CubeGrid as FeatureGrid } from '../../core/cubeGrid';
+import { MapOverlayLayer } from './overlays/mapOverlayLayer';
+import { Biome } from '../../world/biomes';
+import { buildInfraOverlays, INFRA_LAYERS } from './infra/infraModel';
+import type { InfraLayer } from './infra/infraModel';
+import { layoutCityGlyphs } from './infra/cityGlyphs';
+import { SETTLEMENT_GLYPHS } from './glyphLayout';
+
+export interface WorldMapSceneOptions {
+  radius: number;
+  grid: CubeGrid;
+  /** Attach mouse and keyboard input to the canvas (default true; off for headless renders). */
+  input?: boolean;
+  /** The live cloud field for the map's weather; none when absent. */
+  weather?: WeatherField;
+}
+
+export class WorldMapScene {
+  readonly scene = new Scene();
+  readonly camera: PerspectiveCamera;
+  /** The view's camera: focus, altitude, heading; tilt follows the altitude. */
+  orbit: MapCamera;
+  /** Tiled relief mesh at 4×; drawn once a terrain world is set. */
+  readonly relief: MapRelief;
+  private readonly weather: WeatherField | null;
+  /** Fallback base map before the global pass: the cell-grid globe. */
+  readonly globe: GlobeMesh;
+  /** Draw the relief tiles when a terrain world exists (otherwise the cell-grid globe). */
+  useTiles = true;
+  /**
+   * Roads and railways (under the glyphs) and site symbols (over them): the map's
+   * infrastructure, drawn by the overlay layer.
+   */
+  readonly infraLines: MapOverlayLayer<InfraLayer>;
+  readonly infraSites: MapOverlayLayer<InfraLayer>;
+  /** CPU time per section of `render`: `?dev&cputime=1` in the app, `PERF` in the preview. */
+  readonly cpu = new SectionTimer();
+  /** Urban fills and settlement glyphs (GUI toggle). */
+  showTowns = true;
+  /** Settlement lights on the night side. */
+  readonly lights: MapLights;
+  /** Mountains, hills, forest tokens and dunes. */
+  readonly glyphs: GlyphLayer;
+  /** GUI toggle for the glyphs. */
+  showGlyphs = true;
+  /** Names on the map; drawn once fonts are set. */
+  readonly labels = new LabelLayer();
+  /** GUI toggle for the labels. */
+  showLabels = true;
+  /** Drawn after the map without a tone curve, so labels keep their colors. */
+  private readonly overlayScene = new Scene();
+  private viewportWidth = 1;
+  private readonly lastEye = new Vec3d();
+  private readonly lastForward = new Vec3d();
+  /** Real time the camera has been still (s). */
+  private stillTime = 0;
+  /** Zoom band from the camera altitude, with fades and a change event. */
+  readonly bands: ZoomBands;
+  /**
+   * Each band's eased fade factor (0..1) for shaders: band content multiplies its
+   * opacity by its band's factor, so it fades in and out with the band.
+   */
+  readonly bandFade = { globe: uniform(1), continent: uniform(0), region: uniform(0) };
+  /** Unit vector toward the sun, world frame; set by the app from the ephemeris. */
+  readonly sun = new Vec3d(1, 0.6, 0.8).normalize();
+  private detachInput: (() => void) | null = null;
+  private viewportHeight = 1;
+  private readonly reliefLight = new DirectionalLight(0xffffff, 2.2);
+  private readonly lightDir = new Vec3d();
+  private readonly lightRight = new Vec3d();
+  /** World and grid waiting to be built; applied on the next render, so a hidden view costs nothing. */
+  private pendingGrid: CubeGrid | null = null;
+  private pendingWorld: { world: World | null } | null = null;
+  /** Valley floor for the climate texture, applied after any pending world. */
+  private pendingFloor: { floor: Float32Array | null } | null = null;
+  /** The world and grid on display, and whether the lights need rebuilding. */
+  private world: World | null = null;
+  private grid: CubeGrid;
+  private graphData: { graph: WorldGraph } | null = null;
+  private lightsDirty = false;
+  /** Called with the ground point (unit direction) a click selected, e.g. to pick a place to walk. */
+  onGroundPick: ((dir: Readonly<Vec3d>) => void) | null = null;
+  /** Background rim uniforms: planet center relative to the camera, radians per pixel. */
+  private readonly planetCenter = uniform(new Vector3());
+  private readonly pixelAngle = uniform(0.001);
+  /** Graticule and range rings (GUI toggles), and the selected point for the rings. */
+  showGraticule = false;
+  showRings = true;
+  selection: Vec3d | null = null;
+
+  constructor(
+    private readonly renderer: WebGPURenderer,
+    options: WorldMapSceneOptions,
+  ) {
+    this.camera = new PerspectiveCamera(45, 1, 1, 2);
+    this.weather = options.weather ?? null;
+    this.relief = new MapRelief(this.weather);
+    this.orbit = new MapCamera(options.radius);
+    this.bands = new ZoomBands(this.orbit.altitude);
+    for (const b of ZOOM_BANDS) this.bandFade[b].value = this.bands.fade(b);
+    this.globe = new GlobeMesh(options.grid, options.radius);
+    this.globe.setExaggeration(MAP_EXAGGERATION);
+    const infraUniforms = {
+      exaggeration: this.relief.exaggeration,
+      daylight: {
+        sunDirection: this.relief.sunDirection,
+        nightStrength: this.relief.nightStrength,
+        twilightStrength: this.relief.twilightStrength,
+      },
+    };
+    // Roads and railways draw before the glyphs and night lights; symbols after them.
+    this.infraLines = new MapOverlayLayer<InfraLayer>(options.radius, infraUniforms, {
+      layers: INFRA_LAYERS.filter((l) => l !== 'sites'),
+      renderOrder: -10,
+    });
+    this.infraSites = new MapOverlayLayer<InfraLayer>(options.radius, infraUniforms, {
+      layers: ['sites'],
+      renderOrder: 12,
+    });
+    this.lights = new MapLights(options.radius, this.relief.exaggeration);
+    this.glyphs = new GlyphLayer(options.radius, {
+      exaggeration: this.relief.exaggeration,
+      sunDirection: this.relief.sunDirection,
+      nightStrength: this.relief.nightStrength,
+      twilightStrength: this.relief.twilightStrength,
+      finish: this.relief.finish,
+      bandFade: { continent: this.bandFade.continent, region: this.bandFade.region },
+    });
+    this.grid = options.grid;
+    // Flat background with a thin pale rim around the globe, finished like the map; the
+    // map has no physical sky.
+    this.scene.backgroundNode = backgroundNode({
+      center: this.planetCenter,
+      radius: options.radius,
+      pixelAngle: this.pixelAngle,
+      strength: this.relief.finish,
+    });
+    this.scene.add(
+      this.globe.group,
+      this.relief.group,
+      this.glyphs.group,
+      this.lights.group,
+      this.infraLines.group,
+      this.infraSites.group,
+    );
+    this.overlayScene.add(this.labels.group);
+    this.scene.add(this.reliefLight, new AmbientLight(0xffffff, 0.55));
+    this.inputEnabled = options.input !== false;
+  }
+
+  /** Whether mouse, touch and keyboard drive this scene's camera (only the active view listens). */
+  get inputEnabled(): boolean {
+    return this.detachInput !== null;
+  }
+
+  set inputEnabled(on: boolean) {
+    if (on === this.inputEnabled) return;
+    if (on) {
+      const detachOrbit = attachOrbitInput(
+        this.renderer.domElement,
+        this.orbit,
+        () => (this.camera.fov * Math.PI) / 180 / this.viewportHeight,
+      );
+      const detachSelect = this.attachSelection(this.renderer.domElement);
+      this.detachInput = () => {
+        detachOrbit();
+        detachSelect();
+      };
+    } else {
+      this.detachInput!();
+      this.detachInput = null;
+    }
+  }
+
+  /**
+   * Selection: a click (press and release within 5 px and 400 ms, so drags still pan)
+   * selects the ground point for the range rings and `onGroundPick`; Escape clears it.
+   */
+  private attachSelection(el: HTMLElement): () => void {
+    let down: { x: number; y: number; t: number } | null = null;
+    const onDown = (e: PointerEvent) => {
+      down = e.button === 0 ? { x: e.clientX, y: e.clientY, t: performance.now() } : null;
+    };
+    const onUp = (e: PointerEvent) => {
+      const d = down;
+      down = null;
+      if (!d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 5) return;
+      if (performance.now() - d.t > 400) return;
+      const rect = el.getBoundingClientRect();
+      const x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      const y = 1 - ((e.clientY - rect.top) / rect.height) * 2;
+      this.selectAt(x, y);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code === 'Escape') this.selection = null;
+    };
+    el.addEventListener('pointerdown', onDown);
+    el.addEventListener('pointerup', onUp);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      el.removeEventListener('pointerdown', onDown);
+      el.removeEventListener('pointerup', onUp);
+      window.removeEventListener('keydown', onKey);
+    };
+  }
+
+  /** Selects the ground point at normalized device coordinates (x, y in −1..1), or clears it. */
+  selectAt(x: number, y: number): void {
+    const o = this.orbit;
+    const t = Math.tan((this.camera.fov * Math.PI) / 360);
+    const right = o.forward.clone().cross(o.up);
+    const dir = o.forward
+      .clone()
+      .addScaled(right, x * t * this.camera.aspect)
+      .addScaled(o.up, y * t)
+      .normalize();
+    this.selection = pickSphere(o.eye, dir, o.radius);
+    if (this.selection) this.onGroundPick?.(this.selection);
+  }
+
+  setGrid(grid: CubeGrid): void {
+    this.pendingGrid = grid;
+  }
+
+  /** The world to draw; built lazily on the next render. */
+  setWorld(world: World | null): void {
+    this.pendingWorld = { world };
+  }
+
+  setFaceSeed(seed: WorldSeed): void {
+    this.globe.setFaceSeed(seed);
+  }
+
+  setViewMode(mode: ViewMode): void {
+    this.globe.setViewMode(mode);
+  }
+
+  /** Valley floor per tectonic cell (physical m) for the snow line. */
+  setValleyFloor(floor: Float32Array | null): void {
+    this.pendingFloor = { floor };
+  }
+
+  /** The world's tiles for the relief mesh (null until the global pass, or for none). */
+  setTerrainWorld(world: MapReliefWorld | null): void {
+    this.relief.setWorld(world);
+  }
+
+  /** Zones from the eroded world, for their labels; null to drop them. */
+  setZones(zones: readonly ZoneRecord[] | null): void {
+    this.zones = zones;
+    this.lightsDirty = true;
+  }
+
+  private zones: readonly ZoneRecord[] | null = null;
+
+  /** The world graph: habitability for the farmland, urban extents, lights, glyphs and labels. */
+  setGraph(graph: WorldGraph | null): void {
+    // Farmland lies on settled land.
+    this.relief.habitability.set(graph?.habitability ?? null, graph?.resolution ?? 1);
+    // Urban extents for the urban fill.
+    this.relief.urban.set(graph?.urban ?? null);
+    this.graphData = graph ? { graph } : null;
+    this.lightsDirty = true;
+  }
+
+  /** Shows or hides roads, railways or site symbols; route names go with roads. */
+  setInfraVisible(layer: InfraLayer, on: boolean): void {
+    this.infraLines.visible[layer] = on;
+    this.infraSites.visible[layer] = on;
+    this.updateHiddenLabels();
+  }
+
+  private updateHiddenLabels(): void {
+    this.labels.setHidden([
+      ...(this.infraLines.visible.roads ? [] : ['roads']),
+      ...(this.infraSites.visible.sites ? [] : ['sites']),
+    ]);
+  }
+
+  /** The label fonts' atlas (fontAtlas.ts); labels draw once it is set. */
+  setLabelFonts(atlas: FontAtlas): void {
+    this.labels.setFonts(atlas);
+  }
+
+  resize(width: number, height: number): void {
+    this.viewportWidth = Math.max(1, width);
+    this.viewportHeight = Math.max(1, height);
+    this.labels.invalidate();
+    this.camera.aspect = width / Math.max(1, height);
+    this.camera.updateProjectionMatrix();
+  }
+
+  /** Advances camera easing and renders one frame. `dt` is real seconds since the last frame. */
+  render(dt: number): void {
+    const cpu = this.cpu;
+    cpu.begin();
+    if (this.pendingGrid) {
+      if (this.pendingGrid.n !== this.globe.resolution) this.globe.setGrid(this.pendingGrid);
+      this.grid = this.pendingGrid;
+      this.pendingGrid = null;
+    }
+    if (this.pendingWorld) {
+      this.globe.setWorld(this.pendingWorld.world);
+      // Climate for the seasonal snow line, sea ice and lake ice.
+      if (this.pendingWorld.world) this.relief.climate.setWorld(this.pendingWorld.world);
+      this.world = this.pendingWorld.world;
+      this.pendingWorld = null;
+    }
+    if (this.pendingFloor) {
+      this.relief.climate.setValleyFloor(this.pendingFloor.floor);
+      this.pendingFloor = null;
+      this.lightsDirty = true;
+    }
+    if (this.lightsDirty) {
+      // Lights sit on the world's terrain: build them once the graph and world agree.
+      this.lightsDirty = false;
+      const d = this.graphData;
+      const w = this.world;
+      if (d && w && w.info.resolution === this.grid.n) {
+        const grid = this.grid;
+        const dir = new Vec3d();
+        this.lights.setLights(
+          mapLightList(
+            d.graph,
+            (x, y, z) => w.maps.height[grid.cellOfDirection(dir.set(x, y, z))]!,
+          ),
+        );
+        const heightAt = (p: Readonly<[number, number, number]>) =>
+          w.maps.height[grid.cellOfDirection(dir.set(p[0], p[1], p[2]))]!;
+        this.glyphs.setGlyphs([
+          ...glyphSets(d.graph, w, grid),
+          ...layoutCityGlyphs(d.graph.settlements, (x, y, z) => heightAt([x, y, z])),
+        ]);
+        const dry = (p: Readonly<[number, number, number]>) => Math.max(0, heightAt(p));
+        const infra = buildInfraOverlays(d.graph);
+        this.infraLines.setOverlays(infra, dry);
+        this.infraSites.setOverlays(infra, dry);
+        this.labels.setLabels(buildLabels(d.graph, heightAt, this.zones));
+      } else {
+        this.lights.setLights(null);
+        this.glyphs.setGlyphs(null);
+        this.infraLines.setOverlays(null, () => 0);
+        this.infraSites.setOverlays(null, () => 0);
+        this.labels.setLabels(null);
+      }
+    }
+    cpu.lap('world');
+
+    const o = this.orbit;
+    o.terrainMaxHeight = this.globe.maxDisplayedHeight;
+    o.update(dt);
+    this.bands.update(o.altitude, dt);
+    for (const b of ZOOM_BANDS) this.bandFade[b].value = this.bands.fade(b);
+
+    // Camera at the origin, oriented from float64 vectors.
+    this.camera.position.set(0, 0, 0);
+    this.camera.up.set(o.up.x, o.up.y, o.up.z);
+    this.camera.lookAt(o.forward.x, o.forward.y, o.forward.z);
+    this.camera.near = o.near;
+    this.camera.far = o.far;
+    this.camera.updateProjectionMatrix();
+
+    // Relief light from the screen's upper left, toward the viewer: it turns with the
+    // camera and never with the sun, so ranges always read the same way.
+    const right = this.lightRight.copy(o.forward).cross(o.up);
+    this.lightDir
+      .set(0, 0, 0)
+      .addScaled(right, -1)
+      .addScaled(o.up, 1)
+      .addScaled(o.forward, -0.8)
+      .normalize();
+    this.reliefLight.position.set(this.lightDir.x, this.lightDir.y, this.lightDir.z);
+    // The hillshade light comes from the screen's upper left at every point.
+    this.relief.screenRight.value.set(right.x, right.y, right.z);
+    this.relief.screenUp.value.set(o.up.x, o.up.y, o.up.z);
+    // Patterns are anchored to the ground; the field grid shows from the Continent band
+    // down, fading with the bands.
+    this.relief.eye.value.set(o.eye.x, o.eye.y, o.eye.z);
+    // The ephemeris sun decides day and night on the map.
+    this.relief.sunDirection.value.set(this.sun.x, this.sun.y, this.sun.z);
+    // Map scale at the screen center, in drawing-buffer pixels like the shader's
+    // derivatives: the coastal halo and lines are placed with it.
+    const fovY = (this.camera.fov * Math.PI) / 180;
+    const pixelAngle = fovY / (this.viewportHeight * this.renderer.getPixelRatio());
+    this.pixelAngle.value = pixelAngle;
+    this.planetCenter.value.set(-o.eye.x, -o.eye.y, -o.eye.z);
+    this.relief.mapScale.value = o.range * pixelAngle;
+    // Graticule spacing and range rings from the map scale.
+    const scale = this.relief.mapScale.value;
+    this.relief.graticuleStep.value = graticuleStep(scale, o.radius);
+    this.relief.graticuleOn.value = this.showGraticule ? 1 : 0;
+    this.relief.ringStep.value = ringStep(scale);
+    const sel = this.selection;
+    this.relief.ringsOn.value = this.showRings && sel ? 1 : 0;
+    if (sel) this.relief.ringCenter.value.set(sel.x, sel.y, sel.z);
+    // Night lights: sized in pixels, facing the screen, as strong as the night tint.
+    this.lights.update(o.eye, this.sun, pixelAngle, right, o.up);
+    this.lights.strength.value = this.relief.nightStrength.value;
+    this.relief.belowGlobe.value = this.bands.fade('continent') + this.bands.fade('region');
+
+    cpu.lap('camera');
+    const tiles = this.useTiles && this.relief.hasWorld;
+    this.globe.group.visible = !tiles;
+    this.relief.group.visible = tiles;
+    placePlanetCentered(this.globe.group, o.eye);
+    if (tiles) {
+      this.relief.update({
+        eye: o.eye,
+        forward: o.forward,
+        up: o.up,
+        fovY: (this.camera.fov * Math.PI) / 180,
+        aspect: this.camera.aspect,
+        viewportHeight: this.viewportHeight,
+        radius: o.radius,
+        maxHeight: this.globe.maxDisplayedHeight,
+      });
+    }
+    cpu.lap('relief');
+    // Overlays in CSS pixels, like the labels.
+    const cssPixelAngle = fovY / this.viewportHeight;
+    const fades = {
+      globe: this.bands.fade('globe'),
+      continent: this.bands.fade('continent'),
+      region: this.bands.fade('region'),
+    };
+    this.infraLines.update(o.eye, cssPixelAngle, o.range * cssPixelAngle, fades, o.up);
+    cpu.lap('infra lines');
+    this.infraSites.update(o.eye, cssPixelAngle, o.range * cssPixelAngle, fades, o.up);
+    cpu.lap('infra sites');
+    this.relief.urbanOn.value = this.showTowns ? 1 : 0;
+    for (const k of SETTLEMENT_GLYPHS) {
+      if (this.showTowns) this.glyphs.hidden.delete(k);
+      else this.glyphs.hidden.add(k);
+    }
+    this.glyphs.group.visible = this.showGlyphs;
+    this.glyphs.update(o.eye, {
+      continent: this.bands.fade('continent'),
+      region: this.bands.fade('region'),
+    });
+    cpu.lap('glyphs');
+    // Labels: the collision pass runs once the camera has been still for a moment.
+    const moved =
+      this.lastEye.distanceTo(o.eye) > 1e-4 * o.altitude ||
+      this.lastForward.distanceTo(o.forward) > 1e-5;
+    this.stillTime = moved ? 0 : this.stillTime + Math.max(0, dt);
+    if (moved) this.labels.invalidate();
+    this.lastEye.copy(o.eye);
+    this.lastForward.copy(o.forward);
+    this.labels.group.visible = this.showLabels;
+    this.labels.update(
+      this.labelView(),
+      this.bands.band,
+      (b) => this.bands.fade(b),
+      dt,
+      this.stillTime >= SETTLE_TIME,
+      !moved,
+    );
+    cpu.lap('labels');
+    // Weather moves with game time: re-bake the cloud field while the map is on screen.
+    this.weather?.bake(this.renderer, performance.now());
+    cpu.lap('weather');
+    // No tone curve on the map: the world view's AgX would lift the dark background and
+    // pale every map color. Restored for that view.
+    const toneMapping = this.renderer.toneMapping;
+    this.renderer.toneMapping = NoToneMapping;
+    try {
+      this.renderer.render(this.scene, this.camera);
+    } finally {
+      this.renderer.toneMapping = toneMapping;
+    }
+    cpu.lap('render');
+    if (this.showLabels && this.labels.hasFonts)
+      drawOverlay(this.renderer, this.overlayScene, this.camera);
+    cpu.lap('label overlay');
+    cpu.end();
+  }
+
+  /** Screen projection for labels (CSS px), matching the camera this frame. */
+  private labelView(): LabelView {
+    const o = this.orbit;
+    return perspectiveView({
+      eye: o.eye,
+      forward: o.forward,
+      up: o.up,
+      fovY: (this.camera.fov * Math.PI) / 180,
+      width: this.viewportWidth,
+      height: this.viewportHeight,
+      near: o.near,
+      radius: o.radius,
+      exaggeration: this.relief.exaggeration.value,
+    });
+  }
+
+  dispose(): void {
+    this.inputEnabled = false;
+    this.globe.dispose();
+    this.relief.dispose();
+    this.infraLines.dispose();
+    this.infraSites.dispose();
+    this.lights.dispose();
+    this.glyphs.dispose();
+    this.labels.dispose();
+  }
+}
+
+/**
+ * Glyph instances for a graph on a world's display maps. The features
+ * live on the graph's coarse grid; heights, temperature, biome and wind come from the
+ * world's maps, looked up by direction when the two grids differ.
+ */
+function glyphSets(graph: WorldGraph, w: World, grid: CubeGrid) {
+  const fgrid = graph.resolution === grid.n ? grid : new FeatureGrid(graph.resolution);
+  const m = w.maps;
+  const dir = new Vec3d();
+  const cellAt = (x: number, y: number, z: number) => grid.cellOfDirection(dir.set(x, y, z));
+  const worldCell = (c: number) =>
+    fgrid === grid
+      ? c
+      : cellAt(fgrid.centers[c * 3]!, fgrid.centers[c * 3 + 1]!, fgrid.centers[c * 3 + 2]!);
+  return layoutGlyphs({
+    features: graph.features,
+    grid: fgrid,
+    radius: graph.radius,
+    reliefScale: w.info.reliefScale,
+    heightAt: (x, y, z) => m.height[cellAt(x, y, z)]!,
+    // Snow caps where the annual mean is below freezing at the glyph's point.
+    snowAt: (x, y, z) => m.temperature[cellAt(x, y, z)]! < 0,
+    sandAt: (c) => m.biome[worldCell(c)] === Biome.HotDesert,
+    windAt: (c) => {
+      const k = worldCell(c);
+      const e = m.windEast[k]!;
+      const n = m.windNorth[k]!;
+      return e === 0 && n === 0 ? null : Math.atan2(n, e);
+    },
+  });
+}
