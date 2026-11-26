@@ -2,11 +2,13 @@
 
 *The source of truth for the world: what the generator makes, at what scale, in what order, and what a game built on it may read. The look is in `docs/visual-style.md`.*
 
+*Status, 2026-11-26: this document describes the generator as the code has it. Wanderglobe is now a fantasy role-playing game (`docs/design.md`), and the globe described here is its physical layer. Several things below belong to a modern setting and are decided out by `docs/decision-log.md` D-043 (2026-11-26), to be removed or recast in phase 2: railways with stations and yards, road classes named motorway, trunk and secondary with route numbers, industry places (works, power stations, refineries, fuel depots, rail yards), industrial landmarks (stacks, cooling towers, cranes, stadiums) and the modern settlement styles. The planet's radius becomes 500 km (D-042, package WP-1.6) with landforms kept at their present size. The zones below are the game's zones and will carry level bands (D-044). Everything stays in this document until the code changes, and the document changes in the same commit.*
+
 ## Vision
 
 A planet a player can wander: generated from a seed, the same on every machine, with causes behind its features. Mountains stand where plates collide, rivers run downhill from them to the sea, forests follow the rain, towns stand where rivers can be crossed and harbors sheltered, roads climb passes in switchbacks, and a few places on every world are wonders worth a journey. The world is believable rather than real, exaggerated where exaggeration reads better, and stylized so that a low-poly renderer draws it well.
 
-The world layer knows nothing of any game. A game adds its actors, quests and rules on top, reading the world graph and the one height function.
+The world layer knows nothing of the game's rules. The history simulation, the game director and the game itself (`docs/design.md`) add their peoples, quests and rules on top, reading the world graph and the one height function.
 
 ## Scale and Range
 

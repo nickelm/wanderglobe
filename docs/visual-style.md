@@ -2,6 +2,8 @@
 
 *The source of truth for how the world looks: rendering, models and the map. Companion to `docs/world-design.md`. Part I covers the world view, from standing height to about 20 km; Part II the illustrated map of the globe. Above 20 km the free camera keeps Part I's renderer but nothing in Part I is tuned for orbit.*
 
+*Status, 2026-11-26: this guide describes the renderer as the code has it. Wanderglobe is now a fantasy role-playing game (`docs/design.md`): cartoony and charming, retro low-polygon, flat-shaded, seen in third person. The principles, terrain, vegetation, sky, water, effects and map sections hold as they are. Items that belong to a modern setting are decided out by `docs/decision-log.md` D-043 (2026-11-26), to be removed or recast in phase 2: asphalt roads with lane lines, railways and ballast, streetlights and lit window bands, concrete slabs, microdistricts and tower downtowns, the industry kits (halls, stacks, tanks) and route numbers on the map. The monospaced or pixel UI face is still under review (D-049). Everything stays here until the code changes, and the guide changes in the same commit.*
+
 ## Summary
 
 One world, two views, each with its own visual language.

@@ -9,7 +9,7 @@
  * The terms are stored base64-encoded, so no file in the repository spells them out. To
  * add one, append `btoa(source)` of its regex source with its flags ('i': any case; '':
  * as written). The allowlist names the English words that collide with a term (a compass
- * bearing) and nothing else; docs/extraction-notes.md lists the same cases.
+ * bearing) and nothing else; docs/archive/extraction-notes.md lists the same cases.
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';

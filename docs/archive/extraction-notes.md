@@ -1,5 +1,7 @@
 # Extraction Notes
 
+> Archived 2026-11-26. Provenance only: how the code base was cut from its source and what the cut changed. The gaps listed under _Known gaps_ that are still open are tracked in `TODO.md`; nothing here governs the code.
+
 Wanderglobe began as the world layer of an earlier project and was split out on 2026-11-26. That project's procedural globe (the world generator, the world and map renderers, the weather, the stylized effects and the model builder) became this independent repository. Everything that belonged to the earlier project's own game was left behind: its vehicles, its sides and its play, its menus and its instrument displays. These notes record where the seam was, what was changed to close it, the decisions taken without an owner at hand, and what remains to be checked. The source repository is not referenced by name anywhere in this project, and `tests/scrub.test.ts` keeps it and its game's vocabulary out.
 
 ## The seam

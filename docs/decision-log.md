@@ -1,0 +1,280 @@
+# Decision Log
+
+Every decision that cannot be derived from the code, with its date, rationale and status. Nothing is deleted: a superseded entry keeps its text and gains a one-line reason and the id that replaced it. An open entry states the question, what the code does today and a recommendation where there is one.
+
+Status words: **holds**, **superseded**, **open**. Ids are `D-nnn` and never reused.
+
+The entries dated 2026-11-26 were written on the day the design document arrived. D-001 to D-025 record what the code base already embodied, taken from the former `CLAUDE.md` rules and the extraction notes (`docs/archive/extraction-notes.md`); D-026 to D-041 record the decisions of `docs/design.md` by section; D-042 to D-051 are the conflicts between the code and the design, of which D-042 to D-047 were decided the same day and D-048 to D-051 stay open; D-052 to D-064 record Niklas's answers to the first proposals.
+
+## Decisions that hold from the globe
+
+### D-001 · 2026-11-26 · holds · SI units everywhere
+
+Meters, seconds, radians, kilograms, converted at the boundary with `src/core/units.ts`; nothing stores a non-SI value. One unit system removes a class of errors at every interface, and the world's figures are tuning values anyway.
+
+### D-002 · 2026-11-26 · holds · World time is a float64 second count
+
+`WorldTime` counts seconds since the world's epoch; the calendar maps it to days and seasons. One clock for the sun, the moon, the weather and, later, the history and the game.
+
+### D-003 · 2026-11-26 · holds · Planet-centered float64 coordinates with a fixed cube-face order
+
+World coordinates are planet-centered Cartesian meters in float64 (+Y north pole, +Z latitude 0 / longitude 0, +X 90° E). Cube faces 0..5 are +X, −X, +Y, −Y, +Z, −Z with the equi-angular warp; the order is fixed because baked maps depend on it.
+
+### D-004 · 2026-11-26 · holds · Camera-relative rendering
+
+The camera stays at the origin and every object's GPU position is the float64 difference from the eye. Float32 cannot hold planet-scale positions to the centimeter.
+
+### D-005 · 2026-11-26 · holds · Determinism through named random streams
+
+No `Math.random()` in `core`, `world` or `workers`; every stage draws from `rng(seed, "stage")` and forks sub-streams. Adding a stage never changes another stage's output, so the same seed gives the same world on every machine, and so every later layer (history, director) can be a stage.
+
+### D-006 · 2026-11-26 · holds · Layer separation enforced by lint
+
+`core` imports nothing else; `world` never imports the renderer or the app; the settlement generator imports nothing of the renderer, the app, the workers or the weather; workers and the renderer never import the app pages. The world must be computable without a screen.
+
+### D-007 · 2026-11-26 · holds · WebGPU only
+
+No WebGL path. The generator's erosion and tile synthesis are compute shaders; a second renderer would double every shader. The post-`init()` backend check guards against three's silent fallback.
+
+### D-008 · 2026-11-26 · holds · Static hosting without cross-origin isolation
+
+A static site under `/wanderglobe/` with no server and no custom headers: no `SharedArrayBuffer`, no `Atomics.wait`; workers exchange transferred buffers. Keeps hosting free and deployment a push.
+
+### D-009 · 2026-11-26 · holds · The world graph is the planning interface
+
+Anything that plans over the world reads `src/world/graph/` and never heightmaps or tiles; new planning facts are added to the graph. Execution may query the one height function. The graph is plain data that survives structured cloning and IndexedDB.
+
+### D-010 · 2026-11-26 · holds · Unsteered physical generation
+
+No validity check and no rejection: every seed is a world, and a seed may be mostly ocean. The one exception serves variety: a continent's character is drawn from what its tectonics allow, and look-alike continents are redrawn at most twice. The director's local nudges are bounded by D-045.
+
+### D-011 · 2026-11-26 · holds · Landform, biome and surface are separate layers
+
+Landform from tectonics and rock, biome from climate stacked by altitude, surface character from soil, water and disturbance. Zones, props and wonders read the three and never write them.
+
+### D-012 · 2026-11-26 · holds · One height function and protected channels
+
+Every change to the terrain beyond the tile kernel is an analytic edit applied after the render detail; `HeightService` is the ground where tiles are not to be waited for; everything that asks for height asks there. No edit raises the ground in a river channel, and a road crosses a river on a bridge, never on terrain.
+
+### D-013 · 2026-11-26 · holds · Settlements are the world's
+
+The settlement generator keys styles to cultural regions and knows nothing of any game's rules; a game layer reads its exports and sets lighting and ruin states through the renderer's city layer. See D-046 for where cultural regions will come from.
+
+### D-014 · 2026-11-26 · holds · Models are built in code from JSON specs with budgets
+
+Trees, buildings, props, bridges and figures come from small specs under `src/data/models/` with a triangle budget per class; no hand-modeled or photographic assets. Assets stay reviewable as text and cheap to add.
+
+### D-015 · 2026-11-26 · holds · Worlds come from the seed itself
+
+The source project retried a seed through a validity check tied to its game; Wanderglobe accepts every seed. Seeds the source retried produce a different world here.
+
+### D-016 · 2026-11-26 · holds · Wonders are chosen in the world layer
+
+Five to fifteen per world, by importance, at most two of a kind and 120 km apart, from `rng(seed, "wonders")`. The source pulled its choice toward its game's places; Wanderglobe's set differs and is the world's own.
+
+### D-017 · 2026-11-26 · holds · Shipping routes and straits stay
+
+They feed the named straits, so feature ids and names stay stable, and they are the sea legs of the travel network to come.
+
+### D-018 · 2026-11-26 · holds · `GENERATOR_VERSION` restarted at 1; the database is `wanderglobe-worlds`
+
+No cached world of the source project is ever read. Any change to generation output bumps the version so cached worlds regenerate.
+
+### D-019 · 2026-11-26 · holds · Citations removed, explanations kept
+
+Comments that cited the source project's design log lost the citation and kept the reason. This log starts fresh with D-001.
+
+### D-020 · 2026-11-26 · holds · The fly mode is the observer camera
+
+Its ceiling rose from 20 km to 5,000 km since the terrain quadtree already renders from orbit; the map is a separate view. Nothing above 20 km is tuned (a known gap).
+
+### D-021 · 2026-11-26 · holds · three.js pinned to r187, TypeScript to 6.0
+
+Three's WebGPU, TSL and compute APIs change between releases; typescript-eslint 8.x supports TypeScript below 6.1. Upgrades are deliberate packages, never drive-by.
+
+### D-022 · 2026-11-26 · holds · The repository lives in Dropbox
+
+`node_modules` and `dist` carry the `com.dropbox.ignored` stream; Vite's cache lives in the OS temp directory. Several sessions may work in the one folder at once, so check `git status` before and after a change.
+
+## Superseded
+
+### D-023 · 2026-11-26 · superseded · Wanderglobe is a procedural globe and nothing else
+
+The extraction framed the repository as a world layer for some game to build on, knowing nothing of any game.
+**Superseded 2026-11-26 by D-026:** Wanderglobe is the game; the globe is its physical layer.
+
+### D-024 · 2026-11-26 · superseded · Industry specs kept for later use
+
+Industry sites at towns were dropped at the cut, but the factory-hall, stack and fuel-tank specs stayed and settlement plans still lay out industrial districts and list works, refineries and power stations as places.
+**Superseded 2026-11-26 by D-043:** no modern-era content; the specs and places go in phase 2.
+
+### D-025 · 2026-11-26 · superseded · The world layer names everything
+
+Toponymy (`src/world/names/`) names every feature, settlement, road and zone from the seed, with one naming flavor per landmass.
+**Superseded 2026-11-26 by D-046:** the history simulation owns cultures and so dialects and place names; the world layer's names become the defaults it may overwrite. Holds in the code until phase 3.
+
+## Decisions of the design document
+
+### D-026 · 2026-11-26 · holds · Wanderglobe is a single-player, procedurally generated fantasy RPG
+
+In the tradition of theme-park MMOs such as World of Warcraft and EverQuest: every world unique from a seed, a character who starts in a cozy village and travels outward toward a sundered god; a theme park built on a sandbox, arranged by a game director. Fantasy throughout, no modern warfare, little or no gore. (`docs/design.md`, Section 1.)
+
+### D-027 · 2026-11-26 · holds · Five design pillars
+
+Everything is generated, nothing feels random; theme-park clarity; majestic, epic and cozy; discovery; scale as a feature. Every change serves at least one and contradicts none. (Section 2.)
+
+### D-028 · 2026-11-26 · holds · Cartoony retro low-poly look, third-person camera
+
+Flat shading and faceted surfaces, matching the existing terrain generator; low-polygon trees, rocks and structures; the camera behind and slightly above the character. Atmosphere, lighting, clouds and sightlines carry the drama. (Section 3; `docs/visual-style.md` Part I stays the guide.)
+
+### D-029 · 2026-11-26 · holds · The procedural globe is the physical layer; the whole pipeline runs in a few minutes
+
+Wanderglobe treats the extracted generator as the physical layer and adds cultural, historical and gameplay layers above it. The target is the full pipeline, including history and director passes, within a few minutes on a typical machine, producing a world that saves and reloads from a seed. (Section 4; the budget itself is D-048.)
+
+### D-030 · 2026-11-26 · holds · A history simulation runs after the physical world
+
+Several thousand simulated years of migration, growth, kingdoms, wars, plagues and collapses, leaving a historical record and traces in the world: ruins, borders, feuds, alliances, dialects, place names, religions, traditions. Side quests and lore draw on the record. (Section 5.)
+
+### D-031 · 2026-11-26 · holds · The sundering is the first event of history; shards take their aspect from their terrain
+
+A god sundered at the dawn of history; its shards land in extreme places and each aspect follows its landing terrain (fire in a volcanic range, ice in a frozen one, the deep in a drowned basin). Shards shape the history that follows, sit in different level bands, begin as rumors, and build toward a final battle the director sites for drama. (Section 6.)
+
+### D-032 · 2026-11-26 · holds · A game director arranges the world and delegates to specialists
+
+The director reads terrain, roads, settlements and history, then decides the start, the zones, the level bands, the shard and final-battle sites and the main quest line. It briefs specialist roles (settlement planner, set dresser, quest writer, naming and language, encounter designer, landmark placer, and others) with biome, level band, story role, mood and landmarks. It runs a simulated playthrough before locking a world. (Section 7; how it may change the world is D-045.)
+
+### D-033 · 2026-11-26 · holds · The player starts in a cozy zone scored by the director; mood is separate from biome
+
+Levels 1 to 5, mild climate, gentle slopes, a river, a small settlement, room for the early levels and a dramatic landmark on the horizon; usually temperate, but a friendly jungle or an oasis desert qualifies. Coziness is set dressing as much as biome. (Section 8.)
+
+### D-034 · 2026-11-26 · holds · Level bands rise with road distance from the start, in zone-sized steps
+
+Distance is the shortest path along the road network on each continent; the curve is steep near home and flattens farther out, so the starting continent holds roughly the first half of the levels, other continents the higher bands and most shards, and the first sea crossing is a chapter break. Mobs far below the player's level are gray. Cap 100 (D-052); the curve's shape is open (P-002). (Section 9.)
+
+### D-035 · 2026-11-26 · holds · Travel and knowledge expand in steps
+
+Walk and ride, then griffin routes along discovered roads, then ships and airships, portals late. Maps, shard locations and routes are uncovered through exploration, rumors, purchases and quests. (Section 10.)
+
+### D-036 · 2026-11-26 · holds · Three layers of quests
+
+The main quest follows the sundered god; regional chains tell each zone's story from the history record; side quests fill settlements with local problems, errands and secrets. Quests refer to real places, factions and events of the generated world. (Section 11.)
+
+### D-037 · 2026-11-26 · holds · Characters, classes and procedural gear
+
+A class, attributes and appearance; levels, abilities and equipment; gear generated procedurally with rarity tiers and names from the world's cultures and history. Classes, abilities and itemization each get a proposal. (Section 12.)
+
+### D-038 · 2026-11-26 · holds · Tab-target, stick-and-face combat; no action combat; little or no gore
+
+As in World of Warcraft and Dark Age of Camelot: select a target, face it, stay in range, use abilities. Not Diablo-style. Stylized and fantastical throughout. (Section 13.)
+
+### D-039 · 2026-11-26 · holds · A staged, deterministic pipeline
+
+Physical world, history simulation, director layout, specialist passes, validation, all deterministic from the seed. Animation, character models and combat feel are deferred to later phases. (Section 14; D-005 applies to every stage.)
+
+### D-040 · 2026-11-26 · holds · The roadmap's ten phases in order
+
+Foundation; walkable world; history simulation; director and zones; character and combat; quests and settlements; gear and loot; travel network; the sundered god; validation and polish. `docs/build-order.md` carries the packages. (Section 15.)
+
+### D-041 · 2026-11-26 · holds · Four living files and a sign-off cadence
+
+A build order, a decision log, a to-do list and a proposals track beside the design document. Niklas checks in a few times a day, reviews, gives feedback and signs off each package before the next begins. (Section 16; `CLAUDE.md`, "Development Process" and "Review and Sign-off".)
+
+## The code against the design
+
+### D-042 · 2026-11-26 · holds · The planet is 1,000 km in diameter; landforms keep their size
+
+**Question.** The code's planet has a radius of 1,000 km (`PLANET_RADIUS` in `src/core/units.ts`; `docs/world-design.md`, "Scale and Range"); the design says a diameter on the order of 1,000 km. **Decision (Niklas, 2026-11-26).** Shrink to a 1,000 km diameter, a radius of 500 km. Mountains stay tall and geographic features keep their present size: the landform gain, the relief scale of ranges and plateaus, zone sizes, wonder spacing and the other regional extents keep today's values rather than following `R / R_Earth` down, so only the landmasses and oceans shrink. Package WP-1.6 makes the change, retunes what the scale section ties to the radius, and bumps `GENERATOR_VERSION`. P-001.
+
+### D-043 · 2026-11-26 · holds · No modern-era content
+
+**Question.** The world still generates and draws railways, road classes named motorway, trunk and secondary with route numbers, asphalt with lane lines, streetlights and lit window bands, tunnels and suspension bridges, industry places and landmarks, tower blocks and concrete microdistricts, and the model specs for them; the inventory with files is in `docs/build-order.md`, WP-1.7. **Decision (Niklas, 2026-11-26).** None of it stays. Every row is removed or recast to a pre-industrial equivalent: railways and route numbers go; road classes become fantasy roads (a king's road, a road, a track); lamps for streetlights; mills, forges, kilns and quarries for industry; temples, keeps and towers for the tall landmarks; bridges in stone and timber kinds; houses, halls and shophouses in generated cultural styles (D-046). The work lands in phase 2 as one visual package; until then nothing modern is extended, and `docs/world-design.md` and `docs/visual-style.md` describe the code as it is.
+
+### D-044 · 2026-11-26 · holds · The world's zones are the game's zones
+
+**Question.** The world's zones are named regions 16–63 km across with a look recipe (`src/world/zones.ts`); the design's zones carry a level band and a brief. **Decision (Niklas, 2026-11-26).** One concept, one word. The zones the world already generates, bounded by ridges, rivers, coasts and escarpments, named from their geography and limited in size, continue, and each receives a level band from the director (D-034). No renaming. Consequence for phase 4: zones become planning objects, so they move from presentation data into the world graph (D-009), and the director reads them there. P-007's brief is per zone.
+
+### D-045 · 2026-11-26 · holds · Unsteered generation, with local nudges by the director
+
+**Question.** D-010 says nothing steers the physical world and nothing is rejected; the design's director inserts structures and "adjusts and regenerates" parts. **Decision (Niklas, 2026-11-26).** Mostly generate and adapt: the physical pipeline stays seed-pure and unsteered, and the director works above it, choosing the start, the zones, the shard sites and the final battle. The director may nudge locally: terraform small parts through the edit system (D-012), add or change settlements through the graph, adjust small rivers and streams, and place scenery and decorations. Nudges are a deterministic stage from the seed (D-005), bounded in extent, and never a regeneration of the physical world; "regenerate" means re-running a director pass with new parameters.
+
+### D-046 · 2026-11-26 · holds · The history simulation owns cultures and names
+
+**Question.** Toponymy, settlement siting and cultural style regions are world-layer stages today. **Decision (Niklas, 2026-11-26).** Yes to history: in phase 3 the history layer assigns cultures to regions, grows, renames, abandons or ruins the world's settlements, and chooses naming flavors with morphology (D-062). The world's sites and names stay as the physical defaults the history may overwrite. The settlement generator's interface (D-013) does not change.
+
+### D-047 · 2026-11-26 · holds · Profiles hold worlds; worlds hold characters
+
+**Question.** One persistent world per character, or several worlds. **Decision (Niklas, 2026-11-26).** Option 3 of P-009: a profile holds one world with several characters, as a realm in the reference games, and a profile may also roll a new world with new characters. A character belongs to its world. The save record of WP-1.4 carries profile, world (seed, parameters, generator version) and character state.
+
+## Open
+
+### D-048 · 2026-11-26 · open · Generation time budget
+
+**Question.** The design says generation "currently takes minutes" and targets a few minutes for the whole pipeline including history and director (Section 4). The README says about a minute for the first generation and seconds from cache; stage timings exist but are not reported. **Recommendation.** Measure in WP-1.5, then set a budget: about one minute for the physical world, one for history, one for the director and its specialists, on a mid-range laptop.
+
+### D-049 · 2026-11-26 · open · UI typeface and panels
+
+**Question.** `docs/visual-style.md`, "User Interface", prescribes a monospaced or pixel face and dark translucent panels, which suit the development shell. A fantasy RPG's interface will want its own voice. **Recommendation.** Keep the current UI rules for the shell and debug panels; write a proposal for the game's interface when phase 5 approaches. Low priority.
+
+### D-050 · 2026-11-26 · open · Controls
+
+**Question.** The walker uses WASD with a captured mouse to look (`src/app/walker.ts`, `src/app/mouseCapture.ts`); the reference games use click-drag to look and turn, with tab targeting. The chase camera (`src/render/world/camera/chaseCamera.ts`) fits either. **Recommendation.** Switch to the reference scheme in phase 2 when the character work begins; keep mouse capture as an option.
+
+### D-051 · 2026-11-26 · open · Deployment under the sign-off process
+
+**Question.** `.github/workflows/deploy.yml` deploys to GitHub Pages on every push to `main` after the tests (GPU tests skip there). With one branch per package and sign-off before merging, every merge is a deploy. **Recommendation.** Keep it: a merge to `main` is a signed-off package, and the site is the demo. Revisit when there are players.
+
+## Decisions on the first proposals
+
+Niklas's answers of 2026-11-26 to the proposal stubs; each proposal records the same decision.
+
+### D-052 · 2026-11-26 · holds · Level cap 100
+
+Tentative: the cap is 100 and the curve's shape is decided in phase 4 against plots of level over road distance on real seeds. P-002.
+
+### D-053 · 2026-11-26 · holds · A classic trinity of classes to start
+
+Warrior, priest, mage as the first classes, with the class and group design of Dark Age of Camelot as the inspiration; more classes and specializations later. P-003.
+
+### D-054 · 2026-11-26 · holds · Combat in the manner of World of Warcraft, with cooldowns
+
+Tab target, facing and range rules, a global cooldown and per-ability cooldowns, stick-and-face positioning; stylized, little or no gore (D-038). P-004.
+
+### D-055 · 2026-11-26 · holds · God aspects vary by world and mark the land around them
+
+The number of aspects varies by world, each drawn from a list of aspects by the terrain its shard lands in, and each shapes the landscape around it: fire-blasted, wind-scoured, flooded, frozen and so on. Binding versus defeating stays open within P-005.
+
+### D-056 · 2026-11-26 · holds · No language model for now
+
+Names, dialogue and quest text come from grammars and templates, deterministic from the seed. Revisit if templated text reads flat in phase 6. P-006.
+
+### D-057 · 2026-11-26 · holds · The six named specialists, plus a historian as needed
+
+Settlement planner, set dresser, quest writer, naming and language, encounter designer, landmark placer; a historian specialist that turns the history record into a zone's story is added when phase 4 needs it. The zone brief is a typed, cloneable record per zone (D-044). P-007.
+
+### D-058 · 2026-11-26 · holds · Sea and air crossings use a loading transition for now
+
+As in the reference games: fade out at the quay, fade in at the far port. Real-time crossings may return later. P-008.
+
+### D-059 · 2026-11-26 · holds · Every zone has a quest hub
+
+The settlement planner gives each zone at least one settlement that serves as its quest hub, with the furniture the quest writer reads (an inn, a notice board, quest givers). P-010.
+
+### D-060 · 2026-11-26 · holds · The set dresser writes recipes, scatters mood props and works from a mood vocabulary
+
+All three levers of P-011: finish and apply the zone recipe fields, add a mood props channel, and name moods in a small vocabulary with a table of levers each.
+
+### D-061 · 2026-11-26 · holds · Quests are graph queries
+
+Quest templates with slots filled by queries over the world graph and the history record, so a quest exists only where the world has what it needs and every quest points at something the player can walk to. P-012.
+
+### D-062 · 2026-11-26 · holds · Names have morphology, in a few flavors per world
+
+The toponymy generator gains roots and affixes so a culture's names share meaning as well as sound, with a few flavors per world chosen by the history layer (D-046). P-013.
+
+### D-063 · 2026-11-26 · holds · Encounters from mob families, templates and road distance
+
+Mob families per biome and god aspect with a level range per zone; encounter templates (camp, lair, patrol, boss at a landmark) placed against the graph and the terrain; density that grows with distance from roads and settlements. P-014.
+
+### D-064 · 2026-11-26 · holds · Landmarks chosen from what exists, scored by visibility
+
+The landmark placer chooses among the world's wonders and prominent features, scoring candidates by how much of the zone sees them through the line-of-sight helpers; built landmarks come later through the graph and the edit system (D-045). P-015.
