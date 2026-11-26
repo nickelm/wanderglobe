@@ -148,24 +148,29 @@ export default tseslint.config(
     },
   },
   {
-    // The game: the director (a deterministic stage), characters, combat and quests.
+    // The game: headless rules (D-065); the app reads its state and drives the renderer.
     files: ['src/game/**'],
     rules: {
       'no-restricted-imports': [
         'error',
         {
-          paths: [{ name: 'lil-gui', message: 'Debug UI belongs in src/app.' }],
+          paths: GRAPHICS_PACKAGES,
           patterns: [
             WORLD_THROUGH_GRAPH,
             {
-              group: PAGES,
-              message: 'The game must not depend on the app pages; the app wires it up.',
+              group: [...layer('render'), ...PAGES],
+              message:
+                'The game is headless (D-065): no renderer, no app pages; the app wires the game to the view.',
             },
           ],
         },
       ],
-      'no-restricted-properties': NO_MATH_RANDOM,
     },
+  },
+  {
+    // The director is a deterministic stage of the world; the rest of the game may roll freely.
+    files: ['src/game/director/**'],
+    rules: { 'no-restricted-properties': NO_MATH_RANDOM },
   },
   {
     files: ['src/render/**'],

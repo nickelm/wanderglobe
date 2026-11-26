@@ -8,7 +8,7 @@ The live list. Detail lives in `docs/build-order.md` (packages) and `docs/decisi
 | ------- | --------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------ |
 | WP-1.1  | Documentation process             | done           | Commit `0bc2389`; signed off 2026-11-26.                                                                     |
 | WP-1.2  | Vocabulary and provenance         | done           | Commit `270b6cc` (scrub test extended and encoded, provenance notes rewritten); notes archived in WP-1.1.    |
-| WP-1.3  | Repository structure for the game | in review      | `src/history/`, `src/game/`, layering rules and `tests/layering.test.ts`; D-065 open.                        |
+| WP-1.3  | Repository structure for the game | in review      | `src/history/`, `src/game/`, layering rules and `tests/layering.test.ts`; D-065 decided.                     |
 | WP-1.4  | Seeds, saving and loading         | open           | Profiles hold worlds, worlds hold characters (D-047); a save record beside the world cache; start screen.    |
 | WP-1.5  | Generation timing baseline        | open           | Report `StageTiming`; record the numbers in `docs/world-design.md`; set the budget for history and director. |
 | WP-1.6  | Planet size                       | decided, to do | D-042: radius 500 km, landforms keep their size; `PLANET_RADIUS`, the scale section, `GENERATOR_VERSION`.    |
@@ -25,16 +25,15 @@ Open entries in `docs/decision-log.md`, each with what the code does today and a
 - [ ] **D-049 UI typeface and panels**: keep the monospaced or pixel face of the style guide for the game, or choose one for a fantasy RPG.
 - [ ] **D-050 Controls**: mouse-capture look (today) or click-drag look as in the reference games, before the character work of phase 2.
 - [ ] **D-051 Deployment**: keep deploying on every push to `main`, or deploy from a release branch under the sign-off process.
-- [ ] **D-065 Headless game**: may `src/game/` import the renderer (allowed today, as WP-1.3 is written), or does the app drive it?
 - [ ] **P-002** the shape of the difficulty curve (cap 100 is set, D-052); **P-005** binding versus defeating an aspect.
 
-Decided on 2026-11-26: D-042 planet size, D-043 no modern-era content, D-044 zones, D-045 director nudges, D-046 history owns cultures and names, D-047 save model, and the proposal answers D-052 to D-064.
+Decided on 2026-11-26: D-042 planet size, D-043 no modern-era content, D-044 zones, D-045 director nudges, D-046 history owns cultures and names, D-047 save model, the proposal answers D-052 to D-064, and D-065 (a headless game; only the director is deterministic).
 
 ## Known Gaps
 
 Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 
-- [ ] `tests/gpu/mapSoak.test.ts` fails on a machine with a GPU: 274 relief tile geometries against a cap of 234. A cache-budget issue that predates the extraction; CI has no GPU and skips it.
+- [ ] `tests/gpu/mapSoak.test.ts`, a leak check for long map sessions, fails on a machine with a GPU: panned at the floor for 16 cycles, the map's relief tiles peak at 274 live geometries in the second half against 234 in the first, so the cache does not settle. A cache-budget issue that predates the extraction; CI has no GPU and skips it.
 - [ ] `tests/gpu/effectsScene.test.ts` times out at 30 s under a full run on a loaded machine and passes alone.
 - [ ] Zone recipes store haze, grading, warmth, clouds and particles, but only the palette shift is applied (the set dresser's levers, D-060).
 - [ ] No browser smoke test drives the shell; `tools/browser/launch.mjs` and `page.mjs` are the pieces it would be built from.

@@ -3,11 +3,13 @@
  * world into zones, level bands and a main quest line; characters, combat, quests, gear and
  * travel.
  *
- * Layering (eslint.config.js): it reads the world through the world graph (src/world/graph/)
- * and the one height function (src/world/edits/), and the history simulation's exports. The
- * director is a deterministic stage (rng(worldSeed, "stream-name"), no Math.random). The game
- * drives the renderer; the renderer never imports the game, and nothing here imports the app
- * pages. Core, world and history never import it.
+ * Layering (eslint.config.js, D-065): headless. It reads the world through the world graph
+ * (src/world/graph/) and the one height function (src/world/edits/), and the history
+ * simulation's exports; it never imports the renderer, the app pages or the graphics packages.
+ * The app reads the game's state and drives the view, so the rules run in Node tests, in
+ * workers and in simulated playthroughs. The director (src/game/director/, when it arrives) is
+ * a deterministic stage of the world: rng(worldSeed, "stream-name"), no Math.random. The rest
+ * of the game (combat rolls, loot) may use Math.random. Core, world and history never import it.
  *
  * Empty until phase 4.
  */

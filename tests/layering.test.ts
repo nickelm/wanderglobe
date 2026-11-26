@@ -54,8 +54,10 @@ const IMPORTS: [string, string, boolean][] = [
   ['src/game/x.ts', '../app/main', false],
   ['src/game/x.ts', '../viewer/main', false],
   ['src/game/x.ts', 'lil-gui', false],
-  // the game drives the renderer, never the reverse
-  ['src/game/x.ts', '../render/world/worldScene', true],
+  ['src/game/x.ts', 'three/webgpu', false],
+  // the game is headless; the app wires it to the renderer
+  ['src/game/x.ts', '../render/world/worldScene', false],
+  ['src/game/combat/x.ts', '../../render/common/palette', false],
   ['src/render/x.ts', '../game', false],
   ['src/render/world/city/x.ts', '../../../game/director', false],
   ['src/render/world/x.ts', '../../world/graph', true],
@@ -71,12 +73,19 @@ describe('layering rules', () => {
     expect(hits.length === 0).toBe(allowed);
   });
 
-  it.each(['src/history/x.ts', 'src/game/x.ts', 'src/core/x.ts', 'src/world/x.ts'])(
+  it.each(['src/history/x.ts', 'src/game/director/x.ts', 'src/core/x.ts', 'src/world/x.ts'])(
     'Math.random is banned in %s',
     async (file) => {
       expect(await violations(file, 'export const r = Math.random();\n')).toEqual([
         'no-restricted-properties',
       ]);
+    },
+  );
+
+  it.each(['src/game/x.ts', 'src/game/combat/x.ts'])(
+    'Math.random is allowed in %s',
+    async (file) => {
+      expect(await violations(file, 'export const r = Math.random();\n')).toEqual([]);
     },
   );
 });

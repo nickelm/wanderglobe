@@ -26,7 +26,7 @@ Add the folders the design needs and the rules that keep them apart: `src/histor
 
 **Done when:** `npm run lint` enforces the new edges (a deliberate violation fails), `npm run check` is green, the maps are current.
 
-Built 2026-11-26: the two folders, the rules in `eslint.config.js` (the world-through-the-graph edge is a regular expression, since gitignore-style negation cannot re-include `world/graph/` inside an excluded `world/`), `tests/layering.test.ts` with one deliberate violation per edge, the maps in `CLAUDE.md` and `README.md`. Whether the game may import the renderer is open (D-065).
+Built 2026-11-26: the two folders, the rules in `eslint.config.js` (the world-through-the-graph edge is a regular expression, since gitignore-style negation cannot re-include `world/graph/` inside an excluded `world/`), `tests/layering.test.ts` with one deliberate violation per edge, the maps in `CLAUDE.md` and `README.md`. Decided the same day (D-065): the game is headless, and only the director keeps the ban on `Math.random`.
 
 ### WP-1.4 Seeds, saving and loading
 
