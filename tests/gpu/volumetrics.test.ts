@@ -21,7 +21,7 @@ import {
 } from '../../src/render/world/clouds/volumetrics';
 import { WeatherTexture } from '../../src/render/world/clouds/weatherTexture';
 import { PlanetLighting } from '../../src/render/world/lighting/planetLighting';
-import { SimPipeline } from '../../src/render/world/post/simPipeline';
+import { PostPipeline } from '../../src/render/world/post/postPipeline';
 import { WeatherState } from '../../src/render/world/weather/weatherState';
 import { testGpu } from './device';
 import { headlessRenderer } from './renderer';
@@ -482,7 +482,7 @@ describe.skipIf(!gpu)('volumetrics (TSL on Dawn)', () => {
     const r = rig(head.renderer);
     const sun = r.up.clone().addScaled(r.east, 1).normalize();
     r.weather.fill(0.45, 0, { base: 1300 });
-    const pipeline = new SimPipeline(head.renderer);
+    const pipeline = new PostPipeline(head.renderer);
     const v = r.volumetrics;
     const medium = v.source;
     v.attach(pipeline);

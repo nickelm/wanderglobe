@@ -160,7 +160,7 @@ export class EffectsSystem implements EffectSink {
   handle(e: EffectEvent): void {
     switch (e.type) {
       case 'explosion':
-        this.explode(v3(e.at), e.explosive, e.kind);
+        this.explode(v3(e.at), e.energy, e.kind);
         break;
       case 'fire-started':
         this.columns.set(e.key, { key: e.key, at: e.at, kind: e.kind, intensity: e.intensity });
@@ -230,8 +230,8 @@ export class EffectsSystem implements EffectSink {
   spawnPreset(id: PresetId, at: Readonly<Vec3d>, key = `preset:${this.seed}`): void {
     const blast = BLAST_PRESETS[id];
     if (blast) {
-      // A fuel fire's explosion leaves its own column.
-      this.explode(at, blast.explosive, blast.kind, key);
+      // An oil fire's explosion leaves its own column.
+      this.explode(at, blast.energy, blast.kind, key);
       return;
     }
     if (id === 'burning-building') {
@@ -304,9 +304,9 @@ export class EffectsSystem implements EffectSink {
 
   // ---- Explosions ----
 
-  /** An explosion of `explosive` kg at `at` (world): the recipe's five layers. */
-  explode(at: Readonly<Vec3d>, explosive: number, kind: ExplosionKind, fireKey?: string): void {
-    const r = explosionRecipe(kind, explosive);
+  /** An explosion of `energy` (J) at `at` (world): the recipe's five layers. */
+  explode(at: Readonly<Vec3d>, energy: number, kind: ExplosionKind, fireKey?: string): void {
+    const r = explosionRecipe(kind, energy);
     const floor = kind === 'air' ? this.floorAt(at) : Math.min(at.length(), this.floorAt(at));
     for (const b of r.bursts) {
       if (b.delay > 0)
@@ -389,7 +389,7 @@ export class EffectsSystem implements EffectSink {
     const live = this.pool.live(now);
     const rateScale = this.pool.rateScale(live);
     if (this.enabled && dt > 0) {
-      // Columns from the damage states.
+      // Columns from the game layer's fires (burning, ruined buildings).
       for (const c of this.columns.values()) {
         const key = `column:${c.key}`;
         if (c.until !== undefined && now > c.until) {

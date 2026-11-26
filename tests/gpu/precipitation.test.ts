@@ -20,7 +20,7 @@ import { positionWorld, vec3 } from 'three/tsl';
 import { DEG, KM, PLANET_RADIUS } from '../../src/core/units';
 import { Vec3d } from '../../src/core/vec3d';
 import { PlanetLighting } from '../../src/render/world/lighting/planetLighting';
-import { SimPipeline } from '../../src/render/world/post/simPipeline';
+import { PostPipeline } from '../../src/render/world/post/postPipeline';
 import { Lightning, strikeAtPlace } from '../../src/render/world/weather/lightning';
 import { Precipitation } from '../../src/render/world/weather/precipitation';
 import type { ParticleKind } from '../../src/render/world/weather/precipitation';
@@ -59,7 +59,7 @@ async function setup(sunElevation: number) {
   const camera = new PerspectiveCamera(45, W / H, 0.5, 200_000);
   camera.updateProjectionMatrix();
 
-  const pipeline = new SimPipeline(head.renderer);
+  const pipeline = new PostPipeline(head.renderer);
   pipeline.bloom = pipeline.grading = pipeline.grain = pipeline.dither = false;
   pipeline.animateNoise = false;
   const weather = new WeatherState();

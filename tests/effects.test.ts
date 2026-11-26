@@ -26,6 +26,7 @@ import {
   lookMotion,
   PRESET_IDS,
 } from '../src/render/world/effects/presets';
+import { MJ } from '../src/core/units';
 import { EffectQueue } from '../src/world/effects/events';
 import type { EffectEvent } from '../src/world/effects/events';
 
@@ -85,7 +86,7 @@ describe('life curves', () => {
   });
 
   it('swells smoke fast and shrinks it away at the end', () => {
-    const l = LOOKS[LOOK_INDEX['motor-smoke']]!;
+    const l = LOOKS[LOOK_INDEX['white-smoke']]!;
     expect(sampleCurve(l.radius, 0.02)).toBeGreaterThan(0.9);
     expect(sampleCurve(l.radius, 0.6)).toBeGreaterThan(sampleCurve(l.radius, 0.05));
     expect(sampleCurve(l.radius, 1)).toBeLessThan(0.5);
@@ -265,21 +266,21 @@ describe('presets and explosions', () => {
       for (const s of e!.streams) expect(LOOK_IDS).toContain(s.look);
   });
 
-  it('builds the five layers, scaled by the cube root of the explosive', () => {
-    const small = explosionRecipe('ground', 1.5);
-    const big = explosionRecipe('ground', 429);
+  it('builds the five layers, scaled by the cube root of the energy', () => {
+    const small = explosionRecipe('ground', 6 * MJ);
+    const big = explosionRecipe('ground', 1700 * MJ);
     const looks = (r: typeof big) => r.bursts.map((b) => b.look);
     expect(looks(big)).toEqual(expect.arrayContaining(['flash', 'fireball', 'dirt']));
     expect(big.debris.count).toBeGreaterThan(small.debris.count);
     expect(big.ring).toBeGreaterThan(0);
     expect(small.ring).toBe(0);
     expect(big.scorch).toBeGreaterThan(small.scorch * 4);
-    expect(big.bursts[1]!.size[1]).toBeCloseTo(small.bursts[1]!.size[1] * Math.cbrt(429 / 1.5), 1);
-    const air = explosionRecipe('air', 10);
+    expect(big.bursts[1]!.size[1]).toBeCloseTo(small.bursts[1]!.size[1] * Math.cbrt(1700 / 6), 1);
+    const air = explosionRecipe('air', 40 * MJ);
     expect(air.scorch).toBe(0);
     expect(looks(air)).toContain('burst-smoke');
-    expect(explosionRecipe('water', 40).bursts.map((b) => b.look)).toContain('spray');
-    expect(explosionRecipe('fuel', 300).fire).toBe('fuel-fire');
+    expect(explosionRecipe('water', 160 * MJ).bursts.map((b) => b.look)).toContain('spray');
+    expect(explosionRecipe('fuel', 1200 * MJ).fire).toBe('fuel-fire');
   });
 });
 
@@ -314,7 +315,7 @@ describe('effect events', () => {
       type: 'explosion',
       time,
       at: [0, R, 0],
-      explosive: 1,
+      energy: 4 * MJ,
       kind: 'ground',
     });
     q.handle(e(1));

@@ -101,7 +101,7 @@ async function start(): Promise<void> {
   let yaw = 0;
   let pitch = 10;
   let distance = 1000;
-  let target = sandbox.site('range');
+  let target = sandbox.site('field');
   function orbitFrom(name: string): void {
     const v = VIEWS[name]!;
     target = sandbox.local(v.at[0], v.at[1], v.at[2]);

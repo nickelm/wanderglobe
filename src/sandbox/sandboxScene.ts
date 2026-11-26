@@ -1,6 +1,6 @@
 /**
  * The effects sandbox's scene: a patch of the planet with the real sky and light, a few
- * props to cut into (chimneys, a cooling tower, a fuel depot, a low wall), the effects
+ * props to cut into (chimneys, a cooling tower, an oil store, a low wall), the effects
  * system, and scripted actors that exercise the presets: blasts and fires.
  *
  * No DOM: the sandbox page (`effects.html`, `main.ts`) drives it with buttons, and
@@ -43,26 +43,27 @@ import { BLAST_PRESETS, EMITTERS } from '../render/world/effects/presets';
 import type { PresetId } from '../render/world/effects/presets';
 import { seededRandom } from '../render/world/effects/emitters';
 import { PlanetLighting } from '../render/world/lighting/planetLighting';
-import { SimPipeline } from '../render/world/post/simPipeline';
+import { PostPipeline } from '../render/world/post/postPipeline';
+import { MJ } from '../core/units';
 import type { ExplosionKind } from '../world/effects/events';
 
 type V3 = Node<'vec3'>;
 
-/** Explosion sizes the sandbox offers, as explosive mass (kg). */
+/** Explosion sizes the sandbox offers, as the energy released (J). */
 export const EXPLOSION_SIZES = {
-  firecracker: 1.5,
-  small: 9.4,
-  medium: 87,
-  large: 429,
-  'fuel depot': 2000,
+  firework: 6 * MJ,
+  small: 38 * MJ,
+  medium: 350 * MJ,
+  large: 1700 * MJ,
+  great: 8000 * MJ,
 } as const;
 export type ExplosionSize = keyof typeof EXPLOSION_SIZES;
 
 /** Places on the patch, in meters east and north of its center. */
 export const SITES = {
-  range: [0, 0],
+  field: [0, 0],
   works: [700, 500],
-  depot: [-600, 900],
+  store: [-600, 900],
   yard: [-300, -400],
   falls: [-1400, 200],
 } as const;
@@ -73,9 +74,9 @@ export const VIEWS: Record<
   { eye: [number, number, number]; at: [number, number, number]; fov?: number }
 > = {
   overview: { eye: [-2200, -2600, 420], at: [200, 300, 60] },
-  range: { eye: [-130, -210, 28], at: [0, 30, 18] },
+  field: { eye: [-130, -210, 28], at: [0, 30, 18] },
   works: { eye: [300, -300, 90], at: [700, 500, 70] },
-  depot: { eye: [-1500, -900, 180], at: [-600, 900, 150] },
+  store: { eye: [-1500, -900, 180], at: [-600, 900, 150] },
   far: { eye: [-12_000, -15_800, 400], at: [0, 0, 300], fov: 20 },
   sky: { eye: [0, -3000, 300], at: [0, 2000, 4000] },
 };
@@ -96,7 +97,7 @@ export class EffectsSandbox {
   readonly lighting = new PlanetLighting();
   readonly flashes = new FlashLights();
   readonly effects: EffectsSystem;
-  readonly pipeline: SimPipeline | null;
+  readonly pipeline: PostPipeline | null;
   readonly center: Vec3d;
   readonly eye = new Vec3d();
   /** Wind (world, m/s). */
@@ -136,7 +137,7 @@ export class EffectsSandbox {
     this.effects = new EffectsSystem(this.lighting, this.radius, this.flashes);
     this.effects.groundAt = () => 0;
     this.scene.add(this.effects.group);
-    this.pipeline = o.post === false ? null : new SimPipeline(renderer);
+    this.pipeline = o.post === false ? null : new PostPipeline(renderer);
     this.setSun(35, 220);
     this.setWind(5, 270);
     this.setView('overview');
@@ -240,7 +241,7 @@ export class EffectsSandbox {
     const r = this.rand;
     switch (id) {
       case 'campfire':
-        this.effects.spawnPreset('campfire', this.site('range', 0.3), `campfire:${this.key++}`);
+        this.effects.spawnPreset('campfire', this.site('field', 0.3), `campfire:${this.key++}`);
         return;
       case 'chimney':
         for (let i = 0; i < 4; i++)
@@ -270,36 +271,36 @@ export class EffectsSandbox {
       case 'fuel-fire':
         this.effects.spawnPreset(
           'fuel-fire',
-          this.site('depot').addScaled(this.east, (r() - 0.5) * 120),
-          `fuel:${this.key++}`,
+          this.site('store').addScaled(this.east, (r() - 0.5) * 120),
+          `oil:${this.key++}`,
         );
         return;
       case 'blast-air':
         this.effects.explode(
-          this.site('range', 200 + 300 * r()).addScaled(this.east, (r() - 0.5) * 300),
-          10,
+          this.site('field', 200 + 300 * r()).addScaled(this.east, (r() - 0.5) * 300),
+          40 * MJ,
           'air',
         );
         return;
       case 'blast-ground':
         this.effects.explode(
-          this.site('range')
+          this.site('field')
             .addScaled(this.east, (r() - 0.5) * 300)
             .addScaled(this.north, (r() - 0.5) * 200),
-          87,
+          350 * MJ,
           'ground',
         );
         return;
       case 'blast-water':
-        this.effects.explode(this.site('falls', 0).addScaled(this.north, -300), 40, 'water');
+        this.effects.explode(this.site('falls', 0).addScaled(this.north, -300), 160 * MJ, 'water');
         return;
     }
   }
 
-  /** An explosion of a size and kind on the range. */
+  /** An explosion of a size and kind on the field. */
   explosion(size: ExplosionSize, kind: ExplosionKind = 'ground'): void {
     const r = this.rand;
-    const at = this.site('range', kind === 'air' ? 150 + 200 * r() : 0)
+    const at = this.site('field', kind === 'air' ? 150 + 200 * r() : 0)
       .addScaled(this.east, (r() - 0.5) * 300)
       .addScaled(this.north, (r() - 0.5) * 200);
     this.effects.explode(at, EXPLOSION_SIZES[size], kind);
@@ -311,7 +312,7 @@ export class EffectsSandbox {
    */
   stress(): void {
     const r = this.rand;
-    const sizes: ExplosionSize[] = ['firecracker', 'small', 'medium', 'large'];
+    const sizes: ExplosionSize[] = ['firework', 'small', 'medium', 'large'];
     for (let i = 0; i < 20; i++) this.explosion(sizes[i % 4]!, i % 3 === 0 ? 'air' : 'ground');
     for (let i = 0; i < 30; i++) {
       const at = this.local(-3000 + 6000 * r(), -1500 + 4500 * r(), 0);
@@ -454,8 +455,8 @@ export class EffectsSandbox {
       place(new CylinderGeometry(2.2, 3, 42, 10), brick, w[0] + i * 30, w[1], 21);
     place(new CylinderGeometry(26, 34, 80, 20, 1, true), concrete, w[0], w[1] + 160, 40);
     place(new BoxGeometry(90, 18, 40), concrete, w[0] + 45, w[1] - 40, 9);
-    // The fuel depot's tanks.
-    const d = SITES.depot;
+    // The oil store's tanks.
+    const d = SITES.store;
     for (let i = 0; i < 6; i++)
       place(
         new CylinderGeometry(14, 14, 14, 18),
@@ -464,11 +465,11 @@ export class EffectsSandbox {
         d[1] + Math.floor(i / 3) * 40,
         7,
       );
-    // Sheds on the range's edge.
+    // Sheds on the field's edge.
     const yd = SITES.yard;
     for (let i = 0; i < 3; i++)
       place(new BoxGeometry(40, 12, 30), concrete, yd[0] + i * 55, yd[1], 6);
-    // A low wall on the range for puffs to cut into.
+    // A low wall on the field for puffs to cut into.
     place(new BoxGeometry(120, 6, 2), concrete, 0, 60, 3);
   }
 

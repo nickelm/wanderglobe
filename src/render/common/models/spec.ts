@@ -5,7 +5,7 @@
  * Frame: meters, +x forward, +y up, +z to the right, the model's origin on the ground
  * or at its reference point. Every part names a color group; the spec's `groups` map
  * gives each group a color: a hex string, a named model color (palettes.ts
- * MODEL_COLORS), or "camo" for the spec's patch scheme. A group not in `groups` that
+ * MODEL_COLORS), or "patch" for the spec's patch scheme. A group not in `groups` that
  * is itself a model color name (e.g. "timber") takes that color.
  *
  * Parts:
@@ -208,9 +208,9 @@ export interface ModelSpec {
   /** Display name, e.g. "Old Mill". */
   name: string;
   class: ModelClass;
-  /** Default patch scheme (palettes.ts SCHEMES) for `camo` groups. */
+  /** Default patch scheme (palettes.ts SCHEMES) for `patch` groups. */
   scheme?: string;
-  /** Color per group: hex, a MODEL_COLORS name, or "camo". */
+  /** Color per group: hex, a MODEL_COLORS name, or "patch". */
   groups: Record<string, string>;
   parts: PartSpec[];
   emissives?: EmissiveSpec[];
@@ -265,8 +265,8 @@ export function validateSpec(raw: unknown, id = '?'): ModelSpec {
   for (const [g, c] of Object.entries(groups)) {
     if (typeof c !== 'string') fail(`groups.${g}`, 'must be a string');
     const color = c as string;
-    if (color === 'camo') {
-      if (!s.scheme) fail(`groups.${g}`, '"camo" needs a scheme');
+    if (color === 'patch') {
+      if (!s.scheme) fail(`groups.${g}`, '"patch" needs a scheme');
     } else if (!/^#[0-9a-fA-F]{6}$/.test(color) && !(color in MODEL_COLORS)) {
       fail(`groups.${g}`, `unknown color "${color}"`);
     }

@@ -22,30 +22,16 @@ export const NEUTRAL_COLOR = 0x8c8c8c;
 export const CASING_COLOR = 0xf4efe4;
 
 /**
- * Icon badges. Things that move are discs in their color with a pale symbol and a
- * dark rim; fixed sites are pale tiles with a rim and symbol in their color. A selected
- * icon grows and takes the selection rim. Sizes are CSS px; the symbol fills
- * SYMBOL_SHARE of the badge.
+ * Icon badges: sites are pale tiles with a rim and symbol in their color. Sizes are CSS
+ * px; the symbol fills SYMBOL_SHARE of the badge.
  */
-export const UNIT_RIM = 0x1e1e1e;
-export const SELECTION_RIM = 0xffc83d;
-export const SYMBOL_SHARE = { unit: 0.66, site: 0.64 } as const;
-
-export function unitBadge(color: number, size: number, selected = false): MarkBadge {
-  return {
-    shape: 'disc',
-    size: selected ? size * 1.25 : size,
-    fill: color,
-    rim: selected ? SELECTION_RIM : UNIT_RIM,
-    rimWidth: selected ? 3 : 1.5,
-  };
-}
+export const SYMBOL_SHARE = { site: 0.64 } as const;
 
 export function siteBadge(color: number, size: number): MarkBadge {
   return { shape: 'square', size, fill: CASING_COLOR, rim: color, rimWidth: 2 };
 }
 
-/** Teeth along a line: triangles on one side, spaced along the line. */
+/** Teeth along a line: triangles on one side (an escarpment's ticks), spaced along the line. */
 export interface TeethStyle {
   /** +1: on the line's left (looking from point 0 toward the end), −1: on its right. */
   side: 1 | -1;
@@ -95,7 +81,7 @@ export type MarkShape =
   | 'factory'
   | 'refinery'
   | 'power-plant'
-  | 'supply-depot'
+  | 'depot'
   | 'fuel-depot'
   | 'rail-yard'
   | 'bridge'
@@ -109,7 +95,7 @@ export const MARK_SHAPES: readonly MarkShape[] = [
   'factory',
   'refinery',
   'power-plant',
-  'supply-depot',
+  'depot',
   'fuel-depot',
   'rail-yard',
   'bridge',

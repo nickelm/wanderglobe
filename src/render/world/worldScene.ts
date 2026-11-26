@@ -8,7 +8,7 @@
  *   tool behind a dev flag;
  * - the **chase camera** behind the walker.
  *
- * The frame goes through the post-processing pipeline (post/simPipeline.ts);
+ * The frame goes through the post-processing pipeline (post/postPipeline.ts);
  * `postEnabled = false`, or a pipeline that fails, draws directly as before.
  */
 import {
@@ -52,7 +52,7 @@ import { FlashLights } from './effects/flashLights';
 import { StructureLayer } from './infra/structureLayer';
 import { BridgeLayer } from './infra/bridgeLayer';
 import type { InfraScene } from './infra/infraScene';
-import { SimPipeline } from './post/simPipeline';
+import { PostPipeline } from './post/postPipeline';
 import type { WeatherView } from '../../world/weather/frame';
 
 export type WorldCameraMode = 'observer' | 'free' | 'chase';
@@ -151,9 +151,9 @@ export class WorldScene {
   weatherView: WeatherView | null = null;
   /**
    * The post-processing pipeline: volumetrics, overlay, bloom, grade, grain
-   * (post/simPipeline.ts). Null if it could not be built or failed while drawing.
+   * (post/postPipeline.ts). Null if it could not be built or failed while drawing.
    */
-  pipeline: SimPipeline | null = null;
+  pipeline: PostPipeline | null = null;
   /** Draw through the pipeline; false draws the scene directly, with the renderer's tone curve only. */
   postEnabled = true;
   /**
@@ -264,7 +264,7 @@ export class WorldScene {
     this.scene.add(this.sunLight, new AmbientLight(0xffffff, 0.35));
     renderer.toneMapping = AgXToneMapping;
     try {
-      this.pipeline = new SimPipeline(renderer);
+      this.pipeline = new PostPipeline(renderer);
     } catch (error) {
       console.warn('Post-processing is unavailable; the world view draws directly.', error);
     }

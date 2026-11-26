@@ -1,7 +1,7 @@
 /**
  * Everything in the air between the camera and the scene:
  * raymarched clouds, a cirrus sheet, fog and haze, dust, and rain shafts, as
- * the post-processing pipeline's volumetric source (post/simPipeline.ts). One
+ * the post-processing pipeline's volumetric source (post/postPipeline.ts). One
  * evaluation per low-resolution pixel returns the light scattered toward the
  * camera and the transmittance of what lies behind.
  *
@@ -166,7 +166,7 @@ import { AtmosphereNodes } from '../atmosphere/atmosphere';
 import { MOON_TINT, SKY_MARCH_STEPS_COARSE } from '../atmosphere/skyView';
 import { OVERCAST_TINT, overcastSky } from '../lighting/planetLighting';
 import type { PlanetLighting } from '../lighting/planetLighting';
-import type { SimPipeline, VolumetricContext, VolumetricSource } from '../post/simPipeline';
+import type { PostPipeline, VolumetricContext, VolumetricSource } from '../post/postPipeline';
 import type { WeatherState } from '../weather/weatherState';
 import { dustExtinction } from '../weather/weatherState';
 import { coverageAt, densityFrom, meanDensity } from './cloudForm';
@@ -532,7 +532,7 @@ export interface VolumetricStats {
 
 export class Volumetrics {
   /**
-   * The source for `SimPipeline.volumetrics`: that of the quality being drawn. Each quality
+   * The source for `PostPipeline.volumetrics`: that of the quality being drawn. Each quality
    * level has one object, made when the level is first used and kept, so that the pipeline
    * keeps its shader too and a level chosen again is drawn without compiling anything.
    */
@@ -622,7 +622,7 @@ export class Volumetrics {
   private shown: VolumetricQuality = 'medium';
   /** Levels to draw for one frame each, so that their shaders are compiled (see `attach`). */
   private readonly toWarm: VolumetricQuality[] = [];
-  private pipeline: SimPipeline | null = null;
+  private pipeline: PostPipeline | null = null;
   /** The wind's path so far (m), for the fog banks. */
   private readonly path = new Vector3();
   private readonly pathFine = new Vector3();
@@ -655,7 +655,7 @@ export class Volumetrics {
    * frame after this the next lower quality is drawn instead, once: its shaders are then
    * compiled before anything asks for them.
    */
-  attach(pipeline: SimPipeline): void {
+  attach(pipeline: PostPipeline): void {
     this.pipeline = pipeline;
     const levels = Object.keys(VOLUMETRIC_QUALITY) as VolumetricQuality[];
     const lower = levels[levels.indexOf(this.level) - 1];

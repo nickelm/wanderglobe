@@ -92,7 +92,7 @@ import {
   SHORE_BLEND_HI,
   SHORE_BLEND_LO,
 } from './mapWater';
-import { graticuleNode, rangeRingsNode } from './graticule';
+import { graticuleNode, distanceRingsNode } from './graticule';
 import { paperFinish } from './mapFinish';
 import {
   MAJOR_MIN_WIDTH,
@@ -256,7 +256,7 @@ export class MapRelief {
   /** Graticule: on/off and spacing (radians), set by the scene. */
   readonly graticuleOn = uniform(0);
   readonly graticuleStep = uniform((10 * Math.PI) / 180);
-  /** Range rings: on/off, center (unit direction) and spacing (m). */
+  /** Distance rings: on/off, center (unit direction) and spacing (m). */
   readonly ringsOn = uniform(0);
   readonly ringCenter = uniform(new Vector3(0, 0, 1));
   readonly ringStep = uniform(100e3);
@@ -542,7 +542,7 @@ export class MapRelief {
         this.nightStrength.mul(this.biomeMode),
         this.twilightStrength.mul(this.biomeMode),
       );
-      // Graticule and range rings: annotation over day and night, dark by
+      // Graticule and distance rings: annotation over day and night, dark by
       // day and light by night so they stay visible on the night side.
       const mu = dot(radial, this.sunDirection);
       const day = smoothstep(-0.1, 0.1, mu);
@@ -550,7 +550,7 @@ export class MapRelief {
         .mul(this.graticuleOn)
         .mul(this.biomeMode)
         .mul(0.35);
-      const rings = rangeRingsNode(radial, this.ringCenter, footprint, this.ringStep, radius)
+      const rings = distanceRingsNode(radial, this.ringCenter, footprint, this.ringStep, radius)
         .mul(this.ringsOn)
         .mul(this.biomeMode)
         .mul(0.75);

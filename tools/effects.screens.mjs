@@ -2,7 +2,7 @@
  * Screenshots of the effects sandbox in Chromium with WebGPU:
  * the built sandbox page (`effects.html`), driven through `window.wanderglobeEffects`, each shot
  * stepped to its time and read back through the WebGPU device (tools/browser/page.mjs), so it
- * works on lavapipe too. Writes PNGs to OUT (docs/reports/screens/effects by default).
+ * works on lavapipe too. Writes PNGs to OUT (tools/out/effects/browser by default).
  *
  *   npm run build && npm run preview      (another shell)
  *   node tools/effects.screens.mjs        env: MODE (gpu, lavapipe), SHOTS, W, H, OUT, URL
@@ -16,37 +16,40 @@ import { capture, probe } from './browser/page.mjs';
 
 const W = Number(process.env.W ?? 960);
 const H = Number(process.env.H ?? 540);
-const OUT = process.env.OUT ?? 'docs/reports/screens/effects';
+const OUT = process.env.OUT ?? 'tools/out/effects/browser';
 const URL = process.env.URL ?? 'http://localhost:4173/wanderglobe/effects.html';
 
 /** Each shot: a camera station, what to set off (in the page), and the times to capture. */
 const SHOTS = {
-  'sam-launch': { view: 'sam', setup: 's.spawn("sam-launch")', at: [1, 3, 8] },
-  'sam-20km': { view: 'sam-20km', setup: 's.spawn("sam-launch")', at: [8] },
   'air-burst': {
-    view: 'range',
+    view: 'field',
     setup:
-      's.lookFrom(s.local(-160, -240, 170), s.local(0, 0, 225)); s.effects.explode(s.local(0, 0, 230), 39, "air")',
+      's.lookFrom(s.local(-160, -240, 170), s.local(0, 0, 225)); s.effects.explode(s.local(0, 0, 230), 160e6, "air")',
     at: [0.08, 0.5, 1.5, 5],
   },
-  'bomb-impact': {
-    view: 'range',
-    setup: 's.effects.explode(s.local(0, 40, 0), 87, "ground")',
+  'ground-burst': {
+    view: 'field',
+    setup: 's.effects.explode(s.local(0, 40, 0), 350e6, "ground")',
     at: [0.06, 0.4, 1.2, 3, 8, 20],
   },
-  'burning-depot': {
-    view: 'depot',
-    setup: 's.effects.spawnPreset("fuel-fire", s.site("depot"), "depot")',
+  'oil-store': {
+    view: 'store',
+    setup: 's.effects.spawnPreset("fuel-fire", s.site("store"), "store")',
     at: [5],
   },
-  contrails: { view: 'contrails', setup: 's.contrail(); s.hardTurn(7)', at: [30] },
+  'burning-building': { view: 'works', setup: 's.spawn("burning-building")', at: [5] },
   'chimney-row': { view: 'works', setup: 's.spawn("chimney"); s.spawn("cooling-tower")', at: [3] },
-  downwash: { view: 'helipad', setup: 's.hover(30)', at: [4] },
-  'night-strike': {
-    view: 'range',
+  campfire: {
+    view: 'field',
+    setup: 's.lookFrom(s.local(-12, -18, 2.2), s.local(0, 0, 1.2), 45); s.spawn("campfire")',
+    at: [6],
+  },
+  mist: { view: 'overview', setup: 's.spawn("waterfall-mist")', at: [6] },
+  'night-fire': {
+    view: 'field',
     sun: [-12, 220],
     setup:
-      's.effects.explode(s.local(0, 40, 0), 429, "ground"); s.effects.spawnPreset("fuel-fire", s.local(-120, 160, 0), "night-fire")',
+      's.effects.explode(s.local(0, 40, 0), 1700e6, "ground"); s.effects.spawnPreset("fuel-fire", s.local(-120, 160, 0), "night-fire")',
     at: [0.1, 6],
   },
   stress: { view: 'overview', setup: 's.stress()', at: [4] },

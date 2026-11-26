@@ -13,8 +13,8 @@
  *   streets of near chunks, one instanced mesh per settlement, scaled by the
  *   settlement's lighting level (`setLighting`: lit, dimmed, blacked out), which a game
  *   layer sets.
- * - **Damage**: `setDamage` changes one building's state and rebuilds
- *   only its chunk.
+ * - **Ruin**: `setRuin` changes one building's state (intact, damaged, ruined) and
+ *   rebuilds only its chunk: a town a dragon burned, a keep fallen to ruin.
  */
 import {
   BufferAttribute,
@@ -81,7 +81,7 @@ import type { PlanetLighting } from '../lighting/planetLighting';
 import type { TerrainRenderer } from '../terrain/terrainRenderer';
 import { CHUNKS_PER_PLAN, FIELD_SLOTS, PLAN_SLOTS } from './cityGround';
 import {
-  Damage,
+  Ruin,
   GeometryWriter,
   Lod,
   patchRange,
@@ -116,7 +116,7 @@ export interface CityWorld {
   /** Roads and railways as the terrain draws them (InfraScene.roadLines, railLines). */
   roads?: { points: Float64Array; roadClass: number }[];
   rails?: Float64Array[];
-  /** Sites a game layer asks settlement i to realize (its strike targets). */
+  /** Sites a game layer asks settlement i to realize (a works, a depot, a rail yard). */
   anchorsOf?: (i: number) => SiteAnchor[];
 }
 
@@ -154,7 +154,7 @@ interface PlanState {
   plumeKeys: string[] | null;
   plumesDirty: boolean;
   coverage: Float32Array | null;
-  damage: Uint8Array | null;
+  ruin: Uint8Array | null;
   lastUsed: number;
 }
 
@@ -213,22 +213,22 @@ class Planner {
 }
 
 /**
- * The game's strike targets at each settlement as sites for its plan: the
- * adapter between the infrastructure (the game's) and the generator (the world's).
+ * The sites a game layer names at each settlement as anchors for its plan: the
+ * adapter between a game's places and the generator (the world's).
  */
-export function anchorsFromTargets(
-  targets: readonly { id: number; kind: string; name: string; settlement: number }[],
+export function anchorsFromSites(
+  sites: readonly { id: number; kind: string; name: string; settlement: number }[],
 ): (i: number) => SiteAnchor[] {
   const kinds: Record<string, SiteAnchor['kind']> = {
-    factory: 'works',
-    'power-plant': 'power',
+    works: 'works',
+    power: 'power',
     refinery: 'refinery',
     'rail-yard': 'rail-yard',
-    'supply-depot': 'depot',
-    'fuel-depot': 'fuel-depot',
+    depot: 'depot',
+    'oil-store': 'fuel-depot',
   };
   const by = new Map<number, SiteAnchor[]>();
-  for (const t of targets) {
+  for (const t of sites) {
     const kind = kinds[t.kind];
     if (!kind || t.settlement < 0) continue;
     let l = by.get(t.settlement);
@@ -394,7 +394,7 @@ export class CityLayer {
       plumeKeys: null,
       plumesDirty: false,
       coverage: null,
-      damage: null,
+      ruin: null,
       lastUsed: this.frame,
     };
   }
@@ -409,13 +409,13 @@ export class CityLayer {
     }
   }
 
-  /** Damage state of building `b` of settlement `i` (Damage.Intact, Damaged, Rubble). */
-  setDamage(i: number, b: number, state: number): boolean {
+  /** Ruin state of building `b` of settlement `i` (Ruin.Intact, Damaged, Ruined). */
+  setRuin(i: number, b: number, state: number): boolean {
     const p = this.plans.get(i);
     if (!p?.plan) return false;
-    p.damage ??= new Uint8Array(p.plan.buildings.length / BUILDING_FIELDS);
-    if (b < 0 || b >= p.damage.length) return false;
-    p.damage[b] = state;
+    p.ruin ??= new Uint8Array(p.plan.buildings.length / BUILDING_FIELDS);
+    if (b < 0 || b >= p.ruin.length) return false;
+    p.ruin[b] = state;
     const o = b * BUILDING_FIELDS;
     const key = this.chunkKey(
       p,
@@ -423,13 +423,13 @@ export class CityLayer {
       Math.floor(p.plan.buildings[o + 1]! / CHUNK),
     );
     const c = p.chunks.get(key);
-    if (c && !this.patchDamage(p, c, b, state)) c.dirty = true;
+    if (c && !this.patchRuin(p, c, b, state)) c.dirty = true;
     p.plumesDirty = true;
     return true;
   }
 
   /** Rewrites one building of a built chunk in place; false to rebuild the chunk. */
-  private patchDamage(p: PlanState, c: Chunk, b: number, state: number): boolean {
+  private patchRuin(p: PlanState, c: Chunk, b: number, state: number): boolean {
     const mesh = c.mesh;
     const range = (mesh?.userData.ranges as Map<number, [number, number]> | undefined)?.get(b);
     if (!mesh || !range) return false;
@@ -490,7 +490,7 @@ export class CityLayer {
   /** Called when a plan arrives near the camera (the scene rebuilds the trees there). */
   onNearPlan: (() => void) | null = null;
 
-  /** The packed plan of settlement i, if built (colliders, targets, landmarks). */
+  /** The packed plan of settlement i, if built (colliders, places, landmarks). */
   plan(i: number): PackedPlan | null {
     return this.plans.get(i)?.plan ?? null;
   }
@@ -541,27 +541,27 @@ export class CityLayer {
     return best;
   }
 
-  /** Target damage by site id, kept until the site's plan arrives. */
-  private readonly siteDamage = new Map<number, number>();
+  /** Ruin by site id, kept until the site's plan arrives. */
+  private readonly siteRuin = new Map<number, number>();
 
   /**
-   * Damage (0..1) of the site a game layer passed as an anchor: that share of the site's
-   * buildings is damaged, about half of it in rubble, chosen by a fixed hash so more
-   * damage only ever adds to what is broken.
+   * Ruin (0..1) of the site a game layer passed as an anchor: that share of the site's
+   * buildings is damaged, about half of it ruined, chosen by a fixed hash so more
+   * ruin only ever adds to what is broken.
    */
-  setSiteDamage(id: number, damage: number): void {
-    this.siteDamage.set(id, damage);
-    for (const p of this.plans.values()) if (p.plan) this.applySiteDamage(p);
+  setSiteRuin(id: number, ruin: number): void {
+    this.siteRuin.set(id, ruin);
+    for (const p of this.plans.values()) if (p.plan) this.applySiteRuin(p);
   }
 
-  private applySiteDamage(p: PlanState): void {
+  private applySiteRuin(p: PlanState): void {
     for (const t of p.plan!.places) {
-      if (t.anchor === undefined || !this.siteDamage.has(t.anchor)) continue;
-      const dmg = this.siteDamage.get(t.anchor)!;
+      if (t.anchor === undefined || !this.siteRuin.has(t.anchor)) continue;
+      const share = this.siteRuin.get(t.anchor)!;
       for (const b of t.buildings ?? []) {
         const h = (((b + 1) * 2654435761) >>> 0) / 4294967296;
-        const state = h < dmg * 0.5 ? Damage.Rubble : h < dmg ? Damage.Damaged : Damage.Intact;
-        if ((p.damage?.[b] ?? 0) !== state) this.setDamage(p.index, b, state);
+        const state = h < share * 0.5 ? Ruin.Ruined : h < share ? Ruin.Damaged : Ruin.Intact;
+        if ((p.ruin?.[b] ?? 0) !== state) this.setRuin(p.index, b, state);
       }
     }
   }
@@ -637,7 +637,7 @@ export class CityLayer {
     }
     p.coverage = coverage;
     plan.landmarks.forEach((l, i) => chunkOf(l.x, l.y).landmarks.push(i));
-    if (this.siteDamage.size) this.applySiteDamage(p);
+    if (this.siteRuin.size) this.applySiteRuin(p);
   }
 
   /** Builds and places the settlements around `eye`. */
@@ -944,11 +944,11 @@ export class CityLayer {
     const plan = p.plan!;
     const ground = this.groundAt(p);
     const w = this.writer(p, c);
-    // Each building's triangle range, so a damage state patches it in place.
+    // Each building's triangle range, so a ruin state patches it in place.
     const ranges = new Map<number, [number, number]>();
     for (const b of c.buildings) {
       const start = w.triangles;
-      if (!writeBuilding(w, plan, b, lod, ground, p.damage?.[b] ?? Damage.Intact)) return null;
+      if (!writeBuilding(w, plan, b, lod, ground, p.ruin?.[b] ?? Ruin.Intact)) return null;
       ranges.set(b, [start, w.triangles - start]);
     }
     for (const l of c.landmarks) if (!writeLandmark(w, plan, l, lod, ground)) return null;
@@ -1085,7 +1085,7 @@ export class CityLayer {
   /**
    * Plumes (Phase 7): an emitter of the effects
    * system per source at its top: smoke from stacks, steam from cooling towers, a burning
-   * column from damaged landmarks and targets. Returns the emitters' keys, or
+   * column from damaged landmarks and places. Returns the emitters' keys, or
    * undefined while the ground is missing.
    */
   private placePlumes(p: PlanState, effects: EffectsSystem): string[] | undefined {
@@ -1095,17 +1095,17 @@ export class CityLayer {
       const l = plan.landmarks[li]!;
       sources.push({ x: l.x, y: l.y, top: l.height, kind: l.kind === 8 ? 1 : 0 });
     }
-    // Fires: damaged or ruined landmark buildings and targets smoke.
-    if (p.damage) {
+    // Fires: damaged or ruined landmark buildings and places smoke.
+    if (p.ruin) {
       plan.landmarks.forEach((l) => {
-        if (l.building >= 0 && p.damage![l.building])
+        if (l.building >= 0 && p.ruin![l.building])
           sources.push({ x: l.x, y: l.y, top: 6, kind: 2 });
       });
       for (const t of plan.places) {
         let hit = false;
         const b = plan.buildings;
-        for (let i = 0; i < p.damage.length && !hit; i++) {
-          if (!p.damage[i]) continue;
+        for (let i = 0; i < p.ruin.length && !hit; i++) {
+          if (!p.ruin[i]) continue;
           if (Math.hypot(b[i * BUILDING_FIELDS]! - t.x, b[i * BUILDING_FIELDS + 1]! - t.y) < 60)
             hit = true;
         }

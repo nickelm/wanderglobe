@@ -237,7 +237,7 @@ export const DETOUR_NONE = -1;
 
 /**
  * Bridges where roads or railways cross rivers that need one (BRIDGE_MIN_WIDTH
- * and wider): every one a target.
+ * and wider): every one a place a route depends on.
  */
 export interface BridgeList {
   cells: Int32Array;

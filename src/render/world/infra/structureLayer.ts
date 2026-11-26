@@ -445,7 +445,7 @@ export class StructureLayer {
    * distance, back faces only, in ink, fading out toward `inkRange`.
    */
   private buildMaterial(lighting: PlanetLighting, outline = false): MeshBasicNodeMaterial {
-    // Double-sided like the other simulation layers; shading uses the builder's outward
+    // Double-sided like the other world-view layers; shading uses the builder's outward
     // face normals, so either side shades the same.
     const m = new MeshBasicNodeMaterial({ side: outline ? BackSide : DoubleSide });
     const base = attribute('iBase', 'vec3');

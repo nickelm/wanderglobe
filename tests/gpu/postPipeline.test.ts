@@ -1,5 +1,5 @@
 /**
- * The world view's post-processing pipeline on Dawn (post/simPipeline.ts):
+ * The world view's post-processing pipeline on Dawn (post/postPipeline.ts):
  * a wall in front of a sky, drawn directly and through the pipeline. Checks
  * that the bare pipeline reproduces the direct path, that the test fog
  * changes the image where it should without a halo at the silhouette, that
@@ -26,8 +26,8 @@ import { CubeGrid } from '../../src/core/cubeGrid';
 import { DEG } from '../../src/core/units';
 import { gradeAt } from '../../src/render/world/post/grade';
 import { WorldScene } from '../../src/render/world/worldScene';
-import { overlayAdditive, SimPipeline } from '../../src/render/world/post/simPipeline';
-import type { VolumetricSource } from '../../src/render/world/post/simPipeline';
+import { overlayAdditive, PostPipeline } from '../../src/render/world/post/postPipeline';
+import type { VolumetricSource } from '../../src/render/world/post/postPipeline';
 import { testGpu } from './device';
 import { headlessRenderer } from './renderer';
 import type { HeadlessRenderer } from './renderer';
@@ -60,8 +60,8 @@ const distance = (a: readonly number[], b: readonly number[]) =>
   Math.max(Math.abs(a[0]! - b[0]!), Math.abs(a[1]! - b[1]!), Math.abs(a[2]! - b[2]!));
 
 /** A pipeline with only the stages a test turns on. */
-function barePipeline(head: HeadlessRenderer): SimPipeline {
-  const pipeline = new SimPipeline(head.renderer);
+function barePipeline(head: HeadlessRenderer): PostPipeline {
+  const pipeline = new PostPipeline(head.renderer);
   pipeline.bloom = pipeline.grading = pipeline.grain = pipeline.dither = false;
   pipeline.animateNoise = false;
   return pipeline;
@@ -79,7 +79,7 @@ function worstDifference(a: Uint8Array, b: Uint8Array): number {
  * really made (a hidden intermediate target and output pass would show here).
  */
 function drawCounted(
-  pipeline: SimPipeline,
+  pipeline: PostPipeline,
   head: HeadlessRenderer,
   scene: Scene,
   camera: PerspectiveCamera,
@@ -89,7 +89,7 @@ function drawCounted(
   expect(head.renderer.info.render.calls - before).toBe(pipeline.stats.passes);
 }
 
-describe.skipIf(!gpu)('SimPipeline on Dawn', () => {
+describe.skipIf(!gpu)('PostPipeline on Dawn', () => {
   it('reproduces the direct path when every stage is off', async () => {
     const head = await headlessRenderer(gpu!.device, W, H);
     head.renderer.toneMapping = AgXToneMapping;
@@ -897,7 +897,7 @@ describe.skipIf(!gpu)('SimPipeline on Dawn', () => {
     it('throws on the frame after a pass raised a GPU validation error', async () => {
       const head = await headlessRenderer(gpu!.device, W, H);
       const { scene, camera } = wallScene();
-      const pipeline = new SimPipeline(head.renderer, { guard: true });
+      const pipeline = new PostPipeline(head.renderer, { guard: true });
       // A healthy pipeline passes the guard.
       for (let f = 0; f < 5; f++) {
         pipeline.render(scene, camera);
@@ -947,7 +947,7 @@ describe.skipIf(!gpu)('SimPipeline on Dawn', () => {
       scene.postEnabled = true;
 
       scene.pipeline!.dispose();
-      scene.pipeline = new SimPipeline(head.renderer, { guard: true });
+      scene.pipeline = new PostPipeline(head.renderer, { guard: true });
       scene.pipeline.volumetrics = broken as unknown as VolumetricSource;
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
       const error = vi.spyOn(console, 'error').mockImplementation(() => {});

@@ -25,7 +25,7 @@ import {
 } from 'three/webgpu';
 import { float, select, uniform, vec3, vec4 } from 'three/tsl';
 import { heightFogTestSource } from '../src/render/world/post/heightFog';
-import { SimPipeline } from '../src/render/world/post/simPipeline';
+import { PostPipeline } from '../src/render/world/post/postPipeline';
 import { testGpu } from '../tests/gpu/device';
 import { headlessRenderer } from '../tests/gpu/renderer';
 
@@ -58,7 +58,7 @@ it('times the post-processing pipeline', async () => {
   scene.add(plane, wall, lamp);
   const camera = new PerspectiveCamera(45, width / height, 1, 500_000);
 
-  const pipeline = new SimPipeline(renderer);
+  const pipeline = new PostPipeline(renderer);
   const fog = heightFogTestSource({
     eye: uniform(new Vector3(0, 1_000_030, 0)),
     radius: 1_000_000,
@@ -111,7 +111,7 @@ it('times the post-processing pipeline', async () => {
   };
   pipeline.volumetrics = fog;
   // A second pipeline whose source does no work.
-  const machinery = new SimPipeline(renderer);
+  const machinery = new PostPipeline(renderer);
   machinery.bloom = machinery.grading = machinery.grain = machinery.dither = false;
   machinery.volumetrics = { build: () => vec4(0.1, 0.1, 0.1, 0.8) };
   machinery.volumetricScale = 1 / Number(process.env.SCALE ?? 3);

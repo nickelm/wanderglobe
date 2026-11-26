@@ -82,7 +82,7 @@ import {
 import type { VolumetricQuality } from '../src/render/world/clouds/volumetrics';
 import { WeatherTexture } from '../src/render/world/clouds/weatherTexture';
 import { PlanetLighting } from '../src/render/world/lighting/planetLighting';
-import { SimPipeline } from '../src/render/world/post/simPipeline';
+import { PostPipeline } from '../src/render/world/post/postPipeline';
 import { WeatherState } from '../src/render/world/weather/weatherState';
 import { Channel, CHANNEL_COUNT, WeatherView, WIND_LEVELS } from '../src/world/weather/frame';
 import type { WeatherFrame } from '../src/world/weather/frame';
@@ -267,7 +267,7 @@ it('renders the volumetrics', async () => {
   if (process.env.CIRRUS) volumetrics.cirrus.value = Number(process.env.CIRRUS);
   if (process.env.AIR === '0') volumetrics.airEnabled = false;
   if (process.env.CLOUDS_3D === '0') volumetrics.cloudsEnabled = false;
-  const pipeline = process.env.POST === '0' ? null : new SimPipeline(renderer);
+  const pipeline = process.env.POST === '0' ? null : new PostPipeline(renderer);
   if (pipeline) {
     volumetrics.attach(pipeline);
     volumetrics.skipWarmUp();

@@ -4,8 +4,8 @@
  * guide writes them; the builder converts them to linear.
  */
 
-/** A patch scheme: large flat patches over the faces of `camo` groups (rock, timber, cloth). */
-export interface CamoScheme {
+/** A patch scheme: large flat patches over the faces of `patch` groups (rock, timber, cloth). */
+export interface PatchScheme {
   name: string;
   /** Patch colors, drawn by a low-frequency pattern over face centers. */
   colors: readonly string[];
@@ -16,7 +16,7 @@ export interface CamoScheme {
 }
 
 /** The patch schemes. */
-export const SCHEMES: Record<string, CamoScheme> = {
+export const SCHEMES: Record<string, PatchScheme> = {
   // Burnt: every patched face charred to browns and black.
   burnt: { name: 'Burnt', colors: ['#2E2A26', '#3B342D', '#211F1C'], patch: 1.5 },
   // Ground cover: rock shades per face, and gray rock with lichen, cool grays a little

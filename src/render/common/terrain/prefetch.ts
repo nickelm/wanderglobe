@@ -6,7 +6,7 @@
  *   promotion bubble around the camera's nadir: the tiles line of sight,
  *   trees, buildings and the ground under the eye read.
  *   They load at the lowest priority and are never evicted while inside it.
- *   Wherever the camera is, this covers the ground-combat region tiles of
+ *   Wherever the camera is, this covers the ground-level play region tiles of
  *    that lie in the bubble.
  * - **Look-ahead.** Where a moving camera will be in a few seconds: the
  *   renderer selects tiles for that eye and asks for the data they lack, below

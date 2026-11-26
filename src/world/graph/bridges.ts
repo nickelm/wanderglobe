@@ -1,8 +1,8 @@
 /**
  * What each bridge is: its kind and span from the river, the
- * valley and what it carries; the traffic over it; and the detour if it falls.
+ * valley and what it carries; the traffic over it; and the detour if it is closed.
  * Bridges are found where roads and railways cross rivers that need one
- * (`findBridges` in roads.ts); every one is a target. No random
+ * (`findBridges` in roads.ts); every one is a planning fact. No random
  * numbers.
  *
  * - **Kind.** A suspension bridge over rivers wider than `suspensionWidth`; a

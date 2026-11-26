@@ -95,7 +95,7 @@ export type Ground = (typeof Ground)[keyof typeof Ground];
 export const Roof = { Gable: 0, Hip: 1, Flat: 2, Shed: 3 } as const;
 export type Roof = (typeof Roof)[keyof typeof Roof];
 
-/** Building kinds: what the renderer builds and the damage model counts. */
+/** Building kinds: what the renderer builds and its ruin states count. */
 export const BuildingKind = {
   House: 0,
   Terrace: 1,
@@ -277,7 +277,7 @@ export interface CandidatePlace {
   name: string;
   /** The caller's site this place realizes (`SiteAnchor.id`), if any. */
   anchor?: number;
-  /** The buildings that make it up (damage states apply to these). */
+  /** The buildings that make it up (ruin states apply to these). */
   buildings?: number[];
 }
 

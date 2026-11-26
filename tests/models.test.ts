@@ -223,7 +223,7 @@ describe('model spec validation', () => {
     [
       {
         ...base,
-        groups: { a: 'camo' },
+        groups: { a: 'patch' },
         parts: [{ type: 'box', group: 'a', center: [0, 0, 0], size: [1, 1, 1] }],
       },
       /needs a scheme/,

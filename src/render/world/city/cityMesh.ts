@@ -33,8 +33,8 @@ export type Lod = (typeof Lod)[keyof typeof Lod];
 const PLINTH = [0, 12, 4, 1.5];
 const EAVE = 0.6;
 
-/** Damage states. */
-export const Damage = { Intact: 0, Damaged: 1, Rubble: 2 } as const;
+/** Ruin states: whole, damaged (blackened, the roof broken), ruined (a mound of rubble). */
+export const Ruin = { Intact: 0, Damaged: 1, Ruined: 2 } as const;
 
 export interface CityGeometry {
   /** xyz relative to the origin, without the ground's height. */
@@ -305,7 +305,7 @@ export function writeBuilding(
   i: number,
   lod: Lod,
   ground: GroundAt,
-  damage = 0,
+  ruin = 0,
 ): boolean {
   const b = plan.buildings;
   const o = i * BUILDING_FIELDS;
@@ -328,7 +328,7 @@ export function writeBuilding(
   let wall = srgb(b[o + 8]!);
   let roofColor = srgb(b[o + 9]!);
   const hash = ((i * 2654435761) >>> 0) / 4294967296;
-  if (damage === Damage.Rubble) {
+  if (ruin === Ruin.Ruined) {
     // A low mound of rubble: a frustum-ish box, dark and dusty.
     const rc = srgb(0x6e655a);
     w.box(
@@ -341,7 +341,7 @@ export function writeBuilding(
     );
     return true;
   }
-  if (damage === Damage.Damaged) {
+  if (ruin === Ruin.Damaged) {
     wall = dim(wall, 0.35);
     roofColor = dim(roofColor, 0.25);
     height *= 0.85;
@@ -675,7 +675,7 @@ export function writePrisms(
 
 /**
  * Writes `g` over the triangles [start, start + count) of a built geometry, filling any
- * left over with degenerate triangles: a damage state changes one
+ * left over with degenerate triangles: a ruin state changes one
  * building's vertices in place. False if `g` has more triangles than the range.
  */
 export function patchRange(

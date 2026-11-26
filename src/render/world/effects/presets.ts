@@ -7,7 +7,7 @@
  *   motion from a second (`lookMotion`).
  * - An **emitter preset** is a source: which looks it sheds, how often in time or how
  *   densely along its path, at what size and speed. The ones that are a single blast
- *   (a blast in the air, on the ground or on water, the rolling fireball of a fuel fire)
+ *   (a blast in the air, on the ground or on water, the rolling fireball of an oil fire)
  *   are explosion recipes (`explosionRecipe`).
  *
  * Colors are linear RGB albedos (the puffs are lit as surfaces); glow is an emissive gain
@@ -15,6 +15,7 @@
  * by the radius curve.
  */
 import type { ColorCurve, Curve, LookCurves } from './curves';
+import { MJ } from '../../../core/units';
 import type { ExplosionKind } from '../../../world/effects/events';
 
 export interface Look extends LookCurves {
@@ -34,10 +35,8 @@ export interface Look extends LookCurves {
 }
 
 export const LOOK_IDS = [
-  'motor-smoke',
-  'motor-core',
+  'white-smoke',
   'thin-smoke',
-  'launch-column',
   'gray-smoke',
   'black-smoke',
   'fire',
@@ -52,8 +51,6 @@ export const LOOK_IDS = [
   'spray',
   'dust',
   'snow-dust',
-  'flare-core',
-  'flare-smoke',
   'mist',
   'debris-smoke',
   'signal-smoke',
@@ -152,7 +149,7 @@ const FIRE_GLOW: Curve = [
 ];
 
 export const LOOKS: readonly Look[] = [
-  look('motor-smoke', {
+  look('white-smoke', {
     life: [30, 45],
     color: WHITE_TO_LIGHT_GRAY,
     radius: TRAIL,
@@ -160,17 +157,6 @@ export const LOOKS: readonly Look[] = [
     drag: 0.6,
     turbulence: 0.25,
     wind: 1,
-  }),
-  look('motor-core', {
-    life: [0.06, 0.1],
-    color: [[0, 1, 0.75, 0.4]],
-    glow: [[0, 5]],
-    radius: STEADY,
-    riseSpeed: 0,
-    drag: 0,
-    turbulence: 0,
-    wind: 0,
-    squash: 1,
   }),
   look('thin-smoke', {
     life: [5, 10],
@@ -181,15 +167,6 @@ export const LOOKS: readonly Look[] = [
     drag: 0.8,
     turbulence: 0.2,
     wind: 1,
-  }),
-  look('launch-column', {
-    life: [50, 65],
-    color: [gray(0, 0.9), gray(0.6, 0.82), gray(1, 0.7)],
-    radius: TRAIL,
-    riseSpeed: 1.2,
-    drag: 0.5,
-    turbulence: 0.35,
-    wind: 0.8,
   }),
   look('gray-smoke', {
     life: [8, 12],
@@ -373,27 +350,6 @@ export const LOOKS: readonly Look[] = [
     wind: 0.8,
     squash: 0.75,
   }),
-  look('flare-core', {
-    life: [0.05, 0.08],
-    color: [[0, 1, 0.95, 0.85]],
-    glow: [[0, 14]],
-    radius: STEADY,
-    riseSpeed: 0,
-    drag: 0,
-    turbulence: 0,
-    wind: 0,
-    squash: 1,
-  }),
-  look('flare-smoke', {
-    life: [3.5, 5],
-    color: [gray(0, 0.9), gray(1, 0.8)],
-    radius: SWELL,
-    coverage: EARLY_FADE,
-    riseSpeed: 0.3,
-    drag: 0.8,
-    turbulence: 0.25,
-    wind: 1,
-  }),
   look('mist', {
     life: [5, 8],
     color: [gray(0, 0.9), gray(1, 0.92)],
@@ -419,7 +375,7 @@ export const LOOK_INDEX: Readonly<Record<LookId, number>> = Object.fromEntries(
   LOOKS.map((l, i) => [l.id, i]),
 ) as Record<LookId, number>;
 
-/** Looks that glow (fire, flash, motor cores): no shadow side, a constant bright color. */
+/** Looks that glow (fire, flash): no shadow side, a constant bright color. */
 export function lookGlows(id: LookId): boolean {
   const l = LOOKS[LOOK_INDEX[id]]!;
   return l.glow.some((k) => k[1] > 0);
@@ -587,12 +543,12 @@ export const EMITTERS: Readonly<Partial<Record<PresetId, EmitterPreset>>> = {
 
 /** Presets that are blasts (one explosion, maybe a fire after). */
 export const BLAST_PRESETS: Readonly<
-  Partial<Record<PresetId, { kind: ExplosionKind; explosive: number; label: string }>>
+  Partial<Record<PresetId, { kind: ExplosionKind; energy: number; label: string }>>
 > = {
-  'blast-air': { kind: 'air', explosive: 10, label: 'Blast in the air' },
-  'blast-ground': { kind: 'ground', explosive: 87, label: 'Blast on the ground' },
-  'blast-water': { kind: 'water', explosive: 40, label: 'Blast on water' },
-  'fuel-fire': { kind: 'fuel', explosive: 300, label: 'Fuel fire' },
+  'blast-air': { kind: 'air', energy: 40 * MJ, label: 'Blast in the air' },
+  'blast-ground': { kind: 'ground', energy: 350 * MJ, label: 'Blast on the ground' },
+  'blast-water': { kind: 'water', energy: 160 * MJ, label: 'Blast on water' },
+  'fuel-fire': { kind: 'fuel', energy: 1200 * MJ, label: 'Oil fire' },
 };
 
 /** One burst of puffs in an explosion. */
@@ -622,7 +578,7 @@ export interface ExplosionRecipe {
   scorch: number;
   /** The flash light's peak (relative) and reach (m). */
   light: { intensity: number; reach: number };
-  /** A fire left burning (a fuel fire's column), or null. */
+  /** A fire left burning (an oil fire's column), or null. */
   fire: PresetId | null;
 }
 
@@ -631,14 +587,17 @@ export interface ExplosionRecipe {
  */
 export const EXPLOSION_SIZE = 2;
 
-/** The cube root of the explosive (kg): explosions scale with it (sizing). */
-export function blastScale(explosive: number): number {
-  return Math.cbrt(Math.max(0.5, explosive));
+/** The energy (J) of a blast of unit scale: a campfire's log bursting is a few hundredths of it. */
+export const UNIT_BLAST_ENERGY = 4 * MJ;
+
+/** The cube root of the energy in unit blasts: explosions scale with it (sizing). */
+export function blastScale(energy: number): number {
+  return Math.cbrt(Math.max(0.5, energy / UNIT_BLAST_ENERGY));
 }
 
-/** The layers of an explosion of `explosive` kg of a kind (*Explosions*). */
-export function explosionRecipe(kind: ExplosionKind, explosive: number): ExplosionRecipe {
-  const k = blastScale(explosive);
+/** The layers of an explosion of `energy` (J) of a kind (*Explosions*). */
+export function explosionRecipe(kind: ExplosionKind, energy: number): ExplosionRecipe {
+  const k = blastScale(energy);
   // Sizes, spreads and reaches at EXPLOSION_SIZE times the cube-root scale; counts on the
   // cube root alone, so the puff budget holds.
   const E = EXPLOSION_SIZE;
@@ -737,7 +696,7 @@ export function explosionRecipe(kind: ExplosionKind, explosive: number): Explosi
     debris: ground
       ? { count: n(3, 1.6, 24), speed: [3 * b, 7 * b], size: 0.22 * k, smoking: n(0, 0.4, 6) }
       : { count: n(1, 1, 12), speed: [5 * b, 10 * b], size: 0.12 * k, smoking: 0 },
-    ring: ground && explosive >= 40 ? 9 * g : 0,
+    ring: ground && energy >= 160 * MJ ? 9 * g : 0,
     scorch: ground ? 1.5 * g : 0,
     light: { intensity: 0.5 * k, reach: 10 * g },
     fire: kind === 'fuel' ? 'fuel-fire' : null,

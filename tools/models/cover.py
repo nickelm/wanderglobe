@@ -62,21 +62,21 @@ for bid, name, g in [('bush', 'Bush', {"dark": "leaf-dark", "mid": "leaf", "ligh
         {"type": "blob", "group": "dark", "center": [-0.45, -0.05, 0.3], "radius": [0.45, 0.6, 0.4], "half": True, "jitter": 0.12, "seed": 23},
     ])
 # Boulders: jittered, flattened icosahedra, sunk a little; per-face rock shades.
-write('cover-boulder-small', 'Boulder (small)', {"rock": "camo"},
+write('cover-boulder-small', 'Boulder (small)', {"rock": "patch"},
       [{"type": "blob", "group": "rock", "center": [0, 0.12, 0], "radius": [0.42, 0.27, 0.36], "jitter": 0.38, "seed": 31}], 'rock')
-write('cover-boulder', 'Boulder', {"rock": "camo"},
+write('cover-boulder', 'Boulder', {"rock": "patch"},
       [{"type": "blob", "group": "rock", "center": [0, 0.35, 0], "radius": [1.0, 0.65, 0.85], "jitter": 0.38, "seed": 32}], 'rock')
-write('cover-boulder-large', 'Boulder (large)', {"rock": "camo"},
+write('cover-boulder-large', 'Boulder (large)', {"rock": "patch"},
       [{"type": "blob", "group": "rock", "center": [0, 0.55, 0], "radius": [1.7, 1.05, 1.4], "jitter": 0.38, "seed": 33},
        {"type": "blob", "group": "rock", "center": [1.2, 0.35, 0.6], "radius": [0.85, 0.55, 0.7], "jitter": 0.38, "seed": 34}], 'rock')
-write('cover-boulder-lichen', 'Boulder with lichen', {"rock": "camo"},
+write('cover-boulder-lichen', 'Boulder with lichen', {"rock": "patch"},
       [{"type": "blob", "group": "rock", "center": [0, 0.35, 0], "radius": [1.05, 0.62, 0.9], "jitter": 0.38, "seed": 35}], 'rock-lichen')
 # Slab: two stacked strata of sandstone, the upper set back.
-write('cover-slab', 'Sandstone slab', {"rock": "camo"},
+write('cover-slab', 'Sandstone slab', {"rock": "patch"},
       [{"type": "box", "group": "rock", "center": [0, 0.25, 0], "size": [2.6, 0.7, 1.8], "yaw": 8},
        {"type": "box", "group": "rock", "center": [-0.25, 0.8, 0.1], "size": [1.8, 0.5, 1.3], "yaw": -6}], 'sandstone')
 # Pebbles: three low four-sided stones.
-write('cover-pebbles', 'Pebbles', {"rock": "camo"},
+write('cover-pebbles', 'Pebbles', {"rock": "patch"},
       [{"type": "frustum", "group": "rock", "center": [0, -0.02, 0], "base": [0.22, 0.18], "top": [0.1, 0.08], "height": 0.12, "yaw": 20},
        {"type": "frustum", "group": "rock", "center": [0.24, -0.02, 0.12], "base": [0.16, 0.14], "top": [0.07, 0.06], "height": 0.09, "yaw": 65},
        {"type": "frustum", "group": "rock", "center": [-0.18, -0.02, 0.2], "base": [0.14, 0.12], "top": [0.05, 0.05], "height": 0.08, "yaw": -30}], 'rock')

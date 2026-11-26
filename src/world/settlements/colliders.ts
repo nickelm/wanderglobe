@@ -1,7 +1,7 @@
 /**
  * Building colliders: one oriented box per building, from
- * its footprint and height, for line of sight, landings on roofs and plazas, and later
- * ground combat. Heights are above the ground under the building, which the caller
+ * its footprint and height, for line of sight, landings on roofs and plazas, and a
+ * game's play at street level. Heights are above the ground under the building, which the caller
  * supplies, since the drawn ground is finer than the plan's.
  */
 import { SpatialHash } from './geom';

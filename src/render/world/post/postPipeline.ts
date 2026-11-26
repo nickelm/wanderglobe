@@ -171,7 +171,7 @@ export interface VolumetricSource {
   idle?: boolean;
 }
 
-export interface SimPipelineOptions {
+export interface PostPipelineOptions {
   /**
    * Watch the GPU for validation errors while new shaders are drawn for the
    * first time; one makes the next `render` throw, so the scene can fall back
@@ -295,7 +295,7 @@ function quadMaterial(name: string): NodeMaterial {
   return m;
 }
 
-export class SimPipeline {
+export class PostPipeline {
   /**
    * Drawn with the scene's camera after the volumetric composite and blended
    * over it: rain, snow, lightning bolts. Costs nothing while it has no
@@ -397,7 +397,7 @@ export class SimPipeline {
 
   constructor(
     private readonly renderer: WebGPURenderer,
-    options: SimPipelineOptions = {},
+    options: PostPipelineOptions = {},
   ) {
     this.guard = options.guard ?? typeof document !== 'undefined';
     this.depthTexture = new DepthTexture(1, 1);
@@ -409,7 +409,7 @@ export class SimPipeline {
       depthTexture: this.depthTexture,
       samples: renderer.samples,
     });
-    this.sceneTarget.texture.name = 'sim scene';
+    this.sceneTarget.texture.name = 'post scene';
     this.sceneDistance = Fn(() => {
       const depth = this.depthAt(ivec2(screenCoordinate.xy) as IV2);
       const stretch = length(positionView).div(positionView.z.negate());
@@ -459,7 +459,7 @@ export class SimPipeline {
   /**
    * Draws one frame of `scene` to the renderer's current target (the canvas,
    * or the output target). Throws if an earlier frame's passes raised a GPU
-   * validation error (see `SimPipelineOptions.guard`).
+   * validation error (see `PostPipelineOptions.guard`).
    */
   render(scene: Scene, camera: PerspectiveCamera): void {
     if (this.failure) throw this.failure;
@@ -688,16 +688,16 @@ export class SimPipeline {
     if (!this.lowDepth || !this.lowRaw || !this.lowColor) {
       const nearest = { depthBuffer: false, minFilter: NearestFilter, magFilter: NearestFilter };
       this.lowDepth = new RenderTarget(1, 1, { type: FloatType, format: RGFormat, ...nearest });
-      this.lowDepth.texture.name = 'sim low depth';
+      this.lowDepth.texture.name = 'post low depth';
       this.lowRaw = new RenderTarget(1, 1, { type: HalfFloatType, ...nearest });
-      this.lowRaw.texture.name = 'sim volumetrics, marched';
+      this.lowRaw.texture.name = 'post volumetrics, marched';
       this.lowColor = new RenderTarget(1, 1, { type: HalfFloatType, ...nearest });
-      this.lowColor.texture.name = 'sim volumetrics';
+      this.lowColor.texture.name = 'post volumetrics';
       this.resizeLow();
     }
     let depthSelect = this.depthSelects.get(this.divisor);
     if (!depthSelect) {
-      const select = quadMaterial('sim depth select');
+      const select = quadMaterial('post depth select');
       select.fragmentNode = this.depthSelectNode();
       depthSelect = new QuadMesh(select);
       this.depthSelects.set(this.divisor, depthSelect);
@@ -711,13 +711,13 @@ export class SimPipeline {
         disposeQuad(this.marches.get(oldest) ?? null);
         this.marches.delete(oldest);
       }
-      const material = quadMaterial('sim volumetrics');
+      const material = quadMaterial('post volumetrics');
       material.fragmentNode = this.volumetricNode(this.source!);
       march = new QuadMesh(material);
       this.marches.set(key, march);
     }
     if (!this.filter) {
-      const filter = quadMaterial('sim volumetric filter');
+      const filter = quadMaterial('post volumetric filter');
       filter.fragmentNode = this.filterNode();
       this.filter = new QuadMesh(filter);
     }
@@ -1002,10 +1002,10 @@ export class SimPipeline {
     const near = depths.reduce((a, b) => max(a, b) as F).toVar() as F;
     const far = depths.reduce((a, b) => min(a, b) as F).toVar() as F;
     const air = this.upsample(pixel, far).toVar();
-    If(SimPipeline.mismatch(near, far).greaterThan(EDGE), () => {
+    If(PostPipeline.mismatch(near, far).greaterThan(EDGE), () => {
       let nearer: F = float(0) as F;
       for (const d of depths) {
-        const onNear = SimPipeline.mismatch(d, near).lessThan(SimPipeline.mismatch(d, far));
+        const onNear = PostPipeline.mismatch(d, near).lessThan(PostPipeline.mismatch(d, far));
         nearer = nearer.add(select(onNear, 1 / samples, 0)) as F;
       }
       air.assign(mix(air, this.upsample(pixel, near), nearer));
@@ -1022,7 +1022,7 @@ export class SimPipeline {
         type: HalfFloatType,
         depthBuffer: false,
       });
-      this.overlayTarget.texture.name = 'sim overlay';
+      this.overlayTarget.texture.name = 'post overlay';
     }
     renderer.getClearColor(this.clearColor);
     const alpha = renderer.getClearAlpha();
@@ -1043,7 +1043,7 @@ export class SimPipeline {
    * frame `key` describes. The final pass composites per pixel instead.
    */
   private readonly bloomSource = (key: string): ((uv: V2) => V3) => {
-    const [volumetric, overlay] = SimPipeline.stagesOf(key);
+    const [volumetric, overlay] = PostPipeline.stagesOf(key);
     // Bloom is blurred anyway: one low-resolution texel per prefilter pixel, the nearest to
     // its center, shared by all of its taps (the pass covers the frame, so `screenUV` is the
     // frame's uv).
@@ -1078,8 +1078,8 @@ export class SimPipeline {
     const full = `${key}|${this.variantKey()}|${mapping}|${colorSpace}`;
     let quad = this.finals.get(full);
     if (!quad) {
-      const m = quadMaterial(`sim final ${full}`);
-      const [volumetric, overlay] = SimPipeline.stagesOf(key);
+      const m = quadMaterial(`post final ${full}`);
+      const [volumetric, overlay] = PostPipeline.stagesOf(key);
       m.fragmentNode = this.finalNode(volumetric, overlay, mapping, colorSpace);
       quad = new QuadMesh(m);
       this.finals.set(full, quad);

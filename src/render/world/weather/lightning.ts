@@ -92,7 +92,7 @@ import { Vec3d } from '../../../core/vec3d';
 import { Channel } from '../../../world/weather/frame';
 import type { WeatherView } from '../../../world/weather/frame';
 import type { PlanetLighting } from '../lighting/planetLighting';
-import { overlayAdditive } from '../post/simPipeline';
+import { overlayAdditive } from '../post/postPipeline';
 import {
   BOLT_MAX_SEGMENTS,
   BOLT_SEGMENT_FLOATS,
@@ -267,7 +267,7 @@ export class Lightning {
   private warmSlot = NaN;
 
   /**
-   * `sceneDistance` is the pipeline's (post/simPipeline.ts); without it there
+   * `sceneDistance` is the pipeline's (post/postPipeline.ts); without it there
    * is no bolt, and the flashes and the thunder still happen.
    */
   constructor(

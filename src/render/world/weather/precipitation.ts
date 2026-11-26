@@ -1,6 +1,6 @@
 /**
  * Rain, snow and blowing dust near the camera: instanced quads in the
- * pipeline's overlay scene (post/simPipeline.ts), one mesh per kind, with no
+ * pipeline's overlay scene (post/postPipeline.ts), one mesh per kind, with no
  * work per particle on the CPU and no buffer per particle on the GPU.
  *
  * **Where the particles are.** The particles of a kind are the points of an

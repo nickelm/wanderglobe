@@ -9,7 +9,7 @@
  *   solid; a triangle whose normal faces that point is flipped, so every face points
  *   outward whatever order a primitive lists its corners in. Degenerate triangles
  *   (a loft collapsing to its nose tip) are dropped.
- * - **Color.** A group's color, or for `camo` groups the spec's scheme: a smooth
+ * - **Color.** A group's color, or for `patch` groups the spec's scheme: a smooth
  *   value-noise pattern over face centers, feature size `scheme.patch`, symmetric
  *   across the centerline so both sides match, picks one of the scheme's colors per
  *   face, and down-facing faces take its underside color. Faces stay single-colored
@@ -26,7 +26,7 @@
  *   edge on, one alpha per face, never a gradient. The disc is outside the budget.
  */
 import { EMISSIVE_COLORS, hexToLinear, MODEL_COLORS, SCHEMES } from './palettes';
-import type { CamoScheme } from './palettes';
+import type { PatchScheme } from './palettes';
 import { MODEL_BUDGETS } from './spec';
 import type {
   AnimChannel,
@@ -501,7 +501,7 @@ function stringSeed(s: string): number {
   return h | 0;
 }
 
-function camoColor(scheme: CamoScheme, center: V, normal: V, seed: number): string {
+function patchColor(scheme: PatchScheme, center: V, normal: V, seed: number): string {
   if (scheme.underside && normal[1] < -0.3) return scheme.underside;
   const n = scheme.colors.length;
   if (n === 1) return scheme.colors[0]!;
@@ -514,9 +514,9 @@ function camoColor(scheme: CamoScheme, center: V, normal: V, seed: number): stri
 }
 
 /** A group's color as hex: its entry in the spec (hex or model color name), or the group's own name. */
-function groupHex(groups: Record<string, string>, group: string): string | 'camo' {
+function groupHex(groups: Record<string, string>, group: string): string | 'patch' {
   const c = groups[group] ?? group;
-  if (c === 'camo') return c;
+  if (c === 'patch') return c;
   return c.startsWith('#') ? c : (MODEL_COLORS[c] ?? '#FF00FF');
 }
 
@@ -657,9 +657,9 @@ function finish(spec: ModelSpec, tris: Tri[], options: BuildOptions): BuiltModel
     const center = scale(add(add(t.a, t.b), t.c), 1 / 3);
     const hex = groupHex(spec.groups, t.group);
     const rgb = hexToLinear(
-      hex === 'camo' && scheme
-        ? camoColor(scheme, center, n, seed)
-        : hex === 'camo'
+      hex === 'patch' && scheme
+        ? patchColor(scheme, center, n, seed)
+        : hex === 'patch'
           ? '#FF00FF'
           : hex,
     );
@@ -941,11 +941,11 @@ export interface BuiltRotor {
   disc: RotorDisc;
 }
 
-function rotorDisc(spec: ModelSpec, r: RotorSpec, scheme: CamoScheme | undefined): RotorDisc {
+function rotorDisc(spec: ModelSpec, r: RotorSpec, scheme: PatchScheme | undefined): RotorDisc {
   const { axis, u, v } = rotorFrame(r);
   const sides = r.radius >= 2 ? 24 : 12;
   const hex = groupHex(spec.groups, r.disc ?? r.group);
-  const rgb = hexToLinear(hex === 'camo' ? (scheme?.colors[0] ?? '#FF00FF') : hex);
+  const rgb = hexToLinear(hex === 'patch' ? (scheme?.colors[0] ?? '#FF00FF') : hex);
   const at = (rad: number, k: number): V => {
     const a = (2 * Math.PI * k) / sides;
     return add(r.hub, scale(add(scale(u, Math.cos(a)), scale(v, Math.sin(a))), rad * r.radius));

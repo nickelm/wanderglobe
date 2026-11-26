@@ -1,11 +1,11 @@
 /**
- * Graticule and range rings on the world map (visual-style Part II, Base Map).
+ * Graticule and distance rings on the world map (visual-style Part II, Base Map).
  *
  * - **Graticule.** Latitude and longitude lines one pixel wide, at a round spacing
  *   (`GRATICULE_STEPS_DEG`) chosen each frame so that lines fall about
  *   `GRATICULE_TARGET_PX` apart at the screen center. Longitude lines fade out above
  *   80° latitude, where they converge. The equator is drawn a little stronger.
- * - **Range rings.** Great-circle circles around a selected point at multiples of a
+ * - **Distance rings.** Great-circle circles around a selected point at multiples of a
  *   round distance (`RING_STEPS_M`), chosen so rings fall about `RING_TARGET_PX` apart,
  *   out to `RING_COUNT` steps, plus a small mark at the center.
  * - Distances become pixels through the fragment's footprint, so lines stay one
@@ -98,7 +98,7 @@ export function graticuleNode(r: V3, footprint: F, step: F, radius: number): F {
 }
 
 /** Range-ring coverage around unit direction `center` at unit radial `r`. */
-export function rangeRingsNode(r: V3, center: V3, footprint: F, step: F, radius: number): F {
+export function distanceRingsNode(r: V3, center: V3, footprint: F, step: F, radius: number): F {
   const d = atan(length(cross(r, center)), dot(r, center)).mul(radius);
   const k = min(round(d.div(step)), RING_COUNT);
   // Rings 1..RING_COUNT only: none at the center, none beyond the last.

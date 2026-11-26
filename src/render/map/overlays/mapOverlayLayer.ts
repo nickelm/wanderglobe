@@ -13,14 +13,14 @@
  *   stay put while the camera moves. Their period in meters is the period in pixels at
  *   the screen center's map scale, rounded to a power of two: they keep roughly their
  *   pixel size and change only when the zoom passes a factor of two. Teeth are
- *   isosceles triangles on one side of the line, in the attacker's color.
- * - **Marks.** Arrowheads and chokepoint diamonds lie flat on the map at a point,
+ *   isosceles triangles on one side of the line, in the teeth's own color.
+ * - **Marks.** Arrowheads and diamonds (a strait, a pass) lie flat on the map at a point,
  *   sized in pixels, as signed-distance shapes on instanced quads.
  * - **Casing.** Every line and mark first draws a pale casing (`CASING_COLOR`) around
  *   its whole shape, teeth included, in a pass of its own, so casings never cover a
  *   neighbor's ink at joints.
  * - **Visibility.** Shapes fade beyond the horizon and with their zoom bands; there
- *   is no depth test, so relief and glyphs never hide the front. One mesh per layer
+ *   is no depth test, so relief and glyphs never hide a line. One mesh per layer
  *   and pass, so layers toggle by visibility.
  * - **Reuse**. The class takes its own layer names, so the map's roads,
  *   railways and site symbols (infra/) draw with it too: lines may have a colored
@@ -142,7 +142,7 @@ function sdFrame(x: F, y: F, hx: number, hy: number, t: number): F {
   return abs(sdBox(x, y, 0, 0, hx - t / 2, hy - t / 2)).sub(t / 2) as F;
 }
 
-/** The outline of thickness t of a stadium: half length a of its straight part, radius r (an oval, NATO's armor). */
+/** The outline of thickness t of a stadium: half length a of its straight part, radius r (an oval: a figure's body). */
 function sdStadium(x: F, y: F, a: number, r: number, t: number): F {
   const qx = max(abs(x).sub(a), 0);
   return abs(length(vec2(qx, y)).sub(r)).sub(t / 2) as F;
@@ -203,7 +203,7 @@ function symbolDistance(code: F, x: F, y: F): F {
         sdBox(x, y, 0, 0.4, 0.11, 0.55),
       ),
     'power-plant': () => min(sdRing(x, y, 0.75, 0.22), sdCircle(x, y, 0, 0, 0.3)),
-    'supply-depot': () => min(sdFrame(x, y, 0.82, 0.82, 0.24), sdBox(x, y, 0, 0, 0.3, 0.3)),
+    depot: () => min(sdFrame(x, y, 0.82, 0.82, 0.24), sdBox(x, y, 0, 0, 0.3, 0.3)),
     'fuel-depot': () => min(sdCircle(x, y, 0, -0.12, 0.62), sdBox(x, y, 0, 0.6, 0.2, 0.16)),
     // A yard: an outline with two tracks through it.
     'rail-yard': () =>

@@ -14,7 +14,7 @@ import type { GraphContext } from './input';
 /**
  * Rivers at least this wide (m) need a bridge: every river the eroded world draws
  * (RIVER_TUNING.minDischarge, about 18 m wide), so the bridges a player sees over its
- * rivers are network bridges and targets. Narrower streams are
+ * rivers are network bridges with their detours. Narrower streams are
  * culverts and fords.
  */
 export const BRIDGE_MIN_DISCHARGE = RIVER_TUNING.minDischarge;

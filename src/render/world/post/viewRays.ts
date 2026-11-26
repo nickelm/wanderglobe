@@ -1,6 +1,6 @@
 /**
  * View rays and distances from the depth buffer, for the full-screen passes
- * of the world view's pipeline (simPipeline.ts).
+ * of the world view's pipeline (postPipeline.ts).
  *
  * The camera sits at the origin, so a pixel's world-space ray needs
  * only the camera's axes. The usual route, multiplying by the inverse

@@ -14,7 +14,7 @@
 /** A world-frame position or direction (m), planet-centered. */
 export type Vec3Tuple = readonly [number, number, number];
 
-/** Where a blast happens: in the air, on the ground, on water, or a fuel store. */
+/** Where a blast happens: in the air, on the ground, on water, or a store of lamp oil. */
 export type ExplosionKind = 'air' | 'ground' | 'water' | 'fuel';
 
 /** What burns for a long time. */
@@ -25,14 +25,14 @@ export type EffectEvent =
       type: 'explosion';
       time: number;
       at: Vec3Tuple;
-      /** Explosive mass (kg): the blast's size goes with its cube root. */
-      explosive: number;
+      /** Energy released (J): a spell's, a firework's, a dragon's breath; the blast's size goes with its cube root. */
+      energy: number;
       kind: ExplosionKind;
     }
   | {
       type: 'fire-started';
       time: number;
-      /** Stable key of what burns (a building, a woodpile, a fuel store). */
+      /** Stable key of what burns (a building, a woodpile, an oil store). */
       key: string;
       at: Vec3Tuple;
       kind: FireKind;

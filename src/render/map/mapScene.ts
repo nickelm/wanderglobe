@@ -132,7 +132,7 @@ export class WorldMapScene {
   /** Background rim uniforms: planet center relative to the camera, radians per pixel. */
   private readonly planetCenter = uniform(new Vector3());
   private readonly pixelAngle = uniform(0.001);
-  /** Graticule and range rings (GUI toggles), and the selected point for the rings. */
+  /** Graticule and distance rings (GUI toggles), and the selected point for the rings. */
   showGraticule = false;
   showRings = true;
   selection: Vec3d | null = null;
@@ -223,7 +223,7 @@ export class WorldMapScene {
 
   /**
    * Selection: a click (press and release within 5 px and 400 ms, so drags still pan)
-   * selects the ground point for the range rings and `onGroundPick`; Escape clears it.
+   * selects the ground point for the distance rings and `onGroundPick`; Escape clears it.
    */
   private attachSelection(el: HTMLElement): () => void {
     let down: { x: number; y: number; t: number } | null = null;
@@ -434,7 +434,7 @@ export class WorldMapScene {
     this.pixelAngle.value = pixelAngle;
     this.planetCenter.value.set(-o.eye.x, -o.eye.y, -o.eye.z);
     this.relief.mapScale.value = o.range * pixelAngle;
-    // Graticule spacing and range rings from the map scale.
+    // Graticule spacing and distance rings from the map scale.
     const scale = this.relief.mapScale.value;
     this.relief.graticuleStep.value = graticuleStep(scale, o.radius);
     this.relief.graticuleOn.value = this.showGraticule ? 1 : 0;

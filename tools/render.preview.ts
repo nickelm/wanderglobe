@@ -104,7 +104,7 @@ import { WorldMapScene } from '../src/render/map/mapScene';
 import { CloudLayer } from '../src/render/world/clouds/cloudLayer';
 import { WeatherTexture } from '../src/render/world/clouds/weatherTexture';
 import { PlanetLighting } from '../src/render/world/lighting/planetLighting';
-import { DEFICIENCIES, simulateCvd } from './cvd';
+import { DEFICIENCIES, cvdView } from './cvd';
 import { TileSynthesizer } from '../src/world/gpu/tileSynth';
 import { alignmentCorridors } from '../src/world/networks/alignments';
 import type { Alignments } from '../src/world/networks/alignments';
@@ -234,7 +234,7 @@ export interface PreviewView {
 const TOWER = { dLat: 0, dLon: 0, altitude: 0, tilt: 0, heading: 0, observer: true } as const;
 
 /**
- * Simulation-view previews, all within its 0–20 km envelope. The
+ * World-view previews, all within its 0–20 km envelope. The
  * five named for Part I's acceptance checks 1–5 carry `check` (VIEWS=checks
  * renders them); the others look at single features. Views of
  * the globe and the map's scales are in MAP_PREVIEW_VIEWS.
@@ -2611,7 +2611,7 @@ async function renderMap(
       writeFileSync(`${base}.png`, encodePng(width, height, rgb));
       if (cvd) {
         for (const kind of DEFICIENCIES)
-          writeFileSync(`${base}-${kind}.png`, encodePng(width, height, simulateCvd(rgb, kind)));
+          writeFileSync(`${base}-${kind}.png`, encodePng(width, height, cvdView(rgb, kind)));
       }
       const s = scene.relief.stats;
       console.log(

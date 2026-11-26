@@ -29,7 +29,7 @@ import { celestialRotation, moonIlluminatedFraction } from '../src/core/moon';
 import { DEG, PLANET_RADIUS } from '../src/core/units';
 import { Vec3d } from '../src/core/vec3d';
 import { PlanetLighting } from '../src/render/world/lighting/planetLighting';
-import { SimPipeline } from '../src/render/world/post/simPipeline';
+import { PostPipeline } from '../src/render/world/post/postPipeline';
 import { testGpu } from '../tests/gpu/device';
 import { headlessRenderer } from '../tests/gpu/renderer';
 import { encodePng } from './png';
@@ -64,7 +64,7 @@ it('renders sky contact sheets', async () => {
   const scene = new Scene();
   scene.backgroundNode = lighting.atmosphere.skyNode();
   const camera = new PerspectiveCamera(Number(process.env.FOV ?? 50), TILE_W / TILE_H, 0.1, 10);
-  const pipeline = process.env.POST === '0' ? null : new SimPipeline(head.renderer);
+  const pipeline = process.env.POST === '0' ? null : new PostPipeline(head.renderer);
 
   // The camera stands at a latitude on the prime meridian; east, north and up there.
   const up = new Vec3d(0, Math.sin(latitude), Math.cos(latitude));

@@ -10,7 +10,7 @@
  */
 import type { Node } from 'three/webgpu';
 import { exp, float, Fn, length, Loop, max, min, vec3, vec4 } from 'three/tsl';
-import type { VolumetricSource } from './simPipeline';
+import type { VolumetricSource } from './postPipeline';
 
 type V3 = Node<'vec3'>;
 

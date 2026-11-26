@@ -3,7 +3,7 @@
  * writes PNGs, and times the stress scene.
  *
  *   npx vitest run --config vitest.tools.config.ts tools/effects.preview.ts
- *   env: SHOTS (all: airburst,impact,depot,chimneys,campfire,night,stress),
+ *   env: SHOTS (all: airburst,impact,store,chimneys,campfire,night,stress),
  *        W × H (960 × 540), POST=0, OUT (tools/out/effects),
  *        PERF=n (frames timed in the stress scene, 20), FPS (steps per second, 30)
  *
@@ -15,6 +15,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { it } from 'vitest';
+import { MJ } from '../src/core/units';
 import { EffectsSandbox } from '../src/sandbox/sandboxScene';
 import { testGpu } from '../tests/gpu/device';
 import { headlessRenderer } from '../tests/gpu/renderer';
@@ -30,32 +31,32 @@ interface Shot {
 
 const SHOTS: Record<string, Shot> = {
   airburst: {
-    view: 'range',
+    view: 'field',
     setup: (s) => {
       s.lookFrom(s.local(-160, -240, 170), s.local(0, 0, 225));
-      s.effects.explode(s.local(0, 0, 230), 39, 'air');
+      s.effects.explode(s.local(0, 0, 230), 160 * MJ, 'air');
     },
     at: [0.08, 0.5, 1.5, 5],
   },
   impact: {
-    view: 'range',
-    setup: (s) => s.effects.explode(s.local(0, 40, 0), 87, 'ground'),
+    view: 'field',
+    setup: (s) => s.effects.explode(s.local(0, 40, 0), 350 * MJ, 'ground'),
     at: [0.06, 0.4, 1.2, 3, 8, 20],
   },
-  depot: {
-    view: 'depot',
+  store: {
+    view: 'store',
     setup: (s) => {
-      s.effects.spawnPreset('fuel-fire', s.site('depot'), 'depot');
+      s.effects.spawnPreset('fuel-fire', s.site('store'), 'store');
       s.effects.spawnPreset(
         'burning-building',
-        s.site('depot').addScaled(
+        s.site('store').addScaled(
           s
             .local(1, 0, 0)
             .sub(s.local(0, 0, 0))
             .normalize(),
           160,
         ),
-        'depot2',
+        'store2',
       );
     },
     at: [3],
@@ -69,7 +70,7 @@ const SHOTS: Record<string, Shot> = {
     at: [2],
   },
   campfire: {
-    view: 'range',
+    view: 'field',
     setup: (s) => {
       s.lookFrom(s.local(-12, -18, 2.2), s.local(0, 0, 1.2), 45);
       s.spawn('campfire');
@@ -77,10 +78,10 @@ const SHOTS: Record<string, Shot> = {
     at: [6],
   },
   night: {
-    view: 'range',
+    view: 'field',
     sun: [-12, 220],
     setup: (s) => {
-      s.effects.explode(s.local(0, 40, 0), 429, 'ground');
+      s.effects.explode(s.local(0, 40, 0), 1700 * MJ, 'ground');
       s.effects.spawnPreset('fuel-fire', s.local(-120, 160, 0), 'night-fire');
     },
     at: [0.1, 0.6, 6],

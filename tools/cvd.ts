@@ -1,5 +1,5 @@
 /**
- * Simulated color-vision deficiencies for the map acceptance check 4
+ * Color as seen with a color-vision deficiency, for the map acceptance check 4
  * (visual-style Part II): Machado, Oliveira and Fernandes (2009), severity 1.0,
  * applied in linear RGB to an sRGB image.
  */
@@ -28,7 +28,7 @@ const toLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055
 const toSrgb = (c: number) => (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055);
 
 /** The image (RGB bytes) as seen with a deficiency. */
-export function simulateCvd(rgb: Uint8Array, kind: Deficiency): Uint8Array {
+export function cvdView(rgb: Uint8Array, kind: Deficiency): Uint8Array {
   const m = CVD_MATRICES[kind];
   const lut = new Float64Array(256).map((_, i) => toLinear(i / 255));
   const out = new Uint8Array(rgb.length);

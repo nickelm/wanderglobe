@@ -100,8 +100,8 @@ export interface MapGuiParams {
   cloudOpacity: number;
   /** Latitude and longitude lines. */
   graticule: boolean;
-  /** Range rings around the clicked point; Escape clears it. */
-  rangeRings: boolean;
+  /** Distance rings around the clicked point; Escape clears it. */
+  distanceRings: boolean;
   /** Vignette and paper grain strength. */
   finish: number;
   /** Mountain, hill, forest and dune glyphs. */
@@ -406,7 +406,7 @@ export class DebugGui {
     f.add(map, 'weather').name('Weather (clouds, rain)').onChange(apply);
     f.add(map, 'cloudOpacity', 0, 2, 0.05).name('Cloud opacity').onChange(apply);
     f.add(map, 'graticule').name('Graticule').onChange(apply);
-    f.add(map, 'rangeRings').name('Range rings (click; Esc)').onChange(apply);
+    f.add(map, 'distanceRings').name('Distance rings (click; Esc)').onChange(apply);
     f.add(map, 'finish', 0, 3, 0.05).name('Paper finish').onChange(apply);
     f.add(map, 'glyphs').name('Glyphs (mountains, forests)').onChange(apply);
     f.add(map, 'labels').name('Labels').onChange(apply);

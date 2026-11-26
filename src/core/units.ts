@@ -37,6 +37,10 @@ export const YEAR = 365 * DAY;
 // Angle
 export const DEG = Math.PI / 180;
 
+// Energy
+export const JOULE = 1;
+export const MJ = 1e6;
+
 // Speed
 export const KNOT = NAUTICAL_MILE / HOUR;
 export const KMH = KM / HOUR;

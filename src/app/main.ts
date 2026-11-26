@@ -929,7 +929,7 @@ async function main(): Promise<void> {
     weather: true,
     cloudOpacity: 1,
     graticule: false,
-    rangeRings: true,
+    distanceRings: true,
     finish: 1,
     glyphs: true,
     labels: true,
@@ -953,7 +953,7 @@ async function main(): Promise<void> {
     relief.weatherOn.value = m.weather ? 1 : 0;
     relief.cloudOpacity.value = m.cloudOpacity;
     map.showGraticule = m.graticule;
-    map.showRings = m.rangeRings;
+    map.showRings = m.distanceRings;
     map.showGlyphs = m.glyphs;
     map.showLabels = m.labels;
     map.showTowns = m.towns;

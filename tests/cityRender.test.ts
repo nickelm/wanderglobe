@@ -14,7 +14,7 @@ import { planSettlement } from '../src/world/settlements/plan';
 import { Style, Tier } from '../src/world/settlements/types';
 import type { SettlementInput } from '../src/world/settlements/types';
 import {
-  Damage,
+  Ruin,
   GeometryWriter,
   Lod,
   patchRange,
@@ -112,7 +112,7 @@ describe('city rendering data', () => {
     const build = (rubble: number) => {
       const w = new GeometryWriter(frame, [0, 0, RADIUS]);
       for (const i of inChunk)
-        writeBuilding(w, plan, i, Lod.Box, flat, i === rubble ? Damage.Rubble : Damage.Intact);
+        writeBuilding(w, plan, i, Lod.Box, flat, i === rubble ? Ruin.Ruined : Ruin.Intact);
       return w.finish();
     };
     // The renderer patches the building's own triangles in place.
@@ -129,7 +129,7 @@ describe('city rendering data', () => {
     for (let k = 0; k < rounds; k++) {
       const j = k % inChunk.length;
       const w = new GeometryWriter(frame, [0, 0, RADIUS]);
-      writeBuilding(w, plan, inChunk[j]!, Lod.Box, flat, k % 2 ? Damage.Rubble : Damage.Damaged);
+      writeBuilding(w, plan, inChunk[j]!, Lod.Box, flat, k % 2 ? Ruin.Ruined : Ruin.Damaged);
       expect(patchRange(built, ranges[j]![0], ranges[j]![1], w.finish())).toBe(true);
     }
     const ms = (performance.now() - t0) / rounds;
@@ -156,7 +156,7 @@ describe('city rendering data', () => {
     expect(idx.landingHeight(c.x, c.y)).toBeCloseTo(c.wall, 3);
   });
 
-  it('exports districts, landmarks and targets in planet directions', () => {
+  it('exports districts, landmarks and places in planet directions', () => {
     const e = exportSettlement(plan, RADIUS);
     expect(e.districts.length).toBeGreaterThan(2);
     expect(e.places.some((t) => t.kind === 'rail yard')).toBe(true);

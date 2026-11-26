@@ -35,7 +35,7 @@ import { positionWorld, vec3 } from 'three/tsl';
 import { DEG, KM, PLANET_RADIUS } from '../src/core/units';
 import { Vec3d } from '../src/core/vec3d';
 import { PlanetLighting } from '../src/render/world/lighting/planetLighting';
-import { SimPipeline } from '../src/render/world/post/simPipeline';
+import { PostPipeline } from '../src/render/world/post/postPipeline';
 import { Lightning, strikeAtPlace } from '../src/render/world/weather/lightning';
 import {
   anchorWindow,
@@ -181,7 +181,7 @@ it('renders precipitation on a plain scene', async () => {
   );
   camera.updateProjectionMatrix();
 
-  const pipeline = new SimPipeline(renderer);
+  const pipeline = new PostPipeline(renderer);
   pipeline.animateNoise = false;
   pipeline.sunElevation.value = elevation;
   const weather = new WeatherState();

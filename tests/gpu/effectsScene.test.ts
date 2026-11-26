@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { CubeGrid } from '../../src/core/cubeGrid';
+import { MJ } from '../../src/core/units';
 import { Vec3d } from '../../src/core/vec3d';
 import { WorldScene } from '../../src/render/world/worldScene';
 import { DEFAULT_PLANET_PARAMS } from '../../src/world/params';
@@ -28,8 +29,8 @@ describe.skipIf(!gpu)('effects in the WorldScene', () => {
     const fx = scene.effects;
     const at = new Vec3d(0, R, 0);
     await expectNoGpuErrors(gpu!, async () => {
-      fx.explode(at, 87, 'ground');
-      fx.explode(at.clone().scale((R + 300) / R), 10, 'air');
+      fx.explode(at, 350 * MJ, 'ground');
+      fx.explode(at.clone().scale((R + 300) / R), 40 * MJ, 'air');
       fx.handle({
         type: 'fire-started',
         time: 0,
