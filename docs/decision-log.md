@@ -4,7 +4,7 @@ Every decision that cannot be derived from the code, with its date, rationale an
 
 Status words: **holds**, **superseded**, **open**. Ids are `D-nnn` and never reused.
 
-The entries dated 2026-11-26 were written on the day the design document arrived. D-001 to D-025 record what the code base already embodied, taken from the former `CLAUDE.md` rules and the extraction notes (`docs/archive/extraction-notes.md`); D-026 to D-041 record the decisions of `docs/design.md` by section; D-042 to D-051 are the conflicts between the code and the design, of which D-042 to D-047 were decided the same day and D-048 to D-051 stay open; D-052 to D-064 record Niklas's answers to the first proposals.
+The entries dated 2026-11-26 were written on the day the design document arrived. D-001 to D-025 record what the code base already embodied, taken from the former `CLAUDE.md` rules and the extraction notes (`docs/archive/extraction-notes.md`); D-026 to D-041 record the decisions of `docs/design.md` by section; D-042 to D-051 are the conflicts between the code and the design, of which D-042 to D-047 and D-051 were decided the same day and D-048 to D-050 stay open; D-052 to D-064 record Niklas's answers to the first proposals.
 
 ## Decisions that hold from the globe
 
@@ -219,9 +219,9 @@ A build order, a decision log, a to-do list and a proposals track beside the des
 
 **Question.** The walker uses WASD with a captured mouse to look (`src/app/walker.ts`, `src/app/mouseCapture.ts`); the reference games use click-drag to look and turn, with tab targeting. The chase camera (`src/render/world/camera/chaseCamera.ts`) fits either. **Recommendation.** Switch to the reference scheme in phase 2 when the character work begins; keep mouse capture as an option.
 
-### D-051 · 2026-11-26 · open · Deployment under the sign-off process
+### D-051 · 2026-11-26 · holds · A branch per package; main is signed off and deploys itself
 
-**Question.** `.github/workflows/deploy.yml` deploys to GitHub Pages on every push to `main` after the tests (GPU tests skip there). With one branch per package and sign-off before merging, every merge is a deploy. **Recommendation.** Keep it: a merge to `main` is a signed-off package, and the site is the demo. Revisit when there are players.
+**Question.** `.github/workflows/deploy.yml` deployed to GitHub Pages on every push to `main` and ran the tests only there. **Decision (Niklas, 2026-11-26).** Keep the automatic deploy: `main` holds signed-off work only, and every push to it deploys. Each work package lives on a short-lived branch off `main` named after it (`wp-1.3-structure`), with small commits pushed to GitHub as they go. At sign-off the branch is merged into `main` locally and pushed, then deleted. Pull requests are not needed for one developer; they stay available when a review page on GitHub helps. Two sessions working at once take a `git worktree` each, since the tree lives in one Dropbox folder. The workflow type-checks, tests and builds every branch on push, and deploys only `main`, so a package's failures show before its merge.
 
 ## Decisions on the first proposals
 

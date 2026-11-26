@@ -75,7 +75,7 @@ The gaps carried from `docs/archive/extraction-notes.md` that touch the foundati
 
 ### WP-1.10 Phase exit
 
-`npm run check` green, CI green on `main`, every document in step with the code, the open decisions of phase 1 (D-042 to D-051) either decided or explicitly deferred with a phase named, and the sign-off recorded in the decision log.
+`npm run check` green, CI green on `main`, every document in step with the code, the open decisions of phase 1 (D-048 to D-050) either decided or explicitly deferred with a phase named, and the sign-off recorded in the decision log.
 
 ## Phase 2: Walkable world — next
 
