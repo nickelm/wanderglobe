@@ -33,7 +33,7 @@ export interface PuffState {
   seed: number;
   /** Distance from the planet's center of the ground below the puff's birth (m). */
   floor: number;
-  /** Multiplies the look's color (the ground's own color for downwash dust). */
+  /** Multiplies the look's color (the ground's own color for dust). */
   tint: [number, number, number];
   // Written by the step:
   radius: number;
