@@ -9,7 +9,7 @@ The live list. Detail lives in `docs/build-order.md` (packages) and `docs/decisi
 | WP-1.1  | Documentation process             | done           | Commit `0bc2389`; signed off 2026-11-26.                                                                     |
 | WP-1.2  | Vocabulary and provenance         | done           | Commit `270b6cc` (scrub test extended and encoded, provenance notes rewritten); notes archived in WP-1.1.    |
 | WP-1.3  | Repository structure for the game | done           | `src/history/`, `src/game/`, layering rules and `tests/layering.test.ts`; D-076; signed off 2026-11-27.      |
-| WP-1.4  | Seeds, saving and loading         | open           | Profiles hold worlds, worlds hold characters (D-047); a save record beside the world cache; start screen.    |
+| WP-1.4  | Seeds, saving and loading         | in review      | Save record and store beside the world cache; start screen lists, loads, deletes; `Ctrl S`; one profile.     |
 | WP-1.5  | Generation timing baseline        | open           | Report `StageTiming`; record the numbers in `docs/world-design.md`; set the budget for history and director. |
 | WP-1.6  | Planet size                       | decided, to do | D-042: radius 500 km, landforms keep their size; `PLANET_RADIUS`, the scale section, `GENERATOR_VERSION`.    |
 | WP-1.7  | Modern-era content inventory      | decided        | D-043: no modern-era content; every row removed or recast in phase 2 (inventory in the build order).         |
@@ -34,7 +34,7 @@ Decided on 2026-11-26: D-042 planet size, D-043 no modern-era content, D-044 zon
 
 Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 
-- [ ] `tests/gpu/mapSoak.test.ts`, a leak check for long map sessions, fails on a machine with a GPU: panned at the floor for 16 cycles, the map's relief tiles peak at 274 live geometries in the second half against 234 in the first, so the cache does not settle. A cache-budget issue that predates the extraction; CI has no GPU and skips it.
+- [ ] `tests/gpu/mapSoak.test.ts`, a leak check for long map sessions, fails on a machine with a GPU: panned at the floor for 16 cycles, the map's relief tiles peak at 274 live geometries in the second half against 234 in the first, so the cache does not settle. The same numbers come out on lavapipe in a cloud session (2026-11-27; the counts climb 32 … 234 in the first eight cycles and 252 … 274 in the last eight): deterministic, not tied to a GPU. A cache-budget issue that predates the extraction; CI has no GPU and skips it.
 - [ ] `tests/gpu/effectsScene.test.ts` times out at 30 s under a full run on a loaded machine and passes alone.
 - [ ] Zone recipes store haze, grading, warmth, clouds and particles, but only the palette shift is applied (the set dresser's levers, D-060).
 - [ ] No browser smoke test drives the shell; `tools/browser/launch.mjs` and `page.mjs` are the pieces it would be built from.

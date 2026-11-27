@@ -26,13 +26,14 @@ The offline previews (world maps, headless renders, model sheets) are listed in 
 
 `npm run dev` opens the start screen over the world map.
 
-1. **Generate.** Type a seed and press Generate. The planet, its graph, the eroded terrain and the aligned roads build behind a progress screen (about a minute the first time; the world is then cached in the browser and loads in seconds).
+1. **Generate.** Type a seed and press Generate. The planet, its graph, the eroded terrain and the aligned roads build behind a progress screen (about a minute the first time; the world is then cached in the browser and loads in seconds). Cancel returns to the start screen and its saves.
 2. **Pick a spot.** Click the map. Zoom with the wheel, drag to pan, right-drag to tilt. Choose the time of day and the weather.
 3. **Walk here.** The world view opens behind a figure standing on the ground.
+4. **Save.** `Ctrl S` while walking saves where you stand, the time and the weather; `M` returns to the map, where the start screen lists the saves to load or delete and names a new one. A save keeps the world's seed and parameters, not the world: clearing the world cache loses no save, and loading one regenerates its world when the cache is cold.
 
 | Mode | Keys                                                                                                                                                               |
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Walk | `W A S D` move, mouse looks (click the view to capture the mouse, `Esc` frees it), `Shift` runs, wheel zooms, `V` free camera, `M` map                             |
+| Walk | `W A S D` move, mouse looks (click the view to capture the mouse, `Esc` frees it), `Shift` runs, wheel zooms, `V` free camera, `M` map, `Ctrl S` save              |
 | Fly  | `W A S D` move, `R` `F` climb and descend, `Q` `E` turn, drag to look, `Shift` five times faster, wheel zooms; from 2 m to 5,000 km; `V` drops the figure, `M` map |
 | Map  | drag pans, wheel zooms, right-drag tilts, click picks a spot, `Esc` clears the pick                                                                                |
 

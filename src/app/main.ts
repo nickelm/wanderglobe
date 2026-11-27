@@ -64,7 +64,18 @@ import { GPU_SELF_TESTS, runSelfTest } from '../world/gpu/selfTests';
 import { RiverIndex } from '../world/riverIndex';
 import { buildGlobalWorld, GlobalPassCancelled, restoreGlobalWorld } from '../world/globalPipeline';
 import type { GlobalWorld } from '../world/globalPipeline';
-import { GENERATOR_VERSION, WorldStore, worldKey } from '../world/worldStore';
+import {
+  DEFAULT_PROFILE,
+  GENERATOR_VERSION,
+  newSaveId,
+  SAVE_FORMAT,
+  SaveStore,
+  saveIsStale,
+  saveWorldKey,
+  WorldStore,
+  worldKey,
+} from '../world/worldStore';
+import type { SaveRecord } from '../world/worldStore';
 import { DEFAULT_PLANET_PARAMS } from '../world/params';
 import type { PlanetParams } from '../world/params';
 import type { World } from '../world/pipeline';
@@ -111,6 +122,7 @@ import type {
 import { FrameTimeOverlay } from './frameTimeOverlay';
 import { MouseCapture } from './mouseCapture';
 import { StartScreen } from './startScreen';
+import type { SaveSummary } from './startScreen';
 import { Walker, WalkerFigure, WALKER_RIG } from './walker';
 import { weatherLine } from './weatherLine';
 
@@ -118,6 +130,18 @@ declare global {
   interface Window {
     wanderglobe?: unknown;
   }
+}
+
+/** A save's clock and heading, restored on entering the walk. */
+interface SavedPlace {
+  heading: number;
+  time: WorldTime;
+}
+
+/** Where the walk starts once the terrain is ready: a URL's spot, or a save's place. */
+interface PendingWalk {
+  dir: Vec3d;
+  at?: SavedPlace;
 }
 
 /** The map camera's altitude over a spot when the map opens. */
@@ -259,6 +283,11 @@ async function main(): Promise<void> {
     if (mode === was) return;
     viewParams.mode = mode;
     if (mode === 'map') {
+      // The place left behind, for a save made from the map.
+      lastPlace =
+        was === 'fly'
+          ? { dir: globe.observer.spot.clone(), heading: globe.observer.heading }
+          : { dir: walker.spot.clone(), heading: walker.heading };
       // The world view's render targets are not kept while the map shows.
       globe.pipeline?.release();
       audio.cancelThunder();
@@ -275,6 +304,7 @@ async function main(): Promise<void> {
       help.hidden = true;
       // On a narrow window the start screen sits under the debug panel's title bar.
       if (dev && narrowWindow()) gui.gui.close();
+      updateSaveable();
     } else {
       if (was === 'map') {
         globe.resetAtmosphere();
@@ -295,7 +325,7 @@ async function main(): Promise<void> {
         walker.update(0, globe.chase.target);
         figure.group.visible = true;
         help.innerHTML =
-          '<kbd>W A S D</kbd> walk · mouse looks (click to capture) · <kbd>Shift</kbd> run · <kbd>V</kbd> fly · <kbd>M</kbd> map';
+          '<kbd>W A S D</kbd> walk · mouse looks (click to capture) · <kbd>Shift</kbd> run · <kbd>V</kbd> fly · <kbd>M</kbd> map · <kbd>Ctrl S</kbd> save';
       } else {
         capture.release();
         figure.group.visible = true;
@@ -303,7 +333,7 @@ async function main(): Promise<void> {
         globe.cameraMode = 'observer';
         globe.inputEnabled = true;
         help.innerHTML =
-          '<kbd>W A S D</kbd> move · <kbd>R F</kbd> climb and descend · <kbd>Q E</kbd> turn · drag to look · <kbd>Shift</kbd> faster · <kbd>V</kbd> walk · <kbd>M</kbd> map';
+          '<kbd>W A S D</kbd> move · <kbd>R F</kbd> climb and descend · <kbd>Q E</kbd> turn · drag to look · <kbd>Shift</kbd> faster · <kbd>V</kbd> walk · <kbd>M</kbd> map · <kbd>Ctrl S</kbd> save';
       }
     }
     writeUrl();
@@ -325,22 +355,158 @@ async function main(): Promise<void> {
     history.replaceState(null, '', url);
   };
 
-  /** Enters the walk at `dir`: the clock set to the chosen local hour there, the weather ready. */
-  const enterWalk = (dir: Readonly<Vec3d>) => {
+  /**
+   * Enters the walk at `dir`: the clock set to the chosen local hour there, or to a save's
+   * world time and heading (`at`), the weather ready.
+   */
+  const enterWalk = (dir: Readonly<Vec3d>, at?: SavedPlace) => {
     const lon = Math.atan2(dir.x, dir.z);
-    gameTime = withLocalTime(
-      2 * orbitParams.solarDay,
-      lon,
-      start.options.timeOfDay * HOUR,
-      orbitParams,
-      calendar,
-    );
+    gameTime =
+      at?.time ??
+      withLocalTime(
+        2 * orbitParams.solarDay,
+        lon,
+        start.options.timeOfDay * HOUR,
+        orbitParams,
+        calendar,
+      );
     weatherFeed.preset = start.options.weather;
     atmosphere.weather = start.options.weather;
     weatherFeed.finish(gameTime);
-    walker.setPlace(dir, 0);
+    walker.setPlace(dir, at?.heading ?? 0);
+    walked = true;
     setMode('walk');
     globe.resetAtmosphere();
+  };
+
+  // ---- Saves (src/world/worldStore.ts, SaveStore)
+  const saves = new SaveStore();
+  /** The world on screen: its key and what built it, once its terrain is ready. */
+  let shown: { key: string; params: PlanetParams; tectonicN: number; globalN: number } | null =
+    null;
+  /** Whether this world has been walked, and where the walk was left for the map. */
+  let walked = false;
+  let lastPlace: { dir: Vec3d; heading: number } | null = null;
+  /** The save loaded or last written in this world; Ctrl S and its name overwrite it. */
+  let currentSave: { id: string; name: string } | null = null;
+  const latLonText = (dir: Readonly<Vec3d>) => {
+    const lat = Math.asin(Math.max(-1, Math.min(1, dir.y))) / DEG;
+    const lon = Math.atan2(dir.x, dir.z) / DEG;
+    return `${Math.abs(lat).toFixed(2)}° ${lat < 0 ? 'S' : 'N'}, ${Math.abs(lon).toFixed(2)}° ${lon < 0 ? 'W' : 'E'}`;
+  };
+  /** Where the character stands now: the walker, the free camera's ground, or the walk left. */
+  const currentPlace = (): { dir: Vec3d; heading: number } | null => {
+    if (!walked || !shown) return null;
+    if (viewParams.mode === 'walk') return { dir: walker.spot.clone(), heading: walker.heading };
+    if (viewParams.mode === 'fly')
+      return { dir: globe.observer.spot.clone(), heading: globe.observer.heading };
+    return lastPlace;
+  };
+  const defaultSaveName = (dir: Readonly<Vec3d>) =>
+    `World ${worldParams.seed}, ${formatLocalDate(gameTime, Math.atan2(dir.x, dir.z), orbitParams, calendar)}`;
+  const updateSaveable = () => {
+    const place = currentPlace();
+    start.setSaveable(
+      place
+        ? `Saves the walk at ${latLonText(place.dir)}` +
+            (currentSave ? `; the name “${currentSave.name}” overwrites that save.` : '.')
+        : null,
+      place ? (currentSave?.name ?? defaultSaveName(place.dir)) : undefined,
+    );
+  };
+  const refreshSaves = async () => {
+    const list = await saves.list(DEFAULT_PROFILE).catch((err: unknown) => {
+      console.warn('Saves unavailable', err);
+      return [] as SaveRecord[];
+    });
+    start.setSaves(
+      list.map((sv): SaveSummary => ({
+        id: sv.id,
+        name: sv.name,
+        detail: `seed ${String(sv.world.params.seed)} · ${latLonText(new Vec3d(...sv.character.position).normalize())} · ${new Date(sv.savedAt * 1000).toLocaleString()}`,
+        stale: saveIsStale(sv),
+      })),
+    );
+  };
+  const toast = document.createElement('div');
+  toast.className = 'wg-panel wg-toast';
+  toast.hidden = true;
+  document.body.appendChild(toast);
+  let toastTimer = 0;
+  const notify = (text: string) => {
+    toast.textContent = text;
+    toast.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(() => (toast.hidden = true), 2500);
+  };
+  /** Saves where the character stands: over `currentSave` when the name is its, else anew. */
+  const saveGame = async (name?: string): Promise<SaveRecord | null> => {
+    const place = currentPlace();
+    if (!place || !shown) return null;
+    const dir = place.dir.clone().normalize();
+    const ground = heights ? Math.max(0, heights.height(dir)) : 0;
+    const position = dir.clone().scale(radius + ground);
+    const label = name || currentSave?.name || defaultSaveName(dir);
+    const now = Date.now() / 1000;
+    const rec: SaveRecord = {
+      id: currentSave && currentSave.name === label ? currentSave.id : newSaveId(now),
+      format: SAVE_FORMAT,
+      name: label,
+      profile: DEFAULT_PROFILE,
+      world: {
+        params: shown.params,
+        tectonicN: shown.tectonicN,
+        globalN: shown.globalN,
+        generatorVersion: GENERATOR_VERSION,
+      },
+      character: { position: [position.x, position.y, position.z], heading: place.heading },
+      worldTime: gameTime,
+      weather: weatherFeed.preset,
+      savedAt: now,
+    };
+    try {
+      await saves.put(rec);
+    } catch (err) {
+      console.warn('Could not save', err);
+      notify('Could not save (see the console).');
+      return null;
+    }
+    currentSave = { id: rec.id, name: rec.name };
+    notify(`Saved “${rec.name}”.`);
+    updateSaveable();
+    void refreshSaves();
+    return rec;
+  };
+  /** Loads a save: its world from the cache or its seed, then the walk where it stood. */
+  const loadSave = async (id: string) => {
+    const sv = await saves.get(id).catch(() => null);
+    if (!sv) {
+      notify('That save is gone or unreadable.');
+      void refreshSaves();
+      return;
+    }
+    const dir = new Vec3d(...sv.character.position).normalize();
+    const at: SavedPlace = { heading: sv.character.heading, time: sv.worldTime };
+    start.setWeather(sv.weather);
+    const key = saveWorldKey(sv);
+    if (shown?.key === key && globe.terrainReady) {
+      currentSave = { id: sv.id, name: sv.name };
+      enterWalk(dir, at);
+      return;
+    }
+    const p = sv.world.params;
+    worldParams.seed = String(p.seed);
+    worldParams.resolution = sv.world.tectonicN;
+    worldParams.globalResolution = sv.world.globalN;
+    worldParams.plateCount = p.plateCount;
+    worldParams.oceanFraction = p.oceanFraction;
+    worldParams.reliefScale = p.reliefScale;
+    worldParams.temperatureOffset = p.temperatureOffset;
+    worldParams.moistureScale = p.moistureScale;
+    worldParams.erosionStrength = p.erosionStrength;
+    start.seed = worldParams.seed;
+    gui.refresh();
+    await regenerate({ params: p, walk: { dir, at }, save: { id: sv.id, name: sv.name } });
   };
 
   // ---- The start screen and the help line
@@ -350,6 +516,18 @@ async function main(): Promise<void> {
         worldParams.seed = seed;
         gui.refresh();
         void regenerate();
+      },
+      save: (name) => void saveGame(name),
+      load: (id) => void loadSave(id),
+      remove: (id) => {
+        if (currentSave?.id === id) currentSave = null;
+        saves
+          .delete(id)
+          .catch((err: unknown) => console.warn('Could not delete the save', err))
+          .finally(() => {
+            updateSaveable();
+            void refreshSaves();
+          });
       },
       walk: () => {
         if (picked && globe.terrainReady) enterWalk(picked);
@@ -388,6 +566,11 @@ async function main(): Promise<void> {
     i.run = held.has('ShiftLeft') || held.has('ShiftRight');
   };
   window.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.code === 'KeyS') {
+      e.preventDefault();
+      if (viewParams.mode !== 'map') void saveGame();
+      return;
+    }
     if (typing(e)) return;
     if (e.code === 'KeyV' && viewParams.mode !== 'map' && globe.terrainReady) {
       setMode(viewParams.mode === 'walk' ? 'fly' : 'walk');
@@ -433,11 +616,37 @@ async function main(): Promise<void> {
   let stations: ObserverStation[] = [];
   const store = new WorldStore();
   const buildScreen = new BuildScreen();
+  /** Whether any world has reached the scenes; until then the frame loop draws nothing. */
+  let worldShown = false;
+  /** Stops the build in progress; the start screen (and its saves) shows again. */
+  const cancelBuild = () => {
+    generation++;
+    worldgen.cancel();
+    buildScreen.finish();
+    pendingWalk = null;
+    gui.status.generation = 'cancelled';
+    start.setStatus('Generation cancelled: generate again, or load a save.');
+  };
+  buildScreen.onCancel = cancelBuild;
   void navigator.storage?.persist?.().catch(() => false);
 
-  const regenerate = async () => {
+  /**
+   * Builds or loads the world of `worldParams`, or of a save's exact parameters
+   * (`from.params`), then walks to `from.walk` if given.
+   */
+  const regenerate = async (from?: {
+    params: PlanetParams;
+    walk: PendingWalk;
+    save: { id: string; name: string };
+  }) => {
     const token = ++generation;
-    const params: PlanetParams = {
+    pendingWalk = from?.walk ?? (pendingWalk?.at ? null : pendingWalk);
+    shown = null;
+    walked = false;
+    lastPlace = null;
+    currentSave = from?.save ?? null;
+    updateSaveable();
+    const params: PlanetParams = from?.params ?? {
       ...DEFAULT_PLANET_PARAMS,
       seed: worldParams.seed,
       plateCount: worldParams.plateCount,
@@ -464,6 +673,7 @@ async function main(): Promise<void> {
       if (phase >= 0) buildScreen.progress(phase, f, stage, note);
     };
     const showTectonic = (world: World) => {
+      worldShown = true;
       if (grid.n !== resolution) {
         grid = new CubeGrid(resolution);
         globe.globe.setGrid(grid);
@@ -714,11 +924,12 @@ async function main(): Promise<void> {
         true,
       );
       start.setStatus(`World ${worldParams.seed} is ready: click the map, then Walk here.`);
-      // A spot in the URL starts the walk at once.
+      shown = { key, params, tectonicN: resolution, globalN };
+      // A spot in the URL or a loaded save starts the walk at once.
       if (pendingWalk) {
         const p = pendingWalk;
         pendingWalk = null;
-        enterWalk(p);
+        enterWalk(p.dir, p.at);
       }
     };
     map.setGraph(null);
@@ -824,10 +1035,12 @@ async function main(): Promise<void> {
       }
     }
   };
-  /** A spot from the URL, walked to as soon as the terrain exists. */
-  let pendingWalk: Vec3d | null =
+  /** A spot from the URL or a save, walked to as soon as the terrain exists. */
+  let pendingWalk: PendingWalk | null =
     query.has('lat') && query.has('lon') && query.get('mode') !== 'map'
-      ? latLonToDirection(Number(query.get('lat')) * DEG, Number(query.get('lon')) * DEG)
+      ? {
+          dir: latLonToDirection(Number(query.get('lat')) * DEG, Number(query.get('lon')) * DEG),
+        }
       : null;
 
   // ---- The debug panel
@@ -849,12 +1062,7 @@ async function main(): Promise<void> {
         .then(() => (gui.status.generation = 'world cache cleared'))
         .catch((err: unknown) => console.warn('Could not clear the world cache', err));
     },
-    cancel: () => {
-      generation++;
-      worldgen.cancel();
-      buildScreen.finish();
-      gui.status.generation = 'cancelled';
-    },
+    cancel: () => cancelBuild(),
     viewChanged: (v) => {
       const tileMode = TILE_MODE_FOR[v.color];
       tilesBlocked = tileMode === undefined;
@@ -1099,11 +1307,15 @@ async function main(): Promise<void> {
       mode: () => viewParams.mode,
       setMode,
       enterWalk,
+      saveGame,
+      loadSave,
+      time: () => gameTime,
     };
   }
   const viewApply = gui.view;
   // The scene keeps its own defaults until a View control changes; apply ours once.
   (gui as unknown as { view: ViewGuiParams }).view = viewApply;
+  void refreshSaves();
   void regenerate();
 
   // ---- The frame loop
@@ -1113,7 +1325,8 @@ async function main(): Promise<void> {
   await renderer.setAnimationLoop((now) => {
     const frameMs = now - last;
     last = now;
-    if (buildScreen.active) return;
+    // Nothing to draw before the first world: the map without one loses the device on lavapipe.
+    if (buildScreen.active || !worldShown) return;
     overlay.record(frameMs, now);
     if (viewParams.renderScale === 'auto') {
       const scale = renderScale.record(frameMs, now);

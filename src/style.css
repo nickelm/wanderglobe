@@ -57,6 +57,22 @@ body {
   border-radius: 4px;
 }
 
+.build-cancel {
+  margin-top: 12px;
+  font: inherit;
+  color: #d8dee6;
+  background: rgb(255 255 255 / 0.08);
+  border: 1px solid rgb(255 255 255 / 0.3);
+  border-radius: 0;
+  padding: 3px 10px;
+  cursor: pointer;
+}
+
+.build-cancel:hover {
+  border-color: #ffb347;
+  color: #ffb347;
+}
+
 .build-title {
   margin-bottom: 12px;
   font-size: 15px;

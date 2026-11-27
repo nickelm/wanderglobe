@@ -90,7 +90,7 @@ src/world/     the generation pipeline (CPU stages and GPU kernels under gpu/), 
                networks/ (roads and railways aligned on the eroded ground, a worker pool), edits/ (terrain edits and the
                one height function: corridors, protected channels, pads, frame and samplers, the height service, line of
                sight, sited wonders), weather/ (the synoptic model, presets, the standalone feed, wind), effects/events.ts,
-               worldStore.ts (IndexedDB)
+               worldStore.ts (IndexedDB: the world cache and the saves)
 src/render/common/  camera-relative placement, orbit camera, cube-sphere and grid globe, palette, climate and habitability
                textures, render scale, the quality governor, terrain/ (quadtree, tile meshes, cache, prefetch, tile wonders),
                water/ (river tables and shading), models/ (spec format, builder, palettes, library, three.js wrapper)

@@ -117,6 +117,37 @@
   accent-color: #ffb347;
 }
 
+/* The saves on the start screen: one row each, the list scrolls past a few. */
+.wg-saves {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 14rem;
+  overflow-y: auto;
+}
+
+.wg-save-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.wg-save-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* A short notice at the top ("Saved …"). */
+.wg-toast {
+  left: 50%;
+  top: 14px;
+  transform: translateX(-50%);
+  padding: 6px 12px;
+  pointer-events: none;
+  color: #ffb347;
+}
+
 /* The help line at the bottom while walking or flying. */
 .wg-help {
   left: 50%;

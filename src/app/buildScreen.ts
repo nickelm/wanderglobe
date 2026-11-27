@@ -1,8 +1,9 @@
 /**
  * The world build screen: while a world is generated or loaded,
  * a full-screen panel lists the build's phases, each with its bar and time,
- * and a log of what is going on; the app draws nothing behind it and takes no
- * input but the debug panel's. In the dark panels and monospaced type of the UI
+ * a log of what is going on, and a Cancel button that returns to the start
+ * screen (and its saves); the app draws nothing behind it and takes no input
+ * but the debug panel's. In the dark panels and monospaced type of the UI
  * (visual-style Part I, User Interface).
  */
 export class BuildScreen {
@@ -21,6 +22,8 @@ export class BuildScreen {
   private t0 = 0;
   /** Whether a build is showing (the app skips its frames while it is). */
   active = false;
+  /** Called by the Cancel button; the app stops the build and calls finish(). */
+  onCancel: (() => void) | null = null;
 
   constructor(parent: HTMLElement = document.body) {
     this.el = document.createElement('div');
@@ -34,7 +37,11 @@ export class BuildScreen {
     this.list.className = 'build-phases';
     this.logEl = document.createElement('div');
     this.logEl.className = 'build-log';
-    panel.append(this.title, this.list, this.logEl);
+    const cancel = document.createElement('button');
+    cancel.className = 'build-cancel';
+    cancel.textContent = 'Cancel';
+    cancel.addEventListener('click', () => this.onCancel?.());
+    panel.append(this.title, this.list, this.logEl, cancel);
     this.el.appendChild(panel);
     parent.appendChild(this.el);
   }

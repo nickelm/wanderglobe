@@ -28,11 +28,13 @@ Add the folders the design needs and the rules that keep them apart: `src/histor
 
 Built 2026-11-26: the two folders, the rules in `eslint.config.js` (the world-through-the-graph edge is a regular expression, since gitignore-style negation cannot re-include `world/graph/` inside an excluded `world/`), `tests/layering.test.ts` with one deliberate violation per edge, the maps in `CLAUDE.md` and `README.md`. Decided the same day (D-076): the game is headless, and only the director keeps the ban on `Math.random`. Signed off 2026-11-27.
 
-### WP-1.4 Seeds, saving and loading
+### WP-1.4 Seeds, saving and loading — in review
 
 The world cache in `src/world/worldStore.ts` keys worlds by parameter hash and `GENERATOR_VERSION`. Add a **save record** beside it: a name, the seed and planet parameters, the generator version, the player's position and heading, the world time, and the time saved. The start screen (`src/app/startScreen.ts`, `src/app/main.ts`) lists saves, loads one (regenerating the world from its seed when the cache is cold) and deletes one. `?seed=` and the other URL parameters keep working. The one-world-per-character question (D-047, P-009) does not block this: the record is needed under either answer.
 
 **Done when:** a world generated, walked and saved reloads at the same spot after the browser cache is cleared; `tests/worldStore.test.ts` covers the record; `docs/world-design.md` describes the store.
+
+Built 2026-11-27: `SaveRecord` and `SaveStore` in `src/world/worldStore.ts`, a second object store in the same database (version 2), which clearing the world cache leaves alone; the start screen's list with Load and a two-click Delete, a name field and Save; `Ctrl S` while walking or flying; a save loads into the world on screen at once, or rebuilds its world from its exact parameters. One profile, `default`, until profiles arrive (D-047). The build screen gained a Cancel button, so the saves are in reach while a cold world builds; the frame loop now draws nothing before the first world, because the map drawn without one lost the WebGPU device on lavapipe (seen through the debug panel's Cancel on `main` too).
 
 ### WP-1.5 Generation timing baseline
 
