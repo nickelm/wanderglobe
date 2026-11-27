@@ -77,6 +77,8 @@ import {
 } from '../world/worldStore';
 import type { SaveRecord } from '../world/worldStore';
 import { DEFAULT_PLANET_PARAMS } from '../world/params';
+import { coarsePhase, formatTimingReport, globalPhase, timingReport } from '../world/timingReport';
+import type { TimingPhase } from '../world/timingReport';
 import type { PlanetParams } from '../world/params';
 import type { World } from '../world/pipeline';
 import type { GraphWorld } from '../world/worldBuild';
@@ -628,6 +630,17 @@ async function main(): Promise<void> {
     start.setStatus('Generation cancelled: generate again, or load a save.');
   };
   buildScreen.onCancel = cancelBuild;
+  /** The last build's stage timings, for the debug panel's Build timings (?dev). */
+  let lastTimings: { title: string; text: string } | null = null;
+  const recordTimings = (title: string, phases: TimingPhase[]) => {
+    const text = formatTimingReport(timingReport(phases));
+    lastTimings = { title, text };
+    console.info(`${title}\n${text}`);
+  };
+  const alignmentPhase = (al: Alignments | null | undefined): TimingPhase[] =>
+    al
+      ? [{ phase: 'Roads and railways', stages: [{ stage: 'alignment (worker pool)', ms: al.ms }] }]
+      : [];
   void navigator.storage?.persist?.().catch(() => false);
 
   /**
@@ -959,6 +972,14 @@ async function main(): Promise<void> {
         showGlobal(stored.tectonic, restored, params, stored.map, alignments, terrain);
         buildScreen.finish();
         gui.status.generation = `cached (${((performance.now() - t0) / 1000).toFixed(1)} s)`;
+        recordTimings(
+          `World ${worldParams.seed}: loaded from the cache in ${((performance.now() - t0) / 1000).toFixed(1)} s; the times of its generation`,
+          [
+            coarsePhase(stored.map.timings),
+            globalPhase([], stored.global.finish.timings, stored.global.n),
+            ...alignmentPhase(alignments),
+          ],
+        );
         if (!current && alignments)
           store
             .save({ ...stored, alignments })
@@ -1001,6 +1022,14 @@ async function main(): Promise<void> {
       showGlobal(world, global, params, map, alignments, terrain);
       buildScreen.finish();
       gui.status.generation = `done in ${((performance.now() - t0) / 1000).toFixed(1)} s`;
+      recordTimings(
+        `World ${worldParams.seed}: generated in ${((performance.now() - t0) / 1000).toFixed(1)} s`,
+        [
+          coarsePhase(map.timings),
+          globalPhase(global.timings, global.finish.timings, global.n),
+          ...alignmentPhase(alignments),
+        ],
+      );
       // 4. Cache it, so this world loads instantly next time.
       store
         .save({
@@ -1063,6 +1092,10 @@ async function main(): Promise<void> {
         .catch((err: unknown) => console.warn('Could not clear the world cache', err));
     },
     cancel: () => cancelBuild(),
+    timings: () => {
+      if (lastTimings) buildScreen.report(lastTimings.title, lastTimings.text);
+      else gui.status.generation = 'no build timed yet';
+    },
     viewChanged: (v) => {
       const tileMode = TILE_MODE_FOR[v.color];
       tilesBlocked = tileMode === undefined;

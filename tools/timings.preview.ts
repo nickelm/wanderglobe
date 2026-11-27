@@ -1,0 +1,187 @@
+/**
+ * The generation's stage timings for a seed on this machine (WP-1.5): the coarse pass, the
+ * global pass on Dawn and, with ALIGN=1, the alignment of roads, printed as the report the
+ * build screen shows behind `?dev` (src/world/timingReport.ts) under a line naming the
+ * machine, and written to tools/out/timings-<seed>-<gres>.md.
+ *
+ *   npx vitest run --config vitest.tools.config.ts tools/timings.preview.ts
+ *
+ * Env: SEED (1983), TECT (256, the coarse grid), GRES (1024, the global grid: the app's
+ * default), ALIGN=1 (also align the roads: inline on one core, where the app runs a pool of
+ * workers, so its time is an upper bound), RUNS (1; with more, each stage's median).
+ *
+ * Differences from the app: the coarse pass and the worker's finish stage run on Node's
+ * main thread, not in a browser worker, and the GPU is Dawn's adapter, not the browser's.
+ * Nothing is cached: every run generates.
+ */
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { cpus, platform, release, totalmem } from 'node:os';
+import { join } from 'node:path';
+import { it } from 'vitest';
+import { finishWorld } from '../src/world/finishWorld';
+import { buildGlobalWorld } from '../src/world/globalPipeline';
+import { TileSynthesizer } from '../src/world/gpu/tileSynth';
+import { buildAlignments } from '../src/world/networks/build';
+import { alignLink, groundField } from '../src/world/networks/link';
+import { taskRivers } from '../src/world/networks/riverCrossings';
+import { linkTasks } from '../src/world/networks/tasks';
+import { groundCover, tileHeightSampler } from '../src/world/networks/tileHeights';
+import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
+import type { StageTiming } from '../src/world/pipeline';
+import { RiverIndex } from '../src/world/riverIndex';
+import {
+  coarsePhase,
+  COARSE_TOTAL_STAGE,
+  formatTimingReport,
+  globalPhase,
+  timingReport,
+} from '../src/world/timingReport';
+import type { TimingPhase } from '../src/world/timingReport';
+import { buildWorld } from '../src/world/worldBuild';
+import { testGpu } from '../tests/gpu/device';
+
+const env = process.env;
+
+/** One build's phases. */
+async function timeBuild(
+  gpu: NonNullable<Awaited<ReturnType<typeof testGpu>>>,
+  seed: string,
+  tectonicN: number,
+  globalN: number,
+  align: boolean,
+): Promise<TimingPhase[]> {
+  const params = { ...DEFAULT_PLANET_PARAMS, seed };
+  let t0 = performance.now();
+  const built = buildWorld(params, { resolution: tectonicN });
+  const coarse = [...built.timings, { stage: COARSE_TOTAL_STAGE, ms: performance.now() - t0 }];
+  const global = await buildGlobalWorld(gpu, params, built.world, {
+    n: globalN,
+    finish: async (input) => finishWorld(input),
+  });
+  const phases = [
+    coarsePhase(coarse),
+    globalPhase(global.timings, global.finish.timings, global.n),
+  ];
+  if (align) {
+    const R = params.radius;
+    const index = new RiverIndex(global.finish.rivers, {
+      height: global.height,
+      radius: R,
+      lakeDepth: global.finish.drainage.lakeDepth,
+      channels: global.finish.channels,
+    });
+    const synth = new TileSynthesizer(global.grid, {
+      seed: params.seed,
+      reliefScale: params.reliefScale,
+      radius: R,
+      biome: global.finish.biome,
+      lakeDepth: global.finish.drainage.lakeDepth,
+      height: global.height,
+      forest: global.finish.forest,
+      treeline: global.finish.treeline,
+      lithology: global.finish.lithology,
+      basinCell: global.finish.drainage.basinCell,
+      basinLevel: global.finish.drainage.basinLevel,
+      index,
+    });
+    const field = groundField(params.seed, R);
+    let synthMs = 0;
+    t0 = performance.now();
+    await buildAlignments({
+      tasks: linkTasks(built.graph, R),
+      radius: R,
+      workers: 1,
+      synthesize: async (keys) => {
+        const s0 = performance.now();
+        const out = (await synth.generate(keys)).map((t) => ({
+          height: t.height,
+          cover: groundCover(t.material),
+        }));
+        synthMs += performance.now() - s0;
+        return out;
+      },
+      rivers: (keys) => taskRivers(index, keys, R),
+      run: (task, tiles, rivers) => {
+        const ground = tileHeightSampler(new Map(tiles));
+        return Promise.resolve(
+          alignLink(
+            task,
+            {
+              height: ground.height,
+              cover: ground.cover,
+              rivers: rivers ?? undefined,
+              field,
+              seed: params.seed,
+            },
+            R,
+          ),
+        );
+      },
+    });
+    const total = performance.now() - t0;
+    phases.push({
+      phase: 'Roads and railways',
+      stages: [
+        { stage: 'tile synthesis', ms: synthMs },
+        { stage: 'routing (one core)', ms: total - synthMs },
+      ],
+      note: 'inline on one core; the app runs a pool of workers',
+    });
+    synth.dispose();
+  }
+  global.grid.dispose();
+  return phases;
+}
+
+/** Each stage's median over the runs (stages matched by phase and name). */
+function medianPhases(runs: TimingPhase[][]): TimingPhase[] {
+  const median = (xs: number[]) => {
+    const s = [...xs].sort((a, b) => a - b);
+    return s[Math.floor((s.length - 1) / 2)]!;
+  };
+  return runs[0]!.map((p, i) => ({
+    ...p,
+    totalMs: p.totalMs === undefined ? undefined : median(runs.map((r) => r[i]!.totalMs ?? 0)),
+    stages: p.stages.map((s): StageTiming => ({
+      stage: s.stage,
+      ms: median(runs.map((r) => r[i]!.stages.find((x) => x.stage === s.stage)?.ms ?? 0)),
+    })),
+  }));
+}
+
+it('times the generation of a world', async () => {
+  const gpu = await testGpu();
+  if (!gpu) throw new Error('No WebGPU adapter (Dawn) available');
+  const seed = env.SEED ?? '1983';
+  const tectonicN = Number(env.TECT ?? 256);
+  const globalN = Number(env.GRES ?? 1024);
+  const runs = Math.max(1, Number(env.RUNS ?? 1));
+  const align = env.ALIGN === '1';
+  const results: TimingPhase[][] = [];
+  for (let r = 0; r < runs; r++) {
+    results.push(await timeBuild(gpu, seed, tectonicN, globalN, align));
+    console.log(`run ${r + 1} of ${runs} done`);
+  }
+  const info = (gpu.device as GPUDevice & { adapterInfo?: GPUAdapterInfo }).adapterInfo;
+  const gpuName = info
+    ? [info.vendor, info.architecture, info.description].filter(Boolean).join(' ') || 'unknown'
+    : 'unknown';
+  const cpu = cpus();
+  const machine =
+    `${cpu[0]?.model.trim() ?? 'unknown CPU'} (${cpu.length} threads), ` +
+    `${(totalmem() / 2 ** 30).toFixed(0)} GiB, ${platform()} ${release()}, Node ${process.version}; ` +
+    `GPU (Dawn): ${gpuName}`;
+  const title =
+    `Seed ${seed}, coarse ${tectonicN}², global ${globalN}²` +
+    (runs > 1 ? `, median of ${runs} runs` : '');
+  const text = formatTimingReport(timingReport(medianPhases(results)), 12);
+  console.log(`\n${machine}\n${title}\n\n${text}\n`);
+  const out = join(import.meta.dirname, 'out');
+  mkdirSync(out, { recursive: true });
+  const file = join(out, `timings-${seed}-${globalN}.md`);
+  writeFileSync(
+    file,
+    `# Generation timings\n\n${machine}\n\n${title}\n\n\`\`\`\n${text}\n\`\`\`\n`,
+  );
+  console.log(`written to ${file}`);
+}, 3_600_000);

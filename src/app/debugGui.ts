@@ -229,6 +229,8 @@ export interface DebugGuiCallbacks {
   /** Deletes all cached worlds from IndexedDB. */
   clearCache(): void;
   cancel(): void;
+  /** Shows the last build's stage timings on the build screen. */
+  timings(): void;
   viewChanged(view: ViewGuiParams): void;
   shapeChanged(view: ViewGuiParams): void;
   /** The view mode changed from the panel. */
@@ -282,6 +284,7 @@ export class DebugGui {
     ).name('Random seed');
     w.add({ cancel: () => callbacks.cancel() }, 'cancel').name('Cancel generation');
     w.add({ clear: () => callbacks.clearCache() }, 'clear').name('Clear world cache');
+    w.add({ timings: () => callbacks.timings() }, 'timings').name('Build timings');
     w.add(world, 'resolution', [...RESOLUTIONS])
       .name('Tectonic cells per face')
       .onFinishChange(regen);

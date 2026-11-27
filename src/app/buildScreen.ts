@@ -2,7 +2,8 @@
  * The world build screen: while a world is generated or loaded,
  * a full-screen panel lists the build's phases, each with its bar and time,
  * a log of what is going on, and a Cancel button that returns to the start
- * screen (and its saves); the app draws nothing behind it and takes no input
+ * screen (and its saves). With `?dev` it also shows the last build's stage
+ * timings (report(), src/world/timingReport.ts), with a Close button; the app draws nothing behind it and takes no input
  * but the debug panel's. In the dark panels and monospaced type of the UI
  * (visual-style Part I, User Interface).
  */
@@ -11,6 +12,10 @@ export class BuildScreen {
   private readonly title: HTMLDivElement;
   private readonly list: HTMLOListElement;
   private readonly logEl: HTMLDivElement;
+  private readonly reportEl: HTMLPreElement;
+  private readonly button: HTMLButtonElement;
+  /** Whether the screen shows a report (the button closes it) rather than a build. */
+  private reporting = false;
   private rows: {
     li: HTMLLIElement;
     bar: HTMLDivElement;
@@ -37,17 +42,21 @@ export class BuildScreen {
     this.list.className = 'build-phases';
     this.logEl = document.createElement('div');
     this.logEl.className = 'build-log';
-    const cancel = document.createElement('button');
-    cancel.className = 'build-cancel';
-    cancel.textContent = 'Cancel';
-    cancel.addEventListener('click', () => this.onCancel?.());
-    panel.append(this.title, this.list, this.logEl, cancel);
+    this.reportEl = document.createElement('pre');
+    this.reportEl.className = 'build-report';
+    this.reportEl.hidden = true;
+    const button = (this.button = document.createElement('button'));
+    button.className = 'build-cancel';
+    button.textContent = 'Cancel';
+    button.addEventListener('click', () => (this.reporting ? this.finish() : this.onCancel?.()));
+    panel.append(this.title, this.list, this.logEl, this.reportEl, button);
     this.el.appendChild(panel);
     parent.appendChild(this.el);
   }
 
   /** Starts a build titled `title` with these phases. */
   begin(title: string, phases: readonly string[]): void {
+    this.showReport(false);
     this.active = true;
     this.el.hidden = false;
     this.title.textContent = title;
@@ -123,5 +132,24 @@ export class BuildScreen {
   finish(): void {
     this.active = false;
     this.el.hidden = true;
+    this.showReport(false);
+  }
+
+  /** Shows a finished build's stage timings as text, until Close; not during a build. */
+  report(title: string, text: string): void {
+    if (this.active && !this.reporting) return;
+    this.showReport(true);
+    this.active = true;
+    this.el.hidden = false;
+    this.title.textContent = title;
+    this.reportEl.textContent = text;
+  }
+
+  private showReport(on: boolean): void {
+    this.reporting = on;
+    this.list.hidden = on;
+    this.logEl.hidden = on;
+    this.reportEl.hidden = !on;
+    this.button.textContent = on ? 'Close' : 'Cancel';
   }
 }
