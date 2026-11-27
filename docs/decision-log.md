@@ -4,7 +4,7 @@ Every decision that cannot be derived from the code, with its date, rationale an
 
 Status words: **holds**, **superseded**, **open**. Ids are `D-nnn` and never reused.
 
-The entries dated 2026-11-26 were written on the day the design document arrived. D-001 to D-025 record what the code base already embodied, taken from the former `CLAUDE.md` rules and the extraction notes (`docs/archive/extraction-notes.md`); D-026 to D-041 record the decisions of `docs/design.md` by section; D-042 to D-051 are the conflicts between the code and the design, of which D-042 to D-047 and D-051 were decided the same day and D-048 to D-050 stay open; D-052 to D-064 record Niklas's answers to the first proposals; D-065 to D-075 his answers to P-016 (2026-11-27); D-076 to D-082 his answers to P-017, terrain level of detail (2026-11-27); D-083 to D-085 record decisions taken in work packages (WP-1.3, WP-1.5).
+The entries dated 2026-11-26 were written on the day the design document arrived. D-001 to D-025 record what the code base already embodied, taken from the former `CLAUDE.md` rules and the extraction notes (`docs/archive/extraction-notes.md`); D-026 to D-041 record the decisions of `docs/design.md` by section; D-042 to D-051 are the conflicts between the code and the design, of which D-042 to D-047 and D-051 were decided the same day and D-048 to D-050 stay open; D-052 to D-064 record Niklas's answers to the first proposals; D-065 to D-075 his answers to P-016 (2026-11-27); D-076 to D-082 his answers to P-017, terrain level of detail (2026-11-27); D-083 to D-086 record decisions taken in work packages (WP-1.3, WP-1.5, WP-1.6).
 
 ## Decisions that hold from the globe
 
@@ -386,3 +386,7 @@ _Measured 2026-11-27 (Niklas, reference laptop, seed 1983)._ 8 workers: alignmen
 ### D-085 · 2026-11-27 · holds · The alignment pool stays at 8 workers
 
 Niklas's measurements on the reference laptop (seed 1983, cold): alignment 101.7 s with 8 workers, 98.8 s with 16, 98.3 s with 22. The workers share the GPU's tile synthesis, one call at a time on the main thread, and it sets the pace; more workers cost memory and buy 3%. The cap returns to 8 (`ALIGN_POOL_MAX`), `?alignWorkers=n` stays for measuring, and the synthesis is the place to look when the route classes are reworked (WP-2.2): larger batches, overlapping calls, fewer tiles per task. The report times the synthesis apart. Niklas, 2026-11-27.
+
+### D-086 · 2026-11-27 · holds · The generation grids follow the radius; cells keep their size
+
+With the radius halved (D-042), the coarse grid goes from 256² to 128² cells per face and the global grid from 1024² to 512² (options 256, 512, 1024), so a cell keeps today's size: about 6 km in the coarse grid, 1.5 km in the global one. Much of the generator is tuned in cells (blurs, erosion and glacial passes, coastal bands, river wander, crossings), and all of it keeps its physical size this way; generation does about a quarter of the work. What the tuning sets per unit sphere (noise frequencies on directions, angles) is rescaled by R / R₀ where it shapes landforms, R₀ = 1,000 km being the radius the tuning was made at; tile levels that stand for a physical size move down one level. The alternative, keeping the cell counts, would have halved every size counted in cells unless each was retuned in meters. Niklas, 2026-11-27; WP-1.6a.

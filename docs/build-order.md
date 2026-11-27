@@ -44,11 +44,21 @@ The pipeline records `StageTiming` per stage (`src/world/pipeline.ts`; kept in `
 
 Built 2026-11-27: `src/world/timingReport.ts` (phases, stages slowest first, nested laps dropped), the report after every build in the console and, behind `?dev`, on the build screen through the debug panel's _Build timings_; `tools/timings.preview.ts`. The reference laptop's numbers (Niklas, 2026-11-27) and the cloud container's are in `docs/world-design.md`: 139.5 s cold, 73% of it the alignment. The report now also times the main thread between the phases, and `?alignWorkers=n` sizes the alignment pool for measuring. D-048 is decided (no binding budget yet),; Niklas measured 16 and 22 workers in the alignment pool the same day (D-084): 3% faster, so the alignment is bound by the GPU's tile synthesis it shares, which the report now times apart; the pool stays at 8 (D-085). Signed off 2026-11-27.
 
-### WP-1.6 Planet size — decided, to implement
+### WP-1.6 Planet size — decided, split in two
 
-Decision D-042 (P-001): the planet shrinks from a radius of 1,000 km to 500 km, a diameter of 1,000 km, while mountains stay tall and geographic features keep their size. Change `PLANET_RADIUS` in `src/core/units.ts`; go through `docs/world-design.md`, "Scale and Range", and decouple from the radius what should keep today's value (the relief scale of ranges and plateaus, the landform gain, zone sizes, wonder spacing, the regional extents that read `R / R_Earth`) so that only landmasses and oceans shrink; bump `GENERATOR_VERSION`; rerun the diversity, map and render previews on a few seeds and compare; update the document in the same change.
+Decision D-042 (P-001): the planet shrinks from a radius of 1,000 km to 500 km, a diameter of 1,000 km, while mountains stay tall and geographic features keep their size. A survey on 2026-11-27 found some sixty places where a size follows the radius or the grid, so the package is split (Niklas, 2026-11-27): WP-1.6a changes the scale and keeps the landforms right; WP-1.6b retunes what was sized for continents and oceans.
 
-**Done when:** the previews show continents of the new size with mountains and valleys as deep as before, `npm run check` is green, and `docs/world-design.md` states the new radius and what no longer follows it.
+#### WP-1.6a The scale — in progress
+
+`PLANET_RADIUS` becomes 500 km, with R₀ = 1,000 km named as the radius the landform tuning was made at; `reliefScale` stays at R₀ / R_Earth (0.157), so ranges and plateaus keep their height and the landform gain keeps its meaning; the coarse and global grids halve, so cells keep their size (D-086); unit-sphere noise frequencies and angles that shape landforms (the detail stage, the range texture of the elevation stage, province edges, rock patches, ecotones) scale with R / R₀; tile levels that stand for a physical size (the bake, the alignment, trees, ground cover, props, structures, river tables, the map's relief, shadows, prefetch) move down one level; the radius bugs go (the detail stage's constant radius, the cirrus layer's 1,000 km, the cloud layer's view-angle cap). Bump `GENERATOR_VERSION`; compare map and render previews on seeds 1983 and 7 before and after; rewrite "Scale and Range" in `docs/world-design.md`.
+
+**Done when:** the previews show continents of the new size with mountains and valleys as deep and as wide as before, `npm run check` is green, and `docs/world-design.md` states the new radius and what no longer follows it.
+
+#### WP-1.6b Continents, oceans and climate on the smaller planet
+
+What is sized in meters for continents and oceans, and should now shrink with them: the area bands that name continents, seas and oceans (`src/world/geography/builder.ts`, `land.ts`, `water.ts`; `CONTINENT_MIN_AREA`, `LANDMASS_MIN_AREA`), sea lanes, archipelago links and strait widths (`src/world/graph/`), the climate's reaches (up to 2,500 km on a planet whose half-circumference is 1,570 km) and continentality distances, shield and plateau bands; the counts per planet (hotspots, wonders, weather systems and their radii, lightning cells, props density); and the map's zoom altitudes and the cameras' altitude bands. Judged by the diversity and map previews on several seeds.
+
+**Done when:** every seed of the diversity preview names its continents, seas and oceans sensibly, the climate zones read as before on the smaller globe, and the map's zoom bands fit it.
 
 ### WP-1.7 Modern-era content inventory — decided
 
