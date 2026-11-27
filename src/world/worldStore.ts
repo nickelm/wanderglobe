@@ -1,5 +1,5 @@
 /**
- * IndexedDB persistence of generated worlds.
+ * IndexedDB persistence of generated worlds and of the saves that walk them.
  *
  * A record holds everything needed to show a world again without
  * regenerating it: the tectonic world, the eroded global height and uplift
@@ -10,6 +10,12 @@
  * Records are keyed by a hash of the planet parameters, both grid
  * resolutions and GENERATOR_VERSION, so any change to generation code that
  * alters output must bump the version.
+ *
+ * Saves live in a second object store of the same database (SaveStore): a
+ * save names its world by seed, parameters, resolutions and generator
+ * version, never by a stored world, so it survives a cleared world cache and
+ * the world regenerates from its seed. Clearing the world cache leaves the
+ * saves alone.
  */
 import { hashString64 } from '../core/rng';
 import type { GraphWorld } from './worldBuild';
@@ -17,12 +23,16 @@ import type { Alignments } from './networks/alignments';
 import type { FinishResult } from './finishWorld';
 import type { PlanetParams } from './params';
 import type { World } from './pipeline';
+import type { WeatherPreset } from './weather/presets';
 
 /** Bump whenever generation output changes, so cached worlds are regenerated. */
 export const GENERATOR_VERSION = 1;
 
-const DB_NAME = 'wanderglobe-worlds';
+/** The database, its version and its object stores (tools/browser/page.mjs opens the same). */
+export const DB_NAME = 'wanderglobe-worlds';
+export const DB_VERSION = 2;
 const STORE = 'worlds';
+const SAVES = 'saves';
 
 export interface StoredWorld {
   key: string;
@@ -58,6 +68,28 @@ function request<T>(r: IDBRequest<T>): Promise<T> {
   });
 }
 
+/** Opens the database, creating the object stores a version lacks (1 had the worlds only). */
+function openDatabase(factory: IDBFactory): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const r = factory.open(DB_NAME, DB_VERSION);
+    r.onupgradeneeded = () => {
+      const db = r.result;
+      if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: 'key' });
+      if (!db.objectStoreNames.contains(SAVES)) db.createObjectStore(SAVES, { keyPath: 'id' });
+    };
+    r.onsuccess = () => resolve(r.result);
+    r.onerror = () => reject(r.error);
+  });
+}
+
+function complete(tx: IDBTransaction): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
 export class WorldStore {
   private db: Promise<IDBDatabase> | null = null;
 
@@ -65,12 +97,7 @@ export class WorldStore {
   constructor(private readonly factory: IDBFactory = indexedDB) {}
 
   private open(): Promise<IDBDatabase> {
-    this.db ??= new Promise((resolve, reject) => {
-      const r = this.factory.open(DB_NAME, 1);
-      r.onupgradeneeded = () => r.result.createObjectStore(STORE, { keyPath: 'key' });
-      r.onsuccess = () => resolve(r.result);
-      r.onerror = () => reject(r.error);
-    });
+    this.db ??= openDatabase(this.factory);
     return this.db;
   }
 
@@ -85,11 +112,7 @@ export class WorldStore {
     const db = await this.open();
     const tx = db.transaction(STORE, 'readwrite');
     tx.objectStore(STORE).put(world);
-    await new Promise<void>((resolve, reject) => {
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-      tx.onabort = () => reject(tx.error);
-    });
+    await complete(tx);
   }
 
   async keys(): Promise<string[]> {
@@ -102,8 +125,109 @@ export class WorldStore {
     await request(db.transaction(STORE, 'readwrite').objectStore(STORE).delete(key));
   }
 
+  /** Empties the world cache; the saves stay. */
   async clear(): Promise<void> {
     const db = await this.open();
     await request(db.transaction(STORE, 'readwrite').objectStore(STORE).clear());
+  }
+}
+
+// ---- Saves
+
+/** Bump when the shape of SaveRecord changes; older saves are then migrated or refused. */
+export const SAVE_FORMAT = 1;
+/** The one profile until profiles arrive (D-047: a profile holds a world and its characters). */
+export const DEFAULT_PROFILE = 'default';
+
+/**
+ * One saved game: which world, where the character stands and when. Everything else (the
+ * calendar's epoch, the weather's state, the world's graph) follows from the world's seed.
+ */
+export interface SaveRecord {
+  /** Unique; the store's key. */
+  id: string;
+  format: number;
+  /** Shown in the list; the player's choice. */
+  name: string;
+  /** The profile that holds the world (D-047). */
+  profile: string;
+  /** The world: enough to find it in the cache or regenerate it from its seed. */
+  world: {
+    params: PlanetParams;
+    /** The coarse (tectonic) and global grid resolutions the world was built at. */
+    tectonicN: number;
+    globalN: number;
+    /** GENERATOR_VERSION when the save was written; another one may give another world. */
+    generatorVersion: number;
+  };
+  /** The character's state; phase 5 adds class, level and gear. */
+  character: {
+    /** On the ground, planet-centered, float64 meters (CLAUDE.md, rule 3). */
+    position: [number, number, number];
+    /** Radians clockwise from north. */
+    heading: number;
+  };
+  /** World time (s since the world's epoch). */
+  worldTime: number;
+  /** The weather preset the walk had. */
+  weather: WeatherPreset;
+  /** When the save was written: seconds since the Unix epoch. */
+  savedAt: number;
+}
+
+/** The cache key of a save's world under the current generator. */
+export function saveWorldKey(save: Pick<SaveRecord, 'world'>): string {
+  return worldKey(save.world.params, save.world.tectonicN, save.world.globalN);
+}
+
+/** Whether a save was written by another generator, so its world may have changed under it. */
+export function saveIsStale(save: Pick<SaveRecord, 'world'>): boolean {
+  return save.world.generatorVersion !== GENERATOR_VERSION;
+}
+
+/** A new id: the time in base 36 and a counter, unique within a session and sorted by time. */
+let saveCounter = 0;
+export function newSaveId(nowSeconds: number): string {
+  saveCounter = (saveCounter + 1) % 1296;
+  return `${Math.floor(nowSeconds * 1000).toString(36)}-${saveCounter.toString(36).padStart(2, '0')}`;
+}
+
+export class SaveStore {
+  private db: Promise<IDBDatabase> | null = null;
+
+  /** `factory` defaults to the global indexedDB; tests pass fake-indexeddb. */
+  constructor(private readonly factory: IDBFactory = indexedDB) {}
+
+  private open(): Promise<IDBDatabase> {
+    this.db ??= openDatabase(this.factory);
+    return this.db;
+  }
+
+  async put(save: SaveRecord): Promise<void> {
+    const db = await this.open();
+    const tx = db.transaction(SAVES, 'readwrite');
+    tx.objectStore(SAVES).put(save);
+    await complete(tx);
+  }
+
+  async get(id: string): Promise<SaveRecord | null> {
+    const db = await this.open();
+    const rec = (await request(db.transaction(SAVES).objectStore(SAVES).get(id))) as
+      SaveRecord | undefined;
+    return rec && rec.format === SAVE_FORMAT ? rec : null;
+  }
+
+  /** The saves of a profile, newest first; records of another format are left out. */
+  async list(profile = DEFAULT_PROFILE): Promise<SaveRecord[]> {
+    const db = await this.open();
+    const all = (await request(db.transaction(SAVES).objectStore(SAVES).getAll())) as SaveRecord[];
+    return all
+      .filter((s) => s.format === SAVE_FORMAT && s.profile === profile)
+      .sort((a, b) => b.savedAt - a.savedAt);
+  }
+
+  async delete(id: string): Promise<void> {
+    const db = await this.open();
+    await request(db.transaction(SAVES, 'readwrite').objectStore(SAVES).delete(id));
   }
 }

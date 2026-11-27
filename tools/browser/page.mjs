@@ -45,8 +45,15 @@ export async function importWorld(page, app, prefix) {
           r.onerror = () => reject(r.error);
         });
       // The database of worldgen/worldStore.ts.
-      const open = indexedDB.open('wanderglobe-worlds', 1);
-      open.onupgradeneeded = () => open.result.createObjectStore('worlds', { keyPath: 'key' });
+      // DB_NAME and DB_VERSION of src/world/worldStore.ts, with the same object stores.
+      const open = indexedDB.open('wanderglobe-worlds', 2);
+      open.onupgradeneeded = () => {
+        const db = open.result;
+        if (!db.objectStoreNames.contains('worlds'))
+          db.createObjectStore('worlds', { keyPath: 'key' });
+        if (!db.objectStoreNames.contains('saves'))
+          db.createObjectStore('saves', { keyPath: 'id' });
+      };
       const db = await request(open);
       const tree = await (await fetch('world.json')).json();
       const stored = await request(db.transaction('worlds').objectStore('worlds').getKey(tree.key));

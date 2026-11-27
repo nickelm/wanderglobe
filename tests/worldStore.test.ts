@@ -1,9 +1,22 @@
 import 'fake-indexeddb/auto';
+import { IDBFactory } from 'fake-indexeddb';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { generateWorld } from '../src/world/pipeline';
-import { GENERATOR_VERSION, WorldStore, worldKey } from '../src/world/worldStore';
-import type { StoredWorld } from '../src/world/worldStore';
+import {
+  DB_NAME,
+  DB_VERSION,
+  DEFAULT_PROFILE,
+  GENERATOR_VERSION,
+  newSaveId,
+  SAVE_FORMAT,
+  SaveStore,
+  saveIsStale,
+  saveWorldKey,
+  WorldStore,
+  worldKey,
+} from '../src/world/worldStore';
+import type { SaveRecord, StoredWorld } from '../src/world/worldStore';
 import type { FinishResult } from '../src/world/finishWorld';
 
 describe('worldKey', () => {
@@ -75,5 +88,115 @@ describe('WorldStore', () => {
     expect(await store.load('missing')).toBeNull();
     await store.clear();
     expect(await store.load(key)).toBeNull();
+  });
+});
+
+describe('SaveStore', () => {
+  const save = (over: Partial<SaveRecord> = {}): SaveRecord => ({
+    id: newSaveId(over.savedAt ?? 100),
+    format: SAVE_FORMAT,
+    name: 'By the river',
+    profile: DEFAULT_PROFILE,
+    world: {
+      params: { ...DEFAULT_PLANET_PARAMS, seed: 'amber' },
+      tectonicN: 256,
+      globalN: 1024,
+      generatorVersion: GENERATOR_VERSION,
+    },
+    character: { position: [1.25e5, 3.5e5, -4.75e5], heading: 1.1 },
+    worldTime: 2 * 86_400 + 37_800.5,
+    weather: 'rain',
+    savedAt: 100,
+    ...over,
+  });
+
+  it('round-trips a save, lists newest first per profile, and deletes', async () => {
+    const saves = new SaveStore(new IDBFactory());
+    const a = save({ savedAt: 100 });
+    const b = save({ savedAt: 200, name: 'Second' });
+    const other = save({ savedAt: 300, profile: 'someone-else' });
+    for (const s of [a, b, other]) await saves.put(s);
+    expect(await saves.get(a.id)).toEqual(a);
+    expect((await saves.list()).map((s) => s.id)).toEqual([b.id, a.id]);
+    expect((await saves.list('someone-else')).map((s) => s.id)).toEqual([other.id]);
+    await saves.put({ ...a, name: 'Renamed', savedAt: 400 });
+    expect((await saves.list()).map((s) => s.name)).toEqual(['Renamed', 'Second']);
+    await saves.delete(a.id);
+    expect(await saves.get(a.id)).toBeNull();
+    expect((await saves.list()).map((s) => s.id)).toEqual([b.id]);
+  });
+
+  it('keeps the float64 position and the world exactly', async () => {
+    const saves = new SaveStore(new IDBFactory());
+    const s = save({ character: { position: [0.1 + 0.2, 499_999.000001, -1 / 3], heading: -2 } });
+    await saves.put(s);
+    const back = (await saves.get(s.id))!;
+    expect(back.character.position).toEqual([0.1 + 0.2, 499_999.000001, -1 / 3]);
+    expect(saveWorldKey(back)).toBe(worldKey(s.world.params, 256, 1024));
+    expect(saveIsStale(back)).toBe(false);
+    expect(saveIsStale({ world: { ...back.world, generatorVersion: GENERATOR_VERSION - 1 } })).toBe(
+      true,
+    );
+  });
+
+  it('leaves out saves of another format', async () => {
+    const saves = new SaveStore(new IDBFactory());
+    const old = save({ format: SAVE_FORMAT + 1 });
+    await saves.put(old);
+    expect(await saves.get(old.id)).toBeNull();
+    expect(await saves.list()).toEqual([]);
+  });
+
+  it('survives a cleared world cache, which keeps clearing the worlds', async () => {
+    const factory = new IDBFactory();
+    const worlds = new WorldStore(factory);
+    const saves = new SaveStore(factory);
+    const s = save();
+    await saves.put(s);
+    const key = saveWorldKey(s);
+    await worlds.save({
+      key,
+      version: GENERATOR_VERSION,
+      savedAt: 1,
+      tectonic: generateWorld(DEFAULT_PLANET_PARAMS, { resolution: 4 }),
+      global: {
+        n: 1,
+        height: new Float32Array(6),
+        uplift: new Float32Array(6),
+        finish: {} as FinishResult,
+      },
+    });
+    expect(await worlds.keys()).toEqual([key]);
+    await worlds.clear();
+    expect(await worlds.keys()).toEqual([]);
+    expect(await saves.get(s.id)).toEqual(s);
+  });
+
+  it('adds the saves to a database of version 1 without losing its worlds', async () => {
+    const factory = new IDBFactory();
+    const v1 = await new Promise<IDBDatabase>((resolve, reject) => {
+      const r = factory.open(DB_NAME, 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('worlds', { keyPath: 'key' });
+      r.onsuccess = () => resolve(r.result);
+      r.onerror = () => reject(r.error);
+    });
+    await new Promise<void>((resolve, reject) => {
+      const tx = v1.transaction('worlds', 'readwrite');
+      tx.objectStore('worlds').put({ key: 'old-world', version: GENERATOR_VERSION });
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    v1.close();
+    const saves = new SaveStore(factory);
+    const s = save();
+    await saves.put(s);
+    expect(await saves.list()).toEqual([s]);
+    expect(await new WorldStore(factory).keys()).toEqual(['old-world']);
+    expect(DB_VERSION).toBe(2);
+  });
+
+  it('gives distinct ids within one second', () => {
+    const ids = new Set(Array.from({ length: 50 }, () => newSaveId(1_700_000_000.25)));
+    expect(ids.size).toBe(50);
   });
 });
