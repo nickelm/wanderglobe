@@ -646,12 +646,25 @@ async function main(): Promise<void> {
   };
   /** The size of the last alignment pool, for the report. */
   let alignWorkers = 0;
+  /**
+   * Time the last alignment spent in the main thread's two services to the pool: the GPU's
+   * tile synthesis (one call at a time) and the river lookups for each task.
+   */
+  const alignService = { synthMs: 0, riversMs: 0 };
   const alignmentPhase = (al: Alignments | null | undefined): TimingPhase[] =>
     al
       ? [
           {
-            phase: 'Roads and railways',
-            stages: [{ stage: `alignment (${alignWorkers} workers)`, ms: al.ms }],
+            phase: `Roads and railways (${alignWorkers} workers)`,
+            stages: [
+              { stage: 'tile synthesis (GPU, one call at a time)', ms: alignService.synthMs },
+              { stage: 'river lookups (main thread)', ms: alignService.riversMs },
+              {
+                stage: 'routing in the workers, not overlapped',
+                ms: Math.max(0, al.ms - alignService.synthMs - alignService.riversMs),
+              },
+            ],
+            totalMs: al.ms,
           },
         ]
       : [];
@@ -787,21 +800,30 @@ async function main(): Promise<void> {
           ? new AlignmentPool(params.radius, params.seed, Math.min(wanted, 64))
           : new AlignmentPool(params.radius, params.seed);
       alignWorkers = pool.size;
+      alignService.synthMs = 0;
+      alignService.riversMs = 0;
       try {
         const al = await buildAlignments({
           tasks,
           radius: params.radius,
           workers: pool.size,
           synthesize: async (keys) => {
+            const s0 = performance.now();
             const byKey = new Map(
               (await terrain.synth.generate(keys)).map((t) => [
                 tileKeyString(t.key),
                 { height: t.height, cover: groundCover(t.material) },
               ]),
             );
+            alignService.synthMs += performance.now() - s0;
             return keys.map((k) => byKey.get(tileKeyString(k))!);
           },
-          rivers: (keys) => taskRivers(terrain.riverIndex, keys, params.radius),
+          rivers: (keys) => {
+            const s0 = performance.now();
+            const r = taskRivers(terrain.riverIndex, keys, params.radius);
+            alignService.riversMs += performance.now() - s0;
+            return r;
+          },
           run: (task, tiles, rivers) => pool.run(task, tiles, rivers),
           onProgress: (f, done, total) =>
             status(

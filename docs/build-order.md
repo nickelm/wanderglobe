@@ -42,7 +42,7 @@ The pipeline records `StageTiming` per stage (`src/world/pipeline.ts`; kept in `
 
 **Done when:** the numbers are in the document with the machine named, and D-048 has a recommendation.
 
-Built 2026-11-27: `src/world/timingReport.ts` (phases, stages slowest first, nested laps dropped), the report after every build in the console and, behind `?dev`, on the build screen through the debug panel's _Build timings_; `tools/timings.preview.ts`. The reference laptop's numbers (Niklas, 2026-11-27) and the cloud container's are in `docs/world-design.md`: 139.5 s cold, 73% of it the alignment. The report now also times the main thread between the phases, and `?alignWorkers=n` sizes the alignment pool for measuring. D-048 is decided (no binding budget yet), and the pool takes up to 16 workers (D-084); Niklas's measurement of other pool sizes is pending.
+Built 2026-11-27: `src/world/timingReport.ts` (phases, stages slowest first, nested laps dropped), the report after every build in the console and, behind `?dev`, on the build screen through the debug panel's _Build timings_; `tools/timings.preview.ts`. The reference laptop's numbers (Niklas, 2026-11-27) and the cloud container's are in `docs/world-design.md`: 139.5 s cold, 73% of it the alignment. The report now also times the main thread between the phases, and `?alignWorkers=n` sizes the alignment pool for measuring. D-048 is decided (no binding budget yet), and the pool takes up to 16 workers (D-084); Niklas measured 16 and 22 workers the same day: 3% faster, so the alignment is bound by the GPU's tile synthesis it shares, which the report now times apart.
 
 ### WP-1.6 Planet size — decided, to implement
 
