@@ -148,7 +148,7 @@ export default tseslint.config(
     },
   },
   {
-    // The game: headless rules (D-076); the app reads its state and drives the renderer.
+    // The game: headless rules (D-083); the app reads its state and drives the renderer.
     files: ['src/game/**'],
     rules: {
       'no-restricted-imports': [
@@ -160,7 +160,7 @@ export default tseslint.config(
             {
               group: [...layer('render'), ...PAGES],
               message:
-                'The game is headless (D-076): no renderer, no app pages; the app wires the game to the view.',
+                'The game is headless (D-083): no renderer, no app pages; the app wires the game to the view.',
             },
           ],
         },

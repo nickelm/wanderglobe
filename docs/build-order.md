@@ -26,15 +26,15 @@ Add the folders the design needs and the rules that keep them apart: `src/histor
 
 **Done when:** `npm run lint` enforces the new edges (a deliberate violation fails), `npm run check` is green, the maps are current.
 
-Built 2026-11-26: the two folders, the rules in `eslint.config.js` (the world-through-the-graph edge is a regular expression, since gitignore-style negation cannot re-include `world/graph/` inside an excluded `world/`), `tests/layering.test.ts` with one deliberate violation per edge, the maps in `CLAUDE.md` and `README.md`. Decided the same day (D-076): the game is headless, and only the director keeps the ban on `Math.random`. Signed off 2026-11-27.
+Built 2026-11-26: the two folders, the rules in `eslint.config.js` (the world-through-the-graph edge is a regular expression, since gitignore-style negation cannot re-include `world/graph/` inside an excluded `world/`), `tests/layering.test.ts` with one deliberate violation per edge, the maps in `CLAUDE.md` and `README.md`. Decided the same day (D-083): the game is headless, and only the director keeps the ban on `Math.random`. Signed off 2026-11-27.
 
-### WP-1.4 Seeds, saving and loading — in review
+### WP-1.4 Seeds, saving and loading — done
 
 The world cache in `src/world/worldStore.ts` keys worlds by parameter hash and `GENERATOR_VERSION`. Add a **save record** beside it: a name, the seed and planet parameters, the generator version, the player's position and heading, the world time, and the time saved. The start screen (`src/app/startScreen.ts`, `src/app/main.ts`) lists saves, loads one (regenerating the world from its seed when the cache is cold) and deletes one. `?seed=` and the other URL parameters keep working. The one-world-per-character question (D-047, P-009) does not block this: the record is needed under either answer.
 
 **Done when:** a world generated, walked and saved reloads at the same spot after the browser cache is cleared; `tests/worldStore.test.ts` covers the record; `docs/world-design.md` describes the store.
 
-Built 2026-11-27: `SaveRecord` and `SaveStore` in `src/world/worldStore.ts`, a second object store in the same database (version 2), which clearing the world cache leaves alone; the start screen's list with Load and a two-click Delete, a name field and Save; `Ctrl S` while walking or flying; a save loads into the world on screen at once, or rebuilds its world from its exact parameters. One profile, `default`, until profiles arrive (D-047). The build screen gained a Cancel button, so the saves are in reach while a cold world builds; the frame loop now draws nothing before the first world, because the map drawn without one lost the WebGPU device on lavapipe (seen through the debug panel's Cancel on `main` too).
+Built 2026-11-27: `SaveRecord` and `SaveStore` in `src/world/worldStore.ts`, a second object store in the same database (version 2), which clearing the world cache leaves alone; the start screen's list with Load and a two-click Delete, a name field and Save; `Ctrl S` while walking or flying; a save loads into the world on screen at once, or rebuilds its world from its exact parameters. One profile, `default`, until profiles arrive (D-047). The build screen gained a Cancel button, so the saves are in reach while a cold world builds; the frame loop now draws nothing before the first world, because the map drawn without one lost the WebGPU device on lavapipe (seen through the debug panel's Cancel on `main` too). Signed off 2026-11-27.
 
 ### WP-1.5 Generation timing baseline
 
@@ -79,15 +79,21 @@ The gaps carried from `docs/archive/extraction-notes.md` that touch the foundati
 
 **Done when:** the full suite passes on the development machine, or each remaining failure is a documented, deliberate exception.
 
+### WP-1.11 Terrain benchmark — decided, to build
+
+Decision D-082 (P-017): the terrain benchmark is built inside phase 1 as a measurement that changes no behavior, so every terrain package of phase 2 is judged against a baseline. Four camera paths on seed 1983 as keyframe files (walk through meadow and closed forest, summit with a 360° turn, gorge rim, a griffin's glide at 300 m and 30 m/s across a cube-face seam), run headless (`tools/render.preview.ts` machinery) and in Chromium (`tools/browser/`). Per path: frame time percentiles and frames over 33 ms, main-thread time by section, GPU time by pass where timestamp queries exist, draws, triangles, tiles drawn and built, streaming latency, memory, and the browser's adapter. Three headless image checks: coplanarity (z-fighting), cracks, popping. Results to `tools/out/bench-*.json`.
+
+**Done when:** the four paths run headless and in the browser, the image checks run on this repository's own renders, and the baseline table for the G14 (D-077) and for a headless run is in P-017 and in the performance section of `docs/visual-style.md`.
+
 ### WP-1.10 Phase exit
 
 `npm run check` green, CI green on `main`, every document in step with the code, the open decisions of phase 1 (D-048 to D-050) either decided or explicitly deferred with a phase named, and the sign-off recorded in the decision log.
 
 ## Phase 2: Walkable world — next
 
-A third-person character walks the globe with the day-night cycle, weather and long view distances; low-polygon vegetation, rocks and settlements. Carries the recasting of D-043 (the WP-1.7 inventory, over several packages since D-065), the controls of D-050, and the small-scale structure of P-016 (D-065 to D-075): railways out, four route classes, settlements at fantasy scale with organic plans, the zone tier, paths and trails, and the first dioramas. Depends on nothing open beyond D-050.
+A third-person character walks the globe with the day-night cycle, weather and long view distances; low-polygon vegetation, rocks and settlements. Carries the recasting of D-043 (the WP-1.7 inventory, over several packages since D-065), the controls of D-050, and the small-scale structure of P-016 (D-065 to D-075): railways out, four route classes, settlements at fantasy scale with organic plans, the zone tier, paths and trails, and the first dioramas; and the terrain level of detail of P-017 (D-076 to D-081): a build scheduler and fixes, GPU tile pages, CDLOD, levels 11–12 with GPU detail, micro-relief, GPU placement with trees in place of the near canopy shell, local variation, impostors, horizon culling and the memory governor. Depends on nothing open beyond D-050.
 
-The packages below come from P-016 and run in this order once phase 1 closes; the proposal holds the design and the figures they cite. The character, its camera and controls (D-050) and the rest of the recasting (lamps for streetlights, chimney, forge and kiln smoke for plumes) are broken into packages at phase 1's exit and slot in around them.
+The packages below come from P-016 and run in this order once phase 1 closes; the proposal holds the design and the figures they cite. The character, its camera and controls (D-050) and the rest of the recasting (lamps for streetlights, chimney, forge and kiln smoke for plumes) are broken into packages at phase 1's exit and slot in around them. P-017's nine terrain packages get their numbers then too: its renderer packages can run alongside the route and settlement work, and its local variation should come before WP-2.8, which places vignettes on that ground.
 
 ### WP-2.1 Railways out
 
