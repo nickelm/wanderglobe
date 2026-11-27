@@ -74,7 +74,7 @@ A **coarse pass** at 256 × 256 per face runs steps 1–9 on the CPU in the work
 | Not in the phases (main thread, hand-offs) | 21 s | — | — |
 | Wall time to a walkable world | **139.5 s** | — | — |
 
-The reference laptop is an AMD Ryzen AI 9 HX 370 (24 threads, 31 GiB) with an NVIDIA RTX 5070 Ti Laptop GPU on Windows 11. The alignment takes 73% of a cold build; railways are 70 of its 2,743 links and 16% of their length (12,400 of 76,400 km). The tool's alignment runs inline, synthesizing tiles in small batches through Dawn in Node, and stands for nothing but an upper bound; the tool's CPU stages run slower in Node than in the browser's worker. The 21 s outside the phases were not broken down when measured; the report now times them. The alignment pool takes at most 8 workers; `?alignWorkers=n` sets its size for a measurement.
+The reference laptop is an AMD Ryzen AI 9 HX 370 (24 threads, 31 GiB) with an NVIDIA RTX 5070 Ti Laptop GPU on Windows 11. The alignment takes 73% of a cold build; railways are 70 of its 2,743 links and 16% of their length (12,400 of 76,400 km). The tool's alignment runs inline, synthesizing tiles in small batches through Dawn in Node, and stands for nothing but an upper bound; the tool's CPU stages run slower in Node than in the browser's worker. The 21 s outside the phases were not broken down when measured; the report now times them. The alignment pool took at most 8 workers when measured and takes 16 since (decision log D-084); `?alignWorkers=n` sets its size for a measurement.
 
 ## The World Graph
 

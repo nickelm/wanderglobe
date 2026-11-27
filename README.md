@@ -37,7 +37,7 @@ The offline previews (world maps, headless renders, model sheets) are listed in 
 | Fly  | `W A S D` move, `R` `F` climb and descend, `Q` `E` turn, drag to look, `Shift` five times faster, wheel zooms; from 2 m to 5,000 km; `V` drops the figure, `M` map |
 | Map  | drag pans, wheel zooms, right-drag tilts, click picks a spot, `Esc` clears the pick                                                                                |
 
-URL parameters: `?seed=`, `?mode=map|walk|fly`, `?lat=&lon=` (degrees), `?tod=` (local hour), `?weather=clear|fair|overcast|drizzle|rain|storm|snow|blizzard|fog|duststorm|live`, `?dev` (the debug panel), `?alignWorkers=n` (the size of the road alignment pool, for measuring; at most 8 by default). Two more pages: `viewer.html` turns any model spec on a turntable, and `effects.html` is the effects sandbox.
+URL parameters: `?seed=`, `?mode=map|walk|fly`, `?lat=&lon=` (degrees), `?tod=` (local hour), `?weather=clear|fair|overcast|drizzle|rain|storm|snow|blizzard|fog|duststorm|live`, `?dev` (the debug panel), `?alignWorkers=n` (the size of the road alignment pool, for measuring; at most 16 by default). Two more pages: `viewer.html` turns any model spec on a turntable, and `effects.html` is the effects sandbox.
 
 ## Layout
 

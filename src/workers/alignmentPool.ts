@@ -13,6 +13,12 @@ interface Slot {
   busy: number;
 }
 
+/**
+ * The most workers a pool takes by default: one per hardware thread but the main thread's,
+ * up to this (D-084; 8 until 2026-11-27, which left 16 of a 24-thread laptop idle).
+ */
+export const ALIGN_POOL_MAX = 16;
+
 export class AlignmentPool {
   readonly size: number;
   private readonly slots: Slot[] = [];
@@ -27,7 +33,7 @@ export class AlignmentPool {
   constructor(
     readonly radius: number,
     readonly seed: WorldSeed,
-    size = Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 4) - 1)),
+    size = Math.max(1, Math.min(ALIGN_POOL_MAX, (navigator.hardwareConcurrency || 4) - 1)),
   ) {
     this.size = size;
     for (let i = 0; i < size; i++) {

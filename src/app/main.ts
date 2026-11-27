@@ -780,7 +780,7 @@ async function main(): Promise<void> {
         return null;
       }
       const tasks = linkTasks(gw.graph, params.radius);
-      // ?alignWorkers=n sets the pool's size, for measuring (WP-1.5); the default caps it at 8.
+      // ?alignWorkers=n sets the pool's size, for measuring (WP-1.5); the default caps it at 16.
       const wanted = Math.floor(Number(query.get('alignWorkers')));
       const pool =
         wanted >= 1
