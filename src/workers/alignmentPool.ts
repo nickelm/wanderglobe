@@ -15,9 +15,10 @@ interface Slot {
 
 /**
  * The most workers a pool takes by default: one per hardware thread but the main thread's,
- * up to this (D-084; 8 until 2026-11-27, which left 16 of a 24-thread laptop idle).
+ * up to this. More workers bought 3% on a 24-thread laptop: the GPU's tile synthesis, which
+ * they share, sets the pace (D-085).
  */
-export const ALIGN_POOL_MAX = 16;
+export const ALIGN_POOL_MAX = 8;
 
 export class AlignmentPool {
   readonly size: number;

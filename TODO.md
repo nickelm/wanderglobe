@@ -10,7 +10,7 @@ The live list. Detail lives in `docs/build-order.md` (packages) and `docs/decisi
 | WP-1.2  | Vocabulary and provenance         | done           | Commit `270b6cc` (scrub test extended and encoded, provenance notes rewritten); notes archived in WP-1.1.          |
 | WP-1.3  | Repository structure for the game | done           | `src/history/`, `src/game/`, layering rules and `tests/layering.test.ts`; D-083; signed off 2026-11-27.            |
 | WP-1.4  | Seeds, saving and loading         | done           | Save record and store beside the world cache; start screen lists, loads, deletes; `Ctrl S`; signed off 2026-11-27. |
-| WP-1.5  | Generation timing baseline        | in review      | Laptop: 139.5 s cold, alignment 73%; D-048 decided; pool cap 16 bought 3% (D-084, revert?).                        |
+| WP-1.5  | Generation timing baseline        | done           | Laptop: 139.5 s cold, alignment 73%; D-048, D-085 (pool stays at 8); signed off 2026-11-27.                        |
 | WP-1.6  | Planet size                       | decided, to do | D-042: radius 500 km, landforms keep their size; `PLANET_RADIUS`, the scale section, `GENERATOR_VERSION`.          |
 | WP-1.7  | Modern-era content inventory      | decided        | D-043: no modern-era content; every row removed or recast in phase 2 (inventory in the build order).               |
 | WP-1.8  | Zone vocabulary                   | done           | D-044: the world's zones are the game's zones; no renaming; into the graph in phase 4.                             |
@@ -22,14 +22,13 @@ The live list. Detail lives in `docs/build-order.md` (packages) and `docs/decisi
 
 Open entries in `docs/decision-log.md`, each with what the code does today and a recommendation.
 
-- [ ] **D-084 Alignment pool**: 16 or 22 workers gave 3% over 8; return the cap to 8 and look at the tile synthesis in WP-2.2 (recommended)?
 - [ ] **D-049 UI typeface and panels**: keep the monospaced or pixel face of the style guide for the game, or choose one for a fantasy RPG.
 - [ ] **D-050 Controls**: mouse-capture look (today) or click-drag look as in the reference games, before the character work of phase 2.
 - [ ] **P-002** the shape of the difficulty curve (cap 100 is set, D-052); **P-005** binding versus defeating an aspect.
 
 Decided on 2026-11-27: P-016, small-scale structure (D-065 to D-075), now WP-2.1 to WP-2.8 in the build order; P-017, terrain level of detail (D-076 to D-082), with its benchmark as WP-1.11 and nine terrain packages for phase 2.
 
-Decided on 2026-11-26: D-042 planet size, D-043 no modern-era content, D-044 zones, D-045 director nudges, D-046 history owns cultures and names, D-047 save model, D-051 a branch per package with `main` deploying itself, the proposal answers D-052 to D-064, and D-083 (a headless game; only the director is deterministic). On 2026-11-27: D-048 (no binding time budget yet) and D-084 (the alignment pool takes up to 16 workers).
+Decided on 2026-11-26: D-042 planet size, D-043 no modern-era content, D-044 zones, D-045 director nudges, D-046 history owns cultures and names, D-047 save model, D-051 a branch per package with `main` deploying itself, the proposal answers D-052 to D-064, and D-083 (a headless game; only the director is deterministic). On 2026-11-27: D-048 (no binding time budget yet) and D-085 (the alignment pool stays at 8 workers; the GPU's tile synthesis sets the pace).
 
 ## Known Gaps
 

@@ -36,13 +36,13 @@ The world cache in `src/world/worldStore.ts` keys worlds by parameter hash and `
 
 Built 2026-11-27: `SaveRecord` and `SaveStore` in `src/world/worldStore.ts`, a second object store in the same database (version 2), which clearing the world cache leaves alone; the start screen's list with Load and a two-click Delete, a name field and Save; `Ctrl S` while walking or flying; a save loads into the world on screen at once, or rebuilds its world from its exact parameters. One profile, `default`, until profiles arrive (D-047). The build screen gained a Cancel button, so the saves are in reach while a cold world builds; the frame loop now draws nothing before the first world, because the map drawn without one lost the WebGPU device on lavapipe (seen through the debug panel's Cancel on `main` too). Signed off 2026-11-27.
 
-### WP-1.5 Generation timing baseline — in review
+### WP-1.5 Generation timing baseline — done
 
 The pipeline records `StageTiming` per stage (`src/world/pipeline.ts`; kept in `GraphWorld.timings`, stored with the world) but nothing reports them. Show them on the build screen (`src/app/buildScreen.ts`) behind `?dev`, and write a tool under `tools/` that prints them for a seed on this machine. Record the numbers for the default grid in `docs/world-design.md` and propose the budget the history and director passes may add (design Section 4: the whole pipeline within a few minutes; D-048).
 
 **Done when:** the numbers are in the document with the machine named, and D-048 has a recommendation.
 
-Built 2026-11-27: `src/world/timingReport.ts` (phases, stages slowest first, nested laps dropped), the report after every build in the console and, behind `?dev`, on the build screen through the debug panel's _Build timings_; `tools/timings.preview.ts`. The reference laptop's numbers (Niklas, 2026-11-27) and the cloud container's are in `docs/world-design.md`: 139.5 s cold, 73% of it the alignment. The report now also times the main thread between the phases, and `?alignWorkers=n` sizes the alignment pool for measuring. D-048 is decided (no binding budget yet), and the pool takes up to 16 workers (D-084); Niklas measured 16 and 22 workers the same day: 3% faster, so the alignment is bound by the GPU's tile synthesis it shares, which the report now times apart.
+Built 2026-11-27: `src/world/timingReport.ts` (phases, stages slowest first, nested laps dropped), the report after every build in the console and, behind `?dev`, on the build screen through the debug panel's _Build timings_; `tools/timings.preview.ts`. The reference laptop's numbers (Niklas, 2026-11-27) and the cloud container's are in `docs/world-design.md`: 139.5 s cold, 73% of it the alignment. The report now also times the main thread between the phases, and `?alignWorkers=n` sizes the alignment pool for measuring. D-048 is decided (no binding budget yet),; Niklas measured 16 and 22 workers in the alignment pool the same day (D-084): 3% faster, so the alignment is bound by the GPU's tile synthesis it shares, which the report now times apart; the pool stays at 8 (D-085). Signed off 2026-11-27.
 
 ### WP-1.6 Planet size — decided, to implement
 
