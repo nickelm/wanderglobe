@@ -17,7 +17,7 @@
 import type { CubeGrid } from '../core/cubeGrid';
 import { Noise3 } from '../core/noise';
 import type { Rng } from '../core/rng';
-import { KM } from '../core/units';
+import { KM, landformScale } from '../core/units';
 import { Vec3d } from '../core/vec3d';
 import { BoundaryType } from './boundaries';
 import type { Boundaries } from './boundaries';
@@ -215,6 +215,8 @@ export function assignProvinces(
   r: Rng,
   characters?: CharacterMap,
 ): ProvinceMap {
+  // Edge noise set per unit sphere at R₀: scaled, it keeps its wavelength (D-086).
+  const ls = landformScale(radius);
   const T = PROVINCE_TUNING;
   const n = grid.cellCount;
   const ages = r.fork('ages');
@@ -325,7 +327,8 @@ export function assignProvinces(
         const c = grid.cellOfDirection(p);
         if (plate[c] === pl.id && continentalness[c]! > 0) sutureSrc[c] = 1;
         // Turn by up to about ±12° per step, from noise along the path.
-        const turn = 0.21 * noise.noise(p.x * 9 + dir * 3.1, p.y * 9, p.z * 9 + pl.id);
+        const turn =
+          0.21 * noise.noise(p.x * 9 * ls + dir * 3.1, p.y * 9 * ls, p.z * 9 * ls + pl.id);
         const side = new Vec3d().copy(p).cross(h);
         h.scale(Math.cos(turn)).addScaled(side, Math.sin(turn));
         const next = along(p, h, step / radius, new Vec3d()).normalize();
@@ -372,7 +375,7 @@ export function assignProvinces(
   for (let c = 0; c < n; c++) {
     grid.center(c, x);
     // Ragged province edges: ±25% of each width.
-    const wob = 1 + 0.25 * noise.fbm(x.x * 14, x.y * 14, x.z * 14, 3);
+    const wob = 1 + 0.25 * noise.fbm(x.x * 14 * ls, x.y * 14 * ls, x.z * 14 * ls, 3);
     const continental = continentalness[c]! > 0;
     const dist = (f: DistanceField) => f.angle[c]! * R;
     const fx = effectAt(characters, c);
@@ -394,13 +397,14 @@ export function assignProvinces(
       const bd = dist(backArc);
       // Regions reach out from their boundary, never a ring at a fixed distance band: a
       // curved boundary drew concentric scarps. Their outer edges wander widely.
-      const reach = 1 + 0.4 * noise.fbm(x.x * 6 + 17, x.y * 6, x.z * 6, 3);
+      const reach = 1 + 0.4 * noise.fbm(x.x * 6 * ls + 17, x.y * 6 * ls, x.z * 6 * ls, 3);
       if (pd < T.plateauBand[1] * reach) pv = Province.HighPlateau;
       // Sutures swell and pinch along their length.
       else if (
         dist(oldColl) < T.collisionWidth * wob ||
         dist(suture) <
-          T.sutureWidth * (0.6 + 0.6 * (0.5 + 0.5 * noise.noise(x.x * 22, x.y * 22, x.z * 22)))
+          T.sutureWidth *
+            (0.6 + 0.6 * (0.5 + 0.5 * noise.noise(x.x * 22 * ls, x.y * 22 * ls, x.z * 22 * ls)))
       )
         pv = Province.OldMountains;
       else if (
@@ -410,7 +414,7 @@ export function assignProvinces(
         pv = Province.BasinAndRange;
       else if (
         dist(active) >= T.shieldDistance * fx.shieldDistance * wob &&
-        noise.noise(x.x * 4, x.y * 4, x.z * 4) > -0.25
+        noise.noise(x.x * 4 * ls, x.y * 4 * ls, x.z * 4 * ls) > -0.25
       )
         pv = Province.Shield;
       else pv = Province.SedimentaryBasin;

@@ -4,7 +4,7 @@
  *   npx vitest run --config vitest.tools.config.ts tools/relief.preview.ts
  *   env: SEED (1983), LAT, LON (deg; default the main continent), EX exaggeration for the
  *        shading (10), GLOBAL_KM half-width of the global view (150), TILE_KM half-width of
- *        the tile view (20), LEVEL tile level (7), GRES global grid resolution (1024; 512 is
+ *        the tile view (20), LEVEL tile level (7), GRES global grid resolution (512; 256 is
  *        about four times faster for tuning)
  *        What-if gains, for proposals: GAIN multiplies the global grid's wavelengths below
  *        BAND_KM (30) about a Gaussian blur, DETAIL_GAIN the tiles' detail over the global
@@ -44,6 +44,8 @@ import { Vec3d } from '../src/core/vec3d';
 import { testGpu } from '../tests/gpu/device';
 import { previewWorld } from './previewWorld';
 import { encodePng } from './png';
+import { DEFAULT_GLOBAL_RESOLUTION } from '../src/world/params';
+import { COARSE_RESOLUTION } from '../src/world/coarsePass';
 
 const S = 768;
 
@@ -205,7 +207,12 @@ it('relief at a point', { timeout: 1_800_000 }, async () => {
   const seed = env.SEED ?? '1983';
   const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed });
   const params = { ...DEFAULT_PLANET_PARAMS, seed: built.seed };
-  const { world, global } = await previewWorld(gpu, params, 256, Number(env.GRES ?? 1024));
+  const { world, global } = await previewWorld(
+    gpu,
+    params,
+    COARSE_RESOLUTION,
+    Number(env.GRES ?? DEFAULT_GLOBAL_RESOLUTION),
+  );
   const R = params.radius;
   const relief = params.reliefScale;
   const ex = Number(env.EX ?? 10);

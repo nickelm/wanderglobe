@@ -4,7 +4,7 @@
  * between tiles left visible only if something is wrong.
  *
  *   npx vitest run --config vitest.tools.config.ts tools/tiles.preview.ts
- *   env: SEED (1983), GRES (1024), LEVEL (6), SPAN tiles per side (4)
+ *   env: SEED (1983), GRES (512), LEVEL (6), SPAN tiles per side (4)
  *
  * Output: tools/out/tiles-<seed>-L<level>.png (gitignored).
  */
@@ -23,16 +23,18 @@ import { generateWorld } from '../src/world/pipeline';
 import { RiverIndex } from '../src/world/riverIndex';
 import { testGpu } from '../tests/gpu/device';
 import { encodePng } from './png';
+import { DEFAULT_GLOBAL_RESOLUTION } from '../src/world/params';
+import { COARSE_RESOLUTION } from '../src/world/coarsePass';
 
 it('render tile mosaic', async () => {
   const gpu = await testGpu();
   if (!gpu) throw new Error('No GPU adapter (Dawn)');
   const seed = process.env.SEED ?? String(DEFAULT_PLANET_PARAMS.seed);
-  const gres = Number(process.env.GRES ?? 1024);
+  const gres = Number(process.env.GRES ?? DEFAULT_GLOBAL_RESOLUTION);
   const level = Number(process.env.LEVEL ?? 6);
   const span = Number(process.env.SPAN ?? 4);
   const params = { ...DEFAULT_PLANET_PARAMS, seed };
-  const world = generateWorld(params, { resolution: 256 });
+  const world = generateWorld(params, { resolution: COARSE_RESOLUTION });
   const g = await buildGlobalWorld(gpu, params, world, {
     n: gres,
     finish: async (input) => finishWorld(input),

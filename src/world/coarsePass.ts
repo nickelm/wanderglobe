@@ -18,7 +18,8 @@ import { buildWorldGraphWithContext } from './graph/builder';
 import type { GraphBuild } from './graph/builder';
 import type { WorldGraph } from './graph/graph';
 
-export const COARSE_RESOLUTION = 256;
+/** The coarse grid's cells per face edge: about 6 km cells on the default radius (D-086). */
+export const COARSE_RESOLUTION = 128;
 
 export interface CoarseWorld {
   world: World;

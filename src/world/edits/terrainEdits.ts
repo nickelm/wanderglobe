@@ -51,9 +51,9 @@ import type { PadEdit, PreparedPad } from './pad';
 export type EditFn = (dir: Readonly<Vec3d>, h: number) => number;
 
 /** Corridor segments are listed per tile of this level by their endpoints. */
-export const CORRIDOR_INDEX_LEVEL = 6;
+export const CORRIDOR_INDEX_LEVEL = 5;
 /**
- * Coarsest mesh level that draws corridors: level-6 vertices are about 380 m
+ * Coarsest mesh level that draws corridors: level-5 vertices are about 380 m
  * apart, wider than any formation. Coarser tiles and their morph targets
  * leave them out alike, so a tile and its own parent surface agree.
  */
@@ -61,7 +61,7 @@ export const CORRIDOR_MIN_LEVEL = CORRIDOR_INDEX_LEVEL;
 /** Longest corridor segment (m): longer ones are split, so a chord sags at most L² / 8R (3 cm). */
 export const CORRIDOR_MAX_SEGMENT = 500;
 /** Tile level whose lists serve point queries (`apply`, `cover`). */
-const POINT_LEVEL = 7;
+const POINT_LEVEL = 6;
 const POINT_CACHE = 512;
 
 export interface TerrainEditsOptions {

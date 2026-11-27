@@ -39,8 +39,8 @@ import { Vec3d } from '../../../core/vec3d';
 import { Channel } from '../../../world/weather/frame';
 import type { WeatherView } from '../../../world/weather/frame';
 
-/** Strike cells per edge of a cube face: about 8.2 km on a planet of 1,000 km radius. */
-export const STRIKE_CELLS = 192;
+/** Strike cells per edge of a cube face: about 8.2 km on the planet of 500 km radius. */
+export const STRIKE_CELLS = 96;
 /** Length of a time slot (game s): each cell has at most one strike in each. */
 export const STRIKE_SLOT: Seconds = 4;
 /** Cells within this distance of the camera are watched (m). */

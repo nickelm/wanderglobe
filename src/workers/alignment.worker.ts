@@ -1,6 +1,6 @@
 /**
  * Alignment worker: aligns one link of the network tier at a
- * time over the level-6 tile heights sent with it, and transfers the result.
+ * time over the level-5 tile heights sent with it, and transfers the result.
  */
 import type { WorldSeed } from '../core/rng';
 import { alignLink, groundField } from '../world/networks/link';

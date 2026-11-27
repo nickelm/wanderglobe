@@ -5,7 +5,7 @@
  * are judged without a browser.
  *
  *   npx vitest run --config vitest.tools.config.ts tools/render.preview.ts
- *   env: SEED (1983), TRES tectonic resolution (256), GRES global resolution (1024),
+ *   env: SEED (1983), TRES tectonic resolution (128), GRES global resolution (512),
  *        VIEWS comma list of view names (all; `checks` adds the Part I acceptance checks 1–5), W × H image size (1024 × 576),
  *        EX exaggeration (1, the world view's true scale), EDITS=0 leaves the terrain edits out (files get -unedited),
  *        FACETS=0 shades the terrain smoothly instead of in flat facets (files get -smooth),
@@ -146,6 +146,8 @@ import { habitabilityAt } from '../src/render/common/habitabilityTexture';
 import { earthElevation, LAPSE_RATE } from '../src/world/climate';
 import { findSpots, SPOT_KINDS } from './landscapeSpots';
 import type { LandscapeSpot } from './landscapeSpots';
+import { DEFAULT_GLOBAL_RESOLUTION } from '../src/world/params';
+import { COARSE_RESOLUTION } from '../src/world/coarsePass';
 
 export interface PreviewView {
   name: string;
@@ -1021,8 +1023,8 @@ it('renders preview views', async () => {
   const gpu = await testGpu();
   if (!gpu) throw new Error('No WebGPU adapter (Dawn) available');
   const seed = Number(env('SEED', '1983'));
-  const tres = Number(env('TRES', '256'));
-  const gres = Number(env('GRES', '1024'));
+  const tres = Number(env('TRES', String(COARSE_RESOLUTION)));
+  const gres = Number(env('GRES', String(DEFAULT_GLOBAL_RESOLUTION)));
   const width = Number(env('W', '1024'));
   const height = Number(env('H', '576'));
   const exaggeration = Number(env('EX', '1'));

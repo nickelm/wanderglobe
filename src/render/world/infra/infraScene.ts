@@ -71,7 +71,7 @@ function mainRoadBearings(graph: WorldGraph): Map<number, number> {
 export type SiteKind = 'town' | 'industry';
 
 /** Tile level of the road index (the trees' tiles). */
-export const ROAD_TILE_LEVEL = 10;
+export const ROAD_TILE_LEVEL = 9;
 
 /** A stretch of road for placing tree rows along it. */
 export interface RoadStretch {
@@ -163,7 +163,7 @@ export interface Clearing {
 }
 
 /** Clearings indexed by level-CLEARING_LEVEL tile, for tree placement. */
-export const CLEARING_LEVEL = 7;
+export const CLEARING_LEVEL = 6;
 
 export class InfraScene {
   readonly segments: RiverSegments;
@@ -441,7 +441,7 @@ export class InfraScene {
 
   /**
    * `isClear` for many directions near `center`: the clearings within `reach` m of it
-   * (plus their own width and `maxExtra`), gathered once. A level-7 tile
+   * (plus their own width and `maxExtra`), gathered once. A level-6 tile
    * holds every road segment for about 12 km, and the ground cover
    * asked `isClear` for each of a chunk's thousand cells: millions of segment tests per
    * chunk near a town or along roads, which stalled the frame.

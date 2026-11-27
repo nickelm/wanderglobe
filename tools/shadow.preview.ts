@@ -11,7 +11,7 @@
  *   alone, which reads none.
  *
  * Run: npx vitest run --disable-console-intercept --config vitest.tools.config.ts tools/shadow.preview.ts
- * Env: SEED (1983), GRES (1024), ROUNDS (5), SUN_EL (deg, default 6).
+ * Env: SEED (1983), GRES (512), ROUNDS (5), SUN_EL (deg, default 6).
  */
 import { it } from 'vitest';
 import { Vector3 } from 'three/webgpu';
@@ -36,6 +36,8 @@ import { RiverIndex } from '../src/world/riverIndex';
 import { testGpu } from '../tests/gpu/device';
 import { headlessRenderer } from '../tests/gpu/renderer';
 import { previewWorld } from './previewWorld';
+import { DEFAULT_GLOBAL_RESOLUTION } from '../src/world/params';
+import { COARSE_RESOLUTION } from '../src/world/coarsePass';
 
 const env = (k: string, d: string) => process.env[k] ?? d;
 
@@ -43,10 +45,10 @@ it('measures the shadow bake', async () => {
   const gpu = await testGpu();
   if (!gpu) throw new Error('No WebGPU adapter (Dawn) available');
   const seed = Number(env('SEED', '1983'));
-  const gres = Number(env('GRES', '1024'));
+  const gres = Number(env('GRES', String(DEFAULT_GLOBAL_RESOLUTION)));
   const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed });
   const params = { ...DEFAULT_PLANET_PARAMS, seed: built.seed };
-  const { global } = await previewWorld(gpu, params, 256, gres);
+  const { global } = await previewWorld(gpu, params, COARSE_RESOLUTION, gres);
   const n = global.n;
   const R = params.radius;
 

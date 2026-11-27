@@ -12,6 +12,7 @@
  * shields and basins that an ice age would have covered become glaciated
  * lowland on glacial till.
  */
+import { landformScale, PLANET_RADIUS } from '../core/units';
 import type { CubeGrid } from '../core/cubeGrid';
 import { Noise3 } from '../core/noise';
 import type { Rng } from '../core/rng';
@@ -106,8 +107,11 @@ export function assignLithology(
   temperature: Float32Array,
   r: Rng,
   characters?: CharacterMap,
+  radius = PLANET_RADIUS,
 ): Lithology {
   const L = LITHOLOGY_TUNING;
+  // Rock patches set per unit sphere at R₀: scaled, they keep their size (D-086).
+  const ls = landformScale(radius);
   const n = grid.cellCount;
   const broad = new Noise3(r.fork('broad'));
   const fine = new Noise3(r.fork('fine'));
@@ -115,8 +119,8 @@ export function assignLithology(
   const x = new Vec3d();
   for (let c = 0; c < n; c++) {
     grid.center(c, x);
-    const n1 = broad.fbm(x.x * 5, x.y * 5, x.z * 5, 3);
-    const n2 = fine.fbm(x.x * 17, x.y * 17, x.z * 17, 3);
+    const n1 = broad.fbm(x.x * 5 * ls, x.y * 5 * ls, x.z * 5 * ls, 3);
+    const n2 = fine.fbm(x.x * 17 * ls, x.y * 17 * ls, x.z * 17 * ls, 3);
     const land = height[c]! > 0;
     const fx = effectAt(characters, c);
     let rock: number;

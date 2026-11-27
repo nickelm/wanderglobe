@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   Character,
   CHARACTER_EFFECTS,
+  continentMinArea,
   DISTINCT_JSD,
   jsdBits,
   MAX_REDRAWS,
@@ -19,7 +20,8 @@ describe('continental character', () => {
     for (const w of worlds) {
       const list = w.info.continents!;
       expect(list.length).toBeGreaterThan(0);
-      const kinds = new Set(list.filter((k) => k.area >= 250_000e6).map((k) => k.character));
+      const min = continentMinArea(DEFAULT_PLANET_PARAMS.radius);
+      const kinds = new Set(list.filter((k) => k.area >= min).map((k) => k.character));
       if (kinds.size > 1) varied++;
       expect(w.info.characterRedraws).toBeLessThanOrEqual(MAX_REDRAWS);
     }

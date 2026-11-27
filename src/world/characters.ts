@@ -16,7 +16,7 @@
  */
 import type { CubeGrid } from '../core/cubeGrid';
 import type { Rng } from '../core/rng';
-import { DEG } from '../core/units';
+import { DEG, landformScale, PLANET_RADIUS } from '../core/units';
 import { BoundaryType } from './boundaries';
 import type { Boundaries } from './boundaries';
 
@@ -44,8 +44,16 @@ export const CHARACTER_NAMES: readonly string[] = [
 /** Divergence (bits) under which the two largest continents count as too similar. */
 export const DISTINCT_JSD = 0.25;
 export const MAX_REDRAWS = 2;
-/** Continents smaller than this (m²) take no character of their own (mixed). */
+/**
+ * Continents smaller than this (m²) at R₀ take no character of their own (mixed). Landmasses
+ * shrink with the planet (D-042), so the threshold follows its area: `continentMinArea`.
+ */
 export const CONTINENT_MIN_AREA = 250_000e6;
+
+/** CONTINENT_MIN_AREA on a planet of `radius`: a quarter of it on the 500 km planet. */
+export function continentMinArea(radius: number): number {
+  return CONTINENT_MIN_AREA * landformScale(radius) ** 2;
+}
 
 /** How each character biases the stages it touches. Factors of 1 and offsets of 0 change nothing. */
 export interface CharacterEffect {
@@ -172,12 +180,13 @@ function drawFrom(w: readonly number[], r: Rng): Character {
 
 /**
  * One character per continent, in continent order, from `r` (one draw each);
- * continents under CONTINENT_MIN_AREA are mixed.
+ * continents under `continentMinArea(radius)` are mixed.
  */
-export function drawCharacters(cont: Continents, r: Rng): Character[] {
+export function drawCharacters(cont: Continents, r: Rng, radius = PLANET_RADIUS): Character[] {
+  const min = continentMinArea(radius);
   return cont.area.map((a, k) => {
     const c = drawFrom(weights(cont, k), r);
-    return a >= CONTINENT_MIN_AREA ? c : Character.Mixed;
+    return a >= min ? c : Character.Mixed;
   });
 }
 

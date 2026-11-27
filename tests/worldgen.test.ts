@@ -104,7 +104,8 @@ describe('generateWorld', () => {
   it('is unsteered: geography varies between seeds', () => {
     const seeds = [1, 2, 3, 4, 5, 6, 7, 8];
     const worlds = seeds.map((seed) => gen({ seed }));
-    const largest = worlds.map((w) => w.info.largestLandmassArea / (4 * Math.PI * 1e12));
+    const R = DEFAULT_PLANET_PARAMS.radius;
+    const largest = worlds.map((w) => w.info.largestLandmassArea / (4 * Math.PI * R * R));
     const lats = worlds.map((w) => Math.asin(w.info.mainContinent[1]));
     // The largest landmass ranges from a fragment to most of the land.
     expect(Math.max(...largest) - Math.min(...largest)).toBeGreaterThan(0.05);

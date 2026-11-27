@@ -8,7 +8,7 @@
  *
  *   npx vitest run --config vitest.tools.config.ts tools/networks.preview.ts
  *
- * Env: SEED (1983), GRES (1024), ROADS (12), RAILS (4), PIECE_KM (12),
+ * Env: SEED (1983), GRES (512), ROADS (12), RAILS (4), PIECE_KM (12),
  * SOURCES (global,tiles).
  */
 import { it } from 'vitest';
@@ -36,6 +36,8 @@ import { RoadClass } from '../src/world/graph/graph';
 import type { RoadNetwork } from '../src/world/graph/graph';
 import { testGpu } from '../tests/gpu/device';
 import { previewWorld } from './previewWorld';
+import { DEFAULT_GLOBAL_RESOLUTION } from '../src/world/params';
+import { COARSE_RESOLUTION } from '../src/world/coarsePass';
 
 const env = process.env;
 const LEVEL = 6;
@@ -104,7 +106,12 @@ it('aligns pieces of a world network over two height sources', async () => {
   const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed: env.SEED ?? '1983' });
   const params = { ...DEFAULT_PLANET_PARAMS, seed: built.seed };
   const R = params.radius;
-  const { global } = await previewWorld(gpu, params, 256, Number(env.GRES ?? 1024));
+  const { global } = await previewWorld(
+    gpu,
+    params,
+    COARSE_RESOLUTION,
+    Number(env.GRES ?? DEFAULT_GLOBAL_RESOLUTION),
+  );
   const pieceM = Number(env.PIECE_KM ?? 12) * 1000;
   const g = built.graph;
   const globalH = cubeMapSampler(global.height, global.n);

@@ -137,7 +137,7 @@ describe('tile keys', () => {
   });
 
   it('matches the design texel sizes', () => {
-    expect(texelSizeAtLevel(4, PLANET_RADIUS)).toBeCloseTo(383.5, 0);
-    expect(texelSizeAtLevel(7, PLANET_RADIUS)).toBeCloseTo(47.9, 0);
+    expect(texelSizeAtLevel(3, PLANET_RADIUS)).toBeCloseTo(383.5, 0);
+    expect(texelSizeAtLevel(6, PLANET_RADIUS)).toBeCloseTo(47.9, 0);
   });
 });

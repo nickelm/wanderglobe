@@ -126,7 +126,7 @@ export function displacedPosition(
 export interface MeshSources {
   /** Data of the tile itself (levels ≤ MAX_BAKED_LEVEL) or of its ancestor at MAX_BAKED_LEVEL. */
   data: TileData;
-  /** Data of the parent tile, for levels 1..MAX_BAKED_LEVEL (the morph target). */
+  /** Data of the parent tile, for levels 0..MAX_BAKED_LEVEL (the morph target). */
   parentData: TileData | null;
 }
 

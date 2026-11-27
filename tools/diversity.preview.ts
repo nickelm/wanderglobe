@@ -8,7 +8,7 @@
  * GLOBAL=1 also builds each seed's eroded world on the GPU (Dawn; about ten
  * minutes per world on lavapipe, cached on disk by tools/previewWorld.ts) for
  * peak heights and the eroded biomes; GLOBAL_SEEDS limits that to a list;
- * GRES (default 1024); OUT (default tools/out/diversity.md).
+ * GRES (default 512); OUT (default tools/out/diversity.md).
  *
  * Each seed runs as the app does.
  * Measured per seed (coarse pass, 256² per face, and the eroded global grid
@@ -48,6 +48,8 @@ import { isLayered } from '../src/world/lithology';
 import { TILE_SYNTH_TUNING } from '../src/world/gpu/tileSynth';
 import { labelLandmasses } from '../src/world/landmasses';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
+import { DEFAULT_GLOBAL_RESOLUTION } from '../src/world/params';
+import { COARSE_RESOLUTION } from '../src/world/coarsePass';
 
 /**
  * Window radius for the entropy (m): the proposal's 100 km windows, scaled to
@@ -370,7 +372,7 @@ function biomeTable(rows: { seed: string; m: GridMetrics }[]): string[] {
 it('measures world diversity', async () => {
   const seeds = seedList();
   const params0 = DEFAULT_PLANET_PARAMS;
-  const coarseGrid = new CubeGrid(256);
+  const coarseGrid = new CubeGrid(COARSE_RESOLUTION);
   const coarse: { seed: string; m: GridMetrics }[] = [];
   const stageMs = new Map<string, number[]>();
   const generated: { seed: string; actual: string }[] = [];
@@ -460,7 +462,7 @@ it('measures world diversity', async () => {
     const { previewWorld } = await import('./previewWorld');
     const gpu = await testGpu();
     if (!gpu) throw new Error('No WebGPU adapter (Dawn) available');
-    const gres = Number(process.env.GRES ?? 1024);
+    const gres = Number(process.env.GRES ?? DEFAULT_GLOBAL_RESOLUTION);
     const gseeds = process.env.GLOBAL_SEEDS?.split(',').map((x) => x.trim()) ?? seeds;
     const globalGrid = new CubeGrid(gres);
     const eroded: { seed: string; m: GridMetrics }[] = [];
@@ -472,7 +474,7 @@ it('measures world diversity', async () => {
         String(buildWorld({ ...params0, seed: s }).seed);
       const params = { ...params0, seed: actual };
       const t0 = performance.now();
-      const { global } = await previewWorld(gpu, params, 256, gres);
+      const { global } = await previewWorld(gpu, params, COARSE_RESOLUTION, gres);
       const ms = performance.now() - t0;
       if (global.timings?.length)
         globalMs.push(

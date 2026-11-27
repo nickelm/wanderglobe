@@ -2,7 +2,7 @@
  * Instanced trees near the camera: the tree kit (decision
  * 147) standing on and in front of the canopy shell.
  *
- * - **Placement** per quarter of a level-10 tile (about 770 m), within `edgeRange` of the
+ * - **Placement** per quarter of a level-9 tile (about 770 m), within `edgeRange` of the
  *   camera and below `maxAltitude`, deterministic from
  *   `rng(seed, "trees").fork(tileKey)`:
  *   - closed forest (density over the canopy threshold) on a jittered lattice
@@ -124,7 +124,7 @@ type F = Node<'float'>;
 type V3 = Node<'vec3'>;
 
 /** Level of the tiles trees are placed per (about 1.5 km on the planet)... */
-export const TREE_TILE_LEVEL = 10;
+export const TREE_TILE_LEVEL = 9;
 /** ...in TREE_SPLIT² parts each (about 770 m), so a part places within a frame's budget. */
 export const TREE_SPLIT = 2;
 /** Crown lattice in closed forest (m): crowns are about 8–11 m wide, so they touch. */
@@ -164,7 +164,7 @@ const TREELESS = new Set<number>([
 const SEED_LANDMARK = 0x59c3a8;
 export const SEED_ROW = 0x4ac215;
 /** Level whose mesh surface the trees stand on. */
-const GROUND_LEVEL = 10;
+const GROUND_LEVEL = 9;
 /** How far around a tree its neighborhood must be closed forest for a crown-only tree (m). */
 const INTERIOR_REACH = 11;
 
@@ -230,11 +230,11 @@ export interface TreeContext {
   clear?: (d: Readonly<Vec3d>, extra?: number) => boolean;
   /** The world graph's habitability 0..1 at a direction: hedges grow on farmland. */
   habitability?: (d: Readonly<Vec3d>) => number;
-  /** Road stretches through a level-10 tile (by key string): rows of trees. */
+  /** Road stretches through a level-9 tile (by key string): rows of trees. */
   roads?: (tile: string) => readonly RoadStretch[];
   /** A fixed share of hedged field boundaries in place of the climate's (previews, the GUI). */
   hedgeShare?: number;
-  /** River stretches near a level-10 tile: woods along their banks. */
+  /** River stretches near a level-9 tile: woods along their banks. */
   rivers?: (tile: TileKey) => readonly RiverStretch[];
 }
 
@@ -268,7 +268,7 @@ function forestAt(data: TileData, fx: number, fy: number): number {
   );
 }
 
-/** The level-7 data tile that holds `t`'s samples. */
+/** The level-6 data tile that holds `t`'s samples. */
 export function treeDataTile(t: TileKey): TileKey {
   const s = t.level - MAX_BAKED_LEVEL;
   return tileKey(t.face, MAX_BAKED_LEVEL, t.x >> s, t.y >> s);
@@ -285,7 +285,7 @@ function modelHeight(kind: TreeKind): number {
   return h;
 }
 
-/** Places the trees of part `part` of level-10 tile `t`, deterministically. Pure: no GPU. */
+/** Places the trees of part `part` of level-9 tile `t`, deterministically. Pure: no GPU. */
 export function placeTrees(
   t: TileKey,
   data: TileData,
@@ -750,7 +750,7 @@ export function* treePlacer(
   }
 
   // A landmark: in some parts of open land one large lone tree, the same
-  // every time, that a traveller can steer by. The part is a level-11 cell.
+  // every time, that a traveller can steer by. The part is a level-10 cell.
   {
     const lh = cellHash(
       t.face,
@@ -790,7 +790,7 @@ function smooth(e0: number, e1: number, x: number): number {
   return k * k * (3 - 2 * k);
 }
 
-/** The river segments that may reach a level-10 tile, as stretches. */
+/** The river segments that may reach a level-9 tile, as stretches. */
 export function riverStretches(rivers: RiverIndex, k: TileKey, radius: number): RiverStretch[] {
   const seg = rivers.segments.data;
   const f = rivers.segments.fields ?? RIVER_SEGMENT_FIELDS;

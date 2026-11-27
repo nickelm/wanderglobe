@@ -10,15 +10,15 @@
  *   `visibility(p)`, which `PlanetLighting.sunlightAt` multiplies in.
  * - The lattice. Each grid is a window of SHADOW_SIZE² points of the terrain
  *   tiles' sample lattice (core/tiles.ts) on the cube face under the camera,
- *   continued past the face's edges by the same warp: levels 6, 4 and 2, so
+ *   continued past the face's edges by the same warp: levels 5, 3 and 1, so
  *   about 96 m, 380 m and 1.5 km between points and 49, 196 and 785 km across
- *   at R = 1,000 km. Lattice points are fixed on the planet and a window moves
+ *   at R = 500 km. Lattice points are fixed on the planet and a window moves
  *   in steps of SHADOW_SNAP points, so a shadow does not swim when the window
  *   re-centers.
  * - Heights. The two finer grids take the terrain tiles' own heights from the
  *   tile cache (the surface the player sees: in high mountains the global
  *   grid is hundreds of meters off it), read on the CPU a few rows per frame.
- *   They ask the terrain for the tiles under their windows, levels 7 and 5,
+ *   They ask the terrain for the tiles under their windows, levels 6 and 4,
  *   at a priority below anything the view needs. Where a tile has not loaded
  *   yet, and for the coarse grid, heights come from the world's global height
  *   grid in a cube-face atlas.
@@ -116,7 +116,7 @@ type V4 = Node<'vec4'>;
 /** Texels per grid edge. */
 export const SHADOW_SIZE = 512;
 /** The tile level whose sample lattice each grid uses, finest first. */
-export const SHADOW_TILE_LEVELS = [6, 4, 2] as const;
+export const SHADOW_TILE_LEVELS = [5, 3, 1] as const;
 /** A window's origin moves in steps of this many texels. */
 export const SHADOW_SNAP = 32;
 /** Doubling passes per grid: the reach is 2^SHADOW_STEPS steps. */

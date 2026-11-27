@@ -17,7 +17,7 @@
  */
 import { Noise3 } from '../../core/noise';
 import { rng } from '../../core/rng';
-import { PLANET_RADIUS } from '../../core/units';
+import { landformScale, PLANET_RADIUS } from '../../core/units';
 import type { WorldSeed } from '../../core/rng';
 import type { GlobalGrid } from './globalGrid';
 import { LINEAR_ID_WGSL } from './gpuContext';
@@ -26,7 +26,10 @@ import { NOISE_WGSL, PERMUTATION_SIZE, packPermutations } from './noiseWgsl';
 
 /** Tuning knobs, in reference meters and unit-sphere frequencies (1 = one cycle per radian). */
 export const DETAIL_TUNING = {
-  /** Domain warp displacement at full strength (radians; 0.008 ≈ 8 km at R = 1,000 km). */
+  /**
+   * Domain warp displacement at full strength (radians at R₀; 0.008 ≈ 8 km). Like the
+   * frequencies here, set at R₀ and scaled by `landformScale` (D-086).
+   */
   warpAmplitude: 0.008,
   /** Warp everywhere, as a fraction of the full strength. */
   warpBaseline: 0.2,
@@ -104,18 +107,29 @@ export function runDetailStage(
   seed: WorldSeed,
   reliefScale: number,
   tuning = DETAIL_TUNING,
+  radius = PLANET_RADIUS,
 ): void {
   const gpu = grid.gpu;
   const r = rng(seed, 'detail');
   const warp = new Noise3(r.fork('warp'));
   const ridged = new Noise3(r.fork('ridged'));
   const gentle = new Noise3(r.fork('gentle'));
-  const ridgedOctaves = octavesFor(tuning.ridgedFrequency, grid.n);
-  const gentleOctaves = octavesFor(tuning.gentleFrequency, grid.n);
-  const mean = ridgedMean(ridged, tuning.ridgedFrequency, ridgedOctaves);
+  // The tuning's unit-sphere frequencies and angles were set at R₀: scaled, they keep their
+  // wavelengths in meters on any radius (D-086).
+  const k = landformScale(radius);
+  const t = {
+    ...tuning,
+    warpFrequency: tuning.warpFrequency * k,
+    ridgedFrequency: tuning.ridgedFrequency * k,
+    gentleFrequency: tuning.gentleFrequency * k,
+    faultStrikeFrequency: tuning.faultStrikeFrequency * k,
+    warpAmplitude: tuning.warpAmplitude / k,
+  };
+  const ridgedOctaves = octavesFor(t.ridgedFrequency, grid.n);
+  const gentleOctaves = octavesFor(t.gentleFrequency, grid.n);
+  const mean = ridgedMean(ridged, t.ridgedFrequency, ridgedOctaves);
   const T = tectonic.n;
-  const t = tuning;
-  const radiusOverSpacing = PLANET_RADIUS / t.faultSpacing;
+  const radiusOverSpacing = radius / t.faultSpacing;
 
   const code = /* wgsl */ `${grid.wgsl}${gridWgsl(T, 't_')}${LINEAR_ID_WGSL}
 @group(0) @binding(0) var<storage, read> perm: array<u32>;
@@ -179,7 +193,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u, @builtin(num_workgroups) nwg:
     // Extension direction: the regional axis made tangent here.
     let e = normalize(a - d * dot(a, d));
     let along = normalize(cross(d, e));
-    let u = dot(dw, e) * ${f(radiusOverSpacing)} + 0.35 * fbm3(dw * 90.0, P_WARP, 3, 2.0, 0.5);
+    let u = dot(dw, e) * ${f(radiusOverSpacing)} + 0.35 * fbm3(dw * ${f(90 * k)}, P_WARP, 3, 2.0, 0.5);
     let saw = fract(u);
     let block = smoothstep(0.08, 0.72, saw) * (1.0 - smoothstep(0.8, 0.9, saw));
     // Ranges break into segments along strike.

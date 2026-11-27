@@ -3,9 +3,9 @@
  *
  * - **Data.** The world's smoothed river segments in two segment tables
  *   (common/water/riverTables.ts): major rivers, at least `MAJOR_MIN_WIDTH` wide,
- *   merged into chords of about 25 km on level-1 tiles, for the coarse tiles of
- *   levels 1–3; and regional rivers, at least `REGIONAL_MIN_WIDTH` wide, in chords of
- *   about 3 km on level-4 tiles, for levels 4–6.
+ *   merged into chords of about 25 km on level-0 tiles, for the coarse tiles of
+ *   levels 0–2; and regional rivers, at least `REGIONAL_MIN_WIDTH` wide, in chords of
+ *   about 3 km on level-3 tiles, for levels 3–5.
  * - **Narrow rivers** are lines in Part II's river blue, `riverLinePx` wide: 1 px at
  *   25 m, a pixel wider per two doublings of width (discharge, since width is
  *   4·√Q), at most 3.5 px. Minor rivers stay visible at a pixel at any zoom.

@@ -225,8 +225,8 @@ export const TILE_SYNTH_TUNING = {
   skerrySeaDepth: 50,
 };
 
-/** Deepest level with baked tiles (about 48 m samples at R = 1,000 km). */
-export const MAX_BAKED_LEVEL = 7;
+/** Deepest level with baked tiles (about 48 m samples at R = 500 km). */
+export const MAX_BAKED_LEVEL = 6;
 
 /** Lake level of a sample with no lake nearby. */
 export const NO_LAKE = -1e30;

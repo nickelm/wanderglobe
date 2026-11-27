@@ -10,7 +10,7 @@
  * in Chromium on lavapipe (launch.mjs) and never ends on SwiftShader; here it runs on
  * Node's Dawn, once, and is cached on disk as for every other tool (previewWorld.ts).
  *
- * Env: SEED (1983), GRES (global grid, 1024: the app's default; a URL with another `gres`
+ * Env: SEED (1983), GRES (global grid, 512: the app's default; a URL with another `gres`
  * finds no cached world), OUT (directory, default tools/out/browser). Writes
  * world-<seed>.json (the record without its arrays) and world-<seed>.bin (the arrays).
  *
@@ -29,6 +29,7 @@ import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { GENERATOR_VERSION, worldKey } from '../src/world/worldStore';
 import type { StoredWorld } from '../src/world/worldStore';
 import { previewWorld } from './previewWorld';
+import { DEFAULT_GLOBAL_RESOLUTION } from '../src/world/params';
 
 /** A value as JSON; typed arrays go to `chunks` and leave a reference. */
 function flatten(value: unknown, chunks: Uint8Array[], size: { bytes: number }): unknown {
@@ -58,7 +59,7 @@ it('writes a world for the browser', async () => {
   const gpu = await testGpu();
   if (!gpu) throw new Error('No WebGPU adapter (Dawn) available');
   const seed = process.env.SEED ?? '1983';
-  const gres = Number(process.env.GRES ?? 1024);
+  const gres = Number(process.env.GRES ?? DEFAULT_GLOBAL_RESOLUTION);
   const out = process.env.OUT ?? join(import.meta.dirname, 'out', 'browser');
   // As the app's worldgen worker does: the coarse pass with retries, at 256 cells per edge.
   const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed });

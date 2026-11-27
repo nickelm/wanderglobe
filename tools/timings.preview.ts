@@ -6,7 +6,7 @@
  *
  *   npx vitest run --config vitest.tools.config.ts tools/timings.preview.ts
  *
- * Env: SEED (1983), TECT (256, the coarse grid), GRES (1024, the global grid: the app's
+ * Env: SEED (1983), TECT (128, the coarse grid), GRES (512, the global grid: the app's
  * default), ALIGN=1 (also align the roads: inline on one core, where the app runs a pool of
  * workers, so its time is an upper bound), RUNS (1; with more, each stage's median).
  *
@@ -39,6 +39,8 @@ import {
 import type { TimingPhase } from '../src/world/timingReport';
 import { buildWorld } from '../src/world/worldBuild';
 import { testGpu } from '../tests/gpu/device';
+import { DEFAULT_GLOBAL_RESOLUTION } from '../src/world/params';
+import { COARSE_RESOLUTION } from '../src/world/coarsePass';
 
 const env = process.env;
 
@@ -153,8 +155,8 @@ it('times the generation of a world', async () => {
   const gpu = await testGpu();
   if (!gpu) throw new Error('No WebGPU adapter (Dawn) available');
   const seed = env.SEED ?? '1983';
-  const tectonicN = Number(env.TECT ?? 256);
-  const globalN = Number(env.GRES ?? 1024);
+  const tectonicN = Number(env.TECT ?? COARSE_RESOLUTION);
+  const globalN = Number(env.GRES ?? DEFAULT_GLOBAL_RESOLUTION);
   const runs = Math.max(1, Number(env.RUNS ?? 1));
   const align = env.ALIGN === '1';
   const results: TimingPhase[][] = [];

@@ -21,7 +21,7 @@
 import type { CubeGrid } from '../core/cubeGrid';
 import { Noise3 } from '../core/noise';
 import type { Rng } from '../core/rng';
-import { DEG, KM } from '../core/units';
+import { DEG, KM, landformScale } from '../core/units';
 import { Vec3d } from '../core/vec3d';
 import { smoothstep } from './fields';
 
@@ -68,7 +68,8 @@ export function computeClimateModifiers(
   const maxSteps = Math.ceil(T.mediterraneanReach / T.searchStep);
   for (let c = 0; c < n; c++) {
     grid.center(c, x);
-    const f = T.ecotoneFrequency;
+    // Set per unit sphere at R₀: scaled, ecotones keep their size (D-086).
+    const f = T.ecotoneFrequency * landformScale(radius);
     ecotone[c] = Math.max(-1, Math.min(1, 1.6 * eco.fbm(x.x * f, x.y * f, x.z * f, 3)));
     if (height[c]! <= 0) continue;
     const lat = Math.asin(Math.max(-1, Math.min(1, x.y))) / DEG;

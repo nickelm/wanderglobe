@@ -427,7 +427,10 @@ describe('Precipitation', () => {
     const dark = particleLight(night.lighting, 1);
     expect(dark.sun).toEqual([0, 0, 0]);
     expect(dark.ambient[1]).toBeGreaterThan(0);
-    expect(dark.ambient[1]).toBeLessThan(0.25 * overcast.ambient[1]!);
+    // Earth's 100 km of air on the 500 km planet: the sunlit air past the terminator shows
+    // from much further around it, so even 40° below the horizon the drops keep about a third
+    // of an overcast day's light (a fifth of that at R = 1,000 km). Open: D-087.
+    expect(dark.ambient[1]).toBeLessThan(0.4 * overcast.ambient[1]!);
     // A flash nearby lights them far above the night's level.
     night.lighting.flashLight.value.set(2.5, 2.7, 3.2);
     night.lighting.flashPosition.value.set(eye.x, eye.y, eye.z);

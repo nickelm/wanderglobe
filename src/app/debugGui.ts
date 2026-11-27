@@ -38,7 +38,7 @@ export interface ViewGuiParams {
   sse: number;
   /** Tile memory budget (MiB). */
   tileMemory: number;
-  /** Prefetch the bubble's level-7 tiles and the look-ahead. */
+  /** Prefetch the bubble's level-6 tiles and the look-ahead. */
   prefetch: boolean;
   /** Instanced trees near the camera. */
   trees: boolean;
@@ -237,10 +237,10 @@ export interface DebugGuiCallbacks {
   modeChanged(mode: AppMode): void;
 }
 
-export const RESOLUTIONS = [64, 128, 256, 512] as const;
-/** Global grid sizes; 1024 is the default. */
-export const GLOBAL_RESOLUTIONS = [512, 1024, 2048] as const;
-export const DEFAULT_GLOBAL_RESOLUTION = 1024;
+export const RESOLUTIONS = [32, 64, 128, 256] as const;
+/** Global grid sizes; DEFAULT_GLOBAL_RESOLUTION (src/world/params.ts) is the default. */
+export const GLOBAL_RESOLUTIONS = [256, 512, 1024] as const;
+export { DEFAULT_GLOBAL_RESOLUTION } from '../world/params';
 /** The clock rates the Time folder offers (world seconds per real second). */
 export const TIME_RATES = [0, 1, 4, 16, 64, 256] as const;
 

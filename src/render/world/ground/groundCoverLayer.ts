@@ -2,10 +2,10 @@
  * Ground cover near a low camera: the kit of
  *  placed by `worldgen/groundCover.ts`, in a ring around the eye.
  *
- * - **Chunks.** A level-10 tile is cut into COVER_SPLIT² chunks of 32 samples
+ * - **Chunks.** A level-9 tile is cut into COVER_SPLIT² chunks of 32 samples
  *   (about 190 m). A chunk's cells are placed once, on the CPU, when the
  *   chunk comes within reach, and kept while it stays near.
- * - **On the drawn triangle.** Each item sits on the plane of the level-10
+ * - **On the drawn triangle.** Each item sits on the plane of the level-9
  *   mesh triangle under it, interpolated from the mesh's own vertex heights on
  *   its own diagonal (tileMesh.ts), so a 0.4 m tuft neither floats over a facet
  *   nor sinks into it. The item stores that point as a base and a
@@ -102,8 +102,8 @@ type V3 = Node<'vec3'>;
 /** How far (mesh quads, about 24 m each) a cell looks for a cliff above it. */
 const TALUS_REACH = 2;
 
-/** Chunks: the level-10 tiles, cut COVER_SPLIT ways along each axis. */
-export const COVER_TILE_LEVEL = 10;
+/** Chunks: the level-9 tiles, cut COVER_SPLIT ways along each axis. */
+export const COVER_TILE_LEVEL = 9;
 export const COVER_SPLIT = 8;
 /** Floats per item: base (3), displacement per exaggeration (3), up (3), scale, angle, mean T, half-range, color (3). */
 export const COVER_FLOATS = 16;
@@ -180,7 +180,7 @@ export interface CoverContext {
   ) => (d: Readonly<Vec3d>, extra?: number) => boolean;
   /** Habitability 0..1: fields on settled, farmable, flat land. */
   habitability?: (d: Readonly<Vec3d>) => number;
-  /** River stretches near a level-10 tile. */
+  /** River stretches near a level-9 tile. */
   rivers?: (tile: TileKey) => readonly RiverStretch[];
   /** The world's canopy seed, for the fields' boundaries (verges). */
   fieldSeed?: number;
@@ -202,7 +202,7 @@ function smooth(e0: number, e1: number, x: number): number {
 }
 
 /**
- * Places chunk (part.i, part.j) of level-10 tile `t`. Pure: no GPU. `seed` is
+ * Places chunk (part.i, part.j) of level-9 tile `t`. Pure: no GPU. `seed` is
  * the world's `coverSeed`.
  */
 export function placeCoverChunk(
@@ -344,7 +344,7 @@ export function* coverPlacer(
     return best;
   };
 
-  // The clearings near the chunk, gathered once: a level-7 tile's list holds every road and
+  // The clearings near the chunk, gathered once: a level-6 tile's list holds every road and
   // road segment for about 12 km.
   const half = (span * sampleM) / Math.SQRT2 + 2 * sampleM;
   const clear = ctx.clearNear ? ctx.clearNear(origin.clone().normalize(), half) : ctx.clear;

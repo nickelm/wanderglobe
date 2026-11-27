@@ -4,7 +4,7 @@
  * and writes PNGs, so terrain can be inspected without a browser.
  *
  *   npx vitest run --config vitest.tools.config.ts tools/terrain.preview.ts
- *   env: SEED (1983), TRES tectonic resolution (256), GRES global resolution (1024),
+ *   env: SEED (1983), TRES tectonic resolution (128), GRES global resolution (512),
  *        VIEWS comma list of global,region (both), REGION_KM half-width (400)
  *
  * Output: tools/out/terrain-<seed>-<gres>-<view>.png (gitignored).
@@ -24,6 +24,8 @@ import { BIOME_COLORS } from '../src/render/common/palette';
 import { finishWorld } from '../src/world/finishWorld';
 import { buildGlobalWorld } from '../src/world/globalPipeline';
 import { encodePng } from './png';
+import { DEFAULT_GLOBAL_RESOLUTION } from '../src/world/params';
+import { COARSE_RESOLUTION } from '../src/world/coarsePass';
 
 export interface TerrainView {
   n: number;
@@ -194,8 +196,8 @@ it('render terrain previews', async () => {
   const gpu = await testGpu();
   if (!gpu) throw new Error('No GPU adapter (Dawn)');
   const seed = process.env.SEED ?? String(DEFAULT_PLANET_PARAMS.seed);
-  const tres = Number(process.env.TRES ?? 256);
-  const gres = Number(process.env.GRES ?? 1024);
+  const tres = Number(process.env.TRES ?? COARSE_RESOLUTION);
+  const gres = Number(process.env.GRES ?? DEFAULT_GLOBAL_RESOLUTION);
   const views = (process.env.VIEWS ?? 'global,region').split(',');
   const regionKm = Number(process.env.REGION_KM ?? 400);
   const params = { ...DEFAULT_PLANET_PARAMS, seed };

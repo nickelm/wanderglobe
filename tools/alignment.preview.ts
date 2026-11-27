@@ -6,7 +6,7 @@
  *
  *   npx vitest run --config vitest.tools.config.ts tools/alignment.preview.ts
  *
- * Env: SEED (1983), GRES (1024), LIMIT (tasks, default all), FROM (first task),
+ * Env: SEED (1983), GRES (512), LIMIT (tasks, default all), FROM (first task),
  * NETWORKS (road,rail,spur), NEAR=lat,lon,km (only links with an anchor that
  * close), ROWS=1 (a line per link), SAVE=path (writes the record with
  * v8.serialize, for `ALIGNMENTS=path` in tools/render.preview.ts),
@@ -46,6 +46,8 @@ import { RIVER_SEGMENT_FIELDS, RiverIndex } from '../src/world/riverIndex';
 import { TerrainEdits } from '../src/world/edits';
 import { testGpu } from '../tests/gpu/device';
 import { previewWorld } from './previewWorld';
+import { DEFAULT_GLOBAL_RESOLUTION } from '../src/world/params';
+import { COARSE_RESOLUTION } from '../src/world/coarsePass';
 
 const env = process.env;
 // ALIGN_TUNING='{"greed":1.5,"spacing":{"secondary":40}}' overrides LINK_TUNING and ROUTE_SPACING.
@@ -63,7 +65,12 @@ it('aligns the network of a world', async () => {
   const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed: env.SEED ?? '1983' });
   const params = { ...DEFAULT_PLANET_PARAMS, seed: built.seed };
   const R = params.radius;
-  const { global } = await previewWorld(gpu, params, 256, Number(env.GRES ?? 1024));
+  const { global } = await previewWorld(
+    gpu,
+    params,
+    COARSE_RESOLUTION,
+    Number(env.GRES ?? DEFAULT_GLOBAL_RESOLUTION),
+  );
   const index = new RiverIndex(global.finish.rivers, {
     height: global.height,
     radius: R,

@@ -27,7 +27,7 @@ import { Vec3d } from '../core/vec3d';
 import type { Channels } from './channels/channels';
 import type { Rivers } from './rivers';
 
-export const RIVER_INDEX_LEVEL = 4;
+export const RIVER_INDEX_LEVEL = 3;
 
 function smoothstep(a: number, b: number, x: number): number {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));

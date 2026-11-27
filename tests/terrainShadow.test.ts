@@ -449,11 +449,12 @@ describe('the bake (CPU reference)', () => {
     }
     expect(dark).toBeGreaterThan(50);
     expect(lit).toBeGreaterThan(20);
-    // At the center the shadow's top is about 1.37 km up: a 2 km summit is lit, the sea is not.
+    // At the center the shadow's top is about 0.69 km up on the 500 km planet (R·(1/cos e − 1)):
+    // a 2 km summit is lit, the sea is not.
     const i = ((size / 2) * size + size / 2) * 3;
     const center = { shadow: field[i]!, distance: field[i + 1]!, ground: 0 };
-    expect(center.shadow).toBeGreaterThan(1300);
-    expect(center.shadow).toBeLessThan(1450);
+    expect(center.shadow).toBeGreaterThan(650);
+    expect(center.shadow).toBeLessThan(725);
     expect(shadowVisibility(center, 2000, 1534, 0)).toBe(1);
     expect(shadowVisibility(center, 0, 1534, 0)).toBe(0);
   });
@@ -466,7 +467,7 @@ describe('the bake (CPU reference)', () => {
     const h = 2000;
     const along = (d: Readonly<Vec3d>) => Math.asin(d.dot(tangent)) * R;
     const ground = (d: Readonly<Vec3d>) => (along(d) >= 15_000 && along(d) <= 16_500 ? h : 0);
-    const coarseLattice = latticeSize(4);
+    const coarseLattice = latticeSize(3);
     const coarseSize = 128;
     const coarseOrigin: [number, number] = [
       coarseLattice / 2 - coarseSize / 2,
@@ -481,7 +482,7 @@ describe('the bake (CPU reference)', () => {
       radius: R,
       ground,
     });
-    const lattice = latticeSize(6);
+    const lattice = latticeSize(5);
     const size = 64;
     const origin: [number, number] = [lattice / 2 - size / 2, lattice / 2 - size / 2];
     // The fine window is 6 km across and reaches 2^4 texels = 1.5 km.

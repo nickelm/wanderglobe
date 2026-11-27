@@ -3,7 +3,7 @@
  * ground, as a pure function the renderer and, later, the world share
  * (boulders taller than OBSTACLE_HEIGHT are landing obstacles, H3).
  *
- * - **Cells.** One cell per sample of the level-10 tile lattice (about 6 m on
+ * - **Cells.** One cell per sample of the level-9 tile lattice (about 6 m on
  *   the world), named by cube face and global sample index, so any
  *   caller finds the same cells. Each cell has COVER_SLOTS candidate slots.
  * - **What may grow** comes from the site (`CoverSite`): the tile's cover code,
@@ -329,7 +329,7 @@ function patch(gx: number, gy: number, face: number, cells: number, seed: number
 }
 
 /**
- * The items of cell (gx, gy) of cube face `face`: global level-10 sample
+ * The items of cell (gx, gy) of cube face `face`: global level-9 sample
  * indices. Appends to `out` and returns it.
  */
 export function coverInCell(

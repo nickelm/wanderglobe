@@ -5,10 +5,10 @@
  * screen-space error (common/terrain/quadtree.ts), meshes come from
  * common/terrain/tileMesh.ts and data from the world's TileSynthesizer. What differs:
  *
- * - **Level cap.** `MAP_MAX_LEVEL` (6, vertices about 380 m apart on the
- *   1,000 km planet). At the 100 km floor on a 1080p screen the selection reaches
- *   level 6 on its own: about 74 tiles there, 16 at the ceiling. The cap keeps
- *   larger screens from going deeper. Every level ≤ 7 is baked, so no tile needs the
+ * - **Level cap.** `MAP_MAX_LEVEL` (5, vertices about 380 m apart on the
+ *   500 km planet). At the 100 km floor on a 1080p screen the selection reaches
+ *   level 4 on its own: about 74 tiles there, 16 at the ceiling. The cap keeps
+ *   larger screens from going deeper. Every level ≤ 6 is baked, so no tile needs the
  *   render detail noise.
  * - **Exaggeration.** Its own uniform, 4× by default (Part II), applied in the
  *   vertex shader as in the terrain renderer.
@@ -128,7 +128,7 @@ import {
 import type { TileViewMode } from '../common/terrain/tileMesh';
 
 /** Deepest tile level the map draws (see the header). */
-export const MAP_MAX_LEVEL = 6;
+export const MAP_MAX_LEVEL = 5;
 /** Default relief exaggeration on the map (Part II, Base Map; tunable). */
 export const MAP_EXAGGERATION = 4;
 /** Tile memory for the map's caches (MiB): data and meshes. */
@@ -638,7 +638,7 @@ export class MapRelief {
     mesh.userData.morph = 1;
     mesh.userData.minHeight = m.minHeight;
     mesh.userData.maxHeight = m.maxHeight;
-    // Rivers: the major table below level 4, the regional one from level 4.
+    // Rivers: the major table below level 3, the regional one from level 3.
     const major = t.level < RIVER_REGIONAL_LEVEL ? this.majorRivers?.rangeFor(t) : undefined;
     const regional = t.level >= RIVER_REGIONAL_LEVEL ? this.regionalRivers?.rangeFor(t) : undefined;
     mesh.userData.majorStart = major?.start ?? 0;
@@ -666,7 +666,7 @@ export class MapRelief {
       this.coastDistance.setHeights(w.height, w.biomeResolution, w.radius);
       this.majorRivers = w.rivers
         ? new RiverTables(w.rivers, w.radius, {
-            coarseLevel: 1,
+            coarseLevel: 0,
             coarseMerge: 64,
             coarseMargin: 20_000,
             coarseMinWidth: MAJOR_MIN_WIDTH,
@@ -755,4 +755,4 @@ export class MapRelief {
 }
 
 /** Mesh level from which the regional river table applies (its coarse level). */
-const RIVER_REGIONAL_LEVEL = 4;
+const RIVER_REGIONAL_LEVEL = 3;

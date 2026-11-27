@@ -8,7 +8,7 @@
  * north pole (bottom left) and south pole (bottom right) below. Land is
  * hillshaded.
  *
- *   npm run maps                                      # seed 1983, 256, biome
+ *   npm run maps                                      # seed 1983, 128, biome
  *   $env:SEED="7"; $env:MODES="biome,plates"; npm run maps   (PowerShell)
  *   SEED=7 MODES=biome,temperature RES=128 npm run maps       (POSIX)
  *   SEED=7 MODES=graph npm run maps            world graph overlay (settlements, roads, railways)
@@ -33,6 +33,7 @@ import { drawGraph } from './graphOverlay';
 import { drawFeatures, featureCellColor, featureTable } from './featureOverlay';
 import { MapCanvas } from './mapCanvas';
 import { encodePng } from './png';
+import { COARSE_RESOLUTION } from '../src/world/coarsePass';
 
 /** Extra modes beyond the globe's view modes: the world graph overlay and the named features. */
 const EXTRA_MODES = ['graph', 'features'] as const;
@@ -113,7 +114,7 @@ function render(
 
 it('render world maps', () => {
   const seed = process.env.SEED ?? String(DEFAULT_PLANET_PARAMS.seed);
-  const res = Number(process.env.RES ?? 256);
+  const res = Number(process.env.RES ?? COARSE_RESOLUTION);
   const all: readonly string[] = [...VIEW_MODES, ...EXTRA_MODES];
   const modes = (process.env.MODES ?? 'biome')
     .split(',')

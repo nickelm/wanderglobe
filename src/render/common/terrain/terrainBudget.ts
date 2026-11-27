@@ -20,7 +20,7 @@ export const MESH_TILE_BYTES = TILE_VERTEX_COUNT * (7 * 3 + 5) * 4;
 /**
  * Share of the tile memory budget for CPU tile data; the rest holds meshes.
  * Low views draw about 400 meshes plus their fallback parents, against about
- * 200 data tiles (deeper meshes share a level-7 data tile).
+ * 200 data tiles (deeper meshes share a level-6 data tile).
  */
 export const DATA_SHARE = 0.45;
 /** Default tile memory (MiB; GUI → View → Terrain tiles → Tile memory). */
@@ -34,7 +34,7 @@ export interface WorkingSet {
 
 /**
  * Meshes and data tiles a selection holds: the drawn and kept meshes, the data
- * each reads (itself or its level-7 ancestor) and the parent data its morph
+ * each reads (itself or its level-6 ancestor) and the parent data its morph
  * target needs, plus any `extraData` (the prefetched bubble).
  */
 export function workingSet(sel: LodSelection, extraData: readonly TileKey[] = []): WorkingSet {

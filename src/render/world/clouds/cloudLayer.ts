@@ -128,26 +128,23 @@ export const DETAIL_TILE = 2_400;
 const SHAPE_DRIFT = [0.9, 0.5, 0.6] as const;
 /** Velocity of the detail noise (m/s): edges boil, upward and downwind. */
 const DETAIL_DRIFT = [2.2, 3.1, 1.4] as const;
-/**
- * Angle around the camera whose weather can be in view (rad): the horizon from
- * 20 km up (200 km) and cloud tops 12 km high beyond it (155 km), on a planet
- * of 1,000 km.
- */
-export const VIEW_ANGLE = 0.38;
+/** The highest camera the weather in view is searched for (m): above it, the angle stays. */
+const VIEW_ALTITUDE = 20_000;
 /** The highest a cloud top stands above sea level (m): what can show beyond the horizon. */
 const TOP_MOST = 12_000;
 
 /**
  * Angle around the camera whose weather can be in view from an altitude (m, rad): the
- * horizon, cloud tops beyond it and one weather sample's margin; VIEW_ANGLE at most. From
+ * horizon, cloud tops beyond it and one weather sample's margin; at most what shows from
+ * VIEW_ALTITUDE (0.53 rad on a planet of 500 km, 0.38 on one of 1,000 km). From
  * near the ground it is half of that from 20 km, so a quarter of the area is searched for
  * cloud, and the marches rest sooner and between tighter bounds.
  */
 export function viewAngle(altitude: number, radius: number): number {
-  const h = Math.max(altitude, 0);
+  const h = Math.min(Math.max(altitude, 0), VIEW_ALTITUDE);
   const horizon = Math.sqrt(h * (2 * radius + h));
   const beyond = Math.sqrt(TOP_MOST * (2 * radius + TOP_MOST));
-  return Math.min(VIEW_ANGLE, (horizon + beyond) / radius + 0.02);
+  return (horizon + beyond) / radius + 0.02;
 }
 /**
  * How far the camera may move along the ground (m), and by what share of its

@@ -9,7 +9,7 @@ import { DataUtils } from 'three/webgpu';
 import { latLonToDirection } from '../src/core/coords';
 import { DEG, PLANET_RADIUS } from '../src/core/units';
 import { Vec3d } from '../src/core/vec3d';
-import { CloudLayer, VIEW_ANGLE, viewAngle } from '../src/render/world/clouds/cloudLayer';
+import { CloudLayer, viewAngle } from '../src/render/world/clouds/cloudLayer';
 import {
   developmentOf,
   DETAIL_SWING,
@@ -294,13 +294,18 @@ describe('view angle', () => {
       const horizon = Math.acos(radius / (radius + altitude));
       const top = Math.acos(radius / (radius + 12_000));
       if (altitude <= 20_000) expect(angle).toBeGreaterThanOrEqual(horizon + top);
-      expect(angle).toBeLessThanOrEqual(VIEW_ANGLE);
+      expect(angle).toBeLessThanOrEqual(viewAngle(20_000, radius));
       expect(angle).toBeGreaterThanOrEqual(last);
       last = angle;
     }
     // From the ground, half the angle from 20 km: a quarter of the weather to search.
     expect(viewAngle(30, radius)).toBeLessThan(0.5 * viewAngle(20_000, radius));
-    expect(viewAngle(60_000, radius)).toBe(VIEW_ANGLE);
+    expect(viewAngle(60_000, radius)).toBe(viewAngle(20_000, radius));
+  });
+
+  it('follows the radius: the same cap is a wider angle on a smaller planet', () => {
+    expect(viewAngle(20_000, 1_000_000)).toBeCloseTo(0.376, 2);
+    expect(viewAngle(20_000, 500_000)).toBeCloseTo(0.526, 2);
   });
 });
 

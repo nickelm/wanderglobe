@@ -1,6 +1,6 @@
 /**
- * The ground the alignment stage routes over: level-6 tiles of
- * the terrain's own synthesizer (96 m samples on the 1,000 km planet), which
+ * The ground the alignment stage routes over: level-5 tiles of
+ * the terrain's own synthesizer (96 m samples on the 500 km planet), which
  * resolve the valleys and spurs switchbacks climb; the global grid's 1.5 km
  * cells do not.
  *
@@ -21,7 +21,7 @@ import type { LinkTask } from './link';
 import { bandFor } from './link';
 import { gnomonic } from './pieces';
 
-export const ALIGN_LEVEL = 6;
+export const ALIGN_LEVEL = 5;
 /** Step (m) of the walk around a band's border, and its margin outside it. */
 const EDGE_STEP = 150;
 

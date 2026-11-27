@@ -379,11 +379,16 @@ export const CIRRUS_ALTITUDE = 10_500;
 /** Vertical optical depth of the densest cirrus. */
 const CIRRUS_DEPTH = 0.35;
 /**
- * Length and width of one tile of the cirrus fibers' noise (m). The length divides the
- * equator (2π · 1,000 km) into 256 tiles, and every reading of the noise uses a multiple of
- * it that divides 256, so the field has no seam at the antimeridian.
+ * Length and width of one tile of the cirrus fibers' noise (m). The length is about
+ * CIRRUS_TILE, adjusted so the equator holds a whole multiple of 8 tiles: every reading of
+ * the noise uses a multiple of it that divides 8, so the field has no seam at the
+ * antimeridian on any radius.
  */
-const CIRRUS_LONG = (2 * Math.PI * 1_000_000) / 256;
+const CIRRUS_TILE = 24_500;
+export function cirrusLong(radius: number): number {
+  const equator = 2 * Math.PI * radius;
+  return equator / (8 * Math.max(1, Math.round(equator / (8 * CIRRUS_TILE))));
+}
 const CIRRUS_SHORT = 5_000;
 /** Sines of the latitudes between which the cirrus fades out toward a pole (60° and 72°). */
 const CIRRUS_POLAR: [number, number] = [0.866, 0.951];
@@ -1463,6 +1468,7 @@ export class Volumetrics {
       // Fibers along the parallels (the high winds blow east), in patches some hundred
       // kilometers wide: the wisps channel read at three scales, the middle one bending the
       // fine one so the fibers curl.
+      const CIRRUS_LONG = cirrusLong(L.radius);
       const east = atan(upstream.x, upstream.z).mul(L.radius);
       const north = asin(clamp(up.y, -1, 1)).mul(L.radius);
       const drift = clouds.shapeDrift.x.mul(3);

@@ -89,6 +89,8 @@ export async function buildGlobalWorld(
       },
       params.seed,
       params.reliefScale,
+      undefined,
+      params.radius,
     );
     // Climate onto the global grid. Temperature goes up at sea level, so the
     // lapse rate can be reapplied to the finer, eroded heights.

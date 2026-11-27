@@ -179,9 +179,9 @@ export class RoadShading {
 
 /**
  * Light lists in three tiers, so coarse meshes loop over few lights:
- * per face (levels 0–1) only lights of at least TIER_RADIUS[0], per level-2
- * tile (levels 2–3) those of at least TIER_RADIUS[1], per level-4 tile
- * (levels 4 and finer) every light. Villages below a tier show there through
+ * per face (level 0) only lights of at least TIER_RADIUS[0], per level-1
+ * tile (levels 1–2) those of at least TIER_RADIUS[1], per level-3 tile
+ * (levels 3 and finer) every light. Villages below a tier show there through
  * the rural glow instead.
  */
 /** Dark shoulders along wide concrete: width (m), least width on screen (px). */
@@ -192,8 +192,8 @@ export const SHOULDER_MIN_HALF = 15;
 /** Concrete segments narrower than this (m) are railway beds, drawn as ballast. */
 export const RAIL_MAX_HALF = 6;
 
-export const LIGHT_LEVELS = [0, 2, 4] as const;
-export const LIGHT_LEVEL = 2;
+export const LIGHT_LEVELS = [0, 1, 3] as const;
+export const LIGHT_LEVEL = 1;
 const TIER_RADIUS = [5000, 2000, 0];
 
 export class LightTables {

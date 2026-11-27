@@ -8,7 +8,7 @@
  *
  *   npx vitest run --config vitest.tools.config.ts tools/rivers.preview.ts
  *
- * Env: GRES (global grid, default 1024), COUNT (rivers, default 24), KM (length of
+ * Env: GRES (global grid, default 512), COUNT (rivers, default 24), KM (length of
  * each river walked, default 12), MIN_DROP (m over the polyline, default 80),
  * SIGMA (planform smoothing in point spacings; 0 turns it off).
  */
@@ -29,6 +29,8 @@ import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { RiverIndex } from '../src/world/riverIndex';
 import { testGpu } from '../tests/gpu/device';
 import { previewWorld } from './previewWorld';
+import { DEFAULT_GLOBAL_RESOLUTION } from '../src/world/params';
+import { COARSE_RESOLUTION } from '../src/world/coarsePass';
 
 const env = process.env;
 const LEVEL = 7;
@@ -38,7 +40,12 @@ it('walks river beds', async () => {
   if (!gpu) throw new Error('No WebGPU adapter (Dawn) available');
   const params = DEFAULT_PLANET_PARAMS;
   const R = params.radius;
-  const { global } = await previewWorld(gpu, params, 256, Number(env.GRES ?? 1024));
+  const { global } = await previewWorld(
+    gpu,
+    params,
+    COARSE_RESOLUTION,
+    Number(env.GRES ?? DEFAULT_GLOBAL_RESOLUTION),
+  );
   const rivers = global.finish.rivers;
   const index = new RiverIndex(rivers, {
     height: global.height,

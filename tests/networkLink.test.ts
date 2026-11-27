@@ -30,7 +30,7 @@ import {
 import type { LinkTask } from '../src/world/networks/link';
 import { gnomonic } from '../src/world/networks/pieces';
 import { ROUTE_CLASSES } from '../src/world/networks/router';
-import { taskTiles, tileHeightSampler } from '../src/world/networks/tileHeights';
+import { ALIGN_LEVEL, taskTiles, tileHeightSampler } from '../src/world/networks/tileHeights';
 
 const R = PLANET_RADIUS;
 const center = latLonToDirection(10 * DEG, 20 * DEG);
@@ -235,7 +235,7 @@ describe('the stage', () => {
     }));
     const keys = taskTiles(tasks[0]!, R);
     expect(keys.length).toBeGreaterThan(0);
-    expect(keys.every((k) => k.level === 6)).toBe(true);
+    expect(keys.every((k) => k.level === ALIGN_LEVEL)).toBe(true);
     let synthesized = 0;
     const al = await buildAlignments({
       tasks,

@@ -17,7 +17,7 @@
  * Segments are chords between unit directions, measured like the river carve
  * (`carveRivers` in tileSynth.ts): the chord's distance × R. A chord sags
  * L² / 8R below the sphere, so segments are split to CORRIDOR_MAX_SEGMENT
- * (500 m: 3 cm on a 1,000 km planet).
+ * (500 m: 6 cm on the 500 km planet).
  */
 import type { Vec3d } from '../../core/vec3d';
 

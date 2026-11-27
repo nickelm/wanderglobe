@@ -77,7 +77,7 @@ export interface LodOptions {
 
 export const DEFAULT_LOD: LodOptions = {
   sseThreshold: 2,
-  maxLevel: 10,
+  maxLevel: 9,
   reliefPerSpacing: 0.05,
   morphRange: 2,
   cull: true,
@@ -451,7 +451,7 @@ export function selectTiles(
     if (e > opts.sseThreshold && t.level < opts.maxLevel) {
       // A tile splits only when its children are ready, seen or not: a child
       // outside the view would otherwise have no mesh when a turn brings it in, and
-      // its parent, perhaps a level-1 tile, would stand in for the whole subtree for
+      // its parent, perhaps a level-0 tile, would stand in for the whole subtree for
       // a frame. Children past the horizon and its margin are left
       // out: no turn can show them, and the margin has them ready before the
       // camera moves close enough to see them.

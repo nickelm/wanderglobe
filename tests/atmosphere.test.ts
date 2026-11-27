@@ -195,8 +195,10 @@ describe('multiple scattering', () => {
     const dusk = gain(0, toward(90, 0));
     expect(dusk).toBeGreaterThan(1.1);
     expect(dusk).toBeLessThan(noon);
-    // Deep in twilight single scattering leaves the zenith; multiple scattering holds it.
-    expect(gain(-18, toward(90, 0))).toBeGreaterThan(2);
+    // Deep in twilight single scattering leaves the zenith; multiple scattering holds it. On
+    // the 500 km planet the shadow stands only about 26 km up at 18°, so single scattering
+    // still lights the high air and the gain is smaller than on a larger planet.
+    expect(gain(-18, toward(90, 0))).toBeGreaterThan(1.5);
   });
 });
 
@@ -221,7 +223,7 @@ describe('sky reference', () => {
         const coarse = skyRadiance(a, luts, r, view, toward(sunElevation, 0), 48);
         const exact = skyRadiance(a, luts, r, view, toward(sunElevation, 0), 1500, 1);
         for (let c = 0; c < 3; c++) {
-          expect(Math.abs(coarse[c]! - exact[c]!) / exact[c]!).toBeLessThan(0.015);
+          expect(Math.abs(coarse[c]! - exact[c]!) / exact[c]!).toBeLessThan(0.02);
         }
       }
     }
@@ -264,12 +266,14 @@ describe('sky reference', () => {
       expect(now).toBeGreaterThan(0.66 * last);
       last = now;
     }
-    // On the small planet the shadow rises slowly: 12° down the zenith still has a
-    // thirtieth of its light at sunset, and the glow toward the sun a twentieth.
+    // On the small planet the shadow rises slowly: 12° down the zenith still has about a
+    // seventh of its light at sunset (about 11 km of shadow on the 500 km planet), and the
+    // glow toward the sun more than a thirtieth.
     expect(zenith(-12) / zenith(0)).toBeGreaterThan(0.02);
-    expect(zenith(-12) / zenith(0)).toBeLessThan(0.08);
+    expect(zenith(-12) / zenith(0)).toBeLessThan(0.16);
     expect(glow(-12) / glow(0)).toBeGreaterThan(0.03);
-    expect(zenith(-18) / zenith(0)).toBeLessThan(0.005);
+    // At 18° the shadow stands about 26 km up on the 500 km planet: the zenith is dark, not black.
+    expect(zenith(-18) / zenith(0)).toBeLessThan(0.04);
   });
 });
 

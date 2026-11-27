@@ -45,8 +45,23 @@ export const MJ = 1e6;
 export const KNOT = NAUTICAL_MILE / HOUR;
 export const KMH = KM / HOUR;
 
-/** Default planet radius (design doc: ~1,000 km). Worldgen takes the radius as a parameter. */
-export const PLANET_RADIUS: Meters = 1_000_000;
+/**
+ * Default planet radius: a diameter of 1,000 km (decision log D-042). Worldgen takes the radius
+ * as a parameter.
+ */
+export const PLANET_RADIUS: Meters = 500_000;
+
+/**
+ * The radius the landform tuning was made at (R₀). What the generator sets per unit sphere and
+ * means as a landform's size (noise frequencies on directions, angles) is scaled by
+ * R / R₀ (`landformScale`), so landforms keep their size on any radius (D-042, D-086).
+ */
+export const LANDFORM_RADIUS: Meters = 1_000_000;
+
+/** R / R₀: multiply a landform's unit-sphere frequency by it, divide an angle by it. */
+export function landformScale(radius: Meters): number {
+  return radius / LANDFORM_RADIUS;
+}
 
 /** Earth's mean radius. Reference for scaling Earth-like relief to the planet. */
 export const EARTH_RADIUS: Meters = 6_371_000;

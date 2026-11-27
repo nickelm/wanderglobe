@@ -83,8 +83,8 @@ function feet(chunk: ReturnType<typeof placeCoverChunk>, ex: number): Vec3d[] {
 }
 
 describe('ground cover chunks', () => {
-  // A level-10 tile in the land half of its level-7 data tile.
-  const t = tileKey(4, COVER_TILE_LEVEL, 302 * 2, 280 * 2);
+  // A COVER_TILE_LEVEL tile in the land half of its data tile.
+  const t = tileKey(4, COVER_TILE_LEVEL, 300, 280);
   const k7 = treeDataTile(t);
   const d7 = data(k7);
 
@@ -93,7 +93,7 @@ describe('ground cover chunks', () => {
     const b = placeCoverChunk(t, { i: 3, j: 4 }, d7, opts, 7, ctx);
     expect([...a.lists.entries()]).toEqual([...b.lists.entries()]);
     expect(a.lists.get('cover-tuft')!.length / COVER_FLOATS).toBeGreaterThan(1000);
-    const sea = tileKey(4, COVER_TILE_LEVEL, 300 * 2, 280 * 2);
+    const sea = tileKey(4, COVER_TILE_LEVEL, 296, 280);
     expect(
       placeCoverChunk(sea, { i: 3, j: 4 }, data(treeDataTile(sea)), opts, 7, ctx).lists.size,
     ).toBe(0);
@@ -101,7 +101,7 @@ describe('ground cover chunks', () => {
     expect(placeCoverChunk(t, { i: 3, j: 4 }, data(k7, 0.9), opts, 7, ctx).lists.size).toBe(0);
   });
 
-  it('stands every item on the drawn level-10 triangle, at any exaggeration', () => {
+  it('stands every item on the drawn COVER_TILE_LEVEL triangle, at any exaggeration', () => {
     const chunk = placeCoverChunk(t, { i: 5, j: 2 }, d7, opts, 7, ctx);
     const mesh = buildTileMesh(t, { data: d7, parentData: null }, opts);
     const size = TILE_TEXELS * (1 << t.level);

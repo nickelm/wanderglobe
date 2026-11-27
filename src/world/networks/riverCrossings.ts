@@ -50,7 +50,7 @@ export const CROSSING_TUNING = {
   },
 };
 
-/** The river segments within reach of `keys` (level-6 tiles), for a task's worker. */
+/** The river segments within reach of `keys` (level-5 tiles), for a task's worker. */
 export function taskRivers(
   index: RiverIndex,
   keys: readonly TileKey[],

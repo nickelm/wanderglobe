@@ -16,12 +16,12 @@ describe('river tables', () => {
     expect(tables.segments[3]).toBeCloseTo(15, 3);
     const far = tileForDirection(latLonToDirection(20 * DEG, 40 * DEG), 9);
     expect(tables.rangeFor(far).count).toBe(0);
-    // Levels below 4 draw no rivers.
-    expect(tables.rangeFor(tileForDirection(latLonToDirection(0, 10.25 * DEG), 3)).count).toBe(0);
+    // Levels below COARSE_LEVEL (3) draw no rivers.
+    expect(tables.rangeFor(tileForDirection(latLonToDirection(0, 10.25 * DEG), 2)).count).toBe(0);
   });
 
   it('reaches into a neighboring tile when the river runs close to its edge', () => {
-    // A river exactly on a level-7 tile edge must be listed on both sides.
+    // A river exactly on a FINE_LEVEL tile edge must be listed on both sides.
     const tables = new RiverTables(new RiverIndex(straightRiver(30)), PLANET_RADIUS);
     const t = tileForDirection(latLonToDirection(0, 10.25 * DEG), FINE_LEVEL);
     const counts = [-1, 0, 1].map((dy) => tables.rangeFor(neighborTile(t, 0, dy)).count);
@@ -69,8 +69,8 @@ describe('river tables', () => {
   it("encodes each reach's gradient in its endpoints' length for the world view", () => {
     const rivers = straightRiver(30);
     rivers.cells = Int32Array.from([0, 1, 2, 3, 4, 5, 6, 7]);
-    // About 8.7 km falling 130 m: a 1.5% gradient.
-    const height = Float32Array.from([200, 181, 162, 144, 125, 107, 88, 70]);
+    // About 4.4 km (on the 500 km planet) falling 65 m: a 1.5% gradient.
+    const height = Float32Array.from([200, 190.5, 181, 172, 162.5, 153.5, 144, 135]);
     const index = new RiverIndex(rivers, { height, radius: PLANET_RADIUS });
     const plain = new RiverTables(index, PLANET_RADIUS);
     const coded = new RiverTables(index, PLANET_RADIUS, { encodeGradient: true });

@@ -94,8 +94,9 @@ function count(p: ReturnType<typeof placeTrees>, prefix = ''): number {
 }
 
 describe('tree placement', () => {
-  // A level-10 tile in the land half of its level-7 data tile, next to the coast.
-  const t = tileKey(4, TREE_TILE_LEVEL, 302 * 2, 280 * 2);
+  // A TREE_TILE_LEVEL tile in the land half of its data tile, next to the coast. The landmark
+  // tree hashes the tile's coordinates: these give none in `t` and a fair share over the 16.
+  const t = tileKey(4, TREE_TILE_LEVEL, 308, 288);
   const k7 = treeDataTile(t);
 
   it('is deterministic per tile and seed', () => {
@@ -334,7 +335,7 @@ describe('tree placement', () => {
     let parts = 0;
     let landmarks = 0;
     for (let i = 0; i < 24; i++) {
-      const tile = tileKey(4, TREE_TILE_LEVEL, 302 * 2 + (i % 4), 280 * 2 + Math.floor(i / 4));
+      const tile = tileKey(4, TREE_TILE_LEVEL, 308 + (i % 4), 288 + Math.floor(i / 4));
       const d7 = data(treeDataTile(tile), 0);
       for (const part of [
         { i: 1, j: 0 },

@@ -2,7 +2,7 @@
  * Terrain prefetch within the bounded radius. Pure TypeScript,
  * float64, so it can be tested without three.js.
  *
- * - **The bubble.** The level-7 data tiles (about 48 m samples) within the
+ * - **The bubble.** The level-6 data tiles (about 48 m samples) within the
  *   promotion bubble around the camera's nadir: the tiles line of sight,
  *   trees, buildings and the ground under the eye read.
  *   They load at the lowest priority and are never evicted while inside it.
@@ -26,7 +26,7 @@ import type { LodView } from './quadtree';
 export const PROMOTION_BUBBLE = 20 * KM;
 
 /** Finest baked tile level: data tiles there carry about 48 m samples. */
-export const BUBBLE_LEVEL = 7;
+export const BUBBLE_LEVEL = 6;
 
 /** How far ahead (s) the look-ahead places a moving camera. */
 export const LOOK_AHEAD_SECONDS = 3;

@@ -7,16 +7,16 @@
  * - `segments`: every smoothed river segment of the world (RiverIndex), as
  *   two vec4 per segment: (a.xyz, half-width at a), (b.xyz, half-width at b).
  *   Points are unit directions.
- * - Fine lists, per level-7 tile (about 12 km): every segment that can
- *   reach into the tile (half-width plus FINE_MARGIN). Meshes at levels 7–10
- *   use their level-7 ancestor's list.
- * - Coarse lists, per level-4 tile (about 98 km): chords that merge up to
+ * - Fine lists, per level-6 tile (about 12 km): every segment that can
+ *   reach into the tile (half-width plus FINE_MARGIN). Meshes at levels 6–9
+ *   use their level-6 ancestor's list.
+ * - Coarse lists, per level-3 tile (about 98 km): chords that merge up to
  *   COARSE_MERGE consecutive segments (about 3 km), only for rivers at least
  *   COARSE_MIN_WIDTH wide, widest first, capped at COARSE_CAP. Meshes at
- *   levels 4–6 use them. Where those levels are drawn a pixel spans hundreds
+ *   levels 3–5 use them. Where those levels are drawn a pixel spans hundreds
  *   of meters, so the chords' error does not show, and a long river needs
  *   about 30 chords per tile instead of 250 segments.
- * - Levels 0–3 draw no rivers.
+ * - Levels 0–2 draw no rivers.
  *
  * Lists are built by assigning each segment to the tiles of its endpoints
  * displaced by its reach in eight directions. Segments (about 0.4 km after
@@ -28,8 +28,8 @@ import type { TileKey } from '../../../core/tiles';
 import { Vec3d } from '../../../core/vec3d';
 import type { RiverSegments } from '../../../world/riverIndex';
 
-export const FINE_LEVEL = 7;
-export const COARSE_LEVEL = 4;
+export const FINE_LEVEL = 6;
+export const COARSE_LEVEL = 3;
 /** Extra reach of a segment beyond its half-width in fine lists (m): antialiasing. */
 export const FINE_MARGIN = 150;
 export const COARSE_MIN_WIDTH = 25;
@@ -52,7 +52,7 @@ export interface SegmentTableOptions {
   /**
    * Coarse-list tile level (default COARSE_LEVEL), segments merged per chord (default
    * COARSE_MERGE) and extra reach (m, default 2,000). The world map builds a
-   * major-river table on level-1 tiles with long chords.
+   * major-river table on level-0 tiles with long chords.
    */
   coarseLevel?: number;
   coarseMerge?: number;
@@ -64,7 +64,7 @@ export interface SegmentTableOptions {
    */
   encodeGradient?: boolean;
   coarseMargin?: number;
-  /** Build the fine lists (default true); the world map draws no level-7 tiles. */
+  /** Build the fine lists (default true); the world map draws no level-6 tiles. */
   fineLists?: boolean;
 }
 

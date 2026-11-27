@@ -15,6 +15,7 @@ import type { TileKey } from '../src/core/tiles';
 import { PLANET_RADIUS } from '../src/core/units';
 import { Vec3d } from '../src/core/vec3d';
 import { DEFAULT_LOD, TILE_SEGMENTS, vertexSpacing } from '../src/render/common/terrain/quadtree';
+import { MAX_BAKED_LEVEL } from '../src/world/gpu/tileSynth';
 import {
   buildTileIndex,
   buildTileMesh,
@@ -268,7 +269,8 @@ describe('buildTileMesh', () => {
 
 describe('canopy edge density', () => {
   it('is the least forest density around each vertex, lower beside open ground', () => {
-    const t = tileKey(4, 9, 300, 280);
+    // Two levels below its data tile: four of it per side.
+    const t = tileKey(4, MAX_BAKED_LEVEL + 2, 148, 140);
     const data = fakeData(dataTileFor(t));
     // Forest (0.8) where the data sample's x passes the middle of the tile, open (0) before.
     const mid = TILE_TEXELS / 2;

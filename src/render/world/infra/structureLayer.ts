@@ -4,8 +4,8 @@
  * from a spec (render/common/models), turned and scaled per instance, one
  * instanced mesh per model and tile.
  *
- * - Placed per level-9 tile within `range` of the camera and below
- *   `maxAltitude`, like the trees, on the same level-10 surface.
+ * - Placed per level-8 tile within `range` of the camera and below
+ *   `maxAltitude`, like the trees, on the same level-9 surface.
  * - **Towns:** candidates on a jittered 45 m lattice from
  *   rng(seed, "buildings").fork(tileKey); every candidate draws all its
  *   values. A candidate is kept with probability 0.55 × exp(−2 (d / r)²)
@@ -76,8 +76,8 @@ import type { BuiltSite, InfraScene } from './infraScene';
 
 type V3 = Node<'vec3'>;
 
-export const BUILDING_TILE_LEVEL = 9;
-const GROUND_LEVEL = 10;
+export const BUILDING_TILE_LEVEL = 8;
+const GROUND_LEVEL = 9;
 const LATTICE = 45;
 
 /** Per instance: base xyz (relative to origin), up xyz, ground height, angle, scale x, y, z, tint. */
@@ -194,7 +194,7 @@ export function instanceAxes(up: Readonly<Vec3d>, angle: number, ax: Vec3d, az: 
   az.set(0, 0, 0).addScaled(t0, s).addScaled(t1, -c);
 }
 
-/** Places the buildings of level-9 tile `t`, deterministically. Pure: no GPU. */
+/** Places the buildings of level-8 tile `t`, deterministically. Pure: no GPU. */
 export function placeBuildings(
   t: TileKey,
   data: TileData,

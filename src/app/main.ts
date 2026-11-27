@@ -77,6 +77,7 @@ import {
 } from '../world/worldStore';
 import type { SaveRecord } from '../world/worldStore';
 import { DEFAULT_PLANET_PARAMS } from '../world/params';
+import { COARSE_RESOLUTION } from '../world/coarsePass';
 import {
   coarsePhase,
   formatTimingReport,
@@ -198,7 +199,7 @@ async function main(): Promise<void> {
   const gresWanted = Number(query.get('gres'));
   const worldParams: WorldGuiParams = {
     seed: query.get('seed') ?? String(DEFAULT_PLANET_PARAMS.seed),
-    resolution: 256,
+    resolution: COARSE_RESOLUTION,
     globalResolution: (GLOBAL_RESOLUTIONS as readonly number[]).includes(gresWanted)
       ? gresWanted
       : DEFAULT_GLOBAL_RESOLUTION,
@@ -781,7 +782,7 @@ async function main(): Promise<void> {
       });
       return { riverIndex, synth: tiles, wonders };
     };
-    /** Every road and railway aligned over level-6 tiles by a worker pool; ?align=0 skips it. */
+    /** Every road and railway aligned over level-5 tiles by a worker pool; ?align=0 skips it. */
     const alignNetworks = async (
       gw: GraphWorld,
       params: PlanetParams,

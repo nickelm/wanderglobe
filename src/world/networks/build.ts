@@ -2,7 +2,7 @@
  * The alignment stage: every link of the network tier aligned
  * once, when the world is built, behind a progress bar, and stored with it.
  *
- * The caller supplies the ground (`synthesize`: level-6 tile heights from the
+ * The caller supplies the ground (`synthesize`: level-5 tile heights from the
  * terrain's synthesizer on the GPU) and the workers (`run`: a pool in the app,
  * the same code inline in tools and tests). Tasks go out in curve order with
  * a few in flight per worker; their tiles are synthesized just before, kept

@@ -242,14 +242,14 @@ describe('horizon range', () => {
 
   it('is √(2Rh) over flat land plus the horizon of the tallest terrain', () => {
     const flat = (h: number) => horizonRange(observerView(h, 0, 0, 0));
-    // About 200 km at the world view's 20 km ceiling, 32 km at 500 m.
-    expect(flat(20 * KM) / KM).toBeCloseTo(198.7, 0);
+    // About 140 km at the world view's 20 km ceiling, 22 km at 500 m (R = 500 km).
+    expect(flat(20 * KM) / KM).toBeCloseTo(139.1, 0);
     expect(flat(20 * KM)).toBeLessThan(Math.sqrt(2 * R * 20 * KM));
-    expect(flat(500) / KM).toBeCloseTo(31.6, 0);
-    expect(flat(2) / KM).toBeCloseTo(2.0, 1);
-    // A 4 km peak shows up to about 89 km past the horizon.
+    expect(flat(500) / KM).toBeCloseTo(22.4, 0);
+    expect(flat(2) / KM).toBeCloseTo(1.41, 1);
+    // A 4 km peak shows up to about 63 km past the horizon.
     const peaks = horizonRange(observerView(20 * KM, 0, 0, 4 * KM));
-    expect((peaks - flat(20 * KM)) / KM).toBeCloseTo(89.3, 0);
+    expect((peaks - flat(20 * KM)) / KM).toBeCloseTo(63.2, 0);
   });
 
   it('never draws a tile wholly beyond the range, nor asks for one beyond its margin', () => {

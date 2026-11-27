@@ -5,7 +5,7 @@
  * layers and change neither). Pure and deterministic, shared by the renderer and,
  * for collision, later the clock.
  *
- * Cells lie on a lattice of PROP_CELL m (every PROP_STRIDE samples of the level-7
+ * Cells lie on a lattice of PROP_CELL m (every PROP_STRIDE samples of the level-6
  * tiles), each holding at most one prop at a hashed spot inside it.
  */
 import { rng } from '../core/rng';
@@ -18,7 +18,7 @@ import { Province } from './provinces';
 export const PROP_KINDS = ['prop-karst-tower', 'prop-pillar', 'prop-inselberg'] as const;
 export type PropKind = (typeof PROP_KINDS)[number];
 
-/** Level-7 tile samples per prop cell along each axis (about 190 m). */
+/** Level-6 tile samples per prop cell along each axis (about 190 m). */
 export const PROP_STRIDE = 4;
 
 /** Height (m) of each kind's model at scale 1, and the spread of its scale. */

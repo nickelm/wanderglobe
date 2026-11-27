@@ -11,7 +11,7 @@
  *     float64, and set each mesh's morph factor.
  *  5. Evict least-recently-used data and meshes over budget.
  *
- * Two caches: TileData (CPU heights and materials, levels ≤ 7, also used for
+ * Two caches: TileData (CPU heights and materials, levels ≤ 6, also used for
  * ground-height queries) and meshes (GPU buffers, any level).
  */
 import type { ZoneShift } from '../../common/zoneLook';
@@ -145,7 +145,7 @@ export interface TerrainStats {
   deepest: number;
   /** Quadtree nodes visited by the last selection. */
   visited: number;
-  /** Level-7 data tiles in the promotion bubble, and how many are loaded. */
+  /** Level-6 data tiles in the promotion bubble, and how many are loaded. */
   bubble: number;
   bubbleReady: number;
   /** Data tiles the look-ahead asked for this frame. */
@@ -162,7 +162,7 @@ export type TerrainView = Omit<LodView, 'exaggeration'> & { velocity?: Readonly<
 /** Prefetch settings. */
 export interface TerrainPrefetch {
   enabled: boolean;
-  /** Radius of the level-7 bubble around the camera's nadir (m). */
+  /** Radius of the level-6 bubble around the camera's nadir (m). */
   bubble: number;
   /** How far ahead the look-ahead places a moving camera (s). */
   aheadSeconds: number;
@@ -966,7 +966,7 @@ export class TerrainRenderer {
   }
 
   /**
-   * Asks for the bubble's level-7 data and for the data a moving camera will
+   * Asks for the bubble's level-6 data and for the data a moving camera will
    * need in a few seconds, below what the view needs now.
    */
   private requestPrefetch(
@@ -1013,7 +1013,7 @@ export class TerrainRenderer {
 
   /**
    * Displayed height range (m) of the data a mesh of t reads, padded a tenth of
-   * its span and 20 m for render detail below level 7; null if not cached.
+   * its span and 20 m for render detail below level 6; null if not cached.
    */
   private dataHeightRange(t: TileKey): [number, number] | null {
     const d = this.data.peek(dataTileFor(t));

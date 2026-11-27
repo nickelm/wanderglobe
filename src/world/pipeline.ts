@@ -181,7 +181,7 @@ export function generateWorld(params: PlanetParams, options: GenerateOptions): W
     labelContinents(grid, params.radius, continentalness, boundaries, plate),
   );
   const characterRng = rng(seed, 'provinces').fork('characters');
-  const character = drawCharacters(continents, characterRng);
+  const character = drawCharacters(continents, characterRng, params.radius);
   const run = (st: typeof stage) => {
     const characters = { label: continents.label, character };
     const provinces = st('provinces', () =>
@@ -224,6 +224,7 @@ export function generateWorld(params: PlanetParams, options: GenerateOptions): W
         climate.temperature,
         rng(seed, 'lithology'),
         characters,
+        params.radius,
       ),
     );
     const biome = st('biomes', () =>

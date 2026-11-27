@@ -5,7 +5,7 @@
  *
  *   npx vitest run --config vitest.tools.config.ts tools/riverInvariants.preview.ts
  *
- * Env: SEEDS (comma list, default 1983), GRES (global grid, default 1024).
+ * Env: SEEDS (comma list, default 1983), GRES (global grid, default 512).
  * Worlds are cached on disk (tools/previewWorld.ts); a new one takes about
  * ten minutes on lavapipe.
  */
@@ -16,11 +16,13 @@ import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { RiverIndex } from '../src/world/riverIndex';
 import { testGpu } from '../tests/gpu/device';
 import { previewWorld } from './previewWorld';
+import { DEFAULT_GLOBAL_RESOLUTION } from '../src/world/params';
+import { COARSE_RESOLUTION } from '../src/world/coarsePass';
 
 it('measures river invariants on eroded worlds', async () => {
   const gpu = await testGpu();
   if (!gpu) throw new Error('No WebGPU adapter (Dawn) available');
-  const gres = Number(process.env.GRES ?? 1024);
+  const gres = Number(process.env.GRES ?? DEFAULT_GLOBAL_RESOLUTION);
   const rows: string[] = [
     '| seed | km | rises | junction rises | gaps | bed humps | on grid (uniform) | stair-steps / 1000 km | sinuosity median (n) |',
     '| --- | --- | --- | --- | --- | --- | --- | --- | --- |',
@@ -29,7 +31,7 @@ it('measures river invariants on eroded worlds', async () => {
     const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed: s });
     const params = { ...DEFAULT_PLANET_PARAMS, seed: built.seed };
     const R = params.radius;
-    const { global } = await previewWorld(gpu, params, 256, gres);
+    const { global } = await previewWorld(gpu, params, COARSE_RESOLUTION, gres);
     const t0 = performance.now();
     const index = new RiverIndex(global.finish.rivers, {
       height: global.height,

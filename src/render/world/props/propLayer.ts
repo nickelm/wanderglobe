@@ -2,7 +2,7 @@
  * Landform props in the world view: tower karst,
  * sandstone pillars and inselbergs, placed by `worldgen/props.ts`.
  *
- * - **Chunks.** A level-7 data tile (about 12 km) is one chunk, placed once on
+ * - **Chunks.** A level-6 data tile (about 12 km) is one chunk, placed once on
  *   the CPU when it comes within reach: one candidate per PROP_STRIDE² samples.
  * - **Sites.** Height and slope from the tile's samples; rock, province and
  *   biome from the global grid; lakes, river water, towns, roads and pads
@@ -106,7 +106,7 @@ interface Chunk {
   lastUsed: number;
 }
 
-/** Places the props of a level-7 data tile. Pure: no GPU. */
+/** Places the props of a level-6 data tile. Pure: no GPU. */
 export function placePropTile(
   data: TileData,
   maps: PropWorldMaps,
@@ -376,7 +376,7 @@ export class PropLayer {
     this.group.visible = show;
     if (!show) return;
     const R = opts.radius;
-    // The level-7 tiles within reach of the eye's ground point.
+    // The level-6 tiles within reach of the eye's ground point.
     const radial = eye.clone().normalize();
     const { east, north } = frame(radial);
     const wanted = new Map<string, TileKey>();

@@ -4,7 +4,7 @@
  * SPOTS in render.preview.ts.
  *
  *   npx vitest run --config vitest.tools.config.ts tools/spots.preview.ts --silent=false
- *   env: SEED (1983), TRES (256), GRES (1024)
+ *   env: SEED (1983), TRES (128), GRES (512)
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -15,6 +15,8 @@ import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { testGpu } from '../tests/gpu/device';
 import { findSpots } from './landscapeSpots';
 import { previewWorld } from './previewWorld';
+import { DEFAULT_GLOBAL_RESOLUTION } from '../src/world/params';
+import { COARSE_RESOLUTION } from '../src/world/coarsePass';
 
 it('lists landscape spots', async () => {
   const gpu = await testGpu();
@@ -25,8 +27,8 @@ it('lists landscape spots', async () => {
   const { global } = await previewWorld(
     gpu,
     params,
-    Number(process.env.TRES ?? 256),
-    Number(process.env.GRES ?? 1024),
+    Number(process.env.TRES ?? COARSE_RESOLUTION),
+    Number(process.env.GRES ?? DEFAULT_GLOBAL_RESOLUTION),
   );
   const out: Record<string, unknown> = {};
   for (const [kind, s] of await findSpots(global, params.radius)) {
