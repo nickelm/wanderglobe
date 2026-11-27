@@ -1,0 +1,290 @@
+# P-017: Terrain level of detail
+
+Status: in build order (decided 2026-11-27, D-076 to D-082; first package WP-1.11)
+Date: 2026-11-27
+Origin: Niklas, 2026-11-27 (an audit of the terrain renderer and a plan for ground detail near the player)
+Phase: 2 (walkable world); the benchmark package WP-1.11 runs inside phase 1 as a measurement
+
+## Question
+
+How should the world view draw its ground so that a player on foot sees about 3 m of terrain detail at their feet, a player on a summit sees 20 km of vista, and a mid-range laptop holds 60 fps in the browser, with no cracks, no T-junction seams, no visible popping, and the flat-shaded, faceted look of `docs/visual-style.md`? Valheim is the reference for local ground detail: lumpy, varied ground underfoot, rocks and grass that make a meadow read as a place.
+
+The proposal first audits the renderer as it is and explains why earlier attempts at ground detail cost frame time, then compares three terrain schemes, covers the layers that sit on the ground, recommends one approach, and lays out work packages and a benchmark scene.
+
+## Relation to P-016
+
+P-016 (routes, settlements and dioramas, decided the same day as this proposal) shapes what stands on the ground at the scale of a zone; this proposal shapes the ground itself and how all of it is drawn. Its vignettes, footpaths and trails sit on the micro-relief and local variation defined here; this proposal adds no scenery of its own beyond ground cover, boulders and trees.
+
+## Targets
+
+The request's targets, with what they imply in this world's numbers. The planet's radius becomes 500 km (D-042, WP-1.6); figures are given for that radius, with today's 1,000 km in parentheses where they differ.
+
+| Target                                      | What it implies                                                                                                                                                                                                           |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 60 fps on a mid-range laptop                | 16.7 ms per frame for everything: terrain, trees, clouds, post, the game. The style guide already sets 1080p at 75% internal resolution (810 lines) as the reference.                                                     |
+| About 3 m of terrain detail near the player | Vertex spacing of 3 m: quadtree level 12 at R = 500 km (level 13 at 1,000 km). The tile key stops at level 10 today (`MAX_TILE_LEVEL`, `src/core/tiles.ts`), so this needs two (three) more levels.                       |
+| Vistas up to 20 km from high ground         | With about 1,000 px per radian (45° vertical field of view on 810 lines), a 40 px facet at 20 km is about 800 m across: the global grid's resolution (0.77 km per cell at R = 500 km). A 15 m tree at 4 km is under 4 px. |
+| No cracks, no T-junctions, no popping       | Every shared edge must have the same vertices on both sides at every moment, and every change of level must be a continuous morph.                                                                                        |
+| Keep the faceted look                       | Facets of 20 to 40 px on screen at all distances (style guide, _Terrain_), flat normals per triangle, albedo constant per face.                                                                                           |
+
+A useful corollary: at 20 to 40 px per facet, the terrain needs only tens of thousands of visible triangles to fill a 1440 × 810 frame. Geometry count is not where the frame goes, as the audit shows.
+
+## What the code has today
+
+### One frame of terrain
+
+`TerrainRenderer.update` (`src/render/world/terrain/terrainRenderer.ts`) runs this sequence every frame:
+
+1. **Select** tiles by screen-space error on a quadtree per cube face (`src/render/common/terrain/quadtree.ts`). The error of a level is a fixed 5% of its vertex spacing (`reliefPerSpacing: 0.05`), split at 2 px, so a facet is about 40 px across wherever it is. Tiles beyond the horizon or outside the frustum are dropped. A tile splits only when all four children have meshes; until then it stands in for them, so the view has no holes.
+2. **Build** missing meshes on the main thread, best first, within `buildBudgetMs = 8` ms, and at least one per frame (`tileMesh.ts`, `buildTileMesh`). Each mesh is a 65 × 65 grid plus four skirts: 4,485 vertices, 8,704 triangles, 13 typed arrays, 466 KB.
+3. **Request** missing tile data from the GPU synthesizer (`src/world/gpu/tileSynth.ts`) in batches of eight, one batch in flight. The synthesizer writes heights, materials and lake levels for 260 × 260 samples, and the batch is read back to the CPU (`gpu.read`), 545 KB per tile.
+4. **Place** each drawn mesh camera-relative and set its morph factor, then draw one `Mesh` per tile, and one more per forested tile for the canopy shell.
+5. **Evict** least recently used data and meshes over a 600 MiB budget, 45% of it for data.
+
+The GPU bakes tiles only to level 7 (about 24 m between samples at R = 500 km, 48 m today). Levels 8 to 10 read their level-7 ancestor bilinearly and add "render detail", one to three octaves of value noise computed per vertex in TypeScript, then the analytic edits (road corridors, pads) per vertex. Everything finer than the mesh comes from the fragment shader: the micro-facets of `microFacets.ts`, three octaves of hashed triangle lattices about 4 m, 1.2 m and 0.45 m across, within 600 m.
+
+Three other layers build ground detail the same way, on the CPU in the main thread, each under its own budget: the forest (`forestLayer.ts`, placement per quarter of a level-10 tile, 4 ms plus 2 ms of sorting), the ground cover (`groundCoverLayer.ts`, 190 m chunks, 3 ms) and the landform props (`propLayer.ts`, per level-7 tile).
+
+### Measurements
+
+Taken on 2026-11-27 in this cloud container (four cores of an Intel Xeon at 2.3 GHz, Node 22; the GPU is the lavapipe software driver, so GPU times are meaningless and only counts and CPU times are reported). Synthetic tile data stands in where noted; `tools/render.preview.ts` used seed 1983 on a 512-cell global grid.
+
+| Quantity                                                   | Value                                                                                                                                                                       | Source                                        |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| Vertices, triangles, bytes per tile mesh                   | 4,485; 8,704; 466 KB in 8 vertex buffers                                                                                                                                    | `tileMesh.ts`, `terrainBudget.ts`             |
+| Bytes per data tile on the CPU                             | 545 KB                                                                                                                                                                      | `terrainBudget.ts`                            |
+| CPU time to build one mesh, level 7 / 8 / 10               | 9–12 / 9–12 / 13–15 ms, without edits or clearings                                                                                                                          | `buildTileMesh` on synthetic data, mean of 10 |
+| Sum of per-frame build budgets                             | terrain 8 + trees 4 + 2 + cover 3 = 17 ms, each with at least one item per frame                                                                                            | the layers' `buildBudgetMs`                   |
+| Tiles drawn, flat lowland, eye 2 m up                      | 24 tiles, 0.21 M triangles, finest level 10 near the eye                                                                                                                    | `selectTiles` with all tiles ready            |
+| Tiles drawn, view `range` (12 km up, highest range)        | 15 tiles, 23 draws, 0.20 M triangles; three.js 4.5 ms of CPU, terrain 0.5 ms                                                                                                | render preview, `PERF=2`                      |
+| View `hover` (5 m over a meadow), steady state             | 19 tiles, 34 terrain draws (tiles and 15 shells), 0.30 M triangles; trees 104 draws, 0.15 M triangles; CPU 11.7 ms per frame, of which three.js 9.1, terrain 0.7, trees 0.4 | render preview, `PERF=2`                      |
+| View `treeline` (low over a river in forest), steady state | 22 tiles, 40 terrain draws, 0.35 M triangles; CPU 9.9 ms, of which three.js 6.8                                                                                             | render preview, `PERF=2`                      |
+
+Three readings stand out. A single tile mesh costs more CPU than the whole per-frame budget it is built under. The drawn geometry is small: 0.3 M triangles of terrain is a sixth of the style guide's 2 M. And at steady state, with nothing being built, three.js's submission of about 150 draws already takes 9 ms of this CPU (slower per core than a current laptop, but not by a factor of three).
+
+The `hover` render also shows the visual gap. Five meters over a meadow, the ground under the tufts and stones is two or three flat facets 12 to 24 m across; all the variety comes from the cover models, and the micro-facets that would break up the ground are off by default because of their cost.
+
+### Why ground detail slowed the frame
+
+The earlier slowdowns came from where the detail was computed, not from how much of it was drawn. In order of weight:
+
+1. **Detail finer than 24 m is synthesized in JavaScript on the main thread.** Every vertex of a level 8–10 mesh evaluates a bilinear height, four more bilinear lookups for the local relief, one to three noise octaves, the edits (a corridor search per vertex), a clearing test against roads and towns, a 5 × 5 lake-shore search near lakes, and four to eight more samples for its slope. That is 9 to 15 ms per tile here before edits and clearings; a real tile near a town costs more. The rule "at least one mesh per frame" then guarantees a long frame whenever a tile is built. The quality governor's own comments record the symptom: "a tile build or a collected heap lifts the smoothed frame time off the target for most of a second", and before its grace period, "one such frame a minute kept a machine at its lowest step for good" (`src/render/common/qualityGovernor.ts`).
+2. **The layers' budgets add up to more than a frame.** Terrain, trees and cover each get their own slice of the main thread (8, 6 and 3 ms), and none knows of the others. When the camera descends into a new valley, all three have work at once, alongside three.js's own submission (4.5 ms for 23 draws in the `range` view) and the weather feed. A camera that moves fast near the ground, which is exactly when the ground's detail is wanted, makes all of them busy.
+3. **Allocation and round trips.** Each mesh allocates about 0.6 MB of typed arrays (thirteen outputs plus float64 scratch) and uploads 466 KB in eight buffers; each data tile crosses from GPU to CPU (545 KB) only so that the CPU can build a mesh to send back. The garbage this produces shows up as collector pauses, which the governor also names.
+4. **The only way to add geometric detail is a deeper level.** Each level quadruples the tiles per area and builds whole 4,485-vertex meshes on the CPU. Going from 12 m to 3 m at the player's feet would multiply the near-field build work by about 16, and the tile key cannot hold the levels anyway.
+5. **Fragment detail is paid on every pixel of near ground.** The terrain material is one shader that, per pixel, takes the facet normal from screen derivatives, evaluates about a dozen varyings at the face's center, loops over the tile's river, road and light segments, shades land, water, snow sparkle and glints, and, within 600 m, adds three octaves of micro-facets. Near the ground, terrain fills most of the screen, so this is the frame's largest per-pixel cost; the style guide already calls the micro-facets "costly near the ground and off by default". The material is double-sided, and the canopy shell draws the same geometry again with its own shader out to 12 km, so overdraw multiplies the cost.
+6. **Per-object overhead.** Every tile is its own `Mesh` with nine per-object uniforms updated through `onObjectUpdate`; shells double the count, and trees add one draw per placed quarter-tile and kind (104 in `hover`). In the measurements, three.js's submission is the largest CPU item at steady state: 9.1 ms for about 150 draws. More ground detail drawn as more meshes makes this worse in proportion.
+
+The current scheme also has two quality gaps the targets name:
+
+- **Cracks are hidden, not prevented.** The morph factor is set per tile from its parent's screen-space error, so two neighbors at the same level can morph by different amounts, and neighbors at different levels meet at T-junctions. Skirts, hanging up to tens of meters, cover both. With flat shading a skirt falls back to the smooth normal, so where a ridge line crosses a tile edge at a grazing angle a sliver can show.
+- **The error metric ignores the terrain.** A fixed 5% of the spacing treats a salt flat and an arête alike: the flat gets more triangles than it needs, and a 20 km ridge silhouette gets no more than the plain in front of it.
+
+### Z-fighting on terrain facets
+
+Niklas reported on 2026-11-27 that some facets flicker as if two triangles overlapped exactly. Depth precision is not the cause: the app renders with a reversed floating-point depth buffer (`reversedDepthBuffer: true` in `src/app/main.ts`), which resolves millimeters at kilometers. But two triangles do overlap exactly, in two places in today's code. I found both by reading the code and have not reproduced the flicker in a render.
+
+1. **The canopy shell's fade band (the likely cause).** The shell is the tile's own geometry drawn a second time, each vertex lifted by H × lift × share × far (`src/render/world/forest/canopyShell.ts`). Between `range` − `fade` and `range`, 9 to 12 km by default, `far` falls to zero and the shell "flattens back onto the ground", as its header says. The fragment stage discards the shell only where the forest-edge lift is under 0.04, not where `far` is near zero. So over forest in that band, shell triangles lie within float rounding of the terrain's own triangles, computed by the same formula in a different shader. Which of the two wins varies per pixel, and per frame as the draw order of the two coincident meshes changes. The shell's canopy shade differs from the terrain's canopy shading, so whole facets flicker. The same happens inside a forest wherever a stand's top H is near zero.
+2. **Coincident skirts.** Two neighboring tiles hang skirts from the same edge vertices, in the same vertical plane. Where a crack opens between them (neighbors morphing by different amounts), both skirts show through it and fight. These would be thin slivers along tile edges, not whole facets.
+
+**How to confirm it:** in the debug panel, turn off "Forest canopy (shell)". If the flicker stops, it is case 1, and "Canopy range (km)" moves the band where it happens. **The fix:** the shell discards wherever its lift falls under a small fraction of the distance, so it never lies on the ground; package 2 carries it. CDLOD removes case 2 with the skirts.
+
+### What already works and should survive
+
+The audit also shows what to keep. The quadtree on cube-face tile keys, its exact horizon test and its float64 tile origins are sound; geomorphing exists and uses the CDLOD parent-surface construction (`positionParent`); tiles are pure functions of direction, so neighbors agree on shared samples; the facet normal from derivatives (`facets.ts`) and the per-face evaluation (`faceShading.ts`) need nothing from the mesh but a grid coordinate. The proposal reuses all of them.
+
+## Options
+
+### A. The current approach, tuned
+
+Keep unique meshes per tile and move their construction off the main thread: `buildTileMesh` is pure TypeScript and could run in a worker pool on transferred data tiles, as the alignment workers already do. Add a single main-thread scheduler for all layers' building, a per-tile error from the data, single-sided culling, and two more tile levels.
+
+- **For:** small steps; every change is local; it would remove the hitches of cause 1 and most of cause 2.
+- **Against:** data still crosses GPU → CPU → worker → GPU; memory per tile stays near 1 MB; detail still costs CPU per vertex, so 3 m at the feet means building 16 times more near-field vertices in workers; draws and per-object uniforms stay per tile; cracks stay hidden by skirts. It treats the symptoms of the architecture.
+
+### B. CDLOD on the cube-sphere quadtree, with GPU-resident tiles
+
+Continuous distance-dependent level of detail (CDLOD, Strugar 2009) draws every quadtree node with one shared grid mesh. The vertex shader reads the height from a texture and morphs each vertex toward the parent's grid as the vertex approaches the outer edge of its level's distance range, so that on a level boundary every vertex already lies where the coarser neighbor's vertex lies. Here it would mean:
+
+- **Pages.** The synthesizer writes each tile's heights, materials and derived fields (slope, coast distance, forest edge density) into a pool of GPU texture pages instead of reading them back. A second kernel synthesizes levels 8 to 12 on the GPU from the level-7 page plus render detail, micro-relief and the edits, so nothing finer than 24 m is computed in JavaScript.
+- **Drawing.** One instanced draw for the terrain and one for the shell. Per-instance data (tile key, float64 origin minus the eye written as float32, page index, river, road and light ranges) moves from per-object uniforms into a storage buffer.
+- **Seams.** The morph is per vertex and a function of distance, so neighbors agree on their shared edge by construction. The selection keeps neighbors within one level of each other (a restricted quadtree), and the morph is complete at a level's outer range. No skirts are needed; a short one can stay as a debug aid.
+- **Precision.** Each node keeps its float64 origin; positions inside a node stay small, as today.
+
+- **For:** keeps the quadtree, the horizon culling and the tile keys; the GPU already synthesizes tiles; the CPU does only selection, a few hundred node visits; it is terrain-adaptive and handles a camera from 1.7 m to orbit; it removes cracks by construction; draws fall from hundreds to a handful.
+- **Against:** the one height function needs a CPU twin of the GPU detail kernel for point queries (the walker's feet, tree and prop placement), with a test that bounds their difference; vertex texture fetch costs a little per vertex; the morph moves facets continuously, which on flat shading reads as a facet slowly folding (acceptable at 20 to 40 px, but to be judged in renders).
+
+### C. Geometry clipmaps
+
+Geometry clipmaps (Losasso and Hoppe 2004; the GPU version of Asirvatham and Hoppe 2005) draw nested square rings of a regular grid centered on the viewer, each ring twice the spacing of the one inside it, with heights kept in toroidally updated textures. As the viewer moves, each ring updates only the strip of texels that came into range.
+
+- **For:** constant geometry and almost no CPU work; streaming is incremental and predictable for a walker; seams between rings are handled by a blend region, in the same spirit as CDLOD's morph.
+- **Against:** clipmaps are planar. A cube-sphere needs one clipmap per face near face edges, or a projection that distorts near the cube's corners; a player walking across a face seam is the case that breaks first. Detail is view-independent: rings spend the same triangles on a lake as on a gorge, and a viewer high above the ground wastes the finest rings on terrain far below. The ring's footprint follows the eye, not the view, so a 20 km vista from a summit gets no more detail along the line of sight than behind the viewer's back. The tile synthesizer's output, which is a quadtree of tiles, would have to be resampled into rings.
+
+### Comparison
+
+|                             | A. Current, tuned                                              | B. CDLOD on pages                    | C. Geometry clipmaps          |
+| --------------------------- | -------------------------------------------------------------- | ------------------------------------ | ----------------------------- |
+| CPU per frame               | worker builds; selection                                       | selection only                       | ring updates only             |
+| Main-thread hitches         | rare                                                           | none from terrain                    | none from terrain             |
+| Draws for terrain and shell | one per tile and shell (34–40 measured, more over high relief) | two to four                          | one per ring                  |
+| Memory per tile or ring     | about 1 MB (CPU and GPU)                                       | about 80 KB (GPU)                    | fixed per ring                |
+| Cracks and T-junctions      | hidden by skirts                                               | prevented by construction            | blended at ring edges         |
+| Popping                     | per-tile morph                                                 | per-vertex morph by distance         | blend region                  |
+| Sphere and face seams       | handled (tile keys)                                            | handled (tile keys)                  | needs per-face handling       |
+| Terrain-adaptive            | no (fixed error)                                               | yes (error per node)                 | no                            |
+| Vistas from high ground     | yes                                                            | yes                                  | weaker (rings follow the eye) |
+| Fits the existing code      | fully                                                          | quadtree, keys, synthesizer, shading | synthesizer only              |
+| Work                        | small to medium                                                | medium to large                      | large                         |
+
+## The rest of the ground
+
+### GPU micro-relief by terrain type
+
+Between the 24 m of the baked level-7 tile and the 3 m mesh, the ground needs shapes of its own, or it reads as smooth bilinear slopes with noise on them. The GPU detail kernel adds them as functions of direction and the level-7 data, so tiles still agree on shared samples and coarse tiles stay low-pass versions of fine ones. Each kind is gated by the three layers of rule 13 and never changes them:
+
+| Micro-relief         | Gate (layer)                                         | Shape                                                                                | Wavelength, amplitude          |
+| -------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------ |
+| Hillocks and lumps   | grassland, moor, pasture (biome); damped on farmland | smoothed cellular bumps                                                              | 8–30 m, 0.3–1.5 m              |
+| Hummocks and kettles | glaciation mask (landform)                           | rounded mounds with hollows between                                                  | 15–60 m, 1–4 m                 |
+| Talus and rubble     | steep slope below rock faces; lithology for size     | sharp cellular blocks, stepped                                                       | 4–12 m, 0.5–2 m                |
+| Gorge and cliff rims | high slope next to low slope (landform), hard rock   | a remap that keeps the rim flat and the wall steep, instead of the bilinear roll-off | rim within one or two vertices |
+| Ledges and benches   | layered rock (lithology), already stepped at 75 m    | finer steps on cliff faces                                                           | 3–10 m                         |
+| Dunes and ripples    | sand sea (biome), wind direction from the climate    | asymmetric ridges                                                                    | 20–80 m, 1–5 m                 |
+
+Rules for all of them: micro-relief is part of the tile synthesis, applied before the edits, so road corridors and pads flatten it; river channels are cut last, so nothing raises the ground in a channel; amplitude fades on floodplains as the existing detail does; each kind has a CPU twin for the one height function. Anything smaller than about two vertex spacings (6 m) cannot be geometry at 3 m spacing: boulders, tussocks and stones stay instanced models, and the micro-facets keep the stepped shading below a meter, retuned without their 4 m octave, which the mesh now carries.
+
+Valheim shows the balance to aim for. Its meadows read as lumpy because the ground itself undulates at the scale of a few meters, and rocks and grass clumps sit in those undulations; the ground's texture does little of the work. The `hover` render above has the clumps and rocks but not the undulation. Following Niklas's feedback, hillocks are the baseline on all soft ground (every biome but rock, ice, sand and water), not a feature of a few biomes; the other kinds add to them where their gates hold.
+
+### What the Valheim references show
+
+Niklas added three Valheim screenshots on 2026-11-27: an oak over a meadow at a forest edge, a longhouse on a grassy rise, and a misty shore with standing stones. What they show, and what carries over to a faceted, flat-shaded world:
+
+| In the references                                                                                         | In Wanderglobe's style                                                                                                                                                           |
+| --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The ground never lies flat: mounds and hollows of 5–20 m, under a meter high, on every slope              | Hillocks as the baseline micro-relief on soft ground (above)                                                                                                                     |
+| A continuous carpet of grass, taller than our tufts, whose tips catch the sun and show the ground's shape | Dense instanced grass near the camera (to about 40 m), GPU-placed; beyond it the terrain's own color matches the carpet's mean, so the carpet fades rather than ending at a line |
+| Patches of color 5–20 m across: bare earth, dry orange-brown grass, darker ground under trees             | Color patches per facet from cell noise, gated by moisture, slope, canopy and wear                                                                                               |
+| Boulders half buried, mossy on top, clustered at slope breaks and around tree roots, from pebbles to 2 m  | Boulders sunk by size, tops tinted by the biome (moss, snow, lichen), placed in clusters and preferring slope breaks                                                             |
+| Set pieces: a ring of standing stones on a knoll, a fallen trunk, rocks in the shallows                   | P-016's vignettes (below)                                                                                                                                                        |
+| Worn ground under the house and along paths                                                               | Wear masks from settlements, roads and P-016's footpaths and trails (D-066) darken and bare the ground                                                                           |
+| Depth from haze and light shafts, with trees fading into the mist                                         | Exists (volumetric fog and aerial perspective); impostors and the shell must fade into the haze, never end against it                                                            |
+
+What does not carry over: painted textures, leaf cards, depth of field and photographic bark, which the style guide excludes. The references' charm comes from shape, clustering and color patches, all of which a faceted world can have.
+
+### Local variation at the fine scale
+
+Undulation gives the ground shape; Niklas's feedback also asks for variety from place to place, so that two meadows a kilometer apart do not look alike and a walk turns up something new every minute. At running speed a minute is about 330 m. Four mechanisms, all deterministic from the seed and gated by the three layers of rule 13:
+
+1. **Patches with character.** As the forest is a mosaic of stands 100–400 m across, open ground becomes a mosaic of patches 200–600 m across, each with its own values within the biome's range: micro-relief amplitude and wavelength, grass height and density, rock density and size, flower color and share, bare-earth share. One meadow is hummocky and stony, the next smooth and full of flowers.
+2. **Color patches** at 5–20 m inside a patch, as in the references, constant per facet as all terrain color is.
+3. **Clustered scatter.** Cover, boulders and shrubs are placed as clusters (a parent point with children around it), not uniformly; clusters prefer slope breaks, the feet of rocks and the edges of trees.
+4. **Vignettes.** Small compositions such as a ring of standing stones on a knoll, a fallen trunk with fungi, a boulder pile, a spring with reeds or a cairn on a pass. These are the smallest scale of P-016's diorama grammar (D-070), placed by its ambient placer (WP-2.8) as a pure function of the cell (D-069); this proposal defines none of its own. What it owes them: micro-relief under them that their site requirements can read through the one height function, cover and boulder kits their parts can use, and GPU placement that leaves their footprints clear.
+
+These serve pillar 4 (discovery) at the smallest scale; the director's landmarks and quest hubs serve it at the largest.
+
+### Instanced props and ground cover
+
+Today trees, cover and props are placed on the CPU when their chunk comes into reach and copied into instance buffers. With GPU pages, placement moves into compute passes: per chunk, a kernel reads the height and material pages, hashes each candidate cell from the seed (the same hash the CPU uses today), and appends survivors to an instance buffer; a second pass culls instances against the frustum and distance each frame and writes the arguments of an indirect draw. three.js r187 supports indirect draws on the WebGPU backend (`BufferGeometry.setIndirect` with an `IndirectStorageBufferAttribute`). WGSL atomics count the appended instances; they are GPU atomics and need no cross-origin isolation, so rule 8 holds.
+
+Items with gameplay weight keep a CPU record: props with colliders (karst towers, pillars) and, later, anything a quest or a combat rule reads. Purely visual cover (tufts, flowers, pebbles) lives only on the GPU. The forest's canopy height H stays the gameplay representation of a forest, as the style guide already says.
+
+### Trees instead of the shell near the camera
+
+Today the canopy shell is the understory between the instanced crowns within 600 m and the forest's whole mass beyond. Niklas's direction of 2026-11-27 (D-081): near the camera, individual trees replace the shell entirely; the shell stays for long range. Inside a forest the player then sees trunks, the ground between them and light through the gaps, as in the first reference image, instead of a dark sheet under crowns.
+
+What it costs: with a horizontal view of about 72° and crowns on an 8 m lattice, closed forest holds about 3,500 trees in view within 600 m, 22,000 within 1.5 km and 39,000 within 2 km. With full models (40–80 triangles) to 350 m and far models (18–28) beyond, 1.5 km of closed forest is about 0.6 M triangles. Drawn as one indirect draw per species and model, that fits the budget. Drawn as today's one draw per quarter tile and kind, it does not; the change therefore lands with GPU placement (package 7). The shell begins where whole trees end, about 1.5 km at the laptop tier (the benchmark sets the figure), and rises behind the last trees as trees today shrink into it. The forest floor then needs its own cover: litter, ferns, fallen trunks and darker ground.
+
+### Impostors for distant trees
+
+Trees are instanced to 600 m (crowns) and 1.2 km (whole trees), with the canopy shell to 12 km. That serves closed forest, but the hedgerows, tree rows, riverside woods and lone landmark trees, the things a traveller navigates by, vanish at 1.2 km, which a 20 km vista notices. Octahedral impostors fill the gap: at startup, the tree kit's specs are rendered into an atlas of 8 to 16 views per species with flat-shaded albedo and normal per texel, so an impostor lights like its model; everything stays generated in code. Lines, singles and forest-edge trees draw as impostors from 1.2 km to about 4 km, cross-faded from the far model over 100 m. Beyond 4 km a 15 m tree is under 4 px and the terrain's canopy shading takes over. At about 9 species × 16 views × 128² texels × 8 bytes, the atlas takes about 20 MB with mipmaps.
+
+### Culling
+
+- **Quadtree:** keep the frustum and exact horizon tests; add a per-node height range from the page (the bounds are already per tile once a mesh exists).
+- **Terrain occlusion:** a valley floor hides most of the land behind its ridges. A horizon map, the maximum elevation angle per azimuth around the eye computed from the coarse pages, culls nodes whose top lies under it. It is cheap and does most of the work in mountains.
+- **Instances:** frustum and distance culling in the compute pass; occlusion against the previous frame's depth pyramid as a later step, only if the benchmark shows forest overdraw behind ridges.
+- **Shading:** single-sided terrain, and a depth-only pre-pass for terrain and shell to test whether removing overdraw of the expensive terrain shader pays for the extra vertex pass.
+
+### Memory budgets
+
+| Item                                                                                    | Unit         | Count (laptop tier) | Total       |
+| --------------------------------------------------------------------------------------- | ------------ | ------------------- | ----------- |
+| Terrain pages (height R32F, material RGBA8, derived 2 × RG16F; 69² texels with borders) | about 80 KB  | 1,024               | 80 MB       |
+| Instance buffers: trees, cover, props                                                   | 24–48 B each | 0.6 M               | 25 MB       |
+| Impostor atlas                                                                          | about 20 MB  | 1                   | 20 MB       |
+| Shared grid and index buffers                                                           | under 1 MB   | 1                   | 1 MB        |
+| CPU: selection, page table, CPU-twin cache for the player's surroundings                |              |                     | under 50 MB |
+
+That is about 130 MB of GPU memory for terrain and vegetation, against about 330 MB of meshes and 270 MB of CPU data in today's default budget of 600 MiB. Integrated laptop GPUs share system memory with the browser, so the smaller figure matters. The quality governor sizes the page pool by tier.
+
+## Recommendation
+
+**Option B: CDLOD on the existing cube-sphere quadtree, with tiles resident on the GPU**, plus GPU micro-relief, GPU placement of cover and trees, impostors for lines and singles, and horizon-map culling. It keeps what works (keys, horizon test, synthesizer, facet shading), removes the causes of the slowdowns at their source (JavaScript synthesis and per-tile meshes on the main thread), prevents cracks by construction instead of hiding them, and reaches 3 m at the feet by adding levels that cost GPU microseconds instead of CPU milliseconds. Option A is a fallback if B stalls; its scheduler and per-node error carry over. Option C solves a problem this world does not have (a flat, uniform terrain) and creates one it would have (face seams).
+
+### Frame budget at the reference laptop
+
+The reference machine is an Asus ROG Zephyrus G14 with an NVIDIA RTX 5070 Ti Laptop GPU (D-077). Two consequences:
+
+- The machine is toward the upper end of the laptop range, so 60 fps on it is the target of the laptop tier, and the existing tablet tier and the quality governor keep weaker machines playable. A second run of the summit path on the G14's integrated GPU gives a lower-tier check without a second machine.
+- The G14 has two GPUs. The app asks for the `high-performance` adapter (`src/render/common/webgpuSupport.ts`), but the browser and the operating system decide which one it gets. The benchmark records the adapter's description from `GPUAdapter.info` with every run and refuses to report a laptop-tier result from the integrated GPU.
+
+| Part                                                                  | Budget     |
+| --------------------------------------------------------------------- | ---------- |
+| Main thread: selection, streaming, scheduling of every layer together | ≤ 2 ms     |
+| Main thread: three.js submission, game, weather                       | ≤ 4 ms     |
+| GPU: terrain and shell                                                | ≤ 4 ms     |
+| GPU: trees, impostors, cover, props                                   | ≤ 3 ms     |
+| GPU: sky, clouds, precipitation                                       | ≤ 4 ms     |
+| GPU: post                                                             | ≤ 2 ms     |
+| Headroom                                                              | about 2 ms |
+
+### Work packages
+
+The first package is WP-1.11 in phase 1 (D-082). The rest belong to phase 2 beside P-016's WP-2.1 to WP-2.8 and are numbered when Niklas sets the order of the two sets; packages 2 to 5 touch only the renderer and can run alongside P-016's route and settlement work, while package 8 should come before P-016's ambient placement (WP-2.8), which places its vignettes on this ground. Each needs Niklas's sign-off before the next, and each ends with the benchmark run and its table.
+
+1. **WP-1.11 Terrain benchmark and baseline.** The scene below, its tool and a first table of the current renderer, headless and on the G14. It changes no behavior. _Done when:_ the baseline is recorded in this proposal's appendix and in `docs/visual-style.md`'s performance section.
+2. **One build scheduler and the cheap fixes.** A single main-thread budget shared by terrain, trees, cover and props (no "at least one each"); single-sided terrain; a per-node error from the data in place of the fixed 5%; the canopy shell's z-fighting fix; the depth pre-pass trial. _Done when:_ the benchmark's hitches over 33 ms fall by half, the coplanarity check reports zero, and the renders show no other visual change.
+3. **GPU tile pages.** The synthesizer writes into a page pool; a kernel derives slope, coast distance and forest edge density; data tiles stop going to the CPU except for the CPU twin's patches. _Done when:_ the current meshes read their attributes from pages, readback per tile is gone, and the GPU tests pass.
+4. **CDLOD terrain.** One shared grid, instanced; vertex shader height fetch and distance morph; restricted quadtree; per-instance storage for what the per-object uniforms carry; one draw for terrain, one for shell; skirts off. _Done when:_ the crack and T-junction checks of the benchmark report zero, the popping metric is under its threshold, and the faceted look matches the baseline renders.
+5. **Levels 11 and 12 and the GPU detail kernel.** `MAX_TILE_LEVEL` to 12 (after WP-1.6); render detail and edits in WGSL with a CPU twin; a test bounding their difference at a centimeter; `GENERATOR_VERSION` unchanged unless baked output changes. _Done when:_ the walker stands on 3 m facets, its feet and the drawn surface agree within the test's bound, and the frame budget holds.
+6. **Micro-relief by terrain type.** Hillocks on all soft ground first, then the other kinds of the table one at a time, each with renders (`hover`, `skid`, a gorge rim, a moraine) and the style guide updated in the same commit; micro-facets retuned. _Done when:_ Niklas signs off the look on the renders.
+7. **GPU placement and culling of cover and trees; trees replace the near shell.** Compute placement into instance buffers, indirect draws, GPU frustum and distance culling; CPU records only for items with colliders; whole trees to about 1.5 km and the shell beyond them only (D-081). _Done when:_ the same seed places the same items as the CPU did (a comparison test), the layers' main-thread time is under 0.5 ms, and the walk path through closed forest holds the frame budget.
+8. **Local variation.** Patches with character, color patches, clustered scatter, the dense grass carpet near the camera, mossy and buried boulders and wear masks, with renders of two meadows a kilometer apart; P-016's vignettes (WP-2.7, WP-2.8) stand on this ground. _Done when:_ Niklas signs off the look, and the walk path holds the frame budget.
+9. **Impostors for lines and singles.** The atlas built at startup from the tree specs; impostors 1.2 to 4 km with a cross-fade. _Done when:_ hedgerows and landmark trees read at 4 km in the `range` and summit views with no popping at the cross-fade.
+10. **Horizon-map culling and the memory governor.** Occlusion of nodes under the horizon map; page pool and instance budgets by quality tier, stepped by the quality governor after the atmosphere. _Done when:_ the gorge leg of the benchmark draws at least 30% fewer nodes and memory stays inside the table at every tier.
+
+### Benchmark scene
+
+One fixed seed (1983, as the render previews use) at the default grid, and four camera paths as data files, each a list of timed keyframes, so the same path runs in the browser and headless:
+
+1. **Walk** (120 s): the walker's third-person camera at running speed (5.5 m/s) from a village through a meadow, along a forest edge, 200 m into closed forest and out over a stream crossing. Tests near detail, cover, tree edges, the trees that replace the near shell, and the facets at the feet.
+2. **Summit** (60 s): climbing to a summit, then a slow 360° turn. Tests the 20 km vista, impostors, ridge silhouettes and horizon culling.
+3. **Gorge** (60 s): along a canyon rim and down into it. Tests rim sharpening, talus and terrain occlusion.
+4. **Glide** (60 s): a griffin's height of 300 m at 30 m/s across a face seam of the cube. Tests streaming at the highest speed and the seams of tiles and faces.
+
+Measured per path: frame time at the 50th, 95th and 99th percentile, the longest frame and the count over 33 ms; main-thread time by section (`sectionTimer.ts`); GPU time by pass (`gpuTiming.ts`, timestamp queries); draws and triangles; nodes visited and drawn; tiles synthesized per second and the time from a tile being wanted to being drawn; GPU and JavaScript heap memory. Three image checks run headless. A **coplanarity check** renders the depth of the terrain alone and of each layer drawn on it (the shell today) from the same camera and counts pixels where the two depths agree within a relative 10⁻⁶ (target zero): it catches z-fighting even when a single deterministic frame shows no flicker. A **crack check** that draws terrain only over a magenta clear color and counts magenta pixels below the horizon line (target zero), and a **pop check** that compares consecutive frames of a slow path pixel by pixel and reports the largest frame-to-frame change in terrain pixels away from moving objects (target: no change larger than the morph produces in one frame). Results go to `tools/out/bench-<path>-<date>.json`, and each work package adds a row to a table in this proposal.
+
+Headless runs give counts and the image checks on any machine; frame times come from the G14 only. Every result file records the seed, the commit, the browser and the adapter.
+
+## Decision
+
+Niklas, 2026-11-27, recorded in `docs/decision-log.md`:
+
+1. **D-076.** CDLOD on the cube-sphere quadtree with GPU-resident tiles (option B); the tuned current approach (option A) is the fallback.
+2. **D-077.** The reference machine for 60 fps is an Asus ROG Zephyrus G14 with an RTX 5070 Ti Laptop GPU.
+3. **D-078.** 3 m is the finest vertex spacing for now (level 12 at R = 500 km); the micro-relief kinds and their order stand as in package 6, with hillocks on all soft ground first.
+4. **D-079.** The one height function gets a CPU twin of the GPU detail kernel, with a test bounding their difference.
+5. **D-080.** Impostors for lines and singles (hedgerows, tree rows, riverside woods, landmark and edge trees) only.
+6. **D-081.** Near the camera, individual trees replace the canopy shell; the shell stays for long range. The distance where one gives way to the other is set from the benchmark.
+7. **D-082.** The benchmark package starts now as WP-1.11, inside phase 1, as a measurement that changes no behavior.
+
+Feedback of the same day, folded in above: the z-fighting report (diagnosis under _What the code has today_), more local variation at the fine scale (_Local variation at the fine scale_, package 8), and the Valheim references (_What the Valheim references show_).
+
+## References
+
+- F. Strugar, "Continuous Distance-Dependent Level of Detail for Rendering Heightmaps", _Journal of Graphics, GPU, and Game Tools_ 14(4), 2009.
+- F. Losasso and H. Hoppe, "Geometry Clipmaps: Terrain Rendering Using Nested Regular Grids", _ACM SIGGRAPH_ 2004.
+- A. Asirvatham and H. Hoppe, "Terrain Rendering Using GPU-Based Geometry Clipmaps", _GPU Gems 2_, 2005.
+- T. Ulrich, "Rendering Massive Terrains using Chunked Level of Detail Control", _SIGGRAPH_ course notes, 2002.
+- R. Brucks, "Octahedral Impostors", 2018, as used for distant trees in several open-world games.

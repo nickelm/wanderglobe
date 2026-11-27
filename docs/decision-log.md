@@ -4,7 +4,7 @@ Every decision that cannot be derived from the code, with its date, rationale an
 
 Status words: **holds**, **superseded**, **open**. Ids are `D-nnn` and never reused.
 
-The entries dated 2026-11-26 were written on the day the design document arrived. D-001 to D-025 record what the code base already embodied, taken from the former `CLAUDE.md` rules and the extraction notes (`docs/archive/extraction-notes.md`); D-026 to D-041 record the decisions of `docs/design.md` by section; D-042 to D-051 are the conflicts between the code and the design, of which D-042 to D-047 and D-051 were decided the same day and D-048 to D-050 stay open; D-052 to D-064 record Niklas's answers to the first proposals; D-065 to D-075 his answers to P-016 (2026-11-27).
+The entries dated 2026-11-26 were written on the day the design document arrived. D-001 to D-025 record what the code base already embodied, taken from the former `CLAUDE.md` rules and the extraction notes (`docs/archive/extraction-notes.md`); D-026 to D-041 record the decisions of `docs/design.md` by section; D-042 to D-051 are the conflicts between the code and the design, of which D-042 to D-047 and D-051 were decided the same day and D-048 to D-050 stay open; D-052 to D-064 record Niklas's answers to the first proposals; D-065 to D-075 his answers to P-016 (2026-11-27); D-076 to D-082 his answers to P-017, terrain level of detail (2026-11-27).
 
 ## Decisions that hold from the globe
 
@@ -330,3 +330,35 @@ A cave is a model set into a steep slope on a pad: a mouth and one chamber of up
 ### D-075 · 2026-11-27 · holds · About 15% of dioramas have no route
 
 The hidden fraction starts at about 15%: dioramas that no path or trail reaches, found by leaving the path (design pillar 4). A tuning value.
+
+## Decisions on P-017, terrain level of detail
+
+Niklas's answers of 2026-11-27 to P-017 (`docs/proposals/P-017-terrain-level-of-detail.md`), with his feedback of the same day; the proposal records the same decisions and the audit behind them.
+
+### D-076 · 2026-11-27 · holds · CDLOD on GPU-resident tiles
+
+The terrain moves to continuous distance-dependent level of detail on the existing cube-sphere quadtree: one shared grid drawn instanced, heights fetched in the vertex shader from tile pages kept on the GPU, a per-vertex morph by distance, a restricted quadtree, no skirts. Detail finer than the level-7 bake is synthesized on the GPU. The audit showed that the earlier slowdowns came from building meshes and synthesizing detail in JavaScript on the main thread, and from per-tile draws, not from the amount of geometry. Tuning the current approach is the fallback. P-017.
+
+### D-077 · 2026-11-27 · holds · The reference laptop is a Zephyrus G14 with an RTX 5070 Ti
+
+The 60 fps target of the laptop tier is measured on an Asus ROG Zephyrus G14 with an NVIDIA RTX 5070 Ti Laptop GPU, at 1080p and 75% internal resolution. The benchmark records the browser's adapter and refuses a laptop-tier result from the integrated GPU; the tablet tier and the quality governor keep weaker machines playable. P-017.
+
+### D-078 · 2026-11-27 · holds · 3 m is the finest terrain spacing, for now
+
+The finest vertex spacing near the player is 3 m: quadtree level 12 at the 500 km radius of D-042, two levels below today's limit. Finer shapes are models (boulders, tussocks) and micro-facets. Micro-relief comes in by terrain type, hillocks on all soft ground first. Tentative: revisited after the micro-relief renders. P-017.
+
+### D-079 · 2026-11-27 · holds · A CPU twin keeps the one height function
+
+The GPU detail kernel has a CPU twin that evaluates the same function for point queries (the walker's feet, placement, line of sight), with a test bounding their difference at a centimeter. No readback of tiles serves the height function. D-012 holds unchanged. P-017.
+
+### D-080 · 2026-11-27 · holds · Impostors for lines and singles of trees
+
+Octahedral impostors, rendered at startup from the tree kit's specs, draw hedgerows, tree rows, riverside woods, landmark trees and forest-edge trees from 1.2 to about 4 km. Closed forest keeps the canopy shell at long range. P-017.
+
+### D-081 · 2026-11-27 · holds · Trees replace the canopy shell near the camera
+
+Near the camera, individual whole trees replace the canopy shell entirely, so a forest shows trunks and ground between them; the shell stays for long range, rising behind the last trees. The distance where one gives way to the other (about 1.5 km at the laptop tier) is set from the benchmark. It lands with GPU placement of trees, since one draw per quarter tile and kind cannot carry the count. P-017.
+
+### D-082 · 2026-11-27 · holds · The terrain benchmark runs inside phase 1
+
+The benchmark of P-017 (four camera paths on seed 1983, frame-time, memory and draw statistics, and coplanarity, crack and pop checks) is built now as WP-1.11, a measurement that changes no behavior, so that every later terrain package is judged against a baseline. P-017.

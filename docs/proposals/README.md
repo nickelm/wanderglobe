@@ -45,3 +45,4 @@ Ids are `P-nnn` and never reused. File names are `P-nnn-slug.md`.
 | P-014 | [Specialist: encounter designer](P-014-encounter-designer.md)                                   | prioritized    | 5     | Section 7       |
 | P-015 | [Specialist: landmark placer](P-015-landmark-placer.md)                                         | prioritized    | 4     | Section 7       |
 | P-016 | [Small-scale structure: routes, settlements and dioramas](P-016-routes-paths-and-dioramas.md)   | in build order | 2–6   | Niklas          |
+| P-017 | [Terrain level of detail](P-017-terrain-level-of-detail.md)                                     | in build order | 1–2   | Niklas          |

@@ -73,15 +73,21 @@ The gaps carried from `docs/archive/extraction-notes.md` that touch the foundati
 
 **Done when:** the full suite passes on the development machine, or each remaining failure is a documented, deliberate exception.
 
+### WP-1.11 Terrain benchmark — decided, to build
+
+Decision D-082 (P-017): the terrain benchmark is built inside phase 1 as a measurement that changes no behavior, so every terrain package of phase 2 is judged against a baseline. Four camera paths on seed 1983 as keyframe files (walk through meadow and closed forest, summit with a 360° turn, gorge rim, a griffin's glide at 300 m and 30 m/s across a cube-face seam), run headless (`tools/render.preview.ts` machinery) and in Chromium (`tools/browser/`). Per path: frame time percentiles and frames over 33 ms, main-thread time by section, GPU time by pass where timestamp queries exist, draws, triangles, tiles drawn and built, streaming latency, memory, and the browser's adapter. Three headless image checks: coplanarity (z-fighting), cracks, popping. Results to `tools/out/bench-*.json`.
+
+**Done when:** the four paths run headless and in the browser, the image checks run on this repository's own renders, and the baseline table for the G14 (D-077) and for a headless run is in P-017 and in the performance section of `docs/visual-style.md`.
+
 ### WP-1.10 Phase exit
 
 `npm run check` green, CI green on `main`, every document in step with the code, the open decisions of phase 1 (D-048 to D-050) either decided or explicitly deferred with a phase named, and the sign-off recorded in the decision log.
 
 ## Phase 2: Walkable world — next
 
-A third-person character walks the globe with the day-night cycle, weather and long view distances; low-polygon vegetation, rocks and settlements. Carries the recasting of D-043 (the WP-1.7 inventory, over several packages since D-065), the controls of D-050, and the small-scale structure of P-016 (D-065 to D-075): railways out, four route classes, settlements at fantasy scale with organic plans, the zone tier, paths and trails, and the first dioramas. Depends on nothing open beyond D-050.
+A third-person character walks the globe with the day-night cycle, weather and long view distances; low-polygon vegetation, rocks and settlements. Carries the recasting of D-043 (the WP-1.7 inventory, over several packages since D-065), the controls of D-050, and the small-scale structure of P-016 (D-065 to D-075): railways out, four route classes, settlements at fantasy scale with organic plans, the zone tier, paths and trails, and the first dioramas; and the terrain level of detail of P-017 (D-076 to D-081): a build scheduler and fixes, GPU tile pages, CDLOD, levels 11–12 with GPU detail, micro-relief, GPU placement with trees in place of the near canopy shell, local variation, impostors, horizon culling and the memory governor. Depends on nothing open beyond D-050.
 
-The packages below come from P-016 and run in this order once phase 1 closes; the proposal holds the design and the figures they cite. The character, its camera and controls (D-050) and the rest of the recasting (lamps for streetlights, chimney, forge and kiln smoke for plumes) are broken into packages at phase 1's exit and slot in around them.
+The packages below come from P-016 and run in this order once phase 1 closes; the proposal holds the design and the figures they cite. The character, its camera and controls (D-050) and the rest of the recasting (lamps for streetlights, chimney, forge and kiln smoke for plumes) are broken into packages at phase 1's exit and slot in around them. P-017's nine terrain packages get their numbers then too: its renderer packages can run alongside the route and settlement work, and its local variation should come before WP-2.8, which places vignettes on that ground.
 
 ### WP-2.1 Railways out
 
