@@ -3,7 +3,7 @@
  * world into zones, level bands and a main quest line; characters, combat, quests, gear and
  * travel.
  *
- * Layering (eslint.config.js, D-065): headless. It reads the world through the world graph
+ * Layering (eslint.config.js, D-076): headless. It reads the world through the world graph
  * (src/world/graph/) and the one height function (src/world/edits/), and the history
  * simulation's exports; it never imports the renderer, the app pages or the graphics packages.
  * The app reads the game's state and drives the view, so the rules run in Node tests, in
