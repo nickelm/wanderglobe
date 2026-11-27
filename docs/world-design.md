@@ -63,16 +63,18 @@ A **coarse pass** at 256 × 256 per face runs steps 1–9 on the CPU in the work
 
 **The store** (`src/world/worldStore.ts`) is one IndexedDB database, `wanderglobe-worlds` (version 2), with two object stores. `worlds` is the cache: a record per world keyed by its seed and a hash of the planet parameters, both grid resolutions and `GENERATOR_VERSION`, dropped when the version changes; the debug panel's *Clear world cache* empties it. `saves` holds the player's saves (`SaveRecord`, format 1), keyed by an id: a name, the profile (one, `default`, until profiles arrive; decision log D-047), the world as its parameters, its two resolutions and the generator version that wrote it, the character's ground position (planet-centered meters) and heading, the world time, the weather preset and the time saved (seconds since the Unix epoch). A save never points at a cached world: loading one looks up the world's key under the current generator and regenerates the world from its seed when the cache is cold, so clearing the cache never loses a save. A save written by another generator version still loads, into the world that version now gives, and the start screen marks it. The calendar's epoch and the weather's state are functions of the world and need no storing.
 
-**Generation time.** Every build reports its stage timings (`src/world/timingReport.ts`): the console prints them, and with `?dev` the debug panel's *Build timings* shows them on the build screen; a world from the cache reports the times of its generation without the GPU stages, which are not stored. `tools/timings.preview.ts` prints the same report for a seed (`SEED`, `GRES`, `ALIGN=1`, `RUNS`). Seed 1983 at the default grids (coarse 256², global 1024²), measured 2026-11-27:
+**Generation time.** Every build reports its stage timings (`src/world/timingReport.ts`): the console prints them, and with `?dev` the debug panel's *Build timings* shows them on the build screen. A fresh build reports its three phases and the main thread's work between them (showing the coarse world, preparing the terrain, building the scenes) with the rest of the wall time as hand-offs between threads; a world from the cache reports its loading. `tools/timings.preview.ts` prints the report for a seed in Node (`SEED`, `GRES`, `ALIGN=1`, `RUNS`). Seed 1983 at the default grids (coarse 256², global 1024²), measured 2026-11-27:
 
-| Phase | Cloud container: Xeon 2.3 GHz, 4 threads, no GPU (lavapipe) | Reference laptop (D-077) |
-| --- | --- | --- |
-| Planet and its graph (CPU, the worker) | 8.3 s; climate 1.5 s, graph roads 1.3 s, features 0.9 s | to be measured |
-| Terrain at 1024²: GPU detail and erosion | 278 s on lavapipe (erosion 276 s): not a GPU figure | to be measured |
-| Terrain at 1024²: the worker's finish (CPU) | 16.7 s; zones 9.1 s, drainage 3.7 s, channels 2.5 s | to be measured |
-| Roads and railways | 1,072 s inline on one core, tile synthesis on lavapipe 767 s: not the app's figure | to be measured in the browser (worker pool) |
+| Phase | Reference laptop (D-077), in the browser | Reference laptop, the tool in Node | Cloud container, the tool |
+| --- | --- | --- | --- |
+| Planet and its graph (CPU, the worker) | 5.5 s; climate 1.1 s, graph roads 0.8 s | 8.5 s | 8.3 s |
+| Terrain at 1024²: GPU detail and erosion | 4.3 s; erosion 3.8 s | 5.8 s; erosion 4.6 s | 278 s on lavapipe |
+| Terrain at 1024²: the worker's finish (CPU) | 6.9 s; zones 3.0 s, drainage 2.0 s, channels 1.3 s | 14.9 s; zones 9.4 s | 16.7 s; zones 9.1 s |
+| Roads and railways (alignment) | 101.7 s on the worker pool | 939 s inline on one core | 1,072 s inline on one core |
+| Not in the phases (main thread, hand-offs) | 21 s | — | — |
+| Wall time to a walkable world | **139.5 s** | — | — |
 
-The CPU phases are the meaningful part of the cloud figures: about 25 s of the physical pipeline is CPU work on one slow core. The GPU and alignment figures wait for the reference laptop, measured in the browser (a cold build of seed 1983, then *Build timings*) and with the tool.
+The reference laptop is an AMD Ryzen AI 9 HX 370 (24 threads, 31 GiB) with an NVIDIA RTX 5070 Ti Laptop GPU on Windows 11. The alignment takes 73% of a cold build; railways are 70 of its 2,743 links and 16% of their length (12,400 of 76,400 km). The tool's alignment runs inline, synthesizing tiles in small batches through Dawn in Node, and stands for nothing but an upper bound; the tool's CPU stages run slower in Node than in the browser's worker. The 21 s outside the phases were not broken down when measured; the report now times them. The alignment pool takes at most 8 workers; `?alignWorkers=n` sets its size for a measurement.
 
 ## The World Graph
 

@@ -68,6 +68,24 @@ export function globalPhase(
   };
 }
 
+/**
+ * The main thread's own work between the phases (showing the coarse world, preparing the
+ * terrain, building the scenes), with what is left of the wall time once every phase and
+ * lap is counted (hand-offs between threads, structured clones, waits) as one more stage.
+ */
+export function mainThreadPhase(
+  phase: string,
+  laps: readonly StageTiming[],
+  wallMs: number,
+  others: readonly TimingPhase[],
+): TimingPhase {
+  const counted = timingReport(others).totalMs + outerStages(laps).reduce((s, t) => s + t.ms, 0);
+  const stages = [...laps];
+  if (wallMs > counted)
+    stages.push({ stage: 'hand-offs between threads, waits', ms: wallMs - counted });
+  return { phase, stages };
+}
+
 export interface TimingReport {
   phases: { phase: string; ms: number; note?: string; stages: StageTiming[] }[];
   totalMs: number;

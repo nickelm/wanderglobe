@@ -77,7 +77,14 @@ import {
 } from '../world/worldStore';
 import type { SaveRecord } from '../world/worldStore';
 import { DEFAULT_PLANET_PARAMS } from '../world/params';
-import { coarsePhase, formatTimingReport, globalPhase, timingReport } from '../world/timingReport';
+import {
+  coarsePhase,
+  formatTimingReport,
+  globalPhase,
+  mainThreadPhase,
+  timingReport,
+} from '../world/timingReport';
+import type { StageTiming } from '../world/pipeline';
 import type { TimingPhase } from '../world/timingReport';
 import type { PlanetParams } from '../world/params';
 import type { World } from '../world/pipeline';
@@ -637,9 +644,16 @@ async function main(): Promise<void> {
     lastTimings = { title, text };
     console.info(`${title}\n${text}`);
   };
+  /** The size of the last alignment pool, for the report. */
+  let alignWorkers = 0;
   const alignmentPhase = (al: Alignments | null | undefined): TimingPhase[] =>
     al
-      ? [{ phase: 'Roads and railways', stages: [{ stage: 'alignment (worker pool)', ms: al.ms }] }]
+      ? [
+          {
+            phase: 'Roads and railways',
+            stages: [{ stage: `alignment (${alignWorkers} workers)`, ms: al.ms }],
+          },
+        ]
       : [];
   void navigator.storage?.persist?.().catch(() => false);
 
@@ -766,7 +780,13 @@ async function main(): Promise<void> {
         return null;
       }
       const tasks = linkTasks(gw.graph, params.radius);
-      const pool = new AlignmentPool(params.radius, params.seed);
+      // ?alignWorkers=n sets the pool's size, for measuring (WP-1.5); the default caps it at 8.
+      const wanted = Math.floor(Number(query.get('alignWorkers')));
+      const pool =
+        wanted >= 1
+          ? new AlignmentPool(params.radius, params.seed, Math.min(wanted, 64))
+          : new AlignmentPool(params.radius, params.seed);
+      alignWorkers = pool.size;
       try {
         const al = await buildAlignments({
           tasks,
@@ -952,33 +972,50 @@ async function main(): Promise<void> {
       `Terrain at ${globalN}²: detail, erosion, rivers`,
       'Roads and railways',
     ]);
+    /** The main thread's work between the phases, for the timing report. */
+    const laps: StageTiming[] = [];
+    const timed = <T>(stage: string, fn: () => T): T => {
+      const s0 = performance.now();
+      try {
+        return fn();
+      } finally {
+        laps.push({ stage, ms: performance.now() - s0 });
+      }
+    };
     try {
+      const read0 = performance.now();
       const stored = await store.load(key).catch((err: unknown) => {
         console.warn('World cache unavailable', err);
         return null;
       });
+      laps.push({ stage: 'world cache read', ms: performance.now() - read0 });
       if (token !== generation) return;
       if (stored?.map) {
+        const graphWorld = stored.map;
         buildScreen.begin(`World ${worldParams.seed}`, ['Stored world', 'Roads and railways']);
         buildScreen.done(0, "loaded from the browser's world cache");
-        showTectonic(stored.tectonic);
-        const restored = restoreGlobalWorld(gpu, stored.global);
-        const terrain = terrainOf(restored, params, stored.map);
+        timed('show the coarse world', () => showTectonic(stored.tectonic));
+        const restored = timed('restore the global maps', () =>
+          restoreGlobalWorld(gpu, stored.global),
+        );
+        const terrain = timed('river index, wonders, tile synthesizer', () =>
+          terrainOf(restored, params, graphWorld),
+        );
         const current =
           stored.alignments?.version === ALIGNMENT_VERSION ? stored.alignments : undefined;
         if (current) buildScreen.done(1, 'stored with the world');
-        const alignments = current ?? (await alignNetworks(stored.map, params, terrain, 1));
+        const alignments = current ?? (await alignNetworks(graphWorld, params, terrain, 1));
         if (token !== generation) return;
-        showGlobal(stored.tectonic, restored, params, stored.map, alignments, terrain);
+        timed('scenes: terrain, settlements, roads, map', () =>
+          showGlobal(stored.tectonic, restored, params, graphWorld, alignments, terrain),
+        );
         buildScreen.finish();
-        gui.status.generation = `cached (${((performance.now() - t0) / 1000).toFixed(1)} s)`;
+        const wall = performance.now() - t0;
+        gui.status.generation = `cached (${(wall / 1000).toFixed(1)} s)`;
+        const aligned = current ? [] : alignmentPhase(alignments);
         recordTimings(
-          `World ${worldParams.seed}: loaded from the cache in ${((performance.now() - t0) / 1000).toFixed(1)} s; the times of its generation`,
-          [
-            coarsePhase(stored.map.timings),
-            globalPhase([], stored.global.finish.timings, stored.global.n),
-            ...alignmentPhase(alignments),
-          ],
+          `World ${worldParams.seed}: loaded from the cache in ${(wall / 1000).toFixed(1)} s`,
+          [mainThreadPhase('Loading on the main thread', laps, wall, aligned), ...aligned],
         );
         if (!current && alignments)
           store
@@ -998,8 +1035,7 @@ async function main(): Promise<void> {
           `${map.graph.settlements.cells.length} settlements, ${map.graph.roads.count} roads, ` +
           `${map.graph.railways.lines.count} railway lines`,
       );
-      showTectonic(world);
-      console.table(map.timings.map((t) => ({ stage: t.stage, ms: Math.round(t.ms) })));
+      timed('show the coarse world', () => showTectonic(world));
       // 2. The global pass: GPU detail and erosion here, drainage and rivers in the worker.
       const global = await buildGlobalWorld(gpu, params, world, {
         n: globalN,
@@ -1013,23 +1049,29 @@ async function main(): Promise<void> {
       }
       buildScreen.done(1, `${global.finish.rivers.count} rivers`);
       // 3. Roads and railways aligned on the eroded world.
-      const terrain = terrainOf(global, params, map);
+      const terrain = timed('river index, wonders, tile synthesizer', () =>
+        terrainOf(global, params, map),
+      );
       const alignments = await alignNetworks(map, params, terrain, 2);
       if (token !== generation) {
         global.grid.dispose();
         return;
       }
-      showGlobal(world, global, params, map, alignments, terrain);
-      buildScreen.finish();
-      gui.status.generation = `done in ${((performance.now() - t0) / 1000).toFixed(1)} s`;
-      recordTimings(
-        `World ${worldParams.seed}: generated in ${((performance.now() - t0) / 1000).toFixed(1)} s`,
-        [
-          coarsePhase(map.timings),
-          globalPhase(global.timings, global.finish.timings, global.n),
-          ...alignmentPhase(alignments),
-        ],
+      timed('scenes: terrain, settlements, roads, map', () =>
+        showGlobal(world, global, params, map, alignments, terrain),
       );
+      buildScreen.finish();
+      const wall = performance.now() - t0;
+      gui.status.generation = `done in ${(wall / 1000).toFixed(1)} s`;
+      const phases = [
+        coarsePhase(map.timings),
+        globalPhase(global.timings, global.finish.timings, global.n),
+        ...alignmentPhase(alignments),
+      ];
+      recordTimings(`World ${worldParams.seed}: generated in ${(wall / 1000).toFixed(1)} s`, [
+        ...phases,
+        mainThreadPhase('Main thread between the phases', laps, wall, phases),
+      ]);
       // 4. Cache it, so this world loads instantly next time.
       store
         .save({

@@ -5,6 +5,7 @@ import {
   FINISH_LAP_STAGE,
   formatTimingReport,
   globalPhase,
+  mainThreadPhase,
   outerStages,
   timingReport,
 } from '../src/world/timingReport';
@@ -64,6 +65,20 @@ describe('timing report', () => {
       'worker: zones',
     ]);
     expect(timingReport([{ phase: 'P', stages }]).phases[0]!.ms).toBe(9);
+  });
+
+  it("counts the main thread's laps and leaves the rest of the wall time as hand-offs", () => {
+    const others = [
+      { phase: 'A', stages: [{ stage: 'a', ms: 100 }] },
+      { phase: 'B', stages: [{ stage: 'b', ms: 50 }], totalMs: 60 },
+    ];
+    const p = mainThreadPhase('Main', [{ stage: 'scenes', ms: 30 }], 250, others);
+    expect(p.stages).toEqual([
+      { stage: 'scenes', ms: 30 },
+      { stage: 'hand-offs between threads, waits', ms: 60 },
+    ]);
+    // No remainder when the wall time is all counted.
+    expect(mainThreadPhase('Main', [{ stage: 's', ms: 10 }], 10, []).stages).toHaveLength(1);
   });
 
   it('sums phases and prints the slowest stages first, the rest on one line', () => {
