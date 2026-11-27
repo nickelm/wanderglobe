@@ -24,6 +24,7 @@ Open entries in `docs/decision-log.md`, each with what the code does today and a
 - [ ] **D-048 Generation time budget**: how many minutes the whole pipeline may take once history and director passes exist (after WP-1.5 measures).
 - [ ] **D-049 UI typeface and panels**: keep the monospaced or pixel face of the style guide for the game, or choose one for a fantasy RPG.
 - [ ] **D-050 Controls**: mouse-capture look (today) or click-drag look as in the reference games, before the character work of phase 2.
+- [ ] **P-016 Small-scale structure**: railways out first, four route classes, settlements at fantasy scale, a zone tier, the diorama grammar and its placement; eight decisions listed in the proposal (2026-11-27).
 - [ ] **P-002** the shape of the difficulty curve (cap 100 is set, D-052); **P-005** binding versus defeating an aspect.
 
 Decided on 2026-11-26: D-042 planet size, D-043 no modern-era content, D-044 zones, D-045 director nudges, D-046 history owns cultures and names, D-047 save model, D-051 a branch per package with `main` deploying itself, and the proposal answers D-052 to D-064.
