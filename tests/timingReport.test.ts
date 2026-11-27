@@ -5,6 +5,7 @@ import {
   FINISH_LAP_STAGE,
   formatTimingReport,
   globalPhase,
+  outerStages,
   timingReport,
 } from '../src/world/timingReport';
 
@@ -48,6 +49,21 @@ describe('timing report', () => {
     expect(p.totalMs).toBeUndefined();
     expect(p.stages).toEqual([{ stage: 'worker: rivers', ms: 500 }]);
     expect(p.note).toMatch(/not stored/);
+  });
+
+  it('drops stages nested in another, by name', () => {
+    const stages = [
+      { stage: 'graph: roads', ms: 1 },
+      { stage: 'graph: features: water', ms: 2 },
+      { stage: 'graph: features', ms: 5 },
+      { stage: 'worker: zones', ms: 3 },
+    ];
+    expect(outerStages(stages).map((s) => s.stage)).toEqual([
+      'graph: roads',
+      'graph: features',
+      'worker: zones',
+    ]);
+    expect(timingReport([{ phase: 'P', stages }]).phases[0]!.ms).toBe(9);
   });
 
   it('sums phases and prints the slowest stages first, the rest on one line', () => {

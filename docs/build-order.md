@@ -36,11 +36,13 @@ The world cache in `src/world/worldStore.ts` keys worlds by parameter hash and `
 
 Built 2026-11-27: `SaveRecord` and `SaveStore` in `src/world/worldStore.ts`, a second object store in the same database (version 2), which clearing the world cache leaves alone; the start screen's list with Load and a two-click Delete, a name field and Save; `Ctrl S` while walking or flying; a save loads into the world on screen at once, or rebuilds its world from its exact parameters. One profile, `default`, until profiles arrive (D-047). The build screen gained a Cancel button, so the saves are in reach while a cold world builds; the frame loop now draws nothing before the first world, because the map drawn without one lost the WebGPU device on lavapipe (seen through the debug panel's Cancel on `main` too). Signed off 2026-11-27.
 
-### WP-1.5 Generation timing baseline
+### WP-1.5 Generation timing baseline — in review, waiting for the laptop's numbers
 
 The pipeline records `StageTiming` per stage (`src/world/pipeline.ts`; kept in `GraphWorld.timings`, stored with the world) but nothing reports them. Show them on the build screen (`src/app/buildScreen.ts`) behind `?dev`, and write a tool under `tools/` that prints them for a seed on this machine. Record the numbers for the default grid in `docs/world-design.md` and propose the budget the history and director passes may add (design Section 4: the whole pipeline within a few minutes; D-048).
 
 **Done when:** the numbers are in the document with the machine named, and D-048 has a recommendation.
+
+Built 2026-11-27: `src/world/timingReport.ts` (phases, stages slowest first, nested laps dropped), the report after every build in the console and, behind `?dev`, on the build screen through the debug panel's _Build timings_; `tools/timings.preview.ts`. The cloud container's numbers are in `docs/world-design.md`, and D-048 has a revised recommendation; the reference laptop's numbers (D-077) remain, since the container has no GPU.
 
 ### WP-1.6 Planet size — decided, to implement
 

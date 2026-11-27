@@ -73,13 +73,30 @@ export interface TimingReport {
   totalMs: number;
 }
 
+/**
+ * The stages without those nested in another: a stage named `<other>: <part>` is a lap inside
+ * `<other>` when that stage exists too (the graph's "features" and its "features: water").
+ */
+export function outerStages(stages: readonly StageTiming[]): StageTiming[] {
+  const names = new Set(stages.map((t) => t.stage));
+  return stages.filter((t) => {
+    for (let i = t.stage.indexOf(': '); i > 0; i = t.stage.indexOf(': ', i + 2)) {
+      if (names.has(t.stage.slice(0, i))) return false;
+    }
+    return true;
+  });
+}
+
 export function timingReport(phases: readonly TimingPhase[]): TimingReport {
-  const out = phases.map((p) => ({
-    phase: p.phase,
-    ms: p.totalMs ?? p.stages.reduce((s, t) => s + t.ms, 0),
-    note: p.note,
-    stages: [...p.stages],
-  }));
+  const out = phases.map((p) => {
+    const stages = outerStages(p.stages);
+    return {
+      phase: p.phase,
+      ms: p.totalMs ?? stages.reduce((s, t) => s + t.ms, 0),
+      note: p.note,
+      stages,
+    };
+  });
   return { phases: out, totalMs: out.reduce((s, p) => s + p.ms, 0) };
 }
 

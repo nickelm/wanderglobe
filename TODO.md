@@ -10,7 +10,7 @@ The live list. Detail lives in `docs/build-order.md` (packages) and `docs/decisi
 | WP-1.2  | Vocabulary and provenance         | done           | Commit `270b6cc` (scrub test extended and encoded, provenance notes rewritten); notes archived in WP-1.1.          |
 | WP-1.3  | Repository structure for the game | done           | `src/history/`, `src/game/`, layering rules and `tests/layering.test.ts`; D-083; signed off 2026-11-27.            |
 | WP-1.4  | Seeds, saving and loading         | done           | Save record and store beside the world cache; start screen lists, loads, deletes; `Ctrl S`; signed off 2026-11-27. |
-| WP-1.5  | Generation timing baseline        | open           | Report `StageTiming`; record the numbers in `docs/world-design.md`; set the budget for history and director.       |
+| WP-1.5  | Generation timing baseline        | in review      | Report and tool built; cloud numbers recorded; the reference laptop's numbers still to take (Niklas).              |
 | WP-1.6  | Planet size                       | decided, to do | D-042: radius 500 km, landforms keep their size; `PLANET_RADIUS`, the scale section, `GENERATOR_VERSION`.          |
 | WP-1.7  | Modern-era content inventory      | decided        | D-043: no modern-era content; every row removed or recast in phase 2 (inventory in the build order).               |
 | WP-1.8  | Zone vocabulary                   | done           | D-044: the world's zones are the game's zones; no renaming; into the graph in phase 4.                             |
@@ -22,7 +22,7 @@ The live list. Detail lives in `docs/build-order.md` (packages) and `docs/decisi
 
 Open entries in `docs/decision-log.md`, each with what the code does today and a recommendation.
 
-- [ ] **D-048 Generation time budget**: how many minutes the whole pipeline may take once history and director passes exist (after WP-1.5 measures).
+- [ ] **D-048 Generation time budget**: recommended 3 minutes cold on the reference laptop (physical 90 s, history 60 s overlapping it, director 30 s), 10 s from the cache; figures to fix once the laptop's numbers are in.
 - [ ] **D-049 UI typeface and panels**: keep the monospaced or pixel face of the style guide for the game, or choose one for a fantasy RPG.
 - [ ] **D-050 Controls**: mouse-capture look (today) or click-drag look as in the reference games, before the character work of phase 2.
 - [ ] **P-002** the shape of the difficulty curve (cap 100 is set, D-052); **P-005** binding versus defeating an aspect.
