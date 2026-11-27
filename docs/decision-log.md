@@ -4,7 +4,7 @@ Every decision that cannot be derived from the code, with its date, rationale an
 
 Status words: **holds**, **superseded**, **open**. Ids are `D-nnn` and never reused.
 
-The entries dated 2026-11-26 were written on the day the design document arrived. D-001 to D-025 record what the code base already embodied, taken from the former `CLAUDE.md` rules and the extraction notes (`docs/archive/extraction-notes.md`); D-026 to D-041 record the decisions of `docs/design.md` by section; D-042 to D-051 are the conflicts between the code and the design, of which D-042 to D-047 and D-051 were decided the same day and D-048 to D-050 stay open; D-052 to D-064 record Niklas's answers to the first proposals.
+The entries dated 2026-11-26 were written on the day the design document arrived. D-001 to D-025 record what the code base already embodied, taken from the former `CLAUDE.md` rules and the extraction notes (`docs/archive/extraction-notes.md`); D-026 to D-041 record the decisions of `docs/design.md` by section; D-042 to D-051 are the conflicts between the code and the design, of which D-042 to D-047 and D-051 were decided the same day and D-048 to D-050 stay open; D-052 to D-064 record Niklas's answers to the first proposals; D-065 to D-075 his answers to P-016 (2026-11-27).
 
 ## Decisions that hold from the globe
 
@@ -189,6 +189,8 @@ A build order, a decision log, a to-do list and a proposals track beside the des
 
 **Question.** The world still generates and draws railways, road classes named motorway, trunk and secondary with route numbers, asphalt with lane lines, streetlights and lit window bands, tunnels and suspension bridges, industry places and landmarks, tower blocks and concrete microdistricts, and the model specs for them; the inventory with files is in `docs/build-order.md`, WP-1.7. **Decision (Niklas, 2026-11-26).** None of it stays. Every row is removed or recast to a pre-industrial equivalent: railways and route numbers go; road classes become fantasy roads (a king's road, a road, a track); lamps for streetlights; mills, forges, kilns and quarries for industry; temples, keeps and towers for the tall landmarks; bridges in stone and timber kinds; houses, halls and shophouses in generated cultural styles (D-046). The work lands in phase 2 as one visual package; until then nothing modern is extended, and `docs/world-design.md` and `docs/visual-style.md` describe the code as it is.
 
+_Refined 2026-11-27 by D-065: the work lands in several phase-2 packages, railways first._
+
 ### D-044 · 2026-11-26 · holds · The world's zones are the game's zones
 
 **Question.** The world's zones are named regions 16–63 km across with a look recipe (`src/world/zones.ts`); the design's zones carry a level band and a brief. **Decision (Niklas, 2026-11-26).** One concept, one word. The zones the world already generates, bounded by ridges, rivers, coasts and escarpments, named from their geography and limited in size, continue, and each receives a level band from the director (D-034). No renaming. Consequence for phase 4: zones become planning objects, so they move from presentation data into the world graph (D-009), and the director reads them there. P-007's brief is per zone.
@@ -251,6 +253,8 @@ Names, dialogue and quest text come from grammars and templates, deterministic f
 
 Settlement planner, set dresser, quest writer, naming and language, encounter designer, landmark placer; a historian specialist that turns the history record into a zone's story is added when phase 4 needs it. The zone brief is a typed, cloneable record per zone (D-044). P-007.
 
+_Extended 2026-11-27 by D-071: a seventh specialist, the diorama maker._
+
 ### D-058 · 2026-11-26 · holds · Sea and air crossings use a loading transition for now
 
 As in the reference games: fade out at the quay, fade in at the far port. Real-time crossings may return later. P-008.
@@ -278,3 +282,51 @@ Mob families per biome and god aspect with a level range per zone; encounter tem
 ### D-064 · 2026-11-26 · holds · Landmarks chosen from what exists, scored by visibility
 
 The landmark placer chooses among the world's wonders and prominent features, scoring candidates by how much of the zone sees them through the line-of-sight helpers; built landmarks come later through the graph and the edit system (D-045). P-015.
+
+## Decisions on P-016, small-scale structure
+
+Niklas's answers of 2026-11-27 to P-016 (`docs/proposals/P-016-routes-paths-and-dioramas.md`), which holds the design in full. The packages are WP-2.1 to WP-2.8 in `docs/build-order.md` and the later-phase entries there.
+
+### D-065 · 2026-11-27 · holds · Railways go first, as their own package
+
+Railways, stations, yards, rail bridges, the rail router classes and every layer that draws them are removed in WP-2.1, the first package of phase 2, before anything extends the alignment tier. The rest of D-043's inventory is spread over WP-2.2 (roads and bridges), WP-2.4 (settlement places, landmarks, building kinds and models) and a later phase-2 package (lights and plumes).
+
+### D-066 · 2026-11-27 · holds · Four route classes, all of them winding
+
+Main road, local road, footpath and game trail are the types; D-043's king's road, road and track are in-world names of the first two. Main and local roads are graph roads with corridor edits; footpaths and trails are surface marks that edit no terrain and ford small streams or cross on footbridges. Every class winds: the router's ground preference and seeded wander apply to all four, scaled to each class's radius, and reuse makes networks branch. Route numbers go.
+
+### D-067 · 2026-11-27 · holds · Settlements at pre-industrial scale, down to hamlets
+
+A city above 10,000 people, a town 1,000–10,000, a village 100–1,000, a hamlet under 100, a farmstead one household. Targets for a 500 km world: 4–8 cities, 40–80 towns, 1,500–3,000 villages (at least one per settled zone), 8,000–15,000 hamlets, farmsteads at 1 per 1–4 km² of farmland. Today's world has 214–340 settlements, fewer than its zones.
+
+### D-068 · 2026-11-27 · holds · Settlement plans grow from organic cores; no grids
+
+Niklas: the gridded settlements are not good, and the Voronoi-influenced radial centers need to come back. Every settlement plan grows from an organic core (`src/world/settlements/oldCore.ts`: Voronoi wards, lanes on their edges, a ring, a market square) with radial streets from the square to the gates where the roads arrive; the tensor field keeps its river, coast and contour terms and loses its base grid and the grid along arterials. No style plans a grid, a downtown of towers or microdistricts (D-043). Buildings do not show in the browser today although `buildings` and `citiesOn` default to on; WP-2.4 finds the cause first.
+
+### D-069 · 2026-11-27 · holds · Two tiers: the world graph and a zone tier on demand
+
+The world graph keeps what plans at the scale of a continent: settlements down to hamlets, main and local roads as topology. A zone tier, computed per zone when the player comes within a zone's width, from the seed, the graph, the zone brief, the history record and the one height function, holds local-road alignments, footpaths, trails, farmsteads and dioramas, and is the graph extension that quests query inside a zone (D-061). Its output never depends on the order of visits (D-005). Vignettes stay a pure function of the cell, like the props.
+
+### D-070 · 2026-11-27 · holds · The diorama grammar
+
+A diorama kind is _(S, P, H, B, M, R)_: site requirements, parts, story hooks, level band, mood and relations, as a JSON spec under `src/data/dioramas/`, with states that quests change and three scales (vignette, diorama, site). Density targets per km² are tuning values in a table (P-016, section 5), from 0.5–1 dioramas near a hub to 0.02–0.05 in deserts and high mountains.
+
+### D-071 · 2026-11-27 · holds · A seventh specialist: the diorama maker
+
+The diorama maker owns the grammar and the placement stage; the encounter designer fills its threat slots, the quest writer binds its hooks, the naming specialist names its people, the landmark placer chooses its sites. Extends D-057.
+
+### D-072 · 2026-11-27 · holds · Dioramas from phase 2, with a default brief
+
+The grammar, a first kit and an ambient placer with a default brief (uniform weights, no history) arrive in phase 2 (WP-2.7, WP-2.8), so the scenes are judged in renders early. Phase 4 replaces the default with real zone briefs, and the phase 3 record adds history traces as must-place instances.
+
+### D-073 · 2026-11-27 · holds · Remains are graves and belongings, never bodies
+
+Under the tone rule, a scene about someone who died shows a covered bedroll, belongings and a grave cairn; a ghost may stand by it as a quest giver.
+
+### D-074 · 2026-11-27 · holds · Caves start as shallow grottos
+
+A cave is a model set into a steep slope on a pad: a mouth and one chamber of up to about 20 m. Deep caves and dungeons wait for their own proposal.
+
+### D-075 · 2026-11-27 · holds · About 15% of dioramas have no route
+
+The hidden fraction starts at about 15%: dioramas that no path or trail reaches, found by leaving the path (design pillar 4). A tuning value.

@@ -48,7 +48,7 @@ Shards begin as rumors. A tavern keeper mentions a frozen thing in the northern 
 
 The game director analyzes the generated world and arranges it for play. It interrogates the terrain, road networks, settlements and history to understand the lay of the land, then makes the large decisions: where the player starts, how zones divide the land, which level band each zone receives, where shards and the final battle sit, and how the main quest line runs.
 
-The director delegates detailed work to specialist roles, which act like employees. Each receives a brief from the director describing a zone or site: biome, level band, story role, target mood and key landmarks. Specialists then bend the content toward that brief. Examples include a settlement planner, a set dresser, a quest writer, a naming and language specialist, an encounter designer and a landmark placer. Each specialist will receive its own design proposal.
+The director delegates detailed work to specialist roles, which act like employees. Each receives a brief from the director describing a zone or site: biome, level band, story role, target mood and key landmarks. Specialists then bend the content toward that brief. Examples include a settlement planner, a set dresser, a quest writer, a naming and language specialist, an encounter designer, a landmark placer and a diorama maker, who places small authored-feeling scenes (a cottage in the woods, a cave, a traveller's last shelter, a monster camp round a cairn) at the ends of paths and trails. Each specialist will receive its own design proposal.
 
 The director may poke and nudge the world, inserting settlements, temples, castles, ruins and quest structures where the brief needs them. Before it locks a world, the director runs a simulated playthrough along the main quest path and checks the difficulty curve, travel times and pacing. If a region feels flat or a boss sits somewhere dull, it adjusts and regenerates that part.
 
@@ -72,7 +72,7 @@ The player begins with little knowledge of the world. Maps, shard locations and 
 
 ## 11. Quests
 
-Quests come in three layers. The main quest follows the sundered god across the world. Regional quest chains tell each zone's story from the history record. Side quests fill settlements with local problems, errands and secrets. The quest writer works from zone briefs and historical events, so quests refer to real places, factions and past events in the generated world. A detailed quest grammar is a separate proposal.
+Quests come in three layers. The main quest follows the sundered god across the world. Regional quest chains tell each zone's story from the history record. Side quests fill settlements with local problems, errands and secrets. The quest writer works from zone briefs and historical events, so quests refer to real places, factions and past events in the generated world. Many side quests start from those scenes: a letter found in a shelter, a hermit who stopped coming to market, a camp to clear. A detailed quest grammar is a separate proposal.
 
 ## 12. Characters, Classes and Gear
 
@@ -89,7 +89,7 @@ The procedural globe is the starting codebase. Generation is deterministic from 
 ## 15. Roadmap
 
 1. **Foundation.** Clean up the extracted globe; establish the repository structure, seeds, saving and loading, and the documentation process.
-2. **Walkable world.** A third-person character walks the globe with day-night cycle, weather and long view distances; low-polygon vegetation, rocks and settlements.
+2. **Walkable world.** A third-person character walks the globe with day-night cycle, weather and long view distances; low-polygon vegetation, rocks and settlements; roads, footpaths and game trails that wind through the land; the first small scenes along them.
 3. **History simulation.** Peoples, cultures, factions, religions, wars and ruins over simulated millennia, with a readable history record and naming system.
 4. **Director and zones.** Start selection, zone division, level bands by road distance, zone briefs and the first specialists.
 5. **Character and combat.** Character creation, classes, attributes, leveling, basic mobs and tab-target combat.

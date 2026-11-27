@@ -59,7 +59,7 @@ Decision D-043: no modern-era content. Every row of the inventory below is remov
 | Model specs `factory-hall`, `stack`, `fuel-tank`, `tower-block`, `block`                                   | `src/data/models/`, `src/render/world/infra/structureLayer.ts`                                           | remove; replace with a fantasy kit                              |
 | Plumes from stacks and cooling towers                                                                      | `src/render/world/effects/presets.ts`                                                                    | recast as chimney smoke, forge smoke and kiln smoke             |
 
-**Done when:** phase 2's packages carry every row.
+**Done when:** phase 2's packages carry every row. Since D-065 (2026-11-27) they do: railways in WP-2.1; road classes, surfaces, route numbers and the bridge kinds in WP-2.2; industry places, landmarks, building kinds, styles and the model specs in WP-2.4; lights and plumes in the recast package that follows WP-2.8.
 
 ### WP-1.8 Zone vocabulary — decided
 
@@ -79,7 +79,57 @@ The gaps carried from `docs/archive/extraction-notes.md` that touch the foundati
 
 ## Phase 2: Walkable world — next
 
-A third-person character walks the globe with the day-night cycle, weather and long view distances; low-polygon vegetation, rocks and settlements. Carries the recasting of D-043 (the WP-1.7 inventory, as one visual package) and the controls of D-050. Depends on nothing open beyond D-050.
+A third-person character walks the globe with the day-night cycle, weather and long view distances; low-polygon vegetation, rocks and settlements. Carries the recasting of D-043 (the WP-1.7 inventory, over several packages since D-065), the controls of D-050, and the small-scale structure of P-016 (D-065 to D-075): railways out, four route classes, settlements at fantasy scale with organic plans, the zone tier, paths and trails, and the first dioramas. Depends on nothing open beyond D-050.
+
+The packages below come from P-016 and run in this order once phase 1 closes; the proposal holds the design and the figures they cite. The character, its camera and controls (D-050) and the rest of the recasting (lamps for streetlights, chimney, forge and kiln smoke for plumes) are broken into packages at phase 1's exit and slot in around them.
+
+### WP-2.1 Railways out
+
+Delete `src/world/graph/railways.ts`, `RailNetwork` and `WorldGraph.railways`; the router classes `mainline` and `mountainRailway`, `NETWORK.Rail` and its alignment tasks; rail corridors in the edits; rail bridges, stations and yards; the rail shading and ballast; the map's rail layers and yards; observer stations at stations; the debug panel's rail items; and their tests and tools. Bump `GENERATOR_VERSION`; update `docs/world-design.md`, `docs/visual-style.md` and the command table in `CLAUDE.md`. D-065.
+
+**Done when:** no source, test or tool names a railway; `npm run check` is green; map and world renders on three seeds show no rails and unchanged roads.
+
+### WP-2.2 Main and local roads that wind
+
+Recast motorway, trunk and secondary as main road and local road, with D-043's in-world names; drop route numbers, keep the names of pass and coast roads. Give every router class ground preference and a seeded wander scaled to its radius, so no road keeps an engineered straight; retune grades and radii (P-016, section 1). Recast surfaces as paved, gravel and dirt, and the bridge kit as stone and timber kinds without tunnels, viaducts or suspension bridges. Map styles per class. D-066.
+
+**Done when:** the map shows two road classes and no numbers; low renders on three seeds show main roads bending with the land; no bridge kind is modern.
+
+### WP-2.3 Settlements at fantasy scale
+
+Pre-industrial population figures and kinds (city, town, village, hamlet); hamlets in the graph; the densities of D-067; local roads linking villages and hamlets to each other and to main roads; map labels by kind. Keep the density measurement of P-016 as a tool under `tools/`. Bump `GENERATOR_VERSION`. D-067.
+
+**Done when:** the tool reports D-067's targets within ±25% on five seeds; the coarse pass stays under twice today's 9–11 s; every settled zone holds a village.
+
+### WP-2.4 Settlement plans from organic cores
+
+First find why buildings do not show in the browser although `buildings` and `citiesOn` default to on. Then grow every plan from an organic core (`src/world/settlements/oldCore.ts`): Voronoi wards, a ring, a market square, radial streets from the square to where the roads arrive; remove the tensor field's base grid and arterial grids, the grid, tower and microdistrict styles, and the tower and slab building kinds. Recast places (mills, forges, kilns, quarries, markets, warehouses) and landmarks (temples, keeps, towers, arenas, wells, monuments); replace the model specs `factory-hall`, `stack`, `fuel-tank`, `tower-block` and `block` with a fantasy kit. Hamlets plan as a cluster round a green or a crossroads. Styles stay interim until the history simulation owns cultures (D-046). D-068.
+
+**Done when:** buildings show in the browser and in renders; plan drawings (`tools/cities.preview.ts`) of a city, a town, a village and a hamlet on three seeds show radial cores and no grid; the modern kinds are gone from `src/world/settlements/types.ts`.
+
+### WP-2.5 The zone tier
+
+The per-zone stage and its cache (D-069): the zone record type; local roads aligned on demand in the alignment workers, keyed by zone, with eager alignment for main roads only; farmsteads as a pure function of farmland.
+
+**Done when:** walking across a zone boundary aligns the next zone's local roads before the walker reaches them; the same zone generated in two visit orders is byte-identical.
+
+### WP-2.6 Footpaths and game trails
+
+Router classes `footpath` and `trail` with ground preference, wander and reuse; footpaths grown from settlements and farmsteads to mills, springs, shrines, views and landmark trees; trails grown from water toward ridges, saddles and dens; fords, stepping stones and footbridges; marks in the terrain shader, ground cover cleared, trees thinned along footpaths; the map draws them in its closest band. D-066.
+
+**Done when:** low renders show paths leaving lanes into forest and hills and contouring along slopes; route densities within P-016's targets; a test shows no path edits the terrain or enters a protected channel except at a ford.
+
+### WP-2.7 The diorama grammar and kit
+
+The spec schema under `src/data/dioramas/` and its validator; the part placement solver in a diorama's frame; models for six kinds (woodland cottage, last shelter, cairn camp, grotto, standing stones, ruined watchtower) under the style guide's budgets; a preview tool that renders each kind in each state. D-070, D-073, D-074.
+
+**Done when:** each kind reads from its silhouette in every state on three seeds; the validator rejects an unknown part and an unplaceable slot; no state shows a body.
+
+### WP-2.8 Ambient placement
+
+The placement stage with a default brief (uniform weights, no history): site predicates, Poisson-disc spacing per scale, access spurs through WP-2.6, the hidden fraction (D-075), vignettes along routes; dioramas realized within about 1 km and their main silhouettes to 3 km. D-072.
+
+**Done when:** density per zone within P-016's targets on five seeds; renders of four walks show a scene every few minutes off the roads; frame time holds the quality governor's target with dioramas on.
 
 ## Phase 3: History simulation — later
 
@@ -87,15 +137,15 @@ Peoples, cultures, factions, religions, wars and ruins over simulated millennia,
 
 ## Phase 4: Director and zones — later
 
-Start selection, level bands by road distance over the world's zones (D-044, moved into the graph), zone briefs and the first specialists (P-007, P-010 to P-015; D-045, D-057 to D-064).
+Start selection, level bands by road distance over the world's zones (D-044, moved into the graph), zone briefs and the first specialists (P-007, P-010 to P-015; D-045, D-057 to D-064), among them the diorama maker (D-071). From P-016: diorama placement by zone brief (weights, budgets, moods, relations; a village inserted where a zone lacks one), then by history record (traces as must-place instances within about 2 km).
 
 ## Phase 5: Character and combat — later
 
-Character creation, classes, attributes, leveling, basic mobs and tab-target combat (P-002, P-003, P-004).
+Character creation, classes, attributes, leveling, basic mobs and tab-target combat (P-002, P-003, P-004). From P-016: the encounter designer fills dioramas' threat slots, and a cleared camp stays cleared.
 
 ## Phase 6: Quests and settlements — later
 
-Quest givers, side quests and regional chains generated from briefs and history (P-012).
+Quest givers, side quests and regional chains generated from briefs and history (P-012). From P-016: quests from diorama hooks (found, given, chained, discovery), with diorama states kept in the save.
 
 ## Phase 7: Gear and loot — later
 
