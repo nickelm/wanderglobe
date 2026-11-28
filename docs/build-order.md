@@ -89,13 +89,13 @@ Decision D-044: the world's zones (`src/world/zones.ts`: named from their geogra
 
 **Done when:** the documents use "zone" in the one sense (this pass).
 
-### WP-1.9 Extraction gaps — in review
+### WP-1.9 Extraction gaps — done
 
 The gaps carried from `docs/archive/extraction-notes.md` that touch the foundation: the relief tile cache budget that fails `tests/gpu/mapSoak.test.ts` on a GPU machine; a browser smoke test built from `tools/browser/launch.mjs` and `page.mjs` that generates a world, picks a spot and walks; the 30 s timeout of `tests/gpu/effectsScene.test.ts` under load.
 
 **Done when:** the full suite passes on the development machine, or each remaining failure is a documented, deliberate exception.
 
-Built 2026-11-28: `tests/gpu/mapSoak.test.ts` was the test's own failure (sixteen cycles never filled the 120 MiB mesh cache), now run on a 40 MiB budget it fills, checking the steady state and the cap; `tests/gpu/effectsScene.test.ts` has 120 s; `tools/browser.smoke.mjs` opens the app, waits for a world, picks a spot with a click, walks and checks for errors. The full suite passes here on lavapipe. The smoke test passed on the G14 with `HEADED=1` (Niklas, 2026-11-28); a headless run there timed out waiting for a picked spot, and the tool now clicks again until one is picked and names the adapter. In the cloud container the world view outgrows the container's memory on lavapipe. Playwright is a dev dependency (~1.63), with `npm run smoke`.
+Built 2026-11-28: `tests/gpu/mapSoak.test.ts` was the test's own failure (sixteen cycles never filled the 120 MiB mesh cache), now run on a 40 MiB budget it fills, checking the steady state and the cap; `tests/gpu/effectsScene.test.ts` has 120 s; `tools/browser.smoke.mjs` opens the app, waits for a world, picks a spot with a click, walks and checks for errors. The full suite passes here on lavapipe. The smoke test passed on the G14 with `HEADED=1` (Niklas, 2026-11-28); a headless run there timed out waiting for a picked spot, and the tool now clicks again until one is picked and names the adapter. In the cloud container the world view outgrows the container's memory on lavapipe. Playwright is a dev dependency (~1.63), with `npm run smoke`. Signed off 2026-11-28.
 
 ### WP-1.12 Time controls — done
 
@@ -105,7 +105,7 @@ Decision D-089 (P-018, option 1). The debug panel's local hour and day of year a
 
 Built 2026-11-28: `stepTime` and `monthDays` in `src/core/calendar.ts` (a month is 30 days, the local hour kept), with tests; the Time folder's sliders apply as they move and the frame loop leaves a held slider alone; the keys work in every mode, with a toast on the map; the help line shows the local date, time and rate. Checked in Chromium on lavapipe: each key, and the hour slider held and dragged at 256×. Signed off 2026-11-28.
 
-### WP-1.11 Terrain benchmark — decided, to build
+### WP-1.11 Terrain benchmark — in progress
 
 Decision D-082 (P-017): the terrain benchmark is built inside phase 1 as a measurement that changes no behavior, so every terrain package of phase 2 is judged against a baseline. Four camera paths on seed 1983 as keyframe files (walk through meadow and closed forest, summit with a 360° turn, gorge rim, a griffin's glide at 300 m and 30 m/s across a cube-face seam), run headless (`tools/render.preview.ts` machinery) and in Chromium (`tools/browser/`). Per path: frame time percentiles and frames over 33 ms, main-thread time by section, GPU time by pass where timestamp queries exist, draws, triangles, tiles drawn and built, streaming latency, memory, and the browser's adapter. Three headless image checks: coplanarity (z-fighting), cracks, popping. Results to `tools/out/bench-*.json`.
 
