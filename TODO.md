@@ -59,7 +59,7 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 - [x] A browser smoke test drives the shell: `npm run smoke` (`tools/browser.smoke.mjs`, WP-1.9). It passed on the G14 with `HEADED=1` (Niklas, 2026-11-28: walked 7.6 m, no errors, 22 s with the world cached). Headless, its first run there timed out waiting for a picked spot after a fresh build; the tool now clicks again until a spot is picked and names the adapter, warning of a software one. In the cloud container on lavapipe the world view outgrows the container's 15 GB at its first frame (about 12 GB in Chromium's GPU process after two minutes); the browser benchmark (`npm run bench`) stops there too.
 - [ ] The atmosphere above 20 km was never tuned; the free camera renders from orbit anyway.
 - [ ] The "city" target `tools/render.preview.ts` picks on seed 1983 stands on a steep valley side; another seed or `TARGET=town` shows planned streets.
-- [ ] Some terrain facets z-fight (Niklas, 2026-11-27). Likely the canopy shell lying flat on the ground in its 9–12 km fade band; diagnosis in P-017, fix in its first phase-2 package.
+- [x] Some terrain facets z-fight (Niklas, 2026-11-27): the canopy shell lying flat on the ground in its 9–12 km fade band. Fixed in WP-2.11a (the shell is cut where it would lie on the ground; the coplanarity check reports zero); to confirm in the browser.
 - [ ] Buildings do not show in the browser (Niklas, 2026-11-27) although `buildings` and `citiesOn` default to on; WP-2.4 diagnoses it first.
 
 ## Next: Phase 3, History Simulation

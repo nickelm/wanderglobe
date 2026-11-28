@@ -382,3 +382,14 @@ What the G14 says:
 - **Two hitches.** A walk frame of 335 ms (at 42.8 s) whose main-thread and GPU time are ordinary: the time went outside the frame's measured work (garbage collection, a worker's message or the compositor), not yet located. A summit frame of 268 ms (at 33.9 s) with 114 ms on the main thread, in the terrain's update on the turn.
 - **Streaming keeps up**: no path waits for data but the summit's turn (2 frames, 4 tiles made), as in the headless run.
 - **The counts agree with the headless run's within 10 to 20 %** (walk: 74 against 81 draws, 0.49 against 0.59 M triangles at the median). The browser flies in real time and draws other frames of the same path; the difference has not been traced further.
+
+### The shell's fix (WP-2.11a, lavapipe, 2026-11-28)
+
+The canopy shell now carries the height it was lifted by to its fragment stage and is cut wherever that height is under 0.25 m or 0.005% of the distance (0.6 m at 12 km), so it never lies on the ground (case 1 above). The coplanarity check after the fix, generator 4, the image checks on every checked frame:
+
+| Run                                                 | Checked frames | Coplanar frames / max px, before | Coplanar frames / max px, after | Shell over ground, max px |
+| --------------------------------------------------- | -------------: | -------------------------------: | ------------------------------: | ------------------------: |
+| gorge, default range, one frame per second          |             61 |                       56 / 2,702 |                           0 / 0 |                   308,225 |
+| walk, range 600 m and fade 300 m, one frame per 2 s |             56 |             2 of 2 checked / 203 |                           0 / 0 |                   507,884 |
+
+The shell still covers most of the view in both runs, so the check still compares the two surfaces. The renders `mixed`, `conifer`, `treeline` and `hover` of seed 1983 differ from before in 80, 6, 0 and 0 pixels: a few specks of distant forest in the fade band, where the shell now gives way to the terrain's canopy shading a little earlier.
