@@ -48,7 +48,7 @@ Built 2026-11-27: `src/world/timingReport.ts` (phases, stages slowest first, nes
 
 Decision D-042 (P-001): the planet shrinks from a radius of 1,000 km to 500 km, a diameter of 1,000 km, while mountains stay tall and geographic features keep their size. A survey on 2026-11-27 found some sixty places where a size follows the radius or the grid, so the package is split (Niklas, 2026-11-27): WP-1.6a changes the scale and keeps the landforms right; WP-1.6b retunes what was sized for continents and oceans.
 
-#### WP-1.6a The scale — in progress
+#### WP-1.6a The scale — in review
 
 `PLANET_RADIUS` becomes 500 km, with R₀ = 1,000 km named as the radius the landform tuning was made at; `reliefScale` stays at R₀ / R_Earth (0.157), so ranges and plateaus keep their height and the landform gain keeps its meaning; the coarse and global grids halve, so cells keep their size (D-086); unit-sphere noise frequencies and angles that shape landforms (the detail stage, rock patches, ecotones) scale with R / R₀, while the tectonic belts (uplift profiles, province widths and bands, their noise) follow the planet (D-088); tile levels that stand for a physical size (the bake, the alignment, trees, ground cover, props, structures, river tables, the map's relief, shadows, prefetch) move down one level; the radius bugs go (the detail stage's constant radius, the cirrus layer's 1,000 km, the cloud layer's view-angle cap). Bump `GENERATOR_VERSION`; compare map and render previews on seeds 1983 and 7 before and after; rewrite "Scale and Range" in `docs/world-design.md`.
 
