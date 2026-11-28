@@ -8,7 +8,7 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 
 | Package | Title                                   | Status      | Notes                                                                    |
 | ------- | --------------------------------------- | ----------- | ------------------------------------------------------------------------ |
-| WP-2.1  | Railways out                            | in progress | D-065; first package of phase 2.                                         |
+| WP-2.1  | Railways out                            | handed over | D-065; built 2026-11-28, `GENERATOR_VERSION` 4.                          |
 | WP-2.11 | Terrain: build scheduler, cheap fixes   | open        | P-017 package 2; starts with the benchmark's layer switch (`OFF=cover`). |
 | WP-2.20 | Input layer                             | open        | P-019 package 1, D-090.                                                  |
 | WP-2.21 | Ground controller and camera            | open        | P-019 package 2.                                                         |

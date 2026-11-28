@@ -160,11 +160,13 @@ WP-2.1 to WP-2.8 come from P-016, which holds their design and the figures they 
 
 Every terrain package (WP-2.11 to WP-2.19) ends with the benchmark of WP-1.11 and its table in P-017's appendix.
 
-### WP-2.1 Railways out
+### WP-2.1 Railways out — handed over
 
 Delete `src/world/graph/railways.ts`, `RailNetwork` and `WorldGraph.railways`; the router classes `mainline` and `mountainRailway`, `NETWORK.Rail` and its alignment tasks; rail corridors in the edits; rail bridges, stations and yards; the rail shading and ballast; the map's rail layers and yards; observer stations at stations; the debug panel's rail items; and their tests and tools. Bump `GENERATOR_VERSION`; update `docs/world-design.md`, `docs/visual-style.md` and the command table in `CLAUDE.md`. D-065.
 
 **Done when:** no source, test or tool names a railway; `npm run check` is green; map and world renders on three seeds show no rails and unchanged roads.
+
+Built 2026-11-28: the graph's railway network, its cost and bridge naming are gone; so are the router classes `mainline` and `mountainRailway` with `NETWORK.Rail` and its alignment tasks, rail corridors and bridges, the settlement planner's rail inputs, rail-yard district, place and site and the ballast ground (district and place codes renumbered), the road shader's ballast, the map's railway layer, rail bridges and yard symbols and the yard shape, the observer's mountain-railway class and the debug panel's toggle, with the tests and tools that named them. `GENERATOR_VERSION` 4. Roads keep their alignments: their wander is keyed by network and line, not by task. The graph maps of seeds 1983, 7 and 3 (`MODES=graph`) differ from before only in the old rail color's pixels; the map's region and city views differ only where a railway's dashed line was. Bridge naming no longer has a "Rail Bridge". In the world view, seed 1983's largest city (Dith) with the network aligned within 25 km (eight roads and, before, a 109 km mainline): the roads align as before, and the city's street plan changes, since its tensor field no longer follows a railway and it has no rail-yard blocks. The benchmark paths, laid out again on generator 4, are unchanged but for the version.
 
 ### WP-2.2 Main and local roads that wind
 
