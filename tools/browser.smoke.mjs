@@ -20,7 +20,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { launch } from './browser/launch.mjs';
-import { capture, importWorld, probe } from './browser/page.mjs';
+import { button, capture, importWorld, probe } from './browser/page.mjs';
 
 const env = process.env;
 const APP = env.APP ?? 'http://localhost:4173/wanderglobe/';
@@ -72,16 +72,26 @@ try {
   );
   const spot = await page.$eval('.wg-spot', (e) => e.textContent);
   log('picked', spot);
-  await page.click('.wg-walk');
+  // Through the DOM: Playwright's click waits for two steady frames, seconds each on lavapipe.
+  await button(page, 'Walk here');
   await page.waitForFunction(() => window.wanderglobe.mode() === 'walk', null, { timeout: 60_000 });
   const place = () =>
     page.evaluate(() => {
       const s = window.wanderglobe.walker.spot;
       return [s.x, s.y, s.z];
     });
+  // The world view's first frames compile its shaders: minutes on lavapipe. Walk once it draws.
+  const timeout = Number(env.TIMEOUT ?? 40) * 60_000;
+  const frames = () => page.evaluate(() => window.__probe.frames);
+  const f0 = await frames();
+  await page.waitForFunction((f) => window.__probe.frames > f + 2, f0, { timeout, polling: 2000 });
+  log('the world view draws');
   const before = await place();
+  const f1 = await frames();
   await page.keyboard.down('KeyW');
   await page.waitForTimeout(Number(env.WALK ?? 6) * 1000);
+  // At least a few frames of walking, however slow they come.
+  await page.waitForFunction((f) => window.__probe.frames > f + 10, f1, { timeout, polling: 1000 });
   await page.keyboard.up('KeyW');
   const after = await place();
   const radius = await page.evaluate(() => window.wanderglobe.walker.radius);
@@ -89,7 +99,7 @@ try {
     Math.hypot(after[0] - before[0], after[1] - before[1], after[2] - before[2]) * radius;
   check('the walker walks', moved > 1, `${moved.toFixed(1)} m`);
 
-  const frame = await capture(page);
+  const frame = await capture(page, timeout);
   mkdirSync(OUT, { recursive: true });
   const file = join(OUT, `smoke-${SEED}.png`);
   writeFileSync(file, frame.png);
