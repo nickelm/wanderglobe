@@ -217,9 +217,11 @@ _Measured 2026-11-27 (WP-1.5; `docs/world-design.md`, "Generation time")._ On th
 
 **Decision** (Niklas, 2026-11-27). No binding budget for now: the time to generate a world matters little in the first round. The figures above stay as guidance, every pass reports into the same timing report, and the question returns when the history simulation and the director exist, or at the latest in phase 10. The railways go in WP-2.1 as planned, and the alignment pool takes more workers (D-084).
 
-### D-049 · 2026-11-26 · open · UI typeface and panels
+### D-049 · 2026-11-26 · holds · UI typeface and panels
 
 **Question.** `docs/visual-style.md`, "User Interface", prescribes a monospaced or pixel face and dark translucent panels, which suit the development shell. A fantasy RPG's interface will want its own voice. **Recommendation.** Keep the current UI rules for the shell and debug panels; write a proposal for the game's interface when phase 5 approaches. Low priority.
+
+**Decision** (Niklas, 2026-11-28). Deferred to phase 5. The shell and debug panels keep the style guide's rules (the system's monospaced face, dark translucent panels); the game's interface gets a proposal as phase 5 approaches.
 
 ### D-050 · 2026-11-26 · holds · Controls
 
@@ -410,3 +412,12 @@ Niklas's answer to P-018 (2026-11-28), the proposal's recommendation: the debug 
 ### D-090 · 2026-11-28 · holds · Controls in the style of the reference games
 
 Niklas's answers to P-019 (2026-11-28). W and S move, A and D sidestep, Q, E and the arrow keys turn; a setting restores the reference game's A and D turning. Shift toggles run and walk, and run is the default. Speeds are tuning values derived from target crossing times for a zone and a continent per travel mode and the world's actual size, with a debug multiplier; the starting figures are walk 2.5 m/s, run 9 m/s, ground mount 18–25 m/s, flying mount 40–60 m/s, swim 4 m/s. Flying, by mount and by free camera, is available everywhere during development; when the player unlocks it is a game-design question for later (with P-008). The game uses the Keyboard Lock API in fullscreen where the browser offers it. Input is bound by physical key (`KeyboardEvent.code`) through named actions and contexts, with a keybinding dialog. Open: whether a gamepad player faces the current target automatically in combat (with P-004). The work packages are numbered at phase 1's exit.
+
+### D-091 · 2026-11-28 · holds · Phase 2's packages and their run order
+
+At phase 1's exit the rest of phase 2 took ids after P-016's WP-2.1 to WP-2.8, so cited ids stay valid: the sky of P-018 (WP-2.9, WP-2.10), P-017's terrain packages 2 to 10 (WP-2.11 to WP-2.19), P-019's controls (WP-2.20 to WP-2.27) and lamps and smoke, the rest of D-043's recasting (WP-2.28). An id names a package; the run order in `docs/build-order.md` sets the sequence: it keeps each proposal's own order, puts P-017's local variation before WP-2.8 and the recasting after it, the sky early, and alternates world, renderer and character work. It opens with railways out, the terrain scheduler (with the benchmark's layer switch), and the input layer, ground controller and free camera. **Decision** (Niklas, 2026-11-28): the run order as proposed.
+
+### D-092 · 2026-11-28 · holds · Phase 1 closed
+
+Niklas signed off WP-1.10 and phase 1, Foundation, on 2026-11-28. At its close `npm run check` passes (134 test files, 882 tests), CI is green on `main`, the documents were checked against the code (WP-1.10), D-048 and D-050 are decided and D-049 is deferred to phase 5. Phase 2, Walkable World, is current, starting with WP-2.1.
+

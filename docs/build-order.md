@@ -4,7 +4,7 @@ The roadmap of `docs/design.md`, Section 15, as a sequence of phases, with the c
 
 Package ids are `WP-<phase>.<n>`. Decisions are `D-nnn` in `docs/decision-log.md`; proposals are `P-nnn` in `docs/proposals/`.
 
-## Phase 1: Foundation — current
+## Phase 1: Foundation — done
 
 Clean up the extracted globe; establish the repository structure, seeds, saving and loading, and the documentation process.
 
@@ -117,17 +117,17 @@ Split on 2026-11-28 into three parts, each signed off on its own:
 - **WP-1.11b Image checks** (signed off 2026-11-28). Coplanarity (z-fighting), cracks (a magenta clear color showing through the terrain) and popping (frame-to-frame change where the camera barely moves) on the paths' frames. _Done when:_ the three checks run headless on the paths and report per path.
 - **WP-1.11c Browser runner and the G14 baseline** (signed off 2026-11-28). The same paths in Chromium (`tools/browser/`), with frame times from `requestAnimationFrame`, GPU timestamp queries where the adapter has them, and the adapter's name. _Done when:_ Niklas has run it on the G14 and the table is in P-017 and in the performance section of `docs/visual-style.md`.
 
-### WP-1.10 Phase exit
+### WP-1.10 Phase exit — done
 
 `npm run check` green, CI green on `main`, every document in step with the code, the open decisions of phase 1 (D-048 to D-050) either decided or explicitly deferred with a phase named, and the sign-off recorded in the decision log.
 
-Prepared 2026-11-28: the documents checked against the code. Every path they cite exists, but one moved in WP-1.11c, now noted, and future folders. An audit of `docs/world-design.md` and Part I of `docs/visual-style.md` against the code's constants corrected fourteen statements: the deepest tile level (9) and the prefetch bubble (level 6), the alignment's level-5 relief, the graph's landmass, archipelago and strait figures and the weather grid's cells at 500 km, the ranges of buildings (12 km) and props (2.5 and 8 km), the triangle budgets of craft and trees, the bridge kit as built, the adaptive render scale in place of pixelation, the UI's system face, no screen-space AO, the trees' scale and tilt, hedge and roadside-row densities, and the quality tiers marked as not built. The debug panel's tree ranges (0.5 and 2 km since the initial import) replaced the forest layer's 600 m and 1.2 km as soon as any View control changed; they now match the layer and the style guide. Phase 2 is numbered (WP-2.9 to WP-2.28) with a proposed run order. D-048 and D-050 are decided; D-049 waits for Niklas.
+Prepared 2026-11-28: the documents checked against the code. Every path they cite exists, but one moved in WP-1.11c, now noted, and future folders. An audit of `docs/world-design.md` and Part I of `docs/visual-style.md` against the code's constants corrected fourteen statements: the deepest tile level (9) and the prefetch bubble (level 6), the alignment's level-5 relief, the graph's landmass, archipelago and strait figures and the weather grid's cells at 500 km, the ranges of buildings (12 km) and props (2.5 and 8 km), the triangle budgets of craft and trees, the bridge kit as built, the adaptive render scale in place of pixelation, the UI's system face, no screen-space AO, the trees' scale and tilt, hedge and roadside-row densities, and the quality tiers marked as not built. The debug panel's tree ranges (0.5 and 2 km since the initial import) replaced the forest layer's 600 m and 1.2 km as soon as any View control changed; they now match the layer and the style guide. Phase 2 is numbered (WP-2.9 to WP-2.28) with a proposed run order. D-048 and D-050 are decided; D-049 is deferred to phase 5. Signed off 2026-11-28 with phase 1 (D-092); the run order of phase 2 as proposed (D-091).
 
-## Phase 2: Walkable world — next
+## Phase 2: Walkable world — current
 
 A third-person character walks the globe with the day-night cycle, weather and long view distances; low-polygon vegetation, rocks and settlements. Carries the recasting of D-043 (the WP-1.7 inventory, over several packages since D-065), the controls of D-050 and P-019 (D-090), and the small-scale structure of P-016 (D-065 to D-075): railways out, four route classes, settlements at fantasy scale with organic plans, the zone tier, paths and trails, and the first dioramas; and the terrain level of detail of P-017 (D-076 to D-081): a build scheduler and fixes, GPU tile pages, CDLOD, levels 11–12 with GPU detail, micro-relief, GPU placement with trees in place of the near canopy shell, local variation, impostors, horizon culling and the memory governor. Depends on nothing open: D-050 was answered on 2026-11-28 (P-019, D-090).
 
-WP-2.1 to WP-2.8 come from P-016, which holds their design and the figures they cite. At phase 1's exit (WP-1.10, 2026-11-28) the rest of phase 2 took ids after them, so the ids already cited stay valid: the sky of P-018 (WP-2.9, WP-2.10), P-017's terrain packages 2 to 10 (WP-2.11 to WP-2.19), P-019's controls (WP-2.20 to WP-2.27) and the rest of the recasting (WP-2.28). An id names a package; the run order below sets the sequence. It keeps each proposal's own order, puts P-017's local variation before WP-2.8 and the recasting after it, and the sky early, and alternates world, renderer and character work so that each review looks at something the last did not. **The run order is proposed for Niklas's sign-off of WP-1.10.**
+WP-2.1 to WP-2.8 come from P-016, which holds their design and the figures they cite. At phase 1's exit (WP-1.10, 2026-11-28) the rest of phase 2 took ids after them, so the ids already cited stay valid: the sky of P-018 (WP-2.9, WP-2.10), P-017's terrain packages 2 to 10 (WP-2.11 to WP-2.19), P-019's controls (WP-2.20 to WP-2.27) and the rest of the recasting (WP-2.28). An id names a package; the run order below sets the sequence. It keeps each proposal's own order, puts P-017's local variation before WP-2.8 and the recasting after it, and the sky early, and alternates world, renderer and character work so that each review looks at something the last did not. Niklas approved the run order on 2026-11-28 (D-091).
 
 1. WP-2.1 Railways out
 2. WP-2.11 Terrain: one build scheduler and the cheap fixes
@@ -328,7 +328,7 @@ The rest of D-043's recasting (WP-1.7): streetlights, lit window bands, floodlig
 
 **Done when:** the dusk check and a town at night show lamps and lit windows and no streetlights or floodlights; smoke rises from chimneys, forges and kilns and from nothing modern.
 
-## Phase 3: History simulation — later
+## Phase 3: History simulation — next
 
 Peoples, cultures, factions, religions, wars and ruins over simulated millennia, with a readable history record and a naming system (D-046; P-013). The sundering is its first event (Section 6; P-005).
 
