@@ -172,7 +172,7 @@ Option 1, with these refinements from reading it against the code.
 - Flying, by mount and by free camera, is available everywhere during development; unlock rules wait for game design.
 - Wanderglobe uses the Keyboard Lock API in fullscreen where available.
 
-Decision log D-050 (answered) and D-090. The work packages are numbered at phase 1's exit with the rest of phase 2.
+Decision log D-050 (answered) and D-090. The work packages were numbered at phase 1's exit (WP-1.10, 2026-11-28): packages 1 to 8 are WP-2.20 to WP-2.27, in `docs/build-order.md`.
 
 Open:
 

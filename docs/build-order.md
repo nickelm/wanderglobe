@@ -113,7 +113,7 @@ Decision D-082 (P-017): the terrain benchmark is built inside phase 1 as a measu
 
 Split on 2026-11-28 into three parts, each signed off on its own:
 
-- **WP-1.11a Paths and the headless runner** (signed off 2026-11-28). The four paths as JSON keyframes in `tools/bench/paths/`, laid out by `tools/bench.paths.preview.ts`; their interpolation (`tools/bench/path.ts`); the world view with the app's defaults (`tools/benchScene.ts`); the runner `tools/terrainBench.preview.ts`: a simulated clock, a settle at the first pose, CPU time by section, the GPU wait, draws, triangles, tile streaming and memory per frame, a summary and a table. _Done when:_ the four paths run headless and a lavapipe baseline (counts only) is in P-017's appendix.
+- **WP-1.11a Paths and the headless runner** (signed off 2026-11-28). The four paths as JSON keyframes in `tools/bench/paths/`, laid out by `tools/bench.paths.preview.ts`; their interpolation (`tools/bench/path.ts`, moved to `src/app/bench/path.ts` in WP-1.11c); the world view with the app's defaults (`tools/benchScene.ts`); the runner `tools/terrainBench.preview.ts`: a simulated clock, a settle at the first pose, CPU time by section, the GPU wait, draws, triangles, tile streaming and memory per frame, a summary and a table. _Done when:_ the four paths run headless and a lavapipe baseline (counts only) is in P-017's appendix.
 - **WP-1.11b Image checks** (signed off 2026-11-28). Coplanarity (z-fighting), cracks (a magenta clear color showing through the terrain) and popping (frame-to-frame change where the camera barely moves) on the paths' frames. _Done when:_ the three checks run headless on the paths and report per path.
 - **WP-1.11c Browser runner and the G14 baseline** (signed off 2026-11-28). The same paths in Chromium (`tools/browser/`), with frame times from `requestAnimationFrame`, GPU timestamp queries where the adapter has them, and the adapter's name. _Done when:_ Niklas has run it on the G14 and the table is in P-017 and in the performance section of `docs/visual-style.md`.
 
@@ -125,7 +125,38 @@ Split on 2026-11-28 into three parts, each signed off on its own:
 
 A third-person character walks the globe with the day-night cycle, weather and long view distances; low-polygon vegetation, rocks and settlements. Carries the recasting of D-043 (the WP-1.7 inventory, over several packages since D-065), the controls of D-050 and P-019 (D-090), and the small-scale structure of P-016 (D-065 to D-075): railways out, four route classes, settlements at fantasy scale with organic plans, the zone tier, paths and trails, and the first dioramas; and the terrain level of detail of P-017 (D-076 to D-081): a build scheduler and fixes, GPU tile pages, CDLOD, levels 11–12 with GPU detail, micro-relief, GPU placement with trees in place of the near canopy shell, local variation, impostors, horizon culling and the memory governor. Depends on nothing open: D-050 was answered on 2026-11-28 (P-019, D-090).
 
-The packages below come from P-016 and run in this order once phase 1 closes; the proposal holds the design and the figures they cite. The character, its camera and controls (D-050, D-090; P-019 lists eight packages and an order for them) and the rest of the recasting (lamps for streetlights, chimney, forge and kiln smoke for plumes) are broken into packages at phase 1's exit and slot in around them. P-017's nine terrain packages get their numbers then too: its renderer packages can run alongside the route and settlement work, and its local variation should come before WP-2.8, which places vignettes on that ground. The first of them starts with a benchmark option that switches layers off for a run (`OFF=cover`), to split the scene pass whose cost the G14 run of WP-1.11c traced to the ground near the camera (decided 2026-11-28).
+WP-2.1 to WP-2.8 come from P-016, which holds their design and the figures they cite. At phase 1's exit (WP-1.10, 2026-11-28) the rest of phase 2 took ids after them, so the ids already cited stay valid: the sky of P-018 (WP-2.9, WP-2.10), P-017's terrain packages 2 to 10 (WP-2.11 to WP-2.19), P-019's controls (WP-2.20 to WP-2.27) and the rest of the recasting (WP-2.28). An id names a package; the run order below sets the sequence. It keeps each proposal's own order, puts P-017's local variation before WP-2.8 and the recasting after it, and the sky early, and alternates world, renderer and character work so that each review looks at something the last did not. **The run order is proposed for Niklas's sign-off of WP-1.10.**
+
+1. WP-2.1 Railways out
+2. WP-2.11 Terrain: one build scheduler and the cheap fixes
+3. WP-2.20 Input layer
+4. WP-2.21 Ground controller and camera
+5. WP-2.22 Free camera
+6. WP-2.9 Sky and light
+7. WP-2.2 Main and local roads that wind
+8. WP-2.12 GPU tile pages
+9. WP-2.3 Settlements at fantasy scale
+10. WP-2.13 CDLOD terrain
+11. WP-2.4 Settlement plans from organic cores
+12. WP-2.14 Levels 11 and 12 and the GPU detail kernel
+13. WP-2.24 Movement tuning
+14. WP-2.23 Flying mount
+15. WP-2.5 The zone tier
+16. WP-2.15 Micro-relief by terrain type
+17. WP-2.6 Footpaths and game trails
+18. WP-2.10 Clouds that move with the weather
+19. WP-2.16 GPU placement and culling; trees replace the near shell
+20. WP-2.17 Local variation
+21. WP-2.7 The diorama grammar and kit
+22. WP-2.8 Ambient placement
+23. WP-2.28 Lamps and smoke
+24. WP-2.18 Impostors for lines and singles
+25. WP-2.19 Horizon-map culling and the memory governor
+26. WP-2.25 Keybindings, settings and keyboard lock
+27. WP-2.26 Swimming
+28. WP-2.27 Gamepad
+
+Every terrain package (WP-2.11 to WP-2.19) ends with the benchmark of WP-1.11 and its table in P-017's appendix.
 
 ### WP-2.1 Railways out
 
@@ -174,6 +205,126 @@ The spec schema under `src/data/dioramas/` and its validator; the part placement
 The placement stage with a default brief (uniform weights, no history): site predicates, Poisson-disc spacing per scale, access spurs through WP-2.6, the hidden fraction (D-075), vignettes along routes; dioramas realized within about 1 km and their main silhouettes to 3 km. D-072.
 
 **Done when:** density per zone within P-016's targets on five seeds; renders of four walks show a scene every few minutes off the roads; frame time holds the quality governor's target with dioramas on.
+
+### WP-2.9 Sky and light
+
+P-018, options 2 and 3 (D-089). The sun's angular radius to 0.8° with its halo and limb darkening scaled with it, the moon likewise; a sky study tool that renders a sweep of sun elevations from −6° to +10° under clear, fair, high-cloud and broken-cumulus presets, toward the sun and away from it, on a few seeds and latitudes; with it, a golden hour, afterglow and the Earth's-shadow band, through the aerosol density and asymmetry, the grade at low sun and the clouds' color at low sun. Visual-style Part I gains the targets.
+
+**Done when:** Niklas signs off the look on the study's sweeps, and the style guide states the targets.
+
+### WP-2.10 Clouds that move with the weather
+
+P-018, option 5 (D-089). The cloud shape noise advected with the weather model's wind at cloud level in place of the band's fixed wind; the weather texture and the march's drift follow.
+
+**Done when:** a time-lapse render shows heaps swinging round a passing low and racing in a storm, with no jump where the wind changes.
+
+### WP-2.11 Terrain: one build scheduler and the cheap fixes
+
+P-017, package 2. First a benchmark option that switches layers off for a run (`OFF=cover`, and the other layers), to split the scene pass whose cost the G14 run traced to the ground near the camera (WP-1.11c); then a single main-thread budget shared by terrain, trees, cover and props; single-sided terrain; a per-node error from the data; the canopy shell's z-fighting fix; the depth pre-pass trial.
+
+**Done when:** the layer runs say what the near ground costs, the benchmark's frames over 33 ms fall by half, the coplanarity check reports zero, and the renders show no other visual change.
+
+### WP-2.12 GPU tile pages
+
+P-017, package 3: the synthesizer writes into a page pool; a kernel derives slope, coast distance and forest edge density; data tiles stop going to the CPU except for the CPU twin's patches.
+
+**Done when:** the current meshes read their attributes from pages, readback per tile is gone, and the GPU tests pass.
+
+### WP-2.13 CDLOD terrain
+
+P-017, package 4: one shared grid, instanced; height fetch and distance morph in the vertex shader; a restricted quadtree; per-instance storage; one draw for terrain and one for the shell; no skirts.
+
+**Done when:** the benchmark's crack check reports zero, the popping metric is under its threshold, and the faceted look matches the baseline renders.
+
+### WP-2.14 Levels 11 and 12 and the GPU detail kernel
+
+P-017, package 5: `MAX_TILE_LEVEL` to 12; render detail and edits in WGSL with a CPU twin, and a test bounding their difference at a centimeter.
+
+**Done when:** the walker stands on 3 m facets, its feet and the drawn surface agree within the test's bound, and the frame budget holds.
+
+### WP-2.15 Micro-relief by terrain type
+
+P-017, package 6: hillocks on soft ground first, then the other kinds one at a time, each with renders (`hover`, `skid`, a gorge rim, a moraine) and the style guide updated in the same commit.
+
+**Done when:** Niklas signs off the look on the renders.
+
+### WP-2.16 GPU placement and culling; trees replace the near shell
+
+P-017, package 7 (D-081): compute placement of cover and trees into instance buffers, indirect draws, GPU frustum and distance culling; CPU records only for items with colliders; whole trees to about 1.5 km and the shell beyond them only.
+
+**Done when:** the same seed places the same items as the CPU did (a comparison test), the layers' main-thread time is under 0.5 ms, and the walk path through closed forest holds the frame budget.
+
+### WP-2.17 Local variation
+
+P-017, package 8: patches with character, color patches, clustered scatter, the dense grass carpet near the camera, mossy and buried boulders and wear masks, with renders of two meadows a kilometer apart. WP-2.7 and WP-2.8 stand on this ground.
+
+**Done when:** Niklas signs off the look, and the walk path holds the frame budget.
+
+### WP-2.18 Impostors for lines and singles
+
+P-017, package 9: an atlas built at startup from the tree specs; impostors from 1.2 to 4 km with a cross-fade.
+
+**Done when:** hedgerows and landmark trees read at 4 km in the `range` and summit views with no popping at the cross-fade.
+
+### WP-2.19 Horizon-map culling and the memory governor
+
+P-017, package 10: occlusion of nodes under the horizon map; page pool and instance budgets by quality tier, stepped by the quality governor after the atmosphere.
+
+**Done when:** the gorge path draws at least 30% fewer nodes and memory stays inside P-017's table at every tier.
+
+### WP-2.20 Input layer
+
+P-019, package 1 (D-090): an action map with contexts, keyboard and mouse handling, pointer lock only while a drag lasts, blur handling; input sampled each frame into an intent that a fixed-timestep controller consumes.
+
+**Done when:** switching windows mid-movement leaves no stuck keys, and input handling has no measurable effect on the frame rate.
+
+### WP-2.21 Ground controller and camera
+
+P-019, package 2: a kinematic capsule, orbit, mouselook, zoom, terrain collision and follow modes, with the bindings of D-090.
+
+**Done when:** dragging through several full turns with either button never reaches the screen edge or shows the cursor, and the camera never ends up inside terrain, gorges included.
+
+### WP-2.22 Free camera
+
+P-019, package 3: the free camera on the new input layer, with mouse capture.
+
+**Done when:** the free camera reaches every view the debug tools and renders use, and switches to and from the character without a jump.
+
+### WP-2.23 Flying mount
+
+P-019, package 4: takeoff, camera-directed movement in the air, a ground cushion and landing; available everywhere during development.
+
+**Done when:** the mount takes off, flies a glide path and lands on slopes and in a town without entering the terrain.
+
+### WP-2.24 Movement tuning
+
+P-019, package 5: speeds derived from target crossing times for a zone and a continent per travel mode and the world's size, starting from D-090's figures, with a debug multiplier.
+
+**Done when:** the speeds are tuning values in one place, documented with their crossing times, and a test checks the derivation.
+
+### WP-2.25 Keybindings, settings and keyboard lock
+
+P-019, package 6: the keybinding dialog, the settings that hold it (A and D turning among them), and the Keyboard Lock API in fullscreen where available.
+
+**Done when:** every action rebinds and the binding survives a reload; in fullscreen the locked keys reach the game where the browser offers the lock.
+
+### WP-2.26 Swimming
+
+P-019, package 7: swimming at 4 m/s, entering and leaving water at a bank, the camera at the surface.
+
+**Done when:** the character crosses a river and a lake and climbs out on a bank without sticking.
+
+### WP-2.27 Gamepad
+
+P-019, package 8: the gamepad bindings of P-019.
+
+**Done when:** a gamepad walks, turns, orbits, flies and opens the menus.
+
+### WP-2.28 Lamps and smoke
+
+The rest of D-043's recasting (WP-1.7): streetlights, lit window bands, floodlights and beacons recast as lamps, lit windows, braziers and signal fires (`src/render/world/infra/`, `src/render/world/city/`); plumes from stacks recast as chimney, forge and kiln smoke (`src/render/world/effects/presets.ts`).
+
+**Done when:** the dusk check and a town at night show lamps and lit windows and no streetlights or floodlights; smoke rises from chimneys, forges and kilns and from nothing modern.
 
 ## Phase 3: History simulation — later
 

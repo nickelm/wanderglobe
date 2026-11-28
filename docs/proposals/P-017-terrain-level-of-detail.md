@@ -243,6 +243,8 @@ The reference machine is an Asus ROG Zephyrus G14 with an NVIDIA RTX 5070 Ti Lap
 
 The first package is WP-1.11 in phase 1 (D-082). The rest belong to phase 2 beside P-016's WP-2.1 to WP-2.8 and are numbered when Niklas sets the order of the two sets; packages 2 to 5 touch only the renderer and can run alongside P-016's route and settlement work, while package 8 should come before P-016's ambient placement (WP-2.8), which places its vignettes on this ground. Each needs Niklas's sign-off before the next, and each ends with the benchmark run and its table.
 
+Numbered at phase 1's exit (WP-1.10, 2026-11-28): packages 2 to 10 are WP-2.11 to WP-2.19; their run order among phase 2's packages is in `docs/build-order.md`.
+
 1. **WP-1.11 Terrain benchmark and baseline.** The scene below, its tool and a first table of the current renderer, headless and on the G14. It changes no behavior. _Done when:_ the baseline is recorded in this proposal's appendix and in `docs/visual-style.md`'s performance section.
 2. **One build scheduler and the cheap fixes.** A single main-thread budget shared by terrain, trees, cover and props (no "at least one each"); single-sided terrain; a per-node error from the data in place of the fixed 5%; the canopy shell's z-fighting fix; the depth pre-pass trial. _Done when:_ the benchmark's hitches over 33 ms fall by half, the coplanarity check reports zero, and the renders show no other visual change.
 3. **GPU tile pages.** The synthesizer writes into a page pool; a kernel derives slope, coast distance and forest edge density; data tiles stop going to the CPU except for the CPU twin's patches. _Done when:_ the current meshes read their attributes from pages, readback per tile is gone, and the GPU tests pass.
