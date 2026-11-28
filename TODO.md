@@ -23,7 +23,7 @@ The live list. Detail lives in `docs/build-order.md` (packages) and `docs/decisi
 
 Open entries in `docs/decision-log.md`, each with what the code does today and a recommendation.
 
-- [ ] **D-087 Twilight on the small planet**: Earth's air on a 500 km planet gives long twilights and lighter nights; keep, or thin the shell's top? Judge from WP-1.6a's dusk renders.
+- [ ] **P-018 Sky, light and time**: fix the time controls now (WP-1.12)? A larger sun and a sky study for golden hours and afterglow early in phase 2? Clouds that move with the weather after it?
 - [ ] **D-049 UI typeface and panels**: keep the monospaced or pixel face of the style guide for the game, or choose one for a fantasy RPG.
 - [ ] **D-050 Controls**: mouse-capture look (today) or click-drag look as in the reference games, before the character work of phase 2.
 - [ ] **P-002** the shape of the difficulty curve (cap 100 is set, D-052); **P-005** binding versus defeating an aspect.
