@@ -4,21 +4,21 @@ The live list. Detail lives in `docs/build-order.md` (packages) and `docs/decisi
 
 ## Now: Phase 1, Foundation
 
-| Package | Title                             | Status      | Notes                                                                                                                 |
-| ------- | --------------------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------- |
-| WP-1.1  | Documentation process             | done        | Commit `0bc2389`; signed off 2026-11-26.                                                                              |
-| WP-1.2  | Vocabulary and provenance         | done        | Commit `270b6cc` (scrub test extended and encoded, provenance notes rewritten); notes archived in WP-1.1.             |
-| WP-1.3  | Repository structure for the game | done        | `src/history/`, `src/game/`, layering rules and `tests/layering.test.ts`; D-083; signed off 2026-11-27.               |
-| WP-1.4  | Seeds, saving and loading         | done        | Save record and store beside the world cache; start screen lists, loads, deletes; `Ctrl S`; signed off 2026-11-27.    |
-| WP-1.5  | Generation timing baseline        | done        | Laptop: 139.5 s cold, alignment 73%; D-048, D-085 (pool stays at 8); signed off 2026-11-27.                           |
-| WP-1.6a | Planet size: the scale            | done        | D-042, D-086 to D-088: radius 500 km, relief pinned, grids 128/512, belts follow the planet; signed off 2026-11-28.   |
-| WP-1.6b | Planet size: continents, oceans   | done        | Naming bands, straits, climate reaches, weather systems and the map's bands follow the planet; signed off 2026-11-28. |
-| WP-1.12 | Time controls                     | done        | `[` `]` hours, Shift days, Ctrl months; `,` `.` clock rate; sliders follow a drag; signed off 2026-11-28.             |
-| WP-1.7  | Modern-era content inventory      | done        | D-043: every row carried by phase 2's packages (WP-2.1, 2.2, 2.4 and the recast package); closed 2026-11-28.          |
-| WP-1.8  | Zone vocabulary                   | done        | D-044: the world's zones are the game's zones; no renaming; into the graph in phase 4.                                |
-| WP-1.9  | Extraction gaps                   | done        | `mapSoak` was the test; `effectsScene` 120 s; `npm run smoke` passes on the G14; signed off 2026-11-28.               |
-| WP-1.10 | Phase exit                        | open        | `npm run check` green, CI green on `main`, documents in step, sign-off recorded.                                      |
-| WP-1.11 | Terrain benchmark                 | in progress | D-082, P-017: 1.11a paths and headless runner (handed over), 1.11b image checks, 1.11c browser runner and G14 table.  |
+| Package | Title                             | Status      | Notes                                                                                                                          |
+| ------- | --------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| WP-1.1  | Documentation process             | done        | Commit `0bc2389`; signed off 2026-11-26.                                                                                       |
+| WP-1.2  | Vocabulary and provenance         | done        | Commit `270b6cc` (scrub test extended and encoded, provenance notes rewritten); notes archived in WP-1.1.                      |
+| WP-1.3  | Repository structure for the game | done        | `src/history/`, `src/game/`, layering rules and `tests/layering.test.ts`; D-083; signed off 2026-11-27.                        |
+| WP-1.4  | Seeds, saving and loading         | done        | Save record and store beside the world cache; start screen lists, loads, deletes; `Ctrl S`; signed off 2026-11-27.             |
+| WP-1.5  | Generation timing baseline        | done        | Laptop: 139.5 s cold, alignment 73%; D-048, D-085 (pool stays at 8); signed off 2026-11-27.                                    |
+| WP-1.6a | Planet size: the scale            | done        | D-042, D-086 to D-088: radius 500 km, relief pinned, grids 128/512, belts follow the planet; signed off 2026-11-28.            |
+| WP-1.6b | Planet size: continents, oceans   | done        | Naming bands, straits, climate reaches, weather systems and the map's bands follow the planet; signed off 2026-11-28.          |
+| WP-1.12 | Time controls                     | done        | `[` `]` hours, Shift days, Ctrl months; `,` `.` clock rate; sliders follow a drag; signed off 2026-11-28.                      |
+| WP-1.7  | Modern-era content inventory      | done        | D-043: every row carried by phase 2's packages (WP-2.1, 2.2, 2.4 and the recast package); closed 2026-11-28.                   |
+| WP-1.8  | Zone vocabulary                   | done        | D-044: the world's zones are the game's zones; no renaming; into the graph in phase 4.                                         |
+| WP-1.9  | Extraction gaps                   | done        | `mapSoak` was the test; `effectsScene` 120 s; `npm run smoke` passes on the G14; signed off 2026-11-28.                        |
+| WP-1.10 | Phase exit                        | open        | `npm run check` green, CI green on `main`, documents in step, sign-off recorded.                                               |
+| WP-1.11 | Terrain benchmark                 | in progress | D-082, P-017: 1.11a paths and headless runner (signed off 2026-11-28), 1.11b image checks, 1.11c browser runner and G14 table. |
 
 ## Decisions Needed
 
