@@ -33,7 +33,6 @@ const input: SettlementInput = {
   flavor: 1,
   outline: Array.from({ length: 32 }, () => 2400),
   arterials: [{ points: [-4000, 30, 4000, -30], roadClass: 0 }],
-  rails: [{ points: [-4000, 600, 4000, 650] }],
   rivers: [],
   coasts: [],
   port: false,
@@ -159,7 +158,6 @@ describe('city rendering data', () => {
   it('exports districts, landmarks and places in planet directions', () => {
     const e = exportSettlement(plan, RADIUS);
     expect(e.districts.length).toBeGreaterThan(2);
-    expect(e.places.some((t) => t.kind === 'rail yard')).toBe(true);
     for (const t of e.places) expect(Math.hypot(...t.direction)).toBeCloseTo(1, 9);
   });
 });

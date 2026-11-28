@@ -1,15 +1,14 @@
 /**
  * What each bridge is: its kind and span from the river, the
  * valley and what it carries; the traffic over it; and the detour if it is closed.
- * Bridges are found where roads and railways cross rivers that need one
+ * Bridges are found where roads cross rivers that need one
  * (`findBridges` in roads.ts); every one is a planning fact. No random
  * numbers.
  *
  * - **Kind.** A suspension bridge over rivers wider than `suspensionWidth`; a
- *   viaduct where a railway, or a motorway or trunk road, crosses a valley
- *   deeper than `viaductDepth` (railways) or `viaductDepthRoad`; an arch where
- *   the banks are steeper than `archSlope` and the span short; a truss for
- *   railways and long spans; otherwise a beam.
+ *   viaduct where a motorway or trunk road crosses a valley deeper than
+ *   `viaductDepthRoad`; an arch where the banks are steeper than `archSlope` and
+ *   the span short; a truss for long spans; otherwise a beam.
  * - **Span.** The river's width plus abutments; a viaduct spans its valley
  *   (`valleySpan` × its depth); a suspension bridge most of the river.
  * - **Detour.** The shortest way round on the same network with the bridge's
@@ -24,7 +23,6 @@ import type { RiverGeometry } from './movement';
 
 export const BRIDGE_TUNING = {
   suspensionWidth: 500,
-  viaductDepth: 60,
   viaductDepthRoad: 80,
   valleySpan: 4,
   archSlope: 0.12,
@@ -56,7 +54,6 @@ export function describeBridges(
   rivers: RiverGeometry,
   b: BridgeList,
   net: RoadNetwork,
-  rail: boolean,
   t = BRIDGE_TUNING,
 ): void {
   const { grid, height, slope } = ctx;
@@ -73,12 +70,6 @@ export function describeBridges(
       link(net.cells[p - 1]!, net.cells[p]!);
       link(net.cells[p]!, net.cells[p - 1]!);
     }
-  // Lines per cell, for railways' traffic.
-  const lines = new Map<number, number>();
-  if (rail)
-    for (let k = 0; k < net.count; k++)
-      for (let p = net.offsets[k]!; p < net.offsets[k + 1]!; p++)
-        lines.set(net.cells[p]!, (lines.get(net.cells[p]!) ?? 0) + 1);
   const length = (x: number, y: number) => grid.angleBetween(x, y) * R;
 
   for (let i = 0; i < b.cells.length; i++) {
@@ -99,20 +90,20 @@ export function describeBridges(
     const bankSlope = banks > 0 ? steep / banks : 0;
     let span = t.riverSpan * w + t.abutments;
     const roadClass = b.roadClass[i]!;
-    const major = rail || roadClass <= RoadClass.Trunk;
+    const major = roadClass <= RoadClass.Trunk;
     let kind: BridgeKind;
     if (w > t.suspensionWidth) {
       kind = BridgeKind.Suspension;
       span = 1.2 * w;
-    } else if (major && depth > (rail ? t.viaductDepth : t.viaductDepthRoad)) {
+    } else if (major && depth > t.viaductDepthRoad) {
       kind = BridgeKind.Viaduct;
       span = Math.max(span, t.valleySpan * depth);
     } else if (bankSlope > t.archSlope && span < t.archMaxSpan) kind = BridgeKind.Arch;
-    else if (rail || span > t.trussSpan) kind = BridgeKind.Truss;
+    else if (span > t.trussSpan) kind = BridgeKind.Truss;
     else kind = BridgeKind.Beam;
     b.kind[i] = kind;
     b.span[i] = span;
-    b.traffic[i] = rail ? (lines.get(c) ?? 1) : b.road[i]! >= 0 ? net.traffic[b.road[i]!]! : 0;
+    b.traffic[i] = b.road[i]! >= 0 ? net.traffic[b.road[i]!]! : 0;
 
     // Detour: remove the bridge's cell from the network, then the shortest path between
     // its network neighbors on opposite banks (a road along the valley keeps its other

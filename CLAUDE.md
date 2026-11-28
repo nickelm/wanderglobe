@@ -20,7 +20,7 @@ From `docs/design.md`, Section 2. Every change should serve at least one and con
 
 ## Tone Rules
 
-- **Fantasy throughout.** Nothing resembles modern warfare, modern weapons or a modern military. Travel is by foot, mount, griffin, ship, airship and portal. Industry, where a world has it, is pre-industrial: mills, forges, kilns, quarries, markets. Content the code still carries from its origin (railways, motorways, refineries, streetlights) is decided out (decision log D-043): it is removed or recast in phase 2 and is not extended meanwhile.
+- **Fantasy throughout.** Nothing resembles modern warfare, modern weapons or a modern military. Travel is by foot, mount, griffin, ship, airship and portal. Industry, where a world has it, is pre-industrial: mills, forges, kilns, quarries, markets. Content the code still carries from its origin (motorways, refineries, streetlights; the railways went in WP-2.1) is decided out (decision log D-043): it is removed or recast in phase 2 and is not extended meanwhile.
 - **Little or no gore.** Combat is stylized and fantastical. Figures are blocky and toy-like; nothing in the renderer shows blood or bodies that stay.
 - **Invented, never copied.** No real places, emblems, brands or languages. Cultures, religions and names are generated; they may rhyme with Earth, never quote it.
 - **Vocabulary is enforced.** `tests/scrub.test.ts` scans every text file, including Markdown, for the earlier project's vocabulary and the terms of modern weapons, and fails on a hit. The terms are stored base64-encoded so no file spells them out; decode them before writing prose with:
@@ -60,7 +60,7 @@ TypeScript on three.js r187 (`three/webgpu`, `three/tsl`), built with Vite, test
 | Production build           | `npm run build` (runs the type check first)                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | Serve production build     | `npm run preview` → `http://localhost:4173/wanderglobe/`                                                                                                                                                                                                                                                                                                                                                                                                        |
 | Format                     | `npm run format`                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| World maps to PNG          | `npm run maps` (env: `SEED`, `RES`, `MODES`) → `tools/out/`; `MODES=graph` draws settlements, roads, railways, bridges, ports and shipping routes; `MODES=features` the named features                                                                                                                                                                                                                                                                          |
+| World maps to PNG          | `npm run maps` (env: `SEED`, `RES`, `MODES`) → `tools/out/`; `MODES=graph` draws settlements, roads, bridges, ports and shipping routes; `MODES=features` the named features                                                                                                                                                                                                                                                                                    |
 | Weather preview            | `npm run weather` (env: `SEED`, `HOURS`, `DAYS`, `PRESET`) → `tools/out/`                                                                                                                                                                                                                                                                                                                                                                                       |
 | Headless renders           | `npx vitest run --config vitest.tools.config.ts tools/render.preview.ts` (env: `SEED`, `GRES`, `VIEWS`, `W`, `H`, `WEATHER`, `QUALITY`, `POST=0`, `MSAA=4`, `PERF=n`, `OUT`); `SCENE=map` draws the world map's views (`globe,night,continent,region,floor,cities,city,winter,sharp`); `VIEWS=checks` renders the style guide's checks 1–5                                                                                                                      |
 | Sky, clouds, precipitation | `tools/sky.preview.ts`, `tools/clouds.preview.ts`, `tools/precip.preview.ts`, `tools/shadow.preview.ts`, `tools/post.preview.ts` with the vitest tools config                                                                                                                                                                                                                                                                                                   |
@@ -89,9 +89,9 @@ src/world/     the generation pipeline (CPU stages and GPU kernels under gpu/), 
                whole world from a seed (worldBuild.ts), the global pass (globalPipeline.ts, finishWorld.ts), the river
                index, canopy and ground cover, provinces, lithology, zones, props, geography/ (named features, wonders,
                salt flats), names/ (toponymy), graph/ (the world graph: nodes, ports, shipping routes and straits,
-               settlements, roads, railways, bridges, crossings, routes, urban extents, the chosen wonders),
+               settlements, roads, bridges, crossings, routes, urban extents, the chosen wonders),
                settlements/ (planned towns: streets, blocks, parcels, buildings, landmarks, places), channels/ (meanders),
-               networks/ (roads and railways aligned on the eroded ground, a worker pool), edits/ (terrain edits and the
+               networks/ (roads aligned on the eroded ground, a worker pool), edits/ (terrain edits and the
                one height function: corridors, protected channels, pads, frame and samplers, the height service, line of
                sight, sited wonders), weather/ (the synoptic model, presets, the standalone feed, wind), effects/events.ts,
                worldStore.ts (IndexedDB: the world cache and the saves)
@@ -100,11 +100,11 @@ src/render/common/  camera-relative placement, orbit camera, cube-sphere and gri
                water/ (river tables and shading), models/ (spec format, builder, palettes, library, three.js wrapper)
 src/render/world/   the world view: worldScene.ts; camera/ (observer, chase, stations); terrain/, atmosphere/, water/,
                clouds/ (volumetrics, the weather texture), forest/, ground/, props/, city/ (planned settlements),
-               infra/ (roads, railways, bridges, structures, lights), lighting/ (sun, sky, terrain shadows), weather/
+               infra/ (roads, bridges, structures, lights), lighting/ (sun, sky, terrain shadows), weather/
                (weather state, precipitation, lightning), post/ (the pipeline: volumetrics, bloom, grade, grain),
                effects/ (toon smoke, fire, bursts)
 src/render/map/     the world map: mapScene.ts, mapCamera.ts, mapRelief.ts, zoom bands, biome fill, hillshade, patterns,
-               glyphs, labels/ (SDF atlas, styles, band tables, placement), infra/ (roads, railways, yards, city glyphs,
+               glyphs, labels/ (SDF atlas, styles, band tables, placement), infra/ (roads, bridge symbols, city glyphs,
                urban fill), overlays/ (the generic line and mark layer)
 src/render/weather/weatherFeed.ts  the weather model on the main thread, feeding the scene's texture
 src/history/   the history simulation (phase 3): peoples, cultures, wars, ruins, the history record. Empty but for index.ts.

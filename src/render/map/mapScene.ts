@@ -77,7 +77,7 @@ export class WorldMapScene {
   /** Draw the relief tiles when a terrain world exists (otherwise the cell-grid globe). */
   useTiles = true;
   /**
-   * Roads and railways (under the glyphs) and site symbols (over them): the map's
+   * Roads (under the glyphs) and site symbols (over them): the map's
    * infrastructure, drawn by the overlay layer.
    */
   readonly infraLines: MapOverlayLayer<InfraLayer>;
@@ -157,7 +157,7 @@ export class WorldMapScene {
         twilightStrength: this.relief.twilightStrength,
       },
     };
-    // Roads and railways draw before the glyphs and night lights; symbols after them.
+    // Roads draw before the glyphs and night lights; symbols after them.
     this.infraLines = new MapOverlayLayer<InfraLayer>(options.radius, infraUniforms, {
       layers: INFRA_LAYERS.filter((l) => l !== 'sites'),
       renderOrder: -10,
@@ -312,7 +312,7 @@ export class WorldMapScene {
     this.lightsDirty = true;
   }
 
-  /** Shows or hides roads, railways or site symbols; route names go with roads. */
+  /** Shows or hides roads or site symbols; route names go with roads. */
   setInfraVisible(layer: InfraLayer, on: boolean): void {
     this.infraLines.visible[layer] = on;
     this.infraSites.visible[layer] = on;

@@ -1,6 +1,5 @@
 /**
- * Spike N5.0: the alignment tier on a real world's roads and
- * railways. Pieces of the network's links, cut at anchors every PIECE_KM, are
+ * Spike N5.0: the alignment tier on a real world's roads. Pieces of the network's links, cut at anchors every PIECE_KM, are
  * aligned over two height sources, the global grid (CPU, 1.5 km
  * cells) and level-6 tiles (GPU, 96 m samples), and compared: how many route,
  * how long they take, how much longer than straight, their switchbacks,
@@ -8,7 +7,7 @@
  *
  *   npx vitest run --config vitest.tools.config.ts tools/networks.preview.ts
  *
- * Env: SEED (1983), GRES (512), ROADS (12), RAILS (4), PIECE_KM (12),
+ * Env: SEED (1983), GRES (512), ROADS (12), PIECE_KM (12),
  * SOURCES (global,tiles).
  */
 import { it } from 'vitest';
@@ -53,8 +52,6 @@ interface Job {
 }
 
 const SPACING: Record<ClassKey, number> = {
-  mainline: 50,
-  mountainRailway: 50,
   motorway: 50,
   trunk: 40,
   secondary: 25,
@@ -159,11 +156,6 @@ it('aligns pieces of a world network over two height sources', async () => {
         cls,
         fallback: cls === 'secondary' ? 'mountainRoad' : null,
       }),
-    );
-  }
-  for (const k of pick(g.railways.lines, Number(env.RAILS ?? 4))) {
-    pieces(g.railways.lines, k, pieceM, R).forEach(([a, b], i) =>
-      jobs.push({ name: `rail ${k}.${i}`, a, b, cls: 'mainline', fallback: 'mountainRailway' }),
     );
   }
 

@@ -204,12 +204,7 @@ export function urbanTexels(
 }
 
 /** Districts that tint the map's urban fill toward industry gray. */
-const TINTED = new Set<number>([
-  District.Industrial,
-  District.RailYard,
-  District.Port,
-  District.Utilities,
-]);
+const TINTED = new Set<number>([District.Industrial, District.Port, District.Utilities]);
 
 export class UrbanTexture {
   readonly texture: DataArrayTexture;
@@ -248,7 +243,7 @@ export class UrbanTexture {
 
   /**
    * Redraws settlement `index`'s extent from its plan's block outlines: its graph polygon is cleared, then every block is rasterized at the
-   * map's scale about the center, industrial, rail, port and utility blocks into the
+   * map's scale about the center, industrial, port and utility blocks into the
    * industrial share. Call `flush` to upload.
    */
   applyPlan(index: number, plan: PackedPlan, radius: number): void {
@@ -300,7 +295,7 @@ export class UrbanTexture {
     return texture(this.texture, uv).depth(face).level(int(0)).x as Node<'float'>;
   }
 
-  /** Share of industry, rail yards, ports and utilities under the fill (planned cities). */
+  /** Share of industry, ports and utilities under the fill (planned cities). */
   sampleIndustry(dir: V3): Node<'float'> {
     const { face, uv } = cubeFaceUv(dir);
     return texture(this.texture, uv).depth(face).level(int(0)).y as Node<'float'>;

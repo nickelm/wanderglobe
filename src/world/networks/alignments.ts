@@ -132,9 +132,7 @@ export function alignedPoint(al: Alignments, k: number, i: number, out = new Vec
 /** Corridor priority per class: where two overlap, the larger class's formation wins. */
 export const CLASS_PRIORITY: Record<ClassKey, number> = {
   motorway: 6,
-  mainline: 5,
   trunk: 4,
-  mountainRailway: 3,
   secondary: 2,
   mountainRoad: 1,
   track: 0,
@@ -241,7 +239,6 @@ export function alignmentStats(al: Alignments) {
 /** The network bridge lists the alignment's crossings are matched to. */
 export interface NetworkBridges {
   road: BridgeList;
-  rail: BridgeList;
 }
 
 /**
@@ -262,10 +259,7 @@ export function matchBridges(al: Alignments, nb: NetworkBridges, reach = 25_000)
   const q = new Vec3d();
   let networkBridges = 0;
   let matched = 0;
-  for (const [network, list] of [
-    [NETWORK.Road, nb.road],
-    [NETWORK.Rail, nb.rail],
-  ] as const) {
+  for (const [network, list] of [[NETWORK.Road, nb.road]] as const) {
     const links = linksByLine(al, network);
     const n = list.road.length;
     networkBridges += n;
@@ -307,7 +301,7 @@ export function matchBridges(al: Alignments, nb: NetworkBridges, reach = 25_000)
 export const BridgeAim = {
   /** At the river crossing matched to it. */
   Matched: 0,
-  /** At the nearest point of its aligned road or railway: no crossing matched. */
+  /** At the nearest point of its aligned road: no crossing matched. */
   OnRoute: 1,
   /** At its coarse point: its polyline has no aligned link. */
   Coarse: 2,
@@ -334,10 +328,7 @@ export function bridgeAimPoints(
   const out = {} as Record<keyof NetworkBridges, BridgeAims>;
   const p = new Vec3d();
   const q = new Vec3d();
-  for (const [key, network] of [
-    ['road', NETWORK.Road],
-    ['rail', NETWORK.Rail],
-  ] as const) {
+  for (const [key, network] of [['road', NETWORK.Road]] as const) {
     const list = nb[key];
     const n = list.road.length;
     const points = new Float64Array(n * 3);

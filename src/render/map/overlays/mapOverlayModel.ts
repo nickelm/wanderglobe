@@ -1,6 +1,6 @@
 /**
  * The map's overlay model: lines and marks for the overlay layer (mapOverlayLayer.ts),
- * which draws the map's roads, railways, bridges and site symbols with it. Pure
+ * which draws the map's roads, bridges and site symbols with it. Pure
  * TypeScript: tests run it on generated worlds without a GPU.
  *
  * Widths, dashes and mark sizes are CSS pixels; the layer converts them per frame.
@@ -83,7 +83,6 @@ export type MarkShape =
   | 'power-plant'
   | 'depot'
   | 'fuel-depot'
-  | 'rail-yard'
   | 'bridge'
   | 'star'
   | 'figure';
@@ -97,7 +96,6 @@ export const MARK_SHAPES: readonly MarkShape[] = [
   'power-plant',
   'depot',
   'fuel-depot',
-  'rail-yard',
   'bridge',
   'star',
   'figure',

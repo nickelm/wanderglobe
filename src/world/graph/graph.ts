@@ -1,6 +1,6 @@
 /**
  * The world graph: the world in the terms a traveller or a game would use. Land
- * nodes, settlements, roads, railways, bridges, shipping routes and named
+ * nodes, settlements, roads, bridges, shipping routes and named
  * geography, built once from the coarse pass and read by everything that plans
  * over the world rather than over its tiles.
  *
@@ -143,12 +143,12 @@ export interface RoadNetwork {
   cells: Int32Array;
   /** Unit directions, xyz interleaved. */
   points: Float64Array;
-  /** RoadClass per polyline (railways: 0). */
+  /** RoadClass per polyline. */
   roadClass: Uint8Array;
   /**
    * Gravity-model traffic over each polyline: the summed flows
    * P_a · P_b / d² (people², d in km, at least TRAFFIC_MIN_DISTANCE) between pairs of
-   * trunk settlements whose shortest road path uses it. 0 on railways and spurs.
+   * trunk settlements whose shortest road path uses it. 0 on spurs.
    */
   traffic: Float32Array;
   /** Route (index into `WorldGraph.routes`) each polyline belongs to, or −1. */
@@ -197,21 +197,6 @@ export interface UrbanExtents {
 export const URBAN_VERTICES = 24;
 
 /**
- * Railways between major cities, ports and the largest towns of each
- * landmass, as polylines like roads (all `roadClass` 0), with their bridges and yards.
- */
-export interface RailNetwork {
-  lines: RoadNetwork;
-  bridges: BridgeList;
-  /** Settlements with a station, in settlement order. */
-  stations: Int32Array;
-  /** Rail yards: the stations of cities and rail junctions, targetable features. */
-  yards: SiteList;
-  /** Settlement at each yard, or −1 at a junction outside towns. */
-  yardSettlement: Int32Array;
-}
-
-/**
  * Crossing sites: the best place to bridge each reach of a river
  * that needs a bridge, on the coarse grid, with its score (0..1).
  */
@@ -237,7 +222,7 @@ export const BRIDGE_KIND_NAMES: readonly string[] = [
 export const DETOUR_NONE = -1;
 
 /**
- * Bridges where roads or railways cross rivers that need one (BRIDGE_MIN_WIDTH
+ * Bridges where roads cross rivers that need one (BRIDGE_MIN_WIDTH
  * and wider): every one a place a route depends on.
  */
 export interface BridgeList {
@@ -252,7 +237,7 @@ export interface BridgeList {
   kind: Uint8Array;
   /** Span (m). */
   span: Float32Array;
-  /** Traffic of the road carried (the network's units); for railways, lines carried. */
+  /** Traffic of the road carried (the network's units). */
   traffic: Float32Array;
   /**
    * Extra distance (m) the way round on the same network takes if the bridge
@@ -470,7 +455,6 @@ export interface WorldGraph {
   crossings: CrossingList;
   /** Numbered and named roads. */
   routes: RouteList;
-  railways: RailNetwork;
   /** Urban extent polygons per settlement. */
   urban: UrbanExtents;
   /** Named geography. */
@@ -559,10 +543,7 @@ export function graphBuffers(g: WorldGraph): ArrayBuffer[] {
   const rt = g.routes;
   out.push(rt.offsets.buffer, rt.roads.buffer, rt.roadClass.buffer, rt.kind.buffer);
   out.push(rt.length.buffer, rt.region.buffer);
-  const rw = g.railways;
-  out.push(...roadBuffers(rw.lines), ...bridgeBuffers(rw.bridges), rw.stations.buffer);
-  out.push(rw.yards.cells.buffer, rw.yards.points.buffer, rw.yards.scores.buffer);
-  out.push(rw.yardSettlement.buffer, g.urban.points.buffer, g.urban.area.buffer);
+  out.push(g.urban.points.buffer, g.urban.area.buffer);
   // A buffer may appear only once in a transfer list.
   return [...new Set(out)] as ArrayBuffer[];
 }

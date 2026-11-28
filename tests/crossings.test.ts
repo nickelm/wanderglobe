@@ -109,27 +109,20 @@ describe('crossing sites', () => {
 describe('bridges', () => {
   const { build } = valleyWorld(1983);
   const { graph } = build;
-  const all = [
-    { b: graph.bridges, rail: false },
-    { b: graph.railways.bridges, rail: true },
-  ];
 
   it('each has a kind, a span over its river, traffic, a detour and a unique name', () => {
     const names = new Set<string>();
     let total = 0;
-    for (const { b, rail } of all) {
-      for (let i = 0; i < b.cells.length; i++) {
-        total++;
-        expect(Object.values(BridgeKind)).toContain(b.kind[i]);
-        expect(b.span[i]).toBeGreaterThanOrEqual(b.riverWidth[i]!);
-        expect(b.traffic[i]).toBeGreaterThanOrEqual(0);
-        expect(b.detour[i] === DETOUR_NONE || b.detour[i]! >= 0).toBe(true);
-        expect(b.names[i]).toMatch(
-          rail ? /(Rail Bridge|Viaduct)( [IVX]+| \d+)?$/ : /(Bridge|Viaduct)( [IVX]+| \d+)?$/,
-        );
-        expect(names.has(b.names[i]!)).toBe(false);
-        names.add(b.names[i]!);
-      }
+    const b = graph.bridges;
+    for (let i = 0; i < b.cells.length; i++) {
+      total++;
+      expect(Object.values(BridgeKind)).toContain(b.kind[i]);
+      expect(b.span[i]).toBeGreaterThanOrEqual(b.riverWidth[i]!);
+      expect(b.traffic[i]).toBeGreaterThanOrEqual(0);
+      expect(b.detour[i] === DETOUR_NONE || b.detour[i]! >= 0).toBe(true);
+      expect(b.names[i]).toMatch(/(Bridge|Viaduct)( [IVX]+| \d+)?$/);
+      expect(names.has(b.names[i]!)).toBe(false);
+      names.add(b.names[i]!);
     }
     expect(total).toBeGreaterThan(0);
     // A river with several bridges: some can be bypassed over another.

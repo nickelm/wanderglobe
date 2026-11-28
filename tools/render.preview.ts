@@ -831,7 +831,7 @@ export const MAP_PREVIEW_VIEWS: PreviewView[] = [
   },
   { name: 'floor', dLat: 0, dLon: 0, altitude: 100 * KM, tilt: 0, heading: 0, localTime: 11 },
   // Settlements and infrastructure round the largest city: the Continent band's cities and
-  // motorways, and the Region band's roads, railways, bridges and symbols.
+  // motorways, and the Region band's roads, bridges and symbols.
   {
     name: 'cities',
     dLat: 0,
@@ -1065,7 +1065,7 @@ it('renders preview views', async () => {
   const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed });
   const params = { ...DEFAULT_PLANET_PARAMS, seed: built.seed };
   const { world, global } = await previewWorld(gpu, params, tres, gres);
-  // ALIGNMENTS=path: roads and railways along a record from tools/alignment.preview.ts (SAVE),
+  // ALIGNMENTS=path: roads along a record from tools/alignment.preview.ts (SAVE),
   // with their corridors cut into the terrain.
   const alignments = process.env.ALIGNMENTS
     ? (deserialize(readFileSync(process.env.ALIGNMENTS)) as Alignments)
@@ -1207,14 +1207,9 @@ it('renders preview views', async () => {
     rivers: riverIndex.segments,
     recordOf: recordsOf(infra.sites),
     roads: infra.roadLines,
-    rails: infra.railLines,
   });
   // The bridge kit along the alignments.
-  if (alignments)
-    scene.bridges.setAlignments(alignments, {
-      road: built.graph.bridges,
-      rail: built.graph.railways.bridges,
-    });
+  if (alignments) scene.bridges.setAlignments(alignments, { road: built.graph.bridges });
   scene.terrainReady = true;
   // Mountain shadows from the global heights; SHADOW=0 leaves them out.
   // SPARKLE=0 leaves the snow's glints out; WET=x (0..1) wets the ground whatever the weather.

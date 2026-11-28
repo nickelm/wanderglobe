@@ -1,6 +1,6 @@
 /**
- * The assembly of the one height function's edits: the aligned road and railway
- * corridors over the global height map, with the river channels kept last. The
+ * The assembly of the one height function's edits: the aligned road corridors
+ * over the global height map, with the river channels kept last. The
  * renderer and any headless consumer build the same `TerrainEdits` here.
  */
 import type { ChannelSource } from './channels';

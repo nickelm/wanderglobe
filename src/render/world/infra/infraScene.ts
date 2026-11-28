@@ -3,8 +3,8 @@
  * world graph:
  *
  * - `segments`: roads smoothed like rivers, or along their alignments where the
- *   world has them, off viaducts and tunnels; railways along their alignments
- *   only, as concrete. Same 8-field layout as RiverSegments.
+ *   world has them, off viaducts and tunnels. Same 8-field layout as
+ *   RiverSegments.
  * - `lights`: night lights per settlement, 8 floats each (direction xyz,
  *   radius; intensity, built-up radius, kind, outline). The terrain draws the
  *   built-up area as a patch by day: kind BUILT_TOWN or BUILT_INDUSTRY; radius 0
@@ -128,8 +128,6 @@ export function townRadiusToward(site: BuiltSite, d: Readonly<Vec3d>): number {
 
 /** Trees stay this far beyond a road's edge (m); rows of trees stand just outside. */
 export const ROAD_CLEARING = 8;
-/** Width of a railway's ballast bed as drawn (m), single track. */
-export const RAIL_WIDTH = 4;
 import { localFrame, offsetPoint } from '../../../world/edits/frame';
 
 export { localFrame, offsetPoint };
@@ -179,11 +177,10 @@ export class InfraScene {
   readonly sites: BuiltSite[] = [];
   /**
    * Roads and spurs as drawn (smoothed, or along their alignments), unit directions xyz,
-   * with their class, and railways as drawn: what settlement plans take as their
-   * arterials and rails, so houses keep off the road the terrain shows.
+   * with their class: what settlement plans take as their arterials, so houses keep
+   * off the road the terrain shows.
    */
   readonly roadLines: { points: Float64Array; roadClass: number }[] = [];
-  readonly railLines: Float64Array[] = [];
   /** The urban ground's pattern per light record, 4 floats each (`UrbanInfo`). */
   readonly townInfo: Float32Array;
   /** Habitability per coarse cell and that grid's resolution, for the rural glow. */
@@ -204,17 +201,13 @@ export class InfraScene {
     const segs: number[] = [];
     let roadIndex = 0;
     // Aligned links replace the coarse polylines they align.
-    const aligned = {
-      road: alignments ? linksByLine(alignments, NETWORK.Road) : null,
-      rail: alignments ? linksByLine(alignments, NETWORK.Rail) : null,
-    };
-    const addRoads = (r: RoadNetwork, kind: 'road' | 'rail') => {
+    const aligned = alignments ? linksByLine(alignments, NETWORK.Road) : null;
+    const addRoads = (r: RoadNetwork) => {
       for (let k = 0; k < r.count; k++) {
-        // Railways: the ballast bed, drawn as concrete.
-        const w = kind === 'rail' ? RAIL_WIDTH : ROAD_WIDTH[r.roadClass[k]!]!;
+        const w = ROAD_WIDTH[r.roadClass[k]!]!;
         const road = roadIndex++;
         let along = 0;
-        const link = aligned[kind]?.get(k);
+        const link = aligned?.get(k);
         let sm: number[][];
         // Segment i → i + 1 is drawn on the ground unless a viaduct or tunnel carries it.
         let onGround = (_i: number) => true;
@@ -229,8 +222,6 @@ export class InfraScene {
           }
           // Bridges and viaducts carry the road on the kit's decks.
           onGround = (i) => alignments.structure[o + i + 1] === STRUCTURE.Corridor;
-        } else if (kind === 'rail') {
-          continue;
         } else {
           const pts: number[][] = [];
           for (let p = r.offsets[k]!; p < r.offsets[k + 1]!; p++) {
@@ -239,9 +230,7 @@ export class InfraScene {
           sm = chaikin(pts, 3);
         }
         const flat = Float64Array.from(sm.flatMap((q) => [q[0]!, q[1]!, q[2]!]));
-        if (kind === 'rail') this.railLines.push(flat);
-        else this.roadLines.push({ points: flat, roadClass: r.roadClass[k]! });
-        const drawn = kind === 'rail' ? -w : w;
+        this.roadLines.push({ points: flat, roadClass: r.roadClass[k]! });
         for (let i = 0; i + 1 < sm.length; i++) {
           const a = sm[i]!;
           const b = sm[i + 1]!;
@@ -252,12 +241,8 @@ export class InfraScene {
             along += length;
             continue;
           }
-          segs.push(a[0]!, a[1]!, a[2]!, b[0]!, b[1]!, b[2]!, drawn, drawn);
+          segs.push(a[0]!, a[1]!, a[2]!, b[0]!, b[1]!, b[2]!, w, w);
           this.clear(va, vb, w / 2 + ROAD_CLEARING, true);
-          if (kind === 'rail') {
-            along += length;
-            continue;
-          }
           const stretch: RoadStretch = {
             a: va,
             b: vb,
@@ -294,8 +279,7 @@ export class InfraScene {
         }
       }
     };
-    addRoads(graph.roads, 'road');
-    addRoads(graph.railways.lines, 'rail');
+    addRoads(graph.roads);
 
     const lights: number[] = [];
     const outlines: number[] = [];

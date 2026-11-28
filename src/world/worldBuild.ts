@@ -1,6 +1,6 @@
 /**
  * The whole world from a seed: the coarse pass (tectonics to biomes on the
- * 256² grid, drainage, the world graph with settlements, roads, railways,
+ * 256² grid, drainage, the world graph with settlements, roads,
  * bridges, named geography and the chosen wonders). The world is a function of
  * the seed alone; nothing here steers it toward any geography.
  */

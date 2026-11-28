@@ -8,7 +8,7 @@
  * - a seeded **base grid** everywhere, weakly;
  * - a **grid field** along each arterial (Gaussian falloff over `arterialReach`);
  * - a **radial field** round the center (radial avenues and rings), by style;
- * - **boundary fields** along rivers, coasts and rails;
+ * - **boundary fields** along rivers and coasts;
  * - **contour fields** where the ground slopes, rising from 3% to dominate at 10%.
  *
  * The major eigenvector points along θ; the minor one across it.

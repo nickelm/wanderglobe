@@ -40,8 +40,6 @@ export const CROSSING_TUNING = {
   cell: 250,
   /** Height of the deck over the water by class (m). */
   clearance: {
-    mainline: 6,
-    mountainRailway: 6,
     motorway: 5.5,
     trunk: 5,
     secondary: 4.5,

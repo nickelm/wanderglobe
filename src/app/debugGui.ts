@@ -111,7 +111,6 @@ export interface MapGuiParams {
   /** Settlements and infrastructure. */
   towns: boolean;
   roads: boolean;
-  railways: boolean;
   sites: boolean;
 }
 
@@ -443,8 +442,7 @@ export class DebugGui {
     const infraLayers: [keyof MapGuiParams, string][] = [
       ['towns', 'Towns (urban fill, glyphs)'],
       ['roads', 'Roads and route names'],
-      ['railways', 'Railways'],
-      ['sites', 'Yards and bridges'],
+      ['sites', 'Bridges'],
     ];
     for (const [key, name] of infraLayers) infra.add(map, key).name(name).onChange(apply);
     f.close();

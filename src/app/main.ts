@@ -708,7 +708,7 @@ async function main(): Promise<void> {
     al
       ? [
           {
-            phase: `Roads and railways (${alignWorkers} workers)`,
+            phase: `Roads (${alignWorkers} workers)`,
             stages: [
               { stage: 'tile synthesis (GPU, one call at a time)', ms: alignService.synthMs },
               { stage: 'river lookups (main thread)', ms: alignService.riversMs },
@@ -834,7 +834,7 @@ async function main(): Promise<void> {
       });
       return { riverIndex, synth: tiles, wonders };
     };
-    /** Every road and railway aligned over level-5 tiles by a worker pool; ?align=0 skips it. */
+    /** Every road aligned over level-5 tiles by a worker pool; ?align=0 skips it. */
     const alignNetworks = async (
       gw: GraphWorld,
       params: PlanetParams,
@@ -880,14 +880,14 @@ async function main(): Promise<void> {
           run: (task, tiles, rivers) => pool.run(task, tiles, rivers),
           onProgress: (f, done, total) =>
             status(
-              `aligning roads and railways: ${done} of ${total} links`,
+              `aligning roads: ${done} of ${total} links`,
               f,
               phase,
-              `aligning ${total} roads and railway lines`,
+              `aligning ${total} roads`,
             ),
           cancelled: () => token !== generation,
         });
-        const m = matchBridges(al, { road: gw.graph.bridges, rail: gw.graph.railways.bridges });
+        const m = matchBridges(al, { road: gw.graph.bridges });
         const s = alignmentStats(al);
         console.info(
           `Alignment: ${s.links} links, ${s.km.toFixed(0)} km in ${(al.ms / 1000).toFixed(1)} s on ` +
@@ -960,7 +960,6 @@ async function main(): Promise<void> {
         rivers: riverIndex.segments,
         recordOf: recordsOf(infra.sites),
         roads: infra.roadLines,
-        rails: infra.railLines,
       });
       let urbanFlushed = 0;
       globe.cities.onPlan = (i, plan) => {
@@ -977,7 +976,6 @@ async function main(): Promise<void> {
       );
       globe.bridges.setAlignments(alignments, {
         road: gw.graph.bridges,
-        rail: gw.graph.railways.bridges,
       });
       globe.terrainReady = true;
       governor.warmUp(performance.now());
@@ -1045,7 +1043,7 @@ async function main(): Promise<void> {
     buildScreen.begin(`World ${worldParams.seed}`, [
       'Planet and its graph',
       `Terrain at ${globalN}²: detail, erosion, rivers`,
-      'Roads and railways',
+      'Roads',
     ]);
     /** The main thread's work between the phases, for the timing report. */
     const laps: StageTiming[] = [];
@@ -1067,7 +1065,7 @@ async function main(): Promise<void> {
       if (token !== generation) return;
       if (stored?.map) {
         const graphWorld = stored.map;
-        buildScreen.begin(`World ${worldParams.seed}`, ['Stored world', 'Roads and railways']);
+        buildScreen.begin(`World ${worldParams.seed}`, ['Stored world', 'Roads']);
         buildScreen.done(0, "loaded from the browser's world cache");
         timed('show the coarse world', () => showTectonic(stored.tectonic));
         const restored = timed('restore the global maps', () =>
@@ -1107,8 +1105,7 @@ async function main(): Promise<void> {
       buildScreen.done(
         0,
         `${(world.info.landFraction * 100).toFixed(0)}% land, ${world.info.landmassCount} landmasses, ` +
-          `${map.graph.settlements.cells.length} settlements, ${map.graph.roads.count} roads, ` +
-          `${map.graph.railways.lines.count} railway lines`,
+          `${map.graph.settlements.cells.length} settlements, ${map.graph.roads.count} roads`,
       );
       timed('show the coarse world', () => showTectonic(world));
       // 2. The global pass: GPU detail and erosion here, drainage and rivers in the worker.
@@ -1123,7 +1120,7 @@ async function main(): Promise<void> {
         return;
       }
       buildScreen.done(1, `${global.finish.rivers.count} rivers`);
-      // 3. Roads and railways aligned on the eroded world.
+      // 3. Roads aligned on the eroded world.
       const terrain = timed('river index, wonders, tile synthesizer', () =>
         terrainOf(global, params, map),
       );
@@ -1291,7 +1288,6 @@ async function main(): Promise<void> {
     labels: true,
     towns: true,
     roads: true,
-    railways: true,
     sites: true,
   };
   gui.addMapControls(mapParams, (m) => {

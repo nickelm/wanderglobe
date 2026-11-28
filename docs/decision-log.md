@@ -420,4 +420,3 @@ At phase 1's exit the rest of phase 2 took ids after P-016's WP-2.1 to WP-2.8, s
 ### D-092 · 2026-11-28 · holds · Phase 1 closed
 
 Niklas signed off WP-1.10 and phase 1, Foundation, on 2026-11-28. At its close `npm run check` passes (134 test files, 882 tests), CI is green on `main`, the documents were checked against the code (WP-1.10), D-048 and D-050 are decided and D-049 is deferred to phase 5. Phase 2, Walkable World, is current, starting with WP-2.1.
-

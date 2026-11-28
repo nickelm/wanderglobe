@@ -7,7 +7,7 @@
  *   npx vitest run --config vitest.tools.config.ts tools/alignment.preview.ts
  *
  * Env: SEED (1983), GRES (512), LIMIT (tasks, default all), FROM (first task),
- * NETWORKS (road,rail,spur), NEAR=lat,lon,km (only links with an anchor that
+ * NEAR=lat,lon,km (only links with an anchor that
  * close), ROWS=1 (a line per link), SAVE=path (writes the record with
  * v8.serialize, for `ALIGNMENTS=path` in tools/render.preview.ts),
  * ALIGN_TUNING='{"greed":1.5,"spacing":{"secondary":40}}'.
@@ -91,9 +91,7 @@ it('aligns the network of a world', async () => {
     basinLevel: global.finish.drainage.basinLevel,
     index,
   });
-  const nets = (env.NETWORKS ?? 'road,rail').split(',');
-  const codes = nets.map((n) => (n === 'rail' ? NETWORK.Rail : NETWORK.Road));
-  let tasks = linkTasks(built.graph, R).filter((t) => codes.includes(t.network));
+  let tasks = linkTasks(built.graph, R);
   if (env.NEAR) {
     const [lat, lon, km] = env.NEAR.split(',').map(Number) as [number, number, number];
     const c = latLonToDirection(lat * DEG, lon * DEG);
@@ -164,7 +162,7 @@ it('aligns the network of a world', async () => {
       missing += ground.missing();
       alignMs += performance.now() - t0;
       rows.push(
-        `  ${task.id} ${['road', 'rail', 'spur'][task.network]} ${task.line} (${task.cls}): ` +
+        `  ${task.id} road ${task.line} (${task.cls}): ` +
           `${(link.length / 1000).toFixed(1)} km, ${link.design.length} points, ${link.fellBack} fell back, ` +
           `${link.forced} forced, ${link.unrouted} unrouted, ${link.violations} tight, ${(performance.now() - t0).toFixed(0)} ms`,
       );
@@ -195,18 +193,12 @@ it('aligns the network of a world', async () => {
       `${corridors.length} corridors indexed in ${(performance.now() - t0).toFixed(0)} ms, ${missing} lookups off the tiles`,
   );
   console.log('points per class', Object.fromEntries(classes));
-  const m = matchBridges(al, {
-    road: built.graph.bridges,
-    rail: built.graph.railways.bridges,
-  });
+  const m = matchBridges(al, { road: built.graph.bridges });
   // Network bridges on the links aligned here (LIMIT and NEAR align a part of the network).
   let onLinks = 0;
-  for (const [net, list] of [
-    [NETWORK.Road, built.graph.bridges],
-    [NETWORK.Rail, built.graph.railways.bridges],
-  ] as const) {
-    const links = linksByLine(al, net);
-    for (const k of list.road) if (links.has(k)) onLinks++;
+  {
+    const links = linksByLine(al, NETWORK.Road);
+    for (const k of built.graph.bridges.road) if (links.has(k)) onLinks++;
   }
   if (env.BRIDGES === '1') {
     // Each unmatched network bridge: its river's width, the nearest crossing on its link,
@@ -217,10 +209,7 @@ it('aligns the network of a world', async () => {
     al.crossingBridge.forEach((b, c) => {
       if (b >= 0) matchedSet.add(`${al.network[al.crossingLink[c]!]}/${b}`);
     });
-    for (const [net, list] of [
-      [NETWORK.Road, built.graph.bridges],
-      [NETWORK.Rail, built.graph.railways.bridges],
-    ] as const) {
+    for (const [net, list] of [[NETWORK.Road, built.graph.bridges]] as const) {
       const links = linksByLine(al, net);
       for (let b = 0; b < list.road.length; b++) {
         const k = links.get(list.road[b]!);
@@ -252,7 +241,7 @@ it('aligns the network of a world', async () => {
         for (let i = al.offsets[k]!; i < al.offsets[k + 1]!; i++)
           nearLine = Math.min(nearLine, p.distanceTo(alignedPoint(al, k, i)) * R);
         console.log(
-          `  unmatched ${['road', 'rail', 'spur'][net]} bridge ${b} (coarse river ${list.riverWidth[b]!.toFixed(0)} m): ` +
+          `  unmatched road bridge ${b} (coarse river ${list.riverWidth[b]!.toFixed(0)} m): ` +
             `crossing ${(nearCross / 1000).toFixed(1)} km, rendered river ${(nearRiver / 1000).toFixed(1)} km (${w.toFixed(0)} m wide), line ${(nearLine / 1000).toFixed(1)} km`,
         );
       }

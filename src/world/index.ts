@@ -5,7 +5,7 @@
  *   plates (unsteered seeds and types) · crust · boundaries · uplift · elevation and sea level ·
  *   climate (provisional) · biomes
  * Later stages add detail noise, GPU erosion and rivers, then the world graph with its
- * settlements, roads, railways, ports and named geography.
+ * settlements, roads, ports and named geography.
  *
  * May use three/webgpu and three/tsl for GPU compute. Must not import render or app.
  */

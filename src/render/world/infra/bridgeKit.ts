@@ -5,7 +5,7 @@
  * flat-shaded geometry per structure.
  *
  * - **Deck** segments of at most `DECK_STEP` m follow the deck line and its
- *   grade, with parapets at both edges (railways have none).
+ *   grade, with parapets at both edges.
  * - **Supports**: a beam bridge rests on wall piers at most `BEAM_SPAN` m apart;
  *   a viaduct on column piers every `VIADUCT_SPAN` m (two side by side on wide
  *   decks); a truss bridge spans up to `TRUSS_SPAN` m between wall piers, with
@@ -51,7 +51,6 @@ export interface BridgeLine {
   /** Deck width between parapets (m). */
   width: number;
   style: BridgeStyle;
-  rail: boolean;
 }
 
 export interface BridgeGeometry {
@@ -132,16 +131,15 @@ export function placeBridge(line: BridgeLine, R: number): Placement[] {
     const mid = a.clone().add(b).scale(0.5);
     const len = a.distanceTo(b);
     out.push({ model: 'bridge-deck', at: mid, f, u: up, r, scale: [len, 1, W] });
-    if (!line.rail)
-      for (const side of [-1, 1])
-        out.push({
-          model: 'bridge-parapet',
-          at: mid.clone().addScaled(r, side * (W / 2 - 0.15)),
-          f,
-          u: up,
-          r,
-          scale: [len, 1, 1],
-        });
+    for (const side of [-1, 1])
+      out.push({
+        model: 'bridge-parapet',
+        at: mid.clone().addScaled(r, side * (W / 2 - 0.15)),
+        f,
+        u: up,
+        r,
+        scale: [len, 1, 1],
+      });
   }
   // Supports at fractions of the length.
   const spacing =

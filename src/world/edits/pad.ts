@@ -3,8 +3,8 @@
  * local frame (along a heading, and across it to the right) at a fixed
  * elevation. Inside it the surface is the pad's elevation; over a margin
  * outside it the surface blends back to the terrain with a smootherstep, so
- * the embankment is C¹ at both ends. Hairpin shelves, rail yards and lock
- * chambers will be pads too.
+ * the embankment is C¹ at both ends. Hairpin shelves and lock chambers
+ * will be pads too.
  */
 import { Vec3d } from '../../core/vec3d';
 

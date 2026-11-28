@@ -1,6 +1,6 @@
 /**
  * The router of the alignment tier (docs/world-design.md,
- * "World Generation Pipeline", step 10): one A* search for roads and railways, with parameters per class.
+ * "World Generation Pipeline", step 10): one A* search for roads, with parameters per class.
  *
  * - **Lattice.** Square, `spacing` m, on a local plane in meters; moves go to
  *   the 16 neighbors of Galin et al.'s k = 2 neighborhood (the axes, diagonals
@@ -33,7 +33,7 @@
  */
 import { MinHeap } from '../../core/heap';
 
-/** Design parameters of a road or railway class (table, to be tuned). */
+/** Design parameters of a road class (table, to be tuned). */
 export interface RouteClass {
   name: string;
   /** Steepest grade (m/m). */
@@ -54,24 +54,6 @@ export interface RouteClass {
 }
 
 export const ROUTE_CLASSES = {
-  mainline: {
-    name: 'mainline railway',
-    maxGrade: 0.02,
-    minRadius: 500,
-    gradeWeight: 4,
-    curveWeight: 2,
-    earthWeight: 0.15,
-    maxOver: 3,
-  },
-  mountainRailway: {
-    name: 'mountain railway',
-    maxGrade: 0.04,
-    minRadius: 250,
-    gradeWeight: 4,
-    curveWeight: 1.5,
-    earthWeight: 0.12,
-    maxOver: 3,
-  },
   motorway: {
     name: 'motorway',
     maxGrade: 0.05,

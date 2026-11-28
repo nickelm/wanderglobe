@@ -1,14 +1,13 @@
 /**
  * The alignment stage's work list: one task per polyline of the network tier
- * (roads and railway lines), its anchors fixed so every piece depends only on
+ * (roads), its anchors fixed so every piece depends only on
  * them.
  *
  * Anchors are the polyline's ends (settlements and junctions, shared by every
  * link meeting there) and the first coarse-cell center after each
  * `pieceLength` m of the polyline, so pieces are 12–20 km long. Classes map
- * from the network: railways are mainlines with the mountain railway as their
- * fallback; roads keep their class and fall back to the mountain road (a
- * motorway to a trunk road first).
+ * from the network: roads keep their class and fall back to the mountain road
+ * (a motorway to a trunk road first).
  *
  * Tasks are ordered along a space-filling curve, so consecutive tasks share
  * tiles (the stage's tile cache); results are stored in task order.
@@ -74,7 +73,7 @@ function hilbert(x: number, y: number, order: number): number {
   return d;
 }
 
-/** The tasks for the graph's roads and railways, in curve order. */
+/** The tasks for the graph's roads, in curve order. */
 export function linkTasks(graph: WorldGraph, radius: number): LinkTask[] {
   const tasks: Omit<LinkTask, 'id'>[] = [];
   const add = (
@@ -101,12 +100,6 @@ export function linkTasks(graph: WorldGraph, radius: number): LinkTask[] {
     NETWORK.Road,
     (k) => roadCls(graph.roads.roadClass[k]!),
     (k) => ROAD_FALLBACK[roadCls(graph.roads.roadClass[k]!)]!,
-  );
-  add(
-    graph.railways.lines,
-    NETWORK.Rail,
-    () => 'mainline',
-    () => ['mountainRailway'],
   );
   const ORDER = 10;
   const key = (t: Omit<LinkTask, 'id'>) => {

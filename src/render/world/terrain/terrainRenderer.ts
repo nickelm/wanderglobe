@@ -87,7 +87,6 @@ import type { TerrainEdits } from '../../../world/edits';
 import { HabitabilityTexture } from '../../common/habitabilityTexture';
 import { CityGround } from '../city/cityGround';
 import {
-  BALLAST,
   LightShading,
   LightTables,
   nightFactor,
@@ -175,9 +174,9 @@ export interface TerrainWorld {
   reliefScale: number;
   /** River segments to draw; none when absent. */
   rivers?: RiverIndex;
-  /** Roads, railways and settlement lights; none when absent. */
+  /** Roads and settlement lights; none when absent. */
   infra?: InfraScene;
-  /** Terrain edits: road and railway corridors graded in; none when absent. */
+  /** Terrain edits: road corridors graded in; none when absent. */
   edits?: TerrainEdits;
   /** The zones' palette shift; none when absent. */
   zoneShift?: ZoneShift;
@@ -521,7 +520,6 @@ export class TerrainRenderer {
       const asphalt = vec3(0.195, 0.162, 0.122);
       const concrete = vec3(0.4, 0.39, 0.36);
       const concreteShare = clamp(paved.y.div(max(paved.x, 1e-4)), 0, 1);
-      const ballastShare = clamp(paved.w.div(max(paved.y, 1e-4)), 0, 1);
       // Paint on the concrete: white, and yellow where negative (no record paints today).
       const paintWhite = vec3(0.8, 0.79, 0.74);
       const paintYellow = vec3(0.7, 0.45, 0.06);
@@ -532,11 +530,7 @@ export class TerrainRenderer {
       );
       // Rain darkens the pavement as it does the ground.
       const roadAlbedo = this.land.wet(
-        mix(
-          asphalt,
-          mix(painted, BALLAST, ballastShare),
-          concreteShare,
-        ) as unknown as typeof normal,
+        mix(asphalt, painted, concreteShare) as unknown as typeof normal,
       );
       const roadRadiance = L.shadeDiffuse(roadAlbedo, normal, positionWorld, at);
       // The dark, wet bank (Part I), then falls and the white water of fast reaches.

@@ -813,6 +813,6 @@ export function buildRoads(
     classifyRoads(ctx, traffic),
   );
   const bridges = findBridges(ctx, builder.rivers, builder.edges, network);
-  describeBridges(ctx, builder.rivers, bridges, network, false);
+  describeBridges(ctx, builder.rivers, bridges, network);
   return { builder, network, bridges };
 }

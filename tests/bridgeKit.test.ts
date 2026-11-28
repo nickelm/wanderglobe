@@ -18,13 +18,12 @@ import { gnomonic } from '../src/world/networks/pieces';
 const R = PLANET_RADIUS;
 const c = latLonToDirection(30 * DEG, -10 * DEG);
 const frame = gnomonic(c, R);
-const line = (len: number, style: BridgeLine['style'], rail = false): BridgeLine => ({
+const line = (len: number, style: BridgeLine['style']): BridgeLine => ({
   points: [frame.toSphere(-len / 2, 0), frame.toSphere(len / 2, 0)],
   deck: [110, 112],
   ground: [104, 105],
   width: 9,
   style,
-  rail,
 });
 const count = (l: BridgeLine, model: string) =>
   placeBridge(l, R).filter((p) => p.model === model).length;
@@ -39,11 +38,11 @@ describe('the bridge kit', () => {
     expect(count(line(30, 'beam'), 'bridge-pier')).toBe(0);
   });
 
-  it('gives a truss bridge panels on both sides and braces, and a railway no parapets', () => {
-    const l = line(120, 'truss', true);
+  it('gives a truss bridge panels on both sides, braces and parapets', () => {
+    const l = line(120, 'truss');
     expect(count(l, 'bridge-truss')).toBe(24);
     expect(count(l, 'bridge-brace')).toBe(12);
-    expect(count(l, 'bridge-parapet')).toBe(0);
+    expect(count(l, 'bridge-parapet')).toBeGreaterThan(0);
     expect(count(l, 'bridge-pier')).toBe(1);
   });
 

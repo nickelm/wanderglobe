@@ -70,7 +70,7 @@ import { placeCameraRelative } from '../common/cameraRelative';
 import { HabitabilityTexture } from '../common/habitabilityTexture';
 import { UrbanTexture } from './infra/urbanTexture';
 
-/** The urban fill over industry, rail yards and ports of planned cities. */
+/** The urban fill over industry and ports of planned cities. */
 const URBAN_INDUSTRY_FILL = 0xa8a49c;
 
 /** Part II's urban extent fill (sRGB), and how much of it covers the land. */
@@ -434,7 +434,7 @@ export class MapRelief {
       const builtLand = mix(
         mix(
           mapLand,
-          // Planned cities' industry, rail yards and ports tint the fill.
+          // Planned cities' industry and ports tint the fill.
           mix(
             rgb(hexToLinear(URBAN_FILL)),
             rgb(hexToLinear(URBAN_INDUSTRY_FILL)),

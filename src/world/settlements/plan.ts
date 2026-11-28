@@ -113,7 +113,7 @@ class Context {
   coreRadius = 0;
   /** The ground's water on a 10 m lattice, and the lines the districts measure to. */
   private readonly wet: Lattice<boolean>;
-  readonly lineSets: { rails: LineSet; water: LineSet; arterials: LineSet };
+  readonly lineSets: { water: LineSet; arterials: LineSet };
   private streetSet: LineSet | null = null;
 
   constructor(
@@ -127,7 +127,6 @@ class Context {
     this.outline = Array.from(input.outline);
     this.wet = new Lattice(10, (x, y) => input.ground.water(x, y));
     this.lineSets = {
-      rails: new LineSet(input.rails, 250),
       water: new LineSet([...input.rivers, ...input.coasts], 250),
       arterials: new LineSet(input.arterials, 250),
     };
@@ -373,7 +372,6 @@ function planTown(ctx: Context): void {
   const boundaries = [
     ...input.rivers.map((r) => ({ points: r.points, weight: 1.2 })),
     ...input.coasts.map((c) => ({ points: c.points, weight: 1.2 })),
-    ...input.rails.map((r) => ({ points: r.points, weight: 0.8 })),
   ];
   const field = new TensorField(
     {
@@ -468,7 +466,6 @@ function planTown(ctx: Context): void {
       cx,
       cy,
       share: ctx.share(cx, cy),
-      rail: ctx.distTo(ctx.lineSets.rails, cx, cy),
       water: ctx.distTo(ctx.lineSets.water, cx, cy),
       arterial: ctx.distTo(ctx.lineSets.arterials, cx, cy),
       slope,
@@ -773,7 +770,6 @@ function addTownLandmarks(ctx: Context, square: [number, number] | null): void {
   // Industry: stacks, power stations, cranes; and the candidate targets.
   const name = input.name;
   let factories = 0;
-  let yard = false;
   let port = false;
   let depot = false;
   const byBlock = new Map<number, { x: Building; i: number }[]>();
@@ -828,16 +824,6 @@ function addTownLandmarks(ctx: Context, square: [number, number] | null): void {
           name: `${name} Depot`,
         });
       }
-    } else if (b.district === District.RailYard && !yard) {
-      yard = true;
-      const [cx, cy] = polyCentroid(b.polygon);
-      ctx.places.push({
-        kind: PlaceKind.RailYard,
-        x: cx,
-        y: cy,
-        footprint: b.polygon,
-        name: `${name} Rail Yard`,
-      });
     } else if (b.district === District.Port) {
       const [cx, cy] = polyCentroid(b.polygon);
       if (!port) {
@@ -1181,12 +1167,6 @@ const SITE_RULES: Record<
     size: [420, 260],
     ground: Ground.Gravel,
   },
-  'rail-yard': {
-    districts: [District.RailYard, District.Industrial],
-    target: PlaceKind.RailYard,
-    size: [600, 110],
-    ground: Ground.Ballast,
-  },
   depot: {
     districts: [District.Industrial],
     target: PlaceKind.Depot,
@@ -1203,7 +1183,7 @@ const SITE_RULES: Record<
 
 /**
  * Realizes the caller's sites: each takes an unused block of its preferred
- * district (the nearest to rail for rail yards, to an arterial for depots, the largest
+ * district (the nearest to an arterial for depots, the largest
  * otherwise), else a compound of its own just outside the extent along a road. Refineries
  * and fuel depots refill their block with tanks, power stations gain cooling towers where
  * they lack them. Each becomes a candidate target carrying the site's id and its buildings,
@@ -1222,12 +1202,7 @@ function placeAnchors(ctx: Context): void {
       ctx.blocks.forEach((b, i) => {
         if (used.has(i) || b.district !== d || b.area < 4000) return;
         const [cx, cy] = polyCentroid(b.polygon);
-        const s =
-          a.kind === 'rail-yard'
-            ? ctx.distTo(ctx.lineSets.rails, cx, cy)
-            : a.kind === 'depot'
-              ? ctx.distTo(ctx.lineSets.arterials, cx, cy)
-              : -b.area;
+        const s = a.kind === 'depot' ? ctx.distTo(ctx.lineSets.arterials, cx, cy) : -b.area;
         if (s < score) {
           score = s;
           best = i;
@@ -1306,12 +1281,7 @@ function siteCompound(
     const bi = ctx.blocks.length;
     ctx.blocks.push({
       polygon: poly,
-      district:
-        kind === 'rail-yard'
-          ? District.RailYard
-          : kind === 'power'
-            ? District.Utilities
-            : District.Industrial,
+      district: kind === 'power' ? District.Utilities : District.Industrial,
       ground,
       area: polyArea(poly),
       height: 0,
@@ -1388,11 +1358,6 @@ function fillSite(ctx: Context, bi: number, kind: SiteAnchor['kind'], r: Rng): v
           r,
         );
     }
-    return;
-  }
-  if (kind === 'rail-yard') {
-    shed(0, box.hv * 0.4, box.hu * 0.4, 12, 8);
-    shed(-box.hu * 0.5, -box.hv * 0.3, box.hu * 0.2, 9, 7, true);
     return;
   }
   // Works, depots and power stations: halls in a row, a stack for works.

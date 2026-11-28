@@ -26,7 +26,7 @@ import type { World } from './pipeline';
 import type { WeatherPreset } from './weather/presets';
 
 /** Bump whenever generation output changes, so cached worlds are regenerated. */
-export const GENERATOR_VERSION = 3;
+export const GENERATOR_VERSION = 4;
 
 /** The database, its version and its object stores (tools/browser/page.mjs opens the same). */
 export const DB_NAME = 'wanderglobe-worlds';
@@ -47,7 +47,7 @@ export interface StoredWorld {
     uplift: Float32Array;
     finish: FinishResult;
   };
-  /** Roads and railways aligned on the eroded world; absent if skipped (?align=0). */
+  /** Roads aligned on the eroded world; absent if skipped (?align=0). */
   alignments?: Alignments;
 }
 

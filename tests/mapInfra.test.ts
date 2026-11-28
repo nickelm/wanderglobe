@@ -1,5 +1,5 @@
 /**
- * The map's settlements and infrastructure: roads, railways, symbols, the urban
+ * The map's settlements and infrastructure: roads, bridge symbols, the urban
  * fill's coverage texels, settlement glyphs and their labels.
  */
 import { describe, expect, it } from 'vitest';
@@ -31,15 +31,11 @@ describe('map infrastructure on a generated world', () => {
     for (const l of roads) expect(l.style.casingColor).toBeDefined();
   });
 
-  it('draws railways with ticks, and symbols for every site', () => {
-    const rails = o.lines.filter((l) => l.layer === 'railways');
-    expect(rails.length).toBe(2 * w.graph.railways.lines.count);
-    expect(rails.some((l) => l.style.dash > 0 && !l.style.roundEnds)).toBe(true);
-    const shapes = new Set(o.marks.map((m) => m.shape));
-    for (const s of ['rail-yard', 'bridge'] as const) expect(shapes.has(s), s).toBe(true);
+  it('draws only roads as lines, and a symbol for every road bridge', () => {
+    expect(new Set(o.lines.map((l) => l.layer))).toEqual(new Set(['roads']));
     for (const m of o.marks) expect(MARK_SHAPES).toContain(m.shape);
-    expect(o.marks.filter((m) => m.shape === 'rail-yard').length).toBe(
-      w.graph.railways.yards.cells.length,
+    expect(o.marks.filter((m) => m.shape === 'bridge').length).toBe(
+      Array.from(w.graph.bridges.road).filter((r) => r >= 0).length,
     );
     // Bridges lie along a tangent of the ground; other symbols stand upright.
     for (const m of o.marks) {

@@ -17,10 +17,8 @@ import type { EarthworkLimits, Structure } from './alignment';
 import { route } from './router';
 import type { RouteClass } from './router';
 
-/** Formation half-width per class (m): carriageway and shoulders, or ballast bed. */
+/** Formation half-width per class (m): carriageway and shoulders. */
 export const FORMATION_HALF_WIDTH = {
-  mainline: 4,
-  mountainRailway: 3.5,
   motorway: 15,
   trunk: 7,
   secondary: 4.5,

@@ -43,8 +43,6 @@ import { ROUTE_CLASSES } from './router';
 export type ClassKey = keyof typeof ROUTE_CLASSES;
 /** Class codes stored per point (`AlignedLink.cls`); UNROUTED marks a piece no class could route. */
 export const CLASS_KEYS: readonly ClassKey[] = [
-  'mainline',
-  'mountainRailway',
   'motorway',
   'trunk',
   'secondary',
@@ -59,8 +57,6 @@ export const UNROUTED = 255;
  * rounds what the lattice leaves angular.
  */
 export const ROUTE_SPACING: Record<ClassKey, number> = {
-  mainline: 80,
-  mountainRailway: 60,
   motorway: 80,
   trunk: 60,
   secondary: 40,
@@ -69,7 +65,7 @@ export const ROUTE_SPACING: Record<ClassKey, number> = {
 };
 
 /** Networks a link comes from. */
-export const NETWORK = { Road: 0, Rail: 1 } as const;
+export const NETWORK = { Road: 0 } as const;
 export type Network = (typeof NETWORK)[keyof typeof NETWORK];
 
 export const LINK_TUNING = {
@@ -129,14 +125,12 @@ export interface AlignGround {
  * The lateral wander of the classes that wind: amplitudes (m) and
  * wavelengths (m) of a seeded 1D noise along the link, a short octave and a long
  * one, well inside each class's curve radius (amplitude × (2π / wavelength)² is
- * under a tenth of 1 / radius). Motorways and railways keep their engineered straights.
+ * under a tenth of 1 / radius). Motorways keep their engineered straights.
  */
 export const WANDER_TUNING: Record<
   ClassKey,
   { amp: number; wave: number; long: number; longWave: number }
 > = {
-  mainline: { amp: 0, wave: 1, long: 0, longWave: 1 },
-  mountainRailway: { amp: 0, wave: 1, long: 0, longWave: 1 },
   motorway: { amp: 0, wave: 1, long: 0, longWave: 1 },
   trunk: { amp: 14, wave: 1600, long: 120, longWave: 7000 },
   secondary: { amp: 35, wave: 900, long: 250, longWave: 6000 },

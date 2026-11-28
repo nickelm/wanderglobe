@@ -140,7 +140,7 @@ const ROMAN = ['', '', ' II', ' III', ' IV', ' V', ' VI', ' VII', ' VIII', ' IX'
 
 /**
  * Names the bridges of `b` in place: after the nearest town within
- * BRIDGE_TOWN_REACH ("Brann Bridge", "Brann Rail Bridge", "Oskel Viaduct"), else a
+ * BRIDGE_TOWN_REACH ("Brann Bridge", "Oskel Viaduct"), else a
  * fresh name in the nearest town's flavor; a name already in `used` takes a
  * numeral ("Brann Bridge II").
  */
@@ -150,7 +150,6 @@ export function nameBridges(
   graph: Pick<WorldGraph, 'nodes' | 'radius'>,
   t: Toponymy,
   used: Set<string>,
-  rail: boolean,
 ): void {
   for (let i = 0; i < b.cells.length; i++) {
     const px = b.points[i * 3]!;
@@ -168,7 +167,7 @@ export function nameBridges(
     const dist = best >= 0 ? Math.acos(Math.min(1, bestDot)) * graph.radius : Infinity;
     const node = best >= 0 ? s.node[best]! : -1;
     const flavor = node >= 0 ? graph.nodes[node]!.flavor : LAND_FLAVORS[0]!;
-    const generic = b.kind[i] === BridgeKind.Viaduct ? 'Viaduct' : rail ? 'Rail Bridge' : 'Bridge';
+    const generic = b.kind[i] === BridgeKind.Viaduct ? 'Viaduct' : 'Bridge';
     const place = dist <= BRIDGE_TOWN_REACH ? s.names[best]! : t.proper(flavor);
     const stem = `${place} ${generic}`;
     let name = stem;
@@ -227,9 +226,7 @@ export function nameWorld(graph: WorldGraph, seed: WorldSeed): void {
     rt.names[i] = name;
   }
 
-  // Bridges: road bridges, then rail bridges, from their own stream.
+  // Bridges, from their own stream.
   const tb = new Toponymy(base.fork('bridges'));
-  const usedBridges = new Set<string>();
-  nameBridges(graph.bridges, s, graph, tb, usedBridges, false);
-  nameBridges(graph.railways.bridges, s, graph, tb, usedBridges, true);
+  nameBridges(graph.bridges, s, graph, tb, new Set<string>());
 }

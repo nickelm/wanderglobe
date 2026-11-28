@@ -43,7 +43,6 @@ const GROUND_COLOR: Record<number, number> = {
   [Ground.Parking]: 0xa8a49c,
   [Ground.Concrete]: 0xb8b4ac,
   [Ground.Gravel]: 0xa89f8e,
-  [Ground.Ballast]: 0x8c8378,
   [Ground.Sports]: 0x7fa860,
   [Ground.Cemetery]: 0x8a9a78,
 };

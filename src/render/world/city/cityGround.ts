@@ -77,7 +77,6 @@ const GROUND_HEX: Record<number, number> = {
   [Ground.Parking]: 0x8c877e,
   [Ground.Concrete]: 0x9a968e,
   [Ground.Gravel]: 0x8a8172,
-  [Ground.Ballast]: 0x6e665c,
   [Ground.Sports]: 0x7fa860,
   [Ground.Cemetery]: 0x7e8c6a,
 };

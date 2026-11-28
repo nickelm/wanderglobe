@@ -10,7 +10,7 @@ import { Vec3d } from '../../../core/vec3d';
 import { STRUCTURE } from '../../../world/networks/alignment';
 import { alignedPoint } from '../../../world/networks/alignments';
 import type { Alignments, NetworkBridges } from '../../../world/networks/alignments';
-import { CLASS_KEYS, CROSSING_FIELDS, NETWORK, UNROUTED } from '../../../world/networks/link';
+import { CLASS_KEYS, CROSSING_FIELDS, UNROUTED } from '../../../world/networks/link';
 import { FORMATION_HALF_WIDTH } from '../../../world/networks/pieces';
 import { BridgeKind } from '../../../world/graph/graph';
 import type { BridgeLine, BridgeStyle } from './bridgeKit';
@@ -62,7 +62,6 @@ function lineOf(al: Alignments, k: number, i0: number, i1: number, style: Bridge
     ground,
     width: 2 * FORMATION_HALF_WIDTH[key],
     style,
-    rail: al.network[k] === NETWORK.Rail,
   };
 }
 
@@ -97,13 +96,10 @@ export function bridgeRecords(al: Alignments, nb: NetworkBridges | null = null):
       }
     }
     if (!best) continue;
-    const rail = al.network[k] === NETWORK.Rail;
-    const span = al.crossings[o + 6]!;
-    let style: BridgeStyle = rail && span > 45 ? 'truss' : 'beam';
+    let style: BridgeStyle = 'beam';
     const b = al.crossingBridge[c]!;
     if (nb && b >= 0) {
-      const list = rail ? nb.rail : nb.road;
-      const kind = list.kind[b];
+      const kind = nb.road.kind[b];
       style =
         kind === BridgeKind.Truss || kind === BridgeKind.Suspension
           ? 'truss'

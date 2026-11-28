@@ -185,7 +185,6 @@ describe('rivers', () => {
       }) as never;
     const m = matchBridges(al, {
       road: list([7, 9], [near, near]),
-      rail: list([], []),
     });
     expect(m.matched).toBe(1);
     expect(al.crossingBridge[0]).toBe(0);
@@ -207,8 +206,6 @@ describe('rivers', () => {
     const nb = {
       // Two bridges on line 7 (one crossing to match), one on line 9 (no link).
       road: list([7, 7, 9], [near, off, near]),
-      rail: list([], []),
-      spur: list([], []),
     };
     matchBridges(al, nb);
     const aims = bridgeAimPoints(al, nb).road;

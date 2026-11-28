@@ -1,5 +1,5 @@
 /**
- * Corridor edits: the formation of a road, railway or canal
+ * Corridor edits: the formation of a road or canal
  * and its banks, along a polyline with a design elevation at each point.
  *
  * Within `halfWidth` of the centerline the surface is the design elevation z
@@ -26,7 +26,7 @@ export interface CorridorEdit {
   points: Float64Array;
   /** Design elevation at each point (physical m). */
   elevation: Float64Array;
-  /** Half-width of the flat formation: road crown or ballast bed (m). */
+  /** Half-width of the flat formation: the road crown (m). */
   halfWidth: number;
   /** Horizontal run per meter of fill bank (1.5 for 1 : 1.5). */
   fillRun: number;

@@ -122,7 +122,7 @@ async function timeBuild(
     });
     const total = performance.now() - t0;
     phases.push({
-      phase: 'Roads and railways',
+      phase: 'Roads',
       stages: [
         { stage: 'tile synthesis', ms: synthMs },
         { stage: 'routing (one core)', ms: total - synthMs },

@@ -11,7 +11,7 @@
  *   npm run maps                                      # seed 1983, 128, biome
  *   $env:SEED="7"; $env:MODES="biome,plates"; npm run maps   (PowerShell)
  *   SEED=7 MODES=biome,temperature RES=128 npm run maps       (POSIX)
- *   SEED=7 MODES=graph npm run maps            world graph overlay (settlements, roads, railways)
+ *   SEED=7 MODES=graph npm run maps            world graph overlay (settlements, roads, bridges)
  *   SEED=7 MODES=features npm run maps         named features (and a table of names)
  *
  * Output goes to tools/out/<seed>-<res>-<mode>.png (gitignored).
@@ -148,7 +148,7 @@ it('render world maps', () => {
       drawGraph(canvas, graph!);
       console.info(
         `${graph!.settlements.cells.length} settlements, ${graph!.roads.count} roads, ` +
-          `${graph!.bridges.cells.length} bridges, ${graph!.railways.lines.count} railway lines`,
+          `${graph!.bridges.cells.length} bridges`,
       );
     } else if (mode === 'features') {
       const f = graph!.features;

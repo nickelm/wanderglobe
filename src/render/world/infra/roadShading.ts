@@ -1,9 +1,9 @@
 /**
- * Roads, railway beds and settlement lights in the terrain fragment shader.
+ * Roads and settlement lights in the terrain fragment shader.
  *
  * - **Roads** use the river machinery: exact distance to segment lists per
- *   tile (RiverTables). A segment with a negative width is concrete (railway
- *   beds, paved yards); others are asphalt. Roads narrower than `minPixels`
+ *   tile (RiverTables). A segment with a negative width is concrete (paved
+ *   yards); others are asphalt. Roads narrower than `minPixels`
  *   are drawn that wide at `legibility` strength.
  * - **Lights** are disks of warm light per settlement, with a
  *   smooth falloff, in tiered lists (LightTables). A rural glow from the
@@ -98,7 +98,7 @@ export class RoadShading {
   }
 
   /**
-   * (coverage, concrete, shoulder, ballast) at a planet-centered position: coverage 0..1 by
+   * (coverage, concrete, shoulder, 0) at a planet-centered position: coverage 0..1 by
    * any paved segment, how much of that is concrete, and the dark shoulder outside
    * wide concrete (paved yards): a band SHOULDER_WIDTH m wide, at least
    * SHOULDER_PIXELS wide on screen, so a yard reads from the air.
@@ -110,7 +110,6 @@ export class RoadShading {
       const cover = float(0).toVar();
       const concrete = float(0).toVar();
       const shoulder = float(0).toVar();
-      const ballast = float(0).toVar();
       const band = max(float(SHOULDER_WIDTH), fp.mul(SHOULDER_PIXELS));
       const first = int(start);
       // No segments where the gate fails (e.g. at sea), or with roads hidden.
@@ -130,13 +129,6 @@ export class RoadShading {
         const c = clamp(float(0.5).sub(d.sub(drawn).div(fp)), 0, 1).mul(strength);
         cover.assign(max(cover, c));
         concrete.assign(max(concrete, select(signed.lessThan(0), c, float(0))));
-        // Railways are the only concrete narrower than RAIL_MAX_HALF: their ballast.
-        ballast.assign(
-          max(
-            ballast,
-            select(signed.lessThan(0).and(halfWidth.lessThan(RAIL_MAX_HALF)), c, float(0)),
-          ),
-        );
         // Outside the drawn edge, over a band, on concrete at least SHOULDER_MIN_HALF wide.
         const outside = d.sub(drawn);
         const s = clamp(float(0.5).add(outside.div(fp)), 0, 1)
@@ -144,7 +136,7 @@ export class RoadShading {
           .mul(select(signed.lessThan(-SHOULDER_MIN_HALF), float(1), float(0)));
         shoulder.assign(max(shoulder, s));
       });
-      return vec4(cover, concrete, shoulder.mul(float(1).sub(cover)), ballast).mul(
+      return vec4(cover, concrete, shoulder.mul(float(1).sub(cover)), float(0)).mul(
         this.style.enabled,
       );
     })() as V4;
@@ -189,8 +181,6 @@ export const SHOULDER_WIDTH = 12;
 export const SHOULDER_PIXELS = 2;
 /** Concrete half-widths (m) above this get shoulders: wide paved yards, not lanes. */
 export const SHOULDER_MIN_HALF = 15;
-/** Concrete segments narrower than this (m) are railway beds, drawn as ballast. */
-export const RAIL_MAX_HALF = 6;
 
 export const LIGHT_LEVELS = [0, 1, 3] as const;
 export const LIGHT_LEVEL = 1;
@@ -646,13 +636,10 @@ export const URBAN_HEX = {
   courtyard: 0xa89f8e,
   concrete: 0x9a968e,
   gravel: 0x8a8172,
-  ballast: 0x6e665c,
 } as const;
 const URBAN_COLORS = Object.fromEntries(
   Object.entries(URBAN_HEX).map(([k, h]) => [k, linear(h)]),
 ) as unknown as Record<keyof typeof URBAN_HEX, V3>;
-/** Rail ballast (linear), for the railways' beds in the road shader. */
-export const BALLAST = URBAN_COLORS.ballast;
 
 /** Selects a factor of 0 on the day side to 1 at night, from the sun's elevation at `up`. */
 export function nightFactor(up: V3, sunDirection: V3): F {

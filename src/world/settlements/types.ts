@@ -55,12 +55,11 @@ export const District = {
   Terraced: 3,
   Microdistrict: 4,
   Industrial: 5,
-  RailYard: 6,
-  Port: 7,
-  Civic: 8,
-  Utilities: 9,
+  Port: 6,
+  Civic: 7,
+  Utilities: 8,
   /** Towers: a downtown at the center or a business district off it. */
-  Business: 10,
+  Business: 9,
 } as const;
 export type District = (typeof District)[keyof typeof District];
 export const DISTRICT_NAMES = [
@@ -70,7 +69,6 @@ export const DISTRICT_NAMES = [
   'residential, terraced',
   'microdistrict',
   'industrial',
-  'rail yard',
   'port',
   'civic and parks',
   'power and utilities',
@@ -86,9 +84,8 @@ export const Ground = {
   Parking: 4,
   Concrete: 5,
   Gravel: 6,
-  Ballast: 7,
-  Sports: 8,
-  Cemetery: 9,
+  Sports: 7,
+  Cemetery: 8,
 } as const;
 export type Ground = (typeof Ground)[keyof typeof Ground];
 
@@ -147,18 +144,16 @@ export const LANDMARK_NAMES = [
 
 /** Notable places a game layer may read: the works and yards a plan lays out. */
 export const PlaceKind = {
-  RailYard: 0,
-  PowerStation: 1,
-  Factory: 2,
-  Depot: 3,
-  Port: 4,
-  Bridge: 5,
-  Refinery: 6,
-  FuelDepot: 7,
+  PowerStation: 0,
+  Factory: 1,
+  Depot: 2,
+  Port: 3,
+  Bridge: 4,
+  Refinery: 5,
+  FuelDepot: 6,
 } as const;
 export type PlaceKind = (typeof PlaceKind)[keyof typeof PlaceKind];
 export const PLACE_NAMES = [
-  'rail yard',
   'power station',
   'factory',
   'depot',
@@ -197,7 +192,6 @@ export interface SettlementInput {
   outline: Float32Array | number[];
   /** Regional roads through it, with their class (0 motorway … 2 secondary). */
   arterials: { points: number[]; roadClass: number }[];
-  rails: Polyline[];
   /** Rivers with their half-widths (m), and coasts as polylines. */
   rivers: { points: number[]; halfWidth: number }[];
   coasts: Polyline[];
@@ -282,13 +276,13 @@ export interface CandidatePlace {
 }
 
 /**
- * A site a caller asks the plan to realize: a works, power station, refinery, rail
- * yard, depot or fuel depot that some other layer already knows of (a game's quest
+ * A site a caller asks the plan to realize: a works, power station, refinery,
+ * depot or fuel depot that some other layer already knows of (a game's quest
  * location, say). The generator only places it; the id is the caller's.
  */
 export interface SiteAnchor {
   id: number;
-  kind: 'works' | 'power' | 'refinery' | 'rail-yard' | 'depot' | 'fuel-depot';
+  kind: 'works' | 'power' | 'refinery' | 'depot' | 'fuel-depot';
   name: string;
 }
 

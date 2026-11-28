@@ -34,8 +34,6 @@ export interface EarthworkLimits {
 }
 
 export const EARTHWORK_LIMITS = {
-  mainline: { viaductFill: 12, tunnelCut: 20 },
-  mountainRailway: { viaductFill: 12, tunnelCut: 20 },
   motorway: { viaductFill: 15, tunnelCut: 30 },
   trunk: { viaductFill: 15, tunnelCut: 40 },
   secondary: { viaductFill: Infinity, tunnelCut: Infinity },

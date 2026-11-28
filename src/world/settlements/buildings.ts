@@ -79,15 +79,6 @@ export const DISTRICT_RULES: Readonly<Record<number, DistrictRule>> = {
     floors: [1, 1],
     kind: BuildingKind.Shed,
   },
-  [District.RailYard]: {
-    parcelArea: 9000,
-    frontage: 30,
-    front: 15,
-    side: 10,
-    depth: [15, 25],
-    floors: [1, 1],
-    kind: BuildingKind.Shed,
-  },
   [District.Port]: {
     parcelArea: 4000,
     frontage: 25,

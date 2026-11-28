@@ -1,5 +1,5 @@
 /**
- * The civil networks: the gravity-model road hierarchy, routes, railways and urban
+ * The civil networks: the gravity-model road hierarchy, routes and urban
  * extents, on a synthetic continent and on generated worlds.
  */
 import { describe, expect, it } from 'vitest';
@@ -16,7 +16,6 @@ import {
   urbanPolygon,
 } from '../src/world/graph/graph';
 import type { RoadNetwork } from '../src/world/graph/graph';
-import { RAIL_CITY_POPULATION } from '../src/world/graph/railways';
 import { MOTORWAY_SHARE, TRUNK_SHARE } from '../src/world/graph/roads';
 import { routeLabel } from '../src/world/graph/routes';
 import { builtUpRadius } from '../src/world/graph/urban';
@@ -47,9 +46,9 @@ function polylineLength(r: RoadNetwork, k: number, radius: number): number {
   return len;
 }
 
-describe('road hierarchy, routes, railways and urban extents', () => {
+describe('road hierarchy, routes and urban extents', () => {
   const build = continent(1983);
-  const { graph: g, ctx } = build;
+  const { graph: g } = build;
   const r = g.roads;
 
   it('classes roads by gravity-model traffic: motorways carry the most', () => {
@@ -96,20 +95,6 @@ describe('road hierarchy, routes, railways and urban extents', () => {
     }
   });
 
-  it('links cities by rail over land, with yards at stations', () => {
-    const rw = g.railways;
-    const s = g.settlements;
-    expect(rw.lines.count).toBeGreaterThan(0);
-    for (const c of rw.lines.cells) expect(ctx.labels.label[c]).toBeGreaterThanOrEqual(0);
-    const stations = new Set(rw.stations);
-    for (let i = 0; i < s.cells.length; i++) {
-      // Every city on the main continent has a station (an islet city may have no partner).
-      if (s.population[i]! >= RAIL_CITY_POPULATION && s.node[i] === s.node[0])
-        expect(stations.has(i)).toBe(true);
-    }
-    for (const y of rw.yardSettlement) expect(stations.has(y)).toBe(true);
-  });
-
   it('grows urban extents with about the built-up disk area, around each town', () => {
     const s = g.settlements;
     expect(g.urban.points.length).toBe(s.cells.length * URBAN_VERTICES * 3);
@@ -128,13 +113,11 @@ describe('road hierarchy, routes, railways and urban extents', () => {
 });
 
 describe('civil networks on a generated world', () => {
-  it('numbers motorways, names pass or coast roads, and builds railways (seed 1983)', () => {
+  it('numbers motorways and names pass or coast roads (seed 1983)', () => {
     const w = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed: 1983 }, { grid: new CubeGrid(128) });
     const rt = w.graph.routes;
     expect(rt.numbers.some((x) => x.startsWith('M'))).toBe(true);
     expect(rt.numbers.some((x) => x.startsWith('R'))).toBe(true);
     expect(rt.names.some(Boolean)).toBe(true);
-    expect(w.graph.railways.lines.count).toBeGreaterThan(3);
-    expect(w.graph.railways.yards.cells.length).toBeGreaterThan(0);
   });
 });

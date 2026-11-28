@@ -1,6 +1,6 @@
 /**
  * The alignment router on synthetic ground: straight on a
- * plain, switchbacks up a face too steep for the road, a railway round a ridge
+ * plain, switchbacks up a face too steep for the road, a motorway round a ridge
  * through its gap, and plans and profiles from them within radius and grade.
  */
 import { describe, expect, it } from 'vitest';
@@ -86,11 +86,11 @@ describe('the alignment router', () => {
       );
   });
 
-  it('takes a railway round a ridge through its gap', () => {
+  it('takes a motorway round a ridge through its gap', () => {
     // A ridge 200 m high along x = 0, with a gap where |y| < 300.
     const h = (x: number, y: number) =>
       200 * Math.exp(-((x / 500) ** 2)) * (1 - Math.exp(-((y / 300) ** 2)));
-    const cls = ROUTE_CLASSES.mainline;
+    const cls = ROUTE_CLASSES.motorway;
     const r = route({
       height: h,
       start: [-3000, 1500],
@@ -116,7 +116,7 @@ describe('the alignment router', () => {
       goal: [0, 600] as const,
       spacing: 25,
       bounds: { x0: -50, y0: -25, x1: 50, y1: 625 },
-      cls: ROUTE_CLASSES.mainline,
+      cls: ROUTE_CLASSES.motorway,
     };
     expect(route(narrow)).toBeNull();
     const a = route({

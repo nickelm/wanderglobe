@@ -88,9 +88,9 @@ describe('design profile and earthworks', () => {
     }
   });
 
-  it('puts a railway on a viaduct over the valley and in a tunnel under the ridge', () => {
+  it('puts a motorway on a viaduct over the valley and in a tunnel under the ridge', () => {
     const z = designProfile(ground, s, 0.02, { startZ: 100, endZ: 100 });
-    const st = earthworks(z, ground, EARTHWORK_LIMITS.mainline);
+    const st = earthworks(z, ground, EARTHWORK_LIMITS.motorway);
     expect(st[Math.round(4000 / step)]).toBe(STRUCTURE.Viaduct);
     expect(st[Math.round(7000 / step)]).toBe(STRUCTURE.Tunnel);
     expect(st[Math.round(1500 / step)]).toBe(STRUCTURE.Corridor);

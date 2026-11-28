@@ -6,7 +6,7 @@
  * grid where no tile is loaded) and returns the edited height, composed in a
  * fixed order:
  *
- * 1. Corridors (roads, railways, canals), blended where they overlap, the
+ * 1. Corridors (roads, canals), blended where they overlap, the
  *    higher priority weighing four times as much per rank.
  * 2. Protected river channels: where the corridors raised the ground inside a
  *    carved channel or its inner banks, it is held at the carved height (the

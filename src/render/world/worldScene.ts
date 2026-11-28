@@ -126,7 +126,7 @@ export class WorldScene {
   readonly cities: CityLayer;
   /** Off draws the old town scatter instead of planned settlements. */
   citiesOn = true;
-  /** Bridges and viaducts of the aligned roads and railways. */
+  /** Bridges and viaducts of the aligned roads. */
   readonly bridges: BridgeLayer;
   /** Cloud coverage, cloud shadows and the shell far above the view. */
   readonly clouds: CloudLayer;

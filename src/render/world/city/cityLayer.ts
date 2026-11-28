@@ -113,10 +113,9 @@ export interface CityWorld {
   rivers: RiverSegments | null;
   /** Light record index of settlement i in the terrain's light tables, or −1. */
   recordOf: (i: number) => number;
-  /** Roads and railways as the terrain draws them (InfraScene.roadLines, railLines). */
+  /** Roads as the terrain draws them (InfraScene.roadLines). */
   roads?: { points: Float64Array; roadClass: number }[];
-  rails?: Float64Array[];
-  /** Sites a game layer asks settlement i to realize (a works, a depot, a rail yard). */
+  /** Sites a game layer asks settlement i to realize (a works, a depot). */
   anchorsOf?: (i: number) => SiteAnchor[];
 }
 
@@ -223,7 +222,6 @@ export function anchorsFromSites(
     works: 'works',
     power: 'power',
     refinery: 'refinery',
-    'rail-yard': 'rail-yard',
     depot: 'depot',
     'oil-store': 'fuel-depot',
   };
@@ -329,7 +327,6 @@ export class CityLayer {
       world.biomeOf,
       world.rivers,
       world.roads,
-      world.rails,
     );
     const s = world.graph.settlements;
     this.points = Float64Array.from(s.points);

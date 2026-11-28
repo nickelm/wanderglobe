@@ -10,7 +10,7 @@ import { subdivideBlock } from '../src/world/settlements/parcels';
 import { planSettlement } from '../src/world/settlements/plan';
 import { climateAllows, styleFor, styleRegions } from '../src/world/settlements/styles';
 import { tierOf } from '../src/world/settlements/tiers';
-import { District, Style, Tier } from '../src/world/settlements/types';
+import { District, PlaceKind, Style, Tier } from '../src/world/settlements/types';
 import type { SettlementInput, SettlementPlan } from '../src/world/settlements/types';
 import { rng } from '../src/core/rng';
 
@@ -28,7 +28,6 @@ function input(over: Partial<SettlementInput> = {}, slope = 0): SettlementInput 
     flavor: 0,
     outline: Array.from({ length: 32 }, () => r),
     arterials: [{ points: [-3000, 40, 3000, -40], roadClass: 1 }],
-    rails: [],
     rivers: [{ points: [-3000, -900, 3000, -700], halfWidth: 20 }],
     coasts: [],
     port: false,
@@ -106,7 +105,7 @@ describe('settlement generator', () => {
       7,
       { radius: RADIUS },
     );
-    const bridge = plan.places.find((t) => t.kind === 5);
+    const bridge = plan.places.find((t) => t.kind === PlaceKind.Bridge);
     expect(bridge).toBeDefined();
     expect(Math.abs(bridge!.x - 650)).toBeLessThan(10);
     expect(plan.metrics.inWater).toBe(0);

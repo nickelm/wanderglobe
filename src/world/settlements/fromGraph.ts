@@ -1,6 +1,6 @@
 /**
  * Settlement inputs from the world: the world graph's settlements,
- * naming regions, urban extents, roads and railways, the drawn rivers and a height
+ * naming regions, urban extents, roads, the drawn rivers and a height
  * function. Only world data.
  */
 import { Vec3d } from '../../core/vec3d';
@@ -35,8 +35,6 @@ export interface SettlementWorld {
   ground: WorldGround;
   /** Road polylines in planet directions: the aligned routes where the world has them. */
   roads: { points: Float64Array; roadClass: number }[];
-  /** Railway polylines in planet directions, as drawn (aligned) where the caller passes them. */
-  rails: Float64Array[] | null;
 }
 
 /**
@@ -50,7 +48,6 @@ export function settlementWorld(
   biomeOf: (i: number) => number,
   rivers: RiverSegments | null = null,
   roads?: { points: Float64Array; roadClass: number }[],
-  rails?: Float64Array[],
 ): SettlementWorld {
   const s = graph.settlements;
   const n = s.cells.length;
@@ -72,7 +69,7 @@ export function settlementWorld(
       ),
       roadClass: graph.roads.roadClass[k]!,
     }));
-  return { graph, radius, styles, biomes, rivers, ground, roads: roadLines, rails: rails ?? null };
+  return { graph, radius, styles, biomes, rivers, ground, roads: roadLines };
 }
 
 /** Clips planet polylines to the frame within `reach` m, as local polylines (pieces). */
@@ -184,16 +181,6 @@ export function settlementInput(
       arterials.push({ points: simplify(densify(piece, 40), 2), roadClass: r.roadClass });
     }
   }
-  const rails: SettlementInput['rails'] = [];
-  const rl = graph.railways.lines;
-  const railLines =
-    w.rails ??
-    Array.from({ length: rl.count }, (_, k) =>
-      rl.points.slice(rl.offsets[k]! * 3, rl.offsets[k + 1]! * 3),
-    );
-  for (const pts of railLines) {
-    for (const piece of clipLocal(frame, pts, reach)) rails.push({ points: densify(piece, 60) });
-  }
   const rivers: SettlementInput['rivers'] = [];
   const seg = w.rivers;
   if (seg) {
@@ -240,7 +227,6 @@ export function settlementInput(
     flavor: node?.flavor ?? 4,
     outline,
     arterials,
-    rails,
     rivers,
     coasts: coastLines(ground, reach).map((points) => ({ points })),
     port: (s.flags[i]! & SETTLEMENT_PORT) !== 0,

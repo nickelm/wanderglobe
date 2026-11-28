@@ -46,18 +46,14 @@ export function headingTo(a: Readonly<Vec3d>, b: Readonly<Vec3d>): number {
 }
 
 /**
- * Stations over the `count` most winding stretches of the aligned roads and
- * railways: the 2 km of line with the most stored points (they
+ * Stations over the `count` most winding stretches of the aligned roads: the
+ * 2 km of line with the most stored points (they
  * gather on curves and grade breaks), mountain classes counting double, at
  * least 30 km apart.
  */
 export function roadStations(al: Alignments, radius: number, count = 8): ObserverStation[] {
   const WINDOW = 2000;
-  const mountain = new Set([
-    CLASS_KEYS.indexOf('mountainRoad'),
-    CLASS_KEYS.indexOf('mountainRailway'),
-    CLASS_KEYS.indexOf('track'),
-  ]);
+  const mountain = new Set([CLASS_KEYS.indexOf('mountainRoad'), CLASS_KEYS.indexOf('track')]);
   const found: { score: number; k: number; i: number; j: number }[] = [];
   const a = new Vec3d();
   const b = new Vec3d();

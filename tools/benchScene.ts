@@ -128,7 +128,6 @@ export async function benchScene(gpu: GpuContext, o: BenchSceneOptions): Promise
     rivers: riverIndex.segments,
     recordOf: recordsOf(infra.sites),
     roads: infra.roadLines,
-    rails: infra.railLines,
   });
   scene.terrainReady = true;
   scene.shadows.setHeights(global.height, global.n);

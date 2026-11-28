@@ -22,8 +22,8 @@
  * - **Visibility.** Shapes fade beyond the horizon and with their zoom bands; there
  *   is no depth test, so relief and glyphs never hide a line. One mesh per layer
  *   and pass, so layers toggle by visibility.
- * - **Reuse**. The class takes its own layer names, so the map's roads,
- *   railways and site symbols (infra/) draw with it too: lines may have a colored
+ * - **Reuse**. The class takes its own layer names, so the map's roads and
+ *   site symbols (infra/) draw with it too: lines may have a colored
  *   casing, marks include map symbols that face the screen, and an optional
  *   day/night input darkens ink and casing with the map's night tint.
  */
@@ -205,12 +205,6 @@ function symbolDistance(code: F, x: F, y: F): F {
     'power-plant': () => min(sdRing(x, y, 0.75, 0.22), sdCircle(x, y, 0, 0, 0.3)),
     depot: () => min(sdFrame(x, y, 0.82, 0.82, 0.24), sdBox(x, y, 0, 0, 0.3, 0.3)),
     'fuel-depot': () => min(sdCircle(x, y, 0, -0.12, 0.62), sdBox(x, y, 0, 0.6, 0.2, 0.16)),
-    // A yard: an outline with two tracks through it.
-    'rail-yard': () =>
-      min(
-        sdFrame(x, y, 0.95, 0.62, 0.18),
-        min(sdBox(x, y, 0, 0.2, 0.95, 0.07), sdBox(x, y, 0, -0.2, 0.95, 0.07)),
-      ),
     // Two bars along the road, either side of it.
     bridge: () => min(sdBox(x, y, -0.6, 0, 0.18, 0.8), sdBox(x, y, 0.6, 0, 0.18, 0.8)),
     star: () => sdStar(x, y, 0.45),

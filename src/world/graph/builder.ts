@@ -5,7 +5,7 @@
  *   landmasses and statistics → port sites → land nodes (landmasses and
  *   archipelagos) → ocean grid, shipping routes, straits and node distances →
  *   settlements → movement cost, roads (with their gravity-model hierarchy) and
- *   bridges → urban extents → railways → named features (geography/) → routes
+ *   bridges → urban extents → named features (geography/) → routes
  *   (numbers, pass and coast roads) → names (names/) → the chosen wonders
  *
  * Deterministic: settlements draw from rng(seed, "settlements"), urban extents
@@ -21,7 +21,6 @@ import { movementCost, RiverGeometry } from './movement';
 import { buildNodes } from './nodes';
 import type { NodeBuild } from './nodes';
 import { buildRoads } from './roads';
-import { buildRailways } from './railways';
 import { buildRoutes } from './routes';
 import { urbanExtents } from './urban';
 import { placeSettlements } from './settlements';
@@ -98,8 +97,6 @@ export function buildWorldGraphWithContext(input: WorldGraphInput): GraphBuild {
   lap('roads');
   const urban = urbanExtents(ctx, settlements, roads.network, input.seed ?? 0);
   lap('urban extents');
-  const railways = buildRailways(ctx, settlements);
-  lap('railways');
   const geo: { saltFlats?: SaltFlatSite[] } = {};
   const features = extractFeatures(
     {
@@ -125,7 +122,6 @@ export function buildWorldGraphWithContext(input: WorldGraphInput): GraphBuild {
     bridges: roads.bridges,
     crossings,
     routes,
-    railways,
     urban,
     features,
     lanes: ocean.lanes,

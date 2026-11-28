@@ -49,7 +49,7 @@ describe('InfraScene from a generated world', () => {
   const s0 = w.graph.settlements;
   const firstTown = new Vec3d(s0.points[0]!, s0.points[1]!, s0.points[2]!);
 
-  it('draws roads as asphalt, with no concrete before the railways are aligned', () => {
+  it('draws roads as asphalt, with no concrete', () => {
     let concrete = 0;
     let asphalt = 0;
     for (let s = 0; s < scene.segments.count; s++) {
