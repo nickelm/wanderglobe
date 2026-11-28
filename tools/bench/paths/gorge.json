@@ -1,0 +1,41 @@
+{
+  "seed": "1983",
+  "generatorVersion": 3,
+  "globalResolution": 512,
+  "name": "gorge",
+  "description": "Along the rim of the canyon spot (cell 1548125, score 2641, height 2360 m, biome 12), then out over it",
+  "keys": [
+    {
+      "t": 0,
+      "lat": 0.6167857417926654,
+      "lon": -2.8551060096642233,
+      "height": 2,
+      "pitch": -0.15,
+      "heading": 1.5707963267948966
+    },
+    {
+      "t": 30,
+      "lat": 0.6167857417926654,
+      "lon": -2.854370482846133,
+      "height": 2,
+      "pitch": -0.15,
+      "heading": 1.5707963267948966
+    },
+    {
+      "t": 32,
+      "lat": 0.6167857417926654,
+      "lon": -2.854370482846133,
+      "height": 2,
+      "pitch": -0.3,
+      "heading": 0
+    },
+    {
+      "t": 60,
+      "lat": 0.6179857417926655,
+      "lon": -2.854370482846133,
+      "height": 30,
+      "pitch": -0.3,
+      "heading": 0
+    }
+  ]
+}

@@ -1,0 +1,246 @@
+/**
+ * Lays out the terrain benchmark's four camera paths on a seed (P-017, WP-1.11) and writes
+ * them to tools/bench/paths/<name>.json, which are kept in the repository so every run flies
+ * the same way. Run it again when the world under them changes (a GENERATOR_VERSION bump).
+ *
+ *   npx vitest run --config vitest.tools.config.ts tools/bench.paths.preview.ts
+ *
+ * Env: SEED (1983), GRES (the app's default), OUT (tools/bench/paths).
+ *
+ * - walk: the walker's eye (2 m) at running speed (5.5 m/s) from a village over open ground,
+ *   in through a forest edge and 200 m into closed forest, from the level-6 tiles' forest.
+ * - summit: 20 s up the last 500 m to the highest land at 30 m above the ground, then a full
+ *   turn in 40 s at 2 m, looking at the horizon.
+ * - gorge: along the rim of the deepest arid canyon (tools/landscapeSpots.ts) for 30 s at 2 m,
+ *   then 30 s out over it at 30 m above its floor.
+ * - glide: a griffin at 300 m above the ground and 30 m/s for 60 s across a seam of the cube's
+ *   faces, over land as close to the main continent as a seam passes.
+ */
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { it } from 'vitest';
+import { directionToCubeFace, latLonToDirection } from '../src/core/coords';
+import { tileForDirection, tileKeyString } from '../src/core/tiles';
+import { DEG } from '../src/core/units';
+import { Vec3d } from '../src/core/vec3d';
+import { COARSE_RESOLUTION } from '../src/world/coarsePass';
+import { TileSynthesizer } from '../src/world/gpu/tileSynth';
+import { settlementPoint } from '../src/world/graph/graph';
+import { coverForest, groundCover, tileHeightSampler } from '../src/world/networks/tileHeights';
+import { DEFAULT_GLOBAL_RESOLUTION, DEFAULT_PLANET_PARAMS } from '../src/world/params';
+import { RiverIndex } from '../src/world/riverIndex';
+import { cellCenterDirection } from '../src/world/rivers';
+import { TOWN_POPULATION } from '../src/world/settlements/tiers';
+import { GENERATOR_VERSION } from '../src/world/worldStore';
+import { buildWorld } from '../src/world/worldBuild';
+import { testGpu } from '../tests/gpu/device';
+import type { BenchKey, BenchPath } from './bench/path';
+import { bearing } from './bench/path';
+import { findSpots, WorldSampler } from './landscapeSpots';
+import { previewWorld } from './previewWorld';
+
+const env = process.env;
+const lat = (d: Readonly<Vec3d>) => Math.asin(Math.max(-1, Math.min(1, d.y)));
+const lon = (d: Readonly<Vec3d>) => Math.atan2(d.x, d.z);
+const key = (
+  t: number,
+  d: Readonly<Vec3d>,
+  height: number,
+  pitch: number,
+  extra: Partial<BenchKey> = {},
+): BenchKey => ({
+  t: Math.round(t * 100) / 100,
+  lat: lat(d),
+  lon: lon(d),
+  height,
+  pitch,
+  ...extra,
+});
+
+it('lays out the benchmark paths', async () => {
+  const gpu = await testGpu();
+  if (!gpu) throw new Error('No WebGPU adapter (Dawn) available');
+  const seed = env.SEED ?? '1983';
+  const gres = Number(env.GRES ?? DEFAULT_GLOBAL_RESOLUTION);
+  const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed });
+  const params = { ...DEFAULT_PLANET_PARAMS, seed: built.seed };
+  const R = params.radius;
+  const { world, global } = await previewWorld(gpu, params, COARSE_RESOLUTION, gres);
+  const sampler = new WorldSampler(global, R);
+  const out = env.OUT ?? join(import.meta.dirname, 'bench', 'paths');
+  mkdirSync(out, { recursive: true });
+  const base = { seed, generatorVersion: GENERATOR_VERSION, globalResolution: gres };
+  const write = (p: BenchPath) => {
+    writeFileSync(join(out, `${p.name}.json`), JSON.stringify(p, null, 2) + '\n');
+    console.log(
+      `${p.name}: ${p.keys.length} keys, ${p.keys[p.keys.length - 1]!.t} s; ${p.description}`,
+    );
+  };
+
+  // ---- walk: a village, open ground, a forest edge, 200 m of closed forest.
+  const synth = new TileSynthesizer(global.grid, {
+    seed: params.seed,
+    reliefScale: params.reliefScale,
+    radius: R,
+    biome: global.finish.biome,
+    lakeDepth: global.finish.drainage.lakeDepth,
+    height: global.height,
+    forest: global.finish.forest,
+    treeline: global.finish.treeline,
+    lithology: global.finish.lithology,
+    basinCell: global.finish.drainage.basinCell,
+    basinLevel: global.finish.drainage.basinLevel,
+    index: new RiverIndex(global.finish.rivers, {
+      height: global.height,
+      radius: R,
+      lakeDepth: global.finish.drainage.lakeDepth,
+      channels: global.finish.channels,
+    }),
+  });
+  const LEVEL = 6;
+  const sp = built.graph.settlements;
+  const main = new Vec3d(...world.info.mainContinent);
+  // Villages with forest in their global cell's neighborhood, nearest the main continent first.
+  const villages = [...sp.cells.keys()]
+    .filter((i) => sp.population[i]! < TOWN_POPULATION)
+    .map((i) => ({ i, p: new Vec3d(...settlementPoint(sp, i)) }))
+    .filter(({ p }) => {
+      let best = 0;
+      for (let h = 0; h < 8; h++) {
+        const q = sampler.offset(p, (h * Math.PI) / 4, 1500);
+        best = Math.max(best, global.finish.forest[sampler.cell(q)]! / 255);
+      }
+      return best > 0.5;
+    })
+    .sort((a, b) => b.p.dot(main) - a.p.dot(main))
+    .slice(0, 12);
+  let walk: BenchPath | null = null;
+  for (const v of villages) {
+    // The level-6 tiles within 1.6 km of the village.
+    const keys = new Map<string, ReturnType<typeof tileForDirection>>();
+    for (let h = 0; h < 16; h++)
+      for (const dist of [0, 400, 800, 1200, 1600]) {
+        const k = tileForDirection(sampler.offset(v.p, (h * Math.PI) / 8, dist), LEVEL);
+        keys.set(tileKeyString(k), k);
+      }
+    const tiles = await synth.generate([...keys.values()]);
+    const ground = tileHeightSampler(
+      new Map(
+        tiles.map((t) => [
+          tileKeyString(t.key),
+          { height: t.height, cover: groundCover(t.material) },
+        ]),
+      ),
+      LEVEL,
+    );
+    const forest = (d: Readonly<Vec3d>) => coverForest(ground.cover(d));
+    // A heading on which open ground gives way to closed forest 250–700 m out, which then
+    // holds for 200 m.
+    for (let h = 0; h < 32 && !walk; h++) {
+      const heading = (h * 2 * Math.PI) / 32;
+      let edge = -1;
+      for (let d = 250; d <= 700; d += 25) {
+        const before = forest(sampler.offset(v.p, heading, d - 50));
+        const after = forest(sampler.offset(v.p, heading, d + 25));
+        if (before < 0.25 && after > 0.7) {
+          edge = d;
+          break;
+        }
+      }
+      if (edge < 0) continue;
+      let closed = true;
+      for (let d = edge + 25; d <= edge + 225; d += 25)
+        if (forest(sampler.offset(v.p, heading, d)) < 0.6) closed = false;
+      if (!closed) continue;
+      const speed = 5.5;
+      const end = sampler.offset(v.p, heading, edge + 260);
+      const length = edge + 260;
+      walk = {
+        ...base,
+        name: 'walk',
+        description: `From village ${v.i} over open ground into closed forest: the edge ${edge} m out, ${length} m at ${speed} m/s on a heading of ${(heading / DEG).toFixed(0)}°`,
+        keys: [key(0, v.p, 2, -0.12), key(length / speed, end, 2, -0.12)],
+      };
+    }
+    if (walk) break;
+  }
+  if (!walk) throw new Error('No village with a forest edge found for the walk');
+  write(walk);
+
+  // ---- summit: the highest land, the last 500 m up, then a full turn.
+  let top = -1;
+  for (let c = 0; c < global.height.length; c++)
+    if (top < 0 || global.height[c]! > global.height[top]!) top = c;
+  const summit = cellCenterDirection(global.n, top);
+  // Approach from the side the ground falls away to least steeply: the way up a ridge.
+  let approach = 0;
+  let gentlest = Infinity;
+  for (let h = 0; h < 16; h++) {
+    const a = (h * Math.PI) / 8;
+    const drop = sampler.height(summit) - sampler.height(sampler.offset(summit, a, 500));
+    if (drop < gentlest) {
+      gentlest = drop;
+      approach = a;
+    }
+  }
+  const start = sampler.offset(summit, approach, 500);
+  write({
+    ...base,
+    name: 'summit',
+    description: `Up the last 500 m to the highest land (${sampler.height(summit).toFixed(0)} m), then a full turn`,
+    keys: [
+      key(0, start, 30, -0.1),
+      key(20, summit, 2, -0.02),
+      key(60, summit, 2, -0.02, { turn: 2 * Math.PI }),
+    ],
+  });
+
+  // ---- gorge: along the rim of the canyon spot, then out over it.
+  const spots = await findSpots(global, R);
+  const canyon = spots.get('canyon') ?? spots.get('glacial') ?? spots.get('peaks');
+  if (!canyon) throw new Error('No canyon, glacial valley or peak to lay out the gorge path');
+  const rimDir = canyon.facing + Math.PI / 2;
+  const rimStart = sampler.offset(canyon.point, rimDir + Math.PI, 150);
+  const rimEnd = sampler.offset(canyon.point, rimDir, 150);
+  const over = sampler.offset(rimEnd, canyon.facing, 600);
+  write({
+    ...base,
+    name: 'gorge',
+    description: `Along the rim of the ${canyon.kind} spot (${canyon.note}), then out over it`,
+    keys: [
+      key(0, rimStart, 2, -0.15, { heading: rimDir }),
+      key(30, rimEnd, 2, -0.15, { heading: rimDir }),
+      key(32, rimEnd, 2, -0.3, { heading: canyon.facing }),
+      key(60, over, 30, -0.3, { heading: canyon.facing }),
+    ],
+  });
+
+  // ---- glide: across a seam of the cube's faces, over land near the main continent.
+  let seam: { p: Vec3d; across: number } | null = null;
+  let bestDot = -2;
+  for (const seamLon of [45, 135, -45, -135]) {
+    for (let la = -34; la <= 34; la += 0.5) {
+      const p = latLonToDirection(la * DEG, seamLon * DEG);
+      if (sampler.height(p) <= 50) continue;
+      if (p.dot(main) > bestDot) {
+        bestDot = p.dot(main);
+        seam = { p, across: Math.PI / 2 };
+      }
+    }
+  }
+  if (!seam) throw new Error('No land on a face seam for the glide');
+  const g0 = sampler.offset(seam.p, seam.across + Math.PI, 900);
+  const g1 = sampler.offset(seam.p, seam.across, 900);
+  const f0 = directionToCubeFace(g0).face;
+  const f1 = directionToCubeFace(g1).face;
+  write({
+    ...base,
+    name: 'glide',
+    description: `At 300 m and 30 m/s across the seam of faces ${f0} and ${f1} at ${(lat(seam.p) / DEG).toFixed(2)}°, ${(lon(seam.p) / DEG).toFixed(2)}°`,
+    keys: [key(0, g0, 300, -0.25), key(60, g1, 300, -0.25)],
+  });
+  console.log(
+    `walk heading check: ${(bearing(latLonToDirection(walk.keys[0]!.lat, walk.keys[0]!.lon), latLonToDirection(walk.keys[1]!.lat, walk.keys[1]!.lon)) / DEG).toFixed(0)}°`,
+  );
+  synth.dispose();
+}, 3_600_000);

@@ -1,0 +1,201 @@
+/**
+ * The world view as the app draws it, for the terrain benchmark (tools/terrainBench.preview.ts):
+ * a world from the tools' disk cache (previewWorld.ts), the scene with the app's defaults
+ * (terrain, trees, ground cover, props, settlements, infrastructure, shadows, volumetrics), a
+ * clock and a weather preset. It mirrors the setup of tools/render.preview.ts without that
+ * tool's switches; folding the two into one module is a follow-up.
+ */
+import { defaultEpoch, seasonPhase, sunDirection, withLocalTime } from '../src/core/calendar';
+import type { WorldCalendar } from '../src/core/calendar';
+import { CubeGrid } from '../src/core/cubeGrid';
+import { DAY, HOUR } from '../src/core/units';
+import { Vec3d } from '../src/core/vec3d';
+import { sitedWonders, tileWonders, wonderWet } from '../src/render/common/terrain/tileWonders';
+import { makeZoneShift } from '../src/render/common/zoneLook';
+import { recordsOf } from '../src/render/world/city/cityLayer';
+import { InfraScene } from '../src/render/world/infra/infraScene';
+import { WorldScene } from '../src/render/world/worldScene';
+import { COARSE_RESOLUTION } from '../src/world/coarsePass';
+import { globalMapSampler, terrainEditsFor } from '../src/world/edits';
+import type { GlobalWorld } from '../src/world/globalPipeline';
+import type { GpuContext } from '../src/world/gpu/gpuContext';
+import { TileSynthesizer } from '../src/world/gpu/tileSynth';
+import { DEFAULT_GLOBAL_RESOLUTION, DEFAULT_PLANET_PARAMS } from '../src/world/params';
+import type { PlanetParams } from '../src/world/params';
+import type { World } from '../src/world/pipeline';
+import { RiverIndex } from '../src/world/riverIndex';
+import { buildWeatherClimate, meanGround } from '../src/world/weather/climate';
+import { WeatherView } from '../src/world/weather/frame';
+import { WeatherGrid } from '../src/world/weather/grid';
+import { WeatherModel } from '../src/world/weather/model';
+import { applyPreset } from '../src/world/weather/presets';
+import type { WeatherPreset } from '../src/world/weather/presets';
+import { buildWorld } from '../src/world/worldBuild';
+import type { BuiltWorld } from '../src/world/worldBuild';
+import { headlessRenderer } from '../tests/gpu/renderer';
+import { previewWorld } from './previewWorld';
+
+export interface BenchScene {
+  scene: WorldScene;
+  head: Awaited<ReturnType<typeof headlessRenderer>>;
+  params: PlanetParams;
+  built: BuiltWorld;
+  world: World;
+  global: GlobalWorld;
+  calendar: WorldCalendar;
+  /** Sets the clock (world time, s): sun, season, clouds and the weather. */
+  setTime(t: number): void;
+  dispose(): void;
+}
+
+export interface BenchSceneOptions {
+  seed: string;
+  width: number;
+  height: number;
+  globalResolution?: number;
+  /** A preset of src/world/weather/presets.ts, or `live` for the model's weather. */
+  weather?: WeatherPreset;
+}
+
+export async function benchScene(gpu: GpuContext, o: BenchSceneOptions): Promise<BenchScene> {
+  const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed: o.seed });
+  const params = { ...DEFAULT_PLANET_PARAMS, seed: built.seed };
+  const { world, global } = await previewWorld(
+    gpu,
+    params,
+    COARSE_RESOLUTION,
+    o.globalResolution ?? DEFAULT_GLOBAL_RESOLUTION,
+  );
+  const infra = new InfraScene(built.graph, params.radius, null);
+  // Four samples, as the app (`antialias: true`).
+  const head = await headlessRenderer(gpu.device, o.width, o.height, 4);
+  const scene = new WorldScene(head.renderer, {
+    radius: params.radius,
+    grid: new CubeGrid(COARSE_RESOLUTION),
+    input: false,
+  });
+  scene.resize(o.width, o.height);
+  scene.globe.setWorld(world);
+  scene.climate.setWorld(world);
+  scene.climate.setValleyFloor(global.finish.display.valleyFloor ?? null, world.maps.height);
+  scene.terrain.budgetMiB = 600; // the app's default (GUI → Tile memory)
+  const riverIndex = new RiverIndex(global.finish.rivers, {
+    height: global.height,
+    radius: params.radius,
+    lakeDepth: global.finish.drainage.lakeDepth,
+    channels: global.finish.channels,
+  });
+  const wonders = sitedWonders(
+    built.graph,
+    params.radius,
+    globalMapSampler(global.height, global.n),
+    wonderWet(global),
+  );
+  const synth = new TileSynthesizer(global.grid, {
+    seed: params.seed,
+    reliefScale: params.reliefScale,
+    radius: params.radius,
+    biome: global.finish.biome,
+    lakeDepth: global.finish.drainage.lakeDepth,
+    height: global.height,
+    forest: global.finish.forest,
+    treeline: global.finish.treeline,
+    lithology: global.finish.lithology,
+    basinCell: global.finish.drainage.basinCell,
+    basinLevel: global.finish.drainage.basinLevel,
+    index: riverIndex,
+    wonders: tileWonders(wonders),
+  });
+  scene.terrain.setWorld({
+    synth,
+    seed: params.seed,
+    radius: params.radius,
+    reliefScale: params.reliefScale,
+    rivers: riverIndex,
+    infra,
+    edits: terrainEditsFor({ radius: params.radius, channels: riverIndex, corridors: [] }),
+    zoneShift: global.finish.zones ? makeZoneShift(global.finish.zones, global.n) : undefined,
+  });
+  scene.setInfrastructure(infra);
+  scene.cities.setWorld({
+    graph: built.graph,
+    radius: params.radius,
+    seed: params.seed,
+    height: global.height,
+    lake: global.finish.drainage.lakeDepth,
+    n: global.n,
+    biomeOf: (i) => built.world.maps.biome[built.graph.settlements.cells[i]!] ?? 0,
+    rivers: riverIndex.segments,
+    recordOf: recordsOf(infra.sites),
+    roads: infra.roadLines,
+    rails: infra.railLines,
+  });
+  scene.terrainReady = true;
+  scene.shadows.setHeights(global.height, global.n);
+  const propWonders = (kind: number) =>
+    wonders.filter((w) => w.kind === kind).map((w) => new Vec3d(...w.dir));
+  if (global.finish.province && global.finish.lithology)
+    scene.props.setMaps({
+      n: global.n,
+      province: global.finish.province,
+      lithology: global.finish.lithology,
+      biome: global.finish.biome,
+      karstWonders: propWonders(2),
+      pillarWonders: propWonders(3),
+    });
+  scene.forest.enabled = scene.structures.enabled = true;
+
+  // The clock and the weather, as the app runs them.
+  const main = new Vec3d(...world.info.mainContinent);
+  const calendar = defaultEpoch(main, params);
+  const climate = buildWeatherClimate(
+    { ...world.maps, resolution: world.info.resolution, reliefScale: world.info.reliefScale },
+    new WeatherGrid(),
+    params.radius,
+  );
+  const config = { seed: params.seed, radius: params.radius, orbit: params, calendar, climate };
+  let model = new WeatherModel(config);
+  let modelTime = 0;
+  const presetView = new WeatherView(new WeatherGrid());
+  scene.weather.setGround(meanGround(new WeatherGrid(), globalMapSampler(global.height, global.n)));
+  const preset = o.weather ?? 'fair';
+  scene.planetOrbit = params;
+  scene.calendar = calendar;
+  const setTime = (t: number) => {
+    scene.gameTime = t;
+    sunDirection(t, params, calendar, scene.sun);
+    scene.terrain.land.seasonPhase.value = seasonPhase(t, params, calendar);
+    scene.clouds.time.value = t;
+    if (t < modelTime) model = new WeatherModel(config);
+    while (model.hour <= Math.floor(t / HOUR)) model.advance();
+    modelTime = t;
+    let view = model.view();
+    if (preset !== 'live') {
+      applyPreset(preset, view, presetView);
+      view = presetView;
+    }
+    scene.weather.setFrames(view);
+    scene.weather.update(view, t);
+    scene.weatherView = view;
+  };
+  return {
+    scene,
+    head,
+    params,
+    built,
+    world,
+    global,
+    calendar,
+    setTime,
+    dispose: () => {
+      scene.dispose();
+      synth.dispose();
+      head.dispose();
+    },
+  };
+}
+
+/** World time two days after the epoch at local hour `hours` at longitude `lon` (rad). */
+export function benchTime(b: BenchScene, lon: number, hours: number): number {
+  return withLocalTime(2 * DAY, lon, hours * HOUR, b.params, b.calendar);
+}

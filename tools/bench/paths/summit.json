@@ -1,0 +1,31 @@
+{
+  "seed": "1983",
+  "generatorVersion": 3,
+  "globalResolution": 512,
+  "name": "summit",
+  "description": "Up the last 500 m to the highest land (9081 m), then a full turn",
+  "keys": [
+    {
+      "t": 0,
+      "lat": -1.0171474642734666,
+      "lon": -2.743476272148093,
+      "height": 30,
+      "pitch": -0.1
+    },
+    {
+      "t": 20,
+      "lat": -1.018147464273467,
+      "lon": -2.7434762721480936,
+      "height": 2,
+      "pitch": -0.02
+    },
+    {
+      "t": 60,
+      "lat": -1.018147464273467,
+      "lon": -2.7434762721480936,
+      "height": 2,
+      "pitch": -0.02,
+      "turn": 6.283185307179586
+    }
+  ]
+}

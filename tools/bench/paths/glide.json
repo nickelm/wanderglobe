@@ -1,0 +1,23 @@
+{
+  "seed": "1983",
+  "generatorVersion": 3,
+  "globalResolution": 512,
+  "name": "glide",
+  "description": "At 300 m and 30 m/s across the seam of faces 0 and 5 at -34.00°, 135.00°",
+  "keys": [
+    {
+      "t": 0,
+      "lat": -0.5934108529749726,
+      "lon": 2.35402329895187,
+      "height": 300,
+      "pitch": -0.25
+    },
+    {
+      "t": 60,
+      "lat": -0.5934108529749726,
+      "lon": 2.358365681432819,
+      "height": 300,
+      "pitch": -0.25
+    }
+  ]
+}

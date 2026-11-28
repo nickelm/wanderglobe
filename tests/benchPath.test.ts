@@ -1,0 +1,51 @@
+import { describe, expect, it } from 'vitest';
+import { latLonToDirection } from '../src/core/coords';
+import { DEG } from '../src/core/units';
+import { bearing, pathDuration, poseAt } from '../tools/bench/path';
+import type { BenchPath } from '../tools/bench/path';
+
+const path: BenchPath = {
+  name: 'test',
+  description: 'east along the equator, then a full turn in place',
+  seed: '1983',
+  generatorVersion: 3,
+  globalResolution: 512,
+  keys: [
+    { t: 0, lat: 0, lon: 0, height: 2, pitch: 0 },
+    { t: 10, lat: 0, lon: 0.01, height: 12, pitch: -0.2 },
+    { t: 20, lat: 0, lon: 0.01, height: 12, pitch: -0.2, turn: 2 * Math.PI },
+  ],
+};
+
+describe('benchmark paths', () => {
+  it('measures bearings clockwise from north', () => {
+    const o = latLonToDirection(0, 0);
+    expect(bearing(o, latLonToDirection(0.01, 0))).toBeCloseTo(0, 6);
+    expect(bearing(o, latLonToDirection(0, 0.01))).toBeCloseTo(Math.PI / 2, 6);
+    expect(bearing(o, latLonToDirection(-0.01, 0))).toBeCloseTo(Math.PI, 6);
+  });
+
+  it('moves along the great circle facing the way, with height and pitch linear', () => {
+    expect(pathDuration(path)).toBe(20);
+    const mid = poseAt(path, 5);
+    expect(mid.dir.distanceTo(latLonToDirection(0, 0.005))).toBeLessThan(1e-9);
+    expect(mid.height).toBeCloseTo(7, 9);
+    expect(mid.pitch).toBeCloseTo(-0.1, 9);
+    expect(mid.heading).toBeCloseTo(Math.PI / 2, 6);
+    // On top of the keyframe the heading still points the way it came.
+    expect(poseAt(path, 10).heading).toBeCloseTo(Math.PI / 2, 3);
+  });
+
+  it('turns a full circle in place when a keyframe asks for it', () => {
+    const quarter = poseAt(path, 12.5);
+    expect(quarter.dir.distanceTo(latLonToDirection(0, 0.01))).toBeLessThan(1e-12);
+    expect(quarter.heading).toBeCloseTo(Math.PI / 2 + Math.PI / 2 - 2 * Math.PI, 6);
+    expect(Math.cos(poseAt(path, 20).heading)).toBeCloseTo(Math.cos(Math.PI / 2), 6);
+  });
+
+  it('clamps time to the path', () => {
+    expect(poseAt(path, -3).dir.distanceTo(latLonToDirection(0, 0))).toBeLessThan(1e-12);
+    expect(poseAt(path, 99).height).toBe(12);
+    expect(Math.abs(poseAt(path, 5).heading - 90 * DEG)).toBeLessThan(1e-6);
+  });
+});
