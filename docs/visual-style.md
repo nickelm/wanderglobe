@@ -31,7 +31,7 @@ Both views draw the same world and share its palette family; nothing else is sha
 - **Color source.** Models use vertex colors. Terrain colors come from the biome maps, quantized to a few shades per biome so adjacent faces read as distinct facets.
 - **Materials.** Mostly rough, non-metallic surfaces (roughness 0.8 to 1.0). Canopies, water and wet surfaces get lower roughness for specular highlights.
 - **Lighting.** One directional sun plus hemispheric sky light, with the sky light's colors taken from the current sky gradient so shadows pick up the sky's tint. Terrain casts shadows through a height-field shadow baked around the camera, with soft edges that widen with distance and reach hundreds of kilometers at low sun; trees, buildings and figures receive them and cast none yet. Shadows are deep and blue, never black: under a low sun, surfaces are exposed up to 1.7× over the sky so the ground stays readable under a bright dusk sky. Sunlit snow sparkles toward a low sun, and rain darkens the ground and leaves a sheen on pavement.
-- **Ambient occlusion.** Baked per vertex into model colors at build time. Screen-space AO is optional and off by default.
+- **Ambient occlusion.** Baked per vertex into model colors at build time. There is no screen-space AO.
 - **Ink outlines on models, no cel shading.** Models (buildings, bridges, props, figures) carry a dark ink outline, `#1A1B1D` and about 1.5 to 2 px wide, around their silhouettes and where their parts meet, drawn by an inflated back-face hull. It is on by default and switchable in the debug panel; terrain, trees and clouds stay unoutlined, and shading keeps its flat facets without cel bands.
 
 ## Terrain
@@ -81,11 +81,11 @@ The kit is built from model specs of class `tree`: fir, pine, oak, broadleaf, bi
 ### Proportions and Variation
 
 - **Sturdy proportions.** Canopy width at least half the tree's height; trunk width at least a tenth. No thin branches.
-- **Variation per instance.** Random scale (0.8 to 1.3), yaw, a small tilt (under 4°), and a hue and value shift within the biome's canopy shades. Shift value more than hue: dark and light greens side by side read better than green and yellow.
+- **Variation per instance.** Random scale (0.8 to 1.25 in open land), yaw, and a hue and value shift within the biome's canopy shades. Shift value more than hue: dark and light greens side by side read better than green and yellow. Trees stand on the local vertical, without tilt.
 - **Placement.** Trees grow in clusters with clear forest edges. Forest boundaries follow the density map with a sharp threshold, and a thin band of scattered trees and shrubs softens the edge. Inside a forest, crowns stand on a jittered 8 m lattice, about the width of a crown, so the canopy closes, and each tree's top stands at its stand's canopy height.
 - **Stands.** A forest is a mosaic of stands 100–400 m across, each with a composition, a height and a shade, so stand boundaries are steps in the canopy skyline and patches from above. Conifers take cold and north-facing slopes and the ground toward the tree line, broadleaf warm valleys, birch edges, clearings and riverbanks. Below an annual mean of about 6 °C forests are all conifer, and in the cold all pointed firs; pines join conifer stands as it warms. A forest's edge trees stand lower and grow to the stand's height a little inside, and the fringe in front of a forest takes after its stands.
 - **Seasons.** Deciduous crowns turn yellow, orange or red as the surface temperature falls through about 12–7 °C (birch yellow, oak orange to red, broadleaf any), brown through 5–1 °C, and below about 0 °C each tree, at its own threshold, takes a bare branching model; the canopy shell over leafless stands is the gray-brown of bare twigs with the ground's snow showing through. Conifers and tropical forest keep their leaves. Grass and the forest floor brown from 12 °C on; snow covers the sloped faces of conifers' tiers, so a snowy conifer reads white.
-- **Lines and singles.** Hedgerows on field boundaries, rows of poplars or birches along some roads, woods along rivers and streams, and a lone large tree every few square kilometers of open land: what a traveller navigates by. Hedgerows follow a region's climate, not its biome: temperate maritime climates on rolling farmland are hedged like bocage, continental plains keep a few shelterbelts on their field edges, and a regional term over a few hundred kilometers lets regions of similar climate differ. A hedge is a line of shrubs about 3 m tall with a tree every ten meters or so, on the boundary of the fields the terrain paints. Rows of trees stand just outside a road's clearing on one side or both, on a fifth to a third of the roads: poplars in temperate land, birches in the cold, broadleaf in warm country, none in arid land. Woods along rivers and streams in open land stand in up to four rows on each bank, the nearest nearly closed and the outer ones thinning. About one in three cells of open land about 770 m across holds a landmark tree, 1.6–2 times the usual size (an oak; a fir in the cold, broadleaf in the tropics, an acacia in savanna, a dead tree in arid land), the same in every visit.
+- **Lines and singles.** Hedgerows on field boundaries, rows of poplars or birches along some roads, woods along rivers and streams, and a lone large tree every few square kilometers of open land: what a traveller navigates by. Hedgerows follow a region's climate, not its biome: temperate maritime climates on rolling farmland are hedged like bocage, continental plains keep a few shelterbelts on their field edges, and a regional term over a few hundred kilometers lets regions of similar climate differ. A hedge is a line of shrubs about 3 m tall with a tree every 35 to 40 m, on the boundary of the fields the terrain paints. Rows of trees stand just outside a road's clearing on one side or both, on 8, 20 and 30% of the roads from the largest class to the smallest: poplars in temperate land, birches in the cold, broadleaf in warm country, none in arid land. Woods along rivers and streams in open land stand in up to four rows on each bank, the nearest nearly closed and the outer ones thinning. About one in three cells of open land about 770 m across holds a landmark tree, 1.6–2 times the usual size (an oak; a fir in the cold, broadleaf in the tropics, an acacia in savanna, a dead tree in arid land), the same in every visit.
 - **Shades.** Near trees keep the canopy shades of the palette; contrast comes from stands and species rather than brighter greens.
 
 ### Level of Detail
@@ -102,7 +102,7 @@ Beyond 350 m every tree takes its far model, one cone or one lumpy blob on a tru
 
 - **Understory.** Near the camera the shell sinks to about 60% of H and fills the gaps between instanced crowns, so no ground shows through a closed stand; toward the near band's edge it rises to H as the near trees shrink into it.
 - **Edges.** The shell rises from the ground a mesh cell inside the forest's edge to its height a cell further in, behind and below the edge trees' crowns. Lanes open through it along roads and over towns.
-- **Ranges scale with the machine** (quality tiers below); the shell does not, so a slower machine sees fewer individual trees but keeps every tree line.
+- **Ranges are to scale with the machine** (quality tiers below, not yet built); the shell will not, so a slower machine sees fewer individual trees but keeps every tree line.
 - **Shadows.** Trees cast none for now; baked occlusion in the crowns and the dark understory carry the depth cue.
 
 Beyond the shell's range, forests are dark canopy masses in the terrain shading with a sharp edge on the forest density contour. The map draws no individual trees at all (Part II).
@@ -134,12 +134,12 @@ A zone is a named region 16–63 km across with a coherent look. Its recipe shif
 | Model | Triangles |
 |---|---|
 | Person (the walker and any figure of its class) | 60–150 |
-| Craft (a cart, a boat, a vehicle a game may add) | 80–400 |
+| Craft (a cart, a boat, a vehicle a game may add) | 150–800 |
 | Building | 12–200 |
-| Tree | 20–80, far models 18–28 |
+| Tree | 12–80, far models 18–28 |
 | Ground cover (tufts, reeds, bushes, boulders, slabs, pebbles) | 8–40 |
 | Bridge, viaduct | About 300 (short beam) to 1,500 (long truss or viaduct) |
-| Tunnel portal | 100–200 |
+| Tunnel portal (budget only; no model) | 100–200 |
 | Landform prop: karst tower, sandstone pillar, inselberg | 30–200, far versions near 30 |
 | Landform prop: sea stack or arch, hoodoo cluster, natural arch, basalt column cluster (planned) | 30–200 |
 
@@ -151,7 +151,7 @@ Figures are toy-like: a blocky torso, a round head with a simple face or none, s
 
 - **Kits.** Houses (gabled, with oversized eaves and chimneys), larger houses, blocks, tower blocks, halls, stacks and tanks for industry. Plain boxes and arched shells in pale concrete and muted paint, with large openings that create deep shadow.
 - **Night.** Windows, streetlights, floodlights and beacons as emissive points.
-- **Bridge kit.** Abutments, wall and column piers, beam deck segments, truss panels, arch ribs, viaduct arches, suspension towers and tunnel portals, built from model specs and assembled per bridge record by type, span and deck elevation. Each structure is unique in length, height and grade, so its parts are merged into one mesh per structure rather than instanced, drawn within about 12 km of the camera. Pale concrete and steel trusses in a muted gray, with a dark deck underside so a bridge reads from above and in silhouette from below. Culverts under streams narrower than about 5 m have no model.
+- **Bridge kit.** Abutments, wall and column piers, beam deck segments, truss panels, braces and parapets, built from model specs and assembled per bridge record as a beam, truss or viaduct by span and deck elevation; a suspension bridge draws as a truss, and there are no arch ribs or tunnel portals. Each structure is unique in length, height and grade, so its parts are merged into one mesh per structure rather than instanced, drawn within about 12 km of the camera. Pale concrete and steel trusses in a muted gray, with a dark deck underside so a bridge reads from above and in silhouette from below. Culverts under streams narrower than about 5 m have no model.
 
 ### Landform Props
 
@@ -240,11 +240,11 @@ Smoke, fire and explosions. One effects system draws every source, from a campfi
 - **Color grading.** A grade per time-of-day band (dawn, day, golden hour, dusk, night: gain tint, saturation, gamma and lift), blended as the sun moves.
 - **Bloom.** Thresholded so only the sun, emissive lights, fire, lightning bolts and bright sky glints bloom. The threshold follows the time of day, low at night and high by day.
 - **Film grain.** Faint, constant in strength and cheap, with a dither of half a code value so sky gradients never band. It fades out toward black, so night skies and unlit ground stay clean.
-- **Pixelation (optional).** Render at 50 to 75% internal resolution and upscale with nearest-neighbor sampling. This gives stair-stepped edges and doubles as a performance setting for weaker devices. Default to 75% on desktop and offer a toggle.
+- **Render scale.** The canvas renders at an adaptive scale (`auto`, the default) between 35 and 100% that follows the frame time toward a 30 fps target, or at a fixed 100, 75, 50 or 35%; the browser's default filtering upscales it, with no nearest-neighbor pixelation.
 
 ## User Interface
 
-- **Typeface.** A clean monospaced or pixel-style face under an open license (Share Tech Mono or JetBrains Mono for body text, a pixel face for headings).
+- **Typeface.** The system's monospaced face (`ui-monospace`) for the shell and debug panels; the map's labels use EB Garamond and Fira Sans. The game's face waits on D-049.
 - **Panels.** Dark translucent backgrounds (`#000000` at 55 to 70% opacity), white text, amber (`#FFB347`) for highlights and selected items. Square corners, no drop shadows. The start screen, the build screen and the debug panel follow this.
 - **Cards.** A short label line (place name, coordinates) in the lower right and an action hint at the bottom center where a view needs one.
 
@@ -252,12 +252,12 @@ Smoke, fire and explosions. One effects system draws every source, from a campfi
 
 Targets for a mid-range laptop in a desktop browser at 1080p:
 
-- 60 fps at the default 75% internal resolution.
+- 60 fps at 75% render scale or more.
 - Under 500 draw calls per frame, through instancing and merged cluster meshes.
 - Under 2 million triangles per frame in the densest view (low over forest near a town).
-- Trees: near and edge radii by quality tier, to be stepped by the quality governor after the atmospheric effects: tablet 400 m and 1 km, laptop 600 m and 1.2 km (the defaults), desktop 1 km and 2 km. Over dense forest at the laptop tier, trees take about 0.46 M triangles in about 100 draws, and terrain with canopy shell about 0.55 M. At least 30 fps on a laptop over forest at treetop height, and on a tablet at its tier.
+- Trees: near and edge radii by quality tier, to be stepped by the quality governor after the atmospheric effects: tablet 400 m and 1 km, laptop 600 m and 1.2 km (the code's defaults; the tiers are not built), desktop 1 km and 2 km. Over dense forest at the laptop tier, trees take about 0.46 M triangles in about 100 draws, and terrain with canopy shell about 0.55 M. At least 30 fps on a laptop over forest at treetop height, and on a tablet at its tier.
 - Settlements: in the standard city views (a large city from 5 km and 1 km, a town from 300 m) at most 40 draw calls and 0.3 M triangles for buildings, and at most 1.5 ms of frame time over the same view without them.
-- Landform props: within about 6 km of the camera, instanced by kind, with two levels of detail; together at most 0.3 M triangles and 40 draw calls in the densest karst view.
+- Landform props: full models within 2.5 km of the camera and far models to 8 km, none from above 9 km, instanced by kind; together at most 0.3 M triangles and 40 draw calls in the densest karst view.
 - The terrain benchmark (P-017, WP-1.11) measures these budgets on four camera paths: headless with `tools/terrainBench.preview.ts`, in the browser with `npm run bench` or `?bench=all`. P-017's appendix holds the headless baseline, the image checks and the G14 run in full.
 
 The G14 baseline (AMD RDNA 3, Chrome 153, 1280 × 704 at 100 %, quality pinned, 2026-11-28; P-017's appendix):

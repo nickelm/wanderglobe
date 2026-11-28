@@ -145,7 +145,7 @@ Lint enforces the ones marked ⚙ (`eslint.config.js`).
 
 ## Level of Detail
 
-Level of detail applies in space and time: the renderer refines terrain where the camera looks (tiles by screen-space error, trees within about a kilometer, buildings within 15 km, the canopy shell to 12 km, props within 6 km, settlements by detail level), and the game refines its units the same way around its camera. Tiles are a pure function of direction, synthesized on the GPU on demand from the global grid; nothing is stored but the global maps and the alignments.
+Level of detail applies in space and time: the renderer refines terrain where the camera looks (tiles by screen-space error, trees within about a kilometer, buildings within 12 km, the canopy shell to 12 km, props within 8 km, settlements by detail level), and the game refines its units the same way around its camera. Tiles are a pure function of direction, synthesized on the GPU on demand from the global grid; nothing is stored but the global maps and the alignments.
 
 ## Development Process
 
