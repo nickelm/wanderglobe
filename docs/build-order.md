@@ -114,7 +114,7 @@ Decision D-082 (P-017): the terrain benchmark is built inside phase 1 as a measu
 Split on 2026-11-28 into three parts, each signed off on its own:
 
 - **WP-1.11a Paths and the headless runner** (signed off 2026-11-28). The four paths as JSON keyframes in `tools/bench/paths/`, laid out by `tools/bench.paths.preview.ts`; their interpolation (`tools/bench/path.ts`); the world view with the app's defaults (`tools/benchScene.ts`); the runner `tools/terrainBench.preview.ts`: a simulated clock, a settle at the first pose, CPU time by section, the GPU wait, draws, triangles, tile streaming and memory per frame, a summary and a table. _Done when:_ the four paths run headless and a lavapipe baseline (counts only) is in P-017's appendix.
-- **WP-1.11b Image checks.** Coplanarity (z-fighting), cracks (a magenta clear color showing through the terrain) and popping (frame-to-frame change where the camera barely moves) on the paths' frames. _Done when:_ the three checks run headless on the paths and report per path.
+- **WP-1.11b Image checks** (handed over 2026-11-28). Coplanarity (z-fighting), cracks (a magenta clear color showing through the terrain) and popping (frame-to-frame change where the camera barely moves) on the paths' frames. _Done when:_ the three checks run headless on the paths and report per path.
 - **WP-1.11c Browser runner and the G14 baseline.** The same paths in Chromium (`tools/browser/`), with frame times from `requestAnimationFrame`, GPU timestamp queries where the adapter has them, and the adapter's name. _Done when:_ Niklas has run it on the G14 and the table is in P-017 and in the performance section of `docs/visual-style.md`.
 
 ### WP-1.10 Phase exit

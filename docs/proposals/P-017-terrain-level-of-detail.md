@@ -320,3 +320,31 @@ What the counts say about the current renderer:
 - **The finest level drawn is 9 everywhere** (about 6 m spacing at R = 500 km); levels 10 to 12 come with P-017's package 5.
 
 The result files, with every frame, are `tools/out/bench-<path>-2026-11-28-lavapipe.json` on the machine that ran them; they are not kept in the repository. The G14's run (WP-1.11c) adds frame times and GPU time by pass.
+
+### Image checks (lavapipe, 2026-11-28)
+
+WP-1.11b adds three checks to the runner (`CHECKS=1`, `tools/bench/imageChecks.ts`). Each draws only the terrain into an image of its own, on a layer of its own with a magenta clear color and no sky, and reads color and depth back:
+
+- **Coplanarity** draws the tiles, then the canopy shells, and counts the pixels where both are drawn and their depths agree to 10⁻⁶ of the depth: where the shell lies on the ground, the two surfaces fight.
+- **Cracks** casts each pixel's ray against a sphere at the lowest ground of the drawn tiles; a pixel whose ray must hit the ground between the near and far planes and that no tile covers is a crack.
+- **Pops** draws the previous frame's tile selection and the current one from the same pose and counts the pixels whose color changes by more than 16 of 255: what the eye sees change between two frames from the selection alone, with camera motion taken out.
+
+The first checked frame of each path also runs two controls, which the checks must fail: the tiles drawn against themselves must come out coplanar everywhere, and hiding the tile nearest the eye must open a crack.
+
+Same commits, size, weather and step as the baseline; the checks run on every fourth frame (once per second of path), so a pop compares two selections 0.25 s apart. The failure images (`bench-<path>-2026-11-28-checks-<check>.png`, gray tiles, magenta holes, red coplanar pixels, yellow pops) show each check's worst frame.
+
+| Path   | Checked frames | Coplanar: frames / max px | Shell over ground, max px | Cracks: frames / max px | Must hit ground, max px | Pops: frames / max px / p95 | Control: self-coplanar | Control: nearest tile hidden |
+| ------ | -------------: | ------------------------: | ------------------------: | ----------------------: | ----------------------: | --------------------------: | ---------------------: | ---------------------------: |
+| walk   |            111 |                     0 / 0 |                   576,403 |                   0 / 0 |                 543,566 |        84 / 66,476 / 18,134 |  574,420 of 574,420 px |                   169,376 px |
+| summit |             61 |                     0 / 0 |                     4,894 |                   4 / 2 |                 320,438 |                 1 / 165 / 0 |  559,337 of 559,337 px |                         0 px |
+| gorge  |             61 |                56 / 2,702 |                   369,868 |                   0 / 0 |                 658,456 |                   2 / 1 / 0 |  595,627 of 595,627 px |                         0 px |
+| glide  |             61 |                     0 / 0 |                        52 |                   0 / 0 |                 656,490 |              18 / 274 / 178 |  705,895 of 705,895 px |                   110,000 px |
+
+What the checks say:
+
+- **The gorge reproduces case 1 of the diagnosis at the default canopy range.** On 56 of 61 frames up to 2,702 pixels along the far edge of the plain below the rim are coplanar: the shell's fade band (9 to 12 km) lies in view there and flattens onto the ground. On the walk the shell covers up to 576,403 pixels without a coplanar one, because from 2 m the horizon is about 1.4 km away and the fade band never shows. Shortening the canopy range to 600 m with a 300 m fade (`CANOPY_RANGE=600 CANOPY_FADE=300`) brings the same fight onto the walk (93 and 203 pixels on its first two checked frames), so the check finds it wherever the band is in view.
+- **No path shows a crack** beyond 2 pixels on 4 of the summit's frames; the failure image shows none to the eye, and at that size it may as well be the ray test and the rasterizer disagreeing on one silhouette pixel as a hole. The check is sound where it matters: hiding a tile opens 110,000 to 169,376 crack pixels on the walk and the glide.
+- **The walk pops, the rest barely.** At walking pace the selection changes on 84 of 111 checked frames, by up to 66,476 pixels (5% of the image) and 18,134 at the 95th percentile; the failure image shows a whole near tile changing at once along its edges, as when today's renderer swaps a tile for its children in one frame; whether the morph should have hidden it is for packages 2 and 3 to find out. The glide's pops, at most 274 pixels, are distant tiles; the summit's one pop (165 pixels) comes from its turn. P-017's target, no change larger than the morph makes in one frame, needs the morph measured first; until then these counts are the baseline packages 2 and 3 must lower.
+- **The crack control fails to fail on the summit and the gorge**: hiding the nearest tile opens no crack there, probably because from those poses the nearest tile lies below the view (not verified). The control proves the check on two paths of four; a stronger control would hide the nearest tile in view.
+
+Counts depend on the step: a 10 s step in a trial run showed walk pops up to 437,836 pixels, so pops are only comparable at the same step.
