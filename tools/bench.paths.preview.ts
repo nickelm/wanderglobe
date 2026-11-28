@@ -13,7 +13,8 @@
  *   global cell, from 30 m above the ground to 2 m, then a full turn in 40 s, looking at the
  *   horizon.
  * - gorge: 30 s at 2 m along the rim where the level-6 ground falls furthest within 300 m in
- *   the country of the canyon spot (tools/landscapeSpots.ts), then 30 s out over the drop,
+ *   the country of the canyon spot (tools/landscapeSpots.ts), looking across the drop; a rim
+ *   is level for 150 m to either side with no rise behind it. Then 30 s out over the drop,
  *   following the ground down at 30 m above it.
  * - glide: a griffin at 300 m above the ground and 30 m/s for 60 s across a seam of the cube's
  *   faces, over land as close to the main continent as a seam passes.
@@ -234,11 +235,16 @@ it('lays out the benchmark paths', async () => {
     for (let h = 0; h < 16; h++) {
       const a = (h * Math.PI) / 8;
       const drop = hq - gorgeGround.height(sampler.offset(q, a, 300));
-      if (drop > fall) {
-        fall = drop;
-        rim = q;
-        across = a;
-      }
+      if (drop <= fall) continue;
+      // A rim, not a mountainside: the ground behind it does not rise, and it runs level
+      // for 150 m to either side.
+      if (gorgeGround.height(sampler.offset(q, a + Math.PI, 150)) - hq > 30) continue;
+      const side = (sign: number) =>
+        Math.abs(gorgeGround.height(sampler.offset(q, a + (sign * Math.PI) / 2, 150)) - hq);
+      if (side(1) > 40 || side(-1) > 40) continue;
+      fall = drop;
+      rim = q;
+      across = a;
     }
   }
   const along = across + Math.PI / 2;
@@ -248,10 +254,10 @@ it('lays out the benchmark paths', async () => {
   write({
     ...base,
     name: 'gorge',
-    description: `Along a rim of the ${canyon.kind} spot's country (${canyon.note}), where the ground falls ${fall.toFixed(0)} m in 300 m, then out over the drop and down`,
+    description: `Along a rim of the ${canyon.kind} spot's country (${canyon.note}), where the ground falls ${fall.toFixed(0)} m in 300 m, looking across, then out over the drop and down`,
     keys: [
-      key(0, rimStart, 2, -0.15, { heading: along }),
-      key(30, rimEnd, 2, -0.15, { heading: along }),
+      key(0, rimStart, 2, -0.2, { heading: across }),
+      key(30, rimEnd, 2, -0.2, { heading: across }),
       key(32, rimEnd, 2, -0.3, { heading: across }),
       key(60, over, 30, -0.3, { heading: across }),
     ],
