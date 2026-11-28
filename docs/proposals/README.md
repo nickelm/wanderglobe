@@ -47,3 +47,4 @@ Ids are `P-nnn` and never reused. File names are `P-nnn-slug.md`.
 | P-016 | [Small-scale structure: routes, settlements and dioramas](P-016-routes-paths-and-dioramas.md)   | in build order | 2–6   | Niklas          |
 | P-017 | [Terrain level of detail](P-017-terrain-level-of-detail.md)                                     | in build order | 1–2   | Niklas          |
 | P-018 | [Sky, light and time](P-018-sky-light-and-time.md)                                              | in build order | 1–2   | Niklas          |
+| P-019 | [Controls in the style of the reference games](P-019-controls.md)                               | prioritized    | 2     | Niklas, D-050   |
