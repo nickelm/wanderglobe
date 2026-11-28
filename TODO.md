@@ -13,10 +13,10 @@ The live list. Detail lives in `docs/build-order.md` (packages) and `docs/decisi
 | WP-1.5  | Generation timing baseline        | done           | Laptop: 139.5 s cold, alignment 73%; D-048, D-085 (pool stays at 8); signed off 2026-11-27.                           |
 | WP-1.6a | Planet size: the scale            | done           | D-042, D-086 to D-088: radius 500 km, relief pinned, grids 128/512, belts follow the planet; signed off 2026-11-28.   |
 | WP-1.6b | Planet size: continents, oceans   | done           | Naming bands, straits, climate reaches, weather systems and the map's bands follow the planet; signed off 2026-11-28. |
-| WP-1.12 | Time controls                     | in review      | `[` `]` hours, Shift days, Ctrl months; `,` `.` clock rate; sliders follow a drag; clock in the help line.            |
-| WP-1.7  | Modern-era content inventory      | decided        | D-043: no modern-era content; every row removed or recast in phase 2 (inventory in the build order).                  |
+| WP-1.12 | Time controls                     | done           | `[` `]` hours, Shift days, Ctrl months; `,` `.` clock rate; sliders follow a drag; signed off 2026-11-28.             |
+| WP-1.7  | Modern-era content inventory      | done           | D-043: every row carried by phase 2's packages (WP-2.1, 2.2, 2.4 and the recast package); closed 2026-11-28.          |
 | WP-1.8  | Zone vocabulary                   | done           | D-044: the world's zones are the game's zones; no renaming; into the graph in phase 4.                                |
-| WP-1.9  | Extraction gaps                   | open           | See _Known gaps_.                                                                                                     |
+| WP-1.9  | Extraction gaps                   | in progress    | `mapSoak` relief cache, `effectsScene` timeout, a browser smoke test; see _Known gaps_.                               |
 | WP-1.10 | Phase exit                        | open           | `npm run check` green, CI green on `main`, documents in step, sign-off recorded.                                      |
 | WP-1.11 | Terrain benchmark                 | decided, to do | D-082, P-017: four camera paths, frame and memory statistics, coplanarity, crack and pop checks; a baseline.          |
 

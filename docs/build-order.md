@@ -64,7 +64,7 @@ What is sized in meters for continents and oceans, and should now shrink with th
 
 Built 2026-11-28: `PLANET_SCALE` and its square for the naming bands, the water bodies' thresholds, straits, archipelago links and the ocean graph; the world's radius for the climate's reaches, the Mediterranean and fog reaches and the weather systems' radii; the map's ceiling and bands, the cameras' ceilings and the exposure's orbit band follow the planet, the map's floor stays. On seeds 1983, 7, 3, 42 and 11 each world names one continent at a quarter of its former area and the same oceans and seas as before; biome and province shares match the 1,000 km planet within one or two points, with patches half as large (more variety within a day's walk). Wonders, hotspots and weather systems stay per planet; the map's 4× relief shows teeth on the globe's limb at the continent zoom, left as it is. Signed off 2026-11-28.
 
-### WP-1.7 Modern-era content inventory — decided
+### WP-1.7 Modern-era content inventory — done
 
 Decision D-043: no modern-era content. Every row of the inventory below is removed or recast to a pre-industrial equivalent in phase 2, as one visual package with renders to judge; nothing modern is extended meanwhile. The inventory, with the files each row touches:
 
@@ -89,19 +89,19 @@ Decision D-044: the world's zones (`src/world/zones.ts`: named from their geogra
 
 **Done when:** the documents use "zone" in the one sense (this pass).
 
-### WP-1.9 Extraction gaps
+### WP-1.9 Extraction gaps — in progress
 
 The gaps carried from `docs/archive/extraction-notes.md` that touch the foundation: the relief tile cache budget that fails `tests/gpu/mapSoak.test.ts` on a GPU machine; a browser smoke test built from `tools/browser/launch.mjs` and `page.mjs` that generates a world, picks a spot and walks; the 30 s timeout of `tests/gpu/effectsScene.test.ts` under load.
 
 **Done when:** the full suite passes on the development machine, or each remaining failure is a documented, deliberate exception.
 
-### WP-1.12 Time controls — in review
+### WP-1.12 Time controls — done
 
 Decision D-089 (P-018, option 1). The debug panel's local hour and day of year are rewritten by the frame loop while they are dragged and apply only on release: stop the loop from overwriting a slider that is held, and apply it as it moves. Keys in the world view: `[` and `]` an hour back and forth, with Shift a day, with Ctrl a month; `,` and `.` slow and speed the clock through its rates. The help line names the keys and shows the local time and date. URL parameters keep working.
 
 **Done when:** in the browser, the hour and the day follow a drag at any clock rate, the keys step time as described, and a test covers the stepping of world time by hours, days and months.
 
-Built 2026-11-28: `stepTime` and `monthDays` in `src/core/calendar.ts` (a month is 30 days, the local hour kept), with tests; the Time folder's sliders apply as they move and the frame loop leaves a held slider alone; the keys work in every mode, with a toast on the map; the help line shows the local date, time and rate. Checked in Chromium on lavapipe: each key, and the hour slider held and dragged at 256×.
+Built 2026-11-28: `stepTime` and `monthDays` in `src/core/calendar.ts` (a month is 30 days, the local hour kept), with tests; the Time folder's sliders apply as they move and the frame loop leaves a held slider alone; the keys work in every mode, with a toast on the map; the help line shows the local date, time and rate. Checked in Chromium on lavapipe: each key, and the hour slider held and dragged at 256×. Signed off 2026-11-28.
 
 ### WP-1.11 Terrain benchmark — decided, to build
 
