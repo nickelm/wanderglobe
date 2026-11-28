@@ -11,7 +11,10 @@
  * (1280×704; W a multiple of 64), WEATHER (fair), HOUR (local hour at the path's start, 11),
  * WARMUP (most frames to settle before the path, 900), OUT (tools/out), TAG (added to the
  * file names), SHOTS (n: also saves n frames spread over each path, the first and the last
- * among them, as bench-<path>-<date>-<t>s.png, read back after the frame's measurement).
+ * among them, as bench-<path>-<date>-<t>s.png, read back after the frame's measurement),
+ * CHECKS (1: the image checks of tools/bench/imageChecks.ts, coplanarity, cracks and pops, on
+ * every CHECK_EVERY-th frame (1), outside the measured time; each check's worst frame is saved
+ * as bench-<path>-<date>-<check>.png).
  *
  * The clock is simulated: each frame advances the camera by STEP whatever the frame took, so
  * a run flies the same poses on every machine. Tile synthesis runs at the machine's own pace,
@@ -30,6 +33,8 @@ import { testGpu } from '../tests/gpu/device';
 import type { BenchPath } from './bench/path';
 import { pathDuration, poseAt } from './bench/path';
 import { benchScene, benchTime } from './benchScene';
+import type { CheckFrame } from './bench/imageChecks';
+import { ImageChecks } from './bench/imageChecks';
 import { encodePng } from './png';
 import type { BenchScene } from './benchScene';
 
@@ -63,6 +68,8 @@ interface BenchFrame {
   gpuBytes: number;
   /** Node's heap (bytes). */
   heapBytes: number;
+  /** The image checks, on the frames they ran on. */
+  checks?: CheckFrame;
 }
 
 const SECTIONS: [string, (s: BenchScene['scene']) => object, string][] = [
@@ -138,6 +145,40 @@ function summarize(frames: BenchFrame[]) {
     treesMax: Math.max(0, ...frames.map((f) => f.trees)),
     gpuBytesMax: Math.max(0, ...frames.map((f) => f.gpuBytes)),
     heapBytesMax: Math.max(0, ...frames.map((f) => f.heapBytes)),
+    checks: summarizeChecks(frames.flatMap((f) => (f.checks ? [f.checks] : []))),
+  };
+}
+
+function summarizeChecks(c: CheckFrame[]) {
+  if (!c.length) return null;
+  const max = (k: keyof CheckFrame) => Math.max(0, ...c.map((f) => f[k]));
+  const count = (k: keyof CheckFrame) => c.filter((f) => f[k] > 0).length;
+  return {
+    frames: c.length,
+    coplanar: {
+      framesFailing: count('coplanar'),
+      max: max('coplanar'),
+      mean: round(mean(c.map((f) => f.coplanar))),
+      overlapMax: max('overlap'),
+    },
+    cracks: {
+      framesFailing: count('cracks'),
+      max: max('cracks'),
+      mean: round(mean(c.map((f) => f.cracks))),
+      mustHitMax: max('mustHit'),
+    },
+    pops: {
+      framesFailing: count('popped'),
+      max: max('popped'),
+      p95: round(
+        quantile(
+          c.map((f) => f.popped),
+          0.95,
+        ),
+      ),
+      mean: round(mean(c.map((f) => f.popped))),
+      largestChange: max('popMax'),
+    },
   };
 }
 
@@ -207,7 +248,15 @@ it(
         b.setTime(t0 + t);
       };
       const yieldToTasks = () => new Promise<void>((r) => setImmediate(r));
-      const frame = async (t: number) => {
+      const checks = env.CHECKS === '1' ? new ImageChecks(b.head.renderer, width, height) : null;
+      const checkEvery = Math.max(1, Number(env.CHECK_EVERY ?? 1));
+      const frame = async (t: number, check = false) => {
+        if (check && checks) {
+          // The previous frame's tiles for this frame's camera (the pop check's first picture).
+          place(t);
+          await checks.before(s, s.observer.eye);
+          await gpu.finish();
+        }
         for (const k of Object.keys(acc)) acc[k] = 0;
         b.head.renderer.info.reset();
         const generated = s.terrain.stats.generated;
@@ -217,17 +266,21 @@ it(
         const c1 = performance.now();
         await gpu.finish();
         const c2 = performance.now();
-        // Tile and plan results resolve in tasks of their own: let them land between frames.
-        await yieldToTasks();
         const ts = s.terrain.stats;
         const r = b.head.renderer.info.render;
+        const calls = r.drawCalls;
+        const triangles = r.triangles;
+        const checked =
+          check && checks ? await checks.after(s, s.observer.eye, b.params.radius) : undefined;
+        // Tile and plan results resolve in tasks of their own: let them land between frames.
+        await yieldToTasks();
         return {
           t: round(t, 3),
           cpu: round(c1 - c0, 3),
           gpuWait: round(c2 - c1, 3),
           sections: Object.fromEntries(Object.entries(acc).map(([k, v]) => [k, round(v, 3)])),
-          calls: r.drawCalls,
-          triangles: r.triangles,
+          calls,
+          triangles,
           terrain: {
             drawn: ts.drawn,
             visited: ts.visited,
@@ -243,6 +296,7 @@ it(
           cityPending: s.cities.stats.pending,
           gpuBytes: b.head.renderer.info.memory.total ?? 0,
           heapBytes: process.memoryUsage().heapUsed,
+          checks: checked,
         } satisfies BenchFrame;
       };
 
@@ -276,8 +330,23 @@ it(
           shots > 1 ? Math.round((k * (count - 1)) / (shots - 1)) : 0,
         ),
       );
+      const worst = { coplanar: 0, cracks: 0, popped: 0 };
+      const tagged = `${date}${env.TAG ? `-${env.TAG}` : ''}`;
       for (let i = 0; i < count; i++) {
-        frames.push(await frame(i * step));
+        const f = await frame(i * step, i % checkEvery === 0);
+        frames.push(f);
+        if (f.checks && checks) {
+          for (const k of ['coplanar', 'cracks', 'popped'] as const) {
+            if (f.checks[k] <= worst[k]) continue;
+            worst[k] = f.checks[k];
+            const img = checks.failureImage();
+            if (img)
+              writeFileSync(
+                join(out, `bench-${name}-${tagged}-${k}.png`),
+                encodePng(width, height, img),
+              );
+          }
+        }
         if (shotAt.has(i)) {
           const png = encodePng(width, height, await b.head.readRgb());
           const at = (i * step).toFixed(1).padStart(5, '0');
@@ -323,6 +392,8 @@ it(
         .map(([k, v]) => `${k} ${v.mean}/${v.p95}`)
         .join(', ');
       console.log(`${name}: ${file}\n${name}: sections, mean/p95 ms: ${top}`);
+      if (sm.checks) console.log(`${name}: checks ${JSON.stringify(sm.checks)}`);
+      checks?.dispose();
       b.dispose();
     }
     console.log(
