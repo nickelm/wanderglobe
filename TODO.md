@@ -37,10 +37,10 @@ Decided on 2026-11-26: D-042 planet size, D-043 no modern-era content, D-044 zon
 Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 
 - [ ] On lavapipe, cancelling a build after the coarse world is on the map loses the WebGPU device (five "Instance dropped in popErrorScope" page errors; a later Load then fails). Cancelling before it no longer does (WP-1.4). Not seen on a GPU: to check on the G14 (debug panel → Cancel generation once the planet shows, then Generate).
-- [ ] `tests/gpu/mapSoak.test.ts`, a leak check for long map sessions, fails on a machine with a GPU: panned at the floor for 16 cycles, the map's relief tiles peak at 274 live geometries in the second half against 234 in the first, so the cache does not settle. The same numbers come out on lavapipe in a cloud session (2026-11-27; the counts climb 32 … 234 in the first eight cycles and 252 … 274 in the last eight): deterministic, not tied to a GPU. A cache-budget issue that predates the extraction; CI has no GPU and skips it.
-- [ ] `tests/gpu/effectsScene.test.ts` times out at 30 s under a full run on a loaded machine and passes alone.
+- [x] `tests/gpu/mapSoak.test.ts`: the test, not a leak. Sixteen cycles never filled the map's 120 MiB mesh cache (319 meshes), so the count rose toward it; the test now sets a budget it fills and checks the steady state and the cap (WP-1.9, 2026-11-28).
+- [x] `tests/gpu/effectsScene.test.ts`: 3 s alone; given 120 s for a full run on a loaded machine (WP-1.9).
 - [ ] Zone recipes store haze, grading, warmth, clouds and particles, but only the palette shift is applied (the set dresser's levers, D-060).
-- [ ] No browser smoke test drives the shell; `tools/browser/launch.mjs` and `page.mjs` are the pieces it would be built from.
+- [x] A browser smoke test drives the shell: `tools/browser.smoke.mjs` (WP-1.9).
 - [ ] The atmosphere above 20 km was never tuned; the free camera renders from orbit anyway.
 - [ ] The "city" target `tools/render.preview.ts` picks on seed 1983 stands on a steep valley side; another seed or `TARGET=town` shows planned streets.
 - [ ] Some terrain facets z-fight (Niklas, 2026-11-27). Likely the canopy shell lying flat on the ground in its 9–12 km fade band; diagnosis in P-017, fix in its first phase-2 package.

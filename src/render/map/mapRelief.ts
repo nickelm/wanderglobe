@@ -137,7 +137,7 @@ const MESH_BUDGET_MIB = 120;
 
 const DATA_BYTES = TILE_STRIDE * TILE_STRIDE * 8;
 /** position, up, parentBase, parentDisp, slope, color (vec3) + surface (vec4), float32. */
-const MESH_BYTES = TILE_VERTEX_COUNT * (6 * 3 + 4) * 4;
+export const MAP_MESH_BYTES = TILE_VERTEX_COUNT * (6 * 3 + 4) * 4;
 /** Part II farmland fill and field-grid line colors. */
 const FARM_FILL = hexToLinear(0xc9b57a);
 const FARM_LINE = hexToLinear(0xb3a066);
@@ -566,6 +566,15 @@ export class MapRelief {
     return this.world !== null;
   }
 
+  /**
+   * The caches' budgets (MiB): meshes and data, by default MESH_BUDGET_MIB and DATA_BUDGET_MIB.
+   * The next frame's eviction applies them.
+   */
+  setBudgets(meshMiB: number, dataMiB: number): void {
+    this.meshes.budgetBytes = meshMiB * 2 ** 20;
+    this.data.budgetBytes = dataMiB * 2 ** 20;
+  }
+
   /** Shows a world (or nothing). Drops all cached tiles. */
   setWorld(world: MapReliefWorld | null): void {
     this.world = world;
@@ -647,7 +656,7 @@ export class MapRelief {
     mesh.userData.regionalCount = regional?.count ?? 0;
     mesh.visible = false;
     this.group.add(mesh);
-    this.meshes.set(t, mesh, MESH_BYTES);
+    this.meshes.set(t, mesh, MAP_MESH_BYTES);
     return mesh;
   }
 

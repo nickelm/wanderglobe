@@ -13,6 +13,7 @@ import type { FontId } from '../../src/render/map/labels/fontAtlas';
 import { LABEL_FONT_FILES } from '../../src/render/map/labels/fontFiles';
 import { MAP_CEILING, MAP_FLOOR } from '../../src/render/map/mapCamera';
 import { WorldMapScene } from '../../src/render/map/mapScene';
+import { MAP_MESH_BYTES } from '../../src/render/map/mapRelief';
 import { buildWorld } from '../../src/world/worldBuild';
 import { finishWorld } from '../../src/world/finishWorld';
 import { buildGlobalWorld } from '../../src/world/globalPipeline';
@@ -117,6 +118,11 @@ describe.skipIf(!gpu)('the world map over a session', () => {
       rivers: new RiverIndex(g.finish.rivers),
     });
     scene.relief.buildBudgetMs = 10_000;
+    // A budget the first half fills (about 106 meshes, 57 data tiles), so the second half
+    // exercises eviction. With the default 120 MiB (319 meshes) sixteen cycles never filled
+    // the cache and the count was still rising toward it: the failure carried over from the
+    // extraction was this test's, not a leak (WP-1.9).
+    scene.relief.setBudgets(40, 30);
     const main = new Vec3d(...world.info.mainContinent);
     const o = scene.orbit;
     o.lat = Math.asin(main.y);
@@ -139,13 +145,22 @@ describe.skipIf(!gpu)('the world map over a session', () => {
     console.log(
       `map soak with tiles, live objects per cycle: ${counts.map((c) => `${c.geometries}/${c.textures}`).join(' ')}`,
     );
-    // The caches fill, then evict: the second half never passes the first half's peak.
+    // The caches fill, then evict, and the meshes stay within their budget (a frame may hold a
+    // few more than it).
+    const cap = Math.floor((40 * 2 ** 20) / MAP_MESH_BYTES);
+    expect(scene.relief.stats.meshes).toBeLessThanOrEqual(cap + 8);
     const half = counts.length / 2;
     const peak = (xs: typeof counts, k: 'geometries' | 'textures') =>
       Math.max(...xs.map((c) => c[k]));
+    // Full, the cache's count wanders with the tiles each frame needs: within 10% of the first
+    // half's peak. A leak grows past it, and past the budget below.
     for (const k of ['geometries', 'textures'] as const) {
-      expect(peak(counts.slice(half), k), k).toBeLessThanOrEqual(peak(counts.slice(0, half), k));
+      expect(peak(counts.slice(half), k), k).toBeLessThanOrEqual(
+        Math.ceil(1.1 * peak(counts.slice(0, half), k)),
+      );
     }
+    // The scene's own geometries (19 without tiles, in the test above) and the budget's meshes.
+    expect(peak(counts, 'geometries')).toBeLessThanOrEqual(cap + 30);
     scene.dispose();
     synth.dispose();
     g.grid.dispose();

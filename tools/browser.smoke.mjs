@@ -1,0 +1,107 @@
+/**
+ * The browser smoke test: the app as a player uses it, in Chromium with WebGPU. It opens the
+ * app, waits for a world (generated, or imported into the browser's world cache from a file
+ * written by tools/browser.world.preview.ts), clicks a spot on the map, presses Walk here,
+ * walks forward for a few seconds, and checks that the walker moved, that a frame was drawn
+ * and that no WebGPU error, device loss or page error occurred. Exits 1 on a failure.
+ *
+ *   npm run build && npm run preview        (in another shell)
+ *   node tools/browser.smoke.mjs
+ *
+ * Env: APP (http://localhost:4173/wanderglobe/), SEED (1983), GRES (the app's default),
+ * WORLD (prefix of a world from tools/browser.world.preview.ts, e.g.
+ * tools/out/browser/world-1983; imported before the app opens, so no generation runs),
+ * MODE (gpu, lavapipe; see tools/browser/launch.mjs), WALK (seconds, 6), TIMEOUT (minutes to
+ * wait for the world, 40: a global pass on lavapipe takes a quarter of an hour), OUT
+ * (tools/out/browser). A machine without a GPU wants MODE=lavapipe and a WORLD.
+ */
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { launch } from './browser/launch.mjs';
+import { capture, importWorld, probe } from './browser/page.mjs';
+
+const env = process.env;
+const APP = env.APP ?? 'http://localhost:4173/wanderglobe/';
+const SEED = env.SEED ?? '1983';
+const OUT = env.OUT ?? join(fileURLToPath(new URL('.', import.meta.url)), 'out', 'browser');
+const t0 = Date.now();
+const log = (...a) => console.log(`[${((Date.now() - t0) / 1000).toFixed(0).padStart(4)} s]`, ...a);
+
+const failures = [];
+const check = (name, ok, detail = '') => {
+  log(`${ok ? 'pass' : 'FAIL'}  ${name}${detail ? `: ${detail}` : ''}`);
+  if (!ok) failures.push(name);
+};
+
+const { context, page, mode } = await launch({ mode: env.MODE, width: 1280, height: 720 });
+const pageErrors = [];
+page.on('pageerror', (e) => {
+  pageErrors.push(e.message);
+  log('page error:', e.message.slice(0, 200));
+});
+try {
+  log(`Chromium with WebGPU from ${mode}`);
+  if (env.WORLD) log(await importWorld(page, APP, env.WORLD));
+  await page.addInitScript(probe);
+  const query = new URLSearchParams({ seed: SEED });
+  query.set('dev', '');
+  if (mode !== 'gpu') query.set('software', '');
+  if (env.GRES) query.set('gres', env.GRES);
+  await page.goto(`${APP}?${query.toString()}`);
+  await page.waitForFunction(() => Boolean(window.wanderglobe), null, { timeout: 300_000 });
+  log('app up; waiting for the world');
+  await page.waitForFunction(() => window.wanderglobe.globe.terrainReady === true, null, {
+    timeout: Number(env.TIMEOUT ?? 40) * 60_000,
+    polling: 2000,
+  });
+  log('world ready');
+
+  // A spot on the map: the screen's center lies on the main continent, where the map opens.
+  await page.mouse.click(640, 400);
+  await page.waitForFunction(
+    () => !document.querySelector('.wg-walk')?.hasAttribute('disabled'),
+    null,
+    { timeout: 60_000 },
+  );
+  const spot = await page.$eval('.wg-spot', (e) => e.textContent);
+  log('picked', spot);
+  await page.click('.wg-walk');
+  await page.waitForFunction(() => window.wanderglobe.mode() === 'walk', null, { timeout: 60_000 });
+  const place = () =>
+    page.evaluate(() => {
+      const s = window.wanderglobe.walker.spot;
+      return [s.x, s.y, s.z];
+    });
+  const before = await place();
+  await page.keyboard.down('KeyW');
+  await page.waitForTimeout(Number(env.WALK ?? 6) * 1000);
+  await page.keyboard.up('KeyW');
+  const after = await place();
+  const radius = await page.evaluate(() => window.wanderglobe.walker.radius);
+  const moved =
+    Math.hypot(after[0] - before[0], after[1] - before[1], after[2] - before[2]) * radius;
+  check('the walker walks', moved > 1, `${moved.toFixed(1)} m`);
+
+  const frame = await capture(page);
+  mkdirSync(OUT, { recursive: true });
+  const file = join(OUT, `smoke-${SEED}.png`);
+  writeFileSync(file, frame.png);
+  const brightness = frame.mean.reduce((a, b) => a + b, 0) / 3;
+  check('a frame was drawn', brightness > 5, `mean color ${frame.mean.join(', ')}, ${file}`);
+
+  const p = await page.evaluate(() => ({
+    errors: window.__probe.gpuErrors,
+    lost: window.__probe.lost,
+  }));
+  check('no WebGPU errors', p.errors.length === 0, p.errors.slice(0, 3).join(' | '));
+  check('the device was not lost', !p.lost, p.lost ?? '');
+  check('no page errors', pageErrors.length === 0, pageErrors.slice(0, 3).join(' | '));
+} catch (err) {
+  failures.push(String(err));
+  log('error:', err);
+} finally {
+  await context.close();
+}
+log(failures.length ? `FAILED: ${failures.join('; ')}` : 'smoke test passed');
+process.exit(failures.length ? 1 : 0);

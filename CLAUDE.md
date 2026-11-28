@@ -73,6 +73,7 @@ TypeScript on three.js r187 (`three/webgpu`, `three/tsl`), built with Vite, test
 | World diversity            | `tools/diversity.preview.ts` (`SEEDS`, `GLOBAL=1`) → `tools/out/diversity.md`                                                                                                                                                                                                                                                              |
 | Landscape spots            | `tools/spots.preview.ts`; `SPOTS=all` in the render preview frames them                                                                                                                                                                                                                                                                    |
 | Browser world cache        | `tools/browser.world.preview.ts` writes a world the way the app stores it (for browser tools without a GPU)                                                                                                                                                                                                                                |
+| Browser smoke test         | `npm run build`, `npm run preview`, then `node tools/browser.smoke.mjs` (env: `SEED`, `GRES`, `WORLD`, `MODE=gpu\|lavapipe`, `WALK`, `TIMEOUT`, `APP`, `OUT`): opens the app, picks a spot, walks, and checks for errors                                                                                                                   |
 
 ## Repository Structure
 
@@ -169,7 +170,7 @@ Niklas checks in a few times a day, reviews, gives feedback and signs off each p
 - Run `npm run check` before declaring a task complete; `npm run build` before a release.
 - A visual change is judged from the headless renders (`tools/render.preview.ts`, `tools/models.preview.ts`, `tools/effects.preview.ts`) read as PNGs, and from the browser (`npm run dev`); say what the user should see and how to check it.
 - Determinism tests compare a run against itself; threshold tests use fixed seeds. A change to a pipeline stage that alters output bumps `GENERATOR_VERSION` in `src/world/worldStore.ts` so cached worlds regenerate.
-- Known failures on a developer machine with a GPU: `tests/gpu/mapSoak.test.ts` (a relief tile cache budget, predates the extraction) and `tests/gpu/effectsScene.test.ts` (times out under load, passes alone). Both are in `TODO.md`; neither blocks CI, which has no GPU.
+- No known test failures (WP-1.9, 2026-11-28): `tests/gpu/mapSoak.test.ts` sets a cache budget it fills, and `tests/gpu/effectsScene.test.ts` has 120 s for a loaded machine. CI has no GPU and skips the GPU tests.
 - Prefer small, reviewable commits with descriptive messages. U.S. English in documents and comments.
 
 ## Tooling Notes

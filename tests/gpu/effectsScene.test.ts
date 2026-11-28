@@ -57,5 +57,7 @@ describe.skipIf(!gpu)('effects in the WorldScene', () => {
     expect(fx.stats.columns).toBe(1);
     scene.dispose();
     head.dispose();
-  });
+    // A few seconds alone (3 s on lavapipe); in a full run it waits for the GPU behind the other
+    // suites, and on a loaded Windows machine passed the 30 s default (WP-1.9).
+  }, 120_000);
 });
