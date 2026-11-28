@@ -348,3 +348,13 @@ What the checks say:
 - **The crack control fails to fail on the summit and the gorge**: hiding the nearest tile opens no crack there, probably because from those poses the nearest tile lies below the view (not verified). The control proves the check on two paths of four; a stronger control would hide the nearest tile in view.
 
 Counts depend on the step: a 10 s step in a trial run showed walk pops up to 437,836 pixels, so pops are only comparable at the same step.
+
+### The browser runner (WP-1.11c)
+
+`npm run bench` (`tools/browser.bench.mjs`) opens the app in Chromium with `?bench=all`; the app (`src/app/bench/browserBench.ts`) flies the same path files through its own world view on the machine's GPU and hands the results back. The same run works by hand: `?bench=all` in Chrome's address bar, then _Save results_ under the table. It differs from the headless runner in three ways:
+
+- **The clock is real.** The camera stands where the path is at the time since the path started, so a slow machine draws fewer frames of the same path, and the frame time is the interval between animation frames: what the player sees, vsync included.
+- **The GPU is timed by pass** where the adapter offers timestamp queries (`trackTimestamp`, on only for the benchmark): each render call of a frame is named by what it draws and where (`Scene → post scene`, `QuadMesh → canvas`), and compute passes count as one sum. Without timestamps the GPU columns stay empty.
+- **The quality is pinned**: render scale 100 % and no quality governor, the app's other defaults as they are, so a run measures the renderer and not the governor's answer to it. The viewport is 1280 × 704 at a pixel ratio of 1, as the headless runs.
+
+Before each path the view settles at its first pose until nothing has loaded for a second, at most two minutes. Counters (draws, triangles, tiles, trees, memory) are read as in the headless runner (`src/app/bench/benchStats.ts`), so the two runs' counts compare directly.

@@ -5,7 +5,8 @@
  * from standing height to orbit, and a debug panel for time of day, weather and the look.
  *
  * URL: ?seed=, ?gres=512|1024|2048, ?mode=map|walk|fly, ?lat=&lon= (degrees), ?tod= (hours),
- * ?weather=<preset>, ?dev (the debug panel and `window.wanderglobe`).
+ * ?weather=<preset>, ?dev (the debug panel and `window.wanderglobe`), ?bench=all|walk,summit,…
+ * (the terrain benchmark, bench/browserBench.ts; ?benchSettle= seconds).
  */
 import '../style.css';
 import './app.css';
@@ -174,11 +175,22 @@ async function main(): Promise<void> {
     await showSoftwareAdapterNotice(describeAdapter(probe.adapter));
   }
 
+  // The terrain benchmark (P-017): its paths name the world; loaded only when asked for.
+  const benchParam = query.get('bench');
+  const benchModule = benchParam !== null ? await import('./bench/browserBench') : null;
+  const benchPaths = benchModule ? await benchModule.loadBenchPaths(benchParam!) : null;
+
   const container = document.getElementById('app')!;
   const device = await requestRendererDevice(probe.adapter, probe.limits);
   // Reversed depth: the observer camera needs a near plane under a meter with the horizon
   // thousands of kilometers away.
-  const renderer = new WebGPURenderer({ antialias: true, device, reversedDepthBuffer: true });
+  const renderer = new WebGPURenderer({
+    antialias: true,
+    device,
+    reversedDepthBuffer: true,
+    // GPU time by pass, for the benchmark where the adapter has timestamp queries.
+    trackTimestamp: benchModule !== null,
+  });
   renderer.setPixelRatio(window.devicePixelRatio);
   container.appendChild(renderer.domElement);
   await renderer.init();
@@ -197,9 +209,9 @@ async function main(): Promise<void> {
   };
 
   // ---- URL and parameters
-  const gresWanted = Number(query.get('gres'));
+  const gresWanted = Number(query.get('gres') ?? benchPaths?.[0]?.globalResolution);
   const worldParams: WorldGuiParams = {
-    seed: query.get('seed') ?? String(DEFAULT_PLANET_PARAMS.seed),
+    seed: query.get('seed') ?? benchPaths?.[0]?.seed ?? String(DEFAULT_PLANET_PARAMS.seed),
     resolution: COARSE_RESOLUTION,
     globalResolution: (GLOBAL_RESOLUTIONS as readonly number[]).includes(gresWanted)
       ? gresWanted
@@ -1454,6 +1466,48 @@ async function main(): Promise<void> {
   void refreshSaves();
   void regenerate();
 
+  // ---- The terrain benchmark
+  const bench =
+    benchModule && benchPaths
+      ? new benchModule.BrowserBench(
+          {
+            renderer,
+            globe,
+            enter: (dir, heading, hours) => {
+              const lon = Math.atan2(dir.x, dir.z);
+              gameTime = withLocalTime(
+                2 * orbitParams.solarDay,
+                lon,
+                hours * HOUR,
+                orbitParams,
+                calendar,
+              );
+              weatherFeed.preset = weatherPreset;
+              atmosphere.weather = weatherPreset;
+              weatherFeed.finish(gameTime);
+              walker.setPlace(dir, heading);
+              setMode('fly');
+              figure.group.visible = false;
+              globe.inputEnabled = false;
+              globe.resetAtmosphere();
+              return gameTime;
+            },
+            setTime: (t) => (gameTime = t),
+            pin: () => {
+              viewParams.renderScale = '100%';
+              applyRenderScale(1, performance.now());
+              atmosphere.autoQuality = false;
+              applyAtmosphereSettings();
+            },
+            generatorVersion: GENERATOR_VERSION,
+            weather: weatherPreset,
+            adapter: describeAdapter(probe.adapter),
+          },
+          benchPaths,
+          { settleSeconds: Number(query.get('benchSettle') ?? 120) },
+        )
+      : null;
+
   // ---- The frame loop
   let last = performance.now();
   let lastClockText = 0;
@@ -1488,6 +1542,10 @@ async function main(): Promise<void> {
     } else governor.hold(now);
     const dt = Math.min(frameMs, 100) / 1000;
     gameTime += dt * timeParams.rate;
+    if (bench) {
+      if (globe.terrainReady && shown) bench.start(now);
+      bench.beforeFrame(now, frameMs);
+    }
     globe.gameTime = gameTime;
     globe.paused = timeParams.rate === 0;
     holdAudio();
@@ -1510,6 +1568,7 @@ async function main(): Promise<void> {
     } else globe.beforeDraw = null;
     if (viewParams.mode === 'map') map.render(dt);
     else globe.render(dt);
+    bench?.afterFrame(now);
     const listening = viewParams.mode !== 'map';
     const falling = globe.precipitation?.levels;
     const state = globe.weatherState;

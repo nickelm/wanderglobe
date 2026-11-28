@@ -1,0 +1,104 @@
+/**
+ * The terrain benchmark in Chromium (P-017, WP-1.11c): opens the app with ?bench=, which
+ * flies the camera paths of tools/bench/paths/ in real time on the machine's GPU
+ * (src/app/bench/browserBench.ts), waits for the run, and writes each path's frames and
+ * summary to tools/out/bench-<path>-<date>-browser[-TAG].json and a table to the console.
+ *
+ *   npm run build && npm run preview        (in another shell)
+ *   npm run bench            (once per machine: npx playwright install chromium)
+ *
+ * The window opens headed on a GPU (HEADED=0 runs headless, where Chromium may pace frames
+ * differently): keep it in front and uncovered while the paths run, since Chromium slows the
+ * frames of a hidden window. The same run works by hand: open
+ * http://localhost:4173/wanderglobe/?bench=all in Chrome, wait for the table, and press
+ * "Save results".
+ *
+ * Env: APP (http://localhost:4173/wanderglobe/), PATHS (all, or walk,summit,gorge,glide),
+ * W and H (the viewport, 1280×704 as the headless runs), MODE (gpu, lavapipe; see
+ * tools/browser/launch.mjs), WORLD (a world from tools/browser.world.preview.ts, imported
+ * first so no generation runs; on lavapipe a must), ALIGN (0 skips the road alignment; the
+ * default on lavapipe), SETTLE (seconds at a path's first pose at most, 120), TIMEOUT
+ * (minutes for the whole run, 60; on lavapipe hours), TAG (added to the file names), OUT
+ * (tools/out).
+ */
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { defaultMode, launch } from './browser/launch.mjs';
+import { importWorld, probe } from './browser/page.mjs';
+
+const env = process.env;
+const APP = env.APP ?? 'http://localhost:4173/wanderglobe/';
+const OUT = env.OUT ?? join(fileURLToPath(new URL('.', import.meta.url)), 'out');
+const t0 = Date.now();
+const log = (...a) => console.log(`[${((Date.now() - t0) / 1000).toFixed(0).padStart(5)} s]`, ...a);
+
+const mode = env.MODE ?? defaultMode();
+const { context, page } = await launch({
+  mode,
+  width: Number(env.W ?? 1280),
+  height: Number(env.H ?? 704),
+  headed: mode === 'gpu' ? env.HEADED !== '0' : env.HEADED === '1',
+});
+const pageErrors = [];
+page.on('pageerror', (e) => {
+  pageErrors.push(e.message);
+  log('page error:', e.message.slice(0, 200));
+});
+let failed = false;
+try {
+  log(`Chromium with WebGPU from ${mode}`);
+  if (env.WORLD) log(await importWorld(page, APP, env.WORLD));
+  await page.addInitScript(probe);
+  const query = new URLSearchParams({ bench: env.PATHS ?? 'all' });
+  if (mode !== 'gpu') query.set('software', '');
+  if (env.ALIGN === '0' || (mode !== 'gpu' && env.ALIGN !== '1')) query.set('align', '0');
+  if (env.SETTLE) query.set('benchSettle', env.SETTLE);
+  await page.goto(`${APP}?${query.toString()}`);
+  await page.waitForFunction(() => Boolean(window.wanderglobeBench), null, { timeout: 300_000 });
+  const deadline = Date.now() + Number(env.TIMEOUT ?? 60) * 60_000;
+  let said = '';
+  for (;;) {
+    const s = await page.evaluate(() => ({
+      status: window.wanderglobeBench.status,
+      done: window.wanderglobeBench.done,
+      lost: window.__probe.lost,
+      errors: window.__probe.gpuErrors.length,
+    }));
+    if (s.status !== said) log(s.status);
+    said = s.status;
+    if (s.done) break;
+    if (s.lost) throw new Error(`device lost: ${s.lost}`);
+    if (Date.now() > deadline) throw new Error('TIMEOUT reached before the run finished');
+    await page.waitForTimeout(5000);
+  }
+  const { results, table } = await page.evaluate(() => ({
+    results: window.wanderglobeBench.results,
+    table: window.wanderglobeBench.table(),
+  }));
+  mkdirSync(OUT, { recursive: true });
+  for (const r of results) {
+    const file = join(OUT, `bench-${r.path}-${r.date}-browser${env.TAG ? `-${env.TAG}` : ''}.json`);
+    writeFileSync(file, JSON.stringify(r) + '\n');
+    log(`${r.path}: ${file}`);
+    const g = r.summary.gpu;
+    if (g) {
+      const top = Object.entries(g.passes)
+        .slice(0, 6)
+        .map(([k, v]) => `${k} ${v.mean}`)
+        .join('; ');
+      log(`${r.path}: GPU passes, mean ms: ${top}`);
+    }
+  }
+  log(`adapter: ${results[0]?.machine.adapter}, GPU timestamps: ${results[0]?.machine.timestamps}`);
+  console.log(`\n${table}\n`);
+  const errors = await page.evaluate(() => window.__probe.gpuErrors);
+  if (errors.length) log(`WebGPU errors: ${errors.slice(0, 3).join(' | ')}`);
+  if (pageErrors.length) log(`page errors: ${pageErrors.slice(0, 3).join(' | ')}`);
+} catch (err) {
+  failed = true;
+  log('error:', err);
+} finally {
+  await context.close();
+}
+process.exit(failed ? 1 : 0);

@@ -33,13 +33,24 @@ import { join } from 'node:path';
 import { it } from 'vitest';
 import { GENERATOR_VERSION } from '../src/world/worldStore';
 import { testGpu } from '../tests/gpu/device';
-import type { BenchPath } from './bench/path';
-import { pathDuration, poseAt } from './bench/path';
+import type { TerrainCounters } from '../src/app/bench/benchStats';
+import {
+  mean,
+  quantile,
+  round,
+  sceneCounters,
+  sceneIdle,
+  SECTIONS,
+  stat,
+  summarizeTerrain,
+  timeSections,
+} from '../src/app/bench/benchStats';
+import type { BenchPath } from '../src/app/bench/path';
+import { pathDuration, poseAt } from '../src/app/bench/path';
 import { benchScene, benchTime } from './benchScene';
 import type { CheckFrame } from './bench/imageChecks';
 import { ImageChecks } from './bench/imageChecks';
 import { encodePng } from './png';
-import type { BenchScene } from './benchScene';
 
 const env = process.env;
 
@@ -53,17 +64,7 @@ interface BenchFrame {
   sections: Record<string, number>;
   calls: number;
   triangles: number;
-  terrain: {
-    drawn: number;
-    visited: number;
-    meshes: number;
-    dataTiles: number;
-    pending: number;
-    waiting: number;
-    deepest: number;
-    /** Tiles synthesized during this frame (between the previous frame and this one). */
-    generated: number;
-  };
+  terrain: TerrainCounters;
   trees: number;
   coverPending: number;
   cityPending: number;
@@ -75,54 +76,10 @@ interface BenchFrame {
   checks?: CheckFrame;
 }
 
-const SECTIONS: [string, (s: BenchScene['scene']) => object, string][] = [
-  ['terrain', (s) => s.terrain, 'update'],
-  ['forest', (s) => s.forest, 'update'],
-  ['cover', (s) => s.groundCover, 'update'],
-  ['structures', (s) => s.structures, 'update'],
-  ['cities', (s) => s.cities, 'update'],
-  ['props', (s) => s.props, 'update'],
-  ['bridges', (s) => s.bridges, 'update'],
-  ['shadows', (s) => s.shadows, 'update'],
-  ['volumetrics', (s) => s.volumetrics, 'update'],
-  ['draw', (s) => s, 'draw'],
-];
-
-/** Wraps `obj[name]` so each call adds its wall time to `acc[label]`. */
-function timeMethod(obj: object, name: string, label: string, acc: Record<string, number>) {
-  const o = obj as Record<string, (...args: unknown[]) => unknown>;
-  const f = o[name]!.bind(obj);
-  o[name] = (...args: unknown[]) => {
-    const t0 = performance.now();
-    try {
-      return f(...args);
-    } finally {
-      acc[label] = (acc[label] ?? 0) + performance.now() - t0;
-    }
-  };
-}
-
-const quantile = (xs: number[], q: number) => {
-  if (!xs.length) return 0;
-  const s = [...xs].sort((a, b) => a - b);
-  return s[Math.min(s.length - 1, Math.floor(q * s.length))]!;
-};
-const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
-const round = (x: number, d = 2) => Math.round(x * 10 ** d) / 10 ** d;
-const stat = (xs: number[]) => ({
-  mean: round(mean(xs)),
-  p50: round(quantile(xs, 0.5)),
-  p95: round(quantile(xs, 0.95)),
-  p99: round(quantile(xs, 0.99)),
-  max: round(Math.max(0, ...xs)),
-});
-
 function summarize(frames: BenchFrame[]) {
   const total = frames.map((f) => f.cpu + f.gpuWait);
   const sections: Record<string, ReturnType<typeof stat>> = {};
   for (const [label] of SECTIONS) sections[label] = stat(frames.map((f) => f.sections[label] ?? 0));
-  const terrainMax = (k: keyof BenchFrame['terrain']) =>
-    Math.max(0, ...frames.map((f) => f.terrain[k]));
   return {
     frames: frames.length,
     cpu: stat(frames.map((f) => f.cpu)),
@@ -133,18 +90,7 @@ function summarize(frames: BenchFrame[]) {
     sections,
     calls: stat(frames.map((f) => f.calls)),
     triangles: stat(frames.map((f) => f.triangles)),
-    terrain: {
-      drawnMax: terrainMax('drawn'),
-      visitedMax: terrainMax('visited'),
-      meshesMax: terrainMax('meshes'),
-      dataTilesMax: terrainMax('dataTiles'),
-      pendingMax: terrainMax('pending'),
-      deepestMax: terrainMax('deepest'),
-      generated: frames.reduce((a, f) => a + f.terrain.generated, 0),
-      /** Frames in which the view wanted tiles it had no data for: detail arriving late. */
-      waitingFrames: frames.filter((f) => f.terrain.waiting > 0).length,
-      waitingMax: terrainMax('waiting'),
-    },
+    terrain: summarizeTerrain(frames),
     treesMax: Math.max(0, ...frames.map((f) => f.trees)),
     gpuBytesMax: Math.max(0, ...frames.map((f) => f.gpuBytes)),
     heapBytesMax: Math.max(0, ...frames.map((f) => f.heapBytes)),
@@ -247,7 +193,7 @@ it(
       s.volumetrics.skipWarmUp();
       b.head.renderer.info.autoReset = false;
       const acc: Record<string, number> = {};
-      for (const [label, of, method] of SECTIONS) timeMethod(of(s), method, label, acc);
+      timeSections(s, acc);
       const t0 = benchTime(b, path.keys[0]!.lon, hour);
       const place = (t: number) => {
         const p = poseAt(path, t);
@@ -274,7 +220,6 @@ it(
         const c1 = performance.now();
         await gpu.finish();
         const c2 = performance.now();
-        const ts = s.terrain.stats;
         const r = b.head.renderer.info.render;
         const calls = r.drawCalls;
         const triangles = r.triangles;
@@ -297,19 +242,7 @@ it(
           sections: Object.fromEntries(Object.entries(acc).map(([k, v]) => [k, round(v, 3)])),
           calls,
           triangles,
-          terrain: {
-            drawn: ts.drawn,
-            visited: ts.visited,
-            meshes: ts.meshes,
-            dataTiles: ts.dataTiles,
-            pending: ts.pending,
-            waiting: ts.waiting,
-            deepest: ts.deepest,
-            generated: ts.generated - generated,
-          },
-          trees: s.forest.stats.instances,
-          coverPending: s.groundCover.stats.pending,
-          cityPending: s.cities.stats.pending,
+          ...sceneCounters(s, generated),
           gpuBytes: b.head.renderer.info.memory.total ?? 0,
           heapBytes: process.memoryUsage().heapUsed,
           checks: checked,
@@ -321,15 +254,8 @@ it(
       let settled = 0;
       let warm = 0;
       for (; warm < warmup && settled < 3; warm++) {
-        const f = await frame(0);
-        const idle =
-          f.terrain.pending === 0 &&
-          f.terrain.waiting === 0 &&
-          s.forest.stats.pending === 0 &&
-          f.coverPending === 0 &&
-          f.cityPending === 0 &&
-          s.structures.stats.pending === 0;
-        settled = idle ? settled + 1 : 0;
+        await frame(0);
+        settled = sceneIdle(s) ? settled + 1 : 0;
       }
       const warmSeconds = (performance.now() - w0) / 1000;
       console.log(

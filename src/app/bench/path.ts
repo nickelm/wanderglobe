@@ -8,8 +8,8 @@
  * last keeps the heading it arrived with); with one, the heading turns the shorter way to it,
  * or by `turn` (rad, signed) when given, so a path can turn a full circle in place.
  */
-import { latLonToDirection } from '../../src/core/coords';
-import { Vec3d } from '../../src/core/vec3d';
+import { latLonToDirection } from '../../core/coords';
+import { Vec3d } from '../../core/vec3d';
 
 export interface BenchKey {
   /** Seconds from the path's start. */

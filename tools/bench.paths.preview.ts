@@ -37,8 +37,8 @@ import { TOWN_POPULATION } from '../src/world/settlements/tiers';
 import { GENERATOR_VERSION } from '../src/world/worldStore';
 import { buildWorld } from '../src/world/worldBuild';
 import { testGpu } from '../tests/gpu/device';
-import type { BenchKey, BenchPath } from './bench/path';
-import { bearing } from './bench/path';
+import type { BenchKey, BenchPath } from '../src/app/bench/path';
+import { bearing } from '../src/app/bench/path';
 import { findSpots, WorldSampler } from './landscapeSpots';
 import { previewWorld } from './previewWorld';
 

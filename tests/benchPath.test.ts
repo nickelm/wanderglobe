@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { latLonToDirection } from '../src/core/coords';
 import { DEG } from '../src/core/units';
-import { bearing, pathDuration, poseAt } from '../tools/bench/path';
-import type { BenchPath } from '../tools/bench/path';
+import { bearing, pathDuration, poseAt } from '../src/app/bench/path';
+import type { BenchPath } from '../src/app/bench/path';
 
 const path: BenchPath = {
   name: 'test',
@@ -47,5 +47,16 @@ describe('benchmark paths', () => {
     expect(poseAt(path, -3).dir.distanceTo(latLonToDirection(0, 0))).toBeLessThan(1e-12);
     expect(poseAt(path, 99).height).toBe(12);
     expect(Math.abs(poseAt(path, 5).heading - 90 * DEG)).toBeLessThan(1e-6);
+  });
+});
+
+describe('the browser benchmark', () => {
+  it('loads the four paths by name, as ?bench=all asks', async () => {
+    const { BENCH_PATHS, loadBenchPaths } = await import('../src/app/bench/browserBench');
+    const all = await loadBenchPaths('all');
+    expect(all.map((p) => p.name)).toEqual([...BENCH_PATHS]);
+    for (const p of all) expect(pathDuration(p)).toBeGreaterThan(0);
+    expect((await loadBenchPaths('gorge,walk')).map((p) => p.name)).toEqual(['gorge', 'walk']);
+    await expect(loadBenchPaths('nowhere')).rejects.toThrow(/nowhere/);
   });
 });

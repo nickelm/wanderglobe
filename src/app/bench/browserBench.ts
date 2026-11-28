@@ -1,0 +1,445 @@
+/**
+ * The terrain benchmark in the browser (P-017, WP-1.11c): `?bench=walk,summit,gorge,glide`
+ * (or `?bench=all`) flies the camera paths of tools/bench/paths/ through the app's world view
+ * on the machine's own GPU, one after the other, and records per frame the time between
+ * animation frames, the main thread's time by section, the GPU's time by pass where the
+ * adapter has timestamp queries, the draws, triangles, tile streaming and memory. The same
+ * paths run headless in tools/terrainBench.preview.ts; the counters and statistics are shared
+ * (benchStats.ts).
+ *
+ * The browser's clock is real: the camera stands where the path is at the time since the
+ * path started, whatever the frames took, so a slow machine draws fewer frames of the same
+ * path. Before each path the view settles at the first pose until nothing has loaded for a
+ * second (at most `benchSettle` seconds, 120). The quality is pinned for the run: render scale
+ * 100 % and no quality governor, the app's other defaults as they are.
+ *
+ * Results go to `window.wanderglobeBench` (for tools/browser.bench.mjs) and to a panel with a
+ * table and a button that saves them as JSON.
+ */
+import type { WebGPURenderer } from 'three/webgpu';
+import type { Vec3d } from '../../core/vec3d';
+import type { WorldScene } from '../../render/world/worldScene';
+import {
+  round,
+  sceneCounters,
+  sceneIdle,
+  SECTIONS,
+  stat,
+  summarizeTerrain,
+  timeSections,
+} from './benchStats';
+import type { TerrainCounters } from './benchStats';
+import { pathDuration, poseAt } from './path';
+import type { BenchPath } from './path';
+
+export const BENCH_PATHS = ['walk', 'summit', 'gorge', 'glide'] as const;
+
+const files = import.meta.glob<BenchPath>('../../../tools/bench/paths/*.json', {
+  import: 'default',
+});
+
+/** The paths a `bench` URL parameter names (`all` or a comma-separated list). */
+export async function loadBenchPaths(param: string): Promise<BenchPath[]> {
+  const names = param === '' || param === 'all' ? [...BENCH_PATHS] : param.split(',');
+  return Promise.all(
+    names.map(async (name) => {
+      const load = files[`../../../tools/bench/paths/${name.trim()}.json`];
+      if (!load) throw new Error(`No benchmark path "${name}" in tools/bench/paths/`);
+      return load();
+    }),
+  );
+}
+
+/** What the benchmark needs of the app. */
+export interface BenchHost {
+  renderer: WebGPURenderer;
+  globe: WorldScene;
+  /**
+   * Enters the free camera at `dir` facing `heading`, with the clock at `hours` local time
+   * there, the walker's figure hidden and the camera's input off; returns the world time.
+   */
+  enter(dir: Readonly<Vec3d>, heading: number, hours: number): number;
+  /** Sets the world time (s). */
+  setTime(t: number): void;
+  /** Pins the quality for the run: render scale 100 %, no governor. */
+  pin(): void;
+  generatorVersion: number;
+  weather: string;
+  adapter: string;
+}
+
+/** One frame of a path. Times are milliseconds. */
+export interface BrowserBenchFrame {
+  t: number;
+  /** Time since the previous animation frame: the frame time the player sees. */
+  interval: number;
+  /** The main thread's time for the frame, from the clock to the scene's submit. */
+  cpu: number;
+  sections: Record<string, number>;
+  /** GPU time of the frame's render and compute passes, where timestamps exist. */
+  gpu?: { render: number; compute: number; passes: Record<string, number> };
+  calls: number;
+  triangles: number;
+  terrain: TerrainCounters;
+  trees: number;
+  coverPending: number;
+  cityPending: number;
+  gpuBytes: number;
+  heapBytes: number;
+  /** three's frame number, to match the timestamps that resolve later. */
+  frameId: number;
+}
+
+type Phase =
+  | { kind: 'waiting' }
+  | {
+      kind: 'settle';
+      path: number;
+      since: number;
+      idleSince: number | null;
+      frames: number;
+      t0: number;
+    }
+  | { kind: 'fly'; path: number; start: number; t0: number }
+  | { kind: 'done' };
+
+interface TimestampPool {
+  timestamps: Map<string, number>;
+}
+
+export class BrowserBench {
+  readonly results: Record<string, unknown>[] = [];
+  status = 'waiting for the world';
+  done = false;
+  private phase: Phase = { kind: 'waiting' };
+  private frames: BrowserBenchFrame[] = [];
+  private readonly acc: Record<string, number> = {};
+  private frameStart = 0;
+  private generated = 0;
+  private warmup = { seconds: 0, frames: 0, settled: false };
+  /** GPU time per three frame number, filled as timestamp queries resolve. */
+  private readonly gpuByFrame = new Map<
+    number,
+    { render: number; compute: number; passes: Record<string, number> }
+  >();
+  /** What each render call of a frame draws, by its index in the frame. */
+  private readonly passLabels = new Map<number, string>();
+  private readonly timestamps: boolean;
+  private readonly panel: HTMLDivElement;
+  private readonly settleMax: number;
+  private readonly hour: number;
+  /** The frame under way: its path time and the interval before it. */
+  private pending: { t: number; interval: number } | null = null;
+  private resolving = false;
+  private started = false;
+  private shownStatus = '';
+
+  constructor(
+    private readonly host: BenchHost,
+    private readonly paths: BenchPath[],
+    options: { settleSeconds?: number; hour?: number } = {},
+  ) {
+    this.settleMax = (options.settleSeconds ?? 120) * 1000;
+    this.hour = options.hour ?? 11;
+    const backend = host.renderer.backend as unknown as { trackTimestamp?: boolean };
+    this.timestamps = backend.trackTimestamp === true;
+    timeSections(host.globe, this.acc);
+    this.labelPasses();
+    this.panel = document.createElement('div');
+    this.panel.className = 'wg-bench';
+    Object.assign(this.panel.style, {
+      position: 'fixed',
+      left: '8px',
+      bottom: '8px',
+      zIndex: '50',
+      padding: '6px 10px',
+      font: '12px/1.4 ui-monospace, monospace',
+      color: '#f4f1e8',
+      background: 'rgba(20, 22, 28, 0.82)',
+      borderRadius: '4px',
+      maxWidth: 'calc(100vw - 16px)',
+      overflowX: 'auto',
+    });
+    document.body.appendChild(this.panel);
+    (window as unknown as { wanderglobeBench: BrowserBench }).wanderglobeBench = this;
+    this.show();
+  }
+
+  /** Whether the benchmark has the camera (the app leaves the view alone then). */
+  get active(): boolean {
+    return this.phase.kind === 'settle' || this.phase.kind === 'fly';
+  }
+
+  /** Starts the first path once the world's terrain is ready. */
+  start(now: number): void {
+    if (this.started) return;
+    this.started = true;
+    this.host.pin();
+    this.beginPath(0, now);
+  }
+
+  /** Before the scene renders: places the camera and sets the clock. */
+  beforeFrame(now: number, interval: number): void {
+    const p = this.phase;
+    if (p.kind === 'settle') {
+      this.place(this.paths[p.path]!, 0);
+      this.host.setTime(p.t0);
+    } else if (p.kind === 'fly') {
+      const path = this.paths[p.path]!;
+      const t = Math.min((now - p.start) / 1000, pathDuration(path));
+      this.place(path, t);
+      this.host.setTime(p.t0 + t);
+      this.pending = { t, interval };
+    } else return;
+    for (const k of Object.keys(this.acc)) this.acc[k] = 0;
+    this.host.renderer.info.reset();
+    this.generated = this.host.globe.terrain.stats.generated;
+    this.frameStart = performance.now();
+  }
+
+  /** After the scene has rendered: records the frame and moves the run along. */
+  afterFrame(now: number): void {
+    const p = this.phase;
+    if (p.kind === 'settle') {
+      p.frames++;
+      const idle = sceneIdle(this.host.globe);
+      p.idleSince = idle ? (p.idleSince ?? now) : null;
+      const quiet = p.idleSince !== null && now - p.idleSince > 1000;
+      const late = now - p.since > this.settleMax;
+      this.status = `${this.paths[p.path]!.name}: settling, ${((now - p.since) / 1000).toFixed(0)} s`;
+      if (quiet || late) {
+        this.warmup = {
+          seconds: round((now - p.since) / 1000, 1),
+          frames: p.frames,
+          settled: quiet,
+        };
+        this.frames = [];
+        this.phase = { kind: 'fly', path: p.path, start: now, t0: p.t0 };
+      }
+      this.show();
+      return;
+    }
+    if (p.kind !== 'fly' || !this.pending) return;
+    const s = this.host.globe;
+    const r = this.host.renderer;
+    const info = r.info;
+    const mem = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory;
+    this.frames.push({
+      t: round(this.pending.t, 3),
+      interval: round(this.pending.interval, 3),
+      cpu: round(performance.now() - this.frameStart, 3),
+      sections: Object.fromEntries(Object.entries(this.acc).map(([k, v]) => [k, round(v, 3)])),
+      calls: info.render.drawCalls,
+      triangles: info.render.triangles,
+      ...sceneCounters(s, this.generated),
+      gpuBytes: info.memory.total ?? 0,
+      heapBytes: mem?.usedJSHeapSize ?? 0,
+      frameId: info.frame,
+    });
+    if (this.timestamps) this.resolveTimestamps();
+    const path = this.paths[p.path]!;
+    const done = this.pending.t >= pathDuration(path);
+    this.pending = null;
+    this.status = `${path.name}: ${this.frames.at(-1)!.t.toFixed(0)} / ${pathDuration(path)} s`;
+    if (done) void this.finishPath(p.path, now);
+    this.show();
+  }
+
+  private place(path: BenchPath, t: number): void {
+    const pose = poseAt(path, t);
+    this.host.globe.observer.place(pose.dir, pose.heading, pose.pitch, pose.height);
+  }
+
+  private beginPath(index: number, now: number): void {
+    const path = this.paths[index]!;
+    const start = poseAt(path, 0);
+    const t0 = this.host.enter(start.dir, start.heading, this.hour);
+    this.place(path, 0);
+    this.phase = { kind: 'settle', path: index, since: now, idleSince: null, frames: 0, t0 };
+  }
+
+  private async finishPath(index: number, now: number): Promise<void> {
+    const path = this.paths[index]!;
+    const frames = this.frames;
+    // Wait for the last timestamps.
+    this.phase = { kind: 'waiting' };
+    if (this.timestamps) {
+      await new Promise((r) => setTimeout(r, 500));
+      await this.resolveTimestamps();
+    }
+    for (const f of frames) {
+      const g = this.gpuByFrame.get(f.frameId);
+      if (g) f.gpu = g;
+    }
+    this.gpuByFrame.clear();
+    const canvas = this.host.renderer.domElement;
+    this.results.push({
+      path: path.name,
+      description: path.description,
+      date: new Date().toISOString().slice(0, 10),
+      runner: 'browser',
+      seed: path.seed,
+      generatorVersion: this.host.generatorVersion,
+      pathGeneratorVersion: path.generatorVersion,
+      globalResolution: path.globalResolution,
+      size: [canvas.width, canvas.height],
+      devicePixelRatio: window.devicePixelRatio,
+      weather: this.host.weather,
+      hour: this.hour,
+      machine: {
+        adapter: this.host.adapter,
+        timestamps: this.timestamps,
+        userAgent: navigator.userAgent,
+        cores: navigator.hardwareConcurrency,
+      },
+      warmup: this.warmup,
+      summary: this.summarize(frames),
+      frames,
+    });
+    if (index + 1 < this.paths.length) this.beginPath(index + 1, now);
+    else {
+      this.phase = { kind: 'done' };
+      this.status = 'done';
+      this.done = true;
+    }
+    this.show();
+  }
+
+  /** Wraps the renderer's `render` to name each render call of a frame by what it draws. */
+  private labelPasses(): void {
+    const r = this.host.renderer as unknown as {
+      render: (scene: unknown, camera: unknown) => unknown;
+      getRenderTarget(): { texture?: { name?: string }; width: number; height: number } | null;
+      info: { render: { frameCalls: number } };
+    };
+    const render = r.render.bind(r);
+    r.render = (scene, camera) => {
+      const index = r.info.render.frameCalls + 1;
+      const target = r.getRenderTarget();
+      const what =
+        (scene as { name?: string; type?: string }).name ||
+        (scene as { type?: string }).type ||
+        'scene';
+      const into = target
+        ? target.texture?.name || `target ${target.width}×${target.height}`
+        : 'canvas';
+      const by = (camera as { type?: string }).type === 'OrthographicCamera' ? ' (ortho)' : '';
+      this.passLabels.set(index, `${what}${by} → ${into}`);
+      return render(scene, camera);
+    };
+  }
+
+  private async resolveTimestamps(): Promise<void> {
+    if (this.resolving) return;
+    this.resolving = true;
+    try {
+      const r = this.host.renderer;
+      const pools = (r.backend as unknown as { timestampQueryPool: Record<string, TimestampPool> })
+        .timestampQueryPool;
+      for (const type of ['render', 'compute'] as const) {
+        await r.resolveTimestampsAsync(type);
+        const pool = pools[type];
+        if (!pool) continue;
+        for (const [uid, ms] of pool.timestamps) {
+          // r:<call in frame>:<context>:f<frame>, c:<call>:<node>:f<frame>
+          const m = /^([rc]):(\d+):.*:f(\d+)$/.exec(uid);
+          if (!m) continue;
+          const frame = Number(m[3]);
+          let g = this.gpuByFrame.get(frame);
+          if (!g) this.gpuByFrame.set(frame, (g = { render: 0, compute: 0, passes: {} }));
+          if (m[1] === 'r') {
+            g.render = round(g.render + ms, 4);
+            const label = this.passLabels.get(Number(m[2])) ?? `pass ${m[2]}`;
+            g.passes[label] = round((g.passes[label] ?? 0) + ms, 4);
+          } else g.compute = round(g.compute + ms, 4);
+        }
+      }
+    } finally {
+      this.resolving = false;
+    }
+  }
+
+  private summarize(frames: BrowserBenchFrame[]) {
+    const interval = frames.map((f) => f.interval);
+    const sections: Record<string, ReturnType<typeof stat>> = {};
+    for (const [label] of SECTIONS)
+      sections[label] = stat(frames.map((f) => f.sections[label] ?? 0));
+    const timed = frames.filter((f) => f.gpu);
+    const passes: Record<string, number[]> = {};
+    for (const f of timed)
+      for (const [k, v] of Object.entries(f.gpu!.passes)) (passes[k] ??= []).push(v);
+    return {
+      frames: frames.length,
+      interval: stat(interval),
+      fps: round(frames.length / Math.max(1e-3, (frames.at(-1)?.t ?? 0) - (frames[0]?.t ?? 0)), 1),
+      over33: interval.filter((x) => x > 1000 / 30).length,
+      over50: interval.filter((x) => x > 50).length,
+      cpu: stat(frames.map((f) => f.cpu)),
+      sections,
+      gpu: timed.length
+        ? {
+            frames: timed.length,
+            render: stat(timed.map((f) => f.gpu!.render)),
+            compute: stat(timed.map((f) => f.gpu!.compute)),
+            passes: Object.fromEntries(
+              Object.entries(passes)
+                .map(([k, v]) => [k, stat(v)] as const)
+                .sort((a, b) => b[1].mean - a[1].mean),
+            ),
+          }
+        : null,
+      calls: stat(frames.map((f) => f.calls)),
+      triangles: stat(frames.map((f) => f.triangles)),
+      terrain: summarizeTerrain(frames),
+      treesMax: Math.max(0, ...frames.map((f) => f.trees)),
+      gpuBytesMax: Math.max(0, ...frames.map((f) => f.gpuBytes)),
+      heapBytesMax: Math.max(0, ...frames.map((f) => f.heapBytes)),
+    };
+  }
+
+  /** The results as a Markdown table, one row per path. */
+  table(): string {
+    const rows = this.results.map((r) => {
+      const s = r.summary as ReturnType<BrowserBench['summarize']>;
+      const g = s.gpu;
+      return (
+        `| ${String(r.path)} | ${s.frames} | ${s.interval.p50} | ${s.interval.p95} | ${s.interval.p99} | ${s.interval.max} | ` +
+        `${s.over33} | ${s.cpu.p50} / ${s.cpu.p95} | ${g ? `${g.render.p50} / ${g.render.p95}` : '—'} | ` +
+        `${s.calls.p50} / ${s.calls.max} | ${(s.triangles.p50 / 1e6).toFixed(2)} M | ${s.terrain.generated} | ` +
+        `${s.terrain.waitingFrames} | ${(s.gpuBytesMax / 2 ** 20).toFixed(0)} MiB |`
+      );
+    });
+    return [
+      '| path | frames | p50 ms | p95 | p99 | max | > 33 ms | CPU p50 / p95 | GPU p50 / p95 | calls p50 / max | triangles p50 | tiles made | frames waiting | GPU memory |',
+      '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
+      ...rows,
+    ].join('\n');
+  }
+
+  private show(): void {
+    if (this.status === this.shownStatus && !this.done) return;
+    this.shownStatus = this.status;
+    const head = `Benchmark (${this.timestamps ? 'GPU timestamps' : 'no GPU timestamps'}): ${this.status}`;
+    if (!this.done) {
+      this.panel.textContent = head;
+      return;
+    }
+    this.panel.textContent = '';
+    const title = document.createElement('div');
+    title.textContent = head;
+    const pre = document.createElement('pre');
+    pre.style.margin = '6px 0';
+    pre.textContent = this.table();
+    const save = document.createElement('button');
+    save.textContent = 'Save results (JSON)';
+    save.onclick = () => {
+      const blob = new Blob([JSON.stringify(this.results) + '\n'], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `bench-browser-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    };
+    this.panel.append(title, pre, save);
+  }
+}

@@ -1,0 +1,123 @@
+/**
+ * What the terrain benchmark (P-017, WP-1.11) measures in a frame of the world view, shared
+ * by its two runners: headless (tools/terrainBench.preview.ts) and in the browser
+ * (browserBench.ts). The sections of `WorldScene` it times, the counters it reads from the
+ * scene after a frame, and the statistics it summarizes them with.
+ */
+import type { WorldScene } from '../../render/world/worldScene';
+
+/** The scene's sections timed per frame: a label, the object and its method. */
+export const SECTIONS: readonly [string, (s: WorldScene) => object, string][] = [
+  ['terrain', (s) => s.terrain, 'update'],
+  ['forest', (s) => s.forest, 'update'],
+  ['cover', (s) => s.groundCover, 'update'],
+  ['structures', (s) => s.structures, 'update'],
+  ['cities', (s) => s.cities, 'update'],
+  ['props', (s) => s.props, 'update'],
+  ['bridges', (s) => s.bridges, 'update'],
+  ['shadows', (s) => s.shadows, 'update'],
+  ['volumetrics', (s) => s.volumetrics, 'update'],
+  ['draw', (s) => s, 'draw'],
+];
+
+/** Wraps `obj[name]` so each call adds its wall time (ms) to `acc[label]`. */
+export function timeMethod(
+  obj: object,
+  name: string,
+  label: string,
+  acc: Record<string, number>,
+): void {
+  const o = obj as Record<string, (...args: unknown[]) => unknown>;
+  const f = o[name]!.bind(obj);
+  o[name] = (...args: unknown[]) => {
+    const t0 = performance.now();
+    try {
+      return f(...args);
+    } finally {
+      acc[label] = (acc[label] ?? 0) + performance.now() - t0;
+    }
+  };
+}
+
+/** Times every section of `SECTIONS` on `scene` into `acc` (ms per frame; reset it per frame). */
+export function timeSections(scene: WorldScene, acc: Record<string, number>): void {
+  for (const [label, of, method] of SECTIONS) timeMethod(of(scene), method, label, acc);
+}
+
+/** The terrain's tile counters after a frame. */
+export interface TerrainCounters {
+  drawn: number;
+  visited: number;
+  meshes: number;
+  dataTiles: number;
+  pending: number;
+  waiting: number;
+  deepest: number;
+  /** Tiles synthesized during this frame (between the previous frame and this one). */
+  generated: number;
+}
+
+/** The scene's counters after a frame; `generatedBefore` is `terrain.stats.generated` before it. */
+export function sceneCounters(s: WorldScene, generatedBefore: number) {
+  const ts = s.terrain.stats;
+  return {
+    terrain: {
+      drawn: ts.drawn,
+      visited: ts.visited,
+      meshes: ts.meshes,
+      dataTiles: ts.dataTiles,
+      pending: ts.pending,
+      waiting: ts.waiting,
+      deepest: ts.deepest,
+      generated: ts.generated - generatedBefore,
+    } satisfies TerrainCounters,
+    trees: s.forest.stats.instances,
+    coverPending: s.groundCover.stats.pending,
+    cityPending: s.cities.stats.pending,
+  };
+}
+
+/** Whether nothing is loading: no tile, tree chunk, cover, settlement plan or building tile. */
+export function sceneIdle(s: WorldScene): boolean {
+  return (
+    s.terrain.stats.pending === 0 &&
+    s.terrain.stats.waiting === 0 &&
+    s.forest.stats.pending === 0 &&
+    s.groundCover.stats.pending === 0 &&
+    s.cities.stats.pending === 0 &&
+    s.structures.stats.pending === 0
+  );
+}
+
+export const quantile = (xs: readonly number[], q: number): number => {
+  if (!xs.length) return 0;
+  const s = [...xs].sort((a, b) => a - b);
+  return s[Math.min(s.length - 1, Math.floor(q * s.length))]!;
+};
+export const mean = (xs: readonly number[]): number =>
+  xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0;
+export const round = (x: number, d = 2): number => Math.round(x * 10 ** d) / 10 ** d;
+export const stat = (xs: readonly number[]) => ({
+  mean: round(mean(xs)),
+  p50: round(quantile(xs, 0.5)),
+  p95: round(quantile(xs, 0.95)),
+  p99: round(quantile(xs, 0.99)),
+  max: round(Math.max(0, ...xs)),
+});
+
+/** The terrain counters over a run's frames. */
+export function summarizeTerrain(frames: readonly { terrain: TerrainCounters }[]) {
+  const max = (k: keyof TerrainCounters) => Math.max(0, ...frames.map((f) => f.terrain[k]));
+  return {
+    drawnMax: max('drawn'),
+    visitedMax: max('visited'),
+    meshesMax: max('meshes'),
+    dataTilesMax: max('dataTiles'),
+    pendingMax: max('pending'),
+    deepestMax: max('deepest'),
+    generated: frames.reduce((a, f) => a + f.terrain.generated, 0),
+    /** Frames in which the view wanted tiles it had no data for: detail arriving late. */
+    waitingFrames: frames.filter((f) => f.terrain.waiting > 0).length,
+    waitingMax: max('waiting'),
+  };
+}

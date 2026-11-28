@@ -20,7 +20,8 @@
     "check": "npm run typecheck && npm run lint && npm test",
     "maps": "vitest run --config vitest.tools.config.ts tools/maps.preview.ts",
     "weather": "vitest run --config vitest.tools.config.ts tools/weather.preview.ts",
-    "smoke": "node tools/browser.smoke.mjs"
+    "smoke": "node tools/browser.smoke.mjs",
+    "bench": "node tools/browser.bench.mjs"
   },
   "dependencies": {
     "@fontsource/eb-garamond": "^5.3.0",
