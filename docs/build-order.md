@@ -44,7 +44,7 @@ The pipeline records `StageTiming` per stage (`src/world/pipeline.ts`; kept in `
 
 Built 2026-11-27: `src/world/timingReport.ts` (phases, stages slowest first, nested laps dropped), the report after every build in the console and, behind `?dev`, on the build screen through the debug panel's _Build timings_; `tools/timings.preview.ts`. The reference laptop's numbers (Niklas, 2026-11-27) and the cloud container's are in `docs/world-design.md`: 139.5 s cold, 73% of it the alignment. The report now also times the main thread between the phases, and `?alignWorkers=n` sizes the alignment pool for measuring. D-048 is decided (no binding budget yet),; Niklas measured 16 and 22 workers in the alignment pool the same day (D-084): 3% faster, so the alignment is bound by the GPU's tile synthesis it shares, which the report now times apart; the pool stays at 8 (D-085). Signed off 2026-11-27.
 
-### WP-1.6 Planet size — decided, split in two
+### WP-1.6 Planet size — done
 
 Decision D-042 (P-001): the planet shrinks from a radius of 1,000 km to 500 km, a diameter of 1,000 km, while mountains stay tall and geographic features keep their size. A survey on 2026-11-27 found some sixty places where a size follows the radius or the grid, so the package is split (Niklas, 2026-11-27): WP-1.6a changes the scale and keeps the landforms right; WP-1.6b retunes what was sized for continents and oceans.
 
@@ -56,13 +56,13 @@ Decision D-042 (P-001): the planet shrinks from a radius of 1,000 km to 500 km, 
 
 Built 2026-11-27: as above, plus three couplings found on the way: the lightning's strike cells (96 per face edge, 8 km as before), the continent threshold for characters (it follows the planet's area, since characters steer the provinces), and the atmosphere's twilight, which grows longer with Earth's air on a smaller globe (D-087, open). The world maps show the same continents at half the size with ranges as wide as before; climate distances and the map's relief exaggeration are for WP-1.6b. Signed off 2026-11-28.
 
-#### WP-1.6b Continents, oceans and climate on the smaller planet — in review
+#### WP-1.6b Continents, oceans and climate on the smaller planet — done
 
 What is sized in meters for continents and oceans, and should now shrink with them: the area bands that name continents, seas and oceans (`src/world/geography/builder.ts`, `land.ts`, `water.ts`; `CONTINENT_MIN_AREA`, `LANDMASS_MIN_AREA`), sea lanes, archipelago links and strait widths (`src/world/graph/`), the climate's reaches (up to 2,500 km on a planet whose half-circumference is 1,570 km) and continentality distances, shield and plateau bands; the counts per planet (hotspots, wonders, weather systems and their radii, lightning cells, props density); and the map's zoom altitudes and the cameras' altitude bands. Judged by the diversity and map previews on several seeds.
 
 **Done when:** every seed of the diversity preview names its continents, seas and oceans sensibly, the climate zones read as before on the smaller globe, and the map's zoom bands fit it.
 
-Built 2026-11-28: `PLANET_SCALE` and its square for the naming bands, the water bodies' thresholds, straits, archipelago links and the ocean graph; the world's radius for the climate's reaches, the Mediterranean and fog reaches and the weather systems' radii; the map's ceiling and bands, the cameras' ceilings and the exposure's orbit band follow the planet, the map's floor stays. On seeds 1983, 7, 3, 42 and 11 each world names one continent at a quarter of its former area and the same oceans and seas as before; biome and province shares match the 1,000 km planet within one or two points, with patches half as large (more variety within a day's walk). Wonders, hotspots and weather systems stay per planet; the map's 4× relief shows teeth on the globe's limb at the continent zoom, left as it is.
+Built 2026-11-28: `PLANET_SCALE` and its square for the naming bands, the water bodies' thresholds, straits, archipelago links and the ocean graph; the world's radius for the climate's reaches, the Mediterranean and fog reaches and the weather systems' radii; the map's ceiling and bands, the cameras' ceilings and the exposure's orbit band follow the planet, the map's floor stays. On seeds 1983, 7, 3, 42 and 11 each world names one continent at a quarter of its former area and the same oceans and seas as before; biome and province shares match the 1,000 km planet within one or two points, with patches half as large (more variety within a day's walk). Wonders, hotspots and weather systems stay per planet; the map's 4× relief shows teeth on the globe's limb at the continent zoom, left as it is. Signed off 2026-11-28.
 
 ### WP-1.7 Modern-era content inventory — decided
 
@@ -95,7 +95,7 @@ The gaps carried from `docs/archive/extraction-notes.md` that touch the foundati
 
 **Done when:** the full suite passes on the development machine, or each remaining failure is a documented, deliberate exception.
 
-### WP-1.12 Time controls
+### WP-1.12 Time controls — in progress
 
 Decision D-089 (P-018, option 1). The debug panel's local hour and day of year are rewritten by the frame loop while they are dragged and apply only on release: stop the loop from overwriting a slider that is held, and apply it as it moves. Keys in the world view: `[` and `]` an hour back and forth, with Shift a day, with Ctrl a month; `,` and `.` slow and speed the clock through its rates. The help line names the keys and shows the local time and date. URL parameters keep working.
 
