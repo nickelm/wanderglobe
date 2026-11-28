@@ -31,11 +31,12 @@ The offline previews (world maps, headless renders, model sheets) are listed in 
 3. **Walk here.** The world view opens behind a figure standing on the ground.
 4. **Save.** `Ctrl S` while walking saves where you stand, the time and the weather; `M` returns to the map, where the start screen lists the saves to load or delete and names a new one. A save keeps the world's seed and parameters, not the world: clearing the world cache loses no save, and loading one regenerates its world when the cache is cold.
 
-| Mode | Keys                                                                                                                                                               |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Walk | `W A S D` move, mouse looks (click the view to capture the mouse, `Esc` frees it), `Shift` runs, wheel zooms, `V` free camera, `M` map, `Ctrl S` save              |
-| Fly  | `W A S D` move, `R` `F` climb and descend, `Q` `E` turn, drag to look, `Shift` five times faster, wheel zooms; from 2 m to 5,000 km; `V` drops the figure, `M` map |
-| Map  | drag pans, wheel zooms, right-drag tilts, click picks a spot, `Esc` clears the pick                                                                                |
+| Mode | Keys                                                                                                                                                                                 |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Walk | `W A S D` move, mouse looks (click the view to capture the mouse, `Esc` frees it), `Shift` runs, wheel zooms, `V` free camera, `M` map, `Ctrl S` save                                |
+| Fly  | `W A S D` move, `R` `F` climb and descend, `Q` `E` turn, drag to look, `Shift` five times faster, wheel zooms; from 2 m to 5,000 km; `V` drops the figure, `M` map                   |
+| Map  | drag pans, wheel zooms, right-drag tilts, click picks a spot, `Esc` clears the pick                                                                                                  |
+| Time | `[` `]` an hour back or forward, with `Shift` a day, with `Ctrl` a month; `,` `.` slow or speed the clock (paused to 256×); in any mode; the help line shows the local date and time |
 
 URL parameters: `?seed=`, `?mode=map|walk|fly`, `?lat=&lon=` (degrees), `?tod=` (local hour), `?weather=clear|fair|overcast|drizzle|rain|storm|snow|blizzard|fog|duststorm|live`, `?dev` (the debug panel), `?alignWorkers=n` (the size of the road alignment pool, for measuring; at most 8 by default). Two more pages: `viewer.html` turns any model spec on a turntable, and `effects.html` is the effects sandbox.
 

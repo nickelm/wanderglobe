@@ -17,6 +17,7 @@ import {
   localDayOfYear,
   localSolarTime,
   seasonPhase,
+  stepTime,
   sunDirection,
   withLocalTime,
 } from '../core/calendar';
@@ -119,7 +120,7 @@ import {
 } from './atmosphereSettings';
 import { BuildScreen } from './buildScreen';
 import { BuildStamp } from './buildStamp';
-import { DebugGui, DEFAULT_GLOBAL_RESOLUTION, GLOBAL_RESOLUTIONS } from './debugGui';
+import { DebugGui, DEFAULT_GLOBAL_RESOLUTION, GLOBAL_RESOLUTIONS, TIME_RATES } from './debugGui';
 import type {
   AppMode,
   AtmosphereGuiParams,
@@ -334,7 +335,7 @@ async function main(): Promise<void> {
         globe.chase.reset();
         walker.update(0, globe.chase.target);
         figure.group.visible = true;
-        help.innerHTML =
+        helpKeys.innerHTML =
           '<kbd>W A S D</kbd> walk · mouse looks (click to capture) · <kbd>Shift</kbd> run · <kbd>V</kbd> fly · <kbd>M</kbd> map · <kbd>Ctrl S</kbd> save';
       } else {
         capture.release();
@@ -342,7 +343,7 @@ async function main(): Promise<void> {
         globe.observer.place(walker.spot, walker.heading, 0, 2);
         globe.cameraMode = 'observer';
         globe.inputEnabled = true;
-        help.innerHTML =
+        helpKeys.innerHTML =
           '<kbd>W A S D</kbd> move · <kbd>R F</kbd> climb and descend · <kbd>Q E</kbd> turn · drag to look · <kbd>Shift</kbd> faster · <kbd>V</kbd> walk · <kbd>M</kbd> map · <kbd>Ctrl S</kbd> save';
       }
     }
@@ -554,7 +555,34 @@ async function main(): Promise<void> {
   const help = document.createElement('div');
   help.className = 'wg-panel wg-help';
   help.hidden = true;
+  const helpKeys = document.createElement('div');
+  const helpClock = document.createElement('div');
+  helpClock.className = 'wg-help-clock';
+  help.append(helpKeys, helpClock);
   document.body.appendChild(help);
+  /** The clock line under the keys: local date and time, the rate, and the time keys. */
+  const clockText = () =>
+    `${formatLocalDate(gameTime, cameraLon(), orbitParams, calendar)} · clock ×${timeParams.rate}`;
+  const showClock = () => {
+    helpClock.innerHTML = `${clockText()} · <kbd>[ ]</kbd> an hour, with <kbd>Shift</kbd> a day, <kbd>Ctrl</kbd> a month · <kbd>, .</kbd> clock rate`;
+  };
+  /** Sets the world clock (a key, a slider or a jump): the sky and weather catch up at once. */
+  const jumpTime = (t: WorldTime) => {
+    gameTime = t;
+    globe.resetAtmosphere();
+    showClock();
+    if (help.hidden) notify(clockText());
+  };
+  /** Steps the clock rate through TIME_RATES (`dir` ±1). */
+  const stepRate = (dir: number) => {
+    const rates = TIME_RATES as readonly number[];
+    let i = rates.indexOf(timeParams.rate);
+    if (i < 0) i = rates.findIndex((r) => r >= timeParams.rate);
+    if (i < 0) i = rates.length - 1;
+    timeParams.rate = rates[Math.max(0, Math.min(rates.length - 1, i + dir))]!;
+    showClock();
+    if (help.hidden) notify(clockText());
+  };
   map.onGroundPick = (dir) => {
     picked = dir.clone();
     start.setSpot(
@@ -576,6 +604,17 @@ async function main(): Promise<void> {
     i.run = held.has('ShiftLeft') || held.has('ShiftRight');
   };
   window.addEventListener('keydown', (e) => {
+    // Time (WP-1.12): [ ] an hour back and forth, with Shift a day, with Ctrl a month; , . the clock rate.
+    if (!typing(e) && (e.code === 'BracketLeft' || e.code === 'BracketRight') && !e.metaKey) {
+      e.preventDefault();
+      const step = e.ctrlKey ? 'month' : e.shiftKey ? 'day' : 'hour';
+      jumpTime(stepTime(gameTime, step, e.code === 'BracketRight' ? 1 : -1, orbitParams));
+      return;
+    }
+    if (!typing(e) && (e.code === 'Comma' || e.code === 'Period') && !e.ctrlKey && !e.metaKey) {
+      stepRate(e.code === 'Period' ? 1 : -1);
+      return;
+    }
     if ((e.ctrlKey || e.metaKey) && e.code === 'KeyS') {
       e.preventDefault();
       if (viewParams.mode !== 'map') void saveGame();
@@ -1213,13 +1252,11 @@ async function main(): Promise<void> {
     rateChanged: (r) => (timeParams.rate = r),
     dayChanged: (d) => {
       const lon = cameraLon();
-      const days = d - localDayOfYear(gameTime, lon, orbitParams, calendar);
-      gameTime += days * orbitParams.solarDay;
-      globe.resetAtmosphere();
+      const days = Math.round(d - localDayOfYear(gameTime, lon, orbitParams, calendar));
+      jumpTime(gameTime + days * orbitParams.solarDay);
     },
     hoursChanged: (h) => {
-      gameTime = withLocalTime(gameTime, cameraLon(), h * HOUR, orbitParams, calendar);
-      globe.resetAtmosphere();
+      jumpTime(withLocalTime(gameTime, cameraLon(), h * HOUR, orbitParams, calendar));
     },
   });
   const relief = map.relief;
@@ -1408,6 +1445,7 @@ async function main(): Promise<void> {
       saveGame,
       loadSave,
       time: () => gameTime,
+      rate: () => timeParams.rate,
     };
   }
   const viewApply = gui.view;
@@ -1482,11 +1520,15 @@ async function main(): Promise<void> {
       wind: listening ? state.wind.value.length() : 0,
     });
     const lon = cameraLon();
-    timeParams.day = localDayOfYear(gameTime, lon, orbitParams, calendar);
-    timeParams.hours = localSolarTime(gameTime, lon, orbitParams, calendar) / HOUR;
+    // A held slider keeps its value: the clock would overwrite the drag every frame.
+    if (!gui.timeHeld) {
+      timeParams.day = localDayOfYear(gameTime, lon, orbitParams, calendar);
+      timeParams.hours = localSolarTime(gameTime, lon, orbitParams, calendar) / HOUR;
+    }
     timeParams.date = formatLocalDate(gameTime, lon, orbitParams, calendar);
     if (now - lastClockText > 200) {
       lastClockText = now;
+      if (!help.hidden) showClock();
       if (viewParams.mode === 'walk') here.copy(walker.spot);
       else if (viewParams.mode === 'fly') here.copy(globe.observer.spot);
       else latLonToDirection(map.orbit.lat, map.orbit.lon, here);

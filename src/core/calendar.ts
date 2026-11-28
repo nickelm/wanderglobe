@@ -115,6 +115,28 @@ export function sunDirection(
   return latLonToDirection(solarDeclination(t, orbit, cal), subsolarLongitude(t, orbit, cal), out);
 }
 
+/** What the time controls step by (WP-1.12). */
+export type TimeStep = 'hour' | 'day' | 'month';
+
+/** Days in a month for stepping: a twelfth of the year in whole days (30 on Earth's orbit). */
+export function monthDays(orbit: OrbitParams): number {
+  return Math.max(1, Math.round(daysPerYear(orbit) / 12));
+}
+
+/**
+ * World time moved by `n` hours, days or months. An hour is a twenty-fourth of the solar
+ * day; days and months are whole solar days, so the local time of day stays where it was.
+ */
+export function stepTime(t: WorldTime, step: TimeStep, n: number, orbit: OrbitParams): WorldTime {
+  const span =
+    step === 'hour'
+      ? orbit.solarDay / 24
+      : step === 'day'
+        ? orbit.solarDay
+        : monthDays(orbit) * orbit.solarDay;
+  return t + n * span;
+}
+
 /**
  * The WorldTime at which the local solar time at `lon` is `timeOfDay` on the
  * same day as `t` (used by time-of-day controls).

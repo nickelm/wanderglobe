@@ -4,10 +4,13 @@ import {
   defaultEpoch,
   EARTH_ORBIT,
   formatLocalDate,
+  localDayOfYear,
   localSolarTime,
+  monthDays,
   solarDeclination,
   subsolarLongitude,
   sunDirection,
+  stepTime,
   VERNAL_EQUINOX_DAY,
   withLocalTime,
 } from '../src/core/calendar';
@@ -101,5 +104,41 @@ describe('calendar', () => {
     // Summer: the sun stands over the main continent's hemisphere.
     expect(solarDeclination(0, orbit, cal)).toBeGreaterThan(5 * DEG);
     expect(solarDeclination(0, orbit, cs)).toBeLessThan(-5 * DEG);
+  });
+});
+
+describe('stepping time (WP-1.12)', () => {
+  const cal = atDay(40, 9.5 * HOUR);
+  const lon = 30 * DEG;
+  const t0 = 3 * DAY + 1234;
+
+  it('moves by hours, keeping the date within the day', () => {
+    const t = stepTime(t0, 'hour', 1, orbit);
+    expect(t - t0).toBeCloseTo(HOUR, 9);
+    expect(localSolarTime(t, lon, orbit, cal) - localSolarTime(t0, lon, orbit, cal)).toBeCloseTo(
+      HOUR,
+      6,
+    );
+    expect(stepTime(t0, 'hour', -3, orbit) - t0).toBeCloseTo(-3 * HOUR, 9);
+  });
+
+  it('moves by days and months at the same local hour', () => {
+    for (const [step, n, days] of [
+      ['day', 1, 1],
+      ['day', -2, -2],
+      ['month', 1, 30],
+      ['month', -1, -30],
+    ] as const) {
+      const t = stepTime(t0, step, n, orbit);
+      expect(localSolarTime(t, lon, orbit, cal)).toBeCloseTo(
+        localSolarTime(t0, lon, orbit, cal),
+        6,
+      );
+      const d = localDayOfYear(t, lon, orbit, cal) - localDayOfYear(t0, lon, orbit, cal);
+      // Equal up to whole years (the day of the year wraps).
+      const off = d - days;
+      expect(off - 365 * Math.round(off / 365)).toBeCloseTo(0, 6);
+    }
+    expect(monthDays(orbit)).toBe(30);
   });
 });

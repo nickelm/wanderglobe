@@ -95,11 +95,13 @@ The gaps carried from `docs/archive/extraction-notes.md` that touch the foundati
 
 **Done when:** the full suite passes on the development machine, or each remaining failure is a documented, deliberate exception.
 
-### WP-1.12 Time controls — in progress
+### WP-1.12 Time controls — in review
 
 Decision D-089 (P-018, option 1). The debug panel's local hour and day of year are rewritten by the frame loop while they are dragged and apply only on release: stop the loop from overwriting a slider that is held, and apply it as it moves. Keys in the world view: `[` and `]` an hour back and forth, with Shift a day, with Ctrl a month; `,` and `.` slow and speed the clock through its rates. The help line names the keys and shows the local time and date. URL parameters keep working.
 
 **Done when:** in the browser, the hour and the day follow a drag at any clock rate, the keys step time as described, and a test covers the stepping of world time by hours, days and months.
+
+Built 2026-11-28: `stepTime` and `monthDays` in `src/core/calendar.ts` (a month is 30 days, the local hour kept), with tests; the Time folder's sliders apply as they move and the frame loop leaves a held slider alone; the keys work in every mode, with a toast on the map; the help line shows the local date, time and rate. Checked in Chromium on lavapipe: each key, and the hour slider held and dragged at 256×.
 
 ### WP-1.11 Terrain benchmark — decided, to build
 

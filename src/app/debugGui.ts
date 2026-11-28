@@ -245,6 +245,14 @@ export { DEFAULT_GLOBAL_RESOLUTION } from '../world/params';
 export const TIME_RATES = [0, 1, 4, 16, 64, 256] as const;
 
 export class DebugGui {
+  /** The time sliders being dragged or typed in. */
+  private readonly timeHeldBy = new Set<unknown>();
+
+  /** Whether a time slider is held: the app then leaves the day and hour to it. */
+  get timeHeld(): boolean {
+    return this.timeHeldBy.size > 0;
+  }
+
   readonly gui = new GUI({ title: 'Debug' });
   readonly status: DebugGuiStatus = {
     generation: 'idle',
@@ -383,14 +391,32 @@ export class DebugGui {
       .listen()
       .onChange((r: number) => callbacks.rateChanged(r));
     f.add(time, 'date').name('Local date').disable().listen();
-    f.add(time, 'day', 0, Math.ceil(daysPerYear) - 1, 1)
+    // Applied as they move. While one is held (dragged or typed in) the app stops writing the
+    // clock into it, which otherwise overwrote a drag every frame (WP-1.12).
+    const day = f
+      .add(time, 'day', 0, Math.ceil(daysPerYear) - 1, 1)
       .name('Day of year')
       .listen()
-      .onFinishChange((d: number) => callbacks.dayChanged(d));
-    f.add(time, 'hours', 0, 24, 0.05)
+      .onChange((d: number) => callbacks.dayChanged(d));
+    const hours = f
+      .add(time, 'hours', 0, 24, 0.05)
       .name('Local time (h)')
       .listen()
-      .onFinishChange((h: number) => callbacks.hoursChanged(h));
+      .onChange((h: number) => callbacks.hoursChanged(h));
+    for (const c of [day, hours]) {
+      const el = c.domElement;
+      const hold = () => {
+        this.timeHeldBy.add(c);
+      };
+      el.addEventListener('pointerdown', hold);
+      el.addEventListener('focusin', hold);
+      el.addEventListener('focusout', () => {
+        this.timeHeldBy.delete(c);
+      });
+      window.addEventListener('pointerup', () => {
+        if (!el.contains(document.activeElement)) this.timeHeldBy.delete(c);
+      });
+    }
     f.add(time, 'weather').name('Weather here').disable().listen();
   }
 

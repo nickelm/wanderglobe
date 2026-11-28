@@ -158,6 +158,13 @@
   pointer-events: none;
 }
 
+.wg-help-clock {
+  margin-top: 2px;
+  color: #b9c0c8;
+  font-size: 12px;
+  text-align: center;
+}
+
 .wg-help kbd {
   color: #ffb347;
   font: inherit;

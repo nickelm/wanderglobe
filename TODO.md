@@ -13,7 +13,7 @@ The live list. Detail lives in `docs/build-order.md` (packages) and `docs/decisi
 | WP-1.5  | Generation timing baseline        | done           | Laptop: 139.5 s cold, alignment 73%; D-048, D-085 (pool stays at 8); signed off 2026-11-27.                           |
 | WP-1.6a | Planet size: the scale            | done           | D-042, D-086 to D-088: radius 500 km, relief pinned, grids 128/512, belts follow the planet; signed off 2026-11-28.   |
 | WP-1.6b | Planet size: continents, oceans   | done           | Naming bands, straits, climate reaches, weather systems and the map's bands follow the planet; signed off 2026-11-28. |
-| WP-1.12 | Time controls                     | in progress    | D-089 (P-018): sliders that follow a drag, keys for hours, days, months and the clock rate.                           |
+| WP-1.12 | Time controls                     | in review      | `[` `]` hours, Shift days, Ctrl months; `,` `.` clock rate; sliders follow a drag; clock in the help line.            |
 | WP-1.7  | Modern-era content inventory      | decided        | D-043: no modern-era content; every row removed or recast in phase 2 (inventory in the build order).                  |
 | WP-1.8  | Zone vocabulary                   | done           | D-044: the world's zones are the game's zones; no renaming; into the graph in phase 4.                                |
 | WP-1.9  | Extraction gaps                   | open           | See _Known gaps_.                                                                                                     |
@@ -36,6 +36,7 @@ Decided on 2026-11-26: D-042 planet size, D-043 no modern-era content, D-044 zon
 
 Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 
+- [ ] On lavapipe, cancelling a build after the coarse world is on the map loses the WebGPU device (five "Instance dropped in popErrorScope" page errors; a later Load then fails). Cancelling before it no longer does (WP-1.4). Not seen on a GPU: to check on the G14 (debug panel → Cancel generation once the planet shows, then Generate).
 - [ ] `tests/gpu/mapSoak.test.ts`, a leak check for long map sessions, fails on a machine with a GPU: panned at the floor for 16 cycles, the map's relief tiles peak at 274 live geometries in the second half against 234 in the first, so the cache does not settle. The same numbers come out on lavapipe in a cloud session (2026-11-27; the counts climb 32 … 234 in the first eight cycles and 252 … 274 in the last eight): deterministic, not tied to a GPU. A cache-budget issue that predates the extraction; CI has no GPU and skips it.
 - [ ] `tests/gpu/effectsScene.test.ts` times out at 30 s under a full run on a loaded machine and passes alone.
 - [ ] Zone recipes store haze, grading, warmth, clouds and particles, but only the palette shift is applied (the set dresser's levers, D-060).
