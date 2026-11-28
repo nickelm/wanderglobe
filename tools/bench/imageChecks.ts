@@ -177,7 +177,12 @@ export class ImageChecks {
   }
 
   /** After the frame: the three checks on what it drew. */
-  async after(s: WorldScene, eye: Readonly<Vec3d>, radius: number): Promise<CheckFrame> {
+  async after(
+    s: WorldScene,
+    eye: Readonly<Vec3d>,
+    radius: number,
+    lowest?: number,
+  ): Promise<CheckFrame> {
     const t = this.internals(s.terrain);
     const tiles = await this.draw(s.scene, s.camera, t.visible);
     const shells = t.shellsShown.size ? await this.draw(s.scene, s.camera, t.shellsShown) : null;
@@ -197,8 +202,9 @@ export class ImageChecks {
     }
 
     // The lowest drawn ground: every visible point of the surface lies in a drawn tile.
-    let low = Infinity;
-    for (const m of t.visible) low = Math.min(low, m.userData.minHeight as number);
+    let low = lowest ?? Infinity;
+    if (lowest === undefined)
+      for (const m of t.visible) low = Math.min(low, m.userData.minHeight as number);
     const floor = radius + low * t.exaggeration;
     let cracks = 0;
     let mustHit = 0;
@@ -252,6 +258,62 @@ export class ImageChecks {
       }
     }
     return { coplanar, overlap, cracks, mustHit, popped, popMax };
+  }
+
+  /**
+   * Controls that each check can fail: the tiles against themselves must be coplanar on
+   * every pixel they draw, and with the tile nearest the eye hidden, its ground must show as
+   * cracks. Run after a frame; restores what it hides.
+   */
+  async controls(
+    s: WorldScene,
+    eye: Readonly<Vec3d>,
+    radius: number,
+  ): Promise<{ drawn: number; selfCoplanar: number; hiddenCracks: number }> {
+    const t = this.internals(s.terrain);
+    const last = this.last;
+    const previous = this.previous;
+    this.previous = null;
+    const tiles = await this.draw(s.scene, s.camera, t.visible);
+    const again = await this.draw(s.scene, s.camera, t.visible);
+    let drawn = 0;
+    let selfCoplanar = 0;
+    for (let i = 0; i < tiles.depth.length; i++) {
+      const a = tiles.depth[i]!;
+      const b = again.depth[i]!;
+      if (a <= 0) continue;
+      drawn++;
+      if (b > 0 && Math.abs(a - b) <= COPLANAR_EPSILON * Math.max(a, b)) selfCoplanar++;
+    }
+    let nearest: Mesh | null = null;
+    let best = Infinity;
+    for (const m of t.visible) {
+      const d = (m.userData.origin as Vec3d).distanceTo(eye);
+      if (d < best) {
+        best = d;
+        nearest = m;
+      }
+    }
+    let hiddenCracks = 0;
+    if (nearest) {
+      const rest = new Set(t.visible);
+      rest.delete(nearest);
+      const saved = t.visible;
+      t.visible = rest;
+      try {
+        // The lowest ground of all drawn tiles, the hidden one included.
+        const shells = t.shellsShown;
+        t.shellsShown = new Set();
+        const low = Math.min(...[...saved].map((m) => m.userData.minHeight as number));
+        hiddenCracks = (await this.after(s, eye, radius, low)).cracks;
+        t.shellsShown = shells;
+      } finally {
+        t.visible = saved;
+      }
+    }
+    this.last = last;
+    this.previous = previous;
+    return { drawn, selfCoplanar, hiddenCracks };
   }
 
   /**

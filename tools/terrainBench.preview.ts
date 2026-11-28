@@ -14,7 +14,10 @@
  * among them, as bench-<path>-<date>-<t>s.png, read back after the frame's measurement),
  * CHECKS (1: the image checks of tools/bench/imageChecks.ts, coplanarity, cracks and pops, on
  * every CHECK_EVERY-th frame (1), outside the measured time; each check's worst frame is saved
- * as bench-<path>-<date>-<check>.png).
+ * as bench-<path>-<date>-<check>.png), CHECK_CONTROL (1: on the first checked frame, controls
+ * each check must fail: the tiles against themselves, and the nearest tile hidden), CANOPY_RANGE
+ * and CANOPY_FADE (m: the canopy shell's range and fade, 12,000 and 3,000 in the app; a short
+ * range brings the shell's fade band into view for the coplanarity check).
  *
  * The clock is simulated: each frame advances the camera by STEP whatever the frame took, so
  * a run flies the same poses on every machine. Tile synthesis runs at the machine's own pace,
@@ -237,6 +240,10 @@ it(
       });
       const s = b.scene;
       s.cameraMode = 'observer';
+      // The canopy shell's range and fade (m): to bring its fade band, where it flattens onto
+      // the ground (P-017), into the coplanarity check's view.
+      if (env.CANOPY_RANGE) s.terrain.canopy.range.value = Number(env.CANOPY_RANGE);
+      if (env.CANOPY_FADE) s.terrain.canopy.fade.value = Number(env.CANOPY_FADE);
       s.volumetrics.skipWarmUp();
       b.head.renderer.info.autoReset = false;
       const acc: Record<string, number> = {};
@@ -250,6 +257,7 @@ it(
       const yieldToTasks = () => new Promise<void>((r) => setImmediate(r));
       const checks = env.CHECKS === '1' ? new ImageChecks(b.head.renderer, width, height) : null;
       const checkEvery = Math.max(1, Number(env.CHECK_EVERY ?? 1));
+      let controlled = false;
       const frame = async (t: number, check = false) => {
         if (check && checks) {
           // The previous frame's tiles for this frame's camera (the pop check's first picture).
@@ -272,6 +280,14 @@ it(
         const triangles = r.triangles;
         const checked =
           check && checks ? await checks.after(s, s.observer.eye, b.params.radius) : undefined;
+        if (checked && checks && env.CHECK_CONTROL === '1' && !controlled) {
+          controlled = true;
+          const c = await checks.controls(s, s.observer.eye, b.params.radius);
+          console.log(
+            `${name}: controls: tiles against themselves ${c.selfCoplanar} of ${c.drawn} pixels coplanar; ` +
+              `${c.hiddenCracks} crack pixels with the nearest tile hidden`,
+          );
+        }
         // Tile and plan results resolve in tasks of their own: let them land between frames.
         await yieldToTasks();
         return {
