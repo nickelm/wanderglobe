@@ -6,7 +6,7 @@
  * and that no WebGPU error, device loss or page error occurred. Exits 1 on a failure.
  *
  *   npm run build && npm run preview        (in another shell)
- *   node tools/browser.smoke.mjs
+ *   npm run smoke            (once per machine: npx playwright install chromium)
  *
  * Env: APP (http://localhost:4173/wanderglobe/), SEED (1983), GRES (the app's default),
  * WORLD (prefix of a world from tools/browser.world.preview.ts, e.g.

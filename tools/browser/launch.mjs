@@ -2,9 +2,10 @@
  * Starts Chromium with WebGPU for tools that run the real app (tools/browser.smoke.mjs),
  * and finds Playwright for the tools that need a browser at all.
  *
- * Playwright is no dependency of the repo. `loadPlaywright` takes it from the repo's
- * node_modules if someone installed it there, from NODE_PATH, from PLAYWRIGHT_DIR (a
- * node_modules directory), or from /opt/node-tools/node_modules (cloud sessions).
+ * Playwright is a dev dependency, pinned to the version whose Chromium cloud sessions have
+ * preinstalled (1.63, Chromium build 1243 in /opt/pw-browsers); install its browser once per
+ * machine with `npx playwright install chromium`. `loadPlaywright` takes the repo's copy, then
+ * PLAYWRIGHT_DIR (a node_modules directory) or /opt/node-tools/node_modules.
  *
  * `launch` opens the app's origin in a persistent profile, so that a world generated once
  * stays in the browser's IndexedDB for the next run. WebGPU comes from one of three places
@@ -52,9 +53,8 @@ export function loadPlaywright() {
     }
   }
   throw new Error(
-    'Playwright is not installed. It is no dependency of the repo: install it anywhere ' +
-      '(npm i playwright && npx playwright install chromium) and point PLAYWRIGHT_DIR or ' +
-      'NODE_PATH at that node_modules.',
+    'Playwright is not installed: run npm install (it is a dev dependency), then ' +
+      'npx playwright install chromium once.',
   );
 }
 
