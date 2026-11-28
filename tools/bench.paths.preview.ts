@@ -9,10 +9,12 @@
  *
  * - walk: the walker's eye (2 m) at running speed (5.5 m/s) from a village over open ground,
  *   in through a forest edge and 200 m into closed forest, from the level-6 tiles' forest.
- * - summit: 20 s up the last 500 m to the highest land at 30 m above the ground, then a full
- *   turn in 40 s at 2 m, looking at the horizon.
- * - gorge: along the rim of the deepest arid canyon (tools/landscapeSpots.ts) for 30 s at 2 m,
- *   then 30 s out over it at 30 m above its floor.
+ * - summit: 20 s up the last 500 m to the highest point of the level-6 tiles near the highest
+ *   global cell, from 30 m above the ground to 2 m, then a full turn in 40 s, looking at the
+ *   horizon.
+ * - gorge: 30 s at 2 m along the rim where the level-6 ground falls furthest within 300 m in
+ *   the country of the canyon spot (tools/landscapeSpots.ts), then 30 s out over the drop,
+ *   following the ground down at 30 m above it.
  * - glide: a griffin at 300 m above the ground and 30 m/s for 60 s across a seam of the cube's
  *   faces, over land as close to the main continent as a seam passes.
  */
@@ -98,6 +100,36 @@ it('lays out the benchmark paths', async () => {
     }),
   });
   const LEVEL = 6;
+  /** Height and cover of the level-6 tiles within `radius` m of `center`. */
+  const groundNear = async (center: Readonly<Vec3d>, radius: number) => {
+    const keys = new Map<string, ReturnType<typeof tileForDirection>>();
+    for (let h = 0; h < 16; h++)
+      for (let dist = 0; dist <= radius; dist += 400) {
+        const k = tileForDirection(sampler.offset(center, (h * Math.PI) / 8, dist), LEVEL);
+        keys.set(tileKeyString(k), k);
+      }
+    const tiles = await synth.generate([...keys.values()]);
+    return tileHeightSampler(
+      new Map(
+        tiles.map((t) => [
+          tileKeyString(t.key),
+          { height: t.height, cover: groundCover(t.material) },
+        ]),
+      ),
+      LEVEL,
+    );
+  };
+  /** Points on a square grid of `step` m within `radius` m of `center`. */
+  const around = (center: Readonly<Vec3d>, radius: number, step: number) => {
+    const out: Vec3d[] = [];
+    for (let y = -radius; y <= radius; y += step)
+      for (let x = -radius; x <= radius; x += step) {
+        const r = Math.hypot(x, y);
+        if (r <= radius)
+          out.push(r > 0 ? sampler.offset(center, Math.atan2(x, y), r) : center.clone());
+      }
+    return out;
+  };
   const sp = built.graph.settlements;
   const main = new Vec3d(...world.info.mainContinent);
   // Villages with forest in their global cell's neighborhood, nearest the main continent first.
@@ -116,23 +148,7 @@ it('lays out the benchmark paths', async () => {
     .slice(0, 12);
   let walk: BenchPath | null = null;
   for (const v of villages) {
-    // The level-6 tiles within 1.6 km of the village.
-    const keys = new Map<string, ReturnType<typeof tileForDirection>>();
-    for (let h = 0; h < 16; h++)
-      for (const dist of [0, 400, 800, 1200, 1600]) {
-        const k = tileForDirection(sampler.offset(v.p, (h * Math.PI) / 8, dist), LEVEL);
-        keys.set(tileKeyString(k), k);
-      }
-    const tiles = await synth.generate([...keys.values()]);
-    const ground = tileHeightSampler(
-      new Map(
-        tiles.map((t) => [
-          tileKeyString(t.key),
-          { height: t.height, cover: groundCover(t.material) },
-        ]),
-      ),
-      LEVEL,
-    );
+    const ground = await groundNear(v.p, 1600);
     const forest = (d: Readonly<Vec3d>) => coverForest(ground.cover(d));
     // A heading on which open ground gives way to closed forest 250–700 m out, which then
     // holds for 200 m.
@@ -168,16 +184,22 @@ it('lays out the benchmark paths', async () => {
   write(walk);
 
   // ---- summit: the highest land, the last 500 m up, then a full turn.
+  // The highest global cell holds the range's top; its highest point on the level-6 tiles
+  // within 2 km of the cell is the summit.
   let top = -1;
   for (let c = 0; c < global.height.length; c++)
     if (top < 0 || global.height[c]! > global.height[top]!) top = c;
-  const summit = cellCenterDirection(global.n, top);
+  const topCell = cellCenterDirection(global.n, top);
+  const peakGround = await groundNear(topCell, 2500);
+  let summit = topCell.clone();
+  for (const q of around(topCell, 2000, 25))
+    if (peakGround.height(q) > peakGround.height(summit)) summit = q;
   // Approach from the side the ground falls away to least steeply: the way up a ridge.
   let approach = 0;
   let gentlest = Infinity;
-  for (let h = 0; h < 16; h++) {
-    const a = (h * Math.PI) / 8;
-    const drop = sampler.height(summit) - sampler.height(sampler.offset(summit, a, 500));
+  for (let h = 0; h < 32; h++) {
+    const a = (h * Math.PI) / 16;
+    const drop = peakGround.height(summit) - peakGround.height(sampler.offset(summit, a, 500));
     if (drop < gentlest) {
       gentlest = drop;
       approach = a;
@@ -187,7 +209,7 @@ it('lays out the benchmark paths', async () => {
   write({
     ...base,
     name: 'summit',
-    description: `Up the last 500 m to the highest land (${sampler.height(summit).toFixed(0)} m), then a full turn`,
+    description: `Up the last 500 m (${gentlest.toFixed(0)} m of climb) to the highest land (${peakGround.height(summit).toFixed(0)} m on the level-6 tiles), then a full turn`,
     keys: [
       key(0, start, 30, -0.1),
       key(20, summit, 2, -0.02),
@@ -195,23 +217,43 @@ it('lays out the benchmark paths', async () => {
     ],
   });
 
-  // ---- gorge: along the rim of the canyon spot, then out over it.
+  // ---- gorge: along a rim of the canyon country, then out over the drop and down.
+  // The canyon spot looks 3–8 km across the deepest ground of an arid upland; the rim is
+  // the point within 6 km of where it looks whose ground falls furthest within 300 m on the
+  // level-6 tiles, and the path crosses it facing that fall.
   const spots = await findSpots(global, R);
   const canyon = spots.get('canyon') ?? spots.get('glacial') ?? spots.get('peaks');
   if (!canyon) throw new Error('No canyon, glacial valley or peak to lay out the gorge path');
-  const rimDir = canyon.facing + Math.PI / 2;
-  const rimStart = sampler.offset(canyon.point, rimDir + Math.PI, 150);
-  const rimEnd = sampler.offset(canyon.point, rimDir, 150);
-  const over = sampler.offset(rimEnd, canyon.facing, 600);
+  const focus = sampler.offset(canyon.point, canyon.facing, 4000);
+  const gorgeGround = await groundNear(focus, 7000);
+  let rim = focus;
+  let fall = 0;
+  let across = 0;
+  for (const q of around(focus, 6000, 100)) {
+    const hq = gorgeGround.height(q);
+    for (let h = 0; h < 16; h++) {
+      const a = (h * Math.PI) / 8;
+      const drop = hq - gorgeGround.height(sampler.offset(q, a, 300));
+      if (drop > fall) {
+        fall = drop;
+        rim = q;
+        across = a;
+      }
+    }
+  }
+  const along = across + Math.PI / 2;
+  const rimStart = sampler.offset(rim, along + Math.PI, 150);
+  const rimEnd = sampler.offset(rim, along, 150);
+  const over = sampler.offset(rimEnd, across, 600);
   write({
     ...base,
     name: 'gorge',
-    description: `Along the rim of the ${canyon.kind} spot (${canyon.note}), then out over it`,
+    description: `Along a rim of the ${canyon.kind} spot's country (${canyon.note}), where the ground falls ${fall.toFixed(0)} m in 300 m, then out over the drop and down`,
     keys: [
-      key(0, rimStart, 2, -0.15, { heading: rimDir }),
-      key(30, rimEnd, 2, -0.15, { heading: rimDir }),
-      key(32, rimEnd, 2, -0.3, { heading: canyon.facing }),
-      key(60, over, 30, -0.3, { heading: canyon.facing }),
+      key(0, rimStart, 2, -0.15, { heading: along }),
+      key(30, rimEnd, 2, -0.15, { heading: along }),
+      key(32, rimEnd, 2, -0.3, { heading: across }),
+      key(60, over, 30, -0.3, { heading: across }),
     ],
   });
 
