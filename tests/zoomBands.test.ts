@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { KM } from '../src/core/units';
+import { KM as KILOMETER, PLANET_SCALE } from '../src/core/units';
+
+/** The test's altitudes are Part II's figures on the 1,000 km planet, scaled with the planet. */
+const KM = KILOMETER * PLANET_SCALE;
 import {
   BAND_FADE_TIME,
   BAND_HYSTERESIS,

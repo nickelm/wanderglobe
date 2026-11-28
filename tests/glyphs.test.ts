@@ -95,7 +95,8 @@ describe('glyph layout', () => {
 
   it('resamples polylines evenly and measures headings from east', () => {
     const line = Float64Array.from([0, 0, 1, Math.sin(0.1), 0, Math.cos(0.1)]);
-    const r = resample(line, 10e3, RADIUS);
+    // 0.1 rad: 50 km on the 500 km planet, ten pieces of 5 km.
+    const r = resample(line, 5e3, RADIUS);
     expect(r.length).toBe(10);
     expect(headingOf([0, 0, 1], [1, 0, 0])).toBeCloseTo(0, 9);
     expect(headingOf([0, 0, 1], [0, 1, 0])).toBeCloseTo(Math.PI / 2, 9);

@@ -24,7 +24,7 @@ import type { WorldCalendar, OrbitParams } from '../core/calendar';
 import { latLonToDirection } from '../core/coords';
 import { CubeGrid } from '../core/cubeGrid';
 import { tileKeyString } from '../core/tiles';
-import { DEG, HOUR, KM } from '../core/units';
+import { DEG, HOUR, KM, PLANET_SCALE } from '../core/units';
 import type { WorldTime } from '../core/units';
 import { Vec3d } from '../core/vec3d';
 import { makeZoneShift } from '../render/common/zoneLook';
@@ -155,7 +155,7 @@ interface PendingWalk {
 }
 
 /** The map camera's altitude over a spot when the map opens. */
-const MAP_ALTITUDE = 350 * KM;
+const MAP_ALTITUDE = 350 * KM * PLANET_SCALE;
 
 async function main(): Promise<void> {
   // First, so the deployed version shows even if WebGPU is missing.

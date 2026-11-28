@@ -13,6 +13,7 @@
  * planet's surface. Cell indices refer to the coarse grid the graph was built
  * on (`resolution` cells per face edge); readers treat them as opaque ids.
  */
+import { PLANET_SCALE } from '../../core/units';
 
 export type Point = [number, number, number];
 
@@ -492,10 +493,10 @@ export interface WorldGraph {
 
 /** Minimum distance between candidate port sites (m). */
 export const PORT_SPACING = 120e3;
-/** Islands closer than this, coast to coast, merge into one archipelago (m). */
-export const ARCHIPELAGO_LINK = 300e3;
-/** Straits narrower than this are recorded on the shipping routes (m). */
-export const STRAIT_MAX_WIDTH = 150e3;
+/** Islands closer than this, coast to coast, merge into one archipelago (m; follows the planet). */
+export const ARCHIPELAGO_LINK = 300e3 * PLANET_SCALE;
+/** Straits narrower than this are recorded on the shipping routes (m; follows the planet). */
+export const STRAIT_MAX_WIDTH = 150e3 * PLANET_SCALE;
 
 // ---- Helpers ----
 

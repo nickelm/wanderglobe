@@ -4,7 +4,7 @@ import { latLonToDirection } from '../../src/core/coords';
 import { buildWorldGraphWithContext } from '../../src/world/graph/builder';
 import type { GraphBuild } from '../../src/world/graph/builder';
 import { BRIDGE_MIN_DISCHARGE } from '../../src/world/graph/movement';
-import { DEG } from '../../src/core/units';
+import { DEG, LANDFORM_RADIUS, PLANET_RADIUS } from '../../src/core/units';
 import { Biome } from '../../src/world/biomes';
 import type { WorldGraph } from '../../src/world/graph/graph';
 import type { WorldGraphInput } from '../../src/world/graph/input';
@@ -14,8 +14,8 @@ export interface Box {
   lon: [number, number];
 }
 
-export const RADIUS = 1_000_000;
-export const RELIEF = RADIUS / 6_371_000;
+export const RADIUS = PLANET_RADIUS;
+export const RELIEF = LANDFORM_RADIUS / 6_371_000;
 
 /**
  * Flat grassland at 100 m inside the boxes (degrees), ocean 300 m deep
@@ -114,7 +114,7 @@ export function riverWorld(seed: number): { build: GraphBuild; river: Set<number
       { lat: [-20, 20], lon: [-80, 20] },
       { lat: [-12, 12], lon: [105, 140] },
     ],
-    (_lat, lon) => 2000 * (RADIUS / 6_371_000) * Math.exp(-(((lon + 30) / 1.5) ** 2)),
+    (_lat, lon) => 2000 * RELIEF * Math.exp(-(((lon + 30) / 1.5) ** 2)),
   );
   const g = input.grid;
   const receiver = new Int32Array(g.cellCount).fill(-1);

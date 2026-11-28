@@ -18,17 +18,17 @@
  * Pure TypeScript with no Three.js, so it is unit-tested in Node; the scene copies the
  * fades into TSL uniforms (mapScene.ts).
  */
-import { KM } from '../../core/units';
+import { KM, PLANET_SCALE } from '../../core/units';
 import type { Meters, Seconds } from '../../core/units';
 
 export type ZoomBand = 'globe' | 'continent' | 'region';
 /** From the highest altitudes down. */
 export const ZOOM_BANDS: readonly ZoomBand[] = ['globe', 'continent', 'region'];
 
-/** Lower edge of the Globe band (where the camera stops tilting). */
-export const GLOBE_BAND_FLOOR = 1500 * KM;
-/** Lower edge of the Continent band. */
-export const CONTINENT_BAND_FLOOR = 400 * KM;
+/** Lower edge of the Globe band (where the camera stops tilting); follows the planet. */
+export const GLOBE_BAND_FLOOR = 1500 * KM * PLANET_SCALE;
+/** Lower edge of the Continent band; follows the planet. */
+export const CONTINENT_BAND_FLOOR = 400 * KM * PLANET_SCALE;
 /** Fraction by which the altitude must clear an edge before the band changes. */
 export const BAND_HYSTERESIS = 0.08;
 /** Real time for a band's content to fade fully in or out. */

@@ -44,7 +44,7 @@ import { Noise3 } from '../../core/noise';
 import { rng } from '../../core/rng';
 import type { Rng, WorldSeed } from '../../core/rng';
 import type { WorldTime, Meters } from '../../core/units';
-import { DEG, HOUR, KM } from '../../core/units';
+import { DEG, HOUR, KM, landformScale } from '../../core/units';
 import { Vec3d } from '../../core/vec3d';
 import type { WeatherClimate } from './climate';
 import {
@@ -107,6 +107,7 @@ interface KindSpec {
   /** Latitude band (degrees): mean and spread, clamped to [min, max]. */
   lat: [number, number, number, number];
   peak: [number, number];
+  /** Radius range (m) at R₀, scaled by R / R₀ at spawn. */
   radius: [number, number];
   life: [number, number];
 }
@@ -399,7 +400,8 @@ export class WeatherModel {
         }
         const roll = r.nextFloat();
         const peak = r.range(spec.peak[0], spec.peak[1]);
-        const radius = r.range(spec.radius[0], spec.radius[1]);
+        // Sizes set on the 1,000 km planet: systems follow the planet (WP-1.6b).
+        const radius = r.range(spec.radius[0], spec.radius[1]) * landformScale(this.config.radius);
         const life = r.range(spec.life[0], spec.life[1]);
         const drift = r.range(-0.5, 0.5);
         if (roll >= accept) continue;

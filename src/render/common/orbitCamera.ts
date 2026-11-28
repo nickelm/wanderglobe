@@ -15,7 +15,7 @@
  * moves with the keyboard (`input`) at a speed proportional to altitude.
  */
 import { latLonToDirection } from '../../core/coords';
-import { DEG, KM, PLANET_RADIUS } from '../../core/units';
+import { DEG, KM, PLANET_RADIUS, PLANET_SCALE } from '../../core/units';
 import type { Meters, Radians } from '../../core/units';
 import { Vec3d } from '../../core/vec3d';
 import { moveOnSphere } from './sphereMove';
@@ -29,7 +29,7 @@ export interface OrbitCameraLimits {
 
 export const DEFAULT_ORBIT_LIMITS: OrbitCameraLimits = {
   minAltitude: 500,
-  maxAltitude: 5000 * KM,
+  maxAltitude: 5000 * KM * PLANET_SCALE,
   maxTilt: 75 * DEG,
 };
 

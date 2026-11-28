@@ -16,7 +16,7 @@
  * the scene copies the results onto a Three camera at the origin.
  */
 import { latLonToDirection } from '../../core/coords';
-import { DEG, KM } from '../../core/units';
+import { DEG, KM, PLANET_SCALE } from '../../core/units';
 import type { Meters, Radians } from '../../core/units';
 import { Vec3d } from '../../core/vec3d';
 import { moveOnSphere } from '../common/sphereMove';
@@ -33,14 +33,14 @@ export interface MapCameraLimits {
   tiltStart: Meters;
 }
 
-/** The zoom floor (Part II; tunable). */
+/** The zoom floor (Part II; tunable): regions and towns keep their size, so it does not follow the planet. */
 export const MAP_FLOOR = 100 * KM;
-/** The ceiling, where the full globe fills the screen. */
-export const MAP_CEILING = 3000 * KM;
+/** The ceiling, where the full globe fills the screen; follows the planet. */
+export const MAP_CEILING = 3000 * KM * PLANET_SCALE;
 /** Tilt at the floor. */
 export const MAP_MAX_TILT = 50 * DEG;
 /** The camera looks straight down from here up (the Globe band's lower edge). */
-export const MAP_TILT_START = 1500 * KM;
+export const MAP_TILT_START = 1500 * KM * PLANET_SCALE;
 
 export const MAP_CAMERA_LIMITS: MapCameraLimits = {
   floor: MAP_FLOOR,

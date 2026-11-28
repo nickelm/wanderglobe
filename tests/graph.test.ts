@@ -75,8 +75,8 @@ describe('world graph on a synthetic strait', () => {
     const lane = g.lanes.find((l) => l.a === Math.min(west, east) && l.b === Math.max(west, east))!;
     expect(lane).toBeDefined();
     // Through the channel, not around the walls.
-    expect(lane.length).toBeLessThan(1400e3);
-    expect(lane.minWidth).toBeGreaterThan(80e3);
+    expect(lane.length).toBeLessThan(700e3);
+    expect(lane.minWidth).toBeGreaterThan(40e3);
     expect(lane.minWidth).toBeLessThan(STRAIT_MAX_WIDTH);
     const strait = g.straits.find((c) => c.lanes.includes(lane.id))!;
     expect(strait).toBeDefined();

@@ -72,7 +72,7 @@ describe('peaks by prominence', () => {
 });
 
 describe('features on a synthetic world', () => {
-  // A ring continent around an inland sea that opens east through a 6° (105 km)
+  // A ring continent around an inland sea that opens east through a 6° (52 km)
   // channel, with an east–west ridge on its northern wall.
   const input = boxWorld(
     96,
@@ -114,7 +114,7 @@ describe('features on a synthetic world', () => {
     expect(water.length).toBeGreaterThanOrEqual(2);
     const straits = featuresOfKind(f, FeatureKind.Strait);
     expect(straits.length).toBeGreaterThanOrEqual(1);
-    // The channel is 6° wide (about 105 km at R = 1,000 km), at longitude 45–60° E.
+    // The channel is 6° wide (about 52 km at R = 500 km), at longitude 45–60° E.
     const s = straits.find((i) => {
       const { lat, lon } = pointLatLon([
         f.anchor[i * 3]!,

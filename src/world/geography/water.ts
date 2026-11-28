@@ -21,6 +21,7 @@
  *   narrower.
  * - **Lakes.** Connected lake cells (lake depth > 0) of at least LAKE_MIN_AREA.
  */
+import { PLANET_AREA_SCALE, PLANET_SCALE } from '../../core/units';
 import { Vec3d } from '../../core/vec3d';
 import { FeatureKind, STRAIT_MAX_WIDTH, surfaceDistance } from '../graph/graph';
 import type { Point } from '../graph/graph';
@@ -29,14 +30,15 @@ import type { GeographyInput } from './context';
 import { nearestSource } from './context';
 import { cellArea, cellPoint, components, regionShape } from './shape';
 
+// Sizes of water bodies follow the planet (PLANET_SCALE, WP-1.6b); lakes keep theirs.
 export const SADDLE_RATIO = 0.6;
-export const BASIN_MIN_PEAK = 25e3;
-export const BAY_MIN_AREA = 6_000e6;
-export const SEA_MIN_AREA = 50_000e6;
-export const OCEAN_MIN_AREA = 1_200_000e6;
-export const OCEAN_MIN_OPEN = 250e3;
+export const BASIN_MIN_PEAK = 25e3 * PLANET_SCALE;
+export const BAY_MIN_AREA = 6_000e6 * PLANET_AREA_SCALE;
+export const SEA_MIN_AREA = 50_000e6 * PLANET_AREA_SCALE;
+export const OCEAN_MIN_AREA = 1_200_000e6 * PLANET_AREA_SCALE;
+export const OCEAN_MIN_OPEN = 250e3 * PLANET_SCALE;
 export const LAKE_MIN_AREA = 400e6;
-const STRAIT_MERGE = 120e3;
+const STRAIT_MERGE = 120e3 * PLANET_SCALE;
 
 class UnionFind {
   readonly parent: Int32Array;

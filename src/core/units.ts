@@ -58,6 +58,15 @@ export const PLANET_RADIUS: Meters = 500_000;
  */
 export const LANDFORM_RADIUS: Meters = 1_000_000;
 
+/**
+ * R / R₀ for the default planet: what is sized for continents, oceans and the climate in
+ * meters is the 1,000 km planet's figure times this (lengths) or its square (areas), so it
+ * shrinks with the planet (WP-1.6b). Constants set this way hold for the default radius.
+ */
+export const PLANET_SCALE = PLANET_RADIUS / LANDFORM_RADIUS;
+/** PLANET_SCALE², for areas. */
+export const PLANET_AREA_SCALE = PLANET_SCALE * PLANET_SCALE;
+
 /** R / R₀: multiply a landform's unit-sphere frequency by it, divide an angle by it. */
 export function landformScale(radius: Meters): number {
   return radius / LANDFORM_RADIUS;

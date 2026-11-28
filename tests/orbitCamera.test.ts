@@ -13,7 +13,7 @@ describe('OrbitCamera', () => {
     expect(Math.abs(cam.up.dot(cam.forward))).toBeLessThan(1e-12);
   });
 
-  it('clamps zoom between the ground clearance and 5,000 km', () => {
+  it('clamps zoom between the ground clearance and the ceiling (2,500 km)', () => {
     const cam = new OrbitCamera();
     cam.zoom(-100);
     cam.update(0);
@@ -21,7 +21,7 @@ describe('OrbitCamera', () => {
     expect(cam.altitude).toBeCloseTo(2 * KM, 6);
     cam.zoom(100);
     cam.update(0);
-    expect(cam.altitude).toBeCloseTo(5000 * KM, 6);
+    expect(cam.altitude).toBeCloseTo(DEFAULT_ORBIT_LIMITS.maxAltitude, 6);
   });
 
   it('keeps 500 m above the ground under it once the ground is known', () => {
@@ -37,7 +37,7 @@ describe('OrbitCamera', () => {
   });
 
   it('keeps near below the clearance and far at the horizon', () => {
-    for (const h of [600, 10 * KM, 500 * KM, 5000 * KM]) {
+    for (const h of [600, 10 * KM, 500 * KM, DEFAULT_ORBIT_LIMITS.maxAltitude]) {
       const cam = new OrbitCamera(R, DEFAULT_ORBIT_LIMITS, h);
       cam.groundHeight = 100;
       cam.altitude = cam.targetAltitude = h;

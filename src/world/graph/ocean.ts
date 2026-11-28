@@ -22,6 +22,7 @@
  * - **Node distance.** Sea distance between the ocean cells touching each
  *   node's land, coast to coast.
  */
+import { PLANET_AREA_SCALE, PLANET_SCALE } from '../../core/units';
 import { CubeGrid } from '../../core/cubeGrid';
 import { MinHeap } from '../../core/heap';
 import { Vec3d } from '../../core/vec3d';
@@ -36,9 +37,9 @@ const MIN_WATER = 0.25;
 const SHALLOW_REF_DEPTH = 200;
 const DOMINATION_SLACK = 1.1;
 /** Landmasses at least this large are major nodes (m²). */
-const MAJOR_AREA = 50_000e6;
-const END_MARGIN = 150e3;
-const STRAIT_MERGE = 150e3;
+const MAJOR_AREA = 50_000e6 * PLANET_AREA_SCALE;
+const END_MARGIN = 150e3 * PLANET_SCALE;
+const STRAIT_MERGE = 150e3 * PLANET_SCALE;
 
 export class OceanGrid {
   readonly grid: CubeGrid;

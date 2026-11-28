@@ -31,7 +31,7 @@ import { directionToCubeFace } from '../core/coords';
 import type { CubeFaceUv } from '../core/coords';
 import { Noise3 } from '../core/noise';
 import type { Rng } from '../core/rng';
-import { DEG, KM } from '../core/units';
+import { DEG, KM, landformScale } from '../core/units';
 import { Vec3d } from '../core/vec3d';
 import { clamp, distanceFromSources } from './fields';
 import type { PlanetParams } from './params';
@@ -199,7 +199,11 @@ export function computeClimate(
     ocean[c] = height[c]! <= 0 ? 1 : 0;
     land[c] = 1 - ocean[c]!;
   }
-  const maxReach = (2500 * KM) / params.radius;
+  // The climate's reaches were set on the 1,000 km planet and follow the planet: a coast's
+  // influence reaches as far across a continent of half the size (WP-1.6b).
+  const cs = landformScale(params.radius);
+  const REACH = 2500 * KM * cs;
+  const maxReach = REACH / params.radius;
   const inland = distanceFromSources(grid, ocean, maxReach);
   const offshore = distanceFromSources(grid, land, maxReach);
 
@@ -223,17 +227,17 @@ export function computeClimate(
     grid.center(c, x);
     const lat = Math.asin(clamp(x.y, -1, 1));
     const b = bin(lat);
-    const d = inland.angle[c] === Infinity ? 2500 * KM : inland.angle[c]! * params.radius;
-    const dOff = offshore.angle[c] === Infinity ? 2500 * KM : offshore.angle[c]! * params.radius;
+    const d = inland.angle[c] === Infinity ? REACH : inland.angle[c]! * params.radius;
+    const dOff = offshore.angle[c] === Infinity ? REACH : offshore.angle[c]! * params.radius;
     const latWarp =
       TEMPERATURE_LATITUDE_WARP * tNoise.fbm(x.x * 1.1, x.y * 1.1, x.z * 1.1, 3) +
       0.35 * TEMPERATURE_LATITUDE_WARP * tNoise.fbm(x.x * 3.5 + 7.3, x.y * 3.5, x.z * 3.5, 3);
     const latT = clamp(Math.abs(lat) + latWarp, 0, Math.PI / 2);
     const refAlt = Math.max(0, height[c]!) / params.reliefScale;
     const interiorChill =
-      ocean[c] === 1 ? 0 : 7 * Math.sin(Math.abs(lat)) * (1 - Math.exp(-d / (600 * KM)));
+      ocean[c] === 1 ? 0 : 7 * Math.sin(Math.abs(lat)) * (1 - Math.exp(-d / (600 * KM * cs)));
     const oceanWarmth =
-      ocean[c] === 1 ? 9 * Math.sin(Math.abs(lat)) * (1 - Math.exp(-dOff / (500 * KM))) : 0;
+      ocean[c] === 1 ? 9 * Math.sin(Math.abs(lat)) * (1 - Math.exp(-dOff / (500 * KM * cs))) : 0;
     temperature[c] =
       seaLevelTemperature(latT) +
       K_PER_WATT_MEAN * (qMean[b]! - qEarth[b]!) +
@@ -244,7 +248,7 @@ export function computeClimate(
       LAPSE_RATE * refAlt;
     condensationTemp[c] = temperature[c]! + interiorChill;
     // Thermal inertia: the ocean swings about a quarter as much as a continental interior.
-    const response = ocean[c] === 1 ? 0.25 : 0.35 + 0.65 * (1 - Math.exp(-d / (400 * KM)));
+    const response = ocean[c] === 1 ? 0.25 : 0.35 + 0.65 * (1 - Math.exp(-d / (400 * KM * cs)));
     temperatureRange[c] = K_PER_WATT_SEASON * qSwing[b]! * response;
   }
 
@@ -264,7 +268,7 @@ export function computeClimate(
     cHeight[cc0] += (Math.max(0, height[c]!) / params.reliefScale) * w;
     cTemp[cc0] += condensationTemp[c]! * w;
     cOcean[cc0] += ocean[c]! * w;
-    const dIn = inland.angle[c] === Infinity ? 2500 * KM : inland.angle[c]! * params.radius;
+    const dIn = inland.angle[c] === Infinity ? REACH : inland.angle[c]! * params.radius;
     cInland[cc0] += dIn * w;
   }
 
@@ -354,7 +358,7 @@ export function computeClimate(
    * decays with distance from the sea.
    */
   const EDDY_FRACTION = 0.6;
-  const EDDY_REACH = 1200 * KM;
+  const EDDY_REACH = 1200 * KM * landformScale(params.radius);
   let q = new Float64Array(cc);
   let qNext = new Float64Array(cc);
   const rain = new Float64Array(cc);

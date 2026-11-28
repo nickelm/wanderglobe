@@ -45,7 +45,7 @@ import { Vector3 } from 'three/webgpu';
 import type { Node } from 'three/webgpu';
 import { clamp, dot, max, mix, normalize, select, uniform, vec3 } from 'three/tsl';
 import { moonlightFraction } from '../../../core/moon';
-import { DEG, KM, PLANET_RADIUS } from '../../../core/units';
+import { DEG, KM, PLANET_RADIUS, PLANET_SCALE } from '../../../core/units';
 import type { Vec3d } from '../../../core/vec3d';
 import { AtmosphereNodes } from '../atmosphere/atmosphere';
 import { earthLikeAtmosphere, LUMA } from '../atmosphere/model';
@@ -77,6 +77,9 @@ const smooth = (a: number, b: number, x: number) => {
 /** Stops by which the light is raised at the end of twilight. */
 export const TWILIGHT_STOPS = 4.6;
 
+/** Altitudes (m) over which the exposure hands over to the view from orbit; they follow the planet. */
+const ORBIT_LIGHT: [number, number] = [60 * KM * PLANET_SCALE, 200 * KM * PLANET_SCALE];
+
 /**
  * The factor on the sun's illuminance at a sun elevation (rad) at the camera:
  * 1 from 8° up, about 2 at the horizon, 6 at −6°, 16 at −12° and 24 from −18°
@@ -85,7 +88,7 @@ export const TWILIGHT_STOPS = 4.6;
  */
 export function twilightGain(sunElevation: number, altitude = 0): number {
   const stops = TWILIGHT_STOPS * smooth(8 * DEG, -18 * DEG, sunElevation);
-  return 2 ** (stops * (1 - smooth(60 * KM, 200 * KM, altitude)));
+  return 2 ** (stops * (1 - smooth(ORBIT_LIGHT[0], ORBIT_LIGHT[1], altitude)));
 }
 
 /** How far the night's own light (moon, stars) has taken over, 0..1, at a sun elevation (rad). */
@@ -137,7 +140,7 @@ export function surfaceExposure(
     (peak - 1) *
       smooth(16 * DEG, 4 * DEG, sunElevation) *
       (1 - smooth(-4 * DEG, -12 * DEG, sunElevation)) *
-      (1 - smooth(60 * KM, 200 * KM, altitude))
+      (1 - smooth(ORBIT_LIGHT[0], ORBIT_LIGHT[1], altitude))
   );
 }
 

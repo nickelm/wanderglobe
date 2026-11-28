@@ -9,12 +9,14 @@
  *   principal direction across its extent.
  * - Each land node's `feature` is set to its continent, island or archipelago.
  */
+import { PLANET_AREA_SCALE } from '../../core/units';
 import { FeatureKind } from '../graph/graph';
 import type { FeatureBuilder } from './builder';
 import type { GeographyInput } from './context';
 import { along, cellPoint, dot, normalize, regionShape, tangentFrame } from './shape';
 
-export const CONTINENT_MIN_AREA = 250_000e6;
+/** At least this (m²) is a continent: the 1,000 km planet's 250,000 km² times PLANET_AREA_SCALE. */
+export const CONTINENT_MIN_AREA = 250_000e6 * PLANET_AREA_SCALE;
 export const ISLAND_MIN_AREA = 150e6;
 
 export function extractLand(input: GeographyInput, fb: FeatureBuilder, region: Int32Array): void {

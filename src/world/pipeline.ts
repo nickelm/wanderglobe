@@ -6,6 +6,7 @@
  * The output is plain typed arrays and numbers, which a worker can transfer
  * without copying.
  */
+import { PLANET_AREA_SCALE } from '../core/units';
 import {
   continentDivergence,
   DISTINCT_JSD,
@@ -134,7 +135,7 @@ export const PIPELINE_STAGES = [
 ] as const;
 
 /** Smallest landmass counted in `WorldInfo.landmassCount` (design, "Reading the World"). */
-export const LANDMASS_MIN_AREA = 2000e6;
+export const LANDMASS_MIN_AREA = 2000e6 * PLANET_AREA_SCALE;
 
 export interface GenerateOptions {
   /** Cells per cube-face edge. */

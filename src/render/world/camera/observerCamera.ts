@@ -28,7 +28,7 @@
  *   at least 0.1 m), and the far plane at the horizon plus the tallest
  *   terrain beyond it. This range needs the reversed depth buffer (main.ts).
  */
-import { DEG, KM } from '../../../core/units';
+import { DEG, KM, PLANET_SCALE } from '../../../core/units';
 import type { Meters, Radians } from '../../../core/units';
 import { Vec3d } from '../../../core/vec3d';
 import { BOOST } from '../../common/orbitCamera';
@@ -38,7 +38,7 @@ import type { ObserverStation } from './observerStations';
 
 /** Eye height above the ground: from standing to orbit. */
 export const OBSERVER_MIN_HEIGHT = 2;
-export const OBSERVER_MAX_HEIGHT = 5000 * KM;
+export const OBSERVER_MAX_HEIGHT = 5000 * KM * PLANET_SCALE;
 /** Above this height the ground under the eye is read from the coarse tiles, not the finest. */
 export const OBSERVER_FINE_GROUND_HEIGHT = 20 * KM;
 /** Vertical field of view: widest and narrowest (binoculars). */

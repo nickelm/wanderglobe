@@ -54,7 +54,14 @@ export function computeClimateModifiers(
   height: Float32Array,
   r: Rng,
 ): ClimateModifiers {
-  const T = MODIFIER_TUNING;
+  // Reaches set on the 1,000 km planet follow the planet (WP-1.6b).
+  const cs = landformScale(radius);
+  const T = {
+    ...MODIFIER_TUNING,
+    mediterraneanReach: MODIFIER_TUNING.mediterraneanReach * cs,
+    fogReach: MODIFIER_TUNING.fogReach * cs,
+    searchStep: MODIFIER_TUNING.searchStep * cs,
+  };
   const n = grid.cellCount;
   const seasonality = new Float32Array(n);
   const fog = new Float32Array(n);
