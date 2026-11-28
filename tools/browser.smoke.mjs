@@ -61,8 +61,10 @@ try {
   });
   log('world ready');
 
-  // A spot on the map: the screen's center lies on the main continent, where the map opens.
-  await page.mouse.click(640, 400);
+  // A spot on the map, left of the start screen's panel (with ?dev the debug panel stands to
+  // its right): the map opens over the main continent, so the globe fills that part.
+  const panel = await page.$eval('.wg-start', (e) => e.getBoundingClientRect().left);
+  await page.mouse.click(Math.round(panel / 2), 360);
   await page.waitForFunction(
     () => !document.querySelector('.wg-walk')?.hasAttribute('disabled'),
     null,
