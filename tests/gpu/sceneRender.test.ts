@@ -81,7 +81,7 @@ describe.skipIf(!gpu)('WorldScene on Dawn', () => {
     };
 
     // The M1 grid mesh from orbit.
-    o.altitude = o.targetAltitude = 3000 * KM;
+    o.altitude = o.targetAltitude = 1500 * KM;
     scene.terrainReady = false;
     await frames(2);
     const grid = litFraction(await head.readRgb());

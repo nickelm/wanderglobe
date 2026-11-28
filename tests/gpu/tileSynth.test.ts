@@ -16,7 +16,7 @@ import type { TileKey } from '../../src/core/tiles';
 import { Vec3d } from '../../src/core/vec3d';
 import { finishWorld } from '../../src/world/finishWorld';
 import { buildGlobalWorld } from '../../src/world/globalPipeline';
-import { NO_LAKE, TileSynthesizer } from '../../src/world/gpu/tileSynth';
+import { MAX_BAKED_LEVEL, NO_LAKE, TileSynthesizer } from '../../src/world/gpu/tileSynth';
 import { DEFAULT_PLANET_PARAMS } from '../../src/world/params';
 import { generateWorld } from '../../src/world/pipeline';
 import { RIVER_SEGMENT_FIELDS, RiverIndex } from '../../src/world/riverIndex';
@@ -299,7 +299,7 @@ describe.skipIf(!gpu)('tile synthesis (GPU)', async () => {
       ((cell % n) + 0.5) / n,
       ((Math.floor(cell / n) % n) + 0.5) / n,
     );
-    const [tile] = await synth!.generate([tileForDirection(dir, 5)]);
+    const [tile] = await synth!.generate([tileForDirection(dir, 4)]);
     let forested = 0;
     let land = 0;
     for (let i = 0; i < tile!.material.length; i++) {
@@ -331,8 +331,8 @@ describe.skipIf(!gpu)('tile synthesis (GPU)', async () => {
       ],
     });
     const [t, c] = await shaped.generate([
-      tileForDirection(tepuiAt, 7),
-      tileForDirection(calderaAt, 7),
+      tileForDirection(tepuiAt, MAX_BAKED_LEVEL),
+      tileForDirection(calderaAt, MAX_BAKED_LEVEL),
     ]);
     expect(gpu!.errors).toEqual([]);
     expect(t!.maxHeight).toBeGreaterThan(400 + 850);

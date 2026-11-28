@@ -277,8 +277,8 @@ describe.skipIf(!gpu)('terrain shadows (TSL compute on Dawn)', () => {
       const e = Math.asin(point(s, 0, 0).normalize().dot(sun));
       return e < 0 ? R * (1 / Math.cos(e) - 1) : 0;
     };
-    // The shadow's top stands R·(1/cos e − 1) over the sea: 1.37 km at the center.
-    expect(limb(0)).toBeGreaterThan(1300);
+    // The shadow’s top stands R·(1/cos e − 1) over the sea: 0.69 km at the center (R = 500 km).
+    expect(limb(0)).toBeGreaterThan(650);
     expect(Math.abs(out[1]! - limb(0))).toBeLessThan(20);
     expect(Math.abs(out[9]! - limb(-80_000))).toBeLessThan(0.02 * limb(-80_000));
     expect(out[0]).toBe(0); // the sea at the center is behind the limb

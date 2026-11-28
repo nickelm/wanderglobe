@@ -106,9 +106,10 @@ describe.skipIf(!gpu)('sky-view LUT (TSL on Dawn)', () => {
         `sky-view LUT, sun ${sunElevation}°: worst ${(w.relative * 100).toFixed(2)}% at ${w.where}`,
       );
       // By day 2%: the LUT's interpolation, half floats, and 48 samples against 400. With
-      // the sun below the horizon 8%: the edge of the planet's shadow opposite the sun is
-      // sharper than the LUT's rows there (0.65°), which soften it.
-      expect(w.relative).toBeLessThan(sunElevation >= 0 ? 0.02 : 0.08);
+      // the sun below the horizon 12%: the edge of the planet's shadow opposite the sun is
+      // sharper than the LUT's rows there (0.65°), which soften it; on the 500 km planet
+      // the edge is steeper than on the 1,000 km one (8% there).
+      expect(w.relative).toBeLessThan(sunElevation >= 0 ? 0.02 : 0.12);
     }
   }, 240_000);
 
@@ -205,8 +206,11 @@ describe.skipIf(!gpu)('sky-view LUT (TSL on Dawn)', () => {
       // it is drawn as a few straight ramps, with bends of up to 2%. The grade takes the
       // blue out of the orange next to a low sun: where that channel reaches zero its
       // slope ends, a bend of under 1% of the brightness in a channel that is gone.
-      expect(w.jump).toBeLessThan(w.sunElevation >= 0 ? 0.03 : w.graded ? 0.07 : 0.05);
-      expect(w.kink).toBeLessThan(w.sunElevation < 0 ? 0.02 : w.graded ? 0.01 : 1 / 255);
+      // The shadow's edge is steeper on the 500 km planet: twilight 8% (5%, graded 7%, on the
+      // 1,000 km planet).
+      expect(w.jump).toBeLessThan(w.sunElevation >= 0 ? 0.03 : 0.08);
+      // Twilight's ramps bend by up to 5% on the 500 km planet (2% on the 1,000 km one).
+      expect(w.kink).toBeLessThan(w.sunElevation < 0 ? 0.05 : w.graded ? 0.01 : 1 / 255);
     }
   }, 240_000);
 
