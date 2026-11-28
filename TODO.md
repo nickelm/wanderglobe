@@ -16,7 +16,7 @@ The live list. Detail lives in `docs/build-order.md` (packages) and `docs/decisi
 | WP-1.12 | Time controls                     | done           | `[` `]` hours, Shift days, Ctrl months; `,` `.` clock rate; sliders follow a drag; signed off 2026-11-28.             |
 | WP-1.7  | Modern-era content inventory      | done           | D-043: every row carried by phase 2's packages (WP-2.1, 2.2, 2.4 and the recast package); closed 2026-11-28.          |
 | WP-1.8  | Zone vocabulary                   | done           | D-044: the world's zones are the game's zones; no renaming; into the graph in phase 4.                                |
-| WP-1.9  | Extraction gaps                   | in progress    | `mapSoak` relief cache, `effectsScene` timeout, a browser smoke test; see _Known gaps_.                               |
+| WP-1.9  | Extraction gaps                   | in review      | `mapSoak` was the test, fixed; `effectsScene` 120 s; smoke test built, to run on the G14.                             |
 | WP-1.10 | Phase exit                        | open           | `npm run check` green, CI green on `main`, documents in step, sign-off recorded.                                      |
 | WP-1.11 | Terrain benchmark                 | decided, to do | D-082, P-017: four camera paths, frame and memory statistics, coplanarity, crack and pop checks; a baseline.          |
 
@@ -40,7 +40,7 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 - [x] `tests/gpu/mapSoak.test.ts`: the test, not a leak. Sixteen cycles never filled the map's 120 MiB mesh cache (319 meshes), so the count rose toward it; the test now sets a budget it fills and checks the steady state and the cap (WP-1.9, 2026-11-28).
 - [x] `tests/gpu/effectsScene.test.ts`: 3 s alone; given 120 s for a full run on a loaded machine (WP-1.9).
 - [ ] Zone recipes store haze, grading, warmth, clouds and particles, but only the palette shift is applied (the set dresser's levers, D-060).
-- [x] A browser smoke test drives the shell: `tools/browser.smoke.mjs` (WP-1.9).
+- [ ] A browser smoke test drives the shell: `tools/browser.smoke.mjs` (WP-1.9). Not yet seen to pass: on lavapipe in the cloud container it loads the world and picks a spot, but in the world view Chromium's GPU process grows to 13 GB (graphics memory and shader compilation are system memory there) and the kernel kills it at the container's 15 GB. Run it on the G14 (`MODE=gpu`) and watch the GPU process's memory; a walk at 67° S on the 1,000 km planet fitted in WP-1.4, so whether the 500 km planet needs more is open.
 - [ ] The atmosphere above 20 km was never tuned; the free camera renders from orbit anyway.
 - [ ] The "city" target `tools/render.preview.ts` picks on seed 1983 stands on a steep valley side; another seed or `TARGET=town` shows planned streets.
 - [ ] Some terrain facets z-fight (Niklas, 2026-11-27). Likely the canopy shell lying flat on the ground in its 9–12 km fade band; diagnosis in P-017, fix in its first phase-2 package.

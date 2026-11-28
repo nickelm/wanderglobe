@@ -89,11 +89,13 @@ Decision D-044: the world's zones (`src/world/zones.ts`: named from their geogra
 
 **Done when:** the documents use "zone" in the one sense (this pass).
 
-### WP-1.9 Extraction gaps — in progress
+### WP-1.9 Extraction gaps — in review
 
 The gaps carried from `docs/archive/extraction-notes.md` that touch the foundation: the relief tile cache budget that fails `tests/gpu/mapSoak.test.ts` on a GPU machine; a browser smoke test built from `tools/browser/launch.mjs` and `page.mjs` that generates a world, picks a spot and walks; the 30 s timeout of `tests/gpu/effectsScene.test.ts` under load.
 
 **Done when:** the full suite passes on the development machine, or each remaining failure is a documented, deliberate exception.
+
+Built 2026-11-28: `tests/gpu/mapSoak.test.ts` was the test's own failure (sixteen cycles never filled the 120 MiB mesh cache), now run on a 40 MiB budget it fills, checking the steady state and the cap; `tests/gpu/effectsScene.test.ts` has 120 s; `tools/browser.smoke.mjs` opens the app, waits for a world, picks a spot with a click, walks and checks for errors. The full suite passes here on lavapipe. The smoke test has not yet passed: in the cloud container the world view's GPU process outgrows the container's memory on lavapipe (`TODO.md`, Known gaps); it waits for a run on the G14.
 
 ### WP-1.12 Time controls — done
 
