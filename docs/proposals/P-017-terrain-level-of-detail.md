@@ -302,7 +302,7 @@ The first layout of the summit and the gorge took the global grid's highest cell
 
 ### Headless baseline (lavapipe, 2026-11-28)
 
-Commits `ebdf35e` (walk, glide), `9f3f4cc` (summit) and `1689289` (gorge), 1280 × 704 pixels with four samples, fair weather at 11:00 local time, one frame per 0.25 s of path, on Mesa's llvmpipe (lavapipe) in a cloud container. Frame times there run from 1.2 to 4.6 s and are left out; the CPU sections are this container's and lavapipe competes with them for the CPU, so only their order counts.
+Commits `ebdf35e` (walk, glide), `707b31d` (summit) and `1689289` (gorge), 1280 × 704 pixels with four samples, fair weather at 11:00 local time, one frame per 0.25 s of path, on Mesa's llvmpipe (lavapipe) in a cloud container. Frame times there run from 1.2 to 4.6 s and are left out; the CPU sections are this container's and lavapipe competes with them for the CPU, so only their order counts.
 
 | Path   | Frames | Settle (frames) | Draws p50 / max | Triangles p50 / max | Tiles drawn max | Nodes visited max | Data tiles max | Tiles made on the path | Frames waiting for data | Trees max | GPU memory | Heaviest CPU sections (mean ms)  |
 | ------ | -----: | --------------: | --------------: | ------------------: | --------------: | ----------------: | -------------: | ---------------------: | ----------------------: | --------: | ---------: | -------------------------------- |
