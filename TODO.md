@@ -18,7 +18,7 @@ The live list. Detail lives in `docs/build-order.md` (packages) and `docs/decisi
 | WP-1.8  | Zone vocabulary                   | done        | D-044: the world's zones are the game's zones; no renaming; into the graph in phase 4.                                |
 | WP-1.9  | Extraction gaps                   | done        | `mapSoak` was the test; `effectsScene` 120 s; `npm run smoke` passes on the G14; signed off 2026-11-28.               |
 | WP-1.10 | Phase exit                        | open        | `npm run check` green, CI green on `main`, documents in step, sign-off recorded.                                      |
-| WP-1.11 | Terrain benchmark                 | in progress | D-082, P-017: four camera paths, frame and memory statistics, coplanarity, crack and pop checks; a baseline.          |
+| WP-1.11 | Terrain benchmark                 | in progress | D-082, P-017: 1.11a paths and headless runner (handed over), 1.11b image checks, 1.11c browser runner and G14 table.  |
 
 ## Decisions Needed
 
