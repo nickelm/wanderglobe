@@ -294,28 +294,29 @@ Feedback of the same day, folded in above: the z-fighting report (diagnosis unde
 The benchmark of WP-1.11 flies the paths of _Benchmark scene_ as built on 2026-11-28 (`tools/bench/paths/`, laid out by `tools/bench.paths.preview.ts` on generator 3 and the 512² grid):
 
 - **walk**: 2 m eye height at 5.5 m/s from a village over open ground into closed forest, 610 m in 111 s; the observer's eye, not yet the walker's third-person camera, and no stream crossing.
-- **summit**: 20 s up the last 500 m to the highest land (9,081 m), from 30 m above the ground down to 2 m, then a full turn in 40 s.
-- **gorge**: 30 s along the rim of the canyon spot at 2 m, then 30 s out over the canyon, rising to 30 m above its floor.
+- **summit**: 20 s up the last 500 m (143 m of climb) to the highest point of the level-6 tiles near the highest global cell (10,426 m; the cell itself holds 9,081 m), from 30 m above the ground down to 2 m, then a full turn in 40 s.
+- **gorge**: 30 s at 2 m along a rim in the canyon spot's arid upland, where the level-6 ground falls 218 m within 300 m, looking across the drop; then 30 s out over it, following the ground down at 30 m above it.
 - **glide**: 300 m above the ground at 30 m/s for 60 s across the seam of cube faces 0 and 5.
 
-`tools/terrainBench.preview.ts` runs them headless with a simulated clock: each frame advances the camera by a fixed step, so every machine flies the same poses, while tiles are synthesized at the machine's own pace between frames. Before each path the view settles at its first pose until nothing is pending, so shader compilation and the first cache fill stay out of the measured frames. Draws, triangles and tile counts mean the same on a software driver as on a GPU; times do not.
+The first layout of the summit and the gorge took the global grid's highest cell and the canyon spot as they stand; the frames of that run showed the summit path facing a rock face and the gorge path on grassland kilometers from any drop, so both were laid out again on the level-6 tiles (`SHOTS=5` saves frames along each path to check this). `tools/terrainBench.preview.ts` runs them headless with a simulated clock: each frame advances the camera by a fixed step, so every machine flies the same poses, while tiles are synthesized at the machine's own pace between frames. Before each path the view settles at its first pose until nothing is pending, so shader compilation and the first cache fill stay out of the measured frames. Draws, triangles and tile counts mean the same on a software driver as on a GPU; times do not.
 
 ### Headless baseline (lavapipe, 2026-11-28)
 
-Commit `ebdf35e`, 1280 × 704 pixels with four samples, fair weather at 11:00 local time, one frame per 0.25 s of path, on Mesa's llvmpipe (lavapipe) in a cloud container. Frame times there run from 1.2 to 4.6 s and are left out; the CPU sections are this container's and lavapipe competes with them for the CPU, so only their order counts.
+Commits `ebdf35e` (walk, glide), `9f3f4cc` (summit) and `1689289` (gorge), 1280 × 704 pixels with four samples, fair weather at 11:00 local time, one frame per 0.25 s of path, on Mesa's llvmpipe (lavapipe) in a cloud container. Frame times there run from 1.2 to 4.6 s and are left out; the CPU sections are this container's and lavapipe competes with them for the CPU, so only their order counts.
 
-| Path   | Frames | Settle (frames) | Draws p50 / max | Triangles p50 / max | Tiles drawn max | Nodes visited max | Data tiles max | Tiles made on the path | Frames waiting for data | Trees max | GPU memory | Heaviest CPU sections (mean ms)   |
-| ------ | -----: | --------------: | --------------: | ------------------: | --------------: | ----------------: | -------------: | ---------------------: | ----------------------: | --------: | ---------: | --------------------------------- |
-| walk   |    444 |             652 |         81 / 91 |       0.59 / 0.63 M |              28 |                48 |             67 |                      0 |                       0 |    10,289 |     98 MiB | draw 11.8, forest 4.0, cover 1.7  |
-| summit |    241 |             111 |         44 / 48 |       0.29 / 0.32 M |              37 |                62 |             96 |                      6 |                       2 |         0 |    128 MiB | draw 8.1, terrain 3.7, cover 1.6  |
-| gorge  |    241 |             269 |       107 / 114 |       0.79 / 0.86 M |              37 |                67 |             82 |                      2 |                       1 |    10,051 |    125 MiB | draw 14.2, cover 8.1, terrain 3.4 |
-| glide  |    241 |             218 |         45 / 49 |       0.31 / 0.34 M |              34 |                67 |             64 |                      0 |                       0 |         0 |    103 MiB | cover 6.0, draw 6.0, terrain 2.3  |
+| Path   | Frames | Settle (frames) | Draws p50 / max | Triangles p50 / max | Tiles drawn max | Nodes visited max | Data tiles max | Tiles made on the path | Frames waiting for data | Trees max | GPU memory | Heaviest CPU sections (mean ms)  |
+| ------ | -----: | --------------: | --------------: | ------------------: | --------------: | ----------------: | -------------: | ---------------------: | ----------------------: | --------: | ---------: | -------------------------------- |
+| walk   |    444 |             652 |         81 / 91 |       0.59 / 0.63 M |              28 |                48 |             67 |                      0 |                       0 |    10,289 |     98 MiB | draw 11.8, forest 4.0, cover 1.7 |
+| summit |    241 |              95 |         42 / 47 |       0.27 / 0.32 M |              34 |                59 |             96 |                      6 |                       2 |         0 |    125 MiB | draw 7.3, terrain 2.2, cover 1.2 |
+| gorge  |    241 |             285 |         83 / 93 |       0.57 / 0.61 M |              33 |                62 |             79 |                      0 |                       0 |     1,085 |    109 MiB | draw 9.6, cover 7.2, terrain 1.6 |
+| glide  |    241 |             218 |         45 / 49 |       0.31 / 0.34 M |              34 |                67 |             64 |                      0 |                       0 |         0 |    103 MiB | cover 6.0, draw 6.0, terrain 2.3 |
 
 What the counts say about the current renderer:
 
 - **Every path stays inside the data tiles it settled with**, or nearly: a level-6 data tile spans about 12 km and the bubble around the camera holds them all, so even the glide's 1.8 km builds no data tile. The glide tests the seam, not streaming at speed; a longer or faster leg would be needed for the latter, and the browser run of WP-1.11c can add one if the G14's numbers call for it.
-- **The gorge is the heaviest view**: 107 draws and 0.8 M triangles at its middle, and the ground cover is its costliest CPU section after the draw.
-- **The summit draws no trees** (9,081 m is above every treeline) and makes the most tiles on its turn: the 360° view asks for tiles the first pose did not see.
+- **The walk and the gorge are the heaviest views**, at about 80 draws and 0.6 M triangles: the walk for its trees (10,289 at most, and the forest is its costliest CPU section after the draw), the gorge for its ground cover (7.2 ms on average, nearly as much as the draw).
+- **Under closed forest the walk's view goes dark**: from 2 m the canopy shell closes over the camera (frames at 75 s and 105 s), the case D-081 answers with trees in place of the near shell.
+- **The summit draws no trees** (10,426 m is above every treeline) and makes the most tiles on its turn: the 360° view asks for tiles the first pose did not see.
 - **The finest level drawn is 9 everywhere** (about 6 m spacing at R = 500 km); levels 10 to 12 come with P-017's package 5.
 
 The result files, with every frame, are `tools/out/bench-<path>-2026-11-28-lavapipe.json` on the machine that ran them; they are not kept in the repository. The G14's run (WP-1.11c) adds frame times and GPU time by pass.
