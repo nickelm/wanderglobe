@@ -4,7 +4,7 @@ Every decision that cannot be derived from the code, with its date, rationale an
 
 Status words: **holds**, **superseded**, **open**. Ids are `D-nnn` and never reused.
 
-The entries dated 2026-11-26 were written on the day the design document arrived. D-001 to D-025 record what the code base already embodied, taken from the former `CLAUDE.md` rules and the extraction notes (`docs/archive/extraction-notes.md`); D-026 to D-041 record the decisions of `docs/design.md` by section; D-042 to D-051 are the conflicts between the code and the design, of which D-042 to D-047 and D-051 were decided the same day and D-048 to D-050 stay open; D-052 to D-064 record Niklas's answers to the first proposals; D-065 to D-075 his answers to P-016 (2026-11-27); D-076 to D-082 his answers to P-017, terrain level of detail (2026-11-27); D-083 to D-088 record decisions and questions from work packages (WP-1.3, WP-1.5, WP-1.6); D-089 Niklas's answer to P-018.
+The entries dated 2026-11-26 were written on the day the design document arrived. D-001 to D-025 record what the code base already embodied, taken from the former `CLAUDE.md` rules and the extraction notes (`docs/archive/extraction-notes.md`); D-026 to D-041 record the decisions of `docs/design.md` by section; D-042 to D-051 are the conflicts between the code and the design, of which D-042 to D-047 and D-051 were decided the same day and D-048 to D-050 stay open; D-052 to D-064 record Niklas's answers to the first proposals; D-065 to D-075 his answers to P-016 (2026-11-27); D-076 to D-082 his answers to P-017, terrain level of detail (2026-11-27); D-083 to D-088 record decisions and questions from work packages (WP-1.3, WP-1.5, WP-1.6); D-089 Niklas's answer to P-018; D-090 his answers to P-019, controls (2026-11-28).
 
 ## Decisions that hold from the globe
 
@@ -221,9 +221,11 @@ _Measured 2026-11-27 (WP-1.5; `docs/world-design.md`, "Generation time")._ On th
 
 **Question.** `docs/visual-style.md`, "User Interface", prescribes a monospaced or pixel face and dark translucent panels, which suit the development shell. A fantasy RPG's interface will want its own voice. **Recommendation.** Keep the current UI rules for the shell and debug panels; write a proposal for the game's interface when phase 5 approaches. Low priority.
 
-### D-050 · 2026-11-26 · open · Controls
+### D-050 · 2026-11-26 · holds · Controls
 
 **Question.** The walker uses WASD with a captured mouse to look (`src/app/walker.ts`, `src/app/mouseCapture.ts`); the reference games use click-drag to look and turn, with tab targeting. The chase camera (`src/render/world/camera/chaseCamera.ts`) fits either. **Recommendation.** Switch to the reference scheme in phase 2 when the character work begins; keep mouse capture as an option.
+
+**Decision** (Niklas, 2026-11-28). The reference scheme, in P-019: left drag orbits the camera, right drag turns the character with it, both buttons run forward, short presses stay clicks for targets and interaction, and the pointer is locked only while a drag lasts. Mouse capture survives in the free camera. Details in D-090.
 
 ### D-051 · 2026-11-26 · holds · A branch per package; main is signed off and deploys itself
 
@@ -404,3 +406,7 @@ The first renders of WP-1.6a showed a planet of walls: on the 500 km planet, 14 
 ### D-089 · 2026-11-28 · holds · Sky, light and time: the time controls now, the sky early in phase 2
 
 Niklas's answer to P-018 (2026-11-28), the proposal's recommendation: the debug panel's time sliders are fixed and keys for time added as WP-1.12, after WP-1.6b; a larger sun and a sky study tool for golden hours, afterglow and flaming clouds form one visual package early in phase 2; clouds that move with the weather model's wind follow it in phase 2; staged skies wait for the set dresser in phase 4. P-018.
+
+### D-090 · 2026-11-28 · holds · Controls in the style of the reference games
+
+Niklas's answers to P-019 (2026-11-28). W and S move, A and D sidestep, Q, E and the arrow keys turn; a setting restores the reference game's A and D turning. Shift toggles run and walk, and run is the default. Speeds are tuning values derived from target crossing times for a zone and a continent per travel mode and the world's actual size, with a debug multiplier; the starting figures are walk 2.5 m/s, run 9 m/s, ground mount 18–25 m/s, flying mount 40–60 m/s, swim 4 m/s. Flying, by mount and by free camera, is available everywhere during development; when the player unlocks it is a game-design question for later (with P-008). The game uses the Keyboard Lock API in fullscreen where the browser offers it. Input is bound by physical key (`KeyboardEvent.code`) through named actions and contexts, with a keybinding dialog. Open: whether a gamepad player faces the current target automatically in combat (with P-004). The work packages are numbered at phase 1's exit.
