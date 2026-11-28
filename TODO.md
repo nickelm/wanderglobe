@@ -25,6 +25,7 @@ The live list. Detail lives in `docs/build-order.md` (packages) and `docs/decisi
 Open entries in `docs/decision-log.md`, each with what the code does today and a recommendation.
 
 - [ ] **D-049 UI typeface and panels**: keep the monospaced or pixel face of the style guide for the game, or choose one for a fantasy RPG.
+- [ ] **P-020 Character and creature animation** (open): CC0 clips converted into the repository under D-014, rigid binding, a `person` budget of 60–200 for rigged figures, death without bodies, AN-1 to AN-4 in phase 2, animating on twos, generated creature bodies.
 - [ ] **P-002** the shape of the difficulty curve (cap 100 is set, D-052); **P-005** binding versus defeating an aspect.
 
 Decided on 2026-11-27: P-016, small-scale structure (D-065 to D-075), now WP-2.1 to WP-2.8 in the build order; P-017, terrain level of detail (D-076 to D-082), with its benchmark as WP-1.11 and nine terrain packages for phase 2.
