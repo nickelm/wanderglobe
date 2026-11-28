@@ -10,7 +10,8 @@
  * Env: PATHS (walk,summit,gorge,glide), STEP (the simulated frame, s; 1/30), W and H
  * (1280×704; W a multiple of 64), WEATHER (fair), HOUR (local hour at the path's start, 11),
  * WARMUP (most frames to settle before the path, 900), OUT (tools/out), TAG (added to the
- * file name).
+ * file names), SHOTS (n: also saves n frames spread over each path, the first and the last
+ * among them, as bench-<path>-<date>-<t>s.png, read back after the frame's measurement).
  *
  * The clock is simulated: each frame advances the camera by STEP whatever the frame took, so
  * a run flies the same poses on every machine. Tile synthesis runs at the machine's own pace,
@@ -29,6 +30,7 @@ import { testGpu } from '../tests/gpu/device';
 import type { BenchPath } from './bench/path';
 import { pathDuration, poseAt } from './bench/path';
 import { benchScene, benchTime } from './benchScene';
+import { encodePng } from './png';
 import type { BenchScene } from './benchScene';
 
 const env = process.env;
@@ -267,8 +269,23 @@ it(
       const frames: BenchFrame[] = [];
       const duration = pathDuration(path);
       const r0 = performance.now();
-      for (let i = 0; i * step <= duration + 1e-9; i++) {
+      const count = Math.floor(duration / step + 1e-9) + 1;
+      const shots = Math.min(count, Number(env.SHOTS ?? 0));
+      const shotAt = new Set(
+        Array.from({ length: shots }, (_, k) =>
+          shots > 1 ? Math.round((k * (count - 1)) / (shots - 1)) : 0,
+        ),
+      );
+      for (let i = 0; i < count; i++) {
         frames.push(await frame(i * step));
+        if (shotAt.has(i)) {
+          const png = encodePng(width, height, await b.head.readRgb());
+          const at = (i * step).toFixed(1).padStart(5, '0');
+          writeFileSync(
+            join(out, `bench-${name}-${date}${env.TAG ? `-${env.TAG}` : ''}-${at}s.png`),
+            png,
+          );
+        }
         if (i % 300 === 299)
           console.log(
             `${name}: ${(i * step).toFixed(1)} / ${duration} s, ${((performance.now() - r0) / 1000).toFixed(0)} s`,
