@@ -54,6 +54,21 @@ try {
   if (env.ALIGN === '0' || (mode !== 'gpu' && env.ALIGN !== '1')) query.set('align', '0');
   await page.goto(`${APP}?${query.toString()}`);
   await page.waitForFunction(() => Boolean(window.wanderglobe), null, { timeout: 300_000 });
+  const adapter = await page.evaluate(async () => {
+    const a = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' });
+    if (!a) return null;
+    const i = a.info ?? {};
+    return {
+      name: [i.vendor, i.architecture, i.description].filter(Boolean).join(' ') || 'unknown',
+      software: i.isFallbackAdapter === true || a.isFallbackAdapter === true,
+    };
+  });
+  log(`adapter: ${adapter ? adapter.name : 'none'}${adapter?.software ? ' (software)' : ''}`);
+  if (mode === 'gpu' && adapter?.software) {
+    log(
+      'warning: a software adapter in gpu mode; headless Chromium may not reach the GPU. Try HEADED=1.',
+    );
+  }
   log('app up; waiting for the world');
   await page.waitForFunction(() => window.wanderglobe.globe.terrainReady === true, null, {
     timeout: Number(env.TIMEOUT ?? 40) * 60_000,
@@ -63,13 +78,16 @@ try {
 
   // A spot on the map, left of the start screen's panel (with ?dev the debug panel stands to
   // its right): the map opens over the main continent, so the globe fills that part.
+  // Clicked again every few seconds: right after a fresh build the map is still easing to its
+  // opening view, and a click then can count as a drag, not a pick.
   const panel = await page.$eval('.wg-start', (e) => e.getBoundingClientRect().left);
-  await page.mouse.click(Math.round(panel / 2), 360);
-  await page.waitForFunction(
-    () => !document.querySelector('.wg-walk')?.hasAttribute('disabled'),
-    null,
-    { timeout: 60_000 },
-  );
+  const walkable = () =>
+    page.evaluate(() => !document.querySelector('.wg-walk')?.hasAttribute('disabled'));
+  for (let tries = 0; !(await walkable()); tries++) {
+    if (tries >= 24) throw new Error('No spot picked after 2 minutes of clicks on the map');
+    await page.mouse.click(Math.round(panel / 2), 360);
+    await page.waitForTimeout(5000);
+  }
   const spot = await page.$eval('.wg-spot', (e) => e.textContent);
   log('picked', spot);
   // Through the DOM: Playwright's click waits for two steady frames, seconds each on lavapipe.

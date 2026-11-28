@@ -95,7 +95,7 @@ The gaps carried from `docs/archive/extraction-notes.md` that touch the foundati
 
 **Done when:** the full suite passes on the development machine, or each remaining failure is a documented, deliberate exception.
 
-Built 2026-11-28: `tests/gpu/mapSoak.test.ts` was the test's own failure (sixteen cycles never filled the 120 MiB mesh cache), now run on a 40 MiB budget it fills, checking the steady state and the cap; `tests/gpu/effectsScene.test.ts` has 120 s; `tools/browser.smoke.mjs` opens the app, waits for a world, picks a spot with a click, walks and checks for errors. The full suite passes here on lavapipe. The smoke test has not yet passed: in the cloud container the world view's GPU process outgrows the container's memory on lavapipe (`TODO.md`, Known gaps); it waits for a run on the G14.
+Built 2026-11-28: `tests/gpu/mapSoak.test.ts` was the test's own failure (sixteen cycles never filled the 120 MiB mesh cache), now run on a 40 MiB budget it fills, checking the steady state and the cap; `tests/gpu/effectsScene.test.ts` has 120 s; `tools/browser.smoke.mjs` opens the app, waits for a world, picks a spot with a click, walks and checks for errors. The full suite passes here on lavapipe. The smoke test passed on the G14 with `HEADED=1` (Niklas, 2026-11-28); a headless run there timed out waiting for a picked spot, and the tool now clicks again until one is picked and names the adapter. In the cloud container the world view outgrows the container's memory on lavapipe. Playwright is a dev dependency (~1.63), with `npm run smoke`.
 
 ### WP-1.12 Time controls — done
 
