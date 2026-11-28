@@ -6,7 +6,8 @@
  *
  * URL: ?seed=, ?gres=512|1024|2048, ?mode=map|walk|fly, ?lat=&lon= (degrees), ?tod= (hours),
  * ?weather=<preset>, ?dev (the debug panel and `window.wanderglobe`), ?bench=all|walk,summit,…
- * (the terrain benchmark, bench/browserBench.ts; ?benchSettle= seconds).
+ * (the terrain benchmark, bench/browserBench.ts; ?benchSettle= seconds, ?timestamps=0 without GPU
+ * timestamp queries).
  */
 import '../style.css';
 import './app.css';
@@ -189,7 +190,7 @@ async function main(): Promise<void> {
     device,
     reversedDepthBuffer: true,
     // GPU time by pass, for the benchmark where the adapter has timestamp queries.
-    trackTimestamp: benchModule !== null,
+    trackTimestamp: benchModule !== null && query.get('timestamps') !== '0',
   });
   renderer.setPixelRatio(window.devicePixelRatio);
   container.appendChild(renderer.domElement);
