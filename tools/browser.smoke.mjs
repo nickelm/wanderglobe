@@ -11,7 +11,8 @@
  * Env: APP (http://localhost:4173/wanderglobe/), SEED (1983), GRES (the app's default),
  * WORLD (prefix of a world from tools/browser.world.preview.ts, e.g.
  * tools/out/browser/world-1983; imported before the app opens, so no generation runs),
- * MODE (gpu, lavapipe; see tools/browser/launch.mjs), WALK (seconds, 6), TIMEOUT (minutes to
+ * MODE (gpu, lavapipe; see tools/browser/launch.mjs), ALIGN (0 skips the road alignment;
+ * the default on lavapipe, whose tab runs out of memory aligning), WALK (seconds, 6), TIMEOUT (minutes to
  * wait for the world, 40: a global pass on lavapipe takes a quarter of an hour), OUT
  * (tools/out/browser). A machine without a GPU wants MODE=lavapipe and a WORLD.
  */
@@ -48,6 +49,9 @@ try {
   query.set('dev', '');
   if (mode !== 'gpu') query.set('software', '');
   if (env.GRES) query.set('gres', env.GRES);
+  // Aligning every road takes the software driver longer than the tab's memory lasts: on
+  // lavapipe the roads stay coarse unless ALIGN=1.
+  if (env.ALIGN === '0' || (mode !== 'gpu' && env.ALIGN !== '1')) query.set('align', '0');
   await page.goto(`${APP}?${query.toString()}`);
   await page.waitForFunction(() => Boolean(window.wanderglobe), null, { timeout: 300_000 });
   log('app up; waiting for the world');
