@@ -288,3 +288,18 @@ Feedback of the same day, folded in above: the z-fighting report (diagnosis unde
 - A. Asirvatham and H. Hoppe, "Terrain Rendering Using GPU-Based Geometry Clipmaps", _GPU Gems 2_, 2005.
 - T. Ulrich, "Rendering Massive Terrains using Chunked Level of Detail Control", _SIGGRAPH_ course notes, 2002.
 - R. Brucks, "Octahedral Impostors", 2018, as used for distant trees in several open-world games.
+
+## Appendix: benchmark results
+
+The benchmark of WP-1.11 flies the paths of _Benchmark scene_ as built on 2026-11-28 (`tools/bench/paths/`, laid out by `tools/bench.paths.preview.ts` on generator 3 and the 512² grid):
+
+- **walk**: 2 m eye height at 5.5 m/s from a village over open ground into closed forest, 610 m in 111 s; the observer's eye, not yet the walker's third-person camera, and no stream crossing.
+- **summit**: 20 s up the last 500 m to the highest land (9,081 m), from 30 m above the ground down to 2 m, then a full turn in 40 s.
+- **gorge**: 30 s along the rim of the canyon spot at 2 m, then 30 s out over the canyon, rising to 30 m above its floor.
+- **glide**: 300 m above the ground at 30 m/s for 60 s across the seam of cube faces 0 and 5.
+
+`tools/terrainBench.preview.ts` runs them headless with a simulated clock: each frame advances the camera by a fixed step, so every machine flies the same poses, while tiles are synthesized at the machine's own pace between frames. Before each path the view settles at its first pose until nothing is pending, so shader compilation and the first cache fill stay out of the measured frames. Draws, triangles and tile counts mean the same on a software driver as on a GPU; times do not.
+
+### Headless baseline (lavapipe, 2026-11-28)
+
+BASELINE_TABLE
