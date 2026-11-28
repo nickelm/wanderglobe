@@ -1,6 +1,6 @@
 # P-020: Character and creature animation
 
-Status: open
+Status: prioritized
 Date: 2026-11-28
 Origin: Niklas (2026-11-28); `docs/design.md`, Section 14 ("animation, character models and combat feel are acknowledged challenges")
 Phase: 2 (the player's locomotion), 5 (combat, mobs, creatures), 6 (townsfolk and emotes), 8 (mounts)
@@ -331,4 +331,14 @@ Numbered `AN-n` here; the build order gives them `WP-` numbers in their phases. 
 
 ## Decision
 
-Open.
+2026-11-28, Niklas: the rig, the clip plan and the other recommendations as written, with KayKit as the first clip source; all seven decisions as recommended. Decision log D-091 to D-097:
+
+1. CC0 motion converted into the repository, meshes generated; KayKit first, UAL2 for gaps; Mixamo and non-CC0 sources excluded (D-091).
+2. Rigid parts on bones (D-092).
+3. The `person` budget 60–200 for rigged figures (D-093).
+4. Death as topple, rest and dither dissolve, no body (D-094).
+5. AN-1 to AN-4 in phase 2; the rest in phases 5, 6 and 8 (D-095).
+6. Animating on twos tested in AN-3, off by default (D-096).
+7. Generated creature bodies (D-097).
+
+The work packages are numbered in the build order at phase 1's exit (phase 2) and when their phases begin.

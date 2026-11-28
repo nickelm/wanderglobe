@@ -4,7 +4,7 @@ Every decision that cannot be derived from the code, with its date, rationale an
 
 Status words: **holds**, **superseded**, **open**. Ids are `D-nnn` and never reused.
 
-The entries dated 2026-11-26 were written on the day the design document arrived. D-001 to D-025 record what the code base already embodied, taken from the former `CLAUDE.md` rules and the extraction notes (`docs/archive/extraction-notes.md`); D-026 to D-041 record the decisions of `docs/design.md` by section; D-042 to D-051 are the conflicts between the code and the design, of which D-042 to D-047 and D-051 were decided the same day and D-048 to D-050 stay open; D-052 to D-064 record Niklas's answers to the first proposals; D-065 to D-075 his answers to P-016 (2026-11-27); D-076 to D-082 his answers to P-017, terrain level of detail (2026-11-27); D-083 to D-088 record decisions and questions from work packages (WP-1.3, WP-1.5, WP-1.6); D-089 Niklas's answer to P-018; D-090 his answers to P-019, controls (2026-11-28).
+The entries dated 2026-11-26 were written on the day the design document arrived. D-001 to D-025 record what the code base already embodied, taken from the former `CLAUDE.md` rules and the extraction notes (`docs/archive/extraction-notes.md`); D-026 to D-041 record the decisions of `docs/design.md` by section; D-042 to D-051 are the conflicts between the code and the design, of which D-042 to D-047 and D-051 were decided the same day and D-048 to D-050 stay open; D-052 to D-064 record Niklas's answers to the first proposals; D-065 to D-075 his answers to P-016 (2026-11-27); D-076 to D-082 his answers to P-017, terrain level of detail (2026-11-27); D-083 to D-088 record decisions and questions from work packages (WP-1.3, WP-1.5, WP-1.6); D-089 Niklas's answer to P-018; D-090 his answers to P-019, controls (2026-11-28); D-091 to D-097 his answers to P-020, character and creature animation (2026-11-28).
 
 ## Decisions that hold from the globe
 
@@ -63,6 +63,8 @@ The settlement generator keys styles to cultural regions and knows nothing of an
 ### D-014 · 2026-11-26 · holds · Models are built in code from JSON specs with budgets
 
 Trees, buildings, props, bridges and figures come from small specs under `src/data/models/` with a triangle budget per class; no hand-modeled or photographic assets. Assets stay reviewable as text and cheap to add.
+
+_Extended 2026-11-28 by D-091: CC0 animation clips may be converted into the repository's own format; meshes stay generated._
 
 ### D-015 · 2026-11-26 · holds · Worlds come from the seed itself
 
@@ -410,3 +412,35 @@ Niklas's answer to P-018 (2026-11-28), the proposal's recommendation: the debug 
 ### D-090 · 2026-11-28 · holds · Controls in the style of the reference games
 
 Niklas's answers to P-019 (2026-11-28). W and S move, A and D sidestep, Q, E and the arrow keys turn; a setting restores the reference game's A and D turning. Shift toggles run and walk, and run is the default. Speeds are tuning values derived from target crossing times for a zone and a continent per travel mode and the world's actual size, with a debug multiplier; the starting figures are walk 2.5 m/s, run 9 m/s, ground mount 18–25 m/s, flying mount 40–60 m/s, swim 4 m/s. Flying, by mount and by free camera, is available everywhere during development; when the player unlocks it is a game-design question for later (with P-008). The game uses the Keyboard Lock API in fullscreen where the browser offers it. Input is bound by physical key (`KeyboardEvent.code`) through named actions and contexts, with a keybinding dialog. Open: whether a gamepad player faces the current target automatically in combat (with P-004). The work packages are numbered at phase 1's exit.
+
+## Decisions on P-020, character and creature animation
+
+Niklas's answers of 2026-11-28 to P-020 (`docs/proposals/P-020-character-and-creature-animation.md`), which holds the design in full: each answer accepts the proposal's recommendation. The work packages AN-1 to AN-10 are numbered in their phases' build orders; AN-1 to AN-4 at phase 1's exit, with P-019's.
+
+### D-091 · 2026-11-28 · holds · CC0 motion, converted into the repository; meshes stay generated
+
+D-014 extended to motion. The repository may carry animation clips converted from CC0 sources into its own JSON format (`src/data/anims/`), each with its source, pack, version and license text in a provenance file; every mesh stays generated from specs, and the game loads no external model file at run time. KayKit's Character Animations are the first source (made for chunky figures close to ours), with Quaternius's Universal Animation Library 2 for what KayKit lacks. Mixamo and every source that is not CC0 are excluded: the public repository and the static site would distribute the motion data itself. The licenses were read only from secondary sources on 2026-11-28; the import package confirms each on its primary page before a clip enters the repository.
+
+### D-092 · 2026-11-28 · holds · Rigid parts on bones
+
+Figures and creatures bind each spec part to one bone, with no skin weights; lofted bodies bind each cross-section ring to its own bone. One canonical humanoid rig of 18 bones and four sockets (weapon, offhand, back, crown); creature rigs come from their body plans. Rigid parts suit toy-like figures and flat shading, and let all actors of a kind draw in one instanced call.
+
+### D-093 · 2026-11-28 · holds · The person budget rises to 60–200 triangles for rigged figures
+
+So limbs can bend at elbows and knees and figures have hands and a neck (about 160–184 triangles for the rigged walker). Variation still comes from color groups, scale and bone lengths, not finer geometry. `docs/visual-style.md` and `MODEL_BUDGETS` change with the code, in AN-1.
+
+### D-094 · 2026-11-28 · holds · Death without bodies
+
+A defeated actor topples, rests about 1.5 s, then dissolves through the ordered 4 × 4 dither with a small burst of puffs; a loot sparkle stays where it lay. Nothing bleeds and no body stays (D-038, D-073).
+
+### D-095 · 2026-11-28 · holds · The player's locomotion in phase 2
+
+AN-1 to AN-4 (the toy rig and pose core, clip import, the locomotion state machine, procedural layers for humanoids) belong to phase 2, beside P-019's controller, since the walkable world's character must walk. Actor tiers, combat animation, the gait engine and body plans follow in phase 5, townsfolk in phase 6, mounts in phase 8.
+
+### D-096 · 2026-11-28 · holds · Animating on twos is tested, off by default
+
+AN-3 renders figures with poses stepped at 12–15 per second against the full-rate camera; the default stays smooth unless the renders persuade.
+
+### D-097 · 2026-11-28 · holds · Creature bodies are generated
+
+Body plans are drawn by the encounter designer (`src/game/director/`) from family templates (`src/data/creatures/`), deterministic from the seed (Rule 5), under constraints of reach, balance, budget and distinct silhouettes, and shaped by the world (larger and shorter-limbed in the cold, tinted by god aspects). The plan crosses to the renderer through the app as a plain record (D-083). Creatures move by a procedural gait engine whose gaits and cadence follow leg length through the Froude number.

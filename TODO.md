@@ -25,12 +25,11 @@ The live list. Detail lives in `docs/build-order.md` (packages) and `docs/decisi
 Open entries in `docs/decision-log.md`, each with what the code does today and a recommendation.
 
 - [ ] **D-049 UI typeface and panels**: keep the monospaced or pixel face of the style guide for the game, or choose one for a fantasy RPG.
-- [ ] **P-020 Character and creature animation** (open): CC0 clips converted into the repository under D-014, rigid binding, a `person` budget of 60–200 for rigged figures, death without bodies, AN-1 to AN-4 in phase 2, animating on twos, generated creature bodies.
 - [ ] **P-002** the shape of the difficulty curve (cap 100 is set, D-052); **P-005** binding versus defeating an aspect.
 
 Decided on 2026-11-27: P-016, small-scale structure (D-065 to D-075), now WP-2.1 to WP-2.8 in the build order; P-017, terrain level of detail (D-076 to D-082), with its benchmark as WP-1.11 and nine terrain packages for phase 2.
 
-Decided on 2026-11-26: D-042 planet size, D-043 no modern-era content, D-044 zones, D-045 director nudges, D-046 history owns cultures and names, D-047 save model, D-051 a branch per package with `main` deploying itself, the proposal answers D-052 to D-064, and D-083 (a headless game; only the director is deterministic). On 2026-11-27: D-048 (no binding time budget yet) and D-085 (the alignment pool stays at 8 workers; the GPU's tile synthesis sets the pace), D-086 (the grids halve with the radius; WP-1.6 split in two). On 2026-11-28: D-087 (keep Earth's air), D-088 (the tectonic belts follow the planet), D-089 (P-018: time controls now, the sky early in phase 2), D-050 and D-090 (P-019: controls in the style of the reference games).
+Decided on 2026-11-26: D-042 planet size, D-043 no modern-era content, D-044 zones, D-045 director nudges, D-046 history owns cultures and names, D-047 save model, D-051 a branch per package with `main` deploying itself, the proposal answers D-052 to D-064, and D-083 (a headless game; only the director is deterministic). On 2026-11-27: D-048 (no binding time budget yet) and D-085 (the alignment pool stays at 8 workers; the GPU's tile synthesis sets the pace), D-086 (the grids halve with the radius; WP-1.6 split in two). On 2026-11-28: D-087 (keep Earth's air), D-088 (the tectonic belts follow the planet), D-089 (P-018: time controls now, the sky early in phase 2), D-050 and D-090 (P-019: controls in the style of the reference games), D-091 to D-097 (P-020: CC0 clips converted, KayKit first; rigid rig; person budget 60–200; death without bodies; animation packages in phases 2, 5, 6 and 8; generated creature bodies).
 
 ## Known Gaps
 
@@ -51,6 +50,6 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 From `docs/design.md`, Section 15. Starts when phase 1 closes.
 
 - P-016's packages, in order (`docs/build-order.md`): WP-2.1 railways out, WP-2.2 winding main and local roads, WP-2.3 settlements at fantasy scale, WP-2.4 plans from organic cores, WP-2.5 the zone tier, WP-2.6 footpaths and trails, WP-2.7 the diorama grammar and kit, WP-2.8 ambient placement.
-- A third-person character walks the globe with the day-night cycle, weather and long view distances; camera and controls in the style of the reference games (D-050, D-090, P-019: input layer, ground controller and camera, free camera, tuning, flying mount, bindings, swimming, gamepad). Packages at phase 1's exit.
+- A third-person character walks the globe with the day-night cycle, weather and long view distances; camera and controls in the style of the reference games (D-050, D-090, P-019: input layer, ground controller and camera, free camera, tuning, flying mount, bindings, swimming, gamepad); its animation (D-095, P-020: AN-1 rig and pose core, AN-2 KayKit clip import, AN-3 locomotion state machine, AN-4 foot IK, lean, look-at). Packages at phase 1's exit.
 - P-017's terrain packages (D-076 to D-081): CDLOD on GPU-resident tiles, 3 m near the player, micro-relief, local variation, trees in place of the near canopy shell, impostors; numbered at phase 1's exit.
 - The rest of the WP-1.7 inventory (lamps, chimney and forge smoke), after WP-2.8.

@@ -48,4 +48,4 @@ Ids are `P-nnn` and never reused. File names are `P-nnn-slug.md`.
 | P-017 | [Terrain level of detail](P-017-terrain-level-of-detail.md)                                     | in build order | 1–2        | Niklas          |
 | P-018 | [Sky, light and time](P-018-sky-light-and-time.md)                                              | in build order | 1–2        | Niklas          |
 | P-019 | [Controls in the style of the reference games](P-019-controls.md)                               | prioritized    | 2          | Niklas, D-050   |
-| P-020 | [Character and creature animation](P-020-character-and-creature-animation.md)                   | open           | 2, 5, 6, 8 | Niklas          |
+| P-020 | [Character and creature animation](P-020-character-and-creature-animation.md)                   | prioritized    | 2, 5, 6, 8 | Niklas          |

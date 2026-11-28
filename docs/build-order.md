@@ -123,9 +123,9 @@ Split on 2026-11-28 into three parts, each signed off on its own:
 
 ## Phase 2: Walkable world — next
 
-A third-person character walks the globe with the day-night cycle, weather and long view distances; low-polygon vegetation, rocks and settlements. Carries the recasting of D-043 (the WP-1.7 inventory, over several packages since D-065), the controls of D-050 and P-019 (D-090), and the small-scale structure of P-016 (D-065 to D-075): railways out, four route classes, settlements at fantasy scale with organic plans, the zone tier, paths and trails, and the first dioramas; and the terrain level of detail of P-017 (D-076 to D-081): a build scheduler and fixes, GPU tile pages, CDLOD, levels 11–12 with GPU detail, micro-relief, GPU placement with trees in place of the near canopy shell, local variation, impostors, horizon culling and the memory governor. Depends on nothing open: D-050 was answered on 2026-11-28 (P-019, D-090).
+A third-person character walks the globe with the day-night cycle, weather and long view distances; low-polygon vegetation, rocks and settlements. Carries the recasting of D-043 (the WP-1.7 inventory, over several packages since D-065), the controls of D-050 and P-019 (D-090), the player's animation of P-020 (D-091 to D-097: the toy rig and pose core, clip import, the locomotion state machine and its procedural layers), and the small-scale structure of P-016 (D-065 to D-075): railways out, four route classes, settlements at fantasy scale with organic plans, the zone tier, paths and trails, and the first dioramas; and the terrain level of detail of P-017 (D-076 to D-081): a build scheduler and fixes, GPU tile pages, CDLOD, levels 11–12 with GPU detail, micro-relief, GPU placement with trees in place of the near canopy shell, local variation, impostors, horizon culling and the memory governor. Depends on nothing open: D-050 was answered on 2026-11-28 (P-019, D-090).
 
-The packages below come from P-016 and run in this order once phase 1 closes; the proposal holds the design and the figures they cite. The character, its camera and controls (D-050, D-090; P-019 lists eight packages and an order for them) and the rest of the recasting (lamps for streetlights, chimney, forge and kiln smoke for plumes) are broken into packages at phase 1's exit and slot in around them. P-017's nine terrain packages get their numbers then too: its renderer packages can run alongside the route and settlement work, and its local variation should come before WP-2.8, which places vignettes on that ground.
+The packages below come from P-016 and run in this order once phase 1 closes; the proposal holds the design and the figures they cite. The character, its camera and controls (D-050, D-090; P-019 lists eight packages and an order for them), its animation (D-095; P-020's AN-1 to AN-4, after P-019's ground controller and before its flying mount) and the rest of the recasting (lamps for streetlights, chimney, forge and kiln smoke for plumes) are broken into packages at phase 1's exit and slot in around them. P-017's nine terrain packages get their numbers then too: its renderer packages can run alongside the route and settlement work, and its local variation should come before WP-2.8, which places vignettes on that ground.
 
 ### WP-2.1 Railways out
 
@@ -185,11 +185,11 @@ Start selection, level bands by road distance over the world's zones (D-044, mov
 
 ## Phase 5: Character and combat — later
 
-Character creation, classes, attributes, leveling, basic mobs and tab-target combat (P-002, P-003, P-004). From P-016: the encounter designer fills dioramas' threat slots, and a cleared camp stays cleared.
+Character creation, classes, attributes, leveling, basic mobs and tab-target combat (P-002, P-003, P-004). From P-016: the encounter designer fills dioramas' threat slots, and a cleared camp stays cleared. From P-020 (D-091 to D-097): actor tiers and the crowd budget (AN-5), combat animation for humanoids (AN-6), the gait engine (AN-7) and generated creature bodies (AN-8).
 
 ## Phase 6: Quests and settlements — later
 
-Quest givers, side quests and regional chains generated from briefs and history (P-012). From P-016: quests from diorama hooks (found, given, chained, discovery), with diorama states kept in the save.
+Quest givers, side quests and regional chains generated from briefs and history (P-012). From P-016: quests from diorama hooks (found, given, chained, discovery), with diorama states kept in the save. From P-020: emotes, ambient work and conversation for townsfolk (AN-9).
 
 ## Phase 7: Gear and loot — later
 
@@ -197,7 +197,7 @@ Procedural items, rarity tiers, vendors and inventory.
 
 ## Phase 8: Travel network — later
 
-Mounts, griffin routes, ships and airships, portals and map discovery (P-008).
+Mounts, griffin routes, ships and airships, portals and map discovery (P-008). From P-020: mounts and riders (AN-10).
 
 ## Phase 9: The sundered god — later
 
