@@ -302,16 +302,18 @@ The map is where a traveller reads the world: where the ranges stand, which rive
 
 ## Camera and Zoom
 
-- **Range.** From about 3,000 km altitude, where the full globe fills the screen, down to a floor of about 100 km, where the view spans roughly 200 km of ground. The floor is tuned so that glyphs, patterns and labels stay sharp at the closest zoom.
+- **Range.** From about 1,500 km altitude, where the full globe fills the screen, down to a floor of about 100 km, where the view spans roughly 200 km of ground. The floor is tuned so that glyphs, patterns and labels stay sharp at the closest zoom.
 - **Tilt.** Straight down at globe scale, pitching smoothly to about 50° at the floor, so relief and glyphs read in perspective up close. Tilt follows the altitude and is never set by hand; the user pans, zooms and turns the heading.
 - **Panning** moves the map as one sheet anywhere on the globe, over the poles included: the camera travels along great circles and carries the screen's up direction with it, so the heading never spins near a pole.
 - **Zoom bands.** Content appears and disappears by band, with short fades (about a third of a second). The band changes only once the altitude clears an edge by 8%, so a view resting on an edge does not flicker.
 
 | Band | Altitude | Content |
 |---|---|---|
-| Globe | above 1,500 km | Continents, oceans, terminator and weather |
-| Continent | 400–1,500 km | Mountain ranges, deserts, major forests, major rivers, cities, motorways, shipping routes, straits, wonders |
-| Region | below 400 km | Peaks with elevations, all towns, all roads with route numbers and names, railways, minor rivers, bridges, ports, zone names |
+| Globe | above 750 km | Continents, oceans, terminator and weather |
+| Continent | 200–750 km | Mountain ranges, deserts, major forests, major rivers, cities, motorways, shipping routes, straits, wonders |
+| Region | below 200 km | Peaks with elevations, all towns, all roads with route numbers and names, railways, minor rivers, bridges, ports, zone names |
+
+The ceiling and the bands' edges follow the planet (`PLANET_SCALE`): they were 3,000, 1,500 and 400 km on the 1,000 km planet. The floor keeps its 100 km, since regions and towns keep their size.
 
 ## Base Map
 

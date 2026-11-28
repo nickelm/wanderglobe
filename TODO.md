@@ -12,7 +12,7 @@ The live list. Detail lives in `docs/build-order.md` (packages) and `docs/decisi
 | WP-1.4  | Seeds, saving and loading         | done           | Save record and store beside the world cache; start screen lists, loads, deletes; `Ctrl S`; signed off 2026-11-27.  |
 | WP-1.5  | Generation timing baseline        | done           | Laptop: 139.5 s cold, alignment 73%; D-048, D-085 (pool stays at 8); signed off 2026-11-27.                         |
 | WP-1.6a | Planet size: the scale            | done           | D-042, D-086 to D-088: radius 500 km, relief pinned, grids 128/512, belts follow the planet; signed off 2026-11-28. |
-| WP-1.6b | Planet size: continents, oceans   | in progress    | Area bands, sea lanes, climate reaches, counts per planet, map zoom bands on the smaller planet.                    |
+| WP-1.6b | Planet size: continents, oceans   | in review      | Naming bands, straits, climate reaches, weather systems and the map's bands follow the planet.                      |
 | WP-1.12 | Time controls                     | open           | D-089 (P-018): sliders that follow a drag, keys for hours, days, months and the clock rate.                         |
 | WP-1.7  | Modern-era content inventory      | decided        | D-043: no modern-era content; every row removed or recast in phase 2 (inventory in the build order).                |
 | WP-1.8  | Zone vocabulary                   | done           | D-044: the world's zones are the game's zones; no renaming; into the graph in phase 4.                              |

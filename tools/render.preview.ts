@@ -92,7 +92,7 @@ import type { TileKey } from '../src/core/tiles';
 import type { TileData } from '../src/world/gpu/tileSynth';
 import type { CubeFace } from '../src/core/coords';
 import { CubeGrid } from '../src/core/cubeGrid';
-import { DAY, DEG, HOUR, KM } from '../src/core/units';
+import { DAY, DEG, HOUR, KM, PLANET_SCALE } from '../src/core/units';
 import { Vec3d } from '../src/core/vec3d';
 import { FARMABLE_BIOMES } from '../src/render/common/palette';
 import { WorldScene } from '../src/render/world/worldScene';
@@ -793,14 +793,38 @@ export const PREVIEW_VIEWS: PreviewView[] = [
  * the single renderer live here now.
  */
 export const MAP_PREVIEW_VIEWS: PreviewView[] = [
-  { name: 'globe', dLat: 0, dLon: 0, altitude: 3000 * KM, tilt: 0, heading: 0, localTime: 18.5 },
-  { name: 'night', dLat: 0, dLon: 0, altitude: 3000 * KM, tilt: 0, heading: 0, localTime: 22 },
-  { name: 'continent', dLat: 0, dLon: 0, altitude: 900 * KM, tilt: 0, heading: 0, localTime: 11 },
+  {
+    name: 'globe',
+    dLat: 0,
+    dLon: 0,
+    altitude: 3000 * KM * PLANET_SCALE,
+    tilt: 0,
+    heading: 0,
+    localTime: 18.5,
+  },
+  {
+    name: 'night',
+    dLat: 0,
+    dLon: 0,
+    altitude: 3000 * KM * PLANET_SCALE,
+    tilt: 0,
+    heading: 0,
+    localTime: 22,
+  },
+  {
+    name: 'continent',
+    dLat: 0,
+    dLon: 0,
+    altitude: 900 * KM * PLANET_SCALE,
+    tilt: 0,
+    heading: 0,
+    localTime: 11,
+  },
   {
     name: 'region',
     dLat: 0,
     dLon: 0,
-    altitude: 250 * KM,
+    altitude: 250 * KM * PLANET_SCALE,
     tilt: 0,
     heading: 30 * DEG,
     localTime: 10,
@@ -812,7 +836,7 @@ export const MAP_PREVIEW_VIEWS: PreviewView[] = [
     name: 'cities',
     dLat: 0,
     dLon: 0,
-    altitude: 700 * KM,
+    altitude: 700 * KM * PLANET_SCALE,
     tilt: 0,
     heading: 0,
     localTime: 11,
@@ -832,7 +856,7 @@ export const MAP_PREVIEW_VIEWS: PreviewView[] = [
     name: 'winter',
     dLat: 0,
     dLon: 0,
-    altitude: 1500 * KM,
+    altitude: 1500 * KM * PLANET_SCALE,
     tilt: 0,
     heading: 0,
     localTime: 12,
