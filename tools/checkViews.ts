@@ -21,6 +21,7 @@ import {
 import type { TileKey } from '../src/core/tiles';
 import { Vec3d } from '../src/core/vec3d';
 import type { TileData, TileSynthesizer } from '../src/world/gpu/tileSynth';
+import { MAX_BAKED_LEVEL } from '../src/world/gpu/tileSynth';
 import { FARMABLE_BIOMES } from '../src/render/common/palette';
 import { Biome } from '../src/world/biomes';
 import type { GlobalWorld } from '../src/world/globalPipeline';
@@ -52,8 +53,8 @@ const WARM: ReadonlySet<number> = new Set([
 
 /** Conifer candidates judged on synthesized tiles. */
 const TILE_CANDIDATES = 8;
-/** Tile level for judging candidates: about 48 m samples. */
-const TILE_LEVEL = 7;
+/** Tile level for judging candidates: the deepest baked, about 48 m samples at R = 500 km. */
+const TILE_LEVEL = MAX_BAKED_LEVEL;
 
 /**
  * Forest density (0..1) and height (m) at directions within `radiusM` of `center`,
