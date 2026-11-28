@@ -143,6 +143,8 @@ export const OUTLINE_REACH = 1500;
  */
 const BUILT_REACH = 1.25 * 0.925;
 const OUTLINE_CUT = 1.1 * 0.925;
+/** How far, in site radii, a site is indexed: its built-up reach and a widening's margin. */
+const BUILT_INDEX_REACH = 2;
 
 /** Built-up kinds in the light records. */
 export const BUILT_TOWN = 0;
@@ -380,11 +382,14 @@ export class InfraScene {
     }
   }
 
-  /** Index a town or industry site under every level-CLEARING_LEVEL tile its built-up area reaches. */
+  /**
+   * Index a town or industry site under every level-CLEARING_LEVEL tile its built-up area
+   * reaches, with room for `isBuiltUp`'s widening up to BUILT_INDEX_REACH − BUILT_REACH radii.
+   */
   private indexBuilt(site: BuiltSite): void {
     const keys = new Set<string>([tileKeyString(tileForDirection(site.point, CLEARING_LEVEL))]);
     const { east, north } = localFrame(site.point);
-    const reach = (1.25 * site.radius) / this.radius;
+    const reach = (BUILT_INDEX_REACH * site.radius) / this.radius;
     for (const ring of [0.25, 0.5, 0.75, 1]) {
       for (let k = 0; k < 16; k++) {
         const ang = (k / 16) * 2 * Math.PI;
@@ -406,7 +411,8 @@ export class InfraScene {
   /**
    * True if a unit direction lies within `extra` m of a town's or industry's built-up
    * patch as the shell cuts it (the outline or disk at its widest edge noise), so the
-   * shell can slope down before it.
+   * shell can slope down before it. `extra` beyond about 0.8 site radii may miss a site
+   * indexed under a neighboring tile (BUILT_INDEX_REACH).
    */
   isBuiltUp(d: Readonly<Vec3d>, extra = 0): boolean {
     const list = this.builtTiles.get(tileKeyString(tileForDirection(d, CLEARING_LEVEL)));

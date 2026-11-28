@@ -123,7 +123,7 @@ export const PROVINCE_TUNING = {
   plateauChance: 0.4,
   /** Chance a cordillera run has back-arc extension (basin and range) behind it. */
   backArcChance: 0.25,
-  /** Province half-widths around their boundaries. */
+  /** Province half-widths around their boundaries, at R₀ (provinceTuningFor scales the lengths). */
   collisionWidth: 110 * KM,
   arcWidth: 65 * KM,
   riftWidth: 55 * KM,
@@ -145,6 +145,27 @@ export const PROVINCE_TUNING = {
   chainSpacing: 70 * KM,
   hotspotRadius: 35 * KM,
 };
+
+/** PROVINCE_TUNING's lengths scaled by R / R₀: the tectonic belts follow the planet (D-088). */
+export function provinceTuningFor(radius: number): typeof PROVINCE_TUNING {
+  const k = landformScale(radius);
+  const T = PROVINCE_TUNING;
+  const band = (b: [number, number]): [number, number] => [b[0] * k, b[1] * k];
+  return {
+    ...T,
+    collisionWidth: T.collisionWidth * k,
+    arcWidth: T.arcWidth * k,
+    riftWidth: T.riftWidth * k,
+    plateauBand: band(T.plateauBand),
+    riftExtension: T.riftExtension * k,
+    backArcBand: band(T.backArcBand),
+    shieldDistance: T.shieldDistance * k,
+    sutureLength: band(T.sutureLength),
+    sutureWidth: T.sutureWidth * k,
+    chainSpacing: T.chainSpacing * k,
+    hotspotRadius: T.hotspotRadius * k,
+  };
+}
 
 const CONVERGENT_OR_RIFT: ReadonlySet<number> = new Set([
   BoundaryType.Collision,
@@ -215,9 +236,8 @@ export function assignProvinces(
   r: Rng,
   characters?: CharacterMap,
 ): ProvinceMap {
-  // Edge noise set per unit sphere at R₀: scaled, it keeps its wavelength (D-086).
-  const ls = landformScale(radius);
-  const T = PROVINCE_TUNING;
+  // Belts follow the planet: province widths and bands shrink with it (D-088).
+  const T = provinceTuningFor(radius);
   const n = grid.cellCount;
   const ages = r.fork('ages');
   const sutureRng = r.fork('sutures');
@@ -327,8 +347,7 @@ export function assignProvinces(
         const c = grid.cellOfDirection(p);
         if (plate[c] === pl.id && continentalness[c]! > 0) sutureSrc[c] = 1;
         // Turn by up to about ±12° per step, from noise along the path.
-        const turn =
-          0.21 * noise.noise(p.x * 9 * ls + dir * 3.1, p.y * 9 * ls, p.z * 9 * ls + pl.id);
+        const turn = 0.21 * noise.noise(p.x * 9 + dir * 3.1, p.y * 9, p.z * 9 + pl.id);
         const side = new Vec3d().copy(p).cross(h);
         h.scale(Math.cos(turn)).addScaled(side, Math.sin(turn));
         const next = along(p, h, step / radius, new Vec3d()).normalize();
@@ -375,7 +394,7 @@ export function assignProvinces(
   for (let c = 0; c < n; c++) {
     grid.center(c, x);
     // Ragged province edges: ±25% of each width.
-    const wob = 1 + 0.25 * noise.fbm(x.x * 14 * ls, x.y * 14 * ls, x.z * 14 * ls, 3);
+    const wob = 1 + 0.25 * noise.fbm(x.x * 14, x.y * 14, x.z * 14, 3);
     const continental = continentalness[c]! > 0;
     const dist = (f: DistanceField) => f.angle[c]! * R;
     const fx = effectAt(characters, c);
@@ -397,14 +416,13 @@ export function assignProvinces(
       const bd = dist(backArc);
       // Regions reach out from their boundary, never a ring at a fixed distance band: a
       // curved boundary drew concentric scarps. Their outer edges wander widely.
-      const reach = 1 + 0.4 * noise.fbm(x.x * 6 * ls + 17, x.y * 6 * ls, x.z * 6 * ls, 3);
+      const reach = 1 + 0.4 * noise.fbm(x.x * 6 + 17, x.y * 6, x.z * 6, 3);
       if (pd < T.plateauBand[1] * reach) pv = Province.HighPlateau;
       // Sutures swell and pinch along their length.
       else if (
         dist(oldColl) < T.collisionWidth * wob ||
         dist(suture) <
-          T.sutureWidth *
-            (0.6 + 0.6 * (0.5 + 0.5 * noise.noise(x.x * 22 * ls, x.y * 22 * ls, x.z * 22 * ls)))
+          T.sutureWidth * (0.6 + 0.6 * (0.5 + 0.5 * noise.noise(x.x * 22, x.y * 22, x.z * 22)))
       )
         pv = Province.OldMountains;
       else if (
@@ -414,7 +432,7 @@ export function assignProvinces(
         pv = Province.BasinAndRange;
       else if (
         dist(active) >= T.shieldDistance * fx.shieldDistance * wob &&
-        noise.noise(x.x * 4 * ls, x.y * 4 * ls, x.z * 4 * ls) > -0.25
+        noise.noise(x.x * 4, x.y * 4, x.z * 4) > -0.25
       )
         pv = Province.Shield;
       else pv = Province.SedimentaryBasin;

@@ -28,7 +28,7 @@ interface UpliftProfile {
   ridged: boolean;
 }
 
-/** Profiles per boundary type, in Earth-like reference meters. Tuning knobs. */
+/** Profiles per boundary type, in Earth-like reference meters; widths at R₀, scaled by R / R₀. Tuning knobs. */
 export const UPLIFT_PROFILES: readonly UpliftProfile[] = [
   { type: BoundaryType.Collision, amplitude: 4500, width: 160 * KM, ridged: true },
   { type: BoundaryType.Cordillera, amplitude: 3500, width: 110 * KM, ridged: true },
@@ -138,7 +138,6 @@ export function computeUplift(
   r: Rng,
   provinces?: ProvinceMap,
 ): Float32Array {
-  const ls = landformScale(params.radius);
   const n = grid.cellCount;
   const uplift = new Float32Array(n);
   const ridges = new Noise3(r.fork('ridges'));
@@ -163,12 +162,14 @@ export function computeUplift(
       if (s) any = true;
     }
     if (!any) continue;
-    const maxAngle = (2.5 * prof.width) / params.radius;
+    // Belts follow the planet: their widths shrink with it, their heights do not (D-088).
+    const width = prof.width * landformScale(params.radius);
+    const maxAngle = (2.5 * width) / params.radius;
     const field = distanceFromSources(grid, sources, maxAngle);
     for (let c = 0; c < n; c++) {
       const a = field.angle[c];
       if (a === Infinity) continue;
-      const d = (a * params.radius) / prof.width;
+      const d = (a * params.radius) / width;
       const src = field.nearest[c];
       const s = Math.min(1, boundaries.strength[src] / STRENGTH_SATURATION);
       let v = prof.amplitude * (0.35 + 0.65 * s) * Math.exp(-d * d);
@@ -181,7 +182,7 @@ export function computeUplift(
       }
       if (prof.ridged) {
         grid.center(c, x);
-        const rr = 0.45 + 0.9 * ridges.ridged(x.x * 9 * ls, x.y * 9 * ls, x.z * 9 * ls, 4);
+        const rr = 0.45 + 0.9 * ridges.ridged(x.x * 9, x.y * 9, x.z * 9, 4);
         const ridging = PROVINCE_RELIEF.oldRidging + (1 - PROVINCE_RELIEF.oldRidging) * y;
         v *= 1 + ridging * (rr - 1);
       }
@@ -199,7 +200,6 @@ function addProvinceRelief(
   uplift: Float32Array,
   ridges: Noise3,
 ): void {
-  const ls = landformScale(params.radius);
   const P = PROVINCE_RELIEF;
   const n = grid.cellCount;
   const x = new Vec3d();
@@ -213,14 +213,14 @@ function addProvinceRelief(
     if (plateau[c]! > 0) {
       // Highland relief: ridges and basins like a worn range, never a flat table.
       // Half ridged, half broad swells, so the highland drains instead of filling bowls.
-      const r = ridges.ridged(x.x * 9 * ls, x.y * 9 * ls, x.z * 9 * ls, 4);
-      const swell = 0.5 + 0.5 * ridges.fbm(x.x * 4 * ls, x.y * 4 * ls, x.z * 4 * ls, 3);
+      const r = ridges.ridged(x.x * 9, x.y * 9, x.z * 9, 4);
+      const swell = 0.5 + 0.5 * ridges.fbm(x.x * 4, x.y * 4, x.z * 4, 3);
       v += P.plateau * plateau[c]! * (0.35 + 0.5 * r + 0.5 * swell);
     }
     if (oldMtn[c]! > 0) {
       // Worn ranges: ridged but softer than young ones, with saddles along the crest.
-      const rr = ridges.ridged(x.x * 11 * ls, x.y * 11 * ls, x.z * 11 * ls, 4);
-      const saddle = 0.5 + 0.5 * ridges.fbm(x.x * 5 * ls, x.y * 5 * ls, x.z * 5 * ls, 2);
+      const rr = ridges.ridged(x.x * 11, x.y * 11, x.z * 11, 4);
+      const saddle = 0.5 + 0.5 * ridges.fbm(x.x * 5, x.y * 5, x.z * 5, 2);
       v += P.suture * oldMtn[c]! * (0.2 + 0.7 * rr) * (0.5 + 0.8 * saddle);
     }
     uplift[c] += v;
@@ -240,7 +240,7 @@ function addProvinceRelief(
       const t = Math.acos(Math.min(1, dot)) / reach;
       const k = 1 - t * t;
       // Craggy, not a perfect dome: ridged noise breaks the shield into flanks and rifts.
-      const rug = 0.55 + 0.8 * ridges.ridged(cx * 40 * ls, cy * 40 * ls, cz * 40 * ls, 3);
+      const rug = 0.55 + 0.8 * ridges.ridged(cx * 40, cy * 40, cz * 40, 3);
       uplift[c] += P.hotspot * s.strength * k * k * rug;
     }
   }
@@ -270,14 +270,13 @@ export function computeElevation(
   uplift: Float32Array,
   r: Rng,
 ): Elevation {
-  const ls = landformScale(params.radius);
   const n = grid.cellCount;
   const noise = new Noise3(r.fork('noise'));
   const ref = new Float64Array(n);
   const x = new Vec3d();
   for (let c = 0; c < n; c++) {
     grid.center(c, x);
-    const gentle = 180 * noise.fbm(x.x * 7 * ls, x.y * 7 * ls, x.z * 7 * ls, 5);
+    const gentle = 180 * noise.fbm(x.x * 7, x.y * 7, x.z * 7, 5);
     ref[c] = crustBaseElevation(continentalness[c]) + uplift[c] + gentle;
   }
   const seaLevelReference = weightedQuantile(ref, grid.areas, params.oceanFraction);
