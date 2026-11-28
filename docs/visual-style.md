@@ -102,6 +102,7 @@ Beyond 350 m every tree takes its far model, one cone or one lumpy blob on a tru
 
 - **Understory.** Near the camera the shell sinks to about 60% of H and fills the gaps between instanced crowns, so no ground shows through a closed stand; toward the near band's edge it rises to H as the near trees shrink into it.
 - **Edges.** The shell rises from the ground a mesh cell inside the forest's edge to its height a cell further in, behind and below the edge trees' crowns. Lanes open through it along roads and over towns.
+- **Never on the ground.** Wherever the shell would come within 0.25 m of the ground, or 0.005% of its distance from the camera (0.6 m at 12 km), it is cut and the terrain's own facets show: in the fade band toward 12 km and under stands with a low top, the two surfaces never share a depth and never flicker.
 - **Ranges are to scale with the machine** (quality tiers below, not yet built); the shell will not, so a slower machine sees fewer individual trees but keeps every tree line.
 - **Shadows.** Trees cast none for now; baked occlusion in the crowns and the dark understory carry the depth cue.
 

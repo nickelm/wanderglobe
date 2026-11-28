@@ -17,7 +17,8 @@
  * as bench-<path>-<date>-<check>.png), CHECK_CONTROL (1: on the first checked frame, controls
  * each check must fail: the tiles against themselves, and the nearest tile hidden), CANOPY_RANGE
  * and CANOPY_FADE (m: the canopy shell's range and fade, 12,000 and 3,000 in the app; a short
- * range brings the shell's fade band into view for the coplanarity check).
+ * range brings the shell's fade band into view for the coplanarity check), OFF (layers switched
+ * off, e.g. cover,trees: BENCH_LAYERS in src/app/bench/benchStats.ts).
  *
  * The clock is simulated: each frame advances the camera by STEP whatever the frame took, so
  * a run flies the same poses on every machine. Tile synthesis runs at the machine's own pace,
@@ -43,6 +44,7 @@ import {
   SECTIONS,
   stat,
   summarizeTerrain,
+  switchOff,
   timeSections,
 } from '../src/app/bench/benchStats';
 import type { BenchPath } from '../src/app/bench/path';
@@ -190,6 +192,7 @@ it(
       // the ground (P-017), into the coplanarity check's view.
       if (env.CANOPY_RANGE) s.terrain.canopy.range.value = Number(env.CANOPY_RANGE);
       if (env.CANOPY_FADE) s.terrain.canopy.fade.value = Number(env.CANOPY_FADE);
+      const off = switchOff(s, env.OFF);
       s.volumetrics.skipWarmUp();
       b.head.renderer.info.autoReset = false;
       const acc: Record<string, number> = {};
@@ -273,7 +276,7 @@ it(
         ),
       );
       const worst = { coplanar: 0, cracks: 0, popped: 0 };
-      const tagged = `${date}${env.TAG ? `-${env.TAG}` : ''}`;
+      const tagged = `${date}${off.length ? `-off-${off.join('-')}` : ''}${env.TAG ? `-${env.TAG}` : ''}`;
       for (let i = 0; i < count; i++) {
         const f = await frame(i * step, i % checkEvery === 0);
         frames.push(f);
@@ -292,10 +295,7 @@ it(
         if (shotAt.has(i)) {
           const png = encodePng(width, height, await b.head.readRgb());
           const at = (i * step).toFixed(1).padStart(5, '0');
-          writeFileSync(
-            join(out, `bench-${name}-${date}${env.TAG ? `-${env.TAG}` : ''}-${at}s.png`),
-            png,
-          );
+          writeFileSync(join(out, `bench-${name}-${tagged}-${at}s.png`), png);
         }
         if (i % 300 === 299)
           console.log(
@@ -315,13 +315,14 @@ it(
         step,
         weather: env.WEATHER ?? 'fair',
         hour,
+        off,
         machine,
         warmup: { frames: warm, seconds: round(warmSeconds, 1), settled: settled >= 3 },
         runSeconds: round((performance.now() - r0) / 1000, 1),
         summary,
         frames,
       };
-      const file = join(out, `bench-${name}-${date}${env.TAG ? `-${env.TAG}` : ''}.json`);
+      const file = join(out, `bench-${name}-${tagged}.json`);
       writeFileSync(file, JSON.stringify(result) + '\n');
       const sm = summary;
       rows.push(

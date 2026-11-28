@@ -13,6 +13,9 @@
  * second (at most `benchSettle` seconds, 120). The quality is pinned for the run: render scale
  * 100 % and no quality governor, the app's other defaults as they are.
  *
+ * `?benchOff=cover,trees` switches layers off for the run (BENCH_LAYERS in benchStats.ts), to
+ * split the frame's cost by layer (WP-2.11a).
+ *
  * Results go to `window.wanderglobeBench` (for tools/browser.bench.mjs) and to a panel with a
  * table and a button that saves them as JSON.
  */
@@ -20,12 +23,14 @@ import type { WebGPURenderer } from 'three/webgpu';
 import type { Vec3d } from '../../core/vec3d';
 import type { WorldScene } from '../../render/world/worldScene';
 import {
+  BENCH_LAYERS,
   round,
   sceneCounters,
   sceneIdle,
   SECTIONS,
   stat,
   summarizeTerrain,
+  switchOff,
   timeSections,
 } from './benchStats';
 import type { TerrainCounters } from './benchStats';
@@ -133,13 +138,18 @@ export class BrowserBench {
   private resolving = false;
   private started = false;
   private shownStatus = '';
+  /** Layers switched off for the run (`?benchOff=`, BENCH_LAYERS). */
+  private readonly off: string;
 
   constructor(
     private readonly host: BenchHost,
     private readonly paths: BenchPath[],
-    options: { settleSeconds?: number; hour?: number } = {},
+    options: { settleSeconds?: number; hour?: number; off?: string | null } = {},
   ) {
     this.settleMax = (options.settleSeconds ?? 120) * 1000;
+    this.off = options.off ?? '';
+    for (const n of this.off.split(',').filter(Boolean))
+      if (!(n.trim() in BENCH_LAYERS)) throw new Error(`benchOff: unknown layer "${n}"`);
     this.hour = options.hour ?? 11;
     const backend = host.renderer.backend as unknown as { trackTimestamp?: boolean };
     this.timestamps = backend.trackTimestamp === true;
@@ -175,6 +185,7 @@ export class BrowserBench {
     if (this.started) return;
     this.started = true;
     this.host.pin();
+    switchOff(this.host.globe, this.off);
     this.beginPath(0, now);
   }
 
@@ -286,6 +297,7 @@ export class BrowserBench {
       devicePixelRatio: window.devicePixelRatio,
       weather: this.host.weather,
       hour: this.hour,
+      off: this.off.split(',').filter(Boolean),
       machine: {
         adapter: this.host.adapter,
         timestamps: this.timestamps,
@@ -419,7 +431,7 @@ export class BrowserBench {
   private show(): void {
     if (this.status === this.shownStatus && !this.done) return;
     this.shownStatus = this.status;
-    const head = `Benchmark (${this.timestamps ? 'GPU timestamps' : 'no GPU timestamps'}): ${this.status}`;
+    const head = `Benchmark (${this.timestamps ? 'GPU timestamps' : 'no GPU timestamps'}${this.off ? `, off: ${this.off}` : ''}): ${this.status}`;
     if (!this.done) {
       this.panel.textContent = head;
       return;

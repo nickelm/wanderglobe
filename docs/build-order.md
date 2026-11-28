@@ -222,11 +222,16 @@ P-018, option 5 (D-089). The cloud shape noise advected with the weather model's
 
 **Done when:** a time-lapse render shows heaps swinging round a passing low and racing in a storm, with no jump where the wind changes.
 
-### WP-2.11 Terrain: one build scheduler and the cheap fixes
+### WP-2.11 Terrain: one build scheduler and the cheap fixes — in progress
 
 P-017, package 2. First a benchmark option that switches layers off for a run (`OFF=cover`, and the other layers), to split the scene pass whose cost the G14 run traced to the ground near the camera (WP-1.11c); then a single main-thread budget shared by terrain, trees, cover and props; single-sided terrain; a per-node error from the data; the canopy shell's z-fighting fix; the depth pre-pass trial.
 
 **Done when:** the layer runs say what the near ground costs, the benchmark's frames over 33 ms fall by half, the coplanarity check reports zero, and the renders show no other visual change.
+
+Split on 2026-11-28 into two parts, each signed off on its own, since both need a run on the G14 to judge:
+
+- **WP-2.11a The layer switch and the shell's fix.** `OFF=cover,trees,…` in the headless runner, `?benchOff=` in the browser and `OFF` in `npm run bench` switch layers off for a run (`BENCH_LAYERS` in `src/app/bench/benchStats.ts`: terrain, shell, trees, cover, props, buildings, bridges, roads, clouds, post); the canopy shell is cut wherever it would lie on the ground (P-017's case 1). _Done when:_ the coplanarity check reports zero on the gorge and on the walk with a short shell range, renders show no other change, and Niklas has the G14 layer runs that split the scene pass.
+- **WP-2.11b One build scheduler and the cheap fixes.** A single main-thread budget shared by terrain, trees, cover and props; single-sided terrain; a per-node error from the data; the depth pre-pass trial, chosen by what the layer runs of WP-2.11a show. _Done when:_ the benchmark's frames over 33 ms fall by half on the G14 and the renders show no other visual change.
 
 ### WP-2.12 GPU tile pages
 

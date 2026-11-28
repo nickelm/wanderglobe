@@ -121,3 +121,36 @@ export function summarizeTerrain(frames: readonly { terrain: TerrainCounters }[]
     waitingMax: max('waiting'),
   };
 }
+
+/**
+ * Layers a benchmark run can switch off (`OFF=cover,trees` headless, `?benchOff=` in the
+ * browser), to split the frame's cost by layer (WP-2.11a). `terrain` hides the ground's
+ * meshes and the canopy shell with them; `shell` only the shell.
+ */
+export const BENCH_LAYERS: Record<string, (s: WorldScene) => void> = {
+  terrain: (s) => (s.terrain.group.visible = false),
+  shell: (s) => (s.terrain.canopy.enabled.value = 0),
+  trees: (s) => (s.forest.enabled = false),
+  cover: (s) => (s.groundCover.enabled = false),
+  props: (s) => (s.props.enabled = false),
+  buildings: (s) => (s.structures.enabled = false),
+  bridges: (s) => (s.bridges.enabled = false),
+  roads: (s) => (s.terrain.roadStyle.enabled.value = 0),
+  clouds: (s) => (s.clouds.enabled.value = 0),
+  post: (s) => (s.postEnabled = false),
+};
+
+/** Switches off the named layers (a comma-separated list); throws on a name it does not know. */
+export function switchOff(s: WorldScene, list: string | null | undefined): string[] {
+  const names = (list ?? '')
+    .split(',')
+    .map((n) => n.trim())
+    .filter(Boolean);
+  for (const n of names) {
+    const off = BENCH_LAYERS[n];
+    if (!off)
+      throw new Error(`Unknown layer "${n}"; known: ${Object.keys(BENCH_LAYERS).join(', ')}`);
+    off(s);
+  }
+  return names;
+}

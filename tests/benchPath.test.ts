@@ -60,3 +60,30 @@ describe('the browser benchmark', () => {
     await expect(loadBenchPaths('nowhere')).rejects.toThrow(/nowhere/);
   });
 });
+
+describe('the benchmark layer switch', () => {
+  it('switches the named layers off and refuses a name it does not know', async () => {
+    const { BENCH_LAYERS, switchOff } = await import('../src/app/bench/benchStats');
+    const u = () => ({ value: 1 });
+    const s = {
+      terrain: { group: { visible: true }, canopy: { enabled: u() }, roadStyle: { enabled: u() } },
+      forest: { enabled: true },
+      groundCover: { enabled: true },
+      props: { enabled: true },
+      structures: { enabled: true },
+      bridges: { enabled: true },
+      clouds: { enabled: u() },
+      postEnabled: true,
+    };
+    expect(switchOff(s as never, 'cover, shell')).toEqual(['cover', 'shell']);
+    expect(s.groundCover.enabled).toBe(false);
+    expect(s.terrain.canopy.enabled.value).toBe(0);
+    expect(s.forest.enabled).toBe(true);
+    expect(switchOff(s as never, undefined)).toEqual([]);
+    expect(() => switchOff(s as never, 'cover,moon')).toThrow(/moon/);
+    // Every layer switches without error on a scene that has them all.
+    switchOff(s as never, Object.keys(BENCH_LAYERS).join(','));
+    expect(s.terrain.group.visible).toBe(false);
+    expect(s.postEnabled).toBe(false);
+  });
+});

@@ -16,7 +16,8 @@
  * - **Near the camera** the shell sinks to `understory` of H within
  *   `nearRadius`, where instanced crowns stand on it, and darkens: it fills the
  *   gaps between crowns. Beyond `range` − `fade` it flattens back onto the
- *   ground, where the terrain's canopy shading takes over.
+ *   ground, where the terrain's canopy shading takes over; it is cut wherever it
+ *   comes within SHELL_MIN_LIFT of the ground, so it never lies on it.
  * - **Color.** Each face takes the stand at its center: conifer, broadleaf or
  *   rainforest canopy from Part I's palette times the stand's shade, with
  *   autumn, bare winter crowns and snow as the trees have. Seen from below, the
@@ -61,6 +62,13 @@ import type { PlanetLighting } from '../lighting/planetLighting';
 import { FaceSampler, tileGridCoordinate } from '../terrain/faceShading';
 import { facetNormal } from '../terrain/facets';
 import type { LandShading } from '../terrain/landShading';
+
+/**
+ * The shell is cut where it would lie on the ground: under this height (m), or this share of
+ * the distance from the camera (0.6 m at 12 km), whichever is more.
+ */
+export const SHELL_MIN_LIFT = 0.25;
+export const SHELL_LIFT_PER_M = 5e-5;
 
 type F = Node<'float'>;
 type U = Node<'uint'>;
@@ -122,6 +130,7 @@ export function canopyShellMaterial(d: CanopyShellDeps): MeshBasicNodeMaterial {
   const grid = varyingProperty('vec3', 'vShellGrid');
   const rise = varyingProperty('float', 'vShellRise');
   const lifted = varyingProperty('float', 'vShellLift');
+  const raised = varyingProperty('float', 'vShellHeight');
   const apInscatter = varyingProperty('vec3', 'vShellInscatter');
   const apTransmittance = varyingProperty('vec3', 'vShellTransmittance');
 
@@ -161,6 +170,7 @@ export function canopyShellMaterial(d: CanopyShellDeps): MeshBasicNodeMaterial {
     rise.assign(outer);
     lifted.assign(lift);
     const h = top.mul(lift).mul(share).mul(far).mul(style.enabled);
+    raised.assign(h);
     const p = ground.add(radial.mul(h));
     const ap = L.atmosphere.aerialPerspective(modelWorldMatrix.mul(vec4(p, 1)).xyz as V3);
     apInscatter.assign(ap.inscatter);
@@ -187,7 +197,11 @@ export function canopyShellMaterial(d: CanopyShellDeps): MeshBasicNodeMaterial {
     // forest's contour and ends where it meets it. Cutting on the density
     // instead left it hanging at half height where the density falls steeply, which is
     // most edges. Lanes along roads and through towns.
-    If(lifted.lessThan(0.04).or(style.enabled.lessThan(0.5)), () => {
+    // Nor does it lie on the ground: where its height falls under SHELL_MIN_LIFT, or
+    // SHELL_LIFT_PER_M of the distance (the fade band toward `range`, stands with a low top),
+    // the terrain's own triangles show, so the two never fight for the same depth (P-017).
+    const minLift = max(float(SHELL_MIN_LIFT), length(positionWorld).mul(SHELL_LIFT_PER_M));
+    If(lifted.lessThan(0.04).or(style.enabled.lessThan(0.5)).or(raised.lessThan(minLift)), () => {
       Discard();
     });
     const lane = d.roads.clearance(planet, roadStart, roadCount, style.roadMargin);

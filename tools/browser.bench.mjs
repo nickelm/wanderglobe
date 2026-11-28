@@ -17,7 +17,9 @@
  * W and H (the viewport, 1280×704 as the headless runs), MODE (gpu, lavapipe; see
  * tools/browser/launch.mjs), WORLD (a world from tools/browser.world.preview.ts, imported
  * first so no generation runs; on lavapipe a must), ALIGN (0 skips the road alignment; the
- * default on lavapipe), TIMESTAMPS (0: no GPU timestamp queries), SETTLE (seconds at a path's first pose at most, 120), TIMEOUT
+ * default on lavapipe), TIMESTAMPS (0: no GPU timestamp queries), OFF (layers switched off
+ * for the run, e.g. cover,trees; their names are BENCH_LAYERS in src/app/bench/benchStats.ts;
+ * the files then end in -off-<layers>), SETTLE (seconds at a path's first pose at most, 120), TIMEOUT
  * (minutes for the whole run, 60; on lavapipe hours), TAG (added to the file names), OUT
  * (tools/out).
  */
@@ -55,6 +57,7 @@ try {
   if (env.ALIGN === '0' || (mode !== 'gpu' && env.ALIGN !== '1')) query.set('align', '0');
   if (env.SETTLE) query.set('benchSettle', env.SETTLE);
   if (env.TIMESTAMPS === '0') query.set('timestamps', '0');
+  if (env.OFF) query.set('benchOff', env.OFF);
   await page.goto(`${APP}?${query.toString()}`);
   await page.waitForFunction(() => Boolean(window.wanderglobeBench), null, { timeout: 300_000 });
   const deadline = Date.now() + Number(env.TIMEOUT ?? 60) * 60_000;
@@ -79,7 +82,11 @@ try {
   }));
   mkdirSync(OUT, { recursive: true });
   for (const r of results) {
-    const file = join(OUT, `bench-${r.path}-${r.date}-browser${env.TAG ? `-${env.TAG}` : ''}.json`);
+    const off = r.off?.length ? `-off-${r.off.join('-')}` : '';
+    const file = join(
+      OUT,
+      `bench-${r.path}-${r.date}-browser${off}${env.TAG ? `-${env.TAG}` : ''}.json`,
+    );
     writeFileSync(file, JSON.stringify(r) + '\n');
     log(`${r.path}: ${file}`);
     const g = r.summary.gpu;
