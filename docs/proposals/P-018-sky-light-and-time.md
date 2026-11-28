@@ -1,6 +1,6 @@
 # P-018: Sky, light and time
 
-Status: open
+Status: in build order
 Date: 2026-11-28
 Origin: Niklas, feedback on WP-1.6a (2026-11-28)
 Phase: 1 (the time controls), 2 (the sky and light)
@@ -29,3 +29,5 @@ Four points from looking at the world on the 500 km planet: clouds always seem t
 Option 1 now, as a small package in phase 1 (WP-1.12, after WP-1.6b): it makes every later look at the sky easier. Options 2 and 3 together as one visual package early in phase 2 ("Sky and light"), with renders to judge, since the sun's size is a matter of taste best settled beside the sunsets. Option 5 in phase 2 after it; option 4 with the set dresser in phase 4.
 
 ## Decision
+
+2026-11-28, Niklas: as recommended. WP-1.12 (time controls) after WP-1.6b; the sun and the sky study early in phase 2, the clouds that move with the weather after them; staged skies in phase 4. Decision log D-089.

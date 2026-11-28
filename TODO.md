@@ -4,33 +4,33 @@ The live list. Detail lives in `docs/build-order.md` (packages) and `docs/decisi
 
 ## Now: Phase 1, Foundation
 
-| Package | Title                             | Status         | Notes                                                                                                              |
-| ------- | --------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------ |
-| WP-1.1  | Documentation process             | done           | Commit `0bc2389`; signed off 2026-11-26.                                                                           |
-| WP-1.2  | Vocabulary and provenance         | done           | Commit `270b6cc` (scrub test extended and encoded, provenance notes rewritten); notes archived in WP-1.1.          |
-| WP-1.3  | Repository structure for the game | done           | `src/history/`, `src/game/`, layering rules and `tests/layering.test.ts`; D-083; signed off 2026-11-27.            |
-| WP-1.4  | Seeds, saving and loading         | done           | Save record and store beside the world cache; start screen lists, loads, deletes; `Ctrl S`; signed off 2026-11-27. |
-| WP-1.5  | Generation timing baseline        | done           | Laptop: 139.5 s cold, alignment 73%; D-048, D-085 (pool stays at 8); signed off 2026-11-27.                        |
-| WP-1.6a | Planet size: the scale            | in review      | D-042, D-086, D-088: radius 500 km, relief pinned, grids 128/512, belts follow the planet; D-087 open.             |
-| WP-1.6b | Planet size: continents, oceans   | open           | Area bands, sea lanes, climate reaches, counts per planet, map zoom bands on the smaller planet.                   |
-| WP-1.7  | Modern-era content inventory      | decided        | D-043: no modern-era content; every row removed or recast in phase 2 (inventory in the build order).               |
-| WP-1.8  | Zone vocabulary                   | done           | D-044: the world's zones are the game's zones; no renaming; into the graph in phase 4.                             |
-| WP-1.9  | Extraction gaps                   | open           | See _Known gaps_.                                                                                                  |
-| WP-1.10 | Phase exit                        | open           | `npm run check` green, CI green on `main`, documents in step, sign-off recorded.                                   |
-| WP-1.11 | Terrain benchmark                 | decided, to do | D-082, P-017: four camera paths, frame and memory statistics, coplanarity, crack and pop checks; a baseline.       |
+| Package | Title                             | Status         | Notes                                                                                                               |
+| ------- | --------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------- |
+| WP-1.1  | Documentation process             | done           | Commit `0bc2389`; signed off 2026-11-26.                                                                            |
+| WP-1.2  | Vocabulary and provenance         | done           | Commit `270b6cc` (scrub test extended and encoded, provenance notes rewritten); notes archived in WP-1.1.           |
+| WP-1.3  | Repository structure for the game | done           | `src/history/`, `src/game/`, layering rules and `tests/layering.test.ts`; D-083; signed off 2026-11-27.             |
+| WP-1.4  | Seeds, saving and loading         | done           | Save record and store beside the world cache; start screen lists, loads, deletes; `Ctrl S`; signed off 2026-11-27.  |
+| WP-1.5  | Generation timing baseline        | done           | Laptop: 139.5 s cold, alignment 73%; D-048, D-085 (pool stays at 8); signed off 2026-11-27.                         |
+| WP-1.6a | Planet size: the scale            | done           | D-042, D-086 to D-088: radius 500 km, relief pinned, grids 128/512, belts follow the planet; signed off 2026-11-28. |
+| WP-1.6b | Planet size: continents, oceans   | in progress    | Area bands, sea lanes, climate reaches, counts per planet, map zoom bands on the smaller planet.                    |
+| WP-1.12 | Time controls                     | open           | D-089 (P-018): sliders that follow a drag, keys for hours, days, months and the clock rate.                         |
+| WP-1.7  | Modern-era content inventory      | decided        | D-043: no modern-era content; every row removed or recast in phase 2 (inventory in the build order).                |
+| WP-1.8  | Zone vocabulary                   | done           | D-044: the world's zones are the game's zones; no renaming; into the graph in phase 4.                              |
+| WP-1.9  | Extraction gaps                   | open           | See _Known gaps_.                                                                                                   |
+| WP-1.10 | Phase exit                        | open           | `npm run check` green, CI green on `main`, documents in step, sign-off recorded.                                    |
+| WP-1.11 | Terrain benchmark                 | decided, to do | D-082, P-017: four camera paths, frame and memory statistics, coplanarity, crack and pop checks; a baseline.        |
 
 ## Decisions Needed
 
 Open entries in `docs/decision-log.md`, each with what the code does today and a recommendation.
 
-- [ ] **P-018 Sky, light and time**: fix the time controls now (WP-1.12)? A larger sun and a sky study for golden hours and afterglow early in phase 2? Clouds that move with the weather after it?
 - [ ] **D-049 UI typeface and panels**: keep the monospaced or pixel face of the style guide for the game, or choose one for a fantasy RPG.
 - [ ] **D-050 Controls**: mouse-capture look (today) or click-drag look as in the reference games, before the character work of phase 2.
 - [ ] **P-002** the shape of the difficulty curve (cap 100 is set, D-052); **P-005** binding versus defeating an aspect.
 
 Decided on 2026-11-27: P-016, small-scale structure (D-065 to D-075), now WP-2.1 to WP-2.8 in the build order; P-017, terrain level of detail (D-076 to D-082), with its benchmark as WP-1.11 and nine terrain packages for phase 2.
 
-Decided on 2026-11-26: D-042 planet size, D-043 no modern-era content, D-044 zones, D-045 director nudges, D-046 history owns cultures and names, D-047 save model, D-051 a branch per package with `main` deploying itself, the proposal answers D-052 to D-064, and D-083 (a headless game; only the director is deterministic). On 2026-11-27: D-048 (no binding time budget yet) and D-085 (the alignment pool stays at 8 workers; the GPU's tile synthesis sets the pace), D-086 (the grids halve with the radius; WP-1.6 split in two).
+Decided on 2026-11-26: D-042 planet size, D-043 no modern-era content, D-044 zones, D-045 director nudges, D-046 history owns cultures and names, D-047 save model, D-051 a branch per package with `main` deploying itself, the proposal answers D-052 to D-064, and D-083 (a headless game; only the director is deterministic). On 2026-11-27: D-048 (no binding time budget yet) and D-085 (the alignment pool stays at 8 workers; the GPU's tile synthesis sets the pace), D-086 (the grids halve with the radius; WP-1.6 split in two). On 2026-11-28: D-087 (keep Earth's air), D-088 (the tectonic belts follow the planet), D-089 (P-018: time controls now, the sky early in phase 2).
 
 ## Known Gaps
 
