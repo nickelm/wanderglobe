@@ -7,15 +7,20 @@
  * - `segments`: every smoothed river segment of the world (RiverIndex), as
  *   two vec4 per segment: (a.xyz, half-width at a), (b.xyz, half-width at b).
  *   Points are unit directions.
- * - Fine lists, per level-6 tile (about 12 km): every segment that can
- *   reach into the tile (half-width plus FINE_MARGIN). Meshes at levels 6–9
- *   use their level-6 ancestor's list.
- * - Coarse lists, per level-3 tile (about 98 km): chords that merge up to
- *   COARSE_MERGE consecutive segments (about 3 km), only for rivers at least
- *   COARSE_MIN_WIDTH wide, widest first, capped at COARSE_CAP. Meshes at
- *   levels 3–5 use them. Where those levels are drawn a pixel spans hundreds
- *   of meters, so the chords' error does not show, and a long river needs
- *   about 30 chords per tile instead of 250 segments.
+ * - Fine lists, per tile at each of FINE_LEVELS (6, 7 and 8: about 12, 6 and 3 km):
+ *   every segment that can reach into the tile (half-width plus FINE_MARGIN).
+ *   A mesh uses the list of its own level, or its level-8 ancestor's at level 9,
+ *   so each pixel loops over the segments near its own tile, about the same
+ *   screen area at every distance (WP-2.11b: one list per level-6 tile made
+ *   the near tiles loop over 64 times their area, and roads and rivers took
+ *   half the GPU's frame on the G14).
+ * - Coarse lists, per tile at each of COARSE_LEVELS (3, 4 and 5: about 98, 49
+ *   and 25 km): chords that merge up to COARSE_MERGE consecutive segments
+ *   (about 3 km), only for rivers at least COARSE_MIN_WIDTH wide, widest
+ *   first, capped at COARSE_CAP. Meshes at levels 3–5 use their own level's.
+ *   Where those levels are drawn a pixel spans hundreds of meters, so the
+ *   chords' error does not show, and a long river needs about 30 chords per
+ *   tile instead of 250 segments.
  * - Levels 0–2 draw no rivers.
  *
  * Lists are built by assigning each segment to the tiles of its endpoints
@@ -30,6 +35,10 @@ import type { RiverSegments } from '../../../world/riverIndex';
 
 export const FINE_LEVEL = 6;
 export const COARSE_LEVEL = 3;
+/** Levels with fine lists; meshes deeper than the last use its lists. */
+export const FINE_LEVELS: readonly number[] = [6, 7, 8];
+/** Levels with coarse lists, unless the caller names one (`coarseLevel`). */
+export const COARSE_LEVELS: readonly number[] = [3, 4, 5];
 /** Extra reach of a segment beyond its half-width in fine lists (m): antialiasing. */
 export const FINE_MARGIN = 150;
 export const COARSE_MIN_WIDTH = 25;
@@ -80,7 +89,8 @@ export class RiverTables {
   readonly lists: Uint32Array;
   private readonly fine = new Map<string, RiverRange>();
   private readonly coarse = new Map<string, RiverRange>();
-  private readonly coarseLevel: number;
+  private readonly fineLevels: readonly number[];
+  private readonly coarseLevels: readonly number[];
 
   constructor(
     index: { readonly segments: RiverSegments },
@@ -89,10 +99,12 @@ export class RiverTables {
   ) {
     const coarseMinWidth = options.coarseMinWidth ?? COARSE_MIN_WIDTH;
     const coarseCap = options.coarseCap ?? COARSE_CAP;
-    const coarseLevel = (this.coarseLevel = options.coarseLevel ?? COARSE_LEVEL);
+    const coarseLevels = (this.coarseLevels =
+      options.coarseLevel === undefined ? COARSE_LEVELS : [options.coarseLevel]);
     const coarseMerge = options.coarseMerge ?? COARSE_MERGE;
     const coarseMargin = options.coarseMargin ?? COARSE_MARGIN;
     const fineLists = options.fineLists ?? true;
+    this.fineLevels = fineLists ? FINE_LEVELS : [];
     const n = index.segments.count;
     const fineSrc = index.segments.data;
     const F = index.segments.fields ?? 8;
@@ -195,24 +207,28 @@ export class RiverTables {
     const keys = new Set<string>();
     for (let s = 0; fineLists && s < n; s++) {
       const w = Math.max(Math.abs(src[s * 8 + 6]!), Math.abs(src[s * 8 + 7]!));
-      keys.clear();
-      keysAround(FINE_LEVEL, w / 2 + FINE_MARGIN, s, keys);
-      for (const key of keys) {
-        let list = fine.get(key);
-        if (!list) fine.set(key, (list = []));
-        list.push(s);
+      for (const level of FINE_LEVELS) {
+        keys.clear();
+        keysAround(level, w / 2 + FINE_MARGIN, s, keys);
+        for (const key of keys) {
+          let list = fine.get(key);
+          if (!list) fine.set(key, (list = []));
+          list.push(s);
+        }
       }
     }
     for (let s = n; s < total; s++) {
       const w = src[s * 8 + 6]!;
       if (w >= coarseMinWidth) {
-        keys.clear();
-        keysAround(coarseLevel, w / 2 + coarseMargin, s, keys);
-        for (const key of keys) {
-          let c = coarse.get(key);
-          if (!c) coarse.set(key, (c = { ids: [], widths: [] }));
-          c.ids.push(s);
-          c.widths.push(w);
+        for (const level of coarseLevels) {
+          keys.clear();
+          keysAround(level, w / 2 + coarseMargin, s, keys);
+          for (const key of keys) {
+            let c = coarse.get(key);
+            if (!c) coarse.set(key, (c = { ids: [], widths: [] }));
+            c.ids.push(s);
+            c.widths.push(w);
+          }
         }
       }
     }
@@ -233,16 +249,18 @@ export class RiverTables {
 
   /** The list of segments a mesh of tile `t` draws. */
   rangeFor(t: TileKey): RiverRange {
-    if (t.level >= FINE_LEVEL) {
-      const s = t.level - FINE_LEVEL;
-      return this.fine.get(tileKeyString(tileKey(t.face, FINE_LEVEL, t.x >> s, t.y >> s))) ?? NONE;
-    }
-    const L = this.coarseLevel;
-    if (t.level >= L) {
-      const s = t.level - L;
-      return this.coarse.get(tileKeyString(tileKey(t.face, L, t.x >> s, t.y >> s))) ?? NONE;
-    }
+    const fineAt = deepestAtMost(this.fineLevels, t.level);
+    if (fineAt !== null) return this.lookup(this.fine, t, fineAt);
+    // Meshes at FINE_LEVEL and deeper draw from fine lists only (none without them).
+    if (t.level >= FINE_LEVEL) return NONE;
+    const coarseAt = deepestAtMost(this.coarseLevels, t.level);
+    if (coarseAt !== null) return this.lookup(this.coarse, t, coarseAt);
     return NONE;
+  }
+
+  private lookup(lists: Map<string, RiverRange>, t: TileKey, level: number): RiverRange {
+    const s = t.level - level;
+    return lists.get(tileKeyString(tileKey(t.face, level, t.x >> s, t.y >> s))) ?? NONE;
   }
 
   get segmentCount(): number {
@@ -251,3 +269,10 @@ export class RiverTables {
 }
 
 const NONE: RiverRange = { start: 0, count: 0 };
+
+/** The deepest of `levels` (ascending) at or above-in-the-tree `level`, or null. */
+function deepestAtMost(levels: readonly number[], level: number): number | null {
+  let out: number | null = null;
+  for (const l of levels) if (l <= level) out = l;
+  return out;
+}

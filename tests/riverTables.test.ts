@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { latLonToDirection } from '../src/core/coords';
-import { neighborTile, tileForDirection } from '../src/core/tiles';
+import { childTiles, neighborTile, tileForDirection } from '../src/core/tiles';
 import { DEG, PLANET_RADIUS } from '../src/core/units';
 import { COARSE_MIN_WIDTH, FINE_LEVEL, RiverTables } from '../src/render/common/water/riverTables';
 import { RiverIndex } from '../src/world/riverIndex';
@@ -18,6 +18,22 @@ describe('river tables', () => {
     expect(tables.rangeFor(far).count).toBe(0);
     // Levels below COARSE_LEVEL (3) draw no rivers.
     expect(tables.rangeFor(tileForDirection(latLonToDirection(0, 10.25 * DEG), 2)).count).toBe(0);
+  });
+
+  it("gives a deep mesh its own level's list, not its level-6 ancestor's", () => {
+    const tables = new RiverTables(new RiverIndex(straightRiver(30)), PLANET_RADIUS);
+    const t6 = tileForDirection(latLonToDirection(0, 10.25 * DEG), FINE_LEVEL);
+    const n6 = tables.rangeFor(t6).count;
+    expect(n6).toBeGreaterThan(0);
+    // Level 8 lists: every one at most the level-6 list, some empty (away from the river),
+    // and a level-9 mesh draws its level-8 parent's.
+    const t8 = childTiles(t6).flatMap((c) => childTiles(c));
+    const n8 = t8.map((t) => tables.rangeFor(t).count);
+    for (const n of n8) expect(n).toBeLessThanOrEqual(n6);
+    expect(n8.some((n) => n === 0)).toBe(true);
+    expect(n8.some((n) => n > 0 && n < n6)).toBe(true);
+    const deep = childTiles(t8[n8.findIndex((n) => n > 0)]!)[0]!;
+    expect(tables.rangeFor(deep)).toEqual(tables.rangeFor(t8[n8.findIndex((n) => n > 0)]!));
   });
 
   it('reaches into a neighboring tile when the river runs close to its edge', () => {
