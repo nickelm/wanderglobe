@@ -421,6 +421,8 @@ At phase 1's exit the rest of phase 2 took ids after P-016's WP-2.1 to WP-2.8, s
 
 Niklas signed off WP-1.10 and phase 1, Foundation, on 2026-11-28. At its close `npm run check` passes (134 test files, 882 tests), CI is green on `main`, the documents were checked against the code (WP-1.10), D-048 and D-050 are decided and D-049 is deferred to phase 5. Phase 2, Walkable World, is current, starting with WP-2.1.
 
-### D-093 · 2026-11-29 · open · What WP-2.11b works on first
+### D-093 · 2026-11-29 · holds · What WP-2.11b works on first
 
 **Question.** P-017's package 2, as WP-2.11b, lists a single main-thread build budget, single-sided terrain, a per-node error from the data and a depth pre-pass trial, and was to be judged by the G14's frames over 33 ms falling by half. The layer runs of WP-2.11a (P-017, appendix) show the frame waiting on the GPU, not the main thread (2.6 to 4.3 ms of CPU per frame), and the terrain's own surface taking 19 of the walk's 30 ms of GPU time and 34 of the gorge's 46, per pixel. **Today** the terrain shader runs on every near-ground pixel, trees already save some of it by hiding ground, and nothing tests depth before it. **Recommendation.** Lead WP-2.11b with the depth pre-pass and with taking the terrain shader apart by the same method (switches for roads, rivers, lights, water and facets, run on the G14), then make the cheapest changes those runs point to; keep single-sided terrain and the per-node error, which are small; move the shared main-thread budget after them, where it serves the streaming hitches (the summit's 268 ms frame) rather than the frame rate. Judge it by GPU time on the walk and the gorge, with the frames over 33 ms as before.
+
+**Decision** (Niklas, 2026-11-29): as recommended.

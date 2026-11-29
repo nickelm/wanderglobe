@@ -9,7 +9,7 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 | Package | Title                                   | Status      | Notes                                                                                          |
 | ------- | --------------------------------------- | ----------- | ---------------------------------------------------------------------------------------------- |
 | WP-2.1  | Railways out                            | done        | D-065; `GENERATOR_VERSION` 4; signed off 2026-11-28.                                           |
-| WP-2.11 | Terrain: build scheduler, cheap fixes   | in progress | P-017 package 2, split: 2.11a layer switch and the shell's fix, 2.11b the scheduler and fixes. |
+| WP-2.11 | Terrain: build scheduler, cheap fixes   | in progress | P-017 package 2: 2.11a signed off 2026-11-29; 2.11b the terrain's fragment cost first (D-093). |
 | WP-2.20 | Input layer                             | open        | P-019 package 1, D-090.                                                                        |
 | WP-2.21 | Ground controller and camera            | open        | P-019 package 2.                                                                               |
 | WP-2.22 | Free camera                             | open        | P-019 package 3.                                                                               |
@@ -41,12 +41,11 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 
 Open entries in `docs/decision-log.md`, each with what the code does today and a recommendation.
 
-- [ ] **D-093 What WP-2.11b works on first**: the G14 shows the terrain shader's per-pixel cost, not the main thread, holding the frame; recommendation: lead with the depth pre-pass and a split of the terrain shader.
 - [ ] **P-002** the shape of the difficulty curve (cap 100 is set, D-052); **P-005** binding versus defeating an aspect.
 
 Decided on 2026-11-27: P-016, small-scale structure (D-065 to D-075), now WP-2.1 to WP-2.8 in the build order; P-017, terrain level of detail (D-076 to D-082), with its benchmark as WP-1.11 and nine terrain packages for phase 2.
 
-Decided on 2026-11-26: D-042 planet size, D-043 no modern-era content, D-044 zones, D-045 director nudges, D-046 history owns cultures and names, D-047 save model, D-051 a branch per package with `main` deploying itself, the proposal answers D-052 to D-064, and D-083 (a headless game; only the director is deterministic). On 2026-11-27: D-048 (no binding time budget yet) and D-085 (the alignment pool stays at 8 workers; the GPU's tile synthesis sets the pace), D-086 (the grids halve with the radius; WP-1.6 split in two). On 2026-11-28: D-087 (keep Earth's air), D-088 (the tectonic belts follow the planet), D-089 (P-018: time controls now, the sky early in phase 2), D-050 and D-090 (P-019: controls in the style of the reference games), D-049 (the game's interface deferred to phase 5), D-091 (phase 2's run order) and D-092 (phase 1 closed).
+Decided on 2026-11-26: D-042 planet size, D-043 no modern-era content, D-044 zones, D-045 director nudges, D-046 history owns cultures and names, D-047 save model, D-051 a branch per package with `main` deploying itself, the proposal answers D-052 to D-064, and D-083 (a headless game; only the director is deterministic). On 2026-11-27: D-048 (no binding time budget yet) and D-085 (the alignment pool stays at 8 workers; the GPU's tile synthesis sets the pace), D-086 (the grids halve with the radius; WP-1.6 split in two). On 2026-11-29: D-093 (WP-2.11b leads with the terrain's fragment cost). On 2026-11-28: D-087 (keep Earth's air), D-088 (the tectonic belts follow the planet), D-089 (P-018: time controls now, the sky early in phase 2), D-050 and D-090 (P-019: controls in the style of the reference games), D-049 (the game's interface deferred to phase 5), D-091 (phase 2's run order) and D-092 (phase 1 closed).
 
 ## Known Gaps
 
