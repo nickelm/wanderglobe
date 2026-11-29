@@ -33,9 +33,10 @@ describe.skipIf(!gpu)('per-face shading (TSL on Dawn)', () => {
     for (let v = 0; v < V * V; v++) {
       expect([g[v * 4], g[v * 4 + 1], g[v * 4 + 2]]).toEqual([v % V, Math.floor(v / V), 0]);
     }
-    // Skirt triangles are (a, sa, b), (b, sa, sb): skirt vertex sa copies grid vertex a.
+    // Skirt quads are four triangles, (a, sa, b), (b, sa, sb) and the same in the other
+    // winding: skirt vertex sa copies grid vertex a.
     const index = buildTileIndex();
-    for (let t = 2 * S * S; t < index.length / 3; t += 2) {
+    for (let t = 2 * S * S; t < index.length / 3; t += 4) {
       const a = index[3 * t]!;
       const sa = index[3 * t + 1]!;
       expect(sa).toBeGreaterThanOrEqual(V * V);
