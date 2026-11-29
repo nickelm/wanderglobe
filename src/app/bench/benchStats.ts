@@ -144,16 +144,18 @@ export const BENCH_LAYERS: Record<string, (s: WorldScene) => void> = {
   lights: (s) => (s.terrain.parts.lights.value = 0),
   surface: (s) => (s.terrain.parts.surface.value = 0),
   shine: (s) => (s.terrain.parts.shine.value = 0),
+  // The terrain's depth pre-pass (on by default since WP-2.11b).
+  prepass: (s) => (s.terrain.prepass = false),
 };
 
 /**
  * Trials a benchmark run can switch on (`TRY=order` headless and in `npm run bench`,
  * `?benchTry=` in the browser; WP-2.11b): `order` draws the terrain after the other opaque
- * layers, `prepass` adds a depth-only pre-pass of the terrain.
+ * layers without the depth pre-pass (with `OFF=prepass`; the pre-pass draws it last anyway).
+ * The pre-pass itself was a trial here and is now the default.
  */
 export const BENCH_TRIALS: Record<string, (s: WorldScene) => void> = {
   order: (s) => (s.terrain.terrainLast = true),
-  prepass: (s) => (s.terrain.prepass = true),
 };
 
 /** Switches off the named layers (a comma-separated list); throws on a name it does not know. */

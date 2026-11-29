@@ -182,7 +182,7 @@ export interface TerrainWorld {
   zoneShift?: ZoneShift;
 }
 
-/** The pre-pass trial's push of the depth twin away from the camera, as a share of its distance. */
+/** The pre-pass's push of the depth twin away from the camera, as a share of its distance. */
 export const PREPASS_PUSH = 1e-5;
 
 export class TerrainRenderer {
@@ -229,7 +229,7 @@ export class TerrainRenderer {
   }
   /** The forest's canopy shell over forested tiles; built with the material. */
   private shellMaterial!: MeshBasicNodeMaterial;
-  /** Depth only, pushed a little away from the camera: the pre-pass trial's material. */
+  /** Depth only, pushed a little away from the camera: the pre-pass's material. */
   private depthMaterial!: MeshBasicNodeMaterial;
   /**
    * Parts of the terrain shader, each skipped by a uniform branch while its value is 0: the
@@ -243,8 +243,12 @@ export class TerrainRenderer {
   };
   /** Trial (WP-2.11b): draw the terrain after the other opaque layers, which then hide ground. */
   terrainLast = false;
-  /** Trial (WP-2.11b): a depth-only pre-pass of the terrain before everything (implies last). */
-  prepass = false;
+  /**
+   * A depth-only pre-pass of the terrain before everything, the terrain itself drawn after the
+   * other opaque layers: each terrain pixel is shaded once, and nothing behind a hill is
+   * shaded at all (WP-2.11b: 26 to 28% less GPU time on the G14's walk and gorge).
+   */
+  prepass = true;
   private readonly twins = new Map<Mesh, Mesh>();
   private twinsShown = new Set<Mesh>();
   /** Each forested tile mesh's shell, sharing its geometry and userData. */
@@ -404,7 +408,7 @@ export class TerrainRenderer {
       apTransmittance.assign(ap.transmittance);
       return p;
     })();
-    // The pre-pass trial: the same surface, depth only, pushed PREPASS_PUSH of its distance
+    // The pre-pass: the same surface, depth only, pushed PREPASS_PUSH of its distance
     // away from the camera so the shaded pass passes the depth test on it and nowhere behind.
     const depth = new MeshBasicNodeMaterial({ side: FrontSide });
     depth.colorWrite = false;
@@ -1006,7 +1010,7 @@ export class TerrainRenderer {
     s.ahead = this.aheadWanted.length;
   }
 
-  /** The pre-pass trial: a depth-only twin of every drawn tile, drawn before everything. */
+  /** The pre-pass: a depth-only twin of every drawn tile, drawn before everything. */
   private placeTwins(): void {
     const shown = new Set<Mesh>();
     if (this.prepass) {

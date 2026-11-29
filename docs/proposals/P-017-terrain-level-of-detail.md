@@ -424,3 +424,25 @@ What the runs say:
 - **The main thread is not the limit:** 2.6 to 4.3 ms per frame in every run.
 
 For WP-2.11b this moves the weight from the main thread's budgets to the terrain's fragment cost: the depth pre-pass, then the terrain shader taken apart (roads, rivers, lights, water, facets) the same way, layer by layer.
+
+### The terrain shader taken apart on the G14 (WP-2.11b, 2026-11-29)
+
+Niklas's runs of commit `322ce4f`: the canopy shell's fix and single-sided terrain are in the base; each other run switches one part of the terrain shader off (`OFF`) or one draw order on (`TRY`). GPU time of the frame in ms.
+
+| Run                          | Walk GPU p50 / p95 | Gorge GPU p50 / p95 | Gorge draws, triangles |
+| ---------------------------- | -----------------: | ------------------: | ---------------------: |
+| base                         |        19.8 / 23.0 |         32.5 / 42.5 |             84, 0.61 M |
+| roads off                    |        20.3 / 26.5 |         16.1 / 23.2 |             84, 0.61 M |
+| rivers off                   |        12.2 / 16.6 |         31.0 / 40.5 |             84, 0.61 M |
+| lights off                   |        19.3 / 25.5 |         28.5 / 36.7 |             84, 0.61 M |
+| surface off                  |        19.5 / 25.9 |         28.4 / 37.5 |             84, 0.61 M |
+| shine off                    |        19.8 / 26.3 |         28.9 / 37.7 |             84, 0.61 M |
+| terrain drawn last (`order`) |        29.8 / 39.7 |         35.6 / 48.6 |             84, 0.61 M |
+| depth pre-pass (`prepass`)   |        14.7 / 19.8 |         23.5 / 32.8 |            117, 0.92 M |
+
+What the runs say:
+
+- **The base is already a third cheaper than WP-2.11a's runs** (19.8 against 29.6 ms on the walk, 32.5 against 46.1 on the gorge). The shell's fix and single-sided terrain are the two changes between them.
+- **The cost sits in the per-pixel loops over segment lists:** roads took 16 of the gorge's 32 ms, rivers 7.6 of the walk's 20. A mesh looped over its level-6 ancestor's list (64 times its own area at level 9), or over one list per level-3 tile at levels 3 to 5. The lists now exist at every level from 3 to 8 and each mesh loops over its own (`riverTables.ts`).
+- **The land surface, lights and shine cost 0 to 4 ms each,** inside the runs' spread on the gorge and nothing on the walk: the shader's look is not where the time goes.
+- **Drawing the terrain last on its own costs more,** since the trees, cover and the canopy shell are then shaded behind hills with nothing in the depth buffer; **with a depth pre-pass of the terrain first** the frame falls by 26% on the walk and 28% on the gorge, for 27 to 33 more draws of a cheap depth-only material. The pre-pass is now the default (`OFF=prepass` turns it off).
