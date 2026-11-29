@@ -51,6 +51,7 @@ Decided on 2026-11-26: D-042 planet size, D-043 no modern-era content, D-044 zon
 
 Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 
+- [ ] **Terrain gaps in the browser** (Niklas, 2026-11-29): large missing triangles on a coast after WP-2.11b. The pre-pass and single-sided terrain are off again by default; `?prepass=1`, `?singleSided=1` and `?lists=old` switch WP-2.11b's three terrain changes one at a time to find the cause.
 - [x] On the G14 at standing height over covered ground the scene pass was GPU-bound (walk 33 fps, gorge 21). WP-2.11b: per-level segment lists and the depth pre-pass bring them to 110 and 87 fps (P-017, appendix).
 - [ ] On lavapipe, cancelling a build after the coarse world is on the map loses the WebGPU device (five "Instance dropped in popErrorScope" page errors; a later Load then fails). Cancelling before it no longer does (WP-1.4). Not seen on a GPU: to check on the G14 (debug panel → Cancel generation once the planet shows, then Generate).
 - [x] `tests/gpu/mapSoak.test.ts`: the test, not a leak. Sixteen cycles never filled the map's 120 MiB mesh cache (319 meshes), so the count rose toward it; the test now sets a budget it fills and checks the steady state and the cap (WP-1.9, 2026-11-28).

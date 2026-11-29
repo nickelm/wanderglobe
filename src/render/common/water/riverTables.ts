@@ -37,6 +37,15 @@ export const FINE_LEVEL = 6;
 export const COARSE_LEVEL = 3;
 /** Levels with fine lists; meshes deeper than the last use its lists. */
 export const FINE_LEVELS: readonly number[] = [6, 7, 8];
+/**
+ * The levels the tables are built with: FINE_LEVELS and COARSE_LEVELS, or the single levels
+ * of before WP-2.11b ([6] and [3]) while the browser's gaps of 2026-11-29 are bisected
+ * (`?lists=old` in the app sets them before the world loads).
+ */
+export const SEGMENT_LIST_LEVELS: { fine: readonly number[]; coarse: readonly number[] } = {
+  fine: [6, 7, 8],
+  coarse: [3, 4, 5],
+};
 /** Levels with coarse lists, unless the caller names one (`coarseLevel`). */
 export const COARSE_LEVELS: readonly number[] = [3, 4, 5];
 /** Extra reach of a segment beyond its half-width in fine lists (m): antialiasing. */
@@ -100,11 +109,11 @@ export class RiverTables {
     const coarseMinWidth = options.coarseMinWidth ?? COARSE_MIN_WIDTH;
     const coarseCap = options.coarseCap ?? COARSE_CAP;
     const coarseLevels = (this.coarseLevels =
-      options.coarseLevel === undefined ? COARSE_LEVELS : [options.coarseLevel]);
+      options.coarseLevel === undefined ? SEGMENT_LIST_LEVELS.coarse : [options.coarseLevel]);
     const coarseMerge = options.coarseMerge ?? COARSE_MERGE;
     const coarseMargin = options.coarseMargin ?? COARSE_MARGIN;
     const fineLists = options.fineLists ?? true;
-    this.fineLevels = fineLists ? FINE_LEVELS : [];
+    this.fineLevels = fineLists ? SEGMENT_LIST_LEVELS.fine : [];
     const n = index.segments.count;
     const fineSrc = index.segments.data;
     const F = index.segments.fields ?? 8;
@@ -219,7 +228,7 @@ export class RiverTables {
     const keys = new Set<string>();
     for (let s = 0; fineLists && s < n; s++) {
       const w = Math.max(Math.abs(src[s * 8 + 6]!), Math.abs(src[s * 8 + 7]!));
-      for (const level of FINE_LEVELS) {
+      for (const level of this.fineLevels) {
         keys.clear();
         keysAround(level, w / 2 + FINE_MARGIN, s, keys);
         for (const key of keys) {

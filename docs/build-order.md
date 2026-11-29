@@ -293,6 +293,8 @@ P-019, package 1 (D-090): an action map with contexts, keyboard and mouse handli
 
 Built 2026-11-29: `src/app/input/`: `actions.ts` (named actions with D-090's bindings, two per action, and the contexts they are live in), `inputManager.ts` (keys by physical code; Shift toggles run, run by default; Num Lock and Mouse 4 toggle autorun; a press is a click under 4 px of motion, else a drag; the pointer lock is taken on a left or right press, raw where the browser offers it, and given back with the last button; spikes over 300 px dropped; the context menu and Mouse 4 and 5's navigation kept off the view; blur, a hidden page or a lost lock release every key and button) and `fixedStep.ts` (120 steps a second, the pose drawn between the last two). The walker takes the intent: W S move, A D sidestep, Q E and the arrows turn, left drag orbits the chase camera, right drag turns the walker and pitches the camera, both buttons move forward, the wheel zooms; F9 (and V, until the keybinding dialog) switches to the free camera, M to the map. The free camera and the map keep their own input until WP-2.22. Tests: `tests/input.test.ts`, `tests/walker.test.ts`. The walker's speeds stay as they were until WP-2.24.
 
+Niklas saw large gaps in the terrain in the browser on 2026-11-29, with this build. WP-2.11b's pre-pass and single-sided terrain are off by default again until the cause is found; `?prepass=1`, `?singleSided=1` and `?lists=old` switch its three terrain changes one at a time.
+
 ### WP-2.21 Ground controller and camera
 
 P-019, package 2: a kinematic capsule, orbit, mouselook, zoom, terrain collision and follow modes, with the bindings of D-090.

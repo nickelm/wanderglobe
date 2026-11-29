@@ -8,8 +8,10 @@
  * ?weather=<preset>, ?dev (the debug panel and `window.wanderglobe`), ?bench=all|walk,summit,…
  * (the terrain benchmark, bench/browserBench.ts; ?benchSettle= seconds, ?benchOff=cover,trees
  * switches layers off, ?benchTry=prepass switches trials on, ?timestamps=0 runs without GPU
- * timestamp queries).
+ * timestamp queries), ?prepass=1, ?singleSided=1 and ?lists=old (WP-2.11b's terrain changes,
+ * each switchable).
  */
+import { SEGMENT_LIST_LEVELS } from '../render/common/water/riverTables';
 import '../style.css';
 import './app.css';
 import { Vector2, WebGPURenderer } from 'three/webgpu';
@@ -268,6 +270,15 @@ async function main(): Promise<void> {
   globe.calendar = calendar;
   globe.globe.setFaceSeed(worldParams.seed);
   globe.terrain.budgetMiB = viewParams.tileMemory;
+  // WP-2.11b's terrain changes, each switchable while the browser's gaps of 2026-11-29 are
+  // bisected: ?prepass=1 and ?singleSided=1 turn them on, ?lists=old builds the road and river
+  // lists of before (one level-6 list, one level-3 list).
+  globe.terrain.prepass = query.get('prepass') === '1';
+  globe.terrain.singleSided = query.get('singleSided') === '1';
+  if (query.get('lists') === 'old') {
+    SEGMENT_LIST_LEVELS.fine = [6];
+    SEGMENT_LIST_LEVELS.coarse = [3];
+  }
   const audio = new WeatherAudio();
   audio.attach();
   globe.lightning.onThunder = (e) => {

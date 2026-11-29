@@ -18,6 +18,7 @@ import type { ZoneShift } from '../../common/zoneLook';
 import {
   BufferAttribute,
   BufferGeometry,
+  DoubleSide,
   FrontSide,
   Group,
   InterleavedBuffer,
@@ -245,10 +246,29 @@ export class TerrainRenderer {
   terrainLast = false;
   /**
    * A depth-only pre-pass of the terrain before everything, the terrain itself drawn after the
-   * other opaque layers: each terrain pixel is shaded once, and nothing behind a hill is
-   * shaded at all (WP-2.11b: 26 to 28% less GPU time on the G14's walk and gorge).
+   * other opaque layers (WP-2.11b: 26 to 28% less GPU time on the G14). Off until the gaps
+   * Niklas saw in the browser on 2026-11-29 are understood (`?prepass=1` turns it on).
    */
-  prepass = true;
+  prepass = false;
+  /**
+   * The terrain drawn single-sided (WP-2.11b). Off until the same gaps are understood
+   * (`?singleSided=1`); applies on the next material build or at once through the setter.
+   */
+  get singleSided(): boolean {
+    return this.oneSided;
+  }
+
+  set singleSided(on: boolean) {
+    this.oneSided = on;
+    const side = on ? FrontSide : DoubleSide;
+    for (const m of [this.material, this.depthMaterial]) {
+      if (!m) continue;
+      m.side = side;
+      m.needsUpdate = true;
+    }
+  }
+
+  private oneSided = false;
   private readonly twins = new Map<Mesh, Mesh>();
   private twinsShown = new Set<Mesh>();
   /** Each forested tile mesh's shell, sharing its geometry and userData. */
@@ -331,8 +351,8 @@ export class TerrainRenderer {
       return m ?? 1;
     });
     // Unlit material: the color node computes radiance itself.
-    // Single-sided: every tile triangle and skirt faces out (buildTileIndex).
-    const material = new MeshBasicNodeMaterial({ side: FrontSide });
+    // Every tile triangle and skirt faces out (buildTileIndex), so it can draw single-sided.
+    const material = new MeshBasicNodeMaterial({ side: this.oneSided ? FrontSide : DoubleSide });
     // Exaggeration and geomorphing in the vertex shader (see TileMeshData):
     // changing the exaggeration is a uniform update, not a rebuild.
     const exaggeration = this.exaggerationUniform;
@@ -410,7 +430,7 @@ export class TerrainRenderer {
     })();
     // The pre-pass: the same surface, depth only, pushed PREPASS_PUSH of its distance
     // away from the camera so the shaded pass passes the depth test on it and nowhere behind.
-    const depth = new MeshBasicNodeMaterial({ side: FrontSide });
+    const depth = new MeshBasicNodeMaterial({ side: this.oneSided ? FrontSide : DoubleSide });
     depth.colorWrite = false;
     depth.positionNode = Fn(() => {
       const p = mix(parent, own, morph);

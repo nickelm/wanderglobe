@@ -70,7 +70,8 @@ describe('the benchmark layer switch', () => {
         landMaterial: { visible: true },
         parts: { rivers: u(), lights: u(), surface: u(), shine: u() },
         terrainLast: false,
-        prepass: true,
+        prepass: false,
+        singleSided: false,
         canopy: { enabled: u() },
         roadStyle: { enabled: u() },
       },
@@ -93,7 +94,6 @@ describe('the benchmark layer switch', () => {
     expect(s.terrain.landMaterial.visible).toBe(false);
     expect(s.postEnabled).toBe(false);
     expect(s.terrain.parts.surface.value).toBe(0);
-    expect(s.terrain.prepass).toBe(false);
     const { switchOn } = await import('../src/app/bench/benchStats');
     expect(switchOn(s as never, 'order')).toEqual(['order']);
     expect(s.terrain.terrainLast).toBe(true);
