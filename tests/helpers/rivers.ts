@@ -3,12 +3,14 @@ import { latLonToDirection } from '../../src/core/coords';
 import { DEG } from '../../src/core/units';
 import type { Rivers } from '../../src/world/rivers';
 
-/** One straight river along the equator from lon 10° to 10.5° (about 8.7 km). */
-export function straightRiver(width: number): Rivers {
-  const pts = 8;
+/**
+ * One straight river along the equator from lon 10° to 10° + `spanDeg` (0.5°: about 4.4 km at
+ * R = 500 km), through `pts` points.
+ */
+export function straightRiver(width: number, spanDeg = 0.5, pts = 8): Rivers {
   const points = new Float64Array(pts * 3);
   for (let i = 0; i < pts; i++) {
-    const d = latLonToDirection(0, (10 + (0.5 * i) / (pts - 1)) * DEG);
+    const d = latLonToDirection(0, (10 + (spanDeg * i) / (pts - 1)) * DEG);
     points.set([d.x, d.y, d.z], i * 3);
   }
   return {

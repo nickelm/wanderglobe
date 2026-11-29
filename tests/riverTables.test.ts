@@ -36,6 +36,16 @@ describe('river tables', () => {
     expect(tables.rangeFor(deep)).toEqual(tables.rangeFor(t8[n8.findIndex((n) => n > 0)]!));
   });
 
+  it('lists a chord longer than a coarse tile on every tile it crosses', () => {
+    // 8° of river in four points: smoothed segments a few km long, merged into chords far
+    // longer than a level-5 tile (about 25 km).
+    const tables = new RiverTables(new RiverIndex(straightRiver(60, 8, 4)), PLANET_RADIUS);
+    for (let lon = 10.5; lon < 17.5; lon += 0.25) {
+      const t = tileForDirection(latLonToDirection(0, lon * DEG), 5);
+      expect(tables.rangeFor(t).count, `lon ${lon}`).toBeGreaterThan(0);
+    }
+  });
+
   it('reaches into a neighboring tile when the river runs close to its edge', () => {
     // A river exactly on a FINE_LEVEL tile edge must be listed on both sides.
     const tables = new RiverTables(new RiverIndex(straightRiver(30)), PLANET_RADIUS);

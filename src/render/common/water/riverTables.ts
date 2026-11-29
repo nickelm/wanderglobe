@@ -17,16 +17,16 @@
  * - Coarse lists, per tile at each of COARSE_LEVELS (3, 4 and 5: about 98, 49
  *   and 25 km): chords that merge up to COARSE_MERGE consecutive segments
  *   (about 3 km), only for rivers at least COARSE_MIN_WIDTH wide, widest
- *   first, capped at COARSE_CAP. Meshes at levels 3–5 use their own level's.
+ *   first, capped at COARSE_CAP. Meshes at levels 3–5 use their own level's, so the
+ *   cap drops far fewer rivers than one list per level-3 tile did.
  *   Where those levels are drawn a pixel spans hundreds of meters, so the
  *   chords' error does not show, and a long river needs about 30 chords per
  *   tile instead of 250 segments.
  * - Levels 0–2 draw no rivers.
  *
- * Lists are built by assigning each segment to the tiles of its endpoints
- * displaced by its reach in eight directions. Segments (about 0.4 km after
- * smoothing) are much shorter than the tiles, so that covers every tile the
- * segment's reach overlaps.
+ * Lists are built by assigning each segment to the tiles of points along it, at most
+ * half a tile apart, each displaced by its reach in eight directions: that covers
+ * every tile the segment's reach overlaps, chords longer than a tile included.
  */
 import { tileForDirection, tileKey, tileKeyString } from '../../../core/tiles';
 import type { TileKey } from '../../../core/tiles';
@@ -184,9 +184,21 @@ export class RiverTables {
     const east = new Vec3d();
     const north = new Vec3d();
     const q = new Vec3d();
+    const a0 = new Vec3d();
+    const a1 = new Vec3d();
+    // The tiles a segment's reach overlaps: points along it no further apart than half a
+    // tile (chords at levels 4 and 5 can be longer than the tile), each with its reach in
+    // eight directions.
     const keysAround = (level: number, reach: number, s: number, out: Set<string>) => {
-      for (const end of [0, 3]) {
-        p.set(src[s * 8 + end]!, src[s * 8 + end + 1]!, src[s * 8 + end + 2]!);
+      a0.set(src[s * 8]!, src[s * 8 + 1]!, src[s * 8 + 2]!);
+      a1.set(src[s * 8 + 3]!, src[s * 8 + 4]!, src[s * 8 + 5]!);
+      const tile = ((Math.PI / 2) * radius) / 2 ** level;
+      const steps = Math.max(1, Math.ceil((a0.distanceTo(a1) * radius) / (tile / 2)));
+      for (let i = 0; i <= steps; i++) {
+        p.copy(a0)
+          .scale(1 - i / steps)
+          .addScaled(a1, i / steps)
+          .normalize();
         east.set(0, 1, 0).cross(p);
         if (east.length() < 1e-9) east.set(1, 0, 0);
         east.normalize();
