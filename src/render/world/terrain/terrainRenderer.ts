@@ -220,6 +220,10 @@ export class TerrainRenderer {
   private detail: Noise3 = new Noise3(rng(0, 'render-detail'));
   private readonly index = new BufferAttribute(buildTileIndex(), 1);
   private material: MeshBasicNodeMaterial;
+  /** The ground's own material (not the shell's), for the benchmark's layer switch. */
+  get landMaterial(): MeshBasicNodeMaterial {
+    return this.material;
+  }
   /** The forest's canopy shell over forested tiles; built with the material. */
   private shellMaterial!: MeshBasicNodeMaterial;
   /** Each forested tile mesh's shell, sharing its geometry and userData. */

@@ -124,11 +124,12 @@ export function summarizeTerrain(frames: readonly { terrain: TerrainCounters }[]
 
 /**
  * Layers a benchmark run can switch off (`OFF=cover,trees` headless, `?benchOff=` in the
- * browser), to split the frame's cost by layer (WP-2.11a). `terrain` hides the ground's
- * meshes and the canopy shell with them; `shell` only the shell.
+ * browser), to split the frame's cost by layer (WP-2.11a). `terrain` hides the ground's own
+ * surface (the scene sets the terrain group's visibility each frame, so its material is hidden)
+ * and leaves the canopy shell; `shell` hides only the shell.
  */
 export const BENCH_LAYERS: Record<string, (s: WorldScene) => void> = {
-  terrain: (s) => (s.terrain.group.visible = false),
+  terrain: (s) => (s.terrain.landMaterial.visible = false),
   shell: (s) => (s.terrain.canopy.enabled.value = 0),
   trees: (s) => (s.forest.enabled = false),
   cover: (s) => (s.groundCover.enabled = false),

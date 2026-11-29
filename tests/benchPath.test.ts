@@ -66,7 +66,11 @@ describe('the benchmark layer switch', () => {
     const { BENCH_LAYERS, switchOff } = await import('../src/app/bench/benchStats');
     const u = () => ({ value: 1 });
     const s = {
-      terrain: { group: { visible: true }, canopy: { enabled: u() }, roadStyle: { enabled: u() } },
+      terrain: {
+        landMaterial: { visible: true },
+        canopy: { enabled: u() },
+        roadStyle: { enabled: u() },
+      },
       forest: { enabled: true },
       groundCover: { enabled: true },
       props: { enabled: true },
@@ -83,7 +87,7 @@ describe('the benchmark layer switch', () => {
     expect(() => switchOff(s as never, 'cover,moon')).toThrow(/moon/);
     // Every layer switches without error on a scene that has them all.
     switchOff(s as never, Object.keys(BENCH_LAYERS).join(','));
-    expect(s.terrain.group.visible).toBe(false);
+    expect(s.terrain.landMaterial.visible).toBe(false);
     expect(s.postEnabled).toBe(false);
   });
 });
