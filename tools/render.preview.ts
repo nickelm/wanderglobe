@@ -274,6 +274,8 @@ function studyViews(elevations: number[], weathers: WeatherPreset[]): PreviewVie
 /** The tower: this far (m) south of the largest settlement's center, this high above the ground. */
 const TOWER_EDGE = 2000;
 const TOWER_HEIGHT = 30;
+/** The study's western horizon lies at least this far (rad) under the eye's level. */
+const STUDY_CLEAR = 0.3 * DEG;
 /** An observer view at the largest city's edge; the view's own fields aim it. */
 const TOWER = { dLat: 0, dLon: 0, altitude: 0, tilt: 0, heading: 0, observer: true } as const;
 
@@ -1412,6 +1414,44 @@ it('renders preview views', async () => {
           params.radius,
         ).normalize()
       : latLonToDirection(lat0, lon0);
+  /**
+   * The sky study's spot: the most populous settlement whose ground from west-southwest to
+   * west-northwest, out to 60 km, stays STUDY_CLEAR under the eye (a tower of TOWER_HEIGHT),
+   * so the setting sun reaches the true horizon; else the tower's. STUDY_LAT (deg) keeps the
+   * search within 8° of a latitude; OBS_LAT and OBS_LON still move it.
+   */
+  const studyPoint = ((): Vec3d => {
+    if (!study) return towerPoint;
+    const ground = globalMapSampler(global.height, global.n);
+    const order = [...sp.population.keys()].sort((a, b) => sp.population[b]! - sp.population[a]!);
+    // STUDY_LAT (deg): only settlements within 8° of that latitude, north or south.
+    const wantLat = process.env.STUDY_LAT ? Number(process.env.STUDY_LAT) * DEG : null;
+    const near = order.filter(
+      (i) =>
+        wantLat === null ||
+        Math.abs(Math.abs(Math.asin(sp.points[i * 3 + 1]!)) - wantLat) < 8 * DEG,
+    );
+    for (const i of near.slice(0, 400)) {
+      const at = new Vec3d(sp.points[i * 3]!, sp.points[i * 3 + 1]!, sp.points[i * 3 + 2]!);
+      const eye = Math.max(0, ground(at)) * exaggeration + TOWER_HEIGHT;
+      let open = true;
+      for (let az = 240; az <= 300 && open; az += 15)
+        for (let d = 1000; d <= 60_000 && open; d += 1500) {
+          const h = Math.max(0, ground(offsetPoint(at, az * DEG, d, 0, params.radius).normalize()));
+          if ((h * exaggeration - eye) / d - d / (2 * params.radius) > -STUDY_CLEAR) open = false;
+        }
+      if (open) {
+        console.log(
+          `sky study: settlement ${i} (population ${sp.population[i]}) at ` +
+            `${(Math.asin(at.y) / DEG).toFixed(2)}, ${(Math.atan2(at.x, at.z) / DEG).toFixed(2)}, ` +
+            `open to the west`,
+        );
+        return at;
+      }
+    }
+    console.log('sky study: no settlement with an open western horizon; the tower instead');
+    return towerPoint;
+  })();
   // Check targets; tiles judge the conifer candidates only when a view needs them.
   const needsTiles = views.some((v) => v.target === 'conifer');
   const { notes: checkNotes, ...checks } = await findCheckTargets(
@@ -1850,7 +1890,7 @@ it('renders preview views', async () => {
               key: `tower-${v.name}`,
               label: v.name,
               kind: 'wonder' as const,
-              point: towerPoint,
+              point: v.study ? studyPoint : towerPoint,
               facing: v.heading,
               height: v.eyeHeight ?? TOWER_HEIGHT,
               pitch: v.pitch ?? 0,
