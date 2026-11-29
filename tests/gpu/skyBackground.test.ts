@@ -10,7 +10,11 @@ import { describe, expect, it } from 'vitest';
 import { NoToneMapping, PerspectiveCamera, Scene } from 'three/webgpu';
 import { DEG, PLANET_RADIUS } from '../../src/core/units';
 import { Vec3d } from '../../src/core/vec3d';
-import { starVisibility } from '../../src/render/world/atmosphere/skyView';
+import {
+  MOON_ANGULAR_RADIUS,
+  SUN_ANGULAR_RADIUS,
+  starVisibility,
+} from '../../src/render/world/atmosphere/skyView';
 import { PlanetLighting } from '../../src/render/world/lighting/planetLighting';
 import { testGpu } from './device';
 import { headlessRenderer } from './renderer';
@@ -266,12 +270,12 @@ describe.skipIf(!gpu)('sky background (TSL on Dawn)', () => {
       s.lighting.atmosphere.sky.setCelestial(-40 * DEG, 1, 0.5, 0, 0);
       s.lighting.atmosphere.sky.stars.value = 0;
       const rgb = await s.draw(moon, up, `moon-${name}`);
-      // Light in the disk's right and left halves above the sky's (the moon is 0.52° of
-      // the 4° view).
+      // Light in the disk's right and left halves above the sky's (the moon's radius in the
+      // 4° view).
       const sky = value(rgb, 6, 6);
       let leftSum = 0;
       let rightSum = 0;
-      const radius = Math.ceil((0.52 / 4) * SIZE);
+      const radius = Math.ceil((MOON_ANGULAR_RADIUS / DEG / 4) * SIZE);
       for (let y = SIZE / 2 - radius; y < SIZE / 2 + radius; y++) {
         for (let x = SIZE / 2 - radius; x < SIZE / 2 + radius; x++) {
           const light = Math.max(0, value(rgb, x, y) - sky);
@@ -313,7 +317,7 @@ describe.skipIf(!gpu)('sky background (TSL on Dawn)', () => {
     expect(gpu!.errors).toEqual([]);
     const [x, y] = pixelOf(s, forward, upFor(forward), sun);
     const center = value(rgb, Math.round(x), Math.round(y));
-    const radius = (0.4 / 4) * SIZE;
+    const radius = (SUN_ANGULAR_RADIUS / DEG / 4) * SIZE;
     const limb = value(rgb, Math.round(x + 0.85 * radius), Math.round(y));
     const outside = value(rgb, Math.round(x + 1.3 * radius), Math.round(y));
     expect(center).toBeGreaterThan(limb + 20);
