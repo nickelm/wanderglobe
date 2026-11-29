@@ -10,8 +10,8 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 | ------- | --------------------------------------- | ----------- | -------------------------------------------------------------------- |
 | WP-2.1  | Railways out                            | done        | D-065; `GENERATOR_VERSION` 4; signed off 2026-11-28.                 |
 | WP-2.11 | Terrain: build scheduler, cheap fixes   | done        | Walk 7.5 ms GPU (was 28), gorge 9.5 (was 44); signed off 2026-11-29. |
-| WP-2.20 | Input layer                             | handed over | P-019 package 1, D-090; `src/app/input/`; to try in the browser.     |
-| WP-2.21 | Ground controller and camera            | open        | P-019 package 2.                                                     |
+| WP-2.20 | Input layer                             | done        | P-019 package 1, D-090; `src/app/input/`; signed off 2026-11-29.     |
+| WP-2.21 | Ground controller and camera            | in progress | P-019 package 2.                                                     |
 | WP-2.22 | Free camera                             | open        | P-019 package 3.                                                     |
 | WP-2.9  | Sky and light                           | open        | P-018 options 2 and 3, D-089.                                        |
 | WP-2.2  | Main and local roads that wind          | open        | D-066.                                                               |
@@ -51,7 +51,7 @@ Decided on 2026-11-26: D-042 planet size, D-043 no modern-era content, D-044 zon
 
 Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 
-- [ ] **Terrain gaps in the browser** (Niklas, 2026-11-29): from the depth pre-pass alone. Off by default again; a fix (the shaded pass's own vertex code, a larger push) is to try with `?prepass=1`.
+- [x] **Terrain gaps in the browser** (Niklas, 2026-11-29): from the depth pre-pass alone, a precision mismatch between its depth copy and the shaded pass. Fixed (the shaded pass's own vertex code, a push for the rounding of large coordinates); confirmed by Niklas the same day, the pre-pass on again.
 - [x] On the G14 at standing height over covered ground the scene pass was GPU-bound (walk 33 fps, gorge 21). WP-2.11b: per-level segment lists and the depth pre-pass bring them to 110 and 87 fps (P-017, appendix).
 - [ ] On lavapipe, cancelling a build after the coarse world is on the map loses the WebGPU device (five "Instance dropped in popErrorScope" page errors; a later Load then fails). Cancelling before it no longer does (WP-1.4). Not seen on a GPU: to check on the G14 (debug panel → Cancel generation once the planet shows, then Generate).
 - [x] `tests/gpu/mapSoak.test.ts`: the test, not a leak. Sixteen cycles never filled the map's 120 MiB mesh cache (319 meshes), so the count rose toward it; the test now sets a budget it fills and checks the steady state and the cap (WP-1.9, 2026-11-28).

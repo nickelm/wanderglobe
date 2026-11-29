@@ -36,17 +36,20 @@ export const MAX_SLOPE = Math.tan(50 * DEG);
 export const WADE_DEPTH = 0.6;
 /** Turning speed on the keys (rad/s). */
 export const TURN_RATE = 180 * DEG;
-/** The camera's reference point above the feet (m): about chest height. */
-export const EYE_REF = 1.0;
+/** The camera's reference point above the feet (m): the head's center, which it orbits. */
+export const EYE_REF = 1.62;
 
-/** The chase rig for a walker: close behind, a little above, looking a few meters ahead. */
+/**
+ * The chase rig for a walker: close behind, a little above, looking a few meters ahead, all
+ * about the head (EYE_REF), so an orbit turns around it: the eye 2.7 m above the feet.
+ */
 export const WALKER_RIG: ChaseRig = {
   distance: 4.5,
-  height: 1.7,
+  height: 1.08,
   groundDistance: 4.5,
-  groundHeight: 1.7,
+  groundHeight: 1.08,
   aimAhead: 2.5,
-  aimUp: 0.9,
+  aimUp: 0.28,
   rotation: 3,
   stretch: 2,
   stretchPerAccel: 0,

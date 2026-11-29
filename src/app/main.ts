@@ -8,7 +8,7 @@
  * ?weather=<preset>, ?dev (the debug panel and `window.wanderglobe`), ?bench=all|walk,summit,…
  * (the terrain benchmark, bench/browserBench.ts; ?benchSettle= seconds, ?benchOff=cover,trees
  * switches layers off, ?benchTry=prepass switches trials on, ?timestamps=0 runs without GPU
- * timestamp queries), ?prepass=1 (with ?prepassPush=), ?singleSided=0 and ?lists=old
+ * timestamp queries), ?prepass=0 (and ?prepassPush=), ?singleSided=0 and ?lists=old
  * (WP-2.11b's terrain changes, each switchable).
  */
 import { SEGMENT_LIST_LEVELS } from '../render/common/water/riverTables';
@@ -270,10 +270,10 @@ async function main(): Promise<void> {
   globe.calendar = calendar;
   globe.globe.setFaceSeed(worldParams.seed);
   globe.terrain.budgetMiB = viewParams.tileMemory;
-  // WP-2.11b's terrain changes, each switchable: the pre-pass is off until its gaps of
-  // 2026-11-29 are fixed (?prepass=1, ?prepassPush= scales its push), single-sided terrain is on
-  // (?singleSided=0), and ?lists=old builds the road and river lists of before.
-  globe.terrain.prepass = query.get('prepass') === '1';
+  // WP-2.11b's terrain changes, each switchable: the pre-pass (?prepass=0, ?prepassPush= scales
+  // its push) and single-sided terrain (?singleSided=0) are on, and ?lists=old builds the road
+  // and river lists of before.
+  globe.terrain.prepass = query.get('prepass') !== '0';
   if (query.has('prepassPush')) globe.terrain.prepassPush.value = Number(query.get('prepassPush'));
   globe.terrain.singleSided = query.get('singleSided') !== '0';
   if (query.get('lists') === 'old') {
