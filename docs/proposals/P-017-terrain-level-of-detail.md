@@ -397,3 +397,30 @@ The shell still covers most of the view in both runs, so the check still compare
 ### Four repeats of the G14 baseline (2026-11-29)
 
 Niklas's first layer runs (`OFF=cover`, `shell`, `trees`, `terrain`) were served by a build from `main`, which does not have the layer switch, so all four measured the whole scene: they are four repeats of the baseline, and they show how much a run varies. GPU time at the median was 28.9 to 29.6 ms on the walk (28.0 ms on 2026-11-28) and 42.4 to 46.1 ms on the gorge (44.1 ms); draws, triangles and trees were the same in every run. The frame time is quantized by the display's 120 Hz: the walk's median frame rose from 26.2 to 33.3 ms (three refreshes to four) on about a millisecond more GPU time, so GPU time, not frame time, is the measure to compare runs by. `tools/browser.bench.mjs` now stops when the app it opens does not switch the layers it was asked to.
+
+### Layer runs on the G14 (WP-2.11a, 2026-11-29)
+
+Niklas ran the walk and the gorge with one layer switched off at a time (`npm run bench` with `OFF`; the build of commit `e3482f8` for `terrain`, the switch's fix, and of `1cb0d43` for the others). GPU time of the frame in ms; the full scene is today's run with nothing switched off (four repeats of it varied by ±2 ms on the gorge, ±0.5 ms on the walk).
+
+| Path  | Switched off | GPU p50 / p95 | GPU by stretch                                 | Draws p50 | Triangles p50 | Frames per second |
+| ----- | ------------ | ------------: | ---------------------------------------------- | --------: | ------------: | ----------------: |
+| walk  | nothing      |   29.6 / 36.9 | 33.4, 30.8, 26.4 (0–30, 30–75, 75–111 s)       |        75 |        0.49 M |              31.5 |
+| walk  | terrain      |   10.5 / 12.9 | 9.9, 10.6, 11.5                                |        47 |        0.25 M |              77.2 |
+| walk  | shell        |   27.6 / 34.0 | 31.1, 27.8, 25.2                               |        53 |        0.30 M |              33.1 |
+| walk  | cover        |   29.2 / 35.7 | 32.3, 29.4, 27.6                               |        74 |        0.49 M |              31.8 |
+| walk  | trees        |   34.8 / 41.9 | 37.7, 35.7, 32.5                               |        59 |        0.41 M |              26.8 |
+| gorge | nothing      |   46.1 / 58.5 | 50.7, 38.9 (rim 0–30 s, over the drop 30–60 s) |        84 |        0.58 M |              21.4 |
+| gorge | terrain      |   12.1 / 15.1 | 11.9, 12.9                                     |        50 |        0.28 M |              67.5 |
+| gorge | shell        |   36.3 / 54.4 | 42.3, 33.0                                     |        61 |        0.38 M |              25.1 |
+| gorge | cover        |   44.1 / 56.5 | 49.1, 38.5                                     |        74 |        0.49 M |              21.8 |
+| gorge | trees        |   47.5 / 61.9 | 54.0, 40.2                                     |        77 |        0.57 M |              20.5 |
+
+What the runs say:
+
+- **The terrain's own surface is the frame's cost: 19 ms of the walk's 30 and 34 ms of the gorge's 46.** Without it the walk runs at 77 fps and the gorge at 68. It draws about 0.25 M triangles in some 30 draws, so the cost is per pixel: the land shader on every pixel of near ground (diagnosis item 5 above).
+- **Trees make the frame cheaper, not dearer.** Without them the walk's GPU time rises by 5 ms: the crowns hide ground that the terrain shader then no longer shades in full, so the depth test already saves terrain work where something stands in front of it. A depth pre-pass would extend that saving to everything the terrain shader shades and then overdraws.
+- **The canopy shell costs 2 ms on the walk and 8 to 10 ms on the gorge,** where the plain below the rim holds forest in the shell's range; its shader is the terrain's again.
+- **Ground cover and trees cost little on the GPU:** 0.4 ms for the cover on the walk and 2 ms on the gorge, inside the runs' spread.
+- **The main thread is not the limit:** 2.6 to 4.3 ms per frame in every run.
+
+For WP-2.11b this moves the weight from the main thread's budgets to the terrain's fragment cost: the depth pre-pass, then the terrain shader taken apart (roads, rivers, lights, water, facets) the same way, layer by layer.
