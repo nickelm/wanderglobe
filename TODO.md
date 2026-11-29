@@ -11,8 +11,8 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 | WP-2.1  | Railways out                            | done        | D-065; `GENERATOR_VERSION` 4; signed off 2026-11-28.                 |
 | WP-2.11 | Terrain: build scheduler, cheap fixes   | done        | Walk 7.5 ms GPU (was 28), gorge 9.5 (was 44); signed off 2026-11-29. |
 | WP-2.20 | Input layer                             | done        | P-019 package 1, D-090; `src/app/input/`; signed off 2026-11-29.     |
-| WP-2.21 | Ground controller and camera            | handed over | P-019 package 2; `src/game/character/`; to try in the browser.       |
-| WP-2.22 | Free camera                             | open        | P-019 package 3.                                                     |
+| WP-2.21 | Ground controller and camera            | done        | P-019 package 2; `src/game/character/`; signed off 2026-11-29.       |
+| WP-2.22 | Free camera                             | in progress | P-019 package 3.                                                     |
 | WP-2.9  | Sky and light                           | open        | P-018 options 2 and 3, D-089.                                        |
 | WP-2.2  | Main and local roads that wind          | open        | D-066.                                                               |
 | WP-2.12 | GPU tile pages                          | open        | P-017 package 3.                                                     |
