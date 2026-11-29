@@ -1,17 +1,15 @@
 /**
- * The walker: a placeholder third-person character on the ground. It stands on the one
- * height function (the drawn surface where a tile is resident, the height service's grid
- * elsewhere), moves along great circles from the input layer's intent (src/app/input/), turns
- * with Q, E, the arrows and the mouse, runs or walks, refuses slopes steeper than MAX_SLOPE and
- * water deeper than WADE_DEPTH, and hands the chase camera a pose each frame. It steps at a
- * fixed rate (`step`) and is drawn between its last two steps (`pose`). Float64 and free of
- * three.js; `WalkerFigure` draws it.
+ * The walker: a placeholder third-person character on the ground, the app's side of the
+ * character controller (src/game/character/controller.ts). It feeds the controller the input
+ * layer's intent (src/app/input/) and the one height function as the scene shows it (the drawn
+ * surface where a tile is resident, the height service's grid elsewhere), steps it at a fixed
+ * rate (`step`), draws it between its last two steps (`pose`) and hands the chase camera that
+ * pose each frame. `WalkerFigure` draws it.
  *
  * Speeds and limits are tuning values for feel, not measurements of anyone.
  */
 import { Group, Matrix4, Mesh, Vector3 } from 'three/webgpu';
 import { uniform } from 'three/tsl';
-import { latLonToDirection } from '../core/coords';
 import { DEG } from '../core/units';
 import { Vec3d } from '../core/vec3d';
 import { placeCameraRelative } from '../render/common/cameraRelative';
@@ -21,21 +19,14 @@ import {
   litModelMaterial,
   modelGeometry,
 } from '../render/common/models/threeModel';
-import { moveOnSphere } from '../render/common/sphereMove';
 import type { SpherePlace } from '../render/common/sphereMove';
 import type { ChaseRig, ChaseTarget } from '../render/world/camera/chaseCamera';
 import type { PlanetLighting } from '../render/world/lighting/planetLighting';
 import { localFrame } from '../world/edits/frame';
+import { CHARACTER_TUNING, CharacterController } from '../game/character/controller';
 
-/** Walking and running speed (m/s) and how fast the speed eases toward them (1/s). */
-export const WALK_SPEED = 1.6;
-export const RUN_SPEED = 5.5;
-export const WALK_ACCEL = 10;
-/** Steepest slope the walker climbs (rise over run), and the deepest water it wades into (m). */
-export const MAX_SLOPE = Math.tan(50 * DEG);
-export const WADE_DEPTH = 0.6;
-/** Turning speed on the keys (rad/s). */
-export const TURN_RATE = 180 * DEG;
+/** Turning speed on the keys (rad/s): the controller's. */
+export const TURN_RATE = CHARACTER_TUNING.turnRate;
 /** The camera's reference point above the feet (m): the head's center, which it orbits. */
 export const EYE_REF = 1.62;
 
@@ -51,67 +42,91 @@ export const WALKER_RIG: ChaseRig = {
   aimAhead: 2.5,
   aimUp: 0.28,
   rotation: 3,
-  stretch: 2,
+  // Quick: the distance spring only smooths the zoom.
+  stretch: 8,
   stretchPerAccel: 0,
   fov: 50 * DEG,
   // Fixed behind the walker (no lag), and pulled in rather than lifted by the ground.
   rigid: true,
   pullIn: true,
+  // P-019: zoom from about 2 to 25 m.
+  minDistance: 2,
+  maxDistance: 25,
 };
 
 export class Walker {
-  readonly place: SpherePlace = { lat: 0, lon: 0, heading: 0 };
-  /** Unit direction under the feet. */
-  readonly spot = new Vec3d(0, 0, 1);
+  /** The character controller (src/game/character/): the walker's body and its rules. */
+  readonly body: CharacterController;
   /** −1..1 each, from the input layer's intent; `turn` clockwise positive. */
-  readonly input = { forward: 0, right: 0, turn: 0, run: true };
-  speed = 0;
-  /** The ground under the feet (m, displayed), or null until a tile has answered. */
-  groundHeight: number | null = null;
+  readonly input = { forward: 0, right: 0, turn: 0, run: true, jump: false };
   /** The one height function as the scene shows it: null where nothing is known yet. */
   groundAt: (d: Readonly<Vec3d>) => number | null = () => null;
   /** Whether a direction is water; null where nothing is known yet. */
   waterAt: ((d: Readonly<Vec3d>) => boolean | null) | null = null;
-  /** Distance walked (m), for the figure's stride. */
-  walked = 0;
   /** The pose drawn this frame, between the last two steps (`pose`). */
   readonly renderSpot = new Vec3d(0, 0, 1);
   renderHeading = 0;
   renderGround = 0;
-  private readonly trial: SpherePlace = { lat: 0, lon: 0, heading: 0 };
-  private readonly trialDir = new Vec3d();
   private readonly prevSpot = new Vec3d(0, 0, 1);
   private prevHeading = 0;
   private prevGround = 0;
 
-  constructor(readonly radius: number) {}
+  constructor(readonly radius: number) {
+    this.body = new CharacterController(radius, {
+      height: (d) => this.groundAt(d),
+      water: (d) => this.waterAt?.(d) ?? null,
+    });
+  }
 
-  /** Puts the walker over `dir`, facing `heading` (rad clockwise from north), standing still. */
-  setPlace(dir: Readonly<Vec3d>, heading: number): void {
-    this.spot.copy(dir).normalize();
-    this.place.lat = Math.asin(Math.max(-1, Math.min(1, this.spot.y)));
-    this.place.lon = Math.atan2(this.spot.x, this.spot.z);
-    this.place.heading = heading;
-    this.groundHeight = null;
-    this.speed = 0;
-    this.prevSpot.copy(this.spot);
-    this.prevHeading = heading;
-    this.prevGround = 0;
+  /** Unit direction under the feet. */
+  get spot(): Vec3d {
+    return this.body.spot;
   }
 
   get heading(): number {
-    return this.place.heading;
+    return this.body.heading;
+  }
+
+  /** Latitude, longitude and heading, for the URL and the saves. */
+  get place(): SpherePlace {
+    const s = this.body.spot;
+    return {
+      lat: Math.asin(Math.max(-1, Math.min(1, s.y))),
+      lon: Math.atan2(s.x, s.z),
+      heading: this.body.heading,
+    };
+  }
+
+  get speed(): number {
+    return this.body.speed;
+  }
+
+  /** Height of the feet (m, displayed), or null until the ground is known. */
+  get groundHeight(): number | null {
+    return this.body.onGround || this.body.height !== 0 ? this.body.height : null;
+  }
+
+  /** Distance walked (m), for the figure's stride. */
+  get walked(): number {
+    return this.body.walked;
+  }
+
+  /** Puts the walker over `dir`, facing `heading` (rad clockwise from north), standing still. */
+  setPlace(dir: Readonly<Vec3d>, heading: number): void {
+    this.body.place(dir, heading);
+    this.prevSpot.copy(this.body.spot);
+    this.prevHeading = this.body.heading;
+    this.prevGround = this.body.height;
   }
 
   /** Turns by `d` radians (positive clockwise, as the mouse moves right). */
   turn(d: number): void {
-    const h = this.place.heading + d;
-    this.place.heading = h - 2 * Math.PI * Math.floor((h + Math.PI) / (2 * Math.PI));
+    this.body.turn(d);
   }
 
   /** The feet, planet-centered (m). */
   feet(out = new Vec3d()): Vec3d {
-    return out.copy(this.spot).scale(this.radius + Math.max(0, this.groundHeight ?? 0));
+    return out.copy(this.body.spot).scale(this.radius + Math.max(0, this.body.height));
   }
 
   /** Steps by `dt` seconds and writes the chase camera's target (a step and its pose). */
@@ -122,41 +137,17 @@ export class Walker {
 
   /** One step of `dt` seconds (the fixed step of src/app/input/fixedStep.ts). */
   step(dt: number): void {
-    this.prevSpot.copy(this.spot);
-    this.prevHeading = this.place.heading;
-    this.prevGround = this.groundHeight ?? 0;
-    const inp = this.input;
-    if (inp.turn !== 0) this.turn(inp.turn * TURN_RATE * dt);
-    const len = Math.hypot(inp.forward, inp.right);
-    const want = (inp.run ? RUN_SPEED : WALK_SPEED) * Math.min(1, len);
-    this.speed += (want - this.speed) * Math.min(1, dt * WALK_ACCEL);
-    if (this.speed < 0.01) this.speed = 0;
-    // The ground under the feet, once a tile answers.
-    const here = this.groundAt(this.spot);
-    if (here !== null) this.groundHeight = here;
-    if (this.speed > 0 && len > 0) {
-      const step = this.speed * dt;
-      const t = this.trial;
-      t.lat = this.place.lat;
-      t.lon = this.place.lon;
-      t.heading = this.place.heading;
-      moveOnSphere(t, (step * inp.forward) / len, (step * inp.right) / len, this.radius);
-      latLonToDirection(t.lat, t.lon, this.trialDir);
-      const g = this.groundAt(this.trialDir);
-      const ok =
-        g !== null &&
-        (this.groundHeight === null ||
-          (g - this.groundHeight) / Math.max(step, 1e-3) <= MAX_SLOPE) &&
-        !(this.waterAt?.(this.trialDir) === true && g < WADE_DEPTH);
-      if (ok) {
-        this.place.lat = t.lat;
-        this.place.lon = t.lon;
-        this.place.heading = t.heading;
-        this.spot.copy(this.trialDir);
-        this.groundHeight = g;
-        this.walked += step;
-      } else this.speed = 0;
-    }
+    this.prevSpot.copy(this.body.spot);
+    this.prevHeading = this.body.heading;
+    this.prevGround = this.body.height;
+    const b = this.body.input;
+    b.forward = this.input.forward;
+    b.sidestep = this.input.right;
+    b.turn = this.input.turn;
+    b.run = this.input.run;
+    b.jump = this.input.jump;
+    this.input.jump = false;
+    this.body.step(dt);
   }
 
   /**
@@ -168,12 +159,12 @@ export class Walker {
     this.renderSpot
       .copy(this.prevSpot)
       .scale(1 - a)
-      .addScaled(this.spot, a)
+      .addScaled(this.body.spot, a)
       .normalize();
-    let dh = this.place.heading - this.prevHeading;
+    let dh = this.body.heading - this.prevHeading;
     dh -= 2 * Math.PI * Math.round(dh / (2 * Math.PI));
     this.renderHeading = this.prevHeading + dh * a;
-    this.renderGround = this.prevGround + ((this.groundHeight ?? 0) - this.prevGround) * a;
+    this.renderGround = this.prevGround + (this.body.height - this.prevGround) * a;
     const { east, north } = localFrame(this.renderSpot);
     const sh = Math.sin(this.renderHeading);
     const ch = Math.cos(this.renderHeading);
@@ -184,7 +175,7 @@ export class Walker {
       .scale(this.radius + Math.max(0, this.renderGround))
       .addScaled(this.renderSpot, EYE_REF);
     target.velocity.copy(target.forward).scale(this.speed);
-    target.onGround = true;
+    target.onGround = this.body.onGround;
   }
 }
 

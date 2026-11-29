@@ -11,6 +11,6 @@
  * a deterministic stage of the world: rng(worldSeed, "stream-name"), no Math.random. The rest
  * of the game (combat rolls, loot) may use Math.random. Core, world and history never import it.
  *
- * Empty until phase 4.
+ * So far: character/controller.ts, the ground controller (P-019, WP-2.21).
  */
 export {};

@@ -295,11 +295,13 @@ Built 2026-11-29: `src/app/input/`: `actions.ts` (named actions with D-090's bin
 
 Niklas tried it on 2026-11-29. Large gaps in the terrain came from WP-2.11b's depth pre-pass alone (bisected with URL switches): it is off by default again (`?prepass=1`), and its depth copy now runs the shaded pass's own vertex code and is pushed back by enough to cover the rounding of large coordinates (`?prepassPush=` scales it); single-sided terrain stays on (`?singleSided=0`). His notes on the walk, answered the same day: the chase camera stays fixed behind the walker (no rotation lag, `rigid`), mouse up looks up, the ground pulls the camera in toward the walker instead of lifting it so the view can always look up (`pullIn`), an orbit stays until the walker moves and then eases back behind, and a right drag first swings the walker to where the camera looks. The camera orbits the head (1.62 m), not the chest. Niklas confirmed the pre-pass's fix, and it is on by default again (`?prepass=0`). Signed off 2026-11-29.
 
-### WP-2.21 Ground controller and camera
+### WP-2.21 Ground controller and camera — handed over
 
 P-019, package 2: a kinematic capsule, orbit, mouselook, zoom, terrain collision and follow modes, with the bindings of D-090.
 
 **Done when:** dragging through several full turns with either button never reaches the screen edge or shows the cursor, and the camera never ends up inside terrain, gorges included.
+
+Built 2026-11-29: the ground controller `src/game/character/controller.ts`, headless (D-083), on the ground functions the app gives it (Rule 12): moves along great circles with the heading carried along, backpedals at 55% of the speed, steps up rises under 0.35 m, refuses climbs steeper than 50° over 0.6 m ahead and water deeper than 0.6 m, follows the ground down 0.3 m a step and falls beyond, jumps to 1.5 m with a fifth of its ground acceleration in the air, and holds where the ground is not yet known. The app's walker is its thin side (input, interpolated drawing, the camera's target). The chase camera (with WP-2.20's changes): fixed behind the walker, orbiting the head, pulled in by the ground at once and easing back out over a few tenths of a second, zoom from 2 to 25 m on a quick spring; the debug panel's _Camera follows_ sets when an orbit eases back (always, moving, never). Space jumps. Tests: `tests/character.test.ts`, `tests/chaseCamera.test.ts`. Speeds stay until WP-2.24.
 
 ### WP-2.22 Free camera
 

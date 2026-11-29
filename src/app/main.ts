@@ -250,6 +250,7 @@ async function main(): Promise<void> {
     nightLights: 1,
     renderScale: 'auto',
     targetFps: 30,
+    cameraFollow: 'moving',
   };
   const urlWeather = query.get('weather') as WeatherPreset | null;
   const weatherPreset: WeatherPreset =
@@ -320,6 +321,8 @@ async function main(): Promise<void> {
   input.enabled = false;
   /** The walker steps at a fixed rate and is drawn between its steps. */
   const walkSteps = new FixedStep();
+  /** When the last left-drag orbit ended (ms), for the camera's follow. */
+  let orbitLeftAt = 0;
   const radPerPixel = () => (globe.camera.fov * DEG) / Math.max(1, window.innerHeight);
   let picked: Vec3d | null = null;
 
@@ -373,7 +376,7 @@ async function main(): Promise<void> {
         input.enabled = true;
         figure.group.visible = true;
         helpKeys.innerHTML =
-          '<kbd>W S</kbd> move · <kbd>A D</kbd> sidestep · <kbd>Q E</kbd> turn · left drag orbits · right drag looks · <kbd>Shift</kbd> walk/run · <kbd>Num Lock</kbd> autorun · <kbd>F9</kbd> fly · <kbd>M</kbd> map · <kbd>Ctrl S</kbd> save';
+          '<kbd>W S</kbd> move · <kbd>A D</kbd> sidestep · <kbd>Q E</kbd> turn · <kbd>Space</kbd> jump · left drag orbits · right drag looks · <kbd>Shift</kbd> walk/run · <kbd>Num Lock</kbd> autorun · <kbd>F9</kbd> fly · <kbd>M</kbd> map · <kbd>Ctrl S</kbd> save';
       } else {
         input.enabled = false;
         figure.group.visible = true;
@@ -1555,6 +1558,7 @@ async function main(): Promise<void> {
       w.right = intent.sidestep;
       w.turn = intent.turn;
       w.run = intent.run;
+      if (intent.pressed.has('jump')) w.jump = true;
       const rpp = radPerPixel();
       // Right drag: mouselook, the heading follows (first swinging to where an orbit left the
       // camera, as in the reference game); left drag orbits the camera alone.
@@ -1569,8 +1573,15 @@ async function main(): Promise<void> {
       if (intent.orbit.dx || intent.orbit.dy)
         globe.chase.look(intent.orbit.dx, intent.orbit.dy, rpp);
       if (intent.zoom) globe.chase.zoomBy(intent.zoom);
-      // An orbit left in place eases back behind the walker once it moves; the pitch stays.
-      if (!input.orbiting && (w.forward || w.right) && globe.chase.lookYaw !== 0) {
+      // An orbit left in place eases back behind the walker (the pitch stays): once it moves,
+      // or a moment after the drag ends too, or never (the debug panel's camera follow).
+      if (input.orbiting) orbitLeftAt = now;
+      const moving = w.forward !== 0 || w.right !== 0;
+      const follow =
+        viewParams.cameraFollow === 'always'
+          ? moving || now - orbitLeftAt > 1500
+          : viewParams.cameraFollow === 'moving' && moving;
+      if (!input.orbiting && follow && globe.chase.lookYaw !== 0) {
         globe.chase.lookYaw *= Math.exp(-dt / 0.3);
         if (Math.abs(globe.chase.lookYaw) < 1e-4) globe.chase.lookYaw = 0;
       }

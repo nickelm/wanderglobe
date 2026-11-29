@@ -61,6 +61,11 @@ export interface ViewGuiParams {
   renderScale: RenderScaleSetting;
   /** Frame rate the automatic render scale holds. */
   targetFps: number;
+  /**
+   * When the walker's camera eases back behind it after an orbit (P-019): always (after a
+   * moment), only while the walker moves, or never.
+   */
+  cameraFollow: 'always' | 'moving' | 'never';
 }
 
 /** Time folder: the clock's rate, the local day and time at the camera. */
@@ -340,6 +345,7 @@ export class DebugGui {
     v.add(view, 'targetFps', 20, 60, 5)
       .name('Target FPS (auto scale)')
       .onChange(() => callbacks.viewChanged(view));
+    v.add(view, 'cameraFollow', ['always', 'moving', 'never']).name('Camera follows');
     const t = v.addFolder('Terrain tiles');
     const changed = () => callbacks.viewChanged(view);
     t.add(view, 'tiles').name('Tiled terrain').onChange(changed);

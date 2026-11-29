@@ -51,6 +51,9 @@ export interface ChaseRig {
    * (to as close as `MIN_PULL`) instead of lifting it, so the view can look up from below.
    */
   pullIn?: boolean;
+  /** The zoom's range as distances on the ground (m); the module's MIN_ZOOM..MAX_ZOOM by default. */
+  minDistance?: Meters;
+  maxDistance?: Meters;
 }
 
 /**
@@ -86,6 +89,8 @@ const MIN_CLEARANCE = 1.5;
 /** A pulled-in eye stays this far above the ground (m) and this close to the target at least. */
 const PULL_CLEARANCE = 0.25;
 export const MIN_PULL = 0.4;
+/** How fast a pulled-in eye eases back out (1/s). */
+const PULL_EASE = 4;
 const MAX_LOOK_PITCH = 80 * DEG;
 
 /** The range of `zoom`, and the factor of one wheel step. */
@@ -165,6 +170,8 @@ export class ChaseCamera {
   private initialized = false;
   /** A sticky free look is easing back to center (recenter()). */
   private recentering = false;
+  /** The boom's length after the ground pulled it in (m); eases back out (pullIn rigs). */
+  private boom = -1;
 
   /** `rig` picks the target's rig (`DEFAULT_RIG` or its own); reset after changing it. */
   constructor(
@@ -178,6 +185,7 @@ export class ChaseCamera {
   /** Snaps the springs to the target, e.g. on a respawn. */
   reset(): void {
     this.initialized = false;
+    this.boom = -1;
   }
 
   get lat(): Radians {
@@ -231,7 +239,10 @@ export class ChaseCamera {
 
   /** Moves the camera closer (steps < 0) or farther (steps > 0), one wheel notch per step. */
   zoomBy(steps: number): void {
-    this.zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, this.zoom * ZOOM_STEP ** steps));
+    const r = this.rig;
+    const lo = r.minDistance !== undefined ? r.minDistance / r.groundDistance : MIN_ZOOM;
+    const hi = r.maxDistance !== undefined ? r.maxDistance / r.groundDistance : MAX_ZOOM;
+    this.zoom = Math.max(lo, Math.min(hi, this.zoom * ZOOM_STEP ** steps));
   }
 
   /** Eases a sticky free look back to center; a new drag cancels it. */
@@ -368,7 +379,13 @@ export class ChaseCamera {
           break;
         }
       }
-      if (keep < 1) eye.copy(t.pos).addScaled(out, Math.max(keep, MIN_PULL / Math.max(len, 1e-6)));
+      // In at once where the ground blocks, back out over a few tenths of a second after.
+      const allowed = Math.max(keep * len, Math.min(MIN_PULL, len));
+      this.boom =
+        this.boom < 0 || allowed < this.boom
+          ? allowed
+          : this.boom + (allowed - this.boom) * Math.min(1, dt * PULL_EASE);
+      if (this.boom < len) eye.copy(t.pos).addScaled(out, this.boom / Math.max(len, 1e-6));
       const r = eye.length();
       const g = this.groundAt(eye.clone().scale(1 / r));
       this.height = r - this.radius - Math.max(0, g ?? 0);

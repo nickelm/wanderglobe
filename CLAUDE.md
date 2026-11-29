@@ -108,7 +108,7 @@ src/render/map/     the world map: mapScene.ts, mapCamera.ts, mapRelief.ts, zoom
                urban fill), overlays/ (the generic line and mark layer)
 src/render/weather/weatherFeed.ts  the weather model on the main thread, feeding the scene's texture
 src/history/   the history simulation (phase 3): peoples, cultures, wars, ruins, the history record. Empty but for index.ts.
-src/game/      the game (phases 4–9): the director, characters, combat, quests. Empty but for index.ts.
+src/game/      the game (phases 4–9): the director, characters, combat, quests; character/ (the ground controller).
 src/app/       the shell that becomes the game: main.ts, startScreen.ts, walker.ts (the walker and its figure), debugGui.ts,
                atmosphereSettings.ts, buildScreen.ts, timeControls.ts, weatherLine.ts, frameTimeOverlay.ts, mouseCapture.ts,
                touchControls.ts, audio/, input/ (the input layer: actions, the intent, the fixed step),

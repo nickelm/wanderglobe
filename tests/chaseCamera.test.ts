@@ -59,4 +59,23 @@ describe('the walker’s chase camera', () => {
     expect(d).toBeGreaterThanOrEqual(MIN_PULL - 1e-9);
     expect(heightOf(c)).toBeGreaterThan(0);
   });
+
+  it('eases back out once the ground no longer blocks, and zooms between 2 and 25 m', () => {
+    const c = camera();
+    let high = 3;
+    c.groundAt = (d) => (d.distanceTo(spot) * R > 1 ? high : 0);
+    for (let k = 0; k < 10; k++) c.update(1 / 60);
+    const pulled = c.eye.distanceTo(c.target.pos);
+    expect(pulled).toBeLessThan(WALKER_RIG.groundDistance - 1);
+    high = 0;
+    c.update(1 / 60);
+    // Not at once: a frame later it has moved only part of the way out.
+    expect(c.eye.distanceTo(c.target.pos)).toBeLessThan(WALKER_RIG.groundDistance - 0.5);
+    for (let k = 0; k < 120; k++) c.update(1 / 60);
+    expect(c.eye.distanceTo(c.target.pos)).toBeGreaterThan(WALKER_RIG.groundDistance - 0.05);
+    c.zoomBy(100);
+    expect(c.zoom * WALKER_RIG.groundDistance).toBeCloseTo(25, 6);
+    c.zoomBy(-100);
+    expect(c.zoom * WALKER_RIG.groundDistance).toBeCloseTo(2, 6);
+  });
 });
