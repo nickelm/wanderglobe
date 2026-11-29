@@ -1092,8 +1092,8 @@ it('renders preview views', async () => {
   const tres = Number(env('TRES', String(COARSE_RESOLUTION)));
   const gres = Number(env('GRES', String(DEFAULT_GLOBAL_RESOLUTION)));
   const study = env('VIEWS', '').split(',').includes('study');
-  const width = Number(env('W', study ? '480' : '1024'));
-  const height = Number(env('H', study ? '270' : '576'));
+  const width = Number(env('W', study ? '448' : '1024'));
+  const height = Number(env('H', study ? '252' : '576'));
   const exaggeration = Number(env('EX', '1'));
   const wanted = env('VIEWS', '');
   const map = env('SCENE', 'world') === 'map';
