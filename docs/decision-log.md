@@ -427,6 +427,8 @@ Niklas signed off WP-1.10 and phase 1, Foundation, on 2026-11-28. At its close `
 
 **Decision** (Niklas, 2026-11-29): as recommended.
 
-### D-094 · 2026-11-29 · open · Where the single build budget and the per-node error go
+### D-094 · 2026-11-29 · holds · Where the single build budget and the per-node error go
 
 **Question.** P-017's package 2 (WP-2.11) also named a single main-thread budget shared by terrain, trees, cover and props, and a per-node error from the data in place of the fixed 5%. WP-2.11b reached its targets without them (P-017, appendix): the main thread needs 2.7 to 4.1 ms per frame and the GPU 7.5 to 9.5 ms, and the frames over 33 ms fell from 1,603 to 4 on the walk and from 923 to 19 on the gorge. **Today** each layer keeps its own build budget, and tiles split at a fixed error. **Recommendation.** Move the shared budget into WP-2.12 (GPU tile pages), which rewrites how tiles are built and is where streaming hitches like the summit's 268 ms frame come from; move the per-node error into WP-2.13 (CDLOD), whose selection and morph it belongs to. Close WP-2.11 with what it has.
+
+**Decision** (Niklas, 2026-11-29): as recommended.

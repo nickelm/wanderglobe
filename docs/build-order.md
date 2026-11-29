@@ -222,7 +222,7 @@ P-018, option 5 (D-089). The cloud shape noise advected with the weather model's
 
 **Done when:** a time-lapse render shows heaps swinging round a passing low and racing in a storm, with no jump where the wind changes.
 
-### WP-2.11 Terrain: one build scheduler and the cheap fixes — handed over
+### WP-2.11 Terrain: one build scheduler and the cheap fixes — done
 
 P-017, package 2. First a benchmark option that switches layers off for a run (`OFF=cover`, and the other layers), to split the scene pass whose cost the G14 run traced to the ground near the camera (WP-1.11c); then a single main-thread budget shared by terrain, trees, cover and props; single-sided terrain; a per-node error from the data; the canopy shell's z-fighting fix; the depth pre-pass trial.
 
@@ -231,17 +231,21 @@ P-017, package 2. First a benchmark option that switches layers off for a run (`
 Split on 2026-11-28 into two parts, each signed off on its own, since both need a run on the G14 to judge:
 
 - **WP-2.11a The layer switch and the shell's fix.** `OFF=cover,trees,…` in the headless runner, `?benchOff=` in the browser and `OFF` in `npm run bench` switch layers off for a run (`BENCH_LAYERS` in `src/app/bench/benchStats.ts`: terrain, shell, trees, cover, props, buildings, bridges, roads, clouds, post); the canopy shell is cut wherever it would lie on the ground (P-017's case 1). _Done when:_ the coplanarity check reports zero on the gorge and on the walk with a short shell range, renders show no other change, and Niklas has the G14 layer runs that split the scene pass. Built 2026-11-28: the check reports zero on both (P-017, appendix), the forest renders differ only by a few distant pixels in the fade band; `tools/checkViews.ts` fixed on the way (it asked for level-7 tiles, gone since WP-1.6). Handed over for the G14 layer runs. Niklas ran them on 2026-11-29 (P-017, appendix): the terrain's own surface is 19 of the walk's 30 ms of GPU time and 34 of the gorge's 46; the shell 2 and 8 to 10; cover and trees little. WP-2.11b leads with the terrain's fragment cost (D-093). Signed off 2026-11-29.
-- **WP-2.11b The terrain's fragment cost, then the cheap fixes** (D-093). The depth pre-pass trial; the terrain shader taken apart by switches (roads, rivers, lights, water, facets) and run on the G14; the cheapest changes those runs point to; single-sided terrain and a per-node error from the data; then the shared main-thread budget for terrain, trees, cover and props, against the streaming hitches. _Done when:_ the walk's and the gorge's GPU time falls clearly on the G14, their frames over 33 ms fall by half, and the renders show no other visual change. In progress 2026-11-29: switches for the terrain shader's parts (rivers, lights, surface, shine) and the trials `order` and `prepass` (both render the same image as before); the terrain drawn single-sided, its skirts in both windings (four views render identically); measured on the G14 the same day (P-017, appendix): roads and rivers were the cost, the land's look was not, and the pre-pass cut 26 to 28%. Since then: segment lists at every level from 3 to 8 (a far river the old level-3 list's cap of 160 chords had dropped now shows in the `mixed` view; chords longer than a tile are now listed on every tile they cross), and the pre-pass on by default. The G14 run of the new base (P-017, appendix): GPU time 7.5 ms on the walk (19.8 at the split's base, 28.0 in WP-1.11c) and 9.5 on the gorge (32.5, 44.1); frames over 33 ms from 1,603 to 4 on the walk and 923 to 19 on the gorge. The single main-thread budget and the per-node error were not built (D-094). Handed over 2026-11-29.
+- **WP-2.11b The terrain's fragment cost, then the cheap fixes** (D-093). The depth pre-pass trial; the terrain shader taken apart by switches (roads, rivers, lights, water, facets) and run on the G14; the cheapest changes those runs point to; single-sided terrain and a per-node error from the data; then the shared main-thread budget for terrain, trees, cover and props, against the streaming hitches. _Done when:_ the walk's and the gorge's GPU time falls clearly on the G14, their frames over 33 ms fall by half, and the renders show no other visual change. In progress 2026-11-29: switches for the terrain shader's parts (rivers, lights, surface, shine) and the trials `order` and `prepass` (both render the same image as before); the terrain drawn single-sided, its skirts in both windings (four views render identically); measured on the G14 the same day (P-017, appendix): roads and rivers were the cost, the land's look was not, and the pre-pass cut 26 to 28%. Since then: segment lists at every level from 3 to 8 (a far river the old level-3 list's cap of 160 chords had dropped now shows in the `mixed` view; chords longer than a tile are now listed on every tile they cross), and the pre-pass on by default. The G14 run of the new base (P-017, appendix): GPU time 7.5 ms on the walk (19.8 at the split's base, 28.0 in WP-1.11c) and 9.5 on the gorge (32.5, 44.1); frames over 33 ms from 1,603 to 4 on the walk and 923 to 19 on the gorge. The single main-thread budget and the per-node error were not built; they move to WP-2.12 and WP-2.13 (D-094). Signed off 2026-11-29.
 
 ### WP-2.12 GPU tile pages
 
 P-017, package 3: the synthesizer writes into a page pool; a kernel derives slope, coast distance and forest edge density; data tiles stop going to the CPU except for the CPU twin's patches.
 
-**Done when:** the current meshes read their attributes from pages, readback per tile is gone, and the GPU tests pass.
+Also, from WP-2.11 (D-094): one main-thread build budget shared by terrain, trees, cover and props, against streaming hitches such as the summit's 268 ms frame.
+
+**Done when:** the current meshes read their attributes from pages, readback per tile is gone, the shared budget is in place, and the GPU tests pass.
 
 ### WP-2.13 CDLOD terrain
 
 P-017, package 4: one shared grid, instanced; height fetch and distance morph in the vertex shader; a restricted quadtree; per-instance storage; one draw for terrain and one for the shell; no skirts.
+
+Also, from WP-2.11 (D-094): a per-node error from the data in place of the fixed 5% of the spacing.
 
 **Done when:** the benchmark's crack check reports zero, the popping metric is under its threshold, and the faceted look matches the baseline renders.
 
