@@ -182,6 +182,9 @@ export interface TerrainWorld {
   zoneShift?: ZoneShift;
 }
 
+/** The pre-pass trial's push of the depth twin away from the camera, as a share of its distance. */
+export const PREPASS_PUSH = 1e-5;
+
 export class TerrainRenderer {
   readonly group = new Group();
   readonly stats: TerrainStats = {
@@ -226,6 +229,24 @@ export class TerrainRenderer {
   }
   /** The forest's canopy shell over forested tiles; built with the material. */
   private shellMaterial!: MeshBasicNodeMaterial;
+  /** Depth only, pushed a little away from the camera: the pre-pass trial's material. */
+  private depthMaterial!: MeshBasicNodeMaterial;
+  /**
+   * Parts of the terrain shader, each skipped by a uniform branch while its value is 0: the
+   * benchmark's switches for taking the shader's cost apart (WP-2.11b). All on in the app.
+   */
+  readonly parts = {
+    rivers: uniform(1),
+    lights: uniform(1),
+    surface: uniform(1),
+    shine: uniform(1),
+  };
+  /** Trial (WP-2.11b): draw the terrain after the other opaque layers, which then hide ground. */
+  terrainLast = false;
+  /** Trial (WP-2.11b): a depth-only pre-pass of the terrain before everything (implies last). */
+  prepass = false;
+  private readonly twins = new Map<Mesh, Mesh>();
+  private twinsShown = new Set<Mesh>();
   /** Each forested tile mesh's shell, sharing its geometry and userData. */
   private readonly shells = new WeakMap<Mesh, Mesh>();
   private shellsShown = new Set<Mesh>();
@@ -254,6 +275,12 @@ export class TerrainRenderer {
       if (shell) {
         this.group.remove(shell);
         this.shellsShown.delete(shell);
+      }
+      const twin = this.twins.get(e.value);
+      if (twin) {
+        this.group.remove(twin);
+        this.twins.delete(e.value);
+        this.twinsShown.delete(twin);
       }
       // The index buffer is shared by every tile: detach it, or dispose() would free it for all.
       e.value.geometry.setIndex(null);
@@ -376,6 +403,15 @@ export class TerrainRenderer {
       apTransmittance.assign(ap.transmittance);
       return p;
     })();
+    // The pre-pass trial: the same surface, depth only, pushed PREPASS_PUSH of its distance
+    // away from the camera so the shaded pass passes the depth test on it and nowhere behind.
+    const depth = new MeshBasicNodeMaterial({ side: DoubleSide });
+    depth.colorWrite = false;
+    depth.positionNode = Fn(() => {
+      const p = mix(parent, own, morph);
+      return p.add(modelWorldMatrix.mul(vec4(p, 1)).xyz.mul(PREPASS_PUSH));
+    })();
+    this.depthMaterial = depth;
     // Meshes carry no rotation or scale, so object space is world space.
     const smoothNormal = normalize(up.sub(attribute('slope', 'vec3').mul(exaggeration)));
     const radial = normalize(up);
@@ -412,7 +448,13 @@ export class TerrainRenderer {
       const bed = attribute('color', 'vec3');
       // Rivers draw on land only: skip their loop out at sea.
       const offshore = rawHeight.lessThan(heightWidth.negate());
-      const riverCover = rivers.coverage(planet, riverStart, riverCount, footprint, offshore.not());
+      const riverCover = rivers.coverage(
+        planet,
+        riverStart,
+        riverCount,
+        footprint,
+        offshore.not().and(this.parts.rivers.greaterThan(0.5)),
+      );
       const river = riverCover.x;
       const dry = step(0.5, rawHeight).mul(step(lakeDepth, 0)).mul(this.land.enabled).toVar();
       const isDry = dry.greaterThan(0);
@@ -424,7 +466,7 @@ export class TerrainRenderer {
       const city = this.cityGround;
       const planned = city ? { city, keep: smoothstep(10_000, 14_000, distance) } : null;
       const built = vec4(0).toVar();
-      If(isDry.and(lightCount.greaterThan(0)), () => {
+      If(isDry.and(lightCount.greaterThan(0)).and(this.parts.lights.greaterThan(0.5)), () => {
         built.assign(
           lights.sample(
             planet,
@@ -442,18 +484,40 @@ export class TerrainRenderer {
         .div(max(dot(normal, radial), 0.05))
         .div(max(exaggeration, 1e-3))
         .toVar();
-      const ground = this.land.surface({
-        albedo: faceBed,
-        slope: faceSlope,
-        height: faceHeight,
-        up: faceUp,
-        climate: this.climate.sample(faceUp),
-        wrapped: faceWrapped,
-        forest: surfaceAttr.w,
-        face: { spacing: faceSpacing, jitter: faceJitter },
-        landform: faceLandform,
-        settled: this.habitability.sample(faceUp),
-        fieldPoint: faceField,
+      // The surface's fields, from the land shading unless the benchmark skips it (a plain
+      // green meadow then).
+      const ground = {
+        albedo: vec3(0.12, 0.2, 0.06).toVar(),
+        snow: float(0).toVar(),
+        canopy: float(0).toVar(),
+        rock: float(0).toVar(),
+        dry: float(0).toVar(),
+        farm: float(0).toVar(),
+        crop: float(0).toVar(),
+        heading: float(0).toVar(),
+      };
+      If(this.parts.surface.greaterThan(0.5), () => {
+        const g = this.land.surface({
+          albedo: faceBed,
+          slope: faceSlope,
+          height: faceHeight,
+          up: faceUp,
+          climate: this.climate.sample(faceUp),
+          wrapped: faceWrapped,
+          forest: surfaceAttr.w,
+          face: { spacing: faceSpacing, jitter: faceJitter },
+          landform: faceLandform,
+          settled: this.habitability.sample(faceUp),
+          fieldPoint: faceField,
+        });
+        ground.albedo.assign(g.albedo);
+        ground.snow.assign(g.snow);
+        ground.canopy.assign(g.canopy);
+        ground.rock.assign(g.rock);
+        ground.dry.assign(g.dry);
+        ground.farm.assign(g.farm);
+        ground.crop.assign(g.crop);
+        ground.heading.assign(g.heading);
       });
       const snow = ground.snow.toVar();
       const canopy = ground.canopy.toVar();
@@ -628,11 +692,12 @@ export class TerrainRenderer {
           )
           .mul(float(1).sub(paved.x)),
       );
-      const lit = withShoulders
-        .add(vec3(1, 0.7, 0.38).mul(glow))
-        .add(sheen)
-        .add(sparkle)
-        .add(glints);
+      // Sheen, sparkle and glints, unless the benchmark skips them.
+      const shine = vec3(0).toVar();
+      If(this.parts.shine.greaterThan(0.5), () => {
+        shine.assign(sheen.add(sparkle).add(glints));
+      });
+      const lit = withShoulders.add(vec3(1, 0.7, 0.38).mul(glow)).add(shine);
       return L.applyAerial(lit, apInscatter, apTransmittance);
     })();
     return material;
@@ -712,9 +777,11 @@ export class TerrainRenderer {
       : new HabitabilityTexture(null, 1);
     const old = this.material;
     const oldShell = this.shellMaterial;
+    const oldDepth = this.depthMaterial;
     this.material = this.buildMaterial();
     old.dispose();
     oldShell.dispose();
+    oldDepth.dispose();
     this.canopy.seed.value = world ? canopySeed(world.seed) : 0;
     this.micro.setSeed((this.canopy.seed.value ^ 0x6d1c_7a05) >>> 0);
     // Fields share the canopy's hash and seed, so hedgerows follow them.
@@ -726,6 +793,7 @@ export class TerrainRenderer {
     this.meshes.clear();
     this.visible.clear();
     this.shellsShown.clear();
+    this.twinsShown.clear();
   }
 
   /** Applied in the vertex shader: no meshes are rebuilt. */
@@ -906,12 +974,14 @@ export class TerrainRenderer {
       placeCameraRelative(mesh, o, view.eye);
       mesh.userData.morph = this.geomorph ? d.morph : 1;
       mesh.visible = true;
+      mesh.renderOrder = this.terrainLast || this.prepass ? 1 : 0;
       now.add(mesh);
       deepest = Math.max(deepest, d.tile.level);
     }
     for (const m of this.visible) if (!now.has(m)) m.visible = false;
     this.visible = now;
     this.placeShells(view.eye);
+    this.placeTwins();
 
     // Generates what this frame asked for, plus the requests trees and buildings made
     // after the last update; then starts collecting the next frame's requests.
@@ -933,6 +1003,30 @@ export class TerrainRenderer {
     s.bubble = this.bubbleTiles.length;
     s.bubbleReady = this.bubbleTiles.filter((b) => this.data.has(b.tile)).length;
     s.ahead = this.aheadWanted.length;
+  }
+
+  /** The pre-pass trial: a depth-only twin of every drawn tile, drawn before everything. */
+  private placeTwins(): void {
+    const shown = new Set<Mesh>();
+    if (this.prepass) {
+      for (const mesh of this.visible) {
+        let twin = this.twins.get(mesh);
+        if (!twin) {
+          twin = new Mesh(mesh.geometry, this.depthMaterial);
+          twin.frustumCulled = false;
+          twin.renderOrder = -1;
+          twin.userData = mesh.userData;
+          this.group.add(twin);
+          this.twins.set(mesh, twin);
+        }
+        twin.material = this.depthMaterial;
+        twin.position.copy(mesh.position);
+        twin.visible = true;
+        shown.add(twin);
+      }
+    }
+    for (const t of this.twinsShown) if (!shown.has(t)) t.visible = false;
+    this.twinsShown = shown;
   }
 
   /**
@@ -1135,5 +1229,6 @@ export class TerrainRenderer {
     this.setWorld(null);
     this.material.dispose();
     this.shellMaterial.dispose();
+    this.depthMaterial.dispose();
   }
 }

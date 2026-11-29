@@ -13,7 +13,8 @@
  * second (at most `benchSettle` seconds, 120). The quality is pinned for the run: render scale
  * 100 % and no quality governor, the app's other defaults as they are.
  *
- * `?benchOff=cover,trees` switches layers off for the run (BENCH_LAYERS in benchStats.ts), to
+ * `?benchOff=cover,trees` switches layers off for the run (BENCH_LAYERS in benchStats.ts) and
+ * `?benchTry=prepass` switches trials on (BENCH_TRIALS), to
  * split the frame's cost by layer (WP-2.11a).
  *
  * Results go to `window.wanderglobeBench` (for tools/browser.bench.mjs) and to a panel with a
@@ -24,6 +25,7 @@ import type { Vec3d } from '../../core/vec3d';
 import type { WorldScene } from '../../render/world/worldScene';
 import {
   BENCH_LAYERS,
+  BENCH_TRIALS,
   round,
   sceneCounters,
   sceneIdle,
@@ -31,6 +33,7 @@ import {
   stat,
   summarizeTerrain,
   switchOff,
+  switchOn,
   timeSections,
 } from './benchStats';
 import type { TerrainCounters } from './benchStats';
@@ -140,14 +143,24 @@ export class BrowserBench {
   private shownStatus = '';
   /** Layers switched off for the run (`?benchOff=`, BENCH_LAYERS). */
   private readonly off: string;
+  /** Trials switched on for the run (`?benchTry=`, BENCH_TRIALS). */
+  private readonly trials: string;
 
   constructor(
     private readonly host: BenchHost,
     private readonly paths: BenchPath[],
-    options: { settleSeconds?: number; hour?: number; off?: string | null } = {},
+    options: {
+      settleSeconds?: number;
+      hour?: number;
+      off?: string | null;
+      trials?: string | null;
+    } = {},
   ) {
     this.settleMax = (options.settleSeconds ?? 120) * 1000;
     this.off = options.off ?? '';
+    this.trials = options.trials ?? '';
+    for (const n of this.trials.split(',').filter(Boolean))
+      if (!(n.trim() in BENCH_TRIALS)) throw new Error(`benchTry: unknown trial "${n}"`);
     for (const n of this.off.split(',').filter(Boolean))
       if (!(n.trim() in BENCH_LAYERS)) throw new Error(`benchOff: unknown layer "${n}"`);
     this.hour = options.hour ?? 11;
@@ -186,6 +199,7 @@ export class BrowserBench {
     this.started = true;
     this.host.pin();
     switchOff(this.host.globe, this.off);
+    switchOn(this.host.globe, this.trials);
     this.beginPath(0, now);
   }
 
@@ -298,6 +312,7 @@ export class BrowserBench {
       weather: this.host.weather,
       hour: this.hour,
       off: this.off.split(',').filter(Boolean),
+      trials: this.trials.split(',').filter(Boolean),
       machine: {
         adapter: this.host.adapter,
         timestamps: this.timestamps,
@@ -431,7 +446,7 @@ export class BrowserBench {
   private show(): void {
     if (this.status === this.shownStatus && !this.done) return;
     this.shownStatus = this.status;
-    const head = `Benchmark (${this.timestamps ? 'GPU timestamps' : 'no GPU timestamps'}${this.off ? `, off: ${this.off}` : ''}): ${this.status}`;
+    const head = `Benchmark (${this.timestamps ? 'GPU timestamps' : 'no GPU timestamps'}${this.off ? `, off: ${this.off}` : ''}${this.trials ? `, try: ${this.trials}` : ''}): ${this.status}`;
     if (!this.done) {
       this.panel.textContent = head;
       return;

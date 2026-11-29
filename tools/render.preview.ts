@@ -62,6 +62,8 @@
  *          CAM_VEL=<forward>[,<right>[,<up>]] (m/s) gives the camera a velocity for the
  *          particles' streaks; PERF_PRECIP=n times the frame without and with the particles,
  *          interleaved over n rounds (tools/precip.preview.ts times them on a plain scene),
+ *        OFF=cover,trees and TRY=prepass switch layers off and trials on, as in the terrain
+ *          benchmark (BENCH_LAYERS, BENCH_TRIALS in src/app/bench/benchStats.ts),
  *        SCENE=map draws the map view (WorldMapScene) instead,
  *          from MAP_PREVIEW_VIEWS (globe, night, continent, region, floor, cities, capital, front, winter,
  *          and sharp at 1920 × 1080; with clouds, tile counts and frame times per view;
@@ -71,6 +73,7 @@
  * Output: tools/out/render-<seed>-<view>.png, or render-<seed>-map-<view>[-<cvd>].png
  * (gitignored).
  */
+import { switchOff, switchOn } from '../src/app/bench/benchStats';
 import { makeZoneShift } from '../src/render/common/zoneLook';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { deserialize } from 'node:v8';
@@ -1211,6 +1214,9 @@ it('renders preview views', async () => {
   // The bridge kit along the alignments.
   if (alignments) scene.bridges.setAlignments(alignments, { road: built.graph.bridges });
   scene.terrainReady = true;
+  // OFF and TRY as in the terrain benchmark: layers off, trials on (src/app/bench/benchStats.ts).
+  switchOff(scene, process.env.OFF);
+  switchOn(scene, process.env.TRY);
   // Mountain shadows from the global heights; SHADOW=0 leaves them out.
   // SPARKLE=0 leaves the snow's glints out; WET=x (0..1) wets the ground whatever the weather.
   if (process.env.SHADOW !== '0') scene.shadows.setHeights(global.height, global.n);

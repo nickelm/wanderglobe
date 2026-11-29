@@ -19,7 +19,8 @@
  * first so no generation runs; on lavapipe a must), ALIGN (0 skips the road alignment; the
  * default on lavapipe), TIMESTAMPS (0: no GPU timestamp queries), OFF (layers switched off
  * for the run, e.g. cover,trees; their names are BENCH_LAYERS in src/app/bench/benchStats.ts;
- * the files then end in -off-<layers>), SETTLE (seconds at a path's first pose at most, 120), TIMEOUT
+ * the files then end in -off-<layers>), TRY (trials switched on, e.g. prepass: BENCH_TRIALS
+ * there; -try-<trials>), SETTLE (seconds at a path's first pose at most, 120), TIMEOUT
  * (minutes for the whole run, 60; on lavapipe hours), TAG (added to the file names), OUT
  * (tools/out).
  */
@@ -58,14 +59,18 @@ try {
   if (env.SETTLE) query.set('benchSettle', env.SETTLE);
   if (env.TIMESTAMPS === '0') query.set('timestamps', '0');
   if (env.OFF) query.set('benchOff', env.OFF);
+  if (env.TRY) query.set('benchTry', env.TRY);
   await page.goto(`${APP}?${query.toString()}`);
   await page.waitForFunction(() => Boolean(window.wanderglobeBench), null, { timeout: 300_000 });
   // An app built before the layer switch ignores ?benchOff= and would measure the whole scene.
-  if (env.OFF) {
-    const off = await page.evaluate(() => window.wanderglobeBench.off);
-    if (off !== env.OFF)
+  if (env.OFF || env.TRY) {
+    const [off, trials] = await page.evaluate(() => [
+      window.wanderglobeBench.off,
+      window.wanderglobeBench.trials,
+    ]);
+    if (off !== (env.OFF ?? '') || trials !== (env.TRY ?? ''))
       throw new Error(
-        `The app at ${APP} does not switch layers off (it reports ${JSON.stringify(off)}): ` +
+        `The app at ${APP} does not apply OFF and TRY (it reports ${JSON.stringify([off, trials])}): ` +
           'build it from a branch that has the switch (npm run build), restart npm run preview, and run again.',
       );
   }
@@ -91,7 +96,9 @@ try {
   }));
   mkdirSync(OUT, { recursive: true });
   for (const r of results) {
-    const off = r.off?.length ? `-off-${r.off.join('-')}` : '';
+    const off =
+      (r.off?.length ? `-off-${r.off.join('-')}` : '') +
+      (r.trials?.length ? `-try-${r.trials.join('-')}` : '');
     const file = join(
       OUT,
       `bench-${r.path}-${r.date}-browser${off}${env.TAG ? `-${env.TAG}` : ''}.json`,

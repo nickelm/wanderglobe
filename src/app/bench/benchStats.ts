@@ -139,19 +139,47 @@ export const BENCH_LAYERS: Record<string, (s: WorldScene) => void> = {
   roads: (s) => (s.terrain.roadStyle.enabled.value = 0),
   clouds: (s) => (s.clouds.enabled.value = 0),
   post: (s) => (s.postEnabled = false),
+  // Parts of the terrain shader (WP-2.11b), each skipped by a uniform branch.
+  rivers: (s) => (s.terrain.parts.rivers.value = 0),
+  lights: (s) => (s.terrain.parts.lights.value = 0),
+  surface: (s) => (s.terrain.parts.surface.value = 0),
+  shine: (s) => (s.terrain.parts.shine.value = 0),
+};
+
+/**
+ * Trials a benchmark run can switch on (`TRY=order` headless and in `npm run bench`,
+ * `?benchTry=` in the browser; WP-2.11b): `order` draws the terrain after the other opaque
+ * layers, `prepass` adds a depth-only pre-pass of the terrain.
+ */
+export const BENCH_TRIALS: Record<string, (s: WorldScene) => void> = {
+  order: (s) => (s.terrain.terrainLast = true),
+  prepass: (s) => (s.terrain.prepass = true),
 };
 
 /** Switches off the named layers (a comma-separated list); throws on a name it does not know. */
 export function switchOff(s: WorldScene, list: string | null | undefined): string[] {
+  return apply(BENCH_LAYERS, 'layer', s, list);
+}
+
+/** Switches on the named trials (a comma-separated list); throws on a name it does not know. */
+export function switchOn(s: WorldScene, list: string | null | undefined): string[] {
+  return apply(BENCH_TRIALS, 'trial', s, list);
+}
+
+function apply(
+  table: Record<string, (s: WorldScene) => void>,
+  what: string,
+  s: WorldScene,
+  list: string | null | undefined,
+): string[] {
   const names = (list ?? '')
     .split(',')
     .map((n) => n.trim())
     .filter(Boolean);
   for (const n of names) {
-    const off = BENCH_LAYERS[n];
-    if (!off)
-      throw new Error(`Unknown layer "${n}"; known: ${Object.keys(BENCH_LAYERS).join(', ')}`);
-    off(s);
+    const f = table[n];
+    if (!f) throw new Error(`Unknown ${what} "${n}"; known: ${Object.keys(table).join(', ')}`);
+    f(s);
   }
   return names;
 }

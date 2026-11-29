@@ -7,7 +7,8 @@
  * URL: ?seed=, ?gres=512|1024|2048, ?mode=map|walk|fly, ?lat=&lon= (degrees), ?tod= (hours),
  * ?weather=<preset>, ?dev (the debug panel and `window.wanderglobe`), ?bench=all|walk,summit,…
  * (the terrain benchmark, bench/browserBench.ts; ?benchSettle= seconds, ?benchOff=cover,trees
- * switches layers off, ?timestamps=0 runs without GPU timestamp queries).
+ * switches layers off, ?benchTry=prepass switches trials on, ?timestamps=0 runs without GPU
+ * timestamp queries).
  */
 import '../style.css';
 import './app.css';
@@ -1501,7 +1502,11 @@ async function main(): Promise<void> {
             adapter: describeAdapter(probe.adapter),
           },
           benchPaths,
-          { settleSeconds: Number(query.get('benchSettle') ?? 120), off: query.get('benchOff') },
+          {
+            settleSeconds: Number(query.get('benchSettle') ?? 120),
+            off: query.get('benchOff'),
+            trials: query.get('benchTry'),
+          },
         )
       : null;
 
