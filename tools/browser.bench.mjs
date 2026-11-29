@@ -60,6 +60,15 @@ try {
   if (env.OFF) query.set('benchOff', env.OFF);
   await page.goto(`${APP}?${query.toString()}`);
   await page.waitForFunction(() => Boolean(window.wanderglobeBench), null, { timeout: 300_000 });
+  // An app built before the layer switch ignores ?benchOff= and would measure the whole scene.
+  if (env.OFF) {
+    const off = await page.evaluate(() => window.wanderglobeBench.off);
+    if (off !== env.OFF)
+      throw new Error(
+        `The app at ${APP} does not switch layers off (it reports ${JSON.stringify(off)}): ` +
+          'build it from a branch that has the switch (npm run build), restart npm run preview, and run again.',
+      );
+  }
   const deadline = Date.now() + Number(env.TIMEOUT ?? 60) * 60_000;
   let said = '';
   for (;;) {

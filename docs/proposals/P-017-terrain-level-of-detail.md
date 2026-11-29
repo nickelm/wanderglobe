@@ -393,3 +393,7 @@ The canopy shell now carries the height it was lifted by to its fragment stage a
 | walk, range 600 m and fade 300 m, one frame per 2 s |             56 |             2 of 2 checked / 203 |                           0 / 0 |                   507,884 |
 
 The shell still covers most of the view in both runs, so the check still compares the two surfaces. The renders `mixed`, `conifer`, `treeline` and `hover` of seed 1983 differ from before in 80, 6, 0 and 0 pixels: a few specks of distant forest in the fade band, where the shell now gives way to the terrain's canopy shading a little earlier.
+
+### Four repeats of the G14 baseline (2026-11-29)
+
+Niklas's first layer runs (`OFF=cover`, `shell`, `trees`, `terrain`) were served by a build from `main`, which does not have the layer switch, so all four measured the whole scene: they are four repeats of the baseline, and they show how much a run varies. GPU time at the median was 28.9 to 29.6 ms on the walk (28.0 ms on 2026-11-28) and 42.4 to 46.1 ms on the gorge (44.1 ms); draws, triangles and trees were the same in every run. The frame time is quantized by the display's 120 Hz: the walk's median frame rose from 26.2 to 33.3 ms (three refreshes to four) on about a millisecond more GPU time, so GPU time, not frame time, is the measure to compare runs by. `tools/browser.bench.mjs` now stops when the app it opens does not switch the layers it was asked to.
