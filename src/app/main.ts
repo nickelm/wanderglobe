@@ -8,8 +8,8 @@
  * ?weather=<preset>, ?dev (the debug panel and `window.wanderglobe`), ?bench=all|walk,summit,…
  * (the terrain benchmark, bench/browserBench.ts; ?benchSettle= seconds, ?benchOff=cover,trees
  * switches layers off, ?benchTry=prepass switches trials on, ?timestamps=0 runs without GPU
- * timestamp queries), ?prepass=1, ?singleSided=1 and ?lists=old (WP-2.11b's terrain changes,
- * each switchable).
+ * timestamp queries), ?prepass=1 (with ?prepassPush=), ?singleSided=0 and ?lists=old
+ * (WP-2.11b's terrain changes, each switchable).
  */
 import { SEGMENT_LIST_LEVELS } from '../render/common/water/riverTables';
 import '../style.css';
@@ -270,11 +270,12 @@ async function main(): Promise<void> {
   globe.calendar = calendar;
   globe.globe.setFaceSeed(worldParams.seed);
   globe.terrain.budgetMiB = viewParams.tileMemory;
-  // WP-2.11b's terrain changes, each switchable while the browser's gaps of 2026-11-29 are
-  // bisected: ?prepass=1 and ?singleSided=1 turn them on, ?lists=old builds the road and river
-  // lists of before (one level-6 list, one level-3 list).
+  // WP-2.11b's terrain changes, each switchable: the pre-pass is off until its gaps of
+  // 2026-11-29 are fixed (?prepass=1, ?prepassPush= scales its push), single-sided terrain is on
+  // (?singleSided=0), and ?lists=old builds the road and river lists of before.
   globe.terrain.prepass = query.get('prepass') === '1';
-  globe.terrain.singleSided = query.get('singleSided') === '1';
+  if (query.has('prepassPush')) globe.terrain.prepassPush.value = Number(query.get('prepassPush'));
+  globe.terrain.singleSided = query.get('singleSided') !== '0';
   if (query.get('lists') === 'old') {
     SEGMENT_LIST_LEVELS.fine = [6];
     SEGMENT_LIST_LEVELS.coarse = [3];
@@ -1555,14 +1556,24 @@ async function main(): Promise<void> {
       w.turn = intent.turn;
       w.run = intent.run;
       const rpp = radPerPixel();
-      // Right drag: mouselook, the heading follows; left drag orbits the camera alone.
+      // Right drag: mouselook, the heading follows (first swinging to where an orbit left the
+      // camera, as in the reference game); left drag orbits the camera alone.
       if (intent.look.dx || intent.look.dy) {
+        if (globe.chase.lookYaw !== 0) {
+          walker.turn(globe.chase.lookYaw);
+          globe.chase.lookYaw = 0;
+        }
         walker.turn(intent.look.dx * rpp);
         globe.chase.look(0, intent.look.dy, rpp);
       }
       if (intent.orbit.dx || intent.orbit.dy)
         globe.chase.look(intent.orbit.dx, intent.orbit.dy, rpp);
       if (intent.zoom) globe.chase.zoomBy(intent.zoom);
+      // An orbit left in place eases back behind the walker once it moves; the pitch stays.
+      if (!input.orbiting && (w.forward || w.right) && globe.chase.lookYaw !== 0) {
+        globe.chase.lookYaw *= Math.exp(-dt / 0.3);
+        if (Math.abs(globe.chase.lookYaw) < 1e-4) globe.chase.lookYaw = 0;
+      }
       for (let n = walkSteps.advance(dt); n > 0; n--) walker.step(walkSteps.dt);
       walker.pose(walkSteps.alpha, globe.chase.target);
       globe.chase.lookHeld = input.orbiting;

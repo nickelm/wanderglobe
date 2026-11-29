@@ -28,6 +28,7 @@ import {
   Vector3,
   Vector4,
 } from 'three/webgpu';
+import type { Node as TslNode } from 'three/webgpu';
 import {
   attribute,
   clamp,
@@ -185,6 +186,8 @@ export interface TerrainWorld {
 
 /** The pre-pass's push of the depth twin away from the camera, as a share of its distance. */
 export const PREPASS_PUSH = 1e-5;
+/** And as a share of the vertex's distance from its tile's origin: float32 rounding there. */
+export const PREPASS_ROUNDING = 1e-5;
 
 export class TerrainRenderer {
   readonly group = new Group();
@@ -251,8 +254,8 @@ export class TerrainRenderer {
    */
   prepass = false;
   /**
-   * The terrain drawn single-sided (WP-2.11b). Off until the same gaps are understood
-   * (`?singleSided=1`); applies on the next material build or at once through the setter.
+   * The terrain drawn single-sided (WP-2.11b): the default, since the gaps of 2026-11-29 came
+   * from the pre-pass alone (`?singleSided=0` turns it off).
    */
   get singleSided(): boolean {
     return this.oneSided;
@@ -268,7 +271,9 @@ export class TerrainRenderer {
     }
   }
 
-  private oneSided = false;
+  private oneSided = true;
+  /** Scales the pre-pass's push (`?prepassPush=`), for finding the least that works. */
+  readonly prepassPush = uniform(1);
   private readonly twins = new Map<Mesh, Mesh>();
   private twinsShown = new Set<Mesh>();
   /** Each forested tile mesh's shell, sharing its geometry and userData. */
@@ -432,9 +437,17 @@ export class TerrainRenderer {
     // away from the camera so the shaded pass passes the depth test on it and nowhere behind.
     const depth = new MeshBasicNodeMaterial({ side: this.oneSided ? FrontSide : DoubleSide });
     depth.colorWrite = false;
+    // The same vertex code as the shaded pass (its position node, varyings and all), so a GPU's
+    // compiler rounds both alike; then pushed away from the eye by a share of the distance and
+    // by enough to cover the rounding of coordinates as large as the tile (near the camera a
+    // vertex is meters from the eye but up to a kilometer from its tile's origin).
+    const shadedPosition = material.positionNode as unknown as TslNode<'vec3'>;
     depth.positionNode = Fn(() => {
-      const p = mix(parent, own, morph);
-      return p.add(modelWorldMatrix.mul(vec4(p, 1)).xyz.mul(PREPASS_PUSH));
+      const p = shadedPosition;
+      const rel = modelWorldMatrix.mul(vec4(p, 1)).xyz;
+      const d = max(length(rel), 1e-3);
+      const push = d.mul(PREPASS_PUSH).add(length(p).mul(PREPASS_ROUNDING)).mul(this.prepassPush);
+      return p.add(rel.div(d).mul(push));
     })();
     this.depthMaterial = depth;
     // Meshes carry no rotation or scale, so object space is world space.

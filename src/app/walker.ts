@@ -51,6 +51,9 @@ export const WALKER_RIG: ChaseRig = {
   stretch: 2,
   stretchPerAccel: 0,
   fov: 50 * DEG,
+  // Fixed behind the walker (no lag), and pulled in rather than lifted by the ground.
+  rigid: true,
+  pullIn: true,
 };
 
 export class Walker {

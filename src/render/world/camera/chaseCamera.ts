@@ -17,7 +17,9 @@
  *   target; released, they spring back (or stay, with `stickyLook`).
  * - **Ground.** On the ground the camera lowers and closes in. It never drops
  *   below the ground: the eye stays 1.5 m above it, and samples along the line
- *   from the target to the eye lift it over rising terrain.
+ *   from the target to the eye lift it over rising terrain; a rig with `pullIn`
+ *   (the walker's) pulls the eye in along that line instead, so it can look up from
+ *   just above the ground. A `rigid` rig has no rotation lag.
  * - **Zoom.** `zoom` scales the rig's distances, so the framing's angles hold; 1 is
  *   the rig.
  */
@@ -42,6 +44,13 @@ export interface ChaseRig {
   stretchPerAccel: number;
   /** Vertical field of view (rad). */
   fov: Radians;
+  /** No rotation lag: the camera stays fixed behind the target (a walker). */
+  rigid?: boolean;
+  /**
+   * Where the ground blocks the line from the target to the eye, pull the eye in along it
+   * (to as close as `MIN_PULL`) instead of lifting it, so the view can look up from below.
+   */
+  pullIn?: boolean;
 }
 
 /**
@@ -74,6 +83,9 @@ export interface ChaseTarget {
 }
 
 const MIN_CLEARANCE = 1.5;
+/** A pulled-in eye stays this far above the ground (m) and this close to the target at least. */
+const PULL_CLEARANCE = 0.25;
+export const MIN_PULL = 0.4;
 const MAX_LOOK_PITCH = 80 * DEG;
 
 /** The range of `zoom`, and the factor of one wheel step. */
@@ -205,12 +217,15 @@ export class ChaseCamera {
     return Math.atan2(f.x * ex + f.z * ez, f.x * nx + f.y * ny + f.z * nz);
   }
 
-  /** Free look by a mouse drag (pixels), `radPerPixel` = vertical FOV / viewport height. */
+  /**
+   * Free look by a mouse drag (pixels), `radPerPixel` = vertical FOV / viewport height. Moving
+   * the mouse up looks up (the eye goes down behind the target).
+   */
   look(dx: number, dy: number, radPerPixel: number): void {
     this.lookYaw += dx * radPerPixel;
     this.lookPitch = Math.max(
       -MAX_LOOK_PITCH,
-      Math.min(MAX_LOOK_PITCH, this.lookPitch - dy * radPerPixel),
+      Math.min(MAX_LOOK_PITCH, this.lookPitch + dy * radPerPixel),
     );
   }
 
@@ -280,18 +295,24 @@ export class ChaseCamera {
     aimUp.addScaled(aimFwd, -aimUp.dot(aimFwd)).normalize();
     // Rotation lag: critically damped springs on the camera's axes.
     const w = rig.rotation;
-    for (const [x, v, target] of [
-      [this.camFwd, this.fwdVel, aimFwd],
-      [this.camUp, this.upVel, aimUp],
-    ] as const) {
-      const acc = target
-        .clone()
-        .sub(x)
-        .scale(w * w)
-        .addScaled(v, -2 * w);
-      v.addScaled(acc, dt);
-      x.addScaled(v, dt).normalize();
-    }
+    if (rig.rigid) {
+      this.camFwd.copy(aimFwd);
+      this.camUp.copy(aimUp);
+      this.fwdVel.set(0, 0, 0);
+      this.upVel.set(0, 0, 0);
+    } else
+      for (const [x, v, target] of [
+        [this.camFwd, this.fwdVel, aimFwd],
+        [this.camUp, this.upVel, aimUp],
+      ] as const) {
+        const acc = target
+          .clone()
+          .sub(x)
+          .scale(w * w)
+          .addScaled(v, -2 * w);
+        v.addScaled(acc, dt);
+        x.addScaled(v, dt).normalize();
+      }
     // Lean the camera's up toward the local vertical; re-orthonormalize.
     const f = this.camFwd.clone().normalize();
     const u = this.camUp.clone().scale(2).addScaled(radial, 1);
@@ -331,7 +352,27 @@ export class ChaseCamera {
       .addScaled(back, this.dist)
       .addScaled(u, this.lift * cp);
     // Terrain: keep the eye and the line to it above the ground.
-    if (this.groundAt) {
+    if (this.groundAt && rig.pullIn) {
+      // March out from the target; the eye stops short of the first sample under the ground.
+      const out = eye.clone().sub(t.pos);
+      const len = out.length();
+      const steps = 16;
+      let keep = 1;
+      for (let i = 1; i <= steps; i++) {
+        const p = t.pos.clone().addScaled(out, i / steps);
+        const r = p.length();
+        const g = this.groundAt(p.clone().scale(1 / r));
+        if (g === null) continue;
+        if (r - this.radius - Math.max(0, g) < PULL_CLEARANCE) {
+          keep = (i - 1) / steps;
+          break;
+        }
+      }
+      if (keep < 1) eye.copy(t.pos).addScaled(out, Math.max(keep, MIN_PULL / Math.max(len, 1e-6)));
+      const r = eye.length();
+      const g = this.groundAt(eye.clone().scale(1 / r));
+      this.height = r - this.radius - Math.max(0, g ?? 0);
+    } else if (this.groundAt) {
       let raise = 0;
       for (let i = 1; i <= 4; i++) {
         const p = t.pos.clone().addScaled(eye.clone().sub(t.pos), i / 4);
