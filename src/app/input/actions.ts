@@ -2,7 +2,8 @@
  * The input layer's actions (P-019, D-090): every key and button the world view reads goes
  * through a named action, bound to physical keys (`KeyboardEvent.code`, the same place on
  * every layout) and mouse buttons. Contexts say which actions are live: on the ground, in the
- * air, swimming, in the free camera, or over a panel. Two bindings per action; the keybinding
+ * air, swimming, in the free camera, or over a panel. Two bindings per action (autorun has a
+ * third, for mice whose back button is Mouse 5); the keybinding
  * dialog (WP-2.25) will let the player change them.
  */
 
@@ -19,6 +20,8 @@ export type Action =
   | 'autorun'
   | 'freeCamera'
   | 'map'
+  | 'resetCamera'
+  | 'snapback'
   | 'fast'
   | 'teleport'
   | 'copyView'
@@ -44,10 +47,16 @@ export const DEFAULT_BINDINGS: Readonly<Record<Action, readonly Binding[]>> = {
   jump: [{ key: 'Space' }],
   descend: [{ key: 'KeyX' }],
   toggleRun: [{ key: 'ShiftLeft' }, { key: 'ShiftRight' }],
-  autorun: [{ key: 'NumLock' }, { button: 3 }],
+  // Both side buttons: a mouse's back button sends Mouse 4 or Mouse 5 depending on the mouse
+  // and its driver (Niklas's MX Anywhere 3S).
+  autorun: [{ key: 'NumLock' }, { button: 3 }, { button: 4 }],
   // F9 is P-019's; V is the shell's older key, kept until the keybinding dialog (WP-2.25).
   freeCamera: [{ key: 'F9' }, { key: 'KeyV' }],
   map: [{ key: 'KeyM' }],
+  // The chase camera (Niklas 2026-11-29): Backspace puts it back behind the character, F8
+  // switches its snapback after an orbit on and off.
+  resetCamera: [{ key: 'Backspace' }],
+  snapback: [{ key: 'F8' }],
   // The free camera (P-019): Shift held for ten times the speed, T brings the character to the
   // camera, P copies the view for a report, G toggles terrain collision.
   fast: [{ key: 'ShiftLeft' }, { key: 'ShiftRight' }],
@@ -70,6 +79,8 @@ const MOVEMENT: readonly Action[] = [
   'turnRight',
   'toggleRun',
   'autorun',
+  'resetCamera',
+  'snapback',
 ];
 
 /** The actions live in each context; the rest read as released there. */

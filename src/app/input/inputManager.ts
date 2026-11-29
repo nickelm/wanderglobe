@@ -111,10 +111,10 @@ export class InputManager {
   /** The context of the last sample: toggles only act where they are live. */
   private context: InputContext = 'ground';
   /**
-   * Mouselook without a held button (the free camera, P-019): a press takes the pointer lock and
-   * keeps it until Escape, and every motion while locked looks.
+   * Only the right button drags (the free camera, Niklas 2026-11-29): it takes the pointer
+   * while held and looks; the left button is left alone.
    */
-  private persistent = false;
+  rightButtonOnly = false;
   autorun = false;
   private readonly held = new Set<Action>();
   private readonly keys = new Map<string, Action[]>();
@@ -184,17 +184,6 @@ export class InputManager {
       this.press = null;
       if (this.t.document.pointerLockElement === this.t.element) this.t.document.exitPointerLock();
     }
-  }
-
-  get persistentLook(): boolean {
-    return this.persistent;
-  }
-
-  set persistentLook(on: boolean) {
-    if (on === this.persistent) return;
-    this.persistent = on;
-    if (!on && this.t.document.pointerLockElement === this.t.element)
-      this.t.document.exitPointerLock();
   }
 
   /** Whether the view holds the pointer lock now. */
@@ -313,6 +302,7 @@ export class InputManager {
       return;
     }
     if (e.button !== 0 && e.button !== 2) return;
+    if (this.rightButtonOnly && e.button !== 2) return;
     e.preventDefault();
     this.buttons.add(e.button);
     this.press = { button: e.button, x: e.clientX, y: e.clientY, moved: 0 };
@@ -329,11 +319,7 @@ export class InputManager {
     if (p && p.button === e.button && p.moved < CLICK_SLOP)
       this.clicks.push({ button: p.button, x: p.x, y: p.y });
     if (p && p.button === e.button) this.press = null;
-    if (
-      !this.persistent &&
-      this.buttons.size === 0 &&
-      this.t.document.pointerLockElement === this.t.element
-    )
+    if (this.buttons.size === 0 && this.t.document.pointerLockElement === this.t.element)
       this.t.document.exitPointerLock();
   }
 
@@ -341,12 +327,6 @@ export class InputManager {
     const dx = e.movementX;
     const dy = e.movementY;
     if (Math.abs(dx) > MAX_DELTA || Math.abs(dy) > MAX_DELTA) return;
-    // A persistent look: every motion while locked looks, button or not.
-    if (this.persistent && this.locked && this.buttons.size === 0) {
-      this.look.dx += dx;
-      this.look.dy += dy;
-      return;
-    }
     if (this.buttons.size === 0) return;
     if (this.press) {
       this.press.moved += Math.abs(dx) + Math.abs(dy);
@@ -383,7 +363,7 @@ export class InputManager {
   private lockChanged(): void {
     const locked = this.t.document.pointerLockElement === this.t.element;
     // Locked after every button was already released: give it back at once (a drag's lock).
-    if (locked && this.buttons.size === 0 && !this.persistent) this.t.document.exitPointerLock();
+    if (locked && this.buttons.size === 0) this.t.document.exitPointerLock();
     // The browser took the lock (Escape) while a button was held.
     if (!locked && this.buttons.size > 0) this.releaseAll();
   }

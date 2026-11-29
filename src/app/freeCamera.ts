@@ -6,7 +6,7 @@
  *   does not jump. **Leaving** glides back to the chase camera's place behind the character
  *   (a cut beyond GLIDE_RANGE), and the character has not moved.
  * - **Moving.** W A S D along the view, Space and X straight up and down, Q E turn; the mouse
- *   looks without a held button once a click has taken the pointer (Escape gives it back).
+ *   looks while the right button is held, which takes the pointer until it is released (D-097).
  * - **Speed.** The wheel scales it by SPEED_STEP a notch, from MIN_SPEED to MAX_SPEED; Shift
  *   held gives FAST times as much. It carries over to the next time the camera detaches.
  * - **Tools.** T brings the character to the ground under the camera; G toggles collision with

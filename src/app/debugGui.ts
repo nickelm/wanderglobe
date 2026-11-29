@@ -345,7 +345,10 @@ export class DebugGui {
     v.add(view, 'targetFps', 20, 60, 5)
       .name('Target FPS (auto scale)')
       .onChange(() => callbacks.viewChanged(view));
-    v.add(view, 'cameraFollow', ['always', 'moving', 'never']).name('Camera follows');
+    v.add(view, 'cameraFollow', ['always', 'moving', 'never'])
+      .name('Camera follows')
+      .listen()
+      .onChange(() => callbacks.viewChanged(view));
     const t = v.addFolder('Terrain tiles');
     const changed = () => callbacks.viewChanged(view);
     t.add(view, 'tiles').name('Tiled terrain').onChange(changed);

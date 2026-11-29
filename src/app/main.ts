@@ -162,6 +162,25 @@ interface PendingWalk {
   at?: SavedPlace;
 }
 
+/** The chase camera's snapback after an orbit, kept in the browser (F8 and the debug panel). */
+const FOLLOW_KEY = 'wanderglobe.cameraFollow';
+function storedFollow(): ViewGuiParams['cameraFollow'] {
+  try {
+    const v = window.localStorage.getItem(FOLLOW_KEY);
+    if (v === 'always' || v === 'moving' || v === 'never') return v;
+  } catch {
+    // No storage: the default.
+  }
+  return 'moving';
+}
+function storeFollow(v: ViewGuiParams['cameraFollow']): void {
+  try {
+    window.localStorage.setItem(FOLLOW_KEY, v);
+  } catch {
+    // No storage: the choice lasts for this page.
+  }
+}
+
 /** The map camera's altitude over a spot when the map opens. */
 const MAP_ALTITUDE = 350 * KM * PLANET_SCALE;
 
@@ -251,7 +270,7 @@ async function main(): Promise<void> {
     nightLights: 1,
     renderScale: 'auto',
     targetFps: 30,
-    cameraFollow: 'moving',
+    cameraFollow: storedFollow(),
   };
   const urlWeather = query.get('weather') as WeatherPreset | null;
   const weatherPreset: WeatherPreset =
@@ -336,6 +355,16 @@ async function main(): Promise<void> {
   freeLine.className = 'wg-panel wg-free-camera';
   freeLine.hidden = true;
   document.body.appendChild(freeLine);
+  /** A short line above the help for a moment (a toggle's new state). */
+  let noticeTimer = 0;
+  const notice = (text: string) => {
+    freeLine.textContent = text;
+    freeLine.hidden = false;
+    window.clearTimeout(noticeTimer);
+    noticeTimer = window.setTimeout(() => {
+      if (viewParams.mode !== 'fly') freeLine.hidden = true;
+    }, 2000);
+  };
   /** Whether T moved the character while the camera was free: the way back starts afresh. */
   let teleported = false;
   /** A camera from the URL (`cam=`, a copied view), taken once the walk has started. */
@@ -409,7 +438,7 @@ async function main(): Promise<void> {
         input.enabled = true;
         figure.group.visible = true;
         helpKeys.innerHTML =
-          '<kbd>W S</kbd> move · <kbd>A D</kbd> sidestep · <kbd>Q E</kbd> turn · <kbd>Space</kbd> jump · left drag orbits · right drag looks · <kbd>Shift</kbd> walk/run · <kbd>Num Lock</kbd> autorun · <kbd>F9</kbd> fly · <kbd>M</kbd> map · <kbd>Ctrl S</kbd> save';
+          '<kbd>W S</kbd> move · <kbd>A D</kbd> sidestep · <kbd>Q E</kbd> turn · <kbd>Space</kbd> jump · left drag orbits · right drag looks · <kbd>Shift</kbd> walk/run · <kbd>Num Lock</kbd> autorun · <kbd>Backspace</kbd> camera back · <kbd>F8</kbd> snapback · <kbd>F9</kbd> fly · <kbd>M</kbd> map · <kbd>Ctrl S</kbd> save';
       } else {
         // The free camera (WP-2.22): from the character's camera, which stays put, or over
         // the character when the walk has not drawn yet.
@@ -431,10 +460,10 @@ async function main(): Promise<void> {
         globe.inputTouchOnly = true;
         globe.inputEnabled = true;
         input.enabled = true;
-        input.persistentLook = true;
+        input.rightButtonOnly = true;
         freeLine.hidden = false;
         helpKeys.innerHTML =
-          '<kbd>W A S D</kbd> move · <kbd>Space X</kbd> up, down · <kbd>Q E</kbd> turn · click to look, <kbd>Esc</kbd> frees the mouse · wheel speed · <kbd>Shift</kbd> ×10 · <kbd>T</kbd> bring the character · <kbd>G</kbd> collision · <kbd>P</kbd> copy view · <kbd>1–9</kbd> bookmarks, <kbd>Shift</kbd> stores · <kbd>F9</kbd> back';
+          '<kbd>W A S D</kbd> move · <kbd>Space X</kbd> up, down · <kbd>Q E</kbd> turn · right drag looks · wheel speed · <kbd>Shift</kbd> ×10 · <kbd>T</kbd> bring the character · <kbd>G</kbd> collision · <kbd>P</kbd> copy view · <kbd>1–9</kbd> bookmarks, <kbd>Shift</kbd> stores · <kbd>F9</kbd> back';
       }
     }
     writeUrl();
@@ -443,7 +472,7 @@ async function main(): Promise<void> {
   /** The free camera hands the observer, the mouse and the scene's input back. */
   function leaveFree(): void {
     free.leave();
-    input.persistentLook = false;
+    input.rightButtonOnly = false;
     freeLine.hidden = true;
     const listening = globe.inputEnabled;
     globe.inputEnabled = false;
@@ -1264,6 +1293,7 @@ async function main(): Promise<void> {
       else gui.status.generation = 'no build timed yet';
     },
     viewChanged: (v) => {
+      storeFollow(v.cameraFollow);
       const tileMode = TILE_MODE_FOR[v.color];
       tilesBlocked = tileMode === undefined;
       const gridMode = (
@@ -1664,6 +1694,16 @@ async function main(): Promise<void> {
       if (intent.orbit.dx || intent.orbit.dy)
         globe.chase.look(intent.orbit.dx, intent.orbit.dy, rpp);
       if (intent.zoom) globe.chase.zoomBy(intent.zoom);
+      if (intent.pressed.has('resetCamera')) globe.chase.resetView();
+      if (intent.pressed.has('snapback')) {
+        viewParams.cameraFollow = viewParams.cameraFollow === 'never' ? 'moving' : 'never';
+        storeFollow(viewParams.cameraFollow);
+        notice(
+          viewParams.cameraFollow === 'never'
+            ? 'Camera snapback off'
+            : 'Camera snapback on: it swings back behind as you move',
+        );
+      }
       // An orbit left in place eases back behind the walker (the pitch stays): once it moves,
       // or a moment after the drag ends too, or never (the debug panel's camera follow).
       if (input.orbiting) orbitLeftAt = now;

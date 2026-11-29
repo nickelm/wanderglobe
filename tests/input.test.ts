@@ -108,24 +108,35 @@ describe('the input layer', () => {
     expect(i.run).toBe(true);
   });
 
-  it('keeps a persistent mouselook in the free camera until Escape or the mode ends', () => {
-    input.persistentLook = true;
+  it('drags with the right button alone in the free camera, and lets go with it', () => {
+    input.rightButtonOnly = true;
     mouse(el, 'mousedown', { button: 0 });
+    expect(doc.pointerLockElement).toBe(null);
+    mouse(win, 'mousemove', { movementX: 9, movementY: 9 });
     mouse(win, 'mouseup', { button: 0 });
-    // The lock outlives the button, and every motion looks.
+    let i = input.sample('freeCamera');
+    expect([i.orbit, i.look]).toEqual([
+      { dx: 0, dy: 0 },
+      { dx: 0, dy: 0 },
+    ]);
+    mouse(el, 'mousedown', { button: 2 });
     expect(doc.pointerLockElement).toBe(el);
     mouse(win, 'mousemove', { movementX: 7, movementY: -2 });
-    expect(input.sample('freeCamera').look).toEqual({ dx: 7, dy: -2 });
-    // The browser takes the lock on Escape.
-    doc.pointerLockElement = null;
-    doc.dispatchEvent(new Event('pointerlockchange'));
-    mouse(win, 'mousemove', { movementX: 5, movementY: 5 });
-    expect(input.sample('freeCamera').look).toEqual({ dx: 0, dy: 0 });
-    mouse(el, 'mousedown', { button: 0 });
-    mouse(win, 'mouseup', { button: 0 });
-    expect(doc.pointerLockElement).toBe(el);
-    input.persistentLook = false;
+    i = input.sample('freeCamera');
+    expect(i.look).toEqual({ dx: 7, dy: -2 });
+    mouse(win, 'mouseup', { button: 2 });
     expect(doc.pointerLockElement).toBe(null);
+  });
+
+  it('toggles autorun with either side button, and resets the camera on Backspace', () => {
+    mouse(el, 'mousedown', { button: 4 });
+    expect(input.sample('ground').autorun).toBe(true);
+    mouse(el, 'mousedown', { button: 3 });
+    expect(input.sample('ground').autorun).toBe(false);
+    key('keydown', 'Backspace');
+    key('keydown', 'F8');
+    const i = input.sample('ground');
+    expect([i.pressed.has('resetCamera'), i.pressed.has('snapback')]).toEqual([true, true]);
   });
 
   it('leaves keys pressed with Ctrl to the shell', () => {
