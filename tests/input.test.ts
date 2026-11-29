@@ -97,7 +97,35 @@ describe('the input layer', () => {
     key('keyup', 'F9');
     key('keydown', 'KeyW');
     expect(input.sample('ui').forward).toBe(0);
-    expect(input.sample('freeCamera').forward).toBe(0);
+    expect(input.sample('freeCamera').forward).toBe(1);
+    key('keyup', 'KeyW');
+    // Shift is the free camera's fast key there: it does not toggle the walker's run.
+    key('keydown', 'ShiftLeft');
+    let i = input.sample('freeCamera');
+    expect([i.fast, i.run]).toEqual([true, true]);
+    key('keyup', 'ShiftLeft');
+    i = input.sample('ground');
+    expect(i.run).toBe(true);
+  });
+
+  it('keeps a persistent mouselook in the free camera until Escape or the mode ends', () => {
+    input.persistentLook = true;
+    mouse(el, 'mousedown', { button: 0 });
+    mouse(win, 'mouseup', { button: 0 });
+    // The lock outlives the button, and every motion looks.
+    expect(doc.pointerLockElement).toBe(el);
+    mouse(win, 'mousemove', { movementX: 7, movementY: -2 });
+    expect(input.sample('freeCamera').look).toEqual({ dx: 7, dy: -2 });
+    // The browser takes the lock on Escape.
+    doc.pointerLockElement = null;
+    doc.dispatchEvent(new Event('pointerlockchange'));
+    mouse(win, 'mousemove', { movementX: 5, movementY: 5 });
+    expect(input.sample('freeCamera').look).toEqual({ dx: 0, dy: 0 });
+    mouse(el, 'mousedown', { button: 0 });
+    mouse(win, 'mouseup', { button: 0 });
+    expect(doc.pointerLockElement).toBe(el);
+    input.persistentLook = false;
+    expect(doc.pointerLockElement).toBe(null);
   });
 
   it('leaves keys pressed with Ctrl to the shell', () => {

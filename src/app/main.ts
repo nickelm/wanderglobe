@@ -138,6 +138,7 @@ import type {
 import { FrameTimeOverlay } from './frameTimeOverlay';
 import { FixedStep } from './input/fixedStep';
 import { InputManager } from './input/inputManager';
+import { FreeCamera, parseCam } from './freeCamera';
 import { StartScreen } from './startScreen';
 import type { SaveSummary } from './startScreen';
 import { Walker, WalkerFigure, WALKER_RIG } from './walker';
@@ -319,6 +320,39 @@ async function main(): Promise<void> {
     document,
   });
   input.enabled = false;
+  /** The free camera (WP-2.22) on the observer; bookmarks live in the browser, per world. */
+  const free = new FreeCamera(
+    globe.observer,
+    () => {
+      try {
+        return window.localStorage;
+      } catch {
+        return null;
+      }
+    },
+    () => worldParams.seed,
+  );
+  const freeLine = document.createElement('div');
+  freeLine.className = 'wg-panel wg-free-camera';
+  freeLine.hidden = true;
+  document.body.appendChild(freeLine);
+  /** Whether T moved the character while the camera was free: the way back starts afresh. */
+  let teleported = false;
+  /** A camera from the URL (`cam=`, a copied view), taken once the walk has started. */
+  let pendingCam = query.get('mode') === 'fly' ? parseCam(query.get('cam')) : null;
+  /** Leaves the free camera: glides back to the character's camera, or cuts if it is far. */
+  const returnToCharacter = () => {
+    const ch = globe.chase;
+    if (teleported) {
+      // The character moved: its camera starts behind it as on a new walk.
+      ch.resetView();
+      ch.reset();
+      walker.update(0, ch.target);
+      ch.update(0);
+      teleported = false;
+    }
+    if (!free.returnTo(() => ({ eye: ch.eye, forward: ch.forward, fov: ch.fov }))) setMode('walk');
+  };
   /** The walker steps at a fixed rate and is drawn between its steps. */
   const walkSteps = new FixedStep();
   /** When the last left-drag orbit ended (ms), for the camera's follow. */
@@ -333,10 +367,8 @@ async function main(): Promise<void> {
     viewParams.mode = mode;
     if (mode === 'map') {
       // The place left behind, for a save made from the map.
-      lastPlace =
-        was === 'fly'
-          ? { dir: globe.observer.spot.clone(), heading: globe.observer.heading }
-          : { dir: walker.spot.clone(), heading: walker.heading };
+      lastPlace = { dir: walker.spot.clone(), heading: walker.heading };
+      if (was === 'fly') leaveFree();
       // The world view's render targets are not kept while the map shows.
       globe.pipeline?.release();
       audio.cancelThunder();
@@ -363,32 +395,61 @@ async function main(): Promise<void> {
       start.visible = false;
       help.hidden = false;
       if (mode === 'walk') {
-        if (was === 'fly') {
-          // Down from the free camera: the walker drops onto the ground under it.
-          walker.setPlace(globe.observer.spot, globe.observer.heading);
-        }
+        // Back from the free camera the character has not moved, and its camera is where it
+        // was left (returnToCharacter starts it afresh after a T).
+        if (was === 'fly') leaveFree();
         globe.cameraMode = 'chase';
         globe.inputEnabled = false;
-        globe.chase.resetView();
-        globe.chase.reset();
-        walker.update(0, globe.chase.target);
+        if (was !== 'fly') {
+          globe.chase.resetView();
+          globe.chase.reset();
+          walker.update(0, globe.chase.target);
+        }
         walkSteps.reset();
         input.enabled = true;
         figure.group.visible = true;
         helpKeys.innerHTML =
           '<kbd>W S</kbd> move · <kbd>A D</kbd> sidestep · <kbd>Q E</kbd> turn · <kbd>Space</kbd> jump · left drag orbits · right drag looks · <kbd>Shift</kbd> walk/run · <kbd>Num Lock</kbd> autorun · <kbd>F9</kbd> fly · <kbd>M</kbd> map · <kbd>Ctrl S</kbd> save';
       } else {
-        input.enabled = false;
+        // The free camera (WP-2.22): from the character's camera, which stays put, or over
+        // the character when the walk has not drawn yet.
         figure.group.visible = true;
-        globe.observer.place(walker.spot, walker.heading, 0, 2);
+        // The character stops where it stands.
+        const w = walker.input;
+        w.forward = w.right = w.turn = 0;
+        w.jump = false;
+        if (was === 'walk') {
+          globe.chase.update(0);
+          free.enter({ eye: globe.chase.eye, forward: globe.chase.forward, fov: globe.chase.fov });
+        } else {
+          globe.observer.place(walker.spot, walker.heading, 0, 2);
+          free.enter(null);
+        }
+        teleported = false;
         globe.cameraMode = 'observer';
+        // Touch still looks and pinches through the scene; the mouse and keys are the input layer's.
+        globe.inputTouchOnly = true;
         globe.inputEnabled = true;
+        input.enabled = true;
+        input.persistentLook = true;
+        freeLine.hidden = false;
         helpKeys.innerHTML =
-          '<kbd>W A S D</kbd> move · <kbd>R F</kbd> climb and descend · <kbd>Q E</kbd> turn · drag to look · <kbd>Shift</kbd> faster · <kbd>V</kbd> walk · <kbd>M</kbd> map · <kbd>Ctrl S</kbd> save';
+          '<kbd>W A S D</kbd> move · <kbd>Space X</kbd> up, down · <kbd>Q E</kbd> turn · click to look, <kbd>Esc</kbd> frees the mouse · wheel speed · <kbd>Shift</kbd> ×10 · <kbd>T</kbd> bring the character · <kbd>G</kbd> collision · <kbd>P</kbd> copy view · <kbd>1–9</kbd> bookmarks, <kbd>Shift</kbd> stores · <kbd>F9</kbd> back';
       }
     }
     writeUrl();
   };
+
+  /** The free camera hands the observer, the mouse and the scene's input back. */
+  function leaveFree(): void {
+    free.leave();
+    input.persistentLook = false;
+    freeLine.hidden = true;
+    const listening = globe.inputEnabled;
+    globe.inputEnabled = false;
+    globe.inputTouchOnly = false;
+    globe.inputEnabled = listening;
+  }
 
   const writeUrl = () => {
     const url = new URL(location.href);
@@ -448,9 +509,8 @@ async function main(): Promise<void> {
   /** Where the character stands now: the walker, the free camera's ground, or the walk left. */
   const currentPlace = (): { dir: Vec3d; heading: number } | null => {
     if (!walked || !shown) return null;
-    if (viewParams.mode === 'walk') return { dir: walker.spot.clone(), heading: walker.heading };
-    if (viewParams.mode === 'fly')
-      return { dir: globe.observer.spot.clone(), heading: globe.observer.heading };
+    // The free camera leaves the character where it stands.
+    if (viewParams.mode !== 'map') return { dir: walker.spot.clone(), heading: walker.heading };
     return lastPlace;
   };
   const defaultSaveName = (dir: Readonly<Vec3d>) =>
@@ -1022,6 +1082,13 @@ async function main(): Promise<void> {
         const p = pendingWalk;
         pendingWalk = null;
         enterWalk(p.dir, p.at);
+        // A copied view (`cam=`): the free camera there.
+        const cam = pendingCam;
+        pendingCam = null;
+        if (cam) {
+          setMode('fly');
+          globe.observer.setPose(cam);
+        }
       }
     };
     map.setGraph(null);
@@ -1470,6 +1537,9 @@ async function main(): Promise<void> {
               weatherFeed.finish(gameTime);
               walker.setPlace(dir, heading);
               setMode('fly');
+              // The benchmark drives the observer itself, at the observer's own pace and floor.
+              leaveFree();
+              input.enabled = false;
               figure.group.visible = false;
               globe.inputEnabled = false;
               globe.resetAtmosphere();
@@ -1549,9 +1619,30 @@ async function main(): Promise<void> {
     const intent = input.sample(
       viewParams.mode === 'walk' ? 'ground' : viewParams.mode === 'fly' ? 'freeCamera' : 'ui',
     );
-    if (intent.pressed.has('freeCamera') && globe.terrainReady)
-      setMode(viewParams.mode === 'walk' ? 'fly' : 'walk');
-    else if (intent.pressed.has('map')) setMode('map');
+    if (intent.pressed.has('freeCamera') && globe.terrainReady) {
+      if (viewParams.mode === 'walk') setMode('fly');
+      else if (viewParams.mode === 'fly' && !free.returning) returnToCharacter();
+    } else if (intent.pressed.has('map')) setMode('map');
+    if (viewParams.mode === 'fly' && !bench) {
+      if (free.returning) {
+        if (free.updateGlide(dt)) setMode('walk');
+      } else {
+        const ev = free.apply(intent, radPerPixel(), dt);
+        if (ev.teleport) {
+          walker.setPlace(globe.observer.spot, globe.observer.heading);
+          walker.update(0, globe.chase.target);
+          teleported = true;
+        }
+        if (ev.copy) {
+          const url = `${location.origin}${location.pathname}?${ev.copy}&gres=${worldParams.globalResolution}`;
+          console.info('View:', url);
+          navigator.clipboard
+            ?.writeText(url)
+            .catch((err: unknown) => console.warn('Could not copy the view', err));
+        }
+      }
+      freeLine.textContent = free.status();
+    }
     if (viewParams.mode === 'walk') {
       const w = walker.input;
       w.forward = intent.forward;

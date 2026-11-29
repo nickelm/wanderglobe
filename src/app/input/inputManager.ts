@@ -35,8 +35,10 @@ export interface Intent {
   sidestep: number;
   /** −1..1: clockwise positive (E and Right turn right). */
   turn: number;
-  /** Space held (jump; ascend in the air and in water). */
+  /** Space held (jump; ascend in the air, in water and in the free camera). */
   ascend: boolean;
+  /** Shift held: the free camera's ten times the speed. */
+  fast: boolean;
   /** X held (descend in the air and in water). */
   descend: boolean;
   /** Running rather than walking. */
@@ -106,6 +108,13 @@ export class InputManager {
    * have the view. Keys are tracked either way, so none is stuck when it turns on.
    */
   private on = true;
+  /** The context of the last sample: toggles only act where they are live. */
+  private context: InputContext = 'ground';
+  /**
+   * Mouselook without a held button (the free camera, P-019): a press takes the pointer lock and
+   * keeps it until Escape, and every motion while locked looks.
+   */
+  private persistent = false;
   autorun = false;
   private readonly held = new Set<Action>();
   private readonly keys = new Map<string, Action[]>();
@@ -177,6 +186,22 @@ export class InputManager {
     }
   }
 
+  get persistentLook(): boolean {
+    return this.persistent;
+  }
+
+  set persistentLook(on: boolean) {
+    if (on === this.persistent) return;
+    this.persistent = on;
+    if (!on && this.t.document.pointerLockElement === this.t.element)
+      this.t.document.exitPointerLock();
+  }
+
+  /** Whether the view holds the pointer lock now. */
+  get locked(): boolean {
+    return this.t.document.pointerLockElement === this.t.element;
+  }
+
   /** Whether a mouse button is held over the view now. */
   get dragging(): boolean {
     return this.buttons.size > 0;
@@ -189,6 +214,7 @@ export class InputManager {
 
   /** The intent since the last sample, for `context`; clears the motion, clicks and edges. */
   sample(context: InputContext): Intent {
+    this.context = context;
     const live = new Set(CONTEXT_ACTIONS[context]);
     const h = (a: Action) => live.has(a) && this.held.has(a);
     const bothButtons = this.buttons.has(0) && this.buttons.has(2);
@@ -207,6 +233,7 @@ export class InputManager {
       sidestep: (h('sidestepRight') ? 1 : 0) - (h('sidestepLeft') ? 1 : 0),
       turn: (h('turnRight') ? 1 : 0) - (h('turnLeft') ? 1 : 0),
       ascend: h('jump'),
+      fast: h('fast'),
       descend: h('descend'),
       run: this.run,
       autorun: this.autorun,
@@ -253,6 +280,8 @@ export class InputManager {
 
   private edge(a: Action): void {
     this.pressedSince.add(a);
+    // Toggles only where they are live (Shift is also the free camera's fast key).
+    if (!CONTEXT_ACTIONS[this.context].includes(a)) return;
     if (a === 'toggleRun') this.run = !this.run;
     if (a === 'autorun') this.autorun = !this.autorun;
     if (a === 'moveForward' || a === 'moveBack') this.autorun = false;
@@ -300,15 +329,25 @@ export class InputManager {
     if (p && p.button === e.button && p.moved < CLICK_SLOP)
       this.clicks.push({ button: p.button, x: p.x, y: p.y });
     if (p && p.button === e.button) this.press = null;
-    if (this.buttons.size === 0 && this.t.document.pointerLockElement === this.t.element)
+    if (
+      !this.persistent &&
+      this.buttons.size === 0 &&
+      this.t.document.pointerLockElement === this.t.element
+    )
       this.t.document.exitPointerLock();
   }
 
   private mouseMove(e: MouseLike): void {
-    if (this.buttons.size === 0) return;
     const dx = e.movementX;
     const dy = e.movementY;
     if (Math.abs(dx) > MAX_DELTA || Math.abs(dy) > MAX_DELTA) return;
+    // A persistent look: every motion while locked looks, button or not.
+    if (this.persistent && this.locked && this.buttons.size === 0) {
+      this.look.dx += dx;
+      this.look.dy += dy;
+      return;
+    }
+    if (this.buttons.size === 0) return;
     if (this.press) {
       this.press.moved += Math.abs(dx) + Math.abs(dy);
       if (this.press.moved < CLICK_SLOP) return;
@@ -343,8 +382,8 @@ export class InputManager {
 
   private lockChanged(): void {
     const locked = this.t.document.pointerLockElement === this.t.element;
-    // Locked after every button was already released: give it back at once.
-    if (locked && this.buttons.size === 0) this.t.document.exitPointerLock();
+    // Locked after every button was already released: give it back at once (a drag's lock).
+    if (locked && this.buttons.size === 0 && !this.persistent) this.t.document.exitPointerLock();
     // The browser took the lock (Escape) while a button was held.
     if (!locked && this.buttons.size > 0) this.releaseAll();
   }

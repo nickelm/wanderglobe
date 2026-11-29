@@ -436,3 +436,7 @@ Niklas signed off WP-1.10 and phase 1, Foundation, on 2026-11-28. At its close `
 ### D-095 · 2026-11-29 · holds · "Strafe" is allowed
 
 Niklas (2026-11-29): the word may stand in code and documents; it left the scrub test's list (`tests/scrub.test.ts`). The input layer keeps "sidestep", D-090's and P-019's word for A and D.
+
+### D-096 · 2026-11-29 · open · The free camera's flag, keys and wheel
+
+**Question.** P-019 says the free camera "ships in debug builds or behind a flag", names F9, T, Space, X and the number keys, and leaves the clipboard key and the collision toggle unnamed. **Today** (WP-2.22) F9 works in every build, the deployed site included, since the shell has no player-facing game yet and the free camera is how the world is explored; P copies the view, G toggles collision, Shift with a number stores a bookmark; V still switches too (D-090's older key, until the keybinding dialog). The wheel now sets the speed, so the mouse no longer zooms the field of view (a touch pinch still does; a bookmark and a copied view keep the field of view). **Recommendation.** Keep the free camera in every build until the first player-facing build (phase 4), then put it behind `?dev`; keep P and G, which collide with nothing in the ground context; drop V with WP-2.25; give the field of view a modifier on the wheel (Alt) only if screenshots need it.

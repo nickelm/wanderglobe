@@ -24,6 +24,10 @@
  * - **Ground:** the scene gives `groundAt`, the displayed surface; until the
  *   ground under the eye is known it counts as sea level, and a station's eye
  *   height is applied once it is.
+ * - **The free camera** (P-019, WP-2.22) sets `manualSpeed` (the wheel scales it), a
+ *   `boostFactor` of ten, a `clearance` under the chase camera's eye, and may switch
+ *   `collide` off to pass under the ground; `placeAt` starts it from another camera's eye
+ *   without a jump, and `pose`/`setPose` store and recall a view (bookmarks).
  * - **Clip planes:** a near plane of a tenth of the eye height (at most 1 m,
  *   at least 0.1 m), and the far plane at the horizon plus the tallest
  *   terrain beyond it. This range needs the reversed depth buffer (main.ts).
@@ -46,6 +50,20 @@ export const OBSERVER_MAX_FOV = 70 * DEG;
 export const OBSERVER_MIN_FOV = 5 * DEG;
 export const OBSERVER_DEFAULT_FOV = 45 * DEG;
 const MAX_PITCH = 85 * DEG;
+/** How far under sea level the eye may go with collision off (m). */
+const UNDERGROUND_FLOOR = -20 * KM;
+
+/** A view the free camera can store and recall: where the eye is and where it looks. */
+export interface ObserverPose {
+  /** Latitude and longitude of the spot under the eye (rad). */
+  lat: Radians;
+  lon: Radians;
+  /** Eye altitude above the sphere (displayed m). */
+  altitude: Meters;
+  heading: Radians;
+  pitch: Radians;
+  fov: Radians;
+}
 
 export class ObserverCamera implements CameraControls {
   readonly input: OrbitInput = { forward: 0, right: 0, turn: 0, climb: 0 };
@@ -75,6 +93,14 @@ export class ObserverCamera implements CameraControls {
   groundAt: ((d: Readonly<Vec3d>) => number | null) | null = null;
   /** Highest displayed terrain (m), for the far plane. */
   terrainMaxHeight: Meters = 0;
+  /** Flying speed (m/s) set by hand, or null for the height-dependent pace. */
+  manualSpeed: number | null = null;
+  /** The speed's factor with Shift (or the ×5 toggle). */
+  boostFactor = BOOST;
+  /** Nearest the eye comes to the ground (m). */
+  clearance: Meters = OBSERVER_MIN_HEIGHT;
+  /** Whether the ground stops the eye; off, it flies through and under it. */
+  collide = true;
 
   /** Outputs, updated by `update()`. Planet-centered world frame, float64. */
   readonly eye = new Vec3d();
@@ -107,6 +133,54 @@ export class ObserverCamera implements CameraControls {
     this.pendingHeight = clamp(height, OBSERVER_MIN_HEIGHT, OBSERVER_MAX_HEIGHT);
     this.alt = this.pendingHeight;
     this.update(0);
+  }
+
+  /**
+   * Takes over from another camera: its eye (planet-centered, m), view direction and field
+   * of view, exactly, so the switch does not jump.
+   */
+  placeAt(eye: Readonly<Vec3d>, forward: Readonly<Vec3d>, fov: Radians): void {
+    const r = eye.length();
+    this.spot.copy(eye).scale(1 / r);
+    const { east, north } = localFrame(this.spot);
+    const up = forward.dot(this.spot);
+    this.pitch = clamp(Math.asin(clamp(up, -1, 1)), -MAX_PITCH, MAX_PITCH);
+    this.heading = wrapAngle(Math.atan2(forward.dot(east), forward.dot(north)));
+    this.fov = clamp(fov, OBSERVER_MIN_FOV, OBSERVER_MAX_FOV);
+    this.pendingHeight = null;
+    this.groundHeight = null;
+    this.alt = r - this.radius;
+    this.update(0);
+  }
+
+  /** The view now, to store. */
+  get pose(): ObserverPose {
+    return {
+      lat: this.lat,
+      lon: this.lon,
+      altitude: this.alt,
+      heading: this.heading,
+      pitch: this.pitch,
+      fov: this.fov,
+    };
+  }
+
+  /** Recalls a stored view. */
+  setPose(p: ObserverPose): void {
+    const cl = Math.cos(p.lat);
+    this.spot.set(cl * Math.sin(p.lon), Math.sin(p.lat), cl * Math.cos(p.lon));
+    this.heading = wrapAngle(p.heading);
+    this.pitch = clamp(p.pitch, -MAX_PITCH, MAX_PITCH);
+    this.fov = clamp(p.fov, OBSERVER_MIN_FOV, OBSERVER_MAX_FOV);
+    this.pendingHeight = null;
+    this.groundHeight = null;
+    this.alt = p.altitude;
+    this.update(0);
+  }
+
+  /** The flying speed now (m/s), before the boost. */
+  get speed(): number {
+    return this.manualSpeed ?? Math.max(80, 2 * this.height);
   }
 
   /** Latitude and longitude of the spot, and the eye's altitude above the sphere (status and clock). */
@@ -197,8 +271,8 @@ export class ObserverCamera implements CameraControls {
     const st = this.stick;
     if (dt > 0) {
       // A brisk pace near the ground, faster from higher up; Shift (or ×5) for more.
-      const boost = inp.boost || st.boost ? BOOST : 1;
-      const speed = Math.max(80, 2 * this.height) * boost;
+      const boost = inp.boost || st.boost ? this.boostFactor : 1;
+      const speed = this.speed * boost;
       const forward = clamp(inp.forward + st.forward, -1, 1) * speed * dt;
       const right = clamp(inp.right + st.right, -1, 1) * speed * dt;
       const climb = clamp(inp.climb + st.climb, -1, 1) * speed * dt;
@@ -218,7 +292,7 @@ export class ObserverCamera implements CameraControls {
     }
     this.alt = clamp(
       this.alt,
-      this.ground + OBSERVER_MIN_HEIGHT,
+      this.collide ? this.ground + this.clearance : UNDERGROUND_FLOOR,
       this.ground + OBSERVER_MAX_HEIGHT,
     );
     const { east, north } = localFrame(this.spot);
@@ -242,7 +316,7 @@ export class ObserverCamera implements CameraControls {
       .addScaled(this.north, -sp * ch)
       .addScaled(this.spot, cp);
 
-    this.near = clamp(0.1 * this.height, 0.1, 1);
+    this.near = clamp(0.1 * this.height, 0.05, 1);
     const top = Math.max(0, this.terrainMaxHeight);
     const R = this.radius;
     const h = this.altitude;

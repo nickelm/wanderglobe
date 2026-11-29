@@ -302,6 +302,12 @@ export class WorldScene {
     return this.detachInput !== null;
   }
 
+  /**
+   * Whether the scene's own input takes touch only (the free camera, WP-2.22: the app's
+   * input layer has the mouse, the wheel and the keys). Read when input is enabled.
+   */
+  inputTouchOnly = false;
+
   set inputEnabled(on: boolean) {
     if (on === this.inputEnabled) return;
     if (on && this.mode === 'chase') {
@@ -312,6 +318,7 @@ export class WorldScene {
         this.renderer.domElement,
         this.mode === 'observer' ? this.observer : this.orbit,
         () => (this.camera.fov * Math.PI) / 180 / this.viewportHeight,
+        this.inputTouchOnly,
       );
     } else {
       this.detachInput!();

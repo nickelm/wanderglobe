@@ -305,6 +305,8 @@ export function attachOrbitInput(
   element: HTMLElement,
   camera: CameraControls,
   radPerPixel: () => number,
+  /** Touch only: the mouse, the wheel and the keys belong to the app's input layer. */
+  touchOnly = false,
 ): () => void {
   let mode: 'rotate' | 'tilt' | null = null;
   let lastX = 0;
@@ -318,6 +320,7 @@ export function attachOrbitInput(
       element.setPointerCapture(e.pointerId);
       return;
     }
+    if (touchOnly) return;
     mode = e.button === 2 || e.shiftKey ? 'tilt' : e.button === 0 ? 'rotate' : null;
     if (!mode) return;
     lastX = e.clientX;
@@ -370,6 +373,7 @@ export function attachOrbitInput(
     if (element.hasPointerCapture(e.pointerId)) element.releasePointerCapture(e.pointerId);
   };
   const onWheel = (e: WheelEvent) => {
+    if (touchOnly) return;
     e.preventDefault();
     const pixels = e.deltaMode === WheelEvent.DOM_DELTA_LINE ? e.deltaY * 16 : e.deltaY;
     camera.zoom(pixels * 0.0015);
@@ -391,7 +395,7 @@ export function attachOrbitInput(
     return !!t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.isContentEditable);
   };
   const onKeyDown = (e: KeyboardEvent) => {
-    if (typing(e) || !(e.code in KEYS)) return;
+    if (touchOnly || typing(e) || !(e.code in KEYS)) return;
     held.add(e.code);
     applyKeys();
   };
