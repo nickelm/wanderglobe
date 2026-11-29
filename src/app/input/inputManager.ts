@@ -1,0 +1,351 @@
+/**
+ * The input layer (P-019, WP-2.20): keys and the mouse become an intent the world view samples
+ * once a frame, through the named actions of actions.ts.
+ *
+ * - **Keys** are held by physical code. A key typed into a field, or pressed with Ctrl, Alt or
+ *   the platform key, triggers nothing (those are the shell's shortcuts).
+ * - **Toggles.** Shift toggles run and walk (run by default, D-090); autorun toggles, and
+ *   moving forward or back cancels it.
+ * - **The mouse.** A left or right press over the view takes the pointer lock and holds it while
+ *   a button is down, so a drag never reaches the screen's edge; the lock goes when no button
+ *   remains. Left drag orbits the camera, right drag is mouselook, both buttons move forward.
+ *   A press that moves less than CLICK_SLOP pixels before its release is a click, kept with
+ *   where it began. Raw movement (`unadjustedMovement`) where the browser offers it; motion
+ *   spikes over MAX_DELTA pixels in one event, which some browsers send right after locking,
+ *   are dropped. The context menu and Mouse 4 and 5's back and forward stay off the view.
+ * - **Release.** The window losing focus, the page hiding or the lock lost (Escape) releases
+ *   every held key and button: no key stays stuck down.
+ *
+ * DOM-free in its logic: the targets come in through small interfaces, so tests drive it with
+ * plain events.
+ */
+import { actionsFor, CONTEXT_ACTIONS, DEFAULT_BINDINGS } from './actions';
+import type { Action, Binding, InputContext } from './actions';
+
+/** A press that moves less than this (px, summed) before its release is a click. */
+export const CLICK_SLOP = 4;
+/** Motion over this (px) in one event is a spike and is dropped. */
+export const MAX_DELTA = 300;
+
+/** What the controller and the cameras read, once a frame. */
+export interface Intent {
+  /** −1..1: forward positive (keys, autorun, both buttons). */
+  forward: number;
+  /** −1..1: right positive. */
+  sidestep: number;
+  /** −1..1: clockwise positive (E and Right turn right). */
+  turn: number;
+  /** Space held (jump; ascend in the air and in water). */
+  ascend: boolean;
+  /** X held (descend in the air and in water). */
+  descend: boolean;
+  /** Running rather than walking. */
+  run: boolean;
+  autorun: boolean;
+  /** Left-drag motion since the last sample (px). */
+  orbit: { dx: number; dy: number };
+  /** Right-drag motion since the last sample (px). */
+  look: { dx: number; dy: number };
+  /** Wheel steps since the last sample: positive zooms out. */
+  zoom: number;
+  /** Clicks since the last sample, at the press's position (client px). */
+  clicks: { button: number; x: number; y: number }[];
+  /** Actions pressed since the last sample (edges), live in the sampled context. */
+  pressed: Set<Action>;
+}
+
+/** The events the manager reads; `KeyboardEvent` and `MouseEvent` satisfy them. */
+export interface KeyLike {
+  code: string;
+  repeat?: boolean;
+  ctrlKey?: boolean;
+  altKey?: boolean;
+  metaKey?: boolean;
+  target?: unknown;
+  preventDefault(): void;
+}
+export interface MouseLike {
+  button: number;
+  clientX: number;
+  clientY: number;
+  movementX: number;
+  movementY: number;
+  preventDefault(): void;
+}
+export interface WheelLike {
+  deltaY: number;
+  preventDefault(): void;
+}
+
+/** Where the manager listens: the window (keys, focus, releases) and the view's element. */
+export interface InputTargets {
+  window: EventTarget;
+  element: EventTarget & {
+    requestPointerLock(options?: { unadjustedMovement?: boolean }): Promise<void> | void;
+  };
+  document: EventTarget & {
+    readonly pointerLockElement: unknown;
+    readonly visibilityState?: string;
+    exitPointerLock(): void;
+  };
+}
+
+const typing = (target: unknown): boolean => {
+  const t = target as { tagName?: string; isContentEditable?: boolean } | null | undefined;
+  return !!t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.isContentEditable === true);
+};
+
+export class InputManager {
+  /** Bindings in force (the keybinding dialog replaces them, WP-2.25). */
+  bindings: Readonly<Record<Action, readonly Binding[]>> = DEFAULT_BINDINGS;
+  /** Run is the default state after loading (D-090). */
+  run = true;
+  /**
+   * Whether the mouse and the keys' default actions are the input layer's: off while the map
+   * or the free camera, which handle their own drags (WP-2.22 moves the free camera here),
+   * have the view. Keys are tracked either way, so none is stuck when it turns on.
+   */
+  private on = true;
+  autorun = false;
+  private readonly held = new Set<Action>();
+  private readonly keys = new Map<string, Action[]>();
+  private readonly buttons = new Set<number>();
+  private readonly pressedSince = new Set<Action>();
+  private press: { button: number; x: number; y: number; moved: number } | null = null;
+  private orbit = { dx: 0, dy: 0 };
+  private look = { dx: 0, dy: 0 };
+  private zoom = 0;
+  private clicks: Intent['clicks'] = [];
+  private readonly off: (() => void)[] = [];
+
+  constructor(private readonly t: InputTargets) {
+    const on = <E>(target: EventTarget, type: string, fn: (e: E) => void, passive = true) => {
+      const h = fn as unknown as EventListener;
+      target.addEventListener(type, h, { passive });
+      this.off.push(() => target.removeEventListener(type, h));
+    };
+    on<KeyLike>(t.window, 'keydown', (e) => this.keyDown(e));
+    on<KeyLike>(t.window, 'keyup', (e) => this.keyUp(e));
+    on(t.window, 'blur', () => this.releaseAll());
+    on(t.document, 'visibilitychange', () => {
+      if (t.document.visibilityState === 'hidden') this.releaseAll();
+    });
+    on(t.document, 'pointerlockchange', () => this.lockChanged());
+    on<MouseLike>(t.element, 'mousedown', (e) => this.mouseDown(e), false);
+    on<MouseLike>(t.window, 'mouseup', (e) => this.mouseUp(e), false);
+    on<MouseLike>(t.window, 'mousemove', (e) => this.mouseMove(e));
+    on<WheelLike>(
+      t.element,
+      'wheel',
+      (e) => {
+        if (!this.on) return;
+        e.preventDefault();
+        this.zoom += Math.sign(e.deltaY);
+      },
+      false,
+    );
+    on<MouseLike>(
+      t.element,
+      'contextmenu',
+      (e) => {
+        if (this.on) e.preventDefault();
+      },
+      false,
+    );
+    // Mouse 4 and 5 navigate back and forward on release unless stopped.
+    on<MouseLike>(
+      t.window,
+      'auxclick',
+      (e) => {
+        if (this.on && (e.button === 3 || e.button === 4)) e.preventDefault();
+      },
+      false,
+    );
+  }
+
+  get enabled(): boolean {
+    return this.on;
+  }
+
+  set enabled(on: boolean) {
+    if (on === this.on) return;
+    this.on = on;
+    if (!on) {
+      this.buttons.clear();
+      this.press = null;
+      if (this.t.document.pointerLockElement === this.t.element) this.t.document.exitPointerLock();
+    }
+  }
+
+  /** Whether a mouse button is held over the view now. */
+  get dragging(): boolean {
+    return this.buttons.size > 0;
+  }
+
+  /** Whether a left drag alone is under way (the camera orbits). */
+  get orbiting(): boolean {
+    return this.buttons.has(0) && !this.buttons.has(2);
+  }
+
+  /** The intent since the last sample, for `context`; clears the motion, clicks and edges. */
+  sample(context: InputContext): Intent {
+    const live = new Set(CONTEXT_ACTIONS[context]);
+    const h = (a: Action) => live.has(a) && this.held.has(a);
+    const bothButtons = this.buttons.has(0) && this.buttons.has(2);
+    const pressed = new Set([...this.pressedSince].filter((a) => live.has(a)));
+    const moving = live.has('moveForward');
+    const intent: Intent = {
+      forward: moving
+        ? Math.max(
+            -1,
+            Math.min(
+              1,
+              (h('moveForward') || this.autorun || bothButtons ? 1 : 0) - (h('moveBack') ? 1 : 0),
+            ),
+          )
+        : 0,
+      sidestep: (h('sidestepRight') ? 1 : 0) - (h('sidestepLeft') ? 1 : 0),
+      turn: (h('turnRight') ? 1 : 0) - (h('turnLeft') ? 1 : 0),
+      ascend: h('jump'),
+      descend: h('descend'),
+      run: this.run,
+      autorun: this.autorun,
+      orbit: this.orbit,
+      look: this.look,
+      zoom: this.zoom,
+      clicks: this.clicks,
+      pressed,
+    };
+    this.orbit = { dx: 0, dy: 0 };
+    this.look = { dx: 0, dy: 0 };
+    this.zoom = 0;
+    this.clicks = [];
+    this.pressedSince.clear();
+    return intent;
+  }
+
+  /** Lets go of every key and button, and of the pointer lock. */
+  releaseAll(): void {
+    this.held.clear();
+    this.keys.clear();
+    this.buttons.clear();
+    this.press = null;
+    if (this.t.document.pointerLockElement === this.t.element) this.t.document.exitPointerLock();
+  }
+
+  dispose(): void {
+    this.releaseAll();
+    for (const f of this.off) f();
+    this.off.length = 0;
+  }
+
+  private trigger(actions: Action[], down: boolean): void {
+    for (const a of actions) {
+      if (!down) {
+        // Released only when no other key or button bound to it is still held.
+        if (![...this.keys.values()].some((l) => l.includes(a))) this.held.delete(a);
+        continue;
+      }
+      if (!this.held.has(a)) this.edge(a);
+      this.held.add(a);
+    }
+  }
+
+  private edge(a: Action): void {
+    this.pressedSince.add(a);
+    if (a === 'toggleRun') this.run = !this.run;
+    if (a === 'autorun') this.autorun = !this.autorun;
+    if (a === 'moveForward' || a === 'moveBack') this.autorun = false;
+  }
+
+  private keyDown(e: KeyLike): void {
+    if (typing(e.target) || e.ctrlKey || e.altKey || e.metaKey) return;
+    const actions = actionsFor(this.bindings, { key: e.code });
+    if (actions.length === 0) return;
+    if (this.on && (e.code === 'Space' || e.code.startsWith('Arrow'))) e.preventDefault();
+    if (e.repeat || this.keys.has(e.code)) return;
+    this.keys.set(e.code, actions);
+    this.trigger(actions, true);
+  }
+
+  private keyUp(e: KeyLike): void {
+    const actions = this.keys.get(e.code);
+    if (!actions) return;
+    this.keys.delete(e.code);
+    this.trigger(actions, false);
+  }
+
+  private mouseDown(e: MouseLike): void {
+    if (!this.on) return;
+    if (e.button === 3 || e.button === 4) {
+      e.preventDefault();
+      const actions = actionsFor(this.bindings, { button: e.button });
+      for (const a of actions) this.edge(a);
+      return;
+    }
+    if (e.button !== 0 && e.button !== 2) return;
+    e.preventDefault();
+    this.buttons.add(e.button);
+    this.press = { button: e.button, x: e.clientX, y: e.clientY, moved: 0 };
+    if (this.t.document.pointerLockElement !== this.t.element) this.lock();
+  }
+
+  private mouseUp(e: MouseLike): void {
+    if (this.on && (e.button === 3 || e.button === 4)) {
+      e.preventDefault();
+      return;
+    }
+    if (!this.buttons.delete(e.button)) return;
+    const p = this.press;
+    if (p && p.button === e.button && p.moved < CLICK_SLOP)
+      this.clicks.push({ button: p.button, x: p.x, y: p.y });
+    if (p && p.button === e.button) this.press = null;
+    if (this.buttons.size === 0 && this.t.document.pointerLockElement === this.t.element)
+      this.t.document.exitPointerLock();
+  }
+
+  private mouseMove(e: MouseLike): void {
+    if (this.buttons.size === 0) return;
+    const dx = e.movementX;
+    const dy = e.movementY;
+    if (Math.abs(dx) > MAX_DELTA || Math.abs(dy) > MAX_DELTA) return;
+    if (this.press) {
+      this.press.moved += Math.abs(dx) + Math.abs(dy);
+      if (this.press.moved < CLICK_SLOP) return;
+    }
+    if (this.buttons.has(2)) {
+      this.look.dx += dx;
+      this.look.dy += dy;
+    } else if (this.buttons.has(0)) {
+      this.orbit.dx += dx;
+      this.orbit.dy += dy;
+    }
+  }
+
+  private lock(): void {
+    const el = this.t.element;
+    const fallback = () => {
+      try {
+        void Promise.resolve(el.requestPointerLock()).catch(() => undefined);
+      } catch {
+        // No lock: the drag still works while the cursor stays on the view.
+      }
+    };
+    try {
+      const r = el.requestPointerLock({ unadjustedMovement: true });
+      // Browsers without raw input refuse the option; ask again without it.
+      if (r && typeof (r as Promise<void>).catch === 'function')
+        (r as Promise<void>).catch(fallback);
+    } catch {
+      fallback();
+    }
+  }
+
+  private lockChanged(): void {
+    const locked = this.t.document.pointerLockElement === this.t.element;
+    // Locked after every button was already released: give it back at once.
+    if (locked && this.buttons.size === 0) this.t.document.exitPointerLock();
+    // The browser took the lock (Escape) while a button was held.
+    if (!locked && this.buttons.size > 0) this.releaseAll();
+  }
+}

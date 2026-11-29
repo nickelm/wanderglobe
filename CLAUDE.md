@@ -111,8 +111,9 @@ src/history/   the history simulation (phase 3): peoples, cultures, wars, ruins,
 src/game/      the game (phases 4–9): the director, characters, combat, quests. Empty but for index.ts.
 src/app/       the shell that becomes the game: main.ts, startScreen.ts, walker.ts (the walker and its figure), debugGui.ts,
                atmosphereSettings.ts, buildScreen.ts, timeControls.ts, weatherLine.ts, frameTimeOverlay.ts, mouseCapture.ts,
-               touchControls.ts, audio/, bench/ (the terrain benchmark in the browser, and the paths and
-               counters it shares with the headless runner)
+               touchControls.ts, audio/, input/ (the input layer: actions, the intent, the fixed step),
+               bench/ (the terrain benchmark in the browser, and the paths and counters it shares with the
+               headless runner)
 src/sandbox/   the effects sandbox page; src/viewer/ the model viewer page
 src/data/models/  model specs (JSON): tree-*, cover-*, prop-*, bridge-*, house, house-large, block, tower-block,
                factory-hall, stack, fuel-tank, figure-walker

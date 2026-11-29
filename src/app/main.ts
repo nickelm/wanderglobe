@@ -134,7 +134,8 @@ import type {
   WorldGuiParams,
 } from './debugGui';
 import { FrameTimeOverlay } from './frameTimeOverlay';
-import { MouseCapture } from './mouseCapture';
+import { FixedStep } from './input/fixedStep';
+import { InputManager } from './input/inputManager';
 import { StartScreen } from './startScreen';
 import type { SaveSummary } from './startScreen';
 import { Walker, WalkerFigure, WALKER_RIG } from './walker';
@@ -298,7 +299,15 @@ async function main(): Promise<void> {
       : null;
   };
   walker.waterAt = (d) => (globe.terrainReady ? (globe.terrain.groundAt(d)?.water ?? null) : null);
-  const capture = new MouseCapture(renderer.domElement);
+  // The input layer (P-019, WP-2.20): keys and the mouse as an intent the frame loop samples.
+  const input = new InputManager({
+    window,
+    element: renderer.domElement,
+    document,
+  });
+  input.enabled = false;
+  /** The walker steps at a fixed rate and is drawn between its steps. */
+  const walkSteps = new FixedStep();
   const radPerPixel = () => (globe.camera.fov * DEG) / Math.max(1, window.innerHeight);
   let picked: Vec3d | null = null;
 
@@ -316,7 +325,7 @@ async function main(): Promise<void> {
       // The world view's render targets are not kept while the map shows.
       globe.pipeline?.release();
       audio.cancelThunder();
-      capture.release();
+      input.enabled = false;
       figure.group.visible = false;
       const from = was === 'fly' ? globe.observer : globe.chase;
       map.orbit.lat = from.lat;
@@ -348,11 +357,13 @@ async function main(): Promise<void> {
         globe.chase.resetView();
         globe.chase.reset();
         walker.update(0, globe.chase.target);
+        walkSteps.reset();
+        input.enabled = true;
         figure.group.visible = true;
         helpKeys.innerHTML =
-          '<kbd>W A S D</kbd> walk · mouse looks (click to capture) · <kbd>Shift</kbd> run · <kbd>V</kbd> fly · <kbd>M</kbd> map · <kbd>Ctrl S</kbd> save';
+          '<kbd>W S</kbd> move · <kbd>A D</kbd> sidestep · <kbd>Q E</kbd> turn · left drag orbits · right drag looks · <kbd>Shift</kbd> walk/run · <kbd>Num Lock</kbd> autorun · <kbd>F9</kbd> fly · <kbd>M</kbd> map · <kbd>Ctrl S</kbd> save';
       } else {
-        capture.release();
+        input.enabled = false;
         figure.group.visible = true;
         globe.observer.place(walker.spot, walker.heading, 0, 2);
         globe.cameraMode = 'observer';
@@ -610,13 +621,6 @@ async function main(): Promise<void> {
     const t = e.target as HTMLElement | null;
     return !!t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.isContentEditable);
   };
-  const held = new Set<string>();
-  const applyWalkKeys = () => {
-    const i = walker.input;
-    i.forward = (held.has('KeyW') ? 1 : 0) - (held.has('KeyS') ? 1 : 0);
-    i.right = (held.has('KeyD') ? 1 : 0) - (held.has('KeyA') ? 1 : 0);
-    i.run = held.has('ShiftLeft') || held.has('ShiftRight');
-  };
   window.addEventListener('keydown', (e) => {
     // Time (WP-1.12): [ ] an hour back and forth, with Shift a day, with Ctrl a month; , . the clock rate.
     if (!typing(e) && (e.code === 'BracketLeft' || e.code === 'BracketRight') && !e.metaKey) {
@@ -634,41 +638,7 @@ async function main(): Promise<void> {
       if (viewParams.mode !== 'map') void saveGame();
       return;
     }
-    if (typing(e)) return;
-    if (e.code === 'KeyV' && viewParams.mode !== 'map' && globe.terrainReady) {
-      setMode(viewParams.mode === 'walk' ? 'fly' : 'walk');
-      return;
-    }
-    if (e.code === 'KeyM' && viewParams.mode !== 'map') {
-      setMode('map');
-      return;
-    }
-    if (viewParams.mode === 'walk') {
-      held.add(e.code);
-      applyWalkKeys();
-    }
-  });
-  window.addEventListener('keyup', (e) => {
-    held.delete(e.code);
-    applyWalkKeys();
-  });
-  window.addEventListener('blur', () => {
-    held.clear();
-    applyWalkKeys();
-  });
-  renderer.domElement.addEventListener('pointerdown', (e) => {
-    if (viewParams.mode === 'walk' && e.button === 0 && !capture.captured) capture.grab();
-  });
-  renderer.domElement.addEventListener('pointermove', (e) => {
-    if (viewParams.mode !== 'walk' || !capture.captured) return;
-    const rpp = radPerPixel();
-    walker.turn(e.movementX * rpp);
-    globe.chase.look(0, e.movementY, rpp);
-  });
-  renderer.domElement.addEventListener('wheel', (e) => {
-    if (viewParams.mode !== 'walk') return;
-    e.preventDefault();
-    globe.chase.zoomBy(Math.sign(e.deltaY));
+    // Movement, the free camera (F9, V) and the map (M) are the input layer's actions.
   });
 
   // ---- World generation
@@ -1559,9 +1529,32 @@ async function main(): Promise<void> {
     // The weather the scene reads at the camera.
     const weather = viewParams.mode === 'map' ? null : weatherFeed.update(gameTime);
     globe.weatherView = weather?.ready ? weather : null;
+    // The input layer's intent: the free camera and the map keys in any view, movement and the
+    // mouse in the walk.
+    const intent = input.sample(
+      viewParams.mode === 'walk' ? 'ground' : viewParams.mode === 'fly' ? 'freeCamera' : 'ui',
+    );
+    if (intent.pressed.has('freeCamera') && globe.terrainReady)
+      setMode(viewParams.mode === 'walk' ? 'fly' : 'walk');
+    else if (intent.pressed.has('map')) setMode('map');
     if (viewParams.mode === 'walk') {
-      walker.update(dt, globe.chase.target);
-      globe.chase.lookHeld = false;
+      const w = walker.input;
+      w.forward = intent.forward;
+      w.right = intent.sidestep;
+      w.turn = intent.turn;
+      w.run = intent.run;
+      const rpp = radPerPixel();
+      // Right drag: mouselook, the heading follows; left drag orbits the camera alone.
+      if (intent.look.dx || intent.look.dy) {
+        walker.turn(intent.look.dx * rpp);
+        globe.chase.look(0, intent.look.dy, rpp);
+      }
+      if (intent.orbit.dx || intent.orbit.dy)
+        globe.chase.look(intent.orbit.dx, intent.orbit.dy, rpp);
+      if (intent.zoom) globe.chase.zoomBy(intent.zoom);
+      for (let n = walkSteps.advance(dt); n > 0; n--) walker.step(walkSteps.dt);
+      walker.pose(walkSteps.alpha, globe.chase.target);
+      globe.chase.lookHeld = input.orbiting;
     }
     if (viewParams.mode !== 'map') {
       const rpp = radPerPixel();
