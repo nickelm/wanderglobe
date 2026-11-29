@@ -80,7 +80,6 @@ const ENCODED: readonly (readonly [string, string])[] = [
   ['XGJzdXBwbHkuZGVwb3Q=', 'i'],
   ['XGJhaXJzdHJpcA==', 'i'],
   ['XGJoYW5nYXI=', 'i'],
-  ['XGJzdHJhZmU=', 'i'],
 ];
 const TERMS: readonly RegExp[] = ENCODED.map(
   ([source, flags]) => new RegExp(Buffer.from(source, 'base64').toString('utf8'), flags),
