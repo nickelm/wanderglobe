@@ -446,3 +446,14 @@ What the runs say:
 - **The cost sits in the per-pixel loops over segment lists:** roads took 16 of the gorge's 32 ms, rivers 7.6 of the walk's 20. A mesh looped over its level-6 ancestor's list (64 times its own area at level 9), or over one list per level-3 tile at levels 3 to 5. The lists now exist at every level from 3 to 8 and each mesh loops over its own (`riverTables.ts`).
 - **The land surface, lights and shine cost 0 to 4 ms each,** inside the runs' spread on the gorge and nothing on the walk: the shader's look is not where the time goes.
 - **Drawing the terrain last on its own costs more,** since the trees, cover and the canopy shell are then shaded behind hills with nothing in the depth buffer; **with a depth pre-pass of the terrain first** the frame falls by 26% on the walk and 28% on the gorge, for 27 to 33 more draws of a cheap depth-only material. The pre-pass is now the default (`OFF=prepass` turns it off).
+
+### WP-2.11b on the G14 (2026-11-29)
+
+Niklas's runs of commit `e6ef84d`: segment lists at every level, the pre-pass on by default, the shell's fix and single-sided terrain. GPU time of the frame in ms, and the frames over 33 ms of the whole path.
+
+| Path  | WP-1.11c (2026-11-28) | Base of the shader split |            Now | Now without the pre-pass | Frames over 33 ms, WP-1.11c → now | Frames per second now |
+| ----- | --------------------: | -----------------------: | -------------: | -----------------------: | --------------------------------: | --------------------: |
+| walk  |                  28.0 |                     19.8 |  7.5 (p95 8.8) |                     10.4 |      1,603 of 3,624 → 4 of 12,241 |                   110 |
+| gorge |                  44.1 |                     32.5 | 9.5 (p95 11.6) |                     10.6 |        923 of 1,265 → 19 of 5,195 |                    87 |
+
+The per-level lists took the largest share: on their own (pre-pass off) they bring the walk from 19.8 to 10.4 ms and the gorge from 32.5 to 10.6; the pre-pass takes a further 28% and 10% off. Both paths now hold the display's 120 Hz at the median frame and 60 fps at the 95th percentile on the walk; the gorge's 95th percentile frame is 25 ms. The main thread needs 2.7 to 4.1 ms. Package 2's single main-thread budget and its per-node error were not built: the frame no longer waits on either.

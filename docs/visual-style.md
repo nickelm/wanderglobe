@@ -262,16 +262,16 @@ Targets for a mid-range laptop in a desktop browser at 1080p:
 - The terrain is drawn single-sided, after a depth-only pre-pass of its own tiles, so each ground pixel is shaded once and nothing behind a hill is shaded; its roads and rivers loop over segment lists kept per tile at every level from 3 to 8, each mesh over its own level's (WP-2.11b).
 - The terrain benchmark (P-017, WP-1.11) measures these budgets on four camera paths: headless with `tools/terrainBench.preview.ts`, in the browser with `npm run bench` or `?bench=all`. P-017's appendix holds the headless baseline, the image checks and the G14 run in full.
 
-The G14 baseline (AMD RDNA 3, Chrome 153, 1280 × 704 at 100 %, quality pinned, 2026-11-28; P-017's appendix):
+On the G14 (AMD RDNA 3, Chrome 153, 1280 × 704 at 100 %, quality pinned; P-017's appendix), the walk and the gorge after WP-2.11b (2026-11-29), the summit and the glide from the baseline (2026-11-28), not run since:
 
 | Path | Frames per second | Frame p50 / p95 (ms) | Frames over 33 ms | GPU p50 (ms) | Draws p50 | Triangles p50 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| walk, 2 m into forest | 32.7 | 26.2 / 58.8 | 44 % | 28.0 | 74 | 0.49 M |
-| summit, 2 m above the treeline, a full turn | 100.2 | 8.4 / 17.0 | 0.7 % | 4.0 | 43 | 0.28 M |
-| gorge, 2 m on a rim, then 30 m over the drop | 21.1 | 49.8 / 100.5 | 73 % | 44.1 | 84 | 0.58 M |
-| glide, 300 m at 30 m/s | 102.4 | 8.4 / 16.8 | 0 % | 8.3 | 45 | 0.31 M |
+| walk, 2 m into forest | 110.4 | 8.4 / 16.7 | 0.03 % | 7.5 | 101 | 0.76 M |
+| summit, 2 m above the treeline, a full turn (2026-11-28) | 100.2 | 8.4 / 17.0 | 0.7 % | 4.0 | 43 | 0.28 M |
+| gorge, 2 m on a rim, then 30 m over the drop | 86.6 | 8.4 / 25.1 | 0.4 % | 9.5 | 117 | 0.92 M |
+| glide, 300 m at 30 m/s (2026-11-28) | 102.4 | 8.4 / 16.8 | 0 % | 8.3 | 45 | 0.31 M |
 
-At standing height over covered ground the scene pass is GPU-bound and misses the 60 fps target; the draw and triangle budgets hold everywhere.
+The median frame holds the display's 120 Hz on every path, and the walk holds 60 fps at its 95th percentile; the gorge's 95th percentile is 25 ms. Before WP-2.11b the walk ran at 33 fps and the gorge at 21 (GPU 28 and 44 ms). The draw and triangle budgets hold everywhere; the pre-pass's depth-only draws count in them.
 
 - Atmospheric effects scale with the machine: the volumetric stage marches a quarter, a third (default) or a half of the resolution, and a governor steps its quality and then the particle count down before the frame rate falls under the target, and back up when there is headroom. In clear weather the volumetric stage and the particle overlay leave the frame; the pipeline's bloom and grade remain.
 
