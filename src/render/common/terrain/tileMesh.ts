@@ -153,7 +153,11 @@ export interface MeshOptions {
   zoneShift?: ZoneShift | null;
 }
 
-/** Shared index buffer: grid triangles split along (i, j)–(i+1, j+1), plus skirts. */
+/**
+ * Shared index buffer: grid triangles split along (i, j)–(i+1, j+1), plus skirts. Every
+ * triangle winds counterclockwise seen from outside (every cube face's u × v points out), so
+ * the terrain draws single-sided.
+ */
 export function buildTileIndex(): Uint32Array {
   const idx: number[] = [];
   const g = (i: number, j: number) => j * V + i;
@@ -173,7 +177,10 @@ export function buildTileIndex(): Uint32Array {
       const b = edgeVertex(e, k + 1);
       const sa = GRID_VERTICES + e * V + k;
       const sb = sa + 1;
-      idx.push(a, sa, b, b, sa, sb);
+      // Every skirt faces out of its tile: the bottom and right edges run with the outward
+      // turn, the top and left against it.
+      if (e === 0 || e === 3) idx.push(a, sa, b, b, sa, sb);
+      else idx.push(a, b, sa, b, sb, sa);
     }
   }
   return Uint32Array.from(idx);

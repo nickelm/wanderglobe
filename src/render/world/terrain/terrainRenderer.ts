@@ -18,7 +18,7 @@ import type { ZoneShift } from '../../common/zoneLook';
 import {
   BufferAttribute,
   BufferGeometry,
-  DoubleSide,
+  FrontSide,
   Group,
   InterleavedBuffer,
   InterleavedBufferAttribute,
@@ -327,7 +327,8 @@ export class TerrainRenderer {
       return m ?? 1;
     });
     // Unlit material: the color node computes radiance itself.
-    const material = new MeshBasicNodeMaterial({ side: DoubleSide });
+    // Single-sided: every tile triangle and skirt faces out (buildTileIndex).
+    const material = new MeshBasicNodeMaterial({ side: FrontSide });
     // Exaggeration and geomorphing in the vertex shader (see TileMeshData):
     // changing the exaggeration is a uniform update, not a rebuild.
     const exaggeration = this.exaggerationUniform;
@@ -405,7 +406,7 @@ export class TerrainRenderer {
     })();
     // The pre-pass trial: the same surface, depth only, pushed PREPASS_PUSH of its distance
     // away from the camera so the shaded pass passes the depth test on it and nowhere behind.
-    const depth = new MeshBasicNodeMaterial({ side: DoubleSide });
+    const depth = new MeshBasicNodeMaterial({ side: FrontSide });
     depth.colorWrite = false;
     depth.positionNode = Fn(() => {
       const p = mix(parent, own, morph);
