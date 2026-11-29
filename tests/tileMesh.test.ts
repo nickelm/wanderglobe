@@ -80,7 +80,8 @@ const build = (t: TileKey) =>
 describe('buildTileMesh', () => {
   it('builds a valid index and vertex count', () => {
     const idx = buildTileIndex();
-    expect(idx.length).toBe(TILE_SEGMENTS * TILE_SEGMENTS * 6 + 4 * TILE_SEGMENTS * 6);
+    // The grid, and the skirts in both windings.
+    expect(idx.length).toBe(TILE_SEGMENTS * TILE_SEGMENTS * 6 + 4 * TILE_SEGMENTS * 12);
     expect(Math.max(...idx)).toBe(TILE_VERTEX_COUNT - 1);
     const m = build(tileKey(4, 5, 10, 12));
     expect(m.base.length).toBe(TILE_VERTEX_COUNT * 3);
