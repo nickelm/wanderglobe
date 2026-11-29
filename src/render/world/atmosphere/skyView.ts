@@ -35,11 +35,11 @@
  * of atmosphere.ts (32 steps per pixel, as before); above, it
  * is the march alone and nothing is baked. Both are uniform branches.
  *
- * **Sun.** A disk of `SUN_ANGULAR_RADIUS` (1.5 times the real one, so it
- * reads at screen resolution) with limb darkening, seen through the air's
+ * **Sun.** A disk of `SUN_ANGULAR_RADIUS` (three times the real one, for a
+ * storybook world) with limb darkening, seen through the air's
  * transmittance, bright enough for the pipeline's bloom to give it a halo.
  *
- * **Moon.** A disk of `MOON_ANGULAR_RADIUS` (twice the real one) shaded as a
+ * **Moon.** A disk of `MOON_ANGULAR_RADIUS` (three times the real one) shaded as a
  * sphere lit from the sun's direction, which gives the phase and turns the
  * lit limb toward the sun; faint earthshine on the dark side, a few maria.
  *
@@ -116,10 +116,14 @@ export const SKY_MARCH_STEPS_COARSE = 8;
 export const MARCH_FROM = 30 * KM;
 export const MARCH_FULL = 50 * KM;
 
-/** The sun's angular radius as drawn: 1.5 times the real 0.267°. */
-export const SUN_ANGULAR_RADIUS = 0.4 * DEG;
-/** The moon's angular radius as drawn: twice the real 0.259°. */
-export const MOON_ANGULAR_RADIUS = 0.52 * DEG;
+/**
+ * The sun's angular radius as drawn: three times the real 0.267°, for a storybook world
+ * (P-018, WP-2.9a). The limb darkening and the disk's soft edge are in disk radii, and the
+ * bloom's halo grows with the disk's area.
+ */
+export const SUN_ANGULAR_RADIUS = 0.8 * DEG;
+/** The moon's angular radius as drawn: about three times the real 0.259°, the sun's size. */
+export const MOON_ANGULAR_RADIUS = 0.8 * DEG;
 /**
  * Color of moonlight relative to sunlight: cool, as moonlit scenes are read.
  * Bluer than it looks here, because the air takes blue out of it on the way

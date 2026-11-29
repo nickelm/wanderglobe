@@ -216,6 +216,11 @@ P-018, options 2 and 3 (D-089). The sun's angular radius to 0.8° with its halo 
 
 **Done when:** Niklas signs off the look on the study's sweeps, and the style guide states the targets.
 
+Split on 2026-11-29 into two parts, each signed off on its own, since the tuning needs Niklas's eye on the sweeps first:
+
+- **WP-2.9a The larger sun and the study.** The sun's and the moon's angular radius to 0.8°, the halo and the limb scaled with them, and the sky study tool with its baseline sweeps. _Done when:_ the sweeps render on two seeds and two latitudes, and Niklas has marked which situations to tune toward.
+- **WP-2.9b Golden hour, afterglow, the Earth's shadow.** The tuning of the aerosol, the grade and the clouds at low sun against the baseline, and the targets in the style guide. _Done when:_ as the package's.
+
 ### WP-2.10 Clouds that move with the weather
 
 P-018, option 5 (D-089). The cloud shape noise advected with the weather model's wind at cloud level in place of the band's fixed wind; the weather texture and the march's drift follow.

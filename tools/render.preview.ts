@@ -119,6 +119,7 @@ import { heightFogTestSource } from '../src/render/world/post/heightFog';
 import { AIR_LOOK, CLOUD_LIGHT } from '../src/render/world/clouds/volumetrics';
 import type { VolumetricQuality } from '../src/render/world/clouds/volumetrics';
 import { encodePng } from './png';
+import { composeSheet } from './sheet';
 import { previewWorld } from './previewWorld';
 import { buildWorld } from '../src/world/worldBuild';
 import { SETTLEMENT_COAST, settlementPoint } from '../src/world/graph/graph';
@@ -233,8 +234,46 @@ export interface PreviewView {
   /** Image size for this view (map previews; default W × H). */
   width?: number;
   height?: number;
+  /** The amount of cirrus (0..1) this view shows unless CIRRUS is set (default 0.5). */
+  cirrus?: number;
+  /** A tile of the sky study's sheet (VIEWS=study): its row and column. */
+  study?: { row: number; col: number };
 }
 
+/**
+ * The sky study (P-018, WP-2.9a): the tower looking toward the sun and away from it, at a
+ * sweep of evening sun elevations, under the skies where golden hours, afterglow and the
+ * Earth's shadow show or hide. STUDY_ELEVATIONS (deg) and STUDY_WEATHER set the sweep.
+ */
+export const STUDY_ELEVATIONS = [10, 6, 3, 1, 0, -2, -4, -6];
+export const STUDY_WEATHER: WeatherPreset[] = ['clear', 'fair', 'highcloud', 'broken'];
+const STUDY_FACES = ['sun', 'antisun'] as const;
+
+function studyViews(elevations: number[], weathers: WeatherPreset[]): PreviewView[] {
+  const out: PreviewView[] = [];
+  elevations.forEach((el, row) =>
+    weathers.forEach((w, k) =>
+      STUDY_FACES.forEach((face, f) =>
+        out.push({
+          name: `study-${w}-${face === 'sun' ? 'sun' : 'away'}-${el}`,
+          ...TOWER,
+          sunElevation: el * DEG,
+          face,
+          pitch: 6 * DEG,
+          weather: w,
+          // High cloud: the cirrus sheet in full over the altocumulus.
+          cirrus: w === 'highcloud' ? 1 : undefined,
+          study: { row, col: k * STUDY_FACES.length + f },
+        }),
+      ),
+    ),
+  );
+  return out;
+}
+
+/** The tower: this far (m) south of the largest settlement's center, this high above the ground. */
+const TOWER_EDGE = 2000;
+const TOWER_HEIGHT = 30;
 /** An observer view at the largest city's edge; the view's own fields aim it. */
 const TOWER = { dLat: 0, dLon: 0, altitude: 0, tilt: 0, heading: 0, observer: true } as const;
 
@@ -1052,16 +1091,28 @@ it('renders preview views', async () => {
   const seed = Number(env('SEED', '1983'));
   const tres = Number(env('TRES', String(COARSE_RESOLUTION)));
   const gres = Number(env('GRES', String(DEFAULT_GLOBAL_RESOLUTION)));
-  const width = Number(env('W', '1024'));
-  const height = Number(env('H', '576'));
+  const study = env('VIEWS', '').split(',').includes('study');
+  const width = Number(env('W', study ? '480' : '1024'));
+  const height = Number(env('H', study ? '270' : '576'));
   const exaggeration = Number(env('EX', '1'));
   const wanted = env('VIEWS', '');
   const map = env('SCENE', 'world') === 'map';
-  const views = (map ? MAP_PREVIEW_VIEWS : PREVIEW_VIEWS).filter(
-    (v) =>
-      !wanted ||
-      wanted.split(',').includes(v.name) ||
-      (wanted.split(',').includes('checks') && v.check !== undefined),
+  const studyElevations = env('STUDY_ELEVATIONS', STUDY_ELEVATIONS.join(','))
+    .split(',')
+    .map(Number);
+  const studyWeather = env('STUDY_WEATHER', STUDY_WEATHER.join(',')).split(',') as WeatherPreset[];
+  const views = [
+    ...(map ? MAP_PREVIEW_VIEWS : PREVIEW_VIEWS).filter(
+      (v) =>
+        !wanted ||
+        wanted.split(',').includes(v.name) ||
+        (wanted.split(',').includes('checks') && v.check !== undefined),
+    ),
+    ...(study && !map ? studyViews(studyElevations, studyWeather) : []),
+  ];
+  /** The sky study's tiles as they render, for its sheet. */
+  const studyTiles: (Uint8Array | null)[][] = studyElevations.map(() =>
+    new Array<Uint8Array | null>(studyWeather.length * STUDY_FACES.length).fill(null),
   );
 
   // The coarse pass first: the graph the scene draws its roads and settlements from.
@@ -1119,7 +1170,6 @@ it('renders preview views', async () => {
     scene.volumetrics.skipWarmUp();
     if (process.env.QUALITY) scene.volumetrics.quality = process.env.QUALITY as VolumetricQuality;
     if (process.env.VOL === '0') pipeline.volumetricsEnabled = false;
-    if (process.env.CIRRUS) scene.volumetrics.cirrus.value = Number(process.env.CIRRUS);
     if (process.env.CLOUDS_3D === '0') scene.volumetrics.cloudsEnabled = false;
     if (process.env.AIR === '0') scene.volumetrics.airEnabled = false;
     if (process.env.VOLSCALE) pipeline.volumetricScale = Number(process.env.VOLSCALE);
@@ -1347,6 +1397,21 @@ it('renders preview views', async () => {
   let biggest = 0;
   for (let i = 1; i < sp.cells.length; i++)
     if (sp.population[i]! > sp.population[biggest]!) biggest = i;
+  /** The tower views' spot (`observer`): TOWER_EDGE m south of the largest settlement. */
+  const towerPoint =
+    sp.cells.length > 0
+      ? offsetPoint(
+          new Vec3d(
+            sp.points[biggest * 3]!,
+            sp.points[biggest * 3 + 1]!,
+            sp.points[biggest * 3 + 2]!,
+          ),
+          Math.PI,
+          TOWER_EDGE,
+          0,
+          params.radius,
+        ).normalize()
+      : latLonToDirection(lat0, lon0);
   // Check targets; tiles judge the conifer candidates only when a view needs them.
   const needsTiles = views.some((v) => v.target === 'conifer');
   const { notes: checkNotes, ...checks } = await findCheckTargets(
@@ -1780,7 +1845,17 @@ it('renders preview views', async () => {
             height: v.spot.height,
             pitch: v.spot.pitch,
           }
-        : null;
+        : v.observer
+          ? {
+              key: `tower-${v.name}`,
+              label: v.name,
+              kind: 'wonder' as const,
+              point: towerPoint,
+              facing: v.heading,
+              height: v.eyeHeight ?? TOWER_HEIGHT,
+              pitch: v.pitch ?? 0,
+            }
+          : null;
     if (station) {
       // OBS_HEIGHT (m above the ground) and OBS_PITCH (deg) override the station's;
       // OBS_HEADING (deg, or 'sun' to face the sun's azimuth) is applied once the sun is set.
@@ -1895,6 +1970,9 @@ it('renders preview views', async () => {
     const cloudTime = t + Number(process.env.HOURS ?? 0) * HOUR;
     scene.clouds.time.value = cloudTime;
     weatherAt(cloudTime, process.env.WEATHER ? preset : (v.weather ?? preset));
+    scene.volumetrics.cirrus.value = process.env.CIRRUS
+      ? Number(process.env.CIRRUS)
+      : (v.cirrus ?? 0.5);
     scene.volumetrics.reset();
     scene.clouds.enabled.value = process.env.CLOUDS === '0' ? 0 : 1;
     // RIVERS=x sets how strongly sub-pixel rivers are drawn (0 = their true pixel fraction).
@@ -2369,6 +2447,7 @@ it('renders preview views', async () => {
     const smooth = process.env.FACETS === '0' ? '-smooth' : '';
     const file = join(outDir, `render-${seed}-${v.name}${unedited}${smooth}.png`);
     writeFileSync(file, encodePng(width, height, rgb));
+    if (v.study) studyTiles[v.study.row]![v.study.col] = rgb.slice();
     // FRAMES=n: n more frames with the clocks running (FRAME_DT real seconds each, default
     // 1/30; TIME_RATE game seconds per real second, default 1), each written as
     // render-<seed>-<view>-f<k>.png and compared with the one before: the mean and the largest
@@ -2449,6 +2528,21 @@ it('renders preview views', async () => {
     console.log(
       `${v.name}: ${s.drawn} tiles, deepest ${s.deepest}, ${((performance.now() - t0) / 1000).toFixed(1)} s → ${file}`,
     );
+  }
+  if (study) {
+    // The sweep as one sheet: rows the sun's elevation, columns each sky toward the sun and away.
+    const lat = (scene.observer.lat / DEG).toFixed(0);
+    const sheet = composeSheet({
+      tileW: width,
+      tileH: height,
+      title: `seed ${seed}, lat ${lat}, evening`,
+      columns: studyWeather.flatMap((w) => [`${w} sun`, `${w} away`]),
+      rows: studyElevations.map((el) => `${el > 0 ? '+' : ''}${el}°`),
+      tiles: studyTiles,
+    });
+    const file = join(outDir, `sky-study-${seed}-lat${lat}.png`);
+    writeFileSync(file, encodePng(sheet.width, sheet.height, sheet.rgb));
+    console.log(`sky study → ${file}`);
   }
   if (gpu.errors.length) throw new Error(`GPU errors: ${gpu.errors.join(' | ')}`);
   scene.dispose();
