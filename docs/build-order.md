@@ -125,9 +125,9 @@ Prepared 2026-11-28: the documents checked against the code. Every path they cit
 
 ## Phase 2: Walkable world — current
 
-A third-person character walks the globe with the day-night cycle, weather and long view distances; low-polygon vegetation, rocks and settlements. Carries the recasting of D-043 (the WP-1.7 inventory, over several packages since D-065), the controls of D-050 and P-019 (D-090), and the small-scale structure of P-016 (D-065 to D-075): railways out, four route classes, settlements at fantasy scale with organic plans, the zone tier, paths and trails, and the first dioramas; and the terrain level of detail of P-017 (D-076 to D-081): a build scheduler and fixes, GPU tile pages, CDLOD, levels 11–12 with GPU detail, micro-relief, GPU placement with trees in place of the near canopy shell, local variation, impostors, horizon culling and the memory governor; and the ground detail of P-022 (D-105 to D-111): a baseline, ruts on roads, a near cover kit, meso relief, the near cover layer and micro detail. Depends on nothing open: D-050 was answered on 2026-11-28 (P-019, D-090).
+A third-person character walks the globe with the day-night cycle, weather and long view distances; low-polygon vegetation, rocks and settlements. Carries the recasting of D-043 (the WP-1.7 inventory, over several packages since D-065), the controls of D-050 and P-019 (D-090), and the small-scale structure of P-016 (D-065 to D-075): railways out, four route classes, settlements at fantasy scale with organic plans, the zone tier, paths and trails, and the first dioramas; and the terrain level of detail of P-017 (D-076 to D-081): a build scheduler and fixes, GPU tile pages, CDLOD, levels 11–12 with GPU detail, micro-relief, GPU placement with trees in place of the near canopy shell, local variation, impostors, horizon culling and the memory governor; and the ground detail of P-022 (D-116 to D-122): a baseline, ruts on roads, a near cover kit, meso relief, the near cover layer and micro detail. Depends on nothing open: D-050 was answered on 2026-11-28 (P-019, D-090).
 
-WP-2.1 to WP-2.8 come from P-016, which holds their design and the figures they cite. At phase 1's exit (WP-1.10, 2026-11-28) the rest of phase 2 took ids after them, so the ids already cited stay valid: the sky of P-018 (WP-2.9, WP-2.10), P-017's terrain packages 2 to 10 (WP-2.11 to WP-2.19), P-019's controls (WP-2.20 to WP-2.27) and the rest of the recasting (WP-2.28); P-022's ground detail came later (WP-2.29 to WP-2.34, D-111). An id names a package; the run order below sets the sequence. It keeps each proposal's own order, puts P-017's local variation before WP-2.8 and the recasting after it, and the sky early, and alternates world, renderer and character work so that each review looks at something the last did not. Niklas approved the run order on 2026-11-28 (D-091) and P-022's places in it on 2026-11-30 (D-111).
+WP-2.1 to WP-2.8 come from P-016, which holds their design and the figures they cite. At phase 1's exit (WP-1.10, 2026-11-28) the rest of phase 2 took ids after them, so the ids already cited stay valid: the sky of P-018 (WP-2.9, WP-2.10), P-017's terrain packages 2 to 10 (WP-2.11 to WP-2.19), P-019's controls (WP-2.20 to WP-2.27) and the rest of the recasting (WP-2.28); P-022's ground detail came later (WP-2.29 to WP-2.34, D-122). An id names a package; the run order below sets the sequence. It keeps each proposal's own order, puts P-017's local variation before WP-2.8 and the recasting after it, and the sky early, and alternates world, renderer and character work so that each review looks at something the last did not. Niklas approved the run order on 2026-11-28 (D-091) and P-022's places in it on 2026-11-30 (D-122).
 
 1. WP-2.1 Railways out
 2. WP-2.11 Terrain: one build scheduler and the cheap fixes
@@ -318,7 +318,7 @@ P-017, package 7 (D-081): compute placement of cover and trees into instance buf
 
 ### WP-2.17 Local variation
 
-P-017, package 8: patches with character, color patches, clustered scatter, mossy and buried boulders and wear masks (the dense grass carpet near the camera moved to WP-2.33, D-107), with renders of two meadows a kilometer apart. WP-2.7 and WP-2.8 stand on this ground.
+P-017, package 8: patches with character, color patches, clustered scatter, mossy and buried boulders and wear masks (the dense grass carpet near the camera moved to WP-2.33, D-118), with renders of two meadows a kilometer apart. WP-2.7 and WP-2.8 stand on this ground.
 
 **Done when:** Niklas signs off the look, and the walk path holds the frame budget.
 
@@ -400,7 +400,7 @@ The rest of D-043's recasting (WP-1.7): streetlights, lit window bands, floodlig
 
 ### WP-2.29 Ground detail baseline
 
-P-022, package 1 (D-105): a `stand` view in the render preview (1.7 m eye, chase camera, on a meadow, a forest floor and a local road); the walk path at 1.7 m; the flat-pane and passing-rate metrics in the headless runner; a G14 run with micro-facets on and off; which of the G14's two GPUs the runs use, and an adapter check that names it in every result (D-109). Changes no behavior.
+P-022, package 1 (D-116): a `stand` view in the render preview (1.7 m eye, chase camera, on a meadow, a forest floor and a local road); the walk path at 1.7 m; the flat-pane and passing-rate metrics in the headless runner; a G14 run with micro-facets on and off; which of the G14's two GPUs the runs use, and an adapter check that names it in every result (D-120). Changes no behavior.
 
 **Done when:** the numbers are in P-022's appendix and the adapter question is answered.
 
@@ -418,13 +418,13 @@ P-022, package 3: specs for two ferns, two stumps, three fallen logs (3, 6 and 1
 
 ### WP-2.32 Meso relief
 
-P-022, package 4 (D-105, D-106, D-110): `MAX_TILE_LEVEL` to 14 and levels 13 and 14 within 40 m of the camera (1.5 m on the tablet tier); the meso field by kind of ground in the GPU detail kernel, with its CPU twin; hedge banks under hedgerows; the walker on the drawn triangle; cover grounded in the vertex shader; faces of levels 13 and 14 in the albedo of their level-12 face. Needs WP-2.13 to WP-2.15.
+P-022, package 4 (D-116, D-117, D-121): `MAX_TILE_LEVEL` to 14 and levels 13 and 14 within 40 m of the camera (1.5 m on the tablet tier); the meso field by kind of ground in the GPU detail kernel, with its CPU twin; hedge banks under hedgerows; the walker on the drawn triangle; cover grounded in the vertex shader; faces of levels 13 and 14 in the albedo of their level-12 face. Needs WP-2.13 to WP-2.15.
 
 **Done when:** the largest flat pane on soft ground is under 4 m², the twin test holds at 1 cm, the walker crosses every kind of meso ground without being blocked, the pop check stays at the baseline, and the meso budget holds.
 
 ### WP-2.33 The near cover layer
 
-P-022, package 5 (D-107, D-108): nested lattices with stable ranks, the per-frame near pass, LOD and fades, the hand-off of color to the terrain, cover drawn before the terrain, collision classes (none, step, block) and CPU records near the walker, the grass carpet (from WP-2.17), the forest floor. Needs WP-2.16 and WP-2.31.
+P-022, package 5 (D-118, D-119): nested lattices with stable ranks, the per-frame near pass, LOD and fades, the hand-off of color to the terrain, cover drawn before the terrain, collision classes (none, step, block) and CPU records near the walker, the grass carpet (from WP-2.17), the forest floor. Needs WP-2.16 and WP-2.31.
 
 **Done when:** the passing rates meet P-022's targets, a test shows the CPU and the GPU agree on every step and block item, the walk through forest and meadow holds the cover budget, and Niklas signs off the look.
 

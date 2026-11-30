@@ -281,7 +281,7 @@ Niklas, 2026-11-27, recorded in `docs/decision-log.md`:
 6. **D-081.** Near the camera, individual trees replace the canopy shell; the shell stays for long range. The distance where one gives way to the other is set from the benchmark.
 7. **D-082.** The benchmark package starts now as WP-1.11, inside phase 1, as a measurement that changes no behavior.
 
-Later: D-078 was superseded on 2026-11-30 by D-106 (P-022: 0.75 m within 40 m of the camera), and the grass carpet of package 8 moved to P-022's near cover layer (WP-2.33, D-107).
+Later: D-078 was superseded on 2026-11-30 by D-117 (P-022: 0.75 m within 40 m of the camera), and the grass carpet of package 8 moved to P-022's near cover layer (WP-2.33, D-118).
 
 Feedback of the same day, folded in above: the z-fighting report (diagnosis under _What the code has today_), more local variation at the fine scale (_Local variation at the fine scale_, package 8), and the Valheim references (_What the Valheim references show_).
 
