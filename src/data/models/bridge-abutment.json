@@ -1,6 +1,16 @@
 {
-  "name": "Bridge abutment (1 m)",
+  "name": "Stone abutment (1 m along x, 1 m tall, 1 m wide)",
   "class": "building",
-  "groups": { "wall": "concrete-dark" },
-  "parts": [{ "type": "box", "group": "wall", "center": [0, 0.5, 0], "size": [1, 1, 1] }]
+  "ground": false,
+  "groups": {
+    "wall": "stone"
+  },
+  "parts": [
+    {
+      "type": "box",
+      "group": "wall",
+      "center": [0, 0.5, 0],
+      "size": [1, 1, 1]
+    }
+  ]
 }

@@ -4,7 +4,8 @@
  *
  * - `segments`: roads smoothed like rivers, or along their alignments where the
  *   world has them, off bridges and tunnels. Same 8-field layout as
- *   RiverSegments, with each segment's RoadSurface in `codes`.
+ *   RiverSegments, with each segment's code in `codes`: its RoadSurface and, on a
+ *   causeway, the fill whose banks the terrain faces in stone (`roadCode`).
  * - `lights`: night lights per settlement, 8 floats each (direction xyz,
  *   radius; intensity, built-up radius, kind, outline). The terrain draws the
  *   built-up area as a patch by day: kind BUILT_TOWN or BUILT_INDUSTRY; radius 0
@@ -30,6 +31,7 @@ import { STRUCTURE } from '../../../world/networks/alignment';
 import { alignedPoint, linksByLine } from '../../../world/networks/alignments';
 import type { Alignments } from '../../../world/networks/alignments';
 import { NETWORK } from '../../../world/networks/link';
+import { causewayFill, roadCode, segmentFill } from './causeways';
 import { blockHash, foldGridAngle, urbanSpacing } from './urbanPattern';
 import type { UrbanInfo } from './urbanPattern';
 
@@ -230,6 +232,7 @@ export class InfraScene {
     let roadIndex = 0;
     // Aligned links replace the coarse polylines they align.
     const aligned = alignments ? linksByLine(alignments, NETWORK.Road) : null;
+    const faced = alignments ? causewayFill(alignments) : null;
     const addRoads = (r: RoadNetwork) => {
       for (let k = 0; k < r.count; k++) {
         const w = ROAD_WIDTH[r.roadClass[k]!]!;
@@ -238,8 +241,10 @@ export class InfraScene {
         let along = 0;
         const link = aligned?.get(k);
         let sm: number[][];
-        // Segment i → i + 1 is drawn on the ground unless a bridge or tunnel carries it.
+        // Segment i → i + 1 is drawn on the ground unless a bridge or tunnel carries it, its
+        // banks faced in stone on a causeway.
         let onGround = (_i: number) => true;
+        let fill = (_i: number) => 0;
         if (link !== undefined && alignments) {
           const o = alignments.offsets[link]!;
           const n = alignments.offsets[link + 1]! - o;
@@ -251,6 +256,7 @@ export class InfraScene {
           }
           // Bridges carry the road on the kit's decks; tunnels carry it underground.
           onGround = (i) => alignments.structure[o + i + 1] === STRUCTURE.Corridor;
+          fill = (i) => segmentFill(faced!, o + i);
         } else {
           const pts: number[][] = [];
           for (let p = r.offsets[k]!; p < r.offsets[k + 1]!; p++) {
@@ -271,7 +277,7 @@ export class InfraScene {
             continue;
           }
           segs.push(a[0]!, a[1]!, a[2]!, b[0]!, b[1]!, b[2]!, w, w);
-          codes.push(cobbled(va, vb) ? RoadSurface.Paved : surface);
+          codes.push(roadCode(cobbled(va, vb) ? RoadSurface.Paved : surface, fill(i)));
           this.clear(va, vb, w / 2 + ROAD_CLEARING, true);
           const stretch: RoadStretch = {
             a: va,

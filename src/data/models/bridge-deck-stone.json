@@ -1,0 +1,23 @@
+{
+  "name": "Stone deck (1 m along x, road at y = 0, 1 m wide)",
+  "class": "building",
+  "ground": false,
+  "groups": {
+    "slab": "stone",
+    "road": "setts"
+  },
+  "parts": [
+    {
+      "type": "box",
+      "group": "slab",
+      "center": [0, -0.3, 0],
+      "size": [1, 0.6, 1]
+    },
+    {
+      "type": "box",
+      "group": "road",
+      "center": [0, 0.02, 0],
+      "size": [1, 0.04, 0.9]
+    }
+  ]
+}

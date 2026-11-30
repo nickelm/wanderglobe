@@ -1,0 +1,19 @@
+{
+  "name": "Rope (1 m along x, 1 m thick)",
+  "class": "building",
+  "ground": false,
+  "groups": {
+    "rope": "rope"
+  },
+  "parts": [
+    {
+      "type": "cylinder",
+      "group": "rope",
+      "from": [-0.5, 0, 0],
+      "to": [0.5, 0, 0],
+      "radius": 0.5,
+      "sides": 6,
+      "caps": false
+    }
+  ]
+}

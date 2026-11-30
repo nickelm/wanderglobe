@@ -1,0 +1,24 @@
+{
+  "name": "Rope bridge plank deck on foot ropes (1 m along x, planks at y = 0, 2.2 m wide)",
+  "class": "building",
+  "ground": false,
+  "groups": {
+    "planks": "timber-light",
+    "rope": "rope"
+  },
+  "parts": [
+    {
+      "type": "box",
+      "group": "planks",
+      "center": [0, -0.06, 0],
+      "size": [1, 0.12, 2.2]
+    },
+    {
+      "type": "box",
+      "group": "rope",
+      "center": [0, -0.17, 0.9],
+      "size": [1, 0.12, 0.14],
+      "mirror": true
+    }
+  ]
+}
