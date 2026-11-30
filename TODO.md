@@ -31,7 +31,7 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 | WP-2.16 | GPU placement; trees for the near shell    | open        | P-017 package 7, D-081.                                              |
 | WP-2.17 | Local variation                            | open        | P-017 package 8; before WP-2.8.                                      |
 | WP-2.37 | Natural caves as contained shapes          | open        | P-025 package 3; D-113.                                              |
-| WP-2.38 | Natural landmarks: fewer, varied, in place | open        | P-026, D-123; after WP-2.17 and WP-2.37.                             |
+| WP-2.38 | Natural landmarks: fewer, varied, in place | open        | P-026, D-130; after WP-2.17 and WP-2.37.                             |
 | WP-2.7  | The diorama grammar and kit                | open        | D-070, D-073, D-074.                                                 |
 | WP-2.8  | Ambient placement                          | open        | D-072, D-075.                                                        |
 | WP-2.28 | Lamps and smoke                            | open        | The rest of D-043's recasting.                                       |
@@ -51,7 +51,7 @@ Open entries in `docs/decision-log.md`, each with what the code does today and a
 
 Decided on 2026-11-30: P-025, openings in the terrain for tunnels, caves and dungeons (D-110 to D-115, which also decide D-103), now WP-2.35 to WP-2.37.
 
-Decided on 2026-11-30: P-026, landmarks and megastructures (D-116 to D-123): works from three stages, adoption, fantasy scale, a monument layer to 40 km, broken works keep their mystery, works as the scale above dioramas, the packages in phases 3 and 4, and WP-2.38 for the natural landmarks after WP-2.17.
+Decided on 2026-11-30: P-026, landmarks and megastructures (D-123 to D-130): works from three stages, adoption, fantasy scale, a monument layer to 40 km, broken works keep their mystery, works as the scale above dioramas, the packages in phases 3 and 4, and WP-2.38 for the natural landmarks after WP-2.17.
 
 Decided on 2026-11-27: P-016, small-scale structure (D-065 to D-075), now WP-2.1 to WP-2.8 in the build order; P-017, terrain level of detail (D-076 to D-082), with its benchmark as WP-1.11 and nine terrain packages for phase 2.
 
