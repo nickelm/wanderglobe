@@ -549,7 +549,6 @@ export function builtAlbedo(planetPosition: V3, footprint: F, industry: F): V3 {
   })() as V3;
 }
 
-
 /** Selects a factor of 0 on the day side to 1 at night, from the sun's elevation at `up`. */
 export function nightFactor(up: V3, sunDirection: V3): F {
   return clamp(dot(up, sunDirection).mul(-1).add(0.03).div(0.15), 0, 1) as F;

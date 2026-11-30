@@ -131,7 +131,16 @@ export const WANDER_TUNING: Record<
   track: { amp: 25, wave: 450, long: 40, longWave: 1500 },
 };
 /** Where the wander fades: within this of a link's ends and of a river crossing (m), and on side slopes steeper than `slope`. */
-export const WANDER_FADE = { ends: 400, crossing: 450, slope: 0.08, smooth: 250 };
+export const WANDER_FADE = {
+  ends: 400,
+  crossing: 450,
+  slope: 0.08,
+  smooth: 250,
+  /** Radii of the routed line, as multiples of the widest shift, between which the wander comes in. */
+  curve: [1.5, 3] as const,
+  /** How far either way the tightest curve is looked for (m). */
+  curveReach: 400,
+};
 
 /** Ground costs per meter on top of 1. */
 export const GROUND_TUNING = {
@@ -659,7 +668,10 @@ function sortCrossings(flat: number[]): Float64Array {
  * Displaces the plan sideways by a seeded noise per link (WANDER_TUNING), faded
  * at the link's ends, near river crossings (bridges stay square), on side slopes
  * (the routed shelf stays where the slope put it) and where it would go into
- * open water. The fade is smoothed over WANDER_FADE.smooth m, so it bends nothing sharply.
+ * open water, and where the routed line already curves (WANDER_FADE.curve): a shift wider
+ * than a curve's radius folds the line into a loop or a cusp (Niklas, 2026-11-30, after
+ * WP-2.2b's larger wander), and the router's own curves wind enough. The fade is smoothed
+ * over WANDER_FADE.smooth m, so it bends nothing sharply.
  */
 function wander(
   points: Vec3d[],
@@ -698,6 +710,35 @@ function wander(
   const q = new Vec3d();
   const side = (p: Readonly<Vec3d>, d: Readonly<Vec3d>, m: number) =>
     q.set(p.x + (d.x * m) / radius, p.y + (d.y * m) / radius, p.z + (d.z * m) / radius).normalize();
+  // The routed line's radius of curvature at each point (m), from the turn over its
+  // neighbors, and its least within WANDER_FADE.curveReach m either way.
+  const bend = new Float64Array(n).fill(Infinity);
+  for (let i = 1; i + 1 < n; i++) {
+    const a = points[i - 1]!;
+    const b = points[i]!;
+    const c = points[i + 1]!;
+    const u = q.set(b.x - a.x, b.y - a.y, b.z - a.z);
+    const lu = u.length();
+    const ux = u.x / lu;
+    const uy = u.y / lu;
+    const uz = u.z / lu;
+    const vx = c.x - b.x;
+    const vy = c.y - b.y;
+    const vz = c.z - b.z;
+    const lv = Math.hypot(vx, vy, vz);
+    const turn = Math.acos(Math.min(1, (ux * vx + uy * vy + uz * vz) / lv));
+    const len = ((lu + lv) / 2) * radius;
+    bend[i] = turn > 1e-9 ? len / turn : Infinity;
+  }
+  const tightest = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    let least = Infinity;
+    for (let j = i; j >= 0 && s[i]! - s[j]! <= WANDER_FADE.curveReach; j--)
+      least = Math.min(least, bend[j]!);
+    for (let j = i + 1; j < n && s[j]! - s[i]! <= WANDER_FADE.curveReach; j++)
+      least = Math.min(least, bend[j]!);
+    tightest[i] = least;
+  }
   // The mask: 1 where the road may wander.
   const mask = new Float64Array(n);
   for (let i = 0; i < n; i++) {
@@ -706,6 +747,8 @@ function wander(
     const w = tw ? tw.amp + tw.long : 0;
     if (w === 0) continue;
     let m = smooth(0, WANDER_FADE.ends, Math.min(s[i]!, total - s[i]!));
+    // Only on nearly straight routed line: off below `curve[0]` × the widest shift.
+    m *= smooth(WANDER_FADE.curve[0] * w, WANDER_FADE.curve[1] * w, tightest[i]!);
     for (const cr of crossings)
       m = Math.min(m, smooth(150, WANDER_FADE.crossing, cr.at.distanceTo(points[i]!) * radius));
     if (m > 0) {

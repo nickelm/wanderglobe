@@ -264,7 +264,7 @@ it('aligns the network of a world', async () => {
     let straight = 0;
     let all = 0;
     // The same by class (the class of each stretch's first point), main roads above all.
-    const byClass = new Map<string, { straight: number; all: number }>();
+    const byClass = new Map<string, { straight: number; all: number; sharp: number }>();
     const classOf = (i: number) =>
       al.cls[i] === UNROUTED ? 'unrouted' : (CLASS_KEYS[al.cls[i]!] ?? 'unrouted');
     const p0 = new Vec3d();
@@ -280,7 +280,7 @@ it('aligns the network of a world', async () => {
         const L = p0.distanceTo(p1) * R;
         all += L;
         const ck = classOf(i - 1);
-        const c = byClass.get(ck) ?? { straight: 0, all: 0 };
+        const c = byClass.get(ck) ?? { straight: 0, all: 0, sharp: 0 };
         byClass.set(ck, c);
         c.all += L;
         let turn = 0;
@@ -290,6 +290,8 @@ it('aligns the network of a world', async () => {
           const v = p2.clone().sub(p1).normalize();
           turn = Math.acos(Math.min(1, u.dot(v)));
         }
+        // A turn of more than 60° at one point: a switchback on a mountain road, a fold elsewhere.
+        if (turn > 60 * DEG) c.sharp++;
         run += L;
         runByClass.set(ck, (runByClass.get(ck) ?? 0) + L);
         if (turn > DEG || i + 1 === al.offsets[k + 1]!) {
@@ -310,6 +312,12 @@ it('aligns the network of a world', async () => {
       'straights over 2 km by class: ' +
         [...byClass]
           .map(([key, v]) => `${key} ${((100 * v.straight) / Math.max(v.all, 1)).toFixed(0)}%`)
+          .join(', '),
+    );
+    console.log(
+      'turns over 60° at a point, per 100 km: ' +
+        [...byClass]
+          .map(([key, v]) => `${key} ${((1e5 * v.sharp) / Math.max(v.all, 1)).toFixed(1)}`)
           .join(', '),
     );
   }

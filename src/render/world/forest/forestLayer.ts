@@ -135,9 +135,14 @@ export const OPEN_SPACING = 18;
 export const HEDGE_SPACING = 3.5;
 export const HEDGE_HALF_WIDTH = 1.6;
 export const HEDGE_TREES = 0.1;
-/** Tree rows along roads: spacing (m) and the share of roads with rows, by class. */
+/**
+ * Tree rows along roads: spacing (m), the share of road length with rows by class, and the
+ * runs (m) the choice is made over, so an avenue starts and stops along a road rather than
+ * lining all of it (Niklas, 2026-11-30).
+ */
 export const ROW_SPACING = 11;
 export const ROW_SHARE = [0.2, 0.3];
+export const ROW_RUN = 500;
 /**
  * Woods along rivers: spacing along the bank (m), the rows out from the
  * bank and their chance of a tree, and how far beyond the water the first row stands (m).
@@ -618,10 +623,10 @@ export function* treePlacer(
     }
   }
 
-  // Rows of trees along roads: a share of roads, on one side or both, just
+  // Rows of trees along roads: a share of each road's runs, on one side or both, just
   // outside the road's clearing, poplars in temperate land, birches in the cold.
   for (const st of ctx.roads?.(tileKeyString(t)) ?? []) {
-    const roadHash = cellHash(st.road, 0, 0, cSeed ^ SEED_ROW);
+    const roadHash = cellHash(st.road, Math.floor(st.along / ROW_RUN), 0, cSeed ^ SEED_ROW);
     if (hashBits(roadHash, 0) >= ROW_SHARE[st.roadClass]!) continue;
     const length = st.a.distanceTo(st.b) * R;
     const sides = hashBits(roadHash, 10) < 0.5 ? [1, -1] : [hashBits(roadHash, 10) < 0.75 ? 1 : -1];
