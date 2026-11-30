@@ -281,6 +281,8 @@ Niklas, 2026-11-27, recorded in `docs/decision-log.md`:
 6. **D-081.** Near the camera, individual trees replace the canopy shell; the shell stays for long range. The distance where one gives way to the other is set from the benchmark.
 7. **D-082.** The benchmark package starts now as WP-1.11, inside phase 1, as a measurement that changes no behavior.
 
+Later: D-078 was superseded on 2026-11-30 by D-104 (P-021: 0.75 m within 40 m of the camera), and the grass carpet of package 8 moved to P-021's near cover layer (WP-2.33, D-105).
+
 Feedback of the same day, folded in above: the z-fighting report (diagnosis under _What the code has today_), more local variation at the fine scale (_Local variation at the fine scale_, package 8), and the Valheim references (_What the Valheim references show_).
 
 ## References
@@ -319,7 +321,7 @@ What the counts say about the current renderer:
 - **The walk and the gorge are the heaviest views**, at about 80 draws and 0.6 M triangles: the walk for its trees (10,289 at most, and the forest is its costliest CPU section after the draw), the gorge for its ground cover (7.2 ms on average, nearly as much as the draw).
 - **Under closed forest the walk's view goes dark**: from 2 m the canopy shell closes over the camera (frames at 75 s and 105 s), the case D-081 answers with trees in place of the near shell.
 - **The summit draws no trees** (10,426 m is above every treeline) and makes the most tiles on its turn: the 360° view asks for tiles the first pose did not see.
-- **The finest level drawn is 9 everywhere** (about 6 m spacing at R = 500 km); levels 10 to 12 come with P-017's package 5.
+- **The finest level drawn is 9 everywhere** (24 m between vertices at R = 500 km; 6 m is its data texel, as P-021 notes); levels 10 to 12 come with P-017's package 5.
 
 The result files, with every frame, are `tools/out/bench-<path>-2026-11-28-lavapipe.json` on the machine that ran them; they are not kept in the repository. The G14's run (WP-1.11c) adds frame times and GPU time by pass.
 

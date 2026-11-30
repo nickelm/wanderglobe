@@ -1,6 +1,6 @@
 # TODO
 
-The live list. Detail lives in `docs/build-order.md` (packages) and `docs/decision-log.md` (decisions); this file says where things stand. Updated 2026-11-29.
+The live list. Detail lives in `docs/build-order.md` (packages) and `docs/decision-log.md` (decisions); this file says where things stand. Updated 2026-11-30.
 
 ## Now: Phase 2, Walkable World
 
@@ -15,8 +15,11 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 | WP-2.22 | Free camera                             | done        | P-019 package 3; signed off 2026-11-29; D-096 open.                  |
 | WP-2.9  | Sky and light                           | done        | P-018, D-089, D-098; signed off 2026-11-30.                          |
 | WP-2.2  | Main and local roads that wind          | in progress | D-066, D-100, D-102; 2.2a–c signed off 2026-11-30; 2.2d in progress. |
+| WP-2.29 | Ground detail baseline                  | open        | P-021 package 1; D-107: which GPU the G14 runs use.                  |
+| WP-2.30 | Ruts and packed ground                  | open        | P-021 package 2.                                                     |
 | WP-2.12 | GPU tile pages                          | open        | P-017 package 3.                                                     |
 | WP-2.3  | Settlements at fantasy scale            | open        | D-067.                                                               |
+| WP-2.31 | The near cover kit                      | open        | P-021 package 3.                                                     |
 | WP-2.13 | CDLOD terrain                           | open        | P-017 package 4.                                                     |
 | WP-2.4  | Settlement plans from organic cores     | open        | D-068; first finds why buildings do not show in the browser.         |
 | WP-2.14 | Levels 11 and 12, GPU detail            | open        | P-017 package 5.                                                     |
@@ -24,10 +27,13 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 | WP-2.23 | Flying mount                            | open        | P-019 package 4.                                                     |
 | WP-2.5  | The zone tier                           | open        | D-069.                                                               |
 | WP-2.15 | Micro-relief by terrain type            | open        | P-017 package 6.                                                     |
+| WP-2.32 | Meso relief                             | open        | P-021 package 4; D-104, D-108.                                       |
 | WP-2.6  | Footpaths and game trails               | open        | D-066.                                                               |
 | WP-2.10 | Clouds that move with the weather       | open        | P-018 option 5.                                                      |
 | WP-2.16 | GPU placement; trees for the near shell | open        | P-017 package 7, D-081.                                              |
+| WP-2.33 | The near cover layer                    | open        | P-021 package 5; D-105, D-106.                                       |
 | WP-2.17 | Local variation                         | open        | P-017 package 8; before WP-2.8.                                      |
+| WP-2.34 | Micro detail                            | open        | P-021 package 6.                                                     |
 | WP-2.7  | The diorama grammar and kit             | open        | D-070, D-073, D-074.                                                 |
 | WP-2.8  | Ambient placement                       | open        | D-072, D-075.                                                        |
 | WP-2.28 | Lamps and smoke                         | open        | The rest of D-043's recasting.                                       |
@@ -41,14 +47,13 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 
 Open entries in `docs/decision-log.md`, each with what the code does today and a recommendation.
 
-- [ ] **P-021** ground detail near the player (2026-11-30): meso relief to 0.75 m (revises D-078), a near ground-cover package with the grass carpet from WP-2.17, collision with cover, ruts on roads; six packages WP-2.29 to WP-2.34. Also asks which GPU the G14 runs used (`amd rdna-3`).
 - [ ] **D-099** the terrain's depth pre-pass, off since distant tiles showed holes: re-measure without it; take it up in WP-2.13 if needed.
 - [ ] **D-096** the free camera: every build until phase 4, then `?dev`; P copies the view, G toggles collision; the wheel sets speed, not the field of view.
 - [ ] **P-002** the shape of the difficulty curve (cap 100 is set, D-052); **P-005** binding versus defeating an aspect.
 
 Decided on 2026-11-27: P-016, small-scale structure (D-065 to D-075), now WP-2.1 to WP-2.8 in the build order; P-017, terrain level of detail (D-076 to D-082), with its benchmark as WP-1.11 and nine terrain packages for phase 2.
 
-Decided on 2026-11-26: D-042 planet size, D-043 no modern-era content, D-044 zones, D-045 director nudges, D-046 history owns cultures and names, D-047 save model, D-051 a branch per package with `main` deploying itself, the proposal answers D-052 to D-064, and D-083 (a headless game; only the director is deterministic). On 2026-11-27: D-048 (no binding time budget yet) and D-085 (the alignment pool stays at 8 workers; the GPU's tile synthesis sets the pace), D-086 (the grids halve with the radius; WP-1.6 split in two). On 2026-11-30: D-102 (stone arches over valleys, rope bridges, causeways, winding carved tunnels), D-101 (winding roads' review: no folds, avenues in runs; few roads and summit stairs later), D-100 (roads in the soil's colors, carved tunnels, few bridges), D-098 (WP-2.9b's targets). On 2026-11-29: D-097 (the free camera looks on the right button; Backspace, F8, Mouse 5), D-093 (WP-2.11b leads with the terrain's fragment cost), D-094 (the shared build budget into WP-2.12, the per-node error into WP-2.13), D-095 ("strafe" allowed). On 2026-11-28: D-087 (keep Earth's air), D-088 (the tectonic belts follow the planet), D-089 (P-018: time controls now, the sky early in phase 2), D-050 and D-090 (P-019: controls in the style of the reference games), D-049 (the game's interface deferred to phase 5), D-091 (phase 2's run order) and D-092 (phase 1 closed).
+Decided on 2026-11-26: D-042 planet size, D-043 no modern-era content, D-044 zones, D-045 director nudges, D-046 history owns cultures and names, D-047 save model, D-051 a branch per package with `main` deploying itself, the proposal answers D-052 to D-064, and D-083 (a headless game; only the director is deterministic). On 2026-11-27: D-048 (no binding time budget yet) and D-085 (the alignment pool stays at 8 workers; the GPU's tile synthesis sets the pace), D-086 (the grids halve with the radius; WP-1.6 split in two). On 2026-11-30: D-103 to D-109 (P-021, ground detail: three bands, 0.75 m near the camera, the grass carpet to WP-2.33, cover that collides, budgets on the weaker adapter, hedge banks, WP-2.29 to WP-2.34), D-102 (stone arches over valleys, rope bridges, causeways, winding carved tunnels), D-101 (winding roads' review: no folds, avenues in runs; few roads and summit stairs later), D-100 (roads in the soil's colors, carved tunnels, few bridges), D-098 (WP-2.9b's targets). On 2026-11-29: D-097 (the free camera looks on the right button; Backspace, F8, Mouse 5), D-093 (WP-2.11b leads with the terrain's fragment cost), D-094 (the shared build budget into WP-2.12, the per-node error into WP-2.13), D-095 ("strafe" allowed). On 2026-11-28: D-087 (keep Earth's air), D-088 (the tectonic belts follow the planet), D-089 (P-018: time controls now, the sky early in phase 2), D-050 and D-090 (P-019: controls in the style of the reference games), D-049 (the game's interface deferred to phase 5), D-091 (phase 2's run order) and D-092 (phase 1 closed).
 
 ## Known Gaps
 
