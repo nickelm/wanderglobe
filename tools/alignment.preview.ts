@@ -30,6 +30,7 @@ import { buildAlignments } from '../src/world/networks/build';
 import {
   alignLink,
   CLASS_KEYS,
+  UNROUTED,
   CROSSING_FIELDS,
   groundField,
   GROUND_TUNING,
@@ -262,16 +263,26 @@ it('aligns the network of a world', async () => {
   {
     let straight = 0;
     let all = 0;
+    // The same by class (the class of each stretch's first point), main roads above all.
+    const byClass = new Map<string, { straight: number; all: number }>();
+    const classOf = (i: number) =>
+      al.cls[i] === UNROUTED ? 'unrouted' : (CLASS_KEYS[al.cls[i]!] ?? 'unrouted');
     const p0 = new Vec3d();
     const p1 = new Vec3d();
     const p2 = new Vec3d();
+    const runByClass = new Map<string, number>();
     for (let k = 0; k < al.count; k++) {
       let run = 0;
+      runByClass.clear();
       for (let i = al.offsets[k]! + 1; i < al.offsets[k + 1]!; i++) {
         alignedPoint(al, k, i - 1, p0);
         alignedPoint(al, k, i, p1);
         const L = p0.distanceTo(p1) * R;
         all += L;
+        const ck = classOf(i - 1);
+        const c = byClass.get(ck) ?? { straight: 0, all: 0 };
+        byClass.set(ck, c);
+        c.all += L;
         let turn = 0;
         if (i + 1 < al.offsets[k + 1]!) {
           alignedPoint(al, k, i + 1, p2);
@@ -280,15 +291,26 @@ it('aligns the network of a world', async () => {
           turn = Math.acos(Math.min(1, u.dot(v)));
         }
         run += L;
+        runByClass.set(ck, (runByClass.get(ck) ?? 0) + L);
         if (turn > DEG || i + 1 === al.offsets[k + 1]!) {
-          if (run > 2000) straight += run;
+          if (run > 2000) {
+            straight += run;
+            for (const [key, v] of runByClass) byClass.get(key)!.straight += v;
+          }
           run = 0;
+          runByClass.clear();
         }
       }
     }
     console.log(
       `straights over 2 km: ${((100 * straight) / Math.max(all, 1)).toFixed(0)}% of the length; ` +
         `length ×${(lengthSum / Math.max(chordSum, 1)).toFixed(3)} the anchors' chords`,
+    );
+    console.log(
+      'straights over 2 km by class: ' +
+        [...byClass]
+          .map(([key, v]) => `${key} ${((100 * v.straight) / Math.max(v.all, 1)).toFixed(0)}%`)
+          .join(', '),
     );
   }
   // Where to look: the 2 km of line with the most points (curves and grade breaks: switchbacks).
