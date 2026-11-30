@@ -1,39 +1,64 @@
 /**
- * What each bridge is: its kind and span from the river, the
- * valley and what it carries; the traffic over it; and the detour if it is closed.
+ * What each bridge is: its kind and span from the river, the land
+ * and what it carries; the traffic over it; and the detour if it is closed.
  * Bridges are found where roads cross rivers that need one
  * (`findBridges` in roads.ts); every one is a planning fact. No random
  * numbers.
  *
- * - **Kind.** A suspension bridge over rivers wider than `suspensionWidth`; a
- *   viaduct where a main road crosses a valley deeper than
- *   `viaductDepthRoad`; an arch where the banks are steeper than `archSlope` and
- *   the span short; a truss for long spans; otherwise a beam.
- * - **Span.** The river's width plus abutments; a viaduct spans its valley
- *   (`valleySpan` × its depth); a suspension bridge most of the river.
+ * - **Kind** (`bridgeKind`). Timber for spans of at most `timberSpan`, on local
+ *   roads, and where the land at the crossing is wooded (forest density of at
+ *   least `timberForest`) or cold (tundra, taiga, alpine meadow, ice); stone
+ *   arches otherwise, several of them for a long span (D-100: bridges are
+ *   old and few).
+ * - **Span.** The river's width plus abutments.
  * - **Detour.** The shortest way round on the same network with the bridge's
  *   cell removed, between its neighbors on opposite banks, less the way across,
  *   searched out to `detourReach`.
  */
 import { MinHeap } from '../../core/heap';
+import { Biome } from '../biomes';
 import { BridgeKind, DETOUR_NONE, RoadClass } from './graph';
 import type { BridgeList, RoadNetwork } from './graph';
 import type { GraphContext } from './input';
 import type { RiverGeometry } from './movement';
 
 export const BRIDGE_TUNING = {
-  suspensionWidth: 500,
-  viaductDepthRoad: 80,
-  valleySpan: 4,
-  archSlope: 0.12,
-  archMaxSpan: 250,
-  trussSpan: 120,
+  /** Spans (m) up to this are timber whatever the road and the land. */
+  timberSpan: 25,
+  /** Forest density (0..1) at the crossing from which the land counts as wooded. */
+  timberForest: 0.5,
   /** Abutments: span = river width × `riverSpan` + `abutments` m. */
   riverSpan: 1.4,
   abutments: 20,
   /** Longest detour searched (m); beyond it there is none. */
   detourReach: 400e3,
 };
+
+/** Biomes cold enough that a bridge is built of timber. */
+const COLD_BIOMES: ReadonlySet<number> = new Set([
+  Biome.Tundra,
+  Biome.Taiga,
+  Biome.Alpine,
+  Biome.IceSheet,
+]);
+
+/** Whether `biome` is cold land for the bridge-kind rule. */
+export function coldBiome(biome: number): boolean {
+  return COLD_BIOMES.has(biome);
+}
+
+/**
+ * The kind of a bridge (see the module comment): timber for a short span, a local
+ * road, wooded or cold land; stone otherwise.
+ */
+export function bridgeKind(
+  o: { span: number; main: boolean; forest?: number; cold?: boolean },
+  t: Pick<typeof BRIDGE_TUNING, 'timberSpan' | 'timberForest'> = BRIDGE_TUNING,
+): BridgeKind {
+  if (o.span <= t.timberSpan || !o.main) return BridgeKind.Timber;
+  if ((o.forest ?? 0) >= t.timberForest || o.cold) return BridgeKind.Timber;
+  return BridgeKind.Stone;
+}
 
 /** Empty description arrays for a bridge list of `n` (filled by `describeBridges`). */
 export function bridgeFields(
@@ -56,7 +81,7 @@ export function describeBridges(
   net: RoadNetwork,
   t = BRIDGE_TUNING,
 ): void {
-  const { grid, height, slope } = ctx;
+  const { grid } = ctx;
   const R = ctx.radius;
   // The network as cell adjacency, from its polylines.
   const adj = new Map<number, Set<number>>();
@@ -75,32 +100,22 @@ export function describeBridges(
   for (let i = 0; i < b.cells.length; i++) {
     const c = b.cells[i]!;
     const w = b.riverWidth[i]!;
-    // The valley: banks either side of the river, their height over the river and steepness.
-    let rise = 0;
-    let steep = 0;
-    let banks = 0;
+    // The land at the crossing: the cell and its banks, wooded or cold.
+    let forest = ctx.forest[c]!;
+    let cold = coldBiome(ctx.biome[c]!);
+    let cells = 1;
     for (let k = 0; k < 8; k++) {
       const x = grid.neighbors8[c * 8 + k]!;
       if (x < 0 || rivers.side(c, x) === 0 || rivers.isBridged(x)) continue;
-      rise += Math.max(0, height[x]! - height[c]!);
-      steep += slope[x]!;
-      banks++;
+      forest += ctx.forest[x]!;
+      cold ||= coldBiome(ctx.biome[x]!);
+      cells++;
     }
-    const depth = banks > 0 ? rise / banks : 0;
-    const bankSlope = banks > 0 ? steep / banks : 0;
-    let span = t.riverSpan * w + t.abutments;
-    const roadClass = b.roadClass[i]!;
-    const major = roadClass === RoadClass.Main;
-    let kind: BridgeKind;
-    if (w > t.suspensionWidth) {
-      kind = BridgeKind.Suspension;
-      span = 1.2 * w;
-    } else if (major && depth > t.viaductDepthRoad) {
-      kind = BridgeKind.Viaduct;
-      span = Math.max(span, t.valleySpan * depth);
-    } else if (bankSlope > t.archSlope && span < t.archMaxSpan) kind = BridgeKind.Arch;
-    else if (span > t.trussSpan) kind = BridgeKind.Truss;
-    else kind = BridgeKind.Beam;
+    const span = t.riverSpan * w + t.abutments;
+    const kind = bridgeKind(
+      { span, main: b.roadClass[i]! === RoadClass.Main, forest: forest / cells, cold },
+      t,
+    );
     b.kind[i] = kind;
     b.span[i] = span;
     b.traffic[i] = b.road[i]! >= 0 ? net.traffic[b.road[i]!]! : 0;

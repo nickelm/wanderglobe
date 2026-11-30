@@ -85,7 +85,7 @@ describe('corridor edits', () => {
       const h = fill.apply(at(0, x), 10);
       // Continuous: at most the fade's steepest slope, 1.5 / fade × the bank's ~70 m
       // above the ground at reach − fade, times the 0.25 m step. The aligner sets the
-      // reach so banks meet the ground; a taller fill is a viaduct.
+      // reach so banks meet the ground.
       expect(Math.abs(h - last)).toBeLessThan(0.25 * (1.5 / 10) * 72);
       last = h;
     }

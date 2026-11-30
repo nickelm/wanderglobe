@@ -218,16 +218,14 @@ export interface CrossingList {
   riverWidth: Float32Array;
 }
 
-/** Kinds of bridge, decided on the coarse pass. Codes in `BridgeList.kind`. */
-export const BridgeKind = { Beam: 0, Truss: 1, Arch: 2, Viaduct: 3, Suspension: 4 } as const;
+/**
+ * Kinds of bridge, decided on the coarse pass. Codes in `BridgeList.kind`:
+ * timber for short spans, local roads and wooded or cold land; stone arches
+ * otherwise, several of them for a long span (WP-2.2c, D-100).
+ */
+export const BridgeKind = { Timber: 0, Stone: 1 } as const;
 export type BridgeKind = (typeof BridgeKind)[keyof typeof BridgeKind];
-export const BRIDGE_KIND_NAMES: readonly string[] = [
-  'beam',
-  'truss',
-  'arch',
-  'viaduct',
-  'suspension',
-];
+export const BRIDGE_KIND_NAMES: readonly string[] = ['timber', 'stone'];
 /** `BridgeList.detour` when no way round is found within reach. */
 export const DETOUR_NONE = -1;
 
@@ -243,7 +241,7 @@ export interface BridgeList {
   /** Polyline of the road carried (in the network the bridge belongs to). */
   road: Int32Array;
   roadClass: Uint8Array;
-  /** Kind (BridgeKind), from the river, the valley and what it carries. */
+  /** Kind (BridgeKind), from the span, the land and what it carries. */
   kind: Uint8Array;
   /** Span (m). */
   span: Float32Array;
@@ -254,7 +252,7 @@ export interface BridgeList {
    * falls, or DETOUR_NONE when none is found within reach.
    */
   detour: Float32Array;
-  /** Names ("Brann Bridge", "Oskel Viaduct"), set by the naming stage. */
+  /** Names ("Brann Bridge", "Oskel Bridge II"), set by the naming stage. */
   names: string[];
 }
 

@@ -7,7 +7,8 @@ import { latLonToDirection } from '../src/core/coords';
 import { DEG } from '../src/core/units';
 import { buildWorldGraphWithContext } from '../src/world/graph/builder';
 import { CROSSING_TUNING, crossingScores } from '../src/world/graph/crossings';
-import { BridgeKind, DETOUR_NONE, graphBuffers } from '../src/world/graph/graph';
+import { BridgeKind, DETOUR_NONE, graphBuffers, RoadClass } from '../src/world/graph/graph';
+import { BRIDGE_TUNING, bridgeKind } from '../src/world/graph/bridges';
 import { RIVER_TUNING } from '../src/world/rivers';
 import { BRIDGE_MIN_DISCHARGE, RiverGeometry } from '../src/world/graph/movement';
 import { habitability } from '../src/world/graph/settlements';
@@ -120,13 +121,30 @@ describe('bridges', () => {
       expect(b.span[i]).toBeGreaterThanOrEqual(b.riverWidth[i]!);
       expect(b.traffic[i]).toBeGreaterThanOrEqual(0);
       expect(b.detour[i] === DETOUR_NONE || b.detour[i]! >= 0).toBe(true);
-      expect(b.names[i]).toMatch(/(Bridge|Viaduct)( [IVX]+| \d+)?$/);
+      expect(b.names[i]).toMatch(/ Bridge( [IVX]+| \d+)?$/);
       expect(names.has(b.names[i]!)).toBe(false);
       names.add(b.names[i]!);
     }
     expect(total).toBeGreaterThan(0);
     // A river with several bridges: some can be bypassed over another.
     expect([...graph.bridges.detour].some((d) => d > 0)).toBe(true);
+  });
+
+  it('builds timber for short spans, local roads and wooded or cold land, stone otherwise', () => {
+    const t = BRIDGE_TUNING;
+    expect(bridgeKind({ span: t.timberSpan, main: true })).toBe(BridgeKind.Timber);
+    expect(bridgeKind({ span: t.timberSpan + 1, main: true })).toBe(BridgeKind.Stone);
+    expect(bridgeKind({ span: 300, main: false })).toBe(BridgeKind.Timber);
+    expect(bridgeKind({ span: 300, main: true, forest: t.timberForest })).toBe(BridgeKind.Timber);
+    expect(bridgeKind({ span: 300, main: true, forest: 0.2 })).toBe(BridgeKind.Stone);
+    expect(bridgeKind({ span: 300, main: true, cold: true })).toBe(BridgeKind.Timber);
+    // On the world: stone only on main roads over spans longer than the timber limit.
+    const b = graph.bridges;
+    for (let i = 0; i < b.cells.length; i++) {
+      if (b.roadClass[i] !== RoadClass.Main || b.span[i]! <= t.timberSpan)
+        expect(b.kind[i]).toBe(BridgeKind.Timber);
+      if (b.kind[i] === BridgeKind.Stone) expect(b.roadClass[i]).toBe(RoadClass.Main);
+    }
   });
 
   it('cross every river that needs one, down to the rivers the world draws', () => {

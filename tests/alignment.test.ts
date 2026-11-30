@@ -1,7 +1,7 @@
 /**
  * From a routed path to an alignment: arcs that keep the
- * radius, a profile that keeps the grade, viaducts over deep valleys and
- * tunnels under ridges.
+ * radius, a profile that keeps the grade, fill across valleys and
+ * tunnels under ridges on main roads only.
  */
 import { describe, expect, it } from 'vitest';
 import { latLonToDirection } from '../src/core/coords';
@@ -88,19 +88,32 @@ describe('design profile and earthworks', () => {
     }
   });
 
-  it('puts a main road on a viaduct over the valley and in a tunnel under the ridge', () => {
-    const z = designProfile(ground, s, 0.02, { startZ: 100, endZ: 100 });
-    const st = earthworks(z, ground, EARTHWORK_LIMITS.main);
-    expect(st[Math.round(4000 / step)]).toBe(STRUCTURE.Viaduct);
-    expect(st[Math.round(7000 / step)]).toBe(STRUCTURE.Tunnel);
+  it('fills a main road across the valley and puts it in a tunnel under a tall ridge', () => {
+    // The ridge of 80 m is cut less deep than `tunnelCut`: a cutting. Raised to 120 m, a tunnel.
+    const z0 = designProfile(ground, s, 0.02, { startZ: 100, endZ: 100 });
+    const r = Math.round(7000 / step);
+    expect(ground[r]! - z0[r]!).toBeGreaterThan(20);
+    expect(earthworks(z0, ground, EARTHWORK_LIMITS.main)[r]).toBe(STRUCTURE.Corridor);
+    const tall = ground.map((g, i) => g + 40 * Math.exp(-(((s[i]! - 7000) / 300) ** 2)));
+    const z = designProfile(tall, s, 0.02, { startZ: 100, endZ: 100 });
+    const st = earthworks(z, tall, EARTHWORK_LIMITS.main);
+    // The valley is filled deeper than the old viaduct threshold of 15 m, and stays on the ground.
+    const v = Math.round(4000 / step);
+    expect(z[v]! - ground[v]!).toBeGreaterThan(15);
+    expect(st[v]).toBe(STRUCTURE.Corridor);
+    expect(st[r]).toBe(STRUCTURE.Tunnel);
     expect(st[Math.round(1500 / step)]).toBe(STRUCTURE.Corridor);
     // A local road takes no structures: it follows the ground more closely instead.
-    const zr = designProfile(ground, s, 0.1, { startZ: 100, endZ: 100 });
+    const zr = designProfile(tall, s, 0.1, { startZ: 100, endZ: 100 });
     expect(
-      earthworks(zr, ground, EARTHWORK_LIMITS.local).every((x) => x === STRUCTURE.Corridor),
+      earthworks(zr, tall, EARTHWORK_LIMITS.local).every((x) => x === STRUCTURE.Corridor),
     ).toBe(true);
-    const worst = (zz: number[]) => Math.max(...zz.map((v, i) => Math.abs(v - ground[i]!)));
+    const worst = (zz: number[]) => Math.max(...zz.map((v, i) => Math.abs(v - tall[i]!)));
     expect(worst(zr)).toBeLessThan(worst(z));
+    // No class leaves the ground off its bridges but by a tunnel: the retired code 1 never appears.
+    for (const lim of Object.values(EARTHWORK_LIMITS))
+      for (const x of earthworks(z, tall, lim))
+        expect([STRUCTURE.Corridor, STRUCTURE.Tunnel]).toContain(x);
   });
 });
 

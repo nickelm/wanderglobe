@@ -3,7 +3,7 @@
  * aligned over two height sources, the global grid (CPU, 1.5 km
  * cells) and level-6 tiles (GPU, 96 m samples), and compared: how many route,
  * how long they take, how much longer than straight, their switchbacks,
- * viaducts, tunnels and deepest earthworks.
+ * tunnels and deepest earthworks.
  *
  *   npx vitest run --config vitest.tools.config.ts tools/networks.preview.ts
  *
@@ -231,7 +231,6 @@ it('aligns pieces of a world network over two height sources', async () => {
     let ms = 0;
     let longer = 0;
     let sw = 0;
-    let viaduct = 0;
     let tunnel = 0;
     let deepest = 0;
     let viol = 0;
@@ -267,27 +266,24 @@ it('aligns pieces of a world network over two height sources', async () => {
       longer += L / straight;
       const b = switchbacks(p);
       sw += b;
-      let v = 0;
       let tn = 0;
       for (let i = 1; i < p.s.length; i++) {
         const ds = p.s[i]! - p.s[i - 1]!;
-        if (p.structure[i] === STRUCTURE.Viaduct) v += ds;
         if (p.structure[i] === STRUCTURE.Tunnel) tn += ds;
         if (p.structure[i] === STRUCTURE.Corridor)
           deepest = Math.max(deepest, Math.abs(p.design[i]! - p.ground[i]!));
       }
-      viaduct += v;
       tunnel += tn;
       viol += p.violations.length;
       rows.push(
         `  ${j.name}${used !== j.cls ? ` → ${used}` : ''}: ${(straight / 1000).toFixed(1)} km → ${(L / 1000).toFixed(1)} km, ` +
-          `${b} switchbacks, viaduct ${v.toFixed(0)} m, tunnel ${tn.toFixed(0)} m, ${p.expansions} expansions, ${dt.toFixed(0)} ms`,
+          `${b} switchbacks, tunnel ${tn.toFixed(0)} m, ${p.expansions} expansions, ${dt.toFixed(0)} ms`,
       );
     }
     console.log(
       `\n${src}: ${ok} of ${jobs.length} pieces routed (${fell} by the mountain class), ${km.toFixed(0)} km, ` +
         `${(ms / 1000).toFixed(1)} s (${(ms / Math.max(km, 1)).toFixed(0)} ms/km), length ×${(longer / Math.max(ok, 1)).toFixed(2)} on average, ` +
-        `${sw} switchbacks, viaducts ${(viaduct / 1000).toFixed(1)} km, tunnels ${(tunnel / 1000).toFixed(1)} km, ` +
+        `${sw} switchbacks, tunnels ${(tunnel / 1000).toFixed(1)} km, ` +
         `deepest corridor cut or fill ${deepest.toFixed(0)} m, ${viol} corners tighter than their radius`,
     );
     if (env.ROWS === '1') console.log(rows.join('\n'));

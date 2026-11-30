@@ -72,7 +72,11 @@ function chase(ground = 0) {
 function freeCamera(ground = 0, storage = new MemoryStorage()) {
   const ob = new ObserverCamera(R);
   ob.groundAt = () => ground;
-  const free = new FreeCamera(ob, () => storage, () => '42');
+  const free = new FreeCamera(
+    ob,
+    () => storage,
+    () => '42',
+  );
   return { ob, free, storage };
 }
 

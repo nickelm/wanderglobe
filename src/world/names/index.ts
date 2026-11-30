@@ -15,7 +15,7 @@
  */
 import { rng } from '../../core/rng';
 import type { WorldSeed } from '../../core/rng';
-import { BridgeKind, FeatureKind, RouteKind, STRAIT_MAX_WIDTH, WonderKind } from '../graph/graph';
+import { FeatureKind, RouteKind, STRAIT_MAX_WIDTH, WonderKind } from '../graph/graph';
 import type { BridgeList, SettlementList, WorldGraph } from '../graph/graph';
 import { ISLAND_FLAVOR, LAND_FLAVORS } from './flavors';
 import { Toponymy } from './toponymy';
@@ -140,7 +140,7 @@ const ROMAN = ['', '', ' II', ' III', ' IV', ' V', ' VI', ' VII', ' VIII', ' IX'
 
 /**
  * Names the bridges of `b` in place: after the nearest town within
- * BRIDGE_TOWN_REACH ("Brann Bridge", "Oskel Viaduct"), else a
+ * BRIDGE_TOWN_REACH ("Brann Bridge", of either kind), else a
  * fresh name in the nearest town's flavor; a name already in `used` takes a
  * numeral ("Brann Bridge II").
  */
@@ -167,9 +167,8 @@ export function nameBridges(
     const dist = best >= 0 ? Math.acos(Math.min(1, bestDot)) * graph.radius : Infinity;
     const node = best >= 0 ? s.node[best]! : -1;
     const flavor = node >= 0 ? graph.nodes[node]!.flavor : LAND_FLAVORS[0]!;
-    const generic = b.kind[i] === BridgeKind.Viaduct ? 'Viaduct' : 'Bridge';
     const place = dist <= BRIDGE_TOWN_REACH ? s.names[best]! : t.proper(flavor);
-    const stem = `${place} ${generic}`;
+    const stem = `${place} Bridge`;
     let name = stem;
     for (let n = 2; used.has(name); n++)
       name = n < ROMAN.length ? `${stem}${ROMAN[n]}` : `${stem} ${n}`;

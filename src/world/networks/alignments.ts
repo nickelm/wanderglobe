@@ -17,7 +17,7 @@ import type { BridgeList } from '../graph/graph';
 import { FORMATION_HALF_WIDTH } from './pieces';
 
 /** Version of the stored record and the stage that made it: a stored record of another is aligned anew. */
-export const ALIGNMENT_VERSION = 5;
+export const ALIGNMENT_VERSION = 6;
 
 export interface Alignments {
   version: number;
@@ -140,7 +140,7 @@ export const CLASS_PRIORITY: Record<ClassKey, number> = {
 /**
  * The corridor edits of every link: one per run of points carried on
  * the ground in one class, its banks reaching as far as its deepest cut or
- * fill needs. Unrouted pieces, viaducts and tunnels get none.
+ * fill needs. Unrouted pieces, bridges and tunnels get none.
  */
 export function alignmentCorridors(al: Alignments): CorridorEdit[] {
   const out: CorridorEdit[] = [];
@@ -196,33 +196,57 @@ export function linksByLine(al: Alignments, network: Network): Map<number, numbe
   return m;
 }
 
+/** Fill (m) above which `alignmentStats` counts a main road's length as deeply filled. */
+export const MAIN_FILL_REPORT = 15;
+
 /** Summary numbers for logs and previews. */
 export function alignmentStats(al: Alignments) {
   let km = 0;
-  let viaduct = 0;
   let tunnel = 0;
   let unrouted = 0;
   let fellBack = 0;
   let forced = 0;
+  let tunnels = 0;
+  let longestTunnel = 0;
+  let mainFill = 0;
+  let mainFillKm = 0;
+  const main = CLASS_KEYS.indexOf('main');
   const a = new Vec3d();
   const b = new Vec3d();
   for (let k = 0; k < al.count; k++) {
     unrouted += al.unrouted[k]!;
     fellBack += al.fellBack[k]!;
     forced += al.forced[k]!;
+    // The tunnel being walked (km): a run of segments that end in a tunnel point.
+    let run = 0;
     for (let i = al.offsets[k]! + 1; i < al.offsets[k + 1]!; i++) {
       const d = alignedPoint(al, k, i, a).distanceTo(alignedPoint(al, k, i - 1, b)) * al.radius;
       km += d / 1000;
-      if (al.structure[i] === STRUCTURE.Viaduct) viaduct += d / 1000;
-      if (al.structure[i] === STRUCTURE.Tunnel) tunnel += d / 1000;
+      if (al.structure[i] === STRUCTURE.Tunnel) {
+        tunnel += d / 1000;
+        if (run === 0) tunnels++;
+        run += d / 1000;
+        longestTunnel = Math.max(longestTunnel, run);
+      } else run = 0;
+      // Fill on main roads carried on the ground (bridges over rivers aside).
+      if (al.cls[i] === main && al.structure[i] === STRUCTURE.Corridor) {
+        const fill = al.design[i]! - al.ground[i]!;
+        mainFill = Math.max(mainFill, fill);
+        if (fill > MAIN_FILL_REPORT) mainFillKm += d / 1000;
+      }
     }
   }
   return {
     links: al.count,
     points: al.design.length,
     km,
-    viaduct,
     tunnel,
+    /** Tunnels (runs of tunnel points) and the longest (km). */
+    tunnels,
+    longestTunnel,
+    /** The deepest fill on a main road off its bridges (m), and the km of main road filled over MAIN_FILL_REPORT m. */
+    mainFill,
+    mainFillKm,
     unrouted,
     fellBack,
     forced,

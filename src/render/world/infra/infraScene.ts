@@ -3,7 +3,7 @@
  * world graph:
  *
  * - `segments`: roads smoothed like rivers, or along their alignments where the
- *   world has them, off viaducts and tunnels. Same 8-field layout as
+ *   world has them, off bridges and tunnels. Same 8-field layout as
  *   RiverSegments, with each segment's RoadSurface in `codes`.
  * - `lights`: night lights per settlement, 8 floats each (direction xyz,
  *   radius; intensity, built-up radius, kind, outline). The terrain draws the
@@ -238,7 +238,7 @@ export class InfraScene {
         let along = 0;
         const link = aligned?.get(k);
         let sm: number[][];
-        // Segment i → i + 1 is drawn on the ground unless a viaduct or tunnel carries it.
+        // Segment i → i + 1 is drawn on the ground unless a bridge or tunnel carries it.
         let onGround = (_i: number) => true;
         if (link !== undefined && alignments) {
           const o = alignments.offsets[link]!;
@@ -249,7 +249,7 @@ export class InfraScene {
             alignedPoint(alignments, link, o + i, p);
             sm.push([p.x, p.y, p.z, w]);
           }
-          // Bridges and viaducts carry the road on the kit's decks.
+          // Bridges carry the road on the kit's decks; tunnels carry it underground.
           onGround = (i) => alignments.structure[o + i + 1] === STRUCTURE.Corridor;
         } else {
           const pts: number[][] = [];

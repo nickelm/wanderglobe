@@ -1,5 +1,5 @@
 /**
- * Bridges and viaducts near the camera: the alignment tier's
+ * Bridges near the camera: the alignment tier's
  * structures (`bridgeRecords`), assembled from the bridge kit (`bridgeKit.ts`)
  * when they come within `range`, one merged mesh each, lit like the buildings.
  * Hidden above `maxAltitude` and while the terrain is exaggerated (structures

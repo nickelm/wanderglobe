@@ -8,9 +8,10 @@
  *   class, or its fallbacks in turn (down to the mountain class) where the
  *   class finds no route; near the anchors any ground may be cut or filled.
  *   Where no class finds one, the last is routed again over ground of any
- *   steepness at a high price (`forced`, counted for review), with the
- *   viaduct and tunnel thresholds of a main road, so a canyon gets a
- *   viaduct rather than a bank as tall as it is deep. A piece neither class can route keeps its straight chord, follows
+ *   steepness at a high price (`forced`, counted for review); a forced piece's
+ *   profile follows that ground (`FOLLOW_GROUND`), climbing over rather than
+ *   cutting through, and takes the tunnel threshold of the link's own class,
+ *   so only a main road tunnels there. A piece neither class can route keeps its straight chord, follows
  *   the ground and carries no corridor (`UNROUTED`).
  * - **Plan.** The pieces' corners join into one list of unit directions; each
  *   corner, the anchors' included, is rounded in a gnomonic frame at the
@@ -44,6 +45,8 @@ export type ClassKey = keyof typeof ROUTE_CLASSES;
 /** Class codes stored per point (`AlignedLink.cls`); UNROUTED marks a piece no class could route. */
 export const CLASS_KEYS: readonly ClassKey[] = ['main', 'local', 'mountainRoad', 'track'];
 export const UNROUTED = 255;
+/** The grade bound (m/m) of a profile that follows the ground: unrouted and forced pieces. */
+export const FOLLOW_GROUND = 10;
 
 /**
  * Router lattice spacing per class (m): the spike's coarsened
@@ -73,8 +76,6 @@ export const LINK_TUNING = {
   relax: 250,
   /** Weighted A*: paths at most this factor dearer, for a fraction of the search. */
   greed: 1.5,
-  /** Structure thresholds on forced pieces, whatever their class: a canyon gets a viaduct, not a 100 m bank. */
-  forcedLimits: { viaductFill: 15, tunnelCut: 30 },
   /** Thinning tolerances (m). */
   tolerance: { plan: 1, profile: 0.25 },
 };
@@ -389,7 +390,11 @@ export function alignLink(
   }
   // 3. Profile and earthworks along the whole link.
   const ground = points.map((p) => height(p));
-  const grade = cls.map((c) => (c === UNROUTED ? 10 : ROUTE_CLASSES[CLASS_KEYS[c]!].maxGrade));
+  // An unrouted piece follows the ground, and so does a forced one (WP-2.2c): it climbs over
+  // the pass it was routed across rather than cutting through it.
+  const grade = cls.map((c, i) =>
+    c === UNROUTED || forcedAt[i] ? FOLLOW_GROUND : ROUTE_CLASSES[CLASS_KEYS[c]!].maxGrade,
+  );
   const design = designProfile(ground, s, grade, {
     startZ: ground[0],
     endZ: ground[ground.length - 1],
@@ -426,7 +431,7 @@ export function alignLink(
         design[k] = Math.max(design[k]!, deck);
         bridge[k] = 1;
       }
-      // The approaches climb to the deck within the grade (an embankment, or a viaduct).
+      // The approaches climb to the deck within the grade, on an embankment.
       for (let k = hi + 1; k < points.length; k++) {
         const z = design[k - 1]! - grade[k]! * (s[k]! - s[k - 1]!);
         if (design[k]! >= z) break;
@@ -453,11 +458,9 @@ export function alignLink(
     const c = cls[i]!;
     if (bridge[i]) return STRUCTURE.Bridge;
     if (c === UNROUTED) return STRUCTURE.Corridor;
-    const lim = forcedAt[i] ? LINK_TUNING.forcedLimits : EARTHWORK_LIMITS[CLASS_KEYS[c]!];
-    const d = z - ground[i]!;
-    if (d > lim.viaductFill) return STRUCTURE.Viaduct;
-    if (-d > lim.tunnelCut) return STRUCTURE.Tunnel;
-    return STRUCTURE.Corridor;
+    // A forced piece tunnels only where the link's own class does: main roads.
+    const lim = EARTHWORK_LIMITS[forcedAt[i] ? task.cls : CLASS_KEYS[c]!];
+    return ground[i]! - z > lim.tunnelCut ? STRUCTURE.Tunnel : STRUCTURE.Corridor;
   });
   // 4. Thin for storage.
   const keep = thin(

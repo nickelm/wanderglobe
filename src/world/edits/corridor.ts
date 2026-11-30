@@ -11,8 +11,8 @@
  * so an embankment falls at 1 : fillRun to the ground and a cutting rises at
  * 1 : cutRun to it, with no case split between cut and fill. Over the last
  * `fade` meters before `reach` the edit blends back to the terrain, so it
- * never ends in a step; a corridor that would need banks wider than its reach
- * is a viaduct or a tunnel, which the aligner makes a structure instead.
+ * never ends in a step; the aligner sets the reach from a run's deepest cut or
+ * fill so the banks meet the ground, and makes a main road's deepest cuts tunnels.
  *
  * Segments are chords between unit directions, measured like the river carve
  * (`carveRivers` in tileSynth.ts): the chord's distance × R. A chord sags

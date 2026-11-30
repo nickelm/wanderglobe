@@ -14,30 +14,31 @@
  *   average over `verticalCurve` m then rounds crests and sags (an average of
  *   grade-bounded curves stays bounded). The ends are pinned to their anchors'
  *   elevations.
- * - **Earthworks** (`earthworks`). Design minus ground: fill beyond
- *   `viaductFill` becomes a viaduct, cut beyond `tunnelCut` a tunnel, the rest
- *   a corridor of cut and fill (`STRUCTURE`).
+ * - **Earthworks** (`earthworks`). Design minus ground: cut beyond `tunnelCut`
+ *   becomes a tunnel, a carved passage that only main roads take; the rest is a
+ *   corridor of cut and fill (`STRUCTURE`). Off its bridges a road stays on the
+ *   ground (D-100): it descends into a valley and fills what its grade needs.
  *
  * Plane coordinates in meters, as the router's. Pure and deterministic.
  */
 
-/** What carries the line at a point. */
-export const STRUCTURE = { Corridor: 0, Viaduct: 1, Tunnel: 2, Bridge: 3 } as const;
+/** What carries the line at a point. Code 1 is retired (WP-2.2c, D-100): no point carries it. */
+export const STRUCTURE = { Corridor: 0, Tunnel: 2, Bridge: 3 } as const;
 export type Structure = (typeof STRUCTURE)[keyof typeof STRUCTURE];
 
 /** Thresholds of the structure options per class. */
 export interface EarthworkLimits {
-  /** Fill (m) above which the line goes on a viaduct; Infinity for none. */
-  viaductFill: number;
-  /** Cut (m) above which it goes into a tunnel; Infinity for none. */
+  /** Cut (m) above which the line goes into a tunnel; Infinity for none. */
   tunnelCut: number;
 }
 
 export const EARTHWORK_LIMITS = {
-  main: { viaductFill: 15, tunnelCut: 40 },
-  local: { viaductFill: Infinity, tunnelCut: Infinity },
-  mountainRoad: { viaductFill: Infinity, tunnelCut: Infinity },
-  track: { viaductFill: Infinity, tunnelCut: Infinity },
+  // A main road tunnels only under a deep cut (WP-2.2c: 50 m, from 40), so its tunnels
+  // are short carved passages; the other classes climb over.
+  main: { tunnelCut: 50 },
+  local: { tunnelCut: Infinity },
+  mountainRoad: { tunnelCut: Infinity },
+  track: { tunnelCut: Infinity },
 } satisfies Record<string, EarthworkLimits>;
 
 export interface Plan {
@@ -255,16 +256,13 @@ function movingAverage(v: readonly number[], s: readonly number[], window: numbe
   return out;
 }
 
-/** The structure carrying the line at each point: viaduct, tunnel or corridor. */
+/** The structure carrying the line at each point: tunnel or corridor. */
 export function earthworks(
   design: readonly number[],
   ground: readonly number[],
   limits: EarthworkLimits,
 ): Structure[] {
-  return design.map((z, i) => {
-    const d = z - ground[i]!;
-    if (d > limits.viaductFill) return STRUCTURE.Viaduct;
-    if (-d > limits.tunnelCut) return STRUCTURE.Tunnel;
-    return STRUCTURE.Corridor;
-  });
+  return design.map((z, i) =>
+    ground[i]! - z > limits.tunnelCut ? STRUCTURE.Tunnel : STRUCTURE.Corridor,
+  );
 }

@@ -1,10 +1,9 @@
 /**
  * The structures the bridge kit draws, from the alignment
- * record: one per river crossing (the run of `Bridge` points around it) and
- * one per stretch of viaduct (runs of `Viaduct` points, cut into pieces of at
- * most `VIADUCT_PIECE` m so each can be culled and built on its own). Each run
+ * record: one per river crossing (the run of `Bridge` points around it), which
  * takes its neighbors on the ground at both ends, so the deck meets the
- * formation. Pure: no three.js.
+ * formation. A crossing matched to a network bridge takes its kind; any other
+ * takes the kind rule's answer for its span and its road's class. Pure: no three.js.
  */
 import { Vec3d } from '../../../core/vec3d';
 import { STRUCTURE } from '../../../world/networks/alignment';
@@ -12,10 +11,9 @@ import { alignedPoint } from '../../../world/networks/alignments';
 import type { Alignments, NetworkBridges } from '../../../world/networks/alignments';
 import { CLASS_KEYS, CROSSING_FIELDS, UNROUTED } from '../../../world/networks/link';
 import { FORMATION_HALF_WIDTH } from '../../../world/networks/pieces';
-import { BridgeKind } from '../../../world/graph/graph';
+import { BRIDGE_KIND_NAMES } from '../../../world/graph/graph';
+import { bridgeKind } from '../../../world/graph/bridges';
 import type { BridgeLine, BridgeStyle } from './bridgeKit';
-
-export const VIADUCT_PIECE = 1200;
 
 export interface BridgeRecord {
   line: BridgeLine;
@@ -23,10 +21,11 @@ export interface BridgeRecord {
   center: Vec3d;
   /** Length along the deck (m). */
   length: number;
-  /** The crossing it bridges, or −1 for a viaduct. */
+  /** The crossing it bridges. */
   crossing: number;
 }
 
+/** The runs of `kind` points of link `k`, each with a neighbor on either side. */
 function runs(al: Alignments, k: number, kind: number): [number, number][] {
   const out: [number, number][] = [];
   const o = al.offsets[k]!;
@@ -74,7 +73,7 @@ function measure(line: BridgeLine, R: number): { center: Vec3d; length: number }
   return { center: center.normalize(), length };
 }
 
-/** The bridges and viaducts of `al`; with `nb`, matched bridges take their network kind. */
+/** The bridges of `al`; with `nb`, matched bridges take their network kind. */
 export function bridgeRecords(al: Alignments, nb: NetworkBridges | null = null): BridgeRecord[] {
   const R = al.radius;
   const out: BridgeRecord[] = [];
@@ -96,35 +95,15 @@ export function bridgeRecords(al: Alignments, nb: NetworkBridges | null = null):
       }
     }
     if (!best) continue;
-    let style: BridgeStyle = 'beam';
     const b = al.crossingBridge[c]!;
-    if (nb && b >= 0) {
-      const kind = nb.road.kind[b];
-      style =
-        kind === BridgeKind.Truss || kind === BridgeKind.Suspension
-          ? 'truss'
-          : kind === BridgeKind.Viaduct
-            ? 'viaduct'
-            : 'beam';
-    }
+    const cls = al.cls[Math.min(best[1], best[0] + 1)]!;
+    const kind =
+      nb && b >= 0
+        ? nb.road.kind[b]!
+        : bridgeKind({ span: al.crossings[o + 6]!, main: cls === CLASS_KEYS.indexOf('main') });
+    const style = (BRIDGE_KIND_NAMES[kind] ?? 'stone') as BridgeStyle;
     const line = lineOf(al, k, best[0], best[1], style);
     out.push({ line, crossing: c, ...measure(line, R) });
-  }
-  for (let k = 0; k < al.count; k++) {
-    for (const [i0, i1] of runs(al, k, STRUCTURE.Viaduct)) {
-      // Pieces of at most VIADUCT_PIECE m, sharing their end points.
-      let a = i0;
-      let run = 0;
-      for (let i = i0 + 1; i <= i1; i++) {
-        run += alignedPoint(al, k, i).distanceTo(alignedPoint(al, k, i - 1)) * R;
-        if (run >= VIADUCT_PIECE || i === i1) {
-          const line = lineOf(al, k, a, i, 'viaduct');
-          out.push({ line, crossing: -1, ...measure(line, R) });
-          a = i;
-          run = 0;
-        }
-      }
-    }
   }
   return out;
 }

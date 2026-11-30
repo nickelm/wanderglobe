@@ -1,6 +1,6 @@
 {
   "seed": "1983",
-  "generatorVersion": 5,
+  "generatorVersion": 6,
   "globalResolution": 512,
   "name": "walk",
   "description": "From village 150 over open ground into closed forest: the edge 350 m out, 610 m at 5.5 m/s on a heading of 0°",

@@ -47,8 +47,8 @@ export interface RouteClass {
   /** Cost per meter of the ground's departure from the move's straight grade, per meter of move. */
   earthWeight: number;
   /**
-   * Steepest ground taken, as a multiple of `maxGrade`: classes with
-   * viaducts and tunnels can cut and fill hard; the rest must keep near the ground.
+   * Steepest ground taken, as a multiple of `maxGrade`; the profile cuts and
+   * fills what is steeper than `maxGrade` (a main road tunnels under its deepest cuts).
    */
   maxOver: number;
 }

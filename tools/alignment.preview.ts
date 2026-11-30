@@ -9,14 +9,17 @@
  * Env: SEED (1983), GRES (512), LIMIT (tasks, default all), FROM (first task),
  * NEAR=lat,lon,km (only links with an anchor that
  * close), ROWS=1 (a line per link), SAVE=path (writes the record with
- * v8.serialize, for `ALIGNMENTS=path` in tools/render.preview.ts),
+ * v8.serialize, for `ALIGNMENTS=path` in tools/render.preview.ts), LOAD=path
+ * (measures a saved record instead of aligning: no GPU, no tiles),
  * ALIGN_TUNING='{"greed":1.5,"spacing":{"local":40}}'.
  */
-import { writeFileSync } from 'node:fs';
-import { serialize } from 'node:v8';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { deserialize, serialize } from 'node:v8';
 import { it } from 'vitest';
 import { latLonToDirection } from '../src/core/coords';
 import { DEG } from '../src/core/units';
+import { BRIDGE_KIND_NAMES, RoadClass } from '../src/world/graph/graph';
+import { STRUCTURE } from '../src/world/networks/alignment';
 import { buildWorld } from '../src/world/worldBuild';
 import { TileSynthesizer } from '../src/world/gpu/tileSynth';
 import {
@@ -24,6 +27,8 @@ import {
   alignmentCorridors,
   alignmentStats,
   linksByLine,
+  MAIN_FILL_REPORT,
+  type Alignments,
   matchBridges,
 } from '../src/world/networks/alignments';
 import { buildAlignments } from '../src/world/networks/build';
@@ -61,37 +66,9 @@ if (env.ALIGN_TUNING) {
 }
 
 it('aligns the network of a world', async () => {
-  const gpu = await testGpu();
-  if (!gpu) throw new Error('No WebGPU adapter (Dawn) available');
   const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed: env.SEED ?? '1983' });
   const params = { ...DEFAULT_PLANET_PARAMS, seed: built.seed };
   const R = params.radius;
-  const { global } = await previewWorld(
-    gpu,
-    params,
-    COARSE_RESOLUTION,
-    Number(env.GRES ?? DEFAULT_GLOBAL_RESOLUTION),
-  );
-  const index = new RiverIndex(global.finish.rivers, {
-    height: global.height,
-    radius: R,
-    lakeDepth: global.finish.drainage.lakeDepth,
-    channels: global.finish.channels,
-  });
-  const synth = new TileSynthesizer(global.grid, {
-    seed: params.seed,
-    reliefScale: params.reliefScale,
-    radius: R,
-    biome: global.finish.biome,
-    lakeDepth: global.finish.drainage.lakeDepth,
-    height: global.height,
-    forest: global.finish.forest,
-    treeline: global.finish.treeline,
-    lithology: global.finish.lithology,
-    basinCell: global.finish.drainage.basinCell,
-    basinLevel: global.finish.drainage.basinLevel,
-    index,
-  });
   let tasks = linkTasks(built.graph, R);
   if (env.NEAR) {
     const [lat, lon, km] = env.NEAR.split(',').map(Number) as [number, number, number];
@@ -109,73 +86,114 @@ it('aligns the network of a world', async () => {
   let synthMs = 0;
   let alignMs = 0;
   let missing = 0;
-  let crossings = 0;
+  const rows: string[] = [];
+  let index = null as RiverIndex | null;
+  const align = async (): Promise<Alignments> => {
+    const gpu = await testGpu();
+    if (!gpu) throw new Error('No WebGPU adapter (Dawn) available');
+    const { global } = await previewWorld(
+      gpu,
+      params,
+      COARSE_RESOLUTION,
+      Number(env.GRES ?? DEFAULT_GLOBAL_RESOLUTION),
+    );
+    const rivers = new RiverIndex(global.finish.rivers, {
+      height: global.height,
+      radius: R,
+      lakeDepth: global.finish.drainage.lakeDepth,
+      channels: global.finish.channels,
+    });
+    const synth = new TileSynthesizer(global.grid, {
+      seed: params.seed,
+      reliefScale: params.reliefScale,
+      radius: R,
+      biome: global.finish.biome,
+      lakeDepth: global.finish.drainage.lakeDepth,
+      height: global.height,
+      forest: global.finish.forest,
+      treeline: global.finish.treeline,
+      lithology: global.finish.lithology,
+      basinCell: global.finish.drainage.basinCell,
+      basinLevel: global.finish.drainage.basinLevel,
+      index: rivers,
+    });
+    index = rivers;
+    const field = groundField(params.seed, R);
+    let last = 0;
+    return buildAlignments({
+      tasks,
+      radius: R,
+      workers: 1,
+      synthesize: async (keys) => {
+        const t0 = performance.now();
+        const out = (await synth.generate(keys)).map((t) => ({
+          height: t.height,
+          cover: env.GROUND === '0' ? undefined : groundCover(t.material),
+        }));
+        synthMs += performance.now() - t0;
+        return out;
+      },
+      rivers: env.RIVERS === '0' ? undefined : (keys) => taskRivers(rivers, keys, R),
+      run: (task, tiles, rivers) => {
+        const t0 = performance.now();
+        const ground = tileHeightSampler(new Map(tiles));
+        const link = alignLink(
+          task,
+          {
+            height: ground.height,
+            cover: ground.cover,
+            rivers: rivers ?? undefined,
+            field: env.GROUND === '0' ? undefined : field,
+            seed: env.WANDER === '0' ? undefined : params.seed,
+          },
+          R,
+        );
+        missing += ground.missing();
+        alignMs += performance.now() - t0;
+        rows.push(
+          `  ${task.id} road ${task.line} (${task.cls}): ` +
+            `${(link.length / 1000).toFixed(1)} km, ${link.design.length} points, ${link.fellBack} fell back, ` +
+            `${link.forced} forced, ${link.unrouted} unrouted, ${link.violations} tight, ${(performance.now() - t0).toFixed(0)} ms`,
+        );
+        return Promise.resolve(link);
+      },
+      onProgress: (f, done, total) => {
+        if (f - last >= 0.05 || done === total) {
+          last = f;
+          console.log(`${(f * 100).toFixed(0)}% (${done}/${total} links)`);
+        }
+      },
+    });
+  };
+  const al = env.LOAD ? (deserialize(readFileSync(env.LOAD)) as Alignments) : await align();
+  // Length against the anchors' chords, and the river crossings, from the record.
   let chordSum = 0;
   let lengthSum = 0;
-  const spans: number[] = [];
-  const widths: number[] = [];
-  const field = groundField(params.seed, R);
-  const rows: string[] = [];
-  let last = 0;
-  const al = await buildAlignments({
-    tasks,
-    radius: R,
-    workers: 1,
-    synthesize: async (keys) => {
-      const t0 = performance.now();
-      const out = (await synth.generate(keys)).map((t) => ({
-        height: t.height,
-        cover: env.GROUND === '0' ? undefined : groundCover(t.material),
-      }));
-      synthMs += performance.now() - t0;
-      return out;
-    },
-    rivers: env.RIVERS === '0' ? undefined : (keys) => taskRivers(index, keys, R),
-    run: (task, tiles, rivers) => {
-      const t0 = performance.now();
-      const ground = tileHeightSampler(new Map(tiles));
-      const link = alignLink(
-        task,
-        {
-          height: ground.height,
-          cover: ground.cover,
-          rivers: rivers ?? undefined,
-          field: env.GROUND === '0' ? undefined : field,
-          seed: env.WANDER === '0' ? undefined : params.seed,
-        },
-        R,
-      );
-      crossings += link.crossings.length / CROSSING_FIELDS;
-      let chord = 0;
+  const byId = new Map(tasks.map((t) => [t.id, t]));
+  {
+    const sorted = [...byId.keys()].sort((x, y) => x - y);
+    const p0 = new Vec3d();
+    const p1 = new Vec3d();
+    for (let k = 0; k < al.count; k++) {
+      const task = byId.get(sorted[k]!)!;
       for (let i = 3; i < task.anchors.length; i += 3)
-        chord +=
+        chordSum +=
           Math.hypot(
             task.anchors[i]! - task.anchors[i - 3]!,
             task.anchors[i + 1]! - task.anchors[i - 2]!,
             task.anchors[i + 2]! - task.anchors[i - 1]!,
           ) * R;
-      chordSum += chord;
-      lengthSum += link.length;
-      for (let c = 0; c < link.crossings.length; c += CROSSING_FIELDS) {
-        spans.push(link.crossings[c + 6]!);
-        widths.push(link.crossings[c + 5]!);
-      }
-      missing += ground.missing();
-      alignMs += performance.now() - t0;
-      rows.push(
-        `  ${task.id} road ${task.line} (${task.cls}): ` +
-          `${(link.length / 1000).toFixed(1)} km, ${link.design.length} points, ${link.fellBack} fell back, ` +
-          `${link.forced} forced, ${link.unrouted} unrouted, ${link.violations} tight, ${(performance.now() - t0).toFixed(0)} ms`,
-      );
-      return Promise.resolve(link);
-    },
-    onProgress: (f, done, total) => {
-      if (f - last >= 0.05 || done === total) {
-        last = f;
-        console.log(`${(f * 100).toFixed(0)}% (${done}/${total} links)`);
-      }
-    },
-  });
+      for (let i = al.offsets[k]! + 1; i < al.offsets[k + 1]!; i++)
+        lengthSum += alignedPoint(al, k, i - 1, p0).distanceTo(alignedPoint(al, k, i, p1)) * R;
+    }
+  }
+  const crossings = al.crossingLink.length;
+  const spans: number[] = [];
+  const widths: number[] = [];
+  for (let c = 0; c < crossings; c++) {
+    spans.push(al.crossings[c * CROSSING_FIELDS + 6]!);
+    widths.push(al.crossings[c * CROSSING_FIELDS + 5]!);
+  }
   const s = alignmentStats(al);
   const classes = new Map<string, number>();
   for (const c of al.cls) {
@@ -189,11 +207,80 @@ it('aligns the network of a world', async () => {
   console.log(
     `seed ${built.seed}: ${s.links} links, ${s.km.toFixed(0)} km in ${(al.ms / 1000).toFixed(1)} s ` +
       `(${(alignMs / s.km).toFixed(1)} ms/km aligning; tiles ${al.tiles} in ${(synthMs / 1000).toFixed(1)} s), ` +
-      `${s.fellBack} pieces by a fallback class, ${s.forced} forced, ${s.unrouted} unrouted, viaducts ${s.viaduct.toFixed(1)} km, ` +
-      `tunnels ${s.tunnel.toFixed(1)} km, ${s.points} points (${(s.bytes / 2 ** 20).toFixed(1)} MiB), ` +
+      `${s.fellBack} pieces by a fallback class, ${s.forced} forced, ${s.unrouted} unrouted, ` +
+      `tunnels ${s.tunnel.toFixed(1)} km in ${s.tunnels} (longest ${s.longestTunnel.toFixed(2)} km), ` +
+      `deepest main-road fill ${s.mainFill.toFixed(1)} m (${s.mainFillKm.toFixed(1)} km over ${MAIN_FILL_REPORT} m), ` +
+      `${s.points} points (${(s.bytes / 2 ** 20).toFixed(1)} MiB), ` +
       `${corridors.length} corridors indexed in ${(performance.now() - t0).toFixed(0)} ms, ${missing} lookups off the tiles`,
   );
   console.log('points per class', Object.fromEntries(classes));
+  {
+    // By the graph's class of each link's road and the class carrying each point (a forced
+    // piece takes the mountain class): tunnel km, forced pieces, and the fill on main roads
+    // off their bridges and tunnels.
+    const roadOf = (k: number) =>
+      built.graph.roads.roadClass[al.line[k]!] === RoadClass.Main ? 'main' : 'local';
+    const tunnelKm = new Map<string, number>();
+    const forcedBy = new Map<string, number>();
+    const fill = new Map<string, number>();
+    const fillKm = [15, 30, 60].map(() => 0);
+    let deepest = 0;
+    let anyCut = 0;
+    let anyFill = 0;
+    const earthKm = [0, 0, 0];
+    const steepKm = [0, 0];
+    const p0 = new Vec3d();
+    const p1 = new Vec3d();
+    for (let k = 0; k < al.count; k++) {
+      const road = roadOf(k);
+      forcedBy.set(road, (forcedBy.get(road) ?? 0) + al.forced[k]!);
+      for (let i = al.offsets[k]! + 1; i < al.offsets[k + 1]!; i++) {
+        const key = `${road} road/${CLASS_KEYS[al.cls[i]!] ?? 'unrouted'}`;
+        const d = alignedPoint(al, k, i - 1, p0).distanceTo(alignedPoint(al, k, i, p1)) * R;
+        if (al.structure[i] === STRUCTURE.Tunnel)
+          tunnelKm.set(key, (tunnelKm.get(key) ?? 0) + d / 1000);
+        if (al.structure[i] !== STRUCTURE.Corridor) continue;
+        // Every road on the ground: its deepest earthworks and its steepest grades.
+        const e = al.design[i]! - al.ground[i]!;
+        anyCut = Math.max(anyCut, -e);
+        anyFill = Math.max(anyFill, e);
+        [30, 60, 120].forEach((t, q) => {
+          if (Math.abs(e) > t) earthKm[q]! += d / 1000;
+        });
+        const g = d > 0 ? Math.abs(al.design[i]! - al.design[i - 1]!) / d : 0;
+        [0.16, 0.31].forEach((t, q) => {
+          if (g > t) steepKm[q]! += d / 1000;
+        });
+        if (road !== 'main') continue;
+        const f = al.design[i]! - al.ground[i]!;
+        fill.set(key, Math.max(fill.get(key) ?? 0, f));
+        deepest = Math.max(deepest, f);
+        [15, 30, 60].forEach((t, q) => {
+          if (f > t) fillKm[q]! += d / 1000;
+        });
+      }
+    }
+    const list = (m: Map<string, number>, digits = 1) =>
+      [...m].map(([key, v]) => `${key} ${v.toFixed(digits)}`).join(', ') || 'none';
+    console.log(
+      `tunnel km by road and class: ${list(tunnelKm)}; forced pieces by road: ${list(forcedBy, 0)}`,
+    );
+    console.log(
+      `main roads' deepest fill ${deepest.toFixed(1)} m (by class: ${list(fill)}); ` +
+        `km filled over 15, 30, 60 m: ${fillKm.map((v) => v.toFixed(1)).join(', ')}`,
+    );
+    console.log(
+      `all roads on the ground: deepest cut ${anyCut.toFixed(0)} m, fill ${anyFill.toFixed(0)} m; ` +
+        `km cut or filled over 30, 60, 120 m: ${earthKm.map((v) => v.toFixed(1)).join(', ')}; ` +
+        `km steeper than 16%, 31%: ${steepKm.map((v) => v.toFixed(1)).join(', ')}`,
+    );
+    const kinds = new Map<string, number>();
+    for (const k of built.graph.bridges.kind) {
+      const name = BRIDGE_KIND_NAMES[k] ?? String(k);
+      kinds.set(name, (kinds.get(name) ?? 0) + 1);
+    }
+    console.log(`graph bridges by kind: ${list(kinds, 0)}`);
+  }
   const m = matchBridges(al, { road: built.graph.bridges });
   // Network bridges on the links aligned here (LIMIT and NEAR align a part of the network).
   let onLinks = 0;
@@ -201,7 +288,7 @@ it('aligns the network of a world', async () => {
     const links = linksByLine(al, NETWORK.Road);
     for (const k of built.graph.bridges.road) if (links.has(k)) onLinks++;
   }
-  if (env.BRIDGES === '1') {
+  if (env.BRIDGES === '1' && index) {
     // Each unmatched network bridge: its river's width, the nearest crossing on its link,
     // and the nearest rendered river segment.
     const seg = index.segments.data;

@@ -1,17 +1,15 @@
 /**
  * The bridge kit's assembly (visual-style Part I, Bridge kit): a
- * bridge or viaduct of the alignment tier, as a deck line with its elevations,
+ * bridge of the alignment tier, as a deck line with its elevations,
  * becomes kit parts (model specs `bridge-*`) placed along it, merged into one
  * flat-shaded geometry per structure.
  *
  * - **Deck** segments of at most `DECK_STEP` m follow the deck line and its
  *   grade, with parapets at both edges.
- * - **Supports**: a beam bridge rests on wall piers at most `BEAM_SPAN` m apart;
- *   a viaduct on column piers every `VIADUCT_SPAN` m (two side by side on wide
- *   decks); a truss bridge spans up to `TRUSS_SPAN` m between wall piers, with
- *   through-truss panels of about 10 m along both sides and braces across the
- *   top. Piers reach from below the lowest ground under the structure (rivers'
- *   beds are carved deeper than the 96 m ground the record holds) to the girder.
+ * - **Supports**: wall piers at most `BEAM_SPAN` m apart, from below the
+ *   lowest ground under the structure (rivers' beds are carved deeper than the
+ *   96 m ground the record holds) to the girder. Stone and timber bridges both
+ *   take this beam form until the kit has arches and trestles (WP-2.2d).
  * - **Abutments** close both ends, from the deck down into the ground.
  *
  * Every structure is unique in length, height and grade, so it is merged per
@@ -34,12 +32,11 @@ function libraryModel(id: string): BuiltModel {
 
 export const DECK_STEP = 20;
 export const BEAM_SPAN = 35;
-export const VIADUCT_SPAN = 40;
-export const TRUSS_SPAN = 90;
 /** Deck depth to the girder's underside (bridge-deck.json). */
 export const DECK_DEPTH = 1.3;
 
-export type BridgeStyle = 'beam' | 'truss' | 'viaduct';
+/** The bridge kinds (`BRIDGE_KIND_NAMES`); both draw as a beam bridge for now. */
+export type BridgeStyle = 'stone' | 'timber';
 
 export interface BridgeLine {
   /** Unit directions along the deck centerline, at least two. */
@@ -142,9 +139,7 @@ export function placeBridge(line: BridgeLine, R: number): Placement[] {
       });
   }
   // Supports at fractions of the length.
-  const spacing =
-    line.style === 'truss' ? TRUSS_SPAN : line.style === 'viaduct' ? VIADUCT_SPAN : BEAM_SPAN;
-  const bays = Math.max(1, Math.ceil(L / spacing));
+  const bays = Math.max(1, Math.ceil(L / BEAM_SPAN));
   const floor = Math.min(...ground) - 4;
   const sampleAt = (target: number) => {
     let i = 0;
@@ -162,25 +157,12 @@ export function placeBridge(line: BridgeLine, R: number): Placement[] {
     const top = deck[i]! + (deck[i + 1]! - deck[i]!) * t - DECK_DEPTH;
     const g = ground[i]! + (ground[i + 1]! - ground[i]!) * t;
     // Into the ground under the pier, and below the lowest ground of a river's bed.
-    const bottom = Math.min(g - 3, line.style === 'viaduct' ? g - 3 : floor);
+    const bottom = Math.min(g - 3, floor);
     const h = top - bottom;
     if (h <= 0.5) continue;
     const base = dir.clone().scale(R + bottom);
     const r = fh.clone().cross(u).normalize();
-    if (line.style === 'viaduct') {
-      const cols = W > 10 ? [-W / 4, W / 4] : [0];
-      for (const c of cols)
-        out.push({
-          model: 'bridge-column',
-          at: base.clone().addScaled(r, c),
-          f: fh,
-          u,
-          r,
-          scale: [1, h, 1],
-        });
-    } else {
-      out.push({ model: 'bridge-pier', at: base, f: fh, u, r, scale: [1, h, W * 0.8] });
-    }
+    out.push({ model: 'bridge-pier', at: base, f: fh, u, r, scale: [1, h, W * 0.8] });
   }
   // Abutments at both ends, reaching back from the ends into the bank.
   for (const end of [0, n - 1]) {
@@ -200,51 +182,6 @@ export function placeBridge(line: BridgeLine, R: number): Placement[] {
       r,
       scale: [4, h, W + 1],
     });
-  }
-  // Through-truss panels and their top braces.
-  if (line.style === 'truss') {
-    const panels = Math.max(1, Math.round(L / 10));
-    for (let k = 0; k < panels; k++) {
-      const s0 = (k / panels) * L;
-      const s1 = ((k + 1) / panels) * L;
-      const p0 = sampleAt(s0);
-      const p1 = sampleAt(s1);
-      const at0 = pts[p0.i]!.clone()
-        .scale(1 - p0.t)
-        .addScaled(pts[p0.i + 1]!, p0.t)
-        .normalize();
-      const at1 = pts[p1.i]!.clone()
-        .scale(1 - p1.t)
-        .addScaled(pts[p1.i + 1]!, p1.t)
-        .normalize();
-      const z0 = deck[p0.i]! + (deck[p0.i + 1]! - deck[p0.i]!) * p0.t;
-      const z1 = deck[p1.i]! + (deck[p1.i + 1]! - deck[p1.i]!) * p1.t;
-      const a = at0.clone().scale(R + z0);
-      const b = at1.clone().scale(R + z1);
-      const u = at0.clone().add(at1).normalize();
-      const f = b.clone().sub(a).normalize();
-      const r = f.clone().cross(u).normalize();
-      const up = r.clone().cross(f).normalize();
-      const mid = a.clone().add(b).scale(0.5);
-      const len = a.distanceTo(b) / 10;
-      for (const side of [-1, 1])
-        out.push({
-          model: 'bridge-truss',
-          at: mid.clone().addScaled(r, side * (W / 2 + 0.3)),
-          f,
-          u: up,
-          r,
-          scale: [len, 1, 1],
-        });
-      out.push({
-        model: 'bridge-brace',
-        at: mid.clone().addScaled(up, 7),
-        f,
-        u: up,
-        r,
-        scale: [1, 1, W + 0.6],
-      });
-    }
   }
   return out;
 }

@@ -131,6 +131,45 @@ describe('links', () => {
   });
 });
 
+describe('structures', () => {
+  /** A cliff 300 m high across the whole band at x = 0: no class climbs it within its grade. */
+  const cliff = (d: Readonly<Vec3d>) => {
+    const [x] = frame.toPlane(d);
+    return 100 + 300 / (1 + Math.exp(-x / 30));
+  };
+  /** A canyon 250 m deep and about 300 m wide across the link. */
+  const canyon = (d: Readonly<Vec3d>) => {
+    const [x, y] = frame.toPlane(d);
+    return 400 - 250 * Math.exp(-((x / 150) ** 2)) + 10 * Math.sin(y / 900);
+  };
+  const tunnelPoints = (l: ReturnType<typeof alignLink>) =>
+    Array.from(l.structure).filter((x) => x === STRUCTURE.Tunnel).length;
+
+  it('climbs a forced piece over the cliff, and tunnels only on a main road', () => {
+    const local = alignLink(task([-3000, 3000]), cliff, R);
+    expect(local.forced).toBeGreaterThan(0);
+    expect(tunnelPoints(local)).toBe(0);
+    // The forced piece follows the ground: no cut or fill as deep as the cliff is high.
+    for (let i = 0; i < local.design.length; i++)
+      expect(Math.abs(local.design[i]! - local.ground[i]!)).toBeLessThan(40);
+    const main = alignLink(task([-3000, 3000], 'main'), cliff, R);
+    expect(main.forced).toBeGreaterThan(0);
+    for (const l of [local, main])
+      for (const x of l.structure)
+        expect([STRUCTURE.Corridor, STRUCTURE.Tunnel, STRUCTURE.Bridge]).toContain(x);
+  });
+
+  it('carries no point on a viaduct: a main road fills across a canyon', () => {
+    const l = alignLink(task([-4000, 4000], 'main'), canyon, R);
+    // The retired code 1 (the viaduct) never appears; the road is on the ground or in a tunnel.
+    expect(Array.from(l.structure)).not.toContain(1);
+    let fill = 0;
+    for (let i = 0; i < l.design.length; i++)
+      if (l.structure[i] === STRUCTURE.Corridor) fill = Math.max(fill, l.design[i]! - l.ground[i]!);
+    expect(fill).toBeGreaterThan(0);
+  });
+});
+
 describe('rivers', () => {
   // A river 40 m wide, 30 m below the ridge's foot, running obliquely across the link's
   // straight line at x = −5 km, its surface at 95 m.
