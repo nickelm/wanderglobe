@@ -174,6 +174,12 @@ Recast motorway, trunk and secondary as main road and local road, with D-043's i
 
 **Done when:** the map shows two road classes and no numbers; low renders on three seeds show main roads bending with the land; no bridge kind is modern.
 
+Split on 2026-11-30 into three parts, each signed off on its own, since they touch different layers (the graph and the map; the router; the bridge kit):
+
+- **WP-2.2a Two road classes, no numbers.** `RoadClass` becomes main road (today's motorway and trunk) and local road (secondary), with D-043's in-world names; route numbers go and the names of pass and coast roads stay; surfaces are paved, gravel and dirt; the map styles both classes. Bumps `GENERATOR_VERSION`. _Done when:_ the map shows two road classes and no numbers, and the world view draws the surfaces.
+- **WP-2.2b Roads that wind.** Ground preference and a seeded wander for every router class, scaled to its radius, and retuned grades and radii (P-016, section 1). _Done when:_ low renders on three seeds show main roads bending with the land.
+- **WP-2.2c Stone and timber bridges.** The bridge kit as stone and timber kinds; no tunnels, viaducts or suspension bridges, so routes climb over passes. _Done when:_ no bridge kind is modern.
+
 ### WP-2.3 Settlements at fantasy scale
 
 Pre-industrial population figures and kinds (city, town, village, hamlet); hamlets in the graph; the densities of D-067; local roads linking villages and hamlets to each other and to main roads; map labels by kind. Keep the density measurement of P-016 as a tool under `tools/`. Bump `GENERATOR_VERSION`. D-067.
