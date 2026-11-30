@@ -88,13 +88,21 @@ export interface InputTargets {
   document: EventTarget & {
     readonly pointerLockElement: unknown;
     readonly visibilityState?: string;
+    /** The focused element, given up when the view is pressed (a panel's control keeps it). */
+    readonly activeElement?: unknown;
     exitPointerLock(): void;
   };
 }
 
+/** Inputs that take typed text; a focused checkbox, slider or button does not take the keys. */
+const TEXT_INPUTS = new Set(['text', 'number', 'search', 'email', 'password', 'url', 'tel']);
+
 const typing = (target: unknown): boolean => {
-  const t = target as { tagName?: string; isContentEditable?: boolean } | null | undefined;
-  return !!t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.isContentEditable === true);
+  const t = target as
+    { tagName?: string; type?: string; isContentEditable?: boolean } | null | undefined;
+  if (!t) return false;
+  if (t.tagName === 'INPUT') return TEXT_INPUTS.has(t.type ?? 'text');
+  return t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable === true;
 };
 
 export class InputManager {
@@ -295,6 +303,9 @@ export class InputManager {
 
   private mouseDown(e: MouseLike): void {
     if (!this.on) return;
+    // Back to the view: a panel's control gives up the focus, and with it the keys.
+    const focused = this.t.document.activeElement as { blur?: () => void } | null | undefined;
+    if (focused && focused !== this.t.element && typeof focused.blur === 'function') focused.blur();
     if (e.button === 3 || e.button === 4) {
       e.preventDefault();
       const actions = actionsFor(this.bindings, { button: e.button });

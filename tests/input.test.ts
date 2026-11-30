@@ -30,8 +30,12 @@ class FakeElement extends EventTarget {
   }
 }
 
-const event = (type: string, fields: Record<string, unknown> = {}) =>
-  Object.assign(new Event(type, { cancelable: true }), fields);
+const event = (type: string, fields: Record<string, unknown> = {}) => {
+  const e = new Event(type, { cancelable: true });
+  // Defined, not assigned: some fields (target) are getters on Event.
+  for (const [k, v] of Object.entries(fields)) Object.defineProperty(e, k, { value: v });
+  return e;
+};
 
 describe('the input layer', () => {
   let win: EventTarget;
@@ -137,6 +141,22 @@ describe('the input layer', () => {
     key('keydown', 'F8');
     const i = input.sample('ground');
     expect([i.pressed.has('resetCamera'), i.pressed.has('snapback')]).toEqual([true, true]);
+  });
+
+  it('takes keys past a focused checkbox, not past a text field, and takes focus back on a press', () => {
+    const box = { tagName: 'INPUT', type: 'checkbox' };
+    key('keydown', 'KeyW', { target: box });
+    expect(input.sample('ground').forward).toBe(1);
+    key('keyup', 'KeyW', { target: box });
+    const field = { tagName: 'INPUT', type: 'text' };
+    key('keydown', 'KeyW', { target: field });
+    expect(input.sample('ground').forward).toBe(0);
+    // A press on the view blurs whatever the panel left focused.
+    let blurred = 0;
+    Object.defineProperty(doc, 'activeElement', { value: { blur: () => blurred++ } });
+    mouse(el, 'mousedown', { button: 0 });
+    mouse(win, 'mouseup', { button: 0 });
+    expect(blurred).toBe(1);
   });
 
   it('leaves keys pressed with Ctrl to the shell', () => {

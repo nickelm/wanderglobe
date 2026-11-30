@@ -280,6 +280,18 @@ export class DebugGui {
     callbacks: DebugGuiCallbacks,
   ) {
     const regen = () => callbacks.regenerate();
+    // A control done with gives the keys back to the game (Niklas, 2026-11-30): a changed
+    // dropdown, checkbox or committed field, and a pressed button (Space would press it again).
+    const letGo = (e: Event) => {
+      const t = e.target as HTMLElement | null;
+      if (!t) return;
+      const toggle = t instanceof HTMLInputElement && (t.type === 'checkbox' || t.type === 'radio');
+      if (e.type === 'change' || toggle) t.blur();
+      // A button's click lands on the label inside it.
+      t.closest('button')?.blur();
+    };
+    this.gui.domElement.addEventListener('change', letGo);
+    this.gui.domElement.addEventListener('click', letGo);
 
     const w = this.gui.addFolder('World');
     w.add(world, 'seed').name('Seed').onFinishChange(regen);

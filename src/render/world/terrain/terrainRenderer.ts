@@ -184,6 +184,8 @@ export interface TerrainWorld {
   zoneShift?: ZoneShift;
 }
 
+/** Distances (m) over which a settlement's light points on the ground fade in. */
+const LIGHTS_NEAR: [number, number] = [2_000, 6_000];
 /** The pre-pass's push of the depth twin away from the camera, as a share of its distance. */
 export const PREPASS_PUSH = 1e-5;
 /** And as a share of the vertex's distance from its tile's origin: float32 rounding there. */
@@ -686,8 +688,13 @@ export class TerrainRenderer {
           .mul(villages)
           .mul(0.9)
           .mul(smoothstep(50_000, 200_000, altitude));
+        // Up close a settlement's lights are its buildings' and lamps' own: the points on the
+        // ground stand for them from afar, and from the ground at dusk they showed as glowing
+        // disks in the open grass (Niklas, 2026-11-30). They come in from LIGHTS_NEAR.
+        const near = smoothstep(LIGHTS_NEAR[0], LIGHTS_NEAR[1], distance);
         glow.assign(
           built.z
+            .mul(near)
             .add(rural)
             .add(paved.x.mul(0.12))
             .mul(night)
