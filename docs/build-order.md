@@ -210,7 +210,7 @@ The placement stage with a default brief (uniform weights, no history): site pre
 
 **Done when:** density per zone within P-016's targets on five seeds; renders of four walks show a scene every few minutes off the roads; frame time holds the quality governor's target with dioramas on.
 
-### WP-2.9 Sky and light
+### WP-2.9 Sky and light — done
 
 P-018, options 2 and 3 (D-089). The sun's angular radius to 0.8° with its halo and limb darkening scaled with it, the moon likewise; a sky study tool that renders a sweep of sun elevations from −6° to +10° under clear, fair, high-cloud and broken-cumulus presets, toward the sun and away from it, on a few seeds and latitudes; with it, a golden hour, afterglow and the Earth's-shadow band, through the aerosol density and asymmetry, the grade at low sun and the clouds' color at low sun. Visual-style Part I gains the targets.
 
@@ -225,9 +225,11 @@ Split on 2026-11-29 into two parts, each signed off on its own, since the tuning
 
   Niklas then saw slivers of light dance on distant ground at sunset (2026-11-30). The renders could not reproduce them, and the pre-pass did not change them there; his frames show them on snow patches in twilight, where the sparkle's gain of 10 made full points out of the tenth of the sun left in a shadow's soft edge. Snow sparkle and the micro-facet glints now need full sun (the terrain's shadow factor above 0.9), and `?off=` in the app's URL switches layers off by the benchmark's names (`?off=prepass,shine`) to bisect such things in the browser. Two weather presets serve it and the app's menus: _broken cloud_ (heaps over 70% of the sky at 1,600 m) and _high cloud_ (altocumulus at 4.5 km over clear low air; the study adds the cirrus sheet in full). The tower views (`golden`, `sunrise`, the twilight and moonlit views, the study) stand at the largest settlement's edge again: the import had lost the branch that gave them a station, and they failed.
 
-- **WP-2.9b Golden hour, afterglow, the Earth's shadow.** The tuning of the aerosol, the grade and the clouds at low sun against the baseline, and the targets in the style guide. _Done when:_ as the package's.
+- **WP-2.9b Golden hour, afterglow, the Earth's shadow — done.** The tuning of the aerosol, the grade and the clouds at low sun against the baseline, and the targets in the style guide. _Done when:_ as the package's.
 
   Built 2026-11-30 against D-098's targets: light on surfaces and in the clouds crosses half of Earth's air path near the horizon (`AtmosphereNodes.earthPath`, 0.5: the transmittance raised to one plus half of Earth's air mass over this planet's less one, up to 2.3 at the horizon), so clouds turn orange to red from 0° to −4° and peaks take an alpenglow; the sky's own scattering keeps the planet's path (with it the whole sky went violet). The planet's shadow edge in the sky is about five suns wide (`SKY_PENUMBRA` 0.03, in the shader and the CPU reference), which softens the Earth's-shadow band. The golden grade band is a step warmer (gain 1.10, 1.00, 0.85; saturation 1.12). The render preview takes `EARTH_PATH`, `PENUMBRA` and `OZONE`. Short of the targets: high cloud right around the set sun stays white; clouds away from the sun go pink from about +6° in the tropics and stay pink to −6° at 32° S; the band stays a saturated blue at −6°, since less ozone turns twilight olive. The style guide states the targets and the gap.
+
+  Niklas (2026-11-30): the clouds look great; signed off with the gaps above left for later. He also traced the remaining holes in distant tiles to the depth pre-pass (`?prepass=0` cured them): it is off by default (D-099).
 
 ### WP-2.10 Clouds that move with the weather
 

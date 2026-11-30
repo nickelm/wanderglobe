@@ -295,7 +295,7 @@ async function main(): Promise<void> {
   // WP-2.11b's terrain changes, each switchable: the pre-pass (?prepass=0, ?prepassPush= scales
   // its push) and single-sided terrain (?singleSided=0) are on, and ?lists=old builds the road
   // and river lists of before.
-  globe.terrain.prepass = query.get('prepass') !== '0';
+  globe.terrain.prepass = query.get('prepass') === '1';
   if (query.has('prepassPush')) globe.terrain.prepassPush.value = Number(query.get('prepassPush'));
   globe.terrain.singleSided = query.get('singleSided') !== '0';
   if (query.get('lists') === 'old') {

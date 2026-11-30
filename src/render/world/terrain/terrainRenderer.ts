@@ -255,10 +255,11 @@ export class TerrainRenderer {
    * A depth-only pre-pass of the terrain before everything, the terrain itself drawn after the
    * other opaque layers (WP-2.11b: 26 to 28% less GPU time on the G14). Its depth copy runs
    * the shaded pass's own vertex code and is pushed back by the rounding of large coordinates
-   * (the gaps of 2026-11-29 came from a smaller push on separate code). `?prepass=0` turns it
-   * off.
+   * (the gaps of 2026-11-29 came from a smaller push on separate code). Off by default since
+   * 2026-11-30 (D-099): distant tiles still showed holes at sunset in the browser that
+   * `?prepass=0` cured; `?prepass=1` turns it on.
    */
-  prepass = true;
+  prepass = false;
   /**
    * The terrain drawn single-sided (WP-2.11b): the default, since the gaps of 2026-11-29 came
    * from the pre-pass alone (`?singleSided=0` turns it off).

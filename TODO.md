@@ -13,8 +13,8 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 | WP-2.20 | Input layer                             | done        | P-019 package 1, D-090; `src/app/input/`; signed off 2026-11-29.     |
 | WP-2.21 | Ground controller and camera            | done        | P-019 package 2; `src/game/character/`; signed off 2026-11-29.       |
 | WP-2.22 | Free camera                             | done        | P-019 package 3; signed off 2026-11-29; D-096 open.                  |
-| WP-2.9  | Sky and light                           | in progress | P-018, D-089; 2.9a signed off 2026-11-30; 2.9b handed over (D-098).  |
-| WP-2.2  | Main and local roads that wind          | open        | D-066.                                                               |
+| WP-2.9  | Sky and light                           | done        | P-018, D-089, D-098; signed off 2026-11-30.                          |
+| WP-2.2  | Main and local roads that wind          | in progress | D-066.                                                               |
 | WP-2.12 | GPU tile pages                          | open        | P-017 package 3.                                                     |
 | WP-2.3  | Settlements at fantasy scale            | open        | D-067.                                                               |
 | WP-2.13 | CDLOD terrain                           | open        | P-017 package 4.                                                     |
@@ -41,6 +41,7 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 
 Open entries in `docs/decision-log.md`, each with what the code does today and a recommendation.
 
+- [ ] **D-099** the terrain's depth pre-pass, off since distant tiles showed holes: re-measure without it; take it up in WP-2.13 if needed.
 - [ ] **D-096** the free camera: every build until phase 4, then `?dev`; P copies the view, G toggles collision; the wheel sets speed, not the field of view.
 - [ ] **P-002** the shape of the difficulty curve (cap 100 is set, D-052); **P-005** binding versus defeating an aspect.
 

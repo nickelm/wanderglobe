@@ -144,7 +144,7 @@ export const BENCH_LAYERS: Record<string, (s: WorldScene) => void> = {
   lights: (s) => (s.terrain.parts.lights.value = 0),
   surface: (s) => (s.terrain.parts.surface.value = 0),
   shine: (s) => (s.terrain.parts.shine.value = 0),
-  // The terrain's depth pre-pass and single-sided drawing (on since WP-2.11b).
+  // The terrain's depth pre-pass (off by default since D-099) and single-sided drawing.
   prepass: (s) => (s.terrain.prepass = false),
   singleSided: (s) => (s.terrain.singleSided = false),
 };
@@ -157,6 +157,8 @@ export const BENCH_LAYERS: Record<string, (s: WorldScene) => void> = {
  */
 export const BENCH_TRIALS: Record<string, (s: WorldScene) => void> = {
   order: (s) => (s.terrain.terrainLast = true),
+  // The depth pre-pass, off by default since 2026-11-30 (D-099).
+  prepass: (s) => (s.terrain.prepass = true),
 };
 
 /** Switches off the named layers (a comma-separated list); throws on a name it does not know. */
