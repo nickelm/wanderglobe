@@ -3,8 +3,9 @@
  *
  *  1. Select tiles by screen-space error (quadtree.ts). A tile only splits
  *     once its children's meshes exist, so the view never has holes.
- *  2. Build missing meshes from cached tile data, within a per-frame time
- *     budget, highest priority first (tileMesh.ts).
+ *  2. Build missing meshes from cached tile data, highest priority first
+ *     (tileMesh.ts), within the frame's build budget, which the world view's
+ *     layers share (buildScheduler.ts).
  *  3. Request missing tile data from the GPU synthesizer in batches
  *     (tileCache.ts loader), one batch in flight.
  *  4. Place drawn meshes camera-relative: mesh.position = origin − eye in
@@ -60,6 +61,7 @@ import {
   vertexIndex,
 } from 'three/tsl';
 import { placeCameraRelative } from '../../common/cameraRelative';
+import { BuildScheduler, layerLease } from '../../common/buildScheduler';
 import { directionToCubeFace } from '../../../core/coords';
 import type { CubeFaceUv } from '../../../core/coords';
 import { Noise3 } from '../../../core/noise';
@@ -219,7 +221,10 @@ export class TerrainRenderer {
   };
   lod: LodOptions = { ...DEFAULT_LOD };
   geomorph = true;
-  /** Milliseconds per frame spent building meshes. */
+  /** The world view's shared build budget (WP-2.12a); null: one of its own, `buildBudgetMs`. */
+  builds: BuildScheduler | null = null;
+  private readonly ownBuilds = new BuildScheduler();
+  /** Milliseconds per frame spent building meshes when the terrain has a budget of its own. */
   buildBudgetMs = 8;
 
   private world: TerrainWorld | null = null;
@@ -1082,19 +1087,20 @@ export class TerrainRenderer {
       return [Math.max(0, u.minHeight) * x, Math.max(0, u.maxHeight) * x];
     };
     let sel = selectTiles(v, ready, this.lod, heightRange);
-    // Build wanted meshes whose data is cached, best first, within the time budget.
-    const t0 = performance.now();
+    // Build wanted meshes whose data is cached, best first, within the frame's build budget.
+    const lease = layerLease(this.builds, this.ownBuilds, this.buildBudgetMs, 'terrain');
     const wanted = [...sel.wanted].sort((a, b) => b.priority - a.priority);
     let built = 0;
     for (const w of wanted) {
       if (this.meshes.has(w.tile)) continue;
       if (this.sources(w.tile)) {
-        if (performance.now() - t0 > this.buildBudgetMs && built > 0) continue;
+        if (!lease.next()) continue;
         if (this.buildMesh(w.tile)) built++;
       } else {
         this.requestData(w.tile, w.priority);
       }
     }
+    lease.close();
     if (built > 0) sel = selectTiles(v, ready, this.lod, heightRange);
     let waiting = 0;
     for (const w of sel.wanted) {

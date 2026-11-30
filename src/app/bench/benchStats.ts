@@ -73,6 +73,8 @@ export function sceneCounters(s: WorldScene, generatedBefore: number) {
       generated: ts.generated - generatedBefore,
     } satisfies TerrainCounters,
     trees: s.forest.stats.instances,
+    /** Main-thread time the layers' builds took in the frame, under the shared budget (ms). */
+    builds: s.builds.spentMs,
     coverPending: s.groundCover.stats.pending,
     cityPending: s.cities.stats.pending,
   };

@@ -40,7 +40,7 @@ describe.skipIf(!gpu)('WorldScene on Dawn', () => {
     await gpu!.finish();
     scene.globe.setWorld(world);
     scene.climate.setWorld(world);
-    scene.terrain.buildBudgetMs = 10_000;
+    scene.builds.budgetMs = 10_000;
     const riverIndex = new RiverIndex(g.finish.rivers);
     const synth = new TileSynthesizer(g.grid, {
       seed: params.seed,

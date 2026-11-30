@@ -47,6 +47,7 @@ import {
   vec4,
 } from 'three/tsl';
 import { placeCameraRelative } from '../../common/cameraRelative';
+import { BuildScheduler, layerLease } from '../../common/buildScheduler';
 import { cubeFaceUvToDirection, directionToCubeFace } from '../../../core/coords';
 import { rng } from '../../../core/rng';
 import type { Rng, WorldSeed } from '../../../core/rng';
@@ -377,6 +378,10 @@ export class StructureLayer {
   readonly fade = uniform(2500);
   /** Above this height over the ground, no buildings are built or drawn (m). */
   maxAltitude = 15_000;
+  /** The world view's shared build budget (WP-2.12a); null: one of its own, `buildBudgetMs`. */
+  builds: BuildScheduler | null = null;
+  private readonly ownBuilds = new BuildScheduler();
+  /** Milliseconds per frame spent placing buildings without a shared budget. */
   buildBudgetMs = 4;
   private townsOn = true;
   readonly stats = { tiles: 0, instances: 0, pending: 0 };
@@ -568,19 +573,20 @@ export class StructureLayer {
         }
       }
     }
-    const t0 = performance.now();
+    const lease = layerLease(this.builds, this.ownBuilds, this.buildBudgetMs, 'buildings');
     let pending = 0;
     for (const [s, k] of wanted) {
       if (this.tiles.has(s)) continue;
       const data = this.terrain.dataTile(treeDataTile(k));
       // Low priority: after the terrain's own tiles (whose priorities are pixels of error).
       if (!data) this.terrain.requestDataTile(treeDataTile(k), 1);
-      if (!data || performance.now() - t0 > this.buildBudgetMs) {
+      if (!data || !lease.next()) {
         pending++;
         continue;
       }
       this.tiles.set(s, this.build(placeBuildings(k, data, opts, scene, world.seed, this.townsOn)));
     }
+    lease.close();
     this.stats.pending = pending;
     let instances = 0;
     const ex = this.terrain.exaggerationUniform.value;

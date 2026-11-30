@@ -62,6 +62,7 @@ function standIn() {
     tunnels: updater(),
     shadows: updater(),
     volumetrics: updater(),
+    builds: { spentMs: 0 },
     draw: () => {
       // A frame of the scene: every section runs, and the renderer draws.
       for (const k of [

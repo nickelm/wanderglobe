@@ -60,6 +60,7 @@ import {
 } from 'three/tsl';
 import { Color, Vector3 } from 'three/webgpu';
 import { placeCameraRelative } from '../../common/cameraRelative';
+import { BuildScheduler, layerLease } from '../../common/buildScheduler';
 import { cubeFaceUvToDirection, directionToCubeFace } from '../../../core/coords';
 import { tileForDirection, tileKeyString, TILE_TEXELS } from '../../../core/tiles';
 import type { TileKey } from '../../../core/tiles';
@@ -525,7 +526,10 @@ export class GroundCoverLayer {
   enabled = true;
   /** Scales every kind's range (quality tiers; 1 = laptop). */
   rangeScale = 1;
-  /** Milliseconds per frame spent placing chunks (at least one chunk per frame). */
+  /** The world view's shared build budget (WP-2.12a); null: one of its own, `buildBudgetMs`. */
+  builds: BuildScheduler | null = null;
+  private readonly ownBuilds = new BuildScheduler();
+  /** Milliseconds per frame spent placing chunks without a shared budget. */
   buildBudgetMs = 3;
   readonly stats = { chunks: 0, instances: 0, triangles: 0, pending: 0, draws: 0 };
 
@@ -788,33 +792,29 @@ export class GroundCoverLayer {
       rivers: world.rivers ? (k) => riverStretches(world.rivers!, k, R) : undefined,
       fieldSeed: canopySeed(world.seed),
     };
-    const t0 = performance.now();
+    const lease = layerLease(this.builds, this.ownBuilds, this.buildBudgetMs, 'cover');
     let pending = 0;
     let built = 0;
     for (const w of missing) {
       const data = this.terrain.dataTile(treeDataTile(w.tile));
       if (!data) this.terrain.requestDataTile(treeDataTile(w.tile), 1);
-      if (!data || performance.now() - t0 > this.buildBudgetMs) {
-        pending++;
-        continue;
-      }
-      let it = this.building.get(w.s);
-      if (!it)
-        this.building.set(w.s, (it = coverPlacer(w.tile, w.part, data, opts, this.seed, ctx)));
-      for (;;) {
+      let done = false;
+      while (data && lease.next()) {
+        let it = this.building.get(w.s);
+        if (!it)
+          this.building.set(w.s, (it = coverPlacer(w.tile, w.part, data, opts, this.seed, ctx)));
         const r = it.next();
         if (r.done) {
           this.building.delete(w.s);
           this.chunks.set(w.s, { ...r.value, lastUsed: this.frame });
           built++;
-          break;
-        }
-        if (performance.now() - t0 > this.buildBudgetMs) {
-          pending++;
+          done = true;
           break;
         }
       }
+      if (!done) pending++;
     }
+    lease.close();
     if (built > 0) this.dirty = true;
     // Chunks no longer wanted stop placing.
     for (const s of this.building.keys()) if (!wanted.has(s)) this.building.delete(s);

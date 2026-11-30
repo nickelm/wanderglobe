@@ -1215,8 +1215,7 @@ it('renders preview views', async () => {
   scene.climate.setValleyFloor(global.finish.display.valleyFloor ?? null, world.maps.height);
   scene.globe.setExaggeration(exaggeration);
   scene.terrain.setExaggeration(exaggeration);
-  scene.terrain.buildBudgetMs = 10_000;
-  scene.forest.buildBudgetMs = scene.forest.compactBudgetMs = 10_000;
+  scene.builds.budgetMs = 10_000;
   scene.terrain.budgetMiB = 600; // the app's default (GUI → Tile memory)
   const riverIndex = new RiverIndex(global.finish.rivers, {
     height: global.height,
