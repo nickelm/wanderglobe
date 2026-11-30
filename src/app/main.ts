@@ -141,6 +141,10 @@ import { FrameTimeOverlay } from './frameTimeOverlay';
 import { FixedStep } from './input/fixedStep';
 import { InputManager } from './input/inputManager';
 import { FreeCamera, parseCam } from './freeCamera';
+import { nearestPlace, PLACE_LABELS, placeRegistry, resolveGoto } from './places';
+import type { Place } from './places';
+import { PlacesPanel } from './placesPanel';
+import type { PlaceFilter } from './placesPanel';
 import { switchOff } from './bench/benchStats';
 import { StartScreen } from './startScreen';
 import type { SaveSummary } from './startScreen';
@@ -441,7 +445,7 @@ async function main(): Promise<void> {
         input.enabled = true;
         figure.group.visible = true;
         helpKeys.innerHTML =
-          '<kbd>W S</kbd> move · <kbd>A D</kbd> sidestep · <kbd>Q E</kbd> turn · <kbd>Space</kbd> jump · left drag orbits · right drag looks · <kbd>Shift</kbd> walk/run · <kbd>Num Lock</kbd> autorun · <kbd>Backspace</kbd> camera back · <kbd>F8</kbd> snapback · <kbd>F9</kbd> fly · <kbd>M</kbd> map · <kbd>Ctrl S</kbd> save';
+          '<kbd>W S</kbd> move · <kbd>A D</kbd> sidestep · <kbd>Q E</kbd> turn · <kbd>Space</kbd> jump · left drag orbits · right drag looks · <kbd>Shift</kbd> walk/run · <kbd>Num Lock</kbd> autorun · <kbd>Backspace</kbd> camera back · <kbd>F8</kbd> snapback · <kbd>F9</kbd> fly · <kbd>M</kbd> map · <kbd>L</kbd> places · <kbd>Ctrl S</kbd> save';
       } else {
         // The free camera (WP-2.22): from the character's camera, which stays put, or over
         // the character when the walk has not drawn yet.
@@ -466,7 +470,7 @@ async function main(): Promise<void> {
         input.rightButtonOnly = true;
         freeLine.hidden = false;
         helpKeys.innerHTML =
-          '<kbd>W A S D</kbd> move · <kbd>Space X</kbd> up, down · <kbd>Q E</kbd> turn · right drag looks · wheel speed · <kbd>Shift</kbd> ×10 · <kbd>T</kbd> bring the character · <kbd>G</kbd> collision · <kbd>P</kbd> copy view · <kbd>1–9</kbd> bookmarks, <kbd>Shift</kbd> stores · <kbd>F9</kbd> back';
+          '<kbd>W A S D</kbd> move · <kbd>Space X</kbd> up, down · <kbd>Q E</kbd> turn · right drag looks · wheel speed · <kbd>Shift</kbd> ×10 · <kbd>T</kbd> bring the character · <kbd>G</kbd> collision · <kbd>P</kbd> copy view · <kbd>1–9</kbd> bookmarks, <kbd>Shift</kbd> stores · <kbd>L</kbd> places · <kbd>F9</kbd> back';
       }
     }
     writeUrl();
@@ -503,7 +507,7 @@ async function main(): Promise<void> {
    * Enters the walk at `dir`: the clock set to the chosen local hour there, or to a save's
    * world time and heading (`at`), the weather ready.
    */
-  const enterWalk = (dir: Readonly<Vec3d>, at?: SavedPlace) => {
+  const enterWalk = (dir: Readonly<Vec3d>, at?: SavedPlace, heading?: number) => {
     const lon = Math.atan2(dir.x, dir.z);
     gameTime =
       at?.time ??
@@ -517,7 +521,7 @@ async function main(): Promise<void> {
     weatherFeed.preset = start.options.weather;
     atmosphere.weather = start.options.weather;
     weatherFeed.finish(gameTime);
-    walker.setPlace(dir, at?.heading ?? 0);
+    walker.setPlace(dir, at?.heading ?? heading ?? 0);
     walked = true;
     setMode('walk');
     globe.resetAtmosphere();
@@ -675,6 +679,9 @@ async function main(): Promise<void> {
       walk: () => {
         if (picked && globe.terrainReady) enterWalk(picked);
       },
+      walkAt: (place) => {
+        if (globe.terrainReady) enterWalk(place.walk.spot, undefined, place.walk.heading);
+      },
       weatherChanged: (preset) => {
         weatherFeed.preset = preset;
         atmosphere.weather = preset;
@@ -754,6 +761,56 @@ async function main(): Promise<void> {
   let globalWorld: GlobalWorld | null = null;
   let synth: TileSynthesizer | null = null;
   let stations: ObserverStation[] = [];
+  /** The world's sightseeing places (`places.ts`): the Places panel, `?goto=`, the start screen. */
+  let places: Place[] = [];
+  /** The place jumped to last, for Next. */
+  let lastJump = -1;
+  /** `?goto=<kind>[:n]`, an index or a name: a place to jump to once the world is ready. */
+  let pendingGoto = query.get('goto');
+  /** Jumps the free camera to a place's view. */
+  const goToPlace = (p: Place) => {
+    if (!globe.terrainReady) return;
+    lastJump = places.indexOf(p);
+    panel.list.select(p);
+    if (viewParams.mode !== 'fly') setMode('fly');
+    const v = p.view;
+    const ob = globe.observer;
+    if (v.altitude !== undefined) {
+      // A portal: the eye where the road is, under the terrain mesh's coarse ground there.
+      ob.setPose({
+        lat: Math.asin(Math.max(-1, Math.min(1, v.spot.y))),
+        lon: Math.atan2(v.spot.x, v.spot.z),
+        altitude: v.altitude,
+        heading: v.heading,
+        pitch: v.pitch,
+        fov: ob.fov,
+      });
+      ob.collide = false;
+    } else {
+      ob.place(v.spot, v.heading, v.pitch, v.height);
+      ob.collide = true;
+    }
+    free.announce(
+      `${p.label} · ${PLACE_LABELS[p.kind]}: ${p.description}${ob.collide ? '' : ' (collision off: G)'}`,
+    );
+  };
+  /** The place of a kind (or any) nearest the camera, or the next one after the last jumped to. */
+  const goToKind = (kind: PlaceFilter, which: 'nearest' | 'next') => {
+    const list = places.filter((p) => kind === 'all' || p.kind === kind);
+    if (list.length === 0) {
+      notice('No such places in this world yet');
+      return;
+    }
+    const here = viewParams.mode === 'fly' ? globe.observer.spot : walker.spot;
+    const at = list.indexOf(places[lastJump]!);
+    const p = which === 'nearest' ? list[nearestPlace(list, here)]! : list[(at + 1) % list.length]!;
+    goToPlace(p);
+  };
+  const panel = new PlacesPanel({
+    pick: (p) => goToPlace(p),
+    nearest: (kind) => goToKind(kind, 'nearest'),
+    next: (kind) => goToKind(kind, 'next'),
+  });
   const store = new WorldStore();
   const buildScreen = new BuildScreen();
   /** Whether any world has reached the scenes; until then the frame loop draws nothing. */
@@ -1052,6 +1109,7 @@ async function main(): Promise<void> {
           (i) => gw.graph.settlements.population[i]! >= CITY_POPULATION,
         ),
       );
+      globe.tunnels.setAlignments(alignments, params.seed);
       globe.bridges.setAlignments(alignments, {
         road: gw.graph.bridges,
         arches: alignments ? nameArches(archSites(alignments), gw.graph, params.seed) : [],
@@ -1066,6 +1124,22 @@ async function main(): Promise<void> {
         new Map(terrain.wonders.map((w) => [w.feature, w.dir])),
       );
       if (alignments) stations.push(...roadStations(alignments, params.radius));
+      places = placeRegistry({
+        radius: params.radius,
+        alignments,
+        bridges: alignments
+          ? {
+              road: gw.graph.bridges,
+              arches: nameArches(archSites(alignments), gw.graph, params.seed),
+            }
+          : null,
+        graph: gw.graph,
+        heightAt: globalMapSampler(global.height, global.n),
+        wonderSites: new Map(terrain.wonders.map((w) => [w.feature, w.dir])),
+      });
+      lastJump = -1;
+      panel.setPlaces(places);
+      start.setPlaces(places);
       globe.climate.setValleyFloor(global.finish.display.valleyFloor ?? null, world.maps.height);
       map.setValleyFloor(global.finish.display.valleyFloor ?? null);
       map.setZones(global.finish.zones?.records ?? null);
@@ -1122,6 +1196,13 @@ async function main(): Promise<void> {
           setMode('fly');
           globe.observer.setPose(cam);
         }
+      }
+      // `?goto=`: the free camera at a place.
+      if (pendingGoto) {
+        const p = resolveGoto(pendingGoto, places);
+        pendingGoto = null;
+        if (p) goToPlace(p);
+        else notice('No such place in this world (?goto=)');
       }
     };
     map.setGraph(null);
@@ -1480,6 +1561,7 @@ async function main(): Promise<void> {
   window.addEventListener('pagehide', (e) => {
     if (!e.persisted) audio.dispose();
   });
+  gui.addPlaces(() => panel.toggle());
   gui.addSelfTests(
     GPU_SELF_TESTS.map((t) => t.name),
     async (report) => {
@@ -1666,6 +1748,7 @@ async function main(): Promise<void> {
       if (viewParams.mode === 'walk') setMode('fly');
       else if (viewParams.mode === 'fly' && !free.returning) returnToCharacter();
     } else if (intent.pressed.has('map')) setMode('map');
+    if (intent.pressed.has('places')) panel.toggle();
     if (viewParams.mode === 'fly' && !bench) {
       if (free.returning) {
         if (free.updateGlide(dt)) setMode('walk');

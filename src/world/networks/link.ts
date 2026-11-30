@@ -13,6 +13,12 @@
  *   goes into a carved tunnel along the routed plan (or onto arches across a
  *   drop) instead of climbing it (D-102). A piece neither class can route keeps its straight chord, follows
  *   the ground and carries no corridor (`UNROUTED`).
+ * - **Steep tunnels** (D-104). Inside a tunnel the profile may climb at TUNNEL_GRADE
+ *   whatever the class, as the dwarven roads do: the profile is designed with the class's
+ *   grades, the points it tunnels take TUNNEL_GRADE and it is designed again, and points
+ *   no longer tunneled go back to their class's grade until none leaves
+ *   (`steepTunnelProfile`). Tunnels follow the mountain more directly and are shorter; a
+ *   road on the ground keeps its class's grade.
  * - **Plan.** The pieces' corners join into one list of unit directions; each
  *   corner, the anchors' included, is rounded in a gnomonic frame at the
  *   corner (`roundCorner`; arcs are under a kilometer, so a local frame is
@@ -31,13 +37,15 @@
 import { Vec3d } from '../../core/vec3d';
 import { CORRIDOR_MAX_SEGMENT } from '../edits/terrainEdits';
 import {
-  designProfile,
   EARTHWORK_LIMITS,
+  joinTunnels,
   roundCorner,
   STRUCTURE,
+  steepTunnelProfile,
   structureAt,
   TUNNEL_GRADE,
 } from './alignment';
+import type { Structure } from './alignment';
 import { gnomonic, routePiece } from './pieces';
 import { Noise3 } from '../../core/noise';
 import { rng } from '../../core/rng';
@@ -402,17 +410,21 @@ export function alignLink(
   const ground = points.map((p) => height(p));
   // An unrouted piece follows the ground; a forced one keeps to TUNNEL_GRADE and tunnels
   // where its ground is steeper (D-102).
-  const grade = cls.map((c, i) =>
+  const classGrade = cls.map((c, i) =>
     c === UNROUTED
       ? FOLLOW_GROUND
       : forcedAt[i]
         ? TUNNEL_GRADE
         : ROUTE_CLASSES[CLASS_KEYS[c]!].maxGrade,
   );
-  const design = designProfile(ground, s, grade, {
-    startZ: ground[0],
-    endZ: ground[ground.length - 1],
-  });
+  // Inside a tunnel the profile may climb at TUNNEL_GRADE whatever the class (D-104).
+  const { design, grade } = steepTunnelProfile(
+    ground,
+    s,
+    classGrade,
+    (i) => (cls[i] === UNROUTED ? null : EARTHWORK_LIMITS[CLASS_KEYS[cls[i]!]!]),
+    { startZ: ground[0], endZ: ground[ground.length - 1] },
+  );
   // Bridges: the crossings the pieces made, found again on the plan, with their decks.
   const bridge = new Uint8Array(points.length);
   const crossings: number[] = [];
@@ -469,12 +481,14 @@ export function alignLink(
         deck - surface,
       );
     }
-  const structure = design.map((z, i) => {
+  const structure = design.map((z, i): Structure => {
     const c = cls[i]!;
     if (bridge[i]) return STRUCTURE.Bridge;
     if (c === UNROUTED) return STRUCTURE.Corridor;
     return structureAt(z, ground[i]!, EARTHWORK_LIMITS[CLASS_KEYS[c]!]);
   });
+  // Tunnels a short, deep cutting would part are one.
+  joinTunnels(structure, s, design, ground);
   // 4. Thin for storage.
   const keep = thin(
     points,

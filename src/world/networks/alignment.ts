@@ -15,6 +15,8 @@
  *   onto the bounded curves once more, since an average keeps the bound only where
  *   it is uniform and the samples even. The ends are pinned to their anchors'
  *   elevations.
+ * - **Steep tunnels** (`steepTunnelProfile`, D-104). Inside a tunnel the profile may climb at
+ *   TUNNEL_GRADE whatever the class; on the ground it keeps the class's grade.
  * - **Earthworks** (`earthworks`). Design minus ground (D-102): fill beyond
  *   `archFill` stands on a stone bridge of arches over the valley, cut beyond
  *   `tunnelCut` goes into a carved tunnel, and the rest is a corridor of cut
@@ -285,6 +287,71 @@ function movingAverage(v: readonly number[], s: readonly number[], window: numbe
     out[i] = sum / (hi - lo);
   }
   return out;
+}
+
+/** Most passes of the steep-tunnel profile (D-104); it settles in two or three. */
+export const TUNNEL_PASSES = 6;
+
+/**
+ * The design profile with steep tunnels (D-104): designed with each point's class grade
+ * `classGrade`, then the points it tunnels (by their `limits`; null for none, an unrouted
+ * point) take a bound of TUNNEL_GRADE and the profile is designed again; points no longer
+ * tunneled go back to their class's grade and it is designed once more, until no point
+ * leaves (the set only shrinks; at most TUNNEL_PASSES passes). Inside a tunnel the road may
+ * climb at TUNNEL_GRADE, as the dwarven roads do; on the ground it keeps its class's grade.
+ * Returns the profile and the grade bound it kept per point.
+ */
+export function steepTunnelProfile(
+  ground: readonly number[],
+  s: readonly number[],
+  classGrade: readonly number[],
+  limits: (i: number) => EarthworkLimits | null,
+  opts: { startZ?: number; endZ?: number } = {},
+): { design: number[]; grade: number[] } {
+  const tunnelAt = (z: readonly number[], i: number) => {
+    const l = limits(i);
+    return l !== null && structureAt(z[i]!, ground[i]!, l) === STRUCTURE.Tunnel;
+  };
+  let grade = classGrade.slice();
+  let design = designProfile(ground, s, grade, opts);
+  let steep = design.map((_, i) => tunnelAt(design, i));
+  for (let pass = 0; pass < TUNNEL_PASSES && steep.some(Boolean); pass++) {
+    grade = classGrade.map((g, i) => (steep[i] ? Math.max(g, TUNNEL_GRADE) : g));
+    design = designProfile(ground, s, grade, opts);
+    const still = steep.map((on, i) => on && tunnelAt(design, i));
+    if (still.every((on, i) => on === steep[i])) break;
+    steep = still;
+  }
+  return { design, grade };
+}
+
+/** Tunnels closer than this along the line (m) over ground cut deeper than TUNNEL_JOIN_CUT join. */
+export const TUNNEL_JOIN = 40;
+export const TUNNEL_JOIN_CUT = 15;
+
+/**
+ * Joins tunnels that a short, deep cutting would part (WP-2.2e): the points of a gap of at
+ * most TUNNEL_JOIN m between two tunnel runs, every one of them on the ground and cut more
+ * than TUNNEL_JOIN_CUT m, become tunnel, so a mountain road passes under a spur once
+ * instead of through two portals facing each other across a cleft. In place.
+ */
+export function joinTunnels(
+  structure: Structure[],
+  s: readonly number[],
+  design: readonly number[],
+  ground: readonly number[],
+): void {
+  let last = -1;
+  for (let i = 0; i < structure.length; i++) {
+    if (structure[i] !== STRUCTURE.Tunnel) continue;
+    if (last >= 0 && i > last + 1 && s[i]! - s[last]! <= TUNNEL_JOIN) {
+      let deep = true;
+      for (let k = last + 1; k < i && deep; k++)
+        deep = structure[k] === STRUCTURE.Corridor && ground[k]! - design[k]! > TUNNEL_JOIN_CUT;
+      if (deep) for (let k = last + 1; k < i; k++) structure[k] = STRUCTURE.Tunnel;
+    }
+    last = i;
+  }
 }
 
 /** The structure carrying the line at each point: arches, tunnel or corridor. */

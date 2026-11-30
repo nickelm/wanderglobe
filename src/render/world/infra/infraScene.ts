@@ -12,7 +12,9 @@
  *   for none. A town's last float is 1 + its index in `outlines` (0: none), whose
  *   urban extent polygon then shapes the patch instead of the disk.
  * - `sites`: footprints for building clusters (towns, industry).
- * - `clearings`: where trees must not stand (urban cores, roads).
+ * - `clearings`: where trees must not stand (urban cores, roads, tunnel portals).
+ * - `tunnelMouths`: where the terrain opens at each carved tunnel's portals
+ *   (`tunnelMouthSegments`), for the terrain shader (`TunnelTables`).
  *
  * Nothing here touches the GPU, so tests run it in Node.
  */
@@ -33,6 +35,7 @@ import type { Alignments } from '../../../world/networks/alignments';
 import { NETWORK } from '../../../world/networks/link';
 import { causewayFill, roadCode, segmentFill } from './causeways';
 import { blockHash, foldGridAngle, urbanSpacing } from './urbanPattern';
+import { cuttingPoints, tunnelMouthSegments, tunnelPoint, tunnelRecords } from './tunnelRecords';
 import type { UrbanInfo } from './urbanPattern';
 
 /** How far from a town's or a city's center its roads are cobbled (m). */
@@ -137,6 +140,10 @@ export function townRadiusToward(site: BuiltSite, d: Readonly<Vec3d>): number {
 
 /** Trees stay this far beyond a road's edge (m); rows of trees stand just outside. */
 export const ROAD_CLEARING = 8;
+/** Trees, cover and buildings stay this far beyond a tunnel's walls at its portals (m)... */
+export const PORTAL_CLEARING = 7;
+/** ...from the approach to this far into the hill, over the portal's headwall (m). */
+export const PORTAL_CLEARING_DEPTH = 16;
 import { localFrame, offsetPoint } from '../../../world/edits/frame';
 
 export { localFrame, offsetPoint };
@@ -176,6 +183,8 @@ export const CLEARING_LEVEL = 6;
 
 export class InfraScene {
   readonly segments: RiverSegments;
+  /** The terrain's openings at the tunnels' portals (`tunnelMouthSegments`). */
+  readonly tunnelMouths: RiverSegments;
   readonly lights: Float32Array;
   /**
    * Towns' urban extent radii (m), URBAN_VERTICES per town at evenly spaced
@@ -233,6 +242,17 @@ export class InfraScene {
     // Aligned links replace the coarse polylines they align.
     const aligned = alignments ? linksByLine(alignments, NETWORK.Road) : null;
     const faced = alignments ? causewayFill(alignments) : null;
+    // The carved tunnels, and the road points in the walled cuttings before their portals:
+    // the cuttings pave their own floors, so the road's paint stops where they begin (it is
+    // drawn by distance alone, and would paint the hillside over a cutting).
+    const tunnels = alignments ? tunnelRecords(alignments) : [];
+    const inCutting = new Map<number, Vec3d>();
+    if (alignments)
+      for (const t of tunnels)
+        for (const end of [0, 1] as const) {
+          const c = cuttingPoints(alignments, t, end);
+          if (c) for (const i of c.inside) inCutting.set(i, c.outer);
+        }
     const addRoads = (r: RoadNetwork) => {
       for (let k = 0; k < r.count; k++) {
         const w = ROAD_WIDTH[r.roadClass[k]!]!;
@@ -254,8 +274,20 @@ export class InfraScene {
             alignedPoint(alignments, link, o + i, p);
             sm.push([p.x, p.y, p.z, w]);
           }
-          // Bridges carry the road on the kit's decks; tunnels carry it underground.
-          onGround = (i) => alignments.structure[o + i + 1] === STRUCTURE.Corridor;
+          // Bridges carry the road on the kit's decks; tunnels carry it underground; the walled
+          // cuttings before portals pave their own floors.
+          const under = (q: number) =>
+            inCutting.has(q) || alignments.structure[q] === STRUCTURE.Tunnel;
+          onGround = (i) =>
+            alignments.structure[o + i + 1] === STRUCTURE.Corridor &&
+            !(under(o + i) && under(o + i + 1));
+          // A segment that enters a cutting ends where the cutting begins: its point inside.
+          for (let i = 0; i < n; i++) {
+            const outer = inCutting.get(o + i);
+            const open = (q: number) => q >= o && q < o + n && !under(q);
+            if (outer && (open(o + i - 1) || open(o + i + 1)))
+              sm[i] = [outer.x, outer.y, outer.z, w];
+          }
           fill = (i) => segmentFill(faced!, o + i);
         } else {
           const pts: number[][] = [];
@@ -316,6 +348,18 @@ export class InfraScene {
       }
     };
     addRoads(graph.roads);
+    // Tunnel portals: no trees, cover or buildings on the portal or over its headwall.
+    this.tunnelMouths = tunnelMouthSegments(tunnels, radius);
+    for (const t of tunnels) {
+      for (const [face, dir] of [
+        [t.portals[0], 1],
+        [t.portals[1], -1],
+      ] as const) {
+        const a = tunnelPoint(t, face - dir * 6, radius).normalize();
+        const b = tunnelPoint(t, face + dir * PORTAL_CLEARING_DEPTH, radius).normalize();
+        this.clear(a, b, t.halfWidth + PORTAL_CLEARING, true);
+      }
+    }
 
     const lights: number[] = [];
     const outlines: number[] = [];

@@ -40,9 +40,9 @@ How should the height field open where a road, a cave or a dungeon goes undergro
 - **Weather.** Precipitation draws particles from a world-fixed lattice around the camera (out to 12, 24 and 48 m) in the overlay scene; nothing keeps them out of an enclosed space. The height fog and the volumetrics are marched along view rays by depth.
 - **Culling.** The quadtree culls by horizon and frustum. A camera under the surface still selects the finest tiles above it and draws the sky.
 
-### WP-2.2e, in progress on its own branch
+### WP-2.2e, built
 
-Niklas asked for the plan to be checked against the build in progress. WP-2.2e (carved tunnels, branch `claude/vigilant-bohr-26kl2c`, waiting on his review of its revision on 2026-11-30) already builds much of sections 1, 2 and 4 below for road tunnels:
+Niklas asked for the plan to be checked against the build in progress. WP-2.2e (carved tunnels, built and revised on 2026-11-30 and merged into `main` the same day) already builds much of sections 1, 2 and 4 below for road tunnels:
 
 - **The mask.** The terrain's fragment shader discards ground inside a tunnel's mouth (`RoadShading.tunnelHole`), in the depth pre-pass too. The test is a volume, not a footprint: within a mouth chord's span and half-width, above the floor less a meter and under the bore's profile, so the hill above the bore stays. Before each face, the walled cutting is opened between its walls. The chords ride after the roads' segments in the road tables' two storage buffers, since the terrain's fragment stage is at WebGPU's limit of eight, with per-tile lists at levels 6 to 8. `insideMouth` is the CPU twin. The discard sits in the one terrain material of every tile, behind a branch on the tile's count.
 - **Entrances.** A carved portal (spec `tunnel-portal`) at each mouth, lining it 10 m deep, at the end of a walled cutting of 20 m whose dressed stone walls stand as high as the cutting is deep; mouth corridors grade the ground before each face (403 of 408 portals on seed 1983 within half a meter of their floor).
@@ -173,7 +173,7 @@ Every underground space has a reason the player can find (pillar 1). The kinds, 
 | Hall of a mountain people | history                    | under the ranges where a people lived; off the long road tunnels  | carved halls, stairs and galleries on several levels                           | gates on the surface; side gates in tunnels                                |
 | An aspect's depth         | director (phase 9)         | where a shard lies: a drowned basin, a volcanic range (Section 6) | a built or natural layout under the aspect's look                              | one, chosen for drama                                                      |
 
-The halls are a link worth keeping, and P-021 (_delves_, on WP-2.2e's branch) has already asked for it: the carved road tunnels were cut by someone, and a side gate in a 16 km tunnel that opens on a forgotten hall is discovery of the kind pillar 4 asks for, with no hole in the terrain at all (a portal between two interiors).
+The halls are a link worth keeping, and P-021 (_delves_) has already asked for it: the carved road tunnels were cut by someone, and a side gate in a 16 km tunnel that opens on a forgotten hall is discovery of the kind pillar 4 asks for, with no hole in the terrain at all (a portal between two interiors).
 
 **The pipeline**, deterministic from `rng(seed, "underground").fork(siteId)` (Rule 5):
 
@@ -215,7 +215,7 @@ Ids WP-2.35 to WP-2.37, since another branch's proposal has taken WP-2.29 to WP-
 Later phases (entries for their phase descriptions in `docs/build-order.md`):
 
 - **Phase 3:** the history record lists underground traces (mines, crypts, barrows, halls, cisterns) with an anchor and a kind.
-- **Phase 4:** underground sites in the graph, delves among them (P-021 on WP-2.2e's branch): candidates from the physical layers, sites from history traces, the director's choice and bands, the cover rule, entrance glyphs. Then layouts: the task graph from a brief, the embedding, the built kit, natural caves by field and surface nets, collision from both, and a preview tool that draws plans and renders each kind. _Done when_ (for the pair): plan drawings of every kind on three seeds; every layout connected and within the cover rule; a headless walk reaches each layout's deepest room from its entrance.
+- **Phase 4:** underground sites in the graph, delves among them (P-021): candidates from the physical layers, sites from history traces, the director's choice and bands, the cover rule, entrance glyphs. Then layouts: the task graph from a brief, the embedding, the built kit, natural caves by field and surface nets, collision from both, and a preview tool that draws plans and renders each kind. _Done when_ (for the pair): plan drawings of every kind on three seeds; every layout connected and within the cover rule; a headless walk reaches each layout's deepest room from its entrance.
 - **Phase 5:** encounters in rooms; mobs on the floor plan; line of sight inside.
 - **Phase 6:** quests bound to sites; states in the save.
 - **Phase 9:** the aspects' depths.
@@ -236,7 +236,7 @@ Later phases (entries for their phase descriptions in `docs/build-order.md`):
 Niklas, 2026-11-30, after the plan was checked against WP-2.2e: accepted. Recorded in `docs/decision-log.md` as D-110 to D-115 (ids chosen past those that parallel branches have taken):
 
 1. **D-110.** Openings by a fragment-discard mask, for every kind; WP-2.2e's tunnel mouths are the first instance and stand as built. A hole opens only when its interior is resident and where the drawn surface lies within the entrance's collar.
-2. **D-111.** The layered ground: one ground function in `src/world/edits/` (the height function, openings and interior layers), which answers D-103 on WP-2.2e's branch with its own recommendation.
+2. **D-111.** The layered ground: one ground function in `src/world/edits/` (the height function, openings and interior layers), which answers D-103 with its own recommendation.
 3. **D-112.** Interiors lie in place under the terrain, entered without a load; a separate space behind a transition only for what is not physical (an aspect's realm) or cannot meet the cover rule.
 4. **D-113.** Natural caves are contained 3D shapes, one bounded field per cave meshed into facets, never part of the terrain; built spaces come from a kit on a grid. The grotto of D-074 becomes the smallest natural cave, behind a real opening.
 5. **D-114.** Light enters an interior only through its entrances; exposure adapts to the enclosure; sky, rain and fog stay outside; the outdoors is drawn from inside only through a visible entrance.
