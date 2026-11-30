@@ -457,3 +457,14 @@ Niklas's runs of commit `e6ef84d`: segment lists at every level, the pre-pass on
 | gorge |                  44.1 |                     32.5 | 9.5 (p95 11.6) |                     10.6 |        923 of 1,265 → 19 of 5,195 |                    87 |
 
 The per-level lists took the largest share: on their own (pre-pass off) they bring the walk from 19.8 to 10.4 ms and the gorge from 32.5 to 10.6; the pre-pass takes a further 28% and 10% off. Both paths now hold the display's 120 Hz at the median frame and 60 fps at the 95th percentile on the walk; the gorge's 95th percentile frame is 25 ms. The main thread needs 2.7 to 4.1 ms. Package 2's single main-thread budget and its per-node error were not built: the frame no longer waits on either.
+
+### GPU tile pages (WP-2.12, lavapipe, 2026-11-30)
+
+Headless runs of the summit and the glide (`PATHS=summit,glide STEP=0.25`, 1280 × 704, fair weather at 11:00, generator 4) at the package's base (`51ff75a`) and with WP-2.12a to c (`323d5f0`), on lavapipe in a cloud container. The base's run shared the container's four cores with render jobs and the second did not, so their times do not compare (the summit's median frame 2.6 s against 1.1 s); the counts do.
+
+| Path   | Data tiles on the CPU, max | Pages, max | Tiles read back while settling | Tiles paged only | Tiles made on the path / read back | Draws p50 / max | Triangles p50 / max |
+| ------ | -------------------------: | ---------: | -----------------------------: | ---------------: | ---------------------------------: | --------------: | ------------------: |
+| summit |                    96 → 50 |         92 |                        96 → 50 |               42 |                      6 / 6 → 6 / 0 |         42 / 47 |       0.29 / 0.33 M |
+| glide  |                    64 → 19 |         64 |                        64 → 19 |               45 |                                  0 |         45 / 49 |       0.32 / 0.36 M |
+
+Draws, triangles and tiles drawn are unchanged. About half of the summit's tiles and two thirds of the glide's now stay on the GPU; what still comes back is the level-6 bubble around the camera and the tiles the layers ask for (trees, cover, buildings, mountain shadows), the CPU twin's patches, and the level-6 tiles under the meshes of levels 7 to 9, which are still built on the CPU (WP-2.14 moves them). The six tiles the summit's turn makes on the path all stay on the GPU. The heaviest frame's terrain section fell from 55 to 33 ms on the summit, but with the first run contended that says little; the G14's browser run is the measure for the summit's 268 ms frame, and has not been made.
