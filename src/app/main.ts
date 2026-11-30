@@ -139,6 +139,7 @@ import { FrameTimeOverlay } from './frameTimeOverlay';
 import { FixedStep } from './input/fixedStep';
 import { InputManager } from './input/inputManager';
 import { FreeCamera, parseCam } from './freeCamera';
+import { switchOff } from './bench/benchStats';
 import { StartScreen } from './startScreen';
 import type { SaveSummary } from './startScreen';
 import { Walker, WalkerFigure, WALKER_RIG } from './walker';
@@ -1543,6 +1544,15 @@ async function main(): Promise<void> {
   const viewApply = gui.view;
   // The scene keeps its own defaults until a View control changes; apply ours once.
   (gui as unknown as { view: ViewGuiParams }).view = viewApply;
+  // ?off=prepass,shine: layers off for finding what draws an artifact, by the terrain
+  // benchmark's names (src/app/bench/benchStats.ts). The debug panel may turn some back on.
+  if (query.has('off')) {
+    try {
+      console.info('Layers off:', switchOff(globe, query.get('off')).join(', '));
+    } catch (err) {
+      console.warn(err);
+    }
+  }
   void refreshSaves();
   void regenerate();
 

@@ -184,6 +184,8 @@ export interface TerrainWorld {
   zoneShift?: ZoneShift;
 }
 
+/** The terrain's shadow factor from which glints come in (1 is full sun). */
+const GLINT_FULL_SUN = 0.9;
 /** Distances (m) over which a settlement's light points on the ground fade in. */
 const LIGHTS_NEAR: [number, number] = [2_000, 6_000];
 /** The pre-pass's push of the depth twin away from the camera, as a share of its distance. */
@@ -713,6 +715,10 @@ export class TerrainRenderer {
       const sheen = this.land
         .wetSheen(normal, view, at.sky, max(paved.x, level))
         .mul(dry.mul(float(1).sub(river)));
+      // Points of light (sparkle, glints) only in full sun: see SparkleInputs.fullSun.
+      const fullSun = L.terrainShadow
+        ? smoothstep(GLINT_FULL_SUN, 1, L.terrainShadow(at.p))
+        : float(1);
       const sparkle = this.land.snowSparkle({
         snow: snow.mul(bare).mul(float(1).sub(river)),
         wrapped,
@@ -723,22 +729,25 @@ export class TerrainRenderer {
         up: radial,
         sun: L.sunDirection,
         sunlight: at.sunlight,
+        fullSun,
       });
       // Single micro-facets flash toward the sun on wet ground and smooth rock:
       // rock polished by ice where the land was glaciated.
       const polish = ground.rock.mul(faceLandform.y);
-      const glints = at.sunlight.mul(
-        this.micro
-          .glints(
-            micro,
-            normal,
-            view,
-            L.sunDirection,
-            this.land.wetness.mul(float(1).sub(snow)),
-            polish,
-          )
-          .mul(float(1).sub(paved.x)),
-      );
+      const glints = at.sunlight
+        .mul(fullSun)
+        .mul(
+          this.micro
+            .glints(
+              micro,
+              normal,
+              view,
+              L.sunDirection,
+              this.land.wetness.mul(float(1).sub(snow)),
+              polish,
+            )
+            .mul(float(1).sub(paved.x)),
+        );
       // Sheen, sparkle and glints, unless the benchmark skips them.
       const shine = vec3(0).toVar();
       If(this.parts.shine.greaterThan(0.5), () => {

@@ -133,6 +133,12 @@ export interface SparkleInputs {
   sun: V3;
   /** Direct sunlight at the fragment, after the air, the clouds and the terrain's shadow. */
   sunlight: V3;
+  /**
+   * The terrain's shadow alone, 1 in full sun. A glint takes the sunlight times a large
+   * gain, so in a shadow's soft edge a tenth of the sun still made full points: snow the sun
+   * had left behind a ridge flashed at sunset (Niklas, 2026-11-30). Glints need full sun.
+   */
+  fullSun?: F;
 }
 
 /** Snow glints fade out between 40% of this distance and this distance (m). */
@@ -329,6 +335,7 @@ export class LandShading {
         out.assign(
           i.sunlight.mul(
             glint
+              .mul(i.fullSun ?? float(1))
               .mul(point)
               .mul(near)
               .mul(low)
