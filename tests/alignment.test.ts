@@ -1,7 +1,7 @@
 /**
  * From a routed path to an alignment: arcs that keep the
- * radius, a profile that keeps the grade, fill across valleys and
- * tunnels under ridges on main roads only.
+ * radius, a profile that keeps the grade, arches over deep valleys and
+ * tunnels under ridges.
  */
 import { describe, expect, it } from 'vitest';
 import { latLonToDirection } from '../src/core/coords';
@@ -11,11 +11,15 @@ import { TerrainEdits } from '../src/world/edits';
 import { alignPiece, FORMATION_HALF_WIDTH, gnomonic } from '../src/world/networks/pieces';
 import { ROUTE_CLASSES } from '../src/world/networks/router';
 import {
+  ARCH_FILL,
+  CAUSEWAY_FILL,
   designProfile,
   EARTHWORK_LIMITS,
   earthworks,
   fitPlan,
   STRUCTURE,
+  structureAt,
+  TUNNEL_CUT,
 } from '../src/world/networks/alignment';
 
 describe('plan fitting', () => {
@@ -88,32 +92,41 @@ describe('design profile and earthworks', () => {
     }
   });
 
-  it('fills a main road across the valley and puts it in a tunnel under a tall ridge', () => {
-    // The ridge of 80 m is cut less deep than `tunnelCut`: a cutting. Raised to 120 m, a tunnel.
-    const z0 = designProfile(ground, s, 0.02, { startZ: 100, endZ: 100 });
-    const r = Math.round(7000 / step);
-    expect(ground[r]! - z0[r]!).toBeGreaterThan(20);
-    expect(earthworks(z0, ground, EARTHWORK_LIMITS.main)[r]).toBe(STRUCTURE.Corridor);
-    const tall = ground.map((g, i) => g + 40 * Math.exp(-(((s[i]! - 7000) / 300) ** 2)));
-    const z = designProfile(tall, s, 0.02, { startZ: 100, endZ: 100 });
-    const st = earthworks(z, tall, EARTHWORK_LIMITS.main);
-    // The valley is filled deeper than the old viaduct threshold of 15 m, and stays on the ground.
+  it('carries any road on arches over a deep valley and into a tunnel under a tall ridge', () => {
+    // The valley of 60 m is filled deeper than ARCH_FILL at a main road's grade: arches.
+    const z = designProfile(ground, s, 0.02, { startZ: 100, endZ: 100 });
+    const st = earthworks(z, ground, EARTHWORK_LIMITS.main);
     const v = Math.round(4000 / step);
-    expect(z[v]! - ground[v]!).toBeGreaterThan(15);
-    expect(st[v]).toBe(STRUCTURE.Corridor);
+    const r = Math.round(7000 / step);
+    expect(z[v]! - ground[v]!).toBeGreaterThan(ARCH_FILL);
+    expect(st[v]).toBe(STRUCTURE.Arches);
+    // The ridge is cut deeper than TUNNEL_CUT: a tunnel. The plain stays on the ground.
+    expect(ground[r]! - z[r]!).toBeGreaterThan(TUNNEL_CUT);
     expect(st[r]).toBe(STRUCTURE.Tunnel);
     expect(st[Math.round(1500 / step)]).toBe(STRUCTURE.Corridor);
-    // A local road takes no structures: it follows the ground more closely instead.
-    const zr = designProfile(tall, s, 0.1, { startZ: 100, endZ: 100 });
-    expect(
-      earthworks(zr, tall, EARTHWORK_LIMITS.local).every((x) => x === STRUCTURE.Corridor),
-    ).toBe(true);
-    const worst = (zz: number[]) => Math.max(...zz.map((v, i) => Math.abs(v - tall[i]!)));
-    expect(worst(zr)).toBeLessThan(worst(z));
-    // No class leaves the ground off its bridges but by a tunnel: the retired code 1 never appears.
-    for (const lim of Object.values(EARTHWORK_LIMITS))
-      for (const x of earthworks(z, tall, lim))
-        expect([STRUCTURE.Corridor, STRUCTURE.Tunnel]).toContain(x);
+    // Every class takes the same thresholds: a local road's grade leaves no such depths.
+    const zr = designProfile(ground, s, 0.12, { startZ: 100, endZ: 100 });
+    expect(earthworks(zr, ground, EARTHWORK_LIMITS.local)).toEqual(
+      zr.map((zz, i) => structureAt(zz, ground[i]!, EARTHWORK_LIMITS.main)),
+    );
+    // What is left on the ground is never filled deeper than ARCH_FILL or cut deeper than TUNNEL_CUT.
+    for (const [zz, ss] of [
+      [z, st],
+      [zr, earthworks(zr, ground, EARTHWORK_LIMITS.local)],
+    ] as const)
+      zz.forEach((h, i) => {
+        if (ss[i] !== STRUCTURE.Corridor) return;
+        expect(h - ground[i]!).toBeLessThanOrEqual(ARCH_FILL);
+        expect(ground[i]! - h).toBeLessThanOrEqual(TUNNEL_CUT);
+      });
+  });
+
+  it('puts a fill on arches only beyond ARCH_FILL, a causeway from CAUSEWAY_FILL', () => {
+    const lim = EARTHWORK_LIMITS.local;
+    expect(structureAt(100 + ARCH_FILL, 100, lim)).toBe(STRUCTURE.Corridor);
+    expect(structureAt(100 + ARCH_FILL + 0.1, 100, lim)).toBe(STRUCTURE.Arches);
+    expect(structureAt(100 - TUNNEL_CUT - 0.1, 100, lim)).toBe(STRUCTURE.Tunnel);
+    expect(CAUSEWAY_FILL).toBeLessThan(ARCH_FILL);
   });
 });
 

@@ -13,8 +13,9 @@ import { STRUCTURE } from '../src/world/networks/alignment';
 import { packAlignments } from '../src/world/networks/alignments';
 import { CLASS_KEYS, CROSSING_FIELDS, NETWORK } from '../src/world/networks/link';
 import type { AlignedLink } from '../src/world/networks/link';
-import { gnomonic } from '../src/world/networks/pieces';
-import { BridgeKind } from '../src/world/graph/graph';
+import { FORMATION_HALF_WIDTH, gnomonic } from '../src/world/networks/pieces';
+import { BridgeKind, RoadClass } from '../src/world/graph/graph';
+import { archCount } from '../src/world/graph/bridges';
 import type { BridgeList } from '../src/world/graph/graph';
 
 const R = PLANET_RADIUS;
@@ -40,9 +41,10 @@ describe('the bridge kit', () => {
     expect(count(line(30, 'timber'), 'bridge-pier')).toBe(0);
   });
 
-  it('draws stone and timber bridges alike until the kit has arches and trestles', () => {
+  it('draws stone, timber and rope bridges alike until the kit has arches, trestles and ropes', () => {
     for (const len of [30, 100, 190])
-      expect(placeBridge(line(len, 'stone'), R)).toEqual(placeBridge(line(len, 'timber'), R));
+      for (const style of ['timber', 'rope'] as const)
+        expect(placeBridge(line(len, 'stone'), R)).toEqual(placeBridge(line(len, style), R));
     const models = new Set(placeBridge(line(190, 'stone'), R).map((p) => p.model));
     expect([...models].sort()).toEqual([
       'bridge-abutment',
@@ -80,17 +82,26 @@ describe('the bridge kit', () => {
 });
 
 describe('records', () => {
-  // One link of 12 points 50 m apart: corridor, bridge (3 points), corridor, tunnel (3), corridor.
-  const st = [0, 0, 3, 3, 3, 0, 0, 2, 2, 2, 0, 0].map((x) => x as number);
+  // One link of 14 points 50 m apart: corridor, bridge (3 points), corridor, tunnel (3),
+  // corridor, arches over a valley (2), corridor.
+  const st = [0, 0, 3, 3, 3, 0, 0, 2, 2, 2, 0, 1, 1, 0].map((x) => x as number);
   const pts = st.map((_, i) => frame.toSphere(i * 50, 0));
-  const link = (cls: 'main' | 'local', span: number): AlignedLink => ({
+  const link = (cls: 'main' | 'local', span: number, height = 6): AlignedLink => ({
     id: 0,
     network: NETWORK.Road,
     line: 3,
     points: Float64Array.from(pts.flatMap((q) => [q.x, q.y, q.z])),
     design: Float32Array.from(st.map((_, i) => 100 + i)),
     ground: Float32Array.from(
-      st.map((s) => (s === STRUCTURE.Bridge ? 80 : s === STRUCTURE.Tunnel ? 150 : 100)),
+      st.map((s, i) =>
+        s === STRUCTURE.Bridge
+          ? 80
+          : s === STRUCTURE.Tunnel
+            ? 150
+            : s === STRUCTURE.Arches
+              ? 60 + i
+              : 100 + i,
+      ),
     ),
     structure: Uint8Array.from(st),
     cls: new Uint8Array(st.length).fill(CLASS_KEYS.indexOf(cls)),
@@ -99,42 +110,81 @@ describe('records', () => {
     unrouted: 0,
     violations: 0,
     expansions: 0,
-    length: 550,
-    crossings: Float64Array.from([150, pts[3]!.x, pts[3]!.y, pts[3]!.z, 7, 40, span, 106, 1]),
+    length: 650,
+    crossings: Float64Array.from([
+      150,
+      pts[3]!.x,
+      pts[3]!.y,
+      pts[3]!.z,
+      7,
+      40,
+      span,
+      100 + height,
+      1,
+      height,
+    ]),
   });
+  const pack = (l: AlignedLink) => packAlignments([l], R, { ms: 0, tiles: 0 });
 
-  it('finds a crossing’s bridge in the alignment record, and nothing else', () => {
-    const l = link('local', 70);
+  it('finds a crossing’s bridge and a valley’s arches in the alignment record', () => {
+    const l = link('main', 70);
     expect(l.crossings.length).toBe(CROSSING_FIELDS);
-    const recs = bridgeRecords(packAlignments([l], R, { ms: 0, tiles: 0 }));
-    expect(recs.length).toBe(1);
-    const [bridge] = recs;
+    const recs = bridgeRecords(pack(l), { road: emptyRoad(), arches: ['the Kessar Arches'] });
+    expect(recs.length).toBe(2);
+    const [bridge, valley] = recs;
     expect(bridge!.crossing).toBe(0);
+    expect(bridge!.site).toBe(-1);
     expect(bridge!.line.points.length).toBe(5); // the run and a neighbor each side
     expect(bridge!.length).toBeCloseTo(200, 0);
-    expect(bridge!.line.width).toBe(9);
+    expect(bridge!.line.width).toBe(2 * FORMATION_HALF_WIDTH.main);
+    expect(valley!.crossing).toBe(-1);
+    expect(valley!.site).toBe(0);
+    expect(valley!.line.points.length).toBe(4);
+    expect(valley!.span).toBeCloseTo(150, 0);
+    expect(valley!.height).toBeCloseTo(40, 3);
+    expect(valley!.kind).toBe(BridgeKind.Stone);
+    expect(valley!.arches).toBe(archCount(150));
+    expect(valley!.name).toBe('the Kessar Arches');
+    // On a local road, a valley bridge this short and deep hangs on ropes.
+    const rope = bridgeRecords(pack(link('local', 70)))[1]!;
+    expect(rope.kind).toBe(BridgeKind.Rope);
+    expect(rope.arches).toBe(0);
   });
 
   it('gives an unmatched crossing the kind rule’s answer, a matched one its network kind', () => {
-    const style = (cls: 'main' | 'local', span: number) =>
-      bridgeRecords(packAlignments([link(cls, span)], R, { ms: 0, tiles: 0 }))[0]!.line.style;
+    const style = (cls: 'main' | 'local', span: number, height?: number) =>
+      bridgeRecords(pack(link(cls, span, height)))[0]!.line.style;
     expect(style('local', 70)).toBe('timber');
     expect(style('main', 20)).toBe('timber');
     expect(style('main', 70)).toBe('stone');
-    const al = packAlignments([link('main', 70)], R, { ms: 0, tiles: 0 });
+    // A local road high over a gorge crosses on rope; a main road never does.
+    expect(style('local', 70, 40)).toBe('rope');
+    expect(style('local', 200, 40)).toBe('timber');
+    expect(style('main', 70, 40)).toBe('stone');
+    const al = pack(link('main', 70));
     al.crossingBridge[0] = 0;
-    const road: BridgeList = {
+    const road = emptyRoad();
+    expect(bridgeRecords(al, { road })[0]!.line.style).toBe('timber');
+    expect(bridgeRecords(al, { road })[0]!.name).toBe('Brann Bridge');
+    // A matched bridge on a local road over a deep gorge becomes rope.
+    const deep = pack(link('local', 70, 40));
+    deep.crossingBridge[0] = 0;
+    road.roadClass[0] = RoadClass.Local;
+    expect(bridgeRecords(deep, { road })[0]!.kind).toBe(BridgeKind.Rope);
+  });
+
+  function emptyRoad(): BridgeList {
+    return {
       cells: Int32Array.of(0),
       points: Float64Array.of(pts[3]!.x, pts[3]!.y, pts[3]!.z),
       riverWidth: Float32Array.of(40),
       road: Int32Array.of(3),
-      roadClass: Uint8Array.of(0),
+      roadClass: Uint8Array.of(RoadClass.Main),
       kind: Uint8Array.of(BridgeKind.Timber),
       span: Float32Array.of(70),
       traffic: Float32Array.of(0),
       detour: Float32Array.of(0),
       names: ['Brann Bridge'],
     };
-    expect(bridgeRecords(al, { road })[0]!.line.style).toBe('timber');
-  });
+  }
 });

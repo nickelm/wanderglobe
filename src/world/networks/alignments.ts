@@ -10,14 +10,16 @@
 import { Vec3d } from '../../core/vec3d';
 import { CORRIDOR_BANKS } from '../edits/corridor';
 import type { CorridorEdit } from '../edits/corridor';
-import { STRUCTURE } from './alignment';
+import { CAUSEWAY_FILL, STRUCTURE } from './alignment';
 import type { AlignedLink, ClassKey, Network } from './link';
 import { CLASS_KEYS, CROSSING_FIELDS, NETWORK, UNROUTED } from './link';
+import { BridgeKind, RoadClass } from '../graph/graph';
 import type { BridgeList } from '../graph/graph';
+import { archCount, bridgeKind } from '../graph/bridges';
 import { FORMATION_HALF_WIDTH } from './pieces';
 
 /** Version of the stored record and the stage that made it: a stored record of another is aligned anew. */
-export const ALIGNMENT_VERSION = 6;
+export const ALIGNMENT_VERSION = 7;
 
 export interface Alignments {
   version: number;
@@ -140,7 +142,7 @@ export const CLASS_PRIORITY: Record<ClassKey, number> = {
 /**
  * The corridor edits of every link: one per run of points carried on
  * the ground in one class, its banks reaching as far as its deepest cut or
- * fill needs. Unrouted pieces, bridges and tunnels get none.
+ * fill needs. Unrouted pieces, bridges, arches and tunnels get none.
  */
 export function alignmentCorridors(al: Alignments): CorridorEdit[] {
   const out: CorridorEdit[] = [];
@@ -196,57 +198,63 @@ export function linksByLine(al: Alignments, network: Network): Map<number, numbe
   return m;
 }
 
-/** Fill (m) above which `alignmentStats` counts a main road's length as deeply filled. */
-export const MAIN_FILL_REPORT = 15;
-
 /** Summary numbers for logs and previews. */
 export function alignmentStats(al: Alignments) {
   let km = 0;
-  let tunnel = 0;
   let unrouted = 0;
   let fellBack = 0;
   let forced = 0;
-  let tunnels = 0;
-  let longestTunnel = 0;
-  let mainFill = 0;
-  let mainFillKm = 0;
-  const main = CLASS_KEYS.indexOf('main');
+  // Length (km), count and longest run of each structure off the ground.
+  const runs = (kind: number) => ({ kind, km: 0, count: 0, longest: 0, run: 0 });
+  const tunnel = runs(STRUCTURE.Tunnel);
+  const arches = runs(STRUCTURE.Arches);
+  let causeway = 0;
+  let deepestFill = 0;
+  let deepestCut = 0;
   const a = new Vec3d();
   const b = new Vec3d();
   for (let k = 0; k < al.count; k++) {
     unrouted += al.unrouted[k]!;
     fellBack += al.fellBack[k]!;
     forced += al.forced[k]!;
-    // The tunnel being walked (km): a run of segments that end in a tunnel point.
-    let run = 0;
+    tunnel.run = 0;
+    arches.run = 0;
     for (let i = al.offsets[k]! + 1; i < al.offsets[k + 1]!; i++) {
       const d = alignedPoint(al, k, i, a).distanceTo(alignedPoint(al, k, i - 1, b)) * al.radius;
       km += d / 1000;
-      if (al.structure[i] === STRUCTURE.Tunnel) {
-        tunnel += d / 1000;
-        if (run === 0) tunnels++;
-        run += d / 1000;
-        longestTunnel = Math.max(longestTunnel, run);
-      } else run = 0;
-      // Fill on main roads carried on the ground (bridges over rivers aside).
-      if (al.cls[i] === main && al.structure[i] === STRUCTURE.Corridor) {
-        const fill = al.design[i]! - al.ground[i]!;
-        mainFill = Math.max(mainFill, fill);
-        if (fill > MAIN_FILL_REPORT) mainFillKm += d / 1000;
+      // A segment belongs to the structure of the point it ends in.
+      for (const r of [tunnel, arches]) {
+        if (al.structure[i] !== r.kind) {
+          r.run = 0;
+          continue;
+        }
+        r.km += d / 1000;
+        if (r.run === 0) r.count++;
+        r.run += d / 1000;
+        r.longest = Math.max(r.longest, r.run);
+      }
+      // What the corridor edits build: cut and fill on the ground.
+      if (al.structure[i] === STRUCTURE.Corridor && al.cls[i] !== UNROUTED) {
+        const e = al.design[i]! - al.ground[i]!;
+        deepestFill = Math.max(deepestFill, e);
+        deepestCut = Math.max(deepestCut, -e);
+        if (e > CAUSEWAY_FILL) causeway += d / 1000;
       }
     }
   }
+  const out = (r: typeof tunnel) => ({ km: r.km, count: r.count, longest: r.longest });
   return {
     links: al.count,
     points: al.design.length,
     km,
-    tunnel,
-    /** Tunnels (runs of tunnel points) and the longest (km). */
-    tunnels,
-    longestTunnel,
-    /** The deepest fill on a main road off its bridges (m), and the km of main road filled over MAIN_FILL_REPORT m. */
-    mainFill,
-    mainFillKm,
+    /** Tunnels and stone bridges over valleys: km, count and the longest (km). */
+    tunnel: out(tunnel),
+    arches: out(arches),
+    /** Km of causeway: fill over CAUSEWAY_FILL m on the ground. */
+    causeway,
+    /** The deepest fill and cut left to the terrain edits (m). */
+    deepestFill,
+    deepestCut,
     unrouted,
     fellBack,
     forced,
@@ -262,6 +270,131 @@ export function alignmentStats(al: Alignments) {
 /** The network bridge lists the alignment's crossings are matched to. */
 export interface NetworkBridges {
   road: BridgeList;
+  /** Names of the valley bridges (`nameArches`), in `archSites` order; optional. */
+  arches?: readonly string[];
+}
+
+/** The runs of `kind` points of link `k`, each with its neighbor on either side: [first, last]. */
+export function structureRuns(al: Alignments, k: number, kind: number): [number, number][] {
+  const out: [number, number][] = [];
+  const o = al.offsets[k]!;
+  const e = al.offsets[k + 1]!;
+  let i = o;
+  while (i < e) {
+    if (al.structure[i] !== kind) {
+      i++;
+      continue;
+    }
+    let j = i;
+    while (j < e && al.structure[j] === kind) j++;
+    out.push([Math.max(o, i - 1), Math.min(e - 1, j)]);
+    i = j;
+  }
+  return out;
+}
+
+/** A stone bridge over a dry valley: a run of `Arches` points (D-102). */
+export interface ArchSite {
+  link: number;
+  /** Point range, with a point on the ground at either end. */
+  i0: number;
+  i1: number;
+  /** Length of the deck from ground to ground (m), and its greatest height over the ground (m). */
+  span: number;
+  height: number;
+  /** Stone, or rope on a local road over a short, deep drop. */
+  kind: BridgeKind;
+  /** Arches of a stone bridge (`archCount`); 0 for rope. */
+  arches: number;
+  /** Middle (unit direction). */
+  center: Vec3d;
+}
+
+/** Every valley bridge of `al`, in link order. */
+export function archSites(al: Alignments): ArchSite[] {
+  const out: ArchSite[] = [];
+  const a = new Vec3d();
+  const b = new Vec3d();
+  const main = CLASS_KEYS.indexOf('main');
+  for (let k = 0; k < al.count; k++)
+    for (const [i0, i1] of structureRuns(al, k, STRUCTURE.Arches)) {
+      let span = 0;
+      let height = 0;
+      const center = new Vec3d();
+      for (let i = i0; i <= i1; i++) {
+        alignedPoint(al, k, i, a);
+        center.add(a);
+        if (i > i0) span += a.distanceTo(alignedPoint(al, k, i - 1, b)) * al.radius;
+        height = Math.max(height, al.design[i]! - al.ground[i]!);
+      }
+      const rope =
+        bridgeKind({ span, height, main: al.cls[Math.min(i1, i0 + 1)] === main }) ===
+        BridgeKind.Rope;
+      out.push({
+        link: k,
+        i0,
+        i1,
+        span,
+        height,
+        kind: rope ? BridgeKind.Rope : BridgeKind.Stone,
+        arches: rope ? 0 : archCount(span),
+        center: center.normalize(),
+      });
+    }
+  return out;
+}
+
+/**
+ * The kind of river crossing `c`: a matched network bridge keeps its kind unless
+ * the crossing is a local road's deep gorge (rope), which only the alignment knows;
+ * any other crossing takes `bridgeKind` of its span, its deck's height over the
+ * water and `main`, whether the road at the crossing is of the main class.
+ */
+export function crossingKind(
+  al: Alignments,
+  c: number,
+  main: boolean,
+  nb: NetworkBridges | null = null,
+): BridgeKind {
+  const o = c * CROSSING_FIELDS;
+  const b = nb ? al.crossingBridge[c]! : -1;
+  const isMain = b >= 0 ? nb!.road.roadClass[b] === RoadClass.Main : main;
+  const kind = bridgeKind({
+    span: al.crossings[o + 6]!,
+    height: al.crossings[o + 9]!,
+    main: isMain,
+  });
+  if (b >= 0 && kind !== BridgeKind.Rope) return nb!.road.kind[b]! as BridgeKind;
+  return kind;
+}
+
+/**
+ * The causeways of `al` (D-102): runs of points on the ground filled more than
+ * CAUSEWAY_FILL m (and at most ARCH_FILL m, beyond which they stand on arches), as
+ * [link, first, last]. The fill is the record's design less its ground, the same the
+ * corridor edit builds its banks from, so the kit can face these banks in stone.
+ */
+export function causeways(al: Alignments, fill = CAUSEWAY_FILL): [number, number, number][] {
+  const out: [number, number, number][] = [];
+  for (let k = 0; k < al.count; k++) {
+    const e = al.offsets[k + 1]!;
+    let i = al.offsets[k]!;
+    while (i < e) {
+      const on = (q: number) =>
+        al.structure[q] === STRUCTURE.Corridor &&
+        al.cls[q] !== UNROUTED &&
+        al.design[q]! - al.ground[q]! > fill;
+      if (!on(i)) {
+        i++;
+        continue;
+      }
+      let j = i;
+      while (j + 1 < e && on(j + 1)) j++;
+      out.push([k, i, j]);
+      i = j + 1;
+    }
+  }
+  return out;
 }
 
 /**

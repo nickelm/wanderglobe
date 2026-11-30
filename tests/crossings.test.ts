@@ -138,12 +138,20 @@ describe('bridges', () => {
     expect(bridgeKind({ span: 300, main: true, forest: t.timberForest })).toBe(BridgeKind.Timber);
     expect(bridgeKind({ span: 300, main: true, forest: 0.2 })).toBe(BridgeKind.Stone);
     expect(bridgeKind({ span: 300, main: true, cold: true })).toBe(BridgeKind.Timber);
+    // Rope: a local road with its deck high over a gorge of short span; never a main road.
+    const deep = { span: t.ropeSpan, height: t.ropeHeight };
+    expect(bridgeKind({ ...deep, main: false })).toBe(BridgeKind.Rope);
+    expect(bridgeKind({ ...deep, main: true })).toBe(BridgeKind.Stone);
+    expect(bridgeKind({ ...deep, height: t.ropeHeight - 1, main: false })).toBe(BridgeKind.Timber);
+    expect(bridgeKind({ ...deep, span: t.ropeSpan + 1, main: false })).toBe(BridgeKind.Timber);
     // On the world: stone only on main roads over spans longer than the timber limit.
     const b = graph.bridges;
     for (let i = 0; i < b.cells.length; i++) {
       if (b.roadClass[i] !== RoadClass.Main || b.span[i]! <= t.timberSpan)
         expect(b.kind[i]).toBe(BridgeKind.Timber);
       if (b.kind[i] === BridgeKind.Stone) expect(b.roadClass[i]).toBe(RoadClass.Main);
+      // The coarse pass never knows a deck's height: rope comes only from the alignment.
+      expect(b.kind[i]).not.toBe(BridgeKind.Rope);
     }
   });
 

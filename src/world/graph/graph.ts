@@ -219,13 +219,14 @@ export interface CrossingList {
 }
 
 /**
- * Kinds of bridge, decided on the coarse pass. Codes in `BridgeList.kind`:
- * timber for short spans, local roads and wooded or cold land; stone arches
- * otherwise, several of them for a long span (WP-2.2c, D-100).
+ * Kinds of bridge (D-102). Codes in `BridgeList.kind`: timber for short spans,
+ * local roads and wooded or cold land; stone arches otherwise, several of them
+ * for a long span; rope where a local road crosses a deep, narrow gorge, which
+ * only the aligned crossing knows (`bridgeKind` in bridges.ts).
  */
-export const BridgeKind = { Timber: 0, Stone: 1 } as const;
+export const BridgeKind = { Timber: 0, Stone: 1, Rope: 2 } as const;
 export type BridgeKind = (typeof BridgeKind)[keyof typeof BridgeKind];
-export const BRIDGE_KIND_NAMES: readonly string[] = ['timber', 'stone'];
+export const BRIDGE_KIND_NAMES: readonly string[] = ['timber', 'stone', 'rope'];
 /** `BridgeList.detour` when no way round is found within reach. */
 export const DETOUR_NONE = -1;
 

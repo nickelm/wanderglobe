@@ -1,47 +1,52 @@
 /**
- * The structures the bridge kit draws, from the alignment
- * record: one per river crossing (the run of `Bridge` points around it), which
- * takes its neighbors on the ground at both ends, so the deck meets the
- * formation. A crossing matched to a network bridge takes its kind; any other
- * takes the kind rule's answer for its span and its road's class. Pure: no three.js.
+ * The structures the bridge kit draws, from the alignment record:
+ *
+ * - one per river crossing (the run of `Bridge` points around it), of the kind
+ *   `crossingKind` gives: a matched network bridge's, rope over a local road's
+ *   deep gorge, else the kind rule's for its span and its road's class;
+ * - one per valley bridge (`archSites`: runs of `Arches` points), stone arches or
+ *   rope, cut into pieces of at most `ARCH_PIECE` m so each can be culled and built
+ *   on its own, every piece carrying its site's span, height, arches and name.
+ *
+ * Each run takes its neighbors on the ground at both ends, so the deck meets the
+ * formation. Pure: no three.js.
  */
 import { Vec3d } from '../../../core/vec3d';
 import { STRUCTURE } from '../../../world/networks/alignment';
-import { alignedPoint } from '../../../world/networks/alignments';
+import {
+  alignedPoint,
+  archSites,
+  crossingKind,
+  structureRuns,
+} from '../../../world/networks/alignments';
 import type { Alignments, NetworkBridges } from '../../../world/networks/alignments';
 import { CLASS_KEYS, CROSSING_FIELDS, UNROUTED } from '../../../world/networks/link';
 import { FORMATION_HALF_WIDTH } from '../../../world/networks/pieces';
-import { BRIDGE_KIND_NAMES } from '../../../world/graph/graph';
-import { bridgeKind } from '../../../world/graph/bridges';
+import { BRIDGE_KIND_NAMES, BridgeKind } from '../../../world/graph/graph';
+import { archCount } from '../../../world/graph/bridges';
 import type { BridgeLine, BridgeStyle } from './bridgeKit';
+
+/** Longest piece of a valley bridge built as one mesh (m). */
+export const ARCH_PIECE = 1200;
 
 export interface BridgeRecord {
   line: BridgeLine;
   /** Middle of the structure (unit direction). */
   center: Vec3d;
-  /** Length along the deck (m). */
+  /** Length of this piece along the deck (m). */
   length: number;
-  /** The crossing it bridges. */
+  /** The river crossing it bridges, or −1 for a valley bridge. */
   crossing: number;
-}
-
-/** The runs of `kind` points of link `k`, each with a neighbor on either side. */
-function runs(al: Alignments, k: number, kind: number): [number, number][] {
-  const out: [number, number][] = [];
-  const o = al.offsets[k]!;
-  const e = al.offsets[k + 1]!;
-  let i = o;
-  while (i < e) {
-    if (al.structure[i] !== kind) {
-      i++;
-      continue;
-    }
-    let j = i;
-    while (j < e && al.structure[j] === kind) j++;
-    out.push([Math.max(o, i - 1), Math.min(e - 1, j)]);
-    i = j;
-  }
-  return out;
+  /** Its valley bridge (index in `archSites`), or −1 over a river. */
+  site: number;
+  kind: BridgeKind;
+  /** The whole bridge's span (m) and its deck's greatest height over the water or ground (m). */
+  span: number;
+  height: number;
+  /** Arches of a stone bridge; 0 for timber and rope. */
+  arches: number;
+  /** Its name, where it has one (network bridges and valley bridges given names). */
+  name: string;
 }
 
 function lineOf(al: Alignments, k: number, i0: number, i1: number, style: BridgeStyle): BridgeLine {
@@ -73,11 +78,14 @@ function measure(line: BridgeLine, R: number): { center: Vec3d; length: number }
   return { center: center.normalize(), length };
 }
 
-/** The bridges of `al`; with `nb`, matched bridges take their network kind. */
+const styleOf = (kind: BridgeKind) => (BRIDGE_KIND_NAMES[kind] ?? 'stone') as BridgeStyle;
+
+/** The bridges of `al`; with `nb`, matched bridges take their network kind and name. */
 export function bridgeRecords(al: Alignments, nb: NetworkBridges | null = null): BridgeRecord[] {
   const R = al.radius;
   const out: BridgeRecord[] = [];
   const p = new Vec3d();
+  const main = CLASS_KEYS.indexOf('main');
   for (let c = 0; c < al.crossingLink.length; c++) {
     const k = al.crossingLink[c]!;
     const o = c * CROSSING_FIELDS;
@@ -85,7 +93,7 @@ export function bridgeRecords(al: Alignments, nb: NetworkBridges | null = null):
     // The run of bridge points nearest the crossing.
     let best: [number, number] | null = null;
     let bestD = Infinity;
-    for (const [i0, i1] of runs(al, k, STRUCTURE.Bridge)) {
+    for (const [i0, i1] of structureRuns(al, k, STRUCTURE.Bridge)) {
       for (let i = i0; i <= i1; i++) {
         const d = alignedPoint(al, k, i).distanceTo(p);
         if (d < bestD) {
@@ -95,15 +103,46 @@ export function bridgeRecords(al: Alignments, nb: NetworkBridges | null = null):
       }
     }
     if (!best) continue;
-    const b = al.crossingBridge[c]!;
-    const cls = al.cls[Math.min(best[1], best[0] + 1)]!;
-    const kind =
-      nb && b >= 0
-        ? nb.road.kind[b]!
-        : bridgeKind({ span: al.crossings[o + 6]!, main: cls === CLASS_KEYS.indexOf('main') });
-    const style = (BRIDGE_KIND_NAMES[kind] ?? 'stone') as BridgeStyle;
-    const line = lineOf(al, k, best[0], best[1], style);
-    out.push({ line, crossing: c, ...measure(line, R) });
+    const kind = crossingKind(al, c, al.cls[Math.min(best[1], best[0] + 1)] === main, nb);
+    const span = al.crossings[o + 6]!;
+    const b = nb ? al.crossingBridge[c]! : -1;
+    const line = lineOf(al, k, best[0], best[1], styleOf(kind));
+    out.push({
+      line,
+      crossing: c,
+      site: -1,
+      kind,
+      span,
+      height: al.crossings[o + 9]!,
+      arches: kind === BridgeKind.Stone ? archCount(span) : 0,
+      name: b >= 0 ? (nb!.road.names[b] ?? '') : '',
+      ...measure(line, R),
+    });
   }
+  archSites(al).forEach((site, s) => {
+    const k = site.link;
+    // Pieces of at most ARCH_PIECE m, sharing their end points.
+    let a = site.i0;
+    let run = 0;
+    for (let i = site.i0 + 1; i <= site.i1; i++) {
+      run += alignedPoint(al, k, i).distanceTo(alignedPoint(al, k, i - 1)) * R;
+      if (run >= ARCH_PIECE || i === site.i1) {
+        const line = lineOf(al, k, a, i, styleOf(site.kind));
+        out.push({
+          line,
+          crossing: -1,
+          site: s,
+          kind: site.kind,
+          span: site.span,
+          height: site.height,
+          arches: site.arches,
+          name: nb?.arches?.[s] ?? '',
+          ...measure(line, R),
+        });
+        a = i;
+        run = 0;
+      }
+    }
+  });
   return out;
 }

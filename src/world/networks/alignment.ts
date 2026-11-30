@@ -11,35 +11,61 @@
  *   projected onto the curves whose grade never exceeds the maximum: the mean
  *   of the largest such curve below it and the smallest above it, which keeps
  *   the bound exactly and splits the difference between cut and fill. A moving
- *   average over `verticalCurve` m then rounds crests and sags (an average of
- *   grade-bounded curves stays bounded). The ends are pinned to their anchors'
+ *   average over `verticalCurve` m then rounds crests and sags, and is projected
+ *   onto the bounded curves once more, since an average keeps the bound only where
+ *   it is uniform and the samples even. The ends are pinned to their anchors'
  *   elevations.
- * - **Earthworks** (`earthworks`). Design minus ground: cut beyond `tunnelCut`
- *   becomes a tunnel, a carved passage that only main roads take; the rest is a
- *   corridor of cut and fill (`STRUCTURE`). Off its bridges a road stays on the
- *   ground (D-100): it descends into a valley and fills what its grade needs.
+ * - **Earthworks** (`earthworks`). Design minus ground (D-102): fill beyond
+ *   `archFill` stands on a stone bridge of arches over the valley, cut beyond
+ *   `tunnelCut` goes into a carved tunnel, and the rest is a corridor of cut
+ *   and fill, whose fills beyond CAUSEWAY_FILL are stone-faced causeways
+ *   (`STRUCTURE`). No terrain edit cuts or fills deeper than these.
  *
  * Plane coordinates in meters, as the router's. Pure and deterministic.
  */
 
-/** What carries the line at a point. Code 1 is retired (WP-2.2c, D-100): no point carries it. */
-export const STRUCTURE = { Corridor: 0, Tunnel: 2, Bridge: 3 } as const;
+/**
+ * What carries the line at a point: the ground (a corridor of cut and fill), a
+ * stone bridge of arches over a dry valley, a carved tunnel, or a bridge over a river.
+ */
+export const STRUCTURE = { Corridor: 0, Arches: 1, Tunnel: 2, Bridge: 3 } as const;
 export type Structure = (typeof STRUCTURE)[keyof typeof STRUCTURE];
 
 /** Thresholds of the structure options per class. */
 export interface EarthworkLimits {
   /** Cut (m) above which the line goes into a tunnel; Infinity for none. */
   tunnelCut: number;
+  /** Fill (m) above which it goes on arches; Infinity for none. */
+  archFill: number;
 }
 
+/** Fill (m) above which an arched stone bridge carries a road over a valley (D-102). */
+export const ARCH_FILL = 25;
+/** Cut (m) above which a road goes into a tunnel: the old limit of forced pieces. */
+export const TUNNEL_CUT = 30;
+/** Fill (m) from which a corridor's embankment is a stone-faced causeway (up to ARCH_FILL). */
+export const CAUSEWAY_FILL = 6;
+/**
+ * Steepest grade (m/m) of a forced piece, which no class could route within its own:
+ * where the ground climbs steeper, it goes into a tunnel (or onto arches) at this grade.
+ */
+export const TUNNEL_GRADE = 0.25;
+
+/** Every class takes the same structures since D-102: no edit deeper than these. */
 export const EARTHWORK_LIMITS = {
-  // A main road tunnels only under a deep cut (WP-2.2c: 50 m, from 40), so its tunnels
-  // are short carved passages; the other classes climb over.
-  main: { tunnelCut: 50 },
-  local: { tunnelCut: Infinity },
-  mountainRoad: { tunnelCut: Infinity },
-  track: { tunnelCut: Infinity },
+  main: { tunnelCut: TUNNEL_CUT, archFill: ARCH_FILL },
+  local: { tunnelCut: TUNNEL_CUT, archFill: ARCH_FILL },
+  mountainRoad: { tunnelCut: TUNNEL_CUT, archFill: ARCH_FILL },
+  track: { tunnelCut: TUNNEL_CUT, archFill: ARCH_FILL },
 } satisfies Record<string, EarthworkLimits>;
+
+/** The structure carrying a point whose design is `design` over `ground`. */
+export function structureAt(design: number, ground: number, limits: EarthworkLimits): Structure {
+  const d = design - ground;
+  if (d > limits.archFill) return STRUCTURE.Arches;
+  if (-d > limits.tunnelCut) return STRUCTURE.Tunnel;
+  return STRUCTURE.Corridor;
+}
 
 export interface Plan {
   /** Points every `step` m (and at both ends). */
@@ -208,22 +234,27 @@ export function designProfile(
   const target = movingAverage(ground, s, opts.smooth ?? 200);
   if (opts.startZ !== undefined) target[0] = opts.startZ;
   if (opts.endZ !== undefined) target[n - 1] = opts.endZ;
-  // Largest grade-bounded curve below the target, and smallest above it.
-  const below = target.slice();
-  const above = target.slice();
-  for (let i = 1; i < n; i++) {
-    const d = G(i) * (s[i]! - s[i - 1]!);
-    below[i] = Math.min(below[i]!, below[i - 1]! + d);
-    above[i] = Math.max(above[i]!, above[i - 1]! - d);
-  }
-  for (let i = n - 2; i >= 0; i--) {
-    const d = G(i + 1) * (s[i + 1]! - s[i]!);
-    below[i] = Math.min(below[i]!, below[i + 1]! + d);
-    above[i] = Math.max(above[i]!, above[i + 1]! - d);
-  }
-  let z = below.map((b, i) => 0.5 * (b + above[i]!));
-  // Vertical curves: a moving average keeps the grade bound.
-  z = movingAverage(z, s, opts.verticalCurve ?? 150);
+  // The mean of the largest grade-bounded curve below `v` and the smallest above it.
+  const bounded = (v: readonly number[]) => {
+    const below = v.slice();
+    const above = v.slice();
+    for (let i = 1; i < n; i++) {
+      const d = G(i) * (s[i]! - s[i - 1]!);
+      below[i] = Math.min(below[i]!, below[i - 1]! + d);
+      above[i] = Math.max(above[i]!, above[i - 1]! - d);
+    }
+    for (let i = n - 2; i >= 0; i--) {
+      const d = G(i + 1) * (s[i + 1]! - s[i]!);
+      below[i] = Math.min(below[i]!, below[i + 1]! + d);
+      above[i] = Math.max(above[i]!, above[i + 1]! - d);
+    }
+    return below.map((b, i) => 0.5 * (b + above[i]!));
+  };
+  // Vertical curves: a moving average keeps a uniform grade bound, but not exactly where
+  // the bound changes along the line or its window gains or loses a sample unevenly
+  // (unevenly spaced samples, steep forced stretches), so the curve is projected back
+  // onto the bounded curves the same way.
+  const z = bounded(movingAverage(bounded(target), s, opts.verticalCurve ?? 150));
   // Pin the ends, easing the change back under the grade.
   const pin = (i: number, value: number, dir: 1 | -1) => {
     z[i] = value;
@@ -256,13 +287,11 @@ function movingAverage(v: readonly number[], s: readonly number[], window: numbe
   return out;
 }
 
-/** The structure carrying the line at each point: tunnel or corridor. */
+/** The structure carrying the line at each point: arches, tunnel or corridor. */
 export function earthworks(
   design: readonly number[],
   ground: readonly number[],
   limits: EarthworkLimits,
 ): Structure[] {
-  return design.map((z, i) =>
-    ground[i]! - z > limits.tunnelCut ? STRUCTURE.Tunnel : STRUCTURE.Corridor,
-  );
+  return design.map((z, i) => structureAt(z, ground[i]!, limits));
 }

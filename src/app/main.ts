@@ -102,8 +102,10 @@ import {
   ALIGNMENT_VERSION,
   alignmentCorridors,
   alignmentStats,
+  archSites,
   matchBridges,
 } from '../world/networks/alignments';
+import { nameArches } from '../world/names';
 import type { Alignments } from '../world/networks/alignments';
 import { AlignmentCancelled, buildAlignments } from '../world/networks/build';
 import { linkTasks } from '../world/networks/tasks';
@@ -1052,6 +1054,7 @@ async function main(): Promise<void> {
       );
       globe.bridges.setAlignments(alignments, {
         road: gw.graph.bridges,
+        arches: alignments ? nameArches(archSites(alignments), gw.graph, params.seed) : [],
       });
       globe.terrainReady = true;
       governor.warmUp(performance.now());

@@ -9,9 +9,9 @@
  *   class finds no route; near the anchors any ground may be cut or filled.
  *   Where no class finds one, the last is routed again over ground of any
  *   steepness at a high price (`forced`, counted for review); a forced piece's
- *   profile follows that ground (`FOLLOW_GROUND`), climbing over rather than
- *   cutting through, and takes the tunnel threshold of the link's own class,
- *   so only a main road tunnels there. A piece neither class can route keeps its straight chord, follows
+ *   profile keeps to TUNNEL_GRADE, so where its ground climbs steeper the road
+ *   goes into a carved tunnel along the routed plan (or onto arches across a
+ *   drop) instead of climbing it (D-102). A piece neither class can route keeps its straight chord, follows
  *   the ground and carries no corridor (`UNROUTED`).
  * - **Plan.** The pieces' corners join into one list of unit directions; each
  *   corner, the anchors' included, is rounded in a gnomonic frame at the
@@ -30,7 +30,14 @@
  */
 import { Vec3d } from '../../core/vec3d';
 import { CORRIDOR_MAX_SEGMENT } from '../edits/terrainEdits';
-import { designProfile, EARTHWORK_LIMITS, roundCorner, STRUCTURE } from './alignment';
+import {
+  designProfile,
+  EARTHWORK_LIMITS,
+  roundCorner,
+  STRUCTURE,
+  structureAt,
+  TUNNEL_GRADE,
+} from './alignment';
 import { gnomonic, routePiece } from './pieces';
 import { Noise3 } from '../../core/noise';
 import { rng } from '../../core/rng';
@@ -45,7 +52,7 @@ export type ClassKey = keyof typeof ROUTE_CLASSES;
 /** Class codes stored per point (`AlignedLink.cls`); UNROUTED marks a piece no class could route. */
 export const CLASS_KEYS: readonly ClassKey[] = ['main', 'local', 'mountainRoad', 'track'];
 export const UNROUTED = 255;
-/** The grade bound (m/m) of a profile that follows the ground: unrouted and forced pieces. */
+/** The grade bound (m/m) of a profile that follows the ground: unrouted pieces. */
 export const FOLLOW_GROUND = 10;
 
 /**
@@ -167,8 +174,11 @@ export function groundField(seed: WorldSeed, radius: number): (d: Readonly<Vec3d
   };
 }
 
-/** Values per crossing record: s, point xyz, river (index segment id), width, span, deck elevation, |sin|. */
-export const CROSSING_FIELDS = 9;
+/**
+ * Values per crossing record: s, point xyz, river (index segment id), width, span, deck
+ * elevation, |sin|, and the deck's height over the water (m).
+ */
+export const CROSSING_FIELDS = 10;
 
 export interface AlignedLink {
   id: number;
@@ -390,10 +400,14 @@ export function alignLink(
   }
   // 3. Profile and earthworks along the whole link.
   const ground = points.map((p) => height(p));
-  // An unrouted piece follows the ground, and so does a forced one (WP-2.2c): it climbs over
-  // the pass it was routed across rather than cutting through it.
+  // An unrouted piece follows the ground; a forced one keeps to TUNNEL_GRADE and tunnels
+  // where its ground is steeper (D-102).
   const grade = cls.map((c, i) =>
-    c === UNROUTED || forcedAt[i] ? FOLLOW_GROUND : ROUTE_CLASSES[CLASS_KEYS[c]!].maxGrade,
+    c === UNROUTED
+      ? FOLLOW_GROUND
+      : forcedAt[i]
+        ? TUNNEL_GRADE
+        : ROUTE_CLASSES[CLASS_KEYS[c]!].maxGrade,
   );
   const design = designProfile(ground, s, grade, {
     startZ: ground[0],
@@ -452,15 +466,14 @@ export function alignLink(
         found.span,
         deck,
         found.sin,
+        deck - surface,
       );
     }
   const structure = design.map((z, i) => {
     const c = cls[i]!;
     if (bridge[i]) return STRUCTURE.Bridge;
     if (c === UNROUTED) return STRUCTURE.Corridor;
-    // A forced piece tunnels only where the link's own class does: main roads.
-    const lim = EARTHWORK_LIMITS[forcedAt[i] ? task.cls : CLASS_KEYS[c]!];
-    return ground[i]! - z > lim.tunnelCut ? STRUCTURE.Tunnel : STRUCTURE.Corridor;
+    return structureAt(z, ground[i]!, EARTHWORK_LIMITS[CLASS_KEYS[c]!]);
   });
   // 4. Thin for storage.
   const keep = thin(

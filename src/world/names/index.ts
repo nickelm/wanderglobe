@@ -15,7 +15,7 @@
  */
 import { rng } from '../../core/rng';
 import type { WorldSeed } from '../../core/rng';
-import { FeatureKind, RouteKind, STRAIT_MAX_WIDTH, WonderKind } from '../graph/graph';
+import { BridgeKind, FeatureKind, RouteKind, STRAIT_MAX_WIDTH, WonderKind } from '../graph/graph';
 import type { BridgeList, SettlementList, WorldGraph } from '../graph/graph';
 import { ISLAND_FLAVOR, LAND_FLAVORS } from './flavors';
 import { Toponymy } from './toponymy';
@@ -140,7 +140,7 @@ const ROMAN = ['', '', ' II', ' III', ' IV', ' V', ' VI', ' VII', ' VIII', ' IX'
 
 /**
  * Names the bridges of `b` in place: after the nearest town within
- * BRIDGE_TOWN_REACH ("Brann Bridge", of either kind), else a
+ * BRIDGE_TOWN_REACH ("Brann Bridge", of any kind), else a
  * fresh name in the nearest town's flavor; a name already in `used` takes a
  * numeral ("Brann Bridge II").
  */
@@ -152,29 +152,68 @@ export function nameBridges(
   used: Set<string>,
 ): void {
   for (let i = 0; i < b.cells.length; i++) {
-    const px = b.points[i * 3]!;
-    const py = b.points[i * 3 + 1]!;
-    const pz = b.points[i * 3 + 2]!;
-    let best = -1;
-    let bestDot = -2;
-    for (let k = 0; k < s.cells.length; k++) {
-      const d = px * s.points[k * 3]! + py * s.points[k * 3 + 1]! + pz * s.points[k * 3 + 2]!;
-      if (d > bestDot) {
-        bestDot = d;
-        best = k;
-      }
-    }
-    const dist = best >= 0 ? Math.acos(Math.min(1, bestDot)) * graph.radius : Infinity;
-    const node = best >= 0 ? s.node[best]! : -1;
-    const flavor = node >= 0 ? graph.nodes[node]!.flavor : LAND_FLAVORS[0]!;
-    const place = dist <= BRIDGE_TOWN_REACH ? s.names[best]! : t.proper(flavor);
-    const stem = `${place} Bridge`;
-    let name = stem;
-    for (let n = 2; used.has(name); n++)
-      name = n < ROMAN.length ? `${stem}${ROMAN[n]}` : `${stem} ${n}`;
-    used.add(name);
-    b.names[i] = name;
+    const place = placeNear(
+      b.points[i * 3]!,
+      b.points[i * 3 + 1]!,
+      b.points[i * 3 + 2]!,
+      s,
+      graph,
+      t,
+    );
+    b.names[i] = unique(`${place} Bridge`, used);
   }
+}
+
+/** The name of the town within BRIDGE_TOWN_REACH of a unit direction, else a fresh name in the nearest town's flavor. */
+function placeNear(
+  px: number,
+  py: number,
+  pz: number,
+  s: SettlementList,
+  graph: Pick<WorldGraph, 'nodes' | 'radius'>,
+  t: Toponymy,
+): string {
+  let best = -1;
+  let bestDot = -2;
+  for (let k = 0; k < s.cells.length; k++) {
+    const d = px * s.points[k * 3]! + py * s.points[k * 3 + 1]! + pz * s.points[k * 3 + 2]!;
+    if (d > bestDot) {
+      bestDot = d;
+      best = k;
+    }
+  }
+  const dist = best >= 0 ? Math.acos(Math.min(1, bestDot)) * graph.radius : Infinity;
+  const node = best >= 0 ? s.node[best]! : -1;
+  const flavor = node >= 0 ? graph.nodes[node]!.flavor : LAND_FLAVORS[0]!;
+  return dist <= BRIDGE_TOWN_REACH ? s.names[best]! : t.proper(flavor);
+}
+
+/** `stem`, or with a numeral where `used` has it ("Brann Bridge II"); added to `used`. */
+function unique(stem: string, used: Set<string>): string {
+  let name = stem;
+  for (let n = 2; used.has(name); n++)
+    name = n < ROMAN.length ? `${stem}${ROMAN[n]}` : `${stem} ${n}`;
+  used.add(name);
+  return name;
+}
+
+/**
+ * Names the bridges over dry valleys of the aligned roads (`archSites`), from their own
+ * stream: a stone bridge of arches after the nearest town ("the Kessar Arches"), a rope
+ * bridge like a river bridge ("Kessar Bridge"), unique among the world's bridges.
+ */
+export function nameArches(
+  sites: readonly { center: { x: number; y: number; z: number }; kind: number }[],
+  graph: Pick<WorldGraph, 'nodes' | 'radius' | 'settlements' | 'bridges'>,
+  seed: WorldSeed,
+): string[] {
+  const t = new Toponymy(rng(seed, 'names').fork('arches'));
+  const used = new Set(graph.bridges.names);
+  return sites.map((site) => {
+    const { x, y, z } = site.center;
+    const place = placeNear(x, y, z, graph.settlements, graph, t);
+    return unique(site.kind === BridgeKind.Rope ? `${place} Bridge` : `the ${place} Arches`, used);
+  });
 }
 
 /** Names features, settlements, corridors and pass and coast roads in place. */

@@ -8,11 +8,14 @@ import { latLonToDirection } from '../src/core/coords';
 import { DEG, PLANET_RADIUS } from '../src/core/units';
 import { Vec3d } from '../src/core/vec3d';
 import { TerrainEdits } from '../src/world/edits';
-import { STRUCTURE } from '../src/world/networks/alignment';
+import { ARCH_FILL, STRUCTURE, TUNNEL_CUT, TUNNEL_GRADE } from '../src/world/networks/alignment';
+import { BridgeKind } from '../src/world/graph/graph';
+import { archCount } from '../src/world/graph/bridges';
 import {
   alignedPoint,
   alignmentCorridors,
   alignmentStats,
+  archSites,
   BridgeAim,
   bridgeAimPoints,
   matchBridges,
@@ -142,31 +145,60 @@ describe('structures', () => {
     const [x, y] = frame.toPlane(d);
     return 400 - 250 * Math.exp(-((x / 150) ** 2)) + 10 * Math.sin(y / 900);
   };
-  const tunnelPoints = (l: ReturnType<typeof alignLink>) =>
-    Array.from(l.structure).filter((x) => x === STRUCTURE.Tunnel).length;
+  const count = (l: ReturnType<typeof alignLink>, kind: number) =>
+    Array.from(l.structure).filter((x) => x === kind).length;
+  /** The steepest grade on the ground and the deepest cut and fill the edits are left. */
+  const onGround = (l: ReturnType<typeof alignLink>) => {
+    let grade = 0;
+    let cut = 0;
+    let fill = 0;
+    const p = (i: number) =>
+      new Vec3d(l.points[i * 3]!, l.points[i * 3 + 1]!, l.points[i * 3 + 2]!);
+    for (let i = 1; i < l.design.length; i++) {
+      if (l.structure[i] !== STRUCTURE.Corridor || l.structure[i - 1] !== STRUCTURE.Corridor)
+        continue;
+      const L = p(i).distanceTo(p(i - 1)) * R;
+      // Thinned chords cut across arcs: allow the profile tolerance.
+      grade = Math.max(grade, (Math.abs(l.design[i]! - l.design[i - 1]!) - 0.3) / L);
+      cut = Math.max(cut, l.ground[i]! - l.design[i]!);
+      fill = Math.max(fill, l.design[i]! - l.ground[i]!);
+    }
+    return { grade, cut, fill };
+  };
 
-  it('climbs a forced piece over the cliff, and tunnels only on a main road', () => {
-    const local = alignLink(task([-3000, 3000]), cliff, R);
-    expect(local.forced).toBeGreaterThan(0);
-    expect(tunnelPoints(local)).toBe(0);
-    // The forced piece follows the ground: no cut or fill as deep as the cliff is high.
-    for (let i = 0; i < local.design.length; i++)
-      expect(Math.abs(local.design[i]! - local.ground[i]!)).toBeLessThan(40);
-    const main = alignLink(task([-3000, 3000], 'main'), cliff, R);
-    expect(main.forced).toBeGreaterThan(0);
-    for (const l of [local, main])
-      for (const x of l.structure)
-        expect([STRUCTURE.Corridor, STRUCTURE.Tunnel, STRUCTURE.Bridge]).toContain(x);
+  it('takes a forced piece into a tunnel up the cliff, on a local road as on a main one', () => {
+    for (const cls of ['local', 'main'] as const) {
+      const l = alignLink(task([-3000, 3000], cls), cliff, R);
+      expect(l.forced).toBeGreaterThan(0);
+      expect(count(l, STRUCTURE.Tunnel)).toBeGreaterThan(0);
+      // On the ground no steeper than TUNNEL_GRADE, and no edit deeper than the thresholds.
+      const g = onGround(l);
+      expect(g.grade).toBeLessThanOrEqual(TUNNEL_GRADE + 1e-3);
+      expect(g.cut).toBeLessThanOrEqual(TUNNEL_CUT);
+      expect(g.fill).toBeLessThanOrEqual(ARCH_FILL);
+    }
   });
 
-  it('carries no point on a viaduct: a main road fills across a canyon', () => {
+  it('carries a road over a canyon on arches, not on a fill', () => {
     const l = alignLink(task([-4000, 4000], 'main'), canyon, R);
-    // The retired code 1 (the viaduct) never appears; the road is on the ground or in a tunnel.
-    expect(Array.from(l.structure)).not.toContain(1);
-    let fill = 0;
-    for (let i = 0; i < l.design.length; i++)
-      if (l.structure[i] === STRUCTURE.Corridor) fill = Math.max(fill, l.design[i]! - l.ground[i]!);
-    expect(fill).toBeGreaterThan(0);
+    expect(count(l, STRUCTURE.Arches)).toBeGreaterThan(0);
+    expect(onGround(l).fill).toBeLessThanOrEqual(ARCH_FILL);
+    const al = packAlignments([l], R, { ms: 0, tiles: 0 });
+    const sites = archSites(al);
+    expect(sites.length).toBeGreaterThan(0);
+    for (const site of sites) {
+      expect(site.height).toBeGreaterThan(ARCH_FILL);
+      expect(site.span).toBeGreaterThan(0);
+      // A main road's valley bridge is stone, with an arch per ARCH_SPAN of span.
+      expect(site.kind).toBe(BridgeKind.Stone);
+      expect(site.arches).toBe(archCount(site.span));
+    }
+    // No corridor edit is built on the arches.
+    const edits = new TerrainEdits({ radius: R, corridors: alignmentCorridors(al) });
+    const mid = sites[0]!;
+    const i = (mid.i0 + mid.i1) >> 1;
+    const q = alignedPoint(al, 0, i);
+    expect(edits.apply(q, canyon(q))).toBeCloseTo(canyon(q), 3);
   });
 });
 
@@ -191,11 +223,12 @@ describe('rivers', () => {
 
   it('crosses it once, on a bridge whose deck clears the water', () => {
     expect(link.crossings.length).toBe(CROSSING_FIELDS);
-    const [, , , , river, width, span, deck, sin] = Array.from(link.crossings);
+    const [, , , , river, width, span, deck, sin, height] = Array.from(link.crossings);
     expect(river! >= 100 && river! < 112).toBe(true);
     expect(width).toBeCloseTo(40, 5);
     expect(span).toBeGreaterThanOrEqual(width! + 20 - 1e-6);
     expect(deck).toBeGreaterThanOrEqual(95 + 4.5 - 1e-3);
+    expect(height).toBeCloseTo(deck! - 95, 5);
     // The router turns to cross squarely: the river runs at about 31° off the link's normal.
     expect(sin).toBeGreaterThan(0.9);
     expect(Array.from(link.structure)).toContain(STRUCTURE.Bridge);

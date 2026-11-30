@@ -5,11 +5,13 @@
  * (`findBridges` in roads.ts); every one is a planning fact. No random
  * numbers.
  *
- * - **Kind** (`bridgeKind`). Timber for spans of at most `timberSpan`, on local
+ * - **Kind** (`bridgeKind`). Rope where a local road crosses a gorge with its
+ *   deck at least `ropeHeight` over the ground or water and a span of at most
+ *   `ropeSpan` (known only where the road is aligned: the coarse pass never
+ *   chooses it). Otherwise timber for spans of at most `timberSpan`, on local
  *   roads, and where the land at the crossing is wooded (forest density of at
  *   least `timberForest`) or cold (tundra, taiga, alpine meadow, ice); stone
- *   arches otherwise, several of them for a long span (D-100: bridges are
- *   old and few).
+ *   arches otherwise, `archCount` of them (D-100, D-102).
  * - **Span.** The river's width plus abutments.
  * - **Detour.** The shortest way round on the same network with the bridge's
  *   cell removed, between its neighbors on opposite banks, less the way across,
@@ -27,6 +29,11 @@ export const BRIDGE_TUNING = {
   timberSpan: 25,
   /** Forest density (0..1) at the crossing from which the land counts as wooded. */
   timberForest: 0.5,
+  /** A local road's bridge whose deck stands this high (m) over a span of at most `ropeSpan` m is a rope bridge. */
+  ropeHeight: 20,
+  ropeSpan: 150,
+  /** Span (m) of one stone arch: a stone bridge has span / `archSpan` arches, rounded, at least one. */
+  archSpan: 25,
   /** Abutments: span = river width × `riverSpan` + `abutments` m. */
   riverSpan: 1.4,
   abutments: 20,
@@ -48,16 +55,29 @@ export function coldBiome(biome: number): boolean {
 }
 
 /**
- * The kind of a bridge (see the module comment): timber for a short span, a local
- * road, wooded or cold land; stone otherwise.
+ * The kind of a bridge (see the module comment): rope for a local road high over a
+ * gorge (`height`, the deck over the ground or water, where known); timber for a short
+ * span, a local road, wooded or cold land; stone otherwise.
  */
 export function bridgeKind(
-  o: { span: number; main: boolean; forest?: number; cold?: boolean },
-  t: Pick<typeof BRIDGE_TUNING, 'timberSpan' | 'timberForest'> = BRIDGE_TUNING,
+  o: { span: number; main: boolean; forest?: number; cold?: boolean; height?: number },
+  t: Pick<
+    typeof BRIDGE_TUNING,
+    'timberSpan' | 'timberForest' | 'ropeHeight' | 'ropeSpan'
+  > = BRIDGE_TUNING,
 ): BridgeKind {
+  if (!o.main && (o.height ?? 0) >= t.ropeHeight && o.span <= t.ropeSpan) return BridgeKind.Rope;
   if (o.span <= t.timberSpan || !o.main) return BridgeKind.Timber;
   if ((o.forest ?? 0) >= t.timberForest || o.cold) return BridgeKind.Timber;
   return BridgeKind.Stone;
+}
+
+/** The arches of a stone bridge of span `span` m. */
+export function archCount(
+  span: number,
+  t: Pick<typeof BRIDGE_TUNING, 'archSpan'> = BRIDGE_TUNING,
+): number {
+  return Math.max(1, Math.round(span / t.archSpan));
 }
 
 /** Empty description arrays for a bridge list of `n` (filled by `describeBridges`). */

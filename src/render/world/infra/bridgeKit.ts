@@ -8,8 +8,9 @@
  *   grade, with parapets at both edges.
  * - **Supports**: wall piers at most `BEAM_SPAN` m apart, from below the
  *   lowest ground under the structure (rivers' beds are carved deeper than the
- *   96 m ground the record holds) to the girder. Stone and timber bridges both
- *   take this beam form until the kit has arches and trestles (WP-2.2d).
+ *   96 m ground the record holds) to the girder. Stone, timber and rope bridges,
+ *   over rivers and over valleys, all take this beam form until the kit has
+ *   arches, trestles and rope spans (WP-2.2d).
  * - **Abutments** close both ends, from the deck down into the ground.
  *
  * Every structure is unique in length, height and grade, so it is merged per
@@ -35,8 +36,8 @@ export const BEAM_SPAN = 35;
 /** Deck depth to the girder's underside (bridge-deck.json). */
 export const DECK_DEPTH = 1.3;
 
-/** The bridge kinds (`BRIDGE_KIND_NAMES`); both draw as a beam bridge for now. */
-export type BridgeStyle = 'stone' | 'timber';
+/** The bridge kinds (`BRIDGE_KIND_NAMES`); all draw as a beam bridge until WP-2.2d. */
+export type BridgeStyle = 'stone' | 'timber' | 'rope';
 
 export interface BridgeLine {
   /** Unit directions along the deck centerline, at least two. */

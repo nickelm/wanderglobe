@@ -18,7 +18,7 @@ import { deserialize, serialize } from 'node:v8';
 import { it } from 'vitest';
 import { latLonToDirection } from '../src/core/coords';
 import { DEG } from '../src/core/units';
-import { BRIDGE_KIND_NAMES, RoadClass } from '../src/world/graph/graph';
+import { BRIDGE_KIND_NAMES, BridgeKind, RoadClass } from '../src/world/graph/graph';
 import { STRUCTURE } from '../src/world/networks/alignment';
 import { buildWorld } from '../src/world/worldBuild';
 import { TileSynthesizer } from '../src/world/gpu/tileSynth';
@@ -27,7 +27,9 @@ import {
   alignmentCorridors,
   alignmentStats,
   linksByLine,
-  MAIN_FILL_REPORT,
+  archSites,
+  causeways,
+  crossingKind,
   type Alignments,
   matchBridges,
 } from '../src/world/networks/alignments';
@@ -208,19 +210,52 @@ it('aligns the network of a world', async () => {
     `seed ${built.seed}: ${s.links} links, ${s.km.toFixed(0)} km in ${(al.ms / 1000).toFixed(1)} s ` +
       `(${(alignMs / s.km).toFixed(1)} ms/km aligning; tiles ${al.tiles} in ${(synthMs / 1000).toFixed(1)} s), ` +
       `${s.fellBack} pieces by a fallback class, ${s.forced} forced, ${s.unrouted} unrouted, ` +
-      `tunnels ${s.tunnel.toFixed(1)} km in ${s.tunnels} (longest ${s.longestTunnel.toFixed(2)} km), ` +
-      `deepest main-road fill ${s.mainFill.toFixed(1)} m (${s.mainFillKm.toFixed(1)} km over ${MAIN_FILL_REPORT} m), ` +
       `${s.points} points (${(s.bytes / 2 ** 20).toFixed(1)} MiB), ` +
       `${corridors.length} corridors indexed in ${(performance.now() - t0).toFixed(0)} ms, ${missing} lookups off the tiles`,
   );
   console.log('points per class', Object.fromEntries(classes));
+  const m = matchBridges(al, { road: built.graph.bridges });
+  {
+    // The structures (D-102): tunnels, stone bridges over valleys, rope bridges, causeways,
+    // and what is left to the terrain edits.
+    const sites = archSites(al);
+    const mainCls = CLASS_KEYS.indexOf('main');
+    let ropeCrossings = 0;
+    for (let c = 0; c < al.crossingLink.length; c++) {
+      const o = c * CROSSING_FIELDS;
+      // The class at the crossing: the nearest point of its link along the line.
+      const k = al.crossingLink[c]!;
+      const p = new Vec3d(al.crossings[o + 1]!, al.crossings[o + 2]!, al.crossings[o + 3]!);
+      let best = al.offsets[k]!;
+      let bestD = Infinity;
+      for (let i = al.offsets[k]!; i < al.offsets[k + 1]!; i++) {
+        const dd = alignedPoint(al, k, i).distanceTo(p);
+        if (dd < bestD) {
+          bestD = dd;
+          best = i;
+        }
+      }
+      const kind = crossingKind(al, c, al.cls[best] === mainCls, { road: built.graph.bridges });
+      if (kind === BridgeKind.Rope) ropeCrossings++;
+    }
+    const ropeSites = sites.filter((x) => x.kind === BridgeKind.Rope).length;
+    console.log(
+      `tunnels: ${s.tunnel.count}, ${s.tunnel.km.toFixed(1)} km, longest ${s.tunnel.longest.toFixed(2)} km; ` +
+        `arches over valleys: ${s.arches.count} (${sites.length - ropeSites} stone, ${ropeSites} rope), ` +
+        `${s.arches.km.toFixed(1)} km, longest ${s.arches.longest.toFixed(2)} km, ` +
+        `${sites.reduce((n, x) => n + x.arches, 0)} arches; ` +
+        `rope bridges over rivers: ${ropeCrossings}; causeways: ${causeways(al).length}, ${s.causeway.toFixed(1)} km; ` +
+        `left to the edits: deepest fill ${s.deepestFill.toFixed(1)} m, cut ${s.deepestCut.toFixed(1)} m`,
+    );
+  }
   {
     // By the graph's class of each link's road and the class carrying each point (a forced
-    // piece takes the mountain class): tunnel km, forced pieces, and the fill on main roads
-    // off their bridges and tunnels.
+    // piece takes the mountain class): tunnel and arch km, forced pieces, and the fill on
+    // main roads left to the edits.
     const roadOf = (k: number) =>
       built.graph.roads.roadClass[al.line[k]!] === RoadClass.Main ? 'main' : 'local';
     const tunnelKm = new Map<string, number>();
+    const archKm = new Map<string, number>();
     const forcedBy = new Map<string, number>();
     const fill = new Map<string, number>();
     const fillKm = [15, 30, 60].map(() => 0);
@@ -228,7 +263,7 @@ it('aligns the network of a world', async () => {
     let anyCut = 0;
     let anyFill = 0;
     const earthKm = [0, 0, 0];
-    const steepKm = [0, 0];
+    const steepKm = [0, 0, 0, 0];
     const p0 = new Vec3d();
     const p1 = new Vec3d();
     for (let k = 0; k < al.count; k++) {
@@ -239,6 +274,8 @@ it('aligns the network of a world', async () => {
         const d = alignedPoint(al, k, i - 1, p0).distanceTo(alignedPoint(al, k, i, p1)) * R;
         if (al.structure[i] === STRUCTURE.Tunnel)
           tunnelKm.set(key, (tunnelKm.get(key) ?? 0) + d / 1000);
+        if (al.structure[i] === STRUCTURE.Arches)
+          archKm.set(key, (archKm.get(key) ?? 0) + d / 1000);
         if (al.structure[i] !== STRUCTURE.Corridor) continue;
         // Every road on the ground: its deepest earthworks and its steepest grades.
         const e = al.design[i]! - al.ground[i]!;
@@ -248,7 +285,7 @@ it('aligns the network of a world', async () => {
           if (Math.abs(e) > t) earthKm[q]! += d / 1000;
         });
         const g = d > 0 ? Math.abs(al.design[i]! - al.design[i - 1]!) / d : 0;
-        [0.16, 0.31].forEach((t, q) => {
+        [0.16, 0.25, 0.26, 0.31].forEach((t, q) => {
           if (g > t) steepKm[q]! += d / 1000;
         });
         if (road !== 'main') continue;
@@ -263,16 +300,17 @@ it('aligns the network of a world', async () => {
     const list = (m: Map<string, number>, digits = 1) =>
       [...m].map(([key, v]) => `${key} ${v.toFixed(digits)}`).join(', ') || 'none';
     console.log(
-      `tunnel km by road and class: ${list(tunnelKm)}; forced pieces by road: ${list(forcedBy, 0)}`,
+      `tunnel km by road and class: ${list(tunnelKm)}; arch km: ${list(archKm)}; ` +
+        `forced pieces by road: ${list(forcedBy, 0)}`,
     );
     console.log(
-      `main roads' deepest fill ${deepest.toFixed(1)} m (by class: ${list(fill)}); ` +
+      `main roads' deepest fill left to the edits ${deepest.toFixed(1)} m (by class: ${list(fill)}); ` +
         `km filled over 15, 30, 60 m: ${fillKm.map((v) => v.toFixed(1)).join(', ')}`,
     );
     console.log(
       `all roads on the ground: deepest cut ${anyCut.toFixed(0)} m, fill ${anyFill.toFixed(0)} m; ` +
         `km cut or filled over 30, 60, 120 m: ${earthKm.map((v) => v.toFixed(1)).join(', ')}; ` +
-        `km steeper than 16%, 31%: ${steepKm.map((v) => v.toFixed(1)).join(', ')}`,
+        `km steeper than 16%, 25% (forced stretches at TUNNEL_GRADE, to float32), 26%, 31%: ${steepKm.map((v) => v.toFixed(1)).join(', ')}`,
     );
     const kinds = new Map<string, number>();
     for (const k of built.graph.bridges.kind) {
@@ -281,7 +319,6 @@ it('aligns the network of a world', async () => {
     }
     console.log(`graph bridges by kind: ${list(kinds, 0)}`);
   }
-  const m = matchBridges(al, { road: built.graph.bridges });
   // Network bridges on the links aligned here (LIMIT and NEAR align a part of the network).
   let onLinks = 0;
   {
