@@ -4,7 +4,7 @@ Every decision that cannot be derived from the code, with its date, rationale an
 
 Status words: **holds**, **superseded**, **open**. Ids are `D-nnn` and never reused.
 
-The entries dated 2026-11-26 were written on the day the design document arrived. D-001 to D-025 record what the code base already embodied, taken from the former `CLAUDE.md` rules and the extraction notes (`docs/archive/extraction-notes.md`); D-026 to D-041 record the decisions of `docs/design.md` by section; D-042 to D-051 are the conflicts between the code and the design, of which D-042 to D-047 and D-051 were decided the same day and D-048 to D-050 stay open; D-052 to D-064 record Niklas's answers to the first proposals; D-065 to D-075 his answers to P-016 (2026-11-27); D-076 to D-082 his answers to P-017, terrain level of detail (2026-11-27); D-083 to D-088 record decisions and questions from work packages (WP-1.3, WP-1.5, WP-1.6); D-089 Niklas's answer to P-018; D-090 his answers to P-019, controls (2026-11-28).
+The entries dated 2026-11-26 were written on the day the design document arrived. D-001 to D-025 record what the code base already embodied, taken from the former `CLAUDE.md` rules and the extraction notes (`docs/archive/extraction-notes.md`); D-026 to D-041 record the decisions of `docs/design.md` by section; D-042 to D-051 are the conflicts between the code and the design, of which D-042 to D-047 and D-051 were decided the same day and D-048 to D-050 stay open; D-052 to D-064 record Niklas's answers to the first proposals; D-065 to D-075 his answers to P-016 (2026-11-27); D-076 to D-082 his answers to P-017, terrain level of detail (2026-11-27); D-083 to D-088 record decisions and questions from work packages (WP-1.3, WP-1.5, WP-1.6); D-089 Niklas's answer to P-018; D-090 his answers to P-019, controls (2026-11-28); D-116 to D-122 his answers to P-022, ground detail (2026-11-30).
 
 ## Decisions that hold from the globe
 
@@ -352,10 +352,12 @@ The terrain moves to continuous distance-dependent level of detail on the existi
 ### D-077 · 2026-11-27 · holds · The reference laptop is a Zephyrus G14 with an RTX 5070 Ti
 
 The 60 fps target of the laptop tier is measured on an Asus ROG Zephyrus G14 with an NVIDIA RTX 5070 Ti Laptop GPU, at 1080p and 75% internal resolution. The benchmark records the browser's adapter and refuses a laptop-tier result from the integrated GPU; the tablet tier and the quality governor keep weaker machines playable. P-017.
+**Amended 2026-11-30 by D-120:** the G14 runs report `amd rdna-3`, probably the integrated GPU; budgets are held on that weaker adapter, and the adapter check is fixed to name the GPU of every run.
 
-### D-078 · 2026-11-27 · holds · 3 m is the finest terrain spacing, for now
+### D-078 · 2026-11-27 · superseded · 3 m is the finest terrain spacing, for now
 
 The finest vertex spacing near the player is 3 m: quadtree level 12 at the 500 km radius of D-042, two levels below today's limit. Finer shapes are models (boulders, tussocks) and micro-facets. Micro-relief comes in by terrain type, hillocks on all soft ground first. Tentative: revisited after the micro-relief renders. P-017.
+**Superseded 2026-11-30 by D-117:** walking needs shape at 1–3 m underfoot, so two levels finer than 3 m are drawn near the camera (P-022).
 
 ### D-079 · 2026-11-27 · holds · A CPU twin keeps the one height function
 
@@ -372,6 +374,36 @@ Near the camera, individual whole trees replace the canopy shell entirely, so a 
 ### D-082 · 2026-11-27 · holds · The terrain benchmark runs inside phase 1
 
 The benchmark of P-017 (four camera paths on seed 1983, frame-time, memory and draw statistics, and coplanarity, crack and pop checks) is built now as WP-1.11, a measurement that changes no behavior, so that every later terrain package is judged against a baseline. P-017.
+
+## Decisions on P-022, ground detail
+
+### D-116 · 2026-11-30 · holds · Ground detail in three bands
+
+The ground near the player is built in three bands split by wavelength, each a low-pass version of the next: **macro** (6 m and up: the tile synthesis, render detail and P-017's micro-relief, drawn by CDLOD to level 12); **meso** (1.5–6 m, 0.1–0.6 m high: a field by kind of ground in the GPU detail kernel, drawn as CDLOD levels 13 and 14 near the camera, not as a separate patch, so there is one surface and one morph); **micro** (under 1.5 m: the terrain's fragment shader, as ruts and packed ground on roads, micro-facets retuned and on, color per cell, pebbles, and ground marks in capped lists per tile, not mesh decals, which would fight the ground for depth). The meso field reads surface character (rule 13), never blocks the walker (slope at most 45°), fades out near water levels, sits under the edits and the channels, and leaves color to its level-12 face. Walking is measured by the largest flat pane within 20 m (under 4 m² on soft ground) and the passing rate of distinct objects (one per 3 m on soft ground, one per 10 m on rock and in deserts). Ground detail takes at most 3.5 ms of GPU time, 0.6 ms of main thread and 0.65 M triangles at the laptop tier. **Decision** (Niklas, 2026-11-30): as recommended. P-022.
+
+### D-117 · 2026-11-30 · holds · 0.75 m is the finest terrain spacing near the camera
+
+The finest vertex spacing is 0.75 m (level 14 at R = 500 km) within 40 m of the camera, beyond the chase camera's farthest 25 m, so the walker always stands on it; 1.5 m (level 13) on the tablet tier; the per-node error aims for 3 m beyond. The walker stands on the drawn triangle, through the CPU twin of D-079 evaluated on the finest lattice. Replaces D-078. P-022.
+
+### D-118 · 2026-11-30 · holds · The grass carpet belongs to the near cover layer
+
+The dense grass carpet near the camera moves from P-017's local variation (WP-2.17) to P-022's near cover layer (WP-2.33), which places it with the other near kinds by nested lattices and stable ranks. WP-2.17 keeps patches with character, color patches, clustered scatter, boulders and wear masks. P-022.
+
+### D-119 · 2026-11-30 · holds · Ground cover collides
+
+Each cover kind has a collision class: none (grass, flowers, ferns, mushrooms, stones under the step height), step (the controller steps onto it: stumps up to 0.35 m) or block (fallen logs, taller stumps, boulders over 0.35 m). The CPU evaluates the placement function for the cells within 10 m of the walker and keeps records only for step and block items, decided from the quantized material word and integer hashes alone, so the CPU and the GPU agree bit for bit. P-022.
+
+### D-120 · 2026-11-30 · holds · Budgets on the weaker adapter
+
+The G14 runs of P-017's appendix report the adapter as `amd rdna-3`, probably the integrated Radeon rather than the RTX 5070 Ti of D-077. The budgets of P-022, and the laptop tier's measurements so far, are held on that weaker adapter. WP-2.29 settles which GPU the runs use and fixes the adapter check so every result names it. Amends D-077. P-022.
+
+### D-121 · 2026-11-30 · holds · Hedge banks under hedgerows
+
+Along field boundaries the meso band raises banks 1.5–2.5 m wide and 0.4–0.9 m high, under P-016's hedgerows; the fields themselves stay level. It changes the look of farmland near the ground. P-022.
+
+### D-122 · 2026-11-30 · holds · P-022's packages and their places in the run order
+
+Six packages, WP-2.29 to WP-2.34: the baseline and ruts on roads right after WP-2.2; the cover kit beside WP-2.3; meso relief after WP-2.15; the near cover layer after WP-2.16 and before WP-2.17; micro detail after WP-2.17 and before WP-2.7. Amends D-091's sequence; `docs/build-order.md` holds it. P-022.
 
 ## From the work packages
 

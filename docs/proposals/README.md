@@ -50,5 +50,6 @@ Ids are `P-nnn` and never reused. File names are `P-nnn-slug.md`.
 | P-019 | [Controls in the style of the reference games](P-019-controls.md)                                        | prioritized    | 2         | Niklas, D-050   |
 | P-020 | [Flight paths](P-020-flight-paths.md)                                                                    | open           | 4, 8      | Niklas          |
 | P-021 | [Delves: long tunnels as dungeons](P-021-delves.md)                                                      | prioritized    | 3–6       | Niklas          |
+| P-022 | [Ground detail near the player](P-022-ground-detail.md)                                                  | in build order | 2         | Niklas          |
 | P-025 | [Openings in the terrain: tunnels, caves and dungeons](P-025-terrain-openings-tunnels-caves-dungeons.md) | in build order | 2–6, 9    | Niklas          |
 | P-026 | [Landmarks and megastructures](P-026-landmarks-and-megastructures.md)                                    | in build order | 2–4, 8, 9 | Niklas          |
