@@ -1052,6 +1052,7 @@ async function main(): Promise<void> {
           (i) => gw.graph.settlements.population[i]! >= CITY_POPULATION,
         ),
       );
+      globe.tunnels.setAlignments(alignments, params.seed);
       globe.bridges.setAlignments(alignments, {
         road: gw.graph.bridges,
         arches: alignments ? nameArches(archSites(alignments), gw.graph, params.seed) : [],

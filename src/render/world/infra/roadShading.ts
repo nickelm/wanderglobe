@@ -10,6 +10,9 @@
  *   causeway (`roadCode`); its fill banks, found by distance, by a facet
  *   facing away from the road and by its slope, are faced in dressed stone
  *   (`masonry`), courses by elevation and joints along the segment.
+ * - **Tunnel mouths** (`tunnelHole`): where the road tables come as `TunnelTables`,
+ *   chords from each portal into the hill follow the roads' segments in the same
+ *   buffers, with lists of their own; the terrain discards ground inside a bore there.
  * - **Lights** are disks of warm light per settlement, with a
  *   smooth falloff, in tiered lists (LightTables). A rural glow from the
  *   graph's habitability map, broken into village-sized speckles, fills the
@@ -42,6 +45,7 @@ import {
   select,
   sin,
   smoothstep,
+  sqrt,
   step,
   storage,
   uniform,
@@ -54,11 +58,13 @@ import type { TileKey } from '../../../core/tiles';
 import { Vec3d } from '../../../core/vec3d';
 import { hexToLinear } from '../../common/models/palettes';
 import { SEGMENT_CODE_STRIDE } from '../../common/water/riverTables';
-import type { RiverRange, RiverTables } from '../../common/water/riverTables';
+import type { RiverRange } from '../../common/water/riverTables';
 import { CORRIDOR_BANKS } from '../../../world/edits/corridor';
 import { URBAN_VERTICES } from '../../../world/graph/graph';
 import { FILL_STEP, SURFACE_CODES } from './causeways';
 import { localFrame } from './infraScene';
+import { MOUTH_OVERLAP, TUNNEL } from './tunnelRecords';
+import type { SegmentBuffers } from './tunnelTables';
 
 type F = Node<'float'>;
 type V3 = Node<'vec3'>;
@@ -78,8 +84,12 @@ export class RoadShading {
   private readonly segments;
   private readonly lists;
 
+  /**
+   * `tables` are the road tables, or `TunnelTables` holding them and the tunnel mouths
+   * after them (`tunnelHole`).
+   */
   constructor(
-    tables: RiverTables | null,
+    tables: SegmentBuffers | null,
     private readonly radius: number,
     readonly style = new RoadStyle(),
   ) {
@@ -174,6 +184,49 @@ export class RoadShading {
         surface,
       );
     })() as V4;
+  }
+
+  /**
+   * 1 where a planet-centered position lies in a tunnel's mouth, else 0: within one of the
+   * mouth chords `start`..`start + count` of the lists (`TunnelTables.rangeFor`) along its
+   * span, more than a meter over its floor and under the bore's profile, both grown by
+   * `TUNNEL.holeMargin`; the terrain discards the ground there, so a bore shows behind its
+   * portal and the camera can enter (`insideMouth` is the CPU twin). A chord's ends are
+   * its floor's planet-centered points over the radius; its widths hold the bore's
+   * half-width and the walls' height to the springing.
+   */
+  tunnelHole(planetPosition: V3, start: F, count: F): F {
+    return Fn(() => {
+      const hole = float(0).toVar();
+      const first = int(start);
+      const m = TUNNEL.holeMargin;
+      Loop({ start: int(0), end: int(count), type: 'int' }, ({ i }) => {
+        const id = this.lists.element(first.add(i)).toInt();
+        const a = this.segments.element(id.mul(2));
+        const b = this.segments.element(id.mul(2).add(1));
+        const A = a.xyz.mul(this.radius);
+        const ab = b.xyz.sub(a.xyz).mul(this.radius);
+        const q = planetPosition.sub(A);
+        const t = dot(q, ab).div(max(dot(ab, ab), 1e-6));
+        const r = q.sub(ab.mul(t));
+        const up = normalize(A.add(ab.mul(t)));
+        const v = dot(r, up);
+        const lateral = length(r.sub(up.mul(v)));
+        const half = a.w;
+        const x = min(lateral.div(max(half, 0.1)), 1);
+        const roof = b.w
+          .add(min(half, TUNNEL.rise).mul(sqrt(max(float(1).sub(x.mul(x)), 0))))
+          .add(m);
+        const inside = t
+          .greaterThanEqual(-MOUTH_OVERLAP)
+          .and(t.lessThanEqual(1 + MOUTH_OVERLAP))
+          .and(lateral.lessThan(half.add(m)))
+          .and(v.greaterThan(-1))
+          .and(v.lessThan(roof));
+        hole.assign(max(hole, select(inside, float(1), float(0))));
+      });
+      return hole;
+    })() as F;
   }
 
   /**

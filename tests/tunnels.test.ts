@@ -1,0 +1,358 @@
+/**
+ * Carved tunnels (WP-2.2e): the records the alignment gives them, where their portals
+ * stand, the bore along the design line in chunks, the torches, and the mouths' lists in
+ * the terrain's road buffers. The terrain's discard itself runs on the GPU
+ * (tests/gpu/tunnelHole.test.ts).
+ */
+import { describe, expect, it } from 'vitest';
+import { tileForDirection } from '../src/core/tiles';
+import { Vec3d } from '../src/core/vec3d';
+import { RiverTables } from '../src/render/common/water/riverTables';
+import {
+  APRON,
+  boreRings,
+  buildTunnelChunk,
+  chunksNear,
+  PORTAL_DEPTH,
+  tunnelChunks,
+  tunnelKey,
+} from '../src/render/world/infra/tunnelKit';
+import {
+  crownHeight,
+  torchLayout,
+  TUNNEL,
+  tunnelFloor,
+  tunnelFrame,
+  tunnelMouthSegments,
+  tunnelPoint,
+  tunnelRecords,
+} from '../src/render/world/infra/tunnelRecords';
+import type { TunnelRecord } from '../src/render/world/infra/tunnelRecords';
+import { mouthBuffer, TunnelTables } from '../src/render/world/infra/tunnelTables';
+import { InfraScene } from '../src/render/world/infra/infraScene';
+import { corridorAt, corridorSegments, CORRIDOR_SEGMENT_FIELDS } from '../src/world/edits/corridor';
+import { STRUCTURE } from '../src/world/networks/alignment';
+import { alignmentCorridors } from '../src/world/networks/alignments';
+import type { Alignments } from '../src/world/networks/alignments';
+import { FORMATION_HALF_WIDTH } from '../src/world/networks/pieces';
+import { frame, R, sampleAlignments, STRAIGHT, WINDING } from './helpers/tunnelSample';
+import type { SampleRoad } from './helpers/tunnelSample';
+
+/** A long winding main road under a mountain: a tunnel of several kilometers. */
+const LONG: SampleRoad = {
+  from: -3000,
+  to: 3000,
+  y: (x) => 60 * Math.sin(x / 140),
+  ground: (x) => 100 + 300 * Math.exp(-((x / 2600) ** 4)),
+  design: () => 100,
+};
+
+/** The edited terrain's height (m) at a unit direction: the ground under the corridor edits. */
+function editedHeight(al: Alignments, road: SampleRoad, d: Vec3d, x: number, y: number): number {
+  const corridors = alignmentCorridors(al);
+  const seg = corridorSegments(corridors);
+  const ids: number[][] = corridors.map(() => []);
+  for (let s = 0; s < seg.length / CORRIDOR_SEGMENT_FIELDS; s++)
+    ids[seg[s * CORRIDOR_SEGMENT_FIELDS + 14]!]!.push(s);
+  let h = road.ground(x, y);
+  for (const list of ids) {
+    const e = corridorAt(seg, list, d, h, R);
+    if (e) h += (e.target - h) * e.weight;
+  }
+  return h;
+}
+
+describe('tunnel records', () => {
+  it('finds each run of tunnel points, with its line and its class', () => {
+    const al = sampleAlignments(STRAIGHT);
+    const recs = tunnelRecords(al);
+    expect(recs).toHaveLength(1);
+    const t = recs[0]!;
+    expect(al.structure[t.i0]).toBe(STRUCTURE.Corridor);
+    expect(al.structure[t.i1]).toBe(STRUCTURE.Corridor);
+    for (let i = t.i0 + 1; i < t.i1; i++) expect(al.structure[i]).toBe(STRUCTURE.Tunnel);
+    expect(t.main).toBe(true);
+    expect(t.halfWidth).toBe((8 + TUNNEL.margin) / 2);
+    // The line's arc lengths are its 10 m steps.
+    expect(Math.abs(t.s.at(-1)! - (t.i1 - t.i0) * 10)).toBeLessThan(0.5);
+    const local = tunnelRecords(sampleAlignments({ ...STRAIGHT, cls: 'local' }))[0]!;
+    expect(local.halfWidth).toBe((5 + TUNNEL.margin) / 2);
+    expect(crownHeight(local.halfWidth)).toBeCloseTo(6, 6);
+  });
+
+  it('stands each portal where the cutting’s round end still holds the opening’s width', () => {
+    for (const road of [STRAIGHT, WINDING]) {
+      const al = sampleAlignments(road);
+      const t = tunnelRecords(al)[0]!;
+      const w = FORMATION_HALF_WIDTH.main;
+      const foot = Math.sqrt(w * w - (t.halfWidth + TUNNEL.holeMargin) ** 2);
+      expect(t.portals[0]).toBeCloseTo(t.s[1]! + foot, 6);
+      expect(t.portals[1]).toBeCloseTo(t.s.at(-1)! - foot, 6);
+      for (const [face, dir] of [
+        [t.portals[0], 1],
+        [t.portals[1], -1],
+      ] as const) {
+        const ground = (s: number, u: number) => {
+          const { r } = tunnelFrame(t, s);
+          const d = tunnelPoint(t, s, R).addScaled(r, u).normalize();
+          const [x, y] = frame.toPlane(d);
+          return editedHeight(al, road, d, x, y) - tunnelFloor(t, s);
+        };
+        // The formation at the face, across the opening; the cone rising behind it, over
+        // the crown within the mouth's opening.
+        for (const u of [-t.halfWidth, 0, t.halfWidth]) expect(ground(face, u)).toBeLessThan(0.05);
+        expect(ground(face - dir * 2, 0)).toBeLessThan(0.05);
+        expect(ground(face + dir * (w - foot + 3), 0)).toBeGreaterThan(2.5);
+        expect(ground(face + dir * TUNNEL.open, 0)).toBeGreaterThan(crownHeight(t.halfWidth));
+      }
+    }
+  });
+});
+
+describe('the bore', () => {
+  const al = sampleAlignments(WINDING);
+  const t = tunnelRecords(al)[0]!;
+
+  it('follows the design line: floors at its elevation, walls about its axis', () => {
+    const key = 12345;
+    let floors = 0;
+    for (const c of tunnelChunks(t, 0, R)) {
+      const g = buildTunnelChunk(t, c, R, key);
+      const p = new Vec3d();
+      for (let v = 0; v < g.triangles * 3; v++) {
+        const [s, u, h] = [g.bore[v * 3]!, g.bore[v * 3 + 1]!, g.bore[v * 3 + 2]!];
+        p.set(
+          g.origin.x + g.position[v * 3]!,
+          g.origin.y + g.position[v * 3 + 1]!,
+          g.origin.z + g.position[v * 3 + 2]!,
+        );
+        // Every vertex is where its bore coordinates say, in the frame at its arc length.
+        const { r } = tunnelFrame(t, s);
+        const want = tunnelPoint(t, s, R, h).addScaled(r, u);
+        if (s >= t.portals[0] && s <= t.portals[1] && Math.abs(u) <= t.halfWidth + 1.5) {
+          // Parts (the portals' linings) take the frame at their middle: within a winding bore's turn.
+          expect(p.distanceTo(want)).toBeLessThan(0.8);
+        }
+        if (Math.abs(h) < 1e-4 && s > t.portals[0] && s < t.portals[1]) {
+          floors++;
+          expect(p.length() - R - tunnelFloor(t, s)).toBeCloseTo(0, 1);
+        }
+        // Inside the profile's rough envelope.
+        expect(h).toBeGreaterThan(-0.2);
+        // Under the portal's cornice, 8.8 m up.
+        expect(h).toBeLessThan(8.9);
+      }
+    }
+    expect(floors).toBeGreaterThan(0);
+  });
+
+  it('runs its rough rings between the linings and meets them unjittered', () => {
+    const { lining, s } = boreRings(t);
+    expect(lining).toBe(PORTAL_DEPTH);
+    expect(s[0]).toBeCloseTo(t.portals[0] + lining - 0.5, 6);
+    expect(s.at(-1)).toBeCloseTo(t.portals[1] - lining + 0.5, 6);
+    for (let k = 1; k < s.length; k++) expect(s[k]! - s[k - 1]!).toBeLessThanOrEqual(TUNNEL.ring);
+    // A tunnel shorter than two linings has none: its linings meet in the middle.
+    const short = { ...t, portals: [100, 116] as [number, number], length: 16 };
+    expect(boreRings(short).s).toEqual([]);
+    expect(boreRings(short).lining).toBe(8);
+  });
+
+  it('is seeded: the same key builds the same rock, another key other rock', () => {
+    const [c] = tunnelChunks(t, 0, R);
+    const a = buildTunnelChunk(t, c!, R, tunnelKey(1983, t));
+    const b = buildTunnelChunk(t, c!, R, tunnelKey(1983, t));
+    const other = buildTunnelChunk(t, c!, R, tunnelKey(4, t));
+    expect(a.position).toEqual(b.position);
+    expect(a.position).not.toEqual(other.position);
+  });
+});
+
+describe('chunks', () => {
+  const al = sampleAlignments(LONG);
+  const t = tunnelRecords(al)[0]!;
+  const chunks = tunnelChunks(t, 0, R);
+
+  it('cut a long tunnel into contiguous pieces of about TUNNEL.chunk m, portals at its ends', () => {
+    expect(t.length).toBeGreaterThan(3000);
+    expect(chunks.length).toBeGreaterThan(t.length / (TUNNEL.chunk + TUNNEL.ring));
+    expect(chunks[0]!.s0).toBe(t.portals[0]);
+    expect(chunks.at(-1)!.s1).toBe(t.portals[1]);
+    chunks.forEach((c, i) => {
+      expect(c.entry).toBe(i === 0);
+      expect(c.exit).toBe(i === chunks.length - 1);
+      expect(c.s1 - c.s0).toBeLessThan(TUNNEL.chunk + PORTAL_DEPTH + 2 * TUNNEL.ring);
+      if (i > 0) expect(c.s0).toBe(chunks[i - 1]!.s1);
+      expect(c.r1).toBeGreaterThan(c.r0);
+    });
+  });
+
+  it('are built only within range of the camera', () => {
+    const range = 2500;
+    const near = (s: number, up = 0) =>
+      chunksNear(chunks, tunnelPoint(t, s, R, up).normalize(), range, R);
+    const atEntry = near(t.portals[0] - 50);
+    expect(atEntry).toContain(0);
+    expect(atEntry.length).toBeLessThan(chunks.length);
+    for (const i of atEntry) expect(chunks[i]!.s0 - t.portals[0]).toBeLessThan(range + 500);
+    // From the middle, the chunks about it; far from the tunnel, none.
+    const mid = near((t.portals[0] + t.portals[1]) / 2);
+    expect(mid).not.toContain(0);
+    expect(mid).not.toContain(chunks.length - 1);
+    const away = tunnelPoint(t, t.portals[0], R).normalize();
+    const { f } = tunnelFrame(t, t.portals[0]);
+    away.addScaled(f, -(range + 3000) / R).normalize();
+    expect(chunksNear(chunks, away, range, R)).toEqual([]);
+  });
+
+  it('carry their torches and portals once each, at a budget in line with the bridge kit', () => {
+    const layout = torchLayout(t);
+    let flames = 0;
+    let tris = 0;
+    for (const c of chunks) {
+      const g = buildTunnelChunk(t, c, R, 7);
+      flames += g.flames.triangles / 10;
+      tris += g.triangles;
+    }
+    // Every wall torch and the two at each portal, one flame each.
+    expect(flames).toBe(layout.count + 4);
+    // About 10–12 triangles per meter (a 1.2 km bridge piece in three tiers: 17).
+    expect(tris / t.length).toBeLessThan(14);
+  });
+});
+
+describe('torches', () => {
+  it('stand 12–20 m apart, half a spacing in from each face, alternating sides', () => {
+    for (const road of [STRAIGHT, WINDING, LONG]) {
+      const t = tunnelRecords(sampleAlignments(road))[0]!;
+      const l = torchLayout(t);
+      expect(l.spacing).toBeGreaterThanOrEqual(TUNNEL.torchMin);
+      expect(l.spacing).toBeLessThanOrEqual(TUNNEL.torchMax);
+      expect(l.count * l.spacing).toBeCloseTo(t.length, 6);
+      expect(l.first - t.portals[0]).toBeCloseTo(l.spacing / 2, 6);
+      expect(Math.abs(l.side)).toBe(1);
+    }
+    // Lengths near the limits.
+    const fake = (length: number) =>
+      ({ portals: [0, length], length, link: 0, i0: 0 }) as TunnelRecord;
+    for (const len of [13, 33, 100, 1000, 16_000]) {
+      const l = torchLayout(fake(len));
+      expect(l.spacing).toBeGreaterThanOrEqual(TUNNEL.torchMin);
+      expect(l.spacing).toBeLessThanOrEqual(TUNNEL.torchMax);
+    }
+    // Between 20 and 24 m no count fits both limits: never further apart than the most.
+    expect(torchLayout(fake(21)).spacing).toBeLessThanOrEqual(TUNNEL.torchMax);
+    // A bore shorter than the least spacing has one torch, in its middle.
+    expect(torchLayout(fake(8))).toMatchObject({ count: 1, first: 4 });
+  });
+
+  it('alternate sides in the built bore, each on its wall', () => {
+    const t = tunnelRecords(sampleAlignments(WINDING))[0]!;
+    const l = torchLayout(t);
+    const sides: number[] = [];
+    for (const c of tunnelChunks(t, 0, R)) {
+      const g = buildTunnelChunk(t, c, R, 99);
+      const f = g.flames;
+      for (let k = 0; k < f.triangles / 10; k++) {
+        const n = f.foot[k * 120 + 3]!;
+        if (n < 0) continue; // a portal's
+        const foot = new Vec3d(
+          g.origin.x + f.foot[k * 120]!,
+          g.origin.y + f.foot[k * 120 + 1]!,
+          g.origin.z + f.foot[k * 120 + 2]!,
+        );
+        const s = l.first + n * l.spacing;
+        const { r } = tunnelFrame(t, s);
+        const u = foot
+          .clone()
+          .sub(tunnelPoint(t, s, R))
+          .dot(r);
+        sides.push(Math.sign(u));
+        // On the wall, inset by the bracket.
+        expect(Math.abs(u)).toBeGreaterThan(t.halfWidth - 1.3);
+        expect(Math.abs(u)).toBeLessThan(t.halfWidth + 0.5);
+        expect(foot.length() - R - tunnelFloor(t, s)).toBeCloseTo(TUNNEL.torchHeight, 1);
+      }
+    }
+    expect(sides).toHaveLength(l.count);
+    for (let k = 1; k < sides.length; k++) expect(sides[k]).toBe(-sides[k - 1]!);
+  });
+});
+
+describe('the mouths in the terrain', () => {
+  const al = sampleAlignments(STRAIGHT);
+  const t = tunnelRecords(al)[0]!;
+  const mouths = tunnelMouthSegments([t], R);
+
+  it('run from each face TUNNEL.open m into the hill along the floor', () => {
+    expect(mouths.count).toBe(2 * TUNNEL.chords);
+    const first = new Vec3d(mouths.data[0]!, mouths.data[1]!, mouths.data[2]!).scale(R);
+    expect(first.distanceTo(tunnelPoint(t, t.portals[0], R))).toBeLessThan(0.05);
+    const end = new Vec3d(mouths.data[19]!, mouths.data[20]!, mouths.data[21]!).scale(R);
+    expect(end.distanceTo(tunnelPoint(t, t.portals[0] + TUNNEL.open, R))).toBeLessThan(0.05);
+    expect(mouths.data[6]).toBe(t.halfWidth);
+    expect(mouths.data[7]).toBe(TUNNEL.spring);
+  });
+
+  it('ride in the road buffers after the roads, listed for the tiles near them', () => {
+    const a = tunnelPoint(t, 0, R).normalize();
+    const b = tunnelPoint(t, 10, R).normalize();
+    const roads = new RiverTables(
+      { segments: { count: 1, data: Float64Array.from([a.x, a.y, a.z, b.x, b.y, b.z, 8, 8]) } },
+      R,
+    );
+    const tables = new TunnelTables(roads, mouths, R);
+    expect(tables.segments.subarray(0, roads.segments.length)).toEqual(roads.segments);
+    expect(tables.segments.subarray(roads.segments.length)).toEqual(mouthBuffer(mouths));
+    expect(tables.lists.subarray(0, roads.lists.length)).toEqual(roads.lists);
+    expect(tables.first).toBe(roads.segments.length / 8);
+    const face = tunnelPoint(t, t.portals[0] + 2, R).normalize();
+    for (const level of [6, 7, 8, 9]) {
+      const r = tables.rangeFor(tileForDirection(face, level));
+      expect(r.count).toBeGreaterThan(0);
+      expect(r.start).toBeGreaterThanOrEqual(roads.lists.length);
+      const ids = [...tables.lists.subarray(r.start, r.start + r.count)];
+      expect(ids.every((i) => i >= tables.first)).toBe(true);
+    }
+    expect(tables.rangeFor(tileForDirection(face, 5)).count).toBe(0);
+  });
+
+  it('keep trees, cover and buildings off the portals', () => {
+    const graph = {
+      habitability: new Uint8Array(1),
+      resolution: 1,
+      roads: {
+        count: 0,
+        offsets: new Uint32Array(1),
+        points: new Float64Array(0),
+        roadClass: new Uint8Array(0),
+        surface: new Uint8Array(0),
+        cells: new Int32Array(0),
+      },
+      settlements: {
+        cells: [] as number[],
+        points: new Float64Array(0),
+        population: new Float64Array(0),
+      },
+    };
+    const scene = new InfraScene(graph as never, R, al);
+    expect(scene.tunnelMouths.count).toBe(mouths.count);
+    for (const face of t.portals) {
+      expect(scene.isClear(tunnelPoint(t, face, R).normalize(), true)).toBe(true);
+    }
+    expect(scene.isClear(tunnelPoint(t, (t.portals[0] + t.portals[1]) / 2, R).normalize())).toBe(
+      false,
+    );
+  });
+
+  it('give the apron before each portal', () => {
+    const [c] = tunnelChunks(t, 0, R);
+    const g = buildTunnelChunk(t, c!, R, 1);
+    let apron = 0;
+    for (let v = 0; v < g.triangles * 3; v++) {
+      const s = g.bore[v * 3]!;
+      if (s < t.portals[0] - APRON + 1e-3 && s > t.portals[0] - APRON - 1e-3) apron++;
+    }
+    expect(apron).toBeGreaterThan(0);
+  });
+});

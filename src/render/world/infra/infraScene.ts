@@ -12,7 +12,9 @@
  *   for none. A town's last float is 1 + its index in `outlines` (0: none), whose
  *   urban extent polygon then shapes the patch instead of the disk.
  * - `sites`: footprints for building clusters (towns, industry).
- * - `clearings`: where trees must not stand (urban cores, roads).
+ * - `clearings`: where trees must not stand (urban cores, roads, tunnel portals).
+ * - `tunnelMouths`: where the terrain opens at each carved tunnel's portals
+ *   (`tunnelMouthSegments`), for the terrain shader (`TunnelTables`).
  *
  * Nothing here touches the GPU, so tests run it in Node.
  */
@@ -33,6 +35,7 @@ import type { Alignments } from '../../../world/networks/alignments';
 import { NETWORK } from '../../../world/networks/link';
 import { causewayFill, roadCode, segmentFill } from './causeways';
 import { blockHash, foldGridAngle, urbanSpacing } from './urbanPattern';
+import { tunnelMouthSegments, tunnelPoint, tunnelRecords } from './tunnelRecords';
 import type { UrbanInfo } from './urbanPattern';
 
 /** How far from a town's or a city's center its roads are cobbled (m). */
@@ -137,6 +140,10 @@ export function townRadiusToward(site: BuiltSite, d: Readonly<Vec3d>): number {
 
 /** Trees stay this far beyond a road's edge (m); rows of trees stand just outside. */
 export const ROAD_CLEARING = 8;
+/** Trees, cover and buildings stay this far beyond a tunnel's walls at its portals (m)... */
+export const PORTAL_CLEARING = 7;
+/** ...from the approach to this far into the hill, over the portal's headwall (m). */
+export const PORTAL_CLEARING_DEPTH = 16;
 import { localFrame, offsetPoint } from '../../../world/edits/frame';
 
 export { localFrame, offsetPoint };
@@ -176,6 +183,8 @@ export const CLEARING_LEVEL = 6;
 
 export class InfraScene {
   readonly segments: RiverSegments;
+  /** The terrain's openings at the tunnels' portals (`tunnelMouthSegments`). */
+  readonly tunnelMouths: RiverSegments;
   readonly lights: Float32Array;
   /**
    * Towns' urban extent radii (m), URBAN_VERTICES per town at evenly spaced
@@ -316,6 +325,19 @@ export class InfraScene {
       }
     };
     addRoads(graph.roads);
+    // Tunnel portals: no trees, cover or buildings on the portal or over its headwall.
+    const tunnels = alignments ? tunnelRecords(alignments) : [];
+    this.tunnelMouths = tunnelMouthSegments(tunnels, radius);
+    for (const t of tunnels) {
+      for (const [face, dir] of [
+        [t.portals[0], 1],
+        [t.portals[1], -1],
+      ] as const) {
+        const a = tunnelPoint(t, face - dir * 6, radius).normalize();
+        const b = tunnelPoint(t, face + dir * PORTAL_CLEARING_DEPTH, radius).normalize();
+        this.clear(a, b, t.halfWidth + PORTAL_CLEARING, true);
+      }
+    }
 
     const lights: number[] = [];
     const outlines: number[] = [];

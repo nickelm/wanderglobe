@@ -1265,8 +1265,9 @@ it('renders preview views', async () => {
     recordOf: recordsOf(infra.sites),
     roads: infra.roadLines,
   });
-  // The bridge kit along the alignments.
+  // The bridge kit and the carved tunnels along the alignments.
   if (alignments) scene.bridges.setAlignments(alignments, { road: built.graph.bridges });
+  if (alignments) scene.tunnels.setAlignments(alignments, params.seed);
   scene.terrainReady = true;
   // OFF and TRY as in the terrain benchmark: layers off, trials on (src/app/bench/benchStats.ts).
   switchOff(scene, process.env.OFF);

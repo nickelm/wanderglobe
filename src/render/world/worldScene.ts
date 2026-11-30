@@ -51,6 +51,7 @@ import { EffectsSystem } from './effects/effectsSystem';
 import { FlashLights } from './effects/flashLights';
 import { StructureLayer } from './infra/structureLayer';
 import { BridgeLayer } from './infra/bridgeLayer';
+import { TunnelLayer } from './infra/tunnelLayer';
 import type { InfraScene } from './infra/infraScene';
 import { PostPipeline } from './post/postPipeline';
 import type { WeatherView } from '../../world/weather/frame';
@@ -128,6 +129,8 @@ export class WorldScene {
   citiesOn = true;
   /** Bridges of the aligned roads. */
   readonly bridges: BridgeLayer;
+  /** Carved tunnels of the aligned roads: bores, torches and portals. */
+  readonly tunnels: TunnelLayer;
   /** Cloud coverage, cloud shadows and the shell far above the view. */
   readonly clouds: CloudLayer;
   /**
@@ -237,6 +240,7 @@ export class WorldScene {
     this.terrain.cityBuilt = cityBuilt;
     this.cities.onNearPlan = () => this.forest.clear();
     this.bridges = new BridgeLayer(this.terrain, this.lighting);
+    this.tunnels = new TunnelLayer(this.terrain, this.lighting);
     // The sky, drawn behind everything: its LUT, the sun, the moon and the stars.
     this.scene.backgroundNode = this.lighting.atmosphere.skyNode();
     this.globe = new GlobeMesh(options.grid, options.radius);
@@ -249,6 +253,7 @@ export class WorldScene {
       this.structures.group,
       this.cities.group,
       this.bridges.group,
+      this.tunnels.group,
       this.clouds.group,
       this.actors,
     );
@@ -520,8 +525,10 @@ export class WorldScene {
       this.cities.update(o.eye, aboveGround, cull);
       this.props.update(o.eye, aboveGround);
       this.bridges.update(o.eye, aboveGround);
+      this.tunnels.update(o.eye, aboveGround);
     } else {
       this.bridges.group.visible = false;
+      this.tunnels.group.visible = false;
       this.forest.group.visible = false;
       this.groundCover.group.visible = false;
       this.props.group.visible = false;
@@ -596,6 +603,7 @@ export class WorldScene {
     this.structures.dispose();
     this.cities.dispose();
     this.bridges.dispose();
+    this.tunnels.dispose();
     this.clouds.dispose();
     this.weather.dispose();
     this.shadows.dispose();

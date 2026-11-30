@@ -80,6 +80,7 @@ describe('the benchmark layer switch', () => {
       props: { enabled: true },
       structures: { enabled: true },
       bridges: { enabled: true },
+      tunnels: { enabled: true },
       clouds: { enabled: u() },
       postEnabled: true,
     };
