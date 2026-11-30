@@ -49,4 +49,4 @@ Ids are `P-nnn` and never reused. File names are `P-nnn-slug.md`.
 | P-018 | [Sky, light and time](P-018-sky-light-and-time.md)                                                       | in build order | 1–2    | Niklas          |
 | P-019 | [Controls in the style of the reference games](P-019-controls.md)                                        | prioritized    | 2      | Niklas, D-050   |
 | P-020 | [Flight paths](P-020-flight-paths.md)                                                                    | open           | 4, 8   | Niklas          |
-| P-021 | [Openings in the terrain: tunnels, caves and dungeons](P-021-terrain-openings-tunnels-caves-dungeons.md) | open           | 2–6, 9 | Niklas          |
+| P-025 | [Openings in the terrain: tunnels, caves and dungeons](P-025-terrain-openings-tunnels-caves-dungeons.md) | in build order | 2–6, 9 | Niklas          |

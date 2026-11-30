@@ -335,6 +335,8 @@ Under the tone rule, a scene about someone who died shows a covered bedroll, bel
 
 A cave is a model set into a steep slope on a pad: a mouth and one chamber of up to about 20 m. Deep caves and dungeons wait for their own proposal.
 
+_Refined 2026-11-30 by D-113: the grotto becomes the smallest natural cave, a contained shape behind a real opening (P-025, WP-2.37)._
+
 ### D-075 · 2026-11-27 · holds · About 15% of dioramas have no route
 
 The hidden fraction starts at about 15%: dioramas that no path or trail reaches, found by leaving the path (design pillar 4). A tuning value.
@@ -468,3 +470,31 @@ Niklas, reviewing WP-2.2b in the browser (2026-11-30): the mountain road climbin
 **Question.** WP-2.2c took the viaducts out and made tunnels rare (D-100). Two places now show what the structures used to hide. **Deep fills:** main roads cross valleys on embankments up to 58 m deep on seeds 1983 and 4 and 106 m on seed 7 (55 km of seed 7's main roads are filled over 15 m); in the world view such a fill stands as a long slab across the valley, fields on top and walls down its sides. **Steep forced stretches:** where no road class can keep its grade (forced pieces, mostly local roads), the road now climbs with the ground instead of tunneling, about 54 km per world steeper than 31% on seeds 1983 and 4. **Today** both are as described; before WP-2.2c both were viaducts and tunnels (120–340 km of each per world). **Recommendation.** Fills deeper than about 25 m become stone bridges of several arches, of the old aqueduct kind, which are pre-industrial and fit "possible but limited" because they are few and long (WP-2.2d draws them); forced stretches steeper than about 25% become stone stairs and ramps cut into the slope, the pass stairs of a fantasy road, which WP-2.2d draws with the kit and which serve the summit stairs Niklas asked for (D-101). Both keep the routes as they are and change only what stands on them.
 
 **Decision** (Niklas, 2026-11-30): lean into the fantasy. Grand stone bridges stay: a fill deeper than about 25 m becomes a bridge of stone arches over the valley. Rope suspension bridges carry local roads over deep gorges; only modern bridges are out (no steel trusses, cables or concrete). Causeways, stone-faced embankments, take the middle fills. Tunnels are not out: where a road would climb too steeply it goes into a carved, torch-lit tunnel in the manner of the reference game's dwarven roads, and tunnels may wind with their route and have rough-hewn walls. The world side is WP-2.2c (revised the same day); the kit that draws arches, rope bridges, causeway walls, portals and tunnel interiors is WP-2.2d.
+
+## Decisions on P-025, openings in the terrain
+
+Niklas's acceptance of 2026-11-30 of P-025 (`docs/proposals/P-025-terrain-openings-tunnels-caves-dungeons.md`), after the plan was checked against WP-2.2e on its branch. The ids start at D-110 because parallel branches have taken D-103 to D-109.
+
+### D-110 · 2026-11-30 · holds · Openings by a fragment-discard mask
+
+The terrain opens wherever a tunnel, a cave or a stair goes underground by discarding its fragments inside the opening's volume, in both terrain passes, at every level of detail, CDLOD included; entrance models with a collar and a throat hide the seams. WP-2.2e's tunnel mouths are the first instance and stand as built. A hole opens only when its interior is resident and where the drawn surface lies within the entrance's collar. A notch edit, holes in the mesh and a stencil cut were weighed and set aside (P-025, _Options_).
+
+### D-111 · 2026-11-30 · holds · One ground function with layers
+
+The ground a character stands on is a set of height fields: the terrain outside open openings, tunnel floors, and the levels of caves and dungeons, with floor, ceiling and wall queries in `src/world/edits/` beside the one height function, so the headless game reads it under Rule 6. This takes D-103's recommendation on WP-2.2e's branch. Rule 12 is restated when WP-2.35 builds it.
+
+### D-112 · 2026-11-30 · holds · Interiors in place
+
+Tunnels, caves and dungeons lie at their true places under the terrain and are entered without a load, under a cover rule that keeps every ceiling a few meters below the surface. A separate space behind a transition (as D-058 for crossings) serves only what is not physical, such as an aspect's realm, or what cannot meet the cover rule.
+
+### D-113 · 2026-11-30 · holds · Natural caves are contained shapes
+
+Niklas: natural caves are a contained 3D shape per cave: one bounded field of capsules and ellipsoids with seeded noise, meshed into facets by surface nets, its floor plan for collision taken from the same field; never part of the terrain, which stays a height field. Built spaces (crypts, mines, halls, delves) come from a kit on a grid. Refines D-074.
+
+### D-114 · 2026-11-30 · holds · Light enters only through the entrances
+
+Interior materials take no sky light and no terrain shadow; daylight comes in through the entrances as baked portal light and bounce, scaled by the outdoor light at the mouth, and as sun through a mouth; torches are baked. Exposure adapts to the camera's enclosure; rain, fog and wind stay outside; from inside, the outdoors is drawn only through a visible entrance, and the frame clears to dark rock elsewhere.
+
+### D-115 · 2026-11-30 · holds · P-025's packages and later steps
+
+WP-2.35 (openings for every kind, the layered ground) and WP-2.36 (indoor light) run after WP-2.14 and before WP-2.24; WP-2.37 (natural caves) before WP-2.7. Underground traces enter the history record in phase 3; underground sites, delves among them, and their layouts in phase 4; encounters in phase 5; quests in phase 6; the aspects' depths in phase 9.
