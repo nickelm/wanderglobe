@@ -23,6 +23,8 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 | WP-2.13 | CDLOD terrain                           | open        | P-017 package 4.                                                     |
 | WP-2.4  | Settlement plans from organic cores     | open        | D-068; first finds why buildings do not show in the browser.         |
 | WP-2.14 | Levels 11 and 12, GPU detail            | open        | P-017 package 5.                                                     |
+| WP-2.35 | Openings, the layered ground            | open        | P-025 package 1; D-110, D-111.                                       |
+| WP-2.36 | Indoor light and the transition         | open        | P-025 package 2; D-114.                                              |
 | WP-2.24 | Movement tuning                         | open        | P-019 package 5.                                                     |
 | WP-2.23 | Flying mount                            | open        | P-019 package 4.                                                     |
 | WP-2.5  | The zone tier                           | open        | D-069.                                                               |
@@ -34,6 +36,7 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 | WP-2.33 | The near cover layer                    | open        | P-022 package 5; D-118, D-119.                                       |
 | WP-2.17 | Local variation                         | open        | P-017 package 8; before WP-2.8.                                      |
 | WP-2.34 | Micro detail                            | open        | P-022 package 6.                                                     |
+| WP-2.37 | Natural caves as contained shapes       | open        | P-025 package 3; D-113.                                              |
 | WP-2.7  | The diorama grammar and kit             | open        | D-070, D-073, D-074.                                                 |
 | WP-2.8  | Ambient placement                       | open        | D-072, D-075.                                                        |
 | WP-2.28 | Lamps and smoke                         | open        | The rest of D-043's recasting.                                       |
@@ -47,10 +50,11 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 
 Open entries in `docs/decision-log.md`, each with what the code does today and a recommendation.
 
-- [ ] **D-103** a floor inside tunnels for characters: a layered query beside the height function (the bore's floor, else the surface); take it up with the character work that needs it.
 - [ ] **D-099** the terrain's depth pre-pass, off since distant tiles showed holes: re-measure without it; take it up in WP-2.13 if needed.
 - [ ] **D-096** the free camera: every build until phase 4, then `?dev`; P copies the view, G toggles collision; the wheel sets speed, not the field of view.
 - [ ] **P-002** the shape of the difficulty curve (cap 100 is set, D-052); **P-005** binding versus defeating an aspect.
+
+Decided on 2026-11-30: P-025, openings in the terrain for tunnels, caves and dungeons (D-110 to D-115, which also decide D-103), now WP-2.35 to WP-2.37.
 
 Decided on 2026-11-27: P-016, small-scale structure (D-065 to D-075), now WP-2.1 to WP-2.8 in the build order; P-017, terrain level of detail (D-076 to D-082), with its benchmark as WP-1.11 and nine terrain packages for phase 2.
 
