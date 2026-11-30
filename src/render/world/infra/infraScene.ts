@@ -35,7 +35,7 @@ import type { Alignments } from '../../../world/networks/alignments';
 import { NETWORK } from '../../../world/networks/link';
 import { causewayFill, roadCode, segmentFill } from './causeways';
 import { blockHash, foldGridAngle, urbanSpacing } from './urbanPattern';
-import { tunnelMouthSegments, tunnelPoint, tunnelRecords } from './tunnelRecords';
+import { cuttingPoints, tunnelMouthSegments, tunnelPoint, tunnelRecords } from './tunnelRecords';
 import type { UrbanInfo } from './urbanPattern';
 
 /** How far from a town's or a city's center its roads are cobbled (m). */
@@ -242,6 +242,17 @@ export class InfraScene {
     // Aligned links replace the coarse polylines they align.
     const aligned = alignments ? linksByLine(alignments, NETWORK.Road) : null;
     const faced = alignments ? causewayFill(alignments) : null;
+    // The carved tunnels, and the road points in the walled cuttings before their portals:
+    // the cuttings pave their own floors, so the road's paint stops where they begin (it is
+    // drawn by distance alone, and would paint the hillside over a cutting).
+    const tunnels = alignments ? tunnelRecords(alignments) : [];
+    const inCutting = new Map<number, Vec3d>();
+    if (alignments)
+      for (const t of tunnels)
+        for (const end of [0, 1] as const) {
+          const c = cuttingPoints(alignments, t, end);
+          if (c) for (const i of c.inside) inCutting.set(i, c.outer);
+        }
     const addRoads = (r: RoadNetwork) => {
       for (let k = 0; k < r.count; k++) {
         const w = ROAD_WIDTH[r.roadClass[k]!]!;
@@ -263,8 +274,20 @@ export class InfraScene {
             alignedPoint(alignments, link, o + i, p);
             sm.push([p.x, p.y, p.z, w]);
           }
-          // Bridges carry the road on the kit's decks; tunnels carry it underground.
-          onGround = (i) => alignments.structure[o + i + 1] === STRUCTURE.Corridor;
+          // Bridges carry the road on the kit's decks; tunnels carry it underground; the walled
+          // cuttings before portals pave their own floors.
+          const under = (q: number) =>
+            inCutting.has(q) || alignments.structure[q] === STRUCTURE.Tunnel;
+          onGround = (i) =>
+            alignments.structure[o + i + 1] === STRUCTURE.Corridor &&
+            !(under(o + i) && under(o + i + 1));
+          // A segment that enters a cutting ends where the cutting begins: its point inside.
+          for (let i = 0; i < n; i++) {
+            const outer = inCutting.get(o + i);
+            const open = (q: number) => q >= o && q < o + n && !under(q);
+            if (outer && (open(o + i - 1) || open(o + i + 1)))
+              sm[i] = [outer.x, outer.y, outer.z, w];
+          }
           fill = (i) => segmentFill(faced!, o + i);
         } else {
           const pts: number[][] = [];
@@ -326,7 +349,6 @@ export class InfraScene {
     };
     addRoads(graph.roads);
     // Tunnel portals: no trees, cover or buildings on the portal or over its headwall.
-    const tunnels = alignments ? tunnelRecords(alignments) : [];
     this.tunnelMouths = tunnelMouthSegments(tunnels, radius);
     for (const t of tunnels) {
       for (const [face, dir] of [

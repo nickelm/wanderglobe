@@ -20,6 +20,7 @@ export type Action =
   | 'autorun'
   | 'freeCamera'
   | 'map'
+  | 'places'
   | 'resetCamera'
   | 'snapback'
   | 'fast'
@@ -53,6 +54,8 @@ export const DEFAULT_BINDINGS: Readonly<Record<Action, readonly Binding[]>> = {
   // F9 is P-019's; V is the shell's older key, kept until the keybinding dialog (WP-2.25).
   freeCamera: [{ key: 'F9' }, { key: 'KeyV' }],
   map: [{ key: 'KeyM' }],
+  // The places list (WP-2.2e): the world's sightseeing places to fly to.
+  places: [{ key: 'KeyL' }],
   // The chase camera (Niklas 2026-11-29): Backspace puts it back behind the character, F8
   // switches its snapback after an orbit on and off.
   resetCamera: [{ key: 'Backspace' }],
@@ -85,9 +88,9 @@ const MOVEMENT: readonly Action[] = [
 
 /** The actions live in each context; the rest read as released there. */
 export const CONTEXT_ACTIONS: Readonly<Record<InputContext, readonly Action[]>> = {
-  ground: [...MOVEMENT, 'jump', 'freeCamera', 'map'],
-  air: [...MOVEMENT, 'jump', 'descend', 'freeCamera', 'map'],
-  swim: [...MOVEMENT, 'jump', 'descend', 'freeCamera', 'map'],
+  ground: [...MOVEMENT, 'jump', 'freeCamera', 'map', 'places'],
+  air: [...MOVEMENT, 'jump', 'descend', 'freeCamera', 'map', 'places'],
+  swim: [...MOVEMENT, 'jump', 'descend', 'freeCamera', 'map', 'places'],
   freeCamera: [
     'moveForward',
     'moveBack',
@@ -104,6 +107,7 @@ export const CONTEXT_ACTIONS: Readonly<Record<InputContext, readonly Action[]>> 
     ...BOOKMARK_ACTIONS,
     'freeCamera',
     'map',
+    'places',
   ],
   ui: [],
 };

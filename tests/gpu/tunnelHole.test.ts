@@ -48,7 +48,11 @@ describe.skipIf(!gpu)('tunnel mouths in the terrain (TSL on Dawn)', () => {
           [4, 0, -0.5, true], // just under the floor
           [4, 0, 6.8, false], // above the crown
           [4, 7, 2, false], // beyond the wall
-          [-3, 0, 1, false], // in front of the portal
+          [-3, 3, 1, true], // in the cutting before the portal, over the floor (a coarse tile)
+          [-15, -5, 12, true], // in the cutting, high between its walls
+          [-6, 0, 0.05, false], // in the cutting, at the floor: the road stays
+          [-6, 8, 2, false], // beyond the cutting's wall
+          [-6, 0, 60, false], // far over the walls
           [30, 0, 2, false], // far into the hill
           [6, 0, -3, false], // well under the floor
         ];

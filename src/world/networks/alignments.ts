@@ -13,13 +13,13 @@ import type { CorridorEdit } from '../edits/corridor';
 import { CAUSEWAY_FILL, STRUCTURE } from './alignment';
 import type { AlignedLink, ClassKey, Network } from './link';
 import { CLASS_KEYS, CROSSING_FIELDS, NETWORK, UNROUTED } from './link';
-import { BridgeKind, RoadClass } from '../graph/graph';
+import { BridgeKind, RoadClass, ROAD_WIDTH } from '../graph/graph';
 import type { BridgeList } from '../graph/graph';
 import { archCount, bridgeKind } from '../graph/bridges';
 import { FORMATION_HALF_WIDTH } from './pieces';
 
 /** Version of the stored record and the stage that made it: a stored record of another is aligned anew. */
-export const ALIGNMENT_VERSION = 7;
+export const ALIGNMENT_VERSION = 8;
 
 export interface Alignments {
   version: number;
@@ -139,10 +139,144 @@ export const CLASS_PRIORITY: Record<ClassKey, number> = {
   track: 0,
 };
 
+/** The carved tunnels' bores are this much wider than their roads (m): 11 m on main roads, 8 m on others. */
+export const TUNNEL_MARGIN = 3;
+
+/** Half the width (m) of a carved tunnel's bore at its floor, on a main road or another. */
+export function boreHalfWidth(main: boolean): number {
+  return (ROAD_WIDTH[main ? RoadClass.Main : RoadClass.Local]! + TUNNEL_MARGIN) / 2;
+}
+
+/**
+ * The mouth corridors (WP-2.2e): at each end of a tunnel where a road on the ground meets
+ * it, the approach is graded once more, `MOUTH.approach` m out from where its cutting ends
+ * (halfway to a mouth facing it along the road),
+ * with a priority over every class (`MOUTH.priority`) so a neighbor's bank (a switchback's
+ * leg, another road) never lifts the ground before a portal, on a formation at least the
+ * bore's half-width plus `MOUTH.side` wide, its cut bank reaching `MOUTH.reach` m beyond it
+ * (less near another mouth, at least `MOUTH.least`), fading over at most `MOUTH.fade` m.
+ */
+export const MOUTH = { approach: 30, side: 0.5, priority: 8, reach: 14, least: 3, fade: 6 };
+
+/** A tunnel's mouth: where the corridor before it ends, and which way the road leaves. */
+export interface TunnelMouth {
+  link: number;
+  /** The corridor's last point at the tunnel (the cone's apex), and the road's way out (±1). */
+  apex: number;
+  out: 1 | -1;
+  /** The mouth's formation half-width (m). */
+  halfWidth: number;
+  /** How far its cut bank reaches beyond the formation (m): less near another mouth. */
+  bank: number;
+  /** How far out along the road it grades (m): halfway to a mouth facing it, at most `MOUTH.approach`. */
+  approach: number;
+  main: boolean;
+}
+
+/** Every mouth of a carved tunnel with a road on the ground before it. */
+export function tunnelMouths(al: Alignments): TunnelMouth[] {
+  const out: TunnelMouth[] = [];
+  const main = CLASS_KEYS.indexOf('main');
+  const onCorridor = (q: number) =>
+    al.structure[q] === STRUCTURE.Corridor && al.cls[q] !== UNROUTED;
+  for (let k = 0; k < al.count; k++)
+    for (const [i0, i1] of structureRuns(al, k, STRUCTURE.Tunnel)) {
+      const first = al.structure[i0] === STRUCTURE.Tunnel ? i0 : i0 + 1;
+      const isMain = al.cls[first] === main;
+      const mouth = (q: number, apex: number, o: 1 | -1) =>
+        out.push({
+          link: k,
+          apex,
+          out: o,
+          halfWidth: Math.max(
+            FORMATION_HALF_WIDTH[CLASS_KEYS[al.cls[q]!]!],
+            boreHalfWidth(isMain) + MOUTH.side,
+          ),
+          bank: MOUTH.reach,
+          approach: MOUTH.approach,
+          main: isMain,
+        });
+      // The corridor before the run ends on its first tunnel point; the one after starts on
+      // the run's last point (`alignmentCorridors`).
+      if (onCorridor(i0) && i0 !== first) mouth(i0, first, -1);
+      if (onCorridor(i1)) mouth(i1, i1, 1);
+    }
+  // Two mouths facing each other along a road (a cutting between two tunnels) grade it
+  // halfway each, their banks short of the other's face.
+  const p = new Vec3d();
+  const q = new Vec3d();
+  for (let a = 0; a + 1 < out.length; a++) {
+    const m = out[a]!;
+    const n = out[a + 1]!;
+    if (m.link !== n.link || m.out !== 1 || n.out !== -1 || n.apex <= m.apex) continue;
+    let d = 0;
+    for (let i = m.apex + 1; i <= n.apex; i++)
+      d +=
+        alignedPoint(al, m.link, i, p).distanceTo(alignedPoint(al, m.link, i - 1, q)) * al.radius;
+    for (const x of [m, n]) {
+      x.approach = Math.min(x.approach, d / 2);
+      x.bank = Math.min(x.bank, Math.max(MOUTH.least, d / 2 - x.halfWidth - 4));
+    }
+  }
+  // A mouth's bank stops short of every other mouth (a short tunnel's other end, a tunnel
+  // close by), where two mouths' edits of one priority would average each other's banks.
+  const at = out.map((m) => alignedPoint(al, m.link, m.apex));
+  for (let a = 0; a < out.length; a++)
+    for (let b = 0; b < out.length; b++) {
+      if (a === b) continue;
+      const d = at[a]!.distanceTo(at[b]!) * al.radius;
+      const m = out[a]!;
+      m.bank = Math.min(m.bank, Math.max(MOUTH.least, d - m.halfWidth - out[b]!.halfWidth));
+    }
+  return out;
+}
+
+/** The mouth corridor of `m`: the approach from its apex out along the road. */
+function mouthCorridor(al: Alignments, m: TunnelMouth): CorridorEdit | null {
+  const o = al.offsets[m.link]!;
+  const e = al.offsets[m.link + 1]!;
+  const pts: Vec3d[] = [alignedPoint(al, m.link, m.apex)];
+  const z: number[] = [al.design[m.apex]!];
+  let run = 0;
+  for (let i = m.apex + m.out; i >= o && i < e && run < m.approach; i += m.out) {
+    const p = alignedPoint(al, m.link, i);
+    const d = p.distanceTo(pts[pts.length - 1]!) * al.radius;
+    if (run + d > m.approach) {
+      // End at the approach's length, between two points.
+      const f = (m.approach - run) / d;
+      const prev = pts[pts.length - 1]!;
+      pts.push(
+        prev
+          .clone()
+          .scale(1 - f)
+          .addScaled(p, f)
+          .normalize(),
+      );
+      z.push(z[z.length - 1]! + (al.design[i]! - z[z.length - 1]!) * f);
+      break;
+    }
+    run += d;
+    pts.push(p);
+    z.push(al.design[i]!);
+    if (al.structure[i] !== STRUCTURE.Corridor) break;
+  }
+  if (pts.length < 2) return null;
+  return {
+    points: Float64Array.from(pts.flatMap((p) => [p.x, p.y, p.z])),
+    elevation: Float64Array.from(z),
+    halfWidth: m.halfWidth,
+    ...CORRIDOR_BANKS,
+    fade: Math.min(MOUTH.fade, m.bank / 2),
+    reach: m.halfWidth + m.bank,
+    priority: MOUTH.priority,
+  };
+}
+
 /**
  * The corridor edits of every link: one per run of points carried on
  * the ground in one class, its banks reaching as far as its deepest cut or
- * fill needs. Unrouted pieces, bridges, arches and tunnels get none.
+ * fill needs, and one at each tunnel's mouth (`MOUTH`). Unrouted pieces, bridges,
+ * arches and tunnels get none.
  */
 export function alignmentCorridors(al: Alignments): CorridorEdit[] {
   const out: CorridorEdit[] = [];
@@ -188,6 +322,10 @@ export function alignmentCorridors(al: Alignments): CorridorEdit[] {
       i = j;
     }
   }
+  for (const m of tunnelMouths(al)) {
+    const c = mouthCorridor(al, m);
+    if (c) out.push(c);
+  }
   return out;
 }
 
@@ -209,6 +347,9 @@ export function alignmentStats(al: Alignments) {
   const tunnel = runs(STRUCTURE.Tunnel);
   const arches = runs(STRUCTURE.Arches);
   let causeway = 0;
+  // The steepest grade inside a tunnel (D-104), and the km of tunnel steeper than 12%.
+  let tunnelSteepest = 0;
+  let tunnelSteep = 0;
   let deepestFill = 0;
   let deepestCut = 0;
   const a = new Vec3d();
@@ -233,6 +374,15 @@ export function alignmentStats(al: Alignments) {
         r.run += d / 1000;
         r.longest = Math.max(r.longest, r.run);
       }
+      if (
+        al.structure[i] === STRUCTURE.Tunnel &&
+        al.structure[i - 1] === STRUCTURE.Tunnel &&
+        d > 0
+      ) {
+        const g = Math.abs(al.design[i]! - al.design[i - 1]!) / d;
+        tunnelSteepest = Math.max(tunnelSteepest, g);
+        if (g > 0.12) tunnelSteep += d / 1000;
+      }
       // What the corridor edits build: cut and fill on the ground.
       if (al.structure[i] === STRUCTURE.Corridor && al.cls[i] !== UNROUTED) {
         const e = al.design[i]! - al.ground[i]!;
@@ -248,7 +398,7 @@ export function alignmentStats(al: Alignments) {
     points: al.design.length,
     km,
     /** Tunnels and stone bridges over valleys: km, count and the longest (km). */
-    tunnel: out(tunnel),
+    tunnel: { ...out(tunnel), steepest: tunnelSteepest, steepKm: tunnelSteep },
     arches: out(arches),
     /** Km of causeway: fill over CAUSEWAY_FILL m on the ground. */
     causeway,

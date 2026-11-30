@@ -30,7 +30,7 @@ import { Vec3d } from '../../../core/vec3d';
 import { hexToLinear } from '../../common/models/palettes';
 import { kitModel, mergeParts } from './bridgeKit';
 import type { Placement } from './bridgeKit';
-import { torchLayout, TUNNEL, tunnelFrame, tunnelPoint } from './tunnelRecords';
+import { CUTTING, torchLayout, TUNNEL, tunnelFrame, tunnelPoint } from './tunnelRecords';
 import type { TorchLayout, TunnelRecord } from './tunnelRecords';
 
 /** The portal spec's opening is this wide at half (m); narrower bores scale it across. */
@@ -40,8 +40,10 @@ export const PORTAL_HALF_WIDTH = 5.5;
  * deep enough that the cutting's cone stands over the bore's crown behind it.
  */
 export const PORTAL_DEPTH = 10;
-/** The sett apron before each portal (m). */
-export const APRON = 2.5;
+/** The sett apron before each portal (m), as long as the terrain opens before the face. */
+export const APRON = TUNNEL.apron;
+/** The apron reaches this far beyond the opening on either side, under the jambs' feet (m). */
+export const APRON_SIDE = 1.2;
 /** The portal spec's jambs reach this far beyond the opening (m, at full width). */
 const JAMB_WIDTH = 3;
 /** A portal's torches: their flames' height over the floor (m). */
@@ -525,34 +527,100 @@ export function buildTunnelChunk(
   const mid = (t.portals[0] + t.portals[1]) / 2;
   if (c.entry) floorRun(t.portals[0], n > 0 ? S[0]! + 0.5 : mid);
   if (c.exit) floorRun(n > 0 ? S[n]! - 0.5 : mid, t.portals[1]);
-  // The aprons: setts a little over the formation before each portal.
+  // Before each portal: with a cutting, its paved floor between the walls (setts over the
+  // apron, the road's own floor beyond); without, the apron.
   const setts = linear(TUNNEL_COLORS.setts);
-  for (const [face, dir, mine] of [
-    [t.portals[0], 1, c.entry],
-    [t.portals[1], -1, c.exit],
+  const walls: { place: Placement; s: number }[] = [];
+  for (const [face, dir, mine, ap] of [
+    [t.portals[0], 1, c.entry, t.approaches[0]],
+    [t.portals[1], -1, c.exit, t.approaches[1]],
   ] as const) {
     if (!mine) continue;
-    const a = face - dir * APRON;
-    const fr = tunnelFrame(t, face);
-    const P = [
-      at(t, a, -B, 0.05, R),
-      at(t, a, B, 0.05, R),
-      at(t, face, B, 0.05, R),
-      at(t, face, -B, 0.05, R),
-    ];
-    const Q: [number, number, number][] = [
-      [a, -B, 0.05],
-      [a, B, 0.05],
-      [face, B, 0.05],
-      [face, -B, 0.05],
-    ];
-    const above = tunnelPoint(t, face, R, 3);
-    sink.tri([P[0]!, P[1]!, P[2]!], [Q[0]!, Q[1]!, Q[2]!], setts, above, fr);
-    sink.tri([P[0]!, P[2]!, P[3]!], [Q[0]!, Q[2]!, Q[3]!], setts, above, fr);
+    if (!ap) {
+      const a = face - dir * APRON;
+      const fr = tunnelFrame(t, face);
+      const W = B + APRON_SIDE;
+      const P = [
+        at(t, a, -W, 0.05, R),
+        at(t, a, W, 0.05, R),
+        at(t, face, W, 0.05, R),
+        at(t, face, -W, 0.05, R),
+      ];
+      const Q: [number, number, number][] = [
+        [a, -W, 0.05],
+        [a, W, 0.05],
+        [face, W, 0.05],
+        [face, -W, 0.05],
+      ];
+      const above = tunnelPoint(t, face, R, 3);
+      sink.tri([P[0]!, P[1]!, P[2]!], [Q[0]!, Q[1]!, Q[2]!], setts, above, fr);
+      sink.tri([P[0]!, P[2]!, P[3]!], [Q[0]!, Q[2]!, Q[3]!], setts, above, fr);
+      continue;
+    }
+    const H = ap.halfWidth;
+    /** Up, outward along the road and right at sample `q`. */
+    const frameAt = (q: number) => {
+      const n = ap.points.length;
+      const u = ap.points[q]!.clone();
+      const f =
+        q + 1 < n
+          ? ap.points[q + 1]!.clone().sub(ap.points[q]!)
+          : ap.points[q]!.clone().sub(ap.points[q - 1]!);
+      f.addScaled(u, -f.dot(u)).normalize();
+      // Right as the bore's frame has it (along increasing arc length): the entry's road out
+      // runs against it.
+      return { u, f, r: f.clone().cross(u).normalize().scale(-dir) };
+    };
+    const P = (q: number, lateral: number, v: number) => {
+      const { r } = frameAt(q);
+      return ap.points[q]!.clone()
+        .scale(R + ap.floor[q]! + v)
+        .addScaled(r, lateral);
+    };
+    for (let q = 0; q + 1 < ap.points.length; q++) {
+      const s0 = face - dir * ap.d[q]!;
+      const s1 = face - dir * ap.d[q + 1]!;
+      const fr = tunnelFrame(t, face);
+      const color =
+        ap.d[q]! < APRON - 1e-6
+          ? setts
+          : linear(t.main ? TUNNEL_COLORS.gravel : TUNNEL_COLORS.earth);
+      const quad = [P(q, -H, 0.05), P(q, H, 0.05), P(q + 1, H, 0.05), P(q + 1, -H, 0.05)];
+      const Q: [number, number, number][] = [
+        [s0, -H, 0.05],
+        [s0, H, 0.05],
+        [s1, H, 0.05],
+        [s1, -H, 0.05],
+      ];
+      const above = P(q, 0, 3);
+      sink.tri([quad[0]!, quad[1]!, quad[2]!], [Q[0]!, Q[1]!, Q[2]!], color, above, fr);
+      sink.tri([quad[0]!, quad[2]!, quad[3]!], [Q[0]!, Q[2]!, Q[3]!], color, above, fr);
+      // The walls: dressed stone from a meter under the floor to the cutting's depth.
+      const top = Math.min(ap.wall[q]!, ap.wall[q + 1]!);
+      if (top <= 0) continue;
+      for (const side of [-1, 1]) {
+        const a = P(q, side * (H + CUTTING.thick / 2), -1);
+        const b = P(q + 1, side * (H + CUTTING.thick / 2), -1);
+        const { u, r } = frameAt(q);
+        walls.push({
+          place: {
+            model: 'bridge-abutment',
+            at: a.clone().add(b).scale(0.5),
+            x: b.clone().sub(a),
+            y: u.clone().scale(top + 1),
+            z: r.clone().scale(CUTTING.thick),
+          },
+          s: (s0 + s1) / 2,
+        });
+      }
+    }
   }
 
   // Placed parts: torches in this chunk, and the portals with their torches.
-  const parts: { place: Placement; s: number; flame?: Vec3d; k: number }[] = [];
+  const parts: { place: Placement; s: number; flame?: Vec3d; k: number }[] = walls.map((w) => ({
+    ...w,
+    k: 0,
+  }));
   for (let k = 0; k < torches.count; k++) {
     const s = torchS(k);
     const mine = (s >= c.s0 || c.entry) && (s < c.s1 || c.exit);

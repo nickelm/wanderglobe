@@ -209,9 +209,14 @@ export class FreeCamera {
     return parts.join(' · ') + note;
   }
 
-  private note(text: string): void {
+  private note(text: string, seconds = 2): void {
     this.noteText = text;
-    this.noteUntil = this.clock + 2;
+    this.noteUntil = this.clock + seconds;
+  }
+
+  /** Shows a line after the status for a while (a place jumped to, by its name). */
+  announce(text: string, seconds = 8): void {
+    this.note(text, seconds);
   }
 
   private key(): string {

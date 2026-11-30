@@ -63,7 +63,7 @@ import { CORRIDOR_BANKS } from '../../../world/edits/corridor';
 import { URBAN_VERTICES } from '../../../world/graph/graph';
 import { FILL_STEP, SURFACE_CODES } from './causeways';
 import { localFrame } from './infraScene';
-import { MOUTH_OVERLAP, TUNNEL } from './tunnelRecords';
+import { MOUTH_FRONT_FLOOR, MOUTH_OVERLAP, TUNNEL } from './tunnelRecords';
 import type { SegmentBuffers } from './tunnelTables';
 
 type F = Node<'float'>;
@@ -189,11 +189,13 @@ export class RoadShading {
   /**
    * 1 where a planet-centered position lies in a tunnel's mouth, else 0: within one of the
    * mouth chords `start`..`start + count` of the lists (`TunnelTables.rangeFor`) along its
-   * span, more than a meter over its floor and under the bore's profile, both grown by
-   * `TUNNEL.holeMargin`; the terrain discards the ground there, so a bore shows behind its
-   * portal and the camera can enter (`insideMouth` is the CPU twin). A chord's ends are
-   * its floor's planet-centered points over the radius; its widths hold the bore's
-   * half-width and the walls' height to the springing.
+   * span, over its floor less a meter and under the bore's profile, both grown by
+   * `TUNNEL.holeMargin`; before a face (a chord whose spring is negative), between the
+   * cutting's walls from MOUTH_FRONT_FLOOR over the floor up to −spring. The terrain
+   * discards the ground there, so a bore shows behind its portal, the cutting before it is
+   * open and the camera can enter (`insideMouth` is the CPU twin). A chord's ends are its
+   * floor's planet-centered points over the radius; its widths hold the half-width (the
+   * bore's, or the cutting's) and the walls' height to the springing (or −the box's top).
    */
   tunnelHole(planetPosition: V3, start: F, count: F): F {
     return Fn(() => {
@@ -214,14 +216,17 @@ export class RoadShading {
         const lateral = length(r.sub(up.mul(v)));
         const half = a.w;
         const x = min(lateral.div(max(half, 0.1)), 1);
-        const roof = b.w
+        // Before a face (a negative spring): the box between the cutting's walls, up to −spring.
+        const front = b.w.lessThan(0);
+        const arch = b.w
           .add(min(half, TUNNEL.rise).mul(sqrt(max(float(1).sub(x.mul(x)), 0))))
           .add(m);
+        const roof = select(front, b.w.negate(), arch);
         const inside = t
           .greaterThanEqual(-MOUTH_OVERLAP)
           .and(t.lessThanEqual(1 + MOUTH_OVERLAP))
-          .and(lateral.lessThan(half.add(m)))
-          .and(v.greaterThan(-1))
+          .and(lateral.lessThan(select(front, half, half.add(m))))
+          .and(v.greaterThan(select(front, float(MOUTH_FRONT_FLOOR), float(-1))))
           .and(v.lessThan(roof));
         hole.assign(max(hole, select(inside, float(1), float(0))));
       });

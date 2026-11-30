@@ -571,6 +571,12 @@ export class DebugGui {
     f.close();
   }
 
+  /** Places (WP-2.2e): a button that shows and hides the places list (L in the world view). */
+  addPlaces(toggle: () => void): void {
+    const f = this.folderBeforeStatus('Places');
+    f.add({ toggle }, 'toggle').name('Places list (L)');
+  }
+
   refresh(): void {
     this.gui.controllersRecursive().forEach((c) => c.updateDisplay());
   }

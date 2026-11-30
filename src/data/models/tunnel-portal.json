@@ -1,5 +1,5 @@
 {
-  "name": "Tunnel portal: a carved headwall with pilasters, a voussoir ring, keystone, imposts and cornice, lining the mouth 10 m deep (real size for a bore 11 m wide: x across, y up, z into the hill, centered)",
+  "name": "Tunnel portal: a carved headwall with pilasters, a voussoir ring, keystone, imposts and cornice, lining the mouth 10 m deep, its jambs a meter into the ground (real size for a bore 11 m wide: x across, y up, z into the hill, centered)",
   "class": "building",
   "scheme": "masonry",
   "ground": false,
@@ -12,14 +12,14 @@
     {
       "type": "box",
       "group": "wall",
-      "center": [7.0, 4.15, 0],
-      "size": [3.0, 8.3, 10.0]
+      "center": [7.0, 3.65, 0],
+      "size": [3.0, 9.3, 10.0]
     },
     {
       "type": "box",
       "group": "wall",
-      "center": [-7.0, 4.15, 0],
-      "size": [3.0, 8.3, 10.0]
+      "center": [-7.0, 3.65, 0],
+      "size": [3.0, 9.3, 10.0]
     },
     {
       "type": "loft",
@@ -160,14 +160,14 @@
     {
       "type": "box",
       "group": "wall",
-      "center": [8.0, 4.15, 0],
-      "size": [1.0, 8.3, 10.6]
+      "center": [8.0, 3.65, 0],
+      "size": [1.0, 9.3, 10.6]
     },
     {
       "type": "box",
       "group": "wall",
-      "center": [-8.0, 4.15, 0],
-      "size": [1.0, 8.3, 10.6]
+      "center": [-8.0, 3.65, 0],
+      "size": [1.0, 9.3, 10.6]
     }
   ]
 }

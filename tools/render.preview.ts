@@ -64,6 +64,9 @@
  *          CAM_VEL=<forward>[,<right>[,<up>]] (m/s) gives the camera a velocity for the
  *          particles' streaks; PERF_PRECIP=n times the frame without and with the particles,
  *          interleaved over n rounds (tools/precip.preview.ts times them on a plain scene),
+ *        VIEWS=portal frames tunnel portals from the road as the app's Places jump does
+ *          (PORTAL=n or a list, default 0; even n a tunnel's entry, odd its exit; PORTAL_TIME
+ *          local hours, 14), with ALIGNMENTS=path; files render-<seed>-portal<n>.png,
  *        OFF=cover,trees and TRY=prepass switch layers off and trials on, as in the terrain
  *          benchmark (BENCH_LAYERS, BENCH_TRIALS in src/app/bench/benchStats.ts),
  *        SCENE=map draws the map view (WorldMapScene) instead,
@@ -112,6 +115,8 @@ import { PlanetLighting } from '../src/render/world/lighting/planetLighting';
 import { DEFICIENCIES, cvdView } from './cvd';
 import { TileSynthesizer } from '../src/world/gpu/tileSynth';
 import { alignmentCorridors } from '../src/world/networks/alignments';
+import { PORTAL_VIEW, portalView, viewPose } from '../src/app/places';
+import { tunnelRecords } from '../src/render/world/infra/tunnelRecords';
 import type { Alignments } from '../src/world/networks/alignments';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { RiverIndex } from '../src/world/riverIndex';
@@ -240,6 +245,8 @@ export interface PreviewView {
   cirrus?: number;
   /** A tile of the sky study's sheet (VIEWS=study): its row and column. */
   study?: { row: number; col: number };
+  /** The nth tunnel portal of the aligned roads, framed from the road (VIEWS=portal, PORTAL=n). */
+  portal?: number;
 }
 
 /**
@@ -1113,6 +1120,23 @@ it('renders preview views', async () => {
         (wanted.split(',').includes('checks') && v.check !== undefined),
     ),
     ...(study && !map ? studyViews(studyElevations, studyWeather) : []),
+    // VIEWS=portal: the nth tunnel portals (PORTAL=n or a list, default 0) from the road, as
+    // the app's Places jump frames them; it needs ALIGNMENTS.
+    ...(!map && wanted.split(',').includes('portal')
+      ? env('PORTAL', '0')
+          .split(',')
+          .map((n): PreviewView => ({
+            name: `portal${Number(n)}`,
+            dLat: 0,
+            dLon: 0,
+            altitude: 0,
+            tilt: 0,
+            heading: 0,
+            localTime: Number(env('PORTAL_TIME', '14')),
+            portal: Number(n),
+            detail: true,
+          }))
+      : []),
   ];
   /** The sky study's tiles as they render, for its sheet. */
   const studyTiles: (Uint8Array | null)[][] = studyElevations.map(() =>
@@ -1878,41 +1902,78 @@ it('renders preview views', async () => {
     o.altitude = o.targetAltitude = v.altitude;
     o.tilt = v.tilt;
     o.heading = v.heading;
+    // A tunnel portal from the road: the app's Places pose (src/app/places.ts).
+    let portalStation: {
+      key: string;
+      label: string;
+      kind: 'wonder';
+      point: Vec3d;
+      facing: number;
+      height: number;
+      pitch: number;
+    } | null = null;
+    if (v.portal !== undefined) {
+      const tunnels = alignments ? tunnelRecords(alignments) : [];
+      const t = tunnels[v.portal >> 1];
+      if (!alignments || !t) {
+        console.log(`${v.name}: no tunnel portal ${v.portal} (ALIGNMENTS=…); skipped`);
+        continue;
+      }
+      const end = (v.portal & 1) as 0 | 1;
+      const view = portalView(alignments, t, end);
+      const pose = viewPose(view.eye, view.target, params.radius);
+      const face = view.target.clone().normalize();
+      console.log(
+        `${v.name}: tunnel ${v.portal >> 1} (${end ? 'exit' : 'entry'}), bore ${t.length.toFixed(0)} m, ` +
+          `at ${(Math.asin(face.y) / DEG).toFixed(4)}, ${(Math.atan2(face.x, face.z) / DEG).toFixed(4)}`,
+      );
+      portalStation = {
+        key: `portal-${v.portal}`,
+        label: v.name,
+        kind: 'wonder',
+        point: view.eye.clone().normalize(),
+        facing: pose.heading,
+        height: PORTAL_VIEW.height,
+        pitch: pose.pitch,
+      };
+    }
     const back =
       target && v.observerBack !== undefined
         ? offsetPoint(target, v.heading, -v.observerBack, 0, params.radius).normalize()
         : null;
-    const station = back
-      ? {
-          key: `view-${v.name}`,
-          label: v.name,
-          kind: 'wonder' as const,
-          point: back,
-          facing: v.heading,
-          height: v.eyeHeight ?? 30,
-          pitch: v.pitch ?? -6 * DEG,
-        }
-      : v.spot
+    const station = portalStation
+      ? portalStation
+      : back
         ? {
-            key: `spot-${v.spot.kind}`,
-            label: v.spot.kind,
+            key: `view-${v.name}`,
+            label: v.name,
             kind: 'wonder' as const,
-            point: v.spot.point,
-            facing: v.spot.facing,
-            height: v.spot.height,
-            pitch: v.spot.pitch,
+            point: back,
+            facing: v.heading,
+            height: v.eyeHeight ?? 30,
+            pitch: v.pitch ?? -6 * DEG,
           }
-        : v.observer
+        : v.spot
           ? {
-              key: `tower-${v.name}`,
-              label: v.name,
+              key: `spot-${v.spot.kind}`,
+              label: v.spot.kind,
               kind: 'wonder' as const,
-              point: v.study ? studyPoint : towerPoint,
-              facing: v.heading,
-              height: v.eyeHeight ?? TOWER_HEIGHT,
-              pitch: v.pitch ?? 0,
+              point: v.spot.point,
+              facing: v.spot.facing,
+              height: v.spot.height,
+              pitch: v.spot.pitch,
             }
-          : null;
+          : v.observer
+            ? {
+                key: `tower-${v.name}`,
+                label: v.name,
+                kind: 'wonder' as const,
+                point: v.study ? studyPoint : towerPoint,
+                facing: v.heading,
+                height: v.eyeHeight ?? TOWER_HEIGHT,
+                pitch: v.pitch ?? 0,
+              }
+            : null;
     if (station) {
       // OBS_HEIGHT (m above the ground) and OBS_PITCH (deg) override the station's;
       // OBS_HEADING (deg, or 'sun' to face the sun's azimuth) is applied once the sun is set.
@@ -1931,6 +1992,15 @@ it('renders preview views', async () => {
       // The clock and the sun follow the observer's spot.
       o.lat = scene.observer.lat;
       o.lon = scene.observer.lon;
+    }
+    // A portal's eye stands where the road is, under the terrain mesh's coarse ground there, as
+    // the app's places list puts it (collision off).
+    scene.observer.collide = true;
+    if (v.portal !== undefined && alignments) {
+      const t = tunnelRecords(alignments)[v.portal >> 1]!;
+      const view = portalView(alignments, t, (v.portal & 1) as 0 | 1);
+      scene.observer.setPose(viewPose(view.eye, view.target, params.radius));
+      scene.observer.collide = false;
     }
     scene.beforeDraw = null;
     scene.cameraMode = station ? 'observer' : 'free';

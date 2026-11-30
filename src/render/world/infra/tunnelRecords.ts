@@ -4,10 +4,11 @@
  * winding with its plan.
  *
  * - **Portals.** Each mouth's portal face stands where the open cutting ends: the
- *   corridor edit of the road on the ground ends in a cone round its last point,
- *   rising from the formation's edge at the cut bank's slope, so the face stands as far
- *   in as the formation's round end still holds the opening's full width (the jambs'
- *   feet stand in the cone). A mouth with no corridor beside it (a bridge, an unrouted
+ *   corridor edit of the road on the ground ends in a cone round its last point, and the
+ *   world grades each mouth once more over every other edit (`MOUTH`, `tunnelMouths`), on
+ *   a formation at least half a meter wider than the bore, so the face stands as far in
+ *   as that formation's round end still holds the opening's full width (the jambs' feet
+ *   stand in the cone). A mouth with no corridor beside it (a bridge, an unrouted
  *   piece) has its face at the run's end point.
  * - **The bore** runs from face to face, `TUNNEL.margin` m wider than the road, walls
  *   rising `TUNNEL.spring` m to a flattened round arch.
@@ -15,7 +16,9 @@
  * - **Mouths in the terrain** (`tunnelMouthSegments`): from each face, chords along the
  *   bore `TUNNEL.open` m into the hill, inside which the terrain's fragment shader
  *   discards the ground (`RoadShading.tunnelHole`), so the bore shows and can be
- *   entered. Further in, the ground stands above the roof (a tunnel cuts more than
+ *   entered; over the apron before each face, the ground standing over the floor too
+ *   (a coarse tile's bank, or a cutting narrower than the bore: a chord whose spring is
+ *   negative). Further in, the ground stands above the roof (a tunnel cuts more than
  *   TUNNEL_CUT m).
  *
  * Arc lengths `s` are measured along the design line in three dimensions from the run's
@@ -23,17 +26,22 @@
  */
 import { Vec3d } from '../../../core/vec3d';
 import { STRUCTURE } from '../../../world/networks/alignment';
-import { alignedPoint, structureRuns } from '../../../world/networks/alignments';
+import {
+  alignedPoint,
+  boreHalfWidth,
+  MOUTH,
+  TUNNEL_MARGIN,
+  structureRuns,
+} from '../../../world/networks/alignments';
 import type { Alignments } from '../../../world/networks/alignments';
 import { CLASS_KEYS, UNROUTED } from '../../../world/networks/link';
 import type { RiverSegments } from '../../../world/riverIndex';
 import { FORMATION_HALF_WIDTH } from '../../../world/networks/pieces';
-import { ROAD_WIDTH } from '../../../world/graph/graph';
 
 /** The tunnels' proportions and spacings (m). */
 export const TUNNEL = {
-  /** The bore is this much wider than its road. */
-  margin: 3,
+  /** The bore is this much wider than its road (the world's TUNNEL_MARGIN). */
+  margin: TUNNEL_MARGIN,
   /** Walls rise this far from the floor to the arch's springing. */
   spring: 3.2,
   /** The arch rises at most this far over the springing (a flattened round arch). */
@@ -57,7 +65,43 @@ export const TUNNEL = {
   chords: 3,
   /** The opening is this much larger than the bore all round. */
   holeMargin: 0.3,
+  /** The sett apron before each portal, over which the terrain opens above the floor (m). */
+  apron: 2.5,
 } as const;
+
+/**
+ * The walled cutting before each portal (m): along the last `length` m of road, sampled
+ * every `step` m, dressed stone walls `thick` m thick at the mouth's formation edge, as high
+ * as the cutting is deep there (from the alignment's ground) within `wallMin`..`wallMax`, and
+ * none where it is shallower than `none`. The terrain's mesh (24 m between vertices at its
+ * finest) cannot draw a cutting a dozen meters wide, so between the walls the terrain opens
+ * from just over the floor to `above` m over the walls' tops, and a paved floor lies there.
+ */
+export const CUTTING = {
+  length: 36,
+  step: 4,
+  thick: 1.2,
+  wallMin: 2.5,
+  wallMax: 8.3,
+  none: 1.5,
+  above: 40,
+} as const;
+
+/** The road before a portal: its cutting's samples from the face out. */
+export interface MouthApproach {
+  /** Unit directions and floor elevations (m) from the face out, `CUTTING.step` m apart or less. */
+  points: Vec3d[];
+  floor: number[];
+  /** Distance (m) of each sample from the face, along the road. */
+  d: number[];
+  /** The walls' height over the floor at each sample (m; 0: no wall). */
+  wall: number[];
+  /** Half the cutting's width: the mouth's formation (m). */
+  halfWidth: number;
+}
+
+/** Before a portal's face the terrain opens only from this far (m) over the floor up. */
+export const MOUTH_FRONT_FLOOR = 0.1;
 
 /** Mouth chords reach this share of their length past their ends, so their joints leave no gap. */
 export const MOUTH_OVERLAP = 0.02;
@@ -81,6 +125,8 @@ export interface TunnelRecord {
   /** Middle of the bore (unit direction) and its length (m). */
   center: Vec3d;
   length: number;
+  /** The walled cutting before the entry and the exit, where a road on the ground meets them. */
+  approaches: [MouthApproach | null, MouthApproach | null];
 }
 
 /** The crown's height over the floor (m) of a bore `halfWidth` m wide at the floor. */
@@ -128,13 +174,13 @@ export function tunnelRecords(al: Alignments): TunnelRecord[] {
       const first = al.structure[i0] === STRUCTURE.Tunnel ? i0 : i0 + 1;
       const c = al.cls[first]!;
       const isMain = c === main;
-      const road = ROAD_WIDTH[isMain ? 0 : 1]!;
+      const halfWidth = boreHalfWidth(isMain);
       // The corridor before the run ends at its first tunnel point, the one after starts at
-      // the run's last point: each in a cone whose foot lies a formation half-width further on.
-      const halfWidth = (road + TUNNEL.margin) / 2;
-      // Where the formation's round end still holds the opening's width: the face.
+      // the run's last point, each widened at the mouth (`MOUTH`) and ending in a cone round
+      // that point: the face stands where the cone's round end still holds the opening's width.
+      const mouthHalf = (q: number) => Math.max(formation(q), halfWidth + MOUTH.side);
       const foot = (q: number) =>
-        Math.sqrt(Math.max(0, formation(q) ** 2 - (halfWidth + TUNNEL.holeMargin) ** 2));
+        Math.sqrt(Math.max(0, mouthHalf(q) ** 2 - (halfWidth + TUNNEL.holeMargin) ** 2));
       let sIn = onCorridor(i0) ? s[first - i0]! + foot(i0) : 0;
       let sOut = onCorridor(i1) ? s[i1 - i0]! - foot(i1) : s.at(-1)!;
       if (sOut - sIn < 6) {
@@ -154,12 +200,149 @@ export function tunnelRecords(al: Alignments): TunnelRecord[] {
         portals: [sIn, sOut],
         center: new Vec3d(),
         length: sOut - sIn,
+        approaches: [null, null],
       };
       rec.center = tunnelDirection(rec, (sIn + sOut) / 2);
+      if (onCorridor(i0) && i0 !== first)
+        rec.approaches[0] = mouthApproach(al, rec, 0, mouthHalf(i0));
+      if (onCorridor(i1)) rec.approaches[1] = mouthApproach(al, rec, 1, mouthHalf(i1));
       out.push(rec);
     }
   }
   return out;
+}
+
+/**
+ * The road before portal `end` of `t` (0 the entry, 1 the exit): from the face out along the
+ * link, `CUTTING.length` m (or half the way to the next structure along the road) resampled
+ * every `CUTTING.step` m or less, with the cutting's
+ * walls by its depth there (the alignment's ground less the design).
+ */
+export function mouthApproach(
+  al: Alignments,
+  t: TunnelRecord,
+  end: 0 | 1,
+  halfWidth: number,
+): MouthApproach {
+  const R = al.radius;
+  const k = t.link;
+  const o = al.offsets[k]!;
+  const e = al.offsets[k + 1]!;
+  const face = t.portals[end];
+  // The road's line from the face out: the face, then the link's points beyond it.
+  const line: { p: Vec3d; z: number; g: number }[] = [];
+  const at = (i: number) => ({ p: alignedPoint(al, k, i), z: al.design[i]!, g: al.ground[i]! });
+  const sAt = (i: number) => t.s[i - t.i0]!;
+  const step = end === 0 ? -1 : 1;
+  let i = end === 0 ? t.i1 : t.i0;
+  // The first point beyond the face.
+  if (end === 0) while (i > t.i0 && sAt(i) > face) i--;
+  else while (i < t.i1 && sAt(i) < face) i++;
+  // The face, its ground between the points either side of it.
+  {
+    const j = Math.min(t.i1, Math.max(t.i0, i - step));
+    const f = sAt(j) === sAt(i) ? 0 : (face - sAt(i)) / (sAt(j) - sAt(i));
+    const gf = al.ground[i]! + (al.ground[j]! - al.ground[i]!) * Math.min(1, Math.max(0, f));
+    line.push({ p: tunnelDirection(t, face), z: tunnelFloor(t, face), g: gf });
+  }
+  // Out to CUTTING.length, or halfway to the next structure along the road (a tunnel facing
+  // this one across a cutting, a bridge), whose own end takes the other half.
+  let length: number = CUTTING.length;
+  let run = 0;
+  for (; i >= o && i < e; i += step) {
+    const next = at(i);
+    run += next.p.distanceTo(line[line.length - 1]!.p) * R;
+    line.push(next);
+    if ((i < t.i0 || i > t.i1) && al.structure[i] !== STRUCTURE.Corridor) {
+      length = Math.min(length, run / 2);
+      break;
+    }
+    if (run >= length) break;
+  }
+  const L = Math.max(CUTTING.step, length);
+  const out: MouthApproach = { points: [], floor: [], d: [], wall: [], halfWidth };
+  const push = (p: Vec3d, z: number, g: number, d: number) => {
+    out.points.push(p);
+    out.floor.push(z);
+    out.d.push(d);
+    const cut = g - z;
+    out.wall.push(
+      cut < CUTTING.none ? 0 : Math.min(CUTTING.wallMax, Math.max(CUTTING.wallMin, cut)),
+    );
+  };
+  push(line[0]!.p.clone(), line[0]!.z, line[0]!.g, 0);
+  let d = 0;
+  for (let q = 1; q < line.length && d < L - 1e-6; q++) {
+    const a = line[q - 1]!;
+    const b = line[q]!;
+    const len = a.p.distanceTo(b.p) * R;
+    const n = Math.max(1, Math.ceil(len / CUTTING.step));
+    for (let m = 1; m <= n; m++) {
+      const f = m / n;
+      const dd = d + len * f;
+      if (dd > L + 1e-6) {
+        const g = (L - d) / len;
+        push(
+          a.p
+            .clone()
+            .scale(1 - g)
+            .addScaled(b.p, g)
+            .normalize(),
+          a.z + (b.z - a.z) * g,
+          a.g + (b.g - a.g) * g,
+          L,
+        );
+        d = L;
+        break;
+      }
+      push(
+        a.p
+          .clone()
+          .scale(1 - f)
+          .addScaled(b.p, f)
+          .normalize(),
+        a.z + (b.z - a.z) * f,
+        a.g + (b.g - a.g) * f,
+        dd,
+      );
+    }
+    if (d < L) d += len;
+  }
+  return out;
+}
+
+/**
+ * The link's points that lie in the walled cutting before portal `end` (within its length
+ * of the face along the road), and the cutting's outer end (unit
+ * direction): the road's paint on the terrain stops there, the cutting's own floor paved.
+ */
+export function cuttingPoints(
+  al: Alignments,
+  t: TunnelRecord,
+  end: 0 | 1,
+): { inside: number[]; outer: Vec3d } | null {
+  const ap = t.approaches[end];
+  if (!ap) return null;
+  const R = al.radius;
+  const k = t.link;
+  const o = al.offsets[k]!;
+  const e = al.offsets[k + 1]!;
+  const step = end === 0 ? -1 : 1;
+  const sAt = (i: number) => t.s[i - t.i0]!;
+  let i = end === 0 ? t.i1 : t.i0;
+  if (end === 0) while (i > t.i0 && sAt(i) > t.portals[0]) i--;
+  else while (i < t.i1 && sAt(i) < t.portals[1]) i++;
+  const inside: number[] = [];
+  let prev = tunnelDirection(t, t.portals[end]);
+  let d = 0;
+  for (; i >= o && i < e; i += step) {
+    const p = alignedPoint(al, k, i);
+    d += p.distanceTo(prev) * R;
+    if (d >= ap.d[ap.d.length - 1]!) break;
+    inside.push(i);
+    prev = p;
+  }
+  return { inside, outer: ap.points[ap.points.length - 1]!.clone() };
 }
 
 /** The line's segment holding arc length `s`, and the fraction along it. */
@@ -241,7 +424,7 @@ export function torchLayout(t: TunnelRecord): TorchLayout {
 
 /**
  * The chords along which the terrain opens at each mouth, in RiverSegments' 8-field layout:
- * (a.xyz, b.xyz, half-width, spring), where a and b are the floor's planet-centered points
+ * (a.xyz, b.xyz, half-width, spring; negative for the chord over the apron), where a and b are the floor's planet-centered points
  * divided by the radius: unit directions scaled by 1 + elevation / R. Each runs from just
  * inside a portal face `TUNNEL.open` m into the hill in `TUNNEL.chords` pieces, so it bends
  * with a winding bore.
@@ -257,6 +440,24 @@ export function tunnelMouthSegments(records: readonly TunnelRecord[], R: number)
       const reach = Math.min(TUNNEL.open, Math.max(1, t.length));
       const n = Math.max(1, Math.round((TUNNEL.chords * reach) / TUNNEL.open));
       const d = reach / n;
+      // Before the face, between the cutting's walls: the ground from just over the floor to
+      // well over the walls (a negative spring gives the top); with no cutting, over the apron
+      // up to the bore's springing.
+      const ap = t.approaches[dir === 1 ? 0 : 1];
+      if (ap) {
+        for (let q = 0; q + 1 < ap.points.length; q++) {
+          const top = Math.min(ap.wall[q]!, ap.wall[q + 1]!);
+          if (top <= 0) break;
+          const a0 = ap.points[q + 1]!.clone().scale((R + ap.floor[q + 1]!) / R);
+          const b0 = ap.points[q]!.clone().scale((R + ap.floor[q]!) / R);
+          data.push(a0.x, a0.y, a0.z, b0.x, b0.y, b0.z, ap.halfWidth, -(top + CUTTING.above));
+        }
+      } else {
+        const out = Math.max(0, Math.min(t.s.at(-1)!, face - dir * TUNNEL.apron));
+        const a0 = tunnelPoint(t, out, R).scale(1 / R);
+        const b0 = tunnelPoint(t, face, R).scale(1 / R);
+        data.push(a0.x, a0.y, a0.z, b0.x, b0.y, b0.z, t.halfWidth, -TUNNEL.spring);
+      }
       for (let k = 0; k < n; k++) {
         const s0 = face + dir * Math.max(k * d, 0.02);
         const s1 = face + dir * (k + 1) * d;
@@ -279,6 +480,7 @@ export function insideMouth(seg: RiverSegments, i: number, p: Readonly<Vec3d>, R
   const A = new Vec3d(seg.data[o]!, seg.data[o + 1]!, seg.data[o + 2]!).scale(R);
   const B = new Vec3d(seg.data[o + 3]!, seg.data[o + 4]!, seg.data[o + 5]!).scale(R);
   const half = seg.data[o + 6]!;
+  const front = seg.data[o + 7]! < 0;
   const ab = B.clone().sub(A);
   const t = p.clone().sub(A).dot(ab) / Math.max(ab.lengthSq(), 1e-9);
   if (t < -MOUTH_OVERLAP || t > 1 + MOUTH_OVERLAP) return false;
@@ -288,6 +490,8 @@ export function insideMouth(seg: RiverSegments, i: number, p: Readonly<Vec3d>, R
   const v = r.dot(up);
   const lateral = r.addScaled(up, -v).length();
   const m = TUNNEL.holeMargin;
+  // Before a face: the box between the cutting's walls, up to its top.
+  if (front) return lateral < half && v > MOUTH_FRONT_FLOOR && v < -seg.data[o + 7]!;
   if (lateral > half + m || v < -1) return false;
   return v < profileHeight(half, Math.min(lateral, half)) + m;
 }
