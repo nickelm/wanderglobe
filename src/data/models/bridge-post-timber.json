@@ -1,0 +1,16 @@
+{
+  "name": "Timber post (1 m along x, 1 m square section)",
+  "class": "building",
+  "ground": false,
+  "groups": {
+    "post": "timber-dark"
+  },
+  "parts": [
+    {
+      "type": "box",
+      "group": "post",
+      "center": [0, 0, 0],
+      "size": [1, 1, 1]
+    }
+  ]
+}

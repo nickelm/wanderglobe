@@ -61,7 +61,8 @@ export const COARSE_MERGE = 8;
 const COARSE_MARGIN = 2000;
 /**
  * A segment's code rides in its w in steps of this (m): half-widths stay below it, and
- * float32 keeps the half-width to under a millimeter for codes up to 3.
+ * float32 keeps the half-width to under a millimeter for codes up to 3 and under 4 mm up
+ * to 63 (roads' codes carry a causeway's fill above their surface, `roadCode`).
  */
 export const SEGMENT_CODE_STRIDE = 1024;
 
