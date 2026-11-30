@@ -54,22 +54,24 @@ export interface RouteClass {
 }
 
 export const ROUTE_CLASSES = {
+  // P-016's table and D-100 (WP-2.2b): roads for carts and riders that bend with the land,
+  // cheaper to turn than to cut or fill.
   main: {
     name: 'main road',
-    maxGrade: 0.07,
-    minRadius: 300,
-    gradeWeight: 3,
-    curveWeight: 1,
-    earthWeight: 0.08,
-    maxOver: 2.5,
+    maxGrade: 0.08,
+    minRadius: 60,
+    gradeWeight: 4,
+    curveWeight: 0.4,
+    earthWeight: 0.14,
+    maxOver: 2.2,
   },
   local: {
     name: 'local road',
-    maxGrade: 0.1,
-    minRadius: 100,
-    gradeWeight: 2,
-    curveWeight: 0.5,
-    earthWeight: 0.15,
+    maxGrade: 0.12,
+    minRadius: 20,
+    gradeWeight: 3,
+    curveWeight: 0.25,
+    earthWeight: 0.22,
     maxOver: 2,
   },
   mountainRoad: {

@@ -117,15 +117,16 @@ export interface AlignGround {
 /**
  * The lateral wander of the classes that wind: amplitudes (m) and
  * wavelengths (m) of a seeded 1D noise along the link, a short octave and a long
- * one, well inside each class's curve radius (amplitude × (2π / wavelength)² is
- * under a tenth of 1 / radius).
+ * one, inside each class's curve radius (the two octaves' amplitude × (2π / wavelength)²
+ * sum to under a fifth of 1 / radius). Main roads wander as much as local ones since
+ * WP-2.2b (D-100): no road keeps a straight.
  */
 export const WANDER_TUNING: Record<
   ClassKey,
   { amp: number; wave: number; long: number; longWave: number }
 > = {
-  main: { amp: 14, wave: 1600, long: 120, longWave: 7000 },
-  local: { amp: 35, wave: 900, long: 250, longWave: 6000 },
+  main: { amp: 70, wave: 1100, long: 350, longWave: 5000 },
+  local: { amp: 50, wave: 600, long: 250, longWave: 3500 },
   mountainRoad: { amp: 8, wave: 500, long: 0, longWave: 1 },
   track: { amp: 25, wave: 450, long: 40, longWave: 1500 },
 };

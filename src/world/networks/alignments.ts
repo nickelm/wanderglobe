@@ -17,7 +17,7 @@ import type { BridgeList } from '../graph/graph';
 import { FORMATION_HALF_WIDTH } from './pieces';
 
 /** Version of the stored record and the stage that made it: a stored record of another is aligned anew. */
-export const ALIGNMENT_VERSION = 4;
+export const ALIGNMENT_VERSION = 5;
 
 export interface Alignments {
   version: number;
