@@ -14,7 +14,7 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 | WP-2.21 | Ground controller and camera            | done        | P-019 package 2; `src/game/character/`; signed off 2026-11-29.       |
 | WP-2.22 | Free camera                             | done        | P-019 package 3; signed off 2026-11-29; D-096 open.                  |
 | WP-2.9  | Sky and light                           | done        | P-018, D-089, D-098; signed off 2026-11-30.                          |
-| WP-2.2  | Main and local roads that wind          | in progress | D-066, D-100, D-102; 2.2a–c signed off; 2.2d handed over 2026-11-30. |
+| WP-2.2  | Main and local roads that wind          | in progress | D-066, D-100, D-102; 2.2a–d signed off 2026-11-30; 2.2e in progress. |
 | WP-2.12 | GPU tile pages                          | open        | P-017 package 3.                                                     |
 | WP-2.3  | Settlements at fantasy scale            | open        | D-067.                                                               |
 | WP-2.13 | CDLOD terrain                           | open        | P-017 package 4.                                                     |
