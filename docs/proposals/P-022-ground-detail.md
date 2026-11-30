@@ -1,6 +1,6 @@
-# P-021: Ground detail near the player
+# P-022: Ground detail near the player
 
-Status: in build order (decided 2026-11-30, D-103 to D-109; WP-2.29 to WP-2.34)
+Status: in build order (decided 2026-11-30, D-105 to D-111; WP-2.29 to WP-2.34)
 Date: 2026-11-30
 Origin: Niklas, 2026-11-30 (walking should feel like progress, not like crossing large flat panes)
 Phase: 2 (walkable world)
@@ -339,13 +339,13 @@ A proposal for D-091's sequence, which Niklas sets:
 
 Niklas, 2026-11-30: the proposal is good and its recommendations stand. Recorded in `docs/decision-log.md`:
 
-1. **D-103.** Ground detail in three bands, as in _The three bands_: meso as CDLOD levels 13 and 14 (option A), micro in the terrain shader with marks as lists, the two progress metrics and the budgets.
-2. **D-104.** 0.75 m is the finest spacing within 40 m of the camera, 1.5 m on the tablet tier; replaces D-078.
-3. **D-105.** The grass carpet moves from WP-2.17 to WP-2.33.
-4. **D-106.** Ground cover collides: step and block classes for stumps, logs and boulders.
-5. **D-107.** Budgets are held on the weaker adapter; WP-2.29 settles which GPU the G14 runs use and fixes the adapter check. Amends D-077.
-6. **D-108.** The meso band raises hedge banks under hedgerows.
-7. **D-109.** The six packages, WP-2.29 to WP-2.34, in the run order proposed above.
+1. **D-105.** Ground detail in three bands, as in _The three bands_: meso as CDLOD levels 13 and 14 (option A), micro in the terrain shader with marks as lists, the two progress metrics and the budgets.
+2. **D-106.** 0.75 m is the finest spacing within 40 m of the camera, 1.5 m on the tablet tier; replaces D-078.
+3. **D-107.** The grass carpet moves from WP-2.17 to WP-2.33.
+4. **D-108.** Ground cover collides: step and block classes for stumps, logs and boulders.
+5. **D-109.** Budgets are held on the weaker adapter; WP-2.29 settles which GPU the G14 runs use and fixes the adapter check. Amends D-077.
+6. **D-110.** The meso band raises hedge banks under hedgerows.
+7. **D-111.** The six packages, WP-2.29 to WP-2.34, in the run order proposed above.
 
 ## References
 
