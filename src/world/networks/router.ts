@@ -15,8 +15,8 @@
  *   above the class's `maxOver` × the maximum a move is forbidden. On a face steeper than
  *   the maximum the cheapest way up is a zigzag: switchbacks emerge.
  * - **Curvature.** A turn costs `curveWeight` × the class's minimum radius ×
- *   its angle² (the arc it needs is radius × angle long), so a motorway's
- *   700 m radius makes zigzags dear and a mountain road's 12 m leaves them
+ *   its angle² (the arc it needs is radius × angle long), so a main road's
+ *   300 m radius makes zigzags dear and a mountain road's 12 m leaves them
  *   cheap; turns sharper than 90° are forbidden unless the minimum radius is
  *   under the lattice spacing (hairpins). The radius itself is the plan's
  *   business (`fitPlan`).
@@ -54,17 +54,8 @@ export interface RouteClass {
 }
 
 export const ROUTE_CLASSES = {
-  motorway: {
-    name: 'motorway',
-    maxGrade: 0.05,
-    minRadius: 700,
-    gradeWeight: 3,
-    curveWeight: 2,
-    earthWeight: 0.06,
-    maxOver: 3,
-  },
-  trunk: {
-    name: 'trunk road',
+  main: {
+    name: 'main road',
     maxGrade: 0.07,
     minRadius: 300,
     gradeWeight: 3,
@@ -72,8 +63,8 @@ export const ROUTE_CLASSES = {
     earthWeight: 0.08,
     maxOver: 2.5,
   },
-  secondary: {
-    name: 'secondary road',
+  local: {
+    name: 'local road',
     maxGrade: 0.1,
     minRadius: 100,
     gradeWeight: 2,

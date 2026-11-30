@@ -4,7 +4,7 @@
  *
  * - `segments`: roads smoothed like rivers, or along their alignments where the
  *   world has them, off viaducts and tunnels. Same 8-field layout as
- *   RiverSegments.
+ *   RiverSegments, with each segment's RoadSurface in `codes`.
  * - `lights`: night lights per settlement, 8 floats each (direction xyz,
  *   radius; intensity, built-up radius, kind, outline). The terrain draws the
  *   built-up area as a patch by day: kind BUILT_TOWN or BUILT_INDUSTRY; radius 0
@@ -84,7 +84,7 @@ export interface RoadStretch {
   road: number;
   /** Distance (m) along the road to `a`. */
   along: number;
-  /** Road class (0 motorway, 1 trunk, 2 secondary). */
+  /** Road class (RoadClass: 0 main, 1 local). */
   roadClass: number;
 }
 
@@ -199,12 +199,14 @@ export class InfraScene {
     this.habitability = graph.habitability;
     this.habitabilityResolution = graph.resolution;
     const segs: number[] = [];
+    const codes: number[] = [];
     let roadIndex = 0;
     // Aligned links replace the coarse polylines they align.
     const aligned = alignments ? linksByLine(alignments, NETWORK.Road) : null;
     const addRoads = (r: RoadNetwork) => {
       for (let k = 0; k < r.count; k++) {
         const w = ROAD_WIDTH[r.roadClass[k]!]!;
+        const surface = r.surface[k]!;
         const road = roadIndex++;
         let along = 0;
         const link = aligned?.get(k);
@@ -242,6 +244,7 @@ export class InfraScene {
             continue;
           }
           segs.push(a[0]!, a[1]!, a[2]!, b[0]!, b[1]!, b[2]!, w, w);
+          codes.push(surface);
           this.clear(va, vb, w / 2 + ROAD_CLEARING, true);
           const stretch: RoadStretch = {
             a: va,
@@ -285,7 +288,11 @@ export class InfraScene {
     const outlines: number[] = [];
     // The urban ground's pattern per light record: angle, spacing, seed, 0.
     const info: number[] = [];
-    this.segments = { count: segs.length / 8, data: Float64Array.from(segs) };
+    this.segments = {
+      count: segs.length / 8,
+      data: Float64Array.from(segs),
+      codes: Uint8Array.from(codes),
+    };
 
     const s = graph.settlements;
     const bearings = mainRoadBearings(graph);

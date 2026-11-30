@@ -25,7 +25,7 @@ export function builtUpRadius(population: number): number {
 }
 
 /** Growth lobe strength along a road of each class, and its angular width (rad). */
-const ROAD_LOBE = [0.7, 0.5, 0.3];
+const ROAD_LOBE = [0.5, 0.3];
 const LOBE_WIDTH = 0.45;
 /** Largest amplitude of the h-th harmonic of the unevenness is HARMONIC / h. */
 const HARMONIC = 0.16;

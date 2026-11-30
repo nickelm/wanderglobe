@@ -6,8 +6,6 @@
  *   class end, the pairs that turn least (by the direction ROUTE_PROBE cells into
  *   each) join first, if they turn less than MAX_TURN. Following the joins gives
  *   the chains.
- * - **Numbers.** Motorway and trunk chains of at least ROUTE_MIN_LENGTH get route
- *   numbers, longest first: "M1", "M2", … for motorways, "R1", … for trunk roads.
  * - **Pass roads.** A chain whose highest cell lies in a mountain range and climbs
  *   at least PASS_MIN_HEIGHT (reference m) and PASS_MIN_CLIMB above both of its ends
  *   is a pass road; each range keeps its busiest pass road (widest class, then
@@ -16,10 +14,11 @@
  *   its cells on the coast is a coast road; each land node keeps its
  *   COAST_ROADS_PER_NODE longest.
  *
- * Names come later, from the toponymy stage (names/index.ts). Deterministic: no
- * random numbers; ties break by polyline index.
+ * Routes carry no numbers (D-043, D-066): only pass and coast roads become routes,
+ * and their names come later, from the toponymy stage (names/index.ts).
+ * Deterministic: no random numbers; ties break by polyline index.
  */
-import { FeatureKind, RoadClass, RouteKind } from './graph';
+import { FeatureKind, RouteKind } from './graph';
 import type { FeatureList, RoadNetwork, RouteList } from './graph';
 import type { GraphContext } from './input';
 
@@ -27,8 +26,6 @@ import type { GraphContext } from './input';
 const ROUTE_PROBE = 3;
 /** Most a route may turn where two polylines join (rad). */
 const MAX_TURN = (70 * Math.PI) / 180;
-/** Shortest numbered route (m). */
-export const ROUTE_MIN_LENGTH = 30e3;
 /** A pass road's highest point (reference m) and its climb above both ends (m). */
 export const PASS_MIN_HEIGHT = 900;
 export const PASS_MIN_CLIMB = 400;
@@ -142,7 +139,7 @@ export function roadChains(ctx: GraphContext, roads: RoadNetwork): Chain[] {
 }
 
 /**
- * Numbered, pass and coast routes over a finished road network; sets
+ * Pass and coast routes over a finished road network; sets
  * `roads.route`. `nodeOfLandmass` maps landmass labels to land nodes (regions).
  */
 export function buildRoutes(
@@ -198,18 +195,6 @@ export function buildRoutes(
     l.sort((a, b) => b.length - a.length || a.roads[0]! - b.roads[0]!);
     for (const ch of l.slice(0, COAST_ROADS_PER_NODE)) kind.set(ch, RouteKind.Coast);
   }
-  // Numbers: motorways, then trunk roads, longest first.
-  const numbers = new Map<Chain, string>();
-  for (const [cls, prefix] of [
-    [RoadClass.Motorway, 'M'],
-    [RoadClass.Trunk, 'R'],
-  ] as const) {
-    const list = chains
-      .filter((ch) => ch.cls === cls && ch.length >= ROUTE_MIN_LENGTH)
-      .sort((a, b) => b.length - a.length || a.roads[0]! - b.roads[0]!);
-    list.forEach((ch, i) => numbers.set(ch, `${prefix}${i + 1}`));
-    for (const ch of list) if (!kind.has(ch)) kind.set(ch, RouteKind.Numbered);
-  }
   // Store in chain order (which follows polyline order).
   const kept = chains.filter((ch) => kind.has(ch));
   const count = kept.length;
@@ -221,7 +206,6 @@ export function buildRoutes(
     kind: Uint8Array.from(kept, (ch) => kind.get(ch)!),
     length: Float32Array.from(kept, (ch) => ch.length),
     region: Int32Array.from(kept, regionOf),
-    numbers: kept.map((ch) => numbers.get(ch) ?? ''),
     names: kept.map(() => ''),
   };
   let o = 0;
@@ -236,10 +220,7 @@ export function buildRoutes(
   return out;
 }
 
-/** The text a map shows for a route: its name, its number, or both ("the Kessar Pass Road"). */
+/** The text a map shows for a route: its name ("the Kessar Pass Road"). */
 export function routeLabel(routes: RouteList, i: number): string {
-  const name = routes.names[i]!;
-  const number = routes.numbers[i]!;
-  if (name && number) return `${name} (${number})`;
-  return name || number;
+  return routes.names[i]!;
 }

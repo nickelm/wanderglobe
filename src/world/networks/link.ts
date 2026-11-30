@@ -9,7 +9,7 @@
  *   class finds no route; near the anchors any ground may be cut or filled.
  *   Where no class finds one, the last is routed again over ground of any
  *   steepness at a high price (`forced`, counted for review), with the
- *   viaduct and tunnel thresholds of a trunk road, so a canyon gets a
+ *   viaduct and tunnel thresholds of a main road, so a canyon gets a
  *   viaduct rather than a bank as tall as it is deep. A piece neither class can route keeps its straight chord, follows
  *   the ground and carries no corridor (`UNROUTED`).
  * - **Plan.** The pieces' corners join into one list of unit directions; each
@@ -42,13 +42,7 @@ import { ROUTE_CLASSES } from './router';
 
 export type ClassKey = keyof typeof ROUTE_CLASSES;
 /** Class codes stored per point (`AlignedLink.cls`); UNROUTED marks a piece no class could route. */
-export const CLASS_KEYS: readonly ClassKey[] = [
-  'motorway',
-  'trunk',
-  'secondary',
-  'mountainRoad',
-  'track',
-];
+export const CLASS_KEYS: readonly ClassKey[] = ['main', 'local', 'mountainRoad', 'track'];
 export const UNROUTED = 255;
 
 /**
@@ -57,9 +51,8 @@ export const UNROUTED = 255;
  * rounds what the lattice leaves angular.
  */
 export const ROUTE_SPACING: Record<ClassKey, number> = {
-  motorway: 80,
-  trunk: 60,
-  secondary: 40,
+  main: 60,
+  local: 40,
   mountainRoad: 25,
   track: 25,
 };
@@ -125,15 +118,14 @@ export interface AlignGround {
  * The lateral wander of the classes that wind: amplitudes (m) and
  * wavelengths (m) of a seeded 1D noise along the link, a short octave and a long
  * one, well inside each class's curve radius (amplitude × (2π / wavelength)² is
- * under a tenth of 1 / radius). Motorways keep their engineered straights.
+ * under a tenth of 1 / radius).
  */
 export const WANDER_TUNING: Record<
   ClassKey,
   { amp: number; wave: number; long: number; longWave: number }
 > = {
-  motorway: { amp: 0, wave: 1, long: 0, longWave: 1 },
-  trunk: { amp: 14, wave: 1600, long: 120, longWave: 7000 },
-  secondary: { amp: 35, wave: 900, long: 250, longWave: 6000 },
+  main: { amp: 14, wave: 1600, long: 120, longWave: 7000 },
+  local: { amp: 35, wave: 900, long: 250, longWave: 6000 },
   mountainRoad: { amp: 8, wave: 500, long: 0, longWave: 1 },
   track: { amp: 25, wave: 450, long: 40, longWave: 1500 },
 };

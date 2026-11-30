@@ -190,7 +190,7 @@ export interface SettlementInput {
   flavor: number;
   /** Built-up radius (m) at URBAN_VERTICES bearings counterclockwise from east. */
   outline: Float32Array | number[];
-  /** Regional roads through it, with their class (0 motorway … 2 secondary). */
+  /** Regional roads through it, with their class (0 main road, 1 local road). */
   arterials: { points: number[]; roadClass: number }[];
   /** Rivers with their half-widths (m), and coasts as polylines. */
   rivers: { points: number[]; halfWidth: number }[];

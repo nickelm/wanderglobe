@@ -34,9 +34,8 @@ export interface EarthworkLimits {
 }
 
 export const EARTHWORK_LIMITS = {
-  motorway: { viaductFill: 15, tunnelCut: 30 },
-  trunk: { viaductFill: 15, tunnelCut: 40 },
-  secondary: { viaductFill: Infinity, tunnelCut: Infinity },
+  main: { viaductFill: 15, tunnelCut: 40 },
+  local: { viaductFill: Infinity, tunnelCut: Infinity },
   mountainRoad: { viaductFill: Infinity, tunnelCut: Infinity },
   track: { viaductFill: Infinity, tunnelCut: Infinity },
 } satisfies Record<string, EarthworkLimits>;

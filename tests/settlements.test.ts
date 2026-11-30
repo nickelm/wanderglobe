@@ -27,7 +27,7 @@ function input(over: Partial<SettlementInput> = {}, slope = 0): SettlementInput 
     style: Style.Western,
     flavor: 0,
     outline: Array.from({ length: 32 }, () => r),
-    arterials: [{ points: [-3000, 40, 3000, -40], roadClass: 1 }],
+    arterials: [{ points: [-3000, 40, 3000, -40], roadClass: 0 }],
     rivers: [{ points: [-3000, -900, 3000, -700], halfWidth: 20 }],
     coasts: [],
     port: false,

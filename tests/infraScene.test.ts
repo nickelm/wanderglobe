@@ -15,6 +15,7 @@ import {
   urbanRadius,
 } from '../src/render/world/infra/infraScene';
 import { LIGHT_LEVEL, LightTables } from '../src/render/world/infra/roadShading';
+import { decodeSegmentWidth, RiverTables } from '../src/render/common/water/riverTables';
 import { buildWorld } from '../src/world/worldBuild';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { URBAN_VERTICES } from '../src/world/graph/graph';
@@ -49,15 +50,28 @@ describe('InfraScene from a generated world', () => {
   const s0 = w.graph.settlements;
   const firstTown = new Vec3d(s0.points[0]!, s0.points[1]!, s0.points[2]!);
 
-  it('draws roads as asphalt, with no concrete', () => {
+  it('draws roads with their surfaces, with no concrete', () => {
     let concrete = 0;
-    let asphalt = 0;
+    let roads = 0;
     for (let s = 0; s < scene.segments.count; s++) {
       if (scene.segments.data[s * 8 + 6]! < 0) concrete++;
-      else asphalt++;
+      else roads++;
     }
     expect(concrete).toBe(0);
-    expect(asphalt).toBeGreaterThan(w.graph.roads.count);
+    expect(roads).toBeGreaterThan(w.graph.roads.count);
+    // One surface code per segment, and every road's surface among them.
+    const codes = scene.segments.codes!;
+    expect(codes.length).toBe(scene.segments.count);
+    expect(new Set(codes)).toEqual(new Set(w.graph.roads.surface));
+    // The segment tables pack each code with the half-width, and give both back.
+    const tables = new RiverTables(scene, R, { coarseMinWidth: 0, coarseCap: 300 });
+    for (let s = 0; s < scene.segments.count; s += 97) {
+      for (const end of [0, 1]) {
+        const got = decodeSegmentWidth(tables.segments[s * 8 + end * 4 + 3]!);
+        expect(got.code).toBe(codes[s]);
+        expect(got.halfWidth).toBeCloseTo(scene.segments.data[s * 8 + 6 + end]! / 2, 3);
+      }
+    }
   });
 
   it('clears trees in towns, buildings only off pavement', () => {

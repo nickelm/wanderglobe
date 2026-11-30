@@ -44,7 +44,7 @@ const ridge = (d: Readonly<Vec3d>) => {
 
 function task(
   xs: number[],
-  cls: LinkTask['cls'] = 'secondary',
+  cls: LinkTask['cls'] = 'local',
   fallback: LinkTask['fallback'] = ['mountainRoad'],
 ): LinkTask {
   const anchors = new Float64Array(xs.length * 3);

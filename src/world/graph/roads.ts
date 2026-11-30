@@ -1,29 +1,30 @@
 /**
  * Roads and bridges.
  *
- * - **Trunk links.** Within each landmass, towns and cities are linked along
+ * - **Hub links.** Within each landmass, towns and cities are linked along
  *   the edges of their relative neighborhood graph (pairs up to MAX_LINK
- *   apart) plus the minimum spanning tree, so every landmass's trunk network
+ *   apart) plus the minimum spanning tree, so every landmass's hub network
  *   is connected and sparse, like a real road map.
  * - **Local links.** Every settlement then links to its Gabriel-graph
  *   neighbors up to LOCAL_LINK apart, so roads pass through
  *   villages and form loops instead of ending at them. A feeder road joins any
- *   village group still off the trunk network.
+ *   village group still off the hub network.
  * - **Routing.** Links are routed most important first (√(pop_a · pop_b) /
  *   distance) by A* over the coarse grid's 8-neighbors. A step costs its
  *   length × the mean movement cost of its cells (movement.ts); entering a
  *   river that needs a bridge adds BRIDGE_PENALTY plus a term in the river's
  *   width; a diagonal step that would slip between two cells of such a river
  *   is not allowed. Steps along an existing road cost REUSE_FACTOR of that,
- *   so later links merge into earlier ones: trunk roads form where traffic
+ *   so later links merge into earlier ones: main roads form where traffic
  *   concentrates.
  * - **Hierarchy**. A gravity model sets each road's class: every
- *   pair of trunk settlements on a landmass exchanges P_a · P_b / d² (d the
+ *   pair of hub settlements on a landmass exchanges P_a · P_b / d² (d the
  *   distance in km, at least TRAFFIC_MIN_DISTANCE), assigned to the shortest path
- *   over the finished network. The busiest edges making up MOTORWAY_SHARE of the
- *   network's length become motorways, the next TRUNK_SHARE trunk roads, the
- *   rest secondary roads. Polylines are cut at junctions, settlements and class
- *   changes.
+ *   over the finished network. The busiest edges making up MAIN_SHARE of the
+ *   network's length become main roads, the rest local roads. Polylines are cut
+ *   at junctions, settlements and class changes.
+ * - **Surfaces.** Main roads are paved, local roads gravel, and local polylines
+ *   no traffic uses (spurs to villages off the hub network) dirt.
  * - **Bridges.** A bridge is where the network crosses a river at least
  *   BRIDGE_MIN_WIDTH wide: a connected group of road cells on the river with
  *   road attached on both banks (RiverGeometry.side).
@@ -31,7 +32,7 @@
  * Deterministic: no random numbers; ties break by cell and settlement index.
  */
 import { MinHeap } from '../../core/heap';
-import { RoadClass } from './graph';
+import { RoadClass, RoadSurface } from './graph';
 import type { BridgeList, RoadNetwork, SettlementList } from './graph';
 import type { GraphContext } from './input';
 import { bridgeFields, describeBridges } from './bridges';
@@ -47,9 +48,8 @@ const BRIDGE_PENALTY = 1.5;
 const BRIDGE_WIDTH_SCALE = 80;
 /** Settlement pairs closer than this count as this far apart in the gravity model (km). */
 export const TRAFFIC_MIN_DISTANCE = 20;
-/** Shares of the network's length (busiest first) that become motorways and trunk roads. */
-export const MOTORWAY_SHARE = 0.07;
-export const TRUNK_SHARE = 0.2;
+/** Share of the network's length (busiest first) that becomes main roads. */
+export const MAIN_SHARE = 0.27;
 
 /** Grid edges of a road network with their traffic, keyed by `edgeKey`. */
 export type RoadEdges = Map<number, number>;
@@ -303,7 +303,8 @@ export function routeSettlementLinks(
 /**
  * Polylines from grid edges: cut at junctions (degree ≠ 2), at `breaks`
  * cells and where the road class changes. `edges` maps each edge to its
- * traffic; `classes` gives each edge's class (secondary where missing).
+ * traffic; `classes` gives each edge's class (local where missing). Each
+ * polyline's surface follows its class and traffic (`roadSurface`).
  * Deterministic in cell order.
  */
 export function roadPolylines(
@@ -328,7 +329,7 @@ export function roadPolylines(
     }
   }
   const key = (a: number, b: number) => (a < b ? a * n + b : b * n + a);
-  const cls = (a: number, b: number) => classes.get(key(a, b)) ?? RoadClass.Secondary;
+  const cls = (a: number, b: number) => classes.get(key(a, b)) ?? RoadClass.Local;
   const isBreak = (c: number) => {
     const l = adj.get(c)!;
     return l.length !== 2 || breaks.has(c) || cls(c, l[0]!) !== cls(c, l[1]!);
@@ -370,6 +371,7 @@ export function roadPolylines(
     cells: new Int32Array(total),
     points: new Float64Array(total * 3),
     roadClass: new Uint8Array(count),
+    surface: new Uint8Array(count),
     traffic: new Float32Array(count),
     route: new Int32Array(count).fill(-1),
   };
@@ -378,6 +380,7 @@ export function roadPolylines(
   lines.forEach((l, k) => {
     net.offsets[k] = o;
     net.roadClass[k] = l.cls;
+    net.surface[k] = roadSurface(l.cls as RoadClass, l.traffic);
     net.traffic[k] = l.traffic;
     for (const c of l.cells) {
       net.cells[o] = c;
@@ -466,7 +469,7 @@ export function findBridges(
     riverWidth: Float32Array.from(out, (x) => x.width),
     road: Int32Array.from(out, (x) => x.road),
     roadClass: Uint8Array.from(out, (x) =>
-      x.road >= 0 ? net.roadClass[x.road]! : RoadClass.Secondary,
+      x.road >= 0 ? net.roadClass[x.road]! : RoadClass.Local,
     ),
     ...bridgeFields(out.length),
   };
@@ -476,9 +479,9 @@ export function findBridges(
   return b;
 }
 
-/** Settlements on the trunk network: towns and cities, or the TRUNK_MIN_COUNT largest per landmass. */
-export const TRUNK_MIN_POPULATION = 20_000;
-const TRUNK_MIN_COUNT = 3;
+/** Settlements on the hub network: towns and cities, or the HUB_MIN_COUNT largest per landmass. */
+export const HUB_MIN_POPULATION = 20_000;
+const HUB_MIN_COUNT = 3;
 
 /**
  * Gravity-model traffic per edge of `edges`: every pair of
@@ -584,9 +587,8 @@ export function gravityTraffic(
 
 /**
  * Road classes from traffic: edges in order of traffic, busiest
- * first (ties by edge key); motorways until MOTORWAY_SHARE of the total length,
- * trunk roads until MOTORWAY_SHARE + TRUNK_SHARE, then secondary roads. Edges
- * with no traffic are always secondary.
+ * first (ties by edge key); main roads until MAIN_SHARE of the total length,
+ * then local roads. Edges with no traffic are always local.
  */
 export function classifyRoads(
   ctx: GraphContext,
@@ -604,20 +606,21 @@ export function classifyRoads(
   let cum = 0;
   for (const x of items) {
     const share = cum / Math.max(total, 1e-12);
-    out.set(
-      x.k,
-      x.t <= 0
-        ? RoadClass.Secondary
-        : share < MOTORWAY_SHARE
-          ? RoadClass.Motorway
-          : share < MOTORWAY_SHARE + TRUNK_SHARE
-            ? RoadClass.Trunk
-            : RoadClass.Secondary,
-    );
+    out.set(x.k, x.t > 0 && share < MAIN_SHARE ? RoadClass.Main : RoadClass.Local);
     cum += x.len;
   }
   return out;
 }
+
+/**
+ * A road's surface from its class and traffic: main roads paved, local roads
+ * gravel, local roads with no traffic (spurs off the hub network) dirt.
+ */
+export function roadSurface(cls: RoadClass, traffic: number): RoadSurface {
+  if (cls === RoadClass.Main) return RoadSurface.Paved;
+  return traffic > 0 ? RoadSurface.Gravel : RoadSurface.Dirt;
+}
+
 /** Longest local link between neighboring settlements (m). */
 export const LOCAL_LINK = 70e3;
 /** A local link is dropped if its route costs more than this × its length (a detour round a mountain or a bay). */
@@ -625,11 +628,11 @@ const LOCAL_DETOUR = 2.5;
 /** Feeder roads give up beyond this route cost (m of flat road). */
 const FEEDER_MAX_COST = 120e3;
 
-function trunkSettlements(s: SettlementList): Set<number> {
+function hubSettlements(s: SettlementList): Set<number> {
   const out = new Set<number>();
   const byNode = new Map<number, number[]>();
   for (let i = 0; i < s.cells.length; i++) {
-    if (s.population[i]! >= TRUNK_MIN_POPULATION) out.add(i);
+    if (s.population[i]! >= HUB_MIN_POPULATION) out.add(i);
     const key = s.node[i]!;
     let l = byNode.get(key);
     if (!l) byNode.set(key, (l = []));
@@ -637,7 +640,7 @@ function trunkSettlements(s: SettlementList): Set<number> {
   }
   for (const l of byNode.values()) {
     l.sort((a, b) => s.population[b]! - s.population[a]! || a - b);
-    for (const i of l.slice(0, TRUNK_MIN_COUNT)) out.add(i);
+    for (const i of l.slice(0, HUB_MIN_COUNT)) out.add(i);
   }
   return out;
 }
@@ -730,12 +733,12 @@ function routeLocalLinks(
 
 /**
  * Feeder roads, the fallback for settlements that local links left off the
- * trunk network: each road component without a trunk settlement, and each
+ * hub network: each road component without a hub settlement, and each
  * settlement on no road, largest first, takes the cheapest route from its
- * largest settlement to the trunk network (or failing that any road) within
+ * largest settlement to the hub network (or failing that any road) within
  * FEEDER_MAX_COST.
  */
-function routeFeeders(builder: RoadBuilder, s: SettlementList, trunk: Set<number>): void {
+function routeFeeders(builder: RoadBuilder, s: SettlementList, hubs: Set<number>): void {
   // Union-find over road cells.
   const parent = new Map<number, number>();
   const find = (x: number): number => {
@@ -760,7 +763,7 @@ function routeFeeders(builder: RoadBuilder, s: SettlementList, trunk: Set<number
   }
   for (const c of s.cells) if (!parent.has(c)) parent.set(c, c);
   const mainRoots = new Set<number>();
-  for (const i of trunk) mainRoots.add(find(s.cells[i]!));
+  for (const i of hubs) mainRoots.add(find(s.cells[i]!));
   const order = [...s.cells.keys()].sort((a, b) => s.population[b]! - s.population[a]! || a - b);
   for (const i of order) {
     const c = s.cells[i]!;
@@ -772,7 +775,7 @@ function routeFeeders(builder: RoadBuilder, s: SettlementList, trunk: Set<number
       (x) => parent.has(x) && mainRoots.has(find(x)),
       FEEDER_MAX_COST,
     );
-    // No trunk in reach (an island of villages): join any other road.
+    // No hub network in reach (an island of villages): join any other road.
     path ??= builder.route(c, -1, (x) => builder.hasRoadAt(x) && find(x) !== own, FEEDER_MAX_COST);
     if (!path) continue;
     builder.addPath(path, s.population[i]! / 1000);
@@ -795,17 +798,17 @@ export function buildRoads(
   cost: Float32Array,
 ): RoadResult {
   const builder = new RoadBuilder(ctx, cost);
-  // Trunk roads between towns, then local roads between neighboring
+  // Hub roads between towns, then local roads between neighboring
   // settlements, then feeders for anything still off the network.
-  const trunk = trunkSettlements(settlements);
+  const hubs = hubSettlements(settlements);
   routeSettlementLinks(
     builder,
     settlements,
-    settlementLinks(ctx, settlements, (i) => trunk.has(i)),
+    settlementLinks(ctx, settlements, (i) => hubs.has(i)),
   );
   routeLocalLinks(builder, settlements, localLinks(ctx, settlements));
-  routeFeeders(builder, settlements, trunk);
-  const traffic = gravityTraffic(ctx, builder.edges, cost, settlements, [...trunk]);
+  routeFeeders(builder, settlements, hubs);
+  const traffic = gravityTraffic(ctx, builder.edges, cost, settlements, [...hubs]);
   const network = roadPolylines(
     ctx,
     traffic,

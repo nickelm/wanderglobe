@@ -6,7 +6,7 @@
  *   archipelagos) → ocean grid, shipping routes, straits and node distances →
  *   settlements → movement cost, roads (with their gravity-model hierarchy) and
  *   bridges → urban extents → named features (geography/) → routes
- *   (numbers, pass and coast roads) → names (names/) → the chosen wonders
+ *   (pass and coast roads) → names (names/) → the chosen wonders
  *
  * Deterministic: settlements draw from rng(seed, "settlements"), urban extents
  * from rng(seed, "urban"), names from rng(seed, "names"); every other

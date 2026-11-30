@@ -629,8 +629,17 @@ export class TerrainRenderer {
       });
       // Habitability peaks near 0.6 and is under 0.1 on half the land: 0.4 and up count as fully settled.
       const hab = clamp(this.habitability.sample(radial).div(0.4), 0, 1).toVar();
-      // Road color from docs/visual-style.md (#7A7062, linear).
-      const asphalt = vec3(0.195, 0.162, 0.122);
+      // Road surfaces from docs/visual-style.md (linear): worn stone setts #9A8F7A on
+      // main roads, gravel #A89A7E on local roads, dirt #8A7458 on unused spurs.
+      const setts = vec3(0.323, 0.275, 0.195);
+      const gravel = vec3(0.392, 0.323, 0.209);
+      const dirt = vec3(0.254, 0.175, 0.098);
+      const surfaceCode = paved.w;
+      const roadSurface = mix(
+        mix(setts, gravel, step(0.5, surfaceCode)),
+        dirt,
+        step(1.5, surfaceCode),
+      );
       const concrete = vec3(0.4, 0.39, 0.36);
       const concreteShare = clamp(paved.y.div(max(paved.x, 1e-4)), 0, 1);
       // Paint on the concrete: white, and yellow where negative (no record paints today).
@@ -643,7 +652,7 @@ export class TerrainRenderer {
       );
       // Rain darkens the pavement as it does the ground.
       const roadAlbedo = this.land.wet(
-        mix(asphalt, painted, concreteShare) as unknown as typeof normal,
+        mix(roadSurface, painted, concreteShare) as unknown as typeof normal,
       );
       const roadRadiance = L.shadeDiffuse(roadAlbedo, normal, positionWorld, at);
       // The dark, wet bank (Part I), then falls and the white water of fast reaches.

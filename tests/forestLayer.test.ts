@@ -248,7 +248,7 @@ describe('tree placement', () => {
       clearing: 11.5,
       road,
       along: 0,
-      roadClass: 2,
+      roadClass: 1,
     }));
     const ctx = { ...climateOf(10), roads: (key: string) => (key === k ? roads : []) };
     const lined = placeTrees(t, data(k7, 0), opts, 1, ctx);

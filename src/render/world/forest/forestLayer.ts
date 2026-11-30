@@ -137,7 +137,7 @@ export const HEDGE_HALF_WIDTH = 1.6;
 export const HEDGE_TREES = 0.1;
 /** Tree rows along roads: spacing (m) and the share of roads with rows, by class. */
 export const ROW_SPACING = 11;
-export const ROW_SHARE = [0.08, 0.2, 0.3];
+export const ROW_SHARE = [0.2, 0.3];
 /**
  * Woods along rivers: spacing along the bank (m), the rows out from the
  * bank and their chance of a tree, and how far beyond the water the first row stands (m).

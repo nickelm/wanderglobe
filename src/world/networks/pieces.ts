@@ -19,9 +19,8 @@ import type { RouteClass } from './router';
 
 /** Formation half-width per class (m): carriageway and shoulders. */
 export const FORMATION_HALF_WIDTH = {
-  motorway: 15,
-  trunk: 7,
-  secondary: 4.5,
+  main: 7,
+  local: 4.5,
   mountainRoad: 3.5,
   track: 2.5,
 };

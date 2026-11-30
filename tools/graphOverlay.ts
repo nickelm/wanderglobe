@@ -1,6 +1,7 @@
 /** Draws the world graph onto an offline map. */
 import type { RoadNetwork, WorldGraph } from '../src/world/graph/graph';
 import {
+  RoadClass,
   polylinePoint,
   settlementKind,
   settlementPoint,
@@ -14,18 +15,18 @@ const ARCHIPELAGO: Rgb = [0.6, 1, 0.6];
 const STRAIT: Rgb = [1, 0.3, 1];
 const PORT: Rgb = [0.2, 0.6, 1];
 
+/** Per RoadClass: main road, local road. */
 const ROAD: readonly Rgb[] = [
   [1, 0.8, 0.35],
-  [0.92, 0.92, 0.92],
-  [0.62, 0.62, 0.62],
+  [0.75, 0.75, 0.75],
 ];
-const ROAD_PX = [2, 1.3, 0.8];
+const ROAD_PX = [1.6, 0.8];
 const TOWN: Rgb = [1, 1, 1];
 const BRIDGE: Rgb = [0.1, 0.1, 0.1];
 
-/** Roads, secondary first so motorways draw on top. */
+/** Roads, local roads first so main roads draw on top. */
 export function drawRoads(c: MapCanvas, roads: RoadNetwork, color?: Rgb): void {
-  for (const cls of [2, 1, 0]) {
+  for (const cls of [RoadClass.Local, RoadClass.Main]) {
     for (let k = 0; k < roads.count; k++) {
       if (roads.roadClass[k] !== cls) continue;
       const pts = roads.points.subarray(roads.offsets[k]! * 3, roads.offsets[k + 1]! * 3);

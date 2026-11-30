@@ -91,7 +91,7 @@ describe('records', () => {
       design: Float32Array.from(st.map((_, i) => 100 + i)),
       ground: Float32Array.from(st.map((s) => (s === STRUCTURE.Corridor ? 100 : 80))),
       structure: Uint8Array.from(st),
-      cls: new Uint8Array(st.length).fill(CLASS_KEYS.indexOf('secondary')),
+      cls: new Uint8Array(st.length).fill(CLASS_KEYS.indexOf('local')),
       fellBack: 0,
       forced: 0,
       unrouted: 0,

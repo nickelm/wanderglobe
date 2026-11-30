@@ -377,7 +377,7 @@ function planTown(ctx: Context): void {
     {
       arterials: input.arterials.map((a) => ({
         points: a.points,
-        weight: [1.3, 1.1, 0.9][a.roadClass] ?? 0.9,
+        weight: [1.1, 0.9][a.roadClass] ?? 0.9,
       })),
       boundaries,
     },

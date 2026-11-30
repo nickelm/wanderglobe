@@ -3,8 +3,9 @@
  *
  * - **Roads** use the river machinery: exact distance to segment lists per
  *   tile (RiverTables). A segment with a negative width is concrete (paved
- *   yards); others are asphalt. Roads narrower than `minPixels`
- *   are drawn that wide at `legibility` strength.
+ *   yards); others are roads, each with its surface (RoadSurface: setts, gravel or
+ *   dirt) packed into its width as the tables' segment code. Roads narrower than
+ *   `minPixels` are drawn that wide at `legibility` strength.
  * - **Lights** are disks of warm light per settlement, with a
  *   smooth falloff, in tiered lists (LightTables). A rural glow from the
  *   graph's habitability map, broken into village-sized speckles, fills the
@@ -60,6 +61,7 @@ import {
 import { tileForDirection, tileKey, tileKeyString } from '../../../core/tiles';
 import type { TileKey } from '../../../core/tiles';
 import { Vec3d } from '../../../core/vec3d';
+import { SEGMENT_CODE_STRIDE } from '../../common/water/riverTables';
 import type { RiverRange, RiverTables } from '../../common/water/riverTables';
 import { URBAN_VERTICES } from '../../../world/graph/graph';
 import { localFrame } from './infraScene';
@@ -98,10 +100,11 @@ export class RoadShading {
   }
 
   /**
-   * (coverage, concrete, shoulder, 0) at a planet-centered position: coverage 0..1 by
-   * any paved segment, how much of that is concrete, and the dark shoulder outside
+   * (coverage, concrete, shoulder, surface) at a planet-centered position: coverage 0..1
+   * by any segment, how much of that is concrete, the dark shoulder outside
    * wide concrete (paved yards): a band SHOULDER_WIDTH m wide, at least
-   * SHOULDER_PIXELS wide on screen, so a yard reads from the air.
+   * SHOULDER_PIXELS wide on screen, so a yard reads from the air; and the RoadSurface
+   * code of the segment that covers most (the better road where two cover alike).
    */
   coverage(planetPosition: V3, start: F, count: F, footprint: F, gate?: Node<'bool'>): V4 {
     return Fn(() => {
@@ -110,6 +113,8 @@ export class RoadShading {
       const cover = float(0).toVar();
       const concrete = float(0).toVar();
       const shoulder = float(0).toVar();
+      const surface = float(0).toVar();
+      const best = float(-1).toVar();
       const band = max(float(SHOULDER_WIDTH), fp.mul(SHOULDER_PIXELS));
       const first = int(start);
       // No segments where the gate fails (e.g. at sea), or with roads hidden.
@@ -122,13 +127,16 @@ export class RoadShading {
         const ab = b.xyz.sub(a.xyz);
         const t = clamp(dot(p.sub(a.xyz), ab).div(max(dot(ab, ab), 1e-20)), 0, 1);
         const d = length(p.sub(a.xyz.add(ab.mul(t)))).mul(this.radius);
-        const signed = mix(a.w, b.w, t);
-        const halfWidth = abs(signed);
+        const { signed, halfWidth, code } = decodeWidth(a.w, b.w, t);
         const drawn = max(halfWidth, fp.mul(this.style.minPixels).mul(0.5));
         const strength = mix(min(halfWidth.div(drawn), 1), float(1), this.style.legibility);
         const c = clamp(float(0.5).sub(d.sub(drawn).div(fp)), 0, 1).mul(strength);
         cover.assign(max(cover, c));
         concrete.assign(max(concrete, select(signed.lessThan(0), c, float(0))));
+        // The surface of the most covering segment; a lower code (a better road) wins a tie.
+        const score = c.sub(code.mul(1e-3));
+        surface.assign(select(score.greaterThan(best), code, surface));
+        best.assign(max(best, score));
         // Outside the drawn edge, over a band, on concrete at least SHOULDER_MIN_HALF wide.
         const outside = d.sub(drawn);
         const s = clamp(float(0.5).add(outside.div(fp)), 0, 1)
@@ -136,8 +144,12 @@ export class RoadShading {
           .mul(select(signed.lessThan(-SHOULDER_MIN_HALF), float(1), float(0)));
         shoulder.assign(max(shoulder, s));
       });
-      return vec4(cover, concrete, shoulder.mul(float(1).sub(cover)), float(0)).mul(
-        this.style.enabled,
+      const on = this.style.enabled;
+      return vec4(
+        cover.mul(on),
+        concrete.mul(on),
+        shoulder.mul(float(1).sub(cover)).mul(on),
+        surface,
       );
     })() as V4;
   }
@@ -161,12 +173,24 @@ export class RoadShading {
         const ab = b.xyz.sub(a.xyz);
         const t = clamp(dot(p.sub(a.xyz), ab).div(max(dot(ab, ab), 1e-20)), 0, 1);
         const d = length(p.sub(a.xyz.add(ab.mul(t)))).mul(this.radius);
-        const halfWidth = abs(mix(a.w, b.w, t));
+        const { halfWidth } = decodeWidth(a.w, b.w, t);
         clear.assign(max(clear, select(d.lessThan(halfWidth.add(margin)), float(1), float(0))));
       });
       return clear;
     })() as F;
   }
+}
+
+/**
+ * A road segment's packed widths (RiverTables, `SEGMENT_CODE_STRIDE`) at t along it: the
+ * signed half-width (negative on concrete), its magnitude and the segment's code.
+ */
+function decodeWidth(wa: F, wb: F, t: F): { signed: F; halfWidth: F; code: F } {
+  const code = floor(abs(wa).div(SEGMENT_CODE_STRIDE));
+  const packed = mix(wa, wb, t);
+  const halfWidth = abs(packed).sub(code.mul(SEGMENT_CODE_STRIDE));
+  const signed = select(packed.lessThan(0), halfWidth.negate(), halfWidth);
+  return { signed, halfWidth, code };
 }
 
 /**
@@ -622,7 +646,8 @@ const linear = (h: number) => {
 
 /**
  * The urban ground's palette, warm and muted beside the
- * settlement palette of docs/visual-style.md: asphalt as the roads, pale sidewalks and
+ * settlement palette of docs/visual-style.md: asphalt streets (the interim street grid, to be
+ * recast in WP-2.4; the roads between towns are setts, gravel and dirt), pale sidewalks and
  * squares, grass for parks and lawns, packed earth for yards, concrete and gravel for industry.
  */
 export const URBAN_HEX = {

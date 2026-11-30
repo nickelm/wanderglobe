@@ -88,16 +88,16 @@ describe('design profile and earthworks', () => {
     }
   });
 
-  it('puts a motorway on a viaduct over the valley and in a tunnel under the ridge', () => {
+  it('puts a main road on a viaduct over the valley and in a tunnel under the ridge', () => {
     const z = designProfile(ground, s, 0.02, { startZ: 100, endZ: 100 });
-    const st = earthworks(z, ground, EARTHWORK_LIMITS.motorway);
+    const st = earthworks(z, ground, EARTHWORK_LIMITS.main);
     expect(st[Math.round(4000 / step)]).toBe(STRUCTURE.Viaduct);
     expect(st[Math.round(7000 / step)]).toBe(STRUCTURE.Tunnel);
     expect(st[Math.round(1500 / step)]).toBe(STRUCTURE.Corridor);
-    // A secondary road takes no structures: it follows the ground more closely instead.
+    // A local road takes no structures: it follows the ground more closely instead.
     const zr = designProfile(ground, s, 0.1, { startZ: 100, endZ: 100 });
     expect(
-      earthworks(zr, ground, EARTHWORK_LIMITS.secondary).every((x) => x === STRUCTURE.Corridor),
+      earthworks(zr, ground, EARTHWORK_LIMITS.local).every((x) => x === STRUCTURE.Corridor),
     ).toBe(true);
     const worst = (zz: number[]) => Math.max(...zz.map((v, i) => Math.abs(v - ground[i]!)));
     expect(worst(zr)).toBeLessThan(worst(z));
@@ -116,11 +116,11 @@ describe('a piece on the sphere', () => {
   const a = frame.toSphere(-4000, -600);
   const b = frame.toSphere(4000, 700);
 
-  it('routes, profiles and edits a trunk road whose formation the edited ground follows', () => {
+  it('routes, profiles and edits a main road whose formation the edited ground follows', () => {
     const piece = alignPiece(a, b, height, R, {
-      cls: ROUTE_CLASSES.trunk,
-      limits: EARTHWORK_LIMITS.trunk,
-      halfWidth: FORMATION_HALF_WIDTH.trunk,
+      cls: ROUTE_CLASSES.main,
+      limits: EARTHWORK_LIMITS.main,
+      halfWidth: FORMATION_HALF_WIDTH.main,
       spacing: 50,
       band: 1500,
     })!;
@@ -130,7 +130,7 @@ describe('a piece on the sphere', () => {
     for (let i = 1; i < piece.design.length; i++)
       expect(
         Math.abs(piece.design[i]! - piece.design[i - 1]!) / (piece.s[i]! - piece.s[i - 1]!),
-      ).toBeLessThanOrEqual(ROUTE_CLASSES.trunk.maxGrade + 1e-9);
+      ).toBeLessThanOrEqual(ROUTE_CLASSES.main.maxGrade + 1e-9);
     expect(piece.corridors.length).toBeGreaterThan(0);
     // The edited ground on the formation is the design elevation.
     const edits = new TerrainEdits({ radius: R, corridors: piece.corridors });

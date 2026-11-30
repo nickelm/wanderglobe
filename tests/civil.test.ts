@@ -9,6 +9,7 @@ import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { buildWorldGraphWithContext } from '../src/world/graph/builder';
 import {
   RoadClass,
+  RoadSurface,
   RouteKind,
   settlementPoint,
   surfaceDistance,
@@ -16,7 +17,7 @@ import {
   urbanPolygon,
 } from '../src/world/graph/graph';
 import type { RoadNetwork } from '../src/world/graph/graph';
-import { MOTORWAY_SHARE, TRUNK_SHARE } from '../src/world/graph/roads';
+import { MAIN_SHARE, roadSurface } from '../src/world/graph/roads';
 import { routeLabel } from '../src/world/graph/routes';
 import { builtUpRadius } from '../src/world/graph/urban';
 import { boxWorld, RADIUS } from './helpers/syntheticWorld';
@@ -51,30 +52,44 @@ describe('road hierarchy, routes and urban extents', () => {
   const { graph: g } = build;
   const r = g.roads;
 
-  it('classes roads by gravity-model traffic: motorways carry the most', () => {
-    const len = [0, 0, 0];
-    const lo = [Infinity, Infinity, Infinity];
-    const hi = [0, 0, 0];
+  it('classes roads by gravity-model traffic: main roads carry the most', () => {
+    const len = [0, 0];
+    const lo = [Infinity, Infinity];
+    const hi = [0, 0];
     for (let k = 0; k < r.count; k++) {
       const c = r.roadClass[k]!;
+      expect(c === RoadClass.Main || c === RoadClass.Local).toBe(true);
       len[c] += polylineLength(r, k, g.radius);
       lo[c] = Math.min(lo[c]!, r.traffic[k]!);
       hi[c] = Math.max(hi[c]!, r.traffic[k]!);
     }
-    const total = len[0]! + len[1]! + len[2]!;
-    expect(len[RoadClass.Motorway]! / total).toBeGreaterThan(0.02);
-    expect(len[RoadClass.Motorway]! / total).toBeLessThan(MOTORWAY_SHARE + 0.05);
-    expect((len[0]! + len[1]!) / total).toBeLessThan(MOTORWAY_SHARE + TRUNK_SHARE + 0.07);
-    expect(lo[RoadClass.Motorway]!).toBeGreaterThanOrEqual(hi[RoadClass.Trunk]! * 0.999);
-    expect(lo[RoadClass.Trunk]!).toBeGreaterThanOrEqual(hi[RoadClass.Secondary]! * 0.999);
+    const total = len[0]! + len[1]!;
+    expect(len[RoadClass.Main]! / total).toBeGreaterThan(0.1);
+    expect(len[RoadClass.Main]! / total).toBeLessThan(MAIN_SHARE + 0.07);
+    expect(len[RoadClass.Local]! / total).toBeGreaterThan(0.5);
+    expect(lo[RoadClass.Main]!).toBeGreaterThan(0);
+    expect(lo[RoadClass.Main]!).toBeGreaterThanOrEqual(hi[RoadClass.Local]! * 0.999);
   });
 
-  it('chains routes end to end in one class, with unique numbers', () => {
+  it('paves main roads, gravels local roads and leaves unused spurs dirt', () => {
+    const count = [0, 0, 0];
+    for (let k = 0; k < r.count; k++) {
+      const s = r.surface[k]!;
+      count[s]!++;
+      if (r.roadClass[k] === RoadClass.Main) expect(s).toBe(RoadSurface.Paved);
+      else expect(s).toBe(r.traffic[k]! > 0 ? RoadSurface.Gravel : RoadSurface.Dirt);
+    }
+    expect(count[RoadSurface.Paved]).toBeGreaterThan(0);
+    expect(count[RoadSurface.Gravel]).toBeGreaterThan(0);
+    expect(r.surface.length).toBe(r.count);
+    expect(roadSurface(RoadClass.Main, 0)).toBe(RoadSurface.Paved);
+    expect(roadSurface(RoadClass.Local, 5)).toBe(RoadSurface.Gravel);
+    expect(roadSurface(RoadClass.Local, 0)).toBe(RoadSurface.Dirt);
+  });
+
+  it('chains routes end to end in one class, each a named pass or coast road', () => {
     const rt = g.routes;
-    expect(rt.count).toBeGreaterThan(0);
-    const numbers = rt.numbers.filter(Boolean);
-    expect(new Set(numbers).size).toBe(numbers.length);
-    expect(numbers.some((x) => x.startsWith('M'))).toBe(true);
+    expect(rt).not.toHaveProperty('numbers');
     const ends = (k: number) => [r.cells[r.offsets[k]!]!, r.cells[r.offsets[k + 1]! - 1]!];
     for (let i = 0; i < rt.count; i++) {
       const roads = Array.from(rt.roads.subarray(rt.offsets[i]!, rt.offsets[i + 1]!));
@@ -87,11 +102,11 @@ describe('road hierarchy, routes and urban extents', () => {
         const b = ends(roads[j]!);
         expect(a.some((c) => b.includes(c))).toBe(true);
       }
-      if (rt.numbers[i]) {
-        expect(rt.numbers[i]![0]).toBe(rt.roadClass[i] === RoadClass.Motorway ? 'M' : 'R');
-      }
-      if (rt.kind[i] !== RouteKind.Numbered) expect(rt.names[i]).toMatch(/(Pass|Coast) Road$/);
-      expect(routeLabel(rt, i).length).toBeGreaterThan(1);
+      expect([RouteKind.Pass, RouteKind.Coast]).toContain(rt.kind[i]);
+      expect(rt.names[i]).toMatch(
+        rt.kind[i] === RouteKind.Pass ? /^the .+ Pass Road$/ : /^the .+ Coast Road$/,
+      );
+      expect(routeLabel(rt, i)).toBe(rt.names[i]);
     }
   });
 
@@ -113,11 +128,34 @@ describe('road hierarchy, routes and urban extents', () => {
 });
 
 describe('civil networks on a generated world', () => {
-  it('numbers motorways and names pass or coast roads (seed 1983)', () => {
+  it('has both road classes, no route numbers, and names every route (seed 1983)', () => {
     const w = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed: 1983 }, { grid: new CubeGrid(128) });
-    const rt = w.graph.routes;
-    expect(rt.numbers.some((x) => x.startsWith('M'))).toBe(true);
-    expect(rt.numbers.some((x) => x.startsWith('R'))).toBe(true);
-    expect(rt.names.some(Boolean)).toBe(true);
+    const { roads, routes: rt } = w.graph;
+    const classes = new Set(roads.roadClass);
+    expect([...classes].sort()).toEqual([RoadClass.Main, RoadClass.Local]);
+    // Main roads carry more traffic than local roads, on average per polyline.
+    let mainTraffic = 0;
+    let localTraffic = 0;
+    let main = 0;
+    let local = 0;
+    for (let k = 0; k < roads.count; k++) {
+      if (roads.roadClass[k] === RoadClass.Main) {
+        mainTraffic += roads.traffic[k]!;
+        main++;
+      } else {
+        localTraffic += roads.traffic[k]!;
+        local++;
+      }
+    }
+    expect(mainTraffic / main).toBeGreaterThan(localTraffic / local);
+    expect(new Set(roads.surface)).toEqual(
+      new Set([RoadSurface.Paved, RoadSurface.Gravel, RoadSurface.Dirt]),
+    );
+    expect(rt.count).toBeGreaterThan(0);
+    expect(rt).not.toHaveProperty('numbers');
+    for (let i = 0; i < rt.count; i++) {
+      expect(rt.names[i]).toMatch(/^the .+ (Pass|Coast) Road$/);
+      expect(routeLabel(rt, i)).not.toMatch(/\d/);
+    }
   });
 });

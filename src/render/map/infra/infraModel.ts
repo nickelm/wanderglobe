@@ -3,9 +3,9 @@
  * city glyphs (visual-style, Settlements and Infrastructure): roads and bridges, as lines and marks for the overlay layer
  * (overlays/mapOverlayLayer.ts). Pure TypeScript: tests run it without a GPU.
  *
- * - **Roads.** Screen-space ribbons with a darker casing, colored and sized by class:
- *   motorways from the Continent band down (thin there), trunk and secondary roads in the
- *   Region band. Roads run through coarse-cell centers, so their polylines are
+ * - **Roads.** Screen-space ribbons with a darker casing, colored and sized by class
+ *   (main roads wider and a warm brown, local roads thinner and paler), in the Region
+ *   band. Roads run through coarse-cell centers, so their polylines are
  *   smoothed (two rounds of Chaikin corner cutting, ends kept) before they are
  *   densified for draping.
  * - **Bridges.** Two bars along the road either side of it, Region band, in the
@@ -28,25 +28,24 @@ export type InfraLayer = 'roads' | 'sites';
 export const INFRA_LAYERS: readonly InfraLayer[] = ['roads', 'sites'];
 export type InfraOverlays = MapOverlays<InfraLayer>;
 
-/** Part II's road colors and casings (sRGB), widest class first. */
+/** Part II's road colors and casings (sRGB), by RoadClass: main road, local road. */
 export const ROAD_COLORS: readonly { ink: number; casing: number }[] = [
-  { ink: 0xc0563a, casing: 0x6a2e20 },
-  { ink: 0xd99a4e, casing: 0x7a5428 },
-  { ink: 0xf2e6c8, casing: 0x8a7b62 },
+  { ink: 0xb27a48, casing: 0x5a3e2b },
+  { ink: 0xeadbb8, casing: 0x8a7b62 },
 ];
-/** Ink width and casing (CSS px) per class in the Region band; motorways at the Continent band. */
+/** Ink width and casing (CSS px) per RoadClass in the Region band. */
 export const ROAD_WIDTHS: readonly { width: number; casing: number }[] = [
-  { width: 3, casing: 0.8 },
-  { width: 2.3, casing: 0.7 },
+  { width: 2.6, casing: 0.75 },
   { width: 1.4, casing: 0.55 },
 ];
-export const CONTINENT_MOTORWAY = { width: 1.5, casing: 0.5 } as const;
 /** Bridge marks and symbols (CSS px). */
 export const BRIDGE_SIZE = 13;
 export const BRIDGE_COLOR = 0x2a2a2a;
 
 const REGION: readonly ZoomBand[] = ['region'];
 const CONTINENT: readonly ZoomBand[] = ['continent'];
+/** Main roads at the Continent band: a thin line, so the way between towns shows from afar. */
+export const CONTINENT_MAIN_ROAD = { width: 1.3, casing: 0.4 };
 
 type V = Point;
 const add = (a: V, b: V, s = 1): V => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s];
@@ -76,7 +75,7 @@ export function smoothPolyline(points: Float64Array, rounds = 2): Float64Array {
 }
 
 function roadStyle(cls: number, w: { width: number; casing: number }): LineStyle {
-  const c = ROAD_COLORS[cls] ?? ROAD_COLORS[RoadClass.Secondary]!;
+  const c = ROAD_COLORS[cls] ?? ROAD_COLORS[RoadClass.Local]!;
   return {
     color: c.ink,
     width: w.width,
@@ -144,9 +143,9 @@ export function buildInfraOverlays(graph: WorldGraph): InfraOverlays {
     return list;
   };
 
-  // Roads, secondary first so wider classes draw over them.
+  // Roads, local roads first so main roads draw over them.
   const nets: RoadNetwork[] = [graph.roads];
-  for (const cls of [RoadClass.Secondary, RoadClass.Trunk, RoadClass.Motorway]) {
+  for (const cls of [RoadClass.Local, RoadClass.Main]) {
     for (const net of nets) {
       const pts = smoothed(net);
       for (let k = 0; k < net.count; k++) {
@@ -157,11 +156,11 @@ export function buildInfraOverlays(graph: WorldGraph): InfraOverlays {
           style: roadStyle(cls, ROAD_WIDTHS[cls]!),
           bands: REGION,
         });
-        if (cls === RoadClass.Motorway) {
+        if (cls === RoadClass.Main) {
           lines.push({
             layer: 'roads',
             points: pts[k]!,
-            style: roadStyle(cls, CONTINENT_MOTORWAY),
+            style: roadStyle(cls, CONTINENT_MAIN_ROAD),
             bands: CONTINENT,
           });
         }

@@ -6,8 +6,7 @@
  * Anchors are the polyline's ends (settlements and junctions, shared by every
  * link meeting there) and the first coarse-cell center after each
  * `pieceLength` m of the polyline, so pieces are 12–20 km long. Classes map
- * from the network: roads keep their class and fall back to the mountain road
- * (a motorway to a trunk road first).
+ * from the network: roads keep their class and fall back to the mountain road.
  *
  * Tasks are ordered along a space-filling curve, so consecutive tasks share
  * tiles (the stage's tile cache); results are stored in task order.
@@ -21,9 +20,8 @@ import { NETWORK } from './link';
 
 /** Classes a road falls back to where its own finds no route: a pass road keeps its rank but climbs in hairpins. */
 const ROAD_FALLBACK: Partial<Record<ClassKey, readonly ClassKey[]>> = {
-  motorway: ['trunk', 'mountainRoad'],
-  trunk: ['mountainRoad'],
-  secondary: ['mountainRoad'],
+  main: ['mountainRoad'],
+  local: ['mountainRoad'],
 };
 
 export const TASK_TUNING = {
@@ -93,8 +91,7 @@ export function linkTasks(graph: WorldGraph, radius: number): LinkTask[] {
       });
     }
   };
-  const roadCls = (c: number): ClassKey =>
-    c === RoadClass.Motorway ? 'motorway' : c === RoadClass.Trunk ? 'trunk' : 'secondary';
+  const roadCls = (c: number): ClassKey => (c === RoadClass.Main ? 'main' : 'local');
   add(
     graph.roads,
     NETWORK.Road,

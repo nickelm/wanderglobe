@@ -6,7 +6,10 @@
  *
  * - `segments`: every smoothed river segment of the world (RiverIndex), as
  *   two vec4 per segment: (a.xyz, half-width at a), (b.xyz, half-width at b).
- *   Points are unit directions.
+ *   Points are unit directions. Where the source carries per-segment `codes`
+ *   (a road's surface), each w is ±(half-width + code × SEGMENT_CODE_STRIDE),
+ *   the sign still the caller's mark (`decodeSegmentWidth`); with no codes, w is the
+ *   half-width as before.
  * - Fine lists, per tile at each of FINE_LEVELS (6, 7 and 8: about 12, 6 and 3 km):
  *   every segment that can reach into the tile (half-width plus FINE_MARGIN).
  *   A mesh uses the list of its own level, or its level-8 ancestor's at level 9,
@@ -56,6 +59,18 @@ export const COARSE_CAP = 160;
 export const COARSE_MERGE = 8;
 /** Extra reach in coarse lists (m): pixels are large where coarse tiles are drawn. */
 const COARSE_MARGIN = 2000;
+/**
+ * A segment's code rides in its w in steps of this (m): half-widths stay below it, and
+ * float32 keeps the half-width to under a millimeter for codes up to 3.
+ */
+export const SEGMENT_CODE_STRIDE = 1024;
+
+/** A w as packed in `RiverTables.segments`, split into (signed half-width, code). */
+export function decodeSegmentWidth(w: number): { halfWidth: number; code: number } {
+  const m = Math.abs(w);
+  const code = Math.floor(m / SEGMENT_CODE_STRIDE);
+  return { halfWidth: Math.sign(w) * (m - code * SEGMENT_CODE_STRIDE), code };
+}
 
 /**
  * Options for other vector features drawn the same way (roads).
@@ -117,10 +132,13 @@ export class RiverTables {
     const n = index.segments.count;
     const fineSrc = index.segments.data;
     const F = index.segments.fields ?? 8;
+    const codes = index.segments.codes;
+    const code = (s: number) => codes?.[s] ?? 0;
 
     // Coarse chords: runs of up to COARSE_MERGE consecutive, connected segments.
     const chords: number[] = [];
     const chordGradient: number[] = [];
+    const chordCodes: number[] = [];
     const segGradient = (k: number) => {
       if (F < 12) return 0;
       const o = k * F;
@@ -145,6 +163,7 @@ export class RiverTables {
           fineSrc[o + 5]! - fineSrc[q + 2]!,
         );
         if (gap > 1e-9 || (Math.sign(fineSrc[(e + 1) * F + 6]!) || 1) !== sign) break;
+        if (code(e + 1) !== code(s)) break;
         e++;
         width = Math.max(width, fineSrc[e * F + 6]!, fineSrc[e * F + 7]!);
       }
@@ -161,6 +180,7 @@ export class RiverTables {
       let g = 0;
       for (let k = s; k <= e; k++) g = Math.max(g, segGradient(k));
       chordGradient.push(g);
+      chordCodes.push(code(s));
       s = e + 1;
     }
     const chordCount = chords.length / 8;
@@ -177,12 +197,16 @@ export class RiverTables {
       for (let k = 0; k < n; k++) gradient[k] = segGradient(k);
       for (let c = 0; c < chordCount; c++) gradient[n + c] = chordGradient[c]!;
     }
+    // Half-widths, with the segment's code packed above SEGMENT_CODE_STRIDE.
+    const packed = (w: number, c: number) =>
+      c ? Math.sign(w) * (Math.abs(w) / 2 + c * SEGMENT_CODE_STRIDE) : w / 2;
     for (let s = 0; s < total; s++) {
       const o = s * 8;
       const k = 1 + gradient[s]!;
-      this.segments.set([src[o]! * k, src[o + 1]! * k, src[o + 2]! * k, src[o + 6]! / 2], o);
+      const c = s < n ? code(s) : chordCodes[s - n]!;
+      this.segments.set([src[o]! * k, src[o + 1]! * k, src[o + 2]! * k, packed(src[o + 6]!, c)], o);
       this.segments.set(
-        [src[o + 3]! * k, src[o + 4]! * k, src[o + 5]! * k, src[o + 7]! / 2],
+        [src[o + 3]! * k, src[o + 4]! * k, src[o + 5]! * k, packed(src[o + 7]!, c)],
         o + 4,
       );
     }

@@ -123,13 +123,22 @@ export function settlementKind(population: number): SettlementKind {
 
 /**
  * Road classes, widest first: set by the gravity-model traffic each
- * road carries (roads.ts `classifyRoads`).
+ * road carries (roads.ts `classifyRoads`). In-world, a main road is a king's
+ * road and a local road a road or a track (D-043, D-066).
  */
-export const RoadClass = { Motorway: 0, Trunk: 1, Secondary: 2 } as const;
+export const RoadClass = { Main: 0, Local: 1 } as const;
 export type RoadClass = (typeof RoadClass)[keyof typeof RoadClass];
-export const ROAD_CLASS_NAMES: readonly string[] = ['motorway', 'trunk', 'secondary'];
-/** Paved width per road class (m). */
-export const ROAD_WIDTH: readonly number[] = [24, 12, 7];
+export const ROAD_CLASS_NAMES: readonly string[] = ['main road', 'local road'];
+/** Width of the road's surface per road class (m). */
+export const ROAD_WIDTH: readonly number[] = [8, 5];
+
+/**
+ * Road surfaces (`RoadNetwork.surface`), set with the class: main roads are
+ * paved in stone setts, local roads gravel, and local spurs no traffic uses dirt.
+ */
+export const RoadSurface = { Paved: 0, Gravel: 1, Dirt: 2 } as const;
+export type RoadSurface = (typeof RoadSurface)[keyof typeof RoadSurface];
+export const ROAD_SURFACE_NAMES: readonly string[] = ['paved', 'gravel', 'dirt'];
 
 /**
  * A road network as polylines through coarse-cell centers. Polylines meet at
@@ -145,24 +154,26 @@ export interface RoadNetwork {
   points: Float64Array;
   /** RoadClass per polyline. */
   roadClass: Uint8Array;
+  /** RoadSurface per polyline. */
+  surface: Uint8Array;
   /**
    * Gravity-model traffic over each polyline: the summed flows
    * P_a · P_b / d² (people², d in km, at least TRAFFIC_MIN_DISTANCE) between pairs of
-   * trunk settlements whose shortest road path uses it. 0 on spurs.
+   * hub settlements (roads.ts) whose shortest road path uses it. 0 on spurs.
    */
   traffic: Float32Array;
   /** Route (index into `WorldGraph.routes`) each polyline belongs to, or −1. */
   route: Int32Array;
 }
 
-/** Kinds of route: numbered major roads, and named pass and coast roads. */
-export const RouteKind = { Numbered: 0, Pass: 1, Coast: 2 } as const;
+/** Kinds of route: named pass and coast roads. */
+export const RouteKind = { Pass: 0, Coast: 1 } as const;
 export type RouteKind = (typeof RouteKind)[keyof typeof RouteKind];
 
 /**
- * Routes: chains of road polylines that read as one road. Motorway and
- * trunk chains get route numbers ("M4", "2"); notable chains through mountain passes
- * or along coasts get names ("the Kessar Pass Road"), whatever their class.
+ * Routes: chains of road polylines that read as one road. Notable chains through
+ * mountain passes or along coasts get names ("the Kessar Pass Road"), whatever
+ * their class; roads carry no numbers (D-043).
  */
 export interface RouteList {
   count: number;
@@ -176,9 +187,7 @@ export interface RouteList {
   length: Float32Array;
   /** Naming region (land node) of the route, −1 if none. */
   region: Int32Array;
-  /** "M4", "R12", or "" for unnumbered routes (named secondary roads). */
-  numbers: string[];
-  /** "the Kessar Pass Road", or "" for routes with a number only. */
+  /** "the Kessar Pass Road", from the toponymy stage ("" until it runs). */
   names: string[];
 }
 
@@ -453,7 +462,7 @@ export interface WorldGraph {
   bridges: BridgeList;
   /** Crossing sites on the rivers that need bridges. */
   crossings: CrossingList;
-  /** Numbered and named roads. */
+  /** Named roads: pass and coast roads. */
   routes: RouteList;
   /** Urban extent polygons per settlement. */
   urban: UrbanExtents;
@@ -554,6 +563,7 @@ export function roadBuffers(r: RoadNetwork): ArrayBufferLike[] {
     r.cells.buffer,
     r.points.buffer,
     r.roadClass.buffer,
+    r.surface.buffer,
     r.traffic.buffer,
     r.route.buffer,
   ];

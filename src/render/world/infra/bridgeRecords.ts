@@ -55,7 +55,7 @@ function lineOf(al: Alignments, k: number, i0: number, i1: number, style: Bridge
     ground.push(al.ground[i]!);
   }
   const c = al.cls[Math.min(i1, i0 + 1)]!;
-  const key = c === UNROUTED ? 'secondary' : CLASS_KEYS[c]!;
+  const key = c === UNROUTED ? 'local' : CLASS_KEYS[c]!;
   return {
     points,
     deck,

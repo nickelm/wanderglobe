@@ -44,6 +44,11 @@ export interface RiverSegments {
   data: Float64Array;
   /** Values per segment: 12 here; other users of the layout (roads) keep the first 8. */
   fields?: number;
+  /**
+   * Per segment, a small code (0 to 3) for the caller's shader: a road's
+   * surface (RoadSurface). None for rivers; the segment tables pack it with the width.
+   */
+  codes?: Uint8Array;
 }
 
 const FIELDS = 12;

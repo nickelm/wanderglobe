@@ -10,7 +10,7 @@
  * NEAR=lat,lon,km (only links with an anchor that
  * close), ROWS=1 (a line per link), SAVE=path (writes the record with
  * v8.serialize, for `ALIGNMENTS=path` in tools/render.preview.ts),
- * ALIGN_TUNING='{"greed":1.5,"spacing":{"secondary":40}}'.
+ * ALIGN_TUNING='{"greed":1.5,"spacing":{"local":40}}'.
  */
 import { writeFileSync } from 'node:fs';
 import { serialize } from 'node:v8';
@@ -50,7 +50,7 @@ import { DEFAULT_GLOBAL_RESOLUTION } from '../src/world/params';
 import { COARSE_RESOLUTION } from '../src/world/coarsePass';
 
 const env = process.env;
-// ALIGN_TUNING='{"greed":1.5,"spacing":{"secondary":40}}' overrides LINK_TUNING and ROUTE_SPACING.
+// ALIGN_TUNING='{"greed":1.5,"spacing":{"local":40}}' overrides LINK_TUNING and ROUTE_SPACING.
 if (env.GROUND_TUNING) Object.assign(GROUND_TUNING, JSON.parse(env.GROUND_TUNING));
 if (env.ALIGN_TUNING) {
   const t = JSON.parse(env.ALIGN_TUNING) as Record<string, unknown>;

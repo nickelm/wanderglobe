@@ -6,7 +6,7 @@
  * numbers.
  *
  * - **Kind.** A suspension bridge over rivers wider than `suspensionWidth`; a
- *   viaduct where a motorway or trunk road crosses a valley deeper than
+ *   viaduct where a main road crosses a valley deeper than
  *   `viaductDepthRoad`; an arch where the banks are steeper than `archSlope` and
  *   the span short; a truss for long spans; otherwise a beam.
  * - **Span.** The river's width plus abutments; a viaduct spans its valley
@@ -90,7 +90,7 @@ export function describeBridges(
     const bankSlope = banks > 0 ? steep / banks : 0;
     let span = t.riverSpan * w + t.abutments;
     const roadClass = b.roadClass[i]!;
-    const major = roadClass <= RoadClass.Trunk;
+    const major = roadClass === RoadClass.Main;
     let kind: BridgeKind;
     if (w > t.suspensionWidth) {
       kind = BridgeKind.Suspension;

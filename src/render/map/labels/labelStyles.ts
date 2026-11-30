@@ -5,7 +5,7 @@
  * - **Water** in blue italic serif (EB Garamond), letter-spaced for oceans and seas.
  * - **Landforms** in brown, letter-spaced sans capitals (Fira Sans).
  * - **Settlements** in dark sans with a light halo, sized by class.
- * - **Roads:** route numbers and road names in small brown sans.
+ * - **Roads:** the names of pass and coast roads in small brown sans.
  *
  * Every style has a halo so text stays legible over relief, glyphs and the night
  * side; water labels get a pale, thin one.

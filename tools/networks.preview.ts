@@ -52,9 +52,8 @@ interface Job {
 }
 
 const SPACING: Record<ClassKey, number> = {
-  motorway: 50,
-  trunk: 40,
-  secondary: 25,
+  main: 40,
+  local: 25,
   mountainRoad: 12.5,
   track: 12.5,
 };
@@ -144,8 +143,7 @@ it('aligns pieces of a world network over two height sources', async () => {
     ].map((x) => x.k);
   };
   const jobs: Job[] = [];
-  const roadCls = (c: number): ClassKey =>
-    c === RoadClass.Motorway ? 'motorway' : c === RoadClass.Trunk ? 'trunk' : 'secondary';
+  const roadCls = (c: number): ClassKey => (c === RoadClass.Main ? 'main' : 'local');
   for (const k of pick(g.roads, Number(env.ROADS ?? 12))) {
     const cls = roadCls(g.roads.roadClass[k]!);
     pieces(g.roads, k, pieceM, R).forEach(([a, b], i) =>
@@ -154,7 +152,7 @@ it('aligns pieces of a world network over two height sources', async () => {
         a,
         b,
         cls,
-        fallback: cls === 'secondary' ? 'mountainRoad' : null,
+        fallback: cls === 'local' ? 'mountainRoad' : null,
       }),
     );
   }

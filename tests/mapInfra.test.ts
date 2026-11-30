@@ -8,7 +8,13 @@ import { CubeGrid } from '../src/core/cubeGrid';
 import { DEG } from '../src/core/units';
 import { cityModel, townModel, villageModel } from '../src/render/map/glyphGeometry';
 import { layoutCityGlyphs } from '../src/render/map/infra/cityGlyphs';
-import { buildInfraOverlays, smoothPolyline } from '../src/render/map/infra/infraModel';
+import {
+  buildInfraOverlays,
+  ROAD_COLORS,
+  ROAD_WIDTHS,
+  CONTINENT_MAIN_ROAD,
+  smoothPolyline,
+} from '../src/render/map/infra/infraModel';
 import { urbanTexels } from '../src/render/map/infra/urbanTexture';
 import { buildLabels } from '../src/render/map/labels/labelModel';
 import { MARK_SHAPES } from '../src/render/map/overlays/mapOverlayModel';
@@ -20,15 +26,34 @@ describe('map infrastructure on a generated world', () => {
   const w = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed: 7 }, { grid: new CubeGrid(128) });
   const o = buildInfraOverlays(w.graph);
 
-  it('draws every road in the Region band and motorways from the Continent band', () => {
-    const roads = o.lines.filter((l) => l.layer === 'roads');
-    const region = roads.filter((l) => l.bands.includes('region'));
-    const continent = roads.filter((l) => l.bands.includes('continent'));
-    expect(region.length).toBe(w.graph.roads.count);
-    const motorways = Array.from(w.graph.roads.roadClass).filter((c) => c === RoadClass.Motorway);
-    expect(continent.length).toBe(motorways.length);
+  it('draws every road once in the Region band, and main roads at the Continent band too', () => {
+    const all = o.lines.filter((l) => l.layer === 'roads');
+    const roads = all.filter((l) => l.bands.includes('region'));
+    expect(roads.length).toBe(w.graph.roads.count);
+    for (const l of roads) expect(l.bands).toEqual(['region']);
+    const cls = Array.from(w.graph.roads.roadClass);
+    const main = cls.filter((c) => c === RoadClass.Main).length;
+    const continent = all.filter((l) => l.bands.includes('continent'));
+    expect(continent.length).toBe(main);
+    for (const l of continent) expect(l.style.width).toBe(CONTINENT_MAIN_ROAD.width);
+    expect(main).toBeGreaterThan(0);
+    expect(main).toBeLessThan(cls.length);
+    // Two styles: main roads wider, in a darker ink, after (over) the local roads.
+    const widths = new Set(roads.map((l) => l.style.width));
+    expect(widths).toEqual(
+      new Set([ROAD_WIDTHS[RoadClass.Main]!.width, ROAD_WIDTHS[RoadClass.Local]!.width]),
+    );
+    expect(ROAD_WIDTHS[RoadClass.Main]!.width).toBeGreaterThan(ROAD_WIDTHS[RoadClass.Local]!.width);
+    const lum = (c: number) => ((c >> 16) & 255) + ((c >> 8) & 255) + (c & 255);
+    expect(lum(ROAD_COLORS[RoadClass.Main]!.ink)).toBeLessThan(
+      lum(ROAD_COLORS[RoadClass.Local]!.ink),
+    );
+    const firstMain = roads.findIndex((l) => l.style.width === ROAD_WIDTHS[RoadClass.Main]!.width);
+    expect(
+      roads.slice(firstMain).every((l) => l.style.width === ROAD_WIDTHS[RoadClass.Main]!.width),
+    ).toBe(true);
     // Casings darker than the ink, from the map's palette.
-    for (const l of roads) expect(l.style.casingColor).toBeDefined();
+    for (const l of roads) expect(lum(l.style.casingColor!)).toBeLessThan(lum(l.style.color));
   });
 
   it('draws only roads as lines, and a symbol for every road bridge', () => {

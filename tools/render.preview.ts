@@ -876,8 +876,8 @@ export const MAP_PREVIEW_VIEWS: PreviewView[] = [
     localTime: 10,
   },
   { name: 'floor', dLat: 0, dLon: 0, altitude: 100 * KM, tilt: 0, heading: 0, localTime: 11 },
-  // Settlements and infrastructure round the largest city: the Continent band's cities and
-  // motorways, and the Region band's roads, bridges and symbols.
+  // Settlements and infrastructure round the largest city: the Continent band's cities,
+  // and the Region band's roads, bridges and symbols.
   {
     name: 'cities',
     dLat: 0,

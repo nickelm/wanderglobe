@@ -20,7 +20,7 @@
  * | city | – | all | all |
  * | town | – | – | all |
  * | village | – | – | ≥ 10,000 people |
- * | road (route numbers, pass and coast road names) | – | – | all |
+ * | road (pass and coast road names) | – | – | all |
  */
 import type { ZoneRecord } from '../../../world/zones';
 import {
@@ -30,7 +30,6 @@ import {
   labelText,
   polylinePoint,
   RoadClass,
-  RouteKind,
   roadPolyline,
   settlementKind,
 } from '../../../world/graph/graph';
@@ -322,7 +321,7 @@ export function buildLabels(
       bands,
     });
   }
-  // Route numbers and the names of pass and coast roads, along the road.
+  // The names of pass and coast roads, along the road; roads carry no numbers.
   const rt = graph.routes;
   for (let i = 0; i < rt.count; i++) {
     const text = routeLabel(rt, i);
@@ -330,12 +329,11 @@ export function buildLabels(
     const path = routePath(graph, i);
     if (path.length < 6) continue;
     const mid = polylinePoint(path, Math.floor(path.length / 6));
-    const named = rt.kind[i] !== RouteKind.Numbered;
     out.push({
       id: out.length,
       text,
       style: 'road',
-      importance: named ? 0.62 : rt.roadClass[i] === RoadClass.Motorway ? 0.55 : 0.45,
+      importance: rt.roadClass[i] === RoadClass.Main ? 0.62 : 0.58,
       placement: 'line',
       anchor: mid,
       height: Math.max(0, heightAt(mid)),

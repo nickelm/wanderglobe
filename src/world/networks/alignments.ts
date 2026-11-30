@@ -17,7 +17,7 @@ import type { BridgeList } from '../graph/graph';
 import { FORMATION_HALF_WIDTH } from './pieces';
 
 /** Version of the stored record and the stage that made it: a stored record of another is aligned anew. */
-export const ALIGNMENT_VERSION = 3;
+export const ALIGNMENT_VERSION = 4;
 
 export interface Alignments {
   version: number;
@@ -131,9 +131,8 @@ export function alignedPoint(al: Alignments, k: number, i: number, out = new Vec
 
 /** Corridor priority per class: where two overlap, the larger class's formation wins. */
 export const CLASS_PRIORITY: Record<ClassKey, number> = {
-  motorway: 6,
-  trunk: 4,
-  secondary: 2,
+  main: 4,
+  local: 2,
   mountainRoad: 1,
   track: 0,
 };
