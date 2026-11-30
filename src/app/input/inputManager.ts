@@ -141,7 +141,9 @@ export class InputManager {
       target.addEventListener(type, h, { passive });
       this.off.push(() => target.removeEventListener(type, h));
     };
-    on<KeyLike>(t.window, 'keydown', (e) => this.keyDown(e));
+    // Not passive: Space and the arrows must not scroll the page, and a passive listener
+    // that tries to stop them logs a warning on every key repeat.
+    on<KeyLike>(t.window, 'keydown', (e) => this.keyDown(e), false);
     on<KeyLike>(t.window, 'keyup', (e) => this.keyUp(e));
     on(t.window, 'blur', () => this.releaseAll());
     on(t.document, 'visibilitychange', () => {
