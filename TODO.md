@@ -44,6 +44,7 @@ Open entries in `docs/decision-log.md`, each with what the code does today and a
 - [ ] **D-099** the terrain's depth pre-pass, off since distant tiles showed holes: re-measure without it; take it up in WP-2.13 if needed.
 - [ ] **D-096** the free camera: every build until phase 4, then `?dev`; P copies the view, G toggles collision; the wheel sets speed, not the field of view.
 - [ ] **P-002** the shape of the difficulty curve (cap 100 is set, D-052); **P-005** binding versus defeating an aspect.
+- [ ] **P-021** landmarks and megastructures (2026-11-30): thresholds in the graph, works with histories, framing by the director, a monument layer to 40 km; four phase-2 packages proposed (WP-2.29 to WP-2.32).
 
 Decided on 2026-11-27: P-016, small-scale structure (D-065 to D-075), now WP-2.1 to WP-2.8 in the build order; P-017, terrain level of detail (D-076 to D-082), with its benchmark as WP-1.11 and nine terrain packages for phase 2.
 

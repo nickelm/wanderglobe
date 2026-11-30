@@ -1,0 +1,343 @@
+# P-021: Landmarks and megastructures
+
+Status: open
+Date: 2026-11-30
+Origin: Niklas, 2026-11-30 (the proposal on fantasy-scale bridges and works announced at WP-2.2c's sign-off)
+Phase: 2 (thresholds, the monument layer and kit, ambient works), 3 (works in the history record), 4 (framing by the director, pilgrimages), 9 (works around the shards)
+
+## Question
+
+Wanderglobe is a world with magic, so its architecture may exceed what medieval builders could raise: colossi guarding a river gorge, fortresses that close a pass, bridges kilometers long, causeways, dams, fallen pillars and the other remains of empires. How does the game generate such works so that each one has a reason, stands where a traveller feels it matters, and reads from far away? Concretely:
+
+1. A catalog of structures, by family and scale.
+2. Placement rules: monuments mark thresholds (river gorges, mountain passes, harbor mouths, borders between realms), found through the road network and terrain analysis.
+3. The link to the history record: which empire built each work, when, why, what happened after; and layers of decay, from ancient colossi half-buried in sand to recent war ruins to works still in use.
+4. The pilgrimage pattern: a landmark on a peak visible from the valley, a winding stair with shrines, the climate shifting from a warm valley to snow.
+5. Framing by the director: approach directions, first glimpses from zone hubs, visibility checks at long range.
+6. Level-of-detail requirements for structures visible from 20 km.
+7. Work packages for the build order.
+
+## What the code has today
+
+An audit of the generators on 2026-11-30, with counts measured for this proposal from the coarse pass on seeds 1983, 4 and 7 and, for the aligned roads, the whole-world figures of WP-2.2c (`docs/world-design.md`, step 10).
+
+| Element                            | Where                                                                                      | What it gives a monument                                                                                                                                                                                                                               | Gap                                                                                                                                                                                                                 |
+| ---------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Settlements                        | `src/world/graph/settlements.ts`                                                           | 448, 444 and 406 settlements (6 cities, 31–35 towns, 369–407 villages), placed by habitability and pulled toward river crossings and port sites; flags for port, river and coast                                                                       | Nothing outside urban extents; no fortifications or walls                                                                                                                                                           |
+| Settlement plans                   | `src/world/settlements/`                                                                   | Planned on demand in a worker; `Landmark` records with size, height and name; `SiteAnchor` lets a caller ask a plan to realize its own complex                                                                                                         | `LandmarkKind` is still modern (TV tower, stadium, cooling tower) until WP-2.4 recasts it                                                                                                                           |
+| Roads and routes                   | `src/world/graph/roads.ts`, `routes.ts`                                                    | Main and local roads with gravity-model traffic per polyline; named pass roads (a chain whose highest cell lies in a range and climbs 400 m above both ends; each range keeps its busiest: 7, 4 and 3 per world on 10, 9 and 6 ranges) and coast roads | The pass itself, the saddle where the road tops out, is not a stored fact; only one pass per range is named                                                                                                         |
+| River bridges                      | `src/world/graph/bridges.ts`                                                               | 72, 95 and 114 per world (15–29 stone; 2–12 with spans over 150 m), each with traffic and the **detour** if it falls: 55–78 have no way round within 400 km, 17–42 more a detour over 50 km                                                            | The detour already measures how much a crossing is a chokepoint; nothing reads it                                                                                                                                   |
+| Crossing sites                     | `src/world/graph/crossings.ts`                                                             | 513–623 scored reaches per world; gorges score half "since an arch spans them"                                                                                                                                                                         | Gorges are not recognized as features                                                                                                                                                                               |
+| Valley bridges, tunnels, causeways | `src/world/networks/alignment.ts`, `alignments.ts` (`STRUCTURE`, `archSites`, `causeways`) | 132–306 stone or rope bridges over valleys (62–129 km per world, the longest 4.2–9.1 km); 83–221 carved tunnels (45–141 km, the longest 6.7–16.0 km); 181–300 km of causeway; names such as "the Kessar Arches"                                        | They live in the alignment record, outside the world graph, so `history` and `game` may not read them (rules 6 and 9); no one built them                                                                            |
+| Ports and straits                  | `src/world/graph/sites.ts`, `ocean.ts`                                                     | 39–61 port sites scored by shelter and depth, 28–47 port towns; straits narrower than 75 km on the shipping routes (0–1 per world)                                                                                                                     | No harbor-mouth geometry: the width and axis of a bay's entrance                                                                                                                                                    |
+| Peaks and ranges                   | `src/world/geography/relief.ts`                                                            | 43–53 named peaks per world by prominence; ranges with a ridge line                                                                                                                                                                                    | Measured on the coarse grid without the landform gain: the highest summit the graph records is 1,024–1,250 m, against about 10 km on the eroded world. The graph cannot find a peak that rises 2 km over its valley |
+| Natural wonders                    | `src/world/graph/wonders.ts`, `src/world/edits/wonders.ts`                                 | 8–11 per world, sited on the eroded ground; tepuis, calderas and monoliths are shaped by the tiles, so they show at any distance                                                                                                                       | The only landmarks the world places on purpose                                                                                                                                                                      |
+| Zones                              | `src/world/zones.ts`                                                                       | 16–63 km regions whose boundaries settle on ridges, escarpments, coasts and rivers of 150 m³/s or more                                                                                                                                                 | Presentation data until phase 4 (D-044); "nothing that plans over the world reads zones"                                                                                                                            |
+| Terrain edits                      | `src/world/edits/`                                                                         | Corridors, protected channels and pads (rectangles at an elevation with a blend margin)                                                                                                                                                                | Pads have no caller; no edit may raise the ground in a river channel, and only land is edited                                                                                                                       |
+| Line of sight                      | `src/world/edits/lineOfSight.ts`                                                           | A 3D ray against the height function, 32 samples                                                                                                                                                                                                       | At 20 km a sample every 625 m skips narrow ridges                                                                                                                                                                   |
+| Observer stations                  | `src/render/world/camera/observerStations.ts`                                              | Viewpoints over switchbacks and wonders (7 km out on the side with the lowest ground, 600 m up)                                                                                                                                                        | No notion of an approach or a first glimpse                                                                                                                                                                         |
+| Drawing ranges                     | `src/render/world/infra/bridgeLayer.ts`, `structureLayer.ts`; `docs/visual-style.md`       | Buildings and bridges within 12 km (hidden above 15 km), props to 8 km, tree impostors planned for 1.2–4 km (WP-2.18); terrain to the horizon                                                                                                          | **Nothing built shows beyond 12 km.** The model budgets stop at 200 triangles for a building and about 1,500 for a bridge                                                                                           |
+| History, director                  | `src/history/index.ts`, `src/game/index.ts`                                                | Empty stubs; D-064 decides that landmarks are chosen from what exists and scored by visibility, with built landmarks "later through the graph and the edit system" (D-045); D-101 asks for a mountaintop fortress reached by thousands of steps        | No work has an author                                                                                                                                                                                               |
+
+Three findings stand out.
+
+**The world already builds megastructures and explains none of them.** WP-2.2c's rule turns every fill deeper than 25 m into a bridge of arches and every cut deeper than 30 m into a tunnel, so seed 4 carries a stone bridge 9.1 km long and a tunnel of 16 km. In a medieval world these would be the wonders of an age; here they are anonymous by-products of a road router, and they vanish at 12 km.
+
+**Thresholds are half-measured.** The pieces exist (traffic per road, the detour per bridge, zone boundaries on ridges and rivers, gorge awareness in the crossing score, port shelter) but no stage joins them into a list of places where movement is funneled.
+
+**Relief that matters lives on the eroded grid.** The graph's heights come from the coarse pass and understate local relief about tenfold. Gorges, passes and pilgrimage peaks must be measured where zones are segmented: on the eroded global grid in the worker's finish stage, through the height service.
+
+## Options
+
+**A. Who places the works.**
+
+- _A1. The physical layer_, like the wonders. Cheap and deterministic, but a work with no builder breaks pillar 1 ("everything is generated, nothing feels random").
+- _A2. The history simulation alone_, with the director only framing. Every work has a reason, but the director cannot give a zone without one the landmark its brief needs.
+- _A3. Three stages._ The world finds **sites** (thresholds and summits, pure geography, unsteered); the history builds **works** at sites under its own logic of territory, wealth and motive; the director **frames** works and may commission a few more, each with a biography the historian (D-057) writes into the record.
+
+**B. What a work is made of.**
+
+- _B1. Terrain edits only_: massing as height-field edits. They show at every distance for free, but cannot hold an arch, an overhang or a statue.
+- _B2. Models only_, like buildings.
+- _B3. Both_: pads and plinths as edits where a work meets the ground; the built form as models with a far level of detail.
+
+**C. How works show from far away.**
+
+- _C1. Longer ranges for the existing layers._ Full meshes at 40 km cost triangles that cover two pixels.
+- _C2. A monument layer_ with a level-of-detail chain down to a silhouette mesh, its far set resident.
+- _C3. Octahedral impostors_, as WP-2.18 plans for trees. They suit many copies of a few kinds; works are few and unique, and a 9 km bridge does not fit an impostor's card.
+
+**D. When works arrive.**
+
+- _D1. Phase 3 and later_, when the history exists.
+- _D2. Phase 2 with a default history_, as dioramas arrive with a default brief (D-072): the kit, the layer and an ambient placer run in the walkable world so the look can be judged in renders; phase 3 replaces the default with the record.
+
+## Recommendation
+
+A3, B3, C2 and D2. The sections below give the design; section 9 lists the packages.
+
+### 1. Four rules
+
+Each rule is testable on a generated world.
+
+1. **Threshold rule.** Every work stands at a threshold, on a summit, or at a site the history record names (a battlefield, a capital, a shard). A test lists works and the site each one claims.
+2. **Adoption rule.** A work prefers what the land offers: it carves an existing rock wall, crowns an existing summit, closes an existing lake, and claims the roads' existing bridges and tunnels. It never regenerates the physical world (rule 10, D-045), never raises ground inside a protected channel (rule 12), and edits the terrain only with pads under its footprint.
+3. **Biography rule.** No work exists without a record: builder, date, purpose, events and present state. A test checks that every placed work resolves to a record.
+4. **Legibility rule.** A work meant to be seen from distance _d_ meets a measured size and contrast at _d_ (section 7). A headless render checks it.
+
+Kevin Lynch's _The Image of the City_ (1960) gives the vocabulary. People navigate by five elements: **paths** (routes), **edges** (boundaries), **districts**, **nodes** (junctions) and **landmarks** (points seen from afar). Our thresholds are where a path crosses an edge; our pilgrim summits and colossi are Lynch's landmarks. Walt Disney called the tall object at the end of a street that pulls visitors forward a _weenie_; the castle at the end of Main Street is the classic one. A theme-park RPG needs weenies at every scale, and pillar 2 ("theme-park clarity") asks for exactly that.
+
+### 2. Thresholds: a new fact in the world graph
+
+**Definition.** A threshold is where a path crosses an edge. Paths are roads, navigable rivers and the shipping routes' port approaches; edges are ridges, escarpments, coasts, large rivers and, from phase 3, realm borders. The zone segmentation already draws boundaries on the same barriers, so its boundary classes are the edges to intersect. The pair of types names the threshold:
+
+| Path ↓ / edge → | Ridge or range   | Escarpment or mountain front   | Large river         | Coast                  | Realm border (phase 3) |
+| --------------- | ---------------- | ------------------------------ | ------------------- | ---------------------- | ---------------------- |
+| **Road**        | pass             | valley mouth, escarpment stair | crossing (a bridge) | isthmus, causeway neck | border gate            |
+| **River**       | gorge, water gap | falls, rapids at the front     | confluence          | river mouth            | border river           |
+| **Sea lane**    | —                | —                              | —                   | harbor mouth, narrows  | sea border             |
+
+**Measures.** Each candidate gets the facts a builder would weigh, all in SI units:
+
+- _constriction_ `w`: the width of the gap (m): the valley floor at a pass, the water between the walls of a gorge, the entrance of a bay;
+- _relief_ `h`: how high the walls stand over the floor (m), on the eroded grid;
+- _flow_ `q`: the gravity-model traffic over the roads through it, the river's discharge, or the shipping routes using the port;
+- _criticality_ `c`: the detour if the threshold were closed, divided by the way through (the bridge list already computes it for river crossings; the same Dijkstra serves passes);
+- _contrast_ `k`: how much the two sides differ (biome group, province, zone; later realm).
+
+Importance is a product of normalized terms, `I = q̂ · ĉ · (1 − ŵ) · ĥ · k̂`, so a threshold must be used, hard to avoid, narrow, deep and between different lands to rank high. The weights are tuning values in a table.
+
+**The record.** `WorldGraph.thresholds`, struct-of-arrays like the other lists: kind, point, axis (the unit tangent of passage), width, relief, the two sides (zones today, realms later), the paths through it (road polylines, river feature, shipping route), flow, criticality and importance. Beside it, `WorldGraph.structures` lifts the main roads' valley bridges, tunnels and causeways out of the alignment record (span, height, arches, name), so that the history and the director can claim them (rule 9). Local roads align per zone on demand (D-069), so their structures join the zone tier's record instead.
+
+**Where it runs.** Thresholds run after the global pass, in the worker's finish stage beside the zones, on the eroded grid through the height service; the structures list is filled when the alignment completes. No random numbers: thresholds describe the land and select nothing, so rule 10 holds. The stage bumps `GENERATOR_VERSION`.
+
+**Summits.** Peaks are re-measured on the eroded grid: prominence over the valley within 10 km, summit and base temperature from the climate's Earth-like elevation, and the area that sees the summit (section 7). The graph's peak records keep their names and gain these fields.
+
+### 3. The catalog
+
+A **work kind** extends P-016's diorama grammar (D-070) with a fourth scale above the site. The diorama kind is _(S, P, H, B, M, R)_: site, parts, hooks, band, mood, relations. A work kind adds three fields: _T_, the threshold kinds it may mark; _D_, its decay forms; and _V_, its visibility class. The specs live beside the dioramas under `src/data/works/`.
+
+Scale follows the land, which is large. Valleys run a kilometer deep and peaks reach about 10 km, so a 90 m statue in a gorge 800 m deep would look like a figurine on a shelf. A work meant to read as colossal measures at least a quarter of the relief around it. Sizes below are tuning values.
+
+| Family              | Kind                                                       | Marks                                           | Size                                         | Adopts                                                                  | Visibility             |
+| ------------------- | ---------------------------------------------------------- | ----------------------------------------------- | -------------------------------------------- | ----------------------------------------------------------------------- | ---------------------- |
+| **Guardians**       | River colossi, a pair facing the traveller                 | gorge, water gap                                | 150–400 m tall                               | carved from the gorge walls                                             | major                  |
+|                     | Harbor colossus or twin towers with a chain                | harbor mouth, narrows                           | 120–250 m                                    | standing on the headlands or moles                                      | major                  |
+|                     | Sentinel statue on a mountain front                        | valley mouth                                    | 80–200 m                                     | carved from a spur or tor                                               | major                  |
+| **Gates and walls** | Pass gate: a wall across the saddle with a gatehouse       | pass                                            | wall 30–80 m, towers to 150 m, 0.5–5 km long | the saddle's ground                                                     | major                  |
+|                     | Border wall along a ridge, with forts at its crossings     | ridge edge, border                              | 10–30 m, tens of km                          | the ridge line                                                          | minor; its forts major |
+|                     | Mountain gate: a carved portal                             | tunnel mouth, pass                              | 40–200 m                                     | the roads' tunnels (WP-2.2d's portals at monumental scale)              | major                  |
+| **Spans**           | Great bridge: arches, towers, a bridge with houses on it   | crossing, gorge                                 | 0.5–9 km                                     | the roads' river and valley bridges                                     | major above 1 km       |
+|                     | Causeway across marsh, tidal flat or lake                  | isthmus, wetland                                | 2–20 km                                      | the roads' causeways                                                    | minor                  |
+|                     | Aqueduct                                                   | none: links mountains to a city in dry land     | 20–60 m tall, 10–60 km long                  | valley bridges where it crosses                                         | minor                  |
+|                     | Dam                                                        | the outlet of a natural lake; a gorge, breached | 60–300 m tall                                | the lake's spill point; the channel passes through its sluice or breach | major                  |
+| **Strongholds**     | Crag citadel                                               | spur over a crossing, pass or town              | keep 60–150 m above its rock                 | a prominent spur                                                        | major                  |
+|                     | Beacon chain: towers in sight of each other                | along a border or a road through mountains      | 20–40 m, every 5–20 km                       | summits and shoulders                                                   | minor; major at night  |
+|                     | Harbor light                                               | harbor mouth, headland                          | 60–150 m                                     | the headland                                                            | major, and at night    |
+| **Sacred**          | Summit sanctuary with its stair (section 6)                | summit                                          | tower or hall to 60–150 m                    | a shoulder below the summit                                             | major                  |
+|                     | Temple mount, stepped pyramid                              | node of a realm, often in dry land              | 50–200 m                                     | a hill or terrace                                                       | major                  |
+|                     | Necropolis valley: tombs cut into the walls, sealed        | valley near a capital                           | facades 20–80 m                              | the valley walls                                                        | minor                  |
+| **Memorials**       | Victory column, obelisk, triumphal arch                    | a main road at a border or a battlefield        | 30–120 m                                     | —                                                                       | minor                  |
+| **Remains**         | Fallen colossus: head, hand and torso among dunes or trees | any guardian site, aged                         | parts 20–80 m                                | the earlier work                                                        | minor                  |
+|                     | Fallen colonnade: rows of columns, some standing           | a lost city's avenue                            | columns 15–40 m                              | the earlier work                                                        | minor                  |
+|                     | Broken bridge: arches with spans missing                   | crossing, gorge                                 | as the bridge                                | a road's bridge, if the road moved                                      | major if long          |
+
+"Major" works read at 20–40 km; "minor" ones at 2–8 km; section 7 makes both measurable. The tone rules hold throughout: statues are stone figures; a fallen colossus is broken stone; a recent war ruin shows burnt timber, breached walls and abandoned carts, and never bodies (D-073).
+
+**Two specs**, as they would read:
+
+```yaml
+kind: river-colossi
+family: guardians
+marks: [gorge, water-gap]
+site:
+  relief: { min: 400 m } # walls over the water
+  width: { max: 600 m } # water between the walls
+  river: { discharge: { min: 150 m³/s } }
+  walls: a shelf on each side at 0.2–0.5 of the relief, for a pad
+parts:
+  figure: { count: 2, carved-from: wall, height: 0.3–0.5 × relief, faces: downstream }
+  hand: { raised, palm out, states: [intact, worn] } # the warning gesture
+  pedestal: { on: pad, frieze: builder's emblem }
+  stair: { optional, from: water, to: pedestal }
+hooks:
+  builder: { era: any, motive: [border, glory, faith] }
+  event: { filter: [border-war, crossing, conquest], optional }
+decay: { agents: [water, vegetation, frost], fallen: one figure into the river }
+visibility: major # reads at 20 km from upstream and downstream
+relations: [{ not-within: river-colossi, 150 km }]
+```
+
+```yaml
+kind: beacon-chain
+family: strongholds
+marks: [border, pass]
+site:
+  each tower: a summit or shoulder with line of sight to the next at 5–20 km
+parts:
+  tower: { model: beacon-tower, height: 20–40 m }
+  brazier: { effect: signal-fire, states: [in-use] }
+  stair: { footpath: to the nearest road }
+hooks:
+  builder: { motive: [border, warning] }
+  event: { filter: [invasion, siege], optional } # the night the beacons were lit
+decay: { agents: [frost, wind], ruined: towers without braziers }
+visibility: minor by day, major at night
+relations: [{ chain: intervisible, length: 4–15 towers }]
+```
+
+The beacon chain makes intervisibility a placement constraint: the history says the chain carried warning from the border to the capital, so every tower must see the next one through the height function.
+
+### 4. Placement rules
+
+1. **Candidates.** Thresholds and summits from the graph, ranked by importance; each kind's site predicate filters them, reading the landform, biome and surface layers and changing none (rule 13).
+2. **Who builds where.** The history assigns works to polities (section 5). Before phase 3, the ambient placer of WP-2.32 builds at the top-ranked candidates with a default history.
+3. **Rarity keeps works memorable.** Major works stand at least 40 km apart, no zone holds more than one, and no world holds more than two of one guardian kind, as wonders keep at most two of a kind (D-016). Minor works keep 3–5 km apart, chains excepted.
+4. **Counts per world** (tuning values):
+
+| Class                   | Reads at                     | Per world                                            | Per zone  |
+| ----------------------- | ---------------------------- | ---------------------------------------------------- | --------- |
+| Major works             | 20–40 km                     | 40–100                                               | at most 1 |
+| Minor works             | 2–8 km                       | 300–800                                              | 0–3       |
+| Pilgrimages             | 20–40 km (the summit)        | 3–8, one per continent where a peak qualifies        | —         |
+| Adopted road structures | 8–30 km for the long bridges | all: today 130–310 valley bridges and 80–220 tunnels | —         |
+
+5. **Ground.** A work stands on pads (rule 12): one per footing, at the ground's mean height under it. Statues stand on shelves of the walls, never in a channel. A dam spans its channel the way a bridge does, and the water keeps its course through a sluice or a breach.
+6. **No new hydrology.** A dam closes a lake the land already holds (a glacial trough lake, a basin at its spill level), so the history can say the dam raised the lake; the physical lake does not change. A dam in a gorge without a lake stands breached. Sea is never edited, so moles, breakwaters and harbor colossi are models that stand in shallow water.
+7. **Chains and pairs.** Beacons, wall forts and aqueduct arcades are placed as chains under an intervisibility or continuity constraint; colossi come in pairs facing the same way.
+8. **Determinism.** Thresholds use no randomness; the ambient placer draws from `rng(seed, "works")`, the history from its own streams, and the director from `rng(seed, "director").fork("landmarks")` (rule 5).
+
+### 5. The link to the history record
+
+**The work record.** Phase 3's history writes one record per work:
+
+```
+Work {
+  id, kind, site            // a threshold, summit or recorded place
+  builder                   // polity and culture: style, emblem, naming flavor
+  begun, finished           // world years
+  purpose                   // border, toll, defense, faith, glory, water, warning, memory
+  events[]                  // { year, kind, polity }: siege, sack, earthquake, flood,
+                            //   abandonment, reuse, restoration, corruption by a shard
+  builtFrom?                // an earlier work whose stone it reused
+  holder                    // who holds it now, or none
+  state                     // intact | worn | damaged | ruined | fallen | buried
+  name                      // from the builder's flavor (P-013), and later names
+}
+```
+
+**When polities build.** A polity builds at a threshold inside its territory when it has the means (wealth and era) and a motive the threshold supplies: a border threshold invites walls, gates and colossi; a busy crossing invites a great bridge and a toll; a harbor mouth invites a light; a capital invites temples, aqueducts and columns; a victory invites a memorial on the road home. The history thereby explains the work's existence, its style (the builder's culture) and its orientation (it faces the realm it guarded against).
+
+**Decay follows the biography and the climate.** The state comes from the time since the work was last maintained, the climate's agent and the events, in a ladder: intact while held and maintained; worn after 50 years without care; damaged after 300; ruined after 1,500; fallen or buried beyond. A sack or an earthquake moves a work down the ladder at once. The climate sets the agent and its rate:
+
+| Climate                             | Agent      | What the player sees                                                                         |
+| ----------------------------------- | ---------- | -------------------------------------------------------------------------------------------- |
+| Sand sea, rocky and red rock desert | sand       | burial rising with age, to 60% of the height: the colossus's head and shoulders above a dune |
+| Rainforest, temperate forest        | vegetation | roots in the masonry, crowns on the walls, the canopy closing over the lower works           |
+| Tundra, alpine, ice                 | frost      | split blocks, scree at the feet, snow caps and icicles on ledges                             |
+| Coast                               | water      | footings in the surf, weed lines, a work standing in shallow sea where the coast is low      |
+| Grassland, steppe, farmland         | soil       | mounds over fallen parts, stones taken for field walls                                       |
+
+**Layers.** One site holds a stack of works ordered by era, so a single gorge can carry three ages at once. In seed 1983's Kessar gorge, for example, the record might read: _the Ostrani carved two colossi into the walls in year 210 to mark their northern border; in 655 the Vel crossed the river and toppled the western figure, whose head now lies in the shallows below the falls; in 1120 the free town of Brannholt built a toll gate between the feet of the eastern figure from the western figure's stone, and its keepers still collect the toll._ The relation `builtFrom` records the reuse; architectural historians call such reused stone _spolia_, and medieval builders took it from every ruin in reach. A player who reads the toll gate's frieze, then finds the head in the river, reads the history in the order the land shows it.
+
+**The default history of phase 2.** Until phase 3, the ambient placer gives each work an anonymous builder from three eras (ancient, old, recent), a seeded age within its era, and a state from the ladder and the climate. The renders can then judge every decay form before any polity exists; phase 3 replaces the default with the record, and the interfaces stay.
+
+### 6. The pilgrimage
+
+A **pilgrimage** is a composite work: a base shrine at a village, a stair with stations, and a sanctuary below a summit, with a sign that carries far. Skyrim's 7,000 Steps from Ivarstead to High Hrothgar is the reference: ten etched tablets mark the way, the trees thin, snow begins, and the monastery that was a pale shape from the valley grows into a building.
+
+**Selection**, on the eroded grid:
+
+- prominence of at least 1,500 m over the base within 10 km;
+- a summit mean temperature of −3 °C or less and a base of 8 °C or more: with the climate's lapse rate of 6.5 K per km of Earth-like elevation, a climb of 1.5–2.5 km crosses 10–16 K, from deciduous forest or grassland through conifers and alpine meadow to snow;
+- a settlement on a road within 3 km of the base, and the summit visible from it and from its zone's hub;
+- a score that rewards the number of biome bands crossed, the prominence and the area that sees the summit.
+
+**The stair.** A footpath (WP-2.6) whose stretches steeper than 25% become stone steps, as D-101 asks. At a rise of 0.18 m per step, a climb of 1,800 m takes about 10,000 steps. Stations stand every 150–200 m of climb (8–12 in all) at turns with a view: a shrine, a tablet, a cairn, a rest house; each is a vignette or diorama of P-016 and a quest hook. The stations sit at the stair's reveal points (section 7), where the sanctuary shows from below and the valley from above.
+
+**The sanctuary.** On a shoulder or col below the summit, on a pad, so the summit keeps its own shape; a hall and a tower of 60–150 m. Because a 60 m hall spans under 4 px at 20 km, the sanctuary also carries a sign that reads farther: a plume from a sacred fire (the effects system never draws a puff under a pixel, so a plume stays a line at 30 km) and a lit beacon at night. The weather does the rest: the climate already brings snow and cloud to the summit.
+
+### 7. Framing by the director
+
+**The geometry of seeing on this planet.** Three figures govern every long-range check on a 500 km planet, drawn with the chase camera's 50° vertical field of view at 1080 lines:
+
+- _Pixels._ The camera resolves 1,158 px per radian, so at 20 km one pixel spans 17 m, and a work 8 px tall must stand about 140 m (210 m at 30 km).
+- _Horizon._ From height _h_ the horizon lies at √(2Rh) = 1,000 √*h* m. From an eye 1.7 m over level ground it is 1.3 km away; a work is visible at distance _d_ only if 1,000 (√h_eye + √h_work) ≥ _d_. Over a plain, a work must stand 350 m tall to show at 20 km.
+- _Curvature._ The ground falls away by d² / 2R: 100 m at 10 km, 400 m at 20 km, 1,600 m at 40 km.
+
+The consequence is a design rule: on this small world, a far landmark stands high or is seen from high ground. Summits, crags, gorge walls and passes qualify; a colossus on a flat plain does not, whatever its size.
+
+**Measures.** For a work _W_ and a point _x_ on a route, with _d_ the distance and _α_ the visible angular height above the terrain's horizon line:
+
+- legibility `L(x) = α · 1158 · C(d) · S · F`, in effective pixels, where `C(d)` is the contrast left after the aerial perspective's haze, `S` is 1.5 when the work stands against the sky and 1 against terrain, and `F` is 1 when the work lies within 30° of the direction of travel, falling to 0 at 60° (the chase camera looks forward);
+- the **reveal point** of a route: the first point, in the direction of travel, where `L ≥ 8`;
+- the **approach rhythm**: the sequence of intervals in which _W_ is visible. Gordon Cullen's _Townscape_ (1961) calls this serial vision, and Christopher Alexander's _A Pattern Language_ (1977) names a related pattern, the Zen View (134): a view shown only through an opening, so it stays strong. An approach scores well with two to four reveals of growing size, and poorly when the work is visible for the last 10 km without a break or hidden until the last kilometer;
+- **gate alignment** for threshold works: the route passes through the threshold's axis within 20°, so the traveller goes between the colossi or under the gate (Alexander's Main Gateways, 53);
+- **hub glimpse**: whether a zone hub's square sees any landmark, natural or built, with `L ≥ 8`. The design asks this of the start zone in Section 8 ("a dramatic landmark visible on the horizon").
+
+**Computing visibility.** Each major work gets a viewshed once: a radial sweep over the height service (720 rays, samples every 100 m to 40 km, about 290,000 lookups per work, a few seconds per world in a worker), stored as visible intervals per ray. The global grid's 1.5 km cells round off narrow ridges, so the sweep is optimistic; the director confirms each chosen reveal point with a ray through the level-6 tiles (48 m), as the alignment reads tiles for its routes. `lineOfSight` gains a sample spacing (100 m) in place of its fixed 32 samples. The rays run in 3D, so curvature is included.
+
+**What the director may do** (D-045: bounded, deterministic, never a regeneration):
+
+1. Feature works: the zone brief's key landmarks (P-007) list them, and the quest writer and the naming specialist read them there.
+2. Orient a work within what its record allows: colossi face the approach they guarded.
+3. Size a work within its kind's range so that its reveal from the hub meets `L ≥ 8`. The record fixes the kind and the era; the dimensions are the director's.
+4. Mark the best reveal point with a viewpoint vignette (a bench, a shrine, a cairn) and a footpath spur, and add an observer station for the free camera and the tools.
+5. Clear the sightline: thin trees along the ray within 300 m of the viewpoint (a set-dresser lever, D-060).
+6. Commission a work where a zone lacks any landmark, through the historian, who writes a biography consistent with the record (rule 3).
+
+The target: at least 80% of zone hubs glimpse a landmark at `L ≥ 8`, and the start zone always does. Mountains do most of this work. A major work on a 300 m bluff shows to about 19 km over level ground, which covers less than one zone, so built works fill the gaps where no peak shows.
+
+### 8. Level of detail for works seen from 20 km
+
+Requirements for the monument layer, each checkable in a render or a benchmark:
+
+1. **Reach.** Major works draw to 40 km, where the haze still lets ridges read as silhouettes (`docs/visual-style.md`, aerial perspective); minor works to 8–12 km; lit beacons and windows as emissive points to 60 km at night.
+2. **A chain of levels.** L0, the full kit, within 1.5 km; L1, a merged and simplified mesh, to 8 km; L2, a silhouette mesh, to 40 km. A level switches when its geometric error falls under 1 px, and the switch cross-fades over a tenth of the band by the ordered dither the effects already use. The benchmark's pop check finds no jump along an approach path.
+3. **Silhouettes are kept.** L2 never draws thinner than L0's outline at the switch distance, and it keeps an opening while the opening spans at least 2 px: a bridge's 25 m arches stay open to about 14 km and close beyond.
+4. **Budgets.** A new model class, `monument`: L0 2,000–20,000 triangles merged per work (as bridges merge per structure), L1 300–2,000, L2 50–300. The far set holds at most 60 works in view: under 20,000 triangles in one draw call from one shared buffer.
+5. **Ground fit at distance.** At 20 km a terrain facet spans about 700 m (40 px), so the drawn ground may lie tens of meters from the height function. Each work carries a plinth or skirt that reaches below the drawn ground by the terrain's error bound at the coarsest level it is drawn on (the quadtree knows it: 5% of the level's spacing), and its pads keep every tile level in agreement near the work.
+6. **Haze and light.** Works take the terrain's aerial perspective and sun. The ink outline fades with the haze's contrast, so a far silhouette softens into the distance and keeps no black line against a pale horizon.
+7. **Placement and culling.** A float64 origin per work, placed camera-relative (rule 4); the tiles' horizon test, and later the horizon map of WP-2.19, culls works under the ridges.
+8. **Residency.** L2 of every major work within 60 km stays resident (a few hundred kilobytes per world); L0 and L1 are built in a worker as the camera nears, as the bridge layer builds its meshes today.
+9. **Long works in pieces.** Bridges, walls and aqueducts split into pieces of at most 1.2 km, as the bridge kit already does, each with its own levels.
+10. **Shadows.** L0 and L1 cast shadows; L2 does not.
+11. **The map.** Part II draws a glyph per work in the Region band and major works in the Continent band; map discovery (phase 8) later hides works the player has not seen.
+
+A tool closes the loop. `VIEWS=reveal` in `tools/render.preview.ts` renders each featured work from its reveal point at 1920 × 1080 with an id pass, and reports the work's height in pixels; the check passes when every major work spans at least 8 px. A new benchmark path, _approach_, walks 30 km toward a colossus pair and records the pop check and the frame time.
+
+### 9. Work packages
+
+**Phase 2.** Four packages; none blocks WP-2.2d, whose arches and portals become the monument layer's first users. In the run order they fit after the packages they need:
+
+- **WP-2.29 Thresholds and structures in the graph** (after WP-2.5). Detect passes, gorges, valley mouths, harbor mouths, narrows, crossings and isthmuses on the eroded grid in the finish stage; re-measure summits; write `WorldGraph.thresholds` and `WorldGraph.structures`; `tools/thresholds.preview.ts` with counts per kind and a map mode (`MODES=thresholds`). Bumps `GENERATOR_VERSION`. _Done when:_ on five seeds every named pass road has a pass at its summit; gorges, passes and harbor mouths on the map overlay hold up to inspection; `tests/layering.test.ts` shows `history` may read both lists.
+- **WP-2.30 The monument layer** (after WP-2.18). The `monument` model class, the L0–L2 chain with silhouette simplification from a spec, skirts, haze-faded outlines, dithered switches and the resident far set; the long valley bridges of WP-2.2d drawn through it to 40 km; `VIEWS=reveal` and the _approach_ benchmark path. _Done when:_ a 4 km valley bridge and a 200 m test figure on a ridge read at 20 and 30 km in renders, the pop check passes on _approach_, and the frame time holds the quality governor's target with 60 works in view.
+- **WP-2.31 The monument kit** (after WP-2.7). Six kinds: river colossi, pass gate and wall, beacon chain, harbor light, summit sanctuary with stair stations, fallen colonnade; each in the states of the decay ladder, with the climate's agents (sand burial, overgrowth, frost, surf). _Done when:_ the silhouette test identifies each kind in each state, each L2 reads as its kind at 20 km, and no state shows a body.
+- **WP-2.32 Ambient works and pilgrimages** (after WP-2.8). The placer with the default history: site predicates, rarity, chains, pads, the adoption rules for dams and moles, and three to eight pilgrimages with their stairs (WP-2.6) and stations (WP-2.7). _Done when:_ counts within section 4's table on five seeds; renders of three gorges, three passes, two harbors and one pilgrimage on three seeds; every work resolves to a default record.
+
+**Phase 3.** _Works in the history record_: polities build at thresholds by motive and means; events, reuse and decay; names from the builder's flavor; the default history retired. _Done when:_ every work resolves to a record, the same seed gives the same record, and a tool prints a work's biography.
+
+**Phase 4.** _The landmark placer frames works_: viewsheds, reveal points, approach rhythm, hub glimpses, orientation and size, viewpoints and sightlines, commissions through the historian; key landmarks in the zone brief (P-007, P-015). _Done when:_ at least 80% of zone hubs glimpse a landmark at `L ≥ 8` on five seeds, the start zone always does, and the reveal renders pass for every featured work.
+
+**Phase 9.** Works around the shards: wardens' fortresses, sealed gates, works corrupted by an aspect's land (D-055).
+
+### 10. Decisions needed
+
+1. The three stages of A3: the world finds sites, the history builds works, the director frames and commissions.
+2. The adoption rule, including dams only at natural lake outlets or breached, and no new hydrology.
+3. Fantasy scale: major works of 140–400 m, colossi at least a quarter of the relief around them.
+4. The monument layer to 40 km, and the `monument` model class with its budgets.
+5. Phase 2's four packages and their places in the run order (D-091), or all of P-021 deferred to phases 3 and 4.
+6. The counts per world in section 4.
+7. Whether the director sets a work's dimensions (recommended) or the history does.
+
+## References
+
+- C. Alexander, S. Ishikawa and M. Silverstein, _A Pattern Language_, 1977: patterns 53 (Main Gateways) and 134 (Zen View).
+- G. Cullen, _Townscape_, 1961: serial vision.
+- K. Lynch, _The Image of the City_, 1960: paths, edges, districts, nodes and landmarks.
+- Reference games and fiction for the look: the Argonath of _The Lord of the Rings_; Thandol Span and the Greymane Wall of _World of Warcraft_; the 7,000 Steps and High Hrothgar of _Skyrim_.
+
+## Decision
+
+Open.
