@@ -286,6 +286,12 @@ Also, from WP-2.11 (D-094): one main-thread build budget shared by terrain, tree
 
 **Done when:** the current meshes read their attributes from pages, readback per tile is gone, the shared budget is in place, and the GPU tests pass.
 
+Split on 2026-11-30 into three parts, each handed over on its own, since the budget is independent of the pages and the pages are worth a review before the meshes move onto them:
+
+- **WP-2.12a One main-thread build budget** (D-094). A scheduler in `src/render/common/` that the terrain, trees, ground cover, props and buildings share each frame in place of their own budgets (8, 4 + 2, 3, 4 and 4 ms, each with at least one item per frame): one budget for all of them, each layer's cost per item learned as it goes so an item that would overrun is not started, and one guaranteed item per frame across all layers, handed round in turn, so none starves. _Done when:_ the layers build under the one budget, unit tests cover the scheduler's rules (budget, estimate, turn, no starvation), the renders show no change, and the debug panel shows the budget and each layer's share.
+- **WP-2.12b The page pool and the derived kernel.** The synthesizer can write a batch into pages of a GPU pool instead of reading it back; a second kernel derives, per sample of each page, the slope, the coast distance (with lake shores) and the forest edge density the meshes read, and a summary per page (height range, per quadrant, and forest) for the selection. No change in the image yet. _Done when:_ GPU tests show the pages agree with what `buildTileMesh` computes on the CPU from read-back data, within float rounding.
+- **WP-2.12c Meshes from pages; readback only for the CPU twin's patches.** A kernel writes each mesh's data attributes from its own page and its parent's; only the summary comes back. Data tiles still come to the CPU where the CPU reads them: the layers that place trees, cover, props and buildings, the mountain shadows, the cameras' ground, and meshes the GPU cannot build until WP-2.14 (levels above 6 with render detail, tiles with edits, the debug views). _Done when:_ renders of seed 1983 match those before the package, the GPU tests pass, and the timings show what no longer comes back.
+
 ### WP-2.13 CDLOD terrain
 
 P-017, package 4: one shared grid, instanced; height fetch and distance morph in the vertex shader; a restricted quadtree; per-instance storage; one draw for terrain and one for the shell; no skirts.

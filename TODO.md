@@ -1,6 +1,6 @@
 # TODO
 
-The live list. Detail lives in `docs/build-order.md` (packages) and `docs/decision-log.md` (decisions); this file says where things stand. Updated 2026-11-29.
+The live list. Detail lives in `docs/build-order.md` (packages) and `docs/decision-log.md` (decisions); this file says where things stand. Updated 2026-11-30.
 
 ## Now: Phase 2, Walkable World
 
@@ -15,7 +15,7 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 | WP-2.22 | Free camera                             | done   | P-019 package 3; signed off 2026-11-29; D-096 open.                  |
 | WP-2.9  | Sky and light                           | done   | P-018, D-089, D-098; signed off 2026-11-30.                          |
 | WP-2.2  | Main and local roads that wind          | done   | D-066, D-100, D-102, D-104; 2.2a–e signed off 2026-11-30.            |
-| WP-2.12 | GPU tile pages                          | open   | P-017 package 3.                                                     |
+| WP-2.12 | GPU tile pages                          | open   | P-017 package 3; split into 2.12a budget, 2.12b pages, 2.12c meshes. |
 | WP-2.3  | Settlements at fantasy scale            | open   | D-067.                                                               |
 | WP-2.13 | CDLOD terrain                           | open   | P-017 package 4.                                                     |
 | WP-2.4  | Settlement plans from organic cores     | open   | D-068; first finds why buildings do not show in the browser.         |
