@@ -476,3 +476,5 @@ Niklas, reviewing WP-2.2b in the browser (2026-11-30): the mountain road climbin
 ### D-104 · 2026-11-30 · holds · Tunnels may be steep; a way to jump to places; delves proposed
 
 Niklas, reviewing WP-2.2e (2026-11-30). **Steep tunnels.** Tunnels may climb steeply, like the reference game's dwarven roads: inside a tunnel the profile may climb at the tunnel grade (25%) whatever the road class's own limit. **Finding places.** He could hardly find a tunnel, and one he found had a malformed entrance: the app gains a way to jump the free camera to the nearest or next tunnel portal or bridge of each kind (the debug panel's Places, `?goto=`), and the render preview a view that frames a world's tunnel portals, to fix the entrances in real terrain. **Delves.** A long tunnel should be able to become a giant dungeon: P-021.
+
+Niklas, the same day: delves are for later (P-021, prioritized); the places become a sightseeing list that grows as landmarks are added, which the player can also start the walk from instead of clicking the map; the history will use these features.

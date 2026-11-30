@@ -1,6 +1,6 @@
 # P-021: Delves: long tunnels as dungeons
 
-Status: open
+Status: prioritized
 Date: 2026-11-30
 Origin: Niklas, reviewing WP-2.2e (2026-11-30): "there should be an option for a long tunnel to be turned into a giant dungeon; like the Mines of Moria"
 Phase: 4 (the director and its set pieces), 5–6 (encounters and quests)
@@ -27,3 +27,5 @@ Should a long road tunnel be able to become a delve: a great underground place t
 Option 1, with the history (option 2) supplying the reason: the road's tunnel is the thread the player follows, the delve is what the director and the history hang on it, and a long tunnel under a massif is exactly where a hold of a digging people would be. Three steps, in the phases that need them: the graph's delve candidates with the history (phase 3); the director's choice and the dungeon's layout (phase 4); its encounters and quests (phases 5–6). D-103's floor query is a prerequisite: a delve needs characters underground. Delve geometry (halls, galleries, chasms, stairs) extends WP-2.2e's bore kit rather than replacing it.
 
 ## Decision
+
+Niklas (2026-11-30): yes, for later. Dungeons can form in long tunnels; the history simulation and the director take it up in their phases, using the road network's tunnels and the tunnel kit.
