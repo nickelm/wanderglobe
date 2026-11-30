@@ -6,6 +6,10 @@
  *   yards); others are roads, each with its surface (RoadSurface: setts, gravel or
  *   dirt) packed into its width as the tables' segment code. Roads narrower than
  *   `minPixels` are drawn that wide at `legibility` strength.
+ * - **Causeways**: a segment's code also carries its fill where it runs on a
+ *   causeway (`roadCode`); its fill banks, found by distance, by a facet
+ *   facing away from the road and by its slope, are faced in dressed stone
+ *   (`masonry`), courses by elevation and joints along the segment.
  * - **Lights** are disks of warm light per settlement, with a
  *   smooth falloff, in tiered lists (LightTables). A rural glow from the
  *   graph's habitability map, broken into village-sized speckles, fills the
@@ -48,9 +52,12 @@ import type { CityGround } from '../city/cityGround';
 import { tileForDirection, tileKey, tileKeyString } from '../../../core/tiles';
 import type { TileKey } from '../../../core/tiles';
 import { Vec3d } from '../../../core/vec3d';
+import { hexToLinear } from '../../common/models/palettes';
 import { SEGMENT_CODE_STRIDE } from '../../common/water/riverTables';
 import type { RiverRange, RiverTables } from '../../common/water/riverTables';
+import { CORRIDOR_BANKS } from '../../../world/edits/corridor';
 import { URBAN_VERTICES } from '../../../world/graph/graph';
+import { FILL_STEP, SURFACE_CODES } from './causeways';
 import { localFrame } from './infraScene';
 
 type F = Node<'float'>;
@@ -93,7 +100,14 @@ export class RoadShading {
    * SHOULDER_PIXELS wide on screen, so a yard reads from the air; and the RoadSurface
    * code of the segment that covers most (the better road where two cover alike).
    */
-  coverage(planetPosition: V3, start: F, count: F, footprint: F, gate?: Node<'bool'>): V4 {
+  coverage(
+    planetPosition: V3,
+    start: F,
+    count: F,
+    footprint: F,
+    gate?: Node<'bool'>,
+    bank?: CausewayBank,
+  ): V4 {
     return Fn(() => {
       const p = normalize(planetPosition);
       const fp = max(footprint, 0.05);
@@ -114,7 +128,28 @@ export class RoadShading {
         const ab = b.xyz.sub(a.xyz);
         const t = clamp(dot(p.sub(a.xyz), ab).div(max(dot(ab, ab), 1e-20)), 0, 1);
         const d = length(p.sub(a.xyz.add(ab.mul(t)))).mul(this.radius);
-        const { signed, halfWidth, code } = decodeWidth(a.w, b.w, t);
+        const { signed, halfWidth, code: packed } = decodeWidth(a.w, b.w, t);
+        const steps = floor(packed.div(SURFACE_CODES));
+        const code = packed.sub(steps.mul(SURFACE_CODES));
+        if (bank) {
+          // A causeway's fill bank: beyond the formation's edge, out to the fill's run (and
+          // the fade), on a facet that faces away from the road and slopes like a bank.
+          const fill = steps.mul(FILL_STEP);
+          const away = d.sub(halfWidth);
+          const reach = fill.mul(CORRIDOR_BANKS.fillRun).add(CORRIDOR_BANKS.fade * 0.5);
+          const out = normalize(p.sub(a.xyz.add(ab.mul(t))));
+          const level = bank.normal.sub(bank.up.mul(dot(bank.normal, bank.up)));
+          const facing = dot(level, out).div(max(length(level), 1e-4));
+          const face = step(0.5, fill)
+            .mul(smoothstep(0.1, 0.6, away))
+            .mul(float(1).sub(smoothstep(reach.sub(2), reach, away)))
+            .mul(smoothstep(0.35, 0.65, facing))
+            .mul(smoothstep(BANK_STEEP[0], BANK_STEEP[1], bank.steep));
+          // Along the segment in whole blocks, so joints meet where segments do.
+          const blocks = max(floor(length(ab).mul(this.radius).div(MASONRY.block).add(0.5)), 1);
+          bank.along.assign(select(face.greaterThan(bank.face), t.mul(blocks), bank.along));
+          bank.face.assign(max(bank.face, face));
+        }
         const drawn = max(halfWidth, fp.mul(this.style.minPixels).mul(0.5));
         const strength = mix(min(halfWidth.div(drawn), 1), float(1), this.style.legibility);
         const c = clamp(float(0.5).sub(d.sub(drawn).div(fp)), 0, 1).mul(strength);
@@ -166,6 +201,68 @@ export class RoadShading {
       return clear;
     })() as F;
   }
+}
+
+/**
+ * What `RoadShading.coverage` finds of a causeway's faced bank at a fragment: given the
+ * facet's normal, the planet's up and the facet's steepness (tan of its slope at true
+ * scale), it raises `face` (0..1, a variable the caller declares at 0) to how surely the
+ * fragment lies on a faced bank, and sets `along` to its position along that bank's
+ * segment in whole masonry blocks.
+ */
+export interface CausewayBank {
+  normal: V3;
+  up: V3;
+  steep: F;
+  face: F;
+  along: F;
+}
+
+/** A faced bank's facet slopes at least this (tan), fully from the second: the bank is 1 : 1.5. */
+export const BANK_STEEP = [0.3, 0.45] as const;
+
+/**
+ * Dressed stone of causeway banks: courses `course` m high by elevation, blocks about
+ * `block` m long, offset by half a block every course, joints in dark mortar; colors
+ * sRGB, from the bridge kit's stone.
+ */
+export const MASONRY = {
+  course: 0.7,
+  block: 1.6,
+  /** Joint widths as shares of a course and of a block. */
+  joint: [0.07, 0.04] as const,
+  stones: ['#A49B8B', '#B3AA98', '#958C7D'] as const,
+  mortar: '#5F584E',
+};
+
+const linear = (hex: string) => vec3(...hexToLinear(hex));
+
+/**
+ * The albedo (linear) of a faced bank at elevation `height` (m) and `along` blocks along
+ * its segment, its courses and joints fading to their mean where a pixel spans
+ * `footprint` m and more.
+ */
+export function masonry(height: F, along: F, footprint: F): V3 {
+  return Fn(() => {
+    const y = height.div(MASONRY.course);
+    const row = floor(y);
+    const x = along.add(row.mul(0.5));
+    const col = floor(x);
+    const fy = fract(y);
+    const fx = fract(x);
+    const jy = MASONRY.joint[0];
+    const jx = MASONRY.joint[1];
+    const mortar = max(
+      float(1).sub(smoothstep(jy * 0.5, jy, min(fy, float(1).sub(fy)))),
+      float(1).sub(smoothstep(jx * 0.5, jx, min(fx, float(1).sub(fx)))),
+    );
+    const h = fract(sin(row.mul(12.9898).add(col.mul(78.233))).mul(43758.5453));
+    const [s0, s1, s2] = MASONRY.stones.map(linear) as unknown as [V3, V3, V3];
+    const stone = mix(mix(s0, s1, step(0.4, h)), s2, step(0.75, h));
+    const mean = s0.add(s1).add(s2).div(3).mul(0.9).add(linear(MASONRY.mortar).mul(0.1));
+    const detail = float(1).sub(smoothstep(0.05, 0.3, footprint));
+    return mix(mean, mix(stone, linear(MASONRY.mortar), mortar), detail);
+  })() as V3;
 }
 
 /**

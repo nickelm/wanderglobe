@@ -1,0 +1,16 @@
+{
+  "name": "Timber beam (1 m along x, 1 m square section)",
+  "class": "building",
+  "ground": false,
+  "groups": {
+    "beam": "timber"
+  },
+  "parts": [
+    {
+      "type": "box",
+      "group": "beam",
+      "center": [0, 0, 0],
+      "size": [1, 1, 1]
+    }
+  ]
+}

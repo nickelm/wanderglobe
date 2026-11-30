@@ -1,0 +1,29 @@
+{
+  "name": "Stone cutwaters of a river pier (pier 1 m thick, 1 m tall, 1 m wide)",
+  "class": "building",
+  "ground": false,
+  "groups": {
+    "water": "stone-dark",
+    "cap": "stone-light"
+  },
+  "parts": [
+    {
+      "type": "box",
+      "group": "water",
+      "center": [0, 0.5, 0.5],
+      "size": [0.72, 1, 0.72],
+      "yaw": 45,
+      "mirror": true
+    },
+    {
+      "type": "frustum",
+      "group": "cap",
+      "center": [0, 1, 0.5],
+      "base": [0.72, 0.72],
+      "top": [0, 0],
+      "height": 0.12,
+      "yaw": 45,
+      "mirror": true
+    }
+  ]
+}

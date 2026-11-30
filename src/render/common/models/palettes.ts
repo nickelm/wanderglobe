@@ -31,6 +31,14 @@ export const SCHEMES: Record<string, PatchScheme> = {
   sandstone: { name: 'Sandstone', colors: ['#B8693C', '#C98D58', '#A65A36'], patch: 0.5 },
   // Timber and cloth, for figures and props.
   timber: { name: 'Timber', colors: ['#6B4F32', '#7D5C3A', '#5A4229'], patch: 0.4 },
+  // Dressed stone of bridges and walls: warm grays in large patches, the soffits of arches
+  // in shadow-dark stone so an arch reads from below.
+  masonry: {
+    name: 'Masonry',
+    colors: ['#A89F8F', '#B6AD9B', '#998F80'],
+    underside: '#6C645A',
+    patch: 0.3,
+  },
   cloth: { name: 'Cloth', colors: ['#6C7A9C', '#5B6888'], patch: 0.3 },
 };
 
@@ -39,8 +47,6 @@ export const MODEL_COLORS: Record<string, string> = {
   // Buildings (pale concrete and muted paint).
   concrete: '#A9A69E',
   'concrete-dark': '#8D8A83',
-  // Bridge decks.
-  asphalt: '#55565A',
   'paint-green': '#5E6B4F',
   'paint-sand': '#B3A585',
   'paint-white': '#D9D7D0',
@@ -86,6 +92,14 @@ export const MODEL_COLORS: Record<string, string> = {
   'cloth-dark': '#3B3F4A',
   leather: '#2A2724',
   timber: '#6B4F32',
+  // The bridge kit: warm gray dressed stone, setts on stone decks, timber and hemp rope.
+  stone: '#9D9486',
+  'stone-light': '#B9B09E',
+  'stone-dark': '#7E766A',
+  setts: '#958B7C',
+  'timber-light': '#8A6A45',
+  'timber-dark': '#4E3A26',
+  rope: '#A8905F',
 };
 
 /** Emissive colors (visual-style, Light and Emissives). */

@@ -1,0 +1,23 @@
+{
+  "name": "Stone parapet with coping (1 m along x)",
+  "class": "building",
+  "ground": false,
+  "groups": {
+    "wall": "stone",
+    "coping": "stone-light"
+  },
+  "parts": [
+    {
+      "type": "box",
+      "group": "wall",
+      "center": [0, 0.42, 0],
+      "size": [1, 0.84, 0.45]
+    },
+    {
+      "type": "box",
+      "group": "coping",
+      "center": [0, 0.9, 0],
+      "size": [1, 0.14, 0.6]
+    }
+  ]
+}

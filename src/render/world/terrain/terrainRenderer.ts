@@ -91,6 +91,7 @@ import { CityGround } from '../city/cityGround';
 import {
   LightShading,
   LightTables,
+  masonry,
   nightFactor,
   RoadShading,
   RoadStyle,
@@ -569,7 +570,18 @@ export class TerrainRenderer {
       // Micro-facets on bare dry land near a low camera: water,
       // towns and the canopy keep the facet's normal, and roads draw over them.
       // Roads and pavement over dry land and rivers (a road over a river reads as a bridge).
-      const paved = roads.coverage(planet, roadStart, roadCount, footprint, isDry).toVar();
+      // Causeways' fill banks, faced in dressed stone (D-102), found with the roads.
+      const causeway = {
+        normal,
+        up: radial,
+        steep: facetSteep,
+        face: float(0).toVar(),
+        along: float(0).toVar(),
+      };
+      const paved = roads
+        .coverage(planet, roadStart, roadCount, footprint, isDry, causeway)
+        .toVar();
+      const faced = causeway.face.mul(float(1).sub(snow)).mul(float(1).sub(canopy)).toVar();
       const micro = this.micro.evaluate({
         wrapped,
         normal,
@@ -580,6 +592,7 @@ export class TerrainRenderer {
           .mul(float(1).sub(river))
           .mul(float(1).sub(builtCover))
           .mul(float(1).sub(canopy))
+          .mul(float(1).sub(faced))
           .mul(step(paved.x, 0.99)),
         rock: ground.rock,
         dry: ground.dry,
@@ -595,7 +608,12 @@ export class TerrainRenderer {
           lights.urbanGround(planet, lightStart, lightCount, footprint, distance, this.cityGround),
         );
       });
-      const landAlbedo = mix(ground.albedo.mul(micro.shade), urban.xyz, builtCover.mul(urban.w));
+      const stone = this.land.wet(masonry(rawHeight, causeway.along, footprint));
+      const landAlbedo = mix(
+        mix(ground.albedo.mul(micro.shade), urban.xyz, builtCover.mul(urban.w)),
+        stone,
+        faced,
+      );
       // Falls: river water on steep facets is white water.
       // Standing water (a lake or the sea) takes no falls or white water: rivers run on
       // through lakes to their outlets, and their reaches there carry the inflow's

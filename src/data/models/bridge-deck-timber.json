@@ -1,0 +1,24 @@
+{
+  "name": "Timber deck: planks on two stringers (1 m along x, planks at y = 0, 1 m wide)",
+  "class": "building",
+  "ground": false,
+  "groups": {
+    "planks": "timber-light",
+    "stringer": "timber-dark"
+  },
+  "parts": [
+    {
+      "type": "box",
+      "group": "planks",
+      "center": [0, -0.08, 0],
+      "size": [1, 0.16, 1]
+    },
+    {
+      "type": "box",
+      "group": "stringer",
+      "center": [0, -0.4, 0.3],
+      "size": [1, 0.48, 0.1],
+      "mirror": true
+    }
+  ]
+}
