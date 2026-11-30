@@ -468,3 +468,39 @@ Niklas, reviewing WP-2.2b in the browser (2026-11-30): the mountain road climbin
 **Question.** WP-2.2c took the viaducts out and made tunnels rare (D-100). Two places now show what the structures used to hide. **Deep fills:** main roads cross valleys on embankments up to 58 m deep on seeds 1983 and 4 and 106 m on seed 7 (55 km of seed 7's main roads are filled over 15 m); in the world view such a fill stands as a long slab across the valley, fields on top and walls down its sides. **Steep forced stretches:** where no road class can keep its grade (forced pieces, mostly local roads), the road now climbs with the ground instead of tunneling, about 54 km per world steeper than 31% on seeds 1983 and 4. **Today** both are as described; before WP-2.2c both were viaducts and tunnels (120–340 km of each per world). **Recommendation.** Fills deeper than about 25 m become stone bridges of several arches, of the old aqueduct kind, which are pre-industrial and fit "possible but limited" because they are few and long (WP-2.2d draws them); forced stretches steeper than about 25% become stone stairs and ramps cut into the slope, the pass stairs of a fantasy road, which WP-2.2d draws with the kit and which serve the summit stairs Niklas asked for (D-101). Both keep the routes as they are and change only what stands on them.
 
 **Decision** (Niklas, 2026-11-30): lean into the fantasy. Grand stone bridges stay: a fill deeper than about 25 m becomes a bridge of stone arches over the valley. Rope suspension bridges carry local roads over deep gorges; only modern bridges are out (no steel trusses, cables or concrete). Causeways, stone-faced embankments, take the middle fills. Tunnels are not out: where a road would climb too steeply it goes into a carved, torch-lit tunnel in the manner of the reference game's dwarven roads, and tunnels may wind with their route and have rough-hewn walls. The world side is WP-2.2c (revised the same day); the kit that draws arches, rope bridges, causeway walls, portals and tunnel interiors is WP-2.2d.
+
+## Decisions on P-021, landmarks and megastructures
+
+Niklas's answers of 2026-11-30 to P-021 (`docs/proposals/P-021-landmarks-and-megastructures.md`), which holds the design in full: he agreed with the proposal and its recommendations, added kinds and two principles, and left the timing to the recommendation.
+
+### D-103 · 2026-11-30 · holds · Works come from three stages: the world finds sites, the historian builds, the director frames
+
+The world layer finds sites without steering: thresholds, where a path (road, river, sea lane) crosses an edge (ridge, escarpment, coast, large river, later a realm border), measured for constriction, relief, flow, criticality and contrast, and summits re-measured on the eroded grid; both, and the main roads' valley bridges, tunnels and causeways, become world-graph facts (rule 9). The history simulation builds works at sites by motive and means and records each one (builder, dates, purpose, events, holder, state). The director frames works and may commission more only through the historian, who writes a biography consistent with the record: no work without a record. P-021, option A3.
+
+### D-104 · 2026-11-30 · holds · Works adopt what the land offers; no new hydrology
+
+A work carves an existing wall, crowns an existing summit, closes an existing lake, or claims a road's existing bridge or tunnel; it edits the terrain only with pads and terraces, never raises ground in a protected channel, and never regenerates the physical world (D-010, D-012, D-045). Dams stand at the outlets of natural lakes or stand breached; harbor works stand in shallow sea as models, since sea is never edited.
+
+### D-105 · 2026-11-30 · holds · Fantasy scale, counts per world, and the director sets dimensions
+
+Major works stand 140–400 m (colossi at least a quarter of the relief around them) and read at 20–40 km; minor works read at 2–8 km. Per world, as tuning values: 40–100 major works (at most one per zone, 40 km apart, at most two of a guardian kind), 300–800 minor works, 3–8 pilgrimages, 1–3 world trees, 2–6 domains. The history fixes a work's kind and era; the director fixes its dimensions within the kind's range, so its reveal reads from the hub.
+
+### D-106 · 2026-11-30 · holds · A monument layer to 40 km
+
+Works draw through their own layer with three levels (the full kit within 1.5 km, a simplified mesh to 8 km, a silhouette mesh to 40 km; world trees to 60 km), switched at 1 px of error by a dithered cross-fade, with skirts that meet the distant terrain as drawn and ink outlines that fade with the haze. A new model class, `monument`: 2,000–20,000, 300–2,000 and 50–300 triangles by level. A work is legible when it spans 8 effective pixels at 1080 lines from its reveal point; `VIEWS=reveal` checks it. P-021, option C2.
+
+### D-107 · 2026-11-30 · holds · Broken works keep their mystery
+
+Niklas: broken structures add to mystery, a gap in a bridge or a fallen colossus. Every gap has a cause in the history record; the player learns it from the dioramas around the work, from quests, or not at all, and the director leaves about a third of broken works without a quest about their cause. A gap never breaks a route the graph plans over: a broken bridge stands beside the crossing the road uses, or a later rope or timber span closes its gap.
+
+### D-108 · 2026-11-30 · holds · Works are the scale above dioramas
+
+Niklas: works should work together with dioramas, at a grander scale. One grammar at five scales: vignette, diorama, site (P-016, D-070), work and domain. A work kind is a diorama kind with three more fields (the thresholds it marks, its decay forms, its visibility class). Scales nest: a domain holds works, a work holds sites and dioramas at its feet, a pilgrimage's stair holds its stations. The landmark placer chooses and frames works (P-015); the diorama maker (D-071) furnishes them from each work's record. The catalog gains Niklas's kinds: hill figures, stone circles, pyramids, great castles, great walls, terraced gardens, world trees, villas, and a dragon's domain as the model of the domain scale.
+
+### D-109 · 2026-11-30 · holds · Works arrive in phases 3 and 4, without a default history
+
+Niklas left the timing to the recommendation. Since every work ties to the historian and the director, a phase-2 default history would be thrown away. Phase 3 takes four packages (thresholds and structures in the graph, the monument layer, the monument kit, works in the history record); phase 4 the framing, the pilgrimages and the domains; phase 8 the portal rings; phase 9 the works around the shards. Phase 2 takes one package for what the world shows today (WP-2.29, D-110). Replaces P-021's first recommendation (a default history in phase 2, option D2) before it was decided.
+
+### D-110 · 2026-11-30 · open · Natural landmarks: fewer, varied, in place
+
+**Question.** Niklas finds the natural wonders a little silly: too frequent, the pillars all alike, out of place. **Today** landform props are scattered by rock type over whole provinces (`src/world/props.ts`: 3% of 190 m cells on any limestone, 5% on dry layered sandstone, 30% on wet warm limestone), each kind is one model varied only by scale and turn, and a tower stands on level ground at a height unrelated to the relief; the 5–15 wonders are chosen by importance alone, with no check that anyone sees them. **Recommendation** (P-021, section 10): props only in 3–10 named fields per world, where the eroded ground is already broken, with heights that follow the local relief, talus and vegetation at the foot, and a generator of four to six base forms per kind; three to eight wonders, each legible from a road or a hub and open to adoption by the history; a review sheet on which Niklas keeps, reworks or drops each wonder kind. Package WP-2.29, after WP-2.17.
