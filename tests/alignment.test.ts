@@ -17,10 +17,15 @@ import {
   EARTHWORK_LIMITS,
   earthworks,
   fitPlan,
+  joinTunnels,
+  steepTunnelProfile,
   STRUCTURE,
   structureAt,
   TUNNEL_CUT,
+  TUNNEL_GRADE,
+  TUNNEL_JOIN,
 } from '../src/world/networks/alignment';
+import type { Structure } from '../src/world/networks/alignment';
 
 describe('plan fitting', () => {
   it('rounds corners with the minimum radius and keeps the ends', () => {
@@ -168,5 +173,68 @@ describe('a piece on the sphere', () => {
       checked++;
     }
     expect(checked).toBeGreaterThan(100);
+  });
+});
+
+describe('steep tunnels (D-104)', () => {
+  // Level ground, then a 40% slope 300 m high up to a plateau the road must reach.
+  const s = Array.from({ length: 401 }, (_, i) => i * 10);
+  const ground = s.map((x) => 100 + Math.min(300, Math.max(0, (x - 1000) * 0.4)));
+  const classGrade = s.map(() => 0.08);
+  const limits = () => EARTHWORK_LIMITS.main;
+  const ends = { startZ: ground[0], endZ: ground[ground.length - 1] };
+  const tunnels = (z: readonly number[]) =>
+    z.map((v, i) => structureAt(v, ground[i]!, EARTHWORK_LIMITS.main) === STRUCTURE.Tunnel);
+
+  it('climbs at up to TUNNEL_GRADE inside a tunnel and keeps the class grade on the ground', () => {
+    const plain = designProfile(ground, s, classGrade, ends);
+    const { design, grade } = steepTunnelProfile(ground, s, classGrade, limits, ends);
+    const before = tunnels(plain);
+    const after = tunnels(design);
+    expect(before.filter(Boolean).length).toBeGreaterThan(0);
+    // Shorter tunnels.
+    expect(after.filter(Boolean).length).toBeLessThan(before.filter(Boolean).length);
+    let steepest = 0;
+    for (let i = 1; i < s.length; i++) {
+      const g = Math.abs(design[i]! - design[i - 1]!) / (s[i]! - s[i - 1]!);
+      expect(g).toBeLessThanOrEqual(TUNNEL_GRADE + 1e-9);
+      // Off the tunnels, the class's grade.
+      if (!after[i] || !after[i - 1]) expect(g).toBeLessThanOrEqual(0.08 + 1e-9);
+      else steepest = Math.max(steepest, g);
+      // The steep bound only where the road is in a tunnel.
+      if (grade[i] === TUNNEL_GRADE) expect(after[i]).toBe(true);
+    }
+    expect(steepest).toBeGreaterThan(0.08);
+  });
+
+  it('changes nothing where the class profile has no tunnel', () => {
+    const gentle = s.map((x) => 100 + 0.05 * x);
+    const plain = designProfile(gentle, s, classGrade, {});
+    const { design } = steepTunnelProfile(gentle, s, classGrade, limits, {});
+    expect(design).toEqual(plain);
+  });
+});
+
+describe('joined tunnels', () => {
+  const T = STRUCTURE.Tunnel;
+  const C = STRUCTURE.Corridor;
+  const s = Array.from({ length: 12 }, (_, i) => i * 10);
+  const design = s.map(() => 100);
+  it('joins two tunnels across a short, deep cutting and nothing else', () => {
+    const run = (gapCut: number, gap: number) => {
+      const st = [C, T, T, ...Array<number>(gap).fill(C), T, T, C].concat(
+        Array<number>(12 - 6 - gap).fill(C),
+      ) as Structure[];
+      const ground = s.map((_, i) =>
+        st[i] === T ? 140 : i > 2 && i < 3 + gap ? 100 + gapCut : 110,
+      );
+      joinTunnels(st, s, design, ground);
+      return st;
+    };
+    expect(run(20, 2).slice(1, 7)).toEqual([T, T, T, T, T, T]);
+    expect(run(10, 2).slice(3, 5)).toEqual([C, C]);
+    // A gap longer than TUNNEL_JOIN stays a cutting.
+    expect(TUNNEL_JOIN).toBeLessThan(50);
+    expect(run(20, 4).slice(3, 7)).toEqual([C, C, C, C]);
   });
 });

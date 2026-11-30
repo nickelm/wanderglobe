@@ -1,0 +1,23 @@
+{
+  "name": "Timber crib abutment (1 m along x, 1 m tall, 1 m wide)",
+  "class": "building",
+  "ground": false,
+  "groups": {
+    "crib": "timber-dark",
+    "top": "timber"
+  },
+  "parts": [
+    {
+      "type": "box",
+      "group": "crib",
+      "center": [0, 0.45, 0],
+      "size": [1, 0.9, 1]
+    },
+    {
+      "type": "box",
+      "group": "top",
+      "center": [0, 0.95, 0],
+      "size": [1.04, 0.1, 1.04]
+    }
+  ]
+}

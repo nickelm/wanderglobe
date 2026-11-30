@@ -1,12 +1,15 @@
 /**
  * The start screen: a panel over the world map with the seed, a Generate button, the
  * generation's status line, the time of day and the weather for the walk, the
- * "Walk here" button that lights once a spot on the map has been clicked, and the saves:
- * a list to load or delete from, and a name and a Save button for the walk in progress.
+ * "Walk here" button that lights once a spot on the map has been clicked, the world's places
+ * (the sightseeing registry, `places.ts`) to start the walk at instead, and the saves: a list
+ * to load or delete from, and a name and a Save button for the walk in progress.
  * The screen only reports choices; the app acts.
  */
 import './app.css';
 import { presetName, WEATHER_PRESETS } from '../world/weather/presets';
+import type { Place } from './places';
+import { PlaceList } from './placesPanel';
 import type { WeatherPreset } from '../world/weather/presets';
 
 export interface StartOptions {
@@ -30,6 +33,8 @@ export interface StartScreenEvents {
   generate(seed: string): void;
   /** Walk from the spot last clicked on the map. */
   walk(): void;
+  /** Walk from in front of a place, facing it. */
+  walkAt(place: Place): void;
   weatherChanged(preset: WeatherPreset): void;
   /** Save the walk in progress under this name. */
   save(name: string): void;
@@ -55,6 +60,7 @@ export class StartScreen {
   private readonly saveButton: HTMLButtonElement;
   private readonly saveNote: HTMLDivElement;
   private readonly weatherSelect: HTMLSelectElement;
+  private readonly places: PlaceList;
 
   constructor(events: StartScreenEvents, seed: string, parent: HTMLElement = document.body) {
     const el = (this.el = document.createElement('div'));
@@ -74,6 +80,8 @@ export class StartScreen {
       <div class="wg-row"><label>Weather <select class="wg-weather"></select></label></div>
       <div class="wg-spot wg-note">Click the map to choose where to start.</div>
       <div class="wg-row"><button class="wg-primary wg-walk" disabled>Walk here</button></div>
+      <div class="wg-note">Or start at a place: the walk begins in front of it, facing it.</div>
+      <div class="wg-start-places"></div>
       <h2>Saves</h2>
       <div class="wg-saves"></div>
       <div class="wg-row">
@@ -129,10 +137,17 @@ export class StartScreen {
       events.weatherChanged(this.options.weather);
     });
     this.walkButton.addEventListener('click', () => events.walk());
+    this.places = new PlaceList((p) => events.walkAt(p));
+    q<HTMLDivElement>('.wg-start-places').appendChild(this.places.el);
     parent.appendChild(el);
   }
 
   private readonly events: StartScreenEvents;
+
+  /** The world's places to start at (empty until its roads are aligned). */
+  setPlaces(places: readonly Place[]): void {
+    this.places.setPlaces(places);
+  }
 
   /** Fills the list of saves, newest first. */
   setSaves(saves: readonly SaveSummary[]): void {

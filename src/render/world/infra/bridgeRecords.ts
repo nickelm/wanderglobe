@@ -9,7 +9,8 @@
  *   on its own, every piece carrying its site's span, height, arches and name.
  *
  * Each run takes its neighbors on the ground at both ends, so the deck meets the
- * formation. Pure: no three.js.
+ * formation. A line carries its bridge's arches and span and whether it crosses a
+ * river, which the kit lays its arches out by (`archLayout`). Pure: no three.js.
  */
 import { Vec3d } from '../../../core/vec3d';
 import { STRUCTURE } from '../../../world/networks/alignment';
@@ -106,7 +107,8 @@ export function bridgeRecords(al: Alignments, nb: NetworkBridges | null = null):
     const kind = crossingKind(al, c, al.cls[Math.min(best[1], best[0] + 1)] === main, nb);
     const span = al.crossings[o + 6]!;
     const b = nb ? al.crossingBridge[c]! : -1;
-    const line = lineOf(al, k, best[0], best[1], styleOf(kind));
+    const arches = kind === BridgeKind.Stone ? archCount(span) : 0;
+    const line = { ...lineOf(al, k, best[0], best[1], styleOf(kind)), arches, span, river: true };
     out.push({
       line,
       crossing: c,
@@ -114,7 +116,7 @@ export function bridgeRecords(al: Alignments, nb: NetworkBridges | null = null):
       kind,
       span,
       height: al.crossings[o + 9]!,
-      arches: kind === BridgeKind.Stone ? archCount(span) : 0,
+      arches,
       name: b >= 0 ? (nb!.road.names[b] ?? '') : '',
       ...measure(line, R),
     });
@@ -127,7 +129,12 @@ export function bridgeRecords(al: Alignments, nb: NetworkBridges | null = null):
     for (let i = site.i0 + 1; i <= site.i1; i++) {
       run += alignedPoint(al, k, i).distanceTo(alignedPoint(al, k, i - 1)) * R;
       if (run >= ARCH_PIECE || i === site.i1) {
-        const line = lineOf(al, k, a, i, styleOf(site.kind));
+        const line = {
+          ...lineOf(al, k, a, i, styleOf(site.kind)),
+          arches: site.arches,
+          span: site.span,
+          river: false,
+        };
         out.push({
           line,
           crossing: -1,

@@ -36,6 +36,8 @@ describe('model library', () => {
   const ids = Object.keys(MODEL_SPECS);
 
   it('has the town kit, the industry, the bridge kit, the trees, the cover and the walker', () => {
+    for (const gone of ['bridge-truss', 'bridge-brace', 'bridge-column'])
+      expect(ids).not.toContain(gone);
     for (const id of [
       'house',
       'house-large',
@@ -44,8 +46,10 @@ describe('model library', () => {
       'factory-hall',
       'stack',
       'fuel-tank',
-      'bridge-deck',
-      'bridge-truss',
+      'bridge-arch',
+      'bridge-pier',
+      'bridge-deck-timber',
+      'bridge-rope-gate',
       'tree-oak',
       'tree-fir',
       'cover-boulder',
@@ -299,7 +303,7 @@ describe('ink outline normals', () => {
   });
 
   it('gives every vertex of every library model a unit outline normal', () => {
-    for (const id of ['house', 'factory-hall', 'bridge-truss']) {
+    for (const id of ['house', 'factory-hall', 'bridge-arch']) {
       const m = buildModel(MODEL_SPECS[id]!, { noAo: true });
       for (let i = 0; i < m.outlineNormal.length; i += 3)
         expect(

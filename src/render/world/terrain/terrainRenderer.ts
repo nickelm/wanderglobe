@@ -34,6 +34,7 @@ import {
   clamp,
   dFdx,
   dFdy,
+  Discard,
   dot,
   float,
   Fn,
@@ -91,11 +92,13 @@ import { CityGround } from '../city/cityGround';
 import {
   LightShading,
   LightTables,
+  masonry,
   nightFactor,
   RoadShading,
   RoadStyle,
   ruralSpeckle,
 } from '../infra/roadShading';
+import { TunnelTables } from '../infra/tunnelTables';
 import { FaceSampler, tileGridCoordinate } from './faceShading';
 import { facetNormal } from './facets';
 import { LandShading, periodicValueNoise } from './landShading';
@@ -290,6 +293,8 @@ export class TerrainRenderer {
   readonly canopy = new CanopyStyle();
   private rivers: RiverTables | null = null;
   private roads: RiverTables | null = null;
+  /** The road tables with the tunnels' mouths after them, when the world has tunnels. */
+  private tunnels: TunnelTables | null = null;
   private lights: LightTables | null = null;
   private habitability = new HabitabilityTexture(null, 1);
   /** Road, pavement and night-light settings. */
@@ -397,7 +402,7 @@ export class TerrainRenderer {
         ((object as Mesh | undefined)?.userData.riverCount as number | undefined) ?? 0,
     );
     const radius = this.world?.radius ?? 1e6;
-    const roads = new RoadShading(this.roads, radius, this.roadStyle);
+    const roads = new RoadShading(this.tunnels ?? this.roads, radius, this.roadStyle);
     const lights = new LightShading(this.lights, radius);
     this.shellMaterial = canopyShellMaterial({
       style: this.canopy,
@@ -417,6 +422,8 @@ export class TerrainRenderer {
       );
     const roadStart = objectUniform('roadStart');
     const roadCount = objectUniform('roadCount');
+    const tunnelStart = objectUniform('tunnelStart');
+    const tunnelCount = objectUniform('tunnelCount');
     const lightStart = objectUniform('lightStart');
     const lightCount = objectUniform('lightCount');
     const wrapOrigin = uniform(new Vector3()).onObjectUpdate(
@@ -456,6 +463,11 @@ export class TerrainRenderer {
       const push = d.mul(PREPASS_PUSH).add(length(p).mul(PREPASS_ROUNDING)).mul(this.prepassPush);
       return p.add(rel.div(d).mul(push));
     })();
+    // The tunnels' mouths open in the pre-pass too, or its depth would close them.
+    depth.colorNode = Fn(() => {
+      this.openMouths(roads, tunnelStart, tunnelCount, exaggeration);
+      return vec4(0, 0, 0, 1);
+    })();
     this.depthMaterial = depth;
     // Meshes carry no rotation or scale, so object space is world space.
     const smoothNormal = normalize(up.sub(attribute('slope', 'vec3').mul(exaggeration)));
@@ -469,6 +481,9 @@ export class TerrainRenderer {
       // The pixel's smaller extent on the ground, for the snow's glints.
       const pixel = min(length(dFdx(positionWorld)), length(dFdy(positionWorld))).toVar();
       const heightWidth = max(fwidth(rawHeight), 1e-3).toVar();
+      // The ground opens at the tunnels' portals (after the derivatives: a discard demotes the
+      // fragment to a helper, which still takes them).
+      this.openMouths(roads, tunnelStart, tunnelCount, exaggeration);
       // Flat facets: each triangle's own normal.
       const normal = facetNormal(positionWorld, radial, smoothNormal, this.land.facets).toVar();
       // The land's inputs at the face's center, so its albedo is constant per face.
@@ -569,7 +584,18 @@ export class TerrainRenderer {
       // Micro-facets on bare dry land near a low camera: water,
       // towns and the canopy keep the facet's normal, and roads draw over them.
       // Roads and pavement over dry land and rivers (a road over a river reads as a bridge).
-      const paved = roads.coverage(planet, roadStart, roadCount, footprint, isDry).toVar();
+      // Causeways' fill banks, faced in dressed stone (D-102), found with the roads.
+      const causeway = {
+        normal,
+        up: radial,
+        steep: facetSteep,
+        face: float(0).toVar(),
+        along: float(0).toVar(),
+      };
+      const paved = roads
+        .coverage(planet, roadStart, roadCount, footprint, isDry, causeway)
+        .toVar();
+      const faced = causeway.face.mul(float(1).sub(snow)).mul(float(1).sub(canopy)).toVar();
       const micro = this.micro.evaluate({
         wrapped,
         normal,
@@ -580,6 +606,7 @@ export class TerrainRenderer {
           .mul(float(1).sub(river))
           .mul(float(1).sub(builtCover))
           .mul(float(1).sub(canopy))
+          .mul(float(1).sub(faced))
           .mul(step(paved.x, 0.99)),
         rock: ground.rock,
         dry: ground.dry,
@@ -595,7 +622,12 @@ export class TerrainRenderer {
           lights.urbanGround(planet, lightStart, lightCount, footprint, distance, this.cityGround),
         );
       });
-      const landAlbedo = mix(ground.albedo.mul(micro.shade), urban.xyz, builtCover.mul(urban.w));
+      const stone = this.land.wet(masonry(rawHeight, causeway.along, footprint));
+      const landAlbedo = mix(
+        mix(ground.albedo.mul(micro.shade), urban.xyz, builtCover.mul(urban.w)),
+        stone,
+        faced,
+      );
       // Falls: river water on steep facets is white water.
       // Standing water (a lake or the sea) takes no falls or white water: rivers run on
       // through lakes to their outlets, and their reaches there carry the inflow's
@@ -789,6 +821,25 @@ export class TerrainRenderer {
     return material;
   }
 
+  /**
+   * Discards a fragment inside a tunnel's mouth (`RoadShading.tunnelHole`), where the mesh
+   * has mouths in its list and the terrain is drawn at true scale (the bores are hidden
+   * while it is exaggerated).
+   */
+  private openMouths(
+    roads: RoadShading,
+    start: TslNode<'float'>,
+    count: TslNode<'float'>,
+    exaggeration: TslNode<'float'>,
+  ): void {
+    If(count.greaterThan(0).and(exaggeration.lessThan(1.001)), () => {
+      const planet = this.lighting.planetPosition(positionWorld);
+      If(roads.tunnelHole(planet, start, count).greaterThan(0.5), () => {
+        Discard();
+      });
+    });
+  }
+
   /** The current world (null before one is set). */
   get currentWorld(): TerrainWorld | null {
     return this.world;
@@ -845,6 +896,9 @@ export class TerrainRenderer {
     this.roads = world?.infra
       ? new RiverTables(world.infra, world.radius, { coarseMinWidth: 0, coarseCap: 300 })
       : null;
+    const mouths = world?.infra?.tunnelMouths;
+    this.tunnels =
+      mouths && mouths.count > 0 ? new TunnelTables(this.roads, mouths, world.radius) : null;
     this.lights = world?.infra
       ? new LightTables(
           world.infra.lights,
@@ -985,6 +1039,9 @@ export class TerrainRenderer {
     const road = this.roads?.rangeFor(t);
     mesh.userData.roadStart = road?.start ?? 0;
     mesh.userData.roadCount = road?.count ?? 0;
+    const tunnel = this.tunnels?.rangeFor(t);
+    mesh.userData.tunnelStart = tunnel?.start ?? 0;
+    mesh.userData.tunnelCount = tunnel?.count ?? 0;
     const light = this.lights?.rangeFor(t);
     mesh.userData.lightStart = light?.start ?? 0;
     mesh.userData.lightCount = light?.count ?? 0;

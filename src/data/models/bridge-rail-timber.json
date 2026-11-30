@@ -1,0 +1,22 @@
+{
+  "name": "Timber rail, top and middle bars (1 m along x)",
+  "class": "building",
+  "ground": false,
+  "groups": {
+    "rail": "timber"
+  },
+  "parts": [
+    {
+      "type": "box",
+      "group": "rail",
+      "center": [0, 1.0, 0],
+      "size": [1, 0.13, 0.15]
+    },
+    {
+      "type": "box",
+      "group": "rail",
+      "center": [0, 0.55, 0],
+      "size": [1, 0.1, 0.1]
+    }
+  ]
+}
