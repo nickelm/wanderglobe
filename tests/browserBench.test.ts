@@ -59,6 +59,7 @@ function standIn() {
     cities: updater(),
     props: updater(),
     bridges: updater(),
+    tunnels: updater(),
     shadows: updater(),
     volumetrics: updater(),
     draw: () => {
@@ -71,6 +72,7 @@ function standIn() {
         'cities',
         'props',
         'bridges',
+        'tunnels',
         'shadows',
         'volumetrics',
       ] as const)

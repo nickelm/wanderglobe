@@ -469,6 +469,16 @@ Niklas, reviewing WP-2.2b in the browser (2026-11-30): the mountain road climbin
 
 **Decision** (Niklas, 2026-11-30): lean into the fantasy. Grand stone bridges stay: a fill deeper than about 25 m becomes a bridge of stone arches over the valley. Rope suspension bridges carry local roads over deep gorges; only modern bridges are out (no steel trusses, cables or concrete). Causeways, stone-faced embankments, take the middle fills. Tunnels are not out: where a road would climb too steeply it goes into a carved, torch-lit tunnel in the manner of the reference game's dwarven roads, and tunnels may wind with their route and have rough-hewn walls. The world side is WP-2.2c (revised the same day); the kit that draws arches, rope bridges, causeway walls, portals and tunnel interiors is WP-2.2d.
 
+### D-103 · 2026-11-30 · open · A floor inside a tunnel for the one height function
+
+**Question.** WP-2.2e draws carved tunnels: a bore along the road's design line, torches, portals, and the terrain opened at each mouth. The one height function (Rule 12) knows only the terrain's surface, so a character walks over the hill, not through the tunnel, and the cameras clear the hill above it. How should the world give a character the tunnel's floor? **Today** nothing does: a tunnel is to be seen, not walked. **Recommendation.** A second, layered query beside the height function: given a position and the height the character stands at, the floor of any tunnel bore that contains it (the aligned tunnel runs, as segments with their design elevation), else the surface. The height function itself stays the surface, so trees, buildings and tiles are untouched; the character controller (`src/game/character/`) and the chase camera ask the layered query. Take it up with the character work that needs it (P-019's later packages, or WP-2.24's movement tuning), and the same query then serves caves and the dwarven halls of later phases.
+
+### D-104 · 2026-11-30 · holds · Tunnels may be steep; a way to jump to places; delves proposed
+
+Niklas, reviewing WP-2.2e (2026-11-30). **Steep tunnels.** Tunnels may climb steeply, like the reference game's dwarven roads: inside a tunnel the profile may climb at the tunnel grade (25%) whatever the road class's own limit. **Finding places.** He could hardly find a tunnel, and one he found had a malformed entrance: the app gains a way to jump the free camera to the nearest or next tunnel portal or bridge of each kind (the debug panel's Places, `?goto=`), and the render preview a view that frames a world's tunnel portals, to fix the entrances in real terrain. **Delves.** A long tunnel should be able to become a giant dungeon: P-021.
+
+Niklas, the same day: delves are for later (P-021, prioritized); the places become a sightseeing list that grows as landmarks are added, which the player can also start the walk from instead of clicking the map; the history will use these features.
+
 ## Decisions on P-022, landmarks and megastructures
 
 Niklas's answers of 2026-11-30 to P-022 (`docs/proposals/P-022-landmarks-and-megastructures.md`), which holds the design in full: he agreed with the proposal and its recommendations, added kinds and two principles, and left the timing to the recommendation.

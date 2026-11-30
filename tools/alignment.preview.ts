@@ -240,7 +240,7 @@ it('aligns the network of a world', async () => {
     }
     const ropeSites = sites.filter((x) => x.kind === BridgeKind.Rope).length;
     console.log(
-      `tunnels: ${s.tunnel.count}, ${s.tunnel.km.toFixed(1)} km, longest ${s.tunnel.longest.toFixed(2)} km; ` +
+      `tunnels: ${s.tunnel.count}, ${s.tunnel.km.toFixed(1)} km, longest ${s.tunnel.longest.toFixed(2)} km, steepest ${(100 * s.tunnel.steepest).toFixed(1)}% (${s.tunnel.steepKm.toFixed(1)} km over 12%); ` +
         `arches over valleys: ${s.arches.count} (${sites.length - ropeSites} stone, ${ropeSites} rope), ` +
         `${s.arches.km.toFixed(1)} km, longest ${s.arches.longest.toFixed(2)} km, ` +
         `${sites.reduce((n, x) => n + x.arches, 0)} arches; ` +

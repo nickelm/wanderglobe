@@ -1,0 +1,29 @@
+{
+  "name": "Tunnel torch: an iron bracket on a wall plate and a pitch torch (real size: x out of the wall, y up; the flame's foot at [0.44, 0.42, 0])",
+  "class": "building",
+  "ground": false,
+  "groups": {
+    "iron": "#3A3530",
+    "stick": "timber-dark"
+  },
+  "parts": [
+    { "type": "box", "group": "iron", "center": [-0.22, 0, 0], "size": [0.56, 0.4, 0.24] },
+    { "type": "box", "group": "iron", "center": [0.2, -0.08, 0], "size": [0.42, 0.06, 0.06] },
+    {
+      "type": "frustum",
+      "group": "iron",
+      "center": [0.42, -0.12, 0],
+      "base": [0.08, 0.08],
+      "top": [0.16, 0.16],
+      "height": 0.14
+    },
+    {
+      "type": "cylinder",
+      "group": "stick",
+      "from": [0.41, -0.3, 0],
+      "to": [0.44, 0.42, 0],
+      "radius": 0.035,
+      "sides": 4
+    }
+  ]
+}

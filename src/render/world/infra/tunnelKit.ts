@@ -1,0 +1,728 @@
+/**
+ * The tunnel kit (visual-style Part I, Tunnels): a carved tunnel of the alignment tier
+ * (`tunnelRecords`) becomes a rough-hewn bore along its design line, torches on its
+ * walls and a carved stone portal at each mouth, built in chunks of at most
+ * `TUNNEL.chunk` m so a long tunnel is built only where the camera comes near it.
+ *
+ * - **Bore.** Rings every `TUNNEL.ring` m or less along the floor's line, each a profile
+ *   of walls rising `TUNNEL.spring` m to a flattened round arch (`profileHeight`), its
+ *   vertices moved in or out along the profile's normal by a seeded jitter and a slow
+ *   swell: faceted, flat-shaded rock in dark warm grays, sooted over the torches, on a
+ *   floor of packed gravel (main roads) or earth. Rings stand plumb, sheared to the
+ *   grade like the bridge kit's frames. The jitter is a pure function of the tunnel's
+ *   key and the ring's index, so chunks meet seamlessly.
+ * - **Torches** (`torchLayout`): an iron bracket on a wall plate and a pitch torch
+ *   (spec `tunnel-torch`), set against the hewn wall, and a flame of ten triangles that
+ *   the layer draws in an emissive material; two more flank each portal.
+ * - **Portals** (spec `tunnel-portal`): a headwall of dressed stone with a voussoir ring,
+ *   keystone, imposts and cornice, whose jambs and ring soffit line the mouth
+ *   `TUNNEL.lining` m deep, set into the hillside where the cutting's cone ends.
+ *
+ * Every vertex carries its place in the bore's frame, (s, u, v): arc length, offset
+ * to the right and height over the floor, and its normal in that frame (along, right,
+ * up), so the layer's shader lights it from the torches' positions along the run
+ * without real lights. Positions are float32 offsets (m) from the chunk's origin on the
+ * sphere, in the planet frame. Pure: no three.js.
+ */
+import { rng } from '../../../core/rng';
+import type { WorldSeed } from '../../../core/rng';
+import { Vec3d } from '../../../core/vec3d';
+import { hexToLinear } from '../../common/models/palettes';
+import { kitModel, mergeParts } from './bridgeKit';
+import type { Placement } from './bridgeKit';
+import { CUTTING, torchLayout, TUNNEL, tunnelFrame, tunnelPoint } from './tunnelRecords';
+import type { TorchLayout, TunnelRecord } from './tunnelRecords';
+
+/** The portal spec's opening is this wide at half (m); narrower bores scale it across. */
+export const PORTAL_HALF_WIDTH = 5.5;
+/**
+ * Depth (m) of the portal spec's lining, and of a mouth's lining (less in a short tunnel):
+ * deep enough that the cutting's cone stands over the bore's crown behind it.
+ */
+export const PORTAL_DEPTH = 10;
+/** The sett apron before each portal (m), as long as the terrain opens before the face. */
+export const APRON = TUNNEL.apron;
+/** The apron reaches this far beyond the opening on either side, under the jambs' feet (m). */
+export const APRON_SIDE = 1.2;
+/** The portal spec's jambs reach this far beyond the opening (m, at full width). */
+const JAMB_WIDTH = 3;
+/** A portal's torches: their flames' height over the floor (m). */
+export const PORTAL_TORCH_HEIGHT = 3.5;
+/** The torch spec's flame foot (model frame, m). */
+const FLAME_FOOT: [number, number] = [0.44, 0.42];
+
+/** Wall rock (dark warm grays), soot, and the floors' gravel and earth (sRGB). */
+export const TUNNEL_COLORS = {
+  rock: ['#6E675E', '#7B7368', '#625B53', '#746B5F'] as const,
+  soot: '#2E2925',
+  gravel: '#8C806C',
+  earth: '#7A6A52',
+  /** The aprons before the portals: setts, as the bridge decks'. */
+  setts: '#958B7C',
+  /** The flame: its foot and its tip. */
+  flame: ['#FFE2A0', '#FF8A2A'] as const,
+};
+
+export interface TunnelChunk {
+  /** Index of the tunnel in its list, and of the chunk along it. */
+  tunnel: number;
+  index: number;
+  /** Arc lengths of its ends. */
+  s0: number;
+  s1: number;
+  /** Bore rings it holds (indices into `boreRings`), first and last. */
+  r0: number;
+  r1: number;
+  /** Whether it holds the entry or exit portal (and the lining's floor). */
+  entry: boolean;
+  exit: boolean;
+  /** Bounding sphere: center (unit direction) and radius (m). */
+  center: Vec3d;
+  radius: number;
+}
+
+/** A bore's linings and rough rings: the rings' arc lengths from lining to lining. */
+export interface BoreRings {
+  /** Depth of each mouth's lining (m). */
+  lining: number;
+  /** Arc lengths of the rough bore's rings; empty when the linings meet. */
+  s: number[];
+}
+
+/** The rough bore's rings between the linings, overlapping each by half a meter. */
+export function boreRings(t: TunnelRecord): BoreRings {
+  const lining = Math.min(PORTAL_DEPTH, t.length / 2);
+  if (t.length <= 2 * PORTAL_DEPTH) return { lining, s: [] };
+  const a = t.portals[0] + lining - 0.5;
+  const b = t.portals[1] - lining + 0.5;
+  const n = Math.max(1, Math.ceil((b - a) / TUNNEL.ring));
+  return { lining, s: Array.from({ length: n + 1 }, (_, k) => a + ((b - a) * k) / n) };
+}
+
+/** The chunks of tunnel `t` (number `index` in its list): rings in runs of about `TUNNEL.chunk` m. */
+export function tunnelChunks(t: TunnelRecord, index: number, R: number): TunnelChunk[] {
+  const { s } = boreRings(t);
+  const out: TunnelChunk[] = [];
+  const rings = Math.max(0, s.length - 1);
+  const per = Math.max(1, Math.round(TUNNEL.chunk / TUNNEL.ring));
+  const n = Math.max(1, Math.ceil(rings / per));
+  for (let c = 0; c < n; c++) {
+    const r0 = Math.min(rings, c * per);
+    const r1 = Math.min(rings, (c + 1) * per);
+    const entry = c === 0;
+    const exit = c === n - 1;
+    const s0 = entry ? t.portals[0] : s[r0]!;
+    const s1 = exit ? t.portals[1] : s[r1]!;
+    const mid = tunnelPoint(t, (s0 + s1) / 2, R);
+    const ends = [tunnelPoint(t, s0, R), tunnelPoint(t, s1, R)];
+    const radius = Math.max(...ends.map((e) => e.distanceTo(mid))) + 20;
+    out.push({
+      tunnel: index,
+      index: c,
+      s0,
+      s1,
+      r0,
+      r1,
+      entry,
+      exit,
+      center: mid.normalize(),
+      radius,
+    });
+  }
+  return out;
+}
+
+/**
+ * The chunks whose bounding sphere comes within `range` m (along the ground) of unit
+ * direction `radial` under the camera: those a layer builds and draws.
+ */
+export function chunksNear(
+  chunks: readonly TunnelChunk[],
+  radial: Readonly<Vec3d>,
+  range: number,
+  R: number,
+): number[] {
+  const out: number[] = [];
+  chunks.forEach((c, i) => {
+    const d = Math.acos(Math.min(1, c.center.dot(radial))) * R;
+    if (d <= range + c.radius) out.push(i);
+  });
+  return out;
+}
+
+/** The seeded key of a tunnel's rock: its walls' jitter and colors. */
+export function tunnelKey(seed: WorldSeed, t: TunnelRecord): number {
+  return Math.floor(rng(seed, 'tunnel-walls').fork(`${t.link}/${t.i0}`).nextFloat() * 2 ** 32);
+}
+
+/** A 0..1 hash of a key and two integers. */
+function hash(key: number, a: number, b: number): number {
+  let h = (key ^ Math.imul(a + 0x3c6ef372, 0x9e3779b1) ^ Math.imul(b + 0x7f4a7c15, 0x85ebca6b)) | 0;
+  h = Math.imul(h ^ (h >>> 16), 0x7feb352d);
+  h = Math.imul(h ^ (h >>> 15), 0x846ca68b);
+  h ^= h >>> 16;
+  return (h >>> 0) / 2 ** 32;
+}
+
+/** Profile vertices per ring: three up each wall, five inside the arch. */
+const ARCH_STEPS = 6;
+
+/** The bore's nominal profile: (u, v) and the outward normal (nu, nv) of each vertex. */
+export function boreProfile(halfWidth: number): [number, number, number, number][] {
+  const B = halfWidth;
+  const Hs = TUNNEL.spring;
+  const rho = Math.min(TUNNEL.rise, B);
+  const out: [number, number, number, number][] = [
+    [-B, 0, -1, 0],
+    [-B, Hs / 2, -1, 0],
+    [-B, Hs, -1, 0.15],
+  ];
+  for (let m = 1; m < ARCH_STEPS; m++) {
+    const th = Math.PI - (Math.PI * m) / ARCH_STEPS;
+    const nu = Math.cos(th) / B;
+    const nv = Math.sin(th) / rho;
+    const l = Math.hypot(nu, nv);
+    out.push([B * Math.cos(th), Hs + rho * Math.sin(th), nu / l, nv / l]);
+  }
+  out.push([B, Hs, 1, 0.15], [B, Hs / 2, 1, 0], [B, 0, 1, 0]);
+  return out;
+}
+
+/**
+ * The rough profile of ring `k` of a bore (`boreRings`): (u, v, ds) per vertex, the nominal
+ * profile moved along its normals by the jitter and the swell, which fade in over the first
+ * and last rings so the bore meets its linings. Floor corners move only outward and stay on
+ * the floor.
+ */
+export function roughRing(
+  key: number,
+  halfWidth: number,
+  k: number,
+  rings: number,
+  s: number,
+): [number, number, number][] {
+  const fade = Math.min(1, Math.min(k, rings - k) / 2);
+  const prof = boreProfile(halfWidth);
+  // The swell: value noise over 9 m along the bore, per vertex.
+  const cell = s / 9;
+  const c0 = Math.floor(cell);
+  const f = cell - c0;
+  const w = f * f * (3 - 2 * f);
+  return prof.map(([u, v, nu, nv], j) => {
+    const swell = (hash(key, c0, j + 100) * (1 - w) + hash(key, c0 + 1, j + 100) * w - 0.5) * 2;
+    let off = fade * (TUNNEL.jitter * (2 * hash(key, k, j) - 1) + TUNNEL.swell * swell + 0.1);
+    const floor = v === 0;
+    if (floor) off = Math.max(off, 0);
+    const ds = floor ? 0 : fade * 0.35 * (2 * hash(key, k, j + 50) - 1);
+    return [u + nu * off, floor ? 0 : v + nv * off, ds];
+  });
+}
+
+export interface TunnelGeometry {
+  /** The chunk's origin: the floor's axis point at its first end, on the sphere (m, planet frame). */
+  origin: Vec3d;
+  /** Three vertices per triangle: offsets from `origin` (m), flat normals, linear colors. */
+  position: Float32Array;
+  normal: Float32Array;
+  color: Float32Array;
+  /** Per vertex: arc length, offset to the right and height over the floor (m). */
+  bore: Float32Array;
+  /** Per vertex: its normal in the bore's frame (along, right, up). */
+  boreNormal: Float32Array;
+  triangles: number;
+  /** Flames: offsets from `origin`, colors, and per vertex its flame's foot (offset) and number. */
+  flames: { position: Float32Array; color: Float32Array; foot: Float32Array; triangles: number };
+  /** Bounding radius about the origin (m). */
+  radius: number;
+}
+
+/** Collects triangles with their attributes. */
+class Sink {
+  readonly position: number[] = [];
+  readonly normal: number[] = [];
+  readonly color: number[] = [];
+  readonly bore: number[] = [];
+  readonly boreNormal: number[] = [];
+
+  constructor(readonly origin: Vec3d) {}
+
+  /**
+   * A triangle of planet-frame points with their (s, u, v), its normal turned toward
+   * `inside` (a planet-frame point), in the bore frame `fr`.
+   */
+  tri(
+    p: [Vec3d, Vec3d, Vec3d],
+    q: [number, number, number][],
+    color: [number, number, number],
+    inside: Vec3d,
+    fr: { u: Vec3d; f: Vec3d; r: Vec3d },
+  ): void {
+    const e1 = p[1].clone().sub(p[0]);
+    const e2 = p[2].clone().sub(p[0]);
+    const n = e1.cross(e2);
+    const len = n.length();
+    if (len < 1e-9) return;
+    n.scale(1 / len);
+    const c = p[0]
+      .clone()
+      .add(p[1])
+      .add(p[2])
+      .scale(1 / 3);
+    if (n.dot(inside.clone().sub(c)) < 0) n.scale(-1);
+    for (let i = 0; i < 3; i++) {
+      this.position.push(p[i]!.x - this.origin.x, p[i]!.y - this.origin.y, p[i]!.z - this.origin.z);
+      this.normal.push(n.x, n.y, n.z);
+      this.color.push(...color);
+      this.bore.push(...q[i]!);
+      this.boreNormal.push(n.dot(fr.f), n.dot(fr.r), n.dot(fr.u));
+    }
+  }
+}
+
+const linear = (hex: string) => hexToLinear(hex);
+
+/**
+ * The floor's planet-frame point at arc length `s`, `u` m to the right and `v` m up, `ds`
+ * m further along: the ring's frame at `s`, plumb.
+ */
+function at(t: TunnelRecord, s: number, u: number, v: number, R: number, ds = 0): Vec3d {
+  const { f, r } = tunnelFrame(t, s);
+  return tunnelPoint(t, s, R, v).addScaled(r, u).addScaled(f, ds);
+}
+
+/**
+ * Where the rough walls stand at arc length `s`, `height` m over the floor: |u| of the left
+ * and right wall, between the wall's middle and its springing; the nominal half-width in
+ * the linings.
+ */
+function wallAt(
+  t: TunnelRecord,
+  key: number,
+  rings: BoreRings,
+  s: number,
+  height: number,
+): { left: number; right: number } {
+  const S = rings.s;
+  const B = t.halfWidth;
+  if (S.length < 2 || s <= S[0]! || s >= S[S.length - 1]!) return { left: B, right: B };
+  let k = 0;
+  while (k + 1 < S.length - 1 && S[k + 1]! <= s) k++;
+  const f = (s - S[k]!) / (S[k + 1]! - S[k]!);
+  const n = S.length - 1;
+  const hs = TUNNEL.spring;
+  const g = Math.min(1, Math.max(0, (height - hs / 2) / (hs / 2)));
+  const last = boreProfile(B).length - 1;
+  const sides = (ring: [number, number, number][]) => ({
+    left: -(ring[1]![0] * (1 - g) + ring[2]![0] * g),
+    right: ring[last - 1]![0] * (1 - g) + ring[last - 2]![0] * g,
+  });
+  const a = sides(roughRing(key, B, k, n, S[k]!));
+  const b = sides(roughRing(key, B, k + 1, n, S[k + 1]!));
+  return { left: a.left * (1 - f) + b.left * f, right: a.right * (1 - f) + b.right * f };
+}
+
+/** A torch on the wall: its bracket's placement and its flame's foot (planet frame). */
+interface TorchAt {
+  bracket: Placement;
+  flame: Vec3d;
+  /** The torch's number along the run (portal torches get −1 − their place). */
+  k: number;
+}
+
+function wallTorch(
+  t: TunnelRecord,
+  key: number,
+  rings: BoreRings,
+  s: number,
+  side: number,
+  k: number,
+  R: number,
+): TorchAt {
+  const v = TUNNEL.torchHeight - FLAME_FOOT[1];
+  const wall = wallAt(t, key, rings, s, v);
+  const reach = (side > 0 ? wall.right : wall.left) - 0.03;
+  const { u, f, r } = tunnelFrame(t, s);
+  const plate = tunnelPoint(t, s, R, v).addScaled(r, side * reach);
+  const x = r.clone().scale(-side);
+  const bracket: Placement = { model: 'tunnel-torch', at: plate, x, y: u.clone(), z: f.clone() };
+  const flame = plate.clone().addScaled(x, FLAME_FOOT[0]).addScaled(u, FLAME_FOOT[1]);
+  return { bracket, flame, k };
+}
+
+/** The (s, u, v) of the flames of a portal's two torches, at arc length `face`, inward `dir`. */
+export function portalTorches(
+  t: TunnelRecord,
+  face: number,
+  dir: number,
+): [number, number, number][] {
+  const u = t.halfWidth + (JAMB_WIDTH / 2) * (t.halfWidth / PORTAL_HALF_WIDTH);
+  const s = face - dir * FLAME_FOOT[0];
+  return [
+    [s, -u, PORTAL_TORCH_HEIGHT],
+    [s, u, PORTAL_TORCH_HEIGHT],
+  ];
+}
+
+/** The portal's placement at the face at arc length `face`, its lining `depth` m inward `dir`. */
+export function portalPlacement(
+  t: TunnelRecord,
+  face: number,
+  dir: number,
+  depth: number,
+  R: number,
+): Placement {
+  const a = tunnelPoint(t, face, R);
+  const b = tunnelPoint(t, face + dir * depth, R);
+  const { u, r } = tunnelFrame(t, face + (dir * depth) / 2);
+  return {
+    model: 'tunnel-portal',
+    at: a.clone().add(b).scale(0.5),
+    x: r.scale(t.halfWidth / PORTAL_HALF_WIDTH),
+    y: u,
+    z: b.sub(a).scale(1 / PORTAL_DEPTH),
+  };
+}
+
+/** A flame: a five-sided double cone 0.55 m tall on its foot, standing up `up`. */
+function flame(sink: number[][], foot: Vec3d, up: Vec3d, across: Vec3d, origin: Vec3d, k: number) {
+  const side = up.clone().cross(across).normalize();
+  const tip = foot.clone().addScaled(up, 0.55);
+  const base = foot.clone().addScaled(up, -0.04);
+  const ring: Vec3d[] = [];
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * 2 * Math.PI;
+    ring.push(
+      foot
+        .clone()
+        .addScaled(up, 0.14)
+        .addScaled(across, 0.11 * Math.cos(a))
+        .addScaled(side, 0.11 * Math.sin(a)),
+    );
+  }
+  const hot = linear(TUNNEL_COLORS.flame[0]);
+  const cool = linear(TUNNEL_COLORS.flame[1]);
+  const put = (p: Vec3d, c: number[]) => {
+    sink[0]!.push(p.x - origin.x, p.y - origin.y, p.z - origin.z);
+    sink[1]!.push(...c);
+    sink[2]!.push(foot.x - origin.x, foot.y - origin.y, foot.z - origin.z, k);
+  };
+  for (let i = 0; i < 5; i++) {
+    const a = ring[i]!;
+    const b = ring[(i + 1) % 5]!;
+    put(a, hot);
+    put(b, hot);
+    put(tip, cool);
+    put(b, hot);
+    put(a, hot);
+    put(base, hot);
+  }
+}
+
+/** The bore, torches and portals of chunk `c` of tunnel `t`, its rock seeded by `key`. */
+export function buildTunnelChunk(
+  t: TunnelRecord,
+  c: TunnelChunk,
+  R: number,
+  key: number,
+): TunnelGeometry {
+  const origin = tunnelDirection0(t, c.s0, R);
+  const sink = new Sink(origin);
+  const rings = boreRings(t);
+  const S = rings.s;
+  const n = S.length - 1;
+  const B = t.halfWidth;
+  const rock = TUNNEL_COLORS.rock.map(linear);
+  const soot = linear(TUNNEL_COLORS.soot);
+  const floorColor = linear(t.main ? TUNNEL_COLORS.gravel : TUNNEL_COLORS.earth);
+  const torches = torchLayout(t);
+  const torchS = (k: number) => torches.first + k * torches.spacing;
+  const sideOf = (k: number) => torches.side * (k % 2 === 0 ? 1 : -1);
+  /** How sooted the rock is at (s, u, v): over the nearest torch, up its side of the arch. */
+  const sooted = (s: number, u: number, v: number) => {
+    const k = Math.min(
+      torches.count - 1,
+      Math.max(0, Math.round((s - torches.first) / torches.spacing)),
+    );
+    const along = Math.abs(s - torchS(k));
+    const across = Math.abs(u - sideOf(k) * B);
+    const up = v - TUNNEL.torchHeight;
+    if (up < 0.2) return 0;
+    return Math.max(0, 1 - Math.hypot(along / 2.2, across / 3)) * Math.min(1, up / 1.2);
+  };
+
+  // The rough bore's rings in this chunk: walls and floor.
+  if (n > 0) {
+    const ringPts: { p: Vec3d[]; q: [number, number, number][] }[] = [];
+    for (let k = c.r0; k <= c.r1; k++) {
+      const rough = roughRing(key, B, k, n, S[k]!);
+      ringPts.push({
+        p: rough.map(([u, v, ds]) => at(t, S[k]!, u, v, R, ds)),
+        q: rough.map(([u, v, ds]) => [S[k]! + ds, u, v] as [number, number, number]),
+      });
+    }
+    for (let k = c.r0; k < c.r1; k++) {
+      const A = ringPts[k - c.r0]!;
+      const Bq = ringPts[k + 1 - c.r0]!;
+      const sm = (S[k]! + S[k + 1]!) / 2;
+      const fr = tunnelFrame(t, sm);
+      const inside = tunnelPoint(t, sm, R, TUNNEL.spring * 0.6);
+      for (let j = 0; j + 1 < A.p.length; j++) {
+        const quad = (i0: number, i1: number, i2: number, part: number) => {
+          const pts = [A, A, Bq, Bq];
+          const idx = [j, j + 1, j + 1, j];
+          const P = [i0, i1, i2].map((i) => pts[i]!.p[idx[i]!]!) as [Vec3d, Vec3d, Vec3d];
+          const Q = [i0, i1, i2].map((i) => pts[i]!.q[idx[i]!]!) as [
+            [number, number, number],
+            [number, number, number],
+            [number, number, number],
+          ];
+          // Rock in patches two rings by two vertices, each face a little lighter or darker.
+          const base = rock[Math.floor(hash(key, k >> 1, (j >> 1) + 200) * rock.length)]!;
+          const shade = 0.9 + 0.2 * hash(key, k * 2 + part, j + 300);
+          const cq = Q.reduce(
+            (a, b) => [a[0] + b[0] / 3, a[1] + b[1] / 3, a[2] + b[2] / 3],
+            [0, 0, 0],
+          );
+          const sw = sooted(cq[0], cq[1], cq[2]);
+          const col = base.map((x, i) => (x * (1 - 0.75 * sw) + soot[i]! * 0.75 * sw) * shade) as [
+            number,
+            number,
+            number,
+          ];
+          sink.tri(P, Q, col, inside, fr);
+        };
+        quad(0, 1, 2, 0);
+        quad(0, 2, 3, 1);
+      }
+      // The floor between the walls' feet.
+      const last = A.p.length - 1;
+      const P = [A.p[0]!, A.p[last]!, Bq.p[last]!, Bq.p[0]!];
+      const Q = [A.q[0]!, A.q[last]!, Bq.q[last]!, Bq.q[0]!];
+      const above = tunnelPoint(t, sm, R, 3);
+      sink.tri([P[0]!, P[1]!, P[2]!], [Q[0]!, Q[1]!, Q[2]!], floorColor, above, fr);
+      sink.tri([P[0]!, P[2]!, P[3]!], [Q[0]!, Q[2]!, Q[3]!], floorColor, above, fr);
+    }
+  }
+
+  // The linings' floors, from each face to the rough bore (or across a short tunnel).
+  const floorRun = (s0: number, s1: number) => {
+    const m = Math.max(1, Math.ceil(Math.abs(s1 - s0) / TUNNEL.ring));
+    for (let i = 0; i < m; i++) {
+      const a = s0 + ((s1 - s0) * i) / m;
+      const b = s0 + ((s1 - s0) * (i + 1)) / m;
+      const sm = (a + b) / 2;
+      const fr = tunnelFrame(t, sm);
+      const P = [at(t, a, -B, 0, R), at(t, a, B, 0, R), at(t, b, B, 0, R), at(t, b, -B, 0, R)];
+      const Q: [number, number, number][] = [
+        [a, -B, 0],
+        [a, B, 0],
+        [b, B, 0],
+        [b, -B, 0],
+      ];
+      const above = tunnelPoint(t, sm, R, 3);
+      sink.tri([P[0]!, P[1]!, P[2]!], [Q[0]!, Q[1]!, Q[2]!], floorColor, above, fr);
+      sink.tri([P[0]!, P[2]!, P[3]!], [Q[0]!, Q[2]!, Q[3]!], floorColor, above, fr);
+    }
+  };
+  const mid = (t.portals[0] + t.portals[1]) / 2;
+  if (c.entry) floorRun(t.portals[0], n > 0 ? S[0]! + 0.5 : mid);
+  if (c.exit) floorRun(n > 0 ? S[n]! - 0.5 : mid, t.portals[1]);
+  // Before each portal: with a cutting, its paved floor between the walls (setts over the
+  // apron, the road's own floor beyond); without, the apron.
+  const setts = linear(TUNNEL_COLORS.setts);
+  const walls: { place: Placement; s: number }[] = [];
+  for (const [face, dir, mine, ap] of [
+    [t.portals[0], 1, c.entry, t.approaches[0]],
+    [t.portals[1], -1, c.exit, t.approaches[1]],
+  ] as const) {
+    if (!mine) continue;
+    if (!ap) {
+      const a = face - dir * APRON;
+      const fr = tunnelFrame(t, face);
+      const W = B + APRON_SIDE;
+      const P = [
+        at(t, a, -W, 0.05, R),
+        at(t, a, W, 0.05, R),
+        at(t, face, W, 0.05, R),
+        at(t, face, -W, 0.05, R),
+      ];
+      const Q: [number, number, number][] = [
+        [a, -W, 0.05],
+        [a, W, 0.05],
+        [face, W, 0.05],
+        [face, -W, 0.05],
+      ];
+      const above = tunnelPoint(t, face, R, 3);
+      sink.tri([P[0]!, P[1]!, P[2]!], [Q[0]!, Q[1]!, Q[2]!], setts, above, fr);
+      sink.tri([P[0]!, P[2]!, P[3]!], [Q[0]!, Q[2]!, Q[3]!], setts, above, fr);
+      continue;
+    }
+    const H = ap.halfWidth;
+    /** Up, outward along the road and right at sample `q`. */
+    const frameAt = (q: number) => {
+      const n = ap.points.length;
+      const u = ap.points[q]!.clone();
+      const f =
+        q + 1 < n
+          ? ap.points[q + 1]!.clone().sub(ap.points[q]!)
+          : ap.points[q]!.clone().sub(ap.points[q - 1]!);
+      f.addScaled(u, -f.dot(u)).normalize();
+      // Right as the bore's frame has it (along increasing arc length): the entry's road out
+      // runs against it.
+      return { u, f, r: f.clone().cross(u).normalize().scale(-dir) };
+    };
+    const P = (q: number, lateral: number, v: number) => {
+      const { r } = frameAt(q);
+      return ap.points[q]!.clone()
+        .scale(R + ap.floor[q]! + v)
+        .addScaled(r, lateral);
+    };
+    for (let q = 0; q + 1 < ap.points.length; q++) {
+      const s0 = face - dir * ap.d[q]!;
+      const s1 = face - dir * ap.d[q + 1]!;
+      const fr = tunnelFrame(t, face);
+      const color =
+        ap.d[q]! < APRON - 1e-6
+          ? setts
+          : linear(t.main ? TUNNEL_COLORS.gravel : TUNNEL_COLORS.earth);
+      const quad = [P(q, -H, 0.05), P(q, H, 0.05), P(q + 1, H, 0.05), P(q + 1, -H, 0.05)];
+      const Q: [number, number, number][] = [
+        [s0, -H, 0.05],
+        [s0, H, 0.05],
+        [s1, H, 0.05],
+        [s1, -H, 0.05],
+      ];
+      const above = P(q, 0, 3);
+      sink.tri([quad[0]!, quad[1]!, quad[2]!], [Q[0]!, Q[1]!, Q[2]!], color, above, fr);
+      sink.tri([quad[0]!, quad[2]!, quad[3]!], [Q[0]!, Q[2]!, Q[3]!], color, above, fr);
+      // The walls: dressed stone from a meter under the floor to the cutting's depth.
+      const top = Math.min(ap.wall[q]!, ap.wall[q + 1]!);
+      if (top <= 0) continue;
+      for (const side of [-1, 1]) {
+        const a = P(q, side * (H + CUTTING.thick / 2), -1);
+        const b = P(q + 1, side * (H + CUTTING.thick / 2), -1);
+        const { u, r } = frameAt(q);
+        walls.push({
+          place: {
+            model: 'bridge-abutment',
+            at: a.clone().add(b).scale(0.5),
+            x: b.clone().sub(a),
+            y: u.clone().scale(top + 1),
+            z: r.clone().scale(CUTTING.thick),
+          },
+          s: (s0 + s1) / 2,
+        });
+      }
+    }
+  }
+
+  // Placed parts: torches in this chunk, and the portals with their torches.
+  const parts: { place: Placement; s: number; flame?: Vec3d; k: number }[] = walls.map((w) => ({
+    ...w,
+    k: 0,
+  }));
+  for (let k = 0; k < torches.count; k++) {
+    const s = torchS(k);
+    const mine = (s >= c.s0 || c.entry) && (s < c.s1 || c.exit);
+    if (!mine) continue;
+    const w = wallTorch(t, key, rings, s, sideOf(k), k, R);
+    parts.push({ place: w.bracket, s, flame: w.flame, k });
+  }
+  const mouths: [number, number, boolean][] = [
+    [t.portals[0], 1, c.entry],
+    [t.portals[1], -1, c.exit],
+  ];
+  mouths.forEach(([face, dir, mine], m) => {
+    if (!mine) return;
+    parts.push({
+      place: portalPlacement(t, face, dir, rings.lining, R),
+      s: face + (dir * rings.lining) / 2,
+      k: 0,
+    });
+    const { u, f } = tunnelFrame(t, face);
+    const out = f.clone().scale(-dir);
+    portalTorches(t, face, dir).forEach(([s, uu, v], i) => {
+      const { r } = tunnelFrame(t, face);
+      const plate = tunnelPoint(t, face, R, v - FLAME_FOOT[1])
+        .addScaled(r, uu)
+        .addScaled(out, 0.02);
+      const flameAt = plate.clone().addScaled(out, FLAME_FOOT[0]).addScaled(u, FLAME_FOOT[1]);
+      parts.push({
+        place: { model: 'tunnel-torch', at: plate, x: out.clone(), y: u.clone(), z: r.clone() },
+        s,
+        flame: flameAt,
+        k: -1 - (m * 2 + i),
+      });
+    });
+  });
+  const placed = mergeParts(
+    parts.map((p) => p.place),
+    origin,
+  );
+  // Their vertices in the bore's frame, each part's by the frame at its own place.
+  let v = 0;
+  for (const p of parts) {
+    const tris = kitModel(p.place.model).triangles;
+    const sAt = p.s;
+    const fr = tunnelFrame(t, sAt);
+    const axis = tunnelPoint(t, sAt, R);
+    for (let i = 0; i < tris * 3; i++, v++) {
+      const x = origin.x + placed.position[v * 3]!;
+      const y = origin.y + placed.position[v * 3 + 1]!;
+      const z = origin.z + placed.position[v * 3 + 2]!;
+      const d = new Vec3d(x - axis.x, y - axis.y, z - axis.z);
+      const n = new Vec3d(
+        placed.normal[v * 3]!,
+        placed.normal[v * 3 + 1]!,
+        placed.normal[v * 3 + 2]!,
+      );
+      sink.position.push(
+        placed.position[v * 3]!,
+        placed.position[v * 3 + 1]!,
+        placed.position[v * 3 + 2]!,
+      );
+      sink.normal.push(n.x, n.y, n.z);
+      const ao = placed.ao[v]!;
+      sink.color.push(
+        placed.color[v * 3]! * ao,
+        placed.color[v * 3 + 1]! * ao,
+        placed.color[v * 3 + 2]! * ao,
+      );
+      sink.bore.push(sAt + d.dot(fr.f), d.dot(fr.r), d.dot(fr.u));
+      sink.boreNormal.push(n.dot(fr.f), n.dot(fr.r), n.dot(fr.u));
+    }
+  }
+  // Flames, in their own geometry.
+  const fl: number[][] = [[], [], []];
+  for (const p of parts) {
+    if (!p.flame) continue;
+    flame(fl, p.flame, p.place.y.clone().normalize(), p.place.z.clone().normalize(), origin, p.k);
+  }
+  const position = Float32Array.from(sink.position);
+  let radius = 0;
+  for (let i = 0; i < position.length; i += 3)
+    radius = Math.max(radius, Math.hypot(position[i]!, position[i + 1]!, position[i + 2]!));
+  return {
+    origin,
+    position,
+    normal: Float32Array.from(sink.normal),
+    color: Float32Array.from(sink.color),
+    bore: Float32Array.from(sink.bore),
+    boreNormal: Float32Array.from(sink.boreNormal),
+    triangles: position.length / 9,
+    flames: {
+      position: Float32Array.from(fl[0]!),
+      color: Float32Array.from(fl[1]!),
+      foot: Float32Array.from(fl[2]!),
+      triangles: fl[0]!.length / 9,
+    },
+    radius,
+  };
+}
+
+/** The chunk's origin: the axis at arc length `s` on the sphere (m, planet frame). */
+function tunnelDirection0(t: TunnelRecord, s: number, R: number): Vec3d {
+  return tunnelPoint(t, s, R).normalize().scale(R);
+}
+
+export type { TorchLayout };
