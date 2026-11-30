@@ -48,6 +48,7 @@ import {
   RiverIndex,
 } from '../riverIndex';
 import type { GlobalGrid } from './globalGrid';
+import type { GpuContext } from './gpuContext';
 import { WORKGROUP_SIZE } from './gpuContext';
 import { bicubicSamplerWgsl } from './gridWgsl';
 import { NOISE_WGSL, packPermutations } from './noiseWgsl';
@@ -1229,6 +1230,11 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     | (u32(clamp(forest, 0.0, 1.0) * 255.0) << 24u), 0u);
 }`;
     this.pipeline = gpu.kernel(code);
+  }
+
+  /** The GPU the synthesizer runs on (three's device in the app). */
+  get gpu(): GpuContext {
+    return this.grid.gpu;
   }
 
   /** Detail octaves at a level (0 at and above the global grid's resolution). */

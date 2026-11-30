@@ -23,6 +23,7 @@ import {
 import type { WebGPURenderer } from 'three/webgpu';
 import { placePlanetCentered } from '../common/cameraRelative';
 import { BuildScheduler } from '../common/buildScheduler';
+import { bufferAdopter } from '../common/adoptBuffer';
 import { EARTH_ORBIT } from '../../core/calendar';
 import type { WorldCalendar, OrbitParams } from '../../core/calendar';
 import type { CubeGrid } from '../../core/cubeGrid';
@@ -229,6 +230,8 @@ export class WorldScene {
     this.shadows = new TerrainShadow(this.lighting.sunDirection, options.radius);
     this.lighting.terrainShadow = (p) => this.shadows.visibility(p);
     this.terrain = new TerrainRenderer(this.lighting, this.climate);
+    // The tile meshes' data from GPU pages, written on three's own device (WP-2.12c).
+    this.terrain.adoptBuffer = bufferAdopter(renderer);
     this.shadows.tiles = this.terrain;
     this.forest = new ForestLayer(this.terrain, this.lighting, this.climate, this.terrain.land);
     this.groundCover = new GroundCoverLayer(

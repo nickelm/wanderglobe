@@ -301,6 +301,8 @@ async function main(): Promise<void> {
   globe.globe.setFaceSeed(worldParams.seed);
   globe.terrain.budgetMiB = viewParams.tileMemory;
   globe.builds.budgetMs = viewParams.buildBudget;
+  // ?pages=0 builds every terrain mesh on the CPU from read-back tiles, as before WP-2.12c.
+  globe.terrain.usePages = query.get('pages') !== '0';
   // WP-2.11b's terrain changes, each switchable: the pre-pass (?prepass=0, ?prepassPush= scales
   // its push) and single-sided terrain (?singleSided=0) are on, and ?lists=old builds the road
   // and river lists of before.

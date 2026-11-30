@@ -67,6 +67,7 @@
  *        VIEWS=portal frames tunnel portals from the road as the app's Places jump does
  *          (PORTAL=n or a list, default 0; even n a tunnel's entry, odd its exit; PORTAL_TIME
  *          local hours, 14), with ALIGNMENTS=path; files render-<seed>-portal<n>.png,
+ *        PAGES=0 builds every terrain mesh on the CPU from read-back tiles (WP-2.12c),
  *        OFF=cover,trees and TRY=prepass switch layers off and trials on, as in the terrain
  *          benchmark (BENCH_LAYERS, BENCH_TRIALS in src/app/bench/benchStats.ts),
  *        SCENE=map draws the map view (WorldMapScene) instead,
@@ -1216,6 +1217,8 @@ it('renders preview views', async () => {
   scene.globe.setExaggeration(exaggeration);
   scene.terrain.setExaggeration(exaggeration);
   scene.builds.budgetMs = 10_000;
+  // PAGES=0 builds every terrain mesh on the CPU from read-back tiles, as before WP-2.12c.
+  scene.terrain.usePages = process.env.PAGES !== '0';
   scene.terrain.budgetMiB = 600; // the app's default (GUI → Tile memory)
   const riverIndex = new RiverIndex(global.finish.rivers, {
     height: global.height,
@@ -2573,6 +2576,14 @@ it('renders preview views', async () => {
     const smooth = process.env.FACETS === '0' ? '-smooth' : '';
     const file = join(outDir, `render-${seed}-${v.name}${unedited}${smooth}.png`);
     writeFileSync(file, encodePng(width, height, rgb));
+    {
+      // Where the terrain's meshes came from (WP-2.12c): pages on the GPU, or read-back data.
+      const ts = scene.terrain.stats;
+      console.log(
+        `  ${v.name}: meshes ${ts.gpuMeshes} from pages and ${ts.cpuMeshes} on the CPU so far; ` +
+          `tiles ${ts.pagedOnly} paged only and ${ts.readBack} read back; ${ts.pages} pages resident`,
+      );
+    }
     if (v.study) studyTiles[v.study.row]![v.study.col] = rgb.slice();
     // FRAMES=n: n more frames with the clocks running (FRAME_DT real seconds each, default
     // 1/30; TIME_RATE game seconds per real second, default 1), each written as

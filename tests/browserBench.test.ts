@@ -49,6 +49,9 @@ function standIn() {
       waiting: 0,
       deepest: 9,
       generated: 0,
+      pages: 0,
+      pagedOnly: 0,
+      readBack: 0,
     },
   };
   const scene = {

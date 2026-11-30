@@ -1,0 +1,304 @@
+/**
+ * Tile meshes from GPU pages (P-017 package 3, WP-2.12c): a kernel that writes
+ * a mesh's data buffer (`VERTEX_FLOATS` per vertex, the layout of
+ * `packTileVertices`) from the tile's page and its parent's, so the CPU builds
+ * only the geometry (`buildTileGeometry`) and nothing of the tile's data comes
+ * back.
+ *
+ * Per vertex it does what `buildTileMesh` does after the samples: the signed
+ * lake depth, the forest density on land, the landform masks, the morph target
+ * (the parent's displayed heights at the even vertices, along the edge or
+ * diagonal the vertex splits), and the open ground's color in the biome view
+ * with the zones' palette shift (`zoneLook.ts`), in sRGB, then linear. Skirt
+ * vertices copy their edge vertex. Tiles with edits, levels with render detail
+ * and the debug views stay on the CPU.
+ */
+import type { Zones } from '../../../world/zones';
+import { NO_ZONE, ZONE_TUNING } from '../../../world/zones';
+import type { GpuContext } from '../../../world/gpu/gpuContext';
+import { WORKGROUP_SIZE } from '../../../world/gpu/gpuContext';
+import { FACE_WGSL } from '../../../world/gpu/gridWgsl';
+import { NO_LAKE, TILE_SAMPLE_DIR_WGSL } from '../../../world/gpu/tileSynth';
+import { PAGE_EDGE, PAGE_SEGMENTS } from '../../../world/gpu/tilePages';
+import type { TilePagePool } from '../../../world/gpu/tilePages';
+import { Biome } from '../../../world/biomes';
+import { TILE_TEXELS } from '../../../core/tiles';
+import type { TileKey } from '../../../core/tiles';
+import {
+  LAKE_DRY,
+  landColorTable,
+  TILE_VERTEX_COUNT,
+  VERTEX_FLOATS,
+  WATER_BIOME_DRY_COLORS,
+} from './tileMesh';
+
+/** The zones the palette shift reads, as `makeZoneShift` takes them. */
+export interface ZoneTable {
+  zones: Zones;
+  /** Global grid cells per face edge. */
+  n: number;
+}
+
+/** Bytes of a mesh's data buffer. */
+export const MESH_DATA_BYTES = TILE_VERTEX_COUNT * VERTEX_FLOATS * 4;
+
+const f = (x: number) => (Number.isInteger(x) ? `${x}.0` : String(x));
+const v3 = (c: readonly number[]) => `vec3f(${f(c[0]!)}, ${f(c[1]!)}, ${f(c[2]!)})`;
+
+function kernelWgsl(radius: number, reliefScale: number, n: number, zoned: boolean): string {
+  const grid = PAGE_EDGE * PAGE_EDGE;
+  return /* wgsl */ `${FACE_WGSL}
+${TILE_SAMPLE_DIR_WGSL}
+struct Job { face: i32, level: i32, x: i32, y: i32, page: u32, parentPage: u32, pad0: u32, pad1: u32 };
+@group(0) @binding(0) var<storage, read> pages: array<vec4u>;
+@group(0) @binding(1) var<storage, read> job: Job;
+// Per biome: the open ground's sRGB color and whether it is farmable.
+@group(0) @binding(2) var<storage, read> palette: array<vec4f, 256>;
+// Per global cell: zone id | edge distance << 16.
+@group(0) @binding(3) var<storage, read> zoneCells: array<u32>;
+// Per zone: hue shift (degrees), saturation and value factors, and 1 where it has a record.
+@group(0) @binding(4) var<storage, read> recipes: array<vec4f>;
+@group(0) @binding(5) var<storage, read_write> out: array<f32>;
+// Per grid vertex: the global cell its zone shift reads, from the CPU (buildTileGeometry).
+@group(0) @binding(6) var<storage, read> vertexCells: array<u32>;
+
+const R: f32 = ${f(radius)};
+const RELIEF: f32 = ${f(reliefScale)};
+const TEXELS: i32 = ${TILE_TEXELS};
+const SEGS: i32 = ${PAGE_SEGMENTS};
+const EDGE: i32 = ${PAGE_EDGE};
+const STEP: i32 = ${TILE_TEXELS / PAGE_SEGMENTS};
+const GRID: i32 = ${grid};
+const NO_LAKE: f32 = ${NO_LAKE};
+const LAKE_DRY: f32 = ${f(LAKE_DRY)};
+const SEA_ICE: u32 = ${Biome.SeaIce}u;
+const SAND: vec3f = ${v3(WATER_BIOME_DRY_COLORS.sand)};
+const ROCK: vec3f = ${v3(WATER_BIOME_DRY_COLORS.rock)};
+const ZONED: bool = ${zoned};
+const ZONE_N: i32 = ${n};
+const NO_ZONE: u32 = ${NO_ZONE}u;
+const EDGE_CELLS: f32 = ${f(ZONE_TUNING.edgeCells)};
+const OUT_FLOATS: i32 = ${VERTEX_FLOATS};
+
+fn entry(page: u32, i: i32, j: i32) -> vec4u {
+  return pages[page * u32(GRID * 2) + u32(j * EDGE + i) * 2u];
+}
+fn shown(e: vec4u) -> f32 { return max(max(0.0, bitcast<f32>(e.x)), bitcast<f32>(e.y)); }
+fn vertexDir(i: i32, j: i32) -> vec3f {
+  let n = TEXELS << u32(job.level);
+  return tileSampleDir(job.face, job.x * TEXELS + i * STEP, job.y * TEXELS + j * STEP, n);
+}
+// The parent surface's displayed height at an even vertex of this tile.
+fn parentShown(i: i32, j: i32) -> f32 {
+  if (job.level == 0) { return shown(entry(job.page, i, j)); }
+  let qi = (job.x & 1) * (SEGS / 2);
+  let qj = (job.y & 1) * (SEGS / 2);
+  return shown(entry(job.parentPage, qi + i / 2, qj + j / 2));
+}
+
+// Seabed albedo (sRGB): sand in the shallows, darker silt in deep water (seabedColor).
+fn seabed(h: f32) -> vec3f {
+  let d = max(0.0, -h);
+  let k = min(1.0, max(0.0, (d - 8.0) / 52.0));
+  let reference = d + (d / RELIEF - d) * k * k * (3.0 - 2.0 * k);
+  let t = min(1.0, reference / 200.0);
+  return vec3f(0.66 - 0.3 * t, 0.6 - 0.28 * t, 0.46 - 0.2 * t);
+}
+
+fn rgbToHsv(c: vec3f) -> vec3f {
+  let mx = max(c.x, max(c.y, c.z));
+  let mn = min(c.x, min(c.y, c.z));
+  let d = mx - mn;
+  var h = 0.0;
+  if (d > 1e-9) {
+    if (mx == c.x) { h = ((c.y - c.z) / d) % 6.0; }
+    else if (mx == c.y) { h = (c.z - c.x) / d + 2.0; }
+    else { h = (c.x - c.y) / d + 4.0; }
+    h *= 60.0;
+    if (h < 0.0) { h += 360.0; }
+  }
+  return vec3f(h, select(0.0, d / mx, mx > 0.0), mx);
+}
+fn hsvToRgb(h: f32, s: f32, v: f32) -> vec3f {
+  let c = v * s;
+  let x = c * (1.0 - abs(((h / 60.0) % 2.0) - 1.0));
+  let m = v - c;
+  let k = i32(floor(h / 60.0)) % 6;
+  var rgb = vec3f(c, 0.0, x);
+  if (k == 0) { rgb = vec3f(c, x, 0.0); }
+  else if (k == 1) { rgb = vec3f(x, c, 0.0); }
+  else if (k == 2) { rgb = vec3f(0.0, c, x); }
+  else if (k == 3) { rgb = vec3f(0.0, x, c); }
+  else if (k == 4) { rgb = vec3f(x, 0.0, c); }
+  return rgb + vec3f(m);
+}
+// The zone's palette shift at vertex (vi, vj) (makeZoneShift). Its global cell comes from the
+// CPU: a vertex often lies exactly on a cell's edge, where the CPU's float64 projection picks
+// either side by its rounding, and float32 could not follow it.
+fn zoneShift(rgb: vec3f, vi: i32, vj: i32) -> vec3f {
+  if (!ZONED) { return rgb; }
+  let cell = zoneCells[vertexCells[vj * EDGE + vi]];
+  let z = cell & 0xffffu;
+  if (z == NO_ZONE || z >= arrayLength(&recipes)) { return rgb; }
+  let r = recipes[z];
+  if (r.w < 0.5) { return rgb; }
+  let w = min(1.0, (f32(cell >> 16u) + 0.5) / EDGE_CELLS);
+  let hsv = rgbToHsv(rgb);
+  // Warm hues shift only toward orange (zoneLook.ts).
+  let hue = select(r.x, abs(r.x), hsv.x < 50.0 || hsv.x > 330.0);
+  return hsvToRgb(
+    (hsv.x + w * hue + 360.0) % 360.0,
+    min(1.0, hsv.y * (1.0 + w * (r.y - 1.0))),
+    min(1.0, hsv.z * (1.0 + w * (r.z - 1.0))),
+  );
+}
+fn toLinear(c: vec3f) -> vec3f {
+  return select(pow((c + 0.055) / 1.055, vec3f(2.4)), c / 12.92, c <= vec3f(0.04045));
+}
+
+@compute @workgroup_size(${WORKGROUP_SIZE})
+fn main(@builtin(global_invocation_id) gid: vec3u) {
+  let v = i32(gid.x);
+  if (v >= ${TILE_VERTEX_COUNT}) { return; }
+  // A skirt vertex is a copy of its edge vertex.
+  var i = v % EDGE;
+  var j = v / EDGE;
+  if (v >= GRID) {
+    let e = (v - GRID) / EDGE;
+    let k = (v - GRID) % EDGE;
+    i = select(select(SEGS, 0, e == 2), k, e < 2);
+    j = select(select(SEGS, 0, e == 0), k, e > 1);
+  }
+  let here = entry(job.page, i, j);
+  let slopeShore = pages[job.page * u32(GRID * 2) + u32(j * EDGE + i) * 2u + 1u];
+  let h = bitcast<f32>(here.x);
+  let level = bitcast<f32>(here.y);
+  let mat = here.z;
+  let water = select(-LAKE_DRY, max(-LAKE_DRY, level - h), level > NO_LAKE * 0.5);
+  let forest = select(0.0, f32(mat >> 24u) / 255.0, h > 0.0);
+
+  // The morph target: the parent's heights at the even vertices the vertex lies between.
+  var ia = i;
+  var ja = j;
+  var ib = i;
+  var jb = j;
+  if ((i & 1) == 1 && (j & 1) == 0) { ia = i - 1; ib = i + 1; }
+  else if ((i & 1) == 0 && (j & 1) == 1) { ja = j - 1; jb = j + 1; }
+  else if ((i & 1) == 1 && (j & 1) == 1) { ia = i - 1; ja = j - 1; ib = i + 1; jb = j + 1; }
+  let parentDisp = (vertexDir(ia, ja) * parentShown(ia, ja) + vertexDir(ib, jb) * parentShown(ib, jb)) * 0.5;
+
+  // The open ground's color in the biome view.
+  let biome = mat & 0xffu;
+  var rgb = seabed(h);
+  if (h > 0.0) {
+    rgb = palette[biome].xyz;
+    if (biome <= SEA_ICE) { rgb = select(ROCK, SAND, h < 4.0); }
+    rgb = zoneShift(rgb, i, j);
+  }
+  let color = toLinear(rgb);
+  let farm = select(0.0, palette[biome].w, h > 0.0);
+
+  let o = v * OUT_FLOATS;
+  out[o] = h;
+  out[o + 1] = water;
+  out[o + 2] = bitcast<f32>(slopeShore.w);
+  out[o + 3] = forest;
+  out[o + 4] = bitcast<f32>(here.w);
+  out[o + 5] = parentDisp.x;
+  out[o + 6] = parentDisp.y;
+  out[o + 7] = parentDisp.z;
+  out[o + 8] = bitcast<f32>(slopeShore.x);
+  out[o + 9] = bitcast<f32>(slopeShore.y);
+  out[o + 10] = bitcast<f32>(slopeShore.z);
+  out[o + 11] = color.x;
+  out[o + 12] = color.y;
+  out[o + 13] = color.z;
+  out[o + 14] = f32((mat >> 17u) & 15u) / 15.0;
+  out[o + 15] = f32((mat >> 21u) & 7u) / 7.0;
+  out[o + 16] = farm;
+}
+`;
+}
+
+/** Writes tile meshes' data buffers from pages. One per world. */
+export class TileMeshKernel {
+  private readonly pipeline: GPUComputePipeline;
+  private readonly job: GPUBuffer;
+  private readonly cells: GPUBuffer;
+  /** Global cells per face edge of the zones, or null without them: `buildTileGeometry` takes it. */
+  readonly zoneN: number | null;
+  private readonly palette: GPUBuffer;
+  private readonly zoneCells: GPUBuffer;
+  private readonly recipes: GPUBuffer;
+
+  constructor(
+    private readonly gpu: GpuContext,
+    private readonly pool: TilePagePool,
+    opts: { radius: number; reliefScale: number; zones?: ZoneTable | null },
+  ) {
+    const z = opts.zones ?? null;
+    this.zoneN = z?.n ?? null;
+    this.pipeline = gpu.kernel(kernelWgsl(opts.radius, opts.reliefScale, z?.n ?? 1, z !== null));
+    this.job = gpu.storage(32, 'tiles.meshJob');
+    this.cells = gpu.storage(PAGE_EDGE * PAGE_EDGE * 4, 'tiles.meshCells');
+    this.palette = gpu.storageFrom(landColorTable(), 'tiles.palette');
+    if (z) {
+      const cells = new Uint32Array(z.zones.zone.length);
+      for (let c = 0; c < cells.length; c++) cells[c] = z.zones.zone[c]! | (z.zones.edge[c]! << 16);
+      this.zoneCells = gpu.storageFrom(cells, 'tiles.zoneCells');
+      let count = 0;
+      for (let c = 0; c < z.zones.zone.length; c++)
+        if (z.zones.zone[c]! !== NO_ZONE) count = Math.max(count, z.zones.zone[c]! + 1);
+      const rec = new Float32Array(Math.max(1, count) * 4);
+      for (let k = 0; k < count; k++) {
+        const r = z.zones.records[k]?.recipe;
+        if (r) rec.set([r.hue, r.saturation, r.value, 1], k * 4);
+      }
+      this.recipes = gpu.storageFrom(rec, 'tiles.zoneRecipes');
+    } else {
+      this.zoneCells = gpu.storage(4, 'tiles.zoneCells');
+      this.recipes = gpu.storage(16, 'tiles.zoneRecipes');
+    }
+  }
+
+  /** A buffer for one mesh's data: a vertex buffer the kernel can write. */
+  createOutput(): GPUBuffer {
+    return this.gpu.device.createBuffer({
+      label: 'tiles.meshData',
+      size: MESH_DATA_BYTES,
+      usage:
+        GPUBufferUsage.VERTEX |
+        GPUBufferUsage.STORAGE |
+        GPUBufferUsage.COPY_SRC |
+        GPUBufferUsage.COPY_DST,
+    });
+  }
+
+  /**
+   * Writes tile `t`'s mesh data into `out` from its page and its parent's (its own for
+   * level 0), and submits it, so it is done before the next frame draws.
+   */
+  build(
+    t: TileKey,
+    page: number,
+    parentPage: number,
+    out: GPUBuffer,
+    zoneCells: Uint32Array | null = null,
+  ): void {
+    if (this.zoneN !== null && !zoneCells) throw new Error("The zones need the vertices' cells");
+    // Earlier recorded work first: the job's write goes onto the queue at once.
+    this.gpu.flush();
+    this.gpu.write(this.job, new Int32Array([t.face, t.level, t.x, t.y, page, parentPage, 0, 0]));
+    if (zoneCells) this.gpu.write(this.cells, zoneCells);
+    this.gpu.dispatch(
+      this.pipeline,
+      [this.pool.buffer, this.job, this.palette, this.zoneCells, this.recipes, out, this.cells],
+      [Math.ceil(TILE_VERTEX_COUNT / WORKGROUP_SIZE), 1, 1],
+    );
+    this.gpu.flush();
+  }
+
+  dispose(): void {
+    for (const b of [this.job, this.cells, this.palette, this.zoneCells, this.recipes]) b.destroy();
+  }
+}

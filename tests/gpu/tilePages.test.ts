@@ -6,7 +6,16 @@ import { rng } from '../../src/core/rng';
 import { childTiles, parentTile, tileForDirection, tileKeyString } from '../../src/core/tiles';
 import type { TileKey } from '../../src/core/tiles';
 import { Vec3d } from '../../src/core/vec3d';
-import { buildTileMesh, LAKE_DRY } from '../../src/render/common/terrain/tileMesh';
+import {
+  buildTileGeometry,
+  buildTileMesh,
+  LAKE_DRY,
+  packTileVertices,
+  TILE_VERTEX_COUNT,
+  VERTEX_FLOATS,
+} from '../../src/render/common/terrain/tileMesh';
+import { TileMeshKernel } from '../../src/render/common/terrain/meshKernel';
+import { makeZoneShift } from '../../src/render/common/zoneLook';
 import type { MeshOptions } from '../../src/render/common/terrain/tileMesh';
 import { TILE_SEGMENTS } from '../../src/render/common/terrain/quadtree';
 import { finishWorld } from '../../src/world/finishWorld';
@@ -186,6 +195,86 @@ describe.skipIf(!gpu)('tile pages (GPU)', async () => {
       for (let v = 0; v < m.forest.length; v++) forest = Math.max(forest, m.forest[v]!);
       expect(kid.summary.forestMax).toBeCloseTo(forest, 6);
     });
+  });
+
+  it('writes the same mesh data on the GPU as buildTileMesh on the CPU', async () => {
+    const zones = g!.finish.zones!;
+    expect(zones).toBeDefined();
+    const zoneShift = makeZoneShift(zones, g!.n);
+    const kernel = new TileMeshKernel(g!.grid.gpu, pool!, {
+      radius: params.radius,
+      reliefScale: params.reliefScale,
+      zones: zoneShift.table,
+    });
+    const main = new Vec3d(...world.info.mainContinent);
+    const keys = [
+      tileForDirection(main, 0),
+      tileForDirection(main, 4),
+      coastTile(5),
+      coastTile(6),
+      lakeShoreTile(6),
+    ];
+    const parents = keys.map((k) => parentTile(k) ?? k);
+    const all = await paged([...keys, ...parents]);
+    const names = [
+      'h',
+      'water',
+      'shore',
+      'forest',
+      'inner',
+      'parentDisp',
+      'parentDisp',
+      'parentDisp',
+      'slope',
+      'slope',
+      'slope',
+      'color',
+      'color',
+      'color',
+      'landform',
+      'landform',
+      'landform',
+    ];
+    let colorOff = 0;
+    let land = 0;
+    for (let n = 0; n < keys.length; n++) {
+      const key = keys[n]!;
+      const parentData = key.level > 0 ? all[keys.length + n]!.data : null;
+      const m = buildTileMesh(key, { data: all[n]!.data, parentData }, { ...opts, zoneShift });
+      const cpu = packTileVertices(m);
+      const out = kernel.createOutput();
+      const cells = buildTileGeometry(key, params.radius, 0, 0, g!.n).zoneCells!;
+      kernel.build(key, n, key.level > 0 ? keys.length + n : n, out, cells);
+      const gpuData = new Float32Array(await g!.grid.gpu.read(out));
+      out.destroy();
+      for (let v = 0; v < TILE_VERTEX_COUNT; v++) {
+        if (m.height[v]! > 0) land++;
+        for (let c = 0; c < VERTEX_FLOATS; c++) {
+          const a = gpuData[v * VERTEX_FLOATS + c]!;
+          const b = cpu[v * VERTEX_FLOATS + c]!;
+          const where = `${tileKeyString(key)} vertex ${v} ${names[c]}`;
+          const name = names[c]!;
+          if (name === 'color') {
+            if (Math.abs(a - b) > 1e-4) colorOff++;
+            expect(Math.abs(a - b), where).toBeLessThan(2e-3);
+          } else if (name === 'slope' || name === 'shore' || name === 'parentDisp') {
+            expect(Math.abs(a - b), where).toBeLessThan(1e-3 * Math.abs(b) + 0.05);
+          } else {
+            expect(a, where).toBeCloseTo(b, 6);
+          }
+        }
+      }
+      // The geometry the CPU builds for a paged mesh is buildTileMesh's.
+      const geo = buildTileGeometry(key, params.radius, m.minHeight, m.maxHeight);
+      expect(geo.origin.equals(m.origin)).toBe(true);
+      expect(geo.base).toEqual(m.base);
+      expect(geo.up).toEqual(m.up);
+      expect(geo.parentBase).toEqual(m.parentBase);
+    }
+    expect(land).toBeGreaterThan(1000);
+    // Colors agree to float32 rounding in the zones' hue arithmetic.
+    expect(colorOff).toBeLessThan(0.001 * keys.length * TILE_VERTEX_COUNT * 3);
+    kernel.dispose();
   });
 
   it('pages a tile without reading it back', async () => {
