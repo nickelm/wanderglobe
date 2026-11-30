@@ -19,7 +19,12 @@ import { tileForDirection, tileKeyString } from '../../../core/tiles';
 import { Vec3d } from '../../../core/vec3d';
 import { chaikin } from '../../../world/riverIndex';
 import type { RiverSegments } from '../../../world/riverIndex';
-import { ROAD_WIDTH, URBAN_VERTICES } from '../../../world/graph/graph';
+import {
+  ROAD_WIDTH,
+  RoadSurface,
+  settlementKind,
+  URBAN_VERTICES,
+} from '../../../world/graph/graph';
 import type { RoadNetwork, WorldGraph } from '../../../world/graph/graph';
 import { STRUCTURE } from '../../../world/networks/alignment';
 import { alignedPoint, linksByLine } from '../../../world/networks/alignments';
@@ -28,6 +33,8 @@ import { NETWORK } from '../../../world/networks/link';
 import { blockHash, foldGridAngle, urbanSpacing } from './urbanPattern';
 import type { UrbanInfo } from './urbanPattern';
 
+/** How far from a town's or a city's center its roads are cobbled (m). */
+export const COBBLE_RANGE = { town: 1500, city: 3000 } as const;
 /**
  * The bearing (rad, counterclockwise from east) of the busiest road leaving each
  * settlement cell, by cell: the urban grid turns to it.
@@ -200,6 +207,26 @@ export class InfraScene {
     this.habitabilityResolution = graph.resolution;
     const segs: number[] = [];
     const codes: number[] = [];
+    // Cobbles near towns and cities (Niklas, 2026-11-30): a stretch whose middle lies within
+    // COBBLE_RANGE of a town's or city's center is paved, whatever its road's surface beyond.
+    const cobbleSites: { c: Vec3d; r: number }[] = [];
+    {
+      const st = graph.settlements;
+      for (let i = 0; i < st.cells.length; i++) {
+        const kind = settlementKind(st.population[i]!);
+        if (kind === 'village') continue;
+        cobbleSites.push({
+          c: new Vec3d(st.points[i * 3]!, st.points[i * 3 + 1]!, st.points[i * 3 + 2]!),
+          r: COBBLE_RANGE[kind] / radius,
+        });
+      }
+    }
+    const mid = new Vec3d();
+    const cobbled = (a: Vec3d, b: Vec3d) => {
+      mid.copy(a).add(b).normalize();
+      for (const s of cobbleSites) if (mid.distanceTo(s.c) < s.r) return true;
+      return false;
+    };
     let roadIndex = 0;
     // Aligned links replace the coarse polylines they align.
     const aligned = alignments ? linksByLine(alignments, NETWORK.Road) : null;
@@ -244,7 +271,7 @@ export class InfraScene {
             continue;
           }
           segs.push(a[0]!, a[1]!, a[2]!, b[0]!, b[1]!, b[2]!, w, w);
-          codes.push(surface);
+          codes.push(cobbled(va, vb) ? RoadSurface.Paved : surface);
           this.clear(va, vb, w / 2 + ROAD_CLEARING, true);
           const stretch: RoadStretch = {
             a: va,

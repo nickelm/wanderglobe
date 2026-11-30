@@ -20,7 +20,6 @@ import {
   abs,
   atan,
   clamp,
-  cos,
   cross,
   dot,
   float,
@@ -41,23 +40,11 @@ import {
   smoothstep,
   step,
   storage,
-  uint,
   uniform,
-  ivec3,
   vec3,
   vec4,
 } from 'three/tsl';
-import { cellHashNode, hashBitsNode } from '../../common/canopyNode';
 import type { CityGround } from '../city/cityGround';
-import {
-  CORE_SHARE,
-  INNER_SHARE,
-  MAJOR_EVERY,
-  MAJOR_HALF,
-  MINOR_HALF,
-  SIDEWALK,
-  URBAN_HASH_Z,
-} from './urbanPattern';
 import { tileForDirection, tileKey, tileKeyString } from '../../../core/tiles';
 import type { TileKey } from '../../../core/tiles';
 import { Vec3d } from '../../../core/vec3d';
@@ -300,8 +287,6 @@ export class LightShading {
   private readonly lights;
   private readonly lists;
   private readonly outlines;
-  /** Where the pattern's vec4s start in the outlines buffer (one buffer fewer). */
-  private readonly infoBase: number;
   /** Beyond this distance (m) the urban ground gives way to its roofs. */
   readonly groundRange = uniform(11_000);
 
@@ -320,7 +305,6 @@ export class LightShading {
     const both = new Float32Array(o.length + inf.length);
     both.set(o);
     both.set(inf, o.length);
-    this.infoBase = o.length;
     this.outlines = storage(new StorageBufferAttribute(both, 1), 'float', both.length).toReadOnly();
   }
 
@@ -354,11 +338,10 @@ export class LightShading {
 
   /**
    * The urban ground's albedo at a planet-centered position inside a built-up patch
-   * the nearest town's or industrial site's
-   * street pattern (`urbanPattern.ts`) of asphalt streets, sidewalks, squares, parks,
-   * parking lots, courtyards, gardens and yards, or concrete and gravel for industry.
-   * Where a block shrinks below a few pixels, or beyond `groundRange`, it gives way to
-   * the roofs of `builtAlbedo`, the far representation. Call it inside built-up cover only.
+   * the nearest town's or industrial site's: a planned town's plan near the camera, the
+   * roofs of `builtAlbedo` (the far representation) beyond `groundRange`, and for a town
+   * without a plan the natural ground near the camera (`w` is how much of the cover the
+   * urban ground keeps). Call it inside built-up cover only.
    */
   urbanGround(
     planetPosition: V3,
@@ -409,82 +392,9 @@ export class LightShading {
           keep.assign(0);
         })
         .ElseIf(bestId.greaterThanEqual(0), () => {
-          const at = int(this.infoBase).add(bestId.mul(4));
-          const g = vec4(
-            this.outlines.element(at),
-            this.outlines.element(at.add(1)),
-            this.outlines.element(at.add(2)),
-            this.outlines.element(at.add(3)),
-          );
-          const S = g.y;
-          If(S.greaterThan(0), () => {
-            const c = this.lights.element(bestId.mul(2)).xyz;
-            const east = normalize(cross(vec3(0, 1, 0), c));
-            const north = cross(c, east);
-            const dp = p.sub(c);
-            const x = dot(dp, east).mul(this.radius);
-            const y = dot(dp, north).mul(this.radius);
-            const ca = cos(g.x);
-            const sa = sin(g.x);
-            const u = x.mul(ca).add(y.mul(sa));
-            const v = x.mul(sa).negate().add(y.mul(ca));
-            const fp = max(footprint, 0.05);
-            const line = (w: F) => {
-              const k = floor(w.div(S).add(0.5));
-              const major = mod(k, MAJOR_EVERY).lessThan(0.5);
-              return abs(w.sub(k.mul(S))).sub(select(major, float(MAJOR_HALF), float(MINOR_HALF)));
-            };
-            const edge = min(line(u as F), line(v as F));
-            const bi = floor(u.div(S));
-            const bj = floor(v.div(S));
-            const seed = uint(g.z);
-            const h = hashBitsNode(
-              cellHashNode(ivec3(int(bi), int(bj), int(URBAN_HASH_Z)), seed),
-              4,
-            );
-            // Distance share at the block's center, so a block takes one class throughout.
-            const share = length(vec3(bi.add(0.5).mul(S), bj.add(0.5).mul(S), 0)).div(bestR);
-            // Gardens and yards alternate by parcel, a third of a block across.
-            const pi = floor(u.div(S.div(3)));
-            const pj = floor(v.div(S.div(3)));
-            const hp = hashBitsNode(
-              cellHashNode(ivec3(int(pi), int(pj), int(URBAN_HASH_Z + 1)), seed),
-              4,
-            );
-            const garden = mix(URBAN_COLORS.lawn, URBAN_COLORS.yard, step(0.55, hp));
-            const courtyard = mix(
-              URBAN_COLORS.courtyard,
-              URBAN_COLORS.yard,
-              step(0.75, hp).mul(0.6),
-            );
-            const industrial = select(h.lessThan(0.3), URBAN_COLORS.gravel, URBAN_COLORS.concrete);
-            const residential = select(
-              share.lessThan(CORE_SHARE).and(h.lessThan(0.3)),
-              URBAN_COLORS.square,
-              select(
-                h.greaterThan(0.92),
-                URBAN_COLORS.park,
-                select(
-                  h.greaterThan(0.85).and(share.greaterThan(CORE_SHARE)),
-                  URBAN_COLORS.parking,
-                  select(share.lessThan(INNER_SHARE), courtyard, garden),
-                ),
-              ),
-            );
-            const block = select(bestIndustry.greaterThan(0.5), industrial, residential);
-            const walk = clamp(float(0.5).sub(edge.sub(SIDEWALK).div(fp)), 0, 1);
-            const street = clamp(float(0.5).sub(edge.div(fp)), 0, 1);
-            const ground = mix(
-              mix(block, URBAN_COLORS.sidewalk, walk),
-              URBAN_COLORS.asphalt,
-              street,
-            );
-            // Blocks below about four pixels, or beyond the ground's range, show their roofs.
-            const resolved = clamp(S.div(fp.mul(4)).sub(1), 0, 1).mul(
-              float(1).sub(smoothstep(this.groundRange.mul(0.8), this.groundRange, distance)),
-            );
-            out.assign(mix(roofs, ground, resolved));
-          });
+          // A town without a plan: its roofs from afar, the natural ground near the camera
+          // (the interim street grid went on 2026-11-30, Niklas; WP-2.4 plans these towns).
+          keep.assign(smoothstep(this.groundRange.mul(0.8), this.groundRange, distance));
         });
       return vec4(out, keep);
     })() as V4;
@@ -639,32 +549,6 @@ export function builtAlbedo(planetPosition: V3, footprint: F, industry: F): V3 {
   })() as V3;
 }
 
-const linear = (h: number) => {
-  const c = new Color().setHex(h);
-  return vec3(c.r, c.g, c.b);
-};
-
-/**
- * The urban ground's palette, warm and muted beside the
- * settlement palette of docs/visual-style.md: asphalt streets (the interim street grid, to be
- * recast in WP-2.4; the roads between towns are setts, gravel and dirt), pale sidewalks and
- * squares, grass for parks and lawns, packed earth for yards, concrete and gravel for industry.
- */
-export const URBAN_HEX = {
-  asphalt: 0x7a7062,
-  sidewalk: 0xb8b0a2,
-  square: 0xc9bca4,
-  park: 0x6f8a4e,
-  parking: 0x8c877e,
-  lawn: 0x7e9456,
-  yard: 0xa69a80,
-  courtyard: 0xa89f8e,
-  concrete: 0x9a968e,
-  gravel: 0x8a8172,
-} as const;
-const URBAN_COLORS = Object.fromEntries(
-  Object.entries(URBAN_HEX).map(([k, h]) => [k, linear(h)]),
-) as unknown as Record<keyof typeof URBAN_HEX, V3>;
 
 /** Selects a factor of 0 on the day side to 1 at night, from the sun's elevation at `up`. */
 export function nightFactor(up: V3, sunDirection: V3): F {

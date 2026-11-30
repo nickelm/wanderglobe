@@ -629,11 +629,31 @@ export class TerrainRenderer {
       });
       // Habitability peaks near 0.6 and is under 0.1 on half the land: 0.4 and up count as fully settled.
       const hab = clamp(this.habitability.sample(radial).div(0.4), 0, 1).toVar();
-      // Road surfaces from docs/visual-style.md (linear): worn stone setts #9A8F7A on
-      // main roads, gravel #A89A7E on local roads, dirt #8A7458 on unused spurs.
-      const setts = vec3(0.323, 0.275, 0.195);
-      const gravel = vec3(0.392, 0.323, 0.209);
-      const dirt = vec3(0.254, 0.175, 0.098);
+      // Road surfaces (docs/visual-style.md, linear): the soil the road crosses, from the
+      // climate (Niklas, 2026-11-30: red or yellow clay and dust, cobbles, dirt): brown earth
+      // #8A7458, gray-brown #7E7568 in the cold, ochre dust #C4A26A in dry land, red clay
+      // #A4583A on red rock and in the hot, wet tropics. Dirt roads are the soil, gravel a
+      // paler mix of soil and stone #B4AA96, cobbles near towns stone #958B7C.
+      const roadTemp = climateHere.x.toVar();
+      const roadMoist = climateHere.z.toVar();
+      const coldSoil = smoothstep(6, -2, roadTemp);
+      const aridSoil = smoothstep(0.35, 0.15, roadMoist).mul(float(1).sub(coldSoil));
+      const redSoil = max(
+        ground.dry.mul(0.85),
+        smoothstep(17, 24, roadTemp).mul(smoothstep(0.55, 0.75, roadMoist)),
+      );
+      const soil = mix(
+        mix(
+          mix(vec3(0.254, 0.175, 0.098), vec3(0.209, 0.178, 0.138), coldSoil),
+          vec3(0.552, 0.356, 0.141),
+          aridSoil,
+        ),
+        vec3(0.371, 0.098, 0.042),
+        redSoil,
+      );
+      const setts = vec3(0.292, 0.258, 0.202);
+      const gravel = mix(soil, vec3(0.456, 0.402, 0.305), 0.5);
+      const dirt = soil;
       const surfaceCode = paved.w;
       const roadSurface = mix(
         mix(setts, gravel, step(0.5, surfaceCode)),

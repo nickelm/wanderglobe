@@ -71,20 +71,14 @@ describe('road hierarchy, routes and urban extents', () => {
     expect(lo[RoadClass.Main]!).toBeGreaterThanOrEqual(hi[RoadClass.Local]! * 0.999);
   });
 
-  it('paves main roads, gravels local roads and leaves unused spurs dirt', () => {
-    const count = [0, 0, 0];
+  it('gives main roads packed gravel and local roads dirt between towns', () => {
     for (let k = 0; k < r.count; k++) {
       const s = r.surface[k]!;
-      count[s]!++;
-      if (r.roadClass[k] === RoadClass.Main) expect(s).toBe(RoadSurface.Paved);
-      else expect(s).toBe(r.traffic[k]! > 0 ? RoadSurface.Gravel : RoadSurface.Dirt);
+      expect(s).toBe(r.roadClass[k] === RoadClass.Main ? RoadSurface.Gravel : RoadSurface.Dirt);
     }
-    expect(count[RoadSurface.Paved]).toBeGreaterThan(0);
-    expect(count[RoadSurface.Gravel]).toBeGreaterThan(0);
     expect(r.surface.length).toBe(r.count);
-    expect(roadSurface(RoadClass.Main, 0)).toBe(RoadSurface.Paved);
-    expect(roadSurface(RoadClass.Local, 5)).toBe(RoadSurface.Gravel);
-    expect(roadSurface(RoadClass.Local, 0)).toBe(RoadSurface.Dirt);
+    expect(roadSurface(RoadClass.Main)).toBe(RoadSurface.Gravel);
+    expect(roadSurface(RoadClass.Local)).toBe(RoadSurface.Dirt);
   });
 
   it('chains routes end to end in one class, each a named pass or coast road', () => {
@@ -148,9 +142,7 @@ describe('civil networks on a generated world', () => {
       }
     }
     expect(mainTraffic / main).toBeGreaterThan(localTraffic / local);
-    expect(new Set(roads.surface)).toEqual(
-      new Set([RoadSurface.Paved, RoadSurface.Gravel, RoadSurface.Dirt]),
-    );
+    expect(new Set(roads.surface)).toEqual(new Set([RoadSurface.Gravel, RoadSurface.Dirt]));
     expect(rt.count).toBeGreaterThan(0);
     expect(rt).not.toHaveProperty('numbers');
     for (let i = 0; i < rt.count; i++) {

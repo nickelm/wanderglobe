@@ -133,8 +133,9 @@ export const ROAD_CLASS_NAMES: readonly string[] = ['main road', 'local road'];
 export const ROAD_WIDTH: readonly number[] = [8, 5];
 
 /**
- * Road surfaces (`RoadNetwork.surface`), set with the class: main roads are
- * paved in stone setts, local roads gravel, and local spurs no traffic uses dirt.
+ * Road surfaces. Between towns (`RoadNetwork.surface`, set with the class) main roads are
+ * packed gravel and local roads dirt, both in the color of the soil they cross; `Paved` is
+ * cobbles, laid by the renderer on the stretches near towns and cities.
  */
 export const RoadSurface = { Paved: 0, Gravel: 1, Dirt: 2 } as const;
 export type RoadSurface = (typeof RoadSurface)[keyof typeof RoadSurface];

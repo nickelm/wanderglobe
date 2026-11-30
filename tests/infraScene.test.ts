@@ -18,7 +18,7 @@ import { LIGHT_LEVEL, LightTables } from '../src/render/world/infra/roadShading'
 import { decodeSegmentWidth, RiverTables } from '../src/render/common/water/riverTables';
 import { buildWorld } from '../src/world/worldBuild';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
-import { URBAN_VERTICES } from '../src/world/graph/graph';
+import { RoadSurface, URBAN_VERTICES } from '../src/world/graph/graph';
 
 const R = DEFAULT_PLANET_PARAMS.radius;
 
@@ -59,10 +59,10 @@ describe('InfraScene from a generated world', () => {
     }
     expect(concrete).toBe(0);
     expect(roads).toBeGreaterThan(w.graph.roads.count);
-    // One surface code per segment, and every road's surface among them.
+    // One surface code per segment: every road's surface between towns, and cobbles near them.
     const codes = scene.segments.codes!;
     expect(codes.length).toBe(scene.segments.count);
-    expect(new Set(codes)).toEqual(new Set(w.graph.roads.surface));
+    expect(new Set(codes)).toEqual(new Set([...w.graph.roads.surface, RoadSurface.Paved]));
     // The segment tables pack each code with the half-width, and give both back.
     const tables = new RiverTables(scene, R, { coarseMinWidth: 0, coarseCap: 300 });
     for (let s = 0; s < scene.segments.count; s += 97) {

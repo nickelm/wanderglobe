@@ -380,7 +380,7 @@ export function roadPolylines(
   lines.forEach((l, k) => {
     net.offsets[k] = o;
     net.roadClass[k] = l.cls;
-    net.surface[k] = roadSurface(l.cls as RoadClass, l.traffic);
+    net.surface[k] = roadSurface(l.cls as RoadClass);
     net.traffic[k] = l.traffic;
     for (const c of l.cells) {
       net.cells[o] = c;
@@ -613,12 +613,13 @@ export function classifyRoads(
 }
 
 /**
- * A road's surface from its class and traffic: main roads paved, local roads
- * gravel, local roads with no traffic (spurs off the hub network) dirt.
+ * A road's surface between towns from its class: main roads packed gravel, local roads
+ * dirt (Niklas, 2026-11-30: no asphalt; clay, dust, cobbles or dirt). Both take the
+ * color of the soil they cross in the world view; near towns and cities the renderer lays
+ * cobbles (`RoadSurface.Paved`, per stretch).
  */
-export function roadSurface(cls: RoadClass, traffic: number): RoadSurface {
-  if (cls === RoadClass.Main) return RoadSurface.Paved;
-  return traffic > 0 ? RoadSurface.Gravel : RoadSurface.Dirt;
+export function roadSurface(cls: RoadClass): RoadSurface {
+  return cls === RoadClass.Main ? RoadSurface.Gravel : RoadSurface.Dirt;
 }
 
 /** Longest local link between neighboring settlements (m). */
