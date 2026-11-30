@@ -149,7 +149,7 @@ WP-2.1 to WP-2.8 come from P-016, which holds their design and the figures they 
 18. WP-2.10 Clouds that move with the weather
 19. WP-2.16 GPU placement and culling; trees replace the near shell
 20. WP-2.17 Local variation
-21. WP-2.29 Natural landmarks: fewer, varied, in place
+21. WP-2.38 Natural landmarks: fewer, varied, in place
 22. WP-2.7 The diorama grammar and kit
 23. WP-2.8 Ambient placement
 24. WP-2.28 Lamps and smoke
@@ -393,19 +393,19 @@ The rest of D-043's recasting (WP-1.7): streetlights, lit window bands, floodlig
 
 **Done when:** the dusk check and a town at night show lamps and lit windows and no streetlights or floodlights; smoke rises from chimneys, forges and kilns and from nothing modern.
 
-### WP-2.29 Natural landmarks: fewer, varied, in place
+### WP-2.38 Natural landmarks: fewer, varied, in place
 
-From P-022, section 10 (D-112, 2026-11-30); in the run order after WP-2.17, local variation. Landform props only in 3–10 named fields per world, grown where the eroded ground is already broken, with heights that follow the local relief and talus and vegetation at the foot (`src/world/props.ts`); a generator of four to six base forms per prop kind in place of one spec each (`src/data/models/prop-*.json`); three to eight wonders per world, each legible from a road or a hub (`src/world/graph/wonders.ts`); a review sheet that renders every wonder kind on three seeds from its observer station. Bumps `GENERATOR_VERSION`.
+From P-026, section 10 (D-123, 2026-11-30); in the run order after WP-2.17, local variation. Landform props only in 3–10 named fields per world, grown where the eroded ground is already broken, with heights that follow the local relief and talus and vegetation at the foot (`src/world/props.ts`); a generator of four to six base forms per prop kind in place of one spec each (`src/data/models/prop-*.json`); three to eight wonders per world, each legible from a road or a hub (`src/world/graph/wonders.ts`); a review sheet that renders every wonder kind on three seeds from its observer station. Bumps `GENERATOR_VERSION`.
 
 **Done when:** no prop stands outside a field on five seeds; the silhouette test tells the base forms of each kind apart; Niklas has marked every wonder kind keep, rework or drop on the review sheet, and the drops are gone.
 
 ## Phase 3: History simulation — next
 
-Peoples, cultures, factions, religions, wars and ruins over simulated millennia, with a readable history record and a naming system (D-046; P-013). The sundering is its first event (Section 6; P-005). From P-022 (D-105 to D-111), four packages in order: thresholds and structures in the world graph (passes, gorges, valley mouths, harbor mouths, narrows, crossings, isthmuses and re-measured summits on the eroded grid; the main roads' valley bridges, tunnels and causeways); the monument layer (three levels to 40 km, the `monument` model class, `VIEWS=reveal`, an _approach_ benchmark path); the monument kit (eight kinds first, each in the states of the decay ladder, and the broken bridge patched with a later span); works in the history record (builders, purposes, events, reuse, decay and gaps with causes, names), placed in the world from the record.
+Peoples, cultures, factions, religions, wars and ruins over simulated millennia, with a readable history record and a naming system (D-046; P-013). The sundering is its first event (Section 6; P-005). From P-026 (D-116 to D-122), four packages in order: thresholds and structures in the world graph (passes, gorges, valley mouths, harbor mouths, narrows, crossings, isthmuses and re-measured summits on the eroded grid; the main roads' valley bridges, tunnels and causeways); the monument layer (three levels to 40 km, the `monument` model class, `VIEWS=reveal`, an _approach_ benchmark path); the monument kit (eight kinds first, each in the states of the decay ladder, and the broken bridge patched with a later span); works in the history record (builders, purposes, events, reuse, decay and gaps with causes, names), placed in the world from the record.
 
 ## Phase 4: Director and zones — later
 
-Start selection, level bands by road distance over the world's zones (D-044, moved into the graph), zone briefs and the first specialists (P-007, P-010 to P-015; D-045, D-057 to D-064), among them the diorama maker (D-071). From P-016: diorama placement by zone brief (weights, budgets, moods, relations; a village inserted where a zone lacks one), then by history record (traces as must-place instances within about 2 km). From P-022: the landmark placer frames works (viewsheds, reveal points, approach rhythm, hub glimpses, orientation and size, viewpoints, commissions through the historian, mysteries kept) and the diorama maker furnishes their feet; pilgrimages with their stairs and stations; domains, a dragon's first.
+Start selection, level bands by road distance over the world's zones (D-044, moved into the graph), zone briefs and the first specialists (P-007, P-010 to P-015; D-045, D-057 to D-064), among them the diorama maker (D-071). From P-016: diorama placement by zone brief (weights, budgets, moods, relations; a village inserted where a zone lacks one), then by history record (traces as must-place instances within about 2 km). From P-026: the landmark placer frames works (viewsheds, reveal points, approach rhythm, hub glimpses, orientation and size, viewpoints, commissions through the historian, mysteries kept) and the diorama maker furnishes their feet; pilgrimages with their stairs and stations; domains, a dragon's first.
 
 ## Phase 5: Character and combat — later
 
@@ -421,11 +421,11 @@ Procedural items, rarity tiers, vendors and inventory.
 
 ## Phase 8: Travel network — later
 
-Mounts, griffin routes, ships and airships, portals and map discovery (P-008). From P-022: dormant portal rings that the portal network may reawaken.
+Mounts, griffin routes, ships and airships, portals and map discovery (P-008). From P-026: dormant portal rings that the portal network may reawaken.
 
 ## Phase 9: The sundered god — later
 
-Shard placement, terrain-derived aspects, the main quest line and the final battle (P-005). From P-022: works around the shards (wardens' fortresses, sealed gates, works corrupted by an aspect's land).
+Shard placement, terrain-derived aspects, the main quest line and the final battle (P-005). From P-026: works around the shards (wardens' fortresses, sealed gates, works corrupted by an aspect's land).
 
 ## Phase 10: Validation and polish — later
 
