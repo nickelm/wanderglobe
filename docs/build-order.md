@@ -149,14 +149,15 @@ WP-2.1 to WP-2.8 come from P-016, which holds their design and the figures they 
 18. WP-2.10 Clouds that move with the weather
 19. WP-2.16 GPU placement and culling; trees replace the near shell
 20. WP-2.17 Local variation
-21. WP-2.7 The diorama grammar and kit
-22. WP-2.8 Ambient placement
-23. WP-2.28 Lamps and smoke
-24. WP-2.18 Impostors for lines and singles
-25. WP-2.19 Horizon-map culling and the memory governor
-26. WP-2.25 Keybindings, settings and keyboard lock
-27. WP-2.26 Swimming
-28. WP-2.27 Gamepad
+21. WP-2.29 Natural landmarks: fewer, varied, in place
+22. WP-2.7 The diorama grammar and kit
+23. WP-2.8 Ambient placement
+24. WP-2.28 Lamps and smoke
+25. WP-2.18 Impostors for lines and singles
+26. WP-2.19 Horizon-map culling and the memory governor
+27. WP-2.25 Keybindings, settings and keyboard lock
+28. WP-2.26 Swimming
+29. WP-2.27 Gamepad
 
 Every terrain package (WP-2.11 to WP-2.19) ends with the benchmark of WP-1.11 and its table in P-017's appendix.
 
@@ -391,7 +392,7 @@ The rest of D-043's recasting (WP-1.7): streetlights, lit window bands, floodlig
 
 ### WP-2.29 Natural landmarks: fewer, varied, in place
 
-Proposed 2026-11-30 (P-021, section 10); awaits D-110 and a place in the run order (proposed: after WP-2.17, local variation). Landform props only in 3–10 named fields per world, grown where the eroded ground is already broken, with heights that follow the local relief and talus and vegetation at the foot (`src/world/props.ts`); a generator of four to six base forms per prop kind in place of one spec each (`src/data/models/prop-*.json`); three to eight wonders per world, each legible from a road or a hub (`src/world/graph/wonders.ts`); a review sheet that renders every wonder kind on three seeds from its observer station. Bumps `GENERATOR_VERSION`.
+From P-021, section 10 (D-110, 2026-11-30); in the run order after WP-2.17, local variation. Landform props only in 3–10 named fields per world, grown where the eroded ground is already broken, with heights that follow the local relief and talus and vegetation at the foot (`src/world/props.ts`); a generator of four to six base forms per prop kind in place of one spec each (`src/data/models/prop-*.json`); three to eight wonders per world, each legible from a road or a hub (`src/world/graph/wonders.ts`); a review sheet that renders every wonder kind on three seeds from its observer station. Bumps `GENERATOR_VERSION`.
 
 **Done when:** no prop stands outside a field on five seeds; the silhouette test tells the base forms of each kind apart; Niklas has marked every wonder kind keep, rework or drop on the review sheet, and the drops are gone.
 

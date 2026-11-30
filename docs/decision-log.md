@@ -501,6 +501,8 @@ Niklas: works should work together with dioramas, at a grander scale. One gramma
 
 Niklas left the timing to the recommendation. Since every work ties to the historian and the director, a phase-2 default history would be thrown away. Phase 3 takes four packages (thresholds and structures in the graph, the monument layer, the monument kit, works in the history record); phase 4 the framing, the pilgrimages and the domains; phase 8 the portal rings; phase 9 the works around the shards. Phase 2 takes one package for what the world shows today (WP-2.29, D-110). Replaces P-021's first recommendation (a default history in phase 2, option D2) before it was decided.
 
-### D-110 · 2026-11-30 · open · Natural landmarks: fewer, varied, in place
+### D-110 · 2026-11-30 · holds · Natural landmarks: fewer, varied, in place
 
 **Question.** Niklas finds the natural wonders a little silly: too frequent, the pillars all alike, out of place. **Today** landform props are scattered by rock type over whole provinces (`src/world/props.ts`: 3% of 190 m cells on any limestone, 5% on dry layered sandstone, 30% on wet warm limestone), each kind is one model varied only by scale and turn, and a tower stands on level ground at a height unrelated to the relief; the 5–15 wonders are chosen by importance alone, with no check that anyone sees them. **Recommendation** (P-021, section 10): props only in 3–10 named fields per world, where the eroded ground is already broken, with heights that follow the local relief, talus and vegetation at the foot, and a generator of four to six base forms per kind; three to eight wonders, each legible from a road or a hub and open to adoption by the history; a review sheet on which Niklas keeps, reworks or drops each wonder kind. Package WP-2.29, after WP-2.17.
+
+**Decision** (Niklas, 2026-11-30): yes, as recommended; WP-2.29 joins phase 2's run order (D-091) after WP-2.17.

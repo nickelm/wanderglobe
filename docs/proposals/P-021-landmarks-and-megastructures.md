@@ -370,7 +370,7 @@ Niklas finds the natural wonders a little silly: too frequent, the pillars all a
 
 **Phase 2.** One package, for what the world shows today:
 
-- **WP-2.29 Natural landmarks: fewer, varied, in place** (after WP-2.17, local variation; awaits D-110). Prop fields as named features; heights by relief; talus and vegetation at the foot; a generator per prop kind with four to six base forms; three to eight wonders with a legibility check; the review sheet of wonder kinds. Bumps `GENERATOR_VERSION`. _Done when:_ no prop stands outside a field on five seeds; the silhouette test tells the base forms of each kind apart; Niklas has marked every wonder kind on the review sheet and the drops are gone.
+- **WP-2.29 Natural landmarks: fewer, varied, in place** (after WP-2.17, local variation; D-110). Prop fields as named features; heights by relief; talus and vegetation at the foot; a generator per prop kind with four to six base forms; three to eight wonders with a legibility check; the review sheet of wonder kinds. Bumps `GENERATOR_VERSION`. _Done when:_ no prop stands outside a field on five seeds; the silhouette test tells the base forms of each kind apart; Niklas has marked every wonder kind on the review sheet and the drops are gone.
 
 **Phase 3**, the history simulation, which already owns "wars and ruins". Four packages, in this order:
 
@@ -396,4 +396,4 @@ Niklas finds the natural wonders a little silly: too frequent, the pillars all a
 
 2026-11-30, Niklas, on the first draft: agrees with the proposal and its recommendations. Works tie into the historian and the director. Broken works add mystery: a gap in a bridge, a fallen colossus. Works should work with dioramas, at a grander scale. More kinds: hill figures cut in chalk, stone circles, pyramids, great castles, great walls, terraced gardens, gigantic trees, villas, a dragon's domain. The natural wonders look out of place: too frequent, the pillars all alike. The timing is left to the recommendation, including pushing the work later.
 
-Recorded as D-103 to D-109 in `docs/decision-log.md`. Open: D-110, the natural landmarks of section 10, which this revision adds.
+Recorded as D-103 to D-109 in `docs/decision-log.md`. The same day, Niklas approved section 10 and WP-2.29 after WP-2.17 (D-110).
