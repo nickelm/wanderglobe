@@ -66,10 +66,11 @@ export const GRADE_BANDS: Record<GradeBandName, GradeBand> = {
     gamma: 1,
     bloom: 0.5,
   },
-  // Warm light (`#FF9A4D`), cool shadows, a little more contrast.
+  // Warm light (`#FF9A4D`), cool shadows, a little more contrast. Warmer since WP-2.9b
+  // (D-098): long, warm light on the ground from +6° down to the horizon.
   golden: {
-    gain: [1.07, 1.0, 0.9],
-    saturation: 1.08,
+    gain: [1.1, 1.0, 0.85],
+    saturation: 1.12,
     lift: [0.002, 0.004, 0.012],
     gamma: 1.04,
     bloom: 1.2,

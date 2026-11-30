@@ -923,7 +923,7 @@ export class Volumetrics {
         const key = this.keyDirection as unknown as V3;
         const cosKey = dot(rd, key).toVar() as F;
         const keyAt = (p: V3): V3 =>
-          L.atmosphere.lightTransmittance(p, key).mul(this.keyLight) as V3;
+          L.atmosphere.lightTransmittance(p, key, true).mul(this.keyLight) as V3;
         // The sky's light on level ground at the camera, and the night's own.
         const skyLight = L.atmosphere
           .skyIrradiance(dot(up0, L.sunDirection) as F)

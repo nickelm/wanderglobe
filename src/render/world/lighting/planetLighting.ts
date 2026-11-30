@@ -335,7 +335,7 @@ export class PlanetLighting {
 
   /** Sunlight at a planet-centered point: illuminance × atmosphere transmittance × clouds × terrain shadow. */
   sunlightAt(p: Vec3Node): Vec3Node {
-    let t = this.atmosphere.sunTransmittance(p).mul(this.sunIlluminance);
+    let t = this.atmosphere.sunTransmittance(p, true).mul(this.sunIlluminance);
     if (this.sunVisibility) t = t.mul(this.sunVisibility(p));
     if (this.terrainShadow) t = t.mul(this.terrainShadow(p));
     return t as Vec3Node;

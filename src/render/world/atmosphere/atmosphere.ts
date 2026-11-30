@@ -75,6 +75,7 @@ import {
   length,
   Loop,
   max,
+  pow,
   min,
   mix,
   select,
@@ -98,6 +99,7 @@ import {
   TRANSMITTANCE_HEIGHT,
   TRANSMITTANCE_WIDTH,
 } from './model';
+import { EARTH_RADIUS } from '../../../core/units';
 import type { AtmosphereLuts, AtmosphereParams } from './model';
 import { MOON_TINT, SkyView } from './skyView';
 import type { SkyUniforms } from './skyView';
@@ -157,6 +159,11 @@ function upload(t: DataTexture, data: Float32Array): void {
   t.needsUpdate = true;
 }
 
+/** The default share of Earth's air path for light near the horizon (`AtmosphereNodes.earthPath`). */
+export const EARTH_PATH = 0.5;
+/** The default half-width of the planet's shadow edge in the sky (`AtmosphereNodes.skyPenumbra`). */
+export const SKY_PENUMBRA = 0.03;
+
 export class AtmosphereNodes {
   readonly lut = lutTexture(TRANSMITTANCE_WIDTH, TRANSMITTANCE_HEIGHT);
   readonly multiScatteringLut = lutTexture(MULTI_SCATTERING_SIZE, MULTI_SCATTERING_SIZE);
@@ -165,6 +172,22 @@ export class AtmosphereNodes {
   readonly density = uniform(1);
   /** Atmosphere on (1) or off (0): off leaves sunlight unfiltered and the sky black. */
   readonly enabled = uniform(1);
+  /**
+   * How much of Earth's air path sunlight near the horizon crosses, 0..1 (P-018, WP-2.9b). A
+   * grazing path through the air is √(R / R_Earth) as long on a small planet, so a low sun
+   * loses little of its blue and clouds and ground stay white-yellow at sunset. At 1 the
+   * light's optical depth is scaled by the ratio of Earth's air mass to this planet's at the
+   * light's elevation: 1 overhead, √(R_Earth / R) at the horizon (3.6 at 500 km). The ozone's
+   * absorption carries the same correction in the coefficients (`earthLikeAtmosphere`).
+   */
+  readonly earthPath = uniform(EARTH_PATH);
+  /**
+   * Half-width (in the cosine of the light's angle) of the planet's shadow edge as the sky's
+   * own scattering sees it. About the sun's size is physical; wider softens the band of the
+   * Earth's shadow opposite a set sun, which is a hard stripe on a small planet (WP-2.9b).
+   * Light on surfaces and clouds keeps the sun's size.
+   */
+  readonly skyPenumbra = uniform(SKY_PENUMBRA);
   /**
    * Display units per unit of in-scattered radiance (`IN_SCATTER_SCALE`): the
    * brightness of the sky and of the haze over distant ground against the
@@ -346,19 +369,38 @@ export class AtmosphereNodes {
    * planet-centered point: through the air, and zero in the planet's shadow
    * (with a penumbra about the sun's size).
    */
-  lightTransmittance(p: V3, direction: V3): V3 {
+  lightTransmittance(p: V3, direction: V3, earthPath = false): V3 {
     const R = this.params.groundRadius;
     const r = length(p);
     const mu = dot(p, direction).div(r);
     const muHorizon = sqrt(max(float(1).sub(float(R * R).div(r.mul(r))), 0)).negate();
-    const lit = smoothstep(muHorizon.sub(0.006), muHorizon.add(0.006), mu);
-    const t = this.transmittanceToTop(r, mu).mul(lit) as V3;
+    const half = earthPath ? float(0.006) : this.skyPenumbra;
+    const lit = smoothstep(muHorizon.sub(half), muHorizon.add(half), mu);
+    let toTop = this.transmittanceToTop(r, mu) as V3;
+    if (earthPath) {
+      // Light on surfaces and clouds (not the sky's own scattering, whose twilight colors are
+      // tuned through the ozone): Earth's air mass over this planet's at the light's elevation
+      // (a homogeneous shell of the Rayleigh scale height: X = √((b·μ)² + 2b + 1) − b·μ with
+      // b = R / H), as a power of the transmittance.
+      const H = this.params.rayleighScaleHeight;
+      const m = max(mu, 0);
+      const airMass = (b: number) =>
+        sqrt(
+          m
+            .mul(b)
+            .mul(m.mul(b))
+            .add(2 * b + 1),
+        ).sub(m.mul(b));
+      const ratio = airMass(EARTH_RADIUS / H).div(airMass(R / H));
+      toTop = pow(toTop, vec3(float(1).add(this.earthPath.mul(ratio.sub(1))))) as V3;
+    }
+    const t = toTop.mul(lit) as V3;
     return select(this.enabled.greaterThan(0.5), t, vec3(lit)) as V3;
   }
 
   /** Sunlight transmittance at a planet-centered point (`lightTransmittance` toward the sun). */
-  sunTransmittance(p: V3): V3 {
-    return this.lightTransmittance(p, this.u.sunDirection as unknown as V3);
+  sunTransmittance(p: V3, earthPath = false): V3 {
+    return this.lightTransmittance(p, this.u.sunDirection as unknown as V3, earthPath);
   }
 
   /**

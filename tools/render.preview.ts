@@ -26,6 +26,8 @@
  *          moves a view to the day whose moon is that old, OBS_HEADING also takes sun, moon and
  *          antisun, PERF_SKY=n times the frame with the sky from its LUT against the march per
  *          pixel that it replaced, interleaved over n rounds; OUT=dir writes the images there;
+ *          EARTH_PATH=x (0..1) gives a low sun's light that share of Earth's air path and
+ *          OZONE=x multiplies the ozone's absorption (WP-2.9b);
  *          HAZE=x sets the clear-air haze over the ground (default 0.32; 1 = all of the
  *          in-scattered light), LOW_SUN_FILL=x the sky light's gain under a low sun (π/2) and
  *          VIBRANCE=x the sky's saturation around sunset (1 = as computed), LIGHTS=0 puts
@@ -1310,6 +1312,20 @@ it('renders preview views', async () => {
   if (process.env.HAZE) scene.lighting.atmosphere.haze.value = Number(process.env.HAZE);
   if (process.env.LOW_SUN_FILL) scene.lighting.lowSunFill = Number(process.env.LOW_SUN_FILL);
   if (process.env.VIBRANCE) scene.lighting.sunsetVibrance = Number(process.env.VIBRANCE);
+  // EARTH_PATH (0..1): how much of Earth's air path a low sun's light crosses (WP-2.9b);
+  // OZONE multiplies the ozone's absorption (the blue of twilight and the Earth's shadow).
+  if (process.env.EARTH_PATH)
+    scene.lighting.atmosphere.earthPath.value = Number(process.env.EARTH_PATH);
+  // PENUMBRA: the half-width of the planet's shadow edge in the sky (cosine; 0.006 the sun's).
+  if (process.env.PENUMBRA)
+    scene.lighting.atmosphere.skyPenumbra.value = Number(process.env.PENUMBRA);
+  if (process.env.OZONE) {
+    const air = scene.lighting.atmosphere;
+    air.params.ozoneAbsorption = air.params.ozoneAbsorption.map(
+      (x) => x * Number(process.env.OZONE),
+    ) as [number, number, number];
+    air.rebuild();
+  }
   // LIGHTS=0 puts the settlements' and roads' night glow out, to judge moonlight on its own.
   if (process.env.LIGHTS === '0') scene.terrain.roadStyle.lights.value = 0;
   // FULL_MOON and NIGHT_LIGHT override the night's light.
