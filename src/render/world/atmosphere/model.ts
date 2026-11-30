@@ -208,10 +208,23 @@ export function hgPhase(cosTheta: number, g: number): number {
   return (1 - g * g) / (4 * Math.PI * Math.pow(1 + g * g - 2 * g * cosTheta, 1.5));
 }
 
+/** Half-width (cosine) of the planet's shadow edge on sunlight: about the sun's size. */
+export const SUN_PENUMBRA = 0.006;
+/**
+ * The same edge as the sky's own scattering sees it, about five suns wide (WP-2.9b): a
+ * softer band of the Earth's shadow opposite a set sun (`AtmosphereNodes.skyPenumbra`).
+ */
+export const SKY_PENUMBRA = 0.03;
+
 /** Smooth planet shadow on sunlight (CPU twin of the shader's penumbra). */
-export function planetShadow(a: AtmosphereParams, r: number, muS: number): number {
+export function planetShadow(
+  a: AtmosphereParams,
+  r: number,
+  muS: number,
+  half = SUN_PENUMBRA,
+): number {
   const muH = -Math.sqrt(Math.max(0, 1 - (a.groundRadius / r) ** 2));
-  const x = Math.max(0, Math.min(1, (muS - (muH - 0.006)) / 0.012));
+  const x = Math.max(0, Math.min(1, (muS - (muH - half)) / (2 * half)));
   return x * x * (3 - 2 * x);
 }
 
@@ -423,7 +436,7 @@ export function skyScattering(
     const muS = (px * s[0] + py * s[1] + pz * s[2]) / rp;
     const sunT = sampleTransmittanceLut(a, luts.transmittance, rp, muS);
     const psi = sampleMultiScatteringLut(a, luts.multiScattering, rp, muS);
-    const shadow = planetShadow(a, rp, muS);
+    const shadow = planetShadow(a, rp, muS, SKY_PENUMBRA);
     const rhoR = Math.exp(-h / a.rayleighScaleHeight);
     const rhoM = Math.exp(-h / a.mieScaleHeight);
     extinctionAt(a, h, e);

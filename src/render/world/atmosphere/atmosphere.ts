@@ -101,6 +101,7 @@ import {
 } from './model';
 import { EARTH_RADIUS } from '../../../core/units';
 import type { AtmosphereLuts, AtmosphereParams } from './model';
+import { SKY_PENUMBRA, SUN_PENUMBRA } from './model';
 import { MOON_TINT, SkyView } from './skyView';
 import type { SkyUniforms } from './skyView';
 
@@ -161,8 +162,6 @@ function upload(t: DataTexture, data: Float32Array): void {
 
 /** The default share of Earth's air path for light near the horizon (`AtmosphereNodes.earthPath`). */
 export const EARTH_PATH = 0.5;
-/** The default half-width of the planet's shadow edge in the sky (`AtmosphereNodes.skyPenumbra`). */
-export const SKY_PENUMBRA = 0.03;
 
 export class AtmosphereNodes {
   readonly lut = lutTexture(TRANSMITTANCE_WIDTH, TRANSMITTANCE_HEIGHT);
@@ -374,7 +373,7 @@ export class AtmosphereNodes {
     const r = length(p);
     const mu = dot(p, direction).div(r);
     const muHorizon = sqrt(max(float(1).sub(float(R * R).div(r.mul(r))), 0)).negate();
-    const half = earthPath ? float(0.006) : this.skyPenumbra;
+    const half = earthPath ? float(SUN_PENUMBRA) : this.skyPenumbra;
     const lit = smoothstep(muHorizon.sub(half), muHorizon.add(half), mu);
     let toTop = this.transmittanceToTop(r, mu) as V3;
     if (earthPath) {

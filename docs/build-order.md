@@ -227,6 +227,8 @@ Split on 2026-11-29 into two parts, each signed off on its own, since the tuning
 
 - **WP-2.9b Golden hour, afterglow, the Earth's shadow.** The tuning of the aerosol, the grade and the clouds at low sun against the baseline, and the targets in the style guide. _Done when:_ as the package's.
 
+  Built 2026-11-30 against D-098's targets: light on surfaces and in the clouds crosses half of Earth's air path near the horizon (`AtmosphereNodes.earthPath`, 0.5: the transmittance raised to one plus half of Earth's air mass over this planet's less one, up to 2.3 at the horizon), so clouds turn orange to red from 0° to −4° and peaks take an alpenglow; the sky's own scattering keeps the planet's path (with it the whole sky went violet). The planet's shadow edge in the sky is about five suns wide (`SKY_PENUMBRA` 0.03, in the shader and the CPU reference), which softens the Earth's-shadow band. The golden grade band is a step warmer (gain 1.10, 1.00, 0.85; saturation 1.12). The render preview takes `EARTH_PATH`, `PENUMBRA` and `OZONE`. Short of the targets: high cloud right around the set sun stays white; clouds away from the sun go pink from about +6° in the tropics and stay pink to −6° at 32° S; the band stays a saturated blue at −6°, since less ozone turns twilight olive. The style guide states the targets and the gap.
+
 ### WP-2.10 Clouds that move with the weather
 
 P-018, option 5 (D-089). The cloud shape noise advected with the weather model's wind at cloud level in place of the band's fixed wind; the weather texture and the march's drift follow.
