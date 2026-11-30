@@ -193,7 +193,10 @@ Split on 2026-11-30 into three parts, each signed off on its own, since they tou
 
   Signed off 2026-11-30 (Niklas: the choices as proposed; a proposal of his on fantasy-scale bridges and works is coming).
 
-- **WP-2.2d The fantasy kit: stone, timber and rope bridges, causeways, carved tunnels.** Models for stone bridges of arches (over rivers and over valleys), timber trestles and rope suspension bridges, stone-faced causeway walls, and carved tunnels: portals cut into the rock and interiors with rough-hewn walls and torches, winding with the road (`src/render/world/infra/bridgeKit.ts`, `src/data/models/`). _Done when:_ renders show each kind, and a tunnel reads as carved and lit from inside.
+- **WP-2.2d The fantasy bridge kit and causeways.** Models for stone bridges of arches (over rivers and over valleys, one arch per `archSpan` of span), timber trestles and rope suspension bridges, and stone facing on causeway fills; the unused truss, brace and column specs go (`src/render/world/infra/bridgeKit.ts`, `src/data/models/`). _Done when:_ model and scene renders show each kind, and a causeway reads as built.
+- **WP-2.2e Carved tunnels.** Portals cut into the rock at both mouths, and interiors that wind with the road: rough-hewn walls and torches. The walker and the cameras keep the terrain's surface for now; a floor inside a tunnel for the one height function is recorded as a question. _Done when:_ a tunnel reads as carved from outside and lit from inside in the renders.
+
+Split on 2026-11-30, before WP-2.2d started: the tunnels need geometry of their own (a winding bore) where the bridges reuse the kit's parts.
 
 ### WP-2.3 Settlements at fantasy scale
 
