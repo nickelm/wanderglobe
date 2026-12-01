@@ -53,6 +53,7 @@ import {
   vec4,
 } from 'three/tsl';
 import { placeCameraRelative } from '../../common/cameraRelative';
+import { BuildScheduler, layerLease } from '../../common/buildScheduler';
 import { sphereOutsideView } from '../../common/terrain/quadtree';
 import type { CullView } from '../../common/terrain/quadtree';
 import { dataTileFor, surfaceSampler } from '../../common/terrain/tileMesh';
@@ -261,6 +262,10 @@ export class CityLayer {
    * keeps the triangle count in the same range.
    */
   zoom = 1;
+  /** The world view's shared build budget (WP-2.12a); null: one of its own, `buildBudgetMs`. */
+  builds: BuildScheduler | null = null;
+  private readonly ownBuilds = new BuildScheduler();
+  /** Milliseconds per frame spent building chunks without a shared budget, and on in-process plans. */
   buildBudgetMs = 6;
   /** Spacing (m) of streetlights. */
   lightSpacing = 40;
@@ -722,8 +727,8 @@ export class CityLayer {
         ground.setRecord(world.recordOf(i), free);
       }
     }
-    // Chunks: detail by distance, fields near the camera, meshes within the budget.
-    const t0 = performance.now();
+    // Chunks: detail by distance, fields near the camera, meshes within the frame's build budget.
+    const lease = layerLease(this.builds, this.ownBuilds, this.buildBudgetMs, 'settlements');
     let pending = 0;
     let triangles = 0;
     let draws = 0;
@@ -769,7 +774,7 @@ export class CityLayer {
         if (lod === Lod.Box || lod === Lod.Kit) lit.push(c);
         if (lod !== c.lod || c.dirty) {
           if (lod === Lod.Box || lod === Lod.Kit) {
-            if (performance.now() - t0 > this.buildBudgetMs) {
+            if (!lease.next()) {
               pending++;
             } else {
               const mesh = this.buildChunk(p, c, lod);
@@ -818,7 +823,7 @@ export class CityLayer {
         .map((c) => this.chunkKey(p, c.ci, c.cj))
         .sort((a, b) => a - b)
         .join(',');
-      if (pk !== p.prismKey && performance.now() - t0 < this.buildBudgetMs) {
+      if (pk !== p.prismKey && lease.next()) {
         const mesh = pk ? this.buildPrisms(p, prismChunks) : null;
         if (mesh || !pk) {
           this.dropMesh(p.prisms);
@@ -840,7 +845,7 @@ export class CityLayer {
           .sort((a, b) => a - b)
           .join(',');
       const lk = `${keysOf(lit)}|${keysOf(prismChunks)}`;
-      if (lk !== p.lightKey && (lk === '|' || performance.now() - t0 < this.buildBudgetMs)) {
+      if (lk !== p.lightKey && (lk === '|' || lease.next())) {
         this.dropMesh(p.lights);
         p.lights = lk !== '|' ? this.buildLights(p, lit, prismChunks) : null;
         p.lightKey = lk;
@@ -852,11 +857,7 @@ export class CityLayer {
       }
       // Smoke and steam over stacks and cooling towers (burning landmarks),
       // as the effects system's emitters.
-      if (
-        this.effects &&
-        (!p.plumeKeys || p.plumesDirty) &&
-        performance.now() - t0 < this.buildBudgetMs
-      ) {
+      if (this.effects && (!p.plumeKeys || p.plumesDirty) && lease.next()) {
         const keys = this.placePlumes(p, this.effects);
         if (keys !== undefined) {
           for (const k of p.plumeKeys ?? []) if (!keys.includes(k)) this.effects.remove(k);
@@ -865,6 +866,7 @@ export class CityLayer {
         }
       }
     }
+    lease.close();
     this.stats.plans = [...this.plans.values()].filter((p) => p.plan).length;
     this.stats.chunks = chunks;
     this.stats.triangles = triangles;

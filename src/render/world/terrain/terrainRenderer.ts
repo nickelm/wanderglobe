@@ -3,16 +3,22 @@
  *
  *  1. Select tiles by screen-space error (quadtree.ts). A tile only splits
  *     once its children's meshes exist, so the view never has holes.
- *  2. Build missing meshes from cached tile data, within a per-frame time
- *     budget, highest priority first (tileMesh.ts).
- *  3. Request missing tile data from the GPU synthesizer in batches
- *     (tileCache.ts loader), one batch in flight.
+ *  2. Build missing meshes from cached tile data, highest priority first
+ *     (tileMesh.ts), within the frame's build budget, which the world view's
+ *     layers share (buildScheduler.ts).
+ *  3. Request missing tile data from the GPU synthesizer in batches, one
+ *     batch in flight: a page on the GPU for a mesh the GPU can build
+ *     (WP-2.12c: levels ≤ 6 without edits, in the biome view), the data on
+ *     the CPU for the rest and for what the CPU reads (the CPU twin's patches).
  *  4. Place drawn meshes camera-relative: mesh.position = origin − eye in
  *     float64, and set each mesh's morph factor.
  *  5. Evict least-recently-used data and meshes over budget.
  *
- * Two caches: TileData (CPU heights and materials, levels ≤ 6, also used for
- * ground-height queries) and meshes (GPU buffers, any level).
+ * Three caches: TileData (CPU heights and materials, levels ≤ 6, also used for
+ * ground-height queries and by the layers on the terrain), pages (GPU, levels
+ * ≤ 6, meshKernel.ts) and meshes (GPU buffers, any level). A mesh built from
+ * pages has its data written by the mesh kernel; one built on the CPU uploads
+ * the same layout (`packTileVertices`).
  */
 import type { ZoneShift } from '../../common/zoneLook';
 import {
@@ -60,6 +66,7 @@ import {
   vertexIndex,
 } from 'three/tsl';
 import { placeCameraRelative } from '../../common/cameraRelative';
+import { BuildScheduler, layerLease } from '../../common/buildScheduler';
 import { directionToCubeFace } from '../../../core/coords';
 import type { CubeFaceUv } from '../../../core/coords';
 import { Noise3 } from '../../../core/noise';
@@ -78,7 +85,11 @@ import {
 import type { TileKey } from '../../../core/tiles';
 import { Vec3d } from '../../../core/vec3d';
 import { MAX_BAKED_LEVEL } from '../../../world/gpu/tileSynth';
-import type { TileData, TileSynthesizer } from '../../../world/gpu/tileSynth';
+import type { TileData, TileRequest, TileSynthesizer } from '../../../world/gpu/tileSynth';
+import { PAGE_BYTES, TilePagePool } from '../../../world/gpu/tilePages';
+import type { PageSummary } from '../../../world/gpu/tilePages';
+import type { AdoptBuffer } from '../../common/adoptBuffer';
+import { TileMeshKernel } from '../../common/terrain/meshKernel';
 import { ClimateTexture } from '../../common/climateTexture';
 import { PlanetLighting } from '../lighting/planetLighting';
 import { RiverShading, RiverStyle } from '../../common/water/riverShading';
@@ -122,16 +133,20 @@ import {
   MESH_TILE_BYTES,
 } from '../../common/terrain/terrainBudget';
 import type { LodOptions, LodView } from '../../common/terrain/quadtree';
-import { TileCache, TileLoader, TileRequestQueue } from '../../common/terrain/tileCache';
+import { TileCache, TileRequestQueue } from '../../common/terrain/tileCache';
 import {
+  buildTileGeometry,
   buildTileIndex,
   buildTileMesh,
   dataTileFor,
   lakeSampler,
   mapSample,
+  packTileVertices,
   surfaceSampler,
-  TILE_VERTEX_COUNT,
+  VERTEX_FLOATS,
+  VERTEX_LAYOUT,
 } from '../../common/terrain/tileMesh';
+import type { TileGeometry } from '../../common/terrain/tileMesh';
 import type { MeshOptions, TileViewMode } from '../../common/terrain/tileMesh';
 import { MicroFacets } from './microFacets';
 
@@ -158,7 +173,29 @@ export interface TerrainStats {
   waiting: number;
   /** Canopy shells drawn. */
   shells: number;
+  /** Pages resident on the GPU (WP-2.12c). */
+  pages: number;
+  /** Tiles synthesized so far into pages only, and read back to the CPU (with or without a page). */
+  pagedOnly: number;
+  readBack: number;
+  /** Meshes built so far from pages, and on the CPU. */
+  gpuMeshes: number;
+  cpuMeshes: number;
 }
+
+/** A tile's page in the pool and its summary. */
+interface PageEntry {
+  page: number;
+  summary: PageSummary;
+}
+
+/**
+ * Pages in the pool: 135 KB each, 69 MB in all. A drawn view holds a few dozen meshes and their
+ * parents; the rest keeps recently drawn ground for the camera's return.
+ */
+export const PAGE_CAPACITY = 512;
+/** Tiles per synthesis batch. */
+const BATCH = 8;
 
 /** A frame's view for the terrain, with the camera's velocity for the look-ahead. */
 export type TerrainView = Omit<LodView, 'exaggeration'> & { velocity?: Readonly<Vec3d> };
@@ -211,6 +248,11 @@ export class TerrainRenderer {
     ahead: 0,
     waiting: 0,
     shells: 0,
+    pages: 0,
+    pagedOnly: 0,
+    readBack: 0,
+    gpuMeshes: 0,
+    cpuMeshes: 0,
   };
   readonly prefetch: TerrainPrefetch = {
     enabled: true,
@@ -219,8 +261,20 @@ export class TerrainRenderer {
   };
   lod: LodOptions = { ...DEFAULT_LOD };
   geomorph = true;
-  /** Milliseconds per frame spent building meshes. */
+  /** The world view's shared build budget (WP-2.12a); null: one of its own, `buildBudgetMs`. */
+  builds: BuildScheduler | null = null;
+  private readonly ownBuilds = new BuildScheduler();
+  /** Milliseconds per frame spent building meshes when the terrain has a budget of its own. */
   buildBudgetMs = 8;
+  /**
+   * Hands the mesh kernel's buffers to three (set by the world view, `bufferAdopter`); without
+   * it every mesh is built on the CPU from read-back data, as before WP-2.12c.
+   */
+  adoptBuffer: AdoptBuffer | null = null;
+  /** Meshes from GPU pages where the GPU can build them (`?pages=0` turns it off; applies at setWorld). */
+  usePages = true;
+  private pool: TilePagePool | null = null;
+  private kernel: TileMeshKernel | null = null;
 
   private world: TerrainWorld | null = null;
   private exaggeration = 1;
@@ -308,6 +362,18 @@ export class TerrainRenderer {
   /** Stepped relief finer than the mesh near a low camera. */
   readonly micro = new MicroFacets();
   private readonly data = new TileCache<TileData>(DATA_SHARE * DEFAULT_TILE_MEMORY_MIB * 2 ** 20);
+  /** Pages on the GPU; evicting one frees its slot. Two batches' worth stay free. */
+  private readonly pages = new TileCache<PageEntry>((PAGE_CAPACITY - 2 * BATCH) * PAGE_BYTES, (e) =>
+    this.freePages.push(e.value.page),
+  );
+  private freePages: number[] = [];
+  private readonly pageQueue = new TileRequestQueue();
+  /** Whether a tile's mesh comes from pages, by tile (edits are looked up once). */
+  private readonly pagedCache = new Map<string, boolean>();
+  /** The synthesis batch in flight. */
+  private readonly inFlight = new Set<string>();
+  private busy = false;
+  private generated = 0;
   private readonly meshes = new TileCache<Mesh>(
     (1 - DATA_SHARE) * DEFAULT_TILE_MEMORY_MIB * 2 ** 20,
     (e) => {
@@ -326,6 +392,8 @@ export class TerrainRenderer {
       // The index buffer is shared by every tile: detach it, or dispose() would free it for all.
       e.value.geometry.setIndex(null);
       e.value.geometry.dispose();
+      // The mesh kernel's buffer, if three never drew the mesh (it destroys those it has).
+      (e.value.userData.gpuData as GPUBuffer | undefined)?.destroy();
     },
   );
   private readonly queue = new TileRequestQueue();
@@ -337,7 +405,6 @@ export class TerrainRenderer {
   /** The look-ahead's wanted tiles, re-requested each frame and recomputed every few. */
   private aheadWanted: { tile: TileKey; priority: number }[] = [];
   private aheadFrame = 0;
-  private readonly loader: TileLoader<TileData>;
   private visible = new Set<Mesh>();
 
   constructor(
@@ -346,19 +413,113 @@ export class TerrainRenderer {
   ) {
     this.water = new WaterShading(lighting);
     this.material = this.buildMaterial();
-    this.loader = new TileLoader<TileData>(
-      this.data,
-      this.queue,
-      async (tiles) => {
-        const w = this.world;
-        if (!w) return [];
-        const out = await w.synth.generate(tiles);
+  }
+
+  /**
+   * Starts the next synthesis batch if none is running: the highest-priority requests for
+   * pages and for CPU data together, one synthesis per tile whichever it is asked for.
+   */
+  private loadBatch(): void {
+    const w = this.world;
+    if (this.busy || !w) return;
+    const flying = (t: TileKey) => this.inFlight.has(tileKeyString(t));
+    const cpu = this.queue.takeRequests(BATCH, (t) => this.data.has(t) || flying(t));
+    const paged = this.pool
+      ? this.pageQueue.takeRequests(BATCH, (t) => this.pages.has(t) || flying(t))
+      : [];
+    const wanted = new Map<
+      string,
+      { key: TileKey; priority: number; cpu: boolean; page: boolean }
+    >();
+    for (const [list, isCpu] of [
+      [cpu, true],
+      [paged, false],
+    ] as const) {
+      for (const r of list) {
+        const k = tileKeyString(r.tile);
+        const e = wanted.get(k) ?? { key: r.tile, priority: r.priority, cpu: false, page: false };
+        e.priority = Math.max(e.priority, r.priority);
+        if (isCpu) e.cpu = true;
+        else e.page = true;
+        wanted.set(k, e);
+      }
+    }
+    // A tile wanted on the CPU that also lacks a page gets one in the same synthesis.
+    for (const e of wanted.values())
+      if (e.cpu && this.pool && !this.pages.has(e.key) && this.paged(e.key)) e.page = true;
+    const batch = [...wanted.values()]
+      .sort(
+        (a, b) =>
+          b.priority - a.priority ||
+          a.key.level - b.key.level ||
+          (tileKeyString(a.key) < tileKeyString(b.key) ? -1 : 1),
+      )
+      .slice(0, BATCH);
+    const pool = this.pool;
+    const requests: TileRequest[] = [];
+    for (const e of batch) {
+      const page = e.page && pool ? (this.freePages.pop() ?? null) : null;
+      if (page === null && !e.cpu) continue;
+      requests.push({ key: e.key, page, cpu: e.cpu });
+    }
+    if (requests.length === 0) return;
+    this.busy = true;
+    for (const r of requests) this.inFlight.add(tileKeyString(r.key));
+    const release = () => {
+      if (this.pool === pool)
+        for (const r of requests) if (r.page !== null) this.freePages.push(r.page);
+    };
+    w.synth
+      .synthesize(requests, pool)
+      .then((results) => {
         // A world switched while generating: drop the stale batch.
-        if (this.world !== w) return [];
-        return out.map((d) => ({ tile: d.key, value: d, bytes: DATA_TILE_BYTES }));
-      },
-      8,
-    );
+        if (this.world !== w || this.pool !== pool) return;
+        results.forEach((r, i) => {
+          const page = requests[i]!.page;
+          if (r.data) {
+            this.data.set(r.key, r.data, DATA_TILE_BYTES);
+            this.stats.readBack++;
+          } else {
+            this.stats.pagedOnly++;
+          }
+          if (page !== null && r.summary)
+            this.pages.set(r.key, { page, summary: r.summary }, PAGE_BYTES);
+          this.generated++;
+        });
+      }, release)
+      .finally(() => {
+        for (const r of requests) this.inFlight.delete(tileKeyString(r.key));
+        this.busy = false;
+      });
+  }
+
+  /** Whether tile t's mesh is built on the GPU from pages: levels ≤ 6 without edits, in the biome view. */
+  private paged(t: TileKey): boolean {
+    if (!this.kernel || this.mode !== 'biome' || t.level > MAX_BAKED_LEVEL) return false;
+    const edits = this.world?.edits;
+    if (!edits) return true;
+    const k = tileKeyString(t);
+    let p = this.pagedCache.get(k);
+    if (p === undefined) {
+      if (this.pagedCache.size > 50_000) this.pagedCache.clear();
+      p = edits.forTile(t) === null;
+      this.pagedCache.set(k, p);
+    }
+    return p;
+  }
+
+  /** The pages tile t's mesh is built from (its own, and its parent's), if resident (marks them used). */
+  private pageSources(t: TileKey): { own: PageEntry; parent: PageEntry } | null {
+    const own = this.pages.get(t);
+    if (!own) return null;
+    if (t.level === 0) return { own, parent: own };
+    const parent = this.pages.get(parentTile(t)!);
+    return parent ? { own, parent } : null;
+  }
+
+  /** Whether tile t's mesh can be built now (marks what it reads used). */
+  private canBuild(t: TileKey): boolean {
+    return this.paged(t) ? this.pageSources(t) !== null : this.sources(t) !== null;
   }
 
   /** The terrain material for the current world (its river tables are baked into storage buffers). */
@@ -931,6 +1092,26 @@ export class TerrainRenderer {
     this.detail = new Noise3(rng(world?.seed ?? 0, 'render-detail'));
     this.data.clear();
     this.meshes.clear();
+    this.pages.clear();
+    this.pagedCache.clear();
+    this.kernel?.dispose();
+    this.pool?.dispose();
+    this.kernel = null;
+    this.pool = null;
+    // The zones' shift must be known to the GPU too, or the meshes stay on the CPU.
+    const zoneTable = world?.zoneShift ? (world.zoneShift.table ?? null) : null;
+    if (world && this.adoptBuffer && this.usePages && (!world.zoneShift || zoneTable)) {
+      this.pool = new TilePagePool(world.synth.gpu, PAGE_CAPACITY, world.radius);
+      this.kernel = new TileMeshKernel(world.synth.gpu, this.pool, {
+        radius: world.radius,
+        reliefScale: world.reliefScale,
+        zones: zoneTable,
+      });
+    }
+    this.freePages = Array.from(
+      { length: this.pool ? PAGE_CAPACITY : 0 },
+      (_, i) => PAGE_CAPACITY - 1 - i,
+    );
     this.visible.clear();
     this.shellsShown.clear();
     this.twinsShown.clear();
@@ -965,8 +1146,16 @@ export class TerrainRenderer {
     return parentData ? { data, parentData } : null;
   }
 
-  /** Requests the data tile t's mesh needs. */
+  /** Requests the data tile t's mesh needs: its pages, or its data on the CPU. */
   private requestData(t: TileKey, priority: number): void {
+    if (this.paged(t)) {
+      if (!this.pages.has(t)) this.pageQueue.request(t, priority);
+      if (t.level > 0) {
+        const p = parentTile(t)!;
+        if (!this.pages.has(p)) this.pageQueue.request(p, priority);
+      }
+      return;
+    }
     const d = dataTileFor(t);
     if (!this.data.has(d)) this.queue.request(d, priority);
     if (t.level > 0 && t.level <= MAX_BAKED_LEVEL) {
@@ -977,8 +1166,32 @@ export class TerrainRenderer {
 
   private buildMesh(t: TileKey): Mesh | null {
     const w = this.world;
+    if (!w) return null;
+    if (this.paged(t)) {
+      const src = this.pageSources(t);
+      if (!src || !this.kernel || !this.adoptBuffer) return null;
+      const own = src.own.summary;
+      let minH = own.minHeight;
+      let maxH = own.maxHeight;
+      if (t.level > 0) {
+        // The morph target: the parent's heights over this tile's quadrant.
+        const [lo, hi] = src.parent.summary.quadrant[(t.y & 1) * 2 + (t.x & 1)]!;
+        minH = Math.min(minH, lo);
+        maxH = Math.max(maxH, hi);
+      }
+      const geometry = buildTileGeometry(t, w.radius, minH, maxH, this.kernel.zoneN);
+      const out = this.kernel.createOutput();
+      this.kernel.build(t, src.own.page, src.parent.page, out, geometry.zoneCells ?? null);
+      // A one-vertex stand-in array: three binds the kernel's buffer, never uploads this.
+      const data = new InterleavedBuffer(new Float32Array(VERTEX_FLOATS), VERTEX_FLOATS);
+      this.adoptBuffer(data, out);
+      const mesh = this.addMesh(t, geometry, data, minH, maxH, own.forestMax);
+      mesh.userData.gpuData = out;
+      this.stats.gpuMeshes++;
+      return mesh;
+    }
     const src = this.sources(t);
-    if (!w || !src) return null;
+    if (!src) return null;
     const m = buildTileMesh(t, src, {
       radius: w.radius,
       reliefScale: w.reliefScale,
@@ -997,42 +1210,55 @@ export class TerrainRenderer {
           }
         : null,
     });
+    let forestMax = 0;
+    for (let v = 0; v < m.forest.length; v++) forestMax = Math.max(forestMax, m.forest[v]!);
+    const data = new InterleavedBuffer(packTileVertices(m), VERTEX_FLOATS);
+    this.stats.cpuMeshes++;
+    return this.addMesh(
+      t,
+      m,
+      data,
+      m.minHeight,
+      m.maxHeight,
+      this.mode === 'biome' ? forestMax : 0,
+    );
+  }
+
+  /**
+   * A tile's mesh from its geometry and its interleaved data (VERTEX_LAYOUT), with its
+   * canopy shell where its forest reaches the shell's threshold.
+   */
+  private addMesh(
+    t: TileKey,
+    geo: TileGeometry,
+    data: InterleavedBuffer,
+    minHeight: number,
+    maxHeight: number,
+    forestMax: number,
+  ): Mesh {
     const g = new BufferGeometry();
-    g.setAttribute('position', new BufferAttribute(m.base, 3));
-    g.setAttribute('up', new BufferAttribute(m.up, 3));
-    // Packed per-vertex scalars and the canopy shell's edge density in one interleaved
-    // buffer: WebGPU allows eight vertex buffers and the terrain uses them all.
-    const surface = new Float32Array(TILE_VERTEX_COUNT * 5);
-    for (let v = 0; v < TILE_VERTEX_COUNT; v++) {
-      surface[v * 5] = m.height[v]!;
-      surface[v * 5 + 1] = m.water[v]!;
-      surface[v * 5 + 2] = m.shore[v]!;
-      surface[v * 5 + 3] = m.forest[v]!;
-      surface[v * 5 + 4] = m.forestInner[v]!;
-    }
-    const packed = new InterleavedBuffer(surface, 5);
-    g.setAttribute('surface', new InterleavedBufferAttribute(packed, 4, 0));
-    g.setAttribute('canopyEdge', new InterleavedBufferAttribute(packed, 1, 4));
-    g.setAttribute('parentBase', new BufferAttribute(m.parentBase, 3));
-    g.setAttribute('parentDisp', new BufferAttribute(m.parentDisp, 3));
-    g.setAttribute('slope', new BufferAttribute(m.slope, 3));
-    g.setAttribute('color', new BufferAttribute(m.color, 3));
-    g.setAttribute('landform', new BufferAttribute(m.landform, 3));
+    g.setAttribute('position', new BufferAttribute(geo.base, 3));
+    g.setAttribute('up', new BufferAttribute(geo.up, 3));
+    g.setAttribute('parentBase', new BufferAttribute(geo.parentBase, 3));
+    // Everything that comes from the tile's data in one interleaved buffer: WebGPU allows
+    // eight vertex buffers, and the mesh kernel writes one.
+    for (const [name, [offset, size]] of Object.entries(VERTEX_LAYOUT))
+      g.setAttribute(name, new InterleavedBufferAttribute(data, size, offset));
     g.setIndex(this.index);
     const mesh = new Mesh(g, this.material);
     mesh.frustumCulled = false;
     mesh.matrixAutoUpdate = true;
-    mesh.userData.origin = m.origin;
+    mesh.userData.origin = geo.origin;
     mesh.userData.wrap = new Vector3(
-      wrapCoordinate(m.origin.x),
-      wrapCoordinate(m.origin.y),
-      wrapCoordinate(m.origin.z),
+      wrapCoordinate(geo.origin.x),
+      wrapCoordinate(geo.origin.y),
+      wrapCoordinate(geo.origin.z),
     );
     mesh.userData.morph = 1;
     mesh.userData.tile = new Vector4(t.face, t.level, t.x, t.y);
     // Displayed height range before exaggeration: tight bounds for LOD selection.
-    mesh.userData.minHeight = m.minHeight;
-    mesh.userData.maxHeight = m.maxHeight;
+    mesh.userData.minHeight = minHeight;
+    mesh.userData.maxHeight = maxHeight;
     const river = this.rivers?.rangeFor(t);
     mesh.userData.riverStart = river?.start ?? 0;
     mesh.userData.riverCount = river?.count ?? 0;
@@ -1049,8 +1275,6 @@ export class TerrainRenderer {
     this.group.add(mesh);
     this.meshes.set(t, mesh, MESH_TILE_BYTES);
     // Forested tiles get a canopy shell: the same geometry under the shell material.
-    let forestMax = 0;
-    for (let v = 0; v < m.forest.length; v++) forestMax = Math.max(forestMax, m.forest[v]!);
     if (this.mode === 'biome' && forestMax >= CANOPY_THRESHOLD) {
       const shell = new Mesh(g, this.shellMaterial);
       shell.frustumCulled = false;
@@ -1071,6 +1295,7 @@ export class TerrainRenderer {
     }
     const v: LodView = { ...view, exaggeration: this.exaggeration };
     this.data.beginFrame();
+    this.pages.beginFrame();
     this.meshes.beginFrame();
 
     const ready = (t: TileKey) => this.meshes.has(t);
@@ -1082,23 +1307,24 @@ export class TerrainRenderer {
       return [Math.max(0, u.minHeight) * x, Math.max(0, u.maxHeight) * x];
     };
     let sel = selectTiles(v, ready, this.lod, heightRange);
-    // Build wanted meshes whose data is cached, best first, within the time budget.
-    const t0 = performance.now();
+    // Build wanted meshes whose data is cached, best first, within the frame's build budget.
+    const lease = layerLease(this.builds, this.ownBuilds, this.buildBudgetMs, 'terrain');
     const wanted = [...sel.wanted].sort((a, b) => b.priority - a.priority);
     let built = 0;
     for (const w of wanted) {
       if (this.meshes.has(w.tile)) continue;
-      if (this.sources(w.tile)) {
-        if (performance.now() - t0 > this.buildBudgetMs && built > 0) continue;
+      if (this.canBuild(w.tile)) {
+        if (!lease.next()) continue;
         if (this.buildMesh(w.tile)) built++;
       } else {
         this.requestData(w.tile, w.priority);
       }
     }
+    lease.close();
     if (built > 0) sel = selectTiles(v, ready, this.lod, heightRange);
     let waiting = 0;
     for (const w of sel.wanted) {
-      if (this.sources(w.tile)) continue;
+      if (this.canBuild(w.tile)) continue;
       this.requestData(w.tile, w.priority);
       waiting++;
     }
@@ -1112,7 +1338,7 @@ export class TerrainRenderer {
     for (const d of sel.draw) {
       const mesh = this.meshes.get(d.tile);
       if (!mesh) continue;
-      this.sources(d.tile);
+      this.canBuild(d.tile);
       const o = mesh.userData.origin as Vec3d;
       placeCameraRelative(mesh, o, view.eye);
       mesh.userData.morph = this.geomorph ? d.morph : 1;
@@ -1128,9 +1354,11 @@ export class TerrainRenderer {
 
     // Generates what this frame asked for, plus the requests trees and buildings made
     // after the last update; then starts collecting the next frame's requests.
-    void this.loader.update();
+    this.loadBatch();
     this.queue.beginFrame();
+    this.pageQueue.beginFrame();
     this.meshes.evict();
+    this.pages.evict();
     // The bubble's data stays while the camera is near it.
     this.data.evict((t) => t.level === BUBBLE_LEVEL && this.bubbleKeys.has(tileKeyString(t)));
 
@@ -1138,8 +1366,9 @@ export class TerrainRenderer {
     s.drawn = now.size;
     s.dataTiles = this.data.size;
     s.meshes = this.meshes.size;
-    s.generated = this.loader.generated;
-    s.pending = this.loader.pending;
+    s.generated = this.generated;
+    s.pending = this.inFlight.size;
+    s.pages = this.pages.size;
     s.deepest = deepest;
     s.visited = sel.visited;
     s.waiting = waiting;
@@ -1251,7 +1480,7 @@ export class TerrainRenderer {
    * its span and 20 m for render detail below level 6; null if not cached.
    */
   private dataHeightRange(t: TileKey): [number, number] | null {
-    const d = this.data.peek(dataTileFor(t));
+    const d = this.paged(t) ? this.pages.peek(t)?.summary : this.data.peek(dataTileFor(t));
     if (!d) return null;
     const lo = Math.max(0, d.minHeight);
     const hi = Math.max(0, d.maxHeight);
@@ -1261,6 +1490,8 @@ export class TerrainRenderer {
 
   /** Whether the data a mesh of t reads is cached, without marking it used. */
   private hasData(t: TileKey): boolean {
+    if (this.paged(t))
+      return this.pages.has(t) && (t.level === 0 || this.pages.has(parentTile(t)!));
     if (!this.data.has(dataTileFor(t))) return false;
     return t.level === 0 || t.level > MAX_BAKED_LEVEL || this.data.has(parentTile(t)!);
   }

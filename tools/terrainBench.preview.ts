@@ -332,7 +332,7 @@ it(
       rows.push(
         `| ${name} | ${sm.frames} | ${sm.frame.p50} | ${sm.frame.p95} | ${sm.frame.p99} | ${sm.frame.max} | ${sm.over33} | ` +
           `${sm.calls.p50} / ${sm.calls.max} | ${(sm.triangles.p50 / 1e6).toFixed(2)} / ${(sm.triangles.max / 1e6).toFixed(2)} M | ` +
-          `${sm.terrain.drawnMax} | ${sm.terrain.generated} | ${sm.terrain.waitingFrames} | ${(sm.gpuBytesMax / 2 ** 20).toFixed(0)} MiB |`,
+          `${sm.terrain.drawnMax} | ${sm.terrain.generated} | ${sm.terrain.readBack} | ${sm.terrain.waitingFrames} | ${(sm.gpuBytesMax / 2 ** 20).toFixed(0)} MiB |`,
       );
       const top = Object.entries(sm.sections)
         .sort((a, b) => b[1].mean - a[1].mean)
@@ -346,8 +346,8 @@ it(
     console.log(
       [
         '',
-        `| path | frames | p50 ms | p95 | p99 | max | > 33 ms | calls p50 / max | triangles p50 / max | tiles drawn max | tiles made | frames waiting | GPU memory |`,
-        '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
+        `| path | frames | p50 ms | p95 | p99 | max | > 33 ms | calls p50 / max | triangles p50 / max | tiles drawn max | tiles made | read back | frames waiting | GPU memory |`,
+        '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
         ...rows,
       ].join('\n'),
     );

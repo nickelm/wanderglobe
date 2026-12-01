@@ -12,6 +12,7 @@
  * (WP-2.11b's terrain changes, each switchable).
  */
 import { SEGMENT_LIST_LEVELS } from '../render/common/water/riverTables';
+import type { BuildScheduler } from '../render/common/buildScheduler';
 import '../style.css';
 import './app.css';
 import { Vector2, WebGPURenderer } from 'three/webgpu';
@@ -264,6 +265,7 @@ async function main(): Promise<void> {
     geomorph: true,
     sse: DEFAULT_LOD.sseThreshold,
     tileMemory: DEFAULT_TILE_MEMORY_MIB,
+    buildBudget: 8,
     prefetch: true,
     trees: true,
     groundCover: true,
@@ -298,6 +300,9 @@ async function main(): Promise<void> {
   globe.calendar = calendar;
   globe.globe.setFaceSeed(worldParams.seed);
   globe.terrain.budgetMiB = viewParams.tileMemory;
+  globe.builds.budgetMs = viewParams.buildBudget;
+  // ?pages=0 builds every terrain mesh on the CPU from read-back tiles, as before WP-2.12c.
+  globe.terrain.usePages = query.get('pages') !== '0';
   // WP-2.11b's terrain changes, each switchable: the pre-pass (?prepass=0, ?prepassPush= scales
   // its push) and single-sided terrain (?singleSided=0) are on, and ?lists=old builds the road
   // and river lists of before.
@@ -1396,6 +1401,7 @@ async function main(): Promise<void> {
       globe.terrain.geomorph = v.geomorph;
       globe.terrain.lod.sseThreshold = v.sse;
       globe.terrain.budgetMiB = v.tileMemory;
+      globe.builds.budgetMs = v.buildBudget;
       globe.terrain.prefetch.enabled = v.prefetch;
       globe.forest.enabled = v.trees;
       globe.groundCover.enabled = v.groundCover;
@@ -1871,6 +1877,8 @@ async function main(): Promise<void> {
     gui.status.buildings = globe.structures.group.visible
       ? `${bs.instances} in ${bs.tiles} tiles${bs.pending ? `, ${bs.pending} loading` : ''}`
       : 'off';
+    gui.status.builds =
+      viewParams.mode === 'map' ? '—' : buildsStatus(globe.builds.spentMs, globe.builds.stats());
     gui.status.walker =
       viewParams.mode === 'walk'
         ? `${walker.speed.toFixed(1)} m/s, ground ${(walker.groundHeight ?? 0).toFixed(0)} m, heading ${((walker.heading / DEG + 360) % 360).toFixed(0)}°`
@@ -1881,6 +1889,14 @@ async function main(): Promise<void> {
         ? `map: ${map.relief.stats.drawn} drawn, L${map.relief.stats.deepest} deepest, ${map.relief.stats.pending} loading`
         : `${ts.drawn} drawn, L${ts.deepest} deepest, ${ts.meshes} meshes, ${ts.pending} loading`;
   });
+}
+
+/** The shared build budget's last frame in a line: ms per layer that built, a star on those turned away. */
+function buildsStatus(spent: number, layers: ReturnType<BuildScheduler['stats']>): string {
+  const parts = layers
+    .filter((l) => l.stats.items > 0 || l.stats.denied)
+    .map((l) => `${l.layer} ${l.stats.spent.toFixed(1)}${l.stats.denied ? '*' : ''}`);
+  return parts.length ? `${spent.toFixed(1)} ms: ${parts.join(', ')}` : 'idle';
 }
 
 main().catch((err: unknown) => {

@@ -46,17 +46,32 @@ function hsvToRgb(h: number, s: number, v: number): Rgb {
   return [r + m, g + m, b + m];
 }
 
-/** A color shifted by the zone under direction `d`, or as it was at sea and on boundaries. */
-export type ZoneShift = (rgb: Rgb, d: Readonly<Vec3d>) => Rgb;
+/**
+ * A color shifted by the zone under direction `d`, or as it was at sea and on boundaries;
+ * with the zones and the grid's size it was made from, so the GPU's meshes can shift
+ * alike (meshKernel.ts).
+ */
+export type ZoneShift = ((rgb: Rgb, d: Readonly<Vec3d>) => Rgb) & {
+  readonly table?: { zones: Zones; n: number };
+};
+
+/** The global cell (of n per face edge) a zone shift reads under direction `d`. */
+export function zoneCellOf(
+  d: Readonly<Vec3d>,
+  n: number,
+  uv = { face: 0, u: 0, v: 0 } as ReturnType<typeof directionToCubeFace>,
+): number {
+  directionToCubeFace(d, uv);
+  const i = Math.min(n - 1, Math.max(0, Math.floor(uv.u * n)));
+  const j = Math.min(n - 1, Math.max(0, Math.floor(uv.v * n)));
+  return (uv.face * n + j) * n + i;
+}
 
 export function makeZoneShift(zones: Zones, n: number): ZoneShift {
   const uv = { face: 0, u: 0, v: 0 } as ReturnType<typeof directionToCubeFace>;
   const E = ZONE_TUNING.edgeCells;
-  return (rgb, d) => {
-    directionToCubeFace(d, uv);
-    const i = Math.min(n - 1, Math.max(0, Math.floor(uv.u * n)));
-    const j = Math.min(n - 1, Math.max(0, Math.floor(uv.v * n)));
-    const c = (uv.face * n + j) * n + i;
+  const shift = (rgb: Rgb, d: Readonly<Vec3d>): Rgb => {
+    const c = zoneCellOf(d, n, uv);
     const z = zones.zone[c]!;
     if (z === NO_ZONE) return rgb;
     const rec = zones.records[z];
@@ -74,4 +89,5 @@ export function makeZoneShift(zones: Zones, n: number): ZoneShift {
     );
     return out;
   };
+  return Object.assign(shift, { table: { zones, n } });
 }

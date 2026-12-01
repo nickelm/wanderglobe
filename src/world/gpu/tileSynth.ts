@@ -48,6 +48,7 @@ import {
   RiverIndex,
 } from '../riverIndex';
 import type { GlobalGrid } from './globalGrid';
+import type { GpuContext } from './gpuContext';
 import { WORKGROUP_SIZE } from './gpuContext';
 import { bicubicSamplerWgsl } from './gridWgsl';
 import { NOISE_WGSL, packPermutations } from './noiseWgsl';
@@ -55,6 +56,8 @@ import { LANDFORM } from './erosion';
 import { Biome, TileCover } from '../biomes';
 import { BasinCell } from '../drainage';
 import { buildLandformMasks, LANDFORM_MASK_WGSL } from './landformMasks';
+import { readSummary } from './tilePages';
+import type { PageJob, PageSummary, TilePagePool } from './tilePages';
 
 export const TILE_SYNTH_TUNING = {
   /** First detail octave, in global cells: just below what the global grid resolves (the detail stage covers 3+ cells). */
@@ -271,6 +274,20 @@ export interface TileData {
   maxHeight: number;
 }
 
+/** A tile for `TileSynthesizer.synthesize`: a page to write (or null), and whether the CPU reads it. */
+export interface TileRequest {
+  key: TileKey;
+  page: number | null;
+  cpu: boolean;
+}
+
+/** What `synthesize` gives for a tile: its data if read back, its page's summary if paged. */
+export interface TileResult {
+  key: TileKey;
+  data: TileData | null;
+  summary: PageSummary | null;
+}
+
 export interface TileSynthOptions {
   seed: WorldSeed;
   reliefScale: number;
@@ -405,6 +422,26 @@ fn shapeWonders(d: vec3f, hIn: f32) -> vec3f {
 `;
 }
 
+/**
+ * WGSL: `tileSampleDir(face, ix, iy, n)`, the direction of face sample (ix, iy) of n per
+ * face edge (needs FACE_WGSL). Shared by the synthesizer and the page kernel (tilePages.ts).
+ */
+export const TILE_SAMPLE_DIR_WGSL = /* wgsl */ `
+// The direction of face sample (ix, iy) of n per face edge, bit for bit the same from
+// either face of a seam: the warped coordinate comes from integers, is odd in its
+// argument, and is exactly ±1 on an edge, so a sample on the edge is the same vector
+// computed from both faces (faceUvDir rounds tan(π/4) and the two faces' 1 − u apart,
+// which put the two tiles' edge samples about half a meter apart).
+fn warpedCoord(k: i32, n: i32) -> f32 {
+  let s = f32(2 * k - n) / f32(n);
+  let a = abs(s);
+  return sign(s) * select(tan(QUARTER_PI * a), 1.0, a == 1.0);
+}
+fn tileSampleDir(face: i32, ix: i32, iy: i32, n: i32) -> vec3f {
+  return normalize(FACE_NORMAL[face] + warpedCoord(ix, n) * FACE_U[face] + warpedCoord(iy, n) * FACE_V[face]);
+}
+`;
+
 const f = (x: number) => (Number.isInteger(x) ? `${x}.0` : String(x));
 const SAMPLES = TILE_STRIDE * TILE_STRIDE;
 
@@ -491,19 +528,7 @@ const NO_LAKE_HALF: f32 = ${f(NO_LAKE_HALF)};
 const RIVER_REACH: f32 = ${f(t.riverReach)};
 ${wondersWgsl(opts.wonders ?? [], R)}
 
-// The direction of face sample (ix, iy) of n per face edge, bit for bit the same from
-// either face of a seam: the warped coordinate comes from integers, is odd in its
-// argument, and is exactly ±1 on an edge, so a sample on the edge is the same vector
-// computed from both faces (faceUvDir rounds tan(π/4) and the two faces' 1 − u apart,
-// which put the two tiles' edge samples about half a meter apart).
-fn warpedCoord(k: i32, n: i32) -> f32 {
-  let s = f32(2 * k - n) / f32(n);
-  let a = abs(s);
-  return sign(s) * select(tan(QUARTER_PI * a), 1.0, a == 1.0);
-}
-fn tileSampleDir(face: i32, ix: i32, iy: i32, n: i32) -> vec3f {
-  return normalize(FACE_NORMAL[face] + warpedCoord(ix, n) * FACE_U[face] + warpedCoord(iy, n) * FACE_V[face]);
-}
+${TILE_SAMPLE_DIR_WGSL}
 
 // Lake surface near d: the highest level among the 3×3 global cells around d's cell
 // whose centers lie within about one cell of d, or NO_LAKE.
@@ -1207,6 +1232,11 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     this.pipeline = gpu.kernel(code);
   }
 
+  /** The GPU the synthesizer runs on (three's device in the app). */
+  get gpu(): GpuContext {
+    return this.grid.gpu;
+  }
+
   /** Detail octaves at a level (0 at and above the global grid's resolution). */
   octavesAt(level: number): number {
     const t = this.tuning;
@@ -1216,9 +1246,63 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     return o;
   }
 
-  /** Generates `keys` in one batch. Levels must not exceed MAX_BAKED_LEVEL. */
+  /** Generates `keys` in one batch and reads them back. Levels must not exceed MAX_BAKED_LEVEL. */
   async generate(keys: readonly TileKey[]): Promise<TileData[]> {
     if (keys.length === 0) return [];
+    const out = this.dispatchBatch(keys);
+    const raw = await this.grid.gpu.read(out);
+    out.destroy();
+    return this.unpack(keys, raw);
+  }
+
+  /**
+   * Generates a batch into pages of `pool` and, for the tiles the CPU needs, reads it
+   * back (WP-2.12b): a tile with a page gets its page and summary and is not read back
+   * unless it also asks for `cpu`. Levels must not exceed MAX_BAKED_LEVEL.
+   */
+  async synthesize(
+    requests: readonly TileRequest[],
+    pool: TilePagePool | null,
+  ): Promise<TileResult[]> {
+    if (requests.length === 0) return [];
+    // The tiles read back come first, so one copy covers them.
+    const order = requests
+      .map((r, i) => ({ r, i }))
+      .sort((a, b) => Number(b.r.cpu) - Number(a.r.cpu) || a.i - b.i);
+    const keys = order.map((o) => o.r.key);
+    const cpuCount = order.filter((o) => o.r.cpu).length;
+    const out = this.dispatchBatch(keys);
+    const jobs: PageJob[] = [];
+    order.forEach((o, slot) => {
+      if (o.r.page !== null) {
+        if (!pool) throw new Error('A page was asked for without a pool');
+        jobs.push({ key: o.r.key, slot, page: o.r.page });
+      }
+    });
+    const summaries = pool && jobs.length > 0 ? pool.write(out, jobs) : null;
+    const gpu = this.grid.gpu;
+    const [raw, sums] = await Promise.all([
+      cpuCount > 0 ? gpu.read(out, cpuCount * SAMPLES * 16) : Promise.resolve(null),
+      summaries ? gpu.read(summaries) : Promise.resolve(null),
+    ]);
+    out.destroy();
+    summaries?.destroy();
+    const data = raw ? this.unpack(keys.slice(0, cpuCount), raw) : [];
+    const sumF = sums ? new Float32Array(sums) : null;
+    const results: TileResult[] = new Array<TileResult>(requests.length);
+    let j = 0;
+    order.forEach((o, slot) => {
+      results[o.i] = {
+        key: o.r.key,
+        data: slot < cpuCount ? data[slot]! : null,
+        summary: o.r.page !== null ? readSummary(sumF!, j++) : null,
+      };
+    });
+    return results;
+  }
+
+  /** Records the kernel for `keys` and returns its output, TILE_STRIDE² vec4u per tile (caller destroys). */
+  private dispatchBatch(keys: readonly TileKey[]): GPUBuffer {
     const gpu = this.grid.gpu;
     const t = this.tuning;
     const TILE_WORDS = 12;
@@ -1284,8 +1368,13 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
       ],
       [Math.ceil(SAMPLES / WORKGROUP_SIZE), 1, keys.length],
     );
-    const raw = await gpu.read(out);
-    for (const b of [tilesBuf, segBuf, out]) b.destroy();
+    gpu.flush();
+    for (const b of [tilesBuf, segBuf]) b.destroy();
+    return out;
+  }
+
+  /** Unpacks a read-back batch into TileData. */
+  private unpack(keys: readonly TileKey[], raw: ArrayBuffer): TileData[] {
     const asF32 = new Float32Array(raw);
     const asU32 = new Uint32Array(raw);
     const heights = new Float32Array(keys.length * SAMPLES);

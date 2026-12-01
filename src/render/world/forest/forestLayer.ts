@@ -60,6 +60,7 @@ import {
   vec4,
 } from 'three/tsl';
 import { placeCameraRelative } from '../../common/cameraRelative';
+import { BuildScheduler, layerLease } from '../../common/buildScheduler';
 import { sphereOutsideView } from '../../common/terrain/quadtree';
 import type { CullView } from '../../common/terrain/quadtree';
 import { instanceExtent, instanceSphere } from '../instanceBounds';
@@ -875,7 +876,11 @@ export class ForestLayer {
 
   /** Above this height over the ground, no trees are built or drawn (m). */
   maxAltitude = 4000;
-  /** Milliseconds per frame spent placing trees, and sorting placed trees into meshes. */
+  /** The world view's shared build budget (WP-2.12a); null: budgets of its own, below. */
+  builds: BuildScheduler | null = null;
+  private readonly ownBuilds = new BuildScheduler();
+  private readonly ownSorts = new BuildScheduler();
+  /** Milliseconds per frame spent placing trees, and sorting placed trees into meshes, without a shared budget. */
   buildBudgetMs = 4;
   compactBudgetMs = 2;
   /** Built tiles, drawn trees, and wanted tiles still waiting to be built. */
@@ -1084,8 +1089,8 @@ export class ForestLayer {
       }
     }
 
-    // Build missing tiles (nearest first) within the time budget.
-    const t0 = performance.now();
+    // Build missing tiles (nearest first) within the frame's build budget, a few rows an item.
+    const lease = layerLease(this.builds, this.ownBuilds, this.buildBudgetMs, 'trees');
     const center = ({ tile: k, part }: { tile: TileKey; part: TreePart }) => {
       const size = TILE_TEXELS * (1 << k.level);
       const span = TILE_TEXELS / TREE_SPLIT;
@@ -1111,25 +1116,21 @@ export class ForestLayer {
       const data = this.terrain.dataTile(treeDataTile(k));
       // Low priority: after the terrain's own tiles (whose priorities are pixels of error).
       if (!data) this.terrain.requestDataTile(treeDataTile(k), 1);
-      if (!data || performance.now() - t0 > this.buildBudgetMs) {
-        pending++;
-        continue;
-      }
-      let it = this.building.get(s);
-      if (!it) this.building.set(s, (it = treePlacer(k, data, opts, world.seed, ctx, part)));
-      for (;;) {
+      let done = false;
+      while (data && lease.next()) {
+        let it = this.building.get(s);
+        if (!it) this.building.set(s, (it = treePlacer(k, data, opts, world.seed, ctx, part)));
         const r = it.next();
         if (r.done) {
           this.building.delete(s);
           this.tiles.set(s, this.build(r.value));
-          break;
-        }
-        if (performance.now() - t0 > this.buildBudgetMs) {
-          pending++;
+          done = true;
           break;
         }
       }
+      if (!done) pending++;
     }
+    lease.close();
     // Parts no longer wanted stop placing.
     for (const s of this.building.keys()) if (!wanted.has(s)) this.building.delete(s);
     this.stats.pending = pending;
@@ -1137,7 +1138,7 @@ export class ForestLayer {
     // Place, and evict tiles not wanted for a while. A part in view is compacted again
     // once the camera has moved COMPACT_STEP m: its meshes then hold only the trees in
     // range, each in its near or far mesh by its own distance. The nearest stale parts
-    // go first, within the budget (at least one per frame).
+    // go first, within the frame's build budget.
     const ex = this.terrain.exaggerationUniform.value;
     const shownReach = Math.max(this.nearRange.value, this.edgeRange.value);
     const stale: { tile: TreeTile; nearest: number }[] = [];
@@ -1170,11 +1171,12 @@ export class ForestLayer {
       }
     }
     stale.sort((a, b) => a.nearest - b.nearest);
-    const c0 = performance.now();
-    for (const [k, { tile }] of stale.entries()) {
-      if (k > 0 && performance.now() - c0 > this.compactBudgetMs) break;
+    const sorts = layerLease(this.builds, this.ownSorts, this.compactBudgetMs, 'tree sorting');
+    for (const { tile } of stale) {
+      if (!sorts.next()) break;
       this.compact(tile, eye, ex);
     }
+    sorts.close();
     let instances = 0;
     let triangles = 0;
     for (const tile of this.tiles.values()) {

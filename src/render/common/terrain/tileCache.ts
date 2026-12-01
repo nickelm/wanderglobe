@@ -143,6 +143,11 @@ export class TileRequestQueue {
    * skipping any for which `skip` is true (cached or in flight).
    */
   take(n: number, skip: (tile: TileKey) => boolean): TileKey[] {
+    return this.takeRequests(n, skip).map((r) => r.tile);
+  }
+
+  /** As `take`, with each request's priority. */
+  takeRequests(n: number, skip: (tile: TileKey) => boolean): { tile: TileKey; priority: number }[] {
     const list = [...this.next.values()]
       .filter((r) => !skip(r.tile))
       .sort(
@@ -151,8 +156,8 @@ export class TileRequestQueue {
           a.tile.level - b.tile.level ||
           (tileKeyString(a.tile) < tileKeyString(b.tile) ? -1 : 1),
       );
-    const out = list.slice(0, n).map((r) => r.tile);
-    for (const t of out) this.next.delete(tileKeyString(t));
+    const out = list.slice(0, n);
+    for (const r of out) this.next.delete(tileKeyString(r.tile));
     return out;
   }
 }

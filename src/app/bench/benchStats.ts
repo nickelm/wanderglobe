@@ -56,6 +56,10 @@ export interface TerrainCounters {
   deepest: number;
   /** Tiles synthesized during this frame (between the previous frame and this one). */
   generated: number;
+  /** Pages resident, and tiles so far synthesized into pages only and read back (WP-2.12c). */
+  pages: number;
+  pagedOnly: number;
+  readBack: number;
 }
 
 /** The scene's counters after a frame; `generatedBefore` is `terrain.stats.generated` before it. */
@@ -71,8 +75,13 @@ export function sceneCounters(s: WorldScene, generatedBefore: number) {
       waiting: ts.waiting,
       deepest: ts.deepest,
       generated: ts.generated - generatedBefore,
+      pages: ts.pages,
+      pagedOnly: ts.pagedOnly,
+      readBack: ts.readBack,
     } satisfies TerrainCounters,
     trees: s.forest.stats.instances,
+    /** Main-thread time the layers' builds took in the frame, under the shared budget (ms). */
+    builds: s.builds.spentMs,
     coverPending: s.groundCover.stats.pending,
     cityPending: s.cities.stats.pending,
   };
@@ -120,6 +129,10 @@ export function summarizeTerrain(frames: readonly { terrain: TerrainCounters }[]
     /** Frames in which the view wanted tiles it had no data for: detail arriving late. */
     waitingFrames: frames.filter((f) => f.terrain.waiting > 0).length,
     waitingMax: max('waiting'),
+    pagesMax: max('pages'),
+    /** Tiles read back to the CPU, and paged without coming back, along the path. */
+    readBack: frames.length ? frames.at(-1)!.terrain.readBack - frames[0]!.terrain.readBack : 0,
+    pagedOnly: frames.length ? frames.at(-1)!.terrain.pagedOnly - frames[0]!.terrain.pagedOnly : 0,
   };
 }
 

@@ -38,6 +38,7 @@ import {
   varyingProperty,
 } from 'three/tsl';
 import { placeCameraRelative } from '../../common/cameraRelative';
+import { BuildScheduler, layerLease } from '../../common/buildScheduler';
 import { cubeFaceUvToDirection, directionToCubeFace } from '../../../core/coords';
 import type { CubeFaceUv } from '../../../core/coords';
 import {
@@ -279,7 +280,10 @@ export class PropLayer {
   readonly group = new Group();
   /** Props on. */
   enabled = true;
-  /** Milliseconds per frame spent placing tiles (at least one per frame). */
+  /** The world view's shared build budget (WP-2.12a); null: one of its own, `buildBudgetMs`. */
+  builds: BuildScheduler | null = null;
+  private readonly ownBuilds = new BuildScheduler();
+  /** Milliseconds per frame spent placing tiles without a shared budget. */
   buildBudgetMs = 4;
   readonly stats = { chunks: 0, instances: 0, triangles: 0, draws: 0, pending: 0 };
 
@@ -393,9 +397,8 @@ export class PropLayer {
         const k = tileForDirection(d, MAX_BAKED_LEVEL);
         wanted.set(tileKeyString(k), k);
       }
-    const t0 = performance.now();
+    const lease = layerLease(this.builds, this.ownBuilds, this.buildBudgetMs, 'props');
     let pending = 0;
-    let placed = 0;
     for (const [s, k] of wanted) {
       const c = this.chunks.get(s);
       if (c) {
@@ -408,8 +411,8 @@ export class PropLayer {
         pending++;
         continue;
       }
-      // At least one tile per frame, more within the budget.
-      if (placed > 0 && performance.now() - t0 > this.buildBudgetMs) {
+      // Within the frame's build budget.
+      if (!lease.next()) {
         pending++;
         continue;
       }
@@ -417,9 +420,9 @@ export class PropLayer {
         ...placePropTile(data, this.maps!, this.seed, R, this.clear),
         lastUsed: this.frame,
       });
-      placed++;
       this.dirty = true;
     }
+    lease.close();
     for (const [s, c] of this.chunks)
       if (!wanted.has(s) && this.frame - c.lastUsed > 120) this.chunks.delete(s);
     this.stats.pending = pending;

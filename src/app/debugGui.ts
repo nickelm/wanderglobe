@@ -38,6 +38,8 @@ export interface ViewGuiParams {
   sse: number;
   /** Tile memory budget (MiB). */
   tileMemory: number;
+  /** The main-thread build budget the world view's layers share (ms per frame). */
+  buildBudget: number;
   /** Prefetch the bubble's level-6 tiles and the look-ahead. */
   prefetch: boolean;
   /** Instanced trees near the camera. */
@@ -224,6 +226,8 @@ export interface DebugGuiStatus {
   tiles: string;
   trees: string;
   buildings: string;
+  /** The shared build budget's last frame: time spent per layer, and who was turned away. */
+  builds: string;
   /** The walker's ground and speed. */
   walker: string;
 }
@@ -270,6 +274,7 @@ export class DebugGui {
     tiles: '—',
     trees: '—',
     buildings: '—',
+    builds: '—',
     walker: '—',
   };
 
@@ -367,6 +372,7 @@ export class DebugGui {
     t.add(view, 'geomorph').name('Geomorphing').onChange(changed);
     t.add(view, 'sse', 0.5, 8, 0.25).name('Detail (error px)').onChange(changed);
     t.add(view, 'tileMemory', 128, 2048, 64).name('Tile memory (MiB)').onFinishChange(changed);
+    t.add(view, 'buildBudget', 1, 30, 1).name('Build budget (ms)').onFinishChange(changed);
     t.add(view, 'prefetch').name('Prefetch (bubble, ahead)').onChange(changed);
     t.add(view, 'trees').name('Trees').onChange(changed);
     t.add(view, 'groundCover').name('Ground cover').onChange(changed);
@@ -392,6 +398,7 @@ export class DebugGui {
     st.add(this.status, 'tiles').name('Tiles').disable().listen();
     st.add(this.status, 'trees').name('Trees').disable().listen();
     st.add(this.status, 'buildings').name('Buildings').disable().listen();
+    st.add(this.status, 'builds').name('Builds').disable().listen();
     st.add(this.status, 'walker').name('Walker').disable().listen();
   }
 

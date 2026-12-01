@@ -217,6 +217,21 @@ describe('the input layer', () => {
     expect(menu2.defaultPrevented).toBe(true);
   });
 
+  it('stops the page from scrolling on Space and the arrows, held or not', () => {
+    // A passive listener cannot prevent the default, and logs a warning each time it tries.
+    for (const repeat of [false, true]) {
+      const e = event('keydown', { code: 'Space', repeat });
+      win.dispatchEvent(e);
+      expect(e.defaultPrevented).toBe(true);
+    }
+    const arrow = event('keydown', { code: 'ArrowUp' });
+    win.dispatchEvent(arrow);
+    expect(arrow.defaultPrevented).toBe(true);
+    const side = event('mousedown', { button: 3, clientX: 0, clientY: 0 });
+    el.dispatchEvent(side);
+    expect(side.defaultPrevented).toBe(true);
+  });
+
   it('keeps sampling cheap', () => {
     key('keydown', 'KeyW');
     const t0 = performance.now();

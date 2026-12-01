@@ -26,7 +26,9 @@
  *   edited surface.
  */
 import type { ZoneShift } from '../zoneLook';
+import { zoneCellOf } from '../zoneLook';
 import { cubeFaceUvToDirection } from '../../../core/coords';
+import type { CubeFaceUv } from '../../../core/coords';
 import type { Noise3 } from '../../../core/noise';
 import { parentTile, tileKey, TILE_BORDER, TILE_STRIDE, TILE_TEXELS } from '../../../core/tiles';
 import type { TileKey } from '../../../core/tiles';
@@ -388,6 +390,14 @@ export const SHORE_CLAMP = 5000;
 /** Exaggeration assumed for skirt depth (the GUI allows up to 40). */
 const SKIRT_EXAGGERATION = 40;
 
+/** How far (m) a tile's skirts hang below its edges: deep enough for any exaggeration the GUI allows. */
+export function skirtDepth(level: number, radius: number, minH: number, maxH: number): number {
+  return (
+    Math.max(20, 4 * vertexSpacing(level, radius) * 0.05 * SKIRT_EXAGGERATION) +
+    (maxH - minH) * 0.02 * SKIRT_EXAGGERATION
+  );
+}
+
 /** Builds the vertex data of tile `t`. */
 export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOptions): TileMeshData {
   const R = opts.radius;
@@ -622,9 +632,7 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
 
   // Skirts: copies of the edge vertices with the base lowered, deep enough for any
   // exaggeration the GUI allows.
-  const skirt =
-    Math.max(20, 4 * vertexSpacing(t.level, R) * 0.05 * SKIRT_EXAGGERATION) +
-    (maxH - minH) * 0.02 * SKIRT_EXAGGERATION;
+  const skirt = skirtDepth(t.level, R, minH, maxH);
   for (let e = 0; e < 4; e++) {
     for (let k = 0; k < V; k++) {
       const src = edgeVertex(e, k);
@@ -670,3 +678,154 @@ export function dataTileFor(t: TileKey): TileKey {
   const s = t.level - MAX_BAKED_LEVEL;
   return tileKey(t.face, MAX_BAKED_LEVEL, t.x >> s, t.y >> s);
 }
+
+/**
+ * Floats per vertex in a tile mesh's data buffer, interleaved (WP-2.12c): the
+ * `surface` vec4 (raw height, signed lake depth, coast distance, forest density),
+ * `canopyEdge`, `parentDisp`, `slope`, `color` and `landform`. The CPU packs it
+ * from `TileMeshData` (`packTileVertices`); the GPU writes it from pages
+ * (meshKernel.ts). With `position`, `up` and `parentBase` a mesh has four vertex
+ * buffers.
+ */
+export const VERTEX_FLOATS = 17;
+/** Offsets of the attributes in a vertex's floats. */
+export const VERTEX_LAYOUT = {
+  surface: [0, 4],
+  canopyEdge: [4, 1],
+  parentDisp: [5, 3],
+  slope: [8, 3],
+  color: [11, 3],
+  landform: [14, 3],
+} as const;
+
+/** The interleaved data buffer of a mesh built on the CPU. */
+export function packTileVertices(m: TileMeshData): Float32Array {
+  const out = new Float32Array(TILE_VERTEX_COUNT * VERTEX_FLOATS);
+  for (let v = 0; v < TILE_VERTEX_COUNT; v++) {
+    const o = v * VERTEX_FLOATS;
+    out[o] = m.height[v]!;
+    out[o + 1] = m.water[v]!;
+    out[o + 2] = m.shore[v]!;
+    out[o + 3] = m.forest[v]!;
+    out[o + 4] = m.forestInner[v]!;
+    for (let c = 0; c < 3; c++) {
+      out[o + 5 + c] = m.parentDisp[v * 3 + c]!;
+      out[o + 8 + c] = m.slope[v * 3 + c]!;
+      out[o + 11 + c] = m.color[v * 3 + c]!;
+      out[o + 14 + c] = m.landform[v * 3 + c]!;
+    }
+  }
+  return out;
+}
+
+/** The parts of a tile mesh that need no tile data: where its vertices lie on the sphere. */
+export interface TileGeometry {
+  origin: Vec3d;
+  base: Float32Array;
+  up: Float32Array;
+  parentBase: Float32Array;
+  /**
+   * The global cell each grid vertex's zone shift reads (`zoneCellOf`), when asked for: a
+   * vertex often lies on a cell's edge, where only this float64 projection picks the side
+   * `buildTileMesh` picks.
+   */
+  zoneCells?: Uint32Array;
+}
+
+/**
+ * The geometry of tile `t`'s mesh, as `buildTileMesh` computes it (float64 until the
+ * float32 write), with skirts for the displayed height range [minH, maxH]: for meshes
+ * whose data the GPU writes from pages.
+ */
+export function buildTileGeometry(
+  t: TileKey,
+  radius: number,
+  minH: number,
+  maxH: number,
+  zoneN: number | null = null,
+): TileGeometry {
+  const R = radius;
+  const fu = (s: number) => (t.x * TILE_TEXELS + s) / (TILE_TEXELS * (1 << t.level));
+  const fv = (s: number) => (t.y * TILE_TEXELS + s) / (TILE_TEXELS * (1 << t.level));
+  const origin = cubeFaceUvToDirection(t.face, fu(TILE_TEXELS / 2), fv(TILE_TEXELS / 2)).scale(R);
+  const o3 = [origin.x, origin.y, origin.z];
+  const n3 = TILE_VERTEX_COUNT * 3;
+  const base = new Float32Array(n3);
+  const up = new Float32Array(n3);
+  const parentBase = new Float32Array(n3);
+  const dirs = new Float64Array(GRID_VERTICES * 3);
+  const d = new Vec3d();
+  for (let j = 0; j < V; j++) {
+    for (let i = 0; i < V; i++) {
+      const v = j * V + i;
+      cubeFaceUvToDirection(t.face, fu(i * STEP), fv(j * STEP), d);
+      dirs[v * 3] = d.x;
+      dirs[v * 3 + 1] = d.y;
+      dirs[v * 3 + 2] = d.z;
+    }
+  }
+  for (let j = 0; j < V; j++) {
+    for (let i = 0; i < V; i++) {
+      const v = j * V + i;
+      const k = v * 3;
+      const ux = dirs[k]!;
+      const uy = dirs[k + 1]!;
+      const uz = dirs[k + 2]!;
+      base[k] = ux * R - origin.x;
+      base[k + 1] = uy * R - origin.y;
+      base[k + 2] = uz * R - origin.z;
+      up[k] = ux;
+      up[k + 1] = uy;
+      up[k + 2] = uz;
+      let a: number;
+      let b: number;
+      if (i % 2 === 0 && j % 2 === 0) a = b = v;
+      else if (j % 2 === 0) [a, b] = [v - 1, v + 1];
+      else if (i % 2 === 0) [a, b] = [v - V, v + V];
+      else [a, b] = [v - V - 1, v + V + 1];
+      for (let c = 0; c < 3; c++)
+        parentBase[k + c] = (dirs[a * 3 + c]! + dirs[b * 3 + c]!) * 0.5 * R - o3[c]!;
+    }
+  }
+  const skirt = skirtDepth(t.level, R, minH, maxH);
+  for (let e = 0; e < 4; e++) {
+    for (let k = 0; k < V; k++) {
+      const src = edgeVertex(e, k);
+      const dst = GRID_VERTICES + e * V + k;
+      for (let c = 0; c < 3; c++) {
+        const u = dirs[src * 3 + c]!;
+        base[dst * 3 + c] = base[src * 3 + c]! - u * skirt;
+        parentBase[dst * 3 + c] = parentBase[src * 3 + c]! - u * skirt;
+      }
+      up.copyWithin(dst * 3, src * 3, src * 3 + 3);
+    }
+  }
+  let zoneCells: Uint32Array | undefined;
+  if (zoneN !== null) {
+    zoneCells = new Uint32Array(GRID_VERTICES);
+    const uv = { face: 0, u: 0, v: 0 } as CubeFaceUv;
+    for (let v = 0; v < GRID_VERTICES; v++)
+      zoneCells[v] = zoneCellOf(d.set(dirs[v * 3]!, dirs[v * 3 + 1]!, dirs[v * 3 + 2]!), zoneN, uv);
+  }
+  return { origin, base, up, parentBase, zoneCells };
+}
+
+/**
+ * The open ground's color (sRGB) and farmability per biome code, four floats each, for
+ * the GPU's meshes: what `colorFor` takes in the biome view on land, before the rule
+ * for water biomes on dry ground (`WATER_BIOME_DRY_COLORS`).
+ */
+export function landColorTable(): Float32Array {
+  const out = new Float32Array(256 * 4);
+  for (let b = 0; b < 256; b++) {
+    const c = OPEN_GROUND[b] ?? BIOME_COLORS[b] ?? TILE_COVER_COLORS[b] ?? [1, 0, 1];
+    out.set([c[0], c[1], c[2], FARMABLE_BIOMES.has(b) ? 1 : 0], b * 4);
+  }
+  return out;
+}
+
+/** A water biome's color on dry ground (sRGB): sand below 4 m, rock above (`colorFor`). */
+export const WATER_BIOME_DRY_COLORS: { sand: Rgb; rock: Rgb } = {
+  sand: TILE_COVER_COLORS[TileCover.Beach]!,
+  rock: BIOME_COLORS[Biome.Alpine]!,
+};

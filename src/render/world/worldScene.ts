@@ -22,6 +22,8 @@ import {
 } from 'three/webgpu';
 import type { WebGPURenderer } from 'three/webgpu';
 import { placePlanetCentered } from '../common/cameraRelative';
+import { BuildScheduler } from '../common/buildScheduler';
+import { bufferAdopter } from '../common/adoptBuffer';
 import { EARTH_ORBIT } from '../../core/calendar';
 import type { WorldCalendar, OrbitParams } from '../../core/calendar';
 import type { CubeGrid } from '../../core/cubeGrid';
@@ -125,6 +127,11 @@ export class WorldScene {
   readonly structures: StructureLayer;
   /** Settlements drawn from their plans. */
   readonly cities: CityLayer;
+  /**
+   * The one main-thread build budget the terrain, trees, ground cover, props, buildings and
+   * settlements share each frame (WP-2.12a, D-094).
+   */
+  readonly builds = new BuildScheduler();
   /** Off draws the old town scatter instead of planned settlements. */
   citiesOn = true;
   /** Bridges of the aligned roads. */
@@ -223,6 +230,8 @@ export class WorldScene {
     this.shadows = new TerrainShadow(this.lighting.sunDirection, options.radius);
     this.lighting.terrainShadow = (p) => this.shadows.visibility(p);
     this.terrain = new TerrainRenderer(this.lighting, this.climate);
+    // The tile meshes' data from GPU pages, written on three's own device (WP-2.12c).
+    this.terrain.adoptBuffer = bufferAdopter(renderer);
     this.shadows.tiles = this.terrain;
     this.forest = new ForestLayer(this.terrain, this.lighting, this.climate, this.terrain.land);
     this.groundCover = new GroundCoverLayer(
@@ -234,6 +243,15 @@ export class WorldScene {
     this.props = new PropLayer(this.terrain, this.lighting);
     this.structures = new StructureLayer(this.terrain, this.lighting);
     this.cities = new CityLayer(this.terrain, this.lighting);
+    for (const layer of [
+      this.terrain,
+      this.forest,
+      this.groundCover,
+      this.props,
+      this.structures,
+      this.cities,
+    ])
+      layer.builds = this.builds;
     // Woods and parks inside planned towns keep their trees and canopy.
     const cityBuilt = (d: Readonly<Vec3d>) => (this.cities.enabled ? this.cities.builtAt(d) : null);
     this.forest.cityBuilt = cityBuilt;
@@ -489,6 +507,7 @@ export class WorldScene {
     this.globe.group.visible = !tiles;
     this.terrain.group.visible = tiles;
     if (tiles) {
+      this.builds.beginFrame();
       this.terrain.update({
         eye: o.eye,
         velocity: this.motion.update(o.eye, dt),
