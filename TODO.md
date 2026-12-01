@@ -68,6 +68,7 @@ Decided on 2026-12-01: D-131 (the shared build budget stays at 8 ms), D-132 (zon
 Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): one line each, with the ids, the branch, the subject and the date. The merge that brings an id to `main` deletes its line.
 
 - D-144 to D-147: `claude/vigilant-bohr-26kl2c`, WP-2.13 (CDLOD terrain), 2026-12-01.
+- P-027, D-148 to D-160: `claude/blissful-mccarthy-jic15v`, living adventurers (design change and proposal), 2026-12-01.
 
 ## Known Gaps
 
