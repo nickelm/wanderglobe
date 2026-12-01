@@ -419,6 +419,17 @@ The question stays open until Niklas's run: _done when_ is not met.
 
 The profile's cost does not show on lavapipe; the _done when_'s 0.2 ms on the walk is owed to a G14 run: `PATHS=walk` with and without `OFF=profile` (`npm run bench` with `OFF=profile` in the browser), in the same session. The walk's route crosses a road only for 25 m, so the `stand` views are the better place to look at it. The fields exemption (D-135) leaves these paths' panes unchanged: neither route crosses farmland (the village core, open grassland and forest), so no sample stands in a field.
 
+### WP-2.30 on the G14 (browser, 2026-12-01)
+
+Niklas's `npm run bench` of the walk with the profile on and with `OFF=profile`, in Chromium on the G14's NVIDIA GPU (`nvidia blackwell`, class discrete; the low-power preference named the same GPU, so the integrated one was off), full screen as D-134 has it. The window opened on an external display, 5121 × 2160 device pixels at a pixel ratio of 1.5 (11.1 M pixels, 2.5 times the laptop's own screen); fair weather at 11:00, quality pinned.
+
+| Walk          | Frames | GPU p50 / p95 (ms) | Scene pass p50 (ms) | Frame p50 (ms) | CPU p50 / p95 (ms) |
+| ------------- | -----: | -----------------: | ------------------: | -------------: | -----------------: |
+| profile on    |  3,859 |      27.70 / 30.17 |               26.35 |           33.2 |          4.9 / 7.1 |
+| `OFF=profile` |  3,854 |      27.78 / 30.17 |               26.43 |           33.2 |          4.9 / 6.6 |
+
+The profile's cost is below what the runs resolve: 0.08 ms the other way at the median, nothing at the 95th percentile, so the _done when_'s 0.2 ms holds. The frame holds at two refreshes of a 60 Hz display (33.2 ms) because the GPU's 28 ms misses one refresh. Per pixel, the NVIDIA GPU draws the walk about 3.7 times as fast as the integrated Radeon did (2.5 against 9.4 ns per pixel at the median, from the 4.45 M-pixel runs of P-017's appendix). This answers D-120's question for the browser: with the GPU mode on the NVIDIA GPU, Chromium draws on it.
+
 ### For the G14 run (Niklas)
 
 In PowerShell, from the repository's folder (`C:\…\wanderglobe`). Environment variables stay set for the rest of the PowerShell window; `Remove-Item Env:NAME` clears one.
