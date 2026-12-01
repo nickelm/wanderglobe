@@ -64,12 +64,12 @@ export function minLightRadiusPx(metersPerPx: number): number {
 }
 
 /**
- * Core radius (px) of a settlement's light by population: 0.6 px for hamlets, 0.9 px for
- * villages and small towns, up to 3.5 px.
+ * Core radius (px) of a settlement's light by population (D-067's figures): 0.6 px for
+ * hamlets, 0.9 px for villages up to 600 people, 1.4 px at 1,000, up to 3.5 px for cities.
  */
 export function lightRadiusPx(population: number): number {
   const least = population < VILLAGE_MIN_POPULATION ? 0.6 : 0.9;
-  return Math.min(3.5, Math.max(least, 0.9 + 0.7 * Math.log2(Math.max(population, 1) / 2000)));
+  return Math.min(3.5, Math.max(least, 0.9 + 0.7 * Math.log2(Math.max(population, 1) / 600)));
 }
 
 /** Per-light data: unit direction (xyz), core radius (px) and raw terrain height (m). */

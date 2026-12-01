@@ -6,9 +6,9 @@ describe('night lights', () => {
   it('sizes settlement lights by population, from hamlets to the largest cities', () => {
     expect(lightRadiusPx(50)).toBe(0.6);
     expect(lightRadiusPx(200)).toBe(0.9);
-    expect(lightRadiusPx(2000)).toBeCloseTo(0.9, 12);
-    expect(lightRadiusPx(8000)).toBeCloseTo(2.3, 12);
-    expect(lightRadiusPx(5e6)).toBe(3.5);
+    expect(lightRadiusPx(600)).toBeCloseTo(0.9, 12);
+    expect(lightRadiusPx(2400)).toBeCloseTo(2.3, 12);
+    expect(lightRadiusPx(5e5)).toBe(3.5);
     let prev = 0;
     for (let p = 100; p < 1e7; p *= 1.7) {
       expect(lightRadiusPx(p)).toBeGreaterThanOrEqual(prev);
@@ -40,8 +40,8 @@ describe('night lights', () => {
     expect(minLightRadiusPx(1200)).toBeCloseTo(1.2, 12);
     expect(minLightRadiusPx(2600)).toBeGreaterThan(1.8);
     expect(minLightRadiusPx(1e6)).toBe(2.5);
-    // At the ceiling a town of 16,000 shows, a village of 2,000 does not.
-    expect(lightRadiusPx(16000)).toBeGreaterThan(minLightRadiusPx(2600));
-    expect(lightRadiusPx(2000)).toBeLessThan(minLightRadiusPx(2600));
+    // At the ceiling a town of 2,000 shows, a village of 1,000 does not.
+    expect(lightRadiusPx(2000)).toBeGreaterThan(minLightRadiusPx(2600));
+    expect(lightRadiusPx(1000)).toBeLessThan(minLightRadiusPx(2600));
   });
 });

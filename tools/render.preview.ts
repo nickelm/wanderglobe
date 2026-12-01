@@ -947,6 +947,18 @@ export const MAP_PREVIEW_VIEWS: PreviewView[] = [
     localTime: 11,
     target: 'city',
   },
+  // The zoom floor over the largest city's country: villages, hamlets and their tracks, and
+  // the hamlets' names in the foreground (WP-2.3).
+  {
+    name: 'hamlets',
+    dLat: 0,
+    dLon: 0,
+    altitude: 100 * KM,
+    tilt: 0,
+    heading: 0,
+    localTime: 11,
+    target: 'city',
+  },
   {
     name: 'winter',
     dLat: 0,
