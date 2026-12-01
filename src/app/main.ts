@@ -147,7 +147,7 @@ import { nearestPlace, PLACE_LABELS, placeRegistry, resolveGoto } from './places
 import type { Place } from './places';
 import { PlacesPanel } from './placesPanel';
 import type { PlaceFilter } from './placesPanel';
-import { adapterFacts } from './bench/adapter';
+import { adapterFacts, adapterLine } from './bench/adapter';
 import { switchOff } from './bench/benchStats';
 import { StartScreen } from './startScreen';
 import type { SaveSummary } from './startScreen';
@@ -194,6 +194,26 @@ function storeFollow(v: ViewGuiParams['cameraFollow']): void {
 /** The map camera's altitude over a spot when the map opens. */
 const MAP_ALTITUDE = 350 * KM * PLANET_SCALE;
 
+/**
+ * Names the GPU in the console at start (D-120): the adapter the app runs on, asked for with
+ * the high-performance preference, and what the low-power preference offers. When both name
+ * the same GPU, the browser offers only one, and the operating system chose it.
+ */
+async function logAdapters(adapter: GPUAdapter): Promise<void> {
+  const used = adapterLine(adapterFacts(adapter.info, isSoftwareAdapter(adapter)));
+  console.info(`%cWanderglobe GPU: ${used}`, 'font-weight: bold');
+  const low = await navigator.gpu
+    .requestAdapter({ powerPreference: 'low-power' })
+    .catch(() => null);
+  if (!low) return;
+  const other = adapterLine(adapterFacts(low.info, isSoftwareAdapter(low)));
+  console.info(
+    other === used
+      ? 'The low-power preference names the same GPU: the browser offers only one, and the operating system chose it.'
+      : `The low-power preference names another GPU: ${other}`,
+  );
+}
+
 async function main(): Promise<void> {
   // First, so the deployed version shows even if WebGPU is missing.
   new BuildStamp(__BUILD_COMMIT__, __BUILD_TIME__);
@@ -205,6 +225,7 @@ async function main(): Promise<void> {
   const query = new URLSearchParams(location.search);
   // A software adapter cannot generate the world (the tab hangs and eats memory): the app
   // does not start on one unasked.
+  void logAdapters(probe.adapter);
   if (softwareAdapterNotice(probe.adapter, query)) {
     console.warn(`WebGPU software adapter: ${describeAdapter(probe.adapter)}`);
     await showSoftwareAdapterNotice(describeAdapter(probe.adapter));

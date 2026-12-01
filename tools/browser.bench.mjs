@@ -14,7 +14,9 @@
  * "Save results".
  *
  * Env: APP (http://localhost:4173/wanderglobe/), PATHS (all, or walk,summit,gorge,glide),
- * W and H (the viewport, 1280×704 as the headless runs), MODE (gpu, lavapipe; see
+ * the size (headed on a GPU, full screen at the screen's own pixel ratio by default, D-134;
+ * SIZE=small, or W and H, a fixed viewport at a pixel ratio of 1: 1280×704 as the headless
+ * runs and the series of 2026-11), MODE (gpu, lavapipe; see
  * tools/browser/launch.mjs), WORLD (a world from tools/browser.world.preview.ts, imported
  * first so no generation runs; on lavapipe a must), ALIGN (0 skips the road alignment; the
  * default on lavapipe), TIMESTAMPS (0: no GPU timestamp queries), OFF (layers switched off
@@ -43,11 +45,16 @@ const t0 = Date.now();
 const log = (...a) => console.log(`[${((Date.now() - t0) / 1000).toFixed(0).padStart(5)} s]`, ...a);
 
 const mode = env.MODE ?? defaultMode();
+const headed = mode === 'gpu' ? env.HEADED !== '0' : env.HEADED === '1';
+// Full screen by default on a GPU (D-134); SIZE=small, or W and H, give a fixed viewport,
+// 1280×704 for the series of 2026-11 (P-017's appendix).
+const fullScreen = headed && mode === 'gpu' && env.SIZE !== 'small' && !env.W && !env.H;
 const { context, page } = await launch({
   mode,
   width: Number(env.W ?? 1280),
   height: Number(env.H ?? 704),
-  headed: mode === 'gpu' ? env.HEADED !== '0' : env.HEADED === '1',
+  fullScreen,
+  headed,
 });
 const pageErrors = [];
 page.on('pageerror', (e) => {
@@ -56,7 +63,7 @@ page.on('pageerror', (e) => {
 });
 let failed = false;
 try {
-  log(`Chromium with WebGPU from ${mode}`);
+  log(`Chromium with WebGPU from ${mode}, ${fullScreen ? 'full screen' : 'a fixed viewport'}`);
   if (env.WORLD) log(await importWorld(page, APP, env.WORLD));
   await page.addInitScript(probe);
   const query = new URLSearchParams({ bench: env.PATHS ?? 'all' });

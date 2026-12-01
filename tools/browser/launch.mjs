@@ -119,7 +119,8 @@ export function lavapipeChromium(chromium) {
  * Opens Chromium with WebGPU and returns `{ context, page, mode }`; close the context when
  * done. Options: `mode` (see the file comment; default `defaultMode()`), `profile` (the
  * browser profile's directory; default one per mode in the OS temp directory), `width` and
- * `height` of the viewport, `headed`, `args` (more Chromium switches).
+ * `height` of the viewport, `fullScreen` (a headed window over the whole screen at its own
+ * pixel ratio; width and height are then ignored), `headed`, `args` (more Chromium switches).
  */
 export async function launch(options = {}) {
   const { chromium } = loadPlaywright();
@@ -128,11 +129,17 @@ export async function launch(options = {}) {
   // Sound starts on the first key or click in the app; a headless page still needs this to
   // let the AudioContext run.
   args.push('--autoplay-policy=no-user-gesture-required');
-  const launchOptions = {
-    headless: !(options.headed ?? process.env.HEADED === '1'),
-    viewport: { width: options.width ?? 640, height: options.height ?? 360 },
-    deviceScaleFactor: 1,
-  };
+  const headless = !(options.headed ?? process.env.HEADED === '1');
+  // Full screen (D-134): the window takes the screen's size and pixel ratio, as Niklas plays.
+  const fullScreen = Boolean(options.fullScreen) && !headless;
+  const launchOptions = fullScreen
+    ? { headless, viewport: null }
+    : {
+        headless,
+        viewport: { width: options.width ?? 640, height: options.height ?? 360 },
+        deviceScaleFactor: 1,
+      };
+  if (fullScreen) args.push('--start-fullscreen');
   if (mode === 'lavapipe') {
     launchOptions.executablePath = lavapipeChromium(chromium);
     args.push('--no-sandbox', ...SOFTWARE_FLAGS);

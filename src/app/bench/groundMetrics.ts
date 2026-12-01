@@ -7,7 +7,7 @@
  *   normal lies within PANE_ANGLE (2°) of the seed's, and its area is the part of those
  *   triangles inside the disk, measured on the ground's tangent plane. The metric is the largest
  *   pane over all seeds. Exempt triangles (roads: the paved clearings of the infrastructure, which
- *   the trees keep out of) neither seed nor join a pane; settlements and pads are not exempt yet. Fields are not exempt yet (D-133).
+ *   the trees keep out of) neither seed nor join a pane; settlements and pads are not exempt yet. Fields are not exempt yet (D-135).
  *   Target on soft ground: under 4 m².
  * - **Passing rate.** Distinct objects whose foot passes within PASS_RADIUS (5 m) of the walker
  *   along the path, per meter walked: ground cover but grass and flowers, at least
