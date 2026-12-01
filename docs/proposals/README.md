@@ -27,26 +27,29 @@ Ids are `P-nnn` and never reused. File names are `P-nnn-slug.md`.
 
 ## Index
 
-| Id    | Title                                                                                           | Status         | Phase | Origin          |
-| ----- | ----------------------------------------------------------------------------------------------- | -------------- | ----- | --------------- |
-| P-001 | [World size](P-001-world-size.md)                                                               | in build order | 1–2   | Section 17      |
-| P-002 | [Level cap and the difficulty curve](P-002-level-cap-and-difficulty-curve.md)                   | prioritized    | 4–5   | Section 17      |
-| P-003 | [Classes and abilities](P-003-classes-and-abilities.md)                                         | prioritized    | 5     | Sections 12, 17 |
-| P-004 | [Combat rules](P-004-combat-rules.md)                                                           | prioritized    | 5     | Sections 13, 17 |
-| P-005 | [God aspects: how many, binding or defeating](P-005-god-aspects.md)                             | prioritized    | 3, 9  | Sections 6, 17  |
-| P-006 | [The role of an LLM](P-006-llm-role.md)                                                         | prioritized    | 3–6   | Section 17      |
-| P-007 | [Director specialists and the zone brief format](P-007-director-specialists-and-zone-briefs.md) | prioritized    | 4     | Sections 7, 17  |
-| P-008 | [Sea and air crossings: real time or transitions](P-008-sea-and-air-crossings.md)               | prioritized    | 8     | Sections 10, 17 |
-| P-009 | [Save model](P-009-save-model.md)                                                               | in build order | 1     | Sections 4, 17  |
-| P-010 | [Specialist: settlement planner](P-010-settlement-planner.md)                                   | prioritized    | 4, 6  | Section 7       |
-| P-011 | [Specialist: set dresser](P-011-set-dresser.md)                                                 | prioritized    | 4     | Sections 7, 8   |
-| P-012 | [Specialist: quest writer](P-012-quest-writer.md)                                               | prioritized    | 6     | Sections 7, 11  |
-| P-013 | [Specialist: naming and language](P-013-naming-and-language.md)                                 | prioritized    | 3–4   | Sections 5, 7   |
-| P-014 | [Specialist: encounter designer](P-014-encounter-designer.md)                                   | prioritized    | 5     | Section 7       |
-| P-015 | [Specialist: landmark placer](P-015-landmark-placer.md)                                         | prioritized    | 4     | Section 7       |
-| P-016 | [Small-scale structure: routes, settlements and dioramas](P-016-routes-paths-and-dioramas.md)   | in build order | 2–6   | Niklas          |
-| P-017 | [Terrain level of detail](P-017-terrain-level-of-detail.md)                                     | in build order | 1–2   | Niklas          |
-| P-018 | [Sky, light and time](P-018-sky-light-and-time.md)                                              | in build order | 1–2   | Niklas          |
-| P-019 | [Controls in the style of the reference games](P-019-controls.md)                               | prioritized    | 2     | Niklas, D-050   |
-| P-020 | [Flight paths](P-020-flight-paths.md)                                                           | open           | 4, 8  | Niklas          |
-| P-021 | [Delves: long tunnels as dungeons](P-021-delves.md)                                             | prioritized    | 3–6   | Niklas          |
+| Id    | Title                                                                                                    | Status         | Phase     | Origin          |
+| ----- | -------------------------------------------------------------------------------------------------------- | -------------- | --------- | --------------- |
+| P-001 | [World size](P-001-world-size.md)                                                                        | in build order | 1–2       | Section 17      |
+| P-002 | [Level cap and the difficulty curve](P-002-level-cap-and-difficulty-curve.md)                            | prioritized    | 4–5       | Section 17      |
+| P-003 | [Classes and abilities](P-003-classes-and-abilities.md)                                                  | prioritized    | 5         | Sections 12, 17 |
+| P-004 | [Combat rules](P-004-combat-rules.md)                                                                    | prioritized    | 5         | Sections 13, 17 |
+| P-005 | [God aspects: how many, binding or defeating](P-005-god-aspects.md)                                      | prioritized    | 3, 9      | Sections 6, 17  |
+| P-006 | [The role of an LLM](P-006-llm-role.md)                                                                  | prioritized    | 3–6       | Section 17      |
+| P-007 | [Director specialists and the zone brief format](P-007-director-specialists-and-zone-briefs.md)          | prioritized    | 4         | Sections 7, 17  |
+| P-008 | [Sea and air crossings: real time or transitions](P-008-sea-and-air-crossings.md)                        | prioritized    | 8         | Sections 10, 17 |
+| P-009 | [Save model](P-009-save-model.md)                                                                        | in build order | 1         | Sections 4, 17  |
+| P-010 | [Specialist: settlement planner](P-010-settlement-planner.md)                                            | prioritized    | 4, 6      | Section 7       |
+| P-011 | [Specialist: set dresser](P-011-set-dresser.md)                                                          | prioritized    | 4         | Sections 7, 8   |
+| P-012 | [Specialist: quest writer](P-012-quest-writer.md)                                                        | prioritized    | 6         | Sections 7, 11  |
+| P-013 | [Specialist: naming and language](P-013-naming-and-language.md)                                          | prioritized    | 3–4       | Sections 5, 7   |
+| P-014 | [Specialist: encounter designer](P-014-encounter-designer.md)                                            | prioritized    | 5         | Section 7       |
+| P-015 | [Specialist: landmark placer](P-015-landmark-placer.md)                                                  | prioritized    | 4         | Section 7       |
+| P-016 | [Small-scale structure: routes, settlements and dioramas](P-016-routes-paths-and-dioramas.md)            | in build order | 2–6       | Niklas          |
+| P-017 | [Terrain level of detail](P-017-terrain-level-of-detail.md)                                              | in build order | 1–2       | Niklas          |
+| P-018 | [Sky, light and time](P-018-sky-light-and-time.md)                                                       | in build order | 1–2       | Niklas          |
+| P-019 | [Controls in the style of the reference games](P-019-controls.md)                                        | prioritized    | 2         | Niklas, D-050   |
+| P-020 | [Flight paths](P-020-flight-paths.md)                                                                    | open           | 4, 8      | Niklas          |
+| P-021 | [Delves: long tunnels as dungeons](P-021-delves.md)                                                      | prioritized    | 3–6       | Niklas          |
+| P-022 | [Ground detail near the player](P-022-ground-detail.md)                                                  | in build order | 2         | Niklas          |
+| P-025 | [Openings in the terrain: tunnels, caves and dungeons](P-025-terrain-openings-tunnels-caves-dungeons.md) | in build order | 2–6, 9    | Niklas          |
+| P-026 | [Landmarks and megastructures](P-026-landmarks-and-megastructures.md)                                    | in build order | 2–4, 8, 9 | Niklas          |

@@ -125,9 +125,9 @@ Prepared 2026-11-28: the documents checked against the code. Every path they cit
 
 ## Phase 2: Walkable world — current
 
-A third-person character walks the globe with the day-night cycle, weather and long view distances; low-polygon vegetation, rocks and settlements. Carries the recasting of D-043 (the WP-1.7 inventory, over several packages since D-065), the controls of D-050 and P-019 (D-090), and the small-scale structure of P-016 (D-065 to D-075): railways out, four route classes, settlements at fantasy scale with organic plans, the zone tier, paths and trails, and the first dioramas; and the terrain level of detail of P-017 (D-076 to D-081): a build scheduler and fixes, GPU tile pages, CDLOD, levels 11–12 with GPU detail, micro-relief, GPU placement with trees in place of the near canopy shell, local variation, impostors, horizon culling and the memory governor. Depends on nothing open: D-050 was answered on 2026-11-28 (P-019, D-090).
+A third-person character walks the globe with the day-night cycle, weather and long view distances; low-polygon vegetation, rocks and settlements. Carries the recasting of D-043 (the WP-1.7 inventory, over several packages since D-065), the controls of D-050 and P-019 (D-090), and the small-scale structure of P-016 (D-065 to D-075): railways out, four route classes, settlements at fantasy scale with organic plans, the zone tier, paths and trails, and the first dioramas; and the terrain level of detail of P-017 (D-076 to D-081): a build scheduler and fixes, GPU tile pages, CDLOD, levels 11–12 with GPU detail, micro-relief, GPU placement with trees in place of the near canopy shell, local variation, impostors, horizon culling and the memory governor; and the ground detail of P-022 (D-116 to D-122): a baseline, ruts on roads, a near cover kit, meso relief, the near cover layer and micro detail. Depends on nothing open: D-050 was answered on 2026-11-28 (P-019, D-090).
 
-WP-2.1 to WP-2.8 come from P-016, which holds their design and the figures they cite. At phase 1's exit (WP-1.10, 2026-11-28) the rest of phase 2 took ids after them, so the ids already cited stay valid: the sky of P-018 (WP-2.9, WP-2.10), P-017's terrain packages 2 to 10 (WP-2.11 to WP-2.19), P-019's controls (WP-2.20 to WP-2.27) and the rest of the recasting (WP-2.28). An id names a package; the run order below sets the sequence. It keeps each proposal's own order, puts P-017's local variation before WP-2.8 and the recasting after it, and the sky early, and alternates world, renderer and character work so that each review looks at something the last did not. Niklas approved the run order on 2026-11-28 (D-091).
+WP-2.1 to WP-2.8 come from P-016, which holds their design and the figures they cite. At phase 1's exit (WP-1.10, 2026-11-28) the rest of phase 2 took ids after them, so the ids already cited stay valid: the sky of P-018 (WP-2.9, WP-2.10), P-017's terrain packages 2 to 10 (WP-2.11 to WP-2.19), P-019's controls (WP-2.20 to WP-2.27) and the rest of the recasting (WP-2.28); P-022's ground detail came later (WP-2.29 to WP-2.34, D-122). An id names a package; the run order below sets the sequence. It keeps each proposal's own order, puts P-017's local variation before WP-2.8 and the recasting after it, and the sky early, and alternates world, renderer and character work so that each review looks at something the last did not. Niklas approved the run order on 2026-11-28 (D-091) and P-022's places in it on 2026-11-30 (D-122). P-025's openings in the terrain took WP-2.35 to WP-2.37 on 2026-11-30 (D-115): the general openings and the layered ground, and indoor light, after WP-2.14 and before movement tuning; natural caves before the diorama kit.
 
 1. WP-2.1 Railways out
 2. WP-2.11 Terrain: one build scheduler and the cheap fixes
@@ -136,29 +136,39 @@ WP-2.1 to WP-2.8 come from P-016, which holds their design and the figures they 
 5. WP-2.22 Free camera
 6. WP-2.9 Sky and light
 7. WP-2.2 Main and local roads that wind
-8. WP-2.12 GPU tile pages
-9. WP-2.3 Settlements at fantasy scale
-10. WP-2.13 CDLOD terrain
-11. WP-2.4 Settlement plans from organic cores
-12. WP-2.14 Levels 11 and 12 and the GPU detail kernel
-13. WP-2.24 Movement tuning
-14. WP-2.23 Flying mount
-15. WP-2.5 The zone tier
-16. WP-2.15 Micro-relief by terrain type
-17. WP-2.6 Footpaths and game trails
-18. WP-2.10 Clouds that move with the weather
-19. WP-2.16 GPU placement and culling; trees replace the near shell
-20. WP-2.17 Local variation
-21. WP-2.7 The diorama grammar and kit
-22. WP-2.8 Ambient placement
-23. WP-2.28 Lamps and smoke
-24. WP-2.18 Impostors for lines and singles
-25. WP-2.19 Horizon-map culling and the memory governor
-26. WP-2.25 Keybindings, settings and keyboard lock
-27. WP-2.26 Swimming
-28. WP-2.27 Gamepad
+8. WP-2.29 Ground detail baseline
+9. WP-2.30 Ruts and packed ground
+10. WP-2.12 GPU tile pages
+11. WP-2.3 Settlements at fantasy scale
+12. WP-2.31 The near cover kit
+13. WP-2.13 CDLOD terrain
+14. WP-2.4 Settlement plans from organic cores
+15. WP-2.14 Levels 11 and 12 and the GPU detail kernel
+16. WP-2.35 Openings for every kind, and the layered ground
+17. WP-2.36 Indoor light and the transition
+18. WP-2.24 Movement tuning
+19. WP-2.23 Flying mount
+20. WP-2.5 The zone tier
+21. WP-2.15 Micro-relief by terrain type
+22. WP-2.32 Meso relief
+23. WP-2.6 Footpaths and game trails
+24. WP-2.10 Clouds that move with the weather
+25. WP-2.16 GPU placement and culling; trees replace the near shell
+26. WP-2.33 The near cover layer
+27. WP-2.17 Local variation
+28. WP-2.34 Micro detail
+29. WP-2.37 Natural caves as contained shapes
+30. WP-2.38 Natural landmarks: fewer, varied, in place
+31. WP-2.7 The diorama grammar and kit
+32. WP-2.8 Ambient placement
+33. WP-2.28 Lamps and smoke
+34. WP-2.18 Impostors for lines and singles
+35. WP-2.19 Horizon-map culling and the memory governor
+36. WP-2.25 Keybindings, settings and keyboard lock
+37. WP-2.26 Swimming
+38. WP-2.27 Gamepad
 
-Every terrain package (WP-2.11 to WP-2.19) ends with the benchmark of WP-1.11 and its table in P-017's appendix.
+Every terrain package (WP-2.11 to WP-2.19) ends with the benchmark of WP-1.11 and its table in P-017's appendix; every ground-detail package but the kit (WP-2.29, WP-2.30, WP-2.32 to WP-2.34) with the same benchmark and its table in P-022's appendix.
 
 ### WP-2.1 Railways out — done
 
@@ -322,7 +332,7 @@ P-017, package 7 (D-081): compute placement of cover and trees into instance buf
 
 ### WP-2.17 Local variation
 
-P-017, package 8: patches with character, color patches, clustered scatter, the dense grass carpet near the camera, mossy and buried boulders and wear masks, with renders of two meadows a kilometer apart. WP-2.7 and WP-2.8 stand on this ground.
+P-017, package 8: patches with character, color patches, clustered scatter, mossy and buried boulders and wear masks (the dense grass carpet near the camera moved to WP-2.33, D-118), with renders of two meadows a kilometer apart. WP-2.7 and WP-2.8 stand on this ground.
 
 **Done when:** Niklas signs off the look, and the walk path holds the frame budget.
 
@@ -402,21 +412,81 @@ The rest of D-043's recasting (WP-1.7): streetlights, lit window bands, floodlig
 
 **Done when:** the dusk check and a town at night show lamps and lit windows and no streetlights or floodlights; smoke rises from chimneys, forges and kilns and from nothing modern.
 
+### WP-2.29 Ground detail baseline
+
+P-022, package 1 (D-116): a `stand` view in the render preview (1.7 m eye, chase camera, on a meadow, a forest floor and a local road); the walk path at 1.7 m; the flat-pane and passing-rate metrics in the headless runner; a G14 run with micro-facets on and off; which of the G14's two GPUs the runs use, and an adapter check that names it in every result (D-120). Changes no behavior.
+
+**Done when:** the numbers are in P-022's appendix and the adapter question is answered.
+
+### WP-2.30 Ruts and packed ground
+
+P-022, package 2: the signed road profile in `roadShading.ts`; ruts at a cart's gauge, grass medians on dirt roads, crowns, worn verges, potholes and puddles after rain; the cover mask for medians and verges. Footpaths and trails (WP-2.6) reuse the profile.
+
+**Done when:** `stand` renders on a dirt road, a gravel road and setts read as used roads, nothing changes beyond 3 km, and the walk's GPU time rises by at most 0.2 ms.
+
+### WP-2.31 The near cover kit
+
+P-022, package 3: specs for two ferns, two stumps, three fallen logs (3, 6 and 10 m), three mushroom clusters and three stones of 5–30 cm under the cover budget (8–40 triangles; `src/data/models/`); model previews; height tests.
+
+**Done when:** Niklas signs off the previews.
+
+### WP-2.32 Meso relief
+
+P-022, package 4 (D-116, D-117, D-121): `MAX_TILE_LEVEL` to 14 and levels 13 and 14 within 40 m of the camera (1.5 m on the tablet tier); the meso field by kind of ground in the GPU detail kernel, with its CPU twin; hedge banks under hedgerows; the walker on the drawn triangle; cover grounded in the vertex shader; faces of levels 13 and 14 in the albedo of their level-12 face. Needs WP-2.13 to WP-2.15.
+
+**Done when:** the largest flat pane on soft ground is under 4 m², the twin test holds at 1 cm, the walker crosses every kind of meso ground without being blocked, the pop check stays at the baseline, and the meso budget holds.
+
+### WP-2.33 The near cover layer
+
+P-022, package 5 (D-118, D-119): nested lattices with stable ranks, the per-frame near pass, LOD and fades, the hand-off of color to the terrain, cover drawn before the terrain, collision classes (none, step, block) and CPU records near the walker, the grass carpet (from WP-2.17), the forest floor. Needs WP-2.16 and WP-2.31.
+
+**Done when:** the passing rates meet P-022's targets, a test shows the CPU and the GPU agree on every step and block item, the walk through forest and meadow holds the cover budget, and Niklas signs off the look.
+
+### WP-2.34 Micro detail
+
+P-022, package 6: micro-facets retuned to the meso split and on by default, a 0.15 m octave, color per cell, pebbles in the shader, ground marks in lists per level-12 tile (at most 16 each, within 100 m).
+
+**Done when:** renders at the feet show grit, pebbles and color without speckle at 4 px, the coplanarity check stays at zero, and the micro budget holds.
+
+### WP-2.35 Openings for every kind, and the layered ground
+
+P-025, package 1 (D-110, D-111): WP-2.2e's tunnel mouths generalized into openings in `src/world/edits/` (a bore's mouth, a mouth in a slope, a shaft in level ground), a volume test with its CPU twin and cover; a hole opens only when its interior is resident and where the drawn surface lies within the entrance's collar; the layered ground (floor, ceiling, walls) for the controller and the chase camera, which answers D-103; road tunnels walkable; Rule 12 in `CLAUDE.md` restated as one ground function.
+
+**Done when:** the walker crosses seed 1983's longest tunnel end to end on its floor; renders from 30 m, 300 m and 3 km show every kind of opening with nothing behind it but its interior, and the crack check counts none; a unit test and a GPU test agree on the mask; the G14 benchmark shows the discard's cost, and tiles with openings get a pipeline of their own if the walk's or the gorge's GPU time rose more than 2% since WP-2.2e.
+
+### WP-2.36 Indoor light and the transition
+
+P-025, package 2 (D-114): portal light and bounce baked per vertex, the sun through a mouth, exposure adaptation by enclosure, fog, precipitation and wind kept outside, a dark clear inside, and the outdoors culled by cells and portals.
+
+**Done when:** a render sequence walking into a tunnel at noon, at dusk, at night and in rain shows the light carry, no sky and no rain inside; the GPU time 200 m inside a tunnel is under half of the walk path's; Niklas signs off the look.
+
+### WP-2.37 Natural caves as contained shapes
+
+P-025, package 3 (D-113): one bounded field per cave, meshed into facets by surface nets on a worker, with its floor plan for the layered ground, an opening for its mouth and indoor light; the grotto and the den of D-074 as its first users.
+
+**Done when:** renders of a grotto in limestone, a den in granite and a sea cave read as faceted rock from outside and inside; a test shows every cave mesh closed but for its mouths; the walker walks in, around and out.
+
+### WP-2.38 Natural landmarks: fewer, varied, in place
+
+From P-026, section 10 (D-130, 2026-11-30); in the run order after WP-2.17, local variation, and WP-2.37, natural caves, which P-025 placed there first. Landform props only in 3–10 named fields per world, grown where the eroded ground is already broken, with heights that follow the local relief and talus and vegetation at the foot (`src/world/props.ts`); a generator of four to six base forms per prop kind in place of one spec each (`src/data/models/prop-*.json`); three to eight wonders per world, each legible from a road or a hub (`src/world/graph/wonders.ts`); a review sheet that renders every wonder kind on three seeds from its observer station. Bumps `GENERATOR_VERSION`.
+
+**Done when:** no prop stands outside a field on five seeds; the silhouette test tells the base forms of each kind apart; Niklas has marked every wonder kind keep, rework or drop on the review sheet, and the drops are gone.
+
 ## Phase 3: History simulation — next
 
-Peoples, cultures, factions, religions, wars and ruins over simulated millennia, with a readable history record and a naming system (D-046; P-013). The sundering is its first event (Section 6; P-005).
+Peoples, cultures, factions, religions, wars and ruins over simulated millennia, with a readable history record and a naming system (D-046; P-013). The sundering is its first event (Section 6; P-005). From P-025 (D-115): the record lists underground traces (mines, crypts, barrows, the halls of digging peoples, cisterns) with an anchor and a kind. From P-026 (D-123 to D-129), four packages in order: thresholds and structures in the world graph (passes, gorges, valley mouths, harbor mouths, narrows, crossings, isthmuses and re-measured summits on the eroded grid; the main roads' valley bridges, tunnels and causeways); the monument layer (three levels to 40 km, the `monument` model class, `VIEWS=reveal`, an _approach_ benchmark path); the monument kit (eight kinds first, each in the states of the decay ladder, and the broken bridge patched with a later span); works in the history record (builders, purposes, events, reuse, decay and gaps with causes, names), placed in the world from the record.
 
 ## Phase 4: Director and zones — later
 
-Start selection, level bands by road distance over the world's zones (D-044, moved into the graph), zone briefs and the first specialists (P-007, P-010 to P-015; D-045, D-057 to D-064), among them the diorama maker (D-071). From P-016: diorama placement by zone brief (weights, budgets, moods, relations; a village inserted where a zone lacks one), then by history record (traces as must-place instances within about 2 km).
+Start selection, level bands by road distance over the world's zones (D-044, moved into the graph), zone briefs and the first specialists (P-007, P-010 to P-015; D-045, D-057 to D-064), among them the diorama maker (D-071). From P-016: diorama placement by zone brief (weights, budgets, moods, relations; a village inserted where a zone lacks one), then by history record (traces as must-place instances within about 2 km). From P-025 (D-115): underground sites in the graph, from cave candidates of the landform and rock layers and from history traces, delves among them (long tunnels grown into dungeons); their layouts from a brief, built from a kit or as contained natural shapes. From P-026: the landmark placer frames works (viewsheds, reveal points, approach rhythm, hub glimpses, orientation and size, viewpoints, commissions through the historian, mysteries kept) and the diorama maker furnishes their feet; pilgrimages with their stairs and stations; domains, a dragon's first.
 
 ## Phase 5: Character and combat — later
 
-Character creation, classes, attributes, leveling, basic mobs and tab-target combat (P-002, P-003, P-004). From P-016: the encounter designer fills dioramas' threat slots, and a cleared camp stays cleared.
+Character creation, classes, attributes, leveling, basic mobs and tab-target combat (P-002, P-003, P-004). From P-016: the encounter designer fills dioramas' threat slots, and a cleared camp stays cleared. From P-025: encounters in underground rooms, with mobs on the floor plan.
 
 ## Phase 6: Quests and settlements — later
 
-Quest givers, side quests and regional chains generated from briefs and history (P-012). From P-016: quests from diorama hooks (found, given, chained, discovery), with diorama states kept in the save.
+Quest givers, side quests and regional chains generated from briefs and history (P-012). From P-016: quests from diorama hooks (found, given, chained, discovery), with diorama states kept in the save. From P-025: quests bound to underground sites, their states in the save.
 
 ## Phase 7: Gear and loot — later
 
@@ -424,11 +494,11 @@ Procedural items, rarity tiers, vendors and inventory.
 
 ## Phase 8: Travel network — later
 
-Mounts, griffin routes, ships and airships, portals and map discovery (P-008).
+Mounts, griffin routes, ships and airships, portals and map discovery (P-008). From P-026: dormant portal rings that the portal network may reawaken.
 
 ## Phase 9: The sundered god — later
 
-Shard placement, terrain-derived aspects, the main quest line and the final battle (P-005).
+Shard placement, terrain-derived aspects, the main quest line and the final battle (P-005). From P-025: an aspect's depth may lie at the bottom of an underground site. From P-026: works around the shards (wardens' fortresses, sealed gates, works corrupted by an aspect's land).
 
 ## Phase 10: Validation and polish — later
 

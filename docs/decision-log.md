@@ -4,7 +4,7 @@ Every decision that cannot be derived from the code, with its date, rationale an
 
 Status words: **holds**, **superseded**, **open**. Ids are `D-nnn` and never reused.
 
-The entries dated 2026-11-26 were written on the day the design document arrived. D-001 to D-025 record what the code base already embodied, taken from the former `CLAUDE.md` rules and the extraction notes (`docs/archive/extraction-notes.md`); D-026 to D-041 record the decisions of `docs/design.md` by section; D-042 to D-051 are the conflicts between the code and the design, of which D-042 to D-047 and D-051 were decided the same day and D-048 to D-050 stay open; D-052 to D-064 record Niklas's answers to the first proposals; D-065 to D-075 his answers to P-016 (2026-11-27); D-076 to D-082 his answers to P-017, terrain level of detail (2026-11-27); D-083 to D-088 record decisions and questions from work packages (WP-1.3, WP-1.5, WP-1.6); D-089 Niklas's answer to P-018; D-090 his answers to P-019, controls (2026-11-28).
+The entries dated 2026-11-26 were written on the day the design document arrived. D-001 to D-025 record what the code base already embodied, taken from the former `CLAUDE.md` rules and the extraction notes (`docs/archive/extraction-notes.md`); D-026 to D-041 record the decisions of `docs/design.md` by section; D-042 to D-051 are the conflicts between the code and the design, of which D-042 to D-047 and D-051 were decided the same day and D-048 to D-050 stay open; D-052 to D-064 record Niklas's answers to the first proposals; D-065 to D-075 his answers to P-016 (2026-11-27); D-076 to D-082 his answers to P-017, terrain level of detail (2026-11-27); D-083 to D-088 record decisions and questions from work packages (WP-1.3, WP-1.5, WP-1.6); D-089 Niklas's answer to P-018; D-090 his answers to P-019, controls (2026-11-28); D-116 to D-122 his answers to P-022, ground detail (2026-11-30).
 
 ## Decisions that hold from the globe
 
@@ -335,6 +335,8 @@ Under the tone rule, a scene about someone who died shows a covered bedroll, bel
 
 A cave is a model set into a steep slope on a pad: a mouth and one chamber of up to about 20 m. Deep caves and dungeons wait for their own proposal.
 
+_Refined 2026-11-30 by D-113: the grotto becomes the smallest natural cave, a contained shape behind a real opening (P-025, WP-2.37)._
+
 ### D-075 · 2026-11-27 · holds · About 15% of dioramas have no route
 
 The hidden fraction starts at about 15%: dioramas that no path or trail reaches, found by leaving the path (design pillar 4). A tuning value.
@@ -350,10 +352,12 @@ The terrain moves to continuous distance-dependent level of detail on the existi
 ### D-077 · 2026-11-27 · holds · The reference laptop is a Zephyrus G14 with an RTX 5070 Ti
 
 The 60 fps target of the laptop tier is measured on an Asus ROG Zephyrus G14 with an NVIDIA RTX 5070 Ti Laptop GPU, at 1080p and 75% internal resolution. The benchmark records the browser's adapter and refuses a laptop-tier result from the integrated GPU; the tablet tier and the quality governor keep weaker machines playable. P-017.
+**Amended 2026-11-30 by D-120:** the G14 runs report `amd rdna-3`, probably the integrated GPU; budgets are held on that weaker adapter, and the adapter check is fixed to name the GPU of every run.
 
-### D-078 · 2026-11-27 · holds · 3 m is the finest terrain spacing, for now
+### D-078 · 2026-11-27 · superseded · 3 m is the finest terrain spacing, for now
 
 The finest vertex spacing near the player is 3 m: quadtree level 12 at the 500 km radius of D-042, two levels below today's limit. Finer shapes are models (boulders, tussocks) and micro-facets. Micro-relief comes in by terrain type, hillocks on all soft ground first. Tentative: revisited after the micro-relief renders. P-017.
+**Superseded 2026-11-30 by D-117:** walking needs shape at 1–3 m underfoot, so two levels finer than 3 m are drawn near the camera (P-022).
 
 ### D-079 · 2026-11-27 · holds · A CPU twin keeps the one height function
 
@@ -370,6 +374,36 @@ Near the camera, individual whole trees replace the canopy shell entirely, so a 
 ### D-082 · 2026-11-27 · holds · The terrain benchmark runs inside phase 1
 
 The benchmark of P-017 (four camera paths on seed 1983, frame-time, memory and draw statistics, and coplanarity, crack and pop checks) is built now as WP-1.11, a measurement that changes no behavior, so that every later terrain package is judged against a baseline. P-017.
+
+## Decisions on P-022, ground detail
+
+### D-116 · 2026-11-30 · holds · Ground detail in three bands
+
+The ground near the player is built in three bands split by wavelength, each a low-pass version of the next: **macro** (6 m and up: the tile synthesis, render detail and P-017's micro-relief, drawn by CDLOD to level 12); **meso** (1.5–6 m, 0.1–0.6 m high: a field by kind of ground in the GPU detail kernel, drawn as CDLOD levels 13 and 14 near the camera, not as a separate patch, so there is one surface and one morph); **micro** (under 1.5 m: the terrain's fragment shader, as ruts and packed ground on roads, micro-facets retuned and on, color per cell, pebbles, and ground marks in capped lists per tile, not mesh decals, which would fight the ground for depth). The meso field reads surface character (rule 13), never blocks the walker (slope at most 45°), fades out near water levels, sits under the edits and the channels, and leaves color to its level-12 face. Walking is measured by the largest flat pane within 20 m (under 4 m² on soft ground) and the passing rate of distinct objects (one per 3 m on soft ground, one per 10 m on rock and in deserts). Ground detail takes at most 3.5 ms of GPU time, 0.6 ms of main thread and 0.65 M triangles at the laptop tier. **Decision** (Niklas, 2026-11-30): as recommended. P-022.
+
+### D-117 · 2026-11-30 · holds · 0.75 m is the finest terrain spacing near the camera
+
+The finest vertex spacing is 0.75 m (level 14 at R = 500 km) within 40 m of the camera, beyond the chase camera's farthest 25 m, so the walker always stands on it; 1.5 m (level 13) on the tablet tier; the per-node error aims for 3 m beyond. The walker stands on the drawn triangle, through the CPU twin of D-079 evaluated on the finest lattice. Replaces D-078. P-022.
+
+### D-118 · 2026-11-30 · holds · The grass carpet belongs to the near cover layer
+
+The dense grass carpet near the camera moves from P-017's local variation (WP-2.17) to P-022's near cover layer (WP-2.33), which places it with the other near kinds by nested lattices and stable ranks. WP-2.17 keeps patches with character, color patches, clustered scatter, boulders and wear masks. P-022.
+
+### D-119 · 2026-11-30 · holds · Ground cover collides
+
+Each cover kind has a collision class: none (grass, flowers, ferns, mushrooms, stones under the step height), step (the controller steps onto it: stumps up to 0.35 m) or block (fallen logs, taller stumps, boulders over 0.35 m). The CPU evaluates the placement function for the cells within 10 m of the walker and keeps records only for step and block items, decided from the quantized material word and integer hashes alone, so the CPU and the GPU agree bit for bit. P-022.
+
+### D-120 · 2026-11-30 · holds · Budgets on the weaker adapter
+
+The G14 runs of P-017's appendix report the adapter as `amd rdna-3`, probably the integrated Radeon rather than the RTX 5070 Ti of D-077. The budgets of P-022, and the laptop tier's measurements so far, are held on that weaker adapter. WP-2.29 settles which GPU the runs use and fixes the adapter check so every result names it. Amends D-077. P-022.
+
+### D-121 · 2026-11-30 · holds · Hedge banks under hedgerows
+
+Along field boundaries the meso band raises banks 1.5–2.5 m wide and 0.4–0.9 m high, under P-016's hedgerows; the fields themselves stay level. It changes the look of farmland near the ground. P-022.
+
+### D-122 · 2026-11-30 · holds · P-022's packages and their places in the run order
+
+Six packages, WP-2.29 to WP-2.34: the baseline and ruts on roads right after WP-2.2; the cover kit beside WP-2.3; meso relief after WP-2.15; the near cover layer after WP-2.16 and before WP-2.17; micro detail after WP-2.17 and before WP-2.7. Amends D-091's sequence; `docs/build-order.md` holds it. P-022.
 
 ## From the work packages
 
@@ -469,15 +503,83 @@ Niklas, reviewing WP-2.2b in the browser (2026-11-30): the mountain road climbin
 
 **Decision** (Niklas, 2026-11-30): lean into the fantasy. Grand stone bridges stay: a fill deeper than about 25 m becomes a bridge of stone arches over the valley. Rope suspension bridges carry local roads over deep gorges; only modern bridges are out (no steel trusses, cables or concrete). Causeways, stone-faced embankments, take the middle fills. Tunnels are not out: where a road would climb too steeply it goes into a carved, torch-lit tunnel in the manner of the reference game's dwarven roads, and tunnels may wind with their route and have rough-hewn walls. The world side is WP-2.2c (revised the same day); the kit that draws arches, rope bridges, causeway walls, portals and tunnel interiors is WP-2.2d.
 
-### D-103 · 2026-11-30 · open · A floor inside a tunnel for the one height function
+### D-103 · 2026-11-30 · holds · A floor inside a tunnel for the one height function
 
 **Question.** WP-2.2e draws carved tunnels: a bore along the road's design line, torches, portals, and the terrain opened at each mouth. The one height function (Rule 12) knows only the terrain's surface, so a character walks over the hill, not through the tunnel, and the cameras clear the hill above it. How should the world give a character the tunnel's floor? **Today** nothing does: a tunnel is to be seen, not walked. **Recommendation.** A second, layered query beside the height function: given a position and the height the character stands at, the floor of any tunnel bore that contains it (the aligned tunnel runs, as segments with their design elevation), else the surface. The height function itself stays the surface, so trees, buildings and tiles are untouched; the character controller (`src/game/character/`) and the chase camera ask the layered query. Take it up with the character work that needs it (P-019's later packages, or WP-2.24's movement tuning), and the same query then serves caves and the dwarven halls of later phases.
+
+**Decision** (Niklas, 2026-11-30, accepting P-025): the recommendation holds, as one ground function with layers in `src/world/edits/` (D-111), built in WP-2.35.
 
 ### D-104 · 2026-11-30 · holds · Tunnels may be steep; a way to jump to places; delves proposed
 
 Niklas, reviewing WP-2.2e (2026-11-30). **Steep tunnels.** Tunnels may climb steeply, like the reference game's dwarven roads: inside a tunnel the profile may climb at the tunnel grade (25%) whatever the road class's own limit. **Finding places.** He could hardly find a tunnel, and one he found had a malformed entrance: the app gains a way to jump the free camera to the nearest or next tunnel portal or bridge of each kind (the debug panel's Places, `?goto=`), and the render preview a view that frames a world's tunnel portals, to fix the entrances in real terrain. **Delves.** A long tunnel should be able to become a giant dungeon: P-021.
 
 Niklas, the same day: delves are for later (P-021, prioritized); the places become a sightseeing list that grows as landmarks are added, which the player can also start the walk from instead of clicking the map; the history will use these features.
+
+## Decisions on P-025, openings in the terrain
+
+Niklas's acceptance of 2026-11-30 of P-025 (`docs/proposals/P-025-terrain-openings-tunnels-caves-dungeons.md`), after the plan was checked against WP-2.2e on its branch. The ids start at D-110 because parallel branches have taken D-103 to D-109.
+
+### D-110 · 2026-11-30 · holds · Openings by a fragment-discard mask
+
+The terrain opens wherever a tunnel, a cave or a stair goes underground by discarding its fragments inside the opening's volume, in both terrain passes, at every level of detail, CDLOD included; entrance models with a collar and a throat hide the seams. WP-2.2e's tunnel mouths are the first instance and stand as built. A hole opens only when its interior is resident and where the drawn surface lies within the entrance's collar. A notch edit, holes in the mesh and a stencil cut were weighed and set aside (P-025, _Options_).
+
+### D-111 · 2026-11-30 · holds · One ground function with layers
+
+The ground a character stands on is a set of height fields: the terrain outside open openings, tunnel floors, and the levels of caves and dungeons, with floor, ceiling and wall queries in `src/world/edits/` beside the one height function, so the headless game reads it under Rule 6. This takes D-103's recommendation and decides it. Rule 12 is restated when WP-2.35 builds it.
+
+### D-112 · 2026-11-30 · holds · Interiors in place
+
+Tunnels, caves and dungeons lie at their true places under the terrain and are entered without a load, under a cover rule that keeps every ceiling a few meters below the surface. A separate space behind a transition (as D-058 for crossings) serves only what is not physical, such as an aspect's realm, or what cannot meet the cover rule.
+
+### D-113 · 2026-11-30 · holds · Natural caves are contained shapes
+
+Niklas: natural caves are a contained 3D shape per cave: one bounded field of capsules and ellipsoids with seeded noise, meshed into facets by surface nets, its floor plan for collision taken from the same field; never part of the terrain, which stays a height field. Built spaces (crypts, mines, halls, delves) come from a kit on a grid. Refines D-074.
+
+### D-114 · 2026-11-30 · holds · Light enters only through the entrances
+
+Interior materials take no sky light and no terrain shadow; daylight comes in through the entrances as baked portal light and bounce, scaled by the outdoor light at the mouth, and as sun through a mouth; torches are baked. Exposure adapts to the camera's enclosure; rain, fog and wind stay outside; from inside, the outdoors is drawn only through a visible entrance, and the frame clears to dark rock elsewhere.
+
+### D-115 · 2026-11-30 · holds · P-025's packages and later steps
+
+WP-2.35 (openings for every kind, the layered ground) and WP-2.36 (indoor light) run after WP-2.14 and before WP-2.24; WP-2.37 (natural caves) before WP-2.7. Underground traces enter the history record in phase 3; underground sites, delves among them, and their layouts in phase 4; encounters in phase 5; quests in phase 6; the aspects' depths in phase 9.
+
+## Decisions on P-026, landmarks and megastructures
+
+Niklas's answers of 2026-11-30 to P-026 (`docs/proposals/P-026-landmarks-and-megastructures.md`), which holds the design in full: he agreed with the proposal and its recommendations, added kinds and two principles, and left the timing to the recommendation.
+
+### D-123 · 2026-11-30 · holds · Works come from three stages: the world finds sites, the historian builds, the director frames
+
+The world layer finds sites without steering: thresholds, where a path (road, river, sea lane) crosses an edge (ridge, escarpment, coast, large river, later a realm border), measured for constriction, relief, flow, criticality and contrast, and summits re-measured on the eroded grid; both, and the main roads' valley bridges, tunnels and causeways, become world-graph facts (rule 9). The history simulation builds works at sites by motive and means and records each one (builder, dates, purpose, events, holder, state). The director frames works and may commission more only through the historian, who writes a biography consistent with the record: no work without a record. P-026, option A3.
+
+### D-124 · 2026-11-30 · holds · Works adopt what the land offers; no new hydrology
+
+A work carves an existing wall, crowns an existing summit, closes an existing lake, or claims a road's existing bridge or tunnel; it edits the terrain only with pads and terraces, never raises ground in a protected channel, and never regenerates the physical world (D-010, D-012, D-045). Dams stand at the outlets of natural lakes or stand breached; harbor works stand in shallow sea as models, since sea is never edited.
+
+### D-125 · 2026-11-30 · holds · Fantasy scale, counts per world, and the director sets dimensions
+
+Major works stand 140–400 m (colossi at least a quarter of the relief around them) and read at 20–40 km; minor works read at 2–8 km. Per world, as tuning values: 40–100 major works (at most one per zone, 40 km apart, at most two of a guardian kind), 300–800 minor works, 3–8 pilgrimages, 1–3 world trees, 2–6 domains. The history fixes a work's kind and era; the director fixes its dimensions within the kind's range, so its reveal reads from the hub.
+
+### D-126 · 2026-11-30 · holds · A monument layer to 40 km
+
+Works draw through their own layer with three levels (the full kit within 1.5 km, a simplified mesh to 8 km, a silhouette mesh to 40 km; world trees to 60 km), switched at 1 px of error by a dithered cross-fade, with skirts that meet the distant terrain as drawn and ink outlines that fade with the haze. A new model class, `monument`: 2,000–20,000, 300–2,000 and 50–300 triangles by level. A work is legible when it spans 8 effective pixels at 1080 lines from its reveal point; `VIEWS=reveal` checks it. P-026, option C2.
+
+### D-127 · 2026-11-30 · holds · Broken works keep their mystery
+
+Niklas: broken structures add to mystery, a gap in a bridge or a fallen colossus. Every gap has a cause in the history record; the player learns it from the dioramas around the work, from quests, or not at all, and the director leaves about a third of broken works without a quest about their cause. A gap never breaks a route the graph plans over: a broken bridge stands beside the crossing the road uses, or a later rope or timber span closes its gap.
+
+### D-128 · 2026-11-30 · holds · Works are the scale above dioramas
+
+Niklas: works should work together with dioramas, at a grander scale. One grammar at five scales: vignette, diorama, site (P-016, D-070), work and domain. A work kind is a diorama kind with three more fields (the thresholds it marks, its decay forms, its visibility class). Scales nest: a domain holds works, a work holds sites and dioramas at its feet, a pilgrimage's stair holds its stations. The landmark placer chooses and frames works (P-015); the diorama maker (D-071) furnishes them from each work's record. The catalog gains Niklas's kinds: hill figures, stone circles, pyramids, great castles, great walls, terraced gardens, world trees, villas, and a dragon's domain as the model of the domain scale.
+
+### D-129 · 2026-11-30 · holds · Works arrive in phases 3 and 4, without a default history
+
+Niklas left the timing to the recommendation. Since every work ties to the historian and the director, a phase-2 default history would be thrown away. Phase 3 takes four packages (thresholds and structures in the graph, the monument layer, the monument kit, works in the history record); phase 4 the framing, the pilgrimages and the domains; phase 8 the portal rings; phase 9 the works around the shards. Phase 2 takes one package for what the world shows today (WP-2.38, D-130). Replaces P-026's first recommendation (a default history in phase 2, option D2) before it was decided.
+
+### D-130 · 2026-11-30 · holds · Natural landmarks: fewer, varied, in place
+
+**Question.** Niklas finds the natural wonders a little silly: too frequent, the pillars all alike, out of place. **Today** landform props are scattered by rock type over whole provinces (`src/world/props.ts`: 3% of 190 m cells on any limestone, 5% on dry layered sandstone, 30% on wet warm limestone), each kind is one model varied only by scale and turn, and a tower stands on level ground at a height unrelated to the relief; the 5–15 wonders are chosen by importance alone, with no check that anyone sees them. **Recommendation** (P-026, section 10): props only in 3–10 named fields per world, where the eroded ground is already broken, with heights that follow the local relief, talus and vegetation at the foot, and a generator of four to six base forms per kind; three to eight wonders, each legible from a road or a hub and open to adoption by the history; a review sheet on which Niklas keeps, reworks or drops each wonder kind. Package WP-2.38, after WP-2.17.
+
+**Decision** (Niklas, 2026-11-30): yes, as recommended; WP-2.38 joins phase 2's run order (D-091) after WP-2.17.
 
 ### D-131 · 2026-11-30 · holds · The shared build budget's size
 
