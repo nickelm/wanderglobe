@@ -502,15 +502,25 @@ export function roadProfile(i: ProfileInput): ProfileOutput {
     const worn = half.add(verge.mul(rag.mul(0.45).add(0.55)));
     const edge = mix(half, worn, vergeDetail);
     road.assign(float(1).sub(smoothstep(edge.sub(aa), edge.add(aa), u)));
+    // Grass thins out toward its edges in clumps of about 0.6 m instead of ending on a line:
+    // a soft coverage ramp across each edge, thresholded against a clump noise. Where a pixel
+    // outgrows the clumps, the ramp itself is drawn.
+    const clump = periodicValueNoise(i.wrapped, 0.6).mul(0.85);
+    const clumpDetail = float(1).sub(smoothstep(0.08, 0.3, fp));
+    const clumpSoft = fp.mul(1.5).add(0.06);
+    const thin = (cov: F): F =>
+      mix(cov, smoothstep(clump, clump.add(clumpSoft), cov), clumpDetail) as F;
     const grassEdge = half
       .add(verge)
-      .add(pick(code, (p) => p.grassVerge).mul(n1.mul(0.3).add(0.7)));
-    grass.assign(
-      float(1)
-        .sub(road)
-        .mul(float(1).sub(smoothstep(grassEdge.sub(aa), grassEdge.add(aa), u)))
-        .mul(vergeDetail),
+      .add(pick(code, (p) => p.grassVerge).mul(n1.mul(0.3).add(0.7)))
+      .add(rag.sub(0.5).mul(0.5));
+    const pastEdge = smoothstep(edge.sub(max(aa, 0.2)), edge.add(max(aa, 0.2)), u);
+    const outer = float(1).sub(
+      smoothstep(grassEdge.sub(max(aa, 0.45)), grassEdge.add(max(aa, 0.45)), u),
     );
+    grass.assign(thin(pastEdge.mul(outer)).mul(vergeDetail));
+    // Clumps that reach over the worn edge stand on the track.
+    road.assign(road.mul(float(1).sub(grass)));
 
     // The grass median of a dirt road, from MEDIAN_LEAST of its width to all of it along the road.
     const medianBase = pick(code, (p) => p.median);
@@ -523,8 +533,10 @@ export function roadProfile(i: ProfileInput): ProfileOutput {
         .add(rag.mul(0.15)),
     );
     const medianDetail = float(1).sub(smoothstep(0.12, 0.35, fp));
-    const median = float(1)
-      .sub(smoothstep(medianHalf.sub(aa), medianHalf.add(aa), u))
+    const medianSoft = max(aa, 0.1);
+    const median = thin(
+      float(1).sub(smoothstep(medianHalf.sub(medianSoft), medianHalf.add(medianSoft), u)),
+    )
       .mul(step(0.01, medianHalf))
       .mul(medianDetail);
     road.assign(road.mul(float(1).sub(median)));
