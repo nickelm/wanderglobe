@@ -336,6 +336,13 @@ export class TerrainRenderer {
   }
 
   private oneSided = true;
+  /**
+   * Whether the terrain's shaders open the ground at tunnel mouths (WP-2.2e). A discard in a
+   * shader turns off the GPU's early depth test for every fragment of the material, so the
+   * benchmark builds without it (`?holes=0`) to measure that cost. Read when the material is
+   * built (with each world).
+   */
+  mouthHoles = true;
   /** Scales the pre-pass's push (`?prepassPush=`), for finding the least that works. */
   readonly prepassPush = uniform(1);
   private readonly twins = new Map<Mesh, Mesh>();
@@ -993,6 +1000,7 @@ export class TerrainRenderer {
     count: TslNode<'float'>,
     exaggeration: TslNode<'float'>,
   ): void {
+    if (!this.mouthHoles) return;
     If(count.greaterThan(0).and(exaggeration.lessThan(1.001)), () => {
       const planet = this.lighting.planetPosition(positionWorld);
       If(roads.tunnelHole(planet, start, count).greaterThan(0.5), () => {
