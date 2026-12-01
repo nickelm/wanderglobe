@@ -7,7 +7,8 @@
  *   npx vitest run --config vitest.tools.config.ts tools/render.preview.ts
  *   env: SEED (1983), TRES tectonic resolution (128), GRES global resolution (512),
  *        VIEWS comma list of view names (all; `checks` adds the Part I acceptance checks 1–5; `stand`
- *          the six standing views of P-022 on a meadow, a forest floor and a local road), W × H image size (1024 × 576),
+ *          the standing views of P-022 on a meadow, a forest floor, a local dirt road, a main gravel road
+ *          and setts near a town), W × H image size (1024 × 576),
  *        EX exaggeration (1, the world view's true scale), EDITS=0 leaves the terrain edits out (files get -unedited),
  *        FACETS=0 shades the terrain smoothly instead of in flat facets (files get -smooth),
  *        PERF=n times n more frames per view once loaded: ms per frame until the GPU is
@@ -133,7 +134,7 @@ import { encodePng } from './png';
 import { composeSheet } from './sheet';
 import { previewWorld } from './previewWorld';
 import { buildWorld } from '../src/world/worldBuild';
-import { SETTLEMENT_COAST, settlementPoint } from '../src/world/graph/graph';
+import { SETTLEMENT_COAST, settlementKind, settlementPoint } from '../src/world/graph/graph';
 import { recordsOf } from '../src/render/world/city/cityLayer';
 import type { WorldSeed } from '../src/core/rng';
 import { localFrame } from '../src/world/edits/frame';
@@ -143,7 +144,7 @@ import { planSettlement } from '../src/world/settlements/plan';
 import { CITY_POPULATION, TOWN_POPULATION } from '../src/world/settlements/tiers';
 import { LandmarkKind, Style } from '../src/world/settlements/types';
 import type { WorldGraph } from '../src/world/graph/graph';
-import { InfraScene, offsetPoint } from '../src/render/world/infra/infraScene';
+import { COBBLE_RANGE, InfraScene, offsetPoint } from '../src/render/world/infra/infraScene';
 import { wonderStations } from '../src/render/world/camera/observerStations';
 import { sitedWonders, tileWonders, wonderWet } from '../src/render/common/terrain/tileWonders';
 import { globalMapSampler, terrainEditsFor } from '../src/world/edits';
@@ -203,7 +204,9 @@ export interface PreviewView {
     | 'roadrow'
     | 'gallery'
     | 'meadow'
-    | 'road';
+    | 'road'
+    | 'gravel'
+    | 'setts';
   /**
    * With a target: face this far clockwise of the sun's azimuth (rad; 0 looks into
    * the sun, π puts it behind), standing back from the target along that heading.
@@ -255,7 +258,8 @@ export interface PreviewView {
   /**
    * Standing on the target (WP-2.29, P-022): `eye` through the observer camera at `eyeHeight`
    * above the ground, `chase` through the walker's chase camera behind its figure, as the app
-   * frames a walk. Faces along the road on the `road` target, else `sunHeading` off the sun.
+   * frames a walk. Faces along the road on the road targets (`road`, `gravel`, `setts`), else
+   * `sunHeading` off the sun.
    */
   stand?: 'eye' | 'chase';
 }
@@ -558,11 +562,12 @@ export const PREVIEW_VIEWS: PreviewView[] = [
     pitch: -12 * DEG,
     detail: true,
   },
-  // Standing on the ground (P-022, WP-2.29; VIEWS=stand renders all six): on open grassland
-  // (`meadow`), on the floor of dense forest (`forest`) and on a local road between settlements
-  // (`road`), through a 1.7 m eye and through the walker's chase camera, at 11:00 in clear air,
-  // the sun from the side (along the road on the road).
-  ...(['meadow', 'forest', 'road'] as const).flatMap((target) =>
+  // Standing on the ground (P-022, WP-2.29 and WP-2.30; VIEWS=stand renders all ten): on open
+  // grassland (`meadow`), on the floor of dense forest (`forest`), on a local dirt road between
+  // settlements (`road`), on a main gravel road (`gravel`) and on setts near a town (`setts`),
+  // through a 1.7 m eye and through the walker's chase camera, at 11:00 in clear air, the sun
+  // from the side (along the road on the roads).
+  ...(['meadow', 'forest', 'road', 'gravel', 'setts'] as const).flatMap((target) =>
     (['eye', 'chase'] as const).map((stand): PreviewView => ({
       name: `stand-${target}${stand === 'chase' ? '-chase' : ''}`,
       weather: 'clear',
@@ -1559,9 +1564,11 @@ it('renders preview views', async () => {
     gallery: null,
     meadow: null,
     road: null,
+    gravel: null,
+    setts: null,
   };
-  /** The `road` target's heading along the road (rad clockwise from north). */
-  let roadHeading = 0;
+  /** The road targets' headings along their roads (rad clockwise from north). */
+  const roadHeadings = new Map<string, number>();
   /** The walker and its figure for the `stand` views through the chase camera. */
   let stander: { walker: Walker; figure: WalkerFigure } | null = null;
   // Hedgerow country: the settled, farmable open cell anywhere whose
@@ -1778,52 +1785,105 @@ it('renders preview views', async () => {
       }
     }
   }
-  // A local road between settlements for the `stand` views (WP-2.29): the middle of a stretch at
-  // least 60 m long through moist, open grassland or woodland 2 km from any built site, nearest the
-  // hedgerow target (else the farmland target or the check-1 town); the view faces along it.
+  // The road targets of the `stand` views (WP-2.29, WP-2.30), each the middle of a stretch at
+  // least 60 m long on dry land, nearest the hedgerow target (else the farmland target or the
+  // check-1 town) within 80 km; each view faces along its road.
+  // - `road`: a local road (dirt) through moist, open grassland or woodland 2 km from any built
+  //   site.
+  // - `gravel`: a main road (packed gravel) through the same country, 500 m beyond any town's or
+  //   city's cobbles (COBBLE_RANGE) and 1 km from any built site.
+  // - `setts`: a road within a town's or city's cobbles, 200 m short of their end, outside its
+  //   built-up patch by 300 m.
   {
     const STAND_ROAD_BIOMES = new Set<number>([Biome.TemperateGrassland, Biome.TemperateForest]);
     const from = targets.hedges ?? targets.farmland ?? checks.mixed ?? main;
-    let nearest = -2;
-    let along: Vec3d | null = null;
-    const seen = new Set<string>();
-    const rp = built.graph.roads.points;
-    for (let p = 0; p < rp.length / 3; p++) {
-      const pd = new Vec3d(rp[p * 3]!, rp[p * 3 + 1]!, rp[p * 3 + 2]!).normalize();
-      if (pd.dot(from) <= nearest || pd.dot(from) < Math.cos((80 * KM) / params.radius)) continue;
-      const key = tileKeyString(tileForDirection(pd, ROAD_TILE_LEVEL));
-      if (seen.has(key)) continue;
-      seen.add(key);
-      for (const st of infra.roadsInTile(key)) {
-        if (st.roadClass !== 1) continue;
-        if (Math.acos(Math.min(1, st.a.dot(st.b))) * params.radius < 60) continue;
-        const mid = st.a.clone().add(st.b).normalize();
-        if (mid.dot(from) <= nearest) continue;
-        const uvm = directionToCubeFace(mid);
-        const cellm =
-          uvm.face * n * n +
-          Math.min(n - 1, Math.floor(uvm.v * n)) * n +
-          Math.min(n - 1, Math.floor(uvm.u * n));
-        if (
-          global.height[cellm]! > 5 &&
-          lakeDepth[cellm]! <= 0 &&
-          global.finish.forest[cellm]! < 40 &&
-          STAND_ROAD_BIOMES.has(global.finish.biome[cellm]!) &&
-          scene.climate.sampleAt(mid)[2]! > 0.3 &&
-          infra.sitesNear(mid, 2000).length === 0
-        ) {
-          nearest = mid.dot(from);
-          targets.road = mid;
-          along = st.b;
+    /** Towns and cities with their cobbles' reach (rad) and their built-up radius (m). */
+    const cobbles = infra.sites
+      .filter((s) => s.kind === 'town' && settlementKind(s.population) !== 'village')
+      .map((s) => ({
+        point: s.point,
+        reach: COBBLE_RANGE[settlementKind(s.population) as 'town' | 'city'] / params.radius,
+        built: s.radius,
+      }));
+    const cellOf = (d: Vec3d) => {
+      const uvm = directionToCubeFace(d);
+      return (
+        uvm.face * n * n +
+        Math.min(n - 1, Math.floor(uvm.v * n)) * n +
+        Math.min(n - 1, Math.floor(uvm.u * n))
+      );
+    };
+    const open = (mid: Vec3d) => {
+      const cellm = cellOf(mid);
+      return (
+        global.finish.forest[cellm]! < 40 &&
+        STAND_ROAD_BIOMES.has(global.finish.biome[cellm]!) &&
+        scene.climate.sampleAt(mid)[2]! > 0.3
+      );
+    };
+    const roadTargets: {
+      name: 'road' | 'gravel' | 'setts';
+      what: string;
+      accept: (mid: Vec3d, roadClass: number) => boolean;
+    }[] = [
+      {
+        name: 'road',
+        what: 'a local dirt road',
+        accept: (mid, cls) => cls === 1 && open(mid) && infra.sitesNear(mid, 2000).length === 0,
+      },
+      {
+        name: 'gravel',
+        what: 'a main gravel road',
+        accept: (mid, cls) =>
+          cls === 0 &&
+          open(mid) &&
+          infra.sitesNear(mid, 1000).length === 0 &&
+          cobbles.every(
+            (c) => Math.acos(Math.min(1, mid.dot(c.point))) > c.reach + 500 / params.radius,
+          ),
+      },
+      {
+        name: 'setts',
+        what: 'setts near a town',
+        accept: (mid) =>
+          !infra.isBuiltUp(mid, 300) &&
+          cobbles.some((c) => {
+            const a = Math.acos(Math.min(1, mid.dot(c.point)));
+            return a < c.reach - 200 / params.radius && a * params.radius > c.built + 300;
+          }),
+      },
+    ];
+    for (const { name, what, accept } of roadTargets) {
+      let nearest = -2;
+      let along: Vec3d | null = null;
+      const seen = new Set<string>();
+      const rp = built.graph.roads.points;
+      for (let p = 0; p < rp.length / 3; p++) {
+        const pd = new Vec3d(rp[p * 3]!, rp[p * 3 + 1]!, rp[p * 3 + 2]!).normalize();
+        if (pd.dot(from) <= nearest || pd.dot(from) < Math.cos((80 * KM) / params.radius)) continue;
+        const key = tileKeyString(tileForDirection(pd, ROAD_TILE_LEVEL));
+        if (seen.has(key)) continue;
+        seen.add(key);
+        for (const st of infra.roadsInTile(key)) {
+          if (Math.acos(Math.min(1, st.a.dot(st.b))) * params.radius < 60) continue;
+          const mid = st.a.clone().add(st.b).normalize();
+          if (mid.dot(from) <= nearest) continue;
+          const cellm = cellOf(mid);
+          if (global.height[cellm]! > 5 && lakeDepth[cellm]! <= 0 && accept(mid, st.roadClass)) {
+            nearest = mid.dot(from);
+            targets[name] = mid;
+            along = st.b;
+          }
         }
       }
-    }
-    if (targets.road && along) {
-      roadHeading = bearing(targets.road, along);
-      const km = (Math.acos(Math.min(1, nearest)) * params.radius) / KM;
-      console.log(
-        `road: a local road ${km.toFixed(1)} km out, heading ${(roadHeading / DEG).toFixed(0)}°`,
-      );
+      const at = targets[name];
+      if (at && along) {
+        roadHeadings.set(name, bearing(at, along));
+        const km = (Math.acos(Math.min(1, nearest)) * params.radius) / KM;
+        console.log(
+          `${name}: ${what} ${km.toFixed(1)} km out, heading ${(roadHeadings.get(name)! / DEG).toFixed(0)}°`,
+        );
+      }
     }
   }
   // Open sea: the cell deeper than 150 m nearest the check-5 coast (or
@@ -2185,14 +2245,13 @@ it('renders preview views', async () => {
       }
     }
     if (v.stand && target && station && !process.env.OBS_HEADING) {
-      // Standing: along the road on the road target, else `sunHeading` clockwise of the sun.
+      // Standing: along the road on the road targets, else `sunHeading` clockwise of the sun.
       const up = scene.observer.spot;
       const east = new Vec3d(0, 1, 0).cross(up).normalize();
       const north = up.clone().cross(east);
       scene.observer.heading =
-        targetName === 'road'
-          ? roadHeading
-          : Math.atan2(scene.sun.dot(east), scene.sun.dot(north)) + (sunHeading ?? 0);
+        roadHeadings.get(targetName ?? '') ??
+        Math.atan2(scene.sun.dot(east), scene.sun.dot(north)) + (sunHeading ?? 0);
     }
     if (v.stand === 'chase') {
       // The walker's chase camera behind its figure, as the app frames a walk: the figure
