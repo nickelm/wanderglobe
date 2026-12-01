@@ -312,3 +312,151 @@ describe('ink outline normals', () => {
     }
   });
 });
+
+describe('the near cover kit (WP-2.31, P-022)', () => {
+  /** The walker's step (D-119): a stump up to this tall is a step, a taller one blocks. */
+  const STEP = 0.35;
+  const built = (id: string) => {
+    const spec = MODEL_SPECS[id];
+    expect(spec, id).toBeDefined();
+    return buildModel(spec!, { noAo: true });
+  };
+  const extent = (id: string, k: 0 | 1 | 2) => {
+    const b = built(id).bounds;
+    return b.max[k] - b.min[k];
+  };
+  const top = (id: string) => built(id).bounds.max[1];
+  const across = (id: string) => Math.max(extent(id, 0), extent(id, 2));
+
+  const ferns = ['cover-fern', 'cover-fern-tall'];
+  const stumps = ['cover-stump-low', 'cover-stump'];
+  const logs: [string, number][] = [
+    ['cover-log-3', 3],
+    ['cover-log-6', 6],
+    ['cover-log-10', 10],
+  ];
+  const mushrooms = ['cover-mushrooms-brown', 'cover-mushrooms-tan', 'cover-mushrooms-red'];
+  const stones = ['cover-stone-small', 'cover-stone', 'cover-stone-large'];
+  /** Kinds with a simple far model (`<id>-lod`), as P-022's table asks. */
+  const withFar = [...ferns, ...stumps, ...logs.map(([id]) => id)];
+
+  it('is all of class cover and inside the cover budget, with triangles as P-022 asks', () => {
+    const tris = (id: string) => {
+      const m = built(id);
+      expect(m.class, id).toBe('cover');
+      expect(withinBudget(m), `${id}: ${m.triangles}`).toBe(true);
+      return m.triangles;
+    };
+    for (const id of [...ferns, ...stumps]) {
+      expect(tris(id), id).toBeGreaterThanOrEqual(30);
+      expect(tris(id), id).toBeLessThanOrEqual(40);
+    }
+    for (const [id] of logs) {
+      expect(tris(id), id).toBeGreaterThanOrEqual(24);
+      expect(tris(id), id).toBeLessThanOrEqual(40);
+    }
+    for (const id of mushrooms) {
+      expect(tris(id), id).toBeGreaterThanOrEqual(12);
+      expect(tris(id), id).toBeLessThanOrEqual(30);
+    }
+    for (const id of stones) {
+      expect(tris(id), id).toBeGreaterThanOrEqual(8);
+      expect(tris(id), id).toBeLessThanOrEqual(14);
+    }
+    // Far models: about 10 for ferns, 12 for stumps, 10 for logs (the 10 m tree keeps
+    // its root plate, 20), always well under the full model.
+    for (const id of withFar) {
+      const far = tris(`${id}-lod`);
+      expect(far, id).toBeLessThanOrEqual(id === 'cover-log-10' ? 20 : 12);
+      expect(far, id).toBeLessThanOrEqual(built(id).triangles / 2);
+    }
+  });
+
+  it('stands its far models in the same place and size as the full ones', () => {
+    /** Bounds of the corners above the ground: roots and stubs sink into it. */
+    const visible = (id: string) => {
+      const p = built(id).position;
+      const min = [Infinity, Infinity, Infinity];
+      const max = [-Infinity, -Infinity, -Infinity];
+      for (let i = 0; i < p.length; i += 3) {
+        if (p[i + 1]! < 0) continue;
+        for (let k = 0; k < 3; k++) {
+          min[k] = Math.min(min[k]!, p[i + k]!);
+          max[k] = Math.max(max[k]!, p[i + k]!);
+        }
+      }
+      return { min, max };
+    };
+    for (const id of withFar) {
+      const near = visible(id);
+      const far = visible(`${id}-lod`);
+      // About the same top (a far log has no branch stubs) and footprint (a far fern's
+      // three fronds cannot span a rosette of nine exactly).
+      expect(Math.abs(far.max[1]! - near.max[1]!), `${id} top`).toBeLessThan(0.3 * near.max[1]!);
+      for (const k of [0, 2] as const) {
+        const size = near.max[k]! - near.min[k]!;
+        const farSize = far.max[k]! - far.min[k]!;
+        expect(Math.abs(farSize - size), `${id} extent ${k}`).toBeLessThan(0.35 * size);
+        const shift = (far.max[k]! + far.min[k]! - near.max[k]! - near.min[k]!) / 2;
+        expect(Math.abs(shift), `${id} center ${k}`).toBeLessThan(0.2 * size);
+      }
+    }
+  });
+
+  it('sizes ferns and mushrooms by their heights', () => {
+    expect(top('cover-fern')).toBeGreaterThan(0.25);
+    expect(top('cover-fern')).toBeLessThan(0.5);
+    expect(across('cover-fern')).toBeGreaterThan(2 * top('cover-fern'));
+    expect(top('cover-fern-tall')).toBeGreaterThan(0.7);
+    expect(top('cover-fern-tall')).toBeLessThan(1.0);
+    for (const id of mushrooms) {
+      expect(top(id), id).toBeGreaterThanOrEqual(0.08);
+      expect(top(id), id).toBeLessThanOrEqual(0.25);
+      expect(across(id), id).toBeLessThanOrEqual(0.35);
+    }
+  });
+
+  it('makes one stump a step and the other a block', () => {
+    expect(top('cover-stump-low')).toBeLessThanOrEqual(STEP);
+    expect(top('cover-stump-low-lod')).toBeLessThanOrEqual(STEP);
+    expect(top('cover-stump')).toBeGreaterThan(STEP + 0.25);
+    expect(top('cover-stump-lod')).toBeGreaterThan(STEP + 0.25);
+  });
+
+  it('gives the logs their lengths, lying on the ground', () => {
+    for (const [id, length] of logs) {
+      for (const k of [id, `${id}-lod`]) {
+        expect(extent(k, 0), k).toBeGreaterThan(0.97 * length);
+        expect(extent(k, 0), k).toBeLessThan(1.03 * length);
+        // Thick enough to block, not standing up: the trunk is under 1 m, the root
+        // plate of the 10 m tree under 2.
+        expect(top(k), k).toBeGreaterThan(STEP);
+        expect(top(k), k).toBeLessThan(length === 10 ? 2 : 1);
+      }
+    }
+  });
+
+  it('keeps stones between 5 and 30 cm, under the step', () => {
+    for (const id of stones) {
+      expect(across(id), id).toBeGreaterThanOrEqual(0.05);
+      expect(across(id), id).toBeLessThanOrEqual(0.3);
+      expect(top(id), id).toBeLessThan(STEP);
+    }
+    // Three sizes over the range: small, middle and large.
+    expect(across('cover-stone-small')).toBeLessThan(0.1);
+    expect(across('cover-stone-large')).toBeGreaterThan(0.24);
+  });
+
+  it('sinks every model a little into the ground and colors plants for the ground', () => {
+    for (const id of [...ferns, ...stumps, ...logs.map(([i]) => i), ...mushrooms, ...stones]) {
+      const b = built(id).bounds;
+      expect(b.min[1], id).toBeLessThan(0);
+      expect(b.min[1], id).toBeGreaterThan(-0.25);
+    }
+    // Ferns are all plant (the cover layer's tinted groups); the rest keep their colors.
+    for (const id of ferns)
+      for (const g of built(id).groupNames) expect(['dark', 'mid', 'light'], id).toContain(g);
+    for (const id of [...stumps, ...mushrooms])
+      for (const g of built(id).groupNames) expect(['dark', 'mid', 'light'], id).not.toContain(g);
+  });
+});
