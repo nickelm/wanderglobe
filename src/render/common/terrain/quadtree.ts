@@ -70,6 +70,12 @@ export interface LodOptions {
   maxLevel: number;
   /** Relief per meter of vertex spacing, before exaggeration (typical steep slope). */
   reliefPerSpacing: number;
+  /**
+   * How much of a node's error from its data counts (D-094, D-144): its relief error is the
+   * largest of the fixed `reliefPerSpacing` share of its spacing, this times its data's error
+   * (`NodeError`) and half its parent's (`reliefError`). 0 leaves the fixed error alone.
+   */
+  dataErrorScale: number;
   morphRange: number;
   /** Turn culling off (tests). */
   cull: boolean;
@@ -79,9 +85,19 @@ export const DEFAULT_LOD: LodOptions = {
   sseThreshold: 2,
   maxLevel: 9,
   reliefPerSpacing: 0.05,
+  // The data's error is the worst gap in the node against samples four times finer: about ten
+  // times the fixed share at the median node on seed 1983 (WP-2.13a), so a tenth of it puts the
+  // median node at the fixed error and refines the rougher half (D-144).
+  dataErrorScale: 0.05,
   morphRange: 2,
   cull: true,
 };
+
+/**
+ * A node's geometric error from its data (m, displayed heights, before exaggeration): the page
+ * summary's `error`, or null where the data is not known (then the node takes half its parent's).
+ */
+export type NodeError = (t: TileKey) => number | null;
 
 export interface DrawnTile {
   tile: TileKey;
@@ -108,10 +124,29 @@ export function vertexSpacing(level: number, radius: number): number {
   return ((Math.PI / 2) * radius) / ((1 << level) * TILE_SEGMENTS);
 }
 
-/** Geometric error of a tile mesh at a level (m, display units). */
+/** Geometric error of a tile mesh at a level (m, display units), from the fixed relief. */
 export function geometricError(level: number, view: LodView, opts: LodOptions): number {
   const s = vertexSpacing(level, view.radius);
   return Math.max(opts.reliefPerSpacing * s * view.exaggeration, (s * s) / (8 * view.radius));
+}
+
+/**
+ * A node's relief error (m, display units; WP-2.13a, D-094): the largest of the fixed share of
+ * its spacing, `dataErrorScale` times its data's error, and half its parent's (`parent`,
+ * Infinity at a root), so a node under rough ground counts as rough before its own data is
+ * known, and never as smoother than the fixed share.
+ */
+export function reliefError(
+  level: number,
+  data: number | null,
+  parent: number,
+  view: Pick<LodView, 'radius' | 'exaggeration'>,
+  opts: LodOptions,
+): number {
+  const fixed = opts.reliefPerSpacing * vertexSpacing(level, view.radius) * view.exaggeration;
+  const inherited = Number.isFinite(parent) ? parent / 2 : 0;
+  const own = data === null ? 0 : opts.dataErrorScale * data * view.exaggeration;
+  return Math.max(fixed, inherited, own);
 }
 
 interface Bounds {
@@ -395,30 +430,45 @@ export function sphereOutsideView(
 }
 
 /**
- * Selects tiles to draw. `ready(tile)` says whether a tile can be drawn now
- * (its mesh exists or can be built immediately).
+ * What a frame's selection asks of each tile: its bounds, its screen-space error, whether it is
+ * in view and whether it lies beyond the horizon. Shared by `selectTiles` and the CDLOD cut
+ * (lodCut.ts).
  */
-export function selectTiles(
+export interface LodViewTests {
+  /** A tile's bounds: its own height range when known, else the sphere to the tallest peak. */
+  bounds(t: TileKey): TileBounds;
+  /** Screen-space error (px) of a tile with relief error `relief` (m, display units). */
+  sse(t: TileKey, b: TileBounds, relief: number): number;
+  /** In the frustum and not beyond the horizon (always, without culling). */
+  visible(b: TileBounds): boolean;
+  /** Wholly beyond the horizon plus `extra` radians (never, without culling). */
+  beyondHorizon(b: TileBounds, extra: number): boolean;
+  /** The horizon margin as an angle (rad). */
+  marginAngle: number;
+}
+
+/** A tile's bounds for the selection (opaque outside this module). */
+export type TileBounds = Bounds;
+
+export function lodViewTests(
   view: LodView,
-  ready: (t: TileKey) => boolean,
-  opts: LodOptions = DEFAULT_LOD,
+  opts: LodOptions,
   heightRange: HeightRange = () => null,
-): LodSelection {
+): LodViewTests {
   // A tile's own height range when known (its mesh exists), else sphere to tallest peak.
   // With the planet-wide range, a camera below the tallest exaggerated peak sits inside
   // every nearby tile's bounds, and they all split to the finest level.
-  const tileBounds = (t: TileKey): Bounds => {
+  const bounds = (t: TileKey): Bounds => {
     const range = heightRange(t);
     return range
       ? boundsCache.get(t, view.radius, range[0], range[1])
       : boundsCache.get(t, view.radius, 0, view.maxHeight);
   };
   const k = view.viewportHeight / (2 * Math.tan(view.fovY / 2));
-  const out: LodSelection = { draw: [], wanted: [], keep: [], visited: 0 };
-
-  const sse = (t: TileKey, b: Bounds) => {
+  const sse = (t: TileKey, b: Bounds, relief: number) => {
     const dist = Math.max(1, view.eye.distanceTo(b.center) - b.radius);
-    return (geometricError(t.level, view, opts) * k) / dist;
+    const s = vertexSpacing(t.level, view.radius);
+    return (Math.max(relief, (s * s) / (8 * view.radius)) * k) / dist;
   };
   const frustum = frustumOf(view);
   const eyeLength = view.eye.length();
@@ -429,7 +479,7 @@ export function selectTiles(
   // planet's tallest, so that nothing selected lies beyond horizonRange(view)),
   // plus `extra` radians.
   const beyondHorizon = (b: Bounds, extra: number) => {
-    if (eyeLength <= view.radius) return false;
+    if (!opts.cull || eyeLength <= view.radius) return false;
     const top = Math.min(b.top, view.maxHeight);
     const horizon = eyeAngle + peakHorizonAngle(top, view.radius) + extra;
     // The bounding cap is cheap and rejects most tiles; the exact distance settles the rest.
@@ -440,10 +490,31 @@ export function selectTiles(
   };
   const visible = (b: Bounds) =>
     !opts.cull || !(beyondHorizon(b, 0) || outsideFrustum(b, view, frustum));
+  return { bounds, sse, visible, beyondHorizon, marginAngle };
+}
 
-  const visit = (t: TileKey, b: Bounds, parentSse: number) => {
+/**
+ * Selects tiles to draw. `ready(tile)` says whether a tile can be drawn now
+ * (its mesh exists or can be built immediately).
+ */
+export function selectTiles(
+  view: LodView,
+  ready: (t: TileKey) => boolean,
+  opts: LodOptions = DEFAULT_LOD,
+  heightRange: HeightRange = () => null,
+  nodeError: NodeError = () => null,
+): LodSelection {
+  const { bounds: tileBounds, sse, visible, beyondHorizon, marginAngle } = lodViewTests(
+    view,
+    opts,
+    heightRange,
+  );
+  const out: LodSelection = { draw: [], wanted: [], keep: [], visited: 0 };
+
+  const visit = (t: TileKey, b: Bounds, parentSse: number, parentRelief: number) => {
     out.visited++;
-    const e = sse(t, b);
+    const relief = reliefError(t.level, nodeError(t), parentRelief, view, opts);
+    const e = sse(t, b, relief);
     const morph =
       t.level === 0
         ? 1
@@ -462,7 +533,7 @@ export function selectTiles(
       if (missing.length === 0) {
         out.keep.push(t);
         for (const x of kids) {
-          if (visible(x.b)) visit(x.c, x.b, e);
+          if (visible(x.b)) visit(x.c, x.b, e, relief);
           else out.keep.push(x.c);
         }
         return;
@@ -480,7 +551,7 @@ export function selectTiles(
       out.wanted.push({ tile: root, priority: Infinity });
       continue;
     }
-    visit(root, b, Infinity);
+    visit(root, b, Infinity, Infinity);
   }
   return out;
 }

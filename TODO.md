@@ -51,6 +51,7 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 
 Open entries in `docs/decision-log.md`, each with what the code does today and a recommendation.
 
+- [ ] **D-144** how much a terrain node's error from its data counts: 0.05 of it, as a floor never under the fixed share (WP-2.13a).
 - [ ] **D-099** the terrain's depth pre-pass, off since distant tiles showed holes: re-measure without it; take it up in WP-2.13 if needed.
 - [ ] **D-096** the free camera: every build until phase 4, then `?dev`; P copies the view, G toggles collision; the wheel sets speed, not the field of view.
 - [ ] **P-002** the shape of the difficulty curve (cap 100 is set, D-052); **P-005** binding versus defeating an aspect.

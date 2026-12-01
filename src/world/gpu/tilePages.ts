@@ -11,8 +11,8 @@
  * coast (or to a lake's shore where that is nearer), and the forest edge density
  * the canopy shell rises on. A second kernel sums each page up for the
  * selection: the displayed height range over the vertices and over each
- * quadrant (the morph target of the child in that quadrant), and the densest
- * forest on land.
+ * quadrant (the morph target of the child in that quadrant), the densest
+ * forest on land, and the mesh's geometric error against the samples (WP-2.13a).
  *
  * A page entry is eight 32-bit words:
  *   0 height    f32, raw height at the vertex (m; negative under the sea)
@@ -37,6 +37,7 @@ import type { GpuContext } from './gpuContext';
 import { WORKGROUP_SIZE } from './gpuContext';
 import { FACE_WGSL } from './gridWgsl';
 import { NO_LAKE, TILE_SAMPLE_DIR_WGSL } from './tileSynth';
+import type { TileData } from './tileSynth';
 import { TileCover } from '../biomes';
 
 /** Grid segments per page edge: the tile mesh's (TILE_SEGMENTS in quadtree.ts). */
@@ -52,7 +53,8 @@ export const PAGE_WORDS = 8;
 export const PAGE_BYTES = PAGE_ENTRIES * PAGE_WORDS * 4;
 /**
  * Floats per page summary: displayed height range [min, max], then the range of each
- * quadrant q = qy · 2 + qx over its 33 × 33 vertices, then the densest forest on land.
+ * quadrant q = qy · 2 + qx over its 33 × 33 vertices, then the densest forest on land, then
+ * the mesh's geometric error (`error` in PageSummary).
  */
 export const SUMMARY_FLOATS = 12;
 /** Signed lake depth for vertices with no lake near (m), as `LAKE_DRY` in tileMesh.ts. */
@@ -77,6 +79,14 @@ export interface PageSummary {
   /** [min, max] of each quadrant, q = qy · 2 + qx. */
   quadrant: [number, number][];
   forestMax: number;
+  /**
+   * The mesh's geometric error from its data (m, displayed heights, before exaggeration;
+   * D-094, WP-2.13a): the largest vertical distance between the page's vertex grid, split
+   * into triangles as the mesh is, and the full-resolution samples the page was made from
+   * (four per vertex spacing), each shown as the mesh shows it (the sea flat at 0, a lake
+   * at its level). `meshDataError` computes the same on the CPU.
+   */
+  error: number;
 }
 
 export function readSummary(f: Float32Array, i = 0): PageSummary {
@@ -86,6 +96,7 @@ export function readSummary(f: Float32Array, i = 0): PageSummary {
     maxHeight: f[o + 1]!,
     quadrant: [0, 1, 2, 3].map((q) => [f[o + 2 + q * 2]!, f[o + 3 + q * 2]!] as [number, number]),
     forestMax: f[o + 10]!,
+    error: f[o + 11]!,
   };
 }
 
@@ -218,19 +229,55 @@ struct Job { face: i32, level: i32, x: i32, y: i32, slot: u32, page: u32, pad0: 
 @group(0) @binding(0) var<storage, read> pages: array<vec4u>;
 @group(0) @binding(1) var<storage, read> jobs: array<Job>;
 @group(0) @binding(2) var<storage, read_write> summaries: array<f32>;
+@group(0) @binding(3) var<storage, read> samples: array<vec4u>;
 
 const EDGE: u32 = ${PAGE_EDGE}u;
+const SEGS: u32 = ${PAGE_SEGMENTS}u;
 const HALF: u32 = ${PAGE_SEGMENTS / 2}u;
+const STEP: u32 = ${PAGE_STEP}u;
+const STRIDE: u32 = ${TILE_STRIDE}u;
+const BORDER: u32 = ${TILE_BORDER}u;
 const BIG: f32 = 3.0e38;
-// Per thread: min and max overall and per quadrant, and the forest maximum.
-var<workgroup> acc: array<array<f32, 11>, ${WORKGROUP_SIZE}>;
+// Per thread: min and max overall and per quadrant, the forest maximum and the error.
+var<workgroup> acc: array<array<f32, 12>, ${WORKGROUP_SIZE}>;
+
+fn vertexShown(page: u32, i: u32, j: u32) -> f32 {
+  let e = pages[page * EDGE * EDGE * 2u + (j * EDGE + i) * 2u];
+  return max(max(0.0, bitcast<f32>(e.x)), bitcast<f32>(e.y));
+}
+// A sample as the mesh shows it: the sea flat at 0, a lake at the sample's own level.
+fn sampleShown(slot: u32, sx: u32, sy: u32) -> f32 {
+  let s = samples[slot * STRIDE * STRIDE + (sy + BORDER) * STRIDE + sx + BORDER];
+  return max(max(0.0, bitcast<f32>(s.x)), bitcast<f32>(s.y));
+}
 
 @compute @workgroup_size(${WORKGROUP_SIZE})
 fn main(@builtin(local_invocation_index) lid: u32, @builtin(workgroup_id) wid: vec3u) {
   let job = jobs[wid.x];
-  var a: array<f32, 11>;
+  var a: array<f32, 12>;
   for (var q = 0u; q < 5u; q++) { a[q * 2u] = BIG; a[q * 2u + 1u] = -BIG; }
   a[10] = 0.0;
+  a[11] = 0.0;
+  // The error: each quad's samples against its two triangles, split along (i, j)–(i+1, j+1)
+  // as buildTileIndex splits them.
+  for (var q = lid; q < SEGS * SEGS; q += ${WORKGROUP_SIZE}u) {
+    let i = q % SEGS;
+    let j = q / SEGS;
+    let h00 = vertexShown(job.page, i, j);
+    let h10 = vertexShown(job.page, i + 1u, j);
+    let h11 = vertexShown(job.page, i + 1u, j + 1u);
+    let h01 = vertexShown(job.page, i, j + 1u);
+    for (var k = 0u; k < (STEP + 1u) * (STEP + 1u); k++) {
+      let di = k % (STEP + 1u);
+      let dj = k / (STEP + 1u);
+      let fx = f32(di) / f32(STEP);
+      let fy = f32(dj) / f32(STEP);
+      var mesh = h00 + fy * (h01 - h00) + fx * (h11 - h01);
+      if (fx >= fy) { mesh = h00 + fx * (h10 - h00) + fy * (h11 - h10); }
+      let d = abs(sampleShown(job.slot, i * STEP + di, j * STEP + dj) - mesh);
+      a[11] = max(a[11], d);
+    }
+  }
   for (var v = lid; v < EDGE * EDGE; v += ${WORKGROUP_SIZE}u) {
     let e = pages[job.page * EDGE * EDGE * 2u + v * 2u];
     let h = bitcast<f32>(e.x);
@@ -260,16 +307,56 @@ fn main(@builtin(local_invocation_index) lid: u32, @builtin(workgroup_id) wid: v
         m[k * 2u + 1u] = max(m[k * 2u + 1u], o[k * 2u + 1u]);
       }
       m[10] = max(m[10], o[10]);
+      m[11] = max(m[11], o[11]);
       acc[lid] = m;
     }
     workgroupBarrier();
   }
   if (lid == 0u) {
-    for (var k = 0u; k < 11u; k++) { summaries[wid.x * ${SUMMARY_FLOATS}u + k] = acc[0][k]; }
-    summaries[wid.x * ${SUMMARY_FLOATS}u + 11u] = 0.0;
+    for (var k = 0u; k < 12u; k++) { summaries[wid.x * ${SUMMARY_FLOATS}u + k] = acc[0][k]; }
   }
 }
 `;
+
+/**
+ * The CPU's twin of the summary's `error` for a tile's data (m): the largest vertical distance
+ * between the vertex grid (one vertex every PAGE_STEP samples, a lake at the highest level of
+ * the 2 × 2 samples from it, split into triangles along (i, j)–(i+1, j+1)) and the samples, each
+ * shown with the sea flat and a lake at its own level. In float64; the GPU's is float32.
+ */
+export function dataTileError(data: TileData): number {
+  const at = (x: number, y: number) => (y + TILE_BORDER) * TILE_STRIDE + x + TILE_BORDER;
+  const h = data.height;
+  const l = data.lake;
+  const vertex = (i: number, j: number) => {
+    const x = i * PAGE_STEP;
+    const y = j * PAGE_STEP;
+    const lake = Math.max(l[at(x, y)]!, l[at(x + 1, y)]!, l[at(x, y + 1)]!, l[at(x + 1, y + 1)]!);
+    return Math.max(0, h[at(x, y)]!, lake);
+  };
+  let error = 0;
+  for (let j = 0; j < PAGE_SEGMENTS; j++) {
+    for (let i = 0; i < PAGE_SEGMENTS; i++) {
+      const h00 = vertex(i, j);
+      const h10 = vertex(i + 1, j);
+      const h11 = vertex(i + 1, j + 1);
+      const h01 = vertex(i, j + 1);
+      for (let dj = 0; dj <= PAGE_STEP; dj++) {
+        for (let di = 0; di <= PAGE_STEP; di++) {
+          const fx = di / PAGE_STEP;
+          const fy = dj / PAGE_STEP;
+          const mesh =
+            fx >= fy
+              ? h00 + fx * (h10 - h00) + fy * (h11 - h10)
+              : h00 + fy * (h01 - h00) + fx * (h11 - h01);
+          const k = at(i * PAGE_STEP + di, j * PAGE_STEP + dj);
+          error = Math.max(error, Math.abs(Math.max(0, h[k]!, l[k]!) - mesh));
+        }
+      }
+    }
+  }
+  return error;
+}
 
 /** A tile to page: its key, its slot in the synthesizer's batch and its page. */
 export interface PageJob {
@@ -320,7 +407,11 @@ export class TilePagePool {
         [samples, jobBuf, this.buffer],
         [Math.ceil(PAGE_ENTRIES / WORKGROUP_SIZE), 1, jobs.length],
       );
-      this.gpu.dispatch(this.summaryKernel, [this.buffer, jobBuf, summaries], [jobs.length, 1, 1]);
+      this.gpu.dispatch(
+        this.summaryKernel,
+        [this.buffer, jobBuf, summaries, samples],
+        [jobs.length, 1, 1],
+      );
     }
     this.gpu.flush();
     jobBuf.destroy();

@@ -53,6 +53,8 @@ function hsvToRgb(h: number, s: number, v: number): Rgb {
  */
 export type ZoneShift = ((rgb: Rgb, d: Readonly<Vec3d>) => Rgb) & {
   readonly table?: { zones: Zones; n: number };
+  /** The shift of the zone in global cell `cell` (`zoneCellOfSample`), for the terrain's meshes. */
+  readonly cell: (rgb: Rgb, cell: number) => Rgb;
 };
 
 /** The global cell (of n per face edge) a zone shift reads under direction `d`. */
@@ -67,11 +69,29 @@ export function zoneCellOf(
   return (uv.face * n + j) * n + i;
 }
 
+/**
+ * The global cell (of n per face edge) a zone shift reads at face sample (gx, gy) of `samples`
+ * per face edge on cube face `face` (D-132): from the integers alone, so the CPU's meshes and the
+ * GPU's agree exactly, and the cell at or above a cell's edge (on a face's last edge, the cell
+ * below it). `samples` is a power of two (TILE_TEXELS · 2^level), so the division is exact.
+ */
+export function zoneCellOfSample(
+  face: number,
+  gx: number,
+  gy: number,
+  samples: number,
+  n: number,
+): number {
+  const i = Math.min(n - 1, Math.floor((gx * n) / samples));
+  const j = Math.min(n - 1, Math.floor((gy * n) / samples));
+  return (face * n + j) * n + i;
+}
+
 export function makeZoneShift(zones: Zones, n: number): ZoneShift {
   const uv = { face: 0, u: 0, v: 0 } as ReturnType<typeof directionToCubeFace>;
   const E = ZONE_TUNING.edgeCells;
-  const shift = (rgb: Rgb, d: Readonly<Vec3d>): Rgb => {
-    const c = zoneCellOf(d, n, uv);
+  const shift = (rgb: Rgb, d: Readonly<Vec3d>): Rgb => shiftCell(rgb, zoneCellOf(d, n, uv));
+  const shiftCell = (rgb: Rgb, c: number): Rgb => {
     const z = zones.zone[c]!;
     if (z === NO_ZONE) return rgb;
     const rec = zones.records[z];
@@ -89,5 +109,5 @@ export function makeZoneShift(zones: Zones, n: number): ZoneShift {
     );
     return out;
   };
-  return Object.assign(shift, { table: { zones, n } });
+  return Object.assign(shift, { table: { zones, n }, cell: shiftCell });
 }

@@ -22,7 +22,7 @@ import { NO_LAKE, TILE_SAMPLE_DIR_WGSL } from '../../../world/gpu/tileSynth';
 import { PAGE_EDGE, PAGE_SEGMENTS } from '../../../world/gpu/tilePages';
 import type { TilePagePool } from '../../../world/gpu/tilePages';
 import { Biome } from '../../../world/biomes';
-import { TILE_TEXELS } from '../../../core/tiles';
+import { MAX_TILE_LEVEL, TILE_TEXELS } from '../../../core/tiles';
 import type { TileKey } from '../../../core/tiles';
 import {
   LAKE_DRY,
@@ -59,8 +59,6 @@ struct Job { face: i32, level: i32, x: i32, y: i32, page: u32, parentPage: u32, 
 // Per zone: hue shift (degrees), saturation and value factors, and 1 where it has a record.
 @group(0) @binding(4) var<storage, read> recipes: array<vec4f>;
 @group(0) @binding(5) var<storage, read_write> out: array<f32>;
-// Per grid vertex: the global cell its zone shift reads, from the CPU (buildTileGeometry).
-@group(0) @binding(6) var<storage, read> vertexCells: array<u32>;
 
 const R: f32 = ${f(radius)};
 const RELIEF: f32 = ${f(reliefScale)};
@@ -132,12 +130,22 @@ fn hsvToRgb(h: f32, s: f32, v: f32) -> vec3f {
   else if (k == 4) { rgb = vec3f(x, 0.0, c); }
   return rgb + vec3f(m);
 }
-// The zone's palette shift at vertex (vi, vj) (makeZoneShift). Its global cell comes from the
-// CPU: a vertex often lies exactly on a cell's edge, where the CPU's float64 projection picks
-// either side by its rounding, and float32 could not follow it.
+// The global cell of vertex (vi, vj) from its integer face coordinates (zoneCellOfSample, D-132):
+// the cell at or above a cell's edge, exactly as the CPU takes it. Face samples per edge times
+// cells per edge stays under 2^32 (TILE_TEXELS · 2^MAX_TILE_LEVEL · ZONE_N, checked on the CPU).
+fn zoneCellOf(vi: i32, vj: i32) -> u32 {
+  let samples = u32(TEXELS) << u32(job.level);
+  let n = u32(ZONE_N);
+  let gx = u32(job.x * TEXELS + vi * STEP);
+  let gy = u32(job.y * TEXELS + vj * STEP);
+  let ci = min(n - 1u, gx * n / samples);
+  let cj = min(n - 1u, gy * n / samples);
+  return (u32(job.face) * n + cj) * n + ci;
+}
+// The zone's palette shift at vertex (vi, vj) (makeZoneShift).
 fn zoneShift(rgb: vec3f, vi: i32, vj: i32) -> vec3f {
   if (!ZONED) { return rgb; }
-  let cell = zoneCells[vertexCells[vj * EDGE + vi]];
+  let cell = zoneCells[zoneCellOf(vi, vj)];
   let z = cell & 0xffffu;
   if (z == NO_ZONE || z >= arrayLength(&recipes)) { return rgb; }
   let r = recipes[z];
@@ -224,9 +232,6 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
 export class TileMeshKernel {
   private readonly pipeline: GPUComputePipeline;
   private readonly job: GPUBuffer;
-  private readonly cells: GPUBuffer;
-  /** Global cells per face edge of the zones, or null without them: `buildTileGeometry` takes it. */
-  readonly zoneN: number | null;
   private readonly palette: GPUBuffer;
   private readonly zoneCells: GPUBuffer;
   private readonly recipes: GPUBuffer;
@@ -237,10 +242,10 @@ export class TileMeshKernel {
     opts: { radius: number; reliefScale: number; zones?: ZoneTable | null },
   ) {
     const z = opts.zones ?? null;
-    this.zoneN = z?.n ?? null;
+    if (z && TILE_TEXELS * 2 ** MAX_TILE_LEVEL * z.n >= 2 ** 32)
+      throw new RangeError(`Zone cells of ${z.n} per face edge overflow the kernel's integers`);
     this.pipeline = gpu.kernel(kernelWgsl(opts.radius, opts.reliefScale, z?.n ?? 1, z !== null));
     this.job = gpu.storage(32, 'tiles.meshJob');
-    this.cells = gpu.storage(PAGE_EDGE * PAGE_EDGE * 4, 'tiles.meshCells');
     this.palette = gpu.storageFrom(landColorTable(), 'tiles.palette');
     if (z) {
       const cells = new Uint32Array(z.zones.zone.length);
@@ -278,27 +283,22 @@ export class TileMeshKernel {
    * Writes tile `t`'s mesh data into `out` from its page and its parent's (its own for
    * level 0), and submits it, so it is done before the next frame draws.
    */
-  build(
-    t: TileKey,
-    page: number,
-    parentPage: number,
-    out: GPUBuffer,
-    zoneCells: Uint32Array | null = null,
-  ): void {
-    if (this.zoneN !== null && !zoneCells) throw new Error("The zones need the vertices' cells");
+  build(t: TileKey, page: number, parentPage: number, out: GPUBuffer, outBase = 0): void {
     // Earlier recorded work first: the job's write goes onto the queue at once.
     this.gpu.flush();
-    this.gpu.write(this.job, new Int32Array([t.face, t.level, t.x, t.y, page, parentPage, 0, 0]));
-    if (zoneCells) this.gpu.write(this.cells, zoneCells);
+    this.gpu.write(
+      this.job,
+      new Int32Array([t.face, t.level, t.x, t.y, page, parentPage, outBase, 0]),
+    );
     this.gpu.dispatch(
       this.pipeline,
-      [this.pool.buffer, this.job, this.palette, this.zoneCells, this.recipes, out, this.cells],
+      [this.pool.buffer, this.job, this.palette, this.zoneCells, this.recipes, out],
       [Math.ceil(TILE_VERTEX_COUNT / WORKGROUP_SIZE), 1, 1],
     );
     this.gpu.flush();
   }
 
   dispose(): void {
-    for (const b of [this.job, this.cells, this.palette, this.zoneCells, this.recipes]) b.destroy();
+    for (const b of [this.job, this.palette, this.zoneCells, this.recipes]) b.destroy();
   }
 }

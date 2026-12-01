@@ -87,7 +87,7 @@ import type { TileKey } from '../../../core/tiles';
 import { Vec3d } from '../../../core/vec3d';
 import { MAX_BAKED_LEVEL } from '../../../world/gpu/tileSynth';
 import type { TileData, TileRequest, TileSynthesizer } from '../../../world/gpu/tileSynth';
-import { PAGE_BYTES, TilePagePool } from '../../../world/gpu/tilePages';
+import { dataTileError, PAGE_BYTES, TilePagePool } from '../../../world/gpu/tilePages';
 import type { PageSummary } from '../../../world/gpu/tilePages';
 import type { AdoptBuffer } from '../../common/adoptBuffer';
 import { TileMeshKernel } from '../../common/terrain/meshKernel';
@@ -385,6 +385,8 @@ export class TerrainRenderer {
   private readonly pageQueue = new TileRequestQueue();
   /** Whether a tile's mesh comes from pages, by tile (edits are looked up once). */
   private readonly pagedCache = new Map<string, boolean>();
+  /** Tiles' geometric errors from their data (page summaries, or the CPU's for its meshes). */
+  private readonly errors = new Map<string, number>();
   /** The synthesis batch in flight. */
   private readonly inFlight = new Set<string>();
   private busy = false;
@@ -497,8 +499,10 @@ export class TerrainRenderer {
           } else {
             this.stats.pagedOnly++;
           }
-          if (page !== null && r.summary)
+          if (page !== null && r.summary) {
             this.pages.set(r.key, { page, summary: r.summary }, PAGE_BYTES);
+            this.noteError(r.key, r.summary.error);
+          }
           this.generated++;
         });
       }, release)
@@ -506,6 +510,17 @@ export class TerrainRenderer {
         for (const r of requests) this.inFlight.delete(tileKeyString(r.key));
         this.busy = false;
       });
+  }
+
+  /** Records a tile's geometric error from its data (WP-2.13a), kept after its page or mesh goes. */
+  private noteError(t: TileKey, error: number): void {
+    if (this.errors.size > 50_000) this.errors.clear();
+    this.errors.set(tileKeyString(t), error);
+  }
+
+  /** A tile's geometric error from its data (m), if known: the selection's `NodeError`. */
+  private nodeError(t: TileKey): number | null {
+    return this.errors.get(tileKeyString(t)) ?? null;
   }
 
   /** Whether tile t's mesh is built on the GPU from pages: levels ≤ 6 without edits, in the biome view. */
@@ -1178,6 +1193,7 @@ export class TerrainRenderer {
     this.meshes.clear();
     this.pages.clear();
     this.pagedCache.clear();
+    this.errors.clear();
     this.kernel?.dispose();
     this.pool?.dispose();
     this.kernel = null;
@@ -1263,9 +1279,9 @@ export class TerrainRenderer {
         minH = Math.min(minH, lo);
         maxH = Math.max(maxH, hi);
       }
-      const geometry = buildTileGeometry(t, w.radius, minH, maxH, this.kernel.zoneN);
+      const geometry = buildTileGeometry(t, w.radius, minH, maxH);
       const out = this.kernel.createOutput();
-      this.kernel.build(t, src.own.page, src.parent.page, out, geometry.zoneCells ?? null);
+      this.kernel.build(t, src.own.page, src.parent.page, out);
       // A one-vertex stand-in array: three binds the kernel's buffer, never uploads this.
       const data = new InterleavedBuffer(new Float32Array(VERTEX_FLOATS), VERTEX_FLOATS);
       this.adoptBuffer(data, out);
@@ -1296,6 +1312,10 @@ export class TerrainRenderer {
     });
     let forestMax = 0;
     for (let v = 0; v < m.forest.length; v++) forestMax = Math.max(forestMax, m.forest[v]!);
+    // The error from the data, where the mesh reads its own tile's (levels with render detail
+    // take their parent's half).
+    if (t.level <= MAX_BAKED_LEVEL && !this.errors.has(tileKeyString(t)))
+      this.noteError(t, dataTileError(src.data));
     const data = new InterleavedBuffer(packTileVertices(m), VERTEX_FLOATS);
     this.stats.cpuMeshes++;
     return this.addMesh(
@@ -1391,7 +1411,8 @@ export class TerrainRenderer {
       const u = mesh.userData as { minHeight: number; maxHeight: number };
       return [Math.max(0, u.minHeight) * x, Math.max(0, u.maxHeight) * x];
     };
-    let sel = selectTiles(v, ready, this.lod, heightRange);
+    const nodeError = (t: TileKey) => this.nodeError(t);
+    let sel = selectTiles(v, ready, this.lod, heightRange, nodeError);
     // Build wanted meshes whose data is cached, best first, within the frame's build budget.
     const lease = layerLease(this.builds, this.ownBuilds, this.buildBudgetMs, 'terrain');
     const wanted = [...sel.wanted].sort((a, b) => b.priority - a.priority);
@@ -1406,7 +1427,7 @@ export class TerrainRenderer {
       }
     }
     lease.close();
-    if (built > 0) sel = selectTiles(v, ready, this.lod, heightRange);
+    if (built > 0) sel = selectTiles(v, ready, this.lod, heightRange, nodeError);
     let waiting = 0;
     for (const w of sel.wanted) {
       if (this.canBuild(w.tile)) continue;
@@ -1554,7 +1575,13 @@ export class TerrainRenderer {
       // Tiles without meshes there are bounded by their data's heights, else the
       // planet's tallest peak would refine everything near the camera.
       const range = (t: TileKey) => heightRange(t) ?? this.dataHeightRange(t);
-      const sel = selectTiles(ahead, (t) => this.hasData(t), this.lod, range);
+      const sel = selectTiles(
+        ahead,
+        (t) => this.hasData(t),
+        this.lod,
+        range,
+        (t) => this.nodeError(t),
+      );
       this.aheadWanted = sel.wanted;
     }
     for (const w of this.aheadWanted) this.requestData(w.tile, lookAheadPriority(w.priority));

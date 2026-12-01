@@ -22,7 +22,12 @@ import { finishWorld } from '../../src/world/finishWorld';
 import { buildGlobalWorld } from '../../src/world/globalPipeline';
 import { NO_LAKE, TileSynthesizer } from '../../src/world/gpu/tileSynth';
 import type { TileData } from '../../src/world/gpu/tileSynth';
-import { PAGE_EDGE, PAGE_SEGMENTS, TilePagePool } from '../../src/world/gpu/tilePages';
+import {
+  dataTileError,
+  PAGE_EDGE,
+  PAGE_SEGMENTS,
+  TilePagePool,
+} from '../../src/world/gpu/tilePages';
 import type { PageData } from '../../src/world/gpu/tilePages';
 import { DEFAULT_PLANET_PARAMS } from '../../src/world/params';
 import { generateWorld } from '../../src/world/pipeline';
@@ -197,6 +202,21 @@ describe.skipIf(!gpu)('tile pages (GPU)', async () => {
     });
   });
 
+  it("gives each page the mesh's error against its samples, as the CPU computes it", async () => {
+    const main = new Vec3d(...world.info.mainContinent);
+    const keys = [tileForDirection(main, 2), tileForDirection(main, 5), coastTile(6)];
+    const all = await paged(keys);
+    all.forEach(({ data, summary }, n) => {
+      const cpu = dataTileError(data);
+      const where = tileKeyString(keys[n]!);
+      expect(summary.error, where).toBeGreaterThanOrEqual(0);
+      // float32 interpolation on the GPU, float64 on the CPU.
+      expect(Math.abs(summary.error - cpu), where).toBeLessThan(1e-4 * cpu + 1e-3);
+    });
+    // Coarser tiles stray farther from their samples.
+    expect(all[0]!.summary.error).toBeGreaterThan(all[1]!.summary.error);
+  });
+
   it('writes the same mesh data on the GPU as buildTileMesh on the CPU', async () => {
     const zones = g!.finish.zones!;
     expect(zones).toBeDefined();
@@ -243,8 +263,7 @@ describe.skipIf(!gpu)('tile pages (GPU)', async () => {
       const m = buildTileMesh(key, { data: all[n]!.data, parentData }, { ...opts, zoneShift });
       const cpu = packTileVertices(m);
       const out = kernel.createOutput();
-      const cells = buildTileGeometry(key, params.radius, 0, 0, g!.n).zoneCells!;
-      kernel.build(key, n, key.level > 0 ? keys.length + n : n, out, cells);
+      kernel.build(key, n, key.level > 0 ? keys.length + n : n, out);
       const gpuData = new Float32Array(await g!.grid.gpu.read(out));
       out.destroy();
       for (let v = 0; v < TILE_VERTEX_COUNT; v++) {

@@ -1274,6 +1274,8 @@ it('renders preview views', async () => {
   scene.builds.budgetMs = 10_000;
   // PAGES=0 builds every terrain mesh on the CPU from read-back tiles, as before WP-2.12c.
   scene.terrain.usePages = process.env.PAGES !== '0';
+  // NODE_ERROR=k: the share of a node's error from its data the selection counts (D-144).
+  if (process.env.NODE_ERROR) scene.terrain.lod.dataErrorScale = Number(process.env.NODE_ERROR);
   scene.terrain.budgetMiB = 600; // the app's default (GUI → Tile memory)
   const riverIndex = new RiverIndex(global.finish.rivers, {
     height: global.height,

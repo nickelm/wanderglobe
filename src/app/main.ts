@@ -327,6 +327,9 @@ async function main(): Promise<void> {
   globe.builds.budgetMs = viewParams.buildBudget;
   // ?pages=0 builds every terrain mesh on the CPU from read-back tiles, as before WP-2.12c.
   globe.terrain.usePages = query.get('pages') !== '0';
+  // ?nodeError=k: how much of a node's error from its data counts (WP-2.13a, D-144; 0 is the
+  // fixed error alone).
+  if (query.has('nodeError')) globe.terrain.lod.dataErrorScale = Number(query.get('nodeError'));
   // WP-2.11b's terrain changes, each switchable: the pre-pass (?prepass=0, ?prepassPush= scales
   // its push) and single-sided terrain (?singleSided=0) are on, and ?lists=old builds the road
   // and river lists of before.

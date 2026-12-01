@@ -26,9 +26,8 @@
  *   edited surface.
  */
 import type { ZoneShift } from '../zoneLook';
-import { zoneCellOf } from '../zoneLook';
+import { zoneCellOfSample } from '../zoneLook';
 import { cubeFaceUvToDirection } from '../../../core/coords';
-import type { CubeFaceUv } from '../../../core/coords';
 import type { Noise3 } from '../../../core/noise';
 import { parentTile, tileKey, TILE_BORDER, TILE_STRIDE, TILE_TEXELS } from '../../../core/tiles';
 import type { TileKey } from '../../../core/tiles';
@@ -516,7 +515,6 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
   const tmp = new Vec3d();
   const dirOf = (v: number, out: Vec3d) =>
     out.set(dirs[v * 3]!, dirs[v * 3 + 1]!, dirs[v * 3 + 2]!);
-  const zoneDir = new Vec3d();
   for (let j = 0; j < V; j++) {
     for (let i = 0; i < V; i++) {
       const v = j * V + i;
@@ -573,8 +571,18 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
       const fy = doy + sy * dscale;
       const mat = materialAt(sources.data, fx, fy);
       let rgb = colorFor(opts.mode, hOwn[v]!, mat, t.level, edge, opts.reliefScale);
+      // The zone's cell from the vertex's integer face coordinates (D-132), as the GPU takes it.
       if (opts.zoneShift && opts.mode === 'biome' && hOwn[v]! > 0)
-        rgb = opts.zoneShift(rgb, dirOf(v, zoneDir));
+        rgb = opts.zoneShift.cell(
+          rgb,
+          zoneCellOfSample(
+            t.face,
+            t.x * TILE_TEXELS + sx,
+            t.y * TILE_TEXELS + sy,
+            TILE_TEXELS * (1 << t.level),
+            opts.zoneShift.table?.n ?? 1,
+          ),
+        );
       color[v * 3] = srgbToLinear(rgb[0]);
       color[v * 3 + 1] = srgbToLinear(rgb[1]);
       color[v * 3 + 2] = srgbToLinear(rgb[2]);
@@ -724,12 +732,6 @@ export interface TileGeometry {
   base: Float32Array;
   up: Float32Array;
   parentBase: Float32Array;
-  /**
-   * The global cell each grid vertex's zone shift reads (`zoneCellOf`), when asked for: a
-   * vertex often lies on a cell's edge, where only this float64 projection picks the side
-   * `buildTileMesh` picks.
-   */
-  zoneCells?: Uint32Array;
 }
 
 /**
@@ -742,7 +744,6 @@ export function buildTileGeometry(
   radius: number,
   minH: number,
   maxH: number,
-  zoneN: number | null = null,
 ): TileGeometry {
   const R = radius;
   const fu = (s: number) => (t.x * TILE_TEXELS + s) / (TILE_TEXELS * (1 << t.level));
@@ -800,14 +801,7 @@ export function buildTileGeometry(
       up.copyWithin(dst * 3, src * 3, src * 3 + 3);
     }
   }
-  let zoneCells: Uint32Array | undefined;
-  if (zoneN !== null) {
-    zoneCells = new Uint32Array(GRID_VERTICES);
-    const uv = { face: 0, u: 0, v: 0 } as CubeFaceUv;
-    for (let v = 0; v < GRID_VERTICES; v++)
-      zoneCells[v] = zoneCellOf(d.set(dirs[v * 3]!, dirs[v * 3 + 1]!, dirs[v * 3 + 2]!), zoneN, uv);
-  }
-  return { origin, base, up, parentBase, zoneCells };
+  return { origin, base, up, parentBase };
 }
 
 /**

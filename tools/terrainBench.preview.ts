@@ -271,6 +271,8 @@ it(
       // the ground (P-017), into the coplanarity check's view.
       if (env.CANOPY_RANGE) s.terrain.canopy.range.value = Number(env.CANOPY_RANGE);
       if (env.CANOPY_FADE) s.terrain.canopy.fade.value = Number(env.CANOPY_FADE);
+      // NODE_ERROR=k: the share of a node's error from its data the selection counts (D-144).
+      if (env.NODE_ERROR) s.terrain.lod.dataErrorScale = Number(env.NODE_ERROR);
       const off = switchOff(s, env.OFF);
       const trials = switchOn(s, env.TRY);
       // MICRO=x: the micro-facets' strength (0, off, by default; TRY=micro is 1).

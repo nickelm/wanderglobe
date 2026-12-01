@@ -6,7 +6,10 @@ import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { NO_ZONE, RECIPE_LIMITS, segmentZones, zoneSettlements } from '../src/world/zones';
 import { CubeGrid } from '../src/core/cubeGrid';
 import { VILLAGE_MIN_POPULATION } from '../src/world/graph/graph';
-import { makeZoneShift } from '../src/render/common/zoneLook';
+import { makeZoneShift, zoneCellOf, zoneCellOfSample } from '../src/render/common/zoneLook';
+import { cubeFaceUvToDirection } from '../src/core/coords';
+import type { CubeFace } from '../src/core/coords';
+import { TILE_TEXELS } from '../src/core/tiles';
 
 // The coarse pass at 512² (3 km cells) stands in for the eroded grid: the zones' code
 // is the same on any grid.
@@ -96,6 +99,33 @@ describe('zones', () => {
     );
     expect(again.zone).toEqual(zones.zone);
     expect(again.records.map((z) => z.name)).toEqual(zones.records.map((z) => z.name));
+  });
+
+  it("takes a sample's zone cell from its integer face coordinates (D-132)", () => {
+    const uv = { face: 0, u: 0, v: 0 } as Parameters<typeof zoneCellOf>[2];
+    const d = new Vec3d();
+    for (const level of [0, 3, 6, 9]) {
+      const samples = TILE_TEXELS * 2 ** level;
+      for (let k = 0; k < 400; k++) {
+        const face = k % 6;
+        const gx = Math.floor((((k * 7919) % 1000) / 1000) * samples);
+        const gy = Math.floor((((k * 104729) % 1000) / 1000) * samples);
+        const cell = zoneCellOfSample(face, gx, gy, samples, N);
+        // Off a cell's edge the projection agrees.
+        const fx = (gx * N) / samples;
+        const fy = (gy * N) / samples;
+        if (fx % 1 > 1e-6 && fx % 1 < 1 - 1e-6 && fy % 1 > 1e-6 && fy % 1 < 1 - 1e-6) {
+          cubeFaceUvToDirection(face as CubeFace, gx / samples, gy / samples, d);
+          expect(cell).toBe(zoneCellOf(d, N, uv));
+        }
+      }
+    }
+    // On an edge, the cell at or above it; on the face's last edge, the cell below.
+    const samples = TILE_TEXELS * 8;
+    const edge = samples / N;
+    expect(zoneCellOfSample(2, 3 * edge, 5 * edge, samples, N)).toBe((2 * N + 5) * N + 3);
+    expect(zoneCellOfSample(2, 3 * edge - 1, 5 * edge - 1, samples, N)).toBe((2 * N + 4) * N + 2);
+    expect(zoneCellOfSample(1, samples, samples, samples, N)).toBe((1 * N + N - 1) * N + N - 1);
   });
 
   it('shifts colors within a zone and barely at its boundary', () => {
