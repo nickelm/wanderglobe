@@ -221,13 +221,17 @@ export class RiverTables {
     const a0 = new Vec3d();
     const a1 = new Vec3d();
     // The tiles a segment's reach overlaps: points along it no further apart than half a
-    // tile (chords at levels 4 and 5 can be longer than the tile), each with its reach in
-    // eight directions.
+    // tile (chords at levels 4 and 5 can be longer than the tile) nor than half the reach,
+    // each with its reach in eight directions. Spaced by the tile alone, a long segment that
+    // crossed a tile's corner between two points, farther than its reach from both, missed
+    // that tile's list, and the tile's mesh drew no road there (WP-2.30: a 1.1 km dirt
+    // road on seed 1983 vanished from the walker's level-9 mesh).
     const keysAround = (level: number, reach: number, s: number, out: Set<string>) => {
       a0.set(src[s * 8]!, src[s * 8 + 1]!, src[s * 8 + 2]!);
       a1.set(src[s * 8 + 3]!, src[s * 8 + 4]!, src[s * 8 + 5]!);
       const tile = ((Math.PI / 2) * radius) / 2 ** level;
-      const steps = Math.max(1, Math.ceil((a0.distanceTo(a1) * radius) / (tile / 2)));
+      const spacing = Math.min(tile / 2, reach / 2);
+      const steps = Math.max(1, Math.ceil((a0.distanceTo(a1) * radius) / spacing));
       for (let i = 0; i <= steps; i++) {
         p.copy(a0)
           .scale(1 - i / steps)

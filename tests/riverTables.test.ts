@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { latLonToDirection } from '../src/core/coords';
+import { cubeFaceUvToDirection, latLonToDirection } from '../src/core/coords';
 import { childTiles, neighborTile, tileForDirection } from '../src/core/tiles';
 import { DEG, PLANET_RADIUS } from '../src/core/units';
+import { Vec3d } from '../src/core/vec3d';
 import { COARSE_MIN_WIDTH, FINE_LEVEL, RiverTables } from '../src/render/common/water/riverTables';
 import { RiverIndex } from '../src/world/riverIndex';
 import { straightRiver } from './helpers/rivers';
@@ -34,6 +35,48 @@ describe('river tables', () => {
     expect(n8.some((n) => n > 0 && n < n6)).toBe(true);
     const deep = childTiles(t8[n8.findIndex((n) => n > 0)]!)[0]!;
     expect(tables.rangeFor(deep)).toEqual(tables.rangeFor(t8[n8.findIndex((n) => n > 0)]!));
+  });
+
+  it('lists a long segment on every fine tile it crosses, corners included (WP-2.30)', () => {
+    // Long straight road segments, 5 m wide: every level-8 tile that a point of a segment lies in
+    // lists it. Sampled by the tile alone, a segment that crossed a tile's corner between two
+    // samples was missing from that tile's list.
+    const R = PLANET_RADIUS;
+    const data: number[] = [];
+    const ends: [Vec3d, Vec3d][] = [];
+    // Across the corners of level-8 tiles of face 0: from (δ, δ) inside a corner (in level-8
+    // tile units), 0.12 to 0.17 of a tile (0.4 to 0.5 km) to either side across the diagonal, so
+    // only a short clip lies in the corner's tile.
+    const n8 = 2 ** 8;
+    for (let k = 0; k < 40; k++) {
+      const i = 100 + k;
+      const j = 120 + (k % 7);
+      const delta = 0.01 + 0.002 * (k % 9);
+      const half = 0.12 + 0.0012 * k;
+      const at = (t: number) =>
+        cubeFaceUvToDirection(0, (i + delta + t) / n8, (j + delta - t) / n8, new Vec3d());
+      const a = at(-half);
+      const b = at(half);
+      data.push(a.x, a.y, a.z, b.x, b.y, b.z, 5, 5);
+      ends.push([a, b]);
+    }
+    const tables = new RiverTables(
+      { segments: { count: ends.length, data: Float64Array.from(data) } },
+      R,
+    );
+    const p = new Vec3d();
+    let missed = 0;
+    ends.forEach(([a, b], s) => {
+      for (let i = 0; i <= 400; i++) {
+        p.copy(a)
+          .scale(1 - i / 400)
+          .addScaled(b, i / 400)
+          .normalize();
+        const r = tables.rangeFor(tileForDirection(p, 8));
+        if (!Array.from(tables.lists.subarray(r.start, r.start + r.count)).includes(s)) missed++;
+      }
+    });
+    expect(missed).toBe(0);
   });
 
   it('lists a chord longer than a coarse tile on every tile it crosses', () => {
