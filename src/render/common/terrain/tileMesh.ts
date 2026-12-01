@@ -27,6 +27,7 @@
  */
 import type { ZoneShift } from '../zoneLook';
 import { zoneCellOfSample } from '../zoneLook';
+import { seamDirection } from './cutGrid';
 import { cubeFaceUvToDirection } from '../../../core/coords';
 import type { Noise3 } from '../../../core/noise';
 import { parentTile, tileKey, TILE_BORDER, TILE_STRIDE, TILE_TEXELS } from '../../../core/tiles';
@@ -289,15 +290,25 @@ export function surfaceSampler(
   const lambdas = renderDetailOctaves(level, opts.radius);
   const R = opts.radius;
   const grade = opts.edits?.forTile(t) ?? null;
+  // Samples per face edge at t's level: a sample at 0 or n lies on the cube face's edge.
+  const n = TILE_TEXELS * (1 << t.level);
   const surface = (sx: number, sy: number, dir: Readonly<Vec3d>): number => {
     const h = bilinear(src, ox + sx * scale, oy + sy * scale);
     if (lambdas.length === 0 || h <= 0) return h;
     // Amplitude follows the local relief of the baked surface.
     const fx = ox + sx * scale;
     const fy = oy + sy * scale;
-    const relief =
-      Math.abs(bilinear(src, fx + 1, fy) - bilinear(src, fx - 1, fy)) +
-      Math.abs(bilinear(src, fx, fy + 1) - bilinear(src, fx, fy - 1));
+    const across = Math.abs(bilinear(src, fx + 1, fy) - bilinear(src, fx - 1, fy));
+    const along = Math.abs(bilinear(src, fx, fy + 1) - bilinear(src, fx, fy - 1));
+    // On a cube face's edge the samples across it are each face's own border, which the face
+    // beyond does not share: the relief there comes from the samples along the edge alone,
+    // which both faces have, so the two sides of a seam lift a shared vertex alike (the shared
+    // grid has no skirts to hide a step; WP-2.13d).
+    const gx = t.x * TILE_TEXELS + sx;
+    const gy = t.y * TILE_TEXELS + sy;
+    const onU = gx === 0 || gx === n;
+    const onV = gy === 0 || gy === n;
+    const relief = onU && onV ? 0 : onU ? 2 * along : onV ? 2 * across : across + along;
     let detail = 0;
     for (const lambda of lambdas) {
       const f = R / lambda;
@@ -446,10 +457,16 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
   const lOwn = new Float64Array(GRID_VERTICES);
   const hPar = new Float64Array(GRID_VERTICES);
   const d = new Vec3d();
+  // A vertex on a cube face's edge takes its direction from the lowest-numbered face it lies on,
+  // so the two faces of a seam evaluate the render detail at the same vector (WP-2.13d).
+  const n = TILE_SEGMENTS * (1 << t.level);
   for (let j = 0; j < V; j++) {
     for (let i = 0; i < V; i++) {
       const v = j * V + i;
-      dirAt(i * STEP, j * STEP, d);
+      const gx = t.x * TILE_SEGMENTS + i;
+      const gy = t.y * TILE_SEGMENTS + j;
+      if (gx === 0 || gy === 0 || gx === n || gy === n) seamDirection(t.face, gx, gy, n, d);
+      else dirAt(i * STEP, j * STEP, d);
       dirs[v * 3] = d.x;
       dirs[v * 3 + 1] = d.y;
       dirs[v * 3 + 2] = d.z;

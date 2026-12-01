@@ -24,7 +24,9 @@
  * the files then end in -off-<layers>), TRY (trials switched on, e.g. prepass: BENCH_TRIALS
  * there; -try-<trials>; TRY=micro turns the micro-facets on), SETTLE (seconds at a path's
  * first pose at most, 120), TIMEOUT
- * (minutes for the whole run, 60; on lavapipe hours), TAG (added to the file names), OUT
+ * (minutes for the whole run, 60; on lavapipe hours), QUERY (more of the app's URL switches,
+ * e.g. cdlod=0 or prepass=1&holes=0; with TAG to tell the files apart), TAG (added to the file
+ * names), OUT
  * (tools/out), ARGS (more Chromium switches, e.g. --force_high_performance_gpu; launch.mjs).
  *
  * Every result names its adapter (D-120): `machine.adapterFacts` with the class (discrete,
@@ -73,6 +75,7 @@ try {
   if (env.TIMESTAMPS === '0') query.set('timestamps', '0');
   if (env.OFF) query.set('benchOff', env.OFF);
   if (env.TRY) query.set('benchTry', env.TRY);
+  for (const [k, v] of new URLSearchParams(env.QUERY ?? '')) query.set(k, v);
   await page.goto(`${APP}?${query.toString()}`);
   await page.waitForFunction(() => Boolean(window.wanderglobeBench), null, { timeout: 300_000 });
   // An app built before the layer switch ignores ?benchOff= and would measure the whole scene.

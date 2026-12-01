@@ -306,3 +306,36 @@ describe('canopy edge density', () => {
     expect(edge).toBeGreaterThan(0);
   });
 });
+
+describe('render detail across a face seam', () => {
+  it('lifts the vertices two faces share alike (the shared grid has no skirts)', () => {
+    // Face 5's left edge (u = 0) meets face 0's right edge (u = 1), at level 9 with detail.
+    const a = tileKey(5, 9, 0, 300);
+    const b = neighborTile(a, -1, 0);
+    expect(b.face).toBe(0);
+    const ma = build(a);
+    const mb = build(b);
+    const dir = new Vec3d();
+    let shared = 0;
+    for (let j = 0; j <= TILE_SEGMENTS; j++) {
+      const va = j * V;
+      tileSampleDirection(a, 0, j * (TILE_TEXELS / TILE_SEGMENTS), dir);
+      // b's vertex on the same point of the seam.
+      let best = Infinity;
+      let vb = -1;
+      for (let k = 0; k <= TILE_SEGMENTS; k++) {
+        for (const v of [k * V, k * V + TILE_SEGMENTS, k, TILE_SEGMENTS * V + k]) {
+          const d = world(mb, v).clone().normalize().distanceTo(dir);
+          if (d < best) {
+            best = d;
+            vb = v;
+          }
+        }
+      }
+      expect(best).toBeLessThan(1e-9);
+      expect(ma.height[va], `vertex ${j}`).toBe(mb.height[vb]);
+      shared++;
+    }
+    expect(shared).toBe(TILE_SEGMENTS + 1);
+  });
+});

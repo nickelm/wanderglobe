@@ -28,8 +28,9 @@
  *   a leaf flat on its parent's surface where it meets a coarser one. Target: zero.
  * - **Pops of the selection.** The pop check's picture with the morph's own step taken out:
  *   this frame's leaves drawn with the previous frame's morphs (a leaf split this frame at 0,
- *   one merged at 1), against the previous frame's leaves as they were drawn. What differs is
- *   what splits and merges changed, which by the cut's rules is nothing. Target: zero.
+ *   one merged at 1), against the previous frame's leaves as they were drawn, on the pixels
+ *   where both draw ground (ground that came into view is no pop). What differs is what splits
+ *   and merges changed, which by the cut's rules is nothing. Target: zero.
  */
 import {
   Color,
@@ -43,7 +44,9 @@ import {
 } from 'three/webgpu';
 import type { Mesh, Object3D, PerspectiveCamera, Scene, WebGPURenderer } from 'three/webgpu';
 import { texture, vec4 } from 'three/tsl';
+import { Vec3d as Vec3dClass } from '../../src/core/vec3d';
 import type { Vec3d } from '../../src/core/vec3d';
+import { tileAngularDistance, tileQuad } from '../../src/render/common/terrain/quadtree';
 import { placeCameraRelative } from '../../src/render/common/cameraRelative';
 import { tileSampleDirection, TILE_TEXELS } from '../../src/core/tiles';
 import type { TerrainRenderer } from '../../src/render/world/terrain/terrainRenderer';
@@ -97,6 +100,8 @@ export class ImageChecks {
   private readonly copyMaterial = new MeshBasicNodeMaterial();
   /** The previous frame's selection rendered for this frame's camera (`before`). */
   private previous: Uint8Array | null = null;
+  /** Its depth, so the selection's pops count only ground both pictures draw. */
+  private previousDepth: Float32Array | null = null;
   /** The last frame's images, for saving a frame that fails a check. */
   last: { tiles: Layered; shells: Layered | null } | null = null;
 
@@ -194,7 +199,9 @@ export class ImageChecks {
     if (cut) {
       // The instances still hold last frame's leaves; only the anchors move to this eye.
       s.terrain.placeFrames(eye);
-      this.previous = (await this.draw(s.scene, s.camera, [cut])).rgb;
+      const was = await this.draw(s.scene, s.camera, [cut]);
+      this.previous = was.rgb;
+      this.previousDepth = was.depth;
       return;
     }
     for (const m of t.visible) placeCameraRelative(m, m.userData.origin as Vec3d, eye);
@@ -278,7 +285,36 @@ export class ImageChecks {
         const hit = -b - Math.sqrt(disc);
         if (hit <= cam.near || hit >= cam.far) continue;
         mustHit++;
-        if (tiles.depth[j * this.width + i]! <= 0) cracks++;
+        if (tiles.depth[j * this.width + i]! <= 0) {
+          cracks++;
+          // CRACK_DEBUG=1: the drawn leaves within 50 m of the first holes' ground (WP-2.13d).
+          if (process.env.CRACK_DEBUG === '1' && cracks <= 3 && s.terrain.drawsCut) {
+            // Where the ground beside the hole is: the depth of the pixel above (reversed, so
+            // near / depth is the distance along the view axis), along this ray.
+            const above =
+              tiles.depth[(j - 1) * this.width + i]! > 0
+                ? tiles.depth[(j - 1) * this.width + i]!
+                : 0;
+            const axial = above > 0 ? cam.near / above : hit;
+            const along =
+              above > 0 ? axial / Math.max(1e-6, -(m[8]! * dx + m[9]! * dy + m[10]! * dz)) : hit;
+            const p = eye
+              .clone()
+              .addScaled(new Vec3dClass(dx, dy, dz), along)
+              .normalize();
+            const near = s.terrain
+              .drawnLeaves()
+              .map((l) => ({ l, a: tileAngularDistance(tileQuad(l.tile), p) * radius }))
+              .filter((x) => x.a < 150)
+              .sort((a, b) => a.a - b.a);
+            console.log(`crack at (${i}, ${j}), ground beside it ${along.toFixed(0)} m away:`);
+            for (const { l, a } of near)
+              console.log(
+                `  ${l.tile.face}/${l.tile.level}/${l.tile.x}/${l.tile.y} at ${a.toFixed(1)} m: morph ${l.morph}, ` +
+                  `edges ${l.edges.join(' ')}, corners ${l.corners.join(' ')}, coarser ${l.coarser.join(' ')}`,
+              );
+          }
+        }
       }
     }
 
@@ -294,7 +330,11 @@ export class ImageChecks {
         s.terrain.showLeaves(s.terrain.drawnLeaves(true));
         const held = await this.draw(s.scene, s.camera, drawn.tiles);
         s.terrain.showLeaves(s.terrain.drawnLeaves());
-        [selectionPopped, selectionPopMax] = changed(this.previous, held.rgb);
+        // Only ground both pictures draw: ground that came into view this frame is no pop.
+        const both = this.previousDepth
+          ? (i: number) => this.previousDepth![i]! > 0 && held.depth[i]! > 0
+          : () => true;
+        [selectionPopped, selectionPopMax] = changed(this.previous, held.rgb, both);
       }
     }
     return {
@@ -455,10 +495,15 @@ export class ImageChecks {
 }
 
 /** Pixels whose color changed by more than POP_THRESHOLD in a channel, and the largest change. */
-function changed(a: Uint8Array, b: Uint8Array): [number, number] {
+function changed(
+  a: Uint8Array,
+  b: Uint8Array,
+  counts: (pixel: number) => boolean = () => true,
+): [number, number] {
   let popped = 0;
   let popMax = 0;
   for (let i = 0; i < a.length; i += 3) {
+    if (!counts(i / 3)) continue;
     const d = Math.max(
       Math.abs(a[i]! - b[i]!),
       Math.abs(a[i + 1]! - b[i + 1]!),

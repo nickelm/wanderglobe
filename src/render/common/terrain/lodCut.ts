@@ -375,16 +375,16 @@ export class LodCut {
     for (const n of this.nodes.values()) {
       if (n.split || !n.visible) continue;
       if (n.morph !== n.target) out.settling++;
-      out.draw.push(this.leafOf(n, false));
-      out.drawPrevious.push(this.leafOf(n, true));
+      const a = this.around(n.tile);
+      out.draw.push(this.leafOf(n, false, a));
+      out.drawPrevious.push(this.leafOf(n, true, a));
     }
     return out;
   }
 
   /** A leaf with its edge and corner morphs, from the morphs now or as they were. */
-  private leafOf(n: Node, previous: boolean): CutLeaf {
+  private leafOf(n: Node, previous: boolean, a = this.around(n.tile)): CutLeaf {
     const m = (x: Node) => (previous ? x.prev : x.morph);
-    const a = this.around(n.tile);
     const own = m(n);
     const edges: Four<number> = [0, 0, 0, 0];
     const coarser: Four<boolean> = [false, false, false, false];

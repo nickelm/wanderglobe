@@ -117,6 +117,37 @@ export function seamTable(): number[] {
   return out;
 }
 
+const SEAM = seamTable();
+
+/**
+ * The unit direction of face point (gx, gy) of n per face edge, computed on the lowest-numbered
+ * face the point lies on when it is on a face's edge (as `CUT_CANON_WGSL` picks it), so the two
+ * faces of a seam get the same float64 vector for a point they share.
+ */
+export function seamDirection(
+  face: number,
+  gx: number,
+  gy: number,
+  n: number,
+  out = new Vec3d(),
+): Vec3d {
+  let f = face;
+  let x = gx;
+  let y = gy;
+  for (let e = 0; e < 4; e++) {
+    const on = e === 0 ? gy === 0 : e === 1 ? gy === n : e === 2 ? gx === 0 : gx === n;
+    if (!on) continue;
+    const t = e < 2 ? gx : gy;
+    const [g, ou, su, ov, sv] = SEAM.slice((face * 4 + e) * 6, (face * 4 + e) * 6 + 5) as number[];
+    if (g! < f) {
+      f = g!;
+      x = ou! * n + su! * t;
+      y = ov! * n + sv! * t;
+    }
+  }
+  return cubeFaceUvToDirection(f as CubeFace, x / n, y / n, out);
+}
+
 /** A face's anchor for a frame: its face coordinates, its position minus the eye, its wave origin. */
 export interface FaceFrame {
   u: number;
