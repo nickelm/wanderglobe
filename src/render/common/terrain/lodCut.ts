@@ -31,9 +31,10 @@
  * finer leaf touches any of them; the parent starts at morph 1. A leaf's morph follows its
  * parent's screen-space error (0 at the threshold, 1 at `morphRange` times it), raised to 1
  * while it wants to split, while a neighbor of its level wants to, and while a finer leaf
- * touches it; in view it moves toward that target at `rate` per second, out of view and in a
- * still view (no time passing) at once. So no split, merge or change of a neighbor moves a point
- * of the surface: everything on screen moves by at most `rate` × dt of the morph per frame.
+ * touches it; it moves toward that target at `rate` per second, in view or not (an edge in view
+ * may take its morph from a leaf out of view), and in a still view (no time passing) at once. So
+ * no split, merge or change of a neighbor moves a point of the surface: everything on screen
+ * moves by at most `rate` × dt of the morph per frame.
  *
  * The node error is the selection's (`reliefError`, WP-2.13a). Nothing here needs it to halve
  * from level to level: a leaf that wants to split raises its own target to 1 and waits for it.
@@ -131,8 +132,10 @@ type Status = 'same' | 'finer' | 'coarser';
 /** The CDLOD cut. One per terrain; `reset` when its meshes are dropped. */
 export class LodCut {
   private readonly nodes = new Map<number, Node>();
-  /** Morph units per second in view; Infinity moves at once. */
+  /** Morph units per second; Infinity moves at once. */
   rate = MORPH_RATE;
+  /** Leaves whose morph moved in the last step. */
+  private moved = 0;
 
   constructor() {
     this.reset();
@@ -215,7 +218,11 @@ export class LodCut {
     if (dt > 0) return r;
     let splits = r.splits;
     let merges = r.merges;
-    for (let round = 0; round < 3 * opts.maxLevel && r.splits + r.merges > 0; round++) {
+    for (
+      let round = 0;
+      round < 4 * opts.maxLevel + 4 && r.splits + r.merges + this.moved > 0;
+      round++
+    ) {
       r = this.step(view, opts, ready, dt, heightRange, nodeError);
       splits += r.splits;
       merges += r.merges;
@@ -313,13 +320,18 @@ export class LodCut {
         for (const x of a) if (x.status === 'same' && x.node && !x.node.split) x.node.target = 1;
     }
 
-    // 3. Morphs: toward the target at the rate in view, at once out of view or in a still view.
+    // 3. Morphs: toward the target at the rate, at once in a still view. Out of view too: a leaf
+    // in view shares its edges with leaves out of it, and an edge takes the lesser morph (the
+    // summit's turn popped where leaves out of view moved at once).
     const step = dt > 0 ? this.rate * dt : Infinity;
+    this.moved = 0;
     for (const n of leaves) {
       n.prev = n.morph;
-      const s = n.visible ? step : Infinity;
       n.morph =
-        n.morph < n.target ? Math.min(n.target, n.morph + s) : Math.max(n.target, n.morph - s);
+        n.morph < n.target
+          ? Math.min(n.target, n.morph + step)
+          : Math.max(n.target, n.morph - step);
+      if (n.morph !== n.prev) this.moved++;
     }
 
     // 4. Splits: a leaf at morph 1 whose neighbors of its level are at 1 and none is coarser.
@@ -332,10 +344,13 @@ export class LodCut {
         if (n.visible) out.settling++;
         continue;
       }
+      // Complete since the last frame too: a split never shares a frame with the morph's step,
+      // so what moved and what split stay apart (the benchmark's pops of the selection).
+      const complete = (x: Node) => x.morph === 1 && x.prev === 1;
       const a = this.around(n.tile);
       const blocked =
-        n.morph < 1 ||
-        a.some((x) => x.status === 'coarser' || (x.status === 'same' && x.node!.morph < 1));
+        !complete(n) ||
+        a.some((x) => x.status === 'coarser' || (x.status === 'same' && !complete(x.node!)));
       if (blocked) {
         if (n.visible) out.settling++;
         continue;
@@ -361,7 +376,7 @@ export class LodCut {
         continue;
       }
       const touched = kids.some((k) => this.around(k.tile).some((x) => x.status === 'finer'));
-      if (touched || kids.some((k) => k.morph > 0)) {
+      if (touched || kids.some((k) => k.morph > 0 || k.prev > 0)) {
         if (p.visible && !touched) out.settling++;
         continue;
       }
