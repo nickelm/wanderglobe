@@ -1,12 +1,12 @@
 # Wanderglobe Design Document
 
-Title: Wanderglobe. Status: living document, version 0.2 (2026-12-01: living adventurers, P-027).
+Title: Wanderglobe. Status: living document, version 0.3 (2026-12-01: living adventurers, P-027, accepted and revised the same day).
 
 ## 1. Vision
 
 Wanderglobe is a fantasy role-playing game in the tradition of theme-park MMOs such as World of Warcraft and EverQuest, played by one human in a world full of simulated adventurers. Every world is generated procedurally and is unique: its terrain, climate, cultures, factions, religions, history, place names, zones, quests and main storyline all come from generation and simulation. The player creates an adventurer, starts in a cozy village and travels outward through a world that grows more dangerous with distance, until a final confrontation with a sundered god at the far end of the world.
 
-The player is not the world's only hero. Hundreds to thousands of simulated adventurers live in the same world and the same timeline: they level, take quests, travel, fight, join factions and die, and their deeds enter the history record and change the world. The player belongs to one faction and may take control of any of its adventurers, or jump between them at will; those the player leaves carry on alone. A healer the player once traveled with may call for help from a pass on another continent, and the player can be there in one click.
+The player is not the world's only hero. Thousands of adventurers, nominally up to millions, live in the same world and the same timeline: they level, take quests, travel, fight, join factions and die, and their deeds enter the history record and change the world. Most of them exist as counts in a population field; one becomes a person when the player looks, and stays the same person every time the player looks again. The player belongs to one faction and may take control of its adventurers within reach of where they last played, or of any they have bookmarked, and jump between them; those the player leaves carry on alone. A healer the player once traveled with may call for help from a pass on another continent, and the player can be there in one click.
 
 The game is a theme park built on top of a sandbox. The world exists as a complete simulated globe, but a game director arranges it so every adventurer, the player's included, experiences a clean, legible progression with zones, level ranges, quest hubs and memorable set pieces. The game is fantasy throughout. It contains no modern warfare and keeps combat stylized, with little or no gore. It is single-player today and built so that several humans can later share one simulation.
 
@@ -22,7 +22,7 @@ The game is a theme park built on top of a sandbox. The world exists as a comple
 
 **Scale as a feature.** The world is very large, on the order of 1,000 km in diameter, with several continents. Travel takes time and matters. The size may shrink if testing shows it helps pacing.
 
-**A living world of adventurers.** The world is populated by many simulated adventurers who live their own lives in one shared timeline. They level up, take quests, travel, fight, join factions and die; their deeds feed the history record and change the world. The player creates a new adventurer, takes control of any existing adventurer of their faction, or jumps between them at will, and uncontrolled adventurers continue on their own (Section 18).
+**A living world of adventurers.** The world is populated by many simulated adventurers who live their own lives in one shared timeline. They level up, take quests, travel, fight, join factions and die; their deeds feed the history record and change the world. The player creates a new adventurer, takes control of an existing adventurer of their faction, or jumps between them, and uncontrolled adventurers continue on their own (Section 18).
 
 ## 3. Visual Style
 
@@ -76,7 +76,7 @@ Travel expands in steps. The player walks and rides first, then unlocks griffin 
 
 The player begins with little knowledge of the world. Maps, shard locations and travel routes are uncovered through exploration, rumors, purchases and quests.
 
-Time runs at normal speed while the player controls an adventurer. It may run faster only in observer mode, when the player controls no one, and during passive travel the player cannot steer: flight paths, ships and airships. The world's simulation advances meanwhile, and the player arrives to news of what changed.
+Time runs at normal speed while the player controls an adventurer. It may run faster only in observer mode, when the player controls no one, and during passive travel the player cannot steer: flight paths, ships and airships. During passive travel the player may also switch to another adventurer and leave the traveler aboard. The world's simulation advances meanwhile, and the player arrives to news of what changed. Nothing happens while the game is closed: the world stops and resumes where it left off.
 
 ## 11. Quests
 
@@ -96,22 +96,22 @@ Adventurers of hostile factions may fight each other: rarely in faction home zon
 
 ## 14. Technical Assumptions
 
-The procedural globe is the starting codebase. Generation is deterministic from a seed and runs in stages: physical world, history simulation, director layout, specialist passes, validation, and a warm-up of the adventurers' simulation that gives the population a short past. During play the population's abstract simulation runs beside the frame loop, from seeded streams, so the same save and the same inputs give the same world. Animation, character models and combat feel are acknowledged challenges, deferred to later phases.
+The procedural globe is the starting codebase. Generation is deterministic from a seed and runs in stages: physical world, history simulation, director layout, specialist passes, validation, and a warm-up of the population field that gives the world's adventurers a short past. During play the history simulation keeps running on a coarse tick over the population field, and the individual adventurers the player follows run beside the frame loop, all from seeded streams, so the same save and the same inputs give the same world. Animation, character models and combat feel are acknowledged challenges, deferred to later phases.
 
 ## 15. Roadmap
 
 1. **Foundation.** Clean up the extracted globe; establish the repository structure, seeds, saving and loading, and the documentation process.
 2. **Walkable world.** A third-person character walks the globe with day-night cycle, weather and long view distances; low-polygon vegetation, rocks and settlements; roads, footpaths and game trails that wind through the land; the first small scenes along them.
-3. **History simulation.** Peoples, cultures, factions, religions, wars and ruins over simulated millennia, with a readable history record and naming system. The three to five playable factions, their capitals and sanctuaries; a record that accepts events during play.
+3. **History simulation.** Peoples, cultures, factions, religions, wars and ruins over simulated millennia, with a readable history record and naming system. First a headless prototype of the population field for one region, which the later adventurer work depends on; then the three to five playable factions, their capitals and sanctuaries; a record that accepts events and claimable deeds during play; the population field at world scale, advanced by the historian during play.
 4. **Director and zones.** Start selection (a start per faction), zone division, level bands by road distance, faction home zones and contested zones, zone briefs and the first specialists.
-5. **Adventurers, character and combat.** The adventurer record for the player and the simulation alike; creation, classes, attributes, leveling, basic mobs and tab-target combat; the population and its abstract simulation, promotion and demotion between fidelity levels; jump-in and observer mode; death, the desperate state and notifications; PvP; the roll of adventurers.
+5. **Adventurers, character and combat.** The adventurer record for the player and the simulation alike; creation, classes, attributes, leveling, basic mobs and tab-target combat; heroes sampled from the population field, the persistent heroes' simulation, promotion and demotion between fidelity levels; jump-in, reach and observer mode; death, the desperate state and notifications; PvP; the roll of adventurers.
 6. **Quests, settlements and chronicles.** Quest givers, side quests and regional chains generated from briefs and history, taken by every adventurer; chronicles and timelines of adventurers' lives.
 7. **Gear, loot and legacy.** Procedural items, rarity tiers, vendors and inventory; gear in the simulation; heirlooms, descendants and memorials.
-8. **Travel network.** Mounts, griffin routes, ships and airships, portals and map discovery; passive travel with time acceleration and news on arrival.
+8. **Travel network.** Mounts, griffin routes, ships and airships, portals and map discovery; passive travel with time acceleration or a switch of adventurer, news on arrival, and the reach that portal magic gives.
 9. **The sundered god.** Shard placement, terrain-derived aspects, the main quest line and the final battle; world events and the race for the shards between adventurers and factions.
 10. **Validation and polish.** Simulated playthroughs, pacing checks, audio, effects and balancing; a long soak of the population.
 
-The phases keep their numbers; how the living adventurers spread across them is open (decision log D-157, P-027).
+The phases keep their numbers, and the living adventurers spread across them (decision log D-157, P-027).
 
 ## 16. Development Process
 
@@ -129,7 +129,10 @@ The repository holds this design document plus four living files. A **build orde
 - [ ] Whether sea and air crossings play in real time or use transitions.
 - [ ] Save model: one persistent world per character, or several worlds.
 - [ ] Faction switching: only in a new game, or through a costly defection (P-027, D-158).
-- [ ] What "normal speed" is: one world second per real second, or a compressed day (D-159).
+- [ ] What "normal speed" is: one world second per real second, or a compressed day; and the length of the historian's tick over the population field (D-159).
+- [ ] Whether observer mode lets the world run, or pauses it like a closed game.
+- [ ] Reach: from the last place the player controlled an adventurer, or from every place they have played; who carries portal reach.
+- [ ] What makes an adventurer persistent (bookmarked, played, met), and whether there is a cap.
 - [ ] Level bands with a start per faction, and where bands from different starts meet.
 - [ ] Whether the shards race can end without the player, and who fights the final battle.
 - [ ] Knowledge after a jump: per adventurer, per faction or per player.
@@ -139,18 +142,24 @@ The repository holds this design document plus four living files. A **build orde
 
 ## 18. Living Adventurers
 
-The world holds a population of adventurers: a few hundred to a few thousand, 1,000 by default, replenished as others die or retire. Each is one record, whether the player or the simulation controls it: identity, culture and faith, faction, class, level, gear, knowledge, goals, relations and seven personality traits (bold or cautious, greedy or generous, devout or skeptic, loyal or independent, wanderlust or homebody, social or solitary, honorable or ruthless) that weight every choice they make. A bold adventurer hunts above their level and crosses the sea early; a homebody returns to the village they came from.
+**Two tiers.** The world's adventurers live in a population field: each region cell holds counts of adventurers by level band, class, faction and current activity. The field carries the world-level effects (the race for the shards, faction control, cleared monster camps, losses), and the history simulation reads and writes it on a coarse tick, so history keeps advancing while the player plays. Nominally the world holds thousands to millions of adventurers; the default follows the world's people, tens of thousands on today's worlds.
 
-**One shared timeline, two fidelity levels.** Adventurers far from the controlled adventurer and the camera run in an abstract simulation over the world graph: activities (travel, hunt, quest, delve, rest, world events, skirmishes) with outcomes from seeded rolls for travel, encounters, quests, loot and death. As the player approaches, they become fully simulated, with a mind, a body and the full combat rules, and they drop back afterward without breaking consistency: what has happened stays happened, and what the player saw stays true.
+**People where the player looks.** An adventurer becomes an individual only when observed, through a search or an encounter in the world. Identity comes deterministically from the world seed, the region cell and an index, so the same search returns the same people, and the adventurers at an inn are exactly those a search there shows. Instantiating a hero takes them out of the field's counts and releasing them puts them back, so a search never returns more than the field holds: if three level-60 priests live near the frost shard, the search shows three. Every hero ever shown leaves a compact record, and a hero who turns up again is advanced from it, so they never regress or contradict what the player saw. Bookmarked, played and met heroes persist and are simulated individually.
+
+**Pasts that match the record.** The history simulation records deeds by unnamed adventurers: "an adventurer of the Ember Covenant slew the warlord of Kessmoor". A newly instantiated hero may claim unclaimed deeds that fit their level, faction and region, so their past is made of the record and cannot contradict it.
+
+**Each adventurer** is one record, whether the player or the simulation controls it: identity, culture and faith, faction, class, level, gear, knowledge, goals, relations and seven personality traits (bold or cautious, greedy or generous, devout or skeptic, loyal or independent, wanderlust or homebody, social or solitary, honorable or ruthless) that weight every choice they make. A bold adventurer hunts above their level and crosses the sea early; a homebody returns to the village they came from. Heroes near the player become fully simulated, with a mind, a body and the full combat rules, and drop back afterward without breaking consistency.
+
+**Search and reach.** A search shows about 100 heroes at a time; those not bookmarked return to the field when the player moves on, and refining the search samples new ones within the field's limits. The search reaches 100 km from where the player last controlled an adventurer. Bookmarked heroes can be taken over anywhere, so reach grows as heroes travel, and high-level heroes with portal magic extend it to distant places. Each adventurer has a chronicle and a timeline of their life; the player subscribes to heroes and to event types (in danger, leveled up, entered a delve, found a shard, died) and jumps in with one click from any notification.
 
 **Factions.** Three to five factions derive from the history simulation's cultures and religions. Each has a capital with a sanctuary, home zones and a start; contested zones lie where hostile territories meet and around shards and world-event sites. Adventurers of hostile factions may fight. The player chooses one faction per game and can create or control only adventurers of that faction.
 
-**Death and rescue.** A controlled adventurer dies by MMO rules and returns. An uncontrolled adventurer who loses a fight in the abstract simulation first enters a timed desperate state, cornered, and the player is notified. If the player jumps in before it expires, the fight resolves at full fidelity under corpse-run rules; otherwise a roll decides between escape, capture and permanent death.
+**Death and rescue.** A controlled adventurer dies by MMO rules and returns. A hero the player leaves, including mid-journey, falls under the uncontrolled rules and can die for good; every hero the player has controlled is watched for danger by default. When a persistent hero of the player's faction loses a fight, they first enter a timed desperate state, cornered, and the player is notified. If the player jumps in before it expires, the fight resolves at full fidelity under corpse-run rules; otherwise a roll decides between escape, capture and permanent death.
 
 **Legacy.** The fallen leave heirlooms that carry their history, descendants who take up their name and sometimes a grudge, and memorials where they fell; a deadly pass gathers a field of cairns. Deeds of weight enter the history record, so tavern rumors and quests can cite them.
 
-**Seeing the population.** A search and browse interface lists every adventurer the faction knows, with filters for level, class, faction, region, current activity and status. Each adventurer has a chronicle and a timeline of their life. The player subscribes to adventurers and to event types (in danger, leveled up, entered a delve, found a shard, died) and jumps in with one click from any notification.
+**Later, more humans.** Multiplayer means several humans controlling adventurers in the same simulation. Every individual has a controller slot, the simulation or a human, every change to the world is a command applied by one authority, and the field's accounting is one ledger for all, so a second human is a second controller, not a second game.
 
-**Later, more humans.** Multiplayer means several humans controlling adventurers in the same simulation. Every adventurer has a controller slot, the simulation or a human, and every change to the world is a command applied by one authority, so a second human is a second controller, not a second game.
+**Prototype first.** A headless prototype of one region (the field, the deterministic sampler, accounting, release and re-search, the seen-hero records) comes before any other adventurer work, with automated checks that heroes stay consistent across many searches and simulated days and that the field's counts balance.
 
-The design is in P-027 (`docs/proposals/living-adventurers.md`); the decisions are D-148 to D-159.
+The design is in P-027 (`docs/proposals/living-adventurers.md`); the decisions are D-148 to D-165.
