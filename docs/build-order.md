@@ -490,7 +490,7 @@ Start selection, level bands by road distance over the world's zones (D-044, mov
 
 ## Phase 5: Adventurers, character and combat — later
 
-Character creation, classes, attributes, leveling, basic mobs and tab-target combat (P-002, P-003, P-004). From P-027 (D-148 to D-165): the adventurer record for the player and the simulation alike; the decision layer of traits and goals; the calibration on headless fights; the persistent heroes' abstract simulation; heroes sampled into the world round the player, promoted and released; control, switching, reach and observer mode; death, the desperate state and the news; PvP; the roll of adventurers. The phase is large and splits when it opens (D-157). From P-016: the encounter designer fills dioramas' threat slots, and a cleared camp stays cleared. From P-025: encounters in underground rooms, with mobs on the floor plan.
+Character creation, classes, attributes, leveling, basic mobs and tab-target combat (P-002, P-003, P-004). From P-027 (D-148 to D-165): the adventurer record for the player and the simulation alike; the decision layer of traits and goals; the calibration on headless fights; the persistent heroes' abstract simulation; heroes sampled into the world round the player, promoted and released; control, switching, following, rally flags, reach and observer mode; death, the desperate state and the news; PvP; the roll of adventurers. The phase is large and splits when it opens (D-157). From P-016: the encounter designer fills dioramas' threat slots, and a cleared camp stays cleared. From P-025: encounters in underground rooms, with mobs on the floor plan.
 
 ## Phase 6: Quests, settlements and chronicles — later
 
@@ -506,7 +506,7 @@ Mounts, griffin routes, ships and airships, portals and map discovery (P-008). F
 
 ## Phase 9: The sundered god — later
 
-Shard placement, terrain-derived aspects, the main quest line and the final battle (P-005). From P-025: an aspect's depth may lie at the bottom of an underground site. From P-026: works around the shards (wardens' fortresses, sealed gates, works corrupted by an aspect's land). From P-027: world events (sieges, the fall of fortresses, wars between factions) and the race for the shards (D-150).
+Shard placement, terrain-derived aspects, the main quest line and the final battle (P-005). From P-025: an aspect's depth may lie at the bottom of an underground site. From P-026: works around the shards (wardens' fortresses, sealed gates, works corrupted by an aspect's land). From P-027: world events (sieges, the fall of fortresses, wars between factions), armies of adventurers and their battles, with the player's hero among them (D-168), and the race for the shards (D-150).
 
 ## Phase 10: Validation and polish — later
 

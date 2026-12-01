@@ -1,15 +1,15 @@
 # P-027: Living adventurers
 
 Status: in build order
-Date: 2026-12-01 (revised the same day)
-Origin: Niklas, 2026-12-01: a change to the design, with a sixth pillar (`docs/design.md`, Sections 2 and 18); revised after his review the same day (the population field, search and reach)
-Phase: 3 (the population prototype, factions, the live record, the field at world scale), 4 (faction starts, contested zones), 5 (heroes, control, death, PvP, the roll), 6 (quests for everyone, chronicles), 7 (gear and legacy), 8 (passive travel, portal reach), 9 (world events, the shards race), 10 (soak, balance, multiplayer review)
+Date: 2026-12-01 (revised twice the same day)
+Origin: Niklas, 2026-12-01: a change to the design, with a sixth pillar (`docs/design.md`, Sections 2 and 18); revised after his review the same day (the population field, search and reach), then again (follow, rally flags, armies, the remains of the fallen)
+Phase: 3 (the population prototype, factions, the live record, the field at world scale), 4 (faction starts, contested zones), 5 (heroes, control, death, PvP, the roll), 6 (quests for everyone, chronicles), 7 (gear and legacy), 8 (passive travel, portal reach), 9 (world events, armies, the shards race), 10 (soak, balance, multiplayer review)
 
 ## Question
 
 The world is no longer the player's alone. Adventurers live in it, in one shared timeline: they level, take quests, travel, fight, join factions and die, and their deeds enter the history record and change the world. The player creates an adventurer, takes control of an existing adventurer of their faction, or jumps between them, as in the jump-in model of the earlier project's air campaign. Adventurers nobody controls go on with their lives.
 
-Niklas decided the frame on 2026-12-01 (D-148 to D-156) and accepted the proposal the same day, with a revision (D-160 to D-165). The revision replaces a fixed roster of fully tracked adventurers with two tiers: a **population field** of counts, which carries the world, and **individuals**, who exist only where the player looks. This proposal fills both in:
+Niklas decided the frame on 2026-12-01 (D-148 to D-156) and accepted the proposal the same day, with a revision (D-160 to D-165) and a second review (D-166 to D-169). The revision replaces a fixed roster of fully tracked adventurers with two tiers: a **population field** of counts, which carries the world, and **individuals**, who exist only where the player looks. This proposal fills both in:
 
 1. The population field and the instantiated individuals: sampling, accounting, seen-hero records, persistence.
 2. Backstories that agree with the history record.
@@ -48,11 +48,15 @@ Niklas decided the frame on 2026-12-01 (D-148 to D-156) and accepted the proposa
 | D-156 | Multiplayer, later, means several humans controlling adventurers in the same simulation; the design keeps that door open.                                                                                                                                |
 | D-157 | The packages spread across phases 3 to 10 without renumbering (accepted with the proposal).                                                                                                                                                              |
 | D-160 | A two-tier population: a field of counts per region cell that carries the world's effects and advances on the historian's coarse tick; nominally thousands to millions of adventurers.                                                                   |
-| D-161 | Individuals are instantiated on observation with deterministic identities; accounting against the field; seen-hero records; bookmarked, played and met heroes persist; encounters come from the same sampler.                                            |
+| D-161 | Individuals are instantiated on observation with deterministic identities; accounting against the field; seen-hero records; persistent heroes (since D-166, the followed ones); encounters come from the same sampler.                                   |
 | D-162 | The historian records deeds of unnamed adventurers; a new hero may claim unclaimed deeds that fit their level, faction and region.                                                                                                                       |
-| D-163 | The search shows about 100 heroes at a time and reaches 100 km from where the player last controlled an adventurer; bookmarked heroes anywhere; portal magic extends reach.                                                                              |
+| D-163 | The search shows about 100 heroes at a time and reaches 100 km (since D-167, round every rally flag); followed heroes anywhere; portal magic extends reach.                                                                                              |
 | D-164 | No offline simulation. In passive travel the player may switch hero or accelerate. A hero the player leaves falls under the uncontrolled rules; "in danger" is subscribed by default for every hero the player has controlled.                           |
-| D-165 | A headless prototype of one region comes first; later packages depend on it passing.                                                                                                                                                                     |
+| D-165 | A headless prototype of one region comes first, in phase 3; later packages depend on it passing.                                                                                                                                                         |
+| D-166 | Follow: the player marks the heroes they want to follow; followed heroes persist and are simulated individually. Meeting a hero means interacting with them.                                                                                             |
+| D-167 | Rally flags: leaving a hero plants a rally flag; the search reaches round every flag, and the player can always return to a previous one.                                                                                                                |
+| D-168 | Armies: heroes may serve in armies that fight, and the player may take that role.                                                                                                                                                                        |
+| D-169 | Open: the fallen leave remains and deeds; how remains look under the tone rules.                                                                                                                                                                         |
 
 ## Recommendation
 
@@ -100,7 +104,7 @@ An adventurer becomes a person when the player **observes** them: as a search re
 4. Activities and places come from a seeded permutation of the stratum's slots for the current hour, cut by the activity counts: exact counts, and a fixed place for each person (this inn, that road, the hunting ground by the ford).
 5. Results are proportional to the strata's counts, so a search shows the field as it is.
 
-Because step 4 gives each person a place, **the people the player meets are those the search shows**. A search for adventurers resting in Brann's Ford lists Aren Holt and Sef of Varn; walking into the inn, the player finds Aren Holt and Sef of Varn at the fire, and can bookmark either.
+Because step 4 gives each person a place, **the people the player meets are those the search shows**: in villages and towns, at the inn, the market and the shrine, and on the roads between. A search for adventurers resting in Brann's Ford lists Aren Holt and Sef of Varn; walking into the inn, the player finds Aren Holt and Sef of Varn at the fire, and can follow either.
 
 #### Accounting
 
@@ -119,11 +123,11 @@ The projection draws from the hero's identity and the time bucket, so two search
 
 #### Persistent heroes
 
-**Bookmarked, played and met heroes become persistent**: held out of the field for good and simulated individually in the abstract tier (section 4). _Played_ means the player controlled them once. _Met_ means the player's adventurer interacted with them: spoke, traded, grouped, fought beside or against them, rescued or was rescued by them. Passing them on a road makes a seen record, not a persistent hero (open question 8). Persistent heroes contribute to the field's effects as individuals: their pressure counts in their cell, and their deeds are named.
+**Followed heroes become persistent** (D-166): the player marks a hero to follow with a star, from the roll, a nameplate or a notification, and the hero is held out of the field for good and simulated individually in the abstract tier (section 4). Following is a choice: playing a hero or meeting one makes them easy to follow, never followed by itself. _Met_ means the player's adventurer interacted with them: spoke, traded, grouped, fought beside or against them, rescued or was rescued by them; passing them on a road makes a seen record. A hero the player plays or meets and does not follow returns to the field with a seen record when the player moves on. Persistent heroes contribute to the field's effects as individuals: their pressure counts in their cell, and their deeds are named.
 
 #### An example
 
-The player's adventurer, Ysolde Marr, stands in the Varden foothills. A search for priests of levels 58 to 62 within reach returns three: the field holds exactly three in the cells round the frost shard. The player bookmarks Maren Holt (persistent from now on) and closes the search; Iselt of Varn and Corvane are released, with seen records. A season later the same search returns two: Iselt, now level 61 at the same shrine, and a fresh priest who moved in from the east. Corvane is gone: the tick recorded a loss among the level-60 priests near the shard, and Corvane's projection claimed it. His record now says he fell on the glacier road in the spring of 315, and a cairn stands there.
+The player's adventurer, Ysolde Marr, stands in the Varden foothills. A search for priests of levels 58 to 62 within reach returns three: the field holds exactly three in the cells round the frost shard. The player follows Maren Holt (persistent from now on) and closes the search; Iselt of Varn and Corvane are released, with seen records. A season later the same search returns two: Iselt, now level 61 at the same shrine, and a fresh priest who moved in from the east. Corvane is gone: the tick recorded a loss among the level-60 priests near the shard, and Corvane's projection claimed it. His record now says he fell on the glacier road in the spring of 315, and a cairn stands there.
 
 ### 2. Backstories that agree with the record
 
@@ -169,7 +173,7 @@ The field's flows use the same layer in aggregate: migration toward a cell weigh
 
 ### 4. Fidelity levels for individuals
 
-The field has no fidelity levels; it is one coarse model. The levels below apply to individuals.
+The field has no fidelity levels; it is one coarse model. The levels below apply to individuals. The abstract tier is deliberately inexpensive: a discrete-event simulation that touches a hero only when their current activity ends, a few times a world hour, so a thousand followed heroes cost less than the frame's shadows.
 
 | Level    | Who                                                              | How                                                                                                                                             |
 | -------- | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -215,24 +219,26 @@ The field has no fidelity levels; it is one coarse model. The levels below apply
 
 What "normal speed" means is itself open (D-159): today 1× is one world second per real second, so a world day lasts a real day.
 
-**Leaving a hero.** When the player switches away from a hero, including mid-journey on a ship or a griffin, that hero falls under the uncontrolled rules, permadeath included. They are persistent (played), so the abstract tier carries them on: the passenger arrives at the far port and goes about their goals. The "in danger" subscription is on for every hero the player has controlled, so the player hears when one of them needs help. No switching away while in combat, as no logging out in the reference games.
+**Leaving a hero.** When the player switches away from a hero, including mid-journey on a ship or a griffin, they plant a rally flag where the hero stands (section 10), and that hero falls under the uncontrolled rules, permadeath included. A followed hero carries on in the abstract tier: the passenger arrives at the far port and goes about their goals, and the "in danger" and "died" events are on for every followed hero the player has controlled, so the player hears when one of them needs help. A hero the player leaves without following returns to the field (open question 8 asks whether the flag should offer Follow ticked). No switching away while in combat, as no logging out in the reference games.
 
 **News on arrival.** When acceleration ends, a digest lists what happened since it began, filtered by the subscriptions and by relevance: the player's persistent heroes, world events, anything at the destination. "While you sailed: the fortress of Varn fell to the Tide Courts; Maren Holt reached level 62; four adventurers of your faction fell in the Oskel Waste."
 
 ### 6. Death, the desperate state, factions and PvP
 
-**Controlled adventurers** die by the reference games' rules: the adventurer becomes a spirit at the nearest shrine, runs back to where they fell, and returns to life there, or accepts resurrection at the shrine for a cost. Under the tone rules (no bodies that stay), the place of death holds a marker, not a body: the adventurer's pack and a spirit lantern, gone when they return.
+**Controlled adventurers** die by the reference games' rules: the adventurer becomes a spirit at the nearest shrine, runs back to their remains, and returns to life there, or accepts resurrection at the shrine for a cost.
+
+**What the fallen leave.** Adventurers who die for good leave remains and deeds: their pack and gear for anyone to find (a heirloom among them, section 8), a deed in the record, and in time a cairn. Niklas wants the remains to be corpses; the tone rules say nothing in the renderer shows bodies that stay. D-169 asks how the two meet. Recommendation: a toy-like figure lying where it fell, without blood, that stays for a world day or until its pack is taken, then gives way to the pack, and later to a cairn; the tone rule would change to "no blood, and no bodies that stay for long".
 
 **Who can die for good, and how.**
 
 | Who                                         | A lost fight                                                                                     |
 | ------------------------------------------- | ------------------------------------------------------------------------------------------------ |
 | Field adventurers                           | A loss in the tick's aggregate, written as a loss deed                                           |
-| Persistent heroes of the player's faction   | The desperate state, then a roll                                                                 |
-| Other persistent heroes                     | The roll at once                                                                                 |
+| Followed heroes of the player's faction     | The desperate state, then a roll                                                                 |
+| Other followed heroes                       | The roll at once                                                                                 |
 | Instantiated heroes in view, not persistent | The roll at once; a death the player sees is committed, named, and taken from the field for good |
 
-**The desperate state.** A persistent hero of the player's faction who loses a fight enters it: cornered, holding a doorway, pinned under a rockfall. The fight freezes in that tableau for a window of `D` world seconds (120 s to start). If the player jumps in before it expires, the hero is promoted, the fight resumes at full fidelity, and a loss now falls under corpse-run rules: the hero lives. The fight's own clock stays frozen until the player has a controllable frame, so tile loading never costs the rescue. Otherwise a roll decides, weighted by level difference, class, traits and gear: _escaped_ (wounded, limps to the nearest inn), _captured_ (a rescue quest appears at the nearest hub, for the player's other heroes too) or _dead_ for good. At most three desperate states run at once; further lost fights roll at once.
+**The desperate state.** A followed hero of the player's faction who loses a fight enters it: cornered, holding a doorway, pinned under a rockfall. The fight freezes in that tableau for a window of `D` world seconds (120 s to start). If the player jumps in before it expires, the hero is promoted, the fight resumes at full fidelity, and a loss now falls under corpse-run rules: the hero lives. The fight's own clock stays frozen until the player has a controllable frame, so tile loading never costs the rescue. Otherwise a roll decides, weighted by level difference, class, traits and gear: _escaped_ (wounded, limps to the nearest inn), _captured_ (a rescue quest appears at the nearest hub, for the player's other heroes too) or _dead_ for good. At most three desperate states run at once; further lost fights roll at once.
 
 **Notification timing.**
 
@@ -270,6 +276,8 @@ The factions join the history record's public face, so the game reads them as it
 | Contested zones, world-event sites | Frequent skirmishes; PvP losses in the tick          | Open                                         |
 
 **Level protection.** An uncontrolled adventurer never starts a fight with a hostile adventurer more than eight levels below them unless they are strongly ruthless (above 0.7), and such a fight costs renown. Hostile adventurers the player meets come from the same sampler as friends.
+
+**Armies** (D-168). Wars between factions muster armies. In the field an army is a count drawn from the faction's cells by level band, with a marching route over the graph and a target (a fortress, a pass, a contested zone); battles resolve on the tick by the field's battle model, and their losses and victories become deeds. Followed heroes may enlist, and the player may take that role: control an enlisted hero and the battle round them plays at full fidelity, a bubble of a few dozen combatants sampled from the two armies, while the rest of the battle resolves in the field, weighted by how the bubble goes. A siege the player helped break is a deed with their hero's name on it.
 
 **One faction per game.** A game is a save of one world (D-047). The player chooses a faction when the game starts and creates and controls only its adventurers. Two games on the same seed with different factions diverge from the moment each begins.
 
@@ -311,14 +319,14 @@ Deeds above a world significance threshold enter the history record's live part,
 
 **The roll of adventurers** is a panel in the world view and the map.
 
-- **Results.** About 100 heroes at a time, sampled from the field (section 1) within reach, proportional to the strata's counts, familiar faces first. Unbookmarked results are released when the player moves on (closes the panel, replaces the query, or takes over a hero). Refining the search keeps the results that still match, releases the rest and samples new heroes to refill the list, within field limits.
+- **Results.** About 100 heroes at a time, sampled from the field (section 1) within reach, proportional to the strata's counts, familiar faces first. Results the player does not follow are released when the player moves on (closes the panel, replaces the query, or takes over a hero). Refining the search keeps the results that still match, releases the rest and samples new heroes to refill the list, within field limits.
 - **Filters.** Name (among seen and persistent heroes); level range; class; faction; region (cell, zone, near a point); current activity; status; renown.
-- **Detail.** The figure, stats, gear, traits in words ("bold, devout, generous"), goals ("seeks the shard of frost in the Varden Range"), relations, claimed deeds, the chronicle and the timeline; buttons **Bookmark**, **Follow** (the observer camera), **Subscribe** (which bookmarks) and **Jump in**.
+- **Detail.** The figure, stats, gear, traits in words ("bold, devout, generous"), goals ("seeks the shard of frost in the Varden Range"), relations, claimed deeds, the chronicle and the timeline; buttons **Follow** (a star: the hero persists and their events reach the player), **Watch** (the observer camera) and **Jump in**.
 - **The field on the map.** A density layer of the field within reach, by level band, faction or activity, shows where to search before the player searches.
 
-**Reach.** The search covers the cells within 100 km of where the player last controlled an adventurer, about 31,000 km² or some 35 zones. Bookmarked and other persistent heroes can be taken over wherever they are, and taking one over moves the anchor. The player's world therefore opens as their heroes travel: a bookmarked courier who sails to the far continent carries the player's reach there. **Portal magic** extends it: a persistent hero of high level with portal magic (P-003's class design decides who) adds a 100 km reach round each portal destination they know (capitals, attuned portal rings, P-026). Hostile factions' heroes appear in results only if the player's heroes have met them (open question 10).
+**Reach and rally flags** (D-167). Whenever the player leaves a hero, they plant a rally flag where that hero stood. The search covers the cells within 100 km of any rally flag (one flag covers about 31,000 km², some 35 zones), and the player can always return to a previous flag and search round it, so the progress made across the world is kept. Followed heroes can be taken over wherever they are, and leaving them plants a new flag. The player's world therefore opens as their heroes travel: a followed courier who sails to the far continent and is played there carries the player's reach to it. **Portal magic** extends it: a persistent hero of high level with portal magic (P-003's class design decides who) adds a 100 km reach round each portal destination they know (capitals, attuned portal rings, P-026). Hostile factions' heroes appear in results only if the player's heroes have met them (open question 10).
 
-**Subscriptions** are rules: _who_ (one persistent hero, or a filter over persistent heroes such as "my bookmarks, level 40 and up") × _what_ (event types) × _how_ (toast, log only, or toast and slow the clock). Event types: in danger (desperate), leveled up (every level or every tenth), entered a delve, found or joined a shard event, died, won or lost in PvP, captured, retired, heirloom passed; and world events from the field anywhere: a fortress falls, a war begins, a shard is taken. Every hero the player has controlled is subscribed to "in danger" and "died" by default; everything else starts quiet. Field adventurers have no individual events; their losses reach the news as counts.
+**Subscriptions** are rules: _who_ (one followed hero, or a filter over followed heroes such as "the heroes I follow, level 40 and up") × _what_ (event types) × _how_ (toast, log only, or toast and slow the clock). Event types: in danger (desperate), leveled up (every level or every tenth), entered a delve, found or joined a shard event, died, won or lost in PvP, captured, retired, heirloom passed; and world events from the field anywhere: a fortress falls, a war begins, a shard is taken. Following a hero subscribes the player to their "in danger" and "died" events, and to the rest by choice; everything else starts quiet. Field adventurers have no individual events; their losses reach the news as counts.
 
 **Delivery.** Toasts queue by priority (danger, then world events, then milestones), at most one every 8 s except danger, and merge within 5 s. While the player controls an adventurer, toasts sit small in a corner and never take focus. Everything also goes to a news log. Jump in is one click from the toast, the log, the roll and the map.
 
@@ -367,11 +375,11 @@ The field makes population size free; the budgets that bind are the full tier's 
 | D-047, profiles hold worlds and characters | Holds: the characters are the world's heroes of one faction; the save holds the field, the persistent heroes and the seen records |
 | D-058, crossings as transitions            | Holds; a passage may also play accelerated, or the player switches hero (D-164)                                                   |
 | D-083, `Math.random` outside the director  | The field and the individuals draw seeded streams (D-151, D-160); the full tier's combat is open question 9                       |
-| D-148, any adventurer of the faction       | Within reach, or persistent anywhere (D-163)                                                                                      |
+| D-148, any adventurer of the faction       | Within reach of a rally flag, or followed anywhere (D-163, D-167)                                                                 |
 | D-154, hundreds to thousands               | Superseded by the field (D-160)                                                                                                   |
 | D-155, a search over all adventurers       | About 100 at a time, within reach (D-163)                                                                                         |
 | P-016, a cleared camp stays cleared        | Named camps clear and refill on the field's tick; quest mobs respawn (section 7)                                                  |
-| Tone rules, no bodies that stay            | A spirit marker, not a body, marks a death (section 6)                                                                            |
+| Tone rules, no bodies that stay            | The fallen leave remains; how they look is open (D-169, section 6)                                                                |
 
 ### 14. Work packages
 
@@ -379,9 +387,9 @@ Numbered as packages here; each takes a `WP-<phase>.<n>` id when its phase opens
 
 **Phase 3, History simulation**
 
-1. **The population prototype.** Headless, one region, in `src/game/population/` (seeded; the lint's ban on `Math.random` extends to it), with tests in `tests/population/` and a soak tool `tools/population.preview.ts`. One region of a real seed's world graph, with stand-in cells (a town's villages and hamlets grouped to about a zone's size), stand-in factions (two or three), the trinity of classes and level bands by road distance from a stand-in start; and a small synthetic fixture for unit tests. It builds the field and a configurable tick (leveling, migration, losses, arrivals, camps cleared, unnamed deeds); the deterministic sampler (strata, slots, the seeded permutation, activities and places); accounting; release and re-search; seen-hero records and their projection; backstory claims; bookmarks held out of the field. No rendering, no interface. **Automated checks:**
+1. **The population prototype.** Headless, one region, in `src/game/population/` (seeded; the lint's ban on `Math.random` extends to it), with tests in `tests/population/` and a soak tool `tools/population.preview.ts`. One region of a real seed's world graph, with stand-in cells (a town's villages and hamlets grouped to about a zone's size), stand-in factions (two or three), the trinity of classes and level bands by road distance from a stand-in start; and a small synthetic fixture for unit tests. It builds the field and a configurable tick (leveling, migration, losses, arrivals, camps cleared, unnamed deeds); the deterministic sampler (strata, slots, the seeded permutation, activities and places); accounting; release and re-search; seen-hero records and their projection; backstory claims; followed heroes held out of the field; rally flags and reach. No rendering, no interface. **Automated checks:**
    - _Determinism_: the same state and query give the same heroes in the same order, a thousand times and across a save and reload.
-   - _Accounting_: random sequences of 100,000 operations (search, refine, release, bookmark, tick, move the anchor) keep every stratum non-negative, keep field plus held out equal to the total, and never sample past capacity; a stratum of three yields at most three.
+   - _Accounting_: random sequences of 100,000 operations (search, refine, release, follow, unfollow, tick, plant a flag, return to a flag) keep every stratum non-negative, keep field plus held out equal to the total, and never sample past capacity; a stratum of three yields at most three.
    - _Field balance_: every tick's change equals arrivals minus losses minus retirements; over a simulated year the total stays within 10% of its target, the level distribution settles, and no stratum runs away or dies out.
    - _Hero consistency_: over 10,000 searches across 365 simulated days, no hero's level falls between sightings; no hero appears after a death they claimed; no hero appears in two places at once or moves faster than travel allows; no list shows a hero twice; no deed takes more claimants than it took adventurers; no hero holds overlapping deeds in different places.
    - _Agreement_: seen heroes' projected leveling and death rates match the field's flows within a tolerance.
@@ -402,12 +410,12 @@ Numbered as packages here; each takes a `WP-<phase>.<n>` id when its phase opens
 6. **The adventurer record.** Section 3's record for instantiated, seen and persistent heroes; the player's creation screen writes the same record; the save holds the persistent heroes and the seen records. _Done when:_ a created hero and a thousand sampled ones round-trip through the save, and a sampled hero regenerates identically from their identity.
 7. **The decision layer.** Utility scoring for zones and activities, shared by the abstract and full tiers and, in aggregate, by the field's flows. _Done when:_ trait sweeps change choices in the expected direction on fixed seeds.
 8. **The calibration harness.** Headless full-tier fights over the grid of section 4; the tables, their tuning hash, and the field's rates derived from them. _Done when:_ abstract and full outcomes agree within the tolerance on a held-out grid.
-9. **Persistent heroes.** The abstract tier for bookmarked, played and met heroes, in the population worker. _Done when:_ 1,000 persistent heroes run within budget at 256× and a rerun from the same save gives the same world.
+9. **Persistent heroes.** The inexpensive abstract tier for followed heroes, in the population worker. _Done when:_ 1,000 persistent heroes run within budget at 256× and a rerun from the same save gives the same world.
 10. **Heroes in the world.** Instantiation from the sampler round the player; the tracked and full tiers; release; their figures in the world view. _Done when:_ the invariants of section 4 pass, the heroes at an inn are those a search there lists, and a headless render shows a road with heroes at three distances.
-11. **Control, switching and reach.** Create, take over, jump; bookmarks; the reach anchor; the observer camera; the time rules of section 5; spirit form, corpse run and resurrection. _Done when:_ the browser smoke test takes over three heroes, one beyond reach through a bookmark, within the jump-in budget.
+11. **Control, switching and reach.** Create, take over, jump; following; rally flags and reach; the observer camera; the time rules of section 5; spirit form, corpse run and resurrection. _Done when:_ the browser smoke test takes over three heroes, one beyond reach through a follow, within the jump-in budget.
 12. **The desperate state and the news.** Timers, toasts, the news log, the subscription engine, the clock's drop to 1×. _Done when:_ a scripted lost fight raises the toast at the right times and a jump-in turns it into a corpse run.
 13. **PvP.** Hostile encounters in the field and among individuals, guards, sanctuaries, level protection. _Done when:_ the rules of section 6 hold in a soak of a simulated season.
-14. **The roll of adventurers.** The panel of section 10: results within reach, release and refine, filters, detail, bookmarks, jump-in, the field's density layer on the map. _Done when:_ search stays within its budget and package 1's consistency checks pass when driven through the panel.
+14. **The roll of adventurers.** The panel of section 10: results within reach, release and refine, filters, detail, follow, watch, jump-in, the rally flags, the field's density layer on the map. _Done when:_ search stays within its budget and package 1's consistency checks pass when driven through the panel.
 
 **Phase 6, Quests, settlements and chronicles**
 
@@ -425,31 +433,33 @@ Numbered as packages here; each takes a `WP-<phase>.<n>` id when its phase opens
 **Phase 9, The sundered god**
 
 19. **World events and the shards race.** Sieges and fortress falls, wars between factions, the shard rumors' spread, the field's expeditions, the race's state on the map. _Done when:_ in a soak of a simulated year, world events change the world through the live record only, and the race advances at the director's pace.
+20. **Armies and battles.** Musters from the field, marches over the graph, the field's battle model, enlisting followed heroes, and the battle bubble round a hero the player controls. _Done when:_ a war's battles resolve in the field within the tick's budget, and a battle the player joins plays at full fidelity within the full tier's budget and feeds its outcome back.
 
 **Phase 10, Validation and polish**
 
-20. **The long soak.** A long game at full acceleration: budgets, the balance between factions, loss and arrival rates, the growth of the seen records and the deeds; a review of the multiplayer rules of section 11 against the code.
+21. **The long soak.** A long game at full acceleration: budgets, the balance between factions, loss and arrival rates, the growth of the seen records and the deeds; a review of the multiplayer rules of section 11 against the code.
 
 ## Open questions
 
 1. **Faction switching.** (a) New game only; (b) a costly defection: a quest chain that moves the player and their controlled hero to another faction, with renown lost, former allies hostile and every other hero of the old faction out of reach; (c) one hero defects and leaves the player's control, joining the other side under the simulation. Recommendation: (a) in phase 5; the simulation may produce (c) among uncontrolled heroes as a story; revisit (b) after playtests. Decision log D-158.
 2. **What "normal speed" is, and the tick's length.** One world second per real second, as today, or a compressed day (four real hours to a world day, so 6×)? The historian's tick depends on the answer: at 1:1 a calendar season is about three months of real play, so a seasonal tick would never fire within a session. Recommendation: prototype both speeds in phase 5 with package 4's field running, and choose the tick with the speed so a session of a few hours sees several ticks (about a world hour at 1:1, a few world hours at 6×); the historian still summarizes history by seasons over many ticks. Decision log D-159.
 3. **Observer mode's clock.** D-149 lets time run, and accelerate, while the player controls no one; the game stops only when it closes (D-164). Should observer mode instead pause the world, so time passes only for a hero the player is playing or traveling with?
-4. **Reach's anchor.** The last place the player controlled a hero (as decided), or the union of every place they have controlled one, which grows the reachable world as the player explores?
+4. **Rally flags.** Answered (D-167): every flag stays and reaches 100 km. Still open: may the player take a flag down, and do flags closer than 100 km merge in the map's list?
 5. **Several starts.** Level bands rise with road distance from one start (D-034). With a start per faction, a zone's band could come from the nearest start, with contested zones where bands from different starts meet; the curve's shape (P-002) then applies per faction.
 6. **Can the race end without the player?** If a rival faction binds the last shard: the director keeps the last shard (or the final battle) for the player; the world goes on into a new age with a new threat; or the game can be lost. Recommendation: the director keeps the final battle for the player's faction, and the race decides which shards each faction holds when it begins.
 7. **Knowledge.** Per hero, per faction or per player? When the player takes over a stranger, does the map they know come along? Recommendation: map knowledge per faction, rumors per hero.
-8. **What makes a hero persistent.** As proposed: bookmarked, played, or met (an interaction, not a sighting). Should there be a cap on persistent heroes (a soft limit of about 500 bookmarks, say), and should a persistent hero the player ignores for a long time return to the field?
+8. **Following by default.** Following is the player's mark (D-166), and meeting means interacting. Should the rally flag offer Follow ticked for the hero being left, so a played hero is rarely lost by accident? Recommendation: yes for heroes played more than an hour, no for brief takeovers. Is there a cap on followed heroes (about 500, say)?
 9. **Seeded combat.** Should the full tier's combat rolls also draw from the hero's stream, which allows replay and lockstep multiplayer, against D-083's freedom?
 10. **Hostile factions in the roll.** Not at all, only those the player's heroes have met (as proposed), or also the renowned?
-11. **Portal reach.** Must the portal-capable hero be the one the player controls, or does a bookmarked one suffice? Which destinations count: only those the hero attuned, or every capital?
+11. **Portal reach.** Must the portal-capable hero be the one the player controls, or does a followed one suffice? Which destinations count: only those the hero attuned, or every capital?
 12. **Jumping into high-level heroes.** Reach gates where, not who. Should taking over a hero far above the player's own progress be gated too, for theme-park clarity?
 13. **Multiplayer under static hosting.** A host browser as the authority with peer connections needs a signaling step that GitHub Pages cannot serve. Manual exchange, a third-party relay, or a small server later?
-14. **The look of a death.** A pack and a spirit lantern, a ring of light, or the figure kneeling until the corpse run ends? The tone rules say no bodies that stay.
-15. **Parties with the simulation.** May the player's hero group with heroes the decision layer drives? Those heroes would become persistent (met).
+14. **The remains of the fallen** (D-169). Corpses, as Niklas asks, against the tone rule of no bodies that stay: toy-like figures without blood that give way to the pack after a world day (recommended), or markers only.
+15. **Parties with the simulation.** May the player's hero group with heroes the decision layer drives? Grouping is meeting; the player may follow them.
 16. **Crowding.** How many heroes may one hub or inn show before it stops looking cozy, whatever the field holds?
 17. **The default population.** About 2% of the world's people, so about 35,000 on today's worlds, or a fixed figure per world?
+18. **Battles.** How large is the bubble round the player's hero in a battle (a few dozen combatants, recommended), and how strongly does its outcome weigh on the battle around it?
 
 ## Decision
 
-2026-12-01, Niklas: the frame of this proposal, as D-148 to D-156, and the changes to `docs/design.md`. The same day Niklas accepted the proposal ("exciting and novel"), which settles the roadmap's placement of the packages (D-157), and revised it: the two-tier population of the field and instantiated individuals (D-160, superseding D-154), deterministic sampling with accounting, seen-hero records and persistence (D-161), backstories from claimed deeds (D-162), search and reach (D-163), no offline simulation and the rules for leaving a hero (D-164), and the population prototype first (D-165). Open: faction switching (D-158), the meaning of normal speed and the tick's length (D-159), and the other open questions above.
+2026-12-01, Niklas: the frame of this proposal, as D-148 to D-156, and the changes to `docs/design.md`. The same day Niklas accepted the proposal ("exciting and novel"), which settles the roadmap's placement of the packages (D-157), and revised it: the two-tier population of the field and instantiated individuals (D-160, superseding D-154), deterministic sampling with accounting, seen-hero records and persistence (D-161), backstories from claimed deeds (D-162), search and reach (D-163), no offline simulation and the rules for leaving a hero (D-164), and the population prototype first (D-165). After a second review the same day Niklas refined it: following is the player's mark and the way heroes persist, and meeting means interacting (D-166); leaving a hero plants a rally flag, and the search reaches round every flag (D-167); heroes may serve in armies, and the player may take that role (D-168); the fallen leave remains and deeds (D-169, open on how remains look under the tone rules); the prototype is phase 3's first package (D-165); the abstract tier stays an inexpensive discrete simulation. Open: faction switching (D-158), the meaning of normal speed and the tick's length (D-159), the remains of the fallen (D-169), and the other open questions above.
