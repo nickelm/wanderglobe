@@ -19,7 +19,19 @@
  * and CANOPY_FADE (m: the canopy shell's range and fade, 12,000 and 3,000 in the app; a short
  * range brings the shell's fade band into view for the coplanarity check), OFF (layers switched
  * off, e.g. cover,trees: BENCH_LAYERS in src/app/bench/benchStats.ts), TRY (trials switched
- * on, e.g. prepass: BENCH_TRIALS there).
+ * on, e.g. prepass or micro: BENCH_TRIALS there), MICRO (the micro-facets' strength, 0 by
+ * default; TRY=micro is 1), GROUND (0: no ground metrics), GROUND_EVERY (the flat pane on
+ * every n-th frame, 10).
+ *
+ * The adapter (D-120): every result names the GPU it ran on (`machine.adapter`, and
+ * `machine.adapterFacts` with its class and every field Dawn gives) and what Dawn offers for each
+ * power preference (`machine.adapters`). On a machine with two GPUs, GPU_POWER=low-power runs
+ * on the low-power one and GPU_ADAPTER=<part of a name> on the one so named (tests/gpu/device.ts).
+ *
+ * The ground metrics (P-022, src/app/bench/groundMetrics.ts), on frames whose eye is under
+ * 10 m above the ground and outside the measured time: the largest flat pane within 20 m of the
+ * walker's feet and the passing rate of objects within 5 m, split by the ground under the feet
+ * (open, forest, built). The `ground` path is the walk's route at the 1.7 m eye.
  *
  * The clock is simulated: each frame advances the camera by STEP whatever the frame took, so
  * a run flies the same poses on every machine. Tile synthesis runs at the machine's own pace,
@@ -34,7 +46,18 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { it } from 'vitest';
 import { GENERATOR_VERSION } from '../src/world/worldStore';
-import { testGpu } from '../tests/gpu/device';
+import { testGpu, testGpuAdapters } from '../tests/gpu/device';
+import { adapterFacts, adapterLine } from '../src/app/bench/adapter';
+import {
+  drawnLevelAt,
+  groundClass,
+  largestFlatPane,
+  latticePatch,
+  PassingCounter,
+  passingObjectsNear,
+} from '../src/app/bench/groundMetrics';
+import { MAX_TILE_LEVEL } from '../src/core/tiles';
+import { Vec3d } from '../src/core/vec3d';
 import type { TerrainCounters } from '../src/app/bench/benchStats';
 import {
   mean,
@@ -78,6 +101,45 @@ interface BenchFrame {
   heapBytes: number;
   /** The image checks, on the frames they ran on. */
   checks?: CheckFrame;
+  /** The ground metrics, on frames near the ground (P-022). */
+  ground?: GroundFrame;
+}
+
+/** The ground under the walker in a frame (P-022, WP-2.29). */
+interface GroundFrame {
+  /** What the feet stand on: open, forest, built (road, pad, settlement), water. */
+  class: string;
+  /** The finest drawn terrain level under the feet. */
+  level: number;
+  /**
+   * On every GROUND_EVERY-th frame: the largest flat pane within 20 m (m²), its triangles, the
+   * triangles reaching into the disk and their mean area in it (m²).
+   */
+  pane?: number;
+  paneFaces?: number;
+  faces?: number;
+  meanFace?: number;
+}
+
+/** The ground metrics over a run's frames. */
+function summarizeGround(frames: BenchFrame[], passing: PassingCounter | null) {
+  const g = frames.flatMap((f) => (f.ground ? [f.ground] : []));
+  if (!g.length) return null;
+  const panes = g.filter((x) => x.pane !== undefined);
+  const byClass: Record<string, ReturnType<typeof stat> & { samples: number }> = {};
+  for (const c of new Set(panes.map((x) => x.class))) {
+    const v = panes.filter((x) => x.class === c).map((x) => x.pane!);
+    byClass[c] = { samples: v.length, ...stat(v) };
+  }
+  const levels: Record<string, number> = {};
+  for (const x of g) levels[x.level] = (levels[x.level] ?? 0) + 1;
+  return {
+    frames: g.length,
+    levels,
+    pane: { samples: panes.length, ...stat(panes.map((x) => x.pane!)), byClass },
+    meanFace: round(mean(panes.map((x) => x.meanFace!))),
+    passing: passing?.summary() ?? null,
+  };
 }
 
 function summarize(frames: BenchFrame[]) {
@@ -160,17 +222,29 @@ it(
     const adapter = [info?.vendor, info?.architecture, info?.device, info?.description]
       .filter(Boolean)
       .join(' ');
+    // The adapter check (D-120): the GPU of this run, and what each power preference offers.
+    const facts = adapterFacts(info);
+    const offered = (await testGpuAdapters()).map((a) => ({
+      preference: a.preference,
+      ...adapterFacts(a.info),
+    }));
     const machine = {
       adapter: adapter || 'unknown',
-      software: /llvmpipe|lavapipe|swiftshader/i.test(adapter),
+      adapterFacts: facts,
+      adapters: offered,
+      power: env.GPU_POWER ?? 'high-performance',
+      adapterFilter: env.GPU_ADAPTER ?? null,
+      software: facts.class === 'software',
       node: process.version,
       platform: `${process.platform} ${process.arch}`,
       commit: shell('git rev-parse --short HEAD'),
       dirty: shell('git status --porcelain') !== '',
     };
-    console.log(`adapter: ${machine.adapter}${machine.software ? ' (software)' : ''}`);
+    console.log(`adapter: ${adapterLine(facts)} (asked for ${machine.power})`);
+    for (const a of offered) console.log(`  ${a.preference} offers: ${adapterLine(a)}`);
     const date = new Date().toISOString().slice(0, 10);
     const rows: string[] = [];
+    const groundRows: string[] = [];
 
     for (const name of names) {
       const path = JSON.parse(
@@ -196,6 +270,45 @@ it(
       if (env.CANOPY_FADE) s.terrain.canopy.fade.value = Number(env.CANOPY_FADE);
       const off = switchOff(s, env.OFF);
       const trials = switchOn(s, env.TRY);
+      // MICRO=x: the micro-facets' strength (0, off, by default; TRY=micro is 1).
+      if (env.MICRO) s.terrain.micro.strength.value = Number(env.MICRO);
+      const micro = s.terrain.micro.strength.value;
+      // The ground metrics (P-022): near the ground only, outside the measured time.
+      const R = b.params.radius;
+      const groundOn = env.GROUND !== '0';
+      const groundEvery = Math.max(1, Number(env.GROUND_EVERY ?? 10));
+      const exempt = (d: Readonly<Vec3d>) => b.infra.isClear(d);
+      let passing: PassingCounter | null = null;
+      const lastSpot = new Vec3d();
+      let groundFrames = 0;
+      const measureGround = (): GroundFrame | undefined => {
+        const ob = s.observer;
+        if (!groundOn || ob.height > 10) return undefined;
+        const spot = ob.spot.clone().normalize();
+        const walked = passing ? Math.acos(Math.min(1, spot.dot(lastSpot))) * R : 0;
+        passing ??= new PassingCounter(R);
+        lastSpot.copy(spot);
+        const cls = groundClass(s, spot, exempt);
+        passing.sample(spot, walked, cls, passingObjectsNear(s, spot, 8, R));
+        const level = drawnLevelAt(s, spot) ?? MAX_TILE_LEVEL;
+        const out: GroundFrame = { class: cls, level };
+        if (groundFrames++ % groundEvery === 0) {
+          const patch = latticePatch(spot, {
+            radius: R,
+            level,
+            height: (d) => s.terrain.displaySurfaceAt(d, false),
+            exempt,
+          });
+          if (patch) {
+            const p = largestFlatPane(patch);
+            out.pane = round(p.area, 1);
+            out.paneFaces = p.faces;
+            out.faces = p.facesInDisk;
+            out.meanFace = round(p.meanFace, 1);
+          }
+        }
+        return out;
+      };
       s.volumetrics.skipWarmUp();
       b.head.renderer.info.autoReset = false;
       const acc: Record<string, number> = {};
@@ -210,7 +323,7 @@ it(
       const checks = env.CHECKS === '1' ? new ImageChecks(b.head.renderer, width, height) : null;
       const checkEvery = Math.max(1, Number(env.CHECK_EVERY ?? 1));
       let controlled = false;
-      const frame = async (t: number, check = false) => {
+      const frame = async (t: number, check = false, measuring = false) => {
         if (check && checks) {
           // The previous frame's tiles for this frame's camera (the pop check's first picture).
           place(t);
@@ -239,6 +352,7 @@ it(
               `${c.hiddenCracks} crack pixels with the nearest tile hidden`,
           );
         }
+        const ground = measuring ? measureGround() : undefined;
         // Tile and plan results resolve in tasks of their own: let them land between frames.
         await yieldToTasks();
         return {
@@ -252,6 +366,7 @@ it(
           gpuBytes: b.head.renderer.info.memory.total ?? 0,
           heapBytes: process.memoryUsage().heapUsed,
           checks: checked,
+          ground,
         } satisfies BenchFrame;
       };
 
@@ -279,9 +394,9 @@ it(
         ),
       );
       const worst = { coplanar: 0, cracks: 0, popped: 0 };
-      const tagged = `${date}${off.length ? `-off-${off.join('-')}` : ''}${trials.length ? `-try-${trials.join('-')}` : ''}${env.TAG ? `-${env.TAG}` : ''}`;
+      const tagged = `${date}${off.length ? `-off-${off.join('-')}` : ''}${trials.length ? `-try-${trials.join('-')}` : ''}${env.MICRO ? `-micro${env.MICRO}` : ''}${env.TAG ? `-${env.TAG}` : ''}`;
       for (let i = 0; i < count; i++) {
-        const f = await frame(i * step, i % checkEvery === 0);
+        const f = await frame(i * step, i % checkEvery === 0, true);
         frames.push(f);
         if (f.checks && checks) {
           for (const k of ['coplanar', 'cracks', 'popped'] as const) {
@@ -305,7 +420,7 @@ it(
             `${name}: ${(i * step).toFixed(1)} / ${duration} s, ${((performance.now() - r0) / 1000).toFixed(0)} s`,
           );
       }
-      const summary = summarize(frames);
+      const summary = { ...summarize(frames), ground: summarizeGround(frames, passing) };
       const result = {
         path: name,
         description: path.description,
@@ -320,6 +435,7 @@ it(
         hour,
         off,
         trials,
+        micro,
         machine,
         warmup: { frames: warm, seconds: round(warmSeconds, 1), settled: settled >= 3 },
         runSeconds: round((performance.now() - r0) / 1000, 1),
@@ -340,6 +456,28 @@ it(
         .join(', ');
       console.log(`${name}: ${file}\n${name}: sections, mean/p95 ms: ${top}`);
       if (sm.checks) console.log(`${name}: checks ${JSON.stringify(sm.checks)}`);
+      const gs = sm.ground;
+      if (gs) {
+        const ps = gs.passing;
+        groundRows.push(
+          `| ${name} | ${gs.pane.samples} | ${gs.pane.p50} | ${gs.pane.max} | ` +
+            `${Object.entries(gs.pane.byClass)
+              .map(([k, v]) => `${k} ${v.p50} (${v.samples})`)
+              .join(', ')} | ${gs.meanFace} | ${JSON.stringify(gs.levels)} | ` +
+            `${
+              ps
+                ? `${ps.objects} in ${ps.meters} m: ${ps.metersPerObject ?? '—'} m each; ${Object.entries(
+                    ps.byGround,
+                  )
+                    .map(
+                      ([k, v]) =>
+                        `${k} ${v.metersPerObject ?? '—'} (${v.objects} in ${v.meters} m)`,
+                    )
+                    .join(', ')}`
+                : '—'
+            } |`,
+        );
+      }
       checks?.dispose();
       b.dispose();
     }
@@ -351,6 +489,15 @@ it(
         ...rows,
       ].join('\n'),
     );
+    if (groundRows.length)
+      console.log(
+        [
+          '',
+          `| path | pane samples | largest flat pane p50 m² | max | p50 by ground (samples) | mean triangle in disk m² | levels under the feet (frames) | passing: objects, m per object, by ground |`,
+          '| --- | ---: | ---: | ---: | --- | ---: | --- | --- |',
+          ...groundRows,
+        ].join('\n'),
+      );
   },
   24 * 3_600_000,
 );

@@ -168,12 +168,15 @@ export const BENCH_LAYERS: Record<string, (s: WorldScene) => void> = {
  * Trials a benchmark run can switch on (`TRY=order` headless and in `npm run bench`,
  * `?benchTry=` in the browser; WP-2.11b): `order` draws the terrain after the other opaque
  * layers without the pre-pass (with `OFF=prepass`). The pre-pass and single-sided terrain
- * were trials here and are the default now (`OFF` switches them off).
+ * were trials here and are the default now (`OFF` switches them off). `micro` turns the
+ * micro-facets on at strength 1 (WP-2.29: their cost, P-022).
  */
 export const BENCH_TRIALS: Record<string, (s: WorldScene) => void> = {
   order: (s) => (s.terrain.terrainLast = true),
   // The depth pre-pass, off by default since 2026-11-30 (D-099).
   prepass: (s) => (s.terrain.prepass = true),
+  // The terrain's micro-facets, off by default (strength 0), at strength 1 (P-022, WP-2.29).
+  micro: (s) => (s.terrain.micro.strength.value = 1),
 };
 
 /** Switches off the named layers (a comma-separated list); throws on a name it does not know. */

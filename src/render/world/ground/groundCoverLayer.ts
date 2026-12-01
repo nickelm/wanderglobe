@@ -69,7 +69,13 @@ import { earthElevation, LAPSE_RATE } from '../../../world/climate';
 import { FARMABLE_BIOMES, srgbToLinear } from '../../common/palette';
 import { NO_LAKE } from '../../../world/gpu/tileSynth';
 import type { TileData } from '../../../world/gpu/tileSynth';
-import { COVER_KINDS, coverInCell, coverSeed, ROCK_KINDS } from '../../../world/groundCover';
+import {
+  COVER_HEIGHT,
+  COVER_KINDS,
+  coverInCell,
+  coverSeed,
+  ROCK_KINDS,
+} from '../../../world/groundCover';
 import type { CoverItem, CoverKind, CoverSite } from '../../../world/groundCover';
 import { buildModel } from '../../common/models/builder';
 import type { BuiltModel } from '../../common/models/builder';
@@ -970,6 +976,39 @@ export class GroundCoverLayer {
     });
     this.stats.instances = instances;
     this.stats.triangles = triangles;
+  }
+
+  /**
+   * Calls `fn` for each placed item whose base lies within `reach` m of `point` (planet-centered,
+   * m): an id (its chunk, kind and index), its kind, its base (planet-centered, m) and its height
+   * (m, the kind's height times its scale). For the benchmark's passing rate (P-022, WP-2.29);
+   * it reads the placed chunks and changes nothing.
+   */
+  forEachItemNear(
+    point: Readonly<Vec3d>,
+    reach: number,
+    fn: (id: string, kind: CoverKind, base: Readonly<Vec3d>, height: number) => void,
+  ): void {
+    const ex = this.terrain.exaggerationUniform.value;
+    const base = new Vec3d();
+    const at = point.clone().normalize();
+    for (const [key, c] of this.chunks) {
+      // Chunks out of reach along the ground: their centers more than a chunk's radius away.
+      const r = c.origin.length();
+      if (Math.acos(Math.min(1, c.origin.dot(at) / r)) * r > reach + 160) continue;
+      for (const [kind, data] of c.lists) {
+        for (let i = 0, n = data.length / COVER_FLOATS; i < n; i++) {
+          const o = i * COVER_FLOATS;
+          base.set(
+            c.origin.x + data[o]! + data[o + 3]! * ex,
+            c.origin.y + data[o + 1]! + data[o + 4]! * ex,
+            c.origin.z + data[o + 2]! + data[o + 5]! * ex,
+          );
+          if (base.distanceTo(point) <= reach)
+            fn(`${key}:${kind}:${i}`, kind, base, COVER_HEIGHT[kind] * data[o + 9]!);
+        }
+      }
+    }
   }
 
   /** The kind's mesh, with room for at least `capacity` items (null for none). */

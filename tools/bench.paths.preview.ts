@@ -1,5 +1,5 @@
 /**
- * Lays out the terrain benchmark's four camera paths on a seed (P-017, WP-1.11) and writes
+ * Lays out the terrain benchmark's camera paths on a seed (P-017, WP-1.11) and writes
  * them to tools/bench/paths/<name>.json, which are kept in the repository so every run flies
  * the same way. Run it again when the world under them changes (a GENERATOR_VERSION bump).
  *
@@ -9,6 +9,7 @@
  *
  * - walk: the walker's eye (2 m) at running speed (5.5 m/s) from a village over open ground,
  *   in through a forest edge and 200 m into closed forest, from the level-6 tiles' forest.
+ * - ground: the walk at a 1.7 m eye, for the ground metrics of P-022 (WP-2.29); not in `all`.
  * - summit: 20 s up the last 500 m to the highest point of the level-6 tiles near the highest
  *   global cell, from 30 m above the ground to 2 m, then a full turn in 40 s, looking at the
  *   horizon.
@@ -183,6 +184,13 @@ it('lays out the benchmark paths', async () => {
   }
   if (!walk) throw new Error('No village with a forest edge found for the walk');
   write(walk);
+  // ---- ground: the walk's route at the standing eye, for the ground metrics (P-022, WP-2.29).
+  write({
+    ...walk,
+    name: 'ground',
+    description: `The walk's route at a 1.7 m eye, for the ground metrics (P-022). ${walk.description}`,
+    keys: walk.keys.map((k) => ({ ...k, height: 1.7 })),
+  });
 
   // ---- summit: the highest land, the last 500 m up, then a full turn.
   // The highest global cell holds the range's top; its highest point on the level-6 tiles

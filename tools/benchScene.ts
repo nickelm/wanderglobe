@@ -42,6 +42,8 @@ export interface BenchScene {
   built: BuiltWorld;
   world: World;
   global: GlobalWorld;
+  /** The roads, settlements and clearings the scene draws. */
+  infra: InfraScene;
   calendar: WorldCalendar;
   /** Sets the clock (world time, s): sun, season, clouds and the weather. */
   setTime(t: number): void;
@@ -184,6 +186,7 @@ export async function benchScene(gpu: GpuContext, o: BenchSceneOptions): Promise
     built,
     world,
     global,
+    infra,
     calendar,
     setTime,
     dispose: () => {

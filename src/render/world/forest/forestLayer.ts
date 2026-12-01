@@ -214,6 +214,9 @@ const TRUNK_GROUPS = new Set(['trunk', 'wood']);
 export const INSTANCE_FLOATS = 12;
 export const GPU_FLOATS = 10;
 
+/** Half a part's diagonal and more (m): how far a part's trees stand from its center. */
+const TREE_PART_REACH = 600;
+
 /** A part of a tile: column `i`, row `j` of TREE_SPLIT². */
 export interface TreePart {
   i: number;
@@ -836,6 +839,8 @@ export function treeGeometry(
 
 /** One instance list of a part and the meshes its trees are compacted into. */
 interface TreeList {
+  /** `kind/variant`. */
+  key: string;
   data: Float32Array;
   range: 'near' | 'edge';
   /** [near, far, leafless]; any may be absent (no geometry, or an evergreen kind). */
@@ -1269,6 +1274,39 @@ export class ForestLayer {
     }
   }
 
+  /**
+   * Calls `fn` for each placed tree whose foot lies within `reach` m of `point` (planet-centered,
+   * m): an id (its part and index), its `kind/variant` and its foot (planet-centered, m). For the
+   * benchmark's passing rate (P-022, WP-2.29); it reads the placed parts and changes nothing.
+   */
+  forEachTreeNear(
+    point: Readonly<Vec3d>,
+    reach: number,
+    fn: (id: string, key: string, foot: Readonly<Vec3d>) => void,
+  ): void {
+    const ex = this.terrain.exaggerationUniform.value;
+    const foot = new Vec3d();
+    const at = point.clone().normalize();
+    for (const [tileKey, tile] of this.tiles) {
+      // Parts out of reach along the ground: their centers more than half a diagonal away.
+      const r = tile.origin.length();
+      if (Math.acos(Math.min(1, tile.origin.dot(at) / r)) * r > reach + TREE_PART_REACH) continue;
+      for (const list of tile.lists) {
+        const d = list.data;
+        for (let i = 0, n = d.length / INSTANCE_FLOATS; i < n; i++) {
+          const o = i * INSTANCE_FLOATS;
+          const h = Math.max(d[o + 6]!, 0) * ex;
+          foot.set(
+            tile.origin.x + d[o]! + d[o + 3]! * h,
+            tile.origin.y + d[o + 1]! + d[o + 4]! * h,
+            tile.origin.z + d[o + 2]! + d[o + 5]! * h,
+          );
+          if (foot.distanceTo(point) <= reach) fn(`${tileKey}:${list.key}:${i}`, list.key, foot);
+        }
+      }
+    }
+  }
+
   private build(inst: TreeInstances): TreeTile {
     const meshes: Mesh[] = [];
     const lists: TreeList[] = [];
@@ -1308,7 +1346,7 @@ export class ForestLayer {
         meshes.push(mesh);
         pair.push(mesh);
       }
-      lists.push({ data, range: variant === 'crown' ? 'near' : 'edge', meshes: pair });
+      lists.push({ key, data, range: variant === 'crown' ? 'near' : 'edge', meshes: pair });
     }
     return {
       meshes,
