@@ -6,7 +6,8 @@
  *
  *   npx vitest run --config vitest.tools.config.ts tools/render.preview.ts
  *   env: SEED (1983), TRES tectonic resolution (128), GRES global resolution (512),
- *        VIEWS comma list of view names (all; `checks` adds the Part I acceptance checks 1–5), W × H image size (1024 × 576),
+ *        VIEWS comma list of view names (all; `checks` adds the Part I acceptance checks 1–5; `stand`
+ *          the six standing views of P-022 on a meadow, a forest floor and a local road), W × H image size (1024 × 576),
  *        EX exaggeration (1, the world view's true scale), EDITS=0 leaves the terrain edits out (files get -unedited),
  *        FACETS=0 shades the terrain smoothly instead of in flat facets (files get -smooth),
  *        PERF=n times n more frames per view once loaded: ms per frame until the GPU is
@@ -117,6 +118,8 @@ import { DEFICIENCIES, cvdView } from './cvd';
 import { TileSynthesizer } from '../src/world/gpu/tileSynth';
 import { alignmentCorridors } from '../src/world/networks/alignments';
 import { PORTAL_VIEW, portalView, viewPose } from '../src/app/places';
+import { bearing } from '../src/app/bench/path';
+import { Walker, WalkerFigure, WALKER_RIG } from '../src/app/walker';
 import { tunnelRecords } from '../src/render/world/infra/tunnelRecords';
 import type { Alignments } from '../src/world/networks/alignments';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
@@ -199,7 +202,8 @@ export interface PreviewView {
     | 'hedges'
     | 'roadrow'
     | 'gallery'
-    | 'meadow';
+    | 'meadow'
+    | 'road';
   /**
    * With a target: face this far clockwise of the sun's azimuth (rad; 0 looks into
    * the sun, π puts it behind), standing back from the target along that heading.
@@ -248,6 +252,12 @@ export interface PreviewView {
   study?: { row: number; col: number };
   /** The nth tunnel portal of the aligned roads, framed from the road (VIEWS=portal, PORTAL=n). */
   portal?: number;
+  /**
+   * Standing on the target (WP-2.29, P-022): `eye` through the observer camera at `eyeHeight`
+   * above the ground, `chase` through the walker's chase camera behind its figure, as the app
+   * frames a walk. Faces along the road on the `road` target, else `sunHeading` off the sun.
+   */
+  stand?: 'eye' | 'chase';
 }
 
 /**
@@ -286,6 +296,8 @@ const TOWER_EDGE = 2000;
 const TOWER_HEIGHT = 30;
 /** The study's western horizon lies at least this far (rad) under the eye's level. */
 const STUDY_CLEAR = 0.3 * DEG;
+/** The standing eye of the `stand` views and the ground metrics' walk (m above the ground, P-022). */
+const STAND_EYE = 1.7;
 /** An observer view at the largest city's edge; the view's own fields aim it. */
 const TOWER = { dLat: 0, dLon: 0, altitude: 0, tilt: 0, heading: 0, observer: true } as const;
 
@@ -546,6 +558,29 @@ export const PREVIEW_VIEWS: PreviewView[] = [
     pitch: -12 * DEG,
     detail: true,
   },
+  // Standing on the ground (P-022, WP-2.29; VIEWS=stand renders all six): on open grassland
+  // (`meadow`), on the floor of dense forest (`forest`) and on a local road between settlements
+  // (`road`), through a 1.7 m eye and through the walker's chase camera, at 11:00 in clear air,
+  // the sun from the side (along the road on the road).
+  ...(['meadow', 'forest', 'road'] as const).flatMap((target) =>
+    (['eye', 'chase'] as const).map((stand): PreviewView => ({
+      name: `stand-${target}${stand === 'chase' ? '-chase' : ''}`,
+      weather: 'clear',
+      dLat: 0,
+      dLon: 0,
+      altitude: 0,
+      tilt: 0,
+      heading: 0,
+      localTime: 11,
+      target,
+      sunHeading: 100 * DEG,
+      observerBack: 0,
+      eyeHeight: STAND_EYE,
+      pitch: -8 * DEG,
+      detail: true,
+      stand,
+    })),
+  ),
   {
     // 120 m over a rural road with a row of trees, looking down at it.
     name: 'roadrow',
@@ -1118,7 +1153,8 @@ it('renders preview views', async () => {
       (v) =>
         !wanted ||
         wanted.split(',').includes(v.name) ||
-        (wanted.split(',').includes('checks') && v.check !== undefined),
+        (wanted.split(',').includes('checks') && v.check !== undefined) ||
+        (wanted.split(',').includes('stand') && v.stand !== undefined),
     ),
     ...(study && !map ? studyViews(studyElevations, studyWeather) : []),
     // VIEWS=portal: the nth tunnel portals (PORTAL=n or a list, default 0) from the road, as
@@ -1522,7 +1558,12 @@ it('renders preview views', async () => {
     roadrow: null,
     gallery: null,
     meadow: null,
+    road: null,
   };
+  /** The `road` target's heading along the road (rad clockwise from north). */
+  let roadHeading = 0;
+  /** The walker and its figure for the `stand` views through the chase camera. */
+  let stander: { walker: Walker; figure: WalkerFigure } | null = null;
   // Hedgerow country: the settled, farmable open cell anywhere whose
   // climate and region hedge the largest share of field boundaries.
   {
@@ -1735,6 +1776,54 @@ it('renders preview views', async () => {
           break;
         }
       }
+    }
+  }
+  // A local road between settlements for the `stand` views (WP-2.29): the middle of a stretch at
+  // least 60 m long through moist, open grassland or woodland 2 km from any built site, nearest the
+  // hedgerow target (else the farmland target or the check-1 town); the view faces along it.
+  {
+    const STAND_ROAD_BIOMES = new Set<number>([Biome.TemperateGrassland, Biome.TemperateForest]);
+    const from = targets.hedges ?? targets.farmland ?? checks.mixed ?? main;
+    let nearest = -2;
+    let along: Vec3d | null = null;
+    const seen = new Set<string>();
+    const rp = built.graph.roads.points;
+    for (let p = 0; p < rp.length / 3; p++) {
+      const pd = new Vec3d(rp[p * 3]!, rp[p * 3 + 1]!, rp[p * 3 + 2]!).normalize();
+      if (pd.dot(from) <= nearest || pd.dot(from) < Math.cos((80 * KM) / params.radius)) continue;
+      const key = tileKeyString(tileForDirection(pd, ROAD_TILE_LEVEL));
+      if (seen.has(key)) continue;
+      seen.add(key);
+      for (const st of infra.roadsInTile(key)) {
+        if (st.roadClass !== 1) continue;
+        if (Math.acos(Math.min(1, st.a.dot(st.b))) * params.radius < 60) continue;
+        const mid = st.a.clone().add(st.b).normalize();
+        if (mid.dot(from) <= nearest) continue;
+        const uvm = directionToCubeFace(mid);
+        const cellm =
+          uvm.face * n * n +
+          Math.min(n - 1, Math.floor(uvm.v * n)) * n +
+          Math.min(n - 1, Math.floor(uvm.u * n));
+        if (
+          global.height[cellm]! > 5 &&
+          lakeDepth[cellm]! <= 0 &&
+          global.finish.forest[cellm]! < 40 &&
+          STAND_ROAD_BIOMES.has(global.finish.biome[cellm]!) &&
+          scene.climate.sampleAt(mid)[2]! > 0.3 &&
+          infra.sitesNear(mid, 2000).length === 0
+        ) {
+          nearest = mid.dot(from);
+          targets.road = mid;
+          along = st.b;
+        }
+      }
+    }
+    if (targets.road && along) {
+      roadHeading = bearing(targets.road, along);
+      const km = (Math.acos(Math.min(1, nearest)) * params.radius) / KM;
+      console.log(
+        `road: a local road ${km.toFixed(1)} km out, heading ${(roadHeading / DEG).toFixed(0)}°`,
+      );
     }
   }
   // Open sea: the cell deeper than 150 m nearest the check-5 coast (or
@@ -2005,6 +2094,7 @@ it('renders preview views', async () => {
       scene.observer.collide = false;
     }
     scene.beforeDraw = null;
+    if (stander) stander.figure.group.visible = false;
     scene.cameraMode = station ? 'observer' : 'free';
     const localAt = (day: number) =>
       withLocalTime(day * DAY, o.lon, (v.localTime ?? 11) * HOUR, params, calendar);
@@ -2093,6 +2183,45 @@ it('renders preview views', async () => {
       } else {
         scene.observer.heading = Number(h) * DEG;
       }
+    }
+    if (v.stand && target && station && !process.env.OBS_HEADING) {
+      // Standing: along the road on the road target, else `sunHeading` clockwise of the sun.
+      const up = scene.observer.spot;
+      const east = new Vec3d(0, 1, 0).cross(up).normalize();
+      const north = up.clone().cross(east);
+      scene.observer.heading =
+        targetName === 'road'
+          ? roadHeading
+          : Math.atan2(scene.sun.dot(east), scene.sun.dot(north)) + (sunHeading ?? 0);
+    }
+    if (v.stand === 'chase') {
+      // The walker's chase camera behind its figure, as the app frames a walk: the figure
+      // stands on the drawn surface at the observer's spot, facing its heading.
+      stander ??= (() => {
+        const walker = new Walker(params.radius);
+        walker.groundAt = (d) => scene.terrain.displaySurfaceAt(d);
+        const figure = new WalkerFigure(scene.lighting);
+        scene.actors.add(figure.group);
+        return { walker, figure };
+      })();
+      const { walker, figure } = stander;
+      const spot = scene.observer.spot.clone();
+      const heading = scene.observer.heading;
+      const pose = () => {
+        walker.setPlace(spot, heading);
+        walker.update(0, scene.chase.target);
+      };
+      scene.chase.rig = WALKER_RIG;
+      scene.chase.stickyLook = true;
+      scene.chase.resetView();
+      scene.chase.reset();
+      pose();
+      figure.group.visible = true;
+      scene.cameraMode = 'chase';
+      scene.beforeDraw = (eye) => {
+        pose();
+        figure.place(walker, eye, scene.chase.fov / height);
+      };
     }
     scene.terrain.land.seasonPhase.value = seasonPhase(t, params, calendar);
     // HOURS shifts only the clouds' clock (to see them move with the sun held fixed).
