@@ -20,7 +20,7 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 | WP-2.12 | GPU tile pages                             | done        | P-017 package 3; 2.12a–c signed off 2026-12-01.                                         |
 | WP-2.3  | Settlements at fantasy scale               | done        | D-067, D-140 to D-142; `GENERATOR_VERSION` 7; signed off 2026-12-01.                    |
 | WP-2.31 | The near cover kit                         | done        | P-022 package 3; D-137, D-138; signed off 2026-12-01.                                   |
-| WP-2.13 | CDLOD terrain                              | in progress | P-017 package 4.                                                                        |
+| WP-2.13 | CDLOD terrain                              | in progress | P-017 package 4; split into 2.13a–d (2026-12-01), 2.13a first.                          |
 | WP-2.4  | Settlement plans from organic cores        | open        | D-068; first finds why buildings do not show in the browser.                            |
 | WP-2.14 | Levels 11 and 12, GPU detail               | open        | P-017 package 5.                                                                        |
 | WP-2.35 | Openings, the layered ground               | open        | P-025 package 1; D-110, D-111.                                                          |
