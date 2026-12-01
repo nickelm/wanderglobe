@@ -356,4 +356,128 @@ Niklas, 2026-11-30: the proposal is good and its recommendations stand. Recorded
 
 ## Appendix: measurements
 
-Empty until WP-2.29.
+### WP-2.29: the tooling (2026-12-01)
+
+- **Standing views.** `VIEWS=stand` in `tools/render.preview.ts` renders six views of seed 1983 at 11:00 in clear air: on open grassland (`meadow`, the target of `hover`), on the floor of the densely forested cell nearest the main continent (`forest`) and on a local road through moist grassland or woodland 2 km from any settlement, nearest the hedgerow country (`road`, facing along it); each from a 1.7 m eye pitched 8° down (`stand-<target>`) and through the walker's chase camera behind its figure, as the app frames a walk (`stand-<target>-chase`: the rig of `src/app/walker.ts`, its eye 2.7 m above the feet). Off the road they face 100° clockwise of the sun.
+- **The `ground` path.** The walk's route (village 150, open ground, a forest edge 350 m out, 610 m at 5.5 m/s) with the eye at 1.7 m instead of 2 m: `tools/bench/paths/ground.json`, laid out by `tools/bench.paths.preview.ts` with the others. It is not in `all`; `PATHS=ground` runs it. The walk keeps its 2 m, so P-017's baseline keeps its meaning.
+- **The metrics** (`src/app/bench/groundMetrics.ts`, read as D-133 says) run in the headless runner on every frame whose eye is under 10 m above the ground, outside the measured time: the passing rate on every frame, the largest flat pane on every tenth (`GROUND_EVERY`). Each result's `summary.ground` holds the pane's statistics in all and by the ground under the feet (open, forest, road), the drawn levels under the feet, and the passing rate with its counts by kind; the run prints a second table.
+- **Micro-facets on and off.** `TRY=micro` turns them on at strength 1 in both runners (`?benchTry=micro` in the browser), `MICRO=x` at another strength headless; off (strength 0) stays the default, and the app is unchanged.
+- **The adapter check** (D-120). Every result names its adapter: `machine.adapterFacts` holds a class (discrete, integrated, software or unknown, `src/app/bench/adapter.ts`), the reason for it and every field the platform gives. The headless runner also lists what Dawn offers for each power preference (`machine.adapters`), and `GPU_POWER=low-power` or `GPU_ADAPTER=<part of a name>` picks the other GPU. The browser run records what the low-power preference offers (`machine.lowPowerAdapter`), and its panel and `npm run bench` print the adapter and its class. Chromium hides the description by default, so an AMD adapter there reads as `unknown` unless `chrome://flags/#enable-webgpu-developer-features` is on; NVIDIA reads as discrete.
+
+### Stand renders, seed 1983 (lavapipe)
+
+Rendered with `VIEWS=stand` (1024 × 576, lavapipe; files `tools/out/wp229/render-1983-stand-*.png` on the machine that ran them, not kept in the repository):
+
+- `stand-meadow`, `stand-meadow-chase`: open grassland in the sun at 11:00. Green tufts stand on one level shade of ground that runs unbroken to the skyline; the chase view shows the figure among them and a bush beside it. The panes this proposal is about, as the player sees them.
+- `stand-forest`, `stand-forest-chase`: the floor of closed forest. A flat, dark green floor under the canopy shell, which reads black from below; no trunks, no cover, nothing between the eye and the shell's edges at the horizon. Today's forest floor (P-017: trees replace the shell near the camera only with WP-2.16).
+- `stand-road`, `stand-road-chase`: a local road between fields in hedgerow country, 74 km from the hedgerow target. Dirt road and tilled fields share the soil's brown (D-100), so the road hardly shows; a paler strip ahead of the walker ends at a triangle's edge a few meters on. Not traced; WP-2.30's road profile works on this view.
+
+`hover` and `skid` rendered nearly black on 2026-11-30 because of where they stand, not because of a fault: their eye is 150 m (250 m) back from the meadow target, inside a conifer stand and in a mountain's shadow at 16:00. With the trees off the ground shows, in shade; at 40 m up the same spot shows a sunlit valley. The standing views stand on the target itself, at 11:00.
+
+### Lavapipe numbers (not the G14)
+
+The `ground` path on lavapipe, 2026-12-01: 640 × 352, a step of 0.2 s (555 frames over 110.9 s of path), fair weather at 11:00, the pane on every fifth frame (111 samples, one every 5.5 m), generator 6; files `tools/out/wp229/bench-ground-2026-12-01[-try-micro].json` on the machine that ran them. On a software rasterizer the counts and the metrics mean what they mean on a GPU; the times do not.
+
+| Run                 | Frame p50 / p95 (ms) | GPU wait p50 (ms) | Largest flat pane p50 / max (m²) | By ground, p50 (samples)                             | Mean triangle in the disk (m²) | Level under the feet | Passing objects (m per object)                  |
+| ------------------- | -------------------: | ----------------: | -------------------------------: | ---------------------------------------------------- | -----------------------------: | -------------------- | ----------------------------------------------- |
+| micro-facets off    |        1,136 / 1,373 |             1,119 |                1,256.8 / 1,256.8 | open 1,256.8 (56), forest 1,256.8 (50), road 514 (5) |                           99.4 | 9 on every frame     | 1 in 609 m; 44 crown-only firs passed uncounted |
+| micro-facets on (1) |        1,121 / 1,421 |             1,103 |                1,256.8 / 1,256.8 | the same                                             |                           99.4 | 9 on every frame     | the same                                        |
+
+What it says:
+
+- **The pane is the whole disk.** On open ground and on the forest floor the median sample's largest pane is the full 20 m disk, 1,257 m² (π · 20²; means 1,185 open and 1,221 forest): on most samples every triangle within 20 m of the feet lies within 2° of one of them. The target is under 4 m², about 300 times smaller. On the road the exempt strip takes the rest. Only level 9 is ever drawn under the feet: 24 m quads, each triangle covering about 99 m² of the disk on average.
+- **Nothing passes.** One object in 609 m, a fir with a trunk at the forest's edge; the target is one per 3 m. The first 350 m lie inside the core of village 150's town, which the cover keeps out of, so not even a tuft passed; in the forest 44 firs passed within 5 m, all crown-only trees over the stand, which stand in the canopy and not on the floor.
+- **The micro-facets' cost does not show on lavapipe**: 1,103 against 1,119 ms of GPU wait is noise on a software rasterizer, where the frame is bound elsewhere. Their cost on the G14 is the number this package still owes.
+- The pane depends on the eye's height only through the level drawn under the feet, and the passing rate not at all, so the walk at 2 m should read the same (not run).
+
+### The adapter question
+
+The G14's browser runs of P-017 reported `amd rdna-3`. The G14 of D-077 pairs an AMD processor with an NVIDIA RTX 5070 Ti, so its only AMD adapter is the processor's integrated Radeon: those runs, and every laptop-tier figure measured so far, were on the integrated GPU. This follows from the names; no run has yet named both adapters, which is what the run below does. Why Chromium chose it is not verified either: the app asks for `high-performance`, but on Windows the GPU a browser draws with is set per program (Settings → System → Display → Graphics) and by the laptop's GPU mode, and Chromium has been known not to honor the request there.
+
+The question stays open until Niklas's run: _done when_ is not met.
+
+### For the G14 run (Niklas)
+
+In PowerShell, from the repository's folder (`C:\…\wanderglobe`). Environment variables stay set for the rest of the PowerShell window; `Remove-Item Env:NAME` clears one.
+
+**0. Before.** Plug the laptop in. Note the GPU mode in Armoury Crate (or G-Helper): _Eco_ switches the RTX off, _Standard_ keeps both GPUs, _Ultimate_ runs everything on the RTX. Run in _Standard_. Keep Task Manager open on Performance: the GPU 0 and GPU 1 graphs show which one works during a run.
+
+```powershell
+git fetch origin
+git checkout claude/vigilant-bohr-26kl2c
+npm install
+```
+
+**1. Headless, on what Dawn picks (high-performance).** Its first lines list both adapters and their classes.
+
+```powershell
+$env:PATHS = "ground"
+npx vitest run --config vitest.tools.config.ts tools/terrainBench.preview.ts
+$env:TRY = "micro"
+npx vitest run --config vitest.tools.config.ts tools/terrainBench.preview.ts
+Remove-Item Env:TRY
+```
+
+**2. Headless, on the low-power GPU** (if step 1 named two adapters):
+
+```powershell
+$env:GPU_POWER = "low-power"
+npx vitest run --config vitest.tools.config.ts tools/terrainBench.preview.ts
+$env:TRY = "micro"
+npx vitest run --config vitest.tools.config.ts tools/terrainBench.preview.ts
+Remove-Item Env:TRY
+Remove-Item Env:GPU_POWER
+Remove-Item Env:PATHS
+```
+
+**3. In the browser, as before** (this is what P-017's runs did). In a second PowerShell window:
+
+```powershell
+npm run build
+npm run preview
+```
+
+Leave it running; in the first window:
+
+```powershell
+$env:PATHS = "walk,ground"
+$env:ARGS = "--enable-webgpu-developer-features"
+$env:TAG = "default"
+npm run bench
+$env:TRY = "micro"
+$env:TAG = "default-micro"
+npm run bench
+Remove-Item Env:TRY
+```
+
+Watch Task Manager's GPU graphs during the run. `--enable-webgpu-developer-features` should let the browser report the adapter's full name; the result's `adapterFacts` shows whether it did.
+
+**4. In the browser, forced onto the RTX.** First try the switch:
+
+```powershell
+$env:ARGS = "--enable-webgpu-developer-features --force_high_performance_gpu"
+$env:TAG = "forced"
+npm run bench
+```
+
+If the log's `adapter class` line still names AMD, set Windows to give the benchmark's Chromium the RTX: find its program with
+
+```powershell
+Get-ChildItem "$env:LOCALAPPDATA\ms-playwright" -Recurse -Filter chrome.exe | Select-Object FullName
+```
+
+then Settings → System → Display → Graphics → Add desktop app → that `chrome.exe` → Options → High performance (it should name the RTX 5070 Ti), and run `npm run bench` again with the same `ARGS` and `TAG`. Once the log names NVIDIA, the run with micro-facets:
+
+```powershell
+$env:TRY = "micro"
+$env:TAG = "forced-micro"
+npm run bench
+Remove-Item Env:TRY
+Remove-Item Env:TAG
+Remove-Item Env:ARGS
+Remove-Item Env:PATHS
+```
+
+**What to send back.** The console output of each run (the adapter lines and the tables); the result files in `tools/out/` from today, `bench-ground-<date>*.json` and `bench-walk-<date>-browser*.json` / `bench-ground-<date>-browser*.json`; the GPU mode; which Task Manager graph moved in each browser run; and whether the Windows graphics setting was needed. With those, the appendix gets the G14's table, micro-facets on and off on each GPU, and D-120's answer.
+
+The switch names `--force_high_performance_gpu` and `--enable-webgpu-developer-features` are taken from Chromium and were not tried here (no GPU in the cloud container); the adapter check in each result shows whether they took effect.
