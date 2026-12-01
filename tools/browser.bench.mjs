@@ -20,9 +20,15 @@
  * default on lavapipe), TIMESTAMPS (0: no GPU timestamp queries), OFF (layers switched off
  * for the run, e.g. cover,trees; their names are BENCH_LAYERS in src/app/bench/benchStats.ts;
  * the files then end in -off-<layers>), TRY (trials switched on, e.g. prepass: BENCH_TRIALS
- * there; -try-<trials>), SETTLE (seconds at a path's first pose at most, 120), TIMEOUT
+ * there; -try-<trials>; TRY=micro turns the micro-facets on), SETTLE (seconds at a path's
+ * first pose at most, 120), TIMEOUT
  * (minutes for the whole run, 60; on lavapipe hours), TAG (added to the file names), OUT
- * (tools/out).
+ * (tools/out), ARGS (more Chromium switches, e.g. --force_high_performance_gpu; launch.mjs).
+ *
+ * Every result names its adapter (D-120): `machine.adapterFacts` with the class (discrete,
+ * integrated, software or unknown) and every field the browser gives, and
+ * `machine.lowPowerAdapter`, what the low-power preference offers. Chromium hides the
+ * adapter's description unless chrome://flags/#enable-webgpu-developer-features is on.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -114,7 +120,18 @@ try {
       log(`${r.path}: GPU passes, mean ms: ${top}`);
     }
   }
-  log(`adapter: ${results[0]?.machine.adapter}, GPU timestamps: ${results[0]?.machine.timestamps}`);
+  // The adapter check (D-120): which GPU the run used, and what low-power would have given.
+  const m = results[0]?.machine;
+  const f = m?.adapterFacts;
+  log(`adapter: ${m?.adapter}, GPU timestamps: ${m?.timestamps}`);
+  if (f) log(`adapter class: ${f.class} (${f.note}); fields: ${JSON.stringify(f.info)}`);
+  if (m?.lowPowerAdapter)
+    log(`low-power preference offers: ${m.lowPowerAdapter.name} [${m.lowPowerAdapter.class}]`);
+  if (f && f.class !== 'discrete')
+    log(
+      `note: the run's adapter is not known to be a discrete GPU (D-077 names the RTX 5070 Ti); ` +
+        'see P-022, appendix, for how to choose the GPU on the G14',
+    );
   console.log(`\n${table}\n`);
   const errors = await page.evaluate(() => window.__probe.gpuErrors);
   if (errors.length) log(`WebGPU errors: ${errors.slice(0, 3).join(' | ')}`);

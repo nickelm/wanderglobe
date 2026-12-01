@@ -21,6 +21,8 @@
  * table and a button that saves them as JSON.
  */
 import type { WebGPURenderer } from 'three/webgpu';
+import type { AdapterFacts } from './adapter';
+import { adapterFacts, adapterLine } from './adapter';
 import type { Vec3d } from '../../core/vec3d';
 import type { WorldScene } from '../../render/world/worldScene';
 import {
@@ -74,6 +76,10 @@ export interface BenchHost {
   generatorVersion: number;
   weather: string;
   adapter: string;
+  /** The adapter check (D-120): the renderer's adapter, its class and every field it gives. */
+  adapterFacts?: AdapterFacts;
+  /** What the browser offers for the low-power preference, for comparison; null if nothing. */
+  lowPowerAdapter?: () => Promise<AdapterFacts | null>;
 }
 
 /** One frame of a path. Times are milliseconds. */
@@ -145,6 +151,9 @@ export class BrowserBench {
   private readonly off: string;
   /** Trials switched on for the run (`?benchTry=`, BENCH_TRIALS). */
   private readonly trials: string;
+  /** The adapter of the run (D-120), and what the low-power preference offers. */
+  readonly adapter: AdapterFacts;
+  private lowPower: AdapterFacts | null = null;
 
   constructor(
     private readonly host: BenchHost,
@@ -164,6 +173,11 @@ export class BrowserBench {
     for (const n of this.off.split(',').filter(Boolean))
       if (!(n.trim() in BENCH_LAYERS)) throw new Error(`benchOff: unknown layer "${n}"`);
     this.hour = options.hour ?? 11;
+    this.adapter = host.adapterFacts ?? adapterFacts({ description: host.adapter });
+    void host
+      .lowPowerAdapter?.()
+      .then((f) => (this.lowPower = f))
+      .catch(() => undefined);
     const backend = host.renderer.backend as unknown as { trackTimestamp?: boolean };
     this.timestamps = backend.trackTimestamp === true;
     timeSections(host.globe, this.acc);
@@ -315,6 +329,8 @@ export class BrowserBench {
       trials: this.trials.split(',').filter(Boolean),
       machine: {
         adapter: this.host.adapter,
+        adapterFacts: this.adapter,
+        lowPowerAdapter: this.lowPower,
         timestamps: this.timestamps,
         userAgent: navigator.userAgent,
         cores: navigator.hardwareConcurrency,
@@ -446,7 +462,7 @@ export class BrowserBench {
   private show(): void {
     if (this.status === this.shownStatus && !this.done) return;
     this.shownStatus = this.status;
-    const head = `Benchmark (${this.timestamps ? 'GPU timestamps' : 'no GPU timestamps'}${this.off ? `, off: ${this.off}` : ''}${this.trials ? `, try: ${this.trials}` : ''}): ${this.status}`;
+    const head = `Benchmark on ${adapterLine(this.adapter)} (${this.timestamps ? 'GPU timestamps' : 'no GPU timestamps'}${this.off ? `, off: ${this.off}` : ''}${this.trials ? `, try: ${this.trials}` : ''}): ${this.status}`;
     if (!this.done) {
       this.panel.textContent = head;
       return;

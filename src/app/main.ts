@@ -53,6 +53,7 @@ import { RenderScaleController } from '../render/common/renderScale';
 import {
   describeAdapter,
   isOnWebGpuBackend,
+  isSoftwareAdapter,
   probeWebGpu,
   requestRendererDevice,
   rendererDevice,
@@ -146,6 +147,7 @@ import { nearestPlace, PLACE_LABELS, placeRegistry, resolveGoto } from './places
 import type { Place } from './places';
 import { PlacesPanel } from './placesPanel';
 import type { PlaceFilter } from './placesPanel';
+import { adapterFacts } from './bench/adapter';
 import { switchOff } from './bench/benchStats';
 import { StartScreen } from './startScreen';
 import type { SaveSummary } from './startScreen';
@@ -1686,6 +1688,11 @@ async function main(): Promise<void> {
             generatorVersion: GENERATOR_VERSION,
             weather: weatherPreset,
             adapter: describeAdapter(probe.adapter),
+            adapterFacts: adapterFacts(probe.adapter.info, isSoftwareAdapter(probe.adapter)),
+            lowPowerAdapter: async () => {
+              const a = await navigator.gpu.requestAdapter({ powerPreference: 'low-power' });
+              return a ? adapterFacts(a.info, isSoftwareAdapter(a)) : null;
+            },
           },
           benchPaths,
           {

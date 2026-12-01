@@ -168,6 +168,11 @@ describe('the browser benchmark', () => {
     expect(one!.summary.calls.max).toBe(80);
     expect(one!.summary.treesMax).toBe(1234);
     expect(one!.summary.gpu).toBeNull();
+    // The adapter check (D-120) names the adapter in every result.
+    expect(
+      (bench.results[0] as { machine: { adapterFacts: { name: string } } }).machine.adapterFacts
+        .name,
+    ).toBe('stand-in');
     // The camera ends where the path ends, and the clock with it.
     expect(s.places.at(-1)!.dir.distanceTo(latLonToDirection(0, 0.001))).toBeLessThan(1e-9);
     expect(s.time()).toBeCloseTo(1001, 6);
