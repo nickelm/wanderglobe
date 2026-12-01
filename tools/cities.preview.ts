@@ -11,6 +11,8 @@
  * VILLAGES (12), DRAW (number of plans to draw per tier, 1), OUT (tools/out),
  * REPORT=path writes the Markdown metrics, ONLY=city|town|village.
  */
+import { CITY_POPULATION, TOWN_POPULATION } from '../src/world/settlements/tiers';
+import { VILLAGE_MIN_POPULATION } from '../src/world/graph/graph';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { it } from 'vitest';
@@ -146,7 +148,10 @@ it('plans settlements', () => {
     );
     const setupMs = performance.now() - t1;
     const s = g.settlements;
-    const order = [...s.population.keys()].sort((a, b) => s.population[b]! - s.population[a]!);
+    // Hamlets are not planned (WP-2.4 gives them clusters).
+    const order = [...s.population.keys()]
+      .filter((i) => s.population[i]! >= VILLAGE_MIN_POPULATION)
+      .sort((a, b) => s.population[b]! - s.population[a]!);
     const byTier: number[][] = [[], [], []];
     for (const i of order) byTier[sw.graph ? planTier(s.population[i]!) : 0]!.push(i);
     for (const i of order)
@@ -244,5 +249,5 @@ it('plans settlements', () => {
 });
 
 function planTier(population: number): number {
-  return population >= 200_000 ? 0 : population >= 15_000 ? 1 : 2;
+  return population >= CITY_POPULATION ? 0 : population >= TOWN_POPULATION ? 1 : 2;
 }

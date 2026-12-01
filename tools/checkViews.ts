@@ -26,7 +26,7 @@ import { FARMABLE_BIOMES } from '../src/render/common/palette';
 import { Biome } from '../src/world/biomes';
 import type { GlobalWorld } from '../src/world/globalPipeline';
 import type { WorldGraph } from '../src/world/graph/graph';
-import { settlementPoint } from '../src/world/graph/graph';
+import { settlementPoint, TOWN_MIN_POPULATION } from '../src/world/graph/graph';
 import { WorldSampler } from './landscapeSpots';
 
 export interface CheckTargets {
@@ -133,7 +133,7 @@ export async function findCheckTargets(
   let best = 0;
   const sp = graph.settlements;
   for (let i = 0; i < sp.cells.length; i++) {
-    if (sp.population[i]! < 5000) continue;
+    if (sp.population[i]! < TOWN_MIN_POPULATION) continue;
     const p = new Vec3d(...settlementPoint(sp, i));
     if (!near(p)) continue;
     let n = 0;

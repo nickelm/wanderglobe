@@ -22,6 +22,7 @@ const ROAD: readonly Rgb[] = [
 ];
 const ROAD_PX = [1.6, 0.8];
 const TOWN: Rgb = [1, 1, 1];
+const TRACK: Rgb = [0.55, 0.5, 0.42];
 const BRIDGE: Rgb = [0.1, 0.1, 0.1];
 
 /** Roads, local roads first so main roads draw on top. */
@@ -37,6 +38,9 @@ export function drawRoads(c: MapCanvas, roads: RoadNetwork, color?: Rgb): void {
 
 export function drawGraph(c: MapCanvas, g: WorldGraph): void {
   for (const lane of g.lanes) c.polyline(lane.points, 2, () => LANE);
+  const t = g.tracks;
+  for (let k = 0; k < (t?.count ?? 0); k++)
+    c.polyline(t.points.subarray(t.offsets[k]! * 3, t.offsets[k + 1]! * 3), 0.5, () => TRACK);
   drawRoads(c, g.roads);
   for (let i = 0; i < g.bridges.cells.length; i++) {
     c.square(
@@ -48,7 +52,8 @@ export function drawGraph(c: MapCanvas, g: WorldGraph): void {
   const s = g.settlements;
   for (let i = 0; i < s.cells.length; i++) {
     const kind = settlementKind(s.population[i]!);
-    c.dot(settlementPoint(s, i), kind === 'city' ? 3 : kind === 'town' ? 2 : 1.2, TOWN);
+    const r = kind === 'city' ? 3 : kind === 'town' ? 2 : kind === 'village' ? 1.2 : 0.6;
+    c.dot(settlementPoint(s, i), r, TOWN);
   }
   for (const n of g.nodes) {
     for (let i = 0; i < n.ports.cells.length; i++) c.dot(sitePoint(n.ports, i), 2, PORT);

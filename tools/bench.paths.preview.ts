@@ -136,7 +136,7 @@ it('lays out the benchmark paths', async () => {
   const main = new Vec3d(...world.info.mainContinent);
   // Villages with forest in their global cell's neighborhood, nearest the main continent first.
   const villages = [...sp.cells.keys()]
-    .filter((i) => sp.population[i]! < TOWN_POPULATION)
+    .filter((i) => sp.population[i]! < TOWN_POPULATION && sp.population[i]! >= 100)
     .map((i) => ({ i, p: new Vec3d(...settlementPoint(sp, i)) }))
     .filter(({ p }) => {
       let best = 0;

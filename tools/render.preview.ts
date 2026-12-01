@@ -1056,10 +1056,11 @@ function cityTargets(
         : -Infinity,
     ),
   );
+  // A large Western village (D-067: 100–1,000 people).
   out.village = at(
     best((i) =>
-      pop(i) >= 6000 && pop(i) <= 12_000 && sw.styles[i] === Style.Western
-        ? -Math.abs(pop(i) - 9000)
+      pop(i) >= 500 && pop(i) < TOWN_POPULATION && sw.styles[i] === Style.Western
+        ? -Math.abs(pop(i) - 750)
         : -Infinity,
     ),
   );
@@ -1080,12 +1081,12 @@ function cityTargets(
   return out;
 }
 
-/** The settlement closest to 20,000 people (log scale): the town view. */
+/** The settlement closest to 3,000 people (log scale), a town (D-067): the town view. */
 function townTarget(sp: WorldGraph['settlements']): Vec3d | null {
   let best = -1;
   let score = Infinity;
   for (let i = 0; i < sp.cells.length; i++) {
-    const d = Math.abs(Math.log(Math.max(sp.population[i]!, 1) / 20_000));
+    const d = Math.abs(Math.log(Math.max(sp.population[i]!, 1) / 3_000));
     if (d < score) {
       score = d;
       best = i;
@@ -1801,7 +1802,7 @@ it('renders preview views', async () => {
     const from = targets.hedges ?? targets.farmland ?? checks.mixed ?? main;
     /** Towns and cities with their cobbles' reach (rad). */
     const cobbles = infra.sites
-      .filter((s) => s.kind === 'town' && settlementKind(s.population) !== 'village')
+      .filter((s) => s.kind === 'town' && ['town', 'city'].includes(settlementKind(s.population)))
       .map((s) => ({
         point: s.point,
         reach: COBBLE_RANGE[settlementKind(s.population) as 'town' | 'city'] / params.radius,

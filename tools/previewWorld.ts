@@ -14,7 +14,8 @@ import { finishWorld } from '../src/world/finishWorld';
 import { buildGlobalWorld, restoreGlobalWorld } from '../src/world/globalPipeline';
 import type { GlobalWorld } from '../src/world/globalPipeline';
 import type { PlanetParams } from '../src/world/params';
-import { generateWorld } from '../src/world/pipeline';
+import { buildWorld } from '../src/world/worldBuild';
+import { zoneSettlements } from '../src/world/zones';
 import type { World } from '../src/world/pipeline';
 import { GENERATOR_VERSION, worldKey } from '../src/world/worldStore';
 import type { StoredWorld } from '../src/world/worldStore';
@@ -42,10 +43,12 @@ export async function previewWorld(
     }
   }
   const t0 = performance.now();
-  const world = generateWorld(params, { resolution: tectonicN });
+  // The coarse pass with its graph, as the app runs it: the zones read its settlements.
+  const built = buildWorld(params, { resolution: tectonicN });
+  const world = built.world;
   const global = await buildGlobalWorld(gpu, params, world, {
     n: globalN,
-    finish: async (input) => finishWorld(input),
+    finish: async (input) => finishWorld({ ...input, settlements: zoneSettlements(built.graph) }),
   });
   console.log(`world ${key}: generated in ${((performance.now() - t0) / 1000).toFixed(1)} s`);
   const stored: StoredWorld = {
