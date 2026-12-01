@@ -116,13 +116,12 @@ describe('map infrastructure on a generated world', () => {
     }
   });
 
-  it('marks cities and towns at both bands, villages and hamlets only near the ground', () => {
+  it('marks cities at both bands, towns, villages and hamlets only near the ground', () => {
     const sets = layoutCityGlyphs(w.graph.settlements, () => 0);
     const count = (kind: string, band: string) =>
       sets.find((x) => x.kind === kind && x.band === band)?.count ?? 0;
     expect(count('city', 'continent')).toBe(count('city', 'region'));
-    expect(count('town', 'continent')).toBe(count('town', 'region'));
-    for (const k of ['village', 'hamlet']) {
+    for (const k of ['town', 'village', 'hamlet']) {
       expect(count(k, 'continent')).toBe(0);
       expect(count(k, 'region')).toBeGreaterThan(0);
     }

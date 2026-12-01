@@ -4,8 +4,8 @@
  * kind (hamlet, village, town, city; D-067). Pure TypeScript; the glyph layer draws the
  * sets.
  *
- * Cities and towns show from the Continent band, every settlement in the Region band,
- * hamlets as a house and a barn.
+ * Cities show from the Continent band, every settlement in the Region band, hamlets as
+ * a house and a barn.
  * Sizes are per band, like the geographic glyphs, so a glyph keeps roughly its size
  * in pixels within its band. Each glyph turns by a heading hashed from its index.
  */
@@ -16,7 +16,7 @@ import { SETTLEMENT_GLYPHS } from '../glyphLayout';
 
 /** Base width (m) of each class's glyph per band; missing classes do not show. */
 export const CITY_GLYPH_WIDTH: Record<GlyphBand, Partial<Record<SettlementGlyph, number>>> = {
-  continent: { town: 11e3, city: 20e3 },
+  continent: { city: 20e3 },
   region: { hamlet: 1.1e3, village: 2e3, town: 3.6e3, city: 6.5e3 },
 };
 

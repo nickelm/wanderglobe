@@ -289,16 +289,13 @@ describe('band content tables', () => {
     expect(bandsFor('continent', 0.5)).toEqual(['globe']);
     expect(bandsFor('peak', 0.4)).toEqual(['region']);
     expect(bandsFor('peak', 0.6)).toEqual(['continent', 'region']);
-    expect(bandsFor('town', 0.55)).toEqual(['region']);
-    expect(bandsFor('town', 0.65)).toEqual(['continent', 'region']);
+    expect(bandsFor('town', 0.65)).toEqual(['region']);
     expect(bandsFor('hamlet', 0.15)).toEqual(['region']);
     // Kinds rank above each other; within a kind, the larger first.
     expect(settlementImportance(10_000)).toBeGreaterThan(settlementImportance(9_900));
     expect(settlementImportance(1_000)).toBeGreaterThan(settlementImportance(990));
     expect(settlementImportance(100)).toBeGreaterThan(settlementImportance(99));
     expect(settlementImportance(5_000)).toBeGreaterThan(settlementImportance(2_000));
-    expect(settlementImportance(5_000)).toBeGreaterThanOrEqual(0.6);
-    expect(settlementImportance(1_500)).toBeLessThan(0.6);
     expect(bandsFor('continent', 1)).toEqual(['globe']);
     expect(peakText('Mount Seir', 1036.4)).toBe('Mount Seir 1,036 m');
   });

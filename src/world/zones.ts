@@ -463,9 +463,40 @@ export function segmentZones(
     }
   }
   // 4c. Every settled zone holds a village (D-067, D-141): a zone whose settlements are all
-  // hamlets joins the neighbor it shares the longest border with, until none is left or
-  // such a zone has no neighbor on land.
+  // hamlets joins the neighbor it shares the longest border with (an island, the nearest zone
+  // within `isletReach` across the water), until none is left.
   if (settlements) {
+    /** The zone nearest to zone `a` across any cells, within `isletReach`, or −1. */
+    const nearestAcross = (a: number): number => {
+      const reach = Math.max(1, Math.round(T.isletReach / cellSize));
+      const seen = new Set<number>();
+      let frontier: number[] = [];
+      for (let c = 0; c < count; c++) {
+        if (zone[c]! >= 0 && find(zone[c]!) === a) {
+          frontier.push(c);
+          seen.add(c);
+        }
+      }
+      for (let step = 1; step <= reach && frontier.length > 0; step++) {
+        const next: number[] = [];
+        let best = -1;
+        for (const c of frontier) {
+          neighbors8(n, c, nb);
+          for (let k = 0; k < 8; k++) {
+            const m = nb[k]!;
+            if (m < 0 || seen.has(m)) continue;
+            seen.add(m);
+            const b = zone[m]! >= 0 ? find(zone[m]!) : -1;
+            if (b >= 0 && b !== a) {
+              if (best < 0 || b < best) best = b;
+            } else next.push(m);
+          }
+        }
+        if (best >= 0) return best;
+        frontier = next;
+      }
+      return -1;
+    };
     const at = new Vec3d();
     const uv = { face: 0, u: 0, v: 0 } as CubeFaceUv;
     const cellsOf: number[] = [];
@@ -524,6 +555,8 @@ export function segmentZones(
             bestLen = len;
           }
         }
+        // An island of hamlets joins the nearest zone across the water, as islets do.
+        if (best < 0) best = nearestAcross(a);
         if (best < 0) continue;
         parent[a] = best;
         size[best]! += size[a]!;
