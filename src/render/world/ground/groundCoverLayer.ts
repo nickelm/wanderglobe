@@ -103,6 +103,8 @@ import { canopySeed, fieldAt } from '../../../world/canopy';
 import { airVelocity } from '../../../world/weather/wind';
 import type { WeatherView } from '../../../world/weather/frame';
 import type { RiverStretch } from '../forest/forestLayer';
+import { coverClass } from '../infra/roadProfile';
+import type { CoverClass } from '../infra/roadProfile';
 
 type V3 = Node<'vec3'>;
 
@@ -175,8 +177,11 @@ const TINTED_GROUPS = new Set(['dark', 'mid', 'light']);
 export interface CoverContext {
   /** Climate at a direction: (sea-level °C, half-range K, moisture, valley floor m). */
   climate: (d: Readonly<Vec3d>, out: Float32Array) => Float32Array;
-  /** Directions where nothing may stand (towns, pads, roads), widened by `extra` m. */
-  clear?: (d: Readonly<Vec3d>, extra?: number) => boolean;
+  /**
+   * Directions where nothing may stand (towns, pads, roads), widened by `extra` m; with `cover`,
+   * a road keeps that class of cover off by its profile (`profileKeepsOff`, WP-2.30).
+   */
+  clear?: (d: Readonly<Vec3d>, extra?: number, cover?: CoverClass) => boolean;
   /**
    * `clear` for the directions within `reach` m of `center`, with the clearings near it
    * gathered once; used per chunk when given.
@@ -184,7 +189,7 @@ export interface CoverContext {
   clearNear?: (
     center: Readonly<Vec3d>,
     reach: number,
-  ) => (d: Readonly<Vec3d>, extra?: number) => boolean;
+  ) => (d: Readonly<Vec3d>, extra?: number, cover?: CoverClass) => boolean;
   /** Habitability 0..1: fields on settled, farmable, flat land. */
   habitability?: (d: Readonly<Vec3d>) => number;
   /** River stretches near a level-9 tile. */
@@ -201,7 +206,17 @@ export interface CoverChunk {
   /** Mean height of its ground (m, before exaggeration), to place its bounds. */
   lift: number;
   lists: Map<CoverKind, Float32Array>;
+  /**
+   * Per cell of the chunk (row by row, `span` a side): FIELD_CELL_FIELD inside a field,
+   * FIELD_CELL_VERGE on its verge near a boundary, else 0; for the ground metrics (D-135).
+   */
+  fields: Uint8Array;
 }
+
+/** A cell inside a field (farmland at least half, away from the field's boundary). */
+export const FIELD_CELL_FIELD = 1;
+/** A cell of farmland on a field's verge, near its boundary. */
+export const FIELD_CELL_VERGE = 2;
 
 function smooth(e0: number, e1: number, x: number): number {
   const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
@@ -376,6 +391,7 @@ export function* coverPlacer(
   };
 
   const out = new Map<CoverKind, number[]>();
+  const fields = new Uint8Array(span * span);
   const climate = new Float32Array(4);
   const items: CoverItem[] = [];
   const p = new Vec3d();
@@ -413,6 +429,8 @@ export function* coverPlacer(
         farmland > 0 && ctx.fieldSeed !== undefined
           ? smooth(5, 1.5, fieldAt(d.x * R, d.y * R, d.z * R, ctx.fieldSeed).edge)
           : 0;
+      if (farmland >= 0.5)
+        fields[b * span + a] = verge >= 0.5 ? FIELD_CELL_VERGE : FIELD_CELL_FIELD;
       // Banks: a few meters from a river's water or above a lake's shore.
       const gap = stretches.length > 0 ? waterGap(d) : Infinity;
       const riverBank = gap > 0 ? smooth(10, 1.5, gap) : 0;
@@ -443,7 +461,7 @@ export function* coverPlacer(
         const isx = sx + it.u;
         const isy = sy + it.v;
         dirAt(isx, isy, p);
-        if (nearClear && clear!(p, 1)) continue;
+        if (nearClear && clear!(p, 1, coverClass(it.kind))) continue;
         if (nearWater && inWater(p, 1)) continue;
         const { k, w } = triangleAt(isx, isy);
         let bx = 0;
@@ -493,7 +511,7 @@ export function* coverPlacer(
   for (const [kind, list] of out) lists.set(kind, Float32Array.from(list));
   let lift = 0;
   for (const h of vh) lift += h;
-  return { tile: t, part, origin, lift: lift / vh.length, lists };
+  return { tile: t, part, origin, lift: lift / vh.length, lists, fields };
 }
 
 /** A kit model's triangles with its occlusion baked into the color, and a tint weight per vertex. */
@@ -563,7 +581,7 @@ export class GroundCoverLayer {
   private readonly center = new Vec3d();
   private filledAt: Vec3d | null = null;
   private readonly filledForward = new Vec3d();
-  private clearings: ((d: Readonly<Vec3d>, extra?: number) => boolean) | undefined;
+  private clearings: CoverContext['clear'];
   private clearNear: CoverContext['clearNear'];
   private habitability: ((d: Readonly<Vec3d>) => number) | undefined;
 
@@ -718,7 +736,9 @@ export class GroundCoverLayer {
 
   /** The infrastructure the cover keeps off (towns, pads, roads) and the fields. */
   setInfrastructure(scene: InfraScene | null): void {
-    this.clearings = scene ? (d, extra = 0) => scene.isClear(d, false, extra) : undefined;
+    this.clearings = scene
+      ? (d, extra = 0, cover) => scene.isClear(d, false, extra, cover)
+      : undefined;
     this.clearNear = scene ? (c, reach) => scene.clearTester(c, reach) : undefined;
     this.habitability = scene
       ? (d) => habitabilityAt(scene.habitability, scene.habitabilityResolution, d)
@@ -1009,6 +1029,26 @@ export class GroundCoverLayer {
         }
       }
     }
+  }
+
+  /**
+   * The field cell under unit direction `d` as placement sampled it: FIELD_CELL_FIELD inside
+   * a field, FIELD_CELL_VERGE on a field's verge, 0 elsewhere; null where no chunk is placed.
+   * The ground metrics exempt fields by it (D-135).
+   */
+  fieldAt(d: Readonly<Vec3d>): number | null {
+    const k = tileForDirection(d, COVER_TILE_LEVEL);
+    const uv = directionToCubeFace(d);
+    const n = TILE_TEXELS * (1 << COVER_TILE_LEVEL);
+    const span = TILE_TEXELS / COVER_SPLIT;
+    const inTile = (x: number) => Math.min(TILE_TEXELS - 1e-6, Math.max(0, x));
+    const sx = inTile(uv.u * n - k.x * TILE_TEXELS);
+    const sy = inTile(uv.v * n - k.y * TILE_TEXELS);
+    const i = Math.floor(sx / span);
+    const j = Math.floor(sy / span);
+    const c = this.chunks.get(`${tileKeyString(k)}/${i}/${j}`);
+    if (!c) return null;
+    return c.fields[(Math.floor(sy) - j * span) * span + (Math.floor(sx) - i * span)] ?? 0;
   }
 
   /** The kind's mesh, with room for at least `capacity` items (null for none). */

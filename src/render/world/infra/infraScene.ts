@@ -34,6 +34,8 @@ import { alignedPoint, linksByLine } from '../../../world/networks/alignments';
 import type { Alignments } from '../../../world/networks/alignments';
 import { NETWORK } from '../../../world/networks/link';
 import { causewayFill, roadCode, segmentFill } from './causeways';
+import { profileKeepsOff } from './roadProfile';
+import type { CoverClass } from './roadProfile';
 import { blockHash, foldGridAngle, urbanSpacing } from './urbanPattern';
 import { cuttingPoints, tunnelMouthSegments, tunnelPoint, tunnelRecords } from './tunnelRecords';
 import type { UrbanInfo } from './urbanPattern';
@@ -176,6 +178,11 @@ export interface Clearing {
   r: number;
   /** Roads and pavement (no buildings either), as opposed to built-up areas. */
   paved: boolean;
+  /**
+   * A road's own clearing: its half-width (m) and drawn surface, so the ground cover can keep
+   * to the road profile (`profileKeepsOff`) instead of the whole clearing.
+   */
+  road?: { half: number; surface: RoadSurface };
 }
 
 /** Clearings indexed by level-CLEARING_LEVEL tile, for tree placement. */
@@ -256,7 +263,7 @@ export class InfraScene {
     const addRoads = (r: RoadNetwork) => {
       for (let k = 0; k < r.count; k++) {
         const w = ROAD_WIDTH[r.roadClass[k]!]!;
-        const surface = r.surface[k]!;
+        const surface = r.surface[k]! as RoadSurface;
         const road = roadIndex++;
         let along = 0;
         const link = aligned?.get(k);
@@ -309,8 +316,9 @@ export class InfraScene {
             continue;
           }
           segs.push(a[0]!, a[1]!, a[2]!, b[0]!, b[1]!, b[2]!, w, w);
-          codes.push(roadCode(cobbled(va, vb) ? RoadSurface.Paved : surface, fill(i)));
-          this.clear(va, vb, w / 2 + ROAD_CLEARING, true);
+          const drawn = cobbled(va, vb) ? RoadSurface.Paved : surface;
+          codes.push(roadCode(drawn, fill(i)));
+          this.clear(va, vb, w / 2 + ROAD_CLEARING, true, { half: w / 2, surface: drawn });
           const stretch: RoadStretch = {
             a: va,
             b: vb,
@@ -427,7 +435,7 @@ export class InfraScene {
     this.outlines = Float32Array.from(outlines.length ? outlines : [0]);
   }
 
-  private clear(a: Vec3d, b: Vec3d, r: number, paved: boolean): void {
+  private clear(a: Vec3d, b: Vec3d, r: number, paved: boolean, road?: Clearing['road']): void {
     const keys = new Set<string>();
     const reach = r / this.radius;
     for (const p of [a, b, a.clone().add(b).normalize()]) {
@@ -446,7 +454,7 @@ export class InfraScene {
     for (const key of keys) {
       let l = this.clearings.get(key);
       if (!l) this.clearings.set(key, (l = []));
-      l.push({ a, b, r, paved });
+      l.push(road ? { a, b, r, paved, road } : { a, b, r, paved });
     }
   }
 
@@ -501,14 +509,17 @@ export class InfraScene {
 
   /**
    * True if a unit direction lies in a clearing: no trees; with `pavedOnly`, no
-   * buildings. `extra` widens every clearing by that many meters.
+   * buildings. `extra` widens every clearing by that many meters. With `cover`, a road's
+   * clearing keeps that class of ground cover off by the road profile instead
+   * (`profileKeepsOff`: grass on a dirt road's median and the verges, flowers and pebbles from
+   * the grass verge out, tall cover off the whole clearing widened by `extra`).
    */
-  isClear(d: Readonly<Vec3d>, pavedOnly = false, extra = 0): boolean {
+  isClear(d: Readonly<Vec3d>, pavedOnly = false, extra = 0, cover?: CoverClass): boolean {
     const list = this.clearings.get(tileKeyString(tileForDirection(d, CLEARING_LEVEL)));
     if (!list) return false;
     for (const c of list) {
       if (pavedOnly && !c.paved) continue;
-      if (this.inClearing(c, d, extra)) return true;
+      if (this.keepsOff(c, d, extra, cover)) return true;
     }
     return false;
   }
@@ -525,7 +536,7 @@ export class InfraScene {
     reach: number,
     pavedOnly = false,
     maxExtra = 10,
-  ): (d: Readonly<Vec3d>, extra?: number) => boolean {
+  ): (d: Readonly<Vec3d>, extra?: number, cover?: CoverClass) => boolean {
     const keys = new Set<string>([tileKeyString(tileForDirection(center, CLEARING_LEVEL))]);
     const { east, north } = localFrame(center);
     const angle = reach / this.radius;
@@ -548,14 +559,29 @@ export class InfraScene {
       }
     }
     if (near.length === 0) return () => false;
-    return (d, extra = 0) => {
-      for (const c of near) if (this.inClearing(c, d, extra)) return true;
+    return (d, extra = 0, cover) => {
+      for (const c of near) if (this.keepsOff(c, d, extra, cover)) return true;
       return false;
     };
   }
 
+  /** Whether clearing `c` keeps `d` clear (of `cover` by the road profile where it is a road's). */
+  private keepsOff(c: Clearing, d: Readonly<Vec3d>, extra: number, cover?: CoverClass): boolean {
+    if (!cover || !c.road) return this.inClearing(c, d, extra);
+    // Nothing the profile lets stand lies beyond the clearing: test that first.
+    if (!this.inClearing(c, d, extra)) return false;
+    const u = Math.sqrt(this.clearingDistance2(c, d));
+    return profileKeepsOff(cover, u, c.road.half, c.road.surface, c.r + extra);
+  }
+
   /** Whether unit direction `d` lies within clearing `c`'s width plus `extra` m. */
   private inClearing(c: Clearing, d: Readonly<Vec3d>, extra: number): boolean {
+    const r = c.r + extra;
+    return this.clearingDistance2(c, d) < r * r;
+  }
+
+  /** The squared distance (m²) from unit direction `d` to clearing `c`'s segment or point. */
+  private clearingDistance2(c: Clearing, d: Readonly<Vec3d>): number {
     // Distance to the segment in the tangent approximation (clearings are small).
     const R = this.radius;
     const abx = c.b.x - c.a.x;
@@ -570,8 +596,7 @@ export class InfraScene {
     const dx = d.x - (c.a.x + abx * t);
     const dy = d.y - (c.a.y + aby * t);
     const dz = d.z - (c.a.z + abz * t);
-    const r = c.r + extra;
-    return (dx * dx + dy * dy + dz * dz) * R * R < r * r;
+    return (dx * dx + dy * dy + dz * dz) * R * R;
   }
 
   /** Sites whose footprint reaches within `margin` m of direction `d`'s cap of angle `angle`. */

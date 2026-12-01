@@ -9,12 +9,14 @@ import {
   BUILT_TOWN,
   OUTLINE_REACH,
   InfraScene,
+  ROAD_CLEARING,
   localFrame,
   offsetPoint,
   townRadiusToward,
   urbanRadius,
 } from '../src/render/world/infra/infraScene';
 import { LIGHT_LEVEL, LightTables } from '../src/render/world/infra/roadShading';
+import { SURFACE_CODES } from '../src/render/world/infra/causeways';
 import { decodeSegmentWidth, RiverTables } from '../src/render/common/water/riverTables';
 import { buildWorld } from '../src/world/worldBuild';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
@@ -103,6 +105,53 @@ describe('InfraScene from a generated world', () => {
     }
     expect(cleared).toBeGreaterThan(0);
     expect(cleared).toBeLessThan(checked);
+  });
+
+  it('keeps the ground cover to the road profile on a dirt road (WP-2.30)', () => {
+    // A dirt road's segment 40 to 200 m long (the clearing's distance is to the chord, which
+    // lies under the sphere by a sagitta of length² / 8R: under a centimeter here), 3 km from any
+    // town's center.
+    const d = scene.segments.data;
+    const codes = scene.segments.codes!;
+    let found = -1;
+    for (let k = 0; k < scene.segments.count && found < 0; k++) {
+      if (codes[k]! % SURFACE_CODES !== RoadSurface.Dirt) continue;
+      const a = new Vec3d(d[k * 8]!, d[k * 8 + 1]!, d[k * 8 + 2]!);
+      const b = new Vec3d(d[k * 8 + 3]!, d[k * 8 + 4]!, d[k * 8 + 5]!);
+      if (a.distanceTo(b) * R < 40 || a.distanceTo(b) * R > 200) continue;
+      const mid = a.clone().add(b).normalize();
+      if (scene.sitesNear(mid, 3000).length > 0) continue;
+      found = k;
+    }
+    expect(found).toBeGreaterThanOrEqual(0);
+    const a = new Vec3d(d[found * 8]!, d[found * 8 + 1]!, d[found * 8 + 2]!);
+    const b = new Vec3d(d[found * 8 + 3]!, d[found * 8 + 4]!, d[found * 8 + 5]!);
+    const half = d[found * 8 + 6]! / 2;
+    const mid = a.clone().add(b).normalize();
+    const across = mid.clone().cross(b.clone().sub(a)).normalize();
+    const at = (u: number) =>
+      mid
+        .clone()
+        .addScaled(across, u / R)
+        .normalize();
+    const clear = (u: number, cover?: 'grass' | 'low' | 'tall') =>
+      scene.isClear(at(u), false, 1, cover);
+    const test = scene.clearTester(mid, 50);
+    for (const u of [0, 1.6, half + 0.5, half + 1.5, half + 5, half + ROAD_CLEARING + 2]) {
+      for (const cover of [undefined, 'grass', 'low', 'tall'] as const)
+        expect(test(at(u), 1, cover)).toBe(clear(u, cover));
+    }
+    // Tall cover and no class: the whole clearing, as before.
+    expect(clear(0)).toBe(true);
+    expect(clear(0, 'tall')).toBe(true);
+    expect(clear(half + 5, 'tall')).toBe(true);
+    // Tufts on the median and on the verge, not on the track.
+    expect(clear(0, 'grass')).toBe(false);
+    expect(clear(1.6, 'grass')).toBe(true);
+    expect(clear(half + 0.5, 'grass')).toBe(false);
+    // Flowers and pebbles from the grass verge out.
+    expect(clear(half + 0.5, 'low')).toBe(true);
+    expect(clear(half + 1.5, 'low')).toBe(false);
   });
 
   it("knows each town's built-up patch on the CPU, out to its outline", () => {

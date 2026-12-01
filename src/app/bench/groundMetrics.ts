@@ -6,8 +6,10 @@
  *   walker's feet; a pane grows from a seed triangle across shared edges to every triangle whose
  *   normal lies within PANE_ANGLE (2°) of the seed's, and its area is the part of those
  *   triangles inside the disk, measured on the ground's tangent plane. The metric is the largest
- *   pane over all seeds. Exempt triangles (roads: the paved clearings of the infrastructure, which
- *   the trees keep out of) neither seed nor join a pane; settlements and pads are not exempt yet. Fields are not exempt yet (D-135).
+ *   pane over all seeds. Exempt triangles neither seed nor join a pane: roads (the paved
+ *   clearings of the infrastructure, which the trees keep out of) and, since WP-2.30, fields
+ *   (the ground cover's field cells inside a field, `GroundCoverLayer.fieldAt`, D-135); a
+ *   field's verge is not exempt. Settlements and pads are not exempt yet.
  *   Target on soft ground: under 4 m².
  * - **Passing rate.** Distinct objects whose foot passes within PASS_RADIUS (5 m) of the walker
  *   along the path, per meter walked: ground cover but grass and flowers, at least
@@ -137,7 +139,7 @@ export interface LatticeOptions {
   level: number;
   /** The ground's height at a unit direction (m above the sea, as drawn), or null if unknown. */
   height: (d: Readonly<Vec3d>) => number | null;
-  /** Whether the ground at a unit direction is exempt (a road). */
+  /** Whether the ground at a unit direction is exempt (a road or a field). */
   exempt?: (d: Readonly<Vec3d>) => boolean;
   paneRadius?: number;
   sample?: number;
@@ -353,14 +355,19 @@ export function drawnLevelAt(scene: WorldScene, spot: Readonly<Vec3d>): number |
   return best;
 }
 
-/** What the walker stands on, for the metrics' split: road (exempt), forest, or open. */
+/**
+ * What the walker stands on, for the metrics' split: road and field (both exempt), forest, or
+ * open. `road` and `field` say whether a unit direction is either.
+ */
 export function groundClass(
   scene: WorldScene,
   spot: Readonly<Vec3d>,
-  exempt?: (d: Readonly<Vec3d>) => boolean,
+  road?: (d: Readonly<Vec3d>) => boolean,
   forestThreshold = CANOPY_THRESHOLD,
-): 'road' | 'forest' | 'open' | 'water' | 'unknown' {
-  if (exempt?.(spot)) return 'road';
+  field?: (d: Readonly<Vec3d>) => boolean,
+): 'road' | 'field' | 'forest' | 'open' | 'water' | 'unknown' {
+  if (road?.(spot)) return 'road';
+  if (field?.(spot)) return 'field';
   const g = scene.terrain.groundAt(spot);
   if (!g) return 'unknown';
   if (g.water) return 'water';

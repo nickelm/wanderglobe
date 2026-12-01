@@ -31,7 +31,9 @@
  * The ground metrics (P-022, src/app/bench/groundMetrics.ts), on frames whose eye is under
  * 10 m above the ground and outside the measured time: the largest flat pane within 20 m of the
  * walker's feet and the passing rate of objects within 5 m, split by the ground under the feet
- * (open, forest, road). The `ground` path is the walk's route at the 1.7 m eye.
+ * (open, forest, road, field; roads and fields are exempt from the pane, D-135). The `ground`
+ * path is the walk's route at the 1.7 m eye. `OFF=profile` draws roads without WP-2.30's road
+ * profile, to time it.
  *
  * The clock is simulated: each frame advances the camera by STEP whatever the frame took, so
  * a run flies the same poses on every machine. Tile synthesis runs at the machine's own pace,
@@ -56,6 +58,7 @@ import {
   PassingCounter,
   passingObjectsNear,
 } from '../src/app/bench/groundMetrics';
+import { FIELD_CELL_FIELD } from '../src/render/world/ground/groundCoverLayer';
 import { MAX_TILE_LEVEL } from '../src/core/tiles';
 import { Vec3d } from '../src/core/vec3d';
 import type { TerrainCounters } from '../src/app/bench/benchStats';
@@ -277,8 +280,12 @@ it(
       const R = b.params.radius;
       const groundOn = env.GROUND !== '0';
       const groundEvery = Math.max(1, Number(env.GROUND_EVERY ?? 10));
-      // Roads are exempt: the paved clearings (a planned town's extent clears no ground here).
-      const exempt = (d: Readonly<Vec3d>) => b.infra.isClear(d, true);
+      // Exempt (D-135): roads, the paved clearings (a planned town's extent clears no ground
+      // here), and fields, the cover layer's field cells inside a field (none where its chunks
+      // are not placed, or with the cover off).
+      const isRoad = (d: Readonly<Vec3d>) => b.infra.isClear(d, true);
+      const isField = (d: Readonly<Vec3d>) => s.groundCover.fieldAt(d) === FIELD_CELL_FIELD;
+      const exempt = (d: Readonly<Vec3d>) => isRoad(d) || isField(d);
       let passing: PassingCounter | null = null;
       const lastSpot = new Vec3d();
       let groundFrames = 0;
@@ -289,7 +296,7 @@ it(
         const walked = passing ? Math.acos(Math.min(1, spot.dot(lastSpot))) * R : 0;
         passing ??= new PassingCounter(R);
         lastSpot.copy(spot);
-        const cls = groundClass(s, spot, exempt);
+        const cls = groundClass(s, spot, isRoad, undefined, isField);
         passing.sample(spot, walked, cls, passingObjectsNear(s, spot, 8, R));
         const level = drawnLevelAt(s, spot) ?? MAX_TILE_LEVEL;
         const out: GroundFrame = { class: cls, level };
