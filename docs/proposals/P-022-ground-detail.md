@@ -515,3 +515,19 @@ Remove-Item Env:PATHS
 **What to send back.** The console output of each run (the adapter lines and the tables); the result files in `tools/out/` from today, `bench-ground-<date>*.json` and `bench-walk-<date>-browser*.json` / `bench-ground-<date>-browser*.json`; the GPU mode; which Task Manager graph moved in each browser run; and whether the Windows graphics setting was needed. With those, the appendix gets the G14's table, micro-facets on and off on each GPU, and D-120's answer.
 
 The switch names `--force_high_performance_gpu` and `--enable-webgpu-developer-features` are taken from Chromium and were not tried here (no GPU in the cloud container); the adapter check in each result shows whether they took effect.
+
+### WP-2.31: the near cover kit (2026-12-01)
+
+The kinds of _Near ground cover_ as model specs (`src/data/models/cover-*.json`, from `tools/models/nearCover.py`), on the CPU rasterizer of the model previews; files `tools/out/wp231/` on the machine that ran them (`contact-sheet.png`, `lineup.png`, `models/`), not kept in the repository.
+
+| Kind              | Spec                                                    | Triangles, full / far   | Built size                                                                                      | Collision (D-119) |
+| ----------------- | ------------------------------------------------------- | ----------------------- | ----------------------------------------------------------------------------------------------- | ----------------- |
+| Fern, low rosette | `cover-fern`                                            | 39 / 9                  | 0.37 m high, 1.1 m across                                                                       | none              |
+| Fern, shuttlecock | `cover-fern-tall`                                       | 38 / 9                  | 0.86 m high, 0.85 m across                                                                      | none              |
+| Stump, sawn       | `cover-stump-low`                                       | 33 / 12                 | 0.31 m high, 0.6 m across above ground                                                          | step              |
+| Stump, broken     | `cover-stump`                                           | 39 / 12                 | 0.95 m high                                                                                     | block             |
+| Fallen logs       | `cover-log-3`, `cover-log-6`, `cover-log-10`            | 30, 33, 40 / 12, 12, 20 | 3.0, 6.0, 10.0 m long; trunks 0.44–0.88 m thick; the 10 m tree's root plate 1.85 m high (D-137) | block             |
+| Mushroom clusters | `cover-mushrooms-brown`, `-tan`, `-red`                 | 29, 28, 29              | 15, 20 and 12 cm high                                                                           | none              |
+| Stones            | `cover-stone-small`, `cover-stone`, `cover-stone-large` | 12 each                 | 6, 16 and 27 cm across; 3–10 cm high                                                            | none              |
+
+Far models are separate specs named `<id>-lod`, as the tree and prop kits name theirs; the spec format has no simple variant. In the scene the cover layer tints plant groups toward the ground's color: the ferns are plant throughout, while wood, mushrooms and stones keep their own colors (D-138). Nothing is placed yet (WP-2.33).

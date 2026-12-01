@@ -56,7 +56,7 @@ export const MODEL_BUDGETS = {
   building: [12, 200],
   /** Tree Kit: 12 (shrub) to 80 (broadleaf) triangles. */
   tree: [12, 80],
-  /** Ground cover: tufts, reeds, bushes, boulders, slabs, pebbles. */
+  /** Ground cover: tufts, reeds, bushes, boulders, slabs, pebbles; ferns, stumps, logs, mushrooms, stones. */
   cover: [8, 40],
   /** Landform props: karst towers, pillars, stacks, inselbergs; 30–200. */
   prop: [30, 200],
