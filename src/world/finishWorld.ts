@@ -16,13 +16,18 @@ import { extractRivers } from './rivers';
 import type { Rivers } from './rivers';
 import type { WorldSeed } from '../core/rng';
 import { segmentZones } from './zones';
-import type { Zones } from './zones';
+import type { ZoneSettlements, Zones } from './zones';
 
 export interface FinishInput {
   /** Global grid cells per face edge. */
   n: number;
   /** World seed, for the zones' names and recipes; without it, no zones. */
   seed?: WorldSeed;
+  /**
+   * The world graph's settlements (`zoneSettlements`): with them, a zone whose settlements
+   * are all hamlets joins a neighbor, so every settled zone holds a village (D-141).
+   */
+  settlements?: ZoneSettlements;
   /** Eroded physical height (m). */
   height: Float32Array;
   /** Upsampled climate maps on the global grid. */
@@ -266,6 +271,7 @@ export function finishWorld(input: FinishInput): FinishResult {
             drainage.discharge,
             input.radius,
             input.seed!,
+            input.settlements,
           ),
         )
       : undefined;

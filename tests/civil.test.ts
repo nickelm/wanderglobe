@@ -8,6 +8,7 @@ import { buildWorld } from '../src/world/worldBuild';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { buildWorldGraphWithContext } from '../src/world/graph/builder';
 import {
+  hamletStart,
   RoadClass,
   RoadSurface,
   RouteKind,
@@ -106,8 +107,11 @@ describe('road hierarchy, routes and urban extents', () => {
 
   it('grows urban extents with about the built-up disk area, around each town', () => {
     const s = g.settlements;
-    expect(g.urban.points.length).toBe(s.cells.length * URBAN_VERTICES * 3);
-    for (let i = 0; i < s.cells.length; i++) {
+    // Towns, cities and villages; hamlets have none.
+    const n = hamletStart(s);
+    expect(n).toBeGreaterThan(0);
+    expect(g.urban.points.length).toBe(n * URBAN_VERTICES * 3);
+    for (let i = 0; i < n; i++) {
       const r0 = builtUpRadius(s.population[i]!);
       expect(g.urban.area[i]!).toBeLessThanOrEqual(Math.PI * r0 * r0 * 1.02);
       expect(g.urban.area[i]!).toBeGreaterThan(0.05 * Math.PI * r0 * r0);

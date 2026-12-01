@@ -12,16 +12,23 @@
  *     boundaries settle on those barriers. Coasts bound zones by themselves.
  *  3. Land no seed reached (small islands) becomes zones of its own.
  *  4. Zones under `minDiameter` merge into the neighbor they share the
- *     longest border with.
+ *     longest border with; given the world graph's settlements, so does a zone
+ *     whose settlements are all hamlets, so every settled zone holds a village
+ *     (D-067, D-141).
  *  5. A distance to the nearest boundary per cell, for the renderer's blends.
  *
  * Names come from `rng(seed, "names").fork("zones")` and recipes from
  * `rng(seed, "zones")`, both in zone order.
  */
+import { directionToCubeFace } from '../core/coords';
+import type { CubeFaceUv } from '../core/coords';
 import { MinHeap } from '../core/heap';
 import { rng } from '../core/rng';
 import type { WorldSeed } from '../core/rng';
+import { Vec3d } from '../core/vec3d';
 import { Biome } from './biomes';
+import { VILLAGE_MIN_POPULATION } from './graph/graph';
+import type { WorldGraph } from './graph/graph';
 import { neighbors8 } from './drainage';
 import { Toponymy } from './names/toponymy';
 import { LAND_FLAVORS } from './names/flavors';
@@ -268,6 +275,20 @@ function zoneRecipe(biome: number, province: number, r: ReturnType<typeof rng>):
   };
 }
 
+/**
+ * The world graph's settlements, as the zones need them: unit directions (xyz) and
+ * populations. A zone whose settlements are all hamlets joins a neighbor (step 4c).
+ */
+export interface ZoneSettlements {
+  points: Float64Array;
+  population: Float32Array;
+}
+
+/** The settlements of a world graph, for `segmentZones` (through the finish stage's input). */
+export function zoneSettlements(graph: Pick<WorldGraph, 'settlements'>): ZoneSettlements {
+  return { points: graph.settlements.points, population: graph.settlements.population };
+}
+
 export function segmentZones(
   n: number,
   height: Float32Array,
@@ -276,6 +297,7 @@ export function segmentZones(
   discharge: Float32Array,
   radius: number,
   seed: WorldSeed,
+  settlements?: ZoneSettlements,
 ): Zones {
   const T = ZONE_TUNING;
   const count = 6 * n * n;
@@ -438,6 +460,76 @@ export function segmentZones(
       if (to === root) continue;
       parent[root] = to;
       size[to]! += size[root]!;
+    }
+  }
+  // 4c. Every settled zone holds a village (D-067, D-141): a zone whose settlements are all
+  // hamlets joins the neighbor it shares the longest border with, until none is left or
+  // such a zone has no neighbor on land.
+  if (settlements) {
+    const at = new Vec3d();
+    const uv = { face: 0, u: 0, v: 0 } as CubeFaceUv;
+    const cellsOf: number[] = [];
+    const village: boolean[] = [];
+    for (let i = 0; i < settlements.population.length; i++) {
+      at.set(
+        settlements.points[i * 3]!,
+        settlements.points[i * 3 + 1]!,
+        settlements.points[i * 3 + 2]!,
+      );
+      directionToCubeFace(at, uv);
+      const ci = Math.min(n - 1, Math.floor(uv.u * n));
+      const cj = Math.min(n - 1, Math.floor(uv.v * n));
+      const c = (uv.face * n + cj) * n + ci;
+      if (zone[c]! < 0) continue;
+      cellsOf.push(c);
+      village.push(settlements.population[i]! >= VILLAGE_MIN_POPULATION);
+    }
+    for (let pass = 0; pass < 8; pass++) {
+      const settled = new Set<number>();
+      const withVillage = new Set<number>();
+      cellsOf.forEach((c, k) => {
+        const r = find(zone[c]!);
+        settled.add(r);
+        if (village[k]) withVillage.add(r);
+      });
+      const lacking = [...settled].filter((r) => !withVillage.has(r)).sort((a, b) => a - b);
+      if (lacking.length === 0) break;
+      const want = new Set(lacking);
+      const border = new Map<number, Map<number, number>>();
+      for (let c = 0; c < count; c++) {
+        if (zone[c]! < 0) continue;
+        const a = find(zone[c]!);
+        if (!want.has(a)) continue;
+        neighbors8(n, c, nb);
+        for (let k = 0; k < 4; k++) {
+          const m = nb[k]!;
+          if (m < 0 || zone[m]! < 0) continue;
+          const b = find(zone[m]!);
+          if (b === a) continue;
+          let row = border.get(a);
+          if (!row) border.set(a, (row = new Map()));
+          row.set(b, (row.get(b) ?? 0) + 1);
+        }
+      }
+      let merged = 0;
+      for (const a of lacking) {
+        if (find(a) !== a) continue;
+        let best = -1;
+        let bestLen = 0;
+        for (const [b, len] of border.get(a) ?? []) {
+          const rb = find(b);
+          if (rb === a) continue;
+          if (len > bestLen || (len === bestLen && rb < best)) {
+            best = rb;
+            bestLen = len;
+          }
+        }
+        if (best < 0) continue;
+        parent[a] = best;
+        size[best]! += size[a]!;
+        merged++;
+      }
+      if (merged === 0) break;
     }
   }
   // Compact ids in order of first cell.

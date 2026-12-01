@@ -95,12 +95,15 @@ export const MAX_STYLE_REGIONS = 3;
 /**
  * Style region per settlement: within each group (land node), seeds by farthest-point
  * sampling from the most populous settlement, each settlement in its nearest seed's
- * region. `points` are unit directions, xyz interleaved.
+ * region. `points` are unit directions, xyz interleaved. Only the first `counted`
+ * settlements count toward a node's number of regions (the graph's settlements on its
+ * roads, so that villages and hamlets off them do not split a culture further).
  */
 export function styleRegions(
   group: ArrayLike<number>,
   population: ArrayLike<number>,
   points: ArrayLike<number>,
+  counted = group.length,
 ): Uint8Array {
   const n = group.length;
   const out = new Uint8Array(n);
@@ -116,7 +119,9 @@ export function styleRegions(
     points[a * 3 + 1]! * points[b * 3 + 1]! +
     points[a * 3 + 2]! * points[b * 3 + 2]!;
   for (const members of byGroup.values()) {
-    const k = Math.min(MAX_STYLE_REGIONS, 1 + Math.floor(members.length / SETTLEMENTS_PER_REGION));
+    let size = 0;
+    for (const i of members) if (i < counted) size++;
+    const k = Math.min(MAX_STYLE_REGIONS, 1 + Math.floor(size / SETTLEMENTS_PER_REGION));
     let first = members[0]!;
     for (const i of members) if (population[i]! > population[first]!) first = i;
     const seeds = [first];

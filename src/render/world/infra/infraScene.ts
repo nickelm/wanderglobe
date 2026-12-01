@@ -23,7 +23,9 @@ import { Vec3d } from '../../../core/vec3d';
 import { chaikin } from '../../../world/riverIndex';
 import type { RiverSegments } from '../../../world/riverIndex';
 import {
+  hamletStart,
   ROAD_WIDTH,
+  roadStart,
   RoadSurface,
   settlementKind,
   URBAN_VERTICES,
@@ -50,7 +52,9 @@ function mainRoadBearings(graph: WorldGraph): Map<number, number> {
   const roads = graph.roads;
   const c3 = graph.settlements.points;
   const cellIndex = new Map<number, number>();
-  graph.settlements.cells.forEach((c, i) => cellIndex.set(c, i));
+  // Settlements on the roads only: those are on cell centers, one to a cell.
+  const onRoads = roadStart(graph.settlements);
+  for (let i = 0; i < onRoads; i++) cellIndex.set(graph.settlements.cells[i]!, i);
   const best = new Map<number, { cls: number; bearing: number }>();
   const p = new Vec3d();
   for (let k = 0; k < roads.count; k++) {
@@ -232,7 +236,7 @@ export class InfraScene {
       const st = graph.settlements;
       for (let i = 0; i < st.cells.length; i++) {
         const kind = settlementKind(st.population[i]!);
-        if (kind === 'village') continue;
+        if (kind !== 'town' && kind !== 'city') continue;
         cobbleSites.push({
           c: new Vec3d(st.points[i * 3]!, st.points[i * 3 + 1]!, st.points[i * 3 + 2]!),
           r: COBBLE_RANGE[kind] / radius,
@@ -381,7 +385,9 @@ export class InfraScene {
 
     const s = graph.settlements;
     const bearings = mainRoadBearings(graph);
-    for (let i = 0; i < s.cells.length; i++) {
+    // Towns, cities and villages; hamlets show no built-up ground until their clusters (WP-2.4).
+    const built = hamletStart(s);
+    for (let i = 0; i < built; i++) {
       const p = new Vec3d(s.points[i * 3]!, s.points[i * 3 + 1]!, s.points[i * 3 + 2]!);
       const pop = s.population[i]!;
       const r = urbanRadius(pop);

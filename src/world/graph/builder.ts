@@ -4,8 +4,10 @@
  *
  *   landmasses and statistics → port sites → land nodes (landmasses and
  *   archipelagos) → ocean grid, shipping routes, straits and node distances →
- *   settlements → movement cost, roads (with their gravity-model hierarchy) and
- *   bridges → urban extents → named features (geography/) → routes
+ *   settlements (cities, towns, villages, hamlets) → movement cost, roads
+ *   between the towns, cities and larger villages (with their gravity-model
+ *   hierarchy) and bridges → tracks to the smaller villages and the hamlets →
+ *   urban extents of towns, cities and villages → named features (geography/) → routes
  *   (pass and coast roads) → names (names/) → the chosen wonders
  *
  * Deterministic: settlements draw from rng(seed, "settlements"), urban extents
@@ -13,7 +15,9 @@
  * stage is free of randomness, with ties broken by cell and node index.
  */
 import { labelLandmasses, landmassStats, referenceSlope } from '../landmasses';
+import { hamletStart, roadStart, settlementSlice } from './graph';
 import type { SaltFlatSite, WorldGraph } from './graph';
+import { buildTracks } from './tracks';
 import { CapWalker, forestDensity, steepestDescent } from './input';
 import type { GraphContext, WorldGraphInput } from './input';
 import { crossingNearness, crossingScores, crossingSites } from './crossings';
@@ -93,9 +97,19 @@ export function buildWorldGraphWithContext(input: WorldGraphInput): GraphBuild {
     input.seed ?? 0,
   );
   lap('settlements');
-  const roads = buildRoads(ctx, settlements, movementCost(ctx));
+  // Towns, cities and the larger villages share the aligned network; the rest have tracks.
+  const onRoads = settlementSlice(settlements, roadStart(settlements));
+  const cost = movementCost(ctx);
+  const roads = buildRoads(ctx, onRoads, cost);
   lap('roads');
-  const urban = urbanExtents(ctx, settlements, roads.network, input.seed ?? 0);
+  const tracks = buildTracks(ctx, settlements, onRoads.cells.length, roads.network, cost);
+  lap('tracks');
+  const urban = urbanExtents(
+    ctx,
+    settlementSlice(settlements, hamletStart(settlements)),
+    roads.network,
+    input.seed ?? 0,
+  );
   lap('urban extents');
   const geo: { saltFlats?: SaltFlatSite[] } = {};
   const features = extractFeatures(
@@ -119,6 +133,7 @@ export function buildWorldGraphWithContext(input: WorldGraphInput): GraphBuild {
     settlements,
     habitability,
     roads: roads.network,
+    tracks,
     bridges: roads.bridges,
     crossings,
     routes,

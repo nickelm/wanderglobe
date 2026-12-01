@@ -51,6 +51,7 @@ import {
   moundModel,
   mountainModel,
   townModel,
+  hamletModel,
   villageModel,
 } from './glyphGeometry';
 import type { GlyphModel } from './glyphGeometry';
@@ -69,6 +70,7 @@ export const GLYPH_COLORS: Record<GlyphKind, [number, number]> = {
   dune: [0xd8bd8c, 0xc4a473],
   // Settlements: pale walls, muted terracotta roofs in the country,
   // slate roofs in cities.
+  hamlet: [0xe9e1d2, 0xa65e45],
   village: [0xe9e1d2, 0xa65e45],
   town: [0xe9e1d2, 0xa65e45],
   city: [0xe4ddd0, 0x7d7a78],
@@ -87,6 +89,7 @@ const MODELS: Record<GlyphKind, () => GlyphModel> = {
   mound: moundModel,
   forest: forestModel,
   dune: duneModel,
+  hamlet: hamletModel,
   village: villageModel,
   town: townModel,
   city: cityModel,

@@ -15,7 +15,14 @@
  */
 import { rng } from '../../core/rng';
 import type { WorldSeed } from '../../core/rng';
-import { BridgeKind, FeatureKind, RouteKind, STRAIT_MAX_WIDTH, WonderKind } from '../graph/graph';
+import {
+  BridgeKind,
+  FeatureKind,
+  hamletStart,
+  RouteKind,
+  STRAIT_MAX_WIDTH,
+  WonderKind,
+} from '../graph/graph';
 import type { BridgeList, SettlementList, WorldGraph } from '../graph/graph';
 import { ISLAND_FLAVOR, LAND_FLAVORS } from './flavors';
 import { Toponymy } from './toponymy';
@@ -133,7 +140,7 @@ export function wonderName(t: Toponymy, kind: WonderKind, flavor: number): strin
   }
 }
 
-/** Bridges take the name of a town within this distance (m). */
+/** Bridges take the name of a village, town or city within this distance (m). */
 export const BRIDGE_TOWN_REACH = 20e3;
 
 const ROMAN = ['', '', ' II', ' III', ' IV', ' V', ' VI', ' VII', ' VIII', ' IX', ' X'];
@@ -175,7 +182,9 @@ function placeNear(
 ): string {
   let best = -1;
   let bestDot = -2;
-  for (let k = 0; k < s.cells.length; k++) {
+  // Villages and larger: a bridge is not named after a hamlet.
+  const count = hamletStart(s);
+  for (let k = 0; k < count; k++) {
     const d = px * s.points[k * 3]! + py * s.points[k * 3 + 1]! + pz * s.points[k * 3 + 2]!;
     if (d > bestDot) {
       bestDot = d;

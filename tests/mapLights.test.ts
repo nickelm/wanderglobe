@@ -3,7 +3,8 @@ import { lightRadiusPx, mapLightList, minLightRadiusPx } from '../src/render/map
 import type { WorldGraph } from '../src/world/graph/graph';
 
 describe('night lights', () => {
-  it('sizes settlement lights by population, from villages to the largest cities', () => {
+  it('sizes settlement lights by population, from hamlets to the largest cities', () => {
+    expect(lightRadiusPx(50)).toBe(0.6);
     expect(lightRadiusPx(200)).toBe(0.9);
     expect(lightRadiusPx(2000)).toBeCloseTo(0.9, 12);
     expect(lightRadiusPx(8000)).toBeCloseTo(2.3, 12);

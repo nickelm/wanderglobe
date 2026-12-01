@@ -95,12 +95,19 @@ export interface Strait {
   lanes: number[];
 }
 
-/** Towns and cities, struct-of-arrays, in placement order. */
+/**
+ * Settlements of every kind, struct-of-arrays, by population, largest first (ties in
+ * placement order), so the kinds follow each other: cities, towns, villages, then
+ * hamlets (`hamletStart`), and the settlements on the network of `WorldGraph.roads`
+ * come first (`roadStart`). Towns, cities and villages stand on coarse-cell centers, at
+ * most one to a cell; hamlets anywhere inside a cell, several to a cell.
+ */
 export interface SettlementList {
   /** Coarse-grid cell of each settlement. */
   cells: Int32Array;
   /** Unit direction, xyz interleaved. */
   points: Float64Array;
+  /** People; the kind follows from it (`settlementKind`). */
   population: Float32Array;
   /** Land node, or −1 for islands in no node. */
   node: Int32Array;
@@ -113,12 +120,72 @@ export const SETTLEMENT_PORT = 1;
 export const SETTLEMENT_RIVER = 2;
 export const SETTLEMENT_COAST = 4;
 
-export type SettlementKind = 'city' | 'town' | 'village';
+/**
+ * Kinds of settlement at pre-industrial scale (D-067): a city above 10,000 people, a
+ * town 1,000–10,000, a village 100–1,000, a hamlet under 100. Farmsteads, one household
+ * each, belong to the zone tier (D-069), not the graph.
+ */
+export type SettlementKind = 'city' | 'town' | 'village' | 'hamlet';
 /** Map classes of a settlement. */
 export type SettlementClass = SettlementKind;
+/** The kinds, largest first. */
+export const SETTLEMENT_KINDS: readonly SettlementKind[] = ['city', 'town', 'village', 'hamlet'];
+/** The least population of a city, a town and a village. */
+export const CITY_MIN_POPULATION = 10_000;
+export const TOWN_MIN_POPULATION = 1_000;
+export const VILLAGE_MIN_POPULATION = 100;
 
 export function settlementKind(population: number): SettlementKind {
-  return population >= 200_000 ? 'city' : population >= 40_000 ? 'town' : 'village';
+  return population >= CITY_MIN_POPULATION
+    ? 'city'
+    : population >= TOWN_MIN_POPULATION
+      ? 'town'
+      : population >= VILLAGE_MIN_POPULATION
+        ? 'village'
+        : 'hamlet';
+}
+
+/**
+ * Settlements of at least this many people stand on the network of `WorldGraph.roads`,
+ * which is aligned with the world; smaller villages and the hamlets have tracks
+ * (`WorldGraph.tracks`, D-140).
+ */
+export const ROAD_MIN_POPULATION = 650;
+
+/** The number of settlements with at least `population` people: they come first. */
+export function settlementsAtLeast(s: SettlementList, population: number): number {
+  const p = s.population;
+  let lo = 0;
+  let hi = p.length;
+  // Ordered by population, so a binary search finds the boundary.
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (p[mid]! < population) hi = mid;
+    else lo = mid + 1;
+  }
+  return lo;
+}
+
+/** Index of the first hamlet (the count of towns, cities and villages): hamlets come last. */
+export function hamletStart(s: SettlementList): number {
+  return settlementsAtLeast(s, VILLAGE_MIN_POPULATION);
+}
+
+/** Index of the first settlement off the road network (on tracks): those before it are on roads. */
+export function roadStart(s: SettlementList): number {
+  return settlementsAtLeast(s, ROAD_MIN_POPULATION);
+}
+
+/** The first `count` settlements as a list of their own, sharing the arrays (views). */
+export function settlementSlice(s: SettlementList, count: number): SettlementList {
+  return {
+    cells: s.cells.subarray(0, count),
+    points: s.points.subarray(0, count * 3),
+    population: s.population.subarray(0, count),
+    node: s.node.subarray(0, count),
+    flags: s.flags.subarray(0, count),
+    names: s.names.slice(0, count),
+  };
 }
 
 /**
@@ -458,7 +525,18 @@ export interface WorldGraph {
    * high): where people live outside towns. Drives rural night lights.
    */
   habitability: Uint8Array;
+  /**
+   * Roads between the towns, cities and larger villages (`roadStart`), aligned with the
+   * world (src/world/networks/): polylines through coarse-cell centers.
+   */
   roads: RoadNetwork;
+  /**
+   * Tracks: the local roads to the smaller villages and the hamlets (tracks.ts), two-point
+   * polylines from each to a neighbor or to the network of `roads`, topology only until the
+   * zone tier aligns them (D-069, D-140). Their cells are the cells of their ends; their
+   * points need not be cell centers.
+   */
+  tracks: RoadNetwork;
   bridges: BridgeList;
   /** Crossing sites on the rivers that need bridges. */
   crossings: CrossingList;
@@ -547,6 +625,7 @@ export function graphBuffers(g: WorldGraph): ArrayBuffer[] {
   out.push(s.cells.buffer, s.points.buffer, s.population.buffer, s.node.buffer, s.flags.buffer);
   out.push(g.habitability.buffer);
   out.push(...roadBuffers(g.roads), ...bridgeBuffers(g.bridges), ...featureBuffers(g.features));
+  out.push(...roadBuffers(g.tracks));
   const cr = g.crossings;
   out.push(cr.cells.buffer, cr.points.buffer, cr.score.buffer, cr.riverWidth.buffer);
   const rt = g.routes;

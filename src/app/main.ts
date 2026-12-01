@@ -70,6 +70,7 @@ import { GpuContext } from '../world/gpu/gpuContext';
 import { TileSynthesizer } from '../world/gpu/tileSynth';
 import { GPU_SELF_TESTS, runSelfTest } from '../world/gpu/selfTests';
 import { RiverIndex } from '../world/riverIndex';
+import { zoneSettlements } from '../world/zones';
 import { buildGlobalWorld, GlobalPassCancelled, restoreGlobalWorld } from '../world/globalPipeline';
 import type { GlobalWorld } from '../world/globalPipeline';
 import {
@@ -1308,7 +1309,8 @@ async function main(): Promise<void> {
       // 2. The global pass: GPU detail and erosion here, drainage and rivers in the worker.
       const global = await buildGlobalWorld(gpu, params, world, {
         n: globalN,
-        finish: (input) => worldgen.finish(input),
+        // The zones read the graph's settlements: every settled zone holds a village (D-141).
+        finish: (input) => worldgen.finish({ ...input, settlements: zoneSettlements(map.graph) }),
         onProgress: (stage, f) => status(stage, f, 1),
         cancelled: () => token !== generation,
       });

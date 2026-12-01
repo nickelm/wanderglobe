@@ -18,8 +18,13 @@
  * | river | – | ≥ 0.5 | all |
  * | peak (with its height) | – | ≥ 0.58 | all |
  * | city | – | all | all |
- * | town | – | – | all |
- * | village | – | – | ≥ 10,000 people |
+ * | town | – | ≥ 0.6 (about 3,000 people) | all |
+ * | village | – | – | all |
+ * | hamlet | – | – | where the map shows HAMLET_LABEL_SCALE or finer |
+ *
+ * Settlement labels rank by kind, then population within it (`settlementImportance`):
+ * every city above every town, every town above every village, every village above every
+ * hamlet.
  * | road (pass and coast road names) | – | – | all |
  */
 import type { ZoneRecord } from '../../../world/zones';
@@ -33,7 +38,7 @@ import {
   roadPolyline,
   settlementKind,
 } from '../../../world/graph/graph';
-import type { Point, WorldGraph } from '../../../world/graph/graph';
+import type { Point, SettlementKind, WorldGraph } from '../../../world/graph/graph';
 import { routeLabel } from '../../../world/graph/routes';
 import { smoothPolyline } from '../infra/infraModel';
 import type { ZoomBand } from '../zoomBands';
@@ -66,6 +71,8 @@ export interface MapLabel {
   group?: LabelGroup;
   /** Size across (m) of a land area: its name shows only where it spans AREA_MIN_PX on screen. */
   extent?: number;
+  /** The coarsest map scale (m per CSS px at the anchor) the label shows at: hamlets near the floor. */
+  maxScale?: number;
 }
 
 export type LabelGroup = 'area' | 'peak';
@@ -107,12 +114,31 @@ export const BAND_TABLE: Record<string, Row> = {
   river: { continent: 0.5, region: 0 },
   peak: { continent: 0.58, region: 0 },
   city: { continent: 0, region: 0 },
-  town: { region: 0 },
+  town: { continent: 0.6, region: 0 },
   village: { region: 0 },
+  hamlet: { region: 0 },
   road: { region: 0 },
 };
-/** Villages need at least this population for a label. */
-export const VILLAGE_LABEL_MIN = 10_000;
+/**
+ * Hamlets are named only where the map shows this many meters per CSS pixel or fewer:
+ * near the zoom floor, where the hamlets of a valley lie some 30 px apart.
+ */
+export const HAMLET_LABEL_SCALE = 140;
+
+/** Importance range of each kind's labels and the populations it spans (log scale). */
+const KIND_IMPORTANCE: Record<SettlementKind, { lo: number; hi: number; pop: [number, number] }> = {
+  city: { lo: 0.7, hi: 0.95, pop: [10_000, 100_000] },
+  town: { lo: 0.5, hi: 0.68, pop: [1_000, 10_000] },
+  village: { lo: 0.3, hi: 0.45, pop: [100, 1_000] },
+  hamlet: { lo: 0.1, hi: 0.2, pop: [10, 100] },
+};
+
+/** A settlement label's importance: by kind, then by population within the kind. */
+export function settlementImportance(population: number): number {
+  const k = KIND_IMPORTANCE[settlementKind(population)];
+  const t = Math.log(Math.max(population, 1) / k.pop[0]) / Math.log(k.pop[1] / k.pop[0]);
+  return k.lo + (k.hi - k.lo) * Math.min(1, Math.max(0, t));
+}
 
 const BANDS: readonly ZoomBand[] = ['globe', 'continent', 'region'];
 
@@ -301,9 +327,7 @@ export function buildLabels(
   for (let i = 0; i < s.cells.length; i++) {
     const pop = s.population[i]!;
     const cls = settlementKind(pop);
-    if (cls === 'village' && pop < VILLAGE_LABEL_MIN) continue;
-    // Importance from population: 0.3 for a 10,000-person village to 0.95 for a million.
-    const importance = Math.min(0.95, 0.3 + 0.13 * Math.log2(Math.max(1, pop / 10_000)));
+    const importance = settlementImportance(pop);
     const bands = bandsFor(cls, importance);
     if (bands.length === 0) continue;
     const anchor: Point = [s.points[i * 3]!, s.points[i * 3 + 1]!, s.points[i * 3 + 2]!];
@@ -319,6 +343,7 @@ export function buildLabels(
       // Beside the settlement glyph.
       gap: SETTLEMENT_GAP[cls],
       bands,
+      ...(cls === 'hamlet' ? { maxScale: HAMLET_LABEL_SCALE } : {}),
     });
   }
   // The names of pass and coast roads, along the road; roads carry no numbers.
@@ -347,7 +372,7 @@ export function buildLabels(
 }
 
 /** Gap (px) between a settlement's anchor and its label, clearing its glyph. */
-const SETTLEMENT_GAP: Record<string, number> = { city: 9, town: 6, village: 4 };
+const SETTLEMENT_GAP: Record<string, number> = { city: 9, town: 6, village: 4, hamlet: 3 };
 
 /** A route's polylines joined end to end into one smoothed path. */
 function routePath(graph: WorldGraph, i: number): Float64Array {

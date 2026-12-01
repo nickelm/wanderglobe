@@ -26,8 +26,8 @@ import type { FeatureList, Point } from '../../world/graph/graph';
 
 export type GlyphKind = 'mountain' | 'mound' | 'forest' | 'dune' | SettlementGlyph;
 /** Settlement glyphs by class (infra/cityGlyphs.ts places them). */
-export type SettlementGlyph = 'village' | 'town' | 'city';
-export const SETTLEMENT_GLYPHS: readonly SettlementGlyph[] = ['village', 'town', 'city'];
+export type SettlementGlyph = 'hamlet' | 'village' | 'town' | 'city';
+export const SETTLEMENT_GLYPHS: readonly SettlementGlyph[] = ['hamlet', 'village', 'town', 'city'];
 export const GLYPH_KINDS: readonly GlyphKind[] = [
   'mountain',
   'mound',

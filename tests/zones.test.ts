@@ -3,7 +3,9 @@ import { Vec3d } from '../src/core/vec3d';
 import { cellCenterDirection } from '../src/world/rivers';
 import { coarsePass } from '../src/world/coarsePass';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
-import { NO_ZONE, RECIPE_LIMITS, segmentZones } from '../src/world/zones';
+import { NO_ZONE, RECIPE_LIMITS, segmentZones, zoneSettlements } from '../src/world/zones';
+import { CubeGrid } from '../src/core/cubeGrid';
+import { VILLAGE_MIN_POPULATION } from '../src/world/graph/graph';
 import { makeZoneShift } from '../src/render/common/zoneLook';
 
 // The coarse pass at 512² (3 km cells) stands in for the eroded grid: the zones' code
@@ -44,6 +46,42 @@ describe('zones', () => {
     }
     // Names rarely repeat.
     expect(names.size / r.length).toBeGreaterThan(0.95);
+  });
+
+  it('joins a zone whose settlements are all hamlets to a neighbor, so every settled zone holds a village', () => {
+    const settlements = zoneSettlements(w.graph);
+    const merged = segmentZones(
+      N,
+      m.height,
+      m.biome,
+      m.province,
+      m.discharge,
+      DEFAULT_PLANET_PARAMS.radius,
+      '3',
+      settlements,
+    );
+    const grid = new CubeGrid(N);
+    const census = (z: Uint16Array) => {
+      const settled = new Set<number>();
+      const village = new Set<number>();
+      const s = settlements;
+      for (let i = 0; i < s.population.length; i++) {
+        const p = new Vec3d(s.points[i * 3]!, s.points[i * 3 + 1]!, s.points[i * 3 + 2]!);
+        const id = z[grid.cellOfDirection(p)]!;
+        if (id === NO_ZONE) continue;
+        settled.add(id);
+        if (s.population[i]! >= VILLAGE_MIN_POPULATION) village.add(id);
+      }
+      return { settled: settled.size, lacking: settled.size - village.size };
+    };
+    const before = census(zones.zone);
+    const after = census(merged.zone);
+    expect(after.lacking).toBe(0);
+    // Each such zone ended in a zone with a village (perhaps through an unsettled one).
+    expect(after.settled).toBe(before.settled - before.lacking);
+    expect(merged.records.length).toBeLessThanOrEqual(zones.records.length - before.lacking);
+    // The merge is rare: the parishes already give nearly every settled zone its village.
+    expect(before.lacking).toBeLessThan(0.05 * before.settled);
   });
 
   it('is deterministic', () => {

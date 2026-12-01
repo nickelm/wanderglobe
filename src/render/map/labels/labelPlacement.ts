@@ -432,6 +432,11 @@ export function placeLabels(
       const ppm = view.pixelsPerMeter?.(l.anchor, l.height) ?? Infinity;
       if (l.extent * ppm < AREA_MIN_PX) return false;
     }
+    if (l.maxScale !== undefined) {
+      // Hidden, or the map too coarse: no label (hamlets away from the zoom floor).
+      const ppm = view.pixelsPerMeter?.(l.anchor, l.height) ?? Infinity;
+      if (ppm * l.maxScale < 1) return false;
+    }
     if (l.group !== undefined) {
       const at = view.project(l.anchor, l.height);
       if (at) k += CENTER_BONUS * (1 - Math.hypot(at[0] - cx, at[1] - cy) / halfDiagonal);

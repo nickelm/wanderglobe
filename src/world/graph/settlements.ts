@@ -1,41 +1,101 @@
 /**
- * Settlements: towns and cities placed where people settle,.
+ * Settlements at pre-industrial scale (D-067): cities above 10,000 people,
+ * towns of 1,000–10,000, villages of 100–1,000 and hamlets under 100.
  *
  * - **Habitability** per land cell: biome fertility × lowland × flatness ×
  *   (1 + water access), where water access rewards river cells, confluences,
  *   coasts, lake shores and port sites.
- * - **Count:** one settlement per SETTLEMENT_AREA of habitability-weighted
- *   land, capped at MAX_SETTLEMENTS.
- * - **Placement:** weighted sampling without replacement (Efraimidis–
- *   Spirakis keys u^(1/w), one draw per land cell in cell order), then a
- *   greedy pass that keeps settlements at least SETTLEMENT_SPACING apart.
- *   Every port site then gets a port town if none lies within reach.
- * - **Population:** rank-size (Zipf, exponent 0.9) over a ranking key of
- *   habitability × lognormal noise, scaled to POPULATION_DENSITY people per
- *   km² of weighted land. Kinds follow from population (`settlementKind`).
+ * - **Counts** per kind from the habitability-weighted land
+ *   (SETTLEMENT_TUNING): towns and cities one per `marketArea` of it, of which
+ *   one per `cityArea` are cities; villages one per `villageArea`; hamlets one
+ *   per `hamletArea`. Densities, not quotas: a world with more good land has
+ *   more of each.
+ * - **Placement**, kind by kind, largest first, each by weighted sampling
+ *   without replacement (Efraimidis–Spirakis keys u^(1/w), one draw per
+ *   candidate in candidate order) under its spacing:
+ *   - towns and cities on coarse-cell centers: first every port site with no
+ *     town within PORT_TOWN_REACH, then the best keys, `marketSpacing` apart;
+ *   - villages on coarse-cell centers, `villageSpacing` from every town and
+ *     village, so the roads between them run from cell to cell;
+ *   - hamlets on a finer lattice, `hamletLattice` per coarse cell edge, each
+ *     jittered within its lattice cell (coastal cells keep their center),
+ *     `hamletSpacing` apart and `hamletClearance` beyond each larger
+ *     settlement's built-up radius; a hamlet with no village, town or city
+ *     within `parishReach` over its own land is a village instead (off the cell
+ *     centers, ranked below the others and under ROAD_MIN_POPULATION), so every
+ *     hamlet has its parish and thinly settled land its villages.
+ * - **Population** by rank within each kind, over a ranking key of
+ *   habitability × lognormal noise: towns and cities by rank-size, the largest
+ *   city about 10,000 × (cities + ½)^a people with the exponent a set so that
+ *   the last town has about 1,200; villages spread evenly in log from 950 to 110
+ *   people, hamlets from 90 to 12.
  *
- * Draws from rng(seed, "settlements") and its fork "names" only.
+ * The list is ordered by population, largest first, so by kind (graph.ts);
+ * names come from the naming stage (names/). Draws from the
+ * forks "markets", "villages", "hamlets" and "rank" of rng(seed, "settlements")
+ * only.
  */
 import { rng } from '../../core/rng';
 import type { WorldSeed } from '../../core/rng';
-import { NameGenerator } from '../../core/names';
+import { Vec3d } from '../../core/vec3d';
 import { Biome } from '../biomes';
-import { SETTLEMENT_COAST, SETTLEMENT_PORT, SETTLEMENT_RIVER } from './graph';
+import { cubeFaceUvToDirection } from '../../core/coords';
+import type { CubeFace } from '../../core/coords';
+import {
+  CITY_MIN_POPULATION,
+  ROAD_MIN_POPULATION,
+  SETTLEMENT_COAST,
+  SETTLEMENT_PORT,
+  SETTLEMENT_RIVER,
+  TOWN_MIN_POPULATION,
+  VILLAGE_MIN_POPULATION,
+} from './graph';
 import type { LandNode, SettlementList } from './graph';
 import { CROSSING_TUNING } from './crossings';
 import { CapWalker, smoothstep } from './input';
+import { builtUpRadius } from './urban';
+import { PointIndex } from './pointIndex';
 import type { GraphContext } from './input';
 
-/** Habitability-weighted land per settlement (m²). */
-export const SETTLEMENT_AREA = 350e6;
-export const MAX_SETTLEMENTS = 3000;
-/** Minimum distance between settlements (m). */
-export const SETTLEMENT_SPACING = 7e3;
-/** A port site with no settlement this close gets a port town (m). */
-const PORT_TOWN_REACH = 15e3;
-/** People per km² of habitability-weighted land. */
-const POPULATION_DENSITY = 70;
-const ZIPF_EXPONENT = 0.9;
+/**
+ * Densities and spacings of the kinds (D-067, P-016 section 2). Areas are
+ * habitability-weighted land (m²): a world of 500 km radius has about
+ * 130,000–150,000 km² of it, so these give about 6 cities, 60 towns, 2,200
+ * villages and 11,000 hamlets.
+ */
+export const SETTLEMENT_TUNING = {
+  /** Weighted land per city. */
+  cityArea: 23_000e6,
+  /** Weighted land per town or city. */
+  marketArea: 2_100e6,
+  villageArea: 110e6,
+  hamletArea: 12.5e6,
+  /** Least distance between towns and cities (m). */
+  marketSpacing: 20e3,
+  /** Least distance between villages, and from a village to a town (m). */
+  villageSpacing: 7e3,
+  /** Least distance between hamlets (m). */
+  hamletSpacing: 2e3,
+  /** A hamlet keeps this far (m) beyond a larger settlement's built-up radius. */
+  hamletClearance: 2e3,
+  /** Hamlet candidates per coarse-cell edge. */
+  hamletLattice: 3,
+  /**
+   * A hamlet placed farther than this (m) from every village, town and city becomes a
+   * village itself: every hamlet lies within a walk of a village (its parish).
+   */
+  parishReach: 12e3,
+  /** Caps per kind, for planets far larger than the default. */
+  maxMarkets: 1_000,
+  maxVillages: 30_000,
+  maxHamlets: 150_000,
+};
+/** A port site with no town or city this close gets a port town (m). */
+const PORT_TOWN_REACH = 25e3;
+/** Population (people) of the last town and the rank-size ends of villages and hamlets. */
+const LAST_TOWN = 1_200;
+const VILLAGE_RANGE = [950, 110] as const;
+const HAMLET_RANGE = [90, 12] as const;
 /** Rivers with at least this discharge (m³/s) count as water access. */
 const RIVER_DISCHARGE = 20;
 
@@ -98,6 +158,31 @@ export function habitability(ctx: GraphContext, portCells: ReadonlySet<number>):
   return out;
 }
 
+/** Efraimidis–Spirakis keys, best first: one draw per candidate in order; weights under 0.02 drop. */
+function sampleOrder(weights: ArrayLike<number>, draw: () => number): number[] {
+  const keyed: { i: number; key: number }[] = [];
+  for (let i = 0; i < weights.length; i++) {
+    const u = draw();
+    const w = weights[i]!;
+    if (w < 0.02) continue;
+    keyed.push({ i, key: Math.log(Math.max(u, 1e-300)) / w });
+  }
+  keyed.sort((a, b) => b.key - a.key || a.i - b.i);
+  return keyed.map((k) => k.i);
+}
+
+/** A standard normal deviate (Box–Muller) from two draws. */
+function normal(draw: () => number): number {
+  const u1 = Math.max(draw(), 1e-12);
+  const u2 = draw();
+  return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+}
+
+/** Order of `keys`, largest first (ties by index). */
+function rankOrder(keys: readonly number[]): number[] {
+  return keys.map((_, i) => i).sort((a, b) => keys[b]! - keys[a]! || a - b);
+}
+
 export function placeSettlements(
   ctx: GraphContext,
   nodes: readonly LandNode[],
@@ -105,85 +190,233 @@ export function placeSettlements(
   walker: CapWalker,
   seed: WorldSeed,
 ): { settlements: SettlementList; habitability: Uint8Array } {
+  const T = SETTLEMENT_TUNING;
   const { grid, radius, discharge } = ctx;
   const label = ctx.labels.label;
   const portCells = new Set<number>();
   for (const n of nodes) for (const c of n.ports.cells) portCells.add(c);
   // Port sites of islands outside any node still count as harbors.
   const hab = habitability(ctx, portCells);
-  const r = rng(seed, 'settlements');
+  const base = rng(seed, 'settlements');
 
-  // Count from the weighted land area.
+  // Counts from the weighted land area.
   let weighted = 0;
   for (let c = 0; c < grid.cellCount; c++) weighted += hab[c]! * grid.areas[c]!;
   weighted *= radius * radius;
-  const target = Math.min(MAX_SETTLEMENTS, Math.max(1, Math.round(weighted / SETTLEMENT_AREA)));
+  const marketTarget = Math.min(T.maxMarkets, Math.max(1, Math.round(weighted / T.marketArea)));
+  const cityTarget = Math.min(marketTarget, Math.max(1, Math.round(weighted / T.cityArea)));
+  const villageTarget = Math.min(T.maxVillages, Math.round(weighted / T.villageArea));
+  const hamletTarget = Math.min(T.maxHamlets, Math.round(weighted / T.hamletArea));
 
-  // Weighted sampling keys: one draw per land cell, in cell order.
-  const keyed: { cell: number; key: number }[] = [];
-  for (let c = 0; c < grid.cellCount; c++) {
-    if (label[c]! < 0) continue;
-    const u = r.nextFloat();
-    const w = hab[c]!;
-    if (w < 0.02) continue;
-    keyed.push({ cell: c, key: Math.log(Math.max(u, 1e-300)) / w });
-  }
-  keyed.sort((a, b) => b.key - a.key || a.cell - b.cell);
-  const blocked = new Uint8Array(grid.cellCount);
-  const spacing = Math.max(SETTLEMENT_SPACING, 1.1 * ctx.cellSize) / radius;
-  const chosen: number[] = [];
-  const block = (c: number) => walker.walk(c, spacing, (x) => (blocked[x] = 1));
-  for (const k of keyed) {
-    if (chosen.length >= target) break;
-    if (blocked[k.cell]) continue;
-    chosen.push(k.cell);
-    block(k.cell);
-  }
-  const placed = chosen.length;
-  // Port towns: every port site gets a settlement within reach.
-  const reach = Math.max(PORT_TOWN_REACH, 1.5 * ctx.cellSize) / radius;
-  const near = new Uint8Array(grid.cellCount);
-  for (const c of chosen) walker.walk(c, reach, (x) => (near[x] = 1));
+  // ---- Towns and cities: ports first, then the best keys. ----
+  const rm = base.fork('markets');
+  const marketOrder = sampleOrder(hab, () => rm.nextFloat());
+  const markets: number[] = [];
+  const marketBlocked = new Uint8Array(grid.cellCount);
+  const marketSpacing = Math.max(T.marketSpacing, 1.1 * ctx.cellSize) / radius;
+  const portReach = Math.max(PORT_TOWN_REACH, 1.5 * ctx.cellSize) / radius;
+  const nearPort = new Uint8Array(grid.cellCount);
   for (const c of [...portCells].sort((a, b) => a - b)) {
-    if (near[c]) continue;
-    chosen.push(c);
-    walker.walk(c, reach, (x) => (near[x] = 1));
+    if (markets.length >= marketTarget || nearPort[c] || label[c]! < 0) continue;
+    markets.push(c);
+    walker.walk(c, portReach, (x) => (nearPort[x] = 1));
+    walker.walk(c, marketSpacing, (x) => (marketBlocked[x] = 1));
+  }
+  for (const c of marketOrder) {
+    if (markets.length >= marketTarget) break;
+    if (marketBlocked[c]) continue;
+    markets.push(c);
+    walker.walk(c, marketSpacing, (x) => (marketBlocked[x] = 1));
   }
 
-  // Ranking key: habitability × lognormal noise (drawn per settlement, in placement order).
-  const rank = chosen.map((c, i) => {
-    const u1 = Math.max(r.nextFloat(), 1e-12);
-    const u2 = r.nextFloat();
-    const z = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
-    return { i, key: (hab[c]! + 0.05) * Math.exp(0.8 * z) * (i >= placed ? 0.7 : 1) };
-  });
-  rank.sort((a, b) => b.key - a.key || a.i - b.i);
-  const total = (weighted / 1e6) * POPULATION_DENSITY;
-  let zipf = 0;
-  for (let k = 1; k <= chosen.length; k++) zipf += k ** -ZIPF_EXPONENT;
-  const population = new Float32Array(chosen.length);
-  rank.forEach((x, k) => {
-    population[x.i] = Math.round((total * (k + 1) ** -ZIPF_EXPONENT) / zipf / 100) * 100;
-  });
+  // ---- Villages on cell centers, clear of towns and of each other. ----
+  const rv = base.fork('villages');
+  const villageOrder = sampleOrder(hab, () => rv.nextFloat());
+  const villageBlocked = new Uint8Array(grid.cellCount);
+  const villageSpacing = Math.max(T.villageSpacing, 1.1 * ctx.cellSize) / radius;
+  for (const c of markets) walker.walk(c, villageSpacing, (x) => (villageBlocked[x] = 1));
+  const villages: number[] = [];
+  for (const c of villageOrder) {
+    if (villages.length >= villageTarget) break;
+    if (villageBlocked[c]) continue;
+    villages.push(c);
+    walker.walk(c, villageSpacing, (x) => (villageBlocked[x] = 1));
+  }
 
-  const names = new NameGenerator(r.fork('names'));
-  const n = chosen.length;
-  const out: SettlementList = {
-    cells: Int32Array.from(chosen),
-    points: new Float64Array(n * 3),
-    population,
-    node: new Int32Array(n),
-    flags: new Uint8Array(n),
-    names: chosen.map(() => names.short()),
-  };
-  chosen.forEach((c, i) => {
-    out.points.set(
-      [grid.centers[c * 3]!, grid.centers[c * 3 + 1]!, grid.centers[c * 3 + 2]!],
-      i * 3,
+  // ---- Populations of towns and cities: rank-size. ----
+  const rr = base.fork('rank');
+  const rankKey = (c: number) => (hab[c]! + 0.05) * Math.exp(0.8 * normal(() => rr.nextFloat()));
+  const marketPopulation = new Array<number>(markets.length);
+  {
+    const order = rankOrder(markets.map(rankKey));
+    const n = markets.length;
+    const head = cityTarget + 0.5;
+    const a =
+      n > cityTarget + 1
+        ? Math.min(
+            1.4,
+            Math.max(0.6, Math.log(CITY_MIN_POPULATION / LAST_TOWN) / Math.log(n / head)),
+          )
+        : 1;
+    order.forEach((i, k) => {
+      const raw = CITY_MIN_POPULATION * (head / (k + 1)) ** a;
+      marketPopulation[i] =
+        k < cityTarget
+          ? Math.max(CITY_MIN_POPULATION, Math.round(raw / 100) * 100)
+          : Math.min(
+              CITY_MIN_POPULATION - 100,
+              Math.max(TOWN_MIN_POPULATION, Math.round(raw / 100) * 100),
+            );
+    });
+  }
+
+  // ---- Hamlets on a finer lattice, clear of everything larger and of each other. ----
+  const rh = base.fork('hamlets');
+  const L = Math.max(1, Math.round(T.hamletLattice));
+  const n = grid.n;
+  const candidates: number[] = [];
+  const candidateCell: number[] = [];
+  const candidateWeight: number[] = [];
+  const dir = new Vec3d();
+  const wet = (c: number) => c < 0 || label[c]! < 0 || ctx.lakeDepth[c]! > 0;
+  for (let c = 0; c < grid.cellCount; c++) {
+    if (wet(c) || hab[c]! < 0.02) continue;
+    let coastal = false;
+    for (let k = 0; k < 8; k++) if (wet(grid.neighbors8[c * 8 + k]!)) coastal = true;
+    const face = grid.faceOf(c) as CubeFace;
+    const i = grid.iOf(c);
+    const j = grid.jOf(c);
+    const subs = coastal ? 1 : L;
+    for (let b = 0; b < subs; b++)
+      for (let a = 0; a < subs; a++) {
+        // Jittered within its lattice cell, two draws whether or not it is used.
+        const ju = rh.nextFloat() - 0.5;
+        const jv = rh.nextFloat() - 0.5;
+        const u = coastal ? 0.5 : (a + 0.5 + 0.7 * ju) / L;
+        const v = coastal ? 0.5 : (b + 0.5 + 0.7 * jv) / L;
+        cubeFaceUvToDirection(face, (i + u) / n, (j + v) / n, dir);
+        candidates.push(dir.x, dir.y, dir.z);
+        candidateCell.push(c);
+        candidateWeight.push(hab[c]!);
+      }
+  }
+  const hamletOrder = sampleOrder(candidateWeight, () => rh.nextFloat());
+  const hamletSpacing = T.hamletSpacing / radius;
+  // A village's built-up radius: villages stay under 2,500 people, where it bottoms out.
+  const villageReach = (builtUpRadius(VILLAGE_RANGE[0]) + T.hamletClearance) / radius;
+  // Each point keeps others out to its own reach; buckets hold the largest reach.
+  const reach: number[] = [];
+  let maxReach = Math.max(hamletSpacing, villageReach);
+  for (const p of marketPopulation) {
+    reach.push((builtUpRadius(p) + T.hamletClearance) / radius);
+    maxReach = Math.max(maxReach, reach[reach.length - 1]!);
+  }
+  for (let v = 0; v < villages.length; v++) reach.push(villageReach);
+  const index = new PointIndex(Math.max(1e-3, maxReach));
+  for (const c of [...markets, ...villages])
+    index.add(grid.centers[c * 3]!, grid.centers[c * 3 + 1]!, grid.centers[c * 3 + 2]!);
+  // Parishes: the cells within `parishReach` of a village, town or city over its own land.
+  const parish = T.parishReach / radius;
+  const inParish = new Uint8Array(grid.cellCount);
+  const claim = (c: number) =>
+    walker.walk(
+      c,
+      parish,
+      (x) => (inParish[x] = 1),
+      (x) => label[x] === label[c],
     );
+  for (const c of [...markets, ...villages]) claim(c);
+  // A hamlet with no village, town or city within reach is a village itself.
+  const promoted: number[] = [];
+  const hamlets: number[] = [];
+  for (const k of hamletOrder) {
+    if (hamlets.length >= hamletTarget) break;
+    const x = candidates[k * 3]!;
+    const y = candidates[k * 3 + 1]!;
+    const z = candidates[k * 3 + 2]!;
+    // Chord ≈ angle at these sizes.
+    if (index.near(x, y, z, maxReach, (id, d2) => d2 < reach[id]! * reach[id]!)) continue;
+    index.add(x, y, z);
+    const c = candidateCell[k]!;
+    if (inParish[c]) {
+      hamlets.push(k);
+      reach.push(hamletSpacing);
+    } else {
+      promoted.push(k);
+      claim(c);
+      reach.push(villageReach);
+    }
+  }
+
+  // ---- Populations of villages and hamlets: spread evenly in log between the ends, by rank. ----
+  const bandPopulation = (
+    keys: readonly number[],
+    [hi, lo]: readonly [number, number],
+    step: number,
+    [min, max]: readonly [number, number],
+  ) => {
+    const count = keys.length;
+    const order = rankOrder(keys);
+    const pop = new Array<number>(count);
+    order.forEach((i, k) => {
+      const raw = hi * (lo / hi) ** (count > 1 ? k / (count - 1) : 0);
+      pop[i] = Math.min(max, Math.max(min, Math.round(raw / step) * step));
+    });
+    return pop;
+  };
+  // Villages grown from outlying hamlets rank after the others and stay off the roads.
+  const villagePopulation = bandPopulation(
+    [...villages.map((c) => 1e3 + rankKey(c)), ...promoted.map((k) => rankKey(candidateCell[k]!))],
+    VILLAGE_RANGE,
+    10,
+    [VILLAGE_MIN_POPULATION, TOWN_MIN_POPULATION - 10],
+  );
+  for (let i = villages.length; i < villagePopulation.length; i++)
+    villagePopulation[i] = Math.min(villagePopulation[i]!, ROAD_MIN_POPULATION - 10);
+  const hamletPopulation = bandPopulation(
+    hamlets.map((k) => rankKey(candidateCell[k]!)),
+    HAMLET_RANGE,
+    1,
+    [HAMLET_RANGE[1], VILLAGE_MIN_POPULATION - 1],
+  );
+
+  // ---- The list, by population, largest first (ties in placement order). ----
+  // Entries: [cell, xyz source, offset, population, may be a port].
+  const g3 = grid.centers;
+  const entries: [number, ArrayLike<number>, number, number, boolean][] = [];
+  markets.forEach((c, i) => entries.push([c, g3, c * 3, marketPopulation[i]!, true]));
+  villages.forEach((c, i) => entries.push([c, g3, c * 3, villagePopulation[i]!, true]));
+  promoted.forEach((k, i) =>
+    entries.push([
+      candidateCell[k]!,
+      candidates,
+      k * 3,
+      villagePopulation[villages.length + i]!,
+      false,
+    ]),
+  );
+  hamlets.forEach((k, i) =>
+    entries.push([candidateCell[k]!, candidates, k * 3, hamletPopulation[i]!, false]),
+  );
+  const count = entries.length;
+  const order = entries.map((_, i) => i).sort((a, b) => entries[b]![3] - entries[a]![3] || a - b);
+  const out: SettlementList = {
+    cells: new Int32Array(count),
+    points: new Float64Array(count * 3),
+    population: new Float32Array(count),
+    node: new Int32Array(count),
+    flags: new Uint8Array(count),
+    names: new Array<string>(count).fill(''),
+  };
+  order.forEach((src, i) => {
+    const [c, xyz, o, pop, port] = entries[src]!;
+    out.cells[i] = c;
+    out.points[i * 3] = xyz[o]!;
+    out.points[i * 3 + 1] = xyz[o + 1]!;
+    out.points[i * 3 + 2] = xyz[o + 2]!;
+    out.population[i] = pop;
     out.node[i] = nodeOfLandmass[label[c]!] ?? -1;
-    let flags = 0;
-    if (portCells.has(c)) flags |= SETTLEMENT_PORT;
+    let flags = port && portCells.has(c) ? SETTLEMENT_PORT : 0;
     if (discharge[c]! >= RIVER_DISCHARGE) flags |= SETTLEMENT_RIVER;
     for (let k = 0; k < 4; k++)
       if (label[grid.neighbors4[c * 4 + k]!]! < 0) flags |= SETTLEMENT_COAST;

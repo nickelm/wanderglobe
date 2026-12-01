@@ -1,14 +1,14 @@
 /**
- * Settlement tiers from the existing population model
- * (worldgen/map/settlements.ts): cities at 200,000 people and up, as the graph's
- * own `settlementKind` (about two dozen per world), towns from 15,000, villages below.
- * Farmsteads are not settlements of the graph: villages and towns scatter them on the
- * farmland round them (`village.ts`).
+ * Settlement tiers from the graph's kinds (D-067, `settlementKind`): cities from
+ * 10,000 people, towns from 1,000, villages below. Hamlets (under 100 people) are not
+ * planned here: their clusters come with WP-2.4. Farmsteads are not settlements of the
+ * graph: villages and towns scatter them on the farmland round them (`village.ts`).
  */
+import { CITY_MIN_POPULATION, TOWN_MIN_POPULATION } from '../graph/graph';
 import { Tier } from './types';
 
-export const CITY_POPULATION = 200_000;
-export const TOWN_POPULATION = 15_000;
+export const CITY_POPULATION = CITY_MIN_POPULATION;
+export const TOWN_POPULATION = TOWN_MIN_POPULATION;
 
 export function tierOf(population: number): Tier {
   return population >= CITY_POPULATION

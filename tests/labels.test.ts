@@ -8,7 +8,13 @@ import { Vec3d } from '../src/core/vec3d';
 import { buildFontAtlas, EM_PX, FONT_IDS, SPREAD } from '../src/render/map/labels/fontAtlas';
 import type { FontAtlas, FontId } from '../src/render/map/labels/fontAtlas';
 import { LABEL_FONT_FILES } from '../src/render/map/labels/fontFiles';
-import { bandsFor, buildLabels, peakText } from '../src/render/map/labels/labelModel';
+import {
+  bandsFor,
+  buildLabels,
+  HAMLET_LABEL_SCALE,
+  peakText,
+  settlementImportance,
+} from '../src/render/map/labels/labelModel';
 import type { MapLabel } from '../src/render/map/labels/labelModel';
 import {
   glyphBounds,
@@ -156,6 +162,25 @@ describe('label placement', () => {
     expect(placeLabels(atlas, small, near).size).toBe(1);
   });
 
+  it('names a hamlet only where the map is fine enough (HAMLET_LABEL_SCALE)', () => {
+    const hamlet = label(0, {
+      style: 'hamlet',
+      importance: 0.15,
+      text: 'Oskel',
+      maxScale: HAMLET_LABEL_SCALE,
+    });
+    const at = (metersPerPx: number): LabelView => ({
+      ...flatView(),
+      pixelsPerMeter: () => 1 / metersPerPx,
+    });
+    expect(placeLabels(atlas, [hamlet], at(HAMLET_LABEL_SCALE * 0.8)).size).toBe(1);
+    expect(placeLabels(atlas, [hamlet], at(HAMLET_LABEL_SCALE * 1.5)).size).toBe(0);
+    // Hidden (0 px per m): no label.
+    expect(placeLabels(atlas, [hamlet], { ...flatView(), pixelsPerMeter: () => 0 }).size).toBe(0);
+    // Villages, towns and cities carry no limit: they show across the Region band.
+    expect(placeLabels(atlas, [label(1, { style: 'village' })], at(400)).size).toBe(1);
+  });
+
   it('prefers the zone nearer the center among equals', () => {
     const view: LabelView = { ...flatView(), pixelsPerMeter: () => 1 / KM };
     const zones = Array.from({ length: LABEL_BUDGET.area + 4 }, (_, i) =>
@@ -264,7 +289,16 @@ describe('band content tables', () => {
     expect(bandsFor('continent', 0.5)).toEqual(['globe']);
     expect(bandsFor('peak', 0.4)).toEqual(['region']);
     expect(bandsFor('peak', 0.6)).toEqual(['continent', 'region']);
-    expect(bandsFor('town', 0.9)).toEqual(['region']);
+    expect(bandsFor('town', 0.55)).toEqual(['region']);
+    expect(bandsFor('town', 0.65)).toEqual(['continent', 'region']);
+    expect(bandsFor('hamlet', 0.15)).toEqual(['region']);
+    // Kinds rank above each other; within a kind, the larger first.
+    expect(settlementImportance(10_000)).toBeGreaterThan(settlementImportance(9_900));
+    expect(settlementImportance(1_000)).toBeGreaterThan(settlementImportance(990));
+    expect(settlementImportance(100)).toBeGreaterThan(settlementImportance(99));
+    expect(settlementImportance(5_000)).toBeGreaterThan(settlementImportance(2_000));
+    expect(settlementImportance(5_000)).toBeGreaterThanOrEqual(0.6);
+    expect(settlementImportance(1_500)).toBeLessThan(0.6);
     expect(bandsFor('continent', 1)).toEqual(['globe']);
     expect(peakText('Mount Seir', 1036.4)).toBe('Mount Seir 1,036 m');
   });

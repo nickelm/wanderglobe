@@ -224,6 +224,14 @@ function dome(m: ModelBuilder, cx: number, cy: number, r: number, h: number): vo
   }
 }
 
+/** A hamlet: a house and a barn with gable roofs. */
+export function hamletModel(): GlyphModel {
+  const m = new ModelBuilder();
+  building(m, -0.14, -0.06, 0.2, 0.13, 0.18, 0.13, 0.25);
+  building(m, 0.2, 0.12, 0.15, 0.11, 0.14, 0.1, -0.5);
+  return m.build();
+}
+
 /** A village: three houses with gable roofs. */
 export function villageModel(): GlyphModel {
   const m = new ModelBuilder();

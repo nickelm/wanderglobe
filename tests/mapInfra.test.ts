@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { latLonToDirection, projectToCubeFace } from '../src/core/coords';
 import { CubeGrid } from '../src/core/cubeGrid';
 import { DEG } from '../src/core/units';
-import { cityModel, townModel, villageModel } from '../src/render/map/glyphGeometry';
+import { cityModel, hamletModel, townModel, villageModel } from '../src/render/map/glyphGeometry';
 import { layoutCityGlyphs } from '../src/render/map/infra/cityGlyphs';
 import {
   buildInfraOverlays,
@@ -14,22 +14,34 @@ import {
   ROAD_WIDTHS,
   CONTINENT_MAIN_ROAD,
   smoothPolyline,
+  TRACK_STYLE,
 } from '../src/render/map/infra/infraModel';
 import { urbanTexels } from '../src/render/map/infra/urbanTexture';
-import { buildLabels } from '../src/render/map/labels/labelModel';
+import { buildLabels, HAMLET_LABEL_SCALE } from '../src/render/map/labels/labelModel';
+import type { MapLabel } from '../src/render/map/labels/labelModel';
 import { MARK_SHAPES } from '../src/render/map/overlays/mapOverlayModel';
 import { buildWorld } from '../src/world/worldBuild';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
-import { RoadClass, URBAN_VERTICES } from '../src/world/graph/graph';
+import { RoadClass, settlementKind, URBAN_VERTICES } from '../src/world/graph/graph';
 
 describe('map infrastructure on a generated world', () => {
   const w = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed: 7 }, { grid: new CubeGrid(128) });
   const o = buildInfraOverlays(w.graph);
 
-  it('draws every road once in the Region band, and main roads at the Continent band too', () => {
+  it('draws every track and road once in the Region band, and main roads at the Continent band too', () => {
     const all = o.lines.filter((l) => l.layer === 'roads');
-    const roads = all.filter((l) => l.bands.includes('region'));
-    expect(roads.length).toBe(w.graph.roads.count);
+    const region = all.filter((l) => l.bands.includes('region'));
+    expect(region.length).toBe(w.graph.tracks.count + w.graph.roads.count);
+    // Tracks first, thin and dashed, under the roads.
+    const tracks = region.slice(0, w.graph.tracks.count);
+    for (const l of tracks) {
+      expect(l.style.width).toBe(TRACK_STYLE.width);
+      expect(l.style.dash).toBe(TRACK_STYLE.dash);
+      expect(l.bands).toEqual(['region']);
+    }
+    expect(TRACK_STYLE.width).toBeLessThan(ROAD_WIDTHS[RoadClass.Local]!.width);
+    const roads = region.slice(w.graph.tracks.count);
+    expect(roads.every((l) => l.style.dash === 0)).toBe(true);
     for (const l of roads) expect(l.bands).toEqual(['region']);
     const cls = Array.from(w.graph.roads.roadClass);
     const main = cls.filter((c) => c === RoadClass.Main).length;
@@ -73,10 +85,29 @@ describe('map infrastructure on a generated world', () => {
     }
   });
 
-  it('labels cities and routes', () => {
+  it('labels settlements by kind, hamlets only near the floor, and routes', () => {
     const labels = buildLabels(w.graph, () => 0);
     const cities = labels.filter((l) => l.style === 'city');
     expect(cities.length).toBeGreaterThan(0);
+    // Every settlement has a label in its kind's style; only hamlets carry a scale limit.
+    const s = w.graph.settlements;
+    const byKind = new Map<string, MapLabel[]>();
+    for (const l of labels) {
+      if (!['city', 'town', 'village', 'hamlet'].includes(l.style)) continue;
+      byKind.set(l.style, [...(byKind.get(l.style) ?? []), l]);
+    }
+    for (const kind of ['city', 'town', 'village', 'hamlet'] as const) {
+      const n = Array.from(s.population).filter((p) => settlementKind(p) === kind).length;
+      expect(byKind.get(kind)?.length ?? 0, kind).toBe(n);
+      for (const l of byKind.get(kind) ?? [])
+        expect(l.maxScale, kind).toBe(kind === 'hamlet' ? HAMLET_LABEL_SCALE : undefined);
+    }
+    // Every city above every town, every town above every village, every village above every hamlet.
+    const lo = (k: string) => Math.min(...byKind.get(k)!.map((l) => l.importance));
+    const hi = (k: string) => Math.max(...byKind.get(k)!.map((l) => l.importance));
+    expect(lo('city')).toBeGreaterThan(hi('town'));
+    expect(lo('town')).toBeGreaterThan(hi('village'));
+    expect(lo('village')).toBeGreaterThan(hi('hamlet'));
     const roads = labels.filter((l) => l.layer === 'roads');
     expect(roads.length).toBeGreaterThan(0);
     for (const l of roads) {
@@ -85,13 +116,22 @@ describe('map infrastructure on a generated world', () => {
     }
   });
 
-  it('marks cities at both bands, villages only near the ground', () => {
+  it('marks cities and towns at both bands, villages and hamlets only near the ground', () => {
     const sets = layoutCityGlyphs(w.graph.settlements, () => 0);
     const count = (kind: string, band: string) =>
       sets.find((x) => x.kind === kind && x.band === band)?.count ?? 0;
     expect(count('city', 'continent')).toBe(count('city', 'region'));
-    expect(count('village', 'continent')).toBe(0);
-    expect(count('village', 'region')).toBeGreaterThan(0);
+    expect(count('town', 'continent')).toBe(count('town', 'region'));
+    for (const k of ['village', 'hamlet']) {
+      expect(count(k, 'continent')).toBe(0);
+      expect(count(k, 'region')).toBeGreaterThan(0);
+    }
+    // Glyphs grow with the kind.
+    const width = (kind: string) =>
+      sets.find((x) => x.kind === kind && x.band === 'region')!.shape[0]!;
+    expect(width('hamlet')).toBeLessThan(width('village'));
+    expect(width('village')).toBeLessThan(width('town'));
+    expect(width('town')).toBeLessThan(width('city'));
     const total = sets.filter((x) => x.band === 'region').reduce((s, x) => s + x.count, 0);
     expect(total).toBe(w.graph.settlements.cells.length);
   });
@@ -165,7 +205,7 @@ describe('map infrastructure helpers', () => {
   });
 
   it('builds closed settlement models standing on the ground', () => {
-    for (const make of [villageModel, townModel, cityModel]) {
+    for (const make of [hamletModel, villageModel, townModel, cityModel]) {
       const m = make();
       expect(m.position.length % 9).toBe(0);
       expect(m.part.length).toBe(m.position.length / 3);

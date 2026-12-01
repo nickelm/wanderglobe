@@ -40,6 +40,7 @@ import {
   uniform,
   vec3,
 } from 'three/tsl';
+import { VILLAGE_MIN_POPULATION } from '../../world/graph/graph';
 import type { WorldGraph } from '../../world/graph/graph';
 import { placePlanetCentered } from '../common/cameraRelative';
 import { srgbToLinear } from '../common/palette';
@@ -62,9 +63,13 @@ export function minLightRadiusPx(metersPerPx: number): number {
   return Math.min(2.5, Math.max(0, 0.6 * Math.log2(Math.max(metersPerPx, 1) / 300)));
 }
 
-/** Core radius (px) of a settlement's light by population: 0.9 px for villages, up to 3.5 px. */
+/**
+ * Core radius (px) of a settlement's light by population: 0.6 px for hamlets, 0.9 px for
+ * villages and small towns, up to 3.5 px.
+ */
 export function lightRadiusPx(population: number): number {
-  return Math.min(3.5, Math.max(0.9, 0.9 + 0.7 * Math.log2(Math.max(population, 1) / 2000)));
+  const least = population < VILLAGE_MIN_POPULATION ? 0.6 : 0.9;
+  return Math.min(3.5, Math.max(least, 0.9 + 0.7 * Math.log2(Math.max(population, 1) / 2000)));
 }
 
 /** Per-light data: unit direction (xyz), core radius (px) and raw terrain height (m). */

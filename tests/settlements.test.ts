@@ -152,9 +152,11 @@ describe('settlement generator', () => {
       pts,
     );
     expect(new Set(regions).size).toBe(3);
-    expect(tierOf(250_000)).toBe(Tier.City);
-    expect(tierOf(20_000)).toBe(Tier.Town);
-    expect(tierOf(5_000)).toBe(Tier.Village);
+    // The graph's kinds (D-067): cities from 10,000 people, towns from 1,000.
+    expect(tierOf(25_000)).toBe(Tier.City);
+    expect(tierOf(10_000)).toBe(Tier.City);
+    expect(tierOf(5_000)).toBe(Tier.Town);
+    expect(tierOf(500)).toBe(Tier.Village);
   });
 
   it('round-trips the local frame', () => {

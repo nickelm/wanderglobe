@@ -72,6 +72,7 @@ import { BUILDING_FIELDS, CHUNK, MASK_CELL, maskBuilt } from '../../../world/set
 import type { PackedPlan } from '../../../world/settlements/pack';
 import { BuildingKind, StreetKind } from '../../../world/settlements/types';
 import type { SiteAnchor } from '../../../world/settlements/types';
+import { hamletStart } from '../../../world/graph/graph';
 import type { WorldGraph } from '../../../world/graph/graph';
 import type { FromCityWorker, ToCityWorker } from '../../../workers/cityProtocol';
 import { CityCore } from '../../../workers/cityCore';
@@ -334,9 +335,11 @@ export class CityLayer {
       world.roads,
     );
     const s = world.graph.settlements;
-    this.points = Float64Array.from(s.points);
-    this.reach = new Float32Array(s.cells.length);
-    for (let i = 0; i < s.cells.length; i++)
+    // Towns, cities and villages are planned; hamlets (last in the list) wait for WP-2.4.
+    const planned = hamletStart(s);
+    this.points = Float64Array.from(s.points.subarray(0, planned * 3));
+    this.reach = new Float32Array(planned);
+    for (let i = 0; i < planned; i++)
       this.reach[i] = Math.min(11_000, 15 * Math.sqrt(s.population[i]!)) + 2000;
     this.planner = new Planner((r) => this.onReply(r));
     this.planner.send({
@@ -359,7 +362,9 @@ export class CityLayer {
    * waits for one (world map draws cities from their blocks).
    */
   prefetch(indices: number[]): void {
-    this.prefetchQueue.push(...indices.filter((i) => !this.delivered.has(i)));
+    this.prefetchQueue.push(
+      ...indices.filter((i) => i < this.reach.length && !this.delivered.has(i)),
+    );
     if (this.planner?.async && !this.pumpTimer)
       this.pumpTimer = setInterval(() => this.pump(), 400);
   }

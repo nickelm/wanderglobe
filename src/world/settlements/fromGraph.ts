@@ -5,7 +5,7 @@
  */
 import { Vec3d } from '../../core/vec3d';
 import type { RiverSegments } from '../riverIndex';
-import { SETTLEMENT_PORT, URBAN_VERTICES } from '../graph/graph';
+import { roadStart, SETTLEMENT_PORT, URBAN_VERTICES } from '../graph/graph';
 import type { WorldGraph } from '../graph/graph';
 import { SettlementFrame } from './frame';
 import { simplify } from './geom';
@@ -53,7 +53,7 @@ export function settlementWorld(
   const n = s.cells.length;
   const biomes = new Uint8Array(n);
   for (let i = 0; i < n; i++) biomes[i] = biomeOf(i);
-  const regions = styleRegions(s.node, s.population, s.points);
+  const regions = styleRegions(s.node, s.population, s.points, roadStart(s));
   const styles = new Uint8Array(n);
   for (let i = 0; i < n; i++) {
     const node = graph.nodes[s.node[i]!];

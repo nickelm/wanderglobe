@@ -8,6 +8,9 @@
  *   band. Roads run through coarse-cell centers, so their polylines are
  *   smoothed (two rounds of Chaikin corner cutting, ends kept) before they are
  *   densified for draping.
+ * - **Tracks** to the smaller villages and the hamlets (`WorldGraph.tracks`): thin
+ *   dashed lines in the local roads' ink, under the roads, Region band. Each is a
+ *   straight link, drawn as it is.
  * - **Bridges.** Two bars along the road either side of it, Region band, in the
  *   symbol layer (`sites`).
  */
@@ -46,6 +49,9 @@ const REGION: readonly ZoomBand[] = ['region'];
 const CONTINENT: readonly ZoomBand[] = ['continent'];
 /** Main roads at the Continent band: a thin line, so the way between towns shows from afar. */
 export const CONTINENT_MAIN_ROAD = { width: 1.3, casing: 0.4 };
+/** Tracks (CSS px): ink width, dash period and the share of it drawn. */
+export const TRACK_STYLE = { width: 0.9, dash: 5, duty: 0.65 };
+const TRACK_INK = 0x9c8a6a;
 
 type V = Point;
 const add = (a: V, b: V, s = 1): V => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s];
@@ -142,6 +148,29 @@ export function buildInfraOverlays(graph: WorldGraph): InfraOverlays {
     }
     return list;
   };
+
+  // Tracks first, under every road.
+  const tracks = graph.tracks;
+  if (tracks) {
+    const style: LineStyle = {
+      color: TRACK_INK,
+      width: TRACK_STYLE.width,
+      casing: 0,
+      casingOpacity: 0,
+      dash: TRACK_STYLE.dash,
+      duty: TRACK_STYLE.duty,
+      roundEnds: false,
+      teeth: null,
+    };
+    for (let k = 0; k < tracks.count; k++) {
+      lines.push({
+        layer: 'roads',
+        points: densify(roadPolyline(tracks, k)),
+        style,
+        bands: REGION,
+      });
+    }
+  }
 
   // Roads, local roads first so main roads draw over them.
   const nets: RoadNetwork[] = [graph.roads];

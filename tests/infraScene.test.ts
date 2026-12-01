@@ -20,7 +20,7 @@ import { SURFACE_CODES } from '../src/render/world/infra/causeways';
 import { decodeSegmentWidth, RiverTables } from '../src/render/common/water/riverTables';
 import { buildWorld } from '../src/world/worldBuild';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
-import { RoadSurface, URBAN_VERTICES } from '../src/world/graph/graph';
+import { hamletStart, RoadSurface, URBAN_VERTICES } from '../src/world/graph/graph';
 
 const R = DEFAULT_PLANET_PARAMS.radius;
 
@@ -176,8 +176,9 @@ describe('InfraScene from a generated world', () => {
   it('lists every light where it shines, larger lights in coarser tiers', () => {
     const lights = new LightTables(scene.lights, R);
     const count = scene.lights.length / 8;
+    // Towns, cities and villages; hamlets have no built-up ground until WP-2.4.
     expect(count).toBe(
-      w.graph.settlements.cells.length + scene.sites.filter((x) => x.kind === 'industry').length,
+      hamletStart(w.graph.settlements) + scene.sites.filter((x) => x.kind === 'industry').length,
     );
     for (let i = 0; i < count; i += 7) {
       const p = new Vec3d(scene.lights[i * 8]!, scene.lights[i * 8 + 1]!, scene.lights[i * 8 + 2]!);
@@ -204,7 +205,7 @@ describe('InfraScene from a generated world', () => {
       if (built > 0 && kind === BUILT_TOWN) towns++;
       if (built > 0 && kind === BUILT_INDUSTRY) industry++;
     }
-    expect(towns).toBe(w.graph.settlements.cells.length);
+    expect(towns).toBe(hamletStart(w.graph.settlements));
     expect(industry).toBe(scene.sites.filter((x) => x.kind === 'industry').length);
     expect(count - towns - industry).toBe(0);
   });

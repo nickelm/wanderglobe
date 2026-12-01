@@ -25,6 +25,7 @@ export type LabelStyleId =
   | 'city'
   | 'town'
   | 'village'
+  | 'hamlet'
   | 'road';
 
 export interface LabelStyle {
@@ -167,6 +168,16 @@ export const LABEL_STYLES: Record<LabelStyleId, LabelStyle> = {
     color: SETTLEMENT,
     halo: HALO,
     haloWidth: 1.6,
+    haloOpacity: 0.8,
+  },
+  hamlet: {
+    font: 'sans',
+    size: 9.5,
+    tracking: 0.02,
+    uppercase: false,
+    color: 0x3c3f44,
+    halo: HALO,
+    haloWidth: 1.5,
     haloOpacity: 0.8,
   },
   road: {

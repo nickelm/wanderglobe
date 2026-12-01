@@ -32,7 +32,7 @@
  * Deterministic: no random numbers; ties break by cell and settlement index.
  */
 import { MinHeap } from '../../core/heap';
-import { RoadClass, RoadSurface } from './graph';
+import { RoadClass, RoadSurface, TOWN_MIN_POPULATION } from './graph';
 import type { BridgeList, RoadNetwork, SettlementList } from './graph';
 import type { GraphContext } from './input';
 import { bridgeFields, describeBridges } from './bridges';
@@ -480,7 +480,7 @@ export function findBridges(
 }
 
 /** Settlements on the hub network: towns and cities, or the HUB_MIN_COUNT largest per landmass. */
-export const HUB_MIN_POPULATION = 20_000;
+export const HUB_MIN_POPULATION = TOWN_MIN_POPULATION;
 const HUB_MIN_COUNT = 3;
 
 /**
