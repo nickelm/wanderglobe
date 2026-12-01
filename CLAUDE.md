@@ -4,9 +4,9 @@ The working guide for anyone, human or agent, who changes this repository. `docs
 
 ## What Wanderglobe Is
 
-Wanderglobe is a single-player fantasy role-playing game in the tradition of theme-park MMOs such as World of Warcraft and EverQuest. Every world is generated from a seed and is unique: terrain, climate, peoples, religions, history, place names, zones, quests and the main storyline all come from generation and simulation. The player creates a character, starts in a cozy village and travels outward through a world that grows more dangerous with distance, toward a final confrontation with a sundered god. The game is a theme park built on a sandbox: the world exists as a complete simulated globe, and a game director arranges it into a legible progression.
+Wanderglobe is a fantasy role-playing game in the tradition of theme-park MMOs such as World of Warcraft and EverQuest, played by one human in a world full of simulated adventurers. Every world is generated from a seed and is unique: terrain, climate, peoples, religions, history, place names, zones, quests and the main storyline all come from generation and simulation. The player creates an adventurer, starts in a cozy village and travels outward through a world that grows more dangerous with distance, toward a final confrontation with a sundered god. Hundreds to thousands of other adventurers live in the same timeline; the player may take over any of their own faction's adventurers or jump between them, and the rest carry on alone (P-027). The game is a theme park built on a sandbox: the world exists as a complete simulated globe, and a game director arranges it into a legible progression.
 
-The code today is the **physical layer** of that game: a deterministic world generator (plates, erosion, climate, rivers, forests, settlements, roads, named geography, weather) and a flat-shaded, stylized WebGPU renderer of that world from standing height to orbit, plus an illustrated map of the globe, with a small shell (`src/app/`) in which a blocky walker stands on the ground. The history simulation, the director, characters, combat and quests do not exist yet; `docs/build-order.md` says in which order they arrive. Everything is generated in code; nothing is modeled by hand or loaded as a photographic asset. Every figure in the code (speeds, sizes, densities) is a tuning value chosen for look and feel.
+The code today is the **physical layer** of that game: a deterministic world generator (plates, erosion, climate, rivers, forests, settlements, roads, named geography, weather) and a flat-shaded, stylized WebGPU renderer of that world from standing height to orbit, plus an illustrated map of the globe, with a small shell (`src/app/`) in which a blocky walker stands on the ground. The history simulation, the director, the adventurers and their simulation, combat and quests do not exist yet; `docs/build-order.md` says in which order they arrive. Everything is generated in code; nothing is modeled by hand or loaded as a photographic asset. Every figure in the code (speeds, sizes, densities) is a tuning value chosen for look and feel.
 
 ## Design Pillars
 
@@ -17,6 +17,7 @@ From `docs/design.md`, Section 2. Every change should serve at least one and con
 3. **Majestic, epic and cozy.** Comfortable villages, long journeys through beautiful land, dramatic landmarks seen from afar.
 4. **Discovery.** Nooks and crannies reward exploration; knowledge of the world is uncovered over time.
 5. **Scale as a feature.** A very large world with several continents; travel takes time and matters.
+6. **A living world of adventurers.** Simulated adventurers live, level, quest, fight and die in one shared timeline and change the world; the player controls any adventurer of their faction and jumps between them.
 
 ## Tone Rules
 
