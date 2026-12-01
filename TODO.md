@@ -75,6 +75,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 
 - D-144 to D-147: `claude/vigilant-bohr-26kl2c`, WP-2.13 (CDLOD terrain), 2026-12-01.
 - P-027, D-148 to D-160: `claude/blissful-mccarthy-jic15v`, living adventurers (design change and proposal), 2026-12-01.
+- D-161 to D-170: `claude/blissful-mccarthy-jic15v`, living adventurers, revision (the population field, search and reach), 2026-12-01.
 
 ## Known Gaps
 
