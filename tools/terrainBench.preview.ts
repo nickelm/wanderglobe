@@ -31,7 +31,7 @@
  * The ground metrics (P-022, src/app/bench/groundMetrics.ts), on frames whose eye is under
  * 10 m above the ground and outside the measured time: the largest flat pane within 20 m of the
  * walker's feet and the passing rate of objects within 5 m, split by the ground under the feet
- * (open, forest, built). The `ground` path is the walk's route at the 1.7 m eye.
+ * (open, forest, road). The `ground` path is the walk's route at the 1.7 m eye.
  *
  * The clock is simulated: each frame advances the camera by STEP whatever the frame took, so
  * a run flies the same poses on every machine. Tile synthesis runs at the machine's own pace,
@@ -107,7 +107,7 @@ interface BenchFrame {
 
 /** The ground under the walker in a frame (P-022, WP-2.29). */
 interface GroundFrame {
-  /** What the feet stand on: open, forest, built (road, pad, settlement), water. */
+  /** What the feet stand on: open, forest, road, water. */
   class: string;
   /** The finest drawn terrain level under the feet. */
   level: number;
@@ -277,7 +277,8 @@ it(
       const R = b.params.radius;
       const groundOn = env.GROUND !== '0';
       const groundEvery = Math.max(1, Number(env.GROUND_EVERY ?? 10));
-      const exempt = (d: Readonly<Vec3d>) => b.infra.isClear(d);
+      // Roads are exempt: the paved clearings (a planned town's extent clears no ground here).
+      const exempt = (d: Readonly<Vec3d>) => b.infra.isClear(d, true);
       let passing: PassingCounter | null = null;
       const lastSpot = new Vec3d();
       let groundFrames = 0;
@@ -456,6 +457,11 @@ it(
         .join(', ');
       console.log(`${name}: ${file}\n${name}: sections, mean/p95 ms: ${top}`);
       if (sm.checks) console.log(`${name}: checks ${JSON.stringify(sm.checks)}`);
+      if (sm.ground?.passing)
+        console.log(
+          `${name}: passing by kind ${JSON.stringify(sm.ground.passing.byKind)}; ` +
+            `not counted ${JSON.stringify(sm.ground.passing.notCounted)}`,
+        );
       const gs = sm.ground;
       if (gs) {
         const ps = gs.passing;

@@ -6,8 +6,8 @@
  *   walker's feet; a pane grows from a seed triangle across shared edges to every triangle whose
  *   normal lies within PANE_ANGLE (2°) of the seed's, and its area is the part of those
  *   triangles inside the disk, measured on the ground's tangent plane. The metric is the largest
- *   pane over all seeds. Exempt triangles (roads, pads and settlements: the clearings the trees
- *   and the cover keep out of) neither seed nor join a pane. Fields are not exempt yet (D-133).
+ *   pane over all seeds. Exempt triangles (roads: the paved clearings of the infrastructure, which
+ *   the trees keep out of) neither seed nor join a pane; settlements and pads are not exempt yet. Fields are not exempt yet (D-133).
  *   Target on soft ground: under 4 m².
  * - **Passing rate.** Distinct objects whose foot passes within PASS_RADIUS (5 m) of the walker
  *   along the path, per meter walked: ground cover but grass and flowers, at least
@@ -59,7 +59,7 @@ export interface GroundPatch {
   neighbors: Int32Array;
   /** Per triangle: its area inside the disk (m²). */
   inside: Float64Array;
-  /** Per triangle: 1 if exempt (road, pad, settlement). */
+  /** Per triangle: 1 if exempt (a road). */
   exempt: Uint8Array;
 }
 
@@ -137,7 +137,7 @@ export interface LatticeOptions {
   level: number;
   /** The ground's height at a unit direction (m above the sea, as drawn), or null if unknown. */
   height: (d: Readonly<Vec3d>) => number | null;
-  /** Whether the ground at a unit direction is exempt (road, pad, settlement). */
+  /** Whether the ground at a unit direction is exempt (a road). */
   exempt?: (d: Readonly<Vec3d>) => boolean;
   paneRadius?: number;
   sample?: number;
@@ -274,6 +274,7 @@ export class PassingCounter {
   private readonly meters = new Map<string, number>();
   private readonly objects = new Map<string, number>();
   private readonly kinds = new Map<string, number>();
+  private readonly others = new Map<string, number>();
   private readonly spot = new Vec3d();
 
   constructor(
@@ -284,13 +285,14 @@ export class PassingCounter {
   /**
    * The walker at unit direction `spot`, `walked` m along the path since the last sample, on
    * ground of class `ground`; `near` lists the objects around it (any reach; those farther than
-   * the radius along the ground are left for a later sample).
+   * the radius along the ground are left for a later sample). Objects with `counts` false (grass,
+   * flowers, crown-only trees) are tallied by kind but do not count as passing.
    */
   sample(
     spot: Readonly<Vec3d>,
     walked: number,
     ground: string,
-    near: Iterable<{ id: string; kind: string; at: Readonly<Vec3d> }>,
+    near: Iterable<{ id: string; kind: string; at: Readonly<Vec3d>; counts?: boolean }>,
   ): void {
     this.spot.copy(spot).normalize();
     this.meters.set(ground, (this.meters.get(ground) ?? 0) + walked);
@@ -300,6 +302,10 @@ export class PassingCounter {
       const along = Math.acos(Math.min(1, o.at.dot(this.spot) / r)) * this.planetRadius;
       if (along > this.radius) continue;
       this.seen.add(o.id);
+      if (o.counts === false) {
+        this.others.set(o.kind, (this.others.get(o.kind) ?? 0) + 1);
+        continue;
+      }
       this.objects.set(ground, (this.objects.get(ground) ?? 0) + 1);
       this.kinds.set(o.kind, (this.kinds.get(o.kind) ?? 0) + 1);
     }
@@ -326,6 +332,8 @@ export class PassingCounter {
       ...rate(n, m),
       byGround,
       byKind: Object.fromEntries([...this.kinds].sort((a, b) => b[1] - a[1])),
+      /** What passed but does not count: grass, flowers, short items, crown-only trees. */
+      notCounted: Object.fromEntries([...this.others].sort((a, b) => b[1] - a[1])),
     };
   }
 }
@@ -345,40 +353,39 @@ export function drawnLevelAt(scene: WorldScene, spot: Readonly<Vec3d>): number |
   return best;
 }
 
-/** What the walker stands on, for the metrics' split: road or settlement, forest, or open. */
+/** What the walker stands on, for the metrics' split: road (exempt), forest, or open. */
 export function groundClass(
   scene: WorldScene,
   spot: Readonly<Vec3d>,
   exempt?: (d: Readonly<Vec3d>) => boolean,
   forestThreshold = CANOPY_THRESHOLD,
-): 'built' | 'forest' | 'open' | 'water' | 'unknown' {
-  if (exempt?.(spot)) return 'built';
+): 'road' | 'forest' | 'open' | 'water' | 'unknown' {
+  if (exempt?.(spot)) return 'road';
   const g = scene.terrain.groundAt(spot);
   if (!g) return 'unknown';
   if (g.water) return 'water';
   return g.forest >= forestThreshold ? 'forest' : 'open';
 }
 
-/** The objects around `spot` that count as passing (see the module's header), within `reach` m. */
+/** The objects around `spot` within `reach` m, each marked whether it counts as passing (see the header). */
 export function passingObjectsNear(
   scene: WorldScene,
   spot: Readonly<Vec3d>,
   reach: number,
   planetRadius: number,
-): { id: string; kind: string; at: Vec3d }[] {
-  const out: { id: string; kind: string; at: Vec3d }[] = [];
+): { id: string; kind: string; at: Vec3d; counts: boolean }[] {
+  const out: { id: string; kind: string; at: Vec3d; counts: boolean }[] = [];
   const ground = scene.terrain.displaySurfaceAt(spot, false) ?? 0;
   const point = spot
     .clone()
     .normalize()
     .scale(planetRadius + ground);
   scene.groundCover.forEachItemNear(point, reach, (id, kind, base, height) => {
-    if (PASS_EXCLUDED.has(kind) || height < PASS_MIN_HEIGHT) return;
-    out.push({ id, kind, at: base.clone() });
+    const counts = !PASS_EXCLUDED.has(kind) && height >= PASS_MIN_HEIGHT;
+    out.push({ id, kind, at: base.clone(), counts });
   });
   scene.forest.forEachTreeNear(point, reach, (id, key, foot) => {
-    if (key.endsWith('/crown')) return;
-    out.push({ id, kind: key.split('/')[0]!, at: foot.clone() });
+    out.push({ id, kind: key, at: foot.clone(), counts: !key.endsWith('/crown') });
   });
   return out;
 }

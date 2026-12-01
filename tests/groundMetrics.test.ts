@@ -93,6 +93,7 @@ describe('the passing rate', () => {
     const objects = Array.from({ length: 10 }, (_, k) => [
       { id: `near${k}`, kind: 'cover-boulder', at: at(3, k * 10 + 5) },
       { id: `far${k}`, kind: 'cover-boulder', at: at(-7, k * 10 + 5) },
+      { id: `tuft${k}`, kind: 'cover-tuft', at: at(1, k * 10 + 5), counts: false },
     ]).flat();
     const c = new PassingCounter(R);
     for (let m = 0; m <= 100; m += 0.5) {
@@ -109,6 +110,7 @@ describe('the passing rate', () => {
     expect(s.byGround.open!.objects).toBe(5);
     expect(s.byGround.forest!.objects).toBe(5);
     expect(s.byKind).toEqual({ 'cover-boulder': 10 });
+    expect(s.notCounted).toEqual({ 'cover-tuft': 10 });
   });
 });
 
