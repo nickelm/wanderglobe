@@ -36,7 +36,8 @@
  *          the settlements' night glow on the ground out (to judge moonlight on its own),
  *        shadows, snow and rain: SHADOW=0 leaves the mountain shadows out,
  *          SPARKLE=0 the snow's glints; SKY_LIGHT=x sets the sky light on surfaces (the fill in
- *          the shadows, default 2); WET=x (0..1) wets the ground whatever the weather;
+ *          the shadows, default 2); WET=x (0..1) wets the ground whatever the weather (puddles on
+ *          roads from about 0.15); PROFILE=0 draws roads plain, without WP-2.30's road profile;
  *          TEMP_OFFSET (°C) shifts every surface temperature (−30 puts snow on most ground);
  *          PERF_SHADOW=n times the frame without the shadow lookup and the glints, with the
  *          lookup, and with both, interleaved over n rounds; SHADOW_LIVE=1 keeps the shadows the
@@ -1787,23 +1788,23 @@ it('renders preview views', async () => {
   }
   // The road targets of the `stand` views (WP-2.29, WP-2.30), each the middle of a stretch at
   // least 60 m long on dry land, nearest the hedgerow target (else the farmland target or the
-  // check-1 town) within 80 km; each view faces along its road.
+  // check-1 town); each view faces along its road.
   // - `road`: a local road (dirt) through moist, open grassland or woodland 2 km from any built
-  //   site.
-  // - `gravel`: a main road (packed gravel) through the same country, 500 m beyond any town's or
-  //   city's cobbles (COBBLE_RANGE) and 1 km from any built site.
-  // - `setts`: a road within a town's or city's cobbles, 200 m short of their end, outside its
-  //   built-up patch by 300 m.
+  //   site, within 80 km.
+  // - `gravel`: a main road (packed gravel) through open land that is neither dry nor cold (a
+  //   mean over 12 °C at sea level, so no snow lies on it at the views' date), 500 m beyond any
+  //   town's or city's cobbles (COBBLE_RANGE) and 1 km from any built site, within 1,000 km.
+  // - `setts`: a road on a town's or city's cobbles, 200 to 600 m short of their end (they end
+  //   inside the town's urban radius), within 1,000 km.
   {
     const STAND_ROAD_BIOMES = new Set<number>([Biome.TemperateGrassland, Biome.TemperateForest]);
     const from = targets.hedges ?? targets.farmland ?? checks.mixed ?? main;
-    /** Towns and cities with their cobbles' reach (rad) and their built-up radius (m). */
+    /** Towns and cities with their cobbles' reach (rad). */
     const cobbles = infra.sites
       .filter((s) => s.kind === 'town' && settlementKind(s.population) !== 'village')
       .map((s) => ({
         point: s.point,
         reach: COBBLE_RANGE[settlementKind(s.population) as 'town' | 'city'] / params.radius,
-        built: s.radius,
       }));
     const cellOf = (d: Vec3d) => {
       const uvm = directionToCubeFace(d);
@@ -1824,19 +1825,24 @@ it('renders preview views', async () => {
     const roadTargets: {
       name: 'road' | 'gravel' | 'setts';
       what: string;
+      within: number;
       accept: (mid: Vec3d, roadClass: number) => boolean;
     }[] = [
       {
         name: 'road',
         what: 'a local dirt road',
+        within: 80 * KM,
         accept: (mid, cls) => cls === 1 && open(mid) && infra.sitesNear(mid, 2000).length === 0,
       },
       {
         name: 'gravel',
         what: 'a main gravel road',
+        within: 1000 * KM,
         accept: (mid, cls) =>
           cls === 0 &&
-          open(mid) &&
+          global.finish.forest[cellOf(mid)]! < 40 &&
+          scene.climate.sampleAt(mid)[2]! > 0.3 &&
+          scene.climate.sampleAt(mid)[0]! > 12 &&
           infra.sitesNear(mid, 1000).length === 0 &&
           cobbles.every(
             (c) => Math.acos(Math.min(1, mid.dot(c.point))) > c.reach + 500 / params.radius,
@@ -1845,22 +1851,22 @@ it('renders preview views', async () => {
       {
         name: 'setts',
         what: 'setts near a town',
+        within: 1000 * KM,
         accept: (mid) =>
-          !infra.isBuiltUp(mid, 300) &&
           cobbles.some((c) => {
-            const a = Math.acos(Math.min(1, mid.dot(c.point)));
-            return a < c.reach - 200 / params.radius && a * params.radius > c.built + 300;
+            const a = Math.acos(Math.min(1, mid.dot(c.point))) * params.radius;
+            return a < c.reach * params.radius - 200 && a > c.reach * params.radius - 600;
           }),
       },
     ];
-    for (const { name, what, accept } of roadTargets) {
+    for (const { name, what, within, accept } of roadTargets) {
       let nearest = -2;
       let along: Vec3d | null = null;
       const seen = new Set<string>();
       const rp = built.graph.roads.points;
       for (let p = 0; p < rp.length / 3; p++) {
         const pd = new Vec3d(rp[p * 3]!, rp[p * 3 + 1]!, rp[p * 3 + 2]!).normalize();
-        if (pd.dot(from) <= nearest || pd.dot(from) < Math.cos((80 * KM) / params.radius)) continue;
+        if (pd.dot(from) <= nearest || pd.dot(from) < Math.cos(within / params.radius)) continue;
         const key = tileKeyString(tileForDirection(pd, ROAD_TILE_LEVEL));
         if (seen.has(key)) continue;
         seen.add(key);
@@ -2296,6 +2302,8 @@ it('renders preview views', async () => {
     if (process.env.RIVERS) scene.terrain.riverStyle.legibility.value = Number(process.env.RIVERS);
     // NATURAL=0 draws rivers with smooth banks.
     if (process.env.NATURAL === '0') scene.terrain.riverStyle.natural.value = 0;
+    // PROFILE=0 draws roads plain, without the road profile of WP-2.30.
+    if (process.env.PROFILE === '0') scene.terrain.roadStyle.profile.value = 0;
     // FACETS=0 shades the terrain smoothly, to compare with the flat facets.
     scene.terrain.land.facets.value = process.env.FACETS === '0' ? 0 : 1;
     // TEMP_OFFSET (°C) shifts every surface temperature: −30 puts snow on most ground.
