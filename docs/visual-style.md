@@ -260,7 +260,7 @@ Smoke, fire and explosions. One effects system draws every source, from a campfi
 
 Targets for a mid-range laptop in a desktop browser at 1080p:
 
-- 60 fps at 75% render scale or more.
+- 60 fps at 75% render scale or more, as a goal: no visual quality is given up to reach it (D-134).
 - Under 500 draw calls per frame, through instancing and merged cluster meshes.
 - Under 2 million triangles per frame in the densest view (low over forest near a town).
 - Trees: near and edge radii by quality tier, to be stepped by the quality governor after the atmospheric effects: tablet 400 m and 1 km, laptop 600 m and 1.2 km (the code's defaults; the tiers are not built), desktop 1 km and 2 km. Over dense forest at the laptop tier, trees take about 0.46 M triangles in about 100 draws, and terrain with canopy shell about 0.55 M. At least 30 fps on a laptop over forest at treetop height, and on a tablet at its tier.

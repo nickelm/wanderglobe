@@ -470,3 +470,16 @@ Headless runs of the summit and the glide (`PATHS=summit,glide STEP=0.25`, 1280 
 | glide  |                    64 → 19 |         64 |                        64 → 19 |               45 |                                  0 |         45 / 49 |       0.32 / 0.36 M |
 
 Draws, triangles and tiles drawn are unchanged. About half of the summit's tiles and two thirds of the glide's now stay on the GPU; what still comes back is the level-6 bubble around the camera and the tiles the layers ask for (trees, cover, buildings, mountain shadows), the CPU twin's patches, and the level-6 tiles under the meshes of levels 7 to 9, which are still built on the CPU (WP-2.14 moves them). The six tiles the summit's turn makes on the path all stay on the GPU. The heaviest frame's terrain section fell from 55 to 33 ms on the summit, but with the first run contended that says little; the G14's browser run is the measure for the summit's 268 ms frame, and has not been made.
+
+### Full screen on the G14 (browser, 2026-12-01)
+
+Niklas's runs of the summit and the walk by hand in Chrome (`?bench=summit,walk`), full screen at 2880 × 1546 device pixels and a pixel ratio of 1.875 (4.45 M pixels, 4.9 times the series above), on `amd rdna-3`, the integrated GPU; quality pinned as before.
+
+| Run                | Walk GPU p50 / p95 (ms) | Summit GPU p50 / p95 (ms) |
+| ------------------ | ----------------------: | ------------------------: |
+| as built           |             41.8 / 55.6 |               14.9 / 96.6 |
+| `pages=0`          |             41.9 / 58.3 |              19.1 / 107.0 |
+| `benchTry=prepass` |             40.5 / 49.4 |              18.7 / 108.5 |
+| `benchOff=tunnels` |             43.1 / 57.9 |              17.6 / 101.5 |
+
+Scaled by the pixel count, the walk costs about what it did after WP-2.11b (7.5 to 10.4 ms at 0.90 M pixels predicts 37 to 51 ms): the cost per pixel has not grown, and the step from the November series is the window's size (D-134). WP-2.12's pages and the tunnels' bore meshes cost nothing measurable. The depth pre-pass saves about 3% where it saved 28%; the tunnel mouths' discard, which turns off the early depth test for the whole terrain shader, is the suspect, and a run with `?holes=0` would decide it (WP-2.13).
