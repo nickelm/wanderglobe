@@ -396,6 +396,29 @@ The G14's browser runs of P-017 reported `amd rdna-3`. The G14 of D-077 pairs an
 
 The question stays open until Niklas's run: _done when_ is not met.
 
+### WP-2.30: ruts and packed ground (2026-12-01)
+
+**Stand renders**, seed 1983, 1024 × 576 on lavapipe, before (0ce782e) and after, files under `tools/out/wp230/` on the machine that ran them (`before/`, `after/`, `after-wet/` with `WET=0.6`, and the sheet `contact-stand.png`), not kept in the repository. `VIEWS=stand` now renders ten views: the meadow, the forest floor and the local dirt road as before, a main gravel road (`gravel`, 742 km from the hedgerow target: none nearer is neither cold nor dry) and setts on a town's cobbles (`setts`, 161 km out, 200 to 600 m short of the cobbles' end).
+
+- `stand-road`, `stand-road-chase`: before, the road hardly showed: it was missing from the walker's whole level-9 mesh (a segment-table fault, fixed here, see WP-2.30 in the build order), and the "pale wedge" was the one triangle of the next mesh that drew it, in the soil's brown beside a tilled field of the same brown. After: a grass median down the middle between two dark ruts, the packed track paler than the field, ragged grass verges between road and field, a pothole at the edge. Wet: the pothole holds a puddle mirroring the sky and the ruts hold pools farther on.
+- `stand-gravel`, `stand-gravel-chase`: four ruts, two per direction, in a pale gravel with grit at the feet, a ragged verge into the heath; wet, the gravel darkens (few pools on gravel's shallower ruts at this wetness).
+- `stand-setts`, `stand-setts-chase`: setts in courses within 30 m of the eye, the plain cobble color beyond, ragged verges into the town's own ground. The before chase view has the camera inside the figure's head: a pose of that run, not the shading.
+- `stand-meadow`, `stand-forest` (and their chase views): bit for bit the same before and after.
+
+**Nothing beyond 3 km.** The profile fades out from 1.5 to 2 km; `city5k` (the eye 5 km up) renders bit for bit the same with the profile on and off (`PROFILE=0`). Against the baseline 8 pixels of it differ by at most 5 of 255: the segment-table fix, which draws segments some tiles had missed, at any distance.
+
+**Lavapipe numbers** (`tools/terrainBench.preview.ts`, 640 × 352, a step of 0.2 s, 555 frames a path, fair weather at 11:00, generator 6; GPU wait per frame in ms, which on a software rasterizer is CPU-bound and noisy by ±15% between runs: the `ground` path ran faster after than before, which the change cannot explain):
+
+| Run                  | Path   | GPU wait p50 / p95 | On the road (24 frames), p50 | Largest flat pane p50 / max (m²) | Passing    |
+| -------------------- | ------ | -----------------: | ---------------------------: | -------------------------------: | ---------- |
+| before (0ce782e)     | ground |      1,133 / 1,611 |                        1,028 |                1,256.8 / 1,256.8 | 1 in 609 m |
+| after                | ground |        967 / 1,180 |                          900 |                1,256.8 / 1,256.8 | 1 in 609 m |
+| before (0ce782e)     | walk   |      1,097 / 1,341 |                        1,005 |                1,256.8 / 1,256.8 | 1 in 609 m |
+| after                | walk   |      1,104 / 1,369 |                          929 |                1,256.8 / 1,256.8 | 1 in 609 m |
+| after, `OFF=profile` | walk   |      1,113 / 1,348 |                        1,055 |                1,256.8 / 1,256.8 | 1 in 609 m |
+
+The profile's cost does not show on lavapipe; the _done when_'s 0.2 ms on the walk is owed to a G14 run: `PATHS=walk` with and without `OFF=profile` (`npm run bench` with `OFF=profile` in the browser), in the same session. The walk's route crosses a road only for 25 m, so the `stand` views are the better place to look at it. The fields exemption (D-135) leaves these paths' panes unchanged: neither route crosses farmland (the village core, open grassland and forest), so no sample stands in a field.
+
 ### For the G14 run (Niklas)
 
 In PowerShell, from the repository's folder (`C:\…\wanderglobe`). Environment variables stay set for the rest of the PowerShell window; `Remove-Item Env:NAME` clears one.
