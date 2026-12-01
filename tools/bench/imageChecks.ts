@@ -28,9 +28,10 @@
  *   a leaf flat on its parent's surface where it meets a coarser one. Target: zero.
  * - **Pops of the selection.** The pop check's picture with the morph's own step taken out:
  *   this frame's leaves drawn with the previous frame's morphs (a leaf split this frame at 0,
- *   one merged at 1), against the previous frame's leaves as they were drawn, on the pixels
- *   where both draw ground (ground that came into view is no pop). What differs is what splits
- *   and merges changed, which by the cut's rules is nothing. Target: zero.
+ *   one merged at 1), against the previous frame's leaves as they were drawn, each picture
+ *   with only the leaves the other frame drew too, or drew the parent or a child of (a leaf
+ *   that came into view is no pop). What differs is what splits and merges changed, which by
+ *   the cut's rules is nothing. Target: zero.
  */
 import {
   Color,
@@ -48,9 +49,16 @@ import { Vec3d as Vec3dClass } from '../../src/core/vec3d';
 import type { Vec3d } from '../../src/core/vec3d';
 import { tileAngularDistance, tileQuad } from '../../src/render/common/terrain/quadtree';
 import { placeCameraRelative } from '../../src/render/common/cameraRelative';
-import { tileSampleDirection, TILE_TEXELS } from '../../src/core/tiles';
+import {
+  childTiles,
+  parentTile,
+  tileKeyString,
+  tileSampleDirection,
+  TILE_TEXELS,
+} from '../../src/core/tiles';
 import type { TerrainRenderer } from '../../src/render/world/terrain/terrainRenderer';
 import { cutJunctionErrors } from '../../src/render/common/terrain/lodCut';
+import type { CutLeaf } from '../../src/render/common/terrain/lodCut';
 import type { WorldScene } from '../../src/render/world/worldScene';
 
 /** The layer the checks draw with; nothing else in the scene uses it. */
@@ -100,8 +108,8 @@ export class ImageChecks {
   private readonly copyMaterial = new MeshBasicNodeMaterial();
   /** The previous frame's selection rendered for this frame's camera (`before`). */
   private previous: Uint8Array | null = null;
-  /** Its depth, so the selection's pops count only ground both pictures draw. */
-  private previousDepth: Float32Array | null = null;
+  /** The CDLOD terrain's leaves of the previous checked frame, with their morphs as drawn. */
+  private lastLeaves: readonly CutLeaf[] | null = null;
   /** The last frame's images, for saving a frame that fails a check. */
   last: { tiles: Layered; shells: Layered | null } | null = null;
 
@@ -199,9 +207,7 @@ export class ImageChecks {
     if (cut) {
       // The instances still hold last frame's leaves; only the anchors move to this eye.
       s.terrain.placeFrames(eye);
-      const was = await this.draw(s.scene, s.camera, [cut]);
-      this.previous = was.rgb;
-      this.previousDepth = was.depth;
+      this.previous = (await this.draw(s.scene, s.camera, [cut])).rgb;
       return;
     }
     for (const m of t.visible) placeCameraRelative(m, m.userData.origin as Vec3d, eye);
@@ -326,16 +332,26 @@ export class ImageChecks {
     if (s.terrain.drawsCut) {
       const all = s.terrain.lodCut.leaves();
       junctions = cutJunctionErrors(all, s.terrain.drawnLeaves());
-      if (this.previous) {
-        s.terrain.showLeaves(s.terrain.drawnLeaves(true));
+      if (this.previous && this.lastLeaves) {
+        // Leaves of either frame that the other drew too, or whose parent or child it drew: a
+        // leaf that came into view this frame (a turn, a step forward) is no pop, and leaving it
+        // out of both pictures keeps it from hiding ground behind it in one of them.
+        const now = s.terrain.drawnLeaves();
+        const keysOf = (ls: readonly CutLeaf[]) => new Set(ls.map((l) => tileKeyString(l.tile)));
+        const seen = (keys: Set<string>) => (l: CutLeaf) =>
+          keys.has(tileKeyString(l.tile)) ||
+          (l.tile.level > 0 && keys.has(tileKeyString(parentTile(l.tile)!))) ||
+          childTiles(l.tile).some((c) => keys.has(tileKeyString(c)));
+        const before = keysOf(this.lastLeaves);
+        const after = keysOf(now);
+        s.terrain.showLeaves(this.lastLeaves.filter(seen(after)));
+        const was = await this.draw(s.scene, s.camera, drawn.tiles);
+        s.terrain.showLeaves(s.terrain.drawnLeaves(true).filter(seen(before)));
         const held = await this.draw(s.scene, s.camera, drawn.tiles);
-        s.terrain.showLeaves(s.terrain.drawnLeaves());
-        // Only ground both pictures draw: ground that came into view this frame is no pop.
-        const both = this.previousDepth
-          ? (i: number) => this.previousDepth![i]! > 0 && held.depth[i]! > 0
-          : () => true;
-        [selectionPopped, selectionPopMax] = changed(this.previous, held.rgb, both);
+        s.terrain.showLeaves(now);
+        [selectionPopped, selectionPopMax] = changed(was.rgb, held.rgb);
       }
+      this.lastLeaves = s.terrain.drawnLeaves();
     }
     return {
       coplanar,
