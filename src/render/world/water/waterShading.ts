@@ -276,6 +276,40 @@ export class WaterShading {
 
   constructor(private readonly lighting: PlanetLighting) {}
 
+  /**
+   * The sky a water surface of normal `normal` mirrors toward the view `v` (unit, toward the eye)
+   * at a point whose up is `up`: the sky where the mirrored view ray points, lifted above the
+   * horizon (the far side of a wave would mirror the ground), or under a closed deck the gray
+   * light it sends down. Radiance, before the Fresnel term. Puddles on roads use it too.
+   */
+  mirroredSky(normal: V3, v: V3, up: V3, at: LightAt): V3 {
+    const L = this.lighting;
+    const mirrored = normal.mul(dot(normal, v).mul(2)).sub(v);
+    const lifted = normalize(
+      mirrored.add(up.mul(max(float(0.03).sub(dot(mirrored, up)), 0))),
+    ) as V3;
+    let reflected = L.atmosphere.skyRadiance(lifted, SKY_MARCH_STEPS_COARSE) as V3;
+    if (L.overcast) {
+      // Under a closed deck the water mirrors the cloud's underside, not the clear sky
+      // behind it: the gray light the deck sends down (`at.sky` without the gains that
+      // belong to surfaces), from the column `at` has read. Blue water lay under a gray
+      // or pink deck before. That light is an irradiance in display units, π times
+      // smaller than the radiance of the even sky that gives it (as the sky's own
+      // irradiance is to its radiance): without the π the water mirrored a deck a third
+      // as bright as the light it sent down. A lightning flash's share of `at.sky` has
+      // no such gains to take out (by night they are zero, and the flash divided by
+      // them turned the water white): the water mirrors the cloud's glow, FLASH_MIRROR
+      // of the flash's light on surfaces.
+      const flash = L.flashAt(at.p);
+      const deck = max(at.sky.sub(flash), 0)
+        .div(max(L.skyFill.mul(L.surfaceGain), 1e-3))
+        .mul(Math.PI)
+        .add(flash.mul(FLASH_MIRROR));
+      reflected = mix(reflected, deck, clamp(L.overcast(at.p).div(0.3), 0, 1)) as V3;
+    }
+    return reflected;
+  }
+
   /** Radiance of a terrain fragment: land, or water over a seabed with waves and glint. */
   shade(i: WaterInputs): V3 {
     return Fn(() => {
@@ -437,31 +471,7 @@ export class WaterShading {
         // Specular radiance: π·E·D·F/(4·N·V) with E = π × the display sun illuminance.
         const sunLight = at.sunlight;
         const glint = sunLight.mul(ggx.mul(fresnel).mul(nDotL).div(nDotV.mul(4)).mul(Math.PI));
-        // Sky reflection: the sky where the mirrored view ray points, lifted
-        // above the horizon, since the far side of a wave would mirror the ground.
-        const mirrored = waveNormal.mul(dot(waveNormal, v).mul(2)).sub(v);
-        const lifted = normalize(
-          mirrored.add(i.up.mul(max(float(0.03).sub(dot(mirrored, i.up)), 0))),
-        ) as V3;
-        let reflected = L.atmosphere.skyRadiance(lifted, SKY_MARCH_STEPS_COARSE) as V3;
-        if (L.overcast) {
-          // Under a closed deck the water mirrors the cloud's underside, not the clear sky
-          // behind it: the gray light the deck sends down (`at.sky` without the gains that
-          // belong to surfaces), from the column `at` has read. Blue water lay under a gray
-          // or pink deck before. That light is an irradiance in display units, π times
-          // smaller than the radiance of the even sky that gives it (as the sky's own
-          // irradiance is to its radiance): without the π the water mirrored a deck a third
-          // as bright as the light it sent down. A lightning flash's share of `at.sky` has
-          // no such gains to take out (by night they are zero, and the flash divided by
-          // them turned the water white): the water mirrors the cloud's glow, FLASH_MIRROR
-          // of the flash's light on surfaces.
-          const flash = L.flashAt(at.p);
-          const deck = max(at.sky.sub(flash), 0)
-            .div(max(L.skyFill.mul(L.surfaceGain), 1e-3))
-            .mul(Math.PI)
-            .add(flash.mul(FLASH_MIRROR));
-          reflected = mix(reflected, deck, clamp(L.overcast(at.p).div(0.3), 0, 1)) as V3;
-        }
+        const reflected = this.mirroredSky(waveNormal, v, i.up, at);
         const sky = reflected.mul(fresnel);
         // Coastal foam.
         const shoreDistance = max(i.shore, 0);

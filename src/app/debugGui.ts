@@ -151,6 +151,8 @@ export interface LightingGuiParams {
   riverBanks: boolean;
   /** Roads drawn on the terrain. */
   roads: boolean;
+  /** The road profile near the camera: ruts, median, verges, potholes, puddles, setts. */
+  roadProfile: boolean;
   /** How readable sub-pixel roads are. */
   roadLegibility: number;
   /** Settlement lights on the night side (0 = off). */
@@ -497,6 +499,7 @@ export class DebugGui {
     f.add(light, 'riverWhiteWater').name('River white water').onChange(apply);
     f.add(light, 'riverBanks').name('River banks').onChange(apply);
     f.add(light, 'roads').name('Roads').onChange(apply);
+    f.add(light, 'roadProfile').name('Road profile').onChange(apply);
     f.add(light, 'roadLegibility', 0, 1, 0.05).name('Road legibility').onChange(apply);
     f.add(light, 'nightLights', 0, 3, 0.1).name('Night lights').onChange(apply);
     f.add(light, 'clouds').name('Clouds').onChange(apply);

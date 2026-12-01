@@ -1529,6 +1529,7 @@ async function main(): Promise<void> {
     riverWhiteWater: true,
     riverBanks: true,
     roads: true,
+    roadProfile: true,
     roadLegibility: globe.terrain.roadStyle.legibility.value,
     nightLights: globe.terrain.roadStyle.lights.value,
     clouds: true,
@@ -1551,6 +1552,7 @@ async function main(): Promise<void> {
     globe.terrain.riverStyle.whiteWater.value = l.riverWhiteWater ? 1 : 0;
     globe.terrain.riverStyle.bank.value = l.riverBanks ? 1 : 0;
     globe.terrain.roadStyle.enabled.value = l.roads ? 1 : 0;
+    globe.terrain.roadStyle.profile.value = l.roadProfile ? 1 : 0;
     globe.terrain.roadStyle.legibility.value = l.roadLegibility;
     globe.terrain.roadStyle.lights.value = l.nightLights;
     globe.clouds.enabled.value = l.clouds ? 1 : 0;

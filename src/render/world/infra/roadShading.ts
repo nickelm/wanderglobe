@@ -10,6 +10,11 @@
  *   causeway (`roadCode`); its fill banks, found by distance, by a facet
  *   facing away from the road and by its slope, are faced in dressed stone
  *   (`masonry`), courses by elevation and joints along the segment.
+ * - **The road profile** (`roadProfile`, P-022, WP-2.30): near the camera, the segment whose
+ *   edge is nearest (`coverage`'s `near`) gives a frame across and along the road (`frame`,
+ *   camera-relative through `RoadEye`, so it holds still at centimeters), and the profile of
+ *   its surface (roadProfile.ts) gives ruts, a grass median, a crown, the packed track, worn
+ *   and grass verges, potholes, puddles after rain and setts.
  * - **Tunnel mouths** (`tunnelHole`): where the road tables come as `TunnelTables`,
  *   chords from each portal into the hill follow the roads' segments in the same
  *   buffers, with lists of their own; the terrain discards ground inside a bore there.
@@ -21,12 +26,13 @@
  *   and industrial site is a patch of roofs and walls (or concrete) in the
  *   terrain by day, in place of instanced buildings.
  */
-import { Color, StorageBufferAttribute } from 'three/webgpu';
+import { Color, StorageBufferAttribute, Vector3 } from 'three/webgpu';
 import type { Node } from 'three/webgpu';
 import {
   abs,
   atan,
   clamp,
+  cos,
   cross,
   dot,
   float,
@@ -35,6 +41,7 @@ import {
   fract,
   If,
   int,
+  ivec3,
   length,
   Loop,
   max,
@@ -48,6 +55,7 @@ import {
   sqrt,
   step,
   storage,
+  uint,
   uniform,
   vec3,
   vec4,
@@ -56,13 +64,25 @@ import type { CityGround } from '../city/cityGround';
 import { tileForDirection, tileKey, tileKeyString } from '../../../core/tiles';
 import type { TileKey } from '../../../core/tiles';
 import { Vec3d } from '../../../core/vec3d';
+import { cellHashNode, hashBitsNode } from '../../common/canopyNode';
 import { hexToLinear } from '../../common/models/palettes';
 import { SEGMENT_CODE_STRIDE } from '../../common/water/riverTables';
 import type { RiverRange } from '../../common/water/riverTables';
 import { CORRIDOR_BANKS } from '../../../world/edits/corridor';
 import { URBAN_VERTICES } from '../../../world/graph/graph';
+import { periodicValueNoise } from '../terrain/landShading';
+import { WAVE_PERIOD } from '../water/waterShading';
 import { FILL_STEP, SURFACE_CODES } from './causeways';
 import { localFrame } from './infraScene';
+import {
+  GAUGE,
+  GRIT_CELL,
+  MEDIAN_LEAST,
+  PROFILE_TABLE,
+  POTHOLE_CELL,
+  POTHOLE_RADIUS,
+} from './roadProfile';
+import type { RoadProfile } from './roadProfile';
 import { MOUTH_FRONT_FLOOR, MOUTH_OVERLAP, TUNNEL } from './tunnelRecords';
 import type { SegmentBuffers } from './tunnelTables';
 
@@ -78,6 +98,37 @@ export class RoadStyle {
   readonly enabled = uniform(1);
   /** Night light strength; 0 turns lights off. */
   readonly lights = uniform(1);
+  /** 1 draws the road profile near the camera (WP-2.30); 0 the plain roads as before. */
+  readonly profile = uniform(1);
+}
+
+/**
+ * The camera's eye split into whole meters (`high`, exact in float32 at a planet's radius) and
+ * the rest (`low`), set every frame: a segment's end less `high` is exact, so the road frame
+ * (`RoadShading.frame`) is as precise as the fragment's camera-relative position and does not
+ * swim with the eye's rounding.
+ */
+export class RoadEye {
+  readonly high = uniform(new Vector3());
+  readonly low = uniform(new Vector3());
+
+  set(eye: Readonly<Vec3d>): void {
+    const hx = Math.round(eye.x);
+    const hy = Math.round(eye.y);
+    const hz = Math.round(eye.z);
+    this.high.value.set(hx, hy, hz);
+    this.low.value.set(eye.x - hx, eye.y - hy, eye.z - hz);
+  }
+}
+
+/**
+ * What `RoadShading.coverage` finds of the road segment whose edge lies nearest a fragment, for
+ * the profile: variables the caller declares (`id` at −1, `gap` large); `gap` is the distance
+ * from the segment's edge (negative inside). Paved yards (concrete) do not count.
+ */
+export interface RoadNear {
+  id: Node<'int'>;
+  gap: F;
 }
 
 export class RoadShading {
@@ -117,6 +168,7 @@ export class RoadShading {
     footprint: F,
     gate?: Node<'bool'>,
     bank?: CausewayBank,
+    near?: RoadNear,
   ): V4 {
     return Fn(() => {
       const p = normalize(planetPosition);
@@ -160,6 +212,13 @@ export class RoadShading {
           bank.along.assign(select(face.greaterThan(bank.face), t.mul(blocks), bank.along));
           bank.face.assign(max(bank.face, face));
         }
+        if (near) {
+          // The road whose edge is nearest, for the profile; not paved yards.
+          const gap = d.sub(halfWidth);
+          const nearer = gap.lessThan(near.gap).and(signed.greaterThanEqual(0));
+          near.id.assign(select(nearer, id, near.id));
+          near.gap.assign(select(nearer, gap, near.gap));
+        }
         const drawn = max(halfWidth, fp.mul(this.style.minPixels).mul(0.5));
         const strength = mix(min(halfWidth.div(drawn), 1), float(1), this.style.legibility);
         const c = clamp(float(0.5).sub(d.sub(drawn).div(fp)), 0, 1).mul(strength);
@@ -184,6 +243,38 @@ export class RoadShading {
         surface,
       );
     })() as V4;
+  }
+
+  /**
+   * The road frame of segment `id` (`coverage`'s `near`) at a fragment `relative` to the eye:
+   * the signed distance across the road (m, positive to the left of the segment's direction,
+   * seen from above), the distance along it from its first end (m), its half-width and surface
+   * code there, and its direction and the across vector (`up` × direction) in the world frame.
+   * The segment's first end is brought to the eye's frame through `eye`, so the frame holds
+   * still to the fragment's own precision.
+   */
+  frame(
+    relative: V3,
+    up: V3,
+    eye: RoadEye,
+    id: Node<'int'>,
+  ): { x: F; along: F; halfWidth: F; code: F; dir: V3; across: V3 } {
+    const a = this.segments.element(id.mul(2));
+    const b = this.segments.element(id.mul(2).add(1));
+    const A = a.xyz.mul(this.radius).sub(eye.high).sub(eye.low);
+    const ab = b.xyz.sub(a.xyz).mul(this.radius);
+    const flat = ab.sub(up.mul(dot(ab, up)));
+    const len = max(length(flat), 1e-3);
+    const dir = flat.div(len).toVar();
+    const across = normalize(cross(up, dir)).toVar();
+    const q = relative.sub(A);
+    const along = dot(q, dir).toVar();
+    const x = dot(q, across).toVar();
+    const t = clamp(along.div(len), 0, 1);
+    const { halfWidth, code: packed } = decodeWidth(a.w, b.w, t);
+    const steps = floor(packed.div(SURFACE_CODES));
+    const code = packed.sub(steps.mul(SURFACE_CODES));
+    return { x, along, halfWidth: halfWidth.toVar(), code: code.toVar(), dir, across };
   }
 
   /**
@@ -321,6 +412,310 @@ export function masonry(height: F, along: F, footprint: F): V3 {
     const detail = float(1).sub(smoothstep(0.05, 0.3, footprint));
     return mix(mean, mix(stone, linear(MASONRY.mortar), mortar), detail);
   })() as V3;
+}
+
+/** What the road profile needs at a fragment (see `roadProfile`). */
+export interface ProfileInput {
+  /** The road frame (`RoadShading.frame`). */
+  x: F;
+  along: F;
+  halfWidth: F;
+  code: F;
+  dir: V3;
+  across: V3;
+  /** The planet's up at the fragment. */
+  up: V3;
+  /** The fragment's wrapped coordinates (m, periodic with WAVE_PERIOD). */
+  wrapped: V3;
+  /** The pixel's size on the ground (m) and its distance from the eye (m). */
+  footprint: F;
+  distance: F;
+  /** Ground wetness 0..1 (LandShading.wetness). */
+  wetness: F;
+}
+
+/** What the road profile gives at a fragment. */
+export interface ProfileOutput {
+  /** How much of the road's surface shows (0..1): 0 on the median and beyond the worn verge. */
+  road: F;
+  /** How much of the ground beside or between the tracks is grass (the median, the grass verge). */
+  grass: F;
+  /** The road's albedo factor: ruts, potholes, the packed track, grit, setts and their joints. */
+  shade: F;
+  /** The profile's height gradient in the world frame (rise per meter, tangent to the ground). */
+  gradient: V3;
+  /** Standing water (0..1): puddles in ruts and potholes after rain. */
+  water: F;
+}
+
+/** Hash streams of the profile's lattices. */
+const SEED_POTHOLE = 0x2b7e15;
+const SEED_GRIT = 0x6a09e6;
+const SEED_SETTS = 0x3c6ef3;
+
+/** A lattice cell of `cell` m at wrapped position `p`, and its index wrapped to the wave period. */
+function wrappedCell(p: V3, cell: number): { c: V3; key: V3 } {
+  const c = floor(p.div(cell));
+  const n = WAVE_PERIOD / cell;
+  return { c, key: c.sub(floor(c.div(n)).mul(n)) as V3 };
+}
+
+/** A table value by surface code: `f` of PROFILE_TABLE's entry `code`. */
+function pick(code: F, f: (p: RoadProfile) => number): F {
+  let out: F = float(f(PROFILE_TABLE[PROFILE_TABLE.length - 1]!));
+  for (let k = PROFILE_TABLE.length - 2; k >= 0; k--)
+    out = select(code.lessThan(k + 0.5), float(f(PROFILE_TABLE[k]!)), out) as F;
+  return out;
+}
+
+/**
+ * The road profile at a fragment (roadProfile.ts has the table and the parts). Pure shading: the
+ * one height function is untouched, and the ruts and potholes are tilted normals and shades
+ * (P-022: under the meso band). Each part fades to the plain road where a pixel outgrows it;
+ * the caller fades the whole out by PROFILE_RANGE. Takes no derivatives; call it inside the
+ * caller's shader function (it declares variables and branches in the current scope).
+ */
+export function roadProfile(i: ProfileInput): ProfileOutput {
+  const road = float(1).toVar();
+  const grass = float(0).toVar();
+  const shade = float(1).toVar();
+  const gx = float(0).toVar();
+  const gy = float(0).toVar();
+  const potGrad = vec3(0).toVar();
+  const water = float(0).toVar();
+  {
+    const code = i.code;
+    const fp = max(i.footprint, 1e-3);
+    const aa = fp.mul(0.5);
+    const half = i.halfWidth;
+    // Along the road: slow variation from the center line beside the fragment (16 and 32 m).
+    const center = i.wrapped.sub(i.across.mul(i.x));
+    const n1 = periodicValueNoise(center, 16);
+    const n2 = periodicValueNoise(center, 32);
+    // A ragged edge: noise on the fragment itself (2 m).
+    const rag = periodicValueNoise(i.wrapped, 2);
+    const u = abs(i.x);
+
+    // The worn verge to a ragged edge, then grass; inside the edge the road.
+    const verge = pick(code, (p) => p.verge);
+    const vergeDetail = float(1).sub(smoothstep(0.3, 1, fp));
+    const worn = half.add(verge.mul(rag.mul(0.45).add(0.55)));
+    const edge = mix(half, worn, vergeDetail);
+    road.assign(float(1).sub(smoothstep(edge.sub(aa), edge.add(aa), u)));
+    const grassEdge = half
+      .add(verge)
+      .add(pick(code, (p) => p.grassVerge).mul(n1.mul(0.3).add(0.7)));
+    grass.assign(
+      float(1)
+        .sub(road)
+        .mul(float(1).sub(smoothstep(grassEdge.sub(aa), grassEdge.add(aa), u)))
+        .mul(vergeDetail),
+    );
+
+    // The grass median of a dirt road, from MEDIAN_LEAST of its width to all of it along the road.
+    const medianBase = pick(code, (p) => p.median);
+    const medianHalf = medianBase.mul(
+      n2
+        .mul(0.5)
+        .add(0.5)
+        .mul(1 - MEDIAN_LEAST)
+        .add(MEDIAN_LEAST)
+        .add(rag.mul(0.15)),
+    );
+    const medianDetail = float(1).sub(smoothstep(0.12, 0.35, fp));
+    const median = float(1)
+      .sub(smoothstep(medianHalf.sub(aa), medianHalf.add(aa), u))
+      .mul(step(0.01, medianHalf))
+      .mul(medianDetail);
+    road.assign(road.mul(float(1).sub(median)));
+    grass.assign(max(grass, median));
+    const onTrack = road.toVar();
+
+    // The packed track, paler than loose soil, fading in from far.
+    const packedDetail = float(1).sub(smoothstep(0.5, 2, fp));
+    shade.assign(
+      mix(
+        float(1),
+        pick(code, (p) => p.packed),
+        packedDetail,
+      ),
+    );
+
+    // The crown: bands a third of the half-width wide, one tilt each.
+    const band = half.div(3);
+    const xq = floor(i.x.div(band)).add(0.5).mul(band);
+    const crownDetail = float(1).sub(smoothstep(0.4, 1.2, fp));
+    gx.assign(
+      pick(code, (p) => p.crown)
+        .mul(-2)
+        .mul(xq)
+        .div(max(half.mul(half), 0.1))
+        .mul(step(u, half))
+        .mul(crownDetail),
+    );
+
+    // Ruts at a cart's gauge, wandering along the road; walls tilted, floors darker.
+    const hasRuts = pick(code, (p) => (p.track === null ? 0 : 1));
+    const rutHalf = pick(code, (p) => p.rutHalf).mul(n1.mul(0.25).add(1));
+    const xw = i.x.sub(n2.mul(0.12));
+    const uw = abs(xw);
+    const fromTrack = uw.sub(pick(code, (p) => p.track ?? 0));
+    const off = abs(fromTrack).sub(GAUGE / 2);
+    const r = abs(off);
+    const rutDetail = float(1)
+      .sub(smoothstep(rutHalf.mul(0.3), rutHalf.mul(1.2), fp))
+      .mul(hasRuts);
+    const inRut = float(1)
+      .sub(smoothstep(rutHalf.sub(aa), rutHalf.add(aa), r))
+      .mul(rutDetail)
+      .mul(onTrack);
+    const floorHalf = rutHalf.mul(0.45);
+    const wall = step(floorHalf, r).mul(inRut);
+    // dr/dx: the signs of the rut's side, of the track's side and of the road's side.
+    const sideX = select(xw.lessThan(0), float(-1), float(1));
+    const sideT = select(fromTrack.lessThan(0), float(-1), float(1));
+    const sideR = select(off.lessThan(0), float(-1), float(1));
+    const depth = n1.mul(0.4).add(0.6);
+    gx.addAssign(
+      pick(code, (p) => p.rutWall)
+        .mul(depth)
+        .mul(sideR)
+        .mul(sideT)
+        .mul(sideX)
+        .mul(wall),
+    );
+    const rutShade = mix(
+      float(1),
+      pick(code, (p) => p.rutShade),
+      depth,
+    );
+    shade.assign(
+      shade.mul(mix(float(1), rutShade, inRut.mul(mix(float(0.7), float(1), step(r, floorHalf))))),
+    );
+
+    // Potholes on the track: a POTHOLE_CELL lattice, each cell's pit at a hashed point in it; a
+    // flat, dark floor and a rim of six facets tilted toward the middle.
+    const pc = wrappedCell(i.wrapped, POTHOLE_CELL);
+    const h = cellHashNode(ivec3(pc.key), uint(SEED_POTHOLE));
+    const h2 = cellHashNode(ivec3(pc.key), uint(SEED_POTHOLE ^ 0x5bd1e9));
+    const present = step(
+      hashBitsNode(h, 0),
+      pick(code, (p) => p.potholes),
+    ).mul(
+      step(
+        0.001,
+        pick(code, (p) => p.potholes),
+      ),
+    );
+    const rr = mix(float(POTHOLE_RADIUS[0]), float(POTHOLE_RADIUS[1]), hashBitsNode(h, 10));
+    const inner = float(POTHOLE_CELL).sub(rr.mul(2));
+    const pit = pc.c
+      .mul(POTHOLE_CELL)
+      .add(vec3(hashBitsNode(h2, 0), hashBitsNode(h2, 10), hashBitsNode(h2, 20)).mul(inner))
+      .add(rr);
+    const v = i.wrapped.sub(pit);
+    const dist = length(v);
+    const potDetail = float(1).sub(smoothstep(0.1, 0.35, fp));
+    const pot = float(1)
+      .sub(smoothstep(rr.sub(aa), rr.add(aa), dist))
+      .mul(present)
+      .mul(potDetail)
+      .mul(onTrack)
+      .toVar();
+    If(pot.greaterThan(0), () => {
+      const level = v.sub(i.up.mul(dot(v, i.up)));
+      const angle = atan(dot(level, i.dir), dot(level, i.across));
+      const sector = floor(angle.div(Math.PI / 3).add(0.5)).mul(Math.PI / 3);
+      const rim = step(rr.mul(0.5), dist).mul(pot);
+      potGrad.assign(
+        i.across
+          .mul(cos(sector))
+          .add(i.dir.mul(sin(sector)))
+          .mul(0.55)
+          .mul(rim),
+      );
+      shade.assign(
+        shade.mul(mix(float(1), mix(float(0.62), float(0.8), rim.div(max(pot, 1e-3))), pot)),
+      );
+    });
+
+    // Puddles after rain: in the rut floors, broken into pools along the road that join as the
+    // ground gets wetter (about a third of the floor at wetness 0.5), and in the potholes.
+    If(i.wetness.greaterThan(0.12), () => {
+      const wet = smoothstep(0.12, 0.45, i.wetness);
+      const pools = smoothstep(
+        -0.05,
+        0.05,
+        periodicValueNoise(i.wrapped, 4).sub(float(0.75).sub(i.wetness.mul(1.1))),
+      );
+      const rutFloor = float(1)
+        .sub(smoothstep(floorHalf.mul(1.3).sub(aa), floorHalf.mul(1.3).add(aa), r))
+        .mul(inRut);
+      const potWater = float(1)
+        .sub(
+          smoothstep(
+            rr.mul(wet.mul(0.55).add(0.35)).sub(aa),
+            rr.mul(wet.mul(0.55).add(0.35)).add(aa),
+            dist,
+          ),
+        )
+        .mul(pot);
+      water.assign(max(rutFloor.mul(pools), potWater).mul(wet));
+    });
+
+    // Grit on gravel: a lightness per GRIT_CELL cell, where cells span a few pixels.
+    const grit = pick(code, (p) => p.grit);
+    If(grit.greaterThan(0).and(fp.lessThan(0.09)), () => {
+      const gc = wrappedCell(i.wrapped, GRIT_CELL);
+      const gh = cellHashNode(ivec3(gc.key), uint(SEED_GRIT));
+      const gritDetail = float(1).sub(smoothstep(0.03, 0.09, fp));
+      shade.assign(shade.mul(hashBitsNode(gh, 0).sub(0.5).mul(2).mul(grit).mul(gritDetail).add(1)));
+    });
+
+    // Setts: courses across the road, offset by half a sett every other course; each sett its own
+    // shade and tilt, in dark joints; within 30 m.
+    const setts = pick(code, (p) => (p.setts ? 1 : 0));
+    If(setts.greaterThan(0.5).and(i.distance.lessThan(30)), () => {
+      const course = pick(code, (p) => p.setts?.[0] ?? 0.15);
+      const length_ = pick(code, (p) => p.setts?.[1] ?? 0.25);
+      const ya = i.along.div(course);
+      const row = floor(ya);
+      const xa = i.x.div(length_).add(fract(row.mul(0.5)));
+      const col = floor(xa);
+      const sh = cellHashNode(ivec3(vec3(row, col, 0)), uint(SEED_SETTS));
+      const settsDetail = float(1)
+        .sub(smoothstep(0.02, 0.06, fp))
+        .mul(float(1).sub(smoothstep(20, 30, i.distance)))
+        .mul(onTrack);
+      const fy = fract(ya);
+      const fx = fract(xa);
+      const jy = min(fy, float(1).sub(fy)).mul(course);
+      const jx = min(fx, float(1).sub(fx)).mul(length_);
+      const joint = float(1).sub(smoothstep(0.008, 0.02, min(jx, jy)));
+      shade.assign(
+        shade.mul(
+          mix(
+            float(1),
+            mix(hashBitsNode(sh, 0).sub(0.5).mul(0.2).add(1), float(0.55), joint),
+            settsDetail,
+          ),
+        ),
+      );
+      gx.addAssign(
+        hashBitsNode(sh, 10).sub(0.5).mul(0.16).mul(settsDetail).mul(float(1).sub(joint)),
+      );
+      gy.addAssign(
+        hashBitsNode(sh, 20).sub(0.5).mul(0.16).mul(settsDetail).mul(float(1).sub(joint)),
+      );
+    });
+  }
+  return {
+    road,
+    grass,
+    shade,
+    gradient: i.across.mul(gx).add(i.dir.mul(gy)).add(potGrad) as V3,
+    water,
+  };
 }
 
 /**

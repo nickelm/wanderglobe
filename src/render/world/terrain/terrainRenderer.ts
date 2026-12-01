@@ -46,6 +46,7 @@ import {
   Fn,
   fwidth,
   If,
+  int,
   length,
   max,
   min,
@@ -105,10 +106,13 @@ import {
   LightTables,
   masonry,
   nightFactor,
+  RoadEye,
+  roadProfile,
   RoadShading,
   RoadStyle,
   ruralSpeckle,
 } from '../infra/roadShading';
+import { PROFILE_RANGE, PROFILE_REACH } from '../infra/roadProfile';
 import { TunnelTables } from '../infra/tunnelTables';
 import { FaceSampler, tileGridCoordinate } from './faceShading';
 import { facetNormal } from './facets';
@@ -151,6 +155,8 @@ import type { MeshOptions, TileViewMode } from '../../common/terrain/tileMesh';
 import { MicroFacets } from './microFacets';
 
 const ZERO = new Vector3();
+/** GGX roughness of puddles on roads: still water, nearly a mirror. */
+const PUDDLE_ROUGHNESS = 0.06;
 const NO_TILE = new Vector4();
 /** A planet coordinate modulo the wave period, in float64. */
 const wrapCoordinate = (x: number) => ((x % WAVE_PERIOD) + WAVE_PERIOD) % WAVE_PERIOD;
@@ -360,6 +366,8 @@ export class TerrainRenderer {
   private habitability = new HabitabilityTexture(null, 1);
   /** Road, pavement and night-light settings. */
   readonly roadStyle = new RoadStyle();
+  /** The eye for the road profile's frame, split for precision (set by `update`). */
+  readonly roadEye = new RoadEye();
   /** Sea and lake shading inside the terrain material. */
   readonly water: WaterShading;
   /** River drawing settings. */
@@ -760,9 +768,51 @@ export class TerrainRenderer {
         face: float(0).toVar(),
         along: float(0).toVar(),
       };
+      // The road whose edge is nearest, for the profile.
+      const near = { id: int(-1).toVar(), gap: float(1e9).toVar() };
       const paved = roads
-        .coverage(planet, roadStart, roadCount, footprint, isDry, causeway)
+        .coverage(planet, roadStart, roadCount, footprint, isDry, causeway, near)
         .toVar();
+      // The road profile near the camera (WP-2.30, P-022): ruts, a median, a crown, the packed
+      // track, worn and grass verges, potholes, puddles after rain and setts, on the road whose
+      // edge is nearest; faded out by PROFILE_RANGE, beyond which roads are drawn as before.
+      const prof = {
+        on: float(0).toVar(),
+        road: float(0).toVar(),
+        grass: float(0).toVar(),
+        shade: float(1).toVar(),
+        gradient: vec3(0).toVar(),
+        water: float(0).toVar(),
+      };
+      If(
+        this.roadStyle.profile
+          .greaterThan(0)
+          .and(isDry)
+          .and(near.gap.lessThan(PROFILE_REACH))
+          .and(distance.lessThan(PROFILE_RANGE[1])),
+        () => {
+          const frame = roads.frame(positionWorld, radial, this.roadEye, near.id);
+          const o = roadProfile({
+            ...frame,
+            up: radial,
+            wrapped,
+            footprint,
+            distance,
+            wetness: this.land.wetness,
+          });
+          prof.on.assign(
+            float(1)
+              .sub(smoothstep(PROFILE_RANGE[0], PROFILE_RANGE[1], distance))
+              .mul(this.roadStyle.profile)
+              .mul(this.roadStyle.enabled),
+          );
+          prof.road.assign(o.road);
+          prof.grass.assign(o.grass);
+          prof.shade.assign(o.shade);
+          prof.gradient.assign(o.gradient);
+          prof.water.assign(o.water);
+        },
+      );
       const faced = causeway.face.mul(float(1).sub(snow)).mul(float(1).sub(canopy)).toVar();
       const micro = this.micro.evaluate({
         wrapped,
@@ -791,11 +841,15 @@ export class TerrainRenderer {
         );
       });
       const stone = this.land.wet(masonry(rawHeight, causeway.along, footprint));
-      const landAlbedo = mix(
-        mix(ground.albedo.mul(micro.shade), urban.xyz, builtCover.mul(urban.w)),
-        stone,
-        faced,
+      // The profile's grass (the median, the grass verge): the open ground's own where it is
+      // grass already, pasture in place of fields and the forest's floor, under the snow.
+      const grassAlbedo = mix(
+        ground.albedo,
+        this.land.pasture,
+        max(ground.farm, canopy).mul(float(1).sub(snow)),
       );
+      const natural = mix(ground.albedo.mul(micro.shade), grassAlbedo, prof.grass.mul(prof.on));
+      const landAlbedo = mix(mix(natural, urban.xyz, builtCover.mul(urban.w)), stone, faced);
       // Falls: river water on steep facets is white water.
       // Standing water (a lake or the sea) takes no falls or white water: rivers run on
       // through lakes to their outlets, and their reaches there carry the inflow's
@@ -870,11 +924,31 @@ export class TerrainRenderer {
         paintYellow,
         clamp(built.w.negate(), 0, 1),
       );
-      // Rain darkens the pavement as it does the ground.
+      // Rain darkens the pavement as it does the ground; the profile shades the road's own
+      // surface and tilts its normal (ruts, crown, potholes, setts).
+      const profiled = roadSurface.mul(mix(float(1), prof.shade, prof.on));
       const roadAlbedo = this.land.wet(
-        mix(roadSurface, painted, concreteShare) as unknown as typeof normal,
+        mix(profiled, painted, concreteShare) as unknown as typeof normal,
       );
-      const roadRadiance = L.shadeDiffuse(roadAlbedo, normal, positionWorld, at);
+      const roadNormal = normalize(normal.sub(prof.gradient.mul(prof.on)));
+      const roadRadiance = L.shadeDiffuse(roadAlbedo, roadNormal, positionWorld, at).toVar();
+      // Puddles after rain: wet mud under a mirror of the sky, with the sun's glint.
+      If(prof.water.mul(prof.on).greaterThan(0), () => {
+        const v = normalize(positionWorld).negate();
+        const nDotV = max(dot(radial, v), 1e-3);
+        const fresnel = float(0.02).add(float(0.98).mul(pow(float(1).sub(nDotV), 5)));
+        const mud = L.shadeDiffuse(roadAlbedo.mul(0.45), radial, positionWorld, at);
+        const sky = this.water.mirroredSky(radial, v, radial, at);
+        const h = normalize(v.add(L.sunDirection));
+        const nDotL = max(dot(radial, L.sunDirection), 0);
+        const nDotH = max(dot(radial, h), 0);
+        const alpha2 = float(PUDDLE_ROUGHNESS * PUDDLE_ROUGHNESS);
+        const dd = nDotH.mul(nDotH).mul(alpha2.sub(1)).add(1);
+        const ggx = alpha2.div(dd.mul(dd).mul(Math.PI));
+        const glint = at.sunlight.mul(ggx.mul(fresnel).mul(nDotL).div(nDotV.mul(4)).mul(Math.PI));
+        const puddle = mud.mul(float(1).sub(fresnel)).add(sky.mul(fresnel)).add(glint);
+        roadRadiance.assign(mix(roadRadiance, puddle, prof.water.mul(prof.on)));
+      });
       // The dark, wet bank (Part I), then falls and the white water of fast reaches.
       const banked = mix(surfaceWater, surfaceWater.mul(0.72), riverCover.w.mul(dry));
       // White water churns: periodic noise on the wrapped coordinates, its third axis
@@ -889,7 +963,9 @@ export class TerrainRenderer {
         .mul(this.land.enabled)
         .mul(running);
       const surface = mix(banked, foam, max(falls, white));
-      const withRoads = mix(surface, roadRadiance, paved.x.mul(dry));
+      // The road's share: the profile's near the camera, the plain coverage beyond.
+      const roadCover = mix(paved.x, prof.road, prof.on);
+      const withRoads = mix(surface, roadRadiance, roadCover.mul(dry));
       // The dark shoulders along wide concrete: yards read from the air.
       const shoulderRadiance = L.shadeDiffuse(
         this.land.wet(vec3(0.045, 0.042, 0.038) as unknown as typeof normal),
@@ -1302,6 +1378,7 @@ export class TerrainRenderer {
       return;
     }
     const v: LodView = { ...view, exaggeration: this.exaggeration };
+    this.roadEye.set(view.eye);
     this.data.beginFrame();
     this.pages.beginFrame();
     this.meshes.beginFrame();

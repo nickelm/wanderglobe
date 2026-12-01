@@ -152,6 +152,8 @@ export const BENCH_LAYERS: Record<string, (s: WorldScene) => void> = {
   bridges: (s) => (s.bridges.enabled = false),
   tunnels: (s) => (s.tunnels.enabled = false),
   roads: (s) => (s.terrain.roadStyle.enabled.value = 0),
+  // The road profile near the camera (WP-2.30): roads drawn plain, as before it.
+  profile: (s) => (s.terrain.roadStyle.profile.value = 0),
   clouds: (s) => (s.clouds.enabled.value = 0),
   post: (s) => (s.postEnabled = false),
   // Parts of the terrain shader (WP-2.11b), each skipped by a uniform branch.
