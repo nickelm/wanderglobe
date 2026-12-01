@@ -479,10 +479,14 @@ Niklas, reviewing WP-2.2e (2026-11-30). **Steep tunnels.** Tunnels may climb ste
 
 Niklas, the same day: delves are for later (P-021, prioritized); the places become a sightseeing list that grows as landmarks are added, which the player can also start the walk from instead of clicking the map; the history will use these features.
 
-### D-116 · 2026-11-30 · open · The shared build budget's size
+### D-116 · 2026-11-30 · holds · The shared build budget's size
 
 **Question.** WP-2.12a puts the terrain, trees, cover, props, buildings and settlement chunks under one main-thread budget per frame. How large should it be? P-017's frame budget gives the main thread 2 ms for selection, streaming and the scheduling of every layer together; the layers' own budgets added up to 31 ms (terrain 8, trees 4 and 2, cover 3, props 4, buildings 4, settlements 6), each with at least one item per frame. **Today** the budget is 8 ms (the terrain's old budget, so the terrain alone streams as fast as before) and one item per frame may overrun it, in turn; the debug panel's _Build budget_ sets it and its _Builds_ line shows the last frame's spending per layer. It is not measured on the G14. **Recommendation.** Keep 8 ms until a G14 run with the Builds line on the summit and the walk shows what a frame spends; then lower it toward 4 ms if streaming keeps up (no frames waiting for data), and leave P-017's 2 ms for WP-2.16, when placement moves to the GPU.
 
-### D-117 · 2026-11-30 · open · Which global cell a vertex on a cell's edge takes its zone from
+**Decision** (Niklas, 2026-12-01). The budget stays at 8 ms.
+
+### D-117 · 2026-11-30 · holds · Which global cell a vertex on a cell's edge takes its zone from
 
 **Question.** The zones' palette shift reads the global cell under each vertex. Mesh vertices often lie exactly on a cell's edge (every vertex at levels up to 3, every eighth row at level 6), and the CPU decides the side by float64 rounding in its projection, which the GPU cannot reproduce in float32. **Today** (WP-2.12c) the CPU computes the cell for every vertex of a mesh built from pages (`zoneCellOf`, with the mesh's geometry) and hands it to the mesh kernel, so both paths color alike; a cell lookup costs about 4,225 projections per mesh. **Recommendation.** Keep it until WP-2.13, then take the cell from the vertex's face coordinates in integers on both paths (the cell at or above an edge, exactly), which frees the CPU of it and makes the choice deterministic; the image changes only at vertices on zone edges, by up to 3% in color, which renders before and after would show.
+
+**Decision** (Niklas, 2026-12-01). As recommended: the cell from integer face coordinates on both paths, built in WP-2.13.
