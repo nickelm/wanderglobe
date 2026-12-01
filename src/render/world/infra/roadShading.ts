@@ -505,18 +505,22 @@ export function roadProfile(i: ProfileInput): ProfileOutput {
     // Grass thins out toward its edges in clumps of about 0.6 m instead of ending on a line:
     // a soft coverage ramp across each edge, thresholded against a clump noise. Where a pixel
     // outgrows the clumps, the ramp itself is drawn.
-    const clump = periodicValueNoise(i.wrapped, 0.6).mul(0.85);
+    // The noise is in [-1, 1]; the threshold keeps to [0.08, 0.88], so no coverage means no
+    // grass and full coverage all grass.
+    const clump = periodicValueNoise(i.wrapped, 0.6).mul(0.4).add(0.48);
     const clumpDetail = float(1).sub(smoothstep(0.08, 0.3, fp));
     const clumpSoft = fp.mul(1.5).add(0.06);
+    // Thin, half-bare stretches every few meters, so a median or verge is not one stripe.
+    const patch = smoothstep(-0.7, 0.2, periodicValueNoise(i.wrapped, 3)).mul(0.5).add(0.5);
     const thin = (cov: F): F =>
-      mix(cov, smoothstep(clump, clump.add(clumpSoft), cov), clumpDetail) as F;
+      mix(cov, smoothstep(clump, clump.add(clumpSoft), cov.mul(patch)), clumpDetail) as F;
     const grassEdge = half
       .add(verge)
       .add(pick(code, (p) => p.grassVerge).mul(n1.mul(0.3).add(0.7)))
-      .add(rag.sub(0.5).mul(0.5));
-    const pastEdge = smoothstep(edge.sub(max(aa, 0.2)), edge.add(max(aa, 0.2)), u);
+      .add(rag.mul(0.25));
+    const pastEdge = smoothstep(edge.sub(max(aa, 0.15)), edge.add(max(aa, 0.15)), u);
     const outer = float(1).sub(
-      smoothstep(grassEdge.sub(max(aa, 0.45)), grassEdge.add(max(aa, 0.45)), u),
+      smoothstep(grassEdge.sub(max(aa, 0.35)), grassEdge.add(max(aa, 0.35)), u),
     );
     grass.assign(thin(pastEdge.mul(outer)).mul(vergeDetail));
     // Clumps that reach over the worn edge stand on the track.
