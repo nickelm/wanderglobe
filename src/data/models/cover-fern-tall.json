@@ -1,0 +1,116 @@
+{
+  "name": "Tall fern",
+  "class": "cover",
+  "groups": {
+    "dark": "fern-dark",
+    "mid": "fern",
+    "light": "fern-light"
+  },
+  "parts": [
+    {
+      "type": "cylinder",
+      "group": "mid",
+      "from": [0.128, 0.48, -0.024],
+      "to": [0.019, 0.02, -0.005],
+      "radius": 0.106,
+      "radius2": 0.0,
+      "sides": 3,
+      "caps": false
+    },
+    {
+      "type": "cylinder",
+      "group": "mid",
+      "from": [0.128, 0.48, -0.024],
+      "to": [0.415, 0.74, -0.062],
+      "radius": 0.115,
+      "radius2": 0.0,
+      "sides": 3
+    },
+    {
+      "type": "cylinder",
+      "group": "light",
+      "from": [0.077, 0.555, 0.14],
+      "to": [0.011, 0.02, 0.017],
+      "radius": 0.106,
+      "radius2": 0.0,
+      "sides": 3,
+      "caps": false
+    },
+    {
+      "type": "cylinder",
+      "group": "light",
+      "from": [0.077, 0.555, 0.14],
+      "to": [0.223, 0.8, 0.447],
+      "radius": 0.115,
+      "radius2": 0.0,
+      "sides": 3
+    },
+    {
+      "type": "cylinder",
+      "group": "dark",
+      "from": [-0.099, 0.505, 0.106],
+      "to": [-0.012, 0.02, 0.016],
+      "radius": 0.106,
+      "radius2": 0.0,
+      "sides": 3,
+      "caps": false
+    },
+    {
+      "type": "cylinder",
+      "group": "dark",
+      "from": [-0.099, 0.505, 0.106],
+      "to": [-0.342, 0.86, 0.336],
+      "radius": 0.115,
+      "radius2": 0.0,
+      "sides": 3
+    },
+    {
+      "type": "cylinder",
+      "group": "mid",
+      "from": [-0.118, 0.58, -0.055],
+      "to": [-0.019, 0.02, -0.007],
+      "radius": 0.106,
+      "radius2": 0.0,
+      "sides": 3,
+      "caps": false
+    },
+    {
+      "type": "cylinder",
+      "group": "mid",
+      "from": [-0.118, 0.58, -0.055],
+      "to": [-0.408, 0.77, -0.212],
+      "radius": 0.115,
+      "radius2": 0.0,
+      "sides": 3
+    },
+    {
+      "type": "cylinder",
+      "group": "light",
+      "from": [0.02, 0.53, -0.159],
+      "to": [0.001, 0.02, -0.02],
+      "radius": 0.106,
+      "radius2": 0.0,
+      "sides": 3,
+      "caps": false
+    },
+    {
+      "type": "cylinder",
+      "group": "light",
+      "from": [0.02, 0.53, -0.159],
+      "to": [0.073, 0.83, -0.434],
+      "radius": 0.115,
+      "radius2": 0.0,
+      "sides": 3
+    },
+    {
+      "type": "cylinder",
+      "group": "light",
+      "from": [0.0, -0.04, 0.0],
+      "to": [0.03, 0.3, -0.02],
+      "radius": 0.06,
+      "radius2": 0.0,
+      "sides": 3,
+      "caps": false
+    }
+  ]
+}

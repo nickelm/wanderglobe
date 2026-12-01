@@ -1,0 +1,29 @@
+{
+  "name": "Stone",
+  "class": "cover",
+  "scheme": "rock",
+  "groups": {
+    "rock": "patch"
+  },
+  "parts": [
+    {
+      "type": "column",
+      "group": "rock",
+      "sides": 4,
+      "rings": [
+        {
+          "y": -0.02,
+          "r": 0.1
+        },
+        {
+          "y": 0.09,
+          "r": 0.075,
+          "x": 0.012,
+          "z": -0.006
+        }
+      ],
+      "jitter": 0.22,
+      "seed": 42
+    }
+  ]
+}

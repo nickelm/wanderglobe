@@ -1,0 +1,72 @@
+{
+  "name": "Fallen log (6 m)",
+  "class": "cover",
+  "scheme": "bark",
+  "groups": {
+    "bark": "patch",
+    "wood": "wood",
+    "root": "earth"
+  },
+  "parts": [
+    {
+      "type": "cylinder",
+      "group": "wood",
+      "from": [-2.97, 0.289, 0],
+      "to": [-3.0, 0.289, 0],
+      "radius": 0.347,
+      "radius2": 0.0,
+      "sides": 6,
+      "caps": false
+    },
+    {
+      "type": "cylinder",
+      "group": "bark",
+      "from": [-2.97, 0.289, 0],
+      "to": [2.97, 0.221, 0],
+      "radius": 0.34,
+      "radius2": 0.26,
+      "sides": 6,
+      "caps": false
+    },
+    {
+      "type": "cylinder",
+      "group": "wood",
+      "from": [2.97, 0.221, 0],
+      "to": [3.0, 0.221, 0],
+      "radius": 0.265,
+      "radius2": 0.0,
+      "sides": 6,
+      "caps": false
+    },
+    {
+      "type": "cylinder",
+      "group": "bark",
+      "from": [-1.478, 0.397, 0.099],
+      "to": [-1.373, 0.758, 0.385],
+      "radius": 0.13,
+      "radius2": 0.0,
+      "sides": 3,
+      "caps": false
+    },
+    {
+      "type": "cylinder",
+      "group": "bark",
+      "from": [0.314, 0.371, -0.087],
+      "to": [0.405, 0.701, -0.327],
+      "radius": 0.11,
+      "radius2": 0.0,
+      "sides": 3,
+      "caps": false
+    },
+    {
+      "type": "cylinder",
+      "group": "bark",
+      "from": [1.925, 0.368, 0.023],
+      "to": [2.002, 0.72, 0.084],
+      "radius": 0.1,
+      "radius2": 0.0,
+      "sides": 3,
+      "caps": false
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "name": "Cut stump",
+  "class": "cover",
+  "scheme": "bark",
+  "groups": {
+    "bark": "patch",
+    "wood": "wood",
+    "root": "bark-dark"
+  },
+  "parts": [
+    {
+      "type": "cylinder",
+      "group": "bark",
+      "from": [0, -0.08, 0],
+      "to": [0, 0.27, 0],
+      "radius": 0.3,
+      "radius2": 0.26,
+      "sides": 7,
+      "caps": false
+    },
+    {
+      "type": "cylinder",
+      "group": "wood",
+      "from": [0, 0.26, 0],
+      "to": [0, 0.31, 0],
+      "radius": 0.268,
+      "radius2": 0.0,
+      "sides": 7,
+      "caps": false
+    },
+    {
+      "type": "cylinder",
+      "group": "root",
+      "from": [0.092, 0.08, 0.039],
+      "to": [0.399, -0.2, 0.229],
+      "radius": 0.19,
+      "radius2": 0.0,
+      "sides": 3,
+      "caps": false
+    },
+    {
+      "type": "cylinder",
+      "group": "root",
+      "from": [-0.039, 0.08, 0.092],
+      "to": [-0.229, -0.2, 0.399],
+      "radius": 0.19,
+      "radius2": 0.0,
+      "sides": 3,
+      "caps": false
+    },
+    {
+      "type": "cylinder",
+      "group": "root",
+      "from": [-0.092, 0.08, -0.039],
+      "to": [-0.399, -0.2, -0.229],
+      "radius": 0.19,
+      "radius2": 0.0,
+      "sides": 3,
+      "caps": false
+    },
+    {
+      "type": "cylinder",
+      "group": "root",
+      "from": [0.039, 0.08, -0.092],
+      "to": [0.229, -0.2, -0.399],
+      "radius": 0.19,
+      "radius2": 0.0,
+      "sides": 3,
+      "caps": false
+    }
+  ]
+}

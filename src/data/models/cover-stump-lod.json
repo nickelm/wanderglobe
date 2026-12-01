@@ -1,0 +1,32 @@
+{
+  "name": "Broken stump (far)",
+  "class": "cover",
+  "scheme": "bark",
+  "groups": {
+    "bark": "patch",
+    "wood": "wood-gray",
+    "root": "bark-dark"
+  },
+  "parts": [
+    {
+      "type": "cylinder",
+      "group": "bark",
+      "from": [0, -0.1, 0],
+      "to": [0, 0.62, 0],
+      "radius": 0.36,
+      "radius2": 0.31,
+      "sides": 4,
+      "caps": false
+    },
+    {
+      "type": "cylinder",
+      "group": "wood",
+      "from": [0, 0.6, 0],
+      "to": [0.04, 0.95, 0.02],
+      "radius": 0.318,
+      "radius2": 0.0,
+      "sides": 4,
+      "caps": false
+    }
+  ]
+}

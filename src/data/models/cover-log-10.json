@@ -1,0 +1,60 @@
+{
+  "name": "Fallen tree (10 m)",
+  "class": "cover",
+  "scheme": "bark",
+  "groups": {
+    "bark": "patch",
+    "wood": "wood",
+    "root": "earth"
+  },
+  "parts": [
+    {
+      "type": "cylinder",
+      "group": "root",
+      "from": [-5.0, 0.85, 0],
+      "to": [-4.6, 0.85, 0],
+      "radius": 1.05,
+      "sides": 5
+    },
+    {
+      "type": "cylinder",
+      "group": "bark",
+      "from": [-4.8, 0.374, 0],
+      "to": [4.97, 0.238, 0],
+      "radius": 0.44,
+      "radius2": 0.28,
+      "sides": 6,
+      "caps": false
+    },
+    {
+      "type": "cylinder",
+      "group": "wood",
+      "from": [4.97, 0.238, 0],
+      "to": [5.0, 0.238, 0],
+      "radius": 0.286,
+      "radius2": 0.0,
+      "sides": 6,
+      "caps": false
+    },
+    {
+      "type": "cylinder",
+      "group": "bark",
+      "from": [-0.684, 0.474, 0.101],
+      "to": [-0.558, 0.934, 0.396],
+      "radius": 0.15,
+      "radius2": 0.0,
+      "sides": 3,
+      "caps": false
+    },
+    {
+      "type": "cylinder",
+      "group": "bark",
+      "from": [2.452, 0.412, -0.081],
+      "to": [2.557, 0.81, -0.314],
+      "radius": 0.12,
+      "radius2": 0.0,
+      "sides": 3,
+      "caps": false
+    }
+  ]
+}

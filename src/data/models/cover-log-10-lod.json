@@ -1,0 +1,30 @@
+{
+  "name": "Fallen tree (10 m, far)",
+  "class": "cover",
+  "scheme": "bark",
+  "groups": {
+    "bark": "patch",
+    "wood": "wood",
+    "root": "earth"
+  },
+  "parts": [
+    {
+      "type": "cylinder",
+      "group": "root",
+      "from": [-5.0, 0.85, 0],
+      "to": [-4.6, 0.85, 0],
+      "radius": 1.05,
+      "sides": 4
+    },
+    {
+      "type": "cylinder",
+      "group": "bark",
+      "from": [-4.8, 0.374, 0],
+      "to": [5.0, 0.238, 0],
+      "radius": 0.622,
+      "radius2": 0.396,
+      "sides": 4,
+      "caps": false
+    }
+  ]
+}

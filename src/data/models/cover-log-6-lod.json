@@ -1,0 +1,21 @@
+{
+  "name": "Fallen log (6 m, far)",
+  "class": "cover",
+  "scheme": "bark",
+  "groups": {
+    "bark": "patch",
+    "wood": "wood",
+    "root": "earth"
+  },
+  "parts": [
+    {
+      "type": "cylinder",
+      "group": "bark",
+      "from": [-3.0, 0.289, 0],
+      "to": [3.0, 0.221, 0],
+      "radius": 0.481,
+      "radius2": 0.368,
+      "sides": 4
+    }
+  ]
+}

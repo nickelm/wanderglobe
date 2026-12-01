@@ -1,0 +1,41 @@
+{
+  "name": "Tall fern (far)",
+  "class": "cover",
+  "groups": {
+    "dark": "fern-dark",
+    "mid": "fern",
+    "light": "fern-light"
+  },
+  "parts": [
+    {
+      "type": "cylinder",
+      "group": "mid",
+      "from": [0.05, -0.04, 0.0],
+      "to": [0.36, 0.8, 0.0],
+      "radius": 0.14,
+      "radius2": 0.0,
+      "sides": 3,
+      "caps": false
+    },
+    {
+      "type": "cylinder",
+      "group": "light",
+      "from": [-0.025, -0.04, 0.043],
+      "to": [-0.18, 0.8, 0.312],
+      "radius": 0.14,
+      "radius2": 0.0,
+      "sides": 3,
+      "caps": false
+    },
+    {
+      "type": "cylinder",
+      "group": "dark",
+      "from": [-0.025, -0.04, -0.043],
+      "to": [-0.18, 0.8, -0.312],
+      "radius": 0.14,
+      "radius2": 0.0,
+      "sides": 3,
+      "caps": false
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "name": "Stone (small)",
+  "class": "cover",
+  "scheme": "rock",
+  "groups": {
+    "rock": "patch"
+  },
+  "parts": [
+    {
+      "type": "blob",
+      "group": "rock",
+      "center": [0, -0.01, 0],
+      "radius": [0.042, 0.045, 0.036],
+      "half": true,
+      "jitter": 0.3,
+      "seed": 41
+    }
+  ]
+}

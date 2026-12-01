@@ -1,0 +1,57 @@
+{
+  "name": "Mushrooms (tan)",
+  "class": "cover",
+  "groups": {
+    "cap": "cap-tan",
+    "stem": "stem"
+  },
+  "parts": [
+    {
+      "type": "cylinder",
+      "group": "stem",
+      "from": [0, -0.02, 0],
+      "to": [0.0, 0.195, 0],
+      "radius": 0.028,
+      "radius2": 0.0,
+      "sides": 3,
+      "caps": false
+    },
+    {
+      "type": "cylinder",
+      "group": "cap",
+      "from": [0.0, 0.165, 0],
+      "to": [0.0, 0.2, 0],
+      "radius": 0.095,
+      "radius2": 0.0,
+      "sides": 5
+    },
+    {
+      "type": "cylinder",
+      "group": "stem",
+      "from": [0.11, -0.02, -0.05],
+      "to": [0.128, 0.136, -0.05],
+      "radius": 0.022,
+      "radius2": 0.0,
+      "sides": 3,
+      "caps": false
+    },
+    {
+      "type": "cylinder",
+      "group": "cap",
+      "from": [0.128, 0.11, -0.05],
+      "to": [0.128, 0.14, -0.05],
+      "radius": 0.075,
+      "radius2": 0.0,
+      "sides": 5
+    },
+    {
+      "type": "cylinder",
+      "group": "cap",
+      "from": [-0.06, -0.01, 0.05],
+      "to": [-0.06, 0.055, 0.05],
+      "radius": 0.038,
+      "radius2": 0.0,
+      "sides": 4
+    }
+  ]
+}

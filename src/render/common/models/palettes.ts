@@ -29,6 +29,9 @@ export const SCHEMES: Record<string, PatchScheme> = {
     patch: 0.3,
   },
   sandstone: { name: 'Sandstone', colors: ['#B8693C', '#C98D58', '#A65A36'], patch: 0.5 },
+  // Bark of stumps and fallen logs (the near cover kit): flat browns in large patches,
+  // never a bark texture.
+  bark: { name: 'Bark', colors: ['#4A3A2C', '#56442F', '#3F3226'], patch: 0.45 },
   // Timber and cloth, for figures and props.
   timber: { name: 'Timber', colors: ['#6B4F32', '#7D5C3A', '#5A4229'], patch: 0.4 },
   // Dressed stone of bridges and walls: warm grays in large patches, the soffits of arches
@@ -86,6 +89,17 @@ export const MODEL_COLORS: Record<string, string> = {
   'flower-cream': '#E3D9B8',
   'flower-yellow': '#D4B04A',
   'flower-violet': '#9A86AE',
+  // The near cover kit: ferns a little greener than the grass (they take the ground's
+  // color in the scene too), cut and weathered wood, and mushrooms in muted caps.
+  'fern-dark': '#4F6A2E',
+  fern: '#62823A',
+  'fern-light': '#769846',
+  wood: '#A8875C',
+  'wood-gray': '#8C8475',
+  'cap-brown': '#7A5638',
+  'cap-tan': '#B09470',
+  'cap-red': '#8E4B3A',
+  stem: '#D2C6AE',
   // Figures.
   skin: '#B88A6A',
   cloth: '#6C7A9C',
