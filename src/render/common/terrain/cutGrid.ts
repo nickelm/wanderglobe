@@ -1,0 +1,200 @@
+/**
+ * The shared grid of the CDLOD terrain (P-017 package 4, WP-2.13c): what the CPU prepares for
+ * the vertex shader that draws every leaf of the cut (lodCut.ts) with one mesh.
+ *
+ * **Vertex data.** Each drawn tile has a slot in one GPU pool (slotPool.ts) holding
+ * CUT_VERTEX_FLOATS floats for each of its (TILE_SEGMENTS + 1)² grid vertices (no skirts):
+ * `CUT_LAYOUT`. The mesh kernel writes a slot from pages; a mesh built on the CPU uploads
+ * `packCutVertices`. Where `packTileVertices` (tileMesh.ts) carries the morph target as a
+ * displacement, a slot carries the displayed heights themselves, the tile's own and its
+ * parent's, from which the shader makes every position.
+ *
+ * **Positions, bit for bit.** The shader computes a vertex's position from its tile key alone,
+ * as the anchor of its face minus the eye (float64 on the CPU, written as float32, `FaceFrame`)
+ * plus the vertex's offset from that anchor on the sphere (`cutLocal`, float32, from the angle
+ * differences, so it is precise near the anchor), plus its height along its direction. A
+ * vertex on a face's edge is computed on the lowest-numbered face it lies on (`seamTable`).
+ * Every tile sharing a vertex, of any level, so computes the same float32 numbers from the same
+ * inputs: face coordinates are dyadic fractions (index / 2^k), exact in float32 and the same at
+ * every level. Shared vertices coincide exactly and the rasterizer leaves no gap between them.
+ */
+import { CUBE_FACES, cubeFaceUvToDirection, directionToFace } from '../../../core/coords';
+import type { CubeFace } from '../../../core/coords';
+import { Vec3d } from '../../../core/vec3d';
+import { TILE_SEGMENTS } from './quadtree';
+import type { TileMeshData } from './tileMesh';
+
+/** Vertices per grid edge, and per grid. */
+export const CUT_EDGE = TILE_SEGMENTS + 1;
+export const CUT_VERTICES = CUT_EDGE * CUT_EDGE;
+/** Floats per vertex in a slot. */
+export const CUT_VERTEX_FLOATS = 16;
+/** Bytes per slot. */
+export const SLOT_BYTES = CUT_VERTICES * CUT_VERTEX_FLOATS * 4;
+/**
+ * Offsets in a vertex's floats: the `surface` vec4 (raw height, signed lake depth, coast
+ * distance, forest density), `canopyEdge`, the displayed height `shown` (the sea flat at 0, a
+ * lake at its level), the parent's displayed height at an even vertex `parentShown` (0 at odd
+ * ones), `slope`, `color` and `landform`.
+ */
+export const CUT_LAYOUT = {
+  surface: 0,
+  canopyEdge: 4,
+  shown: 5,
+  parentShown: 6,
+  slope: 7,
+  color: 10,
+  landform: 13,
+} as const;
+
+/** The slot data of a mesh built on the CPU (grid vertices only; skirts are left out). */
+export function packCutVertices(m: TileMeshData): Float32Array {
+  const out = new Float32Array(CUT_VERTICES * CUT_VERTEX_FLOATS);
+  for (let v = 0; v < CUT_VERTICES; v++) {
+    const o = v * CUT_VERTEX_FLOATS;
+    out[o] = m.height[v]!;
+    out[o + 1] = m.water[v]!;
+    out[o + 2] = m.shore[v]!;
+    out[o + 3] = m.forest[v]!;
+    out[o + 4] = m.forestInner[v]!;
+    out[o + 5] = m.shown[v]!;
+    out[o + 6] = m.parentShown[v]!;
+    for (let c = 0; c < 3; c++) {
+      out[o + 7 + c] = m.slope[v * 3 + c]!;
+      out[o + 10 + c] = m.color[v * 3 + c]!;
+      out[o + 13 + c] = m.landform[v * 3 + c]!;
+    }
+  }
+  return out;
+}
+
+/** The shared grid's triangles: quads split along (i, j)–(i+1, j+1), counterclockwise from outside. */
+export function cutIndex(): Uint32Array {
+  const idx = new Uint32Array(TILE_SEGMENTS * TILE_SEGMENTS * 6);
+  let k = 0;
+  for (let j = 0; j < TILE_SEGMENTS; j++) {
+    for (let i = 0; i < TILE_SEGMENTS; i++) {
+      const a = j * CUT_EDGE + i;
+      idx.set([a, a + 1, a + CUT_EDGE + 1, a, a + CUT_EDGE + 1, a + CUT_EDGE], k);
+      k += 6;
+    }
+  }
+  return idx;
+}
+
+/** (u, v) of a direction on a face's plane, outside [0, 1] beyond its edges. */
+function projectToFace(d: Readonly<Vec3d>, face: number): [number, number] {
+  const f = CUBE_FACES[face]!;
+  const dn = d.dot(f.normal);
+  const su = d.dot(f.uAxis) / dn;
+  const sv = d.dot(f.vAxis) / dn;
+  return [(Math.atan(su) / (Math.PI / 4) + 1) / 2, (Math.atan(sv) / (Math.PI / 4) + 1) / 2];
+}
+
+/**
+ * How a point on each face's edge maps onto the face across it: for face f and edge e (0 v = 0,
+ * 1 v = 1, 2 u = 0, 3 u = 1; the along coordinate t is u on edges 0 and 1, v on 2 and 3), the
+ * neighbor face and (u', v') = (ou + su · t, ov + sv · t). Six numbers per entry, 24 entries.
+ */
+export function seamTable(): number[] {
+  const out: number[] = [];
+  const d = new Vec3d();
+  for (let f = 0; f < 6; f++) {
+    for (let e = 0; e < 4; e++) {
+      const at = (t: number, past = 0): [number, number] =>
+        e === 0 ? [t, -past] : e === 1 ? [t, 1 + past] : e === 2 ? [-past, t] : [1 + past, t];
+      const [pu, pv] = at(0.5, 0.01);
+      const g = directionToFace(cubeFaceUvToDirection(f as CubeFace, pu, pv, d));
+      const ends = [0, 1].map((t) => {
+        const [u, v] = at(t);
+        return projectToFace(cubeFaceUvToDirection(f as CubeFace, u, v, d), g).map(Math.round);
+      });
+      const [u0, v0] = ends[0]!;
+      const [u1, v1] = ends[1]!;
+      out.push(g, u0!, u1! - u0!, v0!, v1! - v0!, 0);
+    }
+  }
+  return out;
+}
+
+/** A face's anchor for a frame: its face coordinates, its position minus the eye, its wave origin. */
+export interface FaceFrame {
+  u: number;
+  v: number;
+  /** Anchor − eye (m, float64; written as float32). */
+  rel: Vec3d;
+  /** The anchor modulo the wave period (m), for periodic shading on small coordinates. */
+  wrap: Vec3d;
+}
+
+/**
+ * The six faces' anchors for an eye: the point of each face nearest the eye's direction, at
+ * float32-exact face coordinates, on the sphere of `radius`; the face's center where the eye is
+ * on the far side of it.
+ */
+export function faceFrames(eye: Readonly<Vec3d>, radius: number, period: number): FaceFrame[] {
+  const out: FaceFrame[] = [];
+  const dir = eye.clone().normalize();
+  const p = new Vec3d();
+  const wrap = (x: number) => ((x % period) + period) % period;
+  for (let f = 0; f < 6; f++) {
+    const n = CUBE_FACES[f]!.normal;
+    let u = 0.5;
+    let v = 0.5;
+    if (dir.dot(n) > 1e-3) [u, v] = projectToFace(dir, f);
+    u = Math.fround(Math.min(1, Math.max(0, u)));
+    v = Math.fround(Math.min(1, Math.max(0, v)));
+    cubeFaceUvToDirection(f as CubeFace, u, v, p).scale(radius);
+    out.push({
+      u,
+      v,
+      rel: p.clone().sub(eye),
+      wrap: new Vec3d(wrap(p.x), wrap(p.y), wrap(p.z)),
+    });
+  }
+  return out;
+}
+
+/**
+ * The shader's offset of face point (u, v) from anchor (ua, va) on the sphere of `radius`, in
+ * float64 (for tests: the shader computes the same in float32): R · (dir − dir(anchor)), from
+ * the angle differences, as `CUT_WGSL`'s cutLocal.
+ */
+export function cutLocal(
+  face: number,
+  u: number,
+  v: number,
+  ua: number,
+  va: number,
+  radius: number,
+  f = (x: number) => x,
+): Vec3d {
+  const q = Math.PI / 4;
+  const tan = (s: number) => f(Math.tan(f(q * f(2 * s - 1))));
+  const au = f(q * f(2 * u - 1));
+  const av = f(q * f(2 * v - 1));
+  const aua = f(q * f(2 * ua - 1));
+  const ava = f(q * f(2 * va - 1));
+  const tu = tan(u);
+  const tv = tan(v);
+  const tua = tan(ua);
+  const tva = tan(va);
+  const dtu = f(f(Math.sin(f(2 * q * f(u - ua)))) / f(f(Math.cos(au)) * f(Math.cos(aua))));
+  const dtv = f(f(Math.sin(f(2 * q * f(v - va)))) / f(f(Math.cos(av)) * f(Math.cos(ava))));
+  const c = CUBE_FACES[face]!;
+  const n2 = f(1 + f(f(tu * tu) + f(tv * tv)));
+  const na2 = f(1 + f(f(tua * tua) + f(tva * tva)));
+  const len = f(Math.sqrt(n2));
+  const lena = f(Math.sqrt(na2));
+  // |F|² − |F_a|², from the differences.
+  const d2 = f(f(dtu * f(tu + tua)) + f(dtv * f(tv + tva)));
+  const dInv = f(-d2 / f(f(f(len + lena) * len) * lena));
+  const inv = f(1 / len);
+  const out = new Vec3d();
+  for (const k of ['x', 'y', 'z'] as const) {
+    const dF = f(f(dtu * c.uAxis[k]) + f(dtv * c.vAxis[k]));
+    const fa = f(f(c.normal[k] + f(tua * c.uAxis[k])) + f(tva * c.vAxis[k]));
+    out[k] = f(radius * f(f(dF * inv) + f(fa * dInv)));
+  }
+  return out;
+}

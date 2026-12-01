@@ -5,6 +5,7 @@ import type { TileKey } from '../src/core/tiles';
 import { Vec3d } from '../src/core/vec3d';
 import {
   CORNERS,
+  cutJunctionErrors,
   EDGE_STEPS,
   LodCut,
   MORPH_RATE,
@@ -146,10 +147,16 @@ describe('the CDLOD cut', () => {
       if (f % 10 === 9) {
         checked += checkClosed(cut.leaves());
         checked += checkClosed(cut.leaves(true));
+        expect(cutJunctionErrors(cut.leaves(), r.draw)).toBe(0);
+        expect(cutJunctionErrors(cut.leaves(true), r.drawPrevious)).toBe(0);
       }
       levels = Math.max(levels, ...r.draw.map((l) => l.tile.level));
     }
     expect(levels).toBe(opts.maxLevel);
+    // The check fails on a leaf whose edge disagrees with its neighbor.
+    const broken = cut.leaves().map((l) => ({ ...l, edges: [...l.edges] as typeof l.edges }));
+    broken[0]!.edges[0] = 0.123;
+    expect(cutJunctionErrors(cut.leaves(), broken)).toBeGreaterThan(0);
     expect(checked).toBeGreaterThan(10_000);
   });
 

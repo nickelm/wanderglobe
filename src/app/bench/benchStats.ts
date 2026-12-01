@@ -60,6 +60,8 @@ export interface TerrainCounters {
   pages: number;
   pagedOnly: number;
   readBack: number;
+  /** The CDLOD cut's leaves in view still morphing or waiting to split or merge (WP-2.13b). */
+  settling: number;
 }
 
 /** The scene's counters after a frame; `generatedBefore` is `terrain.stats.generated` before it. */
@@ -78,6 +80,7 @@ export function sceneCounters(s: WorldScene, generatedBefore: number) {
       pages: ts.pages,
       pagedOnly: ts.pagedOnly,
       readBack: ts.readBack,
+      settling: ts.settling,
     } satisfies TerrainCounters,
     trees: s.forest.stats.instances,
     /** Main-thread time the layers' builds took in the frame, under the shared budget (ms). */
@@ -92,6 +95,7 @@ export function sceneIdle(s: WorldScene): boolean {
   return (
     s.terrain.stats.pending === 0 &&
     s.terrain.stats.waiting === 0 &&
+    s.terrain.stats.settling === 0 &&
     s.forest.stats.pending === 0 &&
     s.groundCover.stats.pending === 0 &&
     s.cities.stats.pending === 0 &&

@@ -327,6 +327,8 @@ async function main(): Promise<void> {
   globe.builds.budgetMs = viewParams.buildBudget;
   // ?pages=0 builds every terrain mesh on the CPU from read-back tiles, as before WP-2.12c.
   globe.terrain.usePages = query.get('pages') !== '0';
+  // ?cdlod=0 draws a mesh per tile, with skirts, as before WP-2.13c (until it is signed off).
+  globe.terrain.useCut = query.get('cdlod') !== '0';
   // ?nodeError=k: how much of a node's error from its data counts (WP-2.13a, D-144; 0 is the
   // fixed error alone).
   if (query.has('nodeError')) globe.terrain.lod.dataErrorScale = Number(query.get('nodeError'));

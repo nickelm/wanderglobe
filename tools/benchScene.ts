@@ -108,6 +108,8 @@ export async function benchScene(gpu: GpuContext, o: BenchSceneOptions): Promise
     index: riverIndex,
     wonders: tileWonders(wonders),
   });
+  // CDLOD=0: a mesh per tile, with skirts, as before WP-2.13c.
+  scene.terrain.useCut = process.env.CDLOD !== '0';
   scene.terrain.setWorld({
     synth,
     seed: params.seed,

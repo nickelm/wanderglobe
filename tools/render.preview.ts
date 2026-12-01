@@ -71,6 +71,9 @@
  *          (PORTAL=n or a list, default 0; even n a tunnel's entry, odd its exit; PORTAL_TIME
  *          local hours, 14), with ALIGNMENTS=path; files render-<seed>-portal<n>.png,
  *        PAGES=0 builds every terrain mesh on the CPU from read-back tiles (WP-2.12c),
+ *        CDLOD=0 draws a mesh per tile, with skirts, instead of the CDLOD cut's shared grid
+ *          (WP-2.13c), NODE_ERROR=k sets the share of a tile's error from its data the
+ *          selection counts (WP-2.13a, D-144; 0 turns it off),
  *        OFF=cover,trees and TRY=prepass switch layers off and trials on, as in the terrain
  *          benchmark (BENCH_LAYERS, BENCH_TRIALS in src/app/bench/benchStats.ts),
  *        SCENE=map draws the map view (WorldMapScene) instead,
@@ -1274,6 +1277,8 @@ it('renders preview views', async () => {
   scene.builds.budgetMs = 10_000;
   // PAGES=0 builds every terrain mesh on the CPU from read-back tiles, as before WP-2.12c.
   scene.terrain.usePages = process.env.PAGES !== '0';
+  // CDLOD=0: a mesh per tile, with skirts, as before WP-2.13c.
+  scene.terrain.useCut = process.env.CDLOD !== '0';
   // NODE_ERROR=k: the share of a node's error from its data the selection counts (D-144).
   if (process.env.NODE_ERROR) scene.terrain.lod.dataErrorScale = Number(process.env.NODE_ERROR);
   scene.terrain.budgetMiB = 600; // the app's default (GUI → Tile memory)

@@ -19,7 +19,9 @@
  * and CANOPY_FADE (m: the canopy shell's range and fade, 12,000 and 3,000 in the app; a short
  * range brings the shell's fade band into view for the coplanarity check), OFF (layers switched
  * off, e.g. cover,trees: BENCH_LAYERS in src/app/bench/benchStats.ts), TRY (trials switched
- * on, e.g. prepass or micro: BENCH_TRIALS there), MICRO (the micro-facets' strength, 0 by
+ * on, e.g. prepass or micro: BENCH_TRIALS there), CDLOD (0: a mesh per tile, with skirts, as
+ * before WP-2.13c), NODE_ERROR (the share of a node's error from its data the selection counts,
+ * D-144), MICRO (the micro-facets' strength, 0 by
  * default; TRY=micro is 1), GROUND (0: no ground metrics), GROUND_EVERY (the flat pane on
  * every n-th frame, 10).
  *
@@ -196,6 +198,24 @@ function summarizeChecks(c: CheckFrame[]) {
       ),
       mean: round(mean(c.map((f) => f.popped))),
       largestChange: max('popMax'),
+    },
+    // The CDLOD terrain's (WP-2.13d): -1 on frames drawn with meshes.
+    junctions: {
+      framesFailing: count('junctions'),
+      max: max('junctions'),
+      measured: c.filter((f) => f.junctions >= 0).length,
+    },
+    selectionPops: {
+      framesFailing: count('selectionPopped'),
+      max: max('selectionPopped'),
+      p95: round(
+        quantile(
+          c.map((f) => Math.max(0, f.selectionPopped)),
+          0.95,
+        ),
+      ),
+      largestChange: max('selectionPopMax'),
+      measured: c.filter((f) => f.selectionPopped >= 0).length,
     },
   };
 }

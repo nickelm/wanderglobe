@@ -24,6 +24,8 @@ import type { ZoneShift } from '../../common/zoneLook';
 import {
   BufferAttribute,
   BufferGeometry,
+  InstancedBufferGeometry,
+  StorageBufferAttribute,
   DoubleSide,
   FrontSide,
   Group,
@@ -36,7 +38,6 @@ import {
 } from 'three/webgpu';
 import type { Node as TslNode } from 'three/webgpu';
 import {
-  attribute,
   clamp,
   dFdx,
   dFdy,
@@ -53,7 +54,6 @@ import {
   mix,
   modelWorldMatrix,
   normalize,
-  positionLocal,
   positionWorld,
   pow,
   smoothstep,
@@ -64,12 +64,11 @@ import {
   varyingProperty,
   vec3,
   vec4,
-  vertexIndex,
 } from 'three/tsl';
 import { placeCameraRelative } from '../../common/cameraRelative';
 import { BuildScheduler, layerLease } from '../../common/buildScheduler';
 import { directionToCubeFace } from '../../../core/coords';
-import type { CubeFaceUv } from '../../../core/coords';
+import type { CubeFace, CubeFaceUv } from '../../../core/coords';
 import { Noise3 } from '../../../core/noise';
 import { rng } from '../../../core/rng';
 import type { WorldSeed } from '../../../core/rng';
@@ -79,6 +78,7 @@ import {
   tileForDirection,
   tileKey,
   tileKeyString,
+  tileSampleDirection,
   TILE_BORDER,
   TILE_STRIDE,
   TILE_TEXELS,
@@ -114,7 +114,7 @@ import {
 } from '../infra/roadShading';
 import { PROFILE_RANGE, PROFILE_REACH } from '../infra/roadProfile';
 import { TunnelTables } from '../infra/tunnelTables';
-import { FaceSampler, tileGridCoordinate } from './faceShading';
+import { FaceSampler } from './faceShading';
 import { facetNormal } from './facets';
 import { LandShading, periodicValueNoise } from './landShading';
 import { CANOPY_THRESHOLD, canopySeed } from '../../../world/canopy';
@@ -153,11 +153,24 @@ import {
 import type { TileGeometry } from '../../common/terrain/tileMesh';
 import type { MeshOptions, TileViewMode } from '../../common/terrain/tileMesh';
 import { MicroFacets } from './microFacets';
+import { LodCut, MORPH_RATE } from '../../common/terrain/lodCut';
+import type { CutLeaf } from '../../common/terrain/lodCut';
+import {
+  CUT_VERTEX_FLOATS,
+  CUT_VERTICES,
+  cutIndex,
+  faceFrames,
+  packCutVertices,
+  SLOT_BYTES,
+} from '../../common/terrain/cutGrid';
+import { cutInputs, FRAME_VEC4S, INSTANCE_VEC4S, meshInputs } from './terrainInputs';
+import type { CutBuffers, TerrainInputs } from './terrainInputs';
 
-const ZERO = new Vector3();
+/** Floats per slot of the shared grid's pool. */
+const SLOT_FLOATS = CUT_VERTICES * CUT_VERTEX_FLOATS;
+
 /** GGX roughness of puddles on roads: still water, nearly a mirror. */
 const PUDDLE_ROUGHNESS = 0.06;
-const NO_TILE = new Vector4();
 /** A planet coordinate modulo the wave period, in float64. */
 const wrapCoordinate = (x: number) => ((x % WAVE_PERIOD) + WAVE_PERIOD) % WAVE_PERIOD;
 
@@ -179,6 +192,11 @@ export interface TerrainStats {
   waiting: number;
   /** Canopy shells drawn. */
   shells: number;
+  /**
+   * The CDLOD cut's leaves in view still morphing toward their targets or waiting to split or
+   * merge (WP-2.13b); 0 when meshes draw the terrain.
+   */
+  settling: number;
   /** Pages resident on the GPU (WP-2.12c). */
   pages: number;
   /** Tiles synthesized so far into pages only, and read back to the CPU (with or without a page). */
@@ -204,7 +222,40 @@ export const PAGE_CAPACITY = 512;
 const BATCH = 8;
 
 /** A frame's view for the terrain, with the camera's velocity for the look-ahead. */
-export type TerrainView = Omit<LodView, 'exaggeration'> & { velocity?: Readonly<Vec3d> };
+export type TerrainView = Omit<LodView, 'exaggeration'> & {
+  velocity?: Readonly<Vec3d>;
+  /** Seconds since the last frame: the cut's morph moves by it; 0 or none is a still view. */
+  dt?: number;
+};
+
+/** A tile's slot in the shared grid's pool (WP-2.13c), and what its instance carries. */
+interface SlotEntry {
+  slot: number;
+  /** The tile's center on the sphere (m), for the canopy shell's range. */
+  origin: Vec3d;
+  minHeight: number;
+  maxHeight: number;
+  forestMax: number;
+  /** River, road, tunnel and light list ranges: start and count each. */
+  ranges: number[];
+}
+
+/** The shared grid's state for a world (WP-2.13c). */
+interface CutState {
+  device: GPUDevice;
+  /** The slot pool: SLOT_BYTES per tile. */
+  pool: GPUBuffer;
+  capacity: number;
+  free: number[];
+  /** The terrain's instances; the shell's, a subset, in their own buffer. */
+  buffers: CutBuffers;
+  shellBuffers: CutBuffers;
+}
+
+/** Slots in the shared grid's pool: 270 KB each, at most 138 MB, or what one binding holds. */
+export const CUT_SLOTS = 512;
+/** Instances one draw of the shared grid holds. */
+const MAX_INSTANCES = 1024;
 
 /** Prefetch settings. */
 export interface TerrainPrefetch {
@@ -254,6 +305,7 @@ export class TerrainRenderer {
     ahead: 0,
     waiting: 0,
     shells: 0,
+    settling: 0,
     pages: 0,
     pagedOnly: 0,
     readBack: 0,
@@ -423,6 +475,26 @@ export class TerrainRenderer {
   private aheadWanted: { tile: TileKey; priority: number }[] = [];
   private aheadFrame = 0;
   private visible = new Set<Mesh>();
+  /**
+   * The CDLOD terrain (WP-2.13c): the cut of lodCut.ts drawn as one shared grid, instanced,
+   * from a pool of slots on the GPU; false draws a mesh per tile as before (`?cdlod=0`,
+   * `CDLOD=0`). Applies at setWorld.
+   */
+  useCut = true;
+  /** The shared grid's state for the current world, or null while meshes draw the terrain. */
+  private cut: CutState | null = null;
+  /** The cut through the quadtree (lodCut.ts), kept from frame to frame. */
+  readonly lodCut = new LodCut();
+  private readonly slots = new TileCache<SlotEntry>(0, (e) => this.cut?.free.push(e.value.slot));
+  /** The shared grid's draws: the terrain, the canopy shell and the depth pre-pass. */
+  private readonly cutIndexAttr = new BufferAttribute(cutIndex(), 1);
+  private readonly cutPositionAttr = new BufferAttribute(new Float32Array(CUT_VERTICES * 3), 3);
+  private readonly cutTerrain: Mesh;
+  private readonly cutShell: Mesh;
+  private readonly cutDepth: Mesh;
+  /** The leaves drawn last frame, now and with the previous frame's morphs (the pop check). */
+  private cutDrawn: CutLeaf[] = [];
+  private cutDrawnPrevious: CutLeaf[] = [];
 
   constructor(
     readonly lighting = new PlanetLighting(),
@@ -430,6 +502,25 @@ export class TerrainRenderer {
   ) {
     this.water = new WaterShading(lighting);
     this.material = this.buildMaterial();
+    const grid = () => {
+      const g = new InstancedBufferGeometry();
+      g.setIndex(this.cutIndexAttr);
+      g.setAttribute('position', this.cutPositionAttr);
+      g.instanceCount = 0;
+      return g;
+    };
+    const terrainGrid = grid();
+    const mesh = (g: InstancedBufferGeometry, m: MeshBasicNodeMaterial) => {
+      const x = new Mesh(g, m);
+      x.frustumCulled = false;
+      x.matrixAutoUpdate = false;
+      x.visible = false;
+      return x;
+    };
+    this.cutTerrain = mesh(terrainGrid, this.material);
+    this.cutShell = mesh(grid(), this.shellMaterial);
+    this.cutDepth = mesh(terrainGrid, this.depthMaterial);
+    this.cutDepth.renderOrder = -1;
   }
 
   /**
@@ -554,45 +645,36 @@ export class TerrainRenderer {
 
   /** The terrain material for the current world (its river tables are baked into storage buffers). */
   private buildMaterial(): MeshBasicNodeMaterial {
-    const morph = uniform(1).onObjectUpdate(({ object }) => {
-      const m = (object as Mesh | undefined)?.userData.morph as number | undefined;
-      return m ?? 1;
-    });
+    const radius = this.world?.radius ?? 1e6;
+    // What the materials read of a tile: per-mesh attributes, or the shared grid (WP-2.13c).
+    const inputsFor = (prefix: string, shell = false): TerrainInputs =>
+      this.cut
+        ? cutInputs(prefix, shell ? this.cut.shellBuffers : this.cut.buffers, radius)
+        : meshInputs(prefix);
+    const inputs = inputsFor('vTerrain');
+    const morph = inputs.morph;
     // Unlit material: the color node computes radiance itself.
     // Every tile triangle and skirt faces out (buildTileIndex), so it can draw single-sided.
     const material = new MeshBasicNodeMaterial({ side: this.oneSided ? FrontSide : DoubleSide });
     // Exaggeration and geomorphing in the vertex shader (see TileMeshData):
     // changing the exaggeration is a uniform update, not a rebuild.
     const exaggeration = this.exaggerationUniform;
-    const up = attribute('up', 'vec3');
-    // Packed per-vertex scalars (WebGPU allows 8 vertex buffers): raw height,
-    // signed lake depth, coast distance, forest density.
-    const surfaceAttr = attribute('surface', 'vec4');
-    const rawHeight = surfaceAttr.x;
-    const lakeDepth = surfaceAttr.y;
+    const up = inputs.up;
+    // Packed per-vertex scalars: raw height, signed lake depth, coast distance, forest density.
     // The sea is drawn flat at 0 m and lakes flat at their level; the raw height and
     // lake depth still reach the fragment stage.
-    const shown = max(rawHeight.add(max(lakeDepth, 0)), 0);
-    const own = positionLocal.add(up.mul(shown.mul(exaggeration)));
-    const parent = attribute('parentBase', 'vec3').add(
-      attribute('parentDisp', 'vec3').mul(exaggeration),
-    );
+    const surfaceAttr = inputs.surface;
+    const rawHeight = surfaceAttr.x;
+    const lakeDepth = surfaceAttr.y;
     // Aerial perspective per vertex, handed to the fragment stage.
     const apInscatter = varyingProperty('vec3', 'vApInscatter');
     const apTransmittance = varyingProperty('vec3', 'vApTransmittance');
     // Each mesh's origin modulo the wave period (float64 on the CPU): fragments
     // evaluate periodic surface detail on small, precise coordinates.
     // Rivers from vector data: each mesh's range in the segment lists.
-    const rivers = new RiverShading(this.rivers, this.world?.radius ?? 1e6, this.riverStyle);
-    const riverStart = uniform(0).onObjectUpdate(
-      ({ object }) =>
-        ((object as Mesh | undefined)?.userData.riverStart as number | undefined) ?? 0,
-    );
-    const riverCount = uniform(0).onObjectUpdate(
-      ({ object }) =>
-        ((object as Mesh | undefined)?.userData.riverCount as number | undefined) ?? 0,
-    );
-    const radius = this.world?.radius ?? 1e6;
+    const rivers = new RiverShading(this.rivers, radius, this.riverStyle);
+    const riverStart = inputs.riverStart;
+    const riverCount = inputs.riverCount;
     const roads = new RoadShading(this.tunnels ?? this.roads, radius, this.roadStyle);
     const lights = new LightShading(this.lights, radius);
     this.shellMaterial = canopyShellMaterial({
@@ -606,32 +688,21 @@ export class TerrainRenderer {
       roads,
       lights,
       city: this.cityGround,
+      // The shell draws its own instances, the forested leaves in its range.
+      inputs: inputsFor('vShell', true),
     });
-    const objectUniform = (key: string) =>
-      uniform(0).onObjectUpdate(
-        ({ object }) => ((object as Mesh | undefined)?.userData[key] as number | undefined) ?? 0,
-      );
-    const roadStart = objectUniform('roadStart');
-    const roadCount = objectUniform('roadCount');
-    const tunnelStart = objectUniform('tunnelStart');
-    const tunnelCount = objectUniform('tunnelCount');
-    const lightStart = objectUniform('lightStart');
-    const lightCount = objectUniform('lightCount');
-    const wrapOrigin = uniform(new Vector3()).onObjectUpdate(
-      ({ object }) => ((object as Mesh | undefined)?.userData.wrap as Vector3 | undefined) ?? ZERO,
-    );
-    const local = varyingProperty('vec3', 'vLocal');
+    const roadStart = inputs.roadStart;
+    const roadCount = inputs.roadCount;
+    const tunnelStart = inputs.tunnelStart;
+    const tunnelCount = inputs.tunnelCount;
+    const lightStart = inputs.lightStart;
+    const lightCount = inputs.lightCount;
     // The vertex's grid coordinate in its tile, for per-face shading.
-    const grid = varyingProperty('vec3', 'vGrid');
+    const grid = inputs.grid;
     // The drawn tile as (cube face, level, x, y).
-    const tileUniform = uniform(new Vector4()).onObjectUpdate(
-      ({ object }) =>
-        ((object as Mesh | undefined)?.userData.tile as Vector4 | undefined) ?? NO_TILE,
-    );
+    const tileUniform = inputs.tile;
     material.positionNode = Fn(() => {
-      const p = mix(parent, own, morph);
-      local.assign(p);
-      grid.assign(tileGridCoordinate(vertexIndex));
+      const p = inputs.position(exaggeration);
       const relative = modelWorldMatrix.mul(vec4(p, 1)).xyz;
       const ap = this.lighting.atmosphere.aerialPerspective(relative);
       apInscatter.assign(ap.inscatter);
@@ -661,9 +732,9 @@ export class TerrainRenderer {
     })();
     this.depthMaterial = depth;
     // Meshes carry no rotation or scale, so object space is world space.
-    const smoothNormal = normalize(up.sub(attribute('slope', 'vec3').mul(exaggeration)));
+    const smoothNormal = normalize(up.sub(inputs.slope.mul(exaggeration)));
     const radial = normalize(up);
-    const wrapped = wrapOrigin.add(local);
+    const wrapped = inputs.wrapped;
     const L = this.lighting;
     material.colorNode = Fn(() => {
       // Derivatives first, in uniform control flow: the layers below branch
@@ -682,11 +753,11 @@ export class TerrainRenderer {
       const faceUp = normalize(face.at(up)).toVar();
       const faceHeight = face.at(rawHeight).toVar();
       const faceWrapped = face.at(wrapped).toVar();
-      const faceBed = face.at(attribute('color', 'vec3')).toVar();
-      const faceSlope = face.at(attribute('slope', 'vec3')).toVar();
+      const faceBed = face.at(inputs.color).toVar();
+      const faceSlope = face.at(inputs.slope).toVar();
       const faceJitter = face.jitter.toVar();
       const faceSpacing = face.spacing.toVar();
-      const faceLandform = face.at(attribute('landform', 'vec3')).toVar();
+      const faceLandform = face.at(inputs.landform).toVar();
       // The face's center from the camera-relative position (meters, precise near the camera)
       // plus the eye, the same for every pixel: the field it lies in.
       const faceField = normalize(L.planetPosition(face.at(positionWorld)))
@@ -696,7 +767,7 @@ export class TerrainRenderer {
       // Sunlight, cloud shadow and sky light once for every layer shaded here.
       const at = L.at(positionWorld);
       const climateHere = this.climate.sample(radial);
-      const bed = attribute('color', 'vec3');
+      const bed = inputs.color;
       // Rivers draw on land only: skip their loop out at sea.
       const offshore = rawHeight.lessThan(heightWidth.negate());
       const riverCover = rivers.coverage(
@@ -1178,7 +1249,20 @@ export class TerrainRenderer {
     const old = this.material;
     const oldShell = this.shellMaterial;
     const oldDepth = this.depthMaterial;
+    this.slots.clear();
+    this.lodCut.reset();
+    this.disposeCut();
+    // The shared grid (WP-2.13c) needs its buffers before the materials that read them.
+    if (world && this.adoptBuffer && this.useCut) this.cut = this.createCut(world);
     this.material = this.buildMaterial();
+    this.cutTerrain.material = this.material;
+    this.cutShell.material = this.shellMaterial;
+    this.cutDepth.material = this.depthMaterial;
+    for (const m of [this.cutTerrain, this.cutShell, this.cutDepth]) {
+      if (this.cut) this.group.add(m);
+      else this.group.remove(m);
+      m.visible = false;
+    }
     old.dispose();
     oldShell.dispose();
     oldDepth.dispose();
@@ -1206,6 +1290,7 @@ export class TerrainRenderer {
         radius: world.radius,
         reliefScale: world.reliefScale,
         zones: zoneTable,
+        cut: this.cut !== null,
       });
     }
     this.freePages = Array.from(
@@ -1230,6 +1315,8 @@ export class TerrainRenderer {
     this.land.enabled.value = mode === 'biome' ? 1 : 0;
     this.meshes.clear();
     this.visible.clear();
+    this.slots.clear();
+    this.lodCut.reset();
   }
 
   set budgetMiB(mib: number) {
@@ -1402,6 +1489,10 @@ export class TerrainRenderer {
     this.data.beginFrame();
     this.pages.beginFrame();
     this.meshes.beginFrame();
+    if (this.cut) {
+      this.updateCut(view, v, this.cut);
+      return;
+    }
 
     const ready = (t: TileKey) => this.meshes.has(t);
     const x = this.exaggeration;
@@ -1706,9 +1797,267 @@ export class TerrainRenderer {
 
   /** For debugging: string keys of the meshes drawn last frame. */
   drawnKeys(): string[] {
+    if (this.cut) return this.cutDrawn.map((l) => tileKeyString(l.tile));
     const out: string[] = [];
     for (const e of this.meshes.values()) if (e.value.visible) out.push(tileKeyString(e.tile));
     return out;
+  }
+
+  /** Whether the terrain is drawn as the CDLOD cut's shared grid (WP-2.13c). */
+  get drawsCut(): boolean {
+    return this.cut !== null;
+  }
+
+  /**
+   * The shared grid's leaves drawn last frame (with the previous frame's morphs: the drawn
+   * surface without the last step of the morph), for the benchmark's checks.
+   */
+  drawnLeaves(previous = false): readonly CutLeaf[] {
+    return previous ? this.cutDrawnPrevious : this.cutDrawn;
+  }
+
+  /** A drawn leaf's lowest displayed height (m, before exaggeration), for the crack check. */
+  leafMinHeight(t: TileKey): number | null {
+    return this.slots.peek(t)?.minHeight ?? null;
+  }
+
+  /**
+   * Draws `leaves` (with their morphs) in place of the cut's, until `restore` (the benchmark's
+   * checks): what an earlier frame drew, from this frame's eye. Leaves without a slot are left out.
+   */
+  showLeaves(leaves: readonly CutLeaf[]): void {
+    if (this.cut) this.writeInstances(leaves, this.cutTerrain, this.cut.buffers);
+  }
+
+  /** Each face's anchor for an eye: where the shared grid's vertices are drawn from (WP-2.13c). */
+  placeFrames(eye: Readonly<Vec3d>): void {
+    const c = this.cut;
+    if (!c || !this.world) return;
+    const fa = c.buffers.frames.array as Float32Array;
+    faceFrames(eye, this.world.radius, WAVE_PERIOD).forEach((fr, f) => {
+      fa.set(
+        [fr.u, fr.v, 0, 0, fr.rel.x, fr.rel.y, fr.rel.z, 0, fr.wrap.x, fr.wrap.y, fr.wrap.z, 0],
+        f * FRAME_VEC4S * 4,
+      );
+    });
+    c.buffers.frames.needsUpdate = true;
+  }
+
+  /** The shared grid's terrain draw, for the benchmark's checks (null while meshes draw it). */
+  get cutMesh(): Mesh | null {
+    return this.cut ? this.cutTerrain : null;
+  }
+
+  /** The canopy shell's draw of the shared grid (null while meshes draw it). */
+  get cutShellMesh(): Mesh | null {
+    return this.cut ? this.cutShell : null;
+  }
+
+  /** The shared grid's state for a world: the slot pool and the instance and frame buffers. */
+  private createCut(world: TerrainWorld): CutState {
+    const device = world.synth.gpu.device;
+    const capacity = Math.max(
+      64,
+      Math.min(CUT_SLOTS, Math.floor(device.limits.maxStorageBufferBindingSize / SLOT_BYTES)),
+    );
+    const pool = device.createBuffer({
+      label: 'terrain.slots',
+      size: capacity * SLOT_BYTES,
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC,
+    });
+    // A stand-in array: three binds the pool's own buffer and never uploads this.
+    const poolAttr = new StorageBufferAttribute(new Float32Array(4), 1);
+    this.adoptBuffer!(poolAttr, pool);
+    const frames = new StorageBufferAttribute(new Float32Array(6 * FRAME_VEC4S * 4), 4);
+    const instances = () =>
+      new StorageBufferAttribute(new Float32Array(MAX_INSTANCES * INSTANCE_VEC4S * 4), 4);
+    this.slots.budgetBytes = (capacity - 2 * BATCH) * SLOT_BYTES;
+    return {
+      device,
+      pool,
+      capacity,
+      free: Array.from({ length: capacity }, (_, i) => capacity - 1 - i),
+      buffers: { instances: instances(), frames, pool: poolAttr },
+      shellBuffers: { instances: instances(), frames, pool: poolAttr },
+    };
+  }
+
+  private disposeCut(): void {
+    if (!this.cut) return;
+    this.cut.pool.destroy();
+    this.cut = null;
+    this.cutDrawn = [];
+    this.cutDrawnPrevious = [];
+  }
+
+  /** Builds tile t's slot: from pages on the GPU, or on the CPU and uploaded. */
+  private buildSlot(t: TileKey, c: CutState): boolean {
+    const w = this.world;
+    if (!w || c.free.length === 0) return false;
+    let entry: Omit<SlotEntry, 'slot' | 'origin' | 'ranges'>;
+    let write: (slot: number) => void;
+    if (this.paged(t)) {
+      const src = this.pageSources(t);
+      if (!src || !this.kernel) return false;
+      const own = src.own.summary;
+      let minH = own.minHeight;
+      let maxH = own.maxHeight;
+      if (t.level > 0) {
+        const [lo, hi] = src.parent.summary.quadrant[(t.y & 1) * 2 + (t.x & 1)]!;
+        minH = Math.min(minH, lo);
+        maxH = Math.max(maxH, hi);
+      }
+      entry = { minHeight: minH, maxHeight: maxH, forestMax: own.forestMax };
+      write = (slot) =>
+        this.kernel!.build(t, src.own.page, src.parent.page, c.pool, slot * SLOT_FLOATS);
+      this.stats.gpuMeshes++;
+    } else {
+      const src = this.sources(t);
+      if (!src) return false;
+      const m = buildTileMesh(t, src, { ...this.meshOptions()!, lakeShore: true });
+      let forestMax = 0;
+      for (let v = 0; v < m.forest.length; v++) forestMax = Math.max(forestMax, m.forest[v]!);
+      if (t.level <= MAX_BAKED_LEVEL && !this.errors.has(tileKeyString(t)))
+        this.noteError(t, dataTileError(src.data));
+      entry = {
+        minHeight: m.minHeight,
+        maxHeight: m.maxHeight,
+        forestMax: this.mode === 'biome' ? forestMax : 0,
+      };
+      const data = packCutVertices(m);
+      write = (slot) => c.device.queue.writeBuffer(c.pool, slot * SLOT_BYTES, data);
+      this.stats.cpuMeshes++;
+    }
+    const slot = c.free.pop()!;
+    write(slot);
+    const range = (r: { start: number; count: number } | null | undefined) => [
+      r?.start ?? 0,
+      r?.count ?? 0,
+    ];
+    this.slots.set(
+      t,
+      {
+        ...entry,
+        slot,
+        origin: tileSampleDirection(t, TILE_TEXELS / 2, TILE_TEXELS / 2).scale(w.radius),
+        ranges: [
+          ...range(this.rivers?.rangeFor(t)),
+          ...range(this.roads?.rangeFor(t)),
+          ...range(this.tunnels?.rangeFor(t)),
+          ...range(this.lights?.rangeFor(t)),
+        ],
+      },
+      SLOT_BYTES,
+    );
+    return true;
+  }
+
+  /** Writes `leaves` into an instance buffer and sets the draw's count. */
+  private writeInstances(leaves: readonly CutLeaf[], mesh: Mesh, buffers: CutBuffers): number {
+    const attr = buffers.instances;
+    const a = attr.array as Float32Array;
+    const per = INSTANCE_VEC4S * 4;
+    let k = 0;
+    for (const leaf of leaves) {
+      if (k >= MAX_INSTANCES) break;
+      const e = this.slots.get(leaf.tile);
+      if (!e) continue;
+      const o = k * per;
+      const t = leaf.tile;
+      const coarser = leaf.coarser.reduce((m, x, i) => m | ((x ? 1 : 0) << i), 0);
+      a.set([t.face, t.level, t.x, t.y, e.slot, leaf.morph, coarser, 0], o);
+      a.set(leaf.edges, o + 8);
+      a.set(leaf.corners, o + 12);
+      a.set(e.ranges, o + 16);
+      k++;
+    }
+    attr.clearUpdateRanges();
+    attr.addUpdateRange(0, Math.max(1, k) * per);
+    attr.needsUpdate = true;
+    (mesh.geometry as InstancedBufferGeometry).instanceCount = k;
+    mesh.visible = k > 0;
+    return k;
+  }
+
+  /** The frame for the CDLOD cut: select, build slots, request data, write the instances. */
+  private updateCut(view: TerrainView, v: LodView, c: CutState): void {
+    this.slots.beginFrame();
+    const x = this.exaggeration;
+    const ready = (t: TileKey) => this.slots.has(t);
+    const heightRange = (t: TileKey): [number, number] | null => {
+      const e = this.slots.peek(t);
+      return e ? [Math.max(0, e.minHeight) * x, Math.max(0, e.maxHeight) * x] : null;
+    };
+    const nodeError = (t: TileKey) => this.nodeError(t);
+    this.lodCut.rate = this.geomorph ? MORPH_RATE : Infinity;
+    const r = this.lodCut.update(v, this.lod, ready, view.dt ?? 0, heightRange, nodeError);
+    // Build wanted slots whose data is cached, best first, within the frame's build budget.
+    const lease = layerLease(this.builds, this.ownBuilds, this.buildBudgetMs, 'terrain');
+    let waiting = 0;
+    for (const w of [...r.wanted].sort((a, b) => b.priority - a.priority)) {
+      if (this.slots.has(w.tile)) continue;
+      if (this.canBuild(w.tile)) {
+        if (lease.next()) this.buildSlot(w.tile, c);
+      } else {
+        this.requestData(w.tile, w.priority);
+        waiting++;
+      }
+    }
+    lease.close();
+    this.requestPrefetch(v, view.velocity ?? null, heightRange);
+    for (const k of r.keep) this.slots.get(k);
+    // The roots' slots, before anything can be drawn.
+    for (let f = 0; f < 6; f++) {
+      const root = tileKey(f as CubeFace, 0, 0, 0);
+      if (!this.slots.has(root)) {
+        if (this.canBuild(root)) this.buildSlot(root, c);
+        else this.requestData(root, Infinity);
+      }
+    }
+
+    // The instances: the terrain, its depth twin and the canopy shell over forested leaves.
+    const drawn = this.writeInstances(r.draw, this.cutTerrain, c.buffers);
+    this.cutDrawn = r.draw;
+    this.cutDrawnPrevious = r.drawPrevious;
+    this.cutTerrain.renderOrder = this.terrainLast || this.prepass ? 1 : 0;
+    this.cutDepth.visible = this.prepass && drawn > 0;
+    const shellOn = this.canopy.enabled.value > 0 && this.mode === 'biome';
+    const range = this.canopy.range.value;
+    const R = v.radius;
+    const forested = shellOn
+      ? r.draw.filter((l) => {
+          const e = this.slots.peek(l.tile);
+          if (!e || e.forestMax < CANOPY_THRESHOLD) return false;
+          // More than half the tile's diagonal, plus room for its relief.
+          const reach = ((Math.PI / 2) * R) / 2 ** l.tile.level + 200;
+          return e.origin.distanceTo(view.eye) - reach <= range;
+        })
+      : [];
+    const shells = this.writeInstances(forested, this.cutShell, c.shellBuffers);
+    this.placeFrames(view.eye);
+
+    this.loadBatch();
+    this.queue.beginFrame();
+    this.pageQueue.beginFrame();
+    this.slots.evict();
+    this.pages.evict();
+    this.data.evict((t) => t.level === BUBBLE_LEVEL && this.bubbleKeys.has(tileKeyString(t)));
+
+    const s = this.stats;
+    s.drawn = drawn;
+    s.dataTiles = this.data.size;
+    s.meshes = this.slots.size;
+    s.generated = this.generated;
+    s.pending = this.inFlight.size;
+    s.pages = this.pages.size;
+    s.deepest = r.draw.reduce((m, l) => Math.max(m, l.tile.level), 0);
+    s.visited = r.visited;
+    s.waiting = waiting;
+    s.settling = r.settling;
+    s.shells = shells;
+    s.bubble = this.bubbleTiles.length;
+    s.bubbleReady = this.bubbleTiles.filter((b) => this.data.has(b.tile)).length;
+    s.ahead = this.aheadWanted.length;
   }
 
   dispose(): void {

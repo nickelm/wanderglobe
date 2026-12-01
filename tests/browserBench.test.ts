@@ -47,6 +47,7 @@ function standIn() {
       dataTiles: 64,
       pending: 0,
       waiting: 0,
+      settling: 0,
       deepest: 9,
       generated: 0,
       pages: 0,

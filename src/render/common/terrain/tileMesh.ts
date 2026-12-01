@@ -100,6 +100,13 @@ export interface TileMeshData {
    * and 1 where the biome is farmable, 0 elsewhere and in debug views.
    */
   landform: Float32Array;
+  /**
+   * Displayed height before exaggeration (m): the sea flat at 0, a lake at its level. With
+   * `parentShown`, the parent's displayed height at even vertices (0 at odd ones), what the
+   * shared grid's shader makes positions from (cutGrid.ts).
+   */
+  shown: Float32Array;
+  parentShown: Float32Array;
   /** Displayed height range before exaggeration (m), of this tile and of the parent surface it morphs to. */
   minHeight: number;
   maxHeight: number;
@@ -430,6 +437,8 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
   const color = new Float32Array(n3);
   const forest = new Float32Array(TILE_VERTEX_COUNT);
   const landform = new Float32Array(TILE_VERTEX_COUNT * 3);
+  const shown = new Float32Array(TILE_VERTEX_COUNT);
+  const parentShown = new Float32Array(TILE_VERTEX_COUNT);
 
   // Grid: directions, own heights and parent heights (float64).
   const dirs = new Float64Array(GRID_VERTICES * 3);
@@ -472,6 +481,8 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
       up[k + 1] = uy;
       up[k + 2] = uz;
       const dh = displayHeight(hOwn[v]!, lOwn[v]!);
+      shown[v] = dh;
+      if (i % 2 === 0 && j % 2 === 0) parentShown[v] = hPar[v]!;
       height[v] = hOwn[v]!;
       water[v] = lOwn[v]! > NO_LAKE / 2 ? Math.max(-LAKE_DRY, lOwn[v]! - hOwn[v]!) : -LAKE_DRY;
       minH = Math.min(minH, dh);
@@ -653,6 +664,8 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
       for (const arr of [up, parentDisp, slope, color])
         arr.copyWithin(dst * 3, src * 3, src * 3 + 3);
       height[dst] = height[src]!;
+      shown[dst] = shown[src]!;
+      parentShown[dst] = parentShown[src]!;
       water[dst] = water[src]!;
       shore[dst] = shore[src]!;
       forest[dst] = forest[src]!;
@@ -675,6 +688,8 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
     forest,
     forestInner,
     landform,
+    shown,
+    parentShown,
     minHeight: minH,
     maxHeight: maxH,
   };

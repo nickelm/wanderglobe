@@ -467,3 +467,62 @@ export function morphSources(
     [i + 1, j + 1],
   ];
 }
+
+/**
+ * The benchmark's T-junction check (WP-2.13d): how many of `drawn`'s edges and corners break
+ * the cut's rules against all its leaves (`all`). An edge breaks them where its neighbors are
+ * two levels apart, where two leaves of one level give their shared edge different morphs,
+ * where a leaf facing a coarser one is not flagged and flat (0) on that edge, or the coarser
+ * one not at its own surface (1) there, and where a leaf facing finer ones is not at 1; a corner
+ * where its morph is not the one its touching leaves imply. Zero means no vertex of a drawn edge
+ * lies anywhere but on the vertices of the leaves around it.
+ */
+export function cutJunctionErrors(all: readonly CutLeaf[], drawn: readonly CutLeaf[]): number {
+  const byId = new Map(all.map((l) => [nodeId(l.tile), l]));
+  const facing = (from: TileKey, to: TileKey) =>
+    EDGE_STEPS.findIndex(([dx, dy]) => nodeId(neighborTile(from, dx, dy)) === nodeId(to));
+  const standing = (t: TileKey, dx: number, dy: number) => {
+    const m = neighborTile(t, dx, dy);
+    const same = byId.get(nodeId(m));
+    if (same) return { status: 'same' as const, leaf: same, key: m };
+    const p = parentTile(m);
+    const coarse = p ? byId.get(nodeId(p)) : undefined;
+    if (coarse) return { status: 'coarser' as const, leaf: coarse, key: m };
+    for (let a = p ? parentTile(p) : null; a; a = parentTile(a))
+      if (byId.has(nodeId(a))) return { status: 'unbalanced' as const, leaf: null, key: m };
+    return { status: 'finer' as const, leaf: null, key: m };
+  };
+  let errors = 0;
+  for (const leaf of drawn) {
+    const t = leaf.tile;
+    EDGE_STEPS.forEach(([dx, dy], e) => {
+      const s = standing(t, dx, dy);
+      const mine = leaf.edges[e];
+      if (s.status === 'unbalanced') errors++;
+      else if (s.status === 'finer') {
+        if (mine !== 1 || leaf.coarser[e]) errors++;
+      } else if (s.status === 'coarser') {
+        const back = facing(s.leaf.tile, parentTile(t)!);
+        if (!leaf.coarser[e] || mine !== 0 || back < 0 || s.leaf.edges[back] !== 1) errors++;
+      } else {
+        const back = facing(s.leaf.tile, t);
+        if (leaf.coarser[e] || back < 0 || s.leaf.edges[back] !== mine) errors++;
+      }
+    });
+    CORNERS.forEach((c, k) => {
+      const touching = [
+        standing(t, ...EDGE_STEPS[c.edges[0]]!),
+        standing(t, ...EDGE_STEPS[c.edges[1]]!),
+        standing(t, c.step[0], c.step[1]),
+      ];
+      if (touching.some((x) => x.status === 'unbalanced')) return void errors++;
+      const want = touching.some((x) => x.status === 'finer')
+        ? 1
+        : touching.some((x) => x.status === 'coarser')
+          ? 0
+          : Math.min(leaf.morph, ...touching.map((x) => x.leaf!.morph));
+      if (leaf.corners[k] !== want) errors++;
+    });
+  }
+  return errors;
+}

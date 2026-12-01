@@ -511,6 +511,7 @@ export class WorldScene {
       this.terrain.update({
         eye: o.eye,
         velocity: this.motion.update(o.eye, dt),
+        dt,
         forward: o.forward,
         up: o.up,
         fovY: (this.camera.fov * Math.PI) / 180,

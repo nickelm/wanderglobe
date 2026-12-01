@@ -24,9 +24,8 @@
  *   sheet is the dark underside of the crowns.
  */
 import { DoubleSide, MeshBasicNodeMaterial } from 'three/webgpu';
-import type { Mesh, Node } from 'three/webgpu';
+import type { Node } from 'three/webgpu';
 import {
-  attribute,
   clamp,
   Discard,
   dot,
@@ -39,16 +38,13 @@ import {
   mix,
   modelWorldMatrix,
   normalize,
-  positionLocal,
   positionWorld,
   select,
   smoothstep,
   uniform,
   varyingProperty,
   vec4,
-  vertexIndex,
 } from 'three/tsl';
-import { Vector4 } from 'three/webgpu';
 import { CANOPY_THRESHOLD, EDGE_RISE } from '../../../world/canopy';
 import { FALL, foliage, leafless } from './foliage';
 import { LAPSE_RATE } from '../../../world/climate';
@@ -59,7 +55,8 @@ import type { CityGround } from '../city/cityGround';
 import type { LightShading, RoadShading } from '../infra/roadShading';
 import { ruralSpeckle } from '../infra/roadShading';
 import type { PlanetLighting } from '../lighting/planetLighting';
-import { FaceSampler, tileGridCoordinate } from '../terrain/faceShading';
+import { FaceSampler } from '../terrain/faceShading';
+import type { TerrainInputs } from '../terrain/terrainInputs';
 import { facetNormal } from '../terrain/facets';
 import type { LandShading } from '../terrain/landShading';
 
@@ -103,31 +100,23 @@ export interface CanopyShellDeps {
   lights: LightShading;
   /** Planned towns' built masks: the shell stays over their woods and parks. */
   city?: CityGround | null;
+  /** What it reads of a tile: a mesh's attributes or the shared grid (terrainInputs.ts). */
+  inputs: TerrainInputs;
 }
-
-const objectUniform = (key: string) =>
-  uniform(0).onObjectUpdate(
-    ({ object }) => ((object as Mesh | undefined)?.userData[key] as number | undefined) ?? 0,
-  );
-
-const NO_TILE = new Vector4(-1, 0, 0, 0);
 
 /** The shell's material: draws a terrain tile's geometry (tileMesh.ts attributes) as canopy. */
 export function canopyShellMaterial(d: CanopyShellDeps): MeshBasicNodeMaterial {
   const { style, exaggeration, radius, lighting: L, land } = d;
   const m = new MeshBasicNodeMaterial({ side: DoubleSide });
-  const morph = uniform(1).onObjectUpdate(
-    ({ object }) => ((object as Mesh | undefined)?.userData.morph as number | undefined) ?? 1,
-  );
-  const tile = uniform(new Vector4()).onObjectUpdate(
-    ({ object }) => ((object as Mesh | undefined)?.userData.tile as Vector4 | undefined) ?? NO_TILE,
-  );
-  const up = attribute('up', 'vec3');
-  const surface = attribute('surface', 'vec4');
+  const inputs = d.inputs;
+  const morph = inputs.morph;
+  const tile = inputs.tile;
+  const up = inputs.up;
+  const surface = inputs.surface;
   const rawHeight = surface.x;
   const seed = style.seed as unknown as U;
 
-  const grid = varyingProperty('vec3', 'vShellGrid');
+  const grid = inputs.grid;
   const rise = varyingProperty('float', 'vShellRise');
   const lifted = varyingProperty('float', 'vShellLift');
   const raised = varyingProperty('float', 'vShellHeight');
@@ -139,13 +128,7 @@ export function canopyShellMaterial(d: CanopyShellDeps): MeshBasicNodeMaterial {
     climate.x.sub(earthElevationNode(height, climate.w, d.reliefScale).mul(LAPSE_RATE)) as F;
 
   m.positionNode = Fn(() => {
-    const shown = max(rawHeight.add(max(surface.y, 0)), 0);
-    const own = positionLocal.add(up.mul(shown.mul(exaggeration)));
-    const parent = attribute('parentBase', 'vec3').add(
-      attribute('parentDisp', 'vec3').mul(exaggeration),
-    );
-    const ground = mix(parent, own, morph);
-    grid.assign(tileGridCoordinate(vertexIndex));
+    const ground = inputs.position(exaggeration);
     const radial = normalize(up);
     const sea = radial.mul(radius) as V3;
     const climate = d.climate.sample(radial as V3);
@@ -155,7 +138,7 @@ export function canopyShellMaterial(d: CanopyShellDeps): MeshBasicNodeMaterial {
     // The shell rises from the ground to the canopy inside the forest:
     // on the least density around the vertex, so a vertex next to open ground stays on the
     // ground and the slope lies a cell inside the edge, behind the edge trees.
-    const inner = attribute('canopyEdge', 'float');
+    const inner = inputs.canopyEdge;
     const lift = smoothstep(CANOPY_THRESHOLD, CANOPY_THRESHOLD + EDGE_RISE, inner);
     const dist = length(modelWorldMatrix.mul(vec4(ground, 1)).xyz);
     // 0 within the understory's reach, 1 beyond it.
@@ -178,10 +161,7 @@ export function canopyShellMaterial(d: CanopyShellDeps): MeshBasicNodeMaterial {
     return p;
   })();
 
-  const roadStart = objectUniform('roadStart');
-  const roadCount = objectUniform('roadCount');
-  const lightStart = objectUniform('lightStart');
-  const lightCount = objectUniform('lightCount');
+  const { roadStart, roadCount, lightStart, lightCount } = inputs;
 
   m.colorNode = Fn(() => {
     // Derivatives first, in uniform control flow.

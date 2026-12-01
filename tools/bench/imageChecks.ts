@@ -19,6 +19,17 @@
  *   larger than the morph produces in one frame; today's renderer swaps tiles whole.
  *
  * Depth is reversed and floating point, as in the app: the clear value 0 is "nothing drawn".
+ *
+ * On the CDLOD terrain (WP-2.13c) the tiles are the shared grid's one draw and its instances,
+ * drawn without skirts, so a crack is a hole in the surface itself. Two more checks run there
+ * (WP-2.13d):
+ * - **T-junctions.** Every drawn leaf's edges and corners against the cut's rules
+ *   (`cutJunctionErrors` in lodCut.ts): levels within one, the morphs of shared edges equal,
+ *   a leaf flat on its parent's surface where it meets a coarser one. Target: zero.
+ * - **Pops of the selection.** The pop check's picture with the morph's own step taken out:
+ *   this frame's leaves drawn with the previous frame's morphs (a leaf split this frame at 0,
+ *   one merged at 1), against the previous frame's leaves as they were drawn. What differs is
+ *   what splits and merges changed, which by the cut's rules is nothing. Target: zero.
  */
 import {
   Color,
@@ -34,7 +45,9 @@ import type { Mesh, Object3D, PerspectiveCamera, Scene, WebGPURenderer } from 't
 import { texture, vec4 } from 'three/tsl';
 import type { Vec3d } from '../../src/core/vec3d';
 import { placeCameraRelative } from '../../src/render/common/cameraRelative';
+import { tileSampleDirection, TILE_TEXELS } from '../../src/core/tiles';
 import type { TerrainRenderer } from '../../src/render/world/terrain/terrainRenderer';
+import { cutJunctionErrors } from '../../src/render/common/terrain/lodCut';
 import type { WorldScene } from '../../src/render/world/worldScene';
 
 /** The layer the checks draw with; nothing else in the scene uses it. */
@@ -58,6 +71,11 @@ export interface CheckFrame {
   popped: number;
   /** The largest change in a channel (of 255). */
   popMax: number;
+  /** The CDLOD terrain's T-junctions (edges and corners breaking the cut's rules); -1 for meshes. */
+  junctions: number;
+  /** Pixels the selection alone changed (the morph's step taken out); -1 for meshes. */
+  selectionPopped: number;
+  selectionPopMax: number;
 }
 
 interface Layered {
@@ -171,9 +189,27 @@ export class ImageChecks {
    */
   async before(s: WorldScene, eye: Readonly<Vec3d>): Promise<void> {
     const t = this.internals(s.terrain);
-    for (const m of t.visible) placeCameraRelative(m, m.userData.origin as Vec3d, eye);
     aimCamera(s);
+    const cut = s.terrain.cutMesh;
+    if (cut) {
+      // The instances still hold last frame's leaves; only the anchors move to this eye.
+      s.terrain.placeFrames(eye);
+      this.previous = (await this.draw(s.scene, s.camera, [cut])).rgb;
+      return;
+    }
+    for (const m of t.visible) placeCameraRelative(m, m.userData.origin as Vec3d, eye);
     this.previous = (await this.draw(s.scene, s.camera, t.visible)).rgb;
+  }
+
+  /** The drawn tiles (the shared grid's draw, or the meshes) and the shells drawn with them. */
+  private tilesOf(s: WorldScene): { tiles: Iterable<Object3D>; shells: Object3D[] } {
+    const cut = s.terrain.cutMesh;
+    const t = this.internals(s.terrain);
+    if (cut) {
+      const shell = s.terrain.cutShellMesh;
+      return { tiles: [cut], shells: shell && shell.visible ? [shell] : [] };
+    }
+    return { tiles: t.visible, shells: [...t.shellsShown] };
   }
 
   /** After the frame: the three checks on what it drew. */
@@ -184,8 +220,9 @@ export class ImageChecks {
     lowest?: number,
   ): Promise<CheckFrame> {
     const t = this.internals(s.terrain);
-    const tiles = await this.draw(s.scene, s.camera, t.visible);
-    const shells = t.shellsShown.size ? await this.draw(s.scene, s.camera, t.shellsShown) : null;
+    const drawn = this.tilesOf(s);
+    const tiles = await this.draw(s.scene, s.camera, drawn.tiles);
+    const shells = drawn.shells.length ? await this.draw(s.scene, s.camera, drawn.shells) : null;
     this.last = { tiles, shells };
     const n = this.width * this.height;
 
@@ -203,7 +240,10 @@ export class ImageChecks {
 
     // The lowest drawn ground: every visible point of the surface lies in a drawn tile.
     let low = lowest ?? Infinity;
-    if (lowest === undefined)
+    if (lowest === undefined && s.terrain.drawsCut)
+      for (const l of s.terrain.drawnLeaves())
+        low = Math.min(low, s.terrain.leafMinHeight(l.tile) ?? Infinity);
+    else if (lowest === undefined)
       for (const m of t.visible) low = Math.min(low, m.userData.minHeight as number);
     const floor = radius + low * t.exaggeration;
     let cracks = 0;
@@ -242,22 +282,32 @@ export class ImageChecks {
       }
     }
 
-    let popped = 0;
-    let popMax = 0;
-    if (this.previous) {
-      const a = this.previous;
-      const b = tiles.rgb;
-      for (let i = 0; i < n; i++) {
-        const d = Math.max(
-          Math.abs(a[i * 3]! - b[i * 3]!),
-          Math.abs(a[i * 3 + 1]! - b[i * 3 + 1]!),
-          Math.abs(a[i * 3 + 2]! - b[i * 3 + 2]!),
-        );
-        if (d > POP_THRESHOLD) popped++;
-        if (d > popMax) popMax = d;
+    const [popped, popMax] = this.previous ? changed(this.previous, tiles.rgb) : [0, 0];
+    // The CDLOD terrain: its T-junctions, and the pops of the selection alone.
+    let junctions = -1;
+    let selectionPopped = -1;
+    let selectionPopMax = -1;
+    if (s.terrain.drawsCut) {
+      const all = s.terrain.lodCut.leaves();
+      junctions = cutJunctionErrors(all, s.terrain.drawnLeaves());
+      if (this.previous) {
+        s.terrain.showLeaves(s.terrain.drawnLeaves(true));
+        const held = await this.draw(s.scene, s.camera, drawn.tiles);
+        s.terrain.showLeaves(s.terrain.drawnLeaves());
+        [selectionPopped, selectionPopMax] = changed(this.previous, held.rgb);
       }
     }
-    return { coplanar, overlap, cracks, mustHit, popped, popMax };
+    return {
+      coplanar,
+      overlap,
+      cracks,
+      mustHit,
+      popped,
+      popMax,
+      junctions,
+      selectionPopped,
+      selectionPopMax,
+    };
   }
 
   /**
@@ -274,8 +324,9 @@ export class ImageChecks {
     const last = this.last;
     const previous = this.previous;
     this.previous = null;
-    const tiles = await this.draw(s.scene, s.camera, t.visible);
-    const again = await this.draw(s.scene, s.camera, t.visible);
+    const tilesNow = this.tilesOf(s).tiles;
+    const tiles = await this.draw(s.scene, s.camera, tilesNow);
+    const again = await this.draw(s.scene, s.camera, tilesNow);
     let drawn = 0;
     let selfCoplanar = 0;
     for (let i = 0; i < tiles.depth.length; i++) {
@@ -284,6 +335,38 @@ export class ImageChecks {
       if (a <= 0) continue;
       drawn++;
       if (b > 0 && Math.abs(a - b) <= COPLANAR_EPSILON * Math.max(a, b)) selfCoplanar++;
+    }
+    if (s.terrain.drawsCut) {
+      // The leaf nearest the eye left out of the instances.
+      const leaves = s.terrain.drawnLeaves();
+      let near = -1;
+      let best = Infinity;
+      leaves.forEach((l, k) => {
+        const d = tileSampleDirection(l.tile, TILE_TEXELS / 2, TILE_TEXELS / 2)
+          .scale(radius)
+          .distanceTo(eye);
+        if (d < best) {
+          best = d;
+          near = k;
+        }
+      });
+      let hiddenCracks = 0;
+      if (near >= 0) {
+        const low = Math.min(...leaves.map((l) => s.terrain.leafMinHeight(l.tile) ?? Infinity));
+        s.terrain.showLeaves(leaves.filter((_, k) => k !== near));
+        const shellMesh = s.terrain.cutShellMesh;
+        const shellShown = shellMesh?.visible ?? false;
+        if (shellMesh) shellMesh.visible = false;
+        try {
+          hiddenCracks = (await this.after(s, eye, radius, low)).cracks;
+        } finally {
+          if (shellMesh) shellMesh.visible = shellShown;
+          s.terrain.showLeaves(leaves);
+        }
+      }
+      this.last = last;
+      this.previous = previous;
+      return { drawn, selfCoplanar, hiddenCracks };
     }
     let nearest: Mesh | null = null;
     let best = Infinity;
@@ -369,6 +452,22 @@ export class ImageChecks {
     this.depthCopy.dispose();
     this.copyMaterial.dispose();
   }
+}
+
+/** Pixels whose color changed by more than POP_THRESHOLD in a channel, and the largest change. */
+function changed(a: Uint8Array, b: Uint8Array): [number, number] {
+  let popped = 0;
+  let popMax = 0;
+  for (let i = 0; i < a.length; i += 3) {
+    const d = Math.max(
+      Math.abs(a[i]! - b[i]!),
+      Math.abs(a[i + 1]! - b[i + 1]!),
+      Math.abs(a[i + 2]! - b[i + 2]!),
+    );
+    if (d > POP_THRESHOLD) popped++;
+    if (d > popMax) popMax = d;
+  }
+  return [popped, popMax];
 }
 
 /** Aims the scene's camera from the observer, as `WorldScene.render` does in observer mode. */

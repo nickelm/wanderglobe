@@ -31,6 +31,7 @@ import {
   VERTEX_FLOATS,
   WATER_BIOME_DRY_COLORS,
 } from './tileMesh';
+import { CUT_VERTEX_FLOATS } from './cutGrid';
 
 /** The zones the palette shift reads, as `makeZoneShift` takes them. */
 export interface ZoneTable {
@@ -45,11 +46,18 @@ export const MESH_DATA_BYTES = TILE_VERTEX_COUNT * VERTEX_FLOATS * 4;
 const f = (x: number) => (Number.isInteger(x) ? `${x}.0` : String(x));
 const v3 = (c: readonly number[]) => `vec3f(${f(c[0]!)}, ${f(c[1]!)}, ${f(c[2]!)})`;
 
-function kernelWgsl(radius: number, reliefScale: number, n: number, zoned: boolean): string {
+function kernelWgsl(
+  radius: number,
+  reliefScale: number,
+  n: number,
+  zoned: boolean,
+  cut: boolean,
+): string {
   const grid = PAGE_EDGE * PAGE_EDGE;
   return /* wgsl */ `${FACE_WGSL}
 ${TILE_SAMPLE_DIR_WGSL}
-struct Job { face: i32, level: i32, x: i32, y: i32, page: u32, parentPage: u32, pad0: u32, pad1: u32 };
+// outBase: the first float of the output (a slot of the shared grid's pool; 0 for a mesh's own buffer).
+struct Job { face: i32, level: i32, x: i32, y: i32, page: u32, parentPage: u32, outBase: u32, pad1: u32 };
 @group(0) @binding(0) var<storage, read> pages: array<vec4u>;
 @group(0) @binding(1) var<storage, read> job: Job;
 // Per biome: the open ground's sRGB color and whether it is farmable.
@@ -77,6 +85,7 @@ const ZONE_N: i32 = ${n};
 const NO_ZONE: u32 = ${NO_ZONE}u;
 const EDGE_CELLS: f32 = ${f(ZONE_TUNING.edgeCells)};
 const OUT_FLOATS: i32 = ${VERTEX_FLOATS};
+const CUT: bool = ${cut};
 
 fn entry(page: u32, i: i32, j: i32) -> vec4u {
   return pages[page * u32(GRID * 2) + u32(j * EDGE + i) * 2u];
@@ -206,6 +215,29 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   let color = toLinear(rgb);
   let farm = select(0.0, palette[biome].w, h > 0.0);
 
+  // The shared grid's slot (cutGrid.ts, CUT_LAYOUT): the grid alone, heights shown, no morph target.
+  if (CUT) {
+    if (v >= GRID) { return; }
+    let c = job.outBase + u32(v) * ${CUT_VERTEX_FLOATS}u;
+    let even = (i & 1) == 0 && (j & 1) == 0;
+    out[c] = h;
+    out[c + 1u] = water;
+    out[c + 2u] = bitcast<f32>(slopeShore.w);
+    out[c + 3u] = forest;
+    out[c + 4u] = bitcast<f32>(here.w);
+    out[c + 5u] = shown(here);
+    out[c + 6u] = select(0.0, parentShown(i, j), even);
+    out[c + 7u] = bitcast<f32>(slopeShore.x);
+    out[c + 8u] = bitcast<f32>(slopeShore.y);
+    out[c + 9u] = bitcast<f32>(slopeShore.z);
+    out[c + 10u] = color.x;
+    out[c + 11u] = color.y;
+    out[c + 12u] = color.z;
+    out[c + 13u] = f32((mat >> 17u) & 15u) / 15.0;
+    out[c + 14u] = f32((mat >> 21u) & 7u) / 7.0;
+    out[c + 15u] = farm;
+    return;
+  }
   let o = v * OUT_FLOATS;
   out[o] = h;
   out[o + 1] = water;
@@ -239,12 +271,20 @@ export class TileMeshKernel {
   constructor(
     private readonly gpu: GpuContext,
     private readonly pool: TilePagePool,
-    opts: { radius: number; reliefScale: number; zones?: ZoneTable | null },
+    opts: {
+      radius: number;
+      reliefScale: number;
+      zones?: ZoneTable | null;
+      /** Write the shared grid's slots (cutGrid.ts) instead of a mesh's own buffer (WP-2.13c). */
+      cut?: boolean;
+    },
   ) {
     const z = opts.zones ?? null;
     if (z && TILE_TEXELS * 2 ** MAX_TILE_LEVEL * z.n >= 2 ** 32)
       throw new RangeError(`Zone cells of ${z.n} per face edge overflow the kernel's integers`);
-    this.pipeline = gpu.kernel(kernelWgsl(opts.radius, opts.reliefScale, z?.n ?? 1, z !== null));
+    this.pipeline = gpu.kernel(
+      kernelWgsl(opts.radius, opts.reliefScale, z?.n ?? 1, z !== null, opts.cut === true),
+    );
     this.job = gpu.storage(32, 'tiles.meshJob');
     this.palette = gpu.storageFrom(landColorTable(), 'tiles.palette');
     if (z) {

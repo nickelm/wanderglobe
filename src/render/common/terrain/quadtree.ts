@@ -86,8 +86,8 @@ export const DEFAULT_LOD: LodOptions = {
   maxLevel: 9,
   reliefPerSpacing: 0.05,
   // The data's error is the worst gap in the node against samples four times finer: about ten
-  // times the fixed share at the median node on seed 1983 (WP-2.13a), so a tenth of it puts the
-  // median node at the fixed error and refines the rougher half (D-144).
+  // times the fixed share at the median node on seed 1983 (WP-2.13a), so a twentieth of it
+  // refines the roughest quarter of nodes and leaves the rest at the fixed error (D-144).
   dataErrorScale: 0.05,
   morphRange: 2,
   cull: true,
@@ -504,11 +504,13 @@ export function selectTiles(
   heightRange: HeightRange = () => null,
   nodeError: NodeError = () => null,
 ): LodSelection {
-  const { bounds: tileBounds, sse, visible, beyondHorizon, marginAngle } = lodViewTests(
-    view,
-    opts,
-    heightRange,
-  );
+  const {
+    bounds: tileBounds,
+    sse,
+    visible,
+    beyondHorizon,
+    marginAngle,
+  } = lodViewTests(view, opts, heightRange);
   const out: LodSelection = { draw: [], wanted: [], keep: [], visited: 0 };
 
   const visit = (t: TileKey, b: Bounds, parentSse: number, parentRelief: number) => {
