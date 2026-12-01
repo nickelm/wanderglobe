@@ -295,3 +295,28 @@ Accepted on 2026-11-27 and moved into `docs/build-order.md`, where the scope and
 ## Decision
 
 2026-11-27, Niklas: yes to all eight recommendations, to the removal of railways, to the route classes, to settlements at fantasy scale, to the zone tier and to the diorama grammar. Two additions from the feedback. Roads of every class wind organically, not only the paths. The gridded settlement plans go, and the Voronoi-influenced radial centers of the old cores come back for every settlement (WP-2.4); buildings do not show in the browser today, which that package diagnoses first. The work joins the build order without urgency: it starts when phase 1 closes. Decision log D-065 to D-075.
+
+## Appendix: settlements at fantasy scale (WP-2.3, 2026-12-01)
+
+The measurement of section 2 is now `tools/density.preview.ts` (`SEEDS`, `RUNS`, `GLOBAL=1` for the zones). Seeds 1983, 4, 7, 3 and 42 at 500 km radius, coarse pass at 128² per face, on the cloud container (4 threads); before is `main` at the reservation of WP-2.3's ids, after is WP-2.3. Kinds by D-067's populations; before, every settlement had more than 1,000 people.
+
+| Seed  | Land (km²) | Weighted habitable (km²) | Cities | Towns | Villages    | Hamlets      | Before (cities, towns) |
+| ----- | ---------- | ------------------------ | ------ | ----- | ----------- | ------------ | ---------------------- |
+| 1983  | 942,470    | 147,032                  | 6      | 64    | 2,876       | 11,762       | 195, 253               |
+| 4     | 942,448    | 139,712                  | 6      | 61    | 2,751       | 11,180       | 184, 260               |
+| 7     | 942,446    | 131,638                  | 6      | 57    | 2,562       | 10,530       | 176, 230               |
+| 3     | 942,467    | 126,828                  | 6      | 54    | 2,535       | 10,146       | 171, 210               |
+| 42    | 942,460    | 144,013                  | 6      | 63    | 2,797       | 11,529       | 192, 238               |
+| D-067 |            |                          | 4–8    | 40–80 | 1,500–3,000 | 8,000–15,000 |                        |
+
+| Seed | Nearest village (km) | Nearest hamlet (km) | Main roads (km) | Local roads (km) | Tracks (count, km) | On roads (before) | No road or track | Road and track per km² land (before) | Coarse pass (s, before) |
+| ---- | -------------------- | ------------------- | --------------- | ---------------- | ------------------ | ----------------- | ---------------- | ------------------------------------ | ----------------------- |
+| 1983 | 12.7                 | 4.1                 | 5,411 (4,650)   | 14,612 (12,559)  | 13,704, 54,795     | 587 (448)         | 261              | 0.079 (0.018)                        | 3.5 (3.3)               |
+| 4    | 13.0                 | 4.1                 | 5,177 (4,569)   | 13,978 (12,347)  | 13,003, 51,606     | 561 (444)         | 252              | 0.075 (0.018)                        | 3.0 (2.7)               |
+| 7    | 12.7                 | 4.0                 | 4,319 (4,151)   | 11,676 (11,218)  | 12,205, 48,711     | 523 (406)         | 247              | 0.069 (0.016)                        | 3.3 (2.8)               |
+| 3    | 12.9                 | 4.2                 | 4,732 (4,000)   | 12,783 (10,804)  | 11,804, 47,518     | 516 (381)         | 254              | 0.069 (0.016)                        | 3.1 (2.8)               |
+| 42   | 12.6                 | 4.0                 | 4,793 (4,247)   | 12,942 (11,473)  | 13,331, 52,410     | 572 (430)         | 294              | 0.074 (0.017)                        | 3.1 (2.7)               |
+
+A village's nearest other village lies about 13 km away (40 minutes at the walker's 5.5 m/s) and a hamlet's nearest hamlet about 4 km (12 minutes), against section 2's estimates of 7 km and 3 km: about half the villages are parish villages grown from hamlets in thinly settled land, 12 km or more from the next. Roads and tracks together run to 0.07–0.08 km per km² of land, against 0.016–0.018 before; P-016's local road targets (0.05–0.20) belong to the zone tier, which aligns local roads per zone and adds footpaths and trails.
+
+Zones on the eroded global grid (512²): 890–957 a world, of which 774–865 hold a settlement; every one of those holds a village. Without the zones' merge of hamlet-only zones (D-141), 20–31 a world (2–4%) would hold hamlets alone, mostly in deserts, badlands and fells.
