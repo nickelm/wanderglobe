@@ -623,10 +623,14 @@ Niklas left the timing to the recommendation. Since every work ties to the histo
 
 **Decision** (Niklas, 2026-12-01). As recommended: the grass verge stays.
 
-### D-137 · 2026-12-01 · open · The 10 m log is a fallen tree with its root plate
+### D-137 · 2026-12-01 · holds · The 10 m log is a fallen tree with its root plate
 
 **Question.** P-022 asks for fallen logs of 3, 6 and 10 m (WP-2.31) without saying what lies at their ends, and for far models of about 10 triangles. **Today** (`src/data/models/cover-log-*.json`, from `tools/models/nearCover.py`) the 3 m and 6 m logs are sawn or broken trunks with pale wood at both ends; the 10 m one is a whole fallen tree whose butt carries a standing root plate of earth about 2 m across (40 triangles), the mound of P-022's pit-and-mound forest floor in a form the player can read. Its far model keeps the plate and takes 20 triangles, where the other far logs take 12. **Recommendation.** Keep the root plate: it makes the longest log a landmark of the forest floor and tells how it fell, and the far model's extra triangles cost little at a density of 0.003 per m² and only to 200 m. The alternative is a plain 10 m trunk at 30 triangles and a far model of 12.
 
-### D-138 · 2026-12-01 · open · Which near cover takes the ground's color
+**Decision** (Niklas, 2026-12-01). As recommended: the 10 m log stays a fallen tree with its root plate. Niklas found the logs fine as built.
+
+### D-138 · 2026-12-01 · holds · Which near cover takes the ground's color
 
 **Question.** P-022 asks that the new kinds be "colored from the ground under it". The cover layer tints only plant parts (groups `dark`, `mid` and `light`) toward the ground's color; rocks keep theirs, never sway and take snow on their tops (`ROCK_KINDS` in `src/world/groundCover.ts`). **Today** (WP-2.31) the ferns are plant throughout and take the ground's color; stumps and logs (bark in a patch scheme, cut and weathered wood, earth), mushrooms (muted caps on pale stems) and stones (the rock scheme) keep their own colors. The near cover layer (WP-2.33) will need to know which kinds sway and hold snow. **Recommendation.** As built: wood, mushrooms and stones keep their own colors; in WP-2.33 stumps, logs and stones count with the rocks (no sway, snow on their tops), mushrooms neither sway nor hold snow (they are gone at 30 m and hidden under it), and ferns sway and hide under snow as the tufts do.
+
+**Decision** (Niklas, 2026-12-01). As recommended: only the ferns take the ground's color; stumps, logs and stones count with the rocks in WP-2.33 (no sway, snow on their tops).
