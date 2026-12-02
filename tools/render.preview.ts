@@ -1194,7 +1194,7 @@ function townTarget(sp: WorldGraph['settlements']): Vec3d | null {
   return best >= 0 ? new Vec3d(...settlementPoint(sp, best)) : null;
 }
 
-/** Towns from this many people are walled (WP-2.39, D-180); the walled-town view's target. */
+/** Towns from this many people are walled (WP-2.39, D-186); the walled-town view's target. */
 const WALL_TOWN_VIEW_POPULATION = 2_500;
 
 /**

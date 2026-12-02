@@ -345,7 +345,7 @@ export interface WallGate {
 /**
  * A town's wall (WP-2.39, D-173): curtain sections along the ring, just outside the ring
  * street, with towers at its corners and at intervals, a gatehouse where each radial street
- * or road crosses it, and an end tower where it stops at water or steep ground (D-181).
+ * or road crosses it, and an end tower where it stops at water or steep ground (D-187).
  * Sections, towers and gates keep their order, so a later ruin state can name each.
  */
 export interface TownWall {
@@ -359,7 +359,7 @@ export interface TownWall {
   /** Curtain length (m), and the ring's length the wall leaves open at water or steep ground. */
   length: number;
   open: number;
-  /** Lanes and minor streets the wall cuts (they end at it; D-182). */
+  /** Lanes and minor streets the wall cuts (they end at it; D-188). */
   cutLanes: number;
 }
 

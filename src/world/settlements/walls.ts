@@ -1,13 +1,13 @@
 /**
  * Walls and gates on a town's ring (WP-2.39, D-173).
  *
- * Every city and every town of at least WALL_TOWN_POPULATION people (D-180) is walled along
+ * Every city and every town of at least WALL_TOWN_POPULATION people (D-186) is walled along
  * the ring of its organic core (`oldCore.ts`):
  *
  * - **The line.** The ring's ward edges are chained into runs, each directed with the town
  *   outside on its right, simplified, and offset outward so the wall's inner face stands a
  *   meter beyond the ring street's edge: the ring street runs inside the wall.
- * - **Water and steep ground** (D-181). The wall stops where its line meets water (a river,
+ * - **Water and steep ground** (D-187). The wall stops where its line meets water (a river,
  *   a lake, the sea) or ground steeper than CLIFF_SLOPE, with a tower at each end; runs
  *   shorter than MIN_RUN are left out. No water gates yet.
  * - **Gates.** Where a radial street or a road crosses the line, a gatehouse stands across
@@ -19,7 +19,7 @@
  *   state (phase 3) can name.
  *
  * Buildings and standalone landmarks keep clear of the wall (`WallIndex.clear`); lanes that
- * cross it end at it (D-182). Pure in its inputs; the only randomness, the towers' shape,
+ * cross it end at it (D-188). Pure in its inputs; the only randomness, the towers' shape,
  * comes from the stream it is given.
  */
 import type { Rng } from '../../core/rng';
@@ -29,10 +29,10 @@ import { WardState } from './oldCore';
 import { STREET_HALF_WIDTH, StreetKind, Style, Tier, TowerShape } from './types';
 import type { TownWall, WallGate, WallSection, WallTower } from './types';
 
-/** Towns from this many people are walled, as is every city (D-180). */
+/** Towns from this many people are walled, as is every city (D-186). */
 export const WALL_TOWN_POPULATION = 2_500;
 
-/** Whether a settlement of this tier and population gets a wall (D-173, D-180). */
+/** Whether a settlement of this tier and population gets a wall (D-173, D-186). */
 export function isWalled(tier: Tier, population: number): boolean {
   return tier === Tier.City || (tier === Tier.Town && population >= WALL_TOWN_POPULATION);
 }
@@ -48,7 +48,7 @@ export const WALL_TIER: Record<
 
 /** The wall's inner face stands this far (m) beyond the ring street's paved edge. */
 export const WALL_VERGE = 1;
-/** Ground steeper than this (rise over run) stops a wall: the slope is its own defense (D-181). */
+/** Ground steeper than this (rise over run) stops a wall: the slope is its own defense (D-187). */
 export const CLIFF_SLOPE = 0.7;
 /** Runs of wall shorter than this (m) are left out. */
 export const MIN_RUN = 30;
