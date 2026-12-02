@@ -22,7 +22,7 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 | WP-2.31 | The near cover kit                         | done        | P-022 package 3; D-137, D-138; signed off 2026-12-01.                                   |
 | WP-2.13 | CDLOD terrain                              | done        | P-017 package 4; D-144 to D-147, D-099; signed off 2026-12-02.                          |
 | WP-2.4  | Settlement plans from organic cores        | done        | D-068, D-142, D-171 to D-174; `GENERATOR_VERSION` 8; signed off 2026-12-02.             |
-| WP-2.14 | Levels 11 and 12, GPU detail               | in progress | P-017 package 5; the tunnel mouths' own draw (D-099).                                   |
+| WP-2.14 | Levels 11 and 12, GPU detail               | in progress | P-017 package 5, D-099; split into 2.14a–d (2026-12-02), 2.14a first.                   |
 | WP-2.39 | Walls and gates on a town's ring           | open        | D-173; after WP-2.14.                                                                   |
 | WP-2.35 | Openings, the layered ground               | open        | P-025 package 1; D-110, D-111.                                                          |
 | WP-2.36 | Indoor light and the transition            | open        | P-025 package 2; D-114.                                                                 |
