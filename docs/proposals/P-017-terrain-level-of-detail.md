@@ -599,3 +599,14 @@ Niklas's runs of WP-2.14 in Chromium on the G14's NVIDIA adapter (`nvidia blackw
 | summit |         6.9 / 18.6 |       58.8 |                28 |        13 |        1.76 M |                  4.49 |                      2.84 |       512 |      12 |
 
 Reading. The frame holds 60 fps at a larger frame than any earlier run. The adapter differs from WP-2.13's runs (the integrated AMD), so the GPU times are not a before and after; the summit's 46 ms of WP-2.13 cannot be split here into the mouth draw's share and the adapter's. No leaf held a tunnel mouth on either path. The summit filled the slot pool (512 of 512, of which 496 usable before the least recently used are freed), which meets D-177's condition: the 11-float vertex goes into WP-2.40. All slots were written by the detail kernel (`cpuBuilt` 0).
+
+### Walls and gates (WP-2.39, lavapipe, 2026-12-02)
+
+The walk at the package's base (`7fcdeef`, in a separate worktree) and with WP-2.39a and b, at WP-2.14's settings without the image checks: `STEP=1`, 640 × 352, `GROUND=0`, fair weather at 11:00, seed 1983, generator 8, on lavapipe in a cloud container while other headless renders ran beside it, so the times say nothing but which way a change goes. The walk starts 196 km from the nearest walled settlement, so no wall is planned or drawn on it.
+
+| Run     | Frames | Draws p50 / max | Triangles p50 / max | Leaves drawn max | Cities section mean / p95 (ms) | Main-thread CPU p50 (ms) | GPU wait p50 (ms) | Frames waiting for data |
+| ------- | -----: | --------------: | ------------------: | ---------------: | -----------------------------: | -----------------------: | ----------------: | ----------------------: |
+| base    |     93 |         32 / 33 |       0.61 / 0.67 M |               51 |                    0.51 / 0.57 |                     35.1 |             2,193 |                       0 |
+| WP-2.39 |     93 |         32 / 33 |       0.61 / 0.71 M |               53 |                    0.42 / 0.57 |                     30.6 |             2,149 |                       0 |
+
+The medians are the same; the maxima differ by the terrain's streaming under a loaded machine (two leaves, 0.04 M triangles at the worst frame), not by the walls. Where walls are drawn, the headless renders' counts (`PERF=2`, seed 1983, the city layer alone) give their cost: no draw call is added (walls go into their chunk's mesh and the settlement's prisms), and the city layer's triangles rise from 0.052 to 0.059 M in the 1 km city view, 0.012 to 0.019 M in the 300 m town view, 0.058 to 0.075 M from the city's road and 0.015 to 0.024 M from the walled town's road, well inside the style guide's 0.3 M for buildings. What only the G14 can show: the frame time of a walk past a walled town at full screen (the walk path does not pass one; a path through a gate would), and whether the walls' few large faces cost anything on a GPU at all.

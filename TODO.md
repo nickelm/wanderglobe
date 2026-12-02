@@ -23,7 +23,7 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 | WP-2.13 | CDLOD terrain                              | done        | P-017 package 4; D-144 to D-147, D-099; signed off 2026-12-02.                          |
 | WP-2.4  | Settlement plans from organic cores        | done        | D-068, D-142, D-171 to D-174; `GENERATOR_VERSION` 8; signed off 2026-12-02.             |
 | WP-2.14 | Levels 11 and 12, GPU detail               | done        | P-017 package 5, D-099, D-175 to D-179; signed off 2026-12-02.                          |
-| WP-2.39 | Walls and gates on a town's ring           | in progress | D-173.                                                                                  |
+| WP-2.39 | Walls and gates on a town's ring           | handed over | D-173; 2.39a–c handed over 2026-12-02; D-180 to D-182 open.                             |
 | WP-2.40 | Mountain ridges: sawtooth and spikes       | open        | Niklas, 2026-12-02; the 11-float vertex (D-177).                                        |
 | WP-2.35 | Openings, the layered ground               | open        | P-025 package 1; D-110, D-111.                                                          |
 | WP-2.36 | Indoor light and the transition            | open        | P-025 package 2; D-114.                                                                 |
@@ -58,6 +58,9 @@ Open entries in `docs/decision-log.md`, each with what the code does today and a
 - [ ] **D-158** faction switching: recommended, a new game only for now.
 - [ ] **D-159** what normal speed is (1:1 or a compressed day), and with it the historian's tick over the population field: recommended, prototype both in phase 5.
 - [ ] **P-029** facets only where the ground is craggy: recommended, smooth shading on soft ground and facets kept on rock, keyed to the landform and lithology, in a small package after WP-2.40.
+- [ ] **D-180** which towns are walled: recommended, every city and the towns of 2,500 people or more as built (about a third of the towns), the history simulation walling or opening others by role from phase 3.
+- [ ] **D-181** walls at water and steep ground: recommended, the wall stops with a tower at each end as built; a water gate over narrow rivers as a small follow-up.
+- [ ] **D-182** what gives way to the wall: recommended, houses against it not built and lanes ending at it as built; colliders with phase 4's collision, posterns with the history simulation.
 - [ ] **P-028** cozy houses: recommended, proportions and a warm palette at every level in a small package after WP-2.39, then a house grammar under 1 km with WP-2.7.
 - [ ] **D-169** what the fallen leave: toy-like remains without blood that give way to the pack after a world day, which would change the tone rule on bodies.
 - [ ] **P-027**'s other open questions (observer mode's clock, rally flags taken down or merged, several starts, the race's end, knowledge after a jump, Follow ticked on leaving and a cap on followed heroes, seeded combat, hostile factions in the roll, portal reach, gating high-level takeovers, multiplayer transport, simulated companions, crowding, the default population, the battle bubble).

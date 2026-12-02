@@ -147,10 +147,12 @@ import { recordsOf } from '../src/render/world/city/cityLayer';
 import type { WorldSeed } from '../src/core/rng';
 import { localFrame } from '../src/world/edits/frame';
 import { settlementInput, settlementWorld } from '../src/world/settlements/fromGraph';
+import type { SettlementWorld } from '../src/world/settlements/fromGraph';
 import { SettlementFrame } from '../src/world/settlements/frame';
 import { planSettlement } from '../src/world/settlements/plan';
+import { segDist } from '../src/world/settlements/geom';
 import { CITY_POPULATION, TOWN_POPULATION } from '../src/world/settlements/tiers';
-import { LandmarkKind, Style } from '../src/world/settlements/types';
+import { LandmarkKind, StreetKind, Style } from '../src/world/settlements/types';
 import type { WorldGraph } from '../src/world/graph/graph';
 import { COBBLE_RANGE, InfraScene, offsetPoint } from '../src/render/world/infra/infraScene';
 import { wonderStations } from '../src/render/world/camera/observerStations';
@@ -212,7 +214,8 @@ export interface PreviewView {
     | 'meadow'
     | 'road'
     | 'gravel'
-    | 'setts';
+    | 'setts'
+    | 'walltown';
   /**
    * With a target: face this far clockwise of the sun's azimuth (rad; 0 looks into
    * the sun, π puts it behind), standing back from the target along that heading.
@@ -268,6 +271,13 @@ export interface PreviewView {
    * `sunHeading` off the sun.
    */
   stand?: 'eye' | 'chase';
+  /**
+   * With the `city` or `walltown` target (WP-2.39): through the observer camera on the
+   * settlement's main road (else its first road), `back` m outside the point where the road
+   * leaves the ring's radius, at `eyeHeight` over the ground, facing that point (`gate`) or the
+   * settlement's center (`center`), tilted by `pitch` over the line to it.
+   */
+  gate?: { back: number; aim: 'gate' | 'center' };
 }
 
 /**
@@ -811,6 +821,99 @@ export const PREVIEW_VIEWS: PreviewView[] = [
     pitch: -3 * DEG,
   },
   {
+    // Walls and gates (WP-2.39): the largest city and a walled town from their road, standing
+    // 150–200 m outside the ring on the main road (else a radial street), from 2.5–3.5 km
+    // along it on a rise, and from 1.5–2 km at dusk.
+    name: 'wallcity-road',
+    weather: 'clear',
+    dLat: 0,
+    dLon: 0,
+    altitude: 0,
+    tilt: 0,
+    heading: 0,
+    localTime: 15,
+    target: 'city',
+    detail: true,
+    gate: { back: 200, aim: 'gate' },
+    eyeHeight: 3,
+    pitch: 4 * DEG,
+  },
+  {
+    name: 'wallcity-far',
+    weather: 'clear',
+    dLat: 0,
+    dLon: 0,
+    altitude: 0,
+    tilt: 0,
+    heading: 0,
+    localTime: 15,
+    target: 'city',
+    detail: true,
+    gate: { back: 3500, aim: 'center' },
+    eyeHeight: 220,
+    pitch: -3 * DEG,
+  },
+  {
+    name: 'wallcity-dusk',
+    weather: 'clear',
+    dLat: 0,
+    dLon: 0,
+    altitude: 0,
+    tilt: 0,
+    heading: 0,
+    sunElevation: 2 * DEG,
+    target: 'city',
+    detail: true,
+    gate: { back: 2000, aim: 'center' },
+    eyeHeight: 90,
+    pitch: -2 * DEG,
+  },
+  {
+    name: 'walltown-road',
+    weather: 'clear',
+    dLat: 0,
+    dLon: 0,
+    altitude: 0,
+    tilt: 0,
+    heading: 0,
+    localTime: 15,
+    target: 'walltown',
+    detail: true,
+    gate: { back: 150, aim: 'gate' },
+    eyeHeight: 3,
+    pitch: 4 * DEG,
+  },
+  {
+    name: 'walltown-far',
+    weather: 'clear',
+    dLat: 0,
+    dLon: 0,
+    altitude: 0,
+    tilt: 0,
+    heading: 0,
+    localTime: 15,
+    target: 'walltown',
+    detail: true,
+    gate: { back: 2500, aim: 'center' },
+    eyeHeight: 150,
+    pitch: -3 * DEG,
+  },
+  {
+    name: 'walltown-dusk',
+    weather: 'clear',
+    dLat: 0,
+    dLon: 0,
+    altitude: 0,
+    tilt: 0,
+    heading: 0,
+    sunElevation: 2 * DEG,
+    target: 'walltown',
+    detail: true,
+    gate: { back: 1500, aim: 'center' },
+    eyeHeight: 70,
+    pitch: -2 * DEG,
+  },
+  {
     name: 'eye-dusk',
     dLat: 0,
     dLon: 0,
@@ -1089,6 +1192,162 @@ function townTarget(sp: WorldGraph['settlements']): Vec3d | null {
     }
   }
   return best >= 0 ? new Vec3d(...settlementPoint(sp, best)) : null;
+}
+
+/** Towns from this many people are walled (WP-2.39, D-180); the walled-town view's target. */
+const WALL_TOWN_VIEW_POPULATION = 2_500;
+
+/**
+ * The town nearest 3,000 people (log scale) among the walled towns on gentle dry ground
+ * (WP-2.39): a town in a steep valley has no core to wall.
+ */
+function wallTownTarget(
+  sp: WorldGraph['settlements'],
+  height: (d: Readonly<Vec3d>) => number,
+  radius: number,
+): Vec3d | null {
+  let best = -1;
+  let score = Infinity;
+  for (let i = 0; i < sp.cells.length; i++) {
+    const p = sp.population[i]!;
+    if (p < WALL_TOWN_VIEW_POPULATION || p >= CITY_POPULATION) continue;
+    const c = new Vec3d(...settlementPoint(sp, i));
+    const { east, north } = localFrame(c);
+    const h = (de: number, dn: number) =>
+      height(
+        c
+          .clone()
+          .addScaled(east, de / radius)
+          .addScaled(north, dn / radius)
+          .normalize(),
+      );
+    const hs = [h(600, 0), h(-600, 0), h(0, 600), h(0, -600), h(0, 0)];
+    if (Math.min(...hs) < 5 || Math.hypot(hs[0]! - hs[1]!, hs[2]! - hs[3]!) / 1200 > 0.1) continue;
+    const d = Math.abs(Math.log(p / 3_000));
+    if (d < score) {
+      score = d;
+      best = i;
+    }
+  }
+  return best >= 0 ? new Vec3d(...settlementPoint(sp, best)) : null;
+}
+
+/**
+ * The gate views' station (WP-2.39): settlement `i` planned as the city layer plans it, its
+ * main road (else its first) followed out from its center to where it leaves the ring's
+ * radius (the gate), then `back` m farther (straight on past the road's end); the eye there,
+ * facing the gate or the center. Planned from the input alone, so it is the same before and
+ * after walls.
+ */
+function gateStation(
+  sw: SettlementWorld,
+  i: number,
+  seed: WorldSeed,
+  radius: number,
+  gate: { back: number; aim: 'gate' | 'center' },
+): { point: Vec3d; facing: number; gate: [number, number] } | null {
+  const input = settlementInput(sw, i);
+  const plan = planSettlement(input, seed, { radius });
+  const ring = Math.max(plan.coreRadius, 1);
+  const roads = [...input.arterials].sort((a, b) => a.roadClass - b.roadClass);
+  // Each road both ways (a road through the town leaves its ring twice); the first whose
+  // stretch from the gate to the eye stays off water and bridges, its eye in the open.
+  const reversed = (p: number[]) => {
+    const q: number[] = [];
+    for (let k = p.length - 2; k >= 0; k -= 2) q.push(p[k]!, p[k + 1]!);
+    return q;
+  };
+  const dry = (ax: number, ay: number, bx: number, by: number) => {
+    const n = Math.ceil(Math.hypot(bx - ax, by - ay) / 20);
+    for (let k = 0; k <= n; k++) {
+      const x = ax + ((bx - ax) * k) / Math.max(1, n);
+      const y = ay + ((by - ay) * k) / Math.max(1, n);
+      if (input.ground.water(x, y)) return false;
+      for (const rv of input.rivers)
+        for (let j = 0; j + 3 < rv.points.length; j += 2)
+          if (
+            segDist(x, y, rv.points[j]!, rv.points[j + 1]!, rv.points[j + 2]!, rv.points[j + 3]!)
+              .d <
+            rv.halfWidth + 60
+          )
+            return false;
+    }
+    return true;
+  };
+  for (const road of roads)
+    for (const p of [road.points, reversed(road.points)]) {
+      if (p.length < 4) continue;
+      // The last crossing of the ring's radius going out.
+      let at = -1;
+      for (let k = 0; k + 3 < p.length; k += 2)
+        if (Math.hypot(p[k]!, p[k + 1]!) < ring && Math.hypot(p[k + 2]!, p[k + 3]!) >= ring) at = k;
+      if (at < 0) continue;
+      const r0 = Math.hypot(p[at]!, p[at + 1]!);
+      const r1 = Math.hypot(p[at + 2]!, p[at + 3]!);
+      const t = (ring - r0) / Math.max(1e-6, r1 - r0);
+      const gx = p[at]! + (p[at + 2]! - p[at]!) * t;
+      const gy = p[at + 1]! + (p[at + 3]! - p[at + 1]!) * t;
+      // `back` m on along the road, straight on past its end.
+      let left = gate.back;
+      let x = gx;
+      let y = gy;
+      for (let k = at; ; k += 2) {
+        const nx = p[k + 2]!;
+        const ny = p[k + 3]!;
+        const L = Math.hypot(nx - x, ny - y);
+        const last = k + 5 >= p.length;
+        if (L >= left || last) {
+          const ux = (nx - p[k]!) / (Math.hypot(nx - p[k]!, ny - p[k + 1]!) || 1);
+          const uy = (ny - p[k + 1]!) / (Math.hypot(nx - p[k]!, ny - p[k + 1]!) || 1);
+          x += ux * left;
+          y += uy * left;
+          break;
+        }
+        left -= L;
+        x = nx;
+        y = ny;
+      }
+      // Nor standing against a landmark (an arena by the road).
+      const open = plan.landmarks.every((l) => Math.hypot(l.x - x, l.y - y) > l.size + 40);
+      if (dry(gx, gy, x, y) && open) return pose(gx, gy, x, y);
+    }
+  // No road enters the ring: its radial street does, from where the main road comes nearest;
+  // the gate on the ring's radius toward that point, the eye `back` m farther out.
+  let best: [number, number] | null = null;
+  for (const road of roads)
+    for (let k = 0; k + 3 < road.points.length; k += 2) {
+      const p = road.points;
+      const s = segDist(0, 0, p[k]!, p[k + 1]!, p[k + 2]!, p[k + 3]!);
+      const q: [number, number] = [
+        p[k]! + (p[k + 2]! - p[k]!) * s.t,
+        p[k + 1]! + (p[k + 3]! - p[k + 1]!) * s.t,
+      ];
+      if (!best || Math.hypot(...q) < Math.hypot(...best)) best = q;
+    }
+  // No road at all: toward the farthest point of the plan's major streets, where a radial
+  // street runs out to a gate without a road (D-140).
+  if (!best)
+    for (const st of plan.streets) {
+      if (st.kind !== StreetKind.Major) continue;
+      for (let k = 0; k + 1 < st.points.length; k += 2) {
+        const q: [number, number] = [st.points[k]!, st.points[k + 1]!];
+        if (!best || Math.hypot(...q) > Math.hypot(...best)) best = q;
+      }
+    }
+  if (!best) return null;
+  const d = Math.hypot(...best) || 1;
+  const [ux, uy] = [best[0] / d, best[1] / d];
+  return pose(ux * ring, uy * ring, ux * (ring + gate.back), uy * (ring + gate.back));
+
+  function pose(gx: number, gy: number, x: number, y: number) {
+    const [ax, ay] = gate.aim === 'gate' ? [gx, gy] : [0, 0];
+    const frame = new SettlementFrame(input.center, radius);
+    return {
+      point: new Vec3d(...frame.toSphere(x, y)),
+      facing: Math.atan2(ax - x, ay - y),
+      gate: [gx, gy] as [number, number],
+    };
+  }
 }
 
 /** Draw statistics for PERF lines: visible meshes and triangles per scene group, and layer counts. */
@@ -1562,6 +1821,8 @@ it('renders preview views', async () => {
     // A town of 8,000 to 40,000 people (town tier): the largest such on the main
     // continent's node, else the one nearest 20,000.
     town: townTarget(sp),
+    // A walled town (WP-2.39): the town nearest 3,000 people among those the plan walls.
+    walltown: wallTownTarget(sp, globalMapSampler(global.height, global.n), params.radius),
     // The settlement report views.
     ...cityTargets(built, global, params.radius, views),
     ocean: null,
@@ -2031,6 +2292,7 @@ it('renders preview views', async () => {
           `target ${k}: ${((Math.asin(t.y / t.length()) * 180) / Math.PI).toFixed(3)}, ` +
             `${((Math.atan2(t.x, t.z) * 180) / Math.PI).toFixed(3)}`,
         );
+  let gateWorld: SettlementWorld | null = null;
   for (const listed of views) {
     // ALT (m) and TILT (deg) override a view's altitude and tilt.
     const view: PreviewView = {
@@ -2099,43 +2361,89 @@ it('renders preview views', async () => {
         pitch: pose.pitch,
       };
     }
+    // A gate from its road (WP-2.39): the settlement at the target, planned as the city layer plans it.
+    let gateView: { point: Vec3d; facing: number; gate: [number, number] } | null = null;
+    if (v.gate && target) {
+      gateWorld ??= settlementWorld(
+        built.graph,
+        params.radius,
+        {
+          height: globalMapSampler(global.height, global.n),
+          water: (() => {
+            const h = globalMapSampler(global.height, global.n);
+            const l = globalMapSampler(global.finish.drainage.lakeDepth, global.n);
+            return (d: Readonly<Vec3d>) => h(d) <= 0 || l(d) > 0.5;
+          })(),
+        },
+        (i) => built.world.maps.biome[sp.cells[i]!] ?? 0,
+        riverIndex.segments,
+        infra.roadLines,
+      );
+      let si = 0;
+      let sd = -Infinity;
+      for (let i = 0; i < sp.cells.length; i++) {
+        const d = new Vec3d(...settlementPoint(sp, i)).dot(target);
+        if (d > sd) {
+          sd = d;
+          si = i;
+        }
+      }
+      gateView = gateStation(gateWorld, si, built.seed, params.radius, v.gate);
+      if (!gateView) {
+        console.log(`${v.name}: no road leaves the ring of settlement ${si}; skipped`);
+        continue;
+      }
+      console.log(
+        `${v.name}: settlement ${si} (${sp.population[si]} people), gate at ${gateView.gate.map((c) => c.toFixed(0)).join(', ')} m`,
+      );
+    }
     const back =
       target && v.observerBack !== undefined
         ? offsetPoint(target, v.heading, -v.observerBack, 0, params.radius).normalize()
         : null;
     const station = portalStation
       ? portalStation
-      : back
+      : gateView
         ? {
-            key: `view-${v.name}`,
+            key: `gate-${v.name}`,
             label: v.name,
             kind: 'wonder' as const,
-            point: back,
-            facing: v.heading,
-            height: v.eyeHeight ?? 30,
-            pitch: v.pitch ?? -6 * DEG,
+            point: gateView.point,
+            facing: gateView.facing,
+            height: v.eyeHeight ?? 3,
+            pitch: v.pitch ?? 0,
           }
-        : v.spot
+        : back
           ? {
-              key: `spot-${v.spot.kind}`,
-              label: v.spot.kind,
+              key: `view-${v.name}`,
+              label: v.name,
               kind: 'wonder' as const,
-              point: v.spot.point,
-              facing: v.spot.facing,
-              height: v.spot.height,
-              pitch: v.spot.pitch,
+              point: back,
+              facing: v.heading,
+              height: v.eyeHeight ?? 30,
+              pitch: v.pitch ?? -6 * DEG,
             }
-          : v.observer
+          : v.spot
             ? {
-                key: `tower-${v.name}`,
-                label: v.name,
+                key: `spot-${v.spot.kind}`,
+                label: v.spot.kind,
                 kind: 'wonder' as const,
-                point: v.study ? studyPoint : towerPoint,
-                facing: v.heading,
-                height: v.eyeHeight ?? TOWER_HEIGHT,
-                pitch: v.pitch ?? 0,
+                point: v.spot.point,
+                facing: v.spot.facing,
+                height: v.spot.height,
+                pitch: v.spot.pitch,
               }
-            : null;
+            : v.observer
+              ? {
+                  key: `tower-${v.name}`,
+                  label: v.name,
+                  kind: 'wonder' as const,
+                  point: v.study ? studyPoint : towerPoint,
+                  facing: v.heading,
+                  height: v.eyeHeight ?? TOWER_HEIGHT,
+                  pitch: v.pitch ?? 0,
+                }
+              : null;
     if (station) {
       // OBS_HEIGHT (m above the ground) and OBS_PITCH (deg) override the station's;
       // OBS_HEADING (deg, or 'sun' to face the sun's azimuth) is applied once the sun is set.
