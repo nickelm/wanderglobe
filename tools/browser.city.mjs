@@ -8,7 +8,8 @@
  *   WORLD=tools/out/browser/world-1983 MODE=lavapipe node tools/browser.city.mjs
  *
  * Env: APP (http://localhost:4173/wanderglobe/), SEED (1983), GOTO (town:0; any `?goto=`),
- * WORLD, MODE (gpu, lavapipe), MINUTES (to wait for buildings, 20), W, H (960 × 540),
+ * WORLD, MODE (gpu, lavapipe), MINUTES (to wait for buildings, 20), W, H (960 × 540), OFF
+ * (layers off, as `?off=`),
  * OUT (tools/out/browser). Exits 1 if no building was drawn.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -41,6 +42,8 @@ try {
   query.set('dev', '');
   if (mode !== 'gpu') query.set('software', '');
   if (mode !== 'gpu' && env.ALIGN !== '1') query.set('align', '0');
+  // OFF=trees,cover,…: layers off by the benchmark's names (?off=), to spare a software GPU.
+  if (env.OFF) query.set('off', env.OFF);
   await page.goto(`${APP}?${query.toString()}`, { waitUntil: 'commit', timeout: 600_000 });
   await page.waitForFunction(() => Boolean(window.wanderglobe), null, {
     timeout: 40 * 60_000,

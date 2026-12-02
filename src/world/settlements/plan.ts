@@ -403,16 +403,13 @@ const TIER_PLAN: Record<
  */
 function gateBearings(ctx: Context, want: number, r: Rng): number[] {
   const taken: number[] = [];
+  // The roads' own ends, where they leave the extent.
   for (const a of ctx.input.arterials) {
     const p = a.points;
-    for (const [i, j] of [
-      [0, 2],
-      [p.length - 2, p.length - 4],
-    ] as const) {
-      if (p.length < 4) continue;
+    if (p.length < 4) continue;
+    for (const i of [0, p.length - 2]) {
       const d = Math.hypot(p[i]!, p[i + 1]!);
       if (d > meanRadius(ctx) * 0.8) taken.push(Math.atan2(p[i + 1]!, p[i]!));
-      void j;
     }
   }
   const gap = (a: number) =>
