@@ -26,7 +26,7 @@ import type { World } from './pipeline';
 import type { WeatherPreset } from './weather/presets';
 
 /** Bump whenever generation output changes, so cached worlds are regenerated. */
-export const GENERATOR_VERSION = 8;
+export const GENERATOR_VERSION = 9;
 
 /** The database, its version and its object stores (tools/browser/page.mjs opens the same). */
 export const DB_NAME = 'wanderglobe-worlds';

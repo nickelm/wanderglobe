@@ -1001,7 +1001,7 @@ export const PREVIEW_VIEWS: PreviewView[] = [
       lon: 2.4344878243548833,
       heading: 225 * DEG,
       pitch: 4 * DEG,
-      altitude: 7748.3,
+      altitude: 7860,
     },
   },
   {
@@ -1016,7 +1016,7 @@ export const PREVIEW_VIEWS: PreviewView[] = [
       lon: -1.4850460982611084,
       heading: 315 * DEG,
       pitch: 4 * DEG,
-      altitude: 7921.9,
+      altitude: 8020,
     },
   },
   {

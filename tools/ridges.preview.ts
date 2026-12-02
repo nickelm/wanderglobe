@@ -42,6 +42,8 @@ import { testGpu } from '../tests/gpu/device';
 import { encodePng } from './png';
 import { composeSheet } from './sheet';
 import { previewWorld } from './previewWorld';
+import { measureCrests } from '../tests/gpu/crestMeasures';
+import type { CrestMeasures } from '../tests/gpu/crestMeasures';
 
 const env = process.env;
 const LEVEL = 6;
@@ -57,72 +59,6 @@ const VARIANTS: Record<string, Partial<typeof TILE_SYNTH_TUNING>> = {
   'no octaves': { detailPlains: 0, detailPerUplift: 0 },
   'global only': { alpineRelief: 0, gullies: 0, detailPlains: 0, detailPerUplift: 0 },
 };
-
-interface Measures {
-  sharpP99: number;
-  sharpMax: number;
-  spikes: number;
-  spikeMax: number;
-  peak: number;
-  /** Where the sharpest crest sample lies in the window (x, y). */
-  sharpAt: [number, number];
-}
-
-/** Crest sharpness and spikes of a window of heights (row-major, w × w). */
-export function measureWindow(h: Float32Array, w: number): Measures {
-  const sharp: number[] = [];
-  let spikes = 0;
-  let spikeMax = 0;
-  let peak = -Infinity;
-  let sharpAt: [number, number] = [0, 0];
-  let sharpBest = 0;
-  const at = (x: number, y: number) => h[y * w + x]!;
-  const lines = [
-    [1, 0, 1],
-    [0, 1, 1],
-    [1, 1, 0.5],
-    [1, -1, 0.5],
-  ] as const;
-  for (let y = 1; y < w - 1; y++)
-    for (let x = 1; x < w - 1; x++) {
-      const c = at(x, y);
-      peak = Math.max(peak, c);
-      let best = 0;
-      for (const [dx, dy, k] of lines) {
-        const a = at(x - dx, y - dy);
-        const b = at(x + dx, y + dy);
-        if (c > a && c > b) best = Math.max(best, (2 * c - a - b) * k);
-      }
-      if (best > 0) sharp.push(best);
-      if (best > sharpBest) {
-        sharpBest = best;
-        sharpAt = [x, y];
-      }
-      let higher = true;
-      let sum = 0;
-      for (let j = -1; j <= 1; j++)
-        for (let i = -1; i <= 1; i++) {
-          if (!i && !j) continue;
-          const n = at(x + i, y + j);
-          sum += n;
-          if (n >= c) higher = false;
-        }
-      const rise = c - sum / 8;
-      if (higher && rise > SPIKE && c > 0) {
-        spikes++;
-        spikeMax = Math.max(spikeMax, rise);
-      }
-    }
-  sharp.sort((a, b) => a - b);
-  return {
-    sharpP99: sharp.length ? sharp[Math.floor(0.99 * (sharp.length - 1))]! : 0,
-    sharpMax: sharp.length ? sharp[sharp.length - 1]! : 0,
-    spikes,
-    spikeMax,
-    peak,
-    sharpAt,
-  };
-}
 
 /** A hillshade of a window: light from the northwest at 40°, with height tinted. */
 function hillshade(h: Float32Array, w: number, spacing: number, lo: number, hi: number) {
@@ -199,7 +135,7 @@ it('diagnoses the mountain ridges', async () => {
   const tiles: (Uint8Array | null)[][] = peaks.map(() => []);
   const report: Record<
     string,
-    Record<string, Measures | { lat: number; lon: number; cell: number }>
+    Record<string, CrestMeasures | { lat: number; lon: number; cell: number }>
   > = {
     ranges: {},
   };
@@ -271,7 +207,7 @@ it('diagnoses the mountain ridges', async () => {
             TILE_BORDER;
           h[y * WINDOW + x] = t.height[i]!;
         }
-      const m = measureWindow(h, WINDOW);
+      const m = measureCrests(h, WINDOW, SPIKE);
       report[name]![`range ${r}`] = m;
       console.log(
         `${name.padEnd(12)} range ${r}: peak ${m.peak.toFixed(0)} m, crest sharpness p99 ` +

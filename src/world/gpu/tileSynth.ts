@@ -16,8 +16,10 @@
  * the landscape position from the global grid: little on valley floors, which
  * erosion has filled, most on ridges and upper slopes. Octaves
  * are added while their wavelength stays above two sample spacings (and
- * above MIN_WAVELENGTH, the finest baked detail), so coarse tiles are a
- * low-pass version of fine ones. Tiles at or above the global grid's level
+ * above MIN_WAVELENGTH, the finest baked detail), fading out between four and
+ * 2.5 samples per wavelength, so coarse tiles are a low-pass version of fine
+ * ones and no octave aliases into a sawtooth; the ridged octaves' creases are
+ * rounded over a width the tile's samples can draw (WP-2.40). Tiles at or above the global grid's level
  * get no octaves at all: that is the "bake global maps into tiles" case.
  *
  * Because every input (global maps, rivers, noise tables) is fixed per world
@@ -103,6 +105,33 @@ export const TILE_SYNTH_TUNING = {
   /** Extra alpine relief (fraction) on the highest ground, ramped over these heights (m). */
   alpineSummit: 0.8,
   alpineSummitHeight: [4500, 7500] as [number, number],
+  /**
+   * Crests (WP-2.40, D-189): the ridged octaves (the alpine ridges and the mountains' detail)
+   * fold the noise at its zero, a crease of no width, which samples on a grid draw as a row of
+   * teeth along a crest that crosses them aslant and as summits of one sample. The fold is
+   * rounded over `crestRound` m, or `crestSamples` sample spacings where the tile is coarser:
+   * |n| becomes √(n² + ε²) − ε with ε = `crestSlope` · width / λ, the noise's typical gradient
+   * per wavelength times the width in wavelengths. Set `crestRound` and `crestSamples` to 0 for
+   * the creases before WP-2.40.
+   */
+  crestRound: 120,
+  crestSamples: 2.5,
+  crestSlope: 1.5,
+  /**
+   * Octaves fade out (WP-2.40, D-189) between `octaveResolve[1]` and `octaveResolve[0]` samples
+   * per wavelength: a wave of about two samples aliases into a sawtooth. [0, 0] keeps every
+   * octave the loop admits at full strength, as before WP-2.40.
+   */
+  octaveResolve: [2.5, 4] as [number, number],
+  /**
+   * The gullies' direction (WP-2.40, D-189): the erosion filter turns its waves across the
+   * slope at each sample, so where the slope's direction swings round within a few samples
+   * the waves' phase sweeps through periods and leaves teeth and spikes. The alpine ridges'
+   * slope swings so at every crest; the gullies follow it with the fold rounded by this much
+   * (noise units, as `crestSlope`'s ε): about 2 leaves a smooth field that falls from the crests
+   * to the troughs, 0 the crease of before WP-2.40.
+   */
+  gullyAlpineRound: 2,
   /** Gully depth per (slope × wavelength), the share kept on valley floors, the slope at which depth stops growing, and the per-octave decay. */
   gullies: 0.35,
   gullyValley: 0.3,
@@ -607,9 +636,25 @@ fn upliftAt(d: vec3f) -> f32 {
   return sampleUplift(face, uv.x, uv.y);
 }
 
-// Ridged noise for high mountains: crests where the noise crosses zero, squared to sharpen them.
-fn alpineRidge(q: vec3f) -> f32 {
-  let r = 1.0 - abs(noise3(q, 0u));
+// |x| with its crease rounded over ±eps (WP-2.40): equal to |x| − eps far from zero, 0 at zero.
+fn softAbs(x: f32, eps: f32) -> f32 {
+  return sqrt(x * x + eps * eps) - eps;
+}
+
+// How much of an octave of wavelength lambda a tile of this sample spacing keeps (WP-2.40).
+fn resolved(lambda: f32, spacing: f32) -> f32 {
+  return smoothstep(${f(t.octaveResolve[0])}, ${f(t.octaveResolve[1])} + 1e-6, lambda / spacing);
+}
+
+// The crease's rounding in noise units for an octave of wavelength lambda (WP-2.40).
+fn crestEps(lambda: f32, spacing: f32) -> f32 {
+  return ${f(t.crestSlope)} * max(${f(t.crestRound)}, ${f(t.crestSamples)} * spacing) / lambda;
+}
+
+// Ridged noise for high mountains: crests where the noise crosses zero, squared to sharpen them,
+// the crease rounded over eps.
+fn alpineRidge(q: vec3f, eps: f32) -> f32 {
+  let r = 1.0 - softAbs(noise3(q, 0u), eps);
   return r * r;
 }
 
@@ -810,8 +855,9 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     for (var o = 0u; o < tile.octaves; o++) {
       let q = d * (R / lambda) + f32(o) * vec3f(17.31, 9.17, 3.71);
       let n = noise3(q, 0u);
-      let ridge = 0.45 - 2.0 * abs(n);
-      detail += a0 * pow(lambda / LAMBDA0, ${f(t.roughness)}) * mix(n, ridge, mountain);
+      let ridge = 0.45 - 2.0 * softAbs(n, crestEps(lambda, sampleSpacing));
+      detail += a0 * pow(lambda / LAMBDA0, ${f(t.roughness)}) * mix(n, ridge, mountain)
+        * resolved(lambda, sampleSpacing);
       lambda *= 0.5;
     }
 
@@ -837,11 +883,14 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
         if (lambda < 2.0 * sampleSpacing) { break; }
         let q = d * (R / lambda) + vec3f(23.9, 71.3, 5.7) * f32(o + 1u);
         let dq = 0.15;
-        let rc = alpineRidge(q);
-        let gx = (alpineRidge(q + dq * e0) - alpineRidge(q - dq * e0)) / (2.0 * dq);
-        let gy = (alpineRidge(q + dq * n0) - alpineRidge(q - dq * n0)) / (2.0 * dq);
-        peaks += pa * (rc - 0.4);
-        g += pa * (gx * e0 + gy * n0) / lambda;
+        let eps = crestEps(lambda, sampleSpacing);
+        let rc = alpineRidge(q, eps);
+        let epsG = max(eps, ${f(t.gullyAlpineRound)});
+        let gx = (alpineRidge(q + dq * e0, epsG) - alpineRidge(q - dq * e0, epsG)) / (2.0 * dq);
+        let gy = (alpineRidge(q + dq * n0, epsG) - alpineRidge(q - dq * n0, epsG)) / (2.0 * dq);
+        let pr = pa * resolved(lambda, sampleSpacing);
+        peaks += pr * (rc - 0.4);
+        g += pr * (gx * e0 + gy * n0) / lambda;
         lambda *= 0.5;
         pa *= 0.45;
       }
@@ -856,7 +905,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
         let across = normalize(cross(d, g / gs));
         let q = d * (R / lambda);
         let w = gully(q, across, o * 7919u);
-        let depth = gAmp * min(gs, ${f(t.gullySlopeCap)}) * lambda;
+        let depth = gAmp * min(gs, ${f(t.gullySlopeCap)}) * lambda * resolved(lambda, sampleSpacing);
         // Creases: 1 − |sin| style valleys from the wave (−1 at gully floors).
         gullies += depth * w.x;
         g += depth * (-TWO_PI / lambda) * w.y * across;

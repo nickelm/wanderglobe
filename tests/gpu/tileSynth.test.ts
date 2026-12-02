@@ -21,6 +21,7 @@ import { DEFAULT_PLANET_PARAMS } from '../../src/world/params';
 import { generateWorld } from '../../src/world/pipeline';
 import { RIVER_SEGMENT_FIELDS, RiverIndex } from '../../src/world/riverIndex';
 import { testGpu } from './device';
+import { measureCrests } from './crestMeasures';
 
 const gpu = await testGpu();
 
@@ -40,8 +41,8 @@ describe.skipIf(!gpu)('tile synthesis (GPU)', async () => {
         lakeDepth: g.finish.drainage.lakeDepth,
       })
     : null;
-  const synth = g
-    ? new TileSynthesizer(g.grid, {
+  const synthOptions = g
+    ? {
         seed: params.seed,
         reliefScale: params.reliefScale,
         radius: params.radius,
@@ -55,8 +56,9 @@ describe.skipIf(!gpu)('tile synthesis (GPU)', async () => {
         basinCell: g.finish.drainage.basinCell,
         basinLevel: g.finish.drainage.basinLevel,
         index: index!,
-      })
+      }
     : null;
+  const synth = g ? new TileSynthesizer(g.grid, synthOptions!) : null;
   // A tile on the main continent.
   const main = new Vec3d(...world.info.mainContinent);
 
@@ -343,5 +345,45 @@ describe.skipIf(!gpu)('tile synthesis (GPU)', async () => {
     }
     expect(wet).toBeGreaterThan(100);
     expect(c!.maxHeight).toBeGreaterThan(400 + 300);
+  });
+
+  it('rounds the crests of high mountains: no sawtooth, no summit of one sample (WP-2.40)', async () => {
+    // The highest dry cell's level-6 tile, the finest bake, as drawn at the finer levels too.
+    const n = g!.n;
+    let best = 0;
+    for (let c = 0; c < g!.height.length; c++)
+      if (g!.height[c]! > g!.height[best]! && g!.finish.drainage.lakeDepth[c]! <= 0) best = c;
+    const top = cubeFaceUvToDirection(
+      Math.floor(best / (n * n)) as CubeFace,
+      ((best % n) + 0.5) / n,
+      ((Math.floor(best / n) % n) + 0.5) / n,
+    );
+    const key = tileForDirection(top, MAX_BAKED_LEVEL);
+    const window = (t: { height: Float32Array }) => {
+      const h = new Float32Array(TILE_TEXELS * TILE_TEXELS);
+      for (let y = 0; y < TILE_TEXELS; y++)
+        for (let x = 0; x < TILE_TEXELS; x++)
+          h[y * TILE_TEXELS + x] = t.height[(y + TILE_BORDER) * TILE_STRIDE + x + TILE_BORDER]!;
+      return measureCrests(h, TILE_TEXELS);
+    };
+    const [now] = await synth!.generate([key]);
+    // The control: the kernel before WP-2.40, its creases of no width and every octave in full.
+    const before = new TileSynthesizer(g!.grid, {
+      ...synthOptions!,
+      tuning: { crestRound: 0, crestSamples: 0, octaveResolve: [0, 0], gullyAlpineRound: 0 },
+    });
+    const [old] = await before.generate([key]);
+    expect(gpu!.errors).toEqual([]);
+    const m = window(now!);
+    const c = window(old!);
+    // On the default world (2026-12-02): before, 256 spikes up to 97 m and a p99 of 121 m;
+    // now 10 up to 34 m and 40 m, the summit within 90 m of its height before.
+    expect(c.spikes, 'the control').toBeGreaterThan(100);
+    expect(c.sharpP99, 'the control').toBeGreaterThan(90);
+    expect(m.spikes).toBeLessThan(30);
+    expect(m.spikeMax).toBeLessThan(60);
+    expect(m.sharpP99).toBeLessThan(70);
+    // The ranges keep their height.
+    expect(m.peak).toBeGreaterThan(c.peak - 300);
   });
 });
