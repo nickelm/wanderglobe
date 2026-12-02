@@ -29,7 +29,7 @@ const input: SettlementInput = {
   center: [0, 0, 1],
   population: 60_000,
   tier: Tier.Town,
-  style: Style.Eastern,
+  style: Style.Mediterranean,
   flavor: 1,
   outline: Array.from({ length: 32 }, () => 2400),
   arterials: [{ points: [-4000, 30, 4000, -30], roadClass: 0 }],
@@ -73,9 +73,9 @@ describe('city rendering data', () => {
       );
       if (Math.hypot(x - ax - ex * h, y - ay - ey * h) < hw) onStreet++;
     }
-    expect(named).toBeGreaterThan(5000);
+    expect(named).toBeGreaterThan(3000);
     expect(onStreet).toBeGreaterThan(500);
-    expect(blocks).toBeGreaterThan(2000);
+    expect(blocks).toBeGreaterThan(1000);
   });
 
   it('builds boxes and kits within the building budget, and prisms at about 10 triangles a block', () => {
@@ -143,7 +143,8 @@ describe('city rendering data', () => {
 
   it('finds buildings on a line of sight and flat roofs to land on', () => {
     const idx = new ColliderIndex(buildingColliders(plan));
-    const c = idx.boxes.find((x) => x.wall > 12)!;
+    // A tall house with a flat roof (the Mediterranean style has many).
+    const c = idx.boxes.find((x) => x.wall > 9 && x.top <= x.wall + 0.05)!;
     const hit = idx.segmentHit([c.x - 200, c.y, 55], [c.x + 200, c.y, 55], flat);
     expect(hit).not.toBeNull();
     const over = idx.segmentHit(

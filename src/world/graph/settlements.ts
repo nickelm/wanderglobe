@@ -53,7 +53,7 @@ import {
 import type { LandNode, SettlementList } from './graph';
 import { CROSSING_TUNING } from './crossings';
 import { CapWalker, smoothstep } from './input';
-import { builtUpRadius } from './urban';
+import { placementRadius } from './urban';
 import { PointIndex } from './pointIndex';
 import type { GraphContext } from './input';
 
@@ -303,12 +303,12 @@ export function placeSettlements(
   const hamletOrder = sampleOrder(candidateWeight, () => rh.nextFloat());
   const hamletSpacing = T.hamletSpacing / radius;
   // A village's built-up radius: villages stay under 2,500 people, where it bottoms out.
-  const villageReach = (builtUpRadius(VILLAGE_RANGE[0]) + T.hamletClearance) / radius;
+  const villageReach = (placementRadius(VILLAGE_RANGE[0]) + T.hamletClearance) / radius;
   // Each point keeps others out to its own reach; buckets hold the largest reach.
   const reach: number[] = [];
   let maxReach = Math.max(hamletSpacing, villageReach);
   for (const p of marketPopulation) {
-    reach.push((builtUpRadius(p) + T.hamletClearance) / radius);
+    reach.push((placementRadius(p) + T.hamletClearance) / radius);
     maxReach = Math.max(maxReach, reach[reach.length - 1]!);
   }
   for (let v = 0; v < villages.length; v++) reach.push(villageReach);

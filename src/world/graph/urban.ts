@@ -15,12 +15,29 @@
 import { rng } from '../../core/rng';
 import type { WorldSeed } from '../../core/rng';
 import { Vec3d } from '../../core/vec3d';
-import { URBAN_VERTICES } from './graph';
+import { URBAN_VERTICES, VILLAGE_MIN_POPULATION } from './graph';
 import type { RoadNetwork, SettlementList, UrbanExtents } from './graph';
 import type { GraphContext } from './input';
 
-/** Built-up radius (m) of a settlement: 10 m × √population, 0.5 to 9 km. */
+/** The least built-up radius (m) of a village, town or city (D-142, WP-2.4). */
+export const BUILT_UP_FLOOR = 200;
+
+/**
+ * Built-up radius (m) of a settlement (D-142, WP-2.4): 10 m × √population from 200 m
+ * to 9 km for villages, towns and cities (a village of 100–1,000 people 200–316 m); a
+ * hamlet's cluster within 50 m + 5 m × √population, at most 100 m.
+ */
 export function builtUpRadius(population: number): number {
+  if (population < VILLAGE_MIN_POPULATION) return Math.min(100, 50 + 5 * Math.sqrt(population));
+  return Math.min(9000, Math.max(BUILT_UP_FLOOR, 10 * Math.sqrt(population)));
+}
+
+/**
+ * The reach (m) a settlement keeps hamlets out of, beyond the hamlets' clearance: 10 m ×
+ * √population from 500 m, the built-up radius before WP-2.4, with which WP-2.3 measured
+ * D-067's densities; kept so the graph's settlements stay where they were.
+ */
+export function placementRadius(population: number): number {
   return Math.min(9000, Math.max(500, 10 * Math.sqrt(population)));
 }
 

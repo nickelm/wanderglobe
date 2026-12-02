@@ -3,7 +3,7 @@
  *
  * - **Plans** come from the settlement worker (or in process where there are no Web
  *   Workers), nearest settlement first, one in flight at a time, cached and released
- *   when far.
+ *   when far; hamlets only within HAMLET_RANGE.
  * - **Ground.** Each planned town near the camera takes one of the terrain's plan slots
  *   (`CityGround`); its chunks within FIELD_RANGE get feature fields from the worker.
  * - **Meshes** per 1 km chunk by distance: a kit within `kitRange`, boxes within
@@ -70,7 +70,7 @@ import { settlementInput, settlementWorld } from '../../../world/settlements/fro
 import type { SettlementWorld } from '../../../world/settlements/fromGraph';
 import { BUILDING_FIELDS, CHUNK, MASK_CELL, maskBuilt } from '../../../world/settlements/pack';
 import type { PackedPlan } from '../../../world/settlements/pack';
-import { BuildingKind, StreetKind } from '../../../world/settlements/types';
+import { StreetKind } from '../../../world/settlements/types';
 import type { SiteAnchor } from '../../../world/settlements/types';
 import { hamletStart } from '../../../world/graph/graph';
 import type { WorldGraph } from '../../../world/graph/graph';
@@ -99,6 +99,8 @@ type V3 = Node<'vec3'>;
 const FIELD_RANGE = 4500;
 /** Plans are kept this far beyond the prism range (m), then released. */
 const RELEASE = 6000;
+/** Hamlets are planned within this distance (m) of the camera: past it they are too small to see. */
+const HAMLET_RANGE = 3000;
 /** The far lights' lattice (m): one possible point of light per cell. */
 const SPECK_CELL = 14;
 
@@ -288,6 +290,8 @@ export class CityLayer {
   private nextId = 1;
   private points: Float64Array = new Float64Array(0);
   private reach: Float32Array = new Float32Array(0);
+  /** Index of the first hamlet: hamlets are planned only within HAMLET_RANGE. */
+  private hamlet0 = 0;
   private lastGround: unknown = null;
   /** Settlements to plan when the worker is idle (the world map's cities). */
   private prefetchQueue: number[] = [];
@@ -335,8 +339,9 @@ export class CityLayer {
       world.roads,
     );
     const s = world.graph.settlements;
-    // Towns, cities and villages are planned; hamlets (last in the list) wait for WP-2.4.
-    const planned = hamletStart(s);
+    // Every settlement is planned, hamlets (last in the list) within HAMLET_RANGE (WP-2.4c).
+    const planned = s.cells.length;
+    this.hamlet0 = hamletStart(s);
     this.points = Float64Array.from(s.points.subarray(0, planned * 3));
     this.reach = new Float32Array(planned);
     for (let i = 0; i < planned; i++)
@@ -381,6 +386,13 @@ export class CityLayer {
       this.planner.send({ type: 'plan', id: this.nextId++, input: rest });
       return;
     }
+  }
+
+  /** How near (m) the camera must come for settlement i to be planned. */
+  private planRange(i: number): number {
+    return i >= this.hamlet0
+      ? HAMLET_RANGE * this.zoom
+      : this.prismRange * this.zoom + this.reach[i]!;
   }
 
   private emptyState(i: number, center: [number, number, number]): PlanState {
@@ -689,7 +701,7 @@ export class CityLayer {
     for (let i = 0; i < this.reach.length; i++) {
       const dot = nadir.x * pts[i * 3]! + nadir.y * pts[i * 3 + 1]! + nadir.z * pts[i * 3 + 2]!;
       const d = Math.acos(Math.min(1, dot)) * R;
-      if (d < this.prismRange * this.zoom + this.reach[i]!) near.push({ i, d });
+      if (d < this.planRange(i)) near.push({ i, d });
     }
     near.sort((a, b) => a.d - b.d);
     for (const { i } of near) {
@@ -708,7 +720,7 @@ export class CityLayer {
     for (const [i, p] of this.plans) {
       const pt = new Vec3d(pts[i * 3]!, pts[i * 3 + 1]!, pts[i * 3 + 2]!);
       const d = Math.acos(Math.min(1, pt.dot(nadir))) * R;
-      if (d > this.prismRange + this.reach[i]! + RELEASE && p.plan) this.releasePlan(p);
+      if (d > this.planRange(i) + RELEASE && p.plan) this.releasePlan(p);
     }
     // Ground slots for the nearest planned settlements.
     const planned = near.filter((x) => this.plans.get(x.i)?.plan).slice(0, PLAN_SLOTS);
@@ -968,15 +980,6 @@ export class CityLayer {
     const w = this.writer(p, { origin });
     const blocks = chunks.flatMap((c) => c.blocks);
     if (!writePrisms(w, p.plan!, blocks, p.coverage!, ground)) return null;
-    // Towers stand as boxes even far off: the skyline reads from 12 km.
-    const b = p.plan!.buildings;
-    for (const c of chunks)
-      for (const i of c.buildings)
-        if (
-          b[i * BUILDING_FIELDS + 11] === BuildingKind.Tower &&
-          !writeBuilding(w, p.plan!, i, Lod.Prism, ground)
-        )
-          return null;
     // Towers and stacks stay in view from afar.
     for (const c of chunks)
       for (const l of c.landmarks) writeLandmark(w, p.plan!, l, Lod.Prism, ground);

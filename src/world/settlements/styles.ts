@@ -9,19 +9,22 @@
  * - **Preference.** Each flavor lists styles in order; style region k takes the k-th.
  * - **Climate gates** (the biome comes from climate; culture picks, climate
  *   permits): Arid needs a dry biome, Nordic a cool one, Mediterranean a warm or dry
- *   one. A gated style falls through to the next preference; Western and Eastern bloc
- *   are never gated.
+ *   one, Tropical a tropical one. A gated style falls through to the next preference;
+ *   Western is never gated.
+ *
+ * The styles are interim until the history simulation owns cultures (D-046); since
+ * WP-2.4 none plans a grid, towers or microdistricts (D-068, D-171).
  */
 import { Biome } from '../biomes';
 import { Roof, Style } from './types';
 
 /** Style preference per naming flavor (worldgen/names/flavors.ts: A–D land, E islands). */
 export const FLAVOR_STYLES: readonly (readonly Style[])[] = [
-  [Style.Nordic, Style.Western, Style.American],
-  [Style.Eastern, Style.Western, Style.Nordic],
-  [Style.Mediterranean, Style.SoutheastAsian, Style.Western],
-  [Style.Arid, Style.Eastern, Style.American],
-  [Style.SoutheastAsian, Style.Western, Style.Mediterranean],
+  [Style.Nordic, Style.Western, Style.Mediterranean],
+  [Style.Western, Style.Nordic, Style.Arid],
+  [Style.Mediterranean, Style.Tropical, Style.Western],
+  [Style.Arid, Style.Mediterranean, Style.Western],
+  [Style.Tropical, Style.Western, Style.Mediterranean],
 ];
 
 const TROPICAL = new Set<number>([
@@ -71,7 +74,7 @@ export function climateAllows(style: Style, biome: number): boolean {
       return COOL.has(biome);
     case Style.Mediterranean:
       return WARM.has(biome);
-    case Style.SoutheastAsian:
+    case Style.Tropical:
       return TROPICAL.has(biome);
     default:
       return true;
@@ -169,27 +172,17 @@ export interface StylePalette {
   houseFloors: [number, number];
   /** Share of houses with chimneys. */
   chimneys: number;
-  /** Has an organic old core. */
-  oldCore: boolean;
-  /** Radial avenues weight in the tensor field. */
-  radial: number;
-  /** Spacing scale (1 = the tier's spacing). */
+  /** Ward spacing scale (1 = the tier's spacing). */
   spacing: number;
-  /** Builds microdistricts in its middle ring. */
-  microdistricts: boolean;
-  /**
-   * Where its cities put towers: a downtown at the center, a business
-   * district off it near a main road (Europe's), or none.
-   */
-  business: 'center' | 'edge' | 'none';
-  /** Tower walls: glass, stone and concrete. */
-  towerWalls: readonly number[];
+  /** Share of a village's plots that are farms (a house and a barn). */
+  farms: number;
+  /** Chance that a village gathers round a green (else round a crossroads square). */
+  green: number;
 }
 
-const TOWER_WALLS = [0x7f93a4, 0x9aa6ae, 0xc8c2b6, 0x6f7f8c, 0xb4bcc0];
-
+/** Palettes in `Style` order. */
 export const PALETTES: readonly StylePalette[] = [
-  // Western: red tile and slate, brick and plaster.
+  // Western: red tile and slate, brick, plaster and timber.
   {
     walls: [0xd8cbb4, 0xcdbfa6, 0xe2d7c3, 0xa86a52, 0xc4a98a],
     roofs: [0x9e4e3a, 0x8e5a48, 0x5e5e62, 0x4f5258, 0xa65e45],
@@ -201,31 +194,9 @@ export const PALETTES: readonly StylePalette[] = [
     pitch: 0.55,
     houseFloors: [1, 2],
     chimneys: 0.6,
-    oldCore: true,
-    radial: 0.5,
     spacing: 1,
-    microdistricts: false,
-    business: 'edge',
-    towerWalls: TOWER_WALLS,
-  },
-  // Eastern bloc: gray concrete, tin and tile.
-  {
-    walls: [0xb9b6ae, 0xa9a69e, 0xcfc5b0, 0xc2b79c, 0x9c9a94],
-    roofs: [0x7f858a, 0x8e5a48, 0x6a6e70, 0x5e5e62],
-    flatRoofs: [0x6e6e6e, 0x7c7a76],
-    houseRoofs: [
-      [Roof.Gable, 0.5],
-      [Roof.Hip, 0.5],
-    ],
-    pitch: 0.5,
-    houseFloors: [1, 2],
-    chimneys: 0.4,
-    oldCore: true,
-    radial: 0.9,
-    spacing: 1.25,
-    microdistricts: true,
-    business: 'none',
-    towerWalls: TOWER_WALLS,
+    farms: 0.5,
+    green: 0.45,
   },
   // Mediterranean: ochre and white stucco, low tile and flat roofs.
   {
@@ -240,12 +211,9 @@ export const PALETTES: readonly StylePalette[] = [
     pitch: 0.3,
     houseFloors: [2, 3],
     chimneys: 0.1,
-    oldCore: true,
-    radial: 0.3,
     spacing: 0.85,
-    microdistricts: false,
-    business: 'edge',
-    towerWalls: TOWER_WALLS,
+    farms: 0.2,
+    green: 0.15,
   },
   // Nordic: low wooden houses, steep dark roofs, generous spacing.
   {
@@ -256,12 +224,9 @@ export const PALETTES: readonly StylePalette[] = [
     pitch: 0.85,
     houseFloors: [1, 2],
     chimneys: 0.7,
-    oldCore: false,
-    radial: 0.2,
-    spacing: 1.35,
-    microdistricts: false,
-    business: 'edge',
-    towerWalls: TOWER_WALLS,
+    spacing: 1.3,
+    farms: 0.6,
+    green: 0.6,
   },
   // Arid: flat roofs, courtyard houses, pale earth.
   {
@@ -272,50 +237,25 @@ export const PALETTES: readonly StylePalette[] = [
     pitch: 0.2,
     houseFloors: [1, 2],
     chimneys: 0,
-    oldCore: true,
-    radial: 0.2,
     spacing: 0.9,
-    microdistricts: false,
-    business: 'none',
-    towerWalls: TOWER_WALLS,
+    farms: 0.2,
+    green: 0.1,
   },
-  // American: a gridded city, a downtown of towers, suburbs of houses on large lots.
-  {
-    walls: [0xd9d2c4, 0xb88a6a, 0xc9b79a, 0xe6e1d6, 0x9c6b52],
-    roofs: [0x5a5a5e, 0x6e6a66, 0x4a4c50],
-    flatRoofs: [0x8a8680, 0x9a968e],
-    houseRoofs: [
-      [Roof.Gable, 0.6],
-      [Roof.Hip, 0.4],
-    ],
-    pitch: 0.45,
-    houseFloors: [1, 2],
-    chimneys: 0.4,
-    oldCore: false,
-    radial: 0,
-    spacing: 1.15,
-    microdistricts: false,
-    business: 'center',
-    towerWalls: TOWER_WALLS,
-  },
-  // Southeast Asian: dense pastel shophouses round a skyline of towers.
+  // Tropical: pastel walls under low hipped roofs of tile and thatch, on generous plots.
   {
     walls: [0xefe8d8, 0xe8d9a8, 0xcfe0c8, 0xd8c8b8, 0xf0dcc8],
-    roofs: [0xb0603f, 0xc07050, 0x8a4a3a],
+    roofs: [0xb0603f, 0xc07050, 0x8a4a3a, 0xa88a58],
     flatRoofs: [0xbab4a8, 0xc8c0b0],
     houseRoofs: [
-      [Roof.Hip, 0.5],
-      [Roof.Flat, 0.3],
-      [Roof.Gable, 0.2],
+      [Roof.Hip, 0.6],
+      [Roof.Gable, 0.3],
+      [Roof.Flat, 0.1],
     ],
-    pitch: 0.35,
-    houseFloors: [2, 3],
+    pitch: 0.4,
+    houseFloors: [1, 2],
     chimneys: 0,
-    oldCore: false,
-    radial: 0.2,
-    spacing: 0.85,
-    microdistricts: false,
-    business: 'center',
-    towerWalls: [0x8fa4b2, 0xd8d4cc, 0xa8b8c0, 0x7a8a96, 0xe0dcd2],
+    spacing: 1.1,
+    farms: 0.4,
+    green: 0.5,
   },
 ];

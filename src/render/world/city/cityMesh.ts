@@ -56,16 +56,14 @@ const srgb = (c: number) => {
   return [f((c >> 16) & 255), f((c >> 8) & 255), f(c & 255)] as const;
 };
 
-/** Windows on walls of homes, blocks, slabs and halls; none on sheds and barns. */
+/** Windows on walls of homes and halls; none on sheds and barns. */
 const WINDOWS = new Set<number>([
   BuildingKind.House,
   BuildingKind.Terrace,
   BuildingKind.Perimeter,
-  BuildingKind.Slab,
   BuildingKind.Civic,
   BuildingKind.Farm,
   BuildingKind.Landmark,
-  BuildingKind.Tower,
 ]);
 
 /** A growable float buffer (amortized doubling, no per-push allocation). */
@@ -385,35 +383,6 @@ export function writeBuilding(
       w.quad(P(-hl, hw, height), P(hl, hw, height), P(hl, hw, top), P(-hl, hw, top), wall, hi);
     }
   }
-  if (kind === BuildingKind.Tower) {
-    // A crown: a setback top story and a plant room, at boxes and kits alike.
-    const crown = dim(wall, 0.85);
-    w.box(
-      corners(x, y, angle, hl * 0.82, hw * 0.82),
-      height,
-      height + 4.5,
-      crown,
-      dim(roofColor, 0.9),
-      hi,
-      1,
-      hash,
-    );
-    if (lod === Lod.Kit)
-      w.box(
-        corners(
-          x + hl * 0.2 * Math.cos(angle),
-          y + hl * 0.2 * Math.sin(angle),
-          angle,
-          hl * 0.3,
-          hw * 0.3,
-        ),
-        height + 4.5,
-        height + 8,
-        dim(crown, 0.8),
-        dim(crown, 0.7),
-        hi,
-      );
-  }
   if (lod === Lod.Kit) {
     const c = Math.cos(angle);
     const s = Math.sin(angle);
@@ -607,9 +576,6 @@ export function writePrisms(
 ): boolean {
   const { blockPoints: bp, blockOffsets: bo, blockInfo: bi } = plan;
   for (const b of blocks) {
-    // Business districts draw their towers one by one instead: a block
-    // averaged over its plazas would flatten the skyline.
-    if (bi[b * 4]! === District.Business) continue;
     const h = bi[b * 4 + 2]!;
     if (h <= 0) continue;
     const poly = simplify(Array.from(bp.subarray(bo[b]!, bo[b + 1]!)), 8);
@@ -625,7 +591,12 @@ export function writePrisms(
     const built = Math.min(1, 2 * coverage[b]!);
     const top = h * built;
     if (top < 1) continue;
-    const c = srgb(bi[b * 4]! === 5 || bi[b * 4]! === 6 || bi[b * 4]! === 7 ? 0x8e8a82 : 0x9a6a58);
+    const d = bi[b * 4]!;
+    const c = srgb(
+      d === District.Industrial || d === District.Port || d === District.Civic
+        ? 0x8e8a82
+        : 0x9a6a58,
+    );
     const wall = dim(c, 0.9);
     const ref = gs[0]!;
     const n = poly.length / 2;

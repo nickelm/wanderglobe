@@ -7,9 +7,10 @@
  *   npx vitest run --config vitest.tools.config.ts tools/cities.preview.ts
  *
  * env: SEEDS (default 4), FROM/COUNT (seed range), CITIES (sample per seed, all),
- * TOWNS (sample per seed, 12),
- * VILLAGES (12), DRAW (number of plans to draw per tier, 1), OUT (tools/out),
- * REPORT=path writes the Markdown metrics, ONLY=city|town|village.
+ * TOWNS (sample per seed, 12), VILLAGES (12), HAMLETS (12), DRAW (number of plans to draw
+ * per tier, 1), OUT (tools/out), REPORT=path writes the Markdown metrics,
+ * ONLY=city|town|village|hamlet. Each plan reports its grid order (`PlanMetrics.gridOrder`:
+ * 1 for a street grid; the tensor-field plans before WP-2.4 scored 0.5–1).
  */
 import { CITY_POPULATION, TOWN_POPULATION } from '../src/world/settlements/tiers';
 import { VILLAGE_MIN_POPULATION } from '../src/world/graph/graph';
@@ -104,14 +105,17 @@ it('plans settlements', () => {
   mkdirSync(out, { recursive: true });
   const towns = Number(process.env.TOWNS ?? 12);
   const villages = Number(process.env.VILLAGES ?? 12);
+  const hamlets = Number(process.env.HAMLETS ?? 12);
   const draw = Number(process.env.DRAW ?? 1);
   const only = process.env.ONLY;
   const rows: string[] = [];
   const totals = {
-    plans: [0, 0, 0],
-    ms: [0, 0, 0],
-    msMax: [0, 0, 0],
-    buildings: [0, 0, 0],
+    plans: [0, 0, 0, 0],
+    ms: [0, 0, 0, 0],
+    msMax: [0, 0, 0, 0],
+    buildings: [0, 0, 0, 0],
+    order: [0, 0, 0, 0],
+    orderMax: [0, 0, 0, 0],
     sloped: 0,
     along: 0,
     steep: 0,
@@ -148,11 +152,8 @@ it('plans settlements', () => {
     );
     const setupMs = performance.now() - t1;
     const s = g.settlements;
-    // Hamlets are not planned (WP-2.4 gives them clusters).
-    const order = [...s.population.keys()]
-      .filter((i) => s.population[i]! >= VILLAGE_MIN_POPULATION)
-      .sort((a, b) => s.population[b]! - s.population[a]!);
-    const byTier: number[][] = [[], [], []];
+    const order = [...s.population.keys()].sort((a, b) => s.population[b]! - s.population[a]!);
+    const byTier: number[][] = [[], [], [], []];
     for (const i of order) byTier[sw.graph ? planTier(s.population[i]!) : 0]!.push(i);
     for (const i of order)
       totals.styles.set(
@@ -166,12 +167,13 @@ it('plans settlements', () => {
       pickEvery(byTier[0]!, cities),
       pickEvery(byTier[1]!, towns),
       pickEvery(byTier[2]!, villages),
+      pickEvery(byTier[3]!, hamlets),
     ];
-    const drawn = [0, 0, 0];
+    const drawn = [0, 0, 0, 0];
     console.log(
-      `seed ${seed}: world ${(worldMs / 1000).toFixed(1)} s, settlement setup ${setupMs.toFixed(0)} ms; cities ${byTier[0]!.length}, towns ${byTier[1]!.length}, villages ${byTier[2]!.length}`,
+      `seed ${seed}: world ${(worldMs / 1000).toFixed(1)} s, settlement setup ${setupMs.toFixed(0)} ms; cities ${byTier[0]!.length}, towns ${byTier[1]!.length}, villages ${byTier[2]!.length}, hamlets ${byTier[3]!.length}`,
     );
-    for (let tier = 0; tier < 3; tier++) {
+    for (let tier = 0; tier < 4; tier++) {
       if (only && TIER_NAMES[tier] !== only) continue;
       for (const i of chosen[tier]!) {
         const input = settlementInput(sw, i);
@@ -184,6 +186,8 @@ it('plans settlements', () => {
         totals.ms[tier]! += mt.ms;
         totals.msMax[tier] = Math.max(totals.msMax[tier]!, mt.ms);
         totals.buildings[tier]! += plan.buildings.length;
+        totals.order[tier]! += mt.gridOrder;
+        totals.orderMax[tier] = Math.max(totals.orderMax[tier]!, mt.gridOrder);
         totals.sloped += mt.slopedMinor;
         totals.along += mt.slopedMinorAlong;
         totals.steep += mt.steepVehicle;
@@ -203,14 +207,16 @@ it('plans settlements', () => {
             PLACE_NAMES[t.kind]!,
             (totals.places.get(PLACE_NAMES[t.kind]!) ?? 0) + 1,
           );
-        const line = `  ${TIER_NAMES[tier]} ${input.name} (${s.population[i]}, ${STYLE_NAMES[input.style]}): ${plan.streets.length} streets, ${plan.blocks.length} blocks (${mt.droppedBlocks} dropped), ${plan.parcels.length} parcels, ${plan.buildings.length} buildings, ${plan.landmarks.length} landmarks, ${plan.places.length} places; ${mt.ms.toFixed(0)} ms; sloped minor ${(mt.slopedMinor / 1000).toFixed(2)} km (${mt.slopedMinor ? ((100 * mt.slopedMinorAlong) / mt.slopedMinor).toFixed(0) : '-'}% along contours); steep ${mt.steepVehicle}, outside ${mt.outsideParcel}, no frontage ${mt.noFrontage}, in water ${mt.inWater}`;
+        const line = `  ${TIER_NAMES[tier]} ${input.name} (${s.population[i]}, ${STYLE_NAMES[input.style]}): ${plan.streets.length} streets, ${plan.blocks.length} blocks (${mt.droppedBlocks} dropped), ${plan.parcels.length} parcels, ${plan.buildings.length} buildings, ${plan.landmarks.length} landmarks, ${plan.places.length} places; grid order ${mt.gridOrder.toFixed(2)}; ${mt.ms.toFixed(0)} ms; sloped minor ${(mt.slopedMinor / 1000).toFixed(2)} km (${mt.slopedMinor ? ((100 * mt.slopedMinorAlong) / mt.slopedMinor).toFixed(0) : '-'}% along contours); steep ${mt.steepVehicle}, outside ${mt.outsideParcel}, no frontage ${mt.noFrontage}, in water ${mt.inWater}`;
         console.log(line);
         rows.push(
-          `| ${seed} | ${TIER_NAMES[tier]} | ${input.name} | ${s.population[i]} | ${STYLE_NAMES[input.style]} | ${plan.streets.length} | ${plan.blocks.length} | ${plan.parcels.length} | ${plan.buildings.length} | ${plan.landmarks.length} | ${plan.places.length} | ${mt.ms.toFixed(0)} |`,
+          `| ${seed} | ${TIER_NAMES[tier]} | ${input.name} | ${s.population[i]} | ${STYLE_NAMES[input.style]} | ${plan.streets.length} | ${plan.blocks.length} | ${plan.parcels.length} | ${plan.buildings.length} | ${plan.landmarks.length} | ${plan.places.length} | ${mt.gridOrder.toFixed(2)} | ${mt.ms.toFixed(0)} |`,
         );
         if (drawn[tier]! < draw) {
           drawn[tier]!++;
-          const extent = Math.max(...Array.from(input.outline)) * (tier === Tier.City ? 1.05 : 1.6);
+          const extent =
+            Math.max(...Array.from(input.outline)) *
+            (tier === Tier.City ? 1.05 : tier === Tier.Hamlet ? 2.4 : 1.6);
           drawPlan(plan, extent, join(out, `city-${seed}-${TIER_NAMES[tier]}-${drawn[tier]}.png`));
         }
       }
@@ -218,9 +224,10 @@ it('plans settlements', () => {
   }
   const pct = (a: number, b: number) => (b ? ((100 * a) / b).toFixed(1) : '-');
   const summary = [
-    `plans: ${totals.plans.join(' / ')} (city / town / village)`,
+    `plans: ${totals.plans.join(' / ')} (city / town / village / hamlet)`,
     `generation ms mean: ${totals.ms.map((m, k) => (totals.plans[k] ? (m / totals.plans[k]!).toFixed(0) : '-')).join(' / ')}, max ${totals.msMax.map((m) => m.toFixed(0)).join(' / ')}`,
     `buildings mean: ${totals.buildings.map((b, k) => (totals.plans[k] ? (b / totals.plans[k]!).toFixed(0) : '-')).join(' / ')}`,
+    `grid order mean: ${totals.order.map((b, k) => (totals.plans[k] ? (b / totals.plans[k]!).toFixed(2) : '-')).join(' / ')}, max ${totals.orderMax.map((m) => m.toFixed(2)).join(' / ')}`,
     `minor streets on slopes > 10%: ${(totals.sloped / 1000).toFixed(1)} km, ${pct(totals.along, totals.sloped)}% within 30° of the contour`,
     `vehicle streets over the grade limit: ${totals.steep}; buildings outside their parcel: ${totals.outside}; parcels without frontage: ${totals.noFrontage}; buildings in water: ${totals.inWater}`,
     `blocks: ${totals.blocks}, dropped faces: ${totals.dropped}`,
@@ -239,8 +246,8 @@ it('plans settlements', () => {
         '',
         ...summary.map((l) => `- ${l}`),
         '',
-        '| Seed | Tier | Name | Population | Style | Streets | Blocks | Parcels | Buildings | Landmarks | Targets | ms |',
-        '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
+        '| Seed | Tier | Name | Population | Style | Streets | Blocks | Parcels | Buildings | Landmarks | Places | Grid order | ms |',
+        '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
         ...rows,
       ].join('\n'),
     );
@@ -249,5 +256,11 @@ it('plans settlements', () => {
 });
 
 function planTier(population: number): number {
-  return population >= CITY_POPULATION ? 0 : population >= TOWN_POPULATION ? 1 : 2;
+  return population >= CITY_POPULATION
+    ? 0
+    : population >= TOWN_POPULATION
+      ? 1
+      : population >= VILLAGE_MIN_POPULATION
+        ? 2
+        : 3;
 }

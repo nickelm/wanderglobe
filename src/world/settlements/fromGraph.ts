@@ -6,6 +6,7 @@
 import { Vec3d } from '../../core/vec3d';
 import type { RiverSegments } from '../riverIndex';
 import { roadStart, SETTLEMENT_PORT, URBAN_VERTICES } from '../graph/graph';
+import { builtUpRadius } from '../graph/urban';
 import type { WorldGraph } from '../graph/graph';
 import { SettlementFrame } from './frame';
 import { simplify } from './geom';
@@ -163,10 +164,10 @@ export function settlementInput(
   ];
   const frame = new SettlementFrame(center, radius);
   const population = s.population[i]!;
-  // The urban extent's radii, else 10 m × √population.
+  // The urban extent's radii, else the built-up radius (D-142).
   const outline: number[] = [];
   const u = graph.urban?.points;
-  const r0 = Math.min(9000, Math.max(500, 10 * Math.sqrt(population)));
+  const r0 = builtUpRadius(population);
   for (let k = 0; k < URBAN_VERTICES; k++) {
     if (u && u.length >= (i + 1) * URBAN_VERTICES * 3) {
       const o = (i * URBAN_VERTICES + k) * 3;
@@ -216,6 +217,33 @@ export function settlementInput(
       return w.ground.water ? w.ground.water(d) : w.ground.height(d) <= 0;
     },
   };
+  // Bearings of the tracks that leave it (two-point local roads, D-140).
+  const ways: number[] = [];
+  const tr = graph.tracks;
+  if (tr) {
+    const near = Math.cos(150 / radius);
+    for (let k = 0; k < tr.count; k++) {
+      const a = tr.offsets[k]!;
+      const b = tr.offsets[k + 1]! - 1;
+      if (b <= a) continue;
+      for (const [from, to] of [
+        [a, b],
+        [b, a],
+      ] as const) {
+        const dot =
+          tr.points[from * 3]! * center[0] +
+          tr.points[from * 3 + 1]! * center[1] +
+          tr.points[from * 3 + 2]! * center[2];
+        if (dot < near) continue;
+        const [x, y] = frame.toPlane(
+          tr.points[to * 3]!,
+          tr.points[to * 3 + 1]!,
+          tr.points[to * 3 + 2]!,
+        );
+        if (Math.hypot(x, y) > 1) ways.push(Math.atan2(y, x));
+      }
+    }
+  }
   const node = graph.nodes[s.node[i]!];
   return {
     key: `s${i}`,
@@ -227,6 +255,7 @@ export function settlementInput(
     flavor: node?.flavor ?? 4,
     outline,
     arterials,
+    ways,
     rivers,
     coasts: coastLines(ground, reach).map((points) => ({ points })),
     port: (s.flags[i]! & SETTLEMENT_PORT) !== 0,

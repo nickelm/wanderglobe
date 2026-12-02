@@ -1,10 +1,10 @@
 /**
- * Villages and farmsteads.
+ * Village plots, hamlets and farmsteads.
  *
- * - **Villages** are street villages along the road through them, or, for clustered
- *   styles and by chance, a ring lane round a green; a few side lanes branch off.
- *   Parcels are strips along the frontage of every street, both sides, at the style's
- *   width and depth; each holds a house at its front and, on farm plots, a barn behind.
+ * - **Plots** of villages and hamlets, at the style's width and depth: a house at the
+ *   front and, on farm plots, a barn behind it (villages are planned in `plan.ts`).
+ * - **Hamlets** (D-142, WP-2.4c) are a cluster of 3 to 10 plots within about 100 m, round
+ *   a green or along the arms of a crossroads (`hamletPlots`).
  * - **Farmsteads** are two to five buildings round a yard at a field corner (the
  *   terrain's field Voronoi cells) on the farmland round a village or
  *   town, turned to the field boundary.
@@ -21,12 +21,10 @@ import type { Building } from './types';
 /** Frontage width and depth (m) of a village plot, by style. */
 export const VILLAGE_PLOT: readonly [number, number][] = [
   [22, 45],
-  [26, 50],
   [14, 26],
   [32, 50],
   [16, 22],
-  [30, 55],
-  [10, 24],
+  [24, 40],
 ];
 
 export interface StripParcel {

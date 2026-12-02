@@ -5,23 +5,17 @@
  * A tensor is stored as w (cos 2θ, sin 2θ), so opposite directions add, and the
  * field is the sum of basis tensors, each with a weight that falls off with distance:
  *
- * - a seeded **base grid** everywhere, weakly;
- * - a **grid field** along each arterial (Gaussian falloff over `arterialReach`);
- * - a **radial field** round the center (radial avenues and rings), by style;
  * - **boundary fields** along rivers and coasts;
  * - **contour fields** where the ground slopes, rising from 3% to dominate at 10%.
  *
- * The major eigenvector points along θ; the minor one across it.
+ * Plans no longer trace streets through it (D-068: no base grid, no grids along the
+ * arterials); the organic plan reads its direction to run a ward's back lane along the
+ * shore or the contour, where the field is strong. The major eigenvector points along θ.
  */
 import { Lattice, LineSet, smoothstep } from './geom';
 import type { SettlementGround } from './types';
 
 export interface FieldOptions {
-  baseAngle: number;
-  arterialReach: number;
-  radialWeight: number;
-  /** Scale (m) of the radial field's falloff. */
-  radialReach: number;
   boundaryReach: number;
   /** The contour field's weight on steep ground. */
   contourWeight: number;
@@ -70,7 +64,6 @@ export class GroundCache {
 }
 
 export interface FieldLines {
-  arterials: { points: number[]; weight: number }[];
   boundaries: { points: number[]; weight: number }[];
 }
 
@@ -78,7 +71,6 @@ export interface FieldLines {
 const FIELD_STEP = 20;
 
 export class TensorField {
-  private readonly arterials: LineSet;
   private readonly boundaries: LineSet;
   private readonly cache: Lattice<[number, number, number]>;
 
@@ -87,7 +79,6 @@ export class TensorField {
     private readonly ground: GroundCache,
     readonly options: FieldOptions,
   ) {
-    this.arterials = new LineSet(lines.arterials, 300);
     this.boundaries = new LineSet(lines.boundaries, 300);
     this.cache = new Lattice(FIELD_STEP, (x, y) => this.exact(x, y));
   }
@@ -95,22 +86,15 @@ export class TensorField {
   /** The summed tensor (w cos 2θ, w sin 2θ) and the slope at (x, y). */
   private exact(x: number, y: number): [number, number, number] {
     const o = this.options;
-    let sx = 0.08 * Math.cos(2 * o.baseAngle);
-    let sy = 0.08 * Math.sin(2 * o.baseAngle);
+    let sx = 0;
+    let sy = 0;
     const add = (angle: number, w: number) => {
       sx += w * Math.cos(2 * angle);
       sy += w * Math.sin(2 * angle);
     };
-    this.arterials.perLine(x, y, 3 * o.arterialReach, (d, a, w) =>
-      add(a, w * Math.exp(-((d / o.arterialReach) ** 2))),
-    );
     // Boundaries (coasts come as many short pieces): the nearest one only.
     const b = this.boundaries.nearest(x, y, 3 * o.boundaryReach);
     if (b.d < Infinity) add(b.angle, b.weight * Math.exp(-((b.d / o.boundaryReach) ** 2)));
-    const rr = Math.hypot(x, y);
-    if (o.radialWeight > 0 && rr > 1) {
-      add(Math.atan2(y, x), o.radialWeight * Math.exp(-((rr / o.radialReach) ** 2)));
-    }
     const [gx, gy] = this.ground.gradient(x, y);
     const slope = Math.hypot(gx, gy);
     if (slope > 0.03) {

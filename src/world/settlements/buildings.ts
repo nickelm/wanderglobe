@@ -1,11 +1,11 @@
 /**
  * Buildings: one per parcel from district and style
  * rules, turned to the parcel's frontage, inset by the district's setbacks and checked
- * to stand inside the parcel; microdistricts set slabs in parkland instead. Draws from
- * rng(seed, "settlements/buildings").fork(key), parcel by parcel.
+ * to stand inside the parcel. Draws from rng(seed, "settlements/buildings").fork(key),
+ * parcel by parcel.
  */
 import type { Rng } from '../../core/rng';
-import { boxCorners, minAreaBox, pointInPoly } from './geom';
+import { boxCorners, pointInPoly } from './geom';
 import type { Poly } from './geom';
 import type { StylePalette } from './styles';
 import { BuildingKind, District, Extra, Roof, Style } from './types';
@@ -34,15 +34,6 @@ export const DISTRICT_RULES: Readonly<Record<number, DistrictRule>> = {
     floors: [2, 4],
     kind: BuildingKind.Perimeter,
   },
-  [District.InnerGrid]: {
-    parcelArea: 520,
-    frontage: 10,
-    front: 0.5,
-    side: 0.3,
-    depth: [12, 15],
-    floors: [4, 6],
-    kind: BuildingKind.Perimeter,
-  },
   [District.Terraced]: {
     parcelArea: 170,
     frontage: 5,
@@ -60,15 +51,6 @@ export const DISTRICT_RULES: Readonly<Record<number, DistrictRule>> = {
     depth: [8, 12],
     floors: [1, 2],
     kind: BuildingKind.House,
-  },
-  [District.Microdistrict]: {
-    parcelArea: 1e9,
-    frontage: 10,
-    front: 20,
-    side: 20,
-    depth: [12, 14],
-    floors: [5, 9],
-    kind: BuildingKind.Slab,
   },
   [District.Industrial]: {
     parcelArea: 5000,
@@ -97,15 +79,6 @@ export const DISTRICT_RULES: Readonly<Record<number, DistrictRule>> = {
     floors: [1, 2],
     kind: BuildingKind.Civic,
   },
-  [District.Business]: {
-    parcelArea: 2600,
-    frontage: 20,
-    front: 8,
-    side: 6,
-    depth: [24, 40],
-    floors: [12, 40],
-    kind: BuildingKind.Tower,
-  },
   [District.Utilities]: {
     parcelArea: 1e9,
     frontage: 10,
@@ -117,12 +90,8 @@ export const DISTRICT_RULES: Readonly<Record<number, DistrictRule>> = {
   },
 };
 
-/** Parcel size by style: Nordic plots are generous, Mediterranean and Arid ones tight. */
-export const STYLE_PARCEL: readonly number[] = [1, 1.1, 0.7, 1.5, 0.6, 1.35, 0.55];
-
-function pick<T>(r: Rng, items: readonly T[]): T {
-  return items[Math.min(items.length - 1, Math.floor(r.nextFloat() * items.length))]!;
-}
+/** Parcel size by style: Nordic and Tropical plots are generous, Mediterranean and Arid ones tight. */
+export const STYLE_PARCEL: readonly number[] = [1, 0.7, 1.5, 0.6, 1.2];
 
 function pickRoof(u: number, weights: readonly [Roof, number][]): Roof {
   for (const [roof, w] of weights) {
@@ -181,13 +150,10 @@ export function parcelBuilding(
     n1 = Math.max(n1, n);
   }
   const depthWant = rule.depth[0] + r.nextFloat() * (rule.depth[1] - rule.depth[0]);
-  const arcade = style === Style.SoutheastAsian && rule.kind === BuildingKind.Terrace;
-  const front = (arcade ? 0.5 : rule.front) * (0.8 + 0.4 * r.nextFloat());
+  const front = rule.front * (0.8 + 0.4 * r.nextFloat());
   const depth = Math.min(depthWant, n1 - front - 1.5);
   let length = u1 - u0 - 2 * rule.side;
   if (rule.kind === BuildingKind.House) length = Math.min(length, 8 + r.nextFloat() * 6);
-  // Towers keep a squarish footprint, at most 45 m on a side.
-  if (rule.kind === BuildingKind.Tower) length = Math.min(length, 26 + r.nextFloat() * 19);
   if (rule.kind === BuildingKind.Shed || rule.kind === BuildingKind.Warehouse) length *= 0.9;
   const along = (u0 + u1) / 2 + (rule.kind === BuildingKind.House ? (r.nextFloat() - 0.5) * 3 : 0);
   const floorsU = r.nextFloat();
@@ -222,26 +188,13 @@ export function parcelBuilding(
   if (rule.kind === BuildingKind.Perimeter && share < 0.15) floors += 1;
   if (style === Style.Nordic && rule.kind === BuildingKind.Perimeter)
     floors = Math.max(2, floors - 2);
-  // Shophouses: a floor more over an arcade at the street.
-  if (style === Style.SoutheastAsian && rule.kind === BuildingKind.Terrace) floors += 1;
-  const tower = rule.kind === BuildingKind.Tower;
-  // Towers rise toward the downtown's center: up to 60 floors at its middle.
-  if (tower)
-    floors = Math.round(
-      floors * (1 + 0.5 * Math.max(0, 1 - share / 0.1)) * (0.6 + 0.4 * r.nextFloat()) + 4,
-    );
   const industrial = rule.kind === BuildingKind.Shed || rule.kind === BuildingKind.Warehouse;
-  const height = industrial
-    ? 7 + floorsU * 7
-    : floors * (tower ? 3.6 : FLOOR_HEIGHT) + (tower ? 2 : 0.5);
+  const height = industrial ? 7 + floorsU * 7 : floors * FLOOR_HEIGHT + 0.5;
   let roof: Roof;
   if (industrial) roof = roofU < 0.6 ? Roof.Flat : Roof.Shed;
-  else if (tower) roof = Roof.Flat;
   else if (rule.kind === BuildingKind.Perimeter)
     roof =
-      style === Style.Mediterranean ||
-      style === Style.Arid ||
-      (style === Style.Eastern && roofU < 0.5)
+      style === Style.Arid || (style === Style.Mediterranean && roofU < 0.5)
         ? Roof.Flat
         : roofU < 0.5
           ? Roof.Hip
@@ -254,15 +207,11 @@ export function parcelBuilding(
   if (!industrial && roof !== Roof.Flat && extraU < palette.chimneys) extras |= Extra.Chimney;
   if (rule.kind === BuildingKind.Perimeter && style === Style.Western && extraU > 0.7)
     extras |= Extra.Dormer;
-  if (
-    rule.kind === BuildingKind.Perimeter &&
-    (style === Style.Mediterranean || style === Style.Eastern) &&
-    extraU > 0.5
-  )
+  if (rule.kind === BuildingKind.Perimeter && style === Style.Mediterranean && extraU > 0.5)
     extras |= Extra.Balcony;
   if (roof === Roof.Flat && !industrial && extraU < 0.2) extras |= Extra.WaterTank;
   if (style === Style.Arid && rule.kind === BuildingKind.House) extras |= Extra.Courtyard;
-  const walls = tower ? palette.towerWalls : palette.walls;
+  const walls = palette.walls;
   const roofs = roof === Roof.Flat || industrial ? palette.flatRoofs : palette.roofs;
   return {
     kind: rule.kind,
@@ -279,51 +228,4 @@ export function parcelBuilding(
     roofColor: roofs[Math.floor(((colorU * 7.31) % 1) * roofs.length) % roofs.length]!,
     extras,
   };
-}
-
-/**
- * Microdistrict slabs: rows of five- and nine-story slabs in parkland inside the block,
- * with a school where one fits.
- */
-export function microdistrictSlabs(
-  block: Poly,
-  palette: StylePalette,
-  r: Rng,
-): Omit<Building, 'parcel' | 'block' | 'landmark'>[] {
-  const box = minAreaBox(block);
-  const angle = Math.atan2(box.uy, box.ux);
-  const out: Omit<Building, 'parcel' | 'block' | 'landmark'>[] = [];
-  const rowGap = 48;
-  const rows = Math.max(1, Math.floor((2 * box.hv - 30) / rowGap));
-  for (let k = 0; k < rows; k++) {
-    const v = -box.hv + 22 + rowGap * (k + 0.5) * ((2 * box.hv - 44) / (rowGap * rows));
-    const slabLen = 55 + r.nextFloat() * 35;
-    const count = Math.max(1, Math.floor((2 * box.hu - 30) / (slabLen + 25)));
-    const nine = r.nextFloat() < 0.45;
-    for (let j = 0; j < count; j++) {
-      const u = -box.hu + 15 + (j + 0.5) * ((2 * box.hu - 30) / count);
-      const cx = box.cx + box.ux * u - box.uy * v;
-      const cy = box.cy + box.uy * u + box.ux * v;
-      const hl = slabLen / 2;
-      const hw = 6.5;
-      if (!boxInside(block, cx, cy, angle, hl + 8, hw + 8)) continue;
-      const floors = nine ? 9 : 5;
-      out.push({
-        kind: BuildingKind.Slab,
-        x: cx,
-        y: cy,
-        angle,
-        halfLength: hl,
-        halfWidth: hw,
-        height: floors * FLOOR_HEIGHT + 0.5,
-        floors,
-        roof: Roof.Flat,
-        roofHeight: 0,
-        wall: pick(r, palette.walls),
-        roofColor: pick(r, palette.flatRoofs),
-        extras: Extra.Balcony,
-      });
-    }
-  }
-  return out;
 }

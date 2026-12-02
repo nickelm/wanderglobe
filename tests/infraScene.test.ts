@@ -42,7 +42,8 @@ describe('local frame helpers', () => {
 
   it('grows urban areas with population', () => {
     expect(urbanRadius(1e6)).toBeGreaterThan(urbanRadius(1e5));
-    expect(urbanRadius(100)).toBe(500);
+    expect(urbanRadius(100)).toBe(200);
+    expect(urbanRadius(50)).toBeLessThanOrEqual(100);
   });
 });
 

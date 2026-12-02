@@ -2,10 +2,11 @@
  * A settlement's plan: streets, blocks, parcels,
  * districts, buildings, landmarks and candidate targets, from its input alone.
  *
- * - **Cities and towns**: an old core of wards where the style has one, streets traced
- *   through the tensor field round it, blocks from the street graph's faces, districts,
- *   parcels and one building per parcel; towns trace wider and with fewer districts.
- * - **Villages**: a street village or a green, with strip parcels along the frontage.
+ * - **Cities, towns and villages** grow from an organic core (`oldCore.ts`, D-068):
+ *   wards round a market square or a green, radial streets to where the roads arrive, a
+ *   ring round a town's core, lanes round every built ward; blocks from the street
+ *   graph's faces, districts by ward, parcels and buildings by district and style.
+ *   Villages keep no ring and build plots with a house and, on farms, a barn.
  * - **Farmsteads** round villages and towns at field corners.
  *
  * Streams (each forked by the settlement's key, so plans are independent of the order
@@ -16,13 +17,7 @@
 import { rng } from '../../core/rng';
 import type { Rng, WorldSeed } from '../../core/rng';
 import { blocksFromFaces } from './blocks';
-import {
-  DISTRICT_RULES,
-  microdistrictSlabs,
-  parcelBuilding,
-  STYLE_PARCEL,
-  boxInside,
-} from './buildings';
+import { DISTRICT_RULES, parcelBuilding, STYLE_PARCEL, boxInside } from './buildings';
 import { assignDistricts, districtGround } from './districts';
 import type { BlockContext } from './districts';
 import { SettlementFrame } from './frame';
@@ -35,20 +30,17 @@ import {
   pointInPoly,
   polyArea,
   polyCentroid,
-  polylineDist,
   polylineLength,
   segDist,
   segIntersect,
-  simplify,
   SpatialHash,
 } from './geom';
 import type { Poly } from './geom';
 import { buildGraph, faces } from './graph';
 import type { GraphLine } from './graph';
 import { landmarkName } from './landmarks';
-import { oldCore } from './oldCore';
+import { organicCore, wardAt, WardState } from './oldCore';
 import { subdivideBlock } from './parcels';
-import { traceStreets } from './streets';
 import { PALETTES } from './styles';
 import { GroundCache, TensorField } from './tensorField';
 import {
@@ -76,13 +68,11 @@ import type {
   SettlementPlan,
   Street,
 } from './types';
-import { farmstead, fieldCorner, plotBuildings, stripParcels, VILLAGE_PLOT } from './village';
+import { boxesOverlap, farmstead, fieldCorner, plotBuildings, VILLAGE_PLOT } from './village';
 
 /** Vehicle streets steeper than this become paths, and than STAIRS_GRADE stairs. */
 export const GRADE_LIMIT = 0.1;
 export const STAIRS_GRADE = 0.25;
-/** Streets stop on ground steeper than this. */
-const STEEP = 0.3;
 
 type B = Omit<Building, 'parcel' | 'block' | 'landmark'>;
 
@@ -249,15 +239,32 @@ class Context {
     let slopedMinorAlong = 0;
     let steepVehicle = 0;
     let inWater = 0;
+    // Per 250 m tile: c, s and length of the streets' pieces.
+    const tiles = new Map<number, [number, number, number]>();
     this.streets.forEach((s, k) => {
       streetLength[s.kind] = (streetLength[s.kind] ?? 0) + polylineLength(s.points);
+      if (s.kind >= StreetKind.Major && s.kind <= StreetKind.Lane)
+        for (let i = 0; i + 3 < s.points.length; i += 2) {
+          const dx = s.points[i + 2]! - s.points[i]!;
+          const dy = s.points[i + 3]! - s.points[i + 1]!;
+          const l = Math.hypot(dx, dy);
+          const a = 4 * Math.atan2(dy, dx);
+          const key =
+            Math.floor((s.points[i]! + dx / 2) / 250) * 65536 +
+            Math.floor((s.points[i + 1]! + dy / 2) / 250);
+          const t = tiles.get(key) ?? [0, 0, 0];
+          t[0] += l * Math.cos(a);
+          t[1] += l * Math.sin(a);
+          t[2] += l;
+          tiles.set(key, t);
+        }
       if (
         s.kind !== StreetKind.Arterial &&
         s.kind <= StreetKind.Lane &&
         s.grade > GRADE_LIMIT + 1e-9
       )
         steepVehicle++;
-      if (this.traced[k] !== StreetKind.Minor) return;
+      if (this.traced[k] !== StreetKind.Minor && this.traced[k] !== StreetKind.Lane) return;
       const p = s.points;
       for (let i = 0; i + 3 < p.length; i += 2) {
         const L = Math.hypot(p[i + 2]! - p[i]!, p[i + 3]! - p[i + 1]!);
@@ -305,9 +312,21 @@ class Context {
       noFrontage,
       inWater,
       droppedBlocks: this.dropped,
+      gridOrder: gridOrder(tiles),
       ms,
     };
   }
+}
+
+/** The grid order of per-tile sums (c, s, length): Σ |(c, s)| / Σ length. */
+function gridOrder(tiles: Map<number, [number, number, number]>): number {
+  let m = 0;
+  let w = 0;
+  for (const [c, s, l] of tiles.values()) {
+    m += Math.hypot(c, s);
+    w += l;
+  }
+  return w > 0 ? m / w : 0;
 }
 
 /** Plans one settlement. Pure and deterministic in (input, seed). */
@@ -318,9 +337,10 @@ export function planSettlement(
 ): SettlementPlan {
   const t0 = performance.now();
   const ctx = new Context(input, seed, opts);
-  if (input.tier === Tier.Village) planVillage(ctx);
-  else planTown(ctx);
-  if (input.tier !== Tier.City && opts.fieldSeed !== undefined) addFarmsteads(ctx);
+  if (input.tier === Tier.Hamlet) planHamlet(ctx);
+  else planOrganic(ctx);
+  if ((input.tier === Tier.Town || input.tier === Tier.Village) && opts.fieldSeed !== undefined)
+    addFarmsteads(ctx);
   addBridges(ctx);
   placeAnchors(ctx);
   compact(ctx);
@@ -349,115 +369,282 @@ function meanRadius(ctx: Context): number {
   return ctx.outline.reduce((a, b) => a + b, 0) / ctx.outline.length;
 }
 
-function planTown(ctx: Context): void {
+/** The organic plan's settings by tier: ring (share of the radius, least, most), ward spacing at the center and the edge, the square's inradius, suburbs kept near the ring and at the edge, and the least number of radial streets. */
+const TIER_PLAN: Record<
+  number,
+  {
+    ring: [number, number, number] | null;
+    spacing: [number, number];
+    square: number;
+    suburbs: [number, number];
+    radials: number;
+  }
+> = {
+  [Tier.City]: {
+    ring: [0.3, 300, 900],
+    spacing: [70, 180],
+    square: 34,
+    suburbs: [1, 0.7],
+    radials: 4,
+  },
+  [Tier.Town]: {
+    ring: [0.4, 110, 400],
+    spacing: [60, 130],
+    square: 24,
+    suburbs: [0.95, 0.6],
+    radials: 3,
+  },
+  [Tier.Village]: { ring: null, spacing: [42, 72], square: 18, suburbs: [1, 0.9], radials: 2 },
+};
+
+/**
+ * Bearings of gates without a road: the tracks that leave the settlement first (D-140),
+ * then seeded bearings away from the roads' and each other's, until the tier's count.
+ */
+function gateBearings(ctx: Context, want: number, r: Rng): number[] {
+  const taken: number[] = [];
+  for (const a of ctx.input.arterials) {
+    const p = a.points;
+    for (const [i, j] of [
+      [0, 2],
+      [p.length - 2, p.length - 4],
+    ] as const) {
+      if (p.length < 4) continue;
+      const d = Math.hypot(p[i]!, p[i + 1]!);
+      if (d > meanRadius(ctx) * 0.8) taken.push(Math.atan2(p[i + 1]!, p[i]!));
+      void j;
+    }
+  }
+  const gap = (a: number) =>
+    taken.reduce((m, b) => {
+      let d = Math.abs(a - b) % (2 * Math.PI);
+      if (d > Math.PI) d = 2 * Math.PI - d;
+      return Math.min(m, d);
+    }, Math.PI);
+  const out: number[] = [];
+  for (const a of ctx.input.ways ?? []) {
+    if (gap(a) < Math.PI / 5) continue;
+    out.push(a);
+    taken.push(a);
+  }
+  const base = r.nextFloat() * 2 * Math.PI;
+  for (let k = 0; taken.length < want && k < 24; k++) {
+    const a = base + k * 2.39996 + (r.nextFloat() - 0.5) * 0.3;
+    if (gap(a) < (2 * Math.PI) / (want + 2)) continue;
+    const d = ctx.extent(a) * 0.9;
+    if (ctx.water(d * Math.cos(a), d * Math.sin(a), 5)) continue;
+    out.push(a);
+    taken.push(a);
+  }
+  return out;
+}
+
+/** The part of the line through (x, y) along `angle` inside convex polygon `p`, or null. */
+function chordThrough(p: Poly, x: number, y: number, angle: number): number[] | null {
+  const ux = Math.cos(angle);
+  const uy = Math.sin(angle);
+  let t0 = -Infinity;
+  let t1 = Infinity;
+  const n = p.length / 2;
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    // Inward normal of a counterclockwise edge.
+    const ex = p[j * 2]! - p[i * 2]!;
+    const ey = p[j * 2 + 1]! - p[i * 2 + 1]!;
+    const nx = -ey;
+    const ny = ex;
+    const num = (x - p[i * 2]!) * nx + (y - p[i * 2 + 1]!) * ny;
+    const den = ux * nx + uy * ny;
+    if (Math.abs(den) < 1e-9) {
+      if (num < 0) return null;
+      continue;
+    }
+    const t = -num / den;
+    if (den > 0) t0 = Math.max(t0, t);
+    else t1 = Math.min(t1, t);
+  }
+  if (!(t1 - t0 > 10)) return null;
+  return [x + ux * t0, y + uy * t0, x + ux * t1, y + uy * t1];
+}
+
+/**
+ * The organic plan (D-068) of a city, town or village: wards from `organicCore`, their
+ * edges the streets (radials to the gates, the ring, lanes round every built ward, a
+ * fifth of the core's inner lanes left out so wards merge, never into a dead end), a
+ * back lane along the shore
+ * or the contour through large suburb wards, then blocks, districts, parcels and buildings
+ * as before. Wards left as fields stay natural ground.
+ */
+function planOrganic(ctx: Context): void {
   const { input, palette } = ctx;
-  const city = input.tier === Tier.City;
+  const tier = input.tier;
+  const village = tier === Tier.Village;
+  const t = TIER_PLAN[tier] ?? TIER_PLAN[Tier.Village]!;
   const R = meanRadius(ctx);
   const rs = ctx.stream('streets');
-  // The old core.
-  let core = null;
-  if (palette.oldCore) {
-    const rc = city
-      ? Math.min(900, Math.max(300, 0.16 * R))
-      : Math.min(420, Math.max(180, 0.2 * R));
-    core = oldCore(rc, city ? 45 : 18, (x, y) => ctx.water(x, y), rs.fork('core'));
-    ctx.coreRadius = rc;
+  const sp = palette.spacing;
+  const ringRadius = t.ring ? Math.min(t.ring[2], Math.max(t.ring[1], t.ring[0] * R)) : 0;
+  const roads = input.arterials.map((a) => a.points);
+  const bearings = gateBearings(ctx, t.radials, rs.fork('gates'));
+  // The square beside a road that runs through the center, not astride it: on the
+  // flatter dry side.
+  let center: [number, number] = [0, 0];
+  let nearest = { d: Infinity, x: 0, y: 0, angle: 0 };
+  for (const a of input.arterials) {
+    const p = a.points;
+    for (let i = 0; i + 3 < p.length; i += 2) {
+      const q = segDist(0, 0, p[i]!, p[i + 1]!, p[i + 2]!, p[i + 3]!);
+      if (q.d < nearest.d)
+        nearest = {
+          d: q.d,
+          x: p[i]! + (p[i + 2]! - p[i]!) * q.t,
+          y: p[i + 1]! + (p[i + 3]! - p[i + 1]!) * q.t,
+          angle: Math.atan2(p[i + 3]! - p[i + 1]!, p[i + 2]! - p[i]!),
+        };
+    }
   }
-  // The field.
-  const main = input.arterials.slice().sort((a, b) => a.roadClass - b.roadClass)[0];
-  const baseAngle =
-    main && main.points.length >= 4
-      ? Math.atan2(main.points[3]! - main.points[1]!, main.points[2]! - main.points[0]!)
-      : rs.nextFloat() * Math.PI;
-  const boundaries = [
-    ...input.rivers.map((r) => ({ points: r.points, weight: 1.2 })),
-    ...input.coasts.map((c) => ({ points: c.points, weight: 1.2 })),
-  ];
+  const clear = t.square + STREET_HALF_WIDTH[StreetKind.Arterial]! + 4;
+  if (nearest.d < clear) {
+    let best = Infinity;
+    for (const side of [1, -1]) {
+      const x = nearest.x - Math.sin(nearest.angle) * clear * side;
+      const y = nearest.y + Math.cos(nearest.angle) * clear * side;
+      const cost = ctx.slope(x, y) + (ctx.water(x, y, t.square) ? 10 : 0) + side * 1e-6;
+      if (cost < best) {
+        best = cost;
+        center = [x, y];
+      }
+    }
+  }
+  const core = organicCore(
+    {
+      extent: (a) => ctx.extent(a),
+      ringRadius: Math.min(ringRadius, R * 0.6),
+      spacing: [t.spacing[0] * sp, t.spacing[1] * sp],
+      square: t.square,
+      center,
+      roads,
+      bearings,
+      water: (x, y) => ctx.water(x, y, 2),
+      slope: (x, y) => ctx.slope(x, y),
+      height: (x, y) => ctx.ground.height(x, y),
+      suburbs: t.suburbs,
+    },
+    rs.fork('core'),
+  );
+  ctx.coreRadius = core.ringRadius;
+  const { wards } = core;
+  const built = (s: WardState) =>
+    s === WardState.Square || s === WardState.Core || s === WardState.Suburb;
+  const stateOf = (i: number) => (i >= 0 ? wards[i]!.state : WardState.Field);
+  // The streets.
+  const radialKind = village ? StreetKind.Minor : StreetKind.Major;
+  const lines: GraphLine[] = input.arterials.map((a) => ({
+    kind: StreetKind.Arterial,
+    points: a.points,
+    extend: false,
+  }));
+  for (const l of core.radials) lines.push({ kind: radialKind, points: l, extend: true });
+  const ring = new Set(core.ring);
+  // Corner degrees over the streets laid, so leaving a lane out never makes a dead end.
+  const ckey = (x: number, y: number) => `${Math.round(x * 2)},${Math.round(y * 2)}`;
+  const degree = new Map<string, number>();
+  const laid: { e: (typeof core.edges)[number]; kind: StreetKind }[] = [];
+  core.edges.forEach((e, ei) => {
+    if (e.radial) return;
+    const wa = wards[e.a]!;
+    const wb = e.b >= 0 ? wards[e.b]! : null;
+    // The two rows either side of a road meet on the road itself.
+    if (wb && wa.road >= 0 && wa.road === wb.road && wa.side !== wb.side) return;
+    const sa = wa.state;
+    const sb = stateOf(e.b);
+    let kind: StreetKind;
+    if (ring.has(ei)) kind = village ? StreetKind.Lane : StreetKind.Major;
+    else if (built(sa) || built(sb))
+      kind =
+        sa === WardState.Square || sb === WardState.Square ? StreetKind.Minor : StreetKind.Lane;
+    else return;
+    laid.push({ e, kind });
+    for (const k of [ckey(e.points[0], e.points[1]), ckey(e.points[2], e.points[3])])
+      degree.set(k, (degree.get(k) ?? 0) + 1);
+  });
+  for (const r0 of core.radials)
+    for (let i = 0; i + 1 < r0.length; i += 2) {
+      const k = ckey(r0[i]!, r0[i + 1]!);
+      degree.set(k, (degree.get(k) ?? 0) + (i === 0 || i + 2 >= r0.length ? 1 : 2));
+    }
+  for (const { e, kind } of laid) {
+    // Inside the core some lanes are left out so wards merge, never into a dead end.
+    const ka = ckey(e.points[0], e.points[1]);
+    const kb = ckey(e.points[2], e.points[3]);
+    if (
+      kind === StreetKind.Lane &&
+      wards[e.a]!.state === WardState.Core &&
+      stateOf(e.b) === WardState.Core &&
+      degree.get(ka)! >= 3 &&
+      degree.get(kb)! >= 3 &&
+      rs.nextFloat() < 0.2
+    ) {
+      degree.set(ka, degree.get(ka)! - 1);
+      degree.set(kb, degree.get(kb)! - 1);
+      continue;
+    }
+    lines.push({ kind, points: [...e.points], extend: false });
+  }
+  // Back lanes along the shore or the contour through large suburb wards.
   const field = new TensorField(
     {
-      arterials: input.arterials.map((a) => ({
-        points: a.points,
-        weight: [1.1, 0.9][a.roadClass] ?? 0.9,
-      })),
-      boundaries,
+      boundaries: [
+        ...input.rivers.map((rv) => ({ points: rv.points, weight: 1.2 })),
+        ...input.coasts.map((c) => ({ points: c.points, weight: 1.2 })),
+      ],
     },
     ctx.ground,
-    {
-      baseAngle,
-      arterialReach: city ? 600 : 400,
-      radialWeight: palette.radial * (city ? 1 : 0.5),
-      radialReach: 0.6 * R,
-      boundaryReach: 250,
-      contourWeight: 6,
-    },
+    { boundaryReach: 200, contourWeight: 6 },
   );
-  const rc = ctx.coreRadius;
-  const inside = new Lattice(
-    8,
-    (x, y) =>
-      ctx.share(x, y) < 1 &&
-      Math.hypot(x, y) > rc + 5 &&
-      !ctx.water(x, y, 4) &&
-      ctx.slope(x, y) < STEEP,
-  );
-  const domain = { inside: (x: number, y: number) => inside.nearest(x, y) };
-  const sp = palette.spacing;
-  const separation: [number, number] = city ? [240 * sp, 95 * sp] : [280 * sp, 115 * sp];
-  const seeds: [number, number][] = [];
-  if (core)
-    for (let i = 0; i < core.ring.length - 2; i += 8)
-      seeds.push([core.ring[i]! * 1.05, core.ring[i + 1]! * 1.05]);
-  seeds.push([0, 0], [R * 0.3, 0], [-R * 0.3, 0], [0, R * 0.3], [0, -R * 0.3]);
-  const traced = traceStreets(
-    field,
-    domain,
-    input.arterials.map((a) => a.points),
-    seeds,
-    {
-      separation,
-      minLength: [150, 60],
-      step: 10,
-      maxSteps: 600,
-      maxLines: city ? 1500 : 500,
-      // Streets space out toward the edge: suburbs have longer blocks than the center.
-      scale: (x, y) => 1 + 0.9 * Math.min(1, Math.max(0, (ctx.share(x, y) - 0.3) / 0.7)),
-      // On slopes above the grade limit, minor streets keep to the contours: a step
-      // within 60° of the fall line ends the line (majors, paths and stairs cross).
-      accept: (x, y, vx, vy, level) => {
-        if (level === 0) return true;
-        const [gx, gy] = ctx.ground.gradient(x, y);
-        const g = Math.hypot(gx, gy);
-        return g <= GRADE_LIMIT || Math.abs(vx * gx + vy * gy) / g < 0.5;
-      },
-    },
-    rs,
-  );
-  // The graph.
-  const lines: GraphLine[] = [
-    ...input.arterials.map((a) => ({ kind: StreetKind.Arterial, points: a.points, extend: false })),
-    ...traced.map((t) => ({
-      kind: t.level === 0 ? StreetKind.Major : StreetKind.Minor,
-      points: t.points,
-      extend: true,
-    })),
-  ];
-  if (core) {
-    lines.push({ kind: StreetKind.Major, points: core.ring, extend: false });
-    for (const l of core.lanes) lines.push({ kind: StreetKind.Lane, points: l, extend: true });
+  const s0 = t.spacing[0] * sp;
+  for (const w of wards) {
+    if (w.state !== WardState.Suburb || polyArea(w.polygon) < 1.6 * s0 * s0) continue;
+    const f = field.at(w.x, w.y);
+    if (f.strength < 0.5) continue;
+    const chord = chordThrough(w.polygon, w.x, w.y, f.angle);
+    if (chord) lines.push({ kind: StreetKind.Lane, points: chord, extend: true });
   }
-  const graph = buildGraph(lines, 0.45 * separation[1]);
+  const graph = buildGraph(lines, 8);
   ctx.addStreets(graph.edges);
-  // Blocks.
+  // Blocks: the faces of built wards; faces in fields are natural ground.
   const { polygons, dropped } = blocksFromFaces(faces(graph));
   ctx.dropped = dropped;
   const contexts: BlockContext[] = [];
   const kept: Poly[] = [];
+  const radialSet = new LineSet(
+    core.radials.map((points) => ({ points })),
+    150,
+  );
   for (const poly of polygons) {
     const [cx, cy] = polyCentroid(poly);
-    if (ctx.water(cx, cy, 0) || ctx.share(cx, cy) > 1.15) {
+    if (ctx.water(cx, cy, 0) || ctx.share(cx, cy) > 1.1) {
       ctx.dropped++;
       continue;
     }
+    // The ward: a vote of the centroid and the corners drawn a third of the way in.
+    const votes = new Map<WardState, number>();
+    const vote = (x: number, y: number) => {
+      const s = wards[wardAt(core, x, y)]!.state;
+      votes.set(s, (votes.get(s) ?? 0) + 1);
+    };
+    vote(cx, cy);
+    vote(cx, cy);
+    for (let i = 0; i < poly.length; i += 2)
+      vote(cx + (poly[i]! - cx) * 0.66, cy + (poly[i + 1]! - cy) * 0.66);
+    let ward: WardState = WardState.Field;
+    let most = -1;
+    for (const [s, n] of votes)
+      if (n > most || (n === most && built(s))) {
+        most = n;
+        ward = s as WardState;
+      }
+    if (!built(ward)) continue;
     let slope = ctx.slope(cx, cy);
     for (let i = 0; i < poly.length; i += 2)
       slope = Math.max(slope, ctx.slope(poly[i]!, poly[i + 1]!));
@@ -470,54 +657,66 @@ function planTown(ctx: Context): void {
       arterial: ctx.distTo(ctx.lineSets.arterials, cx, cy),
       slope,
       area: polyArea(poly),
-      inCore: rc > 0 && Math.hypot(cx, cy) < rc,
+      ward,
+      beyondRing: Math.hypot(cx, cy) - core.ringRadius,
+      radial: Math.min(2000, radialSet.nearest(cx, cy, 2000).d),
     });
   }
   const rd = ctx.stream('districts');
-  const districts = assignDistricts(contexts, input.tier, input.style, palette, input.port, rd);
-  // The market square: the core block holding the square's centroid.
-  const squareAt = core ? polyCentroid(core.square) : null;
+  const districts = assignDistricts(contexts, tier, input.style, input.port, rd);
   const rp = ctx.stream('parcels');
   const rb = ctx.stream('buildings');
+  const green = village && rs.nextFloat() < palette.green;
+  let squareAt: [number, number] | null = null;
+  const [pw, pd] = VILLAGE_PLOT[input.style] ?? VILLAGE_PLOT[0]!;
   kept.forEach((poly, bi) => {
-    let district = districts[bi]!;
+    const c = contexts[bi]!;
+    const district = districts[bi]!;
     let ground = districtGround(district, rd);
-    const square = squareAt && pointInPoly(squareAt[0], squareAt[1], poly);
-    if (square) {
-      district = District.Civic;
-      ground = Ground.Square;
+    if (c.ward === WardState.Square) {
+      ground = green ? Ground.Park : Ground.Square;
+      if (!squareAt || Math.hypot(c.cx, c.cy) < Math.hypot(...squareAt)) squareAt = [c.cx, c.cy];
     }
-    const block: Block = {
+    ctx.blocks.push({
       polygon: poly,
       district,
       ground,
       area: polyArea(poly),
       height: 0,
-      slope: contexts[bi]!.slope,
-    };
-    ctx.blocks.push(block);
-    const share = contexts[bi]!.share;
-    const rule = DISTRICT_RULES[district]!;
+      slope: c.slope,
+    });
     if (district === District.Civic || district === District.Utilities) {
       ctx.parcels.push({ polygon: poly, block: bi, frontage: longestEdge(poly) });
       return;
     }
-    if (district === District.Microdistrict) {
-      const pi = ctx.parcels.length;
-      ctx.parcels.push({ polygon: poly, block: bi, frontage: longestEdge(poly) });
-      for (const b of microdistrictSlabs(poly, palette, rb.fork(`m${bi}`)))
-        ctx.addBuilding(b, pi, bi);
+    // Villages: plots with a house at the front and, on farms, a barn behind.
+    if (village && district === District.Detached) {
+      for (const p of subdivideBlock(poly, pw * pd * 0.6, pw * 0.5, rp)) {
+        const pi = ctx.parcels.length;
+        ctx.parcels.push({ polygon: p.polygon, block: bi, frontage: p.frontage });
+        const plot = { polygon: p.polygon, frontage: p.frontage, street: 0 };
+        for (const b of plotBuildings(
+          plot,
+          input.style,
+          palette,
+          rb.nextFloat() < palette.farms,
+          rb,
+        ))
+          ctx.addBuilding(b, pi, bi);
+      }
       return;
     }
+    const rule = DISTRICT_RULES[district]!;
     const target = rule.parcelArea * (STYLE_PARCEL[input.style] ?? 1);
     for (const p of subdivideBlock(poly, target, rule.frontage, rp)) {
       const pi = ctx.parcels.length;
       ctx.parcels.push({ polygon: p.polygon, block: bi, frontage: p.frontage });
-      const b = parcelBuilding(p.polygon, p.frontage, district, input.style, palette, share, rb);
+      const b = parcelBuilding(p.polygon, p.frontage, district, input.style, palette, c.share, rb);
       if (b) ctx.addBuilding(b, pi, bi);
     }
   });
-  addTownLandmarks(ctx, squareAt);
+  if (village) addVillageLandmarks(ctx, squareAt);
+  else addTownLandmarks(ctx, squareAt);
   finishBlocks(ctx);
 }
 
@@ -655,7 +854,7 @@ function addTownLandmarks(ctx: Context, square: [number, number] | null): void {
   const r = ctx.stream('landmarks');
   const taken = new Set<number>();
   const at = square ?? [0, 0];
-  const central = [District.OldCore, District.InnerGrid, District.Terraced, District.Detached];
+  const central = [District.OldCore, District.Terraced, District.Detached];
   const worship = city ? LandmarkKind.Cathedral : LandmarkKind.Church;
   landmarkOnParcel(
     ctx,
@@ -696,12 +895,7 @@ function addTownLandmarks(ctx: Context, square: [number, number] | null): void {
     );
   }
   // A TV tower on a city's high ground, a water tower on a town's.
-  if (
-    city &&
-    (input.style === Style.Western ||
-      input.style === Style.Eastern ||
-      input.style === Style.American)
-  ) {
+  if (city && input.style === Style.Western) {
     const p = highPoint(ctx, 0.2, 0.85, 200);
     if (p)
       ctx.addLandmark(
@@ -710,7 +904,7 @@ function addTownLandmarks(ctx: Context, square: [number, number] | null): void {
           x: p[0],
           y: p[1],
           size: 8,
-          height: input.style === Style.Eastern ? 220 : 180,
+          height: 180,
           building: -1,
         },
         r,
@@ -905,173 +1099,214 @@ function addTownLandmarks(ctx: Context, square: [number, number] | null): void {
   });
 }
 
-function planVillage(ctx: Context): void {
+/**
+ * A hamlet (D-142, WP-2.4c): 3 to 10 plots within about 100 m, round a green or along the
+ * arms of a crossroads, each with a house at its front and, on farms, a barn behind; a
+ * lane out along each road or track that leaves it. One block of gardens round the
+ * plots, and the green its own.
+ */
+function planHamlet(ctx: Context): void {
   const { input, palette } = ctx;
-  const R = meanRadius(ctx);
-  const rs = ctx.stream('streets');
-  const streets: { points: number[]; kind: StreetKind }[] = [];
-  // The main street: the arterial nearest the center, else a lane along the contour.
-  let main: number[] | null = null;
-  let bestD = 300;
-  for (const a of input.arterials) {
-    const d = polylineDist(0, 0, a.points).d;
-    if (d < bestD) {
-      bestD = d;
-      main = a.points;
-    }
-  }
-  const angle0 = (() => {
-    const [gx, gy] = ctx.ground.gradient(0, 0);
-    return Math.hypot(gx, gy) > 0.02 ? Math.atan2(gy, gx) + Math.PI / 2 : rs.nextFloat() * Math.PI;
-  })();
-  if (main) {
-    for (const a of input.arterials) streets.push({ points: a.points, kind: StreetKind.Arterial });
-  } else {
-    const c = Math.cos(angle0);
-    const s = Math.sin(angle0);
-    main = [];
-    for (let t = -R; t <= R + 1e-6; t += R / 8) main.push(t * c, t * s);
-    streets.push({ points: main, kind: StreetKind.Lane });
-  }
-  // A green for clustered villages.
-  const greenChance =
-    input.style === Style.Mediterranean || input.style === Style.Arid
-      ? 0.7
-      : input.style === Style.Nordic
-        ? 0.1
-        : 0.35;
-  let green: Poly | null = null;
-  if (rs.nextFloat() < greenChance) {
-    const g = 30 + rs.nextFloat() * 25;
-    const n = polylineDist(0, 0, main);
-    const ox = -Math.sin(n.angle) * (g + 15);
-    const oy = Math.cos(n.angle) * (g + 15);
-    const ring: number[] = [];
-    green = [];
-    for (let k = 0; k <= 12; k++) {
-      const a = (k / 12) * 2 * Math.PI;
-      ring.push(ox + (g + 5) * Math.cos(a), oy + (g + 5) * Math.sin(a));
-      if (k < 12) green.push(ox + g * Math.cos(a), oy + g * Math.sin(a));
-    }
-    if (!ctx.water(ox, oy, 20)) streets.push({ points: ring, kind: StreetKind.Lane });
-    else green = null;
-  }
-  // Side lanes.
-  const lanes = 1 + Math.floor(R / 250) + Math.floor(rs.nextFloat() * 2);
-  const mainLen = polylineLength(main);
-  for (let k = 0; k < lanes; k++) {
-    const at = (0.15 + 0.7 * rs.nextFloat()) * mainLen;
-    // The point and direction at `at` along the main street.
-    let acc = 0;
-    let px = 0;
-    let py = 0;
-    let dir = 0;
-    for (let i = 0; i + 3 < main.length; i += 2) {
-      const L = Math.hypot(main[i + 2]! - main[i]!, main[i + 3]! - main[i + 1]!);
-      if (acc + L >= at) {
-        const t = (at - acc) / L;
-        px = main[i]! + (main[i + 2]! - main[i]!) * t;
-        py = main[i + 1]! + (main[i + 3]! - main[i + 1]!) * t;
-        dir = Math.atan2(main[i + 3]! - main[i + 1]!, main[i + 2]! - main[i]!);
-        break;
+  const r = ctx.stream('streets');
+  const rb = ctx.stream('buildings');
+  const R = Math.max(40, meanRadius(ctx));
+  const want = Math.max(3, Math.min(10, Math.round(input.population / 10) + 2));
+  // The main way: a road, else a track, else along the contour.
+  let way: number;
+  const road = input.arterials.find((a) => a.points.length >= 4);
+  if (road) {
+    const p = road.points;
+    let best = 0;
+    let bd = Infinity;
+    for (let i = 0; i + 3 < p.length; i += 2) {
+      const q = segDist(0, 0, p[i]!, p[i + 1]!, p[i + 2]!, p[i + 3]!);
+      if (q.d < bd) {
+        bd = q.d;
+        best = Math.atan2(p[i + 3]! - p[i + 1]!, p[i + 2]! - p[i]!);
       }
-      acc += L;
     }
-    if (ctx.share(px, py) > 1) continue;
-    const side = rs.nextFloat() < 0.5 ? 1 : -1;
-    const len = R * (0.4 + 0.5 * rs.nextFloat());
-    const a = dir + side * (Math.PI / 2 + (rs.nextFloat() - 0.5) * 0.5);
-    const pts: number[] = [px, py];
-    for (let t = 20; t <= len; t += 20) {
-      const x = px + t * Math.cos(a);
-      const y = py + t * Math.sin(a);
-      if (ctx.water(x, y, 6) || ctx.share(x, y) > 1.2) break;
-      pts.push(x, y);
+    way = best;
+  } else if (input.ways && input.ways.length) way = input.ways[0]!;
+  else {
+    const [gx, gy] = ctx.ground.gradient(0, 0);
+    way = Math.hypot(gx, gy) > 0.02 ? Math.atan2(gy, gx) + Math.PI / 2 : r.nextFloat() * Math.PI;
+  }
+  const green = r.nextFloat() < palette.green;
+  const [pw, pd] = VILLAGE_PLOT[input.style] ?? VILLAGE_PLOT[0]!;
+  const w = Math.min(pw, 24);
+  const d = Math.min(pd, 34);
+  const streets: { kind: number; points: number[] }[] = [];
+  const plots: { x: number; y: number; angle: number }[] = [];
+  let greenPoly: Poly | null = null;
+  // Lanes out to the edge along the ways that leave it.
+  const arms: number[] = [way, way + Math.PI];
+  for (const a of input.ways ?? [])
+    if (arms.every((b) => lineAngleDiff(a, b) > 0.6 || Math.cos(a - b) < 0)) arms.push(a);
+  if (green) {
+    const g = 12 + r.nextFloat() * 8;
+    greenPoly = [];
+    const ring: number[] = [];
+    for (let k = 0; k <= 10; k++) {
+      const a = (k / 10) * 2 * Math.PI;
+      ring.push((g + 3) * Math.cos(a), (g + 3) * Math.sin(a));
+      if (k < 10) greenPoly.push(g * Math.cos(a), g * Math.sin(a));
     }
-    if (pts.length >= 6) streets.push({ points: simplify(pts, 1), kind: StreetKind.Lane });
+    streets.push({ kind: StreetKind.Lane, points: ring });
+    for (const a of arms)
+      streets.push({
+        kind: StreetKind.Lane,
+        points: [(g + 3) * Math.cos(a), (g + 3) * Math.sin(a), R * Math.cos(a), R * Math.sin(a)],
+      });
+    // Plots round the green, fronting it.
+    const a0 = r.nextFloat() * 2 * Math.PI;
+    const n = 12;
+    const off = g + 3 + STREET_HALF_WIDTH[StreetKind.Lane]! + 2 + d / 2;
+    for (let k = 0; k < n; k++) {
+      const a = a0 + ((k + (r.nextFloat() - 0.5) * 0.4) / n) * 2 * Math.PI;
+      plots.push({ x: off * Math.cos(a), y: off * Math.sin(a), angle: a - Math.PI / 2 });
+    }
+    // More along the lanes out, where the ring is full.
+    for (let j = 0; j < 3; j++)
+      for (const a of arms)
+        for (const side of [1, -1]) {
+          const along = g + 3 + d + w / 2 + j * (w + 2);
+          const o = STREET_HALF_WIDTH[StreetKind.Lane]! + 2 + d / 2;
+          plots.push({
+            x: along * Math.cos(a) - side * o * Math.sin(a),
+            y: along * Math.sin(a) + side * o * Math.cos(a),
+            angle: side > 0 ? a + Math.PI : a,
+          });
+        }
+  } else {
+    // A crossroads: the way and a lane across it.
+    const across = way + Math.PI / 2 + (r.nextFloat() - 0.5) * 1.2;
+    arms.push(across, across + Math.PI);
+    for (const a of arms)
+      streets.push({ kind: StreetKind.Lane, points: [0, 0, R * Math.cos(a), R * Math.sin(a)] });
+    // Plots along the arms, both sides, nearest the crossing first.
+    for (let j = 0; plots.length < Math.max(want * 3, 16) && j < 4; j++)
+      for (const a of arms)
+        for (const side of [1, -1]) {
+          const along = 12 + w / 2 + j * (w + 2);
+          const off = STREET_HALF_WIDTH[StreetKind.Lane]! + 2 + d / 2;
+          plots.push({
+            x: along * Math.cos(a) - side * off * Math.sin(a),
+            y: along * Math.sin(a) + side * off * Math.cos(a),
+            angle: side > 0 ? a + Math.PI : a,
+          });
+        }
   }
   ctx.addStreets(streets);
-  // Strip parcels along the frontage of every street but paths.
-  const [w, d] = [VILLAGE_PLOT[input.style]![0], VILLAGE_PLOT[input.style]![1]];
-  const frontage = ctx.streets.filter((s) => s.kind <= StreetKind.Lane);
-  const strips = stripParcels(
-    frontage.map((s) => ({ points: s.points, halfWidth: STREET_HALF_WIDTH[s.kind]! })),
-    w,
-    d,
-    (x, y) =>
-      ctx.share(x, y) < 1.15 &&
-      !ctx.water(x, y, 2) &&
-      ctx.slope(x, y) < 0.35 &&
-      !(green && pointInPoly(x, y, green)),
-    Math.round(((4 * Math.PI * R * R) / (w * d)) * 0.35) + 20,
-  );
-  const rb = ctx.stream('buildings');
-  const farmShare = input.style === Style.Mediterranean || input.style === Style.Arid ? 0.2 : 0.5;
-  // One block per street: the box round its plots.
-  const byStreet = new Map<number, number>();
-  for (const s of strips) {
-    let bi = byStreet.get(s.street);
-    if (bi === undefined) {
-      bi = ctx.blocks.length;
-      byStreet.set(s.street, bi);
-      ctx.blocks.push({
-        polygon: [],
-        district: District.Detached,
-        ground: Ground.Garden,
-        area: 0,
-        height: 0,
-        slope: 0,
-      });
+  // One block of gardens round the plots (filled in below), and the green.
+  const bi = ctx.blocks.length;
+  ctx.blocks.push({
+    polygon: [],
+    district: District.Detached,
+    ground: Ground.Garden,
+    area: 0,
+    height: 0,
+    slope: ctx.slope(0, 0),
+  });
+  const placed: [number, number, number, number, number][] = [];
+  const order = plots
+    .map((p, k) => ({ p, k, u: r.nextFloat() }))
+    .sort((a, b) => Math.hypot(a.p.x, a.p.y) - Math.hypot(b.p.x, b.p.y) + (a.u - b.u) * 8);
+  // Street pieces with their half-widths, to keep plots off them.
+  const pieces: number[][] = [];
+  for (const st of ctx.streets)
+    for (let i = 0; i + 3 < st.points.length; i += 2)
+      pieces.push([
+        st.points[i]!,
+        st.points[i + 1]!,
+        st.points[i + 2]!,
+        st.points[i + 3]!,
+        STREET_HALF_WIDTH[st.kind]! + 0.5,
+      ]);
+  const offStreets = (poly: Poly) =>
+    pieces.every(([ax, ay, bx, by, hw]) => {
+      if (pointInPoly(ax!, ay!, poly) || pointInPoly(bx!, by!, poly)) return false;
+      for (let i = 0; i < 4; i++) {
+        const j = (i + 1) % 4;
+        const px = poly[i * 2]!;
+        const py = poly[i * 2 + 1]!;
+        if (segIntersect(ax!, ay!, bx!, by!, px, py, poly[j * 2]!, poly[j * 2 + 1]!)) return false;
+        if (segDist(px, py, ax!, ay!, bx!, by!).d < hw!) return false;
+      }
+      return true;
+    });
+  let built = 0;
+  for (const { p } of order) {
+    if ((placed.length >= want && built >= 3) || built >= 9) break;
+    const box: [number, number, number, number, number] = [p.x, p.y, p.angle, w / 2 - 0.5, d / 2];
+    const poly = boxCorners(p.x, p.y, p.angle, box[3], box[4]);
+    let ok = true;
+    for (let i = 0; i < 4 && ok; i++) {
+      const x = poly[i * 2]!;
+      const y = poly[i * 2 + 1]!;
+      ok = !ctx.water(x, y, 2) && ctx.slope(x, y) < 0.35;
     }
+    if (!ok || !offStreets(poly) || placed.some((q) => boxesOverlap(q, box))) continue;
+    placed.push(box);
+    // The frontage: the plot's edge toward its lane (local −v side), run so the plot lies on its left.
+    const c = Math.cos(p.angle);
+    const s = Math.sin(p.angle);
+    const fx = p.x + s * (d / 2);
+    const fy = p.y - c * (d / 2);
+    const hw = w / 2 - 0.5;
+    const frontage: [number, number, number, number] = [
+      fx - c * hw,
+      fy - s * hw,
+      fx + c * hw,
+      fy + s * hw,
+    ];
     const pi = ctx.parcels.length;
-    ctx.parcels.push({ polygon: s.polygon, block: bi, frontage: s.frontage });
-    for (const b of plotBuildings(s, input.style, palette, rb.nextFloat() < farmShare, rb))
-      ctx.addBuilding(b, pi, bi);
+    ctx.parcels.push({ polygon: poly, block: bi, frontage });
+    const plot = { polygon: poly, frontage, street: 0 };
+    for (const b of plotBuildings(
+      plot,
+      input.style,
+      palette,
+      rb.nextFloat() < Math.max(0.5, palette.farms),
+      rb,
+    ))
+      if (ctx.addBuilding(b, pi, bi) >= 0) built++;
   }
-  for (const [, bi] of byStreet) {
-    const pts: number[] = [];
-    ctx.parcels.forEach((p) => p.block === bi && pts.push(...p.polygon));
+  const pts: number[] = [];
+  for (const p of ctx.parcels) pts.push(...p.polygon);
+  if (pts.length >= 6) {
     const box = minAreaBox(pts);
     const poly = boxCorners(box.cx, box.cy, Math.atan2(box.uy, box.ux), box.hu, box.hv);
     const bl = ctx.blocks[bi]!;
     bl.polygon = poly;
     bl.area = polyArea(poly);
-    bl.slope = ctx.slope(box.cx, box.cy);
-  }
-  if (green) {
+  } else ctx.blocks.pop();
+  if (greenPoly)
     ctx.blocks.push({
-      polygon: green,
+      polygon: greenPoly,
       district: District.Civic,
       ground: Ground.Park,
-      area: polyArea(green),
+      area: polyArea(greenPoly),
       height: 0,
-      slope: 0,
+      slope: ctx.slope(0, 0),
     });
-  }
-  // A church by the green or the middle of the main street; a water tower in some.
+  finishBlocks(ctx);
+}
+
+/** A village's church by its square or green. */
+function addVillageLandmarks(ctx: Context, square: [number, number] | null): void {
   const r = ctx.stream('landmarks');
-  const at = green ? polyCentroid(green) : [0, 0];
-  if (input.style !== Style.Arid || r.nextFloat() < 0.5) {
+  const at = square ?? [0, 0];
+  if (ctx.input.style !== Style.Arid || r.nextFloat() < 0.5)
     landmarkOnParcel(
       ctx,
-      at[0]!,
-      at[1]!,
-      [District.Detached],
+      at[0],
+      at[1],
+      [District.Detached, District.Terraced],
       LandmarkKind.Church,
       [24, 11, 12],
       r,
       new Set(),
     );
-  }
-  if (input.style === Style.Eastern && r.nextFloat() < 0.4) {
-    const p = highPoint(ctx, 0.2, 1, 80);
-    if (p)
-      ctx.addLandmark(
-        { kind: LandmarkKind.WaterTower, x: p[0], y: p[1], size: 4, height: 25, building: -1 },
-        r,
-      );
-  }
-  finishBlocks(ctx);
 }
 
 /** Farmsteads on the farmland round a village or town, at field corners. */

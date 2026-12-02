@@ -10,7 +10,14 @@ import { subdivideBlock } from '../src/world/settlements/parcels';
 import { planSettlement } from '../src/world/settlements/plan';
 import { climateAllows, styleFor, styleRegions } from '../src/world/settlements/styles';
 import { tierOf } from '../src/world/settlements/tiers';
-import { District, PlaceKind, Style, Tier } from '../src/world/settlements/types';
+import {
+  District,
+  Ground,
+  PlaceKind,
+  StreetKind,
+  Style,
+  Tier,
+} from '../src/world/settlements/types';
 import type { SettlementInput, SettlementPlan } from '../src/world/settlements/types';
 import { rng } from '../src/core/rng';
 
@@ -38,6 +45,52 @@ function input(over: Partial<SettlementInput> = {}, slope = 0): SettlementInput 
 
 function strip(p: SettlementPlan): string {
   return JSON.stringify({ ...p, metrics: { ...p.metrics, ms: 0 } });
+}
+
+/**
+ * In how many directions (bearings at least 50° apart) streets of `kinds`, joined end to
+ * end from within `from` m of the center, reach beyond `to` m.
+ */
+function radialDirections(plan: SettlementPlan, kinds: number[], from: number, to: number): number {
+  const key = (x: number, y: number) => `${Math.round(x)},${Math.round(y)}`;
+  const adj = new Map<string, [number, number][]>();
+  const link = (a: string, x: number, y: number) => {
+    let l = adj.get(a);
+    if (!l) adj.set(a, (l = []));
+    l.push([x, y]);
+  };
+  for (const st of plan.streets) {
+    if (!kinds.includes(st.kind)) continue;
+    const p = st.points;
+    for (let i = 0; i + 3 < p.length; i += 2) {
+      link(key(p[i]!, p[i + 1]!), p[i + 2]!, p[i + 3]!);
+      link(key(p[i + 2]!, p[i + 3]!), p[i]!, p[i + 1]!);
+    }
+  }
+  const seen = new Set<string>();
+  const stack: [number, number][] = [];
+  for (const st of plan.streets) {
+    if (!kinds.includes(st.kind)) continue;
+    for (let i = 0; i + 1 < st.points.length; i += 2)
+      if (Math.hypot(st.points[i]!, st.points[i + 1]!) < from)
+        stack.push([st.points[i]!, st.points[i + 1]!]);
+  }
+  const far: number[] = [];
+  while (stack.length) {
+    const [x, y] = stack.pop()!;
+    const k = key(x, y);
+    if (seen.has(k)) continue;
+    seen.add(k);
+    if (Math.hypot(x, y) > to) far.push(Math.atan2(y, x));
+    for (const q of adj.get(k) ?? []) stack.push(q);
+  }
+  far.sort((a, b) => a - b);
+  let groups = 0;
+  for (let i = 0; i < far.length; i++) {
+    const prev = i === 0 ? far[far.length - 1]! - 2 * Math.PI : far[i - 1]!;
+    if (far[i]! - prev > (50 * Math.PI) / 180) groups++;
+  }
+  return far.length && groups === 0 ? 1 : groups;
 }
 
 describe('settlement generator', () => {
@@ -89,12 +142,30 @@ describe('settlement generator', () => {
     expect(c).not.toBe(a);
   });
 
-  it('keeps minor streets along the contours on a 15% slope, and steep links off the vehicle network', () => {
+  it('keeps lanes off the fall line on a 15% slope, and steep links off the vehicle network', () => {
     const plan = planSettlement(input({ arterials: [], rivers: [] }, 0.15), 3, { radius: RADIUS });
     const m = plan.metrics;
     expect(m.slopedMinor).toBeGreaterThan(1000);
-    expect(m.slopedMinorAlong / m.slopedMinor).toBeGreaterThan(0.5);
+    // Ward edges run every way; steep ones become paths and stairs, so the lanes left for
+    // carts keep near the contour (the y axis: the ground rises along x).
+    let along = 0;
+    let all = 0;
+    for (const st of plan.streets) {
+      if (st.kind !== StreetKind.Lane && st.kind !== StreetKind.Minor) continue;
+      const p = st.points;
+      for (let i = 0; i + 3 < p.length; i += 2) {
+        const dx = p[i + 2]! - p[i]!;
+        const dy = p[i + 3]! - p[i + 1]!;
+        const l = Math.hypot(dx, dy);
+        all += l;
+        if (Math.abs(dx) / Math.max(l, 1e-9) < Math.sin(Math.PI / 6)) along += l;
+      }
+    }
+    expect(along / all).toBeGreaterThan(0.6);
     expect(m.steepVehicle).toBe(0);
+    expect(
+      plan.streets.some((s) => s.kind === StreetKind.Path || s.kind === StreetKind.Stairs),
+    ).toBe(true);
     for (const s of plan.streets)
       if (s.kind > 0 && s.kind <= 3) expect(s.grade).toBeLessThanOrEqual(0.1 + 1e-9);
   });
@@ -111,11 +182,21 @@ describe('settlement generator', () => {
     expect(plan.metrics.inWater).toBe(0);
   });
 
-  it('plans a village of strip parcels along its road', () => {
-    const plan = planSettlement(input({ population: 6000, tier: Tier.Village }), 5, {
-      radius: RADIUS,
-    });
+  it('plans a village of plots round its green or square', () => {
+    const plan = planSettlement(
+      input({ population: 600, tier: Tier.Village, outline: new Array(32).fill(245) }),
+      5,
+      { radius: RADIUS },
+    );
     expect(plan.parcels.length).toBeGreaterThan(20);
+    expect(plan.buildings.length).toBeGreaterThan(30);
+    expect(plan.coreRadius).toBe(0);
+    // The green or square at the center (the road through it may halve it).
+    const middle = plan.blocks.filter(
+      (b) => Math.hypot(...polyCentroid(b.polygon)) < 60 && b.district === District.Civic,
+    );
+    expect(middle.length).toBeGreaterThan(0);
+    for (const b of middle) expect([Ground.Park, Ground.Square]).toContain(b.ground);
     expect(plan.metrics.outsideParcel).toBe(0);
     for (const b of plan.buildings) {
       if (b.parcel < 0) continue;
@@ -125,21 +206,116 @@ describe('settlement generator', () => {
     }
   });
 
-  it('gives an eastern-bloc city microdistricts and a western one an old core', () => {
-    const big = { population: 300_000, tier: Tier.City };
-    const east = planSettlement(input({ ...big, style: Style.Eastern }), 2, { radius: RADIUS });
-    expect(east.blocks.some((b) => b.district === District.Microdistrict)).toBe(true);
-    const west = planSettlement(input({ ...big, style: Style.Western }), 2, { radius: RADIUS });
-    expect(west.blocks.some((b) => b.district === District.OldCore)).toBe(true);
-    expect(west.blocks.some((b) => b.district === District.Microdistrict)).toBe(false);
+  it('grows every tier from an organic core: a square, radial streets, no grid', () => {
+    for (const [population, tier] of [
+      [50_000, Tier.City],
+      [4_000, Tier.Town],
+      [500, Tier.Village],
+    ] as const) {
+      const r = Math.max(200, 10 * Math.sqrt(population));
+      for (const style of [
+        Style.Western,
+        Style.Mediterranean,
+        Style.Nordic,
+        Style.Arid,
+        Style.Tropical,
+      ]) {
+        const plan = planSettlement(
+          input({ population, tier, style, outline: new Array(32).fill(r) }),
+          2,
+          { radius: RADIUS },
+        );
+        const name = `${tier} ${style}`;
+        // The square or green at the center (the road through it may halve it).
+        expect(
+          plan.blocks.some(
+            (b) =>
+              Math.hypot(...polyCentroid(b.polygon)) < 80 &&
+              b.district === District.Civic &&
+              (b.ground === Ground.Square || b.ground === Ground.Park),
+          ),
+          name,
+        ).toBe(true);
+        // Radial streets (and the road) lead from the square out past half the radius.
+        const radial = tier === Tier.Village ? StreetKind.Minor : StreetKind.Major;
+        expect(
+          radialDirections(plan, [StreetKind.Arterial, radial], 120, r * 0.5),
+          name,
+        ).toBeGreaterThanOrEqual(tier === Tier.Village ? 2 : 3);
+        // A street grid scores near 1; the plans before WP-2.4 scored 0.5–1 (cities 0.8).
+        expect(plan.metrics.gridOrder, name).toBeLessThan(0.5);
+        if (tier !== Tier.Village) {
+          expect(plan.coreRadius, name).toBeGreaterThan(0);
+          expect(
+            plan.blocks.some((b) => b.district === District.OldCore),
+            name,
+          ).toBe(true);
+        }
+        expect(plan.metrics.outsideParcel, name).toBe(0);
+      }
+    }
   }, 60_000);
+
+  it('plans a hamlet: 3 to 10 buildings within about 100 m, round a green or a crossroads', () => {
+    let greens = 0;
+    for (let k = 0; k < 24; k++) {
+      const population = 12 + k * 3.5;
+      const r = Math.min(100, 50 + 5 * Math.sqrt(population));
+      const plan = planSettlement(
+        input({
+          key: `h${k}`,
+          population,
+          tier: Tier.Hamlet,
+          style: [Style.Western, Style.Nordic, Style.Arid, Style.Tropical][k % 4]!,
+          outline: new Array(32).fill(r),
+          arterials: k % 3 === 0 ? [] : [{ points: [-500, 3, 500, -3], roadClass: 1 }],
+          rivers: [],
+          ways: k % 2 ? [0.7] : [],
+        }),
+        3,
+        { radius: RADIUS },
+      );
+      expect(plan.buildings.length).toBeGreaterThanOrEqual(3);
+      expect(plan.buildings.length).toBeLessThanOrEqual(10);
+      for (const b of plan.buildings) expect(Math.hypot(b.x, b.y)).toBeLessThan(110);
+      expect(plan.metrics.outsideParcel).toBe(0);
+      if (plan.blocks.some((b) => b.ground === Ground.Park)) greens++;
+      // No building on a lane.
+      for (const b of plan.buildings)
+        for (const st of plan.streets)
+          for (let i = 0; i + 3 < st.points.length; i += 2) {
+            const c = boxCorners(b.x, b.y, b.angle, b.halfLength, b.halfWidth);
+            const p = st.points;
+            for (let j = 0; j < 4; j++) {
+              const [ax, ay] = [c[j * 2]!, c[j * 2 + 1]!];
+              const t = Math.max(
+                0,
+                Math.min(
+                  1,
+                  ((ax - p[i]!) * (p[i + 2]! - p[i]!) +
+                    (ay - p[i + 1]!) * (p[i + 3]! - p[i + 1]!)) /
+                    ((p[i + 2]! - p[i]!) ** 2 + (p[i + 3]! - p[i + 1]!) ** 2 || 1),
+                ),
+              );
+              const d = Math.hypot(
+                ax - p[i]! - (p[i + 2]! - p[i]!) * t,
+                ay - p[i + 1]! - (p[i + 3]! - p[i + 1]!) * t,
+              );
+              expect(d).toBeGreaterThan(1);
+            }
+          }
+    }
+    // Both forms occur.
+    expect(greens).toBeGreaterThan(2);
+    expect(greens).toBeLessThan(22);
+  });
 
   it('picks styles by region and climate, and splits large regions', () => {
     expect(climateAllows(Style.Arid, Biome.TemperateForest)).toBe(false);
     expect(climateAllows(Style.Arid, Biome.HotDesert)).toBe(true);
     expect(styleFor(3, 0, Biome.HotDesert)).toBe(Style.Arid);
-    // Steppe flavor in a wet forest falls through to Eastern bloc.
-    expect(styleFor(3, 0, Biome.TemperateRainforest)).toBe(Style.Eastern);
+    // The arid flavor in a wet forest falls through to Western.
+    expect(styleFor(3, 0, Biome.TemperateRainforest)).toBe(Style.Western);
     const n = 300;
     const pts: number[] = [];
     for (let i = 0; i < n; i++) {
@@ -157,6 +333,7 @@ describe('settlement generator', () => {
     expect(tierOf(10_000)).toBe(Tier.City);
     expect(tierOf(5_000)).toBe(Tier.Town);
     expect(tierOf(500)).toBe(Tier.Village);
+    expect(tierOf(60)).toBe(Tier.Hamlet);
   });
 
   it('round-trips the local frame', () => {
@@ -195,10 +372,16 @@ describe('sites and the built mask', () => {
     }
     expect(plan.landmarks.some((l) => l.kind === 11)).toBe(true);
     expect(plan.metrics.outsideParcel).toBe(0);
-    // Landmarks still point at their own buildings after the compaction.
-    for (const l of plan.landmarks)
-      if (l.building >= 0)
-        expect(plan.buildings[l.building]!.landmark).toBe(plan.landmarks.indexOf(l));
+    // Landmarks and their buildings still point at each other after the compaction.
+    plan.landmarks.forEach((l, li) => {
+      if (l.building < 0) return;
+      const b = plan.buildings[l.building];
+      expect(b).toBeDefined();
+      if (b!.landmark >= 0) expect(b!.landmark).toBe(li);
+    });
+    plan.buildings.forEach((b, bi) => {
+      if (b.landmark >= 0) expect(plan.landmarks[b.landmark]!.building).toBe(bi);
+    });
   });
 
   it('marks blocks and streets built and leaves parks and open ground natural', async () => {
@@ -220,26 +403,22 @@ describe('sites and the built mask', () => {
   });
 });
 
-describe('downtowns and business districts', () => {
-  it('raises towers at the center of an American city and off the center of a Western one', () => {
-    const big = { population: 300_000, tier: Tier.City };
-    const us = planSettlement(input({ ...big, style: Style.American }), 2, { radius: RADIUS });
-    const towers = us.buildings.filter((b) => b.kind === 10);
-    expect(towers.length).toBeGreaterThan(5);
-    const meanDist = towers.reduce((a, b) => a + Math.hypot(b.x, b.y), 0) / towers.length;
-    expect(meanDist).toBeLessThan(700);
-    expect(Math.max(...towers.map((b) => b.height))).toBeGreaterThan(80);
-    const eu = planSettlement(input({ ...big, style: Style.Western }), 2, { radius: RADIUS });
-    const euTowers = eu.buildings.filter((b) => b.kind === 10);
-    expect(euTowers.length).toBeGreaterThan(5);
-    const euDist = euTowers.reduce((a, b) => a + Math.hypot(b.x, b.y), 0) / euTowers.length;
-    expect(euDist).toBeGreaterThan(1000);
-    expect(eu.metrics.outsideParcel).toBe(0);
+describe('no towers', () => {
+  it('raises no building over five floors but landmarks, in a city of any style', () => {
+    for (const style of [Style.Western, Style.Mediterranean, Style.Tropical]) {
+      const plan = planSettlement(
+        input({ population: 60_000, tier: Tier.City, style, outline: new Array(32).fill(2450) }),
+        2,
+        { radius: RADIUS },
+      );
+      expect(plan.buildings.length).toBeGreaterThan(1000);
+      for (const b of plan.buildings) if (b.landmark < 0) expect(b.floors).toBeLessThanOrEqual(5);
+    }
   }, 60_000);
 
-  it('gives Southeast Asian style only where the climate is tropical', () => {
-    expect(styleFor(4, 0, Biome.TropicalRainforest)).toBe(Style.SoutheastAsian);
+  it('gives the tropical style only where the climate is tropical', () => {
+    expect(styleFor(4, 0, Biome.TropicalRainforest)).toBe(Style.Tropical);
     expect(styleFor(4, 0, Biome.TemperateForest)).toBe(Style.Western);
-    expect(styleFor(0, 2, Biome.TemperateForest)).toBe(Style.American);
+    expect(styleFor(2, 1, Biome.TemperateForest)).toBe(Style.Western);
   });
 });

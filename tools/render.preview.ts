@@ -138,7 +138,7 @@ import { encodePng } from './png';
 import { composeSheet } from './sheet';
 import { previewWorld } from './previewWorld';
 import { buildWorld } from '../src/world/worldBuild';
-import { SETTLEMENT_COAST, settlementKind, settlementPoint } from '../src/world/graph/graph';
+import { settlementKind, settlementPoint, VILLAGE_MIN_POPULATION } from '../src/world/graph/graph';
 import { recordsOf } from '../src/render/world/city/cityLayer';
 import type { WorldSeed } from '../src/core/rng';
 import { localFrame } from '../src/world/edits/frame';
@@ -193,11 +193,9 @@ export interface PreviewView {
     | 'town'
     | 'hilltown'
     | 'westcity'
-    | 'eastcity'
     | 'village'
+    | 'hamlet'
     | 'industry'
-    | 'uscity'
-    | 'asiacity'
     | 'peak'
     | 'farmland'
     | 'mixed'
@@ -745,37 +743,15 @@ export const PREVIEW_VIEWS: PreviewView[] = [
     detail: true,
   },
   {
-    name: 'eastcity',
+    // A city's core from low over its market square (WP-2.4).
+    name: 'citycore',
     dLat: 0,
     dLon: 0,
-    altitude: 1500,
-    tilt: 62 * DEG,
-    heading: 0,
-    localTime: 11,
-    target: 'eastcity',
-    detail: true,
-  },
-  {
-    name: 'uscity',
-    dLat: 0,
-    dLon: 0,
-    altitude: 1500,
-    tilt: 66 * DEG,
-    heading: 0,
-    localTime: 11,
-    target: 'uscity',
-    detail: true,
-  },
-  {
-    name: 'asiacity',
-    dLat: 0,
-    dLon: 0,
-    // Steeper and higher: seed 7's city lies in a valley behind a ridge.
-    altitude: 2500,
-    tilt: 45 * DEG,
-    heading: 0,
-    localTime: 11,
-    target: 'asiacity',
+    altitude: 140,
+    tilt: 74 * DEG,
+    heading: 20 * DEG,
+    localTime: 10.5,
+    target: 'city',
     detail: true,
   },
   {
@@ -787,6 +763,18 @@ export const PREVIEW_VIEWS: PreviewView[] = [
     heading: 0,
     localTime: 16,
     target: 'village',
+    detail: true,
+  },
+  {
+    // A hamlet round its green or crossroads (WP-2.4c).
+    name: 'hamlet',
+    dLat: 0,
+    dLon: 0,
+    altitude: 160,
+    tilt: 70 * DEG,
+    heading: 0,
+    localTime: 15,
+    target: 'hamlet',
     detail: true,
   },
   {
@@ -995,22 +983,14 @@ function cityTargets(
   global: { height: Float32Array; n: number; finish: { drainage: { lakeDepth: Float32Array } } },
   radius: number,
   views: PreviewView[],
-): Record<
-  'hilltown' | 'westcity' | 'eastcity' | 'village' | 'industry' | 'uscity' | 'asiacity',
-  Vec3d | null
-> {
-  type Out = Record<
-    'hilltown' | 'westcity' | 'eastcity' | 'village' | 'industry' | 'uscity' | 'asiacity',
-    Vec3d | null
-  >;
+): Record<'hilltown' | 'westcity' | 'village' | 'hamlet' | 'industry', Vec3d | null> {
+  type Out = Record<'hilltown' | 'westcity' | 'village' | 'hamlet' | 'industry', Vec3d | null>;
   const none: Out = {
     hilltown: null,
     westcity: null,
-    eastcity: null,
     village: null,
+    hamlet: null,
     industry: null,
-    uscity: null,
-    asiacity: null,
   };
   const wanted = new Set(views.map((v) => v.target));
   if (![...Object.keys(none)].some((k) => wanted.has(k as PreviewView['target']))) return none;
@@ -1060,28 +1040,20 @@ function cityTargets(
     best((i) => (pop(i) >= TOWN_POPULATION && pop(i) < CITY_POPULATION ? slope(i) : -Infinity)),
   );
   out.westcity = at(best((i) => (sw.styles[i] === Style.Western ? pop(i) : -Infinity)));
-  // An inland Eastern-bloc city (coastal ones put the camera over the sea or a sea cliff).
-  out.eastcity = at(
-    best((i) =>
-      sw.styles[i] === Style.Eastern &&
-      pop(i) <= 600_000 &&
-      !(sp.flags[i]! & SETTLEMENT_COAST) &&
-      slope(i) > -Infinity
-        ? pop(i)
-        : -Infinity,
-    ),
-  );
-  // A large Western village (D-067: 100–1,000 people).
+  // A large village (D-067: 100–1,000 people), of any style.
   out.village = at(
     best((i) =>
-      pop(i) >= 500 && pop(i) < TOWN_POPULATION && sw.styles[i] === Style.Western
-        ? -Math.abs(pop(i) - 750)
+      pop(i) >= 500 && pop(i) < TOWN_POPULATION ? -Math.abs(pop(i) - 750) - i * 1e-6 : -Infinity,
+    ),
+  );
+  // A hamlet of about 50 people on dry, gentle ground (D-067: under 100 people).
+  out.hamlet = at(
+    best((i) =>
+      pop(i) < VILLAGE_MIN_POPULATION && slope(i) > -Infinity && slope(i) < 0.08
+        ? -Math.abs(pop(i) - 50) - i * 1e-6
         : -Infinity,
     ),
   );
-  // The largest American and Southeast Asian settlements: downtowns of towers.
-  out.uscity = at(best((i) => (sw.styles[i] === Style.American ? pop(i) : -Infinity)));
-  out.asiacity = at(best((i) => (sw.styles[i] === Style.SoutheastAsian ? pop(i) : -Infinity)));
   if (wanted.has('industry')) {
     const big = best(pop);
     const plan = planSettlement(settlementInput(sw, big), built.seed, { radius });

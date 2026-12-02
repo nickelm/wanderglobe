@@ -9,30 +9,24 @@
  */
 import type { Poly } from './geom';
 
-export const Tier = { City: 0, Town: 1, Village: 2, Farmstead: 3 } as const;
+export const Tier = { City: 0, Town: 1, Village: 2, Hamlet: 3, Farmstead: 4 } as const;
 export type Tier = (typeof Tier)[keyof typeof Tier];
-export const TIER_NAMES = ['city', 'town', 'village', 'farmstead'] as const;
+export const TIER_NAMES = ['city', 'town', 'village', 'hamlet', 'farmstead'] as const;
 
+/**
+ * Interim building styles until the history simulation owns cultures (D-046, D-171): no
+ * style plans a grid, a downtown of towers or microdistricts (D-068).
+ */
 export const Style = {
   Western: 0,
-  Eastern: 1,
-  Mediterranean: 2,
-  Nordic: 3,
-  Arid: 4,
-  /** */
-  American: 5,
-  SoutheastAsian: 6,
+  Mediterranean: 1,
+  Nordic: 2,
+  Arid: 3,
+  /** Pastel walls under low hipped roofs, in the tropics. */
+  Tropical: 4,
 } as const;
 export type Style = (typeof Style)[keyof typeof Style];
-export const STYLE_NAMES = [
-  'western',
-  'eastern bloc',
-  'mediterranean',
-  'nordic',
-  'arid',
-  'american',
-  'southeast asian',
-] as const;
+export const STYLE_NAMES = ['western', 'mediterranean', 'nordic', 'arid', 'tropical'] as const;
 
 /** Street classes, widest first. Paths and stairs carry no vehicles. */
 export const StreetKind = {
@@ -48,31 +42,26 @@ export const STREET_NAMES = ['arterial', 'major', 'minor', 'lane', 'path', 'stai
 /** Paved half-width (m) by street class. */
 export const STREET_HALF_WIDTH: readonly number[] = [7, 6, 4, 3, 1.5, 1.5];
 
+/** Districts: what a block is used for, from its ward (oldCore.ts). */
 export const District = {
+  /** The wards inside the ring: rows of tall houses round courtyards. */
   OldCore: 0,
-  InnerGrid: 1,
-  Detached: 2,
-  Terraced: 3,
-  Microdistrict: 4,
-  Industrial: 5,
-  Port: 6,
-  Civic: 7,
-  Utilities: 8,
-  /** Towers: a downtown at the center or a business district off it. */
-  Business: 9,
+  Detached: 1,
+  Terraced: 2,
+  Industrial: 3,
+  Port: 4,
+  Civic: 5,
+  Utilities: 6,
 } as const;
 export type District = (typeof District)[keyof typeof District];
 export const DISTRICT_NAMES = [
   'old core',
-  'inner grid',
   'residential, detached',
   'residential, terraced',
-  'microdistrict',
   'industrial',
   'port',
   'civic and parks',
   'power and utilities',
-  'business',
 ] as const;
 
 /** What covers a block's ground between buildings (the urban ground's classes). */
@@ -96,16 +85,14 @@ export type Roof = (typeof Roof)[keyof typeof Roof];
 export const BuildingKind = {
   House: 0,
   Terrace: 1,
+  /** Tall houses in rows round a courtyard, in the old core. */
   Perimeter: 2,
-  Slab: 3,
-  Shed: 4,
-  Warehouse: 5,
-  Civic: 6,
-  Landmark: 7,
-  Farm: 8,
-  Barn: 9,
-  /** Office and apartment towers. */
-  Tower: 10,
+  Shed: 3,
+  Warehouse: 4,
+  Civic: 5,
+  Landmark: 6,
+  Farm: 7,
+  Barn: 8,
 } as const;
 export type BuildingKind = (typeof BuildingKind)[keyof typeof BuildingKind];
 
@@ -192,6 +179,8 @@ export interface SettlementInput {
   outline: Float32Array | number[];
   /** Regional roads through it, with their class (0 main road, 1 local road). */
   arterials: { points: number[]; roadClass: number }[];
+  /** Bearings (rad, counterclockwise from east) of the tracks that leave it (D-140). */
+  ways?: number[];
   /** Rivers with their half-widths (m), and coasts as polylines. */
   rivers: { points: number[]; halfWidth: number }[];
   coasts: Polyline[];
@@ -301,7 +290,7 @@ export interface Pad {
 export interface PlanMetrics {
   /** Street length by class (m). */
   streetLength: number[];
-  /** Minor street length on slopes above 10%, and the part within 30° of the contour. */
+  /** Minor streets' and lanes' length on slopes above 10% (as laid out, before the grade check turns steep ones into paths), and the part within 30° of the contour. */
   slopedMinor: number;
   slopedMinorAlong: number;
   /** Vehicle street pieces steeper than the grade limit (should be 0). */
@@ -314,6 +303,13 @@ export interface PlanMetrics {
   inWater: number;
   /** Blocks dropped as degenerate. */
   droppedBlocks: number;
+  /**
+   * How much the streets (majors, minors and lanes) keep to two directions at right
+   * angles: per 250 m tile the length-weighted sum of exp(4iθ) over their pieces, its
+   * magnitude summed over the tiles and divided by the length; 1 for a grid, however it
+   * curves across the town, lower for streets that run every way (D-068).
+   */
+  gridOrder: number;
   ms: number;
 }
 
@@ -323,7 +319,7 @@ export interface SettlementPlan {
   tier: Tier;
   style: Style;
   center: [number, number, number];
-  /** The core's radius (m), 0 without an old core. */
+  /** The ring's radius (m), 0 without a ring (villages and hamlets). */
   coreRadius: number;
   streets: Street[];
   blocks: Block[];

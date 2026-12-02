@@ -151,6 +151,7 @@ export const PORTAL_CLEARING = 7;
 /** ...from the approach to this far into the hill, over the portal's headwall (m). */
 export const PORTAL_CLEARING_DEPTH = 16;
 import { localFrame, offsetPoint } from '../../../world/edits/frame';
+import { builtUpRadius } from '../../../world/graph/urban';
 
 export { localFrame, offsetPoint };
 
@@ -172,7 +173,7 @@ export const BUILT_INDUSTRY = 1;
 
 /** Urban radius (m) of a settlement: about 3.2 km at 100,000 people. */
 export function urbanRadius(population: number): number {
-  return Math.min(9000, Math.max(500, 10 * Math.sqrt(population)));
+  return builtUpRadius(population);
 }
 
 export interface Clearing {
