@@ -165,7 +165,7 @@ import { MicroFacets } from './microFacets';
 import { LodCut, MORPH_RATE } from '../../common/terrain/lodCut';
 import type { CutLeaf } from '../../common/terrain/lodCut';
 import {
-  CUT_VERTEX_FLOATS,
+  CUT_VERTEX_WORDS,
   CUT_VERTICES,
   cutIndex,
   faceFrames,
@@ -175,8 +175,8 @@ import {
 import { cutInputs, FRAME_VEC4S, INSTANCE_VEC4S, meshInputs } from './terrainInputs';
 import type { CutBuffers, TerrainInputs } from './terrainInputs';
 
-/** Floats per slot of the shared grid's pool. */
-const SLOT_FLOATS = CUT_VERTICES * CUT_VERTEX_FLOATS;
+/** 32-bit words per slot of the shared grid's pool. */
+const SLOT_WORDS = CUT_VERTICES * CUT_VERTEX_WORDS;
 
 /** GGX roughness of puddles on roads: still water, nearly a mirror. */
 const PUDDLE_ROUGHNESS = 0.06;
@@ -276,8 +276,11 @@ interface CutState {
   shellBuffers: CutBuffers;
 }
 
-/** Slots in the shared grid's pool: 270 KB each, at most 138 MB, or what one binding holds. */
-export const CUT_SLOTS = 512;
+/**
+ * Slots in the shared grid's pool: 186 KB each with the 11-word vertex (WP-2.40b, D-177), at
+ * most 138 MB as the 512 slots of 270 KB before it, or what one binding holds.
+ */
+export const CUT_SLOTS = 744;
 /** Instances one draw of the shared grid holds. */
 const MAX_INSTANCES = 1024;
 
@@ -2077,7 +2080,7 @@ export class TerrainRenderer {
       usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC,
     });
     // A stand-in array: three binds the pool's own buffer and never uploads this.
-    const poolAttr = new StorageBufferAttribute(new Float32Array(4), 1);
+    const poolAttr = new StorageBufferAttribute(new Uint32Array(4), 1);
     this.adoptBuffer!(poolAttr, pool);
     const frames = new StorageBufferAttribute(new Float32Array(6 * FRAME_VEC4S * 4), 4);
     const instances = () =>
@@ -2139,7 +2142,7 @@ export class TerrainRenderer {
             t,
             { dataKey: dataTileFor(t), dataSlot: src.dataSlot, parentPage: src.parentPage },
             c.pool,
-            slot * SLOT_FLOATS,
+            slot * SLOT_WORDS,
             lanes,
           )
           .then((sum) => {
@@ -2164,7 +2167,7 @@ export class TerrainRenderer {
       }
       entry = { minHeight: minH, maxHeight: maxH, forestMax: own.forestMax };
       write = (slot) =>
-        this.kernel!.build(t, src.own.page, src.parent.page, c.pool, slot * SLOT_FLOATS);
+        this.kernel!.build(t, src.own.page, src.parent.page, c.pool, slot * SLOT_WORDS);
       this.stats.gpuMeshes++;
     } else {
       const src = this.sources(t);

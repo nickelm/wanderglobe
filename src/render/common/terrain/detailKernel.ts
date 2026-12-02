@@ -50,8 +50,10 @@ import {
   CUT_CANON_WGSL,
   seamDirection,
   CUT_EDGE,
-  CUT_VERTEX_FLOATS,
+  CUT_PLACES,
+  CUT_VERTEX_WORDS,
   CUT_VERTICES,
+  cutStoreWgsl,
   cutLocalWgsl,
 } from './cutGrid';
 import type { ZoneTable } from './meshKernel';
@@ -73,6 +75,10 @@ export const LANE_WORDS = Math.ceil(CUT_VERTICES / 32);
 const PARENT_FROM_DATA = 0;
 const PARENT_FROM_PAGE = 1;
 const PARENT_OWN = 2;
+
+/** Where a slot's vertex keeps its forest density and its canopy edge (CUT_PLACES; WP-2.40b). */
+const FOREST_PLACE = CUT_PLACES[3]!;
+const EDGE_PLACE = CUT_PLACES[4]!;
 
 const f = (x: number) => (Number.isInteger(x) ? `${x}.0` : String(x));
 const v3 = (c: readonly number[]) => `vec3f(${f(c[0]!)}, ${f(c[1]!)}, ${f(c[2]!)})`;
@@ -148,9 +154,10 @@ function mainWgsl(radius: number, reliefScale: number, n: number, zoned: boolean
 // Per global cell: zone id | edge distance << 16.
 @group(0) @binding(4) var<storage, read> zoneCells: array<u32>;
 @group(0) @binding(5) var<storage, read> perm: array<u32>;
-@group(0) @binding(6) var<storage, read_write> out: array<f32>;
+@group(0) @binding(6) var<storage, read_write> out: array<u32>;
 @group(0) @binding(7) var<storage, read_write> summary: array<atomic<u32>, 4>;
 ${COMMON}
+${cutStoreWgsl()}
 ${NOISE_WGSL}
 ${CUT_CANON_WGSL}
 ${cutLocalWgsl(radius)}
@@ -403,23 +410,20 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   if (job[H_EDITS] != 0u && forest > 0.0) { forest *= 1.0 - editCover(p, editsOf(a)); }
   let color = toLinear(rgb);
 
-  let o = job[H_OUT] + u32(v) * ${CUT_VERTEX_FLOATS}u;
-  out[o] = h;
-  out[o + 1u] = select(-LAKE_DRY, max(-LAKE_DRY, lake - h), lake > NO_LAKE * 0.5);
-  out[o + 2u] = shore;
-  out[o + 3u] = forest;
-  out[o + 4u] = 0.0;
-  out[o + 5u] = shown;
-  out[o + 6u] = parentShown;
-  out[o + 7u] = slope.x;
-  out[o + 8u] = slope.y;
-  out[o + 9u] = slope.z;
-  out[o + 10u] = color.x;
-  out[o + 11u] = color.y;
-  out[o + 12u] = color.z;
-  out[o + 13u] = f32((mat >> 17u) & 15u) / 15.0;
-  out[o + 14u] = f32((mat >> 21u) & 7u) / 7.0;
-  out[o + 15u] = farm;
+  storeCut(job[H_OUT] + u32(v) * ${CUT_VERTEX_WORDS}u, array<f32, 16>(
+    h,
+    select(-LAKE_DRY, max(-LAKE_DRY, lake - h), lake > NO_LAKE * 0.5),
+    shore,
+    forest,
+    0.0,
+    shown,
+    parentShown,
+    slope.x, slope.y, slope.z,
+    color.x, color.y, color.z,
+    f32((mat >> 17u) & 15u) / 15.0,
+    f32((mat >> 21u) & 7u) / 7.0,
+    farm,
+  ));
 
   bitsMin(0u, shown);
   bitsMax(1u, shown);
@@ -436,7 +440,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
 const EDGE_WGSL = /* wgsl */ `${HEADER}
 @group(0) @binding(0) var<storage, read> samples: array<vec4u>;
 @group(0) @binding(1) var<storage, read> job: array<u32>;
-@group(0) @binding(2) var<storage, read_write> out: array<f32>;
+@group(0) @binding(2) var<storage, read_write> out: array<u32>;
 ${COMMON}
 
 // The shell's density at grid vertex (i, j): the forest, 0 in a clearing.
@@ -444,7 +448,7 @@ fn shellForest(i: i32, j: i32) -> f32 {
   let v = u32(j * EDGE + i);
   let lanes = job[H_LANES];
   if (lanes != 0u && ((job[lanes + v / 32u] >> (v % 32u)) & 1u) != 0u) { return 0.0; }
-  return out[job[H_OUT] + v * ${CUT_VERTEX_FLOATS}u + 3u];
+  return unpack2x16float(out[job[H_OUT] + v * ${CUT_VERTEX_WORDS}u + ${FOREST_PLACE[0]}u])[${FOREST_PLACE[1]}];
 }
 
 @compute @workgroup_size(${WORKGROUP_SIZE})
@@ -465,7 +469,8 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
       m = min(m, densityOf(nearestBordered(q.x, q.y).z));
     }
   }
-  out[job[H_OUT] + u32(v) * ${CUT_VERTEX_FLOATS}u + 4u] = m;
+  // The edge has a word of its own (CUT_PLACES): writing it leaves every forest density as read.
+  out[job[H_OUT] + u32(v) * ${CUT_VERTEX_WORDS}u + ${EDGE_PLACE[0]}u] = pack2x16float(${EDGE_PLACE[1] === 0 ? 'vec2f(m, 0.0)' : 'vec2f(0.0, m)'});
 }
 `;
 

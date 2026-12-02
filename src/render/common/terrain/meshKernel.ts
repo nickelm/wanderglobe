@@ -31,7 +31,7 @@ import {
   VERTEX_FLOATS,
   WATER_BIOME_DRY_COLORS,
 } from './tileMesh';
-import { CUT_VERTEX_FLOATS } from './cutGrid';
+import { CUT_VERTEX_WORDS, cutStoreWgsl } from './cutGrid';
 
 /** The zones the palette shift reads, as `makeZoneShift` takes them. */
 export interface ZoneTable {
@@ -112,7 +112,8 @@ struct Job { face: i32, level: i32, x: i32, y: i32, page: u32, parentPage: u32, 
 @group(0) @binding(3) var<storage, read> zoneCells: array<u32>;
 // Per zone: hue shift (degrees), saturation and value factors, and 1 where it has a record.
 @group(0) @binding(4) var<storage, read> recipes: array<vec4f>;
-@group(0) @binding(5) var<storage, read_write> out: array<f32>;
+@group(0) @binding(5) var<storage, read_write> out: array<u32>;
+${cutStoreWgsl()}
 
 const R: f32 = ${f(radius)};
 const RELIEF: f32 = ${f(reliefScale)};
@@ -226,44 +227,44 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   // The shared grid's slot (cutGrid.ts, CUT_LAYOUT): the grid alone, heights shown, no morph target.
   if (CUT) {
     if (v >= GRID) { return; }
-    let c = job.outBase + u32(v) * ${CUT_VERTEX_FLOATS}u;
-    let even = (i & 1) == 0 && (j & 1) == 0;
-    out[c] = h;
-    out[c + 1u] = water;
-    out[c + 2u] = bitcast<f32>(slopeShore.w);
-    out[c + 3u] = forest;
-    out[c + 4u] = bitcast<f32>(here.w);
-    out[c + 5u] = shown(here);
-    out[c + 6u] = select(0.0, parentShown(i, j), even);
-    out[c + 7u] = bitcast<f32>(slopeShore.x);
-    out[c + 8u] = bitcast<f32>(slopeShore.y);
-    out[c + 9u] = bitcast<f32>(slopeShore.z);
-    out[c + 10u] = color.x;
-    out[c + 11u] = color.y;
-    out[c + 12u] = color.z;
-    out[c + 13u] = f32((mat >> 17u) & 15u) / 15.0;
-    out[c + 14u] = f32((mat >> 21u) & 7u) / 7.0;
-    out[c + 15u] = farm;
+    storeCut(job.outBase + u32(v) * ${CUT_VERTEX_WORDS}u, array<f32, 16>(
+      h,
+      water,
+      bitcast<f32>(slopeShore.w),
+      forest,
+      bitcast<f32>(here.w),
+      shown(here),
+      select(0.0, parentShown(i, j), (i & 1) == 0 && (j & 1) == 0),
+      bitcast<f32>(slopeShore.x),
+      bitcast<f32>(slopeShore.y),
+      bitcast<f32>(slopeShore.z),
+      color.x,
+      color.y,
+      color.z,
+      f32((mat >> 17u) & 15u) / 15.0,
+      f32((mat >> 21u) & 7u) / 7.0,
+      farm,
+    ));
     return;
   }
   let o = v * OUT_FLOATS;
-  out[o] = h;
-  out[o + 1] = water;
-  out[o + 2] = bitcast<f32>(slopeShore.w);
-  out[o + 3] = forest;
-  out[o + 4] = bitcast<f32>(here.w);
-  out[o + 5] = parentDisp.x;
-  out[o + 6] = parentDisp.y;
-  out[o + 7] = parentDisp.z;
-  out[o + 8] = bitcast<f32>(slopeShore.x);
-  out[o + 9] = bitcast<f32>(slopeShore.y);
-  out[o + 10] = bitcast<f32>(slopeShore.z);
-  out[o + 11] = color.x;
-  out[o + 12] = color.y;
-  out[o + 13] = color.z;
-  out[o + 14] = f32((mat >> 17u) & 15u) / 15.0;
-  out[o + 15] = f32((mat >> 21u) & 7u) / 7.0;
-  out[o + 16] = farm;
+  out[o] = bitcast<u32>(h);
+  out[o + 1] = bitcast<u32>(water);
+  out[o + 2] = slopeShore.w;
+  out[o + 3] = bitcast<u32>(forest);
+  out[o + 4] = here.w;
+  out[o + 5] = bitcast<u32>(parentDisp.x);
+  out[o + 6] = bitcast<u32>(parentDisp.y);
+  out[o + 7] = bitcast<u32>(parentDisp.z);
+  out[o + 8] = slopeShore.x;
+  out[o + 9] = slopeShore.y;
+  out[o + 10] = slopeShore.z;
+  out[o + 11] = bitcast<u32>(color.x);
+  out[o + 12] = bitcast<u32>(color.y);
+  out[o + 13] = bitcast<u32>(color.z);
+  out[o + 14] = bitcast<u32>(f32((mat >> 17u) & 15u) / 15.0);
+  out[o + 15] = bitcast<u32>(f32((mat >> 21u) & 7u) / 7.0);
+  out[o + 16] = bitcast<u32>(farm);
 }
 `;
 }

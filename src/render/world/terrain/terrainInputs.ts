@@ -24,7 +24,10 @@ import {
   mix,
   positionLocal,
   storage,
+  uint,
+  uintBitsToFloat,
   uniform,
+  unpackHalf2x16,
   varying,
   varyingProperty,
   vec2,
@@ -38,7 +41,8 @@ import {
   CUT_DIR_WGSL,
   CUT_EDGE,
   CUT_LAYOUT,
-  CUT_VERTEX_FLOATS,
+  CUT_PLACES,
+  CUT_VERTEX_WORDS,
   CUT_VERTICES,
   cutLocalWgsl,
 } from '../../common/terrain/cutGrid';
@@ -195,7 +199,7 @@ export interface CutBuffers {
 export function cutInputs(prefix: string, b: CutBuffers, radius: number): TerrainInputs {
   const instances = storage(b.instances, 'vec4', b.instances.count).toReadOnly();
   const frames = storage(b.frames, 'vec4', b.frames.count).toReadOnly();
-  const pool = storage(b.pool, 'float', b.pool.count).toReadOnly();
+  const pool = storage(b.pool, 'uint', b.pool.count).toReadOnly();
   const inst = (k: number) => instances.element(instanceIndex.mul(INSTANCE_VEC4S).add(k)) as V4;
   const key = inst(0);
   const meta = inst(1);
@@ -211,9 +215,15 @@ export function cutInputs(prefix: string, b: CutBuffers, radius: number): Terrai
   const i = vid.mod(CUT_EDGE);
   const j = vid.div(CUT_EDGE);
   const n = int(S).shiftLeft(level);
-  const slotBase = int(meta.x).mul(CUT_VERTICES * CUT_VERTEX_FLOATS);
-  const datum = (v: I, k: number) =>
-    pool.element(slotBase.add(v.mul(CUT_VERTEX_FLOATS)).add(k)) as F;
+  const slotBase = int(meta.x).mul(CUT_VERTICES * CUT_VERTEX_WORDS);
+  // Value k of CUT_LAYOUT: a float32 word, or a half of a word (CUT_PLACES; WP-2.40b).
+  const datum = (v: I, k: number): F => {
+    const [w, half] = CUT_PLACES[k]!;
+    const word = uint(pool.element(slotBase.add(v.mul(CUT_VERTEX_WORDS)).add(w)));
+    if (half < 0) return uintBitsToFloat(word) as unknown as F;
+    const pair = unpackHalf2x16(word) as unknown as Node<'vec2'>;
+    return (half === 0 ? pair.x : pair.y) as F;
+  };
   const here = (k: number) => datum(vid, k);
   const canonOf = (gi: I, gj: I) =>
     cutCanon(face, tx.mul(S).add(gi), ty.mul(S).add(gj), n) as unknown as Node<'ivec3'>;
