@@ -1,12 +1,12 @@
 # Wanderglobe Design Document
 
-Title: Wanderglobe. Status: living document, version 0.4 (2026-12-01: living adventurers, P-027, accepted and revised twice the same day).
+Title: Wanderglobe. Status: living document, version 0.5 (2026-12-01: living adventurers, P-027, accepted and revised twice the same day; 2026-12-02: a third review).
 
 ## 1. Vision
 
 Wanderglobe is a fantasy role-playing game in the tradition of theme-park MMOs such as World of Warcraft and EverQuest, played by one human in a world full of simulated adventurers. Every world is generated procedurally and is unique: its terrain, climate, cultures, factions, religions, history, place names, zones, quests and main storyline all come from generation and simulation. The player creates an adventurer, starts in a cozy village and travels outward through a world that grows more dangerous with distance, until a final confrontation with a sundered god at the far end of the world.
 
-The player is not the world's only hero. Thousands of adventurers, nominally up to millions, live in the same world and the same timeline: they level, take quests, travel, fight, join factions and die, and their deeds enter the history record and change the world. Most of them exist as counts in a population field; one becomes a person when the player looks, and stays the same person every time the player looks again. The player belongs to one faction and may take control of its adventurers within reach of the rally flags they have planted, or of any they follow, and jump between them; those the player leaves carry on alone. Adventurers meet in villages, march with armies and fall in battle, and what they leave behind, gear, deeds and cairns, stays in the world. A healer the player once traveled with may call for help from a pass on another continent, and the player can be there in one click.
+The player is not the world's only hero. Thousands of adventurers, nominally up to millions, live in the same world and the same timeline: they level, take quests, travel, fight, join factions and die, and their deeds enter the history record and change the world. Most of them exist as counts in a population field; one becomes a person when the player looks, and stays the same person every time the player looks again. The player belongs to one faction and may take control of its adventurers within reach of the rally flags they have planted, or of any they follow, and jump between them; those the player leaves carry on alone. Adventurers meet in villages, settle down to a trade when the player retires them, and leave graves and deeds behind them when they fall. A healer the player once traveled with may call for help from a pass on another continent, and the player can be there in one click.
 
 The game is a theme park built on top of a sandbox. The world exists as a complete simulated globe, but a game director arranges it so every adventurer, the player's included, experiences a clean, legible progression with zones, level ranges, quest hubs and memorable set pieces. The game is fantasy throughout. It contains no modern warfare and keeps combat stylized, with little or no gore. It is single-player today and built so that several humans can later share one simulation.
 
@@ -92,7 +92,7 @@ Every character is an adventurer, the player's and the simulation's alike, with 
 
 Combat follows the tab-target, ability-bar style of World of Warcraft and Dark Age of Camelot, with stick-and-face positioning: the player selects a target, faces it and stays in range while using abilities. The game avoids Diablo-style action combat. Combat stays stylized and fantastical, with little or no gore. The game contains nothing resembling modern warfare.
 
-Adventurers of hostile factions may fight each other: rarely in faction home zones, never in the sanctuaries of the capitals, often in contested zones. A controlled adventurer who dies follows the reference games' rules: spirit form, a run back to the place of death, resurrection. An uncontrolled adventurer can die for good.
+Adventurers of hostile factions may fight each other: rarely in faction home zones, never in the sanctuaries of the capitals, often in contested zones. A controlled adventurer who dies follows the rules of Dark Age of Camelot: they return to where they last bound, lose some experience to a grave where they fell, and win it back by praying at the grave, which removes it. Nothing is looted from the dead. An uncontrolled adventurer can die for good, and leaves a grave with their name.
 
 ## 14. Technical Assumptions
 
@@ -104,11 +104,11 @@ The procedural globe is the starting codebase. Generation is deterministic from 
 2. **Walkable world.** A third-person character walks the globe with day-night cycle, weather and long view distances; low-polygon vegetation, rocks and settlements; roads, footpaths and game trails that wind through the land; the first small scenes along them.
 3. **History simulation.** Peoples, cultures, factions, religions, wars and ruins over simulated millennia, with a readable history record and naming system. First a headless prototype of the population field for one region, which the later adventurer work depends on; then the three to five playable factions, their capitals and sanctuaries; a record that accepts events and claimable deeds during play; the population field at world scale, advanced by the historian during play.
 4. **Director and zones.** Start selection (a start per faction), zone division, level bands by road distance, faction home zones and contested zones, zone briefs and the first specialists.
-5. **Adventurers, character and combat.** The adventurer record for the player and the simulation alike; creation, classes, attributes, leveling, basic mobs and tab-target combat; heroes sampled from the population field, the persistent heroes' simulation, promotion and demotion between fidelity levels; jump-in, reach and observer mode; death, the desperate state and notifications; PvP; the roll of adventurers.
+5. **Adventurers, character and combat.** The adventurer record for the player and the simulation alike; creation, classes, attributes, leveling, basic mobs and tab-target combat; heroes sampled from the population field, the persistent heroes' simulation, promotion and demotion between fidelity levels; jump-in, reach, the rally flags on the globe and observer mode; standing orders and retirement; death and graves, the desperate state and notifications; PvP; the roll of adventurers.
 6. **Quests, settlements and chronicles.** Quest givers, side quests and regional chains generated from briefs and history, taken by every adventurer; chronicles and timelines of adventurers' lives.
-7. **Gear, loot and legacy.** Procedural items, rarity tiers, vendors and inventory; gear in the simulation; heirlooms, descendants and memorials.
+7. **Gear, loot and legacy.** Procedural items, rarity tiers, vendors and inventory; gear in the simulation; heirlooms, kin and graves.
 8. **Travel network.** Mounts, griffin routes, ships and airships, portals and map discovery; passive travel with time acceleration or a switch of adventurer, news on arrival, and the reach that portal magic gives.
-9. **The sundered god.** Shard placement, terrain-derived aspects, the main quest line and the final battle; world events, armies of adventurers and their battles, and the race for the shards between adventurers and factions.
+9. **The sundered god.** Shard placement, terrain-derived aspects, the main quest line and the final battle; world events and the race for the shards between adventurers and factions. Armies of adventurers and their battles come later, after a proposal of their own.
 10. **Validation and polish.** Simulated playthroughs, pacing checks, audio, effects and balancing; a long soak of the population.
 
 The phases keep their numbers, and the living adventurers spread across them (decision log D-157, P-027).
@@ -133,8 +133,9 @@ The repository holds this design document plus four living files. A **build orde
 - [ ] Whether observer mode lets the world run, or pauses it like a closed game.
 - [ ] Rally flags: whether they can be taken down or merge; who carries portal reach.
 - [ ] Whether leaving a hero offers Follow ticked, and whether followed heroes have a cap.
-- [ ] What the fallen leave: toy-like remains under the tone rules (D-169).
-- [ ] Battles: the size of the bubble round the player's hero, and how much it weighs.
+- [ ] How much experience a death costs, and how much a prayer at the grave wins back.
+- [ ] Whether adventurers have children and a lineage, or kin by claim only (D-183).
+- [ ] Armies and battles, later: large field battles against tab-target combat.
 - [ ] Level bands with a start per faction, and where bands from different starts meet.
 - [ ] Whether the shards race can end without the player, and who fights the final battle.
 - [ ] Knowledge after a jump: per adventurer, per faction or per player.
@@ -152,18 +153,20 @@ The repository holds this design document plus four living files. A **build orde
 
 **Each adventurer** is one record, whether the player or the simulation controls it: identity, culture and faith, faction, class, level, gear, knowledge, goals, relations and seven personality traits (bold or cautious, greedy or generous, devout or skeptic, loyal or independent, wanderlust or homebody, social or solitary, honorable or ruthless) that weight every choice they make. A bold adventurer hunts above their level and crosses the sea early; a homebody returns to the village they came from. Heroes near the player become fully simulated, with a mind, a body and the full combat rules, and drop back afterward without breaking consistency.
 
-**Search and reach.** A search shows about 100 heroes at a time; those the player does not follow return to the field when the player moves on, and refining the search samples new ones within the field's limits. Leaving a hero plants a rally flag; the search reaches 100 km round every flag, and the player can always return to an earlier one, so their progress across the world is kept. Followed heroes can be taken over anywhere, so reach grows as heroes travel, and high-level heroes with portal magic extend it to distant places. Each adventurer has a chronicle and a timeline of their life; the player follows heroes, subscribes to event types (in danger, leveled up, entered a delve, found a shard, died) and jumps in with one click from any notification.
+**Search and reach.** A search shows about 100 heroes at a time; those the player does not follow return to the field when the player moves on, and refining the search samples new ones within the field's limits. Leaving a hero plants a rally flag; the search reaches 100 km round every flag, and the player can always return to an earlier one, so their progress across the world is kept. The flags stand on the globe as 3D pins, showing where the player is and how far they have come. Followed heroes can be taken over anywhere, so reach grows as heroes travel, and high-level heroes with portal magic extend it to distant places. Each adventurer has a chronicle and a timeline of their life; the player follows heroes, subscribes to event types (in danger, leveled up, entered a delve, found a shard, died) and jumps in with one click from any notification.
 
 **Factions.** Three to five factions derive from the history simulation's cultures and religions. Each has a capital with a sanctuary, home zones and a start; contested zones lie where hostile territories meet and around shards and world-event sites. Adventurers of hostile factions may fight. The player chooses one faction per game and can create or control only adventurers of that faction.
 
-**Death and rescue.** A controlled adventurer dies by MMO rules and returns. A hero the player leaves, including mid-journey, falls under the uncontrolled rules and can die for good; the player hears when a followed hero is in danger. When a followed hero of the player's faction loses a fight, they first enter a timed desperate state, cornered, and the player is notified. If the player jumps in before it expires, the fight resolves at full fidelity under corpse-run rules; otherwise a roll decides between escape, capture and permanent death.
+**Standing orders and retirement.** When the player leaves a hero, they give a standing order: continue adventuring, hold this ground, travel somewhere, pursue a goal, rest and wait, or retire. A retired hero settles in the nearest settlement and takes up a peaceful trade, the smith or the herbalist of a village the player passed through, and can be unretired at any time.
 
-**Armies.** Wars between factions muster armies of adventurers. Most of an army is counts in the field, and its battles resolve there; a followed hero may enlist, and a player who controls them fights at full fidelity in the thick of the battle, which weighs on how the whole battle goes.
+**Death and rescue.** A controlled adventurer who dies returns to where they last bound and wins back the experience they lost by praying at their grave. A hero the player leaves, including mid-journey, falls under the uncontrolled rules and can die for good; the player hears when a followed hero is in danger. When a followed hero of the player's faction loses a fight, they first enter a timed desperate state, cornered, and the player is notified. If the player jumps in before it expires, the fight resolves at full fidelity under the controlled rules, a grave rather than death; otherwise a roll decides between escape, capture and permanent death.
 
-**Legacy.** The fallen leave their remains and gear where they fell, heirlooms that carry their history, descendants who take up their name and sometimes a grudge, and memorials where they fell; a deadly pass gathers a field of cairns. Deeds of weight enter the history record, so tavern rumors and quests can cite them.
+**Armies, later.** Heroes may one day serve in the armies of their factions' wars, with the player in the line of a large field battle; that waits for a proposal of its own.
+
+**Legacy.** The fallen leave graves with their names where they fell, heirlooms that carry their history, and kin who take up their name and sometimes a grudge; a deadly pass gathers a graveyard. Deeds of weight enter the history record, so tavern rumors and quests can cite them.
 
 **Later, more humans.** Multiplayer means several humans controlling adventurers in the same simulation. Every individual has a controller slot, the simulation or a human, every change to the world is a command applied by one authority, and the field's accounting is one ledger for all, so a second human is a second controller, not a second game.
 
 **Prototype first.** A headless prototype of one region (the field, the deterministic sampler, accounting, release and re-search, the seen-hero records) comes before any other adventurer work, with automated checks that heroes stay consistent across many searches and simulated days and that the field's counts balance.
 
-The design is in P-027 (`docs/proposals/living-adventurers.md`); the decisions are D-148 to D-169.
+The design is in P-027 (`docs/proposals/living-adventurers.md`); the decisions are D-148 to D-169 and D-180 to D-183.
