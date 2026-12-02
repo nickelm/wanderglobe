@@ -97,7 +97,7 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 - [ ] Some tunnel entrances do not meet their surroundings (Niklas, 2026-11-30, signing off WP-2.2e): holes and gaps around portals, and road and portal out of line. The terrain's 24 m mesh cannot draw the cuttings; WP-2.14's finer levels, then P-025's opening record (WP-2.35), take it up.
 - [ ] Tunnel interiors are too bright in places (Niklas, 2026-11-30): the torch and mouth-daylight terms in `tunnelLayer.ts` want toning down; with WP-2.35 or earlier as a small fix.
 - [x] The console filled with "Unable to preventDefault inside passive event listener invocation" while Space or an arrow was held (Niklas, 2026-11-30): the keydown listener was passive. Fixed: keydown is not passive; `tests/input.test.ts` checks every Space, arrow and side-button press is stopped.
-- [ ] Buildings do not show in the browser (Niklas, 2026-11-27) although `buildings` and `citiesOn` default to on; WP-2.4 diagnoses it first.
+- [x] Buildings do not show in the browser (Niklas, 2026-11-27) although `buildings` and `citiesOn` default to on. WP-2.4a: the panel's View values were never applied at startup, so the structure layer, and with it the city layer, stayed off; `DebugGui.applyView()` applies them once. To confirm on the G14.
 
 ## Next: Phase 3, History Simulation
 

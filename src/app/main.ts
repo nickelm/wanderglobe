@@ -1666,9 +1666,10 @@ async function main(): Promise<void> {
       rate: () => timeParams.rate,
     };
   }
-  const viewApply = gui.view;
-  // The scene keeps its own defaults until a View control changes; apply ours once.
-  (gui as unknown as { view: ViewGuiParams }).view = viewApply;
+  // The scene keeps its layers' own defaults until a View control changes; apply ours once.
+  // (This line once reassigned the panel's values to themselves and applied nothing, so the
+  // structure layer stayed off and no planned settlement drew its buildings: WP-2.4a.)
+  gui.applyView();
   // ?off=prepass,shine: layers off for finding what draws an artifact, by the terrain
   // benchmark's names (src/app/bench/benchStats.ts). The debug panel may turn some back on.
   if (query.has('off')) {

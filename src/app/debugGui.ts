@@ -284,7 +284,7 @@ export class DebugGui {
     readonly world: WorldGuiParams,
     readonly view: ViewGuiParams,
     colorModes: readonly string[],
-    callbacks: DebugGuiCallbacks,
+    private readonly callbacks: DebugGuiCallbacks,
   ) {
     const regen = () => callbacks.regenerate();
     // A control done with gives the keys back to the game (Niklas, 2026-11-30): a changed
@@ -589,6 +589,15 @@ export class DebugGui {
 
   refresh(): void {
     this.gui.controllersRecursive().forEach((c) => c.updateDisplay());
+  }
+
+  /**
+   * Applies the View folder's values to the scene, as a changed control does. Called once
+   * at startup: until then the scene keeps its layers' own defaults, and the structure
+   * layer's is off, which kept the planned settlements' buildings hidden (WP-2.4a).
+   */
+  applyView(): void {
+    this.callbacks.viewChanged(this.view);
   }
 }
 

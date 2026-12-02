@@ -766,17 +766,20 @@ export const PREVIEW_VIEWS: PreviewView[] = [
     detail: true,
   },
   {
-    // A hamlet round its green or crossroads (WP-2.4c), under a clear sky.
+    // A hamlet round its green or crossroads (WP-2.4c), under a clear sky, from 220 m back.
     name: 'hamlet',
     weather: 'clear',
     dLat: 0,
     dLon: 0,
-    altitude: 130,
-    tilt: 70 * DEG,
-    heading: 0,
+    altitude: 0,
+    tilt: 0,
+    heading: 30 * DEG,
     localTime: 15,
     target: 'hamlet',
     detail: true,
+    observerBack: 200,
+    eyeHeight: 75,
+    pitch: -19 * DEG,
   },
   {
     name: 'industry',
@@ -2851,6 +2854,11 @@ it('renders preview views', async () => {
           (vs.clouds ? `clouds ${vs.bottom.toFixed(0)}–${vs.top.toFixed(0)} m` : 'no clouds') +
           (vs.air ? `, air to ${vs.airTop.toFixed(0)} m` : ', air off'),
       );
+    }
+    if (process.env.DEBUG_CITIES) {
+      const plans = (scene.cities as unknown as { plans: Map<number, { plan: { buildings: Float32Array; center: number[] } | null; chunks: Map<number, { lod: number; mesh: { visible: boolean; userData: { triangles: number } } | null }> }> }).plans;
+      for (const [i, p] of plans)
+        console.log('plan', i, p.plan ? p.plan.buildings.length / 16 : 'pending', [...p.chunks.values()].map((c) => `${c.lod}:${c.mesh ? (c.mesh.visible ? 'v' : 'h') + c.mesh.userData.triangles : '-'}`).join(' '), target ? (Math.acos(Math.min(1, target.dot(new Vec3d(...(p.plan?.center ?? [0, 0, 1]))))) * params.radius).toFixed(0) : '');
     }
     console.log(
       `${v.name}: ${s.drawn} tiles, deepest ${s.deepest}, ${((performance.now() - t0) / 1000).toFixed(1)} s → ${file}`,
