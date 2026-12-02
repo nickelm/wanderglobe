@@ -61,6 +61,7 @@ Open entries in `docs/decision-log.md`, each with what the code does today and a
 - [ ] **D-190** what the slot's 11-word vertex holds: recommended, as built (heights float32, the rest half floats, a word and a half free for P-029's normal; 744 slots in 138 MB).
 - [ ] **D-191** the vertex of the meshes of `?cdlod=0`: recommended, left at 17 floats, the meshes retired with WP-2.19.
 - [ ] **P-029** facets only where the ground is craggy: recommended, smooth shading on soft ground and facets kept on rock, keyed to the landform and lithology, in a small package after WP-2.40.
+- [ ] **P-032** rolling lowlands: recommended, hill country in the tile kernel shaped by rock, ice and province (downs, vales, scarplands, drumlins, knolls, foothills; plains kept flat), as WP-2.41 after WP-2.40, with P-029's smooth shading.
 - [ ] **P-028** cozy houses: recommended, proportions and a warm palette at every level in a small package after WP-2.39, then a house grammar under 1 km with WP-2.7.
 - [ ] **D-183** whether adventurers have children: recommended, no births; kin by claim through the record.
 - [ ] **P-030** and **P-031**'s remaining open questions (counts of schools, resonance scope, a claimed shard's field, raid size, the new age's threat; aspect opposition, borderland depth, keeps' guards, the history's length).

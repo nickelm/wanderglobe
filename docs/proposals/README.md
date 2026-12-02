@@ -58,3 +58,4 @@ Ids are `P-nnn` and never reused. File names are `P-nnn-slug.md`.
 | P-029 | [Facets only where the ground is craggy](P-029-facets-on-rock.md)                                        | open           | 2          | Niklas          |
 | P-030 | [Magic and the shards](magic-and-shards.md)                                                              | in build order | 3, 5, 9    | Niklas          |
 | P-031 | [Factions and borderlands](factions-and-borderlands.md)                                                  | in build order | 3, 4, 6, 9 | Niklas          |
+| P-032 | [Rolling lowlands](P-032-rolling-lowlands.md)                                                            | open           | 2          | Niklas          |
