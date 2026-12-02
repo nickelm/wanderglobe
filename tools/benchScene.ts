@@ -20,7 +20,7 @@ import { COARSE_RESOLUTION } from '../src/world/coarsePass';
 import { globalMapSampler, terrainEditsFor } from '../src/world/edits';
 import type { GlobalWorld } from '../src/world/globalPipeline';
 import type { GpuContext } from '../src/world/gpu/gpuContext';
-import { TileSynthesizer } from '../src/world/gpu/tileSynth';
+import { TileSynthesizer, tileSettlements } from '../src/world/gpu/tileSynth';
 import { DEFAULT_GLOBAL_RESOLUTION, DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import type { PlanetParams } from '../src/world/params';
 import type { World } from '../src/world/pipeline';
@@ -109,6 +109,7 @@ export async function benchScene(gpu: GpuContext, o: BenchSceneOptions): Promise
     basinLevel: global.finish.drainage.basinLevel,
     index: riverIndex,
     wonders: tileWonders(wonders),
+    settlements: tileSettlements(built.graph.settlements),
   });
   // CDLOD=0: a mesh per tile, with skirts, as before WP-2.13c.
   scene.terrain.useCut = process.env.CDLOD !== '0';

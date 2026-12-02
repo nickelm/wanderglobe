@@ -21,7 +21,7 @@ import { DEG } from '../src/core/units';
 import { BRIDGE_KIND_NAMES, BridgeKind, RoadClass } from '../src/world/graph/graph';
 import { STRUCTURE } from '../src/world/networks/alignment';
 import { buildWorld } from '../src/world/worldBuild';
-import { TileSynthesizer } from '../src/world/gpu/tileSynth';
+import { TileSynthesizer, tileSettlements } from '../src/world/gpu/tileSynth';
 import {
   alignedPoint,
   alignmentCorridors,
@@ -119,6 +119,7 @@ it('aligns the network of a world', async () => {
       basinCell: global.finish.drainage.basinCell,
       basinLevel: global.finish.drainage.basinLevel,
       index: rivers,
+      settlements: tileSettlements(built.graph.settlements),
     });
     index = rivers;
     const field = groundField(params.seed, R);

@@ -414,4 +414,78 @@ describe.skipIf(!gpu)('tile synthesis (GPU)', async () => {
     expect(o.peak).toBeGreaterThan(c.peak - 300);
     expect(y.peak).toBeGreaterThan(o.peak);
   });
+
+  it('raises hill country in the lowlands, folds the settlements and keeps its seams (WP-2.41)', async () => {
+    // Dry lowland cells' level-6 tiles, with the hill country and without it.
+    const n = g!.n;
+    const dirOf = (c: number) =>
+      cubeFaceUvToDirection(
+        Math.floor(c / (n * n)) as CubeFace,
+        ((c % n) + 0.5) / n,
+        ((Math.floor(c / n) % n) + 0.5) / n,
+      );
+    const keys: TileKey[] = [];
+    for (let c = 0; c < g!.height.length && keys.length < 12; c += 997) {
+      const h = g!.height[c]!;
+      if (h > 40 && h < 600 && g!.finish.drainage.lakeDepth[c]! <= 0)
+        keys.push(tileForDirection(dirOf(c), MAX_BAKED_LEVEL));
+    }
+    expect(keys.length).toBeGreaterThan(6);
+    const off = new TileSynthesizer(g!.grid, { ...synthOptions!, tuning: { hillRelief: 0 } });
+    const on = await synth!.generate(keys);
+    const flat = await off.generate(keys);
+    expect(gpu!.errors).toEqual([]);
+    const p95s: number[] = [];
+    let most = 0;
+    for (let t = 0; t < keys.length; t++) {
+      const d: number[] = [];
+      for (let y = 0; y < TILE_TEXELS; y += 2)
+        for (let x = 0; x < TILE_TEXELS; x += 2) {
+          const i = tileSampleIndex(x, y);
+          d.push(Math.abs(on[t]!.height[i]! - flat[t]!.height[i]!));
+        }
+      d.sort((a, b) => a - b);
+      p95s.push(d[Math.floor(d.length * 0.95)]!);
+      most = Math.max(most, d[d.length - 1]!);
+    }
+    p95s.sort((a, b) => a - b);
+    // On the default world (2026-12-02): the hills' 95th percentile per tile from 0 (plains,
+    // the coast) to 87 m, 15.5 m the median of twelve tiles; the largest change 214 m (a scarp).
+    expect(p95s[Math.floor(p95s.length / 2)]!).toBeGreaterThan(8);
+    expect(most).toBeLessThan(700);
+
+    // A settlement on the seam between two tiles: inside its built-up radius the ground is the
+    // ground without hills, bit for bit, and both tiles agree on their shared edge.
+    const a = keys.find((k) => neighborTile(k, 1, 0).face === k.face)!;
+    const b = neighborTile(a, 1, 0);
+    const mid = new Vec3d();
+    tileSampleDirection(a, TILE_TEXELS, TILE_TEXELS / 2, mid);
+    const radius = 900;
+    const folded = new TileSynthesizer(g!.grid, {
+      ...synthOptions!,
+      settlements: [{ dir: [mid.x, mid.y, mid.z], radius }],
+    });
+    const [fa, fb] = await folded.generate([a, b]);
+    const [oa] = await off.generate([a]);
+    let seam = 0;
+    for (let y = 0; y <= TILE_TEXELS; y++)
+      seam = Math.max(
+        seam,
+        Math.abs(fa!.height[tileSampleIndex(TILE_TEXELS, y)]! - fb!.height[tileSampleIndex(0, y)]!),
+      );
+    expect(seam).toBe(0);
+    const p = new Vec3d();
+    let inside = 0;
+    let differs = 0;
+    for (let y = 0; y <= TILE_TEXELS; y++)
+      for (let x = 0; x <= TILE_TEXELS; x++) {
+        tileSampleDirection(a, x, y, p);
+        if (Math.acos(Math.min(1, p.dot(mid))) * params.radius > radius * 0.98) continue;
+        inside++;
+        const i = tileSampleIndex(x, y);
+        if (fa!.height[i] !== oa!.height[i]) differs++;
+      }
+    expect(inside).toBeGreaterThan(50);
+    expect(differs).toBe(0);
+  });
 });

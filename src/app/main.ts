@@ -68,7 +68,7 @@ import { DEFAULT_LOD } from '../render/common/terrain/quadtree';
 import { DEFAULT_TILE_MEMORY_MIB } from '../render/common/terrain/terrainBudget';
 import { WeatherFeed } from '../render/weather/weatherFeed';
 import { GpuContext } from '../world/gpu/gpuContext';
-import { TileSynthesizer } from '../world/gpu/tileSynth';
+import { TileSynthesizer, tileSettlements } from '../world/gpu/tileSynth';
 import { GPU_SELF_TESTS, runSelfTest } from '../world/gpu/selfTests';
 import { RiverIndex } from '../world/riverIndex';
 import { zoneSettlements } from '../world/zones';
@@ -1008,6 +1008,7 @@ async function main(): Promise<void> {
         basinLevel: global.finish.drainage.basinLevel,
         index: riverIndex,
         wonders: tileWonders(wonders),
+        settlements: tileSettlements(gw.graph.settlements),
       });
       return { riverIndex, synth: tiles, wonders };
     };

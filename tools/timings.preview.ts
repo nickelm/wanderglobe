@@ -20,7 +20,7 @@ import { join } from 'node:path';
 import { it } from 'vitest';
 import { finishWorld } from '../src/world/finishWorld';
 import { buildGlobalWorld } from '../src/world/globalPipeline';
-import { TileSynthesizer } from '../src/world/gpu/tileSynth';
+import { TileSynthesizer, tileSettlements } from '../src/world/gpu/tileSynth';
 import { buildAlignments } from '../src/world/networks/build';
 import { alignLink, groundField } from '../src/world/networks/link';
 import { taskRivers } from '../src/world/networks/riverCrossings';
@@ -86,6 +86,7 @@ async function timeBuild(
       basinCell: global.finish.drainage.basinCell,
       basinLevel: global.finish.drainage.basinLevel,
       index,
+      settlements: tileSettlements(built.graph.settlements),
     });
     const field = groundField(params.seed, R);
     let synthMs = 0;

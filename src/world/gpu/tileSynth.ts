@@ -40,7 +40,8 @@
 import { Noise3 } from '../../core/noise';
 import { rng } from '../../core/rng';
 import type { WorldSeed } from '../../core/rng';
-import { TILE_BORDER, TILE_STRIDE, TILE_TEXELS } from '../../core/tiles';
+import { tileSampleDirection, TILE_BORDER, TILE_STRIDE, TILE_TEXELS } from '../../core/tiles';
+import { Vec3d } from '../../core/vec3d';
 import type { TileKey } from '../../core/tiles';
 import {
   DELTA_FIELDS,
@@ -59,6 +60,10 @@ import { Biome, TileCover } from '../biomes';
 import { BasinCell } from '../drainage';
 import { buildLandformMasks, LANDFORM_MASK_WGSL } from './landformMasks';
 import { readSummary } from './tilePages';
+import { landformScale } from '../../core/units';
+import { settlementsAtLeast, VILLAGE_MIN_POPULATION } from '../graph/graph';
+import type { SettlementList } from '../graph/graph';
+import { builtUpRadius } from '../graph/urban';
 import type { PageJob, PageSummary, TilePagePool, TileSamplePool } from './tilePages';
 
 export const TILE_SYNTH_TUNING = {
@@ -142,6 +147,68 @@ export const TILE_SYNTH_TUNING = {
   gullyValley: 0.3,
   gullySlopeCap: 1.2,
   gullyDecay: 0.85,
+  /**
+   * Hill country (WP-2.41, P-032): the lowlands' hills, 1 to 6 km in wavelength, which the
+   * global grid's 1.5 km cells cannot hold, shaped per kind of lowland from the rock, the ice
+   * and the uplift (the landform masks' layered rock, rock hardness, glaciation and crest age,
+   * and the uplift map), each with a cause a player can learn:
+   * - downs and vales: in layered rock near a range (`cuestaUplift`), smooth swells, taller on
+   *   hard beds (limestone, sandstone: `hillDowns` m) than on soft ones (shale: `hillVale`);
+   * - scarplands: the same layered rock stepped into cuestas along the uplift's contours, the
+   *   strata tilted away from the range: a steep face toward it, `cuestaFace` m wide, and a long
+   *   back sloping toward the basin, a step every `cuestaSpacing` m of `cuestaStep` m; now and
+   *   then (`escarpment`: the share of beds and their factor) a thick hard bed stands as an
+   *   escarpment of a few hundred meters with a tableland behind it; the face is notched by
+   *   ravines (`cuestaRavines`);
+   * - knoll country: old hard crystalline rock (shields, the ground the ice scoured), rounded
+   *   knobs `knollHeight` m tall about `knollWavelength` m apart with steep sides;
+   * - drumlin fields: soft ground under the ice (till), whalebacks `drumlinHeight` m tall on a
+   *   lattice of `drumlinSpacing` m, elongated along the ice's flow (toward the equator and
+   *   downhill), blunt up-ice and tapering down-ice;
+   * - rolling ground: other soft rock (loess, ash) `hillRolling` m, flattened in dry climates
+   *   (steppe; `hillArid`);
+   * - foothills: `foothills` m of swells growing with the uplift toward a range
+   *   (`foothillUplift`), fading where the mountains' own relief takes over.
+   * Within them: dells (`dellDepth`) let into the hillsides and tors on the knolls (`torHeight`).
+   * Plains stay flat: basin cores far from any uplift, floodplains and the ground near rivers
+   * (`hillRiver`: from the floodplain's edge out, m), lakes' shores (`hillLake` m above the
+   * level), coasts (`hillCoast`: the sea proximity), and the folds villages, towns and cities
+   * sit in (`settlementFold`: the hills fade to the global ground over the built-up radius
+   * times [1] plus [0] m). The swells' floors are flat (`swellFloor`), so valleys are broad and
+   * the tops domed. `hillRelief` scales it all: 0 gives generator 10's kernel bit for bit.
+   */
+  hillRelief: 1,
+  swellWavelength: [2600, 1100] as [number, number],
+  swellFloor: 0.12,
+  hillVale: 18,
+  hillDowns: 75,
+  hillRolling: 38,
+  hillArid: [0.08, 0.22] as [number, number],
+  knollHeight: 34,
+  knollWavelength: 1100,
+  knollSwell: 10,
+  /** Wavelength (m) of the patches where the hard rock lies bare (knolls) or under cover. */
+  knollPatch: 14_000,
+  drumlinHeight: 30,
+  drumlinSpacing: 600,
+  drumlinSwell: 8,
+  foothills: 170,
+  foothillUplift: [200, 900] as [number, number],
+  cuestaUplift: [40, 160, 1000, 2200] as [number, number, number, number],
+  cuestaStep: 110,
+  cuestaSpacing: 5000,
+  cuestaFace: 220,
+  cuestaRavines: 0.12,
+  /** Width (m at R₀) and peak (reference m) of the uplift profile the cuestas' contours assume. */
+  cuestaWidth: 160_000,
+  cuestaPeak: 4500,
+  escarpment: [0.14, 2.6] as [number, number],
+  dellDepth: 12,
+  torHeight: 14,
+  hillRiver: 900,
+  hillLake: [0.15, 0.45] as [number, number],
+  hillCoast: [0.5, 0.9] as [number, number],
+  settlementFold: [350, 0.6] as [number, number],
   /** Floodplain half-width in channel widths, and at least this many meters. */
   floodplainWidths: 8,
   floodplainMin: 250,
@@ -354,6 +421,32 @@ export interface TileSynthOptions {
   tuning?: Partial<typeof TILE_SYNTH_TUNING>;
   /** The chosen natural wonders the kernel shapes; absent: none. */
   wonders?: readonly TileWonder[];
+  /**
+   * Villages, towns and cities, whose ground the hill country leaves at the global grid's
+   * height (WP-2.41: they sit in the folds of the hills, on the ground their plans were made
+   * for); absent: none. `tileSettlements` makes them from the graph's list.
+   */
+  settlements?: readonly TileSettlement[];
+}
+
+/** A settlement the tile kernel's hill country keeps level (WP-2.41). */
+export interface TileSettlement {
+  /** Unit direction of its center. */
+  dir: readonly [number, number, number];
+  /** Built-up radius (m). */
+  radius: number;
+}
+
+/** The graph's villages, towns and cities as the tile kernel's level ground (WP-2.41). */
+export function tileSettlements(list: SettlementList): TileSettlement[] {
+  const out: TileSettlement[] = [];
+  const n = settlementsAtLeast(list, VILLAGE_MIN_POPULATION);
+  for (let i = 0; i < n; i++)
+    out.push({
+      dir: [list.points[i * 3]!, list.points[i * 3 + 1]!, list.points[i * 3 + 2]!],
+      radius: builtUpRadius(list.population[i]!),
+    });
+  return out;
 }
 
 /** A natural wonder shaped by the tile kernel. */
@@ -483,6 +576,151 @@ fn tileSampleDir(face: i32, ix: i32, iy: i32, n: i32) -> vec3f {
 `;
 
 const f = (x: number) => (Number.isInteger(x) ? `${x}.0` : String(x));
+
+/**
+ * WGSL for the hill country (WP-2.41, TILE_SYNTH_TUNING's `hill…`, `knoll…`, `drumlin…`,
+ * `cuesta…`): `hillCountry(d, masks, masks2, up, mountain, grad, spacing)`, the height (m) the
+ * lowlands' hills add at d, and `settlementFold(d, tile)`, how far the settlements' folds level
+ * them there (0..1). Needs the kernel's noise, `resolved`, `hash1`, `pcg3` and `segs`.
+ */
+function hillCountryWgsl(t: typeof TILE_SYNTH_TUNING, R: number): string {
+  const [l1, l2] = t.swellWavelength;
+  const [u0, u1, u2, u3] = t.cuestaUplift;
+  const cw = t.cuestaWidth * landformScale(R);
+  return /* wgsl */ `
+// The settlements' folds: 1 within a built-up radius, fading to 0 over the fold's margin.
+fn settlementFold(d: vec3f, tile: Tile) -> f32 {
+  var fold = 0.0;
+  for (var k = 0u; k < tile.settleCount; k++) {
+    let o = (tile.settleStart + k) * SEG_FIELDS;
+    let r = segs[o + 3u];
+    let dist = length(d - vec3f(segs[o], segs[o + 1u], segs[o + 2u])) * R;
+    fold = max(fold, 1.0 - smoothstep(r, r * ${f(1 + t.settlementFold[1])} + ${f(t.settlementFold[0])}, dist));
+  }
+  return fold;
+}
+
+// Swells: two octaves of smooth noise, their low ground flattened into broad floors and
+// saddles and their highs left domed; 0 on the floors, about 1 on the highest tops.
+fn hillSwell(d: vec3f, spacing: f32) -> f32 {
+  let n = 0.7 * noise3(d * (R / ${f(l1)}) + vec3f(37.7, 11.3, 59.1), 512u)
+    + 0.45 * noise3(d * (R / ${f(l2)}) + vec3f(5.9, 83.1, 21.7), 512u) * resolved(${f(l2)}, spacing);
+  let x = (n + ${f(t.swellFloor)}) / 0.62;
+  return 0.5 * (x + sqrt(x * x + 0.01)) * resolved(${f(l1)}, spacing);
+}
+
+// Knolls: the noise's high lobes as domes with steep sides and rounded tops, 0..1, in patches
+// where the rock lies bare (elsewhere sand and bog cover it).
+fn hillKnolls(d: vec3f, spacing: f32) -> f32 {
+  let n = noise3(d * (R / ${f(t.knollWavelength)}) + vec3f(19.3, 7.1, 44.9), 512u)
+    + 0.45 * noise3(d * (R / ${f(t.knollWavelength * 0.46)}) + vec3f(2.3, 61.7, 9.9), 512u)
+      * resolved(${f(t.knollWavelength * 0.46)}, spacing);
+  let k = clamp((n - 0.04) / 0.5, 0.0, 1.0);
+  let bare = smoothstep(-0.12, 0.18, noise3(d * (R / ${f(t.knollPatch)}) + vec3f(6.1, 33.3, 70.7), 512u));
+  return (1.0 - pow(1.0 - k, 2.5)) * bare * resolved(${f(t.knollWavelength)}, spacing);
+}
+
+// Drumlins: whalebacks on a jittered lattice (q in lattice units), elongated along the ice's
+// flow f (unit, tangent), blunt up-ice and tapering down-ice; 0..about 1.
+fn hillDrumlins(q: vec3f, f: vec3f) -> f32 {
+  let cell = floor(q);
+  var sum = 0.0;
+  for (var k = 0; k < 27; k++) {
+    let o = vec3f(f32(k % 3 - 1), f32((k / 3) % 3 - 1), f32(k / 9 - 1));
+    let lc = cell + o;
+    let hh = pcg3(bitcast<vec3u>(vec3i(lc)) + vec3u(0x5bd1u, 0x2c1bu, 0x7f4au));
+    if (f32(hh.y >> 16u) / 65535.0 > 0.85) { continue; }
+    let dlt = q - (lc + vec3f(hh & vec3u(0xffffu)) / 65535.0);
+    let a = dot(dlt, f);
+    let c2 = max(dot(dlt, dlt) - a * a, 0.0);
+    let len = select(0.95, 0.45, a < 0.0);
+    let e = a * a / (len * len) + c2 / 0.07;
+    let b = max(1.0 - e, 0.0);
+    sum += (0.6 + 0.4 * f32(hh.z >> 16u) / 65535.0) * b * sqrt(b);
+  }
+  return (1.0 - exp(-1.4 * sum)) / 0.753;
+}
+
+// Cuestas: layered rock tilted away from the range whose uplift reaches here, stepped along the
+// uplift's contours (x̂, the distance a Gaussian profile of the assumed width and peak gives):
+// each bed's hard cap stands as a steep face toward the range and a long back falling toward
+// the basin, a vale at its foot; ravines notch the face. Height (m).
+fn hillCuestas(d: vec3f, up: f32, hard: f32, spacing: f32) -> f32 {
+  let x = ${f(cw)} * sqrt(max(log(${f(t.cuestaPeak)} / max(up, 1.0)), 0.0));
+  let phi = x / ${f(t.cuestaSpacing)}
+    + 0.35 * noise3(d * (R / 15000.0) + vec3f(3.1, 47.9, 15.3), 512u)
+    + ${f(t.cuestaRavines)} * (noise3(d * (R / 700.0) + vec3f(71.3, 2.9, 38.7), 512u) * resolved(700.0, spacing)
+      + 0.35 * noise3(d * (R / 270.0) + vec3f(9.7, 40.1, 3.3), 512u) * resolved(270.0, spacing));
+  let k = floor(phi);
+  let fr = phi - k;
+  let fw = min(max(${f(t.cuestaFace)}, 2.5 * spacing) / ${f(t.cuestaSpacing)}, 0.6);
+  let p = smoothstep(0.0, fw, fr) * (1.0 - smoothstep(fw, 1.0, fr));
+  let thick = 0.35 + 0.9 * hash1(k + 7.0);
+  let escarp = select(1.0, ${f(t.escarpment[1])}, hash1(k + 1301.0) < ${f(t.escarpment[0])});
+  return ${f(t.cuestaStep)} * thick * escarp * mix(0.25, 1.0, smoothstep(0.62, 0.85, hard)) * p;
+}
+
+// The lowlands' hills at d (m), by kind: see TILE_SYNTH_TUNING's hill country.
+fn hillCountry(d: vec3f, m1: vec4f, m2: vec4f, up: f32, mountain: f32, grad: vec3f, spacing: f32) -> f32 {
+  let low = 1.0 - mountain;
+  if (low <= 0.0) { return 0.0; }
+  let lay = smoothstep(0.3, 0.7, m2.y);
+  let hard = m2.w;
+  let ice = smoothstep(0.45, 0.85, m1.y);
+  // Knolls where old hard rock lies bare, highest where the ice scoured it; drumlins in soft
+  // ground in a belt toward the ice's former edge (the cold ground's glaciation falling off),
+  // till plains beyond it.
+  let knollW = (1.0 - lay) * smoothstep(0.55, 0.8, hard) * smoothstep(0.6, 0.9, m2.z);
+  let drumW = (1.0 - lay) * (1.0 - smoothstep(0.3, 0.55, hard))
+    * smoothstep(0.4, 0.62, m1.y) * (1.0 - 0.8 * smoothstep(0.86, 0.97, m1.y));
+  let rollW = max(1.0 - lay - knollW - drumW, 0.0)
+    * (1.0 - smoothstep(${f(t.hillArid[0])}, ${f(t.hillArid[1])}, m1.x));
+  let band = lay * smoothstep(${f(u0)}, ${f(u1)}, up) * (1.0 - smoothstep(${f(u2)}, ${f(u3)}, up));
+  let foot = (1.0 - lay) * smoothstep(${f(t.foothillUplift[0])}, ${f(t.foothillUplift[1])}, up);
+  let swellAmp = band * mix(${f(t.hillVale)}, ${f(t.hillDowns)}, smoothstep(0.35, 0.6, hard))
+    + knollW * ${f(t.knollSwell)} + drumW * ${f(t.drumlinSwell)} + rollW * ${f(t.hillRolling)}
+    + foot * ${f(t.foothills)};
+  var hills = 0.0;
+  var shape = 0.0;
+  if (swellAmp > 0.0) {
+    shape = hillSwell(d, spacing);
+    hills += swellAmp * shape;
+  }
+  if (knollW > 0.0) {
+    let knob = hillKnolls(d, spacing);
+    hills += knollW * mix(0.45, 1.0, ice) * ${f(t.knollHeight)} * knob;
+    shape = max(shape, knob);
+  }
+  let drumRes = resolved(${f(t.drumlinSpacing)}, spacing);
+  if (drumW > 0.0 && drumRes > 0.0) {
+    // The ice flowed toward the equator and downhill.
+    let eq = vec3f(0.0, -sign(d.y), 0.0) + d * abs(d.y);
+    let gl = length(grad);
+    var flow = eq / max(length(eq), 1e-4)
+      - grad / max(gl, 1e-6) * 0.6 * smoothstep(0.002, 0.01, gl);
+    flow = flow - d * dot(flow, d);
+    flow = select(normalize(cross(vec3f(0.0, 1.0, 0.0), d) + vec3f(1e-7, 0.0, 0.0)),
+      flow / max(length(flow), 1e-6), length(flow) > 1e-3);
+    hills += drumW * ${f(t.drumlinHeight)} * drumRes * hillDrumlins(d * (R / ${f(t.drumlinSpacing)}), flow);
+  }
+  // Dells: hollows let into the hillsides; tors on the knolls' tops.
+  let hilly = min(swellAmp / 30.0 + knollW, 1.0);
+  if (hilly > 0.0) {
+    let dn = noise3(d * (R / 800.0) + vec3f(8.3, 29.9, 4.1), 512u) * resolved(800.0, spacing);
+    hills -= min(${f(t.dellDepth)}, 0.4 * hills) * hilly * smoothstep(0.3, 0.55, dn)
+      * smoothstep(0.15, 0.4, shape);
+    let tn = noise3(d * (R / 420.0) + vec3f(55.1, 13.7, 90.3), 512u) * resolved(420.0, spacing);
+    hills += ${f(t.torHeight)} * knollW * smoothstep(0.75, 0.95, hard) * smoothstep(0.45, 0.65, tn)
+      * smoothstep(0.35, 0.7, shape);
+  }
+  hills *= low;
+  if (band > 0.0) {
+    hills += low * band * hillCuestas(d, up, hard, spacing);
+  }
+  return hills;
+}
+`;
+}
 const SAMPLES = TILE_STRIDE * TILE_STRIDE;
 
 /** Sample spacing (m) at a level. */
@@ -499,6 +737,7 @@ export class TileSynthesizer {
   /** Per global cell: landform masks, four unorm8 (landformMasks.ts). */
   private readonly masks: GPUBuffer;
   private readonly firstWavelength: number;
+  private readonly settlements: readonly TileSettlement[];
 
   constructor(
     private readonly grid: GlobalGrid,
@@ -508,6 +747,7 @@ export class TileSynthesizer {
     const gpu = grid.gpu;
     const R = opts.radius;
     this.firstWavelength = (t.firstOctaveCells * ((Math.PI / 2) * R)) / grid.n;
+    this.settlements = opts.settlements ?? [];
 
     const r = rng(opts.seed, 'tiles');
     this.perm = gpu.storageFrom(
@@ -547,7 +787,7 @@ export class TileSynthesizer {
 
     const code = /* wgsl */ `${grid.wgsl}
 struct Tile { face: i32, level: i32, x: i32, y: i32, segStart: u32, segCount: u32, octaves: u32,
-  deltaStart: u32, deltaCount: u32, pad0: u32, pad1: u32, pad2: u32 };
+  deltaStart: u32, deltaCount: u32, settleStart: u32, settleCount: u32, pad2: u32 };
 @group(0) @binding(0) var<storage, read> perm: array<u32>;
 @group(0) @binding(1) var<storage, read> gHeight: array<f32>;
 @group(0) @binding(2) var<storage, read> gUplift: array<f32>;
@@ -709,6 +949,8 @@ fn gully(q: vec3f, t: vec3f, salt: u32) -> vec2f {
   return vec2f(sum, dsum) / max(wsum, 1e-6);
 }
 
+${t.hillRelief > 0 ? hillCountryWgsl(t, R) : ''}
+
 // River channels: every segment within reach cuts the ground down to
 // its channel, whose water surface comes from the river index's profile and never
 // rises downstream. Each segment lowers h by its own share, so where channels meet
@@ -809,6 +1051,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   if (base > 0.0) {
     // Rivers: the nearest channel (relative to its floodplain) shapes the terrain.
     var nearest = 1.0e9;
+    var hillRiver = 1.0;
     var bestDist = 1.0e9;
     var bestWidth = 0.0;
     for (var s = 0u; s < tile.segCount; s++) {
@@ -830,6 +1073,13 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
         nearest = dist / plain;
         bestDist = dist;
         bestWidth = w;
+      }${
+        t.hillRelief > 0
+          ? `
+      // The hill country's calm by rivers (WP-2.41): the least over the segments, within the
+      // reach every tile's list covers, so it is continuous and tiles agree on it.
+      hillRiver = min(hillRiver, smoothstep(min(plain, 1500.0), min(plain + ${f(t.hillRiver)}, 2400.0), dist));`
+          : ''
       }
       if (dist < riverDist && segs[o + 8u] < ${f(NO_SURFACE * 0.5)}) {
         riverDist = dist;
@@ -934,7 +1184,26 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     }
 
     h = base + (detail + gullies) * fade * dryBed + peaks;
-
+${
+  t.hillRelief > 0
+    ? `
+    // Hill country (WP-2.41): calm by rivers (from the floodplain's edge out), in lakes and on
+    // their shores (the lake cells' share, continuous where the lake level is not), by the sea,
+    // on the lowest ground and in the settlements' folds.
+    let hillCalm = hillRiver
+      * (1.0 - smoothstep(${f(t.hillLake[0])}, ${f(t.hillLake[1])}, lakeFraction(d)))
+      * (1.0 - smoothstep(${f(t.hillCoast[0])}, ${f(t.hillCoast[1])}, masks.w))
+      * smoothstep(1.0, 12.0, base);
+    if (hillCalm > 0.0) {
+      let fold = settlementFold(d, tile);
+      if (fold < 1.0) {
+        h += ${f(t.hillRelief)} * hillCalm * (1.0 - fold)
+          * hillCountry(d, masks, landformMasks2(d), up, mountain, grad, sampleSpacing);
+      }
+    }
+`
+    : ''
+}
     // Arid landforms: buttes and mesas on dry plains and plateaus,
     // then the layered rock stepped into benches and cliffs.
     // Only horizontally layered sedimentary rock steps into strata and buttes.
@@ -1304,9 +1573,47 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     this.pipeline = gpu.kernel(code);
   }
 
+  /** The landform masks read back, two words per global cell (tools; landformMasks.ts). */
+  async readMasks(): Promise<Uint32Array> {
+    return new Uint32Array(await this.grid.gpu.read(this.masks));
+  }
+
   /** The GPU the synthesizer runs on (three's device in the app). */
   get gpu(): GpuContext {
     return this.grid.gpu;
+  }
+
+  /**
+   * The settlements whose folds reach tile `k` (with its border samples): those whose built-up
+   * radius plus the fold's margin come within the tile's bounding cap. A settlement left out
+   * reaches none of its samples, so neighboring tiles agree on the samples they share.
+   */
+  private settlementsForTile(k: TileKey): number[] {
+    const list = this.settlements;
+    if (list.length === 0 || this.tuning.hillRelief === 0) return [];
+    const [m0, m1] = this.tuning.settlementFold;
+    const c = tileSampleDirection(k, TILE_TEXELS / 2, TILE_TEXELS / 2);
+    let capCos = 1;
+    const corner = new Vec3d();
+    for (const [sx, sy] of [
+      [-TILE_BORDER, -TILE_BORDER],
+      [TILE_TEXELS + TILE_BORDER, -TILE_BORDER],
+      [-TILE_BORDER, TILE_TEXELS + TILE_BORDER],
+      [TILE_TEXELS + TILE_BORDER, TILE_TEXELS + TILE_BORDER],
+    ] as const) {
+      tileSampleDirection(k, sx, sy, corner);
+      capCos = Math.min(capCos, c.dot(corner));
+    }
+    const cap = Math.acos(Math.min(1, capCos));
+    const R = this.opts.radius;
+    const out: number[] = [];
+    list.forEach((st, i) => {
+      const reach = (st.radius * (1 + m1) + m0) / R;
+      const dot = c.x * st.dir[0] + c.y * st.dir[1] + c.z * st.dir[2];
+      // A little slack over the cap: the kernel's distances are float32.
+      if (Math.acos(Math.min(1, dot)) <= cap + reach + 200 / R) out.push(i);
+    });
+    return out;
   }
 
   /** Detail octaves at a level (0 at and above the global grid's resolution). */
@@ -1407,15 +1714,23 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
       segIds.push(...ids);
       deltaIds.push(this.opts.index.deltasForTile(k, this.opts.radius));
     });
-    // Delta records follow the segments in the same buffer (same stride).
+    // Delta records follow the segments in the same buffer (same stride), then the
+    // settlements' (WP-2.41).
     let deltaAt = segIds.length;
     deltaIds.forEach((ids, slot) => {
       tileWords[slot * TILE_WORDS + 7] = deltaAt;
       tileWords[slot * TILE_WORDS + 8] = ids.length;
       deltaAt += ids.length;
     });
+    const settleIds = keys.map((k) => this.settlementsForTile(k));
+    let settleAt = deltaAt;
+    settleIds.forEach((ids, slot) => {
+      tileWords[slot * TILE_WORDS + 9] = settleAt;
+      tileWords[slot * TILE_WORDS + 10] = ids.length;
+      settleAt += ids.length;
+    });
     const src = this.opts.index.segments.data;
-    const segData = new Float32Array(Math.max(1, deltaAt) * RIVER_SEGMENT_FIELDS);
+    const segData = new Float32Array(Math.max(1, settleAt) * RIVER_SEGMENT_FIELDS);
     segIds.forEach((s, i) => {
       for (let k = 0; k < RIVER_SEGMENT_FIELDS; k++) {
         segData[i * RIVER_SEGMENT_FIELDS + k] = src[s * RIVER_SEGMENT_FIELDS + k]!;
@@ -1428,6 +1743,14 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
         for (let k = 0; k < DELTA_FIELDS; k++) {
           segData[at * RIVER_SEGMENT_FIELDS + k] = deltas[id * DELTA_FIELDS + k]!;
         }
+        at++;
+      }
+    }
+
+    for (const ids of settleIds) {
+      for (const id of ids) {
+        const st = this.settlements[id]!;
+        segData.set([st.dir[0], st.dir[1], st.dir[2], st.radius], at * RIVER_SEGMENT_FIELDS);
         at++;
       }
     }
