@@ -2855,10 +2855,41 @@ it('renders preview views', async () => {
           (vs.air ? `, air to ${vs.airTop.toFixed(0)} m` : ', air off'),
       );
     }
+    // DEBUG_CITIES=1 lists the city layer's plans: buildings, each chunk's level and triangles,
+    // and the plan's distance from the view's target (m).
     if (process.env.DEBUG_CITIES) {
-      const plans = (scene.cities as unknown as { plans: Map<number, { plan: { buildings: Float32Array; center: number[] } | null; chunks: Map<number, { lod: number; mesh: { visible: boolean; userData: { triangles: number } } | null }> }> }).plans;
+      const plans = (
+        scene.cities as unknown as {
+          plans: Map<
+            number,
+            {
+              plan: { buildings: Float32Array; center: number[] } | null;
+              chunks: Map<
+                number,
+                { lod: number; mesh: { visible: boolean; userData: { triangles: number } } | null }
+              >;
+            }
+          >;
+        }
+      ).plans;
       for (const [i, p] of plans)
-        console.log('plan', i, p.plan ? p.plan.buildings.length / 16 : 'pending', [...p.chunks.values()].map((c) => `${c.lod}:${c.mesh ? (c.mesh.visible ? 'v' : 'h') + c.mesh.userData.triangles : '-'}`).join(' '), target ? (Math.acos(Math.min(1, target.dot(new Vec3d(...(p.plan?.center ?? [0, 0, 1]))))) * params.radius).toFixed(0) : '');
+        console.log(
+          'plan',
+          i,
+          p.plan ? p.plan.buildings.length / 16 : 'pending',
+          [...p.chunks.values()]
+            .map(
+              (c) =>
+                `${c.lod}:${c.mesh ? (c.mesh.visible ? 'v' : 'h') + c.mesh.userData.triangles : '-'}`,
+            )
+            .join(' '),
+          target
+            ? (
+                Math.acos(Math.min(1, target.dot(new Vec3d(...(p.plan?.center ?? [0, 0, 1]))))) *
+                params.radius
+              ).toFixed(0)
+            : '',
+        );
     }
     console.log(
       `${v.name}: ${s.drawn} tiles, deepest ${s.deepest}, ${((performance.now() - t0) / 1000).toFixed(1)} s → ${file}`,
