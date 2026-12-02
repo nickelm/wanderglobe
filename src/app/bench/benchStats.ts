@@ -62,6 +62,14 @@ export interface TerrainCounters {
   readBack: number;
   /** The CDLOD cut's leaves in view still morphing or waiting to split or merge (WP-2.13b). */
   settling: number;
+  /**
+   * Slots and meshes built so far by the detail kernel and on the CPU (WP-2.14b), the tiles'
+   * samples resident on the GPU, and the leaves drawn with the tunnel mouths' material (WP-2.14a).
+   */
+  detailMeshes?: number;
+  cpuMeshes?: number;
+  samples?: number;
+  mouthLeaves?: number;
 }
 
 /** The scene's counters after a frame; `generatedBefore` is `terrain.stats.generated` before it. */
@@ -81,6 +89,10 @@ export function sceneCounters(s: WorldScene, generatedBefore: number) {
       pagedOnly: ts.pagedOnly,
       readBack: ts.readBack,
       settling: ts.settling,
+      detailMeshes: ts.detailMeshes,
+      cpuMeshes: ts.cpuMeshes,
+      samples: ts.samples,
+      mouthLeaves: ts.mouthLeaves,
     } satisfies TerrainCounters,
     trees: s.forest.stats.instances,
     /** Main-thread time the layers' builds took in the frame, under the shared budget (ms). */
@@ -121,7 +133,9 @@ export const stat = (xs: readonly number[]) => ({
 
 /** The terrain counters over a run's frames. */
 export function summarizeTerrain(frames: readonly { terrain: TerrainCounters }[]) {
-  const max = (k: keyof TerrainCounters) => Math.max(0, ...frames.map((f) => f.terrain[k]));
+  const max = (k: keyof TerrainCounters) => Math.max(0, ...frames.map((f) => f.terrain[k] ?? 0));
+  const along = (k: 'detailMeshes' | 'cpuMeshes') =>
+    frames.length ? (frames.at(-1)!.terrain[k] ?? 0) - (frames[0]!.terrain[k] ?? 0) : 0;
   return {
     drawnMax: max('drawn'),
     visitedMax: max('visited'),
@@ -137,6 +151,11 @@ export function summarizeTerrain(frames: readonly { terrain: TerrainCounters }[]
     /** Tiles read back to the CPU, and paged without coming back, along the path. */
     readBack: frames.length ? frames.at(-1)!.terrain.readBack - frames[0]!.terrain.readBack : 0,
     pagedOnly: frames.length ? frames.at(-1)!.terrain.pagedOnly - frames[0]!.terrain.pagedOnly : 0,
+    /** Slots written by the detail kernel and built on the CPU along the path (WP-2.14b). */
+    detailBuilt: along('detailMeshes'),
+    cpuBuilt: along('cpuMeshes'),
+    samplesMax: max('samples'),
+    mouthLeavesMax: max('mouthLeaves'),
   };
 }
 
