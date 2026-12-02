@@ -23,8 +23,8 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 | WP-2.13 | CDLOD terrain                              | done        | P-017 package 4; D-144 to D-147, D-099; signed off 2026-12-02.                          |
 | WP-2.4  | Settlement plans from organic cores        | done        | D-068, D-142, D-171 to D-174; `GENERATOR_VERSION` 8; signed off 2026-12-02.             |
 | WP-2.14 | Levels 11 and 12, GPU detail               | done        | P-017 package 5, D-099, D-175 to D-179; signed off 2026-12-02.                          |
-| WP-2.39 | Walls and gates on a town's ring           | handed over | D-173; 2.39a–c handed over 2026-12-02; D-186 to D-188 open.                             |
-| WP-2.40 | Mountain ridges: sawtooth and spikes       | open        | Niklas, 2026-12-02; the 11-float vertex (D-177).                                        |
+| WP-2.39 | Walls and gates on a town's ring           | done        | D-173, D-186 to D-188 open; signed off 2026-12-02.                                      |
+| WP-2.40 | Mountain ridges: sawtooth and spikes       | in progress | Niklas, 2026-12-02; the 11-float vertex (D-177).                                        |
 | WP-2.35 | Openings, the layered ground               | open        | P-025 package 1; D-110, D-111.                                                          |
 | WP-2.36 | Indoor light and the transition            | open        | P-025 package 2; D-114.                                                                 |
 | WP-2.24 | Movement tuning                            | open        | P-019 package 5.                                                                        |
@@ -81,7 +81,7 @@ Decided on 2026-12-01: D-131 (the shared build budget stays at 8 ms), D-132 (zon
 
 Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): one line each, with the ids, the branch, the subject and the date. The merge that brings an id to `main` deletes its line.
 
-- D-186 to D-191: `claude/vigilant-bohr-26kl2c`, WP-2.39 (walls and gates) and WP-2.40 (mountain ridges), 2026-12-02; replaces this branch's D-180 to D-185, which `claude/blissful-mccarthy-jic15v` reserved first.
+- D-189 to D-191: `claude/vigilant-bohr-26kl2c`, WP-2.40 (mountain ridges), 2026-12-02.
 - D-180 to D-185: `claude/blissful-mccarthy-jic15v`, living adventurers, third review (graves, retirement, standing orders, flags on the globe, lineage), 2026-12-02.
 - D-192 to D-219, P-030 and P-031: `claude/living-adventurers-design-01d5qg`, the brainstorm of 2026-12-02 (standing orders, search gating, grouping, magic and shards, factions and borderlands, the ending), 2026-12-02.
 
@@ -110,6 +110,7 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 - [x] Buildings do not show in the browser (Niklas, 2026-11-27) although `buildings` and `citiesOn` default to on. WP-2.4a: the panel's View values were never applied at startup, so the structure layer, and with it the city layer, stayed off; `DebugGui.applyView()` applies them once. Confirmed on the G14 (2026-12-02, NVIDIA adapter): `tools/browser.city.mjs` drew 8 chunks of 4 plans.
 - [ ] Not every village has a road in the world view (Niklas, 2026-12-02). Villages under 650 people have only tracks (D-140), which the world view does not draw; WP-2.5 aligns them per zone.
 - [ ] Houses want more detail, and a cozier, chunkier, warmer shape (Niklas, 2026-12-02): P-028.
+- [ ] Town walls barely read from 2.5 to 3.5 km, the change from battlemented to plain bays shows within one view, and the towers' shaded faces are near black (WP-2.39, 2026-12-02); with P-028's palette package.
 
 ## Next: Phase 3, History Simulation
 
