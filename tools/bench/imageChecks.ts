@@ -203,11 +203,11 @@ export class ImageChecks {
   async before(s: WorldScene, eye: Readonly<Vec3d>): Promise<void> {
     const t = this.internals(s.terrain);
     aimCamera(s);
-    const cut = s.terrain.cutMesh;
-    if (cut) {
+    const cut = s.terrain.cutMeshes;
+    if (cut.length) {
       // The instances still hold last frame's leaves; only the anchors move to this eye.
       s.terrain.placeFrames(eye);
-      this.previous = (await this.draw(s.scene, s.camera, [cut])).rgb;
+      this.previous = (await this.draw(s.scene, s.camera, cut)).rgb;
       return;
     }
     for (const m of t.visible) placeCameraRelative(m, m.userData.origin as Vec3d, eye);
@@ -216,11 +216,11 @@ export class ImageChecks {
 
   /** The drawn tiles (the shared grid's draw, or the meshes) and the shells drawn with them. */
   private tilesOf(s: WorldScene): { tiles: Iterable<Object3D>; shells: Object3D[] } {
-    const cut = s.terrain.cutMesh;
+    const cut = s.terrain.cutMeshes;
     const t = this.internals(s.terrain);
-    if (cut) {
+    if (cut.length) {
       const shell = s.terrain.cutShellMesh;
-      return { tiles: [cut], shells: shell && shell.visible ? [shell] : [] };
+      return { tiles: cut, shells: shell && shell.visible ? [shell] : [] };
     }
     return { tiles: t.visible, shells: [...t.shellsShown] };
   }

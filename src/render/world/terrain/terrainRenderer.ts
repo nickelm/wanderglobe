@@ -205,6 +205,8 @@ export interface TerrainStats {
   /** Meshes built so far from pages, and on the CPU. */
   gpuMeshes: number;
   cpuMeshes: number;
+  /** The CDLOD cut's leaves drawn with the tunnel mouths' material, last frame (WP-2.14a). */
+  mouthLeaves: number;
 }
 
 /** A tile's page in the pool and its summary. */
@@ -247,8 +249,12 @@ interface CutState {
   pool: GPUBuffer;
   capacity: number;
   free: number[];
-  /** The terrain's instances; the shell's, a subset, in their own buffer. */
+  /**
+   * The terrain's instances without a tunnel mouth; those with one, in their own buffer and
+   * draw (WP-2.14a); the shell's, a subset of both, in a third.
+   */
   buffers: CutBuffers;
+  mouthBuffers: CutBuffers;
   shellBuffers: CutBuffers;
 }
 
@@ -311,6 +317,7 @@ export class TerrainRenderer {
     readBack: 0,
     gpuMeshes: 0,
     cpuMeshes: 0,
+    mouthLeaves: 0,
   };
   readonly prefetch: TerrainPrefetch = {
     enabled: true,
@@ -355,6 +362,13 @@ export class TerrainRenderer {
   /** Depth only, pushed a little away from the camera: the pre-pass's material. */
   private depthMaterial!: MeshBasicNodeMaterial;
   /**
+   * The ground and its pre-pass for tiles with a tunnel mouth (WP-2.14a, D-099): the same
+   * materials with the discard that opens the mouths, which turns off the early depth test for
+   * the fragments of its draw only. Built with the material.
+   */
+  private mouthMaterial!: MeshBasicNodeMaterial;
+  private mouthDepthMaterial!: MeshBasicNodeMaterial;
+  /**
    * Parts of the terrain shader, each skipped by a uniform branch while its value is 0: the
    * benchmark's switches for taking the shader's cost apart (WP-2.11b). All on in the app.
    */
@@ -386,7 +400,12 @@ export class TerrainRenderer {
   set singleSided(on: boolean) {
     this.oneSided = on;
     const side = on ? FrontSide : DoubleSide;
-    for (const m of [this.material, this.depthMaterial]) {
+    for (const m of [
+      this.material,
+      this.depthMaterial,
+      this.mouthMaterial,
+      this.mouthDepthMaterial,
+    ]) {
       if (!m) continue;
       m.side = side;
       m.needsUpdate = true;
@@ -492,6 +511,9 @@ export class TerrainRenderer {
   private readonly cutTerrain: Mesh;
   private readonly cutShell: Mesh;
   private readonly cutDepth: Mesh;
+  /** The leaves with a tunnel mouth, and their pre-pass (WP-2.14a). */
+  private readonly cutMouth: Mesh;
+  private readonly cutMouthDepth: Mesh;
   /** The leaves drawn last frame, now and with the previous frame's morphs (the pop check). */
   private cutDrawn: CutLeaf[] = [];
   private cutDrawnPrevious: CutLeaf[] = [];
@@ -502,6 +524,7 @@ export class TerrainRenderer {
   ) {
     this.water = new WaterShading(lighting);
     this.material = this.buildMaterial();
+    this.mouthMaterial = this.buildMaterial(true);
     const grid = () => {
       const g = new InstancedBufferGeometry();
       g.setIndex(this.cutIndexAttr);
@@ -521,6 +544,10 @@ export class TerrainRenderer {
     this.cutShell = mesh(grid(), this.shellMaterial);
     this.cutDepth = mesh(terrainGrid, this.depthMaterial);
     this.cutDepth.renderOrder = -1;
+    const mouthGrid = grid();
+    this.cutMouth = mesh(mouthGrid, this.mouthMaterial);
+    this.cutMouthDepth = mesh(mouthGrid, this.mouthDepthMaterial);
+    this.cutMouthDepth.renderOrder = -1;
   }
 
   /**
@@ -643,13 +670,21 @@ export class TerrainRenderer {
     return this.paged(t) ? this.pageSources(t) !== null : this.sources(t) !== null;
   }
 
-  /** The terrain material for the current world (its river tables are baked into storage buffers). */
-  private buildMaterial(): MeshBasicNodeMaterial {
+  /**
+   * The terrain material for the current world (its river tables are baked into storage
+   * buffers), with its pre-pass; with `holes`, the ground of the tiles with a tunnel mouth,
+   * whose fragments are discarded in the mouths (WP-2.14a), else the rest, and the canopy shell.
+   */
+  private buildMaterial(holes = false): MeshBasicNodeMaterial {
     const radius = this.world?.radius ?? 1e6;
     // What the materials read of a tile: per-mesh attributes, or the shared grid (WP-2.13c).
     const inputsFor = (prefix: string, shell = false): TerrainInputs =>
       this.cut
-        ? cutInputs(prefix, shell ? this.cut.shellBuffers : this.cut.buffers, radius)
+        ? cutInputs(
+            prefix,
+            shell ? this.cut.shellBuffers : holes ? this.cut.mouthBuffers : this.cut.buffers,
+            radius,
+          )
         : meshInputs(prefix);
     const inputs = inputsFor('vTerrain');
     const morph = inputs.morph;
@@ -677,20 +712,21 @@ export class TerrainRenderer {
     const riverCount = inputs.riverCount;
     const roads = new RoadShading(this.tunnels ?? this.roads, radius, this.roadStyle);
     const lights = new LightShading(this.lights, radius);
-    this.shellMaterial = canopyShellMaterial({
-      style: this.canopy,
-      exaggeration,
-      radius,
-      reliefScale: this.land.reliefScale,
-      lighting: this.lighting,
-      climate: this.climate,
-      land: this.land,
-      roads,
-      lights,
-      city: this.cityGround,
-      // The shell draws its own instances, the forested leaves in its range.
-      inputs: inputsFor('vShell', true),
-    });
+    if (!holes)
+      this.shellMaterial = canopyShellMaterial({
+        style: this.canopy,
+        exaggeration,
+        radius,
+        reliefScale: this.land.reliefScale,
+        lighting: this.lighting,
+        climate: this.climate,
+        land: this.land,
+        roads,
+        lights,
+        city: this.cityGround,
+        // The shell draws its own instances, the forested leaves in its range.
+        inputs: inputsFor('vShell', true),
+      });
     const roadStart = inputs.roadStart;
     const roadCount = inputs.roadCount;
     const tunnelStart = inputs.tunnelStart;
@@ -727,10 +763,11 @@ export class TerrainRenderer {
     })();
     // The tunnels' mouths open in the pre-pass too, or its depth would close them.
     depth.colorNode = Fn(() => {
-      this.openMouths(roads, tunnelStart, tunnelCount, exaggeration);
+      if (holes) this.openMouths(roads, tunnelStart, tunnelCount, exaggeration);
       return vec4(0, 0, 0, 1);
     })();
-    this.depthMaterial = depth;
+    if (holes) this.mouthDepthMaterial = depth;
+    else this.depthMaterial = depth;
     // Meshes carry no rotation or scale, so object space is world space.
     const smoothNormal = normalize(up.sub(inputs.slope.mul(exaggeration)));
     const radial = normalize(up);
@@ -744,8 +781,9 @@ export class TerrainRenderer {
       const pixel = min(length(dFdx(positionWorld)), length(dFdy(positionWorld))).toVar();
       const heightWidth = max(fwidth(rawHeight), 1e-3).toVar();
       // The ground opens at the tunnels' portals (after the derivatives: a discard demotes the
-      // fragment to a helper, which still takes them).
-      this.openMouths(roads, tunnelStart, tunnelCount, exaggeration);
+      // fragment to a helper, which still takes them); only in the draw of the tiles with a
+      // mouth, so the early depth test stays on for the rest (WP-2.14a).
+      if (holes) this.openMouths(roads, tunnelStart, tunnelCount, exaggeration);
       // Flat facets: each triangle's own normal.
       const normal = facetNormal(positionWorld, radial, smoothNormal, this.land.facets).toVar();
       // The land's inputs at the face's center, so its albedo is constant per face.
@@ -1246,26 +1284,31 @@ export class TerrainRenderer {
     this.habitability = world?.infra
       ? new HabitabilityTexture(world.infra.habitability, world.infra.habitabilityResolution)
       : new HabitabilityTexture(null, 1);
-    const old = this.material;
-    const oldShell = this.shellMaterial;
-    const oldDepth = this.depthMaterial;
+    const oldMaterials = [
+      this.material,
+      this.shellMaterial,
+      this.depthMaterial,
+      this.mouthMaterial,
+      this.mouthDepthMaterial,
+    ];
     this.slots.clear();
     this.lodCut.reset();
     this.disposeCut();
     // The shared grid (WP-2.13c) needs its buffers before the materials that read them.
     if (world && this.adoptBuffer && this.useCut) this.cut = this.createCut(world);
     this.material = this.buildMaterial();
+    this.mouthMaterial = this.buildMaterial(true);
     this.cutTerrain.material = this.material;
     this.cutShell.material = this.shellMaterial;
     this.cutDepth.material = this.depthMaterial;
-    for (const m of [this.cutTerrain, this.cutShell, this.cutDepth]) {
+    this.cutMouth.material = this.mouthMaterial;
+    this.cutMouthDepth.material = this.mouthDepthMaterial;
+    for (const m of this.cutDraws()) {
       if (this.cut) this.group.add(m);
       else this.group.remove(m);
       m.visible = false;
     }
-    old.dispose();
-    oldShell.dispose();
-    oldDepth.dispose();
+    for (const m of oldMaterials) m.dispose();
     this.canopy.seed.value = world ? canopySeed(world.seed) : 0;
     this.micro.setSeed((this.canopy.seed.value ^ 0x6d1c_7a05) >>> 0);
     // Fields share the canopy's hash and seed, so hedgerows follow them.
@@ -1436,7 +1479,9 @@ export class TerrainRenderer {
     for (const [name, [offset, size]] of Object.entries(VERTEX_LAYOUT))
       g.setAttribute(name, new InterleavedBufferAttribute(data, size, offset));
     g.setIndex(this.index);
-    const mesh = new Mesh(g, this.material);
+    // Tiles with a tunnel mouth take the material that opens it (WP-2.14a).
+    const mouths = (this.tunnels?.rangeFor(t)?.count ?? 0) > 0 && this.mouthHoles;
+    const mesh = new Mesh(g, mouths ? this.mouthMaterial : this.material);
     mesh.frustumCulled = false;
     mesh.matrixAutoUpdate = true;
     mesh.userData.origin = geo.origin;
@@ -1486,6 +1531,8 @@ export class TerrainRenderer {
     }
     const v: LodView = { ...view, exaggeration: this.exaggeration };
     this.roadEye.set(view.eye);
+    // The benchmark's switch hides the ground's material; the mouths' draw follows it.
+    this.mouthMaterial.visible = this.material.visible;
     this.data.beginFrame();
     this.pages.beginFrame();
     this.meshes.beginFrame();
@@ -1580,15 +1627,17 @@ export class TerrainRenderer {
     if (this.prepass) {
       for (const mesh of this.visible) {
         let twin = this.twins.get(mesh);
+        const depth =
+          mesh.material === this.mouthMaterial ? this.mouthDepthMaterial : this.depthMaterial;
         if (!twin) {
-          twin = new Mesh(mesh.geometry, this.depthMaterial);
+          twin = new Mesh(mesh.geometry, depth);
           twin.frustumCulled = false;
           twin.renderOrder = -1;
           twin.userData = mesh.userData;
           this.group.add(twin);
           this.twins.set(mesh, twin);
         }
-        twin.material = this.depthMaterial;
+        twin.material = depth;
         twin.position.copy(mesh.position);
         twin.visible = true;
         shown.add(twin);
@@ -1826,7 +1875,7 @@ export class TerrainRenderer {
    * checks): what an earlier frame drew, from this frame's eye. Leaves without a slot are left out.
    */
   showLeaves(leaves: readonly CutLeaf[]): void {
-    if (this.cut) this.writeInstances(leaves, this.cutTerrain, this.cut.buffers);
+    if (this.cut) this.writeTerrain(leaves, this.cut);
   }
 
   /** Each face's anchor for an eye: where the shared grid's vertices are drawn from (WP-2.13c). */
@@ -1843,9 +1892,17 @@ export class TerrainRenderer {
     c.buffers.frames.needsUpdate = true;
   }
 
-  /** The shared grid's terrain draw, for the benchmark's checks (null while meshes draw it). */
-  get cutMesh(): Mesh | null {
-    return this.cut ? this.cutTerrain : null;
+  /**
+   * The shared grid's terrain draws, for the benchmark's checks (empty while meshes draw it):
+   * the leaves without a tunnel mouth and those with one (WP-2.14a).
+   */
+  get cutMeshes(): Mesh[] {
+    return this.cut ? [this.cutTerrain, this.cutMouth] : [];
+  }
+
+  /** Every draw of the shared grid. */
+  private cutDraws(): Mesh[] {
+    return [this.cutTerrain, this.cutShell, this.cutDepth, this.cutMouth, this.cutMouthDepth];
   }
 
   /** The canopy shell's draw of the shared grid (null while meshes draw it). */
@@ -1878,6 +1935,7 @@ export class TerrainRenderer {
       capacity,
       free: Array.from({ length: capacity }, (_, i) => capacity - 1 - i),
       buffers: { instances: instances(), frames, pool: poolAttr },
+      mouthBuffers: { instances: instances(), frames, pool: poolAttr },
       shellBuffers: { instances: instances(), frames, pool: poolAttr },
     };
   }
@@ -1952,6 +2010,26 @@ export class TerrainRenderer {
     return true;
   }
 
+  /**
+   * Writes the terrain's leaves into its two draws: those whose tile holds a tunnel mouth into
+   * the draw that opens them, the rest into the draw without the discard (WP-2.14a). Returns
+   * the leaves drawn.
+   */
+  private writeTerrain(leaves: readonly CutLeaf[], c: CutState): number {
+    const plain: CutLeaf[] = [];
+    const mouths: CutLeaf[] = [];
+    for (const l of leaves) {
+      const e = this.slots.peek(l.tile);
+      // ranges: river, road, tunnel (start, count), light; the tunnel count is the sixth.
+      if (e && e.ranges[5]! > 0 && this.mouthHoles) mouths.push(l);
+      else plain.push(l);
+    }
+    const n = this.writeInstances(plain, this.cutTerrain, c.buffers);
+    const m = this.writeInstances(mouths, this.cutMouth, c.mouthBuffers);
+    this.stats.mouthLeaves = m;
+    return n + m;
+  }
+
   /** Writes `leaves` into an instance buffer and sets the draw's count. */
   private writeInstances(leaves: readonly CutLeaf[], mesh: Mesh, buffers: CutBuffers): number {
     const attr = buffers.instances;
@@ -2016,11 +2094,13 @@ export class TerrainRenderer {
     }
 
     // The instances: the terrain, its depth twin and the canopy shell over forested leaves.
-    const drawn = this.writeInstances(r.draw, this.cutTerrain, c.buffers);
+    const drawn = this.writeTerrain(r.draw, c);
     this.cutDrawn = r.draw;
     this.cutDrawnPrevious = r.drawPrevious;
     this.cutTerrain.renderOrder = this.terrainLast || this.prepass ? 1 : 0;
-    this.cutDepth.visible = this.prepass && drawn > 0;
+    this.cutMouth.renderOrder = this.cutTerrain.renderOrder;
+    this.cutDepth.visible = this.prepass && this.cutTerrain.visible;
+    this.cutMouthDepth.visible = this.prepass && this.cutMouth.visible;
     const shellOn = this.canopy.enabled.value > 0 && this.mode === 'biome';
     const range = this.canopy.range.value;
     const R = v.radius;
@@ -2065,5 +2145,7 @@ export class TerrainRenderer {
     this.material.dispose();
     this.shellMaterial.dispose();
     this.depthMaterial.dispose();
+    this.mouthMaterial.dispose();
+    this.mouthDepthMaterial.dispose();
   }
 }
