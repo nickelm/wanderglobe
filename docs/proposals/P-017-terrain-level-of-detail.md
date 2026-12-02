@@ -518,3 +518,26 @@ What the runs say:
 - **No coplanar pixel.** The walk's base had 12 frames of up to 2 coplanar pixels where the shell met the ground; the shared grid has none on any path.
 - **One draw for the terrain, one for the shell.** The scene's draws fall from 61 to 29 at the walk's median and from 80 to 29 on the gorge, since the terrain's tiles and shells were 30 to 50 draws of their own. Triangles change little (0.41 to 0.46 M on the walk, 0.57 to 0.54 M on the gorge): the cut draws more tiles (37 against 27 at most on the walk) where the balance between neighbors forces splits.
 - **The cut keeps more nodes.** It holds the whole globe from frame to frame, a level coarser behind the camera, so it visits and keeps slots for 170 to 280 nodes where the base kept 68 to 107 meshes, and the terrain's main-thread section rises from 1.5 to 1.7 ms to 3.0 to 3.9 ms on the walk, the gorge and the summit in this container (the glide's stays at about 3 ms): the cut's update alone took 1.1 ms for 258 nodes, the rest is building the slots of tiles behind the camera. D-145 and D-146 hold the options.
+
+### CDLOD terrain on the G14 (browser, 2026-12-02)
+
+Niklas's runs of WP-2.13 in Chromium, full screen on the laptop's display (2880 × 1800 at a pixel ratio of 1.5), seed 1983, fair weather at 11:00. Every run reports the AMD integrated adapter (`amd rdna-3`), and the low-power preference names the same one, so the browser offered only that GPU; the NVIDIA adapter was not used. GPU times are the render passes' timestamps.
+
+| Path   | Run                        | GPU p50 / mean (ms) | Frame rate | Frames over 33 ms | Draws p50 | Main thread mean (ms) | Terrain section mean (ms) |
+| ------ | -------------------------- | ------------------: | ---------: | ----------------: | --------: | --------------------: | ------------------------: |
+| walk   | mesh per tile (`cdlod=0`)  |         23.3 / 26.8 |       32.8 |             1,191 |        66 |                  3.68 |                      0.70 |
+| walk   | CDLOD                      |         22.3 / 26.0 |       33.5 |             1,094 |        27 |                  3.16 |                      1.34 |
+| walk   | CDLOD, `prepass=1&holes=0` |         24.3 / 24.8 |       34.9 |             1,136 |        28 |                  3.30 |                      1.31 |
+| summit | mesh per tile (`cdlod=0`)  |         21.0 / 46.2 |       19.7 |               440 |        72 |                  6.92 |                      3.42 |
+| summit | CDLOD                      |         46.3 / 49.4 |       18.5 |               873 |        12 |                  3.48 |                      1.76 |
+| summit | CDLOD, `prepass=1&holes=0` |         22.6 / 26.3 |       32.7 |               623 |        13 |                  3.38 |                      1.73 |
+
+The summit's GPU time by tenths of the path (medians in ms; the climb, then the full turn from the seventh tenth on):
+
+| Run                        |    1 |    2 |    3 |    4 |     5 |     6 |     7 |     8 |     9 |   10 |
+| -------------------------- | ---: | ---: | ---: | ---: | ----: | ----: | ----: | ----: | ----: | ---: |
+| mesh per tile (`cdlod=0`)  | 21.4 | 20.1 | 19.5 | 20.2 | 128.6 | 114.0 | 103.3 | 162.8 | 113.9 | 63.5 |
+| CDLOD                      | 50.1 | 50.5 | 46.2 | 43.6 |  38.0 |  37.9 |  43.5 |  72.6 |  70.1 | 52.5 |
+| CDLOD, `prepass=1&holes=0` | 22.9 | 25.4 | 25.3 | 20.9 |  21.3 |  20.5 |  21.3 |  53.7 |  47.0 | 21.2 |
+
+Reading. On the walk the three runs cost the GPU the same within 2 ms, and the CDLOD terrain draws 27 calls instead of 66 with less main-thread time in all. On the summit the CDLOD terrain removes the mesh path's spikes of 100 to 160 ms in the second half (and halves the terrain's main-thread time), but costs twice the GPU time on the climb. With the pre-pass and without the tunnel mouths' discard the summit's whole path runs at the mesh path's best, about 21 ms. One draw now carries the discard for every terrain pixel, which turns off the early depth test for the whole terrain (D-099). The tiles with a tunnel mouth in their own draw is WP-2.14's first measure; a run on the NVIDIA adapter is still owed.
