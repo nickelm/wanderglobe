@@ -115,6 +115,8 @@ export async function benchScene(gpu: GpuContext, o: BenchSceneOptions): Promise
   scene.terrain.useDetailKernel = process.env.DETAIL !== '0';
   // DETAIL_LEVEL=12: the render detail's octaves down to the finest level's (D-175; 9 by default).
   if (process.env.DETAIL_LEVEL) RENDER_DETAIL.finestLevel = Number(process.env.DETAIL_LEVEL);
+  // MAX_LEVEL=9: the selection's deepest level (12 since WP-2.14c).
+  if (process.env.MAX_LEVEL) scene.terrain.lod.maxLevel = Number(process.env.MAX_LEVEL);
   scene.terrain.setWorld({
     synth,
     seed: params.seed,

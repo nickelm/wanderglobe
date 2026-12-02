@@ -22,7 +22,7 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 | WP-2.31 | The near cover kit                         | done        | P-022 package 3; D-137, D-138; signed off 2026-12-01.                                   |
 | WP-2.13 | CDLOD terrain                              | done        | P-017 package 4; D-144 to D-147, D-099; signed off 2026-12-02.                          |
 | WP-2.4  | Settlement plans from organic cores        | done        | D-068, D-142, D-171 to D-174; `GENERATOR_VERSION` 8; signed off 2026-12-02.             |
-| WP-2.14 | Levels 11 and 12, GPU detail               | in progress | P-017 package 5, D-099; split into 2.14a–d (2026-12-02), 2.14a first.                   |
+| WP-2.14 | Levels 11 and 12, GPU detail               | handed over | P-017 package 5, D-099; 2.14a–d built 2026-12-02; D-175 to D-179 open.                  |
 | WP-2.39 | Walls and gates on a town's ring           | open        | D-173; after WP-2.14.                                                                   |
 | WP-2.35 | Openings, the layered ground               | open        | P-025 package 1; D-110, D-111.                                                          |
 | WP-2.36 | Indoor light and the transition            | open        | P-025 package 2; D-114.                                                                 |
@@ -57,6 +57,11 @@ Open entries in `docs/decision-log.md`, each with what the code does today and a
 - [ ] **D-158** faction switching: recommended, a new game only for now.
 - [ ] **D-159** what normal speed is (1:1 or a compressed day), and with it the historian's tick over the population field: recommended, prototype both in phase 5.
 - [ ] **P-028** cozy houses: recommended, proportions and a warm palette at every level in a small package after WP-2.39, then a house grammar under 1 km with WP-2.7.
+- [ ] **D-175** the render detail below 48 m: recommended, stop at level 9's octaves (as built); fine shape from WP-2.15 and WP-2.32.
+- [ ] **D-176** the canopy shell's clearings on GPU-written tiles: recommended, the CPU's mask per tile until WP-2.16 replaces the near shell.
+- [ ] **D-177** the slot and sample pools with levels to 12: recommended, as built, with 11 floats per vertex if a G14 run keeps more than 450 slots.
+- [ ] **D-178** the land's shading at a split or merge of the finest levels (the selection's pops): recommended, the parent's surface attributes in each slot, in a small package after WP-2.14.
+- [ ] **D-179** the tunnel cuttings' walls with 3 m facets: recommended, keep them; revisit after walking up to portals on the G14.
 - [ ] **D-169** what the fallen leave: toy-like remains without blood that give way to the pack after a world day, which would change the tone rule on bodies.
 - [ ] **P-027**'s other open questions (observer mode's clock, rally flags taken down or merged, several starts, the race's end, knowledge after a jump, Follow ticked on leaving and a cap on followed heroes, seeded combat, hostile factions in the roll, portal reach, gating high-level takeovers, multiplayer transport, simulated companions, crowding, the default population, the battle bubble).
 

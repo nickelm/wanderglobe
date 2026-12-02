@@ -22,7 +22,7 @@
  * on, e.g. prepass or micro: BENCH_TRIALS there), CDLOD (0: a mesh per tile, with skirts, as
  * before WP-2.13c), DETAIL (0: the finest levels and the tiles with edits built on the CPU, as
  * before WP-2.14b), DETAIL_LEVEL (12: the render detail's octaves down to the finest level's,
- * D-175), NODE_ERROR (the share of a node's error from its data the selection counts,
+ * D-175), MAX_LEVEL (the selection's deepest level, 12), NODE_ERROR (the share of a node's error from its data the selection counts,
  * D-144), MICRO (the micro-facets' strength, 0 by
  * default; TRY=micro is 1), GROUND (0: no ground metrics), GROUND_EVERY (the flat pane on
  * every n-th frame, 10).

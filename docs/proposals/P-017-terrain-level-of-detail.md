@@ -541,3 +541,50 @@ The summit's GPU time by tenths of the path (medians in ms; the climb, then the 
 | CDLOD, `prepass=1&holes=0` | 22.9 | 25.4 | 25.3 | 20.9 |  21.3 |  20.5 |  21.3 |  53.7 |  47.0 | 21.2 |
 
 Reading. On the walk the three runs cost the GPU the same within 2 ms, and the CDLOD terrain draws 27 calls instead of 66 with less main-thread time in all. On the summit the CDLOD terrain removes the mesh path's spikes of 100 to 160 ms in the second half (and halves the terrain's main-thread time), but costs twice the GPU time on the climb. With the pre-pass and without the tunnel mouths' discard the summit's whole path runs at the mesh path's best, about 21 ms. One draw now carries the discard for every terrain pixel, which turns off the early depth test for the whole terrain (D-099). The tiles with a tunnel mouth in their own draw is WP-2.14's first measure; a run on the NVIDIA adapter is still owed.
+
+### Levels 11 and 12 and the GPU detail kernel (WP-2.14, lavapipe, 2026-12-02)
+
+Headless runs of the four paths at the package's base (`183838e`) and with WP-2.14a to c (`679d2ff`), at WP-2.13's settings: `STEP=1`, 640 × 352 with four samples, every frame checked (`CHECKS=1`, `CHECK_CONTROL=1`, `GROUND=0`), fair weather at 11:00, generator 8, on lavapipe in a cloud container. The GPU wait is lavapipe's, in milliseconds per frame, and says only which way a change goes; the terrain's main-thread section likewise.
+
+| Path   | Run     | Draws p50 / max | Triangles p50 / max | Leaves drawn max | Deepest | Nodes visited max | Slots max | Terrain section mean (ms) | GPU wait p50 (ms) | Frames waiting for data |
+| ------ | ------- | --------------: | ------------------: | ---------------: | ------: | ----------------: | --------: | ------------------------: | ----------------: | ----------------------: |
+| walk   | base    |         32 / 33 |       0.48 / 0.50 M |               37 |       9 |               266 |       266 |                      3.57 |               947 |                       0 |
+| walk   | WP-2.14 |         32 / 33 |       0.61 / 0.71 M |               53 |      12 |               390 |       398 |                      6.04 |             1,219 |                       0 |
+| summit | base    |         12 / 12 |       0.38 / 0.53 M |               65 |       9 |               278 |       278 |                      5.06 |               767 |                       0 |
+| summit | WP-2.14 |         12 / 12 |       0.49 / 0.72 M |               88 |      12 |               402 |       434 |                      6.28 |               891 |                       0 |
+| gorge  | base    |         29 / 45 |       0.54 / 0.58 M |               35 |       9 |               218 |       218 |                      3.66 |             1,279 |                       0 |
+| gorge  | WP-2.14 |         29 / 44 |       0.69 / 0.75 M |               55 |      12 |               398 |       413 |                      6.98 |             1,844 |                       4 |
+| glide  | base    |         17 / 17 |       0.28 / 0.33 M |               34 |       9 |               170 |       171 |                      3.21 |               811 |                       2 |
+| glide  | WP-2.14 |         17 / 17 |       0.31 / 0.46 M |               50 |      12 |               306 |       332 |                      6.29 |             1,126 |                      10 |
+
+| Path   | Run     | Checked frames | Cracks: frames / max px | T-junctions: frames / max | Pops: frames / max px / p95 | Pops of the selection: frames / max px | Coplanar: frames / max px |
+| ------ | ------- | -------------: | ----------------------: | ------------------------: | --------------------------: | -------------------------------------: | ------------------------: |
+| walk   | base    |             93 |                   0 / 0 |                     0 / 0 |                  11 / 3 / 1 |                                  0 / 0 |                     0 / 0 |
+| walk   | WP-2.14 |             93 |                   0 / 0 |                     0 / 0 |               14 / 180 / 23 |                                5 / 180 |                     0 / 0 |
+| summit | base    |             61 |                   0 / 0 |                     0 / 0 |            29 / 1,038 / 124 |                                  0 / 0 |                     0 / 0 |
+| summit | WP-2.14 |             61 |                   0 / 0 |                     0 / 0 |            30 / 2,269 / 621 |                                2 / 175 |                     0 / 0 |
+| gorge  | base    |             61 |                   0 / 0 |                     0 / 0 |                   0 / 0 / 0 |                                  0 / 0 |                     0 / 0 |
+| gorge  | WP-2.14 |             61 |                   0 / 0 |                     0 / 0 |                 3 / 231 / 0 |                                 1 / 10 |                     0 / 0 |
+| glide  | base    |             61 |                   0 / 0 |                     0 / 0 |            60 / 2,702 / 227 |                                  0 / 0 |                     0 / 0 |
+| glide  | WP-2.14 |             61 |                   0 / 0 |                     0 / 0 |         60 / 22,846 / 1,902 |                                 1 / 85 |                     0 / 0 |
+
+Runs of the walk that take the package apart (`tools/out/wp214-exp/`):
+
+| Walk run                                    | Slots built on the GPU / CPU | Terrain section mean / p95 (ms) | Pops of the selection: frames / max px |
+| ------------------------------------------- | ---------------------------: | ------------------------------: | -------------------------------------: |
+| WP-2.14 (levels to 12, the detail kernel)   |                       32 / 0 |                    6.04 / 13.69 |                                5 / 180 |
+| `DETAIL=0` (levels to 12, built on the CPU) |                       0 / 31 |                   18.22 / 52.93 |                                3 / 120 |
+| `MAX_LEVEL=9` (the detail kernel to 9)      |                        0 / 0 |                    3.57 / 10.08 |                                  0 / 0 |
+| `OFF=surface,shine` (no land shading)       |                       32 / 0 |                    6.56 / 13.61 |                                  0 / 0 |
+| `OFF=singleSided` (double-sided)            |                       32 / 0 |                    6.46 / 14.29 |                                6 / 218 |
+
+The summit without and with the pre-pass (`TRY=prepass`): GPU wait p50 767 and 848 ms at the base, 734 and 788 ms with WP-2.14a alone (`bc6b3b0`; no leaf of the summit holds a tunnel mouth, so the whole terrain draws without the discard), 891 and 1,039 ms with the package.
+
+What the runs say:
+
+- **No crack and no T-junction** on any frame of any path, with three more levels and the detail kernel; the controls fail as they should.
+- **The selection moves no geometry, but the land's shading pops at the new levels.** With the land shading off (`OFF=surface,shine`) the walk's pops of the selection are zero, and with the deepest level at 9 they are zero with the kernel too; at levels 10 to 12 the walk, the summit, the gorge and the glide show 1 to 6 frames of 10 to 218 pixels changed by 25 to 29 of 255, thin lines of faces seen edge-on, the same on the CPU's path (`DETAIL=0`). A child at morph 0 draws its parent's triangles exactly but evaluates the surface's fields (its albedo, slope, height, landform) from its own vertices at the parent face's centroid (`FaceSampler`), which match the parent's only roughly; at the finer levels a dithered snow, rock or field edge flips on a few faces. D-178 asks what to do; WP-2.14 does not meet D-147's zero for these pops.
+- **The pops with the morph's step grow** where the camera is high over the finest levels (the glide's largest frame 22,846 pixels against 2,702): at a one-second step a full morph of the 3 to 12 m facets changes many small faces at once. Measured, not gated (D-147).
+- **The detail kernel takes the finest tiles off the CPU.** Along the walk the kernel wrote 32 slots and the CPU none; built on the CPU instead, the terrain's main-thread section is three times as long (18.2 against 6.0 ms, p95 53 against 14). The 24 level-6 tiles of the sample pool held 9 to 11 at most.
+- **Three more levels cost about 30% more triangles and nodes.** 0.61 M triangles at the walk's median against 0.48 M; the cut keeps 330 to 434 slots of the pool's 496 (D-177); the terrain section rises from 3.2 to 5.1 ms to 6.0 to 7.0 ms in this container, most of it the cut's update over a third more nodes. Lavapipe's GPU wait rises 16 to 44%, a software rasterizer's cost per triangle; the G14 decides whether the frame budget holds.
+- **The tunnel mouths' draw.** No leaf on the four paths holds a mouth, so the terrain draws without the discard everywhere on them; on the summit WP-2.14a alone lowered lavapipe's GPU wait by 4% without the pre-pass and 7% with it. Lavapipe cannot show what the early depth test saves a GPU; the G14's summit, 46.3 ms of GPU time with the discard against 22.6 ms with `?prepass=1&holes=0` at WP-2.13, is the measure.
