@@ -83,6 +83,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 
 - D-186 to D-191: `claude/vigilant-bohr-26kl2c`, WP-2.39 (walls and gates) and WP-2.40 (mountain ridges), 2026-12-02; replaces this branch's D-180 to D-185, which `claude/blissful-mccarthy-jic15v` reserved first.
 - D-180 to D-185: `claude/blissful-mccarthy-jic15v`, living adventurers, third review (graves, retirement, standing orders, flags on the globe, lineage), 2026-12-02.
+- D-192 to D-219, P-030 and P-031: `claude/living-adventurers-design-01d5qg`, the brainstorm of 2026-12-02 (standing orders, search gating, grouping, magic and shards, factions and borderlands, the ending), 2026-12-02.
 
 ## Known Gaps
 
