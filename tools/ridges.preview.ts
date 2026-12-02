@@ -8,10 +8,14 @@
  * Env: SEED (1983), GRES (the app's default), OUT (tools/out), TAG (added to the file names),
  * VARIANTS (comma list of the variants below; all by default), SYNTH (JSON: tile kernel tuning
  * applied to every variant, e.g. '{"crestRound":0}' for the kernel before WP-2.40's crests),
- * TRIALS (JSON: variants of its own, name to tuning, rendered instead of the list below).
+ * TRIALS (JSON: variants of its own, name to tuning, rendered instead of the list below),
+ * TILES=1 (each hillshade in a PNG of its own as well), OLD (see Ranges).
  *
  * Ranges: the highest global cell, and the highest cells at least 150 km from each range
- * already chosen (three in all). Each window is WINDOW samples square on its peak's face.
+ * already chosen (three in all); then OLD (1) more on the highest cells of old mountains
+ * (`Province.OldMountains`) at least 150 km from those, so young and old ranges are both
+ * measured (WP-2.40c). Each window is WINDOW samples square on its peak's face; the log and
+ * the sheet name each range's province.
  *
  * Measures per window, on the samples themselves (no interpolation):
  * - crest sharpness: the largest second difference across a crest, 2h − h₋ − h₊ over one
@@ -37,6 +41,7 @@ import type { TileData } from '../src/world/gpu/tileSynth';
 import { DEFAULT_GLOBAL_RESOLUTION, DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { RiverIndex } from '../src/world/riverIndex';
 import { cellCenterDirection } from '../src/world/rivers';
+import { Province, PROVINCE_NAMES } from '../src/world/provinces';
 import { buildWorld } from '../src/world/worldBuild';
 import { testGpu } from '../tests/gpu/device';
 import { encodePng } from './png';
@@ -111,17 +116,25 @@ it('diagnoses the mountain ridges', async () => {
   const order = Array.from(global.height.keys()).sort(
     (a, b) => global.height[b]! - global.height[a]!,
   );
+  const province = global.finish.province;
   const peaks: number[] = [];
-  for (const c of order) {
-    const d = cellCenterDirection(global.n, c);
-    if (
-      peaks.every(
-        (p) => Math.acos(Math.min(1, d.dot(cellCenterDirection(global.n, p)))) * R > 150_000,
+  const choose = (count: number, filter: (c: number) => boolean) => {
+    const goal = peaks.length + count;
+    for (const c of order) {
+      if (peaks.length >= goal) break;
+      if (!filter(c)) continue;
+      const d = cellCenterDirection(global.n, c);
+      if (
+        peaks.every(
+          (p) => Math.acos(Math.min(1, d.dot(cellCenterDirection(global.n, p)))) * R > 150_000,
+        )
       )
-    )
-      peaks.push(c);
-    if (peaks.length === 3) break;
-  }
+        peaks.push(c);
+    }
+  };
+  choose(3, () => true);
+  if (province) choose(Number(env.OLD ?? 1), (c) => province[c] === Province.OldMountains);
+  const provinceOf = (c: number) => (province ? PROVINCE_NAMES[province[c]!]! : 'unknown');
 
   // TRIALS='{"name":{...tuning}}' adds variants of its own (and renders only them).
   if (env.TRIALS) Object.assign(VARIANTS, JSON.parse(env.TRIALS));
@@ -135,7 +148,7 @@ it('diagnoses the mountain ridges', async () => {
   const tiles: (Uint8Array | null)[][] = peaks.map(() => []);
   const report: Record<
     string,
-    Record<string, CrestMeasures | { lat: number; lon: number; cell: number }>
+    Record<string, CrestMeasures | { lat: number; lon: number; cell: number; province: string }>
   > = {
     ranges: {},
   };
@@ -157,11 +170,12 @@ it('diagnoses the mountain ridges', async () => {
       }
     report.ranges![`range ${peaks.indexOf(c)}`] = {
       cell: c,
+      province: provinceOf(c),
       lat: Math.asin(d.y) / DEG,
       lon: Math.atan2(d.x, d.z) / DEG,
     };
     console.log(
-      `range ${peaks.indexOf(c)}: cell ${c}, ${global.height[c]!.toFixed(0)} m, ` +
+      `range ${peaks.indexOf(c)}: cell ${c}, ${provinceOf(c)}, ${global.height[c]!.toFixed(0)} m, ` +
         `${(Math.asin(d.y) / DEG).toFixed(3)}°, ${(Math.atan2(d.x, d.z) / DEG).toFixed(3)}°`,
     );
     return { face: uv.face, x0, y0, keys: [...keys.values()] };
@@ -178,6 +192,7 @@ it('diagnoses the mountain ridges', async () => {
       forest: global.finish.forest,
       treeline: global.finish.treeline,
       lithology: global.finish.lithology,
+      province: global.finish.province,
       basinCell: global.finish.drainage.basinCell,
       basinLevel: global.finish.drainage.basinLevel,
       index,
@@ -211,7 +226,8 @@ it('diagnoses the mountain ridges', async () => {
       report[name]![`range ${r}`] = m;
       console.log(
         `${name.padEnd(12)} range ${r}: peak ${m.peak.toFixed(0)} m, crest sharpness p99 ` +
-          `${m.sharpP99.toFixed(1)} m, max ${m.sharpMax.toFixed(1)} m; spikes ${m.spikes} (largest ${m.spikeMax.toFixed(1)} m)`,
+          `${m.sharpP99.toFixed(1)} m, max ${m.sharpMax.toFixed(1)} m; spikes ${m.spikes} (largest ${m.spikeMax.toFixed(1)} m); ` +
+          `mean rise ${m.rise.toFixed(1)} m, relief ${(m.peak - m.low).toFixed(0)} m, mean ${m.mean.toFixed(0)} m`,
       );
       let lo = Infinity;
       let hi = -Infinity;
@@ -219,7 +235,15 @@ it('diagnoses the mountain ridges', async () => {
         lo = Math.min(lo, v);
         hi = Math.max(hi, v);
       }
-      tiles[r]![wanted.indexOf(name)] = hillshade(h, WINDOW, spacing, lo, hi);
+      const shade = hillshade(h, WINDOW, spacing, lo, hi);
+      tiles[r]![wanted.indexOf(name)] = shade;
+      // TILES=1 also writes each hillshade on its own (contact sheets).
+      if (env.TILES === '1') {
+        const dir = env.OUT ?? join(import.meta.dirname, 'out');
+        mkdirSync(dir, { recursive: true });
+        const file = `ridges-${seed}${env.TAG ? `-${env.TAG}` : ''}-range${r}-${name.replace(/\W+/g, '-')}.png`;
+        writeFileSync(join(dir, file), encodePng(WINDOW * SCALE, WINDOW * SCALE, shade));
+      }
     }
   }
 
@@ -230,7 +254,7 @@ it('diagnoses the mountain ridges', async () => {
     tileW: WINDOW * SCALE,
     tileH: WINDOW * SCALE,
     columns: wanted.map((n) => n.toUpperCase()),
-    rows: peaks.map((_, r) => `RANGE ${r}`),
+    rows: peaks.map((c, r) => `RANGE ${r} ${provinceOf(c).toUpperCase()}`),
     tiles,
     title: `SEED ${seed} LEVEL 6, ${((WINDOW * spacing) / 1000).toFixed(1)} KM SQUARE${env.TAG ? ` ${env.TAG.toUpperCase()}` : ''}`,
   });

@@ -124,7 +124,7 @@ import { CloudLayer } from '../src/render/world/clouds/cloudLayer';
 import { WeatherTexture } from '../src/render/world/clouds/weatherTexture';
 import { PlanetLighting } from '../src/render/world/lighting/planetLighting';
 import { DEFICIENCIES, cvdView } from './cvd';
-import { TILE_SYNTH_TUNING, TileSynthesizer } from '../src/world/gpu/tileSynth';
+import { MAX_BAKED_LEVEL, TILE_SYNTH_TUNING, TileSynthesizer } from '../src/world/gpu/tileSynth';
 import { alignmentCorridors } from '../src/world/networks/alignments';
 import { PORTAL_VIEW, portalView, viewPose } from '../src/app/places';
 import { bearing } from '../src/app/bench/path';
@@ -281,8 +281,10 @@ export interface PreviewView {
   gate?: { back: number; aim: 'gate' | 'center' };
   /**
    * A fixed eye (WP-2.40): latitude, longitude, compass heading and pitch (rad), at `altitude`
-   * m above sea level (flying through the ground, so before and after frames match whatever
-   * the ground does) or else `height` m above the ground, with the observer's field of view.
+   * m above sea level (flying through the ground), `ground` m above the level-6 ground of the
+   * tiles drawn (bilinear in the finest bake, so a frame keeps its height over the ground of the
+   * kernel being rendered; WP-2.40c) or else `height` m above the displayed ground, with the
+   * observer's field of view.
    */
   pose?: {
     lat: number;
@@ -290,6 +292,7 @@ export interface PreviewView {
     heading: number;
     pitch: number;
     altitude?: number;
+    ground?: number;
     height?: number;
   };
 }
@@ -970,10 +973,14 @@ export const PREVIEW_VIEWS: PreviewView[] = [
   // A full-moon night with the moon in view, and a new-moon night under the stars.
   { name: 'moonlit', ...TOWER, localTime: 19.5, moonAge: 14.77, face: 'moon', pitch: 12 * DEG },
   { name: 'stars', ...TOWER, localTime: 23.5, moonAge: 0, face: 'antisun', pitch: 16 * DEG },
-  // The mountain ridges of WP-2.40 on seed 1983 (VIEWS=ridges renders the three): the summit
+  // The mountain ridges of WP-2.40 on seed 1983 (VIEWS=ridges renders the four): the summit
   // path's opening frame, where Niklas saw the sawtooth (tools/bench/paths/summit.json as laid
   // out for generator 8), and two other ranges' highest summits from 5 km to their northeast and
-  // southeast, with the sun behind. Each eye is pinned above sea level, so the frames before and after match.
+  // southeast, with the sun behind; the second and the summit path's are young collision ranges,
+  // the third old mountains. `ridges-old` looks at the summit of the second highest old range
+  // from 7 km to its northeast, 60 m over the ground (WP-2.40c). Each eye stands at a fixed height over the level-6 ground of the tiles drawn
+  // (`ground`: generator 8's eye heights over its own ground), so a frame keeps its place over
+  // the ground whatever a change to the kernel does to it.
   {
     name: 'ridges-summit',
     dLat: 0,
@@ -986,7 +993,7 @@ export const PREVIEW_VIEWS: PreviewView[] = [
       lon: -2.7486510653391707,
       heading: 1.964987,
       pitch: -0.1,
-      altitude: 10309.2,
+      ground: 26.5,
     },
   },
   {
@@ -1001,7 +1008,7 @@ export const PREVIEW_VIEWS: PreviewView[] = [
       lon: 2.4344878243548833,
       heading: 225 * DEG,
       pitch: 4 * DEG,
-      altitude: 7860,
+      ground: 61.6,
     },
   },
   {
@@ -1016,7 +1023,22 @@ export const PREVIEW_VIEWS: PreviewView[] = [
       lon: -1.4850460982611084,
       heading: 315 * DEG,
       pitch: 4 * DEG,
-      altitude: 8020,
+      ground: 57.9,
+    },
+  },
+  {
+    name: 'ridges-old',
+    dLat: 0,
+    dLon: 0,
+    altitude: 0,
+    tilt: 0,
+    heading: 0,
+    pose: {
+      lat: 0.09398259080563684,
+      lon: 1.1367897320337623,
+      heading: 240 * DEG,
+      pitch: 4 * DEG,
+      ground: 60,
     },
   },
   {
@@ -1621,6 +1643,7 @@ it('renders preview views', async () => {
     forest: global.finish.forest,
     treeline: global.finish.treeline,
     lithology: global.finish.lithology,
+    province: global.finish.province,
     basinCell: global.finish.drainage.basinCell,
     basinLevel: global.finish.drainage.basinLevel,
     index: riverIndex,
@@ -1629,6 +1652,25 @@ it('renders preview views', async () => {
     // TILE_TUNING='{"floodplainMinWidth":1e9}' overrides tile-synthesis tuning.
     tuning: process.env.TILE_TUNING ? JSON.parse(process.env.TILE_TUNING) : undefined,
   });
+  // The finest bake's ground under a direction, bilinear in its level-6 tile (the `ground` poses).
+  const bakedGround = async (d: Vec3d): Promise<number> => {
+    const key = tileForDirection(d, MAX_BAKED_LEVEL);
+    const [tile] = await synth.generate([key]);
+    const uv = directionToCubeFace(d);
+    const size = TILE_TEXELS << MAX_BAKED_LEVEL;
+    const fx = uv.u * size - key.x * TILE_TEXELS;
+    const fy = uv.v * size - key.y * TILE_TEXELS;
+    const x0 = Math.floor(fx);
+    const y0 = Math.floor(fy);
+    const tx = fx - x0;
+    const ty = fy - y0;
+    const at = (x: number, y: number) =>
+      tile!.height[(y + TILE_BORDER) * TILE_STRIDE + x + TILE_BORDER]!;
+    return (
+      (at(x0, y0) * (1 - tx) + at(x0 + 1, y0) * tx) * (1 - ty) +
+      (at(x0, y0 + 1) * (1 - tx) + at(x0 + 1, y0 + 1) * tx) * ty
+    );
+  };
   scene.terrain.setWorld({
     synth,
     seed: params.seed,
@@ -2551,9 +2593,13 @@ it('renders preview views', async () => {
       scene.observer.setPose(viewPose(view.eye, view.target, params.radius));
       scene.observer.collide = false;
     }
-    // A fixed eye above sea level flies through the ground, so the frame does not follow it.
-    if (v.pose?.altitude !== undefined) {
-      scene.observer.setPose({ ...v.pose, altitude: v.pose.altitude, fov: OBSERVER_DEFAULT_FOV });
+    // A fixed eye above sea level, or over the finest bake's ground, flies through the displayed
+    // ground, so the frame does not follow it.
+    if (v.pose?.altitude !== undefined || v.pose?.ground !== undefined) {
+      const altitude =
+        v.pose.altitude ??
+        (await bakedGround(latLonToDirection(v.pose.lat, v.pose.lon))) + v.pose.ground!;
+      scene.observer.setPose({ ...v.pose, altitude, fov: OBSERVER_DEFAULT_FOV });
       scene.observer.collide = false;
     }
     scene.beforeDraw = null;
@@ -2703,6 +2749,9 @@ it('renders preview views', async () => {
     if (process.env.PROFILE === '0') scene.terrain.roadStyle.profile.value = 0;
     // FACETS=0 shades the terrain smoothly, to compare with the flat facets.
     scene.terrain.land.facets.value = process.env.FACETS === '0' ? 0 : 1;
+    // LAND_DETAIL=0 takes the albedo's detail noise out (its strength; 1 by default), to tell
+    // the noise's pattern from the facets' (WP-2.40c).
+    if (process.env.LAND_DETAIL) scene.terrain.land.detail.value = Number(process.env.LAND_DETAIL);
     // TEMP_OFFSET (°C) shifts every surface temperature: −30 puts snow on most ground.
     if (process.env.TEMP_OFFSET) {
       scene.terrain.land.temperatureOffset.value = Number(process.env.TEMP_OFFSET);
@@ -3371,6 +3420,7 @@ async function renderMap(
     forest: global.finish.forest,
     treeline: global.finish.treeline,
     lithology: global.finish.lithology,
+    province: global.finish.province,
     basinCell: global.finish.drainage.basinCell,
     basinLevel: global.finish.drainage.basinLevel,
     index: riverIndex,
