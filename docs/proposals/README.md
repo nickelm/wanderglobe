@@ -55,3 +55,4 @@ Ids are `P-nnn` and never reused. File names are `P-nnn-slug.md`.
 | P-026 | [Landmarks and megastructures](P-026-landmarks-and-megastructures.md)                                    | in build order | 2–4, 8, 9 | Niklas          |
 | P-027 | [Living adventurers](living-adventurers.md)                                                              | in build order | 3–10      | Niklas          |
 | P-028 | [Cozy houses](P-028-cozy-houses.md)                                                                      | open           | 2, 6      | Niklas          |
+| P-029 | [Facets only where the ground is craggy](P-029-facets-on-rock.md)                                        | open           | 2         | Niklas          |

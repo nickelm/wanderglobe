@@ -127,7 +127,7 @@ Prepared 2026-11-28: the documents checked against the code. Every path they cit
 
 A third-person character walks the globe with the day-night cycle, weather and long view distances; low-polygon vegetation, rocks and settlements. Carries the recasting of D-043 (the WP-1.7 inventory, over several packages since D-065), the controls of D-050 and P-019 (D-090), and the small-scale structure of P-016 (D-065 to D-075): railways out, four route classes, settlements at fantasy scale with organic plans, the zone tier, paths and trails, and the first dioramas; and the terrain level of detail of P-017 (D-076 to D-081): a build scheduler and fixes, GPU tile pages, CDLOD, levels 11–12 with GPU detail, micro-relief, GPU placement with trees in place of the near canopy shell, local variation, impostors, horizon culling and the memory governor; and the ground detail of P-022 (D-116 to D-122): a baseline, ruts on roads, a near cover kit, meso relief, the near cover layer and micro detail. Depends on nothing open: D-050 was answered on 2026-11-28 (P-019, D-090).
 
-WP-2.1 to WP-2.8 come from P-016, which holds their design and the figures they cite. At phase 1's exit (WP-1.10, 2026-11-28) the rest of phase 2 took ids after them, so the ids already cited stay valid: the sky of P-018 (WP-2.9, WP-2.10), P-017's terrain packages 2 to 10 (WP-2.11 to WP-2.19), P-019's controls (WP-2.20 to WP-2.27) and the rest of the recasting (WP-2.28); P-022's ground detail came later (WP-2.29 to WP-2.34, D-122). An id names a package; the run order below sets the sequence. It keeps each proposal's own order, puts P-017's local variation before WP-2.8 and the recasting after it, and the sky early, and alternates world, renderer and character work so that each review looks at something the last did not. Niklas approved the run order on 2026-11-28 (D-091) and P-022's places in it on 2026-11-30 (D-122). P-025's openings in the terrain took WP-2.35 to WP-2.37 on 2026-11-30 (D-115); walls and gates (WP-2.39, D-173) follow WP-2.14 since 2026-12-02: the general openings and the layered ground, and indoor light, after WP-2.14 and before movement tuning; natural caves before the diorama kit.
+WP-2.1 to WP-2.8 come from P-016, which holds their design and the figures they cite. At phase 1's exit (WP-1.10, 2026-11-28) the rest of phase 2 took ids after them, so the ids already cited stay valid: the sky of P-018 (WP-2.9, WP-2.10), P-017's terrain packages 2 to 10 (WP-2.11 to WP-2.19), P-019's controls (WP-2.20 to WP-2.27) and the rest of the recasting (WP-2.28); P-022's ground detail came later (WP-2.29 to WP-2.34, D-122). An id names a package; the run order below sets the sequence. It keeps each proposal's own order, puts P-017's local variation before WP-2.8 and the recasting after it, and the sky early, and alternates world, renderer and character work so that each review looks at something the last did not. Niklas approved the run order on 2026-11-28 (D-091) and P-022's places in it on 2026-11-30 (D-122). P-025's openings in the terrain took WP-2.35 to WP-2.37 on 2026-11-30 (D-115); walls and gates (WP-2.39, D-173) and the mountain ridges (WP-2.40) follow WP-2.14 since 2026-12-02: the general openings and the layered ground, and indoor light, after WP-2.14 and before movement tuning; natural caves before the diorama kit.
 
 1. WP-2.1 Railways out
 2. WP-2.11 Terrain: one build scheduler and the cheap fixes
@@ -145,29 +145,30 @@ WP-2.1 to WP-2.8 come from P-016, which holds their design and the figures they 
 14. WP-2.4 Settlement plans from organic cores
 15. WP-2.14 Levels 11 and 12 and the GPU detail kernel
 16. WP-2.39 Walls and gates on a town's ring
-17. WP-2.35 Openings for every kind, and the layered ground
-18. WP-2.36 Indoor light and the transition
-19. WP-2.24 Movement tuning
-20. WP-2.23 Flying mount
-21. WP-2.5 The zone tier
-22. WP-2.15 Micro-relief by terrain type
-23. WP-2.32 Meso relief
-24. WP-2.6 Footpaths and game trails
-25. WP-2.10 Clouds that move with the weather
-26. WP-2.16 GPU placement and culling; trees replace the near shell
-27. WP-2.33 The near cover layer
-28. WP-2.17 Local variation
-29. WP-2.34 Micro detail
-30. WP-2.37 Natural caves as contained shapes
-31. WP-2.38 Natural landmarks: fewer, varied, in place
-32. WP-2.7 The diorama grammar and kit
-33. WP-2.8 Ambient placement
-34. WP-2.28 Lamps and smoke
-35. WP-2.18 Impostors for lines and singles
-36. WP-2.19 Horizon-map culling and the memory governor
-37. WP-2.25 Keybindings, settings and keyboard lock
-38. WP-2.26 Swimming
-39. WP-2.27 Gamepad
+17. WP-2.40 Mountain ridges: sawtooth and spikes
+18. WP-2.35 Openings for every kind, and the layered ground
+19. WP-2.36 Indoor light and the transition
+20. WP-2.24 Movement tuning
+21. WP-2.23 Flying mount
+22. WP-2.5 The zone tier
+23. WP-2.15 Micro-relief by terrain type
+24. WP-2.32 Meso relief
+25. WP-2.6 Footpaths and game trails
+26. WP-2.10 Clouds that move with the weather
+27. WP-2.16 GPU placement and culling; trees replace the near shell
+28. WP-2.33 The near cover layer
+29. WP-2.17 Local variation
+30. WP-2.34 Micro detail
+31. WP-2.37 Natural caves as contained shapes
+32. WP-2.38 Natural landmarks: fewer, varied, in place
+33. WP-2.7 The diorama grammar and kit
+34. WP-2.8 Ambient placement
+35. WP-2.28 Lamps and smoke
+36. WP-2.18 Impostors for lines and singles
+37. WP-2.19 Horizon-map culling and the memory governor
+38. WP-2.25 Keybindings, settings and keyboard lock
+39. WP-2.26 Swimming
+40. WP-2.27 Gamepad
 
 Every terrain package (WP-2.11 to WP-2.19) ends with the benchmark of WP-1.11 and its table in P-017's appendix; every ground-detail package but the kit (WP-2.29, WP-2.30, WP-2.32 to WP-2.34) with the same benchmark and its table in P-022's appendix.
 
@@ -352,6 +353,8 @@ Split on 2026-12-02 into four parts, in this order, each leaving the app working
 - **WP-2.14c Levels 10 to 12.** `MAX_TILE_LEVEL` and the selection's deepest level to 12 (3 m between vertices); the render detail at the new levels (D-175); the walker's ground on the drawn facets (the finest mesh's triangle under the feet, from the CPU twin); trees, structures and ground cover on the same ground; the slot pool and the sample pool sized for the new levels (D-146); `?cdlod=0` stays at level 9. Files: `src/core/tiles.ts`, `quadtree.ts`, `terrainRenderer.ts`, the layers' ground levels, `tests/`. _Done when:_ the walker stands on 3 m facets, a test puts its feet within the centimeter bound of the drawn surface, and the crack, T-junction and selection-pop checks stay at zero. Built 2026-12-02: `MAX_TILE_LEVEL` and `DEFAULT_LOD.maxLevel` 12; `RENDER_DETAIL.finestLevel` 9 (D-175: no octave below 48 m, `?detailLevel=12`, `DETAIL_LEVEL=12`); `displaySurfaceAt` and the ground cover's items on `facetSampler`'s triangles, trees and structures on level 12's surface; the meshes of `?cdlod=0` stop at 9. `tests/gpu/detailKernel.test.ts` puts the feet within 1.39 mm of the drawn level-12 triangles; `tests/tileMesh.test.ts` checks `facetSampler` against the mesh's triangles.
 - **WP-2.14d The benchmark and the renders.** The benchmark of WP-1.11 on the four paths at WP-2.13's settings with every check (P-017, appendix), the summit with and without the pre-pass, renders before and after at walking height, at a tunnel portal (`VIEWS=portal`, on whether the finer levels draw the cuttings Niklas found missing at WP-2.2e) and far away, the contact sheet `tools/out/wp214/wp214-sheet.png`, and the documents. _Done when:_ the crack check and the selection's pops report zero on every path, the frame's counts hold the budget of P-017 as far as a headless run can say, and P-017's appendix holds the numbers. Built 2026-12-02 (P-017, appendix; `tools/out/wp214-before/`, `wp214-after/`, `wp214-exp/`, the contact sheet `tools/out/wp214/wp214-sheet.png`): no crack and no T-junction on any frame of the four paths; the pops of the selection are zero with the land's shading off and with the deepest level at 9, but 1 to 6 frames per path of 10 to 218 pixels (25 to 29 of 255) with it at levels 10 to 12, on the CPU's path too (D-178); triangles about 30% more (0.61 M at the walk's median against 0.48 M), the cut's slots 330 to 434 of 496 (D-177), the terrain's main-thread section 6.0 to 7.0 ms against 3.2 to 5.1 ms in this container (18.2 ms on the walk with the finest tiles built on the CPU). Renders of seed 1983: the far views (`alpine`, `range`, `town`, `lake`, `mixed`) within 1 of 255 of the base; the walking views drawn on 3 m facets, the walker and the grass on them; the portals' cuttings closer to their walls, with the cutting's opening lowered under its paving (D-179). The render detail's octaves stop at level 9 (D-175). Not measured: anything in the browser, GPU times, and whether the frame budget holds on the G14.
 
+Signed off 2026-12-02 (Niklas: it runs well, 60 fps at full screen on his large screen; the pops are acceptable; little new shape at walking height, as D-175 expected; D-175 to D-179 decided). His run on the G14's NVIDIA adapter at 5121 × 2160 (P-017, appendix): the summit at 58.8 fps with 6.9 ms of GPU time at the median (46.3 at WP-2.13 on the integrated adapter, so the two are not directly comparable), the walk at 60 fps with 7.6 ms; the summit filled the slot pool (512), which brings the 11-float vertex into WP-2.40 (D-177). His notes, carried elsewhere: a sawtooth along some mountain ridges and peaks of one sharp vertex (WP-2.40, with his screenshot); smooth shading on soft ground and facets only on craggy rock (P-029); gardens and streets out of line and settlements without their ground texture (known gaps); the walk under the canopy (known gaps).
+
 ### WP-2.15 Micro-relief by terrain type
 
 P-017, package 6: hillocks on soft ground first, then the other kinds one at a time, each with renders (`hover`, `skid`, a gorge rim, a moraine) and the style guide updated in the same commit.
@@ -517,6 +520,14 @@ From P-026, section 10 (D-130, 2026-11-30); in the run order after WP-2.17, loca
 D-173: walls of stone along the ring of every city and of the larger towns, a gatehouse where each radial street crosses the ring and towers at its corners and at intervals, from the settlement kit (`src/data/models/`, a few hundred triangles per hundred meters), following the ground through the one height function; the plan's ring street runs inside the wall. Which towns count as larger is chosen in the package and recorded. The history simulation later decides which walls stand whole and which are ruined (phase 3).
 
 **Done when:** renders of a walled city and a walled town from the road and from afar, plan drawings with the wall and its gates, and the walk path's frame budget holds.
+
+### WP-2.40 Mountain ridges: sawtooth and spikes
+
+Niklas, signing off WP-2.14 (2026-12-02): "There is a weird sawtooth pattern on the mountains in some places. It does not look good and it should be remedied. And I hope that the one-vertex sharp peaks will also be addressed." His screenshot shows rows of narrow teeth along ridgelines against the sky and summits that end in a single vertex. Find the cause first (the global grid's ridged noise and erosion, the level-6 bake read bilinearly, the render detail's octaves, the mesh's triangulation along a ridge, or the vertical exaggeration), with renders that isolate each; then fix it at its source without flattening the ranges' drama: ridges that read as continuous crests, peaks with a shoulder or a small summit rather than one spike. Bumps `GENERATOR_VERSION` if the world's data change.
+
+Also (D-177): the terrain's vertex goes from 17 to 11 floats and the slot pool grows in the bytes it frees, since the G14 at full screen filled the pool's 512 slots on the summit.
+
+**Done when:** renders of the ridges and peaks Niklas saw (seed 1983, the summit path's range and two other ranges) before and after show no sawtooth and no single-vertex peaks; the benchmark's checks hold (cracks zero); the slot pool grows within today's 138 MB by as much as the smaller vertex allows, so the summit at full screen no longer fills it.
 
 ## Phase 3: History simulation — next
 

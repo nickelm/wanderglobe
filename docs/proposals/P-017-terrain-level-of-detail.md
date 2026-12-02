@@ -588,3 +588,14 @@ What the runs say:
 - **The detail kernel takes the finest tiles off the CPU.** Along the walk the kernel wrote 32 slots and the CPU none; built on the CPU instead, the terrain's main-thread section is three times as long (18.2 against 6.0 ms, p95 53 against 14). The 24 level-6 tiles of the sample pool held 9 to 11 at most.
 - **Three more levels cost about 30% more triangles and nodes.** 0.61 M triangles at the walk's median against 0.48 M; the cut keeps 330 to 434 slots of the pool's 496 (D-177); the terrain section rises from 3.2 to 5.1 ms to 6.0 to 7.0 ms in this container, most of it the cut's update over a third more nodes. Lavapipe's GPU wait rises 16 to 44%, a software rasterizer's cost per triangle; the G14 decides whether the frame budget holds.
 - **The tunnel mouths' draw.** No leaf on the four paths holds a mouth, so the terrain draws without the discard everywhere on them; on the summit WP-2.14a alone lowered lavapipe's GPU wait by 4% without the pre-pass and 7% with it. Lavapipe cannot show what the early depth test saves a GPU; the G14's summit, 46.3 ms of GPU time with the discard against 22.6 ms with `?prepass=1&holes=0` at WP-2.13, is the measure.
+
+### Levels 11 and 12 on the G14 (browser, 2026-12-02)
+
+Niklas's runs of WP-2.14 in Chromium on the G14's NVIDIA adapter (`nvidia blackwell`, the first browser runs on it), full screen on an external display at 5121 × 2160 and a pixel ratio of 1.5, seed 1983, fair weather at 11:00, the app's defaults. Two runs on the same day wrote the same file name, so only the later one of each path survived (fixed: the file names now carry `QUERY` and a run number).
+
+| Path   | GPU p50 / p95 (ms) | Frame rate | Frames over 33 ms | Draws p50 | Triangles p50 | Main thread mean (ms) | Terrain section mean (ms) | Slots max | Deepest |
+| ------ | -----------------: | ---------: | ----------------: | --------: | ------------: | --------------------: | ------------------------: | --------: | ------: |
+| walk   |         7.6 / 11.4 |       60.0 |                 0 |        33 |        1.44 M |                  3.68 |                      1.58 |       496 |      12 |
+| summit |         6.9 / 18.6 |       58.8 |                28 |        13 |        1.76 M |                  4.49 |                      2.84 |       512 |      12 |
+
+Reading. The frame holds 60 fps at a larger frame than any earlier run. The adapter differs from WP-2.13's runs (the integrated AMD), so the GPU times are not a before and after; the summit's 46 ms of WP-2.13 cannot be split here into the mouth draw's share and the adapter's. No leaf held a tunnel mouth on either path. The summit filled the slot pool (512 of 512, of which 496 usable before the least recently used are freed), which meets D-177's condition: the 11-float vertex goes into WP-2.40. All slots were written by the detail kernel (`cpuBuilt` 0).

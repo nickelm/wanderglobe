@@ -22,8 +22,9 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 | WP-2.31 | The near cover kit                         | done        | P-022 package 3; D-137, D-138; signed off 2026-12-01.                                   |
 | WP-2.13 | CDLOD terrain                              | done        | P-017 package 4; D-144 to D-147, D-099; signed off 2026-12-02.                          |
 | WP-2.4  | Settlement plans from organic cores        | done        | D-068, D-142, D-171 to D-174; `GENERATOR_VERSION` 8; signed off 2026-12-02.             |
-| WP-2.14 | Levels 11 and 12, GPU detail               | handed over | P-017 package 5, D-099; 2.14a–d built 2026-12-02; D-175 to D-179 open.                  |
-| WP-2.39 | Walls and gates on a town's ring           | open        | D-173; after WP-2.14.                                                                   |
+| WP-2.14 | Levels 11 and 12, GPU detail               | done        | P-017 package 5, D-099, D-175 to D-179; signed off 2026-12-02.                          |
+| WP-2.39 | Walls and gates on a town's ring           | in progress | D-173.                                                                                  |
+| WP-2.40 | Mountain ridges: sawtooth and spikes       | open        | Niklas, 2026-12-02; the 11-float vertex (D-177).                                        |
 | WP-2.35 | Openings, the layered ground               | open        | P-025 package 1; D-110, D-111.                                                          |
 | WP-2.36 | Indoor light and the transition            | open        | P-025 package 2; D-114.                                                                 |
 | WP-2.24 | Movement tuning                            | open        | P-019 package 5.                                                                        |
@@ -56,12 +57,8 @@ Open entries in `docs/decision-log.md`, each with what the code does today and a
 - [ ] **P-002** the shape of the difficulty curve (cap 100 is set, D-052); **P-005** binding versus defeating an aspect.
 - [ ] **D-158** faction switching: recommended, a new game only for now.
 - [ ] **D-159** what normal speed is (1:1 or a compressed day), and with it the historian's tick over the population field: recommended, prototype both in phase 5.
+- [ ] **P-029** facets only where the ground is craggy: recommended, smooth shading on soft ground and facets kept on rock, keyed to the landform and lithology, in a small package after WP-2.40.
 - [ ] **P-028** cozy houses: recommended, proportions and a warm palette at every level in a small package after WP-2.39, then a house grammar under 1 km with WP-2.7.
-- [ ] **D-175** the render detail below 48 m: recommended, stop at level 9's octaves (as built); fine shape from WP-2.15 and WP-2.32.
-- [ ] **D-176** the canopy shell's clearings on GPU-written tiles: recommended, the CPU's mask per tile until WP-2.16 replaces the near shell.
-- [ ] **D-177** the slot and sample pools with levels to 12: recommended, as built, with 11 floats per vertex if a G14 run keeps more than 450 slots.
-- [ ] **D-178** the land's shading at a split or merge of the finest levels (the selection's pops): recommended, the parent's surface attributes in each slot, in a small package after WP-2.14.
-- [ ] **D-179** the tunnel cuttings' walls with 3 m facets: recommended, keep them; revisit after walking up to portals on the G14.
 - [ ] **D-169** what the fallen leave: toy-like remains without blood that give way to the pack after a world day, which would change the tone rule on bodies.
 - [ ] **P-027**'s other open questions (observer mode's clock, rally flags taken down or merged, several starts, the race's end, knowledge after a jump, Follow ticked on leaving and a cap on followed heroes, seeded combat, hostile factions in the roll, portal reach, gating high-level takeovers, multiplayer transport, simulated companions, crowding, the default population, the battle bubble).
 
@@ -73,7 +70,7 @@ Decided on 2026-11-30: P-026, landmarks and megastructures (D-123 to D-130): wor
 
 Decided on 2026-11-27: P-016, small-scale structure (D-065 to D-075), now WP-2.1 to WP-2.8 in the build order; P-017, terrain level of detail (D-076 to D-082), with its benchmark as WP-1.11 and nine terrain packages for phase 2.
 
-Decided on 2026-12-02: D-171 to D-174 (WP-2.4, as recommended: the five interim styles, hamlets placed as before until WP-2.5, walls and gates on the ring as WP-2.39, the modern items outside settlements with WP-2.28). Also: D-144 (a terrain node's data error counts 0.05 of it), D-145 (the morph per node), D-146 (the slot pool of 512), D-147 (no pops of the selection), D-099 (the depth pre-pass stays off; the tunnel mouths' own draw for WP-2.14).
+Decided on 2026-12-02: D-175 to D-179 (WP-2.14: render detail to level 9's octaves, the CPU's clearing mask, the pools as built with an 11-float vertex in WP-2.40 since the G14 filled the slot pool, the shading pops accepted and D-147 gated on the geometry, the cuttings' walls kept). D-171 to D-174 (WP-2.4, as recommended: the five interim styles, hamlets placed as before until WP-2.5, walls and gates on the ring as WP-2.39, the modern items outside settlements with WP-2.28). Also: D-144 (a terrain node's data error counts 0.05 of it), D-145 (the morph per node), D-146 (the slot pool of 512), D-147 (no pops of the selection), D-099 (the depth pre-pass stays off; the tunnel mouths' own draw for WP-2.14).
 
 Decided on 2026-12-01: D-131 (the shared build budget stays at 8 ms), D-132 (zone cells from integer face coordinates, in WP-2.13), D-133 (ids are reserved on `main` before use), D-134 (full screen is the reference, for `npm run bench` too; 60 fps is a goal, not a requirement; the browser runs' slowdown was the window size), D-135 (the ground metrics' reading of P-022, as recommended; fields exempt in WP-2.30), D-136 (roads keep a grass verge beyond the worn verge), D-137 (the 10 m log is a fallen tree with its root plate), D-138 (only the ferns take the ground's color), D-140 (roads aligned with the world to the villages of 650 people and up, tracks to the rest until WP-2.5), D-141 (every settled zone holds a village: parishes and the zones' merge), D-142 (settlement sizes left to WP-2.4). D-139 and D-143 were reserved and not used. On 2026-11-26: D-042 planet size, D-043 no modern-era content, D-044 zones, D-045 director nudges, D-046 history owns cultures and names, D-047 save model, D-051 a branch per package with `main` deploying itself, the proposal answers D-052 to D-064, and D-083 (a headless game; only the director is deterministic). On 2026-11-27: D-048 (no binding time budget yet) and D-085 (the alignment pool stays at 8 workers; the GPU's tile synthesis sets the pace), D-086 (the grids halve with the radius; WP-1.6 split in two). On 2026-11-30: D-116 to D-122 (P-022, ground detail: three bands, 0.75 m near the camera, the grass carpet to WP-2.33, cover that collides, budgets on the weaker adapter, hedge banks, WP-2.29 to WP-2.34), D-104 (steep tunnels, jumping to places; delves as P-021), D-102 (stone arches over valleys, rope bridges, causeways, winding carved tunnels), D-101 (winding roads' review: no folds, avenues in runs; few roads and summit stairs later), D-100 (roads in the soil's colors, carved tunnels, few bridges), D-098 (WP-2.9b's targets). On 2026-11-29: D-097 (the free camera looks on the right button; Backspace, F8, Mouse 5), D-093 (WP-2.11b leads with the terrain's fragment cost), D-094 (the shared build budget into WP-2.12, the per-node error into WP-2.13), D-095 ("strafe" allowed). On 2026-11-28: D-087 (keep Earth's air), D-088 (the tectonic belts follow the planet), D-089 (P-018: time controls now, the sky early in phase 2), D-050 and D-090 (P-019: controls in the style of the reference games), D-049 (the game's interface deferred to phase 5), D-091 (phase 2's run order) and D-092 (phase 1 closed).
 
@@ -81,14 +78,18 @@ Decided on 2026-12-01: D-131 (the shared build budget stays at 8 ms), D-132 (zon
 
 Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): one line each, with the ids, the branch, the subject and the date. The merge that brings an id to `main` deletes its line.
 
-- D-180 to D-185, P-029 and WP-2.40: `claude/vigilant-bohr-26kl2c`, WP-2.39 (walls and gates), facets only on rock (P-029), mountain ridges' sawtooth and spikes (WP-2.40), 2026-12-02.
-- D-175 to D-179: `claude/vigilant-bohr-26kl2c`, WP-2.14 (levels 11 and 12, the GPU detail kernel), 2026-12-02.
+- D-180 to D-185: `claude/vigilant-bohr-26kl2c`, WP-2.39 (walls and gates) and WP-2.40 (mountain ridges), 2026-12-02.
 - D-180 to D-185: `claude/blissful-mccarthy-jic15v`, living adventurers, third review (graves, retirement, standing orders, flags on the globe, lineage), 2026-12-02.
 
 ## Known Gaps
 
 Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 
+- [ ] The land's shading pops at a split or merge of levels 10 to 12 (D-178): accepted by Niklas (2026-12-02); the fix, the parent's surface attributes in each slot, waits until the pops show.
+- [ ] Gardens and streets do not line up on the ground in some settlements (Niklas, 2026-12-02; examples to follow).
+- [ ] Some settlements lack their ground texture (Niklas, 2026-12-02).
+- [ ] The benchmark's walk spends much of its length under the canopy (Niklas, 2026-12-02). By design it runs from a village over open ground into closed forest (the edge 250 m out, 510 m in all) to measure trees; a meadow path beside it would measure open ground without breaking the walk's series since WP-1.11.
+- [x] Two browser benchmark runs on one day overwrote each other's file (Niklas, 2026-12-02). Fixed: `tools/browser.bench.mjs` names the file with the app's switches (`QUERY`) and numbers a run that would overwrite an earlier one; the app's _Save results_ adds the time.
 - [x] **Terrain gaps in the browser** (Niklas, 2026-11-29): from the depth pre-pass alone, a precision mismatch between its depth copy and the shaded pass. Fixed (the shaded pass's own vertex code, a push for the rounding of large coordinates); confirmed by Niklas the same day, the pre-pass on again.
 - [x] On the G14 at standing height over covered ground the scene pass was GPU-bound (walk 33 fps, gorge 21). WP-2.11b: per-level segment lists and the depth pre-pass bring them to 110 and 87 fps (P-017, appendix).
 - [ ] On lavapipe, cancelling a build after the coarse world is on the map loses the WebGPU device (five "Instance dropped in popErrorScope" page errors; a later Load then fails). Cancelling before it no longer does (WP-1.4). Not seen on a GPU: to check on the G14 (debug panel → Cancel generation once the planet shows, then Generate).

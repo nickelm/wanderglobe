@@ -2,7 +2,8 @@
  * The terrain benchmark in Chromium (P-017, WP-1.11c): opens the app with ?bench=, which
  * flies the camera paths of tools/bench/paths/ in real time on the machine's GPU
  * (src/app/bench/browserBench.ts), waits for the run, and writes each path's frames and
- * summary to tools/out/bench-<path>-<date>-browser[-TAG].json and a table to the console.
+ * summary to tools/out/bench-<path>-<date>-browser[-QUERY][-TAG][-n].json (n counts runs that would
+ * otherwise overwrite an earlier file) and a table to the console.
  *
  *   npm run build && npm run preview        (in another shell)
  *   npm run bench            (once per machine: npx playwright install chromium)
@@ -34,7 +35,7 @@
  * `machine.lowPowerAdapter`, what the low-power preference offers. Chromium hides the
  * adapter's description unless chrome://flags/#enable-webgpu-developer-features is on.
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defaultMode, launch } from './browser/launch.mjs';
@@ -115,10 +116,14 @@ try {
     const off =
       (r.off?.length ? `-off-${r.off.join('-')}` : '') +
       (r.trials?.length ? `-try-${r.trials.join('-')}` : '');
-    const file = join(
-      OUT,
-      `bench-${r.path}-${r.date}-browser${off}${env.TAG ? `-${env.TAG}` : ''}.json`,
-    );
+    // The app's URL switches name the run too, and a second run never overwrites the first
+    // (Niklas, 2026-12-02: two runs on one day left only the newer file).
+    const query = env.QUERY
+      ? `-${env.QUERY.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '')}`
+      : '';
+    const stem = `bench-${r.path}-${r.date}-browser${off}${query}${env.TAG ? `-${env.TAG}` : ''}`;
+    let file = join(OUT, `${stem}.json`);
+    for (let n = 2; existsSync(file); n++) file = join(OUT, `${stem}-${n}.json`);
     writeFileSync(file, JSON.stringify(r) + '\n');
     log(`${r.path}: ${file}`);
     const g = r.summary.gpu;
