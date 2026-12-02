@@ -124,11 +124,12 @@ import { CloudLayer } from '../src/render/world/clouds/cloudLayer';
 import { WeatherTexture } from '../src/render/world/clouds/weatherTexture';
 import { PlanetLighting } from '../src/render/world/lighting/planetLighting';
 import { DEFICIENCIES, cvdView } from './cvd';
-import { TileSynthesizer } from '../src/world/gpu/tileSynth';
+import { TILE_SYNTH_TUNING, TileSynthesizer } from '../src/world/gpu/tileSynth';
 import { alignmentCorridors } from '../src/world/networks/alignments';
 import { PORTAL_VIEW, portalView, viewPose } from '../src/app/places';
 import { bearing } from '../src/app/bench/path';
 import { Walker, WalkerFigure, WALKER_RIG } from '../src/app/walker';
+import { OBSERVER_DEFAULT_FOV } from '../src/render/world/camera/observerCamera';
 import { tunnelRecords } from '../src/render/world/infra/tunnelRecords';
 import type { Alignments } from '../src/world/networks/alignments';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
@@ -278,6 +279,19 @@ export interface PreviewView {
    * settlement's center (`center`), tilted by `pitch` over the line to it.
    */
   gate?: { back: number; aim: 'gate' | 'center' };
+  /**
+   * A fixed eye (WP-2.40): latitude, longitude, compass heading and pitch (rad), at `altitude`
+   * m above sea level (flying through the ground, so before and after frames match whatever
+   * the ground does) or else `height` m above the ground, with the observer's field of view.
+   */
+  pose?: {
+    lat: number;
+    lon: number;
+    heading: number;
+    pitch: number;
+    altitude?: number;
+    height?: number;
+  };
 }
 
 /**
@@ -956,6 +970,55 @@ export const PREVIEW_VIEWS: PreviewView[] = [
   // A full-moon night with the moon in view, and a new-moon night under the stars.
   { name: 'moonlit', ...TOWER, localTime: 19.5, moonAge: 14.77, face: 'moon', pitch: 12 * DEG },
   { name: 'stars', ...TOWER, localTime: 23.5, moonAge: 0, face: 'antisun', pitch: 16 * DEG },
+  // The mountain ridges of WP-2.40 on seed 1983 (VIEWS=ridges renders the three): the summit
+  // path's opening frame, where Niklas saw the sawtooth (tools/bench/paths/summit.json as laid
+  // out for generator 8), and two other ranges' highest summits from 5 km to their northeast and
+  // southeast, with the sun behind. Each eye is pinned above sea level, so the frames before and after match.
+  {
+    name: 'ridges-summit',
+    dLat: 0,
+    dLon: 0,
+    altitude: 0,
+    tilt: 0,
+    heading: 0,
+    pose: {
+      lat: -1.0162114725261209,
+      lon: -2.7486510653391707,
+      heading: 1.964987,
+      pitch: -0.1,
+      altitude: 10309.2,
+    },
+  },
+  {
+    name: 'ridges-south',
+    dLat: 0,
+    dLon: 0,
+    altitude: 0,
+    tilt: 0,
+    heading: 0,
+    pose: {
+      lat: -1.3353848771064394,
+      lon: 2.4344878243548833,
+      heading: 225 * DEG,
+      pitch: 4 * DEG,
+      altitude: 7748.3,
+    },
+  },
+  {
+    name: 'ridges-north',
+    dLat: 0,
+    dLon: 0,
+    altitude: 0,
+    tilt: 0,
+    heading: 0,
+    pose: {
+      lat: 0.3462736360809925,
+      lon: -1.4850460982611084,
+      heading: 315 * DEG,
+      pitch: 4 * DEG,
+      altitude: 7921.9,
+    },
+  },
   {
     // The highest range under a full moon, far from any settlement's lights: moonlight alone.
     name: 'moonlit-range',
@@ -1416,7 +1479,8 @@ it('renders preview views', async () => {
         !wanted ||
         wanted.split(',').includes(v.name) ||
         (wanted.split(',').includes('checks') && v.check !== undefined) ||
-        (wanted.split(',').includes('stand') && v.stand !== undefined),
+        (wanted.split(',').includes('stand') && v.stand !== undefined) ||
+        (wanted.split(',').includes('ridges') && v.name.startsWith('ridges-')),
     ),
     ...(study && !map ? studyViews(studyElevations, studyWeather) : []),
     // VIEWS=portal: the nth tunnel portals (PORTAL=n or a list, default 0) from the road, as
@@ -1525,6 +1589,11 @@ it('renders preview views', async () => {
   if (process.env.DETAIL_LEVEL) RENDER_DETAIL.finestLevel = Number(process.env.DETAIL_LEVEL);
   // NODE_ERROR=k: the share of a node's error from its data the selection counts (D-144).
   if (process.env.NODE_ERROR) scene.terrain.lod.dataErrorScale = Number(process.env.NODE_ERROR);
+  // MAX_LEVEL=6: the selection's deepest level (12 since WP-2.14c), as in the benchmark.
+  if (process.env.MAX_LEVEL) scene.terrain.lod.maxLevel = Number(process.env.MAX_LEVEL);
+  // SYNTH='{"gullies":0}': numbers of the tile kernel's tuning (TILE_SYNTH_TUNING), before the
+  // scene's synthesizer is made (WP-2.40's diagnosis switches its components off one by one).
+  if (process.env.SYNTH) Object.assign(TILE_SYNTH_TUNING, JSON.parse(process.env.SYNTH));
   scene.terrain.budgetMiB = 600; // the app's default (GUI → Tile memory)
   const riverIndex = new RiverIndex(global.finish.rivers, {
     height: global.height,
@@ -2403,47 +2472,57 @@ it('renders preview views', async () => {
         : null;
     const station = portalStation
       ? portalStation
-      : gateView
+      : v.pose
         ? {
-            key: `gate-${v.name}`,
+            key: `pose-${v.name}`,
             label: v.name,
             kind: 'wonder' as const,
-            point: gateView.point,
-            facing: gateView.facing,
-            height: v.eyeHeight ?? 3,
-            pitch: v.pitch ?? 0,
+            point: latLonToDirection(v.pose.lat, v.pose.lon),
+            facing: v.pose.heading,
+            height: v.pose.height ?? 30,
+            pitch: v.pose.pitch,
           }
-        : back
+        : gateView
           ? {
-              key: `view-${v.name}`,
+              key: `gate-${v.name}`,
               label: v.name,
               kind: 'wonder' as const,
-              point: back,
-              facing: v.heading,
-              height: v.eyeHeight ?? 30,
-              pitch: v.pitch ?? -6 * DEG,
+              point: gateView.point,
+              facing: gateView.facing,
+              height: v.eyeHeight ?? 3,
+              pitch: v.pitch ?? 0,
             }
-          : v.spot
+          : back
             ? {
-                key: `spot-${v.spot.kind}`,
-                label: v.spot.kind,
+                key: `view-${v.name}`,
+                label: v.name,
                 kind: 'wonder' as const,
-                point: v.spot.point,
-                facing: v.spot.facing,
-                height: v.spot.height,
-                pitch: v.spot.pitch,
+                point: back,
+                facing: v.heading,
+                height: v.eyeHeight ?? 30,
+                pitch: v.pitch ?? -6 * DEG,
               }
-            : v.observer
+            : v.spot
               ? {
-                  key: `tower-${v.name}`,
-                  label: v.name,
+                  key: `spot-${v.spot.kind}`,
+                  label: v.spot.kind,
                   kind: 'wonder' as const,
-                  point: v.study ? studyPoint : towerPoint,
-                  facing: v.heading,
-                  height: v.eyeHeight ?? TOWER_HEIGHT,
-                  pitch: v.pitch ?? 0,
+                  point: v.spot.point,
+                  facing: v.spot.facing,
+                  height: v.spot.height,
+                  pitch: v.spot.pitch,
                 }
-              : null;
+              : v.observer
+                ? {
+                    key: `tower-${v.name}`,
+                    label: v.name,
+                    kind: 'wonder' as const,
+                    point: v.study ? studyPoint : towerPoint,
+                    facing: v.heading,
+                    height: v.eyeHeight ?? TOWER_HEIGHT,
+                    pitch: v.pitch ?? 0,
+                  }
+                : null;
     if (station) {
       // OBS_HEIGHT (m above the ground) and OBS_PITCH (deg) override the station's;
       // OBS_HEADING (deg, or 'sun' to face the sun's azimuth) is applied once the sun is set.
@@ -2470,6 +2549,11 @@ it('renders preview views', async () => {
       const t = tunnelRecords(alignments)[v.portal >> 1]!;
       const view = portalView(alignments, t, (v.portal & 1) as 0 | 1);
       scene.observer.setPose(viewPose(view.eye, view.target, params.radius));
+      scene.observer.collide = false;
+    }
+    // A fixed eye above sea level flies through the ground, so the frame does not follow it.
+    if (v.pose?.altitude !== undefined) {
+      scene.observer.setPose({ ...v.pose, altitude: v.pose.altitude, fov: OBSERVER_DEFAULT_FOV });
       scene.observer.collide = false;
     }
     scene.beforeDraw = null;
@@ -3085,6 +3169,10 @@ it('renders preview views', async () => {
     const smooth = process.env.FACETS === '0' ? '-smooth' : '';
     const file = join(outDir, `render-${seed}-${v.name}${unedited}${smooth}.png`);
     writeFileSync(file, encodePng(width, height, rgb));
+    if (v.pose)
+      console.log(
+        `  ${v.name}: eye ${(scene.observer.eye.length() - params.radius).toFixed(1)} m above sea level`,
+      );
     {
       // Where the terrain's meshes came from (WP-2.12c): pages on the GPU, or read-back data.
       const ts = scene.terrain.stats;
