@@ -11,6 +11,10 @@
  * - **Landmarks** that stand alone (keeps, towers, wells, mills, kilns, cranes, market
  *   stalls, standing stones) are the settlement kit's models from JSON specs
  *   (`src/data/models/`, WP-2.4d) at every level; an arena is an oval of stands.
+ * - **Walls** (WP-2.39) from the wall kit's specs: curtain bays stretched along each
+ *   section and sheared to the ground between their ends (7 m bays with merlons in the
+ *   kit, plain 14 m and 30 m bays for boxes and prisms), round or square towers (six-sided
+ *   and plain ones for prisms) and gatehouses at every level.
  *
  * Every building stands on a plinth down to the lowest drawn ground under it, plus a
  * margin by level (the coarser terrain meshes of far chunks can lie lower). Positions are
@@ -30,7 +34,9 @@ import {
   Extra,
   LandmarkKind,
   Roof,
+  TowerShape,
 } from '../../../world/settlements/types';
+import type { TownWall } from '../../../world/settlements/types';
 
 export const Lod = { None: 0, Prism: 1, Box: 2, Kit: 3 } as const;
 export type Lod = (typeof Lod)[keyof typeof Lod];
@@ -443,7 +449,7 @@ function kitModel(id: string): BuiltModel {
 /**
  * Writes a kit model (model frame: +x forward, +y up, +z right) at local (x, y), its
  * forward along `angle`, scaled by `scale`; the vertices at its foot sink `sink` m so it
- * meets sloping ground.
+ * meets sloping ground. `dropBottoms` leaves out the faces that look straight down.
  */
 export function writeModel(
   w: GeometryWriter,
@@ -454,6 +460,7 @@ export function writeModel(
   scale: number,
   ground: number,
   sink: number,
+  dropBottoms = false,
 ): void {
   const fx = Math.cos(angle);
   const fy = Math.sin(angle);
@@ -470,8 +477,196 @@ export function writeModel(
   };
   for (let t = 0; t < m.triangles; t++) {
     const o = t * 9;
+    // Faces that look straight down stand on or under the ground: left out where asked.
+    if (dropBottoms && modelNormalY(p, o) < -0.99) continue;
     w.tri(v(o), v(o + 3), v(o + 6), [c[o]!, c[o + 1]!, c[o + 2]!], ground);
   }
+}
+
+/** The wall kit (WP-2.39): spec ids and the sizes the specs are drawn at (m). */
+const WALL_KIT = {
+  curtain: 'wall-curtain',
+  curtainFar: 'wall-curtain-lod',
+  /** A bay's length, height to the wall walk and thickness in the curtain specs. */
+  bay: [7, 8, 2.4] as const,
+  /** Bay lengths by level (m): kit, boxes, prisms. */
+  bayAt: [0, 30, 14, 7] as const,
+  towers: [
+    { near: 'wall-tower', far: 'wall-tower-lod', size: 4.2 },
+    { near: 'wall-tower-square', far: 'wall-tower-square-lod', size: 4.0 },
+  ],
+  gates: ['wall-gatehouse', 'wall-gatehouse-square'],
+  /** A gatehouse spec's half length along the wall (m). */
+  gateHalf: 7,
+};
+
+/**
+ * One section of a town's wall (WP-2.39): its center line cut into bays of the level's
+ * length, each the curtain spec stretched to the bay and sheared between the ground at its
+ * ends, its foot sunk to the lowest ground under it. Bays meeting along a straight run leave
+ * out their touching ends; at a bend both run on to close the outer corner. False until the
+ * ground under it is loaded.
+ */
+export function writeWallSection(
+  w: GeometryWriter,
+  wall: TownWall,
+  si: number,
+  lod: Lod,
+  ground: GroundAt,
+): boolean {
+  const p = wall.sections[si]!.points;
+  const m = kitModel(lod === Lod.Kit ? WALL_KIT.curtain : WALL_KIT.curtainFar);
+  const [B, H, T] = WALL_KIT.bay;
+  const sy = wall.height / H;
+  const sz = wall.thickness / T;
+  const half = wall.thickness / 2;
+  const n = p.length / 2;
+  for (let i = 0; i + 1 < n; i++) {
+    const ax = p[i * 2]!;
+    const ay = p[i * 2 + 1]!;
+    const bx = p[i * 2 + 2]!;
+    const by = p[i * 2 + 3]!;
+    const L = Math.hypot(bx - ax, by - ay);
+    if (L < 0.2) continue;
+    const fx = (bx - ax) / L;
+    const fy = (by - ay) / L;
+    // Outward, the model's +z: right of the wall's direction.
+    const rx = fy;
+    const ry = -fx;
+    // At a bend inside the section, each side runs on to close the outer corner.
+    const turn = (k: number) => {
+      if (k <= 0 || k >= n - 1) return 0;
+      const a0 = Math.atan2(p[k * 2 + 1]! - p[k * 2 - 1]!, p[k * 2]! - p[k * 2 - 2]!);
+      const a1 = Math.atan2(p[k * 2 + 3]! - p[k * 2 + 1]!, p[k * 2 + 2]! - p[k * 2]!);
+      let d = Math.abs(a1 - a0) % (2 * Math.PI);
+      if (d > Math.PI) d = 2 * Math.PI - d;
+      return Math.min(2.5, half * Math.tan(d / 2) + 0.05);
+    };
+    const e0 = turn(i);
+    const e1 = turn(i + 1);
+    const bays = Math.max(1, Math.round(L / WALL_KIT.bayAt[lod]!));
+    const lo = -e0;
+    const span = L + e0 + e1;
+    // Ground along the center line at each bay's ends.
+    const gs: number[] = [];
+    for (let k = 0; k <= bays; k++) {
+      const t = lo + (span * k) / bays;
+      const g = ground(ax + fx * t, ay + fy * t);
+      if (g === null) return false;
+      gs.push(g);
+    }
+    for (let k = 0; k < bays; k++) {
+      const t0 = lo + (span * k) / bays;
+      const t1 = lo + (span * (k + 1)) / bays;
+      const g0 = gs[k]!;
+      const g1 = gs[k + 1]!;
+      // The deepest the ground falls under the sheared foot: the middle and both faces.
+      let dip = 0;
+      const tm = (t0 + t1) / 2;
+      for (const [u, v] of [
+        [tm, 0],
+        [tm, half],
+        [tm, -half],
+        [t0, half],
+        [t1, -half],
+      ] as const) {
+        const g = ground(ax + fx * u + rx * v, ay + fy * u + ry * v);
+        if (g === null) return false;
+        const line = g0 + ((g1 - g0) * (u - t0)) / Math.max(1e-6, t1 - t0);
+        dip = Math.max(dip, line - g);
+      }
+      const sink = dip + PLINTH[lod]!;
+      const len = t1 - t0;
+      const cullStart = k > 0;
+      const cullEnd = k < bays - 1;
+      const pos = m.position;
+      const col = m.color;
+      const v = (o: number): [number, number, number] => {
+        const u = (pos[o]! + B / 2) / B;
+        const my = pos[o + 1]!;
+        const mz = pos[o + 2]! * sz;
+        const along = t0 + u * len;
+        const rise = (g1 - g0) * u + my * sy - (my < 0.05 ? sink : 0);
+        return [ax + fx * along + rx * mz, ay + fy * along + ry * mz, rise];
+      };
+      for (let tr = 0; tr < m.triangles; tr++) {
+        const o = tr * 9;
+        // Faces down (the bottoms) never show; nor do the ends where two bays meet.
+        const ny = modelNormalY(pos, o);
+        if (ny < -0.99) continue;
+        const xs = [pos[o]!, pos[o + 3]!, pos[o + 6]!];
+        if (xs.every((x) => x <= -B / 2 + 1e-3) && cullStart) continue;
+        if (xs.every((x) => x >= B / 2 - 1e-3) && cullEnd) continue;
+        w.tri(v(o), v(o + 3), v(o + 6), [col[o]!, col[o + 1]!, col[o + 2]!], g0);
+      }
+    }
+  }
+  return true;
+}
+
+/** The y component of a model triangle's unit normal (its first vertex at `o`). */
+function modelNormalY(p: Float32Array, o: number): number {
+  const ux = p[o + 3]! - p[o]!;
+  const uy = p[o + 4]! - p[o + 1]!;
+  const uz = p[o + 5]! - p[o + 2]!;
+  const vx = p[o + 6]! - p[o]!;
+  const vy = p[o + 7]! - p[o + 1]!;
+  const vz = p[o + 8]! - p[o + 2]!;
+  const nx = uy * vz - uz * vy;
+  const ny = uz * vx - ux * vz;
+  const nz = ux * vy - uy * vx;
+  return ny / (Math.hypot(nx, ny, nz) || 1);
+}
+
+/** A model's foot over the lowest ground round (x, y) within `r` m, or null until loaded. */
+function footGround(ground: GroundAt, x: number, y: number, r: number): [number, number] | null {
+  const h0 = ground(x, y);
+  if (h0 === null) return null;
+  let lo = h0;
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * 2 * Math.PI;
+    const h = ground(x + r * Math.cos(a), y + r * Math.sin(a));
+    if (h === null) return null;
+    lo = Math.min(lo, h);
+  }
+  return [h0, lo];
+}
+
+/** One of a wall's towers (WP-2.39): round or square by the wall's shape, plainer for prisms. */
+export function writeWallTower(
+  w: GeometryWriter,
+  wall: TownWall,
+  ti: number,
+  lod: Lod,
+  ground: GroundAt,
+): boolean {
+  const t = wall.towers[ti]!;
+  const kit = WALL_KIT.towers[wall.shape === TowerShape.Square ? 1 : 0]!;
+  const g = footGround(ground, t.x, t.y, t.size);
+  if (!g) return false;
+  const [h0, lo] = g;
+  const scale = t.size / kit.size;
+  const m = kitModel(lod === Lod.Prism ? kit.far : kit.near);
+  writeModel(w, m, t.x, t.y, t.angle, scale, h0, h0 - lo + PLINTH[lod]!, true);
+  return true;
+}
+
+/** One of a wall's gatehouses (WP-2.39), its passage along the street, at every level. */
+export function writeWallGate(
+  w: GeometryWriter,
+  wall: TownWall,
+  gi: number,
+  lod: Lod,
+  ground: GroundAt,
+): boolean {
+  const gate = wall.gates[gi]!;
+  const g = footGround(ground, gate.x, gate.y, gate.halfLength);
+  if (!g) return false;
+  const [h0, lo] = g;
+  const scale = gate.halfLength / WALL_KIT.gateHalf;
+  const id = WALL_KIT.gates[wall.shape === TowerShape.Square ? 1 : 0]!;
+  writeModel(w, kitModel(id), gate.x, gate.y, gate.angle, scale, h0, h0 - lo + PLINTH[lod]!, true);
+  return true;
 }
 
 /** The landmark structures that stand on their own: the kit's models, an arena's oval, a temple's tower. */

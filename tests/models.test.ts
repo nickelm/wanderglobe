@@ -48,6 +48,18 @@ const SETTLEMENT_KIT = [
   'monument',
 ];
 
+/** The wall kit of WP-2.39: curtain bays, towers and gatehouses of a town's wall. */
+const WALL_KIT = [
+  'wall-curtain',
+  'wall-curtain-lod',
+  'wall-tower',
+  'wall-tower-square',
+  'wall-tower-lod',
+  'wall-tower-square-lod',
+  'wall-gatehouse',
+  'wall-gatehouse-square',
+];
+
 describe('model library', () => {
   const ids = Object.keys(MODEL_SPECS);
 
@@ -68,6 +80,7 @@ describe('model library', () => {
       'house',
       'house-large',
       ...SETTLEMENT_KIT,
+      ...WALL_KIT,
       'bridge-arch',
       'bridge-pier',
       'bridge-deck-timber',
@@ -86,6 +99,19 @@ describe('model library', () => {
       const m = buildModel(MODEL_SPECS[id]!);
       expect(withinBudget(m), `${id}: ${m.triangles} triangles for a ${m.class}`).toBe(true);
     }
+  });
+
+  it('keeps the wall kit to a few hundred triangles per hundred meters of wall', () => {
+    const tris = (id: string) => buildModel(MODEL_SPECS[id]!).triangles;
+    // A 7 m bay, less the three boxes' bottoms and the two ends the city layer leaves out
+    // between bays.
+    const bay = tris('wall-curtain') - 3 * 2 - 2 * 2;
+    expect((bay * 100) / 7).toBeLessThan(450);
+    expect(tris('wall-curtain-lod')).toBeLessThanOrEqual(12);
+    // The far towers are at most half the near ones.
+    expect(tris('wall-tower-lod')).toBeLessThanOrEqual(tris('wall-tower') / 2);
+    expect(tris('wall-tower-square-lod')).toBeLessThanOrEqual(tris('wall-tower-square') / 2);
+    for (const id of WALL_KIT) expect(tris(id), id).toBeLessThanOrEqual(200);
   });
 
   it('builds the same bytes from the same spec', () => {

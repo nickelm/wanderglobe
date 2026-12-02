@@ -15,6 +15,9 @@
  *   layer sets.
  * - **Ruin**: `setRuin` changes one building's state (intact, damaged, ruined) and
  *   rebuilds only its chunk: a town a dragon burned, a keep fallen to ruin.
+ * - **Walls** (WP-2.39): a walled plan's sections, towers and gatehouses are drawn with
+ *   the chunk their middle lies in, at its level, and with the prisms beyond; each
+ *   piece's triangle range is kept (`wallRanges`) for the ruin states phase 3 will set.
  */
 import {
   BufferAttribute,
@@ -90,6 +93,9 @@ import {
   writeBuilding,
   writeLandmark,
   writePrisms,
+  writeWallGate,
+  writeWallSection,
+  writeWallTower,
 } from './cityMesh';
 import type { GroundAt } from './cityMesh';
 
@@ -137,6 +143,10 @@ interface Chunk {
   buildings: number[];
   blocks: number[];
   landmarks: number[];
+  /** The wall's sections, towers and gates whose middles lie in the chunk (WP-2.39). */
+  wallSections: number[];
+  towers: number[];
+  gates: number[];
 }
 
 interface PlanState {
@@ -627,6 +637,9 @@ export class CityLayer {
           buildings: [],
           blocks: [],
           landmarks: [],
+          wallSections: [],
+          towers: [],
+          gates: [],
         };
         p.chunks.set(key, c);
       }
@@ -657,6 +670,19 @@ export class CityLayer {
     }
     p.coverage = coverage;
     plan.landmarks.forEach((l, i) => chunkOf(l.x, l.y).landmarks.push(i));
+    // The wall (WP-2.39): each section by its middle vertex, towers and gates where they stand.
+    if (plan.wall) {
+      plan.wall.sections.forEach((sc, i) => {
+        const k = Math.floor(sc.points.length / 4) * 2;
+        const [x, y] =
+          sc.points.length === 4
+            ? [(sc.points[0]! + sc.points[2]!) / 2, (sc.points[1]! + sc.points[3]!) / 2]
+            : [sc.points[k]!, sc.points[k + 1]!];
+        chunkOf(x, y).wallSections.push(i);
+      });
+      plan.wall.towers.forEach((t, i) => chunkOf(t.x, t.y).towers.push(i));
+      plan.wall.gates.forEach((g, i) => chunkOf(g.x, g.y).gates.push(i));
+    }
     if (this.siteRuin.size) this.applySiteRuin(p);
   }
 
@@ -969,8 +995,12 @@ export class CityLayer {
       ranges.set(b, [start, w.triangles - start]);
     }
     for (const l of c.landmarks) if (!writeLandmark(w, plan, l, lod, ground)) return null;
+    // The wall's pieces, each with its triangle range, for a ruin state to come (phase 3).
+    const wallRanges: [number, number][] = [];
+    if (!this.writeWall(w, plan, [c], lod, ground, wallRanges)) return null;
     const mesh = this.toMesh(w, c.origin, p);
     mesh.userData.ranges = ranges;
+    mesh.userData.wallRanges = wallRanges;
     mesh.userData.lod = lod;
     return mesh;
   }
@@ -981,12 +1011,45 @@ export class CityLayer {
     const w = this.writer(p, { origin });
     const blocks = chunks.flatMap((c) => c.blocks);
     if (!writePrisms(w, p.plan!, blocks, p.coverage!, ground)) return null;
-    // Towers and stacks stay in view from afar.
+    // Towers and stacks stay in view from afar, and the wall with its towers and gates.
     for (const c of chunks)
       for (const l of c.landmarks) writeLandmark(w, p.plan!, l, Lod.Prism, ground);
+    if (!this.writeWall(w, p.plan!, chunks, Lod.Prism, ground)) return null;
     const mesh = this.toMesh(w, origin, p);
     mesh.userData.origin = origin;
     return mesh;
+  }
+
+  /**
+   * The wall's sections, towers and gates of `chunks` at `lod` (WP-2.39); with `ranges`,
+   * each piece's triangle range in order (sections, towers, gates). False while the
+   * ground under a piece is not loaded.
+   */
+  private writeWall(
+    w: GeometryWriter,
+    plan: PackedPlan,
+    chunks: Chunk[],
+    lod: Lod,
+    ground: GroundAt,
+    ranges?: [number, number][],
+  ): boolean {
+    const wall = plan.wall;
+    if (!wall) return true;
+    const piece = (write: () => boolean) => {
+      const start = w.triangles;
+      if (!write()) return false;
+      ranges?.push([start, w.triangles - start]);
+      return true;
+    };
+    for (const c of chunks) {
+      for (const i of c.wallSections)
+        if (!piece(() => writeWallSection(w, wall, i, lod, ground))) return false;
+      for (const i of c.towers)
+        if (!piece(() => writeWallTower(w, wall, i, lod, ground))) return false;
+      for (const i of c.gates)
+        if (!piece(() => writeWallGate(w, wall, i, lod, ground))) return false;
+    }
+    return true;
   }
 
   private toMesh(w: GeometryWriter, origin: Vec3d, p: PlanState): Mesh {

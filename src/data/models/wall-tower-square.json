@@ -1,0 +1,39 @@
+{
+  "name": "Wall tower, square: a stout square tower of a town wall, 8 m on a side, on a battered foot, a corbelled band and a pyramid roof",
+  "class": "building",
+  "groups": {
+    "wall": "stone",
+    "trim": "stone-light",
+    "roof": "roof-red"
+  },
+  "parts": [
+    {
+      "type": "frustum",
+      "group": "wall",
+      "center": [0, 0, 0],
+      "base": [9, 9],
+      "top": [8, 8],
+      "height": 2
+    },
+    {
+      "type": "box",
+      "group": "wall",
+      "center": [0, 7, 0],
+      "size": [8, 10, 8]
+    },
+    {
+      "type": "box",
+      "group": "trim",
+      "center": [0, 12.6, 0],
+      "size": [8.8, 1.2, 8.8]
+    },
+    {
+      "type": "frustum",
+      "group": "roof",
+      "center": [0, 13.2, 0],
+      "base": [9.6, 9.6],
+      "top": [0, 0],
+      "height": 5.5
+    }
+  ]
+}

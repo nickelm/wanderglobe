@@ -1,0 +1,47 @@
+{
+  "name": "Wall tower, round: a stout round tower of a town wall, 4.2 m in radius, on a battered foot, a corbelled ring and a steep conical roof",
+  "class": "building",
+  "groups": {
+    "wall": "stone",
+    "trim": "stone-light",
+    "roof": "roof-red"
+  },
+  "parts": [
+    {
+      "type": "cylinder",
+      "group": "wall",
+      "from": [0, 0, 0],
+      "to": [0, 2, 0],
+      "radius": 4.7,
+      "radius2": 4.2,
+      "sides": 8
+    },
+    {
+      "type": "cylinder",
+      "group": "wall",
+      "from": [0, 2, 0],
+      "to": [0, 12, 0],
+      "radius": 4.2,
+      "radius2": 4.0,
+      "sides": 8,
+      "caps": false
+    },
+    {
+      "type": "cylinder",
+      "group": "trim",
+      "from": [0, 12, 0],
+      "to": [0, 13.2, 0],
+      "radius": 4.6,
+      "sides": 8
+    },
+    {
+      "type": "cylinder",
+      "group": "roof",
+      "from": [0, 13.2, 0],
+      "to": [0, 19.5, 0],
+      "radius": 5.0,
+      "radius2": 0.1,
+      "sides": 8
+    }
+  ]
+}

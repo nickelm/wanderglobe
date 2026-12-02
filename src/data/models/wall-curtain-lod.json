@@ -1,0 +1,16 @@
+{
+  "name": "Wall curtain, far: the curtain bay of a town wall as one block to the merlons' mean height, for the boxes and prisms beyond 600 m (x along the wall, y up, z outward)",
+  "class": "building",
+  "ground": false,
+  "groups": {
+    "wall": "stone"
+  },
+  "parts": [
+    {
+      "type": "box",
+      "group": "wall",
+      "center": [0, 4.4, 0],
+      "size": [7, 8.8, 2.4]
+    }
+  ]
+}

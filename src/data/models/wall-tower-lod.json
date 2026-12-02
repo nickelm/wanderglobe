@@ -1,0 +1,28 @@
+{
+  "name": "Wall tower, round, far: the round wall tower in six sides, its shaft and conical roof, for the prisms beyond 2 km",
+  "class": "building",
+  "groups": {
+    "wall": "stone",
+    "roof": "roof-red"
+  },
+  "parts": [
+    {
+      "type": "cylinder",
+      "group": "wall",
+      "from": [0, 0, 0],
+      "to": [0, 13.2, 0],
+      "radius": 4.4,
+      "sides": 6,
+      "caps": false
+    },
+    {
+      "type": "cylinder",
+      "group": "roof",
+      "from": [0, 13.2, 0],
+      "to": [0, 19.5, 0],
+      "radius": 5.0,
+      "radius2": 0.1,
+      "sides": 6
+    }
+  ]
+}

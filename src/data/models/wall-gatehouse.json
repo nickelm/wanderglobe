@@ -1,0 +1,128 @@
+{
+  "name": "Gatehouse, round towers: a town wall's gatehouse across a street, a passage 5 m wide under a round arch through a block of stone under a hipped roof, two round towers with conical roofs flanking its outer face (x along the wall, 14 m; y up; z along the street, 10 m deep, the outer face at +z)",
+  "class": "building",
+  "groups": {
+    "wall": "stone",
+    "roof": "roof-red"
+  },
+  "parts": [
+    {
+      "type": "box",
+      "group": "wall",
+      "center": [-4.75, 5.5, 0],
+      "size": [4.5, 11, 10]
+    },
+    {
+      "type": "box",
+      "group": "wall",
+      "center": [4.75, 5.5, 0],
+      "size": [4.5, 11, 10]
+    },
+    {
+      "type": "box",
+      "group": "wall",
+      "center": [0, 8.5, 0],
+      "size": [5, 5, 10]
+    },
+    {
+      "type": "loft",
+      "group": "wall",
+      "sides": 4,
+      "stations": [
+        {
+          "x": -2.5,
+          "y": 4.9,
+          "w": 5.0,
+          "h": 1.1,
+          "square": 1
+        },
+        {
+          "x": -1.875,
+          "y": 5.5614,
+          "w": 5.0,
+          "h": 0.4386,
+          "square": 1
+        },
+        {
+          "x": -1.25,
+          "y": 5.766,
+          "w": 5.0,
+          "h": 0.234,
+          "square": 1
+        },
+        {
+          "x": 0,
+          "y": 5.9,
+          "w": 5.0,
+          "h": 0.1,
+          "square": 1
+        },
+        {
+          "x": 1.25,
+          "y": 5.766,
+          "w": 5.0,
+          "h": 0.234,
+          "square": 1
+        },
+        {
+          "x": 1.875,
+          "y": 5.5614,
+          "w": 5.0,
+          "h": 0.4386,
+          "square": 1
+        },
+        {
+          "x": 2.5,
+          "y": 4.9,
+          "w": 5.0,
+          "h": 1.1,
+          "square": 1
+        }
+      ]
+    },
+    {
+      "type": "frustum",
+      "group": "roof",
+      "center": [0, 11, 0],
+      "base": [14.6, 10.6],
+      "top": [6, 0.4],
+      "height": 4
+    },
+    {
+      "type": "cylinder",
+      "group": "wall",
+      "from": [-6.2, 0, 3.6],
+      "to": [-6.2, 13, 3.6],
+      "radius": 2.6,
+      "sides": 6,
+      "caps": false
+    },
+    {
+      "type": "cylinder",
+      "group": "roof",
+      "from": [-6.2, 13, 3.6],
+      "to": [-6.2, 17.5, 3.6],
+      "radius": 3.0,
+      "radius2": 0.1,
+      "sides": 6
+    },
+    {
+      "type": "cylinder",
+      "group": "wall",
+      "from": [6.2, 0, 3.6],
+      "to": [6.2, 13, 3.6],
+      "radius": 2.6,
+      "sides": 6,
+      "caps": false
+    },
+    {
+      "type": "cylinder",
+      "group": "roof",
+      "from": [6.2, 13, 3.6],
+      "to": [6.2, 17.5, 3.6],
+      "radius": 3.0,
+      "radius2": 0.1,
+      "sides": 6
+    }
+  ]
+}

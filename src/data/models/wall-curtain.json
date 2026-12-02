@@ -1,0 +1,29 @@
+{
+  "name": "Wall curtain bay: one 7 m bay of a town wall of stone, 8 m to the wall walk, 2.4 m thick, two chunky merlons on its outer face (+z); the city layer stretches bays along the wall and shears them to the ground (x along the wall, y up, z outward)",
+  "class": "building",
+  "ground": false,
+  "groups": {
+    "wall": "stone",
+    "merlon": "stone-light"
+  },
+  "parts": [
+    {
+      "type": "box",
+      "group": "wall",
+      "center": [0, 4, 0],
+      "size": [7, 8, 2.4]
+    },
+    {
+      "type": "box",
+      "group": "merlon",
+      "center": [-1.75, 8.8, 0.85],
+      "size": [2, 1.6, 0.7]
+    },
+    {
+      "type": "box",
+      "group": "merlon",
+      "center": [1.75, 8.8, 0.85],
+      "size": [2, 1.6, 0.7]
+    }
+  ]
+}
