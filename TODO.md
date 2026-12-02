@@ -76,6 +76,7 @@ Decided on 2026-12-01: D-131 (the shared build budget stays at 8 ms), D-132 (zon
 
 Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): one line each, with the ids, the branch, the subject and the date. The merge that brings an id to `main` deletes its line.
 
+- D-180 to D-185, P-029 and WP-2.40: `claude/vigilant-bohr-26kl2c`, WP-2.39 (walls and gates), facets only on rock (P-029), mountain ridges' sawtooth and spikes (WP-2.40), 2026-12-02.
 - D-175 to D-179: `claude/vigilant-bohr-26kl2c`, WP-2.14 (levels 11 and 12, the GPU detail kernel), 2026-12-02.
 - D-180 to D-185: `claude/blissful-mccarthy-jic15v`, living adventurers, third review (graves, retirement, standing orders, flags on the globe, lineage), 2026-12-02.
 
