@@ -57,7 +57,7 @@ import { Biome, TileCover } from '../biomes';
 import { BasinCell } from '../drainage';
 import { buildLandformMasks, LANDFORM_MASK_WGSL } from './landformMasks';
 import { readSummary } from './tilePages';
-import type { PageJob, PageSummary, TilePagePool } from './tilePages';
+import type { PageJob, PageSummary, TilePagePool, TileSamplePool } from './tilePages';
 
 export const TILE_SYNTH_TUNING = {
   /** First detail octave, in global cells: just below what the global grid resolves (the detail stage covers 3+ cells). */
@@ -274,11 +274,15 @@ export interface TileData {
   maxHeight: number;
 }
 
-/** A tile for `TileSynthesizer.synthesize`: a page to write (or null), and whether the CPU reads it. */
+/**
+ * A tile for `TileSynthesizer.synthesize`: a page to write (or null), whether the CPU reads it,
+ * and an entry of the sample pool to copy its full-resolution samples into (WP-2.14b).
+ */
 export interface TileRequest {
   key: TileKey;
   page: number | null;
   cpu: boolean;
+  samples?: number | null;
 }
 
 /** What `synthesize` gives for a tile: its data if read back, its page's summary if paged. */
@@ -1263,6 +1267,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   async synthesize(
     requests: readonly TileRequest[],
     pool: TilePagePool | null,
+    samplePool: TileSamplePool | null = null,
   ): Promise<TileResult[]> {
     if (requests.length === 0) return [];
     // The tiles read back come first, so one copy covers them.
@@ -1281,6 +1286,14 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     });
     const summaries = pool && jobs.length > 0 ? pool.write(out, jobs) : null;
     const gpu = this.grid.gpu;
+    order.forEach((o, slot) => {
+      const e = o.r.samples;
+      if (e === null || e === undefined) return;
+      if (!samplePool || e < 0 || e >= samplePool.capacity)
+        throw new RangeError(`Sample pool entry ${e}`);
+      gpu.copy(out, samplePool.buffer, SAMPLES * 16, slot * SAMPLES * 16, e * SAMPLES * 16);
+    });
+    gpu.flush();
     const [raw, sums] = await Promise.all([
       cpuCount > 0 ? gpu.read(out, cpuCount * SAMPLES * 16) : Promise.resolve(null),
       summaries ? gpu.read(summaries) : Promise.resolve(null),

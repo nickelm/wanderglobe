@@ -10,7 +10,9 @@ export {
   CORRIDOR_MIN_LEVEL,
   TerrainEdits,
 } from './terrainEdits';
-export type { EditFn, TerrainEditsOptions } from './terrainEdits';
+export type { EditFn, TerrainEditsOptions, TileEditLists } from './terrainEdits';
+export { EDITS_WGSL, packAnchorEdits } from './gpuEdits';
+export type { AnchorEdits } from './gpuEdits';
 export {
   siteWonders,
   WONDER_MAX_UNEVEN,

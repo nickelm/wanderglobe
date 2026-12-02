@@ -87,10 +87,17 @@ import type { TileKey } from '../../../core/tiles';
 import { Vec3d } from '../../../core/vec3d';
 import { MAX_BAKED_LEVEL } from '../../../world/gpu/tileSynth';
 import type { TileData, TileRequest, TileSynthesizer } from '../../../world/gpu/tileSynth';
-import { dataTileError, PAGE_BYTES, TilePagePool } from '../../../world/gpu/tilePages';
+import {
+  dataTileError,
+  PAGE_BYTES,
+  SAMPLE_TILE_BYTES,
+  TilePagePool,
+  TileSamplePool,
+} from '../../../world/gpu/tilePages';
 import type { PageSummary } from '../../../world/gpu/tilePages';
 import type { AdoptBuffer } from '../../common/adoptBuffer';
 import { TileMeshKernel } from '../../common/terrain/meshKernel';
+import { canopyLanes, TileDetailKernel } from '../../common/terrain/detailKernel';
 import { ClimateTexture } from '../../common/climateTexture';
 import { PlanetLighting } from '../lighting/planetLighting';
 import { RiverShading, RiverStyle } from '../../common/water/riverShading';
@@ -119,7 +126,7 @@ import { facetNormal } from './facets';
 import { LandShading, periodicValueNoise } from './landShading';
 import { CANOPY_THRESHOLD, canopySeed } from '../../../world/canopy';
 import { CanopyStyle, canopyShellMaterial } from '../forest/canopyShell';
-import { DEFAULT_LOD, selectTiles } from '../../common/terrain/quadtree';
+import { DEFAULT_LOD, selectTiles, vertexSpacing } from '../../common/terrain/quadtree';
 import {
   aheadView,
   bubblePriority,
@@ -146,6 +153,7 @@ import {
   lakeSampler,
   mapSample,
   packTileVertices,
+  renderDetailOctaves,
   surfaceSampler,
   VERTEX_FLOATS,
   VERTEX_LAYOUT,
@@ -202,9 +210,12 @@ export interface TerrainStats {
   /** Tiles synthesized so far into pages only, and read back to the CPU (with or without a page). */
   pagedOnly: number;
   readBack: number;
-  /** Meshes built so far from pages, and on the CPU. */
+  /** Meshes built so far from pages, by the detail kernel (WP-2.14b), and on the CPU. */
   gpuMeshes: number;
+  detailMeshes: number;
   cpuMeshes: number;
+  /** Tiles' full-resolution samples resident on the GPU for the detail kernel. */
+  samples: number;
   /** The CDLOD cut's leaves drawn with the tunnel mouths' material, last frame (WP-2.14a). */
   mouthLeaves: number;
 }
@@ -222,6 +233,12 @@ interface PageEntry {
 export const PAGE_CAPACITY = 512;
 /** Tiles per synthesis batch. */
 const BATCH = 8;
+/**
+ * Tiles whose full-resolution samples stay on the GPU for the detail kernel (WP-2.14b): 1.1 MB
+ * each, 26 MB in all. The level-6 tiles under the camera's finest leaves are read by many leaves
+ * and stay; a tile with edits is read once, when its slot is written.
+ */
+export const SAMPLE_CAPACITY = 24;
 
 /** A frame's view for the terrain, with the camera's velocity for the look-ahead. */
 export type TerrainView = Omit<LodView, 'exaggeration'> & {
@@ -316,7 +333,9 @@ export class TerrainRenderer {
     pagedOnly: 0,
     readBack: 0,
     gpuMeshes: 0,
+    detailMeshes: 0,
     cpuMeshes: 0,
+    samples: 0,
     mouthLeaves: 0,
   };
   readonly prefetch: TerrainPrefetch = {
@@ -340,6 +359,10 @@ export class TerrainRenderer {
   usePages = true;
   private pool: TilePagePool | null = null;
   private kernel: TileMeshKernel | null = null;
+  /** The finest tiles and those with edits on the GPU (WP-2.14b; `?detail=0` builds them on the CPU). */
+  useDetailKernel = true;
+  private samplePool: TileSamplePool | null = null;
+  private detailKernel: TileDetailKernel | null = null;
 
   private world: TerrainWorld | null = null;
   private exaggeration = 1;
@@ -454,6 +477,13 @@ export class TerrainRenderer {
   );
   private freePages: number[] = [];
   private readonly pageQueue = new TileRequestQueue();
+  /** Tiles' full-resolution samples on the GPU, by their entry in the sample pool (WP-2.14b). */
+  private readonly sampleTiles = new TileCache<number>(
+    (SAMPLE_CAPACITY - BATCH) * SAMPLE_TILE_BYTES,
+    (e) => this.freeSamples.push(e.value),
+  );
+  private freeSamples: number[] = [];
+  private readonly sampleQueue = new TileRequestQueue();
   /** Whether a tile's mesh comes from pages, by tile (edits are looked up once). */
   private readonly pagedCache = new Map<string, boolean>();
   /** Tiles' geometric errors from their data (page summaries, or the CPU's for its meshes). */
@@ -562,20 +592,29 @@ export class TerrainRenderer {
     const paged = this.pool
       ? this.pageQueue.takeRequests(BATCH, (t) => this.pages.has(t) || flying(t))
       : [];
+    const sampled = this.samplePool
+      ? this.sampleQueue.takeRequests(BATCH, (t) => this.sampleTiles.has(t) || flying(t))
+      : [];
     const wanted = new Map<
       string,
-      { key: TileKey; priority: number; cpu: boolean; page: boolean }
+      { key: TileKey; priority: number; cpu: boolean; page: boolean; samples: boolean }
     >();
-    for (const [list, isCpu] of [
-      [cpu, true],
-      [paged, false],
+    for (const [list, kind] of [
+      [cpu, 'cpu'],
+      [paged, 'page'],
+      [sampled, 'samples'],
     ] as const) {
       for (const r of list) {
         const k = tileKeyString(r.tile);
-        const e = wanted.get(k) ?? { key: r.tile, priority: r.priority, cpu: false, page: false };
+        const e = wanted.get(k) ?? {
+          key: r.tile,
+          priority: r.priority,
+          cpu: false,
+          page: false,
+          samples: false,
+        };
         e.priority = Math.max(e.priority, r.priority);
-        if (isCpu) e.cpu = true;
-        else e.page = true;
+        e[kind] = true;
         wanted.set(k, e);
       }
     }
@@ -591,11 +630,13 @@ export class TerrainRenderer {
       )
       .slice(0, BATCH);
     const pool = this.pool;
+    const samplePool = this.samplePool;
     const requests: TileRequest[] = [];
     for (const e of batch) {
       const page = e.page && pool ? (this.freePages.pop() ?? null) : null;
-      if (page === null && !e.cpu) continue;
-      requests.push({ key: e.key, page, cpu: e.cpu });
+      const samples = e.samples && samplePool ? (this.freeSamples.pop() ?? null) : null;
+      if (page === null && samples === null && !e.cpu) continue;
+      requests.push({ key: e.key, page, cpu: e.cpu, samples });
     }
     if (requests.length === 0) return;
     this.busy = true;
@@ -603,13 +644,19 @@ export class TerrainRenderer {
     const release = () => {
       if (this.pool === pool)
         for (const r of requests) if (r.page !== null) this.freePages.push(r.page);
+      if (this.samplePool === samplePool)
+        for (const r of requests)
+          if (r.samples !== null && r.samples !== undefined) this.freeSamples.push(r.samples);
     };
     w.synth
-      .synthesize(requests, pool)
+      .synthesize(requests, pool, samplePool)
       .then((results) => {
         // A world switched while generating: drop the stale batch.
-        if (this.world !== w || this.pool !== pool) return;
+        if (this.world !== w || this.pool !== pool || this.samplePool !== samplePool) return;
         results.forEach((r, i) => {
+          const entry = requests[i]!.samples;
+          if (entry !== null && entry !== undefined)
+            this.sampleTiles.set(r.key, entry, SAMPLE_TILE_BYTES);
           const page = requests[i]!.page;
           if (r.data) {
             this.data.set(r.key, r.data, DATA_TILE_BYTES);
@@ -644,8 +691,13 @@ export class TerrainRenderer {
   /** Whether tile t's mesh is built on the GPU from pages: levels ≤ 6 without edits, in the biome view. */
   private paged(t: TileKey): boolean {
     if (!this.kernel || this.mode !== 'biome' || t.level > MAX_BAKED_LEVEL) return false;
+    return !this.edited(t);
+  }
+
+  /** Whether any terrain edit reaches tile t (looked up once). */
+  private edited(t: TileKey): boolean {
     const edits = this.world?.edits;
-    if (!edits) return true;
+    if (!edits) return false;
     const k = tileKeyString(t);
     let p = this.pagedCache.get(k);
     if (p === undefined) {
@@ -653,7 +705,49 @@ export class TerrainRenderer {
       p = edits.forTile(t) === null;
       this.pagedCache.set(k, p);
     }
-    return p;
+    return !p;
+  }
+
+  /**
+   * Whether tile t's slot is written by the detail kernel (WP-2.14b): the levels below the
+   * finest bake and the tiles with edits, in the biome view, on the shared grid.
+   */
+  private detailed(t: TileKey): boolean {
+    if (!this.detailKernel || !this.cut || this.mode !== 'biome') return false;
+    return t.level > MAX_BAKED_LEVEL || this.edited(t);
+  }
+
+  /**
+   * What the detail kernel reads for tile t, if resident (marks it used): the data tile's
+   * samples, its parent's page at levels 1 to 6, and the CPU's data where the canopy's
+   * clearings are tested (levels of 50 m spacing or finer, in a world with infrastructure).
+   */
+  private detailSources(t: TileKey): {
+    dataSlot: number;
+    parentPage: number | null;
+    data: TileData | null;
+  } | null {
+    const d = dataTileFor(t);
+    const dataSlot = this.sampleTiles.get(d);
+    if (dataSlot === undefined) return null;
+    let parentPage: number | null = null;
+    if (t.level > 0 && t.level <= MAX_BAKED_LEVEL) {
+      const p = this.pages.get(parentTile(t)!);
+      if (!p) return null;
+      parentPage = p.page;
+    }
+    let data: TileData | null = null;
+    if (this.lanesFor(t)) {
+      data = this.data.get(d) ?? null;
+      if (!data) return null;
+    }
+    return { dataSlot, parentPage, data };
+  }
+
+  /** Whether tile t's canopy shell is lowered at clearings (buildTileMesh's `lanes`). */
+  private lanesFor(t: TileKey): boolean {
+    const w = this.world;
+    return !!w?.infra && vertexSpacing(t.level, w.radius) <= 50;
   }
 
   /** The pages tile t's mesh is built from (its own, and its parent's), if resident (marks them used). */
@@ -667,6 +761,7 @@ export class TerrainRenderer {
 
   /** Whether tile t's mesh can be built now (marks what it reads used). */
   private canBuild(t: TileKey): boolean {
+    if (this.detailed(t)) return this.detailSources(t) !== null;
     return this.paged(t) ? this.pageSources(t) !== null : this.sources(t) !== null;
   }
 
@@ -1323,8 +1418,13 @@ export class TerrainRenderer {
     this.errors.clear();
     this.kernel?.dispose();
     this.pool?.dispose();
+    this.detailKernel?.dispose();
+    this.samplePool?.dispose();
     this.kernel = null;
     this.pool = null;
+    this.detailKernel = null;
+    this.samplePool = null;
+    this.sampleTiles.clear();
     // The zones' shift must be known to the GPU too, or the meshes stay on the CPU.
     const zoneTable = world?.zoneShift ? (world.zoneShift.table ?? null) : null;
     if (world && this.adoptBuffer && this.usePages && (!world.zoneShift || zoneTable)) {
@@ -1335,10 +1435,27 @@ export class TerrainRenderer {
         zones: zoneTable,
         cut: this.cut !== null,
       });
+      // The finest tiles and those with edits on the GPU, into the shared grid's slots (WP-2.14b).
+      if (this.cut && this.useDetailKernel) {
+        this.samplePool = new TileSamplePool(world.synth.gpu, SAMPLE_CAPACITY);
+        const R = world.radius;
+        this.detailKernel = new TileDetailKernel(world.synth.gpu, this.samplePool, this.pool, {
+          radius: R,
+          reliefScale: world.reliefScale,
+          detail: this.detail,
+          zones: zoneTable,
+          edits: world.edits ?? null,
+          octaves: (level) => renderDetailOctaves(level, R).length,
+        });
+      }
     }
     this.freePages = Array.from(
       { length: this.pool ? PAGE_CAPACITY : 0 },
       (_, i) => PAGE_CAPACITY - 1 - i,
+    );
+    this.freeSamples = Array.from(
+      { length: this.samplePool ? SAMPLE_CAPACITY : 0 },
+      (_, i) => SAMPLE_CAPACITY - 1 - i,
     );
     this.visible.clear();
     this.shellsShown.clear();
@@ -1378,6 +1495,18 @@ export class TerrainRenderer {
 
   /** Requests the data tile t's mesh needs: its pages, or its data on the CPU. */
   private requestData(t: TileKey, priority: number): void {
+    if (this.detailed(t)) {
+      const d = dataTileFor(t);
+      if (!this.sampleTiles.has(d)) this.sampleQueue.request(d, priority);
+      if (t.level > 0 && t.level <= MAX_BAKED_LEVEL) {
+        const p = parentTile(t)!;
+        if (!this.pages.has(p)) this.pageQueue.request(p, priority);
+        // Its own page too, for the error the selection reads (D-144).
+        if (!this.pages.has(t)) this.pageQueue.request(t, priority);
+      }
+      if (this.lanesFor(t) && !this.data.has(d)) this.queue.request(d, priority);
+      return;
+    }
     if (this.paged(t)) {
       if (!this.pages.has(t)) this.pageQueue.request(t, priority);
       if (t.level > 0) {
@@ -1535,6 +1664,7 @@ export class TerrainRenderer {
     this.mouthMaterial.visible = this.material.visible;
     this.data.beginFrame();
     this.pages.beginFrame();
+    this.sampleTiles.beginFrame();
     this.meshes.beginFrame();
     if (this.cut) {
       this.updateCut(view, v, this.cut);
@@ -1732,7 +1862,9 @@ export class TerrainRenderer {
    * its span and 20 m for render detail below level 6; null if not cached.
    */
   private dataHeightRange(t: TileKey): [number, number] | null {
-    const d = this.paged(t) ? this.pages.peek(t)?.summary : this.data.peek(dataTileFor(t));
+    const d = this.paged(t)
+      ? this.pages.peek(t)?.summary
+      : (this.data.peek(dataTileFor(t)) ?? this.pages.peek(dataTileFor(t))?.summary);
     if (!d) return null;
     const lo = Math.max(0, d.minHeight);
     const hi = Math.max(0, d.maxHeight);
@@ -1742,6 +1874,13 @@ export class TerrainRenderer {
 
   /** Whether the data a mesh of t reads is cached, without marking it used. */
   private hasData(t: TileKey): boolean {
+    if (this.detailed(t)) {
+      const d = dataTileFor(t);
+      if (!this.sampleTiles.has(d)) return false;
+      if (t.level > 0 && t.level <= MAX_BAKED_LEVEL && !this.pages.has(parentTile(t)!))
+        return false;
+      return !this.lanesFor(t) || this.data.has(d);
+    }
     if (this.paged(t))
       return this.pages.has(t) && (t.level === 0 || this.pages.has(parentTile(t)!));
     if (!this.data.has(dataTileFor(t))) return false;
@@ -1948,13 +2087,56 @@ export class TerrainRenderer {
     this.cutDrawnPrevious = [];
   }
 
-  /** Builds tile t's slot: from pages on the GPU, or on the CPU and uploaded. */
+  /** Builds tile t's slot: from pages or by the detail kernel on the GPU, or on the CPU and uploaded. */
   private buildSlot(t: TileKey, c: CutState): boolean {
     const w = this.world;
     if (!w || c.free.length === 0) return false;
     let entry: Omit<SlotEntry, 'slot' | 'origin' | 'ranges'>;
     let write: (slot: number) => void;
-    if (this.paged(t)) {
+    if (this.detailed(t)) {
+      const src = this.detailSources(t);
+      const kernel = this.detailKernel;
+      if (!src || !kernel) return false;
+      // Until the kernel's summary is back: the parent's range, widened for the finer detail
+      // and the edits, and a forest the shell assumes may be there.
+      const parent = t.level > 0 ? this.slots.peek(parentTile(t)!) : undefined;
+      const range = parent
+        ? [parent.minHeight, parent.maxHeight]
+        : (this.dataHeightRange(t)?.map((x) => x / this.exaggeration) ?? [0, 9000]);
+      entry = {
+        minHeight: Math.max(0, range[0]! - 50),
+        maxHeight: range[1]! + 50,
+        forestMax: parent?.forestMax ?? 1,
+      };
+      const lanes = this.lanesFor(t)
+        ? canopyLanes(t, w.radius, this.meshOptions()!.canopyClear ?? null, (i, j) => {
+            const [fx, fy] = mapSample(t, src.data!.key, i * 4, j * 4);
+            const x = Math.min(TILE_TEXELS, Math.max(0, Math.round(fx)));
+            const y = Math.min(TILE_TEXELS, Math.max(0, Math.round(fy)));
+            return (
+              src.data!.material[(y + TILE_BORDER) * TILE_STRIDE + x + TILE_BORDER]! >>> 24 > 0
+            );
+          })
+        : null;
+      write = (slot) => {
+        void kernel
+          .build(
+            t,
+            { dataKey: dataTileFor(t), dataSlot: src.dataSlot, parentPage: src.parentPage },
+            c.pool,
+            slot * SLOT_FLOATS,
+            lanes,
+          )
+          .then((sum) => {
+            const e = this.slots.peek(t);
+            if (!e || e.slot !== slot || this.cut !== c) return;
+            e.minHeight = sum.minHeight;
+            e.maxHeight = sum.maxHeight;
+            e.forestMax = sum.forestMax;
+          });
+      };
+      this.stats.detailMeshes++;
+    } else if (this.paged(t)) {
       const src = this.pageSources(t);
       if (!src || !this.kernel) return false;
       const own = src.own.summary;
@@ -2119,8 +2301,10 @@ export class TerrainRenderer {
     this.loadBatch();
     this.queue.beginFrame();
     this.pageQueue.beginFrame();
+    this.sampleQueue.beginFrame();
     this.slots.evict();
     this.pages.evict();
+    this.sampleTiles.evict();
     this.data.evict((t) => t.level === BUBBLE_LEVEL && this.bubbleKeys.has(tileKeyString(t)));
 
     const s = this.stats;
@@ -2130,6 +2314,7 @@ export class TerrainRenderer {
     s.generated = this.generated;
     s.pending = this.inFlight.size;
     s.pages = this.pages.size;
+    s.samples = this.sampleTiles.size;
     s.deepest = r.draw.reduce((m, l) => Math.max(m, l.tile.level), 0);
     s.visited = r.visited;
     s.waiting = waiting;

@@ -365,6 +365,31 @@ export interface PageJob {
   page: number;
 }
 
+/** Bytes of one tile's full-resolution samples on the GPU: TILE_STRIDE² vec4u, as the synthesizer writes them. */
+export const SAMPLE_TILE_BYTES = TILE_STRIDE * TILE_STRIDE * 16;
+
+/**
+ * Tiles' full-resolution samples kept on the GPU (WP-2.14b): what the detail kernel
+ * (render/common/terrain/detailKernel.ts) reads to write the finest tiles, the level-6
+ * ancestors of levels 7 and up and the tiles with edits. Each entry is a copy of the
+ * synthesizer's batch slot (height, lake level, material, 0 per sample). The caller allocates
+ * entries, as for pages.
+ */
+export class TileSamplePool {
+  readonly buffer: GPUBuffer;
+
+  constructor(
+    gpu: GpuContext,
+    readonly capacity: number,
+  ) {
+    this.buffer = gpu.storage(capacity * SAMPLE_TILE_BYTES, 'tiles.samplePool');
+  }
+
+  dispose(): void {
+    this.buffer.destroy();
+  }
+}
+
 /**
  * A pool of pages in one GPU buffer, and the kernels that fill them. The
  * caller allocates page indices (the renderer's page cache) and keeps the

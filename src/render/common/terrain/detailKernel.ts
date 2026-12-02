@@ -1,0 +1,761 @@
+/**
+ * The GPU detail kernel (P-017 package 5, WP-2.14b, D-079): writes a leaf's slot of the shared
+ * grid (cutGrid.ts, `CUT_LAYOUT`) for the tiles the page kernel (meshKernel.ts) cannot: the
+ * levels below the finest bake (7 and up), whose surface is the level-6 data read bilinearly
+ * plus the render detail, and the tiles a terrain edit reaches. It does on the GPU what
+ * `buildTileMesh` (tileMesh.ts) does on the CPU in the biome view with lake shores: the
+ * surface of the tile and of its parent, the lake depth, the coast distance, the slope, the
+ * open ground's color with the zones' shift, the forest and its edge for the canopy shell,
+ * and the landform masks. `surfaceSampler` and `TerrainEdits` stay the CPU twin of every
+ * height it writes; tests/gpu/detailKernel.test.ts bounds their difference at a centimeter.
+ *
+ * **Inputs.** The full-resolution samples of the data tile (the level-6 ancestor, or the tile
+ * itself at level 6 and above) in a `TileSamplePool`; for a tile of level 1 to 6 with edits,
+ * its parent's page (`TilePagePool`), whose entries are the parent's samples at the even
+ * vertices. One job buffer per tile: a header, the anchors and their edits, and the canopy's
+ * clearings as a bit per vertex (roads, towns and plans live on the CPU, which tests them).
+ *
+ * **Anchors.** Directions in float32 are off by 3 cm on the 500 km planet, which the noise's
+ * finest octave and a cutting's bank would turn into centimeters of height. Each vertex is
+ * therefore taken relative to an anchor: the center of the cell of a fixed lattice
+ * (ANCHOR_CELLS per face edge, about 3 km) that holds the vertex, on the face `cutCanon` puts it
+ * on. Its offset from the anchor is `cutLocal`'s (meters, precise to about 10⁻⁶ of the offset);
+ * the anchor's own share of each noise octave's argument (the anchor's direction times R / λ,
+ * modulo the noise's period of 256) and the edits relative to it are computed on the CPU in
+ * float64. The anchor depends only on the vertex, so every tile that shares a vertex, at any
+ * level and from either face of a seam, computes it from the same numbers and gets the same bits.
+ *
+ * **Summary.** The kernel also writes the slot's displayed height range and densest forest
+ * (atomics on the float bits, all of them non-negative); `build` resolves with them.
+ */
+import type { CubeFace } from '../../../core/coords';
+import { cubeFaceUvToDirection } from '../../../core/coords';
+import type { Noise3 } from '../../../core/noise';
+import { TILE_BORDER, TILE_STRIDE, TILE_TEXELS } from '../../../core/tiles';
+import type { TileKey } from '../../../core/tiles';
+import { Vec3d } from '../../../core/vec3d';
+import { Biome, TileCover } from '../../../world/biomes';
+import { EDITS_WGSL, packAnchorEdits } from '../../../world/edits';
+import { EDIT_LISTS_WGSL } from '../../../world/edits/gpuEdits';
+import type { TerrainEdits, TileEditLists } from '../../../world/edits';
+import type { GpuContext } from '../../../world/gpu/gpuContext';
+import { WORKGROUP_SIZE } from '../../../world/gpu/gpuContext';
+import { NOISE_WGSL } from '../../../world/gpu/noiseWgsl';
+import { PAGE_EDGE, SAMPLE_TILE_BYTES } from '../../../world/gpu/tilePages';
+import type { TilePagePool, TileSamplePool } from '../../../world/gpu/tilePages';
+import { NO_LAKE } from '../../../world/gpu/tileSynth';
+import { NO_ZONE, ZONE_TUNING } from '../../../world/zones';
+import {
+  canonicalPoint as canonical,
+  CUT_CANON_WGSL,
+  seamDirection,
+  CUT_EDGE,
+  CUT_VERTEX_FLOATS,
+  CUT_VERTICES,
+  cutLocalWgsl,
+} from './cutGrid';
+import type { ZoneTable } from './meshKernel';
+import { colorWgsl } from './meshKernel';
+import { TILE_SEGMENTS, vertexSpacing } from './quadtree';
+import { LAKE_DRY, landColorTable, SHORE_CLAMP, WATER_BIOME_DRY_COLORS } from './tileMesh';
+
+/** Anchor cells per face edge (about 3 km on the 500 km planet). */
+export const ANCHOR_CELLS = 256;
+/** The most render-detail octaves an anchor carries (λ = 100 m down to 6.25 m). */
+export const MAX_DETAIL_OCTAVES = 5;
+/** Words per anchor record: face, u, v, the octaves' bases, the edit lists. */
+const ANCHOR_WORDS = 3 + 3 * MAX_DETAIL_OCTAVES + 6;
+/** Words of a job's header (see `detailJob`). */
+const HEADER_WORDS = 32;
+/** Words of the clearings' mask, a bit per grid vertex. */
+export const LANE_WORDS = Math.ceil(CUT_VERTICES / 32);
+/** No parent page: the parent's surface comes from the data (levels 7 and up) or is the tile's own (level 0). */
+const PARENT_FROM_DATA = 0;
+const PARENT_FROM_PAGE = 1;
+const PARENT_OWN = 2;
+
+const f = (x: number) => (Number.isInteger(x) ? `${x}.0` : String(x));
+const v3 = (c: readonly number[]) => `vec3f(${f(c[0]!)}, ${f(c[1]!)}, ${f(c[2]!)})`;
+
+/** A vertex coordinate's anchor cell (integer face coordinates at a level of 64 · 2^level per edge). */
+export function anchorCell(g: number, level: number): number {
+  const c = level >= 2 ? Math.floor(g / 2 ** (level - 2)) : g * 2 ** (2 - level);
+  return Math.min(ANCHOR_CELLS - 1, c);
+}
+
+const HEADER = /* wgsl */ `
+const H_FACE = 0u;
+const H_LEVEL = 1u;
+const H_X = 2u;
+const H_Y = 3u;
+const H_DATA = 4u;
+const H_OX = 5u;
+const H_OY = 6u;
+const H_SCALE = 7u;
+const H_PARENT_MODE = 8u;
+const H_PARENT_PAGE = 9u;
+const H_OUT = 10u;
+const H_OCTAVES = 11u;
+const H_PARENT_OCTAVES = 12u;
+const H_GRID_X = 13u;
+const H_GRID_Y = 14u;
+const H_GRID_NX = 15u;
+const H_EXTRAS = 16u;
+const H_EXTRA_COUNT = 17u;
+const H_ANCHORS = 18u;
+const H_EDITS = 19u;
+const H_LANES = 20u;
+const ANCHOR_WORDS = ${ANCHOR_WORDS}u;
+const MAX_OCT = ${MAX_DETAIL_OCTAVES}u;
+`;
+
+const COMMON = /* wgsl */ `
+const TEXELS: i32 = ${TILE_TEXELS};
+const SEGS: i32 = ${TILE_SEGMENTS};
+const EDGE: i32 = ${CUT_EDGE};
+const STEP: i32 = ${TILE_TEXELS / TILE_SEGMENTS};
+const STRIDE: i32 = ${TILE_STRIDE};
+const BORDER: i32 = ${TILE_BORDER};
+const SAMPLES: u32 = ${TILE_STRIDE * TILE_STRIDE}u;
+
+fn jf(i: u32) -> f32 { return bitcast<f32>(job[i]); }
+fn ji(i: u32) -> i32 { return bitcast<i32>(job[i]); }
+
+// A data sample, clamped into the tile's border.
+fn sampleAt(x: i32, y: i32) -> vec4u {
+  let cx = clamp(x, -BORDER, TEXELS + BORDER);
+  let cy = clamp(y, -BORDER, TEXELS + BORDER);
+  return samples[job[H_DATA] * SAMPLES + u32((cy + BORDER) * STRIDE + cx + BORDER)];
+}
+fn densityOf(m: u32) -> f32 { return f32(m >> 24u) / 255.0; }
+// The data sample nearest (fx, fy), clamped into the border (Math.round: half up).
+fn nearestBordered(fx: f32, fy: f32) -> vec4u {
+  return sampleAt(i32(floor(fx + 0.5)), i32(floor(fy + 0.5)));
+}
+// A tile sample's (sx, sy) position in the data tile's samples (mapSample).
+fn dataXY(sx: f32, sy: f32) -> vec2f {
+  return vec2f(jf(H_OX) + sx * jf(H_SCALE), jf(H_OY) + sy * jf(H_SCALE));
+}
+`;
+
+function mainWgsl(radius: number, reliefScale: number, n: number, zoned: boolean): string {
+  return /* wgsl */ `${HEADER}
+@group(0) @binding(0) var<storage, read> samples: array<vec4u>;
+@group(0) @binding(1) var<storage, read> pages: array<vec4u>;
+@group(0) @binding(2) var<storage, read> job: array<u32>;
+// Per biome: the open ground's sRGB color and whether it is farmable; then per zone its shift.
+@group(0) @binding(3) var<storage, read> tables: array<vec4f>;
+// Per global cell: zone id | edge distance << 16.
+@group(0) @binding(4) var<storage, read> zoneCells: array<u32>;
+@group(0) @binding(5) var<storage, read> perm: array<u32>;
+@group(0) @binding(6) var<storage, read_write> out: array<f32>;
+@group(0) @binding(7) var<storage, read_write> summary: array<atomic<u32>, 4>;
+${COMMON}
+${NOISE_WGSL}
+${CUT_CANON_WGSL}
+${cutLocalWgsl(radius)}
+${EDIT_LISTS_WGSL}
+${EDITS_WGSL}
+${colorWgsl(reliefScale)}
+const NO_LAKE: f32 = ${NO_LAKE};
+const LAKE_DRY: f32 = ${f(LAKE_DRY)};
+const SHORE_CLAMP: f32 = ${f(SHORE_CLAMP)};
+const MARSH: u32 = ${TileCover.Marsh}u;
+const SEA_ICE: u32 = ${Biome.SeaIce}u;
+const SAND: vec3f = ${v3(WATER_BIOME_DRY_COLORS.sand)};
+const ROCK: vec3f = ${v3(WATER_BIOME_DRY_COLORS.rock)};
+const ZONED: bool = ${zoned};
+const ZONE_N: u32 = ${n}u;
+const NO_ZONE: u32 = ${NO_ZONE}u;
+const EDGE_CELLS: f32 = ${f(ZONE_TUNING.edgeCells)};
+const PAGE_EDGE: u32 = ${PAGE_EDGE}u;
+const ANCHOR_CELLS: i32 = ${ANCHOR_CELLS};
+
+// Bilinear height in the data at sample coordinates, clamped into the border (bilinear).
+fn bil(fx: f32, fy: f32) -> f32 {
+  let lo = f32(-BORDER);
+  let hi = f32(TEXELS + BORDER);
+  let x = min(hi, max(lo, fx));
+  let y = min(hi, max(lo, fy));
+  let x0 = min(hi - 1.0, floor(x));
+  let y0 = min(hi - 1.0, floor(y));
+  let tx = x - x0;
+  let ty = y - y0;
+  let ix = i32(x0);
+  let iy = i32(y0);
+  let a = bitcast<f32>(sampleAt(ix, iy).x);
+  let b = bitcast<f32>(sampleAt(ix + 1, iy).x);
+  let c = bitcast<f32>(sampleAt(ix, iy + 1).x);
+  let d = bitcast<f32>(sampleAt(ix + 1, iy + 1).x);
+  return (a * (1.0 - tx) + b * tx) * (1.0 - ty) + (c * (1.0 - tx) + d * tx) * ty;
+}
+// The lake level: the highest of the 2 × 2 samples from the floor (lakeLevel).
+fn lakeAt(fx: f32, fy: f32) -> f32 {
+  let x0 = i32(min(f32(TEXELS + BORDER - 1), max(f32(-BORDER), floor(fx))));
+  let y0 = i32(min(f32(TEXELS + BORDER - 1), max(f32(-BORDER), floor(fy))));
+  return max(max(bitcast<f32>(sampleAt(x0, y0).y), bitcast<f32>(sampleAt(x0 + 1, y0).y)),
+    max(bitcast<f32>(sampleAt(x0, y0 + 1).y), bitcast<f32>(sampleAt(x0 + 1, y0 + 1).y)));
+}
+// The material of the nearest sample inside the tile (materialAt).
+fn materialAt(fx: f32, fy: f32) -> u32 {
+  let x = i32(min(f32(TEXELS), max(0.0, floor(fx + 0.5))));
+  let y = i32(min(f32(TEXELS), max(0.0, floor(fy + 0.5))));
+  return sampleAt(x, y).z;
+}
+fn depthAt(fx: f32, fy: f32) -> f32 {
+  let l = lakeAt(fx, fy);
+  return select(-LAKE_DRY, l - bil(fx, fy), l > NO_LAKE * 0.5);
+}
+
+// The anchor record (its word in \`job\`) of a canonical vertex: the lattice cell holding it.
+fn anchorCellOf(g: i32, level: i32) -> i32 {
+  var c = 0;
+  if (level >= 2) { c = g >> u32(level - 2); } else { c = g << u32(2 - level); }
+  return min(ANCHOR_CELLS - 1, c);
+}
+fn anchorOf(face: i32, gx: i32, gy: i32, level: i32) -> u32 {
+  let cx = anchorCellOf(gx, level);
+  let cy = anchorCellOf(gy, level);
+  var k = 0u;
+  if (face == ji(H_FACE)) {
+    k = u32((cy - ji(H_GRID_Y)) * ji(H_GRID_NX) + cx - ji(H_GRID_X));
+  } else {
+    for (var e = 0u; e < job[H_EXTRA_COUNT]; e++) {
+      let r = job[H_EXTRAS] + e * 4u;
+      if (ji(r) == face && ji(r + 1u) == cx && ji(r + 2u) == cy) { k = job[r + 3u]; }
+    }
+  }
+  return job[H_ANCHORS] + k * ANCHOR_WORDS;
+}
+fn anchorUv(a: u32) -> vec2f { return vec2f(jf(a + 1u), jf(a + 2u)); }
+fn editsOf(a: u32) -> EditLists {
+  let o = a + 3u + 3u * MAX_OCT;
+  return EditLists(job[o], job[o + 1u], job[o + 2u], job[o + 3u], job[o + 4u], job[o + 5u]);
+}
+
+// The render detail (surfaceSampler): octaves of λ = 100 m halving, amplitude following the
+// relief of the data, from the anchor's share of the argument plus the vertex's offset.
+fn detailed(h: f32, relief: f32, octaves: u32, a: u32, p: vec3f) -> f32 {
+  if (octaves == 0u || h <= 0.0) { return h; }
+  var d = 0.0;
+  var lambda = 100.0;
+  for (var k = 0u; k < octaves; k++) {
+    let base = vec3f(jf(a + 3u + 3u * k), jf(a + 4u + 3u * k), jf(a + 5u + 3u * k));
+    d += 0.12 * (0.5 + relief) * (lambda / 100.0) * noise3(base + p / lambda, 0u);
+    lambda *= 0.5;
+  }
+  return h + d;
+}
+fn graded(p: vec3f, h: f32, a: u32) -> f32 {
+  if (job[H_EDITS] == 0u) { return h; }
+  return editHeight(p, h, editsOf(a));
+}
+
+// The zone's palette shift at sample (sx, sy) of the tile (makeZoneShift, zoneCellOfSample).
+fn zoneShift(rgb: vec3f, sx: i32, sy: i32) -> vec3f {
+  if (!ZONED) { return rgb; }
+  let samplesPer = u32(TEXELS) << u32(ji(H_LEVEL));
+  let gx = u32(ji(H_X) * TEXELS + sx);
+  let gy = u32(ji(H_Y) * TEXELS + sy);
+  let ci = min(ZONE_N - 1u, gx * ZONE_N / samplesPer);
+  let cj = min(ZONE_N - 1u, gy * ZONE_N / samplesPer);
+  let cell = zoneCells[(u32(ji(H_FACE)) * ZONE_N + cj) * ZONE_N + ci];
+  let z = cell & 0xffffu;
+  if (z == NO_ZONE || 256u + z >= arrayLength(&tables)) { return rgb; }
+  let r = tables[256u + z];
+  if (r.w < 0.5) { return rgb; }
+  let w = min(1.0, (f32(cell >> 16u) + 0.5) / EDGE_CELLS);
+  let hsv = rgbToHsv(rgb);
+  let hue = select(r.x, abs(r.x), hsv.x < 50.0 || hsv.x > 330.0);
+  return hsvToRgb(
+    (hsv.x + w * hue + 360.0) % 360.0,
+    min(1.0, hsv.y * (1.0 + w * (r.y - 1.0))),
+    min(1.0, hsv.z * (1.0 + w * (r.z - 1.0))),
+  );
+}
+fn bitsMin(i: u32, x: f32) { atomicMin(&summary[i], bitcast<u32>(max(x, 0.0))); }
+fn bitsMax(i: u32, x: f32) { atomicMax(&summary[i], bitcast<u32>(max(x, 0.0))); }
+
+@compute @workgroup_size(${WORKGROUP_SIZE})
+fn main(@builtin(global_invocation_id) gid: vec3u) {
+  let v = i32(gid.x);
+  if (v >= EDGE * EDGE) { return; }
+  let i = v % EDGE;
+  let j = v / EDGE;
+  let face = ji(H_FACE);
+  let level = ji(H_LEVEL);
+  let sx = i * STEP;
+  let sy = j * STEP;
+  let xy = dataXY(f32(sx), f32(sy));
+  let scale = jf(H_SCALE);
+
+  // The vertex on the face a seam puts it on, its anchor and its offset from it (m).
+  let n = SEGS << u32(level);
+  let c = cutCanon(face, ji(H_X) * SEGS + i, ji(H_Y) * SEGS + j, n);
+  let a = anchorOf(c.x, c.y, c.z, level);
+  let p = cutLocal(c.x, c.y, c.z, n, anchorUv(a));
+
+  // The surface: the data, the render detail and the edits, of the tile and of its parent.
+  let h0 = bil(xy.x, xy.y);
+  var relief = 0.0;
+  if (h0 > 0.0 && max(job[H_OCTAVES], job[H_PARENT_OCTAVES]) > 0u) {
+    let across = abs(bil(xy.x + 1.0, xy.y) - bil(xy.x - 1.0, xy.y));
+    let along = abs(bil(xy.x, xy.y + 1.0) - bil(xy.x, xy.y - 1.0));
+    // On a cube face's edge the relief comes from the samples along it alone.
+    let ns = TEXELS << u32(level);
+    let gxs = ji(H_X) * TEXELS + sx;
+    let gys = ji(H_Y) * TEXELS + sy;
+    let onU = gxs == 0 || gxs == ns;
+    let onV = gys == 0 || gys == ns;
+    relief = across + along;
+    if (onU && onV) { relief = 0.0; } else if (onU) { relief = 2.0 * along; } else if (onV) { relief = 2.0 * across; }
+  }
+  let h = graded(p, detailed(h0, relief, job[H_OCTAVES], a, p), a);
+  let lake = lakeAt(xy.x, xy.y);
+  let shown = max(max(0.0, h), lake);
+  let even = (i & 1) == 0 && (j & 1) == 0;
+  var parentShown = 0.0;
+  if (even) {
+    let mode = job[H_PARENT_MODE];
+    if (mode == ${PARENT_OWN}u) {
+      parentShown = shown;
+    } else if (mode == ${PARENT_FROM_PAGE}u) {
+      let qi = u32((ji(H_X) & 1) * (SEGS / 2) + i / 2);
+      let qj = u32((ji(H_Y) & 1) * (SEGS / 2) + j / 2);
+      let e = pages[job[H_PARENT_PAGE] * PAGE_EDGE * PAGE_EDGE * 2u + (qj * PAGE_EDGE + qi) * 2u];
+      parentShown = max(max(0.0, graded(p, bitcast<f32>(e.x), a)), bitcast<f32>(e.y));
+    } else {
+      let hp = graded(p, detailed(h0, relief, job[H_PARENT_OCTAVES], a, p), a);
+      parentShown = max(max(0.0, hp), lake);
+    }
+  }
+
+  // Tangents and meters per tile sample from the vertex grid, one-sided on the edges, from
+  // offsets to the anchor of the vertex's cell on this face (precise where directions are not).
+  let ja = anchorOf(face, ji(H_X) * SEGS + i, ji(H_Y) * SEGS + j, level);
+  let auv = anchorUv(ja);
+  let gx = ji(H_X) * SEGS + i;
+  let gy = ji(H_Y) * SEGS + j;
+  let iu0 = max(i - 1, 0);
+  let iu1 = min(i + 1, SEGS);
+  let jv0 = max(j - 1, 0);
+  let jv1 = min(j + 1, SEGS);
+  var tu = cutLocal(face, gx + iu1 - i, gy, n, auv) - cutLocal(face, gx + iu0 - i, gy, n, auv);
+  var tv = cutLocal(face, gx, gy + jv1 - j, n, auv) - cutLocal(face, gx, gy + jv0 - j, n, auv);
+  let du = length(tu) / f32((iu1 - iu0) * STEP);
+  let dv = length(tv) / f32((jv1 - jv0) * STEP);
+  tu = normalize(tu);
+  tv = normalize(tv);
+  // The displayed surface one tile sample away, the edits included, the render detail not.
+  let ns = TEXELS << u32(level);
+  let gxs = ji(H_X) * TEXELS + sx;
+  let gys = ji(H_Y) * TEXELS + sy;
+  var flats = array<f32, 4>();
+  var raw = array<f32, 4>();
+  for (var k = 0; k < 4; k++) {
+    let ox = select(select(0, 1, k == 1), -1, k == 0);
+    let oy = select(select(0, 1, k == 3), -1, k == 2);
+    let q = vec2f(xy.x + f32(ox) * scale, xy.y + f32(oy) * scale);
+    let r = bil(q.x, q.y);
+    raw[k] = r;
+    var g = r;
+    if (job[H_EDITS] != 0u) {
+      g = editHeight(cutLocal(face, gxs + ox, gys + oy, ns, auv), r, editsOf(ja));
+    }
+    flats[k] = max(max(0.0, g), lakeAt(q.x, q.y));
+  }
+  let slope = tu * ((flats[1] - flats[0]) / (2.0 * du)) + tv * ((flats[3] - flats[2]) / (2.0 * dv));
+
+  // The coast distance from the raw height and its gradient, or a lake's shore where nearer.
+  let rU = (raw[1] - raw[0]) / (2.0 * du);
+  let rV = (raw[3] - raw[2]) / (2.0 * dv);
+  var shore = clamp(-h0 / max(length(vec2f(rU, rV)), 1e-6), -SHORE_CLAMP, SHORE_CLAMP);
+  let mat = materialAt(xy.x, xy.y);
+  if (lake > NO_LAKE * 0.5) {
+    let d = depthAt(xy.x, xy.y);
+    let lU = (depthAt(xy.x + scale, xy.y) - depthAt(xy.x - scale, xy.y)) / (2.0 * du);
+    let lV = (depthAt(xy.x, xy.y + scale) - depthAt(xy.x, xy.y - scale)) / (2.0 * dv);
+    let toLake = d / max(length(vec2f(lU, lV)), 1e-6);
+    var shoreNear = false;
+    for (var k = 0; k < 25; k++) {
+      let q = vec2f(xy.x + f32(k % 5 - 2) * scale, xy.y + f32(k / 5 - 2) * scale);
+      if (depthAt(q.x, q.y) <= 0.0) { shoreNear = true; }
+    }
+    let pool = (mat & 0xffu) == MARSH && ((mat >> 16u) & 1u) == 0u;
+    if (!pool && shoreNear && abs(toLake) < abs(shore)) {
+      shore = clamp(toLake, -SHORE_CLAMP, SHORE_CLAMP);
+    }
+  }
+
+  // The open ground's color in the biome view, the forest and the landform masks.
+  let biome = mat & 0xffu;
+  var rgb = seabed(h);
+  var forest = 0.0;
+  var farm = 0.0;
+  if (h > 0.0) {
+    rgb = tables[biome].xyz;
+    if (biome <= SEA_ICE) { rgb = select(ROCK, SAND, h < 4.0); }
+    rgb = zoneShift(rgb, sx, sy);
+    forest = densityOf(mat);
+    farm = tables[biome].w;
+  }
+  // No canopy on a road's bed or a pad; it thins over their margins.
+  if (job[H_EDITS] != 0u && forest > 0.0) { forest *= 1.0 - editCover(p, editsOf(a)); }
+  let color = toLinear(rgb);
+
+  let o = job[H_OUT] + u32(v) * ${CUT_VERTEX_FLOATS}u;
+  out[o] = h;
+  out[o + 1u] = select(-LAKE_DRY, max(-LAKE_DRY, lake - h), lake > NO_LAKE * 0.5);
+  out[o + 2u] = shore;
+  out[o + 3u] = forest;
+  out[o + 4u] = 0.0;
+  out[o + 5u] = shown;
+  out[o + 6u] = parentShown;
+  out[o + 7u] = slope.x;
+  out[o + 8u] = slope.y;
+  out[o + 9u] = slope.z;
+  out[o + 10u] = color.x;
+  out[o + 11u] = color.y;
+  out[o + 12u] = color.z;
+  out[o + 13u] = f32((mat >> 17u) & 15u) / 15.0;
+  out[o + 14u] = f32((mat >> 21u) & 7u) / 7.0;
+  out[o + 15u] = farm;
+
+  bitsMin(0u, shown);
+  bitsMax(1u, shown);
+  if (even) {
+    bitsMin(0u, parentShown);
+    bitsMax(1u, parentShown);
+  }
+  bitsMax(2u, forest);
+}
+`;
+}
+
+/** The second pass: the canopy shell's edge density, the least forest round each vertex. */
+const EDGE_WGSL = /* wgsl */ `${HEADER}
+@group(0) @binding(0) var<storage, read> samples: array<vec4u>;
+@group(0) @binding(1) var<storage, read> job: array<u32>;
+@group(0) @binding(2) var<storage, read_write> out: array<f32>;
+${COMMON}
+
+// The shell's density at grid vertex (i, j): the forest, 0 in a clearing.
+fn shellForest(i: i32, j: i32) -> f32 {
+  let v = u32(j * EDGE + i);
+  let lanes = job[H_LANES];
+  if (lanes != 0u && ((job[lanes + v / 32u] >> (v % 32u)) & 1u) != 0u) { return 0.0; }
+  return out[job[H_OUT] + v * ${CUT_VERTEX_FLOATS}u + 3u];
+}
+
+@compute @workgroup_size(${WORKGROUP_SIZE})
+fn main(@builtin(global_invocation_id) gid: vec3u) {
+  let v = i32(gid.x);
+  if (v >= EDGE * EDGE) { return; }
+  let i = v % EDGE;
+  let j = v / EDGE;
+  var m = shellForest(i, j);
+  for (var k = 0; k < 9 && m > 0.0; k++) {
+    let ni = i + k % 3 - 1;
+    let nj = j + k / 3 - 1;
+    if (ni >= 0 && nj >= 0 && ni <= SEGS && nj <= SEGS) {
+      m = min(m, shellForest(ni, nj));
+    } else {
+      // Beyond the tile's edge: the data's own density, nearest sample (densityAt).
+      let q = dataXY(f32(ni * STEP), f32(nj * STEP));
+      m = min(m, densityOf(nearestBordered(q.x, q.y).z));
+    }
+  }
+  out[job[H_OUT] + u32(v) * ${CUT_VERTEX_FLOATS}u + 4u] = m;
+}
+`;
+
+/** What a tile's slot is built from. */
+export interface DetailSources {
+  /** The tile whose full-resolution samples the surface reads, and its entry in the sample pool. */
+  dataKey: TileKey;
+  dataSlot: number;
+  /** The parent's page, for tiles of levels 1 to 6 (their parent is baked); null for the rest. */
+  parentPage: number | null;
+}
+
+/** The slot's displayed height range (m, before exaggeration) and densest forest. */
+export interface DetailSummary {
+  minHeight: number;
+  maxHeight: number;
+  forestMax: number;
+}
+
+/** The kernel's per-world options. */
+export interface DetailOptions {
+  radius: number;
+  reliefScale: number;
+  /** The render detail's noise (seeded per world: `rng(seed, 'render-detail')`). */
+  detail: Noise3;
+  zones?: ZoneTable | null;
+  edits?: TerrainEdits | null;
+  /** Render-detail octaves at a level (tileMesh.ts, `renderDetailOctaves`). */
+  octaves: (level: number) => number;
+}
+
+/** One anchor of a job: its cell and face, and its unit direction (float64). */
+interface Anchor {
+  face: number;
+  cx: number;
+  cy: number;
+  dir: Vec3d;
+}
+
+/**
+ * The job buffer for tile `t` (exported for tests): the header, the anchors with the noise
+ * octaves' bases and the edits, the seam anchors and the clearings' mask.
+ */
+export function detailJob(
+  t: TileKey,
+  src: DetailSources,
+  outBase: number,
+  opts: DetailOptions,
+  lists: TileEditLists | null,
+  lanes: Uint32Array | null,
+): Uint32Array {
+  const R = opts.radius;
+  const L = t.level;
+  const n = TILE_SEGMENTS * 2 ** L;
+  // The anchors of the tile's own face: a grid of cells.
+  const x0 = anchorCell(t.x * TILE_SEGMENTS, L);
+  const x1 = anchorCell(t.x * TILE_SEGMENTS + TILE_SEGMENTS, L);
+  const y0 = anchorCell(t.y * TILE_SEGMENTS, L);
+  const y1 = anchorCell(t.y * TILE_SEGMENTS + TILE_SEGMENTS, L);
+  const nx = x1 - x0 + 1;
+  const anchors: Anchor[] = [];
+  const at = (face: number, cx: number, cy: number): Anchor => ({
+    face,
+    cx,
+    cy,
+    dir: cubeFaceUvToDirection(
+      face as CubeFace,
+      (cx + 0.5) / ANCHOR_CELLS,
+      (cy + 0.5) / ANCHOR_CELLS,
+    ),
+  });
+  for (let cy = y0; cy <= y1; cy++)
+    for (let cx = x0; cx <= x1; cx++) anchors.push(at(t.face, cx, cy));
+  // Seam anchors: the cells of the edge vertices a seam puts on another face.
+  const extras: number[] = [];
+  const seen = new Set<string>();
+  for (let k = 0; k <= TILE_SEGMENTS; k++) {
+    for (const [i, j] of [
+      [k, 0],
+      [k, TILE_SEGMENTS],
+      [0, k],
+      [TILE_SEGMENTS, k],
+    ] as const) {
+      const [cf, gx, gy] = canonical(t.face, t.x * TILE_SEGMENTS + i, t.y * TILE_SEGMENTS + j, n);
+      if (cf === t.face) continue;
+      const cx = anchorCell(gx, L);
+      const cy = anchorCell(gy, L);
+      const key = `${cf}/${cx}/${cy}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      extras.push(cf, cx, cy, anchors.length);
+      anchors.push(at(cf, cx, cy));
+    }
+  }
+  // The edits per anchor: whatever can reach its cell (half a diagonal, about 2.2 km) and a sample.
+  const cellReach =
+    ((Math.PI / 2) * R) / ANCHOR_CELLS + (4 * ((Math.PI / 2) * R)) / (TILE_TEXELS << L);
+  const edits =
+    lists && opts.edits
+      ? packAnchorEdits(
+          opts.edits,
+          lists,
+          anchors.map((a) => a.dir),
+          cellReach,
+        )
+      : null;
+
+  const extrasAt = HEADER_WORDS;
+  const anchorsAt = extrasAt + extras.length;
+  const editsAt = anchorsAt + anchors.length * ANCHOR_WORDS;
+  const lanesAt = editsAt + (edits?.data.length ?? 0);
+  const words = new Uint32Array(lanesAt + (lanes ? LANE_WORDS : 0));
+  const fl = new Float32Array(words.buffer);
+  const it = new Int32Array(words.buffer);
+  const scale = 2 ** (src.dataKey.level - L);
+  it.set([t.face, L, t.x, t.y], 0);
+  words[4] = src.dataSlot;
+  fl[5] = t.x * TILE_TEXELS * scale - src.dataKey.x * TILE_TEXELS;
+  fl[6] = t.y * TILE_TEXELS * scale - src.dataKey.y * TILE_TEXELS;
+  fl[7] = scale;
+  words[8] = L === 0 ? PARENT_OWN : src.parentPage !== null ? PARENT_FROM_PAGE : PARENT_FROM_DATA;
+  words[9] = src.parentPage ?? 0;
+  words[10] = outBase;
+  words[11] = opts.octaves(L);
+  words[12] = L > 0 ? opts.octaves(L - 1) : 0;
+  it[13] = x0;
+  it[14] = y0;
+  it[15] = nx;
+  words[16] = extrasAt;
+  words[17] = extras.length / 4;
+  words[18] = anchorsAt;
+  words[19] = edits ? 1 : 0;
+  words[20] = lanes ? lanesAt : 0;
+  it.set(extras, extrasAt);
+  anchors.forEach((a, k) => {
+    const o = anchorsAt + k * ANCHOR_WORDS;
+    words[o] = a.face;
+    fl[o + 1] = (a.cx + 0.5) / ANCHOR_CELLS;
+    fl[o + 2] = (a.cy + 0.5) / ANCHOR_CELLS;
+    // Each octave's argument at the anchor, modulo the noise's period (float64).
+    let lambda = 100;
+    for (let q = 0; q < MAX_DETAIL_OCTAVES; q++) {
+      const k3 = R / lambda;
+      const wrap = (x: number) => ((x % 256) + 256) % 256;
+      fl[o + 3 + 3 * q] = wrap(a.dir.x * k3);
+      fl[o + 4 + 3 * q] = wrap(a.dir.y * k3);
+      fl[o + 5 + 3 * q] = wrap(a.dir.z * k3);
+      lambda /= 2;
+    }
+    const e = edits?.anchors[k];
+    const lo = o + 3 + 3 * MAX_DETAIL_OCTAVES;
+    if (e)
+      words.set(
+        [
+          editsAt + e.corridorAt,
+          e.groups,
+          editsAt + e.channelAt,
+          e.channels,
+          editsAt + e.padAt,
+          e.pads,
+        ],
+        lo,
+      );
+  });
+  if (edits) fl.set(edits.data, editsAt);
+  if (lanes) words.set(lanes, lanesAt);
+  return words;
+}
+
+/**
+ * The clearings' mask of tile `t` for the kernel (a bit per grid vertex, LANE_WORDS words), as
+ * `buildTileMesh` lowers the canopy shell: vertices within `clear`'s clearings widened by half a
+ * vertex spacing, on tiles of 50 m spacing or finer; null where none applies. `forested` limits
+ * the tests to vertices that can carry forest (the data's density), as the CPU's mesh does.
+ */
+export function canopyLanes(
+  t: TileKey,
+  radius: number,
+  clear: ((d: Readonly<Vec3d>, extra: number) => boolean) | null,
+  forested: ((i: number, j: number) => boolean) | null = null,
+): Uint32Array | null {
+  const spacing = vertexSpacing(t.level, radius);
+  if (!clear || spacing > 50) return null;
+  const mask = new Uint32Array(LANE_WORDS);
+  const n = TILE_SEGMENTS * 2 ** t.level;
+  const d = new Vec3d();
+  let any = false;
+  for (let j = 0; j < CUT_EDGE; j++) {
+    for (let i = 0; i < CUT_EDGE; i++) {
+      if (forested && !forested(i, j)) continue;
+      seamDirection(t.face, t.x * TILE_SEGMENTS + i, t.y * TILE_SEGMENTS + j, n, d);
+      if (!clear(d, spacing / 2)) continue;
+      const v = j * CUT_EDGE + i;
+      mask[v >>> 5]! |= 1 << (v & 31);
+      any = true;
+    }
+  }
+  return any ? mask : null;
+}
+
+/** Writes slots of the shared grid on the GPU for the finest tiles and those with edits. One per world. */
+export class TileDetailKernel {
+  private readonly main: GPUComputePipeline;
+  private readonly edge: GPUComputePipeline;
+  private readonly tables: GPUBuffer;
+  private readonly zoneCells: GPUBuffer;
+  private readonly perm: GPUBuffer;
+
+  constructor(
+    private readonly gpu: GpuContext,
+    private readonly samples: TileSamplePool,
+    private readonly pages: TilePagePool,
+    readonly opts: DetailOptions,
+  ) {
+    const z = opts.zones ?? null;
+    if (z && TILE_TEXELS * 2 ** 12 * z.n >= 2 ** 32)
+      throw new RangeError(`Zone cells of ${z.n} per face edge overflow the kernel's integers`);
+    if (opts.octaves(12) > MAX_DETAIL_OCTAVES)
+      throw new RangeError(`More than ${MAX_DETAIL_OCTAVES} render-detail octaves`);
+    this.main = gpu.kernel(mainWgsl(opts.radius, opts.reliefScale, z?.n ?? 1, z !== null));
+    this.edge = gpu.kernel(EDGE_WGSL);
+    // The palette, then the zones' shifts.
+    const palette = landColorTable();
+    let count = 0;
+    if (z)
+      for (let c = 0; c < z.zones.zone.length; c++)
+        if (z.zones.zone[c]! !== NO_ZONE) count = Math.max(count, z.zones.zone[c]! + 1);
+    const tables = new Float32Array((256 + Math.max(1, count)) * 4);
+    tables.set(palette, 0);
+    for (let k = 0; k < count; k++) {
+      const r = z!.zones.records[k]?.recipe;
+      if (r) tables.set([r.hue, r.saturation, r.value, 1], (256 + k) * 4);
+    }
+    this.tables = gpu.storageFrom(tables, 'tiles.detailTables');
+    if (z) {
+      const cells = new Uint32Array(z.zones.zone.length);
+      for (let c = 0; c < cells.length; c++) cells[c] = z.zones.zone[c]! | (z.zones.edge[c]! << 16);
+      this.zoneCells = gpu.storageFrom(cells, 'tiles.detailZoneCells');
+    } else {
+      this.zoneCells = gpu.storage(4, 'tiles.detailZoneCells');
+    }
+    this.perm = gpu.storageFrom(Uint32Array.from(opts.detail.permutation), 'tiles.detailPerm');
+  }
+
+  /**
+   * Writes tile `t`'s slot at float `outBase` of `out` and submits it, so it is done before the
+   * next frame draws; resolves with the slot's height range and densest forest. `lanes` marks
+   * the grid vertices in a clearing (no canopy shell), a bit each (LANE_WORDS words).
+   */
+  build(
+    t: TileKey,
+    src: DetailSources,
+    out: GPUBuffer,
+    outBase: number,
+    lanes: Uint32Array | null = null,
+  ): Promise<DetailSummary> {
+    if (src.dataSlot < 0 || src.dataSlot >= this.samples.capacity)
+      throw new RangeError(`Sample pool entry ${src.dataSlot}`);
+    const lists = this.opts.edits?.tileLists(t) ?? null;
+    const words = detailJob(t, src, outBase, this.opts, lists, lanes);
+    const gpu = this.gpu;
+    gpu.flush();
+    const job = gpu.storageFrom(words, 'tiles.detailJob');
+    const summary = gpu.storageFrom(new Uint32Array([0x7f7fffff, 0, 0, 0]), 'tiles.detailSummary');
+    const groups: [number] = [Math.ceil(CUT_VERTICES / WORKGROUP_SIZE)];
+    gpu.dispatch(
+      this.main,
+      [
+        { buffer: this.samples.buffer, size: this.samples.capacity * SAMPLE_TILE_BYTES },
+        this.pages.buffer,
+        job,
+        this.tables,
+        this.zoneCells,
+        this.perm,
+        out,
+        summary,
+      ],
+      groups,
+    );
+    gpu.dispatch(this.edge, [this.samples.buffer, job, out], groups);
+    gpu.flush();
+    job.destroy();
+    return gpu.read(summary, 16).then((raw) => {
+      summary.destroy();
+      const fl = new Float32Array(raw);
+      return { minHeight: fl[0]!, maxHeight: fl[1]!, forestMax: fl[2]! };
+    });
+  }
+
+  dispose(): void {
+    for (const b of [this.tables, this.zoneCells, this.perm]) b.destroy();
+  }
+}

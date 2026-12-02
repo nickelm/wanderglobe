@@ -120,17 +120,15 @@ export function seamTable(): number[] {
 const SEAM = seamTable();
 
 /**
- * The unit direction of face point (gx, gy) of n per face edge, computed on the lowest-numbered
- * face the point lies on when it is on a face's edge (as `CUT_CANON_WGSL` picks it), so the two
- * faces of a seam get the same float64 vector for a point they share.
+ * Face point (gx, gy) of n per face edge on the lowest-numbered face it lies on when it is on a
+ * face's edge, as `CUT_CANON_WGSL` picks it: [face, x, y].
  */
-export function seamDirection(
+export function canonicalPoint(
   face: number,
   gx: number,
   gy: number,
   n: number,
-  out = new Vec3d(),
-): Vec3d {
+): [number, number, number] {
   let f = face;
   let x = gx;
   let y = gy;
@@ -145,6 +143,22 @@ export function seamDirection(
       y = ov! * n + sv! * t;
     }
   }
+  return [f, x, y];
+}
+
+/**
+ * The unit direction of face point (gx, gy) of n per face edge, computed on the lowest-numbered
+ * face the point lies on when it is on a face's edge (as `CUT_CANON_WGSL` picks it), so the two
+ * faces of a seam get the same float64 vector for a point they share.
+ */
+export function seamDirection(
+  face: number,
+  gx: number,
+  gy: number,
+  n: number,
+  out = new Vec3d(),
+): Vec3d {
+  const [f, x, y] = canonicalPoint(face, gx, gy, n);
   return cubeFaceUvToDirection(f as CubeFace, x / n, y / n, out);
 }
 
@@ -229,3 +243,70 @@ export function cutLocal(
   }
   return out;
 }
+
+// WGSL of the shared grid's geometry, for its vertex shader (terrainInputs.ts) and the kernels
+// that evaluate the surface at its vertices (detailKernel.ts).
+const f = (x: number) => (Number.isInteger(x) ? `${x}.0` : String(x));
+const v3 = (c: { x: number; y: number; z: number }) => `vec3f(${f(c.x)}, ${f(c.y)}, ${f(c.z)})`;
+const faceArrays = () => `
+  var N = array<vec3f, 6>(${CUBE_FACES.map((c) => v3(c.normal)).join(', ')});
+  var U = array<vec3f, 6>(${CUBE_FACES.map((c) => v3(c.uAxis)).join(', ')});
+  var V = array<vec3f, 6>(${CUBE_FACES.map((c) => v3(c.vAxis)).join(', ')});`;
+
+const seam = seamTable();
+const seamRows = Array.from({ length: 24 }, (_, k) => seam.slice(k * 6, k * 6 + 6));
+
+/** A face point on an edge, on the lowest-numbered face it lies on (cutGrid.ts, `seamTable`). */
+export const CUT_CANON_WGSL = `
+fn cutCanon(face: i32, gx: i32, gy: i32, n: i32) -> vec3i {
+  var seam = array<vec4i, 24>(${seamRows.map((r) => `vec4i(${r[0]}, ${r[1]}, ${r[2]}, ${r[3]})`).join(', ')});
+  var seamV = array<i32, 24>(${seamRows.map((r) => r[4]).join(', ')});
+  var best = vec3i(face, gx, gy);
+  for (var e = 0; e < 4; e++) {
+    let on = (e == 0 && gy == 0) || (e == 1 && gy == n) || (e == 2 && gx == 0) || (e == 3 && gx == n);
+    if (!on) { continue; }
+    let t = select(gy, gx, e < 2);
+    let s = seam[face * 4 + e];
+    if (s.x < best.x) {
+      best = vec3i(s.x, s.y * n + s.z * t, s.w * n + seamV[face * 4 + e] * t);
+    }
+  }
+  return best;
+}`;
+
+/** The unit direction of face point (gx, gy) of n per edge, exactly ±1 on an edge (tileSampleDir). */
+export const CUT_DIR_WGSL = `
+fn cutDir(face: i32, gx: i32, gy: i32, n: i32) -> vec3f {
+  ${faceArrays()}
+  let su = f32(2 * gx - n) / f32(n);
+  let sv = f32(2 * gy - n) / f32(n);
+  let wu = sign(su) * select(tan(0.78539816339744830962 * abs(su)), 1.0, abs(su) == 1.0);
+  let wv = sign(sv) * select(tan(0.78539816339744830962 * abs(sv)), 1.0, abs(sv) == 1.0);
+  return normalize(N[face] + wu * U[face] + wv * V[face]);
+}`;
+
+/** R · (dir − dir(anchor)) on a face, precise near the anchor (cutGrid.ts, `cutLocal`). */
+export const cutLocalWgsl = (radius: number) => `
+fn cutLocal(face: i32, gx: i32, gy: i32, n: i32, a: vec2f) -> vec3f {
+  ${faceArrays()}
+  let q = 0.78539816339744830962;
+  let u = f32(gx) / f32(n);
+  let v = f32(gy) / f32(n);
+  let au = q * (2.0 * u - 1.0);
+  let av = q * (2.0 * v - 1.0);
+  let aua = q * (2.0 * a.x - 1.0);
+  let ava = q * (2.0 * a.y - 1.0);
+  let tu = tan(au);
+  let tv = tan(av);
+  let tua = tan(aua);
+  let tva = tan(ava);
+  let dtu = sin(2.0 * q * (u - a.x)) / (cos(au) * cos(aua));
+  let dtv = sin(2.0 * q * (v - a.y)) / (cos(av) * cos(ava));
+  let len = sqrt(1.0 + tu * tu + tv * tv);
+  let lena = sqrt(1.0 + tua * tua + tva * tva);
+  let d2 = dtu * (tu + tua) + dtv * (tv + tva);
+  let dInv = -d2 / ((len + lena) * len * lena);
+  let dF = dtu * U[face] + dtv * V[face];
+  let fa = N[face] + tua * U[face] + tva * V[face];
+  return ${f(radius)} * (dF / len + fa * dInv);
+}`;

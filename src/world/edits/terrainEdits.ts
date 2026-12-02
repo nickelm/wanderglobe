@@ -50,6 +50,18 @@ import type { PadEdit, PreparedPad } from './pad';
 /** A height function restricted to one tile's edits: (direction, unedited height) → height. */
 export type EditFn = (dir: Readonly<Vec3d>, h: number) => number;
 
+/**
+ * The edits that reach one tile as lists (`TerrainEdits.tileLists`): what `forTile` applies,
+ * for the GPU twin (gpuEdits.ts).
+ */
+export interface TileEditLists {
+  pads: readonly PreparedPad[];
+  /** Corridor segments by corridor, sorted by corridor; ids index `corridorTable`. */
+  groups: readonly { priority: number; ids: readonly number[] }[];
+  /** Protected channel segments; ids index `channelSegments`. */
+  channels: readonly number[];
+}
+
 /** Corridor segments are listed per tile of this level by their endpoints. */
 export const CORRIDOR_INDEX_LEVEL = 5;
 /**
@@ -176,19 +188,43 @@ export class TerrainEdits {
    * when none does, so unedited tiles pay nothing.
    */
   forTile(t: TileKey): EditFn | null {
+    const pads = this.padsForTile(t);
+    const corridors = this.corridorsForTile(t);
+    if (pads.length === 0 && corridors.groups.length === 0) return null;
+    const channels = this.channelLister(t);
+    return (dir, h) => (h <= 0 ? h : this.applyTo(pads, corridors, channels, dir, h));
+  }
+
+  /** What `forTile(t)` applies, as lists (null where it is null), for the GPU twin. */
+  tileLists(t: TileKey): TileEditLists | null {
+    const pads = this.padsForTile(t);
+    const corridors = this.corridorsForTile(t);
+    if (pads.length === 0 && corridors.groups.length === 0) return null;
+    return { pads, groups: corridors.groups, channels: this.channelLister(t)() };
+  }
+
+  /** The corridors' segment table (CORRIDOR_SEGMENT_FIELDS per segment, split as applied). */
+  get corridorTable(): Float64Array {
+    return this.seg;
+  }
+
+  /** The protected channels' segments, or null where nothing is protected. */
+  get channelSegments(): ChannelSource['segments'] | null {
+    return this.channels?.segments ?? null;
+  }
+
+  /** The pads whose reach meets tile `t`'s cap, in order. */
+  private padsForTile(t: TileKey): PreparedPad[] {
+    if (this.prepared.length === 0) return [];
     const n = 1 << t.level;
     const c = cubeFaceUvToDirection(t.face, (t.x + 0.5) / n, (t.y + 0.5) / n);
     const corner = cubeFaceUvToDirection(t.face, t.x / n, t.y / n);
     // Half-diagonal of the tile as an angle, with slack for the face warp.
     const half = 1.2 * Math.acos(Math.min(1, c.dot(corner)));
-    const pads = this.prepared.filter((p) => {
+    return this.prepared.filter((p) => {
       const dot = p.cx * c.x + p.cy * c.y + p.cz * c.z;
       return Math.acos(Math.min(1, dot)) <= half + p.reach;
     });
-    const corridors = this.corridorsForTile(t);
-    if (pads.length === 0 && corridors.groups.length === 0) return null;
-    const channels = this.channelLister(t);
-    return (dir, h) => (h <= 0 ? h : this.applyTo(pads, corridors, channels, dir, h));
   }
 
   private applyTo(

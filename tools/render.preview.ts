@@ -71,6 +71,8 @@
  *          (PORTAL=n or a list, default 0; even n a tunnel's entry, odd its exit; PORTAL_TIME
  *          local hours, 14), with ALIGNMENTS=path; files render-<seed>-portal<n>.png,
  *        PAGES=0 builds every terrain mesh on the CPU from read-back tiles (WP-2.12c),
+ *        DETAIL=0 builds the levels below the finest bake and the tiles with edits on the CPU
+ *          instead of the GPU detail kernel (WP-2.14b),
  *        CDLOD=0 draws a mesh per tile, with skirts, instead of the CDLOD cut's shared grid
  *          (WP-2.13c), NODE_ERROR=k sets the share of a tile's error from its data the
  *          selection counts (WP-2.13a, D-144; 0 turns it off),
@@ -1256,6 +1258,8 @@ it('renders preview views', async () => {
   scene.terrain.usePages = process.env.PAGES !== '0';
   // CDLOD=0: a mesh per tile, with skirts, as before WP-2.13c.
   scene.terrain.useCut = process.env.CDLOD !== '0';
+  // DETAIL=0: the finest levels and the tiles with edits built on the CPU, as before WP-2.14b.
+  scene.terrain.useDetailKernel = process.env.DETAIL !== '0';
   // NODE_ERROR=k: the share of a node's error from its data the selection counts (D-144).
   if (process.env.NODE_ERROR) scene.terrain.lod.dataErrorScale = Number(process.env.NODE_ERROR);
   scene.terrain.budgetMiB = 600; // the app's default (GUI → Tile memory)

@@ -10,12 +10,8 @@ import type { TileKey } from '../../src/core/tiles';
 import { WORKGROUP_SIZE } from '../../src/world/gpu/gpuContext';
 import { morphSources, vertexMorph } from '../../src/render/common/terrain/lodCut';
 import type { CutLeaf } from '../../src/render/common/terrain/lodCut';
-import { CUT_EDGE, CUT_VERTICES } from '../../src/render/common/terrain/cutGrid';
-import {
-  CUT_CANON_WGSL,
-  CUT_MORPH_WGSL,
-  CUT_SOURCES_WGSL,
-} from '../../src/render/world/terrain/terrainInputs';
+import { CUT_CANON_WGSL, CUT_EDGE, CUT_VERTICES } from '../../src/render/common/terrain/cutGrid';
+import { CUT_MORPH_WGSL, CUT_SOURCES_WGSL } from '../../src/render/world/terrain/terrainInputs';
 import { testGpu } from './device';
 
 const gpu = await testGpu();

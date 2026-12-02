@@ -46,6 +46,52 @@ export const MESH_DATA_BYTES = TILE_VERTEX_COUNT * VERTEX_FLOATS * 4;
 const f = (x: number) => (Number.isInteger(x) ? `${x}.0` : String(x));
 const v3 = (c: readonly number[]) => `vec3f(${f(c[0]!)}, ${f(c[1]!)}, ${f(c[2]!)})`;
 
+/**
+ * WGSL of the open ground's colors (`colorFor` in tileMesh.ts): `seabed(h)`, the HSV round trip
+ * the zones' palette shift takes, and `toLinear`. Shared with the detail kernel.
+ */
+export const colorWgsl = (reliefScale: number) => /* wgsl */ `
+// Seabed albedo (sRGB): sand in the shallows, darker silt in deep water (seabedColor).
+fn seabed(h: f32) -> vec3f {
+  let d = max(0.0, -h);
+  let k = min(1.0, max(0.0, (d - 8.0) / 52.0));
+  let reference = d + (d / ${f(reliefScale)} - d) * k * k * (3.0 - 2.0 * k);
+  let t = min(1.0, reference / 200.0);
+  return vec3f(0.66 - 0.3 * t, 0.6 - 0.28 * t, 0.46 - 0.2 * t);
+}
+
+fn rgbToHsv(c: vec3f) -> vec3f {
+  let mx = max(c.x, max(c.y, c.z));
+  let mn = min(c.x, min(c.y, c.z));
+  let d = mx - mn;
+  var h = 0.0;
+  if (d > 1e-9) {
+    if (mx == c.x) { h = ((c.y - c.z) / d) % 6.0; }
+    else if (mx == c.y) { h = (c.z - c.x) / d + 2.0; }
+    else { h = (c.x - c.y) / d + 4.0; }
+    h *= 60.0;
+    if (h < 0.0) { h += 360.0; }
+  }
+  return vec3f(h, select(0.0, d / mx, mx > 0.0), mx);
+}
+fn hsvToRgb(h: f32, s: f32, v: f32) -> vec3f {
+  let c = v * s;
+  let x = c * (1.0 - abs(((h / 60.0) % 2.0) - 1.0));
+  let m = v - c;
+  let k = i32(floor(h / 60.0)) % 6;
+  var rgb = vec3f(c, 0.0, x);
+  if (k == 0) { rgb = vec3f(c, x, 0.0); }
+  else if (k == 1) { rgb = vec3f(x, c, 0.0); }
+  else if (k == 2) { rgb = vec3f(0.0, c, x); }
+  else if (k == 3) { rgb = vec3f(0.0, x, c); }
+  else if (k == 4) { rgb = vec3f(x, 0.0, c); }
+  return rgb + vec3f(m);
+}
+fn toLinear(c: vec3f) -> vec3f {
+  return select(pow((c + 0.055) / 1.055, vec3f(2.4)), c / 12.92, c <= vec3f(0.04045));
+}
+`;
+
 function kernelWgsl(
   radius: number,
   reliefScale: number,
@@ -103,42 +149,7 @@ fn parentShown(i: i32, j: i32) -> f32 {
   return shown(entry(job.parentPage, qi + i / 2, qj + j / 2));
 }
 
-// Seabed albedo (sRGB): sand in the shallows, darker silt in deep water (seabedColor).
-fn seabed(h: f32) -> vec3f {
-  let d = max(0.0, -h);
-  let k = min(1.0, max(0.0, (d - 8.0) / 52.0));
-  let reference = d + (d / RELIEF - d) * k * k * (3.0 - 2.0 * k);
-  let t = min(1.0, reference / 200.0);
-  return vec3f(0.66 - 0.3 * t, 0.6 - 0.28 * t, 0.46 - 0.2 * t);
-}
-
-fn rgbToHsv(c: vec3f) -> vec3f {
-  let mx = max(c.x, max(c.y, c.z));
-  let mn = min(c.x, min(c.y, c.z));
-  let d = mx - mn;
-  var h = 0.0;
-  if (d > 1e-9) {
-    if (mx == c.x) { h = ((c.y - c.z) / d) % 6.0; }
-    else if (mx == c.y) { h = (c.z - c.x) / d + 2.0; }
-    else { h = (c.x - c.y) / d + 4.0; }
-    h *= 60.0;
-    if (h < 0.0) { h += 360.0; }
-  }
-  return vec3f(h, select(0.0, d / mx, mx > 0.0), mx);
-}
-fn hsvToRgb(h: f32, s: f32, v: f32) -> vec3f {
-  let c = v * s;
-  let x = c * (1.0 - abs(((h / 60.0) % 2.0) - 1.0));
-  let m = v - c;
-  let k = i32(floor(h / 60.0)) % 6;
-  var rgb = vec3f(c, 0.0, x);
-  if (k == 0) { rgb = vec3f(c, x, 0.0); }
-  else if (k == 1) { rgb = vec3f(x, c, 0.0); }
-  else if (k == 2) { rgb = vec3f(0.0, c, x); }
-  else if (k == 3) { rgb = vec3f(0.0, x, c); }
-  else if (k == 4) { rgb = vec3f(x, 0.0, c); }
-  return rgb + vec3f(m);
-}
+${colorWgsl(reliefScale)}
 // The global cell of vertex (vi, vj) from its integer face coordinates (zoneCellOfSample, D-132):
 // the cell at or above a cell's edge, exactly as the CPU takes it. Face samples per edge times
 // cells per edge stays under 2^32 (TILE_TEXELS · 2^MAX_TILE_LEVEL · ZONE_N, checked on the CPU).
@@ -168,9 +179,6 @@ fn zoneShift(rgb: vec3f, vi: i32, vj: i32) -> vec3f {
     min(1.0, hsv.y * (1.0 + w * (r.y - 1.0))),
     min(1.0, hsv.z * (1.0 + w * (r.z - 1.0))),
   );
-}
-fn toLinear(c: vec3f) -> vec3f {
-  return select(pow((c + 0.055) / 1.055, vec3f(2.4)), c / 12.92, c <= vec3f(0.04045));
 }
 
 @compute @workgroup_size(${WORKGROUP_SIZE})

@@ -20,7 +20,8 @@
  * range brings the shell's fade band into view for the coplanarity check), OFF (layers switched
  * off, e.g. cover,trees: BENCH_LAYERS in src/app/bench/benchStats.ts), TRY (trials switched
  * on, e.g. prepass or micro: BENCH_TRIALS there), CDLOD (0: a mesh per tile, with skirts, as
- * before WP-2.13c), NODE_ERROR (the share of a node's error from its data the selection counts,
+ * before WP-2.13c), DETAIL (0: the finest levels and the tiles with edits built on the CPU, as
+ * before WP-2.14b), NODE_ERROR (the share of a node's error from its data the selection counts,
  * D-144), MICRO (the micro-facets' strength, 0 by
  * default; TRY=micro is 1), GROUND (0: no ground metrics), GROUND_EVERY (the flat pane on
  * every n-th frame, 10).

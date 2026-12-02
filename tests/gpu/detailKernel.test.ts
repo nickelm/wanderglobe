@@ -1,0 +1,403 @@
+/**
+ * The GPU detail kernel against its CPU twin (WP-2.14b, D-079): the slots it writes for tiles
+ * below the finest bake and for tiles with edits hold, at every vertex, the heights
+ * `buildTileMesh` computes in float64 within a centimeter, and the rest of the slot within
+ * float32 rounding; vertices two tiles share (same level, a coarser neighbor's surface, a face
+ * seam) come out the same to the bit.
+ */
+import { describe, expect, it } from 'vitest';
+import { cubeFaceUvToDirection, directionToCubeFace } from '../../src/core/coords';
+import type { CubeFace, CubeFaceUv } from '../../src/core/coords';
+import { Noise3 } from '../../src/core/noise';
+import { rng } from '../../src/core/rng';
+import {
+  childTiles,
+  MAX_TILE_LEVEL,
+  neighborTile,
+  parentTile,
+  tileForDirection,
+  tileKeyString,
+  TILE_BORDER,
+  TILE_STRIDE,
+  TILE_TEXELS,
+} from '../../src/core/tiles';
+import type { TileKey } from '../../src/core/tiles';
+import { Vec3d } from '../../src/core/vec3d';
+import {
+  buildTileMesh,
+  dataTileFor,
+  renderDetailOctaves,
+} from '../../src/render/common/terrain/tileMesh';
+import type { MeshOptions } from '../../src/render/common/terrain/tileMesh';
+import { canopyLanes, TileDetailKernel } from '../../src/render/common/terrain/detailKernel';
+import {
+  CUT_EDGE,
+  CUT_VERTEX_FLOATS,
+  CUT_VERTICES,
+  packCutVertices,
+  SLOT_BYTES,
+} from '../../src/render/common/terrain/cutGrid';
+import { makeZoneShift } from '../../src/render/common/zoneLook';
+import { TILE_SEGMENTS } from '../../src/render/common/terrain/quadtree';
+import { finishWorld } from '../../src/world/finishWorld';
+import { buildGlobalWorld } from '../../src/world/globalPipeline';
+import { TileSynthesizer } from '../../src/world/gpu/tileSynth';
+import type { TileData } from '../../src/world/gpu/tileSynth';
+import { TilePagePool, TileSamplePool } from '../../src/world/gpu/tilePages';
+import { offsetPoint, TerrainEdits } from '../../src/world/edits';
+import type { ChannelSource } from '../../src/world/edits';
+import { DEFAULT_PLANET_PARAMS } from '../../src/world/params';
+import { generateWorld } from '../../src/world/pipeline';
+import { RIVER_SEGMENT_FIELDS, RiverIndex } from '../../src/world/riverIndex';
+import { testGpu } from './device';
+
+const gpu = await testGpu();
+
+/** The bound on every height the kernel writes against the CPU twin (D-079). */
+const BOUND = 0.01;
+
+describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
+  const params = { ...DEFAULT_PLANET_PARAMS, erosionStrength: 0.3 };
+  const R = params.radius;
+  const world = generateWorld(params, { resolution: 64 });
+  const g = gpu
+    ? await buildGlobalWorld(gpu, params, world, {
+        n: 256,
+        finish: async (input) => finishWorld(input),
+      })
+    : null;
+  const index = g
+    ? new RiverIndex(g.finish.rivers, {
+        height: g.height,
+        radius: R,
+        lakeDepth: g.finish.drainage.lakeDepth,
+      })
+    : null;
+  const synth = g
+    ? new TileSynthesizer(g.grid, {
+        seed: params.seed,
+        reliefScale: params.reliefScale,
+        radius: R,
+        biome: g.finish.biome,
+        lakeDepth: g.finish.drainage.lakeDepth,
+        height: g.height,
+        forest: g.finish.forest,
+        treeline: g.finish.treeline,
+        lithology: g.finish.lithology,
+        basinCell: g.finish.drainage.basinCell,
+        basinLevel: g.finish.drainage.basinLevel,
+        index: index!,
+      })
+    : null;
+  const pages = g ? new TilePagePool(g.grid.gpu, 8, R) : null;
+  const samples = g ? new TileSamplePool(g.grid.gpu, 8) : null;
+  const detail = new Noise3(rng(params.seed, 'render-detail'));
+  const zoneShift = g ? makeZoneShift(g.finish.zones!, g.n) : null;
+
+  /** The highest dry global cell (a mountain), as a direction. */
+  function peak(): Vec3d {
+    const n = g!.n;
+    let best = 0;
+    for (let c = 0; c < g!.height.length; c++)
+      if (g!.height[c]! > g!.height[best]! && g!.finish.drainage.lakeDepth[c]! <= 0) best = c;
+    return cellDir(best, n);
+  }
+  function cellDir(c: number, n: number): Vec3d {
+    return cubeFaceUvToDirection(
+      Math.floor(c / (n * n)) as CubeFace,
+      ((c % n) + 0.5) / n,
+      ((Math.floor(c / n) % n) + 0.5) / n,
+    );
+  }
+  /** The highest dry cell on a face's u = 0 edge: land on a seam. */
+  function seamLand(): Vec3d {
+    const n = g!.n;
+    let best = -1;
+    for (let c = 0; c < g!.height.length; c++) {
+      if (c % n !== 0) continue;
+      if (best < 0 || g!.height[c]! > g!.height[best]!) best = c;
+    }
+    const d = cellDir(best, n);
+    const uv: CubeFaceUv = { face: 0, u: 0, v: 0 };
+    directionToCubeFace(d, uv);
+    // Exactly on the edge.
+    return cubeFaceUvToDirection(uv.face, 0, uv.v);
+  }
+
+  /** Synthesizes `keys` into the sample pool (entries 0, 1, …) and reads them back. */
+  async function load(keys: readonly TileKey[]): Promise<TileData[]> {
+    const out = await synth!.synthesize(
+      keys.map((key, i) => ({ key, page: null, cpu: true, samples: i })),
+      pages,
+      samples,
+    );
+    return out.map((r) => r.data!);
+  }
+
+  /** The unedited data height at a direction from a data tile (bilinear), for laying out edits. */
+  function dataHeight(data: TileData, d: Readonly<Vec3d>): number {
+    const uv: CubeFaceUv = { face: 0, u: 0, v: 0 };
+    directionToCubeFace(d, uv);
+    const k = data.key;
+    const size = 1 << k.level;
+    const fx = (uv.u * size - k.x) * TILE_TEXELS;
+    const fy = (uv.v * size - k.y) * TILE_TEXELS;
+    const x0 = Math.floor(fx);
+    const y0 = Math.floor(fy);
+    const at = (x: number, y: number) =>
+      data.height[(y + TILE_BORDER) * TILE_STRIDE + x + TILE_BORDER]!;
+    const tx = fx - x0;
+    const ty = fy - y0;
+    return (
+      (at(x0, y0) * (1 - tx) + at(x0 + 1, y0) * tx) * (1 - ty) +
+      (at(x0, y0 + 1) * (1 - tx) + at(x0 + 1, y0 + 1) * tx) * ty
+    );
+  }
+
+  /** Edits round `center`: two corridors (a cutting and a fill), a pad and a protected channel. */
+  function editsAround(data: TileData, center: Vec3d): TerrainEdits {
+    const line = (heading: number, len: number, dz0: number, dz1: number) => {
+      const a = offsetPoint(center, heading, -len / 2, 0, R);
+      const b = offsetPoint(center, heading, len / 2, 0, R);
+      return {
+        points: Float64Array.from([a.x, a.y, a.z, b.x, b.y, b.z]),
+        elevation: Float64Array.from([dataHeight(data, a) + dz0, dataHeight(data, b) + dz1]),
+      };
+    };
+    const cut = line(0.3, 1400, -9, -4);
+    const fill = line(1.9, 1200, 6, 3);
+    const pad = offsetPoint(center, 1.0, 120, -80, R);
+    // A channel across the fill, with a water surface, so the hold acts where the fill raises.
+    const ca = offsetPoint(center, 0.2, -300, 0, R);
+    const cb = offsetPoint(center, 0.2, 300, 0, R);
+    const seg = new Float64Array(RIVER_SEGMENT_FIELDS);
+    seg.set([ca.x, ca.y, ca.z, cb.x, cb.y, cb.z, 12, 18, 100, 99, 100, 99]);
+    const channels: ChannelSource = {
+      segments: { count: 1, data: seg, fields: RIVER_SEGMENT_FIELDS },
+      forTile: () => [0],
+    };
+    return new TerrainEdits({
+      radius: R,
+      corridors: [
+        { ...cut, halfWidth: 4, fillRun: 1.5, cutRun: 1, reach: 40, fade: 10, priority: 1 },
+        { ...fill, halfWidth: 3, fillRun: 1.5, cutRun: 1, reach: 35, fade: 10, priority: 2 },
+      ],
+      pads: [
+        {
+          center: pad,
+          heading: 0.4,
+          along0: -30,
+          along1: 30,
+          across0: -15,
+          across1: 20,
+          elevation: dataHeight(data, pad) - 2,
+          margin: 15,
+        },
+      ],
+      channels,
+    });
+  }
+
+  /** A road-like clearing for the canopy's lanes: within 12 m of a line through `center`. */
+  function clearing(center: Vec3d) {
+    const a = offsetPoint(center, 2.4, -2000, 0, R);
+    const b = offsetPoint(center, 2.4, 2000, 0, R);
+    const ab = b.clone().sub(a);
+    return (d: Readonly<Vec3d>, extra: number) => {
+      const t = Math.min(1, Math.max(0, d.clone().sub(a).dot(ab) / ab.dot(ab)));
+      const p = a.clone().addScaled(ab, t);
+      return p.distanceTo(d) * R < 12 + extra;
+    };
+  }
+
+  /** The kernel's slot for `t` and the CPU's, with its mesh. */
+  async function both(
+    t: TileKey,
+    data: TileData,
+    dataSlot: number,
+    parent: { data: TileData; page: number } | null,
+    edits: TerrainEdits | null,
+    clear: ((d: Readonly<Vec3d>, extra: number) => boolean) | null,
+  ) {
+    const opts: MeshOptions = {
+      radius: R,
+      reliefScale: params.reliefScale,
+      mode: 'biome',
+      detail,
+      lakeShore: true,
+      edits,
+      zoneShift,
+      canopyClear: clear,
+    };
+    const m = buildTileMesh(t, { data, parentData: parent?.data ?? null }, opts);
+    const cpu = packCutVertices(m);
+    const kernel = new TileDetailKernel(g!.grid.gpu, samples!, pages!, {
+      radius: R,
+      reliefScale: params.reliefScale,
+      detail,
+      zones: zoneShift!.table,
+      edits,
+      octaves: (level) => renderDetailOctaves(level, R).length,
+    });
+    const out = g!.grid.gpu.storage(SLOT_BYTES, 'test.slot');
+    const lanes = canopyLanes(t, R, clear);
+    const summary = await kernel.build(
+      t,
+      { dataKey: data.key, dataSlot, parentPage: parent?.page ?? null },
+      out,
+      0,
+      lanes,
+    );
+    const slot = new Float32Array(await g!.grid.gpu.read(out));
+    out.destroy();
+    kernel.dispose();
+    return { m, cpu, slot, summary };
+  }
+
+  /** Compares a slot with the CPU's at every vertex; returns the largest height difference. */
+  function compare(t: TileKey, cpu: Float32Array, slot: Float32Array): number {
+    let worst = 0;
+    for (let v = 0; v < CUT_VERTICES; v++) {
+      const where = `${tileKeyString(t)} vertex ${v}`;
+      const o = v * CUT_VERTEX_FLOATS;
+      for (const c of [0, 1, 5, 6]) {
+        const d = Math.abs(slot[o + c]! - cpu[o + c]!);
+        worst = Math.max(worst, d);
+        expect(d, `${where} height ${c}`).toBeLessThan(BOUND);
+      }
+      // The forest, its edge and the landform masks: float32 rounding, but where a vertex
+      // lies within a centimeter of a margin's edge.
+      for (const c of [3, 4, 13, 14, 15])
+        expect(Math.abs(slot[o + c]! - cpu[o + c]!), `${where} ${c}`).toBeLessThan(2e-3);
+      for (const c of [10, 11, 12])
+        expect(Math.abs(slot[o + c]! - cpu[o + c]!), `${where} color`).toBeLessThan(2e-3);
+      const sn = Math.hypot(cpu[o + 7]!, cpu[o + 8]!, cpu[o + 9]!);
+      for (const c of [7, 8, 9])
+        expect(Math.abs(slot[o + c]! - cpu[o + c]!), `${where} slope`).toBeLessThan(
+          2e-3 * sn + 2e-4,
+        );
+      const s = cpu[o + 2]!;
+      expect(Math.abs(slot[o + 2]! - s), `${where} shore`).toBeLessThan(2e-3 * Math.abs(s) + 0.1);
+    }
+    return worst;
+  }
+
+  it('writes the CPU mesh of levels below the bake, with their render detail', async () => {
+    const top = peak();
+    const d6 = tileForDirection(top, 6);
+    const [data] = await load([d6]);
+    let worst = 0;
+    let detailed = 0;
+    for (let level = 7; level <= MAX_TILE_LEVEL; level++) {
+      const t = tileForDirection(top, level);
+      expect(dataTileFor(t)).toEqual(d6);
+      const { cpu, slot, summary, m } = await both(t, data!, 0, null, null, null);
+      worst = Math.max(worst, compare(t, cpu, slot));
+      if (renderDetailOctaves(level, R).length > 0) detailed++;
+      expect(Math.abs(summary.minHeight - m.minHeight)).toBeLessThan(BOUND);
+      expect(Math.abs(summary.maxHeight - m.maxHeight)).toBeLessThan(BOUND);
+    }
+    expect(detailed).toBeGreaterThan(0);
+    console.log(`render detail: the largest height difference ${(worst * 1000).toFixed(2)} mm`);
+  });
+
+  it('writes the edits of the CPU twin: corridors, a protected channel, a pad', async () => {
+    const top = peak();
+    const d6 = tileForDirection(top, 6);
+    const p5 = parentTile(d6)!;
+    const [data, parentData] = await load([d6, p5]);
+    // The parent's page, for the level-6 tile's morph target.
+    await synth!.synthesize([{ key: p5, page: 0, cpu: false }], pages);
+    const edits = editsAround(data!, top);
+    let worst = 0;
+    let edited = 0;
+    for (const t of [d6, ...[7, 8, 9].map((l) => tileForDirection(top, l))]) {
+      const parent = t.level === 6 ? { data: parentData!, page: 0 } : null;
+      const { cpu, slot, m } = await both(t, data!, 0, parent, edits, clearing(top));
+      worst = Math.max(worst, compare(t, cpu, slot));
+      // The edits moved the ground.
+      const plain = buildTileMesh(
+        t,
+        { data: data!, parentData: parent?.data ?? null },
+        {
+          radius: R,
+          reliefScale: params.reliefScale,
+          mode: 'biome',
+          detail,
+          lakeShore: true,
+        },
+      );
+      for (let v = 0; v < CUT_VERTICES; v++)
+        if (Math.abs(m.height[v]! - plain.height[v]!) > 0.5) edited++;
+    }
+    expect(edited).toBeGreaterThan(100);
+    console.log(`edits: the largest height difference ${(worst * 1000).toFixed(2)} mm`);
+  });
+
+  it('gives vertices two tiles share the same bits', async () => {
+    const top = peak();
+    const d6 = tileForDirection(top, 6);
+    const [data] = await load([d6]);
+    const edits = editsAround(data!, top);
+    const slotOf = async (t: TileKey) => (await both(t, data!, 0, null, edits, null)).slot;
+    const shown = (s: Float32Array, i: number, j: number, k = 5) =>
+      s[(j * CUT_EDGE + i) * CUT_VERTEX_FLOATS + k]!;
+    // Two level-9 neighbors in the same level-6 tile, side by side.
+    const a = tileForDirection(top, 9);
+    const b = neighborTile(a, a.x % 2 === 0 ? 1 : -1, 0);
+    expect(dataTileFor(b)).toEqual(d6);
+    const [sa, sb] = [await slotOf(a), await slotOf(b)];
+    const ia = b.x > a.x ? TILE_SEGMENTS : 0;
+    for (let j = 0; j <= TILE_SEGMENTS; j++)
+      expect(shown(sb, TILE_SEGMENTS - ia, j)).toBe(shown(sa, ia, j));
+    // A level-9 tile against the level-8 neighbor of its parent: the fine tile's morph target
+    // on the shared edge is the coarse tile's own surface.
+    const fine = childTiles(parentTile(a)!)[0]!;
+    const coarse = neighborTile(parentTile(fine)!, -1, 0);
+    if (dataTileFor(coarse).x === d6.x && dataTileFor(coarse).y === d6.y) {
+      const [sf, sc] = [await slotOf(fine), await slotOf(coarse)];
+      // fine's i = 0 edge, at even j, lies on coarse's i = 64 edge at j / 2 + its offset.
+      const off = (fine.y & 1) * (TILE_SEGMENTS / 2);
+      for (let j = 0; j <= TILE_SEGMENTS; j += 2)
+        expect(shown(sf, 0, j, 6)).toBe(shown(sc, TILE_SEGMENTS, off + j / 2));
+    }
+  });
+
+  it('gives a vertex on a face seam the same bits from both faces', async () => {
+    const edge = seamLand();
+    const t = tileForDirection(edge, 8);
+    expect(t.x).toBe(0);
+    const u = neighborTile(t, -1, 0);
+    expect(u.face).not.toBe(t.face);
+    const [dt, du] = await load([dataTileFor(t), dataTileFor(u)]);
+    const st = (await both(t, dt!, 0, null, null, null)).slot;
+    const su = (await both(u, du!, 1, null, null, null)).slot;
+    // Collect the seam's shown heights by direction from both tiles.
+    const n = TILE_SEGMENTS * 2 ** t.level;
+    const byPoint = (s: Float32Array, k: TileKey) => {
+      const out = new Map<string, number>();
+      const dir = new Vec3d();
+      for (let j = 0; j <= TILE_SEGMENTS; j++) {
+        for (let i = 0; i <= TILE_SEGMENTS; i++) {
+          const gx = k.x * TILE_SEGMENTS + i;
+          const gy = k.y * TILE_SEGMENTS + j;
+          if (gx !== 0 && gy !== 0 && gx !== n && gy !== n) continue;
+          cubeFaceUvToDirection(k.face, gx / n, gy / n, dir);
+          const key = [dir.x, dir.y, dir.z].map((x) => Math.round(x * 1e9)).join(',');
+          out.set(key, s[(j * CUT_EDGE + i) * CUT_VERTEX_FLOATS + 5]!);
+        }
+      }
+      return out;
+    };
+    const pt = byPoint(st, t);
+    const pu = byPoint(su, u);
+    let shared = 0;
+    for (const [k, h] of pt) {
+      const other = pu.get(k);
+      if (other === undefined) continue;
+      shared++;
+      expect(other, k).toBe(h);
+    }
+    expect(shared).toBeGreaterThan(30);
+  });
+});

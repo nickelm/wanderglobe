@@ -110,6 +110,8 @@ export async function benchScene(gpu: GpuContext, o: BenchSceneOptions): Promise
   });
   // CDLOD=0: a mesh per tile, with skirts, as before WP-2.13c.
   scene.terrain.useCut = process.env.CDLOD !== '0';
+  // DETAIL=0: the finest levels and the tiles with edits built on the CPU, as before WP-2.14b.
+  scene.terrain.useDetailKernel = process.env.DETAIL !== '0';
   scene.terrain.setWorld({
     synth,
     seed: params.seed,
