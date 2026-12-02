@@ -1,6 +1,6 @@
 # Wanderglobe Design Document
 
-Title: Wanderglobe. Status: living document, version 0.6 (2026-12-01: living adventurers, P-027, accepted and revised twice the same day; 2026-12-02: a third review, then a brainstorm on standing orders, grouping, magic, factions, borderlands and the ending, P-030 and P-031).
+Title: Wanderglobe. Status: living document, version 0.7 (2026-12-02: P-030 and P-031 accepted, D-216 to D-219 decided; 2026-12-01: living adventurers, P-027, accepted and revised twice the same day; 2026-12-02: a third review, then a brainstorm on standing orders, grouping, magic, factions, borderlands and the ending, P-030 and P-031).
 
 ## 1. Vision
 
@@ -98,7 +98,7 @@ Every character is an adventurer, the player's and the simulation's alike, with 
 
 Combat follows the tab-target, ability-bar style of World of Warcraft and Dark Age of Camelot, with stick-and-face positioning: the player selects a target, faces it and stays in range while using abilities. The game avoids Diablo-style action combat. Combat stays stylized and fantastical, with little or no gore. The game contains nothing resembling modern warfare.
 
-Adventurers of hostile factions may fight each other: rarely in faction home zones, never in the sanctuaries of the capitals, often in the borderlands, where border keeps with guards far above any adventurer's level bar the way into a faction's heartland (Section 20). A controlled adventurer who dies follows the rules of Dark Age of Camelot: they return to where they last bound, lose some experience to a grave where they fell, and win it back by praying at the grave, which removes it; that grave holds nothing else. An uncontrolled adventurer can die for good, and leaves a grave with their name, their gear and a journal that can become a quest (D-197).
+Adventurers of hostile factions may fight each other: never in a faction's heartland, the zones behind its border keeps, whose guards far above any adventurer's level bar the way (D-216, Section 20); often in the borderlands and round the shards. A controlled adventurer who dies follows the rules of Dark Age of Camelot: they return to where they last bound, lose some experience to a grave where they fell, and win it back by praying at the grave, which removes it; that grave holds nothing else. An uncontrolled adventurer can die for good, and leaves a grave with their name, their gear and a journal that can become a quest (D-197).
 
 ## 14. Technical Assumptions
 
@@ -138,14 +138,13 @@ The repository holds this design document plus four living files. A **build orde
 - [ ] Faction switching: only in a new game, or through a costly defection (P-027, D-158).
 - [ ] What "normal speed" is: one world second per real second, or a compressed day; and the length of the historian's tick over the population field (D-159).
 - [ ] Whether observer mode lets the world run, or pauses it like a closed game.
-- [ ] Rally flags: whether they can be taken down or merge, and whether flags other than the last keep a reach of their own (D-217); who carries portal reach.
+- [ ] Rally flags: whether they can be taken down or merge; who carries portal reach.
 - [ ] Whether leaving a hero offers Follow ticked, and whether followed heroes have a cap.
 - [ ] How much experience a death costs, and how much a prayer at the grave wins back.
 - [ ] Whether adventurers have children and a lineage, or kin by claim only (D-183).
 - [ ] Armies and battles, later: large field battles against tab-target combat.
 - [ ] Level bands with a start per faction, and where bands from different starts meet.
 - [ ] Knowledge after a jump: per adventurer, per faction or per player.
-- [ ] Whether enemy heroes can make rare incursions into heartland zones (D-216).
 - [ ] Multiplayer transport under static hosting.
 
 ## 18. Living Adventurers
@@ -158,11 +157,11 @@ The repository holds this design document plus four living files. A **build orde
 
 **Each adventurer** is one record, whether the player or the simulation controls it: identity, culture and faith, faction, class, level, gear, knowledge, goals, relations and seven personality traits (bold or cautious, greedy or generous, devout or skeptic, loyal or independent, wanderlust or homebody, social or solitary, honorable or ruthless) that weight every choice they make. A bold adventurer hunts above their level and crosses the sea early; a homebody returns to the village they came from. Heroes near the player become fully simulated, with a mind, a body and the full combat rules, and drop back afterward without breaking consistency.
 
-**Search and reach.** A search shows about 100 heroes of the player's faction at a time, within about 100 km of the last hero the player controlled, and only heroes at or below the highest level the player has reached with any hero; higher heroes still live in the world, and the player meets them there (D-194, D-195). Those the player does not follow return to the field when the player moves on, and refining the search samples new ones within the field's limits. Leaving a hero plants a rally flag; the flags stand on the globe as 3D pins, showing where the player is and how far they have come. Followed heroes can be taken over anywhere, so reach grows as heroes travel, and high-level heroes with portal magic extend it to distant places. Each adventurer has a chronicle and a timeline of their life; the player follows heroes, subscribes to event types (in danger, leveled up, entered a delve, found a shard, died) and jumps in with one click from any notification.
+**Search and reach.** A search shows about 100 heroes of the player's faction at a time, within about 100 km of any rally flag the player has planted, and only heroes at or below the highest level the player has reached with any hero; higher heroes still live in the world, and the player meets them there (D-194, D-195, D-217). The level gate also limits which heroes the player can take over. Those the player does not follow return to the field when the player moves on, and refining the search samples new ones within the field's limits. Leaving a hero plants a rally flag, and every flag keeps its reach, so the player's progress across the world is kept; the flags stand on the globe as 3D pins, showing where the player is and how far they have come. Followed heroes can be taken over anywhere, so reach grows as heroes travel, and high-level heroes with portal magic extend it to distant places. Each adventurer has a chronicle and a timeline of their life; the player follows heroes, subscribes to event types (in danger, leveled up, entered a delve, found a shard, died) and jumps in with one click from any notification.
 
 **Factions.** Three to five factions form round the shards in the history simulation, from the cultures and religions that gathered there (Sections 5 and 20). Each has a capital with a sanctuary, home zones and a start; borderlands lie at every faction border, and contested zones round shards and world-event sites. Adventurers of hostile factions may fight. The player chooses one faction per game and can create or control only adventurers of that faction.
 
-**Standing orders and retirement.** When the player leaves a hero, they choose what the hero does: keep adventuring, which brings progress and risk under the uncontrolled rules, permadeath included; rest in town, which is safe; settle down at a trade or a farm in the nearest settlement, from which the player can call them back; or retire for good (D-192). A hero retired for good becomes one of the settlement's people, an innkeeper or a trainer, and may give quests to the player's other heroes (D-193).
+**Standing orders and retirement.** When the player leaves a hero, they choose what the hero does: keep adventuring, which brings progress and risk under the uncontrolled rules, permadeath included; rest in town, which is safe; settle down at a trade or a farm in the nearest settlement; or retire as one of the settlement's people, an innkeeper or a trainer, who may give quests to the player's other heroes (D-192, D-193). Any hero who settled or retired can be unretired.
 
 **A lived-in world.** Heroes near the camera go about simple routines: they idle at fountains, shop, enter and leave towns, travel the roads and fight in open dungeons, with gear that matches their level (D-196). Computer-controlled heroes compete with the player for rare monsters and their loot (D-199).
 
@@ -202,6 +201,6 @@ The design is in P-030 (`docs/proposals/magic-and-shards.md`).
 
 **Shard forts.** A shard held near a border sits in a fort that heroes defend and raid; holding it strengthens the holding faction's school of magic, and losing it weakens the school (D-215). Conflicting quests bring heroes of hostile factions into contact in the borderlands: one side is sent to light the beacon on a pass, the other to put it out.
 
-**Heartlands.** Whether enemy heroes can make rare incursions into heartland zones is open (D-216).
+**Heartlands.** Enemy heroes never enter a faction's heartland, the zones behind its border keeps (D-216). The heartland stays cozy; all fighting between factions happens in the borderlands and round the shards.
 
 The design is in P-031 (`docs/proposals/factions-and-borderlands.md`).

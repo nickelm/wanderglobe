@@ -1,7 +1,7 @@
 # P-030: Magic and the shards
 
 Status: in build order
-Date: 2026-12-02
+Date: 2026-12-02 (accepted the same day, D-219)
 Origin: Niklas, 2026-12-02, a brainstorm (`docs/design.md`, Sections 6 and 19)
 Phase: 3 (the sundering places the shards; the schools' fields; resonance in the population prototype), 5 (mana, generated spells, resonance in play), 9 (the race paced to the player, claimed shards as raids, the ending, a new age)
 
@@ -118,4 +118,4 @@ Numbered here; each takes a `WP-<phase>.<n>` id when its phase opens (D-157).
 
 ## Decision
 
-2026-12-02, Niklas, in a brainstorm: one mana bar and no corruption of characters (D-200); spell resonance from the population field within about ±30% (D-201); schools from the shards with fields that stay strong across the home continent (D-202); hybrid schools where fields overlap (D-203); spells generated from schools (D-204); the race paced to the player, with claimed shards moving to rival strongholds as endgame content (D-210); only the player's faction binds the god, and the game has an ending (D-211); a new age on the same world, or a new world (D-212). The mechanics above (the field's shape, the resonance function, the forms, the binding's conditions) are recommendations awaiting review.
+2026-12-02, Niklas, in a brainstorm: one mana bar and no corruption of characters (D-200); spell resonance from the population field within about ±30% (D-201); schools from the shards with fields that stay strong across the home continent (D-202); hybrid schools where fields overlap (D-203); spells generated from schools (D-204); the race paced to the player, with claimed shards moving to rival strongholds as endgame content (D-210); only the player's faction binds the god, and the game has an ending (D-211); a new age on the same world, or a new world (D-212). The same day Niklas accepted the proposal with its recommendations (D-219) and confirmed the shards' placement in phase 3; the open questions above stay open.

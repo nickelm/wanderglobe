@@ -1,7 +1,7 @@
 # P-031: Factions and borderlands
 
 Status: in build order
-Date: 2026-12-02
+Date: 2026-12-02 (accepted the same day, D-219)
 Origin: Niklas, 2026-12-02, a brainstorm (`docs/design.md`, Sections 5 and 20)
 Phase: 3 (factions round the shards, cultural drift, empires and technology), 4 (scarred lands as zones, borderlands, border keeps), 6 (conflicting quests), 9 (shard forts)
 
@@ -29,8 +29,8 @@ Where do a world's factions come from, how does the god's corruption shape them 
 | D-213 | Every faction border has contested borderlands at its connecting points (ports, airship stations, mountain passes), a few zones deep on each side.                                         |
 | D-214 | Border keeps, guarded by very high-level guards that kill intruders, block passage, as in Dark Age of Camelot.                                                                             |
 | D-215 | Shards held near borders sit in forts that are defended and raided, which strengthens or weakens the holder's school; conflicting quests bring hostile heroes together in the borderlands. |
-| D-216 | Open: may enemy heroes make rare incursions into heartland zones?                                                                                                                          |
-| D-218 | Open: how shards map to factions when a world has more or fewer shards than factions.                                                                                                      |
+| D-216 | No enemies in the heartland: hostile adventurers never pass the border keeps.                                                                                                              |
+| D-218 | A patron shard per faction; blocs merge above five; other shards stay wild.                                                                                                                |
 
 ## Recommendation
 
@@ -38,7 +38,7 @@ Where do a world's factions come from, how does the god's corruption shape them 
 
 The sundering is history's first event (D-031). After it, peoples near each shard become its worshippers, wardens or exiles, and devotion to a shard is a cultural trait that spreads along rivers, roads and sea lanes like faith does. Polities form, merge and fall over the centuries; at the present, the factions are the blocs that grew round the shards (D-205).
 
-The derivation of P-027 (section 6) keeps its steps with one change: each bloc nucleates at a **patron shard**, the shard its core polity is devoted to, and grows by affinity from there. How many factions a world has, three to five (D-153), against a shard count that varies (D-055), is D-218; the recommendation is that each faction has one patron shard and may win others in history, and that blocs merge when there are more than five patron shards near habitable land. A shard with no faction stays wild, in scarred land (section 3).
+The derivation of P-027 (section 6) keeps its steps with one change: each bloc nucleates at a **patron shard**, the shard its core polity is devoted to, and grows by affinity from there. How many factions a world has, three to five (D-153), against a shard count that varies (D-055), is decided by D-218: each faction has one patron shard and may win others in history, and that blocs merge when there are more than five patron shards near habitable land. A shard with no faction stays wild, in scarred land (section 3).
 
 **Attitudes from aspects.** Aspects carry the property vectors of P-030 (heat, wet, motion, solid, life); opposed aspects (fire and ice, storm and stone) make a prior for hostility between the factions that serve them, which affinity and history then adjust. A world whose fire and ice shards landed on neighboring continents gets a war that has a reason the player can discover (Pillar 1).
 
@@ -78,7 +78,7 @@ The quest writer (P-012) pairs quests across a border: at a borderland hub, one 
 
 ### 8. Heartland incursions
 
-Whether enemy heroes may make rare incursions into heartland zones is pinned as open (D-216). The recommendation there: rare raids as world events, announced and bounded in time, through a gap that a fallen shard fort or a keep's siege opens, so an incursion is a story with a cause, and the heartland stays cozy the rest of the time.
+Enemy heroes never enter a faction's heartland, its territory behind the border keeps (D-216). The field's hostile flows stop at the keeps, and no hostile hero is ever sampled behind them, so the heartland stays cozy for good and all fighting between factions happens in the borderlands and round the shards.
 
 ## Work packages
 
@@ -104,8 +104,8 @@ Numbered here; each takes a `WP-<phase>.<n>` id when its phase opens (D-157).
 
 ## Open questions
 
-1. **Heartland incursions** (D-216). Never, rare announced raids (recommended), or lone heroes slipping through?
-2. **Shards and factions** (D-218). One faction per patron shard with merges to five (recommended), wild shards beyond, or factions as many as shards?
+1. **Heartland incursions.** Answered (D-216): never.
+2. **Shards and factions.** Answered (D-218): a patron shard per faction, merges to five, wild shards beyond.
 3. **Aspect opposition.** Should opposed aspects set a prior for hostility (recommended), or should attitudes come from affinity and history alone?
 4. **Borderland depth and bands.** Two or three zones on each side, and which bands?
 5. **Keeps' guards.** The level cap plus ten, or untouchable by rule? May a keep ever fall, in a war the historian runs?
@@ -113,4 +113,4 @@ Numbered here; each takes a `WP-<phase>.<n>` id when its phase opens (D-157).
 
 ## Decision
 
-2026-12-02, Niklas, in a brainstorm: factions form round the shards (D-205); corruption drifts cultures and factions over centuries, with schisms, cults and collapse (D-206), and scars the land in the present, with elemental spawns, as high-level zones (D-207); the history may run long (D-208) and produces empires, dynasties, rising and falling cities, ruins and modest pre-industrial technology (D-209); borderlands at every faction border's connecting points (D-213); border keeps with guards of very high level (D-214); shard forts near borders and conflicting quests (D-215). Open: heartland incursions (D-216, pinned) and how shards map to factions (D-218). The mechanics above (patron shards, drift axes, crises, borderland depth, the fort's bonus) are recommendations awaiting review.
+2026-12-02, Niklas, in a brainstorm: factions form round the shards (D-205); corruption drifts cultures and factions over centuries, with schisms, cults and collapse (D-206), and scars the land in the present, with elemental spawns, as high-level zones (D-207); the history may run long (D-208) and produces empires, dynasties, rising and falling cities, ruins and modest pre-industrial technology (D-209); borderlands at every faction border's connecting points (D-213); border keeps with guards of very high level (D-214); shard forts near borders and conflicting quests (D-215). The same day Niklas accepted the proposal with its recommendations (D-219): no enemies in the heartland (D-216) and a patron shard per faction (D-218). Open questions 3 to 6 stay open.

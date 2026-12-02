@@ -4,7 +4,7 @@ Every decision that cannot be derived from the code, with its date, rationale an
 
 Status words: **holds**, **superseded**, **open**. Ids are `D-nnn` and never reused.
 
-The entries dated 2026-11-26 were written on the day the design document arrived. D-001 to D-025 record what the code base already embodied, taken from the former `CLAUDE.md` rules and the extraction notes (`docs/archive/extraction-notes.md`); D-026 to D-041 record the decisions of `docs/design.md` by section; D-042 to D-051 are the conflicts between the code and the design, of which D-042 to D-047 and D-051 were decided the same day and D-048 to D-050 stay open; D-052 to D-064 record Niklas's answers to the first proposals; D-065 to D-075 his answers to P-016 (2026-11-27); D-076 to D-082 his answers to P-017, terrain level of detail (2026-11-27); D-083 to D-088 record decisions and questions from work packages (WP-1.3, WP-1.5, WP-1.6); D-089 Niklas's answer to P-018; D-090 his answers to P-019, controls (2026-11-28); D-116 to D-122 his answers to P-022, ground detail (2026-11-30). D-148 to D-156 record Niklas's change to the design on 2026-12-01, living adventurers, and D-157 to D-159 the questions it opened (P-027); D-160 to D-165 his revision of the same day (the population field, search and reach), D-166 to D-169 his second review (follow, rally flags, armies, the remains of the fallen), and D-180 to D-183 his third, on 2026-12-02 (graves, retirement, standing orders, flags on the globe, lineage). D-192 to D-216 record his brainstorm later the same day: D-192 to D-199 on living adventurers, D-200 to D-204 and D-210 to D-212 on magic and the shards (P-030), D-205 to D-209 and D-213 to D-216 on factions and borderlands (P-031); D-217 and D-218 are questions the brainstorm opened. D-219 was reserved and not used. D-171 to D-174 are questions from WP-2.4, settlement plans from organic cores.
+The entries dated 2026-11-26 were written on the day the design document arrived. D-001 to D-025 record what the code base already embodied, taken from the former `CLAUDE.md` rules and the extraction notes (`docs/archive/extraction-notes.md`); D-026 to D-041 record the decisions of `docs/design.md` by section; D-042 to D-051 are the conflicts between the code and the design, of which D-042 to D-047 and D-051 were decided the same day and D-048 to D-050 stay open; D-052 to D-064 record Niklas's answers to the first proposals; D-065 to D-075 his answers to P-016 (2026-11-27); D-076 to D-082 his answers to P-017, terrain level of detail (2026-11-27); D-083 to D-088 record decisions and questions from work packages (WP-1.3, WP-1.5, WP-1.6); D-089 Niklas's answer to P-018; D-090 his answers to P-019, controls (2026-11-28); D-116 to D-122 his answers to P-022, ground detail (2026-11-30). D-148 to D-156 record Niklas's change to the design on 2026-12-01, living adventurers, and D-157 to D-159 the questions it opened (P-027); D-160 to D-165 his revision of the same day (the population field, search and reach), D-166 to D-169 his second review (follow, rally flags, armies, the remains of the fallen), and D-180 to D-183 his third, on 2026-12-02 (graves, retirement, standing orders, flags on the globe, lineage). D-192 to D-216 record his brainstorm later the same day: D-192 to D-199 on living adventurers, D-200 to D-204 and D-210 to D-212 on magic and the shards (P-030), D-205 to D-209 and D-213 to D-216 on factions and borderlands (P-031); D-217 and D-218 are questions the brainstorm opened. Niklas's review the same day decided D-216 to D-218 and accepted P-030 and P-031 (D-219). D-171 to D-174 are questions from WP-2.4, settlement plans from organic cores.
 
 ## Decisions that hold from the globe
 
@@ -841,7 +841,7 @@ Refined by D-166 (2026-12-01): persistent heroes are the followed ones; playing 
 
 Refined by D-167 (2026-12-01): the search reaches 100 km round every rally flag, not only the last place played; followed heroes, not bookmarks, can be taken over anywhere.
 
-Restated by D-195 (2026-12-02): the search stays within the player's faction and about 100 km round the last controlled hero; followed heroes anywhere. Gated by level (D-194).
+Restated by D-195 (2026-12-02): the search stays within the player's faction; followed heroes anywhere. Gated by level (D-194); reach round every flag (D-217).
 
 ### D-164 · 2026-12-01 · holds · No offline simulation; leaving a hero
 
@@ -861,7 +861,7 @@ Refined by D-166 (2026-12-01): the default "in danger" and "died" events belong 
 
 **Question.** D-163 set the search's reach round the place the player last controlled an adventurer. **Decision** (Niklas, 2026-12-01). Leaving a hero puts down a virtual marker, a rally flag, and the search reaches round it. The player can always return to a previous rally flag's location, so the progress made across the world is kept. **Consequences** (P-027, section 10). The search covers the cells within 100 km of any flag; the map lists the flags; followed heroes can be taken over anywhere, and leaving them plants a new flag. Whether flags can be taken down or merge is P-027's question 4.
 
-Narrowed by D-195 (2026-12-02): the search reaches round the last controlled hero; whether earlier flags keep a reach is open (D-217).
+Narrowed by D-195 (2026-12-02) to the last controlled hero, then restored by D-217 the same day: every flag keeps its reach.
 
 ### D-168 · 2026-12-01 · holds · Armies of adventurers
 
@@ -901,17 +901,25 @@ Refined by D-192 (2026-12-02): the orders are four: keep adventuring, rest in to
 
 **Decision** (Niklas, 2026-12-02, a brainstorm). When the player leaves a hero, they choose what the hero does: **keep adventuring** (progress with risk under the uncontrolled rules, permadeath included), **rest in town** (safe), **settle down** at a trade or a farm, or **retire for good**. **Consequences** (P-027, section 5). The four replace D-181's list of six; _hold this ground_, _travel to_, _pursue_ and the stance leave it and return only if playtests ask for them. _Settle down_ is D-180's retirement: a trade or a farm in the nearest settlement, safe, and the hero can be called back. _Retire for good_ is D-193. Every order but _keep adventuring_ needs Follow, as D-181 had it. Answers P-027's open question 20.
 
+Refined (Niklas, 2026-12-02, review): every order can be undone, retirement included (D-193).
+
 ### D-193 · 2026-12-02 · holds · A hero retired for good becomes one of the settlement's people
 
 **Decision** (Niklas, 2026-12-02). A hero retired for good becomes a non-player character in a settlement, an innkeeper or a trainer, for example, and may give quests to the player's other heroes. **Consequences** (P-027, sections 5 and 7). The hero leaves the player's control for good and the roll lists them as retired; they keep their name, chronicle and relations, so a quest from them can cite their deeds ("the pass where I lost my shield"). Their trade follows D-180's rules (the settlement's places, the hero's class and traits). They cost nothing to simulate. Settlements show their own people's trades (Rule 14); a retired hero takes a trade's place, never adds a building. Phase 5 (the order), phase 6 (their quests).
+
+Refined (Niklas, 2026-12-02, review): any hero can be unretired, including one retired as an innkeeper or trainer; the order is named _retire_, not _retire for good_. Unretiring such a hero passes their trade to one of the settlement's own people and ends the quests they gave that no hero has taken.
 
 ### D-194 · 2026-12-02 · holds · Search is gated by the player's highest level
 
 **Decision** (Niklas, 2026-12-02). Hero search returns only heroes at or below the highest level the player has reached with any hero. Higher-level heroes still exist and appear in the world. **Consequences** (P-027, section 10). The sampler's level filter is capped at the player's best level; the gate covers search and takeover, not sight: a level-70 hero walks through a level-30 player's village and can be met, followed and grouped with, but taken over only once the player has reached 70. A followed hero above the gate stays followed and sends news. Answers P-027's open question 12 and the design's question on gating high-level takeovers.
 
+Confirmed (Niklas, 2026-12-02, review): the gate limits takeover as well as search.
+
 ### D-195 · 2026-12-02 · holds · Search stays within the faction and round the last controlled hero
 
 **Decision** (Niklas, 2026-12-02). Search stays limited to the player's faction and to about 100 km round the last controlled hero; bookmarked heroes remain reachable anywhere. **Consequences** (P-027, section 10). This restates D-163 with the faction made explicit; "bookmarked" reads as followed (D-166). It narrows D-167, under which the search reached round every rally flag; whether earlier flags keep a reach of their own is D-217. Hostile heroes never appear in search results (P-027's open question 10 closes on "not at all"); the player meets them in the world.
+
+Confirmed (Niklas, 2026-12-02, review): "bookmarked" means followed. Refined by D-217 the same day: the search reaches round any planted flag, not only the last controlled hero.
 
 ### D-196 · 2026-12-02 · holds · A lived-in world near the camera
 
@@ -924,6 +932,8 @@ Refined by D-192 (2026-12-02): the orders are four: keep adventuring, rest in to
 ### D-198 · 2026-12-02 · holds · Groups of followers in roles; switching control mid-fight
 
 **Decision** (Niklas, 2026-12-02). The player can group with heroes of the same faction as simple followers in defined roles (tank, healer, damage). The player can switch control to any group member mid-fight; the previous hero becomes a follower. **Consequences** (P-027, sections 4 and 5). Followers run at full fidelity under a role script (the tank holds the target, the healer heals the lowest, damage attacks the tank's target) on the decision layer. Switching within the group is allowed in combat; switching away to a hero outside the group still is not (P-027, section 5). Grouping is meeting (D-166). Answers P-027's open question 15 and the design's question on parties with simulated companions. Roles need P-003's classes.
+
+Confirmed (Niklas, 2026-12-02, review): switching within the group is allowed mid-fight.
 
 ### D-199 · 2026-12-02 · holds · Simulated heroes compete for rare monsters and loot
 
@@ -942,6 +952,8 @@ Refined by D-192 (2026-12-02): the orders are four: keep adventuring, rest in to
 ### D-202 · 2026-12-02 · holds · Shards define schools of magic, with a field round each
 
 **Decision** (Niklas, 2026-12-02). Shards define schools of magic. Each shard's school is stronger in a field round it that fades with distance but stays strong across most of its home continent. **Consequences** (P-030). A school's field is a function over the world graph's cells: a plateau on the shard's continent, a decline with sea distance beyond it. The aspects of D-055 become the schools; their number varies by world. The shards must therefore be placed when history begins (phase 3), not in phase 9.
+
+Confirmed (Niklas, 2026-12-02, review): the shards are placed in phase 3.
 
 ### D-203 · 2026-12-02 · holds · Hybrid schools where fields overlap
 
@@ -997,14 +1009,24 @@ Refined by D-192 (2026-12-02): the orders are four: keep adventuring, rest in to
 
 **Decision** (Niklas, 2026-12-02). Shards held near borders sit in forts that can be defended and raided, which boosts or weakens the holding faction's school of magic. Conflicting quests bring heroes of hostile factions into contact in the borderlands. **Consequences** (P-031). A fort's state is a world event in the live record; holding it adds to its school's strength for the holder (on top of D-201's resonance, within a cap), and losing it takes that away. The quest writer pairs quests across a border (light the beacon, put it out) so hostile heroes meet.
 
-### D-216 · 2026-12-02 · open · Enemy incursions into heartland zones
+### D-216 · 2026-12-02 · holds · No enemies in the heartland
 
 **Question** (Niklas, 2026-12-02, pinned). Can enemy heroes make rare incursions into heartland zones? **Today.** No code; P-027 has hostile adventurers rarely enter home zones, and D-214's keeps block the passes. **Options.** (a) Never: the keeps hold. (b) Rare raids as world events, announced and bounded in time, through a gap a fort's fall opens. (c) Lone ruthless heroes slip through at a low rate. **Recommendation.** (b): it keeps the heartland cozy most of the time and turns an incursion into a story with a cause.
 
-### D-217 · 2026-12-02 · open · Do earlier rally flags keep their reach?
+**Decision** (Niklas, 2026-12-02, review). (a): no enemies in the heartland. A faction's heartland is its territory behind its border keeps; hostile adventurers never enter it, in the field or in the world, and P-027's "rarely enter home zones" becomes "never". Fighting between factions happens in the borderlands, the contested zones round shards and world-event sites, and the zones no faction holds.
+
+### D-217 · 2026-12-02 · holds · Every rally flag keeps its reach
 
 **Question.** D-167 let the search reach round every rally flag; D-195 limits it to about 100 km round the last controlled hero. **Today.** No code. **Options.** (a) One circle round the last controlled hero; earlier flags stay on the globe as the record of the journey (D-182) and as places where followed heroes can be taken over, with no reach. (b) Returning to an earlier flag moves the circle there, as D-167's "return to a previous flag" had it. (c) Every flag keeps its reach (D-167 unchanged). **Recommendation.** (b): the search is always one circle, as D-195 says, and the progress across the world that D-167 wanted to keep stays reachable.
 
-### D-218 · 2026-12-02 · open · How shards map to factions
+**Decision** (Niklas, 2026-12-02, review). (c): the search reaches 100 km round any planted flag, as D-167 had it. D-195 holds for the faction filter and for followed heroes anywhere; its "round the last controlled hero" gives way to every flag.
+
+### D-218 · 2026-12-02 · holds · How shards map to factions: a patron shard each
 
 **Question.** Factions form round shards (D-205); a world has three to five factions (D-153) and a number of shards that varies (D-055). **Today.** No code. **Options.** (a) One faction per shard among the shards nearest habitable land, the rest wild in scarred land. (b) Factions nucleate round shards, and a faction may hold several; the count is clamped to three to five by merging the closest. (c) The count of factions follows the count of shards, without the clamp. **Recommendation.** (b): each faction has a patron shard and may win more in history, so its magic mixes the schools it holds, and the three-to-five rule holds on every world.
+
+**Decision** (Niklas, 2026-12-02, review). (b), as recommended: each faction nucleates round a patron shard and may win others in history; blocs merge when there are more than five; shards with no faction stay wild in scarred land.
+
+### D-219 · 2026-12-02 · holds · P-030 and P-031 accepted
+
+**Decision** (Niklas, 2026-12-02, review). P-030, magic and the shards, and P-031, factions and borderlands, are accepted with their recommendations: the school field's shape and factor, hybrids from property vectors, spells as forms and schools within a fixed budget, the bounded and damped resonance function, the race's clock tied to the player's progress, the binding that needs every shard bound or won back, the new age of about three hundred years; patron shards and aspects as a prior for hostility, cultural drift and crises, scars as surface character, borderlands two or three zones deep, keeps on the roads, shard forts with a school bonus, opposed quests. Their packages stand in the build order with the dependencies listed there. The proposals' remaining open questions stay open. **Consequences.** Shard placement moves to phase 3 (D-202).
