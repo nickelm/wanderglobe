@@ -100,8 +100,14 @@ export interface MouthApproach {
   halfWidth: number;
 }
 
-/** Before a portal's face the terrain opens only from this far (m) over the floor up. */
-export const MOUTH_FRONT_FLOOR = 0.1;
+/**
+ * Before a portal's face the terrain opens only from this far (m) over the floor up: under the
+ * cutting's paved floor, which lies 0.05 m over it (`tunnelKit.ts`), so where the finest
+ * level's 3 m facets draw the mouth corridor's formation within centimeters of the floor
+ * (WP-2.14c) the paving hides what is left of the ground and nothing pokes through it (0.1
+ * before WP-2.14).
+ */
+export const MOUTH_FRONT_FLOOR = 0.02;
 
 /** Mouth chords reach this share of their length past their ends, so their joints leave no gap. */
 export const MOUTH_OVERLAP = 0.02;
