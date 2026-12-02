@@ -1,11 +1,11 @@
 /**
  * Data for a game layer: per settlement, its districts,
- * blocks, landmarks and candidate places, in planet directions as well as the local
+ * blocks, landmarks, candidate places and the gates of its wall, in planet directions as well as the local
  * frame, through plain types. The generator does not know who reads them: a game's
  * planner may, through its own adapter.
  */
 import { SettlementFrame } from './frame';
-import { polyCentroid } from './geom';
+import { boxCorners, polyCentroid } from './geom';
 import type { PackedPlan } from './pack';
 import { DISTRICT_NAMES, LANDMARK_NAMES, PLACE_NAMES } from './types';
 
@@ -24,6 +24,8 @@ export interface SettlementExport {
   districts: { district: string; blocks: number; area: number }[];
   landmarks: ExportedFeature[];
   places: ExportedFeature[];
+  /** The wall's gatehouses (WP-2.39), each with its name and footprint; none without a wall. */
+  gates: ExportedFeature[];
 }
 
 export function exportSettlement(plan: PackedPlan, radius: number): SettlementExport {
@@ -64,6 +66,12 @@ export function exportSettlement(plan: PackedPlan, radius: number): SettlementEx
         l.x - l.size,
         l.y + l.size,
       ]),
+    })),
+    gates: (plan.wall?.gates ?? []).map((g) => ({
+      kind: 'gate',
+      name: g.name,
+      direction: dir(g.x, g.y),
+      footprint: fp(boxCorners(g.x, g.y, g.angle, g.halfLength, g.halfDepth)),
     })),
     places: plan.places.map((t) => {
       const [cx, cy] = t.footprint.length >= 6 ? polyCentroid(t.footprint) : [t.x, t.y];

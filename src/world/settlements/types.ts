@@ -338,6 +338,8 @@ export interface WallGate {
   halfDepth: number;
   /** On a road of the graph, or on a radial street. */
   road: boolean;
+  /** Its name by its direction from the center ("North Gate", "North Gate II"). */
+  name: string;
 }
 
 /**

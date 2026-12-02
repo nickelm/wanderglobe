@@ -463,6 +463,13 @@ describe('walls and gates (WP-2.39)', () => {
     // The road through the town crosses the ring twice: a gate on the road each time.
     expect(wall.gates.filter((g) => g.road).length).toBeGreaterThanOrEqual(2);
     expect(wall.towers.length).toBeGreaterThan(wall.length / 80);
+    // Named by their direction, each name once.
+    const names = wall.gates.map((g) => g.name);
+    for (const n of names)
+      expect(n).toMatch(
+        /^(North|South|East|West|Northeast|Northwest|Southeast|Southwest) Gate( [IV]+)?$/,
+      );
+    expect(new Set(names).size).toBe(names.length);
     // Every section stands outside the ring's radius share and off every major street but
     // where a gate breaks it.
     for (const sc of wall.sections) {

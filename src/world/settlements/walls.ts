@@ -348,6 +348,7 @@ export function planWall(o: WallInput, r: Rng): TownWall | null {
         halfLength: GATE_HALF[0] * scale,
         halfDepth: GATE_HALF[1] * scale,
         road: h.road,
+        name: '',
       });
       cuts.push([h.t - half, h.t + half]);
     }
@@ -475,6 +476,7 @@ export function planWall(o: WallInput, r: Rng): TownWall | null {
     )
       cutLanes++;
   if (sections.length === 0 && gates.length === 0) return null;
+  nameGates(gates);
   return {
     sections,
     towers,
@@ -486,6 +488,30 @@ export function planWall(o: WallInput, r: Rng): TownWall | null {
     open,
     cutLanes,
   };
+}
+
+const COMPASS = [
+  'East',
+  'Northeast',
+  'North',
+  'Northwest',
+  'West',
+  'Southwest',
+  'South',
+  'Southeast',
+] as const;
+const NUMERALS = ['', ' II', ' III', ' IV', ' V', ' VI'];
+
+/** Names each gate by its direction from the center, numbering those that share one. */
+export function nameGates(gates: WallGate[]): void {
+  const seen = new Map<string, number>();
+  for (const g of gates) {
+    const k = ((Math.round((Math.atan2(g.y, g.x) / (2 * Math.PI)) * 8) % 8) + 8) % 8;
+    const dir = COMPASS[k]!;
+    const n = seen.get(dir) ?? 0;
+    seen.set(dir, n + 1);
+    g.name = `${dir} Gate${NUMERALS[n] ?? ` ${n + 1}`}`;
+  }
 }
 
 /** Distance (m) between segment a–b and the convex polygon `poly` (0 where they meet). */
