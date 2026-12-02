@@ -1,12 +1,12 @@
 # Wanderglobe Design Document
 
-Title: Wanderglobe. Status: living document, version 0.4 (2026-12-01: living adventurers, P-027, accepted and revised twice the same day).
+Title: Wanderglobe. Status: living document, version 0.7 (2026-12-02: P-030 and P-031 accepted, D-216 to D-219 decided; 2026-12-01: living adventurers, P-027, accepted and revised twice the same day; 2026-12-02: a third review, then a brainstorm on standing orders, grouping, magic, factions, borderlands and the ending, P-030 and P-031).
 
 ## 1. Vision
 
-Wanderglobe is a fantasy role-playing game in the tradition of theme-park MMOs such as World of Warcraft and EverQuest, played by one human in a world full of simulated adventurers. Every world is generated procedurally and is unique: its terrain, climate, cultures, factions, religions, history, place names, zones, quests and main storyline all come from generation and simulation. The player creates an adventurer, starts in a cozy village and travels outward through a world that grows more dangerous with distance, until a final confrontation with a sundered god at the far end of the world.
+Wanderglobe is a fantasy role-playing game in the tradition of theme-park MMOs such as World of Warcraft and EverQuest, played by one human in a world full of simulated adventurers. Every world is generated procedurally and is unique: its terrain, climate, cultures, factions, religions, history, place names, zones, quests and main storyline all come from generation and simulation. The player creates an adventurer, starts in a cozy village and travels outward through a world that grows more dangerous with distance, until a final confrontation with a sundered god at the far end of the world. The god's shards define the world's schools of magic, and the factions of each world form round them. The game has an ending: only the player's faction can bind the god, and afterward the player may begin a new age on the same world or generate a new one.
 
-The player is not the world's only hero. Thousands of adventurers, nominally up to millions, live in the same world and the same timeline: they level, take quests, travel, fight, join factions and die, and their deeds enter the history record and change the world. Most of them exist as counts in a population field; one becomes a person when the player looks, and stays the same person every time the player looks again. The player belongs to one faction and may take control of its adventurers within reach of the rally flags they have planted, or of any they follow, and jump between them; those the player leaves carry on alone. Adventurers meet in villages, march with armies and fall in battle, and what they leave behind, gear, deeds and cairns, stays in the world. A healer the player once traveled with may call for help from a pass on another continent, and the player can be there in one click.
+The player is not the world's only hero. Thousands of adventurers, nominally up to millions, live in the same world and the same timeline: they level, take quests, travel, fight, join factions and die, and their deeds enter the history record and change the world. Most of them exist as counts in a population field; one becomes a person when the player looks, and stays the same person every time the player looks again. The player belongs to one faction and may take control of its adventurers within reach of the rally flags they have planted, or of any they follow, and jump between them; those the player leaves carry on alone. Adventurers meet in villages, group with the player's hero, settle down to a trade or retire as innkeepers and trainers, and leave graves, gear and journals behind them when they fall. A healer the player once traveled with may call for help from a pass on another continent, and the player can be there in one click.
 
 The game is a theme park built on top of a sandbox. The world exists as a complete simulated globe, but a game director arranges it so every adventurer, the player's included, experiences a clean, legible progression with zones, level ranges, quest hubs and memorable set pieces. The game is fantasy throughout. It contains no modern warfare and keeps combat stylized, with little or no gore. It is single-player today and built so that several humans can later share one simulation.
 
@@ -32,7 +32,7 @@ The look is cartoony and charming, in a retro low-polygon style with flat shadin
 
 The world builds on the procedural globe salvaged from an earlier project, now extracted into this repository. The globe already provides continents, erosion, drainage and rivers, road networks, settlements, clouds and weather, and a day-night cycle. Wanderglobe treats this generator as the physical layer and adds the cultural, historical and gameplay layers above it.
 
-World generation currently takes minutes. The target is a full pipeline, including history simulation and director passes, that completes within a few minutes on a typical machine and produces a world that can be saved and reloaded from a seed.
+World generation currently takes minutes. The physical pipeline and the director's passes aim to complete within a few minutes on a typical machine. The history simulation may take considerably longer, since the depth of its history matters more than its speed (D-208); its result is saved, and the world reloads from a seed.
 
 ## 5. History Simulation
 
@@ -40,15 +40,21 @@ After the physical world is generated, a history simulation runs over several th
 
 The tone of this history aims for the depth and weight of works such as the Malazan Book of the Fallen, without borrowing their stories. Side quests and lore draw on this record, so many quests explain why a place is the way it is.
 
+The shards organize this history. Peoples gather round them as worshippers, wardens or exiles, and the factions of the present are the blocs that formed round the shards, so where the shards land decides each world's factions (D-205, Section 20). Empires and dynasties rise, cities grow and fall, and the record keeps their ruins. Technology stays modest and pre-industrial: mills, forges and kilns, a few early firearms that a good bow matches, and magic (D-209). The simulation may take a long time to run; that is acceptable (D-208).
+
+Corruption works on peoples, not on persons. Over centuries a shard's influence drifts the culture of the faction that serves it: a fire faction grows zealous, an ice faction insular. Drift breeds schisms, cults and collapse, and that drives the rise and fall of empires (D-206). In the present, corruption shows in the land as glassed sand, frozen forests and poisoned marshes, where elemental spawns roam; the director uses these scarred lands as high-level zones (D-207).
+
 ## 6. The Sundered God
 
 The main storyline centers on a god who was sundered, or chained, at the dawn of history. The sundering is the first event of the history simulation. Its aspects, or shards, land in extreme places in the world, and each aspect takes its character from the terrain where it lands: temperature, ruggedness, altitude, snow and ice, desert, jungle, deep water. A shard in a volcanic range becomes an aspect of fire; one in a frozen range becomes an aspect of ice; one in a drowned basin becomes an aspect of the deep.
 
-The shards then shape the history that follows. Cultures form around them as worshippers, wardens or exiles; wars are fought over them; regions fall to their corruption. When the player reaches an aspect, the region's whole history leads up to that encounter. Shards sit in different level bands, so the player can choose an order, and they likely tackle the lower ones first. Defeating or binding the aspects builds toward a crescendo: a final battle at a location the director chooses for its drama.
+The shards then shape the history that follows. Cultures form around them as worshippers, wardens or exiles, and factions form from those cultures; wars are fought over them; peoples drift under their corruption and regions are scarred by it (Section 5). Each shard defines a school of magic, strongest near it (Section 19). When the player reaches an aspect, the region's whole history leads up to that encounter. Shards sit in different level bands, so the player can choose an order, and they likely tackle the lower ones first. Defeating or binding the aspects builds toward a crescendo: a final battle at a location the director chooses for its drama.
 
 Shards begin as rumors. A tavern keeper mentions a frozen thing in the northern peaks; the player buys or earns a map that marks it.
 
-The shards are a race. Other adventurers hear the same rumors, and factions send expeditions; the first adventurer or faction to bind or defeat an aspect takes it, for the whole world and for good. The director paces the race, so it starts when the player starts and runs at the theme park's pace.
+The shards are a race. Other adventurers hear the same rumors, and rival factions send expeditions at a pace the director ties to the player's progress. A shard a rival claims is never lost for good: it moves to the rival's stronghold or capital, and winning it back becomes endgame content, such as a raid (D-210).
+
+Only the player's faction can bind the sundered god, in the final battle, and the game has an ending (D-211). Afterward the player may start a new age on the same world: the historian advances several centuries shaped by what the player did, the player's heroes become legends, and their graves become sites to visit. Or the player generates a new world from scratch (D-212).
 
 ## 7. The Game Director
 
@@ -56,7 +62,7 @@ The game director analyzes the generated world and arranges it for play. It inte
 
 The director delegates detailed work to specialist roles, which act like employees. Each receives a brief from the director describing a zone or site: biome, level band, story role, target mood and key landmarks. Specialists then bend the content toward that brief. Examples include a settlement planner, a set dresser, a quest writer, a naming and language specialist, an encounter designer, a landmark placer and a diorama maker, who places small authored-feeling scenes (a cottage in the woods, a cave, a traveller's last shelter, a monster camp round a cairn) at the ends of paths and trails. Each specialist will receive its own design proposal.
 
-The director may poke and nudge the world, inserting settlements, temples, castles, ruins and quest structures where the brief needs them. Before it locks a world, the director runs a simulated playthrough along the main quest path and checks the difficulty curve, travel times and pacing. If a region feels flat or a boss sits somewhere dull, it adjusts and regenerates that part. With a living population, the director also lays out each faction's start, home zones and contested zones, and paces the world events and the race for the shards.
+The director may poke and nudge the world, inserting settlements, temples, castles, ruins and quest structures where the brief needs them. Before it locks a world, the director runs a simulated playthrough along the main quest path and checks the difficulty curve, travel times and pacing. If a region feels flat or a boss sits somewhere dull, it adjusts and regenerates that part. With a living population, the director also lays out each faction's start, home zones and borderlands (Section 20), and paces the world events and the race for the shards, tying the rivals' progress to the player's.
 
 ## 8. Starting Zone
 
@@ -66,7 +72,7 @@ Coziness comes from set dressing as much as from biome. A harsh desert becomes w
 
 ## 9. Progression and Difficulty
 
-Level ranges rise with travel distance from the start, measured as the shortest path along the road network on each continent rather than straight-line distance. Difficulty rises in zone-sized steps, so each zone has a clear level band. The curve rises steeply near home and flattens farther out, so the starting continent covers roughly the first half of the levels. Other continents hold the higher bands and most of the shards, and the first sea crossing acts as a chapter break.
+Level ranges rise with travel distance from the start, measured as the shortest path along the road network on each continent rather than straight-line distance. Difficulty rises in zone-sized steps, so each zone has a clear level band. The curve rises steeply near home and flattens farther out, so the starting continent covers roughly the first half of the levels. Other continents hold the higher bands and most of the shards, and the first sea crossing acts as a chapter break. The scarred lands round the shards, and the strongholds where rivals keep the shards they claimed, are high-level and endgame zones.
 
 Mobs far below the player's level appear gray and pose no threat. The level cap is around 100; the exact cap and the shape of the curve remain open.
 
@@ -86,13 +92,13 @@ Ordinary quests repeat for each adventurer, as in an MMO: every adventurer who p
 
 ## 12. Characters, Classes and Gear
 
-Every character is an adventurer, the player's and the simulation's alike, with a class, attributes, appearance, gear, goals and personality traits that drive their choices. The player creates an adventurer with a class, attributes and appearance, then gains levels, abilities, equipment and gear. Gear is generated procedurally, with rarity tiers and names that draw on the world's cultures and history. Class design, ability systems and itemization each need their own proposal.
+Every character is an adventurer, the player's and the simulation's alike, with a class, attributes, appearance, gear, goals and personality traits that drive their choices. The player creates an adventurer with a class, attributes and appearance, then gains levels, abilities, equipment and gear. Gear is generated procedurally, with rarity tiers and names that draw on the world's cultures and history. Each hero has one mana bar, and spells come from the schools of magic the shards define (Section 19); corruption never touches a character, so there is no madness or taint to manage (D-200). Class design, ability systems and itemization each need their own proposal.
 
 ## 13. Combat and Tone
 
 Combat follows the tab-target, ability-bar style of World of Warcraft and Dark Age of Camelot, with stick-and-face positioning: the player selects a target, faces it and stays in range while using abilities. The game avoids Diablo-style action combat. Combat stays stylized and fantastical, with little or no gore. The game contains nothing resembling modern warfare.
 
-Adventurers of hostile factions may fight each other: rarely in faction home zones, never in the sanctuaries of the capitals, often in contested zones. A controlled adventurer who dies follows the reference games' rules: spirit form, a run back to the place of death, resurrection. An uncontrolled adventurer can die for good.
+Adventurers of hostile factions may fight each other: never in a faction's heartland, the zones behind its border keeps, whose guards far above any adventurer's level bar the way (D-216, Section 20); often in the borderlands and round the shards. A controlled adventurer who dies follows the rules of Dark Age of Camelot: they return to where they last bound, lose some experience to a grave where they fell, and win it back by praying at the grave, which removes it; that grave holds nothing else. An uncontrolled adventurer can die for good, and leaves a grave with their name, their gear and a journal that can become a quest (D-197).
 
 ## 14. Technical Assumptions
 
@@ -102,13 +108,13 @@ The procedural globe is the starting codebase. Generation is deterministic from 
 
 1. **Foundation.** Clean up the extracted globe; establish the repository structure, seeds, saving and loading, and the documentation process.
 2. **Walkable world.** A third-person character walks the globe with day-night cycle, weather and long view distances; low-polygon vegetation, rocks and settlements; roads, footpaths and game trails that wind through the land; the first small scenes along them.
-3. **History simulation.** Peoples, cultures, factions, religions, wars and ruins over simulated millennia, with a readable history record and naming system. First a headless prototype of the population field for one region, which the later adventurer work depends on; then the three to five playable factions, their capitals and sanctuaries; a record that accepts events and claimable deeds during play; the population field at world scale, advanced by the historian during play.
-4. **Director and zones.** Start selection (a start per faction), zone division, level bands by road distance, faction home zones and contested zones, zone briefs and the first specialists.
-5. **Adventurers, character and combat.** The adventurer record for the player and the simulation alike; creation, classes, attributes, leveling, basic mobs and tab-target combat; heroes sampled from the population field, the persistent heroes' simulation, promotion and demotion between fidelity levels; jump-in, reach and observer mode; death, the desperate state and notifications; PvP; the roll of adventurers.
-6. **Quests, settlements and chronicles.** Quest givers, side quests and regional chains generated from briefs and history, taken by every adventurer; chronicles and timelines of adventurers' lives.
-7. **Gear, loot and legacy.** Procedural items, rarity tiers, vendors and inventory; gear in the simulation; heirlooms, descendants and memorials.
+3. **History simulation.** Peoples, cultures, factions, religions, wars and ruins over simulated millennia, with a readable history record and naming system; the sundering and the shards' placement with their schools of magic; factions that form round the shards, cultural drift under corruption, empires, dynasties and modest technology. First a headless prototype of the population field for one region, which the later adventurer work depends on; then the three to five playable factions, their capitals and sanctuaries; a record that accepts events and claimable deeds during play; the population field at world scale, advanced by the historian during play.
+4. **Director and zones.** Start selection (a start per faction), zone division, level bands by road distance, faction home zones, borderlands with their border keeps, scarred lands as high-level zones, zone briefs and the first specialists.
+5. **Adventurers, character and combat.** The adventurer record for the player and the simulation alike; creation, classes, attributes, leveling, basic mobs and tab-target combat; heroes sampled from the population field, the persistent heroes' simulation, promotion and demotion between fidelity levels; jump-in, reach, level-gated search, the rally flags on the globe and observer mode; standing orders and retirement; groups of followers; heroes at their routines near the camera; death and graves, the desperate state and notifications; PvP; the roll of adventurers; mana, the schools of magic, generated spells and their resonance.
+6. **Quests, settlements and chronicles.** Quest givers, side quests and regional chains generated from briefs and history, taken by every adventurer; retired heroes as quest givers, graves' journals as quests, conflicting quests in the borderlands; chronicles and timelines of adventurers' lives.
+7. **Gear, loot and legacy.** Procedural items, rarity tiers, vendors and inventory; gear in the simulation, matched to level; competition for rare monsters and loot; heirlooms, kin and graves with gear and journals.
 8. **Travel network.** Mounts, griffin routes, ships and airships, portals and map discovery; passive travel with time acceleration or a switch of adventurer, news on arrival, and the reach that portal magic gives.
-9. **The sundered god.** Shard placement, terrain-derived aspects, the main quest line and the final battle; world events, armies of adventurers and their battles, and the race for the shards between adventurers and factions.
+9. **The sundered god.** The aspects as encounters, the main quest line and the final battle; world events and the race for the shards, paced to the player; claimed shards in rival strongholds as raids; shard forts in the borderlands; the ending, and a new age on the same world. Armies of adventurers and their battles come later, after a proposal of their own.
 10. **Validation and polish.** Simulated playthroughs, pacing checks, audio, effects and balancing; a long soak of the population.
 
 The phases keep their numbers, and the living adventurers spread across them (decision log D-157, P-027).
@@ -124,6 +130,7 @@ The repository holds this design document plus four living files. A **build orde
 - [ ] Class list and ability design.
 - [ ] Combat details: facing and range rules, positional abilities, global cooldown.
 - [ ] Number of god aspects, and whether binding or defeating them differs.
+- [ ] How many schools of magic and hybrids a world has, and how a spell combines them (P-030).
 - [ ] Role of an LLM, if any, in naming, dialogue or quest text.
 - [ ] Full list of director specialists and the format of zone briefs.
 - [ ] Whether sea and air crossings play in real time or use transitions.
@@ -133,13 +140,11 @@ The repository holds this design document plus four living files. A **build orde
 - [ ] Whether observer mode lets the world run, or pauses it like a closed game.
 - [ ] Rally flags: whether they can be taken down or merge; who carries portal reach.
 - [ ] Whether leaving a hero offers Follow ticked, and whether followed heroes have a cap.
-- [ ] What the fallen leave: toy-like remains under the tone rules (D-169).
-- [ ] Battles: the size of the bubble round the player's hero, and how much it weighs.
+- [ ] How much experience a death costs, and how much a prayer at the grave wins back.
+- [ ] Whether adventurers have children and a lineage, or kin by claim only (D-183).
+- [ ] Armies and battles, later: large field battles against tab-target combat.
 - [ ] Level bands with a start per faction, and where bands from different starts meet.
-- [ ] Whether the shards race can end without the player, and who fights the final battle.
 - [ ] Knowledge after a jump: per adventurer, per faction or per player.
-- [ ] Whether taking over a high-level adventurer is gated by the player's own progress.
-- [ ] Parties of the player's adventurer with simulated companions.
 - [ ] Multiplayer transport under static hosting.
 
 ## 18. Living Adventurers
@@ -152,18 +157,50 @@ The repository holds this design document plus four living files. A **build orde
 
 **Each adventurer** is one record, whether the player or the simulation controls it: identity, culture and faith, faction, class, level, gear, knowledge, goals, relations and seven personality traits (bold or cautious, greedy or generous, devout or skeptic, loyal or independent, wanderlust or homebody, social or solitary, honorable or ruthless) that weight every choice they make. A bold adventurer hunts above their level and crosses the sea early; a homebody returns to the village they came from. Heroes near the player become fully simulated, with a mind, a body and the full combat rules, and drop back afterward without breaking consistency.
 
-**Search and reach.** A search shows about 100 heroes at a time; those the player does not follow return to the field when the player moves on, and refining the search samples new ones within the field's limits. Leaving a hero plants a rally flag; the search reaches 100 km round every flag, and the player can always return to an earlier one, so their progress across the world is kept. Followed heroes can be taken over anywhere, so reach grows as heroes travel, and high-level heroes with portal magic extend it to distant places. Each adventurer has a chronicle and a timeline of their life; the player follows heroes, subscribes to event types (in danger, leveled up, entered a delve, found a shard, died) and jumps in with one click from any notification.
+**Search and reach.** A search shows about 100 heroes of the player's faction at a time, within about 100 km of any rally flag the player has planted, and only heroes at or below the highest level the player has reached with any hero; higher heroes still live in the world, and the player meets them there (D-194, D-195, D-217). The level gate also limits which heroes the player can take over. Those the player does not follow return to the field when the player moves on, and refining the search samples new ones within the field's limits. Leaving a hero plants a rally flag, and every flag keeps its reach, so the player's progress across the world is kept; the flags stand on the globe as 3D pins, showing where the player is and how far they have come. Followed heroes can be taken over anywhere, so reach grows as heroes travel, and high-level heroes with portal magic extend it to distant places. Each adventurer has a chronicle and a timeline of their life; the player follows heroes, subscribes to event types (in danger, leveled up, entered a delve, found a shard, died) and jumps in with one click from any notification.
 
-**Factions.** Three to five factions derive from the history simulation's cultures and religions. Each has a capital with a sanctuary, home zones and a start; contested zones lie where hostile territories meet and around shards and world-event sites. Adventurers of hostile factions may fight. The player chooses one faction per game and can create or control only adventurers of that faction.
+**Factions.** Three to five factions form round the shards in the history simulation, from the cultures and religions that gathered there (Sections 5 and 20). Each has a capital with a sanctuary, home zones and a start; borderlands lie at every faction border, and contested zones round shards and world-event sites. Adventurers of hostile factions may fight. The player chooses one faction per game and can create or control only adventurers of that faction.
 
-**Death and rescue.** A controlled adventurer dies by MMO rules and returns. A hero the player leaves, including mid-journey, falls under the uncontrolled rules and can die for good; the player hears when a followed hero is in danger. When a followed hero of the player's faction loses a fight, they first enter a timed desperate state, cornered, and the player is notified. If the player jumps in before it expires, the fight resolves at full fidelity under corpse-run rules; otherwise a roll decides between escape, capture and permanent death.
+**Standing orders and retirement.** When the player leaves a hero, they choose what the hero does: keep adventuring, which brings progress and risk under the uncontrolled rules, permadeath included; rest in town, which is safe; settle down at a trade or a farm in the nearest settlement; or retire as one of the settlement's people, an innkeeper or a trainer, who may give quests to the player's other heroes (D-192, D-193). Any hero who settled or retired can be unretired.
 
-**Armies.** Wars between factions muster armies of adventurers. Most of an army is counts in the field, and its battles resolve there; a followed hero may enlist, and a player who controls them fights at full fidelity in the thick of the battle, which weighs on how the whole battle goes.
+**A lived-in world.** Heroes near the camera go about simple routines: they idle at fountains, shop, enter and leave towns, travel the roads and fight in open dungeons, with gear that matches their level (D-196). Computer-controlled heroes compete with the player for rare monsters and their loot (D-199).
 
-**Legacy.** The fallen leave their remains and gear where they fell, heirlooms that carry their history, descendants who take up their name and sometimes a grudge, and memorials where they fell; a deadly pass gathers a field of cairns. Deeds of weight enter the history record, so tavern rumors and quests can cite them.
+**Groups.** The player can group with heroes of their faction, who follow in defined roles: tank, healer, damage. Mid-fight, the player can take control of any member of the group; the hero they leave becomes a follower (D-198).
+
+**Death and rescue.** A controlled adventurer who dies returns to where they last bound and wins back the experience they lost by praying at their grave. A hero the player leaves, including mid-journey, falls under the uncontrolled rules and can die for good; the player hears when a followed hero is in danger. When a followed hero of the player's faction loses a fight, they first enter a timed desperate state, cornered, and the player is notified. If the player jumps in before it expires, the fight resolves at full fidelity under the controlled rules, a grave rather than death; otherwise a roll decides between escape, capture and permanent death.
+
+**Armies, later.** Heroes may one day serve in the armies of their factions' wars, with the player in the line of a large field battle; that waits for a proposal of its own.
+
+**Legacy.** The fallen leave graves with their names where they fell, with their gear and a journal that can become a quest (D-197), heirlooms that carry their history, and kin who take up their name and sometimes a grudge; a deadly pass gathers a graveyard. Deeds of weight enter the history record, so tavern rumors and quests can cite them.
 
 **Later, more humans.** Multiplayer means several humans controlling adventurers in the same simulation. Every individual has a controller slot, the simulation or a human, every change to the world is a command applied by one authority, and the field's accounting is one ledger for all, so a second human is a second controller, not a second game.
 
 **Prototype first.** A headless prototype of one region (the field, the deterministic sampler, accounting, release and re-search, the seen-hero records) comes before any other adventurer work, with automated checks that heroes stay consistent across many searches and simulated days and that the field's counts balance.
 
-The design is in P-027 (`docs/proposals/living-adventurers.md`); the decisions are D-148 to D-169.
+The design is in P-027 (`docs/proposals/living-adventurers.md`); the decisions are D-148 to D-169, D-180 to D-183 and D-192 to D-199.
+
+## 19. Magic and the Shards
+
+**Mana.** Every hero has one mana bar. Magic never corrupts a character: no madness, no taint (D-200). Corruption belongs to cultures and factions (Section 5).
+
+**Schools.** Each shard defines a school of magic after its aspect: fire, ice, the deep, storm. A school is stronger in a field round its shard that fades with distance but stays strong across most of the shard's home continent (D-202). Where two fields overlap, hybrid schools arise, steam where fire meets the deep and magma where fire meets stone, and the cultures of those borderlands blend (D-203).
+
+**Spells.** Spells are generated as combinations of schools, so each world's factions develop distinct dominant magic. A faction that grew between a fire shard and a storm shard casts flame wrapped in lightning; on another world no faction knows that spell (D-204).
+
+**Resonance.** A spell's strength varies with how many adventurers use it, an idea from Asheron's Call. The population field supplies the count: rare spells are stronger and popular spells weaker, within about ±30% of base power. A spell recovered from a dungeon starts rare and potent, spreads through a faction by trainers and scrolls, and weakens as it spreads; a forgotten spell slowly recovers. The interface shows each spell's current resonance and its trend (D-201).
+
+**The race and the ending.** Rival factions pursue the shards at the director's pace; a claimed shard moves to the rival's stronghold and becomes endgame content; only the player's faction can bind the god; and after the ending a new age may begin (Section 6; D-210 to D-212).
+
+The design is in P-030 (`docs/proposals/magic-and-shards.md`).
+
+## 20. Factions and Borderlands
+
+**Factions from the shards.** Factions form round the shards in the history simulation, so the way the shards land decides each world's factions (D-205). Corruption drifts their cultures over centuries (Section 5).
+
+**Borderlands.** Every faction border has contested borderlands at its connecting points (ports, airship stations, mountain passes), a few zones deep on each side (D-213). **Border keeps**, held by guards of very high level who kill intruders, block passage, as in Dark Age of Camelot (D-214).
+
+**Shard forts.** A shard held near a border sits in a fort that heroes defend and raid; holding it strengthens the holding faction's school of magic, and losing it weakens the school (D-215). Conflicting quests bring heroes of hostile factions into contact in the borderlands: one side is sent to light the beacon on a pass, the other to put it out.
+
+**Heartlands.** Enemy heroes never enter a faction's heartland, the zones behind its border keeps (D-216). The heartland stays cozy; all fighting between factions happens in the borderlands and round the shards.
+
+The design is in P-031 (`docs/proposals/factions-and-borderlands.md`).
