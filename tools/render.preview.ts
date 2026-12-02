@@ -124,7 +124,12 @@ import { CloudLayer } from '../src/render/world/clouds/cloudLayer';
 import { WeatherTexture } from '../src/render/world/clouds/weatherTexture';
 import { PlanetLighting } from '../src/render/world/lighting/planetLighting';
 import { DEFICIENCIES, cvdView } from './cvd';
-import { MAX_BAKED_LEVEL, TILE_SYNTH_TUNING, TileSynthesizer } from '../src/world/gpu/tileSynth';
+import {
+  MAX_BAKED_LEVEL,
+  TILE_SYNTH_TUNING,
+  TileSynthesizer,
+  tileSettlements,
+} from '../src/world/gpu/tileSynth';
 import { alignmentCorridors } from '../src/world/networks/alignments';
 import { PORTAL_VIEW, portalView, viewPose } from '../src/app/places';
 import { bearing } from '../src/app/bench/path';
@@ -295,6 +300,25 @@ export interface PreviewView {
     ground?: number;
     height?: number;
   };
+}
+
+/** The lowland views of WP-2.41 for a seed, from tools/lowlands.preview.ts's file. */
+function lowlandViews(seed: string): PreviewView[] {
+  const file =
+    process.env.LOWLANDS ?? join(import.meta.dirname, 'out', 'wp241', 'lowland-views.json');
+  const list = JSON.parse(readFileSync(file, 'utf8')) as {
+    seed: string;
+    kind: string;
+    walk: { lat: number; lon: number; heading: number; pitch: number; height: number };
+    high: { lat: number; lon: number; heading: number; pitch: number; ground: number };
+  }[];
+  const base = { dLat: 0, dLon: 0, altitude: 0, tilt: 0, heading: 0, localTime: 15.5 };
+  return list
+    .filter((v) => v.seed === seed)
+    .flatMap((v): PreviewView[] => [
+      { name: `lowland-${v.kind}-walk`, ...base, weather: 'fair', detail: true, pose: v.walk },
+      { name: `lowland-${v.kind}-high`, ...base, weather: 'fair', pose: v.high },
+    ]);
 }
 
 /**
@@ -1505,6 +1529,11 @@ it('renders preview views', async () => {
         (wanted.split(',').includes('ridges') && v.name.startsWith('ridges-')),
     ),
     ...(study && !map ? studyViews(studyElevations, studyWeather) : []),
+    // VIEWS=lowlands: the kinds of lowland of WP-2.41 (tools/lowlands.preview.ts lays them out
+    // in LOWLANDS, default tools/out/wp241/lowland-views.json): each from walking height (1.7 m
+    // over the displayed ground of the kernel drawn) and from 2 km over its level-6 ground,
+    // 4.5 km back, looking at the window's center, in the afternoon under a fair sky.
+    ...(!map && wanted.split(',').includes('lowlands') ? lowlandViews(env('SEED', '1983')) : []),
     // VIEWS=portal: the nth tunnel portals (PORTAL=n or a list, default 0) from the road, as
     // the app's Places jump frames them; it needs ALIGNMENTS.
     ...(!map && wanted.split(',').includes('portal')
@@ -1647,8 +1676,9 @@ it('renders preview views', async () => {
     basinCell: global.finish.drainage.basinCell,
     basinLevel: global.finish.drainage.basinLevel,
     index: riverIndex,
-    // The chosen wonders shaped in the tiles, as in the app.
+    // The chosen wonders shaped in the tiles, as in the app, and the settlements' folds.
     wonders: tileWonders(wonders),
+    settlements: tileSettlements(built.graph.settlements),
     // TILE_TUNING='{"floodplainMinWidth":1e9}' overrides tile-synthesis tuning.
     tuning: process.env.TILE_TUNING ? JSON.parse(process.env.TILE_TUNING) : undefined,
   });
@@ -3424,6 +3454,7 @@ async function renderMap(
     basinCell: global.finish.drainage.basinCell,
     basinLevel: global.finish.drainage.basinLevel,
     index: riverIndex,
+    settlements: tileSettlements(built.graph.settlements),
   });
   const main = new Vec3d(...world.info.mainContinent);
   const lat0 = Math.asin(main.y);
