@@ -16,7 +16,13 @@ import type { TileKey } from '../../src/core/tiles';
 import { Vec3d } from '../../src/core/vec3d';
 import { finishWorld } from '../../src/world/finishWorld';
 import { buildGlobalWorld } from '../../src/world/globalPipeline';
-import { MAX_BAKED_LEVEL, NO_LAKE, TileSynthesizer } from '../../src/world/gpu/tileSynth';
+import {
+  MAX_BAKED_LEVEL,
+  NO_LAKE,
+  TILE_SYNTH_TUNING,
+  TileSynthesizer,
+} from '../../src/world/gpu/tileSynth';
+import { Province } from '../../src/world/provinces';
 import { DEFAULT_PLANET_PARAMS } from '../../src/world/params';
 import { generateWorld } from '../../src/world/pipeline';
 import { RIVER_SEGMENT_FIELDS, RiverIndex } from '../../src/world/riverIndex';
@@ -53,6 +59,7 @@ describe.skipIf(!gpu)('tile synthesis (GPU)', async () => {
         treeline: g.finish.treeline,
         // As the app builds it: rock and closed basins.
         lithology: g.finish.lithology,
+        province: g.finish.province,
         basinCell: g.finish.drainage.basinCell,
         basinLevel: g.finish.drainage.basinLevel,
         index: index!,
@@ -366,24 +373,44 @@ describe.skipIf(!gpu)('tile synthesis (GPU)', async () => {
           h[y * TILE_TEXELS + x] = t.height[(y + TILE_BORDER) * TILE_STRIDE + x + TILE_BORDER]!;
       return measureCrests(h, TILE_TEXELS);
     };
-    const [now] = await synth!.generate([key]);
+    // The same ground as a young collision range and as old mountains (WP-2.40c): the crests'
+    // rounding follows the range's age, read from the province.
+    const as = (p: number, tuning?: Partial<typeof TILE_SYNTH_TUNING>) =>
+      new TileSynthesizer(g!.grid, {
+        ...synthOptions!,
+        province: new Uint8Array(g!.height.length).fill(p),
+        tuning,
+      });
+    const [young] = await as(Province.YoungCollision).generate([key]);
+    const [old] = await as(Province.OldMountains).generate([key]);
     // The control: the kernel before WP-2.40, its creases of no width and every octave in full.
-    const before = new TileSynthesizer(g!.grid, {
-      ...synthOptions!,
-      tuning: { crestRound: 0, crestSamples: 0, octaveResolve: [0, 0], gullyAlpineRound: 0 },
-    });
-    const [old] = await before.generate([key]);
+    const [before] = await as(Province.YoungCollision, {
+      crestRound: [0, 0],
+      crestSamples: [0, 0],
+      octaveResolve: [0, 0],
+      gullyAlpineRound: 0,
+    }).generate([key]);
     expect(gpu!.errors).toEqual([]);
-    const m = window(now!);
-    const c = window(old!);
-    // On the default world (2026-12-02): before, 256 spikes up to 97 m and a p99 of 121 m;
-    // now 10 up to 34 m and 40 m, the summit within 90 m of its height before.
+    const y = window(young!);
+    const o = window(old!);
+    const c = window(before!);
+    // On the default world (2026-12-02): before, 256 spikes up to 97 m and a p99 of 121 m; as
+    // young 11 up to 35 m and 40.6 m, as old 10 up to 34 m and 40.2 m. Its alpine wavelengths
+    // (a global grid of 256) are twice the app's, so the crests' rounding changes less here
+    // than on the app's worlds (tools/ridges.preview.ts: 65 against 53 m on seed 1983).
     expect(c.spikes, 'the control').toBeGreaterThan(100);
     expect(c.sharpP99, 'the control').toBeGreaterThan(90);
-    expect(m.spikes).toBeLessThan(30);
-    expect(m.spikeMax).toBeLessThan(60);
-    expect(m.sharpP99).toBeLessThan(70);
+    expect(y.spikes).toBeLessThan(30);
+    expect(y.spikeMax).toBeLessThan(60);
+    expect(y.sharpP99).toBeLessThan(80);
+    expect(o.spikes).toBeLessThanOrEqual(y.spikes);
+    // Old crests are rounder than young ones: they bend less and the ground rises less from
+    // sample to sample.
+    expect(o.sharpP99).toBeLessThan(y.sharpP99);
+    expect(o.sharpMax).toBeLessThan(y.sharpMax);
+    expect(o.rise).toBeLessThan(y.rise);
     // The ranges keep their height.
-    expect(m.peak).toBeGreaterThan(c.peak - 300);
+    expect(y.peak).toBeGreaterThan(c.peak - 300);
+    expect(o.peak).toBeGreaterThan(c.peak - 300);
   });
 });

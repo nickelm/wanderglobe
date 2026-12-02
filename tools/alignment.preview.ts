@@ -115,6 +115,7 @@ it('aligns the network of a world', async () => {
       forest: global.finish.forest,
       treeline: global.finish.treeline,
       lithology: global.finish.lithology,
+      province: global.finish.province,
       basinCell: global.finish.drainage.basinCell,
       basinLevel: global.finish.drainage.basinLevel,
       index: rivers,

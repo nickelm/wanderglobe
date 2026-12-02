@@ -1003,6 +1003,7 @@ async function main(): Promise<void> {
         forest: global.finish.forest,
         treeline: global.finish.treeline,
         lithology: global.finish.lithology,
+        province: global.finish.province,
         basinCell: global.finish.drainage.basinCell,
         basinLevel: global.finish.drainage.basinLevel,
         index: riverIndex,

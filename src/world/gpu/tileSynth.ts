@@ -111,11 +111,14 @@ export const TILE_SYNTH_TUNING = {
    * teeth along a crest that crosses them aslant and as summits of one sample. The fold is
    * rounded over `crestRound` m, or `crestSamples` sample spacings where the tile is coarser:
    * |n| becomes √(n² + ε²) − ε with ε = `crestSlope` · width / λ, the noise's typical gradient
-   * per wavelength times the width in wavelengths. Set `crestRound` and `crestSamples` to 0 for
-   * the creases before WP-2.40.
+   * per wavelength times the width in wavelengths. Each is a pair, [young, old], blended by the
+   * range's crest age (the landform masks' `crestAge` by province; WP-2.40c): young collision
+   * ranges and arcs keep crests about one sample wide, sharp and craggy; old mountains are
+   * rounded over 120 m or more. Set both pairs to [0, 0] for the creases before WP-2.40, and to
+   * [120, 120] and [2.5, 2.5] for 2.40a's.
    */
-  crestRound: 120,
-  crestSamples: 2.5,
+  crestRound: [50, 120] as [number, number],
+  crestSamples: [1, 2.5] as [number, number],
   crestSlope: 1.5,
   /**
    * Octaves fade out (WP-2.40, D-189) between `octaveResolve[1]` and `octaveResolve[0]` samples
@@ -337,6 +340,8 @@ export interface TileSynthOptions {
   treeline: Float32Array;
   /** Rock per global cell: strata and buttes only on layered rock. Absent: all layered, as before. */
   lithology?: Uint8Array;
+  /** Terrain province per global cell: a range's crest age (WP-2.40c). Absent: every range young. */
+  province?: Uint8Array;
   /**
    * Closed basins: `BasinCell` per global cell and the salt lake's
    * or playa's level. Absent: lakes in dry land are salt pans,.
@@ -529,7 +534,14 @@ export class TileSynthesizer {
       packed[c * 2 + 1] = toHalf(level) | (toHalf(Math.max(-60_000, opts.treeline[c]!)) << 16);
     }
     this.material = gpu.storageFrom(packed, 'tiles.globalMaterial');
-    this.masks = buildLandformMasks(grid, opts.biome, opts.height, opts.treeline, opts.lithology);
+    this.masks = buildLandformMasks(
+      grid,
+      opts.biome,
+      opts.height,
+      opts.treeline,
+      opts.lithology,
+      opts.province,
+    );
 
     const code = /* wgsl */ `${grid.wgsl}
 struct Tile { face: i32, level: i32, x: i32, y: i32, segStart: u32, segCount: u32, octaves: u32,
@@ -646,9 +658,12 @@ fn resolved(lambda: f32, spacing: f32) -> f32 {
   return smoothstep(${f(t.octaveResolve[0])}, ${f(t.octaveResolve[1])} + 1e-6, lambda / spacing);
 }
 
-// The crease's rounding in noise units for an octave of wavelength lambda (WP-2.40).
-fn crestEps(lambda: f32, spacing: f32) -> f32 {
-  return ${f(t.crestSlope)} * max(${f(t.crestRound)}, ${f(t.crestSamples)} * spacing) / lambda;
+// The crease's rounding in noise units for an octave of wavelength lambda (WP-2.40), on a range
+// of crest age 0 (young) to 1 (old) (WP-2.40c).
+fn crestEps(lambda: f32, spacing: f32, age: f32) -> f32 {
+  let width = max(mix(${f(t.crestRound[0])}, ${f(t.crestRound[1])}, age),
+    mix(${f(t.crestSamples[0])}, ${f(t.crestSamples[1])}, age) * spacing);
+  return ${f(t.crestSlope)} * width / lambda;
 }
 
 // Ridged noise for high mountains: crests where the noise crosses zero, squared to sharpen them,
@@ -850,12 +865,14 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     // amplitude × reliefScale × the landform gain, so slopes stay Earth-like.
     let a0 = (${f(t.detailPlains)} * lowland + ${f(t.detailPerUplift)} * max(up, 0.0)) * RELIEF
       * ${f(LANDFORM.gain)} * mix(${f(t.valleyDetail)}, ${f(t.ridgeDetail)}, position);
+    // The range's crest age (WP-2.40c): young ranges' crests stay sharp, old ones' round.
+    let crestAge = landformMasks2(d).z;
     var detail = 0.0;
     var lambda = LAMBDA0;
     for (var o = 0u; o < tile.octaves; o++) {
       let q = d * (R / lambda) + f32(o) * vec3f(17.31, 9.17, 3.71);
       let n = noise3(q, 0u);
-      let ridge = 0.45 - 2.0 * softAbs(n, crestEps(lambda, sampleSpacing));
+      let ridge = 0.45 - 2.0 * softAbs(n, crestEps(lambda, sampleSpacing, crestAge));
       detail += a0 * pow(lambda / LAMBDA0, ${f(t.roughness)}) * mix(n, ridge, mountain)
         * resolved(lambda, sampleSpacing);
       lambda *= 0.5;
@@ -883,7 +900,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
         if (lambda < 2.0 * sampleSpacing) { break; }
         let q = d * (R / lambda) + vec3f(23.9, 71.3, 5.7) * f32(o + 1u);
         let dq = 0.15;
-        let eps = crestEps(lambda, sampleSpacing);
+        let eps = crestEps(lambda, sampleSpacing, crestAge);
         let rc = alpineRidge(q, eps);
         let epsG = max(eps, ${f(t.gullyAlpineRound)});
         let gx = (alpineRidge(q + dq * e0, epsG) - alpineRidge(q - dq * e0, epsG)) / (2.0 * dq);

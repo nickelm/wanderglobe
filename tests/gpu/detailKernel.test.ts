@@ -89,6 +89,7 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
         forest: g.finish.forest,
         treeline: g.finish.treeline,
         lithology: g.finish.lithology,
+        province: g.finish.province,
         basinCell: g.finish.drainage.basinCell,
         basinLevel: g.finish.drainage.basinLevel,
         index: index!,
