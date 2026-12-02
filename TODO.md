@@ -81,7 +81,7 @@ Decided on 2026-12-01: D-131 (the shared build budget stays at 8 ms), D-132 (zon
 
 Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): one line each, with the ids, the branch, the subject and the date. The merge that brings an id to `main` deletes its line.
 
-- D-180 to D-185: `claude/vigilant-bohr-26kl2c`, WP-2.39 (walls and gates) and WP-2.40 (mountain ridges), 2026-12-02.
+- D-186 to D-191: `claude/vigilant-bohr-26kl2c`, WP-2.39 (walls and gates) and WP-2.40 (mountain ridges), 2026-12-02; replaces this branch's D-180 to D-185, which `claude/blissful-mccarthy-jic15v` reserved first.
 - D-180 to D-185: `claude/blissful-mccarthy-jic15v`, living adventurers, third review (graves, retirement, standing orders, flags on the globe, lineage), 2026-12-02.
 
 ## Known Gaps
