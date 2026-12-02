@@ -24,7 +24,7 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 | WP-2.4  | Settlement plans from organic cores        | done        | D-068, D-142, D-171 to D-174; `GENERATOR_VERSION` 8; signed off 2026-12-02.             |
 | WP-2.14 | Levels 11 and 12, GPU detail               | done        | P-017 package 5, D-099, D-175 to D-179; signed off 2026-12-02.                          |
 | WP-2.39 | Walls and gates on a town's ring           | done        | D-173, D-186 to D-188; signed off 2026-12-02.                                           |
-| WP-2.40 | Mountain ridges: sawtooth and spikes       | handed over | 2.40a and b; D-189 to D-191 open; `GENERATOR_VERSION` 9.                                |
+| WP-2.40 | Mountain ridges: sawtooth and spikes       | handed over | 2.40a to c; D-189 to D-191 and D-220 open; `GENERATOR_VERSION` 10.                      |
 | WP-2.41 | Rolling lowlands, nooks and crannies       | open        | P-032; Niklas, 2026-12-02.                                                              |
 | WP-2.42 | Smooth shading on soft ground              | open        | P-029.                                                                                  |
 | WP-2.35 | Openings, the layered ground               | open        | P-025 package 1; D-110, D-111.                                                          |
@@ -59,7 +59,8 @@ Open entries in `docs/decision-log.md`, each with what the code does today and a
 - [ ] **P-002** the shape of the difficulty curve (cap 100 is set, D-052); **P-005** binding versus defeating an aspect.
 - [ ] **D-158** faction switching: recommended, a new game only for now.
 - [ ] **D-159** what normal speed is (1:1 or a compressed day), and with it the historian's tick over the population field: recommended, prototype both in phase 5.
-- [ ] **D-189** how sharp a mountain crest may be: recommended, as built (crests rounded over 120 m or 2.5 samples, octaves faded before they alias, the gullies turned by a rounded alpine slope), with sharper rock from WP-2.15 and P-029; the ranges read rounder than before, and taller alpine relief (1,150 m) is the option if they look too soft.
+- [ ] **D-189** how sharp a mountain crest may be: recommended, as built in 2.40c (crests and alpine relief by the range's age: young ranges 1,150 m tall with crests rounded over 50 m, old ones 900 m with crests over 120 m; octaves faded before they alias, the gullies turned by a rounded alpine slope), with 1,300 m in young ranges if they still look tame on the G14.
+- [ ] **D-220** the mottle of squares on smooth rock: recommended, the bake read by Catmull-Rom as built and the mottle a known gap, broken up on rock by WP-2.15's micro-relief.
 - [ ] **D-190** what the slot's 11-word vertex holds: recommended, as built (heights float32, the rest half floats, a word and a half free for P-029's normal; 744 slots in 138 MB).
 - [ ] **D-191** the vertex of the meshes of `?cdlod=0`: recommended, left at 17 floats, the meshes retired with WP-2.19.
 - [ ] **P-028** cozy houses: recommended, proportions and a warm palette at every level in a small package after WP-2.39, then a house grammar under 1 km with WP-2.7.
@@ -94,6 +95,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 
 - [ ] The land's shading pops at a split or merge of levels 10 to 12 (D-178): accepted by Niklas (2026-12-02); the fix, the parent's surface attributes in each slot, waits until the pops show.
+- [ ] Smooth rock slopes under a low sun show a mottle of squares about 48 m across (Niklas, 2026-12-02): the finest bake's own relief at the scale of its samples, drawn facet by facet; Catmull-Rom softened their edges (WP-2.40c, D-220).
 - [ ] A river's carved channel through high alpine relief can leave a wall one sample wide beside it (WP-2.40's measures: one spot on seed 1983's third range, 126 m over its neighbors); the channel's banks rise at 4% from the water and meet steep ground abruptly.
 - [ ] Gardens and streets do not line up on the ground in some settlements (Niklas, 2026-12-02; examples to follow).
 - [ ] Some settlements lack their ground texture (Niklas, 2026-12-02).
