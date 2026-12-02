@@ -91,8 +91,9 @@ export function assignDistricts(
 /** The ground between a district's buildings. */
 export function districtGround(d: District, r: Rng): Ground {
   switch (d) {
+    // Old-core blocks keep gardens behind their rows, some a paved yard.
     case District.OldCore:
-      return Ground.Courtyard;
+      return r.nextFloat() < 0.65 ? Ground.Garden : Ground.Courtyard;
     case District.Detached:
     case District.Terraced:
       return Ground.Garden;

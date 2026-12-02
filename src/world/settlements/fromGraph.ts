@@ -73,7 +73,13 @@ export function settlementWorld(
   return { graph, radius, styles, biomes, rivers, ground, roads: roadLines };
 }
 
-/** Clips planet polylines to the frame within `reach` m, as local polylines (pieces). */
+/**
+ * Clips planet polylines to the frame within `reach` m, as local polylines (pieces).
+ * Segments that come near are cut into 100 m steps first, so a coarse polyline (the
+ * graph's roads run between cell centers kilometers apart) keeps the piece that passes
+ * through or ends in the settlement; before WP-2.4 such roads were lost, since a piece
+ * needed two of its own vertices within reach.
+ */
 function clipLocal(
   frame: SettlementFrame,
   pts: Float64Array | number[],
@@ -82,22 +88,51 @@ function clipLocal(
 ): number[][] {
   const out: number[][] = [];
   let cur: number[] = [];
-  const cos = Math.cos(reach / frame.radius);
-  for (let i = 0; i + stride - 1 < pts.length; i += stride) {
+  const R = frame.radius;
+  const cos = Math.cos(reach / R);
+  const flush = () => {
+    if (cur.length >= 4) out.push(cur);
+    cur = [];
+  };
+  const visit = (x: number, y: number, z: number) => {
+    const l = Math.hypot(x, y, z);
+    if ((x * frame.cx + y * frame.cy + z * frame.cz) / l > cos) {
+      const [px, py] = frame.toPlane(x, y, z);
+      cur.push(px, py);
+    } else flush();
+  };
+  const n = Math.floor(pts.length / stride);
+  for (let k = 0; k < n; k++) {
+    const i = k * stride;
     const x = pts[i]!;
     const y = pts[i + 1]!;
     const z = pts[i + 2]!;
-    const l = Math.hypot(x, y, z);
-    const near = (x * frame.cx + y * frame.cy + z * frame.cz) / l > cos;
-    if (near) {
-      const [px, py] = frame.toPlane(x, y, z);
-      cur.push(px, py);
-    } else if (cur.length) {
-      if (cur.length >= 4) out.push(cur);
-      cur = [];
+    if (k + 1 >= n) {
+      visit(x, y, z);
+      break;
+    }
+    const j = i + stride;
+    const qx = pts[j]!;
+    const qy = pts[j + 1]!;
+    const qz = pts[j + 2]!;
+    const lp = Math.hypot(x, y, z);
+    const lq = Math.hypot(qx, qy, qz);
+    // The segment's length and how near its ends come (rad); a segment no nearer than its
+    // length past the reach cannot pass within it.
+    const len = Math.acos(Math.min(1, (x * qx + y * qy + z * qz) / (lp * lq)));
+    const dp = Math.acos(Math.min(1, (x * frame.cx + y * frame.cy + z * frame.cz) / lp));
+    const dq = Math.acos(Math.min(1, (qx * frame.cx + qy * frame.cy + qz * frame.cz) / lq));
+    if (Math.min(dp, dq) - len > reach / R) {
+      flush();
+      continue;
+    }
+    const steps = Math.max(1, Math.ceil((len * R) / 100));
+    for (let s = 0; s < steps; s++) {
+      const t = s / steps;
+      visit(x + (qx - x) * t, y + (qy - y) * t, z + (qz - z) * t);
     }
   }
-  if (cur.length >= 4) out.push(cur);
+  flush();
   return out;
 }
 
