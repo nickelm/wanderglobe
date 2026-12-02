@@ -15,10 +15,8 @@
  * world-<seed>.json (the record without its arrays) and world-<seed>.bin (the arrays).
  *
  * The record is what the app stores after generating the seed: the coarse pass with its
- * validity retries, the tectonic world of the seed that passed, and the global pass. One
- * difference: the app rounds the relief scale to three decimals for its debug panel
- * (0.157 for 0.15696) and this tool takes the default as the other tools do, so the
- * heights of the global grid are 0.03% lower than in a world the app generates itself.
+ * validity retries, the tectonic world of the seed that passed, and the global pass, at
+ * the app's coarse resolution and default parameters, under the key the app computes.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -30,6 +28,7 @@ import { GENERATOR_VERSION, worldKey } from '../src/world/worldStore';
 import type { StoredWorld } from '../src/world/worldStore';
 import { previewWorld } from './previewWorld';
 import { DEFAULT_GLOBAL_RESOLUTION } from '../src/world/params';
+import { COARSE_RESOLUTION } from '../src/world/coarsePass';
 
 /** A value as JSON; typed arrays go to `chunks` and leave a reference. */
 function flatten(value: unknown, chunks: Uint8Array[], size: { bytes: number }): unknown {
@@ -61,24 +60,18 @@ it('writes a world for the browser', async () => {
   const seed = process.env.SEED ?? '1983';
   const gres = Number(process.env.GRES ?? DEFAULT_GLOBAL_RESOLUTION);
   const out = process.env.OUT ?? join(import.meta.dirname, 'out', 'browser');
-  // As the app's worldgen worker does: the coarse pass with retries, at 256 cells per edge.
+  // As the app's worldgen worker does: the coarse pass with retries, at COARSE_RESOLUTION.
   const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed });
   const { global } = await previewWorld(
     gpu,
     { ...DEFAULT_PLANET_PARAMS, seed: built.seed },
-    256,
+    COARSE_RESOLUTION,
     gres,
   );
-  // The key the app looks the world up by: its parameters as the debug panel holds them.
-  const key = worldKey(
-    {
-      ...DEFAULT_PLANET_PARAMS,
-      seed,
-      reliefScale: Number(DEFAULT_PLANET_PARAMS.reliefScale.toFixed(3)),
-    },
-    256,
-    gres,
-  );
+  // The key the app looks the world up by: its parameters as the debug panel holds them
+  // (the default relief scale unrounded, the coarse resolution; WP-2.4a found this tool
+  // still keyed 256 cells and a rounded relief scale, so the app never found its world).
+  const key = worldKey({ ...DEFAULT_PLANET_PARAMS, seed }, COARSE_RESOLUTION, gres);
   const record: StoredWorld = {
     key,
     version: GENERATOR_VERSION,

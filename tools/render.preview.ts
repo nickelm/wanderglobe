@@ -766,11 +766,12 @@ export const PREVIEW_VIEWS: PreviewView[] = [
     detail: true,
   },
   {
-    // A hamlet round its green or crossroads (WP-2.4c).
+    // A hamlet round its green or crossroads (WP-2.4c), under a clear sky.
     name: 'hamlet',
+    weather: 'clear',
     dLat: 0,
     dLon: 0,
-    altitude: 160,
+    altitude: 130,
     tilt: 70 * DEG,
     heading: 0,
     localTime: 15,
