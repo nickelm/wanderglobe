@@ -13,7 +13,8 @@
  * - **Gates.** Where a radial street or a road crosses the line, a gatehouse stands across
  *   the street, its passage along it; gates within GATE_MERGE m of each other are one.
  * - **Towers** at every corner that turns more than CORNER_TURN, at the ends of open runs,
- *   and at intervals so no curtain runs longer than the tier's spacing.
+ *   and at intervals so no curtain runs longer than the tier's spacing, standing proud of
+ *   the curtain on the outside.
  * - **Sections**: the curtain between consecutive towers and gates, the unit a later ruin
  *   state (phase 3) can name.
  *
@@ -41,8 +42,8 @@ export const WALL_TIER: Record<
   number,
   { height: number; thickness: number; tower: number; spacing: number }
 > = {
-  [Tier.City]: { height: 9, thickness: 2.6, tower: 4.2, spacing: 75 },
-  [Tier.Town]: { height: 7.5, thickness: 2.2, tower: 3.6, spacing: 65 },
+  [Tier.City]: { height: 9, thickness: 2.6, tower: 5.4, spacing: 80 },
+  [Tier.Town]: { height: 7.5, thickness: 2.2, tower: 4.6, spacing: 70 },
 };
 
 /** The wall's inner face stands this far (m) beyond the ring street's paved edge. */
@@ -59,6 +60,8 @@ const GATE_MERGE = 24;
 export const GATE_HALF = [7, 5] as const;
 /** Buildings keep this far (m) from the wall's faces, towers and gatehouses. */
 export const WALL_CLEARANCE = 2;
+/** Towers stand this share of their half size out from the curtain's center line. */
+const TOWER_PROUD = 0.35;
 /** Step (m) at which the line is tested for water and steep ground. */
 const STEP = 4;
 
@@ -419,7 +422,15 @@ export function planWall(o: WallInput, r: Rng): TownWall | null {
       if (!m.tower) continue;
       const tt = ((m.a % L) + L) % L;
       const [x, y, angle] = pointAt(p, s, closed ? tt : Math.min(L, Math.max(0, m.a)));
-      towers.push({ x, y, angle, size: t.tower, end: m.end });
+      // Standing proud of the curtain on the outside, as flanking towers do.
+      const out = TOWER_PROUD * t.tower;
+      towers.push({
+        x: x + Math.sin(angle) * out,
+        y: y - Math.cos(angle) * out,
+        angle,
+        size: t.tower,
+        end: m.end,
+      });
     }
     // Sections between consecutive marks.
     const sec = (a: number, b: number) => {
