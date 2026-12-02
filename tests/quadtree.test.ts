@@ -50,9 +50,20 @@ describe('selectTiles', () => {
   it('draws coarse tiles from orbit and deep tiles near the ground', () => {
     const far = selectTiles(viewAt(5000 * KM), always);
     const near = selectTiles(viewAt(500), always);
+    // A walker's eye 2 m over flat ground, looking ahead (the orbit camera stops at 100 m).
+    const up = new Vec3d(0.3, 0.55, 0.78).normalize();
+    const north = new Vec3d(0, 1, 0).addScaled(up, -up.y).normalize();
+    const ground = selectTiles(
+      { ...viewAt(500), eye: up.clone().scale(R + 2), forward: north, up },
+      always,
+      DEFAULT_LOD,
+      () => [0, 0],
+    );
     const maxLevel = (s: typeof far) => Math.max(...s.draw.map((d) => d.tile.level));
     expect(maxLevel(far)).toBeLessThanOrEqual(3);
-    expect(maxLevel(near)).toBe(DEFAULT_LOD.maxLevel);
+    expect(maxLevel(near)).toBeGreaterThanOrEqual(9);
+    // The finest level's 3 m facets under a walker's eye (WP-2.14c).
+    expect(maxLevel(ground)).toBe(DEFAULT_LOD.maxLevel);
     // Bounded work at 500 m, even looking toward the horizon.
     const tilted = selectTiles(viewAt(500, 80 * DEG), always);
     expect(near.draw.length).toBeLessThan(400);
@@ -333,8 +344,14 @@ describe('horizon range', () => {
         () => [0, 0],
       );
       expect(sel.draw.length).toBeGreaterThan(0);
-      // A drawn tile lies under the camera.
-      const under = sel.draw.some((d) => tileAngularDistance(tileQuad(d.tile), up) === 0);
+      // A drawn tile holds the sea just inside the view's lower edge (the finest tiles are 190 m
+      // across, so the one under the camera can lie out of a level view; WP-2.14c).
+      const reach = Math.max(30, (1.2 * h) / Math.tan(view.fovY / 2));
+      const ahead = up
+        .clone()
+        .addScaled(north, reach / R)
+        .normalize();
+      const under = sel.draw.some((d) => tileAngularDistance(tileQuad(d.tile), ahead) === 0);
       expect(under).toBe(true);
     }
   });

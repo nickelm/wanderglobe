@@ -62,6 +62,7 @@ import {
   showWebGpuRequired,
   softwareAdapterNotice,
 } from '../render/common/webgpuSupport';
+import { RENDER_DETAIL } from '../render/common/terrain/tileMesh';
 import type { TileViewMode } from '../render/common/terrain/tileMesh';
 import { DEFAULT_LOD } from '../render/common/terrain/quadtree';
 import { DEFAULT_TILE_MEMORY_MIB } from '../render/common/terrain/terrainBudget';
@@ -331,6 +332,8 @@ async function main(): Promise<void> {
   globe.terrain.useCut = query.get('cdlod') !== '0';
   // ?detail=0 builds the finest levels and the tiles with edits on the CPU, as before WP-2.14b.
   globe.terrain.useDetailKernel = query.get('detail') !== '0';
+  // ?detailLevel=12: the render detail's octaves down to the finest level's (D-175; 9 by default).
+  if (query.has('detailLevel')) RENDER_DETAIL.finestLevel = Number(query.get('detailLevel'));
   // ?nodeError=k: how much of a node's error from its data counts (WP-2.13a, D-144; 0 is the
   // fixed error alone).
   if (query.has('nodeError')) globe.terrain.lod.dataErrorScale = Number(query.get('nodeError'));

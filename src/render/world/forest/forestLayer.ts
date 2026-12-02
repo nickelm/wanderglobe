@@ -80,6 +80,7 @@ import { habitabilityAt } from '../../common/habitabilityTexture';
 import { rng } from '../../../core/rng';
 import type { WorldSeed } from '../../../core/rng';
 import {
+  MAX_TILE_LEVEL,
   tileForDirection,
   tileKey,
   tileKeyString,
@@ -169,8 +170,8 @@ const TREELESS = new Set<number>([
 ]);
 const SEED_LANDMARK = 0x59c3a8;
 export const SEED_ROW = 0x4ac215;
-/** Level whose mesh surface the trees stand on. */
-const GROUND_LEVEL = 9;
+/** Level whose surface the trees stand on: the finest mesh's (WP-2.14c). */
+const GROUND_LEVEL = MAX_TILE_LEVEL;
 /** How far around a tree its neighborhood must be closed forest for a crown-only tree (m). */
 const INTERIOR_REACH = 11;
 

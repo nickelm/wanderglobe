@@ -72,7 +72,8 @@
  *          local hours, 14), with ALIGNMENTS=path; files render-<seed>-portal<n>.png,
  *        PAGES=0 builds every terrain mesh on the CPU from read-back tiles (WP-2.12c),
  *        DETAIL=0 builds the levels below the finest bake and the tiles with edits on the CPU
- *          instead of the GPU detail kernel (WP-2.14b),
+ *          instead of the GPU detail kernel (WP-2.14b), DETAIL_LEVEL=12 takes the render
+ *          detail's octaves down to the finest level's 6 m (D-175; 9, 48 m, by default),
  *        CDLOD=0 draws a mesh per tile, with skirts, instead of the CDLOD cut's shared grid
  *          (WP-2.13c), NODE_ERROR=k sets the share of a tile's error from its data the
  *          selection counts (WP-2.13a, D-144; 0 turns it off),
@@ -87,6 +88,7 @@
  * Output: tools/out/render-<seed>-<view>.png, or render-<seed>-map-<view>[-<cvd>].png
  * (gitignored).
  */
+import { RENDER_DETAIL } from '../src/render/common/terrain/tileMesh';
 import { switchOff, switchOn } from '../src/app/bench/benchStats';
 import { makeZoneShift } from '../src/render/common/zoneLook';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -1260,6 +1262,8 @@ it('renders preview views', async () => {
   scene.terrain.useCut = process.env.CDLOD !== '0';
   // DETAIL=0: the finest levels and the tiles with edits built on the CPU, as before WP-2.14b.
   scene.terrain.useDetailKernel = process.env.DETAIL !== '0';
+  // DETAIL_LEVEL=12: the render detail's octaves down to the finest level's (D-175; 9 by default).
+  if (process.env.DETAIL_LEVEL) RENDER_DETAIL.finestLevel = Number(process.env.DETAIL_LEVEL);
   // NODE_ERROR=k: the share of a node's error from its data the selection counts (D-144).
   if (process.env.NODE_ERROR) scene.terrain.lod.dataErrorScale = Number(process.env.NODE_ERROR);
   scene.terrain.budgetMiB = 600; // the app's default (GUI → Tile memory)

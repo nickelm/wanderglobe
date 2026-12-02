@@ -26,6 +26,8 @@ import { Vec3d } from '../../src/core/vec3d';
 import {
   buildTileMesh,
   dataTileFor,
+  facetSampler,
+  RENDER_DETAIL,
   renderDetailOctaves,
 } from '../../src/render/common/terrain/tileMesh';
 import type { MeshOptions } from '../../src/render/common/terrain/tileMesh';
@@ -38,7 +40,7 @@ import {
   SLOT_BYTES,
 } from '../../src/render/common/terrain/cutGrid';
 import { makeZoneShift } from '../../src/render/common/zoneLook';
-import { TILE_SEGMENTS } from '../../src/render/common/terrain/quadtree';
+import { TILE_SEGMENTS, vertexSpacing } from '../../src/render/common/terrain/quadtree';
 import { finishWorld } from '../../src/world/finishWorld';
 import { buildGlobalWorld } from '../../src/world/globalPipeline';
 import { TileSynthesizer } from '../../src/world/gpu/tileSynth';
@@ -271,10 +273,12 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
         expect(Math.abs(slot[o + c]! - cpu[o + c]!), `${where} ${c}`).toBeLessThan(2e-3);
       for (const c of [10, 11, 12])
         expect(Math.abs(slot[o + c]! - cpu[o + c]!), `${where} color`).toBeLessThan(2e-3);
+      // Slopes from float32 heights of thousands of meters, differenced a sample apart (0.75 m
+      // at level 12): a few thousandths, a tenth of a degree.
       const sn = Math.hypot(cpu[o + 7]!, cpu[o + 8]!, cpu[o + 9]!);
       for (const c of [7, 8, 9])
         expect(Math.abs(slot[o + c]! - cpu[o + c]!), `${where} slope`).toBeLessThan(
-          2e-3 * sn + 2e-4,
+          2e-3 * sn + 3e-3,
         );
       const s = cpu[o + 2]!;
       expect(Math.abs(slot[o + 2]! - s), `${where} shore`).toBeLessThan(2e-3 * Math.abs(s) + 0.1);
@@ -299,6 +303,22 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
     }
     expect(detailed).toBeGreaterThan(0);
     console.log(`render detail: the largest height difference ${(worst * 1000).toFixed(2)} mm`);
+  });
+
+  it('holds the bound with the render detail down to 6 m (D-175)', async () => {
+    const top = peak();
+    const [data] = await load([tileForDirection(top, 6)]);
+    const before = RENDER_DETAIL.finestLevel;
+    RENDER_DETAIL.finestLevel = MAX_TILE_LEVEL;
+    try {
+      const t = tileForDirection(top, MAX_TILE_LEVEL);
+      expect(renderDetailOctaves(t.level, R).length).toBe(5);
+      const { cpu, slot } = await both(t, data!, 0, null, null, null);
+      const worst = compare(t, cpu, slot);
+      console.log(`five octaves: the largest height difference ${(worst * 1000).toFixed(2)} mm`);
+    } finally {
+      RENDER_DETAIL.finestLevel = before;
+    }
   });
 
   it('writes the edits of the CPU twin: corridors, a protected channel, a pad', async () => {
@@ -399,5 +419,52 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
       expect(other, k).toBe(h);
     }
     expect(shared).toBeGreaterThan(30);
+  });
+
+  it("puts the walker's feet on the drawn 3 m facets, within the bound", async () => {
+    const top = peak();
+    const t = tileForDirection(top, MAX_TILE_LEVEL);
+    // The finest level has 3 m between vertices on the 500 km planet.
+    expect(vertexSpacing(t.level, R)).toBeGreaterThan(2.9);
+    expect(vertexSpacing(t.level, R)).toBeLessThan(3.1);
+    const [data] = await load([dataTileFor(t)]);
+    const edits = editsAround(data!, top);
+    const opts: MeshOptions = {
+      radius: R,
+      reliefScale: params.reliefScale,
+      mode: 'biome',
+      detail,
+      lakeShore: true,
+      edits,
+      zoneShift,
+    };
+    const { slot } = await both(t, data!, 0, null, edits, null);
+    // The walker's ground (TerrainRenderer.displaySurfaceAt) against the slot's triangle as the
+    // shared grid draws it at morph 1, at points spread over the tile.
+    const feet = facetSampler(t, data!, opts);
+    const n = TILE_SEGMENTS * 2 ** t.level;
+    const shown = (i: number, j: number) => slot[(j * CUT_EDGE + i) * CUT_VERTEX_FLOATS + 5]!;
+    const r = rng(7, 'feet');
+    let worst = 0;
+    for (let k = 0; k < 2000; k++) {
+      const fx = r.nextFloat() * TILE_SEGMENTS;
+      const fy = r.nextFloat() * TILE_SEGMENTS;
+      const d = cubeFaceUvToDirection(
+        t.face,
+        (t.x * TILE_SEGMENTS + fx) / n,
+        (t.y * TILE_SEGMENTS + fy) / n,
+      );
+      const i = Math.min(TILE_SEGMENTS - 1, Math.floor(fx));
+      const j = Math.min(TILE_SEGMENTS - 1, Math.floor(fy));
+      const a = fx - i;
+      const b = fy - j;
+      const drawn =
+        a >= b
+          ? (1 - a) * shown(i, j) + (a - b) * shown(i + 1, j) + b * shown(i + 1, j + 1)
+          : (1 - b) * shown(i, j) + a * shown(i + 1, j + 1) + (b - a) * shown(i, j + 1);
+      worst = Math.max(worst, Math.abs(feet(d) - drawn));
+    }
+    expect(worst).toBeLessThan(BOUND);
+    console.log(`feet against the drawn facets: ${(worst * 1000).toFixed(2)} mm at most`);
   });
 });

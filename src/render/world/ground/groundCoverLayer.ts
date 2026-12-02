@@ -62,7 +62,7 @@ import { Color, Vector3 } from 'three/webgpu';
 import { placeCameraRelative } from '../../common/cameraRelative';
 import { BuildScheduler, layerLease } from '../../common/buildScheduler';
 import { cubeFaceUvToDirection, directionToCubeFace } from '../../../core/coords';
-import { tileForDirection, tileKeyString, TILE_TEXELS } from '../../../core/tiles';
+import { MAX_TILE_LEVEL, tileForDirection, tileKeyString, TILE_TEXELS } from '../../../core/tiles';
 import type { TileKey } from '../../../core/tiles';
 import { Vec3d } from '../../../core/vec3d';
 import { earthElevation, LAPSE_RATE } from '../../../world/climate';
@@ -84,6 +84,7 @@ import { habitabilityAt } from '../../common/habitabilityTexture';
 import type { ClimateTexture } from '../../common/climateTexture';
 import {
   colorFor,
+  facetSampler,
   lakeSampler,
   mapSample,
   materialAt,
@@ -295,6 +296,15 @@ export function* coverPlacer(
       vd[k * 3 + 2] = d.z;
     }
   }
+  /** The finest mesh's surface under a direction in this chunk (facetSampler, per finest tile). */
+  const facets = new Map<string, (dir: Readonly<Vec3d>) => number>();
+  const facetAt = (dir: Readonly<Vec3d>): number => {
+    const ft = tileForDirection(dir, MAX_TILE_LEVEL);
+    const key = tileKeyString(ft);
+    let f = facets.get(key);
+    if (!f) facets.set(key, (f = facetSampler(ft, data, opts)));
+    return f(dir);
+  };
   /** Weights of the three vertices of the drawn triangle under (sx, sy), and their indices. */
   const tri = { k: [0, 0, 0], w: [0, 0, 0] };
   const triangleAt = (sx: number, sy: number) => {
@@ -463,26 +473,14 @@ export function* coverPlacer(
         dirAt(isx, isy, p);
         if (nearClear && clear!(p, 1, coverClass(it.kind))) continue;
         if (nearWater && inWater(p, 1)) continue;
-        const { k, w } = triangleAt(isx, isy);
-        let bx = 0;
-        let by = 0;
-        let bz = 0;
-        let dx = 0;
-        let dy = 0;
-        let dz = 0;
-        for (let c = 0; c < 3; c++) {
-          const kk = k[c]!;
-          const wc = w[c]!;
-          const ux = vd[kk * 3]!;
-          const uy = vd[kk * 3 + 1]!;
-          const uz = vd[kk * 3 + 2]!;
-          bx += wc * ux * R;
-          by += wc * uy * R;
-          bz += wc * uz * R;
-          dx += wc * ux * vh[kk]!;
-          dy += wc * uy * vh[kk]!;
-          dz += wc * uz * vh[kk]!;
-        }
+        // On the finest mesh's facets, which the terrain draws near a low camera (WP-2.14c).
+        const hp = facetAt(p);
+        const bx = p.x * R;
+        const by = p.y * R;
+        const bz = p.z * R;
+        const dx = p.x * hp;
+        const dy = p.y * hp;
+        const dz = p.z * hp;
         let list = out.get(it.kind);
         if (!list) out.set(it.kind, (list = []));
         list.push(

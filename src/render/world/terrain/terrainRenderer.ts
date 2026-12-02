@@ -152,6 +152,7 @@ import {
   dataTileFor,
   lakeSampler,
   mapSample,
+  facetSampler,
   packTileVertices,
   renderDetailOctaves,
   surfaceSampler,
@@ -344,6 +345,13 @@ export class TerrainRenderer {
     aheadSeconds: LOOK_AHEAD_SECONDS,
   };
   lod: LodOptions = { ...DEFAULT_LOD };
+  /**
+   * The selection's options: `lod`, with a mesh per tile (`?cdlod=0`) no deeper than level 9, as
+   * before WP-2.14c, since those meshes are built on the CPU.
+   */
+  private get selectionLod(): LodOptions {
+    return this.cut ? this.lod : { ...this.lod, maxLevel: Math.min(this.lod.maxLevel, 9) };
+  }
   geomorph = true;
   /** The world view's shared build budget (WP-2.12a); null: one of its own, `buildBudgetMs`. */
   builds: BuildScheduler | null = null;
@@ -1412,6 +1420,7 @@ export class TerrainRenderer {
     oldHabitability.dispose();
     this.detail = new Noise3(rng(world?.seed ?? 0, 'render-detail'));
     this.data.clear();
+    this.facets.clear();
     this.meshes.clear();
     this.pages.clear();
     this.pagedCache.clear();
@@ -1680,7 +1689,7 @@ export class TerrainRenderer {
       return [Math.max(0, u.minHeight) * x, Math.max(0, u.maxHeight) * x];
     };
     const nodeError = (t: TileKey) => this.nodeError(t);
-    let sel = selectTiles(v, ready, this.lod, heightRange, nodeError);
+    let sel = selectTiles(v, ready, this.selectionLod, heightRange, nodeError);
     // Build wanted meshes whose data is cached, best first, within the frame's build budget.
     const lease = layerLease(this.builds, this.ownBuilds, this.buildBudgetMs, 'terrain');
     const wanted = [...sel.wanted].sort((a, b) => b.priority - a.priority);
@@ -1695,7 +1704,7 @@ export class TerrainRenderer {
       }
     }
     lease.close();
-    if (built > 0) sel = selectTiles(v, ready, this.lod, heightRange, nodeError);
+    if (built > 0) sel = selectTiles(v, ready, this.selectionLod, heightRange, nodeError);
     let waiting = 0;
     for (const w of sel.wanted) {
       if (this.canBuild(w.tile)) continue;
@@ -1848,7 +1857,7 @@ export class TerrainRenderer {
       const sel = selectTiles(
         ahead,
         (t) => this.hasData(t),
-        this.lod,
+        this.selectionLod,
         range,
         (t) => this.nodeError(t),
       );
@@ -1920,10 +1929,10 @@ export class TerrainRenderer {
 
   /**
    * Displayed height (m, exaggerated, sea and lakes flat) of the finest surface
-   * under a direction: the level-MAX_TILE_LEVEL surface the finest meshes, trees
-   * and buildings use (render detail and edits included), so an eye a couple
-   * of meters up stays above the drawn ground. Asks for the data tile it needs;
-   * falls back to `displayHeightAt` until it has loaded.
+   * under a direction: the facets of the level-MAX_TILE_LEVEL mesh, 3 m apart (WP-2.14c), as
+   * the CPU twin computes their vertices (render detail and edits included), so the walker's
+   * feet are on the drawn ground. Asks for the data tile it needs; falls back to
+   * `displayHeightAt` until it has loaded.
    */
   displaySurfaceAt(dir: Readonly<Vec3d>, fetch = true): number | null {
     const opts = this.meshOptions();
@@ -1937,15 +1946,21 @@ export class TerrainRenderer {
       if (fetch) this.requestDataTile(key, 1e6);
       return this.displayHeightAt(dir);
     }
-    const uv: CubeFaceUv = { face: 0, u: 0, v: 0 };
-    directionToCubeFace(dir, uv);
-    const size = TILE_TEXELS * (1 << t.level);
-    const sx = uv.u * size - t.x * TILE_TEXELS;
-    const sy = uv.v * size - t.y * TILE_TEXELS;
-    const h = surfaceSampler(t, t.level, data, opts)(sx, sy, dir);
-    const lake = lakeSampler(t, data)(sx, sy);
-    return Math.max(0, h, lake) * this.exaggeration;
+    const k = tileKeyString(t);
+    let f = this.facets.get(k);
+    if (!f || f.data !== data || f.mode !== this.mode) {
+      if (this.facets.size >= 64) this.facets.clear();
+      f = { data, mode: this.mode, at: facetSampler(t, data, opts) };
+      this.facets.set(k, f);
+    }
+    return f.at(dir) * this.exaggeration;
   }
+
+  /** The finest tiles' facet samplers the walker and the cameras stood on lately (displaySurfaceAt). */
+  private readonly facets = new Map<
+    string,
+    { data: TileData; mode: TileViewMode; at: (d: Readonly<Vec3d>) => number }
+  >();
 
   /**
    * What stands on the ground under a direction: the forest density (0..1, the

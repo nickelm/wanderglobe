@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { Noise3 } from '../src/core/noise';
 import { rng } from '../src/core/rng';
+import { cubeFaceUvToDirection } from '../src/core/coords';
 import {
   childTiles,
+  MAX_TILE_LEVEL,
   neighborTile,
   parentTile,
   tileKey,
@@ -21,6 +23,7 @@ import {
   buildTileMesh,
   dataTileFor,
   displacedPosition,
+  facetSampler,
   TILE_VERTEX_COUNT,
 } from '../src/render/common/terrain/tileMesh';
 import type { MeshOptions, TileMeshData } from '../src/render/common/terrain/tileMesh';
@@ -162,11 +165,13 @@ describe('buildTileMesh', () => {
     expect(bent).toBeGreaterThan(0);
   });
 
-  it('gives facets of about 20 to 60 m at the finest level', () => {
-    // docs/visual-style.md Part I, Terrain: facets of roughly 20–60 m at low altitude.
-    const s = vertexSpacing(DEFAULT_LOD.maxLevel, R);
-    expect(s).toBeGreaterThanOrEqual(20);
-    expect(s * Math.SQRT2).toBeLessThanOrEqual(60);
+  it('gives facets of 3 m at the finest level', () => {
+    // docs/visual-style.md Part I, Terrain: 3 m facets under the walker's feet (P-017 package 5,
+    // WP-2.14c); level 9's 24 m, as before, a few hundred meters away.
+    expect(vertexSpacing(DEFAULT_LOD.maxLevel, R)).toBeCloseTo(3, 0);
+    const s9 = vertexSpacing(9, R);
+    expect(s9).toBeGreaterThanOrEqual(20);
+    expect(s9 * Math.SQRT2).toBeLessThanOrEqual(60);
   });
 
   it('has outward normals and puts the origin on the sphere', () => {
@@ -337,5 +342,41 @@ describe('render detail across a face seam', () => {
       shared++;
     }
     expect(shared).toBe(TILE_SEGMENTS + 1);
+  });
+});
+
+describe('the finest facets under the feet', () => {
+  it("is the drawn mesh's triangle at morph 1 (WP-2.14c)", () => {
+    const t = tileKey(2, MAX_TILE_LEVEL, 1777, 2901);
+    const data = fakeData(dataTileFor(t));
+    const m = buildTileMesh(t, { data, parentData: null }, opts);
+    const at = facetSampler(t, data, opts);
+    const n = TILE_SEGMENTS * 2 ** t.level;
+    const r = rng(3, 'facets');
+    for (let k = 0; k < 500; k++) {
+      const fx = r.nextFloat() * TILE_SEGMENTS;
+      const fy = r.nextFloat() * TILE_SEGMENTS;
+      const d = cubeFaceUvToDirection(
+        t.face,
+        (t.x * TILE_SEGMENTS + fx) / n,
+        (t.y * TILE_SEGMENTS + fy) / n,
+      );
+      // The point where the radial through d meets the mesh's triangle, as a height.
+      const i = Math.floor(fx);
+      const j = Math.floor(fy);
+      const a = fx - i;
+      const b = fy - j;
+      const g = (di: number, dj: number) => (j + dj) * V + i + di;
+      const [k0, k1, k2] = a >= b ? [g(0, 0), g(1, 0), g(1, 1)] : [g(0, 0), g(1, 1), g(0, 1)];
+      const p0 = displacedPosition(m, k0!, 1).add(m.origin);
+      const p1 = displacedPosition(m, k1!, 1).add(m.origin);
+      const p2 = displacedPosition(m, k2!, 1).add(m.origin);
+      const nrm = p1.clone().sub(p0).cross(p2.clone().sub(p0));
+      const hit = p0.dot(nrm) / d.dot(nrm) - R;
+      // float32 vertex offsets: a few millimeters.
+      expect(Math.abs(at(d) - hit)).toBeLessThan(0.005);
+    }
+    // 3 m facets.
+    expect(vertexSpacing(t.level, R)).toBeCloseTo(3, 0);
   });
 });

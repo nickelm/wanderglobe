@@ -5,6 +5,7 @@
  * clock and a weather preset. It mirrors the setup of tools/render.preview.ts without that
  * tool's switches; folding the two into one module is a follow-up.
  */
+import { RENDER_DETAIL } from '../src/render/common/terrain/tileMesh';
 import { defaultEpoch, seasonPhase, sunDirection, withLocalTime } from '../src/core/calendar';
 import type { WorldCalendar } from '../src/core/calendar';
 import { CubeGrid } from '../src/core/cubeGrid';
@@ -112,6 +113,8 @@ export async function benchScene(gpu: GpuContext, o: BenchSceneOptions): Promise
   scene.terrain.useCut = process.env.CDLOD !== '0';
   // DETAIL=0: the finest levels and the tiles with edits built on the CPU, as before WP-2.14b.
   scene.terrain.useDetailKernel = process.env.DETAIL !== '0';
+  // DETAIL_LEVEL=12: the render detail's octaves down to the finest level's (D-175; 9 by default).
+  if (process.env.DETAIL_LEVEL) RENDER_DETAIL.finestLevel = Number(process.env.DETAIL_LEVEL);
   scene.terrain.setWorld({
     synth,
     seed: params.seed,

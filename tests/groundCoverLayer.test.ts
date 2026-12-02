@@ -3,7 +3,10 @@ import { Noise3 } from '../src/core/noise';
 import { rng } from '../src/core/rng';
 import { directionToCubeFace } from '../src/core/coords';
 import {
+  MAX_TILE_LEVEL,
+  tileForDirection,
   tileKey,
+  tileKeyString,
   tileSampleDirection,
   TILE_BORDER,
   TILE_STRIDE,
@@ -101,10 +104,10 @@ describe('ground cover chunks', () => {
     expect(placeCoverChunk(t, { i: 3, j: 4 }, data(k7, 0.9), opts, 7, ctx).lists.size).toBe(0);
   });
 
-  it('stands every item on the drawn COVER_TILE_LEVEL triangle, at any exaggeration', () => {
+  it("stands every item on the finest mesh's drawn triangle, at any exaggeration", () => {
+    // The terrain draws the finest level's 3 m facets near a low camera (WP-2.14c).
     const chunk = placeCoverChunk(t, { i: 5, j: 2 }, d7, opts, 7, ctx);
-    const mesh = buildTileMesh(t, { data: d7, parentData: null }, opts);
-    const size = TILE_TEXELS * (1 << t.level);
+    const meshes = new Map<string, ReturnType<typeof buildTileMesh>>();
     const step = TILE_TEXELS / TILE_SEGMENTS;
     const V = TILE_SEGMENTS + 1;
     for (const ex of [1, 3]) {
@@ -112,16 +115,24 @@ describe('ground cover chunks', () => {
       expect(pts.length).toBeGreaterThan(500);
       let worst = 0;
       for (const p of pts) {
-        const uv = directionToCubeFace(p.clone().normalize());
-        const fx = (uv.u * size - t.x * TILE_TEXELS) / step;
-        const fy = (uv.v * size - t.y * TILE_TEXELS) / step;
-        const i = Math.floor(fx);
-        const j = Math.floor(fy);
+        const dir = p.clone().normalize();
+        const ft = tileForDirection(dir, MAX_TILE_LEVEL);
+        const key = tileKeyString(ft);
+        let mesh = meshes.get(key);
+        if (!mesh)
+          meshes.set(key, (mesh = buildTileMesh(ft, { data: d7, parentData: null }, opts)));
+        const size = TILE_TEXELS * (1 << ft.level);
+        const uv = directionToCubeFace(dir);
+        const fx = (uv.u * size - ft.x * TILE_TEXELS) / step;
+        const fy = (uv.v * size - ft.y * TILE_TEXELS) / step;
+        const i = Math.min(TILE_SEGMENTS - 1, Math.floor(fx));
+        const j = Math.min(TILE_SEGMENTS - 1, Math.floor(fy));
         const u = fx - i;
         const v = fy - j;
         const g = (a: number, b: number) => (j + b) * V + (i + a);
         const corners = u >= v ? [g(0, 0), g(1, 0), g(1, 1)] : [g(0, 0), g(1, 1), g(0, 1)];
-        const [a, b, c] = corners.map((k) => displacedPosition(mesh, k, ex).add(mesh.origin)) as [
+        const m = mesh;
+        const [a, b, c] = corners.map((k) => displacedPosition(m, k, ex).add(m.origin)) as [
           Vec3d,
           Vec3d,
           Vec3d,

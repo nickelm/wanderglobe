@@ -20,7 +20,8 @@
  * Border samples may lie on a neighboring face; their direction is still
  * well defined, because the equi-angular warp extends past the face edge.
  *
- * At R = 500 km, level 3 gives about 380 m per texel and level 6 about 48 m.
+ * At R = 500 km, level 3 gives about 380 m per texel, level 6 about 48 m and level 12 about
+ * 0.75 m (3 m between a tile mesh's vertices).
  */
 import { CUBE_FACE_COUNT, cubeFaceUvToDirection, directionToCubeFace } from './coords';
 import type { CubeFace, CubeFaceUv } from './coords';
@@ -34,8 +35,11 @@ export const TILE_SAMPLES = TILE_TEXELS + 1;
 export const TILE_BORDER = 2;
 /** Samples per row of a tile's data, borders included. */
 export const TILE_STRIDE = TILE_SAMPLES + 2 * TILE_BORDER;
-/** Deepest supported level (about 6 m texels at R = 500 km). */
-export const MAX_TILE_LEVEL = 9;
+/**
+ * Deepest supported level: 0.75 m texels and 3 m between a mesh's vertices at R = 500 km
+ * (P-017 package 5, WP-2.14c; 9 before).
+ */
+export const MAX_TILE_LEVEL = 12;
 
 export interface TileKey {
   readonly face: CubeFace;

@@ -83,7 +83,8 @@ export interface LodOptions {
 
 export const DEFAULT_LOD: LodOptions = {
   sseThreshold: 2,
-  maxLevel: 9,
+  // 3 m between vertices at R = 500 km (WP-2.14c; 9 before, which `?cdlod=0`'s meshes keep).
+  maxLevel: 12,
   reliefPerSpacing: 0.05,
   // The data's error is the worst gap in the node against samples four times finer: about ten
   // times the fixed share at the median node on seed 1983 (WP-2.13a), so a twentieth of it

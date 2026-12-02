@@ -53,7 +53,7 @@ import { BuildScheduler, layerLease } from '../../common/buildScheduler';
 import { cubeFaceUvToDirection, directionToCubeFace } from '../../../core/coords';
 import { rng } from '../../../core/rng';
 import type { Rng, WorldSeed } from '../../../core/rng';
-import { tileForDirection, tileKeyString, TILE_TEXELS } from '../../../core/tiles';
+import { MAX_TILE_LEVEL, tileForDirection, tileKeyString, TILE_TEXELS } from '../../../core/tiles';
 import type { TileKey } from '../../../core/tiles';
 import { Vec3d } from '../../../core/vec3d';
 import { NO_LAKE } from '../../../world/gpu/tileSynth';
@@ -80,7 +80,8 @@ import type { BuiltSite, InfraScene } from './infraScene';
 type V3 = Node<'vec3'>;
 
 export const BUILDING_TILE_LEVEL = 8;
-const GROUND_LEVEL = 9;
+/** Level whose surface the structures stand on: the finest mesh's (WP-2.14c). */
+const GROUND_LEVEL = MAX_TILE_LEVEL;
 const LATTICE = 45;
 
 /** Per instance: base xyz (relative to origin), up xyz, ground height, angle, scale x, y, z, tint. */

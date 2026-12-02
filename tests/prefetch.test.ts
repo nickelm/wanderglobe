@@ -152,10 +152,12 @@ describe('tile memory budget', () => {
     for (const h of [2, 20, 200, 1000, 3000, 8000, 20 * KM]) {
       for (const pitch of [0, -10 * DEG, -45 * DEG, -89 * DEG]) {
         const v = view(h, 30 * DEG, pitch, 5 * KM);
+        // The meshes per tile (`?cdlod=0`) this budget holds stop at level 9 (WP-2.14c); the
+        // CDLOD terrain keeps its slots in a pool of its own (D-146).
         const sel = selectTiles(
           v,
           () => true,
-          DEFAULT_LOD,
+          { ...DEFAULT_LOD, maxLevel: 9 },
           () => [0, 5 * KM],
         );
         const bubble = tilesWithin(v.eye.clone().normalize(), PROMOTION_BUBBLE, R, BUBBLE_LEVEL);

@@ -28,7 +28,8 @@
 import type { ZoneShift } from '../zoneLook';
 import { zoneCellOfSample } from '../zoneLook';
 import { seamDirection } from './cutGrid';
-import { cubeFaceUvToDirection } from '../../../core/coords';
+import { cubeFaceUvToDirection, directionToCubeFace } from '../../../core/coords';
+import type { CubeFaceUv } from '../../../core/coords';
 import type { Noise3 } from '../../../core/noise';
 import { parentTile, tileKey, TILE_BORDER, TILE_STRIDE, TILE_TEXELS } from '../../../core/tiles';
 import type { TileKey } from '../../../core/tiles';
@@ -264,10 +265,19 @@ export function mapSample(t: TileKey, d: TileKey, sx: number, sy: number): [numb
   ];
 }
 
+/**
+ * The render detail's finest octaves (D-175): a level adds the octaves its vertex spacing can
+ * draw (wavelengths of at least two spacings) up to `finestLevel`; the levels below it refine
+ * that level's surface without new relief, which WP-2.15's micro-relief brings by terrain type.
+ * 9 (24 m) as before WP-2.14; 12 adds octaves down to 6.25 m. Read when a world is set.
+ */
+export const RENDER_DETAIL = { finestLevel: 9 };
+
 /** Render-detail octaves for a level below the finest bake (wavelengths ≥ 2 vertex spacings). */
 export function renderDetailOctaves(level: number, radius: number): number[] {
   const out: number[] = [];
-  for (let lambda = 100; lambda >= 2 * vertexSpacing(level, radius); lambda /= 2) out.push(lambda);
+  const floor = 2 * vertexSpacing(Math.min(level, RENDER_DETAIL.finestLevel), radius);
+  for (let lambda = 100; lambda >= floor; lambda /= 2) out.push(lambda);
   return level > MAX_BAKED_LEVEL ? out : [];
 }
 
@@ -318,6 +328,49 @@ export function surfaceSampler(
     return h + detail;
   };
   return grade ? (sx, sy, dir) => grade(dir, surface(sx, sy, dir)) : surface;
+}
+
+/**
+ * The surface a tile's mesh draws at morph 1 under a direction (displayed height before
+ * exaggeration: the sea flat at 0, a lake at its level): the triangle of its vertex grid that
+ * holds the point, split along (i, j)–(i+1, j+1) as the meshes and the shared grid are, between
+ * the vertices' heights as `buildTileMesh` computes them (the CPU twin of the GPU's; WP-2.14c).
+ * Where the walker stands on the finest level's 3 m facets, its feet are on this surface.
+ * `dir` must lie in tile `t`; `data` is its data tile. Vertex heights are cached per sampler.
+ */
+export function facetSampler(
+  t: TileKey,
+  data: TileData,
+  opts: MeshOptions,
+): (dir: Readonly<Vec3d>) => number {
+  const own = surfaceSampler(t, t.level, data, opts);
+  const lake = lakeSampler(t, data);
+  const n = TILE_SEGMENTS * (1 << t.level);
+  const cache = new Map<number, number>();
+  const d = new Vec3d();
+  const vertex = (i: number, j: number): number => {
+    const k = j * V + i;
+    let h = cache.get(k);
+    if (h === undefined) {
+      seamDirection(t.face, t.x * TILE_SEGMENTS + i, t.y * TILE_SEGMENTS + j, n, d);
+      h = displayHeight(own(i * STEP, j * STEP, d), lake(i * STEP, j * STEP));
+      cache.set(k, h);
+    }
+    return h;
+  };
+  const uv: CubeFaceUv = { face: 0, u: 0, v: 0 };
+  return (dir) => {
+    directionToCubeFace(dir, uv);
+    const fx = uv.u * n - t.x * TILE_SEGMENTS;
+    const fy = uv.v * n - t.y * TILE_SEGMENTS;
+    const i = Math.min(TILE_SEGMENTS - 1, Math.max(0, Math.floor(fx)));
+    const j = Math.min(TILE_SEGMENTS - 1, Math.max(0, Math.floor(fy)));
+    const a = fx - i;
+    const b = fy - j;
+    if (a >= b)
+      return (1 - a) * vertex(i, j) + (a - b) * vertex(i + 1, j) + b * vertex(i + 1, j + 1);
+    return (1 - b) * vertex(i, j) + a * vertex(i + 1, j + 1) + (b - a) * vertex(i, j + 1);
+  };
 }
 
 /**
