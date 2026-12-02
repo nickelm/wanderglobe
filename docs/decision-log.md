@@ -685,21 +685,29 @@ Built in WP-2.4b and c (2026-12-02): the built-up radius is 10 m × √populatio
 
 **Decision** (Niklas, 2026-12-02). As recommended: zero pixels for the selection's pops; the morph's own step is measured, not gated. No pops were visible in the browser.
 
-### D-171 · 2026-12-02 · open · The interim styles without grids, towers and microdistricts
+### D-171 · 2026-12-02 · holds · The interim styles without grids, towers and microdistricts
 
 **Question.** D-068 removes the grid, tower and microdistrict styles. The styles were seven, named after Earth's regions: western, eastern bloc (gray concrete, microdistricts), mediterranean, nordic, arid, american (a grid, a downtown of towers) and southeast asian (shophouses round a skyline of towers); each naming flavor prefers three of them in order, and a climate gate passes a refused style to the next. **Today** (WP-2.4b) there are five: western, mediterranean, nordic, arid and tropical, the southeast asian palette without its towers and arcades, gated to tropical biomes. The flavors' preferences were refilled from the five (the flavor that led with eastern bloc now leads with western, the arid flavor falls back to mediterranean, then western). Over every settlement of seeds 1983, 4 and 7: western 65%, nordic 19%, mediterranean 10%, arid 6%, tropical under 1%. **Options.** (a) As built. (b) Four, the tropical palette folded into mediterranean. (c) New invented styles now (timber-framed, upland stone, wattle and thatch of the steppe) in place of the regional names, before the history simulation's cultures. **Recommendation.** (a) until phase 3: the history simulation will own cultures and their looks (D-046), so styles made now would soon be replaced; western's share is high because it is every flavor's fallback where a climate gate refuses.
 
-### D-172 · 2026-12-02 · open · Hamlets are placed with the reach before WP-2.4
+**Decision** (Niklas, 2026-12-02). As recommended: the five interim styles stay as built until the history simulation owns cultures (D-046).
+
+### D-172 · 2026-12-02 · holds · Hamlets are placed with the reach before WP-2.4
 
 **Question.** D-142 shrinks the built-up radius (a village from 500 m to 200–316 m, towns under 2,500 people from 500 m to 316–500 m). The graph keeps hamlets 2 km beyond a larger settlement's built-up radius, so the new radius would let hamlets come up to 300 m nearer villages and small towns, which changes the graph's hamlets and with them the tracks, the parishes, the zones' merge and the benchmark's walk. **Today** (WP-2.4b) the placement keeps 10 m × √population from 500 m (`placementRadius`, `src/world/graph/urban.ts`): the graph's settlements are those WP-2.3 measured against D-067, and only the urban extents, the plans and the world view take the new radius. **Options.** (a) As built. (b) Place with the built-up radius and measure D-067's densities again (`tools/density.preview.ts`). **Recommendation.** (a); revisit with the zone tier (WP-2.5), which places farmsteads round villages and hamlets.
 
-### D-173 · 2026-12-02 · open · Walls and gates on a town's ring
+**Decision** (Niklas, 2026-12-02). As recommended: hamlets keep the placement reach from before WP-2.4 until the zone tier (WP-2.5).
+
+### D-173 · 2026-12-02 · holds · Walls and gates on a town's ring
 
 **Question.** The organic plans of WP-2.4 give towns and cities a ring between the core and the rest, where a wall would stand in a walled town, and their radial streets cross it where gates would be; the plans draw the ring as a street. **Today** no wall, gate or tower is built on it. **Options.** (a) No walls. (b) Walls of stone along the ring with a gatehouse where each radial street crosses it and towers at its corners, for every city and the larger towns, from the settlement kit, a few hundred triangles per hundred meters. (c) Walls only where the history simulation records a war or a frontier (phase 3). **Recommendation.** (b) as a small package after WP-2.4, with (c) deciding later which walls stand whole and which are ruined: walls are a strong landmark from afar (pillar 3) and a natural frame for quests at the gates.
 
-### D-174 · 2026-12-02 · open · The modern items left outside the settlements
+**Decision** (Niklas, 2026-12-02). As recommended: walls of stone along the ring, gatehouses where radial streets cross it and towers at its corners, for every city and the larger towns, as a small package after WP-2.4 (WP-2.39); the history simulation later decides which walls stand whole and which are ruined.
+
+### D-174 · 2026-12-02 · holds · The modern items left outside the settlements
 
 **Question.** WP-2.4 removed the settlements' modern kinds (D-043). Outside `src/world/settlements/` a few remain: the infrastructure scene's `industry` site kind (no code creates one; its scatter now draws workshops, kilns and granaries), the map overlay's marks for a fuel depot and works (`src/render/map/overlays/`), the effects sandbox's and preview's `works` scenes (`src/sandbox/`, `tools/effects.preview.ts`), and the lit window bands and streetlights that WP-2.28 recasts. **Options.** (a) Leave them to WP-2.28, lamps and smoke, which recasts lights and plumes. (b) Remove the unused site kind and the map's marks now. **Recommendation.** (a): WP-2.28 owns lights and smoke, and the sandbox's scenes are its test bed; the unused site kind goes with it.
+
+**Decision** (Niklas, 2026-12-02). As recommended: the unused site kind, the map's marks and the sandbox's works scenes go with WP-2.28, lamps and smoke.
 
 ## Decisions on P-027, living adventurers
 
