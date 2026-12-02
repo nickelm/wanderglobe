@@ -24,7 +24,7 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 | WP-2.4  | Settlement plans from organic cores        | done        | D-068, D-142, D-171 to D-174; `GENERATOR_VERSION` 8; signed off 2026-12-02.             |
 | WP-2.14 | Levels 11 and 12, GPU detail               | done        | P-017 package 5, D-099, D-175 to D-179; signed off 2026-12-02.                          |
 | WP-2.39 | Walls and gates on a town's ring           | done        | D-173, D-186 to D-188; signed off 2026-12-02.                                           |
-| WP-2.40 | Mountain ridges: sawtooth and spikes       | in progress | Niklas, 2026-12-02; the 11-float vertex (D-177).                                        |
+| WP-2.40 | Mountain ridges: sawtooth and spikes       | handed over | 2.40a and b; D-189 to D-191 open; `GENERATOR_VERSION` 9.                                |
 | WP-2.35 | Openings, the layered ground               | open        | P-025 package 1; D-110, D-111.                                                          |
 | WP-2.36 | Indoor light and the transition            | open        | P-025 package 2; D-114.                                                                 |
 | WP-2.24 | Movement tuning                            | open        | P-019 package 5.                                                                        |
@@ -57,6 +57,9 @@ Open entries in `docs/decision-log.md`, each with what the code does today and a
 - [ ] **P-002** the shape of the difficulty curve (cap 100 is set, D-052); **P-005** binding versus defeating an aspect.
 - [ ] **D-158** faction switching: recommended, a new game only for now.
 - [ ] **D-159** what normal speed is (1:1 or a compressed day), and with it the historian's tick over the population field: recommended, prototype both in phase 5.
+- [ ] **D-189** how sharp a mountain crest may be: recommended, as built (crests rounded over 120 m or 2.5 samples, octaves faded before they alias, the gullies turned by a rounded alpine slope), with sharper rock from WP-2.15 and P-029; the ranges read rounder than before, and taller alpine relief (1,150 m) is the option if they look too soft.
+- [ ] **D-190** what the slot's 11-word vertex holds: recommended, as built (heights float32, the rest half floats, a word and a half free for P-029's normal; 744 slots in 138 MB).
+- [ ] **D-191** the vertex of the meshes of `?cdlod=0`: recommended, left at 17 floats, the meshes retired with WP-2.19.
 - [ ] **P-029** facets only where the ground is craggy: recommended, smooth shading on soft ground and facets kept on rock, keyed to the landform and lithology, in a small package after WP-2.40.
 - [ ] **P-028** cozy houses: recommended, proportions and a warm palette at every level in a small package after WP-2.39, then a house grammar under 1 km with WP-2.7.
 - [ ] **D-169** what the fallen leave: toy-like remains without blood that give way to the pack after a world day, which would change the tone rule on bodies.
@@ -88,6 +91,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 
 - [ ] The land's shading pops at a split or merge of levels 10 to 12 (D-178): accepted by Niklas (2026-12-02); the fix, the parent's surface attributes in each slot, waits until the pops show.
+- [ ] A river's carved channel through high alpine relief can leave a wall one sample wide beside it (WP-2.40's measures: one spot on seed 1983's third range, 126 m over its neighbors); the channel's banks rise at 4% from the water and meet steep ground abruptly.
 - [ ] Gardens and streets do not line up on the ground in some settlements (Niklas, 2026-12-02; examples to follow).
 - [ ] Some settlements lack their ground texture (Niklas, 2026-12-02).
 - [ ] The benchmark's walk spends much of its length under the canopy (Niklas, 2026-12-02). By design it runs from a village over open ground into closed forest (the edge 250 m out, 510 m in all) to measure trees; a meadow path beside it would measure open ground without breaking the walk's series since WP-1.11.

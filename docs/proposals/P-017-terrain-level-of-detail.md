@@ -610,3 +610,27 @@ The walk at the package's base (`7fcdeef`, in a separate worktree) and with WP-2
 | WP-2.39 |     93 |         32 / 33 |       0.61 / 0.71 M |               53 |                    0.42 / 0.57 |                     30.6 |             2,149 |                       0 |
 
 The medians are the same; the maxima differ by the terrain's streaming under a loaded machine (two leaves, 0.04 M triangles at the worst frame), not by the walls. Where walls are drawn, the headless renders' counts (`PERF=2`, seed 1983, the city layer alone) give their cost: no draw call is added (walls go into their chunk's mesh and the settlement's prisms), and the city layer's triangles rise from 0.052 to 0.059 M in the 1 km city view, 0.012 to 0.019 M in the 300 m town view, 0.058 to 0.075 M from the city's road and 0.015 to 0.024 M from the walled town's road, well inside the style guide's 0.3 M for buildings. What only the G14 can show: the frame time of a walk past a walled town at full screen (the walk path does not pass one; a path through a gate would), and whether the walls' few large faces cost anything on a GPU at all.
+
+### Ridges and the 11-word vertex (WP-2.40, lavapipe, 2026-12-02)
+
+The summit and the walk at the package's base (`bc3b6d3`, in a separate worktree, generator 8) and with WP-2.40a and b (generator 9), on the paths as laid out for generator 8 so both runs fly the same poses, at WP-2.14's settings: `STEP=1`, 640 × 352, every frame checked (`CHECKS=1`, `CHECK_CONTROL=1`, `GROUND=0`), fair weather at 11:00, seed 1983, on lavapipe in a cloud container while renders ran beside both runs (and the full check beside the second), so the times say only which way a change goes, if that.
+
+| Path   | Run    | Draws p50 / max | Triangles p50 / max | Leaves drawn max | Deepest | Nodes visited max | Slots max | Terrain section mean (ms) | GPU wait p50 (ms) | Frames waiting for data |
+| ------ | ------ | --------------: | ------------------: | ---------------: | ------: | ----------------: | --------: | ------------------------: | ----------------: | ----------------------: |
+| summit | before |         12 / 12 |       0.49 / 0.72 M |               88 |      12 |               402 |       432 |                      7.00 |             1,046 |                       0 |
+| summit | after  |         12 / 12 |       0.50 / 0.75 M |               91 |      12 |               390 |       394 |                      9.60 |             1,173 |                       0 |
+| walk   | before |         32 / 33 |       0.59 / 0.68 M |               52 |      12 |               370 |       395 |                      8.71 |             1,995 |                       0 |
+| walk   | after  |         32 / 33 |       0.59 / 0.66 M |               51 |      12 |               370 |       393 |                     10.29 |             2,164 |                       0 |
+
+| Path   | Run    | Checked frames | Cracks: frames / max px | T-junctions: frames / max | Pops: frames / max px / p95 | Pops of the selection: frames / max px | Coplanar: frames / max px |
+| ------ | ------ | -------------: | ----------------------: | ------------------------: | --------------------------: | -------------------------------------: | ------------------------: |
+| summit | before |             61 |                   0 / 0 |                     0 / 0 |            30 / 2,269 / 621 |                                2 / 143 |                     0 / 0 |
+| summit | after  |             61 |                   0 / 0 |                     0 / 0 |          10 / 2,428 / 1,128 |                                  0 / 0 |                     0 / 0 |
+| walk   | before |             93 |                   0 / 0 |                     0 / 0 |                7 / 200 / 15 |                                3 / 199 |                     0 / 0 |
+| walk   | after  |             93 |                   0 / 0 |                     0 / 0 |                 8 / 183 / 5 |                                2 / 183 |                     0 / 0 |
+
+What the runs say:
+
+- **The packed vertex keeps the cut whole.** No crack, T-junction or coplanar pixel on either path; the controls fail as they should (80,000 and 140,000 crack pixels with the nearest leaf hidden). A render of the summit path's opening frame with the 16-float slot and with the 11-word one differs in 38 of 691,200 pixels by more than 8 of 255, so the half floats change nothing visible.
+- **The pool has room.** A slot is 185,900 bytes instead of 270,400, and the pool holds 744 slots (728 usable before the least recently used are freed) in 138.3 MB, where it held 512 (496) in 138.4 MB. In this window the cut keeps at most 394 to 432 slots, as before; on the G14 at 5121 × 2160 the summit filled all 512, which the larger pool should now hold with room to spare. Not yet run on the G14.
+- **The summit draws as much as before.** The rounder range costs the same leaves and triangles (88 against 91 leaves, 0.49 against 0.50 M triangles at the median); the morph's pops fell from 30 frames to 10 (their largest frame is the turn at the top, as before), and the selection's from 2 frames to none. The times rose in the second run under a heavier load in the container and say nothing here.

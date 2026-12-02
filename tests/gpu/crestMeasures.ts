@@ -21,6 +21,8 @@ export interface CrestMeasures {
   /** The window's lowest and mean heights (m). */
   low: number;
   mean: number;
+  /** The mean rise between neighboring samples along the axes (m per sample): how rugged the window is. */
+  rise: number;
   /** Where the sharpest crest sample lies in the window (x, y). */
   sharpAt: [number, number];
 }
@@ -36,6 +38,12 @@ export function measureCrests(h: Float32Array, w: number, spike = 20): CrestMeas
     low = Math.min(low, v);
     total += v;
   }
+  let rise = 0;
+  for (let y = 0; y < w - 1; y++)
+    for (let x = 0; x < w - 1; x++)
+      rise +=
+        Math.abs(h[y * w + x + 1]! - h[y * w + x]!) + Math.abs(h[(y + 1) * w + x]! - h[y * w + x]!);
+  rise /= 2 * (w - 1) * (w - 1);
   let sharpAt: [number, number] = [0, 0];
   let sharpBest = 0;
   const at = (x: number, y: number) => h[y * w + x]!;
@@ -84,6 +92,7 @@ export function measureCrests(h: Float32Array, w: number, spike = 20): CrestMeas
     peak,
     low,
     mean: total / h.length,
+    rise,
     sharpAt,
   };
 }
