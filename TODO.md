@@ -53,6 +53,12 @@ Open entries in `docs/decision-log.md`, each with what the code does today and a
 
 - [ ] **D-096** the free camera: every build until phase 4, then `?dev`; P copies the view, G toggles collision; the wheel sets speed, not the field of view.
 - [ ] **P-002** the shape of the difficulty curve (cap 100 is set, D-052); **P-005** binding versus defeating an aspect.
+- [ ] **D-158** faction switching: recommended, a new game only for now.
+- [ ] **D-159** what normal speed is (1:1 or a compressed day), and with it the historian's tick over the population field: recommended, prototype both in phase 5.
+- [ ] **D-169** what the fallen leave: toy-like remains without blood that give way to the pack after a world day, which would change the tone rule on bodies.
+- [ ] **P-027**'s other open questions (observer mode's clock, rally flags taken down or merged, several starts, the race's end, knowledge after a jump, Follow ticked on leaving and a cap on followed heroes, seeded combat, hostile factions in the roll, portal reach, gating high-level takeovers, multiplayer transport, simulated companions, crowding, the default population, the battle bubble).
+
+Decided on 2026-12-01: living adventurers, a sixth pillar (D-148 to D-156; P-027, `docs/proposals/living-adventurers.md`; `docs/design.md` version 0.2): one shared timeline with acceleration only in observer mode and passive travel; ordinary quests per adventurer, shared and permanent world events, the shards a race; two fidelity levels; MMO death under control, permadeath without, a desperate state between; three to five factions with PvP, one per game; a population of hundreds to thousands with legacy; a browser with chronicles and subscriptions; multiplayer kept possible. The same day Niklas accepted P-027 (D-157 holds: the packages across phases 3 to 10) and revised it: the population field and heroes instantiated on observation, with accounting and seen-hero records (D-160, superseding D-154; D-161), backstories from the record's unnamed deeds (D-162), search of about 100 heroes within 100 km (D-163), no offline simulation and the rules for leaving a hero (D-164), and a headless population prototype first, as phase 3's first package (D-165). After a second review: Follow as the player's mark and the way heroes persist, meeting as interaction (D-166), rally flags (D-167), armies the player's hero may join (D-168); D-169 (the remains of the fallen) stays open. D-170 was reserved and not used.
 
 Decided on 2026-11-30: P-025, openings in the terrain for tunnels, caves and dungeons (D-110 to D-115, which also decide D-103), now WP-2.35 to WP-2.37.
 
@@ -89,4 +95,4 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 
 ## Next: Phase 3, History Simulation
 
-From `docs/design.md`, Section 15. Starts when phase 2 closes: peoples, cultures, factions, religions, wars and ruins over simulated millennia, with a readable history record and a naming system (D-046; P-013). The sundering is its first event. P-026's thresholds, monument layer, kit and works in the history record open it.
+From `docs/design.md`, Section 15. Starts when phase 2 closes: peoples, cultures, factions, religions, wars and ruins over simulated millennia, with a readable history record and a naming system (D-046; P-013). The sundering is its first event. P-027 opens it with the headless population prototype, which gates the later adventurer work (D-165), and adds the playable factions, a record that accepts events and claimable deeds during play, and the population field at world scale. P-026's thresholds, monument layer, kit and works in the history record open it.

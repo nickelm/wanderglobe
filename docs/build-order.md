@@ -491,32 +491,32 @@ From P-026, section 10 (D-130, 2026-11-30); in the run order after WP-2.17, loca
 
 ## Phase 3: History simulation — next
 
-Peoples, cultures, factions, religions, wars and ruins over simulated millennia, with a readable history record and a naming system (D-046; P-013). The sundering is its first event (Section 6; P-005). From P-025 (D-115): the record lists underground traces (mines, crypts, barrows, the halls of digging peoples, cisterns) with an anchor and a kind. From P-026 (D-123 to D-129), four packages in order: thresholds and structures in the world graph (passes, gorges, valley mouths, harbor mouths, narrows, crossings, isthmuses and re-measured summits on the eroded grid; the main roads' valley bridges, tunnels and causeways); the monument layer (three levels to 40 km, the `monument` model class, `VIEWS=reveal`, an _approach_ benchmark path); the monument kit (eight kinds first, each in the states of the decay ladder, and the broken bridge patched with a later span); works in the history record (builders, purposes, events, reuse, decay and gaps with causes, names), placed in the world from the record.
+Peoples, cultures, factions, religions, wars and ruins over simulated millennia, with a readable history record and a naming system (D-046; P-013). The sundering is its first event (Section 6; P-005). From P-025 (D-115): the record lists underground traces (mines, crypts, barrows, the halls of digging peoples, cisterns) with an anchor and a kind. From P-026 (D-123 to D-129), four packages in order: thresholds and structures in the world graph (passes, gorges, valley mouths, harbor mouths, narrows, crossings, isthmuses and re-measured summits on the eroded grid; the main roads' valley bridges, tunnels and causeways); the monument layer (three levels to 40 km, the `monument` model class, `VIEWS=reveal`, an _approach_ benchmark path); the monument kit (eight kinds first, each in the states of the decay ladder, and the broken bridge patched with a later span); works in the history record (builders, purposes, events, reuse, decay and gaps with causes, names), placed in the world from the record. From P-027 (D-153, D-157, D-160 to D-165), four packages in order: first the population prototype, headless, for one region (the field, the deterministic sampler, accounting, release and re-search, seen-hero records, with automated checks of consistency and balance), which every later adventurer package depends on (D-165); then the factions derived from the record (three to five, their capitals, sanctuaries, attitudes and territories); the live record, which accepts events, claimable deeds and world-state edits during play; and the population field at world scale, advanced by the historian's tick during play.
 
 ## Phase 4: Director and zones — later
 
-Start selection, level bands by road distance over the world's zones (D-044, moved into the graph), zone briefs and the first specialists (P-007, P-010 to P-015; D-045, D-057 to D-064), among them the diorama maker (D-071). From P-016: diorama placement by zone brief (weights, budgets, moods, relations; a village inserted where a zone lacks one), then by history record (traces as must-place instances within about 2 km). From P-025 (D-115): underground sites in the graph, from cave candidates of the landform and rock layers and from history traces, delves among them (long tunnels grown into dungeons); their layouts from a brief, built from a kit or as contained natural shapes. From P-026: the landmark placer frames works (viewsheds, reveal points, approach rhythm, hub glimpses, orientation and size, viewpoints, commissions through the historian, mysteries kept) and the diorama maker furnishes their feet; pilgrimages with their stairs and stations; domains, a dragon's first.
+Start selection, level bands by road distance over the world's zones (D-044, moved into the graph), zone briefs and the first specialists (P-007, P-010 to P-015; D-045, D-057 to D-064), among them the diorama maker (D-071). From P-016: diorama placement by zone brief (weights, budgets, moods, relations; a village inserted where a zone lacks one), then by history record (traces as must-place instances within about 2 km). From P-025 (D-115): underground sites in the graph, from cave candidates of the landform and rock layers and from history traces, delves among them (long tunnels grown into dungeons); their layouts from a brief, built from a kit or as contained natural shapes. From P-026: the landmark placer frames works (viewsheds, reveal points, approach rhythm, hub glimpses, orientation and size, viewpoints, commissions through the historian, mysteries kept) and the diorama maker furnishes their feet; pilgrimages with their stairs and stations; domains, a dragon's first. From P-027: a start per faction, level bands from several starts, faction home zones, sanctuaries and contested zones in the graph; the population field's cells become the zones.
 
-## Phase 5: Character and combat — later
+## Phase 5: Adventurers, character and combat — later
 
-Character creation, classes, attributes, leveling, basic mobs and tab-target combat (P-002, P-003, P-004). From P-016: the encounter designer fills dioramas' threat slots, and a cleared camp stays cleared. From P-025: encounters in underground rooms, with mobs on the floor plan.
+Character creation, classes, attributes, leveling, basic mobs and tab-target combat (P-002, P-003, P-004). From P-027 (D-148 to D-165): the adventurer record for the player and the simulation alike; the decision layer of traits and goals; the calibration on headless fights; the persistent heroes' abstract simulation; heroes sampled into the world round the player, promoted and released; control, switching, following, rally flags, reach and observer mode; death, the desperate state and the news; PvP; the roll of adventurers. The phase is large and splits when it opens (D-157). From P-016: the encounter designer fills dioramas' threat slots, and a cleared camp stays cleared. From P-025: encounters in underground rooms, with mobs on the floor plan.
 
-## Phase 6: Quests and settlements — later
+## Phase 6: Quests, settlements and chronicles — later
 
-Quest givers, side quests and regional chains generated from briefs and history (P-012). From P-016: quests from diorama hooks (found, given, chained, discovery), with diorama states kept in the save. From P-025: quests bound to underground sites, their states in the save.
+Quest givers, side quests and regional chains generated from briefs and history (P-012). From P-027: quests taken by every adventurer, with per-adventurer state; chronicles, the story sifter and the timelines. From P-016: quests from diorama hooks (found, given, chained, discovery), with diorama states kept in the save. From P-025: quests bound to underground sites, their states in the save.
 
-## Phase 7: Gear and loot — later
+## Phase 7: Gear, loot and legacy — later
 
-Procedural items, rarity tiers, vendors and inventory.
+Procedural items, rarity tiers, vendors and inventory. From P-027: gear in the simulation; heirlooms, descendants and memorials.
 
 ## Phase 8: Travel network — later
 
-Mounts, griffin routes, ships and airships, portals and map discovery (P-008). From P-026: dormant portal rings that the portal network may reawaken.
+Mounts, griffin routes, ships and airships, portals and map discovery (P-008). From P-026: dormant portal rings that the portal network may reawaken. From P-027: passive travel with time acceleration or a switch of adventurer, and news on arrival (D-149, D-164); the reach that portal magic gives (D-163).
 
 ## Phase 9: The sundered god — later
 
-Shard placement, terrain-derived aspects, the main quest line and the final battle (P-005). From P-025: an aspect's depth may lie at the bottom of an underground site. From P-026: works around the shards (wardens' fortresses, sealed gates, works corrupted by an aspect's land).
+Shard placement, terrain-derived aspects, the main quest line and the final battle (P-005). From P-025: an aspect's depth may lie at the bottom of an underground site. From P-026: works around the shards (wardens' fortresses, sealed gates, works corrupted by an aspect's land). From P-027: world events (sieges, the fall of fortresses, wars between factions), armies of adventurers and their battles, with the player's hero among them (D-168), and the race for the shards (D-150).
 
 ## Phase 10: Validation and polish — later
 
-Simulated playthroughs, pacing checks, audio, effects and balancing.
+Simulated playthroughs, pacing checks, audio, effects and balancing. From P-027: a long soak of the population (budgets, faction balance, death and arrival rates) and a review of the multiplayer rules (D-156).
