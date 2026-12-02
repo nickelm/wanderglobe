@@ -97,10 +97,12 @@ export const TILE_SYNTH_TUNING = {
   /**
    * High mountains: ridged octaves of `alpineRelief` m at
    * `alpineWavelength` × the first detail wavelength, over ground from
-   * `alpineHeight[0]` to `alpineHeight[1]` m (physical) with mountain uplift.
+   * `alpineHeight[0]` to `alpineHeight[1]` m (physical) with mountain uplift. The relief is a
+   * pair, [young, old], blended by the range's crest age as the crests are (WP-2.40c): young
+   * ranges stand taller and steeper, old ones are worn lower. [900, 900] for the kernel before.
    */
   alpineHeight: [1500, 4000] as [number, number],
-  alpineRelief: 900,
+  alpineRelief: [1150, 900] as [number, number],
   alpineWavelength: 1.6,
   /** Extra alpine relief (fraction) on the highest ground, ramped over these heights (m). */
   alpineSummit: 0.8,
@@ -894,7 +896,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     if (alpine > 0.0) {
       lambda = LAMBDA0 * ${f(t.alpineWavelength)};
       // The highest massifs tower more (Everest over the Himalaya).
-      var pa = ${f(t.alpineRelief)} * alpine
+      var pa = mix(${f(t.alpineRelief[0])}, ${f(t.alpineRelief[1])}, crestAge) * alpine
         * (1.0 + ${f(t.alpineSummit)} * smoothstep(${f(t.alpineSummitHeight[0])}, ${f(t.alpineSummitHeight[1])}, base));
       for (var o = 0u; o < 2u; o++) {
         if (lambda < 2.0 * sampleSpacing) { break; }

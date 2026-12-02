@@ -59,10 +59,10 @@ const SPIKE = 20;
 /** Each variant switches components of the tile kernel off (TILE_SYNTH_TUNING). */
 const VARIANTS: Record<string, Partial<typeof TILE_SYNTH_TUNING>> = {
   full: {},
-  'no alpine': { alpineRelief: 0 },
+  'no alpine': { alpineRelief: [0, 0] },
   'no gullies': { gullies: 0 },
   'no octaves': { detailPlains: 0, detailPerUplift: 0 },
-  'global only': { alpineRelief: 0, gullies: 0, detailPlains: 0, detailPerUplift: 0 },
+  'global only': { alpineRelief: [0, 0], gullies: 0, detailPlains: 0, detailPerUplift: 0 },
 };
 
 /** A hillshade of a window: light from the northwest at 40°, with height tinted. */
