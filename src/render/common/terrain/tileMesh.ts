@@ -8,7 +8,7 @@
  * - Positions are relative to a float64 tile origin (the tile center on the
  *   sphere). The renderer places the mesh at origin − eye.
  * - Heights: tiles up to the finest baked level read their own TileData.
- *   Deeper tiles read the level-MAX_BAKED_LEVEL ancestor (bilinear) and add
+ *   Deeper tiles read the level-MAX_BAKED_LEVEL ancestor (Catmull-Rom, `dataHeight`) and add
  *   render detail noise, a pure function of direction like the bake, so
  *   neighbors still agree.
  * - The sea is drawn flat at sea level; land is exaggerated. `height` holds
@@ -209,23 +209,63 @@ function edgeVertex(e: number, k: number): number {
   }
 }
 
-/** Bilinear height in a TileData at fractional sample coordinates (clamped into the border). */
-function bilinear(data: TileData, fx: number, fy: number): number {
+/**
+ * Catmull-Rom weights of the four samples round a fraction t (WP-2.40c): the curve passes
+ * through the samples and its slope is continuous across them.
+ */
+function catmullRom(t: number, w: number[]): void {
+  const t2 = t * t;
+  const t3 = t2 * t;
+  w[0] = 0.5 * (-t3 + 2 * t2 - t);
+  w[1] = 0.5 * (3 * t3 - 5 * t2 + 2);
+  w[2] = 0.5 * (-3 * t3 + 4 * t2 + t);
+  w[3] = 0.5 * (t3 - t2);
+}
+const WX = [0, 0, 0, 0];
+const WY = [0, 0, 0, 0];
+
+/**
+ * The data's height at fractional sample coordinates (clamped into the border): Catmull-Rom
+ * through the 4 × 4 samples round the point, which meets the samples where they lie and keeps
+ * the slope continuous between them (WP-2.40c). Bilinear before, whose slope broke at every
+ * sample line, so the levels from 9 on drew each 48 m cell as an almost flat patch with a crease
+ * round it, which the flat facets shaded as a square. Its outer samples stay on the data's cube
+ * face: along a face's edge both faces then read the same samples, also by a cube corner,
+ * where the borders beyond the corner differ; at a sample it reads that sample alone.
+ */
+function dataHeight(data: TileData, fx: number, fy: number): number {
   const lo = -TILE_BORDER;
   const hi = TILE_TEXELS + TILE_BORDER;
   const x = Math.min(hi, Math.max(lo, fx));
   const y = Math.min(hi, Math.max(lo, fy));
   const x0 = Math.min(hi - 1, Math.floor(x));
   const y0 = Math.min(hi - 1, Math.floor(y));
-  const tx = x - x0;
-  const ty = y - y0;
+  catmullRom(x - x0, WX);
+  catmullRom(y - y0, WY);
+  // The outer samples of the stencil stay on the face (in the data's coordinates, within its
+  // border); the two round the point are read wherever they lie, as bilinear read them.
+  const n = TILE_TEXELS << data.key.level;
+  const ox = data.key.x * TILE_TEXELS;
+  const oy = data.key.y * TILE_TEXELS;
+  const xLo = Math.min(x0, Math.max(lo, -ox));
+  const xHi = Math.max(x0 + 1, Math.min(hi, n - ox));
+  const yLo = Math.min(y0, Math.max(lo, -oy));
+  const yHi = Math.max(y0 + 1, Math.min(hi, n - oy));
   const h = data.height;
-  const i00 = (y0 + TILE_BORDER) * TILE_STRIDE + x0 + TILE_BORDER;
-  const a = h[i00]!;
-  const b = h[i00 + 1]!;
-  const c = h[i00 + TILE_STRIDE]!;
-  const d = h[i00 + TILE_STRIDE + 1]!;
-  return (a * (1 - tx) + b * tx) * (1 - ty) + (c * (1 - tx) + d * tx) * ty;
+  const at = (i: number, j: number) => h[(j + TILE_BORDER) * TILE_STRIDE + i + TILE_BORDER]!;
+  // Relative to the sample at (x0, y0), so float32 on the GPU keeps millimeters.
+  const base = at(x0, y0);
+  let sum = 0;
+  for (let b = 0; b < 4; b++) {
+    const j = Math.min(yHi, Math.max(yLo, y0 + b - 1));
+    let row = 0;
+    for (let a = 0; a < 4; a++) {
+      const i = Math.min(xHi, Math.max(xLo, x0 + a - 1));
+      row += WX[a]! * (at(i, j) - base);
+    }
+    sum += WY[b]! * row;
+  }
+  return base + sum;
 }
 
 /** Signed lake depth stored for vertices with no lake nearby (m). */
@@ -303,13 +343,13 @@ export function surfaceSampler(
   // Samples per face edge at t's level: a sample at 0 or n lies on the cube face's edge.
   const n = TILE_TEXELS * (1 << t.level);
   const surface = (sx: number, sy: number, dir: Readonly<Vec3d>): number => {
-    const h = bilinear(src, ox + sx * scale, oy + sy * scale);
+    const h = dataHeight(src, ox + sx * scale, oy + sy * scale);
     if (lambdas.length === 0 || h <= 0) return h;
     // Amplitude follows the local relief of the baked surface.
     const fx = ox + sx * scale;
     const fy = oy + sy * scale;
-    const across = Math.abs(bilinear(src, fx + 1, fy) - bilinear(src, fx - 1, fy));
-    const along = Math.abs(bilinear(src, fx, fy + 1) - bilinear(src, fx, fy - 1));
+    const across = Math.abs(dataHeight(src, fx + 1, fy) - dataHeight(src, fx - 1, fy));
+    const along = Math.abs(dataHeight(src, fx, fy + 1) - dataHeight(src, fx, fy - 1));
     // On a cube face's edge the samples across it are each face's own border, which the face
     // beyond does not share: the relief there comes from the samples along the edge alone,
     // which both faces have, so the two sides of a seam lift a shared vertex alike (the shared
@@ -577,13 +617,13 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
     }
   }
 
-  // Slopes: height differences one sample apart (bilinear in the data tile, inside its
+  // Slopes: height differences one sample apart (dataHeight in the data tile, inside its
   // border) against tangents from the vertex grid's directions. Render detail is left
   // out; it is a few meters at most.
   const [dox, doy] = mapSample(t, sources.data.key, 0, 0);
   const dscale = 2 ** (sources.data.key.level - t.level);
   const raw = (sx: number, sy: number) =>
-    bilinear(sources.data, dox + sx * dscale, doy + sy * dscale);
+    dataHeight(sources.data, dox + sx * dscale, doy + sy * dscale);
   const grade = opts.edits?.forTile(t) ?? null;
   const gradeDir = new Vec3d();
   const graded = grade

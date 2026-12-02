@@ -1,7 +1,7 @@
 /**
  * The GPU detail kernel (P-017 package 5, WP-2.14b, D-079): writes a leaf's slot of the shared
  * grid (cutGrid.ts, `CUT_LAYOUT`) for the tiles the page kernel (meshKernel.ts) cannot: the
- * levels below the finest bake (7 and up), whose surface is the level-6 data read bilinearly
+ * levels below the finest bake (7 and up), whose surface is the level-6 data read by Catmull-Rom
  * plus the render detail, and the tiles a terrain edit reaches. It does on the GPU what
  * `buildTileMesh` (tileMesh.ts) does on the CPU in the biome view with lake shores: the
  * surface of the tile and of its parent, the lake depth, the coast distance, the slope, the
@@ -178,7 +178,14 @@ const EDGE_CELLS: f32 = ${f(ZONE_TUNING.edgeCells)};
 const PAGE_EDGE: u32 = ${PAGE_EDGE}u;
 const ANCHOR_CELLS: i32 = ${ANCHOR_CELLS};
 
-// Bilinear height in the data at sample coordinates, clamped into the border (bilinear).
+// Catmull-Rom weights of the four samples round a fraction t (catmullRom).
+fn catmullRom(t: f32) -> vec4f {
+  let t2 = t * t;
+  let t3 = t2 * t;
+  return 0.5 * vec4f(-t3 + 2.0 * t2 - t, 3.0 * t3 - 5.0 * t2 + 2.0, -3.0 * t3 + 4.0 * t2 + t, t3 - t2);
+}
+// The data's height at sample coordinates, clamped into the border (dataHeight, WP-2.40c):
+// Catmull-Rom through the 4 × 4 samples round the point, its outer samples on the data's face.
 fn bil(fx: f32, fy: f32) -> f32 {
   let lo = f32(-BORDER);
   let hi = f32(TEXELS + BORDER);
@@ -186,15 +193,32 @@ fn bil(fx: f32, fy: f32) -> f32 {
   let y = min(hi, max(lo, fy));
   let x0 = min(hi - 1.0, floor(x));
   let y0 = min(hi - 1.0, floor(y));
-  let tx = x - x0;
-  let ty = y - y0;
+  let wx = catmullRom(x - x0);
+  let wy = catmullRom(y - y0);
+  // The outer samples stay on the face (the data's coordinates by mapSample backward, within
+  // the border); the two round the point are read wherever they lie.
+  let scale = jf(H_SCALE);
+  let faceN = f32(TEXELS << u32(ji(H_LEVEL))) * scale;
+  let ox = f32(ji(H_X) * TEXELS) * scale - jf(H_OX);
+  let oy = f32(ji(H_Y) * TEXELS) * scale - jf(H_OY);
   let ix = i32(x0);
   let iy = i32(y0);
-  let a = bitcast<f32>(sampleAt(ix, iy).x);
-  let b = bitcast<f32>(sampleAt(ix + 1, iy).x);
-  let c = bitcast<f32>(sampleAt(ix, iy + 1).x);
-  let d = bitcast<f32>(sampleAt(ix + 1, iy + 1).x);
-  return (a * (1.0 - tx) + b * tx) * (1.0 - ty) + (c * (1.0 - tx) + d * tx) * ty;
+  let xLo = min(ix, i32(max(lo, -ox)));
+  let xHi = max(ix + 1, i32(min(hi, faceN - ox)));
+  let yLo = min(iy, i32(max(lo, -oy)));
+  let yHi = max(iy + 1, i32(min(hi, faceN - oy)));
+  let base = bitcast<f32>(sampleAt(ix, iy).x);
+  var sum = 0.0;
+  for (var b = 0; b < 4; b++) {
+    let j = clamp(iy + b - 1, yLo, yHi);
+    var row = 0.0;
+    for (var a = 0; a < 4; a++) {
+      let i = clamp(ix + a - 1, xLo, xHi);
+      row += wx[a] * (bitcast<f32>(sampleAt(i, j).x) - base);
+    }
+    sum += wy[b] * row;
+  }
+  return base + sum;
 }
 // The lake level: the highest of the 2 × 2 samples from the floor (lakeLevel).
 fn lakeAt(fx: f32, fy: f32) -> f32 {
