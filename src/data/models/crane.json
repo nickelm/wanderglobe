@@ -1,0 +1,43 @@
+{
+  "name": "Treadwheel crane",
+  "class": "building",
+  "groups": {
+    "wood": "timber",
+    "wheel": "timber-light",
+    "base": "stone-dark"
+  },
+  "parts": [
+    {
+      "type": "box",
+      "group": "base",
+      "center": [0, 0.5, 0],
+      "size": [5, 1, 5]
+    },
+    {
+      "type": "box",
+      "group": "wood",
+      "center": [0, 6, 0],
+      "size": [1, 10, 1]
+    },
+    {
+      "type": "box",
+      "group": "wood",
+      "center": [3.5, 10.6, 0],
+      "size": [8, 0.8, 0.8]
+    },
+    {
+      "type": "cylinder",
+      "group": "wheel",
+      "from": [-1.2, 3.4, -1.2],
+      "to": [-1.2, 3.4, 1.2],
+      "radius": 2.6,
+      "sides": 8
+    },
+    {
+      "type": "box",
+      "group": "wood",
+      "center": [7.2, 7.5, 0],
+      "size": [0.15, 6, 0.15]
+    }
+  ]
+}

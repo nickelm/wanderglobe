@@ -32,20 +32,42 @@ const one = (part: object, extra: Partial<ModelSpec> = {}): ModelSpec =>
     'test',
   );
 
+/** The settlement kit of WP-2.4d: fantasy buildings and landmarks from JSON specs. */
+const SETTLEMENT_KIT = [
+  'townhouse',
+  'tower-house',
+  'workshop',
+  'kiln',
+  'granary',
+  'windmill',
+  'well',
+  'keep',
+  'watchtower',
+  'market-stalls',
+  'crane',
+  'monument',
+];
+
 describe('model library', () => {
   const ids = Object.keys(MODEL_SPECS);
 
-  it('has the town kit, the industry, the bridge kit, the trees, the cover and the walker', () => {
-    for (const gone of ['bridge-truss', 'bridge-brace', 'bridge-column'])
-      expect(ids).not.toContain(gone);
-    for (const id of [
-      'house',
-      'house-large',
+  it('has the settlement kit, the bridge kit, the trees, the cover and the walker', () => {
+    // The modern kinds went in WP-2.2d (bridges) and WP-2.4d (D-043).
+    for (const gone of [
+      'bridge-truss',
+      'bridge-brace',
+      'bridge-column',
       'block',
       'tower-block',
       'factory-hall',
       'stack',
       'fuel-tank',
+    ])
+      expect(ids).not.toContain(gone);
+    for (const id of [
+      'house',
+      'house-large',
+      ...SETTLEMENT_KIT,
       'bridge-arch',
       'bridge-pier',
       'bridge-deck-timber',
@@ -67,8 +89,8 @@ describe('model library', () => {
   });
 
   it('builds the same bytes from the same spec', () => {
-    const a = buildModel(MODEL_SPECS['factory-hall']!);
-    const b = buildModel(MODEL_SPECS['factory-hall']!);
+    const a = buildModel(MODEL_SPECS['windmill']!);
+    const b = buildModel(MODEL_SPECS['windmill']!);
     for (const k of ['position', 'normal', 'color', 'ao'] as const)
       expect(Buffer.from(a[k].buffer).equals(Buffer.from(b[k].buffer))).toBe(true);
   });
@@ -303,7 +325,7 @@ describe('ink outline normals', () => {
   });
 
   it('gives every vertex of every library model a unit outline normal', () => {
-    for (const id of ['house', 'factory-hall', 'bridge-arch']) {
+    for (const id of ['house', 'workshop', 'keep', 'bridge-arch']) {
       const m = buildModel(MODEL_SPECS[id]!, { noAo: true });
       for (let i = 0; i < m.outlineNormal.length; i += 3)
         expect(
@@ -458,5 +480,39 @@ describe('the near cover kit (WP-2.31, P-022)', () => {
       for (const g of built(id).groupNames) expect(['dark', 'mid', 'light'], id).toContain(g);
     for (const id of [...stumps, ...mushrooms])
       for (const g of built(id).groupNames) expect(['dark', 'mid', 'light'], id).not.toContain(g);
+  });
+});
+
+describe('the settlement kit (WP-2.4d)', () => {
+  it('builds each piece as a building within 12–200 triangles, standing on the ground', () => {
+    for (const id of SETTLEMENT_KIT) {
+      const m = buildModel(MODEL_SPECS[id]!);
+      expect(m.class, id).toBe('building');
+      expect(m.triangles, id).toBeGreaterThanOrEqual(12);
+      expect(m.triangles, id).toBeLessThanOrEqual(200);
+      let lo = Infinity;
+      let hi = -Infinity;
+      for (let i = 1; i < m.position.length; i += 3) {
+        lo = Math.min(lo, m.position[i]!);
+        hi = Math.max(hi, m.position[i]!);
+      }
+      expect(lo, id).toBeGreaterThanOrEqual(-0.01);
+      expect(lo, id).toBeLessThan(0.01);
+      expect(hi, id).toBeGreaterThan(2.5);
+    }
+  });
+
+  it('keeps the tall pieces tall and the low ones low', () => {
+    const top = (id: string) => {
+      const m = buildModel(MODEL_SPECS[id]!);
+      let hi = 0;
+      for (let i = 1; i < m.position.length; i += 3) hi = Math.max(hi, m.position[i]!);
+      return hi;
+    };
+    expect(top('keep')).toBeGreaterThan(25);
+    expect(top('watchtower')).toBeGreaterThan(18);
+    expect(top('windmill')).toBeGreaterThan(16);
+    expect(top('well')).toBeLessThan(4);
+    expect(top('market-stalls')).toBeLessThan(4.5);
   });
 });

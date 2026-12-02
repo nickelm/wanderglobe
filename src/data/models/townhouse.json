@@ -1,0 +1,44 @@
+{
+  "name": "Townhouse",
+  "class": "building",
+  "groups": {
+    "wall": "plaster",
+    "beam": "timber-dark",
+    "roof": "roof-red",
+    "base": "stone"
+  },
+  "parts": [
+    {
+      "type": "box",
+      "group": "base",
+      "center": [0, 1.6, 0],
+      "size": [8, 3.2, 6.4]
+    },
+    {
+      "type": "house",
+      "group": "wall",
+      "roofGroup": "roof",
+      "center": [0, 3.2, 0],
+      "size": [8.6, 5.6, 7.0],
+      "roof": 4.2
+    },
+    {
+      "type": "box",
+      "group": "beam",
+      "center": [0, 3.3, 3.52],
+      "size": [8.6, 0.3, 0.08]
+    },
+    {
+      "type": "box",
+      "group": "base",
+      "center": [2.6, 8.8, 0],
+      "size": [1.0, 4.6, 1.0]
+    }
+  ],
+  "emissives": [
+    {
+      "kind": "window",
+      "at": [0, 5.2, 3.6]
+    }
+  ]
+}

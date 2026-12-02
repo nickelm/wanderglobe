@@ -1,0 +1,43 @@
+{
+  "name": "Tower house",
+  "class": "building",
+  "groups": {
+    "wall": "stone-light",
+    "trim": "stone-dark",
+    "roof": "roof-gray"
+  },
+  "parts": [
+    {
+      "type": "box",
+      "group": "wall",
+      "center": [0, 8, 0],
+      "size": [8, 16, 8]
+    },
+    {
+      "type": "box",
+      "group": "trim",
+      "center": [0, 16.3, 0],
+      "size": [8.8, 0.6, 8.8]
+    },
+    {
+      "type": "frustum",
+      "group": "roof",
+      "center": [0, 16.6, 0],
+      "base": [8.8, 8.8],
+      "top": [0, 0],
+      "height": 5.5
+    },
+    {
+      "type": "box",
+      "group": "trim",
+      "center": [0, 0.6, 0],
+      "size": [8.6, 1.2, 8.6]
+    }
+  ],
+  "emissives": [
+    {
+      "kind": "window",
+      "at": [0, 10, 4.1]
+    }
+  ]
+}

@@ -11,9 +11,11 @@
  *   values. A candidate is kept with probability 0.55 × exp(−2 (d / r)²)
  *   within the town's urban extent, r its radius toward the candidate
  *   (the urban polygon), off roads and water. Houses in the outskirts,
- *   apartment blocks in town cores, tower blocks in city cores.
- * - **Industry:** a fixed layout per site from rng(seed, "buildings").fork(site
- *   key); a building is placed by the tile that contains it.
+ *   townhouses in town cores, stone tower houses among them in city cores (the
+ *   settlement kit, WP-2.4d).
+ * - **Works yards:** a fixed layout per site from rng(seed, "buildings").fork(site
+ *   key), workshops, kilns and granaries; a building is placed by the tile that
+ *   contains it.
  * - Buildings keep their real size; only the ground point is exaggerated.
  */
 import {
@@ -88,11 +90,11 @@ export const BUILDING_FLOATS = 12;
 export const BUILDING_MODELS = [
   'house',
   'house-large',
-  'block',
-  'tower-block',
-  'fuel-tank',
-  'factory-hall',
-  'stack',
+  'townhouse',
+  'tower-house',
+  'granary',
+  'workshop',
+  'kiln',
 ] as const;
 export type BuildingModel = (typeof BUILDING_MODELS)[number];
 
@@ -140,12 +142,12 @@ function townBuilding(r: Rng, core: boolean, city: boolean): Omit<Building, 'd'>
   const s = r.range(0.8, 1.3);
   const angle = r.range(0, 2 * Math.PI);
   const tint = r.range(0.85, 1.12);
-  if (tall) return { model: 'tower-block', angle, scale: [s, r.range(0.6, 1.5), s], tint };
-  if (block) return { model: 'block', angle, scale: [s, r.range(0.7, 1.2), s], tint };
+  if (tall) return { model: 'tower-house', angle, scale: [s, r.range(0.8, 1.2), s], tint };
+  if (block) return { model: 'townhouse', angle, scale: [s, r.range(0.9, 1.15), s], tint };
   return { model: large ? 'house-large' : 'house', angle, scale: [s, s, s], tint };
 }
 
-/** Fixed buildings of an industrial site (all of them, wherever they fall). */
+/** Fixed buildings of a works yard (all of them, wherever they fall). */
 function siteBuildings(site: BuiltSite, radius: number, seed: WorldSeed): Building[] {
   const r = rng(seed, 'buildings').fork(site.key);
   const out: Building[] = [];
@@ -158,26 +160,25 @@ function siteBuildings(site: BuiltSite, radius: number, seed: WorldSeed): Buildi
     const halls = 6 + r.int(6);
     for (let i = 0; i < halls; i++) {
       out.push({
-        d: at(r.range(-500, 500), r.range(-350, 350)),
-        model: 'factory-hall',
+        d: at(r.range(-150, 150), r.range(-100, 100)),
+        model: 'workshop',
         angle: angleForHeading(h),
-        scale: [r.range(0.7, 1.8), r.range(0.8, 1.6), r.range(0.8, 1.6)],
+        scale: [r.range(0.8, 1.3), r.range(0.9, 1.2), r.range(0.9, 1.2)],
         tint: r.range(0.85, 1.1),
       });
     }
-    const stacks = 1 + r.int(3);
-    for (let i = 0; i < stacks; i++) {
-      const tall = r.range(0.75, 1.5);
+    const kilns = 1 + r.int(3);
+    for (let i = 0; i < kilns; i++) {
       out.push({
-        d: at(r.range(-200, 200), r.range(-150, 150)),
-        model: 'stack',
+        d: at(r.range(-80, 80), r.range(-60, 60)),
+        model: 'kiln',
         angle: 0,
-        scale: [1, tall, 1],
+        scale: [1, r.range(0.9, 1.2), 1],
         tint: 1,
       });
     }
-    const tanks = r.int(4);
-    for (let i = 0; i < tanks; i++) put(at(r.range(-600, -450), -200 + i * 60), 'fuel-tank', 0);
+    const granaries = r.int(4);
+    for (let i = 0; i < granaries; i++) put(at(r.range(-200, -160), -45 + i * 30), 'granary', 0);
   }
   return out;
 }

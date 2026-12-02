@@ -48,20 +48,20 @@ export const District = {
   OldCore: 0,
   Detached: 1,
   Terraced: 2,
-  Industrial: 3,
-  Port: 4,
+  /** Workshops and their yards: smithies, kilns, tanneries, mills (D-043). */
+  Crafts: 3,
+  /** Quays and warehouses on the water. */
+  Waterfront: 4,
   Civic: 5,
-  Utilities: 6,
 } as const;
 export type District = (typeof District)[keyof typeof District];
 export const DISTRICT_NAMES = [
   'old core',
   'residential, detached',
   'residential, terraced',
-  'industrial',
-  'port',
-  'civic and parks',
-  'power and utilities',
+  'crafts',
+  'waterfront',
+  'civic and greens',
 ] as const;
 
 /** What covers a block's ground between buildings (the urban ground's classes). */
@@ -70,10 +70,13 @@ export const Ground = {
   Garden: 1,
   Park: 2,
   Square: 3,
-  Parking: 4,
-  Concrete: 5,
+  /** A craft or farm yard of beaten earth. */
+  Yard: 4,
+  /** Stone flags: quays and paved yards. */
+  Paving: 5,
   Gravel: 6,
-  Sports: 7,
+  /** A common green: an arena's field, a fair ground. */
+  Green: 7,
   Cemetery: 8,
 } as const;
 export type Ground = (typeof Ground)[keyof typeof Ground];
@@ -87,7 +90,8 @@ export const BuildingKind = {
   Terrace: 1,
   /** Tall houses in rows round a courtyard, in the old core. */
   Perimeter: 2,
-  Shed: 3,
+  /** A workshop: a smithy, a kiln house, a mill house. */
+  Workshop: 3,
   Warehouse: 4,
   Civic: 5,
   Landmark: 6,
@@ -97,57 +101,72 @@ export const BuildingKind = {
 export type BuildingKind = (typeof BuildingKind)[keyof typeof BuildingKind];
 
 /** Extras, as bits. */
-export const Extra = { Chimney: 1, Dormer: 2, Balcony: 4, WaterTank: 8, Courtyard: 16 } as const;
+/** Extras, as bits: a cistern stands on a flat roof. */
+export const Extra = { Chimney: 1, Dormer: 2, Balcony: 4, Cistern: 8, Courtyard: 16 } as const;
 
+/**
+ * Landmarks (D-043, WP-2.4d): what stands out in a settlement. Temples and halls stand
+ * for a building of the plan; the rest stand alone, drawn from the model kit.
+ */
 export const LandmarkKind = {
-  Church: 0,
-  Cathedral: 1,
-  TownHall: 2,
-  TvTower: 3,
-  WaterTower: 4,
-  Stadium: 5,
+  Temple: 0,
+  /** A city's great temple, with a taller tower. */
+  GreatTemple: 1,
+  /** The hall where a town's council or guilds meet. */
+  Hall: 2,
+  /** A city's or town's keep on its high ground inside the ring. */
+  Keep: 3,
+  /** A watchtower on high ground. */
+  Tower: 4,
+  /** A city's arena: an oval of stands round a green. */
+  Arena: 5,
   Monument: 6,
-  Smokestack: 7,
-  CoolingTower: 8,
-  Crane: 9,
-  Market: 10,
-  Tank: 11,
+  Well: 7,
+  /** Market stalls on a square. */
+  Market: 8,
+  Windmill: 9,
+  /** A bottle kiln in a crafts quarter (its plume is smoke). */
+  Kiln: 10,
+  /** A treadwheel crane on a quay. */
+  Crane: 11,
 } as const;
 export type LandmarkKind = (typeof LandmarkKind)[keyof typeof LandmarkKind];
 export const LANDMARK_NAMES = [
-  'church',
-  'cathedral',
-  'town hall',
-  'tv tower',
-  'water tower',
-  'stadium',
+  'temple',
+  'great temple',
+  'hall',
+  'keep',
+  'tower',
+  'arena',
   'monument',
-  'smokestack',
-  'cooling tower',
-  'crane',
+  'well',
   'market',
-  'tank',
+  'windmill',
+  'kiln',
+  'crane',
 ] as const;
 
-/** Notable places a game layer may read: the works and yards a plan lays out. */
+/** Notable places a game layer may read: the works and yards a plan lays out (D-043). */
 export const PlaceKind = {
-  PowerStation: 0,
-  Factory: 1,
-  Depot: 2,
-  Port: 3,
-  Bridge: 4,
-  Refinery: 5,
-  FuelDepot: 6,
+  Mill: 0,
+  Forge: 1,
+  Kiln: 2,
+  Quarry: 3,
+  Market: 4,
+  Warehouse: 5,
+  Port: 6,
+  Bridge: 7,
 } as const;
 export type PlaceKind = (typeof PlaceKind)[keyof typeof PlaceKind];
 export const PLACE_NAMES = [
-  'power station',
-  'factory',
-  'depot',
+  'mill',
+  'forge',
+  'kiln',
+  'quarry',
+  'market',
+  'warehouse',
   'port',
   'bridge',
-  'refinery',
-  'fuel depot',
 ] as const;
 
 /** A polyline in the local frame. */
@@ -247,8 +266,11 @@ export interface Landmark {
   size: number;
   height: number;
   name: string;
-  /** The building that stands for it, or −1 (towers, stacks and cranes stand alone). */
+  /** The building that stands for it, or −1 (towers, wells, mills, kilns and cranes stand alone). */
   building: number;
+  /** An arena's long axis (rad) and half width (m); its `size` is the half length. */
+  angle?: number;
+  width?: number;
 }
 
 export interface CandidatePlace {
@@ -265,13 +287,13 @@ export interface CandidatePlace {
 }
 
 /**
- * A site a caller asks the plan to realize: a works, power station, refinery,
- * depot or fuel depot that some other layer already knows of (a game's quest
- * location, say). The generator only places it; the id is the caller's.
+ * A site a caller asks the plan to realize: a mill, forge, kiln, quarry, market or
+ * warehouse that some other layer already knows of (a game's quest location, say). The
+ * generator only places it; the id is the caller's.
  */
 export interface SiteAnchor {
   id: number;
-  kind: 'works' | 'power' | 'refinery' | 'depot' | 'fuel-depot';
+  kind: 'mill' | 'forge' | 'kiln' | 'quarry' | 'market' | 'warehouse';
   name: string;
 }
 
@@ -327,7 +349,7 @@ export interface SettlementPlan {
   buildings: Building[];
   landmarks: Landmark[];
   places: CandidatePlace[];
-  /** Industrial stacks and cooling towers that carry plumes: index into `landmarks`. */
+  /** Kilns that carry plumes of smoke: index into `landmarks`. */
   plumes: number[];
   /**
    * Pads for large structures on sloping ground: level platforms in the

@@ -1057,9 +1057,10 @@ function cityTargets(
   if (wanted.has('industry')) {
     const big = best(pop);
     const plan = planSettlement(settlementInput(sw, big), built.seed, { radius });
+    // A kiln in the crafts quarter, else a mill (WP-2.4d).
     const stack =
-      plan.landmarks.find((l) => l.kind === LandmarkKind.CoolingTower) ??
-      plan.landmarks.find((l) => l.kind === LandmarkKind.Smokestack);
+      plan.landmarks.find((l) => l.kind === LandmarkKind.Kiln) ??
+      plan.landmarks.find((l) => l.kind === LandmarkKind.Windmill);
     if (stack) {
       const d = new SettlementFrame(plan.center, radius).toSphere(stack.x, stack.y);
       out.industry = new Vec3d(...d);

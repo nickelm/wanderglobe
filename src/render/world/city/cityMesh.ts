@@ -6,8 +6,11 @@
  *   scaled by how much of it is built, the polygon simplified to a few corners.
  * - **Boxes** (1–5 km): every building as walls and a roof (gable, hip, shed, flat):
  *   14–16 triangles, roofs a little oversized (0.6 m eaves).
- * - **Kit** (under 1 km): boxes plus chimneys, water tanks, church towers and a plinth
+ * - **Kit** (under 1 km): boxes plus chimneys, cisterns, temple towers and a plinth
  *   band, within the building budget of `docs/visual-style.md` (12–200 triangles).
+ * - **Landmarks** that stand alone (keeps, towers, wells, mills, kilns, cranes, market
+ *   stalls, standing stones) are the settlement kit's models from JSON specs
+ *   (`src/data/models/`, WP-2.4d) at every level; an arena is an oval of stands.
  *
  * Every building stands on a plinth down to the lowest drawn ground under it, plus a
  * margin by level (the coarser terrain meshes of far chunks can lie lower). Positions are
@@ -18,6 +21,9 @@ import { simplify } from '../../../world/settlements/geom';
 import { BUILDING_FIELDS } from '../../../world/settlements/pack';
 import type { PackedPlan } from '../../../world/settlements/pack';
 import { SettlementFrame } from '../../../world/settlements/frame';
+import { buildModel } from '../../common/models/builder';
+import type { BuiltModel } from '../../common/models/builder';
+import { modelSpec } from '../../common/models/library';
 import {
   BuildingKind,
   District,
@@ -400,7 +406,7 @@ export function writeBuilding(
         hi,
       );
     }
-    if (extras & Extra.WaterTank && flatTop) {
+    if (extras & Extra.Cistern && flatTop) {
       const tank = srgb(0x7a6a58);
       w.box(
         corners(x - hl * 0.4 * c, y - hl * 0.4 * s, angle + 0.6, 1.4, 1.4),
@@ -415,7 +421,60 @@ export function writeBuilding(
   return true;
 }
 
-/** The landmark structures that stand on their own (towers, stacks, cranes). */
+/** The settlement kit's model for each standalone landmark kind (WP-2.4d), at its size. */
+const LANDMARK_MODELS: Partial<Record<LandmarkKind, { id: string; size: number }>> = {
+  [LandmarkKind.Keep]: { id: 'keep', size: 9.5 },
+  [LandmarkKind.Tower]: { id: 'watchtower', size: 3.7 },
+  [LandmarkKind.Monument]: { id: 'monument', size: 2.5 },
+  [LandmarkKind.Well]: { id: 'well', size: 1.4 },
+  [LandmarkKind.Market]: { id: 'market-stalls', size: 6 },
+  [LandmarkKind.Windmill]: { id: 'windmill', size: 4.4 },
+  [LandmarkKind.Kiln]: { id: 'kiln', size: 4.6 },
+  [LandmarkKind.Crane]: { id: 'crane', size: 4 },
+};
+
+const builtModels = new Map<string, BuiltModel>();
+function kitModel(id: string): BuiltModel {
+  let m = builtModels.get(id);
+  if (!m) builtModels.set(id, (m = buildModel(modelSpec(id), { noAo: true })));
+  return m;
+}
+
+/**
+ * Writes a kit model (model frame: +x forward, +y up, +z right) at local (x, y), its
+ * forward along `angle`, scaled by `scale`; the vertices at its foot sink `sink` m so it
+ * meets sloping ground.
+ */
+export function writeModel(
+  w: GeometryWriter,
+  m: BuiltModel,
+  x: number,
+  y: number,
+  angle: number,
+  scale: number,
+  ground: number,
+  sink: number,
+): void {
+  const fx = Math.cos(angle);
+  const fy = Math.sin(angle);
+  // Right of forward, seen from above: x→forward, y→up, z→right keeps the handedness.
+  const rx = fy;
+  const ry = -fx;
+  const p = m.position;
+  const c = m.color;
+  const v = (i: number): [number, number, number] => {
+    const mx = p[i]! * scale;
+    const my = p[i + 1]!;
+    const mz = p[i + 2]! * scale;
+    return [x + mx * fx + mz * rx, y + mx * fy + mz * ry, my * scale - (my < 0.05 ? sink : 0)];
+  };
+  for (let t = 0; t < m.triangles; t++) {
+    const o = t * 9;
+    w.tri(v(o), v(o + 3), v(o + 6), [c[o]!, c[o + 1]!, c[o + 2]!], ground);
+  }
+}
+
+/** The landmark structures that stand on their own: the kit's models, an arena's oval, a temple's tower. */
 export function writeLandmark(
   w: GeometryWriter,
   plan: PackedPlan,
@@ -426,110 +485,73 @@ export function writeLandmark(
   const l = plan.landmarks[li]!;
   const h0 = ground(l.x, l.y);
   if (h0 === null) return false;
-  const ring = (r: number, sides: number, a0 = 0) => {
-    const p: number[] = [];
-    for (let k = 0; k < sides; k++)
-      p.push(
-        l.x + r * Math.cos(a0 + (k / sides) * 2 * Math.PI),
-        l.y + r * Math.sin(a0 + (k / sides) * 2 * Math.PI),
-      );
-    return p;
-  };
-  const sides = lod === Lod.Kit ? 8 : 6;
-  const concrete = srgb(0xb8b2a6);
+  const kit = LANDMARK_MODELS[l.kind];
+  if (kit) {
+    // Its foot over the lowest ground under it, the model scaled to the landmark's size.
+    let lo = h0;
+    for (let k = 0; k < 4; k++) {
+      const a = (k / 4) * 2 * Math.PI + Math.PI / 4;
+      const h = ground(l.x + l.size * Math.cos(a), l.y + l.size * Math.sin(a));
+      if (h === null) return false;
+      lo = Math.min(lo, h);
+    }
+    const scale = l.size / kit.size;
+    // Turned by a hash of its place, so a row of kilns or mills does not repeat.
+    const angle = ((((l.x * 12.9898 + l.y * 78.233) % 1) + 1) % 1) * 2 * Math.PI;
+    writeModel(w, kitModel(kit.id), l.x, l.y, angle, scale, h0, h0 - lo + PLINTH[lod]!);
+    return true;
+  }
   switch (l.kind) {
-    case LandmarkKind.TvTower: {
-      w.box(ring(l.size * 0.5, sides), -PLINTH[lod]!, l.height * 0.82, concrete, concrete, h0);
-      w.box(
-        ring(l.size * 1.4, sides),
-        l.height * 0.7,
-        l.height * 0.78,
-        srgb(0x9a9a9e),
-        srgb(0x8a8a8e),
-        h0,
-      );
-      w.box(ring(l.size * 0.25, 4), l.height * 0.82, l.height, srgb(0xc04a3a), srgb(0xc04a3a), h0);
-      return true;
-    }
-    case LandmarkKind.WaterTower: {
-      w.box(ring(l.size * 0.35, sides), -PLINTH[lod]!, l.height * 0.7, concrete, concrete, h0);
-      w.box(ring(l.size, sides), l.height * 0.7, l.height, srgb(0x9aa0a4), srgb(0x8a9094), h0);
-      return true;
-    }
-    case LandmarkKind.Smokestack: {
-      const brick = srgb(0x9a5a48);
-      w.box(ring(l.size, sides), -PLINTH[lod]!, l.height * 0.85, brick, brick, h0);
-      w.box(
-        ring(l.size * 0.85, sides),
-        l.height * 0.85,
-        l.height,
-        srgb(0xd8d2c8),
-        srgb(0x2a2a2a),
-        h0,
-      );
-      return true;
-    }
-    case LandmarkKind.CoolingTower: {
-      // Waisted: wide base, narrow waist at two thirds, flared lip.
-      const r = l.size;
-      const rows = [
-        [0, 1],
-        [0.65, 0.68],
-        [1, 0.78],
-      ];
-      const ws = srgb(0xcac6bc);
-      for (let k = 0; k + 1 < rows.length; k++) {
-        const [z0, s0] = rows[k]!;
-        const [z1, s1] = rows[k + 1]!;
-        const a = ring(r * s0!, 12);
-        const b = ring(r * s1!, 12);
-        for (let i = 0; i < 12; i++) {
-          const j = (i + 1) % 12;
-          w.quad(
-            [a[i * 2]!, a[i * 2 + 1]!, z0! * l.height - (k === 0 ? PLINTH[lod]! : 0)],
-            [a[j * 2]!, a[j * 2 + 1]!, z0! * l.height - (k === 0 ? PLINTH[lod]! : 0)],
-            [b[j * 2]!, b[j * 2 + 1]!, z1! * l.height],
-            [b[i * 2]!, b[i * 2 + 1]!, z1! * l.height],
-            ws,
-            h0,
-          );
-        }
+    case LandmarkKind.Arena: {
+      // An oval of stands round its green: an outer wall, an inner rim, stepped tiers.
+      const a = l.angle ?? 0;
+      const hl = l.size;
+      const hw = l.width ?? l.size * 0.7;
+      const sides = lod === Lod.Kit ? 20 : 14;
+      const stone = srgb(0xb8ad98);
+      const seat = srgb(0x9c9280);
+      const ring = (k: number, s: number): [number, number] => {
+        const t = (k / sides) * 2 * Math.PI;
+        const u = Math.cos(t) * hl * s;
+        const v = Math.sin(t) * hw * s;
+        return [l.x + u * Math.cos(a) - v * Math.sin(a), l.y + u * Math.sin(a) + v * Math.cos(a)];
+      };
+      const top = l.height;
+      for (let k = 0; k < sides; k++) {
+        const [ax, ay] = ring(k, 1);
+        const [bx, by] = ring(k + 1, 1);
+        const [cx, cy] = ring(k + 1, 0.72);
+        const [dx, dy] = ring(k, 0.72);
+        // Outer wall, the stands sloping in to the rim, and the rim's inner face.
+        w.quad(
+          [bx, by, -PLINTH[lod]!],
+          [ax, ay, -PLINTH[lod]!],
+          [ax, ay, top],
+          [bx, by, top],
+          stone,
+          h0,
+          [
+            [0, 0, 1, 0.3],
+            [1, 0, 1, 0.3],
+            [1, top, 1, 0.3],
+            [0, top, 1, 0.3],
+          ],
+        );
+        w.quad([ax, ay, top], [dx, dy, 2.5], [cx, cy, 2.5], [bx, by, top], seat, h0);
+        w.quad(
+          [dx, dy, -PLINTH[lod]!],
+          [cx, cy, -PLINTH[lod]!],
+          [cx, cy, 2.5],
+          [dx, dy, 2.5],
+          stone,
+          h0,
+        );
       }
       return true;
     }
-    case LandmarkKind.Crane: {
-      const steel = srgb(0xc8a040);
-      w.box(ring(1.5, 4, Math.PI / 4), -PLINTH[lod]!, l.height, steel, steel, h0);
-      w.box(corners(l.x + 8, l.y, 0, 14, 0.9), l.height - 2, l.height, steel, steel, h0);
-      return true;
-    }
-    case LandmarkKind.Monument: {
-      const stone = srgb(0xd8d0c0);
-      w.box(ring(l.size * 1.6, 4, Math.PI / 4), -PLINTH[lod]!, 1.5, stone, stone, h0);
-      w.box(ring(l.size * 0.5, 4, Math.PI / 4), 1.5, l.height, stone, stone, h0);
-      return true;
-    }
-    case LandmarkKind.Tank: {
-      // A squat storage tank: pale walls, a darker roof.
-      const steel = srgb(0xc8c4ba);
-      w.box(
-        ring(l.size, lod === Lod.Kit ? 12 : 8),
-        -PLINTH[lod]!,
-        l.height,
-        steel,
-        dim(steel, 0.8),
-        h0,
-      );
-      return true;
-    }
-    case LandmarkKind.Market: {
-      const canvas = srgb(0xc8a070);
-      w.box(ring(l.size, 4, Math.PI / 4), 3, l.height, canvas, srgb(0xb05a40), h0, 0, 0, true);
-      return true;
-    }
-    case LandmarkKind.Church:
-    case LandmarkKind.Cathedral:
-    case LandmarkKind.TownHall: {
+    case LandmarkKind.Temple:
+    case LandmarkKind.GreatTemple:
+    case LandmarkKind.Hall: {
       // The tower beside the landmark's building.
       if (l.building < 0) return true;
       const o = l.building * BUILDING_FIELDS;
@@ -538,24 +560,28 @@ export function writeLandmark(
       const tx = b[o]! + Math.cos(a) * (b[o + 3]! - 3);
       const ty = b[o + 1]! + Math.sin(a) * (b[o + 3]! - 3);
       const th =
-        l.kind === LandmarkKind.Cathedral
+        l.kind === LandmarkKind.GreatTemple
           ? l.height * 2.4
-          : l.kind === LandmarkKind.Church
+          : l.kind === LandmarkKind.Temple
             ? l.height * 2
             : l.height * 1.6;
-      const ts = l.kind === LandmarkKind.Cathedral ? 5 : 3.5;
+      const ts = l.kind === LandmarkKind.GreatTemple ? 5 : 3.5;
       const hb = ground(tx, ty);
       if (hb === null) return false;
       const stone = srgb(0xd0c6b2);
       w.box(corners(tx, ty, a, ts, ts), -PLINTH[lod]!, th, stone, stone, hb, 1, 0.5);
-      w.box(
-        corners(tx, ty, a, ts * 0.55, ts * 0.55),
-        th,
-        th + ts * 2.2,
-        srgb(0x5e6a62),
-        srgb(0x5e6a62),
-        hb,
-      );
+      // A spire over a temple's tower, a lantern roof over a hall's.
+      const roof = srgb(l.kind === LandmarkKind.Hall ? 0x6e7275 : 0x5e6a62);
+      const cs = corners(tx, ty, a, ts * 1.1, ts * 1.1);
+      const peak: [number, number, number] = [
+        tx,
+        ty,
+        th + ts * (l.kind === LandmarkKind.Hall ? 1.4 : 3),
+      ];
+      for (let k = 0; k < 4; k++) {
+        const j = (k + 1) % 4;
+        w.tri([cs[k * 2]!, cs[k * 2 + 1]!, th], [cs[j * 2]!, cs[j * 2 + 1]!, th], peak, roof, hb);
+      }
       return true;
     }
     default:
@@ -593,7 +619,7 @@ export function writePrisms(
     if (top < 1) continue;
     const d = bi[b * 4]!;
     const c = srgb(
-      d === District.Industrial || d === District.Port || d === District.Civic
+      d === District.Crafts || d === District.Waterfront || d === District.Civic
         ? 0x8e8a82
         : 0x9a6a58,
     );

@@ -1,0 +1,51 @@
+{
+  "name": "Watchtower",
+  "class": "building",
+  "groups": {
+    "wall": "stone",
+    "trim": "stone-dark",
+    "roof": "roof-red"
+  },
+  "parts": [
+    {
+      "type": "cylinder",
+      "group": "trim",
+      "from": [0, 0, 0],
+      "to": [0, 1.5, 0],
+      "radius": 3.6,
+      "sides": 8
+    },
+    {
+      "type": "cylinder",
+      "group": "wall",
+      "from": [0, 1.5, 0],
+      "to": [0, 15, 0],
+      "radius": 3.2,
+      "radius2": 2.8,
+      "sides": 8
+    },
+    {
+      "type": "cylinder",
+      "group": "trim",
+      "from": [0, 15, 0],
+      "to": [0, 16.2, 0],
+      "radius": 3.5,
+      "sides": 8
+    },
+    {
+      "type": "cylinder",
+      "group": "roof",
+      "from": [0, 16.2, 0],
+      "to": [0, 21, 0],
+      "radius": 3.7,
+      "radius2": 0.1,
+      "sides": 8
+    }
+  ],
+  "emissives": [
+    {
+      "kind": "window",
+      "at": [0, 13, 3.0]
+    }
+  ]
+}

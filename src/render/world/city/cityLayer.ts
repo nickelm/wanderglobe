@@ -223,11 +223,12 @@ export function anchorsFromSites(
   sites: readonly { id: number; kind: string; name: string; settlement: number }[],
 ): (i: number) => SiteAnchor[] {
   const kinds: Record<string, SiteAnchor['kind']> = {
-    works: 'works',
-    power: 'power',
-    refinery: 'refinery',
-    depot: 'depot',
-    'oil-store': 'fuel-depot',
+    mill: 'mill',
+    forge: 'forge',
+    kiln: 'kiln',
+    quarry: 'quarry',
+    market: 'market',
+    warehouse: 'warehouse',
   };
   const by = new Map<number, SiteAnchor[]>();
   for (const t of sites) {
@@ -1091,8 +1092,8 @@ export class CityLayer {
 
   /**
    * Plumes (Phase 7): an emitter of the effects
-   * system per source at its top: smoke from stacks, steam from cooling towers, a burning
-   * column from damaged landmarks and places. Returns the emitters' keys, or
+   * system per source at its top: smoke from kilns, a burning column from damaged
+   * landmarks and places. Returns the emitters' keys, or
    * undefined while the ground is missing.
    */
   private placePlumes(p: PlanState, effects: EffectsSystem): string[] | undefined {
@@ -1100,7 +1101,7 @@ export class CityLayer {
     const sources: { x: number; y: number; top: number; kind: number }[] = [];
     for (const li of plan.plumes) {
       const l = plan.landmarks[li]!;
-      sources.push({ x: l.x, y: l.y, top: l.height, kind: l.kind === 8 ? 1 : 0 });
+      sources.push({ x: l.x, y: l.y, top: l.height, kind: 0 });
     }
     // Fires: damaged or ruined landmark buildings and places smoke.
     if (p.ruin) {

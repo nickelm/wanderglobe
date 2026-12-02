@@ -1,0 +1,63 @@
+{
+  "name": "Market stalls",
+  "class": "building",
+  "groups": {
+    "post": "timber-dark",
+    "awning": "canvas",
+    "awning2": "canvas-red",
+    "table": "timber-light"
+  },
+  "parts": [
+    {
+      "type": "box",
+      "group": "table",
+      "center": [-4, 0.5, 0],
+      "size": [3.6, 1, 2]
+    },
+    {
+      "type": "frustum",
+      "group": "awning",
+      "center": [-4, 2.4, 0],
+      "base": [4.2, 2.8],
+      "top": [0.6, 0.4],
+      "height": 1.2
+    },
+    {
+      "type": "box",
+      "group": "post",
+      "center": [-4, 1.2, 1.3],
+      "size": [0.15, 2.4, 0.15],
+      "mirror": true
+    },
+    {
+      "type": "box",
+      "group": "table",
+      "center": [1, 0.5, 2.2],
+      "size": [3.6, 1, 2]
+    },
+    {
+      "type": "frustum",
+      "group": "awning2",
+      "center": [1, 2.4, 2.2],
+      "base": [4.2, 2.8],
+      "top": [0.6, 0.4],
+      "height": 1.2
+    },
+    {
+      "type": "box",
+      "group": "table",
+      "center": [3.5, 0.5, -2.6],
+      "size": [3.6, 1, 2],
+      "yaw": 30
+    },
+    {
+      "type": "frustum",
+      "group": "awning",
+      "center": [3.5, 2.4, -2.6],
+      "base": [4.2, 2.8],
+      "top": [0.6, 0.4],
+      "height": 1.2,
+      "yaw": 30
+    }
+  ]
+}

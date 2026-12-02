@@ -203,8 +203,8 @@ export function urbanTexels(
   return out;
 }
 
-/** Districts that tint the map's urban fill toward industry gray. */
-const TINTED = new Set<number>([District.Industrial, District.Port, District.Utilities]);
+/** Districts that tint the map's urban fill toward the gray of yards and quays. */
+const TINTED = new Set<number>([District.Crafts, District.Waterfront]);
 
 export class UrbanTexture {
   readonly texture: DataArrayTexture;

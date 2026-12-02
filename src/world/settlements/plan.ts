@@ -38,7 +38,7 @@ import {
 import type { Poly } from './geom';
 import { buildGraph, faces } from './graph';
 import type { GraphLine } from './graph';
-import { landmarkName } from './landmarks';
+import { landmarkName, placeName } from './landmarks';
 import { organicCore, wardAt, WardState } from './oldCore';
 import { subdivideBlock } from './parcels';
 import { PALETTES } from './styles';
@@ -46,6 +46,7 @@ import { GroundCache, TensorField } from './tensorField';
 import {
   BuildingKind,
   District,
+  Extra,
   Ground,
   LandmarkKind,
   Roof,
@@ -199,8 +200,7 @@ class Context {
     const name = landmarkName(l.kind, this.input.name, this.input.flavor, this.input.style, r);
     this.landmarks.push({ ...l, name });
     const i = this.landmarks.length - 1;
-    if (l.kind === LandmarkKind.Smokestack || l.kind === LandmarkKind.CoolingTower)
-      this.plumes.push(i);
+    if (l.kind === LandmarkKind.Kiln) this.plumes.push(i);
     return i;
   }
 
@@ -390,11 +390,11 @@ const TIER_PLAN: Record<
   [Tier.Town]: {
     ring: [0.4, 110, 400],
     spacing: [60, 130],
-    square: 24,
+    square: 28,
     suburbs: [0.95, 0.6],
     radials: 3,
   },
-  [Tier.Village]: { ring: null, spacing: [42, 72], square: 18, suburbs: [1, 0.9], radials: 2 },
+  [Tier.Village]: { ring: null, spacing: [42, 72], square: 22, suburbs: [1, 0.9], radials: 2 },
 };
 
 /**
@@ -685,7 +685,7 @@ function planOrganic(ctx: Context): void {
       height: 0,
       slope: c.slope,
     });
-    if (district === District.Civic || district === District.Utilities) {
+    if (district === District.Civic) {
       ctx.parcels.push({ polygon: poly, block: bi, frontage: longestEdge(poly) });
       return;
     }
@@ -715,6 +715,24 @@ function planOrganic(ctx: Context): void {
       if (b) ctx.addBuilding(b, pi, bi);
     }
   });
+  // A square or green the streets left too small for a block keeps its ward, drawn in.
+  if (!squareAt) {
+    const w0 = wards[0]!;
+    const poly = w0.polygon.map(
+      (v, k) => (k % 2 ? w0.y : w0.x) + (v - (k % 2 ? w0.y : w0.x)) * 0.6,
+    );
+    if (poly.length >= 6 && !ctx.water(w0.x, w0.y, 4)) {
+      ctx.blocks.push({
+        polygon: poly,
+        district: District.Civic,
+        ground: green ? Ground.Park : Ground.Square,
+        area: polyArea(poly),
+        height: 0,
+        slope: ctx.slope(w0.x, w0.y),
+      });
+      squareAt = [w0.x, w0.y];
+    }
+  }
   if (village) addVillageLandmarks(ctx, squareAt);
   else addTownLandmarks(ctx, squareAt);
   finishBlocks(ctx);
@@ -802,10 +820,10 @@ function landmarkOnParcel(
       halfWidth: hw,
       height: size[2],
       floors: Math.max(1, Math.round(size[2] / 4)),
-      roof: kind === LandmarkKind.TownHall ? Roof.Hip : Roof.Gable,
+      roof: kind === LandmarkKind.Hall ? Roof.Hip : Roof.Gable,
       roofHeight: hw * 0.9,
-      wall: kind === LandmarkKind.TownHall ? 0xe4ddd0 : 0xd8d0c0,
-      roofColor: kind === LandmarkKind.TownHall ? 0x6e7275 : 0x5e5e62,
+      wall: kind === LandmarkKind.Hall ? 0xe4ddd0 : 0xd8d0c0,
+      roofColor: kind === LandmarkKind.Hall ? 0x6e7275 : 0x5e5e62,
       extras: 0,
     },
     best,
@@ -848,6 +866,161 @@ function highPoint(ctx: Context, lo: number, hi: number, step: number): [number,
   return best;
 }
 
+/**
+ * The nearest spot to (x, y) within `reach` m where a standalone structure of radius
+ * `size` fits: dry, under 25% slope, off the streets and buildings; or null.
+ */
+function freeSpot(
+  ctx: Context,
+  x: number,
+  y: number,
+  size: number,
+  reach: number,
+  step = 5,
+): [number, number] | null {
+  const built = new SpatialHash<number>(40);
+  const b = ctx.buildings;
+  b.forEach((q, i) => !ctx.removed.has(i) && built.add(q.x, q.y, i));
+  const spots: [number, number, number][] = [];
+  for (let j = -reach; j <= reach; j += step)
+    for (let i = -reach; i <= reach; i += step) {
+      const d = Math.hypot(i, j);
+      if (d <= reach) spots.push([d, x + i, y + j]);
+    }
+  spots.sort((p, q) => p[0] - q[0] || p[1] - q[1] || p[2] - q[2]);
+  for (const [, px, py] of spots) {
+    if (ctx.water(px, py, size + 2) || ctx.slope(px, py) > 0.25) continue;
+    if (ctx.streetClearance(px, py) < size + 1.5) continue;
+    if (
+      built.near(
+        px,
+        py,
+        size + 40,
+        (i) =>
+          !ctx.removed.has(i) &&
+          Math.hypot(b[i]!.x - px, b[i]!.y - py) <
+            size + Math.hypot(b[i]!.halfLength, b[i]!.halfWidth) + 1.5,
+      )
+    )
+      continue;
+    if (
+      ctx.landmarks.some(
+        (l) => l.building < 0 && Math.hypot(l.x - px, l.y - py) < l.size + size + 2,
+      )
+    )
+      continue;
+    return [px, py];
+  }
+  return null;
+}
+
+/** A place's footprint: a box round (x, y). */
+function placeBox(x: number, y: number, hl: number, hw: number, angle = 0): Poly {
+  return boxCorners(x, y, angle, hl, hw);
+}
+
+/** A standalone landmark at a free spot near (x, y), and its place if one is given. */
+function standalone(
+  ctx: Context,
+  kind: LandmarkKind,
+  x: number,
+  y: number,
+  size: number,
+  height: number,
+  reach: number,
+  r: Rng,
+  place?: PlaceKind,
+): number {
+  const at = freeSpot(ctx, x, y, size, reach);
+  if (!at) return -1;
+  const li = ctx.addLandmark({ kind, x: at[0], y: at[1], size, height, building: -1 }, r);
+  if (place !== undefined)
+    ctx.places.push({
+      kind: place,
+      x: at[0],
+      y: at[1],
+      footprint: placeBox(at[0], at[1], size + 8, size + 8),
+      name:
+        place === PlaceKind.Mill
+          ? ctx.landmarks[li]!.name
+          : placeName(place, ctx.input.name, ctx.input.flavor, r),
+    });
+  return li;
+}
+
+/** A mill by water where a river runs through the extent (a watermill), else a windmill on high ground. */
+function addMill(ctx: Context, lo: number, hi: number, r: Rng): void {
+  let best: [number, number] | null = null;
+  let bd = Infinity;
+  for (const rv of ctx.input.rivers) {
+    const p = rv.points;
+    for (let i = 0; i + 1 < p.length; i += 2) {
+      const s = ctx.share(p[i]!, p[i + 1]!);
+      if (s < lo || s > hi) continue;
+      const d = Math.hypot(p[i]!, p[i + 1]!);
+      if (d < bd) {
+        bd = d;
+        best = [p[i]!, p[i + 1]!];
+      }
+    }
+  }
+  if (best) {
+    // A watermill: a mill house on the bank (its wheel is the kit's).
+    const at = freeSpot(ctx, best[0], best[1], 9, 60);
+    if (at) {
+      const angle = Math.atan2(best[1] - at[1], best[0] - at[0]) + Math.PI / 2;
+      const bi = ctx.blocks.length;
+      const yard = boxCorners(at[0], at[1], angle, 12, 9);
+      ctx.blocks.push({
+        polygon: yard,
+        district: District.Crafts,
+        ground: Ground.Yard,
+        area: polyArea(yard),
+        height: 0,
+        slope: ctx.slope(at[0], at[1]),
+      });
+      const pi = ctx.parcels.length;
+      ctx.parcels.push({
+        polygon: yard,
+        block: bi,
+        frontage: [yard[0]!, yard[1]!, yard[2]!, yard[3]!],
+      });
+      const b = ctx.addBuilding(
+        {
+          kind: BuildingKind.Workshop,
+          x: at[0],
+          y: at[1],
+          angle,
+          halfLength: 7,
+          halfWidth: 5,
+          height: 6.5,
+          floors: 2,
+          roof: Roof.Gable,
+          roofHeight: 5 * ctx.palette.pitch,
+          wall: ctx.palette.walls[0]!,
+          roofColor: ctx.palette.roofs[0]!,
+          extras: 0,
+        },
+        pi,
+        bi,
+      );
+      if (b >= 0) {
+        ctx.places.push({
+          kind: PlaceKind.Mill,
+          x: at[0],
+          y: at[1],
+          footprint: yard,
+          name: placeName(PlaceKind.Mill, ctx.input.name, ctx.input.flavor, r),
+          buildings: [b],
+        });
+        return;
+      }
+    }
+  }
+  const p = highPoint(ctx, lo, hi, 40);
+  if (p) standalone(ctx, LandmarkKind.Windmill, p[0], p[1], 5, 16, 40, r, PlaceKind.Mill);
+}
+
 function addTownLandmarks(ctx: Context, square: [number, number] | null): void {
   const { input } = ctx;
   const city = input.tier === Tier.City;
@@ -855,14 +1028,13 @@ function addTownLandmarks(ctx: Context, square: [number, number] | null): void {
   const taken = new Set<number>();
   const at = square ?? [0, 0];
   const central = [District.OldCore, District.Terraced, District.Detached];
-  const worship = city ? LandmarkKind.Cathedral : LandmarkKind.Church;
   landmarkOnParcel(
     ctx,
     at[0],
     at[1],
     central,
-    worship,
-    city ? [60, 26, 26] : [36, 16, 18],
+    city ? LandmarkKind.GreatTemple : LandmarkKind.Temple,
+    city ? [52, 24, 22] : [32, 15, 16],
     r,
     taken,
   );
@@ -871,155 +1043,113 @@ function addTownLandmarks(ctx: Context, square: [number, number] | null): void {
     at[0],
     at[1],
     central,
-    LandmarkKind.TownHall,
-    city ? [36, 24, 16] : [24, 16, 12],
+    LandmarkKind.Hall,
+    city ? [34, 20, 14] : [24, 14, 11],
     r,
     taken,
   );
-  if (square && city) {
-    ctx.addLandmark(
-      {
-        kind: LandmarkKind.Monument,
-        x: square[0],
-        y: square[1],
-        size: 4,
-        height: 14,
-        building: -1,
-      },
-      r,
-    );
-  } else if (square && (input.style === Style.Mediterranean || input.style === Style.Arid)) {
-    ctx.addLandmark(
-      { kind: LandmarkKind.Market, x: square[0], y: square[1], size: 6, height: 5, building: -1 },
-      r,
-    );
+  // On the square: a city's monument, a town's market stalls, and a well.
+  if (square) {
+    if (city) standalone(ctx, LandmarkKind.Monument, at[0], at[1], 3, 12, 30, r);
+    else standalone(ctx, LandmarkKind.Market, at[0], at[1], 7, 4.5, 30, r, PlaceKind.Market);
+    standalone(ctx, LandmarkKind.Well, at[0], at[1], 1.8, 3.5, 40, r);
   }
-  // A TV tower on a city's high ground, a water tower on a town's.
-  if (city && input.style === Style.Western) {
-    const p = highPoint(ctx, 0.2, 0.85, 200);
-    if (p)
-      ctx.addLandmark(
-        {
-          kind: LandmarkKind.TvTower,
-          x: p[0],
-          y: p[1],
-          size: 8,
-          height: 180,
-          building: -1,
-        },
-        r,
-      );
-  } else if (!city) {
-    const p = highPoint(ctx, 0.1, 0.8, 120);
-    if (p)
-      ctx.addLandmark(
-        { kind: LandmarkKind.WaterTower, x: p[0], y: p[1], size: 5, height: 30, building: -1 },
+  // A keep on the core's high ground (every city, a town where the core rises).
+  const ring = ctx.coreRadius;
+  const R = meanRadius(ctx);
+  const keepAt = highPoint(ctx, 0.05, Math.max(0.2, ring / Math.max(1, R)), city ? 50 : 30);
+  if (keepAt) {
+    const rise = ctx.ground.height(keepAt[0], keepAt[1]) - ctx.ground.height(at[0], at[1]);
+    if (city || rise > 8 || r.nextFloat() < 0.3)
+      standalone(
+        ctx,
+        LandmarkKind.Keep,
+        keepAt[0],
+        keepAt[1],
+        city ? 11 : 8,
+        city ? 26 : 19,
+        40,
         r,
       );
   }
-  // A stadium in a city's largest civic block.
+  // A watchtower on the high ground toward the edge.
+  const tower = highPoint(ctx, 0.35, 1, city ? 150 : 80);
+  if (tower) standalone(ctx, LandmarkKind.Tower, tower[0], tower[1], 4, city ? 24 : 18, 40, r);
+  // Mills at the edge: two in a city, one in a town.
+  for (let k = 0; k < (city ? 2 : 1); k++) addMill(ctx, 0.7, 1.15, r);
+  // An arena in a city's largest civic block.
   if (city) {
     let best = -1;
     ctx.blocks.forEach((b, i) => {
-      if (b.district !== District.Civic || b.ground === Ground.Square || b.area < 14_000) return;
+      if (b.district !== District.Civic || b.ground === Ground.Square || b.area < 9_000) return;
       if (best < 0 || b.area > ctx.blocks[best]!.area) best = i;
     });
     if (best >= 0) {
       const b = ctx.blocks[best]!;
       const box = minAreaBox(b.polygon);
       const angle = Math.atan2(box.uy, box.ux);
-      let hl = Math.min(80, box.hu - 10);
-      const hw = Math.min(55, box.hv - 10);
-      if (hl > 30 && hw > 20 && boxInside(b.polygon, box.cx, box.cy, angle, hl, hw)) {
-        b.ground = Ground.Sports;
-        const pi = ctx.parcels.findIndex((p) => p.block === best);
+      const hl = Math.min(55, box.hu - 8);
+      const hw = Math.min(38, box.hv - 8);
+      if (hl > 22 && hw > 16 && boxInside(b.polygon, box.cx, box.cy, angle, hl, hw)) {
+        b.ground = Ground.Green;
         const li = ctx.addLandmark(
-          { kind: LandmarkKind.Stadium, x: box.cx, y: box.cy, size: hl, height: 18, building: -1 },
+          { kind: LandmarkKind.Arena, x: box.cx, y: box.cy, size: hl, height: 11, building: -1 },
           r,
         );
-        hl = Math.max(hl, hw);
-        ctx.landmarks[li]!.building = ctx.addBuilding(
-          {
-            kind: BuildingKind.Landmark,
-            x: box.cx,
-            y: box.cy,
-            angle,
-            halfLength: Math.min(hl, box.hu - 10),
-            halfWidth: hw,
-            height: 18,
-            floors: 4,
-            roof: Roof.Flat,
-            roofHeight: 0,
-            wall: 0xc8c2b6,
-            roofColor: 0x6f8a4e,
-            extras: 0,
-          },
-          pi,
-          best,
-          li,
-        );
+        // The arena's oval: its long axis and half width, kept with the landmark.
+        ctx.landmarks[li]!.angle = angle;
+        ctx.landmarks[li]!.width = hw;
       }
     }
   }
-  // Industry: stacks, power stations, cranes; and the candidate targets.
-  const name = input.name;
-  let factories = 0;
-  let port = false;
-  let depot = false;
-  const byBlock = new Map<number, { x: Building; i: number }[]>();
-  ctx.buildings.forEach((x, i) => {
-    let l = byBlock.get(x.block);
-    if (!l) byBlock.set(x.block, (l = []));
-    l.push({ x, i });
+  // Crafts: a forge in the first crafts block, a kiln beside the largest workshop of some.
+  const byBlock = new Map<number, number[]>();
+  ctx.buildings.forEach((b, i) => {
+    if (ctx.removed.has(i)) return;
+    let l = byBlock.get(b.block);
+    if (!l) byBlock.set(b.block, (l = []));
+    l.push(i);
   });
+  let forges = 0;
+  let kilns = 0;
+  let port = false;
+  let warehouses = false;
   ctx.blocks.forEach((b, bi) => {
-    const own = byBlock.get(bi) ?? [];
-    if (b.district === District.Industrial) {
-      own.sort((p, q) => q.x.halfLength * q.x.halfWidth - p.x.halfLength * p.x.halfWidth);
-      const big = own[0];
-      if (big && r.nextFloat() < 0.5) {
-        const s = boxCorners(
-          big.x.x,
-          big.x.y,
-          big.x.angle,
-          big.x.halfLength - 3,
-          big.x.halfWidth - 3,
-        );
-        ctx.addLandmark(
-          {
-            kind: LandmarkKind.Smokestack,
-            x: s[0]!,
-            y: s[1]!,
-            size: 2.5,
-            height: 45 + r.nextFloat() * 35,
-            building: big.i,
-          },
-          r,
-        );
-      }
-      if (big && factories < (city ? 6 : 2)) {
-        factories++;
+    const own = (byBlock.get(bi) ?? []).sort(
+      (p, q) =>
+        ctx.buildings[q]!.halfLength * ctx.buildings[q]!.halfWidth -
+          ctx.buildings[p]!.halfLength * ctx.buildings[p]!.halfWidth || p - q,
+    );
+    const [cx, cy] = polyCentroid(b.polygon);
+    if (b.district === District.Crafts && own.length) {
+      const big = ctx.buildings[own[0]!]!;
+      if (forges < (city ? 4 : 1)) {
+        forges++;
         ctx.places.push({
-          kind: PlaceKind.Factory,
-          x: big.x.x,
-          y: big.x.y,
-          footprint: boxCorners(big.x.x, big.x.y, big.x.angle, big.x.halfLength, big.x.halfWidth),
-          name: landmarkName(LandmarkKind.Smokestack, name, input.flavor, input.style, r),
+          kind: PlaceKind.Forge,
+          x: big.x,
+          y: big.y,
+          footprint: boxCorners(big.x, big.y, big.angle, big.halfLength + 4, big.halfWidth + 4),
+          name: placeName(PlaceKind.Forge, input.name, input.flavor, r),
+          buildings: [own[0]!],
         });
       }
-      if (city && !depot && ctx.distTo(ctx.lineSets.arterials, ...polyCentroid(b.polygon)) < 300) {
-        depot = true;
-        const [cx, cy] = polyCentroid(b.polygon);
-        ctx.places.push({
-          kind: PlaceKind.Depot,
-          x: cx,
-          y: cy,
-          footprint: b.polygon,
-          name: `${name} Depot`,
-        });
+      if (kilns < (city ? 3 : 1) && r.nextFloat() < 0.7) {
+        const li = standalone(ctx, LandmarkKind.Kiln, big.x, big.y, 3.5, 10, 50, r);
+        if (li >= 0) {
+          kilns++;
+          const l = ctx.landmarks[li]!;
+          ctx.places.push({
+            kind: PlaceKind.Kiln,
+            x: l.x,
+            y: l.y,
+            footprint: b.polygon,
+            name: placeName(PlaceKind.Kiln, input.name, input.flavor, r),
+            buildings: own.slice(0, 2),
+          });
+        }
       }
-    } else if (b.district === District.Port) {
-      const [cx, cy] = polyCentroid(b.polygon);
+    } else if (b.district === District.Waterfront) {
       if (!port) {
         port = true;
         ctx.places.push({
@@ -1027,76 +1157,69 @@ function addTownLandmarks(ctx: Context, square: [number, number] | null): void {
           x: cx,
           y: cy,
           footprint: b.polygon,
-          name: `${name} Port`,
+          name: placeName(PlaceKind.Port, input.name, input.flavor, r),
+        });
+      } else if (!warehouses && own.length) {
+        warehouses = true;
+        ctx.places.push({
+          kind: PlaceKind.Warehouse,
+          x: cx,
+          y: cy,
+          footprint: b.polygon,
+          name: placeName(PlaceKind.Warehouse, input.name, input.flavor, r),
+          buildings: own.slice(0, 4),
         });
       }
-      for (const q of own.slice(0, 2)) {
-        const c = boxCorners(q.x.x, q.x.y, q.x.angle, q.x.halfLength, q.x.halfWidth + 6);
-        const cx2 = (c[0]! + c[2]!) / 2;
-        const cy2 = (c[1]! + c[3]!) / 2;
-        if (pointInPoly(cx2, cy2, b.polygon))
-          ctx.addLandmark(
-            { kind: LandmarkKind.Crane, x: cx2, y: cy2, size: 6, height: 35, building: -1 },
-            r,
-          );
+      // A treadwheel crane on the quay, toward the water.
+      if (own.length) {
+        const q = ctx.buildings[own[0]!]!;
+        const c = boxCorners(q.x, q.y, q.angle, q.halfLength, q.halfWidth + 6);
+        const x = (c[0]! + c[2]!) / 2;
+        const y = (c[1]! + c[3]!) / 2;
+        if (pointInPoly(x, y, b.polygon))
+          ctx.addLandmark({ kind: LandmarkKind.Crane, x, y, size: 4, height: 12, building: -1 }, r);
       }
-    } else if (b.district === District.Utilities) {
-      const box = minAreaBox(b.polygon);
-      const angle = Math.atan2(box.uy, box.ux);
-      const pi = ctx.parcels.findIndex((p) => p.block === bi);
-      const hall: B = {
-        kind: BuildingKind.Shed,
-        x: box.cx - box.ux * box.hu * 0.35,
-        y: box.cy - box.uy * box.hu * 0.35,
-        angle,
-        halfLength: Math.min(45, box.hu * 0.3),
-        halfWidth: Math.min(20, box.hv * 0.4),
-        height: 24,
-        floors: 1,
-        roof: Roof.Flat,
-        roofHeight: 0,
-        wall: 0xa8a49c,
-        roofColor: 0x7a7672,
-        extras: 0,
-      };
-      let hallIndex = -1;
-      if (boxInside(b.polygon, hall.x, hall.y, angle, hall.halfLength, hall.halfWidth))
-        hallIndex = ctx.addBuilding(hall, pi, bi);
-      const tr = Math.min(24, box.hv * 0.4);
-      for (const k of [0.25, 0.65]) {
-        const x = box.cx + box.ux * box.hu * k;
-        const y = box.cy + box.uy * box.hu * k;
-        if (tr > 10 && boxInside(b.polygon, x, y, angle, tr, tr)) {
-          ctx.addLandmark(
-            { kind: LandmarkKind.CoolingTower, x, y, size: tr, height: tr * 2.6, building: -1 },
-            r,
-          );
-        }
-      }
-      if (hallIndex >= 0) {
-        const h = ctx.buildings[hallIndex]!;
-        ctx.addLandmark(
-          {
-            kind: LandmarkKind.Smokestack,
-            x: h.x,
-            y: h.y,
-            size: 3.5,
-            height: 110,
-            building: hallIndex,
-          },
-          r,
-        );
-      }
-      const [cx, cy] = polyCentroid(b.polygon);
-      ctx.places.push({
-        kind: PlaceKind.PowerStation,
-        x: cx,
-        y: cy,
-        footprint: b.polygon,
-        name: `${name} Power Station`,
-      });
     }
   });
+  addQuarry(ctx, r);
+}
+
+/** A quarry on the steepest dry ground just beyond the extent, where it is steep enough. */
+function addQuarry(ctx: Context, r: Rng): void {
+  let best: [number, number, number] | null = null;
+  for (let k = 0; k < 24; k++) {
+    const a = (k / 24) * 2 * Math.PI;
+    for (const f of [1.05, 1.25, 1.45]) {
+      const d = ctx.extent(a) * f;
+      const x = d * Math.cos(a);
+      const y = d * Math.sin(a);
+      const s = ctx.slope(x, y);
+      if (s < 0.25 || ctx.water(x, y, 30)) continue;
+      if (!best || s > best[2]) best = [x, y, s];
+    }
+  }
+  if (!best) return;
+  const [x, y] = best;
+  const [gx, gy] = ctx.ground.gradient(x, y);
+  const angle = Math.atan2(gy, gx) + Math.PI / 2;
+  const yard = boxCorners(x, y, angle, 40, 25);
+  const bi = ctx.blocks.length;
+  ctx.blocks.push({
+    polygon: yard,
+    district: District.Crafts,
+    ground: Ground.Gravel,
+    area: polyArea(yard),
+    height: 0,
+    slope: best[2],
+  });
+  ctx.places.push({
+    kind: PlaceKind.Quarry,
+    x,
+    y,
+    footprint: yard,
+    name: placeName(PlaceKind.Quarry, ctx.input.name, ctx.input.flavor, r),
+  });
+  void bi;
 }
 
 /**
@@ -1280,6 +1403,9 @@ function planHamlet(ctx: Context): void {
     bl.polygon = poly;
     bl.area = polyArea(poly);
   } else ctx.blocks.pop();
+  // A well on the green or by the crossing, in most hamlets.
+  const rl = ctx.stream('landmarks');
+  if (rl.nextFloat() < 0.7) standalone(ctx, LandmarkKind.Well, 0, 0, 1.4, 3, 30, rl);
   if (greenPoly)
     ctx.blocks.push({
       polygon: greenPoly,
@@ -1292,7 +1418,7 @@ function planHamlet(ctx: Context): void {
   finishBlocks(ctx);
 }
 
-/** A village's church by its square or green. */
+/** A village's temple by its square or green, a well on it, and a mill at the edge. */
 function addVillageLandmarks(ctx: Context, square: [number, number] | null): void {
   const r = ctx.stream('landmarks');
   const at = square ?? [0, 0];
@@ -1302,11 +1428,37 @@ function addVillageLandmarks(ctx: Context, square: [number, number] | null): voi
       at[0],
       at[1],
       [District.Detached, District.Terraced],
-      LandmarkKind.Church,
+      LandmarkKind.Temple,
       [24, 11, 12],
       r,
       new Set(),
     );
+  standalone(ctx, LandmarkKind.Well, at[0], at[1], 1.6, 3.2, 40, r);
+  if (r.nextFloat() < 0.6) addMill(ctx, 0.5, 1.2, r);
+  // The smithy: the house nearest the square becomes a workshop with its chimney.
+  let best = -1;
+  let bd = Infinity;
+  ctx.buildings.forEach((b, i) => {
+    if (b.landmark >= 0 || ctx.removed.has(i) || b.kind === BuildingKind.Barn) return;
+    const d = Math.hypot(b.x - at[0], b.y - at[1]);
+    if (d < bd) {
+      bd = d;
+      best = i;
+    }
+  });
+  if (best >= 0) {
+    const b = ctx.buildings[best]!;
+    b.kind = BuildingKind.Workshop;
+    b.extras |= Extra.Chimney;
+    ctx.places.push({
+      kind: PlaceKind.Forge,
+      x: b.x,
+      y: b.y,
+      footprint: boxCorners(b.x, b.y, b.angle, b.halfLength + 3, b.halfWidth + 3),
+      name: placeName(PlaceKind.Forge, ctx.input.name, ctx.input.flavor, r),
+      buildings: [best],
+    });
+  }
 }
 
 /** Farmsteads on the farmland round a village or town, at field corners. */
@@ -1379,50 +1531,55 @@ function compact(ctx: Context): void {
   ctx.removed.clear();
 }
 
-/** What each site kind wants: preferred districts, its target kind, the size of a compound (m). */
+/** What each site kind wants: preferred districts, its place kind, the size of a compound (m). */
 const SITE_RULES: Record<
   SiteAnchor['kind'],
   { districts: District[]; target: PlaceKind; size: [number, number]; ground: Ground }
 > = {
-  works: {
-    districts: [District.Industrial],
-    target: PlaceKind.Factory,
-    size: [260, 160],
-    ground: Ground.Concrete,
+  mill: {
+    districts: [District.Crafts],
+    target: PlaceKind.Mill,
+    size: [70, 50],
+    ground: Ground.Yard,
   },
-  power: {
-    districts: [District.Utilities, District.Industrial],
-    target: PlaceKind.PowerStation,
-    size: [320, 220],
+  forge: {
+    districts: [District.Crafts],
+    target: PlaceKind.Forge,
+    size: [50, 40],
+    ground: Ground.Yard,
+  },
+  kiln: {
+    districts: [District.Crafts],
+    target: PlaceKind.Kiln,
+    size: [70, 50],
+    ground: Ground.Yard,
+  },
+  quarry: {
+    districts: [District.Crafts],
+    target: PlaceKind.Quarry,
+    size: [110, 70],
     ground: Ground.Gravel,
   },
-  refinery: {
-    districts: [District.Industrial],
-    target: PlaceKind.Refinery,
-    size: [420, 260],
-    ground: Ground.Gravel,
+  market: {
+    districts: [District.Civic],
+    target: PlaceKind.Market,
+    size: [70, 60],
+    ground: Ground.Square,
   },
-  depot: {
-    districts: [District.Industrial],
-    target: PlaceKind.Depot,
-    size: [220, 150],
-    ground: Ground.Concrete,
-  },
-  'fuel-depot': {
-    districts: [District.Industrial],
-    target: PlaceKind.FuelDepot,
-    size: [200, 160],
-    ground: Ground.Gravel,
+  warehouse: {
+    districts: [District.Waterfront, District.Crafts],
+    target: PlaceKind.Warehouse,
+    size: [80, 50],
+    ground: Ground.Paving,
   },
 };
 
 /**
  * Realizes the caller's sites: each takes an unused block of its preferred
- * district (the nearest to an arterial for depots, the largest
- * otherwise), else a compound of its own just outside the extent along a road. Refineries
- * and fuel depots refill their block with tanks, power stations gain cooling towers where
- * they lack them. Each becomes a candidate target carrying the site's id and its buildings,
- * in place of any target the plan had made of that block.
+ * district (the nearest to a road for markets and warehouses, the largest
+ * otherwise), else a compound of its own just outside the extent along a road, and is
+ * filled with its kind's structures (`fillSite`). Each becomes a place carrying the
+ * site's id and its buildings, in place of any place the plan had made of that block.
  */
 function placeAnchors(ctx: Context): void {
   const anchors = ctx.input.anchors ?? [];
@@ -1435,9 +1592,12 @@ function placeAnchors(ctx: Context): void {
     let score = Infinity;
     for (const d of rule.districts) {
       ctx.blocks.forEach((b, i) => {
-        if (used.has(i) || b.district !== d || b.area < 4000) return;
+        if (used.has(i) || b.district !== d || b.area < 2500) return;
         const [cx, cy] = polyCentroid(b.polygon);
-        const s = a.kind === 'depot' ? ctx.distTo(ctx.lineSets.arterials, cx, cy) : -b.area;
+        const s =
+          a.kind === 'market' || a.kind === 'warehouse'
+            ? ctx.distTo(ctx.lineSets.arterials, cx, cy)
+            : -b.area;
         if (s < score) {
           score = s;
           best = i;
@@ -1445,25 +1605,13 @@ function placeAnchors(ctx: Context): void {
       });
       if (best >= 0) break;
     }
-    if (best < 0) best = siteCompound(ctx, rule.size, a.kind, rule.ground, r);
+    if (best < 0) best = siteCompound(ctx, rule.size, rule.ground, r);
     if (best < 0) continue;
     used.add(best);
     const block = ctx.blocks[best]!;
-    if (
-      a.kind === 'refinery' ||
-      a.kind === 'fuel-depot' ||
-      !ctx.buildings.some((b, i) => b.block === best && !ctx.removed.has(i))
-    )
-      fillSite(ctx, best, a.kind, r);
-    else if (
-      a.kind === 'power' &&
-      !ctx.landmarks.some(
-        (l) => l.kind === LandmarkKind.CoolingTower && pointInPoly(l.x, l.y, block.polygon),
-      )
-    )
-      addCoolingTowers(ctx, best, r);
+    fillSite(ctx, best, a.kind, r);
     const [cx, cy] = polyCentroid(block.polygon);
-    // The site replaces whatever target the plan made of its block.
+    // The site replaces whatever place the plan made of its block.
     for (let t = ctx.places.length - 1; t >= 0; t--) {
       const tg = ctx.places[t]!;
       if (
@@ -1488,51 +1636,44 @@ function placeAnchors(ctx: Context): void {
 }
 
 /** A compound block just outside the extent, along a road where one leaves; its index or −1. */
-function siteCompound(
-  ctx: Context,
-  size: [number, number],
-  kind: SiteAnchor['kind'],
-  ground: Ground,
-  r: Rng,
-): number {
+function siteCompound(ctx: Context, size: [number, number], ground: Ground, r: Rng): number {
   const base = r.nextFloat() * 2 * Math.PI;
   for (let k = 0; k < 16; k++) {
     const theta = base + (k * 2 * Math.PI) / 16;
-    const d = ctx.extent(theta) + size[1] / 2 + 80;
+    const d = ctx.extent(theta) + size[1] / 2 + 60;
     const x = d * Math.cos(theta);
     const y = d * Math.sin(theta);
     // Turned to the nearest road, else across the bearing.
     const road = ctx.lineSets.arterials.nearest(x, y, 600);
     const angle = road.d < 600 ? road.angle : theta + Math.PI / 2;
     const poly = boxCorners(x, y, angle, size[0] / 2, size[1] / 2);
-    let ok = ctx.slope(x, y) < 0.12;
+    let ok = ctx.slope(x, y) < 0.15;
     for (let i = 0; i < 4 && ok; i++) {
       const px = poly[i * 2]!;
       const py = poly[i * 2 + 1]!;
-      ok = !ctx.water(px, py, 10) && ctx.streetClearance(px, py) > 6 && ctx.slope(px, py) < 0.2;
+      ok = !ctx.water(px, py, 10) && ctx.streetClearance(px, py) > 6 && ctx.slope(px, py) < 0.25;
     }
     if (ok && ctx.water(x, y, 10)) ok = false;
     if (!ok) continue;
     const bi = ctx.blocks.length;
     ctx.blocks.push({
       polygon: poly,
-      district: kind === 'power' ? District.Utilities : District.Industrial,
+      district: ground === Ground.Square ? District.Civic : District.Crafts,
       ground,
       area: polyArea(poly),
       height: 0,
       slope: ctx.slope(x, y),
-    });
-    ctx.parcels.push({
-      polygon: poly,
-      block: bi,
-      frontage: [poly[0]!, poly[1]!, poly[2]!, poly[3]!],
     });
     return bi;
   }
   return -1;
 }
 
-/** Fills a site's block with its kind's structures, the block's own buildings giving way. */
+/**
+ * Fills a site's block with its kind's structures, the block's own buildings giving way:
+ * workshops or warehouses in a row and the kind's landmarks (a windmill, kilns, a crane,
+ * market stalls and a well).
+ */
 function fillSite(ctx: Context, bi: number, kind: SiteAnchor['kind'], r: Rng): void {
   const block = ctx.blocks[bi]!;
   ctx.buildings.forEach((b, i) => b.block === bi && ctx.removed.add(i));
@@ -1547,100 +1688,57 @@ function fillSite(ctx: Context, bi: number, kind: SiteAnchor['kind'], r: Rng): v
     box.cx + box.ux * u - box.uy * v,
     box.cy + box.uy * u + box.ux * v,
   ];
-  const shed = (u: number, v: number, hl: number, hw: number, h: number, warehouse = false) => {
+  const hall = (u: number, v: number, hl: number, hw: number, warehouse: boolean) => {
     const [x, y] = at(u, v);
     if (!boxInside(block.polygon, x, y, angle, hl, hw)) return -1;
     return ctx.addBuilding(
       {
-        kind: warehouse ? BuildingKind.Warehouse : BuildingKind.Shed,
+        kind: warehouse ? BuildingKind.Warehouse : BuildingKind.Workshop,
         x,
         y,
         angle,
         halfLength: hl,
         halfWidth: hw,
-        height: h,
-        floors: 1,
-        roof: Roof.Flat,
-        roofHeight: 0,
-        wall: 0xa8a49c,
-        roofColor: 0x7a7672,
-        extras: 0,
+        height: warehouse ? 8 : 5.5,
+        floors: warehouse ? 2 : 1,
+        roof: ctx.input.style === Style.Arid ? Roof.Flat : Roof.Gable,
+        roofHeight: ctx.input.style === Style.Arid ? 0 : hw * ctx.palette.pitch,
+        wall: ctx.palette.walls[0]!,
+        roofColor: ctx.palette.roofs[0]!,
+        extras: warehouse ? 0 : Extra.Chimney,
       },
       pi,
       bi,
     );
   };
-  if (kind === 'refinery' || kind === 'fuel-depot') {
-    // Tanks in rows, a control shed, and for a refinery flare stacks.
-    const tank = kind === 'refinery' ? 14 : 10;
-    const step = tank * 2.8;
-    for (let u = -box.hu + step; u <= box.hu - step; u += step) {
-      for (let v = -box.hv + step; v <= box.hv - step * 0.8; v += step) {
-        const [x, y] = at(u, v);
-        if (!boxInside(block.polygon, x, y, angle, tank, tank) || ctx.water(x, y, 2)) continue;
-        ctx.addLandmark(
-          { kind: LandmarkKind.Tank, x, y, size: tank, height: tank * 1.1, building: -1 },
-          r,
-        );
-      }
-    }
-    const control = shed(0, box.hv - 14, 14, 7, 6);
-    if (kind === 'refinery') {
-      const [x, y] = at(-box.hu * 0.6, box.hv * 0.6);
-      if (pointInPoly(x, y, block.polygon))
-        ctx.addLandmark(
-          { kind: LandmarkKind.Smokestack, x, y, size: 2, height: 55, building: control },
-          r,
-        );
-    }
+  const mark = (k: LandmarkKind, u: number, v: number, size: number, height: number) => {
+    const [x, y] = at(u, v);
+    if (pointInPoly(x, y, block.polygon) && !ctx.water(x, y, size))
+      ctx.addLandmark({ kind: k, x, y, size, height, building: -1 }, r);
+  };
+  const warehouse = kind === 'warehouse';
+  if (kind === 'market') {
+    mark(LandmarkKind.Market, 0, 0, Math.min(9, box.hv * 0.4), 4.5);
+    mark(LandmarkKind.Well, box.hu * 0.6, 0, 1.8, 3.5);
     return;
   }
-  // Works, depots and power stations: halls in a row, a stack for works.
-  const halls = kind === 'depot' ? 3 : 2;
+  const halls = warehouse ? 3 : 2;
   for (let k = 0; k < halls; k++) {
     const u = -box.hu + ((k + 0.5) * 2 * box.hu) / halls;
-    const b = shed(
+    hall(
       u,
-      0,
-      (box.hu / halls) * 0.75,
-      box.hv * 0.55,
-      kind === 'depot' ? 9 : 12,
-      kind === 'depot',
+      -box.hv * 0.35,
+      Math.min(12, (box.hu / halls) * 0.8),
+      Math.min(7, box.hv * 0.3),
+      warehouse,
     );
-    if (k === 0 && kind === 'works' && b >= 0) {
-      const h = ctx.buildings[b]!;
-      ctx.addLandmark(
-        { kind: LandmarkKind.Smokestack, x: h.x, y: h.y, size: 2.5, height: 60, building: b },
-        r,
-      );
-    }
   }
-  if (kind === 'power') addCoolingTowers(ctx, bi, r);
-}
-
-function addCoolingTowers(ctx: Context, bi: number, r: Rng): void {
-  const block = ctx.blocks[bi]!;
-  const box = minAreaBox(block.polygon);
-  const angle = Math.atan2(box.uy, box.ux);
-  const tr = Math.min(24, box.hv * 0.4);
-  for (const k of [0.3, 0.7]) {
-    const x = box.cx + box.ux * box.hu * k;
-    const y = box.cy + box.uy * box.hu * k;
-    if (
-      tr > 10 &&
-      boxInside(block.polygon, x, y, angle, tr, tr) &&
-      !ctx.buildings.some(
-        (b, i) =>
-          !ctx.removed.has(i) &&
-          b.block === bi &&
-          Math.hypot(b.x - x, b.y - y) < tr + Math.max(b.halfLength, b.halfWidth),
-      )
-    )
-      ctx.addLandmark(
-        { kind: LandmarkKind.CoolingTower, x, y, size: tr, height: tr * 2.6, building: -1 },
-        r,
-      );
-  }
+  const v = box.hv * 0.45;
+  if (kind === 'mill') mark(LandmarkKind.Windmill, 0, v, 5, 16);
+  else if (kind === 'kiln')
+    for (const u of [-0.4, 0.4]) mark(LandmarkKind.Kiln, box.hu * u, v, 3.5, 10);
+  else if (kind === 'forge') mark(LandmarkKind.Kiln, -box.hu * 0.5, v, 2.5, 8);
+  else if (kind === 'quarry' || kind === 'warehouse') mark(LandmarkKind.Crane, 0, v, 4, 12);
 }
 
 /** Footprint (m²) from which a structure is large enough for a pad. */

@@ -114,6 +114,11 @@ export const MODEL_COLORS: Record<string, string> = {
   'timber-light': '#8A6A45',
   'timber-dark': '#4E3A26',
   rope: '#A8905F',
+  // The settlement kit (WP-2.4d): limewashed plaster, thatch and market canvas.
+  plaster: '#D8CDB8',
+  thatch: '#A8905A',
+  canvas: '#C8B48A',
+  'canvas-red': '#A85A42',
 };
 
 /** Emissive colors (visual-style, Light and Emissives). */

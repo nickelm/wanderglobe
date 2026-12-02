@@ -74,10 +74,10 @@ const GROUND_HEX: Record<number, number> = {
   [Ground.Garden]: 0x7e9456,
   [Ground.Park]: 0x6f8a4e,
   [Ground.Square]: 0xc9bca4,
-  [Ground.Parking]: 0x8c877e,
-  [Ground.Concrete]: 0x9a968e,
+  [Ground.Yard]: 0x8a7a62,
+  [Ground.Paving]: 0xa0968a,
   [Ground.Gravel]: 0x8a8172,
-  [Ground.Sports]: 0x7fa860,
+  [Ground.Green]: 0x7fa860,
   [Ground.Cemetery]: 0x7e8c6a,
 };
 

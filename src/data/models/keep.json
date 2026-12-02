@@ -1,0 +1,71 @@
+{
+  "name": "Keep",
+  "class": "building",
+  "groups": {
+    "wall": "stone-light",
+    "trim": "stone-dark",
+    "roof": "roof-gray"
+  },
+  "parts": [
+    {
+      "type": "box",
+      "group": "trim",
+      "center": [0, 1, 0],
+      "size": [16.6, 2, 16.6]
+    },
+    {
+      "type": "box",
+      "group": "wall",
+      "center": [0, 11, 0],
+      "size": [16, 22, 16]
+    },
+    {
+      "type": "box",
+      "group": "trim",
+      "center": [0, 22.5, 0],
+      "size": [17, 1, 17]
+    },
+    {
+      "type": "box",
+      "group": "wall",
+      "center": [0, 23.6, 7.8],
+      "size": [17, 1.6, 1.4],
+      "mirror": true
+    },
+    {
+      "type": "box",
+      "group": "wall",
+      "center": [7.8, 23.6, 0],
+      "size": [1.4, 1.6, 14.2]
+    },
+    {
+      "type": "box",
+      "group": "wall",
+      "center": [-7.8, 23.6, 0],
+      "size": [1.4, 1.6, 14.2]
+    },
+    {
+      "type": "cylinder",
+      "group": "wall",
+      "from": [6.5, 0, 6.5],
+      "to": [6.5, 27, 6.5],
+      "radius": 2.4,
+      "sides": 8
+    },
+    {
+      "type": "cylinder",
+      "group": "roof",
+      "from": [6.5, 27, 6.5],
+      "to": [6.5, 31.5, 6.5],
+      "radius": 2.9,
+      "radius2": 0.1,
+      "sides": 8
+    }
+  ],
+  "emissives": [
+    {
+      "kind": "window",
+      "at": [0, 15, 8.1]
+    }
+  ]
+}

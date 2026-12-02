@@ -27,6 +27,7 @@ import { planSettlement } from '../src/world/settlements/plan';
 import {
   DISTRICT_NAMES,
   Ground,
+  LANDMARK_NAMES,
   STREET_NAMES,
   STYLE_NAMES,
   StreetKind,
@@ -43,10 +44,10 @@ const GROUND_COLOR: Record<number, number> = {
   [Ground.Garden]: 0xb9c79a,
   [Ground.Park]: 0x8fb070,
   [Ground.Square]: 0xe0d4bc,
-  [Ground.Parking]: 0xa8a49c,
-  [Ground.Concrete]: 0xb8b4ac,
+  [Ground.Yard]: 0xb0a088,
+  [Ground.Paving]: 0xb8b0a4,
   [Ground.Gravel]: 0xa89f8e,
-  [Ground.Sports]: 0x7fa860,
+  [Ground.Green]: 0x7fa860,
   [Ground.Cemetery]: 0x8a9a78,
 };
 
@@ -128,6 +129,7 @@ it('plans settlements', () => {
     worldMs: 0,
     districts: new Map<string, number>(),
     places: new Map<string, number>(),
+    landmarks: new Map<string, number>(),
     streets: [0, 0, 0, 0, 0, 0],
   };
   for (const seed of seeds) {
@@ -202,6 +204,11 @@ it('plans settlements', () => {
             DISTRICT_NAMES[b.district]!,
             (totals.districts.get(DISTRICT_NAMES[b.district]!) ?? 0) + 1,
           );
+        for (const l of plan.landmarks)
+          totals.landmarks.set(
+            LANDMARK_NAMES[l.kind]!,
+            (totals.landmarks.get(LANDMARK_NAMES[l.kind]!) ?? 0) + 1,
+          );
         for (const t of plan.places)
           totals.places.set(
             PLACE_NAMES[t.kind]!,
@@ -235,6 +242,7 @@ it('plans settlements', () => {
     `styles (settlements): ${[...totals.styles].map(([k, v]) => `${k} ${v}`).join(', ')}`,
     `districts (blocks): ${[...totals.districts].map(([k, v]) => `${k} ${v}`).join(', ')}`,
     `places: ${[...totals.places].map(([k, v]) => `${k} ${v}`).join(', ')}`,
+    `landmarks: ${[...totals.landmarks].map(([k, v]) => `${k} ${v}`).join(', ')}`,
     `world generation: ${(totals.worldMs / seeds.length / 1000).toFixed(1)} s per seed (the coarse pass; unchanged by plans, which build on demand)`,
   ];
   console.log(summary.join('\n'));

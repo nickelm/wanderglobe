@@ -13,6 +13,7 @@ import { tierOf } from '../src/world/settlements/tiers';
 import {
   District,
   Ground,
+  LandmarkKind,
   PlaceKind,
   StreetKind,
   Style,
@@ -359,9 +360,10 @@ describe('settlement generator', () => {
 describe('sites and the built mask', () => {
   it("realizes a caller's sites as complexes with their buildings, in place of its own places", () => {
     const anchors = [
-      { id: 41, kind: 'works' as const, name: 'Testby Works' },
-      { id: 42, kind: 'fuel-depot' as const, name: 'Testby Fuel Depot' },
-      { id: 43, kind: 'power' as const, name: 'Testby Power Plant' },
+      { id: 41, kind: 'forge' as const, name: 'Testby Forge' },
+      { id: 42, kind: 'kiln' as const, name: 'Testby Kilns' },
+      { id: 43, kind: 'mill' as const, name: 'Testby Mill' },
+      { id: 44, kind: 'market' as const, name: 'Testby Fair' },
     ];
     const plan = planSettlement(input({ anchors }), 7, { radius: RADIUS });
     for (const a of anchors) {
@@ -370,7 +372,8 @@ describe('sites and the built mask', () => {
       expect(t!.name).toBe(a.name);
       for (const b of t!.buildings ?? []) expect(plan.buildings[b]).toBeDefined();
     }
-    expect(plan.landmarks.some((l) => l.kind === 11)).toBe(true);
+    expect(plan.landmarks.some((l) => l.kind === LandmarkKind.Kiln)).toBe(true);
+    expect(plan.landmarks.some((l) => l.kind === LandmarkKind.Windmill)).toBe(true);
     expect(plan.metrics.outsideParcel).toBe(0);
     // Landmarks and their buildings still point at each other after the compaction.
     plan.landmarks.forEach((l, li) => {

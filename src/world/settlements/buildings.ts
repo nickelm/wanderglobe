@@ -52,22 +52,22 @@ export const DISTRICT_RULES: Readonly<Record<number, DistrictRule>> = {
     floors: [1, 2],
     kind: BuildingKind.House,
   },
-  [District.Industrial]: {
-    parcelArea: 5000,
-    frontage: 25,
-    front: 10,
-    side: 8,
-    depth: [25, 60],
-    floors: [1, 1],
-    kind: BuildingKind.Shed,
+  [District.Crafts]: {
+    parcelArea: 1400,
+    frontage: 16,
+    front: 3,
+    side: 3,
+    depth: [10, 16],
+    floors: [1, 2],
+    kind: BuildingKind.Workshop,
   },
-  [District.Port]: {
-    parcelArea: 4000,
-    frontage: 25,
-    front: 12,
-    side: 8,
-    depth: [20, 35],
-    floors: [1, 1],
+  [District.Waterfront]: {
+    parcelArea: 1600,
+    frontage: 16,
+    front: 4,
+    side: 2,
+    depth: [12, 20],
+    floors: [2, 3],
     kind: BuildingKind.Warehouse,
   },
   [District.Civic]: {
@@ -78,15 +78,6 @@ export const DISTRICT_RULES: Readonly<Record<number, DistrictRule>> = {
     depth: [10, 20],
     floors: [1, 2],
     kind: BuildingKind.Civic,
-  },
-  [District.Utilities]: {
-    parcelArea: 1e9,
-    frontage: 10,
-    front: 25,
-    side: 25,
-    depth: [30, 60],
-    floors: [1, 1],
-    kind: BuildingKind.Shed,
   },
 };
 
@@ -154,7 +145,8 @@ export function parcelBuilding(
   const depth = Math.min(depthWant, n1 - front - 1.5);
   let length = u1 - u0 - 2 * rule.side;
   if (rule.kind === BuildingKind.House) length = Math.min(length, 8 + r.nextFloat() * 6);
-  if (rule.kind === BuildingKind.Shed || rule.kind === BuildingKind.Warehouse) length *= 0.9;
+  if (rule.kind === BuildingKind.Workshop || rule.kind === BuildingKind.Warehouse)
+    length = Math.min(length * 0.9, 18 + r.nextFloat() * 14);
   const along = (u0 + u1) / 2 + (rule.kind === BuildingKind.House ? (r.nextFloat() - 0.5) * 3 : 0);
   const floorsU = r.nextFloat();
   const roofU = r.nextFloat();
@@ -188,10 +180,19 @@ export function parcelBuilding(
   if (rule.kind === BuildingKind.Perimeter && share < 0.15) floors += 1;
   if (style === Style.Nordic && rule.kind === BuildingKind.Perimeter)
     floors = Math.max(2, floors - 2);
-  const industrial = rule.kind === BuildingKind.Shed || rule.kind === BuildingKind.Warehouse;
-  const height = industrial ? 7 + floorsU * 7 : floors * FLOOR_HEIGHT + 0.5;
+  // Workshops and warehouses: timber and stone halls under pitched roofs, taller floors.
+  const works = rule.kind === BuildingKind.Workshop || rule.kind === BuildingKind.Warehouse;
+  const height = works ? floors * 3.6 + 0.5 : floors * FLOOR_HEIGHT + 0.5;
   let roof: Roof;
-  if (industrial) roof = roofU < 0.6 ? Roof.Flat : Roof.Shed;
+  if (works)
+    roof =
+      style === Style.Arid
+        ? Roof.Flat
+        : roofU < 0.65
+          ? Roof.Gable
+          : roofU < 0.85
+            ? Roof.Hip
+            : Roof.Shed;
   else if (rule.kind === BuildingKind.Perimeter)
     roof =
       style === Style.Arid || (style === Style.Mediterranean && roofU < 0.5)
@@ -204,15 +205,16 @@ export function parcelBuilding(
   const roofHeight =
     roof === Roof.Flat ? 0 : roof === Roof.Shed ? span * 0.15 : span * palette.pitch * 0.5;
   let extras = 0;
-  if (!industrial && roof !== Roof.Flat && extraU < palette.chimneys) extras |= Extra.Chimney;
+  // Workshops keep a forge's or an oven's chimney more often than houses.
+  if (roof !== Roof.Flat && extraU < (works ? 0.7 : palette.chimneys)) extras |= Extra.Chimney;
   if (rule.kind === BuildingKind.Perimeter && style === Style.Western && extraU > 0.7)
     extras |= Extra.Dormer;
   if (rule.kind === BuildingKind.Perimeter && style === Style.Mediterranean && extraU > 0.5)
     extras |= Extra.Balcony;
-  if (roof === Roof.Flat && !industrial && extraU < 0.2) extras |= Extra.WaterTank;
+  if (roof === Roof.Flat && !works && extraU < 0.2) extras |= Extra.Cistern;
   if (style === Style.Arid && rule.kind === BuildingKind.House) extras |= Extra.Courtyard;
   const walls = palette.walls;
-  const roofs = roof === Roof.Flat || industrial ? palette.flatRoofs : palette.roofs;
+  const roofs = roof === Roof.Flat ? palette.flatRoofs : palette.roofs;
   return {
     kind: rule.kind,
     x: cx,
@@ -221,10 +223,10 @@ export function parcelBuilding(
     halfLength: hl,
     halfWidth: hw,
     height,
-    floors: industrial ? 1 : floors,
+    floors,
     roof,
     roofHeight,
-    wall: industrial ? 0xa8a49c : walls[Math.floor(colorU * walls.length) % walls.length]!,
+    wall: walls[Math.floor(colorU * walls.length) % walls.length]!,
     roofColor: roofs[Math.floor(((colorU * 7.31) % 1) * roofs.length) % roofs.length]!,
     extras,
   };
