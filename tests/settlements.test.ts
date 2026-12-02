@@ -4,12 +4,20 @@ import { describe, expect, it } from 'vitest';
 import { Biome } from '../src/world/biomes';
 import { blocksFromFaces } from '../src/world/settlements/blocks';
 import { SettlementFrame } from '../src/world/settlements/frame';
-import { boxCorners, pointInPoly, polyArea, polyCentroid } from '../src/world/settlements/geom';
+import {
+  boxCorners,
+  pointInPoly,
+  polyArea,
+  polyCentroid,
+  polylineLength,
+  segIntersect,
+} from '../src/world/settlements/geom';
 import { buildGraph, faces } from '../src/world/settlements/graph';
 import { subdivideBlock } from '../src/world/settlements/parcels';
 import { planSettlement } from '../src/world/settlements/plan';
 import { climateAllows, styleFor, styleRegions } from '../src/world/settlements/styles';
 import { tierOf } from '../src/world/settlements/tiers';
+import { isWalled, WALL_TOWN_POPULATION, WallIndex } from '../src/world/settlements/walls';
 import {
   District,
   Ground,
@@ -423,5 +431,99 @@ describe('no towers', () => {
     expect(styleFor(4, 0, Biome.TropicalRainforest)).toBe(Style.Tropical);
     expect(styleFor(4, 0, Biome.TemperateForest)).toBe(Style.Western);
     expect(styleFor(2, 1, Biome.TemperateForest)).toBe(Style.Western);
+  });
+});
+
+describe('walls and gates (WP-2.39)', () => {
+  const walledTown = () =>
+    planSettlement(input({ population: 6_000, tier: Tier.Town, rivers: [] }), 7, {
+      radius: RADIUS,
+    });
+
+  it('walls every city and the towns of at least the threshold, nothing smaller', () => {
+    expect(isWalled(Tier.City, 10_000)).toBe(true);
+    expect(isWalled(Tier.Town, WALL_TOWN_POPULATION)).toBe(true);
+    expect(isWalled(Tier.Town, WALL_TOWN_POPULATION - 1)).toBe(false);
+    expect(isWalled(Tier.Village, 900)).toBe(false);
+    const small = planSettlement(input({ population: 1_500, tier: Tier.Town }), 7, {
+      radius: RADIUS,
+    });
+    expect(small.wall).toBeNull();
+    const village = planSettlement(input({ population: 600, tier: Tier.Village }), 7, {
+      radius: RADIUS,
+    });
+    expect(village.wall).toBeNull();
+  });
+
+  it('rings the core outside the ring street, with a gate on the road and towers', () => {
+    const plan = walledTown();
+    const wall = plan.wall!;
+    expect(wall).not.toBeNull();
+    expect(wall.length).toBeGreaterThan(2 * Math.PI * plan.coreRadius * 0.7);
+    // The road through the town crosses the ring twice: a gate on the road each time.
+    expect(wall.gates.filter((g) => g.road).length).toBeGreaterThanOrEqual(2);
+    expect(wall.towers.length).toBeGreaterThan(wall.length / 80);
+    // Every section stands outside the ring's radius share and off every major street but
+    // where a gate breaks it.
+    for (const sc of wall.sections) {
+      expect(sc.points.length).toBeGreaterThanOrEqual(4);
+      expect(polylineLength(sc.points)).toBeGreaterThan(0.4);
+    }
+    // No section crosses the road or a radial street: a gate stands there instead.
+    for (const st of plan.streets) {
+      if (st.kind > StreetKind.Major) continue;
+      for (const sc of wall.sections)
+        for (let i = 0; i + 3 < sc.points.length; i += 2)
+          for (let j = 0; j + 3 < st.points.length; j += 2)
+            expect(
+              segIntersect(
+                sc.points[i]!,
+                sc.points[i + 1]!,
+                sc.points[i + 2]!,
+                sc.points[i + 3]!,
+                st.points[j]!,
+                st.points[j + 1]!,
+                st.points[j + 2]!,
+                st.points[j + 3]!,
+              ),
+            ).toBeNull();
+    }
+  });
+
+  it('keeps every building clear of the wall, its towers and gates', () => {
+    const plan = walledTown();
+    const index = new WallIndex(plan.wall!);
+    for (const b of plan.buildings)
+      expect(index.clear(b.x, b.y, b.angle, b.halfLength, b.halfWidth)).toBe(true);
+    for (const l of plan.landmarks)
+      if (l.building < 0 && l.kind !== LandmarkKind.Arena)
+        expect(index.clearance(l.x, l.y)).toBeGreaterThan(l.size);
+  });
+
+  it('stops at water with a tower at each end', () => {
+    // A river through the core: the wall gives way where it crosses.
+    const plan = planSettlement(
+      input({
+        population: 6_000,
+        tier: Tier.Town,
+        rivers: [{ points: [-3000, 30, 3000, 90], halfWidth: 25 }],
+        arterials: [{ points: [40, -3000, -40, 3000], roadClass: 0 }],
+      }),
+      7,
+      { radius: RADIUS },
+    );
+    const wall = plan.wall!;
+    expect(wall.open).toBeGreaterThan(40);
+    expect(wall.towers.filter((t) => t.end).length).toBeGreaterThanOrEqual(2);
+    // Nothing of it stands in the river.
+    for (const sc of wall.sections)
+      for (let i = 0; i + 1 < sc.points.length; i += 2) {
+        const y = 30 + ((sc.points[i]! + 3000) / 6000) * 60;
+        expect(Math.abs(sc.points[i + 1]! - y)).toBeGreaterThan(25);
+      }
+  });
+
+  it('is deterministic', () => {
+    expect(JSON.stringify(walledTown().wall)).toBe(JSON.stringify(walledTown().wall));
   });
 });

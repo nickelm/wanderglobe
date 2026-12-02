@@ -14,7 +14,7 @@
  */
 import { pointInPoly, segDist, SpatialHash } from './geom';
 import { Ground, STREET_HALF_WIDTH } from './types';
-import type { CandidatePlace, Landmark, Pad, SettlementPlan, Style, Tier } from './types';
+import type { CandidatePlace, Landmark, Pad, SettlementPlan, Style, Tier, TownWall } from './types';
 
 export const BUILDING_FIELDS = 16;
 /** Edge (m) of a field and mesh chunk, and its texels per side. */
@@ -39,6 +39,8 @@ export interface PackedPlan {
   streetOffsets: Uint32Array;
   streetKinds: Uint8Array;
   landmarks: Landmark[];
+  /** The ring's wall, its towers and gates (WP-2.39), or null. */
+  wall: TownWall | null;
   places: CandidatePlace[];
   plumes: number[];
   pads: Pad[];
@@ -73,7 +75,8 @@ export function builtMask(
     | 'streetOffsets'
     | 'streetKinds'
     | 'bounds'
-  >,
+  > &
+    Partial<Pick<PackedPlan, 'wall'>>,
 ): {
   mask: Uint32Array;
   maskX0: number;
@@ -163,6 +166,19 @@ export function builtMask(
       }
     }
   }
+  // The wall, its towers and gates are built ground: no tree grows through them.
+  const wall = p.wall;
+  if (wall) {
+    const stamp = (x: number, y: number, r: number) => {
+      for (let j = Math.floor((y - r) / C); j <= Math.floor((y + r) / C); j++)
+        for (let k = Math.floor((x - r) / C); k <= Math.floor((x + r) / C); k++)
+          set(k - x0, j - y0);
+    };
+    for (const sc of wall.sections)
+      for (let i = 0; i + 1 < sc.points.length; i += 2) stamp(sc.points[i]!, sc.points[i + 1]!, 6);
+    for (const t of wall.towers) stamp(t.x, t.y, t.size + 4);
+    for (const g of wall.gates) stamp(g.x, g.y, Math.hypot(g.halfLength, g.halfDepth) + 4);
+  }
   return { mask, maskX0: x0, maskY0: y0, maskNx: nx, maskNy: ny };
 }
 
@@ -242,6 +258,11 @@ export function packPlan(p: SettlementPlan): PackedPlan {
     streetPoints.set(s.points, streetOffsets[i]!);
     streetKinds[i] = s.kind;
   });
+  if (p.wall) {
+    for (const sc of p.wall.sections)
+      for (let k = 0; k + 1 < sc.points.length; k += 2) grow(sc.points[k]!, sc.points[k + 1]!);
+    for (const g of p.wall.gates) grow(g.x, g.y);
+  }
   if (!(x0 < x1)) [x0, y0, x1, y1] = [-1, -1, 1, 1];
   const packed = {
     key: p.key,
@@ -258,6 +279,7 @@ export function packPlan(p: SettlementPlan): PackedPlan {
     streetOffsets,
     streetKinds,
     landmarks: p.landmarks,
+    wall: p.wall,
     places: p.places,
     plumes: p.plumes,
     pads: p.pads,

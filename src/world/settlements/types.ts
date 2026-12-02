@@ -308,6 +308,59 @@ export interface Pad {
   building: number;
 }
 
+/** A wall tower's shape: round under a conical roof, or square under a pyramid (WP-2.39). */
+export const TowerShape = { Round: 0, Square: 1 } as const;
+export type TowerShape = (typeof TowerShape)[keyof typeof TowerShape];
+
+/** A stretch of curtain wall from one tower or gate to the next: its center line (local, m). */
+export interface WallSection {
+  points: number[];
+}
+
+export interface WallTower {
+  x: number;
+  y: number;
+  /** The wall's direction there (rad, counterclockwise from east). */
+  angle: number;
+  /** Radius or half side (m). */
+  size: number;
+  /** Where a run of wall ends at water or steep ground. */
+  end: boolean;
+}
+
+export interface WallGate {
+  x: number;
+  y: number;
+  /** The gatehouse's front, across the street through it (rad); the passage runs at right angles. */
+  angle: number;
+  /** Half its length along the front and half its depth along the street (m). */
+  halfLength: number;
+  halfDepth: number;
+  /** On a road of the graph, or on a radial street. */
+  road: boolean;
+}
+
+/**
+ * A town's wall (WP-2.39, D-173): curtain sections along the ring, just outside the ring
+ * street, with towers at its corners and at intervals, a gatehouse where each radial street
+ * or road crosses it, and an end tower where it stops at water or steep ground (D-181).
+ * Sections, towers and gates keep their order, so a later ruin state can name each.
+ */
+export interface TownWall {
+  sections: WallSection[];
+  towers: WallTower[];
+  gates: WallGate[];
+  /** Curtain height to the wall walk (m) and thickness (m). */
+  height: number;
+  thickness: number;
+  shape: TowerShape;
+  /** Curtain length (m), and the ring's length the wall leaves open at water or steep ground. */
+  length: number;
+  open: number;
+  /** Lanes and minor streets the wall cuts (they end at it; D-182). */
+  cutLanes: number;
+}
+
 /** Counts and measures the checks read. */
 export interface PlanMetrics {
   /** Street length by class (m). */
@@ -332,6 +385,8 @@ export interface PlanMetrics {
    * curves across the town, lower for streets that run every way (D-068).
    */
   gridOrder: number;
+  /** Buildings the wall turned away (WP-2.39): they would have stood on it or against it. */
+  wallDropped: number;
   ms: number;
 }
 
@@ -349,6 +404,8 @@ export interface SettlementPlan {
   buildings: Building[];
   landmarks: Landmark[];
   places: CandidatePlace[];
+  /** The wall on the ring of a city or a larger town, else null (WP-2.39). */
+  wall: TownWall | null;
   /** Kilns that carry plumes of smoke: index into `landmarks`. */
   plumes: number[];
   /**

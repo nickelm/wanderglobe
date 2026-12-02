@@ -83,6 +83,29 @@ function drawPlan(plan: SettlementPlan, extent: number, file: string, size = 140
   for (const b of plan.buildings) {
     c.fill(tp(boxCorners(b.x, b.y, b.angle, b.halfLength, b.halfWidth)), b.roofColor);
   }
+  // The wall (WP-2.39): curtains dark gray at their thickness, towers as disks, gatehouses as boxes.
+  if (plan.wall) {
+    const w = plan.wall;
+    for (const sc of w.sections) {
+      const q = tp(sc.points);
+      for (let i = 0; i + 3 < q.length; i += 2)
+        c.line(
+          q[i]!,
+          q[i + 1]!,
+          q[i + 2]!,
+          q[i + 3]!,
+          Math.max(2, w.thickness * s * 1.6),
+          0x3a3631,
+        );
+    }
+    for (const t of w.towers)
+      c.disk(px(t.x), py(t.y), Math.max(3, t.size * s * 1.3), t.end ? 0x8a2a20 : 0x3a3631);
+    for (const g of w.gates)
+      c.fill(
+        tp(boxCorners(g.x, g.y, g.angle, g.halfLength, g.halfDepth)),
+        g.road ? 0xd08a20 : 0xe0b040,
+      );
+  }
   for (const l of plan.landmarks) c.disk(px(l.x), py(l.y), Math.max(3, l.size * s), 0x2050c0);
   for (const t of plan.places) {
     const q = tp(t.footprint);
@@ -131,6 +154,18 @@ it('plans settlements', () => {
     places: new Map<string, number>(),
     landmarks: new Map<string, number>(),
     streets: [0, 0, 0, 0, 0, 0],
+    /** Walls (WP-2.39): walled plans, curtain and open length (m), gates, towers, cut lanes, buildings turned away. */
+    walls: {
+      plans: 0,
+      length: 0,
+      open: 0,
+      gates: 0,
+      roadGates: 0,
+      towers: 0,
+      ends: 0,
+      cut: 0,
+      dropped: 0,
+    },
   };
   for (const seed of seeds) {
     const t0 = performance.now();
@@ -199,6 +234,19 @@ it('plans settlements', () => {
         totals.dropped += mt.droppedBlocks;
         totals.blocks += plan.blocks.length;
         mt.streetLength.forEach((l, k) => (totals.streets[k]! += l));
+        const wl = plan.wall;
+        if (wl) {
+          const W = totals.walls;
+          W.plans++;
+          W.length += wl.length;
+          W.open += wl.open;
+          W.gates += wl.gates.length;
+          W.roadGates += wl.gates.filter((g) => g.road).length;
+          W.towers += wl.towers.length;
+          W.ends += wl.towers.filter((t) => t.end).length;
+          W.cut += wl.cutLanes;
+          W.dropped += mt.wallDropped;
+        }
         for (const b of plan.blocks)
           totals.districts.set(
             DISTRICT_NAMES[b.district]!,
@@ -214,10 +262,13 @@ it('plans settlements', () => {
             PLACE_NAMES[t.kind]!,
             (totals.places.get(PLACE_NAMES[t.kind]!) ?? 0) + 1,
           );
-        const line = `  ${TIER_NAMES[tier]} ${input.name} (${s.population[i]}, ${STYLE_NAMES[input.style]}): ${plan.streets.length} streets, ${plan.blocks.length} blocks (${mt.droppedBlocks} dropped), ${plan.parcels.length} parcels, ${plan.buildings.length} buildings, ${plan.landmarks.length} landmarks, ${plan.places.length} places; grid order ${mt.gridOrder.toFixed(2)}; ${mt.ms.toFixed(0)} ms; sloped minor ${(mt.slopedMinor / 1000).toFixed(2)} km (${mt.slopedMinor ? ((100 * mt.slopedMinorAlong) / mt.slopedMinor).toFixed(0) : '-'}% along contours); steep ${mt.steepVehicle}, outside ${mt.outsideParcel}, no frontage ${mt.noFrontage}, in water ${mt.inWater}`;
+        const wallNote = plan.wall
+          ? `; wall ${plan.wall.length.toFixed(0)} m (${plan.wall.open.toFixed(0)} m open), ${plan.wall.gates.length} gates, ${plan.wall.towers.length} towers, ${plan.wall.cutLanes} lanes cut, ${mt.wallDropped} buildings turned away`
+          : '';
+        const line = `  ${TIER_NAMES[tier]} ${input.name} (${s.population[i]}, ${STYLE_NAMES[input.style]}): ${plan.streets.length} streets, ${plan.blocks.length} blocks (${mt.droppedBlocks} dropped), ${plan.parcels.length} parcels, ${plan.buildings.length} buildings, ${plan.landmarks.length} landmarks, ${plan.places.length} places; grid order ${mt.gridOrder.toFixed(2)}; ${mt.ms.toFixed(0)} ms; sloped minor ${(mt.slopedMinor / 1000).toFixed(2)} km (${mt.slopedMinor ? ((100 * mt.slopedMinorAlong) / mt.slopedMinor).toFixed(0) : '-'}% along contours); steep ${mt.steepVehicle}, outside ${mt.outsideParcel}, no frontage ${mt.noFrontage}, in water ${mt.inWater}${wallNote}`;
         console.log(line);
         rows.push(
-          `| ${seed} | ${TIER_NAMES[tier]} | ${input.name} | ${s.population[i]} | ${STYLE_NAMES[input.style]} | ${plan.streets.length} | ${plan.blocks.length} | ${plan.parcels.length} | ${plan.buildings.length} | ${plan.landmarks.length} | ${plan.places.length} | ${mt.gridOrder.toFixed(2)} | ${mt.ms.toFixed(0)} |`,
+          `| ${seed} | ${TIER_NAMES[tier]} | ${input.name} | ${s.population[i]} | ${STYLE_NAMES[input.style]} | ${plan.streets.length} | ${plan.blocks.length} | ${plan.parcels.length} | ${plan.buildings.length} | ${plan.landmarks.length} | ${plan.places.length} | ${mt.gridOrder.toFixed(2)} | ${mt.ms.toFixed(0)} | ${plan.wall ? plan.wall.length.toFixed(0) : '-'} | ${plan.wall?.gates.length ?? '-'} | ${plan.wall?.towers.length ?? '-'} |`,
         );
         if (drawn[tier]! < draw) {
           drawn[tier]!++;
@@ -225,6 +276,13 @@ it('plans settlements', () => {
             Math.max(...Array.from(input.outline)) *
             (tier === Tier.City ? 1.05 : tier === Tier.Hamlet ? 2.4 : 1.6);
           drawPlan(plan, extent, join(out, `city-${seed}-${TIER_NAMES[tier]}-${drawn[tier]}.png`));
+          // The core and its wall up close (WP-2.39).
+          if (plan.wall)
+            drawPlan(
+              plan,
+              plan.coreRadius * 1.6,
+              join(out, `city-${seed}-${TIER_NAMES[tier]}-${drawn[tier]}-wall.png`),
+            );
         }
       }
     }
@@ -238,6 +296,7 @@ it('plans settlements', () => {
     `minor streets on slopes > 10%: ${(totals.sloped / 1000).toFixed(1)} km, ${pct(totals.along, totals.sloped)}% within 30° of the contour`,
     `vehicle streets over the grade limit: ${totals.steep}; buildings outside their parcel: ${totals.outside}; parcels without frontage: ${totals.noFrontage}; buildings in water: ${totals.inWater}`,
     `blocks: ${totals.blocks}, dropped faces: ${totals.dropped}`,
+    `walls: ${totals.walls.plans} walled plans; curtain ${(totals.walls.length / 1000).toFixed(1)} km (${(totals.walls.length / Math.max(1, totals.walls.plans)).toFixed(0)} m a plan), ${(totals.walls.open / 1000).toFixed(1)} km of ring left open at water or steep ground; ${totals.walls.gates} gates (${totals.walls.roadGates} on roads), ${totals.walls.towers} towers (${totals.walls.ends} ending a run); ${totals.walls.cut} lanes cut; ${totals.walls.dropped} buildings turned away`,
     `street km by class: ${totals.streets.map((l, k) => `${STREET_NAMES[k]} ${(l / 1000).toFixed(0)}`).join(', ')}`,
     `styles (settlements): ${[...totals.styles].map(([k, v]) => `${k} ${v}`).join(', ')}`,
     `districts (blocks): ${[...totals.districts].map(([k, v]) => `${k} ${v}`).join(', ')}`,
@@ -254,8 +313,8 @@ it('plans settlements', () => {
         '',
         ...summary.map((l) => `- ${l}`),
         '',
-        '| Seed | Tier | Name | Population | Style | Streets | Blocks | Parcels | Buildings | Landmarks | Places | Grid order | ms |',
-        '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
+        '| Seed | Tier | Name | Population | Style | Streets | Blocks | Parcels | Buildings | Landmarks | Places | Grid order | ms | Wall (m) | Gates | Towers |',
+        '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
         ...rows,
       ].join('\n'),
     );

@@ -9,10 +9,14 @@
  *   Villages keep no ring and build plots with a house and, on farms, a barn.
  * - **Farmsteads** round villages and towns at field corners.
  *
+ * - **Walls** (WP-2.39, `walls.ts`): every city and the larger towns are walled along their
+ *   ring, with gatehouses where radial streets and roads cross it; buildings and standalone
+ *   landmarks keep clear of it.
+ *
  * Streams (each forked by the settlement's key, so plans are independent of the order
  * they are built in): `settlements/streets`, `settlements/districts`,
  * `settlements/parcels`, `settlements/buildings`, `settlements/landmarks`,
- * `settlements/farmsteads`.
+ * `settlements/farmsteads`, `settlements/walls`.
  */
 import { rng } from '../../core/rng';
 import type { Rng, WorldSeed } from '../../core/rng';
@@ -68,8 +72,10 @@ import type {
   SettlementInput,
   SettlementPlan,
   Street,
+  TownWall,
 } from './types';
 import { boxesOverlap, farmstead, fieldCorner, plotBuildings, VILLAGE_PLOT } from './village';
+import { isWalled, planWall, WALL_TIER, WallIndex } from './walls';
 
 /** Vehicle streets steeper than this become paths, and than STAIRS_GRADE stairs. */
 export const GRADE_LIMIT = 0.1;
@@ -102,6 +108,10 @@ class Context {
   readonly traced: StreetKind[] = [];
   dropped = 0;
   coreRadius = 0;
+  /** The ring's wall and its clearance index (WP-2.39), and the buildings it turned away. */
+  wall: TownWall | null = null;
+  wallIndex: WallIndex | null = null;
+  wallDropped = 0;
   /** The ground's water on a 10 m lattice, and the lines the districts measure to. */
   private readonly wet: Lattice<boolean>;
   readonly lineSets: { water: LineSet; arterials: LineSet };
@@ -192,6 +202,11 @@ class Context {
     const c = boxCorners(b.x, b.y, b.angle, b.halfLength, b.halfWidth);
     for (let i = 0; i < 4; i++) if (this.water(c[i * 2]!, c[i * 2 + 1]!, 1)) return -1;
     if (this.slope(b.x, b.y) > 0.45) return -1;
+    // Nothing stands on the wall or against it (WP-2.39).
+    if (this.wallIndex && !this.wallIndex.clear(b.x, b.y, b.angle, b.halfLength, b.halfWidth)) {
+      this.wallDropped++;
+      return -1;
+    }
     this.buildings.push({ ...b, parcel, block, landmark });
     return this.buildings.length - 1;
   }
@@ -313,6 +328,7 @@ class Context {
       inWater,
       droppedBlocks: this.dropped,
       gridOrder: gridOrder(tiles),
+      wallDropped: this.wallDropped,
       ms,
     };
   }
@@ -353,6 +369,7 @@ export function planSettlement(
     style: input.style,
     center: input.center,
     coreRadius: ctx.coreRadius,
+    wall: ctx.wall,
     streets: ctx.streets,
     blocks: ctx.blocks,
     parcels: ctx.parcels,
@@ -609,6 +626,26 @@ function planOrganic(ctx: Context): void {
   }
   const graph = buildGraph(lines, 8);
   ctx.addStreets(graph.edges);
+  // The wall on the ring of a city or a larger town (WP-2.39), before anything is built.
+  if (!village && core.ring.length && isWalled(tier, input.population)) {
+    const half = (WALL_TIER[tier] ?? WALL_TIER[Tier.Town]!).thickness / 2;
+    ctx.wall = planWall(
+      {
+        core,
+        tier,
+        style: input.style,
+        ways: [
+          ...core.radials.map((points) => ({ points, road: false })),
+          ...input.arterials.map((a) => ({ points: a.points, road: true })),
+        ],
+        lanes: ctx.streets.filter((st) => st.kind >= StreetKind.Minor).map((st) => st.points),
+        water: (x, y) => ctx.water(x, y, half + 1),
+        slope: (x, y) => ctx.slope(x, y),
+      },
+      ctx.stream('walls'),
+    );
+    if (ctx.wall) ctx.wallIndex = new WallIndex(ctx.wall);
+  }
   // Blocks: the faces of built wards; faces in fields are natural ground.
   const { polygons, dropped } = blocksFromFaces(faces(graph));
   ctx.dropped = dropped;
@@ -888,6 +925,7 @@ function freeSpot(
   for (const [, px, py] of spots) {
     if (ctx.water(px, py, size + 2) || ctx.slope(px, py) > 0.25) continue;
     if (ctx.streetClearance(px, py) < size + 1.5) continue;
+    if (ctx.wallIndex && ctx.wallIndex.clearance(px, py, size + 10) < size + 3) continue;
     if (
       built.near(
         px,
@@ -1087,7 +1125,12 @@ function addTownLandmarks(ctx: Context, square: [number, number] | null): void {
       const angle = Math.atan2(box.uy, box.ux);
       const hl = Math.min(55, box.hu - 8);
       const hw = Math.min(38, box.hv - 8);
-      if (hl > 22 && hw > 16 && boxInside(b.polygon, box.cx, box.cy, angle, hl, hw)) {
+      if (
+        hl > 22 &&
+        hw > 16 &&
+        boxInside(b.polygon, box.cx, box.cy, angle, hl, hw) &&
+        (!ctx.wallIndex || ctx.wallIndex.clear(box.cx, box.cy, angle, hl, hw))
+      ) {
         b.ground = Ground.Green;
         const li = ctx.addLandmark(
           { kind: LandmarkKind.Arena, x: box.cx, y: box.cy, size: hl, height: 11, building: -1 },
