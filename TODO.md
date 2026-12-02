@@ -79,6 +79,8 @@ Decided on 2026-12-01: D-131 (the shared build budget stays at 8 ms), D-132 (zon
 Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): one line each, with the ids, the branch, the subject and the date. The merge that brings an id to `main` deletes its line.
 
 - D-171 to D-174: `claude/vigilant-bohr-26kl2c`, WP-2.4 (settlement plans from organic cores), 2026-12-02.
+- D-175 to D-179: `claude/vigilant-bohr-26kl2c`, WP-2.14 (levels 11 and 12, the GPU detail kernel), 2026-12-02.
+- P-028 and WP-2.39: `claude/vigilant-bohr-26kl2c`, cozy houses (Niklas's WP-2.4 review) and walls and gates on a town's ring (D-173), 2026-12-02.
 
 ## Known Gaps
 
