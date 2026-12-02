@@ -146,29 +146,31 @@ WP-2.1 to WP-2.8 come from P-016, which holds their design and the figures they 
 15. WP-2.14 Levels 11 and 12 and the GPU detail kernel
 16. WP-2.39 Walls and gates on a town's ring
 17. WP-2.40 Mountain ridges: sawtooth and spikes
-18. WP-2.35 Openings for every kind, and the layered ground
-19. WP-2.36 Indoor light and the transition
-20. WP-2.24 Movement tuning
-21. WP-2.23 Flying mount
-22. WP-2.5 The zone tier
-23. WP-2.15 Micro-relief by terrain type
-24. WP-2.32 Meso relief
-25. WP-2.6 Footpaths and game trails
-26. WP-2.10 Clouds that move with the weather
-27. WP-2.16 GPU placement and culling; trees replace the near shell
-28. WP-2.33 The near cover layer
-29. WP-2.17 Local variation
-30. WP-2.34 Micro detail
-31. WP-2.37 Natural caves as contained shapes
-32. WP-2.38 Natural landmarks: fewer, varied, in place
-33. WP-2.7 The diorama grammar and kit
-34. WP-2.8 Ambient placement
-35. WP-2.28 Lamps and smoke
-36. WP-2.18 Impostors for lines and singles
-37. WP-2.19 Horizon-map culling and the memory governor
-38. WP-2.25 Keybindings, settings and keyboard lock
-39. WP-2.26 Swimming
-40. WP-2.27 Gamepad
+18. WP-2.41 Rolling lowlands, nooks and crannies
+19. WP-2.42 Smooth shading on soft ground
+20. WP-2.35 Openings for every kind, and the layered ground
+21. WP-2.36 Indoor light and the transition
+22. WP-2.24 Movement tuning
+23. WP-2.23 Flying mount
+24. WP-2.5 The zone tier
+25. WP-2.15 Micro-relief by terrain type
+26. WP-2.32 Meso relief
+27. WP-2.6 Footpaths and game trails
+28. WP-2.10 Clouds that move with the weather
+29. WP-2.16 GPU placement and culling; trees replace the near shell
+30. WP-2.33 The near cover layer
+31. WP-2.17 Local variation
+32. WP-2.34 Micro detail
+33. WP-2.37 Natural caves as contained shapes
+34. WP-2.38 Natural landmarks: fewer, varied, in place
+35. WP-2.7 The diorama grammar and kit
+36. WP-2.8 Ambient placement
+37. WP-2.28 Lamps and smoke
+38. WP-2.18 Impostors for lines and singles
+39. WP-2.19 Horizon-map culling and the memory governor
+40. WP-2.25 Keybindings, settings and keyboard lock
+41. WP-2.26 Swimming
+42. WP-2.27 Gamepad
 
 Every terrain package (WP-2.11 to WP-2.19) ends with the benchmark of WP-1.11 and its table in P-017's appendix; every ground-detail package but the kit (WP-2.29, WP-2.30, WP-2.32 to WP-2.34) with the same benchmark and its table in P-022's appendix.
 
@@ -548,6 +550,18 @@ Split on 2026-12-02 into two parts handed over together:
   Built 2026-12-02: a slot's vertex is 11 words (`CUT_VERTEX_WORDS`, `cutGrid.ts`): the raw, displayed and parent's displayed heights as float32 in words 0 to 2, the signed lake depth, the coast distance, the forest, the landform masks, the slope and the color as half floats in pairs in words 3 to 8, the canopy's edge in a word of its own (the detail kernel's second pass writes it beside forest densities it reads), and a word and a half free for P-029's normal (D-190). One table, `CUT_PLACES`, places every value; `packCutVertices` (CPU), `cutStoreWgsl` (the mesh and detail kernels, whose output is now `array<u32>`) and `cutInputs` (the shader reads the pool as words, `uintBitsToFloat` and `unpackHalf2x16`) are made from it. A slot falls from 270,400 to 185,900 bytes and `CUT_SLOTS` rises from 512 to 744 in 138.3 MB (138.4 MB before). The detail kernel's test decodes both slots and holds its bounds (heights within 1 cm; the half floats within one step of theirs); the page kernel's test is unchanged. The meshes of `?cdlod=0` keep their 17 floats (D-191). The summit and walk paths before and after (P-017, appendix): no crack, junction or coplanar pixel; the same leaves and triangles; a frame drawn with the old slot and with the new differs in 38 of 691,200 pixels. Not run on the G14, where the summit at full screen filled the old pool.
 - **WP-2.40c Lighter crests, keyed to the range's age.** Niklas, reviewing 2.40a (2026-12-02): the teeth are gone but so is some of the drama; the summit path's opening frame lost its jagged peaks to one dome, and the second and third ranges read as rolling hills. "Perhaps there is something about the age of the mountains; not all should be sharp and craggy. Overall, I think the mountains are the exciting part." The lighter fix: keep the gullies' smooth direction and the octave fade as built; round the crests of young ranges over about one sample (50 m at level 6) and those of old ones over 120 m or more, read from the range's province (young collision and volcanic arc against old mountains, Rule 13) through a channel of the landform masks the tile kernel already samples; find and fix the blotchy squares about 48 m across in the rock's shading on smooth slopes, or record their cause as a known gap. The `ridges` views gain an old range and place their eyes at a height above the ground of the generator drawn, so frames stay comparable. `GENERATOR_VERSION` 10, the benchmark's paths laid out again; 2.40b stays as built (`tileSynth.ts`, `landformMasks.ts`, the shading, `tools/ridges.preview.ts`, `tools/render.preview.ts`, `tests/gpu/tileSynth.test.ts`). _Done when:_ the young ranges read sharp and craggy again with no summit of one vertex and no teeth at 1280 wide, the old range reads rounder; the measures (spikes, the crest bend's 99th percentile, the mean rise between samples) for young and old windows before and after; the GPU test bounds the spikes in young ranges and finds old ranges rounder than young; the benchmark's checks hold (cracks zero); a contact sheet of generator 8, 2.40a and 2.40c.
   Built 2026-12-02: the crests are rounded by the range's age (D-189). `buildLandformMasks` writes a crest age from the province into the third channel of the second mask (`crestAge` in `LANDFORM_MASK_TUNING`: 0 in young collision ranges, volcanic arcs, basin-and-range, rifts and hotspots, 1 in old mountains, shields and glaciated lowland, 0.5 elsewhere, blurred like the other masks), and the tile kernel rounds the ridged octaves' crests over a width it reads there, 50 m or one sample young to 120 m or 2.5 samples old (`crestRound`, `crestSamples` as [young, old]); the synthesizer takes the province map (`TileSynthOptions.province`, passed by the app and the tools). `tools/ridges.preview.ts` adds the highest old-mountains range as a fourth window and names each range's province; of the four windows on seed 1983, the second and the summit path's are young, the third and fourth old. Young windows, generator 8, then 2.40a, then 2.40c: the crest bend's 99th percentile 257, 52.6 and 65.1 m and 206, 48.0 and 61.4 m; spikes 290, 8 and 22 (largest 236, 38 and 56 m) and 248, 3 and 14 (271, 35 and 46 m); the mean rise between neighbors 40.7, 23.7 and 25.2 m and 35.1, 20.9 and 22.0 m. Old windows are as 2.40a left them (57.0 and 40.6 m; 5 and 6 spikes; a mean rise of 16.0 and 11.5 m). The GPU test (`tests/gpu/tileSynth.test.ts`) builds the default world's highest tile as a young and as an old range: the young one holds fewer than 30 spikes, none over 60 m, and a crest bend under 80 m at the 99th percentile (11 spikes up to 35 m and 40.6 m now, against 256 spikes in the control), and the old one is rounder in spikes, crest bend and mean rise. The blotchy squares are the bake's own relief at the scale of its 48 m samples, which the flat facets draw cell by cell; they stay with one rock color and without the render detail and vanish with smooth shading. The levels below the bake now read it by Catmull-Rom (`detailKernel.ts`, and `tileMesh.ts` for the CPU twin), which takes away the creases bilinear left at the cells' edges and softens the squares without removing them: a known gap (D-220). The `ridges` views place their eyes at a height over the level-6 ground of the generator drawn (`ground` in a view's pose) and gain `ridges-old`, the fourth window's summit from 7 km to its northeast. Renders of generator 8 (`tools/out/wp240-before/`), 2.40a (`tools/out/wp240c-before/`) and 2.40c (`tools/out/wp240c/`), with the contact sheet `wp240c-sheet.png` and the squares' diagnosis `wp240c-squares.png`. `GENERATOR_VERSION` 10; the benchmark's paths laid out again.
+
+### WP-2.41 Rolling lowlands, nooks and crannies
+
+P-032, option 2 (Niklas, 2026-12-02: "I agree with your recommendations … Remember how [the reference theme-park games] work (minus the arbitrary zone boundaries): lots of interesting nooks and crannies. Sometimes dramatic differences in altitude."). Hill country in the tile kernel, 1 to 6 km in wavelength, smooth rather than ridged, shaped per kind of lowland through a mask baked from province, lithology, glaciation and distance to uplift (the landform masks' free channels): downs, vales, scarplands, drumlin fields, knoll country, foothills; floodplains, deltas and basin cores stay flat. Within the hills, the small places a walker finds: dells and hollows, steep-sided knolls, outcrops and short bluffs on hard rock, ravines cut into a scarp's face, a hidden valley behind a ridge. Now and then a dramatic step in height where the rock gives a cause: an escarpment of a few hundred meters at a basin's rim, a tableland above a vale. Every shape keeps a cause the player can learn (pillar 1; Rule 13). `GENERATOR_VERSION` bumps; the roads are aligned anew and the benchmark paths laid out again; the world graph does not change. Needs WP-2.40. Decisions from D-222 to D-229.
+
+**Done when:** renders of each kind from walking height and from 2 km, before and after, and level-6 hillshades; on a typical lowland the horizon is closed by swells one to three kilometers away, a third to a half of the lowland reads as hill country, floodplains and basin cores stay flat; settlement plans on hilly ground checked (terraces, the wall's slope limit); the benchmark's checks hold (cracks zero).
+
+### WP-2.42 Smooth shading on soft ground
+
+P-029, option 4 (Niklas, 2026-12-02: as recommended): a smooth normal per vertex from the height field, in the slot the 11-word vertex of WP-2.40b keeps free, and a cragginess from slope, the landform masks, lithology and cover; the fragment shader blends between the smooth normal and the face normal in a few steps (soft, rounded, faceted), so meadows, farmland, forest floor, dunes, snowfields and WP-2.41's hills shade as rolling ground while cliffs, ridges, crags and young ranges keep their carved planes. Face colors stay per face on rock and become per pixel on soft ground. The style guide's _hard geometry_ principle and its _Facets by design_ rule change in the same commit. Needs WP-2.40 and WP-2.41. Decisions from D-222 to D-229.
+
+**Done when:** renders of a meadow, a forested hill, a farm valley, a downs landscape, a granite ridge and a sandstone cliff at walking height and from 2 km, before and after; the benchmark's frame budget holds.
 
 ## Phase 3: History simulation — next
 

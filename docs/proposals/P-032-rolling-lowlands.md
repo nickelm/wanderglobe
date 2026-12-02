@@ -1,6 +1,6 @@
 # P-032: Rolling lowlands
 
-Status: open
+Status: in build order
 Date: 2026-12-02
 Origin: Niklas, reviewing WP-2.40 (2026-12-02)
 Phase: 2
@@ -63,4 +63,4 @@ The age of mountains is WP-2.40c's question and is not repeated here. If its ren
 
 ## Decision
 
-Open.
+Niklas, 2026-12-02: as recommended, option 2 as WP-2.41 after WP-2.40, with P-029's smooth shading following as WP-2.42. He added: "Remember how [the reference theme-park games] work (minus the arbitrary zone boundaries): lots of interesting nooks and crannies. Sometimes dramatic differences in altitude." WP-2.41's scope carries both.

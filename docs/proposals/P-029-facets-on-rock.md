@@ -1,6 +1,6 @@
 # P-029: Facets only where the ground is craggy
 
-Status: open
+Status: in build order
 Date: 2026-12-02
 Origin: Niklas, signing off WP-2.14 (2026-12-02)
 Phase: 2
@@ -43,4 +43,4 @@ P-022's micro-facets near the camera (bump detail of 0.5 to 4 m, WP-2.34) would 
 
 ## Decision
 
-Open.
+Niklas, 2026-12-02: as recommended, option 4, as WP-2.42 after WP-2.41 (P-032's hills).
