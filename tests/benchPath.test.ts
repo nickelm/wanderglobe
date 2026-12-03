@@ -72,8 +72,10 @@ describe('the benchmark layer switch', () => {
         terrainLast: false,
         prepass: true,
         singleSided: true,
-        canopy: { enabled: u() },
+        canopy: { enabled: u(), shading: u() },
         roadStyle: { enabled: u(), profile: u() },
+        land: { drifts: u(), softCover: u(), sparkle: u() },
+        lod: { maxLevel: 12 },
       },
       forest: { enabled: true },
       groundCover: { enabled: true },
@@ -83,6 +85,7 @@ describe('the benchmark layer switch', () => {
       tunnels: { enabled: true },
       clouds: { enabled: u() },
       postEnabled: true,
+      pipeline: { volumetricsEnabled: true },
     };
     expect(switchOff(s as never, 'cover, shell')).toEqual(['cover', 'shell']);
     expect(s.groundCover.enabled).toBe(false);
@@ -97,6 +100,11 @@ describe('the benchmark layer switch', () => {
     expect(s.terrain.parts.surface.value).toBe(0);
     expect(s.terrain.roadStyle.profile.value).toBe(0);
     expect([s.terrain.prepass, s.terrain.singleSided]).toEqual([false, false]);
+    // WP-2.42c's switches: the ground's and the shell's terms, the deepest level, the volumetrics.
+    expect(Object.values(s.terrain.land).map((x) => x.value)).toEqual([0, 0, 0]);
+    expect(s.terrain.canopy.shading.value).toBe(0);
+    expect(s.terrain.lod.maxLevel).toBe(10);
+    expect(s.pipeline.volumetricsEnabled).toBe(false);
     const { switchOn } = await import('../src/app/bench/benchStats');
     expect(switchOn(s as never, 'order')).toEqual(['order']);
     expect(s.terrain.terrainLast).toBe(true);

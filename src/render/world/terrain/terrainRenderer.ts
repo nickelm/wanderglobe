@@ -982,7 +982,7 @@ export class TerrainRenderer {
         ground.drift.mul(smoothstep(DRIFT_RANGE, DRIFT_RANGE * 0.5, distance)) as typeof normal,
       ).toVar();
       // Micro-facets on bare dry land near a low camera: water,
-      // towns and the canopy keep the facet's normal, and roads draw over them.
+      // towns and the canopy keep the smooth normal, and roads draw over them.
       // Roads and pavement over dry land and rivers (a road over a river reads as a bridge).
       // Causeways' fill banks, faced in dressed stone (D-102), found with the roads.
       const causeway = {
