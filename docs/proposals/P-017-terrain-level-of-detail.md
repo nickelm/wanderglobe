@@ -765,3 +765,121 @@ What the runs say:
 - **The checks hold.** No coplanar pixel on any path, with the shell over 47,846 to 161,147 pixels of ground: the soft shell still stands clear of the terrain where its fade band is in view (the gorge, and the walk at 600 m). The walk's one crack pixel is on the same frame at 46 s before and after (D-229); the controls fail as they must (225,280 and 159,481 pixels coplanar against themselves, 95,215 crack pixels on the walk with the nearest leaf hidden, before and after alike).
 - **The selection is the same.** The summit's leaves drawn (82 against 78) and its pops of the selection differ because the selection on the summit varies from run to run on the same code: two runs of `d0d5c71` differ on 10 of 61 frames, as do WP-2.42's before and after on 8.
 - **The GPU wait is not settled.** On the summit it came out 17 and 23% higher after in two checked runs each (468 and 470 against 547 and 580 ms), on the 600 m walk 13% higher, on the walk 4% higher and on the gorge 7% lower. Two runs of the summit each way without the checks (`tools/out/wp242b/bench/exp/`) gave 508 and 507 ms before against 534 and 490 after, within each other. The new work per pixel is the shell's smooth normal and its lumps' gradient, and on soft snow and ice within 8 km three octaves of the drifts' gradient and the ragged edge's and the hollows' noise; on lavapipe that may cost up to a fifth of the summit's GPU time, or nothing. A run on the G14 should settle it.
+
+### The ground's cost on the G14 (browser, 2026-12-03)
+
+Niklas's runs of the branch as of WP-2.42b (generator 12, about commit `f5f382e`) in Chromium, full screen on the external display at 5121 × 2160 device pixels (a pixel ratio of 1.5), seed 1983, fair weather at 11:00, the app's defaults, once on each of the laptop's GPUs (`tools/out/feedback/bench-<path>-2026-12-03-browser[-nvidia].json`, untracked). GPU times are the render passes' timestamps; "scene" is the pass that draws the world (`Scene → post scene`).
+
+| Path   | Adapter                     | Frame rate | Interval p50 / p95 (ms) | GPU p50 / mean / p95 (ms) | Scene pass mean (ms) | Main thread mean (ms) | Triangles p50 | Slots max |
+| ------ | --------------------------- | ---------: | ----------------------: | ------------------------: | -------------------: | --------------------: | ------------: | --------: |
+| walk   | NVIDIA (`nvidia blackwell`) |       54.8 |             16.7 / 33.3 |        10.6 / 13.1 / 21.3 |                 11.9 |                  4.39 |        0.86 M |       728 |
+| walk   | integrated (`amd rdna-3`)   |       14.0 |            66.6 / 133.2 |       52.4 / 64.3 / 109.5 |                 59.1 |                  4.48 |        0.86 M |       728 |
+| summit | NVIDIA                      |       45.3 |             16.7 / 33.6 |        21.2 / 20.1 / 29.8 |                 18.8 |                  4.93 |        0.63 M |       470 |
+| summit | integrated                  |        9.3 |           116.4 / 183.3 |      100.3 / 99.4 / 150.4 |                 94.2 |                  4.43 |        0.63 M |       470 |
+
+Against WP-2.14's runs on the same NVIDIA GPU and the same screen (2026-12-02: walk 7.6 / 11.4 ms GPU at the median and 95th percentile, 60 fps, 1.44 M triangles; summit 6.9 / 18.6 ms, 58.8 fps, 1.76 M triangles), the GPU time at the median rose 1.4 times on the walk and 3 times on the summit, with fewer triangles: the cost is per pixel, not per vertex. The integrated GPU draws the same frames about 5 times slower than the NVIDIA GPU (scene pass 59 against 11.9 ms on the walk, 94 against 18.8 on the summit). WP-2.13's integrated runs (33.5 and 18.5 fps) were on the laptop's own display at 2880 × 1800, under half the pixels, so they are no baseline for these. The packages between WP-2.14 and these runs that add work per pixel are WP-2.40 to 2.41c (no shading of their own; the summit's path was laid out again for generators 10 to 12, so its view changed too), WP-2.42 (the smooth normal, per-pixel albedo on soft ground and the cragginess, each evaluated alongside the faceted path) and WP-2.42b (the shell's smooth normal and lumps, the drifts' three octaves, the ragged edge and the hollows). The main thread spends under 5 ms a frame on every run, and no tiles were generated during the measured frames: the frame is GPU-bound.
+
+### Smooth everywhere (WP-2.42c, lavapipe, 2026-12-03)
+
+The summit and the walk before WP-2.42c (commit `d66db31`, WP-2.42b as handed over) and after it (one smooth path for every face, covers per pixel with soft edges, the climate filtered at full precision, the canopy shell without bands), then the new switches one at a time, one run after another with nothing else running: `STEP=1`, 640 × 352, `GROUND=0`, fair weather at 11:00, seed 1983, on lavapipe in a cloud container (`tools/out/wp242c/bench/`). The switches (`OFF=` headless, `?benchOff=` in the browser, `BENCH_LAYERS` in `benchStats.ts`): `drifts` (the drifts' normal and hollows on snow and ice), `edges` (plain blurred steps without the ring, rag and tone), `canopyShading` (the shell's lumps and stand shade), `sparkle`, `volumetrics` and `levels` (the deepest level 10, as `MAX_LEVEL=10` headless) are new; `surface` (the land shading over the biome albedo), `shell` and `post` were there. The time to spare went to the summit, the GPU's worst path, for each switch, and to the walk for the three that move most.
+
+| Path   | Run                 | GPU wait p50 / mean (ms) | Frame p50 / p95 (ms) | Triangles p50 | Leaves drawn max | Deepest | Slots max |
+| ------ | ------------------- | -----------------------: | -------------------: | ------------: | ---------------: | ------: | --------: |
+| summit | before (WP-2.42b)   |                610 / 630 |            628 / 833 |        0.48 M |               78 |      12 |       390 |
+| summit | after               |                568 / 612 |            586 / 882 |        0.48 M |               79 |      12 |       390 |
+| summit | `OFF=surface`       |                541 / 580 |            553 / 851 |        0.48 M |               79 |      12 |       390 |
+| summit | `OFF=edges`         |                510 / 555 |            527 / 813 |        0.48 M |               79 |      12 |       390 |
+| summit | `OFF=drifts`        |                575 / 600 |            593 / 859 |        0.48 M |               77 |      12 |       390 |
+| summit | `OFF=canopyShading` |                543 / 576 |            555 / 826 |        0.48 M |               77 |      12 |       390 |
+| summit | `OFF=shell`         |                574 / 619 |            589 / 934 |        0.48 M |               79 |      12 |       390 |
+| summit | `MAX_LEVEL=10`      |                486 / 502 |            500 / 651 |        0.40 M |               67 |      10 |       286 |
+| walk   | before (WP-2.42b)   |            1,012 / 1,016 |        1,036 / 1,216 |        0.65 M |               55 |      12 |       398 |
+| walk   | after               |                941 / 983 |          970 / 1,336 |        0.64 M |               57 |      12 |       398 |
+| walk   | `OFF=surface`       |                846 / 890 |          869 / 1,249 |        0.61 M |               55 |      12 |       398 |
+| walk   | `OFF=shell`         |                756 / 777 |          781 / 1,056 |        0.54 M |               56 |      12 |       398 |
+| walk   | `MAX_LEVEL=10`      |                776 / 817 |          794 / 1,117 |        0.54 M |               41 |      10 |       282 |
+
+Then the checks, every second frame (`CHECKS=1`, `CHECK_EVERY=2`, `CHECK_CONTROL=1`), and the walk with the shell's range at 600 m and its fade at 300 m, every fourth frame, so its fade band is in view (`CANOPY_RANGE=600 CANOPY_FADE=300`):
+
+| Path              | Checked frames | Cracks: frames / max px | T-junctions | Pops: frames / max px / p95 | Pops of the selection: frames / max px | Coplanar: frames / max px | Shell over ground, max px |
+| ----------------- | -------------: | ----------------------: | ----------: | --------------------------: | -------------------------------------: | ------------------------: | ------------------------: |
+| summit            |             31 |                   0 / 0 |       0 / 0 |              10 / 324 / 246 |                                2 / 118 |                     0 / 0 |                         0 |
+| walk              |             47 |                   1 / 1 |       0 / 0 |               8 / 155 / 113 |                               11 / 155 |                     0 / 0 |                   104,597 |
+| walk, shell 600 m |             24 |                   0 / 0 |       0 / 0 |                5 / 155 / 10 |                                9 / 193 |                     0 / 0 |                    78,758 |
+
+What the runs say:
+
+- **The checks hold.** No coplanar pixel on any run, with the shell over 104,597 pixels of ground on the walk and 78,758 with its fade band in view at 600 m; the walk's one crack pixel is the known one at 46 s (D-229). The summit's worst pop is 324 pixels, against 2,702 in WP-2.42b's run (which checked every frame, so the two sample different frames): a split or merge now moves the light only as far as the surface moves, where before it reshuffled faceted bands and per-face snow. The controls' lines went to the console, which this run's log did not keep.
+- **WP-2.42c is no dearer than 2.42b, and probably cheaper.** The GPU wait at the median fell 7% on both paths (610 to 568 ms on the summit, 1,012 to 941 on the walk): the faceted path's face-center evaluation of the whole land shading is gone, while the soft edges, the per-pixel stand and the climate's four fetches are added. Runs of the same code differ by up to a tenth on lavapipe (the WP-2.42b section above), so this says "not dearer" rather than a number.
+- **What the switches save on lavapipe.** Of the ground shader's own terms, the soft edges' ring, rag and tone (`edges`) save the most on the summit, about a tenth; the whole land shading (`surface`) a twentieth there and a tenth on the walk; the drifts and the canopy's shading are within the noise. The canopy shell costs nothing on the summit (no forest) and a fifth of the walk. The deepest level 10 (`MAX_LEVEL=10`) saves 14% on the summit and 18% on the walk, with 20% and 15% fewer triangles and a quarter fewer slots, and its leaves at 12 m instead of 3 m under the walker's feet. Lavapipe rasterizes and shades on the CPU, so per-vertex work and per-pixel work weigh differently than on a GPU; these shares point where to look on the G14, they do not stand in for it.
+- **Reading for the G14.** The browser runs above are GPU-bound in the scene pass at 11 million pixels, and the summit's GPU time tripled since WP-2.14 with fewer triangles, so the integrated GPU most likely pays per pixel: the land shading per ground pixel (three octaves of detail noise, the fields, the soft edges, the drifts within 8 km, the roads' and lights' segment loops), the aerial perspective, and overdraw: without the depth pre-pass (off since D-099) every terrain pixel behind a nearer hill and every ground pixel under the canopy shell is shaded and then covered. The pre-pass halved the summit on the integrated GPU at WP-2.13, so `TRY=prepass` is in the commands below beside the switches; `levels` tells what level 12 costs at full screen.
+
+### For the G14 run of WP-2.42c (Niklas)
+
+In PowerShell, from the repository's folder. Plug the laptop in, keep Armoury Crate (or G-Helper) in _Standard_ so both GPUs are on, full screen on the same external display as the runs above, and keep Task Manager open on Performance to see which GPU works. Each `npm run bench` flies the summit and the walk once; the file names carry `-off-<layer>` and the `TAG`, so nothing overwrites. A full series is twelve runs per GPU, about three minutes each: the defaults, ten layers switched off one at a time, and the depth pre-pass switched on (`TRY=prepass`, off by default since D-099).
+
+**0. The branch and the build.**
+
+```powershell
+git fetch origin
+git checkout claude/vigilant-bohr-26kl2c
+git pull
+npm install
+npm run build
+```
+
+In a second PowerShell window, leave this running:
+
+```powershell
+npm run preview
+```
+
+**1. The integrated GPU.** Chromium has picked it by default on every run so far. If Windows' graphics settings give the benchmark's `chrome.exe` _High performance_ from an earlier run, set it back to _Let Windows decide_ first (Settings → System → Display → Graphics). In the first window:
+
+```powershell
+$env:PATHS = "summit,walk"
+$env:ARGS = "--enable-webgpu-developer-features"
+$env:TAG = "amd"
+npm run bench
+foreach ($off in "drifts", "edges", "canopyShading", "shell", "surface", "sparkle", "volumetrics", "post", "levels", "trees") {
+  $env:OFF = $off
+  npm run bench
+}
+Remove-Item Env:OFF
+$env:TRY = "prepass"
+npm run bench
+Remove-Item Env:TRY
+```
+
+The log's `adapter` line must name AMD (`amd rdna-3`) on every run.
+
+**2. The NVIDIA GPU.** Find the benchmark's Chromium:
+
+```powershell
+Get-ChildItem "$env:LOCALAPPDATA\ms-playwright" -Recurse -Filter chrome.exe | Select-Object FullName
+```
+
+Settings → System → Display → Graphics → Add desktop app → that `chrome.exe` → Options → _High performance_ (it should name the RTX 5070 Ti). Then:
+
+```powershell
+$env:ARGS = "--enable-webgpu-developer-features --force_high_performance_gpu"
+$env:TAG = "nvidia"
+npm run bench
+foreach ($off in "drifts", "edges", "canopyShading", "shell", "surface", "sparkle", "volumetrics", "post", "levels", "trees") {
+  $env:OFF = $off
+  npm run bench
+}
+Remove-Item Env:OFF
+$env:TRY = "prepass"
+npm run bench
+Remove-Item Env:TRY
+Remove-Item Env:TAG
+Remove-Item Env:ARGS
+Remove-Item Env:PATHS
+```
+
+The log's `adapter` line must name NVIDIA (`nvidia blackwell`).
+
+**What the switches take out.** `drifts`: the snow's and the ice's drifts (their normal and hollows); `edges`: the soft edges' ring, rag and tone (plain blurred steps remain); `canopyShading`: the canopy shell's lumps and stand shade; `shell`: the whole canopy shell; `surface`: the ground's land shading over the biome albedo (detail noise, fields, the forest floor, rock, snow and ice with their edges and drifts); `sparkle`: the snow's sparkle; `volumetrics`: the volumetric post stage; `post`: the whole post pipeline; `levels`: the deepest level of detail 10 instead of 12; `trees`: the instanced trees. `TRY=prepass` draws the terrain's depth first, so each ground pixel is shaded once; on the integrated GPU it halved the summit's GPU time at WP-2.13 (`prepass=1&holes=0`, 46 to 22 ms at the median, when the tunnel mouths' discard was still in the terrain's one draw).
+
+**What to send back.** The console output of each run and the files `tools/out/bench-summit-<date>-browser*.json` and `bench-walk-<date>-browser*.json` from that day. With them this appendix gets the cost per switch on each GPU.
