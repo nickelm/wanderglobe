@@ -1,6 +1,6 @@
 # P-033: Terrain textures near the ground
 
-Status: in build order
+Status: done
 Date: 2026-12-03
 Origin: Niklas, reviewing WP-2.42 (2026-12-03)
 Phase: 2
@@ -36,3 +36,5 @@ Judge it on renders at walking height of a meadow, a path through a village, a f
 Niklas, 2026-12-03: "Painted procedural textures sounds good to me. We want micro detail from this as well as geometry and small height variations and all this." Option 4: painted textures generated in code, with normal maps for the micro detail, as WP-2.43 after WP-2.42c; the geometry (micro and meso relief as smooth bumps keyed to the same materials) in WP-2.15, WP-2.32 and WP-2.34, recast from facets by D-230.
 
 WP-2.43 handed over on 2026-12-03 (`docs/build-order.md`): eleven materials of 512 × 512 texels, 22 MiB with mipmaps, painted in a worker at startup in about 2 s; the ground wears them within 400 m, and D-237 to D-241 ask about the kit, the materials' choice, the reach, the projection and the repeat. The relief as geometry follows in WP-2.15, WP-2.32 and WP-2.34.
+
+Built as WP-2.43 (2.43a and b), signed off 2026-12-03.

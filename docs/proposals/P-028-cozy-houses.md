@@ -42,3 +42,7 @@ The budget of 200 triangles per building holds; the grammar spends it near the c
 ## Decision
 
 Open.
+
+## Note (2026-12-03)
+
+Niklas, signing off WP-2.43: "The houses will need to be more fantasy-like in the future, but that may be a later concern." The houses of WP-2.43's lane view still read as plain boxes with gable roofs in a modern rural palette; the proportions, soft lines and stacked masses above are what would make them fantasy-like.

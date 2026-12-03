@@ -149,29 +149,30 @@ WP-2.1 to WP-2.8 come from P-016, which holds their design and the figures they 
 18. WP-2.41 Rolling lowlands, nooks and crannies
 19. WP-2.42 Smooth shading on soft ground
 20. WP-2.43 Painted ground
-21. WP-2.35 Openings for every kind, and the layered ground
-22. WP-2.36 Indoor light and the transition
-23. WP-2.24 Movement tuning
-24. WP-2.23 Flying mount
-25. WP-2.5 The zone tier
-26. WP-2.15 Micro-relief by terrain type
-27. WP-2.32 Meso relief
-28. WP-2.6 Footpaths and game trails
-29. WP-2.10 Clouds that move with the weather
-30. WP-2.16 GPU placement and culling; trees replace the near shell
-31. WP-2.33 The near cover layer
-32. WP-2.17 Local variation
-33. WP-2.34 Micro detail
-34. WP-2.37 Natural caves as contained shapes
-35. WP-2.38 Natural landmarks: fewer, varied, in place
-36. WP-2.7 The diorama grammar and kit
-37. WP-2.8 Ambient placement
-38. WP-2.28 Lamps and smoke
-39. WP-2.18 Impostors for lines and singles
-40. WP-2.19 Horizon-map culling and the memory governor
-41. WP-2.25 Keybindings, settings and keyboard lock
-42. WP-2.26 Swimming
-43. WP-2.27 Gamepad
+21. WP-2.44 The painted ground, refined
+22. WP-2.35 Openings for every kind, and the layered ground
+23. WP-2.36 Indoor light and the transition
+24. WP-2.24 Movement tuning
+25. WP-2.23 Flying mount
+26. WP-2.5 The zone tier
+27. WP-2.15 Micro-relief by terrain type
+28. WP-2.32 Meso relief
+29. WP-2.6 Footpaths and game trails
+30. WP-2.10 Clouds that move with the weather
+31. WP-2.16 GPU placement and culling; trees replace the near shell
+32. WP-2.33 The near cover layer
+33. WP-2.17 Local variation
+34. WP-2.34 Micro detail
+35. WP-2.37 Natural caves as contained shapes
+36. WP-2.38 Natural landmarks: fewer, varied, in place
+37. WP-2.7 The diorama grammar and kit
+38. WP-2.8 Ambient placement
+39. WP-2.28 Lamps and smoke
+40. WP-2.18 Impostors for lines and singles
+41. WP-2.19 Horizon-map culling and the memory governor
+42. WP-2.25 Keybindings, settings and keyboard lock
+43. WP-2.26 Swimming
+44. WP-2.27 Gamepad
 
 Every terrain package (WP-2.11 to WP-2.19) ends with the benchmark of WP-1.11 and its table in P-017's appendix; every ground-detail package but the kit (WP-2.29, WP-2.30, WP-2.32 to WP-2.34) with the same benchmark and its table in P-022's appendix.
 
@@ -589,7 +590,7 @@ Built 2026-12-03, in one package (not split): the smooth normal (D-226) is the d
 
 Signed off 2026-12-03 (Niklas: "looks great as built"), with 2.42a to c; D-232 to D-235 hold as built, and D-236 put the depth pre-pass back on by default with a depth bias by slope.
 
-### WP-2.43 Painted ground
+### WP-2.43 Painted ground — done
 
 P-033, option 4 (Niklas, 2026-12-03: "Painted procedural textures sounds good to me. We want micro detail from this as well as geometry and small height variations and all this."). At startup a small generator paints a tileable texture per ground material, in code: grass with clumps and flower flecks, dirt and paths, sand, rock by lithology (strata, cracks, lichen), snow, forest floor and the crop kinds; 256 or 512 pixels, albedo plus a gentle normal map, a few saturated hues, large soft blotches and a few crisp strokes, the way a hand-painted texture reads. The ground shader samples them in world space (triplanar on steep rock, so cliffs do not stretch), blends them by WP-2.42c's per-pixel cover weights and fades them into today's colors over a few hundred meters, so the view from afar does not change. The normal maps carry the micro detail the eye reads at walking height; the geometry follows as smooth relief keyed to the same materials (tussocks on grass, stones on dirt, ledges on rock) in WP-2.15, WP-2.32 and WP-2.34, recast from facets to smooth bumps by D-230. The style guide's Principles change in the same commit: painted textures on the ground, never photographic ones; models keep their vertex colors. Starts after WP-2.42c, whose measures say what the laptop's integrated GPU can spare.
 
@@ -601,6 +602,14 @@ Split on 2026-12-03, before it started, into two parts handed over together, sin
   Built 2026-12-03: `src/workers/paintKit.ts` paints eleven materials (grass, dirt, sand, granite, sandstone, snow, ice, the forest floor, a green crop, stubble, plowed earth) from its own seed (`PAINT_SEED`), each a tile of 512 × 512 texels that wraps on both axes: albedo multipliers normalized to a mean of 1 per channel in linear terms, a relief in meters, softened once, and its gradient; encoded as RGBA8 (albedo linear to 3, relief) and RG8 (gradient to ±2), 22.0 MiB on the GPU with mipmaps. The painter's primitives are periodic noise and Worley cells, warped blotches, tapered strokes, rounded spots (pebbles, leaves, flecks), cracks and lines, all wrapping, so the tile has no seam. It runs in `paint.worker.ts` in the browser and in process in Node: 1.9 s for the kit on one thread of the cloud machine's CPU (2.3 s on a loaded run). `tools/paint.preview.ts` draws `tools/out/wp243/paint-kit.png` (per material the tile, 3 × 3 repeats, a 1:1 detail, the normal map and a lit triplanar slope) and `paint-kit.txt` (time, memory, means, determinism); `tests/paintKit.test.ts` checks determinism, the means within 0.01 of 1 and that no wrap step exceeds 1.5 times the largest step inside the tile. D-237 (open) asks about the size and the materials.
 - **WP-2.43b The ground wears it.** The ground shader samples the kit in world space, stable at planet scale (the camera's position modulo the texture's period, taken in float64 on the CPU), triplanar on steep ground, blended by WP-2.42c's per-pixel cover weights, its normal map tilting the smooth normal, faded out over a few hundred meters into today's colors; a benchmark switch (`OFF=paint`); the style guide's Principles changed (painted textures on the ground, never photographic; models keep their vertex colors). _Done when:_ the WP's own _done when_ above.
   Built 2026-12-03: `src/render/world/terrain/paintedGround.ts` and the terrain's fragment stage. The materials' weights come from WP-2.42c's covers (D-238): snow, the ice sheet's bare ice, rock as sandstone where dry and layered and granite elsewhere, the forest floor under the canopy, fields by their crop, open ground as grass where its color is green and bare elsewhere (sand in deserts and on beaches, dirt otherwise); a dirt or gravel road takes the dirt, its grass verge and median the grass; water, towns' own ground, setts and faced banks take none. The two strongest materials, each from the two world-axis projections nearest the normal and, for most, a second tiling turned by atan(1/2) and 1.8 times larger (D-241), blend by weight and relief; the albedo multiplies the ground's color and the gradient tilts the smooth normal (`bumpNormal`), for the roads too. The coordinate is the camera-relative position plus the eye modulo 512 m in float64 (`paintOrigin`, D-240; `tests/paintedGround.test.ts`: a ground point 500 km from the center keeps its texel to a hundredth of one from eyes up to 470 m apart and across the wrap, where float32 planet coordinates miss by several texels). It fades out between 150 and 400 m and as a pixel grows from 0.3 to 1.2 m (D-239); crops' rows fade sooner by the pixel's long side, after the woodland view's fields striped at a grazing angle on lavapipe, which ignored the anisotropic filter's setting (4 and 16 rendered alike). `OFF=paint` (`?benchOff=paint`, `BENCH_LAYERS`). Tuned on the renders: granite's joints fade in and out (it read as crazy paving), the forest floor's leaves muted (they read as confetti), sand on an 8 m tile with ripples in patches (they read as corduroy), towns' dirt lanes painted (the mask had left them out). Renders of seed 1983 before (`tools/out/wp243-before/`, commit `1112977`) and after (`tools/out/wp243/`) and the sheet `wp243-sheet.png` (before, after, 2× crops at walking height): meadow (the rolling lowland's walk and the stand), a village lane, a dirt road in dry grassland, the forest floor, granite, sandstone, a beach (`tools/rocks.preview.ts`'s new `beach` kind, `ground-views.json`), a snowfield's edge, each with its 2 km or high view. What reads: the meadows' grass in soft clumps with a few flower flecks; pebbles and cracks on the dirt road and the lane; leaf litter and twigs on the forest floor; sand ripples in patches; the 2 km, high and oblique views are unchanged (no pixel by more than 3 levels of 255). The paint is gentle: at walking height 3.8 and 4.3% of the meadows' pixels change by more than 8 levels, 0.8 to 1.1% of the lane, the road and the forest, 0.4% of the sandstone view and none of granite and the snowfield. What reads little: granite and the ice sheet's bed under an overcast sky (the cracks and blocks at a few percent of contrast); the sandstone view's talus shows the paint's grain more than beds; the grass verge in dry ground shows soft bands at a grazing angle. The benchmark (P-017's appendix): the paint costs less than lavapipe's runs resolve on the summit and the walk; no coplanar pixel, no T-junction, the walk's one known crack pixel (D-229), the selection's pops as without the paint, but the summit's pop check counts more pixels within a frame's morph (4,111 against 592 at most), the paint sliding a little as the morph moves the ground (D-240). Not done: the G14 runs (Niklas, commands in P-017's appendix); the lithology in the shader (D-238).
+
+Signed off 2026-12-03 (Niklas: "It looks amazing. And it is very fast. … The textures look great. And the bumpmap works well."); D-237 to D-241 hold as recommended. On the G14's NVIDIA GPU at 2880 × 1800 the paint costs 0.5 ms on the summit and 1.5 ms on the walk at the median, both at about 110 fps (P-017's appendix).
+
+### WP-2.44 The painted ground, refined
+
+Niklas, signing off WP-2.43 (2026-12-03): "There are medium gray/cream as well as white snow cover in some mountain regions; they look like dirty snow vs. pure snow. I assume this is not the intention. Some boundaries, e.g. for sandy beaches, were somewhat square rather than organic. It is mostly good, but not always." The scope: find where gray and cream snow come from (the ice sheet's bed, firn, the paint's ice, the snow's tones or rock showing through) and make snow read as clean snow, with any other surface that stays (bare ice, old firn) clearly another material; cover boundaries that follow the climate texture's or the grid's cells (sand on coasts and in dry land, fields, rock and snow lines) made organic by a seeded warp of the boundary at several scales, stable across levels of detail; the village lane's hard edge against unpainted ground and the unpainted strip between its ruts (WP-2.43's renders): towns' own ground painted; the paint projected along the local up on gentle ground (D-240's follow-up), so it no longer slides as the geomorph moves the ground and is not stretched between two world axes.
+
+**Done when:** renders before and after of the snowfields Niklas saw (high ranges in clear weather and overcast), a sandy coast from 300 m and from 2 km, a field edge and a village lane at walking height; the benchmark's checks hold and the summit's pops fall back to WP-2.42c's; the cost on lavapipe with and without the paint.
 
 ## Phase 3: History simulation — next
 

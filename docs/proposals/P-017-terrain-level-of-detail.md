@@ -991,3 +991,16 @@ The log's `adapter` line must name NVIDIA (`nvidia blackwell`).
 **What to send back.** The console output of each run and the files `tools/out/bench-summit-<date>-browser*.json` and `bench-walk-<date>-browser*.json` from that day.
 
 **In the browser by hand.** `?bench=all&benchOff=paint` in the app's URL flies the paths without the paint, as `?bench=all` flies them with it. The look is best judged walking: a meadow, a forest, a dirt road, a beach and a granite slope at walking height.
+
+### Niklas's run of WP-2.43 on the NVIDIA GPU (browser, 2026-12-03)
+
+The G14's NVIDIA GPU (`nvidia blackwell`), full screen on the laptop's own display at 2880 × 1800 and a pixel ratio of 1.5, seed 1983, generator 12, fair weather at 11:00, the depth pre-pass on (D-236), at `cdb8a6b`.
+
+| Path   | Run         | GPU p50 / p95 (ms) | Frame rate | Triangles p50 |
+| ------ | ----------- | -----------------: | ---------: | ------------: |
+| summit | as built    |       5.13 / 11.93 |      110.0 |        1.08 M |
+| summit | `OFF=paint` |       4.62 / 11.67 |      114.2 |        1.10 M |
+| walk   | as built    |       8.66 / 10.74 |      106.1 |        1.26 M |
+| walk   | `OFF=paint` |       7.20 / 10.33 |      111.7 |        1.26 M |
+
+Reading. The paint costs 0.5 ms on the summit and 1.5 ms on the walk at the median, a few tenths at the 95th percentile; the walk, with more near ground, pays more. The screen differs from the runs of 2026-12-03 above (2880 × 1800, against 5121 × 2160), so these times are not comparable with those.
