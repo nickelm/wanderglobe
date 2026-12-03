@@ -60,9 +60,10 @@ Open entries in `docs/decision-log.md`, each with what the code does today and a
 - [ ] **P-002** the shape of the difficulty curve (cap 100 is set, D-052); **P-005** binding versus defeating an aspect.
 - [ ] **D-158** faction switching: recommended, a new game only for now.
 - [ ] **D-159** what normal speed is (1:1 or a compressed day), and with it the historian's tick over the population field: recommended, prototype both in phase 5.
-- [ ] **D-220** the mottle of squares on smooth rock: recommended, the bake read by Catmull-Rom as built and the mottle a known gap, broken up on rock by WP-2.15's micro-relief.
-- [ ] **D-190** what the slot's 11-word vertex holds: recommended, as built (heights float32, the rest half floats, a word and a half free for P-029's normal; 744 slots in 138 MB).
-- [ ] **D-191** the vertex of the meshes of `?cdlod=0`: recommended, left at 17 floats, the meshes retired with WP-2.19.
+- [ ] **D-232** how soft a cover's edge is: recommended, as built (a pale ring of 5 m, each step blurred over 0.8 m or 0.75 px, ragged by 8 m noise near the camera).
+- [ ] **D-233** snow on the canopy from afar: recommended, as built (a share of the ground's snow, 60% on broadleaf and 35% on conifers, gathering on 6 m crowns near the camera).
+- [ ] **D-234** what varies a rock face's color: recommended, smooth world-space noise at ±25% as built, the finer look of rock left to P-033.
+- [ ] **D-235** the faint lines on soft ground: recommended, the terrain filters its climate at full precision in the shader as built (three more fetches per pixel).
 - [ ] **P-028** cozy houses: recommended, proportions and a warm palette at every level in a small package after WP-2.39, then a house grammar under 1 km with WP-2.7.
 - [ ] **D-183** whether adventurers have children: recommended, no births; kin by claim through the record.
 - [ ] **P-030** and **P-031**'s remaining open questions (counts of schools, resonance scope, a claimed shard's field, raid size, the new age's threat; aspect opposition, borderland depth, keeps' guards, the history's length).
@@ -76,7 +77,7 @@ Decided on 2026-11-30: P-026, landmarks and megastructures (D-123 to D-130): wor
 
 Decided on 2026-11-27: P-016, small-scale structure (D-065 to D-075), now WP-2.1 to WP-2.8 in the build order; P-017, terrain level of detail (D-076 to D-082), with its benchmark as WP-1.11 and nine terrain packages for phase 2.
 
-Decided on 2026-12-03: D-189, D-221 to D-226 and D-229 as recommended; D-227 and D-228 superseded by D-230 (smooth shading everywhere, smooth transitions between covers, smooth canopy; P-029 done and superseded); D-231 (an interesting landscape as a rule).
+Decided on 2026-12-03: D-189 to D-191, D-220, D-221 to D-226 and D-229 as recommended; D-227 and D-228 superseded by D-230 (smooth shading everywhere, smooth transitions between covers, smooth canopy; P-029 done and superseded); D-231 (an interesting landscape as a rule).
 
 Decided on 2026-12-02: P-032 and P-029 as recommended (rolling lowlands as WP-2.41 with nooks, crannies and now and then a dramatic step in height; smooth shading on soft ground as WP-2.42).
 Decided on 2026-12-02: D-186 to D-188 (WP-2.39: cities and towns of 2,500 people or more walled; the wall stops at water and steep ground for now, water gates and walls along the water wanted later; houses kept off the wall for now, houses against it wanted later).
