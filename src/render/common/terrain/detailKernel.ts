@@ -60,6 +60,7 @@ import {
 } from './cutGrid';
 import type { ZoneTable } from './meshKernel';
 import { colorWgsl } from './meshKernel';
+import { ZONE_BLEND_WGSL } from '../zoneLook';
 import { ORGANIC_EDGE_WGSL, WARP_DATA_LEVEL } from './organicEdge';
 import { TILE_SEGMENTS, vertexSpacing } from './quadtree';
 import { LAKE_DRY, landColorTable, SHORE_CLAMP, WATER_BIOME_DRY_COLORS } from './tileMesh';
@@ -295,15 +296,9 @@ fn drawnAt(q: vec2f, pa: vec3f, relief: f32, octaves: u32, a: u32) -> f32 {
   return max(max(0.0, h), lakeAt(q.x, q.y));
 }
 
-// The zone's palette shift at sample (sx, sy) of the tile (makeZoneShift, zoneCellOfSample).
-fn zoneShift(rgb: vec3f, sx: i32, sy: i32) -> vec3f {
-  if (!ZONED) { return rgb; }
-  let samplesPer = u32(TEXELS) << u32(ji(H_LEVEL));
-  let gx = u32(ji(H_X) * TEXELS + sx);
-  let gy = u32(ji(H_Y) * TEXELS + sy);
-  let ci = min(ZONE_N - 1u, gx * ZONE_N / samplesPer);
-  let cj = min(ZONE_N - 1u, gy * ZONE_N / samplesPer);
-  let cell = zoneCells[(u32(ji(H_FACE)) * ZONE_N + cj) * ZONE_N + ci];
+// The zone's palette shift in global cell c (makeZoneShift).
+fn zoneShiftCell(rgb: vec3f, c: u32) -> vec3f {
+  let cell = zoneCells[c];
   let z = cell & 0xffffu;
   if (z == NO_ZONE || 256u + z >= arrayLength(&tables)) { return rgb; }
   let r = tables[256u + z];
@@ -316,6 +311,16 @@ fn zoneShift(rgb: vec3f, sx: i32, sy: i32) -> vec3f {
     min(1.0, hsv.y * (1.0 + w * (r.y - 1.0))),
     min(1.0, hsv.z * (1.0 + w * (r.z - 1.0))),
   );
+}
+${ZONE_BLEND_WGSL}
+// The zone's palette shift at sample (sx, sy) of the tile, blended between the four cells
+// round it (zoneBlendOfSample, WP-2.44).
+fn zoneShift(rgb: vec3f, sx: i32, sy: i32) -> vec3f {
+  if (!ZONED) { return rgb; }
+  let samplesPer = u32(TEXELS) << u32(ji(H_LEVEL));
+  let gx = u32(ji(H_X) * TEXELS + sx);
+  let gy = u32(ji(H_Y) * TEXELS + sy);
+  return zoneBlend(rgb, u32(ji(H_FACE)), gx, gy, samplesPer, ZONE_N);
 }
 fn bitsMin(i: u32, x: f32) { atomicMin(&summary[i], bitcast<u32>(max(x, 0.0))); }
 fn bitsMax(i: u32, x: f32) { atomicMax(&summary[i], bitcast<u32>(max(x, 0.0))); }

@@ -55,6 +55,8 @@ export type ZoneShift = ((rgb: Rgb, d: Readonly<Vec3d>) => Rgb) & {
   readonly table?: { zones: Zones; n: number };
   /** The shift of the zone in global cell `cell` (`zoneCellOfSample`), for the terrain's meshes. */
   readonly cell: (rgb: Rgb, cell: number) => Rgb;
+  /** The shift blended between the four cells round face sample (gx, gy) (`zoneBlendOfSample`). */
+  readonly blend: (rgb: Rgb, face: number, gx: number, gy: number, samples: number) => Rgb;
 };
 
 /** The global cell (of n per face edge) a zone shift reads under direction `d`. */
@@ -87,6 +89,59 @@ export function zoneCellOfSample(
   return (face * n + j) * n + i;
 }
 
+/**
+ * The four global cells round face sample (gx, gy) and their bilinear weights (WP-2.44, D-245):
+ * a zone's shift blends between cell centers, so it draws no square of a cell's edge. From the
+ * integers as `zoneCellOfSample`, so the CPU's meshes and the GPU's agree; cells clamp to the face.
+ */
+export function zoneBlendOfSample(
+  face: number,
+  gx: number,
+  gy: number,
+  samples: number,
+  n: number,
+): { cells: [number, number, number, number]; weights: [number, number, number, number] } {
+  const axis = (g: number): [number, number, number] => {
+    // The position in cells less half a cell, times `samples`: whole cells and the remainder.
+    const p = g * n - samples / 2;
+    if (p <= 0) return [0, 0, 0];
+    const c = Math.floor(p / samples);
+    if (c >= n - 1) return [n - 1, n - 1, 0];
+    return [c, c + 1, Math.fround((p - c * samples) / samples)];
+  };
+  const [i0, i1, tx] = axis(gx);
+  const [j0, j1, ty] = axis(gy);
+  const at = (i: number, j: number) => (face * n + j) * n + i;
+  return {
+    cells: [at(i0, j0), at(i1, j0), at(i0, j1), at(i1, j1)],
+    weights: [(1 - tx) * (1 - ty), tx * (1 - ty), (1 - tx) * ty, tx * ty],
+  };
+}
+
+/**
+ * The same in WGSL: `zoneBlend(rgb, face, gx, gy, samples, n) -> vec3f`, calling the kernel's own
+ * `zoneShiftCell(rgb, cell) -> vec3f`. g · n stays under 2^32 (checked on the CPU).
+ */
+export const ZONE_BLEND_WGSL = /* wgsl */ `
+fn zoneAxis(g: u32, samples: u32, n: u32) -> vec3f {
+  let p = g * n;
+  let half = samples / 2u;
+  if (p <= half) { return vec3f(0.0, 0.0, 0.0); }
+  let c = (p - half) / samples;
+  if (c >= n - 1u) { return vec3f(f32(n - 1u), f32(n - 1u), 0.0); }
+  return vec3f(f32(c), f32(c + 1u), f32(p - half - c * samples) / f32(samples));
+}
+fn zoneBlend(rgb: vec3f, face: u32, gx: u32, gy: u32, samples: u32, n: u32) -> vec3f {
+  let ax = zoneAxis(gx, samples, n);
+  let ay = zoneAxis(gy, samples, n);
+  let base = face * n;
+  let i0 = u32(ax.x); let i1 = u32(ax.y); let j0 = u32(ay.x); let j1 = u32(ay.y);
+  let a = mix(zoneShiftCell(rgb, (base + j0) * n + i0), zoneShiftCell(rgb, (base + j0) * n + i1), ax.z);
+  let b = mix(zoneShiftCell(rgb, (base + j1) * n + i0), zoneShiftCell(rgb, (base + j1) * n + i1), ax.z);
+  return mix(a, b, ay.z);
+}
+`;
+
 export function makeZoneShift(zones: Zones, n: number): ZoneShift {
   const uv = { face: 0, u: 0, v: 0 } as ReturnType<typeof directionToCubeFace>;
   const E = ZONE_TUNING.edgeCells;
@@ -109,5 +164,15 @@ export function makeZoneShift(zones: Zones, n: number): ZoneShift {
     );
     return out;
   };
-  return Object.assign(shift, { table: { zones, n }, cell: shiftCell });
+  const blend = (rgb: Rgb, face: number, gx: number, gy: number, samples: number): Rgb => {
+    const { cells, weights } = zoneBlendOfSample(face, gx, gy, samples, n);
+    const out: Rgb = [0, 0, 0];
+    for (let k = 0; k < 4; k++) {
+      if (weights[k] === 0) continue;
+      const c = shiftCell(rgb, cells[k]!);
+      for (let i = 0; i < 3; i++) out[i] += weights[k]! * c[i];
+    }
+    return out;
+  };
+  return Object.assign(shift, { table: { zones, n }, cell: shiftCell, blend });
 }

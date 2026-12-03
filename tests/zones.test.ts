@@ -6,7 +6,12 @@ import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { NO_ZONE, RECIPE_LIMITS, segmentZones, zoneSettlements } from '../src/world/zones';
 import { CubeGrid } from '../src/core/cubeGrid';
 import { VILLAGE_MIN_POPULATION } from '../src/world/graph/graph';
-import { makeZoneShift, zoneCellOf, zoneCellOfSample } from '../src/render/common/zoneLook';
+import {
+  makeZoneShift,
+  zoneBlendOfSample,
+  zoneCellOf,
+  zoneCellOfSample,
+} from '../src/render/common/zoneLook';
 import { cubeFaceUvToDirection } from '../src/core/coords';
 import type { CubeFace } from '../src/core/coords';
 import { TILE_TEXELS } from '../src/core/tiles';
@@ -145,5 +150,37 @@ describe('zones', () => {
       } else inside++;
     }
     expect(atEdge).toBeGreaterThan(0);
+  });
+
+  it('blends the shift between cells, so a cell draws no square (WP-2.44)', () => {
+    const shift = makeZoneShift(zones, N);
+    const samples = TILE_TEXELS << 10;
+    const per = samples / N;
+    const base: [number, number, number] = [0.6, 0.5, 0.3];
+    // At a cell's center the cell itself; the weights sum to one everywhere.
+    const center = zoneBlendOfSample(3, 40 * per + per / 2, 70 * per + per / 2, samples, N);
+    expect(center.cells[0]).toBe((3 * N + 70) * N + 40);
+    expect(center.weights[0]).toBe(1);
+    // Across every row of samples the blended color moves by at most a small step from one
+    // sample to the next, where the cell's own shift jumps at its edges.
+    let worst = 0;
+    let jump = 0;
+    for (let row = 0; row < 40; row++) {
+      const gy = Math.floor((((row * 7919) % 997) / 997) * samples);
+      let last = shift.blend(base, 2, 0, gy, samples);
+      let lastCell = shift.cell(base, zoneCellOfSample(2, 0, gy, samples, N));
+      for (let gx = 1; gx < samples; gx += 1 + (row % 3)) {
+        const w = zoneBlendOfSample(2, gx, gy, samples, N).weights;
+        expect(Math.abs(w[0] + w[1] + w[2] + w[3] - 1)).toBeLessThan(1e-6);
+        const now = shift.blend(base, 2, gx, gy, samples);
+        const cell = shift.cell(base, zoneCellOfSample(2, gx, gy, samples, N));
+        worst = Math.max(worst, ...now.map((v, i) => Math.abs(v - last[i]!)));
+        jump = Math.max(jump, ...cell.map((v, i) => Math.abs(v - lastCell[i]!)));
+        last = now;
+        lastCell = cell;
+      }
+    }
+    expect(jump).toBeGreaterThan(0.01);
+    expect(worst).toBeLessThan(jump / 20);
   });
 });

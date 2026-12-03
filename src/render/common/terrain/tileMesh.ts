@@ -26,7 +26,6 @@
  *   edited surface.
  */
 import type { ZoneShift } from '../zoneLook';
-import { zoneCellOfSample } from '../zoneLook';
 import { seamDirection } from './cutGrid';
 import { cubeFaceUvToDirection, directionToCubeFace } from '../../../core/coords';
 import type { CubeFaceUv } from '../../../core/coords';
@@ -844,17 +843,15 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
       const mat = materialAt(sources.data, fx, fy);
       const look = organicMaterialAt(sources.data, t, sx, sy, fx, fy);
       let rgb = colorFor(opts.mode, hOwn[v]!, look, t.level, edge, opts.reliefScale);
-      // The zone's cell from the vertex's integer face coordinates (D-132), as the GPU takes it.
+      // The zone's shift blended between the four cells round the vertex's integer face
+      // coordinates (D-132, WP-2.44), as the GPU takes it.
       if (opts.zoneShift && opts.mode === 'biome' && hOwn[v]! > 0)
-        rgb = opts.zoneShift.cell(
+        rgb = opts.zoneShift.blend(
           rgb,
-          zoneCellOfSample(
-            t.face,
-            t.x * TILE_TEXELS + sx,
-            t.y * TILE_TEXELS + sy,
-            TILE_TEXELS * (1 << t.level),
-            opts.zoneShift.table?.n ?? 1,
-          ),
+          t.face,
+          t.x * TILE_TEXELS + sx,
+          t.y * TILE_TEXELS + sy,
+          TILE_TEXELS * (1 << t.level),
         );
       color[v * 3] = srgbToLinear(rgb[0]);
       color[v * 3 + 1] = srgbToLinear(rgb[1]);

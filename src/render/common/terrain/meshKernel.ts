@@ -32,6 +32,7 @@ import {
   WATER_BIOME_DRY_COLORS,
 } from './tileMesh';
 import { CUT_NORMALS_STORE_WGSL, CUT_VERTEX_WORDS, cutStoreWgsl } from './cutGrid';
+import { ZONE_BLEND_WGSL } from '../zoneLook';
 
 /** The zones the palette shift reads, as `makeZoneShift` takes them. */
 export interface ZoneTable {
@@ -157,22 +158,9 @@ fn parentShown(i: i32, j: i32) -> f32 {
 }
 
 ${colorWgsl(reliefScale)}
-// The global cell of vertex (vi, vj) from its integer face coordinates (zoneCellOfSample, D-132):
-// the cell at or above a cell's edge, exactly as the CPU takes it. Face samples per edge times
-// cells per edge stays under 2^32 (TILE_TEXELS · 2^MAX_TILE_LEVEL · ZONE_N, checked on the CPU).
-fn zoneCellOf(vi: i32, vj: i32) -> u32 {
-  let samples = u32(TEXELS) << u32(job.level);
-  let n = u32(ZONE_N);
-  let gx = u32(job.x * TEXELS + vi * STEP);
-  let gy = u32(job.y * TEXELS + vj * STEP);
-  let ci = min(n - 1u, gx * n / samples);
-  let cj = min(n - 1u, gy * n / samples);
-  return (u32(job.face) * n + cj) * n + ci;
-}
-// The zone's palette shift at vertex (vi, vj) (makeZoneShift).
-fn zoneShift(rgb: vec3f, vi: i32, vj: i32) -> vec3f {
-  if (!ZONED) { return rgb; }
-  let cell = zoneCells[zoneCellOf(vi, vj)];
+// The zone's palette shift in global cell c (makeZoneShift).
+fn zoneShiftCell(rgb: vec3f, c: u32) -> vec3f {
+  let cell = zoneCells[c];
   let z = cell & 0xffffu;
   if (z == NO_ZONE || z >= arrayLength(&recipes)) { return rgb; }
   let r = recipes[z];
@@ -186,6 +174,18 @@ fn zoneShift(rgb: vec3f, vi: i32, vj: i32) -> vec3f {
     min(1.0, hsv.y * (1.0 + w * (r.y - 1.0))),
     min(1.0, hsv.z * (1.0 + w * (r.z - 1.0))),
   );
+}
+${ZONE_BLEND_WGSL}
+// The zone's palette shift at vertex (vi, vj), blended between the four global cells round it
+// from its integer face coordinates (zoneBlendOfSample, WP-2.44; D-132). Face samples per edge
+// times cells per edge stays under 2^32 (TILE_TEXELS · 2^MAX_TILE_LEVEL · ZONE_N, checked on
+// the CPU).
+fn zoneShift(rgb: vec3f, vi: i32, vj: i32) -> vec3f {
+  if (!ZONED) { return rgb; }
+  let samples = u32(TEXELS) << u32(job.level);
+  let gx = u32(job.x * TEXELS + vi * STEP);
+  let gy = u32(job.y * TEXELS + vj * STEP);
+  return zoneBlend(rgb, u32(job.face), gx, gy, samples, u32(ZONE_N));
 }
 
 @compute @workgroup_size(${WORKGROUP_SIZE})
