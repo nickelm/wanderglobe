@@ -104,6 +104,7 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 - [ ] A river's carved channel through high alpine relief can leave a wall one sample wide beside it (WP-2.40's measures: one spot on seed 1983's third range, 126 m over its neighbors); the channel's banks rise at 4% from the water and meet steep ground abruptly.
 - [ ] Gardens and streets do not line up on the ground in some settlements (Niklas, 2026-12-02; examples to follow).
 - [ ] The hill country faded out round lakes over a few hundred meters, so foothills next to a lake ended in a steep bank (WP-2.41). Eased in 2.41c: the fade spans the cell next to a lake, about 700 m; not checked in a render.
+- [ ] One crack pixel on one frame of the benchmark's walk with generator 12 (at 46 s, about 414 m out under a near swell's silhouette, inside one level-11 leaf; none with generator 11 on the same poses): cause not established (WP-2.41c, P-017's appendix).
 - [ ] Hamlets have no fold in the hills (D-222): their houses stand on the hills as the one height function gives them.
 - [ ] Some settlements lack their ground texture (Niklas, 2026-12-02).
 - [ ] The benchmark's walk spends much of its length under the canopy (Niklas, 2026-12-02). By design it runs from a village over open ground into closed forest (the edge 250 m out, 510 m in all) to measure trees; a meadow path beside it would measure open ground without breaking the walk's series since WP-1.11.
