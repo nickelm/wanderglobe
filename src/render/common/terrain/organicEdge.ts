@@ -70,7 +70,8 @@ function octave(face: number, o: number, k: number, gx: number, gy: number): num
   const cy = gy >> shift;
   const sx = smooth12(((gx & (cell - 1)) << 12) >> shift);
   const sy = smooth12(((gy & (cell - 1)) << 12) >> shift);
-  const a = (lattice(face, o, k, cx, cy) * (4096 - sx) + lattice(face, o, k, cx + 1, cy) * sx) >> 12;
+  const a =
+    (lattice(face, o, k, cx, cy) * (4096 - sx) + lattice(face, o, k, cx + 1, cy) * sx) >> 12;
   const b =
     (lattice(face, o, k, cx, cy + 1) * (4096 - sx) + lattice(face, o, k, cx + 1, cy + 1) * sx) >>
     12;

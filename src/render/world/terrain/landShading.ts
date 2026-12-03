@@ -845,7 +845,9 @@ export class LandShading {
     // Its shade goes blue-gray, never toward a neutral or warm gray (WP-2.44, D-247).
     const snowTone = noise.mul(SOFT_EDGE.tone).mul(soft).add(1).mul(softHollow).mul(softGray);
     const shade = float(1).sub(snowTone).max(0);
-    const snowAlbedo = this.snowColor.mul(snowTone).mul(vec3(1).sub(vec3(...SNOW_SHADE_TINT).mul(shade)));
+    const snowAlbedo = this.snowColor
+      .mul(snowTone)
+      .mul(vec3(1).sub(vec3(...SNOW_SHADE_TINT).mul(shade)));
     a = mix(a, snowAlbedo, snow) as V3;
     const snowy = max(snow, ice.mul(float(1).sub(snow)));
 
