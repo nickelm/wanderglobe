@@ -16,7 +16,7 @@ What should the ground look like within a few hundred meters of the player, now 
 - **No textures.** The ground's color is computed in the shader from the cover (rock by lithology, snow, ice, grass, crops, forest floor, sand), slope, altitude, moisture and noise (`src/render/world/terrain/landShading.ts`). The style guide says "Color by face, not by texture" for models and bans photographic textures and "smooth or noisy high-frequency texture" (`docs/visual-style.md`, Principles and the list of what is out).
 - **No assets.** Everything is generated in code; nothing is loaded but two fonts (`CLAUDE.md`, Stack). A static site with no server.
 - **Ground detail is planned as relief, not texture.** P-022 plans micro-facets (0.5 to 4 m) and meso relief near the camera (WP-2.15, WP-2.32), stepped in the faceted style that D-230 has now retired for the ground.
-- **The cost already matters.** Niklas's browser runs of 2026-12-03 used the laptop's integrated GPU (the NVIDIA adapter was not offered). The walk ran at 14 fps and the summit at 9.3, against 33.5 and 18.5 at WP-2.13 on the same GPU and screen. The scene pass takes 50 to 100 ms. The ground's per-pixel work grew in WP-2.42 and 2.42b, so the GPU time a texture can add is not free.
+- **The cost already matters.** In Niklas's browser runs of 2026-12-03 (full screen on an external display, 5121 × 2160), the G14's NVIDIA GPU took 10.6 ms at the median on the walk and 21.2 ms on the summit, against 7.6 and 6.9 ms at WP-2.14 on the same GPU and screen; the integrated GPU ran the walk at 14 fps and the summit at 9.3. The ground's per-pixel work grew in WP-2.42 and 2.42b, so the GPU time a texture can add is not free.
 
 ## Options
 
