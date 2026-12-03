@@ -168,6 +168,21 @@ describe('ObserverCamera', () => {
     expect(d).toBeGreaterThan(300 * KM - 100);
     expect(c.distanceFromStation).toBeCloseTo(d, 6);
   });
+  it('flies straight on a great circle, not a rhumb line that spirals into a pole', () => {
+    const c = new ObserverCamera(R);
+    const s = station({ point: latLonToDirection(60 * DEG, 10 * DEG), facing: 45 * DEG });
+    c.setStation(s);
+    const { east, north } = localFrame(s.point);
+    const v0 = east
+      .clone()
+      .scale(Math.sin(45 * DEG))
+      .addScaled(north, Math.cos(45 * DEG));
+    const plane = s.point.clone().cross(v0).normalize();
+    // 1,200 km in 1 km steps: a rhumb line at 45° would leave the plane by hundreds of km.
+    for (let i = 0; i < 1200; i++) c.walk(1 * KM, 0);
+    expect(Math.abs(c.spot.dot(plane)) * R).toBeLessThan(50);
+    expect(Math.acos(Math.min(1, c.spot.dot(s.point))) * R).toBeGreaterThan(1199 * KM);
+  });
 });
 
 describe('observer stations', () => {

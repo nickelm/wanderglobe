@@ -225,14 +225,30 @@ export class ObserverCamera implements CameraControls {
     return home ? Math.acos(clamp(this.spot.dot(home), -1, 1)) * this.radius : 0;
   }
 
-  /** Moves the spot `forwardM` along the heading and `rightM` to the right. */
+  /**
+   * Moves the spot `forwardM` along the heading and `rightM` to the right, on a great
+   * circle: the view direction is carried along the step (parallel transport) and the
+   * heading read back from it in the new spot's frame. Keeping the compass heading
+   * instead flies a rhumb line, which veers off a straight course and spirals into a
+   * pole (Niklas, 2026-12-03).
+   */
   walk(forwardM: Meters, rightM: Meters): void {
-    const { east, north } = localFrame(this.spot);
+    const p = this.spot.clone();
+    const { east, north } = localFrame(p);
     const s = Math.sin(this.heading);
     const c = Math.cos(this.heading);
     const e = (s * forwardM + c * rightM) / this.radius;
     const n = (c * forwardM - s * rightM) / this.radius;
     this.spot.addScaled(east, e).addScaled(north, n).normalize();
+    // Transport the forward tangent from p to q: v' = v − (v·q)/(1 + p·q) (p + q).
+    const q = this.spot;
+    const v = east.clone().scale(s).addScaled(north, c);
+    const k = v.dot(q) / (1 + p.dot(q));
+    v.addScaled(p, -k).addScaled(q, -k);
+    const f = localFrame(q);
+    const ve = v.dot(f.east);
+    const vn = v.dot(f.north);
+    if (ve * ve + vn * vn > 1e-12) this.heading = wrapAngle(Math.atan2(ve, vn));
   }
 
   /**
