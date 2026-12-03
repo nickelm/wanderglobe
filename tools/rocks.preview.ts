@@ -1,0 +1,257 @@
+/**
+ * Rock views for WP-2.42 (P-029): finds a granite ridge and a sandstone cliff in a world and lays
+ * out render views of each in the format of tools/lowlands.preview.ts's file, so the render
+ * preview draws them (`VIEWS=rocks`, `ROCKS=<file>`, files `render-<seed>-rock-<kind>-<shot>`).
+ *
+ *   npx vitest run --config vitest.tools.config.ts tools/rocks.preview.ts
+ *
+ * Env: SEEDS (1983,4,7: a kind the first seed lacks is looked for in the next), GRES (the app's
+ * default), OUT (tools/out/wp242; the file is OUT/rock-views.json, written only when it does not
+ * exist yet, so before and after frames keep their poses).
+ *
+ * Kinds, from the global grid (about 1.5 km cells):
+ * - granite: granite and gneiss in a young collision range, the cell of the most relief within
+ *   ±2 cells under 2,500 m whose ground lies between 1,200 and 3,800 m (bare rock rather than ice);
+ * - sandstone: sandstone in a dry biome (hot, cold, rocky or red-rock desert, shrubland), the
+ *   cell of the most relief within ±2 cells under 1,500 m.
+ *
+ * Views per kind, on the level-6 bake of a window 12 km across round the cell: `walk` (1.7 m on
+ * the lowest sample 0.8 to 2.5 km from the highest within 2 km of the cell, facing it, pitched up toward it by
+ * half its angle), `high` (2 km over the ground, 4.5 km back from the highest sample, facing it)
+ * and `oblique` (220 m over the ground, 2.5 km back, facing it).
+ */
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { it } from 'vitest';
+import { directionToCubeFace } from '../src/core/coords';
+import type { CubeFace } from '../src/core/coords';
+import { tileKey, tileKeyString, TILE_BORDER, TILE_STRIDE, TILE_TEXELS } from '../src/core/tiles';
+import type { TileKey } from '../src/core/tiles';
+import { DEG } from '../src/core/units';
+import { Vec3d } from '../src/core/vec3d';
+import { bearing } from '../src/app/bench/path';
+import { Biome } from '../src/world/biomes';
+import { COARSE_RESOLUTION } from '../src/world/coarsePass';
+import { offsetPoint } from '../src/world/edits/frame';
+import { TileSynthesizer, tileSettlements } from '../src/world/gpu/tileSynth';
+import type { TileData } from '../src/world/gpu/tileSynth';
+import { rockOf, Rock } from '../src/world/lithology';
+import { DEFAULT_GLOBAL_RESOLUTION, DEFAULT_PLANET_PARAMS } from '../src/world/params';
+import { Province } from '../src/world/provinces';
+import { RiverIndex } from '../src/world/riverIndex';
+import { cellCenterDirection } from '../src/world/rivers';
+import { buildWorld } from '../src/world/worldBuild';
+import { testGpu } from '../tests/gpu/device';
+import { previewWorld } from './previewWorld';
+
+const env = process.env;
+const LEVEL = 6;
+/** The window's half width (m) round the chosen cell. */
+const HALF = 6000;
+const KINDS = ['granite', 'sandstone'] as const;
+type Kind = (typeof KINDS)[number];
+/** The most relief (m) within ±2 cells a pick may have: a ridge or a cliff, not a whole range. */
+const MAX_RELIEF: Record<Kind, number> = { granite: 2500, sandstone: 1500 };
+/** The top is looked for within this distance (m) of the picked cell's center. */
+const TOP_REACH = 2000;
+const DRY = new Set<number>([
+  Biome.HotDesert,
+  Biome.ColdDesert,
+  Biome.RockyDesert,
+  Biome.RedRockDesert,
+  Biome.Shrubland,
+]);
+
+it('finds a granite ridge and a sandstone cliff and lays out their views', async () => {
+  const gpu = await testGpu();
+  if (!gpu) throw new Error('No WebGPU adapter (Dawn) available');
+  const out = env.OUT ?? join(import.meta.dirname, 'out', 'wp242');
+  mkdirSync(out, { recursive: true });
+  const file = join(out, 'rock-views.json');
+  if (existsSync(file)) {
+    console.log(`${file} exists: the views keep their poses`);
+    return;
+  }
+  const gres = Number(env.GRES ?? DEFAULT_GLOBAL_RESOLUTION);
+  const views: unknown[] = [];
+  const found = new Set<Kind>();
+  for (const seedName of (env.SEEDS ?? '1983,4,7').split(',')) {
+    if (found.size === KINDS.length) break;
+    const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed: seedName });
+    const params = { ...DEFAULT_PLANET_PARAMS, seed: built.seed };
+    const R = params.radius;
+    const { global } = await previewWorld(gpu, params, COARSE_RESOLUTION, gres);
+    const n = global.n;
+    const lith = global.finish.lithology!;
+    const prov = global.finish.province!;
+    const biome = global.finish.biome;
+    const h = global.height;
+    const lake = global.finish.drainage.lakeDepth;
+    // Relief within ±2 cells on the same face (0 near a face's edge).
+    const relief = (c: number) => {
+      const nn = n * n;
+      const f = Math.floor(c / nn);
+      const r = c - f * nn;
+      const j = Math.floor(r / n);
+      const i = r - j * n;
+      if (i < 2 || j < 2 || i >= n - 2 || j >= n - 2) return 0;
+      let lo = Infinity;
+      let hi = -Infinity;
+      for (let dj = -2; dj <= 2; dj++)
+        for (let di = -2; di <= 2; di++) {
+          const v = h[f * nn + (j + dj) * n + i + di]!;
+          lo = Math.min(lo, v);
+          hi = Math.max(hi, v);
+        }
+      return hi - lo;
+    };
+    const accepts = (k: Kind, c: number) => {
+      if (h[c]! <= 50 || lake[c]! > 0) return false;
+      const rock = rockOf(lith[c]!);
+      if (k === 'granite')
+        return (
+          rock === Rock.Granite &&
+          prov[c] === Province.YoungCollision &&
+          h[c]! > 1200 &&
+          h[c]! < 3800
+        );
+      return rock === Rock.Sandstone && DRY.has(biome[c]!);
+    };
+    const synth = new TileSynthesizer(global.grid, {
+      seed: params.seed,
+      reliefScale: params.reliefScale,
+      radius: R,
+      biome,
+      lakeDepth: lake,
+      height: h,
+      forest: global.finish.forest,
+      treeline: global.finish.treeline,
+      lithology: lith,
+      province: prov,
+      basinCell: global.finish.drainage.basinCell,
+      basinLevel: global.finish.drainage.basinLevel,
+      index: new RiverIndex(global.finish.rivers, {
+        height: h,
+        radius: R,
+        lakeDepth: lake,
+        channels: global.finish.channels,
+      }),
+      settlements: tileSettlements(built.graph.settlements),
+    });
+    for (const kind of KINDS) {
+      if (found.has(kind)) continue;
+      let best = -1;
+      let bestRelief = 0;
+      for (let c = 0; c < h.length; c++) {
+        if (!accepts(kind, c)) continue;
+        const r = relief(c);
+        if (r > bestRelief && r < MAX_RELIEF[kind]) {
+          bestRelief = r;
+          best = c;
+        }
+      }
+      if (best < 0) {
+        console.log(`seed ${seedName}: no ${kind}`);
+        continue;
+      }
+      found.add(kind);
+      const center = cellCenterDirection(n, best);
+      // The level-6 bake round the cell.
+      const east = new Vec3d(0, 1, 0).cross(center).normalize();
+      const north = center.clone().cross(east);
+      const keys = new Map<string, TileKey>();
+      const size = TILE_TEXELS << LEVEL;
+      const at = (x: number, y: number) =>
+        center
+          .clone()
+          .addScaled(east, x / R)
+          .addScaled(north, y / R)
+          .normalize();
+      for (let y = -HALF - 4000; y <= HALF + 4000; y += 2000)
+        for (let x = -HALF - 4000; x <= HALF + 4000; x += 2000) {
+          const uv = directionToCubeFace(at(x, y));
+          const k = tileKey(
+            uv.face as CubeFace,
+            LEVEL,
+            Math.min((1 << LEVEL) - 1, Math.floor(uv.u * (1 << LEVEL))),
+            Math.min((1 << LEVEL) - 1, Math.floor(uv.v * (1 << LEVEL))),
+          );
+          keys.set(tileKeyString(k), k);
+        }
+      const tiles = new Map<string, TileData>();
+      for (const t of await synth.generate([...keys.values()])) tiles.set(tileKeyString(t.key), t);
+      const heightAt = (d: Readonly<Vec3d>) => {
+        const uv = directionToCubeFace(d);
+        const tx = Math.min((1 << LEVEL) - 1, Math.floor(uv.u * (1 << LEVEL)));
+        const ty = Math.min((1 << LEVEL) - 1, Math.floor(uv.v * (1 << LEVEL)));
+        const t = tiles.get(tileKeyString(tileKey(uv.face as CubeFace, LEVEL, tx, ty)));
+        if (!t) return NaN;
+        const sx = Math.round(uv.u * size - tx * TILE_TEXELS);
+        const sy = Math.round(uv.v * size - ty * TILE_TEXELS);
+        return t.height[(sy + TILE_BORDER) * TILE_STRIDE + sx + TILE_BORDER]!;
+      };
+      const step = 100;
+      let top = { h: -Infinity, d: center };
+      for (let y = -TOP_REACH; y <= TOP_REACH; y += step)
+        for (let x = -TOP_REACH; x <= TOP_REACH; x += step) {
+          if (x * x + y * y > TOP_REACH * TOP_REACH) continue;
+          const d = at(x, y);
+          const v = heightAt(d);
+          if (v > top.h) top = { h: v, d };
+        }
+      // The eye: the lowest dry sample within 2.5 km of the top, at least 800 m from it.
+      let eye = { h: Infinity, d: center };
+      const te = new Vec3d(0, 1, 0).cross(top.d).normalize();
+      const tn = top.d.clone().cross(te);
+      for (let y = -2500; y <= 2500; y += step)
+        for (let x = -2500; x <= 2500; x += step) {
+          if (x * x + y * y > 2500 * 2500 || x * x + y * y < 800 * 800) continue;
+          const d = top.d
+            .clone()
+            .addScaled(te, x / R)
+            .addScaled(tn, y / R)
+            .normalize();
+          const v = heightAt(d);
+          if (v > 2 && v < eye.h) eye = { h: v, d };
+        }
+      const heading = bearing(eye.d, top.d);
+      const dist = Math.acos(Math.min(1, eye.d.dot(top.d))) * R;
+      const highEye = offsetPoint(top.d, heading, -4500, 0, R);
+      const obliqueEye = offsetPoint(top.d, heading, -2500, 0, R);
+      const ll = (d: Readonly<Vec3d>) => ({ lat: Math.asin(d.y), lon: Math.atan2(d.x, d.z) });
+      // The pitch from an eye at `alt` (m) `back` m from the top toward halfway up the slope.
+      const aim = (alt: number, back: number) =>
+        Math.min(12 * DEG, Math.max(-20 * DEG, Math.atan2((top.h + eye.h) / 2 - alt, back)));
+      const lat = Math.asin(top.d.y) / DEG;
+      const lon = Math.atan2(top.d.x, top.d.z) / DEG;
+      console.log(
+        `seed ${seedName} ${kind}: high eye ${heightAt(highEye).toFixed(0)} m, top ${top.h.toFixed(0)} m at ${lat.toFixed(3)}, ${lon.toFixed(3)}; eye ${eye.h.toFixed(0)} m, ${dist.toFixed(0)} m off; cell relief ${bestRelief.toFixed(0)} m`,
+      );
+      views.push({
+        seed: seedName,
+        kind,
+        walk: {
+          ...ll(eye.d),
+          heading,
+          pitch: Math.min(12 * DEG, 0.5 * Math.atan2(top.h - eye.h, dist)),
+          height: 1.7,
+        },
+        high: {
+          ...ll(highEye),
+          heading: bearing(highEye, top.d),
+          pitch: aim(heightAt(highEye) + 2000, 4500),
+          ground: 2000,
+        },
+        oblique: {
+          ...ll(obliqueEye),
+          heading: bearing(obliqueEye, top.d),
+          pitch: aim(heightAt(obliqueEye) + 220, 2500),
+          ground: 220,
+        },
+      });
+    }
+    synth.dispose();
+  }
+  writeFileSync(file, JSON.stringify(views, null, 1));
+  console.log(`wrote ${file}`);
+}, 3_600_000);

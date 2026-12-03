@@ -8,7 +8,8 @@
  *   env: SEED (1983), TRES tectonic resolution (128), GRES global resolution (512),
  *        VIEWS comma list of view names (all; `checks` adds the Part I acceptance checks 1–5; `stand`
  *          the standing views of P-022 on a meadow, a forest floor, a local dirt road, a main gravel road
- *          and setts near a town), W × H image size (1024 × 576),
+ *          and setts near a town; `rocks` WP-2.42's granite ridge and sandstone cliff from ROCKS,
+ *          tools/rocks.preview.ts's file), W × H image size (1024 × 576),
  *        EX exaggeration (1, the world view's true scale), EDITS=0 leaves the terrain edits out (files get -unedited),
  *        FACETS=0 shades the terrain smoothly instead of in flat facets (files get -smooth),
  *        PERF=n times n more frames per view once loaded: ms per frame until the GPU is
@@ -308,10 +309,15 @@ export interface PreviewView {
   };
 }
 
-/** The lowland views of WP-2.41 for a seed, from tools/lowlands.preview.ts's file. */
-function lowlandViews(seed: string): PreviewView[] {
+/**
+ * The lowland views of WP-2.41 for a seed, from tools/lowlands.preview.ts's file; with `prefix`
+ * `rock`, WP-2.42's rock views from tools/rocks.preview.ts's (ROCKS).
+ */
+function lowlandViews(seed: string, prefix: 'lowland' | 'rock' = 'lowland'): PreviewView[] {
   const file =
-    process.env.LOWLANDS ?? join(import.meta.dirname, 'out', 'wp241', 'lowland-views.json');
+    prefix === 'rock'
+      ? (process.env.ROCKS ?? join(import.meta.dirname, 'out', 'wp242', 'rock-views.json'))
+      : (process.env.LOWLANDS ?? join(import.meta.dirname, 'out', 'wp241', 'lowland-views.json'));
   const list = JSON.parse(readFileSync(file, 'utf8')) as {
     seed: string;
     kind: string;
@@ -333,16 +339,24 @@ function lowlandViews(seed: string): PreviewView[] {
       // LOWLAND_KINDS=a,b renders only those kinds.
       .filter((v) => !process.env.LOWLAND_KINDS?.split(',').every((k) => k !== v.kind))
       .flatMap((v): PreviewView[] => [
-        { name: `lowland-${v.kind}-walk`, ...base, weather: 'fair', detail: true, pose: v.walk },
+        { name: `${prefix}-${v.kind}-walk`, ...base, weather: 'fair', detail: true, pose: v.walk },
         // Clear skies from 2 km, where fair weather's cumulus stand in the view.
-        { name: `lowland-${v.kind}-high`, ...base, weather: 'clear', pose: v.high },
+        { name: `${prefix}-${v.kind}-high`, ...base, weather: 'clear', pose: v.high },
         // 220 m over the ground, looking across the hills toward the horizon (WP-2.41c).
         ...(v.oblique
-          ? [{ name: `lowland-${v.kind}-oblique`, ...base, ...low, detail: true, pose: v.oblique }]
+          ? [
+              {
+                name: `${prefix}-${v.kind}-oblique`,
+                ...base,
+                ...low,
+                detail: true,
+                pose: v.oblique,
+              },
+            ]
           : []),
         // Standing on a rise, looking across a valley (WP-2.41c).
         ...(v.rise
-          ? [{ name: `lowland-${v.kind}-rise`, ...base, ...low, detail: true, pose: v.rise }]
+          ? [{ name: `${prefix}-${v.kind}-rise`, ...base, ...low, detail: true, pose: v.rise }]
           : []),
       ])
       // LOWLAND_SHOTS=walk,high,oblique,rise renders only those.
@@ -1567,6 +1581,11 @@ it('renders preview views', async () => {
     // over the displayed ground of the kernel drawn) and from 2 km over its level-6 ground,
     // 4.5 km back, looking at the window's center, in the afternoon under a fair sky.
     ...(!map && wanted.split(',').includes('lowlands') ? lowlandViews(env('SEED', '1983')) : []),
+    // VIEWS=rocks: WP-2.42's granite ridge and sandstone cliff (tools/rocks.preview.ts lays them
+    // out in ROCKS, default tools/out/wp242/rock-views.json), shot as the lowland views are.
+    ...(!map && wanted.split(',').includes('rocks')
+      ? lowlandViews(env('SEED', '1983'), 'rock')
+      : []),
     // VIEWS=portal: the nth tunnel portals (PORTAL=n or a list, default 0) from the road, as
     // the app's Places jump frames them; it needs ALIGNMENTS.
     ...(!map && wanted.split(',').includes('portal')
