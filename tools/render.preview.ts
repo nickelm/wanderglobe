@@ -313,12 +313,19 @@ function lowlandViews(seed: string): PreviewView[] {
     high: { lat: number; lon: number; heading: number; pitch: number; ground: number };
   }[];
   const base = { dLat: 0, dLon: 0, altitude: 0, tilt: 0, heading: 0, localTime: 15.5 };
-  return list
-    .filter((v) => v.seed === seed)
-    .flatMap((v): PreviewView[] => [
-      { name: `lowland-${v.kind}-walk`, ...base, weather: 'fair', detail: true, pose: v.walk },
-      { name: `lowland-${v.kind}-high`, ...base, weather: 'fair', pose: v.high },
-    ]);
+  return (
+    list
+      .filter((v) => v.seed === seed)
+      // LOWLAND_KINDS=a,b renders only those kinds.
+      .filter((v) => !process.env.LOWLAND_KINDS?.split(',').every((k) => k !== v.kind))
+      .flatMap((v): PreviewView[] => [
+        { name: `lowland-${v.kind}-walk`, ...base, weather: 'fair', detail: true, pose: v.walk },
+        // Clear skies from 2 km, where fair weather's cumulus stand in the view.
+        { name: `lowland-${v.kind}-high`, ...base, weather: 'clear', pose: v.high },
+      ])
+      // LOWLAND_SHOTS=walk or high renders only those.
+      .filter((v) => !process.env.LOWLAND_SHOTS || v.name.endsWith(`-${process.env.LOWLAND_SHOTS}`))
+  );
 }
 
 /**

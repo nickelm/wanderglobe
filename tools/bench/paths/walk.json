@@ -1,9 +1,9 @@
 {
   "seed": "1983",
-  "generatorVersion": 10,
+  "generatorVersion": 11,
   "globalResolution": 512,
   "name": "walk",
-  "description": "From village 2682 over open ground into closed forest: the edge 250 m out, 510 m at 5.5 m/s on a heading of 180°",
+  "description": "From village 2682 over open ground into closed forest: the edge 500 m out, 760 m at 5.5 m/s on a heading of 293°",
   "keys": [
     {
       "t": 0,
@@ -13,9 +13,9 @@
       "pitch": -0.12
     },
     {
-      "t": 92.73,
-      "lat": -0.9884274894633487,
-      "lon": 2.863772327062541,
+      "t": 138.18,
+      "lat": -0.9868243182287251,
+      "lon": 2.8612252732184125,
       "height": 2,
       "pitch": -0.12
     }
