@@ -1783,12 +1783,7 @@ export class TerrainRenderer {
     const v: LodView = { ...view, exaggeration: this.exaggeration };
     this.roadEye.set(view.eye);
     // The paint's frame pivots on the ground under the eye (D-244), from the cached data.
-    const under = this.heightAt(view.eye);
-    this.paint.setEye(
-      view.eye,
-      this.world.radius,
-      under === null ? undefined : this.world.radius + Math.max(under, 0) * this.exaggeration,
-    );
+    this.placePaint(view.eye);
     // The benchmark's switch hides the ground's material; the mouths' draw follows it.
     this.mouthMaterial.visible = this.material.visible;
     this.data.beginFrame();
@@ -2154,6 +2149,9 @@ export class TerrainRenderer {
 
   /** Each face's anchor for an eye: where the shared grid's vertices are drawn from (WP-2.13c). */
   placeFrames(eye: Readonly<Vec3d>): void {
+    // The paint's frame moves with the anchors, so a picture drawn with last frame's leaves
+    // from this eye (the benchmark's pop check) paints as this frame does.
+    this.placePaint(eye);
     const c = this.cut;
     if (!c || !this.world) return;
     const fa = c.buffers.frames.array as Float32Array;
@@ -2164,6 +2162,17 @@ export class TerrainRenderer {
       );
     });
     c.buffers.frames.needsUpdate = true;
+  }
+
+  /** The paint's frame for this eye, pivoting on the ground under it (D-244), from the cached data. */
+  private placePaint(eye: Readonly<Vec3d>): void {
+    if (!this.world) return;
+    const under = this.heightAt(eye);
+    this.paint.setEye(
+      eye,
+      this.world.radius,
+      under === null ? undefined : this.world.radius + Math.max(under, 0) * this.exaggeration,
+    );
   }
 
   /**
