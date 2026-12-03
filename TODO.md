@@ -26,7 +26,7 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 | WP-2.39 | Walls and gates on a town's ring           | done        | D-173, D-186 to D-188; signed off 2026-12-02.                                           |
 | WP-2.40 | Mountain ridges: sawtooth and spikes       | handed over | 2.40a to c; D-189 to D-191 and D-220 open; `GENERATOR_VERSION` 10.                      |
 | WP-2.41 | Rolling lowlands, nooks and crannies       | handed over | P-032; 2.41a to c; D-221 to D-225 open; `GENERATOR_VERSION` 12.                         |
-| WP-2.42 | Smooth shading on soft ground              | handed over | P-029; D-226 to D-229 open.                                                             |
+| WP-2.42 | Smooth shading on soft ground              | handed over | P-029; D-226 to D-229 open; 2.42b (soft canopy and soft snow) handed over 2026-12-03.   |
 | WP-2.35 | Openings, the layered ground               | open        | P-025 package 1; D-110, D-111.                                                          |
 | WP-2.36 | Indoor light and the transition            | open        | P-025 package 2; D-114.                                                                 |
 | WP-2.24 | Movement tuning                            | open        | P-019 package 5.                                                                        |
@@ -70,7 +70,7 @@ Open entries in `docs/decision-log.md`, each with what the code does today and a
 - [ ] **D-225** which way the drumlins lie: recommended, as built (toward the equator, turned down the regional slope).
 - [ ] **D-226** the smooth normal: recommended, as built (the drawn surface's gradient a tile sample apart, the render detail and edits included, with the parent's for the morph, both octahedral at 12 bits in the slot's free word and a half; `?cdlod=0` from the slope).
 - [ ] **D-227** what makes ground craggy: recommended, as built (steep ground, sooner on hard rock; young ranges, layered dry rock and glacial ground on moderate slopes; softened by snow, grass, fields and the forest floor up to the slopes they hold).
-- [ ] **D-228** three bands and colors per face or per pixel: recommended, as built (soft, rounded, faceted, dithered by the face's jitter; colors per face on rounded and faceted faces, per pixel on soft ones with crisp rock, snow and fields).
+- [ ] **D-228** three bands and colors per face or per pixel: recommended, as built (soft, rounded, faceted, dithered by the face's jitter; colors per face on rounded and faceted faces, per pixel on soft ones with rock, snow and fields edged by a thin ring and a ragged noise, WP-2.42b); WP-2.42b's options: the crown snow pattern on soft canopy, the share of faceted edges on the shell's rim.
 - [ ] **D-229** the walk's one crack pixel: recommended, the check kept strict (no hole: the frame at four times the size has none; the ray grazes the crest).
 - [ ] **P-028** cozy houses: recommended, proportions and a warm palette at every level in a small package after WP-2.39, then a house grammar under 1 km with WP-2.7.
 - [ ] **D-183** whether adventurers have children: recommended, no births; kin by claim through the record.
@@ -109,8 +109,10 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 - [ ] Gardens and streets do not line up on the ground in some settlements (Niklas, 2026-12-02; examples to follow).
 - [ ] The hill country faded out round lakes over a few hundred meters, so foothills next to a lake ended in a steep bank (WP-2.41). Eased in 2.41c: the fade spans the cell next to a lake, about 700 m; not checked in a render.
 - [x] One crack pixel on one frame of the benchmark's walk with generator 12 (at 46 s, about 414 m out under a near swell's silhouette): no hole (WP-2.42, D-229). The frame at four times the size has no crack pixel, and the pixel's ray enters the near swell's crest at a grazing half degree: the ray test and the rasterizer disagree on one sample.
-- [ ] The smooth normal's parent of an edited tile of level 1 to 6 leaves the edits out, so a road's bank may show a faint shading step where such a tile meets a coarser one at morph 0 (D-226); its tangents skew near the cube's corners, as the slope's do.
-- [ ] Soft ground's snow and rock patches have crisp, smooth outlines along the noise (WP-2.42, D-228): on the granite views the snowfields read as flat cutouts under an overcast sky; to judge on the G14.
+- [x] The smooth normal's parent of an edited tile of level 1 to 6 left the edits out, so a road's bank could show a faint shading step at morph 0 (D-226): the parent now takes the edits along the page's slope (WP-2.42b). Its tangents still skew near the cube's corners, as the slope's do.
+- [ ] Soft ground's snow and rock patches had crisp, smooth outlines (WP-2.42, D-228). WP-2.42b gave them a thin ring and a ragged edge and shaded snow and the ice sheet's bed with drifts and hollows; the granite views' pale fields turned out to be the ice sheet's bed, not snow. The granite walk still looks across a nearly even pale field; to judge on the G14.
+- [ ] The canopy shell's forest edges still step along the mesh's cells on soft hills (WP-2.42b): the rim's geometry, not its shading.
+- [ ] Soft canopy under snow shows a pattern of white crowns (WP-2.42b, D-228): to judge whether it reads as snow on trees or as a pattern.
 - [ ] The `farmland` render view of seed 1983 lies in cloud in its own weather (both before and after WP-2.42); the farm valley is judged in fair weather (`WEATHER=fair`) and in the lowland views.
 - [ ] Hamlets have no fold in the hills (D-222): their houses stand on the hills as the one height function gives them.
 - [ ] Some settlements lack their ground texture (Niklas, 2026-12-02).
