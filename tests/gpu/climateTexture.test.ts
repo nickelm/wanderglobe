@@ -95,6 +95,47 @@ describe.skipIf(!gpu)('climate texture (TSL on Dawn)', () => {
     }
   });
 
+  it('filters at full precision with sampleFine, as sampleAt does on the CPU', async () => {
+    // WP-2.42c: GPUs filter with 8-bit weights, a staircase the terrain's cover edges turned
+    // into lines; sampleFine weighs four texel-center fetches in the shader instead.
+    const world = generateWorld({ ...DEFAULT_PLANET_PARAMS, seed: 5 }, { resolution: 16 });
+    const n = world.info.resolution;
+    const climate = new ClimateTexture();
+    climate.setWorld(world);
+    // A fine line of points across one texel and into the next, on face +Z.
+    const steps = 512;
+    const dirs = new Float32Array(steps * 4);
+    const d = new Vec3d();
+    for (let k = 0; k < steps; k++) {
+      const u = (n / 2 + 0.5 + (1.5 * k) / steps) / n;
+      cubeFaceUvToDirection(4, u, (n / 2 + 0.3) / n, d);
+      dirs.set([d.x, d.y, d.z, 0], k * 4);
+    }
+    const out = await evaluate(dirs, (p) => climate.sampleFine(p.xyz));
+    const want = new Float32Array(4);
+    let largestStep = 0;
+    for (let k = 0; k < steps; k++) {
+      d.set(dirs[k * 4]!, dirs[k * 4 + 1]!, dirs[k * 4 + 2]!);
+      climate.sampleAt(d, want);
+      for (let c = 0; c < 4; c++)
+        expect(Math.abs(out[k * 4 + c]! - want[c]!)).toBeLessThan(1e-3 + Math.abs(want[c]!) * 1e-4);
+      if (k > 0) largestStep = Math.max(largestStep, Math.abs(out[k * 4]! - out[(k - 1) * 4]!));
+    }
+    // Smooth: no step much larger than the field's change over one of the line's steps.
+    let largestChange = 0;
+    const a = new Float32Array(4);
+    const b = new Float32Array(4);
+    for (let k = 1; k < steps; k++) {
+      climate.sampleAt(
+        d.set(dirs[(k - 1) * 4]!, dirs[(k - 1) * 4 + 1]!, dirs[(k - 1) * 4 + 2]!),
+        a,
+      );
+      climate.sampleAt(d.set(dirs[k * 4]!, dirs[k * 4 + 1]!, dirs[k * 4 + 2]!), b);
+      largestChange = Math.max(largestChange, Math.abs(b[0]! - a[0]!));
+    }
+    expect(largestStep).toBeLessThan(largestChange * 1.5 + 1e-4);
+  });
+
   it('resizes when a world arrives after the placeholder was already on the GPU', async () => {
     // The app draws before any world exists, so the 1×1 placeholder is uploaded first.
     const head = await headlessRenderer(gpu!.device, 64, 64);

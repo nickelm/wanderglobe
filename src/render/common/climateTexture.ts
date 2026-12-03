@@ -16,7 +16,11 @@
  * j, row 0 at v = 0. `cubeFaceUv` mirrors core/coords.ts (face by the largest
  * axis, equi-angular warp), so a direction lands on the same cell as on the CPU.
  * Climate fields are smooth, so bilinear filtering clamped at face edges is
- * enough.
+ * enough, with one exception: GPUs filter with 8-bit weights, so between two texels the
+ * filtered value climbs in 256 small steps. Where a shader takes the derivative of something
+ * made from the climate (the terrain's cover edges, WP-2.42c), each step is a spike, and the
+ * spikes drew faint parallel lines across the ground on the G14's GPU. `sampleFine` filters
+ * in the shader with full-precision weights instead.
  */
 import {
   ClampToEdgeWrapping,
@@ -27,7 +31,21 @@ import {
   RGBAFormat,
 } from 'three/webgpu';
 import type { Node } from 'three/webgpu';
-import { abs, atan, dot, int, select, texture, vec2, vec3 } from 'three/tsl';
+import {
+  abs,
+  atan,
+  clamp,
+  dot,
+  float,
+  floor,
+  int,
+  mix,
+  select,
+  texture,
+  uniform,
+  vec2,
+  vec3,
+} from 'three/tsl';
 import { CUBE_FACES, directionToCubeFace } from '../../core/coords';
 import type { Vec3d } from '../../core/vec3d';
 import { LAPSE_RATE } from '../../world/climate';
@@ -94,7 +112,11 @@ export function cubeFaceUv(d: V3): { face: Node<'int'>; uv: Node<'vec2'> } {
 export class ClimateTexture {
   readonly texture: DataArrayTexture;
 
+  /** Texels per face edge, for `sampleFine`. */
+  private readonly size = uniform(1);
+
   constructor(private n = 1) {
+    this.size.value = n;
     this.texture = ClimateTexture.make(n);
     this.fill(new Float32Array(6 * n * n * 4).map((_, i) => [12, 10, 0.5, 0.3][i % 4]!));
   }
@@ -141,6 +163,7 @@ export class ClimateTexture {
       // Three does not reallocate a GPU texture whose image changes size: free it, and the
       // next upload creates one at the new size. (Materials keep the same texture object.)
       this.n = n;
+      this.size.value = n;
       this.texture.dispose();
       this.texture.image = { data: new Uint16Array(6 * n * n * 4), width: n, height: n, depth: 6 };
     }
@@ -182,4 +205,27 @@ export class ClimateTexture {
     // Level 0 explicitly: the texture has no mipmaps, and vertex or compute stages have no derivatives.
     return texture(this.texture, uv).depth(face).level(int(0)) as Node<'vec4'>;
   }
+
+  /**
+   * `sample` filtered in the shader with full-precision weights (four fetches at texel
+   * centers, where the hardware's weights are exact): smooth to any derivative, for the
+   * terrain's cover edges (WP-2.42c). Clamped at the face's edges as `sample` is.
+   */
+  sampleFine(dir: V3): Node<'vec4'> {
+    const { face, uv } = cubeFaceUv(dir);
+    const n = this.size;
+    const x = clamp(uv.mul(n).sub(0.5), 0, n.sub(1));
+    const corner = clamp(floor(x), 0, max0(n.sub(2)));
+    const f = clamp(x.sub(corner), 0, 1);
+    const at = (dx: number, dy: number) =>
+      texture(this.texture, corner.add(vec2(dx + 0.5, dy + 0.5)).div(n))
+        .depth(face)
+        .level(int(0)) as Node<'vec4'>;
+    return mix(mix(at(0, 0), at(1, 0), f.x), mix(at(0, 1), at(1, 1), f.x), f.y) as Node<'vec4'>;
+  }
+}
+
+/** max(x, 0) for a node. */
+function max0(x: Node<'float'>): Node<'float'> {
+  return x.max(float(0)) as Node<'float'>;
 }
