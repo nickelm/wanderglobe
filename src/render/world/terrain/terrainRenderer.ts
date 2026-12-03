@@ -123,7 +123,7 @@ import {
 import { PROFILE_RANGE, PROFILE_REACH } from '../infra/roadProfile';
 import { TunnelTables } from '../infra/tunnelTables';
 import { FaceSampler } from './faceShading';
-import { facetNormal } from './facets';
+import { bumpNormal, exaggeratedNormal, facetNormal } from './facets';
 import { LandShading, periodicValueNoise } from './landShading';
 import { CANOPY_THRESHOLD, canopySeed } from '../../../world/canopy';
 import { CanopyStyle, canopyShellMaterial } from '../forest/canopyShell';
@@ -311,6 +311,8 @@ export interface TerrainWorld {
 
 /** The terrain's shadow factor from which glints come in (1 is full sun). */
 const GLINT_FULL_SUN = 0.9;
+/** Soft snow's drifts tilt its normal within this distance (m), fading over its far half. */
+const DRIFT_RANGE = 8000;
 /** Distances (m) over which a settlement's light points on the ground fade in. */
 const LIGHTS_NEAR: [number, number] = [2_000, 6_000];
 /** The pre-pass's push of the depth twin away from the camera, as a share of its distance. */
@@ -840,6 +842,19 @@ export class TerrainRenderer {
         city: this.cityGround,
         // The shell draws its own instances, the forested leaves in its range.
         inputs: inputsFor('vShell', true),
+        // The ground's cragginess under the shell (WP-2.42b): its bands soften the canopy too.
+        cragginess: (v) =>
+          this.land.cragginess({
+            steep: length(v.slope),
+            rock: this.landform.sample(v.up),
+            landform: v.landform,
+            forest: v.forest,
+            climate: v.climate,
+            height: v.height,
+            up: v.up,
+            settled: this.habitability.sample(v.up),
+          }),
+        crags: this.crags,
       });
     const roadStart = inputs.roadStart;
     const roadCount = inputs.roadCount;
@@ -886,12 +901,7 @@ export class TerrainRenderer {
     const radial = normalize(up);
     // The smooth normal (WP-2.42): the drawn surface's from the vertices, exaggerated as the
     // heights are (its gradient up − n / (n · up) scaled).
-    const vertexNormal = normalize(inputs.normal);
-    const smoothNormal = normalize(
-      radial
-        .mul(float(1).sub(exaggeration))
-        .add(vertexNormal.div(max(dot(vertexNormal, radial), 0.05)).mul(exaggeration)),
-    );
+    const smoothNormal = exaggeratedNormal(inputs.normal, radial, exaggeration);
     const wrapped = inputs.wrapped;
     const L = this.lighting;
     material.colorNode = Fn(() => {
@@ -1003,6 +1013,7 @@ export class TerrainRenderer {
       const ground = {
         albedo: vec3(0.12, 0.2, 0.06).toVar(),
         snow: float(0).toVar(),
+        snowy: float(0).toVar(),
         canopy: float(0).toVar(),
         rock: float(0).toVar(),
         dry: float(0).toVar(),
@@ -1026,6 +1037,7 @@ export class TerrainRenderer {
         });
         ground.albedo.assign(g.albedo);
         ground.snow.assign(g.snow);
+        ground.snowy.assign(g.snowy);
         ground.canopy.assign(g.canopy);
         ground.rock.assign(g.rock);
         ground.dry.assign(g.dry);
@@ -1035,6 +1047,19 @@ export class TerrainRenderer {
       });
       const snow = ground.snow.toVar();
       const canopy = ground.canopy.toVar();
+      // Drifts on soft snow (WP-2.42b): its normal tilts over a gentle height field, so a
+      // snowfield's sunlit and shaded sides differ as its facets made them differ before.
+      const softSnow = ground.snowy.mul(float(1).sub(perFace)).toVar();
+      const drifted = vec3(normal).toVar();
+      If(softSnow.greaterThan(0.01).and(distance.lessThan(DRIFT_RANGE)), () => {
+        const fade = smoothstep(DRIFT_RANGE, DRIFT_RANGE * 0.5, distance);
+        drifted.assign(
+          bumpNormal(
+            normal,
+            this.land.driftGradient(wrapped, footprint).mul(softSnow.mul(fade)) as typeof normal,
+          ),
+        );
+      });
       // Micro-facets on bare dry land near a low camera: water,
       // towns and the canopy keep the facet's normal, and roads draw over them.
       // Roads and pavement over dry land and rivers (a road over a river reads as a bridge).
@@ -1094,7 +1119,7 @@ export class TerrainRenderer {
       const faced = causeway.face.mul(float(1).sub(snow)).mul(float(1).sub(canopy)).toVar();
       const micro = this.micro.evaluate({
         wrapped,
-        normal,
+        normal: drifted,
         footprint,
         distance,
         // Pavement draws over the ground: no micro-facets under it.
@@ -1308,7 +1333,7 @@ export class TerrainRenderer {
         wrapped,
         footprint: pixel,
         distance,
-        normal,
+        normal: drifted,
         view,
         up: radial,
         sun: L.sunDirection,

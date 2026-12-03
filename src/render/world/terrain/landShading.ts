@@ -27,6 +27,11 @@
  *   a little sky at grazing angles (`wetSheen`);
  * - snow sparkle (`snowSparkle`): sunlit snow near the camera glints in small
  *   points that switch on and off as the camera moves.
+ *
+ * Snow on soft ground (WP-2.42b) reads as a surface rather than a cutout: its
+ * edge steps through a ring of thin snow, ragged by fine noise; its albedo
+ * varies with the detail noise and grays on steeper ground; and the terrain
+ * tilts its normal over drifts (`driftGradient`).
  */
 import { Color } from 'three/webgpu';
 import type { Node } from 'three/webgpu';
@@ -58,7 +63,12 @@ import {
 } from 'three/tsl';
 import { LAPSE_RATE } from '../../../world/climate';
 import { CONIFER_T, FIELD_CELL, SEED_CROP } from '../../../world/canopy';
-import { cellHashNode, fieldCellNode, hashBitsNode } from '../../common/canopyNode';
+import {
+  cellHashNode,
+  fieldCellNode,
+  hashBitsNode,
+  valueNoiseGradient,
+} from '../../common/canopyNode';
 import { earthElevationNode } from '../../common/seasons';
 import { WAVE_PERIOD } from '../water/waterShading';
 import { WARMEST_PHASE } from '../../common/seasons';
@@ -217,6 +227,42 @@ export const SNOW_DITHER = 0.35;
 /** Weight of the low-frequency noise in the snow decision: patches of snow near the line. */
 export const SNOW_PATCH = 0.5;
 
+/**
+ * Snow, ice and rock on soft ground (WP-2.42b): the edge's ring of thin snow or scree, its width
+ * on the ground (m; at most `maxRing` of the decision) and its cover; the fine noise that rags
+ * the edge, its cell and reach (m; at most `maxRag` of the decision); snow's albedo variation
+ * with the detail noise, its and the ice's darkening in the drifts' hollows, and their graying
+ * on steeper ground (tan of the slope over which they gray, and by how much); the ice sheet's
+ * bed, told by its color (linear blue over `iceBlue`, bluer than red by `iceTint`).
+ */
+export const SOFT_EDGE = {
+  ringMeters: 5,
+  maxRing: 0.25,
+  thin: 0.45,
+  thinRock: 0.5,
+  ragCell: 8,
+  ragMeters: 2.5,
+  maxRag: 0.08,
+  tone: 0.1,
+  hollows: 0.12,
+  steep: [0.08, 0.5],
+  steepGray: 0.14,
+  iceBlue: [0.45, 0.6],
+  iceTint: [0.02, 0.1],
+} as const;
+
+/**
+ * Drifts on soft snow (WP-2.42b): octaves of periodic value noise as a height field the
+ * terrain's normal follows, cell (m) and height (m, half the range), each faded where its
+ * cells shrink under a few pixels. Slopes of about 10 to 15%: sunlit sides of a snowfield
+ * differ, as the facets made them differ before.
+ */
+export const SNOW_DRIFTS = [
+  { cell: 64, height: 3 },
+  { cell: 16, height: 0.6 },
+  { cell: 4, height: 0.12 },
+] as const;
+
 /** Strata on dry ground: layer thickness (m), as tileSynth's strataThickness. */
 export const STRATA_THICKNESS = 75;
 
@@ -254,6 +300,20 @@ export function periodicValueNoise(p: V3, cell: number): F {
   return mix(y0, y1, u.z).mul(2).sub(1) as F;
 }
 
+/**
+ * The gradient of `periodicValueNoise` (per meter): analytic, so it may run in any branch.
+ */
+export function periodicValueNoiseGradient(p: V3, cell: number): V3 {
+  const period = WAVE_PERIOD / cell;
+  const q = p.div(cell);
+  const i = floor(q);
+  const at = (dx: number, dy: number, dz: number) => {
+    const c = i.add(vec3(dx, dy, dz));
+    return hash3(c.sub(floor(c.div(period)).mul(period)) as V3);
+  };
+  return valueNoiseGradient(at, fract(q) as V3).mul(2 / cell) as V3;
+}
+
 /** Field lattice (m), from worldgen/canopy.ts since hedgerows follow the fields. */
 export { FIELD_CELL };
 
@@ -282,6 +342,13 @@ export class LandShading {
   );
   readonly slopeRock = uniform(linearHex(0xa06a48));
   readonly snowColor = uniform(new Color(0.82, 0.85, 0.9));
+  /** Drifts on soft snow (WP-2.42b): 1 as `SNOW_DRIFTS`, 0 none. */
+  readonly drifts = uniform(1);
+  /**
+   * Soft ground's covers (WP-2.42b): rock, snow and ice edges through a ring, ragged, and snow
+   * and ice toned; 0 crisp, plain cutouts as WP-2.42 drew them.
+   */
+  readonly softCover = uniform(1);
   readonly autumnColor = uniform(new Color(0.24, 0.13, 0.04));
   /** Canopy shades from docs/visual-style.md: conifer, temperate broadleaf, rainforest. */
   readonly coniferCanopy = uniform(linearHex(0x2c4434));
@@ -528,12 +595,32 @@ export class LandShading {
    * or none, switching at about 27° with the noise and jitter dithering the
    * line along facets; smooth, it blends.
    */
-  rockCover(steep: F, noise: F, jitter: F, faceted: F, vegetated: F = float(0) as F): F {
+  rockCover(
+    steep: F,
+    noise: F,
+    jitter: F,
+    faceted: F,
+    vegetated: F = float(0) as F,
+    soft: F = float(0) as F,
+    edge: { ring: F; rag: F } = { ring: float(0) as F, rag: float(0) as F },
+  ): F {
     // Warm, wet slopes hold soil and woods to about 44°.
     const lift = vegetated.mul(0.45);
     const smooth = smoothstep(lift.add(0.35), lift.add(0.7), steep.add(noise.mul(0.15)));
     const face = step(lift.add(0.52), steep.add(noise.mul(0.15)).add(jitter.sub(0.5).mul(0.12)));
-    return mix(smooth, face, faceted) as F;
+    // On soft ground (WP-2.42b) the edge is ragged by `edge.rag` and steps through a ring of
+    // scree `edge.ring` wide (both in units of the decision).
+    const x = steep.add(noise.mul(0.15)).add(edge.rag);
+    const ringed = max(
+      step(lift.add(0.52).sub(edge.ring), x).mul(SOFT_EDGE.thinRock),
+      step(lift.add(0.52), x),
+    );
+    return mix(smooth, mix(face, ringed, soft), faceted) as F;
+  }
+
+  /** The decision `rockCover` thresholds, for its edge's width in meters (WP-2.42b). */
+  rockDecision(steep: F, noise: F): F {
+    return steep.add(noise.mul(0.15)) as F;
   }
 
   /**
@@ -543,17 +630,71 @@ export class LandShading {
    * snow-covered or bare, switching where the smooth cover would be half
    * (about −2.5 °C on gentle, wet ground), dithered by the jitter.
    */
-  snowCover(t: F, steep: F, moisture: F, jitter: F, faceted: F, patch: F = float(0) as F): F {
-    const cold = smoothstep(0, -5, t);
-    // Snow slides off faces steeper than about 30–45°: high ranges show rock.
-    const sticks = float(1).sub(smoothstep(0.55, 1.0, steep));
-    const wetEnough = smoothstep(0.03, 0.2, moisture);
-    const smooth = cold.mul(sticks).mul(wetEnough);
+  snowCover(
+    t: F,
+    steep: F,
+    moisture: F,
+    jitter: F,
+    faceted: F,
+    patch: F = float(0) as F,
+    soft: F = float(0) as F,
+    edge: { ring: F; rag: F } = { ring: float(0) as F, rag: float(0) as F },
+  ): F {
+    const smooth = this.snowSmooth(t, steep, moisture);
     // Near the snow line, `patch` (low-frequency noise) leaves patches of
     // snow and bare ground several faces wide, and the jitter roughens their edges along
     // facets, so the line is a patchy band hundreds of meters wide rather than a contour.
     const face = step(0.5, smooth.add(patch).add(jitter.sub(0.5).mul(SNOW_DITHER)));
-    return mix(smooth, face, faceted) as F;
+    // On soft ground (WP-2.42b) the edge follows the noise, ragged by `edge.rag`, through a
+    // ring of thin snow `edge.ring` wide (both in units of the decision) before the full cover.
+    const x = smooth.add(patch).add(edge.rag);
+    const ringed = max(step(float(0.5).sub(edge.ring), x).mul(SOFT_EDGE.thin), step(0.5, x));
+    return mix(smooth, mix(face, ringed, soft), faceted) as F;
+  }
+
+  /** Snow's smooth cover 0..1 (`snowCover` without its per-face or soft edge). */
+  snowSmooth(t: F, steep: F, moisture: F): F {
+    const cold = smoothstep(0, -5, t);
+    // Snow slides off faces steeper than about 30–45°: high ranges show rock.
+    const sticks = float(1).sub(smoothstep(0.55, 1.0, steep));
+    const wetEnough = smoothstep(0.03, 0.2, moisture);
+    return cold.mul(sticks).mul(wetEnough) as F;
+  }
+
+  /**
+   * The drifts' height on soft snow at wrapped position `wrapped`, −1..1 (`SNOW_DRIFTS`, as
+   * `driftGradient` tilts the normal), faded with its octaves.
+   */
+  drift(wrapped: V3, footprint: F): F {
+    let h: F = float(0) as F;
+    let total = 0;
+    SNOW_DRIFTS.forEach((o, k) => {
+      const shift = vec3(0.37, 0.71, 0.13).mul(o.cell * (k + 1));
+      const visible = smoothstep(2, 6, float(o.cell).div(max(footprint, 1e-3)));
+      h = h.add(
+        periodicValueNoise(wrapped.add(shift) as V3, o.cell).mul(visible.mul(o.height)),
+      ) as F;
+      total += o.height;
+    });
+    return h.div(total).mul(this.drifts) as F;
+  }
+
+  /**
+   * The gradient (m per m) of the drifts on soft snow at wrapped position `wrapped`
+   * (`SNOW_DRIFTS`), each octave faded where its cells shrink under a few pixels of
+   * `footprint` (m). Analytic: it may run in a branch.
+   */
+  driftGradient(wrapped: V3, footprint: F): V3 {
+    let g: V3 = vec3(0) as V3;
+    SNOW_DRIFTS.forEach((o, k) => {
+      // Shifted off the detail noise's lattice of the same cell.
+      const shift = vec3(0.37, 0.71, 0.13).mul(o.cell * (k + 1));
+      const visible = smoothstep(2, 6, float(o.cell).div(max(footprint, 1e-3)));
+      g = g.add(
+        periodicValueNoiseGradient(wrapped.add(shift) as V3, o.cell).mul(visible.mul(o.height)),
+      ) as V3;
+    });
+    return g.mul(this.drifts) as V3;
   }
 
   /**
@@ -624,6 +765,8 @@ export class LandShading {
   surface(i: LandInputs): {
     albedo: V3;
     snow: F;
+    /** Snow, or the ice sheet's bare ice on soft ground: what the drifts tilt (WP-2.42b). */
+    snowy: F;
     canopy: F;
     rock: F;
     dry: F;
@@ -730,7 +873,43 @@ export class LandShading {
       earthElevationNode(i.height, i.climate.w, this.reliefScale).mul(LAPSE_RATE),
     );
     const vegetated = smoothstep(0.3, 0.55, moisture).mul(smoothstep(3, 10, annualMean)) as F;
-    const rock = this.rockCover(steep, noise, jitter, crisp, vegetated);
+    // Soft ground's edges (WP-2.42b): rock, snow and the ice sheet's bed step through a ring of
+    // scree or thin snow, sized in meters from each decision's change per meter (derivatives
+    // here, in uniform control flow), ragged by fine noise near the camera; snow and ice
+    // darken in the drifts' hollows. The noises only where they show, faded under a few pixels.
+    const soft = float(1).sub(faceted).mul(crisp).mul(this.softCover).toVar();
+    const meters = max(footprint ?? length(fwidth(i.wrapped)), 1e-3);
+    const ringOf = (decision: F) => {
+      const perMeter = fwidth(decision).div(meters);
+      return {
+        ring: min(perMeter.mul(SOFT_EDGE.ringMeters), SOFT_EDGE.maxRing).mul(soft) as F,
+        rag: min(perMeter.mul(SOFT_EDGE.ragMeters), SOFT_EDGE.maxRag) as F,
+      };
+    };
+    const rockEdge = ringOf(this.rockDecision(steep, noise));
+    const snowEdge = ringOf(this.snowSmooth(t, steep, moisture).add(noise.mul(SNOW_PATCH)) as F);
+    const icy = smoothstep(SOFT_EDGE.iceBlue[0], SOFT_EDGE.iceBlue[1], i.albedo.z)
+      .mul(smoothstep(SOFT_EDGE.iceTint[0], SOFT_EDGE.iceTint[1], i.albedo.z.sub(i.albedo.x)))
+      .toVar();
+    const rag = float(0).toVar();
+    const hollow = float(0).toVar();
+    If(soft.greaterThan(0).and(meters.lessThan(SOFT_EDGE.ragCell / 2)), () => {
+      const fine = smoothstep(2, 6, float(SOFT_EDGE.ragCell).div(meters));
+      rag.assign(periodicValueNoise(i.wrapped, SOFT_EDGE.ragCell).mul(fine));
+    });
+    If(soft.greaterThan(0).and(t.lessThan(0.5).or(icy.greaterThan(0))), () => {
+      hollow.assign(this.drift(i.wrapped, meters as F));
+    });
+    const rock = this.rockCover(steep, noise, jitter, crisp, vegetated, soft, {
+      ring: rockEdge.ring,
+      rag: rag.mul(rockEdge.rag) as F,
+    });
+    // The ice sheet's bare ice, and its tone: darker in the hollows, grayer when steeper.
+    const ice = icy.mul(float(1).sub(rock)).mul(soft).toVar();
+    const softGray = float(1).sub(
+      smoothstep(SOFT_EDGE.steep[0], SOFT_EDGE.steep[1], steep).mul(SOFT_EDGE.steepGray),
+    );
+    const softHollow = hollow.mul(SOFT_EDGE.hollows).add(1);
     // Three rock shades per face, or continuous noise.
     const rockShade = clamp(floor(noise.mul(0.8).add(jitter).mul(3)), 0, 2)
       .mul(0.18)
@@ -753,20 +932,36 @@ export class LandShading {
     // Dry ground below the cliffs takes the rock's tint too: talus and red sand.
     a = mix(a, a.mul(mix(vec3(1), vec3(1.08, 0.9, 0.74), dryRock.mul(0.6))), dryRock) as V3;
     a = mix(a, mix(this.rockColor, banded, dryRock).mul(rockTone), rock) as V3;
+    a = mix(a, a.mul(softHollow.mul(softGray)), ice) as V3;
     // Rain darkens the ground, the rock and the canopy; snow stays as it is.
     a = this.wet(a);
 
     // Snow lies under evergreen canopy more than on it: forests stay dark in winter.
-    const snow = this.snowCover(t, steep, moisture, jitter, crisp, noise.mul(SNOW_PATCH) as F).mul(
-      float(1).sub(evergreen.mul(0.6)),
+    const snow = this.snowCover(
+      t,
+      steep,
+      moisture,
+      jitter,
+      crisp,
+      noise.mul(SNOW_PATCH) as F,
+      soft,
+      { ring: snowEdge.ring, rag: rag.mul(snowEdge.rag) as F },
+    ).mul(float(1).sub(evergreen.mul(0.6)));
+    // Two snow shades per face: sunlit faces still differ, as in the reference board. Soft
+    // snow varies with the detail noise, darkens in the drifts' hollows and grays a little on
+    // steeper ground, so a snowfield reads as a surface under an overcast sky too.
+    const softTone = noise.mul(SOFT_EDGE.tone).add(1).mul(softHollow).mul(softGray);
+    const snowTone = mix(
+      mix(float(1), softTone, soft),
+      step(0.5, jitter).mul(0.06).add(0.94),
+      faceted,
     );
-    // Two snow shades per face: sunlit faces still differ, as in the reference board.
-    const snowTone = mix(float(1), step(0.5, jitter).mul(0.06).add(0.94), faceted);
     a = mix(a, this.snowColor.mul(snowTone), snow) as V3;
 
     return {
       albedo: mix(i.albedo, a, this.enabled) as V3,
       snow: snow.mul(this.enabled) as F,
+      snowy: max(snow, ice.mul(float(1).sub(snow))).mul(this.enabled) as F,
       canopy: cover.mul(this.enabled) as F,
       rock: rock.mul(this.enabled) as F,
       dry: dryRock.mul(this.enabled) as F,
