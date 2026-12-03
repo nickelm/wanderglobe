@@ -165,11 +165,13 @@ describe('zones', () => {
     // sample to the next, where the cell's own shift jumps at its edges.
     let worst = 0;
     let jump = 0;
-    for (let row = 0; row < 40; row++) {
+    // Rows of 96 cells each, a 32nd of a cell per step.
+    for (let row = 0; row < 24; row++) {
       const gy = Math.floor((((row * 7919) % 997) / 997) * samples);
-      let last = shift.blend(base, 2, 0, gy, samples);
-      let lastCell = shift.cell(base, zoneCellOfSample(2, 0, gy, samples, N));
-      for (let gx = 1; gx < samples; gx += 1 + (row % 3)) {
+      const x0 = ((row * 37) % (N - 96)) * per;
+      let last = shift.blend(base, 2, x0, gy, samples);
+      let lastCell = shift.cell(base, zoneCellOfSample(2, x0, gy, samples, N));
+      for (let gx = x0 + per / 32; gx < x0 + 96 * per; gx += per / 32) {
         const w = zoneBlendOfSample(2, gx, gy, samples, N).weights;
         expect(Math.abs(w[0] + w[1] + w[2] + w[3] - 1)).toBeLessThan(1e-6);
         const now = shift.blend(base, 2, gx, gy, samples);
