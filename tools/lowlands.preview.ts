@@ -336,6 +336,7 @@ it('finds and measures the kinds of lowland', async () => {
       const h = new Float32Array(win.size * win.size);
       const lake = new Float32Array(win.size * win.size);
       const river = new Uint8Array(win.size * win.size);
+      const forest = new Uint8Array(win.size * win.size);
       for (let y = 0; y < win.size; y++)
         for (let x = 0; x < win.size; x++) {
           const sx = win.x0 + x;
@@ -355,8 +356,9 @@ it('finds and measures the kinds of lowland', async () => {
           h[y * win.size + x] = t.height[i]!;
           lake[y * win.size + x] = t.lake[i]!;
           river[y * win.size + x] = (t.material[i]! >>> 8) & 0xff;
+          forest[y * win.size + x] = t.material[i]! >>> 24;
         }
-      return { h, lake, river, keys: [...keys.values()] };
+      return { h, lake, river, forest, keys: [...keys.values()] };
     };
     // A window sample's direction (sample k of a face's `size` lies at u = k / size).
     const sampleDir = (win: Window, x: number, y: number) =>
@@ -623,17 +625,33 @@ it('finds and measures the kinds of lowland', async () => {
       );
       if (writeViews) {
         // Walking height: the lowest dry sample within 1.2 km of the center, not on a river or
-        // a lake, facing the highest ground 1 to 3 km away along 24 bearings (after).
+        // a lake and in open ground (no forest within three samples, so the canopy does not
+        // hide the view), facing the highest ground 1 to 3 km away along 24 bearings (after).
+        const open = (x: number, y: number) => {
+          for (let dy = -3; dy <= 3; dy++)
+            for (let dx = -3; dx <= 3; dx++) {
+              const xx = x + dx;
+              const yy = y + dy;
+              if (xx < 0 || yy < 0 || xx >= win.size || yy >= win.size) continue;
+              if (on.forest[yy * win.size + xx]! > 25) return false;
+            }
+          return true;
+        };
         const c0 = win.size / 2;
-        const rr = Math.round(1200 / spacing);
         let eye = -1;
-        for (let y = c0 - rr; y <= c0 + rr; y++)
-          for (let x = c0 - rr; x <= c0 + rr; x++) {
-            const i = y * win.size + x;
-            if ((x - c0) ** 2 + (y - c0) ** 2 > rr * rr) continue;
-            if (on.river[i]! > 0 || on.h[i]! < on.lake[i]! + 1 || on.h[i]! <= 1) continue;
-            if (eye < 0 || on.h[i]! < on.h[eye]!) eye = i;
-          }
+        // Out to 2.4 km where the first 1.2 km are all forest.
+        for (const reach of [1200, 2400]) {
+          const rr = Math.min(Math.round(reach / spacing), c0 - 3);
+          for (let y = c0 - rr; y <= c0 + rr; y++)
+            for (let x = c0 - rr; x <= c0 + rr; x++) {
+              const i = y * win.size + x;
+              if ((x - c0) ** 2 + (y - c0) ** 2 > rr * rr) continue;
+              if (on.river[i]! > 0 || on.h[i]! < on.lake[i]! + 1 || on.h[i]! <= 1) continue;
+              if (!open(x, y)) continue;
+              if (eye < 0 || on.h[i]! < on.h[eye]!) eye = i;
+            }
+          if (eye >= 0) break;
+        }
         if (eye < 0) eye = c0 * win.size + c0;
         const ex = eye % win.size;
         const ey = Math.floor(eye / win.size);
