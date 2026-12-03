@@ -60,6 +60,7 @@ import {
 } from './cutGrid';
 import type { ZoneTable } from './meshKernel';
 import { colorWgsl } from './meshKernel';
+import { ORGANIC_EDGE_WGSL, WARP_DATA_LEVEL } from './organicEdge';
 import { TILE_SEGMENTS, vertexSpacing } from './quadtree';
 import { LAKE_DRY, landColorTable, SHORE_CLAMP, WATER_BIOME_DRY_COLORS } from './tileMesh';
 
@@ -164,6 +165,7 @@ ${CUT_NORMALS_STORE_WGSL}
 ${NOISE_WGSL}
 ${CUT_CANON_WGSL}
 ${CUT_DIR_WGSL}
+${ORGANIC_EDGE_WGSL}
 ${cutLocalWgsl(radius)}
 ${EDIT_LISTS_WGSL}
 ${EDITS_WGSL}
@@ -476,8 +478,15 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     }
   }
 
-  // The open ground's color in the biome view, the forest and the landform masks.
-  let biome = mat & 0xffu;
+  // The open ground's color in the biome view, the forest and the landform masks. Below the
+  // finest bake the color, the masks and the farmland take a warped sample's material, so their
+  // edges wander through the samples' squares (organicEdge.ts, D-245); the forest keeps its own.
+  var look = mat;
+  if (level > ${WARP_DATA_LEVEL}) {
+    let q = organicSample(face, level, ji(H_X) * TEXELS + sx, ji(H_Y) * TEXELS + sy, xy);
+    look = sampleAt(q.x, q.y).z;
+  }
+  let biome = look & 0xffu;
   var rgb = seabed(h);
   var forest = 0.0;
   var farm = 0.0;
@@ -502,8 +511,8 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     parentShown,
     slope.x, slope.y, slope.z,
     color.x, color.y, color.z,
-    f32((mat >> 17u) & 15u) / 15.0,
-    f32((mat >> 21u) & 7u) / 7.0,
+    f32((look >> 17u) & 15u) / 15.0,
+    f32((look >> 21u) & 7u) / 7.0,
     farm,
   ));
   storeNormals(job[H_OUT] + u32(v) * ${CUT_VERTEX_WORDS}u, nOwn, nParent);

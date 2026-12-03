@@ -88,6 +88,7 @@ import {
   lakeSampler,
   mapSample,
   materialAt,
+  organicMaterialAt,
   surfaceSampler,
 } from '../../common/terrain/tileMesh';
 import type { MeshOptions } from '../../common/terrain/tileMesh';
@@ -420,8 +421,11 @@ export function* coverPlacer(
       const level = lake(cx, cy);
       if (level > NO_LAKE / 2 && level > h) continue;
       const [fx, fy] = mapSample(t, data.key, cx, cy);
-      const mat = materialAt(data, fx, fy);
+      // The material as the ground draws it: warped below the finest bake (D-245).
+      const mat = organicMaterialAt(data, t, sx, sy, fx, fy);
       const cover = mat & 0xff;
+      // The forest's density as the trees and the canopy take it: the nearest sample.
+      const own = materialAt(data, fx, fy);
       ctx.climate(d, climate);
       const meanT = climate[0]! - earthElevation(h, climate[3]!, opts.reliefScale) * LAPSE_RATE;
       // The drawn triangle's slope: k = [00, 10, 11] below the diagonal, [00, 11, 01] above.
@@ -450,7 +454,7 @@ export function* coverPlacer(
         moisture: climate[2]!,
         meanT,
         steep,
-        forest: (mat >>> 24) / 255,
+        forest: (own >>> 24) / 255,
         aridity: ((mat >>> 17) & 15) / 15,
         farmland,
         verge,

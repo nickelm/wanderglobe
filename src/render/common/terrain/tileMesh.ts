@@ -40,6 +40,7 @@ import { MAX_BAKED_LEVEL, NO_LAKE } from '../../../world/gpu/tileSynth';
 import { BIOME_COLORS, FARMABLE_BIOMES, HEIGHT_RAMP, hsl, ramp, srgbToLinear } from '../palette';
 import type { Rgb } from '../palette';
 import type { TerrainEdits } from '../../../world/edits';
+import { organicSample, WARP_DATA_LEVEL } from './organicEdge';
 import { TILE_SEGMENTS, vertexSpacing } from './quadtree';
 
 export const TILE_VIEW_MODES = ['biome', 'height', 'level', 'borders', 'forest'] as const;
@@ -301,6 +302,33 @@ export function materialAt(data: TileData, fx: number, fy: number): number {
   const x = Math.min(TILE_TEXELS, Math.max(0, Math.round(fx)));
   const y = Math.min(TILE_TEXELS, Math.max(0, Math.round(fy)));
   return data.material[(y + TILE_BORDER) * TILE_STRIDE + x + TILE_BORDER]!;
+}
+
+/**
+ * The material a vertex of tile `t` at its sample (sx, sy) takes from `data` at data coordinates
+ * (fx, fy): the nearest sample's, warped below the finest bake so cover edges wander through the
+ * samples' squares (organicEdge.ts, D-245); the forest's density keeps `materialAt`'s.
+ */
+export function organicMaterialAt(
+  data: TileData,
+  t: TileKey,
+  sx: number,
+  sy: number,
+  fx: number,
+  fy: number,
+): number {
+  if (t.level <= WARP_DATA_LEVEL) return materialAt(data, fx, fy);
+  const [x, y] = organicSample(
+    t.face,
+    t.level,
+    t.x * TILE_TEXELS + sx,
+    t.y * TILE_TEXELS + sy,
+    fx,
+    fy,
+  );
+  const cx = Math.min(TILE_TEXELS + TILE_BORDER, Math.max(-TILE_BORDER, x));
+  const cy = Math.min(TILE_TEXELS + TILE_BORDER, Math.max(-TILE_BORDER, y));
+  return data.material[(cy + TILE_BORDER) * TILE_STRIDE + cx + TILE_BORDER]!;
 }
 
 /** Map sample coordinates of tile `t` into the sample space of its ancestor/descendant `d`. */
@@ -814,7 +842,8 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
       const fx = dox + sx * dscale;
       const fy = doy + sy * dscale;
       const mat = materialAt(sources.data, fx, fy);
-      let rgb = colorFor(opts.mode, hOwn[v]!, mat, t.level, edge, opts.reliefScale);
+      const look = organicMaterialAt(sources.data, t, sx, sy, fx, fy);
+      let rgb = colorFor(opts.mode, hOwn[v]!, look, t.level, edge, opts.reliefScale);
       // The zone's cell from the vertex's integer face coordinates (D-132), as the GPU takes it.
       if (opts.zoneShift && opts.mode === 'biome' && hOwn[v]! > 0)
         rgb = opts.zoneShift.cell(
@@ -831,10 +860,10 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
       color[v * 3 + 1] = srgbToLinear(rgb[1]);
       color[v * 3 + 2] = srgbToLinear(rgb[2]);
       forest[v] = opts.mode === 'biome' && hOwn[v]! > 0 ? (mat >>> 24) / 255 : 0;
-      landform[v * 3] = ((mat >>> 17) & 15) / 15;
-      landform[v * 3 + 1] = ((mat >>> 21) & 7) / 7;
+      landform[v * 3] = ((look >>> 17) & 15) / 15;
+      landform[v * 3 + 1] = ((look >>> 21) & 7) / 7;
       landform[v * 3 + 2] =
-        opts.mode === 'biome' && hOwn[v]! > 0 && FARMABLE_BIOMES.has(mat & 0xff) ? 1 : 0;
+        opts.mode === 'biome' && hOwn[v]! > 0 && FARMABLE_BIOMES.has(look & 0xff) ? 1 : 0;
       // No canopy on graded ground (pads); it thins over the pad's margin.
       if (grade && forest[v]! > 0)
         forest[v] = forest[v]! * (1 - opts.edits!.cover(dirOf(v, gradeDir)));
