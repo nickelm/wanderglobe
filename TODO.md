@@ -113,6 +113,7 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 - [ ] Soft ground's snow and rock patches had crisp, smooth outlines (WP-2.42, D-228). WP-2.42b gave them a thin ring and a ragged edge and shaded snow and the ice sheet's bed with drifts and hollows; the granite views' pale fields turned out to be the ice sheet's bed, not snow. The granite walk still looks across a nearly even pale field; to judge on the G14.
 - [ ] The canopy shell's forest edges still step along the mesh's cells on soft hills (WP-2.42b): the rim's geometry, not its shading.
 - [ ] Soft canopy under snow shows a pattern of white crowns (WP-2.42b, D-228): to judge whether it reads as snow on trees or as a pattern.
+- [ ] WP-2.42b's cost per pixel is not settled: the summit's GPU wait came out 17 to 23% higher in checked runs on lavapipe and the same without the checks (P-017's appendix); to measure on the G14.
 - [ ] The `farmland` render view of seed 1983 lies in cloud in its own weather (both before and after WP-2.42); the farm valley is judged in fair weather (`WEATHER=fair`) and in the lowland views.
 - [ ] Hamlets have no fold in the hills (D-222): their houses stand on the hills as the one height function gives them.
 - [ ] Some settlements lack their ground texture (Niklas, 2026-12-02).
