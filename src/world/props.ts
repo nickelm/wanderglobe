@@ -28,7 +28,8 @@ export const PROP_SIZE: Readonly<Record<PropKind, { height: number; scale: [numb
   'prop-inselberg': { height: 133, scale: [0.6, 1.3] },
 };
 
-const WET_WARM: ReadonlySet<number> = new Set([
+/** The biomes whose limestone stands in tower karst (tools/lowlands.preview.ts reads it). */
+export const WET_WARM: ReadonlySet<number> = new Set([
   Biome.TropicalRainforest,
   Biome.TropicalSeasonalForest,
   Biome.CloudForest,

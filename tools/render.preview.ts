@@ -180,6 +180,7 @@ import { findSpots, SPOT_KINDS } from './landscapeSpots';
 import type { LandscapeSpot } from './landscapeSpots';
 import { DEFAULT_GLOBAL_RESOLUTION } from '../src/world/params';
 import { COARSE_RESOLUTION } from '../src/world/coarsePass';
+import { tileTuningFromEnv } from './tileTuning';
 
 export interface PreviewView {
   name: string;
@@ -237,6 +238,11 @@ export interface PreviewView {
   sunElevation?: number;
   /** With sunElevation: the morning time the sun stands at that elevation, not the evening's. */
   morning?: boolean;
+  /**
+   * With sunElevation and a pose: the morning's or the evening's time, whichever puts the sun
+   * nearer 115° off the pose's heading (side light, so slopes shade; WP-2.41c).
+   */
+  sunSide?: boolean;
   /**
    * The moon's age in days (0 new, 14.8 full): the view moves to the day, from `day` on, whose
    * moon at the view's time comes closest (core/moon.ts).
@@ -311,8 +317,16 @@ function lowlandViews(seed: string): PreviewView[] {
     kind: string;
     walk: { lat: number; lon: number; heading: number; pitch: number; height: number };
     high: { lat: number; lon: number; heading: number; pitch: number; ground: number };
+    oblique?: { lat: number; lon: number; heading: number; pitch: number; ground: number };
+    rise?: { lat: number; lon: number; heading: number; pitch: number; height: number };
   }[];
   const base = { dLat: 0, dLon: 0, altitude: 0, tilt: 0, heading: 0, localTime: 15.5 };
+  // WP-2.41c's views in a low sun from the side (LOWLAND_SUN, deg; default 20).
+  const low = {
+    sunElevation: Number(process.env.LOWLAND_SUN ?? 20) * DEG,
+    sunSide: true,
+    weather: 'clear' as const,
+  };
   return (
     list
       .filter((v) => v.seed === seed)
@@ -322,9 +336,21 @@ function lowlandViews(seed: string): PreviewView[] {
         { name: `lowland-${v.kind}-walk`, ...base, weather: 'fair', detail: true, pose: v.walk },
         // Clear skies from 2 km, where fair weather's cumulus stand in the view.
         { name: `lowland-${v.kind}-high`, ...base, weather: 'clear', pose: v.high },
+        // 220 m over the ground, looking across the hills toward the horizon (WP-2.41c).
+        ...(v.oblique
+          ? [{ name: `lowland-${v.kind}-oblique`, ...base, ...low, detail: true, pose: v.oblique }]
+          : []),
+        // Standing on a rise, looking across a valley (WP-2.41c).
+        ...(v.rise
+          ? [{ name: `lowland-${v.kind}-rise`, ...base, ...low, detail: true, pose: v.rise }]
+          : []),
       ])
-      // LOWLAND_SHOTS=walk or high renders only those.
-      .filter((v) => !process.env.LOWLAND_SHOTS || v.name.endsWith(`-${process.env.LOWLAND_SHOTS}`))
+      // LOWLAND_SHOTS=walk,high,oblique,rise renders only those.
+      .filter(
+        (v) =>
+          !process.env.LOWLAND_SHOTS ||
+          process.env.LOWLAND_SHOTS.split(',').some((s) => v.name.endsWith(`-${s}`)),
+      )
   );
 }
 
@@ -1686,8 +1712,9 @@ it('renders preview views', async () => {
     // The chosen wonders shaped in the tiles, as in the app, and the settlements' folds.
     wonders: tileWonders(wonders),
     settlements: tileSettlements(built.graph.settlements),
-    // TILE_TUNING='{"floodplainMinWidth":1e9}' overrides tile-synthesis tuning.
-    tuning: process.env.TILE_TUNING ? JSON.parse(process.env.TILE_TUNING) : undefined,
+    // TILE_TUNING='{"floodplainMinWidth":1e9}' overrides tile-synthesis tuning; generator10 and
+    // generator11 draw those generators' tiles (tools/tileTuning.ts).
+    tuning: tileTuningFromEnv(),
   });
   // The finest bake's ground under a direction, bilinear in its level-6 tile (the `ground` poses).
   const bakedGround = async (d: Vec3d): Promise<number> => {
@@ -2667,18 +2694,37 @@ it('renders preview views', async () => {
     if (wantedElevation !== undefined) {
       // Step through the afternoon and evening until the sun sinks to the elevation
       // (back through the morning for the rising sun).
-      const morning = process.env.MORNING ? process.env.MORNING === '1' : v.morning === true;
       const up = latLonToDirection(o.lat, o.lon);
       const sun = new Vec3d();
-      for (let k = 0; k < 12 * 60; k++) {
-        const h = morning ? 12 - k / 60 : 12 + k / 60;
-        let at = withLocalTime(day * DAY, o.lon, h * HOUR, params, calendar);
-        if (at < 0) at = withLocalTime(day * DAY + DAY, o.lon, h * HOUR, params, calendar);
-        if (sunDirection(at, params, calendar, sun).dot(up) < Math.sin(wantedElevation)) {
-          t = at;
-          break;
+      const solve = (morning: boolean) => {
+        for (let k = 0; k < 12 * 60; k++) {
+          const h = morning ? 12 - k / 60 : 12 + k / 60;
+          let at = withLocalTime(day * DAY, o.lon, h * HOUR, params, calendar);
+          if (at < 0) at = withLocalTime(day * DAY + DAY, o.lon, h * HOUR, params, calendar);
+          if (sunDirection(at, params, calendar, sun).dot(up) < Math.sin(wantedElevation))
+            return at;
         }
+        return t;
+      };
+      let morning = process.env.MORNING ? process.env.MORNING === '1' : v.morning === true;
+      if (v.sunSide && v.pose && !process.env.MORNING) {
+        // The morning's or the evening's sun, whichever stands nearer SUN_SIDE (deg, default
+        // 115) off the view's heading: light from the side and a little behind, so slopes
+        // facing it are lit and those turned away shaded.
+        const east = new Vec3d(0, 1, 0).cross(up).normalize();
+        const north = up.clone().cross(east);
+        const side = Number(process.env.SUN_SIDE ?? 115) * DEG;
+        const miss = (m: boolean) => {
+          sunDirection(solve(m), params, calendar, sun);
+          const az = Math.atan2(sun.dot(east), sun.dot(north));
+          const off = Math.abs(
+            Math.atan2(Math.sin(az - v.pose!.heading), Math.cos(az - v.pose!.heading)),
+          );
+          return Math.abs(off - side);
+        };
+        morning = miss(true) < miss(false);
       }
+      t = solve(morning);
       const el = Math.asin(sunDirection(t, params, calendar, sun).dot(up)) / DEG;
       console.log(
         `${v.name}: sun at ${el.toFixed(1)}° (wanted ${(wantedElevation / DEG).toFixed(1)}°)`,

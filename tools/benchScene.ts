@@ -35,6 +35,7 @@ import { buildWorld } from '../src/world/worldBuild';
 import type { BuiltWorld } from '../src/world/worldBuild';
 import { headlessRenderer } from '../tests/gpu/renderer';
 import { previewWorld } from './previewWorld';
+import { tileTuningFromEnv } from './tileTuning';
 
 export interface BenchScene {
   scene: WorldScene;
@@ -110,6 +111,8 @@ export async function benchScene(gpu: GpuContext, o: BenchSceneOptions): Promise
     index: riverIndex,
     wonders: tileWonders(wonders),
     settlements: tileSettlements(built.graph.settlements),
+    // TILE_TUNING: an earlier generator's tiles or overrides (tools/tileTuning.ts).
+    tuning: tileTuningFromEnv(),
   });
   // CDLOD=0: a mesh per tile, with skirts, as before WP-2.13c.
   scene.terrain.useCut = process.env.CDLOD !== '0';

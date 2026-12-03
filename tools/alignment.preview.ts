@@ -56,6 +56,7 @@ import { testGpu } from '../tests/gpu/device';
 import { previewWorld } from './previewWorld';
 import { DEFAULT_GLOBAL_RESOLUTION } from '../src/world/params';
 import { COARSE_RESOLUTION } from '../src/world/coarsePass';
+import { tileTuningFromEnv } from './tileTuning';
 
 const env = process.env;
 // ALIGN_TUNING='{"greed":1.5,"spacing":{"local":40}}' overrides LINK_TUNING and ROUTE_SPACING.
@@ -120,6 +121,8 @@ it('aligns the network of a world', async () => {
       basinLevel: global.finish.drainage.basinLevel,
       index: rivers,
       settlements: tileSettlements(built.graph.settlements),
+      // TILE_TUNING: an earlier generator's tiles or overrides (tools/tileTuning.ts).
+      tuning: tileTuningFromEnv(),
     });
     index = rivers;
     const field = groundField(params.seed, R);

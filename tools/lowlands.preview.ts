@@ -66,6 +66,7 @@ import {
 } from '../src/world/gpu/tileSynth';
 import type { TileData } from '../src/world/gpu/tileSynth';
 import { rockOf, Rock, ROCK_NAMES } from '../src/world/lithology';
+import { WET_WARM } from '../src/world/props';
 import { DEFAULT_GLOBAL_RESOLUTION, DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { RiverIndex, RIVER_SEGMENT_FIELDS } from '../src/world/riverIndex';
 import { cellCenterDirection } from '../src/world/rivers';
@@ -84,6 +85,9 @@ const BOX = 41;
 const BOX_1K = 21;
 /** Candidate windows per hill kind, the one of the most hill relief taken (CANDIDATES). */
 const CANDIDATES = Number(process.env.CANDIDATES ?? 6);
+/** The oblique view (WP-2.41c): its eye's height over the ground and its distance back (m). */
+const OBLIQUE_GROUND = 220;
+const OBLIQUE_BACK = 2500;
 const HILL = 30;
 const SCALE = 2;
 /** The hillshades' vertical exaggeration: lowland swells barely shade at true scale. */
@@ -307,7 +311,8 @@ it('finds and measures the kinds of lowland', async () => {
       const rock = rockOf(lith[c]!);
       switch (k) {
         case 'downs':
-          return rock === Rock.Limestone ? w.band : 0;
+          // Outside the wet, warm biomes, where limestone stands in tower karst (props.ts).
+          return rock === Rock.Limestone && !WET_WARM.has(global.finish.biome[c]!) ? w.band : 0;
         case 'vales':
           return rock === Rock.Shale ? w.band : 0;
         case 'scarplands':
@@ -719,6 +724,114 @@ it('finds and measures the kinds of lowland', async () => {
         const center = sampleDir(win, c0, c0);
         const highEye = offsetPoint(center, heading, -4500, 0, R);
         const ll = (d: Vec3d) => ({ lat: Math.asin(d.y), lon: Math.atan2(d.x, d.z) });
+        // The views of WP-2.41c, lit by a low sun from the side (the render preview takes the
+        // morning's or the evening's sun, whichever lights the heading from the side), so they
+        // face within 50° of north or south. Heights on the "after" ground (nearest sample).
+        const hAt = (q: Vec3d) => {
+          const uv = directionToCubeFace(q);
+          if (uv.face !== win.face) return NaN;
+          const x = Math.round(uv.u * size) - win.x0;
+          const y = Math.round(uv.v * size) - win.y0;
+          if (x < 0 || y < 0 || x >= win.size || y >= win.size) return NaN;
+          return on.h[y * win.size + x]!;
+        };
+        const sideHeadings: number[] = [];
+        for (let k = 0; k < 24; k++)
+          if (Math.abs(Math.cos(k * 15 * DEG)) >= Math.cos(50 * DEG))
+            sideHeadings.push(k * 15 * DEG);
+        // Oblique: OBLIQUE_GROUND m over the ground, OBLIQUE_BACK m back from the window's center,
+        // along the heading whose rays (it and 15° to either side, 0.6 to 6.5 km out) climb and
+        // fall the most (their summed rises and falls), looking toward the horizon over the
+        // window's center.
+        let oblique = { score: -1, heading: 0 };
+        for (const hd of sideHeadings) {
+          const eyeO = offsetPoint(center, hd, -OBLIQUE_BACK, 0, R);
+          let score = 0;
+          for (const da of [-15 * DEG, 0, 15 * DEG]) {
+            let prev = NaN;
+            for (let dist = 600; dist <= 6500; dist += 100) {
+              const v = hAt(offsetPoint(eyeO, hd + da, dist, 0, R));
+              if (Number.isFinite(v) && Number.isFinite(prev)) score += Math.abs(v - prev);
+              prev = v;
+            }
+          }
+          if (score > oblique.score) oblique = { score, heading: hd };
+        }
+        const obliqueEye = offsetPoint(center, oblique.heading, -OBLIQUE_BACK, 0, R);
+        const obliqueDrop = hAt(obliqueEye) + OBLIQUE_GROUND - hAt(center);
+        const obliquePitch = Math.min(
+          -2 * DEG,
+          Math.max(-10 * DEG, -0.7 * Math.atan2(obliqueDrop, OBLIQUE_BACK)),
+        );
+        // A rise: an open sample within 2.5 km of the center (no forest within three samples,
+        // no river or lake) that no sample within three stands over by more than 3 m, facing
+        // the heading where the ground falls most within 0.2 to 1.2 km and rises most again 1.2
+        // to 3.2 km out: across a valley to its far side. Plains have none: there the highest
+        // open sample, facing the most of the same.
+        let rise = { score: -Infinity, i: -1, heading: 0, drop: 0 };
+        const rr = Math.min(Math.round(2500 / spacing), c0 - 4);
+        const clear = (x: number, y: number, most: number) => {
+          for (let dy = -1; dy <= 1; dy++)
+            for (let dx = -1; dx <= 1; dx++)
+              if (on.forest[(y + dy) * win.size + x + dx]! > most) return false;
+          return true;
+        };
+        // The forest at a direction (nearest sample; 255 outside the window).
+        const forestAt = (q: Vec3d) => {
+          const uv = directionToCubeFace(q);
+          const x = Math.round(uv.u * size) - win.x0;
+          const y = Math.round(uv.v * size) - win.y0;
+          if (uv.face !== win.face || x < 0 || y < 0 || x >= win.size || y >= win.size) return 255;
+          return on.forest[y * win.size + x]!;
+        };
+        // Open at the eye and for 400 m ahead, so neither a canopy nor a wood's edge fills the
+        // frame. Relaxed step by step where a window has no such top over a valley 15 m deep:
+        // tops within 12 m, then 30 m, then a light wood at the eye.
+        for (const [over, most] of [
+          [3, 25],
+          [12, 25],
+          [30, 25],
+          [30, 85],
+        ] as const) {
+          for (let y = c0 - rr; y <= c0 + rr; y += 2)
+            for (let x = c0 - rr; x <= c0 + rr; x += 2) {
+              if ((x - c0) ** 2 + (y - c0) ** 2 > rr * rr) continue;
+              const i = y * win.size + x;
+              const he = on.h[i]!;
+              if (on.river[i]! > 0 || he < on.lake[i]! + 1 || he <= 1 || !clear(x, y, most))
+                continue;
+              let top = true;
+              for (let dy = -3; dy <= 3 && top; dy++)
+                for (let dx = -3; dx <= 3; dx++)
+                  if (on.h[(y + dy) * win.size + x + dx]! > he + over) {
+                    top = false;
+                    break;
+                  }
+              if (!top) continue;
+              const d0 = sampleDir(win, x, y);
+              for (const hd of sideHeadings) {
+                let blocked = false;
+                for (let dist = 50; dist <= 400 && !blocked; dist += 50)
+                  blocked = forestAt(offsetPoint(d0, hd, dist, 0, R)) > 40;
+                if (blocked) continue;
+                let near = Infinity;
+                let far = -Infinity;
+                for (let dist = 200; dist <= 3200; dist += 100) {
+                  const v = hAt(offsetPoint(d0, hd, dist, 0, R));
+                  if (!Number.isFinite(v)) continue;
+                  if (dist <= 1200) near = Math.min(near, v);
+                  else far = Math.max(far, v);
+                }
+                if (!Number.isFinite(near) || !Number.isFinite(far)) continue;
+                const drop = he - near;
+                const score = (drop >= 15 ? 1000 : 0) + drop + 0.7 * (far - near);
+                if (score > rise.score) rise = { score, i, heading: hd, drop };
+              }
+            }
+          if (rise.drop >= 15) break;
+        }
+        if (rise.i < 0) rise = { score: 0, i: eye, heading, drop: 0 };
+        const riseDir = sampleDir(win, rise.i % win.size, Math.floor(rise.i / win.size));
         views.push({
           seed: seedName,
           kind: p.kind,
@@ -728,6 +841,19 @@ it('finds and measures the kinds of lowland', async () => {
             heading: bearing(highEye, center),
             pitch: -Math.atan2(2000, 4500),
             ground: 2000,
+          },
+          oblique: {
+            ...ll(obliqueEye),
+            heading: oblique.heading,
+            pitch: obliquePitch,
+            ground: OBLIQUE_GROUND,
+          },
+          rise: {
+            ...ll(riseDir),
+            heading: rise.heading,
+            pitch: -Math.min(5 * DEG, Math.atan2(Math.max(rise.drop, 0), 1500)),
+            height: 1.7,
+            drop: rise.drop,
           },
         });
       }

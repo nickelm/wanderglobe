@@ -194,14 +194,16 @@ export const TILE_SYNTH_TUNING = {
   swellNook: [480, 0.22] as [number, number],
   hillRegion: [16_000, 0.1, 1.25] as [number, number, number],
   hillVale: 42,
-  hillDowns: 125,
+  hillDowns: 140,
   hillRolling: 95,
   hillArid: [0.08, 0.22] as [number, number],
   knollHeight: 60,
   knollWavelength: 850,
-  knollSides: [0.08, 0.32, 2.5] as [number, number, number],
+  knollSides: [0.1, 0.45, 2.2] as [number, number, number],
+  /** The knolls' domes: their share of the height and the noise's rise over which they climb. */
+  knollDome: [0, 0.6] as [number, number],
   /** The knolls' height where the ice never reached, as a share of `knollHeight`. */
-  knollIce: 0.7,
+  knollIce: 0.85,
   /** The noise's range over which the hard rock lies bare (knolls) rather than under cover. */
   knollBare: [0.05, 0.3] as [number, number],
   knollSwell: 10,
@@ -364,6 +366,7 @@ export const HILL_COUNTRY_GENERATOR_11: Partial<typeof TILE_SYNTH_TUNING> = {
   knollHeight: 34,
   knollWavelength: 1100,
   knollSides: [0.04, 0.5, 2.5],
+  knollDome: [0, 0.6],
   knollIce: 0.45,
   knollBare: [-0.12, 0.18],
   drumlinHeight: 30,
@@ -635,6 +638,7 @@ function hillCountryWgsl(t: typeof TILE_SYNTH_TUNING, R: number): string {
   const profiled = k > 0 || nookAmp > 0;
   const [regionL, regionLo, regionHi] = t.hillRegion;
   const [kFoot, kRise, kExp] = t.knollSides;
+  const [dome, domeRise] = t.knollDome;
   const [dellLo, dellHi, dellCap] = t.dellShape;
   const [u0, u1, u2, u3] = t.cuestaUplift;
   const cw = t.cuestaWidth * landformScale(R);
@@ -689,7 +693,14 @@ fn hillKnolls(d: vec3f, spacing: f32) -> f32 {
       * resolved(${f(t.knollWavelength * 0.46)}, spacing);
   let k = clamp((n - ${f(kFoot)}) / ${f(kRise)}, 0.0, 1.0);
   let bare = smoothstep(${f(t.knollBare[0])}, ${f(t.knollBare[1])}, noise3(d * (R / ${f(t.knollPatch)}) + vec3f(6.1, 33.3, 70.7), 512u));
-  return (1.0 - pow(1.0 - k, ${f(kExp)})) * bare * resolved(${f(t.knollWavelength)}, spacing);
+  ${dome > 0 ? 'var' : 'let'} knob = 1.0 - pow(1.0 - k, ${f(kExp)});${
+    dome > 0
+      ? `
+  // A dome that keeps rising over the lobe, so the knob's top is round, not a table.
+  knob = mix(knob, clamp((n - ${f(kFoot)}) / ${f(domeRise)}, 0.0, 1.0), ${f(dome)});`
+      : ''
+  }
+  return knob * bare * resolved(${f(t.knollWavelength)}, spacing);
 }
 
 // Drumlins: whalebacks on a jittered lattice (q in lattice units), elongated along the ice's
