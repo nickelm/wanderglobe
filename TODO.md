@@ -1,6 +1,6 @@
 # TODO
 
-The live list. Detail lives in `docs/build-order.md` (packages) and `docs/decision-log.md` (decisions); this file says where things stand. Updated 2026-12-02.
+The live list. Detail lives in `docs/build-order.md` (packages) and `docs/decision-log.md` (decisions); this file says where things stand. Updated 2026-12-03.
 
 ## Now: Phase 2, Walkable World
 
@@ -25,7 +25,7 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 | WP-2.14 | Levels 11 and 12, GPU detail               | done        | P-017 package 5, D-099, D-175 to D-179; signed off 2026-12-02.                          |
 | WP-2.39 | Walls and gates on a town's ring           | done        | D-173, D-186 to D-188; signed off 2026-12-02.                                           |
 | WP-2.40 | Mountain ridges: sawtooth and spikes       | handed over | 2.40a to c; D-189 to D-191 and D-220 open; `GENERATOR_VERSION` 10.                      |
-| WP-2.41 | Rolling lowlands, nooks and crannies       | handed over | P-032; 2.41a and b; D-221 to D-225 open; `GENERATOR_VERSION` 11.                        |
+| WP-2.41 | Rolling lowlands, nooks and crannies       | handed over | P-032; 2.41a to c; D-221 to D-225 open; `GENERATOR_VERSION` 12.                         |
 | WP-2.42 | Smooth shading on soft ground              | open        | P-029.                                                                                  |
 | WP-2.35 | Openings, the layered ground               | open        | P-025 package 1; D-110, D-111.                                                          |
 | WP-2.36 | Indoor light and the transition            | open        | P-025 package 2; D-114.                                                                 |
@@ -63,7 +63,7 @@ Open entries in `docs/decision-log.md`, each with what the code does today and a
 - [ ] **D-220** the mottle of squares on smooth rock: recommended, the bake read by Catmull-Rom as built and the mottle a known gap, broken up on rock by WP-2.15's micro-relief.
 - [ ] **D-190** what the slot's 11-word vertex holds: recommended, as built (heights float32, the rest half floats, a word and a half free for P-029's normal; 744 slots in 138 MB).
 - [ ] **D-191** the vertex of the meshes of `?cdlod=0`: recommended, left at 17 floats, the meshes retired with WP-2.19.
-- [ ] **D-221** how much of the lowland is hill country, and how tall: recommended, as built (swells of 18 m in vales to 75 m in downs, foothills to 170 m; about half the lowland hill country on seeds 1983 and 4), 1.5 times taller if the lowlands still read open on the G14.
+- [ ] **D-221** how much of the lowland is hill country, and how tall: recommended, as built in 2.41c (swells of 42 m in vales to 140 m in downs at 2 and 0.85 km with a third octave of nooks, steep flanks under domed tops, foothills to 200 m, hillier districts beside open vales; slopes of 24 to 36% at the 95th percentile in the hill kinds' windows; 53% and 43% of the lowland hill country on seeds 1983 and 4), the downs taller still (160 m) if they read soft on the G14.
 - [ ] **D-222** settlements keep the global grid's ground: recommended, as built (no hills within a village's, town's or city's built-up radius, fading back in beyond it, so they sit in folds).
 - [ ] **D-223** a rock hardness in the landform masks' last free channel: recommended, as built.
 - [ ] **D-224** scarplands and escarpments: recommended, as built (steps of 110 m every 5 km or so on layered rock near uplift, one in seven an escarpment up to about 360 m).
@@ -103,7 +103,7 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 - [ ] Smooth rock slopes under a low sun show a mottle of squares about 48 m across (Niklas, 2026-12-02): the finest bake's own relief at the scale of its samples, drawn facet by facet; Catmull-Rom softened their edges (WP-2.40c, D-220).
 - [ ] A river's carved channel through high alpine relief can leave a wall one sample wide beside it (WP-2.40's measures: one spot on seed 1983's third range, 126 m over its neighbors); the channel's banks rise at 4% from the water and meet steep ground abruptly.
 - [ ] Gardens and streets do not line up on the ground in some settlements (Niklas, 2026-12-02; examples to follow).
-- [ ] The hill country fades out round lakes over a few hundred meters, so foothills next to a lake end in a steep bank (WP-2.41; seed 1983's foothills window).
+- [ ] The hill country faded out round lakes over a few hundred meters, so foothills next to a lake ended in a steep bank (WP-2.41). Eased in 2.41c: the fade spans the cell next to a lake, about 700 m; not checked in a render.
 - [ ] Hamlets have no fold in the hills (D-222): their houses stand on the hills as the one height function gives them.
 - [ ] Some settlements lack their ground texture (Niklas, 2026-12-02).
 - [ ] The benchmark's walk spends much of its length under the canopy (Niklas, 2026-12-02). By design it runs from a village over open ground into closed forest (the edge 250 m out, 510 m in all) to measure trees; a meadow path beside it would measure open ground without breaking the walk's series since WP-1.11.

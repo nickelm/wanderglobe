@@ -1,8 +1,10 @@
 /**
  * The rolling lowlands (WP-2.41, P-032): finds one window of each kind of lowland, synthesizes
  * its finest bake (level 6, about 48 m between samples) with the hill country off (generator
- * 10's kernel, `hillRelief` 0) and on, measures both, draws their hillshades and lays out the
- * render views (`VIEWS=lowlands` in tools/render.preview.ts).
+ * 10's kernel, `hillRelief` 0), as generator 11 drew it (WP-2.41a and b,
+ * `HILL_COUNTRY_GENERATOR_11`; GEN11=0 leaves it out) and as today's tuning draws it, measures
+ * each, draws their hillshades and lays out the render views (`VIEWS=lowlands` in
+ * tools/render.preview.ts).
  *
  *   npx vitest run --config vitest.tools.config.ts tools/lowlands.preview.ts
  *
@@ -11,16 +13,18 @@
  * SURVEY (random lowland windows per seed for the share of hill country, 48), TIMING=0 skips
  * the kernel's timing, SETTLE (settlements checked per seed, 40), VIEWS_OUT (the render views'
  * file; written only when it does not exist yet, so before and after frames keep their poses;
- * default OUT/lowland-views.json).
+ * default OUT/lowland-views.json), AFTER_NAME (the last column's name, 12), CANDIDATES (6).
  *
  * Kinds, from the landform masks the kernel reads (`hillCountry` in src/world/gpu/tileSynth.ts,
  * whose weights `weights` below mirrors) and the cell's rock: downs (layered limestone in the
- * cuestas' uplift band), vales (layered shale there), scarplands (layered sandstone there, the
+ * cuestas' uplift band, outside the wet, warm biomes whose limestone stands in tower karst), vales (layered shale there), scarplands (layered sandstone there, the
  * window of the most relief among the best candidates), drumlins (soft rock under the ice),
  * knolls (old hard crystalline rock), foothills (unlayered rock in the foothills' uplift),
  * rolling (other soft rock: loess, ash), plains (layered rock far from any uplift) and a
  * floodplain (the widest slow lowland river). Each window is WINDOW samples square, centered
- * on the best cell (or the river), away from coasts, lakes and the mountains.
+ * on the best cell (or the river), away from coasts, lakes and the mountains; for the hill kinds,
+ * the window of the most hill relief (the median; the scarplands' 95th percentile) among the
+ * CANDIDATES best cells 40 km or more apart, since the hills' height varies by district.
  *
  * Measures per window and variant, on the samples whose 2 km box lies inside the window:
  * - relief p50 and p95 within 2 km (max − min over a 41-sample box) of the ground, and of the
@@ -28,6 +32,8 @@
  *   alpine relief, the gullies and the hills off: what the tiles add to the 1.5 km grid);
  * - hill country: the share of samples whose hill relief within 2 km is at least HILL m (30);
  * - flattest: the share of samples with a slope under 2% (central differences);
+ * - slopes (WP-2.41c): the 50th and 95th percentiles and the shares over 10% and 20%, and the
+ *   local relief within 1 km (max − min over a 21-sample box) at the 50th and 95th percentiles;
  * - floodplain: of the samples within a floodplain (8 widths and at least 250 m of a river at
  *   least 60 m wide whose water falls less than 0.2%, as the kernel's floodplain edit has it),
  *   the count, the share under 2% slope and the 95th percentile of slope.
@@ -40,8 +46,15 @@
  *
  * Hillshades exaggerate the relief three times (the lowlands' swells barely shade at true scale).
  *
- * Output: OUT/lowlands-<seed>.json, OUT/lowlands.md, OUT/lowlands-<seed>.png (hillshades,
- * before and after in columns, kinds in rows) and OUT/hillshade-<kind>-{before,after}.png.
+ * Views per kind: `walk` (1.7 m, the lowest open ground near the center, facing the highest
+ * ground 1 to 3 km away), `high` (2 km over the ground, 4.5 km back), and WP-2.41c's `oblique`
+ * (220 m over the ground, 2.5 km back, along the heading whose rays climb and fall the most)
+ * and `rise` (1.7 m on an open top, facing across the deepest valley to its far side), both
+ * facing within 50° of north or south, which the render preview lights by a low sun from the
+ * side.
+ *
+ * Output: OUT/lowlands-<seed>.json, OUT/lowlands.md, OUT/lowlands-<seed>.png (hillshades, the
+ * generators in columns, kinds in rows) and OUT/hillshade-<kind>-<generator>.png.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
