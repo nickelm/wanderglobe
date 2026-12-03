@@ -421,6 +421,78 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
     console.log(`edits: the largest height difference ${(worst * 1000).toFixed(2)} mm`);
   });
 
+  it("takes the edits into a baked tile's parent normal, as its parent draws them (WP-2.42b)", async () => {
+    const top = peak();
+    const d6 = tileForDirection(top, 6);
+    const p5 = parentTile(d6)!;
+    const [data, parentData] = await load([d6, p5]);
+    await synth!.synthesize([{ key: p5, page: 0, cpu: false }], pages);
+    // A broad terrace with banks wide enough for the parent's samples (96 m apart) to see:
+    // the roads' corridors reach under 100 m and barely turn a level-5 normal (0.02° in
+    // editsAround's), so this edit is larger than a road's.
+    const center = offsetPoint(top, 0.7, 300, 200, R);
+    const edits = new TerrainEdits({
+      radius: R,
+      corridors: [],
+      pads: [
+        {
+          center,
+          heading: 0.4,
+          along0: -400,
+          along1: 400,
+          across0: -300,
+          across1: 300,
+          elevation: dataHeight(data!, center) + 30,
+          margin: 300,
+        },
+      ],
+    });
+    const opts = (e: TerrainEdits | null): MeshOptions => ({
+      radius: R,
+      reliefScale: params.reliefScale,
+      mode: 'biome',
+      detail,
+      lakeShore: true,
+      edits: e,
+    });
+    // The child's parent normals (the slot's, the CPU twin's within half a degree) against the
+    // parent's own normals at the same vertices, with the edits and, as before, without.
+    const { cpu, slot, normals } = await both(
+      d6,
+      data!,
+      0,
+      { data: parentData!, page: 0 },
+      edits,
+      null,
+    );
+    compare(d6, cpu, slot, normals);
+    const parent = buildTileMesh(p5, { data: parentData!, parentData: null }, opts(edits));
+    const plain = buildTileMesh(p5, { data: parentData!, parentData: null }, opts(null));
+    const angle = (a: ArrayLike<number>, ai: number, b: ArrayLike<number>, bi: number) =>
+      Math.acos(Math.min(1, a[ai]! * b[bi]! + a[ai + 1]! * b[bi + 1]! + a[ai + 2]! * b[bi + 2]!)) /
+      DEG;
+    const now: number[] = [];
+    const before: number[] = [];
+    const V = TILE_SEGMENTS + 1;
+    for (let j = 0; j <= TILE_SEGMENTS; j += 2)
+      for (let i = 0; i <= TILE_SEGMENTS; i += 2) {
+        const qi = (d6.x & 1) * (TILE_SEGMENTS / 2) + i / 2;
+        const qj = (d6.y & 1) * (TILE_SEGMENTS / 2) + j / 2;
+        const q = (qj * V + qi) * 3;
+        // Where the edits turn the parent's normal by a degree or more.
+        if (angle(parent.normal, q, plain.normal, q) < 1) continue;
+        const k = (j * CUT_EDGE + i) * 2 + 1;
+        now.push(angle(normals!.slot, k * 3, parent.normal, q));
+        before.push(angle(plain.normal, q, parent.normal, q));
+      }
+    const p90 = (x: number[]) => [...x].sort((a, b) => a - b)[Math.floor(x.length * 0.9)]!;
+    console.log(
+      `parent normals on ${now.length} edited vertices: 90th percentile ${p90(now).toFixed(2)}° from the parent's (${p90(before).toFixed(2)}° without the edits)`,
+    );
+    expect(now.length).toBeGreaterThan(10);
+    expect(p90(now)).toBeLessThan(p90(before) / 3);
+  });
+
   it('gives vertices two tiles share the same bits', async () => {
     const top = peak();
     const d6 = tileForDirection(top, 6);

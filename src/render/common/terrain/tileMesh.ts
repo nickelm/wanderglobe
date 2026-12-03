@@ -705,6 +705,51 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
     out[o + 1] = ny / len;
     out[o + 2] = nz / len;
   };
+  // Below the finest bake the detail kernel takes the parent's page, which leaves the edits out;
+  // with edits it extends the page's surface along its slope two samples each way and applies
+  // them there (WP-2.42b), so a road's bank shades at morph 0 as the parent draws it.
+  const parentGrade =
+    parentKey !== null && t.level <= MAX_BAKED_LEVEL ? (opts.edits?.forTile(t) ?? null) : null;
+  const unedited = new Float32Array(3);
+  const pageSlope = new Vec3d();
+  const offset = new Vec3d();
+  const parentWithEdits = (
+    sx: number,
+    sy: number,
+    du: number,
+    dv: number,
+    out: Float32Array,
+    o: number,
+  ) => {
+    // The page's slope: its unedited normal's gradient (normalize(up − slope)).
+    smoothNormal(parentDrawn, parentLake, sx, sy, 2, du, dv, unedited, 0);
+    const k = 1 / (unedited[0]! * upDir.x + unedited[1]! * upDir.y + unedited[2]! * upDir.z);
+    pageSlope.set(
+      upDir.x - unedited[0]! * k,
+      upDir.y - unedited[1]! * k,
+      upDir.z - unedited[2]! * k,
+    );
+    const h0 = parentDrawn(sx, sy, dirAt(sx, sy, nDir));
+    const lake = parentLake(sx, sy);
+    const at = (ox: number, oy: number) => {
+      offset.set(
+        tu.x * ox * du + tv.x * oy * dv,
+        tu.y * ox * du + tv.y * oy * dv,
+        tu.z * ox * du + tv.z * oy * dv,
+      );
+      const h = h0 + pageSlope.dot(offset);
+      return displayHeight(parentGrade!(dirAt(sx + ox, sy + oy, nDir), h), lake);
+    };
+    const gU = (at(2, 0) - at(-2, 0)) / (4 * du);
+    const gV = (at(0, 2) - at(0, -2)) / (4 * dv);
+    const nx = upDir.x - tu.x * gU - tv.x * gV;
+    const ny = upDir.y - tu.y * gU - tv.y * gV;
+    const nz = upDir.z - tu.z * gU - tv.z * gV;
+    const len = Math.hypot(nx, ny, nz);
+    out[o] = nx / len;
+    out[o + 1] = ny / len;
+    out[o + 2] = nz / len;
+  };
   for (let j = 0; j < V; j++) {
     for (let i = 0; i < V; i++) {
       const v = j * V + i;
@@ -732,6 +777,7 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
       smoothNormal(own, ownLake, sx, sy, 1, du, dv, normal, v * 3);
       if (i % 2 === 0 && j % 2 === 0) {
         if (parentKey === null) parentNormal.set(normal.subarray(v * 3, v * 3 + 3), v * 3);
+        else if (parentGrade) parentWithEdits(sx, sy, du, dv, parentNormal, v * 3);
         else smoothNormal(parentDrawn, parentLake, sx, sy, 2, du, dv, parentNormal, v * 3);
       } else parentNormal.set(normal.subarray(v * 3, v * 3 + 3), v * 3);
       // Coast distance from the raw height and its gradient (sample-scale differences).

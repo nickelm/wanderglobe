@@ -423,8 +423,22 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
       if (job[H_PARENT_MODE] == ${PARENT_FROM_PAGE}u) {
         let qi = u32((ji(H_X) & 1) * (SEGS / 2) + i / 2);
         let qj = u32((ji(H_Y) & 1) * (SEGS / 2) + j / 2);
-        let e = pages[job[H_PARENT_PAGE] * PAGE_EDGE * PAGE_EDGE * 2u + (qj * PAGE_EDGE + qi) * 2u + 1u];
-        nParent = normalize(up - bitcast<vec3f>(e.xyz));
+        let at = job[H_PARENT_PAGE] * PAGE_EDGE * PAGE_EDGE * 2u + (qj * PAGE_EDGE + qi) * 2u;
+        let ps = bitcast<vec3f>(pages[at + 1u].xyz);
+        if (job[H_EDITS] == 0u) { nParent = normalize(up - ps); break; }
+        // With edits (WP-2.42b): the page's unedited surface extended along its slope two
+        // samples each way, the edits applied there, by central differences, so a road's bank
+        // shades at morph 0 as its parent draws it.
+        let e = pages[at];
+        var he = array<f32, 4>();
+        for (var k = 0; k < 4; k++) {
+          let ox = select(select(0, 2, k == 1), -2, k == 0);
+          let oy = select(select(0, 2, k == 3), -2, k == 2);
+          let off = tu * (f32(ox) * du) + tv * (f32(oy) * dv);
+          let hk = graded(cutLocal(face, gxs + ox, gys + oy, ns, auv), bitcast<f32>(e.x) + dot(ps, off), ja);
+          he[k] = max(max(0.0, hk), bitcast<f32>(e.y));
+        }
+        nParent = normalize(up - (tu * ((he[1] - he[0]) / (4.0 * du)) + tv * ((he[3] - he[2]) / (4.0 * dv))));
         break;
       }
       octaves = job[H_PARENT_OCTAVES];
