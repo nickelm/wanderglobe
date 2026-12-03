@@ -148,29 +148,30 @@ WP-2.1 to WP-2.8 come from P-016, which holds their design and the figures they 
 17. WP-2.40 Mountain ridges: sawtooth and spikes
 18. WP-2.41 Rolling lowlands, nooks and crannies
 19. WP-2.42 Smooth shading on soft ground
-20. WP-2.35 Openings for every kind, and the layered ground
-21. WP-2.36 Indoor light and the transition
-22. WP-2.24 Movement tuning
-23. WP-2.23 Flying mount
-24. WP-2.5 The zone tier
-25. WP-2.15 Micro-relief by terrain type
-26. WP-2.32 Meso relief
-27. WP-2.6 Footpaths and game trails
-28. WP-2.10 Clouds that move with the weather
-29. WP-2.16 GPU placement and culling; trees replace the near shell
-30. WP-2.33 The near cover layer
-31. WP-2.17 Local variation
-32. WP-2.34 Micro detail
-33. WP-2.37 Natural caves as contained shapes
-34. WP-2.38 Natural landmarks: fewer, varied, in place
-35. WP-2.7 The diorama grammar and kit
-36. WP-2.8 Ambient placement
-37. WP-2.28 Lamps and smoke
-38. WP-2.18 Impostors for lines and singles
-39. WP-2.19 Horizon-map culling and the memory governor
-40. WP-2.25 Keybindings, settings and keyboard lock
-41. WP-2.26 Swimming
-42. WP-2.27 Gamepad
+20. WP-2.43 Painted ground
+21. WP-2.35 Openings for every kind, and the layered ground
+22. WP-2.36 Indoor light and the transition
+23. WP-2.24 Movement tuning
+24. WP-2.23 Flying mount
+25. WP-2.5 The zone tier
+26. WP-2.15 Micro-relief by terrain type
+27. WP-2.32 Meso relief
+28. WP-2.6 Footpaths and game trails
+29. WP-2.10 Clouds that move with the weather
+30. WP-2.16 GPU placement and culling; trees replace the near shell
+31. WP-2.33 The near cover layer
+32. WP-2.17 Local variation
+33. WP-2.34 Micro detail
+34. WP-2.37 Natural caves as contained shapes
+35. WP-2.38 Natural landmarks: fewer, varied, in place
+36. WP-2.7 The diorama grammar and kit
+37. WP-2.8 Ambient placement
+38. WP-2.28 Lamps and smoke
+39. WP-2.18 Impostors for lines and singles
+40. WP-2.19 Horizon-map culling and the memory governor
+41. WP-2.25 Keybindings, settings and keyboard lock
+42. WP-2.26 Swimming
+43. WP-2.27 Gamepad
 
 Every terrain package (WP-2.11 to WP-2.19) ends with the benchmark of WP-1.11 and its table in P-017's appendix; every ground-detail package but the kit (WP-2.29, WP-2.30, WP-2.32 to WP-2.34) with the same benchmark and its table in P-022's appendix.
 
@@ -578,6 +579,12 @@ Built 2026-12-03, in one package (not split): the smooth normal (D-226) is the d
 
   Built 2026-12-03: the canopy shell reads the ground's cragginess per vertex (`ShellCragInputs`, D-227) and takes its band per face as the terrain does (D-228): on soft ground it shades with the exaggerated smooth normal, tilted by the gradient of its lumps (`lumpGradientNode`, analytic, so no derivative runs in a branch), on rounded and faceted ground with the face normal as before; its rim keeps half its facets (`edgeFacets`, 0.5), the face jitter and the stand point follow the band, and its lift, height and cragginess travel in one packed varying, since the pipeline has 16. WP-2.11a's cut of the shell under 0.25 m holds. Snow on soft canopy takes the crowns' pattern (`crownNoiseNode`, 40 and 10 m) and less cover (0.35 on conifers, 0.7 on broadleaf, against 0.45 and 0.8 faceted), since the smooth normal faces up everywhere and the faceted cover turned the conifer view white. On soft ground, rock, snow and fields get a thin ring a few meters wide and a ragged edge within 4 m of the camera (`SOFT_EDGE`, sized in meters by `fwidth`); soft snow is lit through three octaves of drifts (64, 16 and 4 m, `SNOW_DRIFTS`, within 8 km), darkens in their hollows and grays on steeper ground. The granite views' pale fields turned out to be the ice sheet's bare bed, not snow (snow 0, the biome's color): the same tone, hollows and drifts apply to it. Per-face snow on crags is unchanged. The parent normal of an edited baked tile (levels 1 to 6) now takes the edits, the page's height extended along its slope two samples either way and graded (`detailKernel.ts`, its CPU twin in `tileMesh.ts`); a GPU test with a broad pad finds the slot's parent normals within 3.9° of the parent tile's own at the 90th percentile, against 43.6° without the edits. Renders of seed 1983 before (`tools/out/wp242b-before/`) and after (`tools/out/wp242b/`), each in its own weather and overcast, and the sheet `wp242b-sheet.png` (before WP-2.42, WP-2.42, WP-2.42b, with 2× crops of a forested hill and a snowfield's edge). Pixels changed by more than 8 levels of 255, own weather: rolling oblique 7.2% (7.7% against before WP-2.42, where WP-2.42 alone changed 0.2%), rolling high 4.4%, foothills oblique 2.5%, granite oblique 7.4%, granite walk 21.3%, sandstone 0 to 2.6%, conifer 40.7%, woodland 1.7%; the stand-forest and the rolling walk do not change (their near trees hide the shell); overcast, the lowlands and woodland change by under 0.1% (cloud and haze), granite 0 to 19% and conifer 28.1%. What reads: the rolling hills' forest shades as rolling ground, the stand-steps gone; the snowfields' edges have a darker ring and a ragged line. What does not: the shell's edges still step along the mesh's cells, which is its geometry; the foothills' forest keeps some facets where its ground counts as rounded; the conifer view's snow is now a pattern of white crowns on green, which may read as a pattern; the granite walk still looks across a nearly even pale field, and under overcast the fields still read as flat shapes. The benchmark (P-017's appendix): no coplanar pixel on the summit, the walk, the gorge and the walk with the shell at 600 m, the walk's one crack pixel on the same frame (D-229), the same selection; the summit's GPU wait 17 to 23% higher in checked runs and within the noise without the checks, not settled on lavapipe.
 - **WP-2.42c Smooth everywhere, and what the ground costs.** Niklas's review of 2.42b (2026-12-03, D-230): smooth shading everywhere, crags included; smooth transitions between covers, never whole triangles of another color, so a change of level does not reshuffle snow and rock; rock faces without the per-face speckle; the canopy shell as smooth as it can be. The scope: every terrain face takes the smooth normal; the cragginess bands, the dither and the per-face color path go; rock, snow, ice, grass, fields and forest floor are chosen and blended per pixel with soft transitions that hold across levels of detail; the canopy shell drops its bands; the style guide's _hard geometry_ principle and _Facets by design_ rule are rewritten for the ground (models keep their flat faces); the faint lines in Niklas's screenshot of 2026-12-03 found and named. Also the cost: Niklas's browser runs on the G14's integrated GPU (2026-12-03) gave 14 fps on the walk and 9.3 on the summit against 33.5 and 18.5 at WP-2.13, with the scene pass at 50 to 100 ms; the ground's per-pixel work is cut back where it can be (one smooth path is cheaper than three bands), benchmark switches (`?benchOff=` or `?benchTry=`) separate the ground shader's new terms, the canopy and the later packages' layers, and the headless runs measure each. _Done when:_ renders before and after of the views of 2.42 and 2.42b (the granite fields, the conifers, the rolling and foothills obliques, the summit frame, a snowfield edge at walking height, and the same view at two levels of detail), with a contact sheet; the benchmark's checks hold; a table of what each switch saves headless, and the commands for Niklas to run the same on the G14.
+
+### WP-2.43 Painted ground
+
+P-033, option 4 (Niklas, 2026-12-03: "Painted procedural textures sounds good to me. We want micro detail from this as well as geometry and small height variations and all this."). At startup a small generator paints a tileable texture per ground material, in code: grass with clumps and flower flecks, dirt and paths, sand, rock by lithology (strata, cracks, lichen), snow, forest floor and the crop kinds; 256 or 512 pixels, albedo plus a gentle normal map, a few saturated hues, large soft blotches and a few crisp strokes, the way a hand-painted texture reads. The ground shader samples them in world space (triplanar on steep rock, so cliffs do not stretch), blends them by WP-2.42c's per-pixel cover weights and fades them into today's colors over a few hundred meters, so the view from afar does not change. The normal maps carry the micro detail the eye reads at walking height; the geometry follows as smooth relief keyed to the same materials (tussocks on grass, stones on dirt, ledges on rock) in WP-2.15, WP-2.32 and WP-2.34, recast from facets to smooth bumps by D-230. The style guide's Principles change in the same commit: painted textures on the ground, never photographic ones; models keep their vertex colors. Starts after WP-2.42c, whose measures say what the laptop's integrated GPU can spare.
+
+**Done when:** renders at walking height of a meadow, a path through a village, a forest floor, a granite slope, a sandstone cliff, a beach and a snowfield, before and after, and from 2 km unchanged; the texture set's memory stated; the browser benchmark on both of the G14's GPUs within the frame budget WP-2.42c sets.
 
 ## Phase 3: History simulation — next
 

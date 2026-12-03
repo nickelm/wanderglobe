@@ -59,4 +59,4 @@ Ids are `P-nnn` and never reused. File names are `P-nnn-slug.md`.
 | P-030 | [Magic and the shards](magic-and-shards.md)                                                              | in build order | 3, 5, 9    | Niklas          |
 | P-031 | [Factions and borderlands](factions-and-borderlands.md)                                                  | in build order | 3, 4, 6, 9 | Niklas          |
 | P-032 | [Rolling lowlands](P-032-rolling-lowlands.md)                                                            | in build order | 2          | Niklas          |
-| P-033 | [Terrain textures near the ground](P-033-terrain-textures.md)                                            | open           | 2          | Niklas          |
+| P-033 | [Terrain textures near the ground](P-033-terrain-textures.md)                                            | in build order | 2          | Niklas          |

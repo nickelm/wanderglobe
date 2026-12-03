@@ -24,9 +24,10 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 | WP-2.4  | Settlement plans from organic cores        | done        | D-068, D-142, D-171 to D-174; `GENERATOR_VERSION` 8; signed off 2026-12-02.                              |
 | WP-2.14 | Levels 11 and 12, GPU detail               | done        | P-017 package 5, D-099, D-175 to D-179; signed off 2026-12-02.                                           |
 | WP-2.39 | Walls and gates on a town's ring           | done        | D-173, D-186 to D-188; signed off 2026-12-02.                                                            |
-| WP-2.40 | Mountain ridges: sawtooth and spikes       | handed over | 2.40a to c; D-189 holds, D-190, D-191 and D-220 open; `GENERATOR_VERSION` 10.                            |
-| WP-2.41 | Rolling lowlands, nooks and crannies       | handed over | P-032; 2.41a to c; D-221 to D-225 hold; `GENERATOR_VERSION` 12.                                          |
+| WP-2.40 | Mountain ridges: sawtooth and spikes       | done        | 2.40a to c; D-189 to D-191, D-220 hold; `GENERATOR_VERSION` 10; signed off 2026-12-03.                   |
+| WP-2.41 | Rolling lowlands, nooks and crannies       | done        | P-032; 2.41a to c; D-221 to D-225 hold; `GENERATOR_VERSION` 12; signed off 2026-12-03.                   |
 | WP-2.42 | Smooth shading on soft ground              | in progress | P-029, D-230; 2.42a and b handed over; 2.42c, smooth shading everywhere, in progress; D-226, D-229 hold. |
+| WP-2.43 | Painted ground                             | open        | P-033 option 4: painted textures generated in code, normal maps for the micro detail.                    |
 | WP-2.35 | Openings, the layered ground               | open        | P-025 package 1; D-110, D-111.                                                                           |
 | WP-2.36 | Indoor light and the transition            | open        | P-025 package 2; D-114.                                                                                  |
 | WP-2.24 | Movement tuning                            | open        | P-019 package 5.                                                                                         |
@@ -62,7 +63,6 @@ Open entries in `docs/decision-log.md`, each with what the code does today and a
 - [ ] **D-220** the mottle of squares on smooth rock: recommended, the bake read by Catmull-Rom as built and the mottle a known gap, broken up on rock by WP-2.15's micro-relief.
 - [ ] **D-190** what the slot's 11-word vertex holds: recommended, as built (heights float32, the rest half floats, a word and a half free for P-029's normal; 744 slots in 138 MB).
 - [ ] **D-191** the vertex of the meshes of `?cdlod=0`: recommended, left at 17 floats, the meshes retired with WP-2.19.
-- [ ] **P-033** terrain textures near the ground: recommended, painted textures generated in code (no photographic assets), blended per pixel by cover and faded out over a few hundred meters, as WP-2.43 once the laptop GPU's frame time is understood.
 - [ ] **P-028** cozy houses: recommended, proportions and a warm palette at every level in a small package after WP-2.39, then a house grammar under 1 km with WP-2.7.
 - [ ] **D-183** whether adventurers have children: recommended, no births; kin by claim through the record.
 - [ ] **P-030** and **P-031**'s remaining open questions (counts of schools, resonance scope, a claimed shard's field, raid size, the new age's threat; aspect opposition, borderland depth, keeps' guards, the history's length).
@@ -110,7 +110,7 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 - [ ] WP-2.42b's cost per pixel is not settled: the summit's GPU wait came out 17 to 23% higher in checked runs on lavapipe and the same without the checks (P-017's appendix); to measure on the G14.
 - [ ] The `farmland` render view of seed 1983 lies in cloud in its own weather (both before and after WP-2.42); the farm valley is judged in fair weather (`WEATHER=fair`) and in the lowland views.
 - [ ] Hamlets have no fold in the hills (D-222): their houses stand on the hills as the one height function gives them.
-- [ ] On the G14's integrated GPU (the NVIDIA adapter was not offered, 2026-12-03) the browser benchmark ran at 14 fps on the walk and 9.3 on the summit, GPU scene pass 50 to 100 ms, against 33.5 and 18.5 fps at WP-2.13 on the same GPU and screen; the walk filled the 728 usable slots. WP-2.42c measures which change costs what.
+- [ ] On the G14's integrated GPU the browser benchmark ran at 14 fps on the walk and 9.3 on the summit, GPU scene pass 50 to 100 ms, against 33.5 and 18.5 fps at WP-2.13 on the same GPU and screen; the walk filled the 728 usable slots. On its NVIDIA GPU (second run, 2026-12-03) the walk ran at 54.8 fps (GPU mean 13 ms) and the summit at 45.3 (GPU mean 20 ms, so it misses 60 Hz). WP-2.42c measures which change costs what.
 - [ ] Some settlements lack their ground texture (Niklas, 2026-12-02).
 - [ ] The benchmark's walk spends much of its length under the canopy (Niklas, 2026-12-02). By design it runs from a village over open ground into closed forest (the edge 250 m out, 510 m in all) to measure trees; a meadow path beside it would measure open ground without breaking the walk's series since WP-1.11.
 - [x] Two browser benchmark runs on one day overwrote each other's file (Niklas, 2026-12-02). Fixed: `tools/browser.bench.mjs` names the file with the app's switches (`QUERY`) and numbers a run that would overwrite an earlier one; the app's _Save results_ adds the time.
