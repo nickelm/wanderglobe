@@ -163,7 +163,12 @@ export function summarizeTerrain(frames: readonly { terrain: TerrainCounters }[]
  * Layers a benchmark run can switch off (`OFF=cover,trees` headless, `?benchOff=` in the
  * browser), to split the frame's cost by layer (WP-2.11a). `terrain` hides the ground's own
  * surface (the scene sets the terrain group's visibility each frame, so its material is hidden)
- * and leaves the canopy shell; `shell` hides only the shell.
+ * and leaves the canopy shell; `shell` hides only the shell. WP-2.42c's split the ground's and
+ * the shell's per-pixel terms and the later packages' layers: `drifts` (the snow's drifts and
+ * hollows), `edges` (the covers' rings, rag and tone), `canopyShading` (the shell's stand per
+ * pixel, lumps and snow on crowns), `levels` (the selection's deepest level 10, without
+ * WP-2.14's levels 11 and 12), `sparkle` (the snow's glints) and `volumetrics` (the post
+ * pipeline's clouds and air, the rest of the pipeline kept).
  */
 export const BENCH_LAYERS: Record<string, (s: WorldScene) => void> = {
   terrain: (s) => (s.terrain.landMaterial.visible = false),
@@ -187,6 +192,16 @@ export const BENCH_LAYERS: Record<string, (s: WorldScene) => void> = {
   // The terrain's depth pre-pass (off by default since D-099) and single-sided drawing.
   prepass: (s) => (s.terrain.prepass = false),
   singleSided: (s) => (s.terrain.singleSided = false),
+  // The ground's and the shell's per-pixel terms of WP-2.42b and c, each a uniform.
+  drifts: (s) => (s.terrain.land.drifts.value = 0),
+  edges: (s) => (s.terrain.land.softCover.value = 0),
+  canopyShading: (s) => (s.terrain.canopy.shading.value = 0),
+  sparkle: (s) => (s.terrain.land.sparkle.value = 0),
+  // WP-2.14's levels 11 and 12: the selection stops at level 10.
+  levels: (s) => (s.terrain.lod.maxLevel = 10),
+  volumetrics: (s) => {
+    if (s.pipeline) s.pipeline.volumetricsEnabled = false;
+  },
 };
 
 /**
