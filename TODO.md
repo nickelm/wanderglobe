@@ -91,8 +91,6 @@ Decided on 2026-12-01: D-131 (the shared build budget stays at 8 ms), D-132 (zon
 
 Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): one line each, with the ids, the branch, the subject and the date. The merge that brings an id to `main` deletes its line.
 
-- D-237: `claude/vigilant-bohr-26kl2c`, reserved with D-230 to D-236 (Niklas's review of 2026-12-03) and not yet used; held for WP-2.43, 2026-12-03.
-- D-238 to D-243: `claude/vigilant-bohr-26kl2c`, WP-2.43 (painted ground, P-033), 2026-12-03.
 - D-244 to D-251, P-034 and WP-2.44: `claude/vigilant-bohr-26kl2c`, the painted ground's follow-ups (snow tones, organic cover edges, the lane's edge, projection along the local up) and painterly trees (Niklas's review of WP-2.43), 2026-12-03.
 
 ## Known Gaps
