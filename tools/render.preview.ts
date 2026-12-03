@@ -2868,6 +2868,9 @@ it('renders preview views', async () => {
     // LAND_DETAIL=0 takes the albedo's detail noise out (its strength; 1 by default), to tell
     // the noise's pattern from the facets' (WP-2.40c).
     if (process.env.LAND_DETAIL) scene.terrain.land.detail.value = Number(process.env.LAND_DETAIL);
+    // COVER_DEBUG=1 draws the covers (rock red, snow green, bare ice blue), 2 the ground's own
+    // vertex color, unlit (WP-2.44).
+    scene.terrain.debugCover.value = Number(process.env.COVER_DEBUG ?? 0);
     // TEMP_OFFSET (°C) shifts every surface temperature: −30 puts snow on most ground.
     if (process.env.TEMP_OFFSET) {
       scene.terrain.land.temperatureOffset.value = Number(process.env.TEMP_OFFSET);

@@ -60,7 +60,7 @@ import {
   vec3,
   vec4,
 } from 'three/tsl';
-import type { CityGround } from '../city/cityGround';
+import type { CityGround, TownSurface } from '../city/cityGround';
 import { tileForDirection, tileKey, tileKeyString } from '../../../core/tiles';
 import type { TileKey } from '../../../core/tiles';
 import { Vec3d } from '../../../core/vec3d';
@@ -916,6 +916,7 @@ export class LightShading {
     footprint: F,
     distance: F,
     city?: CityGround | null,
+    surface?: TownSurface,
   ): V4 {
     return Fn(() => {
       const p = normalize(planetPosition);
@@ -947,12 +948,20 @@ export class LightShading {
       const planned = vec4(0).toVar();
       if (city) {
         If(bestId.greaterThanEqual(0), () => {
-          planned.assign(city.ground(p, this.lights.element(bestId.mul(2)).xyz, bestId, footprint));
+          planned.assign(
+            city.ground(p, this.lights.element(bestId.mul(2)).xyz, bestId, footprint, surface),
+          );
         });
       }
       const near = float(1).sub(smoothstep(this.groundRange.mul(0.8), this.groundRange, distance));
       If(planned.w.greaterThan(0.4), () => {
         out.assign(mix(roofs, planned.xyz, near));
+        // The plan's surface near the camera only: from afar the roofs.
+        if (surface) {
+          surface.soil.assign(surface.soil.mul(near));
+          surface.dirt.assign(surface.dirt.mul(near));
+          surface.grass.assign(surface.grass.mul(near));
+        }
       })
         .ElseIf(planned.w.greaterThan(0.1), () => {
           keep.assign(0);

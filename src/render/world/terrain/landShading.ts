@@ -155,6 +155,14 @@ const SPARKLE_POINT_PIXELS = 1.3;
 /** Radiance of a glint per unit of sunlight: several times a white surface, so the bloom takes it. */
 const SPARKLE_GAIN = 10;
 
+/** Weight of the detail noise in the farmland's decision: its edge wanders (WP-2.44, D-245). */
+export const FARM_EDGE_NOISE = 0.12;
+
+/** How far the ice sheet lifts rock's threshold of steepness (WP-2.44): rock from about 40°. */
+export const ICE_ROCK_LIFT = 0.32;
+/** Per unit of snow's darkening, how much each channel drops more: shade goes blue-gray. */
+const SNOW_SHADE_TINT = [0.6, 0.25, -0.15] as const;
+
 /** Weight of the low-frequency noise in the snow decision: patches of snow near the line. */
 export const SNOW_PATCH = 0.5;
 
@@ -179,10 +187,10 @@ export const SOFT_EDGE = {
   ragCell: 8,
   ragMeters: 2.5,
   maxRag: 0.08,
-  tone: 0.1,
-  hollows: 0.12,
+  tone: 0.04,
+  hollows: 0.06,
   steep: [0.08, 0.5],
-  steepGray: 0.14,
+  steepGray: 0.05,
   iceBlue: [0.45, 0.6],
   iceTint: [0.02, 0.1],
 } as const;
@@ -315,6 +323,8 @@ export class LandShading {
   );
   readonly slopeRock = uniform(linearHex(0xa06a48));
   readonly snowColor = uniform(new Color(0.82, 0.85, 0.9));
+  /** Bare glacier ice (WP-2.44, D-247): blue, plainly not snow. */
+  readonly iceColor = uniform(new Color(0.36, 0.55, 0.68));
   /** Drifts on snow and bare ice (WP-2.42b): 1 as `SNOW_DRIFTS`, 0 none (`OFF=drifts`). */
   readonly drifts = uniform(1);
   /**
@@ -450,15 +460,16 @@ export class LandShading {
    * How much of a point is farmland, 0..1: settled land (the
    * world graph's habitability from 0.25 to 0.45, as the map's farmland)
    * in farmable biomes, on flat (under about 5–9°) lowland
-   * (Earth-like elevation under about 1.2–1.8 km), blended in over a soft edge.
+   * (Earth-like elevation under about 1.2–1.8 km), blended in over a soft edge that `wander`
+   * (the detail noise times `FARM_EDGE_NOISE`) moves.
    */
-  farmCover(settled: F, farmable: F, steep: F, elevation: F): F {
+  farmCover(settled: F, farmable: F, steep: F, elevation: F, wander: F = float(0) as F): F {
     const m = smoothstep(0.25, 0.45, settled)
       .mul(farmable)
       .mul(smoothstep(0.16, 0.08, steep))
       .mul(smoothstep(1800, 1200, elevation))
       .mul(this.farmland);
-    return smoothstep(0.35, 0.65, m) as F;
+    return smoothstep(0.35, 0.65, m.add(wander)) as F;
   }
 
   /**
@@ -558,8 +569,15 @@ export class LandShading {
    * about 44°): physical slope, since landforms keep Earth's slopes, its edge following the
    * detail noise through a ring of scree (`softEdge`).
    */
-  rockCover(steep: F, noise: F, vegetated: F, edge: CoverEdge = PLAIN_EDGE): F {
-    const lift = vegetated.mul(0.45);
+  rockCover(
+    steep: F,
+    noise: F,
+    vegetated: F,
+    edge: CoverEdge = PLAIN_EDGE,
+    icy: F = float(0) as F,
+  ): F {
+    // The ice sheet buries all but its cliffs (WP-2.44, D-247): rock from about 40°.
+    const lift = max(vegetated.mul(0.45), icy.mul(ICE_ROCK_LIFT));
     const x = this.rockDecision(steep, noise).add(edge.rag) as F;
     return this.softEdge(x, lift.add(0.52) as F, SOFT_EDGE.thinRock, edge);
   }
@@ -581,17 +599,20 @@ export class LandShading {
     moisture: F,
     patch: F = float(0) as F,
     edge: CoverEdge = PLAIN_EDGE,
+    icy: F = float(0) as F,
   ): F {
-    const x = this.snowSmooth(t, steep, moisture).add(patch).add(edge.rag) as F;
+    const x = this.snowSmooth(t, steep, moisture, icy).add(patch).add(edge.rag) as F;
     return this.softEdge(x, 0.5, SOFT_EDGE.thin, edge);
   }
 
   /** Snow's smooth cover 0..1 (`snowCover`'s decision without its patches or edge). */
-  snowSmooth(t: F, steep: F, moisture: F): F {
+  snowSmooth(t: F, steep: F, moisture: F, icy: F = float(0) as F): F {
     const cold = smoothstep(0, -5, t);
     // Snow slides off faces steeper than about 30–45°: high ranges show rock.
     const sticks = float(1).sub(smoothstep(0.55, 1.0, steep));
-    const wetEnough = smoothstep(0.03, 0.2, moisture);
+    // A desert's ground stays bare, but the ice sheet is snow however dry its air: firn over
+    // the ice, which never melts (WP-2.44, D-247).
+    const wetEnough = max(smoothstep(0.03, 0.2, moisture), icy);
     return cold.mul(sticks).mul(wetEnough) as F;
   }
 
@@ -645,6 +666,8 @@ export class LandShading {
     farm: F;
     crop: F;
     heading: F;
+    /** The detail noise −1..1 (16 to 256 m, faded under a few pixels): organic edges. */
+    detail: F;
   } {
     // Meters per pixel on the ground: noise finer than a few pixels would only shimmer.
     const footprint = length(fwidth(i.wrapped)).toVar();
@@ -671,7 +694,14 @@ export class LandShading {
     // Only farmed points pay for the cell search.
     if (i.settled && i.landform) {
       const elevation = earthElevationNode(i.height, i.climate.w, this.reliefScale);
-      const farm = this.farmCover(i.settled, i.landform.z, steep as unknown as F, elevation);
+      // The detail noise wanders the farmland's edge (WP-2.44, D-245), as it does rock's.
+      const farm = this.farmCover(
+        i.settled,
+        i.landform.z,
+        steep as unknown as F,
+        elevation,
+        noise.mul(FARM_EDGE_NOISE) as unknown as F,
+      );
       const field = vec3(0).toVar();
       If(farm.greaterThan(0), () => {
         const f = this.field(
@@ -730,7 +760,10 @@ export class LandShading {
     // a staircase in one (a texture filtered with 8-bit weights) would draw a ring along each
     // step (the faint lines of WP-2.42c), so the climate comes from `ClimateTexture.sampleFine`.
     const soft = this.softCover;
-    const snowDecision = this.snowSmooth(t, steep as unknown as F, moisture).add(
+    const icy = smoothstep(SOFT_EDGE.iceBlue[0], SOFT_EDGE.iceBlue[1], i.albedo.z)
+      .mul(smoothstep(SOFT_EDGE.iceTint[0], SOFT_EDGE.iceTint[1], i.albedo.z.sub(i.albedo.x)))
+      .toVar();
+    const snowDecision = this.snowSmooth(t, steep as unknown as F, moisture, icy as F).add(
       noise.mul(SNOW_PATCH),
     ) as F;
     const edgeOf = (decision: F, rag: F): CoverEdge => {
@@ -745,9 +778,6 @@ export class LandShading {
         rag: min(perMeter.mul(SOFT_EDGE.ragMeters), SOFT_EDGE.maxRag).mul(rag) as F,
       };
     };
-    const icy = smoothstep(SOFT_EDGE.iceBlue[0], SOFT_EDGE.iceBlue[1], i.albedo.z)
-      .mul(smoothstep(SOFT_EDGE.iceTint[0], SOFT_EDGE.iceTint[1], i.albedo.z.sub(i.albedo.x)))
-      .toVar();
     // The rag and the drifts only where they show, faded under a few pixels.
     const rag = float(0).toVar();
     If(soft.greaterThan(0).and(meters.lessThan(SOFT_EDGE.ragCell / 2)), () => {
@@ -766,6 +796,7 @@ export class LandShading {
       noise as unknown as F,
       vegetated,
       edgeOf(this.rockDecision(steep as unknown as F, noise as unknown as F), rag as unknown as F),
+      icy as unknown as F,
     ).toVar();
     // The ice sheet's bare ice, and its tone: darker in the hollows, grayer when steeper.
     const ice = icy.mul(float(1).sub(rock)).toVar();
@@ -792,7 +823,9 @@ export class LandShading {
     // Dry ground below the cliffs takes the rock's tint too: talus and red sand.
     a = mix(a, a.mul(mix(vec3(1), vec3(1.08, 0.9, 0.74), dryRock.mul(0.6))), dryRock) as V3;
     a = mix(a, mix(this.rockColor, banded, dryRock).mul(rockTone), rock) as V3;
-    a = mix(a, a.mul(softHollow.mul(softGray)), ice) as V3;
+    // Bare ice is its own material, glacier blue (WP-2.44): it shows where the firn will not
+    // lie, on the ice sheet's steeper slopes, and never as a grayed snow.
+    a = mix(a, this.iceColor.mul(softHollow.mul(softGray)), ice) as V3;
     // Rain darkens the ground, the rock and the canopy; snow stays as it is.
     a = this.wet(a);
 
@@ -803,13 +836,17 @@ export class LandShading {
       moisture,
       noise.mul(SNOW_PATCH) as F,
       edgeOf(snowDecision, rag as unknown as F),
+      icy as unknown as F,
     )
       .mul(float(1).sub(evergreen.mul(0.6)))
       .toVar();
     // Snow varies with the detail noise, darkens in the drifts' hollows and grays a little on
     // steeper ground, so a snowfield reads as a surface under an overcast sky too.
+    // Its shade goes blue-gray, never toward a neutral or warm gray (WP-2.44, D-247).
     const snowTone = noise.mul(SOFT_EDGE.tone).mul(soft).add(1).mul(softHollow).mul(softGray);
-    a = mix(a, this.snowColor.mul(snowTone), snow) as V3;
+    const shade = float(1).sub(snowTone).max(0);
+    const snowAlbedo = this.snowColor.mul(snowTone).mul(vec3(1).sub(vec3(...SNOW_SHADE_TINT).mul(shade)));
+    a = mix(a, snowAlbedo, snow) as V3;
     const snowy = max(snow, ice.mul(float(1).sub(snow)));
 
     return {
@@ -823,6 +860,7 @@ export class LandShading {
       farm: farmed.mul(this.enabled) as F,
       crop: crop as unknown as F,
       heading: heading as unknown as F,
+      detail: noise as unknown as F,
     };
   }
 }

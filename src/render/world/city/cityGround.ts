@@ -81,6 +81,17 @@ const GROUND_HEX: Record<number, number> = {
   [Ground.Cemetery]: 0x7e8c6a,
 };
 
+/**
+ * What a planned town's ground is made of at a point (WP-2.44), 0..1 each: `soil`, beaten earth
+ * in the soil's color (streets, lanes, paths); `dirt` and `grass`, the share the painted kit's
+ * dirt and grass wear. Variables the caller makes; `CityGround.ground` assigns them.
+ */
+export interface TownSurface {
+  soil: F;
+  dirt: F;
+  grass: F;
+}
+
 export class CityGround {
   /**
    * One u32 buffer (the terrain's fragment stage is at WebGPU's default of 8 storage
@@ -227,7 +238,7 @@ export class CityGround {
    * is not built (far from the camera); (0, 0.25) off the plan's blocks and streets or
    * outside its chunks, where the natural ground shows; (0, 0) for unplanned towns.
    */
-  ground(p: V3, c: V3, record: I, footprint: F): V4 {
+  ground(p: V3, c: V3, record: I, footprint: F, surface?: TownSurface): V4 {
     return Fn(() => {
       const out = vec4(0).toVar();
       const slot = int(this.data.element(record)).sub(1).toVar();
@@ -339,8 +350,8 @@ export class CityGround {
               // Gardens alternate lawn and yard in 22 m squares (a parcel or so), gently.
               const checker = abs(floor(x.div(22)).add(floor(y.div(22)))).mod(2);
               If(ground.equal(uint(NO_BLOCK)), () => {
-                // Off the blocks: sidewalks beside the streets, verges beyond.
-                block.assign(select(d.lessThan(4), lin(0xb8b0a2), lin(0x8a9a60)));
+                // Off the blocks: trodden grass beside the streets (WP-2.44), verges beyond.
+                block.assign(select(d.lessThan(4), lin(0x8e9663), lin(0x8a9a60)));
               }).Else(() => {
                 const g = int(ground);
                 let color: V3 = lin(GROUND_HEX[Ground.Courtyard]!);
@@ -369,6 +380,27 @@ export class CityGround {
               // Off the blocks and away from the streets: the natural ground (verges, fields).
               const verge = ground.equal(uint(NO_BLOCK)).and(d.greaterThan(4));
               out.assign(select(verge, vec4(0, 0, 0, 0.25), vec4(mix(block, street, cover), 1)));
+              if (surface) {
+                // The painted town (WP-2.44, D-246): streets, lanes and paths of beaten earth in
+                // the soil's color, stairs of stone; trodden grass beside the streets and on the
+                // greens, gardens, parks and graveyards; beaten earth in yards, courtyards and
+                // gravel; squares and paving keep their flags, unpainted.
+                const g = int(ground);
+                const green = ground
+                  .equal(uint(NO_BLOCK))
+                  .or(g.equal(int(Ground.Garden)))
+                  .or(g.equal(int(Ground.Park)))
+                  .or(g.equal(int(Ground.Green)))
+                  .or(g.equal(int(Ground.Cemetery)));
+                const flags = g.equal(int(Ground.Square)).or(g.equal(int(Ground.Paving)));
+                const blockGrass = select(green, float(1), float(0));
+                const blockDirt = select(green.or(flags), float(0), float(1));
+                const earth = select(kind.equal(uint(StreetKind.Stairs)), float(0), float(1));
+                const on = select(verge, float(0), float(1));
+                surface.soil.assign(earth.mul(cover).mul(on));
+                surface.dirt.assign(mix(blockDirt, earth, cover).mul(on));
+                surface.grass.assign(blockGrass.mul(float(1).sub(cover)).mul(on));
+              }
             });
           },
         );

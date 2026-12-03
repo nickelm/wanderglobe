@@ -56,6 +56,7 @@ import {
   normalize,
   positionWorld,
   pow,
+  select,
   smoothstep,
   sqrt,
   step,
@@ -162,6 +163,7 @@ import type { TileGeometry } from '../../common/terrain/tileMesh';
 import type { MeshOptions, TileViewMode } from '../../common/terrain/tileMesh';
 import { MicroFacets } from './microFacets';
 import { PaintedGround } from './paintedGround';
+import type { TownSurface } from '../city/cityGround';
 import { LodCut, MORPH_RATE } from '../../common/terrain/lodCut';
 import type { CutLeaf } from '../../common/terrain/lodCut';
 import {
@@ -503,6 +505,12 @@ export class TerrainRenderer {
   readonly micro = new MicroFacets();
   /** The painted kit on the ground near the camera (WP-2.43b). */
   readonly paint = new PaintedGround();
+  /**
+   * A view of the covers for tools (WP-2.44): 0 off; 1 rock red, snow green, the ice sheet's
+   * bare ice blue over a third of the ground's own color; 2 the ground's own (vertex) color.
+   * Unlit, under the aerial perspective.
+   */
+  readonly debugCover = uniform(0);
   private readonly data = new TileCache<TileData>(DATA_SHARE * DEFAULT_TILE_MEMORY_MIB * 2 ** 20);
   /** Pages on the GPU; evicting one frees its slot. Two batches' worth stay free. */
   private readonly pages = new TileCache<PageEntry>((PAGE_CAPACITY - 2 * BATCH) * PAGE_BYTES, (e) =>
@@ -979,6 +987,7 @@ export class TerrainRenderer {
         farm: float(0).toVar(),
         crop: float(0).toVar(),
         heading: float(0).toVar(),
+        detail: float(0).toVar(),
       };
       If(this.parts.surface.greaterThan(0.5), () => {
         const g = this.land.surface({
@@ -1003,6 +1012,7 @@ export class TerrainRenderer {
         ground.farm.assign(g.farm);
         ground.crop.assign(g.crop);
         ground.heading.assign(g.heading);
+        ground.detail.assign(g.detail);
       });
       const snow = ground.snow.toVar();
       const canopy = ground.canopy.toVar();
@@ -1069,8 +1079,45 @@ export class TerrainRenderer {
         },
       );
       const faced = causeway.face.mul(float(1).sub(snow)).mul(float(1).sub(canopy)).toVar();
+      const roadTemp = climateHere.x.toVar();
+      const roadMoist = climateHere.z.toVar();
+      const coldSoil = smoothstep(6, -2, roadTemp);
+      const aridSoil = smoothstep(0.35, 0.15, roadMoist).mul(float(1).sub(coldSoil));
+      const redSoil = max(
+        ground.dry.mul(0.85),
+        smoothstep(17, 24, roadTemp).mul(smoothstep(0.55, 0.75, roadMoist)),
+      );
+      const soil = mix(
+        mix(
+          mix(vec3(0.254, 0.175, 0.098), vec3(0.209, 0.178, 0.138), coldSoil),
+          vec3(0.552, 0.356, 0.141),
+          aridSoil,
+        ),
+        vec3(0.371, 0.098, 0.042),
+        redSoil,
+      );
+      // The urban ground in place of the biome under towns, and what a planned town's ground is
+      // made of near the camera (WP-2.44, D-246): its streets of beaten earth in the soil's color,
+      // and the shares the paint's dirt and grass wear.
+      const urban = vec4(0).toVar();
+      const town = { soil: float(0).toVar(), dirt: float(0).toVar(), grass: float(0).toVar() };
+      If(builtCover.greaterThan(0), () => {
+        urban.assign(
+          lights.urbanGround(
+            planet,
+            lightStart,
+            lightCount,
+            footprint,
+            distance,
+            this.cityGround,
+            town as unknown as TownSurface,
+          ),
+        );
+      });
+      const urbanShare = builtCover.mul(urban.w).toVar();
+      const townPaint = clamp(town.dirt.add(town.grass), 0, 1).toVar();
       // The painted ground near the camera (WP-2.43b): its two strongest materials by cover
-      // modulate the albedo and tilt the normal, on dry land outside towns' ground and faced banks.
+      // modulate the albedo and tilt the normal, on dry land, towns' own ground of earth and grass and their lanes, outside faced banks.
       const roadShare = mix(paved.x, prof.road, prof.on).mul(dry).toVar();
       const paint = this.paint.sample({
         relative: positionWorld,
@@ -1084,10 +1131,10 @@ export class TerrainRenderer {
         distance,
         pixel,
         pixelMax: max(length(positionDx), length(positionDy)),
-        // Towns' own ground keeps its colors, but their dirt and gravel lanes take the dirt.
+        // Towns' squares and paving keep their flags; their earth, grass and lanes are painted.
         mask: dry
           .mul(float(1).sub(river))
-          .mul(max(float(1).sub(builtCover), roadShare))
+          .mul(max(float(1).sub(urbanShare.mul(float(1).sub(townPaint))), roadShare))
           .mul(float(1).sub(faced)),
         cover: {
           snow,
@@ -1103,6 +1150,9 @@ export class TerrainRenderer {
           height: rawHeight,
           road: roadShare,
           verge: prof.grass.mul(prof.on).mul(dry),
+          detail: ground.detail,
+          town: urbanShare.mul(townPaint),
+          townGrass: town.grass.div(max(town.dirt.add(town.grass), 1e-4)),
         },
         heading: ground.heading,
       });
@@ -1126,13 +1176,6 @@ export class TerrainRenderer {
         crop: ground.crop,
         heading: ground.heading,
       });
-      // The urban ground in place of the biome under towns.
-      const urban = vec4(0).toVar();
-      If(builtCover.greaterThan(0), () => {
-        urban.assign(
-          lights.urbanGround(planet, lightStart, lightCount, footprint, distance, this.cityGround),
-        );
-      });
       const stone = this.land.wet(masonry(rawHeight, causeway.along, footprint));
       // The profile's grass (the median, the grass verge): the open ground's own where it is
       // grass already, pasture in place of fields and the forest's floor, under the snow.
@@ -1141,10 +1184,9 @@ export class TerrainRenderer {
         this.land.pasture,
         max(ground.farm, canopy).mul(float(1).sub(snow)),
       );
-      const natural = mix(ground.albedo.mul(micro.shade), grassAlbedo, prof.grass.mul(prof.on)).mul(
-        paint.albedo,
-      );
-      const landAlbedo = mix(mix(natural, urban.xyz, builtCover.mul(urban.w)), stone, faced);
+      const natural = mix(ground.albedo.mul(micro.shade), grassAlbedo, prof.grass.mul(prof.on));
+      const urbanAlbedo = mix(urban.xyz, soil, town.soil);
+      const landAlbedo = mix(mix(natural, urbanAlbedo, urbanShare).mul(paint.albedo), stone, faced);
       // Falls: river water on steep facets is white water.
       // Standing water (a lake or the sea) takes no falls or white water: rivers run on
       // through lakes to their outlets, and their reaches there carry the inflow's
@@ -1183,23 +1225,6 @@ export class TerrainRenderer {
       // #8A7458, gray-brown #7E7568 in the cold, ochre dust #C4A26A in dry land, red clay
       // #A4583A on red rock and in the hot, wet tropics. Dirt roads are the soil, gravel a
       // paler mix of soil and stone #B4AA96, cobbles near towns stone #958B7C.
-      const roadTemp = climateHere.x.toVar();
-      const roadMoist = climateHere.z.toVar();
-      const coldSoil = smoothstep(6, -2, roadTemp);
-      const aridSoil = smoothstep(0.35, 0.15, roadMoist).mul(float(1).sub(coldSoil));
-      const redSoil = max(
-        ground.dry.mul(0.85),
-        smoothstep(17, 24, roadTemp).mul(smoothstep(0.55, 0.75, roadMoist)),
-      );
-      const soil = mix(
-        mix(
-          mix(vec3(0.254, 0.175, 0.098), vec3(0.209, 0.178, 0.138), coldSoil),
-          vec3(0.552, 0.356, 0.141),
-          aridSoil,
-        ),
-        vec3(0.371, 0.098, 0.042),
-        redSoil,
-      );
       const setts = vec3(0.292, 0.258, 0.202);
       const gravel = mix(soil, vec3(0.456, 0.402, 0.305), 0.5);
       const dirt = soil;
@@ -1361,7 +1386,20 @@ export class TerrainRenderer {
       If(this.parts.shine.greaterThan(0.5), () => {
         shine.assign(sheen.add(sparkle).add(glints));
       });
-      const lit = withShoulders.add(vec3(1, 0.7, 0.38).mul(glow)).add(shine);
+      const lit = withShoulders
+        .add(vec3(1, 0.7, 0.38).mul(glow))
+        .add(shine)
+        .toVar();
+      If(this.debugCover.greaterThan(0.5), () => {
+        const covers = vec3(ground.rock, snow, max(ground.snowy.sub(snow), 0));
+        lit.assign(
+          select(
+            this.debugCover.greaterThan(1.5),
+            inputs.color,
+            max(covers, inputs.color.mul(0.35)),
+          ),
+        );
+      });
       return L.applyAerial(lit, apInscatter, apTransmittance);
     })();
     return material;

@@ -15,6 +15,11 @@
  *   ±2 cells under 2,500 m whose ground lies between 1,200 and 3,800 m (bare rock rather than ice);
  * - sandstone: sandstone in a dry biome (hot, cold, rocky or red-rock desert, shrubland), the
  *   cell of the most relief within ±2 cells under 1,500 m.
+ * - field (WP-2.44): a field's edge: a farmable lowland cell under 300 m where the farmland's
+ *   decision (the terrain shader's `farmCover` from the graph's habitability and the biome,
+ *   without its noise) crosses its middle within a cell of its center; `walk` stands 25 m off the
+ *   field on its open side facing across the edge, pitched 8° down; `high` and `oblique` as for
+ *   the beach.
  * - beach (WP-2.43): a dry coastal cell under 30 m with the sea beside it and the least relief;
  *   on its level-6 bake, the beach sample (the tile's sand cover) 1 to 4 m high nearest the
  *   cell's center with the sea within 200 m: `walk` stands on it facing along the shore (the
@@ -36,6 +41,8 @@ import { DEG } from '../src/core/units';
 import { Vec3d } from '../src/core/vec3d';
 import { bearing } from '../src/app/bench/path';
 import { Biome, TileCover } from '../src/world/biomes';
+import { FARMABLE_BIOMES } from '../src/render/common/palette';
+import { habitabilityAt } from '../src/render/common/habitabilityTexture';
 import { COARSE_RESOLUTION } from '../src/world/coarsePass';
 import { offsetPoint } from '../src/world/edits/frame';
 import { TileSynthesizer, tileSettlements } from '../src/world/gpu/tileSynth';
@@ -50,13 +57,24 @@ import { testGpu } from '../tests/gpu/device';
 import { previewWorld } from './previewWorld';
 
 const env = process.env;
+const smooth = (a: number, b: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+/** The biome of a tile sample's material word. */
+const biomeOf = (m: number) => m & 0xff;
 const LEVEL = 6;
 /** The window's half width (m) round the chosen cell. */
 const HALF = 6000;
-type Kind = 'granite' | 'sandstone' | 'beach';
+type Kind = 'granite' | 'sandstone' | 'beach' | 'field';
 const KINDS = (env.KINDS ?? 'granite,sandstone').split(',') as Kind[];
 /** The most relief (m) within ±2 cells a pick may have: a ridge or a cliff, not a whole range. */
-const MAX_RELIEF: Record<Kind, number> = { granite: 2500, sandstone: 1500, beach: 1e9 };
+const MAX_RELIEF: Record<Kind, number> = {
+  granite: 2500,
+  sandstone: 1500,
+  beach: 1e9,
+  field: 1e9,
+};
 /** The top is looked for within this distance (m) of the picked cell's center. */
 const TOP_REACH = 2000;
 /** Coasts warm enough for a sunny beach at the views' date. */
@@ -129,7 +147,17 @@ it('finds a granite ridge, a sandstone cliff or a beach and lays out their views
       if (i < 1 || j < 1 || i >= n - 1 || j >= n - 1) return false;
       return [-1, 1, -n, n].some((o) => h[c + o]! < -2);
     };
+    const hab = built.graph.habitability;
+    const coarseN = Math.round(Math.sqrt(hab.length / 6));
+    const farmDecision = (d: Readonly<Vec3d>, b: number) =>
+      FARMABLE_BIOMES.has(b) ? smooth(0.25, 0.45, habitabilityAt(hab, coarseN, d)) : 0;
     const accepts = (k: Kind, c: number) => {
+      if (k === 'field') {
+        if (!(h[c]! > 10 && h[c]! < 300) || lake[c]! > 0 || !FARMABLE_BIOMES.has(biome[c]!))
+          return false;
+        const m = farmDecision(cellCenterDirection(n, c), biome[c]!);
+        return m > 0.42 && m < 0.58;
+      }
       if (k === 'beach')
         return (
           h[c]! > 2 && h[c]! < 30 && lake[c]! <= 0 && WARM_COAST.has(biome[c]!) && seaBeside(c)
@@ -173,8 +201,8 @@ it('finds a granite ridge, a sandstone cliff or a beach and lays out their views
       for (let c = 0; c < h.length; c++) {
         if (!accepts(kind, c)) continue;
         const r = relief(c);
-        // The beach: the least relief (the score's sign turned); the rest: the most.
-        const score = kind === 'beach' ? 1e6 - r : r;
+        // The beach and the field: the least relief (the score's sign turned); the rest: the most.
+        const score = kind === 'beach' || kind === 'field' ? 1e6 - r : r;
         if (r > 0 && score > bestRelief && r < MAX_RELIEF[kind]) {
           bestRelief = score;
           best = c;
@@ -221,6 +249,71 @@ it('finds a granite ridge, a sandstone cliff or a beach and lays out their views
         return t.height[(sy + TILE_BORDER) * TILE_STRIDE + sx + TILE_BORDER]!;
       };
       const ll = (d: Readonly<Vec3d>) => ({ lat: Math.asin(d.y), lon: Math.atan2(d.x, d.z) });
+      if (kind === 'field') {
+        const biomeAt = (d: Readonly<Vec3d>) => {
+          const uv = directionToCubeFace(d);
+          const tx = Math.min((1 << LEVEL) - 1, Math.floor(uv.u * (1 << LEVEL)));
+          const ty = Math.min((1 << LEVEL) - 1, Math.floor(uv.v * (1 << LEVEL)));
+          const t = tiles.get(tileKeyString(tileKey(uv.face as CubeFace, LEVEL, tx, ty)));
+          if (!t) return -1;
+          const sx = Math.round(uv.u * size - tx * TILE_TEXELS);
+          const sy = Math.round(uv.v * size - ty * TILE_TEXELS);
+          return biomeOf(t.material[(sy + TILE_BORDER) * TILE_STRIDE + sx + TILE_BORDER]!);
+        };
+        // Farmland as the shader decides it, without the noise and the slope's gate.
+        const farmAt = (d: Readonly<Vec3d>) => smooth(0.35, 0.65, farmDecision(d, biomeAt(d)));
+        const spacing = 60;
+        let pick: { d: Vec3d; field: Vec3d; r: number } | null = null;
+        for (let y = -HALF / 2; y <= HALF / 2; y += spacing)
+          for (let x = -HALF / 2; x <= HALF / 2; x += spacing) {
+            const r2 = x * x + y * y;
+            if (pick && r2 >= pick.r) continue;
+            const d = at(x, y);
+            const v = heightAt(d);
+            if (!(v > 5) || farmAt(d) > 0.05) continue;
+            // Open ground with a field 60 m off and level ground between.
+            for (let k = 0; k < 8; k++) {
+              const a = (k / 8) * 2 * Math.PI;
+              const f = at(x + 60 * Math.cos(a), y + 60 * Math.sin(a));
+              if (farmAt(f) > 0.95 && Math.abs(heightAt(f) - v) < 6) {
+                pick = { d, field: f, r: r2 };
+                break;
+              }
+            }
+          }
+        if (!pick) {
+          console.log(`seed ${seedName}: no field edge near the cell`);
+          found.delete(kind);
+          continue;
+        }
+        const eyeH = heightAt(pick.d);
+        const heading = bearing(pick.d, pick.field);
+        const highEye = offsetPoint(pick.d, heading, -4500, 0, R);
+        const obliqueEye = offsetPoint(pick.d, heading, -2500, 0, R);
+        const aimAt = (alt: number, back: number) =>
+          Math.max(-20 * DEG, Math.atan2(eyeH - alt, back));
+        console.log(
+          `seed ${seedName} field: ${eyeH.toFixed(1)} m at ${(ll(pick.d).lat / DEG).toFixed(4)}, ${(ll(pick.d).lon / DEG).toFixed(4)}`,
+        );
+        views.push({
+          seed: seedName,
+          kind,
+          walk: { ...ll(pick.d), heading, pitch: -8 * DEG, height: 1.7 },
+          high: {
+            ...ll(highEye),
+            heading: bearing(highEye, pick.d),
+            pitch: aimAt(heightAt(highEye) + 2000, 4500),
+            ground: 2000,
+          },
+          oblique: {
+            ...ll(obliqueEye),
+            heading: bearing(obliqueEye, pick.d),
+            pitch: aimAt(heightAt(obliqueEye) + 300, 2500),
+            ground: 300,
+          },
+        });
+        continue;
+      }
       if (kind === 'beach') {
         const coverAt = (d: Readonly<Vec3d>) => {
           const uv = directionToCubeFace(d);

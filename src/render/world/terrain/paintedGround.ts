@@ -81,6 +81,8 @@ export const PAINT_RANGE = [150, 400] as const;
 export const ROW_FADE = [0.35, 0.8] as const;
 /** The paint fades out as a pixel's smaller extent on the ground grows between these sizes (m). */
 export const PAINT_PIXEL = [0.3, 1.2] as const;
+/** How far the detail noise moves sand's edges: aridity, coast distance (m) and height (m). */
+export const SAND_WANDER = { aridity: 0.1, shore: 45, height: 2.5 } as const;
 /** The second tiling: an integer turn (atan(1/2), √5 longer) over this many first tiles. */
 export const SECOND_TILES = 4;
 export const SECOND_TURN = [
@@ -199,6 +201,11 @@ export interface PaintCover {
   road: F;
   /** A road's grass verge or median 0..1: grass, whatever the ground beside. */
   verge: F;
+  /** The land's detail noise −1..1: the sand's edges wander (WP-2.44, D-245). */
+  detail: F;
+  /** A planned town's ground of earth or grass 0..1 (WP-2.44), and the grass's share of it. */
+  town: F;
+  townGrass: F;
 }
 
 /** What `PaintedGround.sample` needs at a fragment. */
@@ -251,19 +258,29 @@ export function paintWeights(c: PaintCover): F[] {
   // Green ground (the palette's grass and pasture) is grass; the rest bare: sand in deserts
   // and on beaches, else dirt.
   const green = max(c.base.y.sub(max(c.base.x, c.base.z)).mul(14).clamp(0, 1), c.verge);
-  const desert = smoothstep(0.45, 0.75, c.aridity);
-  const beach = smoothstep(150, 40, c.shore).mul(smoothstep(10, 3, c.height));
+  // The edges wander with the detail noise (cells of 16 to 256 m): tens of meters on a beach.
+  const desert = smoothstep(0.45, 0.75, c.aridity.add(c.detail.mul(SAND_WANDER.aridity)));
+  const beach = smoothstep(150, 40, c.shore.add(c.detail.mul(SAND_WANDER.shore))).mul(
+    smoothstep(10, 3, c.height.add(c.detail.mul(SAND_WANDER.height))),
+  );
   const sandy = max(desert, beach).mul(one.sub(green));
   const road = c.road.clamp(0, 1);
-  const off = one.sub(road);
+  const town = c.town.clamp(0, 1).mul(one.sub(road));
+  const off = one.sub(road).sub(town).max(0);
   const isCrop = (k: number) => smoothstep(0.5, 0, abs(c.crop.sub(k)));
   const w: Record<string, F> = {
     grass: open
       .mul(one.sub(sandy))
       .mul(green)
       .add(farm.mul(isCrop(3)))
-      .mul(off) as F,
-    dirt: open.mul(one.sub(sandy)).mul(one.sub(green)).mul(off).add(road) as F,
+      .mul(off)
+      .add(town.mul(c.townGrass)) as F,
+    dirt: open
+      .mul(one.sub(sandy))
+      .mul(one.sub(green))
+      .mul(off)
+      .add(road)
+      .add(town.mul(one.sub(c.townGrass))) as F,
     sand: open.mul(sandy).mul(off) as F,
     granite: rock.mul(one.sub(c.dry)).mul(off) as F,
     sandstone: rock.mul(c.dry).mul(off) as F,
