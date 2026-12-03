@@ -107,6 +107,7 @@ import type { RiverIndex } from '../../../world/riverIndex';
 import type { InfraScene } from '../infra/infraScene';
 import type { TerrainEdits } from '../../../world/edits';
 import { HabitabilityTexture } from '../../common/habitabilityTexture';
+import { LandformTexture } from '../../common/landformTexture';
 import { CityGround } from '../city/cityGround';
 import {
   LightShading,
@@ -469,6 +470,13 @@ export class TerrainRenderer {
   private tunnels: TunnelTables | null = null;
   private lights: LightTables | null = null;
   private habitability = new HabitabilityTexture(null, 1);
+  /** The landform masks' second word: layered rock, crest age, hardness (WP-2.42). */
+  private landform = new LandformTexture();
+  /**
+   * 1 shades by cragginess (WP-2.42: soft, rounded or faceted per face), 0 facets every face as
+   * before (with `land.facets` at 1).
+   */
+  readonly crags = uniform(1);
   /** Road, pavement and night-light settings. */
   readonly roadStyle = new RoadStyle();
   /** The eye for the road profile's frame, split for precision (set by `update`). */
@@ -875,8 +883,15 @@ export class TerrainRenderer {
     if (holes) this.mouthDepthMaterial = depth;
     else this.depthMaterial = depth;
     // Meshes carry no rotation or scale, so object space is world space.
-    const smoothNormal = normalize(up.sub(inputs.slope.mul(exaggeration)));
     const radial = normalize(up);
+    // The smooth normal (WP-2.42): the drawn surface's from the vertices, exaggerated as the
+    // heights are (its gradient up − n / (n · up) scaled).
+    const vertexNormal = normalize(inputs.normal);
+    const smoothNormal = normalize(
+      radial
+        .mul(float(1).sub(exaggeration))
+        .add(vertexNormal.div(max(dot(vertexNormal, radial), 0.05)).mul(exaggeration)),
+    );
     const wrapped = inputs.wrapped;
     const L = this.lighting;
     material.colorNode = Fn(() => {
@@ -890,9 +905,7 @@ export class TerrainRenderer {
       // fragment to a helper, which still takes them); only in the draw of the tiles with a
       // mouth, so the early depth test stays on for the rest (WP-2.14a).
       if (holes) this.openMouths(roads, tunnelStart, tunnelCount, exaggeration);
-      // Flat facets: each triangle's own normal.
-      const normal = facetNormal(positionWorld, radial, smoothNormal, this.land.facets).toVar();
-      // The land's inputs at the face's center, so its albedo is constant per face.
+      // The land's inputs at the face's center, so its albedo can be constant per face.
       const face = new FaceSampler(grid, tileUniform, morph, radius, this.land.facets);
       const faceUp = normalize(face.at(up)).toVar();
       const faceHeight = face.at(rawHeight).toVar();
@@ -902,15 +915,50 @@ export class TerrainRenderer {
       const faceJitter = face.jitter.toVar();
       const faceSpacing = face.spacing.toVar();
       const faceLandform = face.at(inputs.landform).toVar();
+      const faceForest = face.at(surfaceAttr.w).toVar();
       // The face's center from the camera-relative position (meters, precise near the camera)
       // plus the eye, the same for every pixel: the field it lies in.
       const faceField = normalize(L.planetPosition(face.at(positionWorld)))
         .mul(radius)
         .toVar();
       const planet = L.planetPosition(positionWorld);
+      const climateHere = this.climate.sample(radial);
+      const climateFace = this.climate.sample(faceUp).toVar();
+      const settledFace = this.habitability.sample(faceUp).toVar();
+      // Soft, rounded or faceted (WP-2.42, P-029): the face's cragginess picks how far its
+      // normal leans from the smooth one to its own plane, and whether its colors are its
+      // own (rounded and faceted) or the pixel's (soft).
+      const band = this.land
+        .facetBand(
+          this.land.cragginess({
+            steep: length(faceSlope),
+            rock: this.landform.sample(faceUp),
+            landform: faceLandform,
+            forest: faceForest,
+            climate: climateFace,
+            height: faceHeight,
+            up: faceUp,
+            settled: settledFace,
+          }),
+          faceJitter,
+        )
+        .mul(this.crags)
+        .add(float(1).sub(this.crags))
+        .toVar();
+      const perFace = step(0.25, band).mul(this.land.facets).toVar();
+      // Flat facets on crags: each triangle's own normal (derivatives in uniform control flow).
+      const normal = facetNormal(
+        positionWorld,
+        radial,
+        smoothNormal,
+        this.land.facets.mul(band),
+      ).toVar();
+      const pick = <T extends TslNode<'float'> | TslNode<'vec3'> | TslNode<'vec4'>>(
+        pixel: T,
+        own: T,
+      ) => mix(pixel, own, perFace) as unknown as T;
       // Sunlight, cloud shadow and sky light once for every layer shaded here.
       const at = L.at(positionWorld);
-      const climateHere = this.climate.sample(radial);
       const bed = inputs.color;
       // Rivers draw on land only: skip their loop out at sea.
       const offshore = rawHeight.lessThan(heightWidth.negate());
@@ -964,17 +1012,17 @@ export class TerrainRenderer {
       };
       If(this.parts.surface.greaterThan(0.5), () => {
         const g = this.land.surface({
-          albedo: faceBed,
-          slope: faceSlope,
-          height: faceHeight,
-          up: faceUp,
-          climate: this.climate.sample(faceUp),
-          wrapped: faceWrapped,
+          albedo: pick(inputs.color, faceBed),
+          slope: pick(inputs.slope, faceSlope),
+          height: pick(rawHeight, faceHeight),
+          up: normalize(pick(radial, faceUp)),
+          climate: pick(climateHere, climateFace),
+          wrapped: pick(wrapped, faceWrapped),
           forest: surfaceAttr.w,
-          face: { spacing: faceSpacing, jitter: faceJitter },
-          landform: faceLandform,
-          settled: this.habitability.sample(faceUp),
-          fieldPoint: faceField,
+          face: { spacing: faceSpacing, jitter: faceJitter, faceted: perFace },
+          landform: pick(inputs.landform, faceLandform),
+          settled: pick(this.habitability.sample(radial), settledFace),
+          fieldPoint: pick(normalize(planet).mul(radius), faceField),
         });
         ground.albedo.assign(g.albedo);
         ground.snow.assign(g.snow);
@@ -1386,6 +1434,15 @@ export class TerrainRenderer {
     this.cityGround = world?.infra
       ? new CityGround(world.infra.lights.length / 8, world.radius)
       : null;
+    // The rock's masks for the cragginess, read back from the synthesizer once per world.
+    this.landform.set(null);
+    if (world && typeof world.synth?.readMasks === 'function')
+      world.synth
+        .readMasks()
+        .then((m) => {
+          if (this.world === world) this.landform.set(m);
+        })
+        .catch(() => {});
     const oldHabitability = this.habitability;
     this.habitability = world?.infra
       ? new HabitabilityTexture(world.infra.habitability, world.infra.habitabilityResolution)
@@ -2350,5 +2407,6 @@ export class TerrainRenderer {
     this.depthMaterial.dispose();
     this.mouthMaterial.dispose();
     this.mouthDepthMaterial.dispose();
+    this.landform.dispose();
   }
 }

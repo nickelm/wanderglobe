@@ -94,6 +94,12 @@ export interface LandInputs {
     spacing: F;
     /** Per-face random value in [0, 1): dithers the shade thresholds. */
     jitter: F;
+    /**
+     * How far the colors go per face, 0..1, by fragment (WP-2.42: per face on crags, per pixel
+     * on soft ground; default `facets`). The other inputs should then be the face's values
+     * mixed with the fragment's by the same weight.
+     */
+    faceted?: F;
   };
   /** Landform masks: aridity and glaciation, 0..1, and farmable biome, 0..1. */
   landform?: V3;
@@ -108,6 +114,56 @@ export interface LandInputs {
    */
   fieldPoint?: V3;
 }
+
+/** What `cragginess` reads, at a face's center. */
+export interface CragInputs {
+  /** Tan of the face's physical slope. */
+  steep: F;
+  /** The landform masks' second word: warm coast, layered rock, crest age, hardness. */
+  rock: V4;
+  /** Aridity, glaciation, farmable biome. */
+  landform: V3;
+  /** Forest density 0..1. */
+  forest: F;
+  climate: V4;
+  height: F;
+  up: V3;
+  /** Habitability 0..1. */
+  settled: F;
+}
+
+/**
+ * Cragginess tuning (WP-2.42, D-227): slopes as tan of the angle, temperatures in °C. The
+ * steepness ramp shifts by `hardShift` per unit of hardness from 0.5 (granite 0.12 sooner,
+ * loess 0.08 later).
+ */
+export const CRAG = {
+  /** Steep ground: from about 17° to 32°. */
+  steep: [0.3, 0.62],
+  hardShift: 0.24,
+  /** Young ranges (crest age 0) keep facets from about 12° to 24°, at this weight. */
+  young: [0.22, 0.45],
+  youngWeight: 0.85,
+  /** Layered dry rock: its cliffs and benches from about 11° to 24°. */
+  strata: [0.2, 0.45],
+  /** Glacial ground: cirques, knobs, horns, from about 14° to 27°, at this weight. */
+  ice: [0.25, 0.5],
+  iceWeight: 0.6,
+  /** Snow lies from 1 °C (full by −3 °C) and holds to about 30–45°. */
+  snowT: [1, -3],
+  snowHolds: [0.55, 1.0],
+  snowSoftens: 0.85,
+  /** Grass on warm, wet ground holds to about 24–38°. */
+  grassHolds: [0.45, 0.8],
+  grassSoftens: 0.6,
+  /** Fields hold to about 11–22°. */
+  fieldsHold: [0.2, 0.4],
+  /** The forest floor holds to about 31–45°. */
+  forestHolds: [0.6, 1.0],
+  forestSoftens: 1,
+  /** The band edges' dither by the face's jitter (in thirds). */
+  dither: 0.5,
+} as const;
 
 /** What `snowSparkle` needs at a fragment. */
 export interface SparkleInputs {
@@ -500,6 +556,61 @@ export class LandShading {
     return mix(smooth, face, faceted) as F;
   }
 
+  /**
+   * Cragginess 0..1 (WP-2.42, P-029, D-227): how far the ground keeps its carved facets, from
+   * the face's steepness (tan of its physical slope), the rock's hardness, the youth of its
+   * range, layered dry rock and glacial ground, softened by the cover that rounds it where
+   * it can hold the slope: snow, grass on warm, wet ground, fields and the forest floor.
+   * Read at the face's center, so it is one value per face.
+   */
+  cragginess(i: CragInputs): F {
+    const c = CRAG;
+    const steep = i.steep;
+    const hard = i.rock.w;
+    const young = float(1).sub(i.rock.z);
+    // Steep ground is crag, sooner on hard rock and later on soft.
+    const shift = hard.sub(0.5).mul(-c.hardShift);
+    const slope = smoothstep(shift.add(c.steep[0]), shift.add(c.steep[1]), steep);
+    // Young ranges, layered dry rock and glacial ground stay carved on moderate slopes.
+    const youth = young.mul(smoothstep(c.young[0], c.young[1], steep)).mul(c.youngWeight);
+    const strata = i.rock.y
+      .mul(smoothstep(0.3, 0.75, i.landform.x))
+      .mul(smoothstep(c.strata[0], c.strata[1], steep));
+    const ice = i.landform.y.mul(smoothstep(c.ice[0], c.ice[1], steep)).mul(c.iceWeight);
+    const carved = max(max(slope, youth), max(strata, ice));
+    // Soft cover, each up to the slope it holds.
+    const t = this.surfaceTemperature(i.climate, i.height, i.up);
+    const snow = smoothstep(c.snowT[0], c.snowT[1], t).mul(
+      float(1).sub(smoothstep(c.snowHolds[0], c.snowHolds[1], steep)),
+    );
+    const annualMean = i.climate.x.sub(
+      earthElevationNode(i.height, i.climate.w, this.reliefScale).mul(LAPSE_RATE),
+    );
+    const grass = smoothstep(0.3, 0.55, i.climate.z)
+      .mul(smoothstep(3, 10, annualMean))
+      .mul(float(1).sub(smoothstep(c.grassHolds[0], c.grassHolds[1], steep)));
+    const fields = i.landform.z
+      .mul(smoothstep(0.25, 0.45, i.settled))
+      .mul(float(1).sub(smoothstep(c.fieldsHold[0], c.fieldsHold[1], steep)));
+    const understory = i.forest.mul(
+      float(1).sub(smoothstep(c.forestHolds[0], c.forestHolds[1], steep)),
+    );
+    const soft = float(1)
+      .sub(snow.mul(c.snowSoftens))
+      .mul(float(1).sub(grass.mul(c.grassSoftens)))
+      .mul(float(1).sub(fields))
+      .mul(float(1).sub(understory.mul(c.forestSoftens)));
+    return clamp(carved.mul(soft), 0, 1) as F;
+  }
+
+  /**
+   * The facet band of a cragginess (WP-2.42): 0 soft (the smooth normal), 0.5 rounded (half
+   * way to the face's) or 1 faceted, dithered across the bands' edges by the face's jitter.
+   */
+  facetBand(crag: F, jitter: F): F {
+    return clamp(floor(crag.mul(3).add(jitter.sub(0.5).mul(CRAG.dither))), 0, 2).mul(0.5) as F;
+  }
+
   /** The land albedo for a fragment. */
   albedo(i: LandInputs): V3 {
     return this.surface(i).albedo;
@@ -521,8 +632,9 @@ export class LandShading {
     heading: F;
   } {
     // face, noise finer than a few facets would only speckle.
+    const facets = (i.face?.faceted ?? this.facets) as F;
     const footprint = i.face
-      ? (mix(length(fwidth(i.wrapped)), i.face.spacing, this.facets) as F)
+      ? (mix(length(fwidth(i.wrapped)), i.face.spacing, facets) as F)
       : undefined;
     const noise = this.detailNoise(i.wrapped, footprint).mul(this.detail);
     const moisture = i.climate.z;
@@ -538,13 +650,17 @@ export class LandShading {
         ? mix(
             continuous,
             this.faceShade(noise, length(i.slope), i.height, i.climate, i.face.jitter),
-            this.facets,
+            facets,
           )
         : continuous
     ) as V3;
     a = a.mul(shadeMul) as V3;
-    const faceted = (i.face ? this.facets : float(0)) as F;
-    const jitter = (i.face ? i.face.jitter : float(0.5)) as F;
+    // Per face, or per pixel on soft ground (WP-2.42): rock, snow and fields still switch
+    // crisply wherever the terrain is faceted at all, their edges following the noise rather
+    // than the facets, undithered; only with the facets off (FACETS=0) do they blend.
+    const faceted = (i.face ? facets : float(0)) as F;
+    const crisp = (i.face ? this.facets : float(0)) as F;
+    const jitter = (i.face ? mix(float(0.5), i.face.jitter, facets) : float(0.5)) as F;
     const steep = length(i.slope);
 
     // The field's crop and the heading of its rows, for the micro-facets' furrows.
@@ -556,7 +672,7 @@ export class LandShading {
     // the cell search.
     if (i.settled && i.landform) {
       const elevation = earthElevationNode(i.height, i.climate.w, this.reliefScale);
-      const farm = this.farmCover(i.settled, i.landform.z, steep, elevation, jitter, faceted);
+      const farm = this.farmCover(i.settled, i.landform.z, steep, elevation, jitter, crisp);
       // Derivatives stay outside the branch.
       const fieldFootprint = (footprint ?? length(fwidth(i.wrapped))) as F;
       const field = vec3(0).toVar();
@@ -614,7 +730,7 @@ export class LandShading {
       earthElevationNode(i.height, i.climate.w, this.reliefScale).mul(LAPSE_RATE),
     );
     const vegetated = smoothstep(0.3, 0.55, moisture).mul(smoothstep(3, 10, annualMean)) as F;
-    const rock = this.rockCover(steep, noise, jitter, faceted, vegetated);
+    const rock = this.rockCover(steep, noise, jitter, crisp, vegetated);
     // Three rock shades per face, or continuous noise.
     const rockShade = clamp(floor(noise.mul(0.8).add(jitter).mul(3)), 0, 2)
       .mul(0.18)
@@ -641,14 +757,9 @@ export class LandShading {
     a = this.wet(a);
 
     // Snow lies under evergreen canopy more than on it: forests stay dark in winter.
-    const snow = this.snowCover(
-      t,
-      steep,
-      moisture,
-      jitter,
-      faceted,
-      noise.mul(SNOW_PATCH) as F,
-    ).mul(float(1).sub(evergreen.mul(0.6)));
+    const snow = this.snowCover(t, steep, moisture, jitter, crisp, noise.mul(SNOW_PATCH) as F).mul(
+      float(1).sub(evergreen.mul(0.6)),
+    );
     // Two snow shades per face: sunlit faces still differ, as in the reference board.
     const snowTone = mix(float(1), step(0.5, jitter).mul(0.06).add(0.94), faceted);
     a = mix(a, this.snowColor.mul(snowTone), snow) as V3;
