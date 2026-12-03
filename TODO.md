@@ -57,6 +57,10 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 
 Open entries in `docs/decision-log.md`, each with what the code does today and a recommendation.
 
+- [ ] **D-244** the paint's frame: recommended, along the local up at the camera, carried by parallel transport (WP-2.44).
+- [ ] **D-245** organic cover edges: recommended, a seeded warp of the material's sample below the finest bake and noise on the sand's and fields' decisions (WP-2.44).
+- [ ] **D-246** the towns' own ground: recommended, trodden dirt and grass painted, setts and paved squares as they are (WP-2.44).
+- [ ] **D-247** snow on the ice sheet: recommended, firn however dry, rock from about 40°, bare ice glacier blue, snow's shade blue-gray (WP-2.44).
 - [ ] **D-096** the free camera: every build until phase 4, then `?dev`; P copies the view, G toggles collision; the wheel sets speed, not the field of view.
 - [ ] **P-002** the shape of the difficulty curve (cap 100 is set, D-052); **P-005** binding versus defeating an aspect.
 - [ ] **D-158** faction switching: recommended, a new game only for now.
