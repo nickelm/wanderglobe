@@ -156,3 +156,77 @@ export function sharesNode(meanT: F): { conifer: F; tropical: F } {
     tropical: smoothstep(18, 24, meanT) as F,
   };
 }
+
+/**
+ * The gradient of trilinear value noise with smoothstep weights, per lattice unit: `at` gives the
+ * lattice value at a corner offset (0 or 1 on each axis), `f` the point's place in its cell
+ * (0..1 on each axis). Analytic, so it takes no derivatives and may run in any branch (WP-2.42b).
+ */
+export function valueNoiseGradient(at: (dx: number, dy: number, dz: number) => F, f: V3): V3 {
+  const u = f.mul(f).mul(f.mul(-2).add(3));
+  const du = f.mul(float(1).sub(f)).mul(6);
+  const c000 = at(0, 0, 0);
+  const c100 = at(1, 0, 0);
+  const c010 = at(0, 1, 0);
+  const c001 = at(0, 0, 1);
+  const c110 = at(1, 1, 0);
+  const c101 = at(1, 0, 1);
+  const c011 = at(0, 1, 1);
+  const c111 = at(1, 1, 1);
+  const kx = c100.sub(c000);
+  const ky = c010.sub(c000);
+  const kz = c001.sub(c000);
+  const kxy = c110.sub(c010).sub(c100).add(c000);
+  const kyz = c011.sub(c010).sub(c001).add(c000);
+  const kxz = c101.sub(c001).sub(c100).add(c000);
+  const kxyz = c111.sub(c011).sub(c101).sub(c110).add(c100).add(c010).add(c001).sub(c000);
+  const gx = kx.add(kxy.mul(u.y)).add(kxz.mul(u.z)).add(kxyz.mul(u.y).mul(u.z)).mul(du.x);
+  const gy = ky.add(kxy.mul(u.x)).add(kyz.mul(u.z)).add(kxyz.mul(u.x).mul(u.z)).mul(du.y);
+  const gz = kz.add(kyz.mul(u.y)).add(kxz.mul(u.x)).add(kxyz.mul(u.x).mul(u.y)).mul(du.z);
+  return vec3(gx, gy, gz) as V3;
+}
+
+/**
+ * The gradient of `lumpNode` (per meter, on the sea-level sphere's frame): the canopy's lumps
+ * as a bump on the shell's smooth normal (WP-2.42b).
+ */
+export const lumpGradientNode = Fn(([p, seed]: [V3, U]) => {
+  const q = p.div(LUMP_CELL);
+  const i = ivec3(floor(q)).toVar();
+  const s = seeded(seed, SEED_LUMP);
+  const at = (dx: number, dy: number, dz: number) =>
+    hashBitsNode(cellHashNode(i.add(ivec3(dx, dy, dz)) as I3, s), 0);
+  // lumpNode is twice the trilinear value less one.
+  return valueNoiseGradient(at, q.sub(floor(q)) as V3).mul(2 / LUMP_CELL);
+}) as unknown as (p: V3, seed: U) => V3;
+
+/** Seed of the crowns' snow pattern (WP-2.42b). */
+const SEED_CROWN_SNOW = 0x4d2a61;
+
+/**
+ * Value noise in [-1, 1] on a lattice of `cell` m at sea-level point `p`: the pattern of crowns
+ * that hold snow on the canopy shell's soft faces (WP-2.42b). Inlined: call it inside a `Fn`.
+ */
+export function crownNoiseNode(p: V3, cell: number, seed: U): F {
+  const q = p.div(cell);
+  const i = ivec3(floor(q)).toVar();
+  const t = q.sub(floor(q));
+  const u = t.mul(t).mul(t.mul(-2).add(3)).toVar();
+  const s = seeded(seed, SEED_CROWN_SNOW);
+  const at = (dx: number, dy: number, dz: number) =>
+    hashBitsNode(cellHashNode(i.add(ivec3(dx, dy, dz)) as I3, s), 0);
+  const lerp = (a: F, b: F, k: F) => a.add(b.sub(a).mul(k)) as F;
+  const x0 = lerp(
+    lerp(at(0, 0, 0), at(1, 0, 0), u.x as F),
+    lerp(at(0, 1, 0), at(1, 1, 0), u.x as F),
+    u.y as F,
+  );
+  const x1 = lerp(
+    lerp(at(0, 0, 1), at(1, 0, 1), u.x as F),
+    lerp(at(0, 1, 1), at(1, 1, 1), u.x as F),
+    u.y as F,
+  );
+  return lerp(x0, x1, u.z as F)
+    .mul(2)
+    .sub(1) as F;
+}
