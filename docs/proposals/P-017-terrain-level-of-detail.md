@@ -918,6 +918,16 @@ The summit and the walk with the painted ground (WP-2.43b as handed over) and wi
 
 Reading. On lavapipe the paint costs less than the runs resolve: the runs without it were no faster (the same code differs by up to a tenth from run to run, see WP-2.42b above). The summit's camera stands high, so few of its pixels lie within 400 m and under a pixel of 1.2 m; the walk's do, under the trees and in the open. Each painted pixel reads two materials, each from one or two projections, each from one or two tilings, of two textures: 4 to 16 texture reads, 8 in the common case of one projection and two tilings; a GPU pays for those in texture bandwidth, which lavapipe does not model. The kit takes 22.0 MiB of GPU memory with mipmaps (the benchmark's `GPU memory` column counts the scene's buffers, not these textures) and about 2 s of one CPU thread at startup, in a worker. Whether the integrated GPU can spare it is the G14 run below.
 
+Then the checks, every second frame (`CHECKS=1`, `CHECK_EVERY=2`, `CHECK_CONTROL=1`), and the summit's again without the paint:
+
+| Path                | Checked frames | Cracks: frames / max px | T-junctions | Pops: frames / max px / p95 | Pops of the selection: frames / max px | Coplanar: frames / max px |
+| ------------------- | -------------: | ----------------------: | ----------: | --------------------------: | -------------------------------------: | ------------------------: |
+| summit              |             31 |                   0 / 0 |       0 / 0 |          20 / 4,111 / 4,014 |                                2 / 670 |                     0 / 0 |
+| summit, `OFF=paint` |             31 |                   0 / 0 |       0 / 0 |              11 / 592 / 445 |                                3 / 718 |                     0 / 0 |
+| walk                |             47 |                   1 / 1 |       0 / 0 |                8 / 155 / 27 |                               10 / 155 |                     0 / 0 |
+
+No coplanar pixel and no T-junction; the walk's one crack pixel is the known one (D-229). The pops of the selection (what splits and merges change) are the same with the paint and without. The pop check proper, which also counts the geomorph's step within a frame, finds more on the summit with the paint (up to 4,111 pixels of 225,280 changing by more than 16 of 255, against 592): where the morph moves the ground up or down, the paint, projected along the world's axes rather than the local up, slides sideways a little, and painted detail shows that motion where a plain color did not. The walk, where the camera is near the ground and the morph's steps are small, is unchanged. A projection along the local up on gentle ground (D-240's option b) would not slide; whether the slide shows in motion is for the G14.
+
 ### For the G14 run of WP-2.43 (Niklas)
 
 In PowerShell, from the repository's folder, as for WP-2.42c: plugged in, Armoury Crate (or G-Helper) in _Standard_, full screen on the external display, Task Manager open on Performance. Each `npm run bench` flies the summit and the walk once; four runs per GPU, about three minutes each.
