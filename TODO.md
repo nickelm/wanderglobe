@@ -87,10 +87,8 @@ Decided on 2026-12-01: D-131 (the shared build budget stays at 8 ms), D-132 (zon
 
 Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): one line each, with the ids, the branch, the subject and the date. The merge that brings an id to `main` deletes its line.
 
-- D-189 to D-191: `claude/vigilant-bohr-26kl2c`, WP-2.40 (mountain ridges), 2026-12-02.
-- P-032, D-220 to D-223 and WP-2.41: `claude/vigilant-bohr-26kl2c`, rolling lowlands and the age of mountains (Niklas's review of WP-2.40), 2026-12-02.
-- D-224 to D-229 and WP-2.42: `claude/vigilant-bohr-26kl2c`, smooth shading on soft ground (P-029) and the rolling lowlands' decisions, 2026-12-02.
-- D-230 to D-237, P-033 and WP-2.43: `claude/vigilant-bohr-26kl2c`, smooth shading everywhere, interesting terrain as a rule, terrain textures near the ground, the laptop GPU's frame time (Niklas's review of 2026-12-03), 2026-12-03.
+- D-237: `claude/vigilant-bohr-26kl2c`, reserved with D-230 to D-236 (Niklas's review of 2026-12-03) and not yet used; held for WP-2.43, 2026-12-03.
+- D-238 to D-243: `claude/vigilant-bohr-26kl2c`, WP-2.43 (painted ground, P-033), 2026-12-03.
 
 ## Known Gaps
 
