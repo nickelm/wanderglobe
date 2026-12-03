@@ -8,7 +8,7 @@
  * ?weather=<preset>, ?dev (the debug panel and `window.wanderglobe`), ?bench=all|walk,summit,…
  * (the terrain benchmark, bench/browserBench.ts; ?benchSettle= seconds, ?benchOff=cover,trees
  * switches layers off, ?benchTry=prepass switches trials on, ?timestamps=0 runs without GPU
- * timestamp queries), ?prepass=0 (and ?prepassPush=), ?singleSided=0, ?holes=0 and ?lists=old
+ * timestamp queries), ?prepass=0 (and ?prepassPush=, ?prepassSlope=, ?prepassUnits=), ?singleSided=0, ?holes=0 and ?lists=old
  * (WP-2.11b's terrain changes, each switchable).
  */
 import { SEGMENT_LIST_LEVELS } from '../render/common/water/riverTables';
@@ -344,6 +344,10 @@ async function main(): Promise<void> {
   // ?holes=0: the terrain without the tunnel mouths' discard, to measure what it costs.
   globe.terrain.mouthHoles = query.get('holes') !== '0';
   if (query.has('prepassPush')) globe.terrain.prepassPush.value = Number(query.get('prepassPush'));
+  // ?prepassSlope=, ?prepassUnits=: the pre-pass's depth bias by slope and constant (D-236);
+  // 0 and 0 draw it without, as before.
+  if (query.has('prepassSlope')) globe.terrain.prepassSlope = Number(query.get('prepassSlope'));
+  if (query.has('prepassUnits')) globe.terrain.prepassUnits = Number(query.get('prepassUnits'));
   globe.terrain.singleSided = query.get('singleSided') !== '0';
   if (query.get('lists') === 'old') {
     SEGMENT_LIST_LEVELS.fine = [6];

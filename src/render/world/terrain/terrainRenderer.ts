@@ -317,6 +317,17 @@ const LIGHTS_NEAR: [number, number] = [2_000, 6_000];
 export const PREPASS_PUSH = 1e-5;
 /** And as a share of the vertex's distance from its tile's origin: float32 rounding there. */
 export const PREPASS_ROUNDING = 1e-5;
+/**
+ * The pre-pass's depth bias by the triangle's depth slope (WebGPU's `depthBiasSlopeScale`, in
+ * pixels' worth of the slope), and its constant bias in the depth format's steps. The push
+ * above is a share of the distance and the same at every angle, but where a triangle is seen
+ * nearly edge-on its depth changes by a large share of the distance from one pixel to the next,
+ * and the two passes' rasterizers place its pushed and unpushed edges a fraction of a pixel
+ * apart: the shaded pass then fails the depth test along those edges and the sky shows through
+ * (the holes of D-099, Niklas, 2026-12-03). A bias by the slope grows exactly there (D-236).
+ */
+export const PREPASS_SLOPE = 2;
+export const PREPASS_UNITS = 1;
 
 export class TerrainRenderer {
   readonly group = new Group();
@@ -457,6 +468,12 @@ export class TerrainRenderer {
   mouthHoles = true;
   /** Scales the pre-pass's push (`?prepassPush=`), for finding the least that works. */
   readonly prepassPush = uniform(1);
+  /**
+   * The pre-pass's slope-scaled and constant depth bias (`?prepassSlope=`, `?prepassUnits=`;
+   * PREPASS_SLOPE, PREPASS_UNITS). Pipeline state: read when the materials are built.
+   */
+  prepassSlope = PREPASS_SLOPE;
+  prepassUnits = PREPASS_UNITS;
   private readonly twins = new Map<Mesh, Mesh>();
   private twinsShown = new Set<Mesh>();
   /** Each forested tile mesh's shell, sharing its geometry and userData. */
@@ -851,6 +868,11 @@ export class TerrainRenderer {
     // away from the camera so the shaded pass passes the depth test on it and nowhere behind.
     const depth = new MeshBasicNodeMaterial({ side: this.oneSided ? FrontSide : DoubleSide });
     depth.colorWrite = false;
+    // Pushed back further where the triangle is seen edge-on (PREPASS_SLOPE): positive is away
+    // from the camera, and three flips the sign for the reversed depth buffer.
+    depth.polygonOffset = this.prepassSlope !== 0 || this.prepassUnits !== 0;
+    depth.polygonOffsetFactor = this.prepassSlope;
+    depth.polygonOffsetUnits = this.prepassUnits;
     // The same vertex code as the shaded pass (its position node, varyings and all), so a GPU's
     // compiler rounds both alike; then pushed away from the eye by a share of the distance and
     // by enough to cover the rounding of coordinates as large as the tile (near the camera a
