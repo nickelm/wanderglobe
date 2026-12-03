@@ -161,6 +161,7 @@ import {
 import type { TileGeometry } from '../../common/terrain/tileMesh';
 import type { MeshOptions, TileViewMode } from '../../common/terrain/tileMesh';
 import { MicroFacets } from './microFacets';
+import { PaintedGround } from './paintedGround';
 import { LodCut, MORPH_RATE } from '../../common/terrain/lodCut';
 import type { CutLeaf } from '../../common/terrain/lodCut';
 import {
@@ -500,6 +501,8 @@ export class TerrainRenderer {
   readonly land = new LandShading();
   /** Stepped relief finer than the mesh near a low camera. */
   readonly micro = new MicroFacets();
+  /** The painted kit on the ground near the camera (WP-2.43b). */
+  readonly paint = new PaintedGround();
   private readonly data = new TileCache<TileData>(DATA_SHARE * DEFAULT_TILE_MEMORY_MIB * 2 ** 20);
   /** Pages on the GPU; evicting one frees its slot. Two batches' worth stay free. */
   private readonly pages = new TileCache<PageEntry>((PAGE_CAPACITY - 2 * BATCH) * PAGE_BYTES, (e) =>
@@ -907,6 +910,11 @@ export class TerrainRenderer {
       // The pixel's smaller extent on the ground, for the snow's glints.
       const pixel = min(length(dFdx(positionWorld)), length(dFdy(positionWorld))).toVar();
       const heightWidth = max(fwidth(rawHeight), 1e-3).toVar();
+      // The painted ground's coordinates' derivatives (WP-2.43b), for its mipmaps.
+      const positionDx = dFdx(positionWorld).toVar();
+      const positionDy = dFdy(positionWorld).toVar();
+      const heightDx = dFdx(rawHeight).toVar();
+      const heightDy = dFdy(rawHeight).toVar();
       // The ground opens at the tunnels' portals (after the derivatives: a discard demotes the
       // fragment to a helper, which still takes them); only in the draw of the tiles with a
       // mouth, so the early depth test stays on for the rest (WP-2.14a).
@@ -1061,6 +1069,38 @@ export class TerrainRenderer {
         },
       );
       const faced = causeway.face.mul(float(1).sub(snow)).mul(float(1).sub(canopy)).toVar();
+      // The painted ground near the camera (WP-2.43b): its two strongest materials by cover
+      // modulate the albedo and tilt the normal, on dry land outside towns and faced banks.
+      const roadShare = mix(paved.x, prof.road, prof.on).mul(dry).toVar();
+      const paint = this.paint.sample({
+        relative: positionWorld,
+        dx: positionDx,
+        dy: positionDy,
+        height: rawHeight,
+        heightDx,
+        heightDy,
+        normal: drifted,
+        up: radial,
+        distance,
+        pixel,
+        mask: dry.mul(float(1).sub(river)).mul(float(1).sub(builtCover)).mul(float(1).sub(faced)),
+        cover: {
+          snow,
+          snowy: ground.snowy,
+          rock: ground.rock,
+          dry: ground.dry,
+          canopy,
+          farm: ground.farm,
+          crop: ground.crop,
+          base: inputs.color,
+          aridity: inputs.landform.x,
+          shore: surfaceAttr.z,
+          height: rawHeight,
+          road: roadShare,
+        },
+        heading: ground.heading,
+      });
+      drifted.assign(bumpNormal(drifted, paint.gradient));
       const micro = this.micro.evaluate({
         wrapped,
         normal: drifted,
@@ -1095,7 +1135,9 @@ export class TerrainRenderer {
         this.land.pasture,
         max(ground.farm, canopy).mul(float(1).sub(snow)),
       );
-      const natural = mix(ground.albedo.mul(micro.shade), grassAlbedo, prof.grass.mul(prof.on));
+      const natural = mix(ground.albedo.mul(micro.shade), grassAlbedo, prof.grass.mul(prof.on)).mul(
+        paint.albedo,
+      );
       const landAlbedo = mix(mix(natural, urban.xyz, builtCover.mul(urban.w)), stone, faced);
       // Falls: river water on steep facets is white water.
       // Standing water (a lake or the sea) takes no falls or white water: rivers run on
@@ -1173,11 +1215,18 @@ export class TerrainRenderer {
       );
       // Rain darkens the pavement as it does the ground; the profile shades the road's own
       // surface and tilts its normal (ruts, crown, potholes, setts).
-      const profiled = roadSurface.mul(mix(float(1), prof.shade, prof.on));
+      // Dirt and gravel take the painted dirt; setts keep their own pattern.
+      const roadPaint = step(0.5, surfaceCode).toVar();
+      const profiled = roadSurface
+        .mul(mix(float(1), prof.shade, prof.on))
+        .mul(mix(vec3(1), paint.albedo, roadPaint));
       const roadAlbedo = this.land.wet(
         mix(profiled, painted, concreteShare) as unknown as typeof normal,
       );
-      const roadNormal = normalize(normal.sub(prof.gradient.mul(prof.on)));
+      const roadNormal = bumpNormal(
+        normalize(normal.sub(prof.gradient.mul(prof.on))),
+        paint.gradient.mul(roadPaint) as typeof normal,
+      );
       const roadRadiance = L.shadeDiffuse(roadAlbedo, roadNormal, positionWorld, at).toVar();
       // Puddles after rain: wet mud under a mirror of the sky, with the sun's glint.
       If(prof.water.mul(prof.on).greaterThan(0), () => {
@@ -1689,6 +1738,7 @@ export class TerrainRenderer {
     }
     const v: LodView = { ...view, exaggeration: this.exaggeration };
     this.roadEye.set(view.eye);
+    this.paint.setEye(view.eye);
     // The benchmark's switch hides the ground's material; the mouths' draw follows it.
     this.mouthMaterial.visible = this.material.visible;
     this.data.beginFrame();
@@ -2367,5 +2417,6 @@ export class TerrainRenderer {
     this.depthMaterial.dispose();
     this.mouthMaterial.dispose();
     this.mouthDepthMaterial.dispose();
+    this.paint.dispose();
   }
 }

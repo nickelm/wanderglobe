@@ -75,6 +75,7 @@ describe('the benchmark layer switch', () => {
         canopy: { enabled: u(), shading: u() },
         roadStyle: { enabled: u(), profile: u() },
         land: { drifts: u(), softCover: u(), sparkle: u() },
+        paint: { strength: u() },
         lod: { maxLevel: 12 },
       },
       forest: { enabled: true },
@@ -104,6 +105,8 @@ describe('the benchmark layer switch', () => {
     expect(Object.values(s.terrain.land).map((x) => x.value)).toEqual([0, 0, 0]);
     expect(s.terrain.canopy.shading.value).toBe(0);
     expect(s.terrain.lod.maxLevel).toBe(10);
+    // WP-2.43b's painted ground.
+    expect(s.terrain.paint.strength.value).toBe(0);
     expect(s.pipeline.volumetricsEnabled).toBe(false);
     const { switchOn } = await import('../src/app/bench/benchStats');
     expect(switchOn(s as never, 'order')).toEqual(['order']);

@@ -197,6 +197,8 @@ export const BENCH_LAYERS: Record<string, (s: WorldScene) => void> = {
   edges: (s) => (s.terrain.land.softCover.value = 0),
   canopyShading: (s) => (s.terrain.canopy.shading.value = 0),
   sparkle: (s) => (s.terrain.land.sparkle.value = 0),
+  // WP-2.43b's painted ground: the kit's albedo and normal maps near the camera.
+  paint: (s) => (s.terrain.paint.strength.value = 0),
   // WP-2.14's levels 11 and 12: the selection stops at level 10.
   levels: (s) => (s.terrain.lod.maxLevel = 10),
   volumetrics: (s) => {
