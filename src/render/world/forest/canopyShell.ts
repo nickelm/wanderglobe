@@ -80,14 +80,15 @@ import type { LandShading } from '../terrain/landShading';
 export const SHELL_MIN_LIFT = 0.25;
 export const SHELL_LIFT_PER_M = 5e-5;
 /**
- * Snow on the canopy (WP-2.42c): the share of the ground's snow cover it holds on broadleaf
- * stands' bare crowns and on conifers; the crowns it lies on (m across, about a tree's crown),
- * and the softness of their edges (of the pattern's range). Where the crowns shrink under a few
- * pixels the snow is their mean, an even frost.
+ * Snow on the canopy (WP-2.42c, D-233): the share of the ground's snow cover it holds on
+ * broadleaf stands in leaf and on conifers, low enough that a snowy forest stays darker than the
+ * open snow around it; the crowns it lies on (m across, about a tree's crown), and the softness
+ * of their edges (of the pattern's range). Where the crowns shrink under a few pixels the snow
+ * is their mean, an even frost.
  */
 export const CANOPY_SNOW = {
-  broadleaf: 0.6,
-  conifer: 0.35,
+  broadleaf: 0.45,
+  conifer: 0.2,
   crownCell: 6,
   softness: 0.25,
 } as const;

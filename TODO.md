@@ -61,7 +61,7 @@ Open entries in `docs/decision-log.md`, each with what the code does today and a
 - [ ] **D-158** faction switching: recommended, a new game only for now.
 - [ ] **D-159** what normal speed is (1:1 or a compressed day), and with it the historian's tick over the population field: recommended, prototype both in phase 5.
 - [ ] **D-232** how soft a cover's edge is: recommended, as built (a pale ring of 5 m, each step blurred over 0.8 m or 0.75 px, ragged by 8 m noise near the camera).
-- [ ] **D-233** snow on the canopy from afar: recommended, as built (a share of the ground's snow, 60% on broadleaf and 35% on conifers, gathering on 6 m crowns near the camera).
+- [ ] **D-233** snow on the canopy from afar: recommended, as built (a share of the ground's snow, 45% on broadleaf and 20% on conifers, gathering on 6 m crowns near the camera).
 - [ ] **D-234** what varies a rock face's color: recommended, smooth world-space noise at ±25% as built, the finer look of rock left to P-033.
 - [ ] **D-235** the faint lines on soft ground: recommended, the terrain filters its climate at full precision in the shader as built (three more fetches per pixel).
 - [ ] **P-028** cozy houses: recommended, proportions and a warm palette at every level in a small package after WP-2.39, then a house grammar under 1 km with WP-2.7.
