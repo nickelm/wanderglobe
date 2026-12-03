@@ -30,9 +30,10 @@ export const CUT_EDGE = TILE_SEGMENTS + 1;
 export const CUT_VERTICES = CUT_EDGE * CUT_EDGE;
 /**
  * 32-bit words per vertex in a slot (WP-2.40b, D-177, D-190): the three heights the positions
- * come from as float32, the other thirteen values as half floats in pairs (`CUT_PLACES`), and a
- * word and a half to spare, room for P-029's smooth normal (two halves, octahedral). Sixteen
- * float32 words before WP-2.40.
+ * come from as float32, the other thirteen values as half floats in pairs (`CUT_PLACES`), and in
+ * the word and a half WP-2.40b kept free, P-029's smooth normals (WP-2.42, D-226): the vertex's
+ * own and, at an even vertex, its parent's, octahedral at 12 bits a coordinate (`CUT_NORMALS`).
+ * Sixteen float32 words before WP-2.40.
  */
 export const CUT_VERTEX_WORDS = 11;
 /** Bytes per slot. */
@@ -59,8 +60,8 @@ export const CUT_VALUES = 16;
  * float32 word, 0 or 1 for the low or high half float of a word. The positions' heights keep
  * 32 bits (a half float's step is 4 m at 8 km); slopes, colors, masks, densities, the lake's
  * depth and the coast's distance lose nothing visible at a half float's 11 bits. The canopy's
- * edge has a word of its own, since a second pass writes it after the rest. Words 9 (high half)
- * and 10 are free.
+ * edge has a word of its own, since a second pass writes it after the rest, which keeps the
+ * word's high half: there and in word 10 lie the smooth normals (`CUT_NORMALS`).
  */
 export const CUT_PLACES: readonly (readonly [number, -1 | 0 | 1])[] = [
   [0, -1], // raw height
@@ -80,6 +81,101 @@ export const CUT_PLACES: readonly (readonly [number, -1 | 0 | 1])[] = [
   [8, 1],
   [4, 1],
 ];
+
+/**
+ * The smooth normals' bits (WP-2.42, D-226): the unit normal of the drawn surface at the vertex
+ * (unexaggerated) and the parent surface's at an even vertex (the vertex's own at an odd one),
+ * each two octahedral coordinates of 12 bits, q0 q1 the own normal's and q2 q3 the parent's:
+ * word 10 holds q0 | q1 << 12 | (q2 & 0xff) << 24, the high half of word 9 holds q2 >> 8 | q3 << 4.
+ */
+export const CUT_NORMALS = { low: 10, high: 9 } as const;
+/** Octahedral steps per coordinate (12 bits). */
+const OCT_MAX = 4095;
+
+/** A unit vector's two octahedral coordinates, quantized to 12 bits each. */
+export function octEncode12(x: number, y: number, z: number): [number, number] {
+  const s = Math.abs(x) + Math.abs(y) + Math.abs(z) || 1;
+  let px = x / s;
+  let py = y / s;
+  if (z < 0) {
+    const ox = (1 - Math.abs(py)) * (px >= 0 ? 1 : -1);
+    py = (1 - Math.abs(px)) * (py >= 0 ? 1 : -1);
+    px = ox;
+  }
+  const q = (p: number) => Math.round((Math.min(1, Math.max(-1, p)) * 0.5 + 0.5) * OCT_MAX);
+  return [q(px), q(py)];
+}
+
+/** The unit vector of two 12-bit octahedral coordinates. */
+export function octDecode12(q0: number, q1: number, out = new Vec3d()): Vec3d {
+  const px = (q0 / OCT_MAX) * 2 - 1;
+  const py = (q1 / OCT_MAX) * 2 - 1;
+  const z = 1 - Math.abs(px) - Math.abs(py);
+  const t = Math.max(-z, 0);
+  return out.set(px + (px >= 0 ? -t : t), py + (py >= 0 ? -t : t), z).normalize();
+}
+
+/** Writes a vertex's two normals into its words at `o` (after `packCutVertex`). */
+export function packCutNormals(
+  own: ArrayLike<number>,
+  parent: ArrayLike<number>,
+  words: Uint32Array,
+  o: number,
+  ownAt = 0,
+  parentAt = 0,
+): void {
+  const [q0, q1] = octEncode12(own[ownAt]!, own[ownAt + 1]!, own[ownAt + 2]!);
+  const [q2, q3] = octEncode12(parent[parentAt]!, parent[parentAt + 1]!, parent[parentAt + 2]!);
+  words[o + CUT_NORMALS.low] = (q0 | (q1 << 12) | ((q2 & 0xff) << 24)) >>> 0;
+  const hi = o + CUT_NORMALS.high;
+  words[hi] = ((words[hi]! & 0xffff) | (((q2 >>> 8) | (q3 << 4)) << 16)) >>> 0;
+}
+
+/** A vertex's normals from its words at `o`: [own, parent]. */
+export function unpackCutNormals(words: Uint32Array, o: number): [Vec3d, Vec3d] {
+  const lo = words[o + CUT_NORMALS.low]!;
+  const hi = words[o + CUT_NORMALS.high]! >>> 16;
+  return [
+    octDecode12(lo & 0xfff, (lo >>> 12) & 0xfff),
+    octDecode12((lo >>> 24) | ((hi & 0xf) << 8), hi >>> 4),
+  ];
+}
+
+/**
+ * WGSL: `storeNormals(o, own, parent)` writes the two unit normals into the words from `o` of
+ * `out: array<u32>` (after `storeCut`, whose word 9 low half it keeps); `octEncode12`.
+ */
+export const CUT_NORMALS_STORE_WGSL = `
+fn octEncode12(n: vec3f) -> vec2u {
+  var p = n.xy / max(abs(n.x) + abs(n.y) + abs(n.z), 1e-20);
+  if (n.z < 0.0) {
+    p = (1.0 - abs(p.yx)) * select(vec2f(-1.0), vec2f(1.0), p >= vec2f(0.0));
+  }
+  return vec2u(round((clamp(p, vec2f(-1.0), vec2f(1.0)) * 0.5 + 0.5) * ${OCT_MAX}.0));
+}
+fn storeNormals(o: u32, own: vec3f, parent: vec3f) {
+  let a = octEncode12(own);
+  let b = octEncode12(parent);
+  out[o + ${CUT_NORMALS.low}u] = a.x | (a.y << 12u) | ((b.x & 0xffu) << 24u);
+  let hi = o + ${CUT_NORMALS.high}u;
+  out[hi] = (out[hi] & 0xffffu) | (((b.x >> 8u) | (b.y << 4u)) << 16u);
+}
+`;
+
+/**
+ * WGSL: `cutNormal(low, high, parent)`, the own (parent 0) or the parent's (parent 1) normal of
+ * a vertex from its words 10 and 9 (`CUT_NORMALS`).
+ */
+export const CUT_NORMAL_WGSL = `
+fn cutNormal(low: u32, high: u32, parent: u32) -> vec3f {
+  let h = high >> 16u;
+  var q = vec2u(low & 0xfffu, (low >> 12u) & 0xfffu);
+  if (parent != 0u) { q = vec2u((low >> 24u) | ((h & 0xfu) << 8u), h >> 4u); }
+  let p = vec2f(q) / ${OCT_MAX}.0 * 2.0 - 1.0;
+  let z = 1.0 - abs(p.x) - abs(p.y);
+  let t = max(-z, 0.0);
+  return normalize(vec3f(p.x + select(t, -t, p.x >= 0.0), p.y + select(t, -t, p.y >= 0.0), z));
+}`;
 
 /** The values each word holds: [low, high] value indices for a pair (−1 where unused), or one float. */
 function wordContents(): ({ float: number } | { halves: [number, number] })[] {
@@ -166,6 +262,7 @@ export function packCutVertices(m: TileMeshData): Uint32Array {
       x[13 + c] = m.landform[v * 3 + c]!;
     }
     packCutVertex(x, out, v * CUT_VERTEX_WORDS);
+    packCutNormals(m.normal, m.parentNormal, out, v * CUT_VERTEX_WORDS, v * 3, v * 3);
   }
   return out;
 }

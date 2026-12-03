@@ -41,6 +41,8 @@ import {
   CUT_DIR_WGSL,
   CUT_EDGE,
   CUT_LAYOUT,
+  CUT_NORMAL_WGSL,
+  CUT_NORMALS,
   CUT_PLACES,
   CUT_VERTEX_WORDS,
   CUT_VERTICES,
@@ -63,6 +65,11 @@ export interface TerrainInputs {
   surface: V4;
   canopyEdge: F;
   slope: V3;
+  /**
+   * The smooth normal (WP-2.42), unit before exaggeration and before interpolation: the drawn
+   * surface's, morphed toward the parent's as the position is; from the slope on meshes.
+   */
+  normal: V3;
   color: V3;
   landform: V3;
   /** The tile as (cube face, level, x, y). */
@@ -105,6 +112,7 @@ export function meshInputs(prefix: string): TerrainInputs {
   const surface = attribute('surface', 'vec4') as V4;
   const local = varyingProperty('vec3', `${prefix}Local`) as V3;
   const grid = varyingProperty('vec3', `${prefix}Grid`) as V3;
+  const slope = attribute('slope', 'vec3') as V3;
   return {
     position: (exaggeration) => {
       // The sea is drawn flat at 0 m and lakes flat at their level.
@@ -121,7 +129,8 @@ export function meshInputs(prefix: string): TerrainInputs {
     up,
     surface,
     canopyEdge: attribute('canopyEdge', 'float') as F,
-    slope: attribute('slope', 'vec3') as V3,
+    slope,
+    normal: up.sub(slope).normalize() as V3,
     color: attribute('color', 'vec3') as V3,
     landform: attribute('landform', 'vec3') as V3,
     tile: tile as unknown as V4,
@@ -182,6 +191,7 @@ fn cutSources(i: i32, j: i32, x: i32, y: i32) -> vec4i {
 const cutSources = wgslFn(CUT_SOURCES_WGSL);
 
 const cutCanon = wgslFn(CUT_CANON_WGSL);
+const cutNormal = wgslFn(CUT_NORMAL_WGSL);
 const cutDir = wgslFn(CUT_DIR_WGSL);
 const cutLocalFn = (radius: number) => wgslFn(cutLocalWgsl(radius));
 
@@ -240,13 +250,39 @@ export function cutInputs(prefix: string, b: CutBuffers, radius: number): Terrai
   const grid = varyingProperty('vec3', `${prefix}Grid`) as V3;
   const wrapped = varyingProperty('vec3', `${prefix}Wrapped`) as V3;
   const vec = (k: number) => vec3(here(k), here(k + 1), here(k + 2));
+  // The smooth normals (CUT_NORMALS; WP-2.42): the vertex's own, morphed toward the parent
+  // surface's as the position is, the parent's at the two even vertices the morph target lies
+  // between (the vertex's own where they coincide).
+  const word = (v: I, w: number) =>
+    uint(pool.element(slotBase.add(v.mul(CUT_VERTEX_WORDS)).add(w)));
+  const normalOf = (v: I, parent: number) =>
+    cutNormal(word(v, CUT_NORMALS.low), word(v, CUT_NORMALS.high), uint(parent)) as unknown as V3;
+  const sources = cutSources(i, j, tx, ty) as unknown as Node<'ivec4'>;
+  const morphAt = cutMorph(i, j, meta.y, inst(2), inst(3)) as unknown as F;
+  const target = normalOf(sources.y.mul(CUT_EDGE).add(sources.x), 1)
+    .add(normalOf(sources.w.mul(CUT_EDGE).add(sources.z), 1))
+    .normalize();
+  const normal = varying(
+    mix(target, normalOf(vid, 0), morphAt).normalize(),
+    `${prefix}Normal`,
+  ) as V3;
+  // The slope and the canopy's edge in one varying: a pipeline has 16 locations between stages.
+  const slopeEdge = varying(
+    vec4(
+      here(CUT_LAYOUT.slope),
+      here(CUT_LAYOUT.slope + 1),
+      here(CUT_LAYOUT.slope + 2),
+      here(CUT_LAYOUT.canopyEdge),
+    ),
+    `${prefix}SlopeEdge`,
+  ) as V4;
   const rangesA = flat(ranges, 'RangesA');
   const rangesB = flat(ranges2, 'RangesB');
   return {
     position: (exaggeration) => {
       const own = point(i, j);
       const ownAt = own.at.add(own.dir.mul(here(CUT_LAYOUT.shown).mul(exaggeration)));
-      const src = cutSources(i, j, tx, ty) as unknown as Node<'ivec4'>;
+      const src = sources;
       const a = point(src.x, src.y);
       const b = point(src.z, src.w);
       const shownAt = (si: I, sj: I) =>
@@ -255,8 +291,7 @@ export function cutInputs(prefix: string, b: CutBuffers, radius: number): Terrai
         .add(a.dir.mul(shownAt(src.x, src.y)))
         .add(b.at.add(b.dir.mul(shownAt(src.z, src.w))))
         .mul(0.5);
-      const mu = cutMorph(i, j, meta.y, inst(2), inst(3)) as unknown as F;
-      const p = mix(parent, ownAt, mu) as V3;
+      const p = mix(parent, ownAt, morphAt) as V3;
       grid.assign(vec3(float(i), float(j), 0));
       // The position relative to the tile's face's anchor, plus the anchor's wave origin.
       const frame = face.mul(FRAME_VEC4S);
@@ -267,8 +302,9 @@ export function cutInputs(prefix: string, b: CutBuffers, radius: number): Terrai
     },
     up,
     surface: varying(vec4Of(here, CUT_LAYOUT.surface), `${prefix}Surface`) as V4,
-    canopyEdge: varying(here(CUT_LAYOUT.canopyEdge), `${prefix}CanopyEdge`) as F,
-    slope: varying(vec(CUT_LAYOUT.slope), `${prefix}Slope`) as V3,
+    canopyEdge: slopeEdge.w as F,
+    slope: slopeEdge.xyz as V3,
+    normal,
     color: varying(vec(CUT_LAYOUT.color), `${prefix}Color`) as V3,
     landform: varying(vec(CUT_LAYOUT.landform), `${prefix}Landform`) as V3,
     tile: flat(key, 'Tile'),

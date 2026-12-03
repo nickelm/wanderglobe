@@ -48,6 +48,8 @@ import { NO_ZONE, ZONE_TUNING } from '../../../world/zones';
 import {
   canonicalPoint as canonical,
   CUT_CANON_WGSL,
+  CUT_DIR_WGSL,
+  CUT_NORMALS_STORE_WGSL,
   seamDirection,
   CUT_EDGE,
   CUT_PLACES,
@@ -158,8 +160,10 @@ function mainWgsl(radius: number, reliefScale: number, n: number, zoned: boolean
 @group(0) @binding(7) var<storage, read_write> summary: array<atomic<u32>, 4>;
 ${COMMON}
 ${cutStoreWgsl()}
+${CUT_NORMALS_STORE_WGSL}
 ${NOISE_WGSL}
 ${CUT_CANON_WGSL}
+${CUT_DIR_WGSL}
 ${cutLocalWgsl(radius)}
 ${EDIT_LISTS_WGSL}
 ${EDITS_WGSL}
@@ -282,6 +286,13 @@ fn graded(p: vec3f, h: f32, a: u32) -> f32 {
   return editHeight(p, h, editsOf(a));
 }
 
+// The displayed surface at data point q, offset pa (m) from anchor a: the data, the render
+// detail at the amplitude given and the edits (the smooth normal's stencil; WP-2.42).
+fn drawnAt(q: vec2f, pa: vec3f, relief: f32, octaves: u32, a: u32) -> f32 {
+  let h = graded(pa, detailed(bil(q.x, q.y), relief, octaves, a, pa), a);
+  return max(max(0.0, h), lakeAt(q.x, q.y));
+}
+
 // The zone's palette shift at sample (sx, sy) of the tile (makeZoneShift, zoneCellOfSample).
 fn zoneShift(rgb: vec3f, sx: i32, sy: i32) -> vec3f {
   if (!ZONED) { return rgb; }
@@ -397,6 +408,39 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   }
   let slope = tu * ((flats[1] - flats[0]) / (2.0 * du)) + tv * ((flats[3] - flats[2]) / (2.0 * dv));
 
+  // The smooth normals (WP-2.42, D-226): the drawn surface's, by central differences d tile
+  // samples apart (1 for the tile's own surface, 2 for its parent's at an even vertex) with the
+  // render detail's amplitude taken at the vertex, against the slope's tangents
+  // (buildTileMesh's smoothNormal).
+  let up = cutDir(face, gx, gy, n);
+  var nOwn = up;
+  var nParent = up;
+  for (var w = 0; w < 2; w++) {
+    let d = w + 1;
+    var octaves = job[H_OCTAVES];
+    if (w == 1) {
+      if (!even || job[H_PARENT_MODE] == ${PARENT_OWN}u) { nParent = nOwn; break; }
+      if (job[H_PARENT_MODE] == ${PARENT_FROM_PAGE}u) {
+        let qi = u32((ji(H_X) & 1) * (SEGS / 2) + i / 2);
+        let qj = u32((ji(H_Y) & 1) * (SEGS / 2) + j / 2);
+        let e = pages[job[H_PARENT_PAGE] * PAGE_EDGE * PAGE_EDGE * 2u + (qj * PAGE_EDGE + qi) * 2u + 1u];
+        nParent = normalize(up - bitcast<vec3f>(e.xyz));
+        break;
+      }
+      octaves = job[H_PARENT_OCTAVES];
+    }
+    var hs = array<f32, 4>();
+    for (var k = 0; k < 4; k++) {
+      let ox = select(select(0, d, k == 1), -d, k == 0);
+      let oy = select(select(0, d, k == 3), -d, k == 2);
+      let q = vec2f(xy.x + f32(ox) * scale, xy.y + f32(oy) * scale);
+      hs[k] = drawnAt(q, cutLocal(face, gxs + ox, gys + oy, ns, auv), relief, octaves, ja);
+    }
+    let g = tu * ((hs[1] - hs[0]) / (2.0 * f32(d) * du)) + tv * ((hs[3] - hs[2]) / (2.0 * f32(d) * dv));
+    let nn = normalize(up - g);
+    if (w == 0) { nOwn = nn; } else { nParent = nn; }
+  }
+
   // The coast distance from the raw height and its gradient, or a lake's shore where nearer.
   let rU = (raw[1] - raw[0]) / (2.0 * du);
   let rV = (raw[3] - raw[2]) / (2.0 * dv);
@@ -448,6 +492,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     f32((mat >> 21u) & 7u) / 7.0,
     farm,
   ));
+  storeNormals(job[H_OUT] + u32(v) * ${CUT_VERTEX_WORDS}u, nOwn, nParent);
 
   bitsMin(0u, shown);
   bitsMax(1u, shown);
@@ -494,7 +539,9 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     }
   }
   // The edge has a word of its own (CUT_PLACES): writing it leaves every forest density as read.
-  out[job[H_OUT] + u32(v) * ${CUT_VERTEX_WORDS}u + ${EDGE_PLACE[0]}u] = pack2x16float(${EDGE_PLACE[1] === 0 ? 'vec2f(m, 0.0)' : 'vec2f(0.0, m)'});
+  // Its other half holds the smooth normals' high bits (CUT_NORMALS), which it keeps.
+  let w = job[H_OUT] + u32(v) * ${CUT_VERTEX_WORDS}u + ${EDGE_PLACE[0]}u;
+  out[w] = (out[w] & ${EDGE_PLACE[1] === 0 ? '0xffff0000u' : '0xffffu'}) | (pack2x16float(vec2f(m, 0.0)) << ${EDGE_PLACE[1] === 0 ? '0u' : '16u'});
 }
 `;
 

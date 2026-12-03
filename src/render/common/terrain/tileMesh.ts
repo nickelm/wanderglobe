@@ -109,6 +109,14 @@ export interface TileMeshData {
    */
   shown: Float32Array;
   parentShown: Float32Array;
+  /**
+   * The smooth normals (WP-2.42, D-226), unit and before exaggeration, three each: the drawn
+   * surface's (the data, the render detail and the edits, by central differences a tile sample
+   * apart), and at even vertices the parent surface's (two samples apart; the own one at odd
+   * vertices), which the shared grid's shader morphs between as it does the heights.
+   */
+  normal: Float32Array;
+  parentNormal: Float32Array;
   /** Displayed height range before exaggeration (m), of this tile and of the parent surface it morphs to. */
   minHeight: number;
   maxHeight: number;
@@ -328,13 +336,18 @@ export function lakeSampler(t: TileKey, src: TileData): (sx: number, sy: number)
   return (sx, sy) => lakeLevel(src, ox + sx * scale, oy + sy * scale);
 }
 
-/** Surface height (physical m) of `level`'s surface at tile `t`'s sample coordinates. */
+/**
+ * Surface height (physical m) of `level`'s surface at tile `t`'s sample coordinates; with
+ * `relief`, the render detail's amplitude given rather than taken at the point (the smooth
+ * normal's stencil takes it at its vertex, as the detail kernel does; WP-2.42). `relief(sx, sy)`
+ * is the amplitude's input at a point: the data's rise over a data sample, 0 on the sea.
+ */
 export function surfaceSampler(
   t: TileKey,
   level: number,
   src: TileData,
   opts: MeshOptions,
-): (sx: number, sy: number, dir: Readonly<Vec3d>) => number {
+): SurfaceSampler {
   const [ox, oy] = mapSample(t, src.key, 0, 0);
   const scale = 2 ** (src.key.level - t.level);
   const lambdas = renderDetailOctaves(level, opts.radius);
@@ -342,12 +355,10 @@ export function surfaceSampler(
   const grade = opts.edits?.forTile(t) ?? null;
   // Samples per face edge at t's level: a sample at 0 or n lies on the cube face's edge.
   const n = TILE_TEXELS * (1 << t.level);
-  const surface = (sx: number, sy: number, dir: Readonly<Vec3d>): number => {
-    const h = dataHeight(src, ox + sx * scale, oy + sy * scale);
-    if (lambdas.length === 0 || h <= 0) return h;
-    // Amplitude follows the local relief of the baked surface.
+  const reliefAt = (sx: number, sy: number): number => {
     const fx = ox + sx * scale;
     const fy = oy + sy * scale;
+    if (dataHeight(src, fx, fy) <= 0) return 0;
     const across = Math.abs(dataHeight(src, fx + 1, fy) - dataHeight(src, fx - 1, fy));
     const along = Math.abs(dataHeight(src, fx, fy + 1) - dataHeight(src, fx, fy - 1));
     // On a cube face's edge the samples across it are each face's own border, which the face
@@ -358,17 +369,35 @@ export function surfaceSampler(
     const gy = t.y * TILE_TEXELS + sy;
     const onU = gx === 0 || gx === n;
     const onV = gy === 0 || gy === n;
-    const relief = onU && onV ? 0 : onU ? 2 * along : onV ? 2 * across : across + along;
+    return onU && onV ? 0 : onU ? 2 * along : onV ? 2 * across : across + along;
+  };
+  const surface = (sx: number, sy: number, dir: Readonly<Vec3d>, relief?: number): number => {
+    const h = dataHeight(src, ox + sx * scale, oy + sy * scale);
+    if (lambdas.length === 0 || h <= 0) return h;
+    // Amplitude follows the local relief of the baked surface.
+    const r = relief ?? reliefAt(sx, sy);
     let detail = 0;
     for (const lambda of lambdas) {
       const f = R / lambda;
       detail +=
-        0.12 * (0.5 + relief) * (lambda / 100) * opts.detail.noise(dir.x * f, dir.y * f, dir.z * f);
+        0.12 * (0.5 + r) * (lambda / 100) * opts.detail.noise(dir.x * f, dir.y * f, dir.z * f);
     }
     return h + detail;
   };
-  return grade ? (sx, sy, dir) => grade(dir, surface(sx, sy, dir)) : surface;
+  const out = grade
+    ? (sx: number, sy: number, dir: Readonly<Vec3d>, relief?: number) =>
+        grade(dir, surface(sx, sy, dir, relief))
+    : surface;
+  return Object.assign(out, { relief: reliefAt });
 }
+
+/** A surface's height at tile sample coordinates (`surfaceSampler`). */
+export type SurfaceSampler = ((
+  sx: number,
+  sy: number,
+  dir: Readonly<Vec3d>,
+  relief?: number,
+) => number) & { relief: (sx: number, sy: number) => number };
 
 /**
  * The surface a tile's mesh draws at morph 1 under a direction (displayed height before
@@ -543,6 +572,8 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
   const landform = new Float32Array(TILE_VERTEX_COUNT * 3);
   const shown = new Float32Array(TILE_VERTEX_COUNT);
   const parentShown = new Float32Array(TILE_VERTEX_COUNT);
+  const normal = new Float32Array(n3);
+  const parentNormal = new Float32Array(n3);
 
   // Grid: directions, own heights and parent heights (float64).
   const dirs = new Float64Array(GRID_VERTICES * 3);
@@ -636,6 +667,44 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
   const tmp = new Vec3d();
   const dirOf = (v: number, out: Vec3d) =>
     out.set(dirs[v * 3]!, dirs[v * 3 + 1]!, dirs[v * 3 + 2]!);
+  // The parent surface the normal at an even vertex follows: the parent's data and render detail
+  // with the edits below the finest bake, as the detail kernel takes it; the parent's page above
+  // it (the page kernel's slope: the parent's data, unedited).
+  const parentDrawn =
+    parentKey !== null && t.level <= MAX_BAKED_LEVEL
+      ? surfaceSampler(t, t.level - 1, parentSource, { ...opts, edits: null })
+      : parentSurface;
+  const upDir = new Vec3d();
+  const nDir = new Vec3d();
+  /**
+   * The unit normal of a surface at sample (sx, sy), from its displayed heights `d` samples
+   * away along u and v (the render detail's amplitude taken at the vertex) against the vertex
+   * grid's tangents, as the slope: normalize(up − gradient).
+   */
+  const smoothNormal = (
+    surface: SurfaceSampler,
+    lake: (sx: number, sy: number) => number,
+    sx: number,
+    sy: number,
+    d: number,
+    du: number,
+    dv: number,
+    out: Float32Array,
+    o: number,
+  ) => {
+    const relief = surface.relief(sx, sy);
+    const at = (x: number, y: number) =>
+      displayHeight(surface(x, y, dirAt(x, y, nDir), relief), lake(x, y));
+    const gU = (at(sx + d, sy) - at(sx - d, sy)) / (2 * d * du);
+    const gV = (at(sx, sy + d) - at(sx, sy - d)) / (2 * d * dv);
+    const nx = upDir.x - tu.x * gU - tv.x * gV;
+    const ny = upDir.y - tu.y * gU - tv.y * gV;
+    const nz = upDir.z - tu.z * gU - tv.z * gV;
+    const len = Math.hypot(nx, ny, nz);
+    out[o] = nx / len;
+    out[o + 1] = ny / len;
+    out[o + 2] = nz / len;
+  };
   for (let j = 0; j < V; j++) {
     for (let i = 0; i < V; i++) {
       const v = j * V + i;
@@ -657,6 +726,14 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
       slope[v * 3] = tu.x * sU + tv.x * sV;
       slope[v * 3 + 1] = tu.y * sU + tv.y * sV;
       slope[v * 3 + 2] = tu.z * sU + tv.z * sV;
+      // The smooth normals (WP-2.42, D-226): the drawn surface's own and, at an even vertex,
+      // its parent's.
+      dirOf(v, upDir);
+      smoothNormal(own, ownLake, sx, sy, 1, du, dv, normal, v * 3);
+      if (i % 2 === 0 && j % 2 === 0) {
+        if (parentKey === null) parentNormal.set(normal.subarray(v * 3, v * 3 + 3), v * 3);
+        else smoothNormal(parentDrawn, parentLake, sx, sy, 2, du, dv, parentNormal, v * 3);
+      } else parentNormal.set(normal.subarray(v * 3, v * 3 + 3), v * 3);
       // Coast distance from the raw height and its gradient (sample-scale differences).
       const rU = (raw(sx + 1, sy) - raw(sx - 1, sy)) / (2 * du);
       const rV = (raw(sx, sy + 1) - raw(sx, sy - 1)) / (2 * dv);
@@ -771,7 +848,7 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
         base[dst * 3 + c] = base[src * 3 + c]! - u * skirt;
         parentBase[dst * 3 + c] = parentBase[src * 3 + c]! - u * skirt;
       }
-      for (const arr of [up, parentDisp, slope, color])
+      for (const arr of [up, parentDisp, slope, color, normal, parentNormal])
         arr.copyWithin(dst * 3, src * 3, src * 3 + 3);
       height[dst] = height[src]!;
       shown[dst] = shown[src]!;
@@ -800,6 +877,8 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
     landform,
     shown,
     parentShown,
+    normal,
+    parentNormal,
     minHeight: minH,
     maxHeight: maxH,
   };

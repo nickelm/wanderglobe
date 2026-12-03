@@ -3,12 +3,22 @@ import { cubeFaceUvToDirection } from '../src/core/coords';
 import type { CubeFace } from '../src/core/coords';
 import {
   CUT_EDGE,
+  CUT_VALUES,
+  CUT_VERTEX_WORDS,
   CUT_VERTICES,
   cutIndex,
   cutLocal,
   faceFrames,
+  octDecode12,
+  octEncode12,
+  packCutNormals,
+  packCutVertex,
   seamTable,
+  unpackCutNormals,
+  unpackCutVertex,
 } from '../src/render/common/terrain/cutGrid';
+import { rng } from '../src/core/rng';
+import { Vec3d } from '../src/core/vec3d';
 
 const R = 500_000;
 const f32 = Math.fround;
@@ -80,4 +90,42 @@ describe('the shared grid', () => {
       expect(n.dot(a)).toBeGreaterThan(0);
     }
   });
+
+  it('keeps a smooth normal to a few hundredths of a degree in 12-bit octahedral coordinates', () => {
+    const r = rng('test', 'oct');
+    let worst = 0;
+    for (let k = 0; k < 20000; k++) {
+      const n = new Vec3d(
+        r.nextFloat() * 2 - 1,
+        r.nextFloat() * 2 - 1,
+        r.nextFloat() * 2 - 1,
+      ).normalize();
+      const [a, b] = octEncode12(n.x, n.y, n.z);
+      expect(a).toBeGreaterThanOrEqual(0);
+      expect(b).toBeLessThanOrEqual(4095);
+      worst = Math.max(worst, Math.acos(Math.min(1, octDecode12(a, b).dot(n))));
+    }
+    expect((worst * 180) / Math.PI).toBeLessThan(0.06);
+  });
+
+  it("packs the two normals beside the canopy's edge without disturbing a value", () => {
+    const values = Array.from({ length: CUT_VALUES }, (_, k) => 0.25 * k - 1.5);
+    const words = new Uint32Array(CUT_VERTEX_WORDS);
+    packCutVertex(values, words, 0);
+    const own = new Vec3d(0.3, 0.9, -0.2).normalize();
+    const parent = new Vec3d(-0.6, 0.1, -0.7).normalize();
+    packCutNormals([own.x, own.y, own.z], [parent.x, parent.y, parent.z], words, 0);
+    expect(Array.from(unpackCutVertex(words, 0))).toEqual(
+      Array.from(unpackCutVertex(packWithout(values), 0)),
+    );
+    const [a, b] = unpackCutNormals(words, 0);
+    expect(a.dot(own)).toBeGreaterThan(Math.cos(0.001));
+    expect(b.dot(parent)).toBeGreaterThan(Math.cos(0.001));
+  });
 });
+
+function packWithout(values: number[]): Uint32Array {
+  const words = new Uint32Array(CUT_VERTEX_WORDS);
+  packCutVertex(values, words, 0);
+  return words;
+}

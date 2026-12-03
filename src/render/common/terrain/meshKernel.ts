@@ -31,7 +31,7 @@ import {
   VERTEX_FLOATS,
   WATER_BIOME_DRY_COLORS,
 } from './tileMesh';
-import { CUT_VERTEX_WORDS, cutStoreWgsl } from './cutGrid';
+import { CUT_NORMALS_STORE_WGSL, CUT_VERTEX_WORDS, cutStoreWgsl } from './cutGrid';
 
 /** The zones the palette shift reads, as `makeZoneShift` takes them. */
 export interface ZoneTable {
@@ -114,6 +114,7 @@ struct Job { face: i32, level: i32, x: i32, y: i32, page: u32, parentPage: u32, 
 @group(0) @binding(4) var<storage, read> recipes: array<vec4f>;
 @group(0) @binding(5) var<storage, read_write> out: array<u32>;
 ${cutStoreWgsl()}
+${CUT_NORMALS_STORE_WGSL}
 
 const R: f32 = ${f(radius)};
 const RELIEF: f32 = ${f(reliefScale)};
@@ -141,6 +142,11 @@ fn shown(e: vec4u) -> f32 { return max(max(0.0, bitcast<f32>(e.x)), bitcast<f32>
 fn vertexDir(i: i32, j: i32) -> vec3f {
   let n = TEXELS << u32(job.level);
   return tileSampleDir(job.face, job.x * TEXELS + i * STEP, job.y * TEXELS + j * STEP, n);
+}
+// The smooth normal at vertex (i, j) of a page's surface (WP-2.42): from the page's slope.
+fn pageNormal(page: u32, i: i32, j: i32, up: vec3f) -> vec3f {
+  let s = pages[page * u32(GRID * 2) + u32(j * EDGE + i) * 2u + 1u];
+  return normalize(up - bitcast<vec3f>(s.xyz));
 }
 // The parent surface's displayed height at an even vertex of this tile.
 fn parentShown(i: i32, j: i32) -> f32 {
@@ -245,6 +251,16 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
       f32((mat >> 21u) & 7u) / 7.0,
       farm,
     ));
+    // The smooth normals: the page's own, and the parent page's at an even vertex.
+    let up = vertexDir(i, j);
+    let own = pageNormal(job.page, i, j, up);
+    var parent = own;
+    if (job.level > 0 && (i & 1) == 0 && (j & 1) == 0) {
+      let qi = (job.x & 1) * (SEGS / 2);
+      let qj = (job.y & 1) * (SEGS / 2);
+      parent = pageNormal(job.parentPage, qi + i / 2, qj + j / 2, up);
+    }
+    storeNormals(job.outBase + u32(v) * ${CUT_VERTEX_WORDS}u, own, parent);
     return;
   }
   let o = v * OUT_FLOATS;

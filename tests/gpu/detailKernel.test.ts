@@ -23,6 +23,7 @@ import {
 } from '../../src/core/tiles';
 import type { TileKey } from '../../src/core/tiles';
 import { Vec3d } from '../../src/core/vec3d';
+import { DEG } from '../../src/core/units';
 import {
   buildTileMesh,
   dataTileFor,
@@ -40,6 +41,7 @@ import {
   CUT_VERTICES,
   packCutVertices,
   SLOT_BYTES,
+  unpackCutNormals,
   unpackCutVertex,
 } from '../../src/render/common/terrain/cutGrid';
 import { makeZoneShift } from '../../src/render/common/zoneLook';
@@ -236,7 +238,8 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
       canopyClear: clear,
     };
     const m = buildTileMesh(t, { data, parentData: parent?.data ?? null }, opts);
-    const cpu = slotValues(packCutVertices(m));
+    const cpuWords = packCutVertices(m);
+    const cpu = slotValues(cpuWords);
     const kernel = new TileDetailKernel(g!.grid.gpu, samples!, pages!, {
       radius: R,
       reliefScale: params.reliefScale,
@@ -254,10 +257,27 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
       0,
       lanes,
     );
-    const slot = slotValues(new Uint32Array(await g!.grid.gpu.read(out)));
+    const slotWords = new Uint32Array(await g!.grid.gpu.read(out));
+    const slot = slotValues(slotWords);
     out.destroy();
     kernel.dispose();
-    return { m, cpu, slot, summary };
+    return {
+      m,
+      cpu,
+      slot,
+      summary,
+      normals: { cpu: normalsOf(cpuWords), slot: normalsOf(slotWords) },
+    };
+  }
+
+  /** A slot's smooth normals per vertex (WP-2.42): own x, y, z, then the parent's. */
+  function normalsOf(words: Uint32Array): Float64Array {
+    const out = new Float64Array(CUT_VERTICES * 6);
+    for (let v = 0; v < CUT_VERTICES; v++) {
+      const [own, parent] = unpackCutNormals(words, v * CUT_VERTEX_WORDS);
+      out.set([own.x, own.y, own.z, parent.x, parent.y, parent.z], v * 6);
+    }
+    return out;
   }
 
   /** A slot's sixteen values per vertex (CUT_LAYOUT's order), decoded from its words. */
@@ -278,8 +298,30 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
       : bound + Math.max(2 ** -24, 2 ** (Math.floor(Math.log2(Math.abs(x) || 1)) - 10));
 
   /** Compares a slot with the CPU's at every vertex; returns the largest height difference. */
-  function compare(t: TileKey, cpu: Float64Array, slot: Float64Array): number {
+  function compare(
+    t: TileKey,
+    cpu: Float64Array,
+    slot: Float64Array,
+    normals?: { cpu: Float64Array; slot: Float64Array },
+  ): number {
     let worst = 0;
+    // The smooth normals (WP-2.42): within half a degree, their 12-bit encoding (0.03°) and the
+    // float32 heights differenced a sample apart (as the slope) included.
+    if (normals)
+      for (let k = 0; k < CUT_VERTICES * 2; k++) {
+        const a = normals.cpu.subarray(k * 3, k * 3 + 3);
+        const b = normals.slot.subarray(k * 3, k * 3 + 3);
+        const dot = a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
+        const cross = Math.hypot(
+          a[1]! * b[2]! - a[2]! * b[1]!,
+          a[2]! * b[0]! - a[0]! * b[2]!,
+          a[0]! * b[1]! - a[1]! * b[0]!,
+        );
+        expect(
+          Math.atan2(cross, dot) / DEG,
+          `${tileKeyString(t)} vertex ${k >> 1} ${k & 1 ? 'parent' : 'own'} normal`,
+        ).toBeLessThan(0.5);
+      }
     for (let v = 0; v < CUT_VERTICES; v++) {
       const where = `${tileKeyString(t)} vertex ${v}`;
       const o = v * CUT_VALUES;
@@ -320,8 +362,8 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
     for (let level = 7; level <= MAX_TILE_LEVEL; level++) {
       const t = tileForDirection(top, level);
       expect(dataTileFor(t)).toEqual(d6);
-      const { cpu, slot, summary, m } = await both(t, data!, 0, null, null, null);
-      worst = Math.max(worst, compare(t, cpu, slot));
+      const { cpu, slot, summary, m, normals } = await both(t, data!, 0, null, null, null);
+      worst = Math.max(worst, compare(t, cpu, slot, normals));
       if (renderDetailOctaves(level, R).length > 0) detailed++;
       expect(Math.abs(summary.minHeight - m.minHeight)).toBeLessThan(BOUND);
       expect(Math.abs(summary.maxHeight - m.maxHeight)).toBeLessThan(BOUND);
@@ -338,8 +380,8 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
     try {
       const t = tileForDirection(top, MAX_TILE_LEVEL);
       expect(renderDetailOctaves(t.level, R).length).toBe(5);
-      const { cpu, slot } = await both(t, data!, 0, null, null, null);
-      const worst = compare(t, cpu, slot);
+      const { cpu, slot, normals } = await both(t, data!, 0, null, null, null);
+      const worst = compare(t, cpu, slot, normals);
       console.log(`five octaves: the largest height difference ${(worst * 1000).toFixed(2)} mm`);
     } finally {
       RENDER_DETAIL.finestLevel = before;
@@ -358,8 +400,8 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
     let edited = 0;
     for (const t of [d6, ...[7, 8, 9].map((l) => tileForDirection(top, l))]) {
       const parent = t.level === 6 ? { data: parentData!, page: 0 } : null;
-      const { cpu, slot, m } = await both(t, data!, 0, parent, edits, clearing(top));
-      worst = Math.max(worst, compare(t, cpu, slot));
+      const { cpu, slot, m, normals } = await both(t, data!, 0, parent, edits, clearing(top));
+      worst = Math.max(worst, compare(t, cpu, slot, normals));
       // The edits moved the ground.
       const plain = buildTileMesh(
         t,

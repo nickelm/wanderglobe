@@ -42,6 +42,9 @@ const opts: MeshOptions = {
 
 const EX = 3;
 
+/** The angle between two vectors (radians), well conditioned near 0. */
+const angle = (a: Vec3d, b: Vec3d) => Math.atan2(a.clone().cross(b).length(), a.dot(b));
+
 /** Synthetic tile data from an analytic height field (same function at every level). */
 function fakeData(
   k: TileKey,
@@ -126,6 +129,42 @@ describe('buildTileMesh', () => {
       .add(world(mc, 2, 0))
       .scale(0.5);
     expect(m1.distanceTo(mid)).toBeLessThan(0.01);
+  });
+
+  for (const level of [6, 9]) {
+    it(`carries the parent's smooth normal, so a child at morph 0 shades as its parent (level ${level})`, () => {
+      const parent = tileKey(2, level, 20 << (level - 6), 33 << (level - 6));
+      const child = childTiles(parent)[3]!;
+      const mp = build(parent);
+      const mc = build(child);
+      const half = TILE_SEGMENTS / 2;
+      const at = (a: Float32Array, v: number) => new Vec3d(a[v * 3]!, a[v * 3 + 1]!, a[v * 3 + 2]!);
+      let worst = 0;
+      for (let j = 0; j < V; j += 2)
+        for (let i = 0; i < V; i += 2) {
+          const own = at(mp.normal, (half + j / 2) * V + half + i / 2);
+          worst = Math.max(worst, angle(at(mc.parentNormal, j * V + i), own));
+        }
+      expect((worst * 180) / Math.PI).toBeLessThan(0.1);
+      // Odd vertices carry their own normal in the parent's place.
+      expect(angle(at(mc.parentNormal, 1), at(mc.normal, 1))).toBe(0);
+    });
+  }
+
+  it('makes the smooth normal from the slope where nothing but the data shapes the ground', () => {
+    const m = build(tileKey(4, 5, 10, 12));
+    let worst = 0;
+    for (let v = 0; v < TILE_VERTEX_COUNT; v++) {
+      const up = new Vec3d(m.up[v * 3]!, m.up[v * 3 + 1]!, m.up[v * 3 + 2]!);
+      const n = up
+        .clone()
+        .sub(new Vec3d(m.slope[v * 3]!, m.slope[v * 3 + 1]!, m.slope[v * 3 + 2]!))
+        .normalize();
+      const own = new Vec3d(m.normal[v * 3]!, m.normal[v * 3 + 1]!, m.normal[v * 3 + 2]!);
+      expect(own.dot(up)).toBeGreaterThan(0);
+      worst = Math.max(worst, angle(own, n));
+    }
+    expect((worst * 180) / Math.PI).toBeLessThan(0.01);
   });
 
   it('keeps flat facets through geomorphing: at morph 0 each child facet lies in a parent facet', () => {
