@@ -7,15 +7,19 @@
  *   stay the source of color; its normal map tilts the smooth normal. Both fade out between
  *   `PAINT_RANGE[0]` and `PAINT_RANGE[1]` from the camera and where a pixel grows beyond
  *   `PAINT_PIXEL` on the ground, so from afar the ground is today's, and nothing shimmers.
- * - **Stable at planet scale.** A paint coordinate is the camera-relative position plus the
- *   camera's eye modulo `PAINT_PERIOD`, taken in float64 on the CPU (`paintOrigin`): both are
- *   small, so float32 keeps a fraction of a millimeter, and every tiling repeats with that
- *   period, so the eye's wrap never shows (tests/paintedGround.test.ts).
- * - **Triplanar.** Projected along the world axes, the two whose weights (the smooth normal's
- *   components to the fourth power) are largest, so cliffs do not stretch and gentle ground
- *   takes one projection; the two blend by the paint's relief rather than by a cross-fade, which
- *   keeps the strokes crisp where they meet. On steep layered rock the beds follow the height
- *   (the projection's second coordinate is the ground's height), so they lie level.
+ * - **Stable at planet scale.** A paint coordinate is the camera-relative position along the
+ *   paint frame's axes plus the eye's own coordinates, kept modulo `PAINT_PERIOD` in float64 on
+ *   the CPU (`PaintFrame`, D-244): both are small, so float32 keeps a fraction of a millimeter,
+ *   and every tiling repeats with that period, so the wrap never shows
+ *   (tests/paintedGround.test.ts).
+ * - **Along the local up** (WP-2.44, D-244). The frame's third axis is the up at the camera,
+ *   carried from frame to frame by parallel transport: gentle ground takes the planar projection
+ *   along it, unstretched, and does not slide as the geomorph moves the ground up and down;
+ *   steep ground takes the two whose weights (the smooth normal's components in the frame, to the
+ *   fourth power) are largest, so cliffs do not stretch. The two blend by the paint's relief
+ *   rather than by a cross-fade, which keeps the strokes crisp where they meet. On steep layered
+ *   rock the beds follow the height (the projection's second coordinate is the ground's height),
+ *   so they lie level.
  * - **Blended by cover.** Each pixel paints its two strongest materials of WP-2.42c's cover
  *   weights (`PaintWeights`), blended by weight and relief.
  * - **No visible repeat.** Most materials blend a second tiling, turned by atan(1/2) and 1.79
@@ -52,7 +56,7 @@ import {
   vec3,
   vec4,
 } from 'three/tsl';
-import type { Vec3d } from '../../../core/vec3d';
+import { Vec3d } from '../../../core/vec3d';
 import {
   ALBEDO_MAX,
   PAINT_LAYER,
@@ -69,7 +73,7 @@ type V3 = Node<'vec3'>;
 type V4 = Node<'vec4'>;
 type I = Node<'int'>;
 
-/** Every paint coordinate repeats with this period (m) along each world axis. */
+/** Every paint coordinate repeats with this period (m) along each of the frame's axes. */
 export const PAINT_PERIOD = 512;
 /** The paint fades out between these distances from the camera (m). */
 export const PAINT_RANGE = [150, 400] as const;
@@ -84,10 +88,89 @@ export const SECOND_TURN = [
   [-1, 2],
 ] as const;
 
-/** The camera's eye modulo `PAINT_PERIOD`, per axis, in float64 (m): the paint's origin. */
-export function paintOrigin(eye: Readonly<Vec3d>, out = new Vector3()): Vector3 {
-  const wrap = (x: number) => ((x % PAINT_PERIOD) + PAINT_PERIOD) % PAINT_PERIOD;
-  return out.set(wrap(eye.x), wrap(eye.y), wrap(eye.z));
+/** Beyond this distance (m) from the last eye the frame starts afresh (a jump, not a walk). */
+export const FRAME_RESET = 20_000;
+
+const wrapPeriod = (x: number) => ((x % PAINT_PERIOD) + PAINT_PERIOD) % PAINT_PERIOD;
+
+/**
+ * The paint's frame (WP-2.44, D-244): three orthonormal axes, the third the local up at the
+ * camera, and a point's paint coordinates along them, `(p − anchor) · axis + base`, in float64.
+ * Each eye re-anchors the frame on the ground under it, turning it by the least rotation that
+ * takes the old up to the new (parallel transport) and carrying the coordinates of that ground
+ * point over from the old frame, so the paint under the camera does not move and the frame's up
+ * stays the local up wherever the camera goes; `base` is kept modulo `PAINT_PERIOD`, which every
+ * tiling divides, so the coordinates stay small and their wrap never shows. A point `h` meters
+ * above or below the pivot creeps by `h` times the angle the camera travels (`d / R`): ground
+ * 100 m above the walker's feet by 0.2 mm, a fortieth of the finest texel, as the walker goes
+ * 1 m. A jump farther than `FRAME_RESET` starts afresh: east, north and up at the eye, with the
+ * pivot's coordinates along them as the base, so a view rendered from a standing start is the
+ * same every time.
+ */
+export class PaintFrame {
+  readonly axes = [new Vec3d(1, 0, 0), new Vec3d(0, 1, 0), new Vec3d(0, 0, 1)] as const;
+  /** The anchor's coordinates, modulo `PAINT_PERIOD`. */
+  readonly base = [0, 0, 0];
+  /** The pivot under the last eye, where the transport keeps the coordinates. */
+  private anchor: Vec3d | null = null;
+  private readonly up = new Vec3d();
+  private readonly pivot = new Vec3d();
+  private readonly k = new Vec3d();
+  private readonly kx = new Vec3d();
+
+  /**
+   * Moves the frame to eye `eye` (planet-centered, m). `ground` is the distance (m) from the
+   * planet's center of the ground under the eye: the transport keeps the coordinates there, so
+   * the ground near the camera creeps only by its height over that ground (default: the eye).
+   */
+  update(eye: Readonly<Vec3d>, ground?: number): void {
+    const [e1, e2, e3] = this.axes;
+    const up = this.up.copy(eye).normalize();
+    const pivot = this.pivot.copy(up).scale(ground ?? eye.length());
+    if (!this.anchor || this.anchor.distanceTo(pivot) > FRAME_RESET) {
+      this.anchor = new Vec3d().copy(pivot);
+      e3.copy(up);
+      // East, or toward +x near a pole.
+      e1.set(0, 1, 0).cross(up);
+      if (e1.length() < 1e-6) e1.set(1, 0, 0);
+      e1.addScaled(up, -e1.dot(up)).normalize();
+      e2.copy(up).cross(e1);
+      for (let i = 0; i < 3; i++) this.base[i] = wrapPeriod(pivot.dot(this.axes[i]!));
+      return;
+    }
+    // The new pivot's coordinates in the old frame.
+    const d = this.k.copy(pivot).sub(this.anchor);
+    for (let i = 0; i < 3; i++) this.base[i] = wrapPeriod(this.base[i]! + d.dot(this.axes[i]!));
+    this.anchor.copy(pivot);
+    // The least rotation from the old up to the new (Rodrigues, k = old × new unnormalized).
+    const k = this.k.copy(e3).cross(up);
+    const c = e3.dot(up);
+    if (k.lengthSq() > 0 && c > -0.5) {
+      const kv = k.dot(e1);
+      const kx = this.kx.copy(k).cross(e1);
+      e1.scale(c)
+        .add(kx)
+        .addScaled(k, kv / (1 + c));
+    }
+    // Orthonormal again, the up exact.
+    e3.copy(up);
+    e1.addScaled(up, -e1.dot(up)).normalize();
+    e2.copy(up).cross(e1);
+  }
+
+  /** The paint coordinates (m) of point `p` (planet-centered, m), before the period's wrap. */
+  coordinates(p: Readonly<Vec3d>): [number, number, number] {
+    const d = new Vec3d().copy(p).sub(this.anchor ?? new Vec3d());
+    return [0, 1, 2].map((i) => d.dot(this.axes[i]!) + this.base[i]!) as [number, number, number];
+  }
+
+  /**
+   * The shader's origin for eye `eye`: the eye's coordinates modulo `PAINT_PERIOD` (m), which
+   * the camera-relative position along the axes is added to.
+   */
+  origin(eye: Readonly<Vec3d>): [number, number, number] {
+    return this.coordinates(eye).map(wrapPeriod) as [number, number, number];
+  }
 }
 
 /**
@@ -224,8 +307,15 @@ export class PaintedGround {
   readonly relief = uniform(1);
   /** 1 once the kit is on the GPU. */
   readonly ready = uniform(0);
-  /** The eye modulo PAINT_PERIOD (`paintOrigin`), set each frame. */
+  /** The paint frame's axes in world space and the eye's coordinates along them (`PaintFrame`). */
+  readonly frame = new PaintFrame();
+  readonly axisA = uniform(new Vector3(1, 0, 0));
+  readonly axisB = uniform(new Vector3(0, 1, 0));
+  readonly axisUp = uniform(new Vector3(0, 0, 1));
+  /** The eye's two coordinates across the up, and its height, modulo the period (m). */
   readonly origin = uniform(new Vector3());
+  /** The eye's height (m) over the planet's radius, as the ground's height counts it. */
+  readonly heightEye = uniform(0);
   readonly albedoTexture: DataArrayTexture;
   readonly slopeTexture: DataArrayTexture;
   /** The painting's time (ms) on the CPU, once painted. */
@@ -269,14 +359,32 @@ export class PaintedGround {
     this.ready.value = 1;
   }
 
-  /** Sets the paint's origin from this frame's eye (the eye the terrain is placed from). */
-  setEye(eye: Readonly<Vec3d>): void {
-    paintOrigin(eye, this.origin.value);
+  /** Moves the paint's frame to this frame's eye (the eye the terrain is placed from). */
+  setEye(eye: Readonly<Vec3d>, radius: number, ground?: number): void {
+    const f = this.frame;
+    f.update(eye, ground);
+    const o = f.origin(eye);
+    const h = eye.length() - radius;
+    this.heightEye.value = h;
+    o[2] = ((h % PAINT_PERIOD) + PAINT_PERIOD) % PAINT_PERIOD;
+    const [a, b, u] = f.axes;
+    this.axisA.value.set(a.x, a.y, a.z);
+    this.axisB.value.set(b.x, b.y, b.z);
+    this.axisUp.value.set(u.x, u.y, u.z);
+    this.origin.value.set(o[0], o[1], o[2]);
+  }
+
+  /** A world-space vector in the paint frame's coordinates. */
+  private toFrame(v: V3): V3 {
+    return vec3(dot(v, this.axisA), dot(v, this.axisB), dot(v, this.axisUp)) as V3;
   }
 
   /** The paint at a fragment (see the module comment). */
-  sample(i: PaintInputs): PaintResult {
+  sample(world: PaintInputs): PaintResult {
     const albedo = vec3(1).toVar();
+    // Everything in the paint frame's coordinates (D-244): its third axis is the local up, so
+    // gentle ground takes the planar projection along it and steep ground the other two.
+    const i: PaintInputs = { ...world };
     const gradient = vec3(0).toVar();
     const fade = smoothstep(PAINT_RANGE[1], PAINT_RANGE[0], i.distance)
       .mul(smoothstep(PAINT_PIXEL[1], PAINT_PIXEL[0], i.pixel))
@@ -285,6 +393,11 @@ export class PaintedGround {
       .mul(this.ready)
       .toVar();
     If(fade.greaterThan(0.002), () => {
+      i.relative = this.toFrame(world.relative);
+      i.dx = vec3(this.toFrame(world.dx).xy, world.heightDx) as V3;
+      i.dy = vec3(this.toFrame(world.dy).xy, world.heightDy) as V3;
+      i.normal = this.toFrame(world.normal);
+      i.up = this.toFrame(world.up);
       // The two strongest materials.
       const weights = paintWeights(i.cover);
       const w1 = float(-1).toVar();
@@ -324,7 +437,12 @@ export class PaintedGround {
         ),
       ).toVar();
       const p2 = select(a2.equal(0), px, select(a2.equal(1), py, pz)).toVar();
-      const q = i.relative.add(this.origin).toVar();
+      // Across the up: the frame's coordinates; along it, the ground's height (not the frame's
+      // third coordinate, which turns as the frame does), near the eye's for float32.
+      const q = vec3(
+        i.relative.xy.add(this.origin.xy),
+        i.height.sub(this.heightEye).add(this.origin.z),
+      ).toVar();
       const material = (layer: I) => {
         const out = { albedo: vec4(1, 1, 1, 0.5).toVar(), gradient: vec3(0).toVar() };
         // Rows and furrows (crop, stubble, plowed) fade where a pixel's long side spans a row,
@@ -368,34 +486,26 @@ export class PaintedGround {
         res.gradient.assign(mix(m1.gradient, m2.gradient, t));
       });
       albedo.assign(mix(vec3(1), res.albedo, fade));
-      gradient.assign(res.gradient.mul(fade.mul(this.relief)));
+      // The gradient back in world space.
+      const g = res.gradient.mul(fade.mul(this.relief));
+      gradient.assign(this.axisA.mul(g.x).add(this.axisB.mul(g.y)).add(this.axisUp.mul(g.z)));
     });
     return { albedo: albedo as unknown as V3, gradient: gradient as unknown as V3 };
   }
 
   /**
-   * One layer projected along world axis `axis` (0 x, 1 y, 2 z): its albedo and relief, and its
+   * One layer projected along frame axis `axis` (0 and 1 across the up, 2 the up): its albedo and relief, and its
    * gradient in world space, the two tilings blended by relief.
    */
   private project(layer: I, axis: I, q: V3, i: PaintInputs): { albedo: V4; gradient: V3 } {
     // The plane's axes, in a fixed order per projection.
-    let a = select(axis.equal(0), vec3(0, 1, 0), vec3(1, 0, 0)) as V3;
-    let b = select(axis.equal(2), vec3(0, 1, 0), vec3(0, 0, 1)) as V3;
+    // Seen from the side (the first two axes), the plane's second coordinate is the ground's
+    // height (`q.z`), so its rows lie level: layered rock's beds too.
+    const a = select(axis.equal(0), vec3(0, 1, 0), vec3(1, 0, 0)) as V3;
+    const b = select(axis.equal(2), vec3(0, 1, 0), vec3(0, 0, 1)) as V3;
     let uv = vec2(dot(q, a), dot(q, b)) as V2;
     let dx = vec2(dot(i.dx, a), dot(i.dx, b)) as V2;
     let dy = vec2(dot(i.dy, a), dot(i.dy, b)) as V2;
-    // Layered rock seen from the side: the beds follow the height, so they lie level. The
-    // plane's first axis then runs along the more level of its two axes.
-    const along = abs(dot(i.up, a));
-    const across = abs(dot(i.up, b));
-    const axisUp = abs(select(axis.equal(0), i.up.x, select(axis.equal(1), i.up.y, i.up.z)));
-    const beds = layer.equal(PAINT_LAYER.sandstone).and(axisUp.lessThan(0.5));
-    const level = select(along.lessThan(across), a, b) as V3;
-    a = select(beds, level, a) as V3;
-    b = select(beds, i.up, b) as V3;
-    uv = select(beds, vec2(dot(q, level), i.height), uv) as V2;
-    dx = select(beds, vec2(dot(i.dx, level), i.heightDx), dx) as V2;
-    dy = select(beds, vec2(dot(i.dy, level), i.heightDy), dy) as V2;
     // Crops' rows run one of two ways, by the field.
     const rows = layer.greaterThanEqual(PAINT_LAYER.crop).and(i.heading.greaterThan(0.5));
     uv = select(rows, uv.yx, uv) as V2;

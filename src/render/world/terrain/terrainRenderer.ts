@@ -1744,7 +1744,13 @@ export class TerrainRenderer {
     }
     const v: LodView = { ...view, exaggeration: this.exaggeration };
     this.roadEye.set(view.eye);
-    this.paint.setEye(view.eye);
+    // The paint's frame pivots on the ground under the eye (D-244), from the cached data.
+    const under = this.heightAt(view.eye);
+    this.paint.setEye(
+      view.eye,
+      this.world.radius,
+      under === null ? undefined : this.world.radius + Math.max(under, 0) * this.exaggeration,
+    );
     // The benchmark's switch hides the ground's material; the mouths' draw follows it.
     this.mouthMaterial.visible = this.material.visible;
     this.data.beginFrame();
