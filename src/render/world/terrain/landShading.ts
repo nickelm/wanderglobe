@@ -20,7 +20,12 @@
  * `surfaceTemperature` is shared with the water shader (frozen lakes) and the
  * forest layer.
  *
- * Two things ride on top of the facets:
+ * Every input is the pixel's own and every cover is chosen per pixel (WP-2.42c, D-230): the
+ * ground is shaded smoothly everywhere, and rock, snow, the ice sheet's bare ice and fields
+ * blend in through soft edges, so a change of level of detail moves an edge only as far as the
+ * surface under it moves, and never reshuffles whole triangles.
+ *
+ * Two things ride on top:
  *
  * - wet ground: rain (`wetness`, from the weather at the camera) darkens and
  *   saturates everything but snow (`wet`), and flat or paved surfaces reflect
@@ -28,10 +33,11 @@
  * - snow sparkle (`snowSparkle`): sunlit snow near the camera glints in small
  *   points that switch on and off as the camera moves.
  *
- * Snow on soft ground (WP-2.42b) reads as a surface rather than a cutout: its
- * edge steps through a ring of thin snow, ragged by fine noise; its albedo
- * varies with the detail noise and grays on steeper ground; and the terrain
- * tilts its normal over drifts (`driftGradient`).
+ * Snow (WP-2.42b) reads as a surface rather than a cutout: its edge steps through a
+ * ring of thin snow, softened over a meter or a pixel and ragged by fine noise near the
+ * camera; its albedo varies with the detail noise and grays on steeper ground; and the
+ * terrain tilts its normal over drifts (`driftField`). Rock's edge steps through a ring of
+ * scree the same way.
  */
 import { Color } from 'three/webgpu';
 import type { Node } from 'three/webgpu';
@@ -94,86 +100,13 @@ export interface LandInputs {
   wrapped: V3;
   /** Forest density 0..1, interpolated from the vertices. */
   forest?: F;
-  /**
-   * Per-face shading: the other inputs (except `forest`) are
-   * then sampled at the face's center, and the ground takes one of a few
-   * shades per face instead of continuous detail noise.
-   */
-  face?: {
-    /** Facet size (m): sets the noise's finest visible octave. */
-    spacing: F;
-    /** Per-face random value in [0, 1): dithers the shade thresholds. */
-    jitter: F;
-    /**
-     * How far the colors go per face, 0..1, by fragment (WP-2.42: per face on crags, per pixel
-     * on soft ground; default `facets`). The other inputs should then be the face's values
-     * mixed with the fragment's by the same weight.
-     */
-    faceted?: F;
-  };
   /** Landform masks: aridity and glaciation, 0..1, and farmable biome, 0..1. */
   landform?: V3;
   /** The world graph's habitability, 0..1: farmland lies on settled land. */
   settled?: F;
-  /**
-   * The face's center on the sea-level sphere (m), for the field it lies in. Default
-   * `up` times the radius; with per-face shading pass a point found from the
-   * camera-relative position: `up` extrapolated to the face's
-   * center carries float32 noise of meters per pixel at the planet's radius, which
-   * scattered single pixels of the neighboring field's crop near field boundaries.
-   */
+  /** The point on the sea-level sphere (m) for the field it lies in; default `up` times the radius. */
   fieldPoint?: V3;
 }
-
-/** What `cragginess` reads, at a face's center. */
-export interface CragInputs {
-  /** Tan of the face's physical slope. */
-  steep: F;
-  /** The landform masks' second word: warm coast, layered rock, crest age, hardness. */
-  rock: V4;
-  /** Aridity, glaciation, farmable biome. */
-  landform: V3;
-  /** Forest density 0..1. */
-  forest: F;
-  climate: V4;
-  height: F;
-  up: V3;
-  /** Habitability 0..1. */
-  settled: F;
-}
-
-/**
- * Cragginess tuning (WP-2.42, D-227): slopes as tan of the angle, temperatures in °C. The
- * steepness ramp shifts by `hardShift` per unit of hardness from 0.5 (granite 0.12 sooner,
- * loess 0.08 later).
- */
-export const CRAG = {
-  /** Steep ground: from about 17° to 32°. */
-  steep: [0.3, 0.62],
-  hardShift: 0.24,
-  /** Young ranges (crest age 0) keep facets from about 12° to 24°, at this weight. */
-  young: [0.22, 0.45],
-  youngWeight: 0.85,
-  /** Layered dry rock: its cliffs and benches from about 11° to 24°. */
-  strata: [0.2, 0.45],
-  /** Glacial ground: cirques, knobs, horns, from about 14° to 27°, at this weight. */
-  ice: [0.25, 0.5],
-  iceWeight: 0.6,
-  /** Snow lies from 1 °C (full by −3 °C) and holds to about 30–45°. */
-  snowT: [1, -3],
-  snowHolds: [0.55, 1.0],
-  snowSoftens: 0.85,
-  /** Grass on warm, wet ground holds to about 24–38°. */
-  grassHolds: [0.45, 0.8],
-  grassSoftens: 0.6,
-  /** Fields hold to about 11–22°. */
-  fieldsHold: [0.2, 0.4],
-  /** The forest floor holds to about 31–45°. */
-  forestHolds: [0.6, 1.0],
-  forestSoftens: 1,
-  /** The band edges' dither by the face's jitter (in thirds). */
-  dither: 0.5,
-} as const;
 
 /** What `snowSparkle` needs at a fragment. */
 export interface SparkleInputs {
@@ -222,24 +155,27 @@ const SPARKLE_POINT_PIXELS = 1.3;
 /** Radiance of a glint per unit of sunlight: several times a white surface, so the bloom takes it. */
 const SPARKLE_GAIN = 10;
 
-/** Spread of the per-face snow decision around its threshold (0.2 before). */
-export const SNOW_DITHER = 0.35;
 /** Weight of the low-frequency noise in the snow decision: patches of snow near the line. */
 export const SNOW_PATCH = 0.5;
 
 /**
- * Snow, ice and rock on soft ground (WP-2.42b): the edge's ring of thin snow or scree, its width
- * on the ground (m; at most `maxRing` of the decision) and its cover; the fine noise that rags
- * the edge, its cell and reach (m; at most `maxRag` of the decision); snow's albedo variation
- * with the detail noise, its and the ice's darkening in the drifts' hollows, and their graying
- * on steeper ground (tan of the slope over which they gray, and by how much); the ice sheet's
- * bed, told by its color (linear blue over `iceBlue`, bluer than red by `iceTint`).
+ * Snow, ice and rock edges (WP-2.42b, smoothed in WP-2.42c): the edge's ring of thin snow or
+ * scree, its width on the ground (m; at most `maxRing` of the decision) and its cover; the
+ * softening of each step, over `blurMeters` on the ground or `blurPixels` of a pixel, whichever
+ * is wider (at most `maxBlur` of the decision); the fine noise that rags the edge, its cell and
+ * reach (m; at most `maxRag` of the decision); snow's albedo variation with the detail noise,
+ * its and the ice's darkening in the drifts' hollows, and their graying on steeper ground (tan
+ * of the slope over which they gray, and by how much); the ice sheet's bed, told by its color
+ * (linear blue over `iceBlue`, bluer than red by `iceTint`).
  */
 export const SOFT_EDGE = {
   ringMeters: 5,
   maxRing: 0.25,
   thin: 0.45,
   thinRock: 0.5,
+  blurMeters: 0.8,
+  blurPixels: 0.75,
+  maxBlur: 0.5,
   ragCell: 8,
   ragMeters: 2.5,
   maxRag: 0.08,
@@ -252,10 +188,10 @@ export const SOFT_EDGE = {
 } as const;
 
 /**
- * Drifts on soft snow (WP-2.42b): octaves of periodic value noise as a height field the
+ * Drifts on snow and bare ice (WP-2.42b): octaves of periodic value noise as a height field the
  * terrain's normal follows, cell (m) and height (m, half the range), each faded where its
- * cells shrink under a few pixels. Slopes of about 10 to 15%: sunlit sides of a snowfield
- * differ, as the facets made them differ before.
+ * cells shrink under a few pixels and skipped below that. Slopes of about 10 to 15%: sunlit
+ * sides of a snowfield differ.
  */
 export const SNOW_DRIFTS = [
   { cell: 64, height: 3 },
@@ -314,6 +250,50 @@ export function periodicValueNoiseGradient(p: V3, cell: number): V3 {
   return valueNoiseGradient(at, fract(q) as V3).mul(2 / cell) as V3;
 }
 
+/**
+ * `periodicValueNoise` and its gradient (per meter) from one set of lattice hashes: the drifts
+ * need both (WP-2.42c).
+ */
+export function periodicValueNoiseField(p: V3, cell: number): { value: F; gradient: V3 } {
+  const period = WAVE_PERIOD / cell;
+  const q = p.div(cell);
+  const i = floor(q);
+  const f = fract(q).toVar();
+  const corners = new Map<string, F>();
+  const at = (dx: number, dy: number, dz: number) => {
+    const key = `${dx}${dy}${dz}`;
+    let h = corners.get(key);
+    if (!h) {
+      const c = i.add(vec3(dx, dy, dz));
+      h = hash3(c.sub(floor(c.div(period)).mul(period)) as V3).toVar() as unknown as F;
+      corners.set(key, h);
+    }
+    return h;
+  };
+  const u = f.mul(f).mul(f.mul(-2).add(3));
+  const x00 = mix(at(0, 0, 0), at(1, 0, 0), u.x);
+  const x10 = mix(at(0, 1, 0), at(1, 1, 0), u.x);
+  const x01 = mix(at(0, 0, 1), at(1, 0, 1), u.x);
+  const x11 = mix(at(0, 1, 1), at(1, 1, 1), u.x);
+  const value = mix(mix(x00, x10, u.y), mix(x01, x11, u.y), u.z)
+    .mul(2)
+    .sub(1) as F;
+  return { value, gradient: valueNoiseGradient(at, f as V3).mul(2 / cell) as V3 };
+}
+
+/**
+ * A cover's edge in units of its decision (WP-2.42c): the ring of thin cover below the
+ * threshold, the softening of each step and the ragged noise added to the decision.
+ */
+export interface CoverEdge {
+  ring: F;
+  blur: F;
+  rag: F;
+}
+
+/** An edge without ring or rag, softened a little: for covers drawn without derivatives. */
+const PLAIN_EDGE: CoverEdge = { ring: float(0) as F, blur: float(0.05) as F, rag: float(0) as F };
+
 /** Field lattice (m), from worldgen/canopy.ts since hedgerows follow the fields. */
 export { FIELD_CELL };
 
@@ -328,13 +308,6 @@ export class LandShading {
   readonly temperatureOffset = uniform(0);
   /** Albedo detail-noise strength (0 = flat colors). */
   readonly detail = uniform(1);
-  /** 1 shades each terrain triangle flat with its own normal, 0 smooth. */
-  readonly facets = uniform(1);
-  /** Ground shades per biome when faceted (guide asks for three to five). */
-  readonly shades = uniform(4);
-  /** Albedo multipliers of the darkest (lush) and palest (dry, high, steep) shade. */
-  readonly shadeDark = uniform(new Color(0.84, 0.89, 0.84));
-  readonly shadePale = uniform(new Color(1.14, 1.09, 0.97));
   readonly rockColor = uniform(new Color(0.13, 0.12, 0.105));
   /** Dry rock: the cliff-forming sandstones and the slope-forming shales between them. */
   readonly cliffRock = [0xb06a3a, 0xc4925c, 0x965532, 0xd6bc8e, 0xa0603a].map((h) =>
@@ -342,11 +315,11 @@ export class LandShading {
   );
   readonly slopeRock = uniform(linearHex(0xa06a48));
   readonly snowColor = uniform(new Color(0.82, 0.85, 0.9));
-  /** Drifts on soft snow (WP-2.42b): 1 as `SNOW_DRIFTS`, 0 none. */
+  /** Drifts on snow and bare ice (WP-2.42b): 1 as `SNOW_DRIFTS`, 0 none (`OFF=drifts`). */
   readonly drifts = uniform(1);
   /**
-   * Soft ground's covers (WP-2.42b): rock, snow and ice edges through a ring, ragged, and snow
-   * and ice toned; 0 crisp, plain cutouts as WP-2.42 drew them.
+   * The covers' edges (WP-2.42b): rock and snow edges through a ring, ragged near the camera,
+   * and snow and ice toned; 0 plain soft edges without ring, rag or tone (`OFF=edges`).
    */
   readonly softCover = uniform(1);
   readonly autumnColor = uniform(new Color(0.24, 0.13, 0.04));
@@ -477,18 +450,15 @@ export class LandShading {
    * How much of a point is farmland, 0..1: settled land (the
    * world graph's habitability from 0.25 to 0.45, as the map's farmland)
    * in farmable biomes, on flat (under about 5–9°) lowland
-   * (Earth-like elevation under about 1.2–1.8 km). Faceted, whole faces are
-   * fields or not, dithered by the jitter.
+   * (Earth-like elevation under about 1.2–1.8 km), blended in over a soft edge.
    */
-  farmCover(settled: F, farmable: F, steep: F, elevation: F, jitter: F, faceted: F): F {
+  farmCover(settled: F, farmable: F, steep: F, elevation: F): F {
     const m = smoothstep(0.25, 0.45, settled)
       .mul(farmable)
       .mul(smoothstep(0.16, 0.08, steep))
       .mul(smoothstep(1800, 1200, elevation))
       .mul(this.farmland);
-    const smooth = smoothstep(0.35, 0.65, m);
-    const face = step(0.5, m.add(jitter.sub(0.5).mul(0.3)));
-    return mix(smooth, face, faceted) as F;
+    return smoothstep(0.35, 0.65, m) as F;
   }
 
   /**
@@ -551,9 +521,7 @@ export class LandShading {
 
   /**
    * Detail noise in [-1, 1], faded where its cells are smaller than a few
-   * footprints: meters per pixel by default (fwidth of the wrapped position),
-   * or the facet size, so that noise sampled at face centers stays coarser
-   * than the faces.
+   * footprints: meters per pixel by default (fwidth of the wrapped position).
    */
   detailNoise(wrapped: V3, footprint: F = length(fwidth(wrapped)) as F): F {
     let n: F = float(0);
@@ -571,51 +539,29 @@ export class LandShading {
   }
 
   /**
-   * Which of `shades` ground shades a face takes, as an albedo
-   * multiplier. Steep, high and dry faces lean pale; wet ones dark; the
-   * low-frequency noise makes patches several faces wide, and the per-face
-   * jitter breaks their edges along facets.
+   * A cover's soft edge (WP-2.42c): 0 below `threshold` of the decision `x`, 1 above it, through
+   * a ring of `thin` cover `edge.ring` wide below it; each step softened over `edge.blur` (all
+   * in units of the decision).
    */
-  faceShade(noise: F, steep: F, height: F, climate: V4, jitter: F): V3 {
-    const elevation = earthElevationNode(height, climate.w, this.reliefScale);
-    const score = float(0.5)
-      .add(noise.mul(0.9))
-      .add(clamp(steep.mul(0.5), 0, 0.25))
-      .add(clamp(elevation.div(8000), -0.05, 0.2))
-      .sub(climate.z.sub(0.4).mul(0.3))
-      .add(jitter.sub(0.5).mul(0.35));
-    const n = max(this.shades, 2);
-    const k = clamp(floor(score.mul(n)), 0, n.sub(1));
-    return mix(this.shadeDark, this.shadePale, k.div(n.sub(1))) as V3;
+  softEdge(x: F, threshold: F | number, thin: number, edge: CoverEdge): F {
+    const th = (typeof threshold === 'number' ? float(threshold) : threshold) as F;
+    const blur = edge.blur.max(1e-4);
+    const ringStart = th.sub(edge.ring);
+    return max(
+      smoothstep(ringStart.sub(blur), ringStart.add(blur), x).mul(thin),
+      smoothstep(th.sub(blur), th.add(blur), x),
+    ) as F;
   }
 
   /**
-   * Rock cover 0..1 on steep ground (about 19° to 35°): physical slope, since
-   * landforms keep Earth's slopes. Faceted, a face is all rock
-   * or none, switching at about 27° with the noise and jitter dithering the
-   * line along facets; smooth, it blends.
+   * Rock cover 0..1 on steep ground, past about 27° (warm, wet slopes hold soil and woods to
+   * about 44°): physical slope, since landforms keep Earth's slopes, its edge following the
+   * detail noise through a ring of scree (`softEdge`).
    */
-  rockCover(
-    steep: F,
-    noise: F,
-    jitter: F,
-    faceted: F,
-    vegetated: F = float(0) as F,
-    soft: F = float(0) as F,
-    edge: { ring: F; rag: F } = { ring: float(0) as F, rag: float(0) as F },
-  ): F {
-    // Warm, wet slopes hold soil and woods to about 44°.
+  rockCover(steep: F, noise: F, vegetated: F, edge: CoverEdge = PLAIN_EDGE): F {
     const lift = vegetated.mul(0.45);
-    const smooth = smoothstep(lift.add(0.35), lift.add(0.7), steep.add(noise.mul(0.15)));
-    const face = step(lift.add(0.52), steep.add(noise.mul(0.15)).add(jitter.sub(0.5).mul(0.12)));
-    // On soft ground (WP-2.42b) the edge is ragged by `edge.rag` and steps through a ring of
-    // scree `edge.ring` wide (both in units of the decision).
-    const x = steep.add(noise.mul(0.15)).add(edge.rag);
-    const ringed = max(
-      step(lift.add(0.52).sub(edge.ring), x).mul(SOFT_EDGE.thinRock),
-      step(lift.add(0.52), x),
-    );
-    return mix(smooth, mix(face, ringed, soft), faceted) as F;
+    const x = this.rockDecision(steep, noise).add(edge.rag) as F;
+    return this.softEdge(x, lift.add(0.52) as F, SOFT_EDGE.thinRock, edge);
   }
 
   /** The decision `rockCover` thresholds, for its edge's width in meters (WP-2.42b). */
@@ -624,35 +570,23 @@ export class LandShading {
   }
 
   /**
-   * Snow cover 0..1 from the surface temperature (°C), slope and moisture:
-   * below about 0 °C, not on faces steeper than about 30–45°,
-   * thin in deserts. Faceted, a face is
-   * snow-covered or bare, switching where the smooth cover would be half
-   * (about −2.5 °C on gentle, wet ground), dithered by the jitter.
+   * Snow cover 0..1 from the surface temperature (°C), slope and moisture: below about 0 °C,
+   * not on ground steeper than about 30–45°, thin in deserts. Near the snow line `patch`
+   * (low-frequency noise) leaves patches of snow and bare ground, so the line is a patchy band
+   * rather than a contour; the edge steps through a ring of thin snow (`softEdge`).
    */
   snowCover(
     t: F,
     steep: F,
     moisture: F,
-    jitter: F,
-    faceted: F,
     patch: F = float(0) as F,
-    soft: F = float(0) as F,
-    edge: { ring: F; rag: F } = { ring: float(0) as F, rag: float(0) as F },
+    edge: CoverEdge = PLAIN_EDGE,
   ): F {
-    const smooth = this.snowSmooth(t, steep, moisture);
-    // Near the snow line, `patch` (low-frequency noise) leaves patches of
-    // snow and bare ground several faces wide, and the jitter roughens their edges along
-    // facets, so the line is a patchy band hundreds of meters wide rather than a contour.
-    const face = step(0.5, smooth.add(patch).add(jitter.sub(0.5).mul(SNOW_DITHER)));
-    // On soft ground (WP-2.42b) the edge follows the noise, ragged by `edge.rag`, through a
-    // ring of thin snow `edge.ring` wide (both in units of the decision) before the full cover.
-    const x = smooth.add(patch).add(edge.rag);
-    const ringed = max(step(float(0.5).sub(edge.ring), x).mul(SOFT_EDGE.thin), step(0.5, x));
-    return mix(smooth, mix(face, ringed, soft), faceted) as F;
+    const x = this.snowSmooth(t, steep, moisture).add(patch).add(edge.rag) as F;
+    return this.softEdge(x, 0.5, SOFT_EDGE.thin, edge);
   }
 
-  /** Snow's smooth cover 0..1 (`snowCover` without its per-face or soft edge). */
+  /** Snow's smooth cover 0..1 (`snowCover`'s decision without its patches or edge). */
   snowSmooth(t: F, steep: F, moisture: F): F {
     const cold = smoothstep(0, -5, t);
     // Snow slides off faces steeper than about 30–45°: high ranges show rock.
@@ -662,94 +596,29 @@ export class LandShading {
   }
 
   /**
-   * The drifts' height on soft snow at wrapped position `wrapped`, −1..1 (`SNOW_DRIFTS`, as
-   * `driftGradient` tilts the normal), faded with its octaves.
+   * The drifts on snow and bare ice at wrapped position `wrapped` (`SNOW_DRIFTS`): their height,
+   * −1..1, and their gradient (m per m), each octave faded where its cells shrink under a few
+   * pixels of `footprint` (m) and not computed below that. Analytic: it may run in a branch.
    */
-  drift(wrapped: V3, footprint: F): F {
-    let h: F = float(0) as F;
+  driftField(wrapped: V3, footprint: F): { height: F; gradient: V3 } {
+    const h = float(0).toVar();
+    const g = vec3(0).toVar();
     let total = 0;
-    SNOW_DRIFTS.forEach((o, k) => {
-      const shift = vec3(0.37, 0.71, 0.13).mul(o.cell * (k + 1));
-      const visible = smoothstep(2, 6, float(o.cell).div(max(footprint, 1e-3)));
-      h = h.add(
-        periodicValueNoise(wrapped.add(shift) as V3, o.cell).mul(visible.mul(o.height)),
-      ) as F;
-      total += o.height;
-    });
-    return h.div(total).mul(this.drifts) as F;
-  }
-
-  /**
-   * The gradient (m per m) of the drifts on soft snow at wrapped position `wrapped`
-   * (`SNOW_DRIFTS`), each octave faded where its cells shrink under a few pixels of
-   * `footprint` (m). Analytic: it may run in a branch.
-   */
-  driftGradient(wrapped: V3, footprint: F): V3 {
-    let g: V3 = vec3(0) as V3;
     SNOW_DRIFTS.forEach((o, k) => {
       // Shifted off the detail noise's lattice of the same cell.
       const shift = vec3(0.37, 0.71, 0.13).mul(o.cell * (k + 1));
-      const visible = smoothstep(2, 6, float(o.cell).div(max(footprint, 1e-3)));
-      g = g.add(
-        periodicValueNoiseGradient(wrapped.add(shift) as V3, o.cell).mul(visible.mul(o.height)),
-      ) as V3;
+      const visible = smoothstep(2, 6, float(o.cell).div(max(footprint, 1e-3))).toVar();
+      If(visible.greaterThan(0), () => {
+        const n = periodicValueNoiseField(wrapped.add(shift) as V3, o.cell);
+        h.addAssign(n.value.mul(visible.mul(o.height)));
+        g.addAssign(n.gradient.mul(visible.mul(o.height)));
+      });
+      total += o.height;
     });
-    return g.mul(this.drifts) as V3;
-  }
-
-  /**
-   * Cragginess 0..1 (WP-2.42, P-029, D-227): how far the ground keeps its carved facets, from
-   * the face's steepness (tan of its physical slope), the rock's hardness, the youth of its
-   * range, layered dry rock and glacial ground, softened by the cover that rounds it where
-   * it can hold the slope: snow, grass on warm, wet ground, fields and the forest floor.
-   * Read at the face's center, so it is one value per face.
-   */
-  cragginess(i: CragInputs): F {
-    const c = CRAG;
-    const steep = i.steep;
-    const hard = i.rock.w;
-    const young = float(1).sub(i.rock.z);
-    // Steep ground is crag, sooner on hard rock and later on soft.
-    const shift = hard.sub(0.5).mul(-c.hardShift);
-    const slope = smoothstep(shift.add(c.steep[0]), shift.add(c.steep[1]), steep);
-    // Young ranges, layered dry rock and glacial ground stay carved on moderate slopes.
-    const youth = young.mul(smoothstep(c.young[0], c.young[1], steep)).mul(c.youngWeight);
-    const strata = i.rock.y
-      .mul(smoothstep(0.3, 0.75, i.landform.x))
-      .mul(smoothstep(c.strata[0], c.strata[1], steep));
-    const ice = i.landform.y.mul(smoothstep(c.ice[0], c.ice[1], steep)).mul(c.iceWeight);
-    const carved = max(max(slope, youth), max(strata, ice));
-    // Soft cover, each up to the slope it holds.
-    const t = this.surfaceTemperature(i.climate, i.height, i.up);
-    const snow = smoothstep(c.snowT[0], c.snowT[1], t).mul(
-      float(1).sub(smoothstep(c.snowHolds[0], c.snowHolds[1], steep)),
-    );
-    const annualMean = i.climate.x.sub(
-      earthElevationNode(i.height, i.climate.w, this.reliefScale).mul(LAPSE_RATE),
-    );
-    const grass = smoothstep(0.3, 0.55, i.climate.z)
-      .mul(smoothstep(3, 10, annualMean))
-      .mul(float(1).sub(smoothstep(c.grassHolds[0], c.grassHolds[1], steep)));
-    const fields = i.landform.z
-      .mul(smoothstep(0.25, 0.45, i.settled))
-      .mul(float(1).sub(smoothstep(c.fieldsHold[0], c.fieldsHold[1], steep)));
-    const understory = i.forest.mul(
-      float(1).sub(smoothstep(c.forestHolds[0], c.forestHolds[1], steep)),
-    );
-    const soft = float(1)
-      .sub(snow.mul(c.snowSoftens))
-      .mul(float(1).sub(grass.mul(c.grassSoftens)))
-      .mul(float(1).sub(fields))
-      .mul(float(1).sub(understory.mul(c.forestSoftens)));
-    return clamp(carved.mul(soft), 0, 1) as F;
-  }
-
-  /**
-   * The facet band of a cragginess (WP-2.42): 0 soft (the smooth normal), 0.5 rounded (half
-   * way to the face's) or 1 faceted, dithered across the bands' edges by the face's jitter.
-   */
-  facetBand(crag: F, jitter: F): F {
-    return clamp(floor(crag.mul(3).add(jitter.sub(0.5).mul(CRAG.dither))), 0, 2).mul(0.5) as F;
+    return {
+      height: h.div(total).mul(this.drifts) as unknown as F,
+      gradient: g.mul(this.drifts) as unknown as V3,
+    };
   }
 
   /** The land albedo for a fragment. */
@@ -759,14 +628,17 @@ export class LandShading {
 
   /**
    * The land albedo for a fragment, its snow cover 0..1 (for the sparkle), its
-   * canopy cover 0..1 (a forest's crowns take no sheen from the rain), and its
-   * rock cover and dryness 0..1 (for the micro-facets).
+   * canopy cover 0..1 (a forest's crowns take no sheen from the rain), its
+   * rock cover and dryness 0..1 (for the micro-facets), and the drifts' gradient
+   * on snow and bare ice (the terrain tilts its normal by it).
    */
   surface(i: LandInputs): {
     albedo: V3;
     snow: F;
-    /** Snow, or the ice sheet's bare ice on soft ground: what the drifts tilt (WP-2.42b). */
+    /** Snow, or the ice sheet's bare ice: what the drifts tilt (WP-2.42b). */
     snowy: F;
+    /** The drifts' gradient (m per m) where `snowy` (WP-2.42b), 0 elsewhere. */
+    drift: V3;
     canopy: F;
     rock: F;
     dry: F;
@@ -774,56 +646,38 @@ export class LandShading {
     crop: F;
     heading: F;
   } {
-    // face, noise finer than a few facets would only speckle.
-    const facets = (i.face?.faceted ?? this.facets) as F;
-    const footprint = i.face
-      ? (mix(length(fwidth(i.wrapped)), i.face.spacing, facets) as F)
-      : undefined;
-    const noise = this.detailNoise(i.wrapped, footprint).mul(this.detail);
+    // Meters per pixel on the ground: noise finer than a few pixels would only shimmer.
+    const footprint = length(fwidth(i.wrapped)).toVar();
+    const meters = max(footprint, 1e-3).toVar();
+    const noise = this.detailNoise(i.wrapped, footprint as unknown as F)
+      .mul(this.detail)
+      .toVar();
     const moisture = i.climate.z;
 
     // Moisture: drier lighter and yellower, wetter darker and greener.
     let a: V3 = i.albedo.mul(
       mix(vec3(1.12, 1.06, 0.9), vec3(0.88, 0.97, 0.9), clamp(moisture.mul(1.6).sub(0.2), 0, 1)),
     ) as V3;
-    // Detail: ±12% brightness, or one of a few shades per face.
-    const continuous = vec3(noise.mul(0.12).add(1));
-    const shadeMul = (
-      i.face
-        ? mix(
-            continuous,
-            this.faceShade(noise, length(i.slope), i.height, i.climate, i.face.jitter),
-            facets,
-          )
-        : continuous
-    ) as V3;
+    // Detail: ±12% brightness from smooth noise in space.
+    const shadeMul = vec3(noise.mul(0.12).add(1)) as V3;
     a = a.mul(shadeMul) as V3;
-    // Per face, or per pixel on soft ground (WP-2.42): rock, snow and fields still switch
-    // crisply wherever the terrain is faceted at all, their edges following the noise rather
-    // than the facets, undithered; only with the facets off (FACETS=0) do they blend.
-    const faceted = (i.face ? facets : float(0)) as F;
-    const crisp = (i.face ? this.facets : float(0)) as F;
-    const jitter = (i.face ? mix(float(0.5), i.face.jitter, facets) : float(0.5)) as F;
-    const steep = length(i.slope);
+    const steep = length(i.slope).toVar();
 
     // The field's crop and the heading of its rows, for the micro-facets' furrows.
     let farmed: F = float(0);
     const crop = float(3).toVar();
     const heading = float(0).toVar();
-    // Farmland: a patchwork of crop colors on settled, flat lowland,
-    // a field per Voronoi cell, faintly shaded per face. Only farmed points pay for
-    // the cell search.
+    // Farmland: a patchwork of crop colors on settled, flat lowland, a field per Voronoi cell.
+    // Only farmed points pay for the cell search.
     if (i.settled && i.landform) {
       const elevation = earthElevationNode(i.height, i.climate.w, this.reliefScale);
-      const farm = this.farmCover(i.settled, i.landform.z, steep, elevation, jitter, crisp);
-      // Derivatives stay outside the branch.
-      const fieldFootprint = (footprint ?? length(fwidth(i.wrapped))) as F;
+      const farm = this.farmCover(i.settled, i.landform.z, steep as unknown as F, elevation);
       const field = vec3(0).toVar();
       If(farm.greaterThan(0), () => {
         const f = this.field(
           (i.fieldPoint ?? i.up.mul(this.radius)) as V3,
           moisture,
-          fieldFootprint,
+          footprint as unknown as F,
         );
         field.assign(f.color);
         crop.assign(f.crop);
@@ -837,14 +691,14 @@ export class LandShading {
     // is thresholded per fragment, so the edge follows its contour, not the mesh.
     // Shade by the annual mean temperature: conifers in the cold, rainforest in
     // the heat; a value shift (not a hue shift) breaks up large masses.
+    const annualMean = i.climate.x
+      .sub(earthElevationNode(i.height, i.climate.w, this.reliefScale).mul(LAPSE_RATE))
+      .toVar();
     let evergreen: F = float(0);
     let cover: F = float(0);
     if (i.forest) {
-      const meanT = i.climate.x.sub(
-        earthElevationNode(i.height, i.climate.w, this.reliefScale).mul(LAPSE_RATE),
-      );
-      const conifer = smoothstep(CONIFER_T[0], CONIFER_T[1], meanT);
-      const tropical = smoothstep(18, 24, meanT);
+      const conifer = smoothstep(CONIFER_T[0], CONIFER_T[1], annualMean);
+      const tropical = smoothstep(18, 24, annualMean);
       const shade = mix(
         mix(this.broadleafCanopy, this.coniferCanopy, conifer),
         this.rainforestCanopy,
@@ -861,60 +715,66 @@ export class LandShading {
     }
 
     // Vegetation browns as it cools (deciduous autumn and winter).
-    const t = this.surfaceTemperature(i.climate, i.height, i.up).add(noise.mul(1.5));
+    const t = this.surfaceTemperature(i.climate, i.height, i.up).add(noise.mul(1.5)).toVar();
     const green = clamp(a.y.sub(max(a.x, a.z)).mul(12), 0, 1);
     // Grass and the forest floor brown with the trees' turning.
     const autumn = smoothstep(12, 4, t).mul(green).mul(0.8).mul(float(1).sub(evergreen));
     a = mix(a, this.autumnColor.mul(noise.mul(0.2).add(1)), autumn) as V3;
 
-    // Rock and snow switch per face when faceted, and blend otherwise.
     // Vegetation holds steeper slopes where it is warm and wet.
-    const annualMean = i.climate.x.sub(
-      earthElevationNode(i.height, i.climate.w, this.reliefScale).mul(LAPSE_RATE),
-    );
     const vegetated = smoothstep(0.3, 0.55, moisture).mul(smoothstep(3, 10, annualMean)) as F;
-    // Soft ground's edges (WP-2.42b): rock, snow and the ice sheet's bed step through a ring of
+    // The covers' edges (WP-2.42b, c): rock, snow and the ice sheet's bed step through a ring of
     // scree or thin snow, sized in meters from each decision's change per meter (derivatives
-    // here, in uniform control flow), ragged by fine noise near the camera; snow and ice
-    // darken in the drifts' hollows. The noises only where they show, faded under a few pixels.
-    const soft = float(1).sub(faceted).mul(crisp).mul(this.softCover).toVar();
-    const meters = max(footprint ?? length(fwidth(i.wrapped)), 1e-3);
-    const ringOf = (decision: F) => {
-      const perMeter = fwidth(decision).div(meters);
+    // here, in uniform control flow), softened over a meter or most of a pixel, and ragged by
+    // fine noise near the camera. The decisions' inputs must be smooth at the pixel's scale:
+    // a staircase in one (a texture filtered with 8-bit weights) would draw a ring along each
+    // step (the faint lines of WP-2.42c), so the climate comes from `ClimateTexture.sampleFine`.
+    const soft = this.softCover;
+    const snowDecision = this.snowSmooth(t, steep as unknown as F, moisture).add(
+      noise.mul(SNOW_PATCH),
+    ) as F;
+    const edgeOf = (decision: F, rag: F): CoverEdge => {
+      const change = fwidth(decision);
+      const perMeter = change.div(meters);
       return {
         ring: min(perMeter.mul(SOFT_EDGE.ringMeters), SOFT_EDGE.maxRing).mul(soft) as F,
-        rag: min(perMeter.mul(SOFT_EDGE.ragMeters), SOFT_EDGE.maxRag) as F,
+        blur: min(
+          max(perMeter.mul(SOFT_EDGE.blurMeters), change.mul(SOFT_EDGE.blurPixels)),
+          SOFT_EDGE.maxBlur,
+        ) as F,
+        rag: min(perMeter.mul(SOFT_EDGE.ragMeters), SOFT_EDGE.maxRag).mul(rag) as F,
       };
     };
-    const rockEdge = ringOf(this.rockDecision(steep, noise));
-    const snowEdge = ringOf(this.snowSmooth(t, steep, moisture).add(noise.mul(SNOW_PATCH)) as F);
     const icy = smoothstep(SOFT_EDGE.iceBlue[0], SOFT_EDGE.iceBlue[1], i.albedo.z)
       .mul(smoothstep(SOFT_EDGE.iceTint[0], SOFT_EDGE.iceTint[1], i.albedo.z.sub(i.albedo.x)))
       .toVar();
+    // The rag and the drifts only where they show, faded under a few pixels.
     const rag = float(0).toVar();
-    const hollow = float(0).toVar();
     If(soft.greaterThan(0).and(meters.lessThan(SOFT_EDGE.ragCell / 2)), () => {
       const fine = smoothstep(2, 6, float(SOFT_EDGE.ragCell).div(meters));
       rag.assign(periodicValueNoise(i.wrapped, SOFT_EDGE.ragCell).mul(fine));
     });
-    If(soft.greaterThan(0).and(t.lessThan(0.5).or(icy.greaterThan(0))), () => {
-      hollow.assign(this.drift(i.wrapped, meters as F));
+    const hollow = float(0).toVar();
+    const drift = vec3(0).toVar();
+    If(t.lessThan(0.5).or(icy.greaterThan(0)), () => {
+      const d = this.driftField(i.wrapped, meters as unknown as F);
+      hollow.assign(d.height.mul(soft));
+      drift.assign(d.gradient);
     });
-    const rock = this.rockCover(steep, noise, jitter, crisp, vegetated, soft, {
-      ring: rockEdge.ring,
-      rag: rag.mul(rockEdge.rag) as F,
-    });
+    const rock = this.rockCover(
+      steep as unknown as F,
+      noise as unknown as F,
+      vegetated,
+      edgeOf(this.rockDecision(steep as unknown as F, noise as unknown as F), rag as unknown as F),
+    ).toVar();
     // The ice sheet's bare ice, and its tone: darker in the hollows, grayer when steeper.
-    const ice = icy.mul(float(1).sub(rock)).mul(soft).toVar();
+    const ice = icy.mul(float(1).sub(rock)).toVar();
     const softGray = float(1).sub(
-      smoothstep(SOFT_EDGE.steep[0], SOFT_EDGE.steep[1], steep).mul(SOFT_EDGE.steepGray),
+      smoothstep(SOFT_EDGE.steep[0], SOFT_EDGE.steep[1], steep).mul(SOFT_EDGE.steepGray).mul(soft),
     );
     const softHollow = hollow.mul(SOFT_EDGE.hollows).add(1);
-    // Three rock shades per face, or continuous noise.
-    const rockShade = clamp(floor(noise.mul(0.8).add(jitter).mul(3)), 0, 2)
-      .mul(0.18)
-      .add(0.82);
-    const rockTone = mix(noise.mul(0.25).add(1), rockShade, faceted);
+    // Rock varies with smooth noise in space, not by face.
+    const rockTone = noise.mul(0.25).add(1);
     // Dry rock is layered and red: each stratum's cliff in one of the
     // sandstone shades, its foot in the shale; moist rock stays gray.
     const dryRock = i.landform
@@ -938,30 +798,25 @@ export class LandShading {
 
     // Snow lies under evergreen canopy more than on it: forests stay dark in winter.
     const snow = this.snowCover(
-      t,
-      steep,
+      t as unknown as F,
+      steep as unknown as F,
       moisture,
-      jitter,
-      crisp,
       noise.mul(SNOW_PATCH) as F,
-      soft,
-      { ring: snowEdge.ring, rag: rag.mul(snowEdge.rag) as F },
-    ).mul(float(1).sub(evergreen.mul(0.6)));
-    // Two snow shades per face: sunlit faces still differ, as in the reference board. Soft
-    // snow varies with the detail noise, darkens in the drifts' hollows and grays a little on
+      edgeOf(snowDecision, rag as unknown as F),
+    )
+      .mul(float(1).sub(evergreen.mul(0.6)))
+      .toVar();
+    // Snow varies with the detail noise, darkens in the drifts' hollows and grays a little on
     // steeper ground, so a snowfield reads as a surface under an overcast sky too.
-    const softTone = noise.mul(SOFT_EDGE.tone).add(1).mul(softHollow).mul(softGray);
-    const snowTone = mix(
-      mix(float(1), softTone, soft),
-      step(0.5, jitter).mul(0.06).add(0.94),
-      faceted,
-    );
+    const snowTone = noise.mul(SOFT_EDGE.tone).mul(soft).add(1).mul(softHollow).mul(softGray);
     a = mix(a, this.snowColor.mul(snowTone), snow) as V3;
+    const snowy = max(snow, ice.mul(float(1).sub(snow)));
 
     return {
       albedo: mix(i.albedo, a, this.enabled) as V3,
       snow: snow.mul(this.enabled) as F,
-      snowy: max(snow, ice.mul(float(1).sub(snow))).mul(this.enabled) as F,
+      snowy: snowy.mul(this.enabled) as F,
+      drift: drift.mul(snowy.mul(this.enabled)) as unknown as V3,
       canopy: cover.mul(this.enabled) as F,
       rock: rock.mul(this.enabled) as F,
       dry: dryRock.mul(this.enabled) as F,

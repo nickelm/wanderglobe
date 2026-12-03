@@ -12,13 +12,12 @@
  *
  * `position()` is called once inside a material's position node: it returns the vertex's
  * position (object space, which for the shared grid is camera-relative) and writes the
- * varyings the fragment stage reads (`grid`, `wrapped`).
+ * varying the fragment stage reads (`wrapped`).
  */
 import { InterpolationSamplingType, Vector3, Vector4 } from 'three/webgpu';
 import type { Mesh, Node, StorageBufferAttribute } from 'three/webgpu';
 import {
   attribute,
-  float,
   instanceIndex,
   int,
   mix,
@@ -49,7 +48,6 @@ import {
   cutLocalWgsl,
 } from '../../common/terrain/cutGrid';
 import { TILE_SEGMENTS } from '../../common/terrain/quadtree';
-import { tileGridCoordinate } from './faceShading';
 
 type F = Node<'float'>;
 type V3 = Node<'vec3'>;
@@ -57,7 +55,7 @@ type V4 = Node<'vec4'>;
 type I = Node<'int'>;
 
 export interface TerrainInputs {
-  /** The vertex's position, object space; writes `grid` and `wrapped`. Call once per position node. */
+  /** The vertex's position, object space; writes `wrapped`. Call once per position node. */
   position(exaggeration: F): V3;
   /** Unit radial direction. */
   up: V3;
@@ -74,10 +72,8 @@ export interface TerrainInputs {
   landform: V3;
   /** The tile as (cube face, level, x, y). */
   tile: V4;
-  /** The tile's morph (FaceSampler's evaluation point). */
+  /** The tile's morph (0 the parent's surface, 1 its own). */
   morph: F;
-  /** The vertex's grid coordinate (i, j, skirt), a varying `position` writes. */
-  grid: V3;
   /** A small, precise coordinate for periodic shading (the planet position modulo the period). */
   wrapped: V3;
   riverStart: F;
@@ -111,7 +107,6 @@ export function meshInputs(prefix: string): TerrainInputs {
   const up = attribute('up', 'vec3') as V3;
   const surface = attribute('surface', 'vec4') as V4;
   const local = varyingProperty('vec3', `${prefix}Local`) as V3;
-  const grid = varyingProperty('vec3', `${prefix}Grid`) as V3;
   const slope = attribute('slope', 'vec3') as V3;
   return {
     position: (exaggeration) => {
@@ -123,7 +118,6 @@ export function meshInputs(prefix: string): TerrainInputs {
       );
       const p = mix(parent, own, morph) as V3;
       local.assign(p);
-      grid.assign(tileGridCoordinate(vertexIndex));
       return p;
     },
     up,
@@ -135,7 +129,6 @@ export function meshInputs(prefix: string): TerrainInputs {
     landform: attribute('landform', 'vec3') as V3,
     tile: tile as unknown as V4,
     morph: morph as unknown as F,
-    grid,
     wrapped: wrapOrigin.add(local) as V3,
     riverStart: objectUniform('riverStart') as F,
     riverCount: objectUniform('riverCount') as F,
@@ -247,7 +240,6 @@ export function cutInputs(prefix: string, b: CutBuffers, radius: number): Terrai
     return { at: rel.xyz.add(local) as V3, dir: cutDir(c.x, c.y, c.z, n) as unknown as V3 };
   };
   const up = varying(point(i, j).dir, `${prefix}Up`) as V3;
-  const grid = varyingProperty('vec3', `${prefix}Grid`) as V3;
   const wrapped = varyingProperty('vec3', `${prefix}Wrapped`) as V3;
   const vec = (k: number) => vec3(here(k), here(k + 1), here(k + 2));
   // The smooth normals (CUT_NORMALS; WP-2.42): the vertex's own, morphed toward the parent
@@ -292,7 +284,6 @@ export function cutInputs(prefix: string, b: CutBuffers, radius: number): Terrai
         .add(b.at.add(b.dir.mul(shownAt(src.z, src.w))))
         .mul(0.5);
       const p = mix(parent, ownAt, morphAt) as V3;
-      grid.assign(vec3(float(i), float(j), 0));
       // The position relative to the tile's face's anchor, plus the anchor's wave origin.
       const frame = face.mul(FRAME_VEC4S);
       const rel = (frames.element(frame.add(1)) as V4).xyz;
@@ -309,7 +300,6 @@ export function cutInputs(prefix: string, b: CutBuffers, radius: number): Terrai
     landform: varying(vec(CUT_LAYOUT.landform), `${prefix}Landform`) as V3,
     tile: flat(key, 'Tile'),
     morph: flat(meta.y, 'Morph') as F,
-    grid,
     wrapped,
     // Two flat vec4s, not eight scalars: a pipeline has 16 locations between its stages.
     riverStart: rangesA.x as F,

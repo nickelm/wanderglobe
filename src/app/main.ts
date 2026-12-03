@@ -1537,8 +1537,6 @@ async function main(): Promise<void> {
     temperatureShift: 0,
     detail: globe.terrain.land.detail.value,
     microFacets: globe.terrain.micro.strength.value,
-    facets: globe.terrain.land.facets.value > 0,
-    crags: globe.terrain.crags.value > 0,
     farmland: globe.terrain.land.farmland.value > 0,
     riverLegibility: globe.terrain.riverStyle.legibility.value,
     riverWhiteWater: true,
@@ -1561,8 +1559,6 @@ async function main(): Promise<void> {
     globe.terrain.water.foamStrength.value = l.foam;
     globe.terrain.land.detail.value = l.detail;
     globe.terrain.micro.strength.value = l.microFacets;
-    globe.terrain.land.facets.value = l.facets ? 1 : 0;
-    globe.terrain.crags.value = l.crags ? 1 : 0;
     globe.terrain.land.farmland.value = l.farmland ? 1 : 0;
     globe.terrain.riverStyle.legibility.value = l.riverLegibility;
     globe.terrain.riverStyle.whiteWater.value = l.riverWhiteWater ? 1 : 0;

@@ -31,31 +31,23 @@ async function run(
 }
 
 describe.skipIf(!gpu)('farmland (TSL on Dawn)', () => {
-  it('farms settled, farmable, flat lowland, whole faces at a time', async () => {
+  it('farms settled, farmable, flat lowland, blending in at its edges', async () => {
     const land = new LandShading();
-    // (settled, farmable, steep, elevation m), jitter 0.5.
+    // (settled, farmable, steep, elevation m).
     const cases = [
       [0.6, 1, 0.02, 300], // farmland
       [0.1, 1, 0.02, 300], // unsettled
       [0.6, 0, 0.02, 300], // not a farmable biome
       [0.6, 1, 0.3, 300], // steep
       [0.6, 1, 0.02, 2500], // high
-      [0.35, 1, 0.02, 300], // half settled: the face decides
+      [0.35, 1, 0.02, 300], // half settled: part farmland
     ];
     const r = await run(Float32Array.from(cases.flat()), (c) => {
-      const half = vec4(0.5).x as F;
       const args = [c.x, c.y, c.z, c.w] as F[];
-      return vec4(
-        land.farmCover(args[0]!, args[1]!, args[2]!, args[3]!, half, vec4(1).x as F),
-        land.farmCover(args[0]!, args[1]!, args[2]!, args[3]!, half, vec4(0).x as F),
-        0,
-        0,
-      );
+      return vec4(land.farmCover(args[0]!, args[1]!, args[2]!, args[3]!), 0, 0, 0);
     });
     expect(gpu!.errors).toEqual([]);
-    const faceted = cases.map((_, i) => r[i * 4]);
-    const smooth = cases.map((_, i) => r[i * 4 + 1]!);
-    expect(faceted).toEqual([1, 0, 0, 0, 0, 1]);
+    const smooth = cases.map((_, i) => r[i * 4]!);
     expect(smooth[0]).toBeCloseTo(1, 5);
     for (const k of [1, 2, 3, 4]) expect(smooth[k]).toBe(0);
     expect(smooth[5]).toBeGreaterThan(0);

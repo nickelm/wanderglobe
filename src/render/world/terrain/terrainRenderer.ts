@@ -107,7 +107,6 @@ import type { RiverIndex } from '../../../world/riverIndex';
 import type { InfraScene } from '../infra/infraScene';
 import type { TerrainEdits } from '../../../world/edits';
 import { HabitabilityTexture } from '../../common/habitabilityTexture';
-import { LandformTexture } from '../../common/landformTexture';
 import { CityGround } from '../city/cityGround';
 import {
   LightShading,
@@ -122,8 +121,7 @@ import {
 } from '../infra/roadShading';
 import { PROFILE_RANGE, PROFILE_REACH } from '../infra/roadProfile';
 import { TunnelTables } from '../infra/tunnelTables';
-import { FaceSampler } from './faceShading';
-import { bumpNormal, exaggeratedNormal, facetNormal } from './facets';
+import { bumpNormal, exaggeratedNormal } from './facets';
 import { LandShading, periodicValueNoise } from './landShading';
 import { CANOPY_THRESHOLD, canopySeed } from '../../../world/canopy';
 import { CanopyStyle, canopyShellMaterial } from '../forest/canopyShell';
@@ -472,13 +470,6 @@ export class TerrainRenderer {
   private tunnels: TunnelTables | null = null;
   private lights: LightTables | null = null;
   private habitability = new HabitabilityTexture(null, 1);
-  /** The landform masks' second word: layered rock, crest age, hardness (WP-2.42). */
-  private landform = new LandformTexture();
-  /**
-   * 1 shades by cragginess (WP-2.42: soft, rounded or faceted per face), 0 facets every face as
-   * before (with `land.facets` at 1).
-   */
-  readonly crags = uniform(1);
   /** Road, pavement and night-light settings. */
   readonly roadStyle = new RoadStyle();
   /** The eye for the road profile's frame, split for precision (set by `update`). */
@@ -803,7 +794,6 @@ export class TerrainRenderer {
           )
         : meshInputs(prefix);
     const inputs = inputsFor('vTerrain');
-    const morph = inputs.morph;
     // Unlit material: the color node computes radiance itself.
     // Every tile triangle and skirt faces out (buildTileIndex), so it can draw single-sided.
     const material = new MeshBasicNodeMaterial({ side: this.oneSided ? FrontSide : DoubleSide });
@@ -842,19 +832,6 @@ export class TerrainRenderer {
         city: this.cityGround,
         // The shell draws its own instances, the forested leaves in its range.
         inputs: inputsFor('vShell', true),
-        // The ground's cragginess under the shell (WP-2.42b): its bands soften the canopy too.
-        cragginess: (v) =>
-          this.land.cragginess({
-            steep: length(v.slope),
-            rock: this.landform.sample(v.up),
-            landform: v.landform,
-            forest: v.forest,
-            climate: v.climate,
-            height: v.height,
-            up: v.up,
-            settled: this.habitability.sample(v.up),
-          }),
-        crags: this.crags,
       });
     const roadStart = inputs.roadStart;
     const roadCount = inputs.roadCount;
@@ -862,10 +839,6 @@ export class TerrainRenderer {
     const tunnelCount = inputs.tunnelCount;
     const lightStart = inputs.lightStart;
     const lightCount = inputs.lightCount;
-    // The vertex's grid coordinate in its tile, for per-face shading.
-    const grid = inputs.grid;
-    // The drawn tile as (cube face, level, x, y).
-    const tileUniform = inputs.tile;
     material.positionNode = Fn(() => {
       const p = inputs.position(exaggeration);
       const relative = modelWorldMatrix.mul(vec4(p, 1)).xyz;
@@ -915,58 +888,12 @@ export class TerrainRenderer {
       // fragment to a helper, which still takes them); only in the draw of the tiles with a
       // mouth, so the early depth test stays on for the rest (WP-2.14a).
       if (holes) this.openMouths(roads, tunnelStart, tunnelCount, exaggeration);
-      // The land's inputs at the face's center, so its albedo can be constant per face.
-      const face = new FaceSampler(grid, tileUniform, morph, radius, this.land.facets);
-      const faceUp = normalize(face.at(up)).toVar();
-      const faceHeight = face.at(rawHeight).toVar();
-      const faceWrapped = face.at(wrapped).toVar();
-      const faceBed = face.at(inputs.color).toVar();
-      const faceSlope = face.at(inputs.slope).toVar();
-      const faceJitter = face.jitter.toVar();
-      const faceSpacing = face.spacing.toVar();
-      const faceLandform = face.at(inputs.landform).toVar();
-      const faceForest = face.at(surfaceAttr.w).toVar();
-      // The face's center from the camera-relative position (meters, precise near the camera)
-      // plus the eye, the same for every pixel: the field it lies in.
-      const faceField = normalize(L.planetPosition(face.at(positionWorld)))
-        .mul(radius)
-        .toVar();
       const planet = L.planetPosition(positionWorld);
-      const climateHere = this.climate.sample(radial);
-      const climateFace = this.climate.sample(faceUp).toVar();
-      const settledFace = this.habitability.sample(faceUp).toVar();
-      // Soft, rounded or faceted (WP-2.42, P-029): the face's cragginess picks how far its
-      // normal leans from the smooth one to its own plane, and whether its colors are its
-      // own (rounded and faceted) or the pixel's (soft).
-      const band = this.land
-        .facetBand(
-          this.land.cragginess({
-            steep: length(faceSlope),
-            rock: this.landform.sample(faceUp),
-            landform: faceLandform,
-            forest: faceForest,
-            climate: climateFace,
-            height: faceHeight,
-            up: faceUp,
-            settled: settledFace,
-          }),
-          faceJitter,
-        )
-        .mul(this.crags)
-        .add(float(1).sub(this.crags))
-        .toVar();
-      const perFace = step(0.25, band).mul(this.land.facets).toVar();
-      // Flat facets on crags: each triangle's own normal (derivatives in uniform control flow).
-      const normal = facetNormal(
-        positionWorld,
-        radial,
-        smoothNormal,
-        this.land.facets.mul(band),
-      ).toVar();
-      const pick = <T extends TslNode<'float'> | TslNode<'vec3'> | TslNode<'vec4'>>(
-        pixel: T,
-        own: T,
-      ) => mix(pixel, own, perFace) as unknown as T;
+      // The climate filtered at full precision: the cover edges take its derivatives (WP-2.42c).
+      const climateHere = this.climate.sampleFine(radial).toVar();
+      // Smooth everywhere (WP-2.42c, D-230): every face takes the smooth normal, and every cover
+      // is chosen per pixel.
+      const normal = smoothNormal.toVar();
       // Sunlight, cloud shadow and sky light once for every layer shaded here.
       const at = L.at(positionWorld);
       const bed = inputs.color;
@@ -1014,6 +941,7 @@ export class TerrainRenderer {
         albedo: vec3(0.12, 0.2, 0.06).toVar(),
         snow: float(0).toVar(),
         snowy: float(0).toVar(),
+        drift: vec3(0).toVar(),
         canopy: float(0).toVar(),
         rock: float(0).toVar(),
         dry: float(0).toVar(),
@@ -1023,21 +951,21 @@ export class TerrainRenderer {
       };
       If(this.parts.surface.greaterThan(0.5), () => {
         const g = this.land.surface({
-          albedo: pick(inputs.color, faceBed),
-          slope: pick(inputs.slope, faceSlope),
-          height: pick(rawHeight, faceHeight),
-          up: normalize(pick(radial, faceUp)),
-          climate: pick(climateHere, climateFace),
-          wrapped: pick(wrapped, faceWrapped),
+          albedo: inputs.color,
+          slope: inputs.slope,
+          height: rawHeight,
+          up: radial,
+          climate: climateHere,
+          wrapped,
           forest: surfaceAttr.w,
-          face: { spacing: faceSpacing, jitter: faceJitter, faceted: perFace },
-          landform: pick(inputs.landform, faceLandform),
-          settled: pick(this.habitability.sample(radial), settledFace),
-          fieldPoint: pick(normalize(planet).mul(radius), faceField),
+          landform: inputs.landform,
+          settled: this.habitability.sample(radial),
+          fieldPoint: normalize(planet).mul(radius),
         });
         ground.albedo.assign(g.albedo);
         ground.snow.assign(g.snow);
         ground.snowy.assign(g.snowy);
+        ground.drift.assign(g.drift);
         ground.canopy.assign(g.canopy);
         ground.rock.assign(g.rock);
         ground.dry.assign(g.dry);
@@ -1047,19 +975,12 @@ export class TerrainRenderer {
       });
       const snow = ground.snow.toVar();
       const canopy = ground.canopy.toVar();
-      // Drifts on soft snow (WP-2.42b): its normal tilts over a gentle height field, so a
-      // snowfield's sunlit and shaded sides differ as its facets made them differ before.
-      const softSnow = ground.snowy.mul(float(1).sub(perFace)).toVar();
-      const drifted = vec3(normal).toVar();
-      If(softSnow.greaterThan(0.01).and(distance.lessThan(DRIFT_RANGE)), () => {
-        const fade = smoothstep(DRIFT_RANGE, DRIFT_RANGE * 0.5, distance);
-        drifted.assign(
-          bumpNormal(
-            normal,
-            this.land.driftGradient(wrapped, footprint).mul(softSnow.mul(fade)) as typeof normal,
-          ),
-        );
-      });
+      // Drifts on snow and bare ice (WP-2.42b): the normal tilts over a gentle height field,
+      // so a snowfield's sunlit and shaded sides differ; within DRIFT_RANGE.
+      const drifted = bumpNormal(
+        normal,
+        ground.drift.mul(smoothstep(DRIFT_RANGE, DRIFT_RANGE * 0.5, distance)) as typeof normal,
+      ).toVar();
       // Micro-facets on bare dry land near a low camera: water,
       // towns and the canopy keep the facet's normal, and roads draw over them.
       // Roads and pavement over dry land and rivers (a road over a river reads as a bridge).
@@ -1342,7 +1263,7 @@ export class TerrainRenderer {
       });
       // Single micro-facets flash toward the sun on wet ground and smooth rock:
       // rock polished by ice where the land was glaciated.
-      const polish = ground.rock.mul(faceLandform.y);
+      const polish = ground.rock.mul(inputs.landform.y);
       const glints = at.sunlight
         .mul(fullSun)
         .mul(
@@ -1459,15 +1380,6 @@ export class TerrainRenderer {
     this.cityGround = world?.infra
       ? new CityGround(world.infra.lights.length / 8, world.radius)
       : null;
-    // The rock's masks for the cragginess, read back from the synthesizer once per world.
-    this.landform.set(null);
-    if (world && typeof world.synth?.readMasks === 'function')
-      world.synth
-        .readMasks()
-        .then((m) => {
-          if (this.world === world) this.landform.set(m);
-        })
-        .catch(() => {});
     const oldHabitability = this.habitability;
     this.habitability = world?.infra
       ? new HabitabilityTexture(world.infra.habitability, world.infra.habitabilityResolution)
@@ -2432,6 +2344,5 @@ export class TerrainRenderer {
     this.depthMaterial.dispose();
     this.mouthMaterial.dispose();
     this.mouthDepthMaterial.dispose();
-    this.landform.dispose();
   }
 }

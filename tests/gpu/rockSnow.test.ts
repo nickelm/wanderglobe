@@ -1,8 +1,12 @@
-/** Rock and snow by face (snow slope limit): LandShading's cover functions as a compute kernel on Dawn. */
+/**
+ * Rock and snow per pixel with soft edges (WP-2.42c): LandShading's cover functions as a compute
+ * kernel on Dawn.
+ */
 import { describe, expect, it } from 'vitest';
 import { Fn, instanceIndex, instancedArray, vec4 } from 'three/tsl';
 import type { Node } from 'three/webgpu';
-import { LandShading } from '../../src/render/world/terrain/landShading';
+import { LandShading, SOFT_EDGE } from '../../src/render/world/terrain/landShading';
+import type { CoverEdge } from '../../src/render/world/terrain/landShading';
 import { testGpu } from './device';
 import { headlessRenderer } from './renderer';
 
@@ -14,31 +18,40 @@ const smoothstep = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
-describe.skipIf(!gpu)('rock and snow by face (TSL on Dawn)', () => {
-  it('switches whole faces when faceted and blends when smooth', async () => {
+/** The soft edge on the CPU: a ring of `thin` below the threshold, each step blurred. */
+const softEdge = (x: number, th: number, thin: number, ring: number, blur: number) =>
+  Math.max(
+    smoothstep(th - ring - blur, th - ring + blur, x) * thin,
+    smoothstep(th - blur, th + blur, x),
+  );
+
+describe.skipIf(!gpu)('rock and snow with soft edges (TSL on Dawn)', () => {
+  it('steps through a ring of thin cover, softened, and never per face', async () => {
     const land = new LandShading();
-    // (steep, noise, jitter, temperature °C); moisture 0.5 throughout.
+    // (steep, noise, temperature °C, unused); moisture 0.5 throughout.
     const cases: number[][] = [];
-    for (let k = 0; k <= 40; k++) cases.push([k * 0.025, 0, 0.5, 5 - k * 0.25]);
-    for (let k = 0; k < 40; k++) cases.push([0.5, (k % 5) * 0.1 - 0.2, (k * 0.37) % 1, -2.5]);
+    for (let k = 0; k <= 40; k++) cases.push([k * 0.025, 0, 5 - k * 0.25, 0]);
+    for (let k = 0; k < 20; k++) cases.push([0.5, (k % 5) * 0.1 - 0.2, -2.5, 0]);
     const n = cases.length;
     const input = instancedArray(Float32Array.from(cases.flat()), 'vec4');
     const out = instancedArray(n, 'vec4');
     const head = await headlessRenderer(gpu!.device, 64, 64);
+    const ring = 0.1;
+    const blur = 0.02;
     const kernel = Fn(() => {
       const c = input.element(instanceIndex) as unknown as Node<'vec4'>;
-      const [steep, noise, jitter, t] = [c.x, c.y, c.z, c.w] as F[];
+      const [steep, noise, t] = [c.x, c.y, c.z] as F[];
       const moisture = vec4(0.5).x as F;
-      const one = vec4(1).x as F;
       const zero = vec4(0).x as F;
+      const edge: CoverEdge = { ring: vec4(ring).x as F, blur: vec4(blur).x as F, rag: zero };
       out
         .element(instanceIndex)
         .assign(
           vec4(
-            land.rockCover(steep!, noise!, jitter!, one),
-            land.rockCover(steep!, noise!, jitter!, zero),
-            land.snowCover(t!, steep!, moisture, jitter!, one),
-            land.snowCover(t!, steep!, moisture, jitter!, zero),
+            land.rockCover(steep!, noise!, zero, edge),
+            land.rockCover(steep!, noise!, zero),
+            land.snowCover(t!, steep!, moisture, zero, edge),
+            land.snowCover(t!, steep!, moisture),
           ),
         );
     })().compute(n);
@@ -47,25 +60,20 @@ describe.skipIf(!gpu)('rock and snow by face (TSL on Dawn)', () => {
     head.dispose();
     expect(gpu!.errors).toEqual([]);
 
-    cases.forEach(([steep, noise, jitter, t], i) => {
-      const [rockFace, rockSmooth, snowFace, snowSmooth] = r.subarray(i * 4, i * 4 + 4);
-      // Faceted: all or nothing.
-      expect([0, 1]).toContain(rockFace);
-      expect([0, 1]).toContain(snowFace);
-      // Smooth: the blends of before.
-      expect(rockSmooth).toBeCloseTo(smoothstep(0.35, 0.7, steep! + noise! * 0.15), 5);
-      const snow =
+    cases.forEach(([steep, noise, t], i) => {
+      const [rockRing, rockPlain, snowRing, snowPlain] = r.subarray(i * 4, i * 4 + 4);
+      const rockX = steep! + noise! * 0.15;
+      const snowX =
         smoothstep(0, -5, t!) * (1 - smoothstep(0.55, 1.0, steep!)) * smoothstep(0.03, 0.2, 0.5);
-      expect(snowSmooth).toBeCloseTo(snow, 5);
-      // A face is rock where the smooth cover is past about half, snow likewise.
-      if (jitter === 0.5 && noise === 0) {
-        expect(rockFace).toBe(steep! >= 0.52 ? 1 : 0);
-        expect(snowFace).toBe(snow >= 0.5 ? 1 : 0);
-      }
+      expect(rockRing).toBeCloseTo(softEdge(rockX, 0.52, SOFT_EDGE.thinRock, ring, blur), 4);
+      expect(rockPlain).toBeCloseTo(softEdge(rockX, 0.52, 0, 0, 0.05), 4);
+      expect(snowRing).toBeCloseTo(softEdge(snowX, 0.5, SOFT_EDGE.thin, ring, blur), 4);
+      expect(snowPlain).toBeCloseTo(softEdge(snowX, 0.5, 0, 0, 0.05), 4);
     });
-    // The jitter dithers the line: at the threshold, some faces are rock and some not.
-    const dithered = cases.slice(41).map((_, k) => r[(41 + k) * 4]!);
-    expect(dithered).toContain(0);
-    expect(dithered).toContain(1);
+    // The ring shows: some points lie in it, at the thin cover.
+    const rings = cases.map((_, i) => r[i * 4]!);
+    expect(rings.some((v) => Math.abs(v - SOFT_EDGE.thinRock) < 1e-3)).toBe(true);
+    // And the soft edge blends: some points lie strictly between the ring and full rock.
+    expect(rings.some((v) => v > SOFT_EDGE.thinRock + 0.05 && v < 0.95)).toBe(true);
   });
 });

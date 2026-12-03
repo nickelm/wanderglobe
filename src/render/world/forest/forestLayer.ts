@@ -992,7 +992,7 @@ export class ForestLayer {
     // upward-facing crowns.
     const snow = land
       // Each tree decides at its own place in the snow line's speckled band.
-      .snowCover(t, float(0), sample.z, fract(params.z.mul(5.71)), float(1))
+      .snowCover(t, float(0), sample.z, fract(params.z.mul(5.71)).sub(0.5).mul(0.35))
       .mul(crown)
       // The sloped faces of a fir's tiers hold snow too, so a snowy conifer reads white.
       .mul(smoothstep(0.05, 0.4, dot(normal, up)));

@@ -140,10 +140,6 @@ export interface LightingGuiParams {
   detail: number;
   /** Micro-facets near a low camera (0 = off). */
   microFacets: number;
-  /** Flat-shaded terrain facets; off shades smoothly. */
-  facets: boolean;
-  /** Facets by cragginess (soft, rounded, faceted; WP-2.42); off facets every face. */
-  crags: boolean;
   /** Farmland patchwork on settled, flat lowland. */
   farmland: boolean;
   /** How readable sub-pixel rivers are (0 = physically faint). */
@@ -495,8 +491,6 @@ export class DebugGui {
       .onChange(apply);
     f.add(light, 'detail', 0, 3, 0.05).name('Ground detail').onChange(apply);
     f.add(light, 'microFacets', 0, 2, 0.05).name('Micro-facets').onChange(apply);
-    f.add(light, 'facets').name('Faceted terrain').onChange(apply);
-    f.add(light, 'crags').name('Facets on crags only').onChange(apply);
     f.add(light, 'farmland').name('Farmland').onChange(apply);
     f.add(light, 'riverLegibility', 0, 1, 0.05).name('River legibility').onChange(apply);
     f.add(light, 'riverWhiteWater').name('River white water').onChange(apply);

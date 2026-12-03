@@ -11,8 +11,6 @@
  *          and setts near a town; `rocks` WP-2.42's granite ridge and sandstone cliff from ROCKS,
  *          tools/rocks.preview.ts's file), W × H image size (1024 × 576),
  *        EX exaggeration (1, the world view's true scale), EDITS=0 leaves the terrain edits out (files get -unedited),
- *        FACETS=0 shades the terrain smoothly instead of in flat facets (files get -smooth),
- *        CRAGS=0 facets every face as before WP-2.42 instead of by cragginess (files get -faceted),
  *        PERF=n times n more frames per view once loaded: ms per frame until the GPU is
  *          done, CPU in scene.render and its parts, terrain loop lengths, draw statistics
  *          (on a software adapter only the ratios mean anything),
@@ -2850,10 +2848,6 @@ it('renders preview views', async () => {
     if (process.env.NATURAL === '0') scene.terrain.riverStyle.natural.value = 0;
     // PROFILE=0 draws roads plain, without the road profile of WP-2.30.
     if (process.env.PROFILE === '0') scene.terrain.roadStyle.profile.value = 0;
-    // FACETS=0 shades the terrain smoothly, to compare with the flat facets.
-    scene.terrain.land.facets.value = process.env.FACETS === '0' ? 0 : 1;
-    // CRAGS=0 facets every face, as before WP-2.42's soft, rounded and faceted bands.
-    scene.terrain.crags.value = process.env.CRAGS === '0' ? 0 : 1;
     // LAND_DETAIL=0 takes the albedo's detail noise out (its strength; 1 by default), to tell
     // the noise's pattern from the facets' (WP-2.40c).
     if (process.env.LAND_DETAIL) scene.terrain.land.detail.value = Number(process.env.LAND_DETAIL);
@@ -3320,9 +3314,7 @@ it('renders preview views', async () => {
     }
     const rgb = await head.readRgb();
     const unedited = process.env.EDITS === '0' ? '-unedited' : '';
-    const smooth =
-      process.env.FACETS === '0' ? '-smooth' : process.env.CRAGS === '0' ? '-faceted' : '';
-    const file = join(outDir, `render-${seed}-${v.name}${unedited}${smooth}.png`);
+    const file = join(outDir, `render-${seed}-${v.name}${unedited}.png`);
     writeFileSync(file, encodePng(width, height, rgb));
     if (v.pose)
       console.log(
