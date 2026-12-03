@@ -85,6 +85,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 
 - D-226 to D-229: `claude/vigilant-bohr-26kl2c`, smooth shading on soft ground (P-029, WP-2.42), 2026-12-02.
 - D-230 to D-237, P-033 and WP-2.43: `claude/vigilant-bohr-26kl2c`, smooth shading everywhere, interesting terrain as a rule, terrain textures near the ground, the laptop GPU's frame time (Niklas's review of 2026-12-03), 2026-12-03.
+- D-238 to D-243: `claude/vigilant-bohr-26kl2c`, WP-2.43 (painted ground, P-033), 2026-12-03.
 
 ## Known Gaps
 
