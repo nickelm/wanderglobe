@@ -58,7 +58,12 @@ import { bearing } from '../src/app/bench/path';
 import { offsetPoint } from '../src/world/edits/frame';
 import { settlementsAtLeast, VILLAGE_MIN_POPULATION } from '../src/world/graph/graph';
 import { builtUpRadius } from '../src/world/graph/urban';
-import { TILE_SYNTH_TUNING, TileSynthesizer, tileSettlements } from '../src/world/gpu/tileSynth';
+import {
+  HILL_COUNTRY_GENERATOR_11,
+  TILE_SYNTH_TUNING,
+  TileSynthesizer,
+  tileSettlements,
+} from '../src/world/gpu/tileSynth';
 import type { TileData } from '../src/world/gpu/tileSynth';
 import { rockOf, Rock, ROCK_NAMES } from '../src/world/lithology';
 import { DEFAULT_GLOBAL_RESOLUTION, DEFAULT_PLANET_PARAMS } from '../src/world/params';
@@ -75,6 +80,10 @@ const env = process.env;
 const LEVEL = 6;
 const WINDOW = 192;
 const BOX = 41;
+/** The local relief's box: 21 samples, about 1 km. */
+const BOX_1K = 21;
+/** Candidate windows per hill kind, the one of the most hill relief taken (CANDIDATES). */
+const CANDIDATES = Number(process.env.CANDIDATES ?? 6);
 const HILL = 30;
 const SCALE = 2;
 /** The hillshades' vertical exaggeration: lowland swells barely shade at true scale. */
@@ -149,9 +158,9 @@ function hillshade(h: Float32Array, w: number, spacing: number, lo: number, hi: 
   return out;
 }
 
-/** Relief (max − min) over a BOX-sample box, at samples whose box lies inside the window. */
-function relief2k(h: Float32Array, w: number): Float32Array {
-  const r = BOX >> 1;
+/** Relief (max − min) over a `box`-sample box, at samples whose box lies inside the window. */
+function relief2k(h: Float32Array, w: number, box = BOX): Float32Array {
+  const r = box >> 1;
   const mx = new Float32Array(w * w).fill(-Infinity);
   const mn = new Float32Array(w * w).fill(Infinity);
   for (let y = 0; y < w; y++)
@@ -247,6 +256,16 @@ it('finds and measures the kinds of lowland', async () => {
       },
     });
     const synthOn = new TileSynthesizer(global.grid, { ...base, tuning: after });
+    // Generator 11's hill country (WP-2.41a/b) for comparison, unless GEN11=0.
+    const synthMid =
+      env.GEN11 === '0'
+        ? null
+        : new TileSynthesizer(global.grid, { ...base, tuning: HILL_COUNTRY_GENERATOR_11 });
+    const variants = [
+      { name: '10', synth: synthOff },
+      ...(synthMid ? [{ name: '11', synth: synthMid }] : []),
+      { name: env.AFTER_NAME ?? '12', synth: synthOn },
+    ];
     const words = await synthOn.readMasks();
     const n = global.n;
     const cells = global.height.length;
@@ -414,9 +433,12 @@ it('finds and measures the kinds of lowland', async () => {
       const res = new Float32Array(h.length);
       for (let i = 0; i < h.length; i++) res[i] = h[i]! - h0[i]!;
       const hillRel = relief2k(res, w);
+      const rel1 = relief2k(h, w, BOX_1K);
       const r = BOX >> 1;
       const rv: number[] = [];
       const hv: number[] = [];
+      const r1: number[] = [];
+      const sv: number[] = [];
       let flat = 0;
       let count = 0;
       const fpSlopes: number[] = [];
@@ -424,9 +446,11 @@ it('finds and measures the kinds of lowland', async () => {
         for (let x = r; x < w - r; x++) {
           rv.push(rel[y * w + x]!);
           hv.push(hillRel[y * w + x]!);
+          r1.push(rel1[y * w + x]!);
           const gx = (h[y * w + x + 1]! - h[y * w + x - 1]!) / (2 * spacing);
           const gy = (h[(y + 1) * w + x]! - h[(y - 1) * w + x]!) / (2 * spacing);
           const s = Math.hypot(gx, gy);
+          sv.push(s);
           if (s < 0.02) flat++;
           count++;
           if (fp?.[y * w + x]) fpSlopes.push(s);
@@ -437,6 +461,12 @@ it('finds and measures the kinds of lowland', async () => {
         reliefP95: pct(rv, 0.95),
         hillReliefP50: pct(hv, 0.5),
         hillReliefP95: pct(hv, 0.95),
+        relief1kP50: pct(r1, 0.5),
+        relief1kP95: pct(r1, 0.95),
+        slopeP50: pct(sv, 0.5),
+        slopeP95: pct(sv, 0.95),
+        over10: sv.filter((v) => v > 0.1).length / count,
+        over20: sv.filter((v) => v > 0.2).length / count,
         flattest: flat / count,
         floodplain: fp
           ? {
@@ -532,7 +562,8 @@ it('finds and measures the kinds of lowland', async () => {
       cands.sort((a, b) => b.score - a.score || a.c - b.c);
       const chosen: number[] = [];
       for (const { c } of cands) {
-        if (chosen.length >= (kind === 'scarplands' ? 8 : 1)) break;
+        if (chosen.length >= (kind === 'scarplands' ? 8 : kind === 'plains' ? 1 : CANDIDATES))
+          break;
         const d = dirOf(c);
         if (!farFromTaken(d)) continue;
         if (chosen.some((o) => Math.acos(Math.min(1, d.dot(dirOf(o)))) * R < 40_000)) continue;
@@ -540,16 +571,19 @@ it('finds and measures the kinds of lowland', async () => {
       }
       if (chosen.length === 0) continue;
       let pick = chosen[0]!;
-      if (kind === 'scarplands' && chosen.length > 1) {
-        // The scarplands' window with the most relief after.
+      if (chosen.length > 1) {
+        // The window with the most hill relief after among the best candidates: the scarplands'
+        // at the 95th percentile (their faces), the other kinds' at the median, since the hills'
+        // height varies by district (`hillRegion`) and a kind's window should show its hills.
         let most = -1;
         for (const c of chosen) {
           const win = windowAt(dirOf(c));
           const { h } = await readWindow(synthOn, win);
           const { h: h0 } = await readWindow(synthBase, win);
-          const p95 = measure(h, h0, win.size, null).hillReliefP95;
-          if (p95 > most) {
-            most = p95;
+          const m = measure(h, h0, win.size, null);
+          const score = kind === 'scarplands' ? m.hillReliefP95 : m.hillReliefP50;
+          if (score > most) {
+            most = score;
             pick = c;
           }
         }
@@ -568,19 +602,24 @@ it('finds and measures the kinds of lowland', async () => {
     // Measure, draw and lay out the views.
     const report: Record<string, unknown> = { seed: seedName, windows: {} };
     const rows: Uint8Array[][] = [];
-    md.push(`## Seed ${seedName}`, '');
+    const names = variants.map((v) => v.name).join(' / ');
+    const f = (x: number, d = 0) => (Number.isFinite(x) ? x.toFixed(d) : '–');
+    const share = (x: number) => `${(100 * x).toFixed(0)}%`;
+    const slopeRows: string[] = [];
+    md.push(`## Seed ${seedName}`, '', `Each cell: generator ${names}.`, '');
     md.push(
       '| kind | where | hill country | hill relief p50 | hill relief p95 | relief p50 | relief p95 | flattest | floodplain flat (slope p95) |',
       '| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
     );
     for (const p of picks) {
       const win = windowAt(p.d);
-      const off = await readWindow(synthOff, win);
-      const on = await readWindow(synthOn, win);
+      const reads = [];
+      for (const v of variants) reads.push(await readWindow(v.synth, win));
+      const on = reads[reads.length - 1]!;
+      const off = reads[0]!;
       const gr = await readWindow(synthBase, win);
       const fp = floodplain(win, on.keys);
-      const mOff = measure(off.h, gr.h, win.size, fp);
-      const mOn = measure(on.h, gr.h, win.size, fp);
+      const ms = reads.map((r) => measure(r.h, gr.h, win.size, fp));
       const lat = Math.asin(p.d.y) / DEG;
       const lon = Math.atan2(p.d.x, p.d.z) / DEG;
       (report.windows as Record<string, unknown>)[p.kind] = {
@@ -588,40 +627,42 @@ it('finds and measures the kinds of lowland', async () => {
         lon,
         cell: p.cell,
         note: p.note,
-        before: mOff,
-        after: mOn,
+        ...Object.fromEntries(variants.map((v, i) => [v.name, ms[i]])),
         meanRise:
           on.h.reduce((a, b) => a + b, 0) / on.h.length -
           off.h.reduce((a, b) => a + b, 0) / off.h.length,
       };
-      const f = (x: number, d = 0) => (Number.isFinite(x) ? x.toFixed(d) : '–');
-      const share = (x: number) => `${(100 * x).toFixed(0)}%`;
+      const all = (g: (m: (typeof ms)[number]) => string) => ms.map(g).join(' / ');
       md.push(
-        `| ${p.kind} | ${lat.toFixed(2)}°, ${lon.toFixed(2)}°; ${p.note} | ${share(mOff.hill)} / ${share(mOn.hill)} | ` +
-          `${f(mOff.hillReliefP50)} / ${f(mOn.hillReliefP50)} m | ${f(mOff.hillReliefP95)} / ${f(mOn.hillReliefP95)} m | ` +
-          `${f(mOff.reliefP50)} / ${f(mOn.reliefP50)} m | ${f(mOff.reliefP95)} / ${f(mOn.reliefP95)} m | ` +
-          `${share(mOff.flattest)} / ${share(mOn.flattest)} | ` +
-          (mOn.floodplain && mOn.floodplain.samples > 0
-            ? `${share(mOff.floodplain!.flat)} / ${share(mOn.floodplain.flat)} (${f(100 * mOff.floodplain!.slopeP95, 1)} / ${f(100 * mOn.floodplain.slopeP95, 1)}%), ${mOn.floodplain.samples} samples |`
+        `| ${p.kind} | ${lat.toFixed(2)}°, ${lon.toFixed(2)}°; ${p.note} | ${all((m) => share(m.hill))} | ` +
+          `${all((m) => f(m.hillReliefP50))} m | ${all((m) => f(m.hillReliefP95))} m | ` +
+          `${all((m) => f(m.reliefP50))} m | ${all((m) => f(m.reliefP95))} m | ` +
+          `${all((m) => share(m.flattest))} | ` +
+          (ms[0]!.floodplain && ms[0]!.floodplain.samples > 0
+            ? `${all((m) => share(m.floodplain!.flat))} (${all((m) => f(100 * m.floodplain!.slopeP95, 1))}%), ${ms[0]!.floodplain.samples} samples |`
             : '– |'),
       );
       console.log(md[md.length - 1]);
+      slopeRows.push(
+        `| ${p.kind} | ${all((m) => f(100 * m.slopeP50, 1))}% | ${all((m) => f(100 * m.slopeP95, 1))}% | ` +
+          `${all((m) => share(m.over10))} | ${all((m) => share(m.over20))} | ` +
+          `${all((m) => f(m.relief1kP50))} m | ${all((m) => f(m.relief1kP95))} m | ${all((m) => share(m.flattest))} |`,
+      );
+      console.log(slopeRows[slopeRows.length - 1]);
       let lo = Infinity;
       let hi = -Infinity;
-      for (const v of [...off.h, ...on.h]) {
-        lo = Math.min(lo, v);
-        hi = Math.max(hi, v);
-      }
-      const a = hillshade(off.h, win.size, spacing, lo, hi);
-      const b = hillshade(on.h, win.size, spacing, lo, hi);
-      rows.push([a, b]);
-      writeFileSync(
-        join(out, `hillshade-${p.kind}-before.png`),
-        encodePng(win.size * SCALE, win.size * SCALE, a),
-      );
-      writeFileSync(
-        join(out, `hillshade-${p.kind}-after.png`),
-        encodePng(win.size * SCALE, win.size * SCALE, b),
+      for (const r of reads)
+        for (const v of r.h) {
+          lo = Math.min(lo, v);
+          hi = Math.max(hi, v);
+        }
+      const shades = reads.map((r) => hillshade(r.h, win.size, spacing, lo, hi));
+      rows.push(shades);
+      variants.forEach((v, i) =>
+        writeFileSync(
+          join(out, `hillshade-${p.kind}-${v.name}.png`),
+          encodePng(win.size * SCALE, win.size * SCALE, shades[i]!),
+        ),
       );
       if (writeViews) {
         // Walking height: the lowest dry sample within 1.2 km of the center, not on a river or
@@ -691,11 +732,19 @@ it('finds and measures the kinds of lowland', async () => {
         });
       }
     }
+    md.push(
+      '',
+      `Slopes (central differences over 2 samples) and the local relief within 1 km (max − min over ${BOX_1K} samples), generator ${names}:`,
+      '',
+      '| kind | slope p50 | slope p95 | over 10% | over 20% | relief 1 km p50 | relief 1 km p95 | under 2% |',
+      '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
+      ...slopeRows,
+    );
     if (rows.length > 0) {
       const sheet = composeSheet({
         tileW: WINDOW * SCALE,
         tileH: WINDOW * SCALE,
-        columns: ['GENERATOR 10', 'WP-2.41'],
+        columns: variants.map((v) => `GENERATOR ${v.name}`),
         rows: picks.map((p) => p.kind.toUpperCase()),
         tiles: rows,
         title: `SEED ${seedName} LEVEL 6, ${((WINDOW * spacing) / 1000).toFixed(1)} KM SQUARE, RELIEF X${EXAGGERATION}`,
@@ -719,19 +768,23 @@ it('finds and measures the kinds of lowland', async () => {
           lakeDepth[c]! <= 0
         )
           land.push(c);
-      let hillSamples = [0, 0];
-      let all = 0;
+      // Per variant: the means over the windows (all hold the same count of samples).
+      const sums = variants.map(() => ({ hill: 0, over10: 0, over20: 0, flattest: 0 }));
       const perKind: Record<string, number[]> = {};
       for (let k = 0; k < surveyN; k++) {
         const c = land[r.int(land.length)]!;
         const win = windowAt(dirOf(c), 96);
         const h0 = (await readWindow(synthBase, win)).h;
         const ms = [];
-        for (const s of [synthOff, synthOn])
-          ms.push(measure((await readWindow(s, win)).h, h0, 96, null));
-        const cnt = (96 - (BOX - 1)) ** 2;
-        hillSamples = [hillSamples[0]! + ms[0]!.hill * cnt, hillSamples[1]! + ms[1]!.hill * cnt];
-        all += cnt;
+        for (const v of variants)
+          ms.push(measure((await readWindow(v.synth, win)).h, h0, 96, null));
+        ms.forEach((m, i) => {
+          const sm = sums[i]!;
+          sm.hill += m.hill / surveyN;
+          sm.over10 += m.over10 / surveyN;
+          sm.over20 += m.over20 / surveyN;
+          sm.flattest += m.flattest / surveyN;
+        });
         const w = W[c]!;
         const kind =
           w.band > 0.4
@@ -745,11 +798,19 @@ it('finds and measures the kinds of lowland', async () => {
                   : w.rolling > 0.4
                     ? 'rolling'
                     : 'plains';
-        (perKind[kind] ??= []).push(ms[1]!.hill);
+        (perKind[kind] ??= []).push(ms[ms.length - 1]!.hill);
       }
+      const pc = (x: number) => `${(100 * x).toFixed(0)}%`;
       const line =
-        `survey, ${surveyN} windows of 4.6 km on seed ${seedName}: hill country ` +
-        `${((100 * hillSamples[0]!) / all).toFixed(0)}% before, ${((100 * hillSamples[1]!) / all).toFixed(0)}% after; by kind after: ` +
+        `survey, ${surveyN} windows of 4.6 km on seed ${seedName}, generator ${names}: hill country ` +
+        sums.map((m) => pc(m.hill)).join(' / ') +
+        '; slopes over 10% ' +
+        sums.map((m) => pc(m.over10)).join(' / ') +
+        ', over 20% ' +
+        sums.map((m) => pc(m.over20)).join(' / ') +
+        ', under 2% ' +
+        sums.map((m) => pc(m.flattest)).join(' / ') +
+        `; hill country by kind (generator ${variants[variants.length - 1]!.name}): ` +
         Object.entries(perKind)
           .map(
             ([k, v]) =>
@@ -760,8 +821,7 @@ it('finds and measures the kinds of lowland', async () => {
       md.push('', line);
       report.survey = {
         windows: surveyN,
-        before: hillSamples[0]! / all,
-        after: hillSamples[1]! / all,
+        ...Object.fromEntries(variants.map((v, i) => [v.name, sums[i]])),
         perKind,
       };
     }
@@ -882,6 +942,7 @@ it('finds and measures the kinds of lowland', async () => {
     md.push('');
     writeFileSync(join(out, `lowlands-${seedName}.json`), JSON.stringify(report, null, 2) + '\n');
     synthOff.dispose();
+    synthMid?.dispose();
     synthOn.dispose();
     synthBase.dispose();
   }

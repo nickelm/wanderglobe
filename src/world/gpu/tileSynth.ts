@@ -169,30 +169,48 @@ export const TILE_SYNTH_TUNING = {
    *   (steppe; `hillArid`);
    * - foothills: `foothills` m of swells growing with the uplift toward a range
    *   (`foothillUplift`), fading where the mountains' own relief takes over.
-   * Within them: dells (`dellDepth`) let into the hillsides and tors on the knolls (`torHeight`).
+   * Within them: dells (`dellDepth`; `dellShape`: the noise's ramp and the most of a hill's
+   * height a dell takes) let into the hillsides as hollows, and tors on the knolls (`torHeight`).
+   * The swells read in a low sun (WP-2.41c, D-221): their profile steepens the flanks and domes
+   * the tops (`swellProfile`: the shape's height at the top of a flank, and how much of the S
+   * between floor and top is taken), a third octave of `swellNook` [0] m adds spurs, coves and
+   * hummocks of [1] of the swell's height on the flanks and tops (never on the floors), and the
+   * swells' height varies by district (`hillRegion`: wavelength m, then the least and the most
+   * factor), so open vales lie between hillier ground. Knolls are steep-sided (`knollSides`: the
+   * noise's foot, the width of its rise and the profile's exponent).
    * Plains stay flat: basin cores far from any uplift, floodplains and the ground near rivers
-   * (`hillRiver`: from the floodplain's edge out, m), lakes' shores (`hillLake` m above the
-   * level), coasts (`hillCoast`: the sea proximity), and the folds villages, towns and cities
-   * sit in (`settlementFold`: the hills fade to the global ground over the built-up radius
-   * times [1] plus [0] m). The swells' floors are flat (`swellFloor`), so valleys are broad and
-   * the tops domed. `hillRelief` scales it all: 0 gives generator 10's kernel bit for bit.
+   * (`hillRiver`: from the floodplain's edge out, m), lakes and their shores (`hillLake`: over
+   * this range of the global grid's lake share, which falls to 0 a cell from a lake), coasts
+   * (`hillCoast`: the sea proximity), and the folds villages, towns and cities sit in
+   * (`settlementFold`: the hills fade to the global ground over the built-up radius times [1]
+   * plus [0] m). The swells' floors are flat (`swellFloor`), so valleys are broad and flat-
+   * floored. `hillRelief` scales it all: 0 gives generator 10's kernel bit for bit, and
+   * HILL_COUNTRY_GENERATOR_11 generator 11's.
    */
   hillRelief: 1,
-  swellWavelength: [2600, 1100] as [number, number],
+  swellWavelength: [2000, 850] as [number, number],
   swellFloor: 0.12,
-  hillVale: 18,
-  hillDowns: 75,
-  hillRolling: 38,
+  swellProfile: [0.9, 0.6] as [number, number],
+  swellNook: [480, 0.22] as [number, number],
+  hillRegion: [16_000, 0.1, 1.25] as [number, number, number],
+  hillVale: 42,
+  hillDowns: 125,
+  hillRolling: 95,
   hillArid: [0.08, 0.22] as [number, number],
-  knollHeight: 34,
-  knollWavelength: 1100,
+  knollHeight: 60,
+  knollWavelength: 850,
+  knollSides: [0.08, 0.32, 2.5] as [number, number, number],
+  /** The knolls' height where the ice never reached, as a share of `knollHeight`. */
+  knollIce: 0.7,
+  /** The noise's range over which the hard rock lies bare (knolls) rather than under cover. */
+  knollBare: [0.05, 0.3] as [number, number],
   knollSwell: 10,
   /** Wavelength (m) of the patches where the hard rock lies bare (knolls) or under cover. */
   knollPatch: 14_000,
-  drumlinHeight: 30,
+  drumlinHeight: 55,
   drumlinSpacing: 600,
   drumlinSwell: 8,
-  foothills: 170,
+  foothills: 200,
   foothillUplift: [200, 900] as [number, number],
   cuestaUplift: [40, 160, 1000, 2200] as [number, number, number, number],
   cuestaStep: 110,
@@ -203,10 +221,11 @@ export const TILE_SYNTH_TUNING = {
   cuestaWidth: 160_000,
   cuestaPeak: 4500,
   escarpment: [0.14, 2.6] as [number, number],
-  dellDepth: 12,
-  torHeight: 14,
+  dellDepth: 28,
+  dellShape: [0.3, 0.5, 0.5] as [number, number, number],
+  torHeight: 20,
   hillRiver: 900,
-  hillLake: [0.15, 0.45] as [number, number],
+  hillLake: [0, 0.5] as [number, number],
   hillCoast: [0.5, 0.9] as [number, number],
   settlementFold: [350, 0.6] as [number, number],
   /** Floodplain half-width in channel widths, and at least this many meters. */
@@ -327,6 +346,32 @@ export const TILE_SYNTH_TUNING = {
   skerryWavelength: 900,
   /** Depth (m) of the skerry shelf where the land proximity reaches 0. */
   skerrySeaDepth: 50,
+};
+
+/**
+ * The hill country of generator 11 (WP-2.41a and b) as a tuning: with it, the kernel draws
+ * generator 11's tiles bit for bit, for comparison (`tools/lowlands.preview.ts`; the render
+ * preview's TILE_TUNING).
+ */
+export const HILL_COUNTRY_GENERATOR_11: Partial<typeof TILE_SYNTH_TUNING> = {
+  swellWavelength: [2600, 1100],
+  swellProfile: [1, 0],
+  swellNook: [480, 0],
+  hillRegion: [18_000, 1, 1],
+  hillVale: 18,
+  hillDowns: 75,
+  hillRolling: 38,
+  knollHeight: 34,
+  knollWavelength: 1100,
+  knollSides: [0.04, 0.5, 2.5],
+  knollIce: 0.45,
+  knollBare: [-0.12, 0.18],
+  drumlinHeight: 30,
+  foothills: 170,
+  dellDepth: 12,
+  dellShape: [0.3, 0.55, 0.4],
+  torHeight: 14,
+  hillLake: [0.15, 0.45],
 };
 
 /** Deepest level with baked tiles (about 48 m samples at R = 500 km). */
@@ -585,6 +630,12 @@ const f = (x: number) => (Number.isInteger(x) ? `${x}.0` : String(x));
  */
 function hillCountryWgsl(t: typeof TILE_SYNTH_TUNING, R: number): string {
   const [l1, l2] = t.swellWavelength;
+  const [top, k] = t.swellProfile;
+  const [nookL, nookAmp] = t.swellNook;
+  const profiled = k > 0 || nookAmp > 0;
+  const [regionL, regionLo, regionHi] = t.hillRegion;
+  const [kFoot, kRise, kExp] = t.knollSides;
+  const [dellLo, dellHi, dellCap] = t.dellShape;
   const [u0, u1, u2, u3] = t.cuestaUplift;
   const cw = t.cuestaWidth * landformScale(R);
   return /* wgsl */ `
@@ -601,12 +652,33 @@ fn settlementFold(d: vec3f, tile: Tile) -> f32 {
 }
 
 // Swells: two octaves of smooth noise, their low ground flattened into broad floors and
-// saddles and their highs left domed; 0 on the floors, about 1 on the highest tops.
+// saddles and their highs left domed; 0 on the floors, about 1 on the highest tops.${
+    profiled
+      ? `
+// The profile (WP-2.41c) blends the rise from floor to top (s = top) toward an S, so the
+// flanks steepen and the tops dome over; above the top the rise goes on at the S's last slope.
+// The nooks, a third octave, ride on the flanks and tops and never touch the floors.`
+      : ''
+  }
 fn hillSwell(d: vec3f, spacing: f32) -> f32 {
   let n = 0.7 * noise3(d * (R / ${f(l1)}) + vec3f(37.7, 11.3, 59.1), 512u)
     + 0.45 * noise3(d * (R / ${f(l2)}) + vec3f(5.9, 83.1, 21.7), 512u) * resolved(${f(l2)}, spacing);
-  let x = (n + ${f(t.swellFloor)}) / 0.62;
-  return 0.5 * (x + sqrt(x * x + 0.01)) * resolved(${f(l1)}, spacing);
+  let x = (n + ${f(t.swellFloor)}) / 0.62;${
+    profiled
+      ? `
+  var s = 0.5 * (x + sqrt(x * x + 0.01));
+  let u = s / ${f(top)};
+  s = ${f(top)} * (${f(1 - k)} * u + ${f(k)} * select(1.0, u * u * (3.0 - 2.0 * u), u < 1.0));${
+    nookAmp > 0
+      ? `
+  s += ${f(nookAmp)} * noise3(d * (R / ${f(nookL)}) + vec3f(61.3, 17.9, 33.1), 512u)
+    * resolved(${f(nookL)}, spacing) * smoothstep(0.08, 0.45, s);`
+      : ''
+  }
+  return max(s, 0.0) * resolved(${f(l1)}, spacing);`
+      : `
+  return 0.5 * (x + sqrt(x * x + 0.01)) * resolved(${f(l1)}, spacing);`
+  }
 }
 
 // Knolls: the noise's high lobes as domes with steep sides and rounded tops, 0..1, in patches
@@ -615,9 +687,9 @@ fn hillKnolls(d: vec3f, spacing: f32) -> f32 {
   let n = noise3(d * (R / ${f(t.knollWavelength)}) + vec3f(19.3, 7.1, 44.9), 512u)
     + 0.45 * noise3(d * (R / ${f(t.knollWavelength * 0.46)}) + vec3f(2.3, 61.7, 9.9), 512u)
       * resolved(${f(t.knollWavelength * 0.46)}, spacing);
-  let k = clamp((n - 0.04) / 0.5, 0.0, 1.0);
-  let bare = smoothstep(-0.12, 0.18, noise3(d * (R / ${f(t.knollPatch)}) + vec3f(6.1, 33.3, 70.7), 512u));
-  return (1.0 - pow(1.0 - k, 2.5)) * bare * resolved(${f(t.knollWavelength)}, spacing);
+  let k = clamp((n - ${f(kFoot)}) / ${f(kRise)}, 0.0, 1.0);
+  let bare = smoothstep(${f(t.knollBare[0])}, ${f(t.knollBare[1])}, noise3(d * (R / ${f(t.knollPatch)}) + vec3f(6.1, 33.3, 70.7), 512u));
+  return (1.0 - pow(1.0 - k, ${f(kExp)})) * bare * resolved(${f(t.knollWavelength)}, spacing);
 }
 
 // Drumlins: whalebacks on a jittered lattice (q in lattice units), elongated along the ice's
@@ -677,9 +749,16 @@ fn hillCountry(d: vec3f, m1: vec4f, m2: vec4f, up: f32, mountain: f32, grad: vec
     * (1.0 - smoothstep(${f(t.hillArid[0])}, ${f(t.hillArid[1])}, m1.x));
   let band = lay * smoothstep(${f(u0)}, ${f(u1)}, up) * (1.0 - smoothstep(${f(u2)}, ${f(u3)}, up));
   let foot = (1.0 - lay) * smoothstep(${f(t.foothillUplift[0])}, ${f(t.foothillUplift[1])}, up);
-  let swellAmp = band * mix(${f(t.hillVale)}, ${f(t.hillDowns)}, smoothstep(0.35, 0.6, hard))
+  ${regionLo !== 1 || regionHi !== 1 ? 'var' : 'let'} swellAmp = band * mix(${f(t.hillVale)}, ${f(t.hillDowns)}, smoothstep(0.35, 0.6, hard))
     + knollW * ${f(t.knollSwell)} + drumW * ${f(t.drumlinSwell)} + rollW * ${f(t.hillRolling)}
-    + foot * ${f(t.foothills)};
+    + foot * ${f(t.foothills)};${
+      regionLo !== 1 || regionHi !== 1
+        ? `
+  // Hillier districts and open vales between them (WP-2.41c).
+  swellAmp *= mix(${f(regionLo)}, ${f(regionHi)},
+    smoothstep(-0.05, 0.35, noise3(d * (R / ${f(regionL)}) + vec3f(44.4, 71.9, 12.5), 512u)));`
+        : ''
+    }
   var hills = 0.0;
   var shape = 0.0;
   if (swellAmp > 0.0) {
@@ -688,7 +767,7 @@ fn hillCountry(d: vec3f, m1: vec4f, m2: vec4f, up: f32, mountain: f32, grad: vec
   }
   if (knollW > 0.0) {
     let knob = hillKnolls(d, spacing);
-    hills += knollW * mix(0.45, 1.0, ice) * ${f(t.knollHeight)} * knob;
+    hills += knollW * mix(${f(t.knollIce)}, 1.0, ice) * ${f(t.knollHeight)} * knob;
     shape = max(shape, knob);
   }
   let drumRes = resolved(${f(t.drumlinSpacing)}, spacing);
@@ -707,7 +786,7 @@ fn hillCountry(d: vec3f, m1: vec4f, m2: vec4f, up: f32, mountain: f32, grad: vec
   let hilly = min(swellAmp / 30.0 + knollW, 1.0);
   if (hilly > 0.0) {
     let dn = noise3(d * (R / 800.0) + vec3f(8.3, 29.9, 4.1), 512u) * resolved(800.0, spacing);
-    hills -= min(${f(t.dellDepth)}, 0.4 * hills) * hilly * smoothstep(0.3, 0.55, dn)
+    hills -= min(${f(t.dellDepth)}, ${f(dellCap)} * hills) * hilly * smoothstep(${f(dellLo)}, ${f(dellHi)}, dn)
       * smoothstep(0.15, 0.4, shape);
     let tn = noise3(d * (R / 420.0) + vec3f(55.1, 13.7, 90.3), 512u) * resolved(420.0, spacing);
     hills += ${f(t.torHeight)} * knollW * smoothstep(0.75, 0.95, hard) * smoothstep(0.45, 0.65, tn)
