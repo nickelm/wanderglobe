@@ -55,7 +55,8 @@ Ids are `P-nnn` and never reused. File names are `P-nnn-slug.md`.
 | P-026 | [Landmarks and megastructures](P-026-landmarks-and-megastructures.md)                                    | in build order | 2–4, 8, 9  | Niklas          |
 | P-027 | [Living adventurers](living-adventurers.md)                                                              | in build order | 3–10       | Niklas          |
 | P-028 | [Cozy houses](P-028-cozy-houses.md)                                                                      | open           | 2, 6       | Niklas          |
-| P-029 | [Facets only where the ground is craggy](P-029-facets-on-rock.md)                                        | in build order | 2          | Niklas          |
+| P-029 | [Facets only where the ground is craggy](P-029-facets-on-rock.md)                                        | done           | 2          | Niklas          |
 | P-030 | [Magic and the shards](magic-and-shards.md)                                                              | in build order | 3, 5, 9    | Niklas          |
 | P-031 | [Factions and borderlands](factions-and-borderlands.md)                                                  | in build order | 3, 4, 6, 9 | Niklas          |
 | P-032 | [Rolling lowlands](P-032-rolling-lowlands.md)                                                            | in build order | 2          | Niklas          |
+| P-033 | [Terrain textures near the ground](P-033-terrain-textures.md)                                            | open           | 2          | Niklas          |
