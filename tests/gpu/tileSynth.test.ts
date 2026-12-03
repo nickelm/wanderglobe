@@ -17,6 +17,7 @@ import { Vec3d } from '../../src/core/vec3d';
 import { finishWorld } from '../../src/world/finishWorld';
 import { buildGlobalWorld } from '../../src/world/globalPipeline';
 import {
+  HILL_COUNTRY_GENERATOR_11,
   MAX_BAKED_LEVEL,
   NO_LAKE,
   TILE_SYNTH_TUNING,
@@ -487,5 +488,54 @@ describe.skipIf(!gpu)('tile synthesis (GPU)', async () => {
       }
     expect(inside).toBeGreaterThan(50);
     expect(differs).toBe(0);
+  });
+  it('steepens the hill country so it reads in a low sun (WP-2.41c)', async () => {
+    // Lowland tiles of the default world with generator 11's hills and today's: the slope's
+    // 95th percentile on each tile (central differences), compared tile by tile.
+    const n = g!.n;
+    const dirOf = (c: number) =>
+      cubeFaceUvToDirection(
+        Math.floor(c / (n * n)) as CubeFace,
+        ((c % n) + 0.5) / n,
+        ((Math.floor(c / n) % n) + 0.5) / n,
+      );
+    const keys: TileKey[] = [];
+    for (let c = 0; c < g!.height.length && keys.length < 12; c += 997) {
+      const h = g!.height[c]!;
+      if (h > 40 && h < 600 && g!.finish.drainage.lakeDepth[c]! <= 0)
+        keys.push(tileForDirection(dirOf(c), MAX_BAKED_LEVEL));
+    }
+    const older = new TileSynthesizer(g!.grid, {
+      ...synthOptions!,
+      tuning: HILL_COUNTRY_GENERATOR_11,
+    });
+    const [now, before] = [await synth!.generate(keys), await older.generate(keys)];
+    expect(gpu!.errors).toEqual([]);
+    const spacing = ((Math.PI / 2) * params.radius) / (TILE_TEXELS << MAX_BAKED_LEVEL);
+    const p95 = (h: Float32Array) => {
+      const v: number[] = [];
+      for (let y = 1; y < TILE_TEXELS - 1; y += 2)
+        for (let x = 1; x < TILE_TEXELS - 1; x += 2) {
+          const gx = h[tileSampleIndex(x + 1, y)]! - h[tileSampleIndex(x - 1, y)]!;
+          const gy = h[tileSampleIndex(x, y + 1)]! - h[tileSampleIndex(x, y - 1)]!;
+          v.push(Math.hypot(gx, gy) / (2 * spacing));
+        }
+      v.sort((a, b) => a - b);
+      return v[Math.floor(v.length * 0.95)]!;
+    };
+    let steeper = 0;
+    let gentler = 0;
+    for (let t = 0; t < keys.length; t++) {
+      const a = p95(before[t]!.height);
+      const b = p95(now[t]!.height);
+      if (b > a * 1.2 + 0.005) steeper++;
+      if (b < a * 0.9 - 0.005) gentler++;
+    }
+    // On the default world (2026-12-03): 5 of 12 tiles steeper by a fifth or more, one gentler
+    // (an open district, where the swells stand lower than generator 11's), the rest plains,
+    // coasts or ground the rivers calm.
+    expect(steeper).toBeGreaterThanOrEqual(Math.ceil(keys.length / 3));
+    expect(gentler).toBeLessThanOrEqual(1);
+    older.dispose();
   });
 });
