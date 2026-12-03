@@ -76,8 +76,8 @@ export const PAINT_RANGE = [150, 400] as const;
 /** The paint fades out as a pixel's smaller extent on the ground grows between these sizes (m). */
 export const PAINT_PIXEL = [0.3, 1.2] as const;
 /** The second tiling: an integer turn (atan(1/2), √5 longer) over this many first tiles. */
-const SECOND_TILES = 4;
-const SECOND_TURN = [
+export const SECOND_TILES = 4;
+export const SECOND_TURN = [
   [2, 1],
   [-1, 2],
 ] as const;
