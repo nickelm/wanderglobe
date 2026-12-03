@@ -32,7 +32,7 @@ export const PAINT_SIZE = 512;
 export const PAINT_MATERIALS = [
   { name: 'grass', period: 4, second: true },
   { name: 'dirt', period: 4, second: true },
-  { name: 'sand', period: 4, second: false },
+  { name: 'sand', period: 8, second: false },
   { name: 'granite', period: 8, second: true },
   { name: 'sandstone', period: 8, second: true },
   { name: 'snow', period: 8, second: true },
@@ -516,7 +516,7 @@ function dirt(c: Canvas, r: Rng): void {
 function sand(c: Canvas, r: Rng): void {
   const s = c.size;
   // Ripples across the tile's y axis: a whole number per tile, their crests wavering.
-  const waves = 30;
+  const waves = 60;
   c.each((i, u, v) => {
     c.shade(i, [1.06, 1.04, 0.96], blotch(u, v, 2, 0.4, 0.08, 91));
     c.shade(i, [0.86, 0.85, 0.88], blotch(u, v, 3, 0.22, 0.06, 97));
@@ -526,10 +526,12 @@ function sand(c: Canvas, r: Rng): void {
     const phase = (((v * waves + wobble) % 1) + 1) % 1;
     // Long windward face, short lee face.
     const p = phase < 0.75 ? phase / 0.75 : 1 - (phase - 0.75) / 0.25;
-    const crest = smooth(0.82, 1, p);
-    c.shade(i, [1.07, 1.06, 1.03], crest);
-    c.shade(i, [0.95, 0.94, 0.95], smooth(0.25, 0, p));
-    c.h[i] = 0.006 * p * p * (3 - 2 * p);
+    // The ripples come and go in patches: smooth sand between ripple fields.
+    const field = 0.25 + 0.75 * blotch(u, v, 2, 0.45, 0.18, 99);
+    const crest = smooth(0.82, 1, p) * field;
+    c.shade(i, [1.06, 1.05, 1.03], crest);
+    c.shade(i, [0.96, 0.95, 0.96], smooth(0.25, 0, p) * field);
+    c.h[i] = 0.005 * field * p * p * (3 - 2 * p);
   });
   // A few shells and dark grains.
   for (let k = 0; k < 40; k++) {
@@ -744,26 +746,26 @@ function forest(c: Canvas, r: Rng): void {
       r.range(4, 8),
       1.3,
       0.8,
-      [1.8, 1.15, 0.65],
-      [1.6, 1.05, 0.6],
+      [1.3, 1.06, 0.82],
+      [1.22, 1.02, 0.8],
       0.003,
       0.003,
     );
   const leaves: [Rgb, Rgb][] = [
     [
-      [2.3, 1.6, 0.6],
-      [2.0, 1.45, 0.65],
+      [1.5, 1.3, 0.8],
+      [1.4, 1.22, 0.82],
     ],
     [
-      [2.3, 1.05, 0.5],
-      [2.0, 0.95, 0.5],
+      [1.5, 1.05, 0.75],
+      [1.38, 1.0, 0.76],
     ],
     [
-      [1.5, 1.05, 0.65],
-      [1.3, 0.95, 0.65],
+      [1.25, 1.02, 0.8],
+      [1.15, 0.98, 0.8],
     ],
   ];
-  for (let k = 0; k < 110; k++) {
+  for (let k = 0; k < 75; k++) {
     const x = r.range(0, s);
     const y = r.range(0, s);
     for (let l = 0, n = 4 + r.int(9); l < n; l++) {

@@ -73,6 +73,8 @@ type I = Node<'int'>;
 export const PAINT_PERIOD = 512;
 /** The paint fades out between these distances from the camera (m). */
 export const PAINT_RANGE = [150, 400] as const;
+/** The rows' fade by a pixel's larger extent on the ground (m): full below, gone above. */
+export const ROW_FADE = [0.35, 0.8] as const;
 /** The paint fades out as a pixel's smaller extent on the ground grows between these sizes (m). */
 export const PAINT_PIXEL = [0.3, 1.2] as const;
 /** The second tiling: an integer turn (atan(1/2), √5 longer) over this many first tiles. */
@@ -112,6 +114,8 @@ export interface PaintCover {
   height: F;
   /** A road's coverage 0..1: dirt. */
   road: F;
+  /** A road's grass verge or median 0..1: grass, whatever the ground beside. */
+  verge: F;
 }
 
 /** What `PaintedGround.sample` needs at a fragment. */
@@ -130,6 +134,8 @@ export interface PaintInputs {
   /** Distance from the camera (m) and the pixel's smaller extent on the ground (m). */
   distance: F;
   pixel: F;
+  /** The pixel's larger extent on the ground (m): rows fade before they alias. */
+  pixelMax: F;
   /** Where the paint applies at all, 0..1 (dry land, not water, towns or faced banks). */
   mask: F;
   cover: PaintCover;
@@ -161,7 +167,7 @@ export function paintWeights(c: PaintCover): F[] {
   const open = max(one.sub(c.snowy).sub(rock).sub(canopy).sub(farm), 0);
   // Green ground (the palette's grass and pasture) is grass; the rest bare: sand in deserts
   // and on beaches, else dirt.
-  const green = c.base.y.sub(max(c.base.x, c.base.z)).mul(14).clamp(0, 1);
+  const green = max(c.base.y.sub(max(c.base.x, c.base.z)).mul(14).clamp(0, 1), c.verge);
   const desert = smoothstep(0.45, 0.75, c.aridity);
   const beach = smoothstep(150, 40, c.shore).mul(smoothstep(10, 3, c.height));
   const sandy = max(desert, beach).mul(one.sub(green));
@@ -203,7 +209,7 @@ function makeTexture(data: Uint8Array, size: number, layers: number, rg: boolean
   t.wrapS = RepeatWrapping;
   t.wrapT = RepeatWrapping;
   t.generateMipmaps = true;
-  t.anisotropy = 4;
+  t.anisotropy = 16;
   t.needsUpdate = true;
   return t;
 }
@@ -321,6 +327,13 @@ export class PaintedGround {
       const q = i.relative.add(this.origin).toVar();
       const material = (layer: I) => {
         const out = { albedo: vec4(1, 1, 1, 0.5).toVar(), gradient: vec3(0).toVar() };
+        // Rows and furrows (crop, stubble, plowed) fade where a pixel's long side spans a row,
+        // so a field seen at a grazing angle does not stripe.
+        const rows = select(
+          layer.greaterThanEqual(PAINT_LAYER.crop),
+          smoothstep(ROW_FADE[1], ROW_FADE[0], i.pixelMax),
+          float(1),
+        );
         const first = this.project(layer, a1, q, i);
         out.albedo.assign(first.albedo);
         out.gradient.assign(first.gradient);
@@ -335,6 +348,8 @@ export class PaintedGround {
           out.albedo.assign(mix(first.albedo, second.albedo, t));
           out.gradient.assign(mix(first.gradient, second.gradient, t));
         });
+        out.albedo.assign(vec4(mix(vec3(1), out.albedo.xyz, rows), out.albedo.w));
+        out.gradient.assign(out.gradient.mul(rows));
         return out;
       };
       const m1 = material(l1);

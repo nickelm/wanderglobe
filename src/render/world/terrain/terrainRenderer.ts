@@ -1070,7 +1070,7 @@ export class TerrainRenderer {
       );
       const faced = causeway.face.mul(float(1).sub(snow)).mul(float(1).sub(canopy)).toVar();
       // The painted ground near the camera (WP-2.43b): its two strongest materials by cover
-      // modulate the albedo and tilt the normal, on dry land outside towns and faced banks.
+      // modulate the albedo and tilt the normal, on dry land outside towns' ground and faced banks.
       const roadShare = mix(paved.x, prof.road, prof.on).mul(dry).toVar();
       const paint = this.paint.sample({
         relative: positionWorld,
@@ -1083,7 +1083,12 @@ export class TerrainRenderer {
         up: radial,
         distance,
         pixel,
-        mask: dry.mul(float(1).sub(river)).mul(float(1).sub(builtCover)).mul(float(1).sub(faced)),
+        pixelMax: max(length(positionDx), length(positionDy)),
+        // Towns' own ground keeps its colors, but their dirt and gravel lanes take the dirt.
+        mask: dry
+          .mul(float(1).sub(river))
+          .mul(max(float(1).sub(builtCover), roadShare))
+          .mul(float(1).sub(faced)),
         cover: {
           snow,
           snowy: ground.snowy,
@@ -1097,6 +1102,7 @@ export class TerrainRenderer {
           shore: surfaceAttr.z,
           height: rawHeight,
           road: roadShare,
+          verge: prof.grass.mul(prof.on).mul(dry),
         },
         heading: ground.heading,
       });
