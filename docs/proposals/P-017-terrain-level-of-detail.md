@@ -1004,3 +1004,47 @@ The G14's NVIDIA GPU (`nvidia blackwell`), full screen on the laptop's own displ
 | walk   | `OFF=paint` |       7.20 / 10.33 |      111.7 |        1.26 M |
 
 Reading. The paint costs 0.5 ms on the summit and 1.5 ms on the walk at the median, a few tenths at the 95th percentile; the walk, with more near ground, pays more. The screen differs from the runs of 2026-12-03 above (2880 × 1800, against 5121 × 2160), so these times are not comparable with those.
+
+### The painted ground, refined (WP-2.44, lavapipe, 2026-12-03)
+
+The summit and the walk with WP-2.44 (the paint along the local up, organic cover edges, the towns' ground painted, snow on the ice sheet) and with the paint off (`OFF=paint`), one run after the other with nothing else running: `STEP=1`, 640 × 352, `GROUND=0`, fair weather at 11:00, seed 1983, generator 12, on lavapipe in a cloud container (`tools/out/wp244/bench/`). The walk's pair ran twice.
+
+| Path   | Run                | GPU wait p50 / mean (ms) | Frame p50 / p95 (ms) | Triangles p50 | Leaves drawn max | Deepest |
+| ------ | ------------------ | -----------------------: | -------------------: | ------------: | ---------------: | ------: |
+| summit | as built           |                602 / 636 |            617 / 889 |        0.95 M |               79 |      12 |
+| summit | `OFF=paint`        |                541 / 563 |            557 / 718 |        0.95 M |               82 |      12 |
+| walk   | as built           |                965 / 974 |          998 / 1,123 |        1.06 M |               57 |      12 |
+| walk   | `OFF=paint`        |                813 / 861 |          838 / 1,162 |        1.03 M |               55 |      12 |
+| walk   | as built, again    |                962 / 968 |          988 / 1,162 |        1.06 M |               57 |      12 |
+| walk   | `OFF=paint`, again |                922 / 935 |          945 / 1,152 |        1.06 M |               57 |      12 |
+
+Reading. The two runs of the walk without the paint differ by 13% at the median, so lavapipe resolves the paint's cost only roughly: 4 to 19% on the walk, 11% on the summit, where WP-2.43's runs showed none. The summit now stands on snow (the ice sheet is firn, D-247) and the walk's village ground is painted (D-246): more painted pixels than in WP-2.43. Per pixel the frame adds three dot products and the planar projection saves the second world-axis projection on most gentle ground. The G14 run below says what it costs on a GPU.
+
+The checks, every second frame (`CHECKS=1`, `CHECK_EVERY=2`, `CHECK_CONTROL=1`):
+
+| Path                | Checked frames | Cracks: frames / max px | T-junctions | Pops: frames / max px / p95 | Pops of the selection: frames / max px | Coplanar: frames / max px |
+| ------------------- | -------------: | ----------------------: | ----------: | --------------------------: | -------------------------------------: | ------------------------: |
+| summit              |             31 |                   0 / 0 |       0 / 0 |              15 / 776 / 340 |                              2 / 1,096 |                     0 / 0 |
+| summit, `OFF=paint` |             31 |                   0 / 0 |       0 / 0 |              15 / 776 / 340 |                              2 / 1,096 |                     0 / 0 |
+| walk                |             47 |                   1 / 1 |       0 / 0 |                7 / 141 / 17 |                               10 / 146 |                     0 / 0 |
+
+No coplanar pixel and no T-junction; the walk's one crack pixel is the known one (D-229). The summit's pop check finds the same pixels with the paint and without it: the paint adds no pop. WP-2.43's 4,111 had two causes. One was the paint's slide as the geomorph moved the ground along world axes, gone with the frame along the local up (D-244). The other was the check itself: its first picture draws last frame's leaves from this frame's eye after moving the anchors to it, and the paint kept last frame's origin there, so the check counted the eye's step as a slide of the paint (a first run of WP-2.44 counted 29,678 on the new snow's drifts before `placeFrames` moved the paint's frame too). In the app every frame sets the paint's eye before it draws, so that slide never showed. Without the paint the summit counts 776 pixels against WP-2.42c's 592: the summit's ground is now snow with its drifts rather than bare ice.
+
+### For the G14 run of WP-2.44 (Niklas)
+
+As for WP-2.43: the branch, `npm install`, `npm run build`, `npm run preview` in a second window; the NVIDIA GPU, the benchmark's `chrome.exe` on _High performance_, full screen. In PowerShell, from the repository's folder:
+
+```powershell
+$env:PATHS = "summit,walk"
+$env:ARGS = "--enable-webgpu-developer-features --force_high_performance_gpu"
+$env:TAG = "nvidia"
+npm run bench
+$env:OFF = "paint"
+npm run bench
+Remove-Item Env:OFF
+Remove-Item Env:TAG
+Remove-Item Env:ARGS
+Remove-Item Env:PATHS
+```
+
+The log's `adapter` line must name NVIDIA (`nvidia blackwell`). The difference between the two runs is the paint's cost; WP-2.43's was 0.5 ms on the summit and 1.5 ms on the walk at the median. Send back the console output and the `bench-summit-<date>-browser*.json` and `bench-walk-<date>-browser*.json` files of that day. By hand, the look is best judged walking: a snowfield in a high range, a sandy beach, a village lane, and the summit from the benchmark's path.
