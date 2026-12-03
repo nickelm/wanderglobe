@@ -659,3 +659,27 @@ What the runs say:
 - **Catmull-Rom costs nothing that shows.** The detail kernel reads sixteen samples of the bake instead of four for each vertex of levels 7 and up; the terrain section and the GPU wait are within the runs' noise (5.8 against 5.7 ms on the walk), and the leaves, slots and triangles are the same.
 - **The taller summit draws as much as before.** The young range stands about 400 m higher and its crests are sharper, yet the summit draws 77 leaves against 78 and the same triangles. The morph's pops on the summit are a few more (24 frames against 18, their largest frame the turn at the top as before); the selection's pops stay none on the summit and a few frames of under 210 pixels on the walk.
 - **A loaded machine shows pops of its own.** A first run of the after case beside the full test suite drew one selection pop of 7,227 pixels on the walk (a strip along the road at 38 s) where tiles arrived a frame later than here; with nothing beside it the largest is 174 pixels. Runs on lavapipe should be compared unloaded.
+
+### Hill country (WP-2.41, lavapipe, 2026-12-03)
+
+The summit and the walk with WP-2.40c (generator 10, at `bfb2779` in a separate worktree) and with WP-2.41 (generator 11: the lowlands' hill country in the tile kernel), both on the paths as laid out again for generator 11 so both runs fly the same poses, at WP-2.14's settings: `STEP=1`, 640 × 352, every frame checked (`CHECKS=1`, `CHECK_CONTROL=1`, `GROUND=0`), fair weather at 11:00, seed 1983, on lavapipe in a cloud container with nothing else running. Laid out again, the walk leaves village 2682 on a heading of 293° and reaches the forest's edge 500 m out (180° and 250 m before), so it runs 138 s instead of 93 s; the summit path is unchanged.
+
+| Path   | Run    | Draws p50 / max | Triangles p50 / max | Leaves drawn max | Deepest | Nodes visited max | Slots max | Terrain section mean (ms) | GPU wait p50 (ms) | Frames waiting for data |
+| ------ | ------ | --------------: | ------------------: | ---------------: | ------: | ----------------: | --------: | ------------------------: | ----------------: | ----------------------: |
+| summit | before |         12 / 12 |       0.48 / 0.67 M |               82 |      12 |               378 |       390 |                      5.70 |               492 |                       0 |
+| summit | after  |         12 / 12 |       0.48 / 0.64 M |               78 |      12 |               378 |       390 |                      5.02 |               645 |                       0 |
+| walk   | before |         39 / 48 |       0.73 / 0.80 M |               56 |      12 |               382 |       390 |                      4.80 |               925 |                       0 |
+| walk   | after  |         41 / 48 |       0.72 / 0.78 M |               56 |      12 |               378 |       390 |                      4.14 |               952 |                       0 |
+
+| Path   | Run    | Checked frames | Cracks: frames / max px | T-junctions: frames / max | Pops: frames / max px / p95 | Pops of the selection: frames / max px | Coplanar: frames / max px |
+| ------ | ------ | -------------: | ----------------------: | ------------------------: | --------------------------: | -------------------------------------: | ------------------------: |
+| summit | before |             61 |                   0 / 0 |                     0 / 0 |            26 / 2,702 / 347 |                                2 / 346 |                     0 / 0 |
+| summit | after  |             61 |                   0 / 0 |                     0 / 0 |            26 / 2,702 / 335 |                                2 / 334 |                     0 / 0 |
+| walk   | before |            139 |                   0 / 0 |                     0 / 0 |               16 / 196 / 10 |                                4 / 196 |                     0 / 0 |
+| walk   | after  |            139 |                   0 / 0 |                     0 / 0 |               17 / 219 / 28 |                                4 / 219 |                     0 / 0 |
+
+What the runs say:
+
+- **The cut stays whole.** No crack, T-junction or coplanar pixel on either path. The controls hold: 57,368 crack pixels on the walk with the nearest leaf hidden, before and after, and the tiles coplanar with themselves.
+- **The hills cost the renderer nothing.** The same leaves, nodes and slots; the terrain section and the GPU wait are within the runs' noise. The cost is in the tile kernel: 49.9 against 55.2 ms a level-6 tile in one run and 65.8 against 79.7 ms in another (16 tiles in a batch, the median of three rounds, `tools/lowlands.preview.ts`), 11 to 21% on lavapipe, paid once per tile as it is synthesized.
+- **The walk's pops grow a little.** Its morph pops reach 219 pixels against 196 (p95 28 against 10) as the walk's ground now rolls; the summit's are the same.
