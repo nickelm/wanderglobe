@@ -904,3 +904,80 @@ The commands above on the G14's NVIDIA GPU (`nvidia blackwell`, NVIDIA GeForce R
 | `TRY=prepass`       |       **6.9 / 12.6** |   **60.0** |                **6.0** |     **7.9 / 10.9** | **60.0** |              **7.1** |
 
 Reading. The depth pre-pass is the one switch that matters: it takes the summit's GPU time at the median from 19.1 to 6.9 ms (64% less) and its 95th percentile from 27.6 to 12.6 ms, and the walk's 95th percentile from 18.0 to 10.9 ms; both paths hold 60 fps. The cost is overdraw, not the per-pixel terms: from the summit, range behind range covers the same pixels, and each layer is shaded in full before the nearer one is drawn over it. The ground's whole land shading (`surface`) is about a third of the summit's GPU time and an eighth of the walk's; within it, WP-2.42b and c's terms (drifts, soft edges, sparkle) and the canopy's shading cost less than the runs resolve (within ±0.4 ms). Levels 11 and 12 cost 0.6 ms on the summit and 0.8 ms on the walk at the median; the post pipeline under 1 ms. Without the trees the walk is dearer, since the canopy shell then draws to the camera in their place. The summit's 6.9 ms with the pre-pass equals WP-2.14's 6.9 ms without it (1.76 M triangles then, 0.63 M now and 1.28 M with the pre-pass's depth draw): the steeper ranges and hills of WP-2.40 and WP-2.41 put more ground behind ground, so the pre-pass pays more than it did at WP-2.11b (26 to 28%). D-099 left it off for the holes Niklas saw in distant tiles on 2026-11-30, before the CDLOD terrain replaced the mesh per tile (WP-2.13); D-236 asks whether it comes back on. It did, the same day: the holes came from a depth bias too small for ground seen edge-on, and a bias by the triangle's slope closes them (Niklas checked facing the sunset); the pre-pass is on by default, so `TRY=prepass` changes nothing from now on and `OFF=prepass` measures its saving.
+
+### Painted ground (WP-2.43, lavapipe, 2026-12-03)
+
+The summit and the walk with the painted ground (WP-2.43b as handed over) and with it switched off (`OFF=paint`, `?benchOff=paint`: the paint's strength 0, so the fragment stage skips its branch), one run after the other with nothing else running: `STEP=1`, 640 × 352, `GROUND=0`, fair weather at 11:00, seed 1983, on lavapipe in a cloud container (`tools/out/wp243/bench/`). The depth pre-pass is on by default since D-236, so the triangle counts are about twice WP-2.42c's above (its depth draw).
+
+| Path   | Run         | GPU wait p50 / mean (ms) | Frame p50 / p95 (ms) | Triangles p50 | Leaves drawn max | Deepest |
+| ------ | ----------- | -----------------------: | -------------------: | ------------: | ---------------: | ------: |
+| summit | as built    |                570 / 582 |            589 / 733 |        0.95 M |               82 |      12 |
+| summit | `OFF=paint` |                577 / 623 |            598 / 837 |        0.95 M |               79 |      12 |
+| walk   | as built    |                843 / 891 |          862 / 1,215 |        1.02 M |               56 |      12 |
+| walk   | `OFF=paint` |                871 / 932 |          893 / 1,353 |        1.04 M |               57 |      12 |
+
+Reading. On lavapipe the paint costs less than the runs resolve: the runs without it were no faster (the same code differs by up to a tenth from run to run, see WP-2.42b above). The summit's camera stands high, so few of its pixels lie within 400 m and under a pixel of 1.2 m; the walk's do, under the trees and in the open. Each painted pixel reads two materials, each from one or two projections, each from one or two tilings, of two textures: 4 to 16 texture reads, 8 in the common case of one projection and two tilings; a GPU pays for those in texture bandwidth, which lavapipe does not model. The kit takes 22.0 MiB of GPU memory with mipmaps (the benchmark's `GPU memory` column counts the scene's buffers, not these textures) and about 2 s of one CPU thread at startup, in a worker. Whether the integrated GPU can spare it is the G14 run below.
+
+### For the G14 run of WP-2.43 (Niklas)
+
+In PowerShell, from the repository's folder, as for WP-2.42c: plugged in, Armoury Crate (or G-Helper) in _Standard_, full screen on the external display, Task Manager open on Performance. Each `npm run bench` flies the summit and the walk once; four runs per GPU, about three minutes each.
+
+**0. The branch and the build.**
+
+```powershell
+git fetch origin
+git checkout claude/vigilant-bohr-26kl2c
+git pull
+npm install
+npm run build
+```
+
+In a second PowerShell window, leave this running:
+
+```powershell
+npm run preview
+```
+
+**1. The integrated GPU.** Windows' graphics settings for the benchmark's `chrome.exe` on _Let Windows decide_. In the first window:
+
+```powershell
+$env:PATHS = "summit,walk"
+$env:ARGS = "--enable-webgpu-developer-features"
+$env:TAG = "amd"
+npm run bench
+$env:OFF = "paint"
+npm run bench
+$env:OFF = "surface"
+npm run bench
+$env:OFF = "prepass"
+npm run bench
+Remove-Item Env:OFF
+```
+
+The log's `adapter` line must name AMD (`amd rdna-3`) on every run.
+
+**2. The NVIDIA GPU.** The benchmark's `chrome.exe` on _High performance_ (Settings → System → Display → Graphics; find it with `Get-ChildItem "$env:LOCALAPPDATA\ms-playwright" -Recurse -Filter chrome.exe | Select-Object FullName`). Then:
+
+```powershell
+$env:ARGS = "--enable-webgpu-developer-features --force_high_performance_gpu"
+$env:TAG = "nvidia"
+npm run bench
+$env:OFF = "paint"
+npm run bench
+$env:OFF = "surface"
+npm run bench
+$env:OFF = "prepass"
+npm run bench
+Remove-Item Env:OFF
+Remove-Item Env:TAG
+Remove-Item Env:ARGS
+Remove-Item Env:PATHS
+```
+
+The log's `adapter` line must name NVIDIA (`nvidia blackwell`).
+
+**What the switches take out.** `paint`: the painted ground (WP-2.43); `surface`: the ground's whole land shading over the biome albedo, the paint with it; `prepass`: the depth pre-pass, on by default since D-236, so every hidden ground pixel is shaded, the paint included. The difference between the first two runs is the paint's cost; WP-2.42c's frame budget is the first run of WP-2.42c's table above with the pre-pass (summit 6.9 ms and walk 7.9 ms at the median on the NVIDIA GPU, both 60 fps).
+
+**What to send back.** The console output of each run and the files `tools/out/bench-summit-<date>-browser*.json` and `bench-walk-<date>-browser*.json` from that day.
+
+**In the browser by hand.** `?bench=all&benchOff=paint` in the app's URL flies the paths without the paint, as `?bench=all` flies them with it. The look is best judged walking: a meadow, a forest, a dirt road, a beach and a granite slope at walking height.
