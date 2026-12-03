@@ -213,7 +213,7 @@ export const BENCH_LAYERS: Record<string, (s: WorldScene) => void> = {
  */
 export const BENCH_TRIALS: Record<string, (s: WorldScene) => void> = {
   order: (s) => (s.terrain.terrainLast = true),
-  // The depth pre-pass, off by default since 2026-11-30 (D-099).
+  // The depth pre-pass, a trial while it was off (D-099); the default again since D-236.
   prepass: (s) => (s.terrain.prepass = true),
   // The terrain's micro-facets, off by default (strength 0), at strength 1 (P-022, WP-2.29).
   micro: (s) => (s.terrain.micro.strength.value = 1),

@@ -340,7 +340,8 @@ async function main(): Promise<void> {
   // WP-2.11b's terrain changes, each switchable: the pre-pass (?prepass=0, ?prepassPush= scales
   // its push) and single-sided terrain (?singleSided=0) are on, and ?lists=old builds the road
   // and river lists of before.
-  globe.terrain.prepass = query.get('prepass') === '1';
+  // The pre-pass is on again since D-236 (2026-12-03), with its depth bias by slope.
+  globe.terrain.prepass = query.get('prepass') !== '0';
   // ?holes=0: the terrain without the tunnel mouths' discard, to measure what it costs.
   globe.terrain.mouthHoles = query.get('holes') !== '0';
   if (query.has('prepassPush')) globe.terrain.prepassPush.value = Number(query.get('prepassPush'));

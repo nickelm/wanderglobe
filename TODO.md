@@ -64,7 +64,6 @@ Open entries in `docs/decision-log.md`, each with what the code does today and a
 - [ ] **D-233** snow on the canopy from afar: recommended, as built (a share of the ground's snow, 45% on broadleaf and 20% on conifers, gathering on 6 m crowns near the camera).
 - [ ] **D-234** what varies a rock face's color: recommended, smooth world-space noise at ±25% as built, the finer look of rock left to P-033.
 - [ ] **D-235** the faint lines on soft ground: recommended, the terrain filters its climate at full precision in the shader as built (three more fetches per pixel).
-- [ ] **D-236** the terrain's depth pre-pass back on by default: recommended, on once Niklas finds no holes with `?prepass=1` in the browser (it takes the summit on the NVIDIA GPU from 19.1 to 6.9 ms at the median, P-017's appendix).
 - [ ] **P-028** cozy houses: recommended, proportions and a warm palette at every level in a small package after WP-2.39, then a house grammar under 1 km with WP-2.7.
 - [ ] **D-183** whether adventurers have children: recommended, no births; kin by claim through the record.
 - [ ] **P-030** and **P-031**'s remaining open questions (counts of schools, resonance scope, a claimed shard's field, raid size, the new age's threat; aspect opposition, borderland depth, keeps' guards, the history's length).
@@ -78,6 +77,7 @@ Decided on 2026-11-30: P-026, landmarks and megastructures (D-123 to D-130): wor
 
 Decided on 2026-11-27: P-016, small-scale structure (D-065 to D-075), now WP-2.1 to WP-2.8 in the build order; P-017, terrain level of detail (D-076 to D-082), with its benchmark as WP-1.11 and nine terrain packages for phase 2.
 
+Decided on 2026-12-03: D-236, the terrain's depth pre-pass on by default again, with a depth bias by the triangle's slope that closes the holes of D-099 (Niklas checked them facing the sunset).
 Decided on 2026-12-03: D-189 to D-191, D-220, D-221 to D-226 and D-229 as recommended; D-227 and D-228 superseded by D-230 (smooth shading everywhere, smooth transitions between covers, smooth canopy; P-029 done and superseded); D-231 (an interesting landscape as a rule).
 
 Decided on 2026-12-02: P-032 and P-029 as recommended (rolling lowlands as WP-2.41 with nooks, crannies and now and then a dramatic step in height; smooth shading on soft ground as WP-2.42).
@@ -114,7 +114,7 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 - [x] WP-2.42b's cost per pixel was not settled on lavapipe. WP-2.42c's one smooth path is no dearer: the GPU wait at the median fell 7% on the summit and the walk (P-017's appendix); the G14 runs per switch are owed.
 - [ ] The `farmland` render view of seed 1983 lies in cloud in its own weather (both before and after WP-2.42); the farm valley is judged in fair weather (`WEATHER=fair`) and in the lowland views.
 - [ ] Hamlets have no fold in the hills (D-222): their houses stand on the hills as the one height function gives them.
-- [ ] The ground costs the GPU more since WP-2.14 (Niklas's browser runs of 2026-12-03, full screen on the external display at 5121 × 2160): on the G14's NVIDIA GPU the summit's GPU time at the median rose from 6.9 to 19.1 ms and the walk's from 7.6 to 9.5, with fewer triangles; on its integrated GPU the walk ran at 14 fps and the summit at 9.3. WP-2.42c's switches found the cause in overdraw, not the new per-pixel terms: the depth pre-pass, off since D-099, brings the summit back to 6.9 ms and both paths to 60 fps (P-017's appendix; D-236).
+- [ ] The ground costs the GPU more since WP-2.14 (Niklas's browser runs of 2026-12-03, full screen on the external display at 5121 × 2160): on the G14's NVIDIA GPU the summit's GPU time at the median rose from 6.9 to 19.1 ms and the walk's from 7.6 to 9.5, with fewer triangles; on its integrated GPU the walk ran at 14 fps and the summit at 9.3. WP-2.42c's switches found the cause in overdraw, not the new per-pixel terms: the depth pre-pass brings the summit back to 6.9 ms and both paths to 60 fps (P-017's appendix), and is on by default again since D-236.
 - [ ] Some settlements lack their ground texture (Niklas, 2026-12-02).
 - [ ] The benchmark's walk spends much of its length under the canopy (Niklas, 2026-12-02). By design it runs from a village over open ground into closed forest (the edge 250 m out, 510 m in all) to measure trees; a meadow path beside it would measure open ground without breaking the walk's series since WP-1.11.
 - [x] Two browser benchmark runs on one day overwrote each other's file (Niklas, 2026-12-02). Fixed: `tools/browser.bench.mjs` names the file with the app's switches (`QUERY`) and numbers a run that would overwrite an earlier one; the app's _Save results_ adds the time.
