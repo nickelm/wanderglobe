@@ -124,11 +124,17 @@ import { CloudLayer } from '../src/render/world/clouds/cloudLayer';
 import { WeatherTexture } from '../src/render/world/clouds/weatherTexture';
 import { PlanetLighting } from '../src/render/world/lighting/planetLighting';
 import { DEFICIENCIES, cvdView } from './cvd';
-import { TileSynthesizer } from '../src/world/gpu/tileSynth';
+import {
+  MAX_BAKED_LEVEL,
+  TILE_SYNTH_TUNING,
+  TileSynthesizer,
+  tileSettlements,
+} from '../src/world/gpu/tileSynth';
 import { alignmentCorridors } from '../src/world/networks/alignments';
 import { PORTAL_VIEW, portalView, viewPose } from '../src/app/places';
 import { bearing } from '../src/app/bench/path';
 import { Walker, WalkerFigure, WALKER_RIG } from '../src/app/walker';
+import { OBSERVER_DEFAULT_FOV } from '../src/render/world/camera/observerCamera';
 import { tunnelRecords } from '../src/render/world/infra/tunnelRecords';
 import type { Alignments } from '../src/world/networks/alignments';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
@@ -174,6 +180,7 @@ import { findSpots, SPOT_KINDS } from './landscapeSpots';
 import type { LandscapeSpot } from './landscapeSpots';
 import { DEFAULT_GLOBAL_RESOLUTION } from '../src/world/params';
 import { COARSE_RESOLUTION } from '../src/world/coarsePass';
+import { tileTuningFromEnv } from './tileTuning';
 
 export interface PreviewView {
   name: string;
@@ -232,6 +239,11 @@ export interface PreviewView {
   /** With sunElevation: the morning time the sun stands at that elevation, not the evening's. */
   morning?: boolean;
   /**
+   * With sunElevation and a pose: the morning's or the evening's time, whichever puts the sun
+   * nearer 115° off the pose's heading (side light, so slopes shade; WP-2.41c).
+   */
+  sunSide?: boolean;
+  /**
    * The moon's age in days (0 new, 14.8 full): the view moves to the day, from `day` on, whose
    * moon at the view's time comes closest (core/moon.ts).
    */
@@ -278,6 +290,68 @@ export interface PreviewView {
    * settlement's center (`center`), tilted by `pitch` over the line to it.
    */
   gate?: { back: number; aim: 'gate' | 'center' };
+  /**
+   * A fixed eye (WP-2.40): latitude, longitude, compass heading and pitch (rad), at `altitude`
+   * m above sea level (flying through the ground), `ground` m above the level-6 ground of the
+   * tiles drawn (bilinear in the finest bake, so a frame keeps its height over the ground of the
+   * kernel being rendered; WP-2.40c) or else `height` m above the displayed ground, with the
+   * observer's field of view.
+   */
+  pose?: {
+    lat: number;
+    lon: number;
+    heading: number;
+    pitch: number;
+    altitude?: number;
+    ground?: number;
+    height?: number;
+  };
+}
+
+/** The lowland views of WP-2.41 for a seed, from tools/lowlands.preview.ts's file. */
+function lowlandViews(seed: string): PreviewView[] {
+  const file =
+    process.env.LOWLANDS ?? join(import.meta.dirname, 'out', 'wp241', 'lowland-views.json');
+  const list = JSON.parse(readFileSync(file, 'utf8')) as {
+    seed: string;
+    kind: string;
+    walk: { lat: number; lon: number; heading: number; pitch: number; height: number };
+    high: { lat: number; lon: number; heading: number; pitch: number; ground: number };
+    oblique?: { lat: number; lon: number; heading: number; pitch: number; ground: number };
+    rise?: { lat: number; lon: number; heading: number; pitch: number; height: number };
+  }[];
+  const base = { dLat: 0, dLon: 0, altitude: 0, tilt: 0, heading: 0, localTime: 15.5 };
+  // WP-2.41c's views in a low sun from the side (LOWLAND_SUN, deg; default 20).
+  const low = {
+    sunElevation: Number(process.env.LOWLAND_SUN ?? 20) * DEG,
+    sunSide: true,
+    weather: 'clear' as const,
+  };
+  return (
+    list
+      .filter((v) => v.seed === seed)
+      // LOWLAND_KINDS=a,b renders only those kinds.
+      .filter((v) => !process.env.LOWLAND_KINDS?.split(',').every((k) => k !== v.kind))
+      .flatMap((v): PreviewView[] => [
+        { name: `lowland-${v.kind}-walk`, ...base, weather: 'fair', detail: true, pose: v.walk },
+        // Clear skies from 2 km, where fair weather's cumulus stand in the view.
+        { name: `lowland-${v.kind}-high`, ...base, weather: 'clear', pose: v.high },
+        // 220 m over the ground, looking across the hills toward the horizon (WP-2.41c).
+        ...(v.oblique
+          ? [{ name: `lowland-${v.kind}-oblique`, ...base, ...low, detail: true, pose: v.oblique }]
+          : []),
+        // Standing on a rise, looking across a valley (WP-2.41c).
+        ...(v.rise
+          ? [{ name: `lowland-${v.kind}-rise`, ...base, ...low, detail: true, pose: v.rise }]
+          : []),
+      ])
+      // LOWLAND_SHOTS=walk,high,oblique,rise renders only those.
+      .filter(
+        (v) =>
+          !process.env.LOWLAND_SHOTS ||
+          process.env.LOWLAND_SHOTS.split(',').some((s) => v.name.endsWith(`-${s}`)),
+      )
+  );
 }
 
 /**
@@ -956,6 +1030,74 @@ export const PREVIEW_VIEWS: PreviewView[] = [
   // A full-moon night with the moon in view, and a new-moon night under the stars.
   { name: 'moonlit', ...TOWER, localTime: 19.5, moonAge: 14.77, face: 'moon', pitch: 12 * DEG },
   { name: 'stars', ...TOWER, localTime: 23.5, moonAge: 0, face: 'antisun', pitch: 16 * DEG },
+  // The mountain ridges of WP-2.40 on seed 1983 (VIEWS=ridges renders the four): the summit
+  // path's opening frame, where Niklas saw the sawtooth (tools/bench/paths/summit.json as laid
+  // out for generator 8), and two other ranges' highest summits from 5 km to their northeast and
+  // southeast, with the sun behind; the second and the summit path's are young collision ranges,
+  // the third old mountains. `ridges-old` looks at the summit of the second highest old range
+  // from 7 km to its northeast, 60 m over the ground (WP-2.40c). Each eye stands at a fixed height over the level-6 ground of the tiles drawn
+  // (`ground`: generator 8's eye heights over its own ground), so a frame keeps its place over
+  // the ground whatever a change to the kernel does to it.
+  {
+    name: 'ridges-summit',
+    dLat: 0,
+    dLon: 0,
+    altitude: 0,
+    tilt: 0,
+    heading: 0,
+    pose: {
+      lat: -1.0162114725261209,
+      lon: -2.7486510653391707,
+      heading: 1.964987,
+      pitch: -0.1,
+      ground: 26.5,
+    },
+  },
+  {
+    name: 'ridges-south',
+    dLat: 0,
+    dLon: 0,
+    altitude: 0,
+    tilt: 0,
+    heading: 0,
+    pose: {
+      lat: -1.3353848771064394,
+      lon: 2.4344878243548833,
+      heading: 225 * DEG,
+      pitch: 4 * DEG,
+      ground: 61.6,
+    },
+  },
+  {
+    name: 'ridges-north',
+    dLat: 0,
+    dLon: 0,
+    altitude: 0,
+    tilt: 0,
+    heading: 0,
+    pose: {
+      lat: 0.3462736360809925,
+      lon: -1.4850460982611084,
+      heading: 315 * DEG,
+      pitch: 4 * DEG,
+      ground: 57.9,
+    },
+  },
+  {
+    name: 'ridges-old',
+    dLat: 0,
+    dLon: 0,
+    altitude: 0,
+    tilt: 0,
+    heading: 0,
+    pose: {
+      lat: 0.09398259080563684,
+      lon: 1.1367897320337623,
+      heading: 240 * DEG,
+      pitch: 4 * DEG,
+      ground: 60,
+    },
+  },
   {
     // The highest range under a full moon, far from any settlement's lights: moonlight alone.
     name: 'moonlit-range',
@@ -1416,9 +1558,15 @@ it('renders preview views', async () => {
         !wanted ||
         wanted.split(',').includes(v.name) ||
         (wanted.split(',').includes('checks') && v.check !== undefined) ||
-        (wanted.split(',').includes('stand') && v.stand !== undefined),
+        (wanted.split(',').includes('stand') && v.stand !== undefined) ||
+        (wanted.split(',').includes('ridges') && v.name.startsWith('ridges-')),
     ),
     ...(study && !map ? studyViews(studyElevations, studyWeather) : []),
+    // VIEWS=lowlands: the kinds of lowland of WP-2.41 (tools/lowlands.preview.ts lays them out
+    // in LOWLANDS, default tools/out/wp241/lowland-views.json): each from walking height (1.7 m
+    // over the displayed ground of the kernel drawn) and from 2 km over its level-6 ground,
+    // 4.5 km back, looking at the window's center, in the afternoon under a fair sky.
+    ...(!map && wanted.split(',').includes('lowlands') ? lowlandViews(env('SEED', '1983')) : []),
     // VIEWS=portal: the nth tunnel portals (PORTAL=n or a list, default 0) from the road, as
     // the app's Places jump frames them; it needs ALIGNMENTS.
     ...(!map && wanted.split(',').includes('portal')
@@ -1525,6 +1673,11 @@ it('renders preview views', async () => {
   if (process.env.DETAIL_LEVEL) RENDER_DETAIL.finestLevel = Number(process.env.DETAIL_LEVEL);
   // NODE_ERROR=k: the share of a node's error from its data the selection counts (D-144).
   if (process.env.NODE_ERROR) scene.terrain.lod.dataErrorScale = Number(process.env.NODE_ERROR);
+  // MAX_LEVEL=6: the selection's deepest level (12 since WP-2.14c), as in the benchmark.
+  if (process.env.MAX_LEVEL) scene.terrain.lod.maxLevel = Number(process.env.MAX_LEVEL);
+  // SYNTH='{"gullies":0}': numbers of the tile kernel's tuning (TILE_SYNTH_TUNING), before the
+  // scene's synthesizer is made (WP-2.40's diagnosis switches its components off one by one).
+  if (process.env.SYNTH) Object.assign(TILE_SYNTH_TUNING, JSON.parse(process.env.SYNTH));
   scene.terrain.budgetMiB = 600; // the app's default (GUI → Tile memory)
   const riverIndex = new RiverIndex(global.finish.rivers, {
     height: global.height,
@@ -1552,14 +1705,36 @@ it('renders preview views', async () => {
     forest: global.finish.forest,
     treeline: global.finish.treeline,
     lithology: global.finish.lithology,
+    province: global.finish.province,
     basinCell: global.finish.drainage.basinCell,
     basinLevel: global.finish.drainage.basinLevel,
     index: riverIndex,
-    // The chosen wonders shaped in the tiles, as in the app.
+    // The chosen wonders shaped in the tiles, as in the app, and the settlements' folds.
     wonders: tileWonders(wonders),
-    // TILE_TUNING='{"floodplainMinWidth":1e9}' overrides tile-synthesis tuning.
-    tuning: process.env.TILE_TUNING ? JSON.parse(process.env.TILE_TUNING) : undefined,
+    settlements: tileSettlements(built.graph.settlements),
+    // TILE_TUNING='{"floodplainMinWidth":1e9}' overrides tile-synthesis tuning; generator10 and
+    // generator11 draw those generators' tiles (tools/tileTuning.ts).
+    tuning: tileTuningFromEnv(),
   });
+  // The finest bake's ground under a direction, bilinear in its level-6 tile (the `ground` poses).
+  const bakedGround = async (d: Vec3d): Promise<number> => {
+    const key = tileForDirection(d, MAX_BAKED_LEVEL);
+    const [tile] = await synth.generate([key]);
+    const uv = directionToCubeFace(d);
+    const size = TILE_TEXELS << MAX_BAKED_LEVEL;
+    const fx = uv.u * size - key.x * TILE_TEXELS;
+    const fy = uv.v * size - key.y * TILE_TEXELS;
+    const x0 = Math.floor(fx);
+    const y0 = Math.floor(fy);
+    const tx = fx - x0;
+    const ty = fy - y0;
+    const at = (x: number, y: number) =>
+      tile!.height[(y + TILE_BORDER) * TILE_STRIDE + x + TILE_BORDER]!;
+    return (
+      (at(x0, y0) * (1 - tx) + at(x0 + 1, y0) * tx) * (1 - ty) +
+      (at(x0, y0 + 1) * (1 - tx) + at(x0 + 1, y0 + 1) * tx) * ty
+    );
+  };
   scene.terrain.setWorld({
     synth,
     seed: params.seed,
@@ -2403,47 +2578,57 @@ it('renders preview views', async () => {
         : null;
     const station = portalStation
       ? portalStation
-      : gateView
+      : v.pose
         ? {
-            key: `gate-${v.name}`,
+            key: `pose-${v.name}`,
             label: v.name,
             kind: 'wonder' as const,
-            point: gateView.point,
-            facing: gateView.facing,
-            height: v.eyeHeight ?? 3,
-            pitch: v.pitch ?? 0,
+            point: latLonToDirection(v.pose.lat, v.pose.lon),
+            facing: v.pose.heading,
+            height: v.pose.height ?? 30,
+            pitch: v.pose.pitch,
           }
-        : back
+        : gateView
           ? {
-              key: `view-${v.name}`,
+              key: `gate-${v.name}`,
               label: v.name,
               kind: 'wonder' as const,
-              point: back,
-              facing: v.heading,
-              height: v.eyeHeight ?? 30,
-              pitch: v.pitch ?? -6 * DEG,
+              point: gateView.point,
+              facing: gateView.facing,
+              height: v.eyeHeight ?? 3,
+              pitch: v.pitch ?? 0,
             }
-          : v.spot
+          : back
             ? {
-                key: `spot-${v.spot.kind}`,
-                label: v.spot.kind,
+                key: `view-${v.name}`,
+                label: v.name,
                 kind: 'wonder' as const,
-                point: v.spot.point,
-                facing: v.spot.facing,
-                height: v.spot.height,
-                pitch: v.spot.pitch,
+                point: back,
+                facing: v.heading,
+                height: v.eyeHeight ?? 30,
+                pitch: v.pitch ?? -6 * DEG,
               }
-            : v.observer
+            : v.spot
               ? {
-                  key: `tower-${v.name}`,
-                  label: v.name,
+                  key: `spot-${v.spot.kind}`,
+                  label: v.spot.kind,
                   kind: 'wonder' as const,
-                  point: v.study ? studyPoint : towerPoint,
-                  facing: v.heading,
-                  height: v.eyeHeight ?? TOWER_HEIGHT,
-                  pitch: v.pitch ?? 0,
+                  point: v.spot.point,
+                  facing: v.spot.facing,
+                  height: v.spot.height,
+                  pitch: v.spot.pitch,
                 }
-              : null;
+              : v.observer
+                ? {
+                    key: `tower-${v.name}`,
+                    label: v.name,
+                    kind: 'wonder' as const,
+                    point: v.study ? studyPoint : towerPoint,
+                    facing: v.heading,
+                    height: v.eyeHeight ?? TOWER_HEIGHT,
+                    pitch: v.pitch ?? 0,
+                  }
+                : null;
     if (station) {
       // OBS_HEIGHT (m above the ground) and OBS_PITCH (deg) override the station's;
       // OBS_HEADING (deg, or 'sun' to face the sun's azimuth) is applied once the sun is set.
@@ -2470,6 +2655,15 @@ it('renders preview views', async () => {
       const t = tunnelRecords(alignments)[v.portal >> 1]!;
       const view = portalView(alignments, t, (v.portal & 1) as 0 | 1);
       scene.observer.setPose(viewPose(view.eye, view.target, params.radius));
+      scene.observer.collide = false;
+    }
+    // A fixed eye above sea level, or over the finest bake's ground, flies through the displayed
+    // ground, so the frame does not follow it.
+    if (v.pose?.altitude !== undefined || v.pose?.ground !== undefined) {
+      const altitude =
+        v.pose.altitude ??
+        (await bakedGround(latLonToDirection(v.pose.lat, v.pose.lon))) + v.pose.ground!;
+      scene.observer.setPose({ ...v.pose, altitude, fov: OBSERVER_DEFAULT_FOV });
       scene.observer.collide = false;
     }
     scene.beforeDraw = null;
@@ -2500,18 +2694,37 @@ it('renders preview views', async () => {
     if (wantedElevation !== undefined) {
       // Step through the afternoon and evening until the sun sinks to the elevation
       // (back through the morning for the rising sun).
-      const morning = process.env.MORNING ? process.env.MORNING === '1' : v.morning === true;
       const up = latLonToDirection(o.lat, o.lon);
       const sun = new Vec3d();
-      for (let k = 0; k < 12 * 60; k++) {
-        const h = morning ? 12 - k / 60 : 12 + k / 60;
-        let at = withLocalTime(day * DAY, o.lon, h * HOUR, params, calendar);
-        if (at < 0) at = withLocalTime(day * DAY + DAY, o.lon, h * HOUR, params, calendar);
-        if (sunDirection(at, params, calendar, sun).dot(up) < Math.sin(wantedElevation)) {
-          t = at;
-          break;
+      const solve = (morning: boolean) => {
+        for (let k = 0; k < 12 * 60; k++) {
+          const h = morning ? 12 - k / 60 : 12 + k / 60;
+          let at = withLocalTime(day * DAY, o.lon, h * HOUR, params, calendar);
+          if (at < 0) at = withLocalTime(day * DAY + DAY, o.lon, h * HOUR, params, calendar);
+          if (sunDirection(at, params, calendar, sun).dot(up) < Math.sin(wantedElevation))
+            return at;
         }
+        return t;
+      };
+      let morning = process.env.MORNING ? process.env.MORNING === '1' : v.morning === true;
+      if (v.sunSide && v.pose && !process.env.MORNING) {
+        // The morning's or the evening's sun, whichever stands nearer SUN_SIDE (deg, default
+        // 115) off the view's heading: light from the side and a little behind, so slopes
+        // facing it are lit and those turned away shaded.
+        const east = new Vec3d(0, 1, 0).cross(up).normalize();
+        const north = up.clone().cross(east);
+        const side = Number(process.env.SUN_SIDE ?? 115) * DEG;
+        const miss = (m: boolean) => {
+          sunDirection(solve(m), params, calendar, sun);
+          const az = Math.atan2(sun.dot(east), sun.dot(north));
+          const off = Math.abs(
+            Math.atan2(Math.sin(az - v.pose!.heading), Math.cos(az - v.pose!.heading)),
+          );
+          return Math.abs(off - side);
+        };
+        morning = miss(true) < miss(false);
       }
+      t = solve(morning);
       const el = Math.asin(sunDirection(t, params, calendar, sun).dot(up)) / DEG;
       console.log(
         `${v.name}: sun at ${el.toFixed(1)}° (wanted ${(wantedElevation / DEG).toFixed(1)}°)`,
@@ -2619,6 +2832,9 @@ it('renders preview views', async () => {
     if (process.env.PROFILE === '0') scene.terrain.roadStyle.profile.value = 0;
     // FACETS=0 shades the terrain smoothly, to compare with the flat facets.
     scene.terrain.land.facets.value = process.env.FACETS === '0' ? 0 : 1;
+    // LAND_DETAIL=0 takes the albedo's detail noise out (its strength; 1 by default), to tell
+    // the noise's pattern from the facets' (WP-2.40c).
+    if (process.env.LAND_DETAIL) scene.terrain.land.detail.value = Number(process.env.LAND_DETAIL);
     // TEMP_OFFSET (°C) shifts every surface temperature: −30 puts snow on most ground.
     if (process.env.TEMP_OFFSET) {
       scene.terrain.land.temperatureOffset.value = Number(process.env.TEMP_OFFSET);
@@ -3085,6 +3301,10 @@ it('renders preview views', async () => {
     const smooth = process.env.FACETS === '0' ? '-smooth' : '';
     const file = join(outDir, `render-${seed}-${v.name}${unedited}${smooth}.png`);
     writeFileSync(file, encodePng(width, height, rgb));
+    if (v.pose)
+      console.log(
+        `  ${v.name}: eye ${(scene.observer.eye.length() - params.radius).toFixed(1)} m above sea level`,
+      );
     {
       // Where the terrain's meshes came from (WP-2.12c): pages on the GPU, or read-back data.
       const ts = scene.terrain.stats;
@@ -3283,9 +3503,11 @@ async function renderMap(
     forest: global.finish.forest,
     treeline: global.finish.treeline,
     lithology: global.finish.lithology,
+    province: global.finish.province,
     basinCell: global.finish.drainage.basinCell,
     basinLevel: global.finish.drainage.basinLevel,
     index: riverIndex,
+    settlements: tileSettlements(built.graph.settlements),
   });
   const main = new Vec3d(...world.info.mainContinent);
   const lat0 = Math.asin(main.y);

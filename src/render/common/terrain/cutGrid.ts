@@ -3,8 +3,8 @@
  * the vertex shader that draws every leaf of the cut (lodCut.ts) with one mesh.
  *
  * **Vertex data.** Each drawn tile has a slot in one GPU pool (slotPool.ts) holding
- * CUT_VERTEX_FLOATS floats for each of its (TILE_SEGMENTS + 1)² grid vertices (no skirts):
- * `CUT_LAYOUT`. The mesh kernel writes a slot from pages; a mesh built on the CPU uploads
+ * CUT_VERTEX_WORDS words for each of its (TILE_SEGMENTS + 1)² grid vertices (no skirts):
+ * `CUT_LAYOUT`'s sixteen values, placed by `CUT_PLACES`. The mesh kernel writes a slot from pages; a mesh built on the CPU uploads
  * `packCutVertices`. Where `packTileVertices` (tileMesh.ts) carries the morph target as a
  * displacement, a slot carries the displayed heights themselves, the tile's own and its
  * parent's, from which the shader makes every position.
@@ -23,16 +23,22 @@ import type { CubeFace } from '../../../core/coords';
 import { Vec3d } from '../../../core/vec3d';
 import { TILE_SEGMENTS } from './quadtree';
 import type { TileMeshData } from './tileMesh';
+import { toHalf } from '../../../world/gpu/tileSynth';
 
 /** Vertices per grid edge, and per grid. */
 export const CUT_EDGE = TILE_SEGMENTS + 1;
 export const CUT_VERTICES = CUT_EDGE * CUT_EDGE;
-/** Floats per vertex in a slot. */
-export const CUT_VERTEX_FLOATS = 16;
-/** Bytes per slot. */
-export const SLOT_BYTES = CUT_VERTICES * CUT_VERTEX_FLOATS * 4;
 /**
- * Offsets in a vertex's floats: the `surface` vec4 (raw height, signed lake depth, coast
+ * 32-bit words per vertex in a slot (WP-2.40b, D-177, D-190): the three heights the positions
+ * come from as float32, the other thirteen values as half floats in pairs (`CUT_PLACES`), and a
+ * word and a half to spare, room for P-029's smooth normal (two halves, octahedral). Sixteen
+ * float32 words before WP-2.40.
+ */
+export const CUT_VERTEX_WORDS = 11;
+/** Bytes per slot. */
+export const SLOT_BYTES = CUT_VERTICES * CUT_VERTEX_WORDS * 4;
+/**
+ * A vertex's sixteen values, by index: the `surface` vec4 (raw height, signed lake depth, coast
  * distance, forest density), `canopyEdge`, the displayed height `shown` (the sea flat at 0, a
  * lake at its level), the parent's displayed height at an even vertex `parentShown` (0 at odd
  * ones), `slope`, `color` and `landform`.
@@ -46,24 +52,120 @@ export const CUT_LAYOUT = {
   color: 10,
   landform: 13,
 } as const;
+/** Values per vertex (`CUT_LAYOUT`). */
+export const CUT_VALUES = 16;
+/**
+ * Where each value of `CUT_LAYOUT` lies among a vertex's words: [word, half], half −1 for a
+ * float32 word, 0 or 1 for the low or high half float of a word. The positions' heights keep
+ * 32 bits (a half float's step is 4 m at 8 km); slopes, colors, masks, densities, the lake's
+ * depth and the coast's distance lose nothing visible at a half float's 11 bits. The canopy's
+ * edge has a word of its own, since a second pass writes it after the rest. Words 9 (high half)
+ * and 10 are free.
+ */
+export const CUT_PLACES: readonly (readonly [number, -1 | 0 | 1])[] = [
+  [0, -1], // raw height
+  [3, 0], // signed lake depth
+  [3, 1], // coast distance
+  [4, 0], // forest density
+  [9, 0], // canopy edge
+  [1, -1], // shown
+  [2, -1], // parent's shown
+  [5, 0], // slope
+  [5, 1],
+  [6, 0],
+  [6, 1], // color
+  [7, 0],
+  [7, 1],
+  [8, 0], // landform: aridity, glaciation, farmland
+  [8, 1],
+  [4, 1],
+];
+
+/** The values each word holds: [low, high] value indices for a pair (−1 where unused), or one float. */
+function wordContents(): ({ float: number } | { halves: [number, number] })[] {
+  const words: ({ float: number } | { halves: [number, number] })[] = [];
+  for (let w = 0; w < CUT_VERTEX_WORDS; w++) words.push({ halves: [-1, -1] });
+  CUT_PLACES.forEach(([w, half], k) => {
+    if (half < 0) words[w] = { float: k };
+    else (words[w] as { halves: [number, number] }).halves[half as 0 | 1] = k;
+  });
+  return words;
+}
+
+/**
+ * WGSL: `storeCut(o, x)` writes a vertex's sixteen values `x` (CUT_LAYOUT's order) into the words
+ * from `o` of a storage array `out: array<u32>`; words without values are written 0.
+ */
+export function cutStoreWgsl(): string {
+  const lines = wordContents().map((c, w) => {
+    if ('float' in c) return `  out[o + ${w}u] = bitcast<u32>(x[${c.float}]);`;
+    const [lo, hi] = c.halves;
+    if (lo < 0 && hi < 0) return `  out[o + ${w}u] = 0u;`;
+    const v = (k: number) => (k < 0 ? '0.0' : `x[${k}]`);
+    return `  out[o + ${w}u] = pack2x16float(vec2f(${v(lo)}, ${v(hi)}));`;
+  });
+  return [`fn storeCut(o: u32, x: array<f32, ${CUT_VALUES}>) {`, ...lines, '}', ''].join('\n');
+}
+
+/** Packs a vertex's sixteen values (CUT_LAYOUT's order) into `words` from `o`. */
+export function packCutVertex(values: ArrayLike<number>, words: Uint32Array, o: number): void {
+  for (let w = 0; w < CUT_VERTEX_WORDS; w++) words[o + w] = 0;
+  CUT_PLACES.forEach(([w, half], k) => {
+    const x = values[k]!;
+    if (half < 0) {
+      F32[0] = x;
+      words[o + w] = U32[0]!;
+    } else words[o + w] = (words[o + w]! | (toHalf(x) << (16 * half))) >>> 0;
+  });
+}
+
+/** A vertex's sixteen values (CUT_LAYOUT's order) from its words at `o`. */
+export function unpackCutVertex(
+  words: Uint32Array,
+  o: number,
+  out = new Float64Array(CUT_VALUES),
+): Float64Array {
+  CUT_PLACES.forEach(([w, half], k) => {
+    const bits = words[o + w]!;
+    if (half < 0) {
+      U32[0] = bits;
+      out[k] = F32[0]!;
+    } else out[k] = fromHalf((bits >>> (16 * half)) & 0xffff);
+  });
+  return out;
+}
+
+const F32 = new Float32Array(1);
+const U32 = new Uint32Array(F32.buffer);
+
+/** A half float's value. */
+export function fromHalf(h: number): number {
+  const sign = h & 0x8000 ? -1 : 1;
+  const exp = (h >>> 10) & 0x1f;
+  const mant = h & 0x3ff;
+  if (exp === 0) return sign * mant * 2 ** -24;
+  if (exp === 31) return mant ? NaN : sign * Infinity;
+  return sign * (1 + mant / 1024) * 2 ** (exp - 15);
+}
 
 /** The slot data of a mesh built on the CPU (grid vertices only; skirts are left out). */
-export function packCutVertices(m: TileMeshData): Float32Array {
-  const out = new Float32Array(CUT_VERTICES * CUT_VERTEX_FLOATS);
+export function packCutVertices(m: TileMeshData): Uint32Array {
+  const out = new Uint32Array(CUT_VERTICES * CUT_VERTEX_WORDS);
+  const x = new Float64Array(CUT_VALUES);
   for (let v = 0; v < CUT_VERTICES; v++) {
-    const o = v * CUT_VERTEX_FLOATS;
-    out[o] = m.height[v]!;
-    out[o + 1] = m.water[v]!;
-    out[o + 2] = m.shore[v]!;
-    out[o + 3] = m.forest[v]!;
-    out[o + 4] = m.forestInner[v]!;
-    out[o + 5] = m.shown[v]!;
-    out[o + 6] = m.parentShown[v]!;
+    x[0] = m.height[v]!;
+    x[1] = m.water[v]!;
+    x[2] = m.shore[v]!;
+    x[3] = m.forest[v]!;
+    x[4] = m.forestInner[v]!;
+    x[5] = m.shown[v]!;
+    x[6] = m.parentShown[v]!;
     for (let c = 0; c < 3; c++) {
-      out[o + 7 + c] = m.slope[v * 3 + c]!;
-      out[o + 10 + c] = m.color[v * 3 + c]!;
-      out[o + 13 + c] = m.landform[v * 3 + c]!;
+      x[7 + c] = m.slope[v * 3 + c]!;
+      x[10 + c] = m.color[v * 3 + c]!;
+      x[13 + c] = m.landform[v * 3 + c]!;
     }
+    packCutVertex(x, out, v * CUT_VERTEX_WORDS);
   }
   return out;
 }

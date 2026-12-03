@@ -28,7 +28,7 @@ import { tileForDirection, tileKeyString } from '../src/core/tiles';
 import { DEG } from '../src/core/units';
 import { Vec3d } from '../src/core/vec3d';
 import { COARSE_RESOLUTION } from '../src/world/coarsePass';
-import { TileSynthesizer } from '../src/world/gpu/tileSynth';
+import { TileSynthesizer, tileSettlements } from '../src/world/gpu/tileSynth';
 import { settlementPoint } from '../src/world/graph/graph';
 import { coverForest, groundCover, tileHeightSampler } from '../src/world/networks/tileHeights';
 import { DEFAULT_GLOBAL_RESOLUTION, DEFAULT_PLANET_PARAMS } from '../src/world/params';
@@ -92,6 +92,7 @@ it('lays out the benchmark paths', async () => {
     forest: global.finish.forest,
     treeline: global.finish.treeline,
     lithology: global.finish.lithology,
+    province: global.finish.province,
     basinCell: global.finish.drainage.basinCell,
     basinLevel: global.finish.drainage.basinLevel,
     index: new RiverIndex(global.finish.rivers, {
@@ -100,6 +101,7 @@ it('lays out the benchmark paths', async () => {
       lakeDepth: global.finish.drainage.lakeDepth,
       channels: global.finish.channels,
     }),
+    settlements: tileSettlements(built.graph.settlements),
   });
   const LEVEL = 6;
   /** Height and cover of the level-6 tiles within `radius` m of `center`. */

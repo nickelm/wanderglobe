@@ -18,7 +18,14 @@
  *      (tropical forest, savanna and hot desert), where reefs grow
  *   y layered rock: horizontally layered sedimentary rock, where
  *      the tiles may step strata and raise buttes; 1 everywhere without lithology
- *   z, w  reserved
+ *   z  crest age (WP-2.40c): 0 on young ranges (collisions, arcs, rifts), whose crests the
+ *      tiles keep sharp, 1 on old mountains and shields, whose crests they round; from the
+ *      terrain province (`crestAge`), 0 everywhere without provinces
+ *   w  rock hardness (WP-2.41): how the bedrock stands against erosion, for the lowlands'
+ *      hill country: 1 on granite and gneiss, 0.8 to 0.85 on schist, basalt and sandstone (the
+ *      cap of a scarp), 0.6 on limestone (the downs' rounded swells), 0.1 to 0.3 on shale, ash,
+ *      loess and glacial till
+ *      (`hardness` by rock); 0.5 everywhere without lithology
  *
  * Each source comes from the global biome and treeline maps, is spread by a
  * max filter where noted, then blurred with seam-aware passes on the GPU, so
@@ -26,7 +33,8 @@
  * two u32 per cell (four unorm8 channels each), sampled bilinearly by the tiles.
  */
 import { Biome } from '../biomes';
-import { isLayered } from '../lithology';
+import { isLayered, rockOf, Rock } from '../lithology';
+import { Province } from '../provinces';
 import type { GlobalGrid } from './globalGrid';
 import { LINEAR_ID_WGSL } from './gpuContext';
 
@@ -66,6 +74,46 @@ export const LANDFORM_MASK_TUNING = {
     [Biome.RockyDesert]: 0.8,
     [Biome.RedRockDesert]: 0.6,
   } as Record<number, number>,
+  /**
+   * Crest age per terrain province (WP-2.40c, D-189): 0 young, 1 old; the tile kernel rounds a
+   * range's crests over `crestRound` and `crestSamples` (TILE_SYNTH_TUNING) between the two.
+   * Active margins are young, worn ranges and the shields and the ground the ice scoured old;
+   * the rest lie between. Blurred like the other masks, so a range's age changes over
+   * kilometers.
+   */
+  crestAge: {
+    [Province.None]: 0.5,
+    [Province.YoungCollision]: 0,
+    [Province.HighPlateau]: 0.5,
+    [Province.OldMountains]: 1,
+    [Province.Shield]: 1,
+    [Province.BasinAndRange]: 0,
+    [Province.Rift]: 0,
+    [Province.VolcanicArc]: 0,
+    [Province.Hotspot]: 0,
+    [Province.SedimentaryBasin]: 0.5,
+    [Province.KarstPlatform]: 0.5,
+    [Province.SoftSediment]: 0.5,
+    [Province.GlaciatedLowland]: 1,
+  } as Record<number, number>,
+  /**
+   * Rock hardness per rock (WP-2.41, P-032): hard rock stands up as knolls, outcrops and the
+   * cap of a scarp; soft rock wears down into vales and is molded by ice into drumlins. The
+   * tile kernel's hill country reads it with the layered rock (y), the glaciation and the
+   * crest age to tell the kinds of lowland apart. Blurred like the other masks.
+   */
+  hardness: {
+    [Rock.None]: 0.5,
+    [Rock.Granite]: 1,
+    [Rock.Schist]: 0.8,
+    [Rock.Sandstone]: 0.85,
+    [Rock.Shale]: 0.2,
+    [Rock.Limestone]: 0.6,
+    [Rock.Basalt]: 0.85,
+    [Rock.Ash]: 0.3,
+    [Rock.Loess]: 0.15,
+    [Rock.Till]: 0.1,
+  } as Record<number, number>,
   /** Proximity decay per cell, and passes (cells) for the land and sea proximity. */
   coastDecay: 0.86,
   landReach: 14,
@@ -79,6 +127,7 @@ export function buildLandformMasks(
   height: Float32Array,
   treeline: Float32Array,
   lithology?: Uint8Array,
+  province?: Uint8Array,
 ): GPUBuffer {
   const t = LANDFORM_MASK_TUNING;
   const gpu = grid.gpu;
@@ -89,8 +138,12 @@ export function buildLandformMasks(
   const warm = new Float32Array(count);
   const sea = new Float32Array(count);
   const layered = new Float32Array(count);
+  const age = new Float32Array(count);
+  const hard = new Float32Array(count);
   for (let c = 0; c < count; c++) {
     layered[c] = lithology ? (isLayered(lithology[c]!) ? 1 : 0) : 1;
+    hard[c] = lithology ? (t.hardness[rockOf(lithology[c]!)] ?? 0.5) : 0.5;
+    age[c] = province ? (t.crestAge[province[c]!] ?? 0.5) : 0;
     const b = biome[c]!;
     arid[c] = t.arid[b] ?? 0;
     const h = height[c]!;
@@ -132,17 +185,15 @@ ${main(`  var sum = 2.0 * vIn[id];
     if (nb >= 0) { sum += vIn[nb]; wsum += 1.0; }
   }
   vOut[id] = sum / wsum;`)}`);
+  // A word per kernel: WebGPU's default allows eight storage buffers in a stage.
   const pack = gpu.kernel(`${head}
 @group(0) @binding(0) var<storage, read> a: array<f32>;
 @group(0) @binding(1) var<storage, read> b: array<f32>;
 @group(0) @binding(2) var<storage, read> z: array<f32>;
 @group(0) @binding(3) var<storage, read> w: array<f32>;
-@group(0) @binding(4) var<storage, read> warm: array<f32>;
-@group(0) @binding(5) var<storage, read> lay: array<f32>;
-@group(0) @binding(6) var<storage, read_write> out: array<vec2u>;
-${main(`  out[id] = vec2u(
-    pack4x8unorm(clamp(vec4f(a[id], b[id], z[id], w[id]), vec4f(0.0), vec4f(1.0))),
-    pack4x8unorm(vec4f(clamp(warm[id], 0.0, 1.0), clamp(lay[id], 0.0, 1.0), 0.0, 0.0)));`)}`);
+@group(0) @binding(4) var<storage, read_write> out: array<vec2u>;
+@group(0) @binding(5) var<storage, read> word: array<u32>;
+${main(`  out[id][word[0]] = pack4x8unorm(clamp(vec4f(a[id], b[id], z[id], w[id]), vec4f(0.0), vec4f(1.0)));`)}`);
 
   const names = [
     'mask.arid',
@@ -151,6 +202,8 @@ ${main(`  out[id] = vec2u(
     'mask.sea',
     'mask.warm',
     'mask.layered',
+    'mask.age',
+    'mask.hard',
     'mask.tmp',
   ];
   grid.upload('mask.arid', arid);
@@ -159,6 +212,8 @@ ${main(`  out[id] = vec2u(
   grid.upload('mask.sea', sea);
   grid.upload('mask.warm', warm);
   grid.upload('mask.layered', layered);
+  grid.upload('mask.age', age);
+  grid.upload('mask.hard', hard);
   grid.map('mask.tmp');
   const passes = (kernel: GPUComputePipeline, name: string, n: number) => {
     for (let p = 0; p < n; p++) {
@@ -170,6 +225,8 @@ ${main(`  out[id] = vec2u(
   passes(blur, 'mask.ice', t.blurPasses);
   passes(blur, 'mask.arid', t.blurPasses);
   passes(blur, 'mask.layered', t.blurPasses);
+  passes(blur, 'mask.age', t.blurPasses);
+  passes(blur, 'mask.hard', t.blurPasses);
   passes(coast, 'mask.land', t.landReach);
   passes(blur, 'mask.land', 2);
   passes(coast, 'mask.sea', t.seaReach);
@@ -177,20 +234,14 @@ ${main(`  out[id] = vec2u(
   passes(coast, 'mask.warm', t.landReach);
   passes(blur, 'mask.warm', 2);
   const out = gpu.storage(count * 8, 'tiles.landformMasks');
-  gpu.dispatchLinear(
-    pack,
-    [
-      grid.get('mask.arid'),
-      grid.get('mask.ice'),
-      grid.get('mask.land'),
-      grid.get('mask.sea'),
-      grid.get('mask.warm'),
-      grid.get('mask.layered'),
-      out,
-    ],
-    count,
-  );
+  const words = [0, 1].map((w) => gpu.storageFrom(new Uint32Array([w, 0, 0, 0]), 'mask.word'));
+  for (const [w, names4] of [
+    [0, ['mask.arid', 'mask.ice', 'mask.land', 'mask.sea']],
+    [1, ['mask.warm', 'mask.layered', 'mask.age', 'mask.hard']],
+  ] as const)
+    gpu.dispatchLinear(pack, [...names4.map((nm) => grid.get(nm)), out, words[w]!], count);
   gpu.flush();
+  for (const b of words) b.destroy();
   for (const n of names) grid.release(n);
   return out;
 }

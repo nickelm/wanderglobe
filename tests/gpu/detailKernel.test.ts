@@ -34,10 +34,13 @@ import type { MeshOptions } from '../../src/render/common/terrain/tileMesh';
 import { canopyLanes, TileDetailKernel } from '../../src/render/common/terrain/detailKernel';
 import {
   CUT_EDGE,
-  CUT_VERTEX_FLOATS,
+  CUT_PLACES,
+  CUT_VALUES,
+  CUT_VERTEX_WORDS,
   CUT_VERTICES,
   packCutVertices,
   SLOT_BYTES,
+  unpackCutVertex,
 } from '../../src/render/common/terrain/cutGrid';
 import { makeZoneShift } from '../../src/render/common/zoneLook';
 import { TILE_SEGMENTS, vertexSpacing } from '../../src/render/common/terrain/quadtree';
@@ -86,6 +89,7 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
         forest: g.finish.forest,
         treeline: g.finish.treeline,
         lithology: g.finish.lithology,
+        province: g.finish.province,
         basinCell: g.finish.drainage.basinCell,
         basinLevel: g.finish.drainage.basinLevel,
         index: index!,
@@ -232,7 +236,7 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
       canopyClear: clear,
     };
     const m = buildTileMesh(t, { data, parentData: parent?.data ?? null }, opts);
-    const cpu = packCutVertices(m);
+    const cpu = slotValues(packCutVertices(m));
     const kernel = new TileDetailKernel(g!.grid.gpu, samples!, pages!, {
       radius: R,
       reliefScale: params.reliefScale,
@@ -250,23 +254,44 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
       0,
       lanes,
     );
-    const slot = new Float32Array(await g!.grid.gpu.read(out));
+    const slot = slotValues(new Uint32Array(await g!.grid.gpu.read(out)));
     out.destroy();
     kernel.dispose();
     return { m, cpu, slot, summary };
   }
 
+  /** A slot's sixteen values per vertex (CUT_LAYOUT's order), decoded from its words. */
+  function slotValues(words: Uint32Array): Float64Array {
+    const out = new Float64Array(CUT_VERTICES * CUT_VALUES);
+    for (let v = 0; v < CUT_VERTICES; v++)
+      out.set(unpackCutVertex(words, v * CUT_VERTEX_WORDS), v * CUT_VALUES);
+    return out;
+  }
+
+  /**
+   * Two values that agree within `bound` before a half float rounds them may round a step apart:
+   * the bound plus one step of the half float at that size (WP-2.40b).
+   */
+  const halfBound = (c: number, x: number, bound: number) =>
+    CUT_PLACES[c]![1] < 0
+      ? bound
+      : bound + Math.max(2 ** -24, 2 ** (Math.floor(Math.log2(Math.abs(x) || 1)) - 10));
+
   /** Compares a slot with the CPU's at every vertex; returns the largest height difference. */
-  function compare(t: TileKey, cpu: Float32Array, slot: Float32Array): number {
+  function compare(t: TileKey, cpu: Float64Array, slot: Float64Array): number {
     let worst = 0;
     for (let v = 0; v < CUT_VERTICES; v++) {
       const where = `${tileKeyString(t)} vertex ${v}`;
-      const o = v * CUT_VERTEX_FLOATS;
-      for (const c of [0, 1, 5, 6]) {
+      const o = v * CUT_VALUES;
+      for (const c of [0, 5, 6]) {
         const d = Math.abs(slot[o + c]! - cpu[o + c]!);
         worst = Math.max(worst, d);
         expect(d, `${where} height ${c}`).toBeLessThan(BOUND);
       }
+      // The signed lake depth, a half float: the bound and one step of it.
+      expect(Math.abs(slot[o + 1]! - cpu[o + 1]!), `${where} lake depth`).toBeLessThan(
+        halfBound(1, cpu[o + 1]!, BOUND),
+      );
       // The forest, its edge and the landform masks: float32 rounding, but where a vertex
       // lies within a centimeter of a margin's edge.
       for (const c of [3, 4, 13, 14, 15])
@@ -360,8 +385,8 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
     const [data] = await load([d6]);
     const edits = editsAround(data!, top);
     const slotOf = async (t: TileKey) => (await both(t, data!, 0, null, edits, null)).slot;
-    const shown = (s: Float32Array, i: number, j: number, k = 5) =>
-      s[(j * CUT_EDGE + i) * CUT_VERTEX_FLOATS + k]!;
+    const shown = (s: Float64Array, i: number, j: number, k = 5) =>
+      s[(j * CUT_EDGE + i) * CUT_VALUES + k]!;
     // Two level-9 neighbors in the same level-6 tile, side by side.
     const a = tileForDirection(top, 9);
     const b = neighborTile(a, a.x % 2 === 0 ? 1 : -1, 0);
@@ -394,7 +419,7 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
     const su = (await both(u, du!, 1, null, null, null)).slot;
     // Collect the seam's shown heights by direction from both tiles.
     const n = TILE_SEGMENTS * 2 ** t.level;
-    const byPoint = (s: Float32Array, k: TileKey) => {
+    const byPoint = (s: Float64Array, k: TileKey) => {
       const out = new Map<string, number>();
       const dir = new Vec3d();
       for (let j = 0; j <= TILE_SEGMENTS; j++) {
@@ -404,7 +429,7 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
           if (gx !== 0 && gy !== 0 && gx !== n && gy !== n) continue;
           cubeFaceUvToDirection(k.face, gx / n, gy / n, dir);
           const key = [dir.x, dir.y, dir.z].map((x) => Math.round(x * 1e9)).join(',');
-          out.set(key, s[(j * CUT_EDGE + i) * CUT_VERTEX_FLOATS + 5]!);
+          out.set(key, s[(j * CUT_EDGE + i) * CUT_VALUES + 5]!);
         }
       }
       return out;
@@ -443,7 +468,7 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
     // shared grid draws it at morph 1, at points spread over the tile.
     const feet = facetSampler(t, data!, opts);
     const n = TILE_SEGMENTS * 2 ** t.level;
-    const shown = (i: number, j: number) => slot[(j * CUT_EDGE + i) * CUT_VERTEX_FLOATS + 5]!;
+    const shown = (i: number, j: number) => slot[(j * CUT_EDGE + i) * CUT_VALUES + 5]!;
     const r = rng(7, 'feet');
     let worst = 0;
     for (let k = 0; k < 2000; k++) {

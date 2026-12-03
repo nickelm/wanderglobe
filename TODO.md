@@ -1,6 +1,6 @@
 # TODO
 
-The live list. Detail lives in `docs/build-order.md` (packages) and `docs/decision-log.md` (decisions); this file says where things stand. Updated 2026-12-02.
+The live list. Detail lives in `docs/build-order.md` (packages) and `docs/decision-log.md` (decisions); this file says where things stand. Updated 2026-12-03.
 
 ## Now: Phase 2, Walkable World
 
@@ -23,8 +23,10 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 | WP-2.13 | CDLOD terrain                              | done        | P-017 package 4; D-144 to D-147, D-099; signed off 2026-12-02.                          |
 | WP-2.4  | Settlement plans from organic cores        | done        | D-068, D-142, D-171 to D-174; `GENERATOR_VERSION` 8; signed off 2026-12-02.             |
 | WP-2.14 | Levels 11 and 12, GPU detail               | done        | P-017 package 5, D-099, D-175 to D-179; signed off 2026-12-02.                          |
-| WP-2.39 | Walls and gates on a town's ring           | done        | D-173, D-186 to D-188 open; signed off 2026-12-02.                                      |
-| WP-2.40 | Mountain ridges: sawtooth and spikes       | in progress | Niklas, 2026-12-02; the 11-float vertex (D-177).                                        |
+| WP-2.39 | Walls and gates on a town's ring           | done        | D-173, D-186 to D-188; signed off 2026-12-02.                                           |
+| WP-2.40 | Mountain ridges: sawtooth and spikes       | handed over | 2.40a to c; D-189 to D-191 and D-220 open; `GENERATOR_VERSION` 10.                      |
+| WP-2.41 | Rolling lowlands, nooks and crannies       | handed over | P-032; 2.41a to c; D-221 to D-225 open; `GENERATOR_VERSION` 12.                         |
+| WP-2.42 | Smooth shading on soft ground              | open        | P-029.                                                                                  |
 | WP-2.35 | Openings, the layered ground               | open        | P-025 package 1; D-110, D-111.                                                          |
 | WP-2.36 | Indoor light and the transition            | open        | P-025 package 2; D-114.                                                                 |
 | WP-2.24 | Movement tuning                            | open        | P-019 package 5.                                                                        |
@@ -57,10 +59,15 @@ Open entries in `docs/decision-log.md`, each with what the code does today and a
 - [ ] **P-002** the shape of the difficulty curve (cap 100 is set, D-052); **P-005** binding versus defeating an aspect.
 - [ ] **D-158** faction switching: recommended, a new game only for now.
 - [ ] **D-159** what normal speed is (1:1 or a compressed day), and with it the historian's tick over the population field: recommended, prototype both in phase 5.
-- [ ] **P-029** facets only where the ground is craggy: recommended, smooth shading on soft ground and facets kept on rock, keyed to the landform and lithology, in a small package after WP-2.40.
-- [ ] **D-186** which towns are walled: recommended, every city and the towns of 2,500 people or more as built (about a third of the towns), the history simulation walling or opening others by role from phase 3.
-- [ ] **D-187** walls at water and steep ground: recommended, the wall stops with a tower at each end as built; a water gate over narrow rivers as a small follow-up.
-- [ ] **D-188** what gives way to the wall: recommended, houses against it not built and lanes ending at it as built; colliders with phase 4's collision, posterns with the history simulation.
+- [ ] **D-189** how sharp a mountain crest may be: recommended, as built in 2.40c (crests and alpine relief by the range's age: young ranges 1,150 m tall with crests rounded over 50 m, old ones 900 m with crests over 120 m; octaves faded before they alias, the gullies turned by a rounded alpine slope), with 1,300 m in young ranges if they still look tame on the G14.
+- [ ] **D-220** the mottle of squares on smooth rock: recommended, the bake read by Catmull-Rom as built and the mottle a known gap, broken up on rock by WP-2.15's micro-relief.
+- [ ] **D-190** what the slot's 11-word vertex holds: recommended, as built (heights float32, the rest half floats, a word and a half free for P-029's normal; 744 slots in 138 MB).
+- [ ] **D-191** the vertex of the meshes of `?cdlod=0`: recommended, left at 17 floats, the meshes retired with WP-2.19.
+- [ ] **D-221** how much of the lowland is hill country, and how tall: recommended, as built in 2.41c (swells of 42 m in vales to 140 m in downs at 2 and 0.85 km with a third octave of nooks, steep flanks under domed tops, foothills to 200 m, hillier districts beside open vales; slopes of 24 to 36% at the 95th percentile in the hill kinds' windows; 53% and 43% of the lowland hill country on seeds 1983 and 4), the downs taller still (160 m) if they read soft on the G14.
+- [ ] **D-222** settlements keep the global grid's ground: recommended, as built (no hills within a village's, town's or city's built-up radius, fading back in beyond it, so they sit in folds).
+- [ ] **D-223** a rock hardness in the landform masks' last free channel: recommended, as built.
+- [ ] **D-224** scarplands and escarpments: recommended, as built (steps of 110 m every 5 km or so on layered rock near uplift, one in seven an escarpment up to about 360 m).
+- [ ] **D-225** which way the drumlins lie: recommended, as built (toward the equator, turned down the regional slope).
 - [ ] **P-028** cozy houses: recommended, proportions and a warm palette at every level in a small package after WP-2.39, then a house grammar under 1 km with WP-2.7.
 - [ ] **D-183** whether adventurers have children: recommended, no births; kin by claim through the record.
 - [ ] **P-030** and **P-031**'s remaining open questions (counts of schools, resonance scope, a claimed shard's field, raid size, the new age's threat; aspect opposition, borderland depth, keeps' guards, the history's length).
@@ -74,6 +81,8 @@ Decided on 2026-11-30: P-026, landmarks and megastructures (D-123 to D-130): wor
 
 Decided on 2026-11-27: P-016, small-scale structure (D-065 to D-075), now WP-2.1 to WP-2.8 in the build order; P-017, terrain level of detail (D-076 to D-082), with its benchmark as WP-1.11 and nine terrain packages for phase 2.
 
+Decided on 2026-12-02: P-032 and P-029 as recommended (rolling lowlands as WP-2.41 with nooks, crannies and now and then a dramatic step in height; smooth shading on soft ground as WP-2.42).
+Decided on 2026-12-02: D-186 to D-188 (WP-2.39: cities and towns of 2,500 people or more walled; the wall stops at water and steep ground for now, water gates and walls along the water wanted later; houses kept off the wall for now, houses against it wanted later).
 Decided on 2026-12-02: D-175 to D-179 (WP-2.14: render detail to level 9's octaves, the CPU's clearing mask, the pools as built with an 11-float vertex in WP-2.40 since the G14 filled the slot pool, the shading pops accepted and D-147 gated on the geometry, the cuttings' walls kept). D-171 to D-174 (WP-2.4, as recommended: the five interim styles, hamlets placed as before until WP-2.5, walls and gates on the ring as WP-2.39, the modern items outside settlements with WP-2.28). Also: D-144 (a terrain node's data error counts 0.05 of it), D-145 (the morph per node), D-146 (the slot pool of 512), D-147 (no pops of the selection), D-099 (the depth pre-pass stays off; the tunnel mouths' own draw for WP-2.14).
 
 Decided on 2026-12-01: D-131 (the shared build budget stays at 8 ms), D-132 (zone cells from integer face coordinates, in WP-2.13), D-133 (ids are reserved on `main` before use), D-134 (full screen is the reference, for `npm run bench` too; 60 fps is a goal, not a requirement; the browser runs' slowdown was the window size), D-135 (the ground metrics' reading of P-022, as recommended; fields exempt in WP-2.30), D-136 (roads keep a grass verge beyond the worn verge), D-137 (the 10 m log is a fallen tree with its root plate), D-138 (only the ferns take the ground's color), D-140 (roads aligned with the world to the villages of 650 people and up, tracks to the rest until WP-2.5), D-141 (every settled zone holds a village: parishes and the zones' merge), D-142 (settlement sizes left to WP-2.4). D-139 and D-143 were reserved and not used. On 2026-11-26: D-042 planet size, D-043 no modern-era content, D-044 zones, D-045 director nudges, D-046 history owns cultures and names, D-047 save model, D-051 a branch per package with `main` deploying itself, the proposal answers D-052 to D-064, and D-083 (a headless game; only the director is deterministic). On 2026-11-27: D-048 (no binding time budget yet) and D-085 (the alignment pool stays at 8 workers; the GPU's tile synthesis sets the pace), D-086 (the grids halve with the radius; WP-1.6 split in two). On 2026-11-30: D-116 to D-122 (P-022, ground detail: three bands, 0.75 m near the camera, the grass carpet to WP-2.33, cover that collides, budgets on the weaker adapter, hedge banks, WP-2.29 to WP-2.34), D-104 (steep tunnels, jumping to places; delves as P-021), D-102 (stone arches over valleys, rope bridges, causeways, winding carved tunnels), D-101 (winding roads' review: no folds, avenues in runs; few roads and summit stairs later), D-100 (roads in the soil's colors, carved tunnels, few bridges), D-098 (WP-2.9b's targets). On 2026-11-29: D-097 (the free camera looks on the right button; Backspace, F8, Mouse 5), D-093 (WP-2.11b leads with the terrain's fragment cost), D-094 (the shared build budget into WP-2.12, the per-node error into WP-2.13), D-095 ("strafe" allowed). On 2026-11-28: D-087 (keep Earth's air), D-088 (the tectonic belts follow the planet), D-089 (P-018: time controls now, the sky early in phase 2), D-050 and D-090 (P-019: controls in the style of the reference games), D-049 (the game's interface deferred to phase 5), D-091 (phase 2's run order) and D-092 (phase 1 closed).
@@ -92,7 +101,12 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 
 - [ ] The land's shading pops at a split or merge of levels 10 to 12 (D-178): accepted by Niklas (2026-12-02); the fix, the parent's surface attributes in each slot, waits until the pops show.
+- [ ] Smooth rock slopes under a low sun show a mottle of squares about 48 m across (Niklas, 2026-12-02): the finest bake's own relief at the scale of its samples, drawn facet by facet; Catmull-Rom softened their edges (WP-2.40c, D-220).
+- [ ] A river's carved channel through high alpine relief can leave a wall one sample wide beside it (WP-2.40's measures: one spot on seed 1983's third range, 126 m over its neighbors); the channel's banks rise at 4% from the water and meet steep ground abruptly.
 - [ ] Gardens and streets do not line up on the ground in some settlements (Niklas, 2026-12-02; examples to follow).
+- [ ] The hill country faded out round lakes over a few hundred meters, so foothills next to a lake ended in a steep bank (WP-2.41). Eased in 2.41c: the fade spans the cell next to a lake, about 700 m; not checked in a render.
+- [ ] One crack pixel on one frame of the benchmark's walk with generator 12 (at 46 s, about 414 m out under a near swell's silhouette, inside one level-11 leaf; none with generator 11 on the same poses): cause not established (WP-2.41c, P-017's appendix).
+- [ ] Hamlets have no fold in the hills (D-222): their houses stand on the hills as the one height function gives them.
 - [ ] Some settlements lack their ground texture (Niklas, 2026-12-02).
 - [ ] The benchmark's walk spends much of its length under the canopy (Niklas, 2026-12-02). By design it runs from a village over open ground into closed forest (the edge 250 m out, 510 m in all) to measure trees; a meadow path beside it would measure open ground without breaking the walk's series since WP-1.11.
 - [x] Two browser benchmark runs on one day overwrote each other's file (Niklas, 2026-12-02). Fixed: `tools/browser.bench.mjs` names the file with the app's switches (`QUERY`) and numbers a run that would overwrite an earlier one; the app's _Save results_ adds the time.
@@ -112,6 +126,7 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 - [x] Buildings do not show in the browser (Niklas, 2026-11-27) although `buildings` and `citiesOn` default to on. WP-2.4a: the panel's View values were never applied at startup, so the structure layer, and with it the city layer, stayed off; `DebugGui.applyView()` applies them once. Confirmed on the G14 (2026-12-02, NVIDIA adapter): `tools/browser.city.mjs` drew 8 chunks of 4 plans.
 - [ ] Not every village has a road in the world view (Niklas, 2026-12-02). Villages under 650 people have only tracks (D-140), which the world view does not draw; WP-2.5 aligns them per zone.
 - [ ] Houses want more detail, and a cozier, chunkier, warmer shape (Niklas, 2026-12-02): P-028.
+- [ ] Water gates, walls along the water and houses built against the wall (Niklas, 2026-12-02; D-187, D-188): later, in a package not yet in the build order.
 - [ ] Town walls barely read from 2.5 to 3.5 km, the change from battlemented to plain bays shows within one view, and the towers' shaded faces are near black (WP-2.39, 2026-12-02); with P-028's palette package.
 
 ## Next: Phase 3, History Simulation

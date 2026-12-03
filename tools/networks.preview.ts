@@ -24,7 +24,7 @@ import { Vec3d } from '../src/core/vec3d';
 import { buildWorld } from '../src/world/worldBuild';
 import { cubeMapSampler } from '../src/world/channels/channels';
 import type { TileData } from '../src/world/gpu/tileSynth';
-import { TileSynthesizer } from '../src/world/gpu/tileSynth';
+import { TileSynthesizer, tileSettlements } from '../src/world/gpu/tileSynth';
 import { EARTHWORK_LIMITS, STRUCTURE } from '../src/world/networks/alignment';
 import { alignPiece, FORMATION_HALF_WIDTH } from '../src/world/networks/pieces';
 import type { Piece } from '../src/world/networks/pieces';
@@ -177,9 +177,11 @@ it('aligns pieces of a world network over two height sources', async () => {
       forest: global.finish.forest,
       treeline: global.finish.treeline,
       lithology: global.finish.lithology,
+      province: global.finish.province,
       basinCell: global.finish.drainage.basinCell,
       basinLevel: global.finish.drainage.basinLevel,
       index,
+      settlements: tileSettlements(built.graph.settlements),
     });
     const keys = new Map<string, TileKey>();
     for (const j of jobs)

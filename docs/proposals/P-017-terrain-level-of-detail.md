@@ -610,3 +610,101 @@ The walk at the package's base (`7fcdeef`, in a separate worktree) and with WP-2
 | WP-2.39 |     93 |         32 / 33 |       0.61 / 0.71 M |               53 |                    0.42 / 0.57 |                     30.6 |             2,149 |                       0 |
 
 The medians are the same; the maxima differ by the terrain's streaming under a loaded machine (two leaves, 0.04 M triangles at the worst frame), not by the walls. Where walls are drawn, the headless renders' counts (`PERF=2`, seed 1983, the city layer alone) give their cost: no draw call is added (walls go into their chunk's mesh and the settlement's prisms), and the city layer's triangles rise from 0.052 to 0.059 M in the 1 km city view, 0.012 to 0.019 M in the 300 m town view, 0.058 to 0.075 M from the city's road and 0.015 to 0.024 M from the walled town's road, well inside the style guide's 0.3 M for buildings. What only the G14 can show: the frame time of a walk past a walled town at full screen (the walk path does not pass one; a path through a gate would), and whether the walls' few large faces cost anything on a GPU at all.
+
+### Ridges and the 11-word vertex (WP-2.40, lavapipe, 2026-12-02)
+
+The summit and the walk at the package's base (`bc3b6d3`, in a separate worktree, generator 8) and with WP-2.40a and b (generator 9), on the paths as laid out for generator 8 so both runs fly the same poses, at WP-2.14's settings: `STEP=1`, 640 × 352, every frame checked (`CHECKS=1`, `CHECK_CONTROL=1`, `GROUND=0`), fair weather at 11:00, seed 1983, on lavapipe in a cloud container while renders ran beside both runs (and the full check beside the second), so the times say only which way a change goes, if that.
+
+| Path   | Run    | Draws p50 / max | Triangles p50 / max | Leaves drawn max | Deepest | Nodes visited max | Slots max | Terrain section mean (ms) | GPU wait p50 (ms) | Frames waiting for data |
+| ------ | ------ | --------------: | ------------------: | ---------------: | ------: | ----------------: | --------: | ------------------------: | ----------------: | ----------------------: |
+| summit | before |         12 / 12 |       0.49 / 0.72 M |               88 |      12 |               402 |       432 |                      7.00 |             1,046 |                       0 |
+| summit | after  |         12 / 12 |       0.50 / 0.75 M |               91 |      12 |               390 |       394 |                      9.60 |             1,173 |                       0 |
+| walk   | before |         32 / 33 |       0.59 / 0.68 M |               52 |      12 |               370 |       395 |                      8.71 |             1,995 |                       0 |
+| walk   | after  |         32 / 33 |       0.59 / 0.66 M |               51 |      12 |               370 |       393 |                     10.29 |             2,164 |                       0 |
+
+| Path   | Run    | Checked frames | Cracks: frames / max px | T-junctions: frames / max | Pops: frames / max px / p95 | Pops of the selection: frames / max px | Coplanar: frames / max px |
+| ------ | ------ | -------------: | ----------------------: | ------------------------: | --------------------------: | -------------------------------------: | ------------------------: |
+| summit | before |             61 |                   0 / 0 |                     0 / 0 |            30 / 2,269 / 621 |                                2 / 143 |                     0 / 0 |
+| summit | after  |             61 |                   0 / 0 |                     0 / 0 |          10 / 2,428 / 1,128 |                                  0 / 0 |                     0 / 0 |
+| walk   | before |             93 |                   0 / 0 |                     0 / 0 |                7 / 200 / 15 |                                3 / 199 |                     0 / 0 |
+| walk   | after  |             93 |                   0 / 0 |                     0 / 0 |                 8 / 183 / 5 |                                2 / 183 |                     0 / 0 |
+
+What the runs say:
+
+- **The packed vertex keeps the cut whole.** No crack, T-junction or coplanar pixel on either path; the controls fail as they should (80,000 and 140,000 crack pixels with the nearest leaf hidden). A render of the summit path's opening frame with the 16-float slot and with the 11-word one differs in 38 of 691,200 pixels by more than 8 of 255, so the half floats change nothing visible.
+- **The pool has room.** A slot is 185,900 bytes instead of 270,400, and the pool holds 744 slots (728 usable before the least recently used are freed) in 138.3 MB, where it held 512 (496) in 138.4 MB. In this window the cut keeps at most 394 to 432 slots, as before; on the G14 at 5121 × 2160 the summit filled all 512, which the larger pool should now hold with room to spare. Not yet run on the G14.
+- **The summit draws as much as before.** The rounder range costs the same leaves and triangles (88 against 91 leaves, 0.49 against 0.50 M triangles at the median); the morph's pops fell from 30 frames to 10 (their largest frame is the turn at the top, as before), and the selection's from 2 frames to none. The times rose in the second run under a heavier load in the container and say nothing here.
+
+### Crests by the range's age (WP-2.40c, lavapipe, 2026-12-02)
+
+The summit and the walk with WP-2.40a and b (generator 9, at `87f8966` in a separate worktree) and with WP-2.40c (generator 10: crests and alpine relief by the range's age, the bake read by Catmull-Rom below level 6), both on the paths as laid out for generator 10 so both runs fly the same poses, at WP-2.14's settings: `STEP=1`, 640 × 352, every frame checked (`CHECKS=1`, `CHECK_CONTROL=1`, `GROUND=0`), fair weather at 11:00, seed 1983, on lavapipe in a cloud container with nothing else running. The summit path now climbs to 10,823 m on the level-6 tiles (10,426 m before), so the summit is the young range's taller top.
+
+| Path   | Run    | Draws p50 / max | Triangles p50 / max | Leaves drawn max | Deepest | Nodes visited max | Slots max | Terrain section mean (ms) | GPU wait p50 (ms) | Frames waiting for data |
+| ------ | ------ | --------------: | ------------------: | ---------------: | ------: | ----------------: | --------: | ------------------------: | ----------------: | ----------------------: |
+| summit | before |         12 / 12 |       0.51 / 0.64 M |               78 |      12 |               378 |       386 |                      5.78 |               821 |                       0 |
+| summit | after  |         12 / 12 |       0.48 / 0.63 M |               77 |      12 |               378 |       390 |                      6.78 |               666 |                       0 |
+| walk   | before |         32 / 33 |       0.64 / 0.71 M |               56 |      12 |               390 |       398 |                      5.65 |             1,249 |                       0 |
+| walk   | after  |         32 / 33 |       0.64 / 0.72 M |               57 |      12 |               390 |       397 |                      5.75 |             1,062 |                       0 |
+
+| Path   | Run    | Checked frames | Cracks: frames / max px | T-junctions: frames / max | Pops: frames / max px / p95 | Pops of the selection: frames / max px | Coplanar: frames / max px |
+| ------ | ------ | -------------: | ----------------------: | ------------------------: | --------------------------: | -------------------------------------: | ------------------------: |
+| summit | before |             61 |                   0 / 0 |                     0 / 0 |            18 / 1,643 / 448 |                                  0 / 0 |                     0 / 0 |
+| summit | after  |             61 |                   0 / 0 |                     0 / 0 |            24 / 2,702 / 320 |                                  0 / 0 |                     0 / 0 |
+| walk   | before |             93 |                   0 / 0 |                     0 / 0 |               18 / 208 / 21 |                                5 / 208 |                     0 / 0 |
+| walk   | after  |             93 |                   0 / 0 |                     0 / 0 |               13 / 174 / 19 |                                4 / 174 |                     0 / 0 |
+
+What the runs say:
+
+- **The cut stays whole.** No crack, T-junction or coplanar pixel on either path, of up to 80,000 pixels a frame on the summit and 140,000 on the walk that must show ground. (WP-2.40's appendix above gave those two counts as the controls' crack pixels; they are the checks' base.) The first frame's control with the nearest leaf hidden finds 95,000 crack pixels on the walk but none on the summit, before and after alike: the leaf it picks is the nearest by its center at sea level, 10 km below the summit's eye, and most likely lies outside the view there.
+- **Catmull-Rom costs nothing that shows.** The detail kernel reads sixteen samples of the bake instead of four for each vertex of levels 7 and up; the terrain section and the GPU wait are within the runs' noise (5.8 against 5.7 ms on the walk), and the leaves, slots and triangles are the same.
+- **The taller summit draws as much as before.** The young range stands about 400 m higher and its crests are sharper, yet the summit draws 77 leaves against 78 and the same triangles. The morph's pops on the summit are a few more (24 frames against 18, their largest frame the turn at the top as before); the selection's pops stay none on the summit and a few frames of under 210 pixels on the walk.
+- **A loaded machine shows pops of its own.** A first run of the after case beside the full test suite drew one selection pop of 7,227 pixels on the walk (a strip along the road at 38 s) where tiles arrived a frame later than here; with nothing beside it the largest is 174 pixels. Runs on lavapipe should be compared unloaded.
+
+### Hill country (WP-2.41, lavapipe, 2026-12-03)
+
+The summit and the walk with WP-2.40c (generator 10, at `bfb2779` in a separate worktree) and with WP-2.41 (generator 11: the lowlands' hill country in the tile kernel), both on the paths as laid out again for generator 11 so both runs fly the same poses, at WP-2.14's settings: `STEP=1`, 640 × 352, every frame checked (`CHECKS=1`, `CHECK_CONTROL=1`, `GROUND=0`), fair weather at 11:00, seed 1983, on lavapipe in a cloud container with nothing else running. Laid out again, the walk leaves village 2682 on a heading of 293° and reaches the forest's edge 500 m out (180° and 250 m before), so it runs 138 s instead of 93 s; the summit path is unchanged.
+
+| Path   | Run    | Draws p50 / max | Triangles p50 / max | Leaves drawn max | Deepest | Nodes visited max | Slots max | Terrain section mean (ms) | GPU wait p50 (ms) | Frames waiting for data |
+| ------ | ------ | --------------: | ------------------: | ---------------: | ------: | ----------------: | --------: | ------------------------: | ----------------: | ----------------------: |
+| summit | before |         12 / 12 |       0.48 / 0.67 M |               82 |      12 |               378 |       390 |                      5.70 |               492 |                       0 |
+| summit | after  |         12 / 12 |       0.48 / 0.64 M |               78 |      12 |               378 |       390 |                      5.02 |               645 |                       0 |
+| walk   | before |         39 / 48 |       0.73 / 0.80 M |               56 |      12 |               382 |       390 |                      4.80 |               925 |                       0 |
+| walk   | after  |         41 / 48 |       0.72 / 0.78 M |               56 |      12 |               378 |       390 |                      4.14 |               952 |                       0 |
+
+| Path   | Run    | Checked frames | Cracks: frames / max px | T-junctions: frames / max | Pops: frames / max px / p95 | Pops of the selection: frames / max px | Coplanar: frames / max px |
+| ------ | ------ | -------------: | ----------------------: | ------------------------: | --------------------------: | -------------------------------------: | ------------------------: |
+| summit | before |             61 |                   0 / 0 |                     0 / 0 |            26 / 2,702 / 347 |                                2 / 346 |                     0 / 0 |
+| summit | after  |             61 |                   0 / 0 |                     0 / 0 |            26 / 2,702 / 335 |                                2 / 334 |                     0 / 0 |
+| walk   | before |            139 |                   0 / 0 |                     0 / 0 |               16 / 196 / 10 |                                4 / 196 |                     0 / 0 |
+| walk   | after  |            139 |                   0 / 0 |                     0 / 0 |               17 / 219 / 28 |                                4 / 219 |                     0 / 0 |
+
+What the runs say:
+
+- **The cut stays whole.** No crack, T-junction or coplanar pixel on either path. The controls hold: 57,368 crack pixels on the walk with the nearest leaf hidden, before and after, and the tiles coplanar with themselves.
+- **The hills cost the renderer nothing.** The same leaves, nodes and slots; the terrain section and the GPU wait are within the runs' noise. The cost is in the tile kernel: 49.9 against 55.2 ms a level-6 tile in one run and 65.8 against 79.7 ms in another (16 tiles in a batch, the median of three rounds, `tools/lowlands.preview.ts`), 11 to 21% on lavapipe, paid once per tile as it is synthesized.
+- **The walk's pops grow a little.** Its morph pops reach 219 pixels against 196 (p95 28 against 10) as the walk's ground now rolls; the summit's are the same.
+
+### Hill country that reads (WP-2.41c, lavapipe, 2026-12-03)
+
+The summit and the walk with WP-2.41's hill country (generator 11, today's code with `TILE_TUNING=generator11`, which restores its tiles bit for bit) and with WP-2.41c's (generator 12: taller, shorter and steeper swells, a third octave, steep-sided knolls), both on the paths as laid out again for generator 12 so both runs fly the same poses, at WP-2.14's settings: `STEP=1`, 640 × 352, every frame checked (`CHECKS=1`, `CHECK_CONTROL=1`, `GROUND=0`), fair weather at 11:00, seed 1983, on lavapipe in a cloud container with nothing else running. Laid out again, the walk leaves its village on a heading of 180° and reaches the forest's edge 250 m out (293° and 500 m with generator 11's ground), so it runs 93 s; the summit path is unchanged.
+
+| Path   | Run    | Draws p50 / max | Triangles p50 / max | Leaves drawn max | Deepest | Nodes visited max | Slots max | Terrain section mean (ms) | GPU wait p50 (ms) | Frames waiting for data |
+| ------ | ------ | --------------: | ------------------: | ---------------: | ------: | ----------------: | --------: | ------------------------: | ----------------: | ----------------------: |
+| summit | before |         12 / 12 |       0.48 / 0.64 M |               78 |      12 |               378 |       390 |                      4.38 |               558 |                       0 |
+| summit | after  |         12 / 12 |       0.48 / 0.67 M |               82 |      12 |               378 |       390 |                      5.03 |               541 |                       0 |
+| walk   | before |         33 / 37 |       0.64 / 0.70 M |               57 |      12 |               390 |       406 |                      4.23 |               825 |                       0 |
+| walk   | after  |         32 / 33 |       0.65 / 0.72 M |               57 |      12 |               390 |       398 |                      4.54 |               853 |                       0 |
+
+| Path   | Run    | Checked frames | Cracks: frames / max px | T-junctions: frames / max | Pops: frames / max px / p95 | Pops of the selection: frames / max px | Coplanar: frames / max px |
+| ------ | ------ | -------------: | ----------------------: | ------------------------: | --------------------------: | -------------------------------------: | ------------------------: |
+| summit | before |             61 |                   0 / 0 |                     0 / 0 |            25 / 2,702 / 829 |                                3 / 366 |                     0 / 0 |
+| summit | after  |             61 |                   0 / 0 |                     0 / 0 |            25 / 2,702 / 981 |                                3 / 438 |                     0 / 0 |
+| walk   | before |             93 |                   0 / 0 |                     0 / 0 |               15 / 187 / 20 |                                5 / 187 |                     0 / 0 |
+| walk   | after  |             93 |                   1 / 1 |                     0 / 0 |               16 / 159 / 20 |                                5 / 159 |                     0 / 0 |
+
+What the runs say:
+
+- **One crack pixel on the walk.** At 46 s the walk's check finds a single pixel no tile covers, of 139,080 that must show ground (`bench-walk-2026-12-03-wp241c-cracks.png`): at (528, 200), just under the silhouette of a near swell where it hides lit ground beyond, about 414 m out. A second run with `CRACK_DEBUG=1` finds the same pixel on the same frame and nothing else; the ground beside it lies inside one level-11 leaf (3/11/1257/288, morphed fully, one edge at 0.028 toward finer neighbors), 126 m and 129 m from its nearest neighbors, so it is no seam between leaves that the debug can name, and the T-junction check finds none. It may be the ray test and the rasterizer disagreeing on one grazing pixel, as the first image checks' summit holes of 2 pixels (2026-11-28) may have been, or a hole in the mesh where a steep flank meets the crest; not established. Generator 11's ground on the same poses shows none. The target was zero, so this is a miss to look at before the hill country is signed off (render the frame at four times the size; list the leaves along the pixel's own ray rather than beside it).
+- **The controls hold.** The tiles against themselves come out coplanar everywhere (225,280 and 159,481 pixels); hiding the nearest leaf opens 95,215 crack pixels on the walk (95,415 before) and none on the summit, whose nearest leaf lies below the view, as in the appendices above.
+- **The steeper hills cost the renderer nothing that shows.** The same depth, nodes and slots within a few; four more leaves at most on the summit and eight fewer slots on the walk; the terrain section and the GPU wait within the runs' noise. The kernel's cost is paid once per tile as it is synthesized: about 18% over generator 10's per level-6 tile on lavapipe (60.8 against 51.4 ms, `tools/lowlands.preview.ts`).
+- **The pops stay as they were.** The summit's largest morph pop is the same turn at the top (2,702 pixels), its p95 a little higher (981 against 829) and its selection's largest 438 against 366 pixels; the walk's are a little smaller (159 against 187).

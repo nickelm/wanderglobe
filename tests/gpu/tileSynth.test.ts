@@ -16,11 +16,19 @@ import type { TileKey } from '../../src/core/tiles';
 import { Vec3d } from '../../src/core/vec3d';
 import { finishWorld } from '../../src/world/finishWorld';
 import { buildGlobalWorld } from '../../src/world/globalPipeline';
-import { MAX_BAKED_LEVEL, NO_LAKE, TileSynthesizer } from '../../src/world/gpu/tileSynth';
+import {
+  HILL_COUNTRY_GENERATOR_11,
+  MAX_BAKED_LEVEL,
+  NO_LAKE,
+  TILE_SYNTH_TUNING,
+  TileSynthesizer,
+} from '../../src/world/gpu/tileSynth';
+import { Province } from '../../src/world/provinces';
 import { DEFAULT_PLANET_PARAMS } from '../../src/world/params';
 import { generateWorld } from '../../src/world/pipeline';
 import { RIVER_SEGMENT_FIELDS, RiverIndex } from '../../src/world/riverIndex';
 import { testGpu } from './device';
+import { measureCrests } from './crestMeasures';
 
 const gpu = await testGpu();
 
@@ -40,8 +48,8 @@ describe.skipIf(!gpu)('tile synthesis (GPU)', async () => {
         lakeDepth: g.finish.drainage.lakeDepth,
       })
     : null;
-  const synth = g
-    ? new TileSynthesizer(g.grid, {
+  const synthOptions = g
+    ? {
         seed: params.seed,
         reliefScale: params.reliefScale,
         radius: params.radius,
@@ -52,11 +60,13 @@ describe.skipIf(!gpu)('tile synthesis (GPU)', async () => {
         treeline: g.finish.treeline,
         // As the app builds it: rock and closed basins.
         lithology: g.finish.lithology,
+        province: g.finish.province,
         basinCell: g.finish.drainage.basinCell,
         basinLevel: g.finish.drainage.basinLevel,
         index: index!,
-      })
+      }
     : null;
+  const synth = g ? new TileSynthesizer(g.grid, synthOptions!) : null;
   // A tile on the main continent.
   const main = new Vec3d(...world.info.mainContinent);
 
@@ -343,5 +353,189 @@ describe.skipIf(!gpu)('tile synthesis (GPU)', async () => {
     }
     expect(wet).toBeGreaterThan(100);
     expect(c!.maxHeight).toBeGreaterThan(400 + 300);
+  });
+
+  it('rounds the crests of high mountains: no sawtooth, no summit of one sample (WP-2.40)', async () => {
+    // The highest dry cell's level-6 tile, the finest bake, as drawn at the finer levels too.
+    const n = g!.n;
+    let best = 0;
+    for (let c = 0; c < g!.height.length; c++)
+      if (g!.height[c]! > g!.height[best]! && g!.finish.drainage.lakeDepth[c]! <= 0) best = c;
+    const top = cubeFaceUvToDirection(
+      Math.floor(best / (n * n)) as CubeFace,
+      ((best % n) + 0.5) / n,
+      ((Math.floor(best / n) % n) + 0.5) / n,
+    );
+    const key = tileForDirection(top, MAX_BAKED_LEVEL);
+    const window = (t: { height: Float32Array }) => {
+      const h = new Float32Array(TILE_TEXELS * TILE_TEXELS);
+      for (let y = 0; y < TILE_TEXELS; y++)
+        for (let x = 0; x < TILE_TEXELS; x++)
+          h[y * TILE_TEXELS + x] = t.height[(y + TILE_BORDER) * TILE_STRIDE + x + TILE_BORDER]!;
+      return measureCrests(h, TILE_TEXELS);
+    };
+    // The same ground as a young collision range and as old mountains (WP-2.40c): the crests'
+    // rounding follows the range's age, read from the province.
+    const as = (p: number, tuning?: Partial<typeof TILE_SYNTH_TUNING>) =>
+      new TileSynthesizer(g!.grid, {
+        ...synthOptions!,
+        province: new Uint8Array(g!.height.length).fill(p),
+        tuning,
+      });
+    const [young] = await as(Province.YoungCollision).generate([key]);
+    const [old] = await as(Province.OldMountains).generate([key]);
+    // The control: the kernel before WP-2.40, its creases of no width and every octave in full.
+    const [before] = await as(Province.YoungCollision, {
+      crestRound: [0, 0],
+      crestSamples: [0, 0],
+      octaveResolve: [0, 0],
+      gullyAlpineRound: 0,
+      alpineRelief: [900, 900],
+    }).generate([key]);
+    expect(gpu!.errors).toEqual([]);
+    const y = window(young!);
+    const o = window(old!);
+    const c = window(before!);
+    // On the default world (2026-12-02): before, 256 spikes up to 97 m and a p99 of 121 m, the
+    // peak at 10,858 m; as young 9 up to 28 m and 41.5 m, a mean rise of 20.0 m and the peak at
+    // 11,149 m; as old 10 up to 34 m and 40.2 m, 17.1 m and 10,771 m. Its alpine wavelengths
+    // (a global grid of 256) are twice the app's, so the crests' rounding changes less here
+    // than on the app's worlds (tools/ridges.preview.ts: 75 against 57 m on seed 1983), and
+    // old and young differ most in how much the ground rises from sample to sample.
+    expect(c.spikes, 'the control').toBeGreaterThan(100);
+    expect(c.sharpP99, 'the control').toBeGreaterThan(90);
+    expect(y.spikes).toBeLessThan(30);
+    expect(y.spikeMax).toBeLessThan(60);
+    expect(y.sharpP99).toBeLessThan(80);
+    // Old crests are rounder than young ones: they bend less and the ground rises less from
+    // sample to sample.
+    expect(o.sharpP99).toBeLessThan(y.sharpP99);
+    expect(o.rise).toBeLessThan(y.rise);
+    // The ranges keep their height, and young ones stand taller.
+    expect(o.peak).toBeGreaterThan(c.peak - 300);
+    expect(y.peak).toBeGreaterThan(o.peak);
+  });
+
+  it('raises hill country in the lowlands, folds the settlements and keeps its seams (WP-2.41)', async () => {
+    // Dry lowland cells' level-6 tiles, with the hill country and without it.
+    const n = g!.n;
+    const dirOf = (c: number) =>
+      cubeFaceUvToDirection(
+        Math.floor(c / (n * n)) as CubeFace,
+        ((c % n) + 0.5) / n,
+        ((Math.floor(c / n) % n) + 0.5) / n,
+      );
+    const keys: TileKey[] = [];
+    for (let c = 0; c < g!.height.length && keys.length < 12; c += 997) {
+      const h = g!.height[c]!;
+      if (h > 40 && h < 600 && g!.finish.drainage.lakeDepth[c]! <= 0)
+        keys.push(tileForDirection(dirOf(c), MAX_BAKED_LEVEL));
+    }
+    expect(keys.length).toBeGreaterThan(6);
+    const off = new TileSynthesizer(g!.grid, { ...synthOptions!, tuning: { hillRelief: 0 } });
+    const on = await synth!.generate(keys);
+    const flat = await off.generate(keys);
+    expect(gpu!.errors).toEqual([]);
+    const p95s: number[] = [];
+    let most = 0;
+    for (let t = 0; t < keys.length; t++) {
+      const d: number[] = [];
+      for (let y = 0; y < TILE_TEXELS; y += 2)
+        for (let x = 0; x < TILE_TEXELS; x += 2) {
+          const i = tileSampleIndex(x, y);
+          d.push(Math.abs(on[t]!.height[i]! - flat[t]!.height[i]!));
+        }
+      d.sort((a, b) => a - b);
+      p95s.push(d[Math.floor(d.length * 0.95)]!);
+      most = Math.max(most, d[d.length - 1]!);
+    }
+    p95s.sort((a, b) => a - b);
+    // On the default world (2026-12-02): the hills' 95th percentile per tile from 0 (plains,
+    // the coast) to 87 m, 15.5 m the median of twelve tiles; the largest change 214 m (a scarp).
+    expect(p95s[Math.floor(p95s.length / 2)]!).toBeGreaterThan(8);
+    expect(most).toBeLessThan(700);
+
+    // A settlement on the seam between two tiles: inside its built-up radius the ground is the
+    // ground without hills, bit for bit, and both tiles agree on their shared edge.
+    const a = keys.find((k) => neighborTile(k, 1, 0).face === k.face)!;
+    const b = neighborTile(a, 1, 0);
+    const mid = new Vec3d();
+    tileSampleDirection(a, TILE_TEXELS, TILE_TEXELS / 2, mid);
+    const radius = 900;
+    const folded = new TileSynthesizer(g!.grid, {
+      ...synthOptions!,
+      settlements: [{ dir: [mid.x, mid.y, mid.z], radius }],
+    });
+    const [fa, fb] = await folded.generate([a, b]);
+    const [oa] = await off.generate([a]);
+    let seam = 0;
+    for (let y = 0; y <= TILE_TEXELS; y++)
+      seam = Math.max(
+        seam,
+        Math.abs(fa!.height[tileSampleIndex(TILE_TEXELS, y)]! - fb!.height[tileSampleIndex(0, y)]!),
+      );
+    expect(seam).toBe(0);
+    const p = new Vec3d();
+    let inside = 0;
+    let differs = 0;
+    for (let y = 0; y <= TILE_TEXELS; y++)
+      for (let x = 0; x <= TILE_TEXELS; x++) {
+        tileSampleDirection(a, x, y, p);
+        if (Math.acos(Math.min(1, p.dot(mid))) * params.radius > radius * 0.98) continue;
+        inside++;
+        const i = tileSampleIndex(x, y);
+        if (fa!.height[i] !== oa!.height[i]) differs++;
+      }
+    expect(inside).toBeGreaterThan(50);
+    expect(differs).toBe(0);
+  });
+  it('steepens the hill country so it reads in a low sun (WP-2.41c)', async () => {
+    // Lowland tiles of the default world with generator 11's hills and today's: the slope's
+    // 95th percentile on each tile (central differences), compared tile by tile.
+    const n = g!.n;
+    const dirOf = (c: number) =>
+      cubeFaceUvToDirection(
+        Math.floor(c / (n * n)) as CubeFace,
+        ((c % n) + 0.5) / n,
+        ((Math.floor(c / n) % n) + 0.5) / n,
+      );
+    const keys: TileKey[] = [];
+    for (let c = 0; c < g!.height.length && keys.length < 12; c += 997) {
+      const h = g!.height[c]!;
+      if (h > 40 && h < 600 && g!.finish.drainage.lakeDepth[c]! <= 0)
+        keys.push(tileForDirection(dirOf(c), MAX_BAKED_LEVEL));
+    }
+    const older = new TileSynthesizer(g!.grid, {
+      ...synthOptions!,
+      tuning: HILL_COUNTRY_GENERATOR_11,
+    });
+    const [now, before] = [await synth!.generate(keys), await older.generate(keys)];
+    expect(gpu!.errors).toEqual([]);
+    const spacing = ((Math.PI / 2) * params.radius) / (TILE_TEXELS << MAX_BAKED_LEVEL);
+    const p95 = (h: Float32Array) => {
+      const v: number[] = [];
+      for (let y = 1; y < TILE_TEXELS - 1; y += 2)
+        for (let x = 1; x < TILE_TEXELS - 1; x += 2) {
+          const gx = h[tileSampleIndex(x + 1, y)]! - h[tileSampleIndex(x - 1, y)]!;
+          const gy = h[tileSampleIndex(x, y + 1)]! - h[tileSampleIndex(x, y - 1)]!;
+          v.push(Math.hypot(gx, gy) / (2 * spacing));
+        }
+      v.sort((a, b) => a - b);
+      return v[Math.floor(v.length * 0.95)]!;
+    };
+    let steeper = 0;
+    let gentler = 0;
+    for (let t = 0; t < keys.length; t++) {
+      const a = p95(before[t]!.height);
+      const b = p95(now[t]!.height);
+      if (b > a * 1.2 + 0.005) steeper++;
+      if (b < a * 0.9 - 0.005) gentler++;
+    }
+    // On the default world (2026-12-03): 5 of 12 tiles steeper by a fifth or more, one gentler
+    // (an open district, where the swells stand lower than generator 11's), the rest plains,
+    // coasts or ground the rivers calm.
+    expect(steeper).toBeGreaterThanOrEqual(Math.ceil(keys.length / 3));
+    expect(gentler).toBeLessThanOrEqual(1);
+    older.dispose();
   });
 });

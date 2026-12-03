@@ -20,7 +20,7 @@ import { COARSE_RESOLUTION } from '../src/world/coarsePass';
 import { globalMapSampler, terrainEditsFor } from '../src/world/edits';
 import type { GlobalWorld } from '../src/world/globalPipeline';
 import type { GpuContext } from '../src/world/gpu/gpuContext';
-import { TileSynthesizer } from '../src/world/gpu/tileSynth';
+import { TileSynthesizer, tileSettlements } from '../src/world/gpu/tileSynth';
 import { DEFAULT_GLOBAL_RESOLUTION, DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import type { PlanetParams } from '../src/world/params';
 import type { World } from '../src/world/pipeline';
@@ -35,6 +35,7 @@ import { buildWorld } from '../src/world/worldBuild';
 import type { BuiltWorld } from '../src/world/worldBuild';
 import { headlessRenderer } from '../tests/gpu/renderer';
 import { previewWorld } from './previewWorld';
+import { tileTuningFromEnv } from './tileTuning';
 
 export interface BenchScene {
   scene: WorldScene;
@@ -104,10 +105,14 @@ export async function benchScene(gpu: GpuContext, o: BenchSceneOptions): Promise
     forest: global.finish.forest,
     treeline: global.finish.treeline,
     lithology: global.finish.lithology,
+    province: global.finish.province,
     basinCell: global.finish.drainage.basinCell,
     basinLevel: global.finish.drainage.basinLevel,
     index: riverIndex,
     wonders: tileWonders(wonders),
+    settlements: tileSettlements(built.graph.settlements),
+    // TILE_TUNING: an earlier generator's tiles or overrides (tools/tileTuning.ts).
+    tuning: tileTuningFromEnv(),
   });
   // CDLOD=0: a mesh per tile, with skirts, as before WP-2.13c.
   scene.terrain.useCut = process.env.CDLOD !== '0';
