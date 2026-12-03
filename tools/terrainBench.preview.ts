@@ -14,7 +14,8 @@
  * among them, as bench-<path>-<date>-<t>s.png, read back after the frame's measurement),
  * CHECKS (1: the image checks of tools/bench/imageChecks.ts, coplanarity, cracks and pops, on
  * every CHECK_EVERY-th frame (1), outside the measured time; each check's worst frame is saved
- * as bench-<path>-<date>-<check>.png), CHECK_CONTROL (1: on the first checked frame, controls
+ * as bench-<path>-<date>-<check>.png; CHECK_SCALE=k draws them k times the frame's size, CHECK_FROM
+ * and CHECK_TO (s) bound the path's time they run in), CHECK_CONTROL (1: on the first checked frame, controls
  * each check must fail: the tiles against themselves, and the nearest tile hidden), CANOPY_RANGE
  * and CANOPY_FADE (m: the canopy shell's range and fade, 12,000 and 3,000 in the app; a short
  * range brings the shell's fade band into view for the coplanarity check), OFF (layers switched
@@ -352,7 +353,15 @@ it(
         b.setTime(t0 + t);
       };
       const yieldToTasks = () => new Promise<void>((r) => setImmediate(r));
-      const checks = env.CHECKS === '1' ? new ImageChecks(b.head.renderer, width, height) : null;
+      // CHECK_SCALE=k draws the checks k times the frame's size (the frame and its selection
+      // stay at W × H); CHECK_FROM=s checks only from s seconds into the path (WP-2.42).
+      const checkScale = Math.max(1, Number(env.CHECK_SCALE ?? 1));
+      const checkFrom = Number(env.CHECK_FROM ?? 0);
+      const checkTo = Number(env.CHECK_TO ?? Infinity);
+      const checks =
+        env.CHECKS === '1'
+          ? new ImageChecks(b.head.renderer, width * checkScale, height * checkScale)
+          : null;
       const checkEvery = Math.max(1, Number(env.CHECK_EVERY ?? 1));
       let controlled = false;
       const frame = async (t: number, check = false, measuring = false) => {
@@ -428,7 +437,11 @@ it(
       const worst = { coplanar: 0, cracks: 0, popped: 0 };
       const tagged = `${date}${off.length ? `-off-${off.join('-')}` : ''}${trials.length ? `-try-${trials.join('-')}` : ''}${env.MICRO ? `-micro${env.MICRO}` : ''}${env.TAG ? `-${env.TAG}` : ''}`;
       for (let i = 0; i < count; i++) {
-        const f = await frame(i * step, i % checkEvery === 0, true);
+        const f = await frame(
+          i * step,
+          i % checkEvery === 0 && i * step >= checkFrom - 1e-9 && i * step <= checkTo + 1e-9,
+          true,
+        );
         frames.push(f);
         if (f.checks && checks) {
           for (const k of ['coplanar', 'cracks', 'popped'] as const) {
@@ -438,7 +451,7 @@ it(
             if (img)
               writeFileSync(
                 join(out, `bench-${name}-${tagged}-${k}.png`),
-                encodePng(width, height, img),
+                encodePng(width * checkScale, height * checkScale, img),
               );
           }
         }

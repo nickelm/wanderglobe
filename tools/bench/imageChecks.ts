@@ -58,6 +58,7 @@ import {
 } from '../../src/core/tiles';
 import type { TerrainRenderer } from '../../src/render/world/terrain/terrainRenderer';
 import { cutJunctionErrors } from '../../src/render/common/terrain/lodCut';
+import { dataTileFor, facetSampler } from '../../src/render/common/terrain/tileMesh';
 import type { CutLeaf } from '../../src/render/common/terrain/lodCut';
 import type { WorldScene } from '../../src/render/world/worldScene';
 
@@ -319,6 +320,7 @@ export class ImageChecks {
                 `  ${l.tile.face}/${l.tile.level}/${l.tile.x}/${l.tile.y} at ${a.toFixed(1)} m: morph ${l.morph}, ` +
                   `edges ${l.edges.join(' ')}, corners ${l.corners.join(' ')}, coarser ${l.coarser.join(' ')}`,
               );
+            traceRay(s, eye, new Vec3dClass(dx, dy, dz), hit, radius);
           }
         }
       }
@@ -543,4 +545,57 @@ export function aimCamera(s: WorldScene): void {
   cam.fov = (o.fov * 180) / Math.PI;
   cam.updateProjectionMatrix();
   cam.updateMatrixWorld();
+}
+
+/**
+ * CRACK_DEBUG (WP-2.42): the leaves along a crack pixel's own ray, from the eye to where it meets
+ * the floor sphere, each with how far the ray passes over the leaf's own surface at morph 1 (the
+ * CPU twin's facets, `facetSampler`): where the ray dips under the surface of a drawn leaf, some
+ * triangle should have covered the pixel.
+ */
+function traceRay(
+  s: WorldScene,
+  eye: Readonly<Vec3d>,
+  d: Readonly<Vec3d>,
+  hit: number,
+  radius: number,
+): void {
+  const opts = s.terrain.meshOptions();
+  if (!opts) return;
+  const leaves = s.terrain.drawnLeaves().map((l) => ({ l, q: tileQuad(l.tile) }));
+  const samplers = new Map<string, ((dir: Readonly<Vec3d>) => number) | null>();
+  const p = new Vec3dClass();
+  let last = '';
+  let lowest = { gap: Infinity, at: 0, key: '' };
+  let under = '';
+  const runs: string[] = [];
+  const step = 0.25;
+  for (let t = 1; t <= hit; t += t < 2000 ? step : 4) {
+    p.copy(eye).addScaled(d, t);
+    const dir = p.clone().normalize();
+    const found = leaves.find((x) => tileAngularDistance(x.q, dir) === 0);
+    const key = found ? tileKeyString(found.l.tile) : 'none';
+    let gap = NaN;
+    if (found) {
+      let f = samplers.get(key);
+      if (f === undefined) {
+        const data = s.terrain.dataTile(dataTileFor(found.l.tile));
+        f = data ? facetSampler(found.l.tile, data, opts) : null;
+        samplers.set(key, f);
+      }
+      if (f) gap = p.length() - radius - f(dir);
+      if (gap < lowest.gap) lowest = { gap, at: t, key };
+      if (gap < 0 && !under) under = `${t.toFixed(2)} m in ${key} (${gap.toFixed(3)} m)`;
+    }
+    if (key !== last) {
+      runs.push(
+        `${t.toFixed(1)} m ${key}${Number.isFinite(gap) ? ` (${gap.toFixed(2)} m over)` : ''}`,
+      );
+      last = key;
+    }
+  }
+  console.log(`  along the ray: ${runs.join(', ')}`);
+  console.log(
+    `  lowest over a drawn leaf's own surface: ${lowest.gap.toFixed(3)} m at ${lowest.at.toFixed(2)} m in ${lowest.key}; first under it: ${under || 'never'}`,
+  );
 }
