@@ -24,9 +24,9 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 | WP-2.4  | Settlement plans from organic cores        | done        | D-068, D-142, D-171 to D-174; `GENERATOR_VERSION` 8; signed off 2026-12-02.             |
 | WP-2.14 | Levels 11 and 12, GPU detail               | done        | P-017 package 5, D-099, D-175 to D-179; signed off 2026-12-02.                          |
 | WP-2.39 | Walls and gates on a town's ring           | done        | D-173, D-186 to D-188; signed off 2026-12-02.                                           |
-| WP-2.40 | Mountain ridges: sawtooth and spikes       | handed over | 2.40a to c; D-189 to D-191 and D-220 open; `GENERATOR_VERSION` 10.                      |
-| WP-2.41 | Rolling lowlands, nooks and crannies       | handed over | P-032; 2.41a to c; D-221 to D-225 open; `GENERATOR_VERSION` 12.                         |
-| WP-2.42 | Smooth shading on soft ground              | open        | P-029.                                                                                  |
+| WP-2.40 | Mountain ridges: sawtooth and spikes       | done        | 2.40a to c; D-189 to D-191, D-220; `GENERATOR_VERSION` 10; signed off 2026-12-03.       |
+| WP-2.41 | Rolling lowlands, nooks and crannies       | done        | P-032; 2.41a to c; D-221 to D-225; `GENERATOR_VERSION` 12; signed off 2026-12-03.       |
+| WP-2.42 | Smooth shading on soft ground              | in progress | P-029.                                                                                  |
 | WP-2.35 | Openings, the layered ground               | open        | P-025 package 1; D-110, D-111.                                                          |
 | WP-2.36 | Indoor light and the transition            | open        | P-025 package 2; D-114.                                                                 |
 | WP-2.24 | Movement tuning                            | open        | P-019 package 5.                                                                        |
@@ -59,15 +59,6 @@ Open entries in `docs/decision-log.md`, each with what the code does today and a
 - [ ] **P-002** the shape of the difficulty curve (cap 100 is set, D-052); **P-005** binding versus defeating an aspect.
 - [ ] **D-158** faction switching: recommended, a new game only for now.
 - [ ] **D-159** what normal speed is (1:1 or a compressed day), and with it the historian's tick over the population field: recommended, prototype both in phase 5.
-- [ ] **D-189** how sharp a mountain crest may be: recommended, as built in 2.40c (crests and alpine relief by the range's age: young ranges 1,150 m tall with crests rounded over 50 m, old ones 900 m with crests over 120 m; octaves faded before they alias, the gullies turned by a rounded alpine slope), with 1,300 m in young ranges if they still look tame on the G14.
-- [ ] **D-220** the mottle of squares on smooth rock: recommended, the bake read by Catmull-Rom as built and the mottle a known gap, broken up on rock by WP-2.15's micro-relief.
-- [ ] **D-190** what the slot's 11-word vertex holds: recommended, as built (heights float32, the rest half floats, a word and a half free for P-029's normal; 744 slots in 138 MB).
-- [ ] **D-191** the vertex of the meshes of `?cdlod=0`: recommended, left at 17 floats, the meshes retired with WP-2.19.
-- [ ] **D-221** how much of the lowland is hill country, and how tall: recommended, as built in 2.41c (swells of 42 m in vales to 140 m in downs at 2 and 0.85 km with a third octave of nooks, steep flanks under domed tops, foothills to 200 m, hillier districts beside open vales; slopes of 24 to 36% at the 95th percentile in the hill kinds' windows; 53% and 43% of the lowland hill country on seeds 1983 and 4), the downs taller still (160 m) if they read soft on the G14.
-- [ ] **D-222** settlements keep the global grid's ground: recommended, as built (no hills within a village's, town's or city's built-up radius, fading back in beyond it, so they sit in folds).
-- [ ] **D-223** a rock hardness in the landform masks' last free channel: recommended, as built.
-- [ ] **D-224** scarplands and escarpments: recommended, as built (steps of 110 m every 5 km or so on layered rock near uplift, one in seven an escarpment up to about 360 m).
-- [ ] **D-225** which way the drumlins lie: recommended, as built (toward the equator, turned down the regional slope).
 - [ ] **P-028** cozy houses: recommended, proportions and a warm palette at every level in a small package after WP-2.39, then a house grammar under 1 km with WP-2.7.
 - [ ] **D-183** whether adventurers have children: recommended, no births; kin by claim through the record.
 - [ ] **P-030** and **P-031**'s remaining open questions (counts of schools, resonance scope, a claimed shard's field, raid size, the new age's threat; aspect opposition, borderland depth, keeps' guards, the history's length).
@@ -81,6 +72,7 @@ Decided on 2026-11-30: P-026, landmarks and megastructures (D-123 to D-130): wor
 
 Decided on 2026-11-27: P-016, small-scale structure (D-065 to D-075), now WP-2.1 to WP-2.8 in the build order; P-017, terrain level of detail (D-076 to D-082), with its benchmark as WP-1.11 and nine terrain packages for phase 2.
 
+Decided on 2026-12-03: D-189 to D-191 and D-220 to D-225 as recommended (WP-2.40 and WP-2.41, both signed off).
 Decided on 2026-12-02: P-032 and P-029 as recommended (rolling lowlands as WP-2.41 with nooks, crannies and now and then a dramatic step in height; smooth shading on soft ground as WP-2.42).
 Decided on 2026-12-02: D-186 to D-188 (WP-2.39: cities and towns of 2,500 people or more walled; the wall stops at water and steep ground for now, water gates and walls along the water wanted later; houses kept off the wall for now, houses against it wanted later).
 Decided on 2026-12-02: D-175 to D-179 (WP-2.14: render detail to level 9's octaves, the CPU's clearing mask, the pools as built with an 11-float vertex in WP-2.40 since the G14 filled the slot pool, the shading pops accepted and D-147 gated on the geometry, the cuttings' walls kept). D-171 to D-174 (WP-2.4, as recommended: the five interim styles, hamlets placed as before until WP-2.5, walls and gates on the ring as WP-2.39, the modern items outside settlements with WP-2.28). Also: D-144 (a terrain node's data error counts 0.05 of it), D-145 (the morph per node), D-146 (the slot pool of 512), D-147 (no pops of the selection), D-099 (the depth pre-pass stays off; the tunnel mouths' own draw for WP-2.14).
@@ -91,9 +83,7 @@ Decided on 2026-12-01: D-131 (the shared build budget stays at 8 ms), D-132 (zon
 
 Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): one line each, with the ids, the branch, the subject and the date. The merge that brings an id to `main` deletes its line.
 
-- D-189 to D-191: `claude/vigilant-bohr-26kl2c`, WP-2.40 (mountain ridges), 2026-12-02.
-- P-032, D-220 to D-223 and WP-2.41: `claude/vigilant-bohr-26kl2c`, rolling lowlands and the age of mountains (Niklas's review of WP-2.40), 2026-12-02.
-- D-224 to D-229 and WP-2.42: `claude/vigilant-bohr-26kl2c`, smooth shading on soft ground (P-029) and the rolling lowlands' decisions, 2026-12-02.
+- D-226 to D-229: `claude/vigilant-bohr-26kl2c`, smooth shading on soft ground (P-029, WP-2.42), 2026-12-02.
 - D-230 to D-237, P-033 and WP-2.43: `claude/vigilant-bohr-26kl2c`, smooth shading everywhere, interesting terrain as a rule, terrain textures near the ground, the laptop GPU's frame time (Niklas's review of 2026-12-03), 2026-12-03.
 
 ## Known Gaps
