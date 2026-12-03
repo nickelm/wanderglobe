@@ -6,14 +6,19 @@
  *   npx vitest run --config vitest.tools.config.ts tools/rocks.preview.ts
  *
  * Env: SEEDS (1983,4,7: a kind the first seed lacks is looked for in the next), GRES (the app's
- * default), OUT (tools/out/wp242; the file is OUT/rock-views.json, written only when it does not
- * exist yet, so before and after frames keep their poses).
+ * default), OUT (tools/out/wp242; the file is OUT/rock-views.json, or OUT/FILE, written only when
+ * it does not exist yet, so before and after frames keep their poses), KINDS (granite,sandstone;
+ * `beach` for WP-2.43's sand at walking height).
  *
  * Kinds, from the global grid (about 1.5 km cells):
  * - granite: granite and gneiss in a young collision range, the cell of the most relief within
  *   ±2 cells under 2,500 m whose ground lies between 1,200 and 3,800 m (bare rock rather than ice);
  * - sandstone: sandstone in a dry biome (hot, cold, rocky or red-rock desert, shrubland), the
  *   cell of the most relief within ±2 cells under 1,500 m.
+ * - beach (WP-2.43): a dry coastal cell under 30 m with the sea beside it and the least relief;
+ *   on its level-6 bake, the beach sample (the tile's sand cover) 1 to 4 m high nearest the
+ *   cell's center with the sea within 200 m: `walk` stands on it facing along the shore (the
+ *   sea 70° to the left), pitched 8° down; `high` and `oblique` as for the rocks, facing it.
  *
  * Views per kind, on the level-6 bake of a window 12 km across round the cell: `walk` (1.7 m on
  * the lowest sample 0.8 to 2.5 km from the highest within 2 km of the cell, facing it, pitched up toward it by
@@ -30,7 +35,7 @@ import type { TileKey } from '../src/core/tiles';
 import { DEG } from '../src/core/units';
 import { Vec3d } from '../src/core/vec3d';
 import { bearing } from '../src/app/bench/path';
-import { Biome } from '../src/world/biomes';
+import { Biome, TileCover } from '../src/world/biomes';
 import { COARSE_RESOLUTION } from '../src/world/coarsePass';
 import { offsetPoint } from '../src/world/edits/frame';
 import { TileSynthesizer, tileSettlements } from '../src/world/gpu/tileSynth';
@@ -48,12 +53,21 @@ const env = process.env;
 const LEVEL = 6;
 /** The window's half width (m) round the chosen cell. */
 const HALF = 6000;
-const KINDS = ['granite', 'sandstone'] as const;
-type Kind = (typeof KINDS)[number];
+type Kind = 'granite' | 'sandstone' | 'beach';
+const KINDS = (env.KINDS ?? 'granite,sandstone').split(',') as Kind[];
 /** The most relief (m) within ±2 cells a pick may have: a ridge or a cliff, not a whole range. */
-const MAX_RELIEF: Record<Kind, number> = { granite: 2500, sandstone: 1500 };
+const MAX_RELIEF: Record<Kind, number> = { granite: 2500, sandstone: 1500, beach: 1e9 };
 /** The top is looked for within this distance (m) of the picked cell's center. */
 const TOP_REACH = 2000;
+/** Coasts warm enough for a sunny beach at the views' date. */
+const WARM_COAST = new Set<number>([
+  Biome.TemperateGrassland,
+  Biome.TemperateForest,
+  Biome.Shrubland,
+  Biome.Savanna,
+  Biome.TropicalSeasonalForest,
+  Biome.HotDesert,
+]);
 const DRY = new Set<number>([
   Biome.HotDesert,
   Biome.ColdDesert,
@@ -62,12 +76,12 @@ const DRY = new Set<number>([
   Biome.Shrubland,
 ]);
 
-it('finds a granite ridge and a sandstone cliff and lays out their views', async () => {
+it('finds a granite ridge, a sandstone cliff or a beach and lays out their views', async () => {
   const gpu = await testGpu();
   if (!gpu) throw new Error('No WebGPU adapter (Dawn) available');
   const out = env.OUT ?? join(import.meta.dirname, 'out', 'wp242');
   mkdirSync(out, { recursive: true });
-  const file = join(out, 'rock-views.json');
+  const file = join(out, env.FILE ?? 'rock-views.json');
   if (existsSync(file)) {
     console.log(`${file} exists: the views keep their poses`);
     return;
@@ -105,7 +119,21 @@ it('finds a granite ridge and a sandstone cliff and lays out their views', async
         }
       return hi - lo;
     };
+    // The sea in a neighbouring cell on the same face.
+    const seaBeside = (c: number) => {
+      const nn = n * n;
+      const f = Math.floor(c / nn);
+      const r = c - f * nn;
+      const j = Math.floor(r / n);
+      const i = r - j * n;
+      if (i < 1 || j < 1 || i >= n - 1 || j >= n - 1) return false;
+      return [-1, 1, -n, n].some((o) => h[c + o]! < -2);
+    };
     const accepts = (k: Kind, c: number) => {
+      if (k === 'beach')
+        return (
+          h[c]! > 2 && h[c]! < 30 && lake[c]! <= 0 && WARM_COAST.has(biome[c]!) && seaBeside(c)
+        );
       if (h[c]! <= 50 || lake[c]! > 0) return false;
       const rock = rockOf(lith[c]!);
       if (k === 'granite')
@@ -145,8 +173,10 @@ it('finds a granite ridge and a sandstone cliff and lays out their views', async
       for (let c = 0; c < h.length; c++) {
         if (!accepts(kind, c)) continue;
         const r = relief(c);
-        if (r > bestRelief && r < MAX_RELIEF[kind]) {
-          bestRelief = r;
+        // The beach: the least relief (the score's sign turned); the rest: the most.
+        const score = kind === 'beach' ? 1e6 - r : r;
+        if (r > 0 && score > bestRelief && r < MAX_RELIEF[kind]) {
+          bestRelief = score;
           best = c;
         }
       }
@@ -190,6 +220,73 @@ it('finds a granite ridge and a sandstone cliff and lays out their views', async
         const sy = Math.round(uv.v * size - ty * TILE_TEXELS);
         return t.height[(sy + TILE_BORDER) * TILE_STRIDE + sx + TILE_BORDER]!;
       };
+      const ll = (d: Readonly<Vec3d>) => ({ lat: Math.asin(d.y), lon: Math.atan2(d.x, d.z) });
+      if (kind === 'beach') {
+        const coverAt = (d: Readonly<Vec3d>) => {
+          const uv = directionToCubeFace(d);
+          const tx = Math.min((1 << LEVEL) - 1, Math.floor(uv.u * (1 << LEVEL)));
+          const ty = Math.min((1 << LEVEL) - 1, Math.floor(uv.v * (1 << LEVEL)));
+          const t = tiles.get(tileKeyString(tileKey(uv.face as CubeFace, LEVEL, tx, ty)));
+          if (!t) return -1;
+          const sx = Math.round(uv.u * size - tx * TILE_TEXELS);
+          const sy = Math.round(uv.v * size - ty * TILE_TEXELS);
+          return t.material[(sy + TILE_BORDER) * TILE_STRIDE + sx + TILE_BORDER]! & 0xff;
+        };
+        const spacing = 50;
+        let pick: { d: Vec3d; sea: Vec3d; r: number } | null = null;
+        for (let y = -HALF; y <= HALF; y += spacing)
+          for (let x = -HALF; x <= HALF; x += spacing) {
+            const r2 = x * x + y * y;
+            if (pick && r2 >= pick.r) continue;
+            const d = at(x, y);
+            const v = heightAt(d);
+            if (!(v > 1 && v < 4) || coverAt(d) !== TileCover.Beach) continue;
+            // The nearest sea sample within 200 m.
+            let sea: Vec3d | null = null;
+            for (let k = 0; k < 16 && !sea; k++)
+              for (const rr of [50, 100, 150, 200]) {
+                const a = (k / 16) * 2 * Math.PI;
+                const s = at(x + rr * Math.cos(a), y + rr * Math.sin(a));
+                if (heightAt(s) < -0.5) {
+                  sea = s;
+                  break;
+                }
+              }
+            if (sea) pick = { d, sea, r: r2 };
+          }
+        if (!pick) {
+          console.log(`seed ${seedName}: no beach sample near the cell`);
+          found.delete(kind);
+          continue;
+        }
+        const eyeH = heightAt(pick.d);
+        const heading = bearing(pick.d, pick.sea) + 70 * DEG;
+        const highEye = offsetPoint(pick.d, heading, -4500, 0, R);
+        const obliqueEye = offsetPoint(pick.d, heading, -2500, 0, R);
+        const aimAt = (alt: number, back: number) =>
+          Math.max(-20 * DEG, Math.atan2(eyeH - alt, back));
+        console.log(
+          `seed ${seedName} beach: ${eyeH.toFixed(1)} m at ${(ll(pick.d).lat / DEG).toFixed(4)}, ${(ll(pick.d).lon / DEG).toFixed(4)}`,
+        );
+        views.push({
+          seed: seedName,
+          kind,
+          walk: { ...ll(pick.d), heading, pitch: -8 * DEG, height: 1.7 },
+          high: {
+            ...ll(highEye),
+            heading: bearing(highEye, pick.d),
+            pitch: aimAt(heightAt(highEye) + 2000, 4500),
+            ground: 2000,
+          },
+          oblique: {
+            ...ll(obliqueEye),
+            heading: bearing(obliqueEye, pick.d),
+            pitch: aimAt(heightAt(obliqueEye) + 220, 2500),
+            ground: 220,
+          },
+        });
+        continue;
+      }
       const step = 100;
       let top = { h: -Infinity, d: center };
       for (let y = -TOP_REACH; y <= TOP_REACH; y += step)
@@ -218,7 +315,6 @@ it('finds a granite ridge and a sandstone cliff and lays out their views', async
       const dist = Math.acos(Math.min(1, eye.d.dot(top.d))) * R;
       const highEye = offsetPoint(top.d, heading, -4500, 0, R);
       const obliqueEye = offsetPoint(top.d, heading, -2500, 0, R);
-      const ll = (d: Readonly<Vec3d>) => ({ lat: Math.asin(d.y), lon: Math.atan2(d.x, d.z) });
       // The pitch from an eye at `alt` (m) `back` m from the top toward halfway up the slope.
       const aim = (alt: number, back: number) =>
         Math.min(12 * DEG, Math.max(-20 * DEG, Math.atan2((top.h + eye.h) / 2 - alt, back)));

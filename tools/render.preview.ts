@@ -222,6 +222,7 @@ export interface PreviewView {
     | 'road'
     | 'gravel'
     | 'setts'
+    | 'lane'
     | 'walltown';
   /**
    * With a target: face this far clockwise of the sun's azimuth (rad; 0 looks into
@@ -667,10 +668,10 @@ export const PREVIEW_VIEWS: PreviewView[] = [
   },
   // Standing on the ground (P-022, WP-2.29 and WP-2.30; VIEWS=stand renders all ten): on open
   // grassland (`meadow`), on the floor of dense forest (`forest`), on a local dirt road between
-  // settlements (`road`), on a main gravel road (`gravel`) and on setts near a town (`setts`),
-  // through a 1.7 m eye and through the walker's chase camera, at 11:00 in clear air, the sun
-  // from the side (along the road on the roads).
-  ...(['meadow', 'forest', 'road', 'gravel', 'setts'] as const).flatMap((target) =>
+  // settlements (`road`), on a main gravel road (`gravel`), on setts near a town (`setts`) and on
+  // a road through a village (`lane`, WP-2.43), through a 1.7 m eye and through the walker's
+  // chase camera, at 11:00 in clear air, the sun from the side (along the road on the roads).
+  ...(['meadow', 'forest', 'road', 'gravel', 'setts', 'lane'] as const).flatMap((target) =>
     (['eye', 'chase'] as const).map((stand): PreviewView => ({
       name: `stand-${target}${stand === 'chase' ? '-chase' : ''}`,
       weather: 'clear',
@@ -2026,6 +2027,7 @@ it('renders preview views', async () => {
     road: null,
     gravel: null,
     setts: null,
+    lane: null,
   };
   /** The road targets' headings along their roads (rad clockwise from north). */
   const roadHeadings = new Map<string, number>();
@@ -2255,6 +2257,8 @@ it('renders preview views', async () => {
   //   town's or city's cobbles (COBBLE_RANGE) and 1 km from any built site, within 1,000 km.
   // - `setts`: a road on a town's or city's cobbles, 200 to 600 m short of their end (they end
   //   inside the town's urban radius), within 1,000 km.
+  // - `lane`: a road whose stretch's middle lies 40 to 160 m from a village's center, within
+  //   1,000 km (WP-2.43: a path through a village).
   {
     const STAND_ROAD_BIOMES = new Set<number>([Biome.TemperateGrassland, Biome.TemperateForest]);
     const from = targets.hedges ?? targets.farmland ?? checks.mixed ?? main;
@@ -2281,8 +2285,11 @@ it('renders preview views', async () => {
         scene.climate.sampleAt(mid)[2]! > 0.3
       );
     };
+    const villages = infra.sites
+      .filter((s) => s.kind === 'town' && settlementKind(s.population) === 'village')
+      .map((s) => s.point);
     const roadTargets: {
-      name: 'road' | 'gravel' | 'setts';
+      name: 'road' | 'gravel' | 'setts' | 'lane';
       what: string;
       within: number;
       accept: (mid: Vec3d, roadClass: number) => boolean;
@@ -2315,6 +2322,16 @@ it('renders preview views', async () => {
           cobbles.some((c) => {
             const a = Math.acos(Math.min(1, mid.dot(c.point))) * params.radius;
             return a < c.reach * params.radius - 200 && a > c.reach * params.radius - 600;
+          }),
+      },
+      {
+        name: 'lane',
+        what: 'a road through a village',
+        within: 1000 * KM,
+        accept: (mid) =>
+          villages.some((v) => {
+            const a = Math.acos(Math.min(1, mid.dot(v))) * params.radius;
+            return a > 40 && a < 160;
           }),
       },
     ];
