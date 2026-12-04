@@ -254,6 +254,8 @@ export interface PreviewView {
   /** With observer: pitch (rad) and height above the ground (m) instead of the station's. */
   /** The weather this view shows unless WEATHER is set (default: the clock's live weather). */
   weather?: WeatherPreset;
+  /** Shifts every surface temperature (°C) unless TEMP_OFFSET is set (WP-2.46's winter view). */
+  tempOffset?: number;
   pitch?: number;
   eyeHeight?: number;
   /**
@@ -311,13 +313,20 @@ export interface PreviewView {
 
 /**
  * The lowland views of WP-2.41 for a seed, from tools/lowlands.preview.ts's file; with `prefix`
- * `rock`, WP-2.42's rock views from tools/rocks.preview.ts's (ROCKS).
+ * `rock`, WP-2.42's rock views from tools/rocks.preview.ts's (ROCKS); with `tree`, WP-2.46's
+ * tree views from tools/treeViews.preview.ts's (TREES), both shots under a clear sky with the
+ * trees drawn, and an entry's `tempOffset` (°C) for its winter.
  */
-function lowlandViews(seed: string, prefix: 'lowland' | 'rock' = 'lowland'): PreviewView[] {
+function lowlandViews(
+  seed: string,
+  prefix: 'lowland' | 'rock' | 'tree' = 'lowland',
+): PreviewView[] {
   const file =
     prefix === 'rock'
       ? (process.env.ROCKS ?? join(import.meta.dirname, 'out', 'wp242', 'rock-views.json'))
-      : (process.env.LOWLANDS ?? join(import.meta.dirname, 'out', 'wp241', 'lowland-views.json'));
+      : prefix === 'tree'
+        ? (process.env.TREES ?? join(import.meta.dirname, 'out', 'wp246', 'tree-views.json'))
+        : (process.env.LOWLANDS ?? join(import.meta.dirname, 'out', 'wp241', 'lowland-views.json'));
   const list = JSON.parse(readFileSync(file, 'utf8')) as {
     seed: string;
     kind: string;
@@ -325,6 +334,7 @@ function lowlandViews(seed: string, prefix: 'lowland' | 'rock' = 'lowland'): Pre
     high: { lat: number; lon: number; heading: number; pitch: number; ground: number };
     oblique?: { lat: number; lon: number; heading: number; pitch: number; ground: number };
     rise?: { lat: number; lon: number; heading: number; pitch: number; height: number };
+    tempOffset?: number;
   }[];
   const base = { dLat: 0, dLon: 0, altitude: 0, tilt: 0, heading: 0, localTime: 15.5 };
   // WP-2.41c's views in a low sun from the side (LOWLAND_SUN, deg; default 20).
@@ -338,27 +348,62 @@ function lowlandViews(seed: string, prefix: 'lowland' | 'rock' = 'lowland'): Pre
       .filter((v) => v.seed === seed)
       // LOWLAND_KINDS=a,b renders only those kinds.
       .filter((v) => !process.env.LOWLAND_KINDS?.split(',').every((k) => k !== v.kind))
-      .flatMap((v): PreviewView[] => [
-        { name: `${prefix}-${v.kind}-walk`, ...base, weather: 'fair', detail: true, pose: v.walk },
-        // Clear skies from 2 km, where fair weather's cumulus stand in the view.
-        { name: `${prefix}-${v.kind}-high`, ...base, weather: 'clear', pose: v.high },
-        // 220 m over the ground, looking across the hills toward the horizon (WP-2.41c).
-        ...(v.oblique
+      .flatMap((v): PreviewView[] =>
+        prefix === 'tree'
           ? [
               {
-                name: `${prefix}-${v.kind}-oblique`,
+                name: `tree-${v.kind}-walk`,
                 ...base,
-                ...low,
+                weather: 'clear',
                 detail: true,
-                pose: v.oblique,
+                tempOffset: v.tempOffset,
+                pose: v.walk,
+              },
+              {
+                name: `tree-${v.kind}-high`,
+                ...base,
+                weather: 'clear',
+                detail: true,
+                tempOffset: v.tempOffset,
+                pose: v.high,
               },
             ]
-          : []),
-        // Standing on a rise, looking across a valley (WP-2.41c).
-        ...(v.rise
-          ? [{ name: `${prefix}-${v.kind}-rise`, ...base, ...low, detail: true, pose: v.rise }]
-          : []),
-      ])
+          : [
+              {
+                name: `${prefix}-${v.kind}-walk`,
+                ...base,
+                weather: 'fair',
+                detail: true,
+                pose: v.walk,
+              },
+              // Clear skies from 2 km, where fair weather's cumulus stand in the view.
+              { name: `${prefix}-${v.kind}-high`, ...base, weather: 'clear', pose: v.high },
+              // 220 m over the ground, looking across the hills toward the horizon (WP-2.41c).
+              ...(v.oblique
+                ? [
+                    {
+                      name: `${prefix}-${v.kind}-oblique`,
+                      ...base,
+                      ...low,
+                      detail: true,
+                      pose: v.oblique,
+                    },
+                  ]
+                : []),
+              // Standing on a rise, looking across a valley (WP-2.41c).
+              ...(v.rise
+                ? [
+                    {
+                      name: `${prefix}-${v.kind}-rise`,
+                      ...base,
+                      ...low,
+                      detail: true,
+                      pose: v.rise,
+                    },
+                  ]
+                : []),
+            ],
+      )
       // LOWLAND_SHOTS=walk,high,oblique,rise renders only those.
       .filter(
         (v) =>
@@ -1585,6 +1630,11 @@ it('renders preview views', async () => {
     // out in ROCKS, default tools/out/wp242/rock-views.json), shot as the lowland views are.
     ...(!map && wanted.split(',').includes('rocks')
       ? lowlandViews(env('SEED', '1983'), 'rock')
+      : []),
+    // VIEWS=treeviews: WP-2.46's tree subjects (tools/treeViews.preview.ts lays them out in
+    // TREES, default tools/out/wp246/tree-views.json), at walking height and from 300 m.
+    ...(!map && wanted.split(',').includes('treeviews')
+      ? lowlandViews(env('SEED', '1983'), 'tree')
       : []),
     // VIEWS=portal: the nth tunnel portals (PORTAL=n or a list, default 0) from the road, as
     // the app's Places jump frames them; it needs ALIGNMENTS.
@@ -2872,9 +2922,9 @@ it('renders preview views', async () => {
     // vertex color, unlit (WP-2.44).
     scene.terrain.debugCover.value = Number(process.env.COVER_DEBUG ?? 0);
     // TEMP_OFFSET (°C) shifts every surface temperature: −30 puts snow on most ground.
-    if (process.env.TEMP_OFFSET) {
-      scene.terrain.land.temperatureOffset.value = Number(process.env.TEMP_OFFSET);
-    }
+    scene.terrain.land.temperatureOffset.value = process.env.TEMP_OFFSET
+      ? Number(process.env.TEMP_OFFSET)
+      : (v.tempOffset ?? 0);
     // FARMLAND=0 leaves the fields out.
     scene.terrain.land.farmland.value = process.env.FARMLAND === '0' ? 0 : 1;
     // SHELL=0 leaves the forests' canopy shell out; TREE_NEAR and TREE_EDGE

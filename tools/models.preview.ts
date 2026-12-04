@@ -13,7 +13,7 @@
  * width). Also prints each model's triangle count against its class budget.
  *
  *   npx vitest run --config vitest.tools.config.ts tools/models.preview.ts
- *   MODELS=house,tree-oak SCHEME=timber  (scheme override)
+ *   MODELS=house,tree-oak SCHEME=timber  (scheme override); OUT=dir writes there
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -33,7 +33,7 @@ const INK_PX = Number(process.env.INK_PX ?? 1.6);
 
 it('model previews', () => {
   const ids = process.env.MODELS?.split(',').map((s) => s.trim()) ?? Object.keys(MODEL_SPECS);
-  const out = join(import.meta.dirname, 'out');
+  const out = process.env.OUT ?? join(import.meta.dirname, 'out');
   mkdirSync(out, { recursive: true });
   const views: M3[] = [
     view(-Math.PI * 0.25, 0.45), // three-quarter, from the front left (port), above

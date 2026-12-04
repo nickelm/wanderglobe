@@ -11,7 +11,7 @@
  *
  * Instances vary as Part I asks: scale 0.8–1.3, yaw, a small tilt and a value shift,
  * plus a shade per stand. SHELL=1 draws the understory shell under the closed stands
- * (the proposal's gap filler); SEED picks another layout.
+ * (the proposal's gap filler); SEED picks another layout; OUT=dir writes there.
  *
  *   npx vitest run --config vitest.tools.config.ts tools/trees.preview.ts
  */
@@ -169,7 +169,7 @@ function write(
     size: frame.size,
     sun,
   });
-  const out = join(import.meta.dirname, 'out');
+  const out = process.env.OUT ?? join(import.meta.dirname, 'out');
   mkdirSync(out, { recursive: true });
   writeFileSync(join(out, name), encodePng(w, h, img));
 }
