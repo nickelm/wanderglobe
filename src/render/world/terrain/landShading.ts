@@ -278,14 +278,14 @@ export const SNOW_FINE = {
   ],
   patch: 0.6,
   knobCells: [4, 2],
-  knob: [0.65, 0.1],
+  knob: [0.8, 0.15],
   knobCluster: 64,
   knobSteep: [0.35, 0.9],
-  ledgeSpacing: [5, 17, 45],
+  ledgeSpacing: [17, 45],
   ledgeWarp: 64,
   ledgeBreak: 16,
   ledge: 0.45,
-  ledgeSteep: [0.5, 0.85],
+  ledgeSteep: [0.75, 1.1],
   lee: 0.15,
   leeSteep: [0.1, 0.45],
 } as const;
@@ -803,7 +803,7 @@ export class LandShading {
   /**
    * Snow's finer patches (WP-2.45, `SNOW_FINE`): what the snow's decision gains or loses near the
    * camera (`snow`: the fine noise and the snow-dusted ledges on steep rock where it is cold,
-   * `coldWet` 0..1, less the knobs) and the knobs' bare rock (`knob`, 0..1), each faded where its
+   * `coldWet` 0..1) and the knobs' bare rock (`knob`, 0..1, which the caller cuts from the decision where snow lies), each faded where its
    * cells shrink under a few pixels of `footprint` (m), all times `near` (0..1). Everything is a
    * function of the place (`wrapped`, the height), so it holds across levels of detail. No
    * derivatives: it runs in a branch.
@@ -884,13 +884,7 @@ export class LandShading {
         .mul(smoothstep(SNOW_FINE.ledgeSteep[0], SNOW_FINE.ledgeSteep[1], steep))
         .mul(smoothstep(-0.2, 0.35, periodicValueNoise(at(64, 12), 64))) as F;
       snow.assign(
-        n
-          .div(total)
-          .mul(SNOW_FINE.patch)
-          .add(ledges.mul(SNOW_FINE.ledge))
-          .mul(coldWet)
-          .sub(knobs.mul(0.9))
-          .mul(near),
+        n.div(total).mul(SNOW_FINE.patch).add(ledges.mul(SNOW_FINE.ledge)).mul(coldWet).mul(near),
       );
       knob.assign(knobs.mul(near));
     });
@@ -1006,6 +1000,13 @@ export class LandShading {
     const inward = grad.div(perMeter);
     // Meters outside the edge (negative inside).
     const outside = clamp(float(0.5).sub(decision).div(perMeter), -50, 50).toVar();
+    // Only where the decision runs near its threshold: across a step of the decision (a ledge's
+    // tread) the linear estimate would draw a lip where no snow lies.
+    // And only where the edge is soft enough to span a few pixels: a step within one pixel (a
+    // knob's or a ledge's crisp edge) would alias into dashes.
+    const near = smoothstep(0.15, 0.05, abs(decision.sub(0.5)))
+      .mul(smoothstep(0.4, 0.1, perMeter.mul(meters)))
+      .toVar();
     const w = SNOW_LIP.width;
     const lipHeight = mix(
       float(SNOW_LIP.height[0]),
@@ -1021,12 +1022,14 @@ export class LandShading {
       .mul(smoothstep(-0.3, 0, outside.negate()))
       .mul(smoothstep(1.5, 4, float(w).div(meters)))
       .mul(on)
+      .mul(near)
       .toVar();
     const gradient = inward.mul(face.mul(lipHeight).mul(2 / w));
     const shadow = smoothstep(SNOW_LIP.shadow, 0, outside)
       .mul(smoothstep(-0.3, 0.05, outside))
       .mul(smoothstep(1, 3, float(SNOW_LIP.shadow).div(meters)))
-      .mul(on);
+      .mul(on)
+      .mul(near);
     return {
       gradient: gradient as unknown as V3,
       face: face as unknown as F,
@@ -1188,15 +1191,21 @@ export class LandShading {
       .mul(smoothstep(SNOW_FINE.leeSteep[0], SNOW_FINE.leeSteep[1], steep))
       .mul(coldWet)
       .mul(near.mul(SNOW_FINE.lee));
-    const patch = noise
+    const smooth = this.snowSmooth(t, steepSnow as unknown as F, moisture, icy as F);
+    const unknobbed = noise
       .mul(SNOW_PATCH)
       .mul(float(1).sub(near.mul(SNOW_FINE.coarseCut)))
       .add(fine.snow)
       .add(lee)
       .toVar();
-    const snowDecision = this.snowSmooth(t, steepSnow as unknown as F, moisture, icy as F).add(
-      patch,
-    ) as F;
+    // The knobs cut the decision only where snow lies, so their edges draw no ring of thin snow
+    // and no lip on bare ground.
+    const knobCut = fine.knob
+      .mul(0.9)
+      .mul(smoothstep(0.45, 0.65, smooth.add(unknobbed)))
+      .toVar();
+    const patch = unknobbed.sub(knobCut).toVar();
+    const snowDecision = smooth.add(patch) as F;
     const edgeOf = (decision: F, rag: F): CoverEdge => {
       const change = fwidth(decision);
       const perMeter = change.div(meters);
@@ -1223,9 +1232,7 @@ export class LandShading {
       drift.assign(d.gradient);
     });
     // The knobs bare rock where the snow would lie without them (WP-2.45).
-    const knobRock = fine.knob
-      .mul(smoothstep(0.3, 0.6, snowDecision.add(fine.knob.mul(0.9))))
-      .toVar();
+    const knobRock = fine.knob.mul(smoothstep(0.45, 0.65, smooth.add(unknobbed))).toVar();
     const rock = max(
       this.rockCover(
         steepSnow as unknown as F,
