@@ -8,7 +8,7 @@
 
 One world, two views, each with its own visual language.
 
-- **The world view** is low-poly and painterly: smoothly shaded ground and faceted, flat-shaded models under a soft, physical sky with volumetric clouds, aerial perspective and long shadows. Every model is built in code from a small spec, carries its color per face, and reads from its silhouette.
+- **The world view** is low-poly and painterly: smoothly shaded ground, painterly trees of soft, rounded masses and faceted, flat-shaded models under a soft, physical sky with volumetric clouds, aerial perspective and long shadows. Every model is built in code from a small spec, carries its color per face, and reads from its silhouette.
 - **The map** is an illustrated globe: hand-drawn relief, painted biome fills with procedural patterns, low-poly glyphs for mountains, forests and towns, cartographic labels, and the night side and the weather drawn as information. It abstracts, exaggerates and labels.
 
 Both views draw the same world and share its palette family; nothing else is shared between them.
@@ -17,7 +17,7 @@ Both views draw the same world and share its palette family; nothing else is sha
 
 ## Principles
 
-1. **Smooth ground, toy-like models, soft air.** The ground is shaded smoothly everywhere, crags, cliffs and summits included: one smooth normal from the drawn surface, its geometry still the same mesh, and its covers (rock, snow, grass, fields, ice) chosen and blended per pixel with soft transitions, never per face (WP-2.42c, D-230). Models, buildings, trees and figures keep their faceted, flat-shaded, toy-like faces. Atmosphere, clouds and light are soft and continuous.
+1. **Smooth ground, toy-like models, soft air.** The ground is shaded smoothly everywhere, crags, cliffs and summits included: one smooth normal from the drawn surface, its geometry still the same mesh, and its covers (rock, snow, grass, fields, ice) chosen and blended per pixel with soft transitions, never per face (WP-2.42c, D-230). Trees are painterly: crowns of smooth, overlapping lumps lit as one rounded mass (WP-2.46, *Vegetation*). Models, buildings and figures keep their faceted, flat-shaded, toy-like faces until P-028 decides otherwise. Atmosphere, clouds and light are soft and continuous.
 2. **Silhouette first.** Every model must be identifiable from its outline alone: a conifer from a broadleaf, a house from a hall, at a glance and at a distance.
 3. **Color by face on models, paint on the ground.** Models carry color in vertex colors, with no textures and no normal maps. The ground near the camera wears painted textures made in code at startup (WP-2.43): large soft blotches, a few crisp strokes and a gentle normal map, which modulate the ground's own color and fade out within a few hundred meters. Never photographic, and nothing is loaded.
 4. **Sturdy and slightly cartoony.** Proportions are chunky: thick trunks, broad canopies, wide stances, blocky people. Nothing is spindly. Thin features that would alias or flicker get thickened or removed.
@@ -68,21 +68,21 @@ Both views draw the same world and share its palette family; nothing else is sha
 
 ## Vegetation
 
-Trees are the defining element of the landscape and deserve the most care. They are blocky, sturdy and slightly cartoony.
+Trees are the defining element of the landscape and deserve the most care. They are sturdy, slightly cartoony and painterly: soft, rounded masses of foliage on flared, slightly bent trunks, not stereotypical low-poly cones and icospheres (P-034, WP-2.46).
 
 ### Tree Kit
 
 | Type | Biomes | Construction | Triangles |
 |---|---|---|---|
-| Conifer (fir, pine) | Boreal, temperate, mountains | Two or three stacked 5- or 6-sided pyramids on a short, thick trunk; the pine an umbrella crown | 30–60 |
-| Broadleaf, oak | Temperate, savanna edges | One to three chunky low-poly blobs on a thick trunk | 40–80 |
-| Birch, poplar | Temperate, river banks | Tall narrow faceted column, pale trunk | 20–40 |
+| Conifer (fir, pine) | Boreal, temperate, mountains | The fir four tiers of drooping, rounded skirts with wavering rims on a short, flared trunk; the pine an umbrella of four flattened lumps on a tall, bent trunk with a limb | 260–340 |
+| Broadleaf, oak | Temperate, savanna edges | Five or six overlapping round lumps on a thick, flared, bent trunk; the oak broader, with a low limb | 280–390 |
+| Birch, poplar | Temperate, river banks | The birch four lumps up a pale, slender, bent trunk; the poplar four lumps stacked into a column | 200–220 |
 | Palm | Tropical coasts | Short segmented trunk, four to six flat blade fronds (planned) | 30–50 |
-| Acacia | Savanna | Flat, wide, faceted canopy disc on a forked trunk | 30–50 |
-| Shrub | All | Single low faceted blob | 12–24 |
-| Dead | Arid land, tundra, fire scars | Trunk with two or three angular branches | 12–30 |
+| Acacia | Savanna | Four flattened lumps in a flat, wide canopy on a forked trunk | 200 |
+| Shrub | All | Three low lumps | 80 |
+| Dead | Arid land, tundra, fire scars | Flared trunk with three bent limbs | 100 |
 
-The kit is built from model specs of class `tree`: fir, pine, oak, broadleaf, birch, poplar, acacia, shrub and dead tree, 20–70 triangles each, with far models of five of them and two bare winter models, a branching broadleaf and a birch. Crowns are jittered icospheres, lumpy and faceted, and carry two or three of the canopy shades below, so value varies within a tree as well as between trees.
+The kit is built from model specs of class `tree`: fir, pine, oak, broadleaf, birch, poplar, acacia, shrub and dead tree, with far models of five of them and two bare winter models, a branching broadleaf and a birch (170 triangles each). **Painterly crowns** (WP-2.46, P-034 option 2): a crown is three to seven smooth lumps, overlapping, its silhouette scalloped; a triangle buried inside another lump is dropped. Each lump's normals point out from its own center, blended about half into the normal out from the crown's center (the box round its lumps, as an ellipsoid), so the crown is lit as one rounded mass, bright on top and on the sun's side and dark underneath, while each lump keeps a bright top edge. Color runs by value: from a dark core deep in the crown, through the kind's leaf color, to a light rim at its surface and top, with the kit's few hues (`leaf-dark`, `leaf`, `leaf-light`; the conifer, birch and dry ramps; `leaf-shade` under the shrub), never a shade per face. Lumps shade from their soft normals alone, with the ground's darkening near their foot and no ray-traced occlusion, so no facet shows. A fir's tiers are skirts that droop and curl under at the rim, their own centers a little above the rim, so each tier's top is light and its underside dark. Trunks and limbs flare over their first meters, bend a little and shade round. Solid geometry, no alpha: 80 (shrub) to 390 (oak) triangles per near tree. Sunlight wraps past a crown's terminator by half of N·L (`CROWN_WRAP`), so a crown seen from its shaded side is dark green rather than black. The fall keeps the value: fall colors and brown take each vertex's value against the crown's mean. Painted leaf cards at the silhouettes within 150 m (P-034, option 3) come later, once this look and its cost are judged.
 
 ### Proportions and Variation
 
@@ -104,7 +104,7 @@ A forest is a volume with a canopy height H: zero in the open, the stand's heigh
 | Edge trees | Whole trees along forest edges, in the fringe and in the open | 0–1.2 km |
 | Canopy shell | The terrain's tiles drawn again, lifted by H, shaded smoothly in the stand's canopy shade | 0–12 km |
 
-Beyond 350 m every tree takes its far model, one cone or one lumpy blob on a trunk (18–28 triangles).
+Beyond 350 m every tree takes its far model, one cone or one lumpy blob on a trunk (18–28 triangles), shaded as the near crowns are: normals out from its center and color by value from core to rim, so the swap at 350 m does not change the forest's light. From 250 m to 1.2 km the crowns' normals lean toward the tree's up, by up to 80% (`FAR_LIGHT`), so trees at the near band's edge are lit from above as the canopy shell beside them is: a forest edge seen against the sun from afar reads as the shell's green with darker feet, not as a black row (WP-2.46, D-255).
 
 - **Understory.** Near the camera the shell sinks to about 60% of H and fills the gaps between instanced crowns, so no ground shows through a closed stand; toward the near band's edge it rises to H as the near trees shrink into it.
 - **Edges.** The shell rises from the ground a mesh cell inside the forest's edge to its height a cell further in, behind and below the edge trees' crowns. Lanes open through it along roads and over towns.
@@ -146,7 +146,7 @@ A zone is a named region 16–63 km across with a coherent look. Its recipe shif
 | Person (the walker and any figure of its class) | 60–150 |
 | Craft (a cart, a boat, a vehicle a game may add) | 150–800 |
 | Building | 12–200 |
-| Tree | 12–80, far models 18–28 |
+| Tree | Near trees 80–390 (the shrub 80, the dead tree 100, the bare models 170), far models 18–28 |
 | Ground cover (tufts, reeds, bushes, boulders, slabs, pebbles; the near kit's ferns, stumps, fallen logs, mushroom clusters and stones) | 8–40; near kit: ferns and stumps 30–40, logs 24–40, mushrooms 12–30, stones 8–14; far models of ferns, stumps and logs 9–12 (the fallen tree with its root plate 20) |
 | Bridge kit part (one spec: an arch bay, a pier, a deck, a rope) | 12–200, as a building |
 | Bridge (stone, timber, rope; over a river or a valley), merged per structure | About 900 (three river arches), 2,400 (a 70 m trestle), 3,600 (a 130 m rope span), 2,800 (a 260 m valley bridge) to 21,000 (a 1.2 km piece in three tiers) |
@@ -174,7 +174,7 @@ Tower karst, sandstone pillars, sea stacks and arches, hoodoos, natural arches, 
 
 ### Procedural Model Builders
 
-Buildings, trees, props, bridges and figures are generated in code from small JSON specifications rather than modeled by hand. This suits the low-poly style, keeps assets reviewable as text and makes new kinds cheap to add. The specs live in `src/data/models/`. A spec names its budget class and a color per face group (a hex color or a named model color), and lists parts: lofts through 4- to 8-sided cross-sections, thin diamond-section planforms, boxes (optionally beveled), frustums, cylinders, icosphere blobs and domes, arched shells with a dark door wall, gabled houses and lattice masts, any of them mirrored across the centerline, and animated parts on named channels (swing, hinge, turn, fold, extend). The builder bakes per-vertex ambient occlusion (eight short rays per vertex, plus darkening toward the ground for buildings) and lays material schemes (burnt, rock, lichen, sandstone, timber, bark, cloth) as large patches from a smooth noise over face centers, one color per face. The model viewer is `viewer.html`, with a silhouette mode; `tools/models.preview.ts` renders the same views and silhouettes to PNG without a GPU.
+Buildings, trees, props, bridges and figures are generated in code from small JSON specifications rather than modeled by hand. This suits the low-poly style, keeps assets reviewable as text and makes new kinds cheap to add. The specs live in `src/data/models/`. A spec names its budget class and a color per face group (a hex color or a named model color), and lists parts: lofts through 4- to 8-sided cross-sections, thin diamond-section planforms, boxes (optionally beveled), frustums, cylinders, icosphere and latitude-longitude blobs and domes, conifer skirts, flared and bent trunks, arched shells with a dark door wall, gabled houses and lattice masts, any of them mirrored across the centerline, and animated parts on named channels (swing, hinge, turn, fold, extend). The builder bakes per-vertex ambient occlusion (eight short rays per vertex, plus darkening toward the ground for buildings) and lays material schemes (burnt, rock, lichen, sandstone, timber, bark, cloth) as large patches from a smooth noise over face centers, one color per face; the painterly crowns' soft parts take smooth normals and a color by value instead (*Vegetation*). The model viewer is `viewer.html`, with a silhouette mode; `tools/models.preview.ts` renders the same views and silhouettes to PNG without a GPU.
 
 ## Palette
 
