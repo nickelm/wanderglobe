@@ -3,56 +3,76 @@
   "class": "tree",
   "groups": {
     "trunk": "bark",
-    "dark": "leaf-conifer-dark",
     "mid": "leaf-conifer",
-    "light": "leaf-conifer-light"
+    "core": "leaf-conifer-dark",
+    "rim": "leaf-conifer-light"
+  },
+  "crown": {
+    "core": "core",
+    "rim": "rim",
+    "blend": 0.45
   },
   "parts": [
     {
-      "type": "cylinder",
+      "type": "trunk",
       "group": "trunk",
       "from": [0, -1, 0],
-      "to": [0, 5, 0],
+      "to": [0.1, 5, 0],
       "radius": 0.75,
-      "sides": 5,
       "radius2": 0.5,
-      "caps": false
+      "sides": 6,
+      "segments": 3,
+      "flare": 0.5,
+      "bend": 0.12,
+      "bendYaw": 40
     },
     {
-      "type": "cylinder",
-      "group": "dark",
-      "from": [0, 3, 0],
-      "to": [0, 10.5, 0],
+      "type": "skirt",
+      "group": "mid",
+      "soft": true,
+      "center": [0, 9.6, 0],
       "radius": 4.9,
-      "radius2": 0,
-      "sides": 6
+      "height": 6.0,
+      "sides": 8,
+      "droop": 0.16,
+      "scallop": 0.12,
+      "seed": 1
     },
     {
-      "type": "cylinder",
+      "type": "skirt",
       "group": "mid",
-      "from": [0, 6.5, 0],
-      "to": [0, 13.5, 0],
+      "soft": true,
+      "center": [0, 12.8, 0],
       "radius": 3.9,
-      "radius2": 0,
-      "sides": 6
+      "height": 5.0,
+      "sides": 8,
+      "droop": 0.16,
+      "scallop": 0.12,
+      "seed": 2
     },
     {
-      "type": "cylinder",
+      "type": "skirt",
       "group": "mid",
-      "from": [0, 10, 0],
-      "to": [0, 16.5, 0],
-      "radius": 2.9,
-      "radius2": 0,
-      "sides": 6
+      "soft": true,
+      "center": [0, 15.9, 0],
+      "radius": 2.8,
+      "height": 4.2,
+      "sides": 8,
+      "droop": 0.16,
+      "scallop": 0.12,
+      "seed": 3
     },
     {
-      "type": "cylinder",
-      "group": "light",
-      "from": [0, 13.5, 0],
-      "to": [0, 19, 0],
-      "radius": 1.8,
-      "radius2": 0,
-      "sides": 6
+      "type": "skirt",
+      "group": "mid",
+      "soft": true,
+      "center": [0, 19.0, 0],
+      "radius": 1.7,
+      "height": 3.6,
+      "sides": 7,
+      "droop": 0.16,
+      "scallop": 0.12,
+      "seed": 4
     }
   ]
 }

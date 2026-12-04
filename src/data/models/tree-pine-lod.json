@@ -3,7 +3,14 @@
   "class": "tree",
   "groups": {
     "trunk": "bark",
-    "mid": "leaf-conifer"
+    "mid": "leaf-conifer",
+    "core": "leaf-conifer-dark",
+    "rim": "leaf-conifer-light"
+  },
+  "crown": {
+    "core": "core",
+    "rim": "rim",
+    "blend": 0.5
   },
   "parts": [
     {
@@ -22,7 +29,8 @@
       "center": [0.6, 14.8, 0.2],
       "radius": [4.8, 2.8, 4.5],
       "jitter": 0.25,
-      "seed": 1
+      "seed": 1,
+      "soft": true
     }
   ]
 }

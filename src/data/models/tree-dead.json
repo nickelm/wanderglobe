@@ -6,34 +6,53 @@
   },
   "parts": [
     {
-      "type": "cylinder",
+      "type": "trunk",
       "group": "wood",
       "from": [0, -1, 0],
-      "to": [0, 9, 0],
+      "to": [0.2, 8.2, 0.1],
       "radius": 0.75,
-      "sides": 5,
       "radius2": 0.3,
-      "caps": false
+      "sides": 6,
+      "segments": 4,
+      "flare": 0.5,
+      "bend": 0.5,
+      "bendYaw": 120
     },
     {
-      "type": "cylinder",
+      "type": "trunk",
       "group": "wood",
       "from": [0, 4, 0],
       "to": [2.6, 7.5, 0.4],
-      "radius": 0.38,
-      "sides": 4,
-      "radius2": 0.18,
-      "caps": false
+      "radius": 0.36,
+      "radius2": 0.16,
+      "sides": 5,
+      "segments": 2,
+      "bend": 0.35,
+      "bendYaw": 90
     },
     {
-      "type": "cylinder",
+      "type": "trunk",
       "group": "wood",
       "from": [0, 5.5, 0],
       "to": [-2.0, 8.5, -0.8],
-      "radius": 0.34,
+      "radius": 0.32,
+      "radius2": 0.14,
+      "sides": 5,
+      "segments": 2,
+      "bend": 0.3,
+      "bendYaw": 270
+    },
+    {
+      "type": "trunk",
+      "group": "wood",
+      "from": [0.1, 6.6, 0],
+      "to": [0.9, 9.4, -1.3],
+      "radius": 0.22,
+      "radius2": 0.1,
       "sides": 4,
-      "radius2": 0.16,
-      "caps": false
+      "segments": 2,
+      "bend": 0.2,
+      "bendYaw": 0
     }
   ]
 }

@@ -3,44 +3,106 @@
   "class": "tree",
   "groups": {
     "trunk": "bark-dark",
-    "dark": "leaf-dark",
     "mid": "leaf",
-    "light": "leaf-light"
+    "core": "leaf-dark",
+    "rim": "leaf-light"
+  },
+  "crown": {
+    "core": "core",
+    "rim": "rim",
+    "blend": 0.55
   },
   "parts": [
     {
-      "type": "cylinder",
+      "type": "trunk",
       "group": "trunk",
       "from": [0, -1, 0],
-      "to": [0, 7.5, 0],
-      "radius": 1.05,
+      "to": [0.4, 8.6, 0.2],
+      "radius": 1.0,
+      "radius2": 0.62,
+      "sides": 6,
+      "segments": 4,
+      "flare": 0.6,
+      "bend": 0.45,
+      "bendYaw": 30
+    },
+    {
+      "type": "trunk",
+      "group": "trunk",
+      "from": [0.3, 6.2, 0.1],
+      "to": [2.6, 9.6, 1.0],
+      "radius": 0.42,
+      "radius2": 0.3,
       "sides": 5,
-      "radius2": 0.65,
-      "caps": false
+      "segments": 2,
+      "bend": 0.3,
+      "bendYaw": 90
     },
     {
       "type": "blob",
       "group": "mid",
-      "center": [0, 11.5, 0],
-      "radius": [5.8, 3.8, 5.6],
-      "jitter": 0.24,
+      "soft": true,
+      "center": [0, 12.2, 0],
+      "radius": [4.6, 3.1, 4.4],
+      "sides": 10,
+      "stacks": 4,
+      "jitter": 0.07,
       "seed": 3
     },
     {
       "type": "blob",
-      "group": "dark",
-      "center": [3.6, 9.4, 1.6],
-      "radius": [3.6, 2.7, 3.4],
-      "jitter": 0.24,
+      "group": "mid",
+      "soft": true,
+      "center": [3.7, 10.5, 1.4],
+      "radius": [3.3, 2.7, 3.1],
+      "sides": 10,
+      "stacks": 4,
+      "jitter": 0.07,
       "seed": 4
     },
     {
       "type": "blob",
-      "group": "light",
-      "center": [-2.8, 10.2, -2.2],
-      "radius": [3.8, 2.9, 3.6],
-      "jitter": 0.24,
+      "group": "mid",
+      "soft": true,
+      "center": [-3.3, 10.8, -1.8],
+      "radius": [3.4, 2.8, 3.2],
+      "sides": 10,
+      "stacks": 4,
+      "jitter": 0.07,
       "seed": 5
+    },
+    {
+      "type": "blob",
+      "group": "mid",
+      "soft": true,
+      "center": [0.9, 10.1, -3.7],
+      "radius": [3.0, 2.5, 2.9],
+      "sides": 10,
+      "stacks": 4,
+      "jitter": 0.07,
+      "seed": 6
+    },
+    {
+      "type": "blob",
+      "group": "mid",
+      "soft": true,
+      "center": [-1.3, 10.0, 3.5],
+      "radius": [3.0, 2.4, 2.9],
+      "sides": 10,
+      "stacks": 4,
+      "jitter": 0.07,
+      "seed": 7
+    },
+    {
+      "type": "blob",
+      "group": "mid",
+      "soft": true,
+      "center": [0.9, 14.1, 0.6],
+      "radius": [2.6, 1.9, 2.5],
+      "sides": 9,
+      "stacks": 4,
+      "jitter": 0.07,
+      "seed": 8
     }
   ]
 }

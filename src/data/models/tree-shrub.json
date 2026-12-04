@@ -2,16 +2,48 @@
   "name": "Shrub",
   "class": "tree",
   "groups": {
-    "mid": "leaf-dark"
+    "mid": "leaf-dark",
+    "core": "leaf-shade",
+    "rim": "leaf"
+  },
+  "crown": {
+    "core": "core",
+    "rim": "rim",
+    "blend": 0.55
   },
   "parts": [
     {
       "type": "blob",
       "group": "mid",
-      "center": [0, 0.7, 0],
-      "radius": [2.0, 1.5, 1.8],
-      "jitter": 0.25,
+      "soft": true,
+      "center": [0, 0.8, 0],
+      "radius": [1.5, 1.1, 1.4],
+      "sides": 8,
+      "stacks": 3,
+      "jitter": 0.07,
       "seed": 12
+    },
+    {
+      "type": "blob",
+      "group": "mid",
+      "soft": true,
+      "center": [0.9, 0.6, 0.5],
+      "radius": [1.1, 0.8, 1.0],
+      "sides": 7,
+      "stacks": 3,
+      "jitter": 0.07,
+      "seed": 13
+    },
+    {
+      "type": "blob",
+      "group": "mid",
+      "soft": true,
+      "center": [-0.8, 0.65, -0.5],
+      "radius": [1.1, 0.85, 1.0],
+      "sides": 7,
+      "stacks": 3,
+      "jitter": 0.07,
+      "seed": 14
     }
   ]
 }
