@@ -168,7 +168,8 @@ export function summarizeTerrain(frames: readonly { terrain: TerrainCounters }[]
  * hollows), `edges` (the covers' rings, rag and tone), `canopyShading` (the shell's stand per
  * pixel, lumps and snow on crowns), `levels` (the selection's deepest level 10, without
  * WP-2.14's levels 11 and 12), `sparkle` (the snow's glints) and `volumetrics` (the post
- * pipeline's clouds and air, the rest of the pipeline kept).
+ * pipeline's clouds and air, the rest of the pipeline kept). WP-2.45's: `snowDepth` (the snow's
+ * depth in the vertex stage, its lip and blue shadow) and `snowPatches` (its finer patches).
  */
 export const BENCH_LAYERS: Record<string, (s: WorldScene) => void> = {
   terrain: (s) => (s.terrain.landMaterial.visible = false),
@@ -199,6 +200,10 @@ export const BENCH_LAYERS: Record<string, (s: WorldScene) => void> = {
   sparkle: (s) => (s.terrain.land.sparkle.value = 0),
   // WP-2.43b's painted ground: the kit's albedo and normal maps near the camera.
   paint: (s) => (s.terrain.paint.strength.value = 0),
+  // WP-2.45's snow: its depth (the drawn surface raised in the vertex stage, the lip's light and
+  // blue shadow) and its finer patches near the camera.
+  snowDepth: (s) => (s.terrain.land.snowDepthScale.value = 0),
+  snowPatches: (s) => (s.terrain.land.fineSnow.value = 0),
   // WP-2.14's levels 11 and 12: the selection stops at level 10.
   levels: (s) => (s.terrain.lod.maxLevel = 10),
   volumetrics: (s) => {

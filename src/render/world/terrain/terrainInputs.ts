@@ -18,6 +18,8 @@ import { InterpolationSamplingType, Vector3, Vector4 } from 'three/webgpu';
 import type { Mesh, Node, StorageBufferAttribute } from 'three/webgpu';
 import {
   attribute,
+  float,
+  If,
   instanceIndex,
   int,
   mix,
@@ -85,6 +87,25 @@ export interface TerrainInputs {
   lightStart: F;
   lightCount: F;
 }
+
+/**
+ * What a lift of the drawn surface reads at a grid point (WP-2.45: the snow's depth): the
+ * point's ground relative to the camera, its direction, displayed height (m, true scale) and
+ * unit normal (true scale), its biome color, its wrapped coordinate, and the tile's road list.
+ */
+export interface LiftPoint {
+  at: V3;
+  dir: V3;
+  height: F;
+  normal: V3;
+  color: V3;
+  wrapped: V3;
+  roadStart: F;
+  roadCount: F;
+}
+
+/** A lift of the drawn surface along the up (m), a function of its point alone. */
+export type SurfaceLift = (p: LiftPoint) => F;
 
 const ZERO = new Vector3();
 const NO_TILE = new Vector4();
@@ -198,8 +219,19 @@ export interface CutBuffers {
   pool: StorageBufferAttribute;
 }
 
-/** Inputs from the shared grid's storage buffers (`prefix` names the varyings). */
-export function cutInputs(prefix: string, b: CutBuffers, radius: number): TerrainInputs {
+/**
+ * Inputs from the shared grid's storage buffers (`prefix` names the varyings). With `lift`, the
+ * drawn surface rises by it (WP-2.45: the snow's depth): evaluated at the vertex with its own
+ * height and normal and, while it morphs, at the two vertices its morph target lies between with
+ * the parent's, and morphed as the heights are, so tiles that share a vertex agree on it as they
+ * do on the heights. `wrapped` stays on the unlifted ground.
+ */
+export function cutInputs(
+  prefix: string,
+  b: CutBuffers,
+  radius: number,
+  lift?: SurfaceLift,
+): TerrainInputs {
   const instances = storage(b.instances, 'vec4', b.instances.count).toReadOnly();
   const frames = storage(b.frames, 'vec4', b.frames.count).toReadOnly();
   const pool = storage(b.pool, 'uint', b.pool.count).toReadOnly();
@@ -272,24 +304,51 @@ export function cutInputs(prefix: string, b: CutBuffers, radius: number): Terrai
   const rangesB = flat(ranges2, 'RangesB');
   return {
     position: (exaggeration) => {
-      const own = point(i, j);
-      const ownAt = own.at.add(own.dir.mul(here(CUT_LAYOUT.shown).mul(exaggeration)));
-      const src = sources;
-      const a = point(src.x, src.y);
-      const b = point(src.z, src.w);
-      const shownAt = (si: I, sj: I) =>
-        datum(sj.mul(CUT_EDGE).add(si), CUT_LAYOUT.parentShown).mul(exaggeration);
-      const parent = a.at
-        .add(a.dir.mul(shownAt(src.x, src.y)))
-        .add(b.at.add(b.dir.mul(shownAt(src.z, src.w))))
-        .mul(0.5);
-      const p = mix(parent, ownAt, morphAt) as V3;
-      // The position relative to the tile's face's anchor, plus the anchor's wave origin.
       const frame = face.mul(FRAME_VEC4S);
       const rel = (frames.element(frame.add(1)) as V4).xyz;
       const origin = (frames.element(frame.add(2)) as V4).xyz;
-      wrapped.assign(origin.add(p.sub(rel)));
-      return p;
+      const own = point(i, j);
+      const ownGround = own.at.add(own.dir.mul(here(CUT_LAYOUT.shown).mul(exaggeration)));
+      const src = sources;
+      const a = point(src.x, src.y);
+      const b = point(src.z, src.w);
+      const va = src.y.mul(CUT_EDGE).add(src.x);
+      const vb = src.w.mul(CUT_EDGE).add(src.z);
+      const shownAt = (v: I) => datum(v, CUT_LAYOUT.parentShown);
+      const aGround = a.at.add(a.dir.mul(shownAt(va).mul(exaggeration)));
+      const bGround = b.at.add(b.dir.mul(shownAt(vb).mul(exaggeration)));
+      const ground = mix(aGround.add(bGround).mul(0.5), ownGround, morphAt) as V3;
+      // The position relative to the tile's face's anchor, plus the anchor's wave origin.
+      wrapped.assign(origin.add(ground.sub(rel)));
+      if (!lift) return ground;
+      // The lift at a grid point: its own data, or the parent's at an even vertex.
+      const colorAt = (v: I) =>
+        vec3(
+          datum(v, CUT_LAYOUT.color),
+          datum(v, CUT_LAYOUT.color + 1),
+          datum(v, CUT_LAYOUT.color + 2),
+        ) as V3;
+      const liftAt = (v: I, at: V3, dir: V3, height: F, parent: number) =>
+        lift({
+          at,
+          dir,
+          height,
+          normal: normalOf(v, parent) as V3,
+          color: colorAt(v),
+          wrapped: origin.add(at.sub(rel)) as V3,
+          roadStart: ranges.z as F,
+          roadCount: ranges.w as F,
+        });
+      const ownLift = liftAt(vid, ownGround as V3, own.dir, here(CUT_LAYOUT.shown), 0);
+      // The parent's lifts only while the vertex morphs; the same sums as the unlifted heights'.
+      const la = float(0).toVar();
+      const lb = float(0).toVar();
+      If(morphAt.lessThan(1), () => {
+        la.assign(liftAt(va, aGround as V3, a.dir, shownAt(va), 1));
+        lb.assign(liftAt(vb, bGround as V3, b.dir, shownAt(vb), 1));
+      });
+      const parent = aGround.add(a.dir.mul(la)).add(bGround.add(b.dir.mul(lb))).mul(0.5);
+      return mix(parent, ownGround.add(own.dir.mul(ownLift)), morphAt) as V3;
     },
     up,
     surface: varying(vec4Of(here, CUT_LAYOUT.surface), `${prefix}Surface`) as V4,

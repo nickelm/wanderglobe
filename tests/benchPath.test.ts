@@ -74,7 +74,7 @@ describe('the benchmark layer switch', () => {
         singleSided: true,
         canopy: { enabled: u(), shading: u() },
         roadStyle: { enabled: u(), profile: u() },
-        land: { drifts: u(), softCover: u(), sparkle: u() },
+        land: { drifts: u(), softCover: u(), sparkle: u(), snowDepthScale: u(), fineSnow: u() },
         paint: { strength: u() },
         lod: { maxLevel: 12 },
       },
@@ -102,7 +102,8 @@ describe('the benchmark layer switch', () => {
     expect(s.terrain.roadStyle.profile.value).toBe(0);
     expect([s.terrain.prepass, s.terrain.singleSided]).toEqual([false, false]);
     // WP-2.42c's switches: the ground's and the shell's terms, the deepest level, the volumetrics.
-    expect(Object.values(s.terrain.land).map((x) => x.value)).toEqual([0, 0, 0]);
+    // And WP-2.45's snow depth and finer patches.
+    expect(Object.values(s.terrain.land).map((x) => x.value)).toEqual([0, 0, 0, 0, 0]);
     expect(s.terrain.canopy.shading.value).toBe(0);
     expect(s.terrain.lod.maxLevel).toBe(10);
     // WP-2.43b's painted ground.

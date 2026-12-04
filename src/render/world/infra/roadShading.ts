@@ -331,6 +331,30 @@ export class RoadShading {
    * roads. Independent of the style, so
    * hiding the road paint does not close the lanes.
    */
+  /**
+   * Meters from a direction to the nearest road's edge in a tile's list (negative on the road),
+   * 1e6 with none: the snow's depth stays off roads (WP-2.45). The lists hold every segment
+   * within FINE_MARGIN of their tile, so tiles that share a point agree on it within that.
+   */
+  gap(direction: V3, start: F, count: F): F {
+    return Fn(() => {
+      const p = normalize(direction);
+      const nearest = float(1e6).toVar();
+      const first = int(start);
+      Loop({ start: int(0), end: int(count), type: 'int' }, ({ i }) => {
+        const id = this.lists.element(first.add(i)).toInt();
+        const a = this.segments.element(id.mul(2));
+        const b = this.segments.element(id.mul(2).add(1));
+        const ab = b.xyz.sub(a.xyz);
+        const t = clamp(dot(p.sub(a.xyz), ab).div(max(dot(ab, ab), 1e-20)), 0, 1);
+        const d = length(p.sub(a.xyz.add(ab.mul(t)))).mul(this.radius);
+        const { halfWidth } = decodeWidth(a.w, b.w, t);
+        nearest.assign(min(nearest, d.sub(halfWidth)));
+      });
+      return nearest;
+    })() as F;
+  }
+
   clearance(planetPosition: V3, start: F, count: F, margin: F, gate?: Node<'bool'>): F {
     return Fn(() => {
       const p = normalize(planetPosition);

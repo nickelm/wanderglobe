@@ -43,9 +43,13 @@ import { Color } from 'three/webgpu';
 import type { Node } from 'three/webgpu';
 import {
   abs,
+  asin,
   ceil,
   clamp,
   cos,
+  cross,
+  dFdx,
+  dFdy,
   dot,
   exp2,
   float,
@@ -62,6 +66,7 @@ import {
   select,
   smoothstep,
   sin,
+  sqrt,
   step,
   uint,
   uniform,
@@ -106,6 +111,35 @@ export interface LandInputs {
   settled?: F;
   /** The point on the sea-level sphere (m) for the field it lies in; default `up` times the radius. */
   fieldPoint?: V3;
+  /**
+   * The drawn surface's steepness (tan of its slope at true scale, from the smooth normal):
+   * near the camera snow and rock follow it (WP-2.45, `SNOW_FINE.drawn`).
+   */
+  drawnSteep?: F;
+  /** Distance from the camera (m): snow's finer patches fade with it (WP-2.45). */
+  distance?: F;
+}
+
+/** What `LandShading.snowDepth` reads at a point of the drawn surface (WP-2.45). */
+export interface SnowDepthInputs {
+  /** The ground point relative to the camera (m). */
+  at: V3;
+  /** Unit radial direction. */
+  dir: V3;
+  /** The displayed height (m, true scale). */
+  height: F;
+  /** The drawn surface's unit normal (true scale). */
+  normal: V3;
+  /** The biome albedo (linear): the ice sheet's bed, told by its color. */
+  albedo: V3;
+  /** The point modulo the wave period (the fragment stage's `wrapped`). */
+  wrapped: V3;
+  /** The climate texture's sample at `dir`. */
+  climate: V4;
+  /** The world graph's habitability at `dir`, 0..1: no depth on settled land. */
+  settled: F;
+  /** Meters from the point to the nearest road's edge (`RoadShading.gap`), if roads are drawn. */
+  roadGap?: () => F;
 }
 
 /** What `snowSparkle` needs at a fragment. */
@@ -206,6 +240,96 @@ export const SNOW_DRIFTS = [
   { cell: 16, height: 0.6 },
   { cell: 4, height: 0.12 },
 ] as const;
+
+/**
+ * Snow's finer patches near the camera (WP-2.45, D-248). Within `range` (m: full inside the
+ * first, none beyond the second, so the far snowlines keep WP-2.44's coarse cover) the snow's
+ * decision takes what holds snow at the scale of meters to tens of meters, all fixed on the
+ * ground in world space (the wrapped coordinate or the height), so a change of level of detail
+ * does not reshuffle it:
+ *
+ * - `drawn`: within these distances (m) the steepness that sheds snow and bares rock is the drawn
+ *   surface's own (the smooth normal, with the render detail's ribs and ledges) rather than the
+ *   data's; at the finest levels near the camera it no longer changes with the level;
+ * - `coarseCut`: the share of the coarse noise's weight (256 to 16 m, `SNOW_PATCH`) dropped near
+ *   the camera, which made blotches hundreds of meters across;
+ * - `noise`: fine noise (cells of 32, 16 and 8 m) at `patch` of the decision, where it is cold;
+ * - knobs: small bare rocks poking through the snow, where the noise of cells `knobCells` (m)
+ *   passes a threshold falling from `knob[0]` on gentle ground to `knob[1]` on steep ground,
+ *   raised or lowered by `knobCluster` (cells of 64 m) so they gather; each bares rock;
+ * - ledges: snow-dusted ledges on steep rock (steepness from `ledgeSteep[0]` to
+ *   `ledgeSteep[1]`), bands along the contours every `ledgeSpacing` m of height, wandering by
+ *   noise of `ledgeWarp` m and broken along their length by noise of `ledgeBreak` m;
+ * - the lee: slopes facing downwind of the climate's prevailing wind (`prevailingWind` in
+ *   world/climate.ts: trades, westerlies, polar easterlies) hold up to `lee` more of the decision
+ *   and windward slopes as much less, on slopes steeper than `leeSteep`.
+ *
+ * Every cell divides the wave period (`WAVE_PERIOD`), so the noise tiles with the wrapped
+ * coordinate.
+ */
+export const SNOW_FINE = {
+  range: [2000, 3500],
+  drawn: [600, 1500],
+  coarseCut: 0.4,
+  noise: [
+    { cell: 32, weight: 0.5 },
+    { cell: 16, weight: 0.33 },
+    { cell: 8, weight: 0.17 },
+  ],
+  patch: 0.35,
+  knobCells: [8, 2],
+  knob: [0.42, 0.1],
+  knobCluster: 64,
+  knobSteep: [0.25, 0.9],
+  ledgeSpacing: 7,
+  ledgeWarp: 32,
+  ledgeBreak: 16,
+  ledge: 0.9,
+  ledgeSteep: [0.65, 1.05],
+  lee: 0.15,
+  leeSteep: [0.1, 0.45],
+} as const;
+
+/**
+ * The snow's lip and blue shadow (WP-2.45, D-250): the snow's surface rises over `width` m inside
+ * its edge to `height` m (`[steep, gentle]`: thin on steep ground and ledges, thicker on gentle
+ * ground), rounded at the top, and the normal follows it, so an edge shows its thickness in the
+ * light; the lip's face takes a blue shade (`face`), and the ground within `shadow` m outside the
+ * edge a blue shadow (`shadowColor`, by `shadowStrength`). Drawn where `width` spans more than a
+ * few pixels.
+ */
+export const SNOW_LIP = {
+  width: 0.9,
+  height: [0.2, 0.55],
+  face: 0.35,
+  faceColor: [0.7, 0.82, 1.0],
+  shadow: 1.4,
+  shadowColor: [0.5, 0.62, 0.9],
+  shadowStrength: 0.55,
+} as const;
+
+/**
+ * Snow's depth near the camera (WP-2.45, D-249): the drawn surface rises where snow lies, in the
+ * vertex stage (`LandShading.snowDepth`), by `ledge` m on steep ground to `deep` m on gentle
+ * ground, plus `drift` m times the drifts' height (`SNOW_DRIFTS`' two coarser octaves) on gentle
+ * ground; `seasonal` m at most where the snow does not last the year (the annual mean over
+ * `lasting` °C: lowland winters, where towns, roads and props stand); none on settled land
+ * (habitability from `settled[0]` to `settled[1]`) or within `road` m of a road's edge (full
+ * from `road[1]`). It tapers in over the vertex's snow decision `taper` (the edge's rounded lip)
+ * and fades with distance over `range` (m). The ground itself never moves (Rule 12).
+ */
+export const SNOW_DEPTH = {
+  range: [400, 1200],
+  ledge: 0.3,
+  deep: 1.4,
+  drift: 0.5,
+  gentle: [0.9, 0.25],
+  seasonal: 0.12,
+  lasting: [2, -3],
+  settled: [0.2, 0.35],
+  road: [2, 10],
+  taper: [0.45, 0.68],
+} as const;
 
 /** Strata on dry ground: layer thickness (m), as tileSynth's strataThickness. */
 export const STRATA_THICKNESS = 75;
@@ -352,6 +476,13 @@ export class LandShading {
   readonly wetness = uniform(0);
   /** Snow sparkle strength (0 = off, 1 = default). */
   readonly sparkle = uniform(1);
+  /** Snow's finer patches near the camera (WP-2.45, `SNOW_FINE`): 1 on, 0 off (`OFF=snowPatches`). */
+  readonly fineSnow = uniform(1);
+  /**
+   * Snow's depth (WP-2.45, `SNOW_DEPTH`, `SNOW_LIP`): the drawn surface raised where snow lies
+   * and the lip's light and blue shadow; 1 on, 0 off (`OFF=snowDepth`).
+   */
+  readonly snowDepthScale = uniform(1);
 
   /**
    * An albedo on wet ground: darker (water fills the pores, to about 60%) and
@@ -642,6 +773,241 @@ export class LandShading {
     };
   }
 
+  /**
+   * How much a slope lies in the lee of the prevailing wind, −1 (windward) to 1 (lee), 0 on level
+   * ground (WP-2.45): the downhill direction of `slope` (the surface's gradient, m per m) against
+   * the climate's prevailing surface wind at `up`'s latitude, as `prevailingWind`
+   * (world/climate.ts) has it.
+   */
+  leeOf(slope: V3, up: V3): F {
+    const lat = asin(clamp(up.y, -1, 1)).mul(180 / Math.PI);
+    const a = abs(lat);
+    const s = select(lat.lessThan(0), float(-1), float(1));
+    const trades = vec3(
+      cos(a.div(30).mul(Math.PI / 2)).mul(-0.8),
+      s.mul(-0.4).mul(sin(a.div(30).mul(Math.PI))),
+      0,
+    );
+    const tw = a.sub(30).div(30);
+    const westerlies = vec3(sin(tw.mul(Math.PI)), s.mul(0.3).mul(sin(tw.mul(Math.PI))), 0);
+    const tp = a.sub(60).div(30);
+    const polar = vec3(sin(tp.mul(Math.PI)).mul(-0.5), s.mul(-0.2).mul(sin(tp.mul(Math.PI))), 0);
+    const w = select(a.lessThan(30), trades, select(a.lessThan(60), westerlies, polar));
+    const east = normalize(cross(vec3(0, 1, 0), up).add(vec3(1e-6, 0, 0)));
+    const north = cross(up, east);
+    const wind = east.mul(w.x).add(north.mul(w.y));
+    const downhill = slope.negate().sub(up.mul(dot(slope.negate(), up)));
+    return dot(downhill.div(max(length(downhill), 1e-6)), wind) as F;
+  }
+
+  /**
+   * Snow's finer patches (WP-2.45, `SNOW_FINE`): what the snow's decision gains or loses near the
+   * camera (`snow`: the fine noise and the snow-dusted ledges on steep rock where it is cold,
+   * `coldWet` 0..1, less the knobs) and the knobs' bare rock (`knob`, 0..1), each faded where its
+   * cells shrink under a few pixels of `footprint` (m), all times `near` (0..1). Everything is a
+   * function of the place (`wrapped`, the height), so it holds across levels of detail. No
+   * derivatives: it runs in a branch.
+   */
+  snowFineTerms(
+    wrapped: V3,
+    footprint: F,
+    steep: F,
+    height: F,
+    coldWet: F,
+    near: F,
+  ): { snow: F; knob: F } {
+    const snow = float(0).toVar();
+    const knob = float(0).toVar();
+    If(near.greaterThan(0), () => {
+      const m = max(footprint, 1e-3);
+      const visible = (cell: number) => smoothstep(2, 6, float(cell).div(m));
+      // Each layer off the others' lattices (and the detail noise's) by its own shift.
+      const at = (cell: number, k: number) =>
+        wrapped.add(vec3(0.61, 0.17, 0.89).mul(cell * (k + 3))) as V3;
+      let n: F = float(0);
+      let total = 0;
+      SNOW_FINE.noise.forEach((o, k) => {
+        n = n.add(periodicValueNoise(at(o.cell, k), o.cell).mul(visible(o.cell).mul(o.weight))) as F;
+        total += o.weight;
+      });
+      // Knobs: small rocks through the snow, more on steeper ground, gathered by a coarser noise.
+      const [k0, k1] = SNOW_FINE.knobCells;
+      const knobNoise = periodicValueNoise(at(k0, 4), k0)
+        .mul(0.65)
+        .add(periodicValueNoise(at(k1, 5), k1).mul(visible(k1).mul(0.35)));
+      const cluster = periodicValueNoise(at(SNOW_FINE.knobCluster, 6), SNOW_FINE.knobCluster);
+      const threshold = mix(
+        float(SNOW_FINE.knob[0]),
+        float(SNOW_FINE.knob[1]),
+        smoothstep(SNOW_FINE.knobSteep[0], SNOW_FINE.knobSteep[1], steep),
+      ).sub(cluster.mul(0.15));
+      // A crisp edge, softened over about a pixel.
+      const blur = max(m.mul(0.06), 0.025);
+      const knobs = smoothstep(threshold.sub(blur), threshold.add(blur), knobNoise).mul(
+        visible(k0),
+      );
+      // Ledges: bands along the contours on steep rock, wandering and broken along their length.
+      const spacing = SNOW_FINE.ledgeSpacing;
+      const band = fract(
+        height
+          .div(spacing)
+          .add(periodicValueNoise(at(SNOW_FINE.ledgeWarp, 7), SNOW_FINE.ledgeWarp).mul(0.8)),
+      );
+      const tread = smoothstep(0, 0.06, band).mul(smoothstep(0.34, 0.2, band));
+      const unbroken = smoothstep(
+        -0.15,
+        0.2,
+        periodicValueNoise(at(SNOW_FINE.ledgeBreak, 8), SNOW_FINE.ledgeBreak),
+      );
+      const ledges = tread
+        .mul(unbroken)
+        .mul(smoothstep(SNOW_FINE.ledgeSteep[0], SNOW_FINE.ledgeSteep[1], steep))
+        .mul(smoothstep(2, 5, float(spacing).div(m)));
+      snow.assign(
+        n
+          .div(total)
+          .mul(SNOW_FINE.patch)
+          .add(ledges.mul(SNOW_FINE.ledge))
+          .mul(coldWet)
+          .sub(knobs.mul(0.9))
+          .mul(near),
+      );
+      knob.assign(knobs.mul(near));
+    });
+    return { snow: snow as unknown as F, knob: knob as unknown as F };
+  }
+
+  /**
+   * The ice sheet's bed, 0..1, told by the biome albedo (linear blue over `SOFT_EDGE.iceBlue`,
+   * bluer than red by `SOFT_EDGE.iceTint`).
+   */
+  icyOf(albedo: V3): F {
+    return smoothstep(SOFT_EDGE.iceBlue[0], SOFT_EDGE.iceBlue[1], albedo.z).mul(
+      smoothstep(SOFT_EDGE.iceTint[0], SOFT_EDGE.iceTint[1], albedo.z.sub(albedo.x)),
+    ) as F;
+  }
+
+  /**
+   * Snow's depth (m) at a point of the drawn surface, for the vertex stage (WP-2.45, D-249,
+   * `SNOW_DEPTH`): the vertex's own estimate of the snow's coarse cover (the fragment's decision
+   * without its finer terms, from the same climate, height and detail noise, the steepness from
+   * the drawn normal), tapered in at its edge, deeper on gentle ground and over the drifts,
+   * shallow where the snow does not last the year, none on settled land or by roads, faded with
+   * distance. A function of the inputs alone, so tiles that share a vertex (and the parent
+   * surface a vertex morphs toward) agree on it.
+   */
+  snowDepth(i: SnowDepthInputs): F {
+    const depth = float(0).toVar();
+    const distance = length(i.at);
+    const fade = smoothstep(SNOW_DEPTH.range[1], SNOW_DEPTH.range[0], distance)
+      .mul(this.snowDepthScale)
+      .mul(this.enabled)
+      .toVar();
+    If(fade.greaterThan(0).and(i.height.greaterThan(0.5)), () => {
+      const up = normalize(i.dir);
+      const cosUp = max(dot(i.normal, up), 0.05);
+      const steep = sqrt(max(float(1).sub(cosUp.mul(cosUp)), 0)).div(cosUp);
+      // The detail noise unfaded: within the depth's range its cells span many pixels.
+      const noise = this.detailNoise(i.wrapped, float(1) as F).mul(this.detail);
+      const t = this.surfaceTemperature(i.climate, i.height, up).add(noise.mul(1.5));
+      const near = this.fineSnow.mul(smoothstep(SNOW_FINE.range[1], SNOW_FINE.range[0], distance));
+      const x = this.snowSmooth(t as F, steep as F, i.climate.z as F, this.icyOf(i.albedo)).add(
+        noise.mul(SNOW_PATCH).mul(float(1).sub(near.mul(SNOW_FINE.coarseCut))),
+      );
+      const cover = smoothstep(SNOW_DEPTH.taper[0], SNOW_DEPTH.taper[1], x);
+      If(cover.greaterThan(0), () => {
+        const gentle = smoothstep(SNOW_DEPTH.gentle[0], SNOW_DEPTH.gentle[1], steep);
+        // The drifts' two coarser octaves, as the fragment stage tilts the normal by them.
+        let drift: F = float(0);
+        let total = 0;
+        SNOW_DRIFTS.slice(0, 2).forEach((o, k) => {
+          const shift = vec3(0.37, 0.71, 0.13).mul(o.cell * (k + 1));
+          drift = drift.add(periodicValueNoise(i.wrapped.add(shift) as V3, o.cell).mul(o.height)) as F;
+          total += o.height;
+        });
+        const amount = mix(float(SNOW_DEPTH.ledge), float(SNOW_DEPTH.deep), gentle).add(
+          drift.div(total).mul(SNOW_DEPTH.drift).mul(gentle).mul(this.drifts),
+        );
+        // Snow that lasts the year lies deep; a lowland winter's stays shallow.
+        const annual = i.climate.x.sub(
+          earthElevationNode(i.height, i.climate.w, this.reliefScale).mul(LAPSE_RATE),
+        );
+        const lasting = smoothstep(SNOW_DEPTH.lasting[0], SNOW_DEPTH.lasting[1], annual);
+        const settled = smoothstep(SNOW_DEPTH.settled[1], SNOW_DEPTH.settled[0], i.settled);
+        const d = min(amount, mix(float(SNOW_DEPTH.seasonal), float(1e3), lasting))
+          .max(0)
+          .mul(cover)
+          .mul(settled)
+          .mul(fade)
+          .toVar();
+        if (i.roadGap) {
+          const gap = i.roadGap;
+          If(d.greaterThan(0), () => {
+            d.mulAssign(smoothstep(SNOW_DEPTH.road[0], SNOW_DEPTH.road[1], gap()));
+          });
+        }
+        depth.assign(d);
+      });
+    });
+    return depth as unknown as F;
+  }
+
+  /**
+   * The snow's lip and blue shadow (WP-2.45, D-250, `SNOW_LIP`) from the snow's `decision` at a
+   * fragment: meters from its edge (where the decision crosses one half) by the decision's
+   * gradient on the surface, from the screen derivatives of it and of `wrapped` (so it must be
+   * called in uniform control flow). Returns the lip's gradient (m per m, for `bumpNormal`: the
+   * snow's surface rises inward over `SNOW_LIP.width`, rounded at the top), how much a point is
+   * the lip's face (0..1) and the blue shadow on the ground outside (0..1), each drawn where it
+   * spans a few pixels of `meters`.
+   */
+  snowLip(
+    decision: F,
+    wrapped: V3,
+    up: V3,
+    meters: F,
+    steep: F,
+  ): { gradient: V3; face: F; shadow: F } {
+    // The decision's gradient on the surface (the surface gradient of bump mapping).
+    const dpdx = dFdx(wrapped);
+    const dpdy = dFdy(wrapped);
+    const r1 = cross(dpdy, up);
+    const r2 = cross(up, dpdx);
+    const det = dot(dpdx, r1);
+    const safe = select(det.greaterThanEqual(0), max(det, 1e-10), min(det, -1e-10));
+    const grad = r1.mul(dFdx(decision)).add(r2.mul(dFdy(decision))).div(safe).toVar();
+    const perMeter = max(length(grad), 1e-5).toVar();
+    const inward = grad.div(perMeter);
+    // Meters outside the edge (negative inside).
+    const outside = clamp(float(0.5).sub(decision).div(perMeter), -50, 50).toVar();
+    const w = SNOW_LIP.width;
+    const lipHeight = mix(
+      float(SNOW_LIP.height[0]),
+      float(SNOW_LIP.height[1]),
+      smoothstep(0.9, 0.3, steep),
+    );
+    const on = this.snowDepthScale.mul(this.enabled);
+    // The rise's steepness: 2 (1 − q) / w of the height, q from 0 just outside the edge to 1 at
+    // the lip's top; its foot softened.
+    const q = clamp(outside.negate().add(0.1).div(w), 0, 1);
+    const face = float(1)
+      .sub(q)
+      .mul(smoothstep(-0.3, 0, outside.negate()))
+      .mul(smoothstep(1.5, 4, float(w).div(meters)))
+      .mul(on)
+      .toVar();
+    const gradient = inward.mul(face.mul(lipHeight).mul(2 / w));
+    const shadow = smoothstep(SNOW_LIP.shadow, 0, outside)
+      .mul(smoothstep(-0.3, 0.05, outside))
+      .mul(smoothstep(1, 3, float(SNOW_LIP.shadow).div(meters)))
+      .mul(on);
+    return {
+      gradient: gradient as unknown as V3,
+      face: face as unknown as F,
+      shadow: shadow as F,
+    };
+  }
+
   /** The land albedo for a fragment. */
   albedo(i: LandInputs): V3 {
     return this.surface(i).albedo;
@@ -660,6 +1026,8 @@ export class LandShading {
     snowy: F;
     /** The drifts' gradient (m per m) where `snowy` (WP-2.42b), 0 elsewhere. */
     drift: V3;
+    /** The snow's lip's gradient (m per m, WP-2.45), 0 away from its edges. */
+    lip: V3;
     canopy: F;
     rock: F;
     dry: F;
@@ -760,11 +1128,48 @@ export class LandShading {
     // a staircase in one (a texture filtered with 8-bit weights) would draw a ring along each
     // step (the faint lines of WP-2.42c), so the climate comes from `ClimateTexture.sampleFine`.
     const soft = this.softCover;
-    const icy = smoothstep(SOFT_EDGE.iceBlue[0], SOFT_EDGE.iceBlue[1], i.albedo.z)
-      .mul(smoothstep(SOFT_EDGE.iceTint[0], SOFT_EDGE.iceTint[1], i.albedo.z.sub(i.albedo.x)))
+    const icy = this.icyOf(i.albedo).toVar();
+    // Snow's finer patches near the camera (WP-2.45, D-248): the drawn surface's steepness, less
+    // of the coarse noise, fine noise, knobs of rock and snow-dusted ledges, all faded out by
+    // SNOW_FINE.range, so the far snowlines keep the coarse cover.
+    const distance = (i.distance ?? float(1e9)) as F;
+    const near = this.fineSnow
+      .mul(smoothstep(SNOW_FINE.range[1], SNOW_FINE.range[0], distance))
+      .mul(this.enabled)
       .toVar();
-    const snowDecision = this.snowSmooth(t, steep as unknown as F, moisture, icy as F).add(
-      noise.mul(SNOW_PATCH),
+    const steepSnow = (
+      i.drawnSteep
+        ? mix(
+            steep,
+            i.drawnSteep,
+            this.fineSnow.mul(smoothstep(SNOW_FINE.drawn[1], SNOW_FINE.drawn[0], distance)),
+          )
+        : steep
+    ).toVar();
+    const coldWet = smoothstep(0, -5, t)
+      .mul(max(smoothstep(0.03, 0.2, moisture), icy))
+      .toVar();
+    const fine = this.snowFineTerms(
+      i.wrapped,
+      meters as unknown as F,
+      steepSnow as unknown as F,
+      i.height,
+      coldWet as unknown as F,
+      near as unknown as F,
+    );
+    // The lee holds snow and the wind scours the windward side, near the camera.
+    const lee = this.leeOf(i.slope, i.up)
+      .mul(smoothstep(SNOW_FINE.leeSteep[0], SNOW_FINE.leeSteep[1], steep))
+      .mul(coldWet)
+      .mul(near.mul(SNOW_FINE.lee));
+    const patch = noise
+      .mul(SNOW_PATCH)
+      .mul(float(1).sub(near.mul(SNOW_FINE.coarseCut)))
+      .add(fine.snow)
+      .add(lee)
+      .toVar();
+    const snowDecision = this.snowSmooth(t, steepSnow as unknown as F, moisture, icy as F).add(
+      patch,
     ) as F;
     const edgeOf = (decision: F, rag: F): CoverEdge => {
       const change = fwidth(decision);
@@ -791,12 +1196,22 @@ export class LandShading {
       hollow.assign(d.height.mul(soft));
       drift.assign(d.gradient);
     });
-    const rock = this.rockCover(
-      steep as unknown as F,
-      noise as unknown as F,
-      vegetated,
-      edgeOf(this.rockDecision(steep as unknown as F, noise as unknown as F), rag as unknown as F),
-      icy as unknown as F,
+    // The knobs bare rock where the snow would lie without them (WP-2.45).
+    const knobRock = fine.knob
+      .mul(smoothstep(0.3, 0.6, snowDecision.add(fine.knob.mul(0.9))))
+      .toVar();
+    const rock = max(
+      this.rockCover(
+        steepSnow as unknown as F,
+        noise as unknown as F,
+        vegetated,
+        edgeOf(
+          this.rockDecision(steepSnow as unknown as F, noise as unknown as F),
+          rag as unknown as F,
+        ),
+        icy as unknown as F,
+      ),
+      knobRock,
     ).toVar();
     // The ice sheet's bare ice, and its tone: darker in the hollows, grayer when steeper.
     const ice = icy.mul(float(1).sub(rock)).toVar();
@@ -830,16 +1245,26 @@ export class LandShading {
     a = this.wet(a);
 
     // Snow lies under evergreen canopy more than on it: forests stay dark in winter.
+    const snowEdge = edgeOf(snowDecision, rag as unknown as F);
     const snow = this.snowCover(
       t as unknown as F,
-      steep as unknown as F,
+      steepSnow as unknown as F,
       moisture,
-      noise.mul(SNOW_PATCH) as F,
-      edgeOf(snowDecision, rag as unknown as F),
+      patch as unknown as F,
+      snowEdge,
       icy as unknown as F,
     )
       .mul(float(1).sub(evergreen.mul(0.6)))
       .toVar();
+    // The snow's lip (WP-2.45, D-250): meters from the snow's edge, from its decision's gradient
+    // on the surface (screen derivatives here, in uniform control flow).
+    const lip = this.snowLip(
+      snowDecision.add(snowEdge.rag) as F,
+      i.wrapped,
+      i.up,
+      meters as unknown as F,
+      steepSnow as unknown as F,
+    );
     // Snow varies with the detail noise, darkens in the drifts' hollows and grays a little on
     // steeper ground, so a snowfield reads as a surface under an overcast sky too.
     // Its shade goes blue-gray, never toward a neutral or warm gray (WP-2.44, D-247).
@@ -847,8 +1272,14 @@ export class LandShading {
     const shade = float(1).sub(snowTone).max(0);
     const snowAlbedo = this.snowColor
       .mul(snowTone)
-      .mul(vec3(1).sub(vec3(...SNOW_SHADE_TINT).mul(shade)));
+      .mul(vec3(1).sub(vec3(...SNOW_SHADE_TINT).mul(shade)))
+      // The lip's face in a blue shade.
+      .mul(mix(vec3(1), vec3(...SNOW_LIP.faceColor), lip.face.mul(SNOW_LIP.face)));
     a = mix(a, snowAlbedo, snow) as V3;
+    // The blue shadow along the snow's edge, on the ground outside it.
+    a = a.mul(
+      mix(vec3(1), vec3(...SNOW_LIP.shadowColor), lip.shadow.mul(SNOW_LIP.shadowStrength)),
+    ) as V3;
     const snowy = max(snow, ice.mul(float(1).sub(snow)));
 
     return {
@@ -856,6 +1287,7 @@ export class LandShading {
       snow: snow.mul(this.enabled) as F,
       snowy: snowy.mul(this.enabled) as F,
       drift: drift.mul(snowy.mul(this.enabled)) as unknown as V3,
+      lip: lip.gradient.mul(this.enabled) as unknown as V3,
       canopy: cover.mul(this.enabled) as F,
       rock: rock.mul(this.enabled) as F,
       dry: dryRock.mul(this.enabled) as F,

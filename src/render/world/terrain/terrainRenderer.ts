@@ -175,7 +175,7 @@ import {
   SLOT_BYTES,
 } from '../../common/terrain/cutGrid';
 import { cutInputs, FRAME_VEC4S, INSTANCE_VEC4S, meshInputs } from './terrainInputs';
-import type { CutBuffers, TerrainInputs } from './terrainInputs';
+import type { CutBuffers, SurfaceLift, TerrainInputs } from './terrainInputs';
 
 /** 32-bit words per slot of the shared grid's pool. */
 const SLOT_WORDS = CUT_VERTICES * CUT_VERTEX_WORDS;
@@ -814,12 +814,28 @@ export class TerrainRenderer {
   private buildMaterial(holes = false): MeshBasicNodeMaterial {
     const radius = this.world?.radius ?? 1e6;
     // What the materials read of a tile: per-mesh attributes, or the shared grid (WP-2.13c).
+    // The snow's depth (WP-2.45, D-249): the drawn surface rises where snow lies near the
+    // camera, in the position every pass shares (the ground, its pre-pass, the mouths and the
+    // canopy shell over it); the ground under it, and all that stands on it, keeps its height.
+    const lift: SurfaceLift = (q) =>
+      this.land.snowDepth({
+        at: q.at,
+        dir: q.dir,
+        height: q.height,
+        normal: q.normal,
+        albedo: q.color,
+        wrapped: q.wrapped,
+        climate: this.climate.sample(q.dir),
+        settled: this.habitability.sample(q.dir),
+        roadGap: () => roads.gap(q.dir, q.roadStart, q.roadCount),
+      });
     const inputsFor = (prefix: string, shell = false): TerrainInputs =>
       this.cut
         ? cutInputs(
             prefix,
             shell ? this.cut.shellBuffers : holes ? this.cut.mouthBuffers : this.cut.buffers,
             radius,
+            lift,
           )
         : meshInputs(prefix);
     const inputs = inputsFor('vTerrain');
@@ -981,6 +997,7 @@ export class TerrainRenderer {
         snow: float(0).toVar(),
         snowy: float(0).toVar(),
         drift: vec3(0).toVar(),
+        lip: vec3(0).toVar(),
         canopy: float(0).toVar(),
         rock: float(0).toVar(),
         dry: float(0).toVar(),
@@ -1001,11 +1018,14 @@ export class TerrainRenderer {
           landform: inputs.landform,
           settled: this.habitability.sample(radial),
           fieldPoint: normalize(planet).mul(radius),
+          drawnSteep: facetSteep,
+          distance,
         });
         ground.albedo.assign(g.albedo);
         ground.snow.assign(g.snow);
         ground.snowy.assign(g.snowy);
         ground.drift.assign(g.drift);
+        ground.lip.assign(g.lip);
         ground.canopy.assign(g.canopy);
         ground.rock.assign(g.rock);
         ground.dry.assign(g.dry);
@@ -1018,9 +1038,12 @@ export class TerrainRenderer {
       const canopy = ground.canopy.toVar();
       // Drifts on snow and bare ice (WP-2.42b): the normal tilts over a gentle height field,
       // so a snowfield's sunlit and shaded sides differ; within DRIFT_RANGE.
+      // The snow's lip (WP-2.45): its surface rising inward over its edge.
       const drifted = bumpNormal(
         normal,
-        ground.drift.mul(smoothstep(DRIFT_RANGE, DRIFT_RANGE * 0.5, distance)) as typeof normal,
+        ground.drift
+          .mul(smoothstep(DRIFT_RANGE, DRIFT_RANGE * 0.5, distance))
+          .add(ground.lip) as typeof normal,
       ).toVar();
       // Micro-facets on bare dry land near a low camera: water,
       // towns and the canopy keep the smooth normal, and roads draw over them.
