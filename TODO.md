@@ -94,7 +94,7 @@ Decided on 2026-12-01: D-131 (the shared build budget stays at 8 ms), D-132 (zon
 
 Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): one line each, with the ids, the branch, the subject and the date. The merge that brings an id to `main` deletes its line.
 
-- WP-2.47, WP-2.48, D-258 to D-265 and P-035: `claude/vigilant-bohr-26kl2c`, cameras above the drawn snow, the glide's and the gorge's cost, painted bark and leaves, 2026-12-04. P-035 used.
+- D-258 to D-265: `claude/vigilant-bohr-26kl2c`, held for WP-2.47 (cameras above the drawn snow) and WP-2.48 (the glide's and the gorge's cost), 2026-12-04.
 
 ## Known Gaps
 
