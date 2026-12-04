@@ -59,7 +59,7 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 
 Open entries in `docs/decision-log.md`, each with what the code does today and a recommendation.
 
-- [ ] **D-252 to D-257** (WP-2.46, painterly trees): the crowns' lumps, culling and normal blend (D-252), color by value and four new leaf colors (D-253), firs as drooping skirts and flared, bent trunks (D-254), the far crowns' light and the wrap at the band's edge (D-255), the near trees' budget of 12 to 420 triangles and its cost (D-256), the leafless shell's pale wall in winter (D-257). Recommended: all as built; D-256 judged by the G14's walk, with a middle model at 150 to 350 m if it misses 60 fps; D-257 left to WP-2.16.
+- [ ] **D-252 to D-257** (WP-2.46, painterly trees): the crowns' lumps, culling and normal blend (D-252), color by value and four new leaf colors (D-253), firs as drooping skirts and flared, bent trunks (D-254), the far crowns' light, the wrap and the conifers' fill (D-255), the near trees' budget of 12 to 420 triangles and its cost (D-256), the leafless shell's pale wall in winter (D-257). Recommended: all as built; D-256 judged by the G14's walk, with a middle model at 150 to 350 m if it misses 60 fps; D-257 left to WP-2.16.
 - [ ] **D-096** the free camera: every build until phase 4, then `?dev`; P copies the view, G toggles collision; the wheel sets speed, not the field of view.
 - [ ] **P-002** the shape of the difficulty curve (cap 100 is set, D-052); **P-005** binding versus defeating an aspect.
 - [ ] **D-158** faction switching: recommended, a new game only for now.
@@ -118,7 +118,7 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 - [ ] WP-2.44's large snow blotch on the ridges' north side, 3 to 5 km out, stays one blotch (WP-2.45): the finer patches fade out from 3 km.
 - [ ] Snow's depth leaves the lee out (the fragment's patches take it, the vertex's estimate does not), and the meshes of `?cdlod=0` take no depth (WP-2.45, D-249).
 - [ ] Small bare rocks in snow can still read as a few dark dots on gentle snowfields seen from above (WP-2.45's edge views).
-- [ ] Firs seen from their shaded side at walking height are still near black (WP-2.46's conifer view): the tiers' lips and lower faces turn from the sun, and the conifer ramp is dark; the wrap (D-255) lightens the broadleaf crowns more than the firs.
+- [ ] Trunks seen against the light stay near black (WP-2.46's conifer view): the crowns' fill (D-255) is for foliage only, so the firs' dark green crowns stand on black trunks.
 - [ ] Crown silhouettes stay polygonal at 7 to 10 sides, visible on a crown that fills a quarter of the screen (WP-2.46, D-252); option 3's leaf cards along the rim are the intended fix.
 - [ ] The leafless shell draws a pale wall behind bare trees in winter (WP-2.46's winter view, D-257); unchanged by WP-2.46.
 - [ ] The trees' triangles per frame rose about sevenfold (0.12 M to 0.73 M at the walk's median, WP-2.46, D-256); the G14's walk decides whether a middle model is needed.
