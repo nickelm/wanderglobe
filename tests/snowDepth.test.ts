@@ -22,7 +22,6 @@ describe("snow's finer patches and depth (WP-2.45)", () => {
 
   it('fades the finer patches before the depth range ends and keeps the far cover', () => {
     expect(SNOW_FINE.range[0]).toBeLessThan(SNOW_FINE.range[1]);
-    expect(SNOW_FINE.drawn[1]).toBeLessThanOrEqual(SNOW_FINE.range[0]);
     expect(SNOW_DEPTH.range[1]).toBeLessThanOrEqual(SNOW_FINE.range[0]);
   });
 

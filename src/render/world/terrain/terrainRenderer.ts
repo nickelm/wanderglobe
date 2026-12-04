@@ -1018,7 +1018,6 @@ export class TerrainRenderer {
           landform: inputs.landform,
           settled: this.habitability.sample(radial),
           fieldPoint: normalize(planet).mul(radius),
-          drawnSteep: facetSteep,
           distance,
         });
         ground.albedo.assign(g.albedo);

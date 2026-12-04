@@ -111,11 +111,6 @@ export interface LandInputs {
   settled?: F;
   /** The point on the sea-level sphere (m) for the field it lies in; default `up` times the radius. */
   fieldPoint?: V3;
-  /**
-   * The drawn surface's steepness (tan of its slope at true scale, from the smooth normal):
-   * near the camera snow and rock follow it (WP-2.45, `SNOW_FINE.drawn`).
-   */
-  drawnSteep?: F;
   /** Distance from the camera (m): snow's finer patches fade with it (WP-2.45). */
   distance?: F;
 }
@@ -269,7 +264,6 @@ export const SNOW_DRIFTS = [
  */
 export const SNOW_FINE = {
   range: [3000, 5500],
-  drawn: [600, 1500],
   coarseCut: 0.4,
   noise: [
     { cell: 32, weight: 0.5 },
@@ -803,7 +797,7 @@ export class LandShading {
   /**
    * Snow's finer patches (WP-2.45, `SNOW_FINE`): what the snow's decision gains or loses near the
    * camera (`snow`: the fine noise and the snow-dusted ledges on steep rock where it is cold,
-   * `coldWet` 0..1) and the knobs' bare rock (`knob`, 0..1, which the caller cuts from the decision where snow lies), each faded where its
+   * `coldWet` 0..1) and the knobs' bare rock (`knob`, 0..1, which the caller draws over the snow), each faded where its
    * cells shrink under a few pixels of `footprint` (m), all times `near` (0..1). Everything is a
    * function of the place (`wrapped`, the height), so it holds across levels of detail. No
    * derivatives: it runs in a branch.
@@ -843,8 +837,8 @@ export class LandShading {
         float(SNOW_FINE.knob[1]),
         smoothstep(SNOW_FINE.knobSteep[0], SNOW_FINE.knobSteep[1], steep),
       ).sub(cluster.mul(0.25));
-      // A crisp edge, softened over about a pixel.
-      const blur = max(m.mul(0.06), 0.025);
+      // A firm edge, softened over a few pixels (crisper ones aliased into dashes at a grazing view).
+      const blur = max(m.mul(0.25), 0.08);
       const knobs = smoothstep(threshold.sub(blur), threshold.add(blur), knobNoise).mul(
         visible(k0),
       );
@@ -1158,7 +1152,7 @@ export class LandShading {
     // step (the faint lines of WP-2.42c), so the climate comes from `ClimateTexture.sampleFine`.
     const soft = this.softCover;
     const icy = this.icyOf(i.albedo).toVar();
-    // Snow's finer patches near the camera (WP-2.45, D-248): the drawn surface's steepness, less
+    // Snow's finer patches near the camera (WP-2.45, D-248): less
     // of the coarse noise, fine noise, knobs of rock and snow-dusted ledges, all faded out by
     // SNOW_FINE.range, so the far snowlines keep the coarse cover.
     const distance = (i.distance ?? float(1e9)) as F;
@@ -1166,22 +1160,13 @@ export class LandShading {
       .mul(smoothstep(SNOW_FINE.range[1], SNOW_FINE.range[0], distance))
       .mul(this.enabled)
       .toVar();
-    const steepSnow = (
-      i.drawnSteep
-        ? mix(
-            steep,
-            i.drawnSteep,
-            this.fineSnow.mul(smoothstep(SNOW_FINE.drawn[1], SNOW_FINE.drawn[0], distance)),
-          )
-        : steep
-    ).toVar();
     const coldWet = smoothstep(1, -3, t)
       .mul(max(smoothstep(0.03, 0.2, moisture), icy))
       .toVar();
     const fine = this.snowFineTerms(
       i.wrapped,
       meters as unknown as F,
-      steepSnow as unknown as F,
+      steep as unknown as F,
       i.height,
       coldWet as unknown as F,
       near as unknown as F,
@@ -1191,20 +1176,13 @@ export class LandShading {
       .mul(smoothstep(SNOW_FINE.leeSteep[0], SNOW_FINE.leeSteep[1], steep))
       .mul(coldWet)
       .mul(near.mul(SNOW_FINE.lee));
-    const smooth = this.snowSmooth(t, steepSnow as unknown as F, moisture, icy as F);
-    const unknobbed = noise
+    const smooth = this.snowSmooth(t, steep as unknown as F, moisture, icy as F);
+    const patch = noise
       .mul(SNOW_PATCH)
       .mul(float(1).sub(near.mul(SNOW_FINE.coarseCut)))
       .add(fine.snow)
       .add(lee)
       .toVar();
-    // The knobs cut the decision only where snow lies, so their edges draw no ring of thin snow
-    // and no lip on bare ground.
-    const knobCut = fine.knob
-      .mul(0.9)
-      .mul(smoothstep(0.45, 0.65, smooth.add(unknobbed)))
-      .toVar();
-    const patch = unknobbed.sub(knobCut).toVar();
     const snowDecision = smooth.add(patch) as F;
     const edgeOf = (decision: F, rag: F): CoverEdge => {
       const change = fwidth(decision);
@@ -1231,15 +1209,16 @@ export class LandShading {
       hollow.assign(d.height.mul(soft));
       drift.assign(d.gradient);
     });
-    // The knobs bare rock where the snow would lie without them (WP-2.45).
-    const knobRock = fine.knob.mul(smoothstep(0.45, 0.65, smooth.add(unknobbed))).toVar();
+    // The knobs bare rock inside the snow (WP-2.45), drawn over it rather than cut from its
+    // decision, so they add no edge, ring or lip of the snow's own (a cut drew thin slivers).
+    const knobRock = fine.knob.mul(smoothstep(0.5, 0.7, snowDecision)).toVar();
     const rock = max(
       this.rockCover(
-        steepSnow as unknown as F,
+        steep as unknown as F,
         noise as unknown as F,
         vegetated,
         edgeOf(
-          this.rockDecision(steepSnow as unknown as F, noise as unknown as F),
+          this.rockDecision(steep as unknown as F, noise as unknown as F),
           rag as unknown as F,
         ),
         icy as unknown as F,
@@ -1281,13 +1260,14 @@ export class LandShading {
     const snowEdge = edgeOf(snowDecision, rag as unknown as F);
     const snow = this.snowCover(
       t as unknown as F,
-      steepSnow as unknown as F,
+      steep as unknown as F,
       moisture,
       patch as unknown as F,
       snowEdge,
       icy as unknown as F,
     )
       .mul(float(1).sub(evergreen.mul(0.6)))
+      .mul(float(1).sub(knobRock))
       .toVar();
     // The snow's lip (WP-2.45, D-250): meters from the snow's edge, from its decision's gradient
     // on the surface (screen derivatives here, in uniform control flow).
@@ -1296,7 +1276,7 @@ export class LandShading {
       i.wrapped,
       i.up,
       meters as unknown as F,
-      steepSnow as unknown as F,
+      steep as unknown as F,
     );
     // Snow varies with the detail noise, darkens in the drifts' hollows and grays a little on
     // steeper ground, so a snowfield reads as a surface under an overcast sky too.
