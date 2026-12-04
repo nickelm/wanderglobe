@@ -29,7 +29,8 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 | WP-2.42 | Smooth shading on soft ground              | done        | P-029, D-230; 2.42a to c (2.42c: smooth everywhere); D-226, D-229, D-232 to D-236; signed off 2026-12-03. |
 | WP-2.43 | Painted ground                             | done        | P-033 option 4; 2.43a and b; D-237 to D-241; signed off 2026-12-03.                                       |
 | WP-2.44 | The painted ground, refined                | done        | D-244 to D-247; signed off 2026-12-04.                                                                    |
-| WP-2.45 | Snow with depth, in finer patches          | handed over | Niklas, 2026-12-04; D-248 to D-251 open.                                                                  |
+| WP-2.45 | Snow with depth, in finer patches          | done        | D-248 to D-251 hold; signed off 2026-12-04.                                                               |
+| WP-2.46 | Painterly trees                            | in progress | P-034 option 2; D-252 to D-257 reserved.                                                                  |
 | WP-2.35 | Openings, the layered ground               | open        | P-025 package 1; D-110, D-111.                                                                            |
 | WP-2.36 | Indoor light and the transition            | open        | P-025 package 2; D-114.                                                                                   |
 | WP-2.24 | Movement tuning                            | open        | P-019 package 5.                                                                                          |
@@ -75,13 +76,7 @@ Decided on 2026-11-30: P-026, landmarks and megastructures (D-123 to D-130): wor
 
 Decided on 2026-11-27: P-016, small-scale structure (D-065 to D-075), now WP-2.1 to WP-2.8 in the build order; P-017, terrain level of detail (D-076 to D-082), with its benchmark as WP-1.11 and nine terrain packages for phase 2.
 
-- [ ] **P-034** painterly trees: recommended, crowns of a few lumpy masses with soft normals and painted leaf clusters, as a package after WP-2.44.
-- [ ] **D-248** snow's finer patches (WP-2.45): recommended, as built (fine noise, small bare rocks, ledges and the lee within 3 to 5.5 km); curvature from a level-independent field later, with WP-2.15.
-- [ ] **D-249** snow's depth as a drawn layer (WP-2.45): recommended, as built (0.25 to 0.6 m and up to 0.5 m of drifts where snow lasts the year, 0.12 m at most in a lowland winter, none in towns and by roads, within 400 to 1,200 m).
-- [ ] **D-250** the snow's lip and blue shadow (WP-2.45): recommended, as built (a lip of 0.9 m in the shading, a blue band 2 m wide outside every snow edge; D-247's bare ice kept).
-- [ ] **D-251** the walker's feet in deep snow (WP-2.45): recommended, they sink by the depth for now; wading at half the depth with WP-2.24.
-
-Decided on 2026-12-04: D-244 to D-247 as recommended (WP-2.44 signed off: "It looks great. The dirty snow is gone.").
+Decided on 2026-12-04: D-244 to D-247 as recommended (WP-2.44 signed off: "It looks great. The dirty snow is gone."); D-248 to D-251 as recommended (WP-2.45 signed off), snow that follows gullies and ribs moved to WP-2.15; P-034 option 2 as WP-2.46, option 3's leaf cards later.
 Decided on 2026-12-03: D-237 to D-241 as recommended (WP-2.43, the painted ground, signed off: "It looks amazing. And it is very fast.").
 Decided on 2026-12-03: D-232 to D-235 as built (WP-2.42c: soft cover edges, snow on the canopy as a share of the ground's, smooth noise on rock, the climate filtered in the shader).
 Decided on 2026-12-03: D-236, the terrain's depth pre-pass on by default again, with a depth bias by the triangle's slope that closes the holes of D-099 (Niklas checked them facing the sunset).
@@ -97,8 +92,8 @@ Decided on 2026-12-01: D-131 (the shared build budget stays at 8 ms), D-132 (zon
 
 Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): one line each, with the ids, the branch, the subject and the date. The merge that brings an id to `main` deletes its line.
 
-- D-248 to D-251: `claude/vigilant-bohr-26kl2c`, reserved with WP-2.44 and not used there; used by WP-2.45 (snow with depth in finer patches), 2026-12-04.
-- D-252 to D-257 and WP-2.45: `claude/vigilant-bohr-26kl2c`, snow with depth in finer patches (Niklas's review of WP-2.44), 2026-12-04. WP-2.45 used; D-252 to D-257 not used.
+- D-252 to D-257: `claude/vigilant-bohr-26kl2c`, reserved with WP-2.45 and not used there; held for WP-2.46 (painterly trees), 2026-12-04.
+- WP-2.46: `claude/vigilant-bohr-26kl2c`, painterly trees (P-034, option 2), 2026-12-04.
 
 ## Known Gaps
 
@@ -119,7 +114,7 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 - [ ] Biome borders at the 1.5 km scale come from the global cell under a jittered position in the tile synthesis and can show a straight stretch with a corner from afar (WP-2.44's field view from 300 m, right): a finer jitter there would change the world's tiles (`GENERATOR_VERSION`).
 - [ ] The overcast preset's deck lies about 900 m above the ground, below the high ranges' ridges, so their overcast renders are sunlit (WP-2.44); a higher deck, or a preset for mountains, is wanted to judge snow under cloud.
 - [ ] The ice sheet's blue ice shows as a pale ring round its rock outcrops (WP-2.44's ridges): where the firn thins on steeper ground before the rock; whether that reads as ice or as a halo is for Niklas.
-- [ ] Snow's finer patches follow noise, not the ground's shape (WP-2.45, D-248): curvature from the mesh changes with the level of detail, so gullies and ribs do not yet decide where snow lies; a level-independent field (with WP-2.15's micro-relief) would.
+- [ ] Snow's finer patches follow noise, not the ground's shape (WP-2.45, D-248): curvature from the mesh changes with the level of detail, so gullies and ribs do not yet decide where snow lies; a level-independent field comes with WP-2.15 (moved there at sign-off).
 - [ ] WP-2.44's large snow blotch on the ridges' north side, 3 to 5 km out, stays one blotch (WP-2.45): the finer patches fade out from 3 km.
 - [ ] Snow's depth leaves the lee out (the fragment's patches take it, the vertex's estimate does not), and the meshes of `?cdlod=0` take no depth (WP-2.45, D-249).
 - [ ] Small bare rocks in snow can still read as a few dark dots on gentle snowfields seen from above (WP-2.45's edge views).

@@ -1,6 +1,6 @@
 # P-034: Painterly trees
 
-Status: open
+Status: in build order
 Date: 2026-12-03
 Origin: Niklas, signing off WP-2.43 (2026-12-03)
 Phase: 2
@@ -41,4 +41,4 @@ Judge it on renders of a broadleaf wood's edge, a conifer forest, a lone oak in 
 
 ## Decision
 
-Open.
+Niklas, 2026-12-04: "Accept your recommendations and proceed." Option 2 as WP-2.46, after WP-2.45 and before WP-2.16; option 3's painted leaf cards within 150 m later, once option 2's look and cost are judged.

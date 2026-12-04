@@ -151,29 +151,30 @@ WP-2.1 to WP-2.8 come from P-016, which holds their design and the figures they 
 20. WP-2.43 Painted ground
 21. WP-2.44 The painted ground, refined
 22. WP-2.45 Snow with depth, in finer patches
-23. WP-2.35 Openings for every kind, and the layered ground
-24. WP-2.36 Indoor light and the transition
-25. WP-2.24 Movement tuning
-26. WP-2.23 Flying mount
-27. WP-2.5 The zone tier
-28. WP-2.15 Micro-relief by terrain type
-29. WP-2.32 Meso relief
-30. WP-2.6 Footpaths and game trails
-31. WP-2.10 Clouds that move with the weather
-32. WP-2.16 GPU placement and culling; trees replace the near shell
-33. WP-2.33 The near cover layer
-34. WP-2.17 Local variation
-35. WP-2.34 Micro detail
-36. WP-2.37 Natural caves as contained shapes
-37. WP-2.38 Natural landmarks: fewer, varied, in place
-38. WP-2.7 The diorama grammar and kit
-39. WP-2.8 Ambient placement
-40. WP-2.28 Lamps and smoke
-41. WP-2.18 Impostors for lines and singles
-42. WP-2.19 Horizon-map culling and the memory governor
-43. WP-2.25 Keybindings, settings and keyboard lock
-44. WP-2.26 Swimming
-45. WP-2.27 Gamepad
+23. WP-2.46 Painterly trees
+24. WP-2.35 Openings for every kind, and the layered ground
+25. WP-2.36 Indoor light and the transition
+26. WP-2.24 Movement tuning
+27. WP-2.23 Flying mount
+28. WP-2.5 The zone tier
+29. WP-2.15 Micro-relief by terrain type
+30. WP-2.32 Meso relief
+31. WP-2.6 Footpaths and game trails
+32. WP-2.10 Clouds that move with the weather
+33. WP-2.16 GPU placement and culling; trees replace the near shell
+34. WP-2.33 The near cover layer
+35. WP-2.17 Local variation
+36. WP-2.34 Micro detail
+37. WP-2.37 Natural caves as contained shapes
+38. WP-2.38 Natural landmarks: fewer, varied, in place
+39. WP-2.7 The diorama grammar and kit
+40. WP-2.8 Ambient placement
+41. WP-2.28 Lamps and smoke
+42. WP-2.18 Impostors for lines and singles
+43. WP-2.19 Horizon-map culling and the memory governor
+44. WP-2.25 Keybindings, settings and keyboard lock
+45. WP-2.26 Swimming
+46. WP-2.27 Gamepad
 
 Every terrain package (WP-2.11 to WP-2.19) ends with the benchmark of WP-1.11 and its table in P-017's appendix; every ground-detail package but the kit (WP-2.29, WP-2.30, WP-2.32 to WP-2.34) with the same benchmark and its table in P-022's appendix.
 
@@ -360,9 +361,15 @@ Split on 2026-12-02 into four parts, in this order, each leaving the app working
 
 Signed off 2026-12-02 (Niklas: it runs well, 60 fps at full screen on his large screen; the pops are acceptable; little new shape at walking height, as D-175 expected; D-175 to D-179 decided). His run on the G14's NVIDIA adapter at 5121 × 2160 (P-017, appendix): the summit at 58.8 fps with 6.9 ms of GPU time at the median (46.3 at WP-2.13 on the integrated adapter, so the two are not directly comparable), the walk at 60 fps with 7.6 ms; the summit filled the slot pool (512), which brings the 11-float vertex into WP-2.40 (D-177). His notes, carried elsewhere: a sawtooth along some mountain ridges and peaks of one sharp vertex (WP-2.40, with his screenshot); smooth shading on soft ground and facets only on craggy rock (P-029); gardens and streets out of line and settlements without their ground texture (known gaps); the walk under the canopy (known gaps).
 
+### WP-2.46 Painterly trees
+
+P-034, option 2 (Niklas, 2026-12-04: "Accept your recommendations"), after his review of WP-2.43: "I think we need to go away from the strict low-poly and stereotypical trees to something that looks like a little more painterly and stylized." The scope: a crown generator in code that builds each near tree's crown from three to seven smooth, overlapping lumps, each lump's normals taken from its own center and blended into the crown's, so a crown is lit as one rounded mass with a bright top and sun side and a dark underside; color by value, a gradient from a dark core to a light rim with the kit's few hues, not shades per face; conifers as tiers of drooping, rounded skirts, not straight cones; trunks that flare at the base and bend a little; solid geometry, no alpha, about 150 to 400 triangles per near tree; every species of the kit (fir, pine, oak, broadleaf, birch, poplar, acacia, shrub, the dead tree) and the bare winter models, with the seasons' colors kept (`docs/visual-style.md`, Trees: Seasons); the far models and the canopy shell keep their counts, but their shading is matched to the new near trees at the band's edge (D-233), so that near trees, far models and the shell read as one forest. The style guide's Trees section changes in the same commit: soft volume light and lumpy crowns, no faceted icospheres; buildings, props and figures keep their flat faces until P-028 decides otherwise. Option 3's painted leaf cards within 150 m come later, once this package's look and cost are judged.
+
+**Done when:** renders before and after of a broadleaf wood's edge, a conifer forest, a lone oak in a meadow, birches by a river and a winter forest, each at walking height and from 300 m, with the near band's edge in view in at least one; the model previews of every species (`tools/models.preview.ts`, `tools/trees.preview.ts`); the benchmark's walk and forest path on lavapipe with and without the new crowns, the triangle counts per frame, and Niklas's G14 command block.
+
 ### WP-2.15 Micro-relief by terrain type
 
-P-017, package 6: hillocks on soft ground first, then the other kinds one at a time, each with renders (`hover`, `skid`, a gorge rim, a moraine) and the style guide updated in the same commit.
+P-017, package 6: hillocks on soft ground first, then the other kinds one at a time, each with renders (`hover`, `skid`, a gorge rim, a moraine) and the style guide updated in the same commit. From WP-2.45 (D-248): a curvature of the ground that holds across the levels of detail, so that snow fills gullies and hollows and convex ribs stand bare, as in Niklas's photograph of a cirque (`tools/out/feedback/snow-reference-2026-12-04.webp`).
 
 **Done when:** Niklas signs off the look on the renders.
 
@@ -616,7 +623,7 @@ Built 2026-12-03, handed over as one package. **Snow** (D-247): `COVER_DEBUG=1` 
 
 Signed off 2026-12-04 (Niklas: "It looks great. The dirty snow is gone. … The textures painted on the ground look good to me."); D-244 to D-247 hold as recommended. On the G14's NVIDIA GPU at 2880 × 1800 the paint costs 0.3 ms on the summit and 1.1 ms on the walk at the median, both at about 110 fps (P-017's appendix).
 
-### WP-2.45 Snow with depth, in finer patches — handed over
+### WP-2.45 Snow with depth, in finer patches — done
 
 Niklas, signing off WP-2.44 (2026-12-04): "The snow shows in parts of a mountain side not too steep; this is good. But ideally the snow has some depth (at the moment, it is just flat). Also, the blotches of snow at the moment are a little 'too large'; you should have more fine-grained patches of snow", with a photograph of a snowy cirque (`tools/out/feedback/snow-reference-2026-12-04.webp`): snow fills gullies, ledges and the gentle ground between outcrops, rock ribs and buttresses stand bare and dark, small rocks and snow-dusted ledges break both up into patches of a few meters to a few tens of meters, and a snow edge on rock shows its thickness. And on the edge of WP-2.44's bare ice: "interesting (ice); especially if it was a 'blue shadow' edge of the snow." The scope: snow's cover decided at finer scales near the camera, from what holds snow (slope, curvature: hollows, gullies and ledges hold it, convex ribs shed it; the lee of ridges; the paint's relief), so that patches of a few meters to tens of meters break up today's blotches while the far view keeps its snowlines; snow given depth near the camera, its surface raised by a few decimeters to a meter or two over the ground where it lies (drifts deeper in hollows, thin on ledges), with a visible edge where it meets rock and a blue shadow along that edge; drawn in the renderer from the one height function's ground, never changing it (Rule 12: the ground, walkers and props keep their height; snow depth is a drawn layer); WP-2.44's ring of bare ice reconsidered as the snow edge's blue shadow.
 
@@ -625,6 +632,8 @@ Niklas, signing off WP-2.44 (2026-12-04): "The snow shows in parts of a mountain
 Built 2026-12-04, handed over as one package. **Finer patches** (D-248, `SNOW_FINE` in `landShading.ts`): within 3 km of the camera, fading out by 5.5 km, the fragment's snow decision takes fine noise of 32, 16 and 8 m, small bare rocks of 2 to 4 m drawn over the snow (rare on gentle ground, common on steep ground, gathered by noise of 64 m), snow-dusted ledges every 17 and 45 m of height on rock steeper than about 37° near the snowline, each set only while it spans many pixels, and the lee of the climate's prevailing wind; the coarse noise counts 40% less there. Each term fades with its cells' size in pixels, so the far view and a change of level keep their snowlines. Tried and dropped, each seen in a render: the drawn mesh's own steepness near the camera (the cover changed with the level: a straight line across the snow, the summit path's near snowfield bared), knobs cut from the decision (rings of thin snow on bare rock, dashed slivers along the edge), ledges every 5 m (contour lines on the summit's rock) and ledges from afar (scattered white dashes on whole rock faces). Curvature is not used: from the mesh it changes with the level. **Depth** (D-249, `SNOW_DEPTH`, `LandShading.snowDepth`): the CDLOD cut's shared position node (`cutInputs` in `terrainInputs.ts`, the pre-pass's and the shaded pass's alike) raises the drawn surface where the vertex's estimate of the coarse cover lies, 0.25 to 0.6 m and up to 0.5 m of drifts where snow lasts the year, 0.12 m at most in a lowland winter, none on settled land or within 2 m of a road (`RoadShading.gap`), tapered over the edge and faded from 400 to 1,200 m; a shared vertex is lifted alike by every leaf, from its own data and, for the morph, its parent's at the two source vertices. **Lip and blue shadow** (D-250, `SNOW_LIP`): the snow's edge rises over 0.9 m in the shading, its face blue, and the ground within 2 m outside it takes a blue shadow, only where the decision runs near its threshold and its edge spans a few pixels. **Feet** (D-251): the walker and props stand on the ground and sink into lasting snow by its depth. `OFF=snowPatches` and `OFF=snowDepth` (`?benchOff=`) switch the two parts off; `tests/snowDepth.test.ts` checks the constants (cells dividing the wave period, the ranges' order, the depths' bounds). No `GENERATOR_VERSION` change: the world's pipeline is untouched.
 
 Renders before (`f9b9eda`, `tools/out/wp245-before/`) and after (`tools/out/wp245/`), seed 1983 in clear weather, views in `tools/out/wp245/snow-views.json`, with the contact sheet `tools/out/wp245/wp245-sheet.png` (before, after and 2× crops of each). The summit path's opening view, its first frame from 30 m up, shows the clearest change: the snow's edge over the rock has a pale ring, a rounded lip with a blue line and a soft blue band outside it, and bare rocks break the snowfield behind it. The high slopes at walking height, from 300 m and from 2 km and the ridges keep their snowlines; their patches change only near their edges. WP-2.44's large blotch on the ridges' north side, 3 to 5 km out, is still one blotch: the finer patches fade out there. The benchmark's checks (`CHECKS=1`, every second frame): the summit 0 cracks, 0 T-junctions, 0 coplanar, pops 11 frames (max 1,096, p95 265; WP-2.44: 15, 776, 340); the walk the known crack pixel at 46 s (D-229) and nothing else, pops 6 frames (max 47). The cost: P-017's appendix.
+
+Signed off 2026-12-04 (Niklas: "Accept your recommendations and proceed"); D-248 to D-251 hold as recommended. Snow that follows gullies and ribs moves to WP-2.15. The season decides the snow's extent: the surface temperature's seasonal cosine sets where snow lies, a lowland winter's snow is drawn thin (0.12 m) and only snow that lasts the year deep. Not yet run: the G14 (commands in P-017's appendix).
 
 ## Phase 3: History simulation — next
 
