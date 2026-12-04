@@ -30,7 +30,9 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 | WP-2.43 | Painted ground                             | done        | P-033 option 4; 2.43a and b; D-237 to D-241; signed off 2026-12-03.                                       |
 | WP-2.44 | The painted ground, refined                | done        | D-244 to D-247; signed off 2026-12-04.                                                                    |
 | WP-2.45 | Snow with depth, in finer patches          | done        | D-248 to D-251 hold; signed off 2026-12-04.                                                               |
-| WP-2.46 | Painterly trees                            | handed over | P-034 option 2; D-252 to D-257 open.                                                                      |
+| WP-2.46 | Painterly trees                            | done        | P-034 option 2; D-252 to D-257 hold; signed off 2026-12-04.                                               |
+| WP-2.47 | Cameras above the drawn snow               | in progress | Niklas, 2026-12-04.                                                                                       |
+| WP-2.48 | The glide's and the gorge's cost           | open        | Niklas's NVIDIA run, 2026-12-04.                                                                          |
 | WP-2.35 | Openings, the layered ground               | open        | P-025 package 1; D-110, D-111.                                                                            |
 | WP-2.36 | Indoor light and the transition            | open        | P-025 package 2; D-114.                                                                                   |
 | WP-2.24 | Movement tuning                            | open        | P-019 package 5.                                                                                          |
@@ -59,7 +61,6 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 
 Open entries in `docs/decision-log.md`, each with what the code does today and a recommendation.
 
-- [ ] **D-252 to D-257** (WP-2.46, painterly trees): the crowns' lumps, culling and normal blend (D-252), color by value and four new leaf colors (D-253), firs as drooping skirts and flared, bent trunks (D-254), the far crowns' light, the wrap and the conifers' fill (D-255), the near trees' budget of 12 to 420 triangles and its cost (D-256), the leafless shell's pale wall in winter (D-257). Recommended: all as built; D-256 judged by the G14's walk, with a middle model at 150 to 350 m if it misses 60 fps; D-257 left to WP-2.16.
 - [ ] **D-096** the free camera: every build until phase 4, then `?dev`; P copies the view, G toggles collision; the wheel sets speed, not the field of view.
 - [ ] **P-002** the shape of the difficulty curve (cap 100 is set, D-052); **P-005** binding versus defeating an aspect.
 - [ ] **D-158** faction switching: recommended, a new game only for now.
@@ -77,7 +78,7 @@ Decided on 2026-11-30: P-026, landmarks and megastructures (D-123 to D-130): wor
 
 Decided on 2026-11-27: P-016, small-scale structure (D-065 to D-075), now WP-2.1 to WP-2.8 in the build order; P-017, terrain level of detail (D-076 to D-082), with its benchmark as WP-1.11 and nine terrain packages for phase 2.
 
-Decided on 2026-12-04: D-244 to D-247 as recommended (WP-2.44 signed off: "It looks great. The dirty snow is gone."); D-248 to D-251 as recommended (WP-2.45 signed off), snow that follows gullies and ribs moved to WP-2.15; P-034 option 2 as WP-2.46, option 3's leaf cards later.
+Decided on 2026-12-04: D-244 to D-247 as recommended (WP-2.44 signed off: "It looks great. The dirty snow is gone."); D-248 to D-251 as recommended (WP-2.45 signed off), snow that follows gullies and ribs moved to WP-2.15; P-034 option 2 as WP-2.46, option 3's leaf cards later; D-252 to D-257 as recommended (WP-2.46 signed off: "The new trees look good."), and D-235's and D-251's records confirmed.
 Decided on 2026-12-03: D-237 to D-241 as recommended (WP-2.43, the painted ground, signed off: "It looks amazing. And it is very fast.").
 Decided on 2026-12-03: D-232 to D-235 as built (WP-2.42c: soft cover edges, snow on the canopy as a share of the ground's, smooth noise on rock, the climate filtered in the shader).
 Decided on 2026-12-03: D-236, the terrain's depth pre-pass on by default again, with a depth bias by the triangle's slope that closes the holes of D-099 (Niklas checked them facing the sunset).
@@ -93,7 +94,7 @@ Decided on 2026-12-01: D-131 (the shared build budget stays at 8 ms), D-132 (zon
 
 Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): one line each, with the ids, the branch, the subject and the date. The merge that brings an id to `main` deletes its line.
 
-- D-252 to D-257: `claude/vigilant-bohr-26kl2c`, reserved with WP-2.45 and not used there; all six used by WP-2.46 (painterly trees), 2026-12-04.
+- WP-2.47, WP-2.48, D-258 to D-265 and P-035: `claude/vigilant-bohr-26kl2c`, cameras above the drawn snow, the glide's and the gorge's cost, painted bark and leaves, 2026-12-04. P-035 used.
 
 ## Known Gaps
 
@@ -121,7 +122,7 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 - [ ] Trunks seen against the light stay near black (WP-2.46's conifer view): the crowns' fill (D-255) is for foliage only, so the firs' dark green crowns stand on black trunks.
 - [ ] Crown silhouettes stay polygonal at 7 to 10 sides, visible on a crown that fills a quarter of the screen (WP-2.46, D-252); option 3's leaf cards along the rim are the intended fix.
 - [ ] The leafless shell draws a pale wall behind bare trees in winter (WP-2.46's winter view, D-257); unchanged by WP-2.46.
-- [ ] The trees' triangles per frame rose about sevenfold (0.12 M to 0.73 M at the walk's median, WP-2.46, D-256); the G14's walk decides whether a middle model is needed.
+- [x] The trees' triangles per frame rose about sevenfold (0.12 M to 0.73 M at the walk's median, WP-2.46, D-256): the G14's NVIDIA GPU shows no cost (the walk at 89.5 fps with them, 78.4 without), so no middle model.
 - [ ] On smooth rock a layered-rock region can end in a straight, stepped seam with the strata's lines inside it (WP-2.42c renders, `rock-sandstone-oblique`): the dry rock's tint and strata switch across what looks like a tile's edge, which the per-face speckle hid before. To trace: the vertex's landform mask across a tile boundary.
 - [ ] Forest canopy over coarse mesh cells still shows angular light and dark patches on the foothills (WP-2.42c renders, `lowland-foothills-oblique`): the smooth normal interpolated across large triangles, no longer faces; finer canopy lumps or the shell at a finer level would soften them.
 - [x] Soft canopy under snow showed a pattern of white crowns 40 and 10 m across, a dappled patchwork (WP-2.42b, D-228). WP-2.42c: a share of the ground's snow, gathering on crowns of 6 m only near the camera; from afar a dark frosted forest (D-233).

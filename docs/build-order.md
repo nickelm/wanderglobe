@@ -152,29 +152,31 @@ WP-2.1 to WP-2.8 come from P-016, which holds their design and the figures they 
 21. WP-2.44 The painted ground, refined
 22. WP-2.45 Snow with depth, in finer patches
 23. WP-2.46 Painterly trees
-24. WP-2.35 Openings for every kind, and the layered ground
-25. WP-2.36 Indoor light and the transition
-26. WP-2.24 Movement tuning
-27. WP-2.23 Flying mount
-28. WP-2.5 The zone tier
-29. WP-2.15 Micro-relief by terrain type
-30. WP-2.32 Meso relief
-31. WP-2.6 Footpaths and game trails
-32. WP-2.10 Clouds that move with the weather
-33. WP-2.16 GPU placement and culling; trees replace the near shell
-34. WP-2.33 The near cover layer
-35. WP-2.17 Local variation
-36. WP-2.34 Micro detail
-37. WP-2.37 Natural caves as contained shapes
-38. WP-2.38 Natural landmarks: fewer, varied, in place
-39. WP-2.7 The diorama grammar and kit
-40. WP-2.8 Ambient placement
-41. WP-2.28 Lamps and smoke
-42. WP-2.18 Impostors for lines and singles
-43. WP-2.19 Horizon-map culling and the memory governor
-44. WP-2.25 Keybindings, settings and keyboard lock
-45. WP-2.26 Swimming
-46. WP-2.27 Gamepad
+24. WP-2.47 Cameras above the drawn snow
+25. WP-2.48 The glide's and the gorge's cost
+26. WP-2.35 Openings for every kind, and the layered ground
+27. WP-2.36 Indoor light and the transition
+28. WP-2.24 Movement tuning
+29. WP-2.23 Flying mount
+30. WP-2.5 The zone tier
+31. WP-2.15 Micro-relief by terrain type
+32. WP-2.32 Meso relief
+33. WP-2.6 Footpaths and game trails
+34. WP-2.10 Clouds that move with the weather
+35. WP-2.16 GPU placement and culling; trees replace the near shell
+36. WP-2.33 The near cover layer
+37. WP-2.17 Local variation
+38. WP-2.34 Micro detail
+39. WP-2.37 Natural caves as contained shapes
+40. WP-2.38 Natural landmarks: fewer, varied, in place
+41. WP-2.7 The diorama grammar and kit
+42. WP-2.8 Ambient placement
+43. WP-2.28 Lamps and smoke
+44. WP-2.18 Impostors for lines and singles
+45. WP-2.19 Horizon-map culling and the memory governor
+46. WP-2.25 Keybindings, settings and keyboard lock
+47. WP-2.26 Swimming
+48. WP-2.27 Gamepad
 
 Every terrain package (WP-2.11 to WP-2.19) ends with the benchmark of WP-1.11 and its table in P-017's appendix; every ground-detail package but the kit (WP-2.29, WP-2.30, WP-2.32 to WP-2.34) with the same benchmark and its table in P-022's appendix.
 
@@ -361,7 +363,7 @@ Split on 2026-12-02 into four parts, in this order, each leaving the app working
 
 Signed off 2026-12-02 (Niklas: it runs well, 60 fps at full screen on his large screen; the pops are acceptable; little new shape at walking height, as D-175 expected; D-175 to D-179 decided). His run on the G14's NVIDIA adapter at 5121 × 2160 (P-017, appendix): the summit at 58.8 fps with 6.9 ms of GPU time at the median (46.3 at WP-2.13 on the integrated adapter, so the two are not directly comparable), the walk at 60 fps with 7.6 ms; the summit filled the slot pool (512), which brings the 11-float vertex into WP-2.40 (D-177). His notes, carried elsewhere: a sawtooth along some mountain ridges and peaks of one sharp vertex (WP-2.40, with his screenshot); smooth shading on soft ground and facets only on craggy rock (P-029); gardens and streets out of line and settlements without their ground texture (known gaps); the walk under the canopy (known gaps).
 
-### WP-2.46 Painterly trees — handed over
+### WP-2.46 Painterly trees — done
 
 P-034, option 2 (Niklas, 2026-12-04: "Accept your recommendations"), after his review of WP-2.43: "I think we need to go away from the strict low-poly and stereotypical trees to something that looks like a little more painterly and stylized." The scope: a crown generator in code that builds each near tree's crown from three to seven smooth, overlapping lumps, each lump's normals taken from its own center and blended into the crown's, so a crown is lit as one rounded mass with a bright top and sun side and a dark underside; color by value, a gradient from a dark core to a light rim with the kit's few hues, not shades per face; conifers as tiers of drooping, rounded skirts, not straight cones; trunks that flare at the base and bend a little; solid geometry, no alpha, about 150 to 400 triangles per near tree; every species of the kit (fir, pine, oak, broadleaf, birch, poplar, acacia, shrub, the dead tree) and the bare winter models, with the seasons' colors kept (`docs/visual-style.md`, Trees: Seasons); the far models and the canopy shell keep their counts, but their shading is matched to the new near trees at the band's edge (D-233), so that near trees, far models and the shell read as one forest. The style guide's Trees section changes in the same commit: soft volume light and lumpy crowns, no faceted icospheres; buildings, props and figures keep their flat faces until P-028 decides otherwise. Option 3's painted leaf cards within 150 m come later, once this package's look and cost are judged.
 
@@ -370,6 +372,20 @@ P-034, option 2 (Niklas, 2026-12-04: "Accept your recommendations"), after his r
 Built 2026-12-04, handed over as one package. **Crowns** (D-252, `src/render/common/models/builder.ts`, `spec.ts`): three to seven `soft` lumps per crown, latitude-longitude spheres of 7 to 10 sides and 3 or 4 stacks, overlapping; the builder drops the triangles buried inside another lump, gives each vertex a smooth normal out from its own lump's center blended half into the crown's (`crown.blend` 0.5), and takes no ray-traced occlusion on soft parts, only the ground's darkening toward their foot. **Color by value** (D-253): a crown spec names a `core` and a `rim` group beside its leaf color, and each vertex runs core → leaf → rim by its depth in the crown and its normal's height, per vertex, smooth over the face; four new leaf colors give the birch and the dry kinds their ramps; fall colors and brown keep each vertex's value against the crown's mean (`foliage()`, `crownLuma`). **Conifers and trunks** (D-254): the fir is four `skirt` tiers that droop and curl under at a wavering rim, the pine an umbrella of flattened lumps; every trunk and limb is a `trunk` part, flared over its first meters and bent along a sine, the bare winter models six limbs each and the dead tree three. **Light** (D-255, `forestLayer.ts`): sunlight wraps past a crown's terminator by half of N·L (`CROWN_WRAP`), so crowns seen from their shaded side are dark green rather than black, and the conifers take a fill of sunlight on their side turned from the sun (`crown.fill`, 0.8 near and 0.45 far), since the wrap alone left a backlit fir at sRGB (3, 3, 4), and from 250 m to 1.2 km the crowns' normals lean toward the tree's up by up to 80% (`FAR_LIGHT`), so a forest edge at the near band's edge is lit from above as the shell beside it is. The far models keep their geometry and counts (18 and 28), their crowns soft and shaded by value like the near ones; the shell is unchanged. All sixteen tree specs are rewritten (`src/data/models/tree-*.json`): near trees 82 (shrub) to 390 (oak) triangles, 20 to 70 before; the class budget is 12 to 420 (D-256). The benchmark counts the trees' triangles per frame (`treeTriangles`). `tests/models.test.ts` checks the near and far counts, the welded smooth normals, a crown's light top and dark underside, the rim lighter than the core, the culling, the trunk's flare and the skirt's closed volume. No `GENERATOR_VERSION` change: the trees are a render-side kit and the world's pipeline is untouched.
 
 Renders before (`fe88d2d`, `tools/out/wp246-before/`) and after (`tools/out/wp246/`), seed 1983 in clear weather at 11:00, views in `tools/out/wp246/tree-views.json` (found by `tools/treeViews.preview.ts`; `VIEWS=treeviews` in the render preview), each at 1.7 m and from 300 m, with the contact sheet `tools/out/wp246/wp246-sheet.png` (before, after and 2× crops of the near trees). The broadleaf wood's edge shows the change best: rounded crowns of lumps, light on top and dark beneath, where faceted icospheres with black faces stood. The conifer forest's firs are drooping tiers with lit lips; seen against the light at walking height they are dark green (median sRGB (33, 48, 34)), where before and in the first after renders they were black (3, 3, 4). The lone oak, seen from its shaded side, reads as a cluster of rounded lumps on a bent trunk with a limb. From 300 m the forest edges, 0.6 to 1.2 km out, read as a row of rounded crowns in the shell's green; the conifer edge's near-black row (4,009 pixels at (4, 7, 10)) is a dark green fringe (1,174 pixels under the same threshold, at (21, 35, 28)). The birches by the river show the pale, bent trunks under rounded crowns. The winter forest shows the bare models' flared, bent trunks; the pale wall behind them is the leafless shell, unchanged (D-257). Model previews of every tree in `tools/out/wp246/model-tree-*.png` and the kit in `trees-lineup.png`, `trees-stand-*.png`. The cost (P-017, appendix): on the walk the trees' triangles rise from about 0.12 M to 0.73 M per frame at the median (about sevenfold) and the GPU wait by 16% on lavapipe, the trees' own share of it from 277 to 467 ms (against the run with `OFF=trees`); the draw calls and memory do not change.
+
+Signed off 2026-12-04 (Niklas: "The new trees look good."); D-252 to D-257 hold as recommended. On the G14's NVIDIA GPU at 2880 × 1800 the trees cost nothing the runs resolve: the walk ran at 89.5 fps with them and 78.4 fps with `OFF=trees`, the summit at 105 fps either way (P-017's appendix), so no middle model is needed (D-256). Niklas asked whether trees should take painted textures too, later: P-035.
+
+### WP-2.47 Cameras above the drawn snow
+
+Niklas, signing off WP-2.46 (2026-12-04): "Looks like the camera can go under the new snow at the moment." WP-2.45 draws snow up to about 1.1 m above the one height function's ground (D-249) and leaves the ground alone, so the cameras, which keep their clearance from the ground, can sink below the drawn surface and see it from inside. The scope: a CPU twin of the vertex stage's snow depth (`SNOW_DEPTH`, the coarse cover's estimate at a direction from the climate, the habitability, the roads' gap and the fade with distance), shared by the chase camera, the free camera's collision, the observer and the walker's eye, so each keeps its clearance from the drawn snow's surface; the walker's feet keep D-251 (they sink, wading comes with WP-2.24); never a change to the ground or to the height function (Rule 12). A test that the twin matches the vertex stage's depth within a few centimeters on sample directions.
+
+**Done when:** a render or a scripted path that put a camera under the snow before (low chase camera on a snowfield, the free camera skimming a drift) keeps it above after; the test passes; the benchmark's checks hold.
+
+### WP-2.48 The glide's and the gorge's cost
+
+Niklas's run of WP-2.46 on the G14's NVIDIA GPU (2026-12-04) measured the glide at 35 fps (GPU 27.9 ms at the median) and the gorge at 44 fps (21.7 ms), against the summit's 105 and the walk's 90, with or without trees; neither path had been run on that GPU before. The scope: find what the frame's time on these two paths goes to (the terrain's surface, overdraw past the pre-pass, the snow's depth in the vertex stage, the paint, the water, the volumetrics, the post pipeline), with the benchmark's switches on lavapipe, the per-pass GPU times in Niklas's files (`tools/out/feedback/wp246-nvidia/`) and new switches where a suspect has none; then fix what the measurements name, or, if the fix is large, record it as an open decision with a plan. A G14 command block that runs the two paths with the switches that matter.
+
+**Done when:** the two paths' costs are broken down in P-017's appendix with the measured cause named; any fix shown on lavapipe without changing the look (renders before and after of the two paths' heaviest frames).
 
 ### WP-2.15 Micro-relief by terrain type
 

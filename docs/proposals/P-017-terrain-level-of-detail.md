@@ -1165,3 +1165,20 @@ Remove-Item Env:PATHS
 ```
 
 The log's `adapter` line must name NVIDIA (`nvidia blackwell`). The difference between the first two runs is the painterly trees' cost; the third gives the trees' whole share. WP-2.44 ran the walk at 8.48 ms of GPU time at the median. Send back the console output and the `bench-walk-<date>-browser*.json` files of that day. By hand, the look is best judged walking at a forest's edge and in a conifer stand, toward the sun and away from it, and from a few hundred meters up over a forest's edge, where the near trees, the far models and the shell meet.
+
+### Niklas's run of WP-2.46 on the NVIDIA GPU (browser, 2026-12-04)
+
+The G14's NVIDIA GPU, full screen on the laptop's display at 2880 × 1800, pixel ratio 1.5, seed 1983, the branch at `9194580`, all four paths, as built and with `OFF=trees` (`tools/out/feedback/wp246-nvidia/`).
+
+| Path   | Run         | GPU p50 / p95 (ms) | Frame p50 / p95 (ms) | Frame rate |
+| ------ | ----------- | -----------------: | -------------------: | ---------: |
+| summit | as built    |       5.82 / 12.21 |           8.4 / 16.8 |      105.1 |
+| summit | `OFF=trees` |       5.79 / 12.16 |           8.4 / 16.8 |      105.2 |
+| walk   | as built    |       10.14 / 14.8 |           8.4 / 16.9 |       89.5 |
+| walk   | `OFF=trees` |      12.52 / 14.13 |          16.6 / 16.9 |       78.4 |
+| gorge  | as built    |       21.65 / 25.0 |          25.1 / 33.7 |       44.2 |
+| gorge  | `OFF=trees` |      21.66 / 24.95 |          25.1 / 33.8 |       44.2 |
+| glide  | as built    |      27.93 / 29.51 |          32.3 / 50.3 |       34.7 |
+| glide  | `OFF=trees` |      27.96 / 29.56 |          26.0 / 50.3 |       34.6 |
+
+Reading. The painterly trees cost nothing these runs resolve: the walk, the one path through forest, ran faster with them than without (the difference is the runs' noise; its trees' triangles were 0.83 M at the median and 1.14 M at most), and the other paths have few or no trees. The glide and the gorge, run on this GPU for the first time, are the slow paths: 28 and 22 ms of GPU time at the median, against the summit's 6 and the walk's 10, with or without trees. WP-2.48 finds where that time goes.
