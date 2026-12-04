@@ -95,6 +95,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 
 - D-248 to D-251: `claude/vigilant-bohr-26kl2c`, reserved with WP-2.44 and not used; held for WP-2.45, 2026-12-04.
 - D-252 to D-257 and WP-2.45: `claude/vigilant-bohr-26kl2c`, snow with depth in finer patches (Niklas's review of WP-2.44), 2026-12-04.
+- WP-2.46: `claude/vigilant-bohr-26kl2c`, painterly trees (P-034, option 2), 2026-12-04.
 
 ## Known Gaps
 
