@@ -1112,3 +1112,56 @@ Remove-Item Env:PATHS
 ```
 
 The log's `adapter` line must name NVIDIA (`nvidia blackwell`). The differences to the first run are the depth's cost (with the lip) and the finer patches' cost; WP-2.44 ran the summit at 5.02 ms and the walk at 8.48 ms at the median. Send back the console output and the `bench-summit-<date>-browser*.json` and `bench-walk-<date>-browser*.json` files of that day. By hand, the look is best judged walking: the summit path's start (a snow edge over rock, its lip and blue band), a snowfield with small rocks in a high range, and the far snowlines from a few kilometers.
+
+### Painterly trees (WP-2.46, lavapipe, 2026-12-04)
+
+The walk at the start commit (`fe88d2d`, WP-2.45 as signed off) and with WP-2.46 (`d790306`), and WP-2.46 with the trees switched off (`OFF=trees`, the canopy shell kept), one run after the other with nothing else running: `STEP=1`, 640 × 352, `GROUND=0`, fair weather at 11:00, seed 1983, generator 12, on lavapipe in a cloud container (`tools/out/wp246/bench/`). The walk is the forest path: from village 2682 over open ground into closed forest. There is no switch for the old crowns; before and after are the two commits. The trees' triangles are the new counter `treeTriangles` (instances in range times their model's triangles) and, for both commits, the frame's triangles less those of the run without trees at the same frame.
+
+| Run          | GPU wait p50 / mean (ms) | Frame p50 / p95 (ms) | Triangles p50 / max | Trees' triangles p50 / max | Draw calls p50 | Forest section mean / p95 (ms) | GPU memory |
+| ------------ | -----------------------: | -------------------: | ------------------: | -------------------------: | -------------: | -----------------------------: | ---------: |
+| start commit |            1,168 / 1,189 |        1,194 / 1,444 |       1.00 / 1.15 M |              0.12 / 0.20 M |             33 |                    2.41 / 8.76 |     83 MiB |
+| WP-2.46      |            1,358 / 1,351 |        1,381 / 1,715 |       1.71 / 2.10 M |              0.73 / 1.15 M |             33 |                    2.54 / 9.41 |     83 MiB |
+| `OFF=trees`  |                891 / 933 |          912 / 1,390 |       0.94 / 1.01 M |                          0 |             20 |                    0.01 / 0.01 |     84 MiB |
+
+Reading. The near trees went from 20 to 70 triangles to 82 to 390 (the oak 390, the fir 336, the broadleaf 281; the far models unchanged at 18 and 28), and the trees' triangles per frame rose about sevenfold, to 0.73 M at the median and 1.15 M at most where the walk enters closed forest: there the trees outnumber the rest of the scene. The GPU wait at the median rose 16%; against the run without trees, the trees' own share rose from 277 to 467 ms (from 31% to 52% of the no-trees frame). The draw calls, the main thread's forest section and memory did not change: the instanced meshes are the same, only their vertices grew. Lavapipe's GPU wait is vertex-bound more than a GPU's; the G14 run says what a real GPU pays. If the walk misses 60 fps there, D-256 recommends a middle model of 60 to 100 triangles from 150 to 350 m.
+
+### For the G14 run of WP-2.46 (Niklas)
+
+The painterly crowns have no switch, so the run compares `main` (WP-2.45) with the branch, each built and served on its own; the trees' total cost comes from `OFF=trees` on the branch. The NVIDIA GPU, the benchmark's `chrome.exe` on _High performance_, full screen. In PowerShell, from the repository's folder, first on `main`:
+
+```powershell
+git checkout main
+npm install
+npm run build
+```
+
+Then `npm run preview` in a second window, and in the first:
+
+```powershell
+$env:PATHS = "walk"
+$env:ARGS = "--enable-webgpu-developer-features --force_high_performance_gpu"
+$env:TAG = "nvidia-before"
+npm run bench
+```
+
+Stop the preview, then:
+
+```powershell
+git checkout claude/vigilant-bohr-26kl2c
+npm run build
+```
+
+`npm run preview` again in the second window, and in the first:
+
+```powershell
+$env:TAG = "nvidia"
+npm run bench
+$env:OFF = "trees"
+npm run bench
+Remove-Item Env:OFF
+Remove-Item Env:TAG
+Remove-Item Env:ARGS
+Remove-Item Env:PATHS
+```
+
+The log's `adapter` line must name NVIDIA (`nvidia blackwell`). The difference between the first two runs is the painterly trees' cost; the third gives the trees' whole share. WP-2.44 ran the walk at 8.48 ms of GPU time at the median. Send back the console output and the `bench-walk-<date>-browser*.json` files of that day. By hand, the look is best judged walking at a forest's edge and in a conifer stand, toward the sun and away from it, and from a few hundred meters up over a forest's edge, where the near trees, the far models and the shell meet.
