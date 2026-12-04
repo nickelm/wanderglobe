@@ -134,7 +134,10 @@ import { alignmentCorridors } from '../src/world/networks/alignments';
 import { PORTAL_VIEW, portalView, viewPose } from '../src/app/places';
 import { bearing } from '../src/app/bench/path';
 import { Walker, WalkerFigure, WALKER_RIG } from '../src/app/walker';
-import { OBSERVER_DEFAULT_FOV } from '../src/render/world/camera/observerCamera';
+import {
+  OBSERVER_DEFAULT_FOV,
+  OBSERVER_MIN_HEIGHT,
+} from '../src/render/world/camera/observerCamera';
 import { tunnelRecords } from '../src/render/world/infra/tunnelRecords';
 import type { Alignments } from '../src/world/networks/alignments';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
@@ -2736,6 +2739,9 @@ it('renders preview views', async () => {
     // A portal's eye stands where the road is, under the terrain mesh's coarse ground there, as
     // the app's places list puts it (collision off).
     scene.observer.collide = true;
+    // OBS_CLEARANCE (m): the observer's least height over the drawn surface (its default 2 m;
+    // the free camera's 0.2, FREE_CLEARANCE), to bring the eye down onto a snowfield (WP-2.47).
+    scene.observer.clearance = Number(process.env.OBS_CLEARANCE ?? OBSERVER_MIN_HEIGHT);
     if (v.portal !== undefined && alignments) {
       const t = tunnelRecords(alignments)[v.portal >> 1]!;
       const view = portalView(alignments, t, (v.portal & 1) as 0 | 1);
@@ -2962,6 +2968,18 @@ it('renders preview views', async () => {
         (scene.props.group.visible ? scene.props.stats.pending : 0);
       stable = s.pending === 0 && treesPending === 0 && sig === last ? stable + 1 : 0;
       last = sig;
+    }
+    // OBS_EYE (m): once the view has loaded, the observer's eye that far over the ground (the
+    // finest facets), as a free camera skimming a snowfield; the observer's clamp (collision,
+    // OBS_CLEARANCE) then keeps it over the drawn surface (WP-2.47).
+    if (process.env.OBS_EYE && scene.cameraMode === 'observer') {
+      const ob = scene.observer;
+      const ground = scene.terrain.displaySurfaceAt(ob.spot, false) ?? 0;
+      ob.setPose({ ...ob.pose, altitude: ground + Number(process.env.OBS_EYE) });
+      for (let f = 0; f < 3; f++) {
+        scene.render(0);
+        await gpu.finish();
+      }
     }
     if (process.env.SHADOW_LIVE === '1') {
       // SHADOW_LIVE=1: the mountain shadows as the app bakes them, a pass per frame while the
@@ -3386,10 +3404,17 @@ it('renders preview views', async () => {
     const unedited = process.env.EDITS === '0' ? '-unedited' : '';
     const file = join(outDir, `render-${seed}-${v.name}${unedited}.png`);
     writeFileSync(file, encodePng(width, height, rgb));
-    if (v.pose)
+    if (v.pose) {
+      const spot = scene.observer.spot;
+      const ground = scene.terrain.displaySurfaceAt(spot, false);
+      // The snow the vertex stage draws over the ground under the eye (WP-2.47).
+      const snow = ground === null ? 0 : scene.terrain.snowDepthAt(spot, ground);
       console.log(
-        `  ${v.name}: eye ${(scene.observer.eye.length() - params.radius).toFixed(1)} m above sea level`,
+        `  ${v.name}: eye ${(scene.observer.eye.length() - params.radius).toFixed(1)} m above sea level, ` +
+          `${(scene.observer.eye.length() - params.radius - (ground ?? 0)).toFixed(2)} m over the ground, ` +
+          `snow ${snow.toFixed(2)} m deep under it`,
       );
+    }
     {
       // Where the terrain's meshes came from (WP-2.12c): pages on the GPU, or read-back data.
       const ts = scene.terrain.stats;
