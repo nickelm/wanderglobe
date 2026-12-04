@@ -242,6 +242,132 @@ describe('model builder primitives', () => {
       expect(withinBudget(m), `${id}: ${m.triangles}`).toBe(true);
     }
   });
+
+  it('builds near trees of 150 to 400 triangles and keeps the far models at their counts', () => {
+    // WP-2.46 (P-034): painterly near trees; the shrub and the dead tree are smaller.
+    for (const id of ['oak', 'broadleaf', 'birch', 'poplar', 'acacia', 'fir', 'pine', 'bare']) {
+      const n = buildModel(MODEL_SPECS[`tree-${id}`]!).triangles;
+      expect(n, id).toBeGreaterThanOrEqual(150);
+      expect(n, id).toBeLessThanOrEqual(400);
+    }
+    const far = { oak: 28, broadleaf: 28, birch: 28, pine: 28, fir: 18 };
+    for (const [id, n] of Object.entries(far))
+      expect(buildModel(MODEL_SPECS[`tree-${id}-lod`]!).triangles, id).toBe(n);
+  });
+});
+
+describe('painterly crowns', () => {
+  const oak = buildModel(MODEL_SPECS['tree-oak']!);
+  const fir = buildModel(MODEL_SPECS['tree-fir']!);
+  const luma = (c: Float32Array, i: number) =>
+    0.2126 * c[i]! + 0.7152 * c[i + 1]! + 0.0722 * c[i + 2]!;
+  /** The crown's vertices (leaf groups), as indices into the vertex arrays. */
+  const crownVertices = (m: ReturnType<typeof buildModel>) => {
+    const out: number[] = [];
+    for (let t = 0; t < m.triangles; t++)
+      if (m.groupNames[m.group[t]!] === 'mid') for (let k = 0; k < 3; k++) out.push(t * 9 + k * 3);
+    return out;
+  };
+
+  it('shades each crown smoothly: a vertex has one normal wherever its lump meets it', () => {
+    for (const m of [oak, fir]) {
+      const at = new Map<string, string>();
+      let smooth = 0;
+      for (const i of crownVertices(m)) {
+        const key = Array.from(m.position.subarray(i, i + 3), (x) => x.toFixed(4)).join(',');
+        const n = Array.from(m.normal.subarray(i, i + 3), (x) => x.toFixed(3)).join(',');
+        if (at.has(key)) expect(at.get(key), m.id).toBe(n);
+        at.set(key, n);
+        // Smooth: a triangle's corners differ in normal.
+        if (i % 9 === 0 && m.normal[i]! !== m.normal[i + 3]!) smooth++;
+      }
+      expect(smooth, m.id).toBeGreaterThan(crownVertices(m).length / 6);
+    }
+  });
+
+  it('lights the crown as one mass: up on top, down underneath, light rim and dark core', () => {
+    for (const m of [oak, fir]) {
+      const verts = crownVertices(m);
+      const ys = verts.map((i) => m.position[i + 1]!);
+      const lo = Math.min(...ys);
+      const hi = Math.max(...ys);
+      const top = verts.filter((i) => m.position[i + 1]! > hi - 0.1 * (hi - lo));
+      const bottom = verts.filter((i) => m.position[i + 1]! < lo + 0.1 * (hi - lo));
+      const meanY = (list: number[]) =>
+        list.reduce((s, i) => s + m.normal[i + 1]!, 0) / list.length;
+      expect(meanY(top), m.id).toBeGreaterThan(0.6);
+      expect(meanY(bottom), m.id).toBeLessThan(-0.3);
+      // Value: the vertices farthest out from the crown's axis are lighter than the nearest.
+      const cx = (m.bounds.min[0] + m.bounds.max[0]) / 2;
+      const cz = (m.bounds.min[2] + m.bounds.max[2]) / 2;
+      const out = (i: number) => Math.hypot(m.position[i]! - cx, m.position[i + 2]! - cz);
+      const sorted = [...verts].sort((a, b) => out(a) - out(b));
+      const q = Math.floor(sorted.length / 4);
+      const mean = (list: number[]) => list.reduce((s, i) => s + luma(m.color, i), 0) / list.length;
+      expect(mean(sorted.slice(-q)), m.id).toBeGreaterThan(mean(sorted.slice(0, q)) * 1.15);
+    }
+  });
+
+  it('drops the triangles buried in another lump, and repeats itself', () => {
+    const spec = MODEL_SPECS['tree-oak']!;
+    const lumps = spec.parts.filter((p) => p.soft);
+    let emitted = 0;
+    for (const p of spec.parts)
+      emitted += buildModel({ ...spec, parts: [p] }, { noAo: true }).triangles;
+    expect(lumps.length).toBeGreaterThanOrEqual(3);
+    expect(oak.triangles).toBeLessThan(emitted);
+    const again = buildModel(spec);
+    expect(again.position).toEqual(oak.position);
+    expect(again.normal).toEqual(oak.normal);
+    expect(again.color).toEqual(oak.color);
+  });
+
+  it('bends and flares a trunk, and rounds its normals', () => {
+    const t = buildModel(
+      one({
+        type: 'trunk',
+        from: [0, -1, 0],
+        to: [0, 9, 0],
+        radius: 1,
+        radius2: 0.5,
+        sides: 6,
+        segments: 4,
+        flare: 0.6,
+        bend: 0.5,
+      }),
+      { noAo: true },
+    );
+    expect(t.triangles).toBe(48);
+    // Wider at the foot than the radius, and off the straight line in the middle.
+    let foot = 0;
+    let mid = 0;
+    for (let i = 0; i < t.position.length; i += 3) {
+      const r = Math.hypot(t.position[i]!, t.position[i + 2]!);
+      if (t.position[i + 1]! < -0.9) foot = Math.max(foot, r);
+      if (Math.abs(t.position[i + 1]! - 4) < 2) mid = Math.max(mid, r);
+      // Normals level and out from the axis (a vertical trunk).
+      expect(Math.abs(t.normal[i + 1]!)).toBeLessThan(0.2);
+    }
+    expect(foot).toBeGreaterThan(1.4);
+    expect(mid).toBeGreaterThan(0.8);
+    expect(() =>
+      one({ type: 'trunk', from: [0, 0, 0], to: [0, 1, 0], radius: 1, sides: 2 }),
+    ).toThrow(ModelSpecError);
+  });
+
+  it('builds a skirt that closes and droops below its rim', () => {
+    const k = buildModel(
+      one({ type: 'skirt', center: [0, 10, 0], radius: 4, height: 5, sides: 8, droop: 0.2 }),
+      { noAo: true },
+    );
+    expect(signedVolume(k.position)).toBeGreaterThan(0);
+    let low = Infinity;
+    for (let i = 1; i < k.position.length; i += 3) low = Math.min(low, k.position[i]!);
+    expect(low).toBeLessThan(5 - 0.5);
+    expect(() => one({ type: 'box', center: [0, 0, 0], size: [1, 1, 1], soft: true })).toThrow(
+      ModelSpecError,
+    );
+  });
 });
 
 describe('model spec validation', () => {

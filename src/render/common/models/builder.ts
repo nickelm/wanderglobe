@@ -90,18 +90,45 @@ interface Tri {
   b: V;
   c: V;
   group: string;
+  /** Per-vertex normals (a trunk's, a soft part's), else the face's. */
+  na?: V;
+  nb?: V;
+  nc?: V;
+  /** A soft part's lump: its own center and radii, and its index among the spec's soft parts. */
+  lump?: Lump;
+  /** Per-vertex value 0 (the crown's core) .. 1 (its rim), for soft parts. */
+  value?: [number, number, number];
+}
+
+/** A soft part of a painterly crown: its frame for normals and its solid for culling. */
+interface Lump {
+  id: number;
+  center: V;
+  radius: V;
+  /** Whether a point lies well inside the part's solid (for dropping buried triangles). */
+  inside: (p: V) => boolean;
 }
 
 /** Collects outward-facing triangles. */
 class Sink {
   readonly tris: Tri[] = [];
+  /** Normals for the next triangles' vertices (trunks), or null; and the soft lump, or null. */
+  normals: ((p: V) => V) | null = null;
+  lump: Lump | null = null;
   tri(a: V, b: V, c: V, group: string, inside: V): void {
     const n = cross(sub(b, a), sub(c, a));
     const area = len(n);
     if (area < 1e-9) return;
     const centroid = scale(add(add(a, b), c), 1 / 3);
-    if (dot(n, sub(centroid, inside)) < 0) this.tris.push({ a, b: c, c: b, group });
-    else this.tris.push({ a, b, c, group });
+    const t: Tri =
+      dot(n, sub(centroid, inside)) < 0 ? { a, b: c, c: b, group } : { a, b, c, group };
+    if (this.normals) {
+      t.na = this.normals(t.a);
+      t.nb = this.normals(t.b);
+      t.nc = this.normals(t.c);
+    }
+    if (this.lump) t.lump = this.lump;
+    this.tris.push(t);
   }
   quad(a: V, b: V, c: V, d: V, group: string, inside: V): void {
     this.tri(a, b, c, group, inside);
@@ -301,9 +328,42 @@ const ICO = (() => {
   return f.map((x) => x.map((i) => v[i]!) as [V, V, V]);
 })();
 
+/**
+ * A unit latitude-longitude sphere: `stacks` bands of `sides` quads, fans at the poles, each
+ * ring turned half a step from the one above so the facets do not line up.
+ */
+function latLongSphere(sides: number, stacks: number): [V, V, V][] {
+  const ring = (i: number): V[] => {
+    if (i === 0) return [[0, 1, 0]];
+    if (i === stacks) return [[0, -1, 0]];
+    const th = (Math.PI * i) / stacks;
+    return Array.from({ length: sides }, (_, k) => {
+      const ph = (2 * Math.PI * (k + 0.5 * (i % 2))) / sides;
+      return [Math.sin(th) * Math.cos(ph), Math.cos(th), Math.sin(th) * Math.sin(ph)] as V;
+    });
+  };
+  const out: [V, V, V][] = [];
+  for (let i = 0; i < stacks; i++) {
+    const r0 = ring(i);
+    const r1 = ring(i + 1);
+    for (let k = 0; k < sides; k++) {
+      const k1 = (k + 1) % sides;
+      if (r0.length === 1) out.push([r0[0]!, r1[k]!, r1[k1]!]);
+      else if (r1.length === 1) out.push([r0[k]!, r0[k1]!, r1[0]!]);
+      else if (i % 2 === 0) {
+        // Ring i+1 is turned half a step forward of ring i.
+        out.push([r0[k]!, r0[k1]!, r1[k]!], [r0[k1]!, r1[k1]!, r1[k]!]);
+      } else {
+        out.push([r0[k]!, r1[k1]!, r1[k]!], [r0[k]!, r0[k1]!, r1[k1]!]);
+      }
+    }
+  }
+  return out;
+}
+
 function blob(s: Sink, p: Extract<PartSpec, { type: 'blob' }>): void {
-  let tris = ICO;
-  for (let d = 0; d < Math.min(2, p.detail ?? 0); d++) {
+  let tris = p.sides ? latLongSphere(p.sides, p.stacks ?? 4) : ICO;
+  for (let d = 0; d < (p.sides ? 0 : Math.min(2, p.detail ?? 0)); d++) {
     tris = tris.flatMap(([a, b, c]) => {
       const ab = norm(add(a, b));
       const bc = norm(add(b, c));
@@ -337,6 +397,149 @@ function blob(s: Sink, p: Extract<PartSpec, { type: 'blob' }>): void {
     if (p.half && a[1] + b[1] + c[1] < 0) continue;
     s.tri(place(a), place(b), place(c), p.group, inside);
   }
+}
+
+/**
+ * A skirt's profile: (share of the radius out from the axis, share of the height below the
+ * top) from the top round the rim and under it back toward the trunk. The rim curls under by
+ * `droop`; the last point closes on the axis.
+ */
+function skirtProfile(droop: number): [number, number][] {
+  return [
+    [0, 0],
+    [0.5, -0.34],
+    [0.88, -0.78],
+    [1, -1],
+    [0.8, -1 - droop],
+    [0.22, -0.72 - droop * 0.5],
+  ];
+}
+
+/** Whether (r, y) lies inside a closed polygon of (r, y) points (even-odd). */
+function insidePolygon(poly: [number, number][], r: number, y: number): boolean {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [ri, yi] = poly[i]!;
+    const [rj, yj] = poly[j]!;
+    if (yi > y !== yj > y && r < ((rj - ri) * (y - yi)) / (yj - yi) + ri) inside = !inside;
+  }
+  return inside;
+}
+
+function skirt(s: Sink, p: Extract<PartSpec, { type: 'skirt' }>): void {
+  const [cx, top, cz] = p.center;
+  const R = p.radius;
+  const H = p.height;
+  const droop = p.droop ?? 0.15;
+  const scallop = p.scallop ?? 0.12;
+  const seed = p.seed ?? 0;
+  const prof = skirtProfile(droop);
+  // The rim and the lip waver together, by angle; the shoulder by half as much.
+  const waver = (k: number) => 1 + scallop * (2 * hash(k, 3, 11, seed) - 1);
+  const ring = (i: number): V[] =>
+    Array.from({ length: p.sides }, (_, k) => {
+      const [fr, fy] = prof[i]!;
+      const a = ((k + 0.5 * (i % 2)) / p.sides) * Math.PI * 2;
+      const w = i === 1 ? (1 + waver(k)) / 2 : i >= 2 ? waver(k) : 1;
+      // The rim hangs lower where it reaches further out.
+      const dy = i >= 2 ? (w - 1) * 0.5 * H : 0;
+      return [cx + R * fr * w * Math.cos(a), top + H * fy - dy, cz + R * fr * w * Math.sin(a)];
+    });
+  const apex: V = [cx, top, cz];
+  const inside: V = [cx, top - 0.6 * H, cz];
+  const rings = prof.slice(1).map((_, i) => ring(i + 1));
+  for (let k = 0; k < p.sides; k++)
+    s.tri(apex, rings[0]![k]!, rings[0]![(k + 1) % p.sides]!, p.group, inside);
+  for (let i = 0; i + 1 < rings.length; i++) {
+    const r0 = rings[i]!;
+    const r1 = rings[i + 1]!;
+    for (let k = 0; k < p.sides; k++) {
+      const k1 = (k + 1) % p.sides;
+      // Odd rings are turned half a step: pair each vertex with its neighbors.
+      // rings[i] is profile point i + 1: even i are turned, odd i are not.
+      if (i % 2 === 1)
+        s.quad(r0[k]!, r0[k1]!, r1[k]!, r1[(k + p.sides - 1) % p.sides]!, p.group, inside);
+      else s.quad(r0[k]!, r0[k1]!, r1[k1]!, r1[k]!, p.group, inside);
+    }
+  }
+  s.fan(rings[rings.length - 1]!, p.group, inside);
+}
+
+/** The solid of a skirt, for culling: inside its profile shrunk by `margin`. */
+function skirtInside(p: Extract<PartSpec, { type: 'skirt' }>, margin: number): (q: V) => boolean {
+  const prof = skirtProfile(p.droop ?? 0.15);
+  const poly: [number, number][] = [...prof, [0, prof[prof.length - 1]![1]]];
+  const scallop = p.scallop ?? 0.12;
+  const k = (1 - scallop) * margin;
+  return (q) => {
+    const r = Math.hypot(q[0] - p.center[0], q[2] - p.center[2]) / (p.radius * k);
+    const y = (q[1] - p.center[1]) / p.height;
+    return (
+      insidePolygon(poly, r, y) &&
+      insidePolygon(poly, r, y - 0.06) &&
+      insidePolygon(poly, r, y + 0.06)
+    );
+  };
+}
+
+function trunk(s: Sink, p: Extract<PartSpec, { type: 'trunk' }>): void {
+  const axis = sub(p.to, p.from);
+  const length = len(axis);
+  const a = norm(axis);
+  const ref: V = Math.abs(a[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+  const u = norm(cross(a, ref));
+  const v = cross(a, u);
+  const yaw = (p.bendYaw ?? 0) * DEG;
+  const side = add(scale(u, Math.cos(yaw)), scale(v, Math.sin(yaw)));
+  const segments = p.segments ?? 4;
+  const r2 = p.radius2 ?? p.radius;
+  const flare = p.flare ?? 0;
+  const centers: V[] = [];
+  const rings: V[][] = [];
+  for (let i = 0; i <= segments; i++) {
+    // Rings closer together toward the base, where the flare is.
+    const t = (i / segments) ** (flare > 0 ? 1.6 : 1);
+    const d = t * length;
+    const c = add(add(p.from, scale(axis, t)), scale(side, (p.bend ?? 0) * Math.sin(Math.PI * t)));
+    const f = flare > 0 ? 1 + flare * (1 - smooth01(d / 2.6)) : 1;
+    const r = (p.radius + (r2 - p.radius) * t) * f;
+    centers.push(c);
+    rings.push(
+      Array.from({ length: p.sides }, (_, k) => {
+        const th = ((k + 0.5) / p.sides) * Math.PI * 2;
+        return add(c, add(scale(u, r * Math.cos(th)), scale(v, r * Math.sin(th))));
+      }),
+    );
+  }
+  // Normals out from the axis at the nearest ring's center.
+  const prev = s.normals;
+  s.normals = (q) => {
+    let best = centers[0]!;
+    let bd = Infinity;
+    for (const c of centers) {
+      const d = len(sub(q, c));
+      if (d < bd) {
+        bd = d;
+        best = c;
+      }
+    }
+    const out = sub(q, best);
+    return norm(sub(out, scale(a, dot(out, a))));
+  };
+  for (let i = 0; i < segments; i++)
+    ringStack(
+      s,
+      [rings[i]!, rings[i + 1]!],
+      p.group,
+      scale(add(centers[i]!, centers[i + 1]!), 0.5),
+      false,
+    );
+  s.normals = prev;
+}
+
+function smooth01(x: number): number {
+  const t = Math.min(1, Math.max(0, x));
+  return t * t * (3 - 2 * t);
 }
 
 function arch(s: Sink, p: Extract<PartSpec, { type: 'arch' }>, door: string): void {
@@ -428,6 +631,10 @@ function emitPart(s: Sink, p: PartSpec, groups: Record<string, string>): void {
       return cylinder(s, p);
     case 'blob':
       return blob(s, p);
+    case 'skirt':
+      return skirt(s, p);
+    case 'trunk':
+      return trunk(s, p);
     case 'arch':
       return arch(s, p, 'door' in groups ? 'door' : 'opening');
     case 'house':
@@ -513,6 +720,12 @@ function patchColor(scheme: PatchScheme, center: V, normal: V, seed: number): st
   return scheme.colors[Math.floor(u * n)]!;
 }
 
+/** A group's color as hex, `patch` read as magenta (the crown's core and rim are never patches). */
+function hexOf(groups: Record<string, string>, group: string): string {
+  const h = groupHex(groups, group);
+  return h === 'patch' ? '#FF00FF' : h;
+}
+
 /** A group's color as hex: its entry in the spec (hex or model color name), or the group's own name. */
 function groupHex(groups: Record<string, string>, group: string): string | 'patch' {
   const c = groups[group] ?? group;
@@ -557,6 +770,8 @@ function bakeAo(
   );
   const eps = range * 1e-3;
   for (let i = 0; i < tris.length; i++) {
+    // Soft parts and trunks: the ground's term alone (finish).
+    if (tris[i]!.na) continue;
     const n = normals[i]!;
     const ref: V = Math.abs(n[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
     const u = norm(cross(n, ref));
@@ -618,23 +833,139 @@ export function buildModel(spec: ModelSpec, options: BuildOptions = {}): BuiltMo
     rotorHub(sink, r);
     rotorBlades(sink, r);
   }
-  return finish(spec, sink.tris, options);
+  return finish(spec, shapeCrown(sink.tris, spec.crown?.blend ?? 0.5), options);
 }
 
 function emitParts(sink: Sink, parts: PartSpec[], groups: Record<string, string>): void {
+  let lumps = 0;
   for (const p of parts) {
     const start = sink.tris.length;
+    sink.lump = p.soft ? lumpOf(p, lumps++) : null;
     emitPart(sink, p, groups);
+    sink.lump = null;
     if (p.mirror) {
       const n = sink.tris.length;
+      const m = (v: V): V => [v[0], v[1], -v[2]];
+      const mirrored = (l: Lump): Lump => ({
+        id: lumps++,
+        center: m(l.center),
+        radius: l.radius,
+        inside: (q) => l.inside(m(q)),
+      });
+      const lump = sink.tris[start]?.lump ? mirrored(sink.tris[start]!.lump!) : undefined;
       for (let i = start; i < n; i++) {
         const t = sink.tris[i]!;
-        const m = (v: V): V => [v[0], v[1], -v[2]];
         // Reflection reverses orientation: swap two corners.
-        sink.tris.push({ a: m(t.a), b: m(t.c), c: m(t.b), group: t.group });
+        const r: Tri = { a: m(t.a), b: m(t.c), c: m(t.b), group: t.group };
+        if (t.na) {
+          r.na = m(t.na);
+          r.nb = m(t.nc!);
+          r.nc = m(t.nb!);
+        }
+        if (lump) r.lump = lump;
+        sink.tris.push(r);
       }
     }
   }
+}
+
+/** A soft part's lump: its frame for normals, and its solid shrunk a little for culling. */
+function lumpOf(p: PartSpec, id: number): Lump {
+  if (p.type === 'skirt')
+    return {
+      id,
+      // The skirt's own center lies on its axis a little above its rim, so its top faces up,
+      // its rim out and a little down, and its underside down.
+      center: [p.center[0], p.center[1] - 0.62 * p.height, p.center[2]],
+      radius: [p.radius, 0.7 * p.height, p.radius],
+      inside: skirtInside(p, 0.86),
+    };
+  if (p.type === 'cylinder') {
+    const r = Math.max(p.radius, p.radius2 ?? p.radius);
+    const half = len(sub(p.to, p.from)) / 2;
+    const center = scale(add(p.from, p.to), 0.5);
+    return {
+      id,
+      center,
+      radius: [r, half, r],
+      inside: (q) => {
+        const x = (q[0] - center[0]) / r;
+        const y = (q[1] - center[1]) / half;
+        const z = (q[2] - center[2]) / r;
+        return x * x + y * y + z * z < 0.5;
+      },
+    };
+  }
+  if (p.type !== 'blob') throw new Error(`a ${p.type} cannot be soft`);
+  const k = (1 - (p.jitter ?? 0)) * 0.9;
+  const [rx, ry, rz] = p.radius;
+  return {
+    id,
+    center: p.center,
+    radius: p.radius,
+    inside: (q) => {
+      const x = (q[0] - p.center[0]) / rx;
+      const y = (q[1] - p.center[1]) / ry;
+      const z = (q[2] - p.center[2]) / rz;
+      return x * x + y * y + z * z < k * k && (!p.half || y > 0.05);
+    },
+  };
+}
+
+/**
+ * The painterly crown (WP-2.46): drops triangles buried in another soft part, gives soft parts
+ * their blended normals and every soft vertex its value from the crown's core to its rim.
+ */
+function shapeCrown(tris: Tri[], blend: number): Tri[] {
+  const lumps = new Map<number, Lump>();
+  for (const t of tris) if (t.lump) lumps.set(t.lump.id, t.lump);
+  if (lumps.size === 0) return tris;
+  const solids = [...lumps.values()];
+  const buried = (t: Tri) =>
+    solids.some((l) => l !== t.lump && l.inside(t.a) && l.inside(t.b) && l.inside(t.c));
+  const kept = tris.filter((t) => !buried(t));
+  // The crown: the box round the soft parts' kept vertices, as an ellipsoid.
+  const lo: V = [Infinity, Infinity, Infinity];
+  const hi: V = [-Infinity, -Infinity, -Infinity];
+  for (const t of kept) {
+    if (!t.lump) continue;
+    for (const q of [t.a, t.b, t.c])
+      for (let k = 0; k < 3; k++) {
+        lo[k] = Math.min(lo[k]!, q[k]!);
+        hi[k] = Math.max(hi[k]!, q[k]!);
+      }
+  }
+  const center = scale(add(lo, hi), 0.5);
+  const radius = scale(sub(hi, lo), 0.5);
+  const local = (q: V, c: V, r: V): V => [
+    (q[0] - c[0]) / r[0],
+    (q[1] - c[1]) / r[1],
+    (q[2] - c[2]) / r[2],
+  ];
+  // The ellipsoid's normal at q: the gradient of |local(q)|².
+  const out = (q: V, c: V, r: V): V => {
+    const l = local(q, c, r);
+    return norm([l[0] / r[0], l[1] / r[1], l[2] / r[2]]);
+  };
+  for (const t of kept) {
+    const l = t.lump;
+    if (!l) continue;
+    const corners = [t.a, t.b, t.c];
+    const normals = corners.map((q) => {
+      const own = out(q, l.center, l.radius);
+      const whole = out(q, center, radius);
+      return norm(add(scale(own, 1 - blend), scale(whole, blend)));
+    });
+    [t.na, t.nb, t.nc] = normals as [V, V, V];
+    t.value = corners.map((q, k) => {
+      // Out from the crown's center (1 at its surface), and up its height.
+      const e = len(local(q, center, radius));
+      const rim = smooth01((e - 0.45) / 0.6);
+      const top = 0.5 + 0.5 * normals[k]![1];
+      return Math.min(1, Math.max(0, 0.65 * rim + 0.35 * top));
+    }) as [number, number, number];
+  }
+  return kept;
 }
 
 /** Colors, occlusion, outline normals and emissives of a triangle list. */
@@ -651,6 +982,14 @@ function finish(spec: ModelSpec, tris: Tri[], options: BuildOptions): BuiltModel
   const min: V = [Infinity, Infinity, Infinity];
   const max: V = [-Infinity, -Infinity, -Infinity];
   const normals: V[] = [];
+  // A painterly crown's colors by value: core, (the part's own), rim.
+  const core = spec.crown ? hexToLinear(hexOf(spec.groups, spec.crown.core)) : null;
+  const rim = spec.crown ? hexToLinear(hexOf(spec.groups, spec.crown.rim)) : null;
+  const ramp = (mid: Vec3, t: number): Vec3 => {
+    if (!core || !rim) return mid;
+    const [a, b, f] = t < 0.5 ? [core, mid, t * 2] : [mid, rim, t * 2 - 1];
+    return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
+  };
   tris.forEach((t, i) => {
     const n = norm(cross(sub(t.b, t.a), sub(t.c, t.a)));
     normals.push(n);
@@ -666,10 +1005,11 @@ function finish(spec: ModelSpec, tris: Tri[], options: BuildOptions): BuiltModel
     let g = groupNames.indexOf(t.group);
     if (g < 0) g = groupNames.push(t.group) - 1;
     groupIndex[i] = g;
+    const vn = t.na ? [t.na, t.nb!, t.nc!] : [n, n, n];
     [t.a, t.b, t.c].forEach((v, k) => {
       position.set(v, i * 9 + k * 3);
-      normal.set(n, i * 9 + k * 3);
-      color.set(rgb, i * 9 + k * 3);
+      normal.set(vn[k]!, i * 9 + k * 3);
+      color.set(t.value ? ramp(rgb, t.value[k]!) : rgb, i * 9 + k * 3);
       for (let a = 0; a < 3; a++) {
         min[a] = Math.min(min[a]!, v[a]!);
         max[a] = Math.max(max[a]!, v[a]!);
@@ -685,6 +1025,16 @@ function finish(spec: ModelSpec, tris: Tri[], options: BuildOptions): BuiltModel
   const ao = options.noAo
     ? new Float32Array(count * 3).fill(1)
     : bakeAo(tris, normals, size / 4, ground, groundReach);
+  // Soft parts and trunks shade round: occlusion from the ground alone, the same at a shared
+  // vertex, so no facet shows (their value carries the crown's depth).
+  if (!options.noAo)
+    tris.forEach((t, i) => {
+      if (!t.na) return;
+      [t.a, t.b, t.c].forEach((v, k) => {
+        const g = smooth01(Math.max(0, v[1]) / groundReach);
+        ao[i * 3 + k] = ground ? 0.7 + 0.3 * g : 1;
+      });
+    });
   const emissives: Emissive[] = [];
   for (const e of spec.emissives ?? []) {
     const c = hexToLinear(EMISSIVE_COLORS[e.kind]!);

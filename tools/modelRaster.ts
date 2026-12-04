@@ -88,13 +88,17 @@ export function draw(
   for (const hull of INK && !silhouette ? [true, false] : [false]) {
     inflate = hull ? INK_PX / s : 0;
     for (let t = 0; t < m.triangles; t++) {
-      const nx = m.normal[t * 9]!;
-      const ny = m.normal[t * 9 + 1]!;
-      const nz = m.normal[t * 9 + 2]!;
-      if (hull && rot[6] * nx + rot[7] * ny + rot[8] * nz > 0) continue;
+      // The face's own normal for the hull; the vertices' (smooth on painterly crowns,
+      // WP-2.46) interpolated across the face for the light.
+      const P = m.position;
+      const e1 = [0, 1, 2].map((k) => P[t * 9 + 3 + k]! - P[t * 9 + k]!);
+      const e2 = [0, 1, 2].map((k) => P[t * 9 + 6 + k]! - P[t * 9 + k]!);
+      const fx = e1[1]! * e2[2]! - e1[2]! * e2[1]!;
+      const fy = e1[2]! * e2[0]! - e1[0]! * e2[2]!;
+      const fz = e1[0]! * e2[1]! - e1[1]! * e2[0]!;
+      if (hull && rot[6] * fx + rot[7] * fy + rot[8] * fz > 0) continue;
       const [a, b, cc] = [proj(t * 9), proj(t * 9 + 3), proj(t * 9 + 6)];
-      const lambert = Math.max(0, (nx * sun[0]! + ny * sun[1]! + nz * sun[2]!) / sl);
-      const sky = 0.5 + 0.25 * ny;
+      const N = m.normal;
       const x0 = Math.max(0, Math.floor(Math.min(a[0], b[0], cc[0])));
       const x1 = Math.min(CW - 1, Math.ceil(Math.max(a[0], b[0], cc[0])));
       const y0 = Math.max(0, Math.floor(Math.min(a[1], b[1], cc[1])));
@@ -119,8 +123,16 @@ export function draw(
             continue;
           }
           const ao = w0 * m.ao[t * 3]! + w1 * m.ao[t * 3 + 1]! + w2 * m.ao[t * 3 + 2]!;
+          const at = (arr: Float32Array, k: number) =>
+            w0 * arr[t * 9 + k]! + w1 * arr[t * 9 + 3 + k]! + w2 * arr[t * 9 + 6 + k]!;
+          const nl = Math.hypot(at(N, 0), at(N, 1), at(N, 2)) || 1;
+          const nx = at(N, 0) / nl;
+          const ny = at(N, 1) / nl;
+          const nz = at(N, 2) / nl;
+          const lambert = Math.max(0, (nx * sun[0]! + ny * sun[1]! + nz * sun[2]!) / sl);
+          const sky = 0.5 + 0.25 * ny;
           const light = (sky * ao + 0.9 * lambert * (0.6 + 0.4 * ao)) * 1.05;
-          for (let ch = 0; ch < 3; ch++) img[o + ch] = toSrgb(m.color[t * 9 + ch]! * light);
+          for (let ch = 0; ch < 3; ch++) img[o + ch] = toSrgb(at(m.color, ch) * light);
         }
       }
     }

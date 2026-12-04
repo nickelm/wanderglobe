@@ -22,13 +22,31 @@
  * - `frustum`: a four-sided frustum (pyramid when the top is 0) standing on `center`.
  * - `cylinder`: from `from` to `to`, radius `radius` (and `radius2` at `to`), `sides`.
  * - `blob`: an icosphere (detail 0 or 1) at `center` with radii [x, y, z]; `half` keeps
- *   the upper half (a dome).
+ *   the upper half (a dome). With `sides` and `stacks` it is a latitude-longitude sphere
+ *   instead, alternate rings staggered by half a step: 2 × sides × (stacks − 1) triangles.
+ * - `skirt`: a conifer's tier (WP-2.46), a drooping, rounded skirt about the vertical
+ *   through `center` (its top, where it meets the trunk): `radius` at the rim, `height` from
+ *   the top to the rim, a rim that curls under by `droop` of the height and wavers by
+ *   ± `scallop` of the radius (hashed by `seed`), `sides` around.
+ * - `trunk`: a trunk or limb from `from` to `to`, `radius` to `radius2`, `sides` around and
+ *   `segments` along (denser toward the base), flaring by `flare` (a share of the radius) over
+ *   its first 2.6 m, bending sideways by up to `bend` m toward `bendYaw` (deg about the
+ *   axis); its normals point out from its axis, so it shades round.
  * - `arch`: an arched shell along x (barns, vaults): `length`, `width`, `height`,
  *   `sides` around the arch; a closed back wall and a front wall in group `door`.
  * - `house`: a box with a gable roof (`roof` m high, ridge along x), walls in `group`
  *   and roof in `roofGroup`.
  * - `mast`: a lattice mast of four legs and X braces, `height` tall, `base` and `top`
  *   widths.
+ *
+ * **Painterly crowns** (tree class, WP-2.46, P-034). A `blob`, `skirt` or (a far model's cone)
+ * `cylinder` with `soft: true` is
+ * a lump of the crown: each vertex's normal points out from the lump's own center, blended by
+ * the spec's `crown.blend` into the normal out from the crown's center (the box round all
+ * soft parts, as an ellipsoid), so the crown lights as one rounded mass; its color runs by
+ * value from the crown's `core` group deep inside to the part's own group and the crown's
+ * `rim` group at its surface and top. A triangle whose corners all lie inside another soft
+ * part is dropped. Soft parts and trunks skip the ray-traced occlusion (only the ground's).
  *
  * Any part may set `mirror: true` to add its reflection across z = 0, and `yaw` (deg)
  * to turn it about the y axis through `center` (box, frustum, house, arch). Animated
@@ -54,8 +72,8 @@ export const MODEL_BUDGETS = {
   /** Vehicles, carts, boats and other craft. */
   craft: [150, 800],
   building: [12, 200],
-  /** Tree Kit: 12 (shrub) to 80 (broadleaf) triangles. */
-  tree: [12, 80],
+  /** Tree Kit: 18 (far fir) to about 400 (near trees, WP-2.46) triangles. */
+  tree: [12, 420],
   /** Ground cover: tufts, reeds, bushes, boulders, slabs, pebbles; ferns, stumps, logs, mushrooms, stones. */
   cover: [8, 40],
   /** Landform props: karst towers, pillars, stacks, inselbergs; 30–200. */
@@ -96,6 +114,8 @@ interface PartBase {
   group: string;
   mirror?: boolean;
   anim?: PartAnim;
+  /** A lump of a painterly crown (`blob`, `skirt`, a far model's `cylinder`): see the header. */
+  soft?: boolean;
 }
 
 export type PartSpec =
@@ -139,6 +159,31 @@ export type PartSpec =
       jitter?: number;
       /** Picks the jitter pattern (default 0). */
       seed?: number;
+      /** A latitude-longitude sphere of `sides` around and `stacks` bands, not an icosphere. */
+      sides?: number;
+      stacks?: number;
+    })
+  | (PartBase & {
+      type: 'skirt';
+      center: Vec3;
+      radius: number;
+      height: number;
+      sides: number;
+      droop?: number;
+      scallop?: number;
+      seed?: number;
+    })
+  | (PartBase & {
+      type: 'trunk';
+      from: Vec3;
+      to: Vec3;
+      radius: number;
+      radius2?: number;
+      sides: number;
+      segments?: number;
+      flare?: number;
+      bend?: number;
+      bendYaw?: number;
     })
   | (PartBase & {
       type: 'arch';
@@ -218,6 +263,12 @@ export interface ModelSpec {
   rotors?: RotorSpec[];
   /** Darken faces near y = 0 (models standing on the ground). Default true for buildings. */
   ground?: boolean;
+  /**
+   * A painterly crown's colors and light (WP-2.46): the groups at its core and at its rim, and
+   * how far a soft part's normals lean from its own center toward the crown's (0..1, default
+   * 0.5). See the header.
+   */
+  crown?: { core: string; rim: string; blend?: number };
 }
 
 export class ModelSpecError extends Error {}
@@ -238,6 +289,8 @@ const FIELDS: Record<
   frustum: { center: 'vec3', base: 'vec2', top: 'vec2', height: 'number' },
   cylinder: { from: 'vec3', to: 'vec3', radius: 'number', sides: 'number' },
   blob: { center: 'vec3', radius: 'vec3' },
+  skirt: { center: 'vec3', radius: 'number', height: 'number', sides: 'number' },
+  trunk: { from: 'vec3', to: 'vec3', radius: 'number', sides: 'number' },
   arch: { center: 'vec3', length: 'number', width: 'number', height: 'number', sides: 'number' },
   house: { center: 'vec3', size: 'vec3', roof: 'number', roofGroup: 'string' },
   mast: { center: 'vec3', height: 'number', base: 'number', top: 'number' },
@@ -318,10 +371,47 @@ export function validateSpec(raw: unknown, id = '?'): ModelSpec {
     if (type === 'house' && !known(part.roofGroup))
       fail(`${path}.roofGroup`, `group "${String(part.roofGroup)}" has no color in groups`);
     if (
-      (type === 'loft' || type === 'cylinder' || type === 'arch') &&
+      (type === 'loft' ||
+        type === 'cylinder' ||
+        type === 'arch' ||
+        type === 'skirt' ||
+        type === 'trunk' ||
+        (type === 'blob' && part.sides !== undefined)) &&
       !(isNum(part.sides) && part.sides >= 3 && part.sides <= 16)
     )
       fail(`${path}.sides`, 'must be 3–16');
+    if (
+      type === 'blob' &&
+      (part.sides !== undefined || part.stacks !== undefined) &&
+      !(
+        Number.isInteger(part.stacks) &&
+        (part.stacks as number) >= 2 &&
+        (part.stacks as number) <= 8
+      )
+    )
+      fail(`${path}.stacks`, 'must be a whole number 2–8 with sides');
+    if (
+      type === 'trunk' &&
+      part.segments !== undefined &&
+      !(
+        Number.isInteger(part.segments) &&
+        (part.segments as number) >= 1 &&
+        (part.segments as number) <= 8
+      )
+    )
+      fail(`${path}.segments`, 'must be a whole number 1–8');
+    if (
+      part.soft !== undefined &&
+      !(part.soft === true && (type === 'blob' || type === 'skirt' || type === 'cylinder'))
+    )
+      fail(`${path}.soft`, 'only a blob, a skirt or a cylinder may be soft (true)');
+    for (const k of ['droop', 'scallop', 'flare'] as const) {
+      if (
+        part[k] !== undefined &&
+        !(isNum(part[k]) && (part[k] as number) >= 0 && (part[k] as number) <= 1)
+      )
+        fail(`${path}.${k}`, 'must be 0–1');
+    }
     if (type === 'loft') {
       (part.stations as unknown[]).forEach((st, j) => {
         const q = st as Record<string, unknown>;
@@ -346,12 +436,22 @@ export function validateSpec(raw: unknown, id = '?'): ModelSpec {
     for (const k of ['size', 'radius'] as const) {
       const v = part[k];
       if (Array.isArray(v) && v.some((x) => !(x > 0))) fail(`${path}.${k}`, 'must be positive');
+      if (typeof v === 'number' && !(v > 0)) fail(`${path}.${k}`, 'must be positive');
     }
     for (const k of ['length', 'width', 'height', 'span', 'rootChord'] as const) {
       if (part[k] !== undefined && !((part[k] as number) > 0))
         fail(`${path}.${k}`, 'must be positive');
     }
   });
+  if (s.crown !== undefined) {
+    const c = s.crown as Record<string, unknown>;
+    const known = (g: unknown) => typeof g === 'string' && (g in groups || g in MODEL_COLORS);
+    if (typeof c !== 'object' || c === null) fail('crown', 'must be an object');
+    if (!known(c.core)) fail('crown.core', `group "${String(c.core)}" has no color in groups`);
+    if (!known(c.rim)) fail('crown.rim', `group "${String(c.rim)}" has no color in groups`);
+    if (c.blend !== undefined && !(isNum(c.blend) && c.blend >= 0 && c.blend <= 1))
+      fail('crown.blend', 'must be 0–1');
+  }
   if (s.emissives !== undefined) {
     if (!Array.isArray(s.emissives)) fail('emissives', 'must be a list');
     (s.emissives as unknown[]).forEach((e, i) => {

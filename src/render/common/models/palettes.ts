@@ -63,16 +63,21 @@ export const MODEL_COLORS: Record<string, string> = {
   'roof-red': '#8E5A48',
   'roof-gray': '#5E5E62',
   // Vegetation (Part I, Palette: the canopy shades of temperate and conifer forest, plus
-  // a lighter birch green and barks; tree kit).
+  // a lighter birch green and barks; tree kit). The painterly crowns (WP-2.46) run by value
+  // from a dark core to a light rim: a shade under each kind's darkest and dry and birch ramps.
+  'leaf-shade': '#253C22',
   'leaf-conifer-dark': '#24382A',
   'leaf-conifer': '#2C4434',
   'leaf-conifer-light': '#35503C',
   'leaf-dark': '#2F4A2A',
   leaf: '#3B5A33',
   'leaf-light': '#466B3B',
+  'leaf-birch-dark': '#435F30',
   'leaf-birch': '#52713A',
   'leaf-birch-light': '#5F7E40',
+  'leaf-dry-dark': '#585832',
   'leaf-dry': '#6B6A3A',
+  'leaf-dry-light': '#7E7B46',
   bark: '#4A3A2C',
   'bark-dark': '#3A2E24',
   'bark-pale': '#BDB8AA',
