@@ -1061,3 +1061,54 @@ The G14's NVIDIA GPU, full screen on the laptop's display at 2880 × 1800, pixel
 | walk   | `OFF=paint` |       7.41 / 10.39 |      111.5 |
 
 Reading. The paint costs 0.3 ms on the summit and 1.1 ms on the walk at the median, a little less than WP-2.43's 0.5 and 1.5 ms although it now covers the ice sheet's firn and the towns' ground; the walk's 95th percentile rises by 1.6 ms with it.
+
+### Snow with depth, in finer patches (WP-2.45, lavapipe, 2026-12-04)
+
+The summit and the walk at the start commit (`f9b9eda`, WP-2.44 as signed off), with WP-2.45 and with each of its two parts switched off (`OFF=snowDepth`: the drawn depth and the lip; `OFF=snowPatches`: the finer patches), one run after the other with nothing else running: `STEP=1`, 640 × 352, `GROUND=0`, fair weather at 11:00, seed 1983, generator 12, on lavapipe in a cloud container (`tools/out/wp245/bench/`). The first five runs are of `357c652`; the last pair of `1023e9c`, which skips the depth's work on vertices too warm for snow, run two hours later.
+
+| Path   | Run                    | GPU wait p50 / mean (ms) | Frame p50 / p95 (ms) | Triangles p50 | Leaves drawn max | Deepest |
+| ------ | ---------------------- | -----------------------: | -------------------: | ------------: | ---------------: | ------: |
+| summit | start commit           |                714 / 747 |          736 / 1,029 |        0.95 M |               77 |      12 |
+| summit | as built               |                775 / 779 |          788 / 1,005 |        0.95 M |               77 |      12 |
+| summit | `OFF=snowDepth`        |                699 / 709 |            718 / 912 |        0.95 M |               80 |      12 |
+| summit | `OFF=snowPatches`      |                751 / 788 |          773 / 1,101 |        0.95 M |               80 |      12 |
+| summit | final                  |                828 / 845 |          845 / 1,074 |        0.95 M |               77 |      12 |
+| summit | final, `OFF=snowDepth` |                887 / 909 |          906 / 1,249 |        0.95 M |               77 |      12 |
+| walk   | start commit           |            1,028 / 1,096 |        1,056 / 1,491 |        1.04 M |               56 |      12 |
+| walk   | as built               |            1,216 / 1,254 |        1,239 / 1,578 |        1.06 M |               54 |      12 |
+| walk   | `OFF=snowDepth`        |            1,176 / 1,193 |        1,198 / 1,500 |        0.99 M |               53 |      12 |
+| walk   | `OFF=snowPatches`      |            1,292 / 1,312 |        1,320 / 1,625 |        1.03 M |               55 |      12 |
+| walk   | final                  |            1,395 / 1,394 |        1,417 / 1,704 |        0.99 M |               53 |      12 |
+| walk   | final, `OFF=snowDepth` |            1,363 / 1,383 |        1,392 / 1,660 |        0.99 M |               53 |      12 |
+
+Reading. Lavapipe resolves these costs only roughly: the final pair ran 7 to 15% slower than the same code's runs two hours before, the container's speed drifting, and the walk without the patches came out slower than with them. Within the earlier set the depth cost a tenth of the summit's GPU wait and 3% of the walk's, and the patches 3% of the summit's; WP-2.45 as a whole came out 9% dearer than the start commit on the summit and 18% on the walk. The walk has no snow, so its difference was the depth's vertex work done for nothing (the lift is evaluated at a vertex and, for the morph, at its two source vertices): the final code skips it where the temperature cannot give snow, and in the final pair the depth costs nothing measurable on either path (the runs without it were not faster). Per pixel the patches add four noise lookups and the knobs' and ledges' arithmetic within 5.5 km, the lip three screen derivatives; lavapipe weighs per-vertex work more than a GPU does. The G14 run below says what it costs there.
+
+The checks, every second frame (`CHECKS=1`, `CHECK_EVERY=2`, `CHECK_CONTROL=1`, `357c652`):
+
+| Path   | Checked frames | Cracks: frames / max px | T-junctions | Pops: frames / max px / p95 | Pops of the selection: frames / max px | Coplanar: frames / max px |
+| ------ | -------------: | ----------------------: | ----------: | --------------------------: | -------------------------------------: | ------------------------: |
+| summit |             31 |                   0 / 0 |       0 / 0 |            11 / 1,096 / 265 |                              2 / 1,096 |                     0 / 0 |
+| walk   |             47 |                   1 / 1 |       0 / 0 |                 6 / 47 / 14 |                                7 / 558 |                     0 / 0 |
+
+No crack on the summit, which stands on snow deep enough to be lifted, so the lift, evaluated alike by every leaf that shares a vertex, opens none; the walk's one crack pixel is the known one at 46 s (D-229). The summit's pops are fewer than WP-2.44's (15 frames, p95 340) with a larger maximum (1,096 against 776), the same as its pops of the selection, which the snow does not change.
+
+### For the G14 run of WP-2.45 (Niklas)
+
+As for WP-2.44: the branch, `npm install`, `npm run build`, `npm run preview` in a second window; the NVIDIA GPU, the benchmark's `chrome.exe` on _High performance_, full screen. In PowerShell, from the repository's folder:
+
+```powershell
+$env:PATHS = "summit,walk"
+$env:ARGS = "--enable-webgpu-developer-features --force_high_performance_gpu"
+$env:TAG = "nvidia"
+npm run bench
+$env:OFF = "snowDepth"
+npm run bench
+$env:OFF = "snowPatches"
+npm run bench
+Remove-Item Env:OFF
+Remove-Item Env:TAG
+Remove-Item Env:ARGS
+Remove-Item Env:PATHS
+```
+
+The log's `adapter` line must name NVIDIA (`nvidia blackwell`). The differences to the first run are the depth's cost (with the lip) and the finer patches' cost; WP-2.44 ran the summit at 5.02 ms and the walk at 8.48 ms at the median. Send back the console output and the `bench-summit-<date>-browser*.json` and `bench-walk-<date>-browser*.json` files of that day. By hand, the look is best judged walking: the summit path's start (a snow edge over rock, its lip and blue band), a snowfield with small rocks in a high range, and the far snowlines from a few kilometers.
