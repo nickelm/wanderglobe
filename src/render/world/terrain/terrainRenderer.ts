@@ -102,12 +102,14 @@ import { canopyLanes, TileDetailKernel } from '../../common/terrain/detailKernel
 import { ClimateTexture } from '../../common/climateTexture';
 import { PlanetLighting } from '../lighting/planetLighting';
 import { RiverShading, RiverStyle } from '../../common/water/riverShading';
-import { RiverTables } from '../../common/water/riverTables';
+import { RiverTables, SEGMENT_CODE_STRIDE } from '../../common/water/riverTables';
 import { WAVE_PERIOD, WaterShading } from '../water/waterShading';
 import type { RiverIndex } from '../../../world/riverIndex';
 import type { InfraScene } from '../infra/infraScene';
 import type { TerrainEdits } from '../../../world/edits';
-import { HabitabilityTexture } from '../../common/habitabilityTexture';
+import { habitabilityAt, HabitabilityTexture } from '../../common/habitabilityTexture';
+import { srgbToLinear } from '../../common/palette';
+import { localFrame } from '../../../world/edits/frame';
 import { CityGround } from '../city/cityGround';
 import {
   LightShading,
@@ -123,7 +125,9 @@ import {
 import { PROFILE_RANGE, PROFILE_REACH } from '../infra/roadProfile';
 import { TunnelTables } from '../infra/tunnelTables';
 import { bumpNormal, exaggeratedNormal } from './facets';
-import { LandShading, periodicValueNoise } from './landShading';
+import { LandShading, periodicValueNoise, SNOW_DEPTH } from './landShading';
+import { snowDepthAt, snowParamsOf, wrapWave } from './snowDepth';
+import type { SnowParams } from './snowDepth';
 import { CANOPY_THRESHOLD, canopySeed } from '../../../world/canopy';
 import { CanopyStyle, canopyShellMaterial } from '../forest/canopyShell';
 import { DEFAULT_LOD, selectTiles, vertexSpacing } from '../../common/terrain/quadtree';
@@ -149,6 +153,7 @@ import {
   buildTileGeometry,
   buildTileIndex,
   buildTileMesh,
+  colorFor,
   dataTileFor,
   lakeSampler,
   mapSample,
@@ -1804,6 +1809,7 @@ export class TerrainRenderer {
     }
     const v: LodView = { ...view, exaggeration: this.exaggeration };
     this.roadEye.set(view.eye);
+    this.lastEye.copy(view.eye);
     // The paint's frame pivots on the ground under the eye (D-244), from the cached data.
     this.placePaint(view.eye);
     // The benchmark's switch hides the ground's material; the mouths' draw follows it.
@@ -2091,6 +2097,157 @@ export class TerrainRenderer {
       this.facets.set(k, f);
     }
     return f.at(dir) * this.exaggeration;
+  }
+
+  /**
+   * The drawn surface under a direction (m, displayed): the finest facets (`displaySurfaceAt`)
+   * plus the snow's depth the vertex stage lifts them by there (`snowDepthAt`), for the cameras'
+   * clearance (WP-2.47). The ground and the walker's feet stay on `displaySurfaceAt` (D-251).
+   */
+  drawnSurfaceAt(dir: Readonly<Vec3d>): number | null {
+    const g = this.displaySurfaceAt(dir);
+    return g === null ? null : g + this.snowDepthAt(dir, g);
+  }
+
+  /**
+   * The snow's depth (m) the vertex stage draws over the ground under a direction (WP-2.45's
+   * `LandShading.snowDepth`, its CPU twin `snowDepthAt` of snowDepth.ts, WP-2.47), from the same
+   * inputs: the climate texel, the habitability, the roads' lists, the biome's color at the
+   * nearest data sample, the ground's height `ground` (displayed m; the finest facets' by
+   * default), its normal from the facets a vertex apart, and the distance from the last frame's
+   * eye. 0 where the terrain is not drawn as the shared grid (no lift), beyond the depth's
+   * range, or until the data tile is resident. Five facet samples and two noise sums: cheap
+   * enough for a few dozen calls a frame.
+   */
+  snowDepthAt(dir: Readonly<Vec3d>, ground?: number | null): number {
+    const w = this.world;
+    if (!w || !this.cut) return 0;
+    const s = snowParamsOf(this.land, this.snowParams);
+    if (!(s.enabled * s.depthScale > 0)) return 0;
+    const R = w.radius;
+    const u = this.snowScratch.up.copy(dir).normalize();
+    const pos = this.snowScratch.pos;
+    if (ground === undefined || ground === null) {
+      // Far from the eye (an orbit view) by the coarse ground, before the facets are asked.
+      pos.copy(u).scale(R + (this.displayHeightAt(u) ?? 0));
+      if (pos.distanceTo(this.lastEye) > SNOW_DEPTH.range[1] + 500) return 0;
+    }
+    const g = ground ?? this.displaySurfaceAt(u, false);
+    if (g === null) return 0;
+    const x = this.exaggeration;
+    pos.copy(u).scale(R + g);
+    const distance = pos.distanceTo(this.lastEye);
+    if (distance >= SNOW_DEPTH.range[1]) return 0;
+    const height = g / x;
+    if (height <= 0.5) return 0;
+    // The normal from the facets a vertex to each side (true scale), as the smooth normal is.
+    const { east, north } = localFrame(u);
+    const step = vertexSpacing(MAX_TILE_LEVEL, R);
+    const p = this.snowScratch.probe;
+    const at = (e: number, n: number): number => {
+      p.copy(u)
+        .addScaled(east, e / R)
+        .addScaled(north, n / R)
+        .normalize();
+      return (this.displaySurfaceAt(p, false) ?? g) / x;
+    };
+    const ge = (at(step, 0) - at(-step, 0)) / (2 * step);
+    const gn = (at(0, step) - at(0, -step)) / (2 * step);
+    const normal = this.snowScratch.normal
+      .copy(u)
+      .addScaled(east, -ge)
+      .addScaled(north, -gn)
+      .normalize();
+    const infra = w.infra;
+    return snowDepthAt(
+      {
+        distance,
+        dir: u,
+        height,
+        normal,
+        albedo: this.albedoAt(u, height),
+        wrapped: [wrapWave(pos.x), wrapWave(pos.y), wrapWave(pos.z)],
+        climate: this.climate.sampleAt(u, this.snowScratch.climate),
+        settled: infra ? habitabilityAt(infra.habitability, infra.habitabilityResolution, u) : 0,
+        roadGap: () => this.roadGapAt(u),
+      },
+      s,
+    );
+  }
+
+  /** The eye of the last frame drawn (`update`): the snow's depth fades with distance from it. */
+  private readonly lastEye = new Vec3d();
+  /** The LandShading uniforms `snowDepthAt` reads, and its scratch. */
+  private readonly snowParams: Partial<SnowParams> = {};
+  private readonly snowScratch = {
+    up: new Vec3d(),
+    pos: new Vec3d(),
+    probe: new Vec3d(),
+    normal: new Vec3d(),
+    climate: new Float32Array(4),
+  };
+
+  /**
+   * The biome's color (linear) at the data sample nearest a direction, as the vertices take it
+   * (`colorFor`), for the ice sheet's bed; mid gray until the data tile is resident.
+   */
+  private albedoAt(dir: Readonly<Vec3d>, height: number): [number, number, number] {
+    const opts = this.meshOptions();
+    const t = tileForDirection(dir, MAX_TILE_LEVEL);
+    const data = this.data.get(dataTileFor(t));
+    if (!opts || !data) return [0.2, 0.2, 0.2];
+    const uv: CubeFaceUv = { face: 0, u: 0, v: 0 };
+    directionToCubeFace(dir, uv);
+    const size = TILE_TEXELS * (1 << t.level);
+    const [fx, fy] = mapSample(
+      t,
+      data.key,
+      uv.u * size - t.x * TILE_TEXELS,
+      uv.v * size - t.y * TILE_TEXELS,
+    );
+    const lim = TILE_TEXELS + TILE_BORDER - 1;
+    const sx = Math.min(lim, Math.max(-TILE_BORDER, Math.round(fx)));
+    const sy = Math.min(lim, Math.max(-TILE_BORDER, Math.round(fy)));
+    const m = data.material[(sy + TILE_BORDER) * TILE_STRIDE + sx + TILE_BORDER]!;
+    const rgb = colorFor(opts.mode, height, m, t.level, false, opts.reliefScale);
+    return [srgbToLinear(rgb[0]), srgbToLinear(rgb[1]), srgbToLinear(rgb[2])];
+  }
+
+  /**
+   * Meters from a direction to the nearest road's edge (`RoadShading.gap` on the CPU), from the
+   * list the finest meshes loop over; 1e6 with none.
+   */
+  private roadGapAt(dir: Readonly<Vec3d>): number {
+    const roads = this.roads;
+    const w = this.world;
+    if (!roads || !w) return 1e6;
+    const { start, count } = roads.rangeFor(tileForDirection(dir, MAX_TILE_LEVEL));
+    const seg = roads.segments;
+    let nearest = 1e6;
+    for (let k = 0; k < count; k++) {
+      const o = roads.lists[start + k]! * 8;
+      const ax = seg[o]!;
+      const ay = seg[o + 1]!;
+      const az = seg[o + 2]!;
+      const abx = seg[o + 4]! - ax;
+      const aby = seg[o + 5]! - ay;
+      const abz = seg[o + 6]! - az;
+      const t = Math.min(
+        1,
+        Math.max(
+          0,
+          ((dir.x - ax) * abx + (dir.y - ay) * aby + (dir.z - az) * abz) /
+            Math.max(abx * abx + aby * aby + abz * abz, 1e-20),
+        ),
+      );
+      const d =
+        Math.hypot(dir.x - ax - abx * t, dir.y - ay - aby * t, dir.z - az - abz * t) * w.radius;
+      const wa = seg[o + 3]!;
+      const code = Math.floor(Math.abs(wa) / SEGMENT_CODE_STRIDE);
+      const half = Math.abs(wa + (seg[o + 7]! - wa) * t) - code * SEGMENT_CODE_STRIDE;
+      nearest = Math.min(nearest, d - half);
+    }
+    return nearest;
   }
 
   /** The finest tiles' facet samplers the walker and the cameras stood on lately (displaySurfaceAt). */

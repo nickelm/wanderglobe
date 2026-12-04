@@ -21,9 +21,9 @@
  *   like binoculars.
  * - **Touch:** the on-screen stick, height slider and ×5 toggle
  *   (ui/touchControls.ts) feed `stick`, added to the keys.
- * - **Ground:** the scene gives `groundAt`, the displayed surface; until the
- *   ground under the eye is known it counts as sea level, and a station's eye
- *   height is applied once it is.
+ * - **Ground:** the scene gives `groundAt`, the displayed surface with its
+ *   snow (WP-2.47); until the ground under the eye is known it counts as sea
+ *   level, and a station's eye height is applied once it is.
  * - **The free camera** (P-019, WP-2.22) sets `manualSpeed` (the wheel scales it), a
  *   `boostFactor` of ten, a `clearance` under the chase camera's eye, and may switch
  *   `collide` off to pass under the ground; `placeAt` starts it from another camera's eye

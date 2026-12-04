@@ -138,7 +138,8 @@ export class ChaseCamera {
   lookHeld = false;
   /** Scale on the rig's distances (MIN_ZOOM..MAX_ZOOM); 1 is the rig's framing. */
   zoom = 1;
-  /** The displayed ground height at a unit direction, or null if unknown. */
+  /** The displayed ground height at a unit direction, or null if unknown: the scene gives the
+   * drawn surface with its snow (WP-2.47), so the eye keeps its clearance from the snow. */
   groundAt: ((d: Readonly<Vec3d>) => number | null) | null = null;
   /** Highest displayed terrain (m), for the far plane. */
   terrainMaxHeight: Meters = 0;

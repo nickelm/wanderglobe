@@ -389,7 +389,8 @@ export class WorldScene {
     if (this.mode === 'chase') {
       const ch = this.chase;
       ch.terrainMaxHeight = this.globe.maxDisplayedHeight;
-      ch.groundAt = tiles ? (d) => this.terrain.displaySurfaceAt(d) : null;
+      // The drawn surface with its snow (WP-2.47), so the eye never sinks into the snow.
+      ch.groundAt = tiles ? (d) => this.terrain.drawnSurfaceAt(d) : null;
       ch.update(dt);
       this.camera.fov = ch.fov / DEG;
       o = ch;
@@ -397,13 +398,14 @@ export class WorldScene {
     } else if (this.mode === 'observer') {
       const ob = this.observer;
       ob.terrainMaxHeight = this.globe.maxDisplayedHeight;
-      // The finest drawn surface, asked after each move so the observer never dips into it;
-      // from high up the coarse tiles' height, so orbit does not pin a fine tile under the eye.
+      // The finest drawn surface with its snow (WP-2.47), asked after each move so the observer
+      // and the free camera never dip into it; from high up the coarse tiles' height, so orbit
+      // does not pin a fine tile under the eye.
       ob.groundAt = tiles
         ? (d) =>
             ob.height > OBSERVER_FINE_GROUND_HEIGHT
               ? this.terrain.displayHeightAt(d)
-              : this.terrain.displaySurfaceAt(d)
+              : this.terrain.drawnSurfaceAt(d)
         : null;
       ob.update(dt);
       this.camera.fov = ob.fov / DEG;
@@ -413,9 +415,10 @@ export class WorldScene {
       const fc = this.orbit;
       fc.terrainMaxHeight = this.globe.maxDisplayedHeight;
       // Ground clamp and near plane from the tile data under the camera (null until loaded).
-      fc.groundHeight = tiles
-        ? this.terrain.displayHeightAt(this.scratch.copy(fc.eye).normalize())
-        : null;
+      const under = this.scratch.copy(fc.eye).normalize();
+      const coarse = tiles ? this.terrain.displayHeightAt(under) : null;
+      // Low over a snowfield, the snow drawn over the ground too (WP-2.47).
+      fc.groundHeight = coarse === null ? null : coarse + this.terrain.snowDepthAt(under);
       fc.update(dt);
       this.camera.fov = 45;
       o = fc;
