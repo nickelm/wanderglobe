@@ -46,6 +46,7 @@ import {
   float,
   Fn,
   fract,
+  length,
   max,
   mix,
   modelWorldMatrix,
@@ -873,6 +874,16 @@ interface TreeTile {
 /** A part's trees are re-sorted into its meshes after the camera moves this far (m). */
 export const COMPACT_STEP = 25;
 
+/**
+ * Far crowns' light (D-255): from `from` to `to` meters the crowns' normals lean toward the
+ * tree's up by `share`, so the forest's edge 0.6 to 1.2 km out is lit as the canopy shell
+ * beside it is, from above, rather than showing its dark side against the sun.
+ */
+export const FAR_LIGHT = { from: 250, to: 1200, share: 0.8 } as const;
+
+/** How far sunlight wraps past a crown's terminator, as a share of N·L (D-255). */
+export const CROWN_WRAP = 0.5;
+
 /** Height of the tallest tree plus a crown's spread (m): the bounding sphere's margin. */
 const TREE_MARGIN = 50;
 
@@ -1016,11 +1027,23 @@ export class ForestLayer {
       .mul(smoothstep(0.05, 0.4, dot(normal, up)));
     albedo = land.wet(albedo);
     albedo = mix(albedo, land.snowColor, snow.mul(0.95)) as V3;
-    m.colorNode = lighting.applyAerial(
-      lighting.shadeDiffuse(albedo, normal, positionWorld as V3),
-      apInscatter as V3,
-      apTransmittance as V3,
-    );
+    // Far crowns are lit more from the sky's side, as the canopy shell is (D-233, WP-2.46):
+    // a forest edge seen against the sun from afar keeps the shell's green, not a black row.
+    const far = smoothstep(FAR_LIGHT.from, FAR_LIGHT.to, length(positionWorld))
+      .mul(FAR_LIGHT.share)
+      .mul(crown);
+    const lightNormal = normalize(mix(normal, up, far)) as V3;
+    // Sunlight wraps round a crown as round a soft mass (D-255): the terminator moves past
+    // the side, so a crown seen from its shaded side is dark green, not black.
+    const at = lighting.at(positionWorld as V3);
+    const sunFacing = dot(lightNormal, lighting.sunDirection);
+    const wrap = clamp(sunFacing.add(CROWN_WRAP).div(1 + CROWN_WRAP), 0, 1)
+      .sub(max(sunFacing, 0))
+      .mul(crown);
+    const lit = lighting
+      .shadeDiffuse(albedo, lightNormal, positionWorld as V3, at)
+      .add(albedo.mul(at.sunlight).mul(wrap));
+    m.colorNode = lighting.applyAerial(lit as V3, apInscatter as V3, apTransmittance as V3);
     return m;
   }
 
