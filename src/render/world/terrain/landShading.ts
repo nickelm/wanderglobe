@@ -310,7 +310,8 @@ export const SNOW_LIP = {
  * `lasting` °C: lowland winters, where towns, roads and props stand); none on settled land
  * (habitability from `settled[0]` to `settled[1]`) or within `road` m of a road's edge (full
  * from `road[1]`). It tapers in over the vertex's snow decision `taper` (the edge's rounded lip)
- * and fades with distance over `range` (m). The ground itself never moves (Rule 12).
+ * and fades with distance over `range` (m). The ground itself never moves (Rule 12). The CPU twin
+ * `snowDepthAt` (snowDepth.ts) reads the same constants (WP-2.47).
  */
 export const SNOW_DEPTH = {
   range: [400, 1200],
@@ -902,7 +903,9 @@ export class LandShading {
    * the drawn normal), tapered in at its edge, deeper on gentle ground and over the drifts,
    * shallow where the snow does not last the year, none on settled land or by roads, faded with
    * distance. A function of the inputs alone, so tiles that share a vertex (and the parent
-   * surface a vertex morphs toward) agree on it.
+   * surface a vertex morphs toward) agree on it. Its CPU twin, which the cameras keep their
+   * clearance from (WP-2.47), is `snowDepthAt` in snowDepth.ts: change both together
+   * (tests/gpu/snowDepth.test.ts compares them).
    */
   snowDepth(i: SnowDepthInputs): F {
     const depth = float(0).toVar();
