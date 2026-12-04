@@ -150,29 +150,30 @@ WP-2.1 to WP-2.8 come from P-016, which holds their design and the figures they 
 19. WP-2.42 Smooth shading on soft ground
 20. WP-2.43 Painted ground
 21. WP-2.44 The painted ground, refined
-22. WP-2.35 Openings for every kind, and the layered ground
-23. WP-2.36 Indoor light and the transition
-24. WP-2.24 Movement tuning
-25. WP-2.23 Flying mount
-26. WP-2.5 The zone tier
-27. WP-2.15 Micro-relief by terrain type
-28. WP-2.32 Meso relief
-29. WP-2.6 Footpaths and game trails
-30. WP-2.10 Clouds that move with the weather
-31. WP-2.16 GPU placement and culling; trees replace the near shell
-32. WP-2.33 The near cover layer
-33. WP-2.17 Local variation
-34. WP-2.34 Micro detail
-35. WP-2.37 Natural caves as contained shapes
-36. WP-2.38 Natural landmarks: fewer, varied, in place
-37. WP-2.7 The diorama grammar and kit
-38. WP-2.8 Ambient placement
-39. WP-2.28 Lamps and smoke
-40. WP-2.18 Impostors for lines and singles
-41. WP-2.19 Horizon-map culling and the memory governor
-42. WP-2.25 Keybindings, settings and keyboard lock
-43. WP-2.26 Swimming
-44. WP-2.27 Gamepad
+22. WP-2.45 Snow with depth, in finer patches
+23. WP-2.35 Openings for every kind, and the layered ground
+24. WP-2.36 Indoor light and the transition
+25. WP-2.24 Movement tuning
+26. WP-2.23 Flying mount
+27. WP-2.5 The zone tier
+28. WP-2.15 Micro-relief by terrain type
+29. WP-2.32 Meso relief
+30. WP-2.6 Footpaths and game trails
+31. WP-2.10 Clouds that move with the weather
+32. WP-2.16 GPU placement and culling; trees replace the near shell
+33. WP-2.33 The near cover layer
+34. WP-2.17 Local variation
+35. WP-2.34 Micro detail
+36. WP-2.37 Natural caves as contained shapes
+37. WP-2.38 Natural landmarks: fewer, varied, in place
+38. WP-2.7 The diorama grammar and kit
+39. WP-2.8 Ambient placement
+40. WP-2.28 Lamps and smoke
+41. WP-2.18 Impostors for lines and singles
+42. WP-2.19 Horizon-map culling and the memory governor
+43. WP-2.25 Keybindings, settings and keyboard lock
+44. WP-2.26 Swimming
+45. WP-2.27 Gamepad
 
 Every terrain package (WP-2.11 to WP-2.19) ends with the benchmark of WP-1.11 and its table in P-017's appendix; every ground-detail package but the kit (WP-2.29, WP-2.30, WP-2.32 to WP-2.34) with the same benchmark and its table in P-022's appendix.
 
@@ -605,13 +606,21 @@ Split on 2026-12-03, before it started, into two parts handed over together, sin
 
 Signed off 2026-12-03 (Niklas: "It looks amazing. And it is very fast. … The textures look great. And the bumpmap works well."); D-237 to D-241 hold as recommended. On the G14's NVIDIA GPU at 2880 × 1800 the paint costs 0.5 ms on the summit and 1.5 ms on the walk at the median, both at about 110 fps (P-017's appendix).
 
-### WP-2.44 The painted ground, refined
+### WP-2.44 The painted ground, refined — done
 
 Niklas, signing off WP-2.43 (2026-12-03): "There are medium gray/cream as well as white snow cover in some mountain regions; they look like dirty snow vs. pure snow. I assume this is not the intention. Some boundaries, e.g. for sandy beaches, were somewhat square rather than organic. It is mostly good, but not always." The scope: find where gray and cream snow come from (the ice sheet's bed, firn, the paint's ice, the snow's tones or rock showing through) and make snow read as clean snow, with any other surface that stays (bare ice, old firn) clearly another material; cover boundaries that follow the climate texture's or the grid's cells (sand on coasts and in dry land, fields, rock and snow lines) made organic by a seeded warp of the boundary at several scales, stable across levels of detail; the village lane's hard edge against unpainted ground and the unpainted strip between its ruts (WP-2.43's renders): towns' own ground painted; the paint projected along the local up on gentle ground (D-240's follow-up), so it no longer slides as the geomorph moves the ground and is not stretched between two world axes.
 
 **Done when:** renders before and after of the snowfields Niklas saw (high ranges in clear weather and overcast), a sandy coast from 300 m and from 2 km, a field edge and a village lane at walking height; the benchmark's checks hold and the summit's pops fall back to WP-2.42c's; the cost on lavapipe with and without the paint.
 
 Built 2026-12-03, handed over as one package. **Snow** (D-247): `COVER_DEBUG=1` in the render preview paints rock red, snow green and the ice sheet's bare bed blue (`tools/out/wp244/debug/`). On seed 1983's ridges the cream "snow" was the ice sheet's bare bed in its biome color (sampled at 153, 144, 140 and 157, 148, 139 in sRGB against 201, 200, 204 for snow in the old range), shown because snow needed moisture and the ice sheet's interior is dry; the gray was rock on the ice sheet's slopes past 27°, bare for the same reason; snow's own tone grayed it by up to a third. Now the ice sheet is firn however dry its air, its rock starts at about 40°, the bare ice is glacier blue where the firn will not lie, and snow's shade varies less and tints blue-gray: the same patches sample 184, 182, 189 and 198, 197, 203, the rock 119, 110, 110 as before, the old range's snow 203, 202, 207 (unchanged within 3 levels). **Cover edges** (D-245): below the finest bake a vertex takes its material from a sample chosen after a seeded integer warp of three octaves (`src/render/common/terrain/organicEdge.ts`, the detail kernel and `tileMesh.ts` alike to the bit, `tests/organicEdge.test.ts`, `tests/gpu/detailKernel.test.ts`); the sand's and fields' decisions take the detail noise; the zones' palette shift blends between the 1.5 km cells (`zoneBlendOfSample`, both mesh kernels and the CPU twin, `tests/zones.test.ts`), which removed the pale rectangle on the beach's sandy island. **Towns' ground** (D-246): yards and lanes' sides trodden dirt, greens and gardens trodden grass, earth lanes in the soil's color, all painted; setts and squares as before; no gray strip between the ruts. **The local up** (D-244): `PaintFrame`, parallel-transported, pivoting on the ground under the eye; `tests/paintedGround.test.ts` rewritten for it (a walker's texel within a hundredth, creep bounded by height times angle, level ground unstretched, the geomorph's move under 1/R per meter of distance, the wrap, the reset). Renders of seed 1983 before (`tools/out/wp244-before/`, at `3aa45da`) and after (`tools/out/wp244/`), sheet `wp244-sheet.png` (before, after, 2× crops): the ridges south, north, summit and old range in clear and overcast weather, the snowfield's edge, the sandy coast from 300 m, 2 km and walking height, a field and desert edge from 300 m and walking height (`tools/rocks.preview.ts`'s new `field` kind), the village lane at walking height and from the chase camera, the village from 300 m, the meadow and the rolling lowland. What does not change: the forest's edges, which keep the nearest sample because the trees read it, so a forest still ends along a straight line at walking height (the beach's walk); biome borders at the 1.5 km scale come from the jittered global cell in the tile synthesis and can still show a straight stretch with a corner from afar (the field's oblique view, right); the overcast preset's deck lies below these ridges, so their "overcast" views are lit by the sun. The benchmark on lavapipe (P-017's appendix): no coplanar pixel, no T-junction, the walk's one known crack pixel (D-229); the summit's pop check finds the same 776 pixels at most with the paint and without it (WP-2.43: 4,111 against 592), once the paint's frame moves with the anchors in the check's first picture too; the paint costs 4 to 19% of the walk's GPU wait and 11% of the summit's on lavapipe, which resolves it only roughly (two runs without it differ by 13%). Not done: the G14 runs (commands in P-017's appendix); a warp of the forest's edges and of the biome borders' 1.5 km jitter; the overcast views under a real overcast at these heights.
+
+Signed off 2026-12-04 (Niklas: "It looks great. The dirty snow is gone. … The textures painted on the ground look good to me."); D-244 to D-247 hold as recommended. On the G14's NVIDIA GPU at 2880 × 1800 the paint costs 0.3 ms on the summit and 1.1 ms on the walk at the median, both at about 110 fps (P-017's appendix).
+
+### WP-2.45 Snow with depth, in finer patches
+
+Niklas, signing off WP-2.44 (2026-12-04): "The snow shows in parts of a mountain side not too steep; this is good. But ideally the snow has some depth (at the moment, it is just flat). Also, the blotches of snow at the moment are a little 'too large'; you should have more fine-grained patches of snow", with a photograph of a snowy cirque (`tools/out/feedback/snow-reference-2026-12-04.webp`): snow fills gullies, ledges and the gentle ground between outcrops, rock ribs and buttresses stand bare and dark, small rocks and snow-dusted ledges break both up into patches of a few meters to a few tens of meters, and a snow edge on rock shows its thickness. And on the edge of WP-2.44's bare ice: "interesting (ice); especially if it was a 'blue shadow' edge of the snow." The scope: snow's cover decided at finer scales near the camera, from what holds snow (slope, curvature: hollows, gullies and ledges hold it, convex ribs shed it; the lee of ridges; the paint's relief), so that patches of a few meters to tens of meters break up today's blotches while the far view keeps its snowlines; snow given depth near the camera, its surface raised by a few decimeters to a meter or two over the ground where it lies (drifts deeper in hollows, thin on ledges), with a visible edge where it meets rock and a blue shadow along that edge; drawn in the renderer from the one height function's ground, never changing it (Rule 12: the ground, walkers and props keep their height; snow depth is a drawn layer); WP-2.44's ring of bare ice reconsidered as the snow edge's blue shadow.
+
+**Done when:** renders before and after of a cirque or high slope at walking height, from 300 m and from 2 km (the far view's snowlines unchanged), of a snow edge on rock up close and of the summit path's opening view; the benchmark's checks hold; the cost on lavapipe and Niklas's G14 command block.
 
 ## Phase 3: History simulation — next
 

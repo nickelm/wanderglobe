@@ -28,7 +28,8 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 | WP-2.41 | Rolling lowlands, nooks and crannies       | done        | P-032; 2.41a to c; D-221 to D-225 hold; `GENERATOR_VERSION` 12; signed off 2026-12-03.                    |
 | WP-2.42 | Smooth shading on soft ground              | done        | P-029, D-230; 2.42a to c (2.42c: smooth everywhere); D-226, D-229, D-232 to D-236; signed off 2026-12-03. |
 | WP-2.43 | Painted ground                             | done        | P-033 option 4; 2.43a and b; D-237 to D-241; signed off 2026-12-03.                                       |
-| WP-2.44 | The painted ground, refined                | handed over | Niklas, 2026-12-03; D-244 to D-247 open; renders `tools/out/wp244/`, sheet `wp244-sheet.png`.             |
+| WP-2.44 | The painted ground, refined                | done        | D-244 to D-247; signed off 2026-12-04.                                                                    |
+| WP-2.45 | Snow with depth, in finer patches          | in progress | Niklas, 2026-12-04.                                                                                       |
 | WP-2.35 | Openings, the layered ground               | open        | P-025 package 1; D-110, D-111.                                                                            |
 | WP-2.36 | Indoor light and the transition            | open        | P-025 package 2; D-114.                                                                                   |
 | WP-2.24 | Movement tuning                            | open        | P-019 package 5.                                                                                          |
@@ -57,10 +58,6 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 
 Open entries in `docs/decision-log.md`, each with what the code does today and a recommendation.
 
-- [ ] **D-244** the paint's frame: recommended, along the local up at the camera, carried by parallel transport (WP-2.44).
-- [ ] **D-245** organic cover edges: recommended, a seeded warp of the material's sample below the finest bake and noise on the sand's and fields' decisions (WP-2.44).
-- [ ] **D-246** the towns' own ground: recommended, trodden dirt and grass painted, setts and paved squares as they are (WP-2.44).
-- [ ] **D-247** snow on the ice sheet: recommended, firn however dry, rock from about 40°, bare ice glacier blue, snow's shade blue-gray (WP-2.44).
 - [ ] **D-096** the free camera: every build until phase 4, then `?dev`; P copies the view, G toggles collision; the wheel sets speed, not the field of view.
 - [ ] **P-002** the shape of the difficulty curve (cap 100 is set, D-052); **P-005** binding versus defeating an aspect.
 - [ ] **D-158** faction switching: recommended, a new game only for now.
@@ -80,6 +77,7 @@ Decided on 2026-11-27: P-016, small-scale structure (D-065 to D-075), now WP-2.1
 
 - [ ] **P-034** painterly trees: recommended, crowns of a few lumpy masses with soft normals and painted leaf clusters, as a package after WP-2.44.
 
+Decided on 2026-12-04: D-244 to D-247 as recommended (WP-2.44 signed off: "It looks great. The dirty snow is gone.").
 Decided on 2026-12-03: D-237 to D-241 as recommended (WP-2.43, the painted ground, signed off: "It looks amazing. And it is very fast.").
 Decided on 2026-12-03: D-232 to D-235 as built (WP-2.42c: soft cover edges, snow on the canopy as a share of the ground's, smooth noise on rock, the climate filtered in the shader).
 Decided on 2026-12-03: D-236, the terrain's depth pre-pass on by default again, with a depth bias by the triangle's slope that closes the holes of D-099 (Niklas checked them facing the sunset).

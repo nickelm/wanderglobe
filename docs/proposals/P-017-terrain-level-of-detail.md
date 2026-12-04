@@ -1048,3 +1048,16 @@ Remove-Item Env:PATHS
 ```
 
 The log's `adapter` line must name NVIDIA (`nvidia blackwell`). The difference between the two runs is the paint's cost; WP-2.43's was 0.5 ms on the summit and 1.5 ms on the walk at the median. Send back the console output and the `bench-summit-<date>-browser*.json` and `bench-walk-<date>-browser*.json` files of that day. By hand, the look is best judged walking: a snowfield in a high range, a sandy beach, a village lane, and the summit from the benchmark's path.
+
+### Niklas's run of WP-2.44 on the NVIDIA GPU (browser, 2026-12-04)
+
+The G14's NVIDIA GPU, full screen on the laptop's display at 2880 × 1800, pixel ratio 1.5, seed 1983, at `1947658`.
+
+| Path   | Run         | GPU p50 / p95 (ms) | Frame rate |
+| ------ | ----------- | -----------------: | ---------: |
+| summit | as built    |       5.02 / 11.95 |      109.0 |
+| summit | `OFF=paint` |       4.73 / 12.03 |      113.4 |
+| walk   | as built    |       8.48 / 11.97 |      104.4 |
+| walk   | `OFF=paint` |       7.41 / 10.39 |      111.5 |
+
+Reading. The paint costs 0.3 ms on the summit and 1.1 ms on the walk at the median, a little less than WP-2.43's 0.5 and 1.5 ms although it now covers the ice sheet's firn and the towns' ground; the walk's 95th percentile rises by 1.6 ms with it.
