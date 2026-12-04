@@ -10,7 +10,8 @@
   "crown": {
     "core": "core",
     "rim": "rim",
-    "blend": 0.55
+    "blend": 0.55,
+    "fill": 0.8
   },
   "parts": [
     {

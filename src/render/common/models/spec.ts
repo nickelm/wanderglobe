@@ -47,6 +47,8 @@
  * value from the crown's `core` group deep inside to the part's own group and the crown's
  * `rim` group at its surface and top. A triangle whose corners all lie inside another soft
  * part is dropped. Soft parts and trunks skip the ray-traced occlusion (only the ground's).
+ * `crown.fill` sets the least share of sunlight on the crown's side turned from the sun, in
+ * the forest layer's shading (the conifers' dense, dark needles; D-255).
  *
  * Any part may set `mirror: true` to add its reflection across z = 0, and `yaw` (deg)
  * to turn it about the y axis through `center` (box, frustum, house, arch). Animated
@@ -268,7 +270,16 @@ export interface ModelSpec {
    * how far a soft part's normals lean from its own center toward the crown's (0..1, default
    * 0.5). See the header.
    */
-  crown?: { core: string; rim: string; blend?: number };
+  crown?: {
+    core: string;
+    rim: string;
+    blend?: number;
+    /**
+     * The least share of sunlight on the crown's side turned from the sun (0–1, default 0):
+     * light scattered through dense, dark foliage, so a backlit conifer reads dark green.
+     */
+    fill?: number;
+  };
 }
 
 export class ModelSpecError extends Error {}
@@ -451,6 +462,8 @@ export function validateSpec(raw: unknown, id = '?'): ModelSpec {
     if (!known(c.rim)) fail('crown.rim', `group "${String(c.rim)}" has no color in groups`);
     if (c.blend !== undefined && !(isNum(c.blend) && c.blend >= 0 && c.blend <= 1))
       fail('crown.blend', 'must be 0–1');
+    if (c.fill !== undefined && !(isNum(c.fill) && c.fill >= 0 && c.fill <= 1))
+      fail('crown.fill', 'must be 0–1');
   }
   if (s.emissives !== undefined) {
     if (!Array.isArray(s.emissives)) fail('emissives', 'must be a list');

@@ -269,6 +269,22 @@ describe('painterly crowns', () => {
     return out;
   };
 
+  it("fills the conifers' side turned from the sun, the far models less, the broadleaves not", () => {
+    // D-255: a backlit fir or pine reads dark green, not black.
+    for (const id of ['tree-fir', 'tree-pine'])
+      expect(MODEL_SPECS[id]!.crown!.fill).toBeGreaterThanOrEqual(0.5);
+    for (const id of ['tree-fir-lod', 'tree-pine-lod']) {
+      const fill = MODEL_SPECS[id]!.crown!.fill!;
+      expect(fill).toBeGreaterThan(0);
+      expect(fill).toBeLessThan(MODEL_SPECS[id.replace('-lod', '')]!.crown!.fill!);
+    }
+    for (const id of ['tree-oak', 'tree-broadleaf', 'tree-birch', 'tree-oak-lod'])
+      expect(MODEL_SPECS[id]!.crown!.fill ?? 0).toBe(0);
+    const bad = structuredClone(MODEL_SPECS['tree-fir']!) as ModelSpec;
+    bad.crown!.fill = 1.5;
+    expect(() => validateSpec(bad, 'bad')).toThrow(/crown\.fill/);
+  });
+
   it('shades each crown smoothly: a vertex has one normal wherever its lump meets it', () => {
     for (const m of [oak, fir]) {
       const at = new Map<string, string>();

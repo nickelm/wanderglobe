@@ -814,11 +814,23 @@ export function riverStretches(rivers: RiverIndex, k: TileKey, radius: number): 
   }));
 }
 
+/** A model's crown fill (`crown.fill` in its spec, D-255): 0 where it names none. */
+function fillOf(id: string): number {
+  return MODEL_SPECS[id]?.crown?.fill ?? 0;
+}
+
 /** A kit model's geometry for a variant: crowns drop the trunk's triangles. */
 export function treeGeometry(
   model: BuiltModel,
   variant: TreeVariant,
-): { position: Float32Array; normal: Float32Array; color: Float32Array; crownLuma: number } {
+  crownFill = 0,
+): {
+  position: Float32Array;
+  normal: Float32Array;
+  color: Float32Array;
+  crownLuma: number;
+  crownFill: number;
+} {
   const keep: number[] = [];
   for (let t = 0; t < model.triangles; t++) {
     const group = model.groupNames[model.group[t]!]!;
@@ -845,7 +857,7 @@ export function treeGeometry(
       }
     }
   });
-  return { position, normal, color, crownLuma: lumaCount ? lumaSum / lumaCount : 1 };
+  return { position, normal, color, crownLuma: lumaCount ? lumaSum / lumaCount : 1, crownFill };
 }
 
 /** One instance list of a part and the meshes its trees are compacted into. */
@@ -934,14 +946,15 @@ export class ForestLayer {
     private readonly land: LandShading,
   ) {
     for (const id of new Set(Object.values(BARE)))
-      this.geometries.set(id, treeGeometry(buildModel(MODEL_SPECS[id]!), 'whole'));
+      this.geometries.set(id, treeGeometry(buildModel(MODEL_SPECS[id]!), 'whole', fillOf(id)));
     for (const kind of TREE_KINDS) {
       const model = buildModel(MODEL_SPECS[kind]!);
       // The far model where the kit has one (`<kind>-lod`), else the same.
-      const far = MODEL_SPECS[`${kind}-lod`] ? buildModel(MODEL_SPECS[`${kind}-lod`]!) : model;
+      const farId = MODEL_SPECS[`${kind}-lod`] ? `${kind}-lod` : kind;
+      const far = farId === kind ? model : buildModel(MODEL_SPECS[farId]!);
       for (const variant of ['whole', 'crown'] as const) {
-        this.geometries.set(`${kind}/${variant}/0`, treeGeometry(model, variant));
-        this.geometries.set(`${kind}/${variant}/1`, treeGeometry(far, variant));
+        this.geometries.set(`${kind}/${variant}/0`, treeGeometry(model, variant, fillOf(kind)));
+        this.geometries.set(`${kind}/${variant}/1`, treeGeometry(far, variant, fillOf(farId)));
       }
     }
     this.material = this.buildMaterial(lighting, climate, land);
@@ -969,6 +982,8 @@ export class ForestLayer {
     const fallSpread = perMesh('fallSpread', 1);
     // The mean luminance of the model's crown, so a vertex's own value carries into the fall.
     const crownLuma = perMesh('crownLuma', 1);
+    // The least share of sunlight on the crown's side turned from the sun (the spec's `crown.fill`).
+    const crownFill = perMesh('crownFill', 0);
 
     // Tree frame: up, and two tangents rotated by the instance angle.
     const t0 = normalize(cross(up, vec3(0.0001, 1, 0.0002)));
@@ -1037,7 +1052,10 @@ export class ForestLayer {
     // the side, so a crown seen from its shaded side is dark green, not black.
     const at = lighting.at(positionWorld as V3);
     const sunFacing = dot(lightNormal, lighting.sunDirection);
-    const wrap = clamp(sunFacing.add(CROWN_WRAP).div(1 + CROWN_WRAP), 0, 1)
+    // Light scattered inside the crown fills its side turned from the sun (D-255): a share of
+    // the sunlight, a little less on the underside, so a backlit fir is dark green, not black.
+    const fill = crownFill.mul(dot(lightNormal, up).mul(0.225).add(0.775));
+    const wrap = max(clamp(sunFacing.add(CROWN_WRAP).div(1 + CROWN_WRAP), 0, 1), fill)
       .sub(max(sunFacing, 0))
       .mul(crown);
     const lit = lighting
@@ -1383,6 +1401,7 @@ export class ForestLayer {
         mesh.userData.fallSpread = fall[1];
         mesh.userData.triangles = geo.position.length / 9;
         mesh.userData.crownLuma = geo.crownLuma;
+        mesh.userData.crownFill = geo.crownFill;
         mesh.frustumCulled = false;
         mesh.visible = false;
         this.group.add(mesh);
