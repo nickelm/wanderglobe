@@ -1,6 +1,6 @@
 # TODO
 
-The live list. Detail lives in `docs/build-order.md` (packages) and `docs/decision-log.md` (decisions); this file says where things stand. Updated 2026-12-03.
+The live list. Detail lives in `docs/build-order.md` (packages) and `docs/decision-log.md` (decisions); this file says where things stand. Updated 2026-12-04.
 
 ## Now: Phase 2, Walkable World
 
@@ -29,7 +29,7 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 | WP-2.42 | Smooth shading on soft ground              | done        | P-029, D-230; 2.42a to c (2.42c: smooth everywhere); D-226, D-229, D-232 to D-236; signed off 2026-12-03. |
 | WP-2.43 | Painted ground                             | done        | P-033 option 4; 2.43a and b; D-237 to D-241; signed off 2026-12-03.                                       |
 | WP-2.44 | The painted ground, refined                | done        | D-244 to D-247; signed off 2026-12-04.                                                                    |
-| WP-2.45 | Snow with depth, in finer patches          | in progress | Niklas, 2026-12-04.                                                                                       |
+| WP-2.45 | Snow with depth, in finer patches          | handed over | Niklas, 2026-12-04; D-248 to D-251 open.                                                                  |
 | WP-2.35 | Openings, the layered ground               | open        | P-025 package 1; D-110, D-111.                                                                            |
 | WP-2.36 | Indoor light and the transition            | open        | P-025 package 2; D-114.                                                                                   |
 | WP-2.24 | Movement tuning                            | open        | P-019 package 5.                                                                                          |
@@ -76,6 +76,10 @@ Decided on 2026-11-30: P-026, landmarks and megastructures (D-123 to D-130): wor
 Decided on 2026-11-27: P-016, small-scale structure (D-065 to D-075), now WP-2.1 to WP-2.8 in the build order; P-017, terrain level of detail (D-076 to D-082), with its benchmark as WP-1.11 and nine terrain packages for phase 2.
 
 - [ ] **P-034** painterly trees: recommended, crowns of a few lumpy masses with soft normals and painted leaf clusters, as a package after WP-2.44.
+- [ ] **D-248** snow's finer patches (WP-2.45): recommended, as built (fine noise, small bare rocks, ledges and the lee within 3 to 5.5 km); curvature from a level-independent field later, with WP-2.15.
+- [ ] **D-249** snow's depth as a drawn layer (WP-2.45): recommended, as built (0.25 to 0.6 m and up to 0.5 m of drifts where snow lasts the year, 0.12 m at most in a lowland winter, none in towns and by roads, within 400 to 1,200 m).
+- [ ] **D-250** the snow's lip and blue shadow (WP-2.45): recommended, as built (a lip of 0.9 m in the shading, a blue band 2 m wide outside every snow edge; D-247's bare ice kept).
+- [ ] **D-251** the walker's feet in deep snow (WP-2.45): recommended, they sink by the depth for now; wading at half the depth with WP-2.24.
 
 Decided on 2026-12-04: D-244 to D-247 as recommended (WP-2.44 signed off: "It looks great. The dirty snow is gone.").
 Decided on 2026-12-03: D-237 to D-241 as recommended (WP-2.43, the painted ground, signed off: "It looks amazing. And it is very fast.").
@@ -93,8 +97,8 @@ Decided on 2026-12-01: D-131 (the shared build budget stays at 8 ms), D-132 (zon
 
 Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): one line each, with the ids, the branch, the subject and the date. The merge that brings an id to `main` deletes its line.
 
-- D-248 to D-251: `claude/vigilant-bohr-26kl2c`, reserved with WP-2.44 and not used; held for WP-2.45, 2026-12-04.
-- D-252 to D-257 and WP-2.45: `claude/vigilant-bohr-26kl2c`, snow with depth in finer patches (Niklas's review of WP-2.44), 2026-12-04.
+- D-248 to D-251: `claude/vigilant-bohr-26kl2c`, reserved with WP-2.44 and not used there; used by WP-2.45 (snow with depth in finer patches), 2026-12-04.
+- D-252 to D-257 and WP-2.45: `claude/vigilant-bohr-26kl2c`, snow with depth in finer patches (Niklas's review of WP-2.44), 2026-12-04. WP-2.45 used; D-252 to D-257 not used.
 
 ## Known Gaps
 
