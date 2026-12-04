@@ -32,8 +32,10 @@ export const FALL = {
  * A deciduous crown's albedo at surface temperature `t` (°C): `green` while
  * warm, then a fall color picked by `hue` (0 yellow, 0.5 orange, 1 red), then
  * brown. The leafless state is the caller's (a bare model, or twigs on the shell).
+ * `value` scales the fall colors and the brown, so a painterly crown (WP-2.46) keeps
+ * its run from a dark core to a light rim through the fall (1: the colors as they are).
  */
-export function foliage(green: V3, t: F, hue: F): V3 {
+export function foliage(green: V3, t: F, hue: F, value: F | number = 1): V3 {
   const h = clamp(hue, 0, 1);
   const fall = mix(
     mix(FALL.yellow, FALL.orange, clamp(h.mul(2), 0, 1)),
@@ -42,7 +44,7 @@ export function foliage(green: V3, t: F, hue: F): V3 {
   );
   const turning = smoothstep(12, 7, t);
   const browning = smoothstep(5, 1, t);
-  return mix(mix(green, fall, turning), FALL.brown, browning) as V3;
+  return mix(mix(green, fall.mul(value), turning), FALL.brown.mul(value), browning) as V3;
 }
 
 /** How leafless a deciduous stand is at `t` (°C), 0..1, across the trees' jittered thresholds. */

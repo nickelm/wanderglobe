@@ -120,6 +120,7 @@ import type { TerrainRenderer } from '../terrain/terrainRenderer';
 import { lakeSampler, mapSample, surfaceSampler } from '../../common/terrain/tileMesh';
 import { WARMEST_PHASE } from '../../common/seasons';
 import { foliage, LEAFLESS_JITTER, LEAFLESS_T } from './foliage';
+import { LUMA } from '../atmosphere/model';
 import type { MeshOptions } from '../../common/terrain/tileMesh';
 
 type F = Node<'float'>;
@@ -816,7 +817,7 @@ export function riverStretches(rivers: RiverIndex, k: TileKey, radius: number): 
 export function treeGeometry(
   model: BuiltModel,
   variant: TreeVariant,
-): { position: Float32Array; normal: Float32Array; color: Float32Array } {
+): { position: Float32Array; normal: Float32Array; color: Float32Array; crownLuma: number } {
   const keep: number[] = [];
   for (let t = 0; t < model.triangles; t++) {
     const group = model.groupNames[model.group[t]!]!;
@@ -827,15 +828,23 @@ export function treeGeometry(
   const position = new Float32Array(n);
   const normal = new Float32Array(n);
   const color = new Float32Array(n);
+  let lumaSum = 0;
+  let lumaCount = 0;
   keep.forEach((t, k) => {
     position.set(model.position.subarray(t * 9, t * 9 + 9), k * 9);
     normal.set(model.normal.subarray(t * 9, t * 9 + 9), k * 9);
     for (let v = 0; v < 3; v++) {
       const ao = model.ao[t * 3 + v]!;
       for (let c = 0; c < 3; c++) color[k * 9 + v * 3 + c] = model.color[t * 9 + v * 3 + c]! * ao;
+      const o = k * 9 + v * 3;
+      // Leaves: greener than red, as the shader's crown test.
+      if (color[o + 1]! > color[o]!) {
+        lumaSum += LUMA[0] * color[o]! + LUMA[1] * color[o + 1]! + LUMA[2] * color[o + 2]!;
+        lumaCount++;
+      }
     }
   });
-  return { position, normal, color };
+  return { position, normal, color, crownLuma: lumaCount ? lumaSum / lumaCount : 1 };
 }
 
 /** One instance list of a part and the meshes its trees are compacted into. */
@@ -947,6 +956,8 @@ export class ForestLayer {
     const deciduous = perMesh('deciduous', 0);
     const fallBase = perMesh('fallBase', 0.5);
     const fallSpread = perMesh('fallSpread', 1);
+    // The mean luminance of the model's crown, so a vertex's own value carries into the fall.
+    const crownLuma = perMesh('crownLuma', 1);
 
     // Tree frame: up, and two tangents rotated by the instance angle.
     const t0 = normalize(cross(up, vec3(0.0001, 1, 0.0002)));
@@ -987,7 +998,14 @@ export class ForestLayer {
     const sample = climate.sample(up as V3);
     const t = land.surfaceTemperature(sample, params.x, up as V3);
     const hue = fallBase.add(fract(params.z.mul(7.31)).sub(0.5).mul(fallSpread));
-    let albedo: V3 = mix(color, foliage(color as V3, t, hue as F), crown.mul(turns)) as V3;
+    // The vertex's value against the crown's mean (and the tree's shade): the painterly
+    // crown's dark core and light rim (WP-2.46) in the fall's colors too.
+    const value = clamp(dot(color, vec3(...LUMA)).div(max(crownLuma, 1e-4)), 0.35, 1.8);
+    let albedo: V3 = mix(
+      color,
+      foliage(color as V3, t, hue as F, value as F),
+      crown.mul(turns),
+    ) as V3;
     // Snow where the ground has it (cold and wet enough, decided as on the ground), on
     // upward-facing crowns.
     const snow = land
@@ -1341,6 +1359,7 @@ export class ForestLayer {
         mesh.userData.fallBase = fall[0];
         mesh.userData.fallSpread = fall[1];
         mesh.userData.triangles = geo.position.length / 9;
+        mesh.userData.crownLuma = geo.crownLuma;
         mesh.frustumCulled = false;
         mesh.visible = false;
         this.group.add(mesh);
