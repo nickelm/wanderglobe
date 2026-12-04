@@ -258,7 +258,7 @@ export const SNOW_DRIFTS = [
  *   passes a threshold falling from `knob[0]` on gentle ground to `knob[1]` on steep ground,
  *   raised or lowered by `knobCluster` (cells of 64 m) so they gather; each bares rock;
  * - ledges: snow-dusted ledges on steep rock (steepness from `ledgeSteep[0]` to
- *   `ledgeSteep[1]`), bands along the contours every `ledgeSpacing` m of height, wandering by
+ *   `ledgeSteep[1]`), bands along the contours every `ledgeSpacing` m of height (three sets), wandering by
  *   noise of `ledgeWarp` m and broken along their length by noise of `ledgeBreak` m;
  * - the lee: slopes facing downwind of the climate's prevailing wind (`prevailingWind` in
  *   world/climate.ts: trades, westerlies, polar easterlies) hold up to `lee` more of the decision
@@ -268,7 +268,7 @@ export const SNOW_DRIFTS = [
  * coordinate.
  */
 export const SNOW_FINE = {
-  range: [2000, 3500],
+  range: [3000, 5500],
   drawn: [600, 1500],
   coarseCut: 0.4,
   noise: [
@@ -276,16 +276,16 @@ export const SNOW_FINE = {
     { cell: 16, weight: 0.33 },
     { cell: 8, weight: 0.17 },
   ],
-  patch: 0.35,
-  knobCells: [8, 2],
-  knob: [0.42, 0.1],
+  patch: 0.6,
+  knobCells: [4, 2],
+  knob: [0.65, 0.1],
   knobCluster: 64,
-  knobSteep: [0.25, 0.9],
-  ledgeSpacing: 7,
-  ledgeWarp: 32,
+  knobSteep: [0.35, 0.9],
+  ledgeSpacing: [5, 17, 45],
+  ledgeWarp: 64,
   ledgeBreak: 16,
-  ledge: 0.9,
-  ledgeSteep: [0.65, 1.05],
+  ledge: 0.45,
+  ledgeSteep: [0.5, 0.85],
   lee: 0.15,
   leeSteep: [0.1, 0.45],
 } as const;
@@ -301,11 +301,11 @@ export const SNOW_FINE = {
 export const SNOW_LIP = {
   width: 0.9,
   height: [0.2, 0.55],
-  face: 0.35,
+  face: 0.5,
   faceColor: [0.7, 0.82, 1.0],
-  shadow: 1.4,
+  shadow: 2,
   shadowColor: [0.5, 0.62, 0.9],
-  shadowStrength: 0.55,
+  shadowStrength: 0.7,
 } as const;
 
 /**
@@ -320,8 +320,8 @@ export const SNOW_LIP = {
  */
 export const SNOW_DEPTH = {
   range: [400, 1200],
-  ledge: 0.3,
-  deep: 1.4,
+  ledge: 0.25,
+  deep: 0.6,
   drift: 0.5,
   gentle: [0.9, 0.25],
   seasonal: 0.12,
@@ -827,7 +827,9 @@ export class LandShading {
       let n: F = float(0);
       let total = 0;
       SNOW_FINE.noise.forEach((o, k) => {
-        n = n.add(periodicValueNoise(at(o.cell, k), o.cell).mul(visible(o.cell).mul(o.weight))) as F;
+        n = n.add(
+          periodicValueNoise(at(o.cell, k), o.cell).mul(visible(o.cell).mul(o.weight)),
+        ) as F;
         total += o.weight;
       });
       // Knobs: small rocks through the snow, more on steeper ground, gathered by a coarser noise.
@@ -840,29 +842,44 @@ export class LandShading {
         float(SNOW_FINE.knob[0]),
         float(SNOW_FINE.knob[1]),
         smoothstep(SNOW_FINE.knobSteep[0], SNOW_FINE.knobSteep[1], steep),
-      ).sub(cluster.mul(0.15));
+      ).sub(cluster.mul(0.25));
       // A crisp edge, softened over about a pixel.
       const blur = max(m.mul(0.06), 0.025);
       const knobs = smoothstep(threshold.sub(blur), threshold.add(blur), knobNoise).mul(
         visible(k0),
       );
-      // Ledges: bands along the contours on steep rock, wandering and broken along their length.
-      const spacing = SNOW_FINE.ledgeSpacing;
-      const band = fract(
-        height
-          .div(spacing)
-          .add(periodicValueNoise(at(SNOW_FINE.ledgeWarp, 7), SNOW_FINE.ledgeWarp).mul(0.8)),
-      );
-      const tread = smoothstep(0, 0.06, band).mul(smoothstep(0.34, 0.2, band));
-      const unbroken = smoothstep(
-        -0.15,
-        0.2,
-        periodicValueNoise(at(SNOW_FINE.ledgeBreak, 8), SNOW_FINE.ledgeBreak),
-      );
-      const ledges = tread
-        .mul(unbroken)
+      // Ledges: bands along the contours on steep rock, wandering and broken along their length,
+      // at three spacings, each faded where its bands shrink under a few pixels.
+      let ledges: F = float(0);
+      SNOW_FINE.ledgeSpacing.forEach((spacing, k) => {
+        const band = fract(
+          height
+            .div(spacing)
+            .add(periodicValueNoise(at(SNOW_FINE.ledgeWarp, 7 + k), SNOW_FINE.ledgeWarp).mul(0.45)),
+        );
+        // Treads of varying width, broken along their length.
+        const width = clamp(
+          periodicValueNoise(at(SNOW_FINE.ledgeBreak, 11 + k), SNOW_FINE.ledgeBreak)
+            .mul(0.3)
+            .add(0.24),
+          0.08,
+          0.45,
+        );
+        const tread = smoothstep(0, 0.05, band).mul(smoothstep(width, width.mul(0.6), band));
+        const unbroken = smoothstep(
+          -0.05,
+          0.25,
+          periodicValueNoise(
+            at(SNOW_FINE.ledgeBreak * 4 ** k, 9 + k),
+            SNOW_FINE.ledgeBreak * 4 ** k,
+          ),
+        );
+        ledges = max(ledges, tread.mul(unbroken).mul(smoothstep(3, 8, float(spacing).div(m)))) as F;
+      });
+      // Some faces hold many, others few: gathered by a coarser noise.
+      ledges = ledges
         .mul(smoothstep(SNOW_FINE.ledgeSteep[0], SNOW_FINE.ledgeSteep[1], steep))
-        .mul(smoothstep(2, 5, float(spacing).div(m)));
+        .mul(smoothstep(-0.2, 0.35, periodicValueNoise(at(64, 12), 64))) as F;
       snow.assign(
         n
           .div(total)
@@ -922,7 +939,9 @@ export class LandShading {
         let total = 0;
         SNOW_DRIFTS.slice(0, 2).forEach((o, k) => {
           const shift = vec3(0.37, 0.71, 0.13).mul(o.cell * (k + 1));
-          drift = drift.add(periodicValueNoise(i.wrapped.add(shift) as V3, o.cell).mul(o.height)) as F;
+          drift = drift.add(
+            periodicValueNoise(i.wrapped.add(shift) as V3, o.cell).mul(o.height),
+          ) as F;
           total += o.height;
         });
         const amount = mix(float(SNOW_DEPTH.ledge), float(SNOW_DEPTH.deep), gentle).add(
@@ -975,7 +994,11 @@ export class LandShading {
     const r2 = cross(up, dpdx);
     const det = dot(dpdx, r1);
     const safe = select(det.greaterThanEqual(0), max(det, 1e-10), min(det, -1e-10));
-    const grad = r1.mul(dFdx(decision)).add(r2.mul(dFdy(decision))).div(safe).toVar();
+    const grad = r1
+      .mul(dFdx(decision))
+      .add(r2.mul(dFdy(decision)))
+      .div(safe)
+      .toVar();
     const perMeter = max(length(grad), 1e-5).toVar();
     const inward = grad.div(perMeter);
     // Meters outside the edge (negative inside).
@@ -1146,7 +1169,7 @@ export class LandShading {
           )
         : steep
     ).toVar();
-    const coldWet = smoothstep(0, -5, t)
+    const coldWet = smoothstep(1, -3, t)
       .mul(max(smoothstep(0.03, 0.2, moisture), icy))
       .toVar();
     const fine = this.snowFineTerms(
