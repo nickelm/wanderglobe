@@ -915,48 +915,55 @@ export class LandShading {
       const up = normalize(i.dir);
       const cosUp = max(dot(i.normal, up), 0.05);
       const steep = sqrt(max(float(1).sub(cosUp.mul(cosUp)), 0)).div(cosUp);
-      // The detail noise unfaded: within the depth's range its cells span many pixels.
-      const noise = this.detailNoise(i.wrapped, float(1) as F).mul(this.detail);
-      const t = this.surfaceTemperature(i.climate, i.height, up).add(noise.mul(1.5));
-      const near = this.fineSnow.mul(smoothstep(SNOW_FINE.range[1], SNOW_FINE.range[0], distance));
-      const x = this.snowSmooth(t as F, steep as F, i.climate.z as F, this.icyOf(i.albedo)).add(
-        noise.mul(SNOW_PATCH).mul(float(1).sub(near.mul(SNOW_FINE.coarseCut))),
-      );
-      const cover = smoothstep(SNOW_DEPTH.taper[0], SNOW_DEPTH.taper[1], x);
-      If(cover.greaterThan(0), () => {
-        const gentle = smoothstep(SNOW_DEPTH.gentle[0], SNOW_DEPTH.gentle[1], steep);
-        // The drifts' two coarser octaves, as the fragment stage tilts the normal by them.
-        let drift: F = float(0);
-        let total = 0;
-        SNOW_DRIFTS.slice(0, 2).forEach((o, k) => {
-          const shift = vec3(0.37, 0.71, 0.13).mul(o.cell * (k + 1));
-          drift = drift.add(
-            periodicValueNoise(i.wrapped.add(shift) as V3, o.cell).mul(o.height),
-          ) as F;
-          total += o.height;
-        });
-        const amount = mix(float(SNOW_DEPTH.ledge), float(SNOW_DEPTH.deep), gentle).add(
-          drift.div(total).mul(SNOW_DEPTH.drift).mul(gentle).mul(this.drifts),
+      const t0 = this.surfaceTemperature(i.climate, i.height, up).toVar();
+      // Snow needs the temperature under 0 °C after the noise's ±1.5 °C: skip the rest where it
+      // cannot be (most of the world, and three evaluations a vertex).
+      If(t0.lessThan(this.detail.mul(1.5).add(0.01)), () => {
+        // The detail noise unfaded: within the depth's range its cells span many pixels.
+        const noise = this.detailNoise(i.wrapped, float(1) as F).mul(this.detail);
+        const t = t0.add(noise.mul(1.5));
+        const near = this.fineSnow.mul(
+          smoothstep(SNOW_FINE.range[1], SNOW_FINE.range[0], distance),
         );
-        // Snow that lasts the year lies deep; a lowland winter's stays shallow.
-        const annual = i.climate.x.sub(
-          earthElevationNode(i.height, i.climate.w, this.reliefScale).mul(LAPSE_RATE),
+        const x = this.snowSmooth(t as F, steep as F, i.climate.z as F, this.icyOf(i.albedo)).add(
+          noise.mul(SNOW_PATCH).mul(float(1).sub(near.mul(SNOW_FINE.coarseCut))),
         );
-        const lasting = smoothstep(SNOW_DEPTH.lasting[0], SNOW_DEPTH.lasting[1], annual);
-        const settled = smoothstep(SNOW_DEPTH.settled[1], SNOW_DEPTH.settled[0], i.settled);
-        const d = min(amount, mix(float(SNOW_DEPTH.seasonal), float(1e3), lasting))
-          .max(0)
-          .mul(cover)
-          .mul(settled)
-          .mul(fade)
-          .toVar();
-        if (i.roadGap) {
-          const gap = i.roadGap;
-          If(d.greaterThan(0), () => {
-            d.mulAssign(smoothstep(SNOW_DEPTH.road[0], SNOW_DEPTH.road[1], gap()));
+        const cover = smoothstep(SNOW_DEPTH.taper[0], SNOW_DEPTH.taper[1], x);
+        If(cover.greaterThan(0), () => {
+          const gentle = smoothstep(SNOW_DEPTH.gentle[0], SNOW_DEPTH.gentle[1], steep);
+          // The drifts' two coarser octaves, as the fragment stage tilts the normal by them.
+          let drift: F = float(0);
+          let total = 0;
+          SNOW_DRIFTS.slice(0, 2).forEach((o, k) => {
+            const shift = vec3(0.37, 0.71, 0.13).mul(o.cell * (k + 1));
+            drift = drift.add(
+              periodicValueNoise(i.wrapped.add(shift) as V3, o.cell).mul(o.height),
+            ) as F;
+            total += o.height;
           });
-        }
-        depth.assign(d);
+          const amount = mix(float(SNOW_DEPTH.ledge), float(SNOW_DEPTH.deep), gentle).add(
+            drift.div(total).mul(SNOW_DEPTH.drift).mul(gentle).mul(this.drifts),
+          );
+          // Snow that lasts the year lies deep; a lowland winter's stays shallow.
+          const annual = i.climate.x.sub(
+            earthElevationNode(i.height, i.climate.w, this.reliefScale).mul(LAPSE_RATE),
+          );
+          const lasting = smoothstep(SNOW_DEPTH.lasting[0], SNOW_DEPTH.lasting[1], annual);
+          const settled = smoothstep(SNOW_DEPTH.settled[1], SNOW_DEPTH.settled[0], i.settled);
+          const d = min(amount, mix(float(SNOW_DEPTH.seasonal), float(1e3), lasting))
+            .max(0)
+            .mul(cover)
+            .mul(settled)
+            .mul(fade)
+            .toVar();
+          if (i.roadGap) {
+            const gap = i.roadGap;
+            If(d.greaterThan(0), () => {
+              d.mulAssign(smoothstep(SNOW_DEPTH.road[0], SNOW_DEPTH.road[1], gap()));
+            });
+          }
+          depth.assign(d);
+        });
       });
     });
     return depth as unknown as F;
