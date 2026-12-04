@@ -96,6 +96,8 @@ export interface BrowserBenchFrame {
   triangles: number;
   terrain: TerrainCounters;
   trees: number;
+  /** The trees' triangles (WP-2.46; absent from earlier runs). */
+  treeTriangles?: number;
   coverPending: number;
   cityPending: number;
   gpuBytes: number;
@@ -435,6 +437,7 @@ export class BrowserBench {
       triangles: stat(frames.map((f) => f.triangles)),
       terrain: summarizeTerrain(frames),
       treesMax: Math.max(0, ...frames.map((f) => f.trees)),
+      treeTriangles: stat(frames.map((f) => f.treeTriangles ?? 0)),
       gpuBytesMax: Math.max(0, ...frames.map((f) => f.gpuBytes)),
       heapBytesMax: Math.max(0, ...frames.map((f) => f.heapBytes)),
     };

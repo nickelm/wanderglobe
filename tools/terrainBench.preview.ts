@@ -101,6 +101,8 @@ interface BenchFrame {
   triangles: number;
   terrain: TerrainCounters;
   trees: number;
+  /** The trees' triangles (WP-2.46; absent from earlier runs). */
+  treeTriangles?: number;
   coverPending: number;
   cityPending: number;
   /** GPU memory three.js accounts for (bytes). */
@@ -166,6 +168,7 @@ function summarize(frames: BenchFrame[]) {
     triangles: stat(frames.map((f) => f.triangles)),
     terrain: summarizeTerrain(frames),
     treesMax: Math.max(0, ...frames.map((f) => f.trees)),
+    treeTriangles: stat(frames.map((f) => f.treeTriangles ?? 0)),
     gpuBytesMax: Math.max(0, ...frames.map((f) => f.gpuBytes)),
     heapBytesMax: Math.max(0, ...frames.map((f) => f.heapBytes)),
     checks: summarizeChecks(frames.flatMap((f) => (f.checks ? [f.checks] : []))),

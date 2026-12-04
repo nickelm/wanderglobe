@@ -95,6 +95,8 @@ export function sceneCounters(s: WorldScene, generatedBefore: number) {
       mouthLeaves: ts.mouthLeaves,
     } satisfies TerrainCounters,
     trees: s.forest.stats.instances,
+    /** The trees' triangles drawn in the frame (instances times their model's, WP-2.46). */
+    treeTriangles: s.forest.stats.triangles,
     /** Main-thread time the layers' builds took in the frame, under the shared budget (ms). */
     builds: s.builds.spentMs,
     coverPending: s.groundCover.stats.pending,
