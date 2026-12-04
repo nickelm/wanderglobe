@@ -874,7 +874,10 @@ export class LandShading {
             SNOW_FINE.ledgeBreak * 4 ** k,
           ),
         );
-        ledges = max(ledges, tread.mul(unbroken).mul(smoothstep(3, 8, float(spacing).div(m)))) as F;
+        ledges = max(
+          ledges,
+          tread.mul(unbroken).mul(smoothstep(8, 20, float(spacing).div(m))),
+        ) as F;
       });
       // Some faces hold many, others few: gathered by a coarser noise.
       ledges = ledges
