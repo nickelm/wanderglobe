@@ -43,6 +43,7 @@ import {
   If,
   length,
   max,
+  min,
   mix,
   modelWorldMatrix,
   normalize,
@@ -57,6 +58,7 @@ import {
 import { CANOPY_THRESHOLD, EDGE_RISE, LUMP, LUMP_CELL } from '../../../world/canopy';
 import { FALL, foliage, leafless } from './foliage';
 import { canopyLight, FEATHER, paintCanopy, rampColor, SILHOUETTE } from './canopyPaint';
+import { FOREST_TIERS } from './impostorMaterial';
 import { hexToLinear, MODEL_COLORS } from '../../common/models/palettes';
 import { LAPSE_RATE } from '../../../world/climate';
 import {
@@ -119,10 +121,25 @@ export class CanopyStyle {
   /** Shell drawn within this distance of the camera (m), flattening over the last `fade`. */
   readonly range = uniform(12_000);
   readonly fade = uniform(3_000);
-  /** Within this distance the shell is the understory under instanced crowns (0: none). */
+  /**
+   * The old understory (before WP-2.50, `tiers` 0): within this distance the shell sinks to
+   * `understory` of H under the instanced crowns (0: none).
+   */
   readonly nearRadius = uniform(0);
-  /** The understory's height as a share of H. */
   readonly understory = uniform(0.6);
+  /**
+   * The forest's tiers (WP-2.50, D-277; 0: the understory as before). The trees stand ready
+   * within `treeReach` m (0: no trees drawn); the shell is absent within `near` or the trees'
+   * reach, whichever is less, rises over `rise` to `sink` of H, so the impostors' crowns stand
+   * out of it as they dither away, and to full height from `fullFrom` to `fullTo`.
+   */
+  readonly tiers = uniform(1);
+  readonly treeReach = uniform(0);
+  readonly near = uniform(FOREST_TIERS.shellNear);
+  readonly rise = uniform(FOREST_TIERS.shellRise);
+  readonly sink = uniform(FOREST_TIERS.shellSink);
+  readonly fullFrom = uniform(FOREST_TIERS.shellFull[0]);
+  readonly fullTo = uniform(FOREST_TIERS.shellFull[1]);
   /** Lanes along roads: this far beyond the pavement's edge (m). */
   readonly roadMargin = uniform(6);
   /** The world's canopy seed (`canopySeed`). */
@@ -199,9 +216,20 @@ export function canopyShellMaterial(d: CanopyShellDeps): MeshBasicNodeMaterial {
       float(1),
     );
     const far = smoothstep(style.range, style.range.sub(style.fade), dist);
-    const share = mix(style.understory, float(1), outer);
+    const understory = mix(style.understory, float(1), outer);
+    // The tiers (D-277): nothing within the trees' reach, then under the impostors' crowns,
+    // then full height past the crests' trees.
+    const start = min(style.near, style.treeReach);
+    const tiered = smoothstep(start, start.add(style.rise), dist).mul(
+      mix(style.sink, float(1), smoothstep(style.fullFrom, style.fullTo, dist)),
+    );
+    const share = select(
+      style.tiers.greaterThan(0.5),
+      select(style.treeReach.greaterThan(0), tiered, float(1)),
+      understory,
+    );
     const h = top.mul(lift).mul(share).mul(far).mul(style.enabled);
-    shell.assign(vec3(outer, lift, h));
+    shell.assign(vec3(select(style.tiers.greaterThan(0.5), float(1), outer), lift, h));
     const p = ground.add(radial.mul(h));
     const ap = L.atmosphere.aerialPerspective(modelWorldMatrix.mul(vec4(p, 1)).xyz as V3);
     apInscatter.assign(ap.inscatter);

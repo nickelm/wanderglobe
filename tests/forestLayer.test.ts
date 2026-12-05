@@ -17,6 +17,7 @@ import {
   TREE_WATER_MARGIN,
   GALLERY_ROW_WIDTH,
   GALLERY_ROWS,
+  CREST_PLACE,
   INSTANCE_FLOATS,
   LANDMARK_SHARE,
   placeTrees,
@@ -55,6 +56,7 @@ function data(
   k: TileKey,
   f: number | ((sx: number, sy: number) => number),
   biome: number = Biome.Taiga,
+  ground: (sx: number, sy: number) => number = () => 200,
 ): TileData {
   const n = TILE_STRIDE * TILE_STRIDE;
   const height = new Float32Array(n);
@@ -64,7 +66,7 @@ function data(
     for (let sx = -TILE_BORDER; sx <= TILE_TEXELS + TILE_BORDER; sx++) {
       tileSampleDirection(k, sx, sy, d);
       const i = (sy + TILE_BORDER) * TILE_STRIDE + sx + TILE_BORDER;
-      height[i] = sx < TILE_TEXELS / 2 ? -20 : 200;
+      height[i] = sx < TILE_TEXELS / 2 ? -20 : ground(sx, sy);
       material[i] = biome | (Math.round((typeof f === 'number' ? f : f(sx, sy)) * 255) << 24);
     }
   }
@@ -74,7 +76,7 @@ function data(
     material,
     lake: new Float32Array(n).fill(NO_LAKE),
     minHeight: -20,
-    maxHeight: 200,
+    maxHeight: 400,
   };
 }
 
@@ -170,6 +172,34 @@ describe('tree placement', () => {
       );
     }
     expect(CANOPY_THRESHOLD).toBe(0.42);
+  });
+
+  it('places the crest-only ring as a subset of the whole part, crests only (D-279)', () => {
+    // Ridges across the land every 1.6 km: 120 m above the plain at their line, gone 400 m out.
+    const m = ((Math.PI / 2) * PLANET_RADIUS) / (TILE_TEXELS << k7.level);
+    const ground = (sx: number) => {
+      const x = ((sx * m) % 1600) - 800;
+      return 200 + 120 * Math.max(0, 1 - Math.abs(x) / 400);
+    };
+    const d = data(k7, 1, Biome.Taiga, ground);
+    // The inland part: more than CREST_REACH from the fixture's coast.
+    const whole = placeTrees(t, d, opts, 1983, climateOf(0), { i: 1, j: 0 });
+    const crest = placeTrees(t, d, opts, 1983, climateOf(0), { i: 1, j: 0, crestOnly: true });
+    expect(count(crest)).toBeGreaterThan(0);
+    expect(count(crest)).toBeLessThan(count(whole) * 0.6);
+    const key = (v: Float32Array, i: number) => `${v[i]},${v[i + 1]},${v[i + 2]}`;
+    for (const [k, v] of crest.lists) {
+      const w = whole.lists.get(k)!;
+      const all = new Set<string>();
+      for (let i = 0; i < w.length; i += INSTANCE_FLOATS) all.add(key(w, i));
+      for (let i = 0; i < v.length; i += INSTANCE_FLOATS) {
+        expect(all.has(key(v, i))).toBe(true);
+        expect(v[i + 12]).toBeGreaterThanOrEqual(CREST_PLACE);
+      }
+    }
+    // On flat ground nothing stands proud.
+    const flat = placeTrees(t, data(k7, 1), opts, 1983, climateOf(0), { i: 1, j: 0, crestOnly: true });
+    expect(count(flat)).toBe(0);
   });
 
   it('drops the trunk from crown-only trees and folds occlusion into the colors', () => {

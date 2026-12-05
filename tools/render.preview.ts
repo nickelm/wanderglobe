@@ -3373,13 +3373,15 @@ it('renders preview views', async () => {
       : (v.tempOffset ?? 0);
     // FARMLAND=0 leaves the fields out.
     scene.terrain.land.farmland.value = process.env.FARMLAND === '0' ? 0 : 1;
-    // SHELL=0 leaves the forests' canopy shell out; TREE_NEAR and TREE_EDGE
-    // set the crown and whole-tree ranges (m).
+    // SHELL=0 leaves the forests' canopy shell out; TREE_NEAR and TREE_EDGE set the mesh
+    // trees' and the impostors' ranges (m; WP-2.50); SHELL_TIERS=0 keeps the shell as before
+    // WP-2.50 (the understory under the near trees, full height beyond them).
     scene.terrain.canopy.enabled.value = process.env.SHELL === '0' ? 0 : 1;
     // CANOPY_PAINT=0 shades the shell as before WP-2.50's painted clumps.
     scene.terrain.canopy.paint.value = process.env.CANOPY_PAINT === '0' ? 0 : 1;
-    if (process.env.TREE_NEAR) scene.forest.nearRange.value = Number(process.env.TREE_NEAR);
-    if (process.env.TREE_EDGE) scene.forest.edgeRange.value = Number(process.env.TREE_EDGE);
+    if (process.env.TREE_NEAR) scene.forest.meshRange.value = Number(process.env.TREE_NEAR);
+    if (process.env.TREE_EDGE) scene.forest.impostorRange.value = Number(process.env.TREE_EDGE);
+    scene.terrain.canopy.tiers.value = process.env.SHELL_TIERS === '0' ? 0 : 1;
     // HEDGES=x hedges that share of field boundaries wherever there are fields.
     if (process.env.HEDGES) scene.forest.hedgeShareOverride = Number(process.env.HEDGES);
     // DETAIL=1 adds the instanced trees and buildings (off in the map view).
