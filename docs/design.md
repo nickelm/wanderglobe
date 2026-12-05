@@ -1,6 +1,6 @@
 # Wanderglobe Design Document
 
-Title: Wanderglobe. Status: living document, version 0.7 (2026-12-02: P-030 and P-031 accepted, D-216 to D-219 decided; 2026-12-01: living adventurers, P-027, accepted and revised twice the same day; 2026-12-02: a third review, then a brainstorm on standing orders, grouping, magic, factions, borderlands and the ending, P-030 and P-031).
+Title: Wanderglobe. Status: living document, version 0.8 (2026-12-05: the visual style revised to a painted saga, P-037, D-286; 2026-12-02: P-030 and P-031 accepted, D-216 to D-219 decided; 2026-12-01: living adventurers, P-027, accepted and revised twice the same day; 2026-12-02: a third review, then a brainstorm on standing orders, grouping, magic, factions, borderlands and the ending, P-030 and P-031).
 
 ## 1. Vision
 
@@ -26,7 +26,21 @@ The game is a theme park built on top of a sandbox. The world exists as a comple
 
 ## 3. Visual Style
 
-The look is cartoony and charming, in a retro low-polygon style with flat shading and faceted surfaces, matching the existing terrain generator. Trees, vegetation, rocks and structures use low-polygon models. The camera sits in third person, behind and slightly above the character, as in World of Warcraft. Atmosphere, lighting, clouds and long sightlines do most of the work in making scenes look striking.
+Wanderglobe looks like a painted saga: sturdy, simple forms, brush-textured materials, real light and deep atmosphere, with a color script for every zone (D-286, 2026-12-05; the faceted, flat-shaded look of the first versions is retired). The references are "Remains" by Sophie Rose Stübinger, The Long Dark, Studio Ghibli's backgrounds and the luminous, larger-than-life landscapes of the Hudson River School. The camera sits in third person, behind and slightly above the character, as in World of Warcraft.
+
+Painterliness lives in materials, light and fog, never in a screen-space filter: full-screen painterly filters such as Kuwahara smear structure, cost too much in the browser and shimmer under camera motion.
+
+- **Materials.** A hand-painted look from brushstroke textures applied in world space, triplanar where needed, with color variation and gradients; soft shading ramps; smooth normals throughout. Every stroke is painted in code.
+- **Brushwork from the land.** The terrain orients its strokes along its own slope and flow, from the erosion and drainage simulation: vertical streaks down cliffs, strokes along the contours across meadows, along the water on valley floors. The style grows out of the landform.
+- **Light.** One real sun with soft shading, and long shadows cast from ridges into valleys, so the terrain stays legible.
+- **Atmosphere.** Strong aerial perspective: distant ranges step down in value and shift toward blue-gray. A height fog with a colored scattering tint warms or cools the distance.
+- **Vegetation.** Grass and ground cover take the terrain's color and blend into the ground; grass and flower cards face their normals upward and light as the terrain does; bushes and tree canopies are clumps with spherical normals, soft and painterly masses.
+- **Skies.** Painted-looking clouds within the cloud and weather system.
+- **Bloom.** A soft, warm full-screen glow in the spirit of World of Warcraft's, tuned per zone, never washing out the scene.
+- **Color scripts.** Each zone brief from the game director (Section 7) specifies a dominant complementary pair (orange and blue, for example), the fog's color, the bloom's strength and a mood, modulated by the time of day, the weather and nearby shards.
+- **Readability.** Characters, mobs and spell effects stay crisper and more saturated than the painted world, so tab-target combat (Section 13) reads at a glance.
+
+P-037 holds the audit of the renderer, the material and shading table, the color script's format, the budgets for 60 fps, the benchmark scene and the work packages; `docs/visual-style.md` describes the code as each package lands.
 
 ## 4. World Foundation
 
@@ -107,7 +121,7 @@ The procedural globe is the starting codebase. Generation is deterministic from 
 ## 15. Roadmap
 
 1. **Foundation.** Clean up the extracted globe; establish the repository structure, seeds, saving and loading, and the documentation process.
-2. **Walkable world.** A third-person character walks the globe with day-night cycle, weather and long view distances; low-polygon vegetation, rocks and settlements; roads, footpaths and game trails that wind through the land; the first small scenes along them.
+2. **Walkable world.** A third-person character walks the globe with day-night cycle, weather and long view distances; sturdy, painted vegetation, rocks and settlements; roads, footpaths and game trails that wind through the land; the first small scenes along them.
 3. **History simulation.** Peoples, cultures, factions, religions, wars and ruins over simulated millennia, with a readable history record and naming system; the sundering and the shards' placement with their schools of magic; factions that form round the shards, cultural drift under corruption, empires, dynasties and modest technology. First a headless prototype of the population field for one region, which the later adventurer work depends on; then the three to five playable factions, their capitals and sanctuaries; a record that accepts events and claimable deeds during play; the population field at world scale, advanced by the historian during play.
 4. **Director and zones.** Start selection (a start per faction), zone division, level bands by road distance, faction home zones, borderlands with their border keeps, scarred lands as high-level zones, zone briefs and the first specialists.
 5. **Adventurers, character and combat.** The adventurer record for the player and the simulation alike; creation, classes, attributes, leveling, basic mobs and tab-target combat; heroes sampled from the population field, the persistent heroes' simulation, promotion and demotion between fidelity levels; jump-in, reach, level-gated search, the rally flags on the globe and observer mode; standing orders and retirement; groups of followers; heroes at their routines near the camera; death and graves, the desperate state and notifications; PvP; the roll of adventurers; mana, the schools of magic, generated spells and their resonance.
