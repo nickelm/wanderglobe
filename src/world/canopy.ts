@@ -75,11 +75,12 @@ export const CLEARING = {
  */
 export const STEEP = { from: 0.5, to: 1.0, spots: 0.45 } as const;
 /**
- * The edge's roughness (D-299): value noise of `cell` m moves the density by up to `amp`, most at
- * density 0.5 and none at 0 or 1, so the forest's edge wanders by some tens of meters off the
- * density map's contour, whose straight runs between its samples would otherwise show.
+ * The edge's roughness (D-299): value noise of `cell` m moves the density by up to `amp` times
+ * 4f(1 − f), most at density 0.5 and none at 0 or 1. The density map steps from open land to
+ * forest within about one of its 48 m samples, so the edge wanders within that ramp, about ±20 m
+ * (a standard deviation of 13 m), enough to break the straight runs between the samples.
  */
-export const EDGE_ROUGH = { cell: 30, amp: 0.35 } as const;
+export const EDGE_ROUGH = { cell: 40, amp: 1.2 } as const;
 
 /** The 32-bit seed the canopy hash uses for a world. */
 export function canopySeed(worldSeed: WorldSeed): number {

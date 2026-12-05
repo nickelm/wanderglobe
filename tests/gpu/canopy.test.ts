@@ -116,8 +116,9 @@ describe.skipIf(!gpu)('canopy height field (TSL on Dawn)', () => {
         Math.abs(r[k * 4]! - forestCover(x, y, z, f, Math.fround(w * 1.2), seed)),
       );
     }
-    // Float32 holds a point on the planet to about 0.5 m, 1.7% of the edge noise's 30 m cell: an
-    // error of 0.01 in the cover moves the forest's edge by a few centimeters.
-    expect(err).toBeLessThan(1.5e-2);
+    // Float32 holds a point on the planet to about 0.5 m, 1.2% of the edge noise's 40 m cell,
+    // which the edge's amplitude multiplies: an error of 0.03 in the cover moves the forest's
+    // edge on its 48 m ramp by about a meter.
+    expect(err).toBeLessThan(3e-2);
   });
 });

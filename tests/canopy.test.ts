@@ -239,13 +239,13 @@ describe('the forest pattern (WP-2.50)', () => {
   });
 
   it('roughens a straight edge by tens of meters (D-299)', () => {
-    // The density rises from 0 to 1 over 200 m along x; find where each of 60 lines across it,
-    // 37 m apart, first reaches the canopy threshold.
+    // The density rises from 0 to 1 over 48 m along x, as the map's does between two samples;
+    // find where each of 60 lines across it, 37 m apart, first reaches the canopy threshold.
     const R = 6.371e6;
     const at: number[] = [];
     for (let k = 0; k < 60; k++) {
       let x = 0;
-      while (x < 400 && forestCover(x, k * 37, R, Math.min(1, x / 200), 0, seed) < CANOPY_THRESHOLD)
+      while (x < 400 && forestCover(x, k * 37, R, Math.min(1, x / 48), 0, seed) < CANOPY_THRESHOLD)
         x += 1;
       at.push(x);
     }
