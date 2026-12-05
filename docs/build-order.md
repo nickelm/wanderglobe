@@ -595,7 +595,7 @@ P-025, package 2 (D-114): portal light and bounce baked per vertex, the sun thro
 
 Split on 2026-12-05 before it started: the light inside and the culling of the outdoors are two reviews (CLAUDE.md, Development Process), the first judged by its renders, the second by its GPU time. Each part keeps its share of the done-when above.
 
-#### WP-2.36a The light inside — handed over
+#### WP-2.36a The light inside — done
 
 Daylight enters a bore only through its mouths (D-114): portal light and bounce baked per vertex when a chunk is built (each vertex's view of each mouth's opening, by Lambert's formula for a polygon, past the bore's own walls, and a bounce falling off with the path distance to the mouth), scaled at draw time by the outdoor light at each mouth; the sun through a mouth, where a fragment's ray toward the sun leaves by the opening; no sky light and no terrain shadow on the interior; exposure adapted to the camera's enclosure; fog, precipitation and wind kept outside; the walker lit by the tunnel's light inside; the torches and the mouths' daylight toned down to the indoor exposure (the known gap on interiors too bright in places).
 
@@ -610,6 +610,8 @@ Built 2026-12-05, handed over. **The bake** (D-266, `src/render/world/infra/tunn
 **Outdoor views** (`VIEWS=portal,stand-meadow-chase,dusk PORTAL=0,5 PORTAL_DIST=30`, and `stand-meadow-chase` in rain, `tools/out/wp236/outdoor/`, `outrain/`): pixel for pixel the same as before (0 pixels differ) for portal 5 from 30 m, the meadow, its dusk and the meadow in rain; portal 0 from 30 m differs only inside its open mouth (4.2% of the frame, all within the mouth's box of 196 × 175 pixels), where the bore's interior is now lit from its mouths.
 
 Not verified: the app in a browser, so the exposure's easing in real time, the rain round a mouth as the camera walks through it, the muffled weather and the flames' flicker; any GPU but lavapipe; the GPU cost of the bake's attributes and the shader's two mouth lights (WP-2.36b measures the inside); other tunnels than seed 1983's longest; lightning at a mouth; a mouth facing the sun (the sun through a mouth is tested in no render: the longest tunnel's mouths face away from the sun at these hours).
+
+Signed off by Niklas on 2026-12-05: "The exposure changes coming in and out are great." D-266 to D-270 hold as recommended.
 
 #### WP-2.36b The dark clear and the outdoors culled by portals
 
