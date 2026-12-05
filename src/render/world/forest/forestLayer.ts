@@ -123,7 +123,12 @@ import { MODEL_SPECS } from '../../common/models/library';
 import type { PlanetLighting } from '../lighting/planetLighting';
 import type { LandShading } from '../terrain/landShading';
 import type { TerrainRenderer } from '../terrain/terrainRenderer';
-import { lakeSampler, mapSample, surfaceSampler } from '../../common/terrain/tileMesh';
+import {
+  forestDensityAt,
+  lakeSampler,
+  mapSample,
+  surfaceSampler,
+} from '../../common/terrain/tileMesh';
 import { WARMEST_PHASE } from '../../common/seasons';
 import { foliage, LEAFLESS_JITTER, LEAFLESS_T } from './foliage';
 import { canopyLight } from './canopyPaint';
@@ -299,21 +304,7 @@ export interface RiverStretch {
 
 /** Bilinear forest density (0..1) at fractional sample coordinates of a data tile. */
 function forestAt(data: TileData, fx: number, fy: number): number {
-  const lo = -TILE_BORDER;
-  const hi = TILE_TEXELS + TILE_BORDER;
-  const x = Math.min(hi, Math.max(lo, fx));
-  const y = Math.min(hi, Math.max(lo, fy));
-  const x0 = Math.min(hi - 1, Math.floor(x));
-  const y0 = Math.min(hi - 1, Math.floor(y));
-  const tx = x - x0;
-  const ty = y - y0;
-  const m = data.material;
-  const i = (y0 + TILE_BORDER) * TILE_STRIDE + x0 + TILE_BORDER;
-  const f = (k: number) => (m[k]! >>> 24) / 255;
-  return (
-    (f(i) * (1 - tx) + f(i + 1) * tx) * (1 - ty) +
-    (f(i + TILE_STRIDE) * (1 - tx) + f(i + TILE_STRIDE + 1) * tx) * ty
-  );
+  return forestDensityAt(data, fx, fy);
 }
 
 /** Bilinear raw height (m) at fractional sample coordinates of a data tile. */
