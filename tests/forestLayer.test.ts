@@ -198,7 +198,11 @@ describe('tree placement', () => {
       }
     }
     // On flat ground nothing stands proud.
-    const flat = placeTrees(t, data(k7, 1), opts, 1983, climateOf(0), { i: 1, j: 0, crestOnly: true });
+    const flat = placeTrees(t, data(k7, 1), opts, 1983, climateOf(0), {
+      i: 1,
+      j: 0,
+      crestOnly: true,
+    });
     expect(count(flat)).toBe(0);
   });
 

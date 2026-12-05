@@ -122,9 +122,7 @@ function clumpsAt(p: V3, cell: F, seed: U): Clumps {
         const c = base.add(ivec3(dx, dy, dz));
         const h = cellHashNode(c as I3, seed);
         const site = vec3(c).add(
-          vec3(hashBitsNode(h, 0), hashBitsNode(h, 10), hashBitsNode(h, 20))
-            .mul(0.5)
-            .add(0.25),
+          vec3(hashBitsNode(h, 0), hashBitsNode(h, 10), hashBitsNode(h, 20)).mul(0.5).add(0.25),
         );
         const r = q.sub(site);
         const d = dot(r, r);
@@ -162,7 +160,14 @@ export interface PaintedCanopy {
  * planet's up `up`, at a footprint of `footprint` m per pixel; `conifer` 0..1 the stand's kind.
  * Inlined: call it inside a `Fn` (no derivatives here: pass the footprint in).
  */
-export function paintCanopy(sea: V3, base: V3, up: V3, footprint: F, conifer: F, seed: U): PaintedCanopy {
+export function paintCanopy(
+  sea: V3,
+  base: V3,
+  up: V3,
+  footprint: F,
+  conifer: F,
+  seed: U,
+): PaintedCanopy {
   // The octave: a clump about CLUMP_PIXELS wide, the two nearest blended.
   const level = clamp(
     log(max(footprint.mul(CLUMP_PIXELS / CLUMP_CELL), 1e-4)).div(Math.log(CLUMP_OCTAVE)),
@@ -188,9 +193,11 @@ export function paintCanopy(sea: V3, base: V3, up: V3, footprint: F, conifer: F,
   const normal = normalize(base.mul(sqrt(float(1).sub(tl))).add(tilt)) as V3;
   const s = mix(a.s, b.s, t) as F;
   const value01 = (c: Clumps) =>
-    hashBitsNode(c.hash, 2).sub(0.5).mul(CLUMP_VALUE.spread).add(0.5).add(
-      float(0.5).sub(c.s).mul(CLUMP_VALUE.top),
-    );
+    hashBitsNode(c.hash, 2)
+      .sub(0.5)
+      .mul(CLUMP_VALUE.spread)
+      .add(0.5)
+      .add(float(0.5).sub(c.s).mul(CLUMP_VALUE.top));
   const value = clamp(mix(value01(a), value01(b), t), 0, 1) as F;
   const hue = mix(hashBitsNode(a.hash, 12), hashBitsNode(b.hash, 12), t).mul(2).sub(1) as F;
   const gap = smoothstep(GAP.from, 1, s);
@@ -243,11 +250,18 @@ export function canopyLight(
   const rim = pow(float(1).sub(clamp(dot(normal, view), 0, 1)), float(LOW_SUN.rimPower)).mul(
     clamp(sunFacing.mul(0.6).add(0.4), 0, 1),
   );
-  const against = pow(clamp(dot(view, L.sunDirection).negate(), 0, 1), float(LOW_SUN.translucencyPower));
+  const against = pow(
+    clamp(dot(view, L.sunDirection).negate(), 0, 1),
+    float(LOW_SUN.translucencyPower),
+  );
   const through = against.mul(thin.mul(0.6).add(0.4));
   const lowLight = vec3(...LOW_SUN.rimColor)
     .mul(rim.mul(LOW_SUN.rim))
-    .mul(dot(albedo, vec3(0.3, 0.6, 0.1)).mul(2).add(0.15))
+    .mul(
+      dot(albedo, vec3(0.3, 0.6, 0.1))
+        .mul(2)
+        .add(0.15),
+    )
     .add(albedo.mul(vec3(...LOW_SUN.translucencyTint)).mul(through.mul(LOW_SUN.translucency)))
     .mul(low);
   return L.shadeDiffuse(albedo, normal, relative, at)

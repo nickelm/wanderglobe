@@ -369,7 +369,8 @@ export interface PreviewView {
 
 /** WP-2.50's forest scenes for a seed, from tools/forestViews.preview.ts's file (FORESTS). */
 function forestViews(seed: string): PreviewView[] {
-  const file = process.env.FORESTS ?? join(import.meta.dirname, 'out', 'wp250', 'forest-views.json');
+  const file =
+    process.env.FORESTS ?? join(import.meta.dirname, 'out', 'wp250', 'forest-views.json');
   const list = JSON.parse(readFileSync(file, 'utf8')) as {
     seed: string;
     kind: string;

@@ -20,7 +20,13 @@
  *   frame is sampled where the eye's ray meets that frame's plane, and the three are blended by
  *   their barycentric weights, so a tree turns smoothly as the eye moves round it.
  */
-import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RGBAFormat, UnsignedByteType } from 'three/webgpu';
+import {
+  DataTexture,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  RGBAFormat,
+  UnsignedByteType,
+} from 'three/webgpu';
 
 /** Frames per side of the hemi-octahedral grid (IMPOSTOR_FRAMES² views per species). */
 export const IMPOSTOR_FRAMES = 8;
@@ -164,8 +170,7 @@ export function bakeImpostor(
             depth[i] = z;
             for (let c = 0; c < 3; c++) {
               const o = t * 9 + c;
-              rgb[i * 3 + c] =
-                w0 * src.color[o]! + w1 * src.color[o + 3]! + w2 * src.color[o + 6]!;
+              rgb[i * 3 + c] = w0 * src.color[o]! + w1 * src.color[o + 3]! + w2 * src.color[o + 6]!;
               nrm[i * 3 + c] =
                 w0 * src.normal[o]! + w1 * src.normal[o + 3]! + w2 * src.normal[o + 6]!;
             }

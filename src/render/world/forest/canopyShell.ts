@@ -327,7 +327,11 @@ export function canopyShellMaterial(d: CanopyShellDeps): MeshBasicNodeMaterial {
         paint.hue,
       );
     const clumpColor = mix(
-      mix(ramp(land.broadleafCanopy, BROADLEAF_RAMP), ramp(land.coniferCanopy, CONIFER_RAMP), conifer),
+      mix(
+        ramp(land.broadleafCanopy, BROADLEAF_RAMP),
+        ramp(land.coniferCanopy, CONIFER_RAMP),
+        conifer,
+      ),
       ramp(land.rainforestCanopy, BROADLEAF_RAMP),
       shares.tropical,
     ).mul(paint.ao);

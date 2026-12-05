@@ -211,7 +211,12 @@ export function impostorMaterial(d: ImpostorDeps): MeshBasicNodeMaterial {
     const size = radius.mul(step(1e-3, keep));
     const p = center.add(right.mul(corner.x).add(upright.mul(corner.y)).mul(size));
     // The frame's size on screen picks the texture level.
-    const pixels = radius.mul((cameraProjectionMatrix as unknown as { element(i: Node): Node<'vec4'> }).element(int(1)).y).mul(screenSize.y).div(dist);
+    const pixels = radius
+      .mul(
+        (cameraProjectionMatrix as unknown as { element(i: Node): Node<'vec4'> }).element(int(1)).y,
+      )
+      .mul(screenSize.y)
+      .div(dist);
     const lod = clamp(log2(float(IMPOSTOR_CELL).div(max(pixels, 1e-3))), 0, IMPOSTOR_MAX_LOD);
     vCenter.assign(vec4(rel, radius));
     vUp.assign(vec4(up, params.w));
@@ -219,7 +224,12 @@ export function impostorMaterial(d: ImpostorDeps): MeshBasicNodeMaterial {
     vMisc.assign(vec4(params.x, params.z, keep, lod));
     const sn = seasons.element(layer) as unknown as Node<'vec4'>;
     vFall.assign(
-      vec4(sn.x, sn.y.add(fract(params.z.mul(7.31)).sub(0.5).mul(sn.z)), sn.w, (fills.element(layer) as unknown as Node<'vec4'>).x),
+      vec4(
+        sn.x,
+        sn.y.add(fract(params.z.mul(7.31)).sub(0.5).mul(sn.z)),
+        sn.w,
+        (fills.element(layer) as unknown as Node<'vec4'>).x,
+      ),
     );
     const ap = lighting.atmosphere.aerialPerspective(rel as V3, 3);
     apInscatter.assign(ap.inscatter);
@@ -258,7 +268,10 @@ export function impostorMaterial(d: ImpostorDeps): MeshBasicNodeMaterial {
     ];
     // Each frame's basis, in the world.
     const basis = (at: V2) => {
-      const p = at.div(N - 1).mul(2).sub(1);
+      const p = at
+        .div(N - 1)
+        .mul(2)
+        .sub(1);
       const x = p.x.add(p.y).mul(0.5);
       const z = p.x.sub(p.y).mul(0.5);
       const fl = normalize(vec3(x, max(float(1).sub(abs(x)).sub(abs(z)), 0), z));
@@ -285,8 +298,16 @@ export function impostorMaterial(d: ImpostorDeps): MeshBasicNodeMaterial {
       const u = clamp(x.mul(0.5).add(0.5), half, float(1).sub(half));
       const v = clamp(y.mul(0.5).add(0.5), half, float(1).sub(half));
       return vec2(
-        col.mul(N).add(at.x).add(u).mul(IMPOSTOR_CELL / W),
-        row.mul(N).add(at.y).add(v).mul(IMPOSTOR_CELL / H),
+        col
+          .mul(N)
+          .add(at.x)
+          .add(u)
+          .mul(IMPOSTOR_CELL / W),
+        row
+          .mul(N)
+          .add(at.y)
+          .add(v)
+          .mul(IMPOSTOR_CELL / H),
       ) as V2;
     };
     const ray = normalize(positionWorld).toVar();
@@ -309,9 +330,15 @@ export function impostorMaterial(d: ImpostorDeps): MeshBasicNodeMaterial {
       return select(abs(k).lessThan(1e-4), select(k.lessThan(0), float(-1e-4), float(1e-4)), k);
     };
     const hit = ray.mul(dot(C, fw).div(denom(fw))).sub(C);
-    const ref = texture(atlas.normal, atlasUv(pickAt, dot(hit, rw).div(Rr) as F, dot(hit, uw).div(Rr) as F)).level(lod);
+    const ref = texture(
+      atlas.normal,
+      atlasUv(pickAt, dot(hit, rw).div(Rr) as F, dot(hit, uw).div(Rr) as F),
+    ).level(lod);
     const depth = ref.w.mul(2).sub(1).mul(Rr);
-    const surface = ray.mul(dot(C.add(fw.mul(depth)), fw).div(denom(fw))).sub(C).toVar();
+    const surface = ray
+      .mul(dot(C.add(fw.mul(depth)), fw).div(denom(fw)))
+      .sub(C)
+      .toVar();
     const color = vec3(0).toVar();
     const normalSum = vec3(0).toVar();
     const alpha = float(0).toVar();
@@ -341,7 +368,11 @@ export function impostorMaterial(d: ImpostorDeps): MeshBasicNodeMaterial {
     const t = land.surfaceTemperature(sample, vMisc.x as F, tUp as V3);
     const turns = vFall.x.mul(step(0, shade));
     const value = clamp(dot(raw, vec3(...LUMA)).div(max(vFall.z, 1e-4)), 0.35, 1.8);
-    let albedo: V3 = mix(raw, foliage(raw as V3, t, vFall.y as F, value as F), crown.mul(turns)) as V3;
+    let albedo: V3 = mix(
+      raw,
+      foliage(raw as V3, t, vFall.y as F, value as F),
+      crown.mul(turns),
+    ) as V3;
     const snow = land
       .snowCover(t, float(0), sample.z, fract(vMisc.y.mul(5.71)).sub(0.5).mul(0.35))
       .mul(crown)

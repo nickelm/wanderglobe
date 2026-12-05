@@ -1547,7 +1547,8 @@ export class ForestLayer {
           ]);
         }
       else if (list.meshes)
-        for (const mesh of list.meshes) if (mesh) (mesh.geometry as InstancedBufferGeometry).instanceCount = 0;
+        for (const mesh of list.meshes)
+          if (mesh) (mesh.geometry as InstancedBufferGeometry).instanceCount = 0;
     }
     if (ig)
       setCount(ig, imp, [
