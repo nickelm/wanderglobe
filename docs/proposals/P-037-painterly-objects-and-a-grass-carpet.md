@@ -1,6 +1,6 @@
 # P-037: Painterly objects and a grass carpet
 
-Status: open
+Status: in build order
 Date: 2026-12-05
 Origin: Niklas, after WP-2.36a (2026-12-05)
 Phase: 2 (the study and the look), 5 (the figures of the adventurers)
@@ -80,4 +80,4 @@ Option 1. Place the study package after WP-2.36b and before WP-2.24 in the run o
 
 ## Decision
 
-Open.
+Niklas, 2026-12-05: run the study, option 1; WP-2.49, after WP-2.36b and before WP-2.24.

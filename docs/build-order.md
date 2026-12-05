@@ -156,27 +156,28 @@ WP-2.1 to WP-2.8 come from P-016, which holds their design and the figures they 
 25. WP-2.48 The glide's and the gorge's cost
 26. WP-2.35 Openings for every kind, and the layered ground (2.35a the openings, 2.35b the layered ground)
 27. WP-2.36 Indoor light and the transition (2.36a the light inside, 2.36b the dark clear and the culling)
-28. WP-2.24 Movement tuning
-29. WP-2.23 Flying mount
-30. WP-2.5 The zone tier
-31. WP-2.15 Micro-relief by terrain type
-32. WP-2.32 Meso relief
-33. WP-2.6 Footpaths and game trails
-34. WP-2.10 Clouds that move with the weather
-35. WP-2.16 GPU placement and culling; trees replace the near shell
-36. WP-2.33 The near cover layer
-37. WP-2.17 Local variation
-38. WP-2.34 Micro detail
-39. WP-2.37 Natural caves as contained shapes
-40. WP-2.38 Natural landmarks: fewer, varied, in place
-41. WP-2.7 The diorama grammar and kit
-42. WP-2.8 Ambient placement
-43. WP-2.28 Lamps and smoke
-44. WP-2.18 Impostors for lines and singles
-45. WP-2.19 Horizon-map culling and the memory governor
-46. WP-2.25 Keybindings, settings and keyboard lock
-47. WP-2.26 Swimming
-48. WP-2.27 Gamepad
+28. WP-2.49 The painterly style study (P-037)
+29. WP-2.24 Movement tuning
+30. WP-2.23 Flying mount
+31. WP-2.5 The zone tier
+32. WP-2.15 Micro-relief by terrain type
+33. WP-2.32 Meso relief
+34. WP-2.6 Footpaths and game trails
+35. WP-2.10 Clouds that move with the weather
+36. WP-2.16 GPU placement and culling; trees replace the near shell
+37. WP-2.33 The near cover layer
+38. WP-2.17 Local variation
+39. WP-2.34 Micro detail
+40. WP-2.37 Natural caves as contained shapes
+41. WP-2.38 Natural landmarks: fewer, varied, in place
+42. WP-2.7 The diorama grammar and kit
+43. WP-2.8 Ambient placement
+44. WP-2.28 Lamps and smoke
+45. WP-2.18 Impostors for lines and singles
+46. WP-2.19 Horizon-map culling and the memory governor
+47. WP-2.25 Keybindings, settings and keyboard lock
+48. WP-2.26 Swimming
+49. WP-2.27 Gamepad
 
 Every terrain package (WP-2.11 to WP-2.19) ends with the benchmark of WP-1.11 and its table in P-017's appendix; every ground-detail package but the kit (WP-2.29, WP-2.30, WP-2.32 to WP-2.34) with the same benchmark and its table in P-022's appendix.
 
@@ -587,7 +588,7 @@ Not verified: the app in a browser, so the walk, the T key and the chase camera 
 
 Signed off 2026-12-05 (Niklas: "Signing off on WP-2.35b … All looks great. The tunnel holes are good."); D-264 and D-265 hold as recommended.
 
-### WP-2.36 Indoor light and the transition
+### WP-2.36 Indoor light and the transition — done
 
 P-025, package 2 (D-114): portal light and bounce baked per vertex, the sun through a mouth, exposure adaptation by enclosure, fog, precipitation and wind kept outside, a dark clear inside, and the outdoors culled by cells and portals.
 
@@ -613,7 +614,7 @@ Not verified: the app in a browser, so the exposure's easing in real time, the r
 
 Signed off by Niklas on 2026-12-05: "The exposure changes coming in and out are great." D-266 to D-270 hold as recommended.
 
-#### WP-2.36b The dark clear and the outdoors culled by portals — handed over
+#### WP-2.36b The dark clear and the outdoors culled by portals — done
 
 While the camera is inside, the frame clears to the interior's dark rock instead of the sky, except within the screen rectangles of visible entrances; the outdoors (terrain, trees, cover, props, buildings, clouds, precipitation) is drawn from inside only through a visible entrance, by cells and portals (P-025 §4): the bore's chunks are cells, each mouth a portal, the outdoors one more cell.
 
@@ -644,6 +645,8 @@ Remove-Item Env:OFF
 **Outdoor views** (`VIEWS=portal,stand-meadow-chase,dusk PORTAL=0,5 PORTAL_DIST=30`, and `stand-meadow-chase` in rain, `tools/out/wp236b/outdoor/`, `outrain/`): pixel for pixel the same as before for portal 5 from 30 m, the meadow, its dusk and the meadow in rain (0 pixels differ); portal 0 from 30 m differs in 2 pixels by 1/255. Contact sheet: `tools/out/wp236b/wp236b-outdoor.png`.
 
 Not verified: the app in a browser, so the cull's hand-over as a walker turns toward a mouth and away at a real frame rate, and the G14's GPU times; any GPU but lavapipe; other tunnels than seed 1983's longest, and a camera in one bore seeing into another through their mouths (the other tunnel is drawn only while a mouth of the camera's bore shows); a real crack in a bore (none was found to show; the clear is judged by its color and by the views); the free camera inside a bore, whose eye may stand in the rock (outside the profile nothing is culled).
+
+Signed off 2026-12-05 (Niklas); D-271 holds as built. Niklas's run on the G14 (browser, 1280 × 704, `tools/out/feedback/wp236b-g14/`), the GPU's render time per frame, median: the walk 2.44 ms; the tunnel path in its cutting (0–5 s) 5.05 ms; inside, facing in (10–52 s), 0.52 ms with the culling and 3.0 ms with `OFF=portals` (17%), at 11 or 12 draw calls and 11 k triangles against 67 and 1.25 M; facing the mouth from 200 m (56–62 s) 2.71 ms against 3.19 ms. Every run held 120 fps, the display's rate.
 
 ### WP-2.37 Natural caves as contained shapes
 
@@ -764,6 +767,12 @@ Built 2026-12-04, handed over as one package. **Finer patches** (D-248, `SNOW_FI
 Renders before (`f9b9eda`, `tools/out/wp245-before/`) and after (`tools/out/wp245/`), seed 1983 in clear weather, views in `tools/out/wp245/snow-views.json`, with the contact sheet `tools/out/wp245/wp245-sheet.png` (before, after and 2× crops of each). The summit path's opening view, its first frame from 30 m up, shows the clearest change: the snow's edge over the rock has a pale ring, a rounded lip with a blue line and a soft blue band outside it, and bare rocks break the snowfield behind it. The high slopes at walking height, from 300 m and from 2 km and the ridges keep their snowlines; their patches change only near their edges. WP-2.44's large blotch on the ridges' north side, 3 to 5 km out, is still one blotch: the finer patches fade out there. The benchmark's checks (`CHECKS=1`, every second frame): the summit 0 cracks, 0 T-junctions, 0 coplanar, pops 11 frames (max 1,096, p95 265; WP-2.44: 15, 776, 340); the walk the known crack pixel at 46 s (D-229) and nothing else, pops 6 frames (max 47). The cost: P-017's appendix.
 
 Signed off 2026-12-04 (Niklas: "Accept your recommendations and proceed"); D-248 to D-251 hold as recommended. Snow that follows gullies and ribs moves to WP-2.15. The season decides the snow's extent: the surface temperature's seasonal cosine sets where snow lies, a lowland winter's snow is drawn thin (0.12 m) and only snow that lasts the year deep. Not yet run: the G14 (commands in P-017's appendix).
+
+### WP-2.49 The painterly style study
+
+P-037 (Niklas, 2026-12-05: a painterly style rather than cel shading; realistic ground and soft clouds, painterly objects; grass thick enough to hide the ground, moving in the breeze). A study, not a change of the scene: renders of the same views in several treatments of the objects and of the grass, with their cost, so the style is chosen from pictures. Views (seed 1983 and one other, noon and a low sun): a village from its green at 1.7 m, a road through hills with a farm, a meadow at a forest edge, a walled town from its road at 300 m, a mountain from afar over a settlement, the walker close up. Objects (a house, a keep, a bridge, the walker): (A) as today, facets and the ink outline; (B) soft forms, brushed color, wrapped light and a thin tinted outline; (C) as (B) with edges darkened in the shading and no outline. Grass on the meadow and the village green: instanced clumps at two densities, shells, and clumps near with shells beyond, still and in a sequence of frames in the wind. Every treatment behind render-preview switches and the debug panel, off by default.
+
+**Done when:** contact sheets per view and per treatment, the GPU time of each treatment on the walk path (lavapipe, and a block for the G14), a note on each treatment's cost and a recommendation, open D-entries for the style's choices; the default scene renders as before by a pixel diff; `npm run check` passes; Niklas chooses.
 
 ## Phase 3: History simulation — next
 
