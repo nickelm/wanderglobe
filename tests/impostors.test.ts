@@ -89,6 +89,23 @@ describe('impostor frames (WP-2.50, D-278)', () => {
     expect(mips).toHaveLength(IMPOSTOR_MAX_LOD + 1);
     expect(mips[0]!.width).toBe(4 * IMPOSTOR_FRAMES * IMPOSTOR_CELL);
     expect(mips[IMPOSTOR_MAX_LOD]!.width).toBe(mips[0]!.width >> IMPOSTOR_MAX_LOD);
+    // The empty texels next to a crown carry its color (dilated), at every level, so the
+    // filter never mixes a rim with black.
+    const levels = atlas.color.mipmaps as unknown as { data: Uint8Array; width: number }[];
+    for (const m of levels) {
+      let rim = 0;
+      let dark = 0;
+      const W = m.width;
+      for (let i = W + 1; i < m.data.length / 4 - W - 1; i++) {
+        if (m.data[i * 4 + 3] !== 0) continue;
+        const next = [i - 1, i + 1, i - W, i + W].some((j) => m.data[j * 4 + 3]! > 0);
+        if (!next) continue;
+        rim++;
+        if (m.data[i * 4]! + m.data[i * 4 + 1]! + m.data[i * 4 + 2]! === 0) dark++;
+      }
+      expect(rim).toBeGreaterThan(0);
+      expect(dark / rim).toBeLessThan(0.02);
+    }
     // A frame is still at least 8 texels across in the last mip.
     expect(IMPOSTOR_CELL >> IMPOSTOR_MAX_LOD).toBeGreaterThanOrEqual(8);
   });

@@ -257,6 +257,59 @@ function reduce(
   return { color: c, normal: n };
 }
 
+/** Texels an empty texel takes its neighbors' color from, at every level (DILATE passes). */
+const DILATE = 4;
+
+/**
+ * Bleeds the covered texels' color, normal and depth into the empty texels round them, up to
+ * DILATE texels, within each frame of `cell` texels (never across a frame's border). Coverage
+ * (alpha) stays 0 there, so a texel's color is the tree's wherever the texture filter reaches:
+ * without it the filter mixed a crown's rim with the black of the empty texels, and the shader's
+ * weighting by coverage darkened it twice, a ring of dark specks round every impostor.
+ */
+function dilate(
+  color: Uint8Array<ArrayBuffer>,
+  normal: Uint8Array<ArrayBuffer>,
+  w: number,
+  h: number,
+  cell: number,
+): void {
+  const known = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) known[i] = color[i * 4 + 3]! > 0 ? 1 : 0;
+  const next = new Uint8Array(w * h);
+  for (let pass = 0; pass < DILATE; pass++) {
+    next.set(known);
+    for (let y = 0; y < h; y++) {
+      const y0 = y - (y % cell);
+      for (let x = 0; x < w; x++) {
+        const i = y * w + x;
+        if (known[i]) continue;
+        const x0 = x - (x % cell);
+        let n = 0;
+        const sum = [0, 0, 0, 0, 0, 0, 0];
+        for (let dy = -1; dy <= 1; dy++) {
+          const yy = y + dy;
+          if (yy < y0 || yy >= y0 + cell) continue;
+          for (let dx = -1; dx <= 1; dx++) {
+            const xx = x + dx;
+            if ((dx === 0 && dy === 0) || xx < x0 || xx >= x0 + cell) continue;
+            const j = yy * w + xx;
+            if (!known[j]) continue;
+            n++;
+            for (let c = 0; c < 3; c++) sum[c]! += color[j * 4 + c]!;
+            for (let c = 0; c < 4; c++) sum[3 + c]! += normal[j * 4 + c]!;
+          }
+        }
+        if (n === 0) continue;
+        for (let c = 0; c < 3; c++) color[i * 4 + c] = Math.round(sum[c]! / n);
+        for (let c = 0; c < 4; c++) normal[i * 4 + c] = Math.round(sum[3 + c]! / n);
+        next[i] = 1;
+      }
+    }
+    known.set(next);
+  }
+}
+
 /** The atlas of every species: two textures with their mips, and each species' bounds. */
 export interface ImpostorAtlas {
   color: DataTexture;
@@ -292,6 +345,7 @@ export function buildImpostorAtlas(sources: ImpostorSource[]): ImpostorAtlas {
       normal.set(baked.normal.subarray(y * side * 4, (y + 1) * side * 4), ((oy + y) * W + ox) * 4);
     }
   });
+  dilate(color, normal, W, H, IMPOSTOR_CELL);
   const colorMips = [{ data: color, width: W, height: H }];
   const normalMips = [{ data: normal, width: W, height: H }];
   let w = W;
@@ -300,6 +354,7 @@ export function buildImpostorAtlas(sources: ImpostorSource[]): ImpostorAtlas {
     const r = reduce(color, normal, w, h);
     w >>= 1;
     h >>= 1;
+    dilate(r.color, r.normal, w, h, IMPOSTOR_CELL >> l);
     color = r.color;
     normal = r.normal;
     colorMips.push({ data: color, width: w, height: h });
