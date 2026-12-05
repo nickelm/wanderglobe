@@ -102,6 +102,7 @@ Decided on 2026-12-01: D-131 (the shared build budget stays at 8 ms), D-132 (zon
 Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): one line each, with the ids, the branch, the subject and the date. The merge that brings an id to `main` deletes its line.
 
 - D-266 to D-271: `claude/vigilant-bohr-26kl2c`, held for WP-2.36 (indoor light and the transition), 2026-12-05; D-266 to D-270 used by WP-2.36a, D-271 spare.
+- P-037: `claude/vigilant-bohr-26kl2c`, a painterly style study, 2026-12-05.
 
 ## Known Gaps
 
