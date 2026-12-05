@@ -61,8 +61,6 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 
 Open entries in `docs/decision-log.md`, each with what the code does today and a recommendation.
 
-- [ ] **D-259** the glide's remaining cost, if the G14 still misses its budget after WP-2.48's light loop fix: recommended, wait for the G14's run, then a far path for the ground that skips the near terms' setup.
-- [ ] **D-258** the noise's lattice hash differs between GPUs, so the snow's CPU twin matches the drawn depth on lavapipe only: recommended, an integer hash, exact everywhere (the patches move once).
 - [ ] **D-096** the free camera: every build until phase 4, then `?dev`; P copies the view, G toggles collision; the wheel sets speed, not the field of view.
 - [ ] **P-002** the shape of the difficulty curve (cap 100 is set, D-052); **P-005** binding versus defeating an aspect.
 - [ ] **D-158** faction switching: recommended, a new game only for now.
@@ -80,6 +78,7 @@ Decided on 2026-11-30: P-026, landmarks and megastructures (D-123 to D-130): wor
 
 Decided on 2026-11-27: P-016, small-scale structure (D-065 to D-075), now WP-2.1 to WP-2.8 in the build order; P-017, terrain level of detail (D-076 to D-082), with its benchmark as WP-1.11 and nine terrain packages for phase 2.
 
+Decided on 2026-12-05: D-258, the integer hash, built as a follow-up to WP-2.47; D-259, no further work on the glide now (61 fps on the G14 after WP-2.48), the rest measured again in WP-2.19.
 Decided on 2026-12-04: D-244 to D-247 as recommended (WP-2.44 signed off: "It looks great. The dirty snow is gone."); D-248 to D-251 as recommended (WP-2.45 signed off), snow that follows gullies and ribs moved to WP-2.15; P-034 option 2 as WP-2.46, option 3's leaf cards later; D-252 to D-257 as recommended (WP-2.46 signed off: "The new trees look good."), and D-235's and D-251's records confirmed.
 Decided on 2026-12-03: D-237 to D-241 as recommended (WP-2.43, the painted ground, signed off: "It looks amazing. And it is very fast.").
 Decided on 2026-12-03: D-232 to D-235 as built (WP-2.42c: soft cover edges, snow on the canopy as a share of the ground's, smooth noise on rock, the climate filtered in the shader).
@@ -153,6 +152,7 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 - [ ] Houses want more detail, and a cozier, chunkier, warmer shape (Niklas, 2026-12-02): P-028.
 - [ ] Water gates, walls along the water and houses built against the wall (Niklas, 2026-12-02; D-187, D-188): later, in a package not yet in the build order.
 - [ ] Town walls barely read from 2.5 to 3.5 km, the change from battlemented to plain bays shows within one view, and the towers' shaded faces are near black (WP-2.39, 2026-12-02); with P-028's palette package.
+- [ ] The glide and the gorge draw at 15.5 and 16.1 ms on the G14 after WP-2.48, against the summit's 5.9: what remains is the ground's light loop (2.7 ms on the glide) and the land shading over a screen full of far ground (4.9 ms); a far path for the ground and finer light lists (D-259 options b and c) are for WP-2.19.
 - [ ] The cameras' snow twin (WP-2.47) matches the drawn snow within a few centimeters on lavapipe only: on a GPU that rounds the noise's hash otherwise it can miss the drawn snow by the drifts' ±0.5 m, and near the snow line by the whole depth (D-258). Not checked on the G14.
 - [ ] The twin takes the snow's depth at the camera's point, from the finest facets' height and a normal from the facets a vertex to each side, where the vertex stage takes it at the vertices 3 m apart and draws the triangles between; the ice sheet's bed is read from the nearest data sample without the zone's shift. A few centimeters at a snow edge's taper; the cameras' clearances (0.2 to 1.5 m) cover it.
 
