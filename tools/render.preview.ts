@@ -1673,7 +1673,7 @@ function drawStats(scene: WorldScene): string {
     })
     .filter(Boolean)
     .join(', ');
-  return `${groups}; deepest L${scene.terrain.stats.deepest}, ${scene.forest.stats.instances} trees (${(scene.forest.stats.triangles / 1e6).toFixed(2)} M tris), ${scene.terrain.stats.shells} canopy shells, ${scene.structures.stats.instances} buildings; cities: ${scene.cities.stats.plans} plans, ${scene.cities.stats.chunks} chunks, ${(scene.cities.stats.triangles / 1e6).toFixed(3)} M tris, ${scene.cities.stats.draws} draws`;
+  return `${groups}; deepest L${scene.terrain.stats.deepest}, ${scene.forest.stats.instances} trees (${(scene.forest.stats.triangles / 1e6).toFixed(2)} M tris), ${scene.forest.stats.impostors} impostors, ${scene.terrain.stats.shells} canopy shells, ${scene.structures.stats.instances} buildings; cities: ${scene.cities.stats.plans} plans, ${scene.cities.stats.chunks} chunks, ${(scene.cities.stats.triangles / 1e6).toFixed(3)} M tris, ${scene.cities.stats.draws} draws`;
 }
 
 const env = (k: string, d: string) => process.env[k] ?? d;
@@ -3941,7 +3941,7 @@ it('renders preview views', async () => {
     }
     if (scene.forest.stats.instances) {
       console.log(
-        `  trees: ${scene.forest.stats.tiles} parts, ${scene.forest.stats.instances} trees, ${(scene.forest.stats.triangles / 1e6).toFixed(2)} M triangles; ${scene.terrain.stats.shells} canopy shells`,
+        `  trees: ${scene.forest.stats.tiles} parts, ${scene.forest.stats.instances} trees, ${(scene.forest.stats.triangles / 1e6).toFixed(2)} M triangles, ${scene.forest.stats.impostors} impostors (atlas baked in ${scene.forest.stats.bakeMs.toFixed(0)} ms), trees ready to ${scene.forest.stats.ready.toFixed(0)} m; ${scene.terrain.stats.shells} canopy shells`,
       );
     }
     if (scene.props.stats.instances) {
