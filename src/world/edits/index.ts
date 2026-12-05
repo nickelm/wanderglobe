@@ -25,3 +25,18 @@ export { globalMapSampler, globalMaskSampler, globalMaxSampler } from './sampler
 export { terrainEditsFor } from './assemble';
 export { HeightService } from './heightService';
 export { lineOfSight } from './lineOfSight';
+export {
+  archHeight,
+  headingAxis,
+  insideOpening,
+  NO_OPENINGS,
+  OPENING,
+  OPENING_FIELDS,
+  OPENING_KIND,
+  OpeningList,
+  openingAt,
+  shaftAt,
+  siteOpenings,
+  slopeMouthAt,
+} from './openings';
+export type { OpeningKind, Openings, OpeningSite, Shaft, SlopeMouth } from './openings';

@@ -1,0 +1,209 @@
+/**
+ * The openings' throats near the camera (WP-2.35a, D-110): the sites' sleeves of dark rock
+ * behind mouths in slopes and down shafts (`openingKit.ts`), built when they come within
+ * `range`, each plugging its opening while drawn (`TerrainRenderer.setPlugged`); and the dark
+ * recess each shows while the terrain keeps its opening closed because the drawn surface lies
+ * off the true one by more than the collar (`syncRecesses`, after the terrain's update).
+ *
+ * The throat's rock takes the world's light fading with its depth in (as a bore's does at its
+ * mouths, `tunnelLayer.ts`) and the tunnels' dim floor of light; WP-2.36 brings the interiors'
+ * own light. Hidden above `maxAltitude` and while the terrain is exaggerated.
+ */
+import {
+  BufferAttribute,
+  BufferGeometry,
+  DoubleSide,
+  FrontSide,
+  Group,
+  Mesh,
+  MeshBasicNodeMaterial,
+} from 'three/webgpu';
+import type { Node } from 'three/webgpu';
+import {
+  attribute,
+  dot,
+  exp,
+  Fn,
+  max,
+  modelWorldMatrix,
+  normalize,
+  positionWorld,
+  select,
+  varyingProperty,
+  vec3,
+  vec4,
+} from 'three/tsl';
+import { placeCameraRelative } from '../../common/cameraRelative';
+import { Vec3d } from '../../../core/vec3d';
+import type { OpeningSite } from '../../../world/edits/openings';
+import type { PlanetLighting } from '../lighting/planetLighting';
+import type { TerrainRenderer } from '../terrain/terrainRenderer';
+import { buildRecess, buildThroat, RECESS_COLOR, THROAT_ROCK } from './openingKit';
+import type { ThroatGeometry } from './openingKit';
+import { TUNNEL_AMBIENT } from './tunnelLayer';
+
+type V3 = Node<'vec3'>;
+
+/** The world's light falls to 1/e this far (m) into a slope's throat, and down a shaft. */
+const DAYLIGHT_FADE = { slope: 3.5, shaft: 6 } as const;
+
+/** A mesh from a throat's or a recess's geometry. */
+export function throatMesh(g: ThroatGeometry, material: MeshBasicNodeMaterial): Mesh {
+  const geo = new BufferGeometry();
+  geo.setAttribute('position', new BufferAttribute(g.position, 3));
+  geo.setAttribute('normal', new BufferAttribute(g.normal, 3));
+  geo.setAttribute('depth', new BufferAttribute(g.depth, 1));
+  const m = new Mesh(geo, material);
+  m.frustumCulled = false;
+  m.userData.origin = g.origin;
+  return m;
+}
+
+/**
+ * The dark recess's material: near black under the air's perspective (a closed entrance, P-025
+ * §1), single-sided (facing out), shared with the tunnels' portals.
+ */
+export function recessMaterial(L: PlanetLighting): MeshBasicNodeMaterial {
+  const m = new MeshBasicNodeMaterial({ side: FrontSide });
+  const apIn = varyingProperty('vec3', 'vRecessInscatter');
+  const apTr = varyingProperty('vec3', 'vRecessTransmittance');
+  const local = attribute('position', 'vec3');
+  m.positionNode = Fn(() => {
+    const ap = L.atmosphere.aerialPerspective(modelWorldMatrix.mul(vec4(local, 1)).xyz as V3, 6);
+    apIn.assign(ap.inscatter);
+    apTr.assign(ap.transmittance);
+    return local;
+  })();
+  m.colorNode = L.applyAerial(vec3(...RECESS_COLOR) as V3, apIn as V3, apTr as V3);
+  return m;
+}
+
+/** A throat's rock: the world's light fading in over `fade` m, and the tunnels' floor of light. */
+function throatMaterial(L: PlanetLighting, fade: number): MeshBasicNodeMaterial {
+  const m = new MeshBasicNodeMaterial({ side: DoubleSide });
+  const apIn = varyingProperty('vec3', 'vThroatInscatter');
+  const apTr = varyingProperty('vec3', 'vThroatTransmittance');
+  const local = attribute('position', 'vec3');
+  m.positionNode = Fn(() => {
+    const ap = L.atmosphere.aerialPerspective(modelWorldMatrix.mul(vec4(local, 1)).xyz as V3, 6);
+    apIn.assign(ap.inscatter);
+    apTr.assign(ap.transmittance);
+    return local;
+  })();
+  m.colorNode = Fn(() => {
+    const albedo = vec3(...THROAT_ROCK) as V3;
+    const n0 = normalize(attribute('normal', 'vec3'));
+    // Flat faces lit on the side the eye sees.
+    const n = select(dot(n0, positionWorld).lessThan(0), n0, n0.negate()) as V3;
+    const day = exp(max(attribute('depth', 'float'), 0).div(-fade));
+    const lit = L.shadeDiffuse(albedo, n, positionWorld as V3)
+      .mul(day)
+      .add(albedo.mul(vec3(...TUNNEL_AMBIENT)));
+    return L.applyAerial(lit as V3, apIn as V3, apTr as V3);
+  })();
+  return m;
+}
+
+interface Built {
+  throat: Mesh;
+  recess: Mesh;
+  triangles: number;
+}
+
+export class OpeningLayer {
+  readonly group = new Group();
+  enabled = true;
+  /** Throats within this distance of the camera are built and drawn (m), as the bores (2.5 km). */
+  range = 2500;
+  /** Above this height over the ground, none are drawn (m). */
+  maxAltitude = 6000;
+  readonly stats = { sites: 0, drawn: 0, triangles: 0 };
+  private sites: { site: OpeningSite; plug: number }[] = [];
+  private radius = 1;
+  private readonly built = new Map<number, Built>();
+  private readonly drawn = new Set<number>();
+  private readonly materials: Record<OpeningSite['kind'], MeshBasicNodeMaterial>;
+  private readonly recess: MeshBasicNodeMaterial;
+
+  constructor(
+    private readonly terrain: TerrainRenderer | null,
+    lighting: PlanetLighting,
+  ) {
+    this.materials = {
+      slope: throatMaterial(lighting, DAYLIGHT_FADE.slope),
+      shaft: throatMaterial(lighting, DAYLIGHT_FADE.shaft),
+    };
+    this.recess = recessMaterial(lighting);
+  }
+
+  /** The sites (an `InfraScene`'s `openingSites`), on a planet of radius R; none clears them. */
+  setSites(sites: readonly { site: OpeningSite; plug: number }[], R: number): void {
+    this.clear();
+    this.sites = [...sites];
+    this.radius = R;
+    this.stats.sites = sites.length;
+  }
+
+  update(eye: Readonly<Vec3d>, heightAboveGround: number): void {
+    this.drawn.clear();
+    const show =
+      this.enabled &&
+      this.sites.length > 0 &&
+      heightAboveGround < this.maxAltitude &&
+      (this.terrain?.exaggerationUniform.value ?? 1) === 1;
+    this.group.visible = show;
+    let tris = 0;
+    if (show) {
+      const R = this.radius;
+      for (const [k, { site, plug }] of this.sites.entries()) {
+        const p = site.at.clone().scale(R + (site.kind === 'shaft' ? site.top : site.floor));
+        const near = p.distanceTo(eye) < this.range;
+        let b = this.built.get(k);
+        if (!near) {
+          if (b) b.throat.visible = b.recess.visible = false;
+          continue;
+        }
+        if (!b) {
+          const throat = throatMesh(buildThroat(site, R), this.materials[site.kind]);
+          const recess = throatMesh(buildRecess(site, R), this.recess);
+          this.group.add(throat, recess);
+          b = { throat, recess, triangles: (throat.geometry.attributes.position!.count / 3) | 0 };
+          this.built.set(k, b);
+        }
+        placeCameraRelative(b.throat, b.throat.userData.origin as Vec3d, eye);
+        placeCameraRelative(b.recess, b.recess.userData.origin as Vec3d, eye);
+        b.throat.visible = true;
+        this.drawn.add(plug);
+        tris += b.triangles;
+      }
+    }
+    this.stats.drawn = this.drawn.size;
+    this.stats.triangles = tris;
+    this.terrain?.setPlugged('sites', new Set(this.drawn));
+  }
+
+  /** Shows each drawn site's recess while the terrain keeps its opening closed (after its update). */
+  syncRecesses(): void {
+    for (const [k, b] of this.built) {
+      const plug = this.sites[k]!.plug;
+      b.recess.visible = this.drawn.has(plug) && !(this.terrain?.plugOpen(plug) ?? false);
+    }
+  }
+
+  clear(): void {
+    for (const b of this.built.values()) {
+      this.group.remove(b.throat, b.recess);
+      b.throat.geometry.dispose();
+      b.recess.geometry.dispose();
+    }
+    this.built.clear();
+    this.drawn.clear();
+    this.terrain?.setPlugged('sites', new Set());
+  }
+
+  dispose(): void {
+    this.clear();
+    for (const m of Object.values(this.materials)) m.dispose();
+    this.recess.dispose();
+  }
+}

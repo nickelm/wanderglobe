@@ -54,6 +54,7 @@ import { FlashLights } from './effects/flashLights';
 import { StructureLayer } from './infra/structureLayer';
 import { BridgeLayer } from './infra/bridgeLayer';
 import { TunnelLayer } from './infra/tunnelLayer';
+import { OpeningLayer } from './infra/openingLayer';
 import type { InfraScene } from './infra/infraScene';
 import { PostPipeline } from './post/postPipeline';
 import type { WeatherView } from '../../world/weather/frame';
@@ -138,6 +139,8 @@ export class WorldScene {
   readonly bridges: BridgeLayer;
   /** Carved tunnels of the aligned roads: bores, torches and portals. */
   readonly tunnels: TunnelLayer;
+  /** The throats of the openings' sites: mouths in slopes, shafts (WP-2.35a). */
+  readonly openings: OpeningLayer;
   /** Cloud coverage, cloud shadows and the shell far above the view. */
   readonly clouds: CloudLayer;
   /**
@@ -259,6 +262,7 @@ export class WorldScene {
     this.cities.onNearPlan = () => this.forest.clear();
     this.bridges = new BridgeLayer(this.terrain, this.lighting);
     this.tunnels = new TunnelLayer(this.terrain, this.lighting);
+    this.openings = new OpeningLayer(this.terrain, this.lighting);
     // The sky, drawn behind everything: its LUT, the sun, the moon and the stars.
     this.scene.backgroundNode = this.lighting.atmosphere.skyNode();
     this.globe = new GlobeMesh(options.grid, options.radius);
@@ -272,6 +276,7 @@ export class WorldScene {
       this.cities.group,
       this.bridges.group,
       this.tunnels.group,
+      this.openings.group,
       this.clouds.group,
       this.actors,
     );
@@ -371,6 +376,7 @@ export class WorldScene {
     this.forest.setInfrastructure(scene);
     this.groundCover.setInfrastructure(scene);
     this.props.setInfrastructure(scene);
+    this.openings.setSites(scene?.openingSites ?? [], this.orbit.radius);
   }
 
   resize(width: number, height: number): void {
@@ -511,6 +517,9 @@ export class WorldScene {
     this.terrain.group.visible = tiles;
     if (tiles) {
       this.builds.beginFrame();
+      // The interiors first: what they draw plugs the terrain's openings this frame (D-110).
+      this.tunnels.update(o.eye, aboveGround);
+      this.openings.update(o.eye, aboveGround);
       this.terrain.update({
         eye: o.eye,
         velocity: this.motion.update(o.eye, dt),
@@ -523,6 +532,9 @@ export class WorldScene {
         radius: this.orbit.radius,
         maxHeight: this.globe.maxDisplayedHeight,
       });
+      // The recesses of entrances whose openings the terrain kept closed.
+      this.tunnels.syncRecesses();
+      this.openings.syncRecesses();
       // Trees and buildings skip tiles outside the frustum.
       const cull = {
         eye: o.eye,
@@ -548,10 +560,10 @@ export class WorldScene {
       this.cities.update(o.eye, aboveGround, cull);
       this.props.update(o.eye, aboveGround);
       this.bridges.update(o.eye, aboveGround);
-      this.tunnels.update(o.eye, aboveGround);
     } else {
       this.bridges.group.visible = false;
       this.tunnels.group.visible = false;
+      this.openings.group.visible = false;
       this.forest.group.visible = false;
       this.groundCover.group.visible = false;
       this.props.group.visible = false;
@@ -627,6 +639,7 @@ export class WorldScene {
     this.cities.dispose();
     this.bridges.dispose();
     this.tunnels.dispose();
+    this.openings.dispose();
     this.clouds.dispose();
     this.weather.dispose();
     this.shadows.dispose();

@@ -1,22 +1,28 @@
 /**
- * The tunnel mouths in the terrain's road buffers. The terrain's fragment stage is
- * at WebGPU's limit of eight storage buffers, so the mouths' chords
- * (`tunnelMouthSegments`) ride in the road tables' two: their segments after the
- * roads' segments, their per-tile lists after the roads' lists. A terrain mesh gets
- * its own range into those lists (`rangeFor`), next to its road range; the roads'
- * loops never reach the mouths, and a tile without a mouth loops over nothing.
+ * The terrain's openings (`world/edits/openings.ts`: the tunnels' mouths, and any others) in
+ * its road buffers. The terrain's fragment stage is at WebGPU's limit of eight storage
+ * buffers, so the openings ride in the road tables' two: their segments after the roads'
+ * segments, their per-tile lists after the roads' lists. A terrain mesh gets its own range
+ * into those lists (`rangeFor`), next to its road range; the roads' loops never reach the
+ * openings, and a tile without one loops over nothing.
  *
  * Lists are kept per tile at levels MOUTH_LEVELS (about 12, 6 and 3 km); a deeper
- * mesh uses its level-8 ancestor's list, a coarser one none (the bores are drawn
- * within a few kilometers, where the terrain's tiles are fine). Pure: no GPU.
+ * mesh uses its level-8 ancestor's list, a coarser one none (the interiors are drawn
+ * within a few kilometers, where the terrain's tiles are fine).
+ *
+ * **Open and closed** (D-110). Every opening starts closed: its half-width in `segments` is
+ * zero, which the shader's test never passes. `setOpen` opens or closes one by writing its
+ * half-width back or zero, and `takeChanges` hands the renderer the span to upload. The
+ * renderer opens the openings of a plug while the plug's interior is drawn (`plugSamples`
+ * says where to check the drawn surface). Pure: no GPU.
  */
 import { tileForDirection, tileKey, tileKeyString } from '../../../core/tiles';
 import type { TileKey } from '../../../core/tiles';
 import { Vec3d } from '../../../core/vec3d';
-import type { RiverSegments } from '../../../world/riverIndex';
 import { localFrame } from '../../../world/edits/frame';
+import { OPENING, OPENING_FIELDS, OPENING_KIND } from '../../../world/edits/openings';
+import type { Openings } from '../../../world/edits/openings';
 import type { RiverRange } from '../../common/water/riverTables';
-import { TUNNEL } from './tunnelRecords';
 
 export const MOUTH_LEVELS: readonly number[] = [6, 7, 8];
 
@@ -28,11 +34,11 @@ export interface SegmentBuffers {
 }
 
 /**
- * The mouths' chords as the GPU reads segments: (a.xyz, half-width), (b.xyz, spring) per
- * chord, from RiverSegments' (a.xyz, b.xyz, half-width, spring).
+ * The openings as the GPU reads segments: (a.xyz, half-width), (b.xyz, roof) per opening, from
+ * `Openings`' (a.xyz, b.xyz, half-width, roof); every one open.
  */
-export function mouthBuffer(mouths: RiverSegments): Float32Array {
-  const F = mouths.fields ?? 8;
+export function mouthBuffer(mouths: Openings): Float32Array {
+  const F = mouths.fields ?? OPENING_FIELDS;
   const out = new Float32Array(mouths.count * 8);
   for (let i = 0; i < mouths.count; i++) {
     const o = i * F;
@@ -46,22 +52,47 @@ export function mouthBuffer(mouths: RiverSegments): Float32Array {
 }
 
 export class TunnelTables implements SegmentBuffers {
-  /** The roads' segments, then the mouths' (two vec4 each, as `tunnelMouthSegments` gives). */
+  /** The roads' segments, then the openings' (two vec4 each), closed ones with a half-width of 0. */
   readonly segments: Float32Array;
-  /** The roads' lists, then the mouths' lists of segment indices into `segments`. */
+  /** The roads' lists, then the openings' lists of segment indices into `segments`. */
   readonly lists: Uint32Array;
-  /** Index of the first mouth segment in `segments`. */
+  /** Index of the first opening in `segments`. */
   readonly first: number;
+  /** Whether each opening is open. */
+  readonly open: Uint8Array;
+  /** The plugs' ids, and the openings of each. */
+  readonly plugs: ReadonlyMap<number, readonly number[]>;
   private readonly ranges = new Map<string, RiverRange>();
+  private readonly widths: Float32Array;
+  private changedLo = Infinity;
+  private changedHi = -Infinity;
+  private readonly samples = new Map<number, Vec3d[]>();
 
-  constructor(roads: SegmentBuffers | null, mouths: RiverSegments, radius: number) {
+  constructor(
+    roads: SegmentBuffers | null,
+    readonly openings: Openings,
+    private readonly radius: number,
+  ) {
+    const mouths = openings;
     const roadSegs = roads?.segments ?? new Float32Array(8);
     const roadLists = roads?.lists ?? new Uint32Array(1);
     this.first = roadSegs.length / 8;
-    const F = mouths.fields ?? 8;
+    const F = mouths.fields ?? OPENING_FIELDS;
     this.segments = new Float32Array(roadSegs.length + mouths.count * 8);
     this.segments.set(roadSegs);
     this.segments.set(mouthBuffer(mouths), roadSegs.length);
+    this.open = new Uint8Array(mouths.count);
+    this.widths = new Float32Array(mouths.count);
+    const plugs = new Map<number, number[]>();
+    for (let i = 0; i < mouths.count; i++) {
+      this.widths[i] = mouths.data[i * F + 6]!;
+      this.segments[(this.first + i) * 8 + 3] = 0;
+      const p = mouths.plug[i]!;
+      let l = plugs.get(p);
+      if (!l) plugs.set(p, (l = []));
+      l.push(i);
+    }
+    this.plugs = plugs;
     const byTile = new Map<string, number[]>();
     const p = new Vec3d();
     const q = new Vec3d();
@@ -73,7 +104,7 @@ export class TunnelTables implements SegmentBuffers {
         mouths.data[o + 4]!,
         mouths.data[o + 5]!,
       ).normalize();
-      const reach = (mouths.data[o + 6]! + TUNNEL.holeMargin + 20) / radius;
+      const reach = (mouths.data[o + 6]! + OPENING.margin + 20) / radius;
       for (const level of MOUTH_LEVELS) {
         const keys = new Set<string>();
         for (const f of [0, 0.5, 1]) {
@@ -108,6 +139,72 @@ export class TunnelTables implements SegmentBuffers {
     this.lists = new Uint32Array(roadLists.length + all.length);
     this.lists.set(roadLists);
     this.lists.set(all, roadLists.length);
+  }
+
+  /** Opens or closes opening `i` (an index into `openings`). */
+  setOpen(i: number, open: boolean): void {
+    if ((this.open[i] === 1) === open) return;
+    this.open[i] = open ? 1 : 0;
+    this.segments[(this.first + i) * 8 + 3] = open ? this.widths[i]! : 0;
+    this.changedLo = Math.min(this.changedLo, i);
+    this.changedHi = Math.max(this.changedHi, i);
+  }
+
+  /** Opens or closes every opening (tests and previews). */
+  setAllOpen(open: boolean): void {
+    for (let i = 0; i < this.open.length; i++) this.setOpen(i, open);
+  }
+
+  /**
+   * The span of `segments` (start and count, in floats) changed since the last call, or null:
+   * what the renderer uploads.
+   */
+  takeChanges(): { start: number; count: number } | null {
+    if (this.changedHi < this.changedLo) return null;
+    const start = (this.first + this.changedLo) * 8;
+    const count = (this.changedHi - this.changedLo + 1) * 8;
+    this.changedLo = Infinity;
+    this.changedHi = -Infinity;
+    return { start, count };
+  }
+
+  /** Whether any opening of the list range `r` (from `rangeFor`) is open. */
+  anyOpen(r: RiverRange): boolean {
+    for (let k = r.start; k < r.start + r.count; k++)
+      if (this.open[this.lists[k]! - this.first] === 1) return true;
+    return false;
+  }
+
+  /**
+   * Where the drawn surface must be accurate for plug `plug`'s openings into the hill to open
+   * (D-110): the ends of each of them, and points at its half-width either side of its middle
+   * (unit directions). Empty for a plug of cuttings alone.
+   */
+  plugSamples(plug: number): readonly Vec3d[] {
+    let s = this.samples.get(plug);
+    if (s) return s;
+    s = [];
+    const o = this.openings;
+    const F = o.fields ?? OPENING_FIELDS;
+    for (const i of this.plugs.get(plug) ?? []) {
+      if (o.kind[i] === OPENING_KIND.cutting) continue;
+      const f = i * F;
+      const a = new Vec3d(o.data[f]!, o.data[f + 1]!, o.data[f + 2]!).normalize();
+      const b = new Vec3d(o.data[f + 3]!, o.data[f + 4]!, o.data[f + 5]!).normalize();
+      s.push(a, b);
+      const mid = a.clone().add(b).normalize();
+      const along = b.clone().sub(a);
+      along.addScaled(mid, -along.dot(mid));
+      const across =
+        along.length() > 1e-12 ? along.normalize().cross(mid) : localFrame(mid).east.clone();
+      const w = (o.data[f + 6]! + OPENING.margin) / this.radius;
+      s.push(
+        mid.clone().addScaled(across, w).normalize(),
+        mid.clone().addScaled(across, -w).normalize(),
+      );
+    }
+    this.samples.set(plug, s);
+    return s;
   }
 
   /** The mouth segments a mesh of tile `t` loops over: its level's list, or its level-8 ancestor's. */

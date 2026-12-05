@@ -83,8 +83,21 @@ import {
   POTHOLE_RADIUS,
 } from './roadProfile';
 import type { RoadProfile } from './roadProfile';
-import { MOUTH_FRONT_FLOOR, MOUTH_OVERLAP, TUNNEL } from './tunnelRecords';
+import { OPENING } from '../../../world/edits/openings';
 import type { SegmentBuffers } from './tunnelTables';
+
+/**
+ * One storage attribute per segment table, shared by every material that reads it, so the
+ * openings' state (`TunnelTables.setOpen`) reaches them all with one upload.
+ */
+const segmentAttributes = new WeakMap<object, StorageBufferAttribute>();
+
+/** The storage attribute of `tables`' segments (made on first use). */
+export function segmentAttribute(tables: SegmentBuffers): StorageBufferAttribute {
+  let a = segmentAttributes.get(tables);
+  if (!a) segmentAttributes.set(tables, (a = new StorageBufferAttribute(tables.segments, 4)));
+  return a;
+}
 
 type F = Node<'float'>;
 type V3 = Node<'vec3'>;
@@ -136,8 +149,8 @@ export class RoadShading {
   private readonly lists;
 
   /**
-   * `tables` are the road tables, or `TunnelTables` holding them and the tunnel mouths
-   * after them (`tunnelHole`).
+   * `tables` are the road tables, or `TunnelTables` holding them and the terrain's openings
+   * after them (`openingHole`).
    */
   constructor(
     tables: SegmentBuffers | null,
@@ -147,7 +160,7 @@ export class RoadShading {
     const segs = tables?.segments ?? new Float32Array(8);
     const lists = tables?.lists ?? new Uint32Array(1);
     this.segments = storage(
-      new StorageBufferAttribute(segs, 4),
+      tables ? segmentAttribute(tables) : new StorageBufferAttribute(segs, 4),
       'vec4',
       segs.length / 4,
     ).toReadOnly();
@@ -278,21 +291,20 @@ export class RoadShading {
   }
 
   /**
-   * 1 where a planet-centered position lies in a tunnel's mouth, else 0: within one of the
-   * mouth chords `start`..`start + count` of the lists (`TunnelTables.rangeFor`) along its
-   * span, over its floor less a meter and under the bore's profile, both grown by
-   * `TUNNEL.holeMargin`; before a face (a chord whose spring is negative), between the
-   * cutting's walls from MOUTH_FRONT_FLOOR over the floor up to −spring. The terrain
-   * discards the ground there, so a bore shows behind its portal, the cutting before it is
-   * open and the camera can enter (`insideMouth` is the CPU twin). A chord's ends are its
-   * floor's planet-centered points over the radius; its widths hold the half-width (the
-   * bore's, or the cutting's) and the walls' height to the springing (or −the box's top).
+   * 1 where a planet-centered position lies in an open opening of the lists
+   * `start`..`start + count` (`TunnelTables.rangeFor`), else 0: the formula of
+   * `world/edits/openings.ts`, whose CPU twin is `insideOpening`. With a roof above zero, an
+   * arched passage along the chord (within its span, over its floor less `OPENING.below`,
+   * under the arch, grown by `OPENING.margin`; upright, a shaft's cylinder); below zero, a box
+   * from `OPENING.frontFloor` over the floor to −roof. An opening's ends are its floor's
+   * planet-centered points over the radius, its widths the half-width (0 while it is closed)
+   * and the roof.
    */
-  tunnelHole(planetPosition: V3, start: F, count: F): F {
+  openingHole(planetPosition: V3, start: F, count: F): F {
     return Fn(() => {
       const hole = float(0).toVar();
       const first = int(start);
-      const m = TUNNEL.holeMargin;
+      const m = OPENING.margin;
       Loop({ start: int(0), end: int(count), type: 'int' }, ({ i }) => {
         const id = this.lists.element(first.add(i)).toInt();
         const a = this.segments.element(id.mul(2));
@@ -310,14 +322,16 @@ export class RoadShading {
         // Before a face (a negative spring): the box between the cutting's walls, up to −spring.
         const front = b.w.lessThan(0);
         const arch = b.w
-          .add(min(half, TUNNEL.rise).mul(sqrt(max(float(1).sub(x.mul(x)), 0))))
+          .add(min(half, OPENING.rise).mul(sqrt(max(float(1).sub(x.mul(x)), 0))))
           .add(m);
         const roof = select(front, b.w.negate(), arch);
-        const inside = t
-          .greaterThanEqual(-MOUTH_OVERLAP)
-          .and(t.lessThanEqual(1 + MOUTH_OVERLAP))
+        // A closed opening has a half-width of zero.
+        const inside = half
+          .greaterThan(0)
+          .and(t.greaterThanEqual(-OPENING.overlap))
+          .and(t.lessThanEqual(1 + OPENING.overlap))
           .and(lateral.lessThan(select(front, half, half.add(m))))
-          .and(v.greaterThan(select(front, float(MOUTH_FRONT_FLOOR), float(-1))))
+          .and(v.greaterThan(select(front, float(OPENING.frontFloor), float(-OPENING.below))))
           .and(v.lessThan(roof));
         hole.assign(max(hole, select(inside, float(1), float(0))));
       });

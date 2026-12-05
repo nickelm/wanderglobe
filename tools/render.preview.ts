@@ -69,7 +69,14 @@
  *          interleaved over n rounds (tools/precip.preview.ts times them on a plain scene),
  *        VIEWS=portal frames tunnel portals from the road as the app's Places jump does
  *          (PORTAL=n or a list, default 0; even n a tunnel's entry, odd its exit; PORTAL_TIME
- *          local hours, 14), with ALIGNMENTS=path; files render-<seed>-portal<n>.png,
+ *          local hours, 14), with ALIGNMENTS=path; files render-<seed>-portal<n>.png;
+ *          PORTAL_DIST=30,300,3000 instead frames each from that far out along its bore's line,
+ *          raised with the distance (render-<seed>-portal<n>-<d>m.png; WP-2.35a),
+ *        VIEWS=sites places WP-2.35a's sample openings, a mouth in a slope and a shaft, near
+ *          tunnel portal SITE_NEAR (default 0; ALIGNMENTS=path) or at SITE_AT=lat,lon (deg), on
+ *          the drawn ground, and frames each from SITE_DIST (30,300,3000) m
+ *          (render-<seed>-slope-<d>m.png, -shaft-<d>m.png); OPENINGS=1 prints the terrain's
+ *          openings (plugged, open, closed by the collar) as each view settles,
  *        PAGES=0 builds every terrain mesh on the CPU from read-back tiles (WP-2.12c),
  *        DETAIL=0 builds the levels below the finest bake and the tiles with edits on the CPU
  *          instead of the GPU detail kernel (WP-2.14b), DETAIL_LEVEL=12 takes the render
@@ -138,7 +145,12 @@ import {
   OBSERVER_DEFAULT_FOV,
   OBSERVER_MIN_HEIGHT,
 } from '../src/render/world/camera/observerCamera';
-import { tunnelRecords } from '../src/render/world/infra/tunnelRecords';
+import {
+  tunnelFloor,
+  tunnelFrame,
+  tunnelPoint,
+  tunnelRecords,
+} from '../src/render/world/infra/tunnelRecords';
 import type { Alignments } from '../src/world/networks/alignments';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { RiverIndex } from '../src/world/riverIndex';
@@ -166,7 +178,8 @@ import type { WorldGraph } from '../src/world/graph/graph';
 import { COBBLE_RANGE, InfraScene, offsetPoint } from '../src/render/world/infra/infraScene';
 import { wonderStations } from '../src/render/world/camera/observerStations';
 import { sitedWonders, tileWonders, wonderWet } from '../src/render/common/terrain/tileWonders';
-import { globalMapSampler, terrainEditsFor } from '../src/world/edits';
+import { globalMapSampler, shaftAt, slopeMouthAt, terrainEditsFor } from '../src/world/edits';
+import type { OpeningSite } from '../src/world/edits';
 import { WeatherModel } from '../src/world/weather/model';
 import { buildWeatherClimate, meanGround } from '../src/world/weather/climate';
 import { WeatherGrid } from '../src/world/weather/grid';
@@ -282,6 +295,11 @@ export interface PreviewView {
   study?: { row: number; col: number };
   /** The nth tunnel portal of the aligned roads, framed from the road (VIEWS=portal, PORTAL=n). */
   portal?: number;
+  /**
+   * An opening framed from `dist` m out (WP-2.35a): tunnel portal `index` (PORTAL_DIST), or a
+   * sample site of a kind (VIEWS=sites).
+   */
+  opening?: { kind: 'portal' | 'slope' | 'shaft'; index: number; dist: number };
   /**
    * Standing on the target (WP-2.29, P-022): `eye` through the observer camera at `eyeHeight`
    * above the ground, `chase` through the walker's chase camera behind its figure, as the app
@@ -1641,7 +1659,44 @@ it('renders preview views', async () => {
       : []),
     // VIEWS=portal: the nth tunnel portals (PORTAL=n or a list, default 0) from the road, as
     // the app's Places jump frames them; it needs ALIGNMENTS.
-    ...(!map && wanted.split(',').includes('portal')
+    ...(!map && wanted.split(',').includes('portal') && process.env.PORTAL_DIST
+      ? env('PORTAL', '0')
+          .split(',')
+          .flatMap((n) =>
+            env('PORTAL_DIST', '')
+              .split(',')
+              .map((d): PreviewView => ({
+                name: `portal${Number(n)}-${Number(d)}m`,
+                dLat: 0,
+                dLon: 0,
+                altitude: 0,
+                tilt: 0,
+                heading: 0,
+                localTime: Number(env('PORTAL_TIME', '14')),
+                opening: { kind: 'portal', index: Number(n), dist: Number(d) },
+                detail: true,
+              })),
+          )
+      : []),
+    // VIEWS=sites: WP-2.35a's sample openings, each from SITE_DIST m.
+    ...(!map && wanted.split(',').includes('sites')
+      ? (['slope', 'shaft'] as const).flatMap((kind) =>
+          env('SITE_DIST', '30,300,3000')
+            .split(',')
+            .map((d): PreviewView => ({
+              name: `${kind}-${Number(d)}m`,
+              dLat: 0,
+              dLon: 0,
+              altitude: 0,
+              tilt: 0,
+              heading: 0,
+              localTime: Number(env('PORTAL_TIME', '14')),
+              opening: { kind, index: 0, dist: Number(d) },
+              detail: true,
+            })),
+        )
+      : []),
+    ...(!map && wanted.split(',').includes('portal') && !process.env.PORTAL_DIST
       ? env('PORTAL', '0')
           .split(',')
           .map((n): PreviewView => ({
@@ -2555,6 +2610,153 @@ it('renders preview views', async () => {
           `target ${k}: ${((Math.asin(t.y / t.length()) * 180) / Math.PI).toFixed(3)}, ` +
             `${((Math.atan2(t.x, t.z) * 180) / Math.PI).toFixed(3)}`,
         );
+  // VIEWS=sites (WP-2.35a): a mouth in a slope and a shaft on the drawn ground near a tunnel
+  // portal (SITE_NEAR) or a point (SITE_AT), placed once that ground has loaded; the terrain
+  // then takes the world again with their openings, and the scene their throats.
+  if (views.some((v) => v.opening && v.opening.kind !== 'portal')) {
+    const R = params.radius;
+    let near: Vec3d | null = null;
+    if (process.env.SITE_AT) {
+      const [la, lo] = process.env.SITE_AT.split(',').map(Number);
+      near = latLonToDirection(la! * DEG, lo! * DEG);
+    } else if (alignments) {
+      const n = Number(process.env.SITE_NEAR ?? 0);
+      const t = tunnelRecords(alignments)[n >> 1];
+      if (t) near = tunnelPoint(t, t.portals[n & 1], R).normalize();
+    }
+    if (!near) throw new Error('VIEWS=sites needs SITE_AT=lat,lon or ALIGNMENTS with a tunnel');
+    // Load the ground round it: the observer 400 m over it, looking down.
+    scene.observer.setStation({
+      key: 'sites',
+      label: 'sites',
+      kind: 'wonder',
+      point: near,
+      facing: 0,
+      height: 400,
+      pitch: -60 * DEG,
+    });
+    scene.observer.collide = false;
+    scene.cameraMode = 'observer';
+    const ground = (d: Readonly<Vec3d>) => scene.terrain.displaySurfaceAt(d) ?? NaN;
+    const loaded = async (dirs: readonly Vec3d[]) => {
+      for (let f = 0; f < 200; f++) {
+        scene.render(0);
+        await gpu.finish();
+        if (dirs.every((d) => Number.isFinite(ground(d)))) return true;
+      }
+      return false;
+    };
+    const { east, north } = localFrame(near);
+    const ring: Vec3d[] = [];
+    for (let r = 120; r <= 600; r += 40)
+      for (let k = 0; k < 24; k++) {
+        const a = (k / 24) * 2 * Math.PI;
+        ring.push(
+          near
+            .clone()
+            .addScaled(east, (r * Math.cos(a)) / R)
+            .addScaled(north, (r * Math.sin(a)) / R)
+            .normalize(),
+        );
+      }
+    await loaded(ring.slice(0, 48));
+    const shape = { halfWidth: 3, spring: 2.6, depth: 14, apron: 2.5, cover: 3 };
+    let slope: OpeningSite | null = null;
+    let shaft: OpeningSite | null = null;
+    let flattest = Infinity;
+    for (const d of ring) {
+      if (!(await loaded([d]))) continue;
+      if (!slope) {
+        const m = slopeMouthAt(ground, d, R, shape);
+        const okay =
+          m &&
+          [-6, 6].every((u) => {
+            const side = d
+              .clone()
+              .addScaled(m.axis.clone().cross(d).normalize(), u / R)
+              .normalize();
+            return Number.isFinite(ground(side)) && Math.abs(ground(side) - ground(d)) < 3;
+          });
+        if (m && okay) slope = m;
+      }
+      const h0 = ground(d);
+      let relief = 0;
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * 2 * Math.PI;
+        const q = d
+          .clone()
+          .addScaled(east, (6 * Math.cos(a)) / R)
+          .addScaled(north, (6 * Math.sin(a)) / R)
+          .normalize();
+        relief = Math.max(relief, Math.abs(ground(q) - h0));
+      }
+      if (relief < flattest && h0 > 2) {
+        flattest = relief;
+        shaft = shaftAt(ground, d, R, 3.5, 12, 0.6);
+      }
+    }
+    const sites = [slope, shaft].filter((x): x is OpeningSite => x !== null);
+    for (const site of sites)
+      console.log(
+        `site ${site.kind} at ${(Math.asin(site.at.y) / DEG).toFixed(5)}, ` +
+          `${(Math.atan2(site.at.x, site.at.z) / DEG).toFixed(5)}: floor ${site.floor.toFixed(1)} m` +
+          (site.kind === 'shaft' ? `, top ${site.top.toFixed(1)} m` : ''),
+      );
+    infra.addSites(sites);
+    const current = scene.terrain.currentWorld!;
+    scene.terrain.setWorld({ ...current, infra });
+    scene.setInfrastructure(infra);
+  }
+  /** An eye `dist` m out from an opening, looking at it (WP-2.35a). */
+  const openingPose = async (
+    o: NonNullable<PreviewView['opening']>,
+  ): Promise<PreviewView['pose'] | null> => {
+    const R = params.radius;
+    let target: Vec3d;
+    let out: Vec3d;
+    let base: number;
+    let lift: number;
+    if (o.kind === 'portal') {
+      const t = alignments ? tunnelRecords(alignments)[o.index >> 1] : undefined;
+      if (!t) return null;
+      const end = (o.index & 1) as 0 | 1;
+      const face = t.portals[end];
+      target = tunnelPoint(t, face, R, 3);
+      out = tunnelFrame(t, face).f.scale(end === 0 ? -1 : 1);
+      base = tunnelFloor(t, face) + 4.5;
+      lift = 0.12;
+    } else {
+      const entry = infra.openingSites.find((e) => e.site.kind === o.kind);
+      if (!entry) return null;
+      const site = entry.site;
+      if (site.kind === 'shaft') {
+        target = site.at.clone().scale(R + site.floor);
+        out = localFrame(site.at).north.scale(-1);
+        base = site.top + 1;
+        lift = 1;
+      } else {
+        target = site.at.clone().scale(R + site.floor + 1.5);
+        out = site.axis.clone().scale(-1);
+        base = site.floor + 2;
+        lift = 0.15;
+      }
+    }
+    const eyeDir = target
+      .clone()
+      .normalize()
+      .addScaled(out, o.dist / R)
+      .normalize();
+    let alt = base + lift * o.dist;
+    if (o.dist >= 200) alt = Math.max(alt, (await bakedGround(eyeDir)) + 25);
+    const pose = viewPose(eyeDir.clone().scale(R + alt), target, R);
+    return {
+      lat: pose.lat,
+      lon: pose.lon,
+      heading: pose.heading,
+      pitch: pose.pitch,
+      altitude: pose.altitude,
+    };
+  };
   let gateWorld: SettlementWorld | null = null;
   for (const listed of views) {
     // ALT (m) and TILT (deg) override a view's altitude and tilt.
@@ -2589,6 +2791,15 @@ it('renders preview views', async () => {
     o.altitude = o.targetAltitude = v.altitude;
     o.tilt = v.tilt;
     o.heading = v.heading;
+    // An opening from a distance (WP-2.35a): a fixed eye looking at it.
+    if (v.opening) {
+      const pose = await openingPose(v.opening);
+      if (!pose) {
+        console.log(`${v.name}: no ${v.opening.kind} ${v.opening.index} here; skipped`);
+        continue;
+      }
+      v.pose = pose;
+    }
     // A tunnel portal from the road: the app's Places pose (src/app/places.ts).
     let portalStation: {
       key: string;
@@ -2969,6 +3180,11 @@ it('renders preview views', async () => {
       stable = s.pending === 0 && treesPending === 0 && sig === last ? stable + 1 : 0;
       last = sig;
     }
+    if (v.opening || process.env.OPENINGS === '1')
+      console.log(
+        `${v.name}: openings ${JSON.stringify(scene.terrain.stats.openings)}, ` +
+          `${scene.terrain.stats.mouthLeaves} leaves with the discard`,
+      );
     // OBS_EYE (m): once the view has loaded, the observer's eye that far over the ground (the
     // finest facets), as a free camera skimming a snowfield; the observer's clamp (collision,
     // OBS_CLEARANCE) then keeps it over the drawn surface (WP-2.47).

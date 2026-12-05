@@ -243,7 +243,7 @@ function terrainMaterial(L: PlanetLighting, roads: RoadShading, mouths: number) 
   })();
   m.colorNode = Fn(() => {
     const planet = L.planetPosition(positionWorld as V3);
-    If(roads.tunnelHole(planet, float(0), float(mouths)).greaterThan(0.5), () => {
+    If(roads.openingHole(planet, float(0), float(mouths)).greaterThan(0.5), () => {
       Discard();
     });
     const albedo = attribute('color', 'vec3') as V3;

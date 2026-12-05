@@ -13,9 +13,9 @@
  * - **The bore** runs from face to face, `TUNNEL.margin` m wider than the road, walls
  *   rising `TUNNEL.spring` m to a flattened round arch.
  * - **Torches** on the walls every 12–20 m, alternating sides (`torchLayout`).
- * - **Mouths in the terrain** (`tunnelMouthSegments`): from each face, chords along the
- *   bore `TUNNEL.open` m into the hill, inside which the terrain's fragment shader
- *   discards the ground (`RoadShading.tunnelHole`), so the bore shows and can be
+ * - **Mouths in the terrain** (`tunnelMouthSegments`): from each face, openings
+ *   (`world/edits/openings.ts`) along the bore `TUNNEL.open` m into the hill, inside which the
+ *   terrain's fragment shader discards the ground (`RoadShading.openingHole`), so the bore shows and can be
  *   entered; over the apron before each face, the ground standing over the floor too
  *   (a coarse tile's bank, or a cutting narrower than the bore: a chord whose spring is
  *   negative). Further in, the ground stands above the roof (a tunnel cuts more than
@@ -35,8 +35,9 @@ import {
 } from '../../../world/networks/alignments';
 import type { Alignments } from '../../../world/networks/alignments';
 import { CLASS_KEYS, UNROUTED } from '../../../world/networks/link';
-import type { RiverSegments } from '../../../world/riverIndex';
 import { FORMATION_HALF_WIDTH } from '../../../world/networks/pieces';
+import { archHeight, OPENING, OPENING_KIND, OpeningList } from '../../../world/edits/openings';
+import type { Openings } from '../../../world/edits/openings';
 
 /** The tunnels' proportions and spacings (m). */
 export const TUNNEL = {
@@ -45,7 +46,7 @@ export const TUNNEL = {
   /** Walls rise this far from the floor to the arch's springing. */
   spring: 3.2,
   /** The arch rises at most this far over the springing (a flattened round arch). */
-  rise: 2.8,
+  rise: OPENING.rise,
   /** Rings of the bore's rough-hewn rock this far apart along it. */
   ring: 3,
   /** Each ring's vertices move in or out by up to this much (seeded), and a slow swell. */
@@ -64,7 +65,7 @@ export const TUNNEL = {
   open: 15,
   chords: 3,
   /** The opening is this much larger than the bore all round. */
-  holeMargin: 0.3,
+  holeMargin: OPENING.margin,
   /** The sett apron before each portal, over which the terrain opens above the floor (m). */
   apron: 2.5,
 } as const;
@@ -107,10 +108,7 @@ export interface MouthApproach {
  * (WP-2.14c) the paving hides what is left of the ground and nothing pokes through it (0.1
  * before WP-2.14).
  */
-export const MOUTH_FRONT_FLOOR = 0.02;
-
-/** Mouth chords reach this share of their length past their ends, so their joints leave no gap. */
-export const MOUTH_OVERLAP = 0.02;
+export const MOUTH_FRONT_FLOOR = OPENING.frontFloor;
 
 /** A carved tunnel: a run of tunnel points and its neighbors on either side. */
 export interface TunnelRecord {
@@ -145,9 +143,7 @@ export function crownHeight(halfWidth: number): number {
  * its axis; −1 beyond the wall.
  */
 export function profileHeight(halfWidth: number, lateral: number): number {
-  const x = Math.abs(lateral) / halfWidth;
-  if (x > 1) return -1;
-  return TUNNEL.spring + Math.min(TUNNEL.rise, halfWidth) * Math.sqrt(1 - x * x);
+  return archHeight(halfWidth, TUNNEL.spring, lateral);
 }
 
 /** Every carved tunnel of `al`, in link order. */
@@ -428,27 +424,30 @@ export function torchLayout(t: TunnelRecord): TorchLayout {
   };
 }
 
+/** The plug of tunnel `index`'s entry (`end` 0) or exit (1): its openings open and close together. */
+export function mouthPlug(index: number, end: 0 | 1): number {
+  return 2 * index + end;
+}
+
 /**
- * The chords along which the terrain opens at each mouth, in RiverSegments' 8-field layout:
- * (a.xyz, b.xyz, half-width, spring; negative for the chord over the apron), where a and b are the floor's planet-centered points
- * divided by the radius: unit directions scaled by 1 + elevation / R. Each runs from just
- * inside a portal face `TUNNEL.open` m into the hill in `TUNNEL.chords` pieces, so it bends
- * with a winding bore.
+ * The openings at each mouth (`world/edits/openings.ts`), plugged by `mouthPlug`: over the walled
+ * cutting before the face, boxes between its walls from just over the floor to well over them
+ * (kind `cutting`), or, with no cutting, over the apron up to the springing (a box of kind
+ * `bore`); then chords from just inside the face `TUNNEL.open` m into the hill in
+ * `TUNNEL.chords` pieces, so they bend with a winding bore, each the bore's arched passage.
  */
-export function tunnelMouthSegments(records: readonly TunnelRecord[], R: number): RiverSegments {
-  const data: number[] = [];
-  for (const t of records) {
+export function tunnelMouthSegments(records: readonly TunnelRecord[], R: number): Openings {
+  const out = new OpeningList();
+  for (const [index, t] of records.entries()) {
     for (const [face, dir] of [
       [t.portals[0], 1],
       [t.portals[1], -1],
     ] as const) {
+      const plug = mouthPlug(index, dir === 1 ? 0 : 1);
       // Never past the other mouth's face.
       const reach = Math.min(TUNNEL.open, Math.max(1, t.length));
       const n = Math.max(1, Math.round((TUNNEL.chords * reach) / TUNNEL.open));
       const d = reach / n;
-      // Before the face, between the cutting's walls: the ground from just over the floor to
-      // well over the walls (a negative spring gives the top); with no cutting, over the apron
-      // up to the bore's springing.
       const ap = t.approaches[dir === 1 ? 0 : 1];
       if (ap) {
         for (let q = 0; q + 1 < ap.points.length; q++) {
@@ -456,48 +455,22 @@ export function tunnelMouthSegments(records: readonly TunnelRecord[], R: number)
           if (top <= 0) break;
           const a0 = ap.points[q + 1]!.clone().scale((R + ap.floor[q + 1]!) / R);
           const b0 = ap.points[q]!.clone().scale((R + ap.floor[q]!) / R);
-          data.push(a0.x, a0.y, a0.z, b0.x, b0.y, b0.z, ap.halfWidth, -(top + CUTTING.above));
+          out.push(OPENING_KIND.cutting, a0, b0, ap.halfWidth, -(top + CUTTING.above), plug);
         }
       } else {
-        const out = Math.max(0, Math.min(t.s.at(-1)!, face - dir * TUNNEL.apron));
-        const a0 = tunnelPoint(t, out, R).scale(1 / R);
+        const outer = Math.max(0, Math.min(t.s.at(-1)!, face - dir * TUNNEL.apron));
+        const a0 = tunnelPoint(t, outer, R).scale(1 / R);
         const b0 = tunnelPoint(t, face, R).scale(1 / R);
-        data.push(a0.x, a0.y, a0.z, b0.x, b0.y, b0.z, t.halfWidth, -TUNNEL.spring);
+        out.push(OPENING_KIND.bore, a0, b0, t.halfWidth, -TUNNEL.spring, plug);
       }
       for (let k = 0; k < n; k++) {
         const s0 = face + dir * Math.max(k * d, 0.02);
         const s1 = face + dir * (k + 1) * d;
         const a = tunnelPoint(t, s0, R).scale(1 / R);
         const b = tunnelPoint(t, s1, R).scale(1 / R);
-        data.push(a.x, a.y, a.z, b.x, b.y, b.z, t.halfWidth, TUNNEL.spring);
+        out.push(OPENING_KIND.bore, a, b, t.halfWidth, TUNNEL.spring, plug);
       }
     }
   }
-  return { count: data.length / 8, data: Float64Array.from(data) };
-}
-
-/**
- * Whether a planet-centered point (m) lies where the terrain opens at a mouth: within a
- * chord's span along it, over the floor less a meter and under the bore's profile, both
- * grown by `TUNNEL.holeMargin`. The CPU twin of `RoadShading.tunnelHole`.
- */
-export function insideMouth(seg: RiverSegments, i: number, p: Readonly<Vec3d>, R: number): boolean {
-  const o = i * (seg.fields ?? 8);
-  const A = new Vec3d(seg.data[o]!, seg.data[o + 1]!, seg.data[o + 2]!).scale(R);
-  const B = new Vec3d(seg.data[o + 3]!, seg.data[o + 4]!, seg.data[o + 5]!).scale(R);
-  const half = seg.data[o + 6]!;
-  const front = seg.data[o + 7]! < 0;
-  const ab = B.clone().sub(A);
-  const t = p.clone().sub(A).dot(ab) / Math.max(ab.lengthSq(), 1e-9);
-  if (t < -MOUTH_OVERLAP || t > 1 + MOUTH_OVERLAP) return false;
-  const c = A.clone().addScaled(ab, t);
-  const r = p.clone().sub(c);
-  const up = c.clone().normalize();
-  const v = r.dot(up);
-  const lateral = r.addScaled(up, -v).length();
-  const m = TUNNEL.holeMargin;
-  // Before a face: the box between the cutting's walls, up to its top.
-  if (front) return lateral < half && v > MOUTH_FRONT_FLOOR && v < -seg.data[o + 7]!;
-  if (lateral > half + m || v < -1) return false;
-  return v < profileHeight(half, Math.min(lateral, half)) + m;
+  return out.build();
 }

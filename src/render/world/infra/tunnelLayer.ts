@@ -15,6 +15,11 @@
  *   the world (sun, sky, night), fading over the first meters in.
  * - **Flames** are emissive, brighter than anything lit, so the bloom takes them.
  *
+ * - **Plugs** (WP-2.35a, D-110): a portal's openings in the terrain open only while the chunk
+ *   holding it is drawn (`TerrainRenderer.setPlugged`), and while the terrain keeps the opening
+ *   into the hill closed (the drawn surface too far off the true one), the portal shows a dark
+ *   recess behind its face instead (`syncRecesses`, after the terrain's update).
+ *
  * Hidden above `maxAltitude` and while the terrain is exaggerated (the bores keep their
  * true heights, and the terrain opens its mouths only at true scale).
  */
@@ -61,7 +66,16 @@ import type { PlanetLighting } from '../lighting/planetLighting';
 import type { TerrainRenderer } from '../terrain/terrainRenderer';
 import { buildTunnelChunk, chunksNear, portalTorches, tunnelChunks, tunnelKey } from './tunnelKit';
 import type { TunnelChunk } from './tunnelKit';
-import { torchLayout, TUNNEL, tunnelRecords } from './tunnelRecords';
+import {
+  mouthPlug,
+  torchLayout,
+  TUNNEL,
+  tunnelFrame,
+  tunnelPoint,
+  tunnelRecords,
+} from './tunnelRecords';
+import { portalRecess } from './openingKit';
+import { recessMaterial, throatMesh } from './openingLayer';
 import type { TunnelRecord } from './tunnelRecords';
 
 type F = Node<'float'>;
@@ -77,6 +91,8 @@ export const TUNNEL_AMBIENT = [0.03, 0.024, 0.019] as const;
 interface Built {
   bore: Mesh;
   flames: Mesh | null;
+  /** The dark recess at each portal the chunk holds, and the portal's plug (`mouthPlug`). */
+  recesses: { mesh: Mesh; plug: number }[];
   origin: Vec3d;
   lastUsed: number;
   triangles: number;
@@ -105,6 +121,9 @@ export class TunnelLayer {
   private readonly built = new Map<number, Built>();
   private readonly material: MeshBasicNodeMaterial;
   private readonly flameMaterial: MeshBasicNodeMaterial;
+  private readonly recessMaterial: MeshBasicNodeMaterial;
+  /** The plugs of the portals drawn this frame. */
+  private readonly plugs = new Set<number>();
   private frame = 0;
   private near: number[] = [];
 
@@ -114,6 +133,7 @@ export class TunnelLayer {
   ) {
     this.material = this.boreMaterial();
     this.flameMaterial = this.flamesMaterial();
+    this.recessMaterial = recessMaterial(lighting);
   }
 
   /** The world's tunnels; null clears them. */
@@ -223,7 +243,11 @@ export class TunnelLayer {
       heightAboveGround < this.maxAltitude &&
       (this.terrain?.exaggerationUniform.value ?? 1) === 1;
     this.group.visible = show;
-    if (!show) return;
+    this.plugs.clear();
+    if (!show) {
+      this.terrain?.setPlugged('tunnels', new Set());
+      return;
+    }
     const R = this.radius;
     const radial = eye.clone().normalize();
     // Which chunks are near: refreshed every 30 frames (the camera moves little meanwhile).
@@ -244,6 +268,10 @@ export class TunnelLayer {
       b.lastUsed = this.frame;
       placeCameraRelative(b.bore, b.origin, eye);
       b.bore.visible = true;
+      for (const r of b.recesses) {
+        placeCameraRelative(r.mesh, r.mesh.userData.origin as Vec3d, eye);
+        this.plugs.add(r.plug);
+      }
       if (b.flames) {
         placeCameraRelative(b.flames, b.origin, eye);
         b.flames.visible = true;
@@ -255,6 +283,7 @@ export class TunnelLayer {
       if (b.lastUsed === this.frame) continue;
       b.bore.visible = false;
       if (b.flames) b.flames.visible = false;
+      for (const r of b.recesses) r.mesh.visible = false;
       if (this.frame - b.lastUsed > 300) {
         this.drop(b);
         this.built.delete(i);
@@ -262,6 +291,19 @@ export class TunnelLayer {
     }
     this.stats.drawn = drawn;
     this.stats.triangles = tris;
+    this.terrain?.setPlugged('tunnels', new Set(this.plugs));
+  }
+
+  /**
+   * Shows a drawn portal's recess while the terrain keeps its opening into the hill closed;
+   * after the terrain's update, which decides it.
+   */
+  syncRecesses(): void {
+    for (const b of this.built.values()) {
+      const drawn = b.lastUsed === this.frame && this.group.visible;
+      for (const r of b.recesses)
+        r.mesh.visible = drawn && !(this.terrain?.plugOpen(r.plug) ?? false);
+    }
   }
 
   /** Builds chunk `c`'s meshes (exposed for previews and tests). */
@@ -281,6 +323,17 @@ export class TunnelLayer {
     bore.userData.torch = new Vector4(tl.first, tl.spacing, tl.count, tl.side);
     bore.userData.mouth = new Vector4(t.portals[0], t.portals[1], t.halfWidth, portal);
     this.group.add(bore);
+    const recesses: Built['recesses'] = [];
+    const point = (s: number, u: number, v: number) =>
+      tunnelPoint(t, s, this.radius, v).addScaled(tunnelFrame(t, s).r, u);
+    for (const end of [0, 1] as const) {
+      if (!(end === 0 ? c.entry : c.exit)) continue;
+      const g = portalRecess(point, t.portals[end], end === 0 ? 1 : -1, t.halfWidth, TUNNEL.spring);
+      const mesh = throatMesh(g, this.recessMaterial);
+      mesh.visible = false;
+      this.group.add(mesh);
+      recesses.push({ mesh, plug: mouthPlug(c.tunnel, end) });
+    }
     let flames: Mesh | null = null;
     if (g.flames.triangles > 0) {
       const fg = new BufferGeometry();
@@ -294,6 +347,7 @@ export class TunnelLayer {
     return {
       bore,
       flames,
+      recesses,
       origin: g.origin,
       lastUsed: this.frame,
       triangles: g.triangles + g.flames.triangles,
@@ -317,6 +371,10 @@ export class TunnelLayer {
   private drop(b: Built): void {
     this.group.remove(b.bore);
     b.bore.geometry.dispose();
+    for (const r of b.recesses) {
+      this.group.remove(r.mesh);
+      r.mesh.geometry.dispose();
+    }
     if (b.flames) {
       this.group.remove(b.flames);
       b.flames.geometry.dispose();
@@ -327,11 +385,13 @@ export class TunnelLayer {
     for (const b of this.built.values()) this.drop(b);
     this.built.clear();
     this.near = [];
+    this.terrain?.setPlugged('tunnels', new Set());
   }
 
   dispose(): void {
     this.clear();
     this.material.dispose();
     this.flameMaterial.dispose();
+    this.recessMaterial.dispose();
   }
 }

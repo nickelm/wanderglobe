@@ -124,6 +124,8 @@ import {
 } from '../infra/roadShading';
 import { PROFILE_RANGE, PROFILE_REACH } from '../infra/roadProfile';
 import { TunnelTables } from '../infra/tunnelTables';
+import { segmentAttribute } from '../infra/roadShading';
+import { OPENING, OPENING_KIND } from '../../../world/edits/openings';
 import { bumpNormal, exaggeratedNormal } from './facets';
 import { LandShading, periodicValueNoise, SNOW_DEPTH } from './landShading';
 import { snowDepthAt, snowParamsOf, wrapWave } from './snowDepth';
@@ -229,8 +231,16 @@ export interface TerrainStats {
   cpuMeshes: number;
   /** Tiles' full-resolution samples resident on the GPU for the detail kernel. */
   samples: number;
-  /** The CDLOD cut's leaves drawn with the tunnel mouths' material, last frame (WP-2.14a). */
+  /**
+   * The CDLOD cut's leaves drawn with the openings' material, last frame (WP-2.14a): since
+   * WP-2.35a only those whose list holds an open opening.
+   */
   mouthLeaves: number;
+  /**
+   * The openings' plugs last frame (WP-2.35a, D-110): plugged (their interior drawn), open
+   * (and the drawn surface within the collar), and closed by the collar's rule.
+   */
+  openings: { plugged: number; open: number; collar: number };
   /**
    * The segment lists the drawn leaves' fragments loop over, last frame (WP-2.48): the longest
    * list of rivers, roads and lights among the leaves, and the lists' mean length per leaf.
@@ -384,6 +394,7 @@ export class TerrainRenderer {
     cpuMeshes: 0,
     samples: 0,
     mouthLeaves: 0,
+    openings: { plugged: 0, open: 0, collar: 0 },
     lists: { riverMax: 0, roadMax: 0, lightMax: 0, riverMean: 0, roadMean: 0, lightMean: 0 },
     triangleSize: { under1: 0, under4: 0, inView: 0 },
   };
@@ -502,6 +513,10 @@ export class TerrainRenderer {
    * built (with each world).
    */
   mouthHoles = true;
+  /** The plugs whose interiors are drawn, by the layer that draws them (`setPlugged`). */
+  private readonly plugged = new Map<string, ReadonlySet<number>>();
+  /** The plugs whose openings into the hill are open, last frame. */
+  private readonly openPlugs = new Set<number>();
   /** Scales the pre-pass's push (`?prepassPush=`), for finding the least that works. */
   readonly prepassPush = uniform(1);
   /**
@@ -1474,10 +1489,86 @@ export class TerrainRenderer {
     if (!this.mouthHoles) return;
     If(count.greaterThan(0).and(exaggeration.lessThan(1.001)), () => {
       const planet = this.lighting.planetPosition(positionWorld);
-      If(roads.tunnelHole(planet, start, count).greaterThan(0.5), () => {
+      If(roads.openingHole(planet, start, count).greaterThan(0.5), () => {
         Discard();
       });
     });
+  }
+
+  /**
+   * The plugs whose interiors `source` draws now (a layer's name: the tunnels, the sites), for the
+   * rule that an opening opens only while it is plugged (D-110). Read at the next update.
+   */
+  setPlugged(source: string, plugs: ReadonlySet<number>): void {
+    this.plugged.set(source, plugs);
+  }
+
+  /** Whether plug `plug`'s openings into the hill were open at the last update. */
+  plugOpen(plug: number): boolean {
+    return this.openPlugs.has(plug);
+  }
+
+  /**
+   * The drawn surface's error (m) at a direction among `drawn` (by tile key): the leaf holding
+   * it, its error the larger of the fixed share of its spacing and its data's whole error
+   * (WP-2.13a; the selection counts only a share of the latter, D-144), and while it morphs
+   * toward its parent, the parent's in proportion. Infinity where no leaf holds it.
+   */
+  private drawnError(dir: Readonly<Vec3d>, drawn: ReadonlyMap<string, number>): number {
+    const R = this.world?.radius ?? 1;
+    const err = (t: TileKey) =>
+      Math.max(this.lod.reliefPerSpacing * vertexSpacing(t.level, R), this.nodeError(t) ?? 0);
+    for (let level = MAX_TILE_LEVEL; level >= 0; level--) {
+      const t = tileForDirection(dir, level);
+      const morph = drawn.get(tileKeyString(t));
+      if (morph === undefined) continue;
+      const own = err(t);
+      if (level === 0 || morph >= 1) return own;
+      const parent = tileKey(t.face, level - 1, t.x >> 1, t.y >> 1);
+      return Math.max(own, (1 - morph) * err(parent));
+    }
+    return Infinity;
+  }
+
+  /**
+   * Opens and closes the openings for this frame's drawn tiles (WP-2.35a, D-110): a plug's
+   * openings open while a layer draws its interior (`setPlugged`); of them, those into the hill
+   * only where the drawn surface's error at each of their samples (`plugSamples`) is within
+   * `OPENING.collar`. The walled cuttings open with their plug alone. Uploads what changed.
+   */
+  private updateOpenings(drawn: readonly { tile: TileKey; morph: number }[]): void {
+    const tables = this.tunnels;
+    const st = this.stats.openings;
+    st.plugged = st.open = st.collar = 0;
+    this.openPlugs.clear();
+    if (!tables) return;
+    const plugged = new Set<number>();
+    const atTrueScale = this.exaggeration === 1;
+    if (atTrueScale) for (const set of this.plugged.values()) for (const p of set) plugged.add(p);
+    let byKey: Map<string, number> | null = null;
+    for (const [plug, ids] of tables.plugs) {
+      const on = plugged.has(plug);
+      let accurate = false;
+      if (on) {
+        st.plugged++;
+        byKey ??= new Map(drawn.map((d) => [tileKeyString(d.tile), this.geomorph ? d.morph : 1]));
+        const map = byKey;
+        accurate = tables.plugSamples(plug).every((d) => this.drawnError(d, map) <= OPENING.collar);
+        if (accurate) {
+          st.open++;
+          this.openPlugs.add(plug);
+        } else st.collar++;
+      }
+      for (const i of ids)
+        tables.setOpen(i, on && (accurate || tables.openings.kind[i] === OPENING_KIND.cutting));
+    }
+    const changed = tables.takeChanges();
+    if (changed) {
+      const attr = segmentAttribute(tables);
+      attr.clearUpdateRanges();
+      attr.addUpdateRange(changed.start, changed.count);
+      attr.needsUpdate = true;
+    }
   }
 
   /** The current world (null before one is set). */
@@ -1536,7 +1627,7 @@ export class TerrainRenderer {
     this.roads = world?.infra
       ? new RiverTables(world.infra, world.radius, { coarseMinWidth: 0, coarseCap: 300 })
       : null;
-    const mouths = world?.infra?.tunnelMouths;
+    const mouths = world?.infra?.openings;
     this.tunnels =
       mouths && mouths.count > 0 ? new TunnelTables(this.roads, mouths, world.radius) : null;
     this.lights = world?.infra
@@ -1884,6 +1975,7 @@ export class TerrainRenderer {
     }
     this.requestPrefetch(v, view.velocity ?? null, heightRange);
 
+    this.updateOpenings(sel.draw);
     // Place drawn meshes camera-relative and keep their data alive.
     // Split tiles and their unseen children stay cached.
     for (const k of sel.keep) this.meshes.get(k);
@@ -2549,12 +2641,22 @@ export class TerrainRenderer {
    * the leaves drawn.
    */
   private writeTerrain(leaves: readonly CutLeaf[], c: CutState): number {
+    this.updateOpenings(leaves);
     const plain: CutLeaf[] = [];
     const mouths: CutLeaf[] = [];
+    const tables = this.tunnels;
     for (const l of leaves) {
       const e = this.slots.peek(l.tile);
-      // ranges: river, road, tunnel (start, count), light; the tunnel count is the sixth.
-      if (e && e.ranges[5]! > 0 && this.mouthHoles) mouths.push(l);
+      // ranges: river, road, tunnel (start, count), light; the tunnel count is the sixth. Only a
+      // leaf whose list holds an open opening pays for the discard (WP-2.35a).
+      if (
+        e &&
+        tables &&
+        e.ranges[5]! > 0 &&
+        this.mouthHoles &&
+        tables.anyOpen({ start: e.ranges[4]!, count: e.ranges[5]! })
+      )
+        mouths.push(l);
       else plain.push(l);
     }
     const n = this.writeInstances(plain, this.cutTerrain, c.buffers);

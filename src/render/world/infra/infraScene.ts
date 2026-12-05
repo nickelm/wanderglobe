@@ -13,8 +13,9 @@
  *   urban extent polygon then shapes the patch instead of the disk.
  * - `sites`: footprints for building clusters (towns, industry).
  * - `clearings`: where trees must not stand (urban cores, roads, tunnel portals).
- * - `tunnelMouths`: where the terrain opens at each carved tunnel's portals
- *   (`tunnelMouthSegments`), for the terrain shader (`TunnelTables`).
+ * - `openings`: where the terrain opens (`world/edits/openings.ts`): each carved tunnel's
+ *   mouths (`tunnelMouthSegments`), then any sites added (`addSites`), for the terrain
+ *   shader (`TunnelTables`).
  *
  * Nothing here touches the GPU, so tests run it in Node.
  */
@@ -22,6 +23,8 @@ import { tileForDirection, tileKeyString } from '../../../core/tiles';
 import { Vec3d } from '../../../core/vec3d';
 import { chaikin } from '../../../world/riverIndex';
 import type { RiverSegments } from '../../../world/riverIndex';
+import { OpeningList, siteOpenings } from '../../../world/edits/openings';
+import type { Openings, OpeningSite } from '../../../world/edits/openings';
 import {
   hamletStart,
   ROAD_WIDTH,
@@ -195,8 +198,14 @@ export const CLEARING_LEVEL = 6;
 
 export class InfraScene {
   readonly segments: RiverSegments;
-  /** The terrain's openings at the tunnels' portals (`tunnelMouthSegments`). */
-  readonly tunnelMouths: RiverSegments;
+  /**
+   * The terrain's openings: the tunnels' mouths (`tunnelMouthSegments`, plugs 0 to twice the
+   * tunnels' count less one), then the sites added (`addSites`), each its own plug.
+   */
+  openings: Openings;
+  /** The opening sites added (`addSites`), and their plugs. */
+  readonly openingSites: { site: OpeningSite; plug: number }[] = [];
+  private nextPlug: number;
   readonly lights: Float32Array;
   /**
    * Towns' urban extent radii (m), URBAN_VERTICES per town at evenly spaced
@@ -362,7 +371,8 @@ export class InfraScene {
     };
     addRoads(graph.roads);
     // Tunnel portals: no trees, cover or buildings on the portal or over its headwall.
-    this.tunnelMouths = tunnelMouthSegments(tunnels, radius);
+    this.openings = tunnelMouthSegments(tunnels, radius);
+    this.nextPlug = 2 * tunnels.length;
     for (const t of tunnels) {
       for (const [face, dir] of [
         [t.portals[0], 1],
@@ -440,6 +450,39 @@ export class InfraScene {
     this.lights = Float32Array.from(lights);
     this.townInfo = Float32Array.from(info);
     this.outlines = Float32Array.from(outlines.length ? outlines : [0]);
+  }
+
+  /**
+   * Adds openings at `sites` (mouths in slopes, shafts), each with its own plug, and keeps trees,
+   * cover and buildings off them as off a portal; before the terrain takes the world. Nothing
+   * in the world makes such sites yet (WP-2.37, phase 4): the previews place samples. Returns
+   * their plugs.
+   */
+  addSites(sites: readonly OpeningSite[]): number[] {
+    const list = new OpeningList().append(this.openings);
+    const plugs: number[] = [];
+    const R = this.radius;
+    for (const site of sites) {
+      const plug = this.nextPlug++;
+      siteOpenings(site, R, plug, list);
+      this.openingSites.push({ site, plug });
+      plugs.push(plug);
+      if (site.kind === 'shaft') {
+        this.clear(site.at, site.at, site.radius + PORTAL_CLEARING, true);
+      } else {
+        const a = site.at
+          .clone()
+          .addScaled(site.axis, -(site.apron + 6) / R)
+          .normalize();
+        const b = site.at
+          .clone()
+          .addScaled(site.axis, PORTAL_CLEARING_DEPTH / R)
+          .normalize();
+        this.clear(a, b, site.halfWidth + PORTAL_CLEARING, true);
+      }
+    }
+    this.openings = list.build();
+    return plugs;
   }
 
   private clear(a: Vec3d, b: Vec3d, r: number, paved: boolean, road?: Clearing['road']): void {

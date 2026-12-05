@@ -328,6 +328,10 @@ describe('the mouths in the terrain', () => {
       R,
     );
     const tables = new TunnelTables(roads, mouths, R);
+    // Every opening starts closed (D-110): its half-width zero until its plug is drawn.
+    for (let i = 0; i < mouths.count; i++)
+      expect(tables.segments[roads.segments.length + i * 8 + 3]).toBe(0);
+    tables.setAllOpen(true);
     expect(tables.segments.subarray(0, roads.segments.length)).toEqual(roads.segments);
     expect(tables.segments.subarray(roads.segments.length)).toEqual(mouthBuffer(mouths));
     expect(tables.lists.subarray(0, roads.lists.length)).toEqual(roads.lists);
@@ -362,7 +366,7 @@ describe('the mouths in the terrain', () => {
       },
     };
     const scene = new InfraScene(graph as never, R, al);
-    expect(scene.tunnelMouths.count).toBe(mouths.count);
+    expect(scene.openings.count).toBe(mouths.count);
     for (const face of t.portals) {
       expect(scene.isClear(tunnelPoint(t, face, R).normalize(), true)).toBe(true);
     }
