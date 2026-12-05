@@ -58,6 +58,8 @@ import { BridgeLayer } from './infra/bridgeLayer';
 import { IndoorLight, TunnelLayer } from './infra/tunnelLayer';
 import { INDOOR, shelter } from './infra/tunnelLight';
 import { OpeningLayer } from './infra/openingLayer';
+import { InteriorClear } from './infra/portalCells';
+import type { MouthView } from './infra/portalCells';
 import type { InfraScene } from './infra/infraScene';
 import { PostPipeline } from './post/postPipeline';
 import type { WeatherView } from '../../world/weather/frame';
@@ -157,6 +159,21 @@ export class WorldScene {
    * while the frame is drawn (WP-2.36a, D-114).
    */
   adaptation = 0;
+  /**
+   * Cells and portals (WP-2.36b, D-271): while the camera stands in a tunnel's bore, the
+   * outdoors is drawn only while a mouth shows through it, and the frame clears to the rock's
+   * dark color outside the mouths' screen rectangles. Off draws everything as before.
+   */
+  portalCulling = true;
+  /** The frame's clear behind the scene: the sky, or the rock inside a bore (`portalCulling`). */
+  readonly interiorClear = new InteriorClear();
+  /** What the camera saw of its bore at the last frame: null in the open (or culling off). */
+  cellView: MouthView | null = null;
+  /**
+   * The ground the observer camera stands on, in place of the drawn surface (m at a unit
+   * direction; null: the surface): for the benchmark's paths through a tunnel's bore.
+   */
+  observerGround: ((d: Readonly<Vec3d>) => number | null) | null = null;
   private adaptSnap = true;
   private readonly interiorBoxes: number[] = [];
   /** Cloud coverage, cloud shadows and the shell far above the view. */
@@ -284,7 +301,8 @@ export class WorldScene {
     this.tunnels = new TunnelLayer(this.terrain, this.lighting);
     this.openings = new OpeningLayer(this.terrain, this.lighting);
     // The sky, drawn behind everything: its LUT, the sun, the moon and the stars.
-    this.scene.backgroundNode = this.lighting.atmosphere.skyNode();
+    // Inside a bore, the rock's dark color but where a mouth shows (`interiorClear`).
+    this.scene.backgroundNode = this.interiorClear.node(this.lighting.atmosphere.skyNode());
     this.globe = new GlobeMesh(options.grid, options.radius);
     this.scene.add(
       this.globe.group,
@@ -444,12 +462,15 @@ export class WorldScene {
       // The finest drawn surface with its snow (WP-2.47), asked after each move so the observer
       // and the free camera never dip into it; from high up the coarse tiles' height, so orbit
       // does not pin a fine tile under the eye.
-      ob.groundAt = tiles
-        ? (d) =>
-            ob.height > OBSERVER_FINE_GROUND_HEIGHT
-              ? this.terrain.displayHeightAt(d)
-              : this.terrain.drawnSurfaceAt(d)
-        : null;
+      const stand = this.observerGround;
+      ob.groundAt = stand
+        ? (d) => stand(d) ?? this.terrain.drawnSurfaceAt(d)
+        : tiles
+          ? (d) =>
+              ob.height > OBSERVER_FINE_GROUND_HEIGHT
+                ? this.terrain.displayHeightAt(d)
+                : this.terrain.drawnSurfaceAt(d)
+          : null;
       ob.update(dt);
       this.camera.fov = ob.fov / DEG;
       o = ob;
@@ -605,7 +626,20 @@ export class WorldScene {
       this.cities.update(o.eye, aboveGround, cull);
       this.props.update(o.eye, aboveGround);
       this.bridges.update(o.eye, aboveGround);
+      // Last: the cells and portals hide what the camera cannot see from inside a bore.
+      this.cellView = this.portalCulling
+        ? this.tunnels.cells({
+            eye: o.eye,
+            forward: o.forward,
+            up: o.up,
+            fovY,
+            aspect: this.camera.aspect,
+            width: this.bufferSize.x,
+            height: bufferHeight,
+          })
+        : null;
     } else {
+      this.cellView = null;
       this.pipeline?.interiors.set([], 0);
       this.actorLight.clear();
       this.tunnels.enclosure = this.tunnels.inward = 0;
@@ -658,7 +692,8 @@ export class WorldScene {
   private draw(eye: Readonly<Vec3d>): void {
     // Inside a tunnel the exposure opens up (`adaptation`); in the open it is the renderer's.
     const exposure = this.renderer.toneMappingExposure;
-    if (this.adaptation === 0) {
+    const restore = this.cull(this.cellView);
+    if (this.adaptation === 0 && !restore) {
       this.drawFrame(eye);
       return;
     }
@@ -667,7 +702,44 @@ export class WorldScene {
       this.drawFrame(eye);
     } finally {
       this.renderer.toneMappingExposure = exposure;
+      restore?.();
     }
+  }
+
+  /**
+   * Applies the cells and portals for the frame (`portalCulling`): the clear, and while no mouth
+   * shows, the outdoors' layers hidden and the volumetrics and the overlay left out. Returns
+   * what puts them back after the frame, or null in the open.
+   */
+  private cull(view: MouthView | null): (() => void) | null {
+    if (!view) {
+      this.interiorClear.open();
+      return null;
+    }
+    this.interiorClear.inside(view.mouths);
+    if (view.mouths[0] || view.mouths[1]) return () => {};
+    // No mouth shows: nothing of the outdoors cell can reach the frame.
+    const hidden = [
+      this.terrain.group,
+      this.forest.group,
+      this.groundCover.group,
+      this.props.group,
+      this.structures.group,
+      this.cities.group,
+      this.bridges.group,
+      this.openings.group,
+      this.clouds.group,
+      this.precipitation?.group,
+      this.lightning.group,
+    ].filter((g): g is Group => g !== undefined && g.visible);
+    for (const g of hidden) g.visible = false;
+    const pipeline = this.pipeline;
+    const volumetrics = pipeline?.volumetricsEnabled ?? false;
+    if (pipeline) pipeline.volumetricsEnabled = false;
+    return () => {
+      for (const g of hidden) g.visible = true;
+      if (pipeline) pipeline.volumetricsEnabled = volumetrics;
+    };
   }
 
   /** Draws the frame through the pipeline, or directly without one. */

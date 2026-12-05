@@ -89,6 +89,8 @@ import {
   tunnelRecords,
 } from '../../../world/networks/tunnels';
 import { INTERIOR_BOXES } from './interiorAir';
+import { BoreSections, mouthView } from './portalCells';
+import type { CellCamera, MouthView } from './portalCells';
 import { portalRecess } from './openingKit';
 import { recessMaterial, throatMesh } from './openingLayer';
 import type { TorchLayout, TunnelPlace, TunnelRecord } from '../../../world/networks/tunnels';
@@ -225,6 +227,10 @@ export class TunnelLayer {
   inward = 0;
   /** The bore's aerial perspective: 1 seen from outside, 0 once the camera is inside. */
   private readonly boreAir = uniform(1);
+  /** The bore the camera stands in, and where (as of the last update); null in the open. */
+  private inside: { index: number; place: TunnelPlace } | null = null;
+  /** Per tunnel, lazily: its sections for the cells and portals (`cells`). */
+  private sections: (BoreSections | undefined)[] = [];
   readonly stats = { tunnels: 0, chunks: 0, drawn: 0, triangles: 0 };
   private records: TunnelRecord[] = [];
   private chunks: TunnelChunk[] = [];
@@ -268,7 +274,9 @@ export class TunnelLayer {
     this.layouts = [];
     this.samplers = [];
     this.mouths = [];
+    this.sections = [];
     this.nearTunnels = [];
+    this.inside = null;
     this.keys = this.records.map((t) => tunnelKey(seed, t));
     this.chunks = this.records.flatMap((t, i) => tunnelChunks(t, i, this.radius));
     this.stats.tunnels = this.records.length;
@@ -446,6 +454,7 @@ export class TunnelLayer {
     this.group.visible = show;
     this.plugs.clear();
     this.nearTunnels = [];
+    this.inside = null;
     this.enclosure = 0;
     this.inward = 0;
     if (!show) {
@@ -578,7 +587,42 @@ export class TunnelLayer {
     this.inward = best.inward;
     this.enclosure = enclosure(best.inward);
     this.boreAir.value = 1 - shelter(best.inward);
-    // The nearer mouth's opening, from its middle.
+    this.inside = { index: best.index, place: best.place };
+  }
+
+  /**
+   * Cells and portals (WP-2.36b, D-271): what the camera sees of the outdoors from inside a
+   * bore, or null where it does not stand in one (in the open, in a cutting, or off the bore's
+   * profile, where everything is drawn as before). Hides this frame's chunks of bore beyond
+   * what the camera sees along its own, and every other tunnel's while no mouth shows: they are
+   * cells reached only through the outdoors. `update` shows them again on the next frame.
+   */
+  cells(camera: CellCamera): MouthView | null {
+    const at = this.inside;
+    if (!at || !this.group.visible) return null;
+    const t = this.records[at.index]!;
+    const p = at.place;
+    // Only an eye well within the bore's profile: outside it the bore cannot bound its view.
+    if (
+      Math.abs(p.lateral) > t.halfWidth + 0.5 ||
+      p.height < -0.3 ||
+      p.height > crownHeight(t.halfWidth) + 0.5
+    )
+      return null;
+    const sec = (this.sections[at.index] ??= new BoreSections(t, this.radius));
+    const view = mouthView(sec, p.s, camera);
+    const shown = view.mouths[0] !== null || view.mouths[1] !== null;
+    const [lo, hi] = view.reach;
+    for (const [i, b] of this.built) {
+      if (b.lastUsed !== this.frame) continue;
+      const c = this.chunks[i]!;
+      const seen = c.tunnel === at.index ? c.s1 >= lo && c.s0 <= hi : shown;
+      if (seen) continue;
+      b.bore.visible = false;
+      if (b.flames) b.flames.visible = false;
+      for (const r of b.recesses) r.mesh.visible = false;
+    }
+    return view;
   }
 
   /**
