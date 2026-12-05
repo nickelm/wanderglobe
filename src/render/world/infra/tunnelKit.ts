@@ -30,8 +30,14 @@ import { Vec3d } from '../../../core/vec3d';
 import { hexToLinear } from '../../common/models/palettes';
 import { kitModel, mergeParts } from './bridgeKit';
 import type { Placement } from './bridgeKit';
-import { CUTTING, torchLayout, TUNNEL, tunnelFrame, tunnelPoint } from './tunnelRecords';
-import type { TorchLayout, TunnelRecord } from './tunnelRecords';
+import {
+  CUTTING,
+  torchLayout,
+  TUNNEL,
+  tunnelFrame,
+  tunnelPoint,
+} from '../../../world/networks/tunnels';
+import type { TorchLayout, TunnelRecord } from '../../../world/networks/tunnels';
 
 /** The portal spec's opening is this wide at half (m); narrower bores scale it across. */
 export const PORTAL_HALF_WIDTH = 5.5;

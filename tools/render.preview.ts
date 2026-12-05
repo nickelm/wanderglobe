@@ -150,7 +150,7 @@ import {
   tunnelFrame,
   tunnelPoint,
   tunnelRecords,
-} from '../src/render/world/infra/tunnelRecords';
+} from '../src/world/networks/tunnels';
 import type { Alignments } from '../src/world/networks/alignments';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { RiverIndex } from '../src/world/riverIndex';

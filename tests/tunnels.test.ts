@@ -26,8 +26,8 @@ import {
   tunnelMouthSegments,
   tunnelPoint,
   tunnelRecords,
-} from '../src/render/world/infra/tunnelRecords';
-import type { TunnelRecord } from '../src/render/world/infra/tunnelRecords';
+} from '../src/world/networks/tunnels';
+import type { TunnelRecord } from '../src/world/networks/tunnels';
 import { mouthBuffer, TunnelTables } from '../src/render/world/infra/tunnelTables';
 import { InfraScene } from '../src/render/world/infra/infraScene';
 import {

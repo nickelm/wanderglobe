@@ -1,5 +1,6 @@
 /**
- * The carved tunnels the world view draws (D-100, D-102), from the alignment record:
+ * The carved tunnels (D-100, D-102), from the alignment record, which the world view draws
+ * and the layered ground walks (`world/edits/ground.ts`, D-262):
  * one per run of `Tunnel` points, along the road's design line (the bore's floor),
  * winding with its plan.
  *
@@ -24,20 +25,14 @@
  * Arc lengths `s` are measured along the design line in three dimensions from the run's
  * first point (the neighbor on the ground before it). Pure: no three.js.
  */
-import { Vec3d } from '../../../core/vec3d';
-import { STRUCTURE } from '../../../world/networks/alignment';
-import {
-  alignedPoint,
-  boreHalfWidth,
-  MOUTH,
-  TUNNEL_MARGIN,
-  structureRuns,
-} from '../../../world/networks/alignments';
-import type { Alignments } from '../../../world/networks/alignments';
-import { CLASS_KEYS, UNROUTED } from '../../../world/networks/link';
-import { FORMATION_HALF_WIDTH } from '../../../world/networks/pieces';
-import { archHeight, OPENING, OPENING_KIND, OpeningList } from '../../../world/edits/openings';
-import type { Openings } from '../../../world/edits/openings';
+import { Vec3d } from '../../core/vec3d';
+import { STRUCTURE } from './alignment';
+import { alignedPoint, boreHalfWidth, MOUTH, TUNNEL_MARGIN, structureRuns } from './alignments';
+import type { Alignments } from './alignments';
+import { CLASS_KEYS, UNROUTED } from './link';
+import { FORMATION_HALF_WIDTH } from './pieces';
+import { archHeight, OPENING, OPENING_KIND, OpeningList } from '../edits/openings';
+import type { Openings } from '../edits/openings';
 
 /** The tunnels' proportions and spacings (m). */
 export const TUNNEL = {

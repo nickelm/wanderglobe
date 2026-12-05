@@ -8,7 +8,7 @@ import {
   TUNNEL,
   tunnelMouthSegments,
   tunnelRecords,
-} from '../src/render/world/infra/tunnelRecords';
+} from '../src/world/networks/tunnels';
 import { TunnelTables } from '../src/render/world/infra/tunnelTables';
 import { localFrame } from '../src/world/edits/frame';
 import {

@@ -42,7 +42,12 @@ import { causewayFill, roadCode, segmentFill } from './causeways';
 import { profileKeepsOff } from './roadProfile';
 import type { CoverClass } from './roadProfile';
 import { blockHash, foldGridAngle, urbanSpacing } from './urbanPattern';
-import { cuttingPoints, tunnelMouthSegments, tunnelPoint, tunnelRecords } from './tunnelRecords';
+import {
+  cuttingPoints,
+  tunnelMouthSegments,
+  tunnelPoint,
+  tunnelRecords,
+} from '../../../world/networks/tunnels';
 import type { UrbanInfo } from './urbanPattern';
 
 /** How far from a town's or a city's center its roads are cobbled (m). */

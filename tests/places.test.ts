@@ -5,7 +5,7 @@ import { Vec3d } from '../src/core/vec3d';
 import { DEG, PLANET_RADIUS } from '../src/core/units';
 import { ObserverCamera } from '../src/render/world/camera/observerCamera';
 import { headingTo } from '../src/render/world/camera/observerStations';
-import { tunnelFloor, tunnelPoint, tunnelRecords } from '../src/render/world/infra/tunnelRecords';
+import { tunnelFloor, tunnelPoint, tunnelRecords } from '../src/world/networks/tunnels';
 import {
   bridgeView,
   nearestPlace,

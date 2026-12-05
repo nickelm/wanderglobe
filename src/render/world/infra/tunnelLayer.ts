@@ -73,10 +73,10 @@ import {
   tunnelFrame,
   tunnelPoint,
   tunnelRecords,
-} from './tunnelRecords';
+} from '../../../world/networks/tunnels';
 import { portalRecess } from './openingKit';
 import { recessMaterial, throatMesh } from './openingLayer';
-import type { TunnelRecord } from './tunnelRecords';
+import type { TunnelRecord } from '../../../world/networks/tunnels';
 
 type F = Node<'float'>;
 type V3 = Node<'vec3'>;

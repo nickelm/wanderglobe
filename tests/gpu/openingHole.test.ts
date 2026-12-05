@@ -17,7 +17,7 @@ import {
   tunnelMouthSegments,
   tunnelPoint,
   tunnelRecords,
-} from '../../src/render/world/infra/tunnelRecords';
+} from '../../src/world/networks/tunnels';
 import { TunnelTables } from '../../src/render/world/infra/tunnelTables';
 import {
   headingAxis,

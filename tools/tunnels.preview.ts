@@ -60,8 +60,8 @@ import {
   tunnelMouthSegments,
   tunnelPoint,
   tunnelRecords,
-} from '../src/render/world/infra/tunnelRecords';
-import type { TunnelRecord } from '../src/render/world/infra/tunnelRecords';
+} from '../src/world/networks/tunnels';
+import type { TunnelRecord } from '../src/world/networks/tunnels';
 import { corridorAt, corridorSegments, CORRIDOR_SEGMENT_FIELDS } from '../src/world/edits/corridor';
 import { STRUCTURE, TUNNEL_CUT } from '../src/world/networks/alignment';
 import { alignmentCorridors, packAlignments } from '../src/world/networks/alignments';
