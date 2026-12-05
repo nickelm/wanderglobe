@@ -20,6 +20,13 @@ import {
   STAND_HEIGHTS,
   standAt,
   YOUNG_HEIGHT,
+  BORDER_MIX,
+  coniferFraction,
+  forestCover,
+  standPoint,
+  STAND_WARP,
+  STEEP,
+  treeStandAt,
 } from '../src/world/canopy';
 
 const R = 1_000_000;
@@ -159,5 +166,84 @@ describe('canopy height field', () => {
       expect(edgeDraw(f.cell, f.cell2, seed)).toBe(edgeDraw(f.cell2, f.cell, seed));
     }
     expect(near).toBeGreaterThan(0);
+  });
+});
+
+describe('the forest pattern (WP-2.50)', () => {
+  it('warps the stands lattice by noise, within its amplitude (D-294)', () => {
+    let moved = 0;
+    for (const [x, y, z] of line(500, 37)) {
+      const [wx, wy, wz] = standPoint(x, y, z, seed);
+      const d = Math.hypot(wx - x, wy - y, wz - z);
+      expect(d).toBeLessThanOrEqual(STAND_WARP.amp * Math.sqrt(3) + 1e-6);
+      moved = Math.max(moved, d);
+    }
+    expect(moved).toBeGreaterThan(STAND_WARP.amp * 0.3);
+  });
+
+  it('mixes stands in the transition, keeps the cold and the warmth pure (D-295)', () => {
+    const us = Array.from({ length: 1001 }, (_, k) => k / 1000);
+    for (const u of us) {
+      expect(coniferFraction(1, u)).toBe(1);
+      expect(coniferFraction(0, u)).toBe(0);
+    }
+    for (const share of [0.2, 0.5, 0.8]) {
+      const fr = us.map((u) => coniferFraction(share, u));
+      const mean = fr.reduce((a, b) => a + b, 0) / fr.length;
+      expect(mean).toBeCloseTo(share, 2);
+    }
+    const mid = us.map((u) => coniferFraction(0.5, u));
+    expect(mid.filter((f) => f < 0.1).length).toBeGreaterThan(50);
+    expect(mid.filter((f) => f > 0.9).length).toBeGreaterThan(50);
+    expect(mid.filter((f) => f > 0.3 && f < 0.7).length).toBeGreaterThan(150);
+  });
+
+  it('lets trees near a border belong to the stand across it, none far inside (D-294)', () => {
+    let swapped = 0;
+    let far = 0;
+    for (const [x, y, z] of line(4000, 3)) {
+      const own = standAt(x, y, z, 0.5, 0, seed);
+      const near = treeStandAt(x, y, z, 0.5, 0, seed, 0);
+      if (near.cell.join() !== own.cell.join()) swapped++;
+      // A draw of 0.5 or more always keeps the tree in its own stand.
+      expect(treeStandAt(x, y, z, 0.5, 0, seed, 0.5).cell).toEqual(own.cell);
+      if (near.cell.join() === own.cell.join()) far++;
+    }
+    // Along 12 km of stands about 220 m across, most points lie within BORDER_MIX m of a
+    // border; the share of trees that cross (a draw against 0.5 down to 0) is about a sixth.
+    expect(swapped / 4000).toBeGreaterThan(0.1);
+    expect(swapped / 4000).toBeLessThan(0.95);
+    let crossed = 0;
+    line(4000, 3).forEach(([x, y, z], k) => {
+      const pick = ((k * 0.618034) % 1) as number;
+      if (
+        treeStandAt(x, y, z, 0.5, 0, seed, pick).cell.join() !==
+        standAt(x, y, z, 0.5, 0, seed).cell.join()
+      )
+        crossed++;
+    });
+    expect(crossed / 4000).toBeGreaterThan(0.05);
+    expect(crossed / 4000).toBeLessThan(0.3);
+    expect(far).toBeGreaterThan(0);
+    expect(BORDER_MIX).toBeLessThan(STAND_CELL / 2);
+  });
+
+  it('opens clearings in moderate forest, rarely in dense forest, and thins steep ground (D-296, D-297)', () => {
+    const pts = line(3000, 7);
+    const closed = (f: number, slope: number) =>
+      pts.filter(([x, y, z]) => forestCover(x, y, z, f, slope, seed) >= CANOPY_THRESHOLD).length /
+      pts.length;
+    for (const [x, y, z] of pts.slice(0, 200))
+      for (const f of [0, 0.3, 0.6, 1])
+        expect(forestCover(x, y, z, f, 0, seed)).toBeLessThanOrEqual(f);
+    expect(closed(1, 0)).toBeGreaterThan(0.92);
+    expect(closed(0.6, 0)).toBeGreaterThan(0.4);
+    expect(closed(0.6, 0)).toBeLessThan(0.85);
+    // Steep ground: spotty on a steep slope, bare on a cliff.
+    const steep = closed(1, (STEEP.from + STEEP.to) / 2);
+    expect(steep).toBeGreaterThan(0.1);
+    expect(steep).toBeLessThan(0.9);
+    expect(closed(1, STEEP.to + 0.6)).toBe(0);
+    expect(canopyHeight(...pts[0]!, 1, 10, seed, STEEP.to + 0.6)).toBe(0);
   });
 });

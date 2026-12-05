@@ -34,6 +34,7 @@ import {
   canopySeed,
   regionalTerm,
   standAt,
+  treeStandAt,
   STAND_HEIGHTS,
   LUMP,
   YOUNG_HEIGHT,
@@ -117,8 +118,11 @@ describe('tree placement', () => {
     expect(count(dense)).toBeGreaterThan(8000);
     for (const v of dense.lists.values())
       for (let i = 0; i < v.length; i += INSTANCE_FLOATS) expect(v[i + 6]).toBeGreaterThan(0);
-    // Inside the forest, crowns only; whole trees along its edge.
-    expect(count(dense, 'tree-fir/whole') + count(dense, 'tree-pine/whole')).toBe(0);
+    // Inside the forest, crowns only; whole trees along its edge, and round the rare clearing
+    // in dense forest (D-296).
+    expect(count(dense, 'tree-fir/whole') + count(dense, 'tree-pine/whole')).toBeLessThan(
+      count(dense) * 0.01,
+    );
     const edged = placeTrees(
       t,
       data(k7, (_x, y) => (y < 8 ? 1 : 0.1)),
@@ -163,10 +167,14 @@ describe('tree placement', () => {
     const height = buildModel(MODEL_SPECS['tree-fir']!, { noAo: true }).bounds.max[1];
     for (let i = 0; i < Math.min(fir.length, 200 * INSTANCE_FLOATS); i += INSTANCE_FLOATS) {
       const R = opts.radius;
-      const s = standAt(fir[i + 3]! * R, fir[i + 4]! * R, fir[i + 5]! * R, 1, 0, seed);
+      // Its own stand's, or near a border the stand across it (D-294).
+      const [x, y, z] = [fir[i + 3]! * R, fir[i + 4]! * R, fir[i + 5]! * R];
       const top = fir[i + 7]! * height;
-      expect(top).toBeGreaterThanOrEqual(s.height * (1 - LUMP) * 0.85 - 1e-3);
-      expect(top).toBeLessThanOrEqual(s.height * (1 + LUMP) * 1.1 + 1e-3);
+      const fits = [standAt(x, y, z, 1, 0, seed), treeStandAt(x, y, z, 1, 0, seed, 0)].some(
+        (s) =>
+          top >= s.height * (1 - LUMP) * 0.85 - 1e-3 && top <= s.height * (1 + LUMP) * 1.1 + 1e-3,
+      );
+      expect(fits).toBe(true);
       expect(top).toBeGreaterThanOrEqual(
         STAND_HEIGHTS.conifer[0] * YOUNG_HEIGHT * (1 - LUMP) * 0.85 - 1e-3,
       );

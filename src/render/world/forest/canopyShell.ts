@@ -65,7 +65,10 @@ import {
   crownNoiseNode,
   lumpGradientNode,
   sharesNode,
+  forestCoverNode,
+  slopeOfNormal,
   standNode,
+  standPairNode,
   standTopNode,
 } from '../../common/canopyNode';
 import type { ClimateTexture } from '../../common/climateTexture';
@@ -205,7 +208,13 @@ export function canopyShellMaterial(d: CanopyShellDeps): MeshBasicNodeMaterial {
     // The shell rises from the ground to the canopy inside the forest:
     // on the least density around the vertex, so a vertex next to open ground stays on the
     // ground and the slope lies a cell inside the edge, behind the edge trees.
-    const inner = inputs.canopyEdge;
+    // Through the clearings and the steep ground (D-296, D-297), as the trees read it.
+    const inner = forestCoverNode(
+      sea,
+      inputs.canopyEdge,
+      slopeOfNormal(inputs.normal, radial as V3),
+      seed,
+    );
     const lift = smoothstep(CANOPY_THRESHOLD, CANOPY_THRESHOLD + EDGE_RISE, inner);
     const dist = length(modelWorldMatrix.mul(vec4(ground, 1)).xyz);
     // 0 within the understory's reach, 1 beyond it.
@@ -283,7 +292,9 @@ export function canopyShellMaterial(d: CanopyShellDeps): MeshBasicNodeMaterial {
     const meanT = meanTemperature(climate, rawHeight);
     const shares = sharesNode(meanT);
     const sea = radial.mul(radius) as V3;
-    const stand = standNode(sea, shares.conifer, shares.tropical, seed);
+    // The two stands round the nearest border; each clump takes one, and its kind by the
+    // stand's share of conifers (D-294, D-295).
+    const pair = standPairNode(sea, shares.conifer, shares.tropical, seed);
     // Smooth everywhere (WP-2.42c, D-230): the ground's smooth normal tilted by the canopy's
     // lumps (as tall as the shell is lifted, faded where they shrink under a few pixels).
     const lumps = lumpGradientNode(sea, seed)
@@ -292,17 +303,33 @@ export function canopyShellMaterial(d: CanopyShellDeps): MeshBasicNodeMaterial {
       .mul(style.lumpShade.mul(style.shading));
     const smooth = exaggeratedNormal(inputs.normal, radial as V3, exaggeration);
     const lumped = bumpNormal(smooth, lumps).toVar();
-    const conifer = stand.y;
     // The painted canopy (WP-2.50): clumps of crowns, each a small dome with its own normal,
     // dark gaps between them, their color from the kit's leaf ramps.
-    const paint = paintCanopy(sea, lumped as V3, radial as V3, footprint as F, conifer as F, seed);
+    const kindOf = (standPick: F, kindPick: F) => {
+      const other = select(standPick.lessThan(pair.share), float(1), float(0));
+      const frac = mix(pair.own.y, pair.other.y, other);
+      return {
+        conifer: select(kindPick.lessThan(frac), float(1), float(0)) as F,
+        other: other as F,
+      };
+    };
+    const paint = paintCanopy(sea, lumped as V3, radial as V3, footprint as F, kindOf, seed);
+    // Unpainted, the stand's majority, as before.
+    const majority = select(pair.own.y.greaterThanEqual(0.5), float(1), float(0));
+    const conifer = mix(majority, paint.conifer, style.paint).toVar();
+    const stand = mix(pair.own, pair.other, paint.other.mul(style.paint)).toVar();
     const painted = style.paint.mul(style.shading);
     const normal = normalize(mix(lumped, paint.normal, painted)).toVar();
     const view = normalize(positionWorld.negate()).toVar();
     // The edges feather (WP-2.50): clumps drop out one by one as the density falls to the
     // threshold, each at its own draw; at a grazing view only their cores stay, so the skyline is
     // a row of crowns.
-    const density = inputs.surface.w;
+    const density = forestCoverNode(
+      sea,
+      inputs.surface.w,
+      slopeOfNormal(inputs.normal, radial as V3),
+      seed,
+    );
     const coverage = smoothstep(
       float(CANOPY_THRESHOLD - 0.02),
       float(CANOPY_THRESHOLD + FEATHER.width),

@@ -153,19 +153,34 @@ export interface PaintedCanopy {
   ao: F;
   /** The clump's own threshold draw, 0..1, for feathering. */
   draw: F;
+  /** The clump's kind, 1 conifer, 0 broadleaf (blended across the octaves' hand-over). */
+  conifer: F;
+  /** 1 where the clump belongs to the stand across the border, 0 its own (blended likewise). */
+  other: F;
+}
+
+/** A clump's kind and stand from its two draws (0..1): the stand's pick, then the kind's (D-295). */
+export type ClumpKindOf = (standPick: F, kindPick: F) => { conifer: F; other: F };
+
+/** A fresh draw (0..1) from a clump's hash, decorrelated from its other uses by `k`. */
+function clumpPick(h: U, k: number): F {
+  const m = h.bitXor(uint((0x27d4eb2d * (k + 1)) >>> 0)).mul(uint(0x9e3779b1)) as U;
+  return hashBitsNode(m.bitXor(m.shiftRight(uint(15))) as U, 16);
 }
 
 /**
  * The painted canopy at sea-level point `sea` (m), over the surface normal `base` with the
- * planet's up `up`, at a footprint of `footprint` m per pixel; `conifer` 0..1 the stand's kind.
- * Inlined: call it inside a `Fn` (no derivatives here: pass the footprint in).
+ * planet's up `up`, at a footprint of `footprint` m per pixel; `kindOf` gives each clump its
+ * stand and kind from its own draws, so stands mix at their borders and mixed stands mix clump
+ * by clump (D-294, D-295). Inlined: call it inside a `Fn` (no derivatives here: pass the
+ * footprint in).
  */
 export function paintCanopy(
   sea: V3,
   base: V3,
   up: V3,
   footprint: F,
-  conifer: F,
+  kindOf: ClumpKindOf,
   seed: U,
 ): PaintedCanopy {
   // The octave: a clump about CLUMP_PIXELS wide, the two nearest blended.
@@ -181,14 +196,16 @@ export function paintCanopy(
   const seed1 = seed.bitXor(uint(k0.add(1)).mul(uint(0x9e3779b1))) as U;
   const a = clumpsAt(sea, cell0 as F, seed0);
   const b = clumpsAt(sea, cell0.mul(CLUMP_OCTAVE) as F, seed1);
-  const dome = mix(float(DOME.broadleaf), float(DOME.conifer), conifer);
-  const lean = (c: Clumps) => {
+  const ka = kindOf(clumpPick(a.hash, 0), clumpPick(a.hash, 1));
+  const kb = kindOf(clumpPick(b.hash, 0), clumpPick(b.hash, 1));
+  const lean = (c: Clumps, conifer: F) => {
     // In the tangent plane, out from the site; a cone's lean on conifers, a dome's on broadleaf.
+    const dome = mix(float(DOME.broadleaf), float(DOME.conifer), conifer);
     const tangent = normalize(c.out.sub(up.mul(dot(c.out, up))).add(vec3(0, 1e-6, 0)));
     const sl = mix(c.s, pow(c.s, float(0.6)), conifer).mul(dome);
     return tangent.mul(sl) as V3;
   };
-  const tilt = mix(lean(a), lean(b), t);
+  const tilt = mix(lean(a, ka.conifer), lean(b, kb.conifer), t);
   const tl = min(dot(tilt, tilt), 0.95);
   const normal = normalize(base.mul(sqrt(float(1).sub(tl))).add(tilt)) as V3;
   const s = mix(a.s, b.s, t) as F;
@@ -203,7 +220,16 @@ export function paintCanopy(
   const gap = smoothstep(GAP.from, 1, s);
   const ao = float(1).sub(gap.mul(GAP.ao)).sub(s.mul(s).mul(0.12)) as F;
   const draw = mix(hashBitsNode(a.hash, 22), hashBitsNode(b.hash, 22), t) as F;
-  return { normal, s, value: value.mul(float(1).sub(gap.mul(GAP.dark))) as F, hue, ao, draw };
+  return {
+    normal,
+    s,
+    value: value.mul(float(1).sub(gap.mul(GAP.dark))) as F,
+    hue,
+    ao,
+    draw,
+    conifer: mix(ka.conifer, kb.conifer, t) as F,
+    other: mix(ka.other, kb.other, t) as F,
+  };
 }
 
 /**

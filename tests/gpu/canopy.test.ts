@@ -2,8 +2,13 @@
 import { describe, expect, it } from 'vitest';
 import { Fn, instanceIndex, instancedArray, ivec3, uint, vec4 } from 'three/tsl';
 import type { Node } from 'three/webgpu';
-import { cellHash, canopyLump, canopySeed, standAt } from '../../src/world/canopy';
-import { cellHashNode, lumpNode, standNode } from '../../src/render/common/canopyNode';
+import { cellHash, canopyLump, canopySeed, forestCover, standAt } from '../../src/world/canopy';
+import {
+  cellHashNode,
+  forestCoverNode,
+  lumpNode,
+  standNode,
+} from '../../src/render/common/canopyNode';
 import { testGpu } from './device';
 import { headlessRenderer } from './renderer';
 
@@ -88,5 +93,29 @@ describe.skipIf(!gpu)('canopy height field (TSL on Dawn)', () => {
     // Float32 holds the lattice coordinate (about 22,000 cells out) to about 1e-3 of
     // a cell: a few millimeters of canopy.
     expect(lumpErr).toBeLessThan(5e-3);
+  });
+
+  it('finds the same forest cover as the CPU: clearings and steep ground (D-296, D-297)', async () => {
+    const r = await run(Float32Array.from(pts), (c) => {
+      const f = c.w.mul(0.6).add(0.4);
+      return vec4(
+        forestCoverNode(c.xyz as never, f as never, c.w.mul(1.2) as never, uint(seed)),
+        0,
+        0,
+        0,
+      );
+    });
+    expect(gpu!.errors).toEqual([]);
+    let err = 0;
+    const n = pts.length / 4;
+    for (let k = 0; k < n; k++) {
+      const [x, y, z, w] = pts.slice(k * 4, k * 4 + 4) as [number, number, number, number];
+      const f = Math.fround(w * 0.6 + 0.4);
+      err = Math.max(
+        err,
+        Math.abs(r[k * 4]! - forestCover(x, y, z, f, Math.fround(w * 1.2), seed)),
+      );
+    }
+    expect(err).toBeLessThan(2e-3);
   });
 });

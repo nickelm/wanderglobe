@@ -107,8 +107,10 @@ import {
   EDGE_TREES,
   edgeRise,
   pineShare,
-  standAt,
+  canopyLumpAt,
+  forestCover,
   standTop,
+  treeStandAt,
   tropicalShare,
 } from '../../../world/canopy';
 import { earthElevation, LAPSE_RATE } from '../../../world/climate';
@@ -142,6 +144,23 @@ export const TREE_SPLIT = 2;
 export const CROWN_SPACING = 8;
 /** Lattice of open-land and fringe trees (m). */
 export const OPEN_SPACING = 18;
+/**
+ * Groves in the open (D-298): value noise of `cell` m, mapped from `from` to `to` to 0..1 (between
+ * groves, in one); the open lattice keeps `within` times its trees in a grove and `between`
+ * times between, and each tree in a grove gathers up to `members` more of its kind, `near` m off.
+ */
+export const GROVE = {
+  cell: 90,
+  from: 0.05,
+  to: 0.4,
+  within: 2,
+  between: 0.25,
+  members: 4,
+  near: [4, 9] as const,
+} as const;
+const SEED_GROVE = 0x3a91c7;
+/** Half the distance (m) over which the placement takes the ground's slope for the cover. */
+const SLOPE_STEP = 24;
 /** Hedgerows: lattice (m), half-width of the band along a field boundary (m), share of trees. */
 export const HEDGE_SPACING = 3.5;
 export const HEDGE_HALF_WIDTH = 1.6;
@@ -421,6 +440,39 @@ export function* treePlacer(
       scratch,
     );
 
+  const coverDir = new Vec3d();
+  /**
+   * The forest's cover at sample (sx, sy) (D-296, D-297): the map's density through the
+   * clearings and the steep ground, the slope from the bake's heights SLOPE_STEP m either side.
+   */
+  const coverAt = (sx: number, sy: number): number => {
+    const f = density(sx, sy);
+    if (f <= 0) return 0;
+    const k = SLOPE_STEP / sampleM;
+    const gx = (heightAt(sx + k, sy) - heightAt(sx - k, sy)) / (2 * SLOPE_STEP);
+    const gy = (heightAt(sx, sy + k) - heightAt(sx, sy - k)) / (2 * SLOPE_STEP);
+    cubeFaceUvToDirection(
+      t.face,
+      (t.x * TILE_TEXELS + sx) / size,
+      (t.y * TILE_TEXELS + sy) / size,
+      coverDir,
+    );
+    return forestCover(
+      coverDir.x * R,
+      coverDir.y * R,
+      coverDir.z * R,
+      f,
+      Math.hypot(gx, gy),
+      cSeed,
+    );
+  };
+  /** Groves in the open (D-298): 0 between them, 1 inside, at sea-level point `p`. */
+  const groveAt = (sx: number, sy: number): number => {
+    const q = scratchDir(sx, sy);
+    const n = canopyLumpAt(q.x * R, q.y * R, q.z * R, GROVE.cell, cSeed ^ SEED_GROVE);
+    return smooth(GROVE.from, GROVE.to, n);
+  };
+
   // River stretches near the tile: woods along them (below), and every tree keeps out of
   // the water the shader draws, natural banks included.
   const stretches = ctx.rivers?.(t) ?? [];
@@ -472,9 +524,17 @@ export function* treePlacer(
       crest,
     );
   };
-  /** A tree of a stand: its kind by the stand and the temperature, its top at `top` m. */
-  const standTree = (stand: { conifer: number }, tropical: number, pick: number): TreeKind =>
-    stand.conifer
+  /**
+   * A tree of a stand: a conifer by its draw `kindPick` against the stand's share of conifers
+   * (D-295), its species by `pick` and the temperature.
+   */
+  const standTree = (
+    stand: { coniferFrac: number },
+    tropical: number,
+    pick: number,
+    kindPick: number,
+  ): TreeKind =>
+    kindPick < stand.coniferFrac
       ? pick < pineShare(meanT)
         ? 'tree-pine'
         : 'tree-fir'
@@ -496,10 +556,12 @@ export function* treePlacer(
       const size01 = r.nextFloat();
       const angle = r.range(0, 2 * Math.PI);
       const tone = r.range(0.9, 1.1);
+      const standPick = r.nextFloat();
+      const kindPick = r.nextFloat();
       const sx = x0 + (a + 0.15 + 0.7 * jx) * step;
       const sy = y0 + (b + 0.15 + 0.7 * jy) * step;
       if (sx >= x0 + span || sy >= y0 + span) continue;
-      const f = density(sx, sy);
+      const f = coverAt(sx, sy);
       if (f < CANOPY_THRESHOLD) continue;
       crest = crestAt(sx, sy);
       if (crestOnly && crest < CREST_PLACE) continue;
@@ -507,13 +569,22 @@ export function* treePlacer(
       if (h === null) continue;
       climateHere(h);
       const tropical = tropicalShare(meanT);
-      const stand = standAt(d.x * R, d.y * R, d.z * R, coniferShare(meanT), tropical, cSeed);
+      // Near a border, the tree may belong to the stand across it (D-294).
+      const stand = treeStandAt(
+        d.x * R,
+        d.y * R,
+        d.z * R,
+        coniferShare(meanT),
+        tropical,
+        cSeed,
+        standPick,
+      );
       // Trees at the edge stand lower, growing to the stand's height inside.
       const top =
         standTop(stand, d.x * R, d.y * R, d.z * R, cSeed) *
         (EDGE_TREES + (1 - EDGE_TREES) * edgeRise(f)) *
         (0.85 + 0.25 * size01);
-      const kind = standTree(stand, tropical, pick);
+      const kind = standTree(stand, tropical, pick, kindPick);
       // Inside a stand, crowns only; at its edge, along a road lane or by a town, whole
       // trees: their trunks show where the shell slopes down.
       const interior =
@@ -535,9 +606,11 @@ export function* treePlacer(
     yield;
   }
 
-  // Open land and the fringe: scattered trees and shrubs, more toward the forest.
+  // Open land and the fringe: trees and shrubs, more toward the forest, gathered in groves in
+  // the open (D-298).
   const openStep = OPEN_SPACING / sampleM;
   const openCells = Math.ceil(span / openStep);
+  const groveSeed = (cSeed ^ SEED_GROVE) >>> 0;
   for (let b = 0; b < openCells; b++) {
     for (let a = 0; a < openCells; a++) {
       const jx = r.nextFloat();
@@ -547,14 +620,22 @@ export function* treePlacer(
       const scale = r.range(0.8, 1.25);
       const angle = r.range(0, 2 * Math.PI);
       const tone = r.range(0.88, 1.12);
+      const standPick = r.nextFloat();
+      const kindPick = r.nextFloat();
       const sx = x0 + (a + jx) * openStep;
       const sy = y0 + (b + jy) * openStep;
       if (sx >= x0 + span || sy >= y0 + span) continue;
-      const f = density(sx, sy);
+      const f = coverAt(sx, sy);
       if (f >= CANOPY_THRESHOLD || f < 0.03) continue;
-      // The fringe (within 0.15 of the threshold) is half full; open land by its density.
+      // The fringe (within 0.15 of the threshold) is half full; open land by its density,
+      // many trees in the groves and few between them.
       const fringe = smooth(CANOPY_THRESHOLD - 0.15, CANOPY_THRESHOLD, f);
-      if (keep >= 0.5 * fringe + 0.35 * f * (1 - fringe)) continue;
+      const grove = groveAt(sx, sy);
+      const open = Math.min(
+        0.95,
+        0.35 * f * (GROVE.between + (GROVE.within - GROVE.between) * grove),
+      );
+      if (keep >= 0.5 * fringe + open * (1 - fringe)) continue;
       crest = crestAt(sx, sy);
       if (crestOnly && crest < CREST_PLACE) continue;
       const h = site(sx, sy);
@@ -565,8 +646,8 @@ export function* treePlacer(
       if (fringe > 0.25 && pick >= 0.3) {
         // The fringe takes after the forest beside it: the stand's kinds, lower.
         const tropical = tropicalShare(meanT);
-        const stand = standAt(d.x * R, d.y * R, d.z * R, conifers, tropical, cSeed);
-        const kind = standTree(stand, tropical, (pick - 0.3) / 0.7);
+        const stand = treeStandAt(d.x * R, d.y * R, d.z * R, conifers, tropical, cSeed, standPick);
+        const kind = standTree(stand, tropical, (pick - 0.3) / 0.7, kindPick);
         const top = stand.height * EDGE_TREES * (0.75 + (0.35 * (scale - 0.8)) / 0.45);
         const evergreen = tropical > 0.5 ? -1 : 1;
         push(kind, 'whole', h, top / modelHeight(kind), angle, stand.shade * tone * evergreen);
@@ -583,7 +664,32 @@ export function* treePlacer(
       else if (conifers > 0.9) kind = 'tree-fir';
       else if (conifers > 0.5) kind = pick < 0.75 ? 'tree-fir' : 'tree-birch';
       else kind = pick < 0.6 ? 'tree-birch' : pick < 0.85 ? 'tree-broadleaf' : 'tree-oak';
-      push(kind, 'whole', h, scale, angle, tone * (tropicalShare(meanT) > 0.5 ? -1 : 1));
+      const evergreen = tropicalShare(meanT) > 0.5 ? -1 : 1;
+      push(kind, 'whole', h, scale, angle, tone * evergreen);
+      // A tree in a grove gathers a few more of its kind round it, a few meters off, drawn
+      // from a hash of its lattice cell so a crest-only part places the same ones (D-298).
+      const gx = (t.x * TREE_SPLIT + part.i) * 64 + a;
+      const gy = (t.y * TREE_SPLIT + part.j) * 64 + b;
+      const head = cellHash(gx, gy, t.face, groveSeed);
+      const members = Math.round(grove * GROVE.members * hashBits(head, 0));
+      for (let m = 1; m <= members; m++) {
+        const hm = cellHash(gx, gy, t.face + 8 * m, groveSeed);
+        const turn = 2 * Math.PI * hashBits(hm, 0);
+        const dist = (GROVE.near[0] + (GROVE.near[1] - GROVE.near[0]) * hashBits(hm, 10)) / sampleM;
+        const mx = sx + Math.cos(turn) * dist;
+        const my = sy + Math.sin(turn) * dist;
+        if (mx < x0 || my < y0 || mx >= x0 + span || my >= y0 + span) continue;
+        const mh = site(mx, my);
+        if (mh === null) continue;
+        push(
+          kind,
+          'whole',
+          mh,
+          scale * (0.7 + 0.45 * hashBits(hm, 20)),
+          2 * Math.PI * hashBits(hm, 5),
+          tone * (0.94 + 0.12 * hashBits(hm, 15)) * evergreen,
+        );
+      }
     }
     yield;
   }
