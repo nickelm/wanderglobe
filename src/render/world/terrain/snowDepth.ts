@@ -8,42 +8,26 @@
  * `snowDepthAt` takes the same inputs as the vertex stage (the climate texel, with the season's
  * phase and the temperature offset; the coarse cover's estimate from the detail noise; the
  * "lasting" ramp; habitability; the roads' gap; the fade with distance from the camera) and
- * the same constants, and repeats its arithmetic step for step. The noise's lattice hash runs in
- * float32 as the GPU's does (`hash3`); see D-258 for how far that holds on every GPU. A change
- * to `LandShading.snowDepth` changes this function in the same commit, and
+ * the same constants, and repeats its arithmetic step for step. The noise's lattice hash is an
+ * integer hash (`latticeHash`, D-258), the same to the bit on the CPU and every GPU, so the twin
+ * differs from the drawn depth only by the float arithmetic after it. A change to
+ * `LandShading.snowDepth` changes this function in the same commit, and
  * tests/gpu/snowDepth.test.ts compares the two.
  */
 import { LAPSE_RATE } from '../../../world/climate';
+import { latticeHash } from '../../common/latticeHash';
 import { WARMEST_PHASE } from '../../common/seasons';
 import { WAVE_PERIOD } from '../water/waterShading';
 import { SNOW_DEPTH, SNOW_DRIFTS, SNOW_FINE, SNOW_PATCH, SOFT_EDGE } from './landShading';
 import type { LandShading } from './landShading';
-
-const f32 = Math.fround;
 
 const smoothstep = (a: number, b: number, x: number): number => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
 
-const HASH_X = f32(12.9898);
-const HASH_Y = f32(78.233);
-const HASH_Z = f32(37.719);
-const HASH_GAIN = f32(43758.5453);
-
-/**
- * `hash3` of landShading.ts at an integer lattice point, in float32 step by step as a GPU
- * evaluates `fract(sin(dot(p, c)) · 43758.5453)`: each product rounded, the dot summed as
- * lavapipe sums it (y and z first, then x; measured on 4,096 lattice points, where the other
- * orders and fused sums miss a quarter to a third of them by a unit in the last place, and a
- * unit there moves the hash anywhere), the sine of the rounded sum rounded once. Another GPU may
- * sum the dot in another order: D-258.
- */
-export function hash3(x: number, y: number, z: number): number {
-  const d = f32(f32(f32(y * HASH_Y) + f32(z * HASH_Z)) + f32(x * HASH_X));
-  const h = f32(f32(Math.sin(d)) * HASH_GAIN);
-  return h - Math.floor(h);
-}
+/** `hash3` of landShading.ts: the lattice hash, exact on the CPU as on every GPU (D-258). */
+export const hash3 = latticeHash;
 
 /** `periodicValueNoise` of landShading.ts on the CPU: value noise in [-1, 1], periodic with WAVE_PERIOD. */
 export function periodicValueNoise(px: number, py: number, pz: number, cell: number): number {

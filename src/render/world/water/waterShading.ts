@@ -57,13 +57,13 @@ import {
   mix,
   normalize,
   pow,
-  sin,
   smoothstep,
   time,
   uniform,
   vec3,
 } from 'three/tsl';
 import { rng } from '../../../core/rng';
+import { latticeHashNode } from '../../common/latticeHash';
 import { SKY_MARCH_STEPS_COARSE } from '../atmosphere/skyView';
 import type { LightAt, PlanetLighting } from '../lighting/planetLighting';
 
@@ -169,10 +169,8 @@ export function swellSet(): Wave[] {
   return waves;
 }
 
-/** Hash of a lattice point in [0, 1); lattice indices stay below about 10⁴, where sin is precise enough. */
-function hash3(p: V3): F {
-  return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))).mul(43758.5453)) as F;
-}
+/** Hash of an integer lattice point in [0, 1), the same on every GPU (D-258). */
+const hash3 = latticeHashNode;
 
 /** Value noise in [-1, 1] on lattice cells `cell` m wide, not periodic (planet-centered positions). */
 function valueNoise(p: V3, cell: number): F {

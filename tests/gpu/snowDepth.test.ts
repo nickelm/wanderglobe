@@ -1,7 +1,8 @@
 /**
  * The snow's depth on the CPU (WP-2.47): `snowDepthAt` against the vertex stage's
  * `LandShading.snowDepth` run as a compute kernel on Dawn, on the same inputs at sample points
- * of cold, temperate, steep, settled and roadside ground at several distances.
+ * of cold, temperate, steep, settled and roadside ground at several distances: they agree to
+ * float rounding, the noise's lattice hash being exact on both (D-258).
  */
 import { describe, expect, it } from 'vitest';
 import type { Node } from 'three/webgpu';
@@ -150,7 +151,6 @@ describe.skipIf(!gpu)('the snow depth twin against the vertex stage (TSL on Dawn
     const f = Math.fround;
     let snowy = 0;
     let worst = 0;
-    let close = 0;
     const misses: string[] = [];
     pts.forEach((p, k) => {
       const q: SnowDepthPoint = {
@@ -169,17 +169,14 @@ describe.skipIf(!gpu)('the snow depth twin against the vertex stage (TSL on Dawn
       if (g > 0.05) snowy++;
       const miss = Math.abs(cpu - g);
       worst = Math.max(worst, miss);
-      if (miss < 0.01) close++;
-      if (miss > 0.05) misses.push(`${k}: cpu ${cpu.toFixed(3)} gpu ${g.toFixed(3)}`);
+      if (miss > 1e-4) misses.push(`${k}: cpu ${cpu.toFixed(6)} gpu ${g.toFixed(6)}`);
     });
     // Enough of the samples lie in snow for the comparison to mean something.
     expect(snowy).toBeGreaterThan(n / 10);
-    // Within 5 cm everywhere (on lavapipe 3.9 cm at worst, at three points of 4,096, most likely
-    // where a lattice hash's sine differs from the CPU's in the last place next to a whole
-    // number, so its fraction wraps), and within a centimeter nearly everywhere. On a GPU that
-    // sums the hash's dot in another order the twin misses more often (D-258).
+    // The lattice hash is exact on the GPU and the CPU (D-258), so only the float arithmetic
+    // after it differs: within a tenth of a millimeter everywhere (on lavapipe 4 µm at worst;
+    // 3.9 cm with the earlier sine hash, which every GPU rounded in its own way).
     expect(misses.slice(0, 10)).toEqual([]);
-    expect(worst).toBeLessThan(0.05);
-    expect(close / n).toBeGreaterThan(0.99);
+    expect(worst).toBeLessThan(1e-4);
   });
 });

@@ -80,6 +80,7 @@ import {
   hashBitsNode,
   valueNoiseGradient,
 } from '../../common/canopyNode';
+import { latticeHashNode } from '../../common/latticeHash';
 import { earthElevationNode } from '../../common/seasons';
 import { WAVE_PERIOD } from '../water/waterShading';
 import { WARMEST_PHASE } from '../../common/seasons';
@@ -334,10 +335,8 @@ function linearHex(h: number): Color {
   return new Color().setHex(h);
 }
 
-/** Hash of an integer lattice point in [0, 1) (inputs are small integers, so sin is precise). */
-function hash3(p: V3): F {
-  return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))).mul(43758.5453)) as F;
-}
+/** Hash of an integer lattice point in [0, 1), the same on every GPU and on the CPU (D-258). */
+const hash3 = latticeHashNode;
 
 /**
  * Value noise in [-1, 1], periodic with `period` lattice cells along each axis,
@@ -539,8 +538,7 @@ export class LandShading {
         const q = onPlane(i.wrapped.div(size) as V3);
         const plane = select(major, float(1), select(second, float(2), float(3)));
         const cell = floor(q);
-        // The hash wants small integers: the pattern repeats every 256 cells.
-        const h = hash3(vec3(cell.sub(floor(cell.div(256)).mul(256)), plane) as V3);
+        const h = hash3(vec3(cell, plane) as V3);
         const stray = vec3(h, fract(h.mul(57.31)), fract(h.mul(113.7)))
           .sub(0.5)
           .mul(2 * SPARKLE_SPREAD);
@@ -1251,7 +1249,7 @@ export class LandShading {
     const layer = i.height.div(STRATA_THICKNESS);
     const k = floor(layer);
     const inLayer = fract(layer);
-    const pick = hash3(vec3(k, k.mul(0.37), 7));
+    const pick = hash3(vec3(k, 0, 7));
     let cliff: V3 = this.cliffRock[0]! as unknown as V3;
     for (let c = 1; c < this.cliffRock.length; c++) {
       cliff = mix(cliff, this.cliffRock[c]!, step(c / this.cliffRock.length, pick)) as V3;
