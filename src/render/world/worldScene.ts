@@ -55,7 +55,8 @@ import { EffectsSystem } from './effects/effectsSystem';
 import { FlashLights } from './effects/flashLights';
 import { StructureLayer } from './infra/structureLayer';
 import { BridgeLayer } from './infra/bridgeLayer';
-import { TunnelLayer } from './infra/tunnelLayer';
+import { IndoorLight, TunnelLayer } from './infra/tunnelLayer';
+import { INDOOR, shelter } from './infra/tunnelLight';
 import { OpeningLayer } from './infra/openingLayer';
 import type { InfraScene } from './infra/infraScene';
 import { PostPipeline } from './post/postPipeline';
@@ -143,6 +144,21 @@ export class WorldScene {
   readonly tunnels: TunnelLayer;
   /** The throats of the openings' sites: mouths in slopes, shafts (WP-2.35a). */
   readonly openings: OpeningLayer;
+  /**
+   * The light at a figure among the actors that may walk into a tunnel (the walker): its owner
+   * sets `actorLight.at` and `active` before the scene draws, and a material made with
+   * `indoorModelMaterial` reads it (WP-2.36a).
+   */
+  readonly actorLight = new IndoorLight();
+  /**
+   * The exposure's adaptation to the camera's enclosure, in stops over the open air's (0..
+   * `INDOOR.stops`): it follows the enclosure in `INDOOR.adaptIn` s going in and `adaptOut`
+   * coming out, and jumps on a cut (`resetAtmosphere`). Multiplies the renderer's exposure
+   * while the frame is drawn (WP-2.36a, D-114).
+   */
+  adaptation = 0;
+  private adaptSnap = true;
+  private readonly interiorBoxes: number[] = [];
   /** Cloud coverage, cloud shadows and the shell far above the view. */
   readonly clouds: CloudLayer;
   /**
@@ -320,6 +336,7 @@ export class WorldScene {
         this.weatherState,
         this.lighting,
         this.pipeline.sceneDistance,
+        this.pipeline.interiors,
       );
       this.pipeline.overlay.add(this.precipitation.group, this.lightning.group);
     }
@@ -521,13 +538,17 @@ export class WorldScene {
 
     // World object placement: float64 subtraction first, then write float32.
     placePlanetCentered(this.globe.group, o.eye);
+    // A figure's owner marks it again in `beforeDraw` while it is drawn.
+    this.actorLight.active = false;
     this.beforeDraw?.(o.eye);
-    // After the owners have moved their sources and fired their events this frame.
+    // After the owners have moved their sources and fired their events this frame. No wind
+    // in a tunnel (as of the last frame's place).
     const w = this.weatherState.wind.value;
+    const calm = 1 - shelter(this.tunnels.inward);
     this.effects.update(this.renderer, {
       eye: o.eye,
       dt: effectDt,
-      wind: this.effectsWind.set(w.x, w.y, w.z),
+      wind: this.effectsWind.set(w.x * calm, w.y * calm, w.z * calm),
       pixelAngle: fovY / bufferHeight,
     });
 
@@ -555,6 +576,10 @@ export class WorldScene {
       // The recesses of entrances whose openings the terrain kept closed.
       this.tunnels.syncRecesses();
       this.openings.syncRecesses();
+      // Near a tunnel: rain, snow and fog stay outside its bore, a figure in it takes its light.
+      const boxes = this.tunnels.boxes(o.eye, this.interiorBoxes);
+      this.pipeline?.interiors.set(this.interiorBoxes, boxes);
+      this.tunnels.lightFigure(this.actorLight, o.eye);
       // Trees and buildings skip tiles outside the frustum.
       const cull = {
         eye: o.eye,
@@ -581,6 +606,9 @@ export class WorldScene {
       this.props.update(o.eye, aboveGround);
       this.bridges.update(o.eye, aboveGround);
     } else {
+      this.pipeline?.interiors.set([], 0);
+      this.actorLight.clear();
+      this.tunnels.enclosure = this.tunnels.inward = 0;
       this.bridges.group.visible = false;
       this.tunnels.group.visible = false;
       this.openings.group.visible = false;
@@ -608,11 +636,42 @@ export class WorldScene {
     if (windSpeed > 0.5) this.terrain.water.windDirection.value.copy(wind).divideScalar(windSpeed);
     else this.terrain.water.windDirection.value.set(0, 0, 0);
     this.terrain.water.seaState.value = 1 + 0.9 * this.weatherState.storm.value;
+    this.adapt(dt);
     this.draw(o.eye);
   }
 
-  /** Draws the frame through the pipeline, or directly without one. */
+  /** Eases the exposure's adaptation toward the camera's enclosure (`adaptation`). */
+  private adapt(dt: number): void {
+    const target = INDOOR.stops * this.tunnels.enclosure;
+    // On a cut, or a frame with no time to ease over (previews draw with none), it is there.
+    if (this.adaptSnap || !(dt > 0)) {
+      this.adaptation = target;
+      this.adaptSnap = false;
+      return;
+    }
+    const tau = target > this.adaptation ? INDOOR.adaptIn : INDOOR.adaptOut;
+    this.adaptation += (target - this.adaptation) * (1 - Math.exp(-dt / tau));
+    if (Math.abs(target - this.adaptation) < 1e-4) this.adaptation = target;
+  }
+
+  /** Draws the frame at the exposure the camera's enclosure has adapted to. */
   private draw(eye: Readonly<Vec3d>): void {
+    // Inside a tunnel the exposure opens up (`adaptation`); in the open it is the renderer's.
+    const exposure = this.renderer.toneMappingExposure;
+    if (this.adaptation === 0) {
+      this.drawFrame(eye);
+      return;
+    }
+    this.renderer.toneMappingExposure = exposure * 2 ** this.adaptation;
+    try {
+      this.drawFrame(eye);
+    } finally {
+      this.renderer.toneMappingExposure = exposure;
+    }
+  }
+
+  /** Draws the frame through the pipeline, or directly without one. */
+  private drawFrame(eye: Readonly<Vec3d>): void {
     const pipeline = this.postEnabled ? this.pipeline : null;
     if (pipeline) {
       // The time-of-day grade follows the sun's elevation at the camera; the sun rises in the east.
@@ -639,6 +698,7 @@ export class WorldScene {
    * plays for the time skipped, and the mountain shadows fade in again.
    */
   resetAtmosphere(): void {
+    this.adaptSnap = true;
     this.weatherState.reset();
     this.volumetrics.reset();
     this.precipitation?.reset();

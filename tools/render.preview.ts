@@ -3263,7 +3263,7 @@ it('renders preview views', async () => {
       stander ??= (() => {
         const walker = new Walker(params.radius);
         walker.groundAt = (d) => scene.terrain.displaySurfaceAt(d);
-        const figure = new WalkerFigure(scene.lighting);
+        const figure = new WalkerFigure(scene.lighting, scene.actorLight);
         scene.actors.add(figure.group);
         return { walker, figure };
       })();

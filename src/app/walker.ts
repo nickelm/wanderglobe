@@ -23,6 +23,8 @@ import {
 import type { SpherePlace } from '../render/common/sphereMove';
 import type { ChaseRig, ChaseTarget } from '../render/world/camera/chaseCamera';
 import type { PlanetLighting } from '../render/world/lighting/planetLighting';
+import { indoorModelMaterial } from '../render/world/infra/tunnelLayer';
+import type { IndoorLight } from '../render/world/infra/tunnelLayer';
 import { localFrame } from '../world/edits/frame';
 import { CHARACTER_TUNING, CharacterController } from '../game/character/controller';
 import type { CharacterColumn } from '../game/character/controller';
@@ -209,9 +211,19 @@ export class WalkerFigure {
   private readonly feet = new Vec3d();
   private readonly tmp = new Vec3d();
 
-  constructor(lighting: PlanetLighting) {
+  /**
+   * `indoor`, the scene's `actorLight`, lights the figure by a tunnel's light while it stands
+   * in one (WP-2.36a); without it the figure takes the open air's light everywhere.
+   */
+  constructor(
+    lighting: PlanetLighting,
+    private readonly indoor: IndoorLight | null = null,
+  ) {
     const geometry = modelGeometry(libraryModel('figure-walker'));
-    const lit = new Mesh(geometry, litModelMaterial(lighting));
+    const lit = new Mesh(
+      geometry,
+      indoor ? indoorModelMaterial(lighting, indoor) : litModelMaterial(lighting),
+    );
     const ink = new Mesh(geometry, inkModelMaterial(this.inkOffset));
     lit.frustumCulled = ink.frustumCulled = false;
     this.group.add(lit, ink);
@@ -224,6 +236,11 @@ export class WalkerFigure {
     if (walker.speed > 0.05)
       this.feet.addScaled(walker.renderSpot, 0.03 * Math.abs(Math.sin(walker.walked * 4)));
     placeCameraRelative(this.group, this.feet, eye);
+    if (this.indoor) {
+      // Its light is read at its chest.
+      this.indoor.at.copy(this.feet).addScaled(walker.renderSpot, 1.1);
+      this.indoor.active = true;
+    }
     const { east, north } = localFrame(walker.renderSpot);
     const sh = Math.sin(walker.renderHeading);
     const ch = Math.cos(walker.renderHeading);

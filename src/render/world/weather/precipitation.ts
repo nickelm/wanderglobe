@@ -121,6 +121,7 @@ import {
 import { MOON_TINT } from '../atmosphere/skyView';
 import { OVERCAST_GAIN, OVERCAST_TINT } from '../lighting/planetLighting';
 import type { PlanetLighting } from '../lighting/planetLighting';
+import type { InteriorAir } from '../infra/interiorAir';
 import { dustExtinction } from './weatherState';
 import type { WeatherState } from './weatherState';
 
@@ -620,6 +621,8 @@ export class Precipitation {
     private readonly weather: WeatherState,
     private readonly lighting: PlanetLighting,
     private readonly sceneDistance: F,
+    /** The interiors' air near the camera, which the particles keep out of (WP-2.36a). */
+    private readonly interiors: InteriorAir | null = null,
   ) {
     this.sunDirection = lighting.sunDirection;
     this.fields = PARTICLE_KINDS.map((kind) => this.createField(kind));
@@ -774,7 +777,13 @@ export class Precipitation {
           float(LAYER_OPACITY[0]),
           select(pick.equal(uint(1)), float(LAYER_OPACITY[1]), float(LAYER_OPACITY[2])),
         );
-        let opacity = field.uOpacity.mul(thin).mul(stretch).mul(fade).mul(layer).mul(gust) as F;
+        let opacity = field.uOpacity
+          .mul(thin)
+          .mul(stretch)
+          .mul(fade)
+          .mul(layer)
+          .mul(gust)
+          .mul(this.interiors ? float(1).sub(this.interiors.inside(p)) : 1) as F;
         if (field.kind === 'dust') {
           // Blowing dust is thickest in the lowest meters.
           const height = this.aboveGround.add(dot(p, this.zenith));

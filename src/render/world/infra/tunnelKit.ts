@@ -21,8 +21,9 @@
  * Every vertex carries its place in the bore's frame, (s, u, v): arc length, offset
  * to the right and height over the floor, and its normal in that frame (along, right,
  * up), so the layer's shader lights it from the torches' positions along the run
- * without real lights. Positions are float32 offsets (m) from the chunk's origin on the
- * sphere, in the planet frame. Pure: no three.js.
+ * without real lights, and its portal light (`tunnelLight.ts`): its view of each mouth's
+ * opening and the bounce from it, baked when the chunk is built. Positions are float32
+ * offsets (m) from the chunk's origin on the sphere, in the planet frame. Pure: no three.js.
  */
 import { rng } from '../../../core/rng';
 import type { WorldSeed } from '../../../core/rng';
@@ -38,6 +39,7 @@ import {
   tunnelPoint,
 } from '../../../world/networks/tunnels';
 import type { TorchLayout, TunnelRecord } from '../../../world/networks/tunnels';
+import { bakePortalLight } from './tunnelLight';
 
 /** The portal spec's opening is this wide at half (m); narrower bores scale it across. */
 export const PORTAL_HALF_WIDTH = 5.5;
@@ -235,6 +237,12 @@ export interface TunnelGeometry {
   bore: Float32Array;
   /** Per vertex: its normal in the bore's frame (along, right, up). */
   boreNormal: Float32Array;
+  /**
+   * Per vertex: its view of the entry's and the exit's opening and their bounce (four
+   * values), and the share of each opening it sees (two), baked by `bakePortalLight`.
+   */
+  portal: Float32Array;
+  sight: Float32Array;
   triangles: number;
   /** Flames: offsets from `origin`, colors, and per vertex its flame's foot (offset) and number. */
   flames: { position: Float32Array; color: Float32Array; foot: Float32Array; triangles: number };
@@ -708,13 +716,18 @@ export function buildTunnelChunk(
   let radius = 0;
   for (let i = 0; i < position.length; i += 3)
     radius = Math.max(radius, Math.hypot(position[i]!, position[i + 1]!, position[i + 2]!));
+  const normal = Float32Array.from(sink.normal);
+  const bore = Float32Array.from(sink.bore);
+  const lit = bakePortalLight(t, R, origin, position, normal, bore);
   return {
     origin,
     position,
-    normal: Float32Array.from(sink.normal),
+    normal,
     color: Float32Array.from(sink.color),
-    bore: Float32Array.from(sink.bore),
+    bore,
     boreNormal: Float32Array.from(sink.boreNormal),
+    portal: lit.portal,
+    sight: lit.sight,
     triangles: position.length / 9,
     flames: {
       position: Float32Array.from(fl[0]!),

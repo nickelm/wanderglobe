@@ -371,7 +371,7 @@ async function main(): Promise<void> {
 
   // ---- The walker, its figure and the cameras
   const walker = new Walker(radius);
-  const figure = new WalkerFigure(globe.lighting);
+  const figure = new WalkerFigure(globe.lighting, globe.actorLight);
   figure.group.visible = false;
   globe.actors.add(figure.group);
   globe.chase.rig = WALKER_RIG;
@@ -1892,11 +1892,13 @@ async function main(): Promise<void> {
     const listening = viewParams.mode !== 'map';
     const falling = globe.precipitation?.levels;
     const state = globe.weatherState;
+    // In a tunnel the weather is heard faintly, through the mouth (WP-2.36a).
+    const heard = listening ? 1 - 0.85 * globe.tunnels.enclosure : 0;
     audio.update({
-      rain: listening ? (falling?.rain ?? state.rain.value) : 0,
-      snow: listening ? (falling?.snow ?? state.snow.value) : 0,
-      dust: listening ? (falling?.dust ?? state.dust.value) : 0,
-      wind: listening ? state.wind.value.length() : 0,
+      rain: heard * (falling?.rain ?? state.rain.value),
+      snow: heard * (falling?.snow ?? state.snow.value),
+      dust: heard * (falling?.dust ?? state.dust.value),
+      wind: heard * state.wind.value.length(),
     });
     const lon = cameraLon();
     // A held slider keeps its value: the clock would overwrite the drag every frame.

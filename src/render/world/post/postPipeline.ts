@@ -94,6 +94,7 @@ import {
   Vector3,
   ZeroFactor,
 } from 'three/webgpu';
+import { InteriorAir } from '../infra/interiorAir';
 import type {
   Camera,
   Material,
@@ -308,6 +309,12 @@ export class PostPipeline {
    * Fragment stage only.
    */
   readonly sceneDistance: F;
+  /**
+   * The interiors' air near the camera (a tunnel's bore, set by the scene): the volumetrics leave
+   * a surface inside it as it is, so fog, dust and rain shafts stay outside and show only
+   * through a mouth (WP-2.36a, D-114). With no box set, every pixel's air is as marched.
+   */
+  readonly interiors = new InteriorAir();
   /** The sun's elevation at the camera (rad); set each frame by the scene. */
   readonly sunElevation = uniform(0.6);
   /** −1 while the sun is setting to 1 while it is rising: dusk or dawn. */
@@ -790,7 +797,9 @@ export class PostPipeline {
       // Three logs an exception thrown while a shader is built and carries on with a broken
       // shader; catch it here, so that the frame can go on without the source.
       try {
-        return source.build(ctx);
+        const air = source.build(ctx);
+        const hit = ctx.rayDirection.mul(min(ctx.sceneDistance, 1e6));
+        return select(this.interiors.inside(hit as V3).greaterThan(0), vec4(0, 0, 0, 1), air);
       } catch (error) {
         this.sourceError = error;
         return vec4(0, 0, 0, 1);

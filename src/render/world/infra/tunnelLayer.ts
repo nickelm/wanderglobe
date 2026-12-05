@@ -10,9 +10,16 @@
  *   sums the warm light of the three torches nearest along the run and the two that
  *   flank the nearer portal, each falling off with its distance and turned by the
  *   face's facing, flickering a little. A dim warm floor keeps the rock from black
- *   between torches.
- * - **Daylight** reaches in from the mouths: outside a portal face the kit is shaded as
- *   the world (sun, sky, night), fading over the first meters in.
+ *   between torches. Set for the indoor exposure (`tunnelLight.ts`).
+ * - **Daylight** enters only through the mouths (WP-2.36a, D-114): outside a portal face
+ *   the kit is shaded as the world (sun, sky, night); inside, after `INDOOR.shelter` m, a
+ *   surface takes no sky light and no terrain shadow, only each mouth's light (the outdoor
+ *   light on level ground there, computed per vertex) times its baked view of the opening and
+ *   bounce (`bakePortalLight`), and the sun at the mouth where its ray leaves by the opening.
+ * - **Enclosure** (`update`): where the camera stands in a bore, for the scene's exposure,
+ *   the boxes of its air that fog and precipitation keep out of (`enclosure`, `boxes`); the bore's own aerial
+ *   perspective drops out once the camera is inside. Figures in a bore take its light through
+ *   `IndoorLight` (`lightFigure`).
  * - **Flames** are emissive, brighter than anything lit, so the bloom takes them.
  *
  * - **Plugs** (WP-2.35a, D-110): a portal's openings in the terrain open only while the chunk
@@ -30,6 +37,7 @@ import {
   Group,
   Mesh,
   MeshBasicNodeMaterial,
+  Vector3,
   Vector4,
 } from 'three/webgpu';
 import type { Node } from 'three/webgpu';
@@ -38,19 +46,22 @@ import {
   attribute,
   clamp,
   dot,
-  exp,
   float,
   floor,
   Fn,
+  If,
   max,
   min,
+  mix,
   mod,
   modelWorldMatrix,
   normalize,
+  normalWorld,
   positionWorld,
   pow,
   select,
   sin,
+  smoothstep,
   sqrt,
   time,
   uniform,
@@ -61,32 +72,118 @@ import {
 import { placeCameraRelative } from '../../common/cameraRelative';
 import type { WorldSeed } from '../../../core/rng';
 import { Vec3d } from '../../../core/vec3d';
+import { linePlanes } from '../../../world/edits/ground';
 import type { Alignments } from '../../../world/networks/alignments';
 import type { PlanetLighting } from '../lighting/planetLighting';
 import type { TerrainRenderer } from '../terrain/terrainRenderer';
 import { buildTunnelChunk, chunksNear, portalTorches, tunnelChunks, tunnelKey } from './tunnelKit';
 import type { TunnelChunk } from './tunnelKit';
 import {
+  crownHeight,
   mouthPlug,
   torchLayout,
   TUNNEL,
   tunnelFrame,
+  tunnelPlace,
   tunnelPoint,
   tunnelRecords,
 } from '../../../world/networks/tunnels';
+import { INTERIOR_BOXES } from './interiorAir';
 import { portalRecess } from './openingKit';
 import { recessMaterial, throatMesh } from './openingLayer';
-import type { TunnelRecord } from '../../../world/networks/tunnels';
+import type { TorchLayout, TunnelPlace, TunnelRecord } from '../../../world/networks/tunnels';
+import {
+  boreBoxes,
+  BoreSampler,
+  enclosure,
+  figurePortalLight,
+  INDOOR,
+  inwardDistance,
+  shelter,
+  TORCH_COLOR,
+  TORCH_LIGHT,
+  TORCH_REACH,
+  torchLightAt,
+  TUNNEL_AMBIENT,
+} from './tunnelLight';
 
 type F = Node<'float'>;
 type V3 = Node<'vec3'>;
+type V4 = Node<'vec4'>;
 
 const NONE = new Vector4();
 
-/** The torches' light: warm, as the effects' fire (linear). */
-export const TORCH_COLOR = [1, 0.58, 0.26] as const;
-/** The floor of light in a tunnel between torches (linear, display units). */
-export const TUNNEL_AMBIENT = [0.03, 0.024, 0.019] as const;
+export { TORCH_COLOR, TUNNEL_AMBIENT };
+
+/** Most boxes of a bore's air handed to the precipitation (`boxes`). */
+export const MAX_BOXES = INTERIOR_BOXES;
+
+/**
+ * The outdoor light that comes in at a mouth, at camera-relative point `rel` there: the opening's
+ * brightness (`INDOOR.aperture` of the light on level ground, sun, sky, night and flashes) and the
+ * sunlight there (after the air, the clouds and the terrain's shadow). Any shader stage.
+ */
+export function mouthLight(L: PlanetLighting, rel: V3): { opening: V3; sun: V3 } {
+  const at = L.at(rel);
+  return {
+    opening: L.shadeDiffuse(vec3(1) as V3, at.up, rel, at).mul(INDOOR.aperture) as V3,
+    sun: at.sunlight,
+  };
+}
+
+/**
+ * The light of a tunnel at a figure in it (an actor), as uniforms its material reads
+ * (`indoorModelMaterial`): how far it stands under the rock, the torches' light there (CPU),
+ * its view of each mouth and their bounce (`figurePortalLight`), and the mouths (camera-relative).
+ */
+export class IndoorLight {
+  /** 0 under the sky, 1 under the rock (`shelter`). */
+  readonly shelter = uniform(0);
+  /** Torch light and the warm floor of light at the figure (linear, display units, before albedo). */
+  readonly torches = uniform(new Vector3());
+  /** Entry's and exit's view, entry's and exit's bounce. */
+  readonly portal = uniform(new Vector4());
+  readonly mouth0 = uniform(new Vector3());
+  readonly mouth1 = uniform(new Vector3());
+  /** The figure's place (planet-centered, m), set by its owner each frame before the scene draws. */
+  readonly at = new Vec3d();
+  /** Whether `at` holds a figure this frame. */
+  active = false;
+
+  /** Back to the open air. */
+  clear(): void {
+    this.shelter.value = 0;
+    this.torches.value.set(0, 0, 0);
+    this.portal.value.set(0, 0, 0, 0);
+  }
+}
+
+/**
+ * A model material lit as `litModelMaterial` under the sky and by the tunnel's light under the
+ * rock (`IndoorLight`), for figures that walk into a bore.
+ */
+export function indoorModelMaterial(L: PlanetLighting, indoor: IndoorLight): MeshBasicNodeMaterial {
+  const m = new MeshBasicNodeMaterial({ side: DoubleSide });
+  const albedo = attribute('color', 'vec3').mul(attribute('ao', 'float')) as V3;
+  m.colorNode = Fn(() => {
+    const outdoor = L.shadeDiffuse(albedo, normalWorld as V3, positionWorld as V3).toVar();
+    const lit = outdoor.toVar();
+    If(indoor.shelter.greaterThan(0), () => {
+      const m0 = mouthLight(L, indoor.mouth0 as unknown as V3).opening;
+      const m1 = mouthLight(L, indoor.mouth1 as unknown as V3).opening;
+      const p = indoor.portal;
+      const inside = albedo.mul(
+        m0
+          .mul(p.x.add(p.z.mul(INDOOR.bounce)))
+          .add(m1.mul(p.y.add(p.w.mul(INDOOR.bounce))))
+          .add(indoor.torches),
+      );
+      lit.assign(mix(outdoor, inside, indoor.shelter));
+    });
+    return lit;
+  })();
+  return m;
+}
 
 interface Built {
   bore: Mesh;
@@ -108,11 +205,20 @@ export class TunnelLayer {
   /** Chunks built per frame at most. */
   buildPerFrame = 2;
   /** A torch's light on a wall facing it at a meter (display units, before albedo). */
-  readonly torchLight = uniform(5);
+  readonly torchLight = uniform(TORCH_LIGHT);
   /** A torch's light falls to a quarter at this distance (m), and on as its inverse fourth power. */
-  readonly torchReach = uniform(3.2);
-  /** The flames' brightness (display units). */
-  readonly flameBrightness = uniform(3.5);
+  readonly torchReach = uniform(TORCH_REACH);
+  /** The flames' brightness (display units): bright under the indoor exposure too. */
+  readonly flameBrightness = uniform(1.6);
+  /**
+   * The camera's enclosure, 0..1 (`enclosure`): 0 outside every bore, rising to 1 a few tens of
+   * meters in. As of the last `update`.
+   */
+  enclosure = 0;
+  /** How far in from the nearer face the camera stands (m; 0 outside every bore). */
+  inward = 0;
+  /** The bore's aerial perspective: 1 seen from outside, 0 once the camera is inside. */
+  private readonly boreAir = uniform(1);
   readonly stats = { tunnels: 0, chunks: 0, drawn: 0, triangles: 0 };
   private records: TunnelRecord[] = [];
   private chunks: TunnelChunk[] = [];
@@ -126,6 +232,17 @@ export class TunnelLayer {
   private readonly plugs = new Set<number>();
   private frame = 0;
   private near: number[] = [];
+  /** Per tunnel, lazily: the planes of its line (`linePlanes`), its torches and its samplers. */
+  private planes: (Vec3d[] | undefined)[] = [];
+  private layouts: (TorchLayout | undefined)[] = [];
+  private samplers: ([BoreSampler, BoreSampler] | undefined)[] = [];
+  /** Per tunnel: each mouth's point of light (planet-centered) and its face's frame. */
+  private mouths: ({ at: [Vec3d, Vec3d]; frames: ReturnType<typeof tunnelFrame>[] } | undefined)[] =
+    [];
+  /** The tunnels near the camera, and where the camera lies in each (as of the last update). */
+  private nearTunnels: { index: number; place: TunnelPlace }[] = [];
+  private readonly eyeAt = new Vec3d();
+  private readonly scratch = new Vec3d();
 
   constructor(
     private readonly terrain: TerrainRenderer | null,
@@ -141,34 +258,53 @@ export class TunnelLayer {
     this.clear();
     this.records = al ? tunnelRecords(al) : [];
     this.radius = al?.radius ?? 1;
+    this.planes = [];
+    this.layouts = [];
+    this.samplers = [];
+    this.mouths = [];
+    this.nearTunnels = [];
     this.keys = this.records.map((t) => tunnelKey(seed, t));
     this.chunks = this.records.flatMap((t, i) => tunnelChunks(t, i, this.radius));
     this.stats.tunnels = this.records.length;
     this.stats.chunks = this.chunks.length;
   }
 
-  /** The bore's material: the kit's colors under torch light and the mouths' daylight. */
+  /**
+   * The bore's material: the kit's colors under torch light, shaded as the world outside the
+   * portal faces and by the mouths' light inside (D-114).
+   */
   private boreMaterial(): MeshBasicNodeMaterial {
     const L = this.lighting;
     const m = new MeshBasicNodeMaterial({ side: DoubleSide });
     const apIn = varyingProperty('vec3', 'vTunnelInscatter');
     const apTr = varyingProperty('vec3', 'vTunnelTransmittance');
+    const mouthOpening = [0, 1].map((k) => varyingProperty('vec3', `vTunnelMouth${k}`));
+    const mouthSun = [0, 1].map((k) => varyingProperty('vec3', `vTunnelMouthSun${k}`));
     const local = attribute('position', 'vec3');
-    m.positionNode = Fn(() => {
-      const ap = L.atmosphere.aerialPerspective(modelWorldMatrix.mul(vec4(local, 1)).xyz as V3, 6);
-      apIn.assign(ap.inscatter);
-      apTr.assign(ap.transmittance);
-      return local;
-    })();
     const objectVector = (key: string) =>
       uniform(new Vector4()).onObjectUpdate(
         ({ object }) =>
           ((object as Mesh | undefined)?.userData[key] as Vector4 | undefined) ?? NONE,
       );
     // Per chunk: (first torch's arc length, spacing, count, first side) and
-    // (entry face, exit face, half-width, the portal torches' offset).
+    // (entry face, exit face, half-width, the portal torches' offset); per mouth, its point of
+    // light (camera-relative) and the sun in its face's frame (along, right, up).
     const torch = objectVector('torch');
     const mouth = objectVector('mouth');
+    const mouthAt = [objectVector('mouthAt0'), objectVector('mouthAt1')];
+    const sunAt = [objectVector('sun0'), objectVector('sun1')];
+    m.positionNode = Fn(() => {
+      const ap = L.atmosphere.aerialPerspective(modelWorldMatrix.mul(vec4(local, 1)).xyz as V3, 6);
+      apIn.assign(ap.inscatter);
+      apTr.assign(ap.transmittance);
+      // The light at each mouth, the same for the whole chunk: worked out per vertex.
+      for (const k of [0, 1]) {
+        const light = mouthLight(L, mouthAt[k]!.xyz as V3);
+        mouthOpening[k]!.assign(light.opening);
+        mouthSun[k]!.assign(light.sun);
+      }
+      return local;
+    })();
     m.colorNode = Fn(() => {
       const bore = attribute('bore', 'vec3');
       const s = bore.x;
@@ -177,10 +313,49 @@ export class TunnelLayer {
       const nb = normalize(attribute('boreNormal', 'vec3'));
       const normal = normalize(attribute('normal', 'vec3')) as V3;
       const albedo = attribute('color', 'vec3') as V3;
-      // Daylight from the mouths, full outside their faces.
+      const portal = attribute('portal', 'vec4');
+      const sight = attribute('sight', 'vec2');
+      // Under the sky outside the faces, under the rock from INDOOR.shelter m in.
       const inward = min(s.sub(mouth.x), mouth.y.sub(s));
-      const day = exp(max(inward, 0).div(-3.5));
-      const outdoor = L.shadeDiffuse(albedo, normal, positionWorld as V3).mul(day);
+      const open = float(1)
+        .sub(smoothstep(0, INDOOR.shelter, inward))
+        .toVar();
+      const outdoor = vec3(0).toVar();
+      If(open.greaterThan(0), () => {
+        outdoor.assign(L.shadeDiffuse(albedo, normal, positionWorld as V3));
+      });
+      // The mouths' light: the opening's view and its bounce, baked per vertex.
+      const fromMouths = (mouthOpening[0] as V3)
+        .mul(portal.x.add(portal.z.mul(INDOOR.bounce)))
+        .add((mouthOpening[1] as V3).mul(portal.y.add(portal.w.mul(INDOOR.bounce))));
+      // The sun through a mouth: the fragment's ray toward it, followed in the face's frame
+      // back to the face, passes inside the opening's profile.
+      const B = mouth.z;
+      const rho = min(float(TUNNEL.rise), B);
+      const through = (sun: V4, face: F, dir: number, seen: F): F => {
+        const g = s.sub(face).mul(dir);
+        const out = sun.x.mul(-dir);
+        const t = g.div(max(out, 1e-4));
+        const uu = u.add(t.mul(sun.y));
+        const vv = v.add(t.mul(sun.z));
+        const x = abs(uu).div(B);
+        const arch = rho.mul(sqrt(max(float(1).sub(x.mul(x)), 0))).add(TUNNEL.spring);
+        const inside = smoothstep(-0.08, 0.08, B.sub(abs(uu)))
+          .mul(smoothstep(-0.08, 0.08, vv))
+          .mul(smoothstep(-0.08, 0.08, arch.sub(vv)));
+        return select(
+          out.greaterThan(0.01).and(g.greaterThan(0)),
+          inside.mul(smoothstep(0.3, 0.8, seen)),
+          float(0),
+        ) as F;
+      };
+      const facing = max(dot(normal, L.sunDirection), 0);
+      const sunlit = (mouthSun[0] as V3)
+        .mul(through(sunAt[0]!, mouth.x as F, 1, sight.x as F))
+        .add((mouthSun[1] as V3).mul(through(sunAt[1]!, mouth.y as F, -1, sight.y as F)))
+        .mul(facing);
+      const indoor = albedo.mul(fromMouths.add(sunlit));
+      const daylight = select(open.greaterThanEqual(1), outdoor, mix(indoor, outdoor, open));
       const reach2 = this.torchReach.mul(this.torchReach);
       /** One torch's light at the fragment: its falloff, the face's facing and a flicker. */
       const light = (ts: F, tu: F, tv: F, k: F): F => {
@@ -217,7 +392,15 @@ export class TunnelLayer {
       const torches = vec3(...TORCH_COLOR)
         .mul(this.torchLight.mul(sum))
         .add(vec3(...TUNNEL_AMBIENT));
-      return L.applyAerial(outdoor.add(albedo.mul(torches)) as V3, apIn as V3, apTr as V3);
+      // Seen from inside, the air in the bore is the bore's: no haze.
+      const air = this.boreAir;
+      const inscatter = select(air.lessThan(1), (apIn as V3).mul(air), apIn as V3);
+      const transmittance = select(air.lessThan(1), mix(vec3(1), apTr as V3, air), apTr as V3);
+      return L.applyAerial(
+        daylight.add(albedo.mul(torches)) as V3,
+        inscatter as V3,
+        transmittance as V3,
+      );
     })();
     return m;
   }
@@ -244,7 +427,11 @@ export class TunnelLayer {
       (this.terrain?.exaggerationUniform.value ?? 1) === 1;
     this.group.visible = show;
     this.plugs.clear();
+    this.nearTunnels = [];
+    this.enclosure = 0;
+    this.inward = 0;
     if (!show) {
+      this.boreAir.value = 1;
       this.terrain?.setPlugged('tunnels', new Set());
       return;
     }
@@ -268,6 +455,7 @@ export class TunnelLayer {
       b.lastUsed = this.frame;
       placeCameraRelative(b.bore, b.origin, eye);
       b.bore.visible = true;
+      this.setMouths(b.bore, this.chunks[i]!.tunnel, eye);
       for (const r of b.recesses) {
         placeCameraRelative(r.mesh, r.mesh.userData.origin as Vec3d, eye);
         this.plugs.add(r.plug);
@@ -292,6 +480,159 @@ export class TunnelLayer {
     this.stats.drawn = drawn;
     this.stats.triangles = tris;
     this.terrain?.setPlugged('tunnels', new Set(this.plugs));
+    this.locate(eye);
+  }
+
+  /** The tunnel's mouths for chunk mesh `mesh`: their points of light and the sun in their faces' frames. */
+  private setMouths(mesh: Mesh, index: number, eye: Readonly<Vec3d>): void {
+    const m = this.mouthsOf(index);
+    const sun = this.lighting.sunDirection.value;
+    for (const end of [0, 1] as const) {
+      const at = m.at[end];
+      const rel = (mesh.userData[`mouthAt${end}`] ??= new Vector4()) as Vector4;
+      rel.set(at.x - eye.x, at.y - eye.y, at.z - eye.z, 0);
+      const { f, r, u } = m.frames[end]!;
+      const v = (mesh.userData[`sun${end}`] ??= new Vector4()) as Vector4;
+      v.set(
+        sun.x * f.x + sun.y * f.y + sun.z * f.z,
+        sun.x * r.x + sun.y * r.y + sun.z * r.z,
+        sun.x * u.x + sun.y * u.y + sun.z * u.z,
+        0,
+      );
+    }
+  }
+
+  /**
+   * Each mouth's point of light: on the bore's line 2 m out from its face, half the crown's
+   * height over the floor, where the opening's light is read (sun, sky, clouds, the terrain's
+   * shadow); and the face's frame.
+   */
+  private mouthsOf(index: number): NonNullable<TunnelLayer['mouths'][number]> {
+    let m = this.mouths[index];
+    if (!m) {
+      const t = this.records[index]!;
+      const R = this.radius;
+      const lift = crownHeight(t.halfWidth) / 2;
+      const point = (end: 0 | 1) => {
+        const face = t.portals[end];
+        const s = Math.min(t.s.at(-1)!, Math.max(0, face + (end === 0 ? -2 : 2)));
+        return tunnelPoint(t, s, R, lift);
+      };
+      m = {
+        at: [point(0), point(1)],
+        frames: [tunnelFrame(t, t.portals[0]), tunnelFrame(t, t.portals[1])],
+      };
+      this.mouths[index] = m;
+    }
+    return m;
+  }
+
+  private planesOf(index: number): Vec3d[] {
+    return (this.planes[index] ??= linePlanes(this.records[index]!.points));
+  }
+
+  /**
+   * Where the camera stands among the near tunnels: its enclosure, the bore's air and the
+   * near tunnels for `boxes` and `lightFigure`.
+   */
+  private locate(eye: Readonly<Vec3d>): void {
+    const R = this.radius;
+    const seen = new Set<number>();
+    let best: { index: number; place: TunnelPlace; inward: number } | null = null;
+    const radial = this.scratch.copy(eye).normalize();
+    for (const i of this.near) {
+      const c = this.chunks[i]!;
+      if (seen.has(c.tunnel)) continue;
+      // Only chunks whose bounding circle comes within 100 m of the eye, along the ground.
+      const along = Math.acos(Math.min(1, c.center.dot(radial))) * R;
+      if (along > c.radius + 100) continue;
+      seen.add(c.tunnel);
+      const place = tunnelPlace(this.records[c.tunnel]!, this.planesOf(c.tunnel), eye, R);
+      if (!place) continue;
+      this.nearTunnels.push({ index: c.tunnel, place });
+      const inward = inwardDistance(this.records[c.tunnel]!, place);
+      if (inward > 0 && (!best || inward > best.inward)) best = { index: c.tunnel, place, inward };
+    }
+    if (!best) {
+      this.boreAir.value = 1;
+      return;
+    }
+    this.inward = best.inward;
+    this.enclosure = enclosure(best.inward);
+    this.boreAir.value = 1 - shelter(best.inward);
+    // The nearer mouth's opening, from its middle.
+  }
+
+  /**
+   * Boxes of bore air around the camera that precipitation and the volumetrics keep out of
+   * (`boreBoxes`), as 12 numbers each with the centers camera-relative: 14 m pieces within 56 m
+   * along the bore, then 100 m pieces out to 456 m each way, at most `MAX_BOXES`. Returns how
+   * many.
+   */
+  boxes(eye: Readonly<Vec3d>, out: number[]): number {
+    out.length = 0;
+    let n = 0;
+    const R = this.radius;
+    for (const { index, place } of this.nearTunnels) {
+      if (Math.abs(place.lateral) > 60 || Math.abs(place.height) > 60) continue;
+      const t = this.records[index]!;
+      const s = place.s;
+      const at = out.length;
+      n += boreBoxes(t, s - 56, s + 56, R, 14, Math.min(8, MAX_BOXES - n), out);
+      n += boreBoxes(t, s - 456, s - 56, R, 100, Math.min(4, MAX_BOXES - n), out);
+      n += boreBoxes(t, s + 56, s + 456, R, 100, Math.min(4, MAX_BOXES - n), out);
+      for (let k = at; k < out.length; k += 12) {
+        out[k] = out[k]! - eye.x;
+        out[k + 1] = out[k + 1]! - eye.y;
+        out[k + 2] = out[k + 2]! - eye.z;
+      }
+      if (n >= MAX_BOXES) break;
+    }
+    return n;
+  }
+
+  /**
+   * Sets `light`'s uniforms for a figure at `light.at` (planet-centered), camera at `eye`: the
+   * tunnel's light under the rock, the open air elsewhere.
+   */
+  lightFigure(light: IndoorLight, eye: Readonly<Vec3d>): void {
+    light.clear();
+    if (!light.active || !this.group.visible) return;
+    const R = this.radius;
+    const x = this.eyeAt.copy(light.at);
+    for (const { index } of this.nearTunnels) {
+      const t = this.records[index]!;
+      const place = tunnelPlace(t, this.planesOf(index), x, R);
+      if (!place) continue;
+      const inward = inwardDistance(t, place);
+      if (inward <= 0) continue;
+      light.shelter.value = shelter(inward);
+      const layout = (this.layouts[index] ??= torchLayout(t));
+      const offset = portalTorches(t, t.portals[0], 1)[1]![1];
+      const torch = torchLightAt(
+        t,
+        layout,
+        offset,
+        place,
+        this.torchLight.value,
+        this.torchReach.value,
+      );
+      light.torches.value.set(
+        TORCH_COLOR[0] * torch + TUNNEL_AMBIENT[0],
+        TORCH_COLOR[1] * torch + TUNNEL_AMBIENT[1],
+        TORCH_COLOR[2] * torch + TUNNEL_AMBIENT[2],
+      );
+      const samplers = (this.samplers[index] ??= [
+        new BoreSampler(t, 0, R),
+        new BoreSampler(t, 1, R),
+      ]);
+      const p = figurePortalLight(samplers, x, place);
+      light.portal.value.set(...p);
+      const m = this.mouthsOf(index);
+      light.mouth0.value.set(m.at[0].x - eye.x, m.at[0].y - eye.y, m.at[0].z - eye.z);
+      light.mouth1.value.set(m.at[1].x - eye.x, m.at[1].y - eye.y, m.at[1].z - eye.z);
+      return;
+    }
   }
 
   /**
@@ -316,6 +657,8 @@ export class TunnelLayer {
     geo.setAttribute('color', new BufferAttribute(g.color, 3));
     geo.setAttribute('bore', new BufferAttribute(g.bore, 3));
     geo.setAttribute('boreNormal', new BufferAttribute(g.boreNormal, 3));
+    geo.setAttribute('portal', new BufferAttribute(g.portal, 4));
+    geo.setAttribute('sight', new BufferAttribute(g.sight, 2));
     const bore = new Mesh(geo, this.material);
     bore.frustumCulled = false;
     const tl = torchLayout(t);

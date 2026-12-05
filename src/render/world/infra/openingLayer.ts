@@ -5,9 +5,10 @@
  * recess each shows while the terrain keeps its opening closed because the drawn surface lies
  * off the true one by more than the collar (`syncRecesses`, after the terrain's update).
  *
- * The throat's rock takes the world's light fading with its depth in (as a bore's does at its
- * mouths, `tunnelLayer.ts`) and the tunnels' dim floor of light; WP-2.36 brings the interiors'
- * own light. Hidden above `maxAltitude` and while the terrain is exaggerated.
+ * The throat's rock takes the world's light fading with its depth in (as a bore's did at its
+ * mouths before WP-2.36a, which lit the bores by their mouths alone) and a dim floor of light;
+ * the throats wait for the natural caves (WP-2.37) to be lit as the bores are. Hidden above
+ * `maxAltitude` and while the terrain is exaggerated.
  */
 import {
   BufferAttribute,
@@ -40,9 +41,15 @@ import type { PlanetLighting } from '../lighting/planetLighting';
 import type { TerrainRenderer } from '../terrain/terrainRenderer';
 import { buildRecess, buildThroat, RECESS_COLOR, THROAT_ROCK } from './openingKit';
 import type { ThroatGeometry } from './openingKit';
-import { TUNNEL_AMBIENT } from './tunnelLayer';
 
 type V3 = Node<'vec3'>;
+
+/**
+ * The throats' warm floor of light (linear, display units): WP-2.2e's tunnels' own, which the
+ * tunnels lowered for their indoor exposure in WP-2.36a; the sample throats keep it until the
+ * natural caves (WP-2.37) light them as the bores are.
+ */
+const THROAT_AMBIENT = [0.03, 0.024, 0.019] as const;
 
 /** The world's light falls to 1/e this far (m) into a slope's throat, and down a shaft. */
 const DAYLIGHT_FADE = { slope: 3.5, shaft: 6 } as const;
@@ -98,7 +105,7 @@ function throatMaterial(L: PlanetLighting, fade: number): MeshBasicNodeMaterial 
     const day = exp(max(attribute('depth', 'float'), 0).div(-fade));
     const lit = L.shadeDiffuse(albedo, n, positionWorld as V3)
       .mul(day)
-      .add(albedo.mul(vec3(...TUNNEL_AMBIENT)));
+      .add(albedo.mul(vec3(...THROAT_AMBIENT)));
     return L.applyAerial(lit as V3, apIn as V3, apTr as V3);
   })();
   return m;
