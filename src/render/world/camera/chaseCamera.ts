@@ -19,7 +19,10 @@
  *   below the ground: the eye stays 1.5 m above it, and samples along the line
  *   from the target to the eye lift it over rising terrain; a rig with `pullIn`
  *   (the walker's) pulls the eye in along that line instead, so it can look up from
- *   just above the ground. A `rigid` rig has no rotation lag.
+ *   just above the ground. A `rigid` rig has no rotation lag. With the layered ground
+ *   (`layersAt`, D-111) the same march stops at a tunnel's ceiling and walls: a sample must
+ *   lie `PULL_CLEARANCE` over its floor and under its ceiling, and a sample in the rock beside
+ *   the bore has no floor, so the boom shortens inside the bore rather than poking into the hill.
  * - **Zoom.** `zoom` scales the rig's distances, so the framing's angles hold; 1 is
  *   the rig.
  */
@@ -141,6 +144,13 @@ export class ChaseCamera {
   /** The displayed ground height at a unit direction, or null if unknown: the scene gives the
    * drawn surface with its snow (WP-2.47), so the eye keeps its clearance from the snow. */
   groundAt: ((d: Readonly<Vec3d>) => number | null) | null = null;
+  /**
+   * The layered ground at a unit direction for a point `h` m high (D-111): the highest floor at
+   * or under it (−Infinity where none: the rock) and the ceiling over that floor, null if
+   * unknown. A pullIn rig marches against it, where given, instead of `groundAt`.
+   */
+  layersAt: ((d: Readonly<Vec3d>, h: number) => { floor: number; ceiling: number } | null) | null =
+    null;
   /** Highest displayed terrain (m), for the far plane. */
   terrainMaxHeight: Meters = 0;
 
@@ -364,8 +374,10 @@ export class ChaseCamera {
       .addScaled(back, this.dist)
       .addScaled(u, this.lift * cp);
     // Terrain: keep the eye and the line to it above the ground.
-    if (this.groundAt && rig.pullIn) {
-      // March out from the target; the eye stops short of the first sample under the ground.
+    const layers = this.layersAt;
+    if ((this.groundAt || layers) && rig.pullIn) {
+      // March out from the target; the eye stops short of the first sample under the ground,
+      // or, on the layered ground, outside its floor and ceiling (a tunnel's arch and walls).
       const out = eye.clone().sub(t.pos);
       const len = out.length();
       const steps = 16;
@@ -373,9 +385,20 @@ export class ChaseCamera {
       for (let i = 1; i <= steps; i++) {
         const p = t.pos.clone().addScaled(out, i / steps);
         const r = p.length();
-        const g = this.groundAt(p.clone().scale(1 / r));
-        if (g === null) continue;
-        if (r - this.radius - Math.max(0, g) < PULL_CLEARANCE) {
+        const d = p.clone().scale(1 / r);
+        const h = r - this.radius;
+        let blocked: boolean;
+        if (layers) {
+          const c = layers(d, h);
+          if (c === null) continue;
+          blocked =
+            h - Math.max(0, c.floor) < PULL_CLEARANCE || c.ceiling - h < PULL_CLEARANCE;
+        } else {
+          const g = this.groundAt!(d);
+          if (g === null) continue;
+          blocked = h - Math.max(0, g) < PULL_CLEARANCE;
+        }
+        if (blocked) {
           keep = (i - 1) / steps;
           break;
         }
@@ -388,7 +411,9 @@ export class ChaseCamera {
           : this.boom + (allowed - this.boom) * Math.min(1, dt * PULL_EASE);
       if (this.boom < len) eye.copy(t.pos).addScaled(out, this.boom / Math.max(len, 1e-6));
       const r = eye.length();
-      const g = this.groundAt(eye.clone().scale(1 / r));
+      const d = eye.clone().scale(1 / r);
+      const c = layers ? layers(d, r - this.radius) : null;
+      const g = c && c.floor > -Infinity ? c.floor : (this.groundAt?.(d) ?? null);
       this.height = r - this.radius - Math.max(0, g ?? 0);
     } else if (this.groundAt) {
       let raise = 0;

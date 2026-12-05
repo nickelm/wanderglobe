@@ -44,6 +44,8 @@ import {
   validateCorridor,
 } from './corridor';
 import type { CorridorEdit } from './corridor';
+import { GroundLayers, NO_INTERIORS } from './ground';
+import type { GroundInteriors } from './ground';
 import { padWeight, preparePad } from './pad';
 import type { PadEdit, PreparedPad } from './pad';
 
@@ -82,6 +84,11 @@ export interface TerrainEditsOptions {
   corridors?: readonly CorridorEdit[];
   /** The river index whose carved channels stay last; none protects nothing. */
   channels?: ChannelSource | null;
+  /**
+   * The tunnels' interiors and the terrain's openings (D-262): the layered ground's (`layers`,
+   * ground.ts). They change no height: the terrain under an opening is discarded, not edited.
+   */
+  interiors?: GroundInteriors;
 }
 
 /** The corridor segments near a tile, grouped by corridor (each group sorted by id). */
@@ -114,6 +121,8 @@ function tileCap(k: TileKey): { c: Vec3d; angle: number } {
 
 export class TerrainEdits {
   readonly radius: number;
+  /** The layered ground's interiors and openings (ground.ts, D-111). */
+  readonly layers: GroundLayers;
   readonly pads: readonly PadEdit[];
   private readonly prepared: PreparedPad[];
   private readonly seg: Float64Array;
@@ -125,6 +134,7 @@ export class TerrainEdits {
 
   constructor(opts: TerrainEditsOptions) {
     this.radius = opts.radius;
+    this.layers = new GroundLayers(opts.radius, opts.interiors ?? NO_INTERIORS);
     this.pads = opts.pads ?? [];
     this.prepared = this.pads.map((p) => preparePad(p, opts.radius));
     const corridors = (opts.corridors ?? []).map((c, i) => {

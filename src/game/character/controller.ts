@@ -14,7 +14,13 @@
  *   step; a larger drop is a fall.
  * - **Jumping and falling.** A jump leaves the ground at the speed that reaches JUMP_HEIGHT,
  *   keeps its horizontal velocity, and allows AIR_CONTROL of the ground's acceleration; gravity
- *   brings it back to the ground, which it lands on without a bounce.
+ *   brings it back to the ground, which it lands on without a bounce, and a ceiling stops it.
+ * - **Layers** (D-111, WP-2.35b). Where the ground gives its layered queries (`layers`: the
+ *   floor at or under the feet plus a reach, and the ceiling over it, `world/edits/ground.ts`),
+ *   the body walks on whichever floor it stands on, the terrain or a tunnel's, and a move is
+ *   refused where the column ahead has no floor within reach (a tunnel's wall, the rock) or a
+ *   ceiling lower than the body (BODY_HEIGHT over the higher of the feet and the floor). With a
+ *   plain height function, the one surface is the floor everywhere and nothing roofs it.
  *
  * Speeds and limits are tuning values for feel (P-019's table and crossing times set them in
  * WP-2.24).
@@ -46,6 +52,8 @@ export const CHARACTER_TUNING = {
   gravity: 9.81,
   /** Share of the ground's acceleration available in the air. */
   airControl: 0.2,
+  /** The body's height (m): a move is refused under a lower ceiling. */
+  bodyHeight: 1.8,
 };
 
 /** What the controller reads each step: −1..1 each, from the input layer's intent. */
@@ -60,10 +68,22 @@ export interface CharacterInput {
   jump: boolean;
 }
 
+/** A column of the layered ground: its floor (−Infinity where none is within reach) and ceiling (m). */
+export interface CharacterColumn {
+  floor: number;
+  ceiling: number;
+}
+
 /** The ground as the controller sees it: height above sea level (m) and water, or null if unknown. */
 export interface CharacterGround {
+  /** The surface: the highest ground over a direction. */
   height(d: Readonly<Vec3d>): number | null;
   water?(d: Readonly<Vec3d>): boolean | null;
+  /**
+   * The layered ground (D-111): the highest floor at or under `feet + reach` and the ceiling over
+   * it, null if unknown. Without it, the surface is the floor everywhere.
+   */
+  layers?(d: Readonly<Vec3d>, feet: number, reach: number): CharacterColumn | null;
 }
 
 const north = new Vec3d();
@@ -96,15 +116,33 @@ export class CharacterController {
     readonly ground: CharacterGround,
   ) {}
 
-  /** Puts the character over `dir`, facing `heading`, standing still on the ground there. */
-  place(dir: Readonly<Vec3d>, heading: number): void {
+  /**
+   * Puts the character over `dir`, facing `heading`, standing still on the ground there: the
+   * highest floor at or under `feet` (m; the top surface by default, so a tunnel's floor is
+   * reached by putting it down at the floor's height).
+   */
+  place(dir: Readonly<Vec3d>, heading: number, feet = Infinity): void {
     this.spot.copy(dir).normalize();
     this.heading = wrap(heading);
     this.velocity.forward = this.velocity.right = 0;
     this.climb = 0;
-    const g = this.ground.height(this.spot);
+    const c = this.column(this.spot, feet, this.tuning.stepHeight);
+    const g = c && c.floor > -Infinity ? c.floor : null;
     this.height = Math.max(0, g ?? 0);
     this.onGround = g !== null;
+  }
+
+  /** The column at `d` for feet `feet` m high and a reach over them: the layers', or the surface's. */
+  column(d: Readonly<Vec3d>, feet: number, reach: number): CharacterColumn | null {
+    if (this.ground.layers) return this.ground.layers(d, feet, reach);
+    const g = this.ground.height(d);
+    return g === null ? null : { floor: g, ceiling: Infinity };
+  }
+
+  /** The room over the feet (m): the ceiling less the feet's height, Infinity in the open. */
+  headroom(): number {
+    const c = this.column(this.spot, this.height, this.tuning.stepHeight);
+    return c ? c.ceiling - this.height : Infinity;
   }
 
   /** Horizontal speed (m/s). */
@@ -164,7 +202,9 @@ export class CharacterController {
     }
 
     // Vertical: on the ground follow it, in the air fall under gravity.
-    const g = this.ground.height(this.spot);
+    const col = this.column(this.spot, this.height, t.stepHeight);
+    // No floor under the feet (the rock): hold where they are.
+    const g = col && col.floor > -Infinity ? col.floor : null;
     if (this.onGround) {
       if (g === null) return;
       const drop = this.height - g;
@@ -180,7 +220,12 @@ export class CharacterController {
     if (g === null) return;
     this.climb -= t.gravity * dt;
     this.height += this.climb * dt;
-    if (g !== null && this.height <= g) {
+    // A ceiling stops a jump.
+    if (col && this.height + t.bodyHeight > col.ceiling) {
+      this.height = Math.max(g, col.ceiling - t.bodyHeight);
+      this.climb = Math.min(0, this.climb);
+    }
+    if (this.height <= g) {
       this.height = g;
       this.climb = 0;
       this.onGround = true;
@@ -190,8 +235,14 @@ export class CharacterController {
   /** Whether the feet may move to `to` (a step `move` of `dist` m from the spot). */
   private canEnter(to: Vec3d, step: Vec3d, dist: number): boolean {
     const t = this.tuning;
-    const g = this.ground.height(to);
-    if (g === null) return false;
+    // The floor ahead within what any allowed move could climb.
+    const c = this.column(to, this.height, t.stepHeight + dist * t.maxSlope);
+    if (c === null) return false;
+    // No floor within reach: a wall, the rock beside a tunnel, or a rise too steep.
+    if (c.floor === -Infinity) return false;
+    const g = c.floor;
+    // No room for the body under the ceiling.
+    if (c.ceiling - Math.max(g, this.height) < t.bodyHeight) return false;
     if (this.ground.water?.(to) === true && g < t.wadeDepth) return false;
     // In the air the feet pass over anything below them and stop at anything above.
     if (!this.onGround) return g <= this.height + t.stepHeight;
@@ -200,7 +251,10 @@ export class CharacterController {
       .copy(this.spot)
       .addScaled(step, t.slopeProbe / Math.max(dist, 1e-6) / this.radius)
       .normalize();
-    const ahead = this.ground.height(probe) ?? g;
+    const a = this.column(probe, this.height, t.stepHeight + t.slopeProbe * t.maxSlope);
+    // A wall within the probe's reach stops the move as a steep rise does.
+    if (a && a.floor === -Infinity) return false;
+    const ahead = a?.floor ?? g;
     const rise = Math.max(g, ahead) - this.height;
     if (rise <= t.stepHeight) return true;
     return (ahead - this.height) / t.slopeProbe <= t.maxSlope;

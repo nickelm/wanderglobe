@@ -33,6 +33,7 @@ import { CLASS_KEYS, UNROUTED } from './link';
 import { FORMATION_HALF_WIDTH } from './pieces';
 import { archHeight, OPENING, OPENING_KIND, OpeningList } from '../edits/openings';
 import type { Openings } from '../edits/openings';
+import type { BoreInterior, CuttingInterior, GroundInteriors } from '../edits/ground';
 
 /** The tunnels' proportions and spacings (m). */
 export const TUNNEL = {
@@ -63,6 +64,10 @@ export const TUNNEL = {
   holeMargin: OPENING.margin,
   /** The sett apron before each portal, over which the terrain opens above the floor (m). */
   apron: 2.5,
+  /** The apron reaches this far past the bore's walls to either side (m). */
+  apronSide: 1.2,
+  /** The aprons' and the cuttings' paving stands this far over the floor (m). */
+  pave: 0.05,
 } as const;
 
 /**
@@ -468,4 +473,40 @@ export function tunnelMouthSegments(records: readonly TunnelRecord[], R: number)
     }
   }
   return out.build();
+}
+
+/**
+ * The layered ground's interiors of `records` (`world/edits/ground.ts`, D-111): each bore's floor
+ * along its design line between its faces, its apron (or a short overlap with its cutting) past
+ * each face, each walled cutting's paved floor and walls, and the mouths' openings.
+ */
+export function tunnelInteriors(records: readonly TunnelRecord[], R: number): GroundInteriors {
+  /** A bore's floor runs this far (m) into the cutting before a face, so the two overlap. */
+  const overlap = 0.5;
+  const bores: BoreInterior[] = records.map((t) => ({
+    points: t.points,
+    floor: t.design,
+    s: t.s,
+    halfWidth: t.halfWidth,
+    spring: TUNNEL.spring,
+    faces: t.portals,
+    aprons: [t.approaches[0] ? overlap : TUNNEL.apron, t.approaches[1] ? overlap : TUNNEL.apron],
+    apronHalfWidths: [0, 1].map((e) =>
+      t.approaches[e] ? t.halfWidth : t.halfWidth + TUNNEL.apronSide,
+    ) as [number, number],
+    pave: TUNNEL.pave,
+  }));
+  const cuttings: CuttingInterior[] = records.flatMap((t) =>
+    t.approaches
+      .filter((ap): ap is MouthApproach => ap !== null && ap.points.length > 1)
+      .map((ap) => ({
+        points: ap.points,
+        floor: ap.floor,
+        wall: ap.wall,
+        halfWidth: ap.halfWidth,
+        thick: CUTTING.thick,
+        pave: TUNNEL.pave,
+      })),
+  );
+  return { bores, cuttings, openings: tunnelMouthSegments(records, R) };
 }

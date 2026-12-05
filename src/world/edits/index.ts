@@ -40,3 +40,5 @@ export {
   slopeMouthAt,
 } from './openings';
 export type { OpeningKind, Openings, OpeningSite, Shaft, SlopeMouth } from './openings';
+export { GROUND, GroundLayers, LayeredGround, NO_INTERIORS } from './ground';
+export type { BoreInterior, CuttingInterior, GroundColumn, GroundInteriors } from './ground';

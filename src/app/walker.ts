@@ -4,7 +4,8 @@
  * layer's intent (src/app/input/) and the one height function as the scene shows it (the drawn
  * surface where a tile is resident, the height service's grid elsewhere), steps it at a fixed
  * rate (`step`), draws it between its last two steps (`pose`) and hands the chase camera that
- * pose each frame. `WalkerFigure` draws it.
+ * pose each frame. `WalkerFigure` draws it. Where the world has tunnels, `layersAt` gives the
+ * controller the layered ground (D-111, `world/edits/ground.ts`), so it walks through them.
  *
  * Speeds and limits are tuning values for feel, not measurements of anyone.
  */
@@ -24,6 +25,7 @@ import type { ChaseRig, ChaseTarget } from '../render/world/camera/chaseCamera';
 import type { PlanetLighting } from '../render/world/lighting/planetLighting';
 import { localFrame } from '../world/edits/frame';
 import { CHARACTER_TUNING, CharacterController } from '../game/character/controller';
+import type { CharacterColumn } from '../game/character/controller';
 
 /** Turning speed on the keys (rad/s): the controller's. */
 export const TURN_RATE = CHARACTER_TUNING.turnRate;
@@ -63,6 +65,12 @@ export class Walker {
   groundAt: (d: Readonly<Vec3d>) => number | null = () => null;
   /** Whether a direction is water; null where nothing is known yet. */
   waterAt: ((d: Readonly<Vec3d>) => boolean | null) | null = null;
+  /**
+   * The layered ground over the same surface (D-111): the floor at or under `feet + reach` and the
+   * ceiling over it; null leaves the walker on the surface alone.
+   */
+  layersAt: ((d: Readonly<Vec3d>, feet: number, reach: number) => CharacterColumn | null) | null =
+    null;
   /** The pose drawn this frame, between the last two steps (`pose`). */
   readonly renderSpot = new Vec3d(0, 0, 1);
   renderHeading = 0;
@@ -75,6 +83,11 @@ export class Walker {
     this.body = new CharacterController(radius, {
       height: (d) => this.groundAt(d),
       water: (d) => this.waterAt?.(d) ?? null,
+      layers: (d, feet, reach) => {
+        if (this.layersAt) return this.layersAt(d, feet, reach);
+        const g = this.groundAt(d);
+        return g === null ? null : { floor: g, ceiling: Infinity };
+      },
     });
   }
 
@@ -111,9 +124,12 @@ export class Walker {
     return this.body.walked;
   }
 
-  /** Puts the walker over `dir`, facing `heading` (rad clockwise from north), standing still. */
-  setPlace(dir: Readonly<Vec3d>, heading: number): void {
-    this.body.place(dir, heading);
+  /**
+   * Puts the walker over `dir`, facing `heading` (rad clockwise from north), standing still on the
+   * highest floor at or under `feet` (m; the top surface by default, a tunnel's floor from under it).
+   */
+  setPlace(dir: Readonly<Vec3d>, heading: number, feet = Infinity): void {
+    this.body.place(dir, heading, feet);
     this.prevSpot.copy(this.body.spot);
     this.prevHeading = this.body.heading;
     this.prevGround = this.body.height;

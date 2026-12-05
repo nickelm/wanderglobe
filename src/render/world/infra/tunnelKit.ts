@@ -49,7 +49,7 @@ export const PORTAL_DEPTH = 10;
 /** The sett apron before each portal (m), as long as the terrain opens before the face. */
 export const APRON = TUNNEL.apron;
 /** The apron reaches this far beyond the opening on either side, under the jambs' feet (m). */
-export const APRON_SIDE = 1.2;
+export const APRON_SIDE = TUNNEL.apronSide;
 /** The portal spec's jambs reach this far beyond the opening (m, at full width). */
 const JAMB_WIDTH = 3;
 /** A portal's torches: their flames' height over the floor (m). */
