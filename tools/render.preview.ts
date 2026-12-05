@@ -72,6 +72,11 @@
  *          local hours, 14), with ALIGNMENTS=path; files render-<seed>-portal<n>.png;
  *          PORTAL_DIST=30,300,3000 instead frames each from that far out along its bore's line,
  *          raised with the distance (render-<seed>-portal<n>-<d>m.png; WP-2.35a),
+ *        VIEWS=bore puts the walker in a tunnel on the layered ground (WP-2.35b) and frames it
+ *          through the chase camera (BORE=n, default the longest; ALIGNMENTS=path; BORE_TIME
+ *          local hours, 14): bore-entry walking into the entry portal from its cutting, bore-mid
+ *          halfway through, bore-mid-far zoomed out to the boom's longest, bore-mid-orbit orbited
+ *          up and aside so the boom meets the arch and the wall (render-<seed>-bore-*.png),
  *        VIEWS=sites places WP-2.35a's sample openings, a mouth in a slope and a shaft, near
  *          tunnel portal SITE_NEAR (default 0; ALIGNMENTS=path) or at SITE_AT=lat,lon (deg), on
  *          the drawn ground, and frames each from SITE_DIST (30,300,3000) m
@@ -140,14 +145,16 @@ import {
 import { alignmentCorridors } from '../src/world/networks/alignments';
 import { PORTAL_VIEW, portalView, viewPose } from '../src/app/places';
 import { bearing } from '../src/app/bench/path';
-import { Walker, WalkerFigure, WALKER_RIG } from '../src/app/walker';
+import { Walker, WalkerFigure, WALKER_INSET, WALKER_RIG } from '../src/app/walker';
 import {
   OBSERVER_DEFAULT_FOV,
   OBSERVER_MIN_HEIGHT,
 } from '../src/render/world/camera/observerCamera';
 import {
+  tunnelDirection,
   tunnelFloor,
   tunnelFrame,
+  tunnelInteriors,
   tunnelPoint,
   tunnelRecords,
 } from '../src/world/networks/tunnels';
@@ -179,7 +186,13 @@ import type { WorldGraph } from '../src/world/graph/graph';
 import { COBBLE_RANGE, InfraScene, offsetPoint } from '../src/render/world/infra/infraScene';
 import { wonderStations } from '../src/render/world/camera/observerStations';
 import { sitedWonders, tileWonders, wonderWet } from '../src/render/common/terrain/tileWonders';
-import { globalMapSampler, shaftAt, slopeMouthAt, terrainEditsFor } from '../src/world/edits';
+import {
+  globalMapSampler,
+  LayeredGround,
+  shaftAt,
+  slopeMouthAt,
+  terrainEditsFor,
+} from '../src/world/edits';
 import type { OpeningSite } from '../src/world/edits';
 import { WeatherModel } from '../src/world/weather/model';
 import { buildWeatherClimate, meanGround } from '../src/world/weather/climate';
@@ -301,6 +314,12 @@ export interface PreviewView {
    * sample site of a kind (VIEWS=sites).
    */
   opening?: { kind: 'portal' | 'slope' | 'shaft'; index: number; dist: number };
+  /**
+   * The walker in tunnel BORE on the layered ground (WP-2.35b), through the chase camera: `at`
+   * the entry (in its cutting, `back` m before the face) or halfway through, the camera at
+   * `zoom` and orbited by `yaw` and `pitch` (rad).
+   */
+  bore?: { at: 'entry' | 'mid'; back?: number; zoom?: number; yaw?: number; pitch?: number };
   /**
    * Standing on the target (WP-2.29, P-022): `eye` through the observer camera at `eyeHeight`
    * above the ground, `chase` through the walker's chase camera behind its figure, as the app
@@ -1697,6 +1716,27 @@ it('renders preview views', async () => {
             })),
         )
       : []),
+    ...(!map && wanted.split(',').includes('bore')
+      ? (
+          [
+            ['bore-entry', { at: 'entry', back: 7 }],
+            ['bore-mid', { at: 'mid' }],
+            ['bore-mid-far', { at: 'mid', zoom: 25 / WALKER_RIG.groundDistance }],
+            ['bore-mid-orbit', { at: 'mid', zoom: 2, yaw: 1.1, pitch: 0.45 }],
+          ] as const
+        ).map(([name, bore]): PreviewView => ({
+          name,
+          dLat: 0,
+          dLon: 0,
+          altitude: 0,
+          tilt: 0,
+          heading: 0,
+          localTime: Number(env('BORE_TIME', '14')),
+          stand: 'chase',
+          bore,
+          detail: true,
+        }))
+      : []),
     ...(!map && wanted.split(',').includes('portal') && !process.env.PORTAL_DIST
       ? env('PORTAL', '0')
           .split(',')
@@ -1878,6 +1918,9 @@ it('renders preview views', async () => {
             radius: params.radius,
             channels: riverIndex,
             corridors: alignments ? alignmentCorridors(alignments) : [],
+            interiors: alignments
+              ? tunnelInteriors(tunnelRecords(alignments), params.radius)
+              : undefined,
           }),
     // ZONES=0 leaves the zones' palette shift out.
     zoneShift:
@@ -2840,6 +2883,49 @@ it('renders preview views', async () => {
     o.altitude = o.targetAltitude = v.altitude;
     o.tilt = v.tilt;
     o.heading = v.heading;
+    // The walker in a tunnel (WP-2.35b): where it stands, on which floor, facing along the bore.
+    let boreStand: { spot: Vec3d; heading: number; floor: number } | null = null;
+    if (v.bore) {
+      const tunnels = alignments ? tunnelRecords(alignments) : [];
+      let n = 0;
+      for (let i = 0; i < tunnels.length; i++) if (tunnels[i]!.length > tunnels[n]!.length) n = i;
+      if (process.env.BORE) n = Number(process.env.BORE);
+      const t = tunnels[n];
+      if (!t) {
+        console.log(`${v.name}: no tunnel ${n} (ALIGNMENTS=…); skipped`);
+        continue;
+      }
+      const s =
+        v.bore.at === 'entry'
+          ? t.portals[0] - (v.bore.back ?? 7)
+          : (t.portals[0] + t.portals[1]) / 2;
+      const spot =
+        v.bore.at === 'entry' && t.approaches[0]
+          ? (() => {
+              const ap = t.approaches[0];
+              const q = Math.max(
+                1,
+                ap.d.findIndex((d) => d >= (v.bore!.back ?? 7)),
+              );
+              return ap.points[q]!.clone();
+            })()
+          : tunnelDirection(t, s);
+      const ahead = tunnelDirection(t, Math.max(t.portals[0] + 2, s + 4));
+      const { east, north } = localFrame(spot);
+      const heading = Math.atan2(ahead.dot(east), ahead.dot(north));
+      boreStand = { spot, heading, floor: tunnelFloor(t, Math.max(t.portals[0], s)) };
+      console.log(
+        `${v.name}: tunnel ${n} of ${tunnels.length}, bore ${t.length.toFixed(0)} m, at s ` +
+          `${s.toFixed(0)} m, ${(Math.asin(spot.y) / DEG).toFixed(4)}, ${(Math.atan2(spot.x, spot.z) / DEG).toFixed(4)}`,
+      );
+      v.pose = {
+        lat: Math.asin(spot.y),
+        lon: Math.atan2(spot.x, spot.z),
+        heading,
+        pitch: 0,
+        height: 2,
+      };
+    }
     // An opening from a distance (WP-2.35a): a fixed eye looking at it.
     if (v.opening) {
       const pose = await openingPose(v.opening);
@@ -3147,23 +3233,46 @@ it('renders preview views', async () => {
         return { walker, figure };
       })();
       const { walker, figure } = stander;
-      const spot = scene.observer.spot.clone();
-      const heading = scene.observer.heading;
+      const spot = boreStand?.spot ?? scene.observer.spot.clone();
+      const heading = boreStand?.heading ?? scene.observer.heading;
+      // In a tunnel, on the layered ground: the highest floor under the bore's crown.
+      const layers = scene.terrain.edits?.layers;
+      const ground =
+        boreStand && layers
+          ? new LayeredGround(layers, (d) => scene.terrain.displaySurfaceAt(d), WALKER_INSET)
+          : null;
+      walker.layersAt = ground ? (d, feet, reach) => ground.at(d, feet, reach) : null;
       const pose = () => {
-        walker.setPlace(spot, heading);
+        walker.setPlace(spot, heading, boreStand ? boreStand.floor + 0.5 : Infinity);
         walker.update(0, scene.chase.target);
       };
       scene.chase.rig = WALKER_RIG;
       scene.chase.stickyLook = true;
       scene.chase.resetView();
+      scene.chase.zoom = v.bore?.zoom ?? 1;
+      scene.chase.lookYaw = v.bore?.yaw ?? 0;
+      scene.chase.lookPitch = v.bore?.pitch ?? 0;
       scene.chase.reset();
       pose();
       figure.group.visible = true;
       scene.cameraMode = 'chase';
       scene.beforeDraw = (eye) => {
+        // In a tunnel the first frames may come before the ground there has loaded: the boom
+        // starts afresh each frame rather than easing out from where the rock held it.
+        if (boreStand) scene.chase.reset();
         pose();
         figure.place(walker, eye, scene.chase.fov / height);
       };
+      if (boreStand) {
+        pose();
+        scene.chase.update(0);
+        const ch = scene.chase;
+        console.log(
+          `${v.name}: feet ${walker.body.height.toFixed(2)} m (floor ${boreStand.floor.toFixed(2)}), ` +
+            `headroom ${walker.body.headroom().toFixed(2)} m; eye ${ch.eye.distanceTo(ch.target.pos).toFixed(2)} m ` +
+            `from the head, ${ch.height.toFixed(2)} m over its floor`,
+        );
+      }
     }
     scene.terrain.land.seasonPhase.value = seasonPhase(t, params, calendar);
     // HOURS shifts only the clouds' clock (to see them move with the sun held fixed).
