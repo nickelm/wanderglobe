@@ -31,7 +31,7 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 | WP-2.44 | The painted ground, refined                | done        | D-244 to D-247; signed off 2026-12-04.                                                                    |
 | WP-2.45 | Snow with depth, in finer patches          | done        | D-248 to D-251 hold; signed off 2026-12-04.                                                               |
 | WP-2.46 | Painterly trees                            | done        | P-034 option 2; D-252 to D-257 hold; signed off 2026-12-04.                                               |
-| WP-2.47 | Cameras above the drawn snow               | handed over | Niklas, 2026-12-04; D-258 open.                                                                           |
+| WP-2.47 | Cameras above the drawn snow               | handed over | Niklas, 2026-12-04; D-258 decided (b) and built.                                                          |
 | WP-2.48 | The glide's and the gorge's cost           | handed over | The light loop's reach test; D-259 open.                                                                  |
 | WP-2.35 | Openings, the layered ground               | open        | P-025 package 1; D-110, D-111.                                                                            |
 | WP-2.36 | Indoor light and the transition            | open        | P-025 package 2; D-114.                                                                                   |
@@ -153,7 +153,7 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 - [ ] Water gates, walls along the water and houses built against the wall (Niklas, 2026-12-02; D-187, D-188): later, in a package not yet in the build order.
 - [ ] Town walls barely read from 2.5 to 3.5 km, the change from battlemented to plain bays shows within one view, and the towers' shaded faces are near black (WP-2.39, 2026-12-02); with P-028's palette package.
 - [ ] The glide and the gorge draw at 15.5 and 16.1 ms on the G14 after WP-2.48, against the summit's 5.9: what remains is the ground's light loop (2.7 ms on the glide) and the land shading over a screen full of far ground (4.9 ms); a far path for the ground and finer light lists (D-259 options b and c) are for WP-2.19.
-- [ ] The cameras' snow twin (WP-2.47) matches the drawn snow within a few centimeters on lavapipe only: on a GPU that rounds the noise's hash otherwise it can miss the drawn snow by the drifts' ±0.5 m, and near the snow line by the whole depth (D-258). Not checked on the G14.
+- [x] The cameras' snow twin (WP-2.47) matched the drawn snow on lavapipe only, the noise's sine hash rounding differently on other GPUs. Resolved by D-258's integer hash (2026-12-05): exact on every GPU and the CPU, the twin within 4 µm of the vertex stage on lavapipe. Not yet run on the G14. The road's and the city layer's decorative sine hashes stay and may still differ between GPUs (D-258).
 - [ ] The twin takes the snow's depth at the camera's point, from the finest facets' height and a normal from the facets a vertex to each side, where the vertex stage takes it at the vertices 3 m apart and draws the triangles between; the ice sheet's bed is read from the nearest data sample without the zone's shift. A few centimeters at a snow edge's taper; the cameras' clearances (0.2 to 1.5 m) cover it.
 
 ## Next: Phase 3, History Simulation
