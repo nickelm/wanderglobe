@@ -543,7 +543,7 @@ P-022, package 6: micro-facets retuned to the meso split and on by default, a 0.
 
 **Done when:** renders at the feet show grit, pebbles and color without speckle at 4 px, the coplanarity check stays at zero, and the micro budget holds.
 
-### WP-2.35 Openings for every kind, and the layered ground
+### WP-2.35 Openings for every kind, and the layered ground — done
 
 P-025, package 1 (D-110, D-111): WP-2.2e's tunnel mouths generalized into openings in `src/world/edits/` (a bore's mouth, a mouth in a slope, a shaft in level ground), a volume test with its CPU twin and cover; a hole opens only when its interior is resident and where the drawn surface lies within the entrance's collar; the layered ground (floor, ceiling, walls) for the controller and the chase camera, which answers D-103; road tunnels walkable; Rule 12 in `CLAUDE.md` restated as one ground function.
 
@@ -569,7 +569,7 @@ Not verified: the app in a browser, so whether a portal flips between its recess
 
 Signed off 2026-12-05 (Niklas: "It looks good. … I am glad you repaired the holes because they were a mess. I am signing off on these now."); D-260 to D-263 hold as recommended. His notes on the roads' structures (unneeded bridges, steeper walking roads, raised mounds, piers short of the ground, tunnels close to the surface) are P-036, parked until phase 3.
 
-#### WP-2.35b The layered ground — handed over
+#### WP-2.35b The layered ground — done
 
 The ground a character stands on (D-103, D-111): floor, ceiling and wall queries in `src/world/edits/` over the terrain outside open openings and the tunnel floors (the bore's design line within its half-width, its crown over it); the ground controller (`src/game/character/`) and the walker on them; the chase camera pulls in against ceilings and walls; road tunnels walkable through their mouths; Rule 12 in `CLAUDE.md` restated as one ground function in the same commit.
 
@@ -584,6 +584,8 @@ Built 2026-12-05, handed over. **The records move** (D-262): the pure tunnel rec
 **Renders** (seed 1983, lavapipe, 960 × 540, `VIEWS=bore`, a new switch of the render preview, `ALIGNMENTS=` the full alignment): after in `tools/out/wp235b/`, before (a39f97d, the same views with the figure put on the bore's floor by hand) in `tools/out/wp235b-before/`. `bore-entry`: the walker in the cutting 7 m before the entry portal, facing in, the bore and its torches beyond; the same before (the cutting's floor was the terrain's). `bore-mid`: halfway through, the chase camera 4.6 m behind the head in the bore, the walker, the floor, a torch; before, the boom collapsed to 0.4 m behind the head (every sample was under the hill), so the head fills the frame. `bore-mid-far`: zoomed out to the boom's longest, the eye 11.3 m back down the bore; before, the same collapse. `bore-mid-orbit`: orbited up and aside, the boom shortened to 4.4 m by the arch and the wall, looking down at the walker on the floor; before, the head.
 
 Not verified: the app in a browser, so the walk, the T key and the chase camera in a real tunnel at a real frame rate; a walk of any other seed's tunnels or of every tunnel; the walker's figure against the bore's rough walls (their vertices move in and out by up to 0.32 m, so the 0.3 m inset can let an elbow touch the rock); any GPU but lavapipe; the cost of the ground's queries in the app's frame (each a scan of the near records, gathered again every 800 m).
+
+Signed off 2026-12-05 (Niklas: "Signing off on WP-2.35b … All looks great. The tunnel holes are good."); D-264 and D-265 hold as recommended.
 
 ### WP-2.36 Indoor light and the transition
 
