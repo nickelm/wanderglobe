@@ -248,6 +248,7 @@ export interface PreviewView {
     | 'hilltown'
     | 'westcity'
     | 'village'
+    | 'hillvillage'
     | 'hamlet'
     | 'industry'
     | 'peak'
@@ -814,8 +815,9 @@ export const PREVIEW_VIEWS: PreviewView[] = [
   // The painterly style study (WP-2.49, VIEWS=painterly): six views, each at noon and under a
   // low sun (`-low`, 8° in the evening), in clear air, with the trees and buildings drawn; the
   // treatments come from TREATMENTS. A village from its green at 1.7 m; a hamlet (a farm) from
-  // its road; a meadow at walking height; a walled town from its road at 300 m; a mountain from
-  // afar over a village; the walker close up through its chase camera, from the front.
+  // 35 m over the ground (lower, the eye lands in trees); a meadow at walking height; a walled
+  // town from its road at 300 m; a mountain from afar, 120 m over the ground behind a village
+  // under it; the walker close up through its chase camera, from the front.
   ...(
     [
       {
@@ -828,9 +830,10 @@ export const PREVIEW_VIEWS: PreviewView[] = [
       {
         name: 'pw-farm',
         target: 'hamlet',
-        observerBack: 110,
-        eyeHeight: STAND_EYE,
-        pitch: 1 * DEG,
+        heading: 30 * DEG,
+        observerBack: 130,
+        eyeHeight: 35,
+        pitch: -12 * DEG,
       },
       {
         name: 'pw-meadow',
@@ -850,11 +853,11 @@ export const PREVIEW_VIEWS: PreviewView[] = [
       },
       {
         name: 'pw-mountain',
-        target: 'village',
-        faceHigh: 30_000,
-        observerBack: 350,
-        eyeHeight: 12,
-        pitch: 2 * DEG,
+        target: 'hillvillage',
+        faceHigh: 25_000,
+        observerBack: 500,
+        eyeHeight: 120,
+        pitch: -3 * DEG,
       },
       {
         name: 'pw-walker',
@@ -1441,12 +1444,19 @@ function cityTargets(
   global: { height: Float32Array; n: number; finish: { drainage: { lakeDepth: Float32Array } } },
   radius: number,
   views: PreviewView[],
-): Record<'hilltown' | 'westcity' | 'village' | 'hamlet' | 'industry', Vec3d | null> {
-  type Out = Record<'hilltown' | 'westcity' | 'village' | 'hamlet' | 'industry', Vec3d | null>;
+): Record<
+  'hilltown' | 'westcity' | 'village' | 'hillvillage' | 'hamlet' | 'industry',
+  Vec3d | null
+> {
+  type Out = Record<
+    'hilltown' | 'westcity' | 'village' | 'hillvillage' | 'hamlet' | 'industry',
+    Vec3d | null
+  >;
   const none: Out = {
     hilltown: null,
     westcity: null,
     village: null,
+    hillvillage: null,
     hamlet: null,
     industry: null,
   };
@@ -1504,6 +1514,32 @@ function cityTargets(
       pop(i) >= 500 && pop(i) < TOWN_POPULATION ? -Math.abs(pop(i) - 750) - i * 1e-6 : -Infinity,
     ),
   );
+  // A village under a mountain (WP-2.49): of the villages, the one with the most ground above
+  // it 8 to 25 km away that still stands under 12° from the village, so it reads from afar.
+  if (wanted.has('hillvillage')) {
+    const relief = (i: number) => {
+      const c = new Vec3d(...settlementPoint(sp, i));
+      const { east, north } = localFrame(c);
+      const z0 = height(c);
+      let top = -Infinity;
+      for (let r = 2000; r <= 25_000; r += 1500)
+        for (let k = 0; k < 24; k++) {
+          const a = (k / 24) * 2 * Math.PI;
+          const q = c
+            .clone()
+            .addScaled(east, (r / radius) * Math.sin(a))
+            .addScaled(north, (r / radius) * Math.cos(a))
+            .normalize();
+          const rise = height(q) - z0;
+          if (Math.atan2(rise, r) > 12 * DEG) return -Infinity;
+          if (r >= 8000) top = Math.max(top, rise);
+        }
+      return top;
+    };
+    out.hillvillage = at(
+      best((i) => (pop(i) >= 100 && pop(i) < TOWN_POPULATION ? relief(i) : -Infinity)),
+    );
+  }
   // A hamlet of about 50 people on dry, gentle ground (D-067: under 100 people).
   out.hamlet = at(
     best((i) =>
@@ -4026,7 +4062,8 @@ it('renders preview views', async () => {
     // TREATMENTS (WP-2.49): the view once per treatment, a few frames to settle each.
     const shots = treatments.length > 0 ? treatments : [''];
     const objects0 = process.env.OBJECTS as ObjectStyle | undefined;
-    const grass0 = scene.grass.mode;
+    const grass0 = (process.env.GRASS ?? 'off') as GrassMode;
+    scene.grass.mode = grass0;
     let file = '';
     for (const shot of shots) {
       const parts = shot.split('+');

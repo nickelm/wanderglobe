@@ -264,7 +264,13 @@ export class GrassLayer {
     const show =
       this.mode !== 'off' && opts !== null && opts.mode === 'biome' && heightAboveGround < 60;
     this.group.visible = show;
-    if (!show) return;
+    if (!show) {
+      // Hidden: nothing drawn, and the field is built afresh when it shows again.
+      this.built = 'off';
+      this.stats.clumps = 0;
+      this.stats.triangles = 0;
+      return;
+    }
     this.materials ??= {
       clump: this.clumpMaterial(),
       shell: this.shellMaterial(),
@@ -317,7 +323,8 @@ export class GrassLayer {
     const up = new Float32Array(n * n * 3);
     const color = new Float32Array(n * n * 3);
     const grass = new Float32Array(n * n);
-    const clear = this.infra?.clearTester(up0, reach) ?? null;
+    // Roads and pavement keep the grass off; a town's built-up ground is the plan's to say.
+    const clear = this.infra?.clearTester(up0, reach, true) ?? null;
     const town = this.townGrass?.(up0, reach) ?? null;
     const tuft = coverClass('cover-tuft');
     const opts = this.terrain.meshOptions()!;

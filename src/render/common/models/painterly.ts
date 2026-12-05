@@ -8,9 +8,9 @@
  * - **A**: as today, the flat facets lit by `shadeDiffuse` and the ink outline.
  * - **B**: soft forms (normals averaged across a part, hard edges kept where faces turn by
  *   more than `SOFT_CREASE`), brushed color (daubs of two or three tones of a face's color in
- *   object space, generated here, fading to the flat color with distance), wrapped diffuse
- *   with a warm rim toward the sun, and a thinner outline tinted from the object's own dark
- *   tone.
+ *   object space, generated here, fading to the flat color with distance), a soft terminator
+ *   (the diffuse wrapped a little past it) with a warm rim toward the sun, and a thinner
+ *   outline tinted from the object's own dark tone.
  * - **C**: as B without the outline; the edges darken in the shading instead, where a surface
  *   turns away from the eye.
  */
@@ -53,7 +53,6 @@ export const painterly = {
 /** The treatment as a uniform: 0 A, 1 B, 2 C. */
 export const objectStyleU = uniform(0);
 
-
 /** Shows treatment `s` (needs `painterly.compiled` for B and C to differ from A). */
 export function setObjectStyle(s: ObjectStyle): void {
   painterly.style = s;
@@ -83,11 +82,13 @@ export const INK_THIN = 0.6;
 /** Faces meeting at more than this angle keep a hard edge (rad; 55°). */
 export const SOFT_CREASE = (55 * Math.PI) / 180;
 /**
- * How far the diffuse wraps past the terminator (0: Lambert), and how much of the wrap's light
- * is added: a soft terminator without lighting the shaded side.
+ * The soft terminator: the sun's light eases in from this far past the terminator (N·L) to
+ * Lambert's at WRAP_TO, never below it. The renderer's shaded sides take the sky's light alone,
+ * a small share of the sun's, so a wide wrap (half-Lambert) lit them nearly as the sunlit ones
+ * in the first renders; this one softens the edge and leaves the shade.
  */
-export const WRAP = 0.3;
-export const WRAP_GAIN = 0.5;
+export const WRAP = 0.12;
+export const WRAP_TO = 0.3;
 /** The warm rim's color and strength (a share of the sunlight). */
 export const RIM: readonly [number, number, number] = [1.0, 0.78, 0.52];
 export const RIM_STRENGTH = 0.35;
@@ -209,12 +210,9 @@ export function paintedLight(L: PlanetLighting, albedo: V3, soft: V3, relative: 
   const at = L.at(relative);
   const lambert = L.shadeDiffuse(albedo, soft, relative, at);
   const sunFacing = dot(soft, L.sunDirection);
-  const wrapped = clamp(sunFacing.add(WRAP).div(1 + WRAP), 0, 1);
-  // The wrap's light beyond Lambert's, most at the terminator and none facing the sun.
-  const lambertian = max(sunFacing, 0);
-  const extra = max(wrapped.sub(lambertian), 0)
-    .mul(float(1).sub(lambertian))
-    .mul(WRAP_GAIN);
+  const wrapped = smoothstep(-WRAP, WRAP_TO, sunFacing).mul(WRAP_TO);
+  // The wrap's light beyond Lambert's, at the terminator only.
+  const extra = max(wrapped.sub(max(sunFacing, 0)), 0);
   const toEye = normalize(relative.negate());
   const nv = clamp(dot(soft, toEye), 0, 1);
   const rim = pow(float(1).sub(nv), 3)
