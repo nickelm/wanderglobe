@@ -784,6 +784,12 @@ export const SHOULDER_PIXELS = 2;
 export const SHOULDER_MIN_HALF = 15;
 
 export const LIGHT_LEVELS = [0, 1, 3] as const;
+/**
+ * The widest the edge noise makes a built-up patch: a disk's radius times up to 1.25, an
+ * outline's up to 1.1 (`LightShading.sample`'s `wobble` and the outline's factor).
+ */
+const LIGHT_WOBBLE_MAX = 1.25;
+const LIGHT_OUTLINE_NOISE_MAX = 1.1;
 export const LIGHT_LEVEL = 1;
 const TIER_RADIUS = [5000, 2000, 0];
 
@@ -795,6 +801,14 @@ export class LightTables {
   readonly outlines: Float32Array;
   /** The urban ground's pattern, one vec4 per light (InfraScene.townInfo). */
   readonly info: Float32Array;
+  /**
+   * Each light's reach (m, WP-2.48): the farthest its light or its built-up patch can fall
+   * from its center, the largest of its light's radius and its patch's (the disk's at the
+   * edge noise's widest, or the outline's farthest vertex at it), a hundredth over for
+   * rounding. `LightShading.sample` skips the lights a fragment lies beyond, which add
+   * nothing there.
+   */
+  readonly reach: Float32Array;
   private readonly ranges = new Map<string, RiverRange>();
 
   constructor(lights: Float32Array, radius: number, outlines?: Float32Array, info?: Float32Array) {
@@ -805,6 +819,18 @@ export class LightTables {
         ? info
         : new Float32Array((this.lights.length / 8) * 4);
     const count = lights.length / 8;
+    this.reach = new Float32Array(Math.max(1, count));
+    for (let i = 0; i < count; i++) {
+      const b = i * 8 + 4;
+      let patch = lights[b + 1]! * LIGHT_WOBBLE_MAX;
+      const shape = lights[b + 3]!;
+      if (lights[b + 2]! < 0.5 && shape > 0.5) {
+        const base = (Math.round(shape) - 1) * URBAN_VERTICES;
+        for (let k = 0; k < URBAN_VERTICES; k++)
+          patch = Math.max(patch, (this.outlines[base + k] ?? 0) * LIGHT_OUTLINE_NOISE_MAX);
+      }
+      this.reach[i] = Math.max(lights[i * 8 + 3]!, patch) * 1.01 + 1;
+    }
     const byTile = new Map<string, number[]>();
     const p = new Vec3d();
     const q = new Vec3d();
@@ -877,6 +903,8 @@ export class LightShading {
   private readonly lights;
   private readonly lists;
   private readonly outlines;
+  /** Where the lights' reach starts in `outlines` (WP-2.48). */
+  private readonly reachStart: number;
   /** Beyond this distance (m) the urban ground gives way to its roofs. */
   readonly groundRange = uniform(11_000);
 
@@ -890,11 +918,15 @@ export class LightShading {
     this.lists = storage(new StorageBufferAttribute(lists, 1), 'uint', lists.length).toReadOnly();
     // The outlines and, after them, the pattern's four floats per light: one storage
     // buffer, since the terrain's fragment stage is at WebGPU's default of 8.
+    // The lights' reach after them (WP-2.48).
     const o = tables?.outlines ?? new Float32Array(1);
     const inf = tables?.info ?? new Float32Array(4);
-    const both = new Float32Array(o.length + inf.length);
+    const reach = tables?.reach ?? new Float32Array(1);
+    const both = new Float32Array(o.length + inf.length + reach.length);
     both.set(o);
     both.set(inf, o.length);
+    both.set(reach, o.length + inf.length);
+    this.reachStart = o.length + inf.length;
     this.outlines = storage(new StorageBufferAttribute(both, 1), 'float', both.length).toReadOnly();
   }
 
@@ -1030,6 +1062,9 @@ export class LightShading {
    *   altitude without growing.
    * - **Emission** (relative units, before color): Σ intensity × (1 − (d / r)²)²,
    *   each disk at least 1.5 pixels wide so towns stay visible from orbit.
+   *
+   * A light the fragment lies beyond (its `LightTables.reach`, or its least drawn radius
+   * where a pixel is wider) adds nothing and is skipped after its distance (WP-2.48).
    */
   sample(
     planetPosition: V3,
@@ -1038,6 +1073,8 @@ export class LightShading {
     footprint: F,
     edgeNoise: F,
     planned?: { city: CityGround; keep: F } | null,
+    /** 0 turns the reach test off, so every light in the list is evaluated (the benchmark's). */
+    reachTest: F = float(1) as F,
   ): V4 {
     return Fn(() => {
       const p = normalize(planetPosition);
@@ -1069,37 +1106,42 @@ export class LightShading {
       Loop({ start: int(0), end: int(count), type: 'int' }, ({ i }) => {
         const id = this.lists.element(first.add(i)).toInt();
         const a = this.lights.element(id.mul(2));
-        const b = this.lights.element(id.mul(2).add(1));
-        const d = length(p.sub(a.xyz)).mul(this.radius);
-        // Built-up patch: the town's outline where it has one (less wobble: it is
-        // already irregular), else the disk.
-        const shaped = b.z.lessThan(0.5).and(b.w.greaterThan(0.5));
-        const built = b.y.mul(wobble).toVar();
-        If(shaped, () => {
-          built.assign(this.outlineRadius(p, a.xyz, b.w).mul(edgeNoise.sub(0.5).mul(0.2).add(1)));
-        });
-        const shown = max(built, minBuilt);
-        const thin = min(built.div(shown), 1);
-        const edge = max(shown.mul(0.25), footprint);
-        const c = clamp(shown.sub(d).div(edge), 0, 1)
-          .mul(thin.mul(thin))
-          .mul(select(b.y.greaterThan(0), float(1), float(0)));
-        // Night light. A town's and an industry's light falls in points over its built-up
-        // patch; the soft halo round it is for views from far up, where a pixel holds the
-        // whole town. A planned town lights itself near the camera (its lamps
-        // and windows): its points show only by `planned.keep` there.
-        const r = max(a.w, minRadius);
-        const scale = min(a.w.div(r), 1);
-        const x = clamp(float(1).sub(d.mul(d).div(r.mul(r))), 0, 1);
-        const own = planned
-          ? float(1).sub(planned.city.planned(id).mul(float(1).sub(planned.keep)))
-          : float(1);
-        const settled = select(b.z.lessThan(1.5), mix(halo, points, c).mul(own), float(1));
-        total.addAssign(b.x.mul(x.mul(x)).mul(scale.mul(scale).mul(0.7).add(0.3)).mul(settled));
-        If(b.z.lessThan(0.5), () => {
-          town.assign(max(town, c));
-        }).ElseIf(b.z.lessThan(1.5), () => {
-          industry.assign(max(industry, c));
+        const d = length(p.sub(a.xyz)).mul(this.radius).toVar();
+        // A light adds nothing beyond its reach and its least drawn radius (WP-2.48): the
+        // fragment skips the rest of it.
+        const reach = max(this.outlines.element(id.add(this.reachStart)), minRadius);
+        If(d.lessThan(reach).or(reachTest.lessThan(0.5)), () => {
+          const b = this.lights.element(id.mul(2).add(1));
+          // Built-up patch: the town's outline where it has one (less wobble: it is
+          // already irregular), else the disk.
+          const shaped = b.z.lessThan(0.5).and(b.w.greaterThan(0.5));
+          const built = b.y.mul(wobble).toVar();
+          If(shaped, () => {
+            built.assign(this.outlineRadius(p, a.xyz, b.w).mul(edgeNoise.sub(0.5).mul(0.2).add(1)));
+          });
+          const shown = max(built, minBuilt);
+          const thin = min(built.div(shown), 1);
+          const edge = max(shown.mul(0.25), footprint);
+          const c = clamp(shown.sub(d).div(edge), 0, 1)
+            .mul(thin.mul(thin))
+            .mul(select(b.y.greaterThan(0), float(1), float(0)));
+          // Night light. A town's and an industry's light falls in points over its built-up
+          // patch; the soft halo round it is for views from far up, where a pixel holds the
+          // whole town. A planned town lights itself near the camera (its lamps
+          // and windows): its points show only by `planned.keep` there.
+          const r = max(a.w, minRadius);
+          const scale = min(a.w.div(r), 1);
+          const x = clamp(float(1).sub(d.mul(d).div(r.mul(r))), 0, 1);
+          const own = planned
+            ? float(1).sub(planned.city.planned(id).mul(float(1).sub(planned.keep)))
+            : float(1);
+          const settled = select(b.z.lessThan(1.5), mix(halo, points, c).mul(own), float(1));
+          total.addAssign(b.x.mul(x.mul(x)).mul(scale.mul(scale).mul(0.7).add(0.3)).mul(settled));
+          If(b.z.lessThan(0.5), () => {
+            town.assign(max(town, c));
+          }).ElseIf(b.z.lessThan(1.5), () => {
+            industry.assign(max(industry, c));
+          });
         });
       });
       return vec4(town, industry, total, paint);

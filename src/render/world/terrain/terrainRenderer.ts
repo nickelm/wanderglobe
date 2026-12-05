@@ -130,7 +130,12 @@ import { snowDepthAt, snowParamsOf, wrapWave } from './snowDepth';
 import type { SnowParams } from './snowDepth';
 import { CANOPY_THRESHOLD, canopySeed } from '../../../world/canopy';
 import { CanopyStyle, canopyShellMaterial } from '../forest/canopyShell';
-import { DEFAULT_LOD, selectTiles, vertexSpacing } from '../../common/terrain/quadtree';
+import {
+  DEFAULT_LOD,
+  selectTiles,
+  TILE_SEGMENTS,
+  vertexSpacing,
+} from '../../common/terrain/quadtree';
 import {
   aheadView,
   bubblePriority,
@@ -226,6 +231,24 @@ export interface TerrainStats {
   samples: number;
   /** The CDLOD cut's leaves drawn with the tunnel mouths' material, last frame (WP-2.14a). */
   mouthLeaves: number;
+  /**
+   * The segment lists the drawn leaves' fragments loop over, last frame (WP-2.48): the longest
+   * list of rivers, roads and lights among the leaves, and the lists' mean length per leaf.
+   */
+  lists: {
+    riverMax: number;
+    roadMax: number;
+    lightMax: number;
+    riverMean: number;
+    roadMean: number;
+    lightMean: number;
+  };
+  /**
+   * The drawn triangles' size on screen, last frame (WP-2.48): each leaf's corners projected,
+   * its area shared among its triangles; the shares of the terrain's triangles in leaves whose
+   * mean triangle covers under 1 and under 4 pixels, and the triangles in view.
+   */
+  triangleSize: { under1: number; under4: number; inView: number };
 }
 
 /** A tile's page in the pool and its summary. */
@@ -361,6 +384,8 @@ export class TerrainRenderer {
     cpuMeshes: 0,
     samples: 0,
     mouthLeaves: 0,
+    lists: { riverMax: 0, roadMax: 0, lightMax: 0, riverMean: 0, roadMean: 0, lightMean: 0 },
+    triangleSize: { under1: 0, under4: 0, inView: 0 },
   };
   readonly prefetch: TerrainPrefetch = {
     enabled: true,
@@ -431,6 +456,8 @@ export class TerrainRenderer {
     lights: uniform(1),
     surface: uniform(1),
     shine: uniform(1),
+    /** The light loop's reach test (WP-2.48): 0 evaluates every light in a leaf's list. */
+    lightReach: uniform(1),
   };
   /** Trial (WP-2.11b): draw the terrain after the other opaque layers, which then hide ground. */
   terrainLast = false;
@@ -986,6 +1013,7 @@ export class TerrainRenderer {
             footprint,
             ruralSpeckle(planet, 2000),
             planned,
+            this.parts.lightReach as unknown as TslNode<'float'>,
           ),
         );
       });
@@ -2532,6 +2560,26 @@ export class TerrainRenderer {
     const n = this.writeInstances(plain, this.cutTerrain, c.buffers);
     const m = this.writeInstances(mouths, this.cutMouth, c.mouthBuffers);
     this.stats.mouthLeaves = m;
+    // The lists' lengths (ranges: river, road, tunnel, light as start and count).
+    const s = this.stats.lists;
+    s.riverMax = s.roadMax = s.lightMax = s.riverMean = s.roadMean = s.lightMean = 0;
+    let counted = 0;
+    for (const l of leaves) {
+      const e = this.slots.peek(l.tile);
+      if (!e) continue;
+      counted++;
+      s.riverMax = Math.max(s.riverMax, e.ranges[1]!);
+      s.roadMax = Math.max(s.roadMax, e.ranges[3]!);
+      s.lightMax = Math.max(s.lightMax, e.ranges[7]!);
+      s.riverMean += e.ranges[1]!;
+      s.roadMean += e.ranges[3]!;
+      s.lightMean += e.ranges[7]!;
+    }
+    if (counted) {
+      s.riverMean /= counted;
+      s.roadMean /= counted;
+      s.lightMean /= counted;
+    }
     return n + m;
   }
 
@@ -2646,6 +2694,62 @@ export class TerrainRenderer {
     s.bubble = this.bubbleTiles.length;
     s.bubbleReady = this.bubbleTiles.filter((b) => this.data.has(b.tile)).length;
     s.ahead = this.aheadWanted.length;
+    this.measureTriangles(r.draw, v);
+  }
+
+  /**
+   * The drawn leaves' triangles by their size on screen (`stats.triangleSize`, WP-2.48): each
+   * leaf's four corners at its mean height projected through the view, the quad's area in pixels
+   * shared among its TILE_SEGMENTS² × 2 triangles. Leaves reaching behind the eye count as large.
+   */
+  private measureTriangles(leaves: readonly CutLeaf[], v: LodView): void {
+    const out = this.stats.triangleSize;
+    out.under1 = out.under4 = out.inView = 0;
+    const right = new Vec3d().copy(v.forward).cross(v.up).normalize();
+    const up = new Vec3d().copy(right).cross(v.forward).normalize();
+    const f = v.viewportHeight / 2 / Math.tan(v.fovY / 2);
+    const rel = new Vec3d();
+    const xs = [0, 0, 0, 0];
+    const ys = [0, 0, 0, 0];
+    const per = TILE_SEGMENTS * TILE_SEGMENTS * 2;
+    let total = 0;
+    let small1 = 0;
+    let small4 = 0;
+    for (const l of leaves) {
+      const e = this.slots.peek(l.tile);
+      if (!e) continue;
+      const r = v.radius + ((e.minHeight + e.maxHeight) / 2) * v.exaggeration;
+      let behind = false;
+      const corners = [
+        [0, 0],
+        [TILE_TEXELS, 0],
+        [TILE_TEXELS, TILE_TEXELS],
+        [0, TILE_TEXELS],
+      ];
+      for (let k = 0; k < 4; k++) {
+        rel
+          .copy(tileSampleDirection(l.tile, corners[k]![0]!, corners[k]![1]!))
+          .scale(r)
+          .sub(v.eye);
+        const z = rel.dot(v.forward);
+        if (z < 1) {
+          behind = true;
+          break;
+        }
+        xs[k] = (rel.dot(right) / z) * f;
+        ys[k] = (rel.dot(up) / z) * f;
+      }
+      total += per;
+      if (behind) continue;
+      let area = 0;
+      for (let k = 0; k < 4; k++) area += xs[k]! * ys[(k + 1) % 4]! - xs[(k + 1) % 4]! * ys[k]!;
+      const each = Math.abs(area) / 2 / per;
+      if (each < 1) small1 += per;
+      if (each < 4) small4 += per;
+    }
+    out.inView = total;
+    out.under1 = total ? small1 / total : 0;
+    out.under4 = total ? small4 / total : 0;
   }
 
   dispose(): void {

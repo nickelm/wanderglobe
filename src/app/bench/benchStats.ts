@@ -70,6 +70,23 @@ export interface TerrainCounters {
   cpuMeshes?: number;
   samples?: number;
   mouthLeaves?: number;
+  /**
+   * The segment lists the drawn leaves' fragments loop over (WP-2.48): the longest list of
+   * rivers, roads and lights among the leaves, and their mean length per leaf.
+   */
+  lists?: {
+    riverMax: number;
+    roadMax: number;
+    lightMax: number;
+    riverMean: number;
+    roadMean: number;
+    lightMean: number;
+  };
+  /**
+   * The drawn triangles' size on screen (WP-2.48): the shares of the terrain's triangles in
+   * leaves whose mean triangle covers under 1 and under 4 pixels, and the triangles drawn.
+   */
+  triangleSize?: { under1: number; under4: number; inView: number };
 }
 
 /** The scene's counters after a frame; `generatedBefore` is `terrain.stats.generated` before it. */
@@ -93,6 +110,8 @@ export function sceneCounters(s: WorldScene, generatedBefore: number) {
       cpuMeshes: ts.cpuMeshes,
       samples: ts.samples,
       mouthLeaves: ts.mouthLeaves,
+      lists: { ...ts.lists },
+      triangleSize: { ...ts.triangleSize },
     } satisfies TerrainCounters,
     trees: s.forest.stats.instances,
     /** The trees' triangles drawn in the frame (instances times their model's, WP-2.46). */
@@ -135,7 +154,10 @@ export const stat = (xs: readonly number[]) => ({
 
 /** The terrain counters over a run's frames. */
 export function summarizeTerrain(frames: readonly { terrain: TerrainCounters }[]) {
-  const max = (k: keyof TerrainCounters) => Math.max(0, ...frames.map((f) => f.terrain[k] ?? 0));
+  const max = (k: Exclude<keyof TerrainCounters, 'lists' | 'triangleSize'>) =>
+    Math.max(0, ...frames.map((f) => f.terrain[k] ?? 0));
+  const lists = frames.flatMap((f) => (f.terrain.lists ? [f.terrain.lists] : []));
+  const sizes = frames.flatMap((f) => (f.terrain.triangleSize ? [f.terrain.triangleSize] : []));
   const along = (k: 'detailMeshes' | 'cpuMeshes') =>
     frames.length ? (frames.at(-1)!.terrain[k] ?? 0) - (frames[0]!.terrain[k] ?? 0) : 0;
   return {
@@ -158,6 +180,40 @@ export function summarizeTerrain(frames: readonly { terrain: TerrainCounters }[]
     cpuBuilt: along('cpuMeshes'),
     samplesMax: max('samples'),
     mouthLeavesMax: max('mouthLeaves'),
+    // The longest river, road and light lists a drawn leaf loops over, and the per-frame mean
+    // per leaf at its median over the path (WP-2.48).
+    lists: lists.length
+      ? {
+          riverMax: Math.max(...lists.map((l) => l.riverMax)),
+          roadMax: Math.max(...lists.map((l) => l.roadMax)),
+          lightMax: Math.max(...lists.map((l) => l.lightMax)),
+          riverMean: round(
+            quantile(
+              lists.map((l) => l.riverMean),
+              0.5,
+            ),
+          ),
+          roadMean: round(
+            quantile(
+              lists.map((l) => l.roadMean),
+              0.5,
+            ),
+          ),
+          lightMean: round(
+            quantile(
+              lists.map((l) => l.lightMean),
+              0.5,
+            ),
+          ),
+        }
+      : null,
+    // The shares of the terrain's triangles under 1 and 4 pixels each, over the path (WP-2.48).
+    triangleSize: sizes.length
+      ? {
+          under1: stat(sizes.map((x) => x.under1)),
+          under4: stat(sizes.map((x) => x.under4)),
+        }
+      : null,
   };
 }
 
@@ -172,6 +228,7 @@ export function summarizeTerrain(frames: readonly { terrain: TerrainCounters }[]
  * WP-2.14's levels 11 and 12), `sparkle` (the snow's glints) and `volumetrics` (the post
  * pipeline's clouds and air, the rest of the pipeline kept). WP-2.45's: `snowDepth` (the snow's
  * depth in the vertex stage, its lip and blue shadow) and `snowPatches` (its finer patches).
+ * WP-2.48's: `lightReach` (the ground's light loop without its reach test, as before it).
  */
 export const BENCH_LAYERS: Record<string, (s: WorldScene) => void> = {
   terrain: (s) => (s.terrain.landMaterial.visible = false),
@@ -206,6 +263,9 @@ export const BENCH_LAYERS: Record<string, (s: WorldScene) => void> = {
   // blue shadow) and its finer patches near the camera.
   snowDepth: (s) => (s.terrain.land.snowDepthScale.value = 0),
   snowPatches: (s) => (s.terrain.land.fineSnow.value = 0),
+  // WP-2.48's reach test in the ground's light loop: every light in a leaf's list evaluated at
+  // every dry pixel, as before it.
+  lightReach: (s) => (s.terrain.parts.lightReach.value = 0),
   // WP-2.14's levels 11 and 12: the selection stops at level 10.
   levels: (s) => (s.terrain.lod.maxLevel = 10),
   volumetrics: (s) => {
