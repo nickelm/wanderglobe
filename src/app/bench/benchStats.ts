@@ -239,6 +239,8 @@ export const BENCH_LAYERS: Record<string, (s: WorldScene) => void> = {
   buildings: (s) => (s.structures.enabled = false),
   bridges: (s) => (s.bridges.enabled = false),
   tunnels: (s) => (s.tunnels.enabled = false),
+  // The cells and portals inside a bore (WP-2.36b): everything drawn from inside, as before.
+  portals: (s) => (s.portalCulling = false),
   roads: (s) => (s.terrain.roadStyle.enabled.value = 0),
   // The road profile near the camera (WP-2.30): roads drawn plain, as before it.
   profile: (s) => (s.terrain.roadStyle.profile.value = 0),

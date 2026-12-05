@@ -18,6 +18,9 @@ import { InfraScene } from '../src/render/world/infra/infraScene';
 import { WorldScene } from '../src/render/world/worldScene';
 import { COARSE_RESOLUTION } from '../src/world/coarsePass';
 import { globalMapSampler, terrainEditsFor } from '../src/world/edits';
+import { alignmentCorridors } from '../src/world/networks/alignments';
+import type { Alignments } from '../src/world/networks/alignments';
+import { tunnelInteriors, tunnelRecords } from '../src/world/networks/tunnels';
 import type { GlobalWorld } from '../src/world/globalPipeline';
 import type { GpuContext } from '../src/world/gpu/gpuContext';
 import { TileSynthesizer, tileSettlements } from '../src/world/gpu/tileSynth';
@@ -59,6 +62,12 @@ export interface BenchSceneOptions {
   globalResolution?: number;
   /** A preset of src/world/weather/presets.ts, or `live` for the model's weather. */
   weather?: WeatherPreset;
+  /**
+   * The roads' alignments (tools/alignment.preview.ts, SAVE): their corridors cut into the
+   * terrain, the bridges and the carved tunnels, as the app has them once aligned. Without
+   * them the roads lie on the graph's lines and there are no tunnels.
+   */
+  alignments?: Alignments | null;
 }
 
 export async function benchScene(gpu: GpuContext, o: BenchSceneOptions): Promise<BenchScene> {
@@ -70,7 +79,8 @@ export async function benchScene(gpu: GpuContext, o: BenchSceneOptions): Promise
     COARSE_RESOLUTION,
     o.globalResolution ?? DEFAULT_GLOBAL_RESOLUTION,
   );
-  const infra = new InfraScene(built.graph, params.radius, null);
+  const alignments = o.alignments ?? null;
+  const infra = new InfraScene(built.graph, params.radius, alignments);
   // Four samples, as the app (`antialias: true`).
   const head = await headlessRenderer(gpu.device, o.width, o.height, 4);
   const scene = new WorldScene(head.renderer, {
@@ -129,10 +139,19 @@ export async function benchScene(gpu: GpuContext, o: BenchSceneOptions): Promise
     reliefScale: params.reliefScale,
     rivers: riverIndex,
     infra,
-    edits: terrainEditsFor({ radius: params.radius, channels: riverIndex, corridors: [] }),
+    edits: terrainEditsFor({
+      radius: params.radius,
+      channels: riverIndex,
+      corridors: alignments ? alignmentCorridors(alignments) : [],
+      interiors: alignments ? tunnelInteriors(tunnelRecords(alignments), params.radius) : undefined,
+    }),
     zoneShift: global.finish.zones ? makeZoneShift(global.finish.zones, global.n) : undefined,
   });
   scene.setInfrastructure(infra);
+  if (alignments) {
+    scene.bridges.setAlignments(alignments, { road: built.graph.bridges });
+    scene.tunnels.setAlignments(alignments, params.seed);
+  }
   scene.cities.setWorld({
     graph: built.graph,
     radius: params.radius,

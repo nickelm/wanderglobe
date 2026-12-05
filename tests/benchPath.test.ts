@@ -43,6 +43,20 @@ describe('benchmark paths', () => {
     expect(Math.cos(poseAt(path, 20).heading)).toBeCloseTo(Math.cos(Math.PI / 2), 6);
   });
 
+  it('counts the height from a floor between keys that both have one (WP-2.36b)', () => {
+    expect(poseAt(path, 5).floor).toBeNull();
+    const bore: BenchPath = {
+      ...path,
+      keys: [
+        { t: 0, lat: 0, lon: 0, height: 2, pitch: 0, floor: 100 },
+        { t: 10, lat: 0, lon: 0.001, height: 2, pitch: 0, floor: 110 },
+        { t: 20, lat: 0, lon: 0.002, height: 2, pitch: 0 },
+      ],
+    };
+    expect(poseAt(bore, 2.5).floor).toBeCloseTo(102.5, 9);
+    expect(poseAt(bore, 15).floor).toBeNull();
+  });
+
   it('clamps time to the path', () => {
     expect(poseAt(path, -3).dir.distanceTo(latLonToDirection(0, 0))).toBeLessThan(1e-12);
     expect(poseAt(path, 99).height).toBe(12);
@@ -84,6 +98,7 @@ describe('the benchmark layer switch', () => {
       structures: { enabled: true },
       bridges: { enabled: true },
       tunnels: { enabled: true },
+      portalCulling: true,
       clouds: { enabled: u() },
       postEnabled: true,
       pipeline: { volumetricsEnabled: true },
@@ -111,6 +126,8 @@ describe('the benchmark layer switch', () => {
     // WP-2.43b's painted ground.
     expect(s.terrain.paint.strength.value).toBe(0);
     expect(s.pipeline.volumetricsEnabled).toBe(false);
+    // WP-2.36b's cells and portals.
+    expect(s.portalCulling).toBe(false);
     const { switchOn } = await import('../src/app/bench/benchStats');
     expect(switchOn(s as never, 'order')).toEqual(['order']);
     expect(s.terrain.terrainLast).toBe(true);

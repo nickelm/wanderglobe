@@ -245,9 +245,12 @@ export class BrowserBench {
       p.frames++;
       const idle = sceneIdle(this.host.globe);
       p.idleSince = idle ? (p.idleSince ?? now) : null;
-      const quiet = p.idleSince !== null && now - p.idleSince > 1000;
-      const late = now - p.since > this.settleMax;
-      this.status = `${this.paths[p.path]!.name}: settling, ${((now - p.since) / 1000).toFixed(0)} s`;
+      // A path through a tunnel waits for the roads' alignment, which brings the tunnels.
+      const bore = this.paths[p.path]!.keys.some((k) => k.floor !== undefined);
+      const aligned = !bore || this.host.globe.tunnels.tunnels.length > 0;
+      const quiet = aligned && p.idleSince !== null && now - p.idleSince > 1000;
+      const late = aligned && now - p.since > this.settleMax;
+      this.status = `${this.paths[p.path]!.name}: ${aligned ? 'settling' : 'waiting for the tunnels'}, ${((now - p.since) / 1000).toFixed(0)} s`;
       if (quiet || late) {
         this.warmup = {
           seconds: round((now - p.since) / 1000, 1),
@@ -288,6 +291,9 @@ export class BrowserBench {
 
   private place(path: BenchPath, t: number): void {
     const pose = poseAt(path, t);
+    // A key's floor (a tunnel's bore, WP-2.36b): the height counts from it, not the ground.
+    const floor = pose.floor;
+    this.host.globe.observerGround = floor === null ? null : () => floor;
     this.host.globe.observer.place(pose.dir, pose.heading, pose.pitch, pose.height);
   }
 
@@ -301,6 +307,7 @@ export class BrowserBench {
 
   private async finishPath(index: number, now: number): Promise<void> {
     const path = this.paths[index]!;
+    this.host.globe.observerGround = null;
     const frames = this.frames;
     // Wait for the last timestamps.
     this.phase = { kind: 'waiting' };

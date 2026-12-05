@@ -7,7 +7,9 @@
  *
  *   npx vitest run --config vitest.tools.config.ts tools/terrainBench.preview.ts
  *
- * Env: PATHS (walk,summit,gorge,glide), STEP (the simulated frame, s; 1/30), W and H
+ * Env: PATHS (walk,summit,gorge,glide; tunnel, through seed 1983's longest tunnel, needs
+ * ALIGNMENTS), ALIGNMENTS (a record of tools/alignment.preview.ts, SAVE: the roads' corridors,
+ * bridges and tunnels, as the app has them once aligned), STEP (the simulated frame, s; 1/30), W and H
  * (1280×704; W a multiple of 64), WEATHER (fair), HOUR (local hour at the path's start, 11),
  * WARMUP (most frames to settle before the path, 900), OUT (tools/out), TAG (added to the
  * file names), SHOTS (n: also saves n frames spread over each path, the first and the last
@@ -49,6 +51,7 @@
  * they mean on a GPU; the times do not.
  */
 import { execSync } from 'node:child_process';
+import { deserialize } from 'node:v8';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { it } from 'vitest';
@@ -81,6 +84,7 @@ import {
   timeSections,
 } from '../src/app/bench/benchStats';
 import type { BenchPath } from '../src/app/bench/path';
+import type { Alignments } from '../src/world/networks/alignments';
 import { pathDuration, poseAt } from '../src/app/bench/path';
 import { benchScene, benchTime } from './benchScene';
 import type { CheckFrame } from './bench/imageChecks';
@@ -275,10 +279,17 @@ it(
     const rows: string[] = [];
     const groundRows: string[] = [];
 
+    // ALIGNMENTS=path: the roads' alignments (tools/alignment.preview.ts, SAVE), with their
+    // corridors, bridges and tunnels; the tunnel path needs them.
+    const alignments = env.ALIGNMENTS
+      ? (deserialize(readFileSync(env.ALIGNMENTS)) as Alignments)
+      : null;
     for (const name of names) {
       const path = JSON.parse(
         readFileSync(join(import.meta.dirname, 'bench', 'paths', `${name}.json`), 'utf8'),
       ) as BenchPath;
+      if (!alignments && path.keys.some((k) => k.floor !== undefined))
+        throw new Error(`${name} runs through a tunnel: it needs ALIGNMENTS=<record>`);
       if (path.generatorVersion !== GENERATOR_VERSION)
         console.warn(
           `${name}: laid out on generator ${path.generatorVersion}, the world is ${GENERATOR_VERSION}; ` +
@@ -290,6 +301,7 @@ it(
         height,
         globalResolution: path.globalResolution,
         weather: (env.WEATHER as never) ?? 'fair',
+        alignments,
       });
       const s = b.scene;
       s.cameraMode = 'observer';
@@ -352,6 +364,9 @@ it(
       const t0 = benchTime(b, path.keys[0]!.lon, hour);
       const place = (t: number) => {
         const p = poseAt(path, t);
+        // A key's floor (a tunnel's bore, WP-2.36b): the height counts from it, not the ground.
+        const floor = p.floor;
+        s.observerGround = floor === null ? null : () => floor;
         s.observer.place(p.dir, p.heading, p.pitch, p.height);
         b.setTime(t0 + t);
       };

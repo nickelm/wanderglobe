@@ -24,6 +24,12 @@ export interface BenchKey {
   turn?: number;
   /** Up from the horizon (rad, negative looks down). */
   pitch: number;
+  /**
+   * The elevation (m) of the floor the height counts from, in place of the drawn ground: a
+   * tunnel's bore or its cutting (WP-2.36b). Between two keys that both have one, it changes
+   * linearly; otherwise the height counts from the ground.
+   */
+  floor?: number;
 }
 
 export interface BenchPath {
@@ -42,6 +48,8 @@ export interface BenchPose {
   height: number;
   heading: number;
   pitch: number;
+  /** The floor's elevation (m) the height counts from, or null for the drawn ground. */
+  floor: number | null;
 }
 
 /** The path's length in seconds. */
@@ -117,5 +125,7 @@ export function poseAt(p: BenchPath, t: number): BenchPose {
     height: a.height + (b.height - a.height) * f,
     heading: wrap(heading),
     pitch: a.pitch + (b.pitch - a.pitch) * f,
+    floor:
+      a.floor !== undefined && b.floor !== undefined ? a.floor + (b.floor - a.floor) * f : null,
   };
 }

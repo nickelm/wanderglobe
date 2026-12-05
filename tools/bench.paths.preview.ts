@@ -19,9 +19,15 @@
  *   following the ground down at 30 m above it.
  * - glide: a griffin at 300 m above the ground and 30 m/s for 60 s across a seam of the cube's
  *   faces, over land as close to the main continent as a seam passes.
+ * - tunnel (WP-2.36b; its own test, `-t tunnel`, with ALIGNMENTS=<record> of
+ *   tools/alignment.preview.ts): the walker's eye (2 m over the floor, the keys' `floor`) at
+ *   running speed from 30 m out in the cutting of the seed's longest tunnel through its entry
+ *   portal to 200 m inside, along the bore; there 10 s facing in, a half turn in 4 s and 6 s
+ *   facing back out toward the mouth. Not in `all`: the app has tunnels only once aligned.
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { deserialize } from 'node:v8';
 import { it } from 'vitest';
 import { directionToCubeFace, latLonToDirection } from '../src/core/coords';
 import { tileForDirection, tileKeyString } from '../src/core/tiles';
@@ -36,6 +42,8 @@ import { RiverIndex } from '../src/world/riverIndex';
 import { cellCenterDirection } from '../src/world/rivers';
 import { TOWN_POPULATION } from '../src/world/settlements/tiers';
 import { GENERATOR_VERSION } from '../src/world/worldStore';
+import type { Alignments } from '../src/world/networks/alignments';
+import { tunnelDirection, tunnelFloor, tunnelRecords } from '../src/world/networks/tunnels';
 import { buildWorld } from '../src/world/worldBuild';
 import { testGpu } from '../tests/gpu/device';
 import type { BenchKey, BenchPath } from '../src/app/bench/path';
@@ -302,3 +310,55 @@ it('lays out the benchmark paths', async () => {
   );
   synth.dispose();
 }, 3_600_000);
+
+it('lays out the tunnel path', () => {
+  if (!env.ALIGNMENTS) {
+    console.log('tunnel: needs ALIGNMENTS=<record of tools/alignment.preview.ts>; skipped');
+    return;
+  }
+  const seed = env.SEED ?? '1983';
+  const gres = Number(env.GRES ?? DEFAULT_GLOBAL_RESOLUTION);
+  const al = deserialize(readFileSync(env.ALIGNMENTS)) as Alignments;
+  const tunnels = tunnelRecords(al);
+  if (!tunnels.length) throw new Error('No tunnel in the alignments');
+  const t = tunnels.reduce((a, b) => (b.length > a.length ? b : a));
+  const n = tunnels.indexOf(t);
+  const face = t.portals[0];
+  const speed = 5.5;
+  const eye = 2;
+  const keys: BenchKey[] = [];
+  let time = 0;
+  let last: Vec3d | null = null;
+  const walkTo = (d: Vec3d, floor: number) => {
+    if (last) time += (Math.acos(Math.min(1, last.dot(d))) * al.radius) / speed;
+    keys.push(key(time, d, eye, 0, { floor: Math.round(floor * 100) / 100 }));
+    last = d;
+  };
+  // The cutting from 30 m out to the face, on its own floor.
+  const ap = t.approaches[0];
+  if (ap) {
+    for (let q = ap.d.findIndex((d) => d >= 30); q > 0; q--)
+      walkTo(ap.points[q]!.clone(), ap.floor[q]!);
+  } else {
+    walkTo(tunnelDirection(t, face - 30), tunnelFloor(t, face));
+  }
+  // The bore, every 10 m, to 200 m in.
+  for (let d = 0; d <= 200; d += 10) walkTo(tunnelDirection(t, face + d), tunnelFloor(t, face + d));
+  const at = last!;
+  const floor = keys.at(-1)!.floor!;
+  keys.push(key(time + 10, at, eye, 0, { floor }));
+  keys.push(key(time + 14, at, eye, 0, { floor, turn: Math.PI }));
+  keys.push(key(time + 20, at, eye, 0, { floor }));
+  const out = env.OUT ?? join(import.meta.dirname, 'bench', 'paths');
+  mkdirSync(out, { recursive: true });
+  const p: BenchPath = {
+    seed,
+    generatorVersion: GENERATOR_VERSION,
+    globalResolution: gres,
+    name: 'tunnel',
+    description: `Through the entry of tunnel ${n} (the longest, ${t.length.toFixed(0)} m) from 30 m out in its cutting to 200 m in at ${speed} m/s, the eye ${eye} m over the floor; 10 s there facing in, a half turn in 4 s, 6 s facing out`,
+    keys,
+  };
+  writeFileSync(join(out, 'tunnel.json'), JSON.stringify(p, null, 2) + '\n');
+  console.log(`tunnel: ${keys.length} keys, ${keys.at(-1)!.t} s; ${p.description}`);
+});
