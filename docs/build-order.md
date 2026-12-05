@@ -157,27 +157,28 @@ WP-2.1 to WP-2.8 come from P-016, which holds their design and the figures they 
 26. WP-2.35 Openings for every kind, and the layered ground (2.35a the openings, 2.35b the layered ground)
 27. WP-2.36 Indoor light and the transition (2.36a the light inside, 2.36b the dark clear and the culling)
 28. WP-2.49 The painterly style study (P-037)
-29. WP-2.24 Movement tuning
-30. WP-2.23 Flying mount
-31. WP-2.5 The zone tier
-32. WP-2.15 Micro-relief by terrain type
-33. WP-2.32 Meso relief
-34. WP-2.6 Footpaths and game trails
-35. WP-2.10 Clouds that move with the weather
-36. WP-2.16 GPU placement and culling; trees replace the near shell
-37. WP-2.33 The near cover layer
-38. WP-2.17 Local variation
-39. WP-2.34 Micro detail
-40. WP-2.37 Natural caves as contained shapes
-41. WP-2.38 Natural landmarks: fewer, varied, in place
-42. WP-2.7 The diorama grammar and kit
-43. WP-2.8 Ambient placement
-44. WP-2.28 Lamps and smoke
-45. WP-2.18 Impostors for lines and singles
-46. WP-2.19 Horizon-map culling and the memory governor
-47. WP-2.25 Keybindings, settings and keyboard lock
-48. WP-2.26 Swimming
-49. WP-2.27 Gamepad
+29. WP-2.50 Distant forest: the painted canopy, impostors and the tiers
+30. WP-2.24 Movement tuning
+31. WP-2.23 Flying mount
+32. WP-2.5 The zone tier
+33. WP-2.15 Micro-relief by terrain type
+34. WP-2.32 Meso relief
+35. WP-2.6 Footpaths and game trails
+36. WP-2.10 Clouds that move with the weather
+37. WP-2.16 GPU placement and culling; trees replace the near shell
+38. WP-2.33 The near cover layer
+39. WP-2.17 Local variation
+40. WP-2.34 Micro detail
+41. WP-2.37 Natural caves as contained shapes
+42. WP-2.38 Natural landmarks: fewer, varied, in place
+43. WP-2.7 The diorama grammar and kit
+44. WP-2.8 Ambient placement
+45. WP-2.28 Lamps and smoke
+46. WP-2.18 Impostors for lines and singles
+47. WP-2.19 Horizon-map culling and the memory governor
+48. WP-2.25 Keybindings, settings and keyboard lock
+49. WP-2.26 Swimming
+50. WP-2.27 Gamepad
 
 Every terrain package (WP-2.11 to WP-2.19) ends with the benchmark of WP-1.11 and its table in P-017's appendix; every ground-detail package but the kit (WP-2.29, WP-2.30, WP-2.32 to WP-2.34) with the same benchmark and its table in P-022's appendix.
 
