@@ -38,7 +38,7 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 | WP-2.36a | The light inside                           | done   | P-025 package 2, first half; D-114; D-266 to D-270 hold.                                                  |
 | WP-2.36b | The dark clear and the culling by portals  | done   | P-025 package 2, second half; D-271 holds; on the G14 0.52 ms inside against 3.0 ms without the culling.  |
 | WP-2.49  | The painterly style study (P-037)          | open   | Renders and costs of painterly objects and a grass carpet; the scene unchanged.                           |
-| WP-2.50  | Distant forest                             | review | Canopy, impostors, tiers, the forest's pattern; D-277–D-284, D-294–D-298 hold, D-285 open; G14 pending.   |
+| WP-2.50  | Distant forest                             | review | Canopy, impostors, tiers, the forest's pattern; D-277–D-284, D-294–D-299 hold, D-285 open; G14 pending.   |
 | WP-2.24  | Movement tuning                            | open   | P-019 package 5.                                                                                          |
 | WP-2.23  | Flying mount                               | open   | P-019 package 4.                                                                                          |
 | WP-2.5   | The zone tier                              | open   | D-069.                                                                                                    |
