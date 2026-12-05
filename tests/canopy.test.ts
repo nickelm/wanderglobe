@@ -27,6 +27,8 @@ import {
   STAND_WARP,
   STEEP,
   treeStandAt,
+  CLEARING,
+  clearingNoise,
 } from '../src/world/canopy';
 
 const R = 1_000_000;
@@ -120,7 +122,8 @@ describe('canopy height field', () => {
   });
 
   it('is zero in the open, lower at the edge and the lumpy stand height inside', () => {
-    const [x, y, z] = line(1, 1)[0]!;
+    // A point outside every glade (D-296), where the cover is the density.
+    const [x, y, z] = line(400, 1).find((p) => clearingNoise(...p, seed) < CLEARING.sparse)!;
     expect(canopyHeight(x, y, z, CANOPY_THRESHOLD - 0.01, 10, seed)).toBe(0);
     const s = standAt(x, y, z, 0, 0, seed);
     const edge = canopyHeight(x, y, z, CANOPY_THRESHOLD, 10, seed);
@@ -236,9 +239,11 @@ describe('the forest pattern (WP-2.50)', () => {
     for (const [x, y, z] of pts.slice(0, 200))
       for (const f of [0, 0.3, 0.6, 1])
         expect(forestCover(x, y, z, f, 0, seed)).toBeLessThanOrEqual(f);
-    expect(closed(1, 0)).toBeGreaterThan(0.92);
-    expect(closed(0.6, 0)).toBeGreaterThan(0.4);
-    expect(closed(0.6, 0)).toBeLessThan(0.85);
+    // Full forest keeps glades (a few percent to a sixth of it); density 0.6 is about half open.
+    expect(closed(1, 0)).toBeGreaterThan(0.84);
+    expect(closed(1, 0)).toBeLessThan(0.98);
+    expect(closed(0.6, 0)).toBeGreaterThan(0.2);
+    expect(closed(0.6, 0)).toBeLessThan(0.65);
     // Steep ground: spotty on a steep slope, bare on a cliff.
     const steep = closed(1, (STEEP.from + STEEP.to) / 2);
     expect(steep).toBeGreaterThan(0.1);

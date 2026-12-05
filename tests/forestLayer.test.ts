@@ -142,7 +142,11 @@ describe('tree placement', () => {
 
   it("grows the stand's kind: conifers in the cold, broadleaf in the warmth, acacia in dry heat", () => {
     const cold = placeTrees(t, data(k7, 1), opts, 1, climateOf(-5));
-    expect(count(cold, 'tree-fir') + count(cold, 'tree-pine')).toBe(count(cold));
+    // Every tree is a conifer; the glades (D-296) hold a few shrubs.
+    expect(count(cold, 'tree-fir') + count(cold, 'tree-pine')).toBe(
+      count(cold) - count(cold, 'tree-shrub'),
+    );
+    expect(count(cold, 'tree-shrub')).toBeLessThan(count(cold) * 0.01);
     const warm = placeTrees(t, data(k7, 1), opts, 1, climateOf(18));
     expect(count(warm, 'tree-fir') + count(warm, 'tree-pine')).toBe(0);
     expect(count(warm, 'tree-oak')).toBeGreaterThan(0);

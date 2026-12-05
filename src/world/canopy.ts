@@ -56,17 +56,18 @@ export const STAND_WARP = { cell: 130, amp: 70 } as const;
 /** Within this distance of a stand's border (m) a tree may belong to the stand across it (D-294). */
 export const BORDER_MIX = 45;
 /**
- * Clearings (D-296): value noise of two octaves (cells m, weights) opens the forest where it
- * exceeds a threshold that rises with the density, from `sparse` at the canopy threshold to
- * `dense` in full forest, over `width`, lowering the density by up to `depth`.
+ * Clearings (D-296): signed value noise of two octaves (cells m, weights; in about −1..1, most of
+ * it within ±0.4) opens the forest where it exceeds a threshold that rises with the density,
+ * from `sparse` at density 0.45 to `dense` in full forest, over `width`, lowering the density by
+ * up to `depth`. About 9% of full forest opens in glades, 40% of land at density 0.7, 70% at 0.5.
  */
 export const CLEARING = {
-  cells: [150, 55],
+  cells: [200, 60],
   weights: [0.65, 0.35],
-  sparse: 0.08,
-  dense: 0.6,
-  width: 0.2,
-  depth: 0.65,
+  sparse: -0.2,
+  dense: 0.25,
+  width: 0.15,
+  depth: 0.8,
 } as const;
 /**
  * Steep ground (D-297): the forest thins over slopes (m/m) from `from` to `to`, the slope taken
