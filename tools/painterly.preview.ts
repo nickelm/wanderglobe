@@ -117,16 +117,23 @@ it('lays out the painterly study', () => {
     index.push(`- \`${file}\`: ${what}`);
     console.log(`${file}: ${s.width} × ${s.height}`);
   };
+  const look: Record<string, string> = {
+    'pw-green': 'the houses round the green at 20 to 150 m: brushed walls, the shaded roof slopes',
+    'pw-farm': 'a hamlet from 35 m up: the treatments from a little way off',
+    'pw-walltown': 'the walled town from its road at 300 m: walls and roofs near, the gate far',
+    'pw-mountain': 'a village under a mountain from 120 m up: the treatments from afar',
+    'pw-walker': 'the walker through its chase camera: soft forms and the outline on a figure',
+  };
   index.push('## Objects', '');
   for (const view of OBJECT_VIEWS)
-    sheet('objects', view, OBJECTS, `${view}: the objects' treatments A, B, C side by side.`);
+    sheet('objects', view, OBJECTS, `A, B, C and B with the grass mix; look at ${look[view]}.`);
   index.push('', '## Grass', '');
   for (const view of GRASS_VIEWS)
     sheet(
       'grass',
       view,
       GRASS,
-      `${view}: no grass, G1 at two densities, G2, G1 near with G2 beyond.`,
+      `${view}: no grass, G1 at two densities, G2, G1 near with G2 beyond; look at how much ground shows, the edge where the carpet ends, and the shells' rows near the feet.`,
     );
   // The wind: the frames of each sequence in a row, the near grass cropped at full size below.
   index.push('', '## Wind', '');
