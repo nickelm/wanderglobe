@@ -105,6 +105,7 @@ Decided on 2026-12-01: D-131 (the shared build budget stays at 8 ms), D-132 (zon
 Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): one line each, with the ids, the branch, the subject and the date. The merge that brings an id to `main` deletes its line.
 
 - D-272 to D-276: `claude/vigilant-bohr-26kl2c`, held for WP-2.49, the painterly style study (P-037), 2026-12-05.
+- WP-2.50, D-277 to D-285: `claude/nifty-tesla-j39ru4`, distant forest: the canopy shader, impostors and the tiers' distances, 2026-12-05.
 
 ## Known Gaps
 
