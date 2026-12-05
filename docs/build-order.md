@@ -154,7 +154,7 @@ WP-2.1 to WP-2.8 come from P-016, which holds their design and the figures they 
 23. WP-2.46 Painterly trees
 24. WP-2.47 Cameras above the drawn snow
 25. WP-2.48 The glide's and the gorge's cost
-26. WP-2.35 Openings for every kind, and the layered ground
+26. WP-2.35 Openings for every kind, and the layered ground (2.35a the openings, 2.35b the layered ground)
 27. WP-2.36 Indoor light and the transition
 28. WP-2.24 Movement tuning
 29. WP-2.23 Flying mount
@@ -546,6 +546,20 @@ P-022, package 6: micro-facets retuned to the meso split and on by default, a 0.
 P-025, package 1 (D-110, D-111): WP-2.2e's tunnel mouths generalized into openings in `src/world/edits/` (a bore's mouth, a mouth in a slope, a shaft in level ground), a volume test with its CPU twin and cover; a hole opens only when its interior is resident and where the drawn surface lies within the entrance's collar; the layered ground (floor, ceiling, walls) for the controller and the chase camera, which answers D-103; road tunnels walkable; Rule 12 in `CLAUDE.md` restated as one ground function.
 
 **Done when:** the walker crosses seed 1983's longest tunnel end to end on its floor; renders from 30 m, 300 m and 3 km show every kind of opening with nothing behind it but its interior, and the crack check counts none; a unit test and a GPU test agree on the mask; the G14 benchmark shows the discard's cost, and tiles with openings get a pipeline of their own if the walk's or the gorge's GPU time rose more than 2% since WP-2.2e.
+
+Split on 2026-12-05 before it started: the mask and the walking are two reviews (CLAUDE.md, Development Process). Each part keeps its share of the done-when above.
+
+#### WP-2.35a Openings for every kind
+
+The record and the mask. WP-2.2e's mouth chords become openings in `src/world/edits/openings.ts`, where the headless game can read them (Rule 6): one record and one volume test for a bore's mouth, the cutting before it, a mouth in a slope and a shaft in level ground, with its CPU twin and the bareness it leaves for trees and cover; the terrain's shader tests every kind with the same formula. The two rules of D-110: an opening is open only while what plugs it is drawn (a bore's chunk with its portal, or an entrance's throat), and its opening into the hill only where the drawn leaf's error lies within the entrance's collar; a portal whose opening is closed shows a dark recess. Only leaves whose list holds an open opening draw with the discard. Nothing in the world makes slope mouths or shafts before WP-2.37 and phase 4, so the render tool places sample ones with a plain throat (a closed sleeve of dark rock) to show them.
+
+**Done when:** a unit test and a GPU test agree on which points the mask removes for every kind, open and closed; renders from 30 m, 300 m and 3 km of a tunnel portal, a mouth in a slope and a shaft show nothing behind each opening but its interior; the crack check counts none on the paths that matter; the discard's cost measured on lavapipe against 457e34f on the walk and the gorge, with a block for the G14.
+
+#### WP-2.35b The layered ground
+
+The ground a character stands on (D-103, D-111): floor, ceiling and wall queries in `src/world/edits/` over the terrain outside open openings and the tunnel floors (the bore's design line within its half-width, its crown over it); the ground controller (`src/game/character/`) and the walker on them; the chase camera pulls in against ceilings and walls; road tunnels walkable through their mouths; Rule 12 in `CLAUDE.md` restated as one ground function in the same commit.
+
+**Done when:** a headless walk crosses seed 1983's longest tunnel end to end on its floor; unit tests of the floor, ceiling and wall queries; a render with the chase camera inside a bore shows the bore, not the hill; `npm run check` passes.
 
 ### WP-2.36 Indoor light and the transition
 
