@@ -1255,14 +1255,13 @@ The log's `adapter` line must name NVIDIA (`nvidia blackwell`). The first run is
 
 GPU render time per frame in milliseconds, and frames per second, on the G14's NVIDIA GPU at full screen (`tools/out/feedback/wp248-nvidia/`). The display runs at 120 Hz, so a frame just over 8.3 ms falls to 60 fps.
 
-| Run | Glide p50 | Glide p95 | Glide fps | Gorge p50 | Gorge p95 | Gorge fps |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| WP-2.46 (2026-12-04) | 27.93 | 29.51 | 34.7 | 21.65 | 25.00 | 44.2 |
-| As built | 15.53 | 16.55 | 61.0 | 16.07 | 18.25 | 59.3 |
-| `OFF=lightReach` (the loop as before) | 27.71 | 29.37 | 34.9 | 21.41 | 24.69 | 44.7 |
-| `OFF=lights` | 12.79 | 13.57 | 73.2 | 14.44 | 16.15 | 65.8 |
-| `OFF=surface` | 10.65 | 11.29 | 87.3 | 12.11 | 13.39 | 78.0 |
-| `OFF=terrain` | 1.13 | 1.34 | 119.4 | 3.76 | 4.77 | 119.4 |
+| Run                                   | Glide p50 | Glide p95 | Glide fps | Gorge p50 | Gorge p95 | Gorge fps |
+| ------------------------------------- | --------: | --------: | --------: | --------: | --------: | --------: |
+| WP-2.46 (2026-12-04)                  |     27.93 |     29.51 |      34.7 |     21.65 |     25.00 |      44.2 |
+| As built                              |     15.53 |     16.55 |      61.0 |     16.07 |     18.25 |      59.3 |
+| `OFF=lightReach` (the loop as before) |     27.71 |     29.37 |      34.9 |     21.41 |     24.69 |      44.7 |
+| `OFF=lights`                          |     12.79 |     13.57 |      73.2 |     14.44 |     16.15 |      65.8 |
+| `OFF=surface`                         |     10.65 |     11.29 |      87.3 |     12.11 |     13.39 |      78.0 |
+| `OFF=terrain`                         |      1.13 |      1.34 |     119.4 |      3.76 |      4.77 |     119.4 |
 
 The summit (5.91 ms, 104 fps) and the walk (9.75 ms, 93.4 fps) are as in WP-2.46's run (5.82 and 10.14). The reach test saves 12.2 ms on the glide (44%) and 5.3 ms on the gorge (25%), more than lavapipe's shares predicted. What remains of the light loop costs 2.7 and 1.6 ms, the land shading 4.9 and 4.0 ms; the ground's surface is 14.4 and 12.3 ms of the frame. The settlements' buildings cost nothing measurable: the distant towns on both paths were expensive only through their lights' entries in the ground's loop. D-259 records what follows.
-
