@@ -32,7 +32,7 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 | WP-2.45 | Snow with depth, in finer patches          | done        | D-248 to D-251 hold; signed off 2026-12-04.                                                               |
 | WP-2.46 | Painterly trees                            | done        | P-034 option 2; D-252 to D-257 hold; signed off 2026-12-04.                                               |
 | WP-2.47 | Cameras above the drawn snow               | handed over | Niklas, 2026-12-04; D-258 open.                                                                           |
-| WP-2.48 | The glide's and the gorge's cost           | open        | Niklas's NVIDIA run, 2026-12-04.                                                                          |
+| WP-2.48 | The glide's and the gorge's cost           | handed over | The light loop's reach test; D-259 open.                                                                  |
 | WP-2.35 | Openings, the layered ground               | open        | P-025 package 1; D-110, D-111.                                                                            |
 | WP-2.36 | Indoor light and the transition            | open        | P-025 package 2; D-114.                                                                                   |
 | WP-2.24 | Movement tuning                            | open        | P-019 package 5.                                                                                          |
@@ -61,6 +61,7 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 
 Open entries in `docs/decision-log.md`, each with what the code does today and a recommendation.
 
+- [ ] **D-259** the glide's remaining cost, if the G14 still misses its budget after WP-2.48's light loop fix: recommended, wait for the G14's run, then a far path for the ground that skips the near terms' setup.
 - [ ] **D-258** the noise's lattice hash differs between GPUs, so the snow's CPU twin matches the drawn depth on lavapipe only: recommended, an integer hash, exact everywhere (the patches move once).
 - [ ] **D-096** the free camera: every build until phase 4, then `?dev`; P copies the view, G toggles collision; the wheel sets speed, not the field of view.
 - [ ] **P-002** the shape of the difficulty curve (cap 100 is set, D-052); **P-005** binding versus defeating an aspect.
@@ -95,7 +96,7 @@ Decided on 2026-12-01: D-131 (the shared build budget stays at 8 ms), D-132 (zon
 
 Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): one line each, with the ids, the branch, the subject and the date. The merge that brings an id to `main` deletes its line.
 
-- D-258 to D-265: `claude/vigilant-bohr-26kl2c`, held for WP-2.47 (cameras above the drawn snow) and WP-2.48 (the glide's and the gorge's cost), 2026-12-04. WP-2.47 used D-258; D-259 to D-265 stay held for WP-2.48.
+- D-258 to D-265: `claude/vigilant-bohr-26kl2c`, held for WP-2.47 (cameras above the drawn snow) and WP-2.48 (the glide's and the gorge's cost), 2026-12-04. WP-2.47 used D-258; WP-2.48 used D-259; D-260 to D-265 stay held for this branch.
 
 ## Known Gaps
 
