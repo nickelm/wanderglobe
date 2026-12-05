@@ -551,7 +551,7 @@ P-025, package 1 (D-110, D-111): WP-2.2e's tunnel mouths generalized into openin
 
 Split on 2026-12-05 before it started: the mask and the walking are two reviews (CLAUDE.md, Development Process). Each part keeps its share of the done-when above.
 
-#### WP-2.35a Openings for every kind — handed over
+#### WP-2.35a Openings for every kind — done
 
 The record and the mask. WP-2.2e's mouth chords become openings in `src/world/edits/openings.ts`, where the headless game can read them (Rule 6): one record and one volume test for a bore's mouth, the cutting before it, a mouth in a slope and a shaft in level ground, with its CPU twin and the bareness it leaves for trees and cover; the terrain's shader tests every kind with the same formula. The two rules of D-110: an opening is open only while what plugs it is drawn (a bore's chunk with its portal, or an entrance's throat), and its opening into the hill only where the drawn leaf's error lies within the entrance's collar; a portal whose opening is closed shows a dark recess. Only leaves whose list holds an open opening draw with the discard. Nothing in the world makes slope mouths or shafts before WP-2.37 and phase 4, so the render tool places sample ones with a plain throat (a closed sleeve of dark rock) to show them.
 
@@ -566,6 +566,8 @@ Built 2026-12-05, handed over. **The record** (D-260, `src/world/edits/openings.
 **Benchmark** (lavapipe, `PATHS=walk,gorge STEP=1 W=640 H=352 GROUND=0`, `tools/out/wp235/bench/`, 457e34f in `before/`, this package in `after/`): neither path passes an opening (the bench scene has no aligned roads), so no leaf draws with the discard (`mouthLeaves` 0 on every frame) and the package's cost there is the openings' bookkeeping alone, which returns at once without tunnel tables. The GPU's wait at the median: walk 1,630 → 1,321 ms, gorge 1,137 → 1,032 ms (lavapipe's run-to-run spread; nothing on these paths draws differently); the CPU's terrain section 4.7 → 5.0 ms on both. The checks (`checks/`, `CHECKS=1`): no frame fails coplanarity, junctions or cracks on the gorge; on the walk one pixel at 46 s, the ray test's grazing sample of WP-2.42 (`TODO.md`), and pops on 21 of the walk's 93 frames and 6 of the gorge's 61 (at 457e34f, `before-checks/`: the same pixel, and pops on 16 and 6 frames; the pops follow when tiles arrive, which varies from run to run on lavapipe). The discard's own cost wants a path past a portal, which neither runner has (`TODO.md`); the G14's browser run of the walk and the gorge against 457e34f checks that nothing else changed.
 
 Not verified: the app in a browser, so whether a portal flips between its recess and its bore as the camera moves (D-261's hysteresis); a benchmark path past an opening (the bench scene has no aligned roads); any GPU but lavapipe; the walker in a tunnel (WP-2.35b).
+
+Signed off 2026-12-05 (Niklas: "It looks good. … I am glad you repaired the holes because they were a mess. I am signing off on these now."); D-260 to D-263 hold as recommended. His notes on the roads' structures (unneeded bridges, steeper walking roads, raised mounds, piers short of the ground, tunnels close to the surface) are P-036, parked until phase 3.
 
 #### WP-2.35b The layered ground
 

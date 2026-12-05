@@ -62,3 +62,4 @@ Ids are `P-nnn` and never reused. File names are `P-nnn-slug.md`.
 | P-033 | [Terrain textures near the ground](P-033-terrain-textures.md)                                            | done           | 2          | Niklas          |
 | P-034 | [Painterly trees](P-034-painterly-trees.md)                                                              | in build order | 2          | Niklas          |
 | P-035 | [Painted bark and leaves](P-035-painted-trees.md)                                                        | open           | 2          | Niklas          |
+| P-036 | [Roads that fit the ground](P-036-roads-that-fit-the-ground.md)                                          | parked         | 3          | Niklas          |
