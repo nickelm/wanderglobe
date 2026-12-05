@@ -103,6 +103,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 
 - D-266 to D-271: `claude/vigilant-bohr-26kl2c`, held for WP-2.36 (indoor light and the transition), 2026-12-05; D-266 to D-270 used by WP-2.36a, D-271 spare.
 - P-037: `claude/vigilant-bohr-26kl2c`, a painterly style study, 2026-12-05.
+- WP-2.49, D-272 to D-276: `claude/vigilant-bohr-26kl2c`, the painterly style study (P-037), 2026-12-05.
 
 ## Known Gaps
 
