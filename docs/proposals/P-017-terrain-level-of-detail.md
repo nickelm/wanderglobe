@@ -1182,3 +1182,71 @@ The G14's NVIDIA GPU, full screen on the laptop's display at 2880 × 1800, pixel
 | glide  | `OFF=trees` |      27.96 / 29.56 |          26.0 / 50.3 |       34.6 |
 
 Reading. The painterly trees cost nothing these runs resolve: the walk, the one path through forest, ran faster with them than without (the difference is the runs' noise; its trees' triangles were 0.83 M at the median and 1.14 M at most), and the other paths have few or no trees. The glide and the gorge, run on this GPU for the first time, are the slow paths: 28 and 22 ms of GPU time at the median, against the summit's 6 and the walk's 10, with or without trees. WP-2.48 finds where that time goes.
+
+### The glide's and the gorge's cost (WP-2.48, lavapipe and the G14's files, 2026-12-05)
+
+**What Niklas's files say.** The eight runs of WP-2.46 above (`tools/out/feedback/wp246-nvidia/`, 2880 × 1800 at a pixel ratio of 1.5) carry the render passes' GPU timestamps. On every path the scene pass (`Scene → post scene`: the terrain's depth pre-pass, the ground, the shell, trees, cover, props, buildings, sky) is almost all of the GPU's time; the post pipeline's passes together take about 1.2 ms on the glide and 1.9 ms on the gorge, of which the volumetric march 0.44 and 1.09 ms (0.14 on the summit), so the clouds and the post pipeline are not the cause. The main thread spends 4 to 5 ms a frame. The triangles do not explain it either: the glide draws 1.06 M at the median, as many as the summit (1.08 M), in 18 draw calls against 13, and its GPU time stays between 26 and 31 ms all along the path; the gorge draws 1.64 M in 26 to 45 calls (the trees' kinds come into view near its end).
+
+| Path   | GPU p50 / p95 (ms) | Scene pass mean (ms) | Post passes (ms) | Triangles p50 | Calls | Heaviest frames                                                          |
+| ------ | -----------------: | -------------------: | ---------------: | ------------: | ----: | ------------------------------------------------------------------------ |
+| glide  |      27.93 / 29.51 |                26.70 |              1.2 |        1.06 M |    18 | 30.5 to 30.9 ms at 32 to 33 s, over the open desert (30 s and on: 28 ms) |
+| gorge  |      21.65 / 25.00 |                20.05 |              1.9 |        1.64 M | 26–45 | 26.1 to 26.4 ms at 35 to 36 s, rising from the rim to 30 m, looking out  |
+| summit |       5.82 / 12.21 |                 6.62 |              0.8 |        1.08 M |    13 | 12 to 13 ms in the first 10 s, the near snow filling the screen          |
+| walk   |       10.14 / 14.8 |                 9.55 |              0.9 |        1.97 M |    31 | 15 to 17 ms at the start, by the village                                 |
+
+Pixel for pixel the glide's ground costs several times the summit's: the summit's first seconds, near snow and rock with the paint, the patches and the drifts on every pixel, take 11 to 12 ms, while the glide's distant sand plain, which has none of those, takes 28. So the cost is in a term the glide's ground pays and the summit's does not.
+
+**Where it goes, on lavapipe.** One pose at each path's heaviest stretch (the glide at 30 s, 1600 × 896; the gorge at 35 s, 1280 × 704), settled, then the switches one at a time within one process with a run of the defaults between each, five frames each, the GPU wait's median (`tools/out/wp248/probe2/`, a temporary probe that is not committed; the counters are the benchmark's new ones below). The runs of the defaults agree within 4 to 8%.
+
+| Switched off                                                                  | Glide GPU wait (ms) | Share of the glide's | Gorge GPU wait (ms) | Share of the gorge's |
+| ----------------------------------------------------------------------------- | ------------------: | -------------------: | ------------------: | -------------------: |
+| nothing                                                                       |               1,830 |                    — |               2,230 |                    — |
+| `terrain` (the ground)                                                        |                 333 |                  82% |                 709 |                  68% |
+| `lights`                                                                      |                 996 |                  46% |               1,870 |                  16% |
+| `surface`                                                                     |               1,447 |                  21% |               1,812 |                  19% |
+| `clouds`                                                                      |               1,723 |      under the noise |               2,152 |      under the noise |
+| `post`                                                                        |               1,637 |                  11% |               2,280 |      under the noise |
+| `prepass`                                                                     |               1,661 |                   9% |             not run |              not run |
+| `roads`, `paint`, `shine`, `cover`, `props`, `trees`, `volumetrics`, `levels` |         1,770–1,930 |      under the noise |             not run |              not run |
+
+The ground is four fifths of the glide's frame and two thirds of the gorge's, and within it the largest single term is the light loop: the ground's pass over the settlements' lights (`LightShading.sample`), which every dry pixel runs for every light in its leaf's list, to draw towns' built-up patches and their night lights. The new counters say why it weighs on these two paths: from level 3 down, a leaf's light list is that of its level-3 tile (about 100 km across), every light whose reach touches it. Each drawn leaf of the glide loops over 26 lights (27 at most), of the gorge 18; of the summit 1.5 and of the walk 5. Each light costs the fragment its distance, and a town's outline an arctangent and two reads, whether or not the town is anywhere near: almost every light in the list is tens of kilometers from the pixel. The triangles' size on screen is not the cause: 8% of the glide's terrain triangles and 7% of the gorge's lie in leaves whose triangles average under a pixel, 26% and 31% under four.
+
+**The fix** (`roadShading.ts`, `LightTables.reach`). Each light's reach is computed once on the CPU: the larger of its light's radius and its built-up patch at the edge noise's widest (the disk's radius times 1.25, or the outline's farthest vertex times 1.1), a hundredth over. The loop reads a light's center and distance first and evaluates the rest only where the fragment lies within that reach or within the light's least drawn radius (1.5 pixels' footprint, which bounds the patch's least size too): beyond both, the light adds exactly nothing to the patch, the town and industry cover and the emission, so skipping it changes no pixel. The reach rides in the outlines' storage buffer (the ground's fragment stage is at WebGPU's eight storage buffers). The canopy shell's call of the same loop gets it too. The switch `lightReach` (`OFF=lightReach`, `?benchOff=lightReach`) turns the test off, so the loop runs as before.
+
+| Pose  | As built (ms) | `OFF=lightReach`, as before (ms) | `OFF=lights` (ms) | Saving |
+| ----- | ------------: | -------------------------------: | ----------------: | -----: |
+| glide |         1,227 |                            1,940 |             1,174 |    37% |
+| gorge |         1,840 |                            2,057 |             1,568 |    11% |
+
+On the glide the loop now costs about 50 ms of its 770 (the reads and distances of 26 lights); the rest of it went with the test. The gorge saves less: its lists are shorter (18 lights) and the loop's work stays where a light is within reach; what it still costs there was not taken apart further.
+
+**Before and after** (the branch at `09c582a` in a temporary worktree, `tools/out/wp248-before/`, and as built, `tools/out/wp248/renders/`; the two poses at 1280 × 704, settled, with the post pipeline's grain and jitter held still, so that a still repeats; two stills of each, and as built one more with `OFF=lightReach` in the same process). The glide: before and after are identical, no pixel of 901,120 differs, and so are the stills with and without the reach test. The gorge: 436 pixels differ between before and after (116 by more than 8 of 255), all in the bottom fifth of the frame, the near ground with its scattered stones; two stills of the same code differ there too, by 197 pixels before and 191 after, and the stills with and without the test by 326. That is the near layers moving between frames, not the fix: above that band no pixel differs. The GPU wait in these runs (two frames each, so a rough guide): the glide 1,597 to 1,668 ms before and 1,183 to 1,294 after; the gorge 2,094 to 2,206 before and 2,314 to 2,419 after, with 2,899 for the loop as before in the same process (the gorge's stills ran while the container was slower: the in-process comparison is the one that counts).
+
+**What remains unknown, because lavapipe is not the G14.** Lavapipe shades on the CPU, so its shares weigh arithmetic as a CPU does: a GPU reads a leaf's light list once for a whole warp (every pixel of a leaf loops over the same lights) and hides the reads' latency, and how much of the glide's 28 ms the loop was there only the G14 can say. If lavapipe's shares held, the glide would drop by about a third (to about 18 ms) and the gorge by a tenth. The rest of the ground's cost on these two paths, the base shading of every pixel (the climate, the aerial perspective's varyings, the land shading's fields at 20%, the water's test, the roads' loop on few segments) is the same per pixel as on the summit, and the glide simply has more ground on screen at 300 m: whether that alone holds it above the summit's time on the G14 is the run below. The depth pre-pass costs lavapipe 9% on the glide (its vertices) and saves overdraw on a GPU; the post pipeline 11% here and 1.2 ms on the G14.
+
+### For the G14 run of WP-2.48 (Niklas)
+
+As for WP-2.46: the branch, `npm install`, `npm run build`, `npm run preview` in a second window; the NVIDIA GPU, the benchmark's `chrome.exe` on _High performance_, full screen on the laptop's display. In PowerShell, from the repository's folder:
+
+```powershell
+$env:PATHS = "glide,gorge"
+$env:ARGS = "--enable-webgpu-developer-features --force_high_performance_gpu"
+$env:TAG = "nvidia"
+npm run bench
+$env:OFF = "lightReach"
+npm run bench
+$env:OFF = "lights"
+npm run bench
+$env:OFF = "surface"
+npm run bench
+$env:OFF = "terrain"
+npm run bench
+Remove-Item Env:OFF
+$env:PATHS = "summit,walk"
+npm run bench
+Remove-Item Env:TAG
+Remove-Item Env:ARGS
+Remove-Item Env:PATHS
+```
+
+The log's `adapter` line must name NVIDIA (`nvidia blackwell`). The first run is the package as built; `lightReach` runs the light loop as before, so the difference between the two is the fix's saving; `lights` takes the whole loop out, `surface` the land shading, and `terrain` the ground's own surface (what is left is the sky, the shell and the other layers). The last run checks that the summit and the walk did not get dearer (5.82 and 10.14 ms at the median in WP-2.46's run). Send back the console output and the `bench-*-<date>-browser*.json` files of that day.
