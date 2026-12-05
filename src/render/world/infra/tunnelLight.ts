@@ -11,7 +11,7 @@
  *   bounce that falls off with the path distance to the mouth, exp(−d / λ) with λ the
  *   passage's width, which carries light round a bend. At draw time both multiply the outdoor
  *   light at the mouth (`INDOOR.aperture` of what a level surface there takes), so a mouth is
- *   bright at noon, gold at dusk and dark at night, and lightning flashes at it.
+ *   bright at noon, blue in the twilight and dark at night, and lightning flashes at it.
  * - **The sun through a mouth** is the shader's: a fragment whose ray toward the sun leaves by
  *   the opening (in the face's frame) takes the sunlight at the mouth, by the share of the
  *   opening the vertex sees (`sight`).
@@ -35,7 +35,7 @@ export const INDOOR = {
   /** Exposure raised by this many stops at full enclosure (P-025 §5: about +3). */
   stops: 3,
   /** Enclosure rises from 0 at a portal face to 1 this far in (m). */
-  depth: 15,
+  depth: 6,
   /** Time constants of the exposure's adaptation going in and coming out (s). */
   adaptIn: 1.5,
   adaptOut: 0.4,
@@ -65,6 +65,15 @@ export const TORCH_LIGHT = 0.45;
 export const TORCH_REACH = 3.2;
 /** The floor of light in a tunnel between torches (linear, display units, before albedo). */
 export const TUNNEL_AMBIENT = [0.004, 0.0032, 0.0025] as const;
+/**
+ * Under the open sky (the portal's face, its cutting) the torches keep WP-2.2e's levels, set
+ * for the outdoor exposure, which the indoor ones hand over to over `INDOOR.shelter` (D-268):
+ * a torch's light at a meter, the floor of light, and the flames' brightness (the portals'
+ * flames; those in the bore burn at `FLAME_INDOOR`).
+ */
+export const TORCH_OPEN = { light: 5, ambient: [0.03, 0.024, 0.019], flame: 3.5 } as const;
+/** The flames in a bore (display units): bright under the indoor exposure too. */
+export const FLAME_INDOOR = 1.6;
 
 /** The (u, v) outline of a bore's opening at a face: its walls and its flattened arch. */
 export function apertureOutline(halfWidth: number): [number, number][] {

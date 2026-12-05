@@ -170,11 +170,12 @@ describe('a place in a tunnel', () => {
     }
   });
 
-  it('rises from no enclosure at a face to full a few tens of meters in, none outside', () => {
+  it('rises from no enclosure at a face to full a few meters in, none outside', () => {
     const at = (s: number, h = 1.7) =>
       inwardDistance(t, tunnelPlace(t, planes, tunnelPoint(t, s, R, h), R)!);
     expect(enclosure(at(t.portals[0] - 3))).toBe(0);
-    expect(enclosure(at(t.portals[0] + 1))).toBeLessThan(0.02);
+    expect(enclosure(at(t.portals[0] + 0.5))).toBeLessThan(0.03);
+    expect(enclosure(at(t.portals[0] + INDOOR.depth / 2))).toBeCloseTo(0.5, 1);
     expect(enclosure(at(t.portals[0] + INDOOR.depth + 5))).toBe(1);
     expect(shelter(at(t.portals[0] + 0.5))).toBeLessThan(0.5);
     expect(shelter(at(t.portals[0] + 3))).toBe(1);

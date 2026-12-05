@@ -102,6 +102,8 @@ import {
   shelter,
   TORCH_COLOR,
   TORCH_LIGHT,
+  TORCH_OPEN,
+  FLAME_INDOOR,
   TORCH_REACH,
   torchLightAt,
   TUNNEL_AMBIENT,
@@ -208,11 +210,15 @@ export class TunnelLayer {
   readonly torchLight = uniform(TORCH_LIGHT);
   /** A torch's light falls to a quarter at this distance (m), and on as its inverse fourth power. */
   readonly torchReach = uniform(TORCH_REACH);
-  /** The flames' brightness (display units): bright under the indoor exposure too. */
-  readonly flameBrightness = uniform(1.6);
+  /** The torches' light at a meter under the open sky, at a face and in a cutting (D-268). */
+  readonly torchLightOpen = uniform(TORCH_OPEN.light);
+  /** The flames' brightness (display units) in the bore: bright under the indoor exposure too. */
+  readonly flameBrightness = uniform(FLAME_INDOOR);
+  /** The portals' flames' brightness, under the open sky. */
+  readonly flameBrightnessOpen = uniform(TORCH_OPEN.flame);
   /**
-   * The camera's enclosure, 0..1 (`enclosure`): 0 outside every bore, rising to 1 a few tens of
-   * meters in. As of the last `update`.
+   * The camera's enclosure, 0..1 (`enclosure`): 0 outside every bore, rising to 1 at
+   * `INDOOR.depth` m in. As of the last `update`.
    */
   enclosure = 0;
   /** How far in from the nearer face the camera stands (m; 0 outside every bore). */
@@ -389,9 +395,19 @@ export class TunnelLayer {
       const ps = select(entry, mouth.x.sub(0.44), mouth.y.add(0.44));
       for (const side of [-1, 1])
         sum.addAssign(light(ps, mouth.w.mul(side), float(3.5), float(side * 7)));
-      const torches = vec3(...TORCH_COLOR)
+      // Under the sky, the torches at the outdoor exposure's levels; under the rock, the
+      // indoor ones (D-268).
+      const torchesOpen = vec3(...TORCH_COLOR)
+        .mul(this.torchLightOpen.mul(sum))
+        .add(vec3(...TORCH_OPEN.ambient));
+      const torchesIn = vec3(...TORCH_COLOR)
         .mul(this.torchLight.mul(sum))
         .add(vec3(...TUNNEL_AMBIENT));
+      const torches = select(
+        open.greaterThanEqual(1),
+        torchesOpen,
+        mix(torchesIn, torchesOpen, open),
+      );
       // Seen from inside, the air in the bore is the bore's: no haze.
       const air = this.boreAir;
       const inscatter = select(air.lessThan(1), (apIn as V3).mul(air), apIn as V3);
@@ -414,7 +430,9 @@ export class TunnelLayer {
       .add(sin(time.mul(17.9).add(foot.w.mul(1.7))).mul(0.06))
       .add(1);
     m.positionNode = foot.xyz.add(attribute('position', 'vec3').sub(foot.xyz).mul(flicker));
-    m.colorNode = attribute('color', 'vec3').mul(this.flameBrightness.mul(flicker));
+    // The portals' flames (numbered below zero) burn under the sky, the rest in the bore.
+    const brightness = select(foot.w.lessThan(0), this.flameBrightnessOpen, this.flameBrightness);
+    m.colorNode = attribute('color', 'vec3').mul(brightness.mul(flicker));
     return m;
   }
 
