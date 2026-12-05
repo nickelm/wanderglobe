@@ -31,7 +31,7 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 | WP-2.44 | The painted ground, refined                | done   | D-244 to D-247; signed off 2026-12-04.                                                                    |
 | WP-2.45 | Snow with depth, in finer patches          | done   | D-248 to D-251 hold; signed off 2026-12-04.                                                               |
 | WP-2.46 | Painterly trees                            | done   | P-034 option 2; D-252 to D-257 hold; signed off 2026-12-04.                                               |
-| WP-2.47 | Cameras above the drawn snow               | done   | D-258 holds, its integer hash built 2026-12-05; signed off 2026-12-05.                                    |
+| WP-2.47 | Cameras above the drawn snow               | done   | D-258 holds, its integer hash signed off 2026-12-05; signed off 2026-12-05.                                    |
 | WP-2.48 | The glide's and the gorge's cost           | done   | The light loop's reach test; D-259 holds; signed off 2026-12-05.                                          |
 | WP-2.35 | Openings, the layered ground               | open   | P-025 package 1; D-110, D-111.                                                                            |
 | WP-2.36 | Indoor light and the transition            | open   | P-025 package 2; D-114.                                                                                   |
@@ -78,7 +78,7 @@ Decided on 2026-11-30: P-026, landmarks and megastructures (D-123 to D-130): wor
 
 Decided on 2026-11-27: P-016, small-scale structure (D-065 to D-075), now WP-2.1 to WP-2.8 in the build order; P-017, terrain level of detail (D-076 to D-082), with its benchmark as WP-1.11 and nine terrain packages for phase 2.
 
-Decided on 2026-12-05: D-258, the integer hash, built as a follow-up to WP-2.47; D-259, no further work on the glide now (61 fps on the G14 after WP-2.48), the rest measured again in WP-2.19.
+Decided on 2026-12-05: D-258, the integer hash, built as a follow-up to WP-2.47 and signed off (Niklas: "All looks good when flying through this world!"); D-259, no further work on the glide now (61 fps on the G14 after WP-2.48), the rest measured again in WP-2.19.
 Decided on 2026-12-04: D-244 to D-247 as recommended (WP-2.44 signed off: "It looks great. The dirty snow is gone."); D-248 to D-251 as recommended (WP-2.45 signed off), snow that follows gullies and ribs moved to WP-2.15; P-034 option 2 as WP-2.46, option 3's leaf cards later; D-252 to D-257 as recommended (WP-2.46 signed off: "The new trees look good."), and D-235's and D-251's records confirmed.
 Decided on 2026-12-03: D-237 to D-241 as recommended (WP-2.43, the painted ground, signed off: "It looks amazing. And it is very fast.").
 Decided on 2026-12-03: D-232 to D-235 as built (WP-2.42c: soft cover edges, snow on the canopy as a share of the ground's, smooth noise on rock, the climate filtered in the shader).

@@ -393,6 +393,8 @@ Not verified: the app in a browser, the chase camera on a snowfield in a render 
 
 Signed off 2026-12-05 (Niklas: "Yes, sign off on both and merge to main."); D-258 holds with option (b), an integer hash for the noise, built as a follow-up on the same branch.
 
+D-258's integer hash signed off 2026-12-05 (Niklas: "Sign off on D-258, merge it to main. All looks good when flying through this world!").
+
 ### WP-2.48 The glide's and the gorge's cost — done
 
 Niklas's run of WP-2.46 on the G14's NVIDIA GPU (2026-12-04) measured the glide at 35 fps (GPU 27.9 ms at the median) and the gorge at 44 fps (21.7 ms), against the summit's 105 and the walk's 90, with or without trees; neither path had been run on that GPU before. The scope: find what the frame's time on these two paths goes to (the terrain's surface, overdraw past the pre-pass, the snow's depth in the vertex stage, the paint, the water, the volumetrics, the post pipeline), with the benchmark's switches on lavapipe, the per-pass GPU times in Niklas's files (`tools/out/feedback/wp246-nvidia/`) and new switches where a suspect has none; then fix what the measurements name, or, if the fix is large, record it as an open decision with a plan. A G14 command block that runs the two paths with the switches that matter.
