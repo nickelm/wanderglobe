@@ -127,7 +127,7 @@ Prepared 2026-11-28: the documents checked against the code. Every path they cit
 
 A third-person character walks the globe with the day-night cycle, weather and long view distances; sturdy, painted vegetation, rocks and settlements (the painted saga, D-286, P-037). Carries the recasting of D-043 (the WP-1.7 inventory, over several packages since D-065), the controls of D-050 and P-019 (D-090), and the small-scale structure of P-016 (D-065 to D-075): railways out, four route classes, settlements at fantasy scale with organic plans, the zone tier, paths and trails, and the first dioramas; and the terrain level of detail of P-017 (D-076 to D-081): a build scheduler and fixes, GPU tile pages, CDLOD, levels 11–12 with GPU detail, micro-relief, GPU placement with trees in place of the near canopy shell, local variation, impostors, horizon culling and the memory governor; and the ground detail of P-022 (D-116 to D-122): a baseline, ruts on roads, a near cover kit, meso relief, the near cover layer and micro detail. Depends on nothing open: D-050 was answered on 2026-11-28 (P-019, D-090).
 
-WP-2.1 to WP-2.8 come from P-016, which holds their design and the figures they cite. At phase 1's exit (WP-1.10, 2026-11-28) the rest of phase 2 took ids after them, so the ids already cited stay valid: the sky of P-018 (WP-2.9, WP-2.10), P-017's terrain packages 2 to 10 (WP-2.11 to WP-2.19), P-019's controls (WP-2.20 to WP-2.27) and the rest of the recasting (WP-2.28); P-022's ground detail came later (WP-2.29 to WP-2.34, D-122). An id names a package; the run order below sets the sequence. It keeps each proposal's own order, puts P-017's local variation before WP-2.8 and the recasting after it, and the sky early, and alternates world, renderer and character work so that each review looks at something the last did not. Niklas approved the run order on 2026-11-28 (D-091) and P-022's places in it on 2026-11-30 (D-122). P-025's openings in the terrain took WP-2.35 to WP-2.37 on 2026-11-30 (D-115); walls and gates (WP-2.39, D-173) and the mountain ridges (WP-2.40) follow WP-2.14 since 2026-12-02: the general openings and the layered ground, and indoor light, after WP-2.14 and before movement tuning; natural caves before the diorama kit. P-037's revision, the painted saga (D-286), proposed WP-2.51 to WP-2.59 on 2026-12-05; their place in the run order waits on D-291, which recommends them after WP-2.49 and before WP-2.24, with WP-2.56 after WP-2.10.
+WP-2.1 to WP-2.8 come from P-016, which holds their design and the figures they cite. At phase 1's exit (WP-1.10, 2026-11-28) the rest of phase 2 took ids after them, so the ids already cited stay valid: the sky of P-018 (WP-2.9, WP-2.10), P-017's terrain packages 2 to 10 (WP-2.11 to WP-2.19), P-019's controls (WP-2.20 to WP-2.27) and the rest of the recasting (WP-2.28); P-022's ground detail came later (WP-2.29 to WP-2.34, D-122). An id names a package; the run order below sets the sequence. It keeps each proposal's own order, puts P-017's local variation before WP-2.8 and the recasting after it, and the sky early, and alternates world, renderer and character work so that each review looks at something the last did not. Niklas approved the run order on 2026-11-28 (D-091) and P-022's places in it on 2026-11-30 (D-122). P-025's openings in the terrain took WP-2.35 to WP-2.37 on 2026-11-30 (D-115); walls and gates (WP-2.39, D-173) and the mountain ridges (WP-2.40) follow WP-2.14 since 2026-12-02: the general openings and the layered ground, and indoor light, after WP-2.14 and before movement tuning; natural caves before the diorama kit. P-037's revision, the painted saga (D-286), added WP-2.51 to WP-2.59 on 2026-12-05, after WP-2.49 and before WP-2.24, with WP-2.56 after WP-2.10 (D-291).
 
 1. WP-2.1 Railways out
 2. WP-2.11 Terrain: one build scheduler and the cheap fixes
@@ -156,28 +156,37 @@ WP-2.1 to WP-2.8 come from P-016, which holds their design and the figures they 
 25. WP-2.48 The glide's and the gorge's cost
 26. WP-2.35 Openings for every kind, and the layered ground (2.35a the openings, 2.35b the layered ground)
 27. WP-2.36 Indoor light and the transition (2.36a the light inside, 2.36b the dark clear and the culling)
-28. WP-2.49 The painterly style study (P-037)
-29. WP-2.24 Movement tuning
-30. WP-2.23 Flying mount
-31. WP-2.5 The zone tier
-32. WP-2.15 Micro-relief by terrain type
-33. WP-2.32 Meso relief
-34. WP-2.6 Footpaths and game trails
-35. WP-2.10 Clouds that move with the weather
-36. WP-2.16 GPU placement and culling; trees replace the near shell
-37. WP-2.33 The near cover layer
-38. WP-2.17 Local variation
-39. WP-2.34 Micro detail
-40. WP-2.37 Natural caves as contained shapes
-41. WP-2.38 Natural landmarks: fewer, varied, in place
-42. WP-2.7 The diorama grammar and kit
-43. WP-2.8 Ambient placement
-44. WP-2.28 Lamps and smoke
-45. WP-2.18 Impostors for lines and singles
-46. WP-2.19 Horizon-map culling and the memory governor
-47. WP-2.25 Keybindings, settings and keyboard lock
-48. WP-2.26 Swimming
-49. WP-2.27 Gamepad
+28. WP-2.49 The painted saga: benchmark scene and style frames (P-037)
+29. WP-2.51 The painted light
+30. WP-2.52 The deep air
+31. WP-2.53 The brush kit and terrain brushwork
+32. WP-2.57 The color script
+33. WP-2.58 The soft glow
+34. WP-2.54 Vegetation in the paint
+35. WP-2.55 Painted objects
+36. WP-2.59 Readability
+37. WP-2.24 Movement tuning
+38. WP-2.23 Flying mount
+39. WP-2.5 The zone tier
+40. WP-2.15 Micro-relief by terrain type
+41. WP-2.32 Meso relief
+42. WP-2.6 Footpaths and game trails
+43. WP-2.10 Clouds that move with the weather
+44. WP-2.56 Painted skies
+45. WP-2.16 GPU placement and culling; trees replace the near shell
+46. WP-2.33 The near cover layer
+47. WP-2.17 Local variation
+48. WP-2.34 Micro detail
+49. WP-2.37 Natural caves as contained shapes
+50. WP-2.38 Natural landmarks: fewer, varied, in place
+51. WP-2.7 The diorama grammar and kit
+52. WP-2.8 Ambient placement
+53. WP-2.28 Lamps and smoke
+54. WP-2.18 Impostors for lines and singles
+55. WP-2.19 Horizon-map culling and the memory governor
+56. WP-2.25 Keybindings, settings and keyboard lock
+57. WP-2.26 Swimming
+58. WP-2.27 Gamepad
 
 Every terrain package (WP-2.11 to WP-2.19) ends with the benchmark of WP-1.11 and its table in P-017's appendix; every ground-detail package but the kit (WP-2.29, WP-2.30, WP-2.32 to WP-2.34) with the same benchmark and its table in P-022's appendix.
 
@@ -768,15 +777,15 @@ Renders before (`f9b9eda`, `tools/out/wp245-before/`) and after (`tools/out/wp24
 
 Signed off 2026-12-04 (Niklas: "Accept your recommendations and proceed"); D-248 to D-251 hold as recommended. Snow that follows gullies and ribs moves to WP-2.15. The season decides the snow's extent: the surface temperature's seasonal cosine sets where snow lies, a lowland winter's snow is drawn thin (0.12 m) and only snow that lasts the year deep. Not yet run: the G14 (commands in P-017's appendix).
 
-### WP-2.49 The painterly style study
+### WP-2.49 The painted saga: benchmark scene and style frames
 
 P-037 (Niklas, 2026-12-05: a painterly style rather than cel shading; realistic ground and soft clouds, painterly objects; grass thick enough to hide the ground, moving in the breeze). A study, not a change of the scene: renders of the same views in several treatments of the objects and of the grass, with their cost, so the style is chosen from pictures. Views (seed 1983 and one other, noon and a low sun): a village from its green at 1.7 m, a road through hills with a farm, a meadow at a forest edge, a walled town from its road at 300 m, a mountain from afar over a settlement, the walker close up. Objects (a house, a keep, a bridge, the walker): (A) as today, facets and the ink outline; (B) soft forms, brushed color, wrapped light and a thin tinted outline; (C) as (B) with edges darkened in the shading and no outline. Grass on the meadow and the village green: instanced clumps at two densities, shells, and clumps near with shells beyond, still and in a sequence of frames in the wind. Every treatment behind render-preview switches and the debug panel, off by default.
 
 **Done when:** contact sheets per view and per treatment, the GPU time of each treatment on the walk path (lavapipe, and a block for the G14), a note on each treatment's cost and a recommendation, open D-entries for the style's choices; the default scene renders as before by a pixel diff; `npm run check` passes; Niklas chooses.
 
-**Revised scope, proposed** (P-037 revised, 2026-12-05; D-291 open). The painted saga (D-286) decides the direction, so the study turns from choosing a treatment to setting up the measurements every later package uses: the benchmark scene's stills (`VIEWS=saga`: the village green, a meadow at a forest's edge, a gorge from its floor, rolling hills from a rise, a range from 30 km over a lake, a walled town from its road at dusk, moorland in rain, the readability view, a shard's field) and its path (`tools/bench/paths/saga.json`); today's look measured on them; prototypes behind switches, off by default, of oriented terrain strokes on the meadow cover, the analytic height fog with stronger aerial perspective, and the soft glow, each against the references at the same views. Renders of the first version's object treatments, if made, inform D-287. **Done when:** the sheets, the costs per switch on lavapipe and a block for the G14, a note on what to tune first; the default renders as before by a pixel diff; `npm run check` passes.
+**Revised scope** (P-037 revised, 2026-12-05; D-291). The painted saga (D-286) decides the direction, so the study turns from choosing a treatment to setting up the measurements every later package uses: the benchmark scene's stills (`VIEWS=saga`: the village green, a meadow at a forest's edge, a gorge from its floor, rolling hills from a rise, a range from 30 km over a lake, a walled town from its road at dusk, moorland in rain, the readability view, a shard's field) and its path (`tools/bench/paths/saga.json`); today's look measured on them; prototypes behind switches, off by default, of oriented terrain strokes on the meadow cover, the analytic height fog with stronger aerial perspective, and the soft glow, each against the references at the same views. The first version's grass carpet work on this package's branch (`e3c94ed`: the carpet's treatments, switches and sheets) carries over, here and into WP-2.33; D-287 needs no object treatments, since the ink outline goes. **Done when:** the sheets, the costs per switch on lavapipe and a block for the G14, a note on what to tune first; the default renders as before by a pixel diff; `npm run check` passes.
 
-The packages below come from P-037's revision (2026-12-05) and are proposed: their place in the run order waits on D-291. Each ends with the benchmark scene's sheets and its cost table in P-037's appendix, the switches named in P-037's budget table.
+The packages below come from P-037's revision (2026-12-05; D-286 to D-293). Each ends with the benchmark scene's sheets and its cost table in P-037's appendix, the switches named in P-037's budget table.
 
 ### WP-2.51 The painted light
 
@@ -784,7 +793,7 @@ The painted ramp in `PlanetLighting.shadeDiffuse` and every lit material: a wrap
 
 ### WP-2.52 The deep air
 
-An analytic exponential height fog per vertex beside the aerial perspective, pooling below the mean ground of a large neighborhood, its scattering tint warm toward the sun and cool away; the play field, middle ground and far planes of D-293 with the far planes' blue-gray; one default color script in code. **Done when:** the value-plane and play-field checks pass on stills 4 and 5; at most 0.2 ms.
+An analytic exponential height fog per vertex beside the aerial perspective, pooling below the mean ground of a large neighborhood, its scattering tint warm toward the sun and cool away; the play field, middle ground and far planes with the far planes' blue-gray as the default shape, scaled per zone by the script's air (D-293: some zones hazier, some clearer); one default color script in code until WP-2.57. **Done when:** the value-plane and play-field checks pass on stills 4 and 5, and a hazy and a clear setting of the air both read on them; at most 0.2 ms.
 
 ### WP-2.53 The brush kit and terrain brushwork
 
@@ -804,7 +813,7 @@ After WP-2.10. The clouds' light in three soft stops colored from the script, th
 
 ### WP-2.57 The color script
 
-The `ColorScript` record (P-037) as a default per zone, derived deterministically from its recipe, climate and biome (D-288); the app resolves it at the camera (zone blend, time of day, weather, a shard stand-in) and eases changes over about 4 s; uniforms for the ramp, the air, the grade's split-toning and the clouds; a script editor in the debug panel; film grain removed (D-290). **Done when:** two neighboring zones read differently at a glance in stills 1 and 7; weather and time of day change the script without pops; at most 0.05 ms.
+The `ColorScript` record (P-037), color and atmosphere per zone, as a default per zone derived deterministically from its recipe, climate and biome, which the director's brief overrides from phase 4 (D-288); the app resolves it at the camera (zone blend, time of day, weather, a shard stand-in) and eases changes over about 4 s; uniforms for the ramp, the air, the grade's split-toning and the clouds; a script editor in the debug panel; film grain removed (D-290). **Done when:** two neighboring zones read differently at a glance in stills 1 and 7; weather and time of day change the script without pops; at most 0.05 ms.
 
 ### WP-2.58 The soft glow
 

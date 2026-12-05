@@ -1,6 +1,6 @@
 # P-037: The painted saga
 
-Status: in build order (WP-2.49, revised); the revision's packages proposed (D-291)
+Status: in build order (WP-2.49 revised, WP-2.51 to WP-2.59; D-286 to D-293)
 Date: 2026-12-05 (first version and revision the same day)
 Origin: Niklas, after WP-2.36a (2026-12-05); revised by Niklas the same day
 Phase: 2 (the look), 4 (color scripts in the zone briefs), 5 (characters, mobs and spells that read over the world)
@@ -133,6 +133,7 @@ The terrain shader orients its strokes along the land's own fields, so the style
   - the **middle ground** (1.5 to about 10 km): the haze rises steeply toward the consistent amount, value compresses toward the air's color;
   - the **far planes** (beyond 10 km): the consistent in-scatter plus a shift toward the script's blue-gray `far` color.
     The steps come from the land: each ridge at its own distance takes its own haze, so a steep middle-ground curve turns successive ranges into flat planes, each lighter and bluer, without banding a continuous slope.
+  - **The zone decides how much** (D-293). The curve above is the default shape; each zone's script scales it (`air.aerial`, `air.fogDensity`, `air.fogHeight`). Mountain air may stay crisp to 30 km, while a lowland, a coast or a marsh may be hazy enough to soften the play field's edge.
 - **Height fog with a colored tint.** An analytic exponential height fog, integrated in closed form along the view ray per vertex with the aerial perspective (cheap, no march), pooling below a level that follows the mean ground of a large neighborhood (as cloud bases do), so valleys fill and summits stand clear. Its scattering color is the script's `fog` color, pushed toward the warm member toward the sun and the cool member away from it by a forward-scattering phase, so the distance warms in a backlit evening and cools under a high sun or overcast. By night it is dark. The weather's volumetric fog banks, wisps and shafts stay on top.
 
 ### 5. Vegetation
@@ -325,6 +326,7 @@ What each part of the saga may add to the GPU's frame on the walk and the `saga`
 | **Total**                                            |         |          **3.5 net** |                                                                           |
 
 - **Walk**: 9.75 + 3.5 = 13.25 ms, inside the target.
+- **Gaming PCs** (D-289): the budgets hold at the G14 reference; a faster GPU spends its headroom on a higher quality tier (the object shadow map within 120 m, a denser grass carpet, longer tree ranges, the volumetrics at half resolution), chosen by the quality governor. The look stays the same on every machine.
 - **Glide and gorge**: already at 15.5 and 16.1 ms. The brushwork must be net zero there (the far octaves replace the detail noise one for one), and WP-2.53 measures them; whatever remains over goes to the quality governor's tiers, not to the look (D-289).
 - **Memory**: the brush kit about 12 MB (eight stroke sets of 512², four channels, mipmaps); the flow atlas about 6 MB (six faces of 512², two half floats). **Draw calls**: at most 10 more (the readability layer and the glow); the ink hull's draws go. **Triangles**: none more but the grass carpet's, which WP-2.33's budget holds. **Startup**: the brush kit painted in at most 150 ms, in a worker or a compute pass.
 - **Switches**: every part has an `OFF=` name for the headless and browser benchmarks (`ramp`, `air`, `brush`, `script`, `glow`, `paintedObjects`, `paintedSky`, `readability`), so each package's cost is measured by difference.
@@ -377,10 +379,17 @@ Option 1, with these packages (phase 2, renderer; each ends with the benchmark s
 - **WP-2.56 Painted skies.** The three-stop cloud ramp, brushed edges, brushed cirrus, the sky's grading; after WP-2.10, which moves the clouds with the weather. **Done when** clouds read as painted masses at noon and golden hour in views 4 and 5 and the march costs no more.
 - **WP-2.59 Readability.** The figure material (no brush, crisp ramp, rim, saturation), the fog and glow caps within 60 m, contact shadows, the selection outline and ground ring, ready for phase 5's mobs. **Done when** the readability check passes in view 8.
 
-**Run order** (D-291): WP-2.49 where it stands, then WP-2.51, WP-2.52, WP-2.53, WP-2.57, WP-2.58, WP-2.54, WP-2.55 and WP-2.59, before WP-2.24; WP-2.56 right after WP-2.10. WP-2.33 (the grass carpet) and WP-2.50 (the distant forest, in flight on another branch) follow this proposal's rules for vegetation.
+**Run order** (D-291, decided): WP-2.49 where it stands, then WP-2.51, WP-2.52, WP-2.53, WP-2.57, WP-2.58, WP-2.54, WP-2.55 and WP-2.59, before WP-2.24; WP-2.56 right after WP-2.10. WP-2.33 (the grass carpet) and WP-2.50 (the distant forest, in flight on another branch) follow this proposal's rules for vegetation.
 
 ## Decision
 
 - **D-286 holds** (Niklas, 2026-12-05): the painted saga; the faceted look is retired (D-028 superseded; D-230's clause on models superseded).
-- **Open**, each with a recommendation in `docs/decision-log.md`: D-287 (the ink outline), D-288 (where the color script lives), D-289 (the budgets), D-290 (film grain), D-291 (WP-2.49's revised scope and the run order), D-292 (the flow field), D-293 (the strength of the air).
+- **D-287 to D-293 hold** (Niklas, 2026-12-05), as recommended except where noted:
+  - D-287: the ink outline goes from every world object; a targeted figure takes a selection outline.
+  - D-288: color and atmosphere per zone, in each zone's color script; world defaults until phase 4, then the director's brief.
+  - D-289: the budgets at the G14 reference; gaming PCs spend their headroom on a higher quality tier.
+  - D-290: film grain removed, the dither kept.
+  - D-291: WP-2.49 revised; the run order above. The first version's grass carpet work on WP-2.49's branch (`e3c94ed`) carries over into the revised package and into WP-2.33.
+  - D-292: the global grid's drainage gives the brushwork its flow.
+  - D-293: the haze depends on the zone; the recommended curve is the default shape each zone's script scales.
 - The first version's decision stands as history: Niklas, 2026-12-05, ran the study as WP-2.49, after WP-2.36b and before WP-2.24; its scope is revised above.

@@ -37,7 +37,7 @@ Painterliness lives in materials, light and fog, never in a screen-space filter:
 - **Vegetation.** Grass and ground cover take the terrain's color and blend into the ground; grass and flower cards face their normals upward and light as the terrain does; bushes and tree canopies are clumps with spherical normals, soft and painterly masses.
 - **Skies.** Painted-looking clouds within the cloud and weather system.
 - **Bloom.** A soft, warm full-screen glow in the spirit of World of Warcraft's, tuned per zone, never washing out the scene.
-- **Color scripts.** Each zone brief from the game director (Section 7) specifies a dominant complementary pair (orange and blue, for example), the fog's color, the bloom's strength and a mood, modulated by the time of day, the weather and nearby shards.
+- **Color scripts.** Each zone brief from the game director (Section 7) specifies a dominant complementary pair (orange and blue, for example), its atmosphere (the fog's color and how hazy the zone is: some clear, some misty), the bloom's strength and a mood, modulated by the time of day, the weather and nearby shards.
 - **Readability.** Characters, mobs and spell effects stay crisper and more saturated than the painted world, so tab-target combat (Section 13) reads at a glance.
 
 P-037 holds the audit of the renderer, the material and shading table, the color script's format, the budgets for 60 fps, the benchmark scene and the work packages; `docs/visual-style.md` describes the code as each package lands.
