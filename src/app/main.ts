@@ -115,7 +115,8 @@ import { AlignmentCancelled, buildAlignments } from '../world/networks/build';
 import { linkTasks } from '../world/networks/tasks';
 import { taskRivers } from '../world/networks/riverCrossings';
 import { groundCover } from '../world/networks/tileHeights';
-import { globalMapSampler, HeightService, terrainEditsFor } from '../world/edits';
+import { globalMapSampler, HeightService, LayeredGround, terrainEditsFor } from '../world/edits';
+import { tunnelInteriors, tunnelRecords } from '../world/networks/tunnels';
 import { buildWeatherClimate, meanGround } from '../world/weather/climate';
 import { WeatherGrid } from '../world/weather/grid';
 import { WEATHER_PRESETS } from '../world/weather/presets';
@@ -153,7 +154,7 @@ import { adapterFacts, adapterLine } from './bench/adapter';
 import { switchOff } from './bench/benchStats';
 import { StartScreen } from './startScreen';
 import type { SaveSummary } from './startScreen';
-import { Walker, WalkerFigure, WALKER_RIG } from './walker';
+import { Walker, WalkerFigure, WALKER_INSET, WALKER_RIG } from './walker';
 import { weatherLine } from './weatherLine';
 
 declare global {
@@ -1098,13 +1099,20 @@ async function main(): Promise<void> {
       const { riverIndex } = terrain;
       synth = terrain.synth;
       const infra = new InfraScene(gw.graph, params.radius, alignments);
-      // The one height function: the aligned corridors over the global grid, river channels last.
+      // The one height function: the aligned corridors over the global grid, river channels last;
+      // and the ground's layers, the tunnels' interiors under it (D-111).
       const edits = terrainEditsFor({
         radius: params.radius,
         channels: riverIndex,
         corridors: alignments ? alignmentCorridors(alignments) : [],
+        interiors: alignments
+          ? tunnelInteriors(tunnelRecords(alignments), params.radius)
+          : undefined,
       });
       heights = new HeightService(params.radius, global.height, global.n, edits);
+      // The walker on the layered ground over its surface, its center kept off the walls.
+      const ground = new LayeredGround(edits.layers, (d) => walker.groundAt(d), WALKER_INSET);
+      walker.layersAt = edits.layers.empty ? null : (d, feet, reach) => ground.at(d, feet, reach);
       globe.terrain.setWorld({
         synth,
         seed: params.seed,
@@ -1811,7 +1819,8 @@ async function main(): Promise<void> {
       } else {
         const ev = free.apply(intent, radPerPixel(), dt);
         if (ev.teleport) {
-          walker.setPlace(globe.observer.spot, globe.observer.heading);
+          // On the highest floor under the camera: a tunnel's from inside its bore.
+          walker.setPlace(globe.observer.spot, globe.observer.heading, globe.observer.altitude);
           walker.update(0, globe.chase.target);
           teleported = true;
         }

@@ -1627,6 +1627,11 @@ export class TerrainRenderer {
   }
 
   /** Shows a world (or nothing). Drops all cached tiles. */
+  /** The world's terrain edits (the one height function's, with the ground's layers), if any. */
+  get edits(): TerrainEdits | null {
+    return this.world?.edits ?? null;
+  }
+
   setWorld(world: TerrainWorld | null): void {
     this.world = world;
     if (world) {

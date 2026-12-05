@@ -31,7 +31,9 @@ import { celestialRotation, moonDirection, moonIlluminatedFraction } from '../..
 import { DEG } from '../../core/units';
 import { Vec3d } from '../../core/vec3d';
 import { ObserverCamera, OBSERVER_FINE_GROUND_HEIGHT } from './camera/observerCamera';
-import { ChaseCamera } from './camera/chaseCamera';
+import { ChaseCamera, PULL_INSET } from './camera/chaseCamera';
+import { LayeredGround } from '../../world/edits/ground';
+import type { GroundColumn } from '../../world/edits/ground';
 import { ClimateTexture } from '../common/climateTexture';
 import { CloudLayer } from './clouds/cloudLayer';
 import { Volumetrics } from './clouds/volumetrics';
@@ -207,6 +209,8 @@ export class WorldScene {
   private detachInput: (() => void) | null = null;
   private mode: WorldCameraMode = 'free';
   private readonly scratch = new Vec3d();
+  /** The chase camera's layered ground (`chaseLayers`). */
+  private chaseGround: LayeredGround | null = null;
   /** The camera's velocity, for the terrain's look-ahead. */
   private readonly motion = new MotionEstimate();
   /** The viewport's height in CSS pixels: what the terrain's LOD and the input count in. */
@@ -379,6 +383,20 @@ export class WorldScene {
     this.openings.setSites(scene?.openingSites ?? [], this.orbit.radius);
   }
 
+  /** The chase camera's layered ground over the drawn surface, while the world has interiors. */
+  private chaseLayers(): ((d: Readonly<Vec3d>, h: number) => GroundColumn | null) | null {
+    const layers = this.terrain.edits?.layers ?? null;
+    if (!layers || layers.empty) return null;
+    if (this.chaseGround?.layers !== layers)
+      this.chaseGround = new LayeredGround(
+        layers,
+        (d) => this.terrain.drawnSurfaceAt(d),
+        PULL_INSET,
+      );
+    const ground = this.chaseGround;
+    return (d, h) => ground.at(d, h);
+  }
+
   resize(width: number, height: number): void {
     this.renderer.setSize(width, height, false);
     this.viewportHeight = Math.max(1, height);
@@ -395,8 +413,10 @@ export class WorldScene {
     if (this.mode === 'chase') {
       const ch = this.chase;
       ch.terrainMaxHeight = this.globe.maxDisplayedHeight;
-      // The drawn surface with its snow (WP-2.47), so the eye never sinks into the snow.
+      // The drawn surface with its snow (WP-2.47), so the eye never sinks into the snow; and the
+      // layered ground over it, so the boom shortens against a tunnel's arch and walls (D-111).
       ch.groundAt = tiles ? (d) => this.terrain.drawnSurfaceAt(d) : null;
+      ch.layersAt = tiles ? this.chaseLayers() : null;
       ch.update(dt);
       this.camera.fov = ch.fov / DEG;
       o = ch;

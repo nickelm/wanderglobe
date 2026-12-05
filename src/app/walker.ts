@@ -29,6 +29,8 @@ import type { CharacterColumn } from '../game/character/controller';
 
 /** Turning speed on the keys (rad/s): the controller's. */
 export const TURN_RATE = CHARACTER_TUNING.turnRate;
+/** The walker's center keeps this far (m) off a tunnel's walls: its body's radius (D-264). */
+export const WALKER_INSET = 0.3;
 /** The camera's reference point above the feet (m): the head's center, which it orbits. */
 export const EYE_REF = 1.62;
 

@@ -92,6 +92,8 @@ const MIN_CLEARANCE = 1.5;
 /** A pulled-in eye stays this far above the ground (m) and this close to the target at least. */
 const PULL_CLEARANCE = 0.25;
 export const MIN_PULL = 0.4;
+/** On the layered ground the eye keeps this far (m) off a tunnel's walls (the ground's inset). */
+export const PULL_INSET = 0.35;
 /** How fast a pulled-in eye eases back out (1/s). */
 const PULL_EASE = 4;
 const MAX_LOOK_PITCH = 80 * DEG;
@@ -391,8 +393,7 @@ export class ChaseCamera {
         if (layers) {
           const c = layers(d, h);
           if (c === null) continue;
-          blocked =
-            h - Math.max(0, c.floor) < PULL_CLEARANCE || c.ceiling - h < PULL_CLEARANCE;
+          blocked = h - Math.max(0, c.floor) < PULL_CLEARANCE || c.ceiling - h < PULL_CLEARANCE;
         } else {
           const g = this.groundAt!(d);
           if (g === null) continue;

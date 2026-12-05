@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { Vec3d } from '../src/core/vec3d';
 import { CharacterController } from '../src/game/character/controller';
-import { ChaseCamera, MIN_PULL } from '../src/render/world/camera/chaseCamera';
+import { ChaseCamera, MIN_PULL, PULL_INSET } from '../src/render/world/camera/chaseCamera';
 import { WALKER_RIG } from '../src/app/walker';
 import { corridorAt, corridorSegments, CORRIDOR_SEGMENT_FIELDS } from '../src/world/edits/corridor';
 import { GroundLayers, LayeredGround, NO_INTERIORS } from '../src/world/edits/ground';
@@ -209,7 +209,7 @@ describe('the chase camera in a bore', () => {
   const { t, layers, surface } = sample(STRAIGHT);
   const s = (t.portals[0] + t.portals[1]) / 2;
   const F = tunnelFloor(t, s);
-  const camGround = new LayeredGround(layers, surface, 0.3);
+  const camGround = new LayeredGround(layers, surface, PULL_INSET);
   const pose = (cam: ChaseCamera, lookPitch = 0) => {
     const { u, f } = tunnelFrame(t, s);
     cam.target.pos.copy(tunnelPoint(t, s, R, 1.62));
