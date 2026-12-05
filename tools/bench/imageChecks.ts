@@ -226,16 +226,27 @@ export class ImageChecks {
     return { tiles: t.visible, shells: [...t.shellsShown] };
   }
 
-  /** After the frame: the three checks on what it drew. */
+  /**
+   * After the frame: the three checks on what it drew. `interiors` (the tunnels' and the
+   * openings' groups, WP-2.35a) are drawn with the tiles for the crack check, so a pixel that
+   * looks through an opening must find the interior behind it, or it counts as a crack.
+   */
   async after(
     s: WorldScene,
     eye: Readonly<Vec3d>,
     radius: number,
     lowest?: number,
+    interiors: readonly Object3D[] = [],
   ): Promise<CheckFrame> {
     const t = this.internals(s.terrain);
     const drawn = this.tilesOf(s);
-    const tiles = await this.draw(s.scene, s.camera, drawn.tiles);
+    const shown: Object3D[] = [];
+    for (const g of interiors)
+      if (g.visible)
+        g.traverse((o) => {
+          if (o !== g && o.visible) shown.push(o);
+        });
+    const tiles = await this.draw(s.scene, s.camera, [...drawn.tiles, ...shown]);
     const shells = drawn.shells.length ? await this.draw(s.scene, s.camera, drawn.shells) : null;
     this.last = { tiles, shells };
     const n = this.width * this.height;

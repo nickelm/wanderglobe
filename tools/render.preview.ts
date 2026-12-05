@@ -160,6 +160,7 @@ import { heightFogTestSource } from '../src/render/world/post/heightFog';
 import { AIR_LOOK, CLOUD_LIGHT } from '../src/render/world/clouds/volumetrics';
 import type { VolumetricQuality } from '../src/render/world/clouds/volumetrics';
 import { encodePng } from './png';
+import { ImageChecks } from './bench/imageChecks';
 import { composeSheet } from './sheet';
 import { previewWorld } from './previewWorld';
 import { buildWorld } from '../src/world/worldBuild';
@@ -2659,17 +2660,45 @@ it('renders preview views', async () => {
             .normalize(),
         );
       }
+    // The inner rings in view from 400 m; a point still unloaded after that is skipped.
     await loaded(ring.slice(0, 48));
+    for (let f = 0; f < 20; f++) {
+      scene.render(0);
+      await gpu.finish();
+    }
     const shape = { halfWidth: 3, spring: 2.6, depth: 14, apron: 2.5, cover: 3 };
     let slope: OpeningSite | null = null;
     let shaft: OpeningSite | null = null;
     let flattest = Infinity;
     for (const d of ring) {
-      if (!(await loaded([d]))) continue;
+      if (!Number.isFinite(ground(d))) continue;
       if (!slope) {
         const m = slopeMouthAt(ground, d, R, shape);
+        // An even natural slope: along the axis from 12 m out to 18 m in, the ground within
+        // 2.5 m of its line and rising 0.35 to 1.5 m a meter (not a road's bank or a cliff).
+        const along = (s: number) =>
+          ground(
+            d
+              .clone()
+              .addScaled(m?.axis ?? d, s / R)
+              .normalize(),
+          );
+        const even =
+          m &&
+          (() => {
+            const ss = [-12, -6, 0, 6, 12, 18];
+            const hs = ss.map(along);
+            if (!hs.every(Number.isFinite)) return false;
+            const grade = (hs[5]! - hs[0]!) / 30;
+            return (
+              grade > 0.35 &&
+              grade < 1.5 &&
+              ss.every((x, i) => Math.abs(hs[i]! - (hs[2]! + grade * x)) < 2.5)
+            );
+          })();
         const okay =
           m &&
+          even &&
           [-6, 6].every((u) => {
             const side = d
               .clone()
@@ -2747,7 +2776,26 @@ it('renders preview views', async () => {
       .addScaled(out, o.dist / R)
       .normalize();
     let alt = base + lift * o.dist;
-    if (o.dist >= 200) alt = Math.max(alt, (await bakedGround(eyeDir)) + 25);
+    // A site's eye stays 2 m over the drawn ground under it, where that has loaded.
+    const under = o.kind === 'portal' ? null : scene.terrain.displaySurfaceAt(eyeDir);
+    if (under !== null && Number.isFinite(under)) alt = Math.max(alt, under + 2);
+    if (o.dist >= 200) {
+      // High enough that the line to the opening clears the finest bake's ground by 15 m over
+      // its first nine tenths (the last tenth is the opening's own approach).
+      const top = target.length() - R;
+      alt = Math.max(alt, (await bakedGround(eyeDir)) + 25);
+      for (let k = 1; k < 18; k++) {
+        const f = k / 20;
+        const d = eyeDir
+          .clone()
+          .scale(1 - f)
+          .addScaled(target.clone().normalize(), f)
+          .normalize();
+        const bulge = (f * (1 - f) * o.dist * o.dist) / (2 * R);
+        const need = ((await bakedGround(d)) + 15 + bulge - top * f) / (1 - f);
+        alt = Math.max(alt, need);
+      }
+    }
     const pose = viewPose(eyeDir.clone().scale(R + alt), target, R);
     return {
       lat: pose.lat,
@@ -3185,6 +3233,23 @@ it('renders preview views', async () => {
         `${v.name}: openings ${JSON.stringify(scene.terrain.stats.openings)}, ` +
           `${scene.terrain.stats.mouthLeaves} leaves with the discard`,
       );
+    // CRACKS=1 (WP-2.35a): the benchmark's crack check on the settled view, the tiles drawn with
+    // the tunnels' and the openings' interiors over magenta: a pixel that looks through an
+    // opening must find its interior. A failing view saves crack-<name>.png.
+    if (process.env.CRACKS === '1') {
+      const checks = new ImageChecks(head.renderer, width, height);
+      const c = await checks.after(scene, scene.observer.eye, params.radius, undefined, [
+        scene.tunnels.group,
+        scene.openings.group,
+      ]);
+      console.log(`${v.name}: ${c.cracks} crack pixels of ${c.mustHit} that must show ground`);
+      if (c.cracks > 0 && checks.last)
+        writeFileSync(
+          join(outDir, `crack-${v.name}.png`),
+          encodePng(width, height, checks.last.tiles.rgb),
+        );
+      checks.dispose();
+    }
     // OBS_EYE (m): once the view has loaded, the observer's eye that far over the ground (the
     // finest facets), as a free camera skimming a snowfield; the observer's clamp (collision,
     // OBS_CLEARANCE) then keeps it over the drawn surface (WP-2.47).

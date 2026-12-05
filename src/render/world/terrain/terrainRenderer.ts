@@ -1511,13 +1511,25 @@ export class TerrainRenderer {
   /**
    * The drawn surface's error (m) at a direction among `drawn` (by tile key): the leaf holding
    * it, its error the larger of the fixed share of its spacing and its data's whole error
-   * (WP-2.13a; the selection counts only a share of the latter, D-144), and while it morphs
-   * toward its parent, the parent's in proportion. Infinity where no leaf holds it.
+   * (WP-2.13a; the selection counts only a share of the latter, D-144; below the finest bake,
+   * the nearest ancestor's halved per level, and at the deepest level drawn none, since that
+   * surface is the one the openings are cut against, D-261), and while it morphs toward its
+   * parent, the parent's in proportion. Infinity where no leaf holds it.
    */
   private drawnError(dir: Readonly<Vec3d>, drawn: ReadonlyMap<string, number>): number {
     const R = this.world?.radius ?? 1;
+    // A tile without an error of its own (levels with render detail) takes its nearest known
+    // ancestor's, halved per level, as the selection does (`reliefError`).
+    const data = (t: TileKey): number => {
+      if (t.level >= this.lod.maxLevel) return 0;
+      for (let up = 0; up <= t.level; up++) {
+        const e = this.nodeError(tileKey(t.face, t.level - up, t.x >> up, t.y >> up));
+        if (e !== null) return e / 2 ** up;
+      }
+      return 0;
+    };
     const err = (t: TileKey) =>
-      Math.max(this.lod.reliefPerSpacing * vertexSpacing(t.level, R), this.nodeError(t) ?? 0);
+      Math.max(this.lod.reliefPerSpacing * vertexSpacing(t.level, R), data(t));
     for (let level = MAX_TILE_LEVEL; level >= 0; level--) {
       const t = tileForDirection(dir, level);
       const morph = drawn.get(tileKeyString(t));
