@@ -392,6 +392,19 @@ function forestViews(seed: string): PreviewView[] {
         sunSideAngle: 35 * DEG,
         pose: v.pose,
       },
+      // From above the floor and the edge (WP-2.50's forest pattern): stands, their borders,
+      // clearings and groves.
+      ...(v.kind === 'vista'
+        ? []
+        : [
+            {
+              name: `forest-${v.kind}-above`,
+              ...base,
+              localTime: 11,
+              weather: 'clear' as const,
+              pose: { ...v.pose, height: 220, pitch: -22 * DEG },
+            },
+          ]),
     ]);
 }
 
