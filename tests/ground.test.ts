@@ -152,6 +152,39 @@ describe('the layered ground: floor, ceiling and walls', () => {
   });
 });
 
+describe('the drawn ground dipping into a bore (D-265)', () => {
+  const { al, t, layers, surface } = sample(STRAIGHT);
+  const mid = (t.portals[0] + t.portals[1]) / 2;
+  const F = tunnelFloor(t, mid);
+  // The hill sags to 2 m over the floor for 20 m across the bore's middle.
+  const sag = (d: Readonly<Vec3d>) => {
+    const [x] = frame.toPlane(d);
+    return Math.abs(x) < 10 ? F + 2 : surface(d);
+  };
+  const ground = new LayeredGround(layers, sag, 0.3);
+
+  it('is neither floor nor ceiling inside the bore, and the ground beside it', () => {
+    const d = tunnelDirection(t, mid);
+    expect(ground.floor(d, F, 0.35)).toBeCloseTo(F, 6);
+    // The arch over the body's inset from the axis.
+    expect(ground.ceiling(d, F)).toBeCloseTo(F + archHeight(t.halfWidth, TUNNEL.spring, 0.3), 6);
+    // Over the bore's crown the sagging ground is open air; beside the bore it is the ground.
+    expect(ground.top(d)).toBeCloseTo(F, 6);
+    expect(ground.top(across(t, mid, t.halfWidth + 3))).toBeCloseTo(F + 2, 6);
+    expect(al.count).toBe(1);
+  });
+
+  it('lets a body walk the bore through it', () => {
+    const body = new CharacterController(R, {
+      height: (d) => ground.top(d),
+      layers: (d, feet, reach) => ground.at(d, feet, reach),
+    });
+    const walk = walkTunnel(body, t, R);
+    expect(walk.through).toBe(true);
+    expect(walk.maxFloorError).toBeLessThan(0.06);
+  });
+});
+
 describe('the controller on the layered ground', () => {
   for (const [name, road] of [
     ['straight', STRAIGHT],

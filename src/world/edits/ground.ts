@@ -97,6 +97,11 @@ interface Surface {
   h: number;
   ceil: number;
   solid: boolean;
+  /**
+   * A bore's void (m, low and high): the terrain inside it is no surface (D-265). A column
+   * within a body's inset of the bore's wall carves without a floor of its own (`h` NaN).
+   */
+  carve?: [number, number];
 }
 
 /** A record's bounding cap: center (unit) and the cosine of its angular radius. */
@@ -113,22 +118,45 @@ interface NearSet {
   openings: number[];
 }
 
-const scratch = { a: new Vec3d(), ab: new Vec3d(), c: new Vec3d(), p: new Vec3d() };
+const scratch = { a: new Vec3d(), c: new Vec3d(), p: new Vec3d() };
 
 /**
- * The nearest point of segment a→b (unit directions) to unit direction `d`: the fraction
- * along it (unclamped) and the distance (m) to its clamped point.
+ * The planes that divide a line into its segments' domains: at each point, the plane through it
+ * whose normal is the mean of its segments' directions (the first and last segment's own at the
+ * ends), as the bore's rings stand. A point between two neighbors' planes belongs to their
+ * segment, at the fraction its distances to them give, so the arc length, and the floor with
+ * it, run on without a step round the inside of a bend.
  */
-function project(
-  a: Readonly<Vec3d>,
-  b: Readonly<Vec3d>,
+export function linePlanes(points: readonly Readonly<Vec3d>[]): Vec3d[] {
+  const n = points.length;
+  const dir = (i: number) => points[i + 1]!.clone().sub(points[i]!).normalize();
+  return points.map((p, i) => {
+    const v = (i === 0 ? dir(0) : i === n - 1 ? dir(n - 2) : dir(i - 1).add(dir(i))).clone();
+    return v.addScaled(p, -v.dot(p)).normalize();
+  });
+}
+
+/**
+ * Where unit direction `d` lies on segment `i` of a line with its `planes`: the fraction along
+ * it and the distance (m) to the point there; null if `d` lies outside the segment's domain.
+ */
+export function onLine(
+  points: readonly Readonly<Vec3d>[],
+  normals: readonly Readonly<Vec3d>[],
+  i: number,
   d: Readonly<Vec3d>,
   R: number,
-): { t: number; lateral: number } {
-  const ab = scratch.ab.copy(b).sub(a);
-  const t = scratch.a.copy(d).sub(a).dot(ab) / Math.max(ab.lengthSq(), 1e-30);
-  const tc = Math.min(1, Math.max(0, t));
-  const c = scratch.c.copy(a).addScaled(ab, tc).normalize();
+): { t: number; lateral: number } | null {
+  const a = points[i]!;
+  const b = points[i + 1]!;
+  const d0 = scratch.a.copy(d).sub(a).dot(normals[i]!);
+  const d1 = scratch.a
+    .copy(d)
+    .sub(b)
+    .dot(normals[i + 1]!);
+  if (d0 < 0 || d1 > 0) return null;
+  const t = d0 - d1 > 0 ? d0 / (d0 - d1) : 0;
+  const c = scratch.c.copy(b).sub(a).scale(t).add(a).normalize();
   return { t, lateral: c.distanceTo(d) * R };
 }
 
@@ -137,6 +165,8 @@ export class GroundLayers {
   private readonly boreCaps: Cap[][];
   private readonly cuttingCaps: Cap[][];
   private readonly openingCaps: Cap[];
+  private readonly borePlanes: Vec3d[][];
+  private readonly cuttingPlanes: Vec3d[][];
   private nearSet: NearSet | null = null;
 
   constructor(
@@ -158,6 +188,8 @@ export class GroundLayers {
     this.cuttingCaps = interiors.cuttings.map((k) =>
       k.points.slice(1).map((p, q) => segCap(k.points[q]!, p, k.halfWidth + k.thick)),
     );
+    this.borePlanes = interiors.bores.map((b) => linePlanes(b.points));
+    this.cuttingPlanes = interiors.cuttings.map((k) => linePlanes(k.points));
     const o = interiors.openings;
     const F = o.fields ?? OPENING_FIELDS;
     this.openingCaps = [];
@@ -219,15 +251,22 @@ export class GroundLayers {
       if (bore < 0 || !best) return;
       const b = this.interiors.bores[bore]!;
       const inside = best.s >= b.faces[0] && best.s <= b.faces[1];
+      const half = inside ? b.halfWidth : b.apronHalfWidths[best.s < b.faces[0] ? 0 : 1];
+      const room = best.lateral + inset < half;
       if (inside) {
+        const lateral = Math.min(b.halfWidth, best.lateral);
         out.push({
-          h: best.floor,
+          h: room ? best.floor : NaN,
           ceil:
             best.floor +
             archHeight(b.halfWidth, b.spring, Math.min(b.halfWidth, best.lateral + inset)),
           solid: false,
+          carve: [
+            best.floor - OPENING.below,
+            best.floor + archHeight(b.halfWidth, b.spring, lateral) + OPENING.margin,
+          ],
         });
-      } else {
+      } else if (room) {
         out.push({ h: best.floor + b.pave, ceil: Infinity, solid: false });
       }
     };
@@ -240,21 +279,19 @@ export class GroundLayers {
       const cap = this.boreCaps[b]![i]!;
       if (angle(cap) > cap.angle) continue;
       const rec = this.interiors.bores[b]!;
-      const n = rec.points.length;
-      const { t, lateral } = project(rec.points[i]!, rec.points[i + 1]!, d, R);
-      if ((i === 0 && t < 0) || (i === n - 2 && t > 1)) continue;
-      const tc = Math.min(1, Math.max(0, t));
+      const at = onLine(rec.points, this.borePlanes[b]!, i, d, R);
+      if (!at) continue;
+      const { t: tc, lateral } = at;
       const s = rec.s[i]! + (rec.s[i + 1]! - rec.s[i]!) * tc;
       if (s < rec.faces[0] - rec.aprons[0] || s > rec.faces[1] + rec.aprons[1]) continue;
       const inside = s >= rec.faces[0] && s <= rec.faces[1];
       const half = inside ? rec.halfWidth : rec.apronHalfWidths[s < rec.faces[0] ? 0 : 1];
-      if (lateral + inset >= half) continue;
+      if (lateral >= half) continue;
       if (best && best.lateral <= lateral) continue;
       best = { lateral, s, floor: rec.floor[i]! + (rec.floor[i + 1]! - rec.floor[i]!) * tc };
     }
     flush();
-    // Each cutting: its nearest segment, and only between its face and its outer end, so the
-    // round joins of its segments reach past neither.
+    // Each cutting: its nearest segment, between its face and its outer end.
     let cutting = -1;
     let near: { lateral: number; floor: number; top: number } | null = null;
     const flushCutting = () => {
@@ -265,24 +302,19 @@ export class GroundLayers {
       else if (near.top > 0 && near.lateral - inset < k.halfWidth + k.thick)
         out.push({ h: near.floor + near.top, ceil: Infinity, solid: true });
     };
-    let between = false;
     for (const { c, q } of set.cuttings) {
       const k = this.interiors.cuttings[c]!;
-      const n = k.points.length;
       if (c !== cutting) {
         flushCutting();
         cutting = c;
         near = null;
-        between =
-          project(k.points[0]!, k.points[1]!, d, R).t >= 0 &&
-          project(k.points[n - 2]!, k.points[n - 1]!, d, R).t <= 1;
       }
-      if (!between) continue;
       const cap = this.cuttingCaps[c]![q]!;
       if (angle(cap) > cap.angle) continue;
-      const { t, lateral } = project(k.points[q]!, k.points[q + 1]!, d, R);
+      const at = onLine(k.points, this.cuttingPlanes[c]!, q, d, R);
+      if (!at) continue;
+      const { t: tc, lateral } = at;
       if (near && near.lateral <= lateral) continue;
-      const tc = Math.min(1, Math.max(0, t));
       near = {
         lateral,
         floor: k.floor[q]! + (k.floor[q + 1]! - k.floor[q]!) * tc,
@@ -339,8 +371,13 @@ export class LayeredGround {
       list.push({ h: g, ceil: Infinity, solid: false });
       return true;
     }
-    if (!this.layers.cutAt(d, g, this.open)) list.push({ h: g, ceil: Infinity, solid: false });
     this.layers.interiorSurfaces(d, this.inset, list);
+    // The terrain, unless an opening discards it there or a bore's void holds it (D-265).
+    const carved = list.some((s) => s.carve && g > s.carve[0] && g < s.carve[1]);
+    if (!carved && !this.layers.cutAt(d, g, this.open))
+      list.push({ h: g, ceil: Infinity, solid: false });
+    // A bore's column within the body's inset of its wall carves, but holds no floor.
+    for (let k = list.length - 1; k >= 0; k--) if (Number.isNaN(list[k]!.h)) list.splice(k, 1);
     list.sort((a, b) => b.h - a.h);
     // Nothing under a solid column (a cutting's wall) is a surface.
     const solid = list.findIndex((s) => s.solid);

@@ -8,6 +8,7 @@
  */
 import { Vec3d } from '../../src/core/vec3d';
 import { CharacterController } from '../../src/game/character/controller';
+import { linePlanes, onLine } from '../../src/world/edits/ground';
 import { localFrame } from '../../src/world/edits/frame';
 import { tunnelDirection, tunnelFloor } from '../../src/world/networks/tunnels';
 import type { TunnelRecord } from '../../src/world/networks/tunnels';
@@ -25,6 +26,9 @@ export interface TunnelWalk {
   /** Least room over the feet inside the bore (m), and the largest |feet − floor| there (m). */
   minHeadroom: number;
   maxFloorError: number;
+  /** Arc lengths (m) where the headroom was least and the floor's gap largest. */
+  minHeadroomAt: number;
+  maxFloorErrorAt: number;
   /** Arc length along the bore reached (m), and where it stopped if it did. */
   reached: number;
   stoppedAt: Vec3d | null;
@@ -84,6 +88,8 @@ export function walkTunnel(
     left: NaN,
     minHeadroom: Infinity,
     maxFloorError: 0,
+    minHeadroomAt: NaN,
+    maxFloorErrorAt: NaN,
     reached: -Infinity,
     stoppedAt: null,
   };
@@ -124,8 +130,10 @@ export function walkTunnel(
     out.reached = Math.max(out.reached, s);
     if (Number.isNaN(out.entered) && s >= t.portals[0]) out.entered = s;
     if (s > t.portals[0] && s < t.portals[1]) {
-      out.minHeadroom = Math.min(out.minHeadroom, body.headroom());
-      out.maxFloorError = Math.max(out.maxFloorError, Math.abs(body.height - tunnelFloor(t, s)));
+      const room = body.headroom();
+      if (room < out.minHeadroom) [out.minHeadroom, out.minHeadroomAt] = [room, s];
+      const gap = Math.abs(body.height - tunnelFloor(t, s));
+      if (gap > out.maxFloorError) [out.maxFloorError, out.maxFloorErrorAt] = [gap, s];
     }
     if (Number.isNaN(out.left) && s >= t.portals[1]) out.left = s;
   }
@@ -133,21 +141,22 @@ export function walkTunnel(
   return out;
 }
 
-/** The arc length along `t`'s design line of the point nearest unit direction `d`. */
+const planeCache = new WeakMap<TunnelRecord, Vec3d[]>();
+
+/**
+ * The arc length along `t`'s design line of unit direction `d`, as the layered ground measures
+ * it (between the planes that divide the line, `linePlanes`), or the nearest end's.
+ */
 export function arcLength(t: TunnelRecord, d: Readonly<Vec3d>, R: number): number {
+  let normals = planeCache.get(t);
+  if (!normals) planeCache.set(t, (normals = linePlanes(t.points)));
   let best = Infinity;
-  let s = 0;
-  const ab = new Vec3d();
-  const c = new Vec3d();
+  let s = d.distanceTo(t.points[0]!) < d.distanceTo(t.points.at(-1)!) ? 0 : t.s.at(-1)!;
   for (let i = 0; i + 1 < t.points.length; i++) {
-    const a = t.points[i]!;
-    ab.copy(t.points[i + 1]!).sub(a);
-    const f = Math.min(1, Math.max(0, c.copy(d).sub(a).dot(ab) / Math.max(ab.lengthSq(), 1e-30)));
-    c.copy(a).addScaled(ab, f).normalize();
-    const e = c.distanceTo(d) * R;
-    if (e < best) {
-      best = e;
-      s = t.s[i]! + (t.s[i + 1]! - t.s[i]!) * f;
+    const at = onLine(t.points, normals, i, d, R);
+    if (at && at.lateral < Math.min(best, 30)) {
+      best = at.lateral;
+      s = t.s[i]! + (t.s[i + 1]! - t.s[i]!) * at.t;
     }
   }
   return s;
