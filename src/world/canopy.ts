@@ -74,6 +74,12 @@ export const CLEARING = {
  * `spots` of the clearings' noise higher or lower, so a forested mountainside is spotty.
  */
 export const STEEP = { from: 0.5, to: 1.0, spots: 0.45 } as const;
+/**
+ * The edge's roughness (D-299): value noise of `cell` m moves the density by up to `amp`, most at
+ * density 0.5 and none at 0 or 1, so the forest's edge wanders by some tens of meters off the
+ * density map's contour, whose straight runs between its samples would otherwise show.
+ */
+export const EDGE_ROUGH = { cell: 30, amp: 0.35 } as const;
 
 /** The 32-bit seed the canopy hash uses for a world. */
 export function canopySeed(worldSeed: WorldSeed): number {
@@ -107,6 +113,7 @@ export const SEED_LUMP = 0x2c1b3c;
 export const SEED_SHADE = 0x7a3d91;
 export const SEED_WARP = 0x2b7e15;
 export const SEED_CLEARING = 0x4c1e3a;
+export const SEED_EDGE = 0x5d3b29;
 
 export interface Stand {
   /** The stand's lattice cell, for seeding what grows in it. */
@@ -328,7 +335,8 @@ export function clearingNoise(x: number, y: number, z: number, seed: number): nu
 }
 
 /**
- * The forest's cover at a sea-level point (D-296, D-297): the map's density `forest`, thinned on
+ * The forest's cover at a sea-level point (D-296, D-297, D-299): the map's density `forest`,
+ * roughened at its edge (EDGE_ROUGH), thinned on
  * ground steeper than STEEP (slope in m/m) and opened in clearings where the clearings' noise
  * exceeds a threshold that rises with the density. Every consumer (the trees, the canopy
  * height, the shell, the terrain's canopy shading) reads the density through this.
@@ -342,6 +350,14 @@ export function forestCover(
   seed: number,
 ): number {
   if (forest <= 0) return 0;
+  const bell = 4 * forest * (1 - Math.min(forest, 1));
+  forest = Math.min(
+    1,
+    Math.max(
+      0,
+      forest + EDGE_ROUGH.amp * bell * canopyLumpAt(x, y, z, EDGE_ROUGH.cell, seed ^ SEED_EDGE),
+    ),
+  );
   const n = clearingNoise(x, y, z, seed);
   const t0 = CLEARING.sparse + (CLEARING.dense - CLEARING.sparse) * smooth(0.45, 0.95, forest);
   const gap = smooth(t0, t0 + CLEARING.width, n);

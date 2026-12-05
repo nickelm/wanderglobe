@@ -11,6 +11,7 @@
 import type { Node } from 'three/webgpu';
 import {
   Fn,
+  clamp,
   float,
   floor,
   ivec3,
@@ -27,7 +28,9 @@ import {
   BORDER_MIX,
   CLEARING,
   CONIFER_T,
+  EDGE_ROUGH,
   SEED_CLEARING,
+  SEED_EDGE,
   SEED_WARP,
   STAND_WARP,
   STEEP,
@@ -279,8 +282,16 @@ export function clearingNoiseNode(p: V3, seed: U): F {
     .add(valueNoiseNode(p, CLEARING.cells[1], seeded(s, 0x9e37)).mul(CLEARING.weights[1])) as F;
 }
 
-/** `forestCover`: the map's density through the clearings and the steep ground (D-296, D-297). */
-export function forestCoverNode(p: V3, forest: F, slope: F, seed: U): F {
+/** `forestCover`: the map's density roughened at its edge, through the clearings and the steep ground (D-296, D-297, D-299). */
+export function forestCoverNode(p: V3, forest0: F, slope: F, seed: U): F {
+  const bell = forest0.mul(float(1).sub(min(forest0, 1))).mul(4);
+  const forest = clamp(
+    forest0.add(
+      bell.mul(valueNoiseNode(p, EDGE_ROUGH.cell, seeded(seed, SEED_EDGE))).mul(EDGE_ROUGH.amp),
+    ),
+    0,
+    1,
+  ).toVar();
   const n = clearingNoiseNode(p, seed).toVar();
   const t0 = smoothstep(0.45, 0.95, forest)
     .mul(CLEARING.dense - CLEARING.sparse)
@@ -288,7 +299,7 @@ export function forestCoverNode(p: V3, forest: F, slope: F, seed: U): F {
   const gap = smoothstep(t0, t0.add(CLEARING.width), n);
   const steep = smoothstep(STEEP.from, STEEP.to, slope.add(n.mul(STEEP.spots)));
   return max(forest.mul(float(1).sub(steep)).sub(gap.mul(CLEARING.depth)), 0).mul(
-    select(forest.greaterThan(0), float(1), float(0)),
+    select(forest0.greaterThan(0), float(1), float(0)),
   ) as F;
 }
 

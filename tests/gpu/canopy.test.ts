@@ -95,7 +95,7 @@ describe.skipIf(!gpu)('canopy height field (TSL on Dawn)', () => {
     expect(lumpErr).toBeLessThan(5e-3);
   });
 
-  it('finds the same forest cover as the CPU: clearings and steep ground (D-296, D-297)', async () => {
+  it('finds the same forest cover as the CPU: the rough edge, clearings and steep ground (D-296, D-297, D-299)', async () => {
     const r = await run(Float32Array.from(pts), (c) => {
       const f = c.w.mul(0.6).add(0.4);
       return vec4(
@@ -116,6 +116,8 @@ describe.skipIf(!gpu)('canopy height field (TSL on Dawn)', () => {
         Math.abs(r[k * 4]! - forestCover(x, y, z, f, Math.fround(w * 1.2), seed)),
       );
     }
-    expect(err).toBeLessThan(2e-3);
+    // Float32 holds a point on the planet to about 0.5 m, 1.7% of the edge noise's 30 m cell: an
+    // error of 0.01 in the cover moves the forest's edge by a few centimeters.
+    expect(err).toBeLessThan(1.5e-2);
   });
 });

@@ -12,7 +12,6 @@ import {
   CONIFER_T,
   coniferShare,
   EDGE_RISE,
-  EDGE_TREES,
   edgeRise,
   LUMP,
   pineShare,
@@ -29,6 +28,9 @@ import {
   treeStandAt,
   CLEARING,
   clearingNoise,
+  EDGE_ROUGH,
+  SEED_EDGE,
+  canopyLumpAt,
 } from '../src/world/canopy';
 
 const R = 1_000_000;
@@ -122,15 +124,20 @@ describe('canopy height field', () => {
   });
 
   it('is zero in the open, lower at the edge and the lumpy stand height inside', () => {
-    // A point outside every glade (D-296), where the cover is the density.
-    const [x, y, z] = line(400, 1).find((p) => clearingNoise(...p, seed) < CLEARING.sparse)!;
+    // A point outside every glade (D-296) where the edge's roughness (D-299) lowers the density,
+    // so a density under the threshold stays open.
+    const [x, y, z] = line(400, 1).find(
+      (p) =>
+        clearingNoise(...p, seed) < CLEARING.sparse &&
+        canopyLumpAt(...p, EDGE_ROUGH.cell, seed ^ SEED_EDGE) < 0,
+    )!;
     expect(canopyHeight(x, y, z, CANOPY_THRESHOLD - 0.01, 10, seed)).toBe(0);
+    // In full forest the edge's roughness is nil and the cover is the density.
     const s = standAt(x, y, z, 0, 0, seed);
-    const edge = canopyHeight(x, y, z, CANOPY_THRESHOLD, 10, seed);
-    const inside = canopyHeight(x, y, z, CANOPY_THRESHOLD + EDGE_RISE, 10, seed);
-    expect(edge).toBeCloseTo(inside * EDGE_TREES, 9);
+    const inside = canopyHeight(x, y, z, 1, 10, seed);
     expect(inside).toBeGreaterThanOrEqual(s.height * (1 - LUMP) - 1e-9);
     expect(inside).toBeLessThanOrEqual(s.height * (1 + LUMP) + 1e-9);
+    expect(canopyHeight(x, y, z, CANOPY_THRESHOLD + 0.02, 10, seed)).toBeLessThan(inside);
     expect(edgeRise(CANOPY_THRESHOLD)).toBe(0);
     expect(edgeRise(CANOPY_THRESHOLD + EDGE_RISE)).toBe(1);
   });
@@ -231,6 +238,23 @@ describe('the forest pattern (WP-2.50)', () => {
     expect(BORDER_MIX).toBeLessThan(STAND_CELL / 2);
   });
 
+  it('roughens a straight edge by tens of meters (D-299)', () => {
+    // The density rises from 0 to 1 over 200 m along x; find where each of 60 lines across it,
+    // 37 m apart, first reaches the canopy threshold.
+    const R = 6.371e6;
+    const at: number[] = [];
+    for (let k = 0; k < 60; k++) {
+      let x = 0;
+      while (x < 400 && forestCover(x, k * 37, R, Math.min(1, x / 200), 0, seed) < CANOPY_THRESHOLD)
+        x += 1;
+      at.push(x);
+    }
+    const mean = at.reduce((a, b) => a + b, 0) / at.length;
+    const sd = Math.sqrt(at.reduce((a, b) => a + (b - mean) ** 2, 0) / at.length);
+    expect(sd).toBeGreaterThan(8);
+    expect(Math.max(...at) - Math.min(...at)).toBeLessThan(300);
+  });
+
   it('opens clearings in moderate forest, rarely in dense forest, and thins steep ground (D-296, D-297)', () => {
     const pts = line(3000, 7);
     const closed = (f: number, slope: number) =>
@@ -238,7 +262,9 @@ describe('the forest pattern (WP-2.50)', () => {
       pts.length;
     for (const [x, y, z] of pts.slice(0, 200))
       for (const f of [0, 0.3, 0.6, 1])
-        expect(forestCover(x, y, z, f, 0, seed)).toBeLessThanOrEqual(f);
+        expect(forestCover(x, y, z, f, 0, seed)).toBeLessThanOrEqual(
+          f + EDGE_ROUGH.amp * 4 * f * (1 - f) + 1e-9,
+        );
     // Full forest keeps glades (a few percent to a sixth of it); density 0.6 is about half open.
     expect(closed(1, 0)).toBeGreaterThan(0.84);
     expect(closed(1, 0)).toBeLessThan(0.98);
