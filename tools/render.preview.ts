@@ -130,6 +130,14 @@ import { DAY, DEG, HOUR, KM, PLANET_SCALE } from '../src/core/units';
 import { Vec3d } from '../src/core/vec3d';
 import { FARMABLE_BIOMES } from '../src/render/common/palette';
 import { WorldScene } from '../src/render/world/worldScene';
+import {
+  enablePainterly,
+  OBJECT_STYLES,
+  setObjectStyle,
+} from '../src/render/common/models/painterly';
+import type { ObjectStyle } from '../src/render/common/models/painterly';
+import { GRASS_MODES } from '../src/render/world/ground/grassLayer';
+import type { GrassMode } from '../src/render/world/ground/grassLayer';
 import { strikeAtPlace } from '../src/render/world/weather/lightning';
 import { buildFontAtlas, FONT_IDS } from '../src/render/map/labels/fontAtlas';
 import type { FontId } from '../src/render/map/labels/fontAtlas';
@@ -184,7 +192,7 @@ import { SettlementFrame } from '../src/world/settlements/frame';
 import { planSettlement } from '../src/world/settlements/plan';
 import { segDist } from '../src/world/settlements/geom';
 import { CITY_POPULATION, TOWN_POPULATION } from '../src/world/settlements/tiers';
-import { LandmarkKind, StreetKind, Style } from '../src/world/settlements/types';
+import { Ground, LandmarkKind, StreetKind, Style } from '../src/world/settlements/types';
 import type { WorldGraph } from '../src/world/graph/graph';
 import { COBBLE_RANGE, InfraScene, offsetPoint } from '../src/render/world/infra/infraScene';
 import { wonderStations } from '../src/render/world/camera/observerStations';
@@ -347,6 +355,20 @@ export interface PreviewView {
    * settlement's center (`center`), tilted by `pitch` over the line to it.
    */
   gate?: { back: number; aim: 'gate' | 'center' };
+  /**
+   * With a settlement target (WP-2.49): through the observer camera on the settlement's green
+   * (its green or park block nearest the center, planned as the city layer plans it), at
+   * `eyeHeight`, facing the buildings nearest it.
+   */
+  green?: boolean;
+  /**
+   * With a target and `observerBack` (WP-2.49): face the highest ground within this many m of
+   * the target, the eye `observerBack` m before the target on that line (a mountain from afar
+   * over a settlement).
+   */
+  faceHigh?: number;
+  /** With `stand: 'chase'` (WP-2.49): the chase camera's zoom, and its look orbited (rad). */
+  chaseLook?: { zoom: number; yaw: number; pitch: number };
   /**
    * A fixed eye (WP-2.40): latitude, longitude, compass heading and pitch (rad), at `altitude`
    * m above sea level (flying through the ground), `ground` m above the level-6 ground of the
@@ -787,6 +809,76 @@ export const PREVIEW_VIEWS: PreviewView[] = [
       pitch: -8 * DEG,
       detail: true,
       stand,
+    })),
+  ),
+  // The painterly style study (WP-2.49, VIEWS=painterly): six views, each at noon and under a
+  // low sun (`-low`, 8° in the evening), in clear air, with the trees and buildings drawn; the
+  // treatments come from TREATMENTS. A village from its green at 1.7 m; a hamlet (a farm) from
+  // its road; a meadow at walking height; a walled town from its road at 300 m; a mountain from
+  // afar over a village; the walker close up through its chase camera, from the front.
+  ...(
+    [
+      {
+        name: 'pw-green',
+        target: 'village',
+        green: true,
+        eyeHeight: STAND_EYE,
+        pitch: -1 * DEG,
+      },
+      {
+        name: 'pw-farm',
+        target: 'hamlet',
+        observerBack: 110,
+        eyeHeight: STAND_EYE,
+        pitch: 1 * DEG,
+      },
+      {
+        name: 'pw-meadow',
+        target: 'meadow',
+        sunHeading: 100 * DEG,
+        observerBack: 0,
+        eyeHeight: STAND_EYE,
+        pitch: -6 * DEG,
+        stand: 'eye',
+      },
+      {
+        name: 'pw-walltown',
+        target: 'walltown',
+        gate: { back: 300, aim: 'gate' },
+        eyeHeight: STAND_EYE,
+        pitch: 3 * DEG,
+      },
+      {
+        name: 'pw-mountain',
+        target: 'village',
+        faceHigh: 30_000,
+        observerBack: 350,
+        eyeHeight: 12,
+        pitch: 2 * DEG,
+      },
+      {
+        name: 'pw-walker',
+        target: 'lane',
+        sunHeading: 100 * DEG,
+        observerBack: 0,
+        eyeHeight: STAND_EYE,
+        pitch: -8 * DEG,
+        stand: 'chase',
+        chaseLook: { zoom: 0.55, yaw: 2.5, pitch: 0.12 },
+      },
+    ] as Partial<PreviewView>[]
+  ).flatMap((v): PreviewView[] =>
+    (['', '-low'] as const).map((sun) => ({
+      dLat: 0,
+      dLon: 0,
+      altitude: 0,
+      tilt: 0,
+      heading: 0,
+      weather: 'clear',
+      detail: true,
+      ...v,
+      name: `${v.name}${sun}`,
+      ...(sun ? { sunElevation: 8 * DEG } : { localTime: 12 }),
     })),
   ),
   {
@@ -1488,6 +1580,54 @@ function wallTownTarget(
 }
 
 /**
+ * The green views' station (WP-2.49): settlement `i` planned as the city layer plans it, the eye
+ * on the centroid of its green or park block nearest its center (else its open place nearest
+ * it), facing the mean of the buildings within 150 m.
+ */
+function greenStation(
+  sw: SettlementWorld,
+  i: number,
+  seed: WorldSeed,
+  radius: number,
+): { point: Vec3d; facing: number } | null {
+  const input = settlementInput(sw, i);
+  const plan = planSettlement(input, seed, { radius });
+  let best: [number, number] | null = null;
+  for (const b of plan.blocks) {
+    if (b.ground !== Ground.Green && b.ground !== Ground.Park) continue;
+    if (b.area < 400) continue;
+    let x = 0;
+    let y = 0;
+    const n = b.polygon.length / 2;
+    for (let k = 0; k < n; k++) {
+      x += b.polygon[k * 2]!;
+      y += b.polygon[k * 2 + 1]!;
+    }
+    const c: [number, number] = [x / n, y / n];
+    if (!best || Math.hypot(...c) < Math.hypot(...best)) best = c;
+  }
+  if (!best) {
+    console.log(`settlement ${i}: no green or park; standing 30 m off its center`);
+    best = [30, 0];
+  }
+  let mx = 0;
+  let my = 0;
+  let count = 0;
+  for (const b of plan.buildings) {
+    if (Math.hypot(b.x - best[0], b.y - best[1]) > 150) continue;
+    mx += b.x;
+    my += b.y;
+    count++;
+  }
+  const [ax, ay] = count > 0 ? [mx / count, my / count] : [0, 0];
+  const frame = new SettlementFrame(input.center, radius);
+  return {
+    point: new Vec3d(...frame.toSphere(best[0], best[1])),
+    facing: Math.atan2(ax - best[0], ay - best[1]),
+  };
+}
+
+/**
  * The gate views' station (WP-2.39): settlement `i` planned as the city layer plans it, its
  * main road (else its first) followed out from its center to where it leaves the ring's
  * radius (the gate), then `back` m farther (straight on past the road's end); the eye there,
@@ -1672,6 +1812,7 @@ it('renders preview views', async () => {
         wanted.split(',').includes(v.name) ||
         (wanted.split(',').includes('checks') && v.check !== undefined) ||
         (wanted.split(',').includes('stand') && v.stand !== undefined) ||
+        (wanted.split(',').includes('painterly') && v.name.startsWith('pw-')) ||
         (wanted.split(',').includes('ridges') && v.name.startsWith('ridges-')),
     ),
     ...(study && !map ? studyViews(studyElevations, studyWeather) : []),
@@ -1824,12 +1965,40 @@ it('renders preview views', async () => {
   if (process.env.TUNING_AIR) Object.assign(AIR_LOOK, JSON.parse(process.env.TUNING_AIR));
   // The app antialiases with four samples (`antialias: true`); the previews draw one unless asked.
   const head = await headlessRenderer(gpu.device, width, height, Number(process.env.MSAA ?? 0));
+  // The painterly study (WP-2.49): OBJECTS=a|b|c builds the objects' treatments and shows
+  // one; TREATMENTS=a,b,c,off,g1,g1d,g2,mix renders each view once per treatment (objects or
+  // grass), as render-<seed>-<view>-<treatment>.png; GRASS=g1|g1d|g2|mix draws a grass carpet.
+  const treatments = env('TREATMENTS', '')
+    .split(',')
+    .filter(Boolean)
+    .map((t) => {
+      // A treatment of the objects, of the grass, or one of each joined by '+' (b+mix).
+      for (const part of t.split('+'))
+        if (
+          !OBJECT_STYLES.includes(part as ObjectStyle) &&
+          !GRASS_MODES.includes(part as GrassMode)
+        )
+          throw new RangeError(
+            `TREATMENTS: ${part} is neither ${OBJECT_STYLES} nor ${GRASS_MODES}`,
+          );
+      return t;
+    });
+  if (
+    process.env.OBJECTS ||
+    treatments.some((t) => t.split('+').some((p) => OBJECT_STYLES.includes(p as ObjectStyle)))
+  )
+    enablePainterly(process.env.OBJECTS ?? 'a');
   const scene = new WorldScene(head.renderer, {
     radius: params.radius,
     grid: new CubeGrid(tres),
     input: false,
   });
   scene.resize(width, height);
+  if (process.env.GRASS) {
+    if (!GRASS_MODES.includes(process.env.GRASS as GrassMode))
+      throw new RangeError(`GRASS must be one of ${GRASS_MODES.join(', ')}`);
+    scene.grass.mode = process.env.GRASS as GrassMode;
+  }
   // POST=0 draws directly, without the post-processing pipeline; BLOOM=0, GRAIN=0 (grain and
   // dither) and GRADE_TOD=0 (time-of-day grade) leave single stages out. VOLTEST=1 puts a
   // test height fog through the volumetric path (VOLSCALE sets its resolution, default 1/3;
@@ -3006,8 +3175,8 @@ it('renders preview views', async () => {
       };
     }
     // A gate from its road (WP-2.39): the settlement at the target, planned as the city layer plans it.
-    let gateView: { point: Vec3d; facing: number; gate: [number, number] } | null = null;
-    if (v.gate && target) {
+    let gateView: { point: Vec3d; facing: number; gate?: [number, number] } | null = null;
+    if ((v.gate || v.green) && target) {
       gateWorld ??= settlementWorld(
         built.graph,
         params.radius,
@@ -3032,13 +3201,41 @@ it('renders preview views', async () => {
           si = i;
         }
       }
-      gateView = gateStation(gateWorld, si, built.seed, params.radius, v.gate);
+      gateView = v.gate
+        ? gateStation(gateWorld, si, built.seed, params.radius, v.gate)
+        : greenStation(gateWorld, si, built.seed, params.radius);
       if (!gateView) {
         console.log(`${v.name}: no road leaves the ring of settlement ${si}; skipped`);
         continue;
       }
       console.log(
-        `${v.name}: settlement ${si} (${sp.population[si]} people), gate at ${gateView.gate.map((c) => c.toFixed(0)).join(', ')} m`,
+        `${v.name}: settlement ${si} (${sp.population[si]} people)` +
+          (gateView.gate
+            ? `, gate at ${gateView.gate.map((c) => c.toFixed(0)).join(', ')} m`
+            : ', on its green'),
+      );
+    }
+    // A mountain from afar over a settlement (WP-2.49): face the highest ground within reach.
+    if (v.faceHigh && target) {
+      const h = globalMapSampler(global.height, global.n);
+      const { east, north } = localFrame(target);
+      let top = -Infinity;
+      for (let r = 2000; r <= v.faceHigh; r += 1000)
+        for (let k = 0; k < 72; k++) {
+          const a = (k / 72) * 2 * Math.PI;
+          const q = target
+            .clone()
+            .addScaled(east, (r / params.radius) * Math.sin(a))
+            .addScaled(north, (r / params.radius) * Math.cos(a))
+            .normalize();
+          const z = h(q);
+          if (z > top) {
+            top = z;
+            v.heading = a;
+          }
+        }
+      console.log(
+        `${v.name}: highest ground ${top.toFixed(0)} m, heading ${(v.heading / DEG).toFixed(0)}°`,
       );
     }
     const back =
@@ -3284,9 +3481,9 @@ it('renders preview views', async () => {
       scene.chase.rig = WALKER_RIG;
       scene.chase.stickyLook = true;
       scene.chase.resetView();
-      scene.chase.zoom = v.bore?.zoom ?? 1;
-      scene.chase.lookYaw = v.bore?.yaw ?? 0;
-      scene.chase.lookPitch = v.bore?.pitch ?? 0;
+      scene.chase.zoom = v.bore?.zoom ?? v.chaseLook?.zoom ?? 1;
+      scene.chase.lookYaw = v.bore?.yaw ?? v.chaseLook?.yaw ?? 0;
+      scene.chase.lookPitch = v.bore?.pitch ?? v.chaseLook?.pitch ?? 0;
       scene.chase.reset();
       pose();
       figure.group.visible = true;
@@ -3826,63 +4023,91 @@ it('renders preview views', async () => {
       scene.render(0);
       await gpu.finish();
     }
-    const rgb = await head.readRgb();
-    const unedited = process.env.EDITS === '0' ? '-unedited' : '';
-    const file = join(outDir, `render-${seed}-${v.name}${unedited}.png`);
-    writeFileSync(file, encodePng(width, height, rgb));
-    if (v.pose) {
-      const spot = scene.observer.spot;
-      const ground = scene.terrain.displaySurfaceAt(spot, false);
-      // The snow the vertex stage draws over the ground under the eye (WP-2.47).
-      const snow = ground === null ? 0 : scene.terrain.snowDepthAt(spot, ground);
-      console.log(
-        `  ${v.name}: eye ${(scene.observer.eye.length() - params.radius).toFixed(1)} m above sea level, ` +
-          `${(scene.observer.eye.length() - params.radius - (ground ?? 0)).toFixed(2)} m over the ground, ` +
-          `snow ${snow.toFixed(2)} m deep under it`,
-      );
-    }
-    {
-      // Where the terrain's meshes came from (WP-2.12c): pages on the GPU, or read-back data.
-      const ts = scene.terrain.stats;
-      console.log(
-        `  ${v.name}: meshes ${ts.gpuMeshes} from pages and ${ts.cpuMeshes} on the CPU so far; ` +
-          `tiles ${ts.pagedOnly} paged only and ${ts.readBack} read back; ${ts.pages} pages resident`,
-      );
-    }
-    if (v.study) studyTiles[v.study.row]![v.study.col] = rgb.slice();
-    // FRAMES=n: n more frames with the clocks running (FRAME_DT real seconds each, default
-    // 1/30; TIME_RATE game seconds per real second, default 1), each written as
-    // render-<seed>-<view>-f<k>.png and compared with the one before: the mean and the largest
-    // difference per channel, to judge the volumetrics' noise, crawl and motion.
-    const sequence = Number(process.env.FRAMES ?? 0);
-    if (sequence > 0) {
-      const frameDt = Number(process.env.FRAME_DT ?? 1 / 30);
-      const rate = Number(process.env.TIME_RATE ?? 1);
-      let before = rgb;
-      for (let k = 1; k <= sequence; k++) {
-        scene.gameTime += frameDt * rate;
-        scene.clouds.time.value += frameDt * rate;
-        scene.render(frameDt);
-        await gpu.finish();
-        const now = await head.readRgb();
-        let sum = 0;
-        let worst = 0;
-        let over = 0;
-        for (let i = 0; i < now.length; i++) {
-          const d = Math.abs(now[i]! - before[i]!);
-          sum += d;
-          if (d > worst) worst = d;
-          if (d > 6) over++;
+    // TREATMENTS (WP-2.49): the view once per treatment, a few frames to settle each.
+    const shots = treatments.length > 0 ? treatments : [''];
+    const objects0 = process.env.OBJECTS as ObjectStyle | undefined;
+    const grass0 = scene.grass.mode;
+    let file = '';
+    for (const shot of shots) {
+      const parts = shot.split('+');
+      const style = parts.find((p) => OBJECT_STYLES.includes(p as ObjectStyle)) as
+        ObjectStyle | undefined;
+      const grass = parts.find((p) => GRASS_MODES.includes(p as GrassMode)) as
+        GrassMode | undefined;
+      if (shot) setObjectStyle(style ?? objects0 ?? 'a');
+      scene.grass.mode = grass ?? grass0;
+      if (shot) {
+        for (let f = 0; f < 3; f++) {
+          scene.render(0);
+          await gpu.finish();
         }
+        // Ten frames of the wind before the picture, so the grass is caught mid-sway.
+        for (let f = 0; f < 10; f++) scene.render(0.1);
+        await gpu.finish();
         console.log(
-          `  frame ${k}: mean difference ${(sum / now.length).toFixed(2)}, largest ${worst}, ` +
-            `${((100 * over) / now.length).toFixed(2)}% of values over 6`,
+          `  ${v.name} ${shot}: grass ${scene.grass.stats.clumps} clumps, ` +
+            `${(scene.grass.stats.triangles / 1e6).toFixed(2)} M tris, field ${scene.grass.stats.fieldMs.toFixed(0)} ms`,
         );
-        writeFileSync(
-          join(outDir, `render-${seed}-${v.name}-f${k}.png`),
-          encodePng(width, height, now),
+      }
+      const rgb = await head.readRgb();
+      const unedited = process.env.EDITS === '0' ? '-unedited' : '';
+      const tag = shot ? `-${shot}` : '';
+      file = join(outDir, `render-${seed}-${v.name}${unedited}${tag}.png`);
+      writeFileSync(file, encodePng(width, height, rgb));
+      if (v.pose) {
+        const spot = scene.observer.spot;
+        const ground = scene.terrain.displaySurfaceAt(spot, false);
+        // The snow the vertex stage draws over the ground under the eye (WP-2.47).
+        const snow = ground === null ? 0 : scene.terrain.snowDepthAt(spot, ground);
+        console.log(
+          `  ${v.name}: eye ${(scene.observer.eye.length() - params.radius).toFixed(1)} m above sea level, ` +
+            `${(scene.observer.eye.length() - params.radius - (ground ?? 0)).toFixed(2)} m over the ground, ` +
+            `snow ${snow.toFixed(2)} m deep under it`,
         );
-        before = now;
+      }
+      {
+        // Where the terrain's meshes came from (WP-2.12c): pages on the GPU, or read-back data.
+        const ts = scene.terrain.stats;
+        console.log(
+          `  ${v.name}: meshes ${ts.gpuMeshes} from pages and ${ts.cpuMeshes} on the CPU so far; ` +
+            `tiles ${ts.pagedOnly} paged only and ${ts.readBack} read back; ${ts.pages} pages resident`,
+        );
+      }
+      if (v.study) studyTiles[v.study.row]![v.study.col] = rgb.slice();
+      // FRAMES=n: n more frames with the clocks running (FRAME_DT real seconds each, default
+      // 1/30; TIME_RATE game seconds per real second, default 1), each written as
+      // render-<seed>-<view>-f<k>.png and compared with the one before: the mean and the largest
+      // difference per channel, to judge the volumetrics' noise, crawl and motion.
+      const sequence = Number(process.env.FRAMES ?? 0);
+      if (sequence > 0) {
+        const frameDt = Number(process.env.FRAME_DT ?? 1 / 30);
+        const rate = Number(process.env.TIME_RATE ?? 1);
+        let before = rgb;
+        for (let k = 1; k <= sequence; k++) {
+          scene.gameTime += frameDt * rate;
+          scene.clouds.time.value += frameDt * rate;
+          scene.render(frameDt);
+          await gpu.finish();
+          const now = await head.readRgb();
+          let sum = 0;
+          let worst = 0;
+          let over = 0;
+          for (let i = 0; i < now.length; i++) {
+            const d = Math.abs(now[i]! - before[i]!);
+            sum += d;
+            if (d > worst) worst = d;
+            if (d > 6) over++;
+          }
+          console.log(
+            `  frame ${k}: mean difference ${(sum / now.length).toFixed(2)}, largest ${worst}, ` +
+              `${((100 * over) / now.length).toFixed(2)}% of values over 6`,
+          );
+          writeFileSync(
+            join(outDir, `render-${seed}-${v.name}${tag}-f${k}.png`),
+            encodePng(width, height, now),
+          );
+          before = now;
+        }
       }
     }
     const s = scene.terrain.stats;

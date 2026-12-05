@@ -9,7 +9,8 @@
  * (the terrain benchmark, bench/browserBench.ts; ?benchSettle= seconds, ?benchOff=cover,trees
  * switches layers off, ?benchTry=prepass switches trials on, ?timestamps=0 runs without GPU
  * timestamp queries), ?prepass=0 (and ?prepassPush=, ?prepassSlope=, ?prepassUnits=), ?singleSided=0, ?holes=0 and ?lists=old
- * (WP-2.11b's terrain changes, each switchable).
+ * (WP-2.11b's terrain changes, each switchable), ?objects=a|b|c and ?grass=g1|g1d|g2|mix (the
+ * painterly style study's treatments, WP-2.49).
  */
 import { SEGMENT_LIST_LEVELS } from '../render/common/water/riverTables';
 import type { BuildScheduler } from '../render/common/buildScheduler';
@@ -37,6 +38,9 @@ import { Vec3d } from '../core/vec3d';
 import { makeZoneShift } from '../render/common/zoneLook';
 import { recordsOf } from '../render/world/city/cityLayer';
 import { WorldScene } from '../render/world/worldScene';
+import { enablePainterly, painterly, setObjectStyle } from '../render/common/models/painterly';
+import { GRASS_MODES } from '../render/world/ground/grassLayer';
+import type { GrassMode } from '../render/world/ground/grassLayer';
 import { WorldMapScene } from '../render/map/mapScene';
 import { INFRA_LAYERS } from '../render/map/infra/infraModel';
 import { buildFontAtlas } from '../render/map/labels/fontAtlas';
@@ -151,7 +155,7 @@ import type { Place } from './places';
 import { PlacesPanel } from './placesPanel';
 import type { PlaceFilter } from './placesPanel';
 import { adapterFacts, adapterLine } from './bench/adapter';
-import { switchOff } from './bench/benchStats';
+import { prepareTrials, switchOff } from './bench/benchStats';
 import { StartScreen } from './startScreen';
 import type { SaveSummary } from './startScreen';
 import { Walker, WalkerFigure, WALKER_INSET, WALKER_RIG } from './walker';
@@ -321,7 +325,12 @@ async function main(): Promise<void> {
   // ---- Scenes
   let grid = new CubeGrid(worldParams.resolution);
   const radius = DEFAULT_PLANET_PARAMS.radius;
+  // The painterly style study (WP-2.49): ?objects= builds the objects' treatments (before the
+  // scene's materials) and shows one; ?grass= draws a grass carpet. Off by default.
+  if (!enablePainterly(query.get('objects'))) prepareTrials(query.get('benchTry'));
   const globe = new WorldScene(renderer, { radius, grid, input: false });
+  const grassWanted = query.get('grass') as GrassMode | null;
+  if (grassWanted && GRASS_MODES.includes(grassWanted)) globe.grass.mode = grassWanted;
   globe.planetOrbit = orbitParams;
   globe.calendar = calendar;
   globe.globe.setFaceSeed(worldParams.seed);
@@ -1602,6 +1611,16 @@ async function main(): Promise<void> {
     weatherFeed.preset = preset;
     start.options.weather = preset;
     globe.resetAtmosphere();
+  });
+  gui.addStudyControls({ objects: painterly.style, grass: globe.grass.mode }, (s) => {
+    if (painterly.compiled) setObjectStyle(s.objects);
+    else if (s.objects !== 'a') {
+      // The treatments' shaders are built with the scene: reload with them.
+      const url = new URL(location.href);
+      url.searchParams.set('objects', s.objects);
+      location.href = url.toString();
+    }
+    globe.grass.mode = s.grass;
   });
   let audioHeld = false;
   const holdAudio = () => {

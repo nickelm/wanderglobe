@@ -94,6 +94,7 @@ describe('the benchmark layer switch', () => {
       },
       forest: { enabled: true },
       groundCover: { enabled: true },
+      grass: { mode: 'off' },
       props: { enabled: true },
       structures: { enabled: true },
       bridges: { enabled: true },
@@ -132,5 +133,23 @@ describe('the benchmark layer switch', () => {
     expect(switchOn(s as never, 'order')).toEqual(['order']);
     expect(s.terrain.terrainLast).toBe(true);
     expect(() => switchOn(s as never, 'cover')).toThrow(/cover/);
+    // The painterly study's trials (WP-2.49): the grass carpet's mode and the objects' style,
+    // whose shaders `prepareTrials` builds before the scene is made.
+    const { prepareTrials } = await import('../src/app/bench/benchStats');
+    const { painterly, setObjectStyle } = await import('../src/render/common/models/painterly');
+    expect(switchOn(s as never, 'grassMix')).toEqual(['grassMix']);
+    expect(s.grass.mode).toBe('mix');
+    expect(switchOn(s as never, 'grassG1,grassG1d,grassShells')).toHaveLength(3);
+    expect(s.grass.mode).toBe('g2');
+    expect(prepareTrials('order,grassMix')).toBe(false);
+    expect(painterly.compiled).toBe(false);
+    expect(prepareTrials('objectsC')).toBe(true);
+    expect(painterly.compiled).toBe(true);
+    switchOn(s as never, 'objectsC');
+    expect(painterly.style).toBe('c');
+    switchOn(s as never, 'objectsB');
+    expect(painterly.style).toBe('b');
+    setObjectStyle('a');
+    painterly.compiled = false;
   });
 });

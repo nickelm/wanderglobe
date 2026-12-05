@@ -5,6 +5,7 @@
  * scene after a frame, and the statistics it summarizes them with.
  */
 import type { WorldScene } from '../../render/world/worldScene';
+import { enablePainterly, setObjectStyle } from '../../render/common/models/painterly';
 
 /** The scene's sections timed per frame: a label, the object and its method. */
 export const SECTIONS: readonly [string, (s: WorldScene) => object, string][] = [
@@ -286,9 +287,30 @@ export const BENCH_TRIALS: Record<string, (s: WorldScene) => void> = {
   order: (s) => (s.terrain.terrainLast = true),
   // The depth pre-pass, a trial while it was off (D-099); the default again since D-236.
   prepass: (s) => (s.terrain.prepass = true),
+  // The painterly study's shaders with today's look (WP-2.49): the cost of the branch alone.
+  objectsA: () => setObjectStyle('a'),
   // The terrain's micro-facets, off by default (strength 0), at strength 1 (P-022, WP-2.29).
   micro: (s) => (s.terrain.micro.strength.value = 1),
+  // The painterly style study (WP-2.49): the objects' treatments B and C (their shaders built
+  // with the scene: `prepareTrials` before it is made), and the grass carpet's (G1 at two
+  // densities, shells, clumps near with shells beyond).
+  objectsB: () => setObjectStyle('b'),
+  objectsC: () => setObjectStyle('c'),
+  grassG1: (s) => (s.grass.mode = 'g1'),
+  grassG1d: (s) => (s.grass.mode = 'g1d'),
+  grassShells: (s) => (s.grass.mode = 'g2'),
+  grassMix: (s) => (s.grass.mode = 'mix'),
 };
+
+/**
+ * What the named trials need before the scene is made: the painterly study's shaders for
+ * `objectsA` to `objectsC` (A is today's look through them, to time the branch). Returns
+ * whether they were built.
+ */
+export function prepareTrials(list: string | null | undefined): boolean {
+  const names = (list ?? '').split(',').map((x) => x.trim());
+  return names.some((n) => /^objects[ABC]$/.test(n)) ? enablePainterly('a') : false;
+}
 
 /** Switches off the named layers (a comma-separated list); throws on a name it does not know. */
 export function switchOff(s: WorldScene, list: string | null | undefined): string[] {

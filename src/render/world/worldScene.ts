@@ -39,6 +39,7 @@ import { CloudLayer } from './clouds/cloudLayer';
 import { Volumetrics } from './clouds/volumetrics';
 import { WeatherTexture } from './clouds/weatherTexture';
 import { ForestLayer } from './forest/forestLayer';
+import { GrassLayer } from './ground/grassLayer';
 import { GroundCoverLayer } from './ground/groundCoverLayer';
 import { PropLayer } from './props/propLayer';
 import { GlobeMesh } from '../common/globeMesh';
@@ -127,6 +128,8 @@ export class WorldScene {
   readonly forest: ForestLayer;
   /** Ground cover near a low camera. */
   readonly groundCover: GroundCoverLayer;
+  /** The painterly study's grass carpet (WP-2.49): off by default, draws nothing then. */
+  readonly grass: GrassLayer;
   /** Landform props: tower karst, pillars, inselbergs. */
   readonly props: PropLayer;
   /** Buildings of towns and industry near the camera. */
@@ -280,6 +283,7 @@ export class WorldScene {
       this.climate,
       this.terrain.land,
     );
+    this.grass = new GrassLayer(this.terrain, this.lighting);
     this.props = new PropLayer(this.terrain, this.lighting);
     this.structures = new StructureLayer(this.terrain, this.lighting);
     this.cities = new CityLayer(this.terrain, this.lighting);
@@ -297,6 +301,8 @@ export class WorldScene {
     this.forest.cityBuilt = cityBuilt;
     this.terrain.cityBuilt = cityBuilt;
     this.cities.onNearPlan = () => this.forest.clear();
+    this.grass.townGrass = (c, reach) =>
+      this.cities.enabled ? this.cities.grassTester(c, reach) : null;
     this.bridges = new BridgeLayer(this.terrain, this.lighting);
     this.tunnels = new TunnelLayer(this.terrain, this.lighting);
     this.openings = new OpeningLayer(this.terrain, this.lighting);
@@ -309,6 +315,7 @@ export class WorldScene {
       this.terrain.group,
       this.forest.group,
       this.groundCover.group,
+      this.grass.group,
       this.props.group,
       this.structures.group,
       this.cities.group,
@@ -414,6 +421,7 @@ export class WorldScene {
     this.structures.setScene(scene);
     this.forest.setInfrastructure(scene);
     this.groundCover.setInfrastructure(scene);
+    this.grass.setInfrastructure(scene);
     this.props.setInfrastructure(scene);
     this.openings.setSites(scene?.openingSites ?? [], this.orbit.radius);
   }
@@ -615,10 +623,16 @@ export class WorldScene {
         gameTime: this.gameTime,
         dt: effectDt,
       });
+      this.grass.update(o.eye, aboveGround, {
+        view: this.weatherView,
+        gameTime: this.gameTime,
+        dt: effectDt,
+      });
       this.structures.setInk(
         this.structures.inkWidth,
         (this.camera.fov * Math.PI) / 180 / this.viewportHeight,
       );
+      this.cities.inkPixel.value = this.structures.inkPixel.value;
       // Settlements from their plans replace the town scatter where they draw.
       this.cities.enabled = this.structures.enabled && this.citiesOn && this.cities.hasWorld;
       this.structures.towns = !this.cities.enabled;
@@ -648,6 +662,7 @@ export class WorldScene {
       this.openings.group.visible = false;
       this.forest.group.visible = false;
       this.groundCover.group.visible = false;
+      this.grass.group.visible = false;
       this.props.group.visible = false;
       this.structures.group.visible = false;
       this.cities.group.visible = false;
@@ -723,6 +738,7 @@ export class WorldScene {
       this.terrain.group,
       this.forest.group,
       this.groundCover.group,
+      this.grass.group,
       this.props.group,
       this.structures.group,
       this.cities.group,
@@ -786,6 +802,7 @@ export class WorldScene {
     this.terrain.dispose();
     this.forest.dispose();
     this.groundCover.dispose();
+    this.grass.dispose();
     this.props.dispose();
     this.structures.dispose();
     this.cities.dispose();

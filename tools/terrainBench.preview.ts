@@ -80,6 +80,7 @@ import {
   stat,
   summarizeTerrain,
   switchOff,
+  prepareTrials,
   switchOn,
   timeSections,
 } from '../src/app/bench/benchStats';
@@ -295,6 +296,8 @@ it(
           `${name}: laid out on generator ${path.generatorVersion}, the world is ${GENERATOR_VERSION}; ` +
             'run tools/bench.paths.preview.ts again so the path still meets what it was aimed at',
         );
+      // The painterly study's trials build their shaders with the scene (WP-2.49).
+      prepareTrials(env.TRY);
       const b = await benchScene(gpu, {
         seed: path.seed,
         width,

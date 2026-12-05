@@ -7,6 +7,10 @@ import type { RenderScaleSetting } from '../render/common/renderScale';
 import { WEATHER_PRESETS } from '../world/weather/presets';
 import type { WeatherPreset } from '../world/weather/presets';
 import GUI from 'lil-gui';
+import { OBJECT_STYLES } from '../render/common/models/painterly';
+import type { ObjectStyle } from '../render/common/models/painterly';
+import { GRASS_MODES } from '../render/world/ground/grassLayer';
+import type { GrassMode } from '../render/world/ground/grassLayer';
 
 export interface WorldGuiParams {
   seed: string;
@@ -501,6 +505,25 @@ export class DebugGui {
     f.add(light, 'nightLights', 0, 3, 0.1).name('Night lights').onChange(apply);
     f.add(light, 'clouds').name('Clouds').onChange(apply);
     f.add(light, 'cloudCover', -0.5, 0.5, 0.01).name('Cloud cover').onChange(apply);
+    f.close();
+  }
+
+  /**
+   * Adds the painterly style study's folder (WP-2.49): the objects' treatment (A as today; B and
+   * C reload the page with `?objects=` unless their shaders are built) and the grass carpet.
+   */
+  addStudyControls(
+    study: { objects: ObjectStyle; grass: GrassMode },
+    changed: (s: { objects: ObjectStyle; grass: GrassMode }) => void,
+  ): void {
+    const f = this.folderBeforeStatus('Painterly study');
+    const apply = () => changed(study);
+    f.add(study, 'objects', [...OBJECT_STYLES])
+      .name('Objects (A, B, C)')
+      .onChange(apply);
+    f.add(study, 'grass', [...GRASS_MODES])
+      .name('Grass carpet')
+      .onChange(apply);
     f.close();
   }
 
