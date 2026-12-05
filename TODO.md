@@ -31,7 +31,7 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 | WP-2.44 | The painted ground, refined                | done        | D-244 to D-247; signed off 2026-12-04.                                                                    |
 | WP-2.45 | Snow with depth, in finer patches          | done        | D-248 to D-251 hold; signed off 2026-12-04.                                                               |
 | WP-2.46 | Painterly trees                            | done        | P-034 option 2; D-252 to D-257 hold; signed off 2026-12-04.                                               |
-| WP-2.47 | Cameras above the drawn snow               | in progress | Niklas, 2026-12-04.                                                                                       |
+| WP-2.47 | Cameras above the drawn snow               | handed over | Niklas, 2026-12-04; D-258 open.                                                                           |
 | WP-2.48 | The glide's and the gorge's cost           | open        | Niklas's NVIDIA run, 2026-12-04.                                                                          |
 | WP-2.35 | Openings, the layered ground               | open        | P-025 package 1; D-110, D-111.                                                                            |
 | WP-2.36 | Indoor light and the transition            | open        | P-025 package 2; D-114.                                                                                   |
@@ -61,6 +61,7 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 
 Open entries in `docs/decision-log.md`, each with what the code does today and a recommendation.
 
+- [ ] **D-258** the noise's lattice hash differs between GPUs, so the snow's CPU twin matches the drawn depth on lavapipe only: recommended, an integer hash, exact everywhere (the patches move once).
 - [ ] **D-096** the free camera: every build until phase 4, then `?dev`; P copies the view, G toggles collision; the wheel sets speed, not the field of view.
 - [ ] **P-002** the shape of the difficulty curve (cap 100 is set, D-052); **P-005** binding versus defeating an aspect.
 - [ ] **D-158** faction switching: recommended, a new game only for now.
@@ -94,7 +95,7 @@ Decided on 2026-12-01: D-131 (the shared build budget stays at 8 ms), D-132 (zon
 
 Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): one line each, with the ids, the branch, the subject and the date. The merge that brings an id to `main` deletes its line.
 
-- D-258 to D-265: `claude/vigilant-bohr-26kl2c`, held for WP-2.47 (cameras above the drawn snow) and WP-2.48 (the glide's and the gorge's cost), 2026-12-04.
+- D-258 to D-265: `claude/vigilant-bohr-26kl2c`, held for WP-2.47 (cameras above the drawn snow) and WP-2.48 (the glide's and the gorge's cost), 2026-12-04. WP-2.47 used D-258; D-259 to D-265 stay held for WP-2.48.
 
 ## Known Gaps
 
@@ -151,6 +152,8 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 - [ ] Houses want more detail, and a cozier, chunkier, warmer shape (Niklas, 2026-12-02): P-028.
 - [ ] Water gates, walls along the water and houses built against the wall (Niklas, 2026-12-02; D-187, D-188): later, in a package not yet in the build order.
 - [ ] Town walls barely read from 2.5 to 3.5 km, the change from battlemented to plain bays shows within one view, and the towers' shaded faces are near black (WP-2.39, 2026-12-02); with P-028's palette package.
+- [ ] The cameras' snow twin (WP-2.47) matches the drawn snow within a few centimeters on lavapipe only: on a GPU that rounds the noise's hash otherwise it can miss the drawn snow by the drifts' ±0.5 m, and near the snow line by the whole depth (D-258). Not checked on the G14.
+- [ ] The twin takes the snow's depth at the camera's point, from the finest facets' height and a normal from the facets a vertex to each side, where the vertex stage takes it at the vertices 3 m apart and draws the triangles between; the ice sheet's bed is read from the nearest data sample without the zone's shift. A few centimeters at a snow edge's taper; the cameras' clearances (0.2 to 1.5 m) cover it.
 
 ## Next: Phase 3, History Simulation
 
