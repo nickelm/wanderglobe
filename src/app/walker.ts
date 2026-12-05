@@ -23,6 +23,7 @@ import {
 import type { SpherePlace } from '../render/common/sphereMove';
 import type { ChaseRig, ChaseTarget } from '../render/world/camera/chaseCamera';
 import type { PlanetLighting } from '../render/world/lighting/planetLighting';
+import { inkScale, inkShown } from '../render/common/models/painterly';
 import { indoorModelMaterial } from '../render/world/infra/tunnelLayer';
 import type { IndoorLight } from '../render/world/infra/tunnelLayer';
 import { localFrame } from '../world/edits/frame';
@@ -210,6 +211,7 @@ export class WalkerFigure {
   private readonly right = new Vector3();
   private readonly feet = new Vec3d();
   private readonly tmp = new Vec3d();
+  private readonly ink: Mesh;
 
   /**
    * `indoor`, the scene's `actorLight`, lights the figure by a tunnel's light while it stands
@@ -224,8 +226,9 @@ export class WalkerFigure {
       geometry,
       indoor ? indoorModelMaterial(lighting, indoor) : litModelMaterial(lighting),
     );
-    const ink = new Mesh(geometry, inkModelMaterial(this.inkOffset));
+    const ink = new Mesh(geometry, inkModelMaterial(this.inkOffset, lighting));
     lit.frustumCulled = ink.frustumCulled = false;
+    this.ink = ink;
     this.group.add(lit, ink);
   }
 
@@ -252,6 +255,8 @@ export class WalkerFigure {
     this.basis.makeBasis(this.fwd, this.up, this.right);
     this.group.quaternion.setFromRotationMatrix(this.basis);
     const d = this.feet.distanceTo(eye);
-    this.inkOffset.value = inkPx * radPerPixel * Math.max(1, d);
+    // The painterly study (WP-2.49): B's thinner outline, none in C.
+    this.inkOffset.value = inkPx * inkScale() * radPerPixel * Math.max(1, d);
+    this.ink.visible = inkShown();
   }
 }

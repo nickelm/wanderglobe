@@ -57,6 +57,7 @@ import {
   modelWorldMatrix,
   normalize,
   normalWorld,
+  positionLocal,
   positionWorld,
   pow,
   select,
@@ -70,6 +71,7 @@ import {
   vec4,
 } from 'three/tsl';
 import { placeCameraRelative } from '../../common/cameraRelative';
+import { painterly, styledSurface } from '../../common/models/painterly';
 import type { WorldSeed } from '../../../core/rng';
 import { Vec3d } from '../../../core/vec3d';
 import { linePlanes } from '../../../world/edits/ground';
@@ -170,7 +172,21 @@ export function indoorModelMaterial(L: PlanetLighting, indoor: IndoorLight): Mes
   const m = new MeshBasicNodeMaterial({ side: DoubleSide });
   const albedo = attribute('color', 'vec3').mul(attribute('ao', 'float')) as V3;
   m.colorNode = Fn(() => {
-    const outdoor = L.shadeDiffuse(albedo, normalWorld as V3, positionWorld as V3).toVar();
+    const today = () => L.shadeDiffuse(albedo, normalWorld as V3, positionWorld as V3);
+    // The painterly study (WP-2.49): the treatment the uniform picks, under the sky.
+    const outdoor = (
+      painterly.compiled
+        ? styledSurface(today, L, {
+            albedo,
+            soft: normalize(
+              modelWorldMatrix.mul(vec4(attribute('softNormal', 'vec3'), 0)).xyz,
+            ) as V3,
+            local: positionLocal as V3,
+            localNormal: attribute('normal', 'vec3') as V3,
+            relative: positionWorld as V3,
+          })
+        : today()
+    ).toVar();
     const lit = outdoor.toVar();
     If(indoor.shelter.greaterThan(0), () => {
       const m0 = mouthLight(L, indoor.mouth0 as unknown as V3).opening;

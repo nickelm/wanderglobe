@@ -20,6 +20,7 @@
  *   piece's triangle range is kept (`wallRanges`) for the ruin states phase 3 will set.
  */
 import {
+  BackSide,
   BufferAttribute,
   BufferGeometry,
   DoubleSide,
@@ -56,6 +57,7 @@ import {
   vec4,
 } from 'three/tsl';
 import { placeCameraRelative } from '../../common/cameraRelative';
+import { painterly, softNormals, styledInk, styledSurface } from '../../common/models/painterly';
 import { BuildScheduler, layerLease } from '../../common/buildScheduler';
 import { sphereOutsideView } from '../../common/terrain/quadtree';
 import type { CullView } from '../../common/terrain/quadtree';
@@ -73,7 +75,8 @@ import { settlementInput, settlementWorld } from '../../../world/settlements/fro
 import type { SettlementWorld } from '../../../world/settlements/fromGraph';
 import { BUILDING_FIELDS, CHUNK, MASK_CELL, maskBuilt } from '../../../world/settlements/pack';
 import type { PackedPlan } from '../../../world/settlements/pack';
-import { StreetKind } from '../../../world/settlements/types';
+import { Ground, STREET_HALF_WIDTH, StreetKind } from '../../../world/settlements/types';
+import { pointInPoly, segDist } from '../../../world/settlements/geom';
 import type { SiteAnchor } from '../../../world/settlements/types';
 import { hamletStart } from '../../../world/graph/graph';
 import type { WorldGraph } from '../../../world/graph/graph';
@@ -111,6 +114,9 @@ const HAMLET_RANGE = 3000;
 const SPECK_CELL = 14;
 
 /** What the layer needs from the world. */
+/** The painterly study's grass mask on a planned town's greens and parks (`grassTester`). */
+export const TOWN_GREEN = 2;
+
 export interface CityWorld {
   graph: WorldGraph;
   radius: number;
@@ -295,6 +301,13 @@ export class CityLayer {
   private fieldClock: number[] = new Array(FIELD_SLOTS).fill(0);
   private readonly planSlots: (number | null)[] = new Array(PLAN_SLOTS).fill(null);
   private readonly material: MeshBasicNodeMaterial;
+  /** The painterly study's outline (WP-2.49), when its shaders are built. */
+  private readonly inkMaterial: MeshBasicNodeMaterial | null;
+  /**
+   * The painterly study's outline width: radians per pixel × width in pixels, as the
+   * structures' `inkPixel` (the scene copies it each frame).
+   */
+  readonly inkPixel = uniform(0);
   private readonly lightMaterial: MeshBasicNodeMaterial;
   private readonly quad = lightQuad();
   private frame = 0;
@@ -320,6 +333,7 @@ export class CityLayer {
     private readonly lighting: PlanetLighting,
   ) {
     this.material = this.buildMaterial();
+    this.inkMaterial = painterly.compiled ? this.buildMaterial(true) : null;
     this.lightMaterial = lightPointMaterial(
       lighting,
       terrain.exaggerationUniform,
@@ -460,6 +474,8 @@ export class CityLayer {
 
   /** Rewrites one building of a built chunk in place; false to rebuild the chunk. */
   private patchRuin(p: PlanState, c: Chunk, b: number, state: number): boolean {
+    // The painterly study's soft normals are not patched (WP-2.49): rebuild the chunk.
+    if (this.inkMaterial) return false;
     const mesh = c.mesh;
     const range = (mesh?.userData.ranges as Map<number, [number, number]> | undefined)?.get(b);
     if (!mesh || !range) return false;
@@ -515,6 +531,81 @@ export class CityLayer {
       return maskBuilt(plan, x, y);
     }
     return null;
+  }
+
+  /**
+   * The painterly study's grass mask (WP-2.49): for directions within `reach` m of `center`,
+   * how much grass a planned town lets grow there, 0..1: none on its streets, buildings and
+   * standing landmarks, a little in courtyards and yards, all of it on gardens and its natural
+   * ground, and TOWN_GREEN on greens and parks (grass there whatever the cell's forest or
+   * fields). Null where no plan reaches.
+   */
+  grassTester(center: Readonly<Vec3d>, reach: number): ((d: Readonly<Vec3d>) => number) | null {
+    const tests: ((d: Readonly<Vec3d>) => number)[] = [];
+    for (const p of this.plans.values()) {
+      const plan = p.plan;
+      if (!plan) continue;
+      const f = p.frame;
+      const [cx, cy] = f.toPlane(center.x, center.y, center.z);
+      const [x0, y0, x1, y1] = plan.bounds;
+      if (cx < x0 - reach || cx > x1 + reach || cy < y0 - reach || cy > y1 + reach) continue;
+      const near = (x: number, y: number, r: number) =>
+        Math.abs(x - cx) < reach + r && Math.abs(y - cy) < reach + r;
+      const b = plan.buildings;
+      const houses: number[] = [];
+      for (let i = 0; i < b.length; i += BUILDING_FIELDS)
+        if (near(b[i]!, b[i + 1]!, b[i + 3]! + b[i + 4]!)) houses.push(i);
+      const streets: [number, number, number, number, number][] = [];
+      const { streetPoints: sp, streetOffsets: so, streetKinds: sk } = plan;
+      for (let s = 0; s < sk.length; s++) {
+        const half = STREET_HALF_WIDTH[sk[s]!] ?? 3;
+        for (let k = so[s]!; k + 3 < so[s + 1]!; k += 2) {
+          const [ax, ay, bx, by] = [sp[k]!, sp[k + 1]!, sp[k + 2]!, sp[k + 3]!];
+          if (near((ax + bx) / 2, (ay + by) / 2, Math.hypot(bx - ax, by - ay) / 2 + half))
+            streets.push([ax, ay, bx, by, half + 0.6]);
+        }
+      }
+      const blocks: [Float32Array, number][] = [];
+      const { blockPoints: bp, blockOffsets: bo, blockInfo: bi } = plan;
+      for (let k = 0; k + 1 < bo.length; k++) {
+        const pts = bp.subarray(bo[k]!, bo[k + 1]!);
+        let inBox = false;
+        for (let q = 0; q < pts.length && !inBox; q += 2) inBox = near(pts[q]!, pts[q + 1]!, 60);
+        if (inBox) blocks.push([pts, bi[k * 4 + 1]!]);
+      }
+      const marks = plan.landmarks.filter((l) => l.building < 0 && near(l.x, l.y, l.size));
+      tests.push((d) => {
+        const [x, y] = f.toPlane(d.x, d.y, d.z);
+        for (const [ax, ay, bx, by, half] of streets)
+          if (segDist(x, y, ax, ay, bx, by).d < half) return 0;
+        for (const i of houses) {
+          const c = Math.cos(b[i + 2]!);
+          const sn = Math.sin(b[i + 2]!);
+          const dx = x - b[i]!;
+          const dy = y - b[i + 1]!;
+          if (
+            Math.abs(dx * c + dy * sn) < b[i + 3]! + 0.8 &&
+            Math.abs(-dx * sn + dy * c) < b[i + 4]! + 0.8
+          )
+            return 0;
+        }
+        for (const l of marks) if (Math.hypot(x - l.x, y - l.y) < l.size + 0.8) return 0;
+        for (const [pts, ground] of blocks)
+          if (pointInPoly(x, y, pts))
+            return ground === Ground.Green || ground === Ground.Park
+              ? TOWN_GREEN
+              : ground === Ground.Garden || ground === Ground.Cemetery
+                ? 1
+                : 0.15;
+        return 1;
+      });
+    }
+    if (tests.length === 0) return null;
+    return (d) => {
+      let w = TOWN_GREEN;
+      for (const t of tests) w = Math.min(w, t(d));
+      return w === TOWN_GREEN || w < 1 ? w : 1;
+    };
   }
 
   /** Called when a plan arrives near the camera (the scene rebuilds the trees there). */
@@ -691,6 +782,12 @@ export class CityLayer {
 
   update(eye: Readonly<Vec3d>, heightAboveGround: number, view?: CullView): void {
     this.frame++;
+    if (this.inkMaterial) {
+      // The painterly study's outline (WP-2.49) is B's alone: today's settlements have none.
+      const ink = painterly.style === 'b';
+      for (const m of this.group.children)
+        for (const c of m.children) if (c instanceof Mesh) c.visible = ink;
+    }
     this.lastEye = new Vec3d(eye.x, eye.y, eye.z);
     const world = this.world;
     const opts = this.terrain.meshOptions();
@@ -1063,6 +1160,18 @@ export class CityLayer {
     const mesh = new Mesh(geo, this.material);
     mesh.frustumCulled = false;
     mesh.visible = false;
+    if (this.inkMaterial) {
+      // The painterly study (WP-2.49): soft normals, and an outline hull drawn with the chunk.
+      geo.setAttribute('softNormal', new BufferAttribute(softNormals(g.position, g.normal), 3));
+      geo.setAttribute(
+        'outlineNormal',
+        new BufferAttribute(softNormals(g.position, g.normal, Math.PI), 3),
+      );
+      const ink = new Mesh(geo, this.inkMaterial);
+      ink.frustumCulled = false;
+      ink.userData = mesh.userData;
+      mesh.add(ink);
+    }
     const up = origin.clone().normalize();
     mesh.userData.up = new Vector3(up.x, up.y, up.z);
     mesh.userData.triangles = g.triangles;
@@ -1213,9 +1322,9 @@ export class CityLayer {
    * flat facets lit like the buildings, window bands from world position within
    * `windowRange`, and lit windows at night by the settlement's lighting level.
    */
-  private buildMaterial(): MeshBasicNodeMaterial {
+  private buildMaterial(outline = false): MeshBasicNodeMaterial {
     const L = this.lighting;
-    const m = new MeshBasicNodeMaterial({ side: DoubleSide });
+    const m = new MeshBasicNodeMaterial({ side: outline ? BackSide : DoubleSide });
     const ex = this.terrain.exaggerationUniform;
     const upU = uniform(new Vector3(0, 1, 0)).onObjectUpdate(
       ({ object }) => (object?.userData.up as Vector3 | undefined) ?? new Vector3(0, 1, 0),
@@ -1227,7 +1336,14 @@ export class CityLayer {
     const apTr = varyingProperty('vec3', 'vCityTransmittance');
     const groundH = attribute('cityGround', 'float');
     m.positionNode = Fn(() => {
-      const p = attribute('position', 'vec3').add(upU.mul(groundH.mul(ex)));
+      let p = attribute('position', 'vec3').add(upU.mul(groundH.mul(ex)));
+      if (outline) {
+        // The painterly study's outline hull (WP-2.49): pushed out by the width at its distance,
+        // fading out by 3 km.
+        const dist = modelWorldMatrix.mul(vec4(p, 1)).xyz.length();
+        const fade = float(1).sub(smoothstep(1800, 3000, dist));
+        p = p.add(attribute('outlineNormal', 'vec3').mul(dist.mul(this.inkPixel).mul(fade)));
+      }
       const ap = L.atmosphere.aerialPerspective(modelWorldMatrix.mul(vec4(p, 1)).xyz as V3, 6);
       apIn.assign(ap.inscatter);
       apTr.assign(ap.transmittance);
@@ -1250,7 +1366,20 @@ export class CityLayer {
       const near = float(1).sub(smoothstep(this.windowRange.mul(0.7), this.windowRange, dist));
       const glass = vec3(0.09, 0.1, 0.12);
       albedo.assign(mix(albedo, glass, pane.mul(near).mul(0.7)));
-      const shaded = L.shadeDiffuse(albedo as unknown as V3, normal, positionWorld as V3);
+      let shaded = L.shadeDiffuse(albedo as unknown as V3, normal, positionWorld as V3);
+      if (painterly.compiled) {
+        // The painterly study (WP-2.49): the treatment the uniform picks, or the outline's tone.
+        const flat = shaded;
+        shaded = outline
+          ? styledInk(vec3(0) as V3, L, albedo as unknown as V3, normal, positionWorld as V3)
+          : styledSurface(() => flat, L, {
+              albedo: albedo as unknown as V3,
+              soft: normalize(attribute('softNormal', 'vec3')) as V3,
+              local: attribute('position', 'vec3') as V3,
+              localNormal: normal,
+              relative: positionWorld as V3,
+            });
+      }
       // Lit windows at night: about a third of panes, by floor, bay and building.
       const cell = floor(v.div(3))
         .mul(57.3)
@@ -1298,6 +1427,7 @@ export class CityLayer {
     this.clear();
     this.planner?.dispose();
     this.material.dispose();
+    this.inkMaterial?.dispose();
     this.lightMaterial.dispose();
   }
 }

@@ -24,6 +24,7 @@ import {
   vec4,
 } from 'three/tsl';
 import { placeCameraRelative } from '../../common/cameraRelative';
+import { painterly, softNormals, styledSurface } from '../../common/models/painterly';
 import { Vec3d } from '../../../core/vec3d';
 import type { Alignments, NetworkBridges } from '../../../world/networks/alignments';
 import type { PlanetLighting } from '../lighting/planetLighting';
@@ -75,11 +76,18 @@ export class BridgeLayer {
     })();
     const normal = normalize(attribute('normal', 'vec3')) as V3;
     const albedo = attribute('color', 'vec3').mul(attribute('ao', 'float')) as V3;
-    m.colorNode = lighting.applyAerial(
-      lighting.shadeDiffuse(albedo, normal, positionWorld as V3),
-      apIn as V3,
-      apTr as V3,
-    );
+    const today = () => lighting.shadeDiffuse(albedo, normal, positionWorld as V3);
+    // The painterly study (WP-2.49): the treatment the uniform picks.
+    const shaded = painterly.compiled
+      ? styledSurface(today, lighting, {
+          albedo,
+          soft: normalize(attribute('softNormal', 'vec3')) as V3,
+          local,
+          localNormal: normal,
+          relative: positionWorld as V3,
+        })
+      : today();
+    m.colorNode = lighting.applyAerial(shaded, apIn as V3, apTr as V3);
     this.material = m;
   }
 
@@ -147,6 +155,8 @@ export class BridgeLayer {
     geo.setAttribute('normal', new BufferAttribute(g.normal, 3));
     geo.setAttribute('color', new BufferAttribute(g.color, 3));
     geo.setAttribute('ao', new BufferAttribute(g.ao, 1));
+    if (painterly.compiled)
+      geo.setAttribute('softNormal', new BufferAttribute(softNormals(g.position, g.normal), 3));
     const mesh = new Mesh(geo, this.material);
     mesh.frustumCulled = false;
     this.group.add(mesh);

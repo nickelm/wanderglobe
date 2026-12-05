@@ -74,6 +74,25 @@ import { buildable, townLocal } from './urbanPattern';
 /** Half-size (m) a town building keeps clear of the urban ground's streets. */
 const TOWN_MARGIN = 7;
 import { INK_LINEAR, libraryModel } from '../../common/models/threeModel';
+import {
+  inkScale,
+  inkShown,
+  painterly,
+  softNormals,
+  styledInk,
+  styledSurface,
+} from '../../common/models/painterly';
+
+/** The painterly study's soft normals of a library model (WP-2.49), shared by its tiles. */
+const softCache = new Map<string, BufferAttribute>();
+function softAttribute(id: string): BufferAttribute {
+  let a = softCache.get(id);
+  if (!a) {
+    const m = libraryModel(id);
+    softCache.set(id, (a = new BufferAttribute(softNormals(m.position, m.normal), 3)));
+  }
+  return a;
+}
 import { LIGHT_FLOATS, LIGHT_KINDS, lightPointMaterial, lightQuad } from './lightPoints';
 import type { BuiltSite, InfraScene } from './infraScene';
 
@@ -423,7 +442,8 @@ export class StructureLayer {
   /** Outline width in pixels and the camera's radians per pixel. */
   setInk(widthPx: number, pixelAngle: number): void {
     this.inkWidthPx = widthPx;
-    this.inkPixel.value = widthPx * pixelAngle;
+    // The painterly study (WP-2.49): B's thinner outline.
+    this.inkPixel.value = widthPx * inkScale() * pixelAngle;
   }
 
   get inkWidth(): number {
@@ -514,14 +534,30 @@ export class StructureLayer {
     // Lit windows on walls at night.
     const night = nightFactor(up as V3, lighting.sunDirection);
     const glow = mul(night, roof.select(0, 0.004));
-    const shaded = lighting
-      .shadeDiffuse(albedo, normal, positionWorld as V3)
-      .add(vec3(1, 0.75, 0.45).mul(glow));
-    m.colorNode = lighting.applyAerial(
-      (outline ? vec3(...INK_LINEAR) : shaded) as V3,
-      apIn as V3,
-      apTr as V3,
-    );
+    const windows = vec3(1, 0.75, 0.45).mul(glow) as V3;
+    let shaded: V3 = lighting.shadeDiffuse(albedo, normal, positionWorld as V3).add(windows) as V3;
+    let ink: V3 = vec3(...INK_LINEAR) as V3;
+    if (painterly.compiled) {
+      // The painterly study (WP-2.49): the treatment the uniform picks.
+      const s0 = attribute('softNormal', 'vec3');
+      const soft = normalize(
+        ax
+          .mul(s0.x.div(params.z))
+          .add(up.mul(s0.y.div(params.w)))
+          .add(az.mul(s0.z.div(style.x))),
+      ) as V3;
+      const flat = shaded;
+      shaded = styledSurface(() => flat, lighting, {
+        albedo,
+        soft,
+        local: vec3(local.x.mul(params.z), local.y.mul(params.w), local.z.mul(style.x)) as V3,
+        localNormal: n0 as V3,
+        relative: positionWorld as V3,
+        extra: windows,
+      });
+      ink = styledInk(ink, lighting, albedo, normal, positionWorld as V3);
+    }
+    m.colorNode = lighting.applyAerial((outline ? ink : shaded) as V3, apIn as V3, apTr as V3);
     return m;
   }
 
@@ -601,7 +637,7 @@ export class StructureLayer {
           if (seen && !m.userData.ink && !m.userData.light)
             instances += (m.geometry as InstancedBufferGeometry).instanceCount;
           placeCameraRelative(m, tile.origin, eye);
-          m.visible = seen && (!m.userData.ink || this.ink);
+          m.visible = seen && (!m.userData.ink || (this.ink && inkShown()));
         }
       } else {
         for (const m of tile.meshes) m.visible = false;
@@ -627,6 +663,7 @@ export class StructureLayer {
       g.setAttribute('color', new BufferAttribute(m.color, 3));
       g.setAttribute('ao', new BufferAttribute(m.ao, 1));
       g.setAttribute('outlineNormal', new BufferAttribute(m.outlineNormal, 3));
+      if (painterly.compiled) g.setAttribute('softNormal', softAttribute(model));
       const base = new Float32Array(count * 3);
       const up = new Float32Array(count * 3);
       const params = new Float32Array(count * 4);
