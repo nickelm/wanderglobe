@@ -155,7 +155,7 @@ WP-2.1 to WP-2.8 come from P-016, which holds their design and the figures they 
 24. WP-2.47 Cameras above the drawn snow
 25. WP-2.48 The glide's and the gorge's cost
 26. WP-2.35 Openings for every kind, and the layered ground (2.35a the openings, 2.35b the layered ground)
-27. WP-2.36 Indoor light and the transition
+27. WP-2.36 Indoor light and the transition (2.36a the light inside, 2.36b the dark clear and the culling)
 28. WP-2.24 Movement tuning
 29. WP-2.23 Flying mount
 30. WP-2.5 The zone tier
@@ -592,6 +592,20 @@ Signed off 2026-12-05 (Niklas: "Signing off on WP-2.35b … All looks great. The
 P-025, package 2 (D-114): portal light and bounce baked per vertex, the sun through a mouth, exposure adaptation by enclosure, fog, precipitation and wind kept outside, a dark clear inside, and the outdoors culled by cells and portals.
 
 **Done when:** a render sequence walking into a tunnel at noon, at dusk, at night and in rain shows the light carry, no sky and no rain inside; the GPU time 200 m inside a tunnel is under half of the walk path's; Niklas signs off the look.
+
+Split on 2026-12-05 before it started: the light inside and the culling of the outdoors are two reviews (CLAUDE.md, Development Process), the first judged by its renders, the second by its GPU time. Each part keeps its share of the done-when above.
+
+#### WP-2.36a The light inside
+
+Daylight enters a bore only through its mouths (D-114): portal light and bounce baked per vertex when a chunk is built (each vertex's view of each mouth's opening, by Lambert's formula for a polygon, past the bore's own walls, and a bounce falling off with the path distance to the mouth), scaled at draw time by the outdoor light at each mouth; the sun through a mouth, where a fragment's ray toward the sun leaves by the opening; no sky light and no terrain shadow on the interior; exposure adapted to the camera's enclosure; fog, precipitation and wind kept outside; the walker lit by the tunnel's light inside; the torches and the mouths' daylight toned down to the indoor exposure (the known gap on interiors too bright in places).
+
+**Done when:** a render sequence walking into seed 1983's longest tunnel at noon, at dusk, at night and in rain shows the light carry in from the mouth, no sky and no rain inside, with before renders (a1527ef) beside it and a contact sheet per time of day; ordinary outdoor views (a portal from 30 m, a walk) render as before, by a pixel diff; `npm run check` passes.
+
+#### WP-2.36b The dark clear and the outdoors culled by portals
+
+While the camera is inside, the frame clears to the interior's dark rock instead of the sky, except within the screen rectangles of visible entrances; the outdoors (terrain, trees, cover, props, buildings, clouds, precipitation) is drawn from inside only through a visible entrance, by cells and portals (P-025 §4): the bore's chunks are cells, each mouth a portal, the outdoors one more cell.
+
+**Done when:** the GPU time 200 m inside seed 1983's longest tunnel is under half of the walk path's on lavapipe, with a block for the G14; renders from inside show no change but where a crack would have shown the sky; Niklas signs off the look of both parts.
 
 ### WP-2.37 Natural caves as contained shapes
 

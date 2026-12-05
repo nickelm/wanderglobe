@@ -35,7 +35,8 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 | WP-2.48  | The glide's and the gorge's cost           | done   | The light loop's reach test; D-259 holds; signed off 2026-12-05.                                          |
 | WP-2.35a | Openings for every kind                    | done   | P-025 package 1, first half; D-260 to D-263 hold; signed off 2026-12-05.                                  |
 | WP-2.35b | The layered ground                         | done   | P-025 package 1, second half; D-264, D-265 hold; signed off 2026-12-05.                                   |
-| WP-2.36  | Indoor light and the transition            | open   | P-025 package 2; D-114.                                                                                   |
+| WP-2.36a | The light inside                           | open   | P-025 package 2, first half; D-114.                                                                       |
+| WP-2.36b | The dark clear and the culling by portals  | open   | P-025 package 2, second half; the GPU time 200 m inside under half the walk's.                            |
 | WP-2.24  | Movement tuning                            | open   | P-019 package 5.                                                                                          |
 | WP-2.23  | Flying mount                               | open   | P-019 package 4.                                                                                          |
 | WP-2.5   | The zone tier                              | open   | D-069.                                                                                                    |
