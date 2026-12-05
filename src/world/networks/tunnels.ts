@@ -33,6 +33,7 @@ import { CLASS_KEYS, UNROUTED } from './link';
 import { FORMATION_HALF_WIDTH } from './pieces';
 import { archHeight, OPENING, OPENING_KIND, OpeningList } from '../edits/openings';
 import type { Openings } from '../edits/openings';
+import { onLine } from '../edits/ground';
 import type { BoreInterior, CuttingInterior, GroundInteriors } from '../edits/ground';
 
 /** The tunnels' proportions and spacings (m). */
@@ -509,4 +510,41 @@ export function tunnelInteriors(records: readonly TunnelRecord[], R: number): Gr
       })),
   );
   return { bores, cuttings, openings: tunnelMouthSegments(records, R) };
+}
+
+/** Where a point lies in a tunnel's frame (`tunnelPlace`). */
+export interface TunnelPlace {
+  /** Arc length (m) along the design line. */
+  s: number;
+  /** Offset (m) from the axis to the right (`tunnelFrame`'s r), and height (m) over the floor. */
+  lateral: number;
+  height: number;
+}
+
+/**
+ * Where planet-centered point `p` (m) lies in tunnel `t`'s frame, by the segment of its line
+ * whose domain holds it nearest the axis (`planes`: `linePlanes(t.points)`, ground.ts); null
+ * outside every segment's domain. Past the line's ends it reads nothing.
+ */
+export function tunnelPlace(
+  t: TunnelRecord,
+  planes: readonly Readonly<Vec3d>[],
+  p: Readonly<Vec3d>,
+  R: number,
+): TunnelPlace | null {
+  const r = p.length();
+  if (r <= 0) return null;
+  const d = p.clone().scale(1 / r);
+  let best: { i: number; t: number; lateral: number } | null = null;
+  for (let i = 0; i + 1 < t.points.length; i++) {
+    const at = onLine(t.points, planes, i, d, R);
+    if (at && (!best || at.lateral < best.lateral)) best = { i, t: at.t, lateral: at.lateral };
+  }
+  if (!best) return null;
+  const { i } = best;
+  const s = t.s[i]! + (t.s[i + 1]! - t.s[i]!) * best.t;
+  const floor = t.design[i]! + (t.design[i + 1]! - t.design[i]!) * best.t;
+  const axis = tunnelPoint(t, s, R);
+  const side = p.clone().sub(axis).dot(tunnelFrame(t, s).r) >= 0 ? 1 : -1;
+  return { s, lateral: side * best.lateral, height: r - R - floor };
 }
