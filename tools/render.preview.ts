@@ -2671,7 +2671,8 @@ it('renders preview views', async () => {
     let shaft: OpeningSite | null = null;
     let flattest = Infinity;
     for (const d of ring) {
-      if (!Number.isFinite(ground(d))) continue;
+      // Off the roads, their banks and the portals' clearings.
+      if (!Number.isFinite(ground(d)) || infra.isClear(d, false, 10)) continue;
       if (!slope) {
         const m = slopeMouthAt(ground, d, R, shape);
         // An even natural slope: along the axis from 12 m out to 18 m in, the ground within
