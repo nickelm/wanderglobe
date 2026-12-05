@@ -613,11 +613,37 @@ Not verified: the app in a browser, so the exposure's easing in real time, the r
 
 Signed off by Niklas on 2026-12-05: "The exposure changes coming in and out are great." D-266 to D-270 hold as recommended.
 
-#### WP-2.36b The dark clear and the outdoors culled by portals
+#### WP-2.36b The dark clear and the outdoors culled by portals — handed over
 
 While the camera is inside, the frame clears to the interior's dark rock instead of the sky, except within the screen rectangles of visible entrances; the outdoors (terrain, trees, cover, props, buildings, clouds, precipitation) is drawn from inside only through a visible entrance, by cells and portals (P-025 §4): the bore's chunks are cells, each mouth a portal, the outdoors one more cell.
 
 **Done when:** the GPU time 200 m inside seed 1983's longest tunnel is under half of the walk path's on lavapipe, with a block for the G14; renders from inside show no change but where a crack would have shown the sky; Niklas signs off the look of both parts.
+
+Built 2026-12-05, handed over. **Cells and portals** (D-271, `src/render/world/infra/portalCells.ts`): while the camera stands in a bore (between its faces, within its profile and half a meter; `TunnelLayer.cells`, from the place `locate` finds), the bore's sections every 4 m, a box across the line each (the profile's width and crown grown by a meter for the rough rock, 2.5 m within 12 m of a face for the portal's lining, half a meter under the floor), are projected from the eye toward each face, clipped to the half-space in front of it, and the running intersection of their screen rectangles, padded by 2 pixels, is what is left of that mouth; where it empties, the mouth does not show and the bore beyond that section cannot either. Every ray that leaves by a mouth crosses every section between, so the rectangle is conservative. **The outdoors** (`WorldScene.cull`): while no mouth shows, the frame leaves out the terrain, trees, cover, props, buildings, settlements, bridges, the openings' sample throats, the cloud shell, the precipitation and lightning overlay and the volumetric stage, the chunks of the camera's bore beyond the last section seen and every other tunnel's; it draws the bore, its torches, the figures and the effects. Where a mouth shows, everything is drawn as before. **The clear** (`InteriorClear`, the scene's background node): the sky in the open; inside, the rock's dark color under the floor of light (linear 0.0006, 0.0004, 0.0003) but within the mouths' rectangles, where the sky is drawn as before; with no mouth in view the sky's shader does nothing. `OFF=portals` (`src/app/bench/benchStats.ts`) draws everything from inside, as before. No `GENERATOR_VERSION` change.
+
+**The benchmark through a tunnel.** Bench path keys may carry a `floor`, the elevation the eye's height counts from in place of the drawn ground (`src/app/bench/path.ts`; `WorldScene.observerGround`); the headless bench takes `ALIGNMENTS=<record>` for the roads' corridors, bridges and tunnels (`tools/benchScene.ts`), and the browser bench waits for the tunnels before a path through one. The `tunnel` path (`tools/bench/paths/tunnel.json`, laid out by `tools/bench.paths.preview.ts -t tunnel` from an alignment record; not in `all`): the eye 2 m over the floor at 5.5 m/s from 30 m out in the cutting of seed 1983's longest tunnel (3,915 m) through its entry portal to 200 m in, 10 s there facing in, a half turn in 4 s, 6 s facing back out at the mouth. This closes the known gap of no bench path passing an opening.
+
+**GPU time** (lavapipe, 1280 × 704, four samples, `STEP=0.5`, fair weather, 11 h, `ALIGNMENTS=` the full alignment; `tools/out/wp236b/bench/`, the GPU wait per frame, median): the walk 2,446 ms; 200 m inside, facing in, 199 ms (8% of the walk's), against 1,753 ms with `OFF=portals` (as before: 72% of the walk's); from 30 to 200 m in 202 ms (1,701 ms before); facing back out at the mouth from 200 m, which shows, 1,526 ms (1,912 ms before: only the other tunnels' chunks and the bore beyond are left out); 12 draw calls and 11 k triangles 200 m in (66 and 1.23 M before). For the G14 (PowerShell, `npm run build` and `npm run preview` first):
+
+```powershell
+$env:PATHS = "walk,tunnel"
+$env:SIZE = "small"
+$env:TAG = "wp236b"
+npm run bench
+$env:OFF = "portals"
+$env:PATHS = "tunnel"
+$env:TAG = "wp236b-off"
+npm run bench
+Remove-Item Env:OFF
+```
+
+**Tests.** `tests/portalCells.test.ts`: the sections from face to face; in a straight bore the mouth ahead within a small rectangle and the one behind hidden, the entry on turning round, neither facing the wall; every point of the opening the bore lets the eye see within the rectangle, in a straight bore and in a winding one from 3 to 90 m in and turned aside; both mouths and the bore beyond hidden deep in a snaking bore; the clear's modes and its dark color. `tests/benchPath.test.ts`: the floor between keys, and the `portals` switch.
+
+**Renders** (seed 1983, lavapipe, 960 × 540, `VIEWS=walkin` at noon, dusk, night and in rain as WP-2.36a; `ALIGNMENTS=` the full alignment): after in `tools/out/wp236b/<condition>/`, before (a1b1393) in `tools/out/wp236b-before/<condition>/`, a contact sheet per condition, before beside after, in `tools/out/wp236b/wp236b-<condition>.png`. Inside, from 15 m in, no mouth shows facing in, and the frame draws only the bore: it looks as before but for one thing, the drawn ground that dips through the bore at 271 to 361 m (D-265), which showed far ahead at 15, 40, 100 and 200 m as a bright patch (blooming white at noon, pale at dusk, dim at night, gray in rain) and is gone, the bore and its torches running on behind where it stood (1 to 2% of the frame by day, under 1% at night and in rain). In the cutting at −7 m and 3 m in, the camera outside the bore, and looking back out from 60 m, where the mouth shows, the frames are as before (at most 52 pixels by 1/255, the noise between two runs on lavapipe). No crack shows the sky in any of these views, before or after, so the dark clear itself is seen in none of them.
+
+**Outdoor views** (`VIEWS=portal,stand-meadow-chase,dusk PORTAL=0,5 PORTAL_DIST=30`, and `stand-meadow-chase` in rain, `tools/out/wp236b/outdoor/`, `outrain/`): pixel for pixel the same as before for portal 5 from 30 m, the meadow, its dusk and the meadow in rain (0 pixels differ); portal 0 from 30 m differs in 2 pixels by 1/255. Contact sheet: `tools/out/wp236b/wp236b-outdoor.png`.
+
+Not verified: the app in a browser, so the cull's hand-over as a walker turns toward a mouth and away at a real frame rate, and the G14's GPU times; any GPU but lavapipe; other tunnels than seed 1983's longest, and a camera in one bore seeing into another through their mouths (the other tunnel is drawn only while a mouth of the camera's bore shows); a real crack in a bore (none was found to show; the clear is judged by its color and by the views); the free camera inside a bore, whose eye may stand in the rock (outside the profile nothing is culled).
 
 ### WP-2.37 Natural caves as contained shapes
 
