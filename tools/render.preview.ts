@@ -76,7 +76,10 @@
  *          through the chase camera (BORE=n, default the longest; ALIGNMENTS=path; BORE_TIME
  *          local hours, 14): bore-entry walking into the entry portal from its cutting, bore-mid
  *          halfway through, bore-mid-far zoomed out to the boom's longest, bore-mid-orbit orbited
- *          up and aside so the boom meets the arch and the wall (render-<seed>-bore-*.png),
+ *          up and aside so the boom meets the arch and the wall (render-<seed>-bore-*.png);
+ *          VIEWS=walkin walks into it (WP-2.36a): the walker WALKIN m inside the entry face
+ *          (-7,3,15,40,100,200; negative in the cutting) facing in, and at 60 m facing back out
+ *          (render-<seed>-walkin*.png); SUN_EL and WEATHER set the hour and the weather,
  *        VIEWS=sites places WP-2.35a's sample openings, a mouth in a slope and a shaft, near
  *          tunnel portal SITE_NEAR (default 0; ALIGNMENTS=path) or at SITE_AT=lat,lon (deg), on
  *          the drawn ground, and frames each from SITE_DIST (30,300,3000) m
@@ -319,7 +322,17 @@ export interface PreviewView {
    * the entry (in its cutting, `back` m before the face) or halfway through, the camera at
    * `zoom` and orbited by `yaw` and `pitch` (rad).
    */
-  bore?: { at: 'entry' | 'mid'; back?: number; zoom?: number; yaw?: number; pitch?: number };
+  bore?: {
+    at: 'entry' | 'mid';
+    back?: number;
+    zoom?: number;
+    yaw?: number;
+    pitch?: number;
+    /** Instead of `back`: the walker this far (m) inside the entry face (negative: before it). */
+    inside?: number;
+    /** Facing back out toward the entry. */
+    out?: boolean;
+  };
   /**
    * Standing on the target (WP-2.29, P-022): `eye` through the observer camera at `eyeHeight`
    * above the ground, `chase` through the walker's chase camera behind its figure, as the app
@@ -1737,6 +1750,28 @@ it('renders preview views', async () => {
           detail: true,
         }))
       : []),
+    // VIEWS=walkin: the walker walking into the tunnel from its cutting (WP-2.36a), WALKIN m
+    // inside the entry face (negative: in the cutting), facing in; and at 60 m facing back out.
+    ...(!map && wanted.split(',').includes('walkin')
+      ? [
+          ...env('WALKIN', '-7,3,15,40,100,200')
+            .split(',')
+            .map(Number)
+            .map((d) => [`walkin${d < 0 ? 'm' : ''}${Math.abs(d)}`, { inside: d }] as const),
+          ['walkin60-out', { inside: 60, out: true }] as const,
+        ].map(([name, b]): PreviewView => ({
+          name,
+          dLat: 0,
+          dLon: 0,
+          altitude: 0,
+          tilt: 0,
+          heading: 0,
+          localTime: Number(env('BORE_TIME', '14')),
+          stand: 'chase',
+          bore: { at: 'entry', ...b },
+          detail: true,
+        }))
+      : []),
     ...(!map && wanted.split(',').includes('portal') && !process.env.PORTAL_DIST
       ? env('PORTAL', '0')
           .split(',')
@@ -2895,22 +2930,22 @@ it('renders preview views', async () => {
         console.log(`${v.name}: no tunnel ${n} (ALIGNMENTS=…); skipped`);
         continue;
       }
-      const s =
-        v.bore.at === 'entry'
-          ? t.portals[0] - (v.bore.back ?? 7)
-          : (t.portals[0] + t.portals[1]) / 2;
+      const back = v.bore.inside !== undefined ? -v.bore.inside : (v.bore.back ?? 7);
+      const s = v.bore.at === 'entry' ? t.portals[0] - back : (t.portals[0] + t.portals[1]) / 2;
       const spot =
-        v.bore.at === 'entry' && t.approaches[0]
+        v.bore.at === 'entry' && back > 0 && t.approaches[0]
           ? (() => {
               const ap = t.approaches[0];
               const q = Math.max(
                 1,
-                ap.d.findIndex((d) => d >= (v.bore!.back ?? 7)),
+                ap.d.findIndex((d) => d >= back),
               );
               return ap.points[q]!.clone();
             })()
           : tunnelDirection(t, s);
-      const ahead = tunnelDirection(t, Math.max(t.portals[0] + 2, s + 4));
+      const ahead = v.bore.out
+        ? tunnelDirection(t, s - 4)
+        : tunnelDirection(t, Math.max(t.portals[0] + 2, s + 4));
       const { east, north } = localFrame(spot);
       const heading = Math.atan2(ahead.dot(east), ahead.dot(north));
       boreStand = { spot, heading, floor: tunnelFloor(t, Math.max(t.portals[0], s)) };
