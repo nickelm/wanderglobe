@@ -108,6 +108,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - WP-2.50, D-277 to D-285: `claude/nifty-tesla-j39ru4`, distant forest: the canopy shader, impostors and the tiers' distances, 2026-12-05.
 - WP-2.51 to WP-2.59, D-286 to D-293: `claude/zealous-keller-sxt976`, P-037 revised: the painted saga's direction and its packages, 2026-12-05.
 - D-294 to D-298: `claude/nifty-tesla-j39ru4`, WP-2.50's forest pattern: mixed stands, rough borders, clearings, slopes, groves, 2026-12-05.
+- D-299, D-300: `claude/nifty-tesla-j39ru4`, WP-2.50's rough forest edge (the density's contour) and a spare, 2026-12-05.
 
 ## Known Gaps
 
