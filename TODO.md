@@ -6,56 +6,56 @@ The live list. Detail lives in `docs/build-order.md` (packages) and `docs/decisi
 
 Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/build-order.md`. Phase 2's packages in their run order (D-091):
 
-| Package | Title                                      | Status      | Notes                                                                                                     |
-| ------- | ------------------------------------------ | ----------- | --------------------------------------------------------------------------------------------------------- |
-| WP-2.1  | Railways out                               | done        | D-065; `GENERATOR_VERSION` 4; signed off 2026-11-28.                                                      |
-| WP-2.11 | Terrain: build scheduler, cheap fixes      | done        | Walk 7.5 ms GPU (was 28), gorge 9.5 (was 44); signed off 2026-11-29.                                      |
-| WP-2.20 | Input layer                                | done        | P-019 package 1, D-090; `src/app/input/`; signed off 2026-11-29.                                          |
-| WP-2.21 | Ground controller and camera               | done        | P-019 package 2; `src/game/character/`; signed off 2026-11-29.                                            |
-| WP-2.22 | Free camera                                | done        | P-019 package 3; signed off 2026-11-29; D-096 open.                                                       |
-| WP-2.9  | Sky and light                              | done        | P-018, D-089, D-098; signed off 2026-11-30.                                                               |
-| WP-2.2  | Main and local roads that wind             | done        | D-066, D-100, D-102, D-104; 2.2a–e signed off 2026-11-30.                                                 |
-| WP-2.29 | Ground detail baseline                     | done        | D-135; signed off 2026-12-01 without the G14 run (D-120's adapter question stays open).                   |
-| WP-2.30 | Ruts and packed ground                     | done        | P-022 package 2; D-135, D-136; signed off 2026-12-01.                                                     |
-| WP-2.12 | GPU tile pages                             | done        | P-017 package 3; 2.12a–c signed off 2026-12-01.                                                           |
-| WP-2.3  | Settlements at fantasy scale               | done        | D-067, D-140 to D-142; `GENERATOR_VERSION` 7; signed off 2026-12-01.                                      |
-| WP-2.31 | The near cover kit                         | done        | P-022 package 3; D-137, D-138; signed off 2026-12-01.                                                     |
-| WP-2.13 | CDLOD terrain                              | done        | P-017 package 4; D-144 to D-147, D-099; signed off 2026-12-02.                                            |
-| WP-2.4  | Settlement plans from organic cores        | done        | D-068, D-142, D-171 to D-174; `GENERATOR_VERSION` 8; signed off 2026-12-02.                               |
-| WP-2.14 | Levels 11 and 12, GPU detail               | done        | P-017 package 5, D-099, D-175 to D-179; signed off 2026-12-02.                                            |
-| WP-2.39 | Walls and gates on a town's ring           | done        | D-173, D-186 to D-188; signed off 2026-12-02.                                                             |
-| WP-2.40 | Mountain ridges: sawtooth and spikes       | done        | 2.40a to c; D-189 to D-191, D-220 hold; `GENERATOR_VERSION` 10; signed off 2026-12-03.                    |
-| WP-2.41 | Rolling lowlands, nooks and crannies       | done        | P-032; 2.41a to c; D-221 to D-225 hold; `GENERATOR_VERSION` 12; signed off 2026-12-03.                    |
-| WP-2.42 | Smooth shading on soft ground              | done        | P-029, D-230; 2.42a to c (2.42c: smooth everywhere); D-226, D-229, D-232 to D-236; signed off 2026-12-03. |
-| WP-2.43 | Painted ground                             | done        | P-033 option 4; 2.43a and b; D-237 to D-241; signed off 2026-12-03.                                       |
-| WP-2.44 | The painted ground, refined                | done        | D-244 to D-247; signed off 2026-12-04.                                                                    |
-| WP-2.45 | Snow with depth, in finer patches          | done        | D-248 to D-251 hold; signed off 2026-12-04.                                                               |
-| WP-2.46 | Painterly trees                            | done        | P-034 option 2; D-252 to D-257 hold; signed off 2026-12-04.                                               |
-| WP-2.47 | Cameras above the drawn snow               | handed over | Niklas, 2026-12-04; D-258 open.                                                                           |
-| WP-2.48 | The glide's and the gorge's cost           | handed over | The light loop's reach test; D-259 open.                                                                  |
-| WP-2.35 | Openings, the layered ground               | open        | P-025 package 1; D-110, D-111.                                                                            |
-| WP-2.36 | Indoor light and the transition            | open        | P-025 package 2; D-114.                                                                                   |
-| WP-2.24 | Movement tuning                            | open        | P-019 package 5.                                                                                          |
-| WP-2.23 | Flying mount                               | open        | P-019 package 4.                                                                                          |
-| WP-2.5  | The zone tier                              | open        | D-069.                                                                                                    |
-| WP-2.15 | Micro-relief by terrain type               | open        | P-017 package 6.                                                                                          |
-| WP-2.32 | Meso relief                                | open        | P-022 package 4; D-117, D-121.                                                                            |
-| WP-2.6  | Footpaths and game trails                  | open        | D-066.                                                                                                    |
-| WP-2.10 | Clouds that move with the weather          | open        | P-018 option 5.                                                                                           |
-| WP-2.16 | GPU placement; trees for the near shell    | open        | P-017 package 7, D-081.                                                                                   |
-| WP-2.33 | The near cover layer                       | open        | P-022 package 5; D-118, D-119.                                                                            |
-| WP-2.17 | Local variation                            | open        | P-017 package 8; before WP-2.8.                                                                           |
-| WP-2.34 | Micro detail                               | open        | P-022 package 6.                                                                                          |
-| WP-2.37 | Natural caves as contained shapes          | open        | P-025 package 3; D-113.                                                                                   |
-| WP-2.38 | Natural landmarks: fewer, varied, in place | open        | P-026, D-130; after WP-2.17 and WP-2.37.                                                                  |
-| WP-2.7  | The diorama grammar and kit                | open        | D-070, D-073, D-074.                                                                                      |
-| WP-2.8  | Ambient placement                          | open        | D-072, D-075.                                                                                             |
-| WP-2.28 | Lamps and smoke                            | open        | The rest of D-043's recasting.                                                                            |
-| WP-2.18 | Impostors for lines and singles            | open        | P-017 package 9.                                                                                          |
-| WP-2.19 | Horizon culling, memory governor           | open        | P-017 package 10.                                                                                         |
-| WP-2.25 | Keybindings, settings, keyboard lock       | open        | P-019 package 6.                                                                                          |
-| WP-2.26 | Swimming                                   | open        | P-019 package 7.                                                                                          |
-| WP-2.27 | Gamepad                                    | open        | P-019 package 8.                                                                                          |
+| Package | Title                                      | Status | Notes                                                                                                     |
+| ------- | ------------------------------------------ | ------ | --------------------------------------------------------------------------------------------------------- |
+| WP-2.1  | Railways out                               | done   | D-065; `GENERATOR_VERSION` 4; signed off 2026-11-28.                                                      |
+| WP-2.11 | Terrain: build scheduler, cheap fixes      | done   | Walk 7.5 ms GPU (was 28), gorge 9.5 (was 44); signed off 2026-11-29.                                      |
+| WP-2.20 | Input layer                                | done   | P-019 package 1, D-090; `src/app/input/`; signed off 2026-11-29.                                          |
+| WP-2.21 | Ground controller and camera               | done   | P-019 package 2; `src/game/character/`; signed off 2026-11-29.                                            |
+| WP-2.22 | Free camera                                | done   | P-019 package 3; signed off 2026-11-29; D-096 open.                                                       |
+| WP-2.9  | Sky and light                              | done   | P-018, D-089, D-098; signed off 2026-11-30.                                                               |
+| WP-2.2  | Main and local roads that wind             | done   | D-066, D-100, D-102, D-104; 2.2a–e signed off 2026-11-30.                                                 |
+| WP-2.29 | Ground detail baseline                     | done   | D-135; signed off 2026-12-01 without the G14 run (D-120's adapter question stays open).                   |
+| WP-2.30 | Ruts and packed ground                     | done   | P-022 package 2; D-135, D-136; signed off 2026-12-01.                                                     |
+| WP-2.12 | GPU tile pages                             | done   | P-017 package 3; 2.12a–c signed off 2026-12-01.                                                           |
+| WP-2.3  | Settlements at fantasy scale               | done   | D-067, D-140 to D-142; `GENERATOR_VERSION` 7; signed off 2026-12-01.                                      |
+| WP-2.31 | The near cover kit                         | done   | P-022 package 3; D-137, D-138; signed off 2026-12-01.                                                     |
+| WP-2.13 | CDLOD terrain                              | done   | P-017 package 4; D-144 to D-147, D-099; signed off 2026-12-02.                                            |
+| WP-2.4  | Settlement plans from organic cores        | done   | D-068, D-142, D-171 to D-174; `GENERATOR_VERSION` 8; signed off 2026-12-02.                               |
+| WP-2.14 | Levels 11 and 12, GPU detail               | done   | P-017 package 5, D-099, D-175 to D-179; signed off 2026-12-02.                                            |
+| WP-2.39 | Walls and gates on a town's ring           | done   | D-173, D-186 to D-188; signed off 2026-12-02.                                                             |
+| WP-2.40 | Mountain ridges: sawtooth and spikes       | done   | 2.40a to c; D-189 to D-191, D-220 hold; `GENERATOR_VERSION` 10; signed off 2026-12-03.                    |
+| WP-2.41 | Rolling lowlands, nooks and crannies       | done   | P-032; 2.41a to c; D-221 to D-225 hold; `GENERATOR_VERSION` 12; signed off 2026-12-03.                    |
+| WP-2.42 | Smooth shading on soft ground              | done   | P-029, D-230; 2.42a to c (2.42c: smooth everywhere); D-226, D-229, D-232 to D-236; signed off 2026-12-03. |
+| WP-2.43 | Painted ground                             | done   | P-033 option 4; 2.43a and b; D-237 to D-241; signed off 2026-12-03.                                       |
+| WP-2.44 | The painted ground, refined                | done   | D-244 to D-247; signed off 2026-12-04.                                                                    |
+| WP-2.45 | Snow with depth, in finer patches          | done   | D-248 to D-251 hold; signed off 2026-12-04.                                                               |
+| WP-2.46 | Painterly trees                            | done   | P-034 option 2; D-252 to D-257 hold; signed off 2026-12-04.                                               |
+| WP-2.47 | Cameras above the drawn snow               | done   | D-258 holds (an integer hash, built after sign-off); signed off 2026-12-05.                               |
+| WP-2.48 | The glide's and the gorge's cost           | done   | The light loop's reach test; D-259 holds; signed off 2026-12-05.                                          |
+| WP-2.35 | Openings, the layered ground               | open   | P-025 package 1; D-110, D-111.                                                                            |
+| WP-2.36 | Indoor light and the transition            | open   | P-025 package 2; D-114.                                                                                   |
+| WP-2.24 | Movement tuning                            | open   | P-019 package 5.                                                                                          |
+| WP-2.23 | Flying mount                               | open   | P-019 package 4.                                                                                          |
+| WP-2.5  | The zone tier                              | open   | D-069.                                                                                                    |
+| WP-2.15 | Micro-relief by terrain type               | open   | P-017 package 6.                                                                                          |
+| WP-2.32 | Meso relief                                | open   | P-022 package 4; D-117, D-121.                                                                            |
+| WP-2.6  | Footpaths and game trails                  | open   | D-066.                                                                                                    |
+| WP-2.10 | Clouds that move with the weather          | open   | P-018 option 5.                                                                                           |
+| WP-2.16 | GPU placement; trees for the near shell    | open   | P-017 package 7, D-081.                                                                                   |
+| WP-2.33 | The near cover layer                       | open   | P-022 package 5; D-118, D-119.                                                                            |
+| WP-2.17 | Local variation                            | open   | P-017 package 8; before WP-2.8.                                                                           |
+| WP-2.34 | Micro detail                               | open   | P-022 package 6.                                                                                          |
+| WP-2.37 | Natural caves as contained shapes          | open   | P-025 package 3; D-113.                                                                                   |
+| WP-2.38 | Natural landmarks: fewer, varied, in place | open   | P-026, D-130; after WP-2.17 and WP-2.37.                                                                  |
+| WP-2.7  | The diorama grammar and kit                | open   | D-070, D-073, D-074.                                                                                      |
+| WP-2.8  | Ambient placement                          | open   | D-072, D-075.                                                                                             |
+| WP-2.28 | Lamps and smoke                            | open   | The rest of D-043's recasting.                                                                            |
+| WP-2.18 | Impostors for lines and singles            | open   | P-017 package 9.                                                                                          |
+| WP-2.19 | Horizon culling, memory governor           | open   | P-017 package 10.                                                                                         |
+| WP-2.25 | Keybindings, settings, keyboard lock       | open   | P-019 package 6.                                                                                          |
+| WP-2.26 | Swimming                                   | open   | P-019 package 7.                                                                                          |
+| WP-2.27 | Gamepad                                    | open   | P-019 package 8.                                                                                          |
 
 ## Decisions Needed
 
@@ -95,7 +95,7 @@ Decided on 2026-12-01: D-131 (the shared build budget stays at 8 ms), D-132 (zon
 
 Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): one line each, with the ids, the branch, the subject and the date. The merge that brings an id to `main` deletes its line.
 
-- D-258 to D-265: `claude/vigilant-bohr-26kl2c`, held for WP-2.47 (cameras above the drawn snow) and WP-2.48 (the glide's and the gorge's cost), 2026-12-04. WP-2.47 used D-258; WP-2.48 used D-259; D-260 to D-265 stay held for this branch.
+- D-260 to D-265: `claude/vigilant-bohr-26kl2c`, held for D-258's integer hash and WP-2.35 (openings for every kind, and the layered ground), 2026-12-05.
 
 ## Known Gaps
 
@@ -152,7 +152,7 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 - [ ] Houses want more detail, and a cozier, chunkier, warmer shape (Niklas, 2026-12-02): P-028.
 - [ ] Water gates, walls along the water and houses built against the wall (Niklas, 2026-12-02; D-187, D-188): later, in a package not yet in the build order.
 - [ ] Town walls barely read from 2.5 to 3.5 km, the change from battlemented to plain bays shows within one view, and the towers' shaded faces are near black (WP-2.39, 2026-12-02); with P-028's palette package.
-- [ ] The glide and the gorge draw at 15.5 and 16.1 ms on the G14 after WP-2.48, against the summit's 5.9: what remains is the ground's light loop (2.7 ms on the glide) and the land shading over a screen full of far ground (4.9 ms); a far path for the ground and finer light lists (D-259 options b and c) are for WP-2.19.
+- [ ] The glide and the gorge draw at 15.5 and 16.1 ms on the G14 after WP-2.48, against the summit's 5.9: what remains is the ground's light loop (2.7 ms on the glide) and the land shading over a screen full of far ground (4.9 ms); a far path for the ground and finer light lists (D-259 options b and c) are for WP-2.19. The loop also draws the towns' built-up ground, which shows by day, so it cannot be switched off in daylight; but by day a light's reach could shrink to its built-up patch and the emission's arithmetic be skipped, which WP-2.19 should measure first.
 - [ ] The cameras' snow twin (WP-2.47) matches the drawn snow within a few centimeters on lavapipe only: on a GPU that rounds the noise's hash otherwise it can miss the drawn snow by the drifts' ±0.5 m, and near the snow line by the whole depth (D-258). Not checked on the G14.
 - [ ] The twin takes the snow's depth at the camera's point, from the finest facets' height and a normal from the facets a vertex to each side, where the vertex stage takes it at the vertices 3 m apart and draws the triangles between; the ice sheet's bed is read from the nearest data sample without the zone's shift. A few centimeters at a snow edge's taper; the cameras' clearances (0.2 to 1.5 m) cover it.
 
