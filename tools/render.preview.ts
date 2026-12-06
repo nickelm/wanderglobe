@@ -927,6 +927,63 @@ export const PREVIEW_VIEWS: PreviewView[] = [
       ...(sun ? { sunElevation: 8 * DEG } : { localTime: 12 }),
     })),
   ),
+  // The grass carpet's fixes after review (WP-2.49, VIEWS=grassfix): Niklas's two cases and the
+  // places the carpet must keep off or match, at noon in clear air with the trees drawn. An
+  // alpine meadow at 1.7 m toward the peaks 3 km past the village under them (`gf-alpine`);
+  // rock pavement on the granite ridge (WP-2.42's pose) from 30 m at a steep angle (`gf-rock`);
+  // the ridge's snowy slope at 1.7 m (`gf-snow`); farmland round a village from 4 m
+  // (`gf-farm`). Seed 7's dry red meadow is `pw-meadow` with SEED=7.
+  ...(
+    [
+      {
+        name: 'gf-alpine',
+        target: 'hillvillage',
+        faceHigh: 25_000,
+        observerBack: -3000,
+        eyeHeight: STAND_EYE,
+        pitch: 2 * DEG,
+      },
+      {
+        name: 'gf-rock',
+        pose: {
+          lat: -1.0613516417719515,
+          lon: -3.0079167489037477,
+          heading: 1.1150203538600731,
+          pitch: -60 * DEG,
+          height: 30,
+        },
+      },
+      {
+        name: 'gf-snow',
+        pose: {
+          lat: -1.0613516417719515,
+          lon: -3.0079167489037477,
+          heading: 1.1150203538600731,
+          pitch: -4 * DEG,
+          height: STAND_EYE,
+        },
+      },
+      {
+        name: 'gf-farm',
+        target: 'village',
+        heading: 200 * DEG,
+        observerBack: 260,
+        eyeHeight: 4,
+        pitch: -6 * DEG,
+      },
+    ] as Partial<PreviewView>[]
+  ).map((v): PreviewView => ({
+    dLat: 0,
+    dLon: 0,
+    altitude: 0,
+    tilt: 0,
+    heading: 0,
+    weather: 'clear',
+    detail: true,
+    localTime: 12,
+    ...v,
+    name: v.name!,
+  })),
   {
     // 120 m over a rural road with a row of trees, looking down at it.
     name: 'roadrow',
@@ -1892,6 +1949,7 @@ it('renders preview views', async () => {
         (wanted.split(',').includes('checks') && v.check !== undefined) ||
         (wanted.split(',').includes('stand') && v.stand !== undefined) ||
         (wanted.split(',').includes('painterly') && v.name.startsWith('pw-')) ||
+        (wanted.split(',').includes('grassfix') && v.name.startsWith('gf-')) ||
         (wanted.split(',').includes('ridges') && v.name.startsWith('ridges-')),
     ),
     ...(study && !map ? studyViews(studyElevations, studyWeather) : []),
