@@ -223,7 +223,9 @@ it('finds the distant forest scenes and lays out their poses', async () => {
   for (const c of pick((c) => {
     const f = forest[c]! / 255;
     if (f > 0.25 || h[c]! > 700) return -1;
-    return around(c, 2, (g) => forest[g]! / 255) > 0.45 ? around(c, 3, (g) => forest[g]! / 255) : -1;
+    return around(c, 2, (g) => forest[g]! / 255) > 0.45
+      ? around(c, 3, (g) => forest[g]! / 255)
+      : -1;
   }, 16)) {
     const center = cellCenterDirection(n, c);
     await load([center, ...ring(center, [1500, 3000, 4500], 16)]);
@@ -311,7 +313,9 @@ it('finds the distant forest scenes and lays out their poses', async () => {
       if (wooded > most) [most, heading] = [wooded, hd];
     }
     if (most < 12) continue;
-    console.log(`vista: ${JSON.stringify(ll(top))}, ${topH.toFixed(0)} m, ${most} wooded samples seen`);
+    console.log(
+      `vista: ${JSON.stringify(ll(top))}, ${topH.toFixed(0)} m, ${most} wooded samples seen`,
+    );
     shot('vista', top, heading, -3 * DEG, 1.7);
     break;
   }
