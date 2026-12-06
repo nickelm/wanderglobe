@@ -1,6 +1,6 @@
 # P-037: The painted saga
 
-Status: in build order (WP-2.49 revised, WP-2.51 to WP-2.59; D-286 to D-293)
+Status: in build order (WP-2.49 done, WP-2.51 to WP-2.59; D-286 to D-293, D-323 to D-328)
 Date: 2026-12-05 (first version and revision the same day)
 Origin: Niklas, after WP-2.36a (2026-12-05); revised by Niklas the same day
 Phase: 2 (the look), 4 (color scripts in the zone briefs), 5 (characters, mobs and spells that read over the world)
@@ -393,6 +393,8 @@ Option 1, with these packages (phase 2, renderer; each ends with the benchmark s
   - D-292: the global grid's drainage gives the brushwork its flow.
   - D-293: the haze depends on the zone; the recommended curve is the default shape each zone's script scales.
 - The first version's decision stands as history: Niklas, 2026-12-05, ran the study as WP-2.49, after WP-2.36b and before WP-2.24; its scope is revised above.
+
+**After WP-2.49's review** (Niklas, 2026-12-06): "The strokes are not good; for one thing, they nix the textures we had on the ground. Drop them. The saga fog is kind of nice as long as it can be deactivated later when I look closely. Glow is nice; as long as it can be disabled. […] I believe overall this is the right direction, but not the strokes. And it is making me reconsider the strokes on the houses. More homely houses may instead be the answer." WP-2.49 is done. The terrain takes no brush strokes (D-327): principles 1 and 2's strokes on the ground, the orientation field and the flow atlas (D-292, superseded) no longer apply, the ground keeps its painted kit and textures, and WP-2.53 narrows to smooth road profiles and the micro-facets removed (its 1.5 ms in the budget table freed). The deep air and the glow hold (D-323, D-325), each to be switched off by the player and the fog lessened up close; the air is tuned first, then the glow (D-326). Whether objects take brushed color (D-272's B) or become homely houses without daubs (P-028) is open (D-328), recommended homely houses in WP-2.55; the rules above that brush the objects stand until it is decided.
 
 ## Appendix: the benchmark scene's results
 
