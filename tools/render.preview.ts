@@ -4472,10 +4472,43 @@ it('renders preview views', async () => {
       const tag = shot ? `-${shot}` : '';
       file = join(outDir, `render-${seed}-${v.name}${unedited}${tag}.png`);
       writeFileSync(file, encodePng(width, height, rgb));
+      if (saga.includes('glow') && scene.pipeline) {
+        // P-037's glow check: this frame with the glow and without, the scene and the noise
+        // standing still between them; the largest rise of a pixel's luma (of white) and the
+        // rise of the darkest decile's mean (P-037: at most 12% and under 2%).
+        const pipeline = scene.pipeline;
+        const animated = pipeline.animateNoise;
+        pipeline.animateNoise = false;
+        const still = async () => {
+          scene.render(0);
+          await gpu.finish();
+          return head.readRgb();
+        };
+        const lit = await still();
+        pipeline.glow = false;
+        const plain = await still();
+        pipeline.glow = true;
+        pipeline.animateNoise = animated;
+        const y = (p: Uint8Array, i: number) =>
+          (0.2126 * p[i]! + 0.7152 * p[i + 1]! + 0.0722 * p[i + 2]!) / 255;
+        const n = plain.length / 3;
+        const order = Array.from({ length: n }, (_, k) => k).sort(
+          (a, b) => y(plain, 3 * a) - y(plain, 3 * b),
+        );
+        let rise = 0;
+        for (let k = 0; k < n; k++) rise = Math.max(rise, y(lit, 3 * k) - y(plain, 3 * k));
+        const decile = order.slice(0, Math.max(1, Math.floor(n / 10)));
+        let dark = 0;
+        for (const k of decile) dark += y(lit, 3 * k) - y(plain, 3 * k);
+        console.log(
+          `  glow ${v.name}${tag}: largest rise ${(100 * rise).toFixed(1)}% of white, ` +
+            `darkest decile +${((100 * dark) / decile.length).toFixed(2)}%`,
+        );
+      }
       if (v.figures) {
         // P-037's readability check: each figure's luminance against the ground behind it, from
         // a frame without the figures and one with only that figure (its pixels: those that
-        // differ). Relative luminance from the encoded image; the contrast (L1 + 0.05) / (L2 +
+        // differ, its shadow included). Relative luminance from the encoded image; the contrast (L1 + 0.05) / (L2 +
         // 0.05) of the means.
         const lin = (c: number) => {
           const x = c / 255;
@@ -4488,6 +4521,9 @@ it('renders preview views', async () => {
           await gpu.finish();
           return head.readRgb();
         };
+        // The dither and grain stand still between these frames, so only the figure differs.
+        const animated = scene.pipeline?.animateNoise;
+        if (scene.pipeline) scene.pipeline.animateNoise = false;
         const placed = scene.beforeDraw;
         scene.beforeDraw = (eye) => {
           placed?.(eye);
@@ -4522,6 +4558,7 @@ it('renders preview views', async () => {
           );
         }
         scene.beforeDraw = placed;
+        if (scene.pipeline && animated !== undefined) scene.pipeline.animateNoise = animated;
         console.log(`  readability ${v.name}${tag}: ${rows.join('; ')}`);
       }
       if (v.pose) {
