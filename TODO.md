@@ -37,7 +37,7 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 | WP-2.35b | The layered ground                         | done   | P-025 package 1, second half; D-264, D-265 hold; signed off 2026-12-05.                                   |
 | WP-2.36a | The light inside                           | done   | P-025 package 2, first half; D-114; D-266 to D-270 hold.                                                  |
 | WP-2.36b | The dark clear and the culling by portals  | done   | P-025 package 2, second half; D-271 holds; on the G14 0.52 ms inside against 3.0 ms without the culling.  |
-| WP-2.49  | The painterly style study (P-037)          | review | Sheets in `tools/out/wp249/`; the default scene unchanged by a pixel diff; D-272 to D-276 open.           |
+| WP-2.49  | The painterly style study (P-037)          | review | Sheets in `tools/out/wp249/`, fixes in `wp249b/`; default scene unchanged; D-272–276, D-305, D-306 open.  |
 | WP-2.50  | Distant forest                             | done   | D-277 to D-285, D-294 to D-300 hold; signed off 2026-12-06; the G14's walk at 82 fps.                     |
 | WP-2.60  | More forest                                | open   | P-038: groves on the steppe, trees in mountain valleys, gallery forest; D-301 to D-303.                   |
 | WP-2.24  | Movement tuning                            | open   | P-019 package 5.                                                                                          |
@@ -67,6 +67,8 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 Open entries in `docs/decision-log.md`, each with what the code does today and a recommendation.
 
 - [ ] **D-272** to **D-276** the painterly style study (WP-2.49): recommended, objects in treatment B (soft forms, brushed color, softer light) with a thin outline in their own dark tone, built with P-028's houses; the grass carpet as clumps near and shells beyond, its field built off the main thread, in WP-2.33; the study's switches kept until those packages replace them.
+- [ ] **D-305** the carpet's field off the frame: recommended, as built (incremental, 2 ms a frame, clumps placed on the GPU), checked in the G14's next browser bench.
+- [ ] **D-306** the carpet's kinds by climate: recommended, a model per kind (heather, scrub, moss) in WP-2.33, from the prototype's rules for where each grows.
 - [ ] **D-096** the free camera: every build until phase 4, then `?dev`; P copies the view, G toggles collision; the wheel sets speed, not the field of view.
 - [ ] **P-002** the shape of the difficulty curve (cap 100 is set, D-052); **P-005** binding versus defeating an aspect.
 - [ ] **D-158** faction switching: recommended, a new game only for now.
