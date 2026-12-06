@@ -393,3 +393,23 @@ Option 1, with these packages (phase 2, renderer; each ends with the benchmark s
   - D-292: the global grid's drainage gives the brushwork its flow.
   - D-293: the haze depends on the zone; the recommended curve is the default shape each zone's script scales.
 - The first version's decision stands as history: Niklas, 2026-12-05, ran the study as WP-2.49, after WP-2.36b and before WP-2.24; its scope is revised above.
+
+## Appendix: the benchmark scene's results
+
+Each package of the saga adds its sheets and its cost table here.
+
+### WP-2.49, today and the three prototypes (2026-12-06)
+
+Sheets in `tools/out/wp249c/` (`index.md`, `sheet-<view>.png`: seeds 1983 and 7, a column per shot). The `saga` path headless on lavapipe at 640 × 352, a frame every 0.5 s, 219 frames, the median and the 95th percentile in ms:
+
+| Run                     | GPU wait p50 | GPU wait p95 | CPU p50 | CPU p95 | Draw calls p50 |
+| ----------------------- | -----------: | -----------: | ------: | ------: | -------------: |
+| Today (full warmup)     |        1,145 |        1,563 |    25.5 |    36.8 |             38 |
+| Today                   |        1,076 |        1,537 |    25.1 |    34.8 |             28 |
+| Today, again            |          976 |        1,512 |    27.1 |    37.7 |             27 |
+| Strokes (`sagaStrokes`) |        1,103 |        1,521 |    24.6 |    36.3 |             27 |
+| Air (`sagaAir`)         |        1,085 |        1,527 |    26.7 |    38.8 |             27 |
+| Glow (`sagaGlow`)       |          990 |        1,444 |    25.5 |    38.5 |             34 |
+| All three               |        1,214 |        1,690 |    27.4 |    40.9 |             34 |
+
+Lavapipe's spread between identical runs (17% at the median) hides each prototype's own cost; the G14 run (`PATHS=saga`, `TRY=`) decides it against the budgets above. Checks: the glow raises no pixel by more than 5% of white, and the darkest decile by under 2% but in three of 26 views (2.4 to 2.6%: the range at noon, seed 1983's snow); the play field's saturation with the air at 86 to 101% of today's; readability 1.1 to 2.2:1 against the sunset (D-326).
