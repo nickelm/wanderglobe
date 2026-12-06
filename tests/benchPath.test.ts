@@ -94,7 +94,7 @@ describe('the benchmark layer switch', () => {
       },
       forest: { enabled: true, tiers: { enabled: u() } },
       groundCover: { enabled: true },
-      grass: { mode: 'off' },
+      grass: { mode: 'mix', contrast: u() },
       props: { enabled: true },
       structures: { enabled: true },
       bridges: { enabled: true },
@@ -134,6 +134,8 @@ describe('the benchmark layer switch', () => {
     expect(s.pipeline.volumetricsEnabled).toBe(false);
     // WP-2.36b's cells and portals.
     expect(s.portalCulling).toBe(false);
+    // The grass carpet, on by default since D-332, switched off as a layer.
+    expect(s.grass.mode).toBe('off');
     const { switchOn } = await import('../src/app/bench/benchStats');
     expect(switchOn(s as never, 'order')).toEqual(['order']);
     expect(s.terrain.terrainLast).toBe(true);
@@ -146,6 +148,8 @@ describe('the benchmark layer switch', () => {
     expect(s.grass.mode).toBe('mix');
     expect(switchOn(s as never, 'grassG1,grassG1d,grassShells')).toHaveLength(3);
     expect(s.grass.mode).toBe('g2');
+    switchOn(s as never, 'grassTips0');
+    expect(s.grass.contrast.value).toBe(0);
     expect(prepareTrials('order,grassMix')).toBe(false);
     expect(painterly.compiled).toBe(false);
     expect(prepareTrials('objectsC')).toBe(true);

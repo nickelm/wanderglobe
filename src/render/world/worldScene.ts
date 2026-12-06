@@ -128,7 +128,7 @@ export class WorldScene {
   readonly forest: ForestLayer;
   /** Ground cover near a low camera. */
   readonly groundCover: GroundCoverLayer;
-  /** The painterly study's grass carpet (WP-2.49): off by default, draws nothing then. */
+  /** The grass carpet (WP-2.49): the mix by default (D-332); mode 'off' draws nothing. */
   readonly grass: GrassLayer;
   /** Landform props: tower karst, pillars, inselbergs. */
   readonly props: PropLayer;

@@ -149,7 +149,7 @@ import {
   setObjectStyle,
 } from '../src/render/common/models/painterly';
 import type { ObjectStyle } from '../src/render/common/models/painterly';
-import { GRASS_MODES } from '../src/render/world/ground/grassLayer';
+import { DEFAULT_GRASS, GRASS_MODES, TIP_CONTRAST } from '../src/render/world/ground/grassLayer';
 import type { GrassMode } from '../src/render/world/ground/grassLayer';
 import { strikeAtPlace } from '../src/render/world/weather/lightning';
 import { buildFontAtlas, FONT_IDS } from '../src/render/map/labels/fontAtlas';
@@ -2278,7 +2278,9 @@ it('renders preview views', async () => {
   const head = await headlessRenderer(gpu.device, width, height, Number(process.env.MSAA ?? 0));
   // The painterly study (WP-2.49): OBJECTS=a|b|c builds the objects' treatments and shows
   // one; TREATMENTS=a,b,c,off,g1,g1d,g2,mix renders each view once per treatment (objects or
-  // grass), as render-<seed>-<view>-<treatment>.png; GRASS=g1|g1d|g2|mix draws a grass carpet.
+  // grass), as render-<seed>-<view>-<treatment>.png. The grass carpet is the mix by default
+  // (D-332); GRASS=off|g1|g1d|g2|mix picks another, GRASS_TIPS=n its tip contrast (default
+  // TIP_CONTRAST, 0 the study's), and a treatment's part `tips<n>` (mix+tips0) the same per shot.
   const treatments = env('TREATMENTS', '')
     .split(',')
     .filter(Boolean)
@@ -2289,11 +2291,12 @@ it('renders preview views', async () => {
         if (
           !OBJECT_STYLES.includes(part as ObjectStyle) &&
           !GRASS_MODES.includes(part as GrassMode) &&
+          !/^tips\d+(\.\d+)?$/.test(part) &&
           !SAGA_SHOTS.includes(part) &&
           !LIGHT_SHOTS.includes(part)
         )
           throw new RangeError(
-            `TREATMENTS: ${part} is none of ${OBJECT_STYLES}, ${GRASS_MODES}, ${SAGA_SHOTS}, ${LIGHT_SHOTS}`,
+            `TREATMENTS: ${part} is none of ${OBJECT_STYLES}, ${GRASS_MODES}, tips<n>, ${SAGA_SHOTS}, ${LIGHT_SHOTS}`,
           );
       return t;
     });
@@ -2316,6 +2319,8 @@ it('renders preview views', async () => {
       throw new RangeError(`GRASS must be one of ${GRASS_MODES.join(', ')}`);
     scene.grass.mode = process.env.GRASS as GrassMode;
   }
+  const grassTips0 = Number(env('GRASS_TIPS', String(TIP_CONTRAST)));
+  scene.grass.contrast.value = grassTips0;
   // POST=0 draws directly, without the post-processing pipeline; BLOOM=0, GRAIN=0 (grain and
   // dither) and GRADE_TOD=0 (time-of-day grade) leave single stages out. VOLTEST=1 puts a
   // test height fog through the volumetric path (VOLSCALE sets its resolution, default 1/3;
@@ -4464,7 +4469,7 @@ it('renders preview views', async () => {
     // TREATMENTS (WP-2.49): the view once per treatment, a few frames to settle each.
     const shots = treatments.length > 0 ? treatments : [''];
     const objects0 = process.env.OBJECTS as ObjectStyle | undefined;
-    const grass0 = (process.env.GRASS ?? 'off') as GrassMode;
+    const grass0 = (process.env.GRASS ?? DEFAULT_GRASS) as GrassMode;
     scene.grass.mode = grass0;
     let file = '';
     // The readability figures' campfire burns for 2 s before the first picture.
@@ -4491,6 +4496,8 @@ it('renders preview views', async () => {
         GrassMode | undefined;
       if (shot) setObjectStyle(style ?? objects0 ?? 'a');
       scene.grass.mode = grass ?? grass0;
+      const tips = parts.find((p) => /^tips\d/.test(p));
+      scene.grass.contrast.value = tips ? Number(tips.slice(4)) : grassTips0;
       if (shot) {
         for (let f = 0; f < 3; f++) {
           scene.render(0);

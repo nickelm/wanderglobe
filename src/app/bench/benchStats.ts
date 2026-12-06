@@ -234,7 +234,8 @@ export function summarizeTerrain(frames: readonly { terrain: TerrainCounters }[]
  * WP-2.50's: `impostors` (the impostor tier; the mesh trees end at their band's edge) and
  * `canopyPaint` (the shell's painted clumps, shaded as before). WP-2.51's: `ramp` (the
  * painted light: every lit material by pure Lambert, without the shadow tint, as before it;
- * P-037's switch name).
+ * P-037's switch name). D-332's: `grass` (the grass carpet, on by default since then; its
+ * treatments are trials).
  */
 export const BENCH_LAYERS: Record<string, (s: WorldScene) => void> = {
   terrain: (s) => (s.terrain.landMaterial.visible = false),
@@ -246,6 +247,8 @@ export const BENCH_LAYERS: Record<string, (s: WorldScene) => void> = {
   // WP-2.51's painted light: today's Lambert and no shadow tint (a uniform, no new shaders).
   ramp: (s) => (s.lighting.painted.value = 0),
   cover: (s) => (s.groundCover.enabled = false),
+  // The grass carpet (WP-2.49, on by default since D-332).
+  grass: (s) => (s.grass.mode = 'off'),
   props: (s) => (s.props.enabled = false),
   buildings: (s) => (s.structures.enabled = false),
   bridges: (s) => (s.bridges.enabled = false),
@@ -306,13 +309,15 @@ export const BENCH_TRIALS: Record<string, (s: WorldScene) => void> = {
   micro: (s) => (s.terrain.micro.strength.value = 1),
   // The painterly style study (WP-2.49): the objects' treatments B and C (their shaders built
   // with the scene: `prepareTrials` before it is made), and the grass carpet's (G1 at two
-  // densities, shells, clumps near with shells beyond).
+  // densities, shells, clumps near with shells beyond: the default since D-332), and its tips
+  // at the study's contrast (0).
   objectsB: () => setObjectStyle('b'),
   objectsC: () => setObjectStyle('c'),
   grassG1: (s) => (s.grass.mode = 'g1'),
   grassG1d: (s) => (s.grass.mode = 'g1d'),
   grassShells: (s) => (s.grass.mode = 'g2'),
   grassMix: (s) => (s.grass.mode = 'mix'),
+  grassTips0: (s) => (s.grass.contrast.value = 0),
   // The painted saga's prototypes (WP-2.49, src/render/world/sagaStudy.ts): the deep air (its
   // shaders built with the scene: `prepareTrials` before it is made) and the soft glow.
   sagaAir: (s) => (s.lighting.atmosphere.deepAir.value = 1),

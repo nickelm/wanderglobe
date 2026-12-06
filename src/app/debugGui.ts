@@ -512,11 +512,12 @@ export class DebugGui {
 
   /**
    * Adds the painterly style study's folder (WP-2.49): the objects' treatment (A as today; B and
-   * C reload the page with `?objects=` unless their shaders are built) and the grass carpet.
+   * C reload the page with `?objects=` unless their shaders are built), the grass carpet's
+   * treatment (the mix by default, `off` for comparison; D-332) and its blades' tip contrast.
    */
   addStudyControls(
-    study: { objects: ObjectStyle; grass: GrassMode },
-    changed: (s: { objects: ObjectStyle; grass: GrassMode }) => void,
+    study: { objects: ObjectStyle; grass: GrassMode; grassTips: number },
+    changed: (s: { objects: ObjectStyle; grass: GrassMode; grassTips: number }) => void,
   ): void {
     const f = this.folderBeforeStatus('Painterly study');
     const apply = () => changed(study);
@@ -526,6 +527,7 @@ export class DebugGui {
     f.add(study, 'grass', [...GRASS_MODES])
       .name('Grass carpet')
       .onChange(apply);
+    f.add(study, 'grassTips', 0, 3, 0.25).name('Grass tip contrast').onChange(apply);
     f.close();
   }
 
