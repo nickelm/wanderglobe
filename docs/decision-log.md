@@ -4,7 +4,7 @@ Every decision that cannot be derived from the code, with its date, rationale an
 
 Status words: **holds**, **superseded**, **open**. Ids are `D-nnn` and never reused.
 
-The entries dated 2026-11-26 were written on the day the design document arrived. D-001 to D-025 record what the code base already embodied, taken from the former `CLAUDE.md` rules and the extraction notes (`docs/archive/extraction-notes.md`); D-026 to D-041 record the decisions of `docs/design.md` by section; D-042 to D-051 are the conflicts between the code and the design, of which D-042 to D-047 and D-051 were decided the same day and D-048 to D-050 stay open; D-052 to D-064 record Niklas's answers to the first proposals; D-065 to D-075 his answers to P-016 (2026-11-27); D-076 to D-082 his answers to P-017, terrain level of detail (2026-11-27); D-083 to D-088 record decisions and questions from work packages (WP-1.3, WP-1.5, WP-1.6); D-089 Niklas's answer to P-018; D-090 his answers to P-019, controls (2026-11-28); D-116 to D-122 his answers to P-022, ground detail (2026-11-30). D-148 to D-156 record Niklas's change to the design on 2026-12-01, living adventurers, and D-157 to D-159 the questions it opened (P-027); D-160 to D-165 his revision of the same day (the population field, search and reach), D-166 to D-169 his second review (follow, rally flags, armies, the remains of the fallen), and D-180 to D-183 his third, on 2026-12-02 (graves, retirement, standing orders, flags on the globe, lineage). D-192 to D-216 record his brainstorm later the same day: D-192 to D-199 on living adventurers, D-200 to D-204 and D-210 to D-212 on magic and the shards (P-030), D-205 to D-209 and D-213 to D-216 on factions and borderlands (P-031); D-217 and D-218 are questions the brainstorm opened. Niklas's review the same day decided D-216 to D-218 and accepted P-030 and P-031 (D-219). D-171 to D-174 are questions from WP-2.4, settlement plans from organic cores. D-286 records Niklas's revision of P-037 on 2026-12-05, the painted saga, which retires the faceted look (D-028); D-287 to D-293 are the questions it opened, decided the same day.
+The entries dated 2026-11-26 were written on the day the design document arrived. D-001 to D-025 record what the code base already embodied, taken from the former `CLAUDE.md` rules and the extraction notes (`docs/archive/extraction-notes.md`); D-026 to D-041 record the decisions of `docs/design.md` by section; D-042 to D-051 are the conflicts between the code and the design, of which D-042 to D-047 and D-051 were decided the same day and D-048 to D-050 stay open; D-052 to D-064 record Niklas's answers to the first proposals; D-065 to D-075 his answers to P-016 (2026-11-27); D-076 to D-082 his answers to P-017, terrain level of detail (2026-11-27); D-083 to D-088 record decisions and questions from work packages (WP-1.3, WP-1.5, WP-1.6); D-089 Niklas's answer to P-018; D-090 his answers to P-019, controls (2026-11-28); D-116 to D-122 his answers to P-022, ground detail (2026-11-30). D-148 to D-156 record Niklas's change to the design on 2026-12-01, living adventurers, and D-157 to D-159 the questions it opened (P-027); D-160 to D-165 his revision of the same day (the population field, search and reach), D-166 to D-169 his second review (follow, rally flags, armies, the remains of the fallen), and D-180 to D-183 his third, on 2026-12-02 (graves, retirement, standing orders, flags on the globe, lineage). D-192 to D-216 record his brainstorm later the same day: D-192 to D-199 on living adventurers, D-200 to D-204 and D-210 to D-212 on magic and the shards (P-030), D-205 to D-209 and D-213 to D-216 on factions and borderlands (P-031); D-217 and D-218 are questions the brainstorm opened. Niklas's review the same day decided D-216 to D-218 and accepted P-030 and P-031 (D-219). D-171 to D-174 are questions from WP-2.4, settlement plans from organic cores. D-286 records Niklas's revision of P-037 on 2026-12-05, the painted saga, which retires the faceted look (D-028); D-287 to D-293 are the questions it opened, decided the same day. D-307 to D-316 come from P-039, micro-terrain (2026-12-06): D-307 and D-308 were decided in Niklas's brief, D-309 to D-316 are its open questions.
 
 ## Decisions that hold from the globe
 
@@ -131,6 +131,7 @@ Flat shading and faceted surfaces, matching the existing terrain generator; low-
 ### D-029 · 2026-11-26 · holds · The procedural globe is the physical layer; the whole pipeline runs in a few minutes
 
 Wanderglobe treats the extracted generator as the physical layer and adds cultural, historical and gameplay layers above it. The target is the full pipeline, including history and director passes, within a few minutes on a typical machine, producing a world that saves and reloads from a seed. (Section 4; the budget itself is D-048.)
+**Its clause on a few minutes superseded 2026-12-06 by D-321:** generation time is not a concern; the pipeline may take as long as it needs.
 
 ### D-030 · 2026-11-26 · holds · A history simulation runs after the physical world
 
@@ -212,7 +213,7 @@ _Refined 2026-11-27 by D-065: the work lands in several phase-2 packages, railwa
 
 ## Open
 
-### D-048 · 2026-11-26 · holds · Generation time budget
+### D-048 · 2026-11-26 · superseded · Generation time budget
 
 **Question.** The design says generation "currently takes minutes" and targets a few minutes for the whole pipeline including history and director (Section 4). The README says about a minute for the first generation and seconds from cache; stage timings exist but are not reported. **Recommendation.** Measure in WP-1.5, then set a budget: about one minute for the physical world, one for history, one for the director and its specialists, on a mid-range laptop.
 
@@ -221,6 +222,7 @@ _Measured 2026-11-27 (WP-1.5; `docs/world-design.md`, "Generation time")._ On th
 **Decision** (Niklas, 2026-11-27). No binding budget for now: the time to generate a world matters little in the first round. The figures above stay as guidance, every pass reports into the same timing report, and the question returns when the history simulation and the director exist, or at the latest in phase 10. The railways go in WP-2.1 as planned, and the alignment pool takes more workers (D-084).
 
 Refined by D-208 (2026-12-02): the history simulation may take a long time to run; the physical world and the director keep the aim of a few minutes.
+**Superseded 2026-12-06 by D-321:** no stage has a time budget; generation may take time.
 
 ### D-049 · 2026-11-26 · holds · UI typeface and panels
 
@@ -1133,7 +1135,7 @@ So: every terrain face takes the smooth normal (D-226); there are no cragginess 
 
 ## Decisions on P-027, living adventurers
 
-Niklas changed the design on 2026-12-01: the world is populated by simulated adventurers in one shared timeline, and the player controls adventurers of one faction. D-148 to D-156 record his decisions; P-027 (`docs/proposals/living-adventurers.md`) fills them in, and `docs/design.md` (version 0.2, Sections 1, 2, 6 to 8, 10 to 15, 17 and 18) carries them. No code changes with them.
+Niklas changed the design on 2026-12-01: the world is populated by simulated adventurers in one shared timeline, and the player controls adventurers of one faction. D-148 to D-156 record his decisions; P-027 (`docs/proposals/P-027-living-adventurers.md`) fills them in, and `docs/design.md` (version 0.2, Sections 1, 2, 6 to 8, 10 to 15, 17 and 18) carries them. No code changes with them.
 
 **Decision** (Niklas, 2026-12-05). As recommended.
 
@@ -1380,6 +1382,7 @@ Confirmed (Niklas, 2026-12-02, review): the shards are placed in phase 3.
 ### D-208 · 2026-12-02 · holds · The history simulation may run long
 
 **Decision** (Niklas, 2026-12-02). The history simulation may take a long time to run; that is acceptable. **Consequences** (P-031). Refines D-048 and Section 4's target of a few minutes for the whole pipeline: the physical world and the director keep that aim, the history does not. Its result is cached with the world (`worldStore.ts`), it reports into the timing report, and the build screen shows its progress.
+**Generalized 2026-12-06 by D-321** to every stage of generation.
 
 ### D-209 · 2026-12-02 · holds · What the history produces, and its technology
 
@@ -1490,3 +1493,73 @@ Confirmed (Niklas, 2026-12-02, review): the shards are placed in phase 3.
 ### D-300 · 2026-12-05 · holds · The ground's forest density bilinear, as the trees read it
 
 **Question** (WP-2.50; Niklas: "fix the angular canopy tint under the forest edge too"). After D-299 the tree line wandered, but the dark canopy tint on the ground did not move: it stood as a band of straight-edged wedges outside the trunks, wider where the trees had drawn back (`tools/out/wp250/edge/` against `pattern2/`, a diff of the tint's pixels). Below the finest bake the detail kernel and the CPU's `buildTileMesh` gave each vertex the forest density of the nearest data sample, so the tint covered every 48 m square whose sample reached the threshold, while the trees take the density bilinear between the four samples round them and stand inside a smaller, smoother contour. **Built** (`forestDensityAt` in `tileMesh.ts`, `forestBil` in `detailKernel.ts`): a vertex's density is bilinear between the four unwarped samples round it, the function the trees call (`forestLayer.ts` now uses it), so the tint, the shell's base and the trees share one contour and D-299's roughness moves all of them. The coarse mesh kernel is unchanged: its vertices sit on their own samples. `tests/gpu/detailKernel.test.ts` holds the kernel to the CPU's mesh within 2e-3 as before. The cover's color, its landform masks and the farmland keep the warped nearest sample (D-245). **Options considered.** The warped nearest sample for the forest too (D-245's organic edge; rounder squares, but still not the trees' contour).
+
+## Decisions on P-039, micro-terrain
+
+### D-307 · 2026-12-06 · holds · Interest density is a design target
+
+**Decision** (Niklas, 2026-12-06, in P-039's brief). The world keeps its size, and every area becomes richer: along roads and paths, something worth looking at comes into view every 10 to 20 seconds of travel, in the spirit of the reference theme-park games. The target is measured, not judged by eye alone: a metric the director can compute by sampling routes (P-039, section 1) validates generated zones, first as a tool in phase 2, then in the zone tier and the director's checks in phase 4, where a failing stretch is repaired by the bounded nudges of D-045. It makes D-231's rule a number, at the scale between P-022's passing rate (under a second) and P-016's vignettes (30 to 60 seconds). Flat land keeps its place as contrast, within the metric's quiet stretches. `docs/design.md`, Sections 4 and 7.
+
+### D-308 · 2026-12-06 · holds · Rock outcrop, cliff and overhang meshes parked
+
+**Decision** (Niklas, 2026-12-06, in P-039's brief). Out of scope for now: rock outcrops as meshes, cliff meshes beside the heightfield, overhangs and arches. The terrain stays a heightfield with landform stamps, edits and props; caves stay with P-025 (WP-2.37), natural landmarks with P-026 (WP-2.38). A later proposal would settle how such a mesh meets the heightfield without seams or z-fighting, how bodies collide with it through the layered ground (D-264), how it holds at distance and what places it. P-039, section 6.
+
+### D-309 · 2026-12-06 · open · The interest metric and its targets
+
+**Question.** How is D-307's target measured? **Today** nothing measures the ground beyond 20 m of the walker (P-022's pane and passing rate). **Proposed** (P-039, section 1): a traveler at the run speed (5.5 m/s) with the chase camera's eye looks along the route, sampled every 5 m; a feature (a record from the stamps, the graph or the zone tier, or a form detected on the drawn surface) is in view within ±36° of the heading, in line of sight, at a legibility of at least 24 effective pixels (P-026's measure); its first sample in view is a beat, a kind counting again only after 30 s unless its size class differs; a reveal (the sight distance growing threefold to over 1 km within 50 m) is a beat. Targets on roads and paths: median gap at most 12 s, 90th percentile at most 20 s, longest 45 s, at most 15% of travel time in gaps over 20 s, a feature in view on at least 90% of samples; one quiet stretch per 10 km of route, up to 90 s, on flat land that ends in a reveal or a landmark. **Options.** (a) As proposed. (b) Records only, no detector: cheaper, but it measures intentions. (c) The walk speed instead of the run: five times the features for the same gaps. **Recommendation.** (a).
+
+### D-310 · 2026-12-06 · open · How the relief at 50 to 500 m is boosted
+
+**Question.** Below the last baked octave (144 m) and above the meso band, the ground is interpolation (render detail adds 6 cm at 100 m on level ground, D-175). **Options** (P-039, section 2). (a) More noise octaves. (b) A band-pass gain on the level-6 data (σ 100 to 250 m, gain 0.4 to 1.2 by landform kind), amplifying the forms erosion left. (c) Spurs and hollows along the fall line, 100 to 300 m apart, 3 to 15 m deep by rock and climate. (d) Stamps only. **Recommendation.** (b) and (c) together, with the stamps on top: slopes under 45° on soft ground, no gain in channels, floodplains, folds and corridors, at most 25 m at the 95th percentile; a `GENERATOR_VERSION` bump and roads aligned anew.
+
+### D-311 · 2026-12-06 · open · Landform stamps as a point process with records in the graph
+
+**Question.** Small landforms today are fields of noise that nothing can count or name. **Proposed** (P-039, section 3): a stamp kind has a lattice in integer face coordinates and an integer hash per cell (stream `landform-stamps`); gates on quantized lithology, masks, climate and slope decide bit for bit on the CPU and the GPU; kinds group as swarms, chains, flights or rings; six profiles draw them; the tile kernel evaluates stamps of 100 m and more, the detail kernel those of 12 to 100 m; stamps of 3 m prominence and more become records in `src/world/graph/landforms.ts`. Drumlins become 8 to 45 m high in swarms 200 to 400 m apart, fanning; knolls cluster. **Options.** (a) As proposed. (b) Stamps on the GPU only, no records: cheaper, invisible to the director and the metric. **Recommendation.** (a).
+
+### D-312 · 2026-12-06 · open · P-022's open packages and P-017's micro-relief merge into P-039
+
+**Question.** P-022's meso (WP-2.32) and micro (WP-2.34) packages and P-017's micro-relief (WP-2.15) overlap P-039. **Proposed:** WP-2.15 rescoped to the landform stamps on slopes, rock and sand, keeping D-248's curvature for snow; WP-2.32 kept, adding the depth of ruts, potholes and crown near the eye; WP-2.34 kept for marks, shader pebbles and color per cell in the painted look; the micro-facets removed, since the painted kit's relief does their work and they cost a laptop most of its frame; D-121's hedge banks moved to WP-2.64. WP-2.33, the near cover layer, stays with P-022. **Recommendation.** As proposed.
+
+### D-313 · 2026-12-06 · open · The human landscape now, keyed to the interim cultural regions
+
+**Question.** P-036 holds road earthworks until history has had its effect (Niklas, 2026-12-05). Do fields and their boundaries wait too? **Proposed** (P-039, section 5): each cultural region gets a field system (open field with ridge-and-furrow, enclosed fields with hedge banks, small walled fields, terraces, basins) and a boundary style, today from the interim style regions (D-171) and from phase 3 from the history's cultures through the same attributes (Rule 14). Ridge-and-furrow 6 to 12 m apart and 0.3 to 0.9 m high in furlongs, with an analytic normal beyond level 12; terraces as an analytic edit; a wall kit. Hollow ways and sunken lanes wait for phase 3 with P-036. **Options.** (a) As proposed. (b) Shading and props now, earthworks after phase 3. **Recommendation.** (a): fields are small earthworks with a cause a player sees today, and the interface lets history take them over.
+
+### D-314 · 2026-12-06 · open · Ponds and brooks
+
+**Question.** Kettle ponds and wet sinkholes need still water 30 to 200 m across; the narrowest river is about 18 m wide (`RIVER_TUNING.minDischarge` 20 m³/s). **Proposed:** ponds as a water level in the stamp's record, drawn from capped lists per level-9 tile (WP-2.63); brooks of 1 to 4 m in the hollows of wet hillsides from a finer flow threshold on the level-6 tiles, as small protected channels (WP-2.65). **Recommendation.** Both, with brooks the first part to drop if WP-2.65 runs long.
+
+### D-315 · 2026-12-06 · open · P-039's share of the frame against D-289
+
+**Question.** P-039's parts take at most 2.2 ms of GPU time at the G14 reference (P-039, section 7). With the walk at 9.75 ms, the saga's 3.5 ms and the near cover's 2.0 ms, the sum is 17.45 ms against D-289's 14 ms. **Options.** (a) Hold the target; the governor steps P-039's parts in order (the walls' far range, the stream boulders, the meso band's range, the shading's range). (b) Raise the target to 16 ms. (c) Shrink the budgets of P-022 and P-037 to make room. **Recommendation.** (a), measured package by package on `ramble`, since part of the cost pays for itself (cover before terrain, the micro-facets retired, `detailNoise` retired by the brushwork).
+
+### D-316 · 2026-12-06 · open · The run order of P-039's packages
+
+**Question.** Where WP-2.61 to WP-2.66 and the rescoped WP-2.15, WP-2.32 and WP-2.34 run. **Recommendation** (P-039, Run order). WP-2.61 after WP-2.60; WP-2.62 and WP-2.63 before WP-2.51, so the painted light and brushwork are judged on the ground they paint; WP-2.15, WP-2.64 and WP-2.32 after WP-2.5; WP-2.65 after WP-2.6; WP-2.34 where it stands; WP-2.66 after WP-2.8. WP-2.67 was reserved and is not used.
+
+_Note 2026-12-06:_ D-319 proposes one run order for P-039 and P-040 together (macro terrain before micro, both before the brushwork); deciding D-319 decides this entry.
+
+## Decisions on P-040, the geology layer
+
+### D-317 · 2026-12-06 · holds · A geology layer
+
+**Question.** The mountains look alike: rock is drawn per coarse cell by noise from the province (`src/world/lithology.ts`), blurred over 15 to 25 km before the erosion sees it, reduced to two blurred scalars (`layered`, `hard`) for the tile kernel, and never read by the terrain shader, which paints rock by slope and aridity (`landShading.ts`); layers are horizontal at a fixed 75 m, and nothing has a dip (P-040's audit). **Decision** (Niklas, 2026-12-06). Wanderglobe adopts a geology layer that replaces the uniform mountains with distinct geology shaping landforms, looks, ecology, culture and narrative. A `geology` stage builds a lithology from a simplified geological history (basement, old orogenies with metamorphic belts, granite plutons and serpentine slivers, layered basins of limestone, sandstone, shale, dolomite and evaporite, volcanic provinces of basalt and tuff, fold belts that tilt the layers, uplift and stripping, surface covers), with bedding and dip, and one rock function answers which rock lies at any point and height. Each rock has a profile: erodibility and talus for differential erosion (cliffs, caprocks, mesas, cuestas, hogbacks), a landform signature, a palette and brush style with bands that follow the dip, soils and vegetation, building stone and resources. The historian and the director read the geology through the world graph; the director may nudge rock locally where a zone comes out bland, under D-045. P-040 (`docs/proposals/P-040-geology.md`) holds the design, the budgets, the benchmark seeds and the packages WP-2.68 to WP-2.77. **Rationale.** One cause for edges, dip, color, soils, stone and stories; rock as a surface property cannot expose a different rock in a valley or tilt a bed, and stamps repeat (P-040, Options).
+
+### D-318 · 2026-12-06 · holds · The karst towers removed
+
+**Question.** `src/world/props.ts` scatters `prop-karst-tower` (one seven-sided column with a green cap, 148 m at scale 1, varied only by scale and turn) on 30% of 190 m cells of wet warm limestone, 3% of other limestone and 22% of shallow sea beside limestone, at heights unrelated to the relief. D-130 already found them out of place. **Decision** (Niklas, 2026-12-06). The current karst towers look bad and are removed: the kind, its spec and far model, the drowned towers and the karst bay's crowding of props (WP-2.68). Karst emerges instead from the limestone profile and the erosion: flow lost underground, dry valleys, gorges where rivers cross limestone, springs at the contact with impermeable beds, poljes, and in the tile kernel dolines, pavements and cone karst; karst caves are recorded as cave systems for WP-2.37, the underground sites of D-115 and P-021's delves (P-040, Karst). The sandstone pillars and inselbergs stay until WP-2.38. Narrows D-130 and WP-2.38, which no longer cover a karst kind. **Clarified** (Niklas, 2026-12-06, on P-040): "of course we may get karst towers from the new more advanced geology; if integrated with the height field, excellent (if it is possible)". It is possible within limits: tower karst returns as a kind of P-039's landform stamps, gated by the rock function (thick, pure limestone with wide joints, a wet warm climate, low ground the erosion left after stripping the cover), drawn into the height field with walls up to about 80° (a 100 m rise over two 3 m vertices at level 12), flat or domed tops that keep their forest, and talus and doline floors between them; undercut bases and overhangs stay out, since rock meshes are parked (D-308). Built in WP-2.73.
+
+### D-319 · 2026-12-06 · open · One run order for macro and micro terrain
+
+**Question.** Where do P-040's packages (WP-2.68 to WP-2.77) and P-039's (WP-2.61 to WP-2.66, WP-2.15, WP-2.32, WP-2.34) go in phase 2's run order (D-091, D-291)? Niklas asked on 2026-12-06 to integrate the two: geology is the macro terrain, micro-terrain the small scale, and the stamps read the rock. This entry answers D-316 for both proposals together. **Today** the packages are in the build order without a place in the run. **Recommendation** (P-040, Macro and micro terrain). After WP-2.60: WP-2.68 (towers out, the baseline) and WP-2.61 (the interest baseline), which measure and remove; then the macro terrain, WP-2.69 to WP-2.71 (the history and rock function, rock in the erosion, layered rock in the kernel); then WP-2.62 (relief at 50 to 500 m) and WP-2.63 (the stamp framework, its gates reading the rock function); then WP-2.72 and WP-2.73 (rock and karst kinds as stamps, karst hydrology, potential caves); then the painted saga from WP-2.51 on, with WP-2.74 directly after WP-2.53 and WP-2.75 with or after WP-2.60's follow-ups; WP-2.76 and WP-2.77 before WP-2.7; P-039's WP-2.15, WP-2.64, WP-2.32, WP-2.65, WP-2.34 and WP-2.66 where D-316's proposal puts them. Macro before micro, and both before the brushwork that paints them.
+
+### D-320 · 2026-12-06 · holds · Every proposal file is named `P-nnn-slug.md`
+
+**Decision** (Niklas, 2026-12-06: "perhaps they should all be consistent"). The five proposals named without their id were renamed: `P-027-living-adventurers.md`, `P-030-magic-and-shards.md`, `P-031-factions-and-borderlands.md`, `P-039-micro-terrain.md` and `P-040-geology.md`, with every reference in the documents updated. The rule in `docs/proposals/README.md` stands for every new proposal.
+
+### D-321 · 2026-12-06 · holds · Generation time is not a concern
+
+**Decision** (Niklas, 2026-12-06, a general rule). World generation may take time. No stage of the physical pipeline, the history simulation or the director has a time budget, and no design gives up quality or depth to generate faster; the result is cached and the world reloads from its seed. Stages still report into the timing report and the build screen shows progress, so a slow stage is seen. Frame budgets during play (D-289) are unaffected. Supersedes D-048 and D-029's clause on a few minutes; generalizes D-208.
+
+### D-322 · 2026-12-06 · holds · Caves as potential caves
+
+**Decision** (Niklas, 2026-12-06, on P-040). A cave cannot be stored in a height field, so the geology does not build caves: it records **potential caves** in the world graph, each with its cause (a karst system from sink to spring, a lava tube, a sea cave, a mine's vein), its mouths on the surface, its rock, levels, joint directions and an estimated extent, and nothing else. The historian and the director pick from them in later stages and turn the chosen ones into dungeons or sites (D-115, P-021, P-025), built as contained shapes by WP-2.37's mesher; a cave may stay empty, a dungeon with nothing in it. Unpicked potential caves leave at most a mouth or a spring on the surface. Built in WP-2.73 (karst) and WP-2.72 (lava tubes, sea caves); mines come from the history (phase 3).

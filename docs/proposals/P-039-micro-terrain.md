@@ -1,0 +1,382 @@
+# P-039: Micro-terrain: a notable feature every few seconds
+
+Status: open (D-307 and D-308 decided 2026-12-06; D-309 to D-316 open; integrated with P-040 the same day, D-319)
+Date: 2026-12-06
+Origin: Niklas, 2026-12-06
+Phase: 2 (the metric's use by the director: 4)
+
+## Question
+
+The world keeps its size (D-042), but each area should become far richer, in the spirit of World of Warcraft, which packs a notable feature into every few seconds of walking. Elwynn Forest is the usual example. Along its main road a traveler passes a farmstead, a mill on a stream, a knoll with a ruined tower, a pond, a vineyard on a slope and a fork with a signpost, one after another, and each is in view before the last has left it. Wanderglobe has the large forms: ranges, scarplands, drumlin fields, gorges. What it lacks is the fill between them. On the walk's route, a walker crosses 600 m without passing one object of note (P-022's appendix), and the ground carries no new shape below about 50 m.
+
+This proposal asks five things:
+
+1. How is "interesting" measured, so that a generated zone can pass or fail?
+2. How is relief at 50 to 500 m boosted, where erosion on a 1.5 km grid leaves slopes smooth?
+3. Which small landforms are placed by rule, and how?
+4. What is below the 3 m grid's reach, and what carries it instead?
+5. How do fields, roads and streams shape the ground near people?
+
+It merges the open parts of P-022 (ground detail near the player) where they overlap: the meso band (WP-2.32), the micro detail (WP-2.34), and the hedge banks of D-121. P-022's near cover layer (WP-2.33) stays there. It also takes over P-017's micro-relief by terrain type (WP-2.15), whose table this proposal's landform stamps replace.
+
+**Integration with P-040** (Niklas, 2026-12-06: "this one is macro terrain"). P-040, geology (`docs/proposals/P-040-geology.md`), is the macro terrain and this proposal its small scale; P-040's section _Macro and micro terrain_ sets the split. The gates below read the lithology and the landform masks the code has today (`src/world/lithology.ts`, `landformMasks.ts`) until P-040's rock function exists (WP-2.69); from then on they read the rock function (rock, hardness, solubility, joint directions, dip, cover depth). The tors, sinkholes and collapse sinkholes of the catalog become P-040's kinds, built on this proposal's framework in WP-2.72 and WP-2.73, with P-040's tower karst, cones, granite domes and dolomite towers; benches and ledges on layered rock come from P-040's stratigraphic remap (WP-2.71), and the bench stamp keeps river terraces and benches on soft rock. Stamps that are striking enough become P-040's formations, which the interest metric counts as features.
+
+## What the code has today
+
+Figures at R = 500 km, generator 12.
+
+### The resolution chain
+
+| Grid                | Spacing                                     | What it holds                                                                                                            |
+| ------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Global grid         | 1,534 m (512 per face edge)                 | erosion, drainage, climate, rivers, the world graph                                                                      |
+| Level-6 tile data   | 47.9 m (`MAX_BAKED_LEVEL`, `tileSynth.ts`)  | the last baked level: detail octaves from 2,301 m down to 144 m, hill country, ridges, strata, the rivers' channels      |
+| Levels 7 to 12 data | 24 m to 0.75 m                              | the level-6 data by Catmull-Rom, plus render detail at 100 m and 50 m only (`RENDER_DETAIL.finestLevel` 9, D-175)        |
+| Level-12 mesh       | 3 m between vertices (64 segments per tile) | the finest drawn level (`MAX_TILE_LEVEL` 12); it can draw a wavelength of about 6 m, but carries no new shape below 50 m |
+| Meso levels 13, 14  | 1.5 m and 0.75 m, within 40 m (D-117)       | decided (P-022), not built                                                                                               |
+| Shading             | per pixel                                   | the painted kit's relief within 400 m (WP-2.43), the road profile's ruts and potholes (WP-2.30)                          |
+
+The render detail's amplitude is `0.12 · (0.5 + r) · λ/100` m, with `r` the local relief. On level ground the 100 m octave adds about 6 cm. `?detailLevel=12` adds octaves down to 6.25 m, worth centimeters to a decimeter. So between 144 m (the last baked octave) and the meso band there is a gap of nearly two decades in which the ground is interpolation.
+
+### Small landforms
+
+All of them live in the tile kernel (`hillCountryWgsl`, `tileSynth.ts`), placed by global noise or a hashed lattice and gated by the landform masks (aridity and glaciation in the first word; warm coast, layered rock, crest age and hardness in the second, D-223).
+
+| Form                 | How it is made                                                     | Size                                        | Where                                                                 |
+| -------------------- | ------------------------------------------------------------------ | ------------------------------------------- | --------------------------------------------------------------------- |
+| Swells               | two noise octaves at 2,000 and 850 m, flat floors, S-shaped flanks | 42 m (vales) to 200 m (foothills)           | all hill country, × 0.1 to 1.25 by district (`hillRegion`, 16 km)     |
+| Nooks                | one noise octave at 480 m, 0.22 of the swell                       | 10 to 40 m                                  | flanks and tops                                                       |
+| Knolls               | noise at 850 and 391 m, steep sides                                | 60 m                                        | bare patches of hard, old rock                                        |
+| Drumlins             | a jittered 600 m lattice, 15% of cells empty                       | 55 m × 0.6–1.0 high, 570 m long, 320 m wide | soft glaciated ground (glaciation 0.4 to 0.62), one direction (D-225) |
+| Dells                | noise at 800 m                                                     | up to 28 m deep                             | hill country                                                          |
+| Tors                 | noise at 420 m                                                     | 20 m                                        | knolls on the hardest rock                                            |
+| Cuestas, escarpments | steps on layered rock, ravines from noise at 700 and 270 m         | 110 m a step every 5 km, 14% at 2.6 times   | layered rock near uplift (D-224)                                      |
+| Gullies              | an erosion filter of Gabor waves                                   | depth 0.35 · slope · λ                      | slopes, in the baked octaves                                          |
+| Strata, buttes       | 75 m beds; 3.5 km noise for buttes                                 | buttes 320 m                                | layered rock in dry climates                                          |
+| Marsh pools, bars    | noise at 380 m near the water table; bars out to 1.2 half-widths   | under 2 m                                   | wetlands, rivers                                                      |
+
+Not in the terrain at all: kettles, eskers, moraines, sinkholes, dunes (only glyphs on the map), river terraces, farm terraces. Karst exists only as props (tower karst) and one wonder.
+
+Every one of these is a field, not an object. Nothing records that a knoll stands at a given place, so nothing can count it, name it, route a footpath to it or tell the director a stretch of road has none.
+
+### Fields, roads and streams
+
+- **Fields.** Voronoi fields on a 256 m lattice (`canopy.ts`) and hedgerows of trees on a 3.5 m lattice. They shape nothing: no ridge-and-furrow, no terraces, no walls, no hedge banks (D-121 waits on WP-2.32).
+- **Roads.** Corridors are analytic edits with a flat formation and banks of 1:1.5 and 1:1 (`corridor.ts`). Ruts (a 1.4 m gauge), potholes (a share of 0.22 on dirt), setts and puddles are shading only (WP-2.30). Roads wind (WP-2.2); their earthworks wait for phase 3 (P-036, parked).
+- **Streams.** The smallest river carries 20 m³/s (`RIVER_TUNING.minDischarge`), about 18 m wide; headwaters run on upstream along the largest tributary. Channels are parabolas with banks at 4%, cut last (Rule 12). Nothing narrower than a few meters exists: no brooks, no riffles, no cut banks or boulders in a bed.
+
+### Ground detail and cover
+
+The near cover kit (ferns, stumps, logs, mushrooms, stones; WP-2.31) exists as specs and is placed nowhere (WP-2.33). Ground cover has 15 kinds on the level-9 lattice, at most 0.14 items per m². The micro-facets are off by default; a comment records that they took a laptop to 3 or 4 fps near the ground. The painted kit's relief has replaced their role since WP-2.43.
+
+### Measured richness
+
+P-022's two metrics, on the `ground` path (lavapipe, 2026-12-01): the largest flat pane is the whole 20 m disk on open ground and in forest, and one object of note passes in 609 m. No metric looks beyond 20 m. P-016 sets targets for vignettes (one every 30 to 60 s at a run) and dioramas (one every two to four minutes), and P-026 for landmarks (a hub glimpses one at `L ≥ 8`), but nothing measures the scale in between, the one this proposal is about.
+
+## 1. Interest density
+
+D-231 made an interesting landscape a rule; this section makes it a number.
+
+### The rhythm of a walk
+
+| Scale    | What passes                                              | Interval at a run (5.5 m/s) | Measured by                |
+| -------- | -------------------------------------------------------- | --------------------------- | -------------------------- |
+| Feet     | tufts, stones, ruts, a change of light                   | under 1 s                   | P-022's passing rate, pane |
+| **View** | **a knoll, a pond, a stream, a wall, a copse, a reveal** | **10 to 20 s**              | **this proposal**          |
+| Scene    | a vignette (a cairn, a fallen trunk with fungi)          | 30 to 60 s                  | P-016, section 5           |
+| Place    | a diorama, a hamlet                                      | 2 to 4 min                  | P-016, D-067               |
+| Horizon  | a landmark, a wonder, a range                            | reveals along a route       | P-026, section 8           |
+
+The view scale is the one theme-park zones fill and simulated worlds leave empty. At a run, 10 to 20 s is 55 to 110 m of path.
+
+### The metric
+
+A **traveler** moves along a route at the run speed (`CHARACTER_TUNING.run`, 5.5 m/s) with the chase camera's eye, 2.7 m above the feet, looking along the direction of travel. The route is sampled every 5 m.
+
+A **feature** is anything with a position, a footprint and a kind: a landform stamp (section 3), a detected landform (below), a pond, a stream crossing, a bridge, a settlement, a field system's edge, a wall or hedge line met at an angle, a copse or lone tree, a forest edge, a vignette or diorama, a wonder or work.
+
+A feature is **in view** at a sample when
+
+1. it lies within ±36° of the direction of travel (the chase camera's 72° field),
+2. a line of sight from the eye reaches it: its crest for a rise, its far rim and floor for a hollow, its surface for water,
+3. its **legibility** `L = α · 1158 · C(d) · S` is at least 24 effective pixels, with P-026's terms: `α` the visible angular size in radians, 1158 pixels per radian at 1080 lines, `C(d)` the contrast left after the haze, `S` 1.5 against the sky. P-026 asks 8 pixels for a glimpse of a landmark; a feature worth looking at needs three times that.
+
+A feature makes a **beat** at the first sample where it comes into view. Habituation keeps a row of the same thing from counting as many: a beat of a kind counts only if no beat of that kind came in the last 30 s, unless its size class differs (a knoll of 15 m after one of 40 m counts). A **reveal** is a beat of its own: the sight distance in the forward cone grows threefold, to over 1 km, within 50 m of path, as when a walker crests a rise and sees a valley.
+
+From the beats along a route:
+
+| Measure       | Definition                                              | Target on roads and paths |
+| ------------- | ------------------------------------------------------- | ------------------------- |
+| G50           | the median gap between beats                            | at most 12 s              |
+| G90           | the 90th percentile gap                                 | at most 20 s              |
+| Gmax          | the longest gap                                         | at most 45 s              |
+| Quiet share Q | the share of travel time in gaps longer than 20 s       | at most 15%               |
+| Coverage      | the share of samples with any feature in view at L ≥ 24 | at least 90%              |
+
+**Quiet stretches.** D-231 keeps flat land as contrast. A zone may hold one quiet stretch per 10 km of route, up to 90 s long, on a floodplain, a steppe, a basin core or a salt flat, if it ends in a reveal or a landmark. Without the exception the metric would push every plain toward hills, which is the uniformity the first pillar avoids.
+
+### Two sources of features, one measure
+
+Records alone would measure what the generator intended. A detector alone would miss what has meaning (a ford, a wall, a shrine). The metric takes both:
+
+- **Records**: the landform stamps of section 3, the world graph (settlements, bridges, crossings, wonders, named features), the zone tier (farmsteads, footpaths, dioramas, vignettes), field systems and their boundaries.
+- **Detection** on the drawn surface: blobs of the band-passed height (a difference of Gaussians at 25, 50, 100 and 200 m), kept where their prominence is at least 3 m, or 1.5 m within 100 m of the route; forest edges and clearings from the cover; water from the tiles. A detected form near a stamp of the same kind merges with it.
+
+The detector keeps the generator honest. A stamp that the exaggeration or an edit has flattened stops counting.
+
+### Who computes it
+
+- **In phase 2**, a tool, `tools/interest.preview.ts` (`SEEDS`, `ZONES`, `SPEED`), samples every aligned road in a set of zones on five seeds, and the benchmark runner computes it along its paths. It validates tuning: no generation stage reads it.
+- **In the zone tier** (D-069), the world layer computes an interest profile for each route stretch when it aligns a zone's local roads and footpaths, and stores it with the zone as a graph fact (`src/world/graph/interest.ts`), as Rule 9 asks. Its heights come from the level-6 tiles (which hold every form 100 m across and more) and from the stamp records (which carry their own shape, so a ray tests them analytically); the detector runs on the level-6 tiles only.
+- **In phase 4**, the director reads the profiles to validate a zone before it locks the world, and repairs a failing stretch with the bounded nudges of D-045, in this order: route a footpath past a feature that exists; open a view by thinning trees (a set-dresser lever, D-060); place a vignette or diorama; add a stamp through the edit system. It never regenerates terrain.
+
+Cost: a zone of 40 km by 40 km holds 100 to 200 km of road and path, 20,000 to 40,000 samples. Candidates within 600 m come from a spatial hash and are culled by size and angle before any ray, which leaves about five rays of 32 lookups per sample: about 6 million lookups, about a second per zone in a worker.
+
+## 2. Exaggeration at 50 to 500 m
+
+Erosion on the 1.5 km grid makes long, smooth slopes, and the baked octaves below 500 m are small on low ground. The hill country (WP-2.41) gives the swells; between them, a slope of 500 m reads as one plane under a low sun.
+
+### Options
+
+1. **More noise octaves.** Raise the render detail and run it to level 12 (`detailLevel=12`), with a larger amplitude. Two numbers and a version bump. The result is crumpled ground with no cause: D-175 already turned this down, and pillar 1 does too.
+2. **Band-pass gain.** Amplify what is already there: `h' = h + g · (h − G_σ ∗ h)` with σ between 100 and 250 m, on the level-6 data before the edits and the channels. Crests rise, hollows deepen, knolls stand out, and every form keeps its cause. The gain `g` (0.4 to 1.2) comes from the landform kind, damped on floodplains, in settlements' folds and within 300 m of rivers and lakes.
+3. **Spurs and hollows along the fall line.** Hillsides are dissected: shallow hollows (zero-order valleys) alternate with convex spurs every 100 to 300 m, running down the slope. The tile kernel already knows the slope's direction; a ridged noise stretched along it (four to six times longer than wide) carves hollows 3 to 15 m deep, more on soft rock and in wet climates, less on hard rock and in dry ones. The hollows are where brooks begin (section 5), so the drainage reads them as its own.
+4. **Everything by stamps.** Leave slopes alone and add discrete forms only (section 3).
+
+### Recommendation
+
+Options 2 and 3 together, with the stamps of section 3 on top. The band-pass gain is the cheapest way to make the existing geography legible; the dissection gives every hillside a texture at the scale a traveler sees from the road; neither invents a form the land would not have.
+
+Limits, so the gain never breaks what the code relies on:
+
+- the slope after the gain stays under 1.0 (45°) on soft ground, so the walker's 50° limit never binds outside rock;
+- no gain within protected channels, floodplains, the settlements' folds (D-222) or road corridors, which the edits apply afterward anyway;
+- the gain's 95th-percentile change is at most 25 m, so the global graph's movement costs and the roads' alignment still hold;
+- the alignment router reads the level-5 tiles (96 m), which see the gain: roads are aligned anew, a `GENERATOR_VERSION` bump.
+
+### Drumlins and their kin, more pronounced and more frequent
+
+Today's drumlins are tall (55 m), widely spaced (600 m) and all point one way. Real drumlin fields hold hundreds of smaller ones packed close, in swarms that fan out. The new targets, built as stamps (section 3):
+
+| Property    | Today                        | Proposed                                                   |
+| ----------- | ---------------------------- | ---------------------------------------------------------- |
+| Height      | 33 to 55 m                   | 8 to 45 m, log-normal, median 18 m                         |
+| Length      | about 570 m                  | 150 to 900 m, length to width 2 to 5                       |
+| Spacing     | 600 m lattice                | 200 to 400 m in a swarm, swarms 2 to 8 km across           |
+| Orientation | one direction, from the pole | the swarm's axis ±15°, fanning by up to 30° across a swarm |
+| Profile     | blunt up-ice, tapering       | the same, with steeper flanks (up to 30% on the stoss end) |
+| Company     | none                         | eskers, kettles and moraines in the same glaciated ground  |
+| Where       | glaciation 0.4 to 0.62       | glaciation 0.3 to 0.86, on till and other soft rock        |
+
+Knolls follow the same rule: more, smaller, in groups. Shield country gets clusters of knolls 8 to 40 m high every 200 to 500 m between ponds and bogs, with today's 60 m knolls as the rare large ones.
+
+## 3. Landform stamps
+
+### What a stamp is
+
+A stamp is a discrete landform with a kind, a position, a size, an orientation and a variant, drawn into the height by a parametric profile. Stamps are placed by rules, not by global noise:
+
+1. **A point process per kind.** Each kind has a lattice on the cube face, in integer face coordinates (as the zone cells of D-132), with a cell size near its spacing. Each cell's integer hash (the stream `landform-stamps`, forked per kind) gives a candidate: a position, a rank, a size drawn from the kind's distribution, an orientation and a variant.
+2. **Gates decide.** A candidate becomes a stamp if its rank is under the kind's density times the gate's value at its site. Gates read the lithology, the landform masks, the climate and the local slope and position, from quantized values, so the CPU and the GPU decide alike, bit for bit (as P-022's collision records do).
+3. **Groups.** A kind may be solitary or grouped: a swarm (cluster centers on a coarser lattice, children around each), a chain (a seeded walk along a direction, for eskers and moraine ridges), a flight (steps along the contour, for terraces) or a ring (kettles round a kame). Groups give a place its character: one drumlin is a hill, two hundred are a landscape.
+4. **Enumerable.** The CPU enumerates the stamps of any region from the seed and the global maps, without tiles. Stamps with a prominence of 3 m or more become records in the world graph (`src/world/graph/landforms.ts`): kind, position, size, orientation. The interest metric counts them, the naming specialist may name the largest ("the Hound's Back"), footpaths may climb them, and the director knows where they are.
+5. **Evaluated where drawn.** The tile kernel evaluates stamps of 100 m and more into the level-6 data; the detail kernel evaluates those from 12 to 100 m at levels 7 to 12, each kind only where its size is at least two vertex spacings. Each sample looks up the 3 × 3 cells round it per kind, as a Worley field does. The CPU twin (`surfaceSampler`) evaluates the same profiles.
+6. **Order.** Stamps come after the hill country and the exaggeration, before the edits; river channels are cut last. A stamp fades out over its footprint's rim where a protected channel, a corridor, a settlement fold or the sea lies within it. Bowls never pierce the water table of a river's floodplain.
+
+### Profiles
+
+Six profiles draw every kind: **dome** (a superellipse in plan, `h · (1 − r²)^p`), **whaleback** (a dome stretched and made blunt at one end), **bowl** (a negative dome with a flat floor and, if wet, a water level), **ridge** (a sech² cross-section along a sinuous polyline), **notch** (a V or U cut that deepens downslope from a head) and **step** (a riser and tread along the contour). Every profile has a roundness and an asymmetry, so two knolls of one size still differ.
+
+### The catalog
+
+Densities are per km² of land where the gate holds fully. Sizes are length × width × height (or depth).
+
+| Kind              | Profile, group          | Gate                                                                      | Size                               | Density, spacing             | Orientation                         |
+| ----------------- | ----------------------- | ------------------------------------------------------------------------- | ---------------------------------- | ---------------------------- | ----------------------------------- |
+| Knoll             | dome, cluster           | hard rock (hardness ≥ 0.55), shields and old ranges; damped on farmland   | 40–250 m across, 8–40 m            | 4–10, clusters of 3–12       | none                                |
+| Drumlin           | whaleback, swarm        | glaciated (0.3–0.86), soft rock (till, shale, loess)                      | 150–900 × 60–250 m, 8–45 m         | 8–20 in a swarm              | ice flow ±15°, fanning              |
+| Hummock           | dome, swarm             | glaciated ground, moraine belts; wet, cold soft ground                    | 20–80 m across, 2–8 m              | 50–150                       | none                                |
+| Kettle pond       | bowl with water, ring   | glaciated, among hummocks and eskers                                      | 30–200 m across, 3–12 m            | 2–8                          | none                                |
+| Esker             | ridge, chain            | glaciated lowland, along the flow, toward a valley                        | 1–8 km long, 30–80 m wide, 6–20 m  | 1 per 20–50 km²              | the flow, sinuous                   |
+| Moraine ridge     | ridge, chain            | the glaciation mask's outer edge; valley mouths below glacial troughs     | 2–15 km, 100–300 m wide, 10–40 m   | along the edge               | across the flow, arcing             |
+| Gully             | notch, flight           | slopes of 10–60% on soft rock or deep soil, more where wet or overgrazed  | 50–400 m long, 4–30 m wide, 2–12 m | every 60–200 m along a slope | the fall line                       |
+| Bench, ledge      | step, flight            | layered rock (strata, cuestas), river valleys (terraces)                  | risers 3–15 m, treads 20–120 m     | 1–4 per slope                | the contour                         |
+| River terrace     | step, flight            | valleys of rivers ≥ 40 m wide, outside the floodplain                     | risers 2–8 m, treads 50–400 m      | 1–3 a side                   | along the river                     |
+| Sinkhole (doline) | bowl, cluster           | limestone (karst platform), humid climates; dry in arid ones              | 10–150 m across, 3–30 m            | 5–40 in karst                | none                                |
+| Collapse sinkhole | bowl with steep walls   | limestone, rarer; may hold a cave mouth (P-025, an opening of kind shaft) | 20–80 m across, 10–40 m            | 0.05–0.3                     | none                                |
+| Talus fan         | dome halved, at a foot  | below rock faces steeper than 35°                                         | 30–200 m, 3–20 m                   | one per face segment         | down the fall line                  |
+| Tor               | dome, steep             | granite (hardness ≥ 0.9), crests and knoll tops                           | 15–40 m across, 4–15 m             | on 1 crest in 5              | none                                |
+| Dune              | asymmetric ridge, swarm | sand sea (biome), wind from the climate                                   | 50–400 m apart, 3–30 m             | the field                    | across the wind, slip face lee-side |
+| Dell              | bowl, solitary          | hill country, soft rock, valley heads                                     | 80–300 m across, 5–20 m            | 0.5–2                        | opening downslope                   |
+| Gorge rim         | a remap, not a stamp    | high slope beside low slope, hard rock                                    | within one or two vertices         | where it holds               | the rim                             |
+
+With P-040 (D-319), the rows for sinkholes, collapse sinkholes and tors move to P-040's packages, and benches on layered rock come from its remap; the gates read P-040's rock function once it exists. Rule 13 holds: landform comes from tectonics and rock, the climate may gate a form (gullies where wet, dunes where dry), the biome label decides none. P-017's micro-relief table (hillocks, hummocks and kettles, talus, gorge rims, ledges, dunes) is contained in this one; its hillocks at 8 to 30 m move to the meso band and the exaggeration.
+
+### Variation
+
+Every kind draws its size from a log-normal distribution (many small, a few large), its roundness and asymmetry from the variant, and its orientation from its rule plus a spread. A swarm varies its density from center to edge. One stamp in fifty of a kind is large for its kind (twice the 95th percentile, within the kind's limits), so a field of knolls has its one tall knoll that a traveler sees from afar and a hamlet might take its name from.
+
+### Water in stamps
+
+Kettle ponds and wet sinkholes need small still water, 30 to 200 m across. The water system draws lakes from the global pass, not ponds. A stamp's record carries its water level (the rim's low point less 0.3 to 1 m), and the terrain's water shading draws ponds from a list per level-9 tile, as the road segment lists do, capped at 16 a tile. Swimming (WP-2.26) reads the same list. D-314 asks whether this is wanted now.
+
+## 4. Resolution limits
+
+The level-12 mesh has vertices 3 m apart. A shape needs at least two vertices across its wavelength, and in practice three to four to read as round, so the mesh draws forms of 6 to 10 m and more. Below that, other layers carry the detail.
+
+| Size       | Example                                               | Carried by                                                               | Range from the eye                               |
+| ---------- | ----------------------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------ |
+| ≥ 100 m    | drumlins, knolls, eskers, dells, terraces             | level-6 data: hill country, exaggeration, large stamps                   | to the horizon                                   |
+| 12–100 m   | hummocks, kettle ponds, sinkholes, gully heads, tors  | levels 7 to 12: small stamps in the detail kernel                        | as CDLOD draws them                              |
+| 6–12 m     | ridge-and-furrow, terrace risers, gully walls         | level 12 (3 m), with an analytic normal beyond its range                 | geometry within level 12's reach, shading beyond |
+| 1.5–6 m    | tussock mounds, pit and mound, hedge banks, cut banks | the meso band, levels 13 and 14 (D-117)                                  | within 40 m                                      |
+| 5 cm–1.5 m | ruts, potholes, puddles, worn verges, grit            | the terrain's shading: the road profile, marks, the painted kit's relief | within 400 m                                     |
+| objects    | pebbles, stones, boulders, logs, stumps, walls        | instanced props and cover (WP-2.31, WP-2.33, section 5)                  | by kind, 30 m to 800 m                           |
+
+Two consequences:
+
+- **A feature appears by distance.** CDLOD draws a level where its error is small on screen, so a form of wavelength λ comes into geometry at a distance roughly proportional to λ and subtends about the same angle when it does. WP-2.61 measures the factor on the `ramble` path. For forms the metric counts (L ≥ 24 px), the drawn geometry must already hold them when they come into view; where it does not, the form's normal is drawn analytically in the shading until the mesh catches up, as the ridge-and-furrow does.
+- **Shading carries the shape below the mesh, never instead of it.** P-022's rule stands: ruts and potholes are shading at 15 cm, and the walker does not stumble on them. Collision comes from the mesh (to the meso band) and from props with a collision class (D-119).
+
+The micro-facets retire. The painted kit's relief (WP-2.43) does their work at no measured cost, and they cost a laptop most of its frame. P-022's micro package (WP-2.34) keeps the marks, the shader pebbles and the color per cell, rebuilt for the painted look.
+
+## 5. The human landscape
+
+Land that people work carries their marks, and the marks follow rules a player can learn: open fields round a village, walls where the ground is stony, terraces where it is steep, a mill where a stream falls. All of it keys to the settlement and its cultural region. Rule 14 gives the interface: today the world layer's interim style regions (D-171), from phase 3 the history simulation's cultures (D-046), through the same plain attributes. Each cultural region gets a **field system** and a **boundary style**:
+
+| Field system        | Shape                                                 | Where it fits                         |
+| ------------------- | ----------------------------------------------------- | ------------------------------------- |
+| Open field          | ridge-and-furrow in furlongs, headlands between them  | lowland villages on heavy soil        |
+| Enclosed fields     | irregular fields within hedges on banks               | rolling lowland, scattered farmsteads |
+| Small walled fields | stone walls, clearance cairns, little relief          | uplands, hard rock, thin soil         |
+| Terraces (lynchets) | steps along the contour, grassy risers or stone-faced | slopes of 8 to 35% near settlements   |
+| Basins              | low earth bunds round level plots, channels between   | dry valleys with a river              |
+
+### Ridge-and-furrow
+
+Strips plowed toward their middle year after year build ridges. Ridges 6 to 12 m apart (crest to crest) and 0.3 to 0.9 m high, in furlongs of 150 to 250 m by 50 to 200 m, each furlong at its own orientation, the strips curving in a gentle reverse S. A headland, a low bank 0.5 to 1 m high, runs where the strips end. The fields' Voronoi cells (256 m) become furlongs; orientation follows the cell's slope where there is one (ridges run downslope so water drains), and the cell's hash otherwise. At level 12 a ridge of 9 m is three vertices; within the meso band it is round. Beyond level 12's reach, the analytic gradient of the same function tilts the normal, so a low sun picks the ridges out as stripes from a kilometer. The bulge is real geometry where the walker stands and real light from afar.
+
+### Terraces
+
+On slopes of 8 to 35% in farmland, a terraced field system replaces the slope with treads of 10 to 40 m and risers of 1 to 4 m along the contour, as a step stamp in flights. Grassy risers are a 1:1 slope; stone-faced risers (on hard rock, or in cultures with the boundary style) are near-vertical with a wall prop along them. Terraces are an analytic edit (Rule 12), like the corridors: a pure function of direction and the unedited height, applied after the stamps and before the channels.
+
+### Walls and hedgerows
+
+Field boundaries take the region's boundary style, varied by the ground: stone walls on hard rock, thin soil and treeless uplands; hedgerows on banks (D-121) in wet lowland; post-and-rail or no boundary in open-field country, where the furlongs' edges show. Walls are a new prop kit of segments (1.0 to 1.5 m high, 0.6 to 0.9 m thick, three or four wear states, gaps, stiles and gates where a path crosses), instanced along the boundary polylines in chunks, with a far model of a single strip to 1.5 km and the terrain's shading beyond. Clearance cairns stand in the corners of stony fields. Hedgerows keep their trees (WP-2.50) and gain a bank of 0.4 to 0.9 m and a ditch on one side in the meso band and at level 12.
+
+### Roads
+
+The road profile's ruts, potholes, puddles and worn verges stay as they are (WP-2.30). This proposal adds three things near the eye:
+
+- within the meso band, the ruts and potholes take a depth of 5 to 15 cm and the crown 5 to 10 cm, so a low sun shows them and puddles sit in hollows of the mesh;
+- verges with stones, boulders and the odd waystone or cairn at a fork (a vignette in P-016's grammar);
+- a road's meander and its earthworks stay where P-036 left them: hollow ways, sunken lanes worn meters deep by centuries of carts, are history's work and wait for phase 3.
+
+### Streams
+
+A stream's bed follows rules a walker sees: riffles and pools alternate every five to seven channel widths, the outer bank of a bend is cut steep, the inner bank holds a gravel bar, and steep reaches step from pool to pool over boulders.
+
+- **Riffles and pools.** The water shading takes a riffle pattern from the channel's distance along and the bed's gradient: white water and a rougher surface on riffles, still dark water on pools.
+- **Banks.** The channel edit (cut last) gains an asymmetry from the curvature of the river's polyline: a cut bank of 0.5 to 2 m on the outer side, a bar of gravel on the inner side.
+- **Boulders.** Where the gradient exceeds 1%, boulders from the cover kit stand in the bed and on the bars, more and larger with the gradient.
+- **Brooks.** Today the narrowest river is about 18 m wide. The hollows of section 2 give brooks a place: first-order streams of 1 to 4 m in the hollows of wet hillsides, from a finer flow threshold on the level-6 tiles, as small protected channels. They join a river, are crossed at fords and on stepping stones (WP-2.6), and turn a mill where a settlement lies near. D-314 asks whether they belong in phase 2.
+
+## 6. Parked: rock outcrop, cliff and overhang meshes
+
+Rock that stands out of the ground as meshes (outcrops, cliff faces drawn as geometry beside the heightfield, overhangs and arches) would give the steep places what the heightfield cannot: undercuts, vertical faces and shapes with a top and a bottom. They are out of scope (D-308). The heightfield, its stamps and the props carry this proposal; caves and their contained shapes stay with P-025 (WP-2.37) and natural landmarks with P-026 (WP-2.38).
+
+What a later proposal would need to answer: how a mesh meets the heightfield without a seam or z-fighting (the canopy shell's lesson, P-017); how the walker and the cameras collide with it through the layered ground (`LayeredGround`, D-264); how it reaches the far distance without popping; and whether a rule (lithology, slope, landform) or the director places it. P-025's layered ground already lets a body stand under the terrain, which is where overhangs would start.
+
+## 7. Budgets for 60 fps
+
+The reference is the G14's NVIDIA GPU at full screen (D-134, D-289): today the walk draws at a GPU p50 of 9.75 ms, and D-289 sets a target of at most 14 ms at the median and 16.7 ms at the 95th percentile on every path, with the painted saga's parts at most 3.5 ms. P-022's ground detail held 3.5 ms (meso 0.5, micro 1.0, near cover 2.0) on the weaker adapter.
+
+| Part                                                      | GPU, p50 net | Main thread  | Triangles in view | Draws | Build                    |
+| --------------------------------------------------------- | ------------ | ------------ | ----------------- | ----- | ------------------------ |
+| Exaggeration and stamps (baked into the heights)          | ≤ 0.4 ms     | none         | ≤ +20%            | none  | tile synthesis ≤ +30%    |
+| Meso band, levels 13 and 14 (from P-022)                  | ≤ 0.5 ms     | ≤ 0.1 ms     | ≤ 0.15 M          | 2     | in the detail kernel     |
+| Shading: marks, ridge normals, ponds, riffles             | ≤ 0.5 ms     | none         | none              | none  | lists per tile           |
+| Props: walls, cairns, stream boulders, hedge banks' trees | ≤ 0.8 ms     | ≤ 0.2 ms     | ≤ 0.25 M          | ≤ 12  | chunks in D-131's 8 ms   |
+| Graph records and the interest profile                    | none         | none         | none              | none  | ≤ 1 s per zone, a worker |
+| **This proposal in all**                                  | **≤ 2.2 ms** | **≤ 0.3 ms** | **≤ 0.4 M**       | ≤ 14  |                          |
+
+The relief costs almost nothing per pixel, since it is height the terrain draws anyway; its cost is more CDLOD nodes where the error metric sees more relief (D-144) and a longer tile synthesis (WP-2.41 cost 18% per tile on lavapipe).
+
+The sum does not fit. The walk at 9.75 ms, the saga's 3.5 ms, the near cover's 2.0 ms and this proposal's 2.2 ms come to 17.45 ms, over D-289's 14 ms. Some of it will pay for itself (cover drawn before the terrain, the micro-facets retired, the saga's brushwork retiring `detailNoise`), but not all. D-315 asks how to resolve it; the recommendation is to hold D-289's target and let the quality governor step this proposal's parts in order: the walls' far range, the stream boulders, the meso band's range, the shading's range.
+
+### The benchmark route: `ramble`
+
+A path for before-and-after comparison of every package here, laid out by `tools/bench.paths.preview.ts` from criteria, so it can be laid out again after a `GENERATOR_VERSION` bump:
+
+1. Seed 1983. Start in a village on glaciated till or soft rock in hill country, with farmland round it and a river within 2 km. If no single village meets all criteria, the village nearest to meeting them, with the missing parts noted in the path's description.
+2. 500 m along a local road out of the village, between fields (ridge-and-furrow or walls once built).
+3. 600 m on open ground off the road, through drumlins or knolls and past a pond or a dell.
+4. A stream or river crossing (a ford or bridge).
+5. 400 m along a forest edge.
+6. 300 m climbing to a crest with a reveal across a valley.
+7. In all about 1.8 to 2.2 km at the run speed, about 6 minutes, through the chase camera (eye 2.7 m over the feet, behind the figure), fair weather at 16:00 so the low sun shows relief.
+
+Each run records the GPU and frame times as the other paths do, P-022's pane and passing rate, and the interest metric's beats, gaps and coverage. `walk`, `ground` and `summit` run too, since the exaggeration changes every path. The headless runner gives the counts and the metric on lavapipe; the times come from Niklas's G14 run, with a command block as P-022's appendix has.
+
+## Recommendation
+
+1. Adopt the interest metric as defined, with its targets (D-309), measured first and before anything changes (WP-2.61).
+2. Boost the 50 to 500 m band by the band-pass gain and spurs and hollows along the fall line, not by more noise (D-310).
+3. Place small landforms as stamps: a point process per kind, gated by rock and climate, grouped, enumerable on the CPU and recorded in the graph (D-311). Drumlins and knolls move from the hill country's lattice and noise into stamps, more of them and smaller.
+4. Merge P-022's meso and micro packages and P-017's micro-relief into this proposal; retire the micro-facets (D-312).
+5. Build the human landscape now on the interim cultural regions, through the interface the history simulation will feed: field systems, terraces, walls and hedge banks, rut depth, riffles and banks. Hollow ways and road earthworks wait for phase 3 with P-036 (D-313).
+6. Ponds in stamps now; brooks with the streams' package (D-314).
+7. Hold D-289's frame target, with this proposal's parts stepped by the governor (D-315).
+
+### Work packages
+
+Each ends with the `ramble` run and its table in this proposal's appendix, renders before and after (`VIEWS=stand`, and new views from 2.7 m and from 300 m at a low sun), `docs/world-design.md` and `docs/visual-style.md` updated in the same commit, and `npm run check`.
+
+1. **WP-2.61 Interest baseline.** The metric (`src/world/graph/interest.ts`: records, the detector, beats, gaps, coverage) with tests on synthetic routes; `tools/interest.preview.ts`; the `ramble` path; the metric in both benchmark runners; the CDLOD appearance factor of section 4. Changes no world. _Done when:_ the appendix holds the five seeds' zone tables and the paths' numbers, and a synthetic route with features every 60 m scores G50 = 11 s.
+2. **WP-2.62 Relief at 50 to 500 m.** The band-pass gain and the dissection in the tile kernel, with their CPU twin and limits; the hill country's knolls and drumlins left in place until WP-2.63. A `GENERATOR_VERSION` bump; roads aligned anew; the bench paths laid out again. _Done when:_ the slope's 95th percentile and the relief within 500 m rise on the lowland windows of `tools/lowlands.preview.ts` within the limits of section 2, G50 on `ramble` falls, and Niklas signs off the low-sun renders.
+3. **WP-2.63 Landform stamps: the framework and glacial and shield country.** Lattices, gates, groups, profiles, the kernels' evaluation and the CPU twin; the graph's records; drumlins and knolls as stamps; hummocks, kettle ponds with their water, eskers, moraines. _Done when:_ the GPU and the CPU agree on every stamp of a test region bit for bit, a drumlin swarm and a kame-and-kettle field render from 2.7 m and 300 m, and the metric improves on glaciated zones.
+4. **WP-2.15 Landform stamps on slopes, rock and sand** (rescoped from P-017's package 6). Gullies, benches on soft rock and river terraces, talus fans, dunes, gorge rims (sinkholes, collapse sinkholes and tors move to P-040's WP-2.73 and WP-2.72, D-319); and the level-independent curvature for snow that D-248 moved here. _Done when:_ each kind renders in its own ground on three seeds, and Niklas signs off the look.
+5. **WP-2.64 Fields and boundaries.** Field systems and boundary styles per cultural region; ridge-and-furrow with its analytic normal; terraces as an edit; the wall kit and its placement, clearance cairns; hedge banks (D-121, from WP-2.32). _Done when:_ a village of each field system renders from its road and from 300 m at a low sun, the walls hold their budget, and no terrace or bank enters a protected channel.
+6. **WP-2.32 Meso relief** (P-022's package 4, kept). Levels 13 and 14, the meso field by kind of ground, the walker on the drawn triangle, cover grounded in the vertex shader; now also the ruts', potholes' and crown's depth and the hedge banks' detail. _Done when:_ P-022's targets (the largest flat pane under 4 m² on soft ground, the twin within 1 cm, the walker never blocked, the pop check at baseline) and the meso budget hold.
+7. **WP-2.65 Streams.** Riffles and pools, cut banks and bars, stream boulders; brooks if D-314 says so. After WP-2.6, whose fords and stepping stones it shares. _Done when:_ a stream walked along its bank shows riffles, a cut bank and boulders within a minute, and no stream edit raises ground in a protected channel.
+8. **WP-2.34 Micro detail** (P-022's package 6, rescoped). Marks in lists per level-12 tile, shader pebbles, color per cell, in the painted look; the micro-facets removed. _Done when:_ P-022's renders at the feet, the coplanarity check at zero and the micro budget hold.
+9. **WP-2.66 Interest validation.** The zone tier's interest profile per route stretch; the metric on five seeds' zones against the targets, with the failing stretches listed and rendered; the director's nudges recorded for phase 4, none built. _Done when:_ at least 80% of zones meet G90 ≤ 20 s and Q ≤ 15% on five seeds, or the appendix says which kind of ground fails and why.
+
+WP-2.67 was reserved and is not used.
+
+### Run order
+
+Superseded as a recommendation by D-319, one run order for P-039 and P-040 (macro terrain first: WP-2.62 and WP-2.63 after P-040's WP-2.69 to WP-2.71, all before WP-2.51). The earlier proposal for D-316: WP-2.61 next after WP-2.60, since it measures and changes nothing; WP-2.62 and WP-2.63 before WP-2.51, so the painted light and the brushwork (WP-2.53, whose strokes follow the drainage, D-292) are judged on the ground they will paint; WP-2.15, WP-2.64 and WP-2.32 where WP-2.15 and WP-2.32 stand today (after WP-2.5); WP-2.65 after WP-2.6; WP-2.34 where it stands; WP-2.66 after WP-2.8, so vignettes and dioramas count.
+
+### Decisions needed
+
+- **D-309** The metric's definition and targets. Recommended as above.
+- **D-310** Exaggeration by band-pass gain and fall-line dissection, within the limits. Recommended.
+- **D-311** Stamps as a point process with records in the world graph. Recommended.
+- **D-312** The merge: WP-2.15 rescoped, WP-2.32 and WP-2.34 kept with this proposal's additions, the micro-facets retired, D-121's hedge banks in WP-2.64. Recommended.
+- **D-313** The human landscape now, on the interim cultural regions; hollow ways with phase 3. Recommended.
+- **D-314** Ponds now (WP-2.63), brooks in WP-2.65. Recommended, with brooks as the first part to drop if the streams' package runs long.
+- **D-315** The budget conflict with D-289. Recommended: hold the target, step this proposal's parts by the governor.
+- **D-316** The run order above.
+
+## Decision
+
+Niklas, 2026-12-06, in the brief:
+
+- **D-307.** Interest density is a design target: something worth looking at within view every 10 to 20 seconds of travel along roads and paths, measured by a metric the director can compute by sampling paths, and used to validate generated zones. `docs/design.md`, Sections 4 and 7.
+- **D-308.** Rock outcrop, cliff and overhang meshes are parked (section 6).
+
+The rest is open (D-309 to D-316).
+
+## References
+
+- G. Cullen, _Townscape_, Architectural Press, 1961 (serial vision).
+- K. Lynch, _The Image of the City_, MIT Press, 1960 (landmarks, edges and paths as what travelers remember).
+- L. B. Leopold, M. G. Wolman and J. P. Miller, _Fluvial Processes in Geomorphology_, Freeman, 1964 (pool-and-riffle spacing of five to seven widths).
+- C. D. Clark, A. L. C. Hughes, S. L. Greenwood, M. Spagnolo and F. S. L. Ng, "Size and Shape Characteristics of Drumlins", _Quaternary Science Reviews_ 28, 2009.
+- J. T. Hack and J. C. Goodlett, _Geomorphology and Forest Ecology of a Mountain Region in the Central Appalachians_, U.S. Geological Survey Professional Paper 347, 1960 (hollows and noses on hillsides).
+- P-016, section 5 (vignettes and dioramas); P-017 (micro-relief, local variation); P-022 (ground detail); P-026, section 8 (legibility, reveals); P-032 (rolling lowlands); P-036 (roads that fit the ground).
+
+## Appendix: measurements
+
+None yet. WP-2.61 writes the baseline here.
