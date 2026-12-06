@@ -277,6 +277,8 @@ export interface PreviewView {
    * nearer 115° off the pose's heading (side light, so slopes shade; WP-2.41c).
    */
   sunSide?: boolean;
+  /** With sunSide: the wanted angle (rad) between the sun's azimuth and the heading (SUN_SIDE). */
+  sunSideAngle?: number;
   /**
    * The moon's age in days (0 new, 14.8 full): the view moves to the day, from `day` on, whose
    * moon at the view's time comes closest (core/moon.ts).
@@ -363,6 +365,47 @@ export interface PreviewView {
     ground?: number;
     height?: number;
   };
+}
+
+/** WP-2.50's forest scenes for a seed, from tools/forestViews.preview.ts's file (FORESTS). */
+function forestViews(seed: string): PreviewView[] {
+  const file =
+    process.env.FORESTS ?? join(import.meta.dirname, 'out', 'wp250', 'forest-views.json');
+  const list = JSON.parse(readFileSync(file, 'utf8')) as {
+    seed: string;
+    kind: string;
+    pose: { lat: number; lon: number; heading: number; pitch: number; height: number };
+  }[];
+  const base = { dLat: 0, dLon: 0, altitude: 0, tilt: 0, heading: 0, detail: true };
+  return list
+    .filter((v) => v.seed === seed)
+    .filter((v) => !process.env.FOREST_KINDS?.split(',').every((k) => k !== v.kind))
+    .flatMap((v): PreviewView[] => [
+      { name: `forest-${v.kind}`, ...base, localTime: 11, weather: 'clear', pose: v.pose },
+      {
+        name: `forest-${v.kind}-low`,
+        ...base,
+        localTime: 11,
+        weather: 'clear',
+        sunElevation: 8 * DEG,
+        sunSide: true,
+        sunSideAngle: 35 * DEG,
+        pose: v.pose,
+      },
+      // From above the floor and the edge (WP-2.50's forest pattern): stands, their borders,
+      // clearings and groves.
+      ...(v.kind === 'vista'
+        ? []
+        : [
+            {
+              name: `forest-${v.kind}-above`,
+              ...base,
+              localTime: 11,
+              weather: 'clear' as const,
+              pose: { ...v.pose, height: 220, pitch: -22 * DEG },
+            },
+          ]),
+    ]);
 }
 
 /**
@@ -1644,7 +1687,7 @@ function drawStats(scene: WorldScene): string {
     })
     .filter(Boolean)
     .join(', ');
-  return `${groups}; deepest L${scene.terrain.stats.deepest}, ${scene.forest.stats.instances} trees (${(scene.forest.stats.triangles / 1e6).toFixed(2)} M tris), ${scene.terrain.stats.shells} canopy shells, ${scene.structures.stats.instances} buildings; cities: ${scene.cities.stats.plans} plans, ${scene.cities.stats.chunks} chunks, ${(scene.cities.stats.triangles / 1e6).toFixed(3)} M tris, ${scene.cities.stats.draws} draws`;
+  return `${groups}; deepest L${scene.terrain.stats.deepest}, ${scene.forest.stats.instances} trees (${(scene.forest.stats.triangles / 1e6).toFixed(2)} M tris), ${scene.forest.stats.impostors} impostors, ${scene.terrain.stats.shells} canopy shells, ${scene.structures.stats.instances} buildings; cities: ${scene.cities.stats.plans} plans, ${scene.cities.stats.chunks} chunks, ${(scene.cities.stats.triangles / 1e6).toFixed(3)} M tris, ${scene.cities.stats.draws} draws`;
 }
 
 const env = (k: string, d: string) => process.env[k] ?? d;
@@ -1690,6 +1733,11 @@ it('renders preview views', async () => {
     ...(!map && wanted.split(',').includes('treeviews')
       ? lowlandViews(env('SEED', '1983'), 'tree')
       : []),
+    // VIEWS=forestviews: WP-2.50's distant forest scenes (tools/forestViews.preview.ts lays them
+    // out in FORESTS, default tools/out/wp250/forest-views.json): a forest floor, a forest edge
+    // and a hilltop vista, at 11:00 in clear air and with the sun 8° up ahead and to the side
+    // (`-low`: the canopy's rim light and translucency).
+    ...(!map && wanted.split(',').includes('forestviews') ? forestViews(env('SEED', '1983')) : []),
     // VIEWS=portal: the nth tunnel portals (PORTAL=n or a list, default 0) from the road, as
     // the app's Places jump frames them; it needs ALIGNMENTS.
     ...(!map && wanted.split(',').includes('portal') && process.env.PORTAL_DIST
@@ -3185,7 +3233,9 @@ it('renders preview views', async () => {
         // facing it are lit and those turned away shaded.
         const east = new Vec3d(0, 1, 0).cross(up).normalize();
         const north = up.clone().cross(east);
-        const side = Number(process.env.SUN_SIDE ?? 115) * DEG;
+        const side = process.env.SUN_SIDE
+          ? Number(process.env.SUN_SIDE) * DEG
+          : (v.sunSideAngle ?? 115 * DEG);
         const miss = (m: boolean) => {
           sunDirection(solve(m), params, calendar, sun);
           const az = Math.atan2(sun.dot(east), sun.dot(north));
@@ -3337,11 +3387,15 @@ it('renders preview views', async () => {
       : (v.tempOffset ?? 0);
     // FARMLAND=0 leaves the fields out.
     scene.terrain.land.farmland.value = process.env.FARMLAND === '0' ? 0 : 1;
-    // SHELL=0 leaves the forests' canopy shell out; TREE_NEAR and TREE_EDGE
-    // set the crown and whole-tree ranges (m).
+    // SHELL=0 leaves the forests' canopy shell out; TREE_NEAR and TREE_EDGE set the mesh
+    // trees' and the impostors' ranges (m; WP-2.50); SHELL_TIERS=0 keeps the shell as before
+    // WP-2.50 (the understory under the near trees, full height beyond them).
     scene.terrain.canopy.enabled.value = process.env.SHELL === '0' ? 0 : 1;
-    if (process.env.TREE_NEAR) scene.forest.nearRange.value = Number(process.env.TREE_NEAR);
-    if (process.env.TREE_EDGE) scene.forest.edgeRange.value = Number(process.env.TREE_EDGE);
+    // CANOPY_PAINT=0 shades the shell as before WP-2.50's painted clumps.
+    scene.terrain.canopy.paint.value = process.env.CANOPY_PAINT === '0' ? 0 : 1;
+    if (process.env.TREE_NEAR) scene.forest.meshRange.value = Number(process.env.TREE_NEAR);
+    if (process.env.TREE_EDGE) scene.forest.impostorRange.value = Number(process.env.TREE_EDGE);
+    scene.terrain.canopy.tiers.value = process.env.SHELL_TIERS === '0' ? 0 : 1;
     // HEDGES=x hedges that share of field boundaries wherever there are fields.
     if (process.env.HEDGES) scene.forest.hedgeShareOverride = Number(process.env.HEDGES);
     // DETAIL=1 adds the instanced trees and buildings (off in the map view).
@@ -3901,7 +3955,7 @@ it('renders preview views', async () => {
     }
     if (scene.forest.stats.instances) {
       console.log(
-        `  trees: ${scene.forest.stats.tiles} parts, ${scene.forest.stats.instances} trees, ${(scene.forest.stats.triangles / 1e6).toFixed(2)} M triangles; ${scene.terrain.stats.shells} canopy shells`,
+        `  trees: ${scene.forest.stats.tiles} parts, ${scene.forest.stats.instances} trees, ${(scene.forest.stats.triangles / 1e6).toFixed(2)} M triangles, ${scene.forest.stats.impostors} impostors (atlas baked in ${scene.forest.stats.bakeMs.toFixed(0)} ms), trees ready to ${scene.forest.stats.ready.toFixed(0)} m; ${scene.terrain.stats.shells} canopy shells`,
       );
     }
     if (scene.props.stats.instances) {

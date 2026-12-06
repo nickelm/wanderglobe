@@ -138,6 +138,25 @@ fn sampleAt(x: i32, y: i32) -> vec4u {
   return samples[job[H_DATA] * SAMPLES + u32((cy + BORDER) * STRIDE + cx + BORDER)];
 }
 fn densityOf(m: u32) -> f32 { return f32(m >> 24u) / 255.0; }
+// The forest density at (fx, fy), bilinear between the four samples round it, clamped into the
+// border (forestDensityAt): the trees' contour, not the samples' squares (D-300).
+fn forestBil(fx: f32, fy: f32) -> f32 {
+  let lo = f32(-BORDER);
+  let hi = f32(TEXELS + BORDER);
+  let x = min(hi, max(lo, fx));
+  let y = min(hi, max(lo, fy));
+  let x0 = min(hi - 1.0, floor(x));
+  let y0 = min(hi - 1.0, floor(y));
+  let tx = x - x0;
+  let ty = y - y0;
+  let ix = i32(x0);
+  let iy = i32(y0);
+  let a = densityOf(sampleAt(ix, iy).z);
+  let b = densityOf(sampleAt(ix + 1, iy).z);
+  let c = densityOf(sampleAt(ix, iy + 1).z);
+  let d = densityOf(sampleAt(ix + 1, iy + 1).z);
+  return mix(mix(a, b, tx), mix(c, d, tx), ty);
+}
 // The data sample nearest (fx, fy), clamped into the border (Math.round: half up).
 fn nearestBordered(fx: f32, fy: f32) -> vec4u {
   return sampleAt(i32(floor(fx + 0.5)), i32(floor(fy + 0.5)));
@@ -485,7 +504,8 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
 
   // The open ground's color in the biome view, the forest and the landform masks. Below the
   // finest bake the color, the masks and the farmland take a warped sample's material, so their
-  // edges wander through the samples' squares (organicEdge.ts, D-245); the forest keeps its own.
+  // edges wander through the samples' squares (organicEdge.ts, D-245); the forest's density is
+  // bilinear between the unwarped samples, as the trees read it (D-300).
   var look = mat;
   if (level > ${WARP_DATA_LEVEL}) {
     let q = organicSample(face, level, ji(H_X) * TEXELS + sx, ji(H_Y) * TEXELS + sy, xy);
@@ -499,7 +519,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     rgb = tables[biome].xyz;
     if (biome <= SEA_ICE) { rgb = select(ROCK, SAND, h < 4.0); }
     rgb = zoneShift(rgb, sx, sy);
-    forest = densityOf(mat);
+    forest = forestBil(xy.x, xy.y);
     farm = tables[biome].w;
   }
   // No canopy on a road's bed or a pad; it thins over their margins.

@@ -304,9 +304,32 @@ export function materialAt(data: TileData, fx: number, fy: number): number {
 }
 
 /**
+ * The forest density at fractional data coordinates (fx, fy), bilinear between the four samples
+ * round it (clamped into the border): the trees' density and the vertices', so the ground's
+ * canopy under them follows the trees' contour, not the samples' squares (D-300).
+ */
+export function forestDensityAt(data: TileData, fx: number, fy: number): number {
+  const lo = -TILE_BORDER;
+  const hi = TILE_TEXELS + TILE_BORDER;
+  const x = Math.min(hi, Math.max(lo, fx));
+  const y = Math.min(hi, Math.max(lo, fy));
+  const x0 = Math.min(hi - 1, Math.floor(x));
+  const y0 = Math.min(hi - 1, Math.floor(y));
+  const tx = x - x0;
+  const ty = y - y0;
+  const m = data.material;
+  const i = (y0 + TILE_BORDER) * TILE_STRIDE + x0 + TILE_BORDER;
+  const f = (k: number) => (m[k]! >>> 24) / 255;
+  return (
+    (f(i) * (1 - tx) + f(i + 1) * tx) * (1 - ty) +
+    (f(i + TILE_STRIDE) * (1 - tx) + f(i + TILE_STRIDE + 1) * tx) * ty
+  );
+}
+
+/**
  * The material a vertex of tile `t` at its sample (sx, sy) takes from `data` at data coordinates
  * (fx, fy): the nearest sample's, warped below the finest bake so cover edges wander through the
- * samples' squares (organicEdge.ts, D-245); the forest's density keeps `materialAt`'s.
+ * samples' squares (organicEdge.ts, D-245); the forest's density is bilinear (`forestDensityAt`).
  */
 export function organicMaterialAt(
   data: TileData,
@@ -840,7 +863,6 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
       const edge = i === 0 || j === 0 || i === TILE_SEGMENTS || j === TILE_SEGMENTS;
       const fx = dox + sx * dscale;
       const fy = doy + sy * dscale;
-      const mat = materialAt(sources.data, fx, fy);
       const look = organicMaterialAt(sources.data, t, sx, sy, fx, fy);
       let rgb = colorFor(opts.mode, hOwn[v]!, look, t.level, edge, opts.reliefScale);
       // The zone's shift blended between the four cells round the vertex's integer face
@@ -856,7 +878,7 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
       color[v * 3] = srgbToLinear(rgb[0]);
       color[v * 3 + 1] = srgbToLinear(rgb[1]);
       color[v * 3 + 2] = srgbToLinear(rgb[2]);
-      forest[v] = opts.mode === 'biome' && hOwn[v]! > 0 ? (mat >>> 24) / 255 : 0;
+      forest[v] = opts.mode === 'biome' && hOwn[v]! > 0 ? forestDensityAt(sources.data, fx, fy) : 0;
       landform[v * 3] = ((look >>> 17) & 15) / 15;
       landform[v * 3 + 1] = ((look >>> 21) & 7) / 7;
       landform[v * 3 + 2] =

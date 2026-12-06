@@ -347,7 +347,10 @@ export function cutInputs(
         la.assign(liftAt(va, aGround as V3, a.dir, shownAt(va), 1));
         lb.assign(liftAt(vb, bGround as V3, b.dir, shownAt(vb), 1));
       });
-      const parent = aGround.add(a.dir.mul(la)).add(bGround.add(b.dir.mul(lb))).mul(0.5);
+      const parent = aGround
+        .add(a.dir.mul(la))
+        .add(bGround.add(b.dir.mul(lb)))
+        .mul(0.5);
       return mix(parent, ownGround.add(own.dir.mul(ownLift)), morphAt) as V3;
     },
     up,

@@ -38,6 +38,8 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 | WP-2.36a | The light inside                           | done   | P-025 package 2, first half; D-114; D-266 to D-270 hold.                                                                 |
 | WP-2.36b | The dark clear and the culling by portals  | done   | P-025 package 2, second half; D-271 holds; on the G14 0.52 ms inside against 3.0 ms without the culling.                 |
 | WP-2.49  | The painted saga: bench and style frames   | open   | P-037 revised (D-291): the `saga` stills and path, prototypes behind switches; the first grass carpet work carries over. |
+| WP-2.50  | Distant forest                             | done   | D-277 to D-285, D-294 to D-300 hold; signed off 2026-12-06; the G14's walk at 82 fps.                                    |
+| WP-2.60  | More forest                                | open   | P-038: groves on the steppe, trees in mountain valleys, gallery forest; D-301 to D-303.                                  |
 | WP-2.51  | The painted light                          | open   | P-037; the painted ramp, tinted shadows.                                                                                 |
 | WP-2.52  | The deep air                               | open   | P-037; D-293: haze per zone.                                                                                             |
 | WP-2.53  | The brush kit and terrain brushwork        | open   | P-037; D-292: flow from the global drainage.                                                                             |
@@ -54,7 +56,7 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 | WP-2.6   | Footpaths and game trails                  | open   | D-066.                                                                                                                   |
 | WP-2.10  | Clouds that move with the weather          | open   | P-018 option 5.                                                                                                          |
 | WP-2.56  | Painted skies                              | open   | P-037; after WP-2.10.                                                                                                    |
-| WP-2.16  | GPU placement; trees for the near shell    | open   | P-017 package 7, D-081.                                                                                                  |
+| WP-2.16  | GPU placement and culling                  | open   | P-017 package 7, D-081; the near trees came with WP-2.50 (D-285).                                                        |
 | WP-2.33  | The near cover layer                       | open   | P-022 package 5; D-118, D-119.                                                                                           |
 | WP-2.17  | Local variation                            | open   | P-017 package 8; before WP-2.8.                                                                                          |
 | WP-2.34  | Micro detail                               | open   | P-022 package 6.                                                                                                         |
@@ -63,7 +65,7 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 | WP-2.7   | The diorama grammar and kit                | open   | D-070, D-073, D-074.                                                                                                     |
 | WP-2.8   | Ambient placement                          | open   | D-072, D-075.                                                                                                            |
 | WP-2.28  | Lamps and smoke                            | open   | The rest of D-043's recasting.                                                                                           |
-| WP-2.18  | Impostors for lines and singles            | open   | P-017 package 9.                                                                                                         |
+| WP-2.18  | Impostors for lines and singles            | open   | P-017 package 9, narrowed by D-285 to hedgerows, rows and landmark trees.                                                |
 | WP-2.19  | Horizon culling, memory governor           | open   | P-017 package 10.                                                                                                        |
 | WP-2.25  | Keybindings, settings, keyboard lock       | open   | P-019 package 6.                                                                                                         |
 | WP-2.26  | Swimming                                   | open   | P-019 package 7.                                                                                                         |
@@ -81,6 +83,8 @@ Open entries in `docs/decision-log.md`, each with what the code does today and a
 - [ ] **D-183** whether adventurers have children: recommended, no births; kin by claim through the record.
 - [ ] **P-030** and **P-031**'s remaining open questions (counts of schools, resonance scope, a claimed shard's field, raid size, the new age's threat; aspect opposition, borderland depth, keeps' guards, the history's length).
 - [ ] **P-027**'s other open questions (observer mode's clock, rally flags taken down or merged, several starts, the race's end, knowledge after a jump, Follow ticked on leaving and a cap on followed heroes, seeded combat, hostile factions in the roll, portal reach, gating high-level takeovers, multiplayer transport, the experience a grave holds, who takes a grave's gear, the party's size, crowding, the default population; armies and battles later).
+
+Decided on 2026-12-06: WP-2.50 signed off ("The trees look absolutely fabulous now"); D-277 to D-284 and D-294 to D-300 hold, D-285 with option (b), so D-080 and D-081 are superseded, WP-2.16 keeps GPU placement and WP-2.18 narrows to hedgerows, rows and landmark trees. Niklas's ask for more forest is P-038, WP-2.60.
 
 Decided on 2026-12-05: the painted saga (D-286, P-037 revised): the faceted look retired (D-028 superseded, D-230's clause on models superseded); `docs/design.md` Section 3 rewritten (version 0.8). The same day D-287 to D-293: the ink outline dropped (a selection outline on targets only); color and atmosphere per zone in a color script, from the director's brief in phase 4; the 3.5 ms budget at the G14, gaming PCs spending their headroom on a higher quality tier; film grain removed; WP-2.49 revised and WP-2.51 to WP-2.59 before WP-2.24, WP-2.56 after WP-2.10; the global drainage orienting the strokes; haze set per zone.
 
@@ -116,8 +120,7 @@ Decided on 2026-12-01: D-131 (the shared build budget stays at 8 ms), D-132 (zon
 Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): one line each, with the ids, the branch, the subject and the date. The merge that brings an id to `main` deletes its line.
 
 - D-272 to D-276: `claude/vigilant-bohr-26kl2c`, held for WP-2.49, the painterly style study (P-037), 2026-12-05.
-- WP-2.50, D-277 to D-285: `claude/nifty-tesla-j39ru4`, distant forest: the canopy shader, impostors and the tiers' distances, 2026-12-05.
-- WP-2.51 to WP-2.59, D-286 to D-293: `claude/zealous-keller-sxt976`, P-037 revised: the painted saga's direction and its packages, 2026-12-05.
+- D-301 to D-303: held for WP-2.60, more forest (P-038): the open biomes' density, the mountain valleys, gallery forest, 2026-12-06.
 
 ## Known Gaps
 
@@ -131,10 +134,10 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 - [x] One crack pixel on one frame of the benchmark's walk with generator 12 (at 46 s, about 414 m out under a near swell's silhouette): no hole (WP-2.42, D-229). The frame at four times the size has no crack pixel, and the pixel's ray enters the near swell's crest at a grazing half degree: the ray test and the rasterizer disagree on one sample.
 - [x] The smooth normal's parent of an edited tile of level 1 to 6 left the edits out, so a road's bank could show a faint shading step at morph 0 (D-226): the parent now takes the edits along the page's slope (WP-2.42b). Its tangents still skew near the cube's corners, as the slope's do.
 - [x] Soft ground's snow and rock patches had crisp, cutout outlines (WP-2.42, D-228). WP-2.42b gave them a thin ring, a ragged edge, drifts and hollows; WP-2.42c blurs every step of the edge over 0.8 m or most of a pixel on all ground (D-232), and the snow edge at walking height keeps its patches from level 12 to level 10. The granite walk still looks across a nearly even pale field (the ice sheet's bed under an overcast sky).
-- [ ] The canopy shell's forest edges still step along the mesh's cells on soft hills (WP-2.42b): the rim's geometry, not its shading.
+- [x] The canopy shell's forest edges still step along the mesh's cells on soft hills (WP-2.42b): the rim's geometry, not its shading. WP-2.50: no shell within 2 km, and beyond it the edge is a ragged row of clumps (D-282).
 - [x] Gray and cream "dirty" snow in some high ranges (Niklas, 2026-12-03): the ice sheet's bare bed and its bare rock, where dry air kept snow off (WP-2.44, D-247). The ice sheet is now firn, its steeper slopes blue ice, and snow's shade blue-gray.
 - [x] Cover edges in squares of 48 m on beaches (Niklas, 2026-12-03) and pale rectangles of the zones' 1.5 km cells (WP-2.44, D-245): warped and blended.
-- [ ] A forest's edge still runs straight at walking height where the level-6 forest density's ramp is straight (WP-2.44's beach walk): the trees, the shell and the ground's canopy color read the unwarped density together; warping one alone would part them.
+- [x] A forest's edge still runs straight at walking height where the level-6 forest density's ramp is straight (WP-2.44's beach walk): the trees, the shell and the ground's canopy color read the unwarped density together; warping one alone would part them. WP-2.50: all three read one cover with glades (D-296), so the edge frays into stands and meadows.
 - [ ] Biome borders at the 1.5 km scale come from the global cell under a jittered position in the tile synthesis and can show a straight stretch with a corner from afar (WP-2.44's field view from 300 m, right): a finer jitter there would change the world's tiles (`GENERATOR_VERSION`).
 - [ ] The overcast preset's deck lies about 900 m above the ground, below the high ranges' ridges, so their overcast renders are sunlit (WP-2.44); a higher deck, or a preset for mountains, is wanted to judge snow under cloud.
 - [ ] The ice sheet's blue ice shows as a pale ring round its rock outcrops (WP-2.44's ridges): where the firn thins on steeper ground before the rock; whether that reads as ice or as a halo is for Niklas.
@@ -144,10 +147,11 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 - [ ] Small bare rocks in snow can still read as a few dark dots on gentle snowfields seen from above (WP-2.45's edge views).
 - [ ] Trunks seen against the light stay near black (WP-2.46's conifer view): the crowns' fill (D-255) is for foliage only, so the firs' dark green crowns stand on black trunks.
 - [ ] Crown silhouettes stay polygonal at 7 to 10 sides, visible on a crown that fills a quarter of the screen (WP-2.46, D-252); option 3's leaf cards along the rim are the intended fix.
-- [ ] The leafless shell draws a pale wall behind bare trees in winter (WP-2.46's winter view, D-257); unchanged by WP-2.46.
+- [x] The leafless shell draws a pale wall behind bare trees in winter (WP-2.46's winter view, D-257); unchanged by WP-2.46. WP-2.50: no shell within 2 km, bare impostors in its place; the far shell's winter look is unchanged and not yet rendered.
 - [x] The trees' triangles per frame rose about sevenfold (0.12 M to 0.73 M at the walk's median, WP-2.46, D-256): the G14's NVIDIA GPU shows no cost (the walk at 89.5 fps with them, 78.4 without), so no middle model.
 - [ ] On smooth rock a layered-rock region can end in a straight, stepped seam with the strata's lines inside it (WP-2.42c renders, `rock-sandstone-oblique`): the dry rock's tint and strata switch across what looks like a tile's edge, which the per-face speckle hid before. To trace: the vertex's landform mask across a tile boundary.
-- [ ] Forest canopy over coarse mesh cells still shows angular light and dark patches on the foothills (WP-2.42c renders, `lowland-foothills-oblique`): the smooth normal interpolated across large triangles, no longer faces; finer canopy lumps or the shell at a finer level would soften them.
+- [ ] Forest canopy over coarse mesh cells still shows angular light and dark patches on the foothills (WP-2.42c renders, `lowland-foothills-oblique`): the smooth normal interpolated across large triangles, no longer faces; finer canopy lumps or the shell at a finer level would soften them. WP-2.50 paints the shell in domed clumps and draws it only beyond 2 km; the foothills view is not yet rendered again.
+- [x] The impostors cost 2.3 to 2.7 times the old near shell on lavapipe seen from 220 m over a forest (WP-2.50, D-285): every hidden impostor fragment runs, since a discarding fragment skips the early depth test there. On the G14 (2026-12-06) they cost nothing: the walk ran at 82.2 fps with them and 78.4 without.
 - [x] Soft canopy under snow showed a pattern of white crowns 40 and 10 m across, a dappled patchwork (WP-2.42b, D-228). WP-2.42c: a share of the ground's snow, gathering on crowns of 6 m only near the camera; from afar a dark frosted forest (D-233).
 - [x] WP-2.42b's cost per pixel was not settled on lavapipe. WP-2.42c's one smooth path is no dearer: the GPU wait at the median fell 7% on the summit and the walk (P-017's appendix); the G14 runs per switch are owed.
 - [ ] The `farmland` render view of seed 1983 lies in cloud in its own weather (both before and after WP-2.42); the farm valley is judged in fair weather (`WEATHER=fair`) and in the lowland views.

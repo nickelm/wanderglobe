@@ -17,6 +17,7 @@ import {
   TREE_WATER_MARGIN,
   GALLERY_ROW_WIDTH,
   GALLERY_ROWS,
+  CREST_PLACE,
   INSTANCE_FLOATS,
   LANDMARK_SHARE,
   placeTrees,
@@ -33,6 +34,7 @@ import {
   canopySeed,
   regionalTerm,
   standAt,
+  treeStandAt,
   STAND_HEIGHTS,
   LUMP,
   YOUNG_HEIGHT,
@@ -55,6 +57,7 @@ function data(
   k: TileKey,
   f: number | ((sx: number, sy: number) => number),
   biome: number = Biome.Taiga,
+  ground: (sx: number, sy: number) => number = () => 200,
 ): TileData {
   const n = TILE_STRIDE * TILE_STRIDE;
   const height = new Float32Array(n);
@@ -64,7 +67,7 @@ function data(
     for (let sx = -TILE_BORDER; sx <= TILE_TEXELS + TILE_BORDER; sx++) {
       tileSampleDirection(k, sx, sy, d);
       const i = (sy + TILE_BORDER) * TILE_STRIDE + sx + TILE_BORDER;
-      height[i] = sx < TILE_TEXELS / 2 ? -20 : 200;
+      height[i] = sx < TILE_TEXELS / 2 ? -20 : ground(sx, sy);
       material[i] = biome | (Math.round((typeof f === 'number' ? f : f(sx, sy)) * 255) << 24);
     }
   }
@@ -74,7 +77,7 @@ function data(
     material,
     lake: new Float32Array(n).fill(NO_LAKE),
     minHeight: -20,
-    maxHeight: 200,
+    maxHeight: 400,
   };
 }
 
@@ -115,8 +118,11 @@ describe('tree placement', () => {
     expect(count(dense)).toBeGreaterThan(8000);
     for (const v of dense.lists.values())
       for (let i = 0; i < v.length; i += INSTANCE_FLOATS) expect(v[i + 6]).toBeGreaterThan(0);
-    // Inside the forest, crowns only; whole trees along its edge.
-    expect(count(dense, 'tree-fir/whole') + count(dense, 'tree-pine/whole')).toBe(0);
+    // Inside the forest, crowns only; whole trees along its edge, and round the rare clearing
+    // in dense forest (D-296).
+    expect(count(dense, 'tree-fir/whole') + count(dense, 'tree-pine/whole')).toBeLessThan(
+      count(dense) * 0.01,
+    );
     const edged = placeTrees(
       t,
       data(k7, (_x, y) => (y < 8 ? 1 : 0.1)),
@@ -136,7 +142,11 @@ describe('tree placement', () => {
 
   it("grows the stand's kind: conifers in the cold, broadleaf in the warmth, acacia in dry heat", () => {
     const cold = placeTrees(t, data(k7, 1), opts, 1, climateOf(-5));
-    expect(count(cold, 'tree-fir') + count(cold, 'tree-pine')).toBe(count(cold));
+    // Every tree is a conifer; the glades (D-296) hold a few shrubs.
+    expect(count(cold, 'tree-fir') + count(cold, 'tree-pine')).toBe(
+      count(cold) - count(cold, 'tree-shrub'),
+    );
+    expect(count(cold, 'tree-shrub')).toBeLessThan(count(cold) * 0.01);
     const warm = placeTrees(t, data(k7, 1), opts, 1, climateOf(18));
     expect(count(warm, 'tree-fir') + count(warm, 'tree-pine')).toBe(0);
     expect(count(warm, 'tree-oak')).toBeGreaterThan(0);
@@ -161,15 +171,51 @@ describe('tree placement', () => {
     const height = buildModel(MODEL_SPECS['tree-fir']!, { noAo: true }).bounds.max[1];
     for (let i = 0; i < Math.min(fir.length, 200 * INSTANCE_FLOATS); i += INSTANCE_FLOATS) {
       const R = opts.radius;
-      const s = standAt(fir[i + 3]! * R, fir[i + 4]! * R, fir[i + 5]! * R, 1, 0, seed);
+      // Its own stand's, or near a border the stand across it (D-294).
+      const [x, y, z] = [fir[i + 3]! * R, fir[i + 4]! * R, fir[i + 5]! * R];
       const top = fir[i + 7]! * height;
-      expect(top).toBeGreaterThanOrEqual(s.height * (1 - LUMP) * 0.85 - 1e-3);
-      expect(top).toBeLessThanOrEqual(s.height * (1 + LUMP) * 1.1 + 1e-3);
+      const fits = [standAt(x, y, z, 1, 0, seed), treeStandAt(x, y, z, 1, 0, seed, 0)].some(
+        (s) =>
+          top >= s.height * (1 - LUMP) * 0.85 - 1e-3 && top <= s.height * (1 + LUMP) * 1.1 + 1e-3,
+      );
+      expect(fits).toBe(true);
       expect(top).toBeGreaterThanOrEqual(
         STAND_HEIGHTS.conifer[0] * YOUNG_HEIGHT * (1 - LUMP) * 0.85 - 1e-3,
       );
     }
     expect(CANOPY_THRESHOLD).toBe(0.42);
+  });
+
+  it('places the crest-only ring as a subset of the whole part, crests only (D-279)', () => {
+    // Ridges across the land every 1.6 km: 120 m above the plain at their line, gone 400 m out.
+    const m = ((Math.PI / 2) * PLANET_RADIUS) / (TILE_TEXELS << k7.level);
+    const ground = (sx: number) => {
+      const x = ((sx * m) % 1600) - 800;
+      return 200 + 120 * Math.max(0, 1 - Math.abs(x) / 400);
+    };
+    const d = data(k7, 1, Biome.Taiga, ground);
+    // The inland part: more than CREST_REACH from the fixture's coast.
+    const whole = placeTrees(t, d, opts, 1983, climateOf(0), { i: 1, j: 0 });
+    const crest = placeTrees(t, d, opts, 1983, climateOf(0), { i: 1, j: 0, crestOnly: true });
+    expect(count(crest)).toBeGreaterThan(0);
+    expect(count(crest)).toBeLessThan(count(whole) * 0.6);
+    const key = (v: Float32Array, i: number) => `${v[i]},${v[i + 1]},${v[i + 2]}`;
+    for (const [k, v] of crest.lists) {
+      const w = whole.lists.get(k)!;
+      const all = new Set<string>();
+      for (let i = 0; i < w.length; i += INSTANCE_FLOATS) all.add(key(w, i));
+      for (let i = 0; i < v.length; i += INSTANCE_FLOATS) {
+        expect(all.has(key(v, i))).toBe(true);
+        expect(v[i + 12]).toBeGreaterThanOrEqual(CREST_PLACE);
+      }
+    }
+    // On flat ground nothing stands proud.
+    const flat = placeTrees(t, data(k7, 1), opts, 1983, climateOf(0), {
+      i: 1,
+      j: 0,
+      crestOnly: true,
+    });
+    expect(count(flat)).toBe(0);
   });
 
   it('drops the trunk from crown-only trees and folds occlusion into the colors', () => {
