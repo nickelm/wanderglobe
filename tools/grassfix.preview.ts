@@ -6,9 +6,12 @@
  *
  *   npx vitest run --config vitest.tools.config.ts tools/grassfix.preview.ts
  *
- * Env: BEFORE (tools/out/wp249b/before), AFTER (tools/out/wp249b/after), OUT (tools/out/wp249b).
+ * Env: BEFORE (tools/out/wp249b/before), AFTER (tools/out/wp249b/after2), CHECK_BEFORE and
+ * CHECK_AFTER (tools/out/wp249b/check-before, check-after: the same views rendered with COVER=0),
+ * OUT (tools/out/wp249b).
  *
- * **The color check.** In each view, the carpet is where the render with the mix differs from
+ * **The color check**, on the renders without the ground cover (the carpet hides the cover's
+ * tufts, which would count as a change of color). In each view, the carpet is where the render with the mix differs from
  * the one without by more than 6 levels in any channel. Two numbers: the carpet's mean color
  * against the ground's under it (the same pixels without grass), and the ground's mean color in
  * the band of rows just beyond the carpet's far end against the carpet's just inside it (both
@@ -36,14 +39,20 @@ const VIEWS: { seed: string; view: string; label: string; look: string }[] = [
   {
     seed: '1983',
     view: 'gf-alpine',
-    label: 'ALPINE MEADOW',
-    look: 'the near carpet against the ground beyond it: the same hue, no rows',
+    label: 'ALPINE MOOR',
+    look: 'the moor at 1.7 m toward the peaks: low heather in the ground’s own purple, no rows, no line where it ends',
   },
   {
     seed: '1983',
     view: 'gf-rock',
     label: 'ROCK FROM 30 M',
-    look: 'the rock pavement: few tufts, no green lines where the carpet fades in',
+    look: 'the rock pavement from 30 m: bare but for a few tufts, the grass slope beside it grassed, no lines or dots where the carpet fades in',
+  },
+  {
+    seed: '1983',
+    view: 'gf-dry',
+    label: 'DRY GROUND FROM 30 M',
+    look: 'dry ground: sparse scrub in the ground’s color, no green carpet',
   },
   {
     seed: '1983',
@@ -148,13 +157,18 @@ function colorCheck(off: Image, mix: Image): string[] {
 
 it('lays out the grass fixes', () => {
   const before = env('BEFORE', join(import.meta.dirname, 'out', 'wp249b', 'before'));
-  const after = env('AFTER', join(import.meta.dirname, 'out', 'wp249b', 'after'));
+  const after = env('AFTER', join(import.meta.dirname, 'out', 'wp249b', 'after2'));
+  const checkBefore = env(
+    'CHECK_BEFORE',
+    join(import.meta.dirname, 'out', 'wp249b', 'check-before'),
+  );
+  const checkAfter = env('CHECK_AFTER', join(import.meta.dirname, 'out', 'wp249b', 'check-after'));
   const out = env('OUT', join(import.meta.dirname, 'out', 'wp249b'));
   mkdirSync(out, { recursive: true });
   const index: string[] = [
     '# WP-2.49 grass carpet: fixes after review',
     '',
-    'Made by `tools/grassfix.preview.ts` from the renders in `before/` (the study as signed off, `675f5aa` with the views) and `after/`: each view without grass and with the mix (G1 near, G2 beyond), at 640 × 360, noon, clear air.',
+    'Made by `tools/grassfix.preview.ts` from the renders in `before/` (the study as handed over, `675f5aa` with the review’s views) and `after2/` (the fixes): each view without grass and with the mix (G1 near, G2 beyond), at 640 × 360, noon, clear air.',
     '',
     '## Sheets',
     '',
@@ -165,7 +179,13 @@ it('lays out the grass fixes', () => {
     [after, 'off', 'AFTER, NO GRASS'],
     [after, 'mix', 'AFTER, MIX'],
   ];
-  const checks: string[] = ['', '## Color check', ''];
+  const checks: string[] = [
+    '',
+    '## Color check',
+    '',
+    'On the renders without the ground cover (`check-before/`, `check-after/`): the carpet is where the mix differs from no grass by more than 6 levels; its mean color against the ground’s under it, and just inside its far end against the ground just beyond. Luma in percent, chroma as the distance of the normalized rgb × 1000.',
+    '',
+  ];
   const rows = VIEWS.map((v) =>
     cols.map(([dir, t]) => load(join(dir, `render-${v.seed}-${v.view}-${t}.png`))),
   );
@@ -188,10 +208,11 @@ it('lays out the grass fixes', () => {
   );
   for (const v of VIEWS)
     index.push(`  - ${v.label.toLowerCase()} (${v.view}, seed ${v.seed}): ${v.look}.`);
-  VIEWS.forEach((v, r) => {
+  VIEWS.forEach((v) => {
+    const pick = (dir: string, t: string) => load(join(dir, `render-${v.seed}-${v.view}-${t}.png`));
     for (const [name, a, b] of [
-      ['before', rows[r]![0], rows[r]![1]],
-      ['after', rows[r]![2], rows[r]![3]],
+      ['before', pick(checkBefore, 'off'), pick(checkBefore, 'mix')],
+      ['after', pick(checkAfter, 'off'), pick(checkAfter, 'mix')],
     ] as const) {
       if (!a || !b) continue;
       for (const line of colorCheck(a, b))
