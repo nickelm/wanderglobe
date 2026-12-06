@@ -146,6 +146,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 
 - D-301 to D-303: held for WP-2.60, more forest (P-038): the open biomes' density, the mountain valleys, gallery forest, 2026-12-06.
 - D-323 to D-326: `claude/vigilant-bohr-26kl2c`, WP-2.49's revised scope (the painted saga's benchmark scene and prototypes), 2026-12-06.
+- D-327 to D-330: `claude/vigilant-bohr-26kl2c`, the painted saga after WP-2.49's review (strokes dropped, homely houses rather than brushed ones), 2026-12-06.
 
 ## Known Gaps
 
