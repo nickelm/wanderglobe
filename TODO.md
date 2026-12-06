@@ -1,6 +1,6 @@
 # TODO
 
-The live list. Detail lives in `docs/build-order.md` (packages) and `docs/decision-log.md` (decisions); this file says where things stand. Updated 2026-12-05.
+The live list. Detail lives in `docs/build-order.md` (packages) and `docs/decision-log.md` (decisions); this file says where things stand. Updated 2026-12-06.
 
 ## Now: Phase 2, Walkable World
 
@@ -40,6 +40,12 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 | WP-2.49  | The painted saga: bench and style frames   | open   | P-037 revised (D-291): the `saga` stills and path, prototypes behind switches; the first grass carpet work carries over. |
 | WP-2.50  | Distant forest                             | done   | D-277 to D-285, D-294 to D-300 hold; signed off 2026-12-06; the G14's walk at 82 fps.                                    |
 | WP-2.60  | More forest                                | open   | P-038: groves on the steppe, trees in mountain valleys, gallery forest; D-301 to D-303.                                  |
+| WP-2.61  | Interest baseline                          | open   | P-039; D-307, D-309; place in the run order: D-316.                                                                      |
+| WP-2.62  | Relief at 50 to 500 m                      | open   | P-039; D-310.                                                                                                            |
+| WP-2.63  | Landform stamps: framework, glacial        | open   | P-039; D-311.                                                                                                            |
+| WP-2.64  | Fields and boundaries                      | open   | P-039; D-313 open.                                                                                                       |
+| WP-2.65  | Streams                                    | open   | P-039; D-314 open.                                                                                                       |
+| WP-2.66  | Interest validation                        | open   | P-039; D-307.                                                                                                            |
 | WP-2.51  | The painted light                          | open   | P-037; the painted ramp, tinted shadows.                                                                                 |
 | WP-2.52  | The deep air                               | open   | P-037; D-293: haze per zone.                                                                                             |
 | WP-2.53  | The brush kit and terrain brushwork        | open   | P-037; D-292: flow from the global drainage.                                                                             |
@@ -51,15 +57,15 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 | WP-2.24  | Movement tuning                            | open   | P-019 package 5.                                                                                                         |
 | WP-2.23  | Flying mount                               | open   | P-019 package 4.                                                                                                         |
 | WP-2.5   | The zone tier                              | open   | D-069.                                                                                                                   |
-| WP-2.15  | Micro-relief by terrain type               | open   | P-017 package 6.                                                                                                         |
-| WP-2.32  | Meso relief                                | open   | P-022 package 4; D-117, D-121.                                                                                           |
+| WP-2.15  | Landform stamps on slopes, rock and sand   | open   | P-017 package 6, rescoped by P-039 (D-312).                                                                              |
+| WP-2.32  | Meso relief                                | open   | P-022 package 4, carried on by P-039; D-117.                                                                             |
 | WP-2.6   | Footpaths and game trails                  | open   | D-066.                                                                                                                   |
 | WP-2.10  | Clouds that move with the weather          | open   | P-018 option 5.                                                                                                          |
 | WP-2.56  | Painted skies                              | open   | P-037; after WP-2.10.                                                                                                    |
 | WP-2.16  | GPU placement and culling                  | open   | P-017 package 7, D-081; the near trees came with WP-2.50 (D-285).                                                        |
 | WP-2.33  | The near cover layer                       | open   | P-022 package 5; D-118, D-119.                                                                                           |
 | WP-2.17  | Local variation                            | open   | P-017 package 8; before WP-2.8.                                                                                          |
-| WP-2.34  | Micro detail                               | open   | P-022 package 6.                                                                                                         |
+| WP-2.34  | Micro detail                               | open   | P-022 package 6; micro-facets retired (D-312).                                                                           |
 | WP-2.37  | Natural caves as contained shapes          | open   | P-025 package 3; D-113.                                                                                                  |
 | WP-2.38  | Natural landmarks: fewer, varied, in place | open   | P-026, D-130; after WP-2.17 and WP-2.37.                                                                                 |
 | WP-2.7   | The diorama grammar and kit                | open   | D-070, D-073, D-074.                                                                                                     |
@@ -75,6 +81,7 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 
 Open entries in `docs/decision-log.md`, each with what the code does today and a recommendation.
 
+- [ ] **P-039** micro-terrain (`docs/proposals/micro-terrain.md`): D-313 fields and walls now on the interim cultural regions, hollow ways with phase 3; D-314 ponds now, brooks in WP-2.65; D-316 the run order of WP-2.61 to WP-2.66, beside P-040's (D-319). Recommended as in the proposal.
 - [ ] **D-096** the free camera: every build until phase 4, then `?dev`; P copies the view, G toggles collision; the wheel sets speed, not the field of view.
 - [ ] **P-002** the shape of the difficulty curve (cap 100 is set, D-052); **P-005** binding versus defeating an aspect.
 - [ ] **D-158** faction switching: recommended, a new game only for now.
@@ -83,6 +90,8 @@ Open entries in `docs/decision-log.md`, each with what the code does today and a
 - [ ] **D-183** whether adventurers have children: recommended, no births; kin by claim through the record.
 - [ ] **P-030** and **P-031**'s remaining open questions (counts of schools, resonance scope, a claimed shard's field, raid size, the new age's threat; aspect opposition, borderland depth, keeps' guards, the history's length).
 - [ ] **P-027**'s other open questions (observer mode's clock, rally flags taken down or merged, several starts, the race's end, knowledge after a jump, Follow ticked on leaving and a cap on followed heroes, seeded combat, hostile factions in the roll, portal reach, gating high-level takeovers, multiplayer transport, the experience a grave holds, who takes a grave's gear, the party's size, crowding, the default population; armies and battles later).
+
+Decided on 2026-12-06: interest density as a design target (D-307: something worth looking at every 10 to 20 seconds along roads and paths, measured by a metric the director computes) and rock outcrop, cliff and overhang meshes parked (D-308), in P-039's brief; `docs/design.md` version 0.9. At the proposal's review the same day: D-309 to D-312 and D-315 hold (the metric, relief at 50 to 500 m, stamps tracked and nudged by the director, the merge with the micro-facets retired, D-289's target held with each package meeting its line on the G14).
 
 Decided on 2026-12-06: WP-2.50 signed off ("The trees look absolutely fabulous now"); D-277 to D-284 and D-294 to D-300 hold, D-285 with option (b), so D-080 and D-081 are superseded, WP-2.16 keeps GPU placement and WP-2.18 narrows to hedgerows, rows and landmark trees. Niklas's ask for more forest is P-038, WP-2.60.
 
@@ -144,7 +153,7 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 - [ ] Biome borders at the 1.5 km scale come from the global cell under a jittered position in the tile synthesis and can show a straight stretch with a corner from afar (WP-2.44's field view from 300 m, right): a finer jitter there would change the world's tiles (`GENERATOR_VERSION`).
 - [ ] The overcast preset's deck lies about 900 m above the ground, below the high ranges' ridges, so their overcast renders are sunlit (WP-2.44); a higher deck, or a preset for mountains, is wanted to judge snow under cloud.
 - [ ] The ice sheet's blue ice shows as a pale ring round its rock outcrops (WP-2.44's ridges): where the firn thins on steeper ground before the rock; whether that reads as ice or as a halo is for Niklas.
-- [ ] Snow's finer patches follow noise, not the ground's shape (WP-2.45, D-248): curvature from the mesh changes with the level of detail, so gullies and ribs do not yet decide where snow lies; a level-independent field comes with WP-2.15 (moved there at sign-off).
+- [ ] Snow's finer patches follow noise, not the ground's shape (WP-2.45, D-248): curvature from the mesh changes with the level of detail, so gullies and ribs do not yet decide where snow lies; a level-independent field comes with WP-2.15 (moved there at sign-off; WP-2.15 now P-039's stamps on slopes, rock and sand).
 - [ ] WP-2.44's large snow blotch on the ridges' north side, 3 to 5 km out, stays one blotch (WP-2.45): the finer patches fade out from 3 km.
 - [ ] Snow's depth leaves the lee out (the fragment's patches take it, the vertex's estimate does not), and the meshes of `?cdlod=0` take no depth (WP-2.45, D-249).
 - [ ] Small bare rocks in snow can still read as a few dark dots on gentle snowfields seen from above (WP-2.45's edge views).
