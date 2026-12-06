@@ -36,6 +36,18 @@
  * depth) up to three quarters of a stop above the sky's (`surfaceExposure`). The air in front
  * of a surface is not raised, so far terrain still fades into the sky drawn.
  *
+ * The painted ramp (WP-2.51, P-037, D-286). The sun's light on a surface
+ * is not max(N·L, 0) but a wrapped Lambert with an eased terminator,
+ * R = ease((N·L + w) / (1 + w), s) (`paintedRamp`): the light reaches w past the
+ * terminator, and the turn from lit to unlit is softened over a band s of N·L
+ * round it. A face toward the sun still takes all of it. On the shadow side,
+ * by 1 − R times the terrain's shadow, the sky's light leans toward a cool
+ * shadow tint (`shadowTint`) by the material class's share (`shadow`), its
+ * luminance kept. Each lit material names its class (`RAMP`, P-037's table);
+ * the ground's is the default. `painted` 0 restores today's light exactly
+ * (pure Lambert, no tint), for comparison (`?light=lambert`, `LIGHT=lambert`,
+ * `TRY=lambert` or `OFF=ramp` in the benchmarks).
+ *
  * Positions: meshes are drawn camera-relative, so a fragment's
  * `positionWorld` is relative to the camera. The planet-centered position is
  * `positionWorld + eye`, in float32. Its error is about 0.1 m at R = 1,000 km,
@@ -43,13 +55,14 @@
  */
 import { Vector3 } from 'three/webgpu';
 import type { Node } from 'three/webgpu';
-import { clamp, dot, max, mix, normalize, select, uniform, vec3 } from 'three/tsl';
+import { clamp, dot, float, max, mix, normalize, select, uniform, vec3 } from 'three/tsl';
 import { moonlightFraction } from '../../../core/moon';
 import { DEG, KM, PLANET_RADIUS, PLANET_SCALE } from '../../../core/units';
 import type { Vec3d } from '../../../core/vec3d';
 import { AtmosphereNodes } from '../atmosphere/atmosphere';
 import { earthLikeAtmosphere, LUMA } from '../atmosphere/model';
 import { MOON_TINT } from '../atmosphere/skyView';
+import { srgbToLinear } from '../../common/palette';
 
 export type Vec3Node = Node<'vec3'>;
 
@@ -67,6 +80,78 @@ export interface LightAt {
   moonlight: Vec3Node;
   /** The moonlit sky's irradiance on a surface facing straight up (zero by day). */
   moonSky: Vec3Node;
+  /** The terrain's shadow alone, 1 in full sun: the painted ramp's shadow side reads it. */
+  terrainLit: Node<'float'>;
+}
+
+/**
+ * The painted ramp's parameters for one material class (P-037's table): `wrap` (w), how far
+ * the sun's light reaches past the terminator, as a share of N·L; `soft` (s), the band of N·L
+ * over which the terminator is eased; `shadow`, the share of the shadow tint in the sky's
+ * light on the shadow side. Numbers are baked into the shader; nodes vary per pixel.
+ */
+export interface RampClass {
+  wrap: number | Node<'float'>;
+  soft: number | Node<'float'>;
+  shadow: number | Node<'float'>;
+}
+
+/**
+ * The material classes of P-037's table that WP-2.51 lights (D-335). `ground` is the default:
+ * meadow, farmland, dirt and roads, grass, and the built kit (buildings, walls, bridges,
+ * portals) share it. `lambert` is today's light, for surfaces that keep their own (the forest's
+ * crowns, shell and impostors until WP-2.54, the water's body).
+ */
+export const RAMP = {
+  ground: { wrap: 0.1, soft: 0.15, shadow: 0.5 },
+  rock: { wrap: 0.05, soft: 0.1, shadow: 0.6 },
+  snow: { wrap: 0.2, soft: 0.25, shadow: 0.7 },
+  boulder: { wrap: 0.05, soft: 0.12, shadow: 0.6 },
+  bush: { wrap: 0.5, soft: 0.4, shadow: 0.6 },
+  figure: { wrap: 0, soft: 0.08, shadow: 0.4 },
+  smoke: { wrap: 0.5, soft: 0.4, shadow: 0.5 },
+  lambert: { wrap: 0, soft: 0, shadow: 0 },
+} as const satisfies Record<string, RampClass>;
+
+/**
+ * The shadow side's tint until the color script (WP-2.57) sets one per zone: P-037's example
+ * script's `shadowTint`, a muted blue (sRGB). D-336.
+ */
+export const SHADOW_TINT = '#4E6A92';
+
+const asFloat = (x: number | Node<'float'>): Node<'float'> =>
+  (typeof x === 'number' ? float(x) : x) as Node<'float'>;
+
+/**
+ * The painted ramp on N·L: R = ease((N·L + w) / (1 + w), s), where the ease is the identity
+ * above s/2, zero below −s/2, and the parabola that joins them smoothly in between
+ * ((t + s/2)² / 2s, continuous with its slope at both ends). With w = s = 0 it is max(N·L, 0).
+ */
+export function paintedRamp(
+  nDotL: Node<'float'>,
+  wrap: Node<'float'>,
+  soft: Node<'float'>,
+): Node<'float'> {
+  const t = nDotL.add(wrap).div(wrap.add(1));
+  const half = soft.mul(0.5);
+  const u = clamp(t.add(half), float(0), soft);
+  return select(t.greaterThanEqual(half), t, u.mul(u).div(max(soft.mul(2), 1e-6))) as Node<'float'>;
+}
+
+/** The CPU twin of `paintedRamp`. */
+export function paintedRampCpu(nDotL: number, wrap: number, soft: number): number {
+  const t = (nDotL + wrap) / (1 + wrap);
+  if (t >= soft / 2) return t;
+  const u = Math.min(soft, Math.max(0, t + soft / 2));
+  return (u * u) / Math.max(2 * soft, 1e-6);
+}
+
+/** An sRGB hex color as linear RGB scaled to a luminance of 1, the shadow tint's form. */
+export function tintOfLuminanceOne(hex: string): [number, number, number] {
+  const v = parseInt(hex.replace('#', ''), 16);
+  const c = [(v >> 16) & 255, (v >> 8) & 255, v & 255].map((x) => srgbToLinear(x / 255));
+  const y = c[0]! * LUMA[0] + c[1]! * LUMA[1] + c[2]! * LUMA[2];
+  return [c[0]! / y, c[1]! / y, c[2]! / y];
 }
 
 const smooth = (a: number, b: number, x: number) => {
@@ -261,6 +346,18 @@ export class PlanetLighting {
   /** The sun's elevation at the camera (rad) and how far night has fallen there (0..1), as of `update`. */
   sunElevation = Math.PI / 2;
   night = 0;
+  /**
+   * The painted ramp on (1, the default) or today's light (0: pure Lambert, no shadow tint),
+   * for comparison (WP-2.51). A uniform: switching it needs no new shaders.
+   */
+  readonly painted = uniform(1);
+  /** The shadow side's tint, linear RGB at a luminance of 1 (`setShadowTint`). */
+  readonly shadowTint = uniform(new Vector3(...tintOfLuminanceOne(SHADOW_TINT)));
+  /**
+   * The color script's scale on every class's shadow share (P-037's `shadowDepth`); 1 until the
+   * script (WP-2.57) sets it per zone (D-336).
+   */
+  readonly shadowDepth = uniform(1);
   /** The air: transmittance LUT, sky and scattering. */
   readonly atmosphere: AtmosphereNodes;
   /**
@@ -333,12 +430,49 @@ export class PlanetLighting {
       smooth(-14 * DEG, -10 * DEG, moonElevation);
   }
 
-  /** Sunlight at a planet-centered point: illuminance × atmosphere transmittance × clouds × terrain shadow. */
-  sunlightAt(p: Vec3Node): Vec3Node {
+  /** Sets the shadow side's tint from an sRGB hex color (its hue; the luminance is the sky's). */
+  setShadowTint(hex: string): void {
+    this.shadowTint.value.set(...tintOfLuminanceOne(hex));
+  }
+
+  /**
+   * Sunlight at a planet-centered point: illuminance × atmosphere transmittance × clouds ×
+   * terrain shadow. `terrainLit` is the terrain's shadow there if the caller has it already.
+   */
+  sunlightAt(p: Vec3Node, terrainLit?: Node<'float'>): Vec3Node {
     let t = this.atmosphere.sunTransmittance(p, true).mul(this.sunIlluminance);
     if (this.sunVisibility) t = t.mul(this.sunVisibility(p));
-    if (this.terrainShadow) t = t.mul(this.terrainShadow(p));
+    if (terrainLit) t = t.mul(terrainLit);
+    else if (this.terrainShadow) t = t.mul(this.terrainShadow(p));
     return t as Vec3Node;
+  }
+
+  /** The painted ramp on N·L for a material class (`paintedRamp`), with `painted` applied. */
+  ramp(nDotL: Node<'float'>, ramp: RampClass = RAMP.ground): Node<'float'> {
+    return paintedRamp(
+      nDotL,
+      asFloat(ramp.wrap).mul(this.painted),
+      asFloat(ramp.soft).mul(this.painted),
+    );
+  }
+
+  /**
+   * The sky's light on the shadow side: `sky` leaned toward the shadow tint, its luminance
+   * kept, by the class's share × `shadowDepth` × (1 − the ramp × the terrain's shadow).
+   * `lit` is the ramp's value at the surface (`ramp`).
+   */
+  shadowSky(
+    sky: Vec3Node,
+    lit: Node<'float'>,
+    at: LightAt,
+    ramp: RampClass = RAMP.ground,
+  ): Vec3Node {
+    const share = asFloat(ramp.shadow)
+      .mul(this.painted)
+      .mul(this.shadowDepth)
+      .mul(float(1).sub(clamp(lit, 0, 1).mul(at.terrainLit)));
+    const tinted = this.shadowTint.mul(dot(sky, vec3(...LUMA)));
+    return mix(sky, tinted, clamp(share, 0, 1)) as Vec3Node;
   }
 
   /**
@@ -406,30 +540,37 @@ export class PlanetLighting {
   }
 
   /**
-   * Radiance of a diffuse surface: sunlight by N·L, filtered by the air
+   * Radiance of a diffuse surface: sunlight by the painted ramp on N·L (`ramp`; with `painted`
+   * 0, by N·L), filtered by the air
    * between the point and the sun (red at sunset, zero in the planet's
    * shadow); sky light from the atmosphere's irradiance LUT by the sun's
    * elevation at the point, weighted by how much sky the normal sees and by
    * how far it leans toward the sun's side of the sky (`skyLean`); by
    * night the moon's light and its sky light the same way; and a faint night
-   * floor. Aerial perspective is applied separately (`applyAerial`).
-   * `normal` is a unit world-space normal; `relative` the camera-relative position.
+   * floor. On the shadow side the sky's light leans toward the shadow tint (`shadowSky`).
+   * Aerial perspective is applied separately (`applyAerial`).
+   * `normal` is a unit world-space normal; `relative` the camera-relative position; `ramp`
+   * the material's class (`RAMP`, the ground's by default).
    */
   shadeDiffuse(
     albedo: Vec3Node,
     normal: Vec3Node,
     relative: Vec3Node,
     at: LightAt = this.at(relative),
+    ramp: RampClass = RAMP.ground,
   ): Vec3Node {
     const sunFacing = dot(normal, this.sunDirection);
     const upFacing = dot(normal, at.up);
-    const direct = at.sunlight.mul(max(sunFacing, 0));
+    const lit = this.ramp(sunFacing, ramp).toVar();
+    const direct = at.sunlight.mul(lit);
     const skyFacing = upFacing.mul(0.5).add(0.5);
     // The sky is brighter toward the sun: a surface that leans toward the sun's azimuth takes
     // more of its light, one that leans away less, and level ground the same. In shadow and
     // through dusk this is what tells the terrain's facets apart.
     const sunward = sunFacing.sub(upFacing.mul(dot(at.up, this.sunDirection)));
-    const sky = at.sky.mul(skyFacing.mul(sunward.mul(this.skyLean).add(1)));
+    const sky = this.shadowSky(at.sky, lit, at, ramp).mul(
+      skyFacing.mul(sunward.mul(this.skyLean).add(1)),
+    );
     const night = vec3(0.55, 0.65, 1.0).mul(this.nightLight);
     const moon = at.moonlight
       .mul(max(dot(normal, this.moonDirection), 0))
@@ -454,11 +595,15 @@ export class PlanetLighting {
       .mul(this.sunIlluminance.mul(this.skyFill).mul(this.surfaceGain)) as Vec3Node;
     // Under cloud the sky's light is the cloud base's: gray, and dimmer the deeper the cloud.
     if (this.overcast) sky = overcastSky(sky, this.overcast(p));
+    const terrainLit = (
+      this.terrainShadow ? this.terrainShadow(p).toVar() : float(1)
+    ) as Node<'float'>;
     return {
       p,
       up,
+      terrainLit,
       // Surfaces are exposed above the sky under a low sun (`surfaceExposure`).
-      sunlight: this.sunlightAt(p).mul(this.surfaceGain).toVar() as Vec3Node,
+      sunlight: this.sunlightAt(p, terrainLit).mul(this.surfaceGain).toVar() as Vec3Node,
       // A lightning flash lights surfaces as a brief, bright sky; so do the explosions' flashes.
       sky: (this.localLight
         ? sky.add(this.flashAt(p)).add(this.localLight(relative))
