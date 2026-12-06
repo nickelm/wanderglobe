@@ -371,13 +371,17 @@ The finest vertex spacing near the player is 3 m: quadtree level 12 at the 500 k
 
 The GPU detail kernel has a CPU twin that evaluates the same function for point queries (the walker's feet, placement, line of sight), with a test bounding their difference at a centimeter. No readback of tiles serves the height function. D-012 holds unchanged. P-017.
 
-### D-080 · 2026-11-27 · holds · Impostors for lines and singles of trees
+### D-080 · 2026-11-27 · superseded · Impostors for lines and singles of trees
 
 Octahedral impostors, rendered at startup from the tree kit's specs, draw hedgerows, tree rows, riverside woods, landmark trees and forest-edge trees from 1.2 to about 4 km. Closed forest keeps the canopy shell at long range. P-017.
 
-### D-081 · 2026-11-27 · holds · Trees replace the canopy shell near the camera
+Superseded by D-278 and D-285 (2026-12-06): impostors draw every tree from 200 m to 2.6 km and the crests' trees to 5 km; hedgerows, rows and landmark trees to 4 km remain for WP-2.18.
+
+### D-081 · 2026-11-27 · superseded · Trees replace the canopy shell near the camera
 
 Near the camera, individual whole trees replace the canopy shell entirely, so a forest shows trunks and ground between them; the shell stays for long range, rising behind the last trees. The distance where one gives way to the other (about 1.5 km at the laptop tier) is set from the benchmark. It lands with GPU placement of trees, since one draw per quarter tile and kind cannot carry the count. P-017.
+
+Superseded by D-277 and D-285 (2026-12-06): trees replace the shell within 2 km, not 1.5 km, on the CPU's placement; GPU placement stays with WP-2.16.
 
 ### D-082 · 2026-11-27 · holds · The terrain benchmark runs inside phase 1
 
@@ -1403,9 +1407,11 @@ Confirmed (Niklas, 2026-12-02, review): the shards are placed in phase 3.
 
 **Question** (WP-2.50; Niklas: "dithered cross-fades between tiers"). **Built.** Each hand-over is a screen-space dither of interleaved gradient noise (`screenDither` in `impostorMaterial.ts`): the mesh tree draws a pixel where the dither is at least the impostor's share at its foot (`forestTierShare`), the impostor where it is under, so every pixel of the band belongs to one tier, never both, never neither; the impostors' fade at their range and the crests' at theirs dither the same way, and the impostor's coverage uses the dither with another offset so the two do not correlate. Nothing blends, so nothing sorts, and depth stays exact. The shell's rise is geometric (its height), not dithered: the crowns stand out of it as they fade. **Options considered.** Alpha to coverage (needs MSAA, which the scene does not use by default); a temporal dither (a moving pattern; without a temporal filter it flickers).
 
-### D-285 · 2026-12-05 · open · WP-2.50's place among WP-2.16 and WP-2.18, and its browser check
+### D-285 · 2026-12-05 · holds · WP-2.50's place among WP-2.16 and WP-2.18, and its browser check
 
 **Question.** WP-2.50 did part of two later packages on the CPU's placement: whole trees replace the near shell (WP-2.16, D-081, at 2 km rather than D-081's 1.5 km) and octahedral impostors from a startup atlas (WP-2.18, D-080, which kept impostors for lines and singles and the shell for closed forest). The brief's last criterion, 60 fps on the benchmark scene in the browser, cannot be measured here (no GPU). **Today.** The CPU places every tree within 2.6 km and the crests' trees to 5 km; the GPU draws impostors for all of them (267,167 on the floor view, 106,181 at the edge, 42,185 on the vista). On lavapipe the tier costs nothing the runs resolve on the floor, about 30% at the edge at walking height and 2.3 to 2.7 times from 220 m over the edge (2,087 and, after D-299 and D-300, 1,794 ms against 776 with `OFF=impostors`, which draws the shell near as before), where lavapipe runs every hidden, discarding fragment; a desktop GPU's early depth test rejects most of them. **Options.** (a) WP-2.16 keeps GPU placement, indirect draws and culling, now for the mesh trees and the impostors, and its "trees replace the near shell" is done; WP-2.18 narrows to hedgerows, rows and landmark trees out to 4 km in the crest manner, from the same atlas. (b) As (a), and D-080 is superseded by D-278 (impostors for every tree in the band, not only lines and singles), D-081's 1.5 km by D-277's 2 km. **Recommendation.** (b), after Niklas's run on the G14: `npm run build`, `npm run preview`, then `npm run bench` with `PATHS=walk,summit` (and `OFF=impostors` for the cost of the tier), plus the three views by hand with the free camera, `?mode=fly&cam=lat,lon,altitude,heading,pitch,fov` (degrees, meters above the sphere): the floor `-42.9984,110.6377,426,225,2,60`, the edge `-3.5384,117.7632,104,247.5,1.5,60`, the vista `-54.3407,-107.315,1863,225,-3,60` (seed 1983). If the summit falls under 60 fps, the first levers are the impostor range (2.6 → 2 km halves the count) and the crest range.
+
+**Decision** (Niklas, 2026-12-06, signing off WP-2.50): (b). On the G14's NVIDIA GPU at 2880 × 1800 the walk ran at 82.2 fps with the impostors and 78.4 without, the summit at 87.8 and 88.0: on a desktop GPU the tier costs nothing the runs resolve. WP-2.16 keeps GPU placement and culling; WP-2.18 narrows to hedgerows, rows and landmark trees; D-080 and D-081 are superseded.
 
 ### D-294 · 2026-12-05 · holds · Stands with rough borders that mix at their seams
 

@@ -158,27 +158,28 @@ WP-2.1 to WP-2.8 come from P-016, which holds their design and the figures they 
 27. WP-2.36 Indoor light and the transition (2.36a the light inside, 2.36b the dark clear and the culling)
 28. WP-2.49 The painterly style study (P-037)
 29. WP-2.50 Distant forest: the painted canopy, impostors and the tiers
-30. WP-2.24 Movement tuning
-31. WP-2.23 Flying mount
-32. WP-2.5 The zone tier
-33. WP-2.15 Micro-relief by terrain type
-34. WP-2.32 Meso relief
-35. WP-2.6 Footpaths and game trails
-36. WP-2.10 Clouds that move with the weather
-37. WP-2.16 GPU placement and culling; trees replace the near shell
-38. WP-2.33 The near cover layer
-39. WP-2.17 Local variation
-40. WP-2.34 Micro detail
-41. WP-2.37 Natural caves as contained shapes
-42. WP-2.38 Natural landmarks: fewer, varied, in place
-43. WP-2.7 The diorama grammar and kit
-44. WP-2.8 Ambient placement
-45. WP-2.28 Lamps and smoke
-46. WP-2.18 Impostors for lines and singles
-47. WP-2.19 Horizon-map culling and the memory governor
-48. WP-2.25 Keybindings, settings and keyboard lock
-49. WP-2.26 Swimming
-50. WP-2.27 Gamepad
+30. WP-2.60 More forest: groves on the steppe, trees in mountain valleys (P-038)
+31. WP-2.24 Movement tuning
+32. WP-2.23 Flying mount
+33. WP-2.5 The zone tier
+34. WP-2.15 Micro-relief by terrain type
+35. WP-2.32 Meso relief
+36. WP-2.6 Footpaths and game trails
+37. WP-2.10 Clouds that move with the weather
+38. WP-2.16 GPU placement and culling; trees replace the near shell
+39. WP-2.33 The near cover layer
+40. WP-2.17 Local variation
+41. WP-2.34 Micro detail
+42. WP-2.37 Natural caves as contained shapes
+43. WP-2.38 Natural landmarks: fewer, varied, in place
+44. WP-2.7 The diorama grammar and kit
+45. WP-2.8 Ambient placement
+46. WP-2.28 Lamps and smoke
+47. WP-2.18 Impostors for lines and singles
+48. WP-2.19 Horizon-map culling and the memory governor
+49. WP-2.25 Keybindings, settings and keyboard lock
+50. WP-2.26 Swimming
+51. WP-2.27 Gamepad
 
 Every terrain package (WP-2.11 to WP-2.19) ends with the benchmark of WP-1.11 and its table in P-017's appendix; every ground-detail package but the kit (WP-2.29, WP-2.30, WP-2.32 to WP-2.34) with the same benchmark and its table in P-022's appendix.
 
@@ -415,9 +416,9 @@ P-017, package 6: hillocks on soft ground first, then the other kinds one at a t
 
 **Done when:** Niklas signs off the look on the renders.
 
-### WP-2.16 GPU placement and culling; trees replace the near shell
+### WP-2.16 GPU placement and culling
 
-P-017, package 7 (D-081): compute placement of cover and trees into instance buffers, indirect draws, GPU frustum and distance culling; CPU records only for items with colliders; whole trees to about 1.5 km and the shell beyond them only.
+P-017, package 7 (D-081): compute placement of cover and trees into instance buffers, indirect draws, GPU frustum and distance culling; CPU records only for items with colliders. WP-2.50 already replaced the near shell by trees, on the CPU's placement (mesh trees to 200 m, impostors to 2.6 km, crests to 5 km, the shell beyond 2 km, D-277); this package moves that placement and its culling to the GPU and keeps WP-2.50's tiers and pattern (D-285).
 
 **Done when:** the same seed places the same items as the CPU did (a comparison test), the layers' main-thread time is under 0.5 ms, and the walk path through closed forest holds the frame budget.
 
@@ -429,7 +430,7 @@ P-017, package 8: patches with character, color patches, clustered scatter, moss
 
 ### WP-2.18 Impostors for lines and singles
 
-P-017, package 9: an atlas built at startup from the tree specs; impostors from 1.2 to 4 km with a cross-fade.
+P-017, package 9, narrowed by D-285: WP-2.50 built the atlas (D-278) and draws every tree's impostor to 2.6 km and the crests' to 5 km. What remains: hedgerows, tree rows, riverside woods and landmark trees out to 4 km in the crests' manner, from the same atlas.
 
 **Done when:** hedgerows and landmark trees read at 4 km in the `range` and summit views with no popping at the cross-fade.
 
@@ -775,7 +776,7 @@ P-037 (Niklas, 2026-12-05: a painterly style rather than cel shading; realistic 
 
 **Done when:** contact sheets per view and per treatment, the GPU time of each treatment on the walk path (lavapipe, and a block for the G14), a note on each treatment's cost and a recommendation, open D-entries for the style's choices; the default scene renders as before by a pixel diff; `npm run check` passes; Niklas chooses.
 
-### WP-2.50 Distant forest: the painted canopy, impostors and the tiers
+### WP-2.50 Distant forest: the painted canopy, impostors and the tiers — done
 
 Niklas, 2026-12-05: the canopy shell appeared too close to the player and looked ugly; individual trees appeared too late; the shell was uniformly shaded. The scope, in his order, each step checked on three views (the forest floor at walking height, a forest edge from 350 m, a hilltop vista over forested valleys) with renders and frame times before the next: (1) a painted canopy shader for the shell, clumps from cellular noise shaded as small domes, dark gaps with soft occlusion, a warm rim and translucency at a low sun, the palette's colors per species and biome with variation per clump, feathered at edges and clearings by the density, broken against the sky; (2) octahedral impostors per species, color, normals and depth baked without light, one instanced quad per tree blending the nearest views, lit by the sun, the day and the weather, from about 150–250 m to 2–3 km and on ridge crests farther; (3) the tiers' distances and dithered cross-fades, the shell only beyond the impostors and a little below their tops, one palette and light model in all three, with every distance a tunable constant. Then, from his look in the browser the same day: the forest's pattern, stands with rough mixed borders and mixed kinds instead of Voronoi plates, glades where the forest thins, spotty forest on steep slopes, and groves in the open.
 
@@ -800,7 +801,15 @@ Built 2026-12-05, handed over. **The audit** (before): instanced crowns in stand
 
 `OFF=impostors` draws the crown-only mesh trees within 200 m and the shell from the eye outward, as before the package. Against it the impostors cost about 30% at the edge at walking height and 2.3 to 2.7 times from 220 m above it, where about 100,000 of them cover most of the frame; on lavapipe every discarding fragment runs before its depth test, while a desktop GPU rejects most hidden ones early, so the G14 decides the cost (D-285). On the floor they cost nothing the runs resolve.
 
-Not verified: 60 fps in the browser (no GPU here; D-285 has the G14 commands); the far shell in winter; any GPU but lavapipe. D-285 is open: WP-2.50's relation to WP-2.16 and WP-2.18.
+Not verified at handover: 60 fps in the browser (no GPU here; D-285 had the G14 commands); the far shell in winter; any GPU but lavapipe.
+
+Signed off 2026-12-06 (Niklas: "The trees look absolutely fabulous now. There is likely a slowdown, but I say it is worth it."; the forest's edge from walking height in his screenshot, "to show how nice the boundary looks"). D-277 to D-284 and D-294 to D-300 hold; D-285 holds with option (b). His run on the G14's NVIDIA GPU (RTX 5070 Ti Laptop, D3D12) at 2880 × 1800: the walk at 82.2 fps with a median GPU render time of 10.6 ms (78.4 fps with `OFF=impostors`), the summit at 87.8 fps with 8.9 ms (88.0 with `OFF=impostors`). On a desktop GPU the impostors cost nothing the runs resolve and the walk runs faster with them than with the near shell and crown-only meshes, as D-285 expected: the hidden fragments that dominated lavapipe are rejected early. The 60 fps criterion holds on both paths. Both paths run slower than WP-2.46's run (89.5 and 105 fps), the summit, which has no trees, by as much as the walk, so the difference lies outside the forest (other packages merged since, or the machine's state) and is left to WP-2.19's measurements. His suggestions for the world's forest, more trees on the steppe and trees in mountain valleys below the treeline, are P-038 and WP-2.60.
+
+### WP-2.60 More forest: groves on the steppe, trees in mountain valleys
+
+P-038 (Niklas, 2026-12-06, signing off WP-2.50: "get trees to be more prevalent in the world … below the treeline, you should be able to get trees in the mountains too"). The scope, in the world's forest map (`src/world/forest.ts`, `tileSynth.ts`), each part behind its own constant: the open biomes' base density raised (temperate grassland, shrubland, savanna and wetland to about 0.3, moorland and tundra a little), so WP-2.50's glades and groves turn the steppe into open land with copses (D-301); alpine, tundra and moorland cells below the treeline take the forest their climate would give without the height class, cut by the treeline at the fine height, with a wider treeline band where the forest thins and shortens (D-302); gallery forest along rivers and lakes in dry country from the river index (D-303). A `GENERATOR_VERSION` bump; the world graph's movement and line of sight read the new map.
+
+**Done when:** the forested share of land per biome on five seeds before and after (`tools/diversity.preview.ts`); renders of a steppe, a mountain valley below the treeline, a treeline seen from the valley and a dry river, each from walking height, 300 m and 2 km, before and after; the benchmark's walk and summit on lavapipe and Niklas's G14 command block; `npm run check` passes.
 
 ## Phase 3: History simulation — next
 
