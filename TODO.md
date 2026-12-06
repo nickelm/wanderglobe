@@ -121,6 +121,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 
 - D-272 to D-276: `claude/vigilant-bohr-26kl2c`, held for WP-2.49, the painterly style study (P-037), 2026-12-05.
 - D-301 to D-303: held for WP-2.60, more forest (P-038): the open biomes' density, the mountain valleys, gallery forest, 2026-12-06.
+- D-304 to D-306: `claude/vigilant-bohr-26kl2c`, held for WP-2.49's fixes after review (the grass carpet: its roots, its field off the frame, its kinds), 2026-12-06.
 
 ## Known Gaps
 
