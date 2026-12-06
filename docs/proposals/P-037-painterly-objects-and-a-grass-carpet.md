@@ -1,6 +1,6 @@
 # P-037: Painterly objects and a grass carpet
 
-Status: in build order
+Status: in build order (WP-2.49 handed over 2026-12-05; D-272 to D-276 open)
 Date: 2026-12-05
 Origin: Niklas, after WP-2.36a (2026-12-05)
 Phase: 2 (the study and the look), 5 (the figures of the adventurers)
