@@ -25,7 +25,7 @@ import { buildModel } from './builder';
 import { painterly, softNormals, styledInk, styledSurface } from './painterly';
 import type { BuiltModel } from './builder';
 import { modelSpec } from './library';
-import type { PlanetLighting } from '../../world/lighting/planetLighting';
+import type { PlanetLighting, RampClass } from '../../world/lighting/planetLighting';
 
 type V3 = Node<'vec3'>;
 
@@ -59,12 +59,17 @@ export const INK_LINEAR: [number, number, number] = [0.0103, 0.011, 0.0123];
 /**
  * The flat-shaded material of a built model placed camera-relative: the vertex color
  * times the baked occlusion, lit by the planet's sun, sky and night light at the model's
- * position. Both sides, so thin parts read from behind.
+ * position. Both sides, so thin parts read from behind. `ramp` is the model's class of the
+ * painted ramp (WP-2.51; the ground's by default).
  */
-export function litModelMaterial(lighting: PlanetLighting): MeshBasicNodeMaterial {
+export function litModelMaterial(
+  lighting: PlanetLighting,
+  ramp?: RampClass,
+): MeshBasicNodeMaterial {
   const m = new MeshBasicNodeMaterial({ side: DoubleSide });
   const albedo = attribute('color', 'vec3').mul(attribute('ao', 'float')) as V3;
-  const today = () => lighting.shadeDiffuse(albedo, normalWorld as V3, positionWorld as V3);
+  const today = () =>
+    lighting.shadeDiffuse(albedo, normalWorld as V3, positionWorld as V3, undefined, ramp);
   if (!painterly.compiled) m.colorNode = today();
   else {
     // The painterly study (WP-2.49): the treatment the uniform picks.

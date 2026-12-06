@@ -58,6 +58,7 @@ import type { PropKind, PropSite } from '../../../world/props';
 import { buildModel } from '../../common/models/builder';
 import { MODEL_SPECS } from '../../common/models/library';
 import type { InfraScene } from '../infra/infraScene';
+import { RAMP } from '../lighting/planetLighting';
 import type { PlanetLighting } from '../lighting/planetLighting';
 import type { TerrainRenderer } from '../terrain/terrainRenderer';
 
@@ -348,7 +349,7 @@ export class PropLayer {
     const normal = normalize(ax.mul(n0.x).add(up.mul(n0.y)).add(az.mul(n0.z))) as V3;
     const albedo = attribute('color', 'vec3').mul(params.z) as V3;
     m.colorNode = lighting.applyAerial(
-      lighting.shadeDiffuse(albedo, normal, positionWorld as V3),
+      lighting.shadeDiffuse(albedo, normal, positionWorld as V3, undefined, RAMP.boulder),
       apInscatter as V3,
       apTransmittance as V3,
     );

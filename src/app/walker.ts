@@ -22,6 +22,7 @@ import {
 } from '../render/common/models/threeModel';
 import type { SpherePlace } from '../render/common/sphereMove';
 import type { ChaseRig, ChaseTarget } from '../render/world/camera/chaseCamera';
+import { RAMP } from '../render/world/lighting/planetLighting';
 import type { PlanetLighting } from '../render/world/lighting/planetLighting';
 import { inkScale, inkShown } from '../render/common/models/painterly';
 import { indoorModelMaterial } from '../render/world/infra/tunnelLayer';
@@ -234,7 +235,9 @@ export class WalkerFigure {
     const geometry = modelGeometry(libraryModel('figure-walker'));
     const lit = new Mesh(
       geometry,
-      indoor ? indoorModelMaterial(lighting, indoor) : litModelMaterial(lighting),
+      indoor
+        ? indoorModelMaterial(lighting, indoor, RAMP.figure)
+        : litModelMaterial(lighting, RAMP.figure),
     );
     const ink = new Mesh(geometry, inkModelMaterial(this.inkOffset, lighting));
     lit.frustumCulled = ink.frustumCulled = false;

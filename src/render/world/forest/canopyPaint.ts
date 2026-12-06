@@ -47,6 +47,7 @@ import {
   vec3,
 } from 'three/tsl';
 import { cellHashNode, hashBitsNode } from '../../common/canopyNode';
+import { RAMP } from '../lighting/planetLighting';
 import type { LightAt, PlanetLighting } from '../lighting/planetLighting';
 
 type F = Node<'float'>;
@@ -290,7 +291,8 @@ export function canopyLight(
     )
     .add(albedo.mul(vec3(...LOW_SUN.translucencyTint)).mul(through.mul(LOW_SUN.translucency)))
     .mul(low);
-  return L.shadeDiffuse(albedo, normal, relative, at)
+  // Today's Lambert under the forest's own wrap: the painted ramp's crowns wait for WP-2.54.
+  return L.shadeDiffuse(albedo, normal, relative, at, RAMP.lambert)
     .add(albedo.mul(at.sunlight).mul(wrap))
     .add(at.sunlight.mul(lowLight)) as V3;
 }
