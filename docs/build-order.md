@@ -888,9 +888,13 @@ _Before D-327:_ the brush kit painted in code at startup (stroke sets in a textu
 
 Ground cover and grass take the ground's brushed albedo at the root, computed by the terrain's own function; grass, flowers and reeds face the local up; bushes, shrubs and hedges become clumps with spherical normals; brushed crowns and bark (P-035); a transmitted warm rim on crowns against the sun; near crowns, far models and the shell on one dab scale. WP-2.33's grass carpet and WP-2.50's distant forest follow the same rules. **Done when:** grass at the forest's edge (still 2) shows no seam against the ground; crowns read as painted masses at 2, 50 and 350 m; at most 0.6 ms.
 
+**Decided** 2026-12-06 (D-331): trunks and branches take a procedural bark texture and crowns a foliage texture, in the painted ground's manner rather than brush daubs.
+
 ### WP-2.55 Painted objects
 
 Smooth normals with creases above about 40° in the model builder; brushed materials per material class (plaster, stone, timber, thatch, tile) in world-space triplanar along each part's axes; color per part with gradients in place of per-face schemes; the ink hull removed (D-287); the walker, props, landform props, bridges, walls, portals, bores and throats repainted; P-028's cozy proportions where Niklas accepts them. Open again since WP-2.49's review (D-328): brushed color as in D-272's treatment B, or homely houses (P-028: chunkier, cozier forms, soft shading, wrapped light, flat color per part with gentle gradients, no brush daubs), the recommendation; with homely houses no brush kit is built, and "brushed materials" above become flat colors with gradients. **Done when:** the walled town (still 6) reads as one painting with the ground; the silhouette check still identifies every model; the town view's budgets hold, at most 0.3 ms net.
+
+**Decided** 2026-12-06 (D-328, D-331): homely houses, no brush daubs; houses, walls, bridges, portals and props take procedural material textures (plaster, stone, timber, thatch, tile) in the painted ground's manner, fading to the mean color with distance.
 
 ### WP-2.56 Painted skies
 

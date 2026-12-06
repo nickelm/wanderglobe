@@ -51,8 +51,8 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 | WP-2.53  | The ground's last facets retired           | open   | P-037; narrowed by D-327: smooth road profiles, no micro-facets; no brush kit, no terrain strokes.                                                                                                    |
 | WP-2.57  | The color script                           | open   | P-037; D-288: color and air per zone; D-290: no grain.                                                                                                                                                |
 | WP-2.58  | The soft glow                              | open   | P-037; the glow per zone; D-325: a player setting to switch it off.                                                                                                                                   |
-| WP-2.54  | Vegetation in the paint                    | open   | P-037, P-035.                                                                                                                                                                                         |
-| WP-2.55  | Painted objects                            | open   | P-037; D-287: no ink outline; P-028; D-328 open: brushed color or homely houses.                                                                                                                      |
+| WP-2.54  | Vegetation in the paint                    | open   | P-037, P-035; D-331: bark and foliage textures.                                                                                                                                                       |
+| WP-2.55  | Painted objects                            | open   | P-037; D-287: no ink outline; P-028; D-328: homely houses; D-331: procedural textures.                                                                                                                |
 | WP-2.59  | Readability                                | open   | P-037.                                                                                                                                                                                                |
 | WP-2.24  | Movement tuning                            | open   | P-019 package 5.                                                                                                                                                                                      |
 | WP-2.23  | Flying mount                               | open   | P-019 package 4.                                                                                                                                                                                      |
@@ -93,7 +93,6 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 
 Open entries in `docs/decision-log.md`, each with what the code does today and a recommendation.
 
-- [ ] **D-328** brushed objects (D-272's treatment B, `?objects=b`) or homely houses (P-028: chunkier, cozier forms, soft shading, no brush daubs): recommended, homely houses with soft forms and wrapped light, no daubs, built with P-028 in WP-2.55. Niklas: "More homely houses may instead be the answer."
 - [ ] **P-039** micro-terrain (`docs/proposals/P-039-micro-terrain.md`): D-313 fields and walls now on the interim cultural regions, hollow ways with phase 3; D-314 ponds now, brooks in WP-2.65; the run order of both proposals in D-319. Recommended as in the proposal.
 - [ ] **D-096** the free camera: every build until phase 4, then `?dev`; P copies the view, G toggles collision; the wheel sets speed, not the field of view.
 - [ ] **P-002** the shape of the difficulty curve (cap 100 is set, D-052); **P-005** binding versus defeating an aspect.
@@ -103,6 +102,8 @@ Open entries in `docs/decision-log.md`, each with what the code does today and a
 - [ ] **D-183** whether adventurers have children: recommended, no births; kin by claim through the record.
 - [ ] **P-030** and **P-031**'s remaining open questions (counts of schools, resonance scope, a claimed shard's field, raid size, the new age's threat; aspect opposition, borderland depth, keeps' guards, the history's length).
 - [ ] **P-027**'s other open questions (observer mode's clock, rally flags taken down or merged, several starts, the race's end, knowledge after a jump, Follow ticked on leaving and a cap on followed heroes, seeded combat, hostile factions in the roll, portal reach, gating high-level takeovers, multiplayer transport, the experience a grave holds, who takes a grave's gear, the party's size, crowding, the default population; armies and battles later).
+
+Decided on 2026-12-06: D-328 as recommended, homely houses with no brush daubs; D-331, procedural material textures on houses, objects, trunks and crowns, since the world has moved away from flat shading.
 
 Decided on 2026-12-06: WP-2.49 signed off ("I believe overall this is the right direction, but not the strokes"): the strokes dropped and removed, no brush strokes on the terrain (D-327, superseding D-292 and D-324; WP-2.53 narrows to smooth road profiles and no micro-facets); D-323 and D-325 hold, the fog and the glow each switchable by the player, the fog lessened up close; D-326 holds amended, the air then the glow; streets outside walls accepted; D-328 open. D-329 and D-330 were reserved and are unused.
 
