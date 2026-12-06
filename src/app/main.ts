@@ -1131,6 +1131,7 @@ async function main(): Promise<void> {
       // The walker on the layered ground over its surface, its center kept off the walls.
       const ground = new LayeredGround(edits.layers, (d) => walker.groundAt(d), WALKER_INSET);
       walker.layersAt = edits.layers.empty ? null : (d, feet, reach) => ground.at(d, feet, reach);
+      walker.aboveAt = edits.layers.empty ? null : (d, feet) => ground.above(d, feet);
       globe.terrain.setWorld({
         synth,
         seed: params.seed,

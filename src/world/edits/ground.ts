@@ -13,7 +13,7 @@
  *   open to the sky, and the walls themselves, each a column of masonry whose top is its only
  *   surface (nothing under it can be stood on).
  *
- * Three queries over these:
+ * Four queries over these:
  *
  * - **Floor**: the highest surface at or below the feet plus `reach` (the step height), over
  *   every domain that holds the direction; −Infinity where there is none (the column is rock
@@ -22,6 +22,7 @@
  *   (Infinity in the open).
  * - **Wall**: whether a body of a height can stand at a place: no floor within reach, or a
  *   ceiling lower than its head.
+ * - **Above**: the lowest surface over the feet, where a body in the rock is lifted to.
  *
  * Each layer stays a height field (2.5D), so the controller's rules, slope, step and fall,
  * keep their meaning on every layer. `inset` keeps a body's center that far off a bore's or a
@@ -423,6 +424,18 @@ export class LayeredGround {
   /** The ceiling (m) over the floor at `floor` m, the highest at or under it (Infinity in the open). */
   ceiling(d: Readonly<Vec3d>, floor: number): number | null {
     return this.at(d, floor, 1e-6)?.ceiling ?? null;
+  }
+
+  /**
+   * The lowest surface over `feet` m at unit direction `d`: where a body found in the rock (the
+   * terrain risen past its feet) is lifted to; null where there is none or the terrain is not
+   * known yet.
+   */
+  above(d: Readonly<Vec3d>, feet: number): number | null {
+    if (!this.column(d)) return null;
+    const list = this.surfaces;
+    for (let k = list.length - 1; k >= 0; k--) if (list[k]!.h > feet) return list[k]!.h;
+    return null;
   }
 
   /** The highest surface at `d` (the hill over a tunnel): where a body is put down from above. */
