@@ -10,8 +10,8 @@
  * switches layers off, ?benchTry=prepass switches trials on, ?timestamps=0 runs without GPU
  * timestamp queries), ?prepass=0 (and ?prepassPush=, ?prepassSlope=, ?prepassUnits=), ?singleSided=0, ?holes=0 and ?lists=old
  * (WP-2.11b's terrain changes, each switchable), ?objects=a|b|c and ?grass=g1|g1d|g2|mix (the
- * painterly style study's treatments, WP-2.49), ?saga=strokes,air,glow (the painted saga's
- * prototypes, WP-2.49's revised scope; `saga` for all three).
+ * painterly style study's treatments, WP-2.49), ?saga=air,glow (the painted saga's
+ * prototypes, WP-2.49's revised scope; `saga` for both).
  */
 import { SEGMENT_LIST_LEVELS } from '../render/common/water/riverTables';
 import type { BuildScheduler } from '../render/common/buildScheduler';
@@ -331,8 +331,8 @@ async function main(): Promise<void> {
   // The painterly style study (WP-2.49): ?objects= builds the objects' treatments (before the
   // scene's materials) and shows one; ?grass= draws a grass carpet. Off by default.
   if (!enablePainterly(query.get('objects'))) prepareTrials(query.get('benchTry'));
-  // The painted saga's prototypes (WP-2.49): ?saga=strokes,air,glow builds their shaders with
-  // the scene and switches them on. Off by default.
+  // The painted saga's prototypes (WP-2.49): ?saga=air,glow builds the air's shaders with the
+  // scene and switches them on. Off by default.
   const sagaTrials = sagaTrialNames(query.get('saga'));
   enableSagaStudy(sagaTrials.join(','));
   const globe = new WorldScene(renderer, { radius, grid, input: false });

@@ -1,13 +1,13 @@
 /**
  * The painted saga's contact sheets and checks (WP-2.49, P-037): reads the renders that
- * tools/render.preview.ts wrote with VIEWS=saga and TREATMENTS=today,strokes,air,glow,saga
+ * tools/render.preview.ts wrote with VIEWS=saga and TREATMENTS=today,air,glow,saga
  * (render-<seed>-<view>-<shot>.png) from IN, lays each view out as a sheet (a row per seed, a
  * column per shot), and writes the checks that a picture can carry to checks.md in OUT.
  *
  *   npx vitest run --config vitest.tools.config.ts tools/sagaSheets.preview.ts
  *
  * Env: IN (tools/out/wp249c/renders), OUT (tools/out/wp249c), SEEDS (1983,7), SHOTS
- * (today,strokes,air,glow,saga), SCALE (1; 2 halves the tiles), BEFORE and AFTER (folders of
+ * (today,air,glow,saga), SCALE (1; 2 halves the tiles), BEFORE and AFTER (folders of
  * renders without any switch, render-<seed>-<view>.png, from before the prototypes and after:
  * the default scene's pixel diff).
  *
@@ -72,7 +72,7 @@ it('lays out the painted saga sheets and checks', () => {
   const inDir = env('IN', join(import.meta.dirname, 'out', 'wp249c', 'renders'));
   const outDir = env('OUT', join(import.meta.dirname, 'out', 'wp249c'));
   const seeds = env('SEEDS', '1983,7').split(',');
-  const shots = env('SHOTS', 'today,strokes,air,glow,saga').split(',');
+  const shots = env('SHOTS', 'today,air,glow,saga').split(',');
   const scale = Number(env('SCALE', '1'));
   mkdirSync(outDir, { recursive: true });
   const names = readdirSync(inDir);

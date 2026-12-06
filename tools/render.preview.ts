@@ -2254,7 +2254,7 @@ it('renders preview views', async () => {
     .filter(Boolean)
     .map((t) => {
       // A treatment of the objects, of the grass, or one of each joined by '+' (b+mix); or the
-      // painted saga's prototypes (WP-2.49): `today`, `strokes`, `air`, `glow`, `saga` (all).
+      // painted saga's prototypes (WP-2.49): `today`, `air`, `glow`, `saga` (both).
       for (const part of t.split('+'))
         if (
           !OBJECT_STYLES.includes(part as ObjectStyle) &&
@@ -4443,7 +4443,6 @@ it('renders preview views', async () => {
       // The painted saga's prototypes (WP-2.49): each shot switches on its own, the rest off.
       const saga = parts.filter((p) => SAGA_SHOTS.includes(p) && p !== 'today');
       if (parts.some((p) => SAGA_SHOTS.includes(p))) {
-        scene.terrain.sagaStrokes.value = 0;
         scene.lighting.atmosphere.deepAir.value = 0;
         if (scene.pipeline) scene.pipeline.glow = false;
         switchOn(scene, sagaTrialNames(saga.join(',')).join(','));

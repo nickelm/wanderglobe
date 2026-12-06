@@ -174,11 +174,7 @@ import {
 import type { TileGeometry } from '../../common/terrain/tileMesh';
 import type { MeshOptions, TileViewMode } from '../../common/terrain/tileMesh';
 import { MicroFacets } from './microFacets';
-import { PaintedGround, paintWeights } from './paintedGround';
-import type { PaintCover } from './paintedGround';
-import { PAINT_LAYER } from '../../../workers/paintKit';
-import { meadowStrokes } from './sagaStrokes';
-import type { StrokeInputs } from './sagaStrokes';
+import { PaintedGround } from './paintedGround';
 import { sagaStudy } from '../sagaStudy';
 import type { TownSurface } from '../city/cityGround';
 import { LodCut, MORPH_RATE } from '../../common/terrain/lodCut';
@@ -557,11 +553,6 @@ export class TerrainRenderer {
   readonly micro = new MicroFacets();
   /** The painted kit on the ground near the camera (WP-2.43b). */
   readonly paint = new PaintedGround();
-  /**
-   * The painted saga's oriented strokes on the meadow (WP-2.49's prototype, `TRY=sagaStrokes`):
-   * 1 draws them where the study's shader code is built (`sagaStudy.compiled`); 0 by default.
-   */
-  readonly sagaStrokes = uniform(0);
   /**
    * A view of the covers for tools (WP-2.44): 0 off; 1 rock red, snow green, the ice sheet's
    * bare ice blue over a third of the ground's own color; 2 the ground's own (vertex) color.
@@ -1199,24 +1190,6 @@ export class TerrainRenderer {
       // The painted ground near the camera (WP-2.43b): its two strongest materials by cover
       // modulate the albedo and tilt the normal, on dry land, towns' own ground of earth and grass and their lanes, outside faced banks.
       const roadShare = mix(paved.x, prof.road, prof.on).mul(dry).toVar();
-      const paintCover: PaintCover = {
-        snow,
-        snowy: ground.snowy,
-        rock: ground.rock,
-        dry: ground.dry,
-        canopy,
-        farm: ground.farm,
-        crop: ground.crop,
-        base: inputs.color,
-        aridity: inputs.landform.x,
-        shore: surfaceAttr.z,
-        height: rawHeight,
-        road: roadShare,
-        verge: prof.grass.mul(prof.on).mul(dry),
-        detail: ground.detail,
-        town: urbanShare.mul(townPaint),
-        townGrass: town.grass.div(max(town.dirt.add(town.grass), 1e-4)),
-      };
       const paint = this.paint.sample({
         relative: positionWorld,
         dx: positionDx,
@@ -1234,7 +1207,24 @@ export class TerrainRenderer {
           .mul(float(1).sub(river))
           .mul(max(float(1).sub(urbanShare.mul(float(1).sub(townPaint))), roadShare))
           .mul(float(1).sub(faced)),
-        cover: paintCover,
+        cover: {
+          snow,
+          snowy: ground.snowy,
+          rock: ground.rock,
+          dry: ground.dry,
+          canopy,
+          farm: ground.farm,
+          crop: ground.crop,
+          base: inputs.color,
+          aridity: inputs.landform.x,
+          shore: surfaceAttr.z,
+          height: rawHeight,
+          road: roadShare,
+          verge: prof.grass.mul(prof.on).mul(dry),
+          detail: ground.detail,
+          town: urbanShare.mul(townPaint),
+          townGrass: town.grass.div(max(town.dirt.add(town.grass), 1e-4)),
+        },
         heading: ground.heading,
       });
       drifted.assign(bumpNormal(drifted, paint.gradient));
@@ -1267,30 +1257,7 @@ export class TerrainRenderer {
       );
       const natural = mix(ground.albedo.mul(micro.shade), grassAlbedo, prof.grass.mul(prof.on));
       const urbanAlbedo = mix(urban.xyz, soil, town.soil);
-      let painting = mix(natural, urbanAlbedo, urbanShare).mul(paint.albedo) as typeof natural;
-      if (sagaStudy.compiled) {
-        // The painted saga's study (WP-2.49): oriented strokes on the meadow, while switched on.
-        // The open ground: green and dry grass (the paint's grass and its bare dirt), off roads.
-        const weights = paintWeights(paintCover);
-        const meadow = weights[PAINT_LAYER.grass]!.add(
-          weights[PAINT_LAYER.dirt]!.mul(float(1).sub(roadShare.clamp(0, 1))),
-        ).clamp(0, 1);
-        painting = painting.mul(
-          meadowStrokes({
-            relative: positionWorld,
-            normal,
-            up: radial,
-            axisA: this.paint.axisA,
-            axisB: this.paint.axisB,
-            origin: this.paint.origin.xy,
-            pixel,
-            distance,
-            weight: meadow.mul(dry).mul(float(1).sub(river)),
-            on: this.sagaStrokes,
-          } as unknown as StrokeInputs),
-        ) as typeof natural;
-      }
-      const landAlbedo = mix(painting, stone, faced);
+      const landAlbedo = mix(mix(natural, urbanAlbedo, urbanShare).mul(paint.albedo), stone, faced);
       // Falls: river water on steep facets is white water.
       // Standing water (a lake or the sea) takes no falls or white water: rivers run on
       // through lakes to their outlets, and their reaches there carry the inflow's

@@ -306,10 +306,8 @@ export const BENCH_TRIALS: Record<string, (s: WorldScene) => void> = {
   grassG1d: (s) => (s.grass.mode = 'g1d'),
   grassShells: (s) => (s.grass.mode = 'g2'),
   grassMix: (s) => (s.grass.mode = 'mix'),
-  // The painted saga's prototypes (WP-2.49, src/render/world/sagaStudy.ts): oriented strokes on
-  // the meadow and the deep air (their shaders built with the scene: `prepareTrials` before it
-  // is made), and the soft glow.
-  sagaStrokes: (s) => (s.terrain.sagaStrokes.value = 1),
+  // The painted saga's prototypes (WP-2.49, src/render/world/sagaStudy.ts): the deep air (its
+  // shaders built with the scene: `prepareTrials` before it is made) and the soft glow.
   sagaAir: (s) => (s.lighting.atmosphere.deepAir.value = 1),
   sagaGlow: (s) => {
     if (s.pipeline) s.pipeline.glow = true;
@@ -319,7 +317,7 @@ export const BENCH_TRIALS: Record<string, (s: WorldScene) => void> = {
 /**
  * What the named trials need before the scene is made: the painterly study's shaders for
  * `objectsA` to `objectsC` (A is today's look through them, to time the branch), and the painted
- * saga's for `sagaStrokes` and `sagaAir`. Returns whether the painterly study's were built.
+ * saga's for `sagaAir`. Returns whether the painterly study's were built.
  */
 export function prepareTrials(list: string | null | undefined): boolean {
   const names = (list ?? '').split(',').map((x) => x.trim());
