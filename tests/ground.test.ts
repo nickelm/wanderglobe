@@ -238,6 +238,100 @@ describe('the controller on the layered ground', () => {
   });
 });
 
+describe('a body under the ground (the spawn under the ground, 2026-12-06)', () => {
+  /**
+   * A body on the layered ground over a surface that is first provisional (the height service's
+   * grid, before the tiles load) and then the drawn one, `rise` m higher: as the app's walker is
+   * put down and then finds the finest facets under its feet.
+   */
+  function rising(road: SampleRoad, rise: number) {
+    const { t, layers, surface } = sample(road);
+    let lift = 0;
+    const ground = new LayeredGround(layers, (d) => surface(d) + lift, 0.3);
+    const body = new CharacterController(R, {
+      height: (d) => ground.top(d),
+      layers: (d, feet, reach) => ground.at(d, feet, reach),
+      above: (d, feet) => ground.above(d, feet),
+    });
+    return { t, surface, ground, body, arrive: () => (lift = rise) };
+  }
+
+  it('gives the lowest surface over the feet: the bore’s floor under the hill, the hill over it', () => {
+    const { t, surface, ground } = rising(STRAIGHT, 0);
+    const mid = (t.portals[0] + t.portals[1]) / 2;
+    const d = tunnelDirection(t, mid);
+    const F = tunnelFloor(t, mid);
+    expect(ground.above(d, F - 3)).toBeCloseTo(F, 6);
+    expect(ground.above(d, F + 1)).toBeCloseTo(surface(d), 6);
+    expect(ground.above(d, surface(d) + 1)).toBeNull();
+  });
+
+  it('lifts a body the drawn ground rose past onto it, and lets it walk', () => {
+    const { t, surface, body, arrive } = rising(STRAIGHT, 20);
+    // On the open hillside beside the bore, well off the road.
+    const d = across(t, (t.portals[0] + t.portals[1]) / 2, 60);
+    body.place(d, 0);
+    expect(body.height).toBeCloseTo(surface(d), 6);
+    arrive();
+    body.step(1 / 60);
+    expect(body.lifts).toBe(1);
+    expect(body.onGround).toBe(true);
+    expect(body.height).toBeCloseTo(surface(body.spot) + 20, 6);
+    body.input.forward = 1;
+    for (let i = 0; i < 60; i++) body.step(1 / 60);
+    expect(body.spot.distanceTo(d) * R).toBeGreaterThan(2);
+    expect(body.height).toBeCloseTo(surface(body.spot) + 20, 3);
+  });
+
+  it('waits where the ground is not known yet, then stands on its top', () => {
+    const { t, surface } = sample(STRAIGHT);
+    let known = false;
+    const ground = new LayeredGround(sample(STRAIGHT).layers, (d) => (known ? surface(d) : null));
+    const body = new CharacterController(R, {
+      height: (d) => ground.top(d),
+      layers: (d, feet, reach) => ground.at(d, feet, reach),
+      above: (d, feet) => ground.above(d, feet),
+    });
+    // Over the bore: the top is the hill, not the bore's floor under it.
+    const d = tunnelDirection(t, (t.portals[0] + t.portals[1]) / 2);
+    body.place(d, 0);
+    expect(body.onGround).toBe(false);
+    body.input.forward = 1;
+    for (let i = 0; i < 10; i++) body.step(1 / 60);
+    expect(body.spot.distanceTo(d)).toBe(0);
+    known = true;
+    body.step(1 / 60);
+    expect(body.onGround).toBe(true);
+    expect(body.height).toBeCloseTo(surface(body.spot), 3);
+    for (let i = 0; i < 60; i++) body.step(1 / 60);
+    expect(body.spot.distanceTo(d) * R).toBeGreaterThan(2);
+  });
+
+  it('leaves a body in the bore on its floor when the hill over it rises', () => {
+    const { t, body, arrive } = rising(STRAIGHT, 20);
+    const s = (t.portals[0] + t.portals[1]) / 2;
+    const F = tunnelFloor(t, s);
+    body.place(tunnelDirection(t, s), 0, F + 0.5);
+    expect(body.height).toBeCloseTo(F, 6);
+    arrive();
+    for (let i = 0; i < 30; i++) body.step(1 / 60);
+    expect(body.lifts).toBe(0);
+    expect(body.height).toBeCloseTo(F, 6);
+  });
+
+  it('leaves a body in a walled cutting on its paving when the ground beside it rises', () => {
+    const { t, body, arrive } = rising(STRAIGHT, 20);
+    const ap = t.approaches[0]!;
+    const z = ap.floor[2]! + TUNNEL.pave;
+    body.place(ap.points[2]!, 0, z + 0.2);
+    expect(body.height).toBeCloseTo(z, 6);
+    arrive();
+    for (let i = 0; i < 30; i++) body.step(1 / 60);
+    expect(body.lifts).toBe(0);
+    expect(body.height).toBeCloseTo(z, 6);
+  });
+});
+
 describe('the chase camera in a bore', () => {
   const { t, layers, surface } = sample(STRAIGHT);
   const s = (t.portals[0] + t.portals[1]) / 2;

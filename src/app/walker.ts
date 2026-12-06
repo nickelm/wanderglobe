@@ -76,6 +76,11 @@ export class Walker {
    */
   layersAt: ((d: Readonly<Vec3d>, feet: number, reach: number) => CharacterColumn | null) | null =
     null;
+  /**
+   * The lowest floor over `feet` in the layered ground's column (`LayeredGround.above`), where a
+   * body found in the rock is lifted to; null with `layersAt` null (the surface then).
+   */
+  aboveAt: ((d: Readonly<Vec3d>, feet: number) => number | null) | null = null;
   /** The pose drawn this frame, between the last two steps (`pose`). */
   readonly renderSpot = new Vec3d(0, 0, 1);
   renderHeading = 0;
@@ -92,6 +97,11 @@ export class Walker {
         if (this.layersAt) return this.layersAt(d, feet, reach);
         const g = this.groundAt(d);
         return g === null ? null : { floor: g, ceiling: Infinity };
+      },
+      above: (d, feet) => {
+        if (this.aboveAt) return this.aboveAt(d, feet);
+        const g = this.groundAt(d);
+        return g !== null && g > feet ? g : null;
       },
     });
   }

@@ -21,6 +21,13 @@
  *   refused where the column ahead has no floor within reach (a tunnel's wall, the rock) or a
  *   ceiling lower than the body (BODY_HEIGHT over the higher of the feet and the floor). With a
  *   plain height function, the one surface is the floor everywhere and nothing roofs it.
+ * - **Never under the ground.** The ground the app gives is provisional where the tiles have
+ *   not loaded (the height service's grid, then a coarser tile, then the finest facets) and
+ *   changes under a standing body as they arrive, or as the roads' edits come in. A body whose
+ *   column has no floor at or a step over its feet is in the rock: under the terrain, the floor
+ *   having risen past it. It is lifted onto the lowest floor over its feet (`floorAbove`), the
+ *   terrain's or a bore's; a body inside an open tunnel stands on the bore's floor and is never
+ *   lifted. A body put down where the ground is not known yet waits for it (`place`).
  *
  * Speeds and limits are tuning values for feel (P-019's table and crossing times set them in
  * WP-2.24).
@@ -84,6 +91,11 @@ export interface CharacterGround {
    * it, null if unknown. Without it, the surface is the floor everywhere.
    */
   layers?(d: Readonly<Vec3d>, feet: number, reach: number): CharacterColumn | null;
+  /**
+   * The lowest floor over `feet` (m) in the layered ground's column, null where none is or it is
+   * not known; where a body in the rock is lifted to. Without it, the top surface.
+   */
+  above?(d: Readonly<Vec3d>, feet: number): number | null;
 }
 
 const north = new Vec3d();
@@ -108,8 +120,12 @@ export class CharacterController {
   onGround = false;
   /** Distance walked (m), for a figure's stride. */
   walked = 0;
+  /** How often a body found in the rock was lifted onto the floor over it (a count, for checks). */
+  lifts = 0;
   readonly input: CharacterInput = { forward: 0, sidestep: 0, turn: 0, run: true, jump: false };
   tuning = CHARACTER_TUNING;
+  /** Where `place` put the body down while the ground was unknown: its `feet`, else null. */
+  private pending: number | null = null;
 
   constructor(
     readonly radius: number,
@@ -119,17 +135,39 @@ export class CharacterController {
   /**
    * Puts the character over `dir`, facing `heading`, standing still on the ground there: the
    * highest floor at or under `feet` (m; the top surface by default, so a tunnel's floor is
-   * reached by putting it down at the floor's height).
+   * reached by putting it down at the floor's height). Where the ground is not known yet, the
+   * body waits over `dir` and is put down when it is (`step`).
    */
   place(dir: Readonly<Vec3d>, heading: number, feet = Infinity): void {
     this.spot.copy(dir).normalize();
     this.heading = wrap(heading);
     this.velocity.forward = this.velocity.right = 0;
     this.climb = 0;
+    this.pending = feet;
+    this.settle();
+  }
+
+  /** Puts a pending body down on the floor at or under its `feet`, once the ground is known. */
+  private settle(): void {
+    const feet = this.pending!;
     const c = this.column(this.spot, feet, this.tuning.stepHeight);
-    const g = c && c.floor > -Infinity ? c.floor : null;
+    if (c === null) {
+      this.height = 0;
+      this.onGround = false;
+      return;
+    }
+    // No floor at or under `feet` (put down in the rock): the lowest one over them.
+    const g = c.floor > -Infinity ? c.floor : this.floorAbove(this.spot, feet);
     this.height = Math.max(0, g ?? 0);
     this.onGround = g !== null;
+    this.pending = null;
+  }
+
+  /** The lowest floor over `feet` at `d` (m): the ground's, or the top surface; null if none. */
+  floorAbove(d: Readonly<Vec3d>, feet: number): number | null {
+    if (this.ground.above) return this.ground.above(d, feet);
+    const c = this.column(d, Infinity, 0);
+    return c && c.floor > feet ? c.floor : null;
   }
 
   /** The column at `d` for feet `feet` m high and a reach over them: the layers', or the surface's. */
@@ -159,6 +197,13 @@ export class CharacterController {
   step(dt: number): void {
     const t = this.tuning;
     const inp = this.input;
+    // Put down where the ground was unknown: wait for it, turning on the spot.
+    if (this.pending !== null) this.settle();
+    if (this.pending !== null) {
+      if (inp.turn !== 0) this.turn(inp.turn * t.turnRate * dt);
+      inp.jump = false;
+      return;
+    }
     if (inp.turn !== 0) this.turn(inp.turn * t.turnRate * dt);
     // The wanted velocity in the heading's frame.
     const len = Math.hypot(inp.forward, inp.sidestep);
@@ -181,6 +226,9 @@ export class CharacterController {
     }
     inp.jump = false;
 
+    // In the rock (the ground rose past the feet): onto the floor over them, before moving.
+    this.unbury();
+
     // Horizontal move, checked against the ground ahead.
     const df = this.velocity.forward * dt;
     const dr = this.velocity.right * dt;
@@ -202,6 +250,7 @@ export class CharacterController {
     }
 
     // Vertical: on the ground follow it, in the air fall under gravity.
+    this.unbury();
     const col = this.column(this.spot, this.height, t.stepHeight);
     // No floor under the feet (the rock): hold where they are.
     const g = col && col.floor > -Infinity ? col.floor : null;
@@ -230,6 +279,22 @@ export class CharacterController {
       this.climb = 0;
       this.onGround = true;
     }
+  }
+
+  /**
+   * Lifts a body in the rock onto the floor over it: where its column has no floor at or a step
+   * over its feet, the ground having risen past them (a provisional height refined, an edit
+   * come in). Inside an open tunnel the bore's floor is under the feet: nothing happens.
+   */
+  private unbury(): void {
+    const c = this.column(this.spot, this.height, this.tuning.stepHeight);
+    if (c === null || c.floor > -Infinity) return;
+    const g = this.floorAbove(this.spot, this.height);
+    if (g === null) return;
+    this.height = g;
+    this.climb = 0;
+    this.onGround = true;
+    this.lifts++;
   }
 
   /** Whether the feet may move to `to` (a step `move` of `dist` m from the spot). */
