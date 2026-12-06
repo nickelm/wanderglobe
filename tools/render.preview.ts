@@ -104,7 +104,11 @@
  * (gitignored).
  */
 import { RENDER_DETAIL } from '../src/render/common/terrain/tileMesh';
-import { switchOff, switchOn } from '../src/app/bench/benchStats';
+import { prepareTrials, switchOff, switchOn } from '../src/app/bench/benchStats';
+import { enableSagaStudy, SAGA_TRIALS, sagaTrialNames } from '../src/render/world/sagaStudy';
+
+/** The painted saga's shots in TREATMENTS (WP-2.49): today's look, each prototype, all three. */
+const SAGA_SHOTS: string[] = ['today', ...SAGA_TRIALS, 'saga'];
 import { makeZoneShift } from '../src/render/common/zoneLook';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { deserialize } from 'node:v8';
@@ -196,6 +200,8 @@ import { Ground, LandmarkKind, StreetKind, Style } from '../src/world/settlement
 import type { WorldGraph } from '../src/world/graph/graph';
 import { COBBLE_RANGE, InfraScene, offsetPoint } from '../src/render/world/infra/infraScene';
 import { wonderStations } from '../src/render/world/camera/observerStations';
+import type { ChaseTarget } from '../src/render/world/camera/chaseCamera';
+import type { BufferAttribute, BufferGeometry, Mesh } from 'three/webgpu';
 import { sitedWonders, tileWonders, wonderWet } from '../src/render/common/terrain/tileWonders';
 import {
   globalMapSampler,
@@ -218,6 +224,7 @@ import { ROAD_TILE_LEVEL } from '../src/render/world/infra/infraScene';
 import { habitabilityAt } from '../src/render/common/habitabilityTexture';
 import { earthElevation, LAPSE_RATE } from '../src/world/climate';
 import { findSpots, SPOT_KINDS } from './landscapeSpots';
+import type { SagaStills } from './saga.preview';
 import type { LandscapeSpot } from './landscapeSpots';
 import { DEFAULT_GLOBAL_RESOLUTION } from '../src/world/params';
 import { COARSE_RESOLUTION } from '../src/world/coarsePass';
@@ -374,6 +381,18 @@ export interface PreviewView {
   /** With `stand: 'chase'` (WP-2.49): the chase camera's zoom, and its look orbited (rad). */
   chaseLook?: { zoom: number; yaw: number; pitch: number };
   /**
+   * The target's point (rad) in place of a named target (the painted saga's village, WP-2.49):
+   * with `green` or `gate`, the settlement nearest it.
+   */
+  at?: { lat: number; lon: number };
+  /**
+   * The readability figures of the painted saga (WP-2.49, P-037's still 8): the walker 10 m
+   * ahead of the eye, three stand-ins (its spec recolored) 10 m ahead beside it, 30 and 60 m
+   * ahead, all facing the eye, and a campfire beside the one at 30 m; the figures' contrast
+   * with the ground behind them is measured and logged.
+   */
+  figures?: boolean;
+  /**
    * A fixed eye (WP-2.40): latitude, longitude, compass heading and pitch (rad), at `altitude`
    * m above sea level (flying through the ground), `ground` m above the level-6 ground of the
    * tiles drawn (bilinear in the finest bake, so a frame keeps its height over the ground of the
@@ -389,6 +408,115 @@ export interface PreviewView {
     ground?: number;
     height?: number;
   };
+}
+
+/**
+ * The painted saga's benchmark stills (WP-2.49, P-037, VIEWS=saga) for a seed, from
+ * tools/saga.preview.ts's file (SAGA, default tools/bench/saga.json); SAGA_STILLS=a,b renders
+ * only the stills whose names hold one of those words. Clear air but where a still says
+ * otherwise, the trees and buildings drawn:
+ *
+ * 1. `saga1-green`: the village's green at 1.7 m, the sun 10° up in the evening;
+ * 2. `saga2-meadow`: a meadow 45 m short of a forest's edge at noon, the walker in the chase view;
+ * 3. `saga3-gorge`: a gorge from its floor at noon, and `-golden` with the sun 10° up to the side;
+ * 4. `saga4-hills`: the rise near the village, toward the range, the sun 8° up ahead to the side;
+ * 5. `saga5-range`: a range 25 to 40 km off over a lake at noon, and `-golden`;
+ * 6. `saga6-walltown`: the walled town from its road 300 m out, the sun 2° under the horizon;
+ * 7. `saga7-moor`: moorland under rain;
+ * 8. `saga8-forest`, `saga8-snow`, `saga8-sunset`: the readability figures against the forest
+ *    (the meadow 105 m from its edge at noon), against snow (the same, 30 °C colder) and against
+ *    the setting sun (on the rise facing it, 3° up, from 1 m);
+ * 9. `saga9-shard`: the shard's stand-in at noon (the file says what stands in for it).
+ */
+function sagaViews(seed: string): PreviewView[] {
+  const file = process.env.SAGA ?? join(import.meta.dirname, 'bench', 'saga.json');
+  const s = (JSON.parse(readFileSync(file, 'utf8')) as SagaStills[]).find((x) => x.seed === seed);
+  if (!s) throw new Error(`${file} has no stills for seed ${seed}: run tools/saga.preview.ts`);
+  const base = { dLat: 0, dLon: 0, altitude: 0, tilt: 0, heading: 0, detail: true };
+  const clear = { ...base, weather: 'clear' as const };
+  const golden = { sunElevation: 10 * DEG, sunSide: true };
+  const R = DEFAULT_PLANET_PARAMS.radius;
+  // The readability figures 105 m short of the forest's edge, so the one at 60 m still has
+  // the meadow under it.
+  const m = s.meadow;
+  const back = offsetPoint(latLonToDirection(m.lat, m.lon), m.heading, -60, 0, R).normalize();
+  const figuresAt = {
+    ...m,
+    lat: Math.asin(back.y),
+    lon: Math.atan2(back.x, back.z),
+    pitch: -1 * DEG,
+  };
+  const views: PreviewView[] = [
+    {
+      name: 'saga1-green',
+      ...clear,
+      at: { lat: s.village.lat, lon: s.village.lon },
+      green: true,
+      eyeHeight: STAND_EYE,
+      pitch: -1 * DEG,
+      sunElevation: 10 * DEG,
+    },
+    {
+      name: 'saga2-meadow',
+      ...clear,
+      localTime: 12,
+      pose: m,
+      stand: 'chase',
+      chaseLook: { zoom: 1, yaw: 0, pitch: 0 },
+    },
+    ...(s.gorge
+      ? [
+          { name: 'saga3-gorge', ...clear, localTime: 12, pose: s.gorge },
+          { name: 'saga3-gorge-golden', ...clear, ...golden, pose: s.gorge },
+        ]
+      : []),
+    {
+      name: 'saga4-hills',
+      ...clear,
+      sunElevation: 8 * DEG,
+      sunSide: true,
+      sunSideAngle: 50 * DEG,
+      pose: s.rise,
+    },
+    ...(s.lake
+      ? [
+          { name: 'saga5-range', ...clear, localTime: 12, pose: s.lake },
+          { name: 'saga5-range-golden', ...clear, ...golden, pose: s.lake },
+        ]
+      : []),
+    {
+      name: 'saga6-walltown',
+      ...clear,
+      target: 'walltown',
+      gate: { back: 300, aim: 'gate' },
+      eyeHeight: STAND_EYE,
+      pitch: 3 * DEG,
+      sunElevation: -2 * DEG,
+    },
+    ...(s.moor
+      ? [{ name: 'saga7-moor', ...base, weather: 'rain' as const, localTime: 13, pose: s.moor }]
+      : []),
+    { name: 'saga8-forest', ...clear, localTime: 12, pose: figuresAt, figures: true },
+    {
+      name: 'saga8-snow',
+      ...clear,
+      localTime: 12,
+      pose: figuresAt,
+      figures: true,
+      tempOffset: -30,
+    },
+    {
+      name: 'saga8-sunset',
+      ...clear,
+      sunElevation: 3 * DEG,
+      pose: { ...s.rise, height: 1, pitch: 5 * DEG },
+      face: 'sun',
+      figures: true,
+    },
+    ...(s.shard ? [{ name: 'saga9-shard', ...clear, localTime: 12, pose: s.shard.pose }] : []),
+  ];
+  const only = process.env.SAGA_STILLS?.split(',');
+  return only ? views.filter((v) => only.some((w) => v.name.includes(w))) : views;
 }
 
 /** WP-2.50's forest scenes for a seed, from tools/forestViews.preview.ts's file (FORESTS). */
@@ -1976,6 +2104,9 @@ it('renders preview views', async () => {
     ...(!map && wanted.split(',').includes('treeviews')
       ? lowlandViews(env('SEED', '1983'), 'tree')
       : []),
+    // VIEWS=saga: the painted saga's benchmark stills (WP-2.49, P-037; tools/saga.preview.ts
+    // lays them out in tools/bench/saga.json).
+    ...(!map && wanted.split(',').includes('saga') ? sagaViews(env('SEED', '1983')) : []),
     // VIEWS=forestviews: WP-2.50's distant forest scenes (tools/forestViews.preview.ts lays them
     // out in FORESTS, default tools/out/wp250/forest-views.json): a forest floor, a forest edge
     // and a hilltop vista, at 11:00 in clear air and with the sun 8° up ahead and to the side
@@ -2122,17 +2253,22 @@ it('renders preview views', async () => {
     .split(',')
     .filter(Boolean)
     .map((t) => {
-      // A treatment of the objects, of the grass, or one of each joined by '+' (b+mix).
+      // A treatment of the objects, of the grass, or one of each joined by '+' (b+mix); or the
+      // painted saga's prototypes (WP-2.49): `today`, `strokes`, `air`, `glow`, `saga` (all).
       for (const part of t.split('+'))
         if (
           !OBJECT_STYLES.includes(part as ObjectStyle) &&
-          !GRASS_MODES.includes(part as GrassMode)
+          !GRASS_MODES.includes(part as GrassMode) &&
+          !SAGA_SHOTS.includes(part)
         )
           throw new RangeError(
-            `TREATMENTS: ${part} is neither ${OBJECT_STYLES} nor ${GRASS_MODES}`,
+            `TREATMENTS: ${part} is none of ${OBJECT_STYLES}, ${GRASS_MODES}, ${SAGA_SHOTS}`,
           );
       return t;
     });
+  // The painted saga's prototypes build their shaders with the scene (TRY or TREATMENTS).
+  prepareTrials(process.env.TRY);
+  enableSagaStudy(treatments.join(','));
   if (
     process.env.OBJECTS ||
     treatments.some((t) => t.split('+').some((p) => OBJECT_STYLES.includes(p as ObjectStyle)))
@@ -2540,6 +2676,17 @@ it('renders preview views', async () => {
   const roadHeadings = new Map<string, number>();
   /** The walker and its figure for the `stand` views through the chase camera. */
   let stander: { walker: Walker; figure: WalkerFigure } | null = null;
+  /**
+   * The painted saga's readability figures (WP-2.49, `figures`): the walker and three stand-ins,
+   * each with its distance ahead of the eye (m) and offset to the right (m).
+   */
+  let readers: {
+    walker: Walker;
+    figure: WalkerFigure;
+    ahead: number;
+    right: number;
+    label: string;
+  }[] = [];
   // Hedgerow country: the settled, farmable open cell anywhere whose
   // climate and region hedge the largest share of field boundaries.
   {
@@ -3250,7 +3397,11 @@ it('renders preview views', async () => {
     };
     // TARGET=<name> moves a targeted view to another target.
     const targetName = (process.env.TARGET as typeof view.target | undefined) ?? view.target;
-    const target = view.target && targetName ? targets[targetName] : null;
+    const target = view.at
+      ? latLonToDirection(view.at.lat, view.at.lon)
+      : view.target && targetName
+        ? targets[targetName]
+        : null;
     if (view.target && !target) {
       console.log(`${view.name}: no ${targetName} target in this world; skipped`);
       continue;
@@ -3694,6 +3845,65 @@ it('renders preview views', async () => {
             `from the head, ${ch.height.toFixed(2)} m over its floor`,
         );
       }
+    }
+    // The readability figures (WP-2.49, P-037's still 8): the walker and three stand-ins, its
+    // spec recolored (its colors' channels turned), on the ground ahead of the eye, facing it;
+    // a campfire beside the one at 30 m.
+    for (const r of readers) r.figure.group.visible = false;
+    if (v.figures) {
+      if (readers.length === 0) {
+        const turned = (k: number) => (g: BufferGeometry) => {
+          const c = g.getAttribute('color') as BufferAttribute;
+          const a = c.array as Float32Array;
+          for (let i = 0; i < a.length; i += 3) {
+            const rgb = [a[i]!, a[i + 1]!, a[i + 2]!];
+            for (let j = 0; j < 3; j++) a[i + j] = rgb[(j + k) % 3]!;
+          }
+          c.needsUpdate = true;
+        };
+        readers = (
+          [
+            [10, 1.2, 'walker', null],
+            [10, -1.2, 'stand-in 10 m', turned(1)],
+            [30, 0, 'stand-in 30 m', turned(2)],
+            [60, 0, 'stand-in 60 m', turned(1)],
+          ] as const
+        ).map(([ahead, right, label, recolor]) => {
+          const walker = new Walker(params.radius);
+          walker.groundAt = (d) => scene.terrain.displaySurfaceAt(d);
+          const figure = new WalkerFigure(scene.lighting, scene.actorLight);
+          if (recolor) {
+            const g = (figure.group.children[0] as Mesh).geometry.clone();
+            recolor(g);
+            for (const m of figure.group.children) (m as Mesh).geometry = g;
+          }
+          scene.actors.add(figure.group);
+          return { walker, figure, ahead, right, label };
+        });
+      }
+      const spot = scene.observer.spot.clone();
+      const heading = scene.observer.heading;
+      const target: ChaseTarget = {
+        pos: new Vec3d(),
+        forward: new Vec3d(),
+        up: new Vec3d(),
+        velocity: new Vec3d(),
+        onGround: true,
+      };
+      const placeReaders = (eye: Readonly<Vec3d>) => {
+        for (const r of readers) {
+          const at = offsetPoint(spot, heading, r.ahead, r.right, params.radius).normalize();
+          r.walker.setPlace(at, heading + Math.PI);
+          r.walker.update(0, target);
+          r.figure.place(r.walker, eye, scene.observer.fov / height);
+          r.figure.group.visible = true;
+        }
+      };
+      scene.beforeDraw = placeReaders;
+      const fire = offsetPoint(spot, heading, 30, 3, params.radius).normalize();
+      const fireGround = scene.terrain.displaySurfaceAt(fire) ?? 0;
+      scene.effects.clear();
+      scene.effects.spawnPreset('campfire', fire.scale(params.radius + Math.max(0, fireGround)));
     }
     scene.terrain.land.seasonPhase.value = seasonPhase(t, params, calendar);
     // HOURS shifts only the clouds' clock (to see them move with the sun held fixed).
@@ -4222,8 +4432,22 @@ it('renders preview views', async () => {
     const grass0 = (process.env.GRASS ?? 'off') as GrassMode;
     scene.grass.mode = grass0;
     let file = '';
+    // The readability figures' campfire burns for 2 s before the first picture.
+    if (v.figures)
+      for (let f = 0; f < 20; f++) {
+        scene.render(0.1);
+        await gpu.finish();
+      }
     for (const shot of shots) {
       const parts = shot.split('+');
+      // The painted saga's prototypes (WP-2.49): each shot switches on its own, the rest off.
+      const saga = parts.filter((p) => SAGA_SHOTS.includes(p) && p !== 'today');
+      if (parts.some((p) => SAGA_SHOTS.includes(p))) {
+        scene.terrain.sagaStrokes.value = 0;
+        scene.lighting.atmosphere.deepAir.value = 0;
+        if (scene.pipeline) scene.pipeline.glow = false;
+        switchOn(scene, sagaTrialNames(saga.join(',')).join(','));
+      }
       const style = parts.find((p) => OBJECT_STYLES.includes(p as ObjectStyle)) as
         ObjectStyle | undefined;
       const grass = parts.find((p) => GRASS_MODES.includes(p as GrassMode)) as
@@ -4248,6 +4472,58 @@ it('renders preview views', async () => {
       const tag = shot ? `-${shot}` : '';
       file = join(outDir, `render-${seed}-${v.name}${unedited}${tag}.png`);
       writeFileSync(file, encodePng(width, height, rgb));
+      if (v.figures) {
+        // P-037's readability check: each figure's luminance against the ground behind it, from
+        // a frame without the figures and one with only that figure (its pixels: those that
+        // differ). Relative luminance from the encoded image; the contrast (L1 + 0.05) / (L2 +
+        // 0.05) of the means.
+        const lin = (c: number) => {
+          const x = c / 255;
+          return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+        };
+        const lum = (p: Uint8Array, i: number) =>
+          0.2126 * lin(p[i]!) + 0.7152 * lin(p[i + 1]!) + 0.0722 * lin(p[i + 2]!);
+        const frame = async () => {
+          scene.render(0);
+          await gpu.finish();
+          return head.readRgb();
+        };
+        const placed = scene.beforeDraw;
+        scene.beforeDraw = (eye) => {
+          placed?.(eye);
+          for (const r of readers) r.figure.group.visible = false;
+        };
+        const bg = await frame();
+        const rows: string[] = [];
+        for (const r of readers) {
+          scene.beforeDraw = (eye) => {
+            placed?.(eye);
+            for (const o of readers) o.figure.group.visible = o === r;
+          };
+          const img = await frame();
+          let n = 0;
+          let fig = 0;
+          let back = 0;
+          for (let i = 0; i < img.length; i += 3) {
+            const d =
+              Math.abs(img[i]! - bg[i]!) +
+              Math.abs(img[i + 1]! - bg[i + 1]!) +
+              Math.abs(img[i + 2]! - bg[i + 2]!);
+            if (d < 12) continue;
+            n++;
+            fig += lum(img, i);
+            back += lum(bg, i);
+          }
+          const a = n ? fig / n : 0;
+          const b = n ? back / n : 0;
+          const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+          rows.push(
+            `${r.label} ${n} px, figure ${a.toFixed(3)}, behind ${b.toFixed(3)}, ${ratio.toFixed(2)}:1`,
+          );
+        }
+        scene.beforeDraw = placed;
+        console.log(`  readability ${v.name}${tag}: ${rows.join('; ')}`);
+      }
       if (v.pose) {
         const spot = scene.observer.spot;
         const ground = scene.terrain.displaySurfaceAt(spot, false);
