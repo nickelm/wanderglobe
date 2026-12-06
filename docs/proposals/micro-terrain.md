@@ -1,6 +1,6 @@
 # P-039: Micro-terrain: a notable feature every few seconds
 
-Status: open (D-307 and D-308 decided 2026-12-06; D-309 to D-316 open)
+Status: prioritized (D-307 to D-312 and D-315 hold, 2026-12-06; D-313, D-314 and D-316 open)
 Date: 2026-12-06
 Origin: Niklas, 2026-12-06
 Phase: 2 (the metric's use by the director: 4)
@@ -19,7 +19,7 @@ This proposal asks five things:
 
 It merges the open parts of P-022 (ground detail near the player) where they overlap: the meso band (WP-2.32), the micro detail (WP-2.34), and the hedge banks of D-121. P-022's near cover layer (WP-2.33) stays there. It also takes over P-017's micro-relief by terrain type (WP-2.15), whose table this proposal's landform stamps replace.
 
-The geology proposal named in the brief (`docs/proposals/geology.md`) is not on `main` or on any branch on GitHub on 2026-12-06. The gates below therefore read the lithology and the landform masks the code has today (`src/world/lithology.ts`, `landformMasks.ts`), and the geology proposal may refine them.
+**Relation to P-040, geology** (`docs/proposals/geology.md`, written the same day on its own branch, D-317 and D-318 hold). P-040 builds a rock function from a geological history and draws the rock's own signatures in the tile kernel: granite domes and tors, shale badlands, karst with its dolines and caves (WP-2.72, WP-2.73). Those three kinds belong to P-040, since rock explains them; this proposal places the forms that ice, water, slope and people explain, and gives P-040's signatures the same records in the graph, so the metric and the director count both. Until P-040's rock function lands, the stamps' gates read the lithology and the landform masks the code has today (`src/world/lithology.ts`, `landformMasks.ts`); afterward they read `rockAt`.
 
 ## What the code has today
 
@@ -182,6 +182,7 @@ A stamp is a discrete landform with a kind, a position, a size, an orientation a
 4. **Enumerable.** The CPU enumerates the stamps of any region from the seed and the global maps, without tiles. Stamps with a prominence of 3 m or more become records in the world graph (`src/world/graph/landforms.ts`): kind, position, size, orientation. The interest metric counts them, the naming specialist may name the largest ("the Hound's Back"), footpaths may climb them, and the director knows where they are.
 5. **Evaluated where drawn.** The tile kernel evaluates stamps of 100 m and more into the level-6 data; the detail kernel evaluates those from 12 to 100 m at levels 7 to 12, each kind only where its size is at least two vertex spacings. Each sample looks up the 3 × 3 cells round it per kind, as a Worley field does. The CPU twin (`surfaceSampler`) evaluates the same profiles.
 6. **Order.** Stamps come after the hill country and the exaggeration, before the edits; river channels are cut last. A stamp fades out over its footprint's rim where a protected channel, a corridor, a settlement fold or the sea lies within it. Bowls never pierce the water table of a river's floodplain.
+7. **Nudged by the director** (D-311). In phase 4 the director may edit stamps where a stretch fails the metric, under D-045's rules: add a stamp the stretch's gates allow, remove one, move it by up to 200 m, scale it between 0.5 and 1.5 times, or turn it. A nudge is a record in the zone's edit list, deterministic from the seed, at most a few per zone, and never touches the global grid; the kernels read the edited list as they read the placed one.
 
 ### Profiles
 
@@ -191,30 +192,29 @@ Six profiles draw every kind: **dome** (a superellipse in plan, `h · (1 − r²
 
 Densities are per km² of land where the gate holds fully. Sizes are length × width × height (or depth).
 
-| Kind              | Profile, group          | Gate                                                                      | Size                               | Density, spacing             | Orientation                         |
-| ----------------- | ----------------------- | ------------------------------------------------------------------------- | ---------------------------------- | ---------------------------- | ----------------------------------- |
-| Knoll             | dome, cluster           | hard rock (hardness ≥ 0.55), shields and old ranges; damped on farmland   | 40–250 m across, 8–40 m            | 4–10, clusters of 3–12       | none                                |
-| Drumlin           | whaleback, swarm        | glaciated (0.3–0.86), soft rock (till, shale, loess)                      | 150–900 × 60–250 m, 8–45 m         | 8–20 in a swarm              | ice flow ±15°, fanning              |
-| Hummock           | dome, swarm             | glaciated ground, moraine belts; wet, cold soft ground                    | 20–80 m across, 2–8 m              | 50–150                       | none                                |
-| Kettle pond       | bowl with water, ring   | glaciated, among hummocks and eskers                                      | 30–200 m across, 3–12 m            | 2–8                          | none                                |
-| Esker             | ridge, chain            | glaciated lowland, along the flow, toward a valley                        | 1–8 km long, 30–80 m wide, 6–20 m  | 1 per 20–50 km²              | the flow, sinuous                   |
-| Moraine ridge     | ridge, chain            | the glaciation mask's outer edge; valley mouths below glacial troughs     | 2–15 km, 100–300 m wide, 10–40 m   | along the edge               | across the flow, arcing             |
-| Gully             | notch, flight           | slopes of 10–60% on soft rock or deep soil, more where wet or overgrazed  | 50–400 m long, 4–30 m wide, 2–12 m | every 60–200 m along a slope | the fall line                       |
-| Bench, ledge      | step, flight            | layered rock (strata, cuestas), river valleys (terraces)                  | risers 3–15 m, treads 20–120 m     | 1–4 per slope                | the contour                         |
-| River terrace     | step, flight            | valleys of rivers ≥ 40 m wide, outside the floodplain                     | risers 2–8 m, treads 50–400 m      | 1–3 a side                   | along the river                     |
-| Sinkhole (doline) | bowl, cluster           | limestone (karst platform), humid climates; dry in arid ones              | 10–150 m across, 3–30 m            | 5–40 in karst                | none                                |
-| Collapse sinkhole | bowl with steep walls   | limestone, rarer; may hold a cave mouth (P-025, an opening of kind shaft) | 20–80 m across, 10–40 m            | 0.05–0.3                     | none                                |
-| Talus fan         | dome halved, at a foot  | below rock faces steeper than 35°                                         | 30–200 m, 3–20 m                   | one per face segment         | down the fall line                  |
-| Tor               | dome, steep             | granite (hardness ≥ 0.9), crests and knoll tops                           | 15–40 m across, 4–15 m             | on 1 crest in 5              | none                                |
-| Dune              | asymmetric ridge, swarm | sand sea (biome), wind from the climate                                   | 50–400 m apart, 3–30 m             | the field                    | across the wind, slip face lee-side |
-| Dell              | bowl, solitary          | hill country, soft rock, valley heads                                     | 80–300 m across, 5–20 m            | 0.5–2                        | opening downslope                   |
-| Gorge rim         | a remap, not a stamp    | high slope beside low slope, hard rock                                    | within one or two vertices         | where it holds               | the rim                             |
+| Kind          | Profile, group          | Gate                                                                     | Size                               | Density, spacing             | Orientation                         |
+| ------------- | ----------------------- | ------------------------------------------------------------------------ | ---------------------------------- | ---------------------------- | ----------------------------------- |
+| Knoll         | dome, cluster           | hard rock (hardness ≥ 0.55), shields and old ranges; damped on farmland  | 40–250 m across, 8–40 m            | 4–10, clusters of 3–12       | none                                |
+| Drumlin       | whaleback, swarm        | glaciated (0.3–0.86), soft rock (till, shale, loess)                     | 150–900 × 60–250 m, 8–45 m         | 8–20 in a swarm              | ice flow ±15°, fanning              |
+| Hummock       | dome, swarm             | glaciated ground, moraine belts; wet, cold soft ground                   | 20–80 m across, 2–8 m              | 50–150                       | none                                |
+| Kettle pond   | bowl with water, ring   | glaciated, among hummocks and eskers                                     | 30–200 m across, 3–12 m            | 2–8                          | none                                |
+| Esker         | ridge, chain            | glaciated lowland, along the flow, toward a valley                       | 1–8 km long, 30–80 m wide, 6–20 m  | 1 per 20–50 km²              | the flow, sinuous                   |
+| Moraine ridge | ridge, chain            | the glaciation mask's outer edge; valley mouths below glacial troughs    | 2–15 km, 100–300 m wide, 10–40 m   | along the edge               | across the flow, arcing             |
+| Gully         | notch, flight           | slopes of 10–60% on soft rock or deep soil, more where wet or overgrazed | 50–400 m long, 4–30 m wide, 2–12 m | every 60–200 m along a slope | the fall line                       |
+| Bench, ledge  | step, flight            | layered rock (strata, cuestas), river valleys (terraces)                 | risers 3–15 m, treads 20–120 m     | 1–4 per slope                | the contour                         |
+| River terrace | step, flight            | valleys of rivers ≥ 40 m wide, outside the floodplain                    | risers 2–8 m, treads 50–400 m      | 1–3 a side                   | along the river                     |
+| Talus fan     | dome halved, at a foot  | below rock faces steeper than 35°                                        | 30–200 m, 3–20 m                   | one per face segment         | down the fall line                  |
+| Dune          | asymmetric ridge, swarm | sand sea (biome), wind from the climate                                  | 50–400 m apart, 3–30 m             | the field                    | across the wind, slip face lee-side |
+| Dell          | bowl, solitary          | hill country, soft rock, valley heads                                    | 80–300 m across, 5–20 m            | 0.5–2                        | opening downslope                   |
+| Gorge rim     | a remap, not a stamp    | high slope beside low slope, hard rock                                   | within one or two vertices         | where it holds               | the rim                             |
 
-Rule 13 holds: landform comes from tectonics and rock, the climate may gate a form (gullies where wet, dunes where dry), the biome label decides none. P-017's micro-relief table (hillocks, hummocks and kettles, talus, gorge rims, ledges, dunes) is contained in this one; its hillocks at 8 to 30 m move to the meso band and the exaggeration.
+Dolines and collapse sinkholes, tors and granite domes, and shale badlands are P-040's rock signatures (WP-2.72, WP-2.73) and take the same records. Rule 13 holds: landform comes from tectonics and rock, the climate may gate a form (gullies where wet, dunes where dry), the biome label decides none. P-017's micro-relief table (hillocks, hummocks and kettles, talus, gorge rims, ledges, dunes) is contained in this one; its hillocks at 8 to 30 m move to the meso band and the exaggeration.
 
 ### Variation
 
 Every kind draws its size from a log-normal distribution (many small, a few large), its roundness and asymmetry from the variant, and its orientation from its rule plus a spread. A swarm varies its density from center to edge. One stamp in fifty of a kind is large for its kind (twice the 95th percentile, within the kind's limits), so a field of knolls has its one tall knoll that a traveler sees from afar and a hamlet might take its name from.
+
+Variety also holds between places, not only between stamps. Each swarm or cluster draws its own parameters (density, median size, roundness, orientation spread) from its center's hash within the kind's range, and a district noise of 10 to 20 km shifts which kinds of a ground's catalog lead. Two drumlin fields on the same till differ in grain and shape, and a shield holds knolls among ponds in one district and bare tors (P-040) in the next. WP-2.61's detector reports the variety it finds per zone (the kinds in view and their size spread), so a zone made of one repeated form shows up in the numbers, not only in a render.
 
 ### Water in stamps
 
@@ -302,7 +302,7 @@ The reference is the G14's NVIDIA GPU at full screen (D-134, D-289): today the w
 
 The relief costs almost nothing per pixel, since it is height the terrain draws anyway; its cost is more CDLOD nodes where the error metric sees more relief (D-144) and a longer tile synthesis (WP-2.41 cost 18% per tile on lavapipe).
 
-The sum does not fit. The walk at 9.75 ms, the saga's 3.5 ms, the near cover's 2.0 ms and this proposal's 2.2 ms come to 17.45 ms, over D-289's 14 ms. Some of it will pay for itself (cover drawn before the terrain, the micro-facets retired, the saga's brushwork retiring `detailNoise`), but not all. D-315 asks how to resolve it; the recommendation is to hold D-289's target and let the quality governor step this proposal's parts in order: the walls' far range, the stream boulders, the meso band's range, the shading's range.
+The sum does not fit. The walk at 9.75 ms, the saga's 3.5 ms, the near cover's 2.0 ms and this proposal's 2.2 ms come to 17.45 ms, over D-289's 14 ms. Some of it will pay for itself (cover drawn before the terrain, the micro-facets retired, the saga's brushwork retiring `detailNoise`), but not all. Decided (D-315): hold D-289's target and see where the packages land. Niklas: "we really need this to work." So each package must hold its own line of the table above on the G14 before sign-off; a package over its line is made cheaper before it ships, not turned down. The quality governor's steps (the walls' far range, the stream boulders, the meso band's range, the shading's range) are for adapters weaker than the reference, not a way to fit the reference.
 
 ### The benchmark route: `ramble`
 
@@ -335,7 +335,7 @@ Each ends with the `ramble` run and its table in this proposal's appendix, rende
 1. **WP-2.61 Interest baseline.** The metric (`src/world/graph/interest.ts`: records, the detector, beats, gaps, coverage) with tests on synthetic routes; `tools/interest.preview.ts`; the `ramble` path; the metric in both benchmark runners; the CDLOD appearance factor of section 4. Changes no world. _Done when:_ the appendix holds the five seeds' zone tables and the paths' numbers, and a synthetic route with features every 60 m scores G50 = 11 s.
 2. **WP-2.62 Relief at 50 to 500 m.** The band-pass gain and the dissection in the tile kernel, with their CPU twin and limits; the hill country's knolls and drumlins left in place until WP-2.63. A `GENERATOR_VERSION` bump; roads aligned anew; the bench paths laid out again. _Done when:_ the slope's 95th percentile and the relief within 500 m rise on the lowland windows of `tools/lowlands.preview.ts` within the limits of section 2, G50 on `ramble` falls, and Niklas signs off the low-sun renders.
 3. **WP-2.63 Landform stamps: the framework and glacial and shield country.** Lattices, gates, groups, profiles, the kernels' evaluation and the CPU twin; the graph's records; drumlins and knolls as stamps; hummocks, kettle ponds with their water, eskers, moraines. _Done when:_ the GPU and the CPU agree on every stamp of a test region bit for bit, a drumlin swarm and a kame-and-kettle field render from 2.7 m and 300 m, and the metric improves on glaciated zones.
-4. **WP-2.15 Landform stamps on slopes, rock and sand** (rescoped from P-017's package 6). Gullies, benches and river terraces, sinkholes and collapse sinkholes (the latter with a shaft opening, P-025), talus fans, tors, dunes, gorge rims; and the level-independent curvature for snow that D-248 moved here. _Done when:_ each kind renders in its own ground on three seeds, and Niklas signs off the look.
+4. **WP-2.15 Landform stamps on slopes, rock and sand** (rescoped from P-017's package 6). Gullies, benches and river terraces, talus fans, dunes, gorge rims (dolines, tors and badlands are P-040's, WP-2.72 and WP-2.73); and the level-independent curvature for snow that D-248 moved here. _Done when:_ each kind renders in its own ground on three seeds, and Niklas signs off the look.
 5. **WP-2.64 Fields and boundaries.** Field systems and boundary styles per cultural region; ridge-and-furrow with its analytic normal; terraces as an edit; the wall kit and its placement, clearance cairns; hedge banks (D-121, from WP-2.32). _Done when:_ a village of each field system renders from its road and from 300 m at a low sun, the walls hold their budget, and no terrace or bank enters a protected channel.
 6. **WP-2.32 Meso relief** (P-022's package 4, kept). Levels 13 and 14, the meso field by kind of ground, the walker on the drawn triangle, cover grounded in the vertex shader; now also the ruts', potholes' and crown's depth and the hedge banks' detail. _Done when:_ P-022's targets (the largest flat pane under 4 m² on soft ground, the twin within 1 cm, the walker never blocked, the pop check at baseline) and the meso budget hold.
 7. **WP-2.65 Streams.** Riffles and pools, cut banks and bars, stream boulders; brooks if D-314 says so. After WP-2.6, whose fords and stepping stones it shares. _Done when:_ a stream walked along its bank shows riffles, a cut bank and boulders within a minute, and no stream edit raises ground in a protected channel.
@@ -348,16 +348,16 @@ WP-2.67 was reserved and is not used.
 
 A proposal for D-316: WP-2.61 next after WP-2.60, since it measures and changes nothing; WP-2.62 and WP-2.63 before WP-2.51, so the painted light and the brushwork (WP-2.53, whose strokes follow the drainage, D-292) are judged on the ground they will paint; WP-2.15, WP-2.64 and WP-2.32 where WP-2.15 and WP-2.32 stand today (after WP-2.5); WP-2.65 after WP-2.6; WP-2.34 where it stands; WP-2.66 after WP-2.8, so vignettes and dioramas count.
 
-### Decisions needed
+### Decisions
 
-- **D-309** The metric's definition and targets. Recommended as above.
-- **D-310** Exaggeration by band-pass gain and fall-line dissection, within the limits. Recommended.
-- **D-311** Stamps as a point process with records in the world graph. Recommended.
-- **D-312** The merge: WP-2.15 rescoped, WP-2.32 and WP-2.34 kept with this proposal's additions, the micro-facets retired, D-121's hedge banks in WP-2.64. Recommended.
-- **D-313** The human landscape now, on the interim cultural regions; hollow ways with phase 3. Recommended.
-- **D-314** Ponds now (WP-2.63), brooks in WP-2.65. Recommended, with brooks as the first part to drop if the streams' package runs long.
-- **D-315** The budget conflict with D-289. Recommended: hold the target, step this proposal's parts by the governor.
-- **D-316** The run order above.
+- **D-309** holds: the metric and its targets as defined.
+- **D-310** holds: the band-pass gain and fall-line dissection, within the limits.
+- **D-311** holds: stamps as a point process with records in the graph, nudged by the director in phase 4.
+- **D-312** holds: the merge; the micro-facets retire.
+- **D-313** open: the human landscape now, on the interim cultural regions; hollow ways with phase 3. Recommended.
+- **D-314** open: ponds now (WP-2.63), brooks in WP-2.65. Recommended.
+- **D-315** holds: D-289's target held; each package meets its line on the G14.
+- **D-316** open: the run order above, to be set beside P-040's (D-319).
 
 ## Decision
 
@@ -366,7 +366,7 @@ Niklas, 2026-12-06, in the brief:
 - **D-307.** Interest density is a design target: something worth looking at within view every 10 to 20 seconds of travel along roads and paths, measured by a metric the director can compute by sampling paths, and used to validate generated zones. `docs/design.md`, Sections 4 and 7.
 - **D-308.** Rock outcrop, cliff and overhang meshes are parked (section 6).
 
-The rest is open (D-309 to D-316).
+Niklas, 2026-12-06, reviewing the proposal: "Good finding on 3m grid; everything did feel empty. We should have lots of interesting shape of the ground." Small landforms are tracked so the director can use them and nudge them if needed; "we do need more variety"; the world takes shape from terrain features; the interest metric "sounds good"; the micro-facets retire ("we should be able to have interesting details anyway"); outcrops and overhangs wait, since "we want a good base heightfield" first; on the frame budget, "your recommendation is fair, but we really need this to work". Recorded as D-309 to D-312 and D-315 (holds). D-313, D-314 and D-316 stay open.
 
 ## References
 

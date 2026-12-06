@@ -125,7 +125,7 @@ Prepared 2026-11-28: the documents checked against the code. Every path they cit
 
 ## Phase 2: Walkable world — current
 
-A third-person character walks the globe with the day-night cycle, weather and long view distances; sturdy, painted vegetation, rocks and settlements (the painted saga, D-286, P-037). Carries the recasting of D-043 (the WP-1.7 inventory, over several packages since D-065), the controls of D-050 and P-019 (D-090), and the small-scale structure of P-016 (D-065 to D-075): railways out, four route classes, settlements at fantasy scale with organic plans, the zone tier, paths and trails, and the first dioramas; and the terrain level of detail of P-017 (D-076 to D-081): a build scheduler and fixes, GPU tile pages, CDLOD, levels 11–12 with GPU detail, micro-relief, GPU placement with trees in place of the near canopy shell, local variation, impostors, horizon culling and the memory governor; and the ground detail of P-022 (D-116 to D-122): a baseline, ruts on roads, a near cover kit, meso relief, the near cover layer and micro detail. Depends on nothing open: D-050 was answered on 2026-11-28 (P-019, D-090).
+A third-person character walks the globe with the day-night cycle, weather and long view distances; sturdy, painted vegetation, rocks and settlements (the painted saga, D-286, P-037). Carries the recasting of D-043 (the WP-1.7 inventory, over several packages since D-065), the controls of D-050 and P-019 (D-090), and the small-scale structure of P-016 (D-065 to D-075): railways out, four route classes, settlements at fantasy scale with organic plans, the zone tier, paths and trails, and the first dioramas; and the terrain level of detail of P-017 (D-076 to D-081): a build scheduler and fixes, GPU tile pages, CDLOD, levels 11–12 with GPU detail, micro-relief, GPU placement with trees in place of the near canopy shell, local variation, impostors, horizon culling and the memory governor; and the ground detail of P-022 (D-116 to D-122): a baseline, ruts on roads, a near cover kit, meso relief, the near cover layer and micro detail; and P-039's micro-terrain (D-307 to D-316): interest density, relief at 50 to 500 m, landform stamps, fields and streams. Depends on nothing open: D-050 was answered on 2026-11-28 (P-019, D-090).
 
 WP-2.1 to WP-2.8 come from P-016, which holds their design and the figures they cite. At phase 1's exit (WP-1.10, 2026-11-28) the rest of phase 2 took ids after them, so the ids already cited stay valid: the sky of P-018 (WP-2.9, WP-2.10), P-017's terrain packages 2 to 10 (WP-2.11 to WP-2.19), P-019's controls (WP-2.20 to WP-2.27) and the rest of the recasting (WP-2.28); P-022's ground detail came later (WP-2.29 to WP-2.34, D-122). An id names a package; the run order below sets the sequence. It keeps each proposal's own order, puts P-017's local variation before WP-2.8 and the recasting after it, and the sky early, and alternates world, renderer and character work so that each review looks at something the last did not. Niklas approved the run order on 2026-11-28 (D-091) and P-022's places in it on 2026-11-30 (D-122). P-025's openings in the terrain took WP-2.35 to WP-2.37 on 2026-11-30 (D-115); walls and gates (WP-2.39, D-173) and the mountain ridges (WP-2.40) follow WP-2.14 since 2026-12-02: the general openings and the layered ground, and indoor light, after WP-2.14 and before movement tuning; natural caves before the diorama kit. P-037's revision, the painted saga (D-286), added WP-2.51 to WP-2.59 on 2026-12-05, before WP-2.24, with WP-2.56 after WP-2.10 (D-291); WP-2.50 and P-038's WP-2.60, decided meanwhile, keep their places after WP-2.49.
 
@@ -419,11 +419,11 @@ Not verified: any GPU but lavapipe, so the fix's saving on the G14 (the run in P
 
 Signed off 2026-12-05 (Niklas: "Yes, sign off on both and merge to main."). On the G14 the glide fell from 27.9 to 15.5 ms at the median (61 fps) and the gorge from 21.7 to 16.1 ms (59 fps); the summit and the walk are unchanged (P-017, appendix). D-259 holds: no further work now, the rest measured again in WP-2.19.
 
-### WP-2.15 Micro-relief by terrain type
+### WP-2.15 Landform stamps on slopes, rock and sand
 
-P-017, package 6: hillocks on soft ground first, then the other kinds one at a time, each with renders (`hover`, `skid`, a gorge rim, a moraine) and the style guide updated in the same commit. From WP-2.45 (D-248): a curvature of the ground that holds across the levels of detail, so that snow fills gullies and hollows and convex ribs stand bare, as in Niklas's photograph of a cirque (`tools/out/feedback/snow-reference-2026-12-04.webp`).
+Rescoped by P-039 (D-312) from P-017's package 6, on WP-2.63's stamp framework: gullies, benches and river terraces, talus fans, dunes and gorge rims as stamps with graph records (P-039, section 3); dolines, tors and badlands are P-040's (WP-2.72, WP-2.73). From WP-2.45 (D-248): a curvature of the ground that holds across the levels of detail, so that snow fills gullies and hollows and convex ribs stand bare, as in Niklas's photograph of a cirque (`tools/out/feedback/snow-reference-2026-12-04.webp`).
 
-**Done when:** Niklas signs off the look on the renders.
+**Done when:** each kind renders in its own ground on three seeds, and Niklas signs off the look.
 
 ### WP-2.16 GPU placement and culling
 
@@ -539,9 +539,9 @@ Built 2026-12-01, signed off 2026-12-01 (D-137, D-138; Niklas: low-poly calls fo
 
 ### WP-2.32 Meso relief
 
-P-022, package 4 (D-116, D-117, D-121): `MAX_TILE_LEVEL` to 14 and levels 13 and 14 within 40 m of the camera (1.5 m on the tablet tier); the meso field by kind of ground in the GPU detail kernel, with its CPU twin; hedge banks under hedgerows; the walker on the drawn triangle; cover grounded in the vertex shader; faces of levels 13 and 14 in the albedo of their level-12 face. Needs WP-2.13 to WP-2.15.
+P-022, package 4 (D-116, D-117), carried on by P-039 (D-312): `MAX_TILE_LEVEL` to 14 and levels 13 and 14 within 40 m of the camera (1.5 m on the tablet tier); the meso field by kind of ground in the GPU detail kernel, with its CPU twin; the walker on the drawn triangle; cover grounded in the vertex shader; faces of levels 13 and 14 in the albedo of their level-12 face; now also the depth of ruts, potholes and the road's crown, and the detail of the hedge banks (D-121, built in WP-2.64). Needs WP-2.13, WP-2.14 and WP-2.63.
 
-**Done when:** the largest flat pane on soft ground is under 4 m², the twin test holds at 1 cm, the walker crosses every kind of meso ground without being blocked, the pop check stays at the baseline, and the meso budget holds.
+**Done when:** the largest flat pane on soft ground is under 4 m², the twin test holds at 1 cm, the walker crosses every kind of meso ground without being blocked, the pop check stays at the baseline, and the meso budget holds on the G14 (D-315).
 
 ### WP-2.33 The near cover layer
 
@@ -551,9 +551,9 @@ P-022, package 5 (D-118, D-119): nested lattices with stable ranks, the per-fram
 
 ### WP-2.34 Micro detail
 
-P-022, package 6: micro-facets retuned to the meso split and on by default, a 0.15 m octave, color per cell, pebbles in the shader, ground marks in lists per level-12 tile (at most 16 each, within 100 m).
+P-022, package 6, rescoped by P-039 (D-312): the micro-facets removed (the painted kit's relief does their work); color per cell, pebbles in the shader and ground marks in lists per level-12 tile (at most 16 each, within 100 m), in the painted look.
 
-**Done when:** renders at the feet show grit, pebbles and color without speckle at 4 px, the coplanarity check stays at zero, and the micro budget holds.
+**Done when:** renders at the feet show grit, pebbles and color without speckle, the coplanarity check stays at zero, and the micro budget holds on the G14 (D-315).
 
 ### WP-2.35 Openings for every kind, and the layered ground — done
 
@@ -821,6 +821,44 @@ Signed off 2026-12-06 (Niklas: "The trees look absolutely fabulous now. There is
 P-038 (Niklas, 2026-12-06, signing off WP-2.50: "get trees to be more prevalent in the world … below the treeline, you should be able to get trees in the mountains too"). The scope, in the world's forest map (`src/world/forest.ts`, `tileSynth.ts`), each part behind its own constant: the open biomes' base density raised (temperate grassland, shrubland, savanna and wetland to about 0.3, moorland and tundra a little), so WP-2.50's glades and groves turn the steppe into open land with copses (D-301); alpine, tundra and moorland cells below the treeline take the forest their climate would give without the height class, cut by the treeline at the fine height, with a wider treeline band where the forest thins and shortens (D-302); gallery forest along rivers and lakes in dry country from the river index (D-303). A `GENERATOR_VERSION` bump; the world graph's movement and line of sight read the new map.
 
 **Done when:** the forested share of land per biome on five seeds before and after (`tools/diversity.preview.ts`); renders of a steppe, a mountain valley below the treeline, a treeline seen from the valley and a dry river, each from walking height, 300 m and 2 km, before and after; the benchmark's walk and summit on lavapipe and Niklas's G14 command block; `npm run check` passes.
+
+The packages below come from P-039, micro-terrain (2026-12-06; D-307 to D-316). Their place in the run order waits on D-316; P-039 rescoped WP-2.15, WP-2.32 and WP-2.34 above (D-312). Each ends with the `ramble` path's run and its table in P-039's appendix.
+
+### WP-2.61 Interest baseline
+
+P-039 (D-307, D-309): the interest metric (`src/world/graph/interest.ts`: records, the detector, beats, gaps, coverage, the variety per zone) with tests on synthetic routes; `tools/interest.preview.ts`; the `ramble` path; the metric in both benchmark runners; the distance at which CDLOD draws a form of a given size. Changes no world.
+
+**Done when:** P-039's appendix holds the five seeds' zone tables and the paths' numbers, and a synthetic route with a feature every 60 m scores a median gap of 11 s.
+
+### WP-2.62 Relief at 50 to 500 m
+
+P-039 (D-310): the band-pass gain and the spurs and hollows along the fall line in the tile kernel, with their CPU twin and limits (slopes under 45° on soft ground, none in channels, floodplains, folds and corridors, at most 25 m at the 95th percentile). A `GENERATOR_VERSION` bump; roads aligned anew; the bench paths laid out again.
+
+**Done when:** the slope's 95th percentile and the relief within 500 m rise on the lowland windows of `tools/lowlands.preview.ts` within the limits, the median gap on `ramble` falls, the package holds its budget on the G14 (D-315), and Niklas signs off the low-sun renders.
+
+### WP-2.63 Landform stamps: the framework, glacial and shield country
+
+P-039 (D-311): lattices per kind, gates, groups, profiles, the kernels' evaluation and the CPU twin; records in `src/world/graph/landforms.ts`; drumlins and knolls moved from the hill country into stamps, smaller and many more; hummocks, kettle ponds with their water, eskers and moraines; the variety per swarm and district.
+
+**Done when:** the GPU and the CPU agree on every stamp of a test region bit for bit, a drumlin swarm and a kame-and-kettle field render from 2.7 m and 300 m, and the metric improves on glaciated zones.
+
+### WP-2.64 Fields and boundaries
+
+P-039, section 5 (D-313 open): field systems and boundary styles per cultural region; ridge-and-furrow with its analytic normal; terraces as an analytic edit; the wall kit and its placement, clearance cairns; hedge banks (D-121).
+
+**Done when:** a village of each field system renders from its road and from 300 m at a low sun, the walls hold their budget, and no terrace or bank enters a protected channel.
+
+### WP-2.65 Streams
+
+P-039, section 5 (D-314 open): riffles and pools, cut banks and bars, stream boulders; brooks in the hollows of wet hillsides if D-314 says so. After WP-2.6, whose fords and stepping stones it shares.
+
+**Done when:** a stream walked along its bank shows riffles, a cut bank and boulders within a minute, and no stream edit raises the ground in a protected channel.
+
+### WP-2.66 Interest validation
+
+P-039 (D-307): the zone tier's interest profile per route stretch; the metric on five seeds' zones against the targets, with the failing stretches listed and rendered; the director's nudges of stamps (D-311) recorded for phase 4, none built.
+
+**Done when:** at least 80% of zones meet a 90th-percentile gap of 20 s and a quiet share of 15% on five seeds, or the appendix says which kind of ground fails and why.
 
 The packages below come from P-037's revision (2026-12-05; D-286 to D-293). Each ends with the benchmark scene's sheets and its cost table in P-037's appendix, the switches named in P-037's budget table.
 
