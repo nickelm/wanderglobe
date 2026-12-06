@@ -898,6 +898,48 @@ A wide, warm glow beside the thresholded bloom: a low knee, one more level in th
 
 The figure material: no brushwork, a crisp ramp, a rim from the sky, saturation 1.15 over the world; aerial perspective and height fog capped at a quarter within 60 m, the glow at a third; contact shadows; a selection outline colored by reaction and a ring on the ground, ready for phase 5's mobs and spells. **Done when:** the readability check passes in still 8 (3:1 at 10, 30 and 60 m against forest, snow and a sunset sky); at most 0.3 ms.
 
+The packages below come from P-040, the geology layer (D-317, D-318, D-320 to D-322, 2026-12-06): the macro terrain, integrated with P-039's micro-terrain. Their place in the run order is open (D-319, one order for both proposals). Generation time is reported, not budgeted (D-321). Each ends with the benchmark seeds' sheets (1983, 4, 6, 9, 14; `VIEWS=geology`), P-040's checks and its cost against P-040's budgets; each that changes generation bumps `GENERATOR_VERSION`.
+
+### WP-2.68 Karst towers out; the geology baseline
+
+D-318: `prop-karst-tower`, its far model, the drowned towers and the karst bay's prop crowding removed (`src/world/props.ts`, `src/data/models/prop-karst-tower*.json`, `src/render/world/props/propLayer.ts`, tests, `docs/visual-style.md`); pillars and inselbergs stay for WP-2.38. The benchmark seeds confirmed on eroded worlds; `tools/geology.preview.ts` finds the stations; `VIEWS=geology` renders them as the before set; `MODES=lithology` in `npm run maps`. **Done when:** no karst tower stands on five seeds; the baseline sheets and the cost table exist.
+
+### WP-2.69 The geological history and the rock function
+
+The `geology` stage (eras, domains, columns, dip and folds, covers) from `rng(seed, "geology")`, the record in the world cache, `rockAt` on the CPU, the lithology byte derived from it for today's readers; a cross-section drawing. **Done when:** cross-sections on the five seeds show basins, belts, plutons, flood basalt and fold belts; determinism and stream-isolation tests pass.
+
+### WP-2.70 Rock in the erosion
+
+The domain map on the global grid; the rock function at the current surface in every iteration, without the blur; erodibility and talus per rock; karst flow loss, the groundwater store and springs (`src/world/gpu/erosion.ts`, `globalPipeline.ts`). **Done when:** P-040's edge check passes; mesas, cuestas, gorges and dry valleys show in the eroded hillshade.
+
+### WP-2.71 Layered rock in the tile kernel
+
+The stratigraphic remap on dipping, folded bed planes (caprocks, mesas, buttes, cuestas, hogbacks) in place of `hillCuestas` and the 75 m strata (`tileSynth.ts`, `landformMasks.ts`); the stratigraphic coordinate for the shader. **Done when:** a mesa edge, a cuesta and a hogback read as such from the road; tiles agree across edges and levels.
+
+### WP-2.72 Rock signatures: fields and stamp kinds
+
+After P-039's stamp framework (WP-2.63), whose gates it moves onto the rock function. Continuous fields in the tile kernel: joint-guided valleys, slate crests, shale badlands, tuff gorges, serpentine hills. Stamp kinds: tors (from P-039's catalog), granite domes, dolomite towers and needles, conglomerate towers; talus fans colored and sized by their rock. Potential caves for lava tubes and sea caves (D-322). **Done when:** the station renders of each family differ at a glance on Niklas's review sheet; WP-2.71's remap and these fields within 15% per level-6 tile on lavapipe.
+
+### WP-2.73 Karst
+
+Dolines and collapse dolines (from P-039's catalog), cones and tower karst as stamps in the height field (D-318: walls up to about 80°, no overhangs); dry valleys, pavements, poljes and gorges in the kernel; drowned karst and the karst bay wonder recast; potential caves for karst systems in the world graph, for the historian and the director to pick (D-322, D-115, P-021). **Done when:** P-040's karst check passes; renders of a plateau with a gorge, a doline field, a cone karst and a tower karst at walking height, 300 m and 3 km, on Niklas's review sheet.
+
+### WP-2.74 Rock in the paint
+
+Rock palettes and brush styles in WP-2.53's kit; banding from the rock function per pixel, following the dip; weathering tints; the zone's rock palette in the color script; the aridity banding retired. **Done when:** the distinct-ranges, dip and continuity checks pass; at most 0.3 ms on the G14.
+
+### WP-2.75 Soils and vegetation from rock
+
+A soil class per global cell from rock or cover, climate and slope; forest density, species mix, grass tone and farmland read it; the serpentine barrens, heath on quartzite, vineyards on volcanic flanks; with WP-2.60. **Done when:** renders of a serpentine barren, a limestone downland and a basalt valley at walking height; the forest share per soil on five seeds.
+
+### WP-2.76 Building stone and resources
+
+Each settlement's stone into the settlement kit's materials and palettes (a plain export, Rule 14); quarries placed by stone; resource sites and formations in the world graph. **Done when:** a limestone, a granite, a slate and a tuff town from their roads; resource maps on the seeds.
+
+### WP-2.77 Geological signatures of zones
+
+Each zone's signature (rocks, signature landforms, formations, palette), its blandness score, and the record the director will read in phase 4. **Done when:** a table per seed of zones and signatures, with the count of bland zones.
+
 ## Phase 3: History simulation — next
 
 Peoples, cultures, factions, religions, wars and ruins over simulated millennia, with a readable history record and a naming system (D-046; P-013). The sundering is its first event (Section 6; P-005). From P-025 (D-115): the record lists underground traces (mines, crypts, barrows, the halls of digging peoples, cisterns) with an anchor and a kind. From P-026 (D-123 to D-129), four packages in order: thresholds and structures in the world graph (passes, gorges, valley mouths, harbor mouths, narrows, crossings, isthmuses and re-measured summits on the eroded grid; the main roads' valley bridges, tunnels and causeways); the monument layer (three levels to 40 km, the `monument` model class, `VIEWS=reveal`, an _approach_ benchmark path); the monument kit (eight kinds first, each in the states of the decay ladder, and the broken bridge patched with a later span); works in the history record (builders, purposes, events, reuse, decay and gaps with causes, names), placed in the world from the record. From P-027 (D-153, D-157, D-160 to D-165), four packages in order: first the population prototype, headless, for one region (the field, the deterministic sampler, accounting, release and re-search, seen-hero records, with automated checks of consistency and balance), which every later adventurer package depends on (D-165); then the factions derived from the record (three to five, their capitals, sanctuaries, attitudes and territories); the live record, which accepts events, claimable deeds and world-state edits during play; and the population field at world scale, advanced by the historian's tick during play. From P-030 and P-031 (D-200 to D-218, 2026-12-02): the sundering places the shards with their schools of magic and the schools' fields and hybrids, which moves shard placement here from phase 9, since factions form round the shards (D-202, D-205); schools and spell resonance in the population prototype, after it passes; factions round the shards, which replaces P-027's factions from the record; cultural drift under corruption, schisms, cults and collapses, empires, dynasties and a modest technology, in a history that may run long (D-208).

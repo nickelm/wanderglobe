@@ -1,6 +1,6 @@
 # P-039: Micro-terrain: a notable feature every few seconds
 
-Status: prioritized (D-307 to D-312 and D-315 hold, 2026-12-06; D-313, D-314 and D-316 open)
+Status: prioritized (D-307 to D-312 and D-315 hold, 2026-12-06; D-313 and D-314 open; integrated with P-040 the same day, the run order in D-319, open)
 Date: 2026-12-06
 Origin: Niklas, 2026-12-06
 Phase: 2 (the metric's use by the director: 4)
@@ -19,7 +19,7 @@ This proposal asks five things:
 
 It merges the open parts of P-022 (ground detail near the player) where they overlap: the meso band (WP-2.32), the micro detail (WP-2.34), and the hedge banks of D-121. P-022's near cover layer (WP-2.33) stays there. It also takes over P-017's micro-relief by terrain type (WP-2.15), whose table this proposal's landform stamps replace.
 
-**Relation to P-040, geology** (`docs/proposals/geology.md`, written the same day on its own branch, D-317 and D-318 hold). P-040 builds a rock function from a geological history and draws the rock's own signatures in the tile kernel: granite domes and tors, shale badlands, karst with its dolines and caves (WP-2.72, WP-2.73). Those three kinds belong to P-040, since rock explains them; this proposal places the forms that ice, water, slope and people explain, and gives P-040's signatures the same records in the graph, so the metric and the director count both. Until P-040's rock function lands, the stamps' gates read the lithology and the landform masks the code has today (`src/world/lithology.ts`, `landformMasks.ts`); afterward they read `rockAt`.
+**Integration with P-040** (Niklas, 2026-12-06: "this one is macro terrain"). P-040, geology (`docs/proposals/P-040-geology.md`), is the macro terrain and this proposal its small scale; P-040's section _Macro and micro terrain_ sets the split. The gates below read the lithology and the landform masks the code has today (`src/world/lithology.ts`, `landformMasks.ts`) until P-040's rock function exists (WP-2.69); from then on they read the rock function (rock, hardness, solubility, joint directions, dip, cover depth). The tors, sinkholes and collapse sinkholes of the catalog become P-040's kinds, built on this proposal's framework in WP-2.72 and WP-2.73, with P-040's tower karst, cones, granite domes and dolomite towers; benches and ledges on layered rock come from P-040's stratigraphic remap (WP-2.71), and the bench stamp keeps river terraces and benches on soft rock. Stamps that are striking enough become P-040's formations, which the interest metric counts as features.
 
 ## What the code has today
 
@@ -208,7 +208,7 @@ Densities are per km² of land where the gate holds fully. Sizes are length × w
 | Dell          | bowl, solitary          | hill country, soft rock, valley heads                                    | 80–300 m across, 5–20 m            | 0.5–2                        | opening downslope                   |
 | Gorge rim     | a remap, not a stamp    | high slope beside low slope, hard rock                                   | within one or two vertices         | where it holds               | the rim                             |
 
-Dolines and collapse sinkholes, tors and granite domes, and shale badlands are P-040's rock signatures (WP-2.72, WP-2.73) and take the same records. Rule 13 holds: landform comes from tectonics and rock, the climate may gate a form (gullies where wet, dunes where dry), the biome label decides none. P-017's micro-relief table (hillocks, hummocks and kettles, talus, gorge rims, ledges, dunes) is contained in this one; its hillocks at 8 to 30 m move to the meso band and the exaggeration.
+With P-040 (D-319), sinkholes, collapse sinkholes and tors are P-040's kinds (WP-2.72, WP-2.73), with shale badlands, and benches on layered rock come from its remap; the gates read P-040's rock function once it exists. Rule 13 holds: landform comes from tectonics and rock, the climate may gate a form (gullies where wet, dunes where dry), the biome label decides none. P-017's micro-relief table (hillocks, hummocks and kettles, talus, gorge rims, ledges, dunes) is contained in this one; its hillocks at 8 to 30 m move to the meso band and the exaggeration.
 
 ### Variation
 
@@ -335,7 +335,7 @@ Each ends with the `ramble` run and its table in this proposal's appendix, rende
 1. **WP-2.61 Interest baseline.** The metric (`src/world/graph/interest.ts`: records, the detector, beats, gaps, coverage) with tests on synthetic routes; `tools/interest.preview.ts`; the `ramble` path; the metric in both benchmark runners; the CDLOD appearance factor of section 4. Changes no world. _Done when:_ the appendix holds the five seeds' zone tables and the paths' numbers, and a synthetic route with features every 60 m scores G50 = 11 s.
 2. **WP-2.62 Relief at 50 to 500 m.** The band-pass gain and the dissection in the tile kernel, with their CPU twin and limits; the hill country's knolls and drumlins left in place until WP-2.63. A `GENERATOR_VERSION` bump; roads aligned anew; the bench paths laid out again. _Done when:_ the slope's 95th percentile and the relief within 500 m rise on the lowland windows of `tools/lowlands.preview.ts` within the limits of section 2, G50 on `ramble` falls, and Niklas signs off the low-sun renders.
 3. **WP-2.63 Landform stamps: the framework and glacial and shield country.** Lattices, gates, groups, profiles, the kernels' evaluation and the CPU twin; the graph's records; drumlins and knolls as stamps; hummocks, kettle ponds with their water, eskers, moraines. _Done when:_ the GPU and the CPU agree on every stamp of a test region bit for bit, a drumlin swarm and a kame-and-kettle field render from 2.7 m and 300 m, and the metric improves on glaciated zones.
-4. **WP-2.15 Landform stamps on slopes, rock and sand** (rescoped from P-017's package 6). Gullies, benches and river terraces, talus fans, dunes, gorge rims (dolines, tors and badlands are P-040's, WP-2.72 and WP-2.73); and the level-independent curvature for snow that D-248 moved here. _Done when:_ each kind renders in its own ground on three seeds, and Niklas signs off the look.
+4. **WP-2.15 Landform stamps on slopes, rock and sand** (rescoped from P-017's package 6). Gullies, benches on soft rock and river terraces, talus fans, dunes, gorge rims (sinkholes, collapse sinkholes and tors move to P-040's WP-2.73 and WP-2.72, D-319); and the level-independent curvature for snow that D-248 moved here. _Done when:_ each kind renders in its own ground on three seeds, and Niklas signs off the look.
 5. **WP-2.64 Fields and boundaries.** Field systems and boundary styles per cultural region; ridge-and-furrow with its analytic normal; terraces as an edit; the wall kit and its placement, clearance cairns; hedge banks (D-121, from WP-2.32). _Done when:_ a village of each field system renders from its road and from 300 m at a low sun, the walls hold their budget, and no terrace or bank enters a protected channel.
 6. **WP-2.32 Meso relief** (P-022's package 4, kept). Levels 13 and 14, the meso field by kind of ground, the walker on the drawn triangle, cover grounded in the vertex shader; now also the ruts', potholes' and crown's depth and the hedge banks' detail. _Done when:_ P-022's targets (the largest flat pane under 4 m² on soft ground, the twin within 1 cm, the walker never blocked, the pop check at baseline) and the meso budget hold.
 7. **WP-2.65 Streams.** Riffles and pools, cut banks and bars, stream boulders; brooks if D-314 says so. After WP-2.6, whose fords and stepping stones it shares. _Done when:_ a stream walked along its bank shows riffles, a cut bank and boulders within a minute, and no stream edit raises ground in a protected channel.
@@ -346,7 +346,7 @@ WP-2.67 was reserved and is not used.
 
 ### Run order
 
-A proposal for D-316: WP-2.61 next after WP-2.60, since it measures and changes nothing; WP-2.62 and WP-2.63 before WP-2.51, so the painted light and the brushwork (WP-2.53, whose strokes follow the drainage, D-292) are judged on the ground they will paint; WP-2.15, WP-2.64 and WP-2.32 where WP-2.15 and WP-2.32 stand today (after WP-2.5); WP-2.65 after WP-2.6; WP-2.34 where it stands; WP-2.66 after WP-2.8, so vignettes and dioramas count.
+Superseded as a recommendation by D-319, one run order for P-039 and P-040 (macro terrain first: WP-2.62 and WP-2.63 after P-040's WP-2.69 to WP-2.71, all before WP-2.51). The earlier proposal for D-316: WP-2.61 next after WP-2.60, since it measures and changes nothing; WP-2.62 and WP-2.63 before WP-2.51, so the painted light and the brushwork (WP-2.53, whose strokes follow the drainage, D-292) are judged on the ground they will paint; WP-2.15, WP-2.64 and WP-2.32 where WP-2.15 and WP-2.32 stand today (after WP-2.5); WP-2.65 after WP-2.6; WP-2.34 where it stands; WP-2.66 after WP-2.8, so vignettes and dioramas count.
 
 ### Decisions
 
@@ -357,7 +357,7 @@ A proposal for D-316: WP-2.61 next after WP-2.60, since it measures and changes 
 - **D-313** open: the human landscape now, on the interim cultural regions; hollow ways with phase 3. Recommended.
 - **D-314** open: ponds now (WP-2.63), brooks in WP-2.65. Recommended.
 - **D-315** holds: D-289's target held; each package meets its line on the G14.
-- **D-316** open: the run order above, to be set beside P-040's (D-319).
+- **D-316** open: the run order, answered for both proposals together by D-319 (open).
 
 ## Decision
 
