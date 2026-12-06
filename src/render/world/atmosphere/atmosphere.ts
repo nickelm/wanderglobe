@@ -62,6 +62,7 @@ import {
   HalfFloatType,
   LinearFilter,
   RGBAFormat,
+  Vector3 as Vector3Value,
 } from 'three/webgpu';
 import type { Node, UniformNode, Vector3, WebGPURenderer } from 'three/webgpu';
 import {
@@ -100,6 +101,7 @@ import {
   TRANSMITTANCE_WIDTH,
 } from './model';
 import { EARTH_RADIUS } from '../../../core/units';
+import { sagaStudy } from '../sagaStudy';
 import type { AtmosphereLuts, AtmosphereParams } from './model';
 import { SKY_PENUMBRA, SUN_PENUMBRA } from './model';
 import { MOON_TINT, SkyView } from './skyView';
@@ -160,6 +162,30 @@ function upload(t: DataTexture, data: Float32Array): void {
   t.needsUpdate = true;
 }
 
+/**
+ * The painted saga's deep air (WP-2.49's prototype; tuning values): the play field's and the
+ * middle ground's ends and the far planes' (m), how far the far planes turn toward `far` and
+ * lose their light to it, the height fog's density at its base (1/m), its scale height (m), how
+ * many scale heights below the base it keeps growing, its albedo and the sky's share of its
+ * light, and the colors (linear): the far planes' blue-gray and the fog's warm and cool tints.
+ */
+export const DEEP_AIR = {
+  play: 1500,
+  middle: 10_000,
+  farEnd: 40_000,
+  aerial: 1,
+  farTint: 0.7,
+  farShift: 0.4,
+  density: 4e-5,
+  height: 180,
+  pool: 1.5,
+  albedo: 0.85,
+  skyGain: 2.5,
+  far: [0.42, 0.52, 0.68] as [number, number, number],
+  warm: [1.0, 0.8, 0.58] as [number, number, number],
+  cool: [0.66, 0.76, 0.92] as [number, number, number],
+};
+
 /** The default share of Earth's air path for light near the horizon (`AtmosphereNodes.earthPath`). */
 export const EARTH_PATH = 0.5;
 
@@ -206,6 +232,22 @@ export class AtmosphereNodes {
    * as computed. The lighting sets it from the sun's elevation each frame.
    */
   readonly vibrance = uniform(1);
+  /**
+   * The painted saga's deep air (WP-2.49's prototype of WP-2.52, `TRY=sagaAir`): 1 draws it
+   * where the study's shader code is built (`sagaStudy.compiled`); 0 by default. Its knobs are
+   * `deep` (DEEP_AIR's defaults); `deep.base` (m over the radius) is where the fog pools, the
+   * mean ground round the camera, which the terrain sets each frame.
+   */
+  readonly deepAir = uniform(0);
+  readonly deep = {
+    base: uniform(0),
+    density: uniform(DEEP_AIR.density),
+    height: uniform(DEEP_AIR.height),
+    aerial: uniform(DEEP_AIR.aerial),
+    far: uniform(new Vector3Value(...DEEP_AIR.far)),
+    warm: uniform(new Vector3Value(...DEEP_AIR.warm)),
+    cool: uniform(new Vector3Value(...DEEP_AIR.cool)),
+  };
   /** The sky: its LUT, the sun, the moon and the stars (skyView.ts). */
   readonly sky: SkyView;
   /** The CPU's copies of the transmittance and multiple-scattering tables. */
@@ -259,10 +301,89 @@ export class AtmosphereNodes {
     const t0 = max(top.x, 0);
     const t1 = max(min(dist, top.y), t0);
     const s = this.march(ro, rd, t0 as F, t1 as F, steps, 2, true);
+    if (sagaStudy.compiled) return this.deepAerial(s, ro, rd, dist as F);
     const gain = this.enabled.mul(this.inScatter).mul(this.aerialGain(s.transmittance));
     return {
       inscatter: max(this.graded(s.inscatter), 0).mul(gain) as V3,
       transmittance: mix(vec3(1), s.transmittance, this.enabled) as V3,
+    };
+  }
+
+  /**
+   * Aerial perspective with the painted saga's deep air (WP-2.49's prototype, P-037 principle 4,
+   * D-293), while `deepAir` is 1; else as `aerialPerspective`:
+   *
+   * - **Planes.** The share of the in-scatter shown rises from `haze` within the play field
+   *   (DEEP_AIR.play) to all of it by DEEP_AIR.middle, scaled by `deep.aerial`; beyond, the far
+   *   planes' in-scatter turns toward `deep.far` at its own luminance and the surface behind
+   *   loses a share of its light to it (DEEP_AIR.farShift), lighter and bluer with distance.
+   * - **Height fog.** An exponential fog of `deep.density` at `deep.base`, falling off with
+   *   `deep.height` above it and growing below it (pooling in valleys, capped at
+   *   DEEP_AIR.pool scale heights down), integrated in closed form along the straight path; its
+   *   light is the sun's through the air at the eye and the sky's, tinted from `deep.cool`
+   *   away from the sun to `deep.warm` toward it by a forward-scattering phase.
+   */
+  private deepAerial(s: ScatterResult, ro: V3, rd: V3, dist: F): ScatterResult {
+    const a = this.params;
+    const on = this.deepAir;
+    const d = this.deep;
+    const haze = this.aerialGain(s.transmittance);
+    const planes = mix(this.haze, float(1), smoothstep(DEEP_AIR.play, DEEP_AIR.middle, dist)).mul(
+      d.aerial,
+    );
+    const gain = mix(haze, max(haze, min(planes, 1)), on);
+    let inscatter = max(this.graded(s.inscatter), 0).mul(gain) as V3;
+    let transmittance = s.transmittance;
+    // The far planes: toward the far color at the same luminance, the surface paler.
+    const far = smoothstep(DEEP_AIR.middle, DEEP_AIR.farEnd, dist)
+      .mul(d.aerial)
+      .mul(on)
+      .clamp(0, 1);
+    const farLuma = dot(d.far, vec3(...LUMA));
+    const inLuma = dot(inscatter, vec3(...LUMA));
+    inscatter = mix(
+      inscatter,
+      d.far.mul(inLuma.div(max(farLuma, 1e-4))).mul(1 + DEEP_AIR.farShift),
+      far.mul(DEEP_AIR.farTint),
+    ) as V3;
+    transmittance = transmittance.mul(float(1).sub(far.mul(DEEP_AIR.farShift))) as V3;
+    // The light the far surface loses comes back as the far color at the sky's luminance.
+    const upEye = ro.div(length(ro)) as V3;
+    const skyLuma = dot(
+      this.skyIrradiance(dot(upEye, this.u.sunDirection as unknown as V3)),
+      vec3(...LUMA),
+    );
+    inscatter = inscatter.add(
+      d.far.mul(skyLuma.div(max(farLuma, 1e-4))).mul(far.mul(DEEP_AIR.farShift)),
+    ) as V3;
+    // The height fog: optical depth along the path, in closed form for altitudes linear in t.
+    const he = length(ro).sub(a.groundRadius);
+    const hp = length(ro.add(rd.mul(dist))).sub(a.groundRadius);
+    const floorH = d.base.sub(d.height.mul(DEEP_AIR.pool));
+    const za = max(he, floorH).sub(d.base).div(d.height);
+    const zb = max(hp, floorH).sub(d.base).div(d.height);
+    const ea = exp(za.negate().min(DEEP_AIR.pool));
+    const eb = exp(zb.negate().min(DEEP_AIR.pool));
+    const dz = zb.sub(za);
+    const mean = select(abs(dz).lessThan(1e-3), ea, ea.sub(eb).div(dz));
+    const tau = d.density.mul(dist).mul(mean).mul(on);
+    const fogT = exp(tau.negate());
+    // Its light per unit sun illuminance: the sun through the air at the eye, and the sky.
+    const cosSun = dot(rd, this.u.sunDirection as unknown as V3);
+    const forward = smoothstep(-0.3, 1, cosSun).pow(2);
+    const tint = mix(d.cool, d.warm, forward);
+    const up = ro.div(length(ro)) as V3;
+    const muS = dot(up, this.u.sunDirection as unknown as V3);
+    const sun = this.sunTransmittance(ro, true).mul(
+      max(muS, 0).mul(0.5).add(0.15).add(forward.mul(0.6)),
+    );
+    const sky = this.skyIrradiance(muS).mul(DEEP_AIR.skyGain);
+    const fogLight = tint.mul(sun.add(sky)).mul(DEEP_AIR.albedo).mul(this.enabled);
+    inscatter = inscatter.mul(fogT).add(fogLight.mul(float(1).sub(fogT))) as V3;
+    transmittance = transmittance.mul(fogT) as V3;
+    return {
+      inscatter,
+      transmittance: mix(vec3(1), transmittance, this.enabled) as V3,
     };
   }
 

@@ -75,19 +75,34 @@ export class Bloom {
   private width = 0;
   private height = 0;
 
-  constructor(private readonly exposure: F) {
-    for (let i = 0; i < BLOOM_LEVELS; i++) {
+  /** Levels of the chain (`BLOOM_LEVELS`; the saga's glow takes one more). */
+  readonly levels: number;
+  /** Exposed luminance the light above the threshold approaches (`CEILING`). */
+  private readonly ceiling: number;
+
+  /**
+   * `options.levels` and `options.ceiling` default to the bloom's own (`BLOOM_LEVELS`,
+   * `CEILING`); `options.name` names its targets and shaders (the painted saga's glow).
+   */
+  constructor(
+    private readonly exposure: F,
+    options: { levels?: number; ceiling?: number; name?: string } = {},
+  ) {
+    this.levels = options.levels ?? BLOOM_LEVELS;
+    this.ceiling = options.ceiling ?? CEILING;
+    const name = options.name ?? 'bloom';
+    for (let i = 0; i < this.levels; i++) {
       const target = new RenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false });
-      target.texture.name = `bloom ${4 << i}`;
+      target.texture.name = `${name} ${4 << i}`;
       this.targets.push(target);
       this.texel.push(uniform(new Vector2(1, 1)));
     }
-    for (let i = 1; i < BLOOM_LEVELS; i++) {
+    for (let i = 1; i < this.levels; i++) {
       // Down: level i − 1 → level i. The taps sit on the corners of the destination texel.
       const src = this.targets[i - 1]!.texture;
       const h = this.texel[i - 1]!;
       const tap = (x: number, y: number) => texture(src, screenUV.add(h.mul(vec2(x, y)))).rgb;
-      const m = quadMaterial(`bloom down ${i}`);
+      const m = quadMaterial(`${name} down ${i}`);
       m.fragmentNode = vec4(
         texture(src, screenUV)
           .rgb.mul(4)
@@ -100,12 +115,12 @@ export class Bloom {
       );
       this.down.push(new QuadMesh(m));
     }
-    for (let i = BLOOM_LEVELS - 1; i >= 1; i--) {
+    for (let i = this.levels - 1; i >= 1; i--) {
       // Up: level i added onto level i − 1.
       const src = this.targets[i]!.texture;
       const h = this.texel[i]!.mul(0.5);
       const tap = (x: number, y: number) => texture(src, screenUV.add(h.mul(vec2(x, y)))).rgb;
-      const m = quadMaterial(`bloom up ${i}`);
+      const m = quadMaterial(`${name} up ${i}`);
       m.fragmentNode = vec4(
         tap(-2, 0)
           .add(tap(2, 0))
@@ -134,7 +149,7 @@ export class Bloom {
     this.width = width;
     this.height = height;
     this.fullTexel.value.set(1 / width, 1 / height);
-    for (let i = 0; i < BLOOM_LEVELS; i++) {
+    for (let i = 0; i < this.levels; i++) {
       const w = Math.max(1, Math.ceil(width / (4 << i)));
       const h = Math.max(1, Math.ceil(height / (4 << i)));
       this.targets[i]!.setSize(w, h);
@@ -161,11 +176,11 @@ export class Bloom {
     }
     renderer.setRenderTarget(this.targets[0]!);
     prefilter.render(renderer);
-    for (let i = 1; i < BLOOM_LEVELS; i++) {
+    for (let i = 1; i < this.levels; i++) {
       renderer.setRenderTarget(this.targets[i]!);
       this.down[i - 1]!.render(renderer);
     }
-    for (let i = BLOOM_LEVELS - 1, k = 0; i >= 1; i--, k++) {
+    for (let i = this.levels - 1, k = 0; i >= 1; i--, k++) {
       renderer.setRenderTarget(this.targets[i - 1]!);
       const autoClear = renderer.autoClear;
       renderer.autoClear = false;
@@ -184,7 +199,7 @@ export class Bloom {
     const knee = this.threshold.mul(this.knee);
     const soft = clamp(x.sub(this.threshold).add(knee), 0, knee.mul(2));
     const over = max(soft.mul(soft).div(knee.mul(4).add(1e-4)), x.sub(this.threshold));
-    const kept = over.div(over.div(CEILING).add(1));
+    const kept = over.div(over.div(this.ceiling).add(1));
     return color.mul(kept.div(max(x, 1e-4))) as V3;
   }
 

@@ -6,6 +6,7 @@
  */
 import type { WorldScene } from '../../render/world/worldScene';
 import { enablePainterly, setObjectStyle } from '../../render/common/models/painterly';
+import { enableSagaStudy } from '../../render/world/sagaStudy';
 
 /** The scene's sections timed per frame: a label, the object and its method. */
 export const SECTIONS: readonly [string, (s: WorldScene) => object, string][] = [
@@ -305,15 +306,24 @@ export const BENCH_TRIALS: Record<string, (s: WorldScene) => void> = {
   grassG1d: (s) => (s.grass.mode = 'g1d'),
   grassShells: (s) => (s.grass.mode = 'g2'),
   grassMix: (s) => (s.grass.mode = 'mix'),
+  // The painted saga's prototypes (WP-2.49, src/render/world/sagaStudy.ts): oriented strokes on
+  // the meadow and the deep air (their shaders built with the scene: `prepareTrials` before it
+  // is made), and the soft glow.
+  sagaStrokes: (s) => (s.terrain.sagaStrokes.value = 1),
+  sagaAir: (s) => (s.lighting.atmosphere.deepAir.value = 1),
+  sagaGlow: (s) => {
+    if (s.pipeline) s.pipeline.glow = true;
+  },
 };
 
 /**
  * What the named trials need before the scene is made: the painterly study's shaders for
- * `objectsA` to `objectsC` (A is today's look through them, to time the branch). Returns
- * whether they were built.
+ * `objectsA` to `objectsC` (A is today's look through them, to time the branch), and the painted
+ * saga's for `sagaStrokes` and `sagaAir`. Returns whether the painterly study's were built.
  */
 export function prepareTrials(list: string | null | undefined): boolean {
   const names = (list ?? '').split(',').map((x) => x.trim());
+  enableSagaStudy(names.join(','));
   return names.some((n) => /^objects[ABC]$/.test(n)) ? enablePainterly('a') : false;
 }
 

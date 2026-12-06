@@ -193,6 +193,22 @@ export interface PipelineStats {
   targets: number;
 }
 
+/**
+ * The painted saga's glow (WP-2.49's prototype; tuning values): its strength, the exposed
+ * luminance its knee starts at and the knee's softness (a fraction of it), the ceiling its
+ * light approaches, its warm tint (linear), and its cap per pixel: at most `cap` of exposed
+ * white and at most `share` of the pixel's own exposed luminance.
+ */
+export const GLOW = {
+  strength: 1,
+  knee: 0.4,
+  softness: 0.6,
+  ceiling: 2,
+  warm: [1.0, 0.86, 0.68] as [number, number, number],
+  cap: 0.12,
+  share: 0.25,
+};
+
 /** The renderer's exposure (`renderer.toneMappingExposure`), which the app's exposure control sets. */
 const exposure = toneMappingExposure as unknown as F;
 
@@ -330,6 +346,17 @@ export class PostPipeline {
   readonly grainAmount = uniform(0.016);
   /** Stage switches. A stage that is off is left out of the frame. */
   bloom = true;
+  /**
+   * The painted saga's soft glow (WP-2.49's prototype of WP-2.58, `TRY=sagaGlow`; off by
+   * default): a wide, warm bloom of the light above a low knee (`glowKnee`, exposed luminance)
+   * over one more level than the bloom's, tinted toward `glowWarm`, added at `glowStrength`
+   * and capped per pixel at GLOW.cap of white and at GLOW.share of the pixel's own exposed
+   * luminance, so the shadows keep their depth.
+   */
+  glow = false;
+  readonly glowStrength = uniform(GLOW.strength);
+  readonly glowKnee = uniform(GLOW.knee);
+  readonly glowWarm = uniform(new Vector3(...GLOW.warm));
   grading = true;
   grain = true;
   dither = true;
@@ -374,6 +401,7 @@ export class PostPipeline {
   /** Set by `release`: another view has drawn directly since, and three holds its frame target. */
   private directDrawn = false;
   private bloomChain: Bloom | null = null;
+  private glowChain: Bloom | null = null;
   private readonly fullSize = uniform(new Vector2(1, 1));
   private readonly lowSize = uniform(new Vector2(1, 1));
   /** Reversed depth of a surface FAR_SURFACE away: the floor of `apart`. */
@@ -541,6 +569,13 @@ export class PostPipeline {
         stats.passes += 2 * BLOOM_LEVELS - 1;
         stats.targets += BLOOM_LEVELS;
       }
+      if (this.glow) {
+        const glow = (this.glowChain ??= this.createGlow());
+        glow.threshold.value = this.glowKnee.value;
+        glow.render(renderer, key, this.bloomSource);
+        stats.passes += 2 * glow.levels - 1;
+        stats.targets += glow.levels;
+      }
 
       // The final pass applies the tone curve and the encoding itself.
       renderer.toneMapping = NoToneMapping;
@@ -565,7 +600,7 @@ export class PostPipeline {
 
   /** The stage switches that select the final shader. */
   private variantKey(): string {
-    return `${this.bloom ? 'b' : '-'}${this.grading ? 'g' : '-'}${this.grain ? 'n' : '-'}${this.dither ? 'd' : '-'}`;
+    return `${this.bloom ? 'b' : '-'}${this.grading ? 'g' : '-'}${this.grain ? 'n' : '-'}${this.dither ? 'd' : '-'}${this.glow ? 'w' : ''}`;
   }
 
   /**
@@ -581,6 +616,7 @@ export class PostPipeline {
     this.lowColor?.dispose();
     this.overlayTarget?.dispose();
     this.bloomChain?.release();
+    this.glowChain?.release();
     this.directDrawn = true;
   }
 
@@ -619,6 +655,7 @@ export class PostPipeline {
   dispose(): void {
     this.release();
     this.bloomChain?.dispose();
+    this.glowChain?.dispose();
     for (const q of this.depthSelects.values()) disposeQuad(q);
     this.depthSelects.clear();
     for (const q of this.marches.values()) disposeQuad(q);
@@ -636,6 +673,7 @@ export class PostPipeline {
     this.sceneTarget.setSize(width, height);
     this.overlayTarget?.setSize(width, height);
     this.bloomChain?.setSize(width, height);
+    this.glowChain?.setSize(width, height);
     this.resizeLow();
   }
 
@@ -646,6 +684,17 @@ export class PostPipeline {
     this.lowDepth?.setSize(w, h);
     this.lowRaw?.setSize(w, h);
     this.lowColor?.setSize(w, h);
+  }
+
+  private createGlow(): Bloom {
+    const glow = new Bloom(exposure, {
+      levels: BLOOM_LEVELS + 1,
+      ceiling: GLOW.ceiling,
+      name: 'glow',
+    });
+    glow.knee.value = GLOW.softness;
+    glow.setSize(this.width, this.height);
+    return glow;
   }
 
   private createBloom(): Bloom {
@@ -1102,7 +1151,7 @@ export class PostPipeline {
     mapping: ToneMapping,
     colorSpace: string,
   ): V4 {
-    const { bloom, grading, grain, dither } = this;
+    const { bloom, grading, grain, dither, glow } = this;
     return Fn(() => {
       const pixel = ivec2(screenCoordinate.xy).toVar();
       const color = fetch(this.sceneTarget.texture, pixel).rgb.toVar();
@@ -1116,6 +1165,17 @@ export class PostPipeline {
       }
       if (bloom) {
         color.addAssign(texture(this.bloomChain!.texture, screenUV).rgb.mul(this.bloomStrength));
+      }
+      if (glow) {
+        // The saga's glow (WP-2.49): warm, wide, capped by the pixel's own light.
+        const add = texture(this.glowChain!.texture, screenUV)
+          .rgb.mul(this.glowWarm)
+          .mul(this.glowStrength)
+          .toVar();
+        const own = luma(max(color, 0) as V3).mul(exposure);
+        const cap = min(own.mul(GLOW.share), GLOW.cap);
+        const added = luma(add as V3).mul(exposure);
+        color.addAssign(add.mul(min(float(1), cap.div(max(added, 1e-5)))));
       }
       color.assign(max(color, 0));
       if (grading) {

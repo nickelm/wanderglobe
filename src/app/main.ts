@@ -10,7 +10,8 @@
  * switches layers off, ?benchTry=prepass switches trials on, ?timestamps=0 runs without GPU
  * timestamp queries), ?prepass=0 (and ?prepassPush=, ?prepassSlope=, ?prepassUnits=), ?singleSided=0, ?holes=0 and ?lists=old
  * (WP-2.11b's terrain changes, each switchable), ?objects=a|b|c and ?grass=g1|g1d|g2|mix (the
- * painterly style study's treatments, WP-2.49).
+ * painterly style study's treatments, WP-2.49), ?saga=strokes,air,glow (the painted saga's
+ * prototypes, WP-2.49's revised scope; `saga` for all three).
  */
 import { SEGMENT_LIST_LEVELS } from '../render/common/water/riverTables';
 import type { BuildScheduler } from '../render/common/buildScheduler';
@@ -156,7 +157,8 @@ import type { Place } from './places';
 import { PlacesPanel } from './placesPanel';
 import type { PlaceFilter } from './placesPanel';
 import { adapterFacts, adapterLine } from './bench/adapter';
-import { prepareTrials, switchOff } from './bench/benchStats';
+import { prepareTrials, switchOff, switchOn } from './bench/benchStats';
+import { enableSagaStudy, sagaTrialNames } from '../render/world/sagaStudy';
 import { StartScreen } from './startScreen';
 import type { SaveSummary } from './startScreen';
 import { Walker, WalkerFigure, WALKER_INSET, WALKER_RIG } from './walker';
@@ -329,7 +331,13 @@ async function main(): Promise<void> {
   // The painterly style study (WP-2.49): ?objects= builds the objects' treatments (before the
   // scene's materials) and shows one; ?grass= draws a grass carpet. Off by default.
   if (!enablePainterly(query.get('objects'))) prepareTrials(query.get('benchTry'));
+  // The painted saga's prototypes (WP-2.49): ?saga=strokes,air,glow builds their shaders with
+  // the scene and switches them on. Off by default.
+  const sagaTrials = sagaTrialNames(query.get('saga'));
+  enableSagaStudy(sagaTrials.join(','));
   const globe = new WorldScene(renderer, { radius, grid, input: false });
+  if (sagaTrials.length > 0)
+    console.info('Saga prototypes:', switchOn(globe, sagaTrials.join(',')).join(', '));
   const grassWanted = query.get('grass') as GrassMode | null;
   if (grassWanted && GRASS_MODES.includes(grassWanted)) globe.grass.mode = grassWanted;
   globe.planetOrbit = orbitParams;

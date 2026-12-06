@@ -174,7 +174,12 @@ import {
 import type { TileGeometry } from '../../common/terrain/tileMesh';
 import type { MeshOptions, TileViewMode } from '../../common/terrain/tileMesh';
 import { MicroFacets } from './microFacets';
-import { PaintedGround } from './paintedGround';
+import { PaintedGround, paintWeights } from './paintedGround';
+import type { PaintCover } from './paintedGround';
+import { PAINT_LAYER } from '../../../workers/paintKit';
+import { meadowStrokes } from './sagaStrokes';
+import type { StrokeInputs } from './sagaStrokes';
+import { sagaStudy } from '../sagaStudy';
 import type { TownSurface } from '../city/cityGround';
 import { LodCut, MORPH_RATE } from '../../common/terrain/lodCut';
 import type { CutLeaf } from '../../common/terrain/lodCut';
@@ -552,6 +557,11 @@ export class TerrainRenderer {
   readonly micro = new MicroFacets();
   /** The painted kit on the ground near the camera (WP-2.43b). */
   readonly paint = new PaintedGround();
+  /**
+   * The painted saga's oriented strokes on the meadow (WP-2.49's prototype, `TRY=sagaStrokes`):
+   * 1 draws them where the study's shader code is built (`sagaStudy.compiled`); 0 by default.
+   */
+  readonly sagaStrokes = uniform(0);
   /**
    * A view of the covers for tools (WP-2.44): 0 off; 1 rock red, snow green, the ice sheet's
    * bare ice blue over a third of the ground's own color; 2 the ground's own (vertex) color.
@@ -1189,6 +1199,24 @@ export class TerrainRenderer {
       // The painted ground near the camera (WP-2.43b): its two strongest materials by cover
       // modulate the albedo and tilt the normal, on dry land, towns' own ground of earth and grass and their lanes, outside faced banks.
       const roadShare = mix(paved.x, prof.road, prof.on).mul(dry).toVar();
+      const paintCover: PaintCover = {
+        snow,
+        snowy: ground.snowy,
+        rock: ground.rock,
+        dry: ground.dry,
+        canopy,
+        farm: ground.farm,
+        crop: ground.crop,
+        base: inputs.color,
+        aridity: inputs.landform.x,
+        shore: surfaceAttr.z,
+        height: rawHeight,
+        road: roadShare,
+        verge: prof.grass.mul(prof.on).mul(dry),
+        detail: ground.detail,
+        town: urbanShare.mul(townPaint),
+        townGrass: town.grass.div(max(town.dirt.add(town.grass), 1e-4)),
+      };
       const paint = this.paint.sample({
         relative: positionWorld,
         dx: positionDx,
@@ -1206,24 +1234,7 @@ export class TerrainRenderer {
           .mul(float(1).sub(river))
           .mul(max(float(1).sub(urbanShare.mul(float(1).sub(townPaint))), roadShare))
           .mul(float(1).sub(faced)),
-        cover: {
-          snow,
-          snowy: ground.snowy,
-          rock: ground.rock,
-          dry: ground.dry,
-          canopy,
-          farm: ground.farm,
-          crop: ground.crop,
-          base: inputs.color,
-          aridity: inputs.landform.x,
-          shore: surfaceAttr.z,
-          height: rawHeight,
-          road: roadShare,
-          verge: prof.grass.mul(prof.on).mul(dry),
-          detail: ground.detail,
-          town: urbanShare.mul(townPaint),
-          townGrass: town.grass.div(max(town.dirt.add(town.grass), 1e-4)),
-        },
+        cover: paintCover,
         heading: ground.heading,
       });
       drifted.assign(bumpNormal(drifted, paint.gradient));
@@ -1256,7 +1267,30 @@ export class TerrainRenderer {
       );
       const natural = mix(ground.albedo.mul(micro.shade), grassAlbedo, prof.grass.mul(prof.on));
       const urbanAlbedo = mix(urban.xyz, soil, town.soil);
-      const landAlbedo = mix(mix(natural, urbanAlbedo, urbanShare).mul(paint.albedo), stone, faced);
+      let painting = mix(natural, urbanAlbedo, urbanShare).mul(paint.albedo) as typeof natural;
+      if (sagaStudy.compiled) {
+        // The painted saga's study (WP-2.49): oriented strokes on the meadow, while switched on.
+        // The open ground: green and dry grass (the paint's grass and its bare dirt), off roads.
+        const weights = paintWeights(paintCover);
+        const meadow = weights[PAINT_LAYER.grass]!.add(
+          weights[PAINT_LAYER.dirt]!.mul(float(1).sub(roadShare.clamp(0, 1))),
+        ).clamp(0, 1);
+        painting = painting.mul(
+          meadowStrokes({
+            relative: positionWorld,
+            normal,
+            up: radial,
+            axisA: this.paint.axisA,
+            axisB: this.paint.axisB,
+            origin: this.paint.origin.xy,
+            pixel,
+            distance,
+            weight: meadow.mul(dry).mul(float(1).sub(river)),
+            on: this.sagaStrokes,
+          } as unknown as StrokeInputs),
+        ) as typeof natural;
+      }
+      const landAlbedo = mix(painting, stone, faced);
       // Falls: river water on steep facets is white water.
       // Standing water (a lake or the sea) takes no falls or white water: rivers run on
       // through lakes to their outlets, and their reaches there carry the inflow's
@@ -2483,12 +2517,49 @@ export class TerrainRenderer {
   /** The paint's frame for this eye, pivoting on the ground under it (D-244), from the cached data. */
   private placePaint(eye: Readonly<Vec3d>): void {
     if (!this.world) return;
+    if (sagaStudy.compiled) this.placeDeepAir(eye);
     const under = this.heightAt(eye);
     this.paint.setEye(
       eye,
       this.world.radius,
       under === null ? undefined : this.world.radius + Math.max(under, 0) * this.exaggeration,
     );
+  }
+
+  /**
+   * The painted saga's deep air (WP-2.49's prototype): its fog pools below the mean ground
+   * within 10 km of the eye, from the cached data (the center and rings at 2, 5 and 10 km;
+   * the sea counts at its level).
+   */
+  private placeDeepAir(eye: Readonly<Vec3d>): void {
+    const R = this.world!.radius;
+    const up = new Vec3d().copy(eye).normalize();
+    const east = new Vec3d(0, 1, 0).cross(up);
+    if (east.length() < 1e-6) east.set(1, 0, 0);
+    east.addScaled(up, -east.dot(up)).normalize();
+    const north = new Vec3d().copy(up).cross(east);
+    const q = new Vec3d();
+    let sum = 0;
+    let n = 0;
+    const add = (d: Readonly<Vec3d>) => {
+      const h = this.heightAt(d);
+      if (h === null) return;
+      sum += Math.max(h, 0);
+      n++;
+    };
+    add(up);
+    for (const r of [2000, 5000, 10_000])
+      for (let k = 0; k < 8; k++) {
+        const a = (k * Math.PI) / 4;
+        add(
+          q
+            .copy(up)
+            .addScaled(east, (r / R) * Math.sin(a))
+            .addScaled(north, (r / R) * Math.cos(a))
+            .normalize(),
+        );
+      }
+    if (n > 0) this.lighting.atmosphere.deep.base.value = (sum / n) * this.exaggeration;
   }
 
   /**
