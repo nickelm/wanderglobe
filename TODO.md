@@ -87,6 +87,7 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 
 Open entries in `docs/decision-log.md`, each with what the code does today and a recommendation.
 
+- [ ] **P-039** micro-terrain (`docs/proposals/micro-terrain.md`): D-309 the interest metric and its targets; D-310 relief at 50 to 500 m by band-pass gain and fall-line hollows; D-311 landform stamps with graph records; D-312 the merge of WP-2.15, WP-2.32 and WP-2.34; D-313 fields and walls now, hollow ways with phase 3; D-314 ponds and brooks; D-315 its share of the frame against D-289; D-316 the run order of WP-2.61 to WP-2.66. Recommended as in the proposal.
 - [ ] **D-096** the free camera: every build until phase 4, then `?dev`; P copies the view, G toggles collision; the wheel sets speed, not the field of view.
 - [ ] **P-002** the shape of the difficulty curve (cap 100 is set, D-052); **P-005** binding versus defeating an aspect.
 - [ ] **D-158** faction switching: recommended, a new game only for now.
@@ -95,6 +96,8 @@ Open entries in `docs/decision-log.md`, each with what the code does today and a
 - [ ] **D-183** whether adventurers have children: recommended, no births; kin by claim through the record.
 - [ ] **P-030** and **P-031**'s remaining open questions (counts of schools, resonance scope, a claimed shard's field, raid size, the new age's threat; aspect opposition, borderland depth, keeps' guards, the history's length).
 - [ ] **P-027**'s other open questions (observer mode's clock, rally flags taken down or merged, several starts, the race's end, knowledge after a jump, Follow ticked on leaving and a cap on followed heroes, seeded combat, hostile factions in the roll, portal reach, gating high-level takeovers, multiplayer transport, the experience a grave holds, who takes a grave's gear, the party's size, crowding, the default population; armies and battles later).
+
+Decided on 2026-12-06: interest density as a design target (D-307: something worth looking at every 10 to 20 seconds along roads and paths, measured by a metric the director computes) and rock outcrop, cliff and overhang meshes parked (D-308), in P-039's brief; `docs/design.md` version 0.9.
 
 Decided on 2026-12-06: WP-2.50 signed off ("The trees look absolutely fabulous now"); D-277 to D-284 and D-294 to D-300 hold, D-285 with option (b), so D-080 and D-081 are superseded, WP-2.16 keeps GPU placement and WP-2.18 narrows to hedgerows, rows and landmark trees. Niklas's ask for more forest is P-038, WP-2.60.
 

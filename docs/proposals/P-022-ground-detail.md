@@ -5,6 +5,8 @@ Date: 2026-11-30
 Origin: Niklas, 2026-11-30 (walking should feel like progress, not like crossing large flat panes)
 Phase: 2 (walkable world)
 
+**Merged in part into P-039** (`micro-terrain.md`, 2026-12-06; D-312 open): the meso band (WP-2.32), the micro detail (WP-2.34) and the hedge banks of D-121 continue there, with the landform stamps and the human landscape. The near cover layer (WP-2.33) and this proposal's metrics, densities and collision classes stay here. P-039 retires the micro-facets, since the painted kit's relief (WP-2.43) does their work.
+
 ## Question
 
 A player on foot sees the ground from 1.6 m up and crosses it at 1.6 m/s walking or 5.5 m/s running (`CHARACTER_TUNING`, `src/game/character/controller.ts`). What should that ground consist of, so that every few steps something passes: a rise, a stone, a fern, a rut? And how is it drawn at 60 fps in the browser without breaking the faceted look of `docs/visual-style.md` or the walker's collision?
