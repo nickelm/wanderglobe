@@ -93,8 +93,6 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 
 Open entries in `docs/decision-log.md`, each with what the code does today and a recommendation.
 
-- [ ] **D-305** the carpet's field off the frame: recommended, as built (incremental, 2 ms a frame, clumps placed on the GPU), checked in the G14's next browser bench.
-- [ ] **D-306** the carpet's kinds by climate: recommended, a model per kind (heather, scrub, moss) in WP-2.33, from the prototype's rules for where each grows.
 - [ ] **P-039** micro-terrain (`docs/proposals/P-039-micro-terrain.md`): D-313 fields and walls now on the interim cultural regions, hollow ways with phase 3; D-314 ponds now, brooks in WP-2.65; the run order of both proposals in D-319. Recommended as in the proposal.
 - [ ] **D-096** the free camera: every build until phase 4, then `?dev`; P copies the view, G toggles collision; the wheel sets speed, not the field of view.
 - [ ] **P-002** the shape of the difficulty curve (cap 100 is set, D-052); **P-005** binding versus defeating an aspect.
@@ -104,6 +102,8 @@ Open entries in `docs/decision-log.md`, each with what the code does today and a
 - [ ] **D-183** whether adventurers have children: recommended, no births; kin by claim through the record.
 - [ ] **P-030** and **P-031**'s remaining open questions (counts of schools, resonance scope, a claimed shard's field, raid size, the new age's threat; aspect opposition, borderland depth, keeps' guards, the history's length).
 - [ ] **P-027**'s other open questions (observer mode's clock, rally flags taken down or merged, several starts, the race's end, knowledge after a jump, Follow ticked on leaving and a cap on followed heroes, seeded combat, hostile factions in the roll, portal reach, gating high-level takeovers, multiplayer transport, the experience a grave holds, who takes a grave's gear, the party's size, crowding, the default population; armies and battles later).
+
+Decided on 2026-12-06: WP-2.49's first version signed off with the grass carpet's fixes (D-272, D-274, D-275 hold; D-273 and D-276 superseded by D-287 and D-291); D-304 to D-306 hold, the field incremental as built and a model per carpet kind in WP-2.33. Niklas: "It looks great overall"; the blades' contrast against the ground may be too low.
 
 Decided on 2026-12-06: the geology layer (D-317, P-040), the karst towers removed, with tower karst welcome back in the height field (D-318), geology integrated with micro-terrain as the macro terrain, every proposal file named `P-nnn-slug.md` (D-320), generation time not a concern (D-321, superseding D-048), caves recorded as potential caves for the historian and the director to pick (D-322); `docs/design.md` Sections 3 and 4. D-319, one run order for P-039 and P-040, is open.
 
@@ -151,6 +151,8 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 
 Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 
+- [ ] The walker sometimes starts under the ground and cannot move (Niklas, 2026-12-06): the spawn's placement does not find the terrain's surface; under investigation.
+- [ ] The forest floor is flat: no darker green or brown carpet under trees (Niklas, 2026-12-06); for WP-2.33 and WP-2.54, with the blades' contrast.
 - [ ] The land's shading pops at a split or merge of levels 10 to 12 (D-178): accepted by Niklas (2026-12-02); the fix, the parent's surface attributes in each slot, waits until the pops show.
 - [x] Smooth rock slopes under a low sun showed a mottle of squares about 48 m across (Niklas, 2026-12-02): the finest bake's own relief at the scale of its samples, drawn facet by facet (WP-2.40c, D-220). Gone with WP-2.42c's smooth shading everywhere: the summit's frame shows a soft unevenness of light where the squares were (`tools/out/wp242c/`).
 - [ ] A river's carved channel through high alpine relief can leave a wall one sample wide beside it (WP-2.40's measures: one spot on seed 1983's third range, 126 m over its neighbors); the channel's banks rise at 4% from the water and meet steep ground abruptly.
