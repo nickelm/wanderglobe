@@ -1,7 +1,7 @@
 /**
  * The atmosphere's settings between the debug panel and the scene:
  * post-processing, volumetric quality, particles, lightning, shadows, snow
- * sparkle, haze and the weather's sound.
+ * sparkle, the painted light, haze and the weather's sound.
  *
  * `readAtmosphere` takes the panel's starting values from the scene, so the
  * tuned defaults live in the code that uses them and nowhere else.
@@ -60,6 +60,7 @@ export function readAtmosphere(
     shadows: scene.shadows.enabled,
     shadowSoftness: scene.shadows.softness.value,
     sparkle: scene.terrain.land.sparkle.value,
+    paintedLight: scene.lighting.painted.value > 0.5,
     haze: scene.lighting.atmosphere.haze.value,
     volume: audio.volume,
     mute: audio.muted,
@@ -128,6 +129,7 @@ export function applyAtmosphere(
   scene.shadows.enabled = p.shadows;
   scene.shadows.softness.value = p.shadowSoftness;
   scene.terrain.land.sparkle.value = p.sparkle;
+  scene.lighting.painted.value = p.paintedLight ? 1 : 0;
   scene.lighting.atmosphere.haze.value = p.haze;
   audio.volume = p.volume;
   audio.muted = p.mute;

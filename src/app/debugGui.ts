@@ -199,6 +199,8 @@ export interface AtmosphereGuiParams {
   shadowSoftness: number;
   /** Glints on sunlit snow (0 = none). */
   sparkle: number;
+  /** The painted light (WP-2.51): the soft ramp and the shadow tint; off is pure Lambert. */
+  paintedLight: boolean;
   /** Clear-air haze in front of nearby ground (1 = all of the in-scattered light). */
   haze: number;
   /** Master volume 0..1 of rain, wind and thunder; mute. */
@@ -563,6 +565,7 @@ export class DebugGui {
     s.add(a, 'shadows').name('Mountain shadows').onChange(apply);
     s.add(a, 'shadowSoftness', 0, 4, 0.05).name('Shadow softness').onChange(apply);
     s.add(a, 'sparkle', 0, 3, 0.05).name('Snow sparkle').onChange(apply);
+    s.add(a, 'paintedLight').name('Painted light').listen().onChange(apply);
     const p = f.addFolder('Post-processing');
     p.add(a, 'post').name('Post-processing').onChange(apply);
     p.add(a, 'bloom').name('Bloom').onChange(apply);

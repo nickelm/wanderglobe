@@ -232,7 +232,9 @@ export function summarizeTerrain(frames: readonly { terrain: TerrainCounters }[]
  * depth in the vertex stage, its lip and blue shadow) and `snowPatches` (its finer patches).
  * WP-2.48's: `lightReach` (the ground's light loop without its reach test, as before it).
  * WP-2.50's: `impostors` (the impostor tier; the mesh trees end at their band's edge) and
- * `canopyPaint` (the shell's painted clumps, shaded as before).
+ * `canopyPaint` (the shell's painted clumps, shaded as before). WP-2.51's: `ramp` (the
+ * painted light: every lit material by pure Lambert, without the shadow tint, as before it;
+ * P-037's switch name).
  */
 export const BENCH_LAYERS: Record<string, (s: WorldScene) => void> = {
   terrain: (s) => (s.terrain.landMaterial.visible = false),
@@ -241,6 +243,8 @@ export const BENCH_LAYERS: Record<string, (s: WorldScene) => void> = {
   // The impostor tier alone (WP-2.50): the mesh trees end at their band's edge.
   impostors: (s) => (s.forest.tiers.enabled.value = 0),
   canopyPaint: (s) => (s.terrain.canopy.paint.value = 0),
+  // WP-2.51's painted light: today's Lambert and no shadow tint (a uniform, no new shaders).
+  ramp: (s) => (s.lighting.painted.value = 0),
   cover: (s) => (s.groundCover.enabled = false),
   props: (s) => (s.props.enabled = false),
   buildings: (s) => (s.structures.enabled = false),
@@ -287,10 +291,13 @@ export const BENCH_LAYERS: Record<string, (s: WorldScene) => void> = {
  * `?benchTry=` in the browser; WP-2.11b): `order` draws the terrain after the other opaque
  * layers without the pre-pass (with `OFF=prepass`). The pre-pass and single-sided terrain
  * were trials here and are the default now (`OFF` switches them off). `micro` turns the
- * micro-facets on at strength 1 (WP-2.29: their cost, P-022).
+ * micro-facets on at strength 1 (WP-2.29: their cost, P-022). `lambert` is today's light
+ * before the painted ramp (WP-2.51), the same as `OFF=ramp`.
  */
 export const BENCH_TRIALS: Record<string, (s: WorldScene) => void> = {
   order: (s) => (s.terrain.terrainLast = true),
+  // Today's light before WP-2.51's painted ramp (as OFF=ramp).
+  lambert: (s) => (s.lighting.painted.value = 0),
   // The depth pre-pass, a trial while it was off (D-099); the default again since D-236.
   prepass: (s) => (s.terrain.prepass = true),
   // The painterly study's shaders with today's look (WP-2.49): the cost of the branch alone.

@@ -103,6 +103,7 @@ describe('the benchmark layer switch', () => {
       clouds: { enabled: u() },
       postEnabled: true,
       pipeline: { volumetricsEnabled: true },
+      lighting: { painted: u() },
     };
     expect(switchOff(s as never, 'cover, shell')).toEqual(['cover', 'shell']);
     expect(s.groundCover.enabled).toBe(false);
@@ -128,6 +129,8 @@ describe('the benchmark layer switch', () => {
     expect(s.terrain.lod.maxLevel).toBe(10);
     // WP-2.43b's painted ground.
     expect(s.terrain.paint.strength.value).toBe(0);
+    // WP-2.51's painted light.
+    expect(s.lighting.painted.value).toBe(0);
     expect(s.pipeline.volumetricsEnabled).toBe(false);
     // WP-2.36b's cells and portals.
     expect(s.portalCulling).toBe(false);

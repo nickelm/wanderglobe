@@ -11,7 +11,8 @@
  * timestamp queries), ?prepass=0 (and ?prepassPush=, ?prepassSlope=, ?prepassUnits=), ?singleSided=0, ?holes=0 and ?lists=old
  * (WP-2.11b's terrain changes, each switchable), ?objects=a|b|c and ?grass=g1|g1d|g2|mix (the
  * painterly style study's treatments, WP-2.49), ?saga=air,glow (the painted saga's
- * prototypes, WP-2.49's revised scope; `saga` for both).
+ * prototypes, WP-2.49's revised scope; `saga` for both), ?light=lambert (today's light before
+ * WP-2.51's painted ramp, for comparison).
  */
 import { SEGMENT_LIST_LEVELS } from '../render/common/water/riverTables';
 import type { BuildScheduler } from '../render/common/buildScheduler';
@@ -338,6 +339,8 @@ async function main(): Promise<void> {
   const globe = new WorldScene(renderer, { radius, grid, input: false });
   if (sagaTrials.length > 0)
     console.info('Saga prototypes:', switchOn(globe, sagaTrials.join(',')).join(', '));
+  // WP-2.51: ?light=lambert draws today's light, before the painted ramp.
+  if (query.get('light') === 'lambert') globe.lighting.painted.value = 0;
   const grassWanted = query.get('grass') as GrassMode | null;
   if (grassWanted && GRASS_MODES.includes(grassWanted)) globe.grass.mode = grassWanted;
   globe.planetOrbit = orbitParams;
