@@ -75,6 +75,7 @@ import {
   normalize,
   positionWorld,
   pow,
+  select,
   sin,
   smoothstep,
   storage,
@@ -101,13 +102,14 @@ import { latticeHashNode } from '../../common/latticeHash';
 import { earthElevationNode } from '../../common/seasons';
 import {
   colorFor,
+  dataHeight,
   dataTileFor,
   forestDensityAt,
   lakeSampler,
   mapSample,
   organicMaterialAt,
 } from '../../common/terrain/tileMesh';
-import { TOWN_GREEN } from '../city/cityLayer';
+import { TOWN_GREEN, TOWN_PARK } from '../city/cityLayer';
 import { coverClass } from '../infra/roadProfile';
 import type { CoverClass } from '../infra/roadProfile';
 import type { InfraScene } from '../infra/infraScene';
@@ -169,15 +171,16 @@ const WIND_WAVE = 14;
 const WIND_SWELL = 3 * WIND_WAVE;
 const WAVE_SPEED = [0.45, 0.4] as const;
 const STIR = 1.7;
-/** A town green's ground (sRGB `#7FA860`, cityGround.ts), linear. */
+/** A town green's and a park's ground (sRGB `#7FA860`, `#6F8A4E`, cityGround.ts), linear. */
 const TOWN_GREEN_COLOR = [0x7f, 0xa8, 0x60].map((c) => srgbToLinear(c / 255));
+const TOWN_PARK_COLOR = [0x6f, 0x8a, 0x4e].map((c) => srgbToLinear(c / 255));
 
 /**
  * The blades' shade at the base and at the tip round the ground's albedo: the carpet's visible
  * mean stays the ground's (WP-2.49's color check).
  */
-const BASE_SHADE = 0.62;
-const TIP_SHADE = 1.12;
+const BASE_SHADE = 0.7;
+const TIP_SHADE = 1.1;
 /** The kinds' shapes: height and width over a meadow clump's, and how much grows (0..1). */
 const KIND = {
   meadow: { height: 1, width: 1 },
@@ -270,7 +273,8 @@ interface Field {
    * Per node, four floats each: position relative to the anchor and raw height; up and the
    * grass the ground's look does not decide (0..1); the biome's color (linear) and the forest's
    * density; aridity, glaciation, farmable and habitability; the slope (m per m) and 1 on a
-   * town's green; the position modulo the wave period.
+   * town's green, 2 on a park; the position modulo the wave period and the steepness's change per meter
+   * there (for the covers' edges, as the terrain's derivatives give them).
    */
   data: Record<InputName, Float32Array>;
   /** Per node: PENDING, DONE or MISSING. */
@@ -553,9 +557,18 @@ export class GrassLayer {
     const exaggeration = this.terrain.exaggerationUniform.value || 1;
     const tiles = new Map<
       number,
-      { t: TileKey; data: TileData; lake: (sx: number, sy: number) => number }
+      {
+        t: TileKey;
+        data: TileData;
+        lake: (sx: number, sy: number) => number;
+        grade: ((d: Readonly<Vec3d>, h: number) => number) | null;
+      }
     >();
     const d = new Vec3d();
+    const e0 = new Vec3d();
+    const e1 = new Vec3d();
+    const tu = new Vec3d();
+    const tv = new Vec3d();
     const tuft = coverClass('cover-tuft');
     let count = 0;
     while (f.next < f.queue.length) {
@@ -575,7 +588,7 @@ export class GrassLayer {
       pos.set([px - f.anchor.x, py - f.anchor.y, pz - f.anchor.z, h / exaggeration], k * 4);
       up.set([d.x, d.y, d.z, 0], k * 4);
       wrapped.set([wrapWave(px), wrapWave(py), wrapWave(pz), 0], k * 4);
-      slope[k * 4 + 3] = 0;
+      slope.set([0, 0, 0, 0], k * 4);
       // The ground's facts at the node, as the finest tiles' vertices take them.
       const t = tileForDirection(d, MAX_TILE_LEVEL);
       const dk = dataTileFor(t);
@@ -583,7 +596,16 @@ export class GrassLayer {
       let tile = tiles.get(id);
       if (!tile) {
         const data = this.terrain.dataTile(dk);
-        if (data) tiles.set(id, (tile = { t: dk, data, lake: lakeSampler(dk, data) }));
+        if (data)
+          tiles.set(
+            id,
+            (tile = {
+              t: dk,
+              data,
+              lake: lakeSampler(dk, data),
+              grade: opts.edits?.forTile(t) ?? null,
+            }),
+          );
         else this.terrain.requestDataTile(dk, 1);
       }
       if (!tile) {
@@ -597,6 +619,35 @@ export class GrassLayer {
       const sx = cuv.u * size - t.x * TILE_TEXELS;
       const sy = cuv.v * size - t.y * TILE_TEXELS;
       const [fx, fy] = mapSample(t, tile.data.key, sx, sy);
+      // The slope as the finest tiles' vertices take it: the data's graded height a sample of
+      // their level each way, without the render detail (tileMesh.ts), so rock and snow fall
+      // where the terrain draws them.
+      const step = 2 ** (dk.level - t.level);
+      const span = TILE_TEXELS << dk.level;
+      const graded = tile.grade;
+      const at = (x: number, y: number, out: Vec3d) => {
+        cubeFaceUvToDirection(
+          dk.face as CubeFace,
+          (dk.x * TILE_TEXELS + x) / span,
+          (dk.y * TILE_TEXELS + y) / span,
+          out,
+        );
+        const raw = dataHeight(tile.data, x, y);
+        return graded ? graded(out, raw) : raw;
+      };
+      const gu = at(fx + step, fy, e1) - at(fx - step, fy, e0);
+      tu.copy(e1).sub(e0);
+      const du = Math.max(tu.length() * R, 1e-6);
+      const gv = at(fx, fy + step, e1) - at(fx, fy - step, e0);
+      tv.copy(e1).sub(e0);
+      const dv = Math.max(tv.length() * R, 1e-6);
+      tu.normalize();
+      tv.normalize();
+      const sU = gu / du;
+      const sV = gv / dv;
+      slope[k * 4] = tu.x * sU + tv.x * sV;
+      slope[k * 4 + 1] = tu.y * sU + tv.y * sV;
+      slope[k * 4 + 2] = tu.z * sU + tv.z * sV;
       const mat = organicMaterialAt(tile.data, t, Math.round(sx), Math.round(sy), fx, fy);
       let rgb = colorFor('biome', h, mat, t.level, false, opts.reliefScale);
       // The zone's shift, as the vertices take it (tileMesh.ts).
@@ -634,7 +685,7 @@ export class GrassLayer {
       // fields, in the green the ground draws there (cityGround.ts).
       let g = 1;
       const tw = this.testers?.town ? this.testers.town(d) : 1;
-      if (tw >= TOWN_GREEN) slope[k * 4 + 3] = 1;
+      if (tw >= TOWN_GREEN) slope[k * 4 + 3] = tw >= TOWN_PARK ? 2 : 1;
       else g *= tw;
       const level = tile.lake(fx, fy);
       if (level > NO_LAKE / 2 && level > h - 0.1) g = 0;
@@ -643,49 +694,37 @@ export class GrassLayer {
     }
   }
 
-  /** Slopes from the nodes' heights, then every input to the GPU. */
+  /** The steepness's change, then every input to the GPU. */
   private upload(f: Field): void {
     const n = f.n;
     const { pos, up, slope } = f.data;
-    const h = (k: number) =>
-      pos[k * 4]! * up[k * 4]! +
-      pos[k * 4 + 1]! * up[k * 4 + 1]! +
-      pos[k * 4 + 2]! * up[k * 4 + 2]!;
+    // The steepness's change per meter, over two nodes each way, for the rock's and the snow's
+    // ring of scree and thin snow (the terrain's fragments take it from their derivatives).
+    const { wrapped } = f.data;
+    const steep = (k: number) => Math.hypot(slope[k * 4]!, slope[k * 4 + 1]!, slope[k * 4 + 2]!);
+    const dist = (p: number, q: number) =>
+      Math.max(
+        Math.hypot(
+          pos[p * 4]! - pos[q * 4]!,
+          pos[p * 4 + 1]! - pos[q * 4 + 1]!,
+          pos[p * 4 + 2]! - pos[q * 4 + 2]!,
+        ),
+        1e-3,
+      );
     for (let b = 0; b < n; b++)
       for (let a = 0; a < n; a++) {
         const k = b * n + a;
-        if (a === 0 || b === 0 || a === n - 1 || b === n - 1) {
-          slope[k * 4] = slope[k * 4 + 1] = slope[k * 4 + 2] = 0;
-          continue;
-        }
-        // The tangent gradient (m per m) from the neighbors: rise over run along each axis.
-        let gx = 0;
-        let gy = 0;
-        let gz = 0;
-        for (const [p, q] of [
-          [k + 1, k - 1],
-          [k + n, k - n],
-        ] as const) {
-          const ex = pos[p * 4]! - pos[q * 4]!;
-          const ey = pos[p * 4 + 1]! - pos[q * 4 + 1]!;
-          const ez = pos[p * 4 + 2]! - pos[q * 4 + 2]!;
-          const rise = h(p) - h(q);
-          // The run: the step across the up.
-          const ux = up[k * 4]!;
-          const uy = up[k * 4 + 1]!;
-          const uz = up[k * 4 + 2]!;
-          const along = ex * ux + ey * uy + ez * uz;
-          const tx = ex - ux * along;
-          const ty = ey - uy * along;
-          const tz = ez - uz * along;
-          const run2 = Math.max(tx * tx + ty * ty + tz * tz, 1e-6);
-          gx += (tx * rise) / run2;
-          gy += (ty * rise) / run2;
-          gz += (tz * rise) / run2;
-        }
-        slope[k * 4] = gx;
-        slope[k * 4 + 1] = gy;
-        slope[k * 4 + 2] = gz;
+        const a0 = Math.max(0, a - 2);
+        const a1 = Math.min(n - 1, a + 2);
+        const b0 = Math.max(0, b - 2);
+        const b1 = Math.min(n - 1, b + 2);
+        const p0 = b * n + a0;
+        const p1 = b * n + a1;
+        const q0 = b0 * n + a;
+        const q1 = b1 * n + a;
+        const cu = a1 > a0 ? Math.abs(steep(p1) - steep(p0)) / dist(p1, p0) : 0;
+        const cv = b1 > b0 ? Math.abs(steep(q1) - steep(q0)) / dist(q1, q0) : 0;
+        wrapped[k * 4 + 3] = Math.hypot(cu, cv);
       }
     // Nodes not computed yet grow nothing.
     for (let k = 0; k < n * n; k++) if (f.state[k] !== DONE) up[k * 4 + 3] = 0;
@@ -720,7 +759,11 @@ export class GrassLayer {
     const L = this.lighting;
     const u = this.u;
     const read = (name: InputName) =>
-      storage(this.gpu.inputs[name], 'vec4', NODES).toReadOnly() as unknown as StorageBufferNode<'vec4'>;
+      storage(
+        this.gpu.inputs[name],
+        'vec4',
+        NODES,
+      ).toReadOnly() as unknown as StorageBufferNode<'vec4'>;
     const inputs = Object.fromEntries(INPUTS.map((k) => [k, read(k)])) as Record<
       InputName,
       StorageBufferNode<'vec4'>
@@ -756,12 +799,15 @@ export class GrassLayer {
             fieldPoint: normalize(planet).mul(u.radius) as V3,
             distance: distance as F,
           },
-          { footprint: float(0.5) as F },
+          { footprint: float(0.5) as F, change: W.w as F },
         );
         const normal = normalize(up.sub(S.xyz)).toVar();
         // The paint's frame: two directions across the normal, a node apart, for the mips.
         const t0 = normalize(cross(normal, vec3(0.0001, 1, 0.0002))).toVar();
         const t1 = cross(normal, t0);
+        // A town's green: the urban ground's green (cityGround.ts) under the paint's town grass,
+        // as the terrain draws it.
+        const green = S.w.greaterThan(0.5);
         const cover = {
           snow: g.snow,
           snowy: g.snowy,
@@ -777,8 +823,8 @@ export class GrassLayer {
           road: float(0) as F,
           verge: float(0) as F,
           detail: g.detail,
-          town: float(0) as F,
-          townGrass: float(0) as F,
+          town: float(green) as F,
+          townGrass: float(1) as F,
         };
         const p = paint.sample({
           relative: rel as V3,
@@ -797,12 +843,17 @@ export class GrassLayer {
           heading: g.heading,
           explicitLevel: true,
         });
-        const green = S.w.greaterThan(0.5);
         const albedo = mix(
-          g.albedo.mul(p.albedo),
-          vec3(...(TOWN_GREEN_COLOR as [number, number, number])),
+          g.albedo,
+          select(
+            S.w.greaterThan(1.5),
+            vec3(...(TOWN_PARK_COLOR as [number, number, number])),
+            vec3(...(TOWN_GREEN_COLOR as [number, number, number])),
+          ),
           float(green),
-        ).toVar();
+        )
+          .mul(p.albedo)
+          .toVar();
         // How much grows: from the paint's covers, as the ground is painted there.
         const w = paintWeights(cover);
         const meadow = w[PAINT_LAYER.grass]!;

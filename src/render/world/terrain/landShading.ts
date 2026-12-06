@@ -1055,9 +1055,11 @@ export class LandShading {
     i: LandInputs,
     /**
      * Off the terrain's fragments (the grass carpet's roots in a compute pass, WP-2.49): no
-     * screen derivatives; the footprint (m) given, the covers' edges plain and no snow lip.
+     * screen derivatives; the footprint (m) given, the covers' edges ringed from `change`, the
+     * steepness's change per meter round the point (the decisions' own change near the camera,
+     * where the grass is), and no snow lip.
      */
-    rooted?: { footprint: F },
+    rooted?: { footprint: F; change: F },
   ): {
     albedo: V3;
     snow: F;
@@ -1209,7 +1211,15 @@ export class LandShading {
       .toVar();
     const snowDecision = smooth.add(patch) as F;
     const edgeOf = (decision: F, rag: F): CoverEdge => {
-      if (rooted) return PLAIN_EDGE;
+      if (rooted)
+        return {
+          ring: min(rooted.change.mul(SOFT_EDGE.ringMeters), SOFT_EDGE.maxRing).mul(soft) as F,
+          blur: max(
+            min(rooted.change.mul(SOFT_EDGE.blurMeters), SOFT_EDGE.maxBlur),
+            PLAIN_EDGE.blur,
+          ) as F,
+          rag: float(0) as F,
+        };
       const change = fwidth(decision);
       const perMeter = change.div(meters);
       return {

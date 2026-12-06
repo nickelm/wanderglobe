@@ -116,6 +116,8 @@ const SPECK_CELL = 14;
 /** What the layer needs from the world. */
 /** The painterly study's grass mask on a planned town's greens and parks (`grassTester`). */
 export const TOWN_GREEN = 2;
+/** `grassTester` on a park: a green whose ground is the park's color. */
+export const TOWN_PARK = 3;
 
 export interface CityWorld {
   graph: WorldGraph;
@@ -537,8 +539,8 @@ export class CityLayer {
    * The painterly study's grass mask (WP-2.49): for directions within `reach` m of `center`,
    * how much grass a planned town lets grow there, 0..1: none on its streets, buildings and
    * standing landmarks, a little in courtyards and yards, all of it on gardens and its natural
-   * ground, and TOWN_GREEN on greens and parks (grass there whatever the cell's forest or
-   * fields). Null where no plan reaches.
+   * ground, and TOWN_GREEN on greens, TOWN_PARK on parks (grass there whatever the cell's forest
+   * or fields). Null where no plan reaches.
    */
   grassTester(center: Readonly<Vec3d>, reach: number): ((d: Readonly<Vec3d>) => number) | null {
     const tests: ((d: Readonly<Vec3d>) => number)[] = [];
@@ -592,19 +594,21 @@ export class CityLayer {
         for (const l of marks) if (Math.hypot(x - l.x, y - l.y) < l.size + 0.8) return 0;
         for (const [pts, ground] of blocks)
           if (pointInPoly(x, y, pts))
-            return ground === Ground.Green || ground === Ground.Park
+            return ground === Ground.Green
               ? TOWN_GREEN
-              : ground === Ground.Garden || ground === Ground.Cemetery
-                ? 1
-                : 0.15;
+              : ground === Ground.Park
+                ? TOWN_PARK
+                : ground === Ground.Garden || ground === Ground.Cemetery
+                  ? 1
+                  : 0.15;
         return 1;
       });
     }
     if (tests.length === 0) return null;
     return (d) => {
-      let w = TOWN_GREEN;
+      let w = TOWN_PARK;
       for (const t of tests) w = Math.min(w, t(d));
-      return w === TOWN_GREEN || w < 1 ? w : 1;
+      return w >= TOWN_GREEN || w < 1 ? w : 1;
     };
   }
 

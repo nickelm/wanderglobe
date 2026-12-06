@@ -241,7 +241,7 @@ const WY = [0, 0, 0, 0];
  * face: along a face's edge both faces then read the same samples, also by a cube corner,
  * where the borders beyond the corner differ; at a sample it reads that sample alone.
  */
-function dataHeight(data: TileData, fx: number, fy: number): number {
+export function dataHeight(data: TileData, fx: number, fy: number): number {
   const lo = -TILE_BORDER;
   const hi = TILE_TEXELS + TILE_BORDER;
   const x = Math.min(hi, Math.max(lo, fx));
