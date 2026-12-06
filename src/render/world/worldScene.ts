@@ -623,11 +623,12 @@ export class WorldScene {
         gameTime: this.gameTime,
         dt: effectDt,
       });
-      this.grass.update(o.eye, aboveGround, {
-        view: this.weatherView,
-        gameTime: this.gameTime,
-        dt: effectDt,
-      });
+      this.grass.update(
+        o.eye,
+        aboveGround,
+        { view: this.weatherView, gameTime: this.gameTime, dt: effectDt },
+        this.renderer,
+      );
       this.structures.setInk(
         this.structures.inkWidth,
         (this.camera.fov * Math.PI) / 180 / this.viewportHeight,

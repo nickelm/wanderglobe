@@ -1,42 +1,57 @@
 /**
  * The painterly style study's grass carpet (WP-2.49, P-037): grass thick enough to hide the
- * ground near the camera, moving in the weather's wind, in three treatments the study renders
+ * ground near the camera, moving in the weather's wind, in the treatments the study renders
  * side by side. Off by default (`mode` 'off': the layer builds nothing and draws nothing); the
  * render preview's `GRASS` and `TREATMENTS`, the app's `?grass=` and the bench's trials turn it
- * on. WP-2.33 (D-118) is the carpet's eventual home; this is its study.
+ * on. WP-2.33 (D-118) is the carpet's eventual home; this is its study, revised after Niklas's
+ * review (2026-12-06; WP-2.49's Built note, _Fixes after review_).
  *
- * - **The field.** A patch round the eye's ground point on a 1 m lattice of the cube face
- *   (so it stays put as the eye moves), rebuilt when the eye has moved FIELD_STEP: each node's
- *   height on the finest facets (`displaySurfaceAt`, where the walker stands), the open
- *   ground's color (the tile's vertex color, as the cover's tufts take it), and how much grass
- *   grows there, 0..1: none in water, on roads (the cover's road profile), on a planned town's
- *   streets, buildings and courtyards, under closed forest, little on fields, on steep ground
- *   or where the ground is not green.
- * - **(G1) Clumps.** Instances of one clump of seven wide, blunt blades (42 triangles), on a
- *   jittered lattice of the cube face at `spacing`, out to `range`, each kept by the field's
- *   grass there, sized by it, shrinking into the ground over the last 30% of the range. Dark at
- *   the base, light at the tip, in the ground's color, a tone per blade; lit as one rounded mass
- *   (the normal bent to the vertical) with light through the blades against the sun.
- * - **(G2) Shells.** The field's patch drawn SHELLS times, each layer a little higher, cut by a
- *   lattice of blade sections (14 cm cells) that narrow and thin out with height; the layers
- *   sink into the ground and thin out over the last third of their range, so the carpet ends
- *   in the painted ground without a line.
+ * - **The field.** A patch round the eye's ground point on a 1 m lattice of the cube face, its
+ *   nodes the ground's facts as the terrain's vertices hold them: the height on the finest
+ *   facets (`displaySurfaceAt`, where the walker stands), the biome's color with the zone's
+ *   shift, the forest's density, the landform's masks, the habitability, the slope, and what
+ *   keeps grass off whatever the ground's look (water, roads, a planned town's streets and
+ *   buildings; its greens and parks take grass). The lattice stays put as the eye moves: when
+ *   the eye has moved FIELD_STEP, the patch shifts, keeps the nodes it already has and
+ *   computes the new ones, nearest first, FIELD_BUDGET_MS of them a frame (and the whole patch
+ *   again every FIELD_REFRESH seconds, for towns planned since), so a rebuild never stalls a
+ *   frame (D-275; the G14's frames over 10 ms of CPU were the old rebuilds).
+ * - **The roots on the GPU.** A compute pass evaluates every node as the terrain's fragment
+ *   there does: `LandShading.surface` (moisture, farmland, forest, autumn, rock, ice, snow,
+ *   wetness) and the painted kit, so the carpet takes the ground's own shaded albedo and
+ *   approaching changes the ground's form, not its hue (P-037's painted saga, Vegetation). It
+ *   also decides how much grows there, and of which kind, from the same covers: grass where
+ *   the ground is painted grass (pasture included, no crop fields), none under snow or closed
+ *   forest, a few tufts on rock, less on steep ground; and by climate low heather on cool, wet
+ *   ground and sparse scrub on dry, bare ground (`kinds`, 1 on).
+ * - **(G1) Clumps.** Instances of one clump of seven wide, blunt blades (42 triangles), placed
+ *   on the GPU: one instance per cell of a lattice of the cube face at `spacing` round the
+ *   field, its place jittered over the whole cell by a hash of the cell, kept by the field's
+ *   density there, sized and shaped by its kind, shrinking into the ground over the last 30%
+ *   of a range jittered per clump, so the hand-over to the shells has no circle. Dark at the
+ *   base, light at the tip round the ground's albedo, lit with the ground's normal.
+ * - **(G2) Shells.** The field's patch drawn SHELLS times, each layer a little higher, cut into
+ *   blade sections from two jittered lattices at different scales and angles, so no row runs
+ *   through them; the layers sink into the ground over the last third of their range while
+ *   their shade turns to the ground's own, so the carpet ends in the painted ground without a
+ *   line or a pattern of dots.
  * - **Wind.** The weather's air at the eye's ground point (`airVelocity`), across the ground;
- *   gusts roll over the meadow as waves along the wind (WIND_WAVE and a longer swell), each
- *   clump fluttering at its own phase, as the cover's tufts do.
+ *   gusts roll over the meadow as waves along the wind at about half its speed (WIND_WAVE and
+ *   a longer swell), each clump stirring slowly at its own phase. The phases advance on the
+ *   CPU, so a change of wind changes the speed, never the place, of a wave.
  */
 import {
   BufferAttribute,
   BufferGeometry,
   DoubleSide,
   Group,
-  InstancedBufferAttribute,
   InstancedBufferGeometry,
   Mesh,
   MeshBasicNodeMaterial,
+  StorageBufferAttribute,
   Vector3,
 } from 'three/webgpu';
-import type { Node } from 'three/webgpu';
+import type { ComputeNode, Node, StorageBufferNode } from 'three/webgpu';
 import {
   attribute,
   clamp,
@@ -50,6 +65,7 @@ import {
   fract,
   If,
   instanceIndex,
+  int,
   length,
   max,
   min,
@@ -60,37 +76,50 @@ import {
   positionWorld,
   pow,
   sin,
+  smoothstep,
+  storage,
   uniform,
   varyingProperty,
   vec2,
   vec3,
   vec4,
+  vertexIndex,
 } from 'three/tsl';
 import { placeCameraRelative } from '../../common/cameraRelative';
 import { cubeFaceUvToDirection, directionToCubeFace } from '../../../core/coords';
-import { tileForDirection, tileKeyString, TILE_TEXELS } from '../../../core/tiles';
+import { MAX_TILE_LEVEL, tileForDirection, TILE_TEXELS } from '../../../core/tiles';
+import type { TileKey } from '../../../core/tiles';
+import type { CubeFace } from '../../../core/coords';
 import { Vec3d } from '../../../core/vec3d';
+import { LAPSE_RATE } from '../../../world/climate';
 import { NO_LAKE } from '../../../world/gpu/tileSynth';
 import type { TileData } from '../../../world/gpu/tileSynth';
 import { airVelocity } from '../../../world/weather/wind';
 import { FARMABLE_BIOMES, srgbToLinear } from '../../common/palette';
 import { habitabilityAt } from '../../common/habitabilityTexture';
+import { latticeHashNode } from '../../common/latticeHash';
+import { earthElevationNode } from '../../common/seasons';
 import {
   colorFor,
+  dataTileFor,
+  forestDensityAt,
   lakeSampler,
   mapSample,
-  materialAt,
   organicMaterialAt,
 } from '../../common/terrain/tileMesh';
-import { treeDataTile } from '../forest/forestLayer';
 import { TOWN_GREEN } from '../city/cityLayer';
 import { coverClass } from '../infra/roadProfile';
+import type { CoverClass } from '../infra/roadProfile';
 import type { InfraScene } from '../infra/infraScene';
 import type { PlanetLighting } from '../lighting/planetLighting';
+import { paintWeights } from '../terrain/paintedGround';
+import { wrapWave } from '../terrain/snowDepth';
 import type { TerrainRenderer } from '../terrain/terrainRenderer';
+import { PAINT_LAYER } from '../../../workers/paintKit';
 import type { CoverAir } from './groundCoverLayer';
 
 type V3 = Node<'vec3'>;
+type V4 = Node<'vec4'>;
 type F = Node<'float'>;
 
 export type GrassMode = 'off' | 'g1' | 'g1d' | 'g2' | 'mix';
@@ -109,43 +138,59 @@ export const GRASS_TREATMENTS: Readonly<
   mix: { spacing: 0.42, clumps: 20, shells: 60 },
 };
 
-/** The field's lattice (m) and how far the eye moves before it is rebuilt (m). */
+/** The field's lattice (m) and how far the eye moves before the patch shifts (m). */
 const FIELD_CELL = 1;
 const FIELD_STEP = 4;
+/** The field's CPU time a frame (ms), and how often the whole patch is computed again (s). */
+export const FIELD_BUDGET_MS = 2;
+const FIELD_REFRESH = 6;
+/** The most nodes a field holds: the widest treatment's reach (62 m) each way. */
+const FIELD_MAX = 2 * 62 + 1;
+const NODES = FIELD_MAX * FIELD_MAX;
+/** How often the roots are evaluated again with the field unchanged (s): wetness, season. */
+const ROOT_EVERY = 0.25;
 /** Shell layers and the shells' height (m). */
 export const SHELLS = 12;
 const SHELL_HEIGHT = 0.36;
-/** Blade sections per meter in the shells. */
-const SHELL_CELLS = 7;
+/** Blade sections per meter in the shells' two lattices. */
+const SHELL_CELLS = [7, 5.3] as const;
 /** A clump's blades, segments per blade, its height (m) at scale 1. */
 const BLADES = 7;
 const SEGMENTS = 3;
 const CLUMP_HEIGHT = 0.42;
-/** Wind: tip lean per m/s and its most, the gusts' wave lengths (m). */
+/**
+ * Wind: tip lean per m/s and its most; the gusts' wave lengths (m), the swell a multiple of the
+ * wave so the two repeat together; the waves' speed as a share of the wind's plus a floor
+ * (m/s); the clumps' own stir (rad/s).
+ */
 const LEAN_PER_SPEED = 0.05;
 const MAX_LEAN = 0.8;
-const WIND_WAVE = 9;
-const WIND_SWELL = 31;
+const WIND_WAVE = 14;
+const WIND_SWELL = 3 * WIND_WAVE;
+const WAVE_SPEED = [0.45, 0.4] as const;
+const STIR = 1.7;
 /** A town green's ground (sRGB `#7FA860`, cityGround.ts), linear. */
 const TOWN_GREEN_COLOR = [0x7f, 0xa8, 0x60].map((c) => srgbToLinear(c / 255));
-/** Part I's middle grassland shade (sRGB `#7A8C4A`), for fields with no data yet. */
-const FALLBACK: [number, number, number] = [0.195, 0.262, 0.07];
 
-/** The blades' shade at the base and at the tip, and how much more saturated than the ground. */
-const BASE_SHADE = 0.42;
-const TIP_SHADE = 1.08;
-const SATURATION = 1.3;
+/**
+ * The blades' shade at the base and at the tip round the ground's albedo: the carpet's visible
+ * mean stays the ground's (WP-2.49's color check).
+ */
+const BASE_SHADE = 0.62;
+const TIP_SHADE = 1.12;
+/** The kinds' shapes: height and width over a meadow clump's, and how much grows (0..1). */
+const KIND = {
+  meadow: { height: 1, width: 1 },
+  heather: { height: 0.45, width: 1.35 },
+  scrub: { height: 1.25, width: 1.7, density: 0.32 },
+  tuft: { height: 0.8, width: 0.9, density: 0.07 },
+} as const;
 
-/** The ground's color a little more saturated: grass greener than the ground it hides. */
-function saturate(c: V3): V3 {
-  const l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-  return max(mix(vec3(l), c, SATURATION), vec3(0)) as V3;
-}
-
-/** A small integer hash to 0..1. */
+/** A small integer hash to 0..1, for the clump model's blades. */
 function hash2(i: number, j: number, k: number): number {
-  let h = (i * 374761393 + j * 668265263 + k * 2147483647) | 0;
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  let h = Math.imul(i, 0x27d4eb2d) ^ Math.imul(j, 0x165667b1) ^ Math.imul(k, 0x9e3779b1);
+  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
   h ^= h >>> 16;
   return (h >>> 0) / 4294967296;
 }
@@ -153,7 +198,6 @@ function hash2(i: number, j: number, k: number): number {
 /** The clump model: BLADES wide, blunt blades, each SEGMENTS quads tall, leaning out. */
 export function clumpGeometry(): BufferGeometry {
   const pos: number[] = [];
-  const nrm: number[] = [];
   const tip: number[] = [];
   const tone: number[] = [];
   for (let b = 0; b < BLADES; b++) {
@@ -179,8 +223,6 @@ export function clumpGeometry(): BufferGeometry {
         t,
       };
     };
-    // The blade faces out and up: a rounded clump lights as a mass.
-    const n = [out[0]! * 0.6, 0.8, out[1]! * 0.6];
     for (let k = 0; k < SEGMENTS; k++) {
       const r0 = row(k);
       const r1 = row(k + 1);
@@ -193,7 +235,6 @@ export function clumpGeometry(): BufferGeometry {
         [r1.a, r1.t],
       ] as const) {
         pos.push(...(p as number[]));
-        nrm.push(...n);
         tip.push(t as number);
         tone.push(t0);
       }
@@ -201,11 +242,18 @@ export function clumpGeometry(): BufferGeometry {
   }
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
-  g.setAttribute('normal', new BufferAttribute(new Float32Array(nrm), 3));
   g.setAttribute('bladeT', new BufferAttribute(new Float32Array(tip), 1));
   g.setAttribute('bladeTone', new BufferAttribute(new Float32Array(tone), 1));
   return g;
 }
+
+/** A node's state: not yet computed (no grass), computed, or waiting for its data tile. */
+const DONE = 1;
+const MISSING = 2;
+
+/** The field's per-node inputs, four floats each, as the compute pass reads them. */
+const INPUTS = ['pos', 'up', 'color', 'landform', 'slope', 'wrapped'] as const;
+type InputName = (typeof INPUTS)[number];
 
 /** The field round the eye: nodes on the cube face's 1 m lattice. */
 interface Field {
@@ -214,38 +262,90 @@ interface Field {
   i0: number;
   j0: number;
   n: number;
-  /** Per node: position relative to the anchor (3), up (3), color (3), grass. */
-  pos: Float32Array;
-  up: Float32Array;
-  color: Float32Array;
-  grass: Float32Array;
   /** Nodes per unit of the face's uv. */
   scale: number;
+  /** The ground point the positions are relative to. */
+  anchor: Vec3d;
+  /**
+   * Per node, four floats each: position relative to the anchor and raw height; up and the
+   * grass the ground's look does not decide (0..1); the biome's color (linear) and the forest's
+   * density; aridity, glaciation, farmable and habitability; the slope (m per m) and 1 on a
+   * town's green; the position modulo the wave period.
+   */
+  data: Record<InputName, Float32Array>;
+  /** Per node: PENDING, DONE or MISSING. */
+  state: Uint8Array;
+  /** Nodes to compute, nearest the center first, and the next to take. */
+  queue: Int32Array;
+  next: number;
 }
 
 export class GrassLayer {
   readonly group = new Group();
   /** The treatment drawn; 'off' draws nothing (the default). */
   mode: GrassMode = 'off';
-  readonly stats = { clumps: 0, shellTriangles: 0, fieldMs: 0, clumpMs: 0, triangles: 0 };
+  /** The carpet's kinds by climate (heather, scrub, tufts on rock): 1 on, 0 grass alone. */
+  readonly kinds = uniform(1);
+  readonly stats = {
+    clumps: 0,
+    shellTriangles: 0,
+    fieldMs: 0,
+    clumpMs: 0,
+    triangles: 0,
+    pending: 0,
+    computes: 0,
+  };
   private built: GrassMode = 'off';
   private materials: { clump: MeshBasicNodeMaterial; shell: MeshBasicNodeMaterial } | null = null;
   private clumps: Mesh | null = null;
   private shells: Mesh | null = null;
   private readonly clumpModel = clumpGeometry();
   private field: Field | null = null;
-  private readonly anchor = new Vec3d();
-  private builtAt: Vec3d | null = null;
   private infra: InfraScene | null = null;
+  private testers: {
+    clear: ((d: Readonly<Vec3d>, extra?: number, cover?: CoverClass) => boolean) | null;
+    town: ((d: Readonly<Vec3d>) => number) | null;
+  } | null = null;
+  private refreshIn = FIELD_REFRESH;
+  private rootsIn = 0;
+  private missingIn = 0;
+  private dirty = false;
+  private sinceUpload = 0;
   /** A planned town's grass at a direction (the city layer's `grassTester`). */
   townGrass:
     ((center: Readonly<Vec3d>, reach: number) => ((d: Readonly<Vec3d>) => number) | null) | null =
     null;
-  private readonly air = {
-    time: uniform(0),
+  /** The field's inputs and the roots' results on the GPU. */
+  private readonly gpu = {
+    inputs: Object.fromEntries(
+      INPUTS.map((k) => [k, new StorageBufferAttribute(new Float32Array(NODES * 4), 4)]),
+    ) as Record<InputName, StorageBufferAttribute>,
+    /** Per node: the ground's shaded albedo and how much grows (clumps). */
+    albedo: new StorageBufferAttribute(new Float32Array(NODES * 4), 4),
+    /** Per node: the kind's height and width, the shells' density, the scrub's share. */
+    kind: new StorageBufferAttribute(new Float32Array(NODES * 4), 4),
+  };
+  private kernel: ComputeNode | null = null;
+  private readonly u = {
+    // Wind.
     wind: uniform(new Vector3()),
+    wave: uniform(0),
+    swell: uniform(0),
+    stir: uniform(0),
+    along: uniform(0),
     range: uniform(30),
     shellRange: uniform(60),
+    // The field.
+    n: uniform(1, 'int'),
+    count: uniform(0, 'uint'),
+    /** The anchor relative to the eye (m), for the roots' paint and distance. */
+    offset: uniform(new Vector3()),
+    radius: uniform(1e6),
+    // The clumps' lattice.
+    cn: uniform(1, 'uint'),
+    per: uniform(1),
+    off: uniform(new Vector3()),
+    lattice: uniform(new Vector3()),
   };
 
   constructor(
@@ -255,11 +355,16 @@ export class GrassLayer {
 
   setInfrastructure(scene: InfraScene | null): void {
     this.infra = scene;
-    this.builtAt = null;
+    this.field = null;
   }
 
   /** Builds and places the carpet round `eye`. Call once per frame after the terrain. */
-  update(eye: Readonly<Vec3d>, heightAboveGround: number, air?: CoverAir): void {
+  update(
+    eye: Readonly<Vec3d>,
+    heightAboveGround: number,
+    air?: CoverAir,
+    renderer?: { compute(node: ComputeNode): unknown },
+  ): void {
     const opts = this.terrain.meshOptions();
     const show =
       this.mode !== 'off' && opts !== null && opts.mode === 'biome' && heightAboveGround < 60;
@@ -267,244 +372,541 @@ export class GrassLayer {
     if (!show) {
       // Hidden: nothing drawn, and the field is built afresh when it shows again.
       this.built = 'off';
+      this.field = null;
       this.stats.clumps = 0;
       this.stats.triangles = 0;
       return;
     }
-    this.materials ??= {
-      clump: this.clumpMaterial(),
-      shell: this.shellMaterial(),
-    };
+    const f0 = performance.now();
+    this.materials ??= { clump: this.clumpMaterial(), shell: this.shellMaterial() };
+    this.kernel ??= this.rootKernel();
     const t = GRASS_TREATMENTS[this.mode as Exclude<GrassMode, 'off'>];
     const R = opts.radius;
+    this.u.radius.value = R;
     const ground = eye
       .clone()
       .normalize()
       .scale(eye.length() - Math.max(0, heightAboveGround));
-    if (this.built !== this.mode || !this.builtAt || this.builtAt.distanceTo(ground) > FIELD_STEP) {
-      const reach = Math.max(t.clumps, t.shells) + 2;
-      const f0 = performance.now();
-      this.anchor.copy(ground);
-      this.field = this.buildField(ground, reach, R);
-      const f1 = performance.now();
-      this.stats.fieldMs = f1 - f0;
-      if (this.field) {
-        this.builtAt = ground.clone();
-        this.built = this.mode;
-        this.fillClumps(t.spacing, t.clumps);
-        this.fillShells(t.shells);
-        this.stats.clumpMs = performance.now() - f1;
-      }
+    const reach = Math.max(t.clumps, t.shells) + 2;
+    const dt = air?.dt ?? 0;
+    // The field: shift it when the eye has moved, then compute its nodes within the budget.
+    const fresh = this.built !== this.mode || !this.field;
+    if (fresh || this.field!.anchor.distanceTo(ground) > FIELD_STEP) {
+      this.field = this.shiftField(fresh ? null : this.field, ground, reach, R);
+      this.built = this.mode;
+      this.fillShells(t.shells);
+      this.dirty = true;
     }
-    this.air.range.value = t.clumps;
-    this.air.shellRange.value = t.shells;
-    this.updateAir(ground, R, air);
-    for (const m of [this.clumps, this.shells]) if (m) placeCameraRelative(m, this.anchor, eye);
+    const f = this.field!;
+    this.refreshIn -= dt;
+    this.missingIn -= dt;
+    if (this.refreshIn <= 0) {
+      // Towns planned and data tiles arrived since: the whole patch again, in the background.
+      this.refreshIn = FIELD_REFRESH;
+      this.requeue(f, () => true);
+    } else if (this.missingIn <= 0 && f.next >= f.queue.length) {
+      this.missingIn = 0.5;
+      this.requeue(f, (k) => f.state[k] === MISSING);
+    }
+    // A field with nothing computed yet (the first frame, a jump) is computed whole: it would
+    // otherwise grow from the center over a few frames.
+    const all = fresh;
+    this.computeNodes(f, R, all ? Infinity : FIELD_BUDGET_MS, f0);
+    this.stats.pending = f.queue.length - f.next;
+    this.sinceUpload++;
+    let rooted = false;
+    if (this.dirty && (f.next >= f.queue.length || this.sinceUpload >= 4)) {
+      this.upload(f);
+      rooted = true;
+    }
+    this.stats.fieldMs = performance.now() - f0;
+    this.fillClumps(f, t.spacing, t.clumps);
+    // The roots on the GPU: after every upload, and now and then for the wetness and season.
+    this.rootsIn -= dt;
+    const offset = f.anchor.clone().sub(eye);
+    this.u.offset.value.set(offset.x, offset.y, offset.z);
+    if (renderer && (rooted || this.rootsIn <= 0)) {
+      this.rootsIn = ROOT_EVERY;
+      void renderer.compute(this.kernel);
+      this.stats.computes++;
+    }
+    this.u.range.value = t.clumps;
+    this.u.shellRange.value = t.shells;
+    this.updateAir(ground, f.anchor, R, dt, air);
+    for (const m of [this.clumps, this.shells]) if (m) placeCameraRelative(m, f.anchor, eye);
+    this.stats.clumpMs = 0;
     this.stats.triangles =
       (this.clumps?.visible ? this.stats.clumps * BLADES * SEGMENTS * 2 : 0) +
       (this.shells?.visible ? this.stats.shellTriangles : 0);
   }
 
-  private updateAir(ground: Vec3d, R: number, a?: CoverAir): void {
-    this.air.time.value += a?.dt ?? 0;
+  private updateAir(ground: Vec3d, anchor: Vec3d, R: number, dt: number, a?: CoverAir): void {
     const w = airVelocity(a?.view ?? null, ground, R, a?.gameTime ?? 0, 0.5, new Vec3d());
-    this.air.wind.value.set(w.x, w.y, w.z);
+    this.u.wind.value.set(w.x, w.y, w.z);
+    // The breeze across the ground and the waves' phases, advanced here so a change of wind
+    // changes their speed and never jumps them.
+    const up = ground.clone().normalize();
+    const across = w.clone().addScaled(up, -w.dot(up));
+    const speed = across.length();
+    const c = WAVE_SPEED[0] * speed + WAVE_SPEED[1];
+    this.u.wave.value = (this.u.wave.value + (dt * 2 * Math.PI * c) / WIND_WAVE) % (2 * Math.PI);
+    this.u.swell.value =
+      (this.u.swell.value + (dt * 2 * Math.PI * 0.7 * c) / WIND_SWELL) % (2 * Math.PI);
+    this.u.stir.value = (this.u.stir.value + dt * STIR) % (2 * Math.PI * 64);
+    // The anchor's place along the wind, modulo the swell (which the wave divides), in float64.
+    const along = speed > 1e-3 ? anchor.dot(across) / speed : 0;
+    this.u.along.value = ((along % WIND_SWELL) + WIND_SWELL) % WIND_SWELL;
   }
 
-  /** The field's nodes within `reach` of the ground point; null until the data has loaded. */
-  private buildField(ground: Vec3d, reach: number, R: number): Field | null {
+  /**
+   * The field round `ground`: a new patch whose nodes take what `old` holds at the same lattice
+   * points (positions moved to the new anchor) and queue the rest, nearest the center first.
+   */
+  private shiftField(old: Field | null, ground: Vec3d, reach: number, R: number): Field {
     const up0 = ground.clone().normalize();
     const uv = directionToCubeFace(up0);
     const scale = ((Math.PI / 2) * R) / FIELD_CELL;
-    const n = 2 * Math.ceil(reach / FIELD_CELL) + 1;
+    const n = Math.min(FIELD_MAX, 2 * Math.ceil(reach / FIELD_CELL) + 1);
     const i0 = Math.floor(uv.u * scale) - (n >> 1);
     const j0 = Math.floor(uv.v * scale) - (n >> 1);
-    const pos = new Float32Array(n * n * 3);
-    const up = new Float32Array(n * n * 3);
-    const color = new Float32Array(n * n * 3);
-    const grass = new Float32Array(n * n);
-    // Roads and pavement keep the grass off; a town's built-up ground is the plan's to say.
-    const clear = this.infra?.clearTester(up0, reach, true) ?? null;
-    const town = this.townGrass?.(up0, reach) ?? null;
-    const tuft = coverClass('cover-tuft');
-    const opts = this.terrain.meshOptions()!;
-    const tiles = new Map<string, { data: TileData; lake: (sx: number, sy: number) => number }>();
-    const d = new Vec3d();
-    let missing = 0;
+    const data = Object.fromEntries(INPUTS.map((k) => [k, new Float32Array(n * n * 4)])) as Record<
+      InputName,
+      Float32Array
+    >;
+    const state = new Uint8Array(n * n);
+    const anchor = ground.clone();
+    const keep = old && old.face === uv.face && old.n === n ? old : null;
+    const dx = keep ? keep.anchor.x - anchor.x : 0;
+    const dy = keep ? keep.anchor.y - anchor.y : 0;
+    const dz = keep ? keep.anchor.z - anchor.z : 0;
+    const todo: number[] = [];
     for (let b = 0; b < n; b++)
       for (let a = 0; a < n; a++) {
         const k = b * n + a;
-        cubeFaceUvToDirection(uv.face, (i0 + a) / scale, (j0 + b) / scale, d);
-        const h = this.terrain.displaySurfaceAt(d) ?? 0;
-        const r = R + h;
-        pos[k * 3] = d.x * r - ground.x;
-        pos[k * 3 + 1] = d.y * r - ground.y;
-        pos[k * 3 + 2] = d.z * r - ground.z;
-        up[k * 3] = d.x;
-        up[k * 3 + 1] = d.y;
-        up[k * 3 + 2] = d.z;
-        // The ground's facts at the node, from the level-9 tile's view of its data.
-        const t = tileForDirection(d, 9);
-        const key = tileKeyString(t);
-        let tile = tiles.get(key);
-        if (!tile) {
-          const data = this.terrain.dataTile(treeDataTile(t));
-          if (data) tiles.set(key, (tile = { data, lake: lakeSampler(t, data) }));
-          else this.terrain.requestDataTile(treeDataTile(t), 1);
-        }
-        if (!tile || h <= 0.05) {
-          if (!tile) missing++;
-          color.set(FALLBACK, k * 3);
-          grass[k] = 0;
-          continue;
-        }
-        const size = TILE_TEXELS << t.level;
-        const cuv = directionToCubeFace(d);
-        const sx = cuv.u * size - t.x * TILE_TEXELS;
-        const sy = cuv.v * size - t.y * TILE_TEXELS;
-        const [fx, fy] = mapSample(t, tile.data.key, sx, sy);
-        const mat = organicMaterialAt(tile.data, t, Math.floor(sx), Math.floor(sy), fx, fy);
-        const forest = (materialAt(tile.data, fx, fy) >>> 24) / 255;
-        const rgb = colorFor('biome', h, mat, t.level, false, opts.reliefScale);
-        // The cover's tint at a middling moisture (landShading.ts).
-        color[k * 3] = srgbToLinear(rgb[0]);
-        color[k * 3 + 1] = srgbToLinear(rgb[1]) * 1.015;
-        color[k * 3 + 2] = srgbToLinear(rgb[2]) * 0.9;
-        let g = smooth(0.015, 0.06, rgb[1] - Math.max(rgb[0], rgb[2]));
-        g *= smooth(0.6, 0.3, forest);
-        const hab = this.infra
-          ? habitabilityAt(this.infra.habitability, this.infra.habitabilityResolution, d)
-          : 0;
-        const farm = smooth(0.25, 0.45, hab) * (FARMABLE_BIOMES.has(mat & 0xff) ? 1 : 0);
-        g *= 1 - 0.85 * farm;
-        // A planned town's greens and parks grow grass whatever the cell's forest or fields,
-        // in the green the ground draws there (cityGround.ts); its streets and houses none.
-        const tw = town ? town(d) : 1;
-        if (tw >= TOWN_GREEN) {
-          g = 1;
-          color.set(TOWN_GREEN_COLOR, k * 3);
-        } else g *= tw;
-        const level = tile.lake(sx, sy);
-        if (level > NO_LAKE / 2 && level > h - 0.1) g = 0;
-        if (g > 0 && clear?.(d, 0.5, tuft)) g = 0;
-        grass[k] = g;
+        const oa = keep ? a + i0 - keep.i0 : -1;
+        const ob = keep ? b + j0 - keep.j0 : -1;
+        if (keep && oa >= 0 && ob >= 0 && oa < n && ob < n && keep.state[ob * n + oa] === DONE) {
+          const o = ob * n + oa;
+          for (const name of INPUTS)
+            data[name].set(keep.data[name].subarray(o * 4, o * 4 + 4), k * 4);
+          data.pos[k * 4] = data.pos[k * 4]! + dx;
+          data.pos[k * 4 + 1] = data.pos[k * 4 + 1]! + dy;
+          data.pos[k * 4 + 2] = data.pos[k * 4 + 2]! + dz;
+          state[k] = DONE;
+        } else todo.push(k);
       }
-    if (missing > n * n * 0.5) return null;
-    // Steep ground keeps less: the slope from the neighbors' heights.
-    const slope = new Float32Array(grass);
-    for (let b = 1; b < n - 1; b++)
-      for (let a = 1; a < n - 1; a++) {
-        const k = b * n + a;
-        const dh = (k1: number, k2: number) => {
-          const ux = up[k * 3]!;
-          const uy = up[k * 3 + 1]!;
-          const uz = up[k * 3 + 2]!;
-          return (
-            (pos[k1 * 3]! - pos[k2 * 3]!) * ux +
-            (pos[k1 * 3 + 1]! - pos[k2 * 3 + 1]!) * uy +
-            (pos[k1 * 3 + 2]! - pos[k2 * 3 + 2]!) * uz
-          );
-        };
-        const s = Math.hypot(dh(k + 1, k - 1), dh(k + n, k - n)) / (2 * FIELD_CELL);
-        slope[k] = grass[k]! * smooth(1.1, 0.7, s);
-      }
-    return { face: uv.face, i0, j0, n, pos, up, color, grass: slope, scale };
+    const c = n >> 1;
+    todo.sort((p, q) => {
+      const ax = (p % n) - c;
+      const ay = Math.floor(p / n) - c;
+      const bx = (q % n) - c;
+      const by = Math.floor(q / n) - c;
+      return ax * ax + ay * ay - (bx * bx + by * by);
+    });
+    // The testers for the patch: roads and paving, a town's plan.
+    this.testers = {
+      clear: this.infra?.clearTester(up0, reach, true) ?? null,
+      town: this.townGrass?.(up0, reach) ?? null,
+    };
+    return {
+      face: uv.face,
+      i0,
+      j0,
+      n,
+      scale,
+      anchor,
+      data,
+      state,
+      queue: Int32Array.from(todo),
+      next: 0,
+    };
   }
 
-  /** The clumps on the jittered lattice at `spacing`, within `range` of the ground point. */
-  private fillClumps(spacing: number, range: number): void {
-    const f = this.field!;
+  /** Queues the nodes `which` picks again, nearest the center first (their values stay). */
+  private requeue(f: Field, which: (k: number) => boolean): void {
+    const rest = Array.from(f.queue.subarray(f.next));
+    const c = f.n >> 1;
+    const more: number[] = [];
+    for (let k = 0; k < f.n * f.n; k++) if (which(k)) more.push(k);
+    more.sort((p, q) => {
+      const ax = (p % f.n) - c;
+      const ay = Math.floor(p / f.n) - c;
+      const bx = (q % f.n) - c;
+      const by = Math.floor(q / f.n) - c;
+      return ax * ax + ay * ay - (bx * bx + by * by);
+    });
+    const set = new Set(rest);
+    f.queue = Int32Array.from([...rest, ...more.filter((k) => !set.has(k))]);
+    f.next = 0;
+    // Fresh testers: towns planned since the patch was made.
+    const up0 = f.anchor.clone().normalize();
+    const reach = (f.n >> 1) * FIELD_CELL;
+    this.testers = {
+      clear: this.infra?.clearTester(up0, reach, true) ?? null,
+      town: this.townGrass?.(up0, reach) ?? null,
+    };
+  }
+
+  /** Computes queued nodes until `budget` ms have passed since `start`. */
+  private computeNodes(f: Field, R: number, budget: number, start: number): void {
+    const opts = this.terrain.meshOptions()!;
+    const exaggeration = this.terrain.exaggerationUniform.value || 1;
+    const tiles = new Map<
+      number,
+      { t: TileKey; data: TileData; lake: (sx: number, sy: number) => number }
+    >();
+    const d = new Vec3d();
+    const tuft = coverClass('cover-tuft');
+    let count = 0;
+    while (f.next < f.queue.length) {
+      // The clock every 16 nodes.
+      if ((count++ & 15) === 0 && performance.now() - start > budget) break;
+      const k = f.queue[f.next++]!;
+      const a = k % f.n;
+      const b = Math.floor(k / f.n);
+      cubeFaceUvToDirection(f.face as CubeFace, (f.i0 + a) / f.scale, (f.j0 + b) / f.scale, d);
+      this.dirty = true;
+      const { pos, up, color, landform, slope, wrapped } = f.data;
+      const h = this.terrain.displaySurfaceAt(d) ?? 0;
+      const r = R + h;
+      const px = d.x * r;
+      const py = d.y * r;
+      const pz = d.z * r;
+      pos.set([px - f.anchor.x, py - f.anchor.y, pz - f.anchor.z, h / exaggeration], k * 4);
+      up.set([d.x, d.y, d.z, 0], k * 4);
+      wrapped.set([wrapWave(px), wrapWave(py), wrapWave(pz), 0], k * 4);
+      slope[k * 4 + 3] = 0;
+      // The ground's facts at the node, as the finest tiles' vertices take them.
+      const t = tileForDirection(d, MAX_TILE_LEVEL);
+      const dk = dataTileFor(t);
+      const id = ((dk.face * 32 + dk.level) * 4096 + dk.x) * 4096 + dk.y;
+      let tile = tiles.get(id);
+      if (!tile) {
+        const data = this.terrain.dataTile(dk);
+        if (data) tiles.set(id, (tile = { t: dk, data, lake: lakeSampler(dk, data) }));
+        else this.terrain.requestDataTile(dk, 1);
+      }
+      if (!tile) {
+        f.state[k] = MISSING;
+        continue;
+      }
+      f.state[k] = DONE;
+      if (h <= 0.05) continue;
+      const size = TILE_TEXELS << t.level;
+      const cuv = directionToCubeFace(d);
+      const sx = cuv.u * size - t.x * TILE_TEXELS;
+      const sy = cuv.v * size - t.y * TILE_TEXELS;
+      const [fx, fy] = mapSample(t, tile.data.key, sx, sy);
+      const mat = organicMaterialAt(tile.data, t, Math.round(sx), Math.round(sy), fx, fy);
+      let rgb = colorFor('biome', h, mat, t.level, false, opts.reliefScale);
+      // The zone's shift, as the vertices take it (tileMesh.ts).
+      if (opts.zoneShift)
+        rgb = opts.zoneShift.blend(
+          rgb,
+          t.face,
+          t.x * TILE_TEXELS + Math.round(sx),
+          t.y * TILE_TEXELS + Math.round(sy),
+          size,
+        );
+      color.set(
+        [
+          srgbToLinear(rgb[0]),
+          srgbToLinear(rgb[1]),
+          srgbToLinear(rgb[2]),
+          forestDensityAt(tile.data, fx, fy),
+        ],
+        k * 4,
+      );
+      const hab = this.infra
+        ? habitabilityAt(this.infra.habitability, this.infra.habitabilityResolution, d)
+        : 0;
+      landform.set(
+        [
+          ((mat >>> 17) & 15) / 15,
+          ((mat >>> 21) & 7) / 7,
+          FARMABLE_BIOMES.has(mat & 0xff) ? 1 : 0,
+          hab,
+        ],
+        k * 4,
+      );
+      // What keeps grass off whatever the ground's look: water, roads and paving, a town's
+      // streets and buildings; a town's greens and parks grow it whatever the cell's forest or
+      // fields, in the green the ground draws there (cityGround.ts).
+      let g = 1;
+      const tw = this.testers?.town ? this.testers.town(d) : 1;
+      if (tw >= TOWN_GREEN) slope[k * 4 + 3] = 1;
+      else g *= tw;
+      const level = tile.lake(fx, fy);
+      if (level > NO_LAKE / 2 && level > h - 0.1) g = 0;
+      if (g > 0 && this.testers?.clear?.(d, 0.5, tuft)) g = 0;
+      up[k * 4 + 3] = g;
+    }
+  }
+
+  /** Slopes from the nodes' heights, then every input to the GPU. */
+  private upload(f: Field): void {
+    const n = f.n;
+    const { pos, up, slope } = f.data;
+    const h = (k: number) =>
+      pos[k * 4]! * up[k * 4]! +
+      pos[k * 4 + 1]! * up[k * 4 + 1]! +
+      pos[k * 4 + 2]! * up[k * 4 + 2]!;
+    for (let b = 0; b < n; b++)
+      for (let a = 0; a < n; a++) {
+        const k = b * n + a;
+        if (a === 0 || b === 0 || a === n - 1 || b === n - 1) {
+          slope[k * 4] = slope[k * 4 + 1] = slope[k * 4 + 2] = 0;
+          continue;
+        }
+        // The tangent gradient (m per m) from the neighbors: rise over run along each axis.
+        let gx = 0;
+        let gy = 0;
+        let gz = 0;
+        for (const [p, q] of [
+          [k + 1, k - 1],
+          [k + n, k - n],
+        ] as const) {
+          const ex = pos[p * 4]! - pos[q * 4]!;
+          const ey = pos[p * 4 + 1]! - pos[q * 4 + 1]!;
+          const ez = pos[p * 4 + 2]! - pos[q * 4 + 2]!;
+          const rise = h(p) - h(q);
+          // The run: the step across the up.
+          const ux = up[k * 4]!;
+          const uy = up[k * 4 + 1]!;
+          const uz = up[k * 4 + 2]!;
+          const along = ex * ux + ey * uy + ez * uz;
+          const tx = ex - ux * along;
+          const ty = ey - uy * along;
+          const tz = ez - uz * along;
+          const run2 = Math.max(tx * tx + ty * ty + tz * tz, 1e-6);
+          gx += (tx * rise) / run2;
+          gy += (ty * rise) / run2;
+          gz += (tz * rise) / run2;
+        }
+        slope[k * 4] = gx;
+        slope[k * 4 + 1] = gy;
+        slope[k * 4 + 2] = gz;
+      }
+    // Nodes not computed yet grow nothing.
+    for (let k = 0; k < n * n; k++) if (f.state[k] !== DONE) up[k * 4 + 3] = 0;
+    for (const name of INPUTS) {
+      const attr = this.gpu.inputs[name];
+      (attr.array as Float32Array).set(f.data[name]);
+      attr.needsUpdate = true;
+    }
+    this.u.n.value = n;
+    this.u.count.value = n * n;
+    if (this.shells) {
+      const p = this.shells.geometry.getAttribute('position') as BufferAttribute;
+      for (let k = 0; k < n * n; k++) {
+        p.array[k * 3] = pos[k * 4]!;
+        p.array[k * 3 + 1] = pos[k * 4 + 1]!;
+        p.array[k * 3 + 2] = pos[k * 4 + 2]!;
+      }
+      p.needsUpdate = true;
+    }
+    this.dirty = false;
+    this.sinceUpload = 0;
+  }
+
+  /**
+   * The roots' compute pass: per node, the ground's albedo as the terrain's fragment there
+   * shades it (land shading and the painted kit), how much grows and of which kind.
+   */
+  private rootKernel(): ComputeNode {
+    const land = this.terrain.land;
+    const paint = this.terrain.paint;
+    const climate = this.terrain.climate;
+    const L = this.lighting;
+    const u = this.u;
+    const read = (name: InputName) =>
+      storage(this.gpu.inputs[name], 'vec4', NODES).toReadOnly() as unknown as StorageBufferNode<'vec4'>;
+    const inputs = Object.fromEntries(INPUTS.map((k) => [k, read(k)])) as Record<
+      InputName,
+      StorageBufferNode<'vec4'>
+    >;
+    const outAlbedo = storage(this.gpu.albedo, 'vec4', NODES);
+    const outKind = storage(this.gpu.kind, 'vec4', NODES);
+    return Fn(() => {
+      const k = instanceIndex;
+      If(k.lessThan(u.count), () => {
+        const at = (name: InputName) => inputs[name].element(k) as unknown as V4;
+        const P = at('pos').toVar();
+        const U = at('up').toVar();
+        const C = at('color').toVar();
+        const Lf = at('landform').toVar();
+        const S = at('slope').toVar();
+        const W = at('wrapped').toVar();
+        const up = normalize(U.xyz).toVar();
+        const rel = P.xyz.add(u.offset).toVar();
+        const planet = L.planetPosition(rel as V3);
+        const distance = length(rel).toVar();
+        const clim = climate.sampleFine(up as V3).toVar();
+        const g = land.surface(
+          {
+            albedo: C.xyz as V3,
+            slope: S.xyz as V3,
+            height: P.w as F,
+            up: up as V3,
+            climate: clim as V4,
+            wrapped: W.xyz as V3,
+            forest: C.w as F,
+            landform: Lf.xyz as V3,
+            settled: Lf.w as F,
+            fieldPoint: normalize(planet).mul(u.radius) as V3,
+            distance: distance as F,
+          },
+          { footprint: float(0.5) as F },
+        );
+        const normal = normalize(up.sub(S.xyz)).toVar();
+        // The paint's frame: two directions across the normal, a node apart, for the mips.
+        const t0 = normalize(cross(normal, vec3(0.0001, 1, 0.0002))).toVar();
+        const t1 = cross(normal, t0);
+        const cover = {
+          snow: g.snow,
+          snowy: g.snowy,
+          rock: g.rock,
+          dry: g.dry,
+          canopy: g.canopy,
+          farm: g.farm,
+          crop: g.crop,
+          base: C.xyz as V3,
+          aridity: Lf.x as F,
+          shore: float(1e4) as F,
+          height: P.w as F,
+          road: float(0) as F,
+          verge: float(0) as F,
+          detail: g.detail,
+          town: float(0) as F,
+          townGrass: float(0) as F,
+        };
+        const p = paint.sample({
+          relative: rel as V3,
+          dx: t0.mul(0.7) as V3,
+          dy: t1.mul(0.7) as V3,
+          height: P.w as F,
+          heightDx: float(0) as F,
+          heightDy: float(0) as F,
+          normal: normal as V3,
+          up: up as V3,
+          distance: distance as F,
+          pixel: float(0.02) as F,
+          pixelMax: float(0.5) as F,
+          mask: float(1) as F,
+          cover,
+          heading: g.heading,
+          explicitLevel: true,
+        });
+        const green = S.w.greaterThan(0.5);
+        const albedo = mix(
+          g.albedo.mul(p.albedo),
+          vec3(...(TOWN_GREEN_COLOR as [number, number, number])),
+          float(green),
+        ).toVar();
+        // How much grows: from the paint's covers, as the ground is painted there.
+        const w = paintWeights(cover);
+        const meadow = w[PAINT_LAYER.grass]!;
+        const bare = w[PAINT_LAYER.dirt]!;
+        const sand = w[PAINT_LAYER.sand]!;
+        const rock = w[PAINT_LAYER.granite]!.add(w[PAINT_LAYER.sandstone]!);
+        // The kinds by climate: heather where the year is cool and wet, scrub on dry, bare
+        // ground short of the sand sea, tufts on rock.
+        const annual = clim.x.sub(
+          earthElevationNode(P.w as F, clim.w, land.reliefScale).mul(LAPSE_RATE),
+        );
+        const heath = smoothstep(9, 4, annual)
+          .mul(smoothstep(0.3, 0.5, clim.z))
+          .mul(this.kinds)
+          .toVar();
+        const dryness = smoothstep(0.22, 0.42, Lf.x)
+          .mul(smoothstep(0.92, 0.75, Lf.x))
+          .mul(this.kinds);
+        const lawn = meadow.mul(float(1).sub(heath)).toVar();
+        const heather = meadow.add(bare.mul(0.6)).mul(heath).toVar();
+        const scrub = bare
+          .add(sand.mul(0.5))
+          .mul(dryness)
+          .mul(float(1).sub(heath))
+          .mul(KIND.scrub.density)
+          .toVar();
+        const tuft = rock.mul(KIND.tuft.density).mul(this.kinds).toVar();
+        // Off under snow and ice, thinner on steep ground; what the ground's look does not
+        // decide (water, roads, a town) over all; a town's green full.
+        const steep = length(S.xyz);
+        const keep = float(1)
+          .sub(smoothstep(0.05, 0.35, g.snowy))
+          .mul(smoothstep(1.1, 0.7, steep))
+          .mul(U.w)
+          .toVar();
+        const total = max(lawn.add(heather).add(scrub).add(tuft), 1e-4).toVar();
+        const shape = (pick: (k: (typeof KIND)[keyof typeof KIND]) => number) =>
+          lawn
+            .mul(pick(KIND.meadow))
+            .add(heather.mul(pick(KIND.heather)))
+            .add(scrub.mul(pick(KIND.scrub)))
+            .add(tuft.mul(pick(KIND.tuft)))
+            .div(total);
+        const density = mix(min(total, 1).mul(keep), float(1), float(green));
+        const shells = mix(min(lawn.add(heather), 1).mul(keep), float(1), float(green));
+        outAlbedo.element(k).assign(vec4(albedo, density));
+        outKind.element(k).assign(
+          vec4(
+            mix(
+              shape((s) => s.height),
+              float(1),
+              float(green),
+            ),
+            mix(
+              shape((s) => s.width),
+              float(1),
+              float(green),
+            ),
+            shells,
+            scrub.div(total).mul(float(1).sub(float(green))),
+          ),
+        );
+      });
+    })().compute(NODES, [64]);
+  }
+
+  /** The clumps: one instance per cell of the lattice at `spacing` round the field. */
+  private fillClumps(f: Field, spacing: number, range: number): void {
     if (spacing <= 0 || range <= 0) {
       if (this.clumps) this.clumps.visible = false;
       this.stats.clumps = 0;
       return;
     }
     const per = FIELD_CELL / spacing;
-    const ci0 = Math.ceil(f.i0 * per);
-    const cj0 = Math.ceil(f.j0 * per);
-    const cn = Math.floor((f.n - 1) * per);
-    const base: number[] = [];
-    const up: number[] = [];
-    const color: number[] = [];
-    const params: number[] = [];
-    const range2 = range * range;
-    const node = new Float32Array(10);
-    for (let j = 0; j < cn; j++)
-      for (let i = 0; i < cn; i++) {
-        const gi = ci0 + i;
-        const gj = cj0 + j;
-        const jx = hash2(gi, gj, 1);
-        const jy = hash2(gi, gj, 2);
-        // Field coordinates of the clump.
-        const fx = (gi + jx) / per - f.i0;
-        const fy = (gj + jy) / per - f.j0;
-        if (!this.sample(fx, fy, node)) continue;
-        const dx = node[0]!;
-        const dy = node[1]!;
-        const dz = node[2]!;
-        const ux = node[3]!;
-        const uy = node[4]!;
-        const uz = node[5]!;
-        // Distance along the ground from the ground point (the anchor).
-        const along2 = dx * dx + dy * dy + dz * dz;
-        if (along2 > range2) continue;
-        const g = node[9]!;
-        if (hash2(gi, gj, 3) > g * 1.15) continue;
-        base.push(dx, dy, dz);
-        up.push(ux, uy, uz);
-        color.push(node[6]!, node[7]!, node[8]!);
-        params.push(
-          (0.8 + 0.45 * hash2(gi, gj, 4)) * (0.55 + 0.45 * Math.min(1, g * 1.3)),
-          hash2(gi, gj, 5) * 2 * Math.PI,
-          hash2(gi, gj, 6),
-          0.85 + 0.3 * hash2(gi, gj, 7),
-        );
+    // The lattice's cells round the field's center, within the range.
+    const center = f.i0 + (f.n >> 1);
+    const middle = f.j0 + (f.n >> 1);
+    const half = Math.ceil(range * per);
+    const ci0 = Math.floor(center * per) - half;
+    const cj0 = Math.floor(middle * per) - half;
+    const cn = 2 * half + 1;
+    this.u.cn.value = cn;
+    this.u.per.value = per;
+    // Field coordinates of cell 0: (ci0 + i + jitter) / per − i0.
+    this.u.off.value.set(ci0 - f.i0 * per, cj0 - f.j0 * per, 0);
+    // The cells' hash keys, kept exact in float32 by a period of 4096 cells.
+    this.u.lattice.value.set(((ci0 % 4096) + 4096) % 4096, ((cj0 % 4096) + 4096) % 4096, 0);
+    const count = cn * cn;
+    if (!this.clumps || (this.clumps.geometry as InstancedBufferGeometry).instanceCount !== count) {
+      if (this.clumps) {
+        this.group.remove(this.clumps);
+        this.clumps.geometry.dispose();
       }
-    const count = base.length / 3;
-    this.stats.clumps = count;
-    if (this.clumps) {
-      this.group.remove(this.clumps);
-      this.clumps.geometry.dispose();
+      const g = new InstancedBufferGeometry();
+      for (const name of ['position', 'bladeT', 'bladeTone'])
+        g.setAttribute(name, this.clumpModel.getAttribute(name));
+      g.instanceCount = count;
+      this.clumps = new Mesh(g, this.materials!.clump);
+      this.clumps.frustumCulled = false;
+      this.group.add(this.clumps);
     }
-    const g = new InstancedBufferGeometry();
-    for (const name of ['position', 'normal', 'bladeT', 'bladeTone'])
-      g.setAttribute(name, this.clumpModel.getAttribute(name));
-    g.setAttribute('iBase', new InstancedBufferAttribute(new Float32Array(base), 3));
-    g.setAttribute('iUp', new InstancedBufferAttribute(new Float32Array(up), 3));
-    g.setAttribute('iColor', new InstancedBufferAttribute(new Float32Array(color), 3));
-    g.setAttribute('iParams', new InstancedBufferAttribute(new Float32Array(params), 4));
-    g.instanceCount = count;
-    this.clumps = new Mesh(g, this.materials!.clump);
-    this.clumps.frustumCulled = false;
-    this.clumps.visible = count > 0;
-    this.group.add(this.clumps);
-  }
-
-  /** Bilinear field values at field coordinates (x, y): position, up, color, grass. */
-  private sample(x: number, y: number, out: Float32Array): boolean {
-    const f = this.field!;
-    const a = Math.floor(x);
-    const b = Math.floor(y);
-    if (a < 0 || b < 0 || a >= f.n - 1 || b >= f.n - 1) return false;
-    const u = x - a;
-    const v = y - b;
-    const k00 = b * f.n + a;
-    const w = [
-      [k00, (1 - u) * (1 - v)],
-      [k00 + 1, u * (1 - v)],
-      [k00 + f.n, (1 - u) * v],
-      [k00 + f.n + 1, u * v],
-    ] as const;
-    out.fill(0);
-    for (const [k, wt] of w) {
-      for (let c = 0; c < 3; c++) {
-        out[c] += f.pos[k * 3 + c]! * wt;
-        out[3 + c] += f.up[k * 3 + c]! * wt;
-        out[6 + c] += f.color[k * 3 + c]! * wt;
-      }
-      out[9] += f.grass[k]! * wt;
-    }
-    return true;
+    this.clumps.visible = true;
+    // The instances within the range (the GPU keeps those the density keeps).
+    this.stats.clumps = Math.round(count * (Math.PI / 4));
   }
 
   /** The shells: the field's patch as triangles, drawn SHELLS times. */
@@ -529,18 +931,13 @@ export class GrassLayer {
     for (let b = 0; b < n - 1; b++)
       for (let a = 0; a < n - 1; a++) {
         const k = b * n + a;
-        // Skip quads with no grass at any corner.
-        if (f.grass[k]! + f.grass[k + 1]! + f.grass[k + n]! + f.grass[k + n + 1]! <= 0) continue;
         // A quad across the lattice's wrap would smear the blade cells.
         if (flat[(k + 1) * 2]! < flat[k * 2]! || flat[(k + n) * 2 + 1]! < flat[k * 2 + 1]!)
           continue;
         index.push(k, k + n, k + 1, k + 1, k + n, k + n + 1);
       }
     const g = new InstancedBufferGeometry();
-    g.setAttribute('position', new BufferAttribute(f.pos, 3));
-    g.setAttribute('gUp', new BufferAttribute(f.up, 3));
-    g.setAttribute('gColor', new BufferAttribute(f.color, 3));
-    g.setAttribute('gGrass', new BufferAttribute(f.grass, 1));
+    g.setAttribute('position', new BufferAttribute(new Float32Array(n * n * 3), 3));
     g.setAttribute('gFlat', new BufferAttribute(flat, 2));
     g.setIndex(index);
     g.instanceCount = SHELLS;
@@ -552,87 +949,141 @@ export class GrassLayer {
 
   /** The wind's sway at a ground point: lean (m per m of height) along the breeze, and its drop. */
   private sway(foot: V3, up: V3, phase: F): { along: V3; lean: F } {
-    const air = this.air;
-    const breeze = air.wind.sub(up.mul(dot(air.wind, up)));
+    const u = this.u;
+    const breeze = u.wind.sub(up.mul(dot(u.wind, up)));
     const speed = length(breeze);
     const dir = breeze.div(max(speed, 1e-3));
-    const x = dot(foot, dir);
-    const t = air.time.mul(speed.mul(0.25).add(1.2));
-    // Gusts roll along the wind: a wave and a slower swell.
-    const waves = sin(
-      x
-        .div(WIND_WAVE)
-        .mul(2 * Math.PI)
-        .sub(t),
-    )
+    const x = dot(foot, dir).add(u.along);
+    // Gusts roll along the wind: a wave and a slower swell, their phases from the CPU.
+    const waves = sin(x.mul((2 * Math.PI) / WIND_WAVE).sub(u.wave))
       .mul(0.22)
-      .add(
-        sin(
-          x
-            .div(WIND_SWELL)
-            .mul(2 * Math.PI)
-            .sub(t.mul(0.45)),
-        ).mul(0.18),
-      )
+      .add(sin(x.mul((2 * Math.PI) / WIND_SWELL).sub(u.swell)).mul(0.18))
       .add(0.7);
     const gust = speed.mul(waves);
-    const flutter = sin(air.time.mul(gust.mul(0.3).add(5)).add(phase.mul(40))).mul(
-      min(gust, 15).mul(0.012).add(0.025),
-    );
-    const lean = min(gust.mul(LEAN_PER_SPEED), MAX_LEAN).add(flutter);
+    // Each clump stirs slowly at its own phase.
+    const stir = sin(u.stir.add(phase.mul(2 * Math.PI))).mul(min(gust, 12).mul(0.008).add(0.015));
+    const lean = min(gust.mul(LEAN_PER_SPEED), MAX_LEAN).add(stir);
     return { along: dir as V3, lean: lean as F };
+  }
+
+  /** Read-only views of the field's buffers for the materials. */
+  private nodes() {
+    const ro = (a: StorageBufferAttribute) =>
+      storage(a, 'vec4', NODES).toReadOnly() as unknown as StorageBufferNode<'vec4'>;
+    return {
+      pos: ro(this.gpu.inputs.pos),
+      up: ro(this.gpu.inputs.up),
+      slope: ro(this.gpu.inputs.slope),
+      albedo: ro(this.gpu.albedo),
+      kind: ro(this.gpu.kind),
+    };
   }
 
   private clumpMaterial(): MeshBasicNodeMaterial {
     const L = this.lighting;
+    const u = this.u;
     const m = new MeshBasicNodeMaterial({ side: DoubleSide });
-    const base = attribute('iBase', 'vec3');
-    const up = normalize(attribute('iUp', 'vec3')) as V3;
-    const params = attribute('iParams', 'vec4'); // scale, angle, phase, shade
+    const buf = this.nodes();
     const local = attribute('position', 'vec3');
     const tipT = attribute('bladeT', 'float');
-    const t0 = normalize(cross(up, vec3(0.0001, 1, 0.0002)));
-    const t1 = cross(up, t0);
-    const ax = t0.mul(cos(params.y)).add(t1.mul(sin(params.y)));
-    const az = t0.mul(sin(params.y)).sub(t1.mul(cos(params.y)));
     const apIn = varyingProperty('vec3', 'vGrassInscatter');
     const apTr = varyingProperty('vec3', 'vGrassTransmittance');
+    const albedoV = varyingProperty('vec3', 'vGrassAlbedo');
+    const normalV = varyingProperty('vec3', 'vGrassNormal');
+    const upV = varyingProperty('vec3', 'vGrassUp');
+    const toneV = varyingProperty('float', 'vGrassTone');
     m.positionNode = Fn(() => {
+      // The instance's cell of the lattice and its place in it, jittered over the whole cell.
+      const i = instanceIndex.mod(u.cn);
+      const j = instanceIndex.div(u.cn);
+      const fi = float(i);
+      const fj = float(j);
+      const hash = (k: number) =>
+        latticeHashNode(vec3(u.lattice.x.add(fi), u.lattice.y.add(fj), k) as V3);
+      const fx = fi.add(hash(1)).add(u.off.x).div(u.per).toVar();
+      const fy = fj.add(hash(2)).add(u.off.y).div(u.per).toVar();
+      // The field's nodes round it, bilinear.
+      const n = u.n;
+      const inside = fx
+        .greaterThanEqual(0)
+        .and(fy.greaterThanEqual(0))
+        .and(fx.lessThan(float(n.sub(1))))
+        .and(fy.lessThan(float(n.sub(1))));
+      const a = clamp(floor(fx), 0, float(n.sub(2)));
+      const b = clamp(floor(fy), 0, float(n.sub(2)));
+      const s = fx.sub(a);
+      const t = fy.sub(b);
+      const k00 = int(b).mul(n).add(int(a)).toVar();
+      const lerp = (node: StorageBufferNode<'vec4'>) => {
+        const e = (k: Node<'int'>) => node.element(k) as unknown as V4;
+        return mix(
+          mix(e(k00), e(k00.add(1)), s),
+          mix(e(k00.add(n)), e(k00.add(n).add(1)), s),
+          t,
+        ) as V4;
+      };
+      const P = lerp(buf.pos).toVar();
+      const U = lerp(buf.up).toVar();
+      const S = lerp(buf.slope).toVar();
+      const A = lerp(buf.albedo).toVar();
+      const K = lerp(buf.kind).toVar();
+      const up = normalize(U.xyz).toVar();
+      const base = P.xyz;
       const dist = modelWorldMatrix.mul(vec4(base, 1)).xyz.length();
-      // Shrink into the ground over the last 30% of the range.
-      const k = clamp(this.air.range.sub(dist).div(this.air.range.mul(0.3)), 0, 1);
-      const s = params.x.mul(k.mul(k).mul(k.mul(-2).add(3)));
-      const { along, lean } = this.sway(base as V3, up, params.z as F);
-      const tall = s.mul(CLUMP_HEIGHT);
+      // Kept by the density, sized by it; shrinking into the ground over the last 30% of a
+      // range jittered per clump.
+      const range = u.range.mul(mix(0.82, 1, hash(8)));
+      const fade = clamp(range.sub(dist).div(range.mul(0.3)), 0, 1);
+      const density = A.w;
+      const keep = float(hash(3).lessThan(density.mul(1.15))).mul(float(inside));
+      const scale = mix(0.8, 1.25, hash(4))
+        .mul(mix(0.55, 1, min(density.mul(1.3), 1)))
+        .mul(fade.mul(fade).mul(fade.mul(-2).add(3)))
+        .mul(keep);
+      const angle = hash(5).mul(2 * Math.PI);
+      const t0 = normalize(cross(up, vec3(0.0001, 1, 0.0002)));
+      const t1 = cross(up, t0);
+      const ax = t0.mul(cos(angle)).add(t1.mul(sin(angle)));
+      const az = t0.mul(sin(angle)).sub(t1.mul(cos(angle)));
+      const wide = K.y.mul(scale);
+      const tall = K.x.mul(scale);
+      const { along, lean } = this.sway(base as V3, up as V3, hash(6) as F);
+      const height = tall.mul(CLUMP_HEIGHT);
       const w = tipT.mul(tipT);
       const bend = along
-        .mul(lean.mul(tall).mul(w))
-        .sub(up.mul(lean.mul(lean).mul(0.5).mul(tall).mul(w)));
+        .mul(lean.mul(height).mul(w))
+        .sub(up.mul(lean.mul(lean).mul(0.5).mul(height).mul(w)));
       const p = base
-        .add(ax.mul(local.x).add(up.mul(local.y)).add(az.mul(local.z)).mul(s))
+        .add(
+          ax
+            .mul(local.x.mul(wide))
+            .add(up.mul(local.y.mul(tall)))
+            .add(az.mul(local.z.mul(wide))),
+        )
         .add(bend);
       const ap = L.atmosphere.aerialPerspective(modelWorldMatrix.mul(vec4(p, 1)).xyz as V3, 3);
       apIn.assign(ap.inscatter);
       apTr.assign(ap.transmittance);
+      // Scrub's tips go a little toward sage, at the ground's own value.
+      const luma = dot(A.xyz, vec3(0.2126, 0.7152, 0.0722));
+      albedoV.assign(mix(A.xyz, vec3(0.9, 1.02, 0.86).mul(luma), K.w.mul(0.35)));
+      normalV.assign(normalize(up.sub(S.xyz)));
+      upV.assign(up);
+      toneV.assign(mix(0.92, 1.08, hash(7)));
       return p;
     })();
-    const n0 = attribute('normal', 'vec3');
-    const normal = normalize(ax.mul(n0.x).add(up.mul(n0.y)).add(az.mul(n0.z)));
-    // Lit as a rounded mass: the blade's normal bent most of the way to the vertical.
-    const bent = normalize(mix(normal, up, 0.55)) as V3;
-    const tone = mix(0.86, 1.14, attribute('bladeTone', 'float')).mul(params.w);
+    const tone = mix(0.94, 1.06, attribute('bladeTone', 'float')).mul(toneV);
     const shade = mix(BASE_SHADE, TIP_SHADE, pow(tipT, 0.8));
-    const albedo = saturate(attribute('iColor', 'vec3') as V3)
-      .mul(tone)
-      .mul(shade) as V3;
     m.colorNode = Fn(() => {
-      const lit = L.shadeDiffuse(albedo, bent, positionWorld as V3);
+      const albedo = (albedoV as V3).mul(tone).mul(shade) as V3;
+      // The ground's normal: the carpet lights as the ground does (P-037).
+      const lit = L.shadeDiffuse(albedo, normalize(normalV) as V3, positionWorld as V3);
       // Light through the blades with the sun behind them, most at the tips.
       const toEye = normalize(positionWorld.negate());
       const through = max(dot(toEye.negate(), L.sunDirection), 0)
-        .mul(max(dot(up, L.sunDirection), 0))
+        .mul(max(dot(upV, L.sunDirection), 0))
         .mul(tipT)
-        .mul(0.35);
+        .mul(0.25);
       const glow = albedo.mul(L.sunlightAt(L.planetPosition(positionWorld as V3))).mul(through);
       return L.applyAerial(lit.add(glow) as V3, apIn as V3, apTr as V3);
     })();
@@ -641,51 +1092,95 @@ export class GrassLayer {
 
   private shellMaterial(): MeshBasicNodeMaterial {
     const L = this.lighting;
+    const u = this.u;
     const m = new MeshBasicNodeMaterial({ side: DoubleSide });
-    const up = normalize(attribute('gUp', 'vec3')) as V3;
-    const grass = attribute('gGrass', 'float');
+    const buf = this.nodes();
     const layerV = varyingProperty('float', 'vShellLayer');
     const fadeV = varyingProperty('float', 'vShellFade');
+    const densityV = varyingProperty('float', 'vShellDensity');
+    const liftV = varyingProperty('float', 'vShellLift');
+    const albedoV = varyingProperty('vec3', 'vShellAlbedo');
+    const normalV = varyingProperty('vec3', 'vShellNormal');
+    const apIn = varyingProperty('vec3', 'vShellInscatter');
+    const apTr = varyingProperty('vec3', 'vShellTransmittance');
     m.positionNode = Fn(() => {
+      const k = int(vertexIndex);
+      const up = normalize((buf.up.element(k) as unknown as V4).xyz).toVar();
+      const A = buf.albedo.element(k) as unknown as V4;
+      const K = buf.kind.element(k) as unknown as V4;
+      const S = buf.slope.element(k) as unknown as V4;
       const p0 = attribute('position', 'vec3');
       const dist = modelWorldMatrix.mul(vec4(p0, 1)).xyz.length();
-      const range = this.air.shellRange;
+      const range = u.shellRange;
       // The layers sink into the ground over the last third of the range.
       const fade = clamp(range.sub(dist).div(range.mul(0.33)), 0, 1);
       const layer = float(instanceIndex).add(1).div(SHELLS);
-      layerV.assign(layer);
-      fadeV.assign(fade.mul(grass));
-      const height = layer
+      const density = K.z;
+      const lift = layer
         .mul(SHELL_HEIGHT)
+        .mul(K.x)
         .mul(fade)
-        .mul(min(grass.mul(1.4), 1));
-      const { along, lean } = this.sway(p0 as V3, up, float(0) as F);
+        .mul(min(density.mul(1.4), 1));
+      layerV.assign(layer);
+      fadeV.assign(fade);
+      densityV.assign(density);
+      liftV.assign(lift);
+      albedoV.assign(A.xyz);
+      normalV.assign(normalize(up.sub(S.xyz)));
+      const { along, lean } = this.sway(p0 as V3, up as V3, float(0) as F);
       const w = layer.mul(layer);
-      return p0.add(up.mul(height)).add(along.mul(lean.mul(SHELL_HEIGHT).mul(w).mul(fade)));
+      const p = p0.add(up.mul(lift)).add(along.mul(lean.mul(SHELL_HEIGHT).mul(w).mul(fade)));
+      const ap = L.atmosphere.aerialPerspective(modelWorldMatrix.mul(vec4(p, 1)).xyz as V3, 3);
+      apIn.assign(ap.inscatter);
+      apTr.assign(ap.transmittance);
+      return p;
     })();
     m.colorNode = Fn(() => {
       const layer = layerV;
-      const c = attribute('gFlat', 'vec2').mul(SHELL_CELLS);
-      const cell = floor(c);
-      const r = mx_cell_noise_vec3(vec3(cell, 0.5));
-      const a = r.x.mul(Math.PI);
-      const dir = vec2(cos(a), sin(a));
-      const f = fract(c).sub(0.5);
-      // A wide, blunt blade's section: an ellipse narrowing with height.
-      const q = vec2(dot(f, dir), dot(f, vec2(dir.y.negate(), dir.x)));
-      const d = length(q.mul(vec2(1, 2.2)));
-      const tall = mix(0.45, 1, r.y).mul(fadeV);
-      If(
-        d.greaterThan(float(0.46).mul(float(1).sub(layer.mul(0.4)))).or(layer.greaterThan(tall)),
-        () => {
-          Discard();
-        },
-      );
+      const flat = attribute('gFlat', 'vec2');
+      // Two lattices of blade sections, each jittered per cell, at different scales and
+      // angles: the union has no rows.
+      const blade = (cells: number, turn: number, salt: number) => {
+        const c0 = vec2(
+          flat.x.mul(Math.cos(turn)).sub(flat.y.mul(Math.sin(turn))),
+          flat.x.mul(Math.sin(turn)).add(flat.y.mul(Math.cos(turn))),
+        ).mul(cells);
+        const cell = floor(c0);
+        const r = mx_cell_noise_vec3(vec3(cell, salt));
+        const r2 = mx_cell_noise_vec3(vec3(cell, salt + 0.5));
+        const a = r.x.mul(Math.PI);
+        const dir = vec2(cos(a), sin(a));
+        // The section's center anywhere in its cell but near its edges.
+        const f = fract(c0).sub(r2.xy.mul(0.6).add(0.2));
+        // A wide, blunt blade's section: an ellipse narrowing with height.
+        const q = vec2(dot(f, dir), dot(f, vec2(dir.y.negate(), dir.x)));
+        const d = length(q.mul(vec2(1, 2.2)));
+        const tall = mix(0.45, 1, r.y);
+        const present = r2.z.lessThan(densityV.mul(1.3));
+        const hit = d
+          .lessThan(float(0.42).mul(float(1).sub(layer.mul(0.4))))
+          .and(layer.lessThanEqual(tall))
+          .and(present);
+        return { hit, tall, tone: r.z };
+      };
+      const b1 = blade(SHELL_CELLS[0], 0, 0.5);
+      const b2 = blade(SHELL_CELLS[1], 0.61, 7.5);
+      // Flattened layers keep off the ground they would fight with.
+      If(b1.hit.or(b2.hit).not().or(liftV.lessThan(0.012)), () => {
+        Discard();
+      });
+      const tall = mix(b2.tall, b1.tall, float(b1.hit));
+      const tone = mix(b2.tone, b1.tone, float(b1.hit));
       const h = clamp(layer.div(max(tall, 1e-3)), 0, 1);
-      const albedo = saturate(attribute('gColor', 'vec3') as V3)
-        .mul(mix(BASE_SHADE, TIP_SHADE, pow(h, 0.8)))
-        .mul(mix(0.88, 1.12, r.z)) as V3;
-      return L.shadeDiffuse(albedo, up, positionWorld as V3);
+      // The shade turns to the ground's own as the layers sink at the range's end.
+      const shade = mix(
+        float(1),
+        mix(BASE_SHADE, TIP_SHADE, pow(h, 0.8)).mul(mix(0.92, 1.08, tone)),
+        fadeV,
+      );
+      const albedo = (albedoV as V3).mul(shade) as V3;
+      const lit = L.shadeDiffuse(albedo, normalize(normalV) as V3, positionWorld as V3);
+      return L.applyAerial(lit, apIn as V3, apTr as V3);
     })();
     return m;
   }
@@ -696,9 +1191,4 @@ export class GrassLayer {
     this.materials?.shell.dispose();
     this.clumpModel.dispose();
   }
-}
-
-function smooth(e0: number, e1: number, x: number): number {
-  const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
-  return t * t * (3 - 2 * t);
 }

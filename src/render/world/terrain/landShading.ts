@@ -1051,7 +1051,14 @@ export class LandShading {
    * rock cover and dryness 0..1 (for the micro-facets), and the drifts' gradient
    * on snow and bare ice (the terrain tilts its normal by it).
    */
-  surface(i: LandInputs): {
+  surface(
+    i: LandInputs,
+    /**
+     * Off the terrain's fragments (the grass carpet's roots in a compute pass, WP-2.49): no
+     * screen derivatives; the footprint (m) given, the covers' edges plain and no snow lip.
+     */
+    rooted?: { footprint: F },
+  ): {
     albedo: V3;
     snow: F;
     /** Snow, or the ice sheet's bare ice: what the drifts tilt (WP-2.42b). */
@@ -1070,7 +1077,7 @@ export class LandShading {
     detail: F;
   } {
     // Meters per pixel on the ground: noise finer than a few pixels would only shimmer.
-    const footprint = length(fwidth(i.wrapped)).toVar();
+    const footprint = (rooted ? rooted.footprint : length(fwidth(i.wrapped))).toVar();
     const meters = max(footprint, 1e-3).toVar();
     const noise = this.detailNoise(i.wrapped, footprint as unknown as F)
       .mul(this.detail)
@@ -1202,6 +1209,7 @@ export class LandShading {
       .toVar();
     const snowDecision = smooth.add(patch) as F;
     const edgeOf = (decision: F, rag: F): CoverEdge => {
+      if (rooted) return PLAIN_EDGE;
       const change = fwidth(decision);
       const perMeter = change.div(meters);
       return {
@@ -1288,13 +1296,15 @@ export class LandShading {
       .toVar();
     // The snow's lip (WP-2.45, D-250): meters from the snow's edge, from its decision's gradient
     // on the surface (screen derivatives here, in uniform control flow).
-    const lip = this.snowLip(
-      snowDecision.add(snowEdge.rag) as F,
-      i.wrapped,
-      i.up,
-      meters as unknown as F,
-      steep as unknown as F,
-    );
+    const lip = rooted
+      ? { gradient: vec3(0) as unknown as V3, face: float(0) as F, shadow: float(0) as F }
+      : this.snowLip(
+          snowDecision.add(snowEdge.rag) as F,
+          i.wrapped,
+          i.up,
+          meters as unknown as F,
+          steep as unknown as F,
+        );
     // Snow varies with the detail noise, darkens in the drifts' hollows and grays a little on
     // steeper ground, so a snowfield reads as a surface under an overcast sky too.
     // Its shade goes blue-gray, never toward a neutral or warm gray (WP-2.44, D-247).

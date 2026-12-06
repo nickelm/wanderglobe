@@ -46,6 +46,8 @@ import {
   float,
   If,
   int,
+  length,
+  log2,
   max,
   mix,
   select,
@@ -231,6 +233,11 @@ export interface PaintInputs {
   cover: PaintCover;
   /** The field's hash for its rows' heading, 0..1: rows run one of two ways. */
   heading: F;
+  /**
+   * Off the fragment stage (the grass carpet's roots in a compute pass, WP-2.49): the mip level
+   * from `dx` and `dy` explicitly, since only fragments sample with gradients.
+   */
+  explicitLevel?: boolean;
 }
 
 /** What the paint gives a fragment. */
@@ -541,6 +548,7 @@ export class PaintedGround {
       uv.div(period) as V2,
       dx.div(period) as V2,
       dy.div(period) as V2,
+      i.explicitLevel,
     );
     const out = { albedo: first.albedo.toVar(), gradient: first.gradient.toVar() };
     If(second.greaterThan(0.5), () => {
@@ -550,7 +558,7 @@ export class PaintedGround {
         vec2(dot(v, vec2(r0[0], r0[1])), dot(v, vec2(r1[0], r1[1]))).div(
           period.mul(SECOND_TILES),
         ) as V2;
-      const s = this.fetch(layer, turn(uv), turn(dx), turn(dy));
+      const s = this.fetch(layer, turn(uv), turn(dx), turn(dy), i.explicitLevel);
       // Its gradient back on the plane: the turn's transpose over the tiles across.
       const g = vec2(r0[0], r0[1])
         .mul(s.gradient.x)
@@ -567,9 +575,16 @@ export class PaintedGround {
   }
 
   /** The kit's two textures at layer `layer`, texture coordinates `t`, with their gradients. */
-  private fetch(layer: I, t: V2, dx: V2, dy: V2): Sample {
-    const alb = texture(this.albedoTexture, t).depth(layer).grad(dx, dy) as unknown as V4;
-    const slope = texture(this.slopeTexture, t).depth(layer).grad(dx, dy) as unknown as V4;
+  private fetch(layer: I, t: V2, dx: V2, dy: V2, explicitLevel = false): Sample {
+    const at = (map: DataArrayTexture) => {
+      const n = texture(map, t).depth(layer);
+      if (!explicitLevel) return n.grad(dx, dy) as unknown as V4;
+      // The level a pixel of these gradients would take: texels across its larger side.
+      const texels = max(length(dx), length(dy)).mul(PAINT_SIZE);
+      return n.level(log2(max(texels, 1))) as unknown as V4;
+    };
+    const alb = at(this.albedoTexture);
+    const slope = at(this.slopeTexture);
     return {
       albedo: vec4(alb.xyz.mul(ALBEDO_MAX), alb.w) as V4,
       gradient: slope.xy.mul(2).sub(1).mul(SLOPE_MAX) as V2,

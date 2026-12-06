@@ -261,6 +261,7 @@ export interface PreviewView {
     | 'roadrow'
     | 'gallery'
     | 'meadow'
+    | 'alpine'
     | 'road'
     | 'gravel'
     | 'setts'
@@ -928,46 +929,53 @@ export const PREVIEW_VIEWS: PreviewView[] = [
     })),
   ),
   // The grass carpet's fixes after review (WP-2.49, VIEWS=grassfix): Niklas's two cases and the
-  // places the carpet must keep off or match, at noon in clear air with the trees drawn. An
-  // alpine meadow at 1.7 m toward the peaks 3 km past the village under them (`gf-alpine`);
-  // rock pavement on the granite ridge (WP-2.42's pose) from 30 m at a steep angle (`gf-rock`);
-  // the ridge's snowy slope at 1.7 m (`gf-snow`); farmland round a village from 4 m
-  // (`gf-farm`). Seed 7's dry red meadow is `pw-meadow` with SEED=7.
+  // places the carpet must keep off or match, at noon in clear air with the trees drawn. A high
+  // moor (target `alpine`) at 1.7 m toward the peaks (`gf-alpine`); 7.5 km on toward them on a
+  // warm day (10 °C over the season's), from 30 m at a steep angle, rock pavement beside a
+  // grass slope (`gf-rock`); 5 km on, dry grassland from 30 m (`gf-dry`); the moor 10 °C
+  // colder, under patches of snow (`gf-snow`); the farmland target from 4 m (`gf-farm`).
+  // Seed 7's dry red meadow is `pw-meadow` with SEED=7.
   ...(
     [
       {
         name: 'gf-alpine',
-        target: 'hillvillage',
-        faceHigh: 25_000,
-        observerBack: -3000,
+        target: 'alpine',
+        faceHigh: 12_000,
+        observerBack: 0,
         eyeHeight: STAND_EYE,
         pitch: 2 * DEG,
       },
       {
         name: 'gf-rock',
-        pose: {
-          lat: -1.0613516417719515,
-          lon: -3.0079167489037477,
-          heading: 1.1150203538600731,
-          pitch: -60 * DEG,
-          height: 30,
-        },
+        target: 'alpine',
+        faceHigh: 12_000,
+        observerBack: -7500,
+        eyeHeight: 30,
+        pitch: -60 * DEG,
+        tempOffset: 10,
+      },
+      {
+        name: 'gf-dry',
+        target: 'alpine',
+        faceHigh: 12_000,
+        observerBack: -5000,
+        eyeHeight: 30,
+        pitch: -60 * DEG,
       },
       {
         name: 'gf-snow',
-        pose: {
-          lat: -1.0613516417719515,
-          lon: -3.0079167489037477,
-          heading: 1.1150203538600731,
-          pitch: -4 * DEG,
-          height: STAND_EYE,
-        },
+        target: 'alpine',
+        faceHigh: 12_000,
+        observerBack: 0,
+        eyeHeight: STAND_EYE,
+        pitch: -4 * DEG,
+        tempOffset: -10,
       },
       {
         name: 'gf-farm',
-        target: 'village',
+        target: 'farmland',
         heading: 200 * DEG,
-        observerBack: 260,
+        observerBack: 150,
         eyeHeight: 4,
         pitch: -6 * DEG,
       },
@@ -2522,6 +2530,7 @@ it('renders preview views', async () => {
     roadrow: null,
     gallery: null,
     meadow: null,
+    alpine: null,
     road: null,
     gravel: null,
     setts: null,
@@ -2601,6 +2610,42 @@ it('renders preview views', async () => {
       const km = (Math.acos(Math.min(1, bestDot)) * params.radius) / KM;
       console.log(`meadow: open grassland ${km.toFixed(0)} km from the main continent`);
     }
+  }
+  // An alpine meadow (WP-2.49's fixes): open alpine, moorland or temperate grassland at 900 to 1,700 m
+  // with ground at least 1,200 m higher within 12 km, unsettled, between 22° and 48° of latitude;
+  // the one nearest the main continent.
+  {
+    let bestDot = -2;
+    const md = new Vec3d();
+    const hAt = globalMapSampler(global.height, global.n);
+    const kinds = new Set<number>([Biome.Alpine, Biome.Moorland, Biome.TemperateGrassland]);
+    for (let c = 0; c < global.height.length; c++) {
+      if (!kinds.has(global.finish.biome[c]!)) continue;
+      const z = global.height[c]!;
+      if (z < 900 || z > 1700 || forestMap[c]! > 60) continue;
+      const face = Math.floor(c / (n * n)) as CubeFace;
+      cubeFaceUvToDirection(face, ((c % n) + 0.5) / n, ((Math.floor(c / n) % n) + 0.5) / n, md);
+      if (md.dot(main) <= bestDot) continue;
+      // Temperate latitudes: nearer the poles the summer's meadow lies under snow.
+      if (Math.abs(md.y) > Math.sin(48 * DEG) || Math.abs(md.y) < Math.sin(22 * DEG)) continue;
+      if (habitabilityAt(built.graph.habitability, built.graph.resolution, md) > 0.2) continue;
+      const { east, north } = localFrame(md);
+      let top = -Infinity;
+      for (let r = 2000; r <= 12_000; r += 2000)
+        for (let k = 0; k < 24; k++) {
+          const a = (k / 24) * 2 * Math.PI;
+          const q = md
+            .clone()
+            .addScaled(east, (r / params.radius) * Math.sin(a))
+            .addScaled(north, (r / params.radius) * Math.cos(a))
+            .normalize();
+          top = Math.max(top, hAt(q));
+        }
+      if (top < z + 1200) continue;
+      bestDot = md.dot(main);
+      targets.alpine = md.clone();
+    }
+    if (targets.alpine) console.log(`alpine: open high ground ${hAt(targets.alpine).toFixed(0)} m`);
   }
   let deepest = 0;
   let nearest = -2;
