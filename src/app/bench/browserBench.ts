@@ -143,7 +143,8 @@ export class BrowserBench {
   private readonly timestamps: boolean;
   private readonly panel: HTMLDivElement;
   private readonly settleMax: number;
-  private readonly hour: number;
+  /** The hour asked for, over each path's own (`BenchPath.hour`, else 11). */
+  private readonly hour: number | undefined;
   /** The frame under way: its path time and the interval before it. */
   private pending: { t: number; interval: number } | null = null;
   private resolving = false;
@@ -174,7 +175,7 @@ export class BrowserBench {
       if (!(n.trim() in BENCH_TRIALS)) throw new Error(`benchTry: unknown trial "${n}"`);
     for (const n of this.off.split(',').filter(Boolean))
       if (!(n.trim() in BENCH_LAYERS)) throw new Error(`benchOff: unknown layer "${n}"`);
-    this.hour = options.hour ?? 11;
+    this.hour = options.hour;
     this.adapter = host.adapterFacts ?? adapterFacts({ description: host.adapter });
     void host
       .lowPowerAdapter?.()
@@ -297,10 +298,15 @@ export class BrowserBench {
     this.host.globe.observer.place(pose.dir, pose.heading, pose.pitch, pose.height);
   }
 
+  /** The local hour a path starts at: the one asked for, else the path's own, else 11. */
+  private hourOf(path: BenchPath): number {
+    return this.hour ?? path.hour ?? 11;
+  }
+
   private beginPath(index: number, now: number): void {
     const path = this.paths[index]!;
     const start = poseAt(path, 0);
-    const t0 = this.host.enter(start.dir, start.heading, this.hour);
+    const t0 = this.host.enter(start.dir, start.heading, this.hourOf(path));
     this.place(path, 0);
     this.phase = { kind: 'settle', path: index, since: now, idleSince: null, frames: 0, t0 };
   }
@@ -333,7 +339,7 @@ export class BrowserBench {
       size: [canvas.width, canvas.height],
       devicePixelRatio: window.devicePixelRatio,
       weather: this.host.weather,
-      hour: this.hour,
+      hour: this.hourOf(path),
       off: this.off.split(',').filter(Boolean),
       trials: this.trials.split(',').filter(Boolean),
       machine: {

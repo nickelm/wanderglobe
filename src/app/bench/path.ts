@@ -40,6 +40,11 @@ export interface BenchPath {
   generatorVersion: number;
   /** The global grid it was laid out on. */
   globalResolution: number;
+  /**
+   * The local hour at the path's start (the `saga` path's low evening sun, WP-2.49); without
+   * it the runners take their own (HOUR, 11). An hour given to a runner overrides it.
+   */
+  hour?: number;
   keys: BenchKey[];
 }
 

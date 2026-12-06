@@ -10,7 +10,7 @@
  * Env: PATHS (walk,summit,gorge,glide; tunnel, through seed 1983's longest tunnel, needs
  * ALIGNMENTS), ALIGNMENTS (a record of tools/alignment.preview.ts, SAVE: the roads' corridors,
  * bridges and tunnels, as the app has them once aligned), STEP (the simulated frame, s; 1/30), W and H
- * (1280×704; W a multiple of 64), WEATHER (fair), HOUR (local hour at the path's start, 11),
+ * (1280×704; W a multiple of 64), WEATHER (fair), HOUR (local hour at the path's start: the path's own `hour`, else 11),
  * WARMUP (most frames to settle before the path, 900), OUT (tools/out), TAG (added to the
  * file names), SHOTS (n: also saves n frames spread over each path, the first and the last
  * among them, as bench-<path>-<date>-<t>s.png, read back after the frame's measurement),
@@ -249,7 +249,6 @@ it(
     const width = Number(env.W ?? 1280);
     const height = Number(env.H ?? 704);
     const warmup = Number(env.WARMUP ?? 900);
-    const hour = Number(env.HOUR ?? 11);
     const out = env.OUT ?? join(import.meta.dirname, 'out');
     mkdirSync(out, { recursive: true });
     const info = (gpu.device as GPUDevice & { adapterInfo?: GPUAdapterInfo }).adapterInfo;
@@ -364,6 +363,8 @@ it(
       b.head.renderer.info.autoReset = false;
       const acc: Record<string, number> = {};
       timeSections(s, acc);
+      // HOUR overrides the path's own hour (the saga's evening, WP-2.49); else 11.
+      const hour = Number(env.HOUR ?? path.hour ?? 11);
       const t0 = benchTime(b, path.keys[0]!.lon, hour);
       const place = (t: number) => {
         const p = poseAt(path, t);
