@@ -4,7 +4,7 @@ Every decision that cannot be derived from the code, with its date, rationale an
 
 Status words: **holds**, **superseded**, **open**. Ids are `D-nnn` and never reused.
 
-The entries dated 2026-11-26 were written on the day the design document arrived. D-001 to D-025 record what the code base already embodied, taken from the former `CLAUDE.md` rules and the extraction notes (`docs/archive/extraction-notes.md`); D-026 to D-041 record the decisions of `docs/design.md` by section; D-042 to D-051 are the conflicts between the code and the design, of which D-042 to D-047 and D-051 were decided the same day and D-048 to D-050 stay open; D-052 to D-064 record Niklas's answers to the first proposals; D-065 to D-075 his answers to P-016 (2026-11-27); D-076 to D-082 his answers to P-017, terrain level of detail (2026-11-27); D-083 to D-088 record decisions and questions from work packages (WP-1.3, WP-1.5, WP-1.6); D-089 Niklas's answer to P-018; D-090 his answers to P-019, controls (2026-11-28); D-116 to D-122 his answers to P-022, ground detail (2026-11-30). D-148 to D-156 record Niklas's change to the design on 2026-12-01, living adventurers, and D-157 to D-159 the questions it opened (P-027); D-160 to D-165 his revision of the same day (the population field, search and reach), D-166 to D-169 his second review (follow, rally flags, armies, the remains of the fallen), and D-180 to D-183 his third, on 2026-12-02 (graves, retirement, standing orders, flags on the globe, lineage). D-192 to D-216 record his brainstorm later the same day: D-192 to D-199 on living adventurers, D-200 to D-204 and D-210 to D-212 on magic and the shards (P-030), D-205 to D-209 and D-213 to D-216 on factions and borderlands (P-031); D-217 and D-218 are questions the brainstorm opened. Niklas's review the same day decided D-216 to D-218 and accepted P-030 and P-031 (D-219). D-171 to D-174 are questions from WP-2.4, settlement plans from organic cores.
+The entries dated 2026-11-26 were written on the day the design document arrived. D-001 to D-025 record what the code base already embodied, taken from the former `CLAUDE.md` rules and the extraction notes (`docs/archive/extraction-notes.md`); D-026 to D-041 record the decisions of `docs/design.md` by section; D-042 to D-051 are the conflicts between the code and the design, of which D-042 to D-047 and D-051 were decided the same day and D-048 to D-050 stay open; D-052 to D-064 record Niklas's answers to the first proposals; D-065 to D-075 his answers to P-016 (2026-11-27); D-076 to D-082 his answers to P-017, terrain level of detail (2026-11-27); D-083 to D-088 record decisions and questions from work packages (WP-1.3, WP-1.5, WP-1.6); D-089 Niklas's answer to P-018; D-090 his answers to P-019, controls (2026-11-28); D-116 to D-122 his answers to P-022, ground detail (2026-11-30). D-148 to D-156 record Niklas's change to the design on 2026-12-01, living adventurers, and D-157 to D-159 the questions it opened (P-027); D-160 to D-165 his revision of the same day (the population field, search and reach), D-166 to D-169 his second review (follow, rally flags, armies, the remains of the fallen), and D-180 to D-183 his third, on 2026-12-02 (graves, retirement, standing orders, flags on the globe, lineage). D-192 to D-216 record his brainstorm later the same day: D-192 to D-199 on living adventurers, D-200 to D-204 and D-210 to D-212 on magic and the shards (P-030), D-205 to D-209 and D-213 to D-216 on factions and borderlands (P-031); D-217 and D-218 are questions the brainstorm opened. Niklas's review the same day decided D-216 to D-218 and accepted P-030 and P-031 (D-219). D-171 to D-174 are questions from WP-2.4, settlement plans from organic cores. D-286 records Niklas's revision of P-037 on 2026-12-05, the painted saga, which retires the faceted look (D-028); D-287 to D-293 are the questions it opened, decided the same day. D-307 to D-316 come from P-039, micro-terrain (2026-12-06): D-307 and D-308 were decided in Niklas's brief, D-309 to D-312 and D-315 at his review the same day; D-313, D-314 and D-316 stay open.
 
 ## Decisions that hold from the globe
 
@@ -123,13 +123,15 @@ In the tradition of theme-park MMOs such as World of Warcraft and EverQuest: eve
 
 Everything is generated, nothing feels random; theme-park clarity; majestic, epic and cozy; discovery; scale as a feature. Every change serves at least one and contradicts none. (Section 2.)
 
-### D-028 · 2026-11-26 · holds · Cartoony retro low-poly look, third-person camera
+### D-028 · 2026-11-26 · superseded · Cartoony retro low-poly look, third-person camera
 
 Flat shading and faceted surfaces, matching the existing terrain generator; low-polygon trees, rocks and structures; the camera behind and slightly above the character. Atmosphere, lighting, clouds and sightlines carry the drama. (Section 3; `docs/visual-style.md` Part I stays the guide.)
+**Superseded 2026-12-05 by D-286:** the faceted, flat-shaded look is retired for a painted saga; the third-person camera holds, carried into D-286.
 
 ### D-029 · 2026-11-26 · holds · The procedural globe is the physical layer; the whole pipeline runs in a few minutes
 
 Wanderglobe treats the extracted generator as the physical layer and adds cultural, historical and gameplay layers above it. The target is the full pipeline, including history and director passes, within a few minutes on a typical machine, producing a world that saves and reloads from a seed. (Section 4; the budget itself is D-048.)
+**Its clause on a few minutes superseded 2026-12-06 by D-321:** generation time is not a concern; the pipeline may take as long as it needs.
 
 ### D-030 · 2026-11-26 · holds · A history simulation runs after the physical world
 
@@ -211,7 +213,7 @@ _Refined 2026-11-27 by D-065: the work lands in several phase-2 packages, railwa
 
 ## Open
 
-### D-048 · 2026-11-26 · holds · Generation time budget
+### D-048 · 2026-11-26 · superseded · Generation time budget
 
 **Question.** The design says generation "currently takes minutes" and targets a few minutes for the whole pipeline including history and director (Section 4). The README says about a minute for the first generation and seconds from cache; stage timings exist but are not reported. **Recommendation.** Measure in WP-1.5, then set a budget: about one minute for the physical world, one for history, one for the director and its specialists, on a mid-range laptop.
 
@@ -220,6 +222,7 @@ _Measured 2026-11-27 (WP-1.5; `docs/world-design.md`, "Generation time")._ On th
 **Decision** (Niklas, 2026-11-27). No binding budget for now: the time to generate a world matters little in the first round. The figures above stay as guidance, every pass reports into the same timing report, and the question returns when the history simulation and the director exist, or at the latest in phase 10. The railways go in WP-2.1 as planned, and the alignment pool takes more workers (D-084).
 
 Refined by D-208 (2026-12-02): the history simulation may take a long time to run; the physical world and the director keep the aim of a few minutes.
+**Superseded 2026-12-06 by D-321:** no stage has a time budget; generation may take time.
 
 ### D-049 · 2026-11-26 · holds · UI typeface and panels
 
@@ -856,6 +859,7 @@ Built in WP-2.4b and c (2026-12-02): the built-up radius is 10 m × √populatio
 **Decision** (Niklas, 2026-12-03, after WP-2.42 and 2.42b). "I have decided that the smooth terrain is better than a mix. The smooth transition is superior to the dithered one with whole triangles with different colors (it also looks weird when the LOD changes and the distribution of white and rock changes). The smooth transitions look awesome. … We will go for full smooth shading everywhere. It comes at the cost of the sharp facets for craggy rocks, but that is okay. I also hope this can address the mix of variable-color triangles on rock faces; it would smooth them out and make them look more natural." And: "Making tree canopies smooth makes sense; they should be as smooth as possible. But of course they will only show at a distance. When walking, we need individual trees."
 
 So: every terrain face takes the smooth normal (D-226); there are no cragginess bands and no faceted ground; the cover (rock, snow, grass, fields, ice) is chosen and blended per pixel with smooth transitions, never per face or by dithered triangles, so a level-of-detail change does not reshuffle it; rock faces lose their per-face color speckle; the canopy shell shades as smoothly as it can, and individual trees stay near the camera. Supersedes D-227 and D-228 and P-029's option 4; the style guide's _hard geometry_ principle and _Facets by design_ rule go. Built as WP-2.42c. Models (buildings, props, trees, figures) keep their flat-shaded, toy-like faces; this decision is about the ground.
+**In part superseded 2026-12-05 by D-286:** the clause on models; models take smooth normals and painted materials. The rest, on the ground, holds.
 
 ### D-231 · 2026-12-03 · holds · An interesting landscape as a rule
 
@@ -1083,25 +1087,35 @@ So: every terrain face takes the smooth normal (D-226); there are no cragginess 
 
 **Decision** (Niklas, 2026-12-05). As built, (a).
 
-### D-272 · 2026-12-05 · open · The objects' painterly treatment
+### D-272 · 2026-12-05 · holds · The objects' painterly treatment
 
 **Question** (P-037, WP-2.49). Which treatment do buildings, bridges, props and figures take: today's facets (A), soft forms with brushed color (B, C), or none of them? **Today** (built behind a switch, off by default: `?objects=a|b|c`, the render preview's `TREATMENTS=`, the debug panel's _Painterly study_; `src/render/common/models/painterly.ts`): A is the scene as before. B and C give every model a second normal, smoothed across edges under 55° and kept at sharper turns (`softNormals`); color brushed in object space as two layers of warped daubs in three tones of the face's color (0.84 to 1.1 of it), fading out between 35 and 180 m; Lambert light on the soft normal with the terminator softened (a share of the sun to 0.3 of full, from 7° behind the edge) and a warm rim toward the sun at 0.35. B keeps an outline at 0.6 of today's width in the object's own dark tone (its color to the power 1.35, times 0.42, lit like the object); C drops the outline and darkens the faces turned away from the eye by up to half. The planned towns' buildings, the structures (houses, keeps, wall kit), bridges, the tunnel portals' masonry and the walker take it; trees and ground cover do not (trees have been painterly since WP-2.46). **Options.** (a) A: keep today's facets and ink. (b) B. (c) C. (d) B near the camera and A beyond a few hundred meters (the brush fades by 180 m already, so this is close to (b)). **Recommendation.** (b), built with P-028's chunkier houses in one package, after reading the sheets: B's brushed walls read as painted within about 150 m (the green, the walker, the walled town from its road), and its softer light warms the shaded side of a roof, since a roof's ridge turns by less than 55° and its two slopes share the soft normal near it; that softens the roofs' ridges more than may be wanted, and the crease is the first thing to tune (a crease of 35° would keep the ridges). From afar (the mountain view, the farm from 35 m up) A, B and C are nearly alike, so the choice is made up close. The cost is below what lavapipe resolves (WP-2.49's note).
 
-### D-273 · 2026-12-05 · open · The outline
+**Decision** (Niklas, 2026-12-06). As recommended: (b), soft forms and brushed color; WP-2.55 builds the painted objects on it, with P-028's houses, under the painted saga (D-286).
+
+### D-273 · 2026-12-05 · superseded · The outline
 
 **Question** (P-037). What becomes of the ink outline (`visual-style.md` principle 35: `#1A1B1D`, 1.5 to 2 px)? **Today.** As principle 35 says, unless the study's switch is on (D-272). **Options.** (a) Ink as today. (b) Thin (0.6 of today) and tinted from the object's own dark tone (treatment B). (c) None, edges darkened in the shading (treatment C). **Recommendation.** (b), to be checked in the browser at full resolution: at the sheets' 640 × 360 the thin tinted line is barely a pixel and B and C look nearly alike, while A's black line is what makes the objects read as drawn toys. The line keeps silhouettes against the sky and dark walls apart from dark walls behind them at full resolution; if it still reads as a drawing there, (c).
 
-### D-274 · 2026-12-05 · open · How the grass carpet is drawn
+**Decision** (Niklas, 2026-12-06). Signed off as recommended, (b), with WP-2.49; superseded by D-287, decided the same week for the painted saga: the ink outline goes from every world object.
+
+### D-274 · 2026-12-05 · holds · How the grass carpet is drawn
 
 **Question** (P-037, WP-2.33, D-118). Instanced clumps (G1), shells (G2), or clumps near and shells beyond? **Today** (built behind a switch, off by default: `?grass=g1|g1d|g2|mix`, `TREATMENTS=`; `src/render/world/ground/grassLayer.ts`): a field round the camera on the cube face's 1 m lattice, rebuilt when the eye moves 4 m, says where grass grows and its color: open, green ground (the biome's color, the painted ground's material), none under closed forest, on paved ground or a planned town's streets and buildings, little on fields and water, full on a town's greens and parks. G1 draws clumps of seven wide, blunt blades (42 triangles), dark at the base and light at the tip, bending with the weather's wind as the ground cover does, with gusts rolling as waves of 9 and 31 m; G2 twelve shells cut into elliptic blade sections, seven to the meter, the top layers sinking over the last third of their range so they meet the painted ground with no line. **Options.** (a) G1 alone. (b) G2 alone. (c) G1 near, G2 beyond (`mix`). **Recommendation.** (c). G1 alone hides the ground only within its range and ends in a visible edge at 30 to 40 m; G2 alone is cheap and hides the ground but reads as a combed carpet with rows near the feet and moves as a sheet; the mix has G1's blades and motion near the camera and G2's cover beyond, with the shells' fade hiding the end.
 
-### D-275 · 2026-12-05 · open · The grass carpet's density, range and budget
+**Decision** (Niklas, 2026-12-06). As recommended; the carpet ships in WP-2.33 under the rules of D-304.
+
+### D-275 · 2026-12-05 · holds · The grass carpet's density, range and budget
 
 **Question** (P-037). How dense, how far, and at what cost? **Today** (the study's settings): G1 at 0.55 m spacing (3.3 clumps to the square meter) to 30 m, or 0.38 m (7 to the square meter) to 40 m; G2 to 60 m; the mix 0.42 m (5.7 to the square meter) to 20 m and shells to 60 m. In the study's views the mix draws 0.15 to 0.7 million triangles of grass; building the field takes 30 to 140 ms on the CPU each time the eye moves 4 m. **Options.** (a) The mix's settings as they are. (b) Denser clumps (0.38 m) to 20 m with shells beyond. (c) As (a), with the field built in a worker or on the GPU (WP-2.33's compute pass) before it ships. **Recommendation.** (a) as the look and (c) as the build: the field's CPU time is a hitch at walking speed and belongs off the main thread; the budget, P-037's 2 ms on the G14 in a meadow, to be checked against Niklas's browser bench (the block in WP-2.49's handover).
 
-### D-276 · 2026-12-05 · open · Where the study's results go
+**Decision** (Niklas, 2026-12-06). As recommended; the field's rebuild left the frame in WP-2.49's fixes (D-305).
+
+### D-276 · 2026-12-05 · superseded · Where the study's results go
 
 **Question** (P-037, option 1). Once D-272 to D-275 are chosen, which packages build them, and what happens to the study's code? **Options.** (a) A package for the objects with P-028's cozy houses after WP-2.24, the grass carpet folded into WP-2.33 (D-118), the figures with phase 5; the study's switches stay until those packages replace them. (b) As (a), but the study's code removed now and rebuilt in the packages. (c) Promote the chosen treatments as they are, on by default, in a short package now. **Recommendation.** (a): the study's code is the starting point for both packages, and the switches cost nothing while off (the default scene is unchanged by a pixel diff).
+
+**Decision** (Niklas, 2026-12-06). Signed off as recommended; superseded by D-291, which turns WP-2.49 into the saga's benchmark scene and routes the results to WP-2.33 and WP-2.51 to WP-2.59.
 
 ### D-304 · 2026-12-06 · holds · The grass carpet takes the ground's own shaded color and grows where the ground is painted grass
 
@@ -1115,11 +1129,59 @@ So: every terrain face takes the smooth normal (D-226); there are no cragginess 
 
 **Question** (Niklas, 2026-12-06: "the nature of the grass could also shift, not just in color but also in shape: low heather or spotty chaparral or sagebrush adorning rocks and mountains depending on climate, or moss and/or lichen"). **Today** (prototyped in WP-2.49's fixes, behind the study's switch; `GrassLayer.kinds`, 1 on): the same clump model shaped per kind from the roots' covers and climate: meadow grass where the ground is painted grass; low heather (0.45 of the height, 1.35 of the width) where the year's mean is under about 9 °C and the climate wet, on grass and on bare ground; sparse scrub (a third as dense, 1.25 high and 1.7 wide, its tips a little toward sage) on dry, bare ground short of the sand sea; tufts on rock. All take the ground's color. Moss and lichen are not built. **Options.** (a) Keep the kinds as one model shaped per kind. (b) A model per kind in WP-2.33 (heather as a dome of short stems, scrub as a branching shrub, moss as a low shell of patches on rock and the forest floor). (c) Grass alone. **Recommendation.** (b) in WP-2.33, starting from (a)'s rules for where each grows: the prototype shows the rules place the kinds well (heather on the moorland of seed 1983's alpine view), while one model stretched reads as squat grass rather than heather.
 
+## Decisions on P-037, the painted saga
+
+### D-286 · 2026-12-05 · holds · The painted saga; the faceted look retired
+
+**Decision** (Niklas, 2026-12-05, revising P-037). "Wanderglobe looks like a painted saga: sturdy, simple forms, brush-textured materials, real light and deep atmosphere, with a colour script for every zone. The faceted look is retired." Painterliness lives in materials, light and fog, not in a screen-space filter; full-screen painterly filters such as Kuwahara are out (they smear structure, cost too much in the browser and shimmer under camera motion). References: "Remains" by Sophie Rose Stübinger, The Long Dark, Studio Ghibli backgrounds and the Hudson River School. The principles: brush-textured materials in world space (triplanar where needed) with color variation and gradients, soft shading ramps and smooth normals throughout; brushstrokes oriented by the terrain's slope and flow; one real sun with soft shading and long cast shadows; strong aerial perspective and a tinted height fog; grass and cover that take the ground's color, with upward normals on grass and flower cards and clumped, spherically shaded canopies; painted clouds within the existing cloud and weather system; a soft, warm full-screen glow tuned per zone; a color script per zone (a complementary pair, fog color, bloom strength, mood), modulated by time of day, weather and shards; characters, mobs and spell effects crisper and more saturated than the world. The third-person camera of D-028 holds. Supersedes D-028, D-230's clause on models, and P-037's first framing (realistic ground with painterly objects). `docs/design.md` Section 3 follows; `docs/visual-style.md` describes the code and changes with each package. P-037 holds the audit, the rules and the packages.
+
+### D-287 · 2026-12-05 · holds · The ink outline
+
+**Question.** Models carry an ink outline (`#1A1B1D`, 1.5 to 2 px, an inflated back-face hull; `outlineNormal` in `src/render/common/models/builder.ts`), on by default. Does the painted saga keep it? **Today.** On, switchable in the debug panel; terrain, trees and clouds unoutlined. **Options.** (a) Drop it on every world object; keep only a selection outline on a targeted figure, colored by its reaction. (b) Keep a thin outline tinted from each object's own dark tone. (c) Keep it as is. **Recommendation.** (a): a dark line stays dark through the deep air, so a house 3 km away would keep a black rim the haze has otherwise taken, and lines read as cel art, which Niklas set aside for painting. The selection outline serves tab-target readability (P-037, Readability). If WP-2.49's first version rendered treatments (B) and (C), they show the difference.
+
+**Decision** (Niklas, 2026-12-05). (a): "Yes to drop ink outline." The ink hull goes from every world object with WP-2.55; a targeted figure takes the selection outline (WP-2.59).
+
+### D-288 · 2026-12-05 · holds · Where the color script lives
+
+**Question.** The brief says each zone brief from the director specifies the color script. The director comes in phase 4; the renderer may not import the game (Rule 6). Where do scripts live until then, and how do they reach the renderer? **Today.** `ZoneRecipe` in `src/world/zones.ts` stores a palette shift (applied per vertex), a haze tint and density, a sun warmth, a cloud regime and ambient particles (all but the shift unused). **Recommendation.** The world layer extends each zone's record with a default `ColorScript` derived deterministically from its recipe, climate and biome (P-037, The color script); the director's brief (P-007) may replace any field in phase 4; the app resolves the script at the camera (zone blend, time of day, weather, shards) and sets the renderer's uniforms. No `GENERATOR_VERSION` change unless the zones' records change shape in the stored world.
+
+**Decision** (Niklas, 2026-12-05). As recommended: "color and atmosphere per zone for director." Each zone carries a color script with its air; the world layer supplies the defaults until phase 4, and the director sets color and atmosphere per zone in its brief from then on.
+
+### D-289 · 2026-12-05 · holds · The budgets for 60 fps
+
+**Question.** What may the painted saga cost? **Today.** On the G14's NVIDIA GPU at full screen (D-134): GPU p50 9.75 ms on the walk, 5.91 on the summit, 15.53 on the glide, 16.07 on the gorge (P-017's appendix, 2026-12-04 and 2026-12-05). **Recommendation.** A target of a GPU p50 of at most 14 ms and a p95 of at most 16.7 ms on every path at that reference, the saga's parts at most 3.5 ms net on the walk and the new `saga` path, split as in P-037's table; on the glide and the gorge the terrain brushwork pays for itself by retiring `detailNoise` and the painted kit's second layer; what still does not fit goes to the quality tiers, never to the look. 60 fps stays a goal (D-134).
+
+**Decision** (Niklas, 2026-12-05). As recommended: "Sure, but we hope to have more headroom on gaming PCs." The budgets hold at the G14 reference; on a gaming PC the headroom above them goes to a higher quality tier (the object shadow map within 120 m, a denser grass carpet, longer tree ranges, the volumetrics at half resolution), chosen by the quality governor, never to a different look.
+
+### D-290 · 2026-12-05 · holds · Film grain
+
+**Question.** The final pass adds film grain (1.6% peak to peak in the shadows) and a dither of half an 8-bit step. Does grain belong in a painted world? **Recommendation.** Remove the grain, keep the dither: grain is a photographic artifact, and a screen-fixed texture slides over a world whose strokes are fixed to the ground. The dither stays, since it only prevents banding.
+
+**Decision** (Niklas, 2026-12-05). As recommended: "Yes to remove film grain." The grain goes with WP-2.57; the dither stays.
+
+### D-291 · 2026-12-05 · holds · WP-2.49's scope and the saga's packages in the run order
+
+**Question.** WP-2.49 was a study of three object treatments and four grass treatments (P-037's first version); the direction is now decided. What does it become, and where do the new packages run? **Recommendation.** WP-2.49 becomes the benchmark scene and style frames (the `saga` stills and path, today's look measured, prototypes of terrain brushwork, the deep air and the glow behind switches), keeping its place after WP-2.36b. Then WP-2.51 (the painted light), WP-2.52 (the deep air), WP-2.53 (the brush kit and terrain brushwork), WP-2.57 (the color script), WP-2.58 (the soft glow), WP-2.54 (vegetation in the paint), WP-2.55 (painted objects) and WP-2.59 (readability), before WP-2.24; WP-2.56 (painted skies) right after WP-2.10. WP-2.33's grass carpet and WP-2.50's distant forest follow P-037's vegetation rules. If WP-2.49's first version is already under way on its branch, its renders and measurements carry over into the revised package.
+
+**Decision** (Niklas, 2026-12-05). As recommended. WP-2.49 takes the revised scope; what its branch already built for the first version (the grass carpet's treatments, switches and sheets, `e3c94ed` on `claude/vigilant-bohr-26kl2c`) carries over into it and into WP-2.33. The run order: WP-2.49, WP-2.51, WP-2.52, WP-2.53, WP-2.57, WP-2.58, WP-2.54, WP-2.55, WP-2.59, then WP-2.24; WP-2.56 after WP-2.10.
+
+### D-292 · 2026-12-05 · holds · The flow field for the brushwork
+
+**Question.** Strokes on flats and valley floors follow the drainage. The drainage (priority flood, D8, flow accumulation) lives on the CPU on the global grid, about 1.5 km per cell; nothing of it reaches the terrain shader. Where does the flow come from? **Options.** (a) Upload the global grid's flow direction and accumulation once as a cube-face atlas (about 6 MB), read by the coarse octaves (64 m and up), bent toward the nearest river segment from the tile's existing segment lists; the fine octaves use the fall line, which is the flow at the scale of the tile's gullies. (b) The tile kernel bakes a local flow field per tile from its own heights: finer, but flow accumulation does not stop at a tile's edge, and it changes the tiles (`GENERATOR_VERSION`). **Recommendation.** (a): no change to the world's pipeline or its cache; (b) only if WP-2.53's stills show the valley floors' strokes too coarse.
+
+**Decision** (Niklas, 2026-12-05). (a): "Yes, global drain gives brush strokes." The global grid's flow direction and accumulation reach the terrain shader as a cube-face atlas; no `GENERATOR_VERSION` change.
+
+### D-293 · 2026-12-05 · holds · How strong the air is
+
+**Question.** Since WP-2.9 clear air shows about a third of the consistent in-scatter while the path is thin (`aerialGain`, `CLEAR_AIR_HAZE` in `src/render/world/atmosphere/`), so the ground keeps its hue for some 20 km, "hard, saturated ground under a soft sky". The painted saga asks for strong aerial perspective, with distant ranges stepping down in value toward blue-gray. **Recommendation.** Keep today's third within the play field (about 1.5 km), so the ground a player walks and fights on keeps its colors; rise steeply toward the consistent amount between 1.5 and about 10 km; beyond, the consistent amount shifted toward the script's `far` color; each zone's script scales the middle and far parts (`air.aerial`). Judged on the benchmark's value-plane and play-field checks.
+
 ## Decisions on P-027, living adventurers
 
-Niklas changed the design on 2026-12-01: the world is populated by simulated adventurers in one shared timeline, and the player controls adventurers of one faction. D-148 to D-156 record his decisions; P-027 (`docs/proposals/living-adventurers.md`) fills them in, and `docs/design.md` (version 0.2, Sections 1, 2, 6 to 8, 10 to 15, 17 and 18) carries them. No code changes with them.
+Niklas changed the design on 2026-12-01: the world is populated by simulated adventurers in one shared timeline, and the player controls adventurers of one faction. D-148 to D-156 record his decisions; P-027 (`docs/proposals/P-027-living-adventurers.md`) fills them in, and `docs/design.md` (version 0.2, Sections 1, 2, 6 to 8, 10 to 15, 17 and 18) carries them. No code changes with them.
 
 **Decision** (Niklas, 2026-12-05). As recommended.
+
+**Decision** (Niklas, 2026-12-05). "Haze depends on the zone; some have more, some less." The strength of the air is a field of each zone's color script (`air.aerial`, `air.fogDensity`, `air.fogHeight`), from crisp mountain air to hazy lowlands and marshes, set by the world's defaults and by the director's brief. The recommended curve is the default shape the script scales: the play field clearest, a steep rise through the middle ground, the far planes toward the `far` color; a hazier zone may reach into the play field, a clearer one keeps more of its colors in the distance.
 
 ### D-148 · 2026-12-01 · holds · A sixth pillar: a living world of adventurers
 
@@ -1362,6 +1424,7 @@ Confirmed (Niklas, 2026-12-02, review): the shards are placed in phase 3.
 ### D-208 · 2026-12-02 · holds · The history simulation may run long
 
 **Decision** (Niklas, 2026-12-02). The history simulation may take a long time to run; that is acceptable. **Consequences** (P-031). Refines D-048 and Section 4's target of a few minutes for the whole pipeline: the physical world and the director keep that aim, the history does not. Its result is cached with the world (`worldStore.ts`), it reports into the timing report, and the build screen shows its progress.
+**Generalized 2026-12-06 by D-321** to every stage of generation.
 
 ### D-209 · 2026-12-02 · holds · What the history produces, and its technology
 
@@ -1472,3 +1535,83 @@ Confirmed (Niklas, 2026-12-02, review): the shards are placed in phase 3.
 ### D-300 · 2026-12-05 · holds · The ground's forest density bilinear, as the trees read it
 
 **Question** (WP-2.50; Niklas: "fix the angular canopy tint under the forest edge too"). After D-299 the tree line wandered, but the dark canopy tint on the ground did not move: it stood as a band of straight-edged wedges outside the trunks, wider where the trees had drawn back (`tools/out/wp250/edge/` against `pattern2/`, a diff of the tint's pixels). Below the finest bake the detail kernel and the CPU's `buildTileMesh` gave each vertex the forest density of the nearest data sample, so the tint covered every 48 m square whose sample reached the threshold, while the trees take the density bilinear between the four samples round them and stand inside a smaller, smoother contour. **Built** (`forestDensityAt` in `tileMesh.ts`, `forestBil` in `detailKernel.ts`): a vertex's density is bilinear between the four unwarped samples round it, the function the trees call (`forestLayer.ts` now uses it), so the tint, the shell's base and the trees share one contour and D-299's roughness moves all of them. The coarse mesh kernel is unchanged: its vertices sit on their own samples. `tests/gpu/detailKernel.test.ts` holds the kernel to the CPU's mesh within 2e-3 as before. The cover's color, its landform masks and the farmland keep the warped nearest sample (D-245). **Options considered.** The warped nearest sample for the forest too (D-245's organic edge; rounder squares, but still not the trees' contour).
+
+## Decisions on P-039, micro-terrain
+
+### D-307 · 2026-12-06 · holds · Interest density is a design target
+
+**Decision** (Niklas, 2026-12-06, in P-039's brief). The world keeps its size, and every area becomes richer: along roads and paths, something worth looking at comes into view every 10 to 20 seconds of travel, in the spirit of the reference theme-park games. The target is measured, not judged by eye alone: a metric the director can compute by sampling routes (P-039, section 1) validates generated zones, first as a tool in phase 2, then in the zone tier and the director's checks in phase 4, where a failing stretch is repaired by the bounded nudges of D-045. It makes D-231's rule a number, at the scale between P-022's passing rate (under a second) and P-016's vignettes (30 to 60 seconds). Flat land keeps its place as contrast, within the metric's quiet stretches. `docs/design.md`, Sections 4 and 7.
+
+### D-308 · 2026-12-06 · holds · Rock outcrop, cliff and overhang meshes parked
+
+**Decision** (Niklas, 2026-12-06, in P-039's brief). Out of scope for now: rock outcrops as meshes, cliff meshes beside the heightfield, overhangs and arches. The terrain stays a heightfield with landform stamps, edits and props; caves stay with P-025 (WP-2.37), natural landmarks with P-026 (WP-2.38). A later proposal would settle how such a mesh meets the heightfield without seams or z-fighting, how bodies collide with it through the layered ground (D-264), how it holds at distance and what places it. P-039, section 6. Confirmed at the proposal's review (Niklas, 2026-12-06): "We can save outcroppings and overhang until later; we want a good base heightfield."
+
+### D-309 · 2026-12-06 · holds · The interest metric and its targets
+
+**Question.** How is D-307's target measured? **Today** nothing measures the ground beyond 20 m of the walker (P-022's pane and passing rate). **Proposed** (P-039, section 1): a traveler at the run speed (5.5 m/s) with the chase camera's eye looks along the route, sampled every 5 m; a feature (a record from the stamps, the graph or the zone tier, or a form detected on the drawn surface) is in view within ±36° of the heading, in line of sight, at a legibility of at least 24 effective pixels (P-026's measure); its first sample in view is a beat, a kind counting again only after 30 s unless its size class differs; a reveal (the sight distance growing threefold to over 1 km within 50 m) is a beat. Targets on roads and paths: median gap at most 12 s, 90th percentile at most 20 s, longest 45 s, at most 15% of travel time in gaps over 20 s, a feature in view on at least 90% of samples; one quiet stretch per 10 km of route, up to 90 s, on flat land that ends in a reveal or a landmark. **Options.** (a) As proposed. (b) Records only, no detector: cheaper, but it measures intentions. (c) The walk speed instead of the run: five times the features for the same gaps. **Recommendation.** (a).
+
+**Decision** (Niklas, 2026-12-06). (a): "Interest metric sounds good."
+
+### D-310 · 2026-12-06 · holds · How the relief at 50 to 500 m is boosted
+
+**Question.** Below the last baked octave (144 m) and above the meso band, the ground is interpolation (render detail adds 6 cm at 100 m on level ground, D-175). **Options** (P-039, section 2). (a) More noise octaves. (b) A band-pass gain on the level-6 data (σ 100 to 250 m, gain 0.4 to 1.2 by landform kind), amplifying the forms erosion left. (c) Spurs and hollows along the fall line, 100 to 300 m apart, 3 to 15 m deep by rock and climate. (d) Stamps only. **Recommendation.** (b) and (c) together, with the stamps on top: slopes under 45° on soft ground, no gain in channels, floodplains, folds and corridors, at most 25 m at the 95th percentile; a `GENERATOR_VERSION` bump and roads aligned anew.
+
+**Decision** (Niklas, 2026-12-06). As recommended: "We should have lots of interesting shape of the ground", and the world takes its shape from terrain features.
+
+### D-311 · 2026-12-06 · holds · Landform stamps as a point process with records in the graph
+
+**Question.** Small landforms today are fields of noise that nothing can count or name. **Proposed** (P-039, section 3): a stamp kind has a lattice in integer face coordinates and an integer hash per cell (stream `landform-stamps`); gates on quantized lithology, masks, climate and slope decide bit for bit on the CPU and the GPU; kinds group as swarms, chains, flights or rings; six profiles draw them; the tile kernel evaluates stamps of 100 m and more, the detail kernel those of 12 to 100 m; stamps of 3 m prominence and more become records in `src/world/graph/landforms.ts`. Drumlins become 8 to 45 m high in swarms 200 to 400 m apart, fanning; knolls cluster. **Options.** (a) As proposed. (b) Stamps on the GPU only, no records: cheaper, invisible to the director and the metric. **Recommendation.** (a).
+
+**Decision** (Niklas, 2026-12-06). (a), and the director may nudge the stamps, not only read them (P-039, section 3, item 7: add, remove, move by up to 200 m, scale 0.5 to 1.5 times or turn, under D-045, a few per zone, never the global grid). "We do need more variety": each swarm draws its own parameters and a district noise shifts which kinds lead (P-039, Variation). Dolines, tors and badlands are P-040's rock signatures (WP-2.72, WP-2.73) and take the same records.
+
+### D-312 · 2026-12-06 · holds · P-022's open packages and P-017's micro-relief merge into P-039
+
+**Question.** P-022's meso (WP-2.32) and micro (WP-2.34) packages and P-017's micro-relief (WP-2.15) overlap P-039. **Proposed:** WP-2.15 rescoped to the landform stamps on slopes, rock and sand, keeping D-248's curvature for snow; WP-2.32 kept, adding the depth of ruts, potholes and crown near the eye; WP-2.34 kept for marks, shader pebbles and color per cell in the painted look; the micro-facets removed, since the painted kit's relief does their work and they cost a laptop most of its frame; D-121's hedge banks moved to WP-2.64. WP-2.33, the near cover layer, stays with P-022. **Recommendation.** As proposed.
+
+**Decision** (Niklas, 2026-12-06). As proposed: "Yes, retire micro-facets; we should be able to have interesting details anyway."
+
+### D-313 · 2026-12-06 · open · The human landscape now, keyed to the interim cultural regions
+
+**Question.** P-036 holds road earthworks until history has had its effect (Niklas, 2026-12-05). Do fields and their boundaries wait too? **Proposed** (P-039, section 5): each cultural region gets a field system (open field with ridge-and-furrow, enclosed fields with hedge banks, small walled fields, terraces, basins) and a boundary style, today from the interim style regions (D-171) and from phase 3 from the history's cultures through the same attributes (Rule 14). Ridge-and-furrow 6 to 12 m apart and 0.3 to 0.9 m high in furlongs, with an analytic normal beyond level 12; terraces as an analytic edit; a wall kit. Hollow ways and sunken lanes wait for phase 3 with P-036. **Options.** (a) As proposed. (b) Shading and props now, earthworks after phase 3. **Recommendation.** (a): fields are small earthworks with a cause a player sees today, and the interface lets history take them over.
+
+### D-314 · 2026-12-06 · open · Ponds and brooks
+
+**Question.** Kettle ponds and wet sinkholes need still water 30 to 200 m across; the narrowest river is about 18 m wide (`RIVER_TUNING.minDischarge` 20 m³/s). **Proposed:** ponds as a water level in the stamp's record, drawn from capped lists per level-9 tile (WP-2.63); brooks of 1 to 4 m in the hollows of wet hillsides from a finer flow threshold on the level-6 tiles, as small protected channels (WP-2.65). **Recommendation.** Both, with brooks the first part to drop if WP-2.65 runs long.
+
+### D-315 · 2026-12-06 · holds · P-039's share of the frame against D-289
+
+**Question.** P-039's parts take at most 2.2 ms of GPU time at the G14 reference (P-039, section 7). With the walk at 9.75 ms, the saga's 3.5 ms and the near cover's 2.0 ms, the sum is 17.45 ms against D-289's 14 ms. **Options.** (a) Hold the target; the governor steps P-039's parts in order (the walls' far range, the stream boulders, the meso band's range, the shading's range). (b) Raise the target to 16 ms. (c) Shrink the budgets of P-022 and P-037 to make room. **Recommendation.** (a), measured package by package on `ramble`, since part of the cost pays for itself (cover before terrain, the micro-facets retired, `detailNoise` retired by the brushwork).
+
+**Decision** (Niklas, 2026-12-06). (a), with a condition: "Let's see what the frame budget ends up with; your recommendation is fair, but we really need this to work." Each package meets its own line of P-039's budget table on the G14 before sign-off, and one over its line is made cheaper before it ships; the governor's steps serve adapters weaker than the reference, not the reference.
+
+### D-316 · 2026-12-06 · open · The run order of P-039's packages
+
+**Question.** Where WP-2.61 to WP-2.66 and the rescoped WP-2.15, WP-2.32 and WP-2.34 run. **Recommendation** (P-039, Run order). WP-2.61 after WP-2.60; WP-2.62 and WP-2.63 before WP-2.51, so the painted light and brushwork are judged on the ground they paint; WP-2.15, WP-2.64 and WP-2.32 after WP-2.5; WP-2.65 after WP-2.6; WP-2.34 where it stands; WP-2.66 after WP-2.8. WP-2.67 was reserved and is not used.
+
+_Note 2026-12-06:_ D-319 proposes one run order for P-039 and P-040 together (macro terrain before micro, both before the brushwork); deciding D-319 decides this entry.
+
+## Decisions on P-040, the geology layer
+
+### D-317 · 2026-12-06 · holds · A geology layer
+
+**Question.** The mountains look alike: rock is drawn per coarse cell by noise from the province (`src/world/lithology.ts`), blurred over 15 to 25 km before the erosion sees it, reduced to two blurred scalars (`layered`, `hard`) for the tile kernel, and never read by the terrain shader, which paints rock by slope and aridity (`landShading.ts`); layers are horizontal at a fixed 75 m, and nothing has a dip (P-040's audit). **Decision** (Niklas, 2026-12-06). Wanderglobe adopts a geology layer that replaces the uniform mountains with distinct geology shaping landforms, looks, ecology, culture and narrative. A `geology` stage builds a lithology from a simplified geological history (basement, old orogenies with metamorphic belts, granite plutons and serpentine slivers, layered basins of limestone, sandstone, shale, dolomite and evaporite, volcanic provinces of basalt and tuff, fold belts that tilt the layers, uplift and stripping, surface covers), with bedding and dip, and one rock function answers which rock lies at any point and height. Each rock has a profile: erodibility and talus for differential erosion (cliffs, caprocks, mesas, cuestas, hogbacks), a landform signature, a palette and brush style with bands that follow the dip, soils and vegetation, building stone and resources. The historian and the director read the geology through the world graph; the director may nudge rock locally where a zone comes out bland, under D-045. P-040 (`docs/proposals/P-040-geology.md`) holds the design, the budgets, the benchmark seeds and the packages WP-2.68 to WP-2.77. **Rationale.** One cause for edges, dip, color, soils, stone and stories; rock as a surface property cannot expose a different rock in a valley or tilt a bed, and stamps repeat (P-040, Options).
+
+### D-318 · 2026-12-06 · holds · The karst towers removed
+
+**Question.** `src/world/props.ts` scatters `prop-karst-tower` (one seven-sided column with a green cap, 148 m at scale 1, varied only by scale and turn) on 30% of 190 m cells of wet warm limestone, 3% of other limestone and 22% of shallow sea beside limestone, at heights unrelated to the relief. D-130 already found them out of place. **Decision** (Niklas, 2026-12-06). The current karst towers look bad and are removed: the kind, its spec and far model, the drowned towers and the karst bay's crowding of props (WP-2.68). Karst emerges instead from the limestone profile and the erosion: flow lost underground, dry valleys, gorges where rivers cross limestone, springs at the contact with impermeable beds, poljes, and in the tile kernel dolines, pavements and cone karst; karst caves are recorded as cave systems for WP-2.37, the underground sites of D-115 and P-021's delves (P-040, Karst). The sandstone pillars and inselbergs stay until WP-2.38. Narrows D-130 and WP-2.38, which no longer cover a karst kind. **Clarified** (Niklas, 2026-12-06, on P-040): "of course we may get karst towers from the new more advanced geology; if integrated with the height field, excellent (if it is possible)". It is possible within limits: tower karst returns as a kind of P-039's landform stamps, gated by the rock function (thick, pure limestone with wide joints, a wet warm climate, low ground the erosion left after stripping the cover), drawn into the height field with walls up to about 80° (a 100 m rise over two 3 m vertices at level 12), flat or domed tops that keep their forest, and talus and doline floors between them; undercut bases and overhangs stay out, since rock meshes are parked (D-308). Built in WP-2.73.
+
+### D-319 · 2026-12-06 · open · One run order for macro and micro terrain
+
+**Question.** Where do P-040's packages (WP-2.68 to WP-2.77) and P-039's (WP-2.61 to WP-2.66, WP-2.15, WP-2.32, WP-2.34) go in phase 2's run order (D-091, D-291)? Niklas asked on 2026-12-06 to integrate the two: geology is the macro terrain, micro-terrain the small scale, and the stamps read the rock. This entry answers D-316 for both proposals together. **Today** the packages are in the build order without a place in the run. **Recommendation** (P-040, Macro and micro terrain). After WP-2.60: WP-2.68 (towers out, the baseline) and WP-2.61 (the interest baseline), which measure and remove; then the macro terrain, WP-2.69 to WP-2.71 (the history and rock function, rock in the erosion, layered rock in the kernel); then WP-2.62 (relief at 50 to 500 m) and WP-2.63 (the stamp framework, its gates reading the rock function); then WP-2.72 and WP-2.73 (rock and karst kinds as stamps, karst hydrology, potential caves); then the painted saga from WP-2.51 on, with WP-2.74 directly after WP-2.53 and WP-2.75 with or after WP-2.60's follow-ups; WP-2.76 and WP-2.77 before WP-2.7; P-039's WP-2.15, WP-2.64, WP-2.32, WP-2.65, WP-2.34 and WP-2.66 where D-316's proposal puts them. Macro before micro, and both before the brushwork that paints them.
+
+### D-320 · 2026-12-06 · holds · Every proposal file is named `P-nnn-slug.md`
+
+**Decision** (Niklas, 2026-12-06: "perhaps they should all be consistent"). The five proposals named without their id were renamed: `P-027-living-adventurers.md`, `P-030-magic-and-shards.md`, `P-031-factions-and-borderlands.md`, `P-039-micro-terrain.md` and `P-040-geology.md`, with every reference in the documents updated. The rule in `docs/proposals/README.md` stands for every new proposal.
+
+### D-321 · 2026-12-06 · holds · Generation time is not a concern
+
+**Decision** (Niklas, 2026-12-06, a general rule). World generation may take time. No stage of the physical pipeline, the history simulation or the director has a time budget, and no design gives up quality or depth to generate faster; the result is cached and the world reloads from its seed. Stages still report into the timing report and the build screen shows progress, so a slow stage is seen. Frame budgets during play (D-289) are unaffected. Supersedes D-048 and D-029's clause on a few minutes; generalizes D-208.
+
+### D-322 · 2026-12-06 · holds · Caves as potential caves
+
+**Decision** (Niklas, 2026-12-06, on P-040). A cave cannot be stored in a height field, so the geology does not build caves: it records **potential caves** in the world graph, each with its cause (a karst system from sink to spring, a lava tube, a sea cave, a mine's vein), its mouths on the surface, its rock, levels, joint directions and an estimated extent, and nothing else. The historian and the director pick from them in later stages and turn the chosen ones into dungeons or sites (D-115, P-021, P-025), built as contained shapes by WP-2.37's mesher; a cave may stay empty, a dungeon with nothing in it. Unpicked potential caves leave at most a mouth or a spring on the surface. Built in WP-2.73 (karst) and WP-2.72 (lava tubes, sea caves); mines come from the history (phase 3).

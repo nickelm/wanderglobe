@@ -1,6 +1,6 @@
 # Wanderglobe Design Document
 
-Title: Wanderglobe. Status: living document, version 0.7 (2026-12-02: P-030 and P-031 accepted, D-216 to D-219 decided; 2026-12-01: living adventurers, P-027, accepted and revised twice the same day; 2026-12-02: a third review, then a brainstorm on standing orders, grouping, magic, factions, borderlands and the ending, P-030 and P-031).
+Title: Wanderglobe. Status: living document, version 0.9 (2026-12-06: interest density as a design target and rock meshes parked, P-039, D-307, D-308; a geology layer, P-040, D-317, and the karst towers removed, D-318; 2026-12-05: the visual style revised to a painted saga, P-037, D-286; 2026-12-02: P-030 and P-031 accepted, D-216 to D-219 decided; 2026-12-01: living adventurers, P-027, accepted and revised twice the same day; 2026-12-02: a third review, then a brainstorm on standing orders, grouping, magic, factions, borderlands and the ending, P-030 and P-031).
 
 ## 1. Vision
 
@@ -26,13 +26,34 @@ The game is a theme park built on top of a sandbox. The world exists as a comple
 
 ## 3. Visual Style
 
-The look is cartoony and charming, in a retro low-polygon style with flat shading and faceted surfaces, matching the existing terrain generator. Trees, vegetation, rocks and structures use low-polygon models. The camera sits in third person, behind and slightly above the character, as in World of Warcraft. Atmosphere, lighting, clouds and long sightlines do most of the work in making scenes look striking.
+Wanderglobe looks like a painted saga: sturdy, simple forms, brush-textured materials, real light and deep atmosphere, with a color script for every zone (D-286, 2026-12-05; the faceted, flat-shaded look of the first versions is retired). The references are "Remains" by Sophie Rose Stübinger, The Long Dark, Studio Ghibli's backgrounds and the luminous, larger-than-life landscapes of the Hudson River School. The camera sits in third person, behind and slightly above the character, as in World of Warcraft.
+
+Painterliness lives in materials, light and fog, never in a screen-space filter: full-screen painterly filters such as Kuwahara smear structure, cost too much in the browser and shimmer under camera motion.
+
+- **Materials.** A hand-painted look from brushstroke textures applied in world space, triplanar where needed, with color variation and gradients; soft shading ramps; smooth normals throughout. Every stroke is painted in code.
+- **Brushwork from the land.** The terrain orients its strokes along its own slope and flow, from the erosion and drainage simulation: vertical streaks down cliffs, strokes along the contours across meadows, along the water on valley floors. The style grows out of the landform.
+- **Light.** One real sun with soft shading, and long shadows cast from ridges into valleys, so the terrain stays legible.
+- **Atmosphere.** Strong aerial perspective: distant ranges step down in value and shift toward blue-gray. A height fog with a colored scattering tint warms or cools the distance.
+- **Vegetation.** Grass and ground cover take the terrain's color and blend into the ground; grass and flower cards face their normals upward and light as the terrain does; bushes and tree canopies are clumps with spherical normals, soft and painterly masses.
+- **Skies.** Painted-looking clouds within the cloud and weather system.
+- **Bloom.** A soft, warm full-screen glow in the spirit of World of Warcraft's, tuned per zone, never washing out the scene.
+- **Color scripts.** Each zone brief from the game director (Section 7) specifies a dominant complementary pair (orange and blue, for example), its atmosphere (the fog's color and how hazy the zone is: some clear, some misty), the bloom's strength and a mood, modulated by the time of day, the weather and nearby shards.
+- **Rock.** Each rock has its own palette and brushwork, so a granite range, a slate range and a dolomite massif read differently from afar (P-040): blocky dabs along the joints of granite, fine cleavage strokes on slate, vertical flutes on limestone, columns on basalt. On every cliff the bands of the beds follow their dip and folds, continuous from a few meters to the horizon. Settlements wear the stone they stand on.
+- **Readability.** Characters, mobs and spell effects stay crisper and more saturated than the painted world, so tab-target combat (Section 13) reads at a glance.
+
+P-037 holds the audit of the renderer, the material and shading table, the color script's format, the budgets for 60 fps, the benchmark scene and the work packages; `docs/visual-style.md` describes the code as each package lands.
 
 ## 4. World Foundation
 
 The world builds on the procedural globe salvaged from an earlier project, now extracted into this repository. The globe already provides continents, erosion, drainage and rivers, road networks, settlements, clouds and weather, and a day-night cycle. Wanderglobe treats this generator as the physical layer and adds the cultural, historical and gameplay layers above it.
 
-World generation currently takes minutes. The physical pipeline and the director's passes aim to complete within a few minutes on a typical machine. The history simulation may take considerably longer, since the depth of its history matters more than its speed (D-208); its result is saved, and the world reloads from a seed.
+**Geology** (P-040, D-317). Rock has a history. A geology stage builds each world's rock from a simplified geological past: a crystalline basement; old mountain belts of gneiss, schist, slate, marble and quartzite round granite cores, with occasional serpentine slivers along their sutures; basins of layered sandstone, shale, limestone, dolomite and evaporite laid down by rising and falling seas; flood basalts and tuff round rifts, hot spots and volcanic arcs; young ranges that fold and tilt the layers on their flanks; uplift that strips each region to its own depth; and covers of loess, till, alluvium and ash. Every point of the world has a column of rock beneath it, with its beds' dip, read through one rock function, the twin of the one height function. Hard and soft rock erode at different rates, so caprocks, mesas, cuestas and hogbacks emerge from the erosion rather than from stamps, and the tiles sharpen each contact to the face its rock holds. Geology is the macro terrain and micro-terrain its small scale (P-039): the small landforms are placed by rules that read the same rock, so a tor stands on granite, a sinkhole in limestone. Each rock has a signature the player learns to recognize: karst with sinkholes, gorges, pavements, springs and caves in limestone; red cliffs and arches in sandstone; tors, domes and boulder fields in granite; stepped plateaus and columnar cliffs in basalt; pale spires in dolomite; soft slopes and badlands in shale; sparse barrens on serpentine. Rock gives soil, so it shapes vegetation and farming within each biome; it gives settlements their building stone and the world its quarries, ores and salt. Caves cannot live in the height field, so the geology records potential caves, each with its cause (a karst system from sink to spring, a lava tube, a sea cave); the historian and the director pick from them for dungeons and sites, and a cave may stay empty (D-322).
+
+The history simulation and the director read the geology through the world graph rather than reacting only to terrain: cultures settle and build according to the local rock, empires fight over quarries and ore, and sacred sites form at striking formations. Every zone has a geological signature, and where one comes out bland the director may nudge the rock locally, inserting a small intrusion or raising a buried bed, within the bounds of D-045. The karst towers of the first versions are removed (D-318); karst emerges from limestone and its erosion, and tower karst returns where the rock calls for it, as part of the height field.
+
+**Interest density.** The world keeps its size, but every area is rich: along roads and paths, something worth looking at comes into view every 10 to 20 seconds of travel, as in the theme-park games Wanderglobe follows (D-307). A knoll, a pond in a hollow, a stream with a cut bank, a stone wall, a copse, a view opening over a valley: small landforms are placed by rules from rock and climate, relief between 50 and 500 m is strengthened where erosion leaves slopes smooth, and fields, walls, roads and streams carry the marks of the people who work the land. A metric measures it by sampling routes, and the director uses it to validate zones (Section 7). Flat land stays, as contrast, in a few quiet stretches. The terrain stays a heightfield with stamps, edits and props; rock outcrop, cliff and overhang meshes are parked (D-308). The design is in P-039 (`docs/proposals/P-039-micro-terrain.md`).
+
+Generation time is not a concern (D-321): the physical pipeline, the history simulation and the director may take as long as they need, and nothing is simplified to build faster. Every stage reports its time and the build screen shows progress; the result is saved, and the world reloads from a seed.
 
 ## 5. History Simulation
 
@@ -62,7 +83,7 @@ The game director analyzes the generated world and arranges it for play. It inte
 
 The director delegates detailed work to specialist roles, which act like employees. Each receives a brief from the director describing a zone or site: biome, level band, story role, target mood and key landmarks. Specialists then bend the content toward that brief. Examples include a settlement planner, a set dresser, a quest writer, a naming and language specialist, an encounter designer, a landmark placer and a diorama maker, who places small authored-feeling scenes (a cottage in the woods, a cave, a traveller's last shelter, a monster camp round a cairn) at the ends of paths and trails. Each specialist will receive its own design proposal.
 
-The director may poke and nudge the world, inserting settlements, temples, castles, ruins and quest structures where the brief needs them. Before it locks a world, the director runs a simulated playthrough along the main quest path and checks the difficulty curve, travel times and pacing. If a region feels flat or a boss sits somewhere dull, it adjusts and regenerates that part. With a living population, the director also lays out each faction's start, home zones and borderlands (Section 20), and paces the world events and the race for the shards, tying the rivals' progress to the player's.
+The director may poke and nudge the world, inserting settlements, temples, castles, ruins and quest structures where the brief needs them. Before it locks a world, the director runs a simulated playthrough along the main quest path and checks the difficulty curve, travel times and pacing. It also samples every zone's roads and paths for interest density (Section 4) and repairs a stretch that falls short with small, bounded nudges: a footpath past a feature, a view opened through trees, a scene or a landform placed. If a region feels flat or a boss sits somewhere dull, it adjusts and regenerates that part. With a living population, the director also lays out each faction's start, home zones and borderlands (Section 20), and paces the world events and the race for the shards, tying the rivals' progress to the player's.
 
 ## 8. Starting Zone
 
@@ -107,7 +128,7 @@ The procedural globe is the starting codebase. Generation is deterministic from 
 ## 15. Roadmap
 
 1. **Foundation.** Clean up the extracted globe; establish the repository structure, seeds, saving and loading, and the documentation process.
-2. **Walkable world.** A third-person character walks the globe with day-night cycle, weather and long view distances; low-polygon vegetation, rocks and settlements; roads, footpaths and game trails that wind through the land; the first small scenes along them.
+2. **Walkable world.** A third-person character walks the globe with day-night cycle, weather and long view distances; sturdy, painted vegetation, rocks and settlements; roads, footpaths and game trails that wind through the land; the first small scenes along them.
 3. **History simulation.** Peoples, cultures, factions, religions, wars and ruins over simulated millennia, with a readable history record and naming system; the sundering and the shards' placement with their schools of magic; factions that form round the shards, cultural drift under corruption, empires, dynasties and modest technology. First a headless prototype of the population field for one region, which the later adventurer work depends on; then the three to five playable factions, their capitals and sanctuaries; a record that accepts events and claimable deeds during play; the population field at world scale, advanced by the historian during play.
 4. **Director and zones.** Start selection (a start per faction), zone division, level bands by road distance, faction home zones, borderlands with their border keeps, scarred lands as high-level zones, zone briefs and the first specialists.
 5. **Adventurers, character and combat.** The adventurer record for the player and the simulation alike; creation, classes, attributes, leveling, basic mobs and tab-target combat; heroes sampled from the population field, the persistent heroes' simulation, promotion and demotion between fidelity levels; jump-in, reach, level-gated search, the rally flags on the globe and observer mode; standing orders and retirement; groups of followers; heroes at their routines near the camera; death and graves, the desperate state and notifications; PvP; the roll of adventurers; mana, the schools of magic, generated spells and their resonance.
@@ -177,7 +198,7 @@ The repository holds this design document plus four living files. A **build orde
 
 **Prototype first.** A headless prototype of one region (the field, the deterministic sampler, accounting, release and re-search, the seen-hero records) comes before any other adventurer work, with automated checks that heroes stay consistent across many searches and simulated days and that the field's counts balance.
 
-The design is in P-027 (`docs/proposals/living-adventurers.md`); the decisions are D-148 to D-169, D-180 to D-183 and D-192 to D-199.
+The design is in P-027 (`docs/proposals/P-027-living-adventurers.md`); the decisions are D-148 to D-169, D-180 to D-183 and D-192 to D-199.
 
 ## 19. Magic and the Shards
 
@@ -191,7 +212,7 @@ The design is in P-027 (`docs/proposals/living-adventurers.md`); the decisions a
 
 **The race and the ending.** Rival factions pursue the shards at the director's pace; a claimed shard moves to the rival's stronghold and becomes endgame content; only the player's faction can bind the god; and after the ending a new age may begin (Section 6; D-210 to D-212).
 
-The design is in P-030 (`docs/proposals/magic-and-shards.md`).
+The design is in P-030 (`docs/proposals/P-030-magic-and-shards.md`).
 
 ## 20. Factions and Borderlands
 
@@ -203,4 +224,4 @@ The design is in P-030 (`docs/proposals/magic-and-shards.md`).
 
 **Heartlands.** Enemy heroes never enter a faction's heartland, the zones behind its border keeps (D-216). The heartland stays cozy; all fighting between factions happens in the borderlands and round the shards.
 
-The design is in P-031 (`docs/proposals/factions-and-borderlands.md`).
+The design is in P-031 (`docs/proposals/P-031-factions-and-borderlands.md`).

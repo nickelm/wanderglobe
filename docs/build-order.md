@@ -125,9 +125,9 @@ Prepared 2026-11-28: the documents checked against the code. Every path they cit
 
 ## Phase 2: Walkable world — current
 
-A third-person character walks the globe with the day-night cycle, weather and long view distances; low-polygon vegetation, rocks and settlements. Carries the recasting of D-043 (the WP-1.7 inventory, over several packages since D-065), the controls of D-050 and P-019 (D-090), and the small-scale structure of P-016 (D-065 to D-075): railways out, four route classes, settlements at fantasy scale with organic plans, the zone tier, paths and trails, and the first dioramas; and the terrain level of detail of P-017 (D-076 to D-081): a build scheduler and fixes, GPU tile pages, CDLOD, levels 11–12 with GPU detail, micro-relief, GPU placement with trees in place of the near canopy shell, local variation, impostors, horizon culling and the memory governor; and the ground detail of P-022 (D-116 to D-122): a baseline, ruts on roads, a near cover kit, meso relief, the near cover layer and micro detail. Depends on nothing open: D-050 was answered on 2026-11-28 (P-019, D-090).
+A third-person character walks the globe with the day-night cycle, weather and long view distances; sturdy, painted vegetation, rocks and settlements (the painted saga, D-286, P-037). Carries the recasting of D-043 (the WP-1.7 inventory, over several packages since D-065), the controls of D-050 and P-019 (D-090), and the small-scale structure of P-016 (D-065 to D-075): railways out, four route classes, settlements at fantasy scale with organic plans, the zone tier, paths and trails, and the first dioramas; and the terrain level of detail of P-017 (D-076 to D-081): a build scheduler and fixes, GPU tile pages, CDLOD, levels 11–12 with GPU detail, micro-relief, GPU placement with trees in place of the near canopy shell, local variation, impostors, horizon culling and the memory governor; and the ground detail of P-022 (D-116 to D-122): a baseline, ruts on roads, a near cover kit, meso relief, the near cover layer and micro detail; and P-039's micro-terrain (D-307 to D-316): interest density, relief at 50 to 500 m, landform stamps, fields and streams. Depends on nothing open: D-050 was answered on 2026-11-28 (P-019, D-090).
 
-WP-2.1 to WP-2.8 come from P-016, which holds their design and the figures they cite. At phase 1's exit (WP-1.10, 2026-11-28) the rest of phase 2 took ids after them, so the ids already cited stay valid: the sky of P-018 (WP-2.9, WP-2.10), P-017's terrain packages 2 to 10 (WP-2.11 to WP-2.19), P-019's controls (WP-2.20 to WP-2.27) and the rest of the recasting (WP-2.28); P-022's ground detail came later (WP-2.29 to WP-2.34, D-122). An id names a package; the run order below sets the sequence. It keeps each proposal's own order, puts P-017's local variation before WP-2.8 and the recasting after it, and the sky early, and alternates world, renderer and character work so that each review looks at something the last did not. Niklas approved the run order on 2026-11-28 (D-091) and P-022's places in it on 2026-11-30 (D-122). P-025's openings in the terrain took WP-2.35 to WP-2.37 on 2026-11-30 (D-115); walls and gates (WP-2.39, D-173) and the mountain ridges (WP-2.40) follow WP-2.14 since 2026-12-02: the general openings and the layered ground, and indoor light, after WP-2.14 and before movement tuning; natural caves before the diorama kit.
+WP-2.1 to WP-2.8 come from P-016, which holds their design and the figures they cite. At phase 1's exit (WP-1.10, 2026-11-28) the rest of phase 2 took ids after them, so the ids already cited stay valid: the sky of P-018 (WP-2.9, WP-2.10), P-017's terrain packages 2 to 10 (WP-2.11 to WP-2.19), P-019's controls (WP-2.20 to WP-2.27) and the rest of the recasting (WP-2.28); P-022's ground detail came later (WP-2.29 to WP-2.34, D-122). An id names a package; the run order below sets the sequence. It keeps each proposal's own order, puts P-017's local variation before WP-2.8 and the recasting after it, and the sky early, and alternates world, renderer and character work so that each review looks at something the last did not. Niklas approved the run order on 2026-11-28 (D-091) and P-022's places in it on 2026-11-30 (D-122). P-025's openings in the terrain took WP-2.35 to WP-2.37 on 2026-11-30 (D-115); walls and gates (WP-2.39, D-173) and the mountain ridges (WP-2.40) follow WP-2.14 since 2026-12-02: the general openings and the layered ground, and indoor light, after WP-2.14 and before movement tuning; natural caves before the diorama kit. P-037's revision, the painted saga (D-286), added WP-2.51 to WP-2.59 on 2026-12-05, before WP-2.24, with WP-2.56 after WP-2.10 (D-291); WP-2.50 and P-038's WP-2.60, decided meanwhile, keep their places after WP-2.49.
 
 1. WP-2.1 Railways out
 2. WP-2.11 Terrain: one build scheduler and the cheap fixes
@@ -156,30 +156,39 @@ WP-2.1 to WP-2.8 come from P-016, which holds their design and the figures they 
 25. WP-2.48 The glide's and the gorge's cost
 26. WP-2.35 Openings for every kind, and the layered ground (2.35a the openings, 2.35b the layered ground)
 27. WP-2.36 Indoor light and the transition (2.36a the light inside, 2.36b the dark clear and the culling)
-28. WP-2.49 The painterly style study (P-037)
+28. WP-2.49 The painted saga: benchmark scene and style frames (P-037)
 29. WP-2.50 Distant forest: the painted canopy, impostors and the tiers
 30. WP-2.60 More forest: groves on the steppe, trees in mountain valleys (P-038)
-31. WP-2.24 Movement tuning
-32. WP-2.23 Flying mount
-33. WP-2.5 The zone tier
-34. WP-2.15 Micro-relief by terrain type
-35. WP-2.32 Meso relief
-36. WP-2.6 Footpaths and game trails
-37. WP-2.10 Clouds that move with the weather
-38. WP-2.16 GPU placement and culling; trees replace the near shell
-39. WP-2.33 The near cover layer
-40. WP-2.17 Local variation
-41. WP-2.34 Micro detail
-42. WP-2.37 Natural caves as contained shapes
-43. WP-2.38 Natural landmarks: fewer, varied, in place
-44. WP-2.7 The diorama grammar and kit
-45. WP-2.8 Ambient placement
-46. WP-2.28 Lamps and smoke
-47. WP-2.18 Impostors for lines and singles
-48. WP-2.19 Horizon-map culling and the memory governor
-49. WP-2.25 Keybindings, settings and keyboard lock
-50. WP-2.26 Swimming
-51. WP-2.27 Gamepad
+31. WP-2.51 The painted light
+32. WP-2.52 The deep air
+33. WP-2.53 The brush kit and terrain brushwork
+34. WP-2.57 The color script
+35. WP-2.58 The soft glow
+36. WP-2.54 Vegetation in the paint
+37. WP-2.55 Painted objects
+38. WP-2.59 Readability
+39. WP-2.24 Movement tuning
+40. WP-2.23 Flying mount
+41. WP-2.5 The zone tier
+42. WP-2.15 Micro-relief by terrain type
+43. WP-2.32 Meso relief
+44. WP-2.6 Footpaths and game trails
+45. WP-2.10 Clouds that move with the weather
+46. WP-2.56 Painted skies
+47. WP-2.16 GPU placement and culling; trees replace the near shell
+48. WP-2.33 The near cover layer
+49. WP-2.17 Local variation
+50. WP-2.34 Micro detail
+51. WP-2.37 Natural caves as contained shapes
+52. WP-2.38 Natural landmarks: fewer, varied, in place
+53. WP-2.7 The diorama grammar and kit
+54. WP-2.8 Ambient placement
+55. WP-2.28 Lamps and smoke
+56. WP-2.18 Impostors for lines and singles
+57. WP-2.19 Horizon-map culling and the memory governor
+58. WP-2.25 Keybindings, settings and keyboard lock
+59. WP-2.26 Swimming
+60. WP-2.27 Gamepad
 
 Every terrain package (WP-2.11 to WP-2.19) ends with the benchmark of WP-1.11 and its table in P-017's appendix; every ground-detail package but the kit (WP-2.29, WP-2.30, WP-2.32 to WP-2.34) with the same benchmark and its table in P-022's appendix.
 
@@ -410,11 +419,11 @@ Not verified: any GPU but lavapipe, so the fix's saving on the G14 (the run in P
 
 Signed off 2026-12-05 (Niklas: "Yes, sign off on both and merge to main."). On the G14 the glide fell from 27.9 to 15.5 ms at the median (61 fps) and the gorge from 21.7 to 16.1 ms (59 fps); the summit and the walk are unchanged (P-017, appendix). D-259 holds: no further work now, the rest measured again in WP-2.19.
 
-### WP-2.15 Micro-relief by terrain type
+### WP-2.15 Landform stamps on slopes, rock and sand
 
-P-017, package 6: hillocks on soft ground first, then the other kinds one at a time, each with renders (`hover`, `skid`, a gorge rim, a moraine) and the style guide updated in the same commit. From WP-2.45 (D-248): a curvature of the ground that holds across the levels of detail, so that snow fills gullies and hollows and convex ribs stand bare, as in Niklas's photograph of a cirque (`tools/out/feedback/snow-reference-2026-12-04.webp`).
+Rescoped by P-039 (D-312) from P-017's package 6, on WP-2.63's stamp framework: gullies, benches and river terraces, talus fans, dunes and gorge rims as stamps with graph records (P-039, section 3); dolines, tors and badlands are P-040's (WP-2.72, WP-2.73). From WP-2.45 (D-248): a curvature of the ground that holds across the levels of detail, so that snow fills gullies and hollows and convex ribs stand bare, as in Niklas's photograph of a cirque (`tools/out/feedback/snow-reference-2026-12-04.webp`).
 
-**Done when:** Niklas signs off the look on the renders.
+**Done when:** each kind renders in its own ground on three seeds, and Niklas signs off the look.
 
 ### WP-2.16 GPU placement and culling
 
@@ -530,9 +539,9 @@ Built 2026-12-01, signed off 2026-12-01 (D-137, D-138; Niklas: low-poly calls fo
 
 ### WP-2.32 Meso relief
 
-P-022, package 4 (D-116, D-117, D-121): `MAX_TILE_LEVEL` to 14 and levels 13 and 14 within 40 m of the camera (1.5 m on the tablet tier); the meso field by kind of ground in the GPU detail kernel, with its CPU twin; hedge banks under hedgerows; the walker on the drawn triangle; cover grounded in the vertex shader; faces of levels 13 and 14 in the albedo of their level-12 face. Needs WP-2.13 to WP-2.15.
+P-022, package 4 (D-116, D-117), carried on by P-039 (D-312): `MAX_TILE_LEVEL` to 14 and levels 13 and 14 within 40 m of the camera (1.5 m on the tablet tier); the meso field by kind of ground in the GPU detail kernel, with its CPU twin; the walker on the drawn triangle; cover grounded in the vertex shader; faces of levels 13 and 14 in the albedo of their level-12 face; now also the depth of ruts, potholes and the road's crown, and the detail of the hedge banks (D-121, built in WP-2.64). Needs WP-2.13, WP-2.14 and WP-2.63.
 
-**Done when:** the largest flat pane on soft ground is under 4 m², the twin test holds at 1 cm, the walker crosses every kind of meso ground without being blocked, the pop check stays at the baseline, and the meso budget holds.
+**Done when:** the largest flat pane on soft ground is under 4 m², the twin test holds at 1 cm, the walker crosses every kind of meso ground without being blocked, the pop check stays at the baseline, and the meso budget holds on the G14 (D-315).
 
 ### WP-2.33 The near cover layer
 
@@ -542,9 +551,9 @@ P-022, package 5 (D-118, D-119): nested lattices with stable ranks, the per-fram
 
 ### WP-2.34 Micro detail
 
-P-022, package 6: micro-facets retuned to the meso split and on by default, a 0.15 m octave, color per cell, pebbles in the shader, ground marks in lists per level-12 tile (at most 16 each, within 100 m).
+P-022, package 6, rescoped by P-039 (D-312): the micro-facets removed (the painted kit's relief does their work); color per cell, pebbles in the shader and ground marks in lists per level-12 tile (at most 16 each, within 100 m), in the painted look.
 
-**Done when:** renders at the feet show grit, pebbles and color without speckle at 4 px, the coplanarity check stays at zero, and the micro budget holds.
+**Done when:** renders at the feet show grit, pebbles and color without speckle, the coplanarity check stays at zero, and the micro budget holds on the G14 (D-315).
 
 ### WP-2.35 Openings for every kind, and the layered ground — done
 
@@ -770,15 +779,17 @@ Renders before (`f9b9eda`, `tools/out/wp245-before/`) and after (`tools/out/wp24
 
 Signed off 2026-12-04 (Niklas: "Accept your recommendations and proceed"); D-248 to D-251 hold as recommended. Snow that follows gullies and ribs moves to WP-2.15. The season decides the snow's extent: the surface temperature's seasonal cosine sets where snow lies, a lowland winter's snow is drawn thin (0.12 m) and only snow that lasts the year deep. Not yet run: the G14 (commands in P-017's appendix).
 
-### WP-2.49 The painterly style study
+### WP-2.49 The painted saga: benchmark scene and style frames
 
 P-037 (Niklas, 2026-12-05: a painterly style rather than cel shading; realistic ground and soft clouds, painterly objects; grass thick enough to hide the ground, moving in the breeze). A study, not a change of the scene: renders of the same views in several treatments of the objects and of the grass, with their cost, so the style is chosen from pictures. Views (seed 1983 and one other, noon and a low sun): a village from its green at 1.7 m, a road through hills with a farm, a meadow at a forest edge, a walled town from its road at 300 m, a mountain from afar over a settlement, the walker close up. Objects (a house, a keep, a bridge, the walker): (A) as today, facets and the ink outline; (B) soft forms, brushed color, wrapped light and a thin tinted outline; (C) as (B) with edges darkened in the shading and no outline. Grass on the meadow and the village green: instanced clumps at two densities, shells, and clumps near with shells beyond, still and in a sequence of frames in the wind. Every treatment behind render-preview switches and the debug panel, off by default.
 
 **Done when:** contact sheets per view and per treatment, the GPU time of each treatment on the walk path (lavapipe, and a block for the G14), a note on each treatment's cost and a recommendation, open D-entries for the style's choices; the default scene renders as before by a pixel diff; `npm run check` passes; Niklas chooses.
 
-Built 2026-12-05, handed over as one package. **Switches** (all off by default): `?objects=a|b|c` and `?grass=g1|g1d|g2|mix` in the app (the debug panel's _Painterly study_ changes them live once the objects' shaders are built), `TREATMENTS=` in the render preview (one picture per treatment, compound ones as `b+mix`; `OBJECTS=`, `GRASS=`), `TRY=objectsA|objectsB|objectsC|grassG1|grassG1d|grassShells|grassMix` in both benchmarks (`?benchTry=` in the app, `BENCH_TRIALS`). The objects' shaders are built for the study only when a switch asks for it before the scene is made (`painterly.compiled`), so the default scene's shaders are untouched: renders of the village, the hamlet, the walled town's road and the meadow's chase view at `6cd401d` and on the branch are equal to the byte. **Objects** (`src/render/common/models/painterly.ts`, D-272, D-273): a second, soft normal per vertex (smoothed across edges under 55°), color brushed in object space (two layers of warped daubs in three tones, fading out from 35 to 180 m), Lambert light on the soft normal with a softened terminator and a warm rim toward the sun; B keeps an outline at 0.6 of today's width in the object's own dark tone, C drops it and darkens the faces the view grazes. The planned towns' buildings (their outline a back-face hull of their own, since they had none), the structures, bridges, tunnel masonry and the walker take it. **Grass** (`src/render/world/ground/grassLayer.ts`, D-274, D-275): a field on the cube face's 1 m lattice round the camera, rebuilt every 4 m, from the ground's biome color, the painted ground, forest, fields, lakes, paved ground and a planned town's streets, buildings and greens (`CityLayer.grassTester`); G1 instanced clumps of seven blades (42 triangles) swaying with the weather's wind and its rolling gusts; G2 twelve shells; the mix G1 to 20 m and shells to 60 m. **Renders** (`tools/out/wp249/`, `index.md`): VIEWS=painterly frames six views at noon and with the sun 8° up, for seeds 1983 and 7, a village from its green at 1.7 m, a hamlet from 35 m (lower, the eye stood in trees), a meadow, a walled town from its road at 300 m, a village under a mountain from 120 m (a new `hillvillage` target: the village with the most ground 8 to 25 km off that stays under 12°), the walker through its chase camera; sheets `objects-<view>.png` (A, B, C, B with the mix), `grass-<view>.png` (none, G1 at two densities, G2, the mix) and `wind-<view>-<treatment>.png` (seven frames 0.25 s apart, with full-size crops), drawn by `tools/painterly.preview.ts`. What reads: B and C brush the walls and soften the shaded side within about 150 m; a roof's ridge turns by less than the crease, so its shaded slope is lit like the sunny one near the ridge (the crease is the first thing to tune); beyond a few hundred meters A, B and C are alike; the thin outline is barely a pixel at 640 × 360, so B and C differ little in the sheets. The grass hides the ground on the meadow and the green in every treatment; G1 ends in a visible edge at its range, the shells show rows near the feet at noon and move as a sheet, the mix keeps blades near and cover beyond. **Cost** (the walk path on lavapipe, 640 × 352, a frame every 0.5 s, `tools/out/wp249/bench/`): GPU wait at the median 1,297 and 1,593 ms in two runs without any switch (lavapipe's spread between identical runs is over 20%), A, B and C through the study's shaders 1,544 to 1,574 ms (B in two runs), G1 1,315, G1 dense 1,785, G2 1,613, the mix 1,388 and B with the mix 1,340 ms: no treatment's GPU cost stands clear of the spread here, so the cost is the G14's to measure (the block in the handover). The CPU per frame is clearer: at the median 20 ms without grass, 28 ms with G1, 32 ms dense, 36 ms with shells and 39 to 41 ms with the mix; the field's rebuild (30 to 140 ms each time) is the likely part of it and belongs in a worker or on the GPU before the carpet ships (D-275). Not done: the G14 runs; the debug panel's switches in a browser (not run here); the second seed's meadow target is red, dry ground where the grass's green does not belong (the field's greenness mask lets it through), a known gap of the study; D-276 asks where the results go.
+**First version, built** 2026-12-05 (signed off 2026-12-06 with the fixes below; D-272, D-274, D-275 hold, D-273 and D-276 superseded by D-287 and D-291). **Switches** (all off by default): `?objects=a|b|c` and `?grass=g1|g1d|g2|mix` in the app (the debug panel's _Painterly study_ changes them live once the objects' shaders are built), `TREATMENTS=` in the render preview (one picture per treatment, compound ones as `b+mix`; `OBJECTS=`, `GRASS=`), `TRY=objectsA|objectsB|objectsC|grassG1|grassG1d|grassShells|grassMix` in both benchmarks (`?benchTry=` in the app, `BENCH_TRIALS`). The objects' shaders are built for the study only when a switch asks for it before the scene is made (`painterly.compiled`), so the default scene's shaders are untouched: renders of the village, the hamlet, the walled town's road and the meadow's chase view at `6cd401d` and on the branch are equal to the byte. **Objects** (`src/render/common/models/painterly.ts`, D-272, D-273): a second, soft normal per vertex (smoothed across edges under 55°), color brushed in object space (two layers of warped daubs in three tones, fading out from 35 to 180 m), Lambert light on the soft normal with a softened terminator and a warm rim toward the sun; B keeps an outline at 0.6 of today's width in the object's own dark tone, C drops it and darkens the faces the view grazes. The planned towns' buildings (their outline a back-face hull of their own, since they had none), the structures, bridges, tunnel masonry and the walker take it. **Grass** (`src/render/world/ground/grassLayer.ts`, D-274, D-275): a field on the cube face's 1 m lattice round the camera, rebuilt every 4 m, from the ground's biome color, the painted ground, forest, fields, lakes, paved ground and a planned town's streets, buildings and greens (`CityLayer.grassTester`); G1 instanced clumps of seven blades (42 triangles) swaying with the weather's wind and its rolling gusts; G2 twelve shells; the mix G1 to 20 m and shells to 60 m. **Renders** (`tools/out/wp249/`, `index.md`): VIEWS=painterly frames six views at noon and with the sun 8° up, for seeds 1983 and 7, a village from its green at 1.7 m, a hamlet from 35 m (lower, the eye stood in trees), a meadow, a walled town from its road at 300 m, a village under a mountain from 120 m (a new `hillvillage` target: the village with the most ground 8 to 25 km off that stays under 12°), the walker through its chase camera; sheets `objects-<view>.png` (A, B, C, B with the mix), `grass-<view>.png` (none, G1 at two densities, G2, the mix) and `wind-<view>-<treatment>.png` (seven frames 0.25 s apart, with full-size crops), drawn by `tools/painterly.preview.ts`. What reads: B and C brush the walls and soften the shaded side within about 150 m; a roof's ridge turns by less than the crease, so its shaded slope is lit like the sunny one near the ridge (the crease is the first thing to tune); beyond a few hundred meters A, B and C are alike; the thin outline is barely a pixel at 640 × 360, so B and C differ little in the sheets. The grass hides the ground on the meadow and the green in every treatment; G1 ends in a visible edge at its range, the shells show rows near the feet at noon and move as a sheet, the mix keeps blades near and cover beyond. **Cost** (the walk path on lavapipe, 640 × 352, a frame every 0.5 s, `tools/out/wp249/bench/`): GPU wait at the median 1,297 and 1,593 ms in two runs without any switch (lavapipe's spread between identical runs is over 20%), A, B and C through the study's shaders 1,544 to 1,574 ms (B in two runs), G1 1,315, G1 dense 1,785, G2 1,613, the mix 1,388 and B with the mix 1,340 ms: no treatment's GPU cost stands clear of the spread here, so the cost is the G14's to measure (the block in the handover). The CPU per frame is clearer: at the median 20 ms without grass, 28 ms with G1, 32 ms dense, 36 ms with shells and 39 to 41 ms with the mix; the field's rebuild (30 to 140 ms each time) is the likely part of it and belongs in a worker or on the GPU before the carpet ships (D-275). Not done: the G14 runs; the debug panel's switches in a browser (not run here); the second seed's meadow target is red, dry ground where the grass's green does not belong (the field's greenness mask lets it through), a known gap of the study; D-276 asks where the results go.
 
 **Fixes after review** (Niklas, 2026-12-06; D-304 to D-306). The carpet takes the ground's own color and cover: a compute pass evaluates each of the field's 1 m nodes with the terrain's `LandShading.surface` (without screen derivatives) and the painted kit, from the inputs the finest tiles' vertices take (the biome's color with the zone's shift, the slope from the data's graded height, the landform masks); the clumps and shells take that albedo, dark at the base and light at the tip round it (0.7 to 1.1), and the ground's normal (P-037's rule). How much grows is the paint's own grass weight: none on crop, stubble or plowed fields, none under snow or bare ice, thinner past a slope of 0.7, a few tufts on rock; a town's greens and parks in their own ground color. The sway is slower (waves of 14 m and swells of 42 m rolling at 0.45 of the wind's speed plus 0.4 m/s, the clumps' stir at 1.7 rad/s), still from the weather's wind. The clumps are placed on the GPU, one per cell of a lattice jittered over the whole cell, and the shells cut from two jittered lattices turned against each other, their shade turning to the ground's as they sink at the range's end, so no rows, dots or line at the hand-over. Kinds by climate (D-306, prototyped): low heather where the year is cool and wet, sparse scrub on dry bare ground, tufts on rock. The field is built incrementally (D-305): the patch shifts with the eye and keeps its nodes, new ones computed nearest first within 2 ms a frame. **Renders** (`tools/out/wp249b/`, `index.md`, by `tools/grassfix.preview.ts`; VIEWS=grassfix adds an alpine moor at 1.7 m toward peaks, rock and dry ground from 30 m at 60°, a snowy slope and farmland round a village): `grass-before-after.png` (no grass and the mix, before and after, per view) and `wind-meadow.png`. The rock is bare but for tufts beside a grassed slope, the farm's crop fields bare, seed 7's red rock bare with a few tufts, the moor in low heather in its own purple, the snowy slope grassed only between the patches. **Color check** (renders without the ground cover; the carpet's mean against the ground's under it): after, luma −15% to +11% and chroma 0.5 to 9.8 (×1000) in every view; before, +17% to +100% and 64 to 252 where the study had grass. **Default scene**: the renders without the switches at `675f5aa` and after are equal to the byte (the village green and the rock), and every view's render without grass equal to the study's. **Cost** (the walk path headless on lavapipe, 320 × 176, a frame every 0.1 s, 928 frames, `bench2/`; lavapipe's own CPU per frame is 19 ms at the median, so the G14's 10 ms line does not apply here): frames with more than 45 ms of CPU (the run without grass's maximum) 1 without grass, 120 with the mix before and 26 after; over 60 ms 0, 116 and 2; the maximum 45, 458 and 66 ms; the mean 19.3, 32.5 and 25.6 ms. Not verified: the browser and the G14, the debug panel's switches, a first build after a jump (computed whole in one frame).
+
+**Revised scope** (P-037 revised, 2026-12-05; D-291). The painted saga (D-286) decides the direction, so the study turns from choosing a treatment to setting up the measurements every later package uses: the benchmark scene's stills (`VIEWS=saga`: the village green, a meadow at a forest's edge, a gorge from its floor, rolling hills from a rise, a range from 30 km over a lake, a walled town from its road at dusk, moorland in rain, the readability view, a shard's field) and its path (`tools/bench/paths/saga.json`); today's look measured on them; prototypes behind switches, off by default, of oriented terrain strokes on the meadow cover, the analytic height fog with stronger aerial perspective, and the soft glow, each against the references at the same views. The first version's grass carpet work on this package's branch (`e3c94ed`: the carpet's treatments, switches and sheets) carries over, here and into WP-2.33; D-287 needs no object treatments, since the ink outline goes. **Done when:** the sheets, the costs per switch on lavapipe and a block for the G14, a note on what to tune first; the default renders as before by a pixel diff; `npm run check` passes.
 
 ### WP-2.50 Distant forest: the painted canopy, impostors and the tiers — done
 
@@ -814,6 +825,124 @@ Signed off 2026-12-06 (Niklas: "The trees look absolutely fabulous now. There is
 P-038 (Niklas, 2026-12-06, signing off WP-2.50: "get trees to be more prevalent in the world … below the treeline, you should be able to get trees in the mountains too"). The scope, in the world's forest map (`src/world/forest.ts`, `tileSynth.ts`), each part behind its own constant: the open biomes' base density raised (temperate grassland, shrubland, savanna and wetland to about 0.3, moorland and tundra a little), so WP-2.50's glades and groves turn the steppe into open land with copses (D-301); alpine, tundra and moorland cells below the treeline take the forest their climate would give without the height class, cut by the treeline at the fine height, with a wider treeline band where the forest thins and shortens (D-302); gallery forest along rivers and lakes in dry country from the river index (D-303). A `GENERATOR_VERSION` bump; the world graph's movement and line of sight read the new map.
 
 **Done when:** the forested share of land per biome on five seeds before and after (`tools/diversity.preview.ts`); renders of a steppe, a mountain valley below the treeline, a treeline seen from the valley and a dry river, each from walking height, 300 m and 2 km, before and after; the benchmark's walk and summit on lavapipe and Niklas's G14 command block; `npm run check` passes.
+
+The packages below come from P-039, micro-terrain (2026-12-06; D-307 to D-316). Their place in the run order waits on D-316; P-039 rescoped WP-2.15, WP-2.32 and WP-2.34 above (D-312). Each ends with the `ramble` path's run and its table in P-039's appendix.
+
+### WP-2.61 Interest baseline
+
+P-039 (D-307, D-309): the interest metric (`src/world/graph/interest.ts`: records, the detector, beats, gaps, coverage, the variety per zone) with tests on synthetic routes; `tools/interest.preview.ts`; the `ramble` path; the metric in both benchmark runners; the distance at which CDLOD draws a form of a given size. Changes no world.
+
+**Done when:** P-039's appendix holds the five seeds' zone tables and the paths' numbers, and a synthetic route with a feature every 60 m scores a median gap of 11 s.
+
+### WP-2.62 Relief at 50 to 500 m
+
+P-039 (D-310): the band-pass gain and the spurs and hollows along the fall line in the tile kernel, with their CPU twin and limits (slopes under 45° on soft ground, none in channels, floodplains, folds and corridors, at most 25 m at the 95th percentile). A `GENERATOR_VERSION` bump; roads aligned anew; the bench paths laid out again.
+
+**Done when:** the slope's 95th percentile and the relief within 500 m rise on the lowland windows of `tools/lowlands.preview.ts` within the limits, the median gap on `ramble` falls, the package holds its budget on the G14 (D-315), and Niklas signs off the low-sun renders.
+
+### WP-2.63 Landform stamps: the framework, glacial and shield country
+
+P-039 (D-311): lattices per kind, gates, groups, profiles, the kernels' evaluation and the CPU twin; records in `src/world/graph/landforms.ts`; drumlins and knolls moved from the hill country into stamps, smaller and many more; hummocks, kettle ponds with their water, eskers and moraines; the variety per swarm and district.
+
+**Done when:** the GPU and the CPU agree on every stamp of a test region bit for bit, a drumlin swarm and a kame-and-kettle field render from 2.7 m and 300 m, and the metric improves on glaciated zones.
+
+### WP-2.64 Fields and boundaries
+
+P-039, section 5 (D-313 open): field systems and boundary styles per cultural region; ridge-and-furrow with its analytic normal; terraces as an analytic edit; the wall kit and its placement, clearance cairns; hedge banks (D-121).
+
+**Done when:** a village of each field system renders from its road and from 300 m at a low sun, the walls hold their budget, and no terrace or bank enters a protected channel.
+
+### WP-2.65 Streams
+
+P-039, section 5 (D-314 open): riffles and pools, cut banks and bars, stream boulders; brooks in the hollows of wet hillsides if D-314 says so. After WP-2.6, whose fords and stepping stones it shares.
+
+**Done when:** a stream walked along its bank shows riffles, a cut bank and boulders within a minute, and no stream edit raises the ground in a protected channel.
+
+### WP-2.66 Interest validation
+
+P-039 (D-307): the zone tier's interest profile per route stretch; the metric on five seeds' zones against the targets, with the failing stretches listed and rendered; the director's nudges of stamps (D-311) recorded for phase 4, none built.
+
+**Done when:** at least 80% of zones meet a 90th-percentile gap of 20 s and a quiet share of 15% on five seeds, or the appendix says which kind of ground fails and why.
+
+The packages below come from P-037's revision (2026-12-05; D-286 to D-293). Each ends with the benchmark scene's sheets and its cost table in P-037's appendix, the switches named in P-037's budget table.
+
+### WP-2.51 The painted light
+
+The painted ramp in `PlanetLighting.shadeDiffuse` and every lit material: a wrapped Lambert with an eased terminator, parameters per material class (P-037's table), the shadow side's sky light tinted toward the color script's shadow tint; smoke puffs' three toon bands become the soft ramp; an object shadow map within 120 m measured as an option for the quality tiers. **Done when:** stills 1 to 6 keep the relief legible under a low sun, side by side with today; at most 0.2 ms on the G14.
+
+### WP-2.52 The deep air
+
+An analytic exponential height fog per vertex beside the aerial perspective, pooling below the mean ground of a large neighborhood, its scattering tint warm toward the sun and cool away; the play field, middle ground and far planes with the far planes' blue-gray as the default shape, scaled per zone by the script's air (D-293: some zones hazier, some clearer); one default color script in code until WP-2.57. **Done when:** the value-plane and play-field checks pass on stills 4 and 5, and a hazy and a clear setting of the air both read on them; at most 0.2 ms.
+
+### WP-2.53 The brush kit and terrain brushwork
+
+The brush kit painted in code at startup (stroke sets in a texture array); the orientation field from the fall line, the contour and the flow (the global grid's drainage as a cube-face atlas, D-292, and the tiles' river segments); octaves of 1 m to 1 km chosen by footprint; eight axial bins, two sampled per octave; the painted kit's daubs replaced by strokes, its accents kept, `detailNoise` and the kit's second layer retired; smooth road profiles in place of the faceted ruts, crown and potholes; the micro-facets removed. No `GENERATOR_VERSION` change. **Done when:** cliffs streak down the fall line, meadows run along the contours and valley floors along their flow in stills 3 and 4; the stability check passes; the walk adds at most 0.8 ms net and the glide and the gorge nothing.
+
+### WP-2.54 Vegetation in the paint
+
+Ground cover and grass take the ground's brushed albedo at the root, computed by the terrain's own function; grass, flowers and reeds face the local up; bushes, shrubs and hedges become clumps with spherical normals; brushed crowns and bark (P-035); a transmitted warm rim on crowns against the sun; near crowns, far models and the shell on one dab scale. WP-2.33's grass carpet and WP-2.50's distant forest follow the same rules. **Done when:** grass at the forest's edge (still 2) shows no seam against the ground; crowns read as painted masses at 2, 50 and 350 m; at most 0.6 ms.
+
+### WP-2.55 Painted objects
+
+Smooth normals with creases above about 40° in the model builder; brushed materials per material class (plaster, stone, timber, thatch, tile) in world-space triplanar along each part's axes; color per part with gradients in place of per-face schemes; the ink hull removed (D-287); the walker, props, landform props, bridges, walls, portals, bores and throats repainted; P-028's cozy proportions where Niklas accepts them. **Done when:** the walled town (still 6) reads as one painting with the ground; the silhouette check still identifies every model; the town view's budgets hold, at most 0.3 ms net.
+
+### WP-2.56 Painted skies
+
+After WP-2.10. The clouds' light in three soft stops colored from the script, their edges eroded by stroke-shaped noise along the wind's shear, fewer small puffs; cirrus as brushed streaks along the upper wind; the sky's gradient graded toward the script's pair. The weather keeps deciding shape, cover and motion. **Done when:** clouds read as painted masses at noon and golden hour in stills 4 and 5; the march costs no more than 0.3 ms over today.
+
+### WP-2.57 The color script
+
+The `ColorScript` record (P-037), color and atmosphere per zone, as a default per zone derived deterministically from its recipe, climate and biome, which the director's brief overrides from phase 4 (D-288); the app resolves it at the camera (zone blend, time of day, weather, a shard stand-in) and eases changes over about 4 s; uniforms for the ramp, the air, the grade's split-toning and the clouds; a script editor in the debug panel; film grain removed (D-290). **Done when:** two neighboring zones read differently at a glance in stills 1 and 7; weather and time of day change the script without pops; at most 0.05 ms.
+
+### WP-2.58 The soft glow
+
+A wide, warm glow beside the thresholded bloom: a low knee, one more level in the chain, capped at 12% of white and scaled with each pixel's luminance, its strength and warmth from the script; a mask that keeps figures crisp. **Done when:** the glow check passes, and golden hour in still 4 glows round the sun without lifting the shadows; at most 0.4 ms.
+
+### WP-2.59 Readability
+
+The figure material: no brushwork, a crisp ramp, a rim from the sky, saturation 1.15 over the world; aerial perspective and height fog capped at a quarter within 60 m, the glow at a third; contact shadows; a selection outline colored by reaction and a ring on the ground, ready for phase 5's mobs and spells. **Done when:** the readability check passes in still 8 (3:1 at 10, 30 and 60 m against forest, snow and a sunset sky); at most 0.3 ms.
+
+The packages below come from P-040, the geology layer (D-317, D-318, D-320 to D-322, 2026-12-06): the macro terrain, integrated with P-039's micro-terrain. Their place in the run order is open (D-319, one order for both proposals). Generation time is reported, not budgeted (D-321). Each ends with the benchmark seeds' sheets (1983, 4, 6, 9, 14; `VIEWS=geology`), P-040's checks and its cost against P-040's budgets; each that changes generation bumps `GENERATOR_VERSION`.
+
+### WP-2.68 Karst towers out; the geology baseline
+
+D-318: `prop-karst-tower`, its far model, the drowned towers and the karst bay's prop crowding removed (`src/world/props.ts`, `src/data/models/prop-karst-tower*.json`, `src/render/world/props/propLayer.ts`, tests, `docs/visual-style.md`); pillars and inselbergs stay for WP-2.38. The benchmark seeds confirmed on eroded worlds; `tools/geology.preview.ts` finds the stations; `VIEWS=geology` renders them as the before set; `MODES=lithology` in `npm run maps`. **Done when:** no karst tower stands on five seeds; the baseline sheets and the cost table exist.
+
+### WP-2.69 The geological history and the rock function
+
+The `geology` stage (eras, domains, columns, dip and folds, covers) from `rng(seed, "geology")`, the record in the world cache, `rockAt` on the CPU, the lithology byte derived from it for today's readers; a cross-section drawing. **Done when:** cross-sections on the five seeds show basins, belts, plutons, flood basalt and fold belts; determinism and stream-isolation tests pass.
+
+### WP-2.70 Rock in the erosion
+
+The domain map on the global grid; the rock function at the current surface in every iteration, without the blur; erodibility and talus per rock; karst flow loss, the groundwater store and springs (`src/world/gpu/erosion.ts`, `globalPipeline.ts`). **Done when:** P-040's edge check passes; mesas, cuestas, gorges and dry valleys show in the eroded hillshade.
+
+### WP-2.71 Layered rock in the tile kernel
+
+The stratigraphic remap on dipping, folded bed planes (caprocks, mesas, buttes, cuestas, hogbacks) in place of `hillCuestas` and the 75 m strata (`tileSynth.ts`, `landformMasks.ts`); the stratigraphic coordinate for the shader. **Done when:** a mesa edge, a cuesta and a hogback read as such from the road; tiles agree across edges and levels.
+
+### WP-2.72 Rock signatures: fields and stamp kinds
+
+After P-039's stamp framework (WP-2.63), whose gates it moves onto the rock function. Continuous fields in the tile kernel: joint-guided valleys, slate crests, shale badlands, tuff gorges, serpentine hills. Stamp kinds: tors (from P-039's catalog), granite domes, dolomite towers and needles, conglomerate towers; talus fans colored and sized by their rock. Potential caves for lava tubes and sea caves (D-322). **Done when:** the station renders of each family differ at a glance on Niklas's review sheet; WP-2.71's remap and these fields within 15% per level-6 tile on lavapipe.
+
+### WP-2.73 Karst
+
+Dolines and collapse dolines (from P-039's catalog), cones and tower karst as stamps in the height field (D-318: walls up to about 80°, no overhangs); dry valleys, pavements, poljes and gorges in the kernel; drowned karst and the karst bay wonder recast; potential caves for karst systems in the world graph, for the historian and the director to pick (D-322, D-115, P-021). **Done when:** P-040's karst check passes; renders of a plateau with a gorge, a doline field, a cone karst and a tower karst at walking height, 300 m and 3 km, on Niklas's review sheet.
+
+### WP-2.74 Rock in the paint
+
+Rock palettes and brush styles in WP-2.53's kit; banding from the rock function per pixel, following the dip; weathering tints; the zone's rock palette in the color script; the aridity banding retired. **Done when:** the distinct-ranges, dip and continuity checks pass; at most 0.3 ms on the G14.
+
+### WP-2.75 Soils and vegetation from rock
+
+A soil class per global cell from rock or cover, climate and slope; forest density, species mix, grass tone and farmland read it; the serpentine barrens, heath on quartzite, vineyards on volcanic flanks; with WP-2.60. **Done when:** renders of a serpentine barren, a limestone downland and a basalt valley at walking height; the forest share per soil on five seeds.
+
+### WP-2.76 Building stone and resources
+
+Each settlement's stone into the settlement kit's materials and palettes (a plain export, Rule 14); quarries placed by stone; resource sites and formations in the world graph. **Done when:** a limestone, a granite, a slate and a tuff town from their roads; resource maps on the seeds.
+
+### WP-2.77 Geological signatures of zones
+
+Each zone's signature (rocks, signature landforms, formations, palette), its blandness score, and the record the director will read in phase 4. **Done when:** a table per seed of zones and signatures, with the count of bland zones.
 
 ## Phase 3: History simulation — next
 
