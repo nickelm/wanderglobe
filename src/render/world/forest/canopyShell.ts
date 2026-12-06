@@ -33,6 +33,7 @@
 import { DoubleSide, MeshBasicNodeMaterial } from 'three/webgpu';
 import type { Node } from 'three/webgpu';
 import {
+  abs,
   clamp,
   Discard,
   float,
@@ -42,6 +43,7 @@ import {
   If,
   length,
   max,
+  min,
   mix,
   modelWorldMatrix,
   normalize,
@@ -55,12 +57,18 @@ import {
 } from 'three/tsl';
 import { CANOPY_THRESHOLD, EDGE_RISE, LUMP, LUMP_CELL } from '../../../world/canopy';
 import { FALL, foliage, leafless } from './foliage';
+import { canopyLight, FEATHER, paintCanopy, rampColor, SILHOUETTE } from './canopyPaint';
+import { FOREST_TIERS } from './impostorMaterial';
+import { hexToLinear, MODEL_COLORS } from '../../common/models/palettes';
 import { LAPSE_RATE } from '../../../world/climate';
 import {
   crownNoiseNode,
   lumpGradientNode,
   sharesNode,
+  forestCoverNode,
+  slopeOfNormal,
   standNode,
+  standPairNode,
   standTopNode,
 } from '../../common/canopyNode';
 import type { ClimateTexture } from '../../common/climateTexture';
@@ -97,6 +105,18 @@ type F = Node<'float'>;
 type U = Node<'uint'>;
 type V3 = Node<'vec3'>;
 
+/**
+ * The leaf ramps' dark and light ends against their middle, per channel in linear light, from the
+ * kit's palette (D-253): the shell's clumps run over the same values as the near crowns, about
+ * the land's canopy colors (which the GUI may change).
+ */
+function rampRatio(dark: string, mid: string, light: string): [number[], number[]] {
+  const [d, m, l] = [dark, mid, light].map((k) => hexToLinear(MODEL_COLORS[k]!));
+  return [d!.map((v, i) => v / m![i]!), l!.map((v, i) => v / m![i]!)];
+}
+const CONIFER_RAMP = rampRatio('leaf-conifer-dark', 'leaf-conifer', 'leaf-conifer-light');
+const BROADLEAF_RAMP = rampRatio('leaf-dark', 'leaf', 'leaf-light');
+
 /** Settings shared by the shell's materials, so GUI changes survive world changes. */
 export class CanopyStyle {
   /** 0 hides the shell. */
@@ -104,10 +124,25 @@ export class CanopyStyle {
   /** Shell drawn within this distance of the camera (m), flattening over the last `fade`. */
   readonly range = uniform(12_000);
   readonly fade = uniform(3_000);
-  /** Within this distance the shell is the understory under instanced crowns (0: none). */
+  /**
+   * The old understory (before WP-2.50, `tiers` 0): within this distance the shell sinks to
+   * `understory` of H under the instanced crowns (0: none).
+   */
   readonly nearRadius = uniform(0);
-  /** The understory's height as a share of H. */
   readonly understory = uniform(0.6);
+  /**
+   * The forest's tiers (WP-2.50, D-277; 0: the understory as before). The trees stand ready
+   * within `treeReach` m (0: no trees drawn); the shell is absent within `near` or the trees'
+   * reach, whichever is less, rises over `rise` to `sink` of H, so the impostors' crowns stand
+   * out of it as they dither away, and to full height from `fullFrom` to `fullTo`.
+   */
+  readonly tiers = uniform(1);
+  readonly treeReach = uniform(0);
+  readonly near = uniform(FOREST_TIERS.shellNear);
+  readonly rise = uniform(FOREST_TIERS.shellRise);
+  readonly sink = uniform(FOREST_TIERS.shellSink);
+  readonly fullFrom = uniform(FOREST_TIERS.shellFull[0]);
+  readonly fullTo = uniform(FOREST_TIERS.shellFull[1]);
   /** Lanes along roads: this far beyond the pavement's edge (m). */
   readonly roadMargin = uniform(6);
   /** The world's canopy seed (`canopySeed`). */
@@ -120,6 +155,8 @@ export class CanopyStyle {
    * benchmark (`OFF=canopyShading`).
    */
   readonly shading = uniform(1);
+  /** 1 paints the shell as clumps of crowns (WP-2.50), 0 shades it as WP-2.42c did. */
+  readonly paint = uniform(1);
 }
 
 export interface CanopyShellDeps {
@@ -171,7 +208,13 @@ export function canopyShellMaterial(d: CanopyShellDeps): MeshBasicNodeMaterial {
     // The shell rises from the ground to the canopy inside the forest:
     // on the least density around the vertex, so a vertex next to open ground stays on the
     // ground and the slope lies a cell inside the edge, behind the edge trees.
-    const inner = inputs.canopyEdge;
+    // Through the clearings and the steep ground (D-296, D-297), as the trees read it.
+    const inner = forestCoverNode(
+      sea,
+      inputs.canopyEdge,
+      slopeOfNormal(inputs.normal, radial as V3),
+      seed,
+    );
     const lift = smoothstep(CANOPY_THRESHOLD, CANOPY_THRESHOLD + EDGE_RISE, inner);
     const dist = length(modelWorldMatrix.mul(vec4(ground, 1)).xyz);
     // 0 within the understory's reach, 1 beyond it.
@@ -182,9 +225,20 @@ export function canopyShellMaterial(d: CanopyShellDeps): MeshBasicNodeMaterial {
       float(1),
     );
     const far = smoothstep(style.range, style.range.sub(style.fade), dist);
-    const share = mix(style.understory, float(1), outer);
+    const understory = mix(style.understory, float(1), outer);
+    // The tiers (D-277): nothing within the trees' reach, then under the impostors' crowns,
+    // then full height past the crests' trees.
+    const start = min(style.near, style.treeReach);
+    const tiered = smoothstep(start, start.add(style.rise), dist).mul(
+      mix(style.sink, float(1), smoothstep(style.fullFrom, style.fullTo, dist)),
+    );
+    const share = select(
+      style.tiers.greaterThan(0.5),
+      select(style.treeReach.greaterThan(0), tiered, float(1)),
+      understory,
+    );
     const h = top.mul(lift).mul(share).mul(far).mul(style.enabled);
-    shell.assign(vec3(outer, lift, h));
+    shell.assign(vec3(select(style.tiers.greaterThan(0.5), float(1), outer), lift, h));
     const p = ground.add(radial.mul(h));
     const ap = L.atmosphere.aerialPerspective(modelWorldMatrix.mul(vec4(p, 1)).xyz as V3);
     apInscatter.assign(ap.inscatter);
@@ -238,23 +292,82 @@ export function canopyShellMaterial(d: CanopyShellDeps): MeshBasicNodeMaterial {
     const meanT = meanTemperature(climate, rawHeight);
     const shares = sharesNode(meanT);
     const sea = radial.mul(radius) as V3;
-    const stand = standNode(sea, shares.conifer, shares.tropical, seed);
+    // The two stands round the nearest border; each clump takes one, and its kind by the
+    // stand's share of conifers (D-294, D-295).
+    const pair = standPairNode(sea, shares.conifer, shares.tropical, seed);
     // Smooth everywhere (WP-2.42c, D-230): the ground's smooth normal tilted by the canopy's
     // lumps (as tall as the shell is lifted, faded where they shrink under a few pixels).
     const lumps = lumpGradientNode(sea, seed)
       .mul(raised.mul(LUMP))
       .mul(smoothstep(2, 6, float(LUMP_CELL).div(max(footprint, 1e-3))))
       .mul(style.lumpShade.mul(style.shading));
-    const normal = bumpNormal(
-      exaggeratedNormal(inputs.normal, radial as V3, exaggeration),
-      lumps,
-    ).toVar();
-    const conifer = stand.y;
-    const canopy = mix(
+    const smooth = exaggeratedNormal(inputs.normal, radial as V3, exaggeration);
+    const lumped = bumpNormal(smooth, lumps).toVar();
+    // The painted canopy (WP-2.50): clumps of crowns, each a small dome with its own normal,
+    // dark gaps between them, their color from the kit's leaf ramps.
+    const kindOf = (standPick: F, kindPick: F) => {
+      const other = select(standPick.lessThan(pair.share), float(1), float(0));
+      const frac = mix(pair.own.y, pair.other.y, other);
+      return {
+        conifer: select(kindPick.lessThan(frac), float(1), float(0)) as F,
+        other: other as F,
+      };
+    };
+    const paint = paintCanopy(sea, lumped as V3, radial as V3, footprint as F, kindOf, seed);
+    // Unpainted, the stand's majority, as before.
+    const majority = select(pair.own.y.greaterThanEqual(0.5), float(1), float(0));
+    const conifer = mix(majority, paint.conifer, style.paint).toVar();
+    const stand = mix(pair.own, pair.other, paint.other.mul(style.paint)).toVar();
+    const painted = style.paint.mul(style.shading);
+    const normal = normalize(mix(lumped, paint.normal, painted)).toVar();
+    const view = normalize(positionWorld.negate()).toVar();
+    // The edges feather (WP-2.50): clumps drop out one by one as the density falls to the
+    // threshold, each at its own draw; at a grazing view only their cores stay, so the skyline is
+    // a row of crowns.
+    const density = forestCoverNode(
+      sea,
+      inputs.surface.w,
+      slopeOfNormal(inputs.normal, radial as V3),
+      seed,
+    );
+    const coverage = smoothstep(
+      float(CANOPY_THRESHOLD - 0.02),
+      float(CANOPY_THRESHOLD + FEATHER.width),
+      density.add(paint.draw.sub(0.5).mul(2 * FEATHER.jitter)),
+    );
+    const graze = abs(normalize(smooth).dot(view));
+    const keep = mix(float(SILHOUETTE.core), float(1.05), smoothstep(0, SILHOUETTE.graze, graze));
+    If(
+      painted
+        .greaterThan(0.5)
+        .and(paint.s.greaterThan(coverage.mul(1.06).sub(0.03)).or(paint.s.greaterThan(keep))),
+      () => {
+        Discard();
+      },
+    );
+    const ramp = (midIn: unknown, r: [number[], number[]]) =>
+      rampColor(
+        (midIn as V3).mul(vec3(...(r[0] as [number, number, number]))) as V3,
+        midIn as V3,
+        (midIn as V3).mul(vec3(...(r[1] as [number, number, number]))) as V3,
+        paint.value,
+        paint.hue,
+      );
+    const clumpColor = mix(
+      mix(
+        ramp(land.broadleafCanopy, BROADLEAF_RAMP),
+        ramp(land.coniferCanopy, CONIFER_RAMP),
+        conifer,
+      ),
+      ramp(land.rainforestCanopy, BROADLEAF_RAMP),
+      shares.tropical,
+    ).mul(paint.ao);
+    const plain = mix(
       mix(land.broadleafCanopy, land.coniferCanopy, conifer),
       land.rainforestCanopy,
       shares.tropical,
-    ).mul(mix(float(1), stand.z, style.shading));
+    );
+    const canopy = mix(plain, clumpColor, painted).mul(mix(float(1), stand.z, style.shading));
     // Deeper in the understory, darker; seen from below (the tiles' triangles face out), the
     // crowns' shaded undersides.
     const below = frontFacing.not();
@@ -302,8 +415,25 @@ export function canopyShellMaterial(d: CanopyShellDeps): MeshBasicNodeMaterial {
     });
     albedo = land.wet(albedo);
     albedo = mix(albedo, land.snowColor, snow) as V3;
-    const lit = L.shadeDiffuse(albedo, normal as unknown as V3, positionWorld as V3);
-    return L.applyAerial(lit, apInscatter as V3, apTransmittance as V3);
+    // The forest's light, shared with the trees and their impostors (WP-2.50): wrapped sunlight,
+    // the conifers' fill (as their far models'), a warm rim and light through the leaves under a
+    // low sun.
+    const at = L.at(positionWorld as V3);
+    const lit = select(
+      painted.greaterThan(0.5),
+      canopyLight(
+        L,
+        albedo,
+        normal as unknown as V3,
+        positionWorld as V3,
+        at,
+        view as unknown as V3,
+        conifer.mul(0.45) as F,
+        paint.s,
+      ),
+      L.shadeDiffuse(albedo, normal as unknown as V3, positionWorld as V3, at),
+    );
+    return L.applyAerial(lit as V3, apInscatter as V3, apTransmittance as V3);
   })();
   return m;
 }

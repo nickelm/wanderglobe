@@ -86,13 +86,13 @@ describe('the benchmark layer switch', () => {
         terrainLast: false,
         prepass: true,
         singleSided: true,
-        canopy: { enabled: u(), shading: u() },
+        canopy: { enabled: u(), shading: u(), paint: u() },
         roadStyle: { enabled: u(), profile: u() },
         land: { drifts: u(), softCover: u(), sparkle: u(), snowDepthScale: u(), fineSnow: u() },
         paint: { strength: u() },
         lod: { maxLevel: 12 },
       },
-      forest: { enabled: true },
+      forest: { enabled: true, tiers: { enabled: u() } },
       groundCover: { enabled: true },
       grass: { mode: 'off' },
       props: { enabled: true },
@@ -123,6 +123,8 @@ describe('the benchmark layer switch', () => {
     // And WP-2.45's snow depth and finer patches.
     expect(Object.values(s.terrain.land).map((x) => x.value)).toEqual([0, 0, 0, 0, 0]);
     expect(s.terrain.canopy.shading.value).toBe(0);
+    // WP-2.50's impostors and the painted canopy.
+    expect([s.forest.tiers.enabled.value, s.terrain.canopy.paint.value]).toEqual([0, 0]);
     expect(s.terrain.lod.maxLevel).toBe(10);
     // WP-2.43b's painted ground.
     expect(s.terrain.paint.strength.value).toBe(0);

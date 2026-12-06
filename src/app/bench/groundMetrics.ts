@@ -13,8 +13,8 @@
  *   Target on soft ground: under 4 m².
  * - **Passing rate.** Distinct objects whose foot passes within PASS_RADIUS (5 m) of the walker
  *   along the path, per meter walked: ground cover but grass and flowers, at least
- *   PASS_MIN_HEIGHT (0.2 m) tall, and trees with a trunk (crown-only trees stand in the canopy
- *   over a stand, not on its floor). Buildings and the large props are not counted. Targets: one
+ *   PASS_MIN_HEIGHT (0.2 m) tall, and every tree (since WP-2.50 the trees inside a stand draw
+ *   their trunks near the eye as well). Buildings and the large props are not counted. Targets: one
  *   per 3 m on soft ground, one per 10 m on rock and in deserts.
  *
  * The triangles are those of the finest terrain mesh drawn under the walker: the tile lattice of
@@ -392,7 +392,7 @@ export function passingObjectsNear(
     out.push({ id, kind, at: base.clone(), counts });
   });
   scene.forest.forEachTreeNear(point, reach, (id, key, foot) => {
-    out.push({ id, kind: key, at: foot.clone(), counts: !key.endsWith('/crown') });
+    out.push({ id, kind: key, at: foot.clone(), counts: true });
   });
   return out;
 }

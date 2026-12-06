@@ -380,8 +380,8 @@ export class DebugGui {
     t.add(view, 'prefetch').name('Prefetch (bubble, ahead)').onChange(changed);
     t.add(view, 'trees').name('Trees').onChange(changed);
     t.add(view, 'groundCover').name('Ground cover').onChange(changed);
-    t.add(view, 'treeRange', 0.2, 2, 0.1).name('Tree range (km)').onFinishChange(changed);
-    t.add(view, 'edgeTreeRange', 0.4, 4, 0.1).name('Edge tree range (km)').onFinishChange(changed);
+    t.add(view, 'treeRange', 0.05, 1, 0.01).name('Mesh tree range (km)').onFinishChange(changed);
+    t.add(view, 'edgeTreeRange', 0.5, 6, 0.1).name('Impostor range (km)').onFinishChange(changed);
     t.add(view, 'canopyShell').name('Forest canopy (shell)').onChange(changed);
     t.add(view, 'canopyRange', 2, 20, 1).name('Canopy range (km)').onFinishChange(changed);
     t.add(view, 'buildings').name('Buildings').onChange(changed);

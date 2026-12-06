@@ -34,6 +34,7 @@ import { CubeGrid } from '../core/cubeGrid';
 import { tileKeyString } from '../core/tiles';
 import { DEG, HOUR, KM, PLANET_SCALE } from '../core/units';
 import type { WorldTime } from '../core/units';
+import { FOREST_TIERS } from '../render/world/forest/impostorMaterial';
 import { Vec3d } from '../core/vec3d';
 import { makeZoneShift } from '../render/common/zoneLook';
 import { recordsOf } from '../render/world/city/cityLayer';
@@ -299,8 +300,8 @@ async function main(): Promise<void> {
     prefetch: true,
     trees: true,
     groundCover: true,
-    treeRange: 0.6,
-    edgeTreeRange: 1.2,
+    treeRange: FOREST_TIERS.meshRange / KM,
+    edgeTreeRange: FOREST_TIERS.impostorRange / KM,
     canopyShell: true,
     canopyRange: 12,
     buildings: true,
@@ -1466,8 +1467,8 @@ async function main(): Promise<void> {
       globe.terrain.prefetch.enabled = v.prefetch;
       globe.forest.enabled = v.trees;
       globe.groundCover.enabled = v.groundCover;
-      globe.forest.nearRange.value = v.treeRange * KM;
-      globe.forest.edgeRange.value = Math.max(v.edgeTreeRange, v.treeRange) * KM;
+      globe.forest.meshRange.value = v.treeRange * KM;
+      globe.forest.impostorRange.value = Math.max(v.edgeTreeRange, v.treeRange) * KM;
       globe.terrain.canopy.enabled.value = v.canopyShell ? 1 : 0;
       globe.terrain.canopy.range.value = v.canopyRange * KM;
       globe.structures.enabled = v.buildings;

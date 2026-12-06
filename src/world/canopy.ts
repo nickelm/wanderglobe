@@ -19,6 +19,13 @@
  *   young stand now and then, and a shade.
  * - **Lumps.** Value noise of `LUMP_CELL` m lifts and lowers the canopy by up
  *   to `LUMP` of its height, so the shell reads as crowns from afar.
+ * - **Rough, mixed stands** (WP-2.50, D-294, D-295). The point is warped by noise before
+ *   the Voronoi lookup, so a stand's border wanders; each stand holds a fraction of conifers
+ *   about the climate's share, pure where the climate is, mixed in the transition; and a tree
+ *   within `BORDER_MIX` m of a border may belong to the stand across it (`treeStandAt`).
+ * - **Clearings and slopes** (D-296, D-297). `forestCover` opens clearings where the
+ *   forest density is moderate (rarely where it is dense) and thins the forest on steep
+ *   ground, in spots, from the density every consumer reads.
  *
  * All randomness is an integer hash of lattice cells and a seed: the GPU
  * reproduces it bit for bit, so CPU and GPU pick the same stands.
@@ -44,6 +51,36 @@ export const STAND_HEIGHTS = {
 } as const;
 /** Stand shade (albedo multiplier): lowest and spread. */
 export const STAND_SHADE = [0.86, 0.28] as const;
+/** The stands' borders wander (D-294): the point moves by value noise of `cell` m, up to `amp` m. */
+export const STAND_WARP = { cell: 130, amp: 70 } as const;
+/** Within this distance of a stand's border (m) a tree may belong to the stand across it (D-294). */
+export const BORDER_MIX = 45;
+/**
+ * Clearings (D-296): signed value noise of two octaves (cells m, weights; in about −1..1, most of
+ * it within ±0.4) opens the forest where it exceeds a threshold that rises with the density,
+ * from `sparse` at density 0.45 to `dense` in full forest, over `width`, lowering the density by
+ * up to `depth`. About 9% of full forest opens in glades, 40% of land at density 0.7, 70% at 0.5.
+ */
+export const CLEARING = {
+  cells: [200, 60],
+  weights: [0.65, 0.35],
+  sparse: -0.2,
+  dense: 0.25,
+  width: 0.15,
+  depth: 0.8,
+} as const;
+/**
+ * Steep ground (D-297): the forest thins over slopes (m/m) from `from` to `to`, the slope taken
+ * `spots` of the clearings' noise higher or lower, so a forested mountainside is spotty.
+ */
+export const STEEP = { from: 0.5, to: 1.0, spots: 0.45 } as const;
+/**
+ * The edge's roughness (D-299): value noise of `cell` m moves the density by up to `amp` times
+ * 4f(1 − f), most at density 0.5 and none at 0 or 1. The density map steps from open land to
+ * forest within about one of its 48 m samples, so the edge wanders within that ramp, about ±20 m
+ * (a standard deviation of 13 m), enough to break the straight runs between the samples.
+ */
+export const EDGE_ROUGH = { cell: 40, amp: 1.2 } as const;
 
 /** The 32-bit seed the canopy hash uses for a world. */
 export function canopySeed(worldSeed: WorldSeed): number {
@@ -75,14 +112,19 @@ export const SEED_SITE = 0;
 export const SEED_STAND = 0x51ed27;
 export const SEED_LUMP = 0x2c1b3c;
 export const SEED_SHADE = 0x7a3d91;
+export const SEED_WARP = 0x2b7e15;
+export const SEED_CLEARING = 0x4c1e3a;
+export const SEED_EDGE = 0x5d3b29;
 
 export interface Stand {
   /** The stand's lattice cell, for seeding what grows in it. */
   cell: [number, number, number];
   /** The stand's hash (SEED_STAND), for further draws. */
   hash: number;
-  /** 1 for a conifer stand, 0 for broadleaf. */
+  /** 1 for a stand of mostly conifers, 0 for mostly broadleaf. */
   conifer: number;
+  /** The stand's share of conifers, 0..1 (D-295). */
+  coniferFrac: number;
   /** Mature canopy height of the stand (m), before lumps. */
   height: number;
   /** Albedo multiplier. */
@@ -197,17 +239,42 @@ export function voronoi(x: number, y: number, z: number, size: number, seed: num
   };
 }
 
-export function standAt(
+/**
+ * A stand's share of conifers (D-295): about the climate's share `conifer`, spread by the
+ * stand's draw `u` (0..1) up to the nearer of 0 and 1, pushed toward the ends so some stands are
+ * pure; the mean over stands is the climate's share, and the cold and the warmth stay pure.
+ */
+export function coniferFraction(conifer: number, u: number): number {
+  const v = smooth(0, 1, smooth(0, 1, u));
+  return Math.min(1, Math.max(0, conifer + (v - 0.5) * 2 * Math.min(conifer, 1 - conifer)));
+}
+
+/** The point the stands' lattice reads for sea-level point (x, y, z): warped (D-294). */
+export function standPoint(
   x: number,
   y: number,
   z: number,
+  seed: number,
+): [number, number, number] {
+  const s = seed ^ SEED_WARP;
+  const { cell, amp } = STAND_WARP;
+  return [
+    x + amp * canopyLumpAt(x, y, z, cell, s),
+    y + amp * canopyLumpAt(x, y, z, cell, s ^ 0x1f3),
+    z + amp * canopyLumpAt(x, y, z, cell, s ^ 0x2e7),
+  ];
+}
+
+/** The stand of lattice cell `cell`, given the conifer and tropical shares. */
+export function standOfCell(
+  cell: [number, number, number],
   conifer: number,
   tropical: number,
   seed: number,
 ): Stand {
-  const { cell } = voronoi(x, y, z, STAND_CELL, seed ^ SEED_SITE);
   const h = cellHash(cell[0], cell[1], cell[2], seed ^ SEED_STAND);
-  const isConifer = hashBits(h, 0) < conifer ? 1 : 0;
+  const coniferFrac = coniferFraction(conifer, hashBits(h, 0));
+  const isConifer = coniferFrac >= 0.5 ? 1 : 0;
   const age = hashBits(h, 10);
   const kind = isConifer ? STAND_HEIGHTS.conifer : STAND_HEIGHTS.broadleaf;
   let height = kind[0] + kind[1] * age;
@@ -216,7 +283,87 @@ export function standAt(
   const shade =
     STAND_SHADE[0] +
     STAND_SHADE[1] * hashBits(cellHash(cell[0], cell[1], cell[2], seed ^ SEED_SHADE), 0);
-  return { cell, hash: h, conifer: isConifer, height, shade };
+  return { cell, hash: h, conifer: isConifer, coniferFrac, height, shade };
+}
+
+export function standAt(
+  x: number,
+  y: number,
+  z: number,
+  conifer: number,
+  tropical: number,
+  seed: number,
+): Stand {
+  const [wx, wy, wz] = standPoint(x, y, z, seed);
+  const { cell } = voronoi(wx, wy, wz, STAND_CELL, seed ^ SEED_SITE);
+  return standOfCell(cell, conifer, tropical, seed);
+}
+
+/**
+ * The share of trees at a point that belong to the stand across the nearest border: a half on
+ * the border, none `BORDER_MIX` m inside (D-294).
+ */
+export function borderShare(edge: number): number {
+  return 0.5 * (1 - smooth(0, BORDER_MIX, edge));
+}
+
+/**
+ * The stand a tree at (x, y, z) belongs to, by its draw `pick` (0..1): its own stand's, or near a
+ * border, by `borderShare`, the neighbor's, so the border between two stands is a band where
+ * their trees mix, not a line (D-294).
+ */
+export function treeStandAt(
+  x: number,
+  y: number,
+  z: number,
+  conifer: number,
+  tropical: number,
+  seed: number,
+  pick: number,
+): Stand {
+  const [wx, wy, wz] = standPoint(x, y, z, seed);
+  const v = voronoi(wx, wy, wz, STAND_CELL, seed ^ SEED_SITE);
+  return standOfCell(pick < borderShare(v.edge) ? v.cell2 : v.cell, conifer, tropical, seed);
+}
+
+/** The clearings' noise at a sea-level point, in about [-1, 1] (D-296). */
+export function clearingNoise(x: number, y: number, z: number, seed: number): number {
+  const s = seed ^ SEED_CLEARING;
+  return (
+    CLEARING.weights[0] * canopyLumpAt(x, y, z, CLEARING.cells[0], s) +
+    CLEARING.weights[1] * canopyLumpAt(x, y, z, CLEARING.cells[1], s ^ 0x9e37)
+  );
+}
+
+/**
+ * The forest's cover at a sea-level point (D-296, D-297, D-299): the map's density `forest`,
+ * roughened at its edge (EDGE_ROUGH), thinned on
+ * ground steeper than STEEP (slope in m/m) and opened in clearings where the clearings' noise
+ * exceeds a threshold that rises with the density. Every consumer (the trees, the canopy
+ * height, the shell, the terrain's canopy shading) reads the density through this.
+ */
+export function forestCover(
+  x: number,
+  y: number,
+  z: number,
+  forest: number,
+  slope: number,
+  seed: number,
+): number {
+  if (forest <= 0) return 0;
+  const bell = 4 * forest * (1 - Math.min(forest, 1));
+  forest = Math.min(
+    1,
+    Math.max(
+      0,
+      forest + EDGE_ROUGH.amp * bell * canopyLumpAt(x, y, z, EDGE_ROUGH.cell, seed ^ SEED_EDGE),
+    ),
+  );
+  const n = clearingNoise(x, y, z, seed);
+  const t0 = CLEARING.sparse + (CLEARING.dense - CLEARING.sparse) * smooth(0.45, 0.95, forest);
+  const gap = smooth(t0, t0 + CLEARING.width, n);
+  const steep = smooth(STEEP.from, STEEP.to, slope + STEEP.spots * n);
+  return Math.max(0, forest * (1 - steep) - CLEARING.depth * gap);
 }
 
 /** Canopy lumps: value noise in [-1, 1] with a lattice of LUMP_CELL m. */
@@ -251,17 +398,20 @@ export function standTop(stand: Stand, x: number, y: number, z: number, seed: nu
 
 /**
  * The canopy height field H (m above the ground) at sea-level sphere point
- * `p`: zero where the forest density is under the threshold, the stand's
- * lumpy top where the canopy is closed.
+ * `p`: zero where the forest's cover (the map's density `forestMap` through `forestCover`, with
+ * the ground's slope in m/m) is under the threshold, the stand's lumpy top where the canopy
+ * is closed.
  */
 export function canopyHeight(
   x: number,
   y: number,
   z: number,
-  forest: number,
+  forestMap: number,
   meanT: number,
   seed: number,
+  slope = 0,
 ): number {
+  const forest = forestCover(x, y, z, forestMap, slope, seed);
   if (forest < CANOPY_THRESHOLD) return 0;
   const stand = standAt(x, y, z, coniferShare(meanT), tropicalShare(meanT), seed);
   return standTop(stand, x, y, z, seed) * (EDGE_TREES + (1 - EDGE_TREES) * edgeRise(forest));
