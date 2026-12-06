@@ -1,6 +1,6 @@
 # P-040: Geology: rock with a history
 
-Status: prioritized (D-317 and D-318 hold; D-319, the run order, open)
+Status: prioritized (D-317, D-318 and D-320 to D-322 hold; D-319, one run order with P-039, open)
 Date: 2026-12-06
 Origin: Niklas, 2026-12-06: "replace the uniform, fairly vanilla mountains with distinct geology that shapes landforms, looks, ecology, culture and narrative"; the karst towers "look bad and should be removed"
 Phase: 2 (the physical layer and its look), 3 (the historian reads the rock), 4 (the director's signatures and nudges), 6 and 7 (resources, gathering, mines as dungeons)
@@ -16,6 +16,8 @@ The questions:
 3. How do karst landforms emerge from limestone and erosion once the karst towers go, and how do karst caves feed the dungeons?
 4. How do the historian and the director read the geology, and when may the director nudge it?
 5. What may it cost, how is it judged, and in which packages is it built?
+
+**Review** (Niklas, 2026-12-06, the same day). D-317 accepted. D-318 accepted, with a clarification: karst towers may well return from the new geology, and if they are part of the height field, so much the better. Integrate with P-039, micro-terrain: this proposal is the macro terrain. Proposal files are named consistently (D-320). Generation time is not a concern, as a general rule (D-321). Caves cannot live in a height field, so the geology records potential caves that the historian and the director may pick for dungeons, empty ones included (D-322). This version carries those answers.
 
 ## What the code has today: the audit
 
@@ -66,6 +68,27 @@ rockAt(dir, height) → { unit, rock, stratum, depth, dip }
 It answers which rock lies at a point of the world, below or above today's surface, from a geological record built once per world. Erosion asks it at the current surface each iteration, so a river that cuts through a hard cap into soft shale beneath speeds up and undermines the cap. The tile kernel asks it per sample, so contacts are crisp at 6 m and a cuesta's scarp sits exactly where its hard bed meets the air. The shader asks it per pixel, so bands on a cliff follow the beds' dip and stay continuous from 2 m to 20 km. Soils, vegetation, building stone, resources, caves, the historian and the director read its outputs. Like the height function, it is a pure function of direction and height plus a small record; nothing is stored per tile.
 
 Rule 13 holds and sharpens: the landform layer now has a rock **column** under every point, with a structure; the biome still comes from climate alone; the surface character takes soil from rock and climate together.
+
+## Macro and micro terrain
+
+This proposal is the **macro terrain**; P-039 (micro-terrain) is its small scale. They share one cause, the rock, and split the work by scale and by mechanism:
+
+| Scale                  | Owner                             | Mechanism                                                                                               | Forms                                                                                                                                                                                                   |
+| ---------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 5 km and up            | P-040                             | The geological history and the global erosion reading the rock function                                 | Ranges with metamorphic cores, basins, plateaus, gorges, poljes, dry karst plateaus, the retreat of scarps                                                                                              |
+| 500 m to 5 km          | P-040                             | The tile kernel's stratigraphic remap and continuous rock fields                                        | Mesas, buttes, cuestas, hogbacks, basalt steps, slate crests, badland fields, joint-guided valleys                                                                                                      |
+| 50 to 500 m            | P-039                             | Band-pass gain and fall-line hollows (D-310), damped or sharpened by the rock's hardness and face angle | Spurs and hollows, sharper on hard rock, softer on shale and covers                                                                                                                                     |
+| 10 m to 1 km, discrete | P-039's stamps, kinds from both   | A point process per kind (D-311), gated by the rock function                                            | P-039's knolls, drumlins, eskers, kettles, gullies, talus fans, dunes; P-040's tors, granite domes, dolomite towers and needles, karst towers and cones, dolines, collapse dolines, conglomerate towers |
+| Under 10 m             | P-039 (meso, micro) and the paint | Meso relief, marks, brushwork                                                                           | Clints and grikes, scree, joint lines, bands                                                                                                                                                            |
+
+Four rules make them one system:
+
+1. **One cause.** P-039's gates read the rock function (rock, hardness, solubility, joint directions, dip, cover depth) in place of today's lithology byte and blurred masks, once WP-2.69 lands. A tor stands where granite with wide joints crops out on a crest, not where a mask passes 0.9.
+2. **One record.** Discrete rock forms are stamps, enumerable on the CPU and recorded in the graph (`landforms.ts`, D-311). A **formation** (Narrative integration) is a stamp or a group of stamps, or a stretch of a continuous form (a cuesta's scarp, a gorge), with a striking score; the interest metric (D-309) counts formations as features, and the historian and the director read the same records.
+3. **One order.** The macro forms come first and set the ground the stamps sit on: erosion, the remap, the hill country, the exaggeration, the stamps, the edits, the channels last (Rule 12). The paint reads the rock function at the drawn surface, so a doline's wall shows the beds it cuts.
+4. **Two levers for the director.** Rock edits (this proposal) change what lies under a bland zone; P-039's nudges place stamps, footpaths and views. A rock edit that inserts a granite stock makes P-039's gates place tors on it, so one edit gives a formation with a cause.
+
+P-039's catalog changes accordingly: its tors, sinkholes and collapse sinkholes become P-040's kinds, built in WP-2.72 and WP-2.73 on P-039's framework; its benches and ledges on layered rock come from the stratigraphic remap (WP-2.71), and the bench stamp keeps river terraces and benches on soft rock.
 
 ## The geological history
 
@@ -133,22 +156,22 @@ Erodibility K multiplies stream-power incision (today's sandstone is 1). Talus i
 
 ### Landform signatures
 
-What each rock carves, at what scale and by which mechanism (E: emerges from the erosion's differential rates; T: the tile kernel's signature; S: a contained shape from WP-2.37's mesher; C: ground cover and props).
+What each rock carves, at what scale and by which mechanism (E: emerges from the erosion's differential rates; T: the tile kernel's continuous fields and remap; K: a stamp kind in P-039's framework, gated by the rock function; S: a contained shape from WP-2.37's mesher; C: ground cover and props).
 
 - **Limestone**: karst (next section): dolines, poljes, gorges, dry valleys, pavements, springs, caves, cone karst in the wet tropics. White cliffs streaked gray by rain.
-- **Dolomite**: pale walls and spires over scree aprons. It erodes slower than limestone and dissolves less, so it stands in massifs with vertical faces 200 to 800 m high (E), split along its wide joints into towers and needles 20 to 150 m tall (T, as ridged columns on a joint lattice where the face is steeper than 60°); pale scree cones at every gully's foot (T and C).
+- **Dolomite**: pale walls and spires over scree aprons. It erodes slower than limestone and dissolves less, so it stands in massifs with vertical faces 200 to 800 m high (E), split along its wide joints into towers and needles 20 to 150 m tall (K, on a joint lattice where the face is steeper than 60°); pale scree cones at every gully's foot (K, P-039's talus fans in dolomite's color, and C).
 - **Sandstone**: red or buff cliffs, mesas and buttes where it caps shale (E and T), alcoves and slot canyons where streams cross it (T), and, as contained shapes, arches in thin fins between parallel joints and hoodoos where a hard bed caps a soft one (S, WP-2.38). Cross-bedding shows in the paint.
-- **Granite**: domes where sheeting joints peel the rock in shells (T: smooth convex domes 100 to 600 m high on hard granite with few joints), tors on crests (T, today's 20 m tors, tied to granite and its joint lattice), boulder fields below them (C), and orthogonal valleys along the joint sets (E, a joint field biasing flow).
+- **Granite**: domes where sheeting joints peel the rock in shells (K: smooth convex domes 100 to 600 m high on hard granite with few joints), tors on crests (K, P-039's tor, tied to granite and its joint lattice), boulder fields below them (C), and orthogonal valleys along the joint sets (E, a joint field biasing flow).
 - **Gneiss and schist**: rounded, ribbed ridges; schist in slabby dip slopes with its foliation (T); green-gray, glinting.
 - **Slate**: sharp, saw-edged crests and steep, gullied slopes of dark scree (T: crest sharpness raised; C: dark slabs).
 - **Quartzite**: the hardest ridges in a belt; white crests standing over softer valleys (E), blocky white scree (C).
 - **Marble**: white cliffs and small karst (solubility 0.6), gorges; prized quarries.
 - **Shale**: soft, smooth slopes at 20° to 35° under the cliffs of harder beds (E); badlands under a semi-arid climate, gullied at 5 to 30 m with sharp rills and rounded divides (T, today's gully shading made relief); mudflows and slumps on wet slopes (later).
-- **Evaporite**: rarely at the surface; under other beds it dissolves and the roof falls, making collapse basins and salt springs (T, small).
+- **Evaporite**: rarely at the surface; under other beds it dissolves and the roof falls, making collapse basins and salt springs (K, collapse dolines).
 - **Basalt**: stepped plateaus: each flow a cliff of columns 15 to 60 m over the bench of the weathered top below (E and T: the column's units make the steps); columnar cliffs and sea cliffs in hexagonal prisms (paint; S for a causeway wonder); canyons with stepped walls; lava tubes (caves).
 - **Tuff**: soft but steep: gorges with vertical walls, flat-topped ignimbrite plateaus, and fairy chimneys where a harder bed caps it (T and S); carved dwellings (settlements).
 - **Serpentine**: low, rounded, sparsely clothed hills with landslides and green-gray, rust-stained bare ground (E and T); the barrens are mostly ecology (below).
-- **Conglomerate**: rounded towers and cliffs of cobbles at range fronts (T).
+- **Conglomerate**: rounded towers and cliffs of cobbles at range fronts (K).
 
 **Differential erosion.** The big landforms are not stamped; they emerge where hard and soft rock alternate. A hard bed over a soft one holds a steep face while the soft rock below retreats under it: with horizontal beds that gives mesas and buttes, with gentle dip (2° to 10°) cuestas with a steep scarp and a long dip slope, with steep dip (30° to 80°) hogbacks, ridges symmetric and narrow. The global erosion can only make these at 1.5 km cells, so the work is split: the erosion, reading the unblurred rock at its current surface, sets where the hard beds stand and how far the soft ones have retreated; the tile kernel then sharpens each contact to the face angle its rock holds, using the rock function's stratigraphic coordinate s = height − bed plane(dir). The kernel's remap is the one that makes today's 75 m strata, generalized from horizontal planes at fixed spacing to the column's real units on their dipping, folded planes: below a hard bed's top the surface is pulled toward a steep riser, above it toward a bench. Today's `hillCuestas` and strata become cases of it and are retired.
 
@@ -238,15 +261,17 @@ The karst towers go (D-318): the kind `prop-karst-tower`, its two specs, the dro
 
 **In the erosion (global grid).** Soluble rock loses part of its surface flow underground. Each iteration, a cell whose surface rock has solubility σ under rainfall P passes a share min(0.8, σ · P / P₀) of its flow into a groundwater store instead of its downhill neighbor, and incision there uses only the surface share. So small valleys on limestone stop cutting and hang dry, a river that arrives from non-karst ground keeps its flow and cuts a gorge (the rock holds 85° walls), and plateaus between gorges stay high and flat: the Causses' landscape. The store returns its water at **springs**, where the base of the soluble unit meets the surface above an impermeable bed (the rock function finds the contact) or at the lowest outcrop of the unit; a spring feeds its river downstream. Large closed depressions with flat floors (**poljes**, 2 to 20 km) form where a fault traps soluble rock against impermeable rock: the erosion's fill keeps them as closed basins, which the rivers stage already handles, draining through a sink.
 
-**In the tile kernel.** **Dolines** (sinkholes) of 20 to 300 m across and 5 to 80 m deep, their density rising with solubility, rainfall and flatness, aligned along joints. **Dry valleys** inherit the erosion's dead channels. **Pavements** on glaciated limestone: flat, bare rock broken into blocks along the joints (T and paint). **Cone karst** in the wet tropics: so many dolines that only rounded cones 50 to 150 m high remain between star-shaped hollows. The cones are part of the height field, so they come from the same rule as the dolines and sit on the relief where the erosion left high ground. Where the rock holds 85° faces, the cones steepen toward towers, as far as a height field with 6 m samples can draw them.
+**In the tile kernel and as stamps.** **Dolines** (sinkholes) of 20 to 300 m across and 5 to 80 m deep, as P-039's bowl stamps in swarms, their density rising with solubility, rainfall and flatness, aligned along the joints; collapse dolines with steep walls where a cave's roof has fallen. **Dry valleys** inherit the erosion's dead channels. **Pavements** on glaciated limestone: flat, bare rock broken into blocks along the joints (T, meso relief and paint). **Cone karst** in the wet tropics: so many dolines that only rounded cones 50 to 150 m high remain between star-shaped hollows; the cones are the doline swarm's complement, a dome stamp on each high point the hollows leave.
 
-**Drowned karst** (the karst bay wonder): cone karst whose hollows lie below sea level, made by the same rule on a coast that the uplift left low. The wonder then names a place the geology made, instead of crowding props round a point.
+**Tower karst, in the height field** (D-318). Where the column holds thick, pure limestone with wide joints under a wet, warm climate, and the erosion left it low and stripped of cover, the cones become **towers**: a stamp kind with near-vertical walls and a rounded or flat top, 40 to 250 m high and 60 to 400 m across, standing alone or in clusters on a plain of alluvium and doline floors, aligned along the joint sets. They are part of the height field, so they share the ground's level of detail, collision, paint and cast shadows, and the forest's slope rule (D-297) leaves their walls bare and their tops wooded without a special case. Limits: a wall can be as steep as the mesh's vertex spacing allows, about 80° at level 12 (a 100 m rise across two 3 m vertices), and less from afar, where a tower reads as a steep cone until its level arrives; undercut bases, notches at the water line and overhangs need rock meshes, which are parked (D-308). The paint carries the rest: vertical flutes, gray rain streaks, dark bands of vegetation on ledges. The karst views (`VIEWS=geology`) judge whether the height-field tower is good enough; if not, the question of meshes returns to D-308.
 
-**Caves.** Every spring and every sink is the end of a cave system. The geology stage records **cave systems** in the graph: a sink or doline field, its spring, the unit they run in, the levels (one per former valley floor, where the water table stood), the joint directions and an estimated passage length. These are the solution-cave candidates of P-025's table, now with a cause: WP-2.37's mesher builds their mouths and near passages; phase 4 chooses which become underground sites (D-115); P-021's delves and dungeons take the long ones, and the history adds what lives in them, who mined them and who was buried there. The same record holds lava tubes on basalt flows and sea caves in hard cliffs. A dungeon in karst then has a spring at one end and a sinkhole at the other, and the player can find the back door from the surface.
+**Drowned karst** (the karst bay wonder): cone and tower karst whose hollows lie below sea level, made by the same rule on a coast that the uplift left low. The wonder then names a place the geology made, instead of crowding props round a point.
+
+**Potential caves** (D-322). A height field cannot hold a cave, and the geology does not build one. It records **potential caves** in the world graph: for a karst system, the sinks or doline field, the spring, the unit the water runs in, the levels (one per former valley floor, where the water table stood), the joint directions and an estimated passage length; the same record, with its own cause, for lava tubes along basalt flows and sea caves in hard cliffs. A potential cave is a promise with a reason and nothing more: no geometry, no contents. Later stages pick from them. The historian makes some into the halls of a digging people, a sect's hiding place, a crypt or a smugglers' road; the director turns those its zones need into dungeons and sites (D-115), the long ones into P-021's delves; WP-2.37's mesher builds what is chosen as contained shapes. A chosen cave may also stay **empty**: a dungeon with nothing in it, worth exploring for its own sake. An unchosen one shows only what the surface shows, a spring or a sink. A dungeon in karst then has a spring at one end and a sinkhole at the other, and the player can find the back door from the surface.
 
 ## Narrative integration
 
-The historian and the director read the geology through the world graph (Rule 9), not the maps. The graph gains: per settlement its building stone and soil; resource sites; cave systems; **formations** (striking rock features: domes, spire groups, gorges, arches, white cliffs, black cliffs, springs, barrens) with a score for how striking they are (relief, isolation, color contrast with their surroundings, rarity in their region, visibility from roads and hubs); and per zone a **geological signature**.
+The historian and the director read the geology through the world graph (Rule 9), not the maps. The graph gains: per settlement its building stone and soil; resource sites; potential caves; **formations** (striking rock features: domes, spire groups, gorges, arches, white cliffs, black cliffs, springs, barrens) with a score for how striking they are (relief, isolation, color contrast with their surroundings, rarity in their region, visibility from roads and hubs); and per zone a **geological signature**.
 
 **The historian (phase 3)** reads:
 
@@ -264,23 +289,22 @@ The director may **nudge the rock** where a zone comes out bland, under D-045's 
 - insert a small intrusion: a granite stock of 1 to 5 km (a dome, tors), a volcanic neck (a lone black tower), a dolomite reef (a pale massif in miniature), a marble lens (a white cliff and a quarry);
 - steepen a domain's dip locally (a hogback).
 
+An edit acts through the rock function, so P-039's gates respond to it: a granite stock grows tors on its crest, a limestone inlier dolines. Rock edits and P-039's stamp nudges are the director's two levers on a bland zone, rock first.
+
 Rock edits act below the global grid: the tile kernel's signatures, the paint, the soils and the resources follow; the global erosion is not run again. That keeps the physical pipeline unsteered (Rule 10) and the nudge cheap. Each zone may take at most one nudge, within a disk of 8 km, and the director logs it with the zone brief; a nudged site is a formation the player can find, and the historian may adopt it.
 
-## Performance and generation-time budgets
+## Budgets
 
-Reference as P-037 and D-134: the reference laptop for generation, the G14 at full screen for frames; lavapipe for differences between switches.
+**Generation time is not a concern** (D-321). The geology stage, the erosion with the rock function, the potential caves and the formations may take as long as they need; they report into the timing report like every stage, so a slow one is seen, and nothing is simplified to save build time. The budgets below are for play.
 
-| Part                                            | Budget                                                                                            | Today                             |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------------- | --------------------------------- |
-| The `geology` stage on the coarse grid (worker) | ≤ 300 ms per world                                                                                | lithology 45 ms (Node, cloud)     |
-| The domain map on the global grid               | ≤ 200 ms (GPU)                                                                                    | —                                 |
-| Erosion with the rock function and karst flow   | ≤ +20% of the erosion's time                                                                      | 3.8 s at 1024² (reference laptop) |
-| The rock record in the cache                    | ≤ 4 MB per world                                                                                  | —                                 |
-| Tile synthesis, level 6, all signatures         | ≤ +15% per tile on lavapipe                                                                       | 60.8 ms (generator 12)            |
-| Shader: rock per pixel, banding, rock palettes  | ≤ 0.3 ms on the G14 at full screen, inside WP-2.53's 1.5 ms where it replaces the aridity banding | —                                 |
-| Graph: formations, resources, cave systems      | ≤ 150 ms (worker)                                                                                 | —                                 |
-| Wall time to a walkable world                   | ≤ +2 s on the reference laptop                                                                    | —                                 |
-| Memory                                          | ≤ 10 MB CPU, ≤ 6 MB GPU                                                                           | —                                 |
+Reference as P-037 and D-134: the G14 at full screen for frames; lavapipe for differences between switches.
+
+| Part                                                                             | Budget                                                                                            | Today                  |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ---------------------- |
+| Tile synthesis, level 6: the remap and rock fields (stamps under P-039's budget) | ≤ +15% per tile on lavapipe                                                                       | 60.8 ms (generator 12) |
+| Shader: rock per pixel, banding, rock palettes                                   | ≤ 0.3 ms on the G14 at full screen, inside WP-2.53's 1.5 ms where it replaces the aridity banding | —                      |
+| Memory during play                                                               | ≤ 10 MB CPU, ≤ 6 MB GPU for the rock record and the domain map                                    | —                      |
+| The rock record in the world cache                                               | ≤ 4 MB per world                                                                                  | —                      |
 
 Each part has an `OFF=` switch in the headless and browser benchmarks (`geology`, `karst`, `rockPaint`, `banding`), so its cost is measured by difference, and the frame budgets of P-037 stand.
 
@@ -308,24 +332,24 @@ WP-2.68 confirms on the eroded worlds that each seed shows what it is chosen for
 - **Dip.** The bands on a cliff in a fold belt run within 5° of the bed planes' trace on it.
 - **Continuity.** The bands and contacts match across tile edges and levels of detail within a pixel (the rock function is evaluated, not stored).
 - **Determinism.** The same seed gives the same record twice; the other stages' outputs are unchanged by the `geology` stream.
-- **Cost.** The budgets above, per switch.
+- **Cost.** The budgets above, per switch; build times reported, not judged (D-321).
 
 ## Options
 
 1. **A geology layer with a history and one rock function** (recommended). As above: a stage that builds columns with structure, the rock function in erosion, kernel and shader, and the consumers in turn. The largest change, and the only one that gives edges, dip and stories from one cause.
 2. **Richer rock per cell.** More rock kinds and per-rock tables (palette, talus, signature) on today's per-cell map, the blur reduced. Cheaper, and it fixes the color; but rock stays a surface property, so a valley never exposes a different rock, there is no dip, and caprocks and hogbacks still need stamps.
-3. **Landform stamps by rock.** Stamp mesas, domes, cuestas and spires where the rock calls for them (as P-039's landform stamps for micro-terrain propose at smaller scale). Fast to see results, but stamps do not interact with the erosion and repeat; it is the karst tower's failure on a larger scale.
+3. **Stamps for everything.** Stamp mesas, cuestas and hogbacks as well as tors and towers. Fast to see results, but large stamps do not interact with the erosion, ignore the beds and repeat: the karst tower's failure on a larger scale. Option 1 uses stamps where they belong, for discrete forms up to about a kilometer, gated by the rock (Macro and micro terrain).
 
 ## Recommendation
 
-Option 1, built in ten packages. Each ends with the benchmark seeds' sheets, the checks above and its cost; each changing generation bumps `GENERATOR_VERSION`.
+Option 1, integrated with P-039, built in ten packages. Each ends with the benchmark seeds' sheets, the checks above and its cost; each changing generation bumps `GENERATOR_VERSION`.
 
 - **WP-2.68 Karst towers out; the geology baseline.** Remove `prop-karst-tower`, its far model, the drowned towers and the karst bay's prop crowding (`props.ts`, `prop-karst-tower*.json`, `propLayer.ts`, tests, `docs/visual-style.md`); pillars and inselbergs stay for WP-2.38. The benchmark seeds confirmed on eroded worlds, `VIEWS=geology`'s stations found and rendered as the before set, `MODES=lithology` in the maps. **Done when:** no karst tower on five seeds; the baseline sheets and the cost table exist.
-- **WP-2.69 The geological history and the rock function.** The `geology` stage (eras, domains, columns, structure, covers), the record in the world cache, `rockAt` on the CPU, the lithology byte derived from it for today's readers; the cross-section tool. **Done when:** cross-sections on the five seeds show basins, belts, plutons, flood basalt and fold belts as described; determinism and stream-isolation tests pass; within 300 ms.
-- **WP-2.70 Rock in the erosion.** The domain map on the global grid, the rock function at the current surface each iteration (no blur), K and talus per rock, karst flow loss, the groundwater store and springs. **Done when:** the edge check passes; mesas, cuestas, gorges and dry valleys show in the eroded grid's hillshade on the seeds; within +20%.
+- **WP-2.69 The geological history and the rock function.** The `geology` stage (eras, domains, columns, structure, covers), the record in the world cache, `rockAt` on the CPU, the lithology byte derived from it for today's readers; the cross-section tool. **Done when:** cross-sections on the five seeds show basins, belts, plutons, flood basalt and fold belts as described; determinism and stream-isolation tests pass.
+- **WP-2.70 Rock in the erosion.** The domain map on the global grid, the rock function at the current surface each iteration (no blur), K and talus per rock, karst flow loss, the groundwater store and springs. **Done when:** the edge check passes; mesas, cuestas, gorges and dry valleys show in the eroded grid's hillshade on the seeds.
 - **WP-2.71 Layered rock in the tile kernel.** The stratigraphic remap on dipping, folded planes (caprocks, mesas, buttes, cuestas, hogbacks) replacing `hillCuestas` and the 75 m strata; the stratigraphic coordinate handed to the shader. **Done when:** renders of a mesa edge, a cuesta and a hogback from the road read as such; tiles agree across edges and levels.
-- **WP-2.72 Rock signatures in the tile kernel.** Granite domes, tors and joint valleys; basalt steps; dolomite towers and scree; slate crests; shale badlands; tuff gorges; serpentine hills; conglomerate fronts. **Done when:** the station renders of each family differ at a glance (Niklas's review sheet, keep or rework per signature); within +15% per tile with WP-2.71.
-- **WP-2.73 Karst.** Dolines, dry valleys, pavements, cone karst, drowned karst, poljes and gorges in the kernel; cave systems in the graph for WP-2.37 and phase 4; the karst bay wonder recast. **Done when:** the karst check passes; renders of a plateau with a gorge, a doline field and a cone karst; every sink reaches a spring.
+- **WP-2.72 Rock signatures: fields and stamp kinds.** After P-039's stamp framework (WP-2.63), whose gates it moves onto the rock function. Continuous fields in the kernel: joint-guided valleys, slate crests, shale badlands, tuff gorges, serpentine hills. Stamp kinds: tors (from P-039's catalog), granite domes, dolomite towers and needles, conglomerate towers; talus fans colored and sized by their rock. Potential caves for lava tubes and sea caves. **Done when:** the station renders of each family differ at a glance (Niklas's review sheet, keep or rework per signature); the remap and fields within +15% per tile with WP-2.71.
+- **WP-2.73 Karst.** Dolines and collapse dolines (from P-039's catalog), cones and towers as stamps; dry valleys, pavements, poljes and gorges in the kernel; drowned karst and the karst bay wonder recast; potential caves for karst systems in the graph (D-322). **Done when:** the karst check passes; renders of a plateau with a gorge, a doline field, a cone karst and a tower karst at walking height, 300 m and 3 km, on Niklas's review sheet; every sink reaches a spring.
 - **WP-2.74 Rock in the paint.** Rock palettes and brush styles in WP-2.53's kit, banding by the rock function per pixel following dip, weathering tints, the map's lithology mode; the aridity banding retired; P-037's color script gains the zone's rock palette. **Done when:** the distinct-ranges, dip and continuity checks pass; within 0.3 ms.
 - **WP-2.75 Soils and vegetation from rock.** The soil class per global cell; forest density, species mix, grass tone and farmland read it; the serpentine barrens; heath on quartzite; vineyards on volcanic flanks. Coordinated with WP-2.60. **Done when:** renders of a serpentine barren, a limestone downland and a basalt valley at walking height; the forest share per soil on five seeds.
 - **WP-2.76 Building stone and resources.** The stone per settlement into the settlement kit's materials and palettes; quarries by stone; resource sites and formations in the graph. **Done when:** a limestone, a granite, a slate and a tuff town side by side from their roads; resource maps on the seeds.
@@ -333,7 +357,7 @@ Option 1, built in ten packages. Each ends with the benchmark seeds' sheets, the
 
 **Later phases**, without ids until their phases are planned: phase 3, the historian's readings above and the record's quarries, mines and sacred formations; phase 4, rock edits, the director's nudges and the choice of caves as underground sites; phase 6, quests at formations and mines; phase 7, gathering nodes.
 
-**Run order** (D-319, open). Recommended: WP-2.68 next, since it is small and removes what Niklas dislikes; WP-2.69 to WP-2.73 after WP-2.52 and before WP-2.53, so the brushwork is built on the rock function once instead of on aridity; WP-2.74 directly after WP-2.53; WP-2.75 with or after WP-2.60; WP-2.76 and WP-2.77 before WP-2.7, the dioramas, which will want formations and quarries. WP-2.38 narrows: the karst kind is gone, arches and hoodoos come as contained shapes from WP-2.37's mesher, and it keeps the selection of wonders. P-039's landform stamps for micro-terrain should take their kinds and places from the rock function, so the two proposals share one cause; the two sessions coordinate before either builds.
+**Run order** (D-319, open; it answers P-039's D-316 too). Macro before micro, and both before the brushwork that paints them. After WP-2.60: WP-2.68 (towers out, the baseline) and P-039's WP-2.61 (the interest baseline), which remove and measure; WP-2.69 to WP-2.71, the macro terrain; P-039's WP-2.62 (relief at 50 to 500 m) and WP-2.63 (the stamp framework, its gates on the rock function); WP-2.72 and WP-2.73, the rock and karst kinds; then the painted saga from WP-2.51 on, with WP-2.74 directly after WP-2.53 and WP-2.75 after WP-2.60's follow-ups; WP-2.76 and WP-2.77 before WP-2.7, the dioramas, which will want formations and quarries; P-039's other packages where D-316 puts them. WP-2.38 narrows: the karst kind is gone, arches and hoodoos come as contained shapes from WP-2.37's mesher, and it keeps the selection of wonders.
 
 ## Open questions
 
@@ -345,4 +369,8 @@ Option 1, built in ten packages. Each ends with the benchmark seeds' sheets, the
 
 - **D-317 holds** (Niklas, 2026-12-06): Wanderglobe adopts a geology layer: a lithology built from a simplified geological history, with bedding and dip, read through one rock function by the erosion, the tile kernel, the paint, soils and vegetation, settlements and resources, and later by the historian and the director.
 - **D-318 holds** (Niklas, 2026-12-06): the current karst towers are removed; karst emerges from the limestone profile and the erosion.
-- **D-319 open**: the packages' place in phase 2's run order.
+- **D-318 clarified** (Niklas, 2026-12-06): karst towers may return from the geology, ideally in the height field; they do, as a stamp kind with walls up to about 80°, without overhangs (Karst).
+- **D-319 open**: one run order for P-039 and P-040 together (Recommendation).
+- **D-320 holds** (Niklas, 2026-12-06): every proposal file is named `P-nnn-slug.md`; this file became `P-040-geology.md`.
+- **D-321 holds** (Niklas, 2026-12-06): generation time is not a concern, as a general rule; budgets apply to play only.
+- **D-322 holds** (Niklas, 2026-12-06): the geology records potential caves, which the historian and the director may pick for dungeons, empty ones included.

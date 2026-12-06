@@ -53,11 +53,11 @@ Ids are `P-nnn` and never reused. File names are `P-nnn-slug.md`.
 | P-022 | [Ground detail near the player](P-022-ground-detail.md)                                                  | in build order | 2          | Niklas          |
 | P-025 | [Openings in the terrain: tunnels, caves and dungeons](P-025-terrain-openings-tunnels-caves-dungeons.md) | in build order | 2–6, 9     | Niklas          |
 | P-026 | [Landmarks and megastructures](P-026-landmarks-and-megastructures.md)                                    | in build order | 2–4, 8, 9  | Niklas          |
-| P-027 | [Living adventurers](living-adventurers.md)                                                              | in build order | 3–10       | Niklas          |
+| P-027 | [Living adventurers](P-027-living-adventurers.md)                                                        | in build order | 3–10       | Niklas          |
 | P-028 | [Cozy houses](P-028-cozy-houses.md)                                                                      | open           | 2, 6       | Niklas          |
 | P-029 | [Facets only where the ground is craggy](P-029-facets-on-rock.md)                                        | done           | 2          | Niklas          |
-| P-030 | [Magic and the shards](magic-and-shards.md)                                                              | in build order | 3, 5, 9    | Niklas          |
-| P-031 | [Factions and borderlands](factions-and-borderlands.md)                                                  | in build order | 3, 4, 6, 9 | Niklas          |
+| P-030 | [Magic and the shards](P-030-magic-and-shards.md)                                                        | in build order | 3, 5, 9    | Niklas          |
+| P-031 | [Factions and borderlands](P-031-factions-and-borderlands.md)                                            | in build order | 3, 4, 6, 9 | Niklas          |
 | P-032 | [Rolling lowlands](P-032-rolling-lowlands.md)                                                            | done           | 2          | Niklas          |
 | P-033 | [Terrain textures near the ground](P-033-terrain-textures.md)                                            | done           | 2          | Niklas          |
 | P-034 | [Painterly trees](P-034-painterly-trees.md)                                                              | in build order | 2          | Niklas          |
@@ -65,5 +65,5 @@ Ids are `P-nnn` and never reused. File names are `P-nnn-slug.md`.
 | P-036 | [Roads that fit the ground](P-036-roads-that-fit-the-ground.md)                                          | parked         | 3          | Niklas          |
 | P-037 | [The painted saga](P-037-painted-saga.md)                                                                | in build order | 2, 5       | Niklas          |
 | P-038 | [More forest: groves on the steppe, trees in mountain valleys](P-038-more-forest.md)                     | in build order | 2          | Niklas          |
-| P-039 | [Micro-terrain: a notable feature every few seconds](micro-terrain.md)                                   | open           | 2, 4       | Niklas          |
-| P-040 | [Geology: rock with a history](geology.md)                                                               | prioritized    | 2–4, 6, 7  | Niklas          |
+| P-039 | [Micro-terrain: a notable feature every few seconds](P-039-micro-terrain.md)                             | open           | 2, 4       | Niklas          |
+| P-040 | [Geology: rock with a history](P-040-geology.md)                                                         | prioritized    | 2–4, 6, 7  | Niklas          |

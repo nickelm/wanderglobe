@@ -860,7 +860,7 @@ A wide, warm glow beside the thresholded bloom: a low knee, one more level in th
 
 The figure material: no brushwork, a crisp ramp, a rim from the sky, saturation 1.15 over the world; aerial perspective and height fog capped at a quarter within 60 m, the glow at a third; contact shadows; a selection outline colored by reaction and a ring on the ground, ready for phase 5's mobs and spells. **Done when:** the readability check passes in still 8 (3:1 at 10, 30 and 60 m against forest, snow and a sunset sky); at most 0.3 ms.
 
-The packages below come from P-040, the geology layer (D-317, D-318, 2026-12-06). Their place in the run order is open (D-319). Each ends with the benchmark seeds' sheets (1983, 4, 6, 9, 14; `VIEWS=geology`), P-040's checks and its cost against P-040's budgets; each that changes generation bumps `GENERATOR_VERSION`.
+The packages below come from P-040, the geology layer (D-317, D-318, D-320 to D-322, 2026-12-06): the macro terrain, integrated with P-039's micro-terrain. Their place in the run order is open (D-319, one order for both proposals). Generation time is reported, not budgeted (D-321). Each ends with the benchmark seeds' sheets (1983, 4, 6, 9, 14; `VIEWS=geology`), P-040's checks and its cost against P-040's budgets; each that changes generation bumps `GENERATOR_VERSION`.
 
 ### WP-2.68 Karst towers out; the geology baseline
 
@@ -868,23 +868,23 @@ D-318: `prop-karst-tower`, its far model, the drowned towers and the karst bay's
 
 ### WP-2.69 The geological history and the rock function
 
-The `geology` stage (eras, domains, columns, dip and folds, covers) from `rng(seed, "geology")`, the record in the world cache, `rockAt` on the CPU, the lithology byte derived from it for today's readers; a cross-section drawing. **Done when:** cross-sections on the five seeds show basins, belts, plutons, flood basalt and fold belts; determinism and stream-isolation tests pass; the stage within 300 ms.
+The `geology` stage (eras, domains, columns, dip and folds, covers) from `rng(seed, "geology")`, the record in the world cache, `rockAt` on the CPU, the lithology byte derived from it for today's readers; a cross-section drawing. **Done when:** cross-sections on the five seeds show basins, belts, plutons, flood basalt and fold belts; determinism and stream-isolation tests pass.
 
 ### WP-2.70 Rock in the erosion
 
-The domain map on the global grid; the rock function at the current surface in every iteration, without the blur; erodibility and talus per rock; karst flow loss, the groundwater store and springs (`src/world/gpu/erosion.ts`, `globalPipeline.ts`). **Done when:** P-040's edge check passes; mesas, cuestas, gorges and dry valleys show in the eroded hillshade; at most 20% more erosion time.
+The domain map on the global grid; the rock function at the current surface in every iteration, without the blur; erodibility and talus per rock; karst flow loss, the groundwater store and springs (`src/world/gpu/erosion.ts`, `globalPipeline.ts`). **Done when:** P-040's edge check passes; mesas, cuestas, gorges and dry valleys show in the eroded hillshade.
 
 ### WP-2.71 Layered rock in the tile kernel
 
 The stratigraphic remap on dipping, folded bed planes (caprocks, mesas, buttes, cuestas, hogbacks) in place of `hillCuestas` and the 75 m strata (`tileSynth.ts`, `landformMasks.ts`); the stratigraphic coordinate for the shader. **Done when:** a mesa edge, a cuesta and a hogback read as such from the road; tiles agree across edges and levels.
 
-### WP-2.72 Rock signatures in the tile kernel
+### WP-2.72 Rock signatures: fields and stamp kinds
 
-Granite domes, tors and joint valleys; basalt steps; dolomite towers and scree; slate crests; shale badlands; tuff gorges; serpentine hills; conglomerate fronts. **Done when:** the station renders of each family differ at a glance on Niklas's review sheet; WP-2.71 and this together within 15% per level-6 tile on lavapipe.
+After P-039's stamp framework (WP-2.63), whose gates it moves onto the rock function. Continuous fields in the tile kernel: joint-guided valleys, slate crests, shale badlands, tuff gorges, serpentine hills. Stamp kinds: tors (from P-039's catalog), granite domes, dolomite towers and needles, conglomerate towers; talus fans colored and sized by their rock. Potential caves for lava tubes and sea caves (D-322). **Done when:** the station renders of each family differ at a glance on Niklas's review sheet; WP-2.71's remap and these fields within 15% per level-6 tile on lavapipe.
 
 ### WP-2.73 Karst
 
-Dolines, dry valleys, pavements, cone karst, drowned karst, poljes and gorges; cave systems in the world graph for WP-2.37, the underground sites of D-115 and P-021; the karst bay wonder recast as drowned karst. **Done when:** P-040's karst check passes; renders of a plateau with a gorge, a doline field and a cone karst.
+Dolines and collapse dolines (from P-039's catalog), cones and tower karst as stamps in the height field (D-318: walls up to about 80°, no overhangs); dry valleys, pavements, poljes and gorges in the kernel; drowned karst and the karst bay wonder recast; potential caves for karst systems in the world graph, for the historian and the director to pick (D-322, D-115, P-021). **Done when:** P-040's karst check passes; renders of a plateau with a gorge, a doline field, a cone karst and a tower karst at walking height, 300 m and 3 km, on Niklas's review sheet.
 
 ### WP-2.74 Rock in the paint
 

@@ -131,6 +131,7 @@ Flat shading and faceted surfaces, matching the existing terrain generator; low-
 ### D-029 · 2026-11-26 · holds · The procedural globe is the physical layer; the whole pipeline runs in a few minutes
 
 Wanderglobe treats the extracted generator as the physical layer and adds cultural, historical and gameplay layers above it. The target is the full pipeline, including history and director passes, within a few minutes on a typical machine, producing a world that saves and reloads from a seed. (Section 4; the budget itself is D-048.)
+**Its clause on a few minutes superseded 2026-12-06 by D-321:** generation time is not a concern; the pipeline may take as long as it needs.
 
 ### D-030 · 2026-11-26 · holds · A history simulation runs after the physical world
 
@@ -212,7 +213,7 @@ _Refined 2026-11-27 by D-065: the work lands in several phase-2 packages, railwa
 
 ## Open
 
-### D-048 · 2026-11-26 · holds · Generation time budget
+### D-048 · 2026-11-26 · superseded · Generation time budget
 
 **Question.** The design says generation "currently takes minutes" and targets a few minutes for the whole pipeline including history and director (Section 4). The README says about a minute for the first generation and seconds from cache; stage timings exist but are not reported. **Recommendation.** Measure in WP-1.5, then set a budget: about one minute for the physical world, one for history, one for the director and its specialists, on a mid-range laptop.
 
@@ -221,6 +222,7 @@ _Measured 2026-11-27 (WP-1.5; `docs/world-design.md`, "Generation time")._ On th
 **Decision** (Niklas, 2026-11-27). No binding budget for now: the time to generate a world matters little in the first round. The figures above stay as guidance, every pass reports into the same timing report, and the question returns when the history simulation and the director exist, or at the latest in phase 10. The railways go in WP-2.1 as planned, and the alignment pool takes more workers (D-084).
 
 Refined by D-208 (2026-12-02): the history simulation may take a long time to run; the physical world and the director keep the aim of a few minutes.
+**Superseded 2026-12-06 by D-321:** no stage has a time budget; generation may take time.
 
 ### D-049 · 2026-11-26 · holds · UI typeface and panels
 
@@ -1133,7 +1135,7 @@ So: every terrain face takes the smooth normal (D-226); there are no cragginess 
 
 ## Decisions on P-027, living adventurers
 
-Niklas changed the design on 2026-12-01: the world is populated by simulated adventurers in one shared timeline, and the player controls adventurers of one faction. D-148 to D-156 record his decisions; P-027 (`docs/proposals/living-adventurers.md`) fills them in, and `docs/design.md` (version 0.2, Sections 1, 2, 6 to 8, 10 to 15, 17 and 18) carries them. No code changes with them.
+Niklas changed the design on 2026-12-01: the world is populated by simulated adventurers in one shared timeline, and the player controls adventurers of one faction. D-148 to D-156 record his decisions; P-027 (`docs/proposals/P-027-living-adventurers.md`) fills them in, and `docs/design.md` (version 0.2, Sections 1, 2, 6 to 8, 10 to 15, 17 and 18) carries them. No code changes with them.
 
 **Decision** (Niklas, 2026-12-05). As recommended.
 
@@ -1380,6 +1382,7 @@ Confirmed (Niklas, 2026-12-02, review): the shards are placed in phase 3.
 ### D-208 · 2026-12-02 · holds · The history simulation may run long
 
 **Decision** (Niklas, 2026-12-02). The history simulation may take a long time to run; that is acceptable. **Consequences** (P-031). Refines D-048 and Section 4's target of a few minutes for the whole pipeline: the physical world and the director keep that aim, the history does not. Its result is cached with the world (`worldStore.ts`), it reports into the timing report, and the build screen shows its progress.
+**Generalized 2026-12-06 by D-321** to every stage of generation.
 
 ### D-209 · 2026-12-02 · holds · What the history produces, and its technology
 
@@ -1533,16 +1536,30 @@ Confirmed (Niklas, 2026-12-02, review): the shards are placed in phase 3.
 
 **Question.** Where WP-2.61 to WP-2.66 and the rescoped WP-2.15, WP-2.32 and WP-2.34 run. **Recommendation** (P-039, Run order). WP-2.61 after WP-2.60; WP-2.62 and WP-2.63 before WP-2.51, so the painted light and brushwork are judged on the ground they paint; WP-2.15, WP-2.64 and WP-2.32 after WP-2.5; WP-2.65 after WP-2.6; WP-2.34 where it stands; WP-2.66 after WP-2.8. WP-2.67 was reserved and is not used.
 
+_Note 2026-12-06:_ D-319 proposes one run order for P-039 and P-040 together (macro terrain before micro, both before the brushwork); deciding D-319 decides this entry.
+
 ## Decisions on P-040, the geology layer
 
 ### D-317 · 2026-12-06 · holds · A geology layer
 
-**Question.** The mountains look alike: rock is drawn per coarse cell by noise from the province (`src/world/lithology.ts`), blurred over 15 to 25 km before the erosion sees it, reduced to two blurred scalars (`layered`, `hard`) for the tile kernel, and never read by the terrain shader, which paints rock by slope and aridity (`landShading.ts`); layers are horizontal at a fixed 75 m, and nothing has a dip (P-040's audit). **Decision** (Niklas, 2026-12-06). Wanderglobe adopts a geology layer that replaces the uniform mountains with distinct geology shaping landforms, looks, ecology, culture and narrative. A `geology` stage builds a lithology from a simplified geological history (basement, old orogenies with metamorphic belts, granite plutons and serpentine slivers, layered basins of limestone, sandstone, shale, dolomite and evaporite, volcanic provinces of basalt and tuff, fold belts that tilt the layers, uplift and stripping, surface covers), with bedding and dip, and one rock function answers which rock lies at any point and height. Each rock has a profile: erodibility and talus for differential erosion (cliffs, caprocks, mesas, cuestas, hogbacks), a landform signature, a palette and brush style with bands that follow the dip, soils and vegetation, building stone and resources. The historian and the director read the geology through the world graph; the director may nudge rock locally where a zone comes out bland, under D-045. P-040 (`docs/proposals/geology.md`) holds the design, the budgets, the benchmark seeds and the packages WP-2.68 to WP-2.77. **Rationale.** One cause for edges, dip, color, soils, stone and stories; rock as a surface property cannot expose a different rock in a valley or tilt a bed, and stamps repeat (P-040, Options).
+**Question.** The mountains look alike: rock is drawn per coarse cell by noise from the province (`src/world/lithology.ts`), blurred over 15 to 25 km before the erosion sees it, reduced to two blurred scalars (`layered`, `hard`) for the tile kernel, and never read by the terrain shader, which paints rock by slope and aridity (`landShading.ts`); layers are horizontal at a fixed 75 m, and nothing has a dip (P-040's audit). **Decision** (Niklas, 2026-12-06). Wanderglobe adopts a geology layer that replaces the uniform mountains with distinct geology shaping landforms, looks, ecology, culture and narrative. A `geology` stage builds a lithology from a simplified geological history (basement, old orogenies with metamorphic belts, granite plutons and serpentine slivers, layered basins of limestone, sandstone, shale, dolomite and evaporite, volcanic provinces of basalt and tuff, fold belts that tilt the layers, uplift and stripping, surface covers), with bedding and dip, and one rock function answers which rock lies at any point and height. Each rock has a profile: erodibility and talus for differential erosion (cliffs, caprocks, mesas, cuestas, hogbacks), a landform signature, a palette and brush style with bands that follow the dip, soils and vegetation, building stone and resources. The historian and the director read the geology through the world graph; the director may nudge rock locally where a zone comes out bland, under D-045. P-040 (`docs/proposals/P-040-geology.md`) holds the design, the budgets, the benchmark seeds and the packages WP-2.68 to WP-2.77. **Rationale.** One cause for edges, dip, color, soils, stone and stories; rock as a surface property cannot expose a different rock in a valley or tilt a bed, and stamps repeat (P-040, Options).
 
 ### D-318 · 2026-12-06 · holds · The karst towers removed
 
-**Question.** `src/world/props.ts` scatters `prop-karst-tower` (one seven-sided column with a green cap, 148 m at scale 1, varied only by scale and turn) on 30% of 190 m cells of wet warm limestone, 3% of other limestone and 22% of shallow sea beside limestone, at heights unrelated to the relief. D-130 already found them out of place. **Decision** (Niklas, 2026-12-06). The current karst towers look bad and are removed: the kind, its spec and far model, the drowned towers and the karst bay's crowding of props (WP-2.68). Karst emerges instead from the limestone profile and the erosion: flow lost underground, dry valleys, gorges where rivers cross limestone, springs at the contact with impermeable beds, poljes, and in the tile kernel dolines, pavements and cone karst; karst caves are recorded as cave systems for WP-2.37, the underground sites of D-115 and P-021's delves (P-040, Karst). The sandstone pillars and inselbergs stay until WP-2.38. Narrows D-130 and WP-2.38, which no longer cover a karst kind.
+**Question.** `src/world/props.ts` scatters `prop-karst-tower` (one seven-sided column with a green cap, 148 m at scale 1, varied only by scale and turn) on 30% of 190 m cells of wet warm limestone, 3% of other limestone and 22% of shallow sea beside limestone, at heights unrelated to the relief. D-130 already found them out of place. **Decision** (Niklas, 2026-12-06). The current karst towers look bad and are removed: the kind, its spec and far model, the drowned towers and the karst bay's crowding of props (WP-2.68). Karst emerges instead from the limestone profile and the erosion: flow lost underground, dry valleys, gorges where rivers cross limestone, springs at the contact with impermeable beds, poljes, and in the tile kernel dolines, pavements and cone karst; karst caves are recorded as cave systems for WP-2.37, the underground sites of D-115 and P-021's delves (P-040, Karst). The sandstone pillars and inselbergs stay until WP-2.38. Narrows D-130 and WP-2.38, which no longer cover a karst kind. **Clarified** (Niklas, 2026-12-06, on P-040): "of course we may get karst towers from the new more advanced geology; if integrated with the height field, excellent (if it is possible)". It is possible within limits: tower karst returns as a kind of P-039's landform stamps, gated by the rock function (thick, pure limestone with wide joints, a wet warm climate, low ground the erosion left after stripping the cover), drawn into the height field with walls up to about 80° (a 100 m rise over two 3 m vertices at level 12), flat or domed tops that keep their forest, and talus and doline floors between them; undercut bases and overhangs stay out, since rock meshes are parked (D-308). Built in WP-2.73.
 
-### D-319 · 2026-12-06 · open · The geology packages in phase 2's run order
+### D-319 · 2026-12-06 · open · One run order for macro and micro terrain
 
-**Question.** Where do WP-2.68 to WP-2.77 go in phase 2's run order (D-091, D-291)? **Today** they are in the build order without a place in the run. **Recommendation** (P-040). WP-2.68 next, since it is small and removes the towers; WP-2.69 to WP-2.73 (history and rock function, erosion, layered rock, signatures, karst) after WP-2.52 and before WP-2.53, so the brushwork is built on the rock function once instead of on aridity; WP-2.74 (rock in the paint) directly after WP-2.53; WP-2.75 (soils and vegetation) with or after WP-2.60; WP-2.76 (building stone, resources) and WP-2.77 (zone signatures) before WP-2.7. P-039's landform stamps take their kinds and places from the rock function.
+**Question.** Where do P-040's packages (WP-2.68 to WP-2.77) and P-039's (WP-2.61 to WP-2.66, WP-2.15, WP-2.32, WP-2.34) go in phase 2's run order (D-091, D-291)? Niklas asked on 2026-12-06 to integrate the two: geology is the macro terrain, micro-terrain the small scale, and the stamps read the rock. This entry answers D-316 for both proposals together. **Today** the packages are in the build order without a place in the run. **Recommendation** (P-040, Macro and micro terrain). After WP-2.60: WP-2.68 (towers out, the baseline) and WP-2.61 (the interest baseline), which measure and remove; then the macro terrain, WP-2.69 to WP-2.71 (the history and rock function, rock in the erosion, layered rock in the kernel); then WP-2.62 (relief at 50 to 500 m) and WP-2.63 (the stamp framework, its gates reading the rock function); then WP-2.72 and WP-2.73 (rock and karst kinds as stamps, karst hydrology, potential caves); then the painted saga from WP-2.51 on, with WP-2.74 directly after WP-2.53 and WP-2.75 with or after WP-2.60's follow-ups; WP-2.76 and WP-2.77 before WP-2.7; P-039's WP-2.15, WP-2.64, WP-2.32, WP-2.65, WP-2.34 and WP-2.66 where D-316's proposal puts them. Macro before micro, and both before the brushwork that paints them.
+
+### D-320 · 2026-12-06 · holds · Every proposal file is named `P-nnn-slug.md`
+
+**Decision** (Niklas, 2026-12-06: "perhaps they should all be consistent"). The five proposals named without their id were renamed: `P-027-living-adventurers.md`, `P-030-magic-and-shards.md`, `P-031-factions-and-borderlands.md`, `P-039-micro-terrain.md` and `P-040-geology.md`, with every reference in the documents updated. The rule in `docs/proposals/README.md` stands for every new proposal.
+
+### D-321 · 2026-12-06 · holds · Generation time is not a concern
+
+**Decision** (Niklas, 2026-12-06, a general rule). World generation may take time. No stage of the physical pipeline, the history simulation or the director has a time budget, and no design gives up quality or depth to generate faster; the result is cached and the world reloads from its seed. Stages still report into the timing report and the build screen shows progress, so a slow stage is seen. Frame budgets during play (D-289) are unaffected. Supersedes D-048 and D-029's clause on a few minutes; generalizes D-208.
+
+### D-322 · 2026-12-06 · holds · Caves as potential caves
+
+**Decision** (Niklas, 2026-12-06, on P-040). A cave cannot be stored in a height field, so the geology does not build caves: it records **potential caves** in the world graph, each with its cause (a karst system from sink to spring, a lava tube, a sea cave, a mine's vein), its mouths on the surface, its rock, levels, joint directions and an estimated extent, and nothing else. The historian and the director pick from them in later stages and turn the chosen ones into dungeons or sites (D-115, P-021, P-025), built as contained shapes by WP-2.37's mesher; a cave may stay empty, a dungeon with nothing in it. Unpicked potential caves leave at most a mouth or a spring on the surface. Built in WP-2.73 (karst) and WP-2.72 (lava tubes, sea caves); mines come from the history (phase 3).
