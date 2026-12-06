@@ -1,6 +1,6 @@
 # Wanderglobe Design Document
 
-Title: Wanderglobe. Status: living document, version 0.8 (2026-12-05: the visual style revised to a painted saga, P-037, D-286; 2026-12-02: P-030 and P-031 accepted, D-216 to D-219 decided; 2026-12-01: living adventurers, P-027, accepted and revised twice the same day; 2026-12-02: a third review, then a brainstorm on standing orders, grouping, magic, factions, borderlands and the ending, P-030 and P-031).
+Title: Wanderglobe. Status: living document, version 0.9 (2026-12-06: interest density as a design target and rock meshes parked, P-039, D-307, D-308; 2026-12-05: the visual style revised to a painted saga, P-037, D-286; 2026-12-02: P-030 and P-031 accepted, D-216 to D-219 decided; 2026-12-01: living adventurers, P-027, accepted and revised twice the same day; 2026-12-02: a third review, then a brainstorm on standing orders, grouping, magic, factions, borderlands and the ending, P-030 and P-031).
 
 ## 1. Vision
 
@@ -46,6 +46,8 @@ P-037 holds the audit of the renderer, the material and shading table, the color
 
 The world builds on the procedural globe salvaged from an earlier project, now extracted into this repository. The globe already provides continents, erosion, drainage and rivers, road networks, settlements, clouds and weather, and a day-night cycle. Wanderglobe treats this generator as the physical layer and adds the cultural, historical and gameplay layers above it.
 
+**Interest density.** The world keeps its size, but every area is rich: along roads and paths, something worth looking at comes into view every 10 to 20 seconds of travel, as in the theme-park games Wanderglobe follows (D-307). A knoll, a pond in a hollow, a stream with a cut bank, a stone wall, a copse, a view opening over a valley: small landforms are placed by rules from rock and climate, relief between 50 and 500 m is strengthened where erosion leaves slopes smooth, and fields, walls, roads and streams carry the marks of the people who work the land. A metric measures it by sampling routes, and the director uses it to validate zones (Section 7). Flat land stays, as contrast, in a few quiet stretches. The terrain stays a heightfield with stamps, edits and props; rock outcrop, cliff and overhang meshes are parked (D-308). The design is in P-039 (`docs/proposals/micro-terrain.md`).
+
 World generation currently takes minutes. The physical pipeline and the director's passes aim to complete within a few minutes on a typical machine. The history simulation may take considerably longer, since the depth of its history matters more than its speed (D-208); its result is saved, and the world reloads from a seed.
 
 ## 5. History Simulation
@@ -76,7 +78,7 @@ The game director analyzes the generated world and arranges it for play. It inte
 
 The director delegates detailed work to specialist roles, which act like employees. Each receives a brief from the director describing a zone or site: biome, level band, story role, target mood and key landmarks. Specialists then bend the content toward that brief. Examples include a settlement planner, a set dresser, a quest writer, a naming and language specialist, an encounter designer, a landmark placer and a diorama maker, who places small authored-feeling scenes (a cottage in the woods, a cave, a traveller's last shelter, a monster camp round a cairn) at the ends of paths and trails. Each specialist will receive its own design proposal.
 
-The director may poke and nudge the world, inserting settlements, temples, castles, ruins and quest structures where the brief needs them. Before it locks a world, the director runs a simulated playthrough along the main quest path and checks the difficulty curve, travel times and pacing. If a region feels flat or a boss sits somewhere dull, it adjusts and regenerates that part. With a living population, the director also lays out each faction's start, home zones and borderlands (Section 20), and paces the world events and the race for the shards, tying the rivals' progress to the player's.
+The director may poke and nudge the world, inserting settlements, temples, castles, ruins and quest structures where the brief needs them. Before it locks a world, the director runs a simulated playthrough along the main quest path and checks the difficulty curve, travel times and pacing. It also samples every zone's roads and paths for interest density (Section 4) and repairs a stretch that falls short with small, bounded nudges: a footpath past a feature, a view opened through trees, a scene or a landform placed. If a region feels flat or a boss sits somewhere dull, it adjusts and regenerates that part. With a living population, the director also lays out each faction's start, home zones and borderlands (Section 20), and paces the world events and the race for the shards, tying the rivals' progress to the player's.
 
 ## 8. Starting Zone
 
