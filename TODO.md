@@ -1,6 +1,6 @@
 # TODO
 
-The live list. Detail lives in `docs/build-order.md` (packages) and `docs/decision-log.md` (decisions); this file says where things stand. Updated 2026-12-05.
+The live list. Detail lives in `docs/build-order.md` (packages) and `docs/decision-log.md` (decisions); this file says where things stand. Updated 2026-12-06.
 
 ## Now: Phase 2, Walkable World
 
@@ -70,8 +70,20 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 | WP-2.25  | Keybindings, settings, keyboard lock       | open   | P-019 package 6.                                                                                                         |
 | WP-2.26  | Swimming                                   | open   | P-019 package 7.                                                                                                         |
 | WP-2.27  | Gamepad                                    | open   | P-019 package 8.                                                                                                         |
+| WP-2.68  | Karst towers out; the geology baseline     | open   | P-040, D-318; run order open (D-319).                                                                                    |
+| WP-2.69  | Geological history and the rock function   | open   | P-040, D-317.                                                                                                            |
+| WP-2.70  | Rock in the erosion                        | open   | P-040.                                                                                                                   |
+| WP-2.71  | Layered rock in the tile kernel            | open   | P-040.                                                                                                                   |
+| WP-2.72  | Rock signatures in the tile kernel         | open   | P-040.                                                                                                                   |
+| WP-2.73  | Karst                                      | open   | P-040, D-318.                                                                                                            |
+| WP-2.74  | Rock in the paint                          | open   | P-040; after WP-2.53.                                                                                                    |
+| WP-2.75  | Soils and vegetation from rock             | open   | P-040; with WP-2.60.                                                                                                     |
+| WP-2.76  | Building stone and resources               | open   | P-040.                                                                                                                   |
+| WP-2.77  | Geological signatures of zones             | open   | P-040.                                                                                                                   |
 
 ## Decisions Needed
+
+- [ ] D-319: where the geology packages WP-2.68 to WP-2.77 go in phase 2's run order (P-040 recommends WP-2.68 next, WP-2.69 to WP-2.73 before WP-2.53).
 
 Open entries in `docs/decision-log.md`, each with what the code does today and a recommendation.
 

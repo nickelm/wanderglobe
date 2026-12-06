@@ -1,6 +1,6 @@
 # Wanderglobe Design Document
 
-Title: Wanderglobe. Status: living document, version 0.8 (2026-12-05: the visual style revised to a painted saga, P-037, D-286; 2026-12-02: P-030 and P-031 accepted, D-216 to D-219 decided; 2026-12-01: living adventurers, P-027, accepted and revised twice the same day; 2026-12-02: a third review, then a brainstorm on standing orders, grouping, magic, factions, borderlands and the ending, P-030 and P-031).
+Title: Wanderglobe. Status: living document, version 0.9 (2026-12-06: a geology layer, P-040, D-317, and the karst towers removed, D-318; 2026-12-05: the visual style revised to a painted saga, P-037, D-286; 2026-12-02: P-030 and P-031 accepted, D-216 to D-219 decided; 2026-12-01: living adventurers, P-027, accepted and revised twice the same day; 2026-12-02: a third review, then a brainstorm on standing orders, grouping, magic, factions, borderlands and the ending, P-030 and P-031).
 
 ## 1. Vision
 
@@ -38,6 +38,7 @@ Painterliness lives in materials, light and fog, never in a screen-space filter:
 - **Skies.** Painted-looking clouds within the cloud and weather system.
 - **Bloom.** A soft, warm full-screen glow in the spirit of World of Warcraft's, tuned per zone, never washing out the scene.
 - **Color scripts.** Each zone brief from the game director (Section 7) specifies a dominant complementary pair (orange and blue, for example), its atmosphere (the fog's color and how hazy the zone is: some clear, some misty), the bloom's strength and a mood, modulated by the time of day, the weather and nearby shards.
+- **Rock.** Each rock has its own palette and brushwork, so a granite range, a slate range and a dolomite massif read differently from afar (P-040): blocky dabs along the joints of granite, fine cleavage strokes on slate, vertical flutes on limestone, columns on basalt. On every cliff the bands of the beds follow their dip and folds, continuous from a few meters to the horizon. Settlements wear the stone they stand on.
 - **Readability.** Characters, mobs and spell effects stay crisper and more saturated than the painted world, so tab-target combat (Section 13) reads at a glance.
 
 P-037 holds the audit of the renderer, the material and shading table, the color script's format, the budgets for 60 fps, the benchmark scene and the work packages; `docs/visual-style.md` describes the code as each package lands.
@@ -45,6 +46,10 @@ P-037 holds the audit of the renderer, the material and shading table, the color
 ## 4. World Foundation
 
 The world builds on the procedural globe salvaged from an earlier project, now extracted into this repository. The globe already provides continents, erosion, drainage and rivers, road networks, settlements, clouds and weather, and a day-night cycle. Wanderglobe treats this generator as the physical layer and adds the cultural, historical and gameplay layers above it.
+
+**Geology** (P-040, D-317). Rock has a history. A geology stage builds each world's rock from a simplified geological past: a crystalline basement; old mountain belts of gneiss, schist, slate, marble and quartzite round granite cores, with occasional serpentine slivers along their sutures; basins of layered sandstone, shale, limestone, dolomite and evaporite laid down by rising and falling seas; flood basalts and tuff round rifts, hot spots and volcanic arcs; young ranges that fold and tilt the layers on their flanks; uplift that strips each region to its own depth; and covers of loess, till, alluvium and ash. Every point of the world has a column of rock beneath it, with its beds' dip, read through one rock function, the twin of the one height function. Hard and soft rock erode at different rates, so caprocks, mesas, cuestas and hogbacks emerge from the erosion rather than from stamps, and the tiles sharpen each contact to the face its rock holds. Each rock has a signature the player learns to recognize: karst with sinkholes, gorges, pavements, springs and caves in limestone; red cliffs and arches in sandstone; tors, domes and boulder fields in granite; stepped plateaus and columnar cliffs in basalt; pale spires in dolomite; soft slopes and badlands in shale; sparse barrens on serpentine. Rock gives soil, so it shapes vegetation and farming within each biome; it gives settlements their building stone and the world its quarries, ores and salt. Karst caves and old mines feed the dungeons.
+
+The history simulation and the director read the geology through the world graph rather than reacting only to terrain: cultures settle and build according to the local rock, empires fight over quarries and ore, and sacred sites form at striking formations. Every zone has a geological signature, and where one comes out bland the director may nudge the rock locally, inserting a small intrusion or raising a buried bed, within the bounds of D-045. The karst towers of the first versions are removed (D-318); karst emerges from limestone and its erosion.
 
 World generation currently takes minutes. The physical pipeline and the director's passes aim to complete within a few minutes on a typical machine. The history simulation may take considerably longer, since the depth of its history matters more than its speed (D-208); its result is saved, and the world reloads from a seed.
 

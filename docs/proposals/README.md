@@ -65,3 +65,4 @@ Ids are `P-nnn` and never reused. File names are `P-nnn-slug.md`.
 | P-036 | [Roads that fit the ground](P-036-roads-that-fit-the-ground.md)                                          | parked         | 3          | Niklas          |
 | P-037 | [The painted saga](P-037-painted-saga.md)                                                                | in build order | 2, 5       | Niklas          |
 | P-038 | [More forest: groves on the steppe, trees in mountain valleys](P-038-more-forest.md)                     | in build order | 2          | Niklas          |
+| P-040 | [Geology: rock with a history](geology.md)                                                               | prioritized    | 2–4, 6, 7  | Niklas          |
