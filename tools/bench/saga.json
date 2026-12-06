@@ -1,0 +1,128 @@
+[
+  {
+    "seed": "7",
+    "generatorVersion": 12,
+    "village": {
+      "index": 562,
+      "people": 620,
+      "lat": 0.8860380194689792,
+      "lon": -1.9079785470138755
+    },
+    "meadow": {
+      "lat": 0.8862689837456244,
+      "lon": -1.9078272425500076,
+      "heading": 0.39269908169872414,
+      "pitch": -0.03490658503988659,
+      "height": 1.7
+    },
+    "rise": {
+      "lat": 0.8861186392286615,
+      "lon": -1.9090131571347313,
+      "heading": 2.8797932657906435,
+      "pitch": -0.017453292519943295,
+      "height": 1.7
+    },
+    "gorge": {
+      "lat": 0.27189638787700554,
+      "lon": -1.4665662267497397,
+      "heading": 0.7853981633974483,
+      "pitch": 0.15707963267948966,
+      "height": 1.7
+    },
+    "lake": {
+      "lat": -0.005089243324858663,
+      "lon": 2.3894080991882793,
+      "heading": 5.759586531581287,
+      "pitch": 0.017453292519943295,
+      "height": 25
+    },
+    "moor": {
+      "lat": -0.6574623848993857,
+      "lon": 2.842466399952093,
+      "heading": 1.8325957145940461,
+      "pitch": 0.017453292519943295,
+      "height": 1.7
+    },
+    "shard": {
+      "what": "a calving glacier (the Gind Glacier), a place where a shard could land",
+      "pose": {
+        "lat": -0.7228120502414608,
+        "lon": 3.013665743297186,
+        "heading": -0.7940807545662047,
+        "pitch": -0.03490658503988659,
+        "height": 3000
+      }
+    },
+    "notes": {
+      "village": "village 562 (620 people), relief 200 m within 4 km; forest edge 170 m out on 23°, a rise 10 m over the meadow 382 m from it",
+      "rise": "the range 1591 m high 40 km off on 165°",
+      "gorge": "walls 683 m on both sides within 1.2 km, near the canyon spot",
+      "lake": "ground 6745 m above the lake 25 to 40 km beyond it",
+      "moor": "moorland with 2312 m of relief 3 to 10 km round it",
+      "shard": "a calving glacier (the Gind Glacier), a place where a shard could land"
+    }
+  },
+  {
+    "seed": "1983",
+    "generatorVersion": 12,
+    "village": {
+      "index": 1443,
+      "people": 340,
+      "lat": -1.0548494468483,
+      "lon": -2.268948465211494
+    },
+    "meadow": {
+      "lat": -1.0543794468483,
+      "lon": -2.268948465211494,
+      "heading": 0,
+      "pitch": -0.03490658503988659,
+      "height": 1.7
+    },
+    "rise": {
+      "lat": -1.0551293917320312,
+      "lon": -2.269455446137651,
+      "heading": 5.585053606381854,
+      "pitch": -0.017453292519943295,
+      "height": 1.7
+    },
+    "gorge": {
+      "lat": 0.6105812123406689,
+      "lon": -2.8503443549100393,
+      "heading": 1.5707963267948966,
+      "pitch": 0.15707963267948966,
+      "height": 1.7
+    },
+    "lake": {
+      "lat": 0.1139353212494051,
+      "lon": 1.1997823490954236,
+      "heading": 4.1887902047863905,
+      "pitch": 0.017453292519943295,
+      "height": 25
+    },
+    "moor": {
+      "lat": -0.5905820591532185,
+      "lon": -3.1400586728019078,
+      "heading": 0.5235987755982988,
+      "pitch": 0.017453292519943295,
+      "height": 1.7
+    },
+    "shard": {
+      "what": "a calving glacier (the Grarn Glacier), a place where a shard could land",
+      "pose": {
+        "lat": -0.943511855777577,
+        "lon": -2.663513267190142,
+        "heading": 2.3698983980608177,
+        "pitch": -0.03490658503988659,
+        "height": 1530.541015625
+      }
+    },
+    "notes": {
+      "village": "village 1443 (340 people), relief 177 m within 4 km; forest edge 280 m out on 0°, a rise 17 m over the meadow 395 m from it",
+      "rise": "the range 4179 m high 39 km off on 320°",
+      "gorge": "walls 363 m on both sides within 1.2 km, near the canyon spot",
+      "lake": "ground 6998 m above the lake 25 to 40 km beyond it",
+      "moor": "moorland with 2273 m of relief 3 to 10 km round it",
+      "shard": "a calving glacier (the Grarn Glacier), a place where a shard could land"
+    }
+  }
+]

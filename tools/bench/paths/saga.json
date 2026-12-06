@@ -1,0 +1,80 @@
+{
+  "name": "saga",
+  "description": "The painted saga's benchmark path (WP-2.49, P-037): across the green of village 1443 on foot to a meadow 45 m short of a forest edge (235 m), a ride up a rise 17 m over it (395 m at 15.0 m/s), facing the sun 10° up, then a glide 300 m up at 30 m/s toward the range 39 km off",
+  "seed": "1983",
+  "generatorVersion": 12,
+  "globalResolution": 512,
+  "hour": 18.1,
+  "keys": [
+    {
+      "t": 0,
+      "lat": -1.0548494468483,
+      "lon": -2.268948465211494,
+      "height": 2,
+      "pitch": -0.1
+    },
+    {
+      "t": 42.73,
+      "lat": -1.0543794468483,
+      "lon": -2.268948465211494,
+      "height": 2,
+      "pitch": -0.1
+    },
+    {
+      "t": 44.73,
+      "lat": -1.0543794468483,
+      "lon": -2.268948465211494,
+      "height": 2,
+      "pitch": -0.05,
+      "heading": -2.8198420991930897
+    },
+    {
+      "t": 71.08,
+      "lat": -1.0551293917320312,
+      "lon": -2.269455446137651,
+      "height": 2,
+      "pitch": -0.02,
+      "heading": -2.8198420991930897
+    },
+    {
+      "t": 74.08,
+      "lat": -1.0551293917320312,
+      "lon": -2.269455446137651,
+      "height": 2,
+      "pitch": 0.02,
+      "heading": -1.70056405305498
+    },
+    {
+      "t": 76.08,
+      "lat": -1.0551293917320312,
+      "lon": -2.269455446137651,
+      "height": 2,
+      "pitch": 0.02,
+      "heading": -1.70056405305498
+    },
+    {
+      "t": 79.08,
+      "lat": -1.0551293917320312,
+      "lon": -2.269455446137651,
+      "height": 2,
+      "pitch": -0.02,
+      "heading": 5.585053606381854
+    },
+    {
+      "t": 89.08,
+      "lat": -1.0546696339758237,
+      "lon": -2.2702369269691487,
+      "height": 300,
+      "pitch": -0.08,
+      "heading": 5.585053606381854
+    },
+    {
+      "t": 109.08,
+      "lat": -1.0537493340352682,
+      "lon": -2.2717960941652566,
+      "height": 300,
+      "pitch": -0.08,
+      "heading": 5.585053606381854
+    }
+  ]
+}
