@@ -79,6 +79,7 @@ import {
   fieldCellNode,
   hashBitsNode,
   valueNoiseGradient,
+  forestCoverNode,
 } from '../../common/canopyNode';
 import { latticeHashNode } from '../../common/latticeHash';
 import { earthElevationNode } from '../../common/seasons';
@@ -1133,10 +1134,18 @@ export class LandShading {
         this.rainforestCanopy,
         tropical,
       ).mul(noise.mul(0.18).add(1));
+      // The forest's cover as the trees and the shell read it: clearings and steep ground
+      // open it (WP-2.50, D-296, D-297).
+      const cover0 = forestCoverNode(
+        (i.fieldPoint ?? i.up.mul(this.radius)) as V3,
+        i.forest,
+        length(i.slope) as F,
+        this.fieldSeed as unknown as Node<'uint'>,
+      );
       const canopy = smoothstep(
         this.forestThreshold.sub(0.03),
         this.forestThreshold.add(0.03),
-        i.forest.add(noise.mul(0.08)),
+        cover0.add(noise.mul(0.08)),
       ) as F;
       evergreen = max(conifer, tropical).mul(canopy) as F;
       cover = canopy;

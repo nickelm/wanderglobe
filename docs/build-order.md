@@ -157,27 +157,29 @@ WP-2.1 to WP-2.8 come from P-016, which holds their design and the figures they 
 26. WP-2.35 Openings for every kind, and the layered ground (2.35a the openings, 2.35b the layered ground)
 27. WP-2.36 Indoor light and the transition (2.36a the light inside, 2.36b the dark clear and the culling)
 28. WP-2.49 The painterly style study (P-037)
-29. WP-2.24 Movement tuning
-30. WP-2.23 Flying mount
-31. WP-2.5 The zone tier
-32. WP-2.15 Micro-relief by terrain type
-33. WP-2.32 Meso relief
-34. WP-2.6 Footpaths and game trails
-35. WP-2.10 Clouds that move with the weather
-36. WP-2.16 GPU placement and culling; trees replace the near shell
-37. WP-2.33 The near cover layer
-38. WP-2.17 Local variation
-39. WP-2.34 Micro detail
-40. WP-2.37 Natural caves as contained shapes
-41. WP-2.38 Natural landmarks: fewer, varied, in place
-42. WP-2.7 The diorama grammar and kit
-43. WP-2.8 Ambient placement
-44. WP-2.28 Lamps and smoke
-45. WP-2.18 Impostors for lines and singles
-46. WP-2.19 Horizon-map culling and the memory governor
-47. WP-2.25 Keybindings, settings and keyboard lock
-48. WP-2.26 Swimming
-49. WP-2.27 Gamepad
+29. WP-2.50 Distant forest: the painted canopy, impostors and the tiers
+30. WP-2.60 More forest: groves on the steppe, trees in mountain valleys (P-038)
+31. WP-2.24 Movement tuning
+32. WP-2.23 Flying mount
+33. WP-2.5 The zone tier
+34. WP-2.15 Micro-relief by terrain type
+35. WP-2.32 Meso relief
+36. WP-2.6 Footpaths and game trails
+37. WP-2.10 Clouds that move with the weather
+38. WP-2.16 GPU placement and culling; trees replace the near shell
+39. WP-2.33 The near cover layer
+40. WP-2.17 Local variation
+41. WP-2.34 Micro detail
+42. WP-2.37 Natural caves as contained shapes
+43. WP-2.38 Natural landmarks: fewer, varied, in place
+44. WP-2.7 The diorama grammar and kit
+45. WP-2.8 Ambient placement
+46. WP-2.28 Lamps and smoke
+47. WP-2.18 Impostors for lines and singles
+48. WP-2.19 Horizon-map culling and the memory governor
+49. WP-2.25 Keybindings, settings and keyboard lock
+50. WP-2.26 Swimming
+51. WP-2.27 Gamepad
 
 Every terrain package (WP-2.11 to WP-2.19) ends with the benchmark of WP-1.11 and its table in P-017's appendix; every ground-detail package but the kit (WP-2.29, WP-2.30, WP-2.32 to WP-2.34) with the same benchmark and its table in P-022's appendix.
 
@@ -414,9 +416,9 @@ P-017, package 6: hillocks on soft ground first, then the other kinds one at a t
 
 **Done when:** Niklas signs off the look on the renders.
 
-### WP-2.16 GPU placement and culling; trees replace the near shell
+### WP-2.16 GPU placement and culling
 
-P-017, package 7 (D-081): compute placement of cover and trees into instance buffers, indirect draws, GPU frustum and distance culling; CPU records only for items with colliders; whole trees to about 1.5 km and the shell beyond them only.
+P-017, package 7 (D-081): compute placement of cover and trees into instance buffers, indirect draws, GPU frustum and distance culling; CPU records only for items with colliders. WP-2.50 already replaced the near shell by trees, on the CPU's placement (mesh trees to 200 m, impostors to 2.6 km, crests to 5 km, the shell beyond 2 km, D-277); this package moves that placement and its culling to the GPU and keeps WP-2.50's tiers and pattern (D-285).
 
 **Done when:** the same seed places the same items as the CPU did (a comparison test), the layers' main-thread time is under 0.5 ms, and the walk path through closed forest holds the frame budget.
 
@@ -428,7 +430,7 @@ P-017, package 8: patches with character, color patches, clustered scatter, moss
 
 ### WP-2.18 Impostors for lines and singles
 
-P-017, package 9: an atlas built at startup from the tree specs; impostors from 1.2 to 4 km with a cross-fade.
+P-017, package 9, narrowed by D-285: WP-2.50 built the atlas (D-278) and draws every tree's impostor to 2.6 km and the crests' to 5 km. What remains: hedgerows, tree rows, riverside woods and landmark trees out to 4 km in the crests' manner, from the same atlas.
 
 **Done when:** hedgerows and landmark trees read at 4 km in the `range` and summit views with no popping at the cross-fade.
 
@@ -773,6 +775,41 @@ Signed off 2026-12-04 (Niklas: "Accept your recommendations and proceed"); D-248
 P-037 (Niklas, 2026-12-05: a painterly style rather than cel shading; realistic ground and soft clouds, painterly objects; grass thick enough to hide the ground, moving in the breeze). A study, not a change of the scene: renders of the same views in several treatments of the objects and of the grass, with their cost, so the style is chosen from pictures. Views (seed 1983 and one other, noon and a low sun): a village from its green at 1.7 m, a road through hills with a farm, a meadow at a forest edge, a walled town from its road at 300 m, a mountain from afar over a settlement, the walker close up. Objects (a house, a keep, a bridge, the walker): (A) as today, facets and the ink outline; (B) soft forms, brushed color, wrapped light and a thin tinted outline; (C) as (B) with edges darkened in the shading and no outline. Grass on the meadow and the village green: instanced clumps at two densities, shells, and clumps near with shells beyond, still and in a sequence of frames in the wind. Every treatment behind render-preview switches and the debug panel, off by default.
 
 **Done when:** contact sheets per view and per treatment, the GPU time of each treatment on the walk path (lavapipe, and a block for the G14), a note on each treatment's cost and a recommendation, open D-entries for the style's choices; the default scene renders as before by a pixel diff; `npm run check` passes; Niklas chooses.
+
+### WP-2.50 Distant forest: the painted canopy, impostors and the tiers — done
+
+Niklas, 2026-12-05: the canopy shell appeared too close to the player and looked ugly; individual trees appeared too late; the shell was uniformly shaded. The scope, in his order, each step checked on three views (the forest floor at walking height, a forest edge from 350 m, a hilltop vista over forested valleys) with renders and frame times before the next: (1) a painted canopy shader for the shell, clumps from cellular noise shaded as small domes, dark gaps with soft occlusion, a warm rim and translucency at a low sun, the palette's colors per species and biome with variation per clump, feathered at edges and clearings by the density, broken against the sky; (2) octahedral impostors per species, color, normals and depth baked without light, one instanced quad per tree blending the nearest views, lit by the sun, the day and the weather, from about 150–250 m to 2–3 km and on ridge crests farther; (3) the tiers' distances and dithered cross-fades, the shell only beyond the impostors and a little below their tops, one palette and light model in all three, with every distance a tunable constant. Then, from his look in the browser the same day: the forest's pattern, stands with rough mixed borders and mixed kinds instead of Voronoi plates, glades where the forest thins, spotty forest on steep slopes, and groves in the open.
+
+**Done when:** from ground level the shell is never visible within about 2 km; no visible popping or hard seams between tiers; distant forest reads as soft, painted clumps; 60 fps on the benchmark scene in the browser; the distances and their reasons in the decision log, dated 2026-12-05.
+
+Built 2026-12-05, handed over. **The audit** (before): instanced crowns in stands and whole trees in the open to 600 m, whole edge trees to 1.2 km, far models from 350 m, and the shell from the camera's feet to 12 km, sunk to 60% of its height under the near crowns, so it showed a few meters behind the edge trees and from a hill was the whole forest. **The shell** (D-280 to D-282, `canopyPaint.ts`, `canopyShell.ts`): clumps of 8, 24 and 72 m blended by distance, each a dome with its own normal and a color from the stand's leaf ramp, gaps darkened and occluded, feathered by the density per clump, its skyline cut to the clumps' cores. **Impostors** (D-278, `impostors.ts`, `impostorMaterial.ts`): an 8 × 8 hemi-octahedral atlas per species and bare model baked on the CPU at startup in under a second, dilated into its empty texels so the mips carry no dark rims, three views blended with depth reprojection, lit by the same `canopyLight` as the mesh trees and the shell (D-281). **The tiers** (D-277, `FOREST_TIERS`): mesh trees to 200 m, impostors to 2.6 km, trees on crests to 5 km (D-279), the shell from 2 km at 0.85 of its height and at full height past 5 km; every hand-over a screen dither (D-284); every tree near the eye whole, trunk and crown (D-283). **The pattern** (D-294 to D-300, `canopy.ts`, `canopyNode.ts`, `forestLayer.ts`): stand borders warped by 70 m and mixed within 45 m; each stand's own conifer share around the climate's; glades from two octaves of noise on a threshold that rises with the density, read by the trees, the shell and the terrain's canopy shading alike; the forest thinned on slopes from 27° to 45° in spots; groves in the open; the edge roughened off the density map's contour; the ground's canopy density bilinear, as the trees read it. No `GENERATOR_VERSION` bump: the forest is drawn from the stored world, which does not change.
+
+**Renders** (seed 1983, the views in `tools/out/wp250/forest-views.json` from `tools/forestViews.preview.ts`, `VIEWS=forestviews`; noon and the sun at 8°; `-above` views from 220 m over the floor and the edge): `tools/out/wp250/before/`, `step1/` (the painted shell), `step2/` (impostors), `step3/` (the tiers), `pattern/` (the forest's pattern), `pattern2/` (the glades retuned) and `edge/` (the rough edge, D-299), with `offimp/` (`OFF=impostors`). The edge shows the change best: the old shell's green wall a few meters behind the edge trees is gone; a forest of crowns stands in its place, and from 220 m the canopy is mixed tree by tree with no cell borders. In `pattern2/` the floor from 220 m shows glades of 50 to 150 m in the closed forest and the mountainside above it in wooded bands; the edge from 220 m frays into stands, tongues and meadows with a detached stand in front; the vista's valley forest breaks into patches down its slopes. `edge/` shows the same edge after D-299 and D-300: the tree line wanders, and the ground's dark canopy stays under the crowns where it stood as straight-edged wedges outside the trunks.
+
+**Frame times** on lavapipe (ms per frame; only ratios mean anything, and runs vary by about 20%):
+
+| View             | before | step 1 | step 2 | step 3 | pattern | edge  | `OFF=impostors` |
+| ---------------- | ------ | ------ | ------ | ------ | ------- | ----- | --------------- |
+| floor            | 1,648  | 2,090  | 2,035  | 1,647  | 1,534   | 1,426 | 1,638           |
+| floor, sun at 8° | 1,695  | 1,784  | 2,100  | 1,613  | 1,390   | 1,414 | 1,753           |
+| edge             | 710    | 929    | 813    | 1,431  | 1,042   | 824   | 751             |
+| edge, sun at 8°  | 909    | 780    | 1,154  | 1,351  | 1,107   | 1,045 | 823             |
+| floor from 220 m | —      | —      | —      | —      | 1,423   | 1,158 | 1,703           |
+| edge from 220 m  | —      | —      | —      | —      | 2,087   | 1,794 | 776             |
+| vista            | 742    | 787    | 613    | 889    | 736     | —     | —               |
+| vista, sun at 8° | 763    | 831    | 618    | 861    | 746     | —     | —               |
+
+`OFF=impostors` draws the crown-only mesh trees within 200 m and the shell from the eye outward, as before the package. Against it the impostors cost about 30% at the edge at walking height and 2.3 to 2.7 times from 220 m above it, where about 100,000 of them cover most of the frame; on lavapipe every discarding fragment runs before its depth test, while a desktop GPU rejects most hidden ones early, so the G14 decides the cost (D-285). On the floor they cost nothing the runs resolve.
+
+Not verified at handover: 60 fps in the browser (no GPU here; D-285 had the G14 commands); the far shell in winter; any GPU but lavapipe.
+
+Signed off 2026-12-06 (Niklas: "The trees look absolutely fabulous now. There is likely a slowdown, but I say it is worth it."; the forest's edge from walking height in his screenshot, "to show how nice the boundary looks"). D-277 to D-284 and D-294 to D-300 hold; D-285 holds with option (b). His run on the G14's NVIDIA GPU (RTX 5070 Ti Laptop, D3D12) at 2880 × 1800: the walk at 82.2 fps with a median GPU render time of 10.6 ms (78.4 fps with `OFF=impostors`), the summit at 87.8 fps with 8.9 ms (88.0 with `OFF=impostors`). On a desktop GPU the impostors cost nothing the runs resolve and the walk runs faster with them than with the near shell and crown-only meshes, as D-285 expected: the hidden fragments that dominated lavapipe are rejected early. The 60 fps criterion holds on both paths. Both paths run slower than WP-2.46's run (89.5 and 105 fps), the summit, which has no trees, by as much as the walk, so the difference lies outside the forest (other packages merged since, or the machine's state) and is left to WP-2.19's measurements. His suggestions for the world's forest, more trees on the steppe and trees in mountain valleys below the treeline, are P-038 and WP-2.60.
+
+### WP-2.60 More forest: groves on the steppe, trees in mountain valleys
+
+P-038 (Niklas, 2026-12-06, signing off WP-2.50: "get trees to be more prevalent in the world … below the treeline, you should be able to get trees in the mountains too"). The scope, in the world's forest map (`src/world/forest.ts`, `tileSynth.ts`), each part behind its own constant: the open biomes' base density raised (temperate grassland, shrubland, savanna and wetland to about 0.3, moorland and tundra a little), so WP-2.50's glades and groves turn the steppe into open land with copses (D-301); alpine, tundra and moorland cells below the treeline take the forest their climate would give without the height class, cut by the treeline at the fine height, with a wider treeline band where the forest thins and shortens (D-302); gallery forest along rivers and lakes in dry country from the river index (D-303). A `GENERATOR_VERSION` bump; the world graph's movement and line of sight read the new map.
+
+**Done when:** the forested share of land per biome on five seeds before and after (`tools/diversity.preview.ts`); renders of a steppe, a mountain valley below the treeline, a treeline seen from the valley and a dry river, each from walking height, 300 m and 2 km, before and after; the benchmark's walk and summit on lavapipe and Niklas's G14 command block; `npm run check` passes.
 
 ## Phase 3: History simulation — next
 

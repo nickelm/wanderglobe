@@ -42,16 +42,19 @@ import {
   clamp,
   cos,
   cross,
+  Discard,
   dot,
   float,
   Fn,
   fract,
+  If,
   length,
   max,
   mix,
   modelWorldMatrix,
   normalize,
   positionWorld,
+  select,
   sin,
   smoothstep,
   step,
@@ -104,8 +107,10 @@ import {
   EDGE_TREES,
   edgeRise,
   pineShare,
-  standAt,
+  canopyLumpAt,
+  forestCover,
   standTop,
+  treeStandAt,
   tropicalShare,
 } from '../../../world/canopy';
 import { earthElevation, LAPSE_RATE } from '../../../world/climate';
@@ -118,9 +123,18 @@ import { MODEL_SPECS } from '../../common/models/library';
 import type { PlanetLighting } from '../lighting/planetLighting';
 import type { LandShading } from '../terrain/landShading';
 import type { TerrainRenderer } from '../terrain/terrainRenderer';
-import { lakeSampler, mapSample, surfaceSampler } from '../../common/terrain/tileMesh';
+import {
+  forestDensityAt,
+  lakeSampler,
+  mapSample,
+  surfaceSampler,
+} from '../../common/terrain/tileMesh';
 import { WARMEST_PHASE } from '../../common/seasons';
 import { foliage, LEAFLESS_JITTER, LEAFLESS_T } from './foliage';
+import { canopyLight } from './canopyPaint';
+import { buildImpostorAtlas } from './impostors';
+import type { ImpostorAtlas } from './impostors';
+import { forestTierShare, ImpostorStyle, impostorMaterial, screenDither } from './impostorMaterial';
 import { LUMA } from '../atmosphere/model';
 import type { MeshOptions } from '../../common/terrain/tileMesh';
 
@@ -135,6 +149,23 @@ export const TREE_SPLIT = 2;
 export const CROWN_SPACING = 8;
 /** Lattice of open-land and fringe trees (m). */
 export const OPEN_SPACING = 18;
+/**
+ * Groves in the open (D-298): value noise of `cell` m, mapped from `from` to `to` to 0..1 (between
+ * groves, in one); the open lattice keeps `within` times its trees in a grove and `between`
+ * times between, and each tree in a grove gathers up to `members` more of its kind, `near` m off.
+ */
+export const GROVE = {
+  cell: 90,
+  from: 0.05,
+  to: 0.4,
+  within: 2,
+  between: 0.25,
+  members: 4,
+  near: [4, 9] as const,
+} as const;
+const SEED_GROVE = 0x3a91c7;
+/** Half the distance (m) over which the placement takes the ground's slope for the cover. */
+const SLOPE_STEP = 24;
 /** Hedgerows: lattice (m), half-width of the band along a field boundary (m), share of trees. */
 export const HEDGE_SPACING = 3.5;
 export const HEDGE_HALF_WIDTH = 1.6;
@@ -212,18 +243,28 @@ const TRUNK_GROUPS = new Set(['trunk', 'wood']);
 /**
  * Floats per placed tree: base xyz, up xyz, raw height, scale, angle, shade
  * (the GPU_FLOATS uploaded per instance), then the annual mean temperature at
- * the tree (°C) and the seasonal half-range (K), for the leafless swap.
+ * the tree (°C) and the seasonal half-range (K), for the leafless swap, and its crest height
+ * (m: its ground over the mean of its surroundings `CREST_REACH` m out; WP-2.50, D-279).
  */
-export const INSTANCE_FLOATS = 12;
+export const INSTANCE_FLOATS = 13;
 export const GPU_FLOATS = 10;
+/** How far out the ground round a tree is sampled for its crest height (m). */
+export const CREST_REACH = 300;
+/** A crest-only part (the outer ring, WP-2.50) keeps trees of at least this crest height (m). */
+export const CREST_PLACE = 6;
 
 /** Half a part's diagonal and more (m): how far a part's trees stand from its center. */
 const TREE_PART_REACH = 600;
 
-/** A part of a tile: column `i`, row `j` of TREE_SPLIT². */
+/**
+ * A part of a tile: column `i`, row `j` of TREE_SPLIT². `crestOnly` places only the trees of
+ * the closed forest and the open land whose crest height reaches CREST_PLACE (the outer ring of
+ * the impostor tier, D-279): the same trees, with the same draws, as the whole part's.
+ */
 export interface TreePart {
   i: number;
   j: number;
+  crestOnly?: boolean;
 }
 
 /** Instances of one tile part, by `kind/variant`. */
@@ -263,6 +304,11 @@ export interface RiverStretch {
 
 /** Bilinear forest density (0..1) at fractional sample coordinates of a data tile. */
 function forestAt(data: TileData, fx: number, fy: number): number {
+  return forestDensityAt(data, fx, fy);
+}
+
+/** Bilinear raw height (m) at fractional sample coordinates of a data tile. */
+function bakeHeightAt(data: TileData, fx: number, fy: number): number {
   const lo = -TILE_BORDER;
   const hi = TILE_TEXELS + TILE_BORDER;
   const x = Math.min(hi, Math.max(lo, fx));
@@ -271,12 +317,11 @@ function forestAt(data: TileData, fx: number, fy: number): number {
   const y0 = Math.min(hi - 1, Math.floor(y));
   const tx = x - x0;
   const ty = y - y0;
-  const m = data.material;
+  const h = data.height;
   const i = (y0 + TILE_BORDER) * TILE_STRIDE + x0 + TILE_BORDER;
-  const f = (k: number) => (m[k]! >>> 24) / 255;
   return (
-    (f(i) * (1 - tx) + f(i + 1) * tx) * (1 - ty) +
-    (f(i + TILE_STRIDE) * (1 - tx) + f(i + TILE_STRIDE + 1) * tx) * ty
+    (h[i]! * (1 - tx) + h[i + 1]! * tx) * (1 - ty) +
+    (h[i + TILE_STRIDE]! * (1 - tx) + h[i + TILE_STRIDE + 1]! * tx) * ty
   );
 }
 
@@ -350,6 +395,24 @@ export function* treePlacer(
     const [fx, fy] = mapSample(t, data.key, sx, sy);
     return forestAt(data, fx, fy);
   };
+  /** The bake's raw height, bilinear, at sample (sx, sy). */
+  const heightAt = (sx: number, sy: number) => {
+    const [fx, fy] = mapSample(t, data.key, sx, sy);
+    return bakeHeightAt(data, fx, fy);
+  };
+  const crestStep = CREST_REACH / sampleM;
+  const RING = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => [
+    Math.cos((k * Math.PI) / 4) * crestStep,
+    Math.sin((k * Math.PI) / 4) * crestStep,
+  ]);
+  /** Crest height at sample (sx, sy): its ground over the mean of a ring CREST_REACH m out. */
+  const crestAt = (sx: number, sy: number) => {
+    let sum = 0;
+    for (const [dx, dy] of RING) sum += heightAt(sx + dx!, sy + dy!);
+    return heightAt(sx, sy) - sum / 8;
+  };
+  const crestOnly = part.crestOnly === true;
+  let crest = 0;
 
   /** The biome at the data sample nearest (sx, sy). */
   const biomeAt = (sx: number, sy: number): number => {
@@ -367,6 +430,39 @@ export function* treePlacer(
       (t.y * TILE_TEXELS + sy) / size,
       scratch,
     );
+
+  const coverDir = new Vec3d();
+  /**
+   * The forest's cover at sample (sx, sy) (D-296, D-297): the map's density through the
+   * clearings and the steep ground, the slope from the bake's heights SLOPE_STEP m either side.
+   */
+  const coverAt = (sx: number, sy: number): number => {
+    const f = density(sx, sy);
+    if (f <= 0) return 0;
+    const k = SLOPE_STEP / sampleM;
+    const gx = (heightAt(sx + k, sy) - heightAt(sx - k, sy)) / (2 * SLOPE_STEP);
+    const gy = (heightAt(sx, sy + k) - heightAt(sx, sy - k)) / (2 * SLOPE_STEP);
+    cubeFaceUvToDirection(
+      t.face,
+      (t.x * TILE_TEXELS + sx) / size,
+      (t.y * TILE_TEXELS + sy) / size,
+      coverDir,
+    );
+    return forestCover(
+      coverDir.x * R,
+      coverDir.y * R,
+      coverDir.z * R,
+      f,
+      Math.hypot(gx, gy),
+      cSeed,
+    );
+  };
+  /** Groves in the open (D-298): 0 between them, 1 inside, at sea-level point `p`. */
+  const groveAt = (sx: number, sy: number): number => {
+    const q = scratchDir(sx, sy);
+    const n = canopyLumpAt(q.x * R, q.y * R, q.z * R, GROVE.cell, cSeed ^ SEED_GROVE);
+    return smooth(GROVE.from, GROVE.to, n);
+  };
 
   // River stretches near the tile: woods along them (below), and every tree keeps out of
   // the water the shader draws, natural banks included.
@@ -416,11 +512,20 @@ export function* treePlacer(
       shade,
       meanT,
       climate[1]!,
+      crest,
     );
   };
-  /** A tree of a stand: its kind by the stand and the temperature, its top at `top` m. */
-  const standTree = (stand: { conifer: number }, tropical: number, pick: number): TreeKind =>
-    stand.conifer
+  /**
+   * A tree of a stand: a conifer by its draw `kindPick` against the stand's share of conifers
+   * (D-295), its species by `pick` and the temperature.
+   */
+  const standTree = (
+    stand: { coniferFrac: number },
+    tropical: number,
+    pick: number,
+    kindPick: number,
+  ): TreeKind =>
+    kindPick < stand.coniferFrac
       ? pick < pineShare(meanT)
         ? 'tree-pine'
         : 'tree-fir'
@@ -442,22 +547,35 @@ export function* treePlacer(
       const size01 = r.nextFloat();
       const angle = r.range(0, 2 * Math.PI);
       const tone = r.range(0.9, 1.1);
+      const standPick = r.nextFloat();
+      const kindPick = r.nextFloat();
       const sx = x0 + (a + 0.15 + 0.7 * jx) * step;
       const sy = y0 + (b + 0.15 + 0.7 * jy) * step;
       if (sx >= x0 + span || sy >= y0 + span) continue;
-      const f = density(sx, sy);
+      const f = coverAt(sx, sy);
       if (f < CANOPY_THRESHOLD) continue;
+      crest = crestAt(sx, sy);
+      if (crestOnly && crest < CREST_PLACE) continue;
       const h = site(sx, sy);
       if (h === null) continue;
       climateHere(h);
       const tropical = tropicalShare(meanT);
-      const stand = standAt(d.x * R, d.y * R, d.z * R, coniferShare(meanT), tropical, cSeed);
+      // Near a border, the tree may belong to the stand across it (D-294).
+      const stand = treeStandAt(
+        d.x * R,
+        d.y * R,
+        d.z * R,
+        coniferShare(meanT),
+        tropical,
+        cSeed,
+        standPick,
+      );
       // Trees at the edge stand lower, growing to the stand's height inside.
       const top =
         standTop(stand, d.x * R, d.y * R, d.z * R, cSeed) *
         (EDGE_TREES + (1 - EDGE_TREES) * edgeRise(f)) *
         (0.85 + 0.25 * size01);
-      const kind = standTree(stand, tropical, pick);
+      const kind = standTree(stand, tropical, pick, kindPick);
       // Inside a stand, crowns only; at its edge, along a road lane or by a town, whole
       // trees: their trunks show where the shell slopes down.
       const interior =
@@ -479,9 +597,11 @@ export function* treePlacer(
     yield;
   }
 
-  // Open land and the fringe: scattered trees and shrubs, more toward the forest.
+  // Open land and the fringe: trees and shrubs, more toward the forest, gathered in groves in
+  // the open (D-298).
   const openStep = OPEN_SPACING / sampleM;
   const openCells = Math.ceil(span / openStep);
+  const groveSeed = (cSeed ^ SEED_GROVE) >>> 0;
   for (let b = 0; b < openCells; b++) {
     for (let a = 0; a < openCells; a++) {
       const jx = r.nextFloat();
@@ -491,14 +611,24 @@ export function* treePlacer(
       const scale = r.range(0.8, 1.25);
       const angle = r.range(0, 2 * Math.PI);
       const tone = r.range(0.88, 1.12);
+      const standPick = r.nextFloat();
+      const kindPick = r.nextFloat();
       const sx = x0 + (a + jx) * openStep;
       const sy = y0 + (b + jy) * openStep;
       if (sx >= x0 + span || sy >= y0 + span) continue;
-      const f = density(sx, sy);
+      const f = coverAt(sx, sy);
       if (f >= CANOPY_THRESHOLD || f < 0.03) continue;
-      // The fringe (within 0.15 of the threshold) is half full; open land by its density.
+      // The fringe (within 0.15 of the threshold) is half full; open land by its density,
+      // many trees in the groves and few between them.
       const fringe = smooth(CANOPY_THRESHOLD - 0.15, CANOPY_THRESHOLD, f);
-      if (keep >= 0.5 * fringe + 0.35 * f * (1 - fringe)) continue;
+      const grove = groveAt(sx, sy);
+      const open = Math.min(
+        0.95,
+        0.35 * f * (GROVE.between + (GROVE.within - GROVE.between) * grove),
+      );
+      if (keep >= 0.5 * fringe + open * (1 - fringe)) continue;
+      crest = crestAt(sx, sy);
+      if (crestOnly && crest < CREST_PLACE) continue;
       const h = site(sx, sy);
       if (h === null) continue;
       climateHere(h);
@@ -507,8 +637,8 @@ export function* treePlacer(
       if (fringe > 0.25 && pick >= 0.3) {
         // The fringe takes after the forest beside it: the stand's kinds, lower.
         const tropical = tropicalShare(meanT);
-        const stand = standAt(d.x * R, d.y * R, d.z * R, conifers, tropical, cSeed);
-        const kind = standTree(stand, tropical, (pick - 0.3) / 0.7);
+        const stand = treeStandAt(d.x * R, d.y * R, d.z * R, conifers, tropical, cSeed, standPick);
+        const kind = standTree(stand, tropical, (pick - 0.3) / 0.7, kindPick);
         const top = stand.height * EDGE_TREES * (0.75 + (0.35 * (scale - 0.8)) / 0.45);
         const evergreen = tropical > 0.5 ? -1 : 1;
         push(kind, 'whole', h, top / modelHeight(kind), angle, stand.shade * tone * evergreen);
@@ -525,7 +655,32 @@ export function* treePlacer(
       else if (conifers > 0.9) kind = 'tree-fir';
       else if (conifers > 0.5) kind = pick < 0.75 ? 'tree-fir' : 'tree-birch';
       else kind = pick < 0.6 ? 'tree-birch' : pick < 0.85 ? 'tree-broadleaf' : 'tree-oak';
-      push(kind, 'whole', h, scale, angle, tone * (tropicalShare(meanT) > 0.5 ? -1 : 1));
+      const evergreen = tropicalShare(meanT) > 0.5 ? -1 : 1;
+      push(kind, 'whole', h, scale, angle, tone * evergreen);
+      // A tree in a grove gathers a few more of its kind round it, a few meters off, drawn
+      // from a hash of its lattice cell so a crest-only part places the same ones (D-298).
+      const gx = (t.x * TREE_SPLIT + part.i) * 64 + a;
+      const gy = (t.y * TREE_SPLIT + part.j) * 64 + b;
+      const head = cellHash(gx, gy, t.face, groveSeed);
+      const members = Math.round(grove * GROVE.members * hashBits(head, 0));
+      for (let m = 1; m <= members; m++) {
+        const hm = cellHash(gx, gy, t.face + 8 * m, groveSeed);
+        const turn = 2 * Math.PI * hashBits(hm, 0);
+        const dist = (GROVE.near[0] + (GROVE.near[1] - GROVE.near[0]) * hashBits(hm, 10)) / sampleM;
+        const mx = sx + Math.cos(turn) * dist;
+        const my = sy + Math.sin(turn) * dist;
+        if (mx < x0 || my < y0 || mx >= x0 + span || my >= y0 + span) continue;
+        const mh = site(mx, my);
+        if (mh === null) continue;
+        push(
+          kind,
+          'whole',
+          mh,
+          scale * (0.7 + 0.45 * hashBits(hm, 20)),
+          2 * Math.PI * hashBits(hm, 5),
+          tone * (0.94 + 0.12 * hashBits(hm, 15)) * evergreen,
+        );
+      }
     }
     yield;
   }
@@ -552,6 +707,12 @@ export function* treePlacer(
       regionalTerm(d.x * R, d.y * R, d.z * R, cSeed),
     );
   };
+  // A crest-only part ends here: hedges, rows, woods along rivers and landmarks stand low.
+  if (crestOnly) {
+    const lists = new Map<string, Float32Array>();
+    for (const [k, v] of out) lists.set(k, Float32Array.from(v));
+    return { tile: t, part, origin, lists };
+  }
   const probes = [0.15, 0.5, 0.85].flatMap((u) =>
     [0.15, 0.5, 0.85].map((v) => hedgeIndex(x0 + u * span, y0 + v * span)),
   );
@@ -581,6 +742,7 @@ export function* treePlacer(
         if (!FARMABLE_BIOMES.has(biomeAt(sx, sy))) continue;
         const hab = ctx.habitability(d);
         if (hab < 0.35) continue;
+        crest = crestAt(sx, sy);
         const h = site(sx, sy);
         if (h === null) continue;
         climateHere(h);
@@ -661,6 +823,7 @@ export function* treePlacer(
         if (density(sx, sy) >= CANOPY_THRESHOLD - 0.1) continue;
         // A few gaps: field gates and lanes.
         if (hashBits(draw, 0) < 0.08) continue;
+        crest = crestAt(sx, sy);
         const h = site(sx, sy);
         if (h === null) continue;
         climateHere(h);
@@ -729,6 +892,7 @@ export function* treePlacer(
           if (!(sx >= x0 && sx < x0 + span && sy >= y0 && sy < y0 + span)) continue;
           if (density(sx, sy) >= CANOPY_THRESHOLD - 0.1) continue;
           if (TREELESS.has(biomeAt(sx, sy))) continue;
+          crest = crestAt(sx, sy);
           const h = site(sx, sy);
           if (h === null) continue;
           climateHere(h);
@@ -773,6 +937,7 @@ export function* treePlacer(
     if (hashBits(lh, 0) < LANDMARK_SHARE) {
       const sx = x0 + (0.15 + 0.7 * hashBits(lh, 10)) * span;
       const sy = y0 + (0.15 + 0.7 * hashBits(lh, 20)) * span;
+      crest = crestAt(sx, sy);
       let h = density(sx, sy) < 0.2 && !TREELESS.has(biomeAt(sx, sy)) ? site(sx, sy) : null;
       // Well clear of the drawn water (site() leaves `d` at the sample's direction).
       if (h !== null && stretches.length > 0 && waterDistance(stretches, d, h, R) < 15) h = null;
@@ -864,15 +1029,21 @@ export function treeGeometry(
 interface TreeList {
   /** `kind/variant`. */
   key: string;
+  kind: TreeKind;
   data: Float32Array;
-  range: 'near' | 'edge';
-  /** [near, far, leafless]; any may be absent (no geometry, or an evergreen kind). */
-  meshes: (Mesh | null)[];
+  /**
+   * [near, far, leafless]; any may be absent (no geometry, or an evergreen kind). Built when
+   * the part first comes within the mesh band (WP-2.50), dropped when it leaves it far behind.
+   */
+  meshes: (Mesh | null)[] | null;
 }
 
 interface TreeTile {
+  /** The mesh trees' meshes (when built), then the impostors'. */
   meshes: Mesh[];
   lists: TreeList[];
+  /** The part's impostors (all its trees, compacted by range). */
+  impostors: Mesh | null;
   origin: Vec3d;
   lastUsed: number;
   /** Where its trees stand, for the frustum test. */
@@ -881,9 +1052,16 @@ interface TreeTile {
   compactedAt: Vec3d | null;
   /** In view and in range this frame. */
   seen: boolean;
+  /** Its nearest tree's distance this frame (m), bounds included. */
+  nearest: number;
+  /** A crest-only part (the outer ring). */
+  crestOnly: boolean;
 }
 
-/** A part's trees are re-sorted into its meshes after the camera moves this far (m). */
+/**
+ * A part's trees are re-sorted into its meshes after the camera moves this far (m), or a tenth
+ * of the part's distance, whichever is more.
+ */
 export const COMPACT_STEP = 25;
 
 /**
@@ -893,20 +1071,21 @@ export const COMPACT_STEP = 25;
  */
 export const FAR_LIGHT = { from: 250, to: 1200, share: 0.8 } as const;
 
-/** How far sunlight wraps past a crown's terminator, as a share of N·L (D-255). */
-export const CROWN_WRAP = 0.5;
+export { CROWN_WRAP } from './canopyPaint';
 
 /** Height of the tallest tree plus a crown's spread (m): the bounding sphere's margin. */
 const TREE_MARGIN = 50;
+
+/** The atlas's species: the kit's kinds, then the leafless models. */
+const IMPOSTOR_IDS: string[] = [...TREE_KINDS, ...new Set(Object.values(BARE))];
+const layerOf = (id: string) => IMPOSTOR_IDS.indexOf(id);
 
 export class ForestLayer {
   readonly group = new Group();
   /** Trees on (world view's forests). */
   enabled = true;
-  /** Crowns inside stands show within this distance (m); the shell is their understory. */
-  readonly nearRange = uniform(600);
-  /** Whole trees (edges, fringe, open land) show within this distance (m). */
-  readonly edgeRange = uniform(1200);
+  /** The tiers' distances (FOREST_TIERS; WP-2.50, D-277) and the impostors' switch. */
+  readonly tiers = new ImpostorStyle();
   /** A fixed share of hedged field boundaries in place of the climate's, or null. */
   hedgeShareOverride: number | null = null;
   /** Beyond this distance trees take their far model (m). */
@@ -921,13 +1100,28 @@ export class ForestLayer {
   /** Milliseconds per frame spent placing trees, and sorting placed trees into meshes, without a shared budget. */
   buildBudgetMs = 4;
   compactBudgetMs = 2;
-  /** Built tiles, drawn trees, and wanted tiles still waiting to be built. */
-  readonly stats = { tiles: 0, instances: 0, pending: 0, triangles: 0 };
+  /**
+   * Built tiles, drawn trees (mesh and impostor), wanted tiles still waiting to be built, the
+   * mesh trees' triangles, the impostors drawn, and the radius (m) within which every wanted
+   * part is built (the shell keeps out of it, D-277).
+   */
+  readonly stats = {
+    tiles: 0,
+    instances: 0,
+    pending: 0,
+    triangles: 0,
+    impostors: 0,
+    ready: 0,
+    bakeMs: 0,
+  };
 
   private readonly tiles = new Map<string, TreeTile>();
   /** Parts being placed, a few rows per frame. */
   private readonly building = new Map<string, Generator<void, TreeInstances, void>>();
   private readonly material: MeshBasicNodeMaterial;
+  private readonly impostorMaterial: MeshBasicNodeMaterial;
+  private readonly atlas: ImpostorAtlas;
+  private readonly quad: { position: BufferAttribute; index: BufferAttribute };
   private readonly geometries = new Map<string, ReturnType<typeof treeGeometry>>();
   private frame = 0;
   private readonly scratch = new Vec3d();
@@ -958,6 +1152,47 @@ export class ForestLayer {
       }
     }
     this.material = this.buildMaterial(lighting, climate, land);
+    // The impostors' atlas: every kind's near model whole, and the leafless models (D-278).
+    const sources = IMPOSTOR_IDS.map((id) =>
+      this.geometries.get(TREE_KINDS.includes(id as TreeKind) ? `${id}/whole/0` : id)!,
+    );
+    this.atlas = buildImpostorAtlas(sources);
+    this.stats.bakeMs = this.atlas.bakeMs;
+    this.impostorMaterial = impostorMaterial({
+      style: this.tiers,
+      atlas: this.atlas,
+      layers: IMPOSTOR_IDS.map((id, i) => {
+        const kind = id as TreeKind;
+        const fall = FALL_HUE[kind] ?? [0.5, 1];
+        return {
+          center: this.atlas.bounds[i]!.center,
+          radius: this.atlas.bounds[i]!.radius,
+          deciduous: DECIDUOUS.has(kind) ? 1 : 0,
+          fallBase: fall[0],
+          fallSpread: fall[1],
+          crownLuma: sources[i]!.crownLuma,
+          crownFill: sources[i]!.crownFill,
+        };
+      }),
+      lighting,
+      climate,
+      land,
+      exaggeration: this.terrain.exaggerationUniform as unknown as F,
+    });
+    this.quad = {
+      position: new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3),
+      index: new BufferAttribute(new Uint16Array([0, 1, 2, 0, 2, 3]), 1),
+    };
+  }
+
+  /** Near trees within this distance (m); the mesh band's edge (D-277). */
+  get meshRange(): { value: number } {
+    return this.tiers.meshRange;
+  }
+
+  /** Impostors within this distance (m). */
+  get impostorRange(): { value: number } {
+    return this.tiers.range;
   }
 
   private buildMaterial(
@@ -975,8 +1210,6 @@ export class ForestLayer {
         ({ object }) =>
           ((object as Mesh | undefined)?.userData[key] as number | undefined) ?? fallback,
       );
-    // Crowns inside stands use the near range, whole trees the edge range.
-    const range = perMesh('range', 1000);
     const deciduous = perMesh('deciduous', 0);
     const fallBase = perMesh('fallBase', 0.5);
     const fallSpread = perMesh('fallSpread', 1);
@@ -997,12 +1230,20 @@ export class ForestLayer {
 
     const apInscatter = varyingProperty('vec3', 'vTreeInscatter');
     const apTransmittance = varyingProperty('vec3', 'vTreeTransmittance');
+    // The impostor's share of the tree (WP-2.50): its pixels give way to the impostor's.
+    const share = varyingProperty('float', 'vTreeShare');
     m.positionNode = Fn(() => {
-      // Shrink away over the last 30% of the range (a smooth ramp), into the rising canopy shell.
       const groundRel = modelWorldMatrix.mul(vec4(ground, 1)).xyz;
       const dist = groundRel.length();
-      const k = clamp(range.sub(dist).div(max(range.mul(0.3), 1)), 0, 1);
-      const s = params.y.mul(k.mul(k).mul(k.mul(-2).add(3)));
+      const k = forestTierShare(this.tiers, dist);
+      // Past the band, collapsed; with the impostors off, the trees end at the band's edge.
+      const gone = select(
+        this.tiers.enabled.greaterThan(0.5),
+        k.greaterThanEqual(1),
+        dist.greaterThan(this.tiers.meshRange),
+      );
+      const s = select(gone, float(0), params.y);
+      share.assign(k);
       const p = ground.add(ax.mul(local.x).add(up.mul(local.y)).add(az.mul(local.z)).mul(s));
       const ap = lighting.atmosphere.aerialPerspective(
         modelWorldMatrix.mul(vec4(p, 1)).xyz as V3,
@@ -1018,50 +1259,58 @@ export class ForestLayer {
     // A negative shade marks an evergreen tree of a deciduous kind (tropical forest).
     const color = attribute('color', 'vec3').mul(abs(params.w));
     const turns = deciduous.mul(step(0, params.w));
-    // Seasons: deciduous crowns turn yellow, orange or red by kind and
-    // tree, then brown; leafless trees are drawn with their bare models. Snow settles on crowns.
-    const crown = clamp(color.y.sub(color.x).mul(20), 0, 1);
-    const sample = climate.sample(up as V3);
-    const t = land.surfaceTemperature(sample, params.x, up as V3);
-    const hue = fallBase.add(fract(params.z.mul(7.31)).sub(0.5).mul(fallSpread));
-    // The vertex's value against the crown's mean (and the tree's shade): the painterly
-    // crown's dark core and light rim (WP-2.46) in the fall's colors too.
-    const value = clamp(dot(color, vec3(...LUMA)).div(max(crownLuma, 1e-4)), 0.35, 1.8);
-    let albedo: V3 = mix(
-      color,
-      foliage(color as V3, t, hue as F, value as F),
-      crown.mul(turns),
-    ) as V3;
-    // Snow where the ground has it (cold and wet enough, decided as on the ground), on
-    // upward-facing crowns.
-    const snow = land
-      // Each tree decides at its own place in the snow line's speckled band.
-      .snowCover(t, float(0), sample.z, fract(params.z.mul(5.71)).sub(0.5).mul(0.35))
-      .mul(crown)
-      // The sloped faces of a fir's tiers hold snow too, so a snowy conifer reads white.
-      .mul(smoothstep(0.05, 0.4, dot(normal, up)));
-    albedo = land.wet(albedo);
-    albedo = mix(albedo, land.snowColor, snow.mul(0.95)) as V3;
-    // Far crowns are lit more from the sky's side, as the canopy shell is (D-233, WP-2.46):
-    // a forest edge seen against the sun from afar keeps the shell's green, not a black row.
-    const far = smoothstep(FAR_LIGHT.from, FAR_LIGHT.to, length(positionWorld))
-      .mul(FAR_LIGHT.share)
-      .mul(crown);
-    const lightNormal = normalize(mix(normal, up, far)) as V3;
-    // Sunlight wraps round a crown as round a soft mass (D-255): the terminator moves past
-    // the side, so a crown seen from its shaded side is dark green, not black.
-    const at = lighting.at(positionWorld as V3);
-    const sunFacing = dot(lightNormal, lighting.sunDirection);
-    // Light scattered inside the crown fills its side turned from the sun (D-255): a share of
-    // the sunlight, a little less on the underside, so a backlit fir is dark green, not black.
-    const fill = crownFill.mul(dot(lightNormal, up).mul(0.225).add(0.775));
-    const wrap = max(clamp(sunFacing.add(CROWN_WRAP).div(1 + CROWN_WRAP), 0, 1), fill)
-      .sub(max(sunFacing, 0))
-      .mul(crown);
-    const lit = lighting
-      .shadeDiffuse(albedo, lightNormal, positionWorld as V3, at)
-      .add(albedo.mul(at.sunlight).mul(wrap));
-    m.colorNode = lighting.applyAerial(lit as V3, apInscatter as V3, apTransmittance as V3);
+    m.colorNode = Fn(() => {
+      // The tier's dither (WP-2.50): the impostor draws where this tree does not.
+      If(screenDither(0).lessThan(share), () => {
+        Discard();
+      });
+      // Seasons: deciduous crowns turn yellow, orange or red by kind and
+      // tree, then brown; leafless trees are drawn with their bare models. Snow settles on crowns.
+      const crown = clamp(color.y.sub(color.x).mul(20), 0, 1);
+      const sample = climate.sample(up as V3);
+      const t = land.surfaceTemperature(sample, params.x, up as V3);
+      const hue = fallBase.add(fract(params.z.mul(7.31)).sub(0.5).mul(fallSpread));
+      // The vertex's value against the crown's mean (and the tree's shade): the painterly
+      // crown's dark core and light rim (WP-2.46) in the fall's colors too.
+      const value = clamp(dot(color, vec3(...LUMA)).div(max(crownLuma, 1e-4)), 0.35, 1.8);
+      let albedo: V3 = mix(
+        color,
+        foliage(color as V3, t, hue as F, value as F),
+        crown.mul(turns),
+      ) as V3;
+      // Snow where the ground has it (cold and wet enough, decided as on the ground), on
+      // upward-facing crowns.
+      const snow = land
+        // Each tree decides at its own place in the snow line's speckled band.
+        .snowCover(t, float(0), sample.z, fract(params.z.mul(5.71)).sub(0.5).mul(0.35))
+        .mul(crown)
+        // The sloped faces of a fir's tiers hold snow too, so a snowy conifer reads white.
+        .mul(smoothstep(0.05, 0.4, dot(normal, up)));
+      albedo = land.wet(albedo);
+      albedo = mix(albedo, land.snowColor, snow.mul(0.95)) as V3;
+      // Far crowns are lit more from the sky's side, as the canopy shell is (D-233, WP-2.46):
+      // a forest edge seen against the sun from afar keeps the shell's green, not a black row.
+      const far = smoothstep(FAR_LIGHT.from, FAR_LIGHT.to, length(positionWorld))
+        .mul(FAR_LIGHT.share)
+        .mul(crown);
+      const lightNormal = normalize(mix(normal, up, far)) as V3;
+      // The forest's light (WP-2.50, canopyPaint.ts), shared with the impostors and the shell:
+      // sunlight wrapped round the crown as round a soft mass (D-255), the crown's fill on its
+      // side turned from the sun, and a warm rim and light through the leaves under a low sun.
+      const at = lighting.at(positionWorld as V3);
+      const lit = canopyLight(
+        lighting,
+        albedo,
+        lightNormal,
+        positionWorld as V3,
+        at,
+        normalize(positionWorld.negate()) as V3,
+        crownFill as unknown as F,
+        float(0.5) as F,
+        crown as F,
+      );
+      return lighting.applyAerial(lit as V3, apInscatter as V3, apTransmittance as V3);
+    })();
     return m;
   }
 
@@ -1117,15 +1366,22 @@ export class ForestLayer {
       opts.mode === 'biome' &&
       heightAboveGround < this.maxAltitude;
     this.group.visible = show;
-    // The canopy shell is the understory of the near crowns.
-    this.terrain.canopy.nearRadius.value = show ? this.nearRange.value : 0;
-    if (!show) return;
+    if (!show) {
+      // The shell everywhere: no trees stand in for it.
+      this.terrain.canopy.treeReach.value = 0;
+      this.terrain.canopy.nearRadius.value = 0;
+      return;
+    }
 
-    // Tiles whose center lies within reach: sample directions over a disk around the camera.
+    // Parts whose center lies within reach: sample directions over a disk around the camera.
+    // Whole parts within the impostors' range, crest-only parts beyond it to the crests' (D-279).
     const R = opts.radius;
-    const range = Math.max(this.nearRange.value, this.edgeRange.value);
+    const impostors = this.tiers.enabled.value > 0.5;
+    const fullRange = impostors ? this.tiers.range.value : this.tiers.meshRange.value;
+    const crestRange = impostors ? Math.max(this.tiers.crestRange.value, fullRange) : fullRange;
     const tileSize = ((Math.PI / 2) * R) / (1 << TREE_TILE_LEVEL);
-    const reach = range + tileSize;
+    const fullReach = fullRange + tileSize;
+    const reach = crestRange + tileSize;
     const radial = this.scratch.copy(eye).normalize();
     const east = new Vec3d(0, 1, 0).cross(radial);
     if (east.length() < 1e-6) east.set(1, 0, 0);
@@ -1135,9 +1391,13 @@ export class ForestLayer {
     const step = tileSize / TREE_SPLIT / 2;
     const n = Math.ceil(reach / step);
     const d = new Vec3d();
+    const size = 1 << TREE_TILE_LEVEL;
+    const keyOf = (k: TileKey, part: TreePart) =>
+      `${tileKeyString(k)}/${part.i}${part.j}${part.crestOnly ? 'c' : ''}`;
     for (let j = -n; j <= n; j++) {
       for (let i = -n; i <= n; i++) {
-        if ((i * i + j * j) * step * step > reach * reach) continue;
+        const r2 = (i * i + j * j) * step * step;
+        if (r2 > reach * reach) continue;
         d.copy(radial)
           .addScaled(east, (i * step) / R)
           .addScaled(north, (j * step) / R)
@@ -1145,30 +1405,45 @@ export class ForestLayer {
         const k = tileForDirection(d, TREE_TILE_LEVEL);
         // Which part of the tile the direction falls in.
         const uv = directionToCubeFace(d);
-        const size = 1 << TREE_TILE_LEVEL;
-        const part = {
+        const part: TreePart = {
           i: Math.min(TREE_SPLIT - 1, Math.floor((uv.u * size - k.x) * TREE_SPLIT)),
           j: Math.min(TREE_SPLIT - 1, Math.floor((uv.v * size - k.y) * TREE_SPLIT)),
         };
-        wanted.set(`${tileKeyString(k)}/${part.i}${part.j}`, { tile: k, part });
+        const full = { tile: k, part };
+        if (r2 <= fullReach * fullReach) wanted.set(keyOf(k, part), full);
+        else if (!wanted.has(keyOf(k, part)))
+          wanted.set(keyOf(k, { ...part, crestOnly: true }), {
+            tile: k,
+            part: { ...part, crestOnly: true },
+          });
       }
     }
+    // A part wanted whole is not wanted crest-only too.
+    for (const [s, w] of [...wanted])
+      if (w.part.crestOnly && wanted.has(s.slice(0, -1))) wanted.delete(s);
 
     // Build missing tiles (nearest first) within the frame's build budget, a few rows an item.
     const lease = layerLease(this.builds, this.ownBuilds, this.buildBudgetMs, 'trees');
+    const span = TILE_TEXELS / TREE_SPLIT;
     const center = ({ tile: k, part }: { tile: TileKey; part: TreePart }) => {
-      const size = TILE_TEXELS * (1 << k.level);
-      const span = TILE_TEXELS / TREE_SPLIT;
+      const sz = TILE_TEXELS * (1 << k.level);
       return cubeFaceUvToDirection(
         k.face,
-        (k.x * TILE_TEXELS + (part.i + 0.5) * span) / size,
-        (k.y * TILE_TEXELS + (part.j + 0.5) * span) / size,
+        (k.x * TILE_TEXELS + (part.i + 0.5) * span) / sz,
+        (k.y * TILE_TEXELS + (part.j + 0.5) * span) / sz,
       ).distanceTo(radial);
     };
     const missing = [...wanted.entries()]
       .filter(([s]) => !this.tiles.has(s))
-      .sort((a, b) => center(a[1]) - center(b[1]));
+      // Whole parts first, then the crests', each nearest first.
+      .sort(
+        (a, b) =>
+          Number(a[1].part.crestOnly ?? false) - Number(b[1].part.crestOnly ?? false) ||
+          center(a[1]) - center(b[1]),
+      );
     let pending = 0;
+    // The trees stand ready within the nearest whole part still missing.
+    let ready = fullRange;
     const ctx: TreeContext = {
       climate: (dir, out) => this.climate.sampleAt(dir, out),
       clear: this.clearings,
@@ -1193,19 +1468,28 @@ export class ForestLayer {
           break;
         }
       }
-      if (!done) pending++;
+      if (!done) {
+        pending++;
+        if (!part.crestOnly)
+          ready = Math.min(ready, Math.max(0, center({ tile: k, part }) * R - TREE_PART_REACH));
+      }
     }
     lease.close();
     // Parts no longer wanted stop placing.
     for (const s of this.building.keys()) if (!wanted.has(s)) this.building.delete(s);
     this.stats.pending = pending;
+    this.stats.ready = ready;
+    // The shell keeps out of the trees' reach (D-277); the old understory is gone.
+    this.terrain.canopy.treeReach.value = impostors ? Math.max(ready, 1) : 0;
+    this.terrain.canopy.nearRadius.value = this.tiers.meshRange.value;
 
     // Place, and evict tiles not wanted for a while. A part in view is compacted again
-    // once the camera has moved COMPACT_STEP m: its meshes then hold only the trees in
-    // range, each in its near or far mesh by its own distance. The nearest stale parts
-    // go first, within the frame's build budget.
+    // once the camera has moved COMPACT_STEP m (a tenth of its distance for far parts): its
+    // meshes then hold only the trees in range, each in its near or far mesh or its impostors
+    // by its own distance. The nearest stale parts go first, within the frame's build budget.
     const ex = this.terrain.exaggerationUniform.value;
-    const shownReach = Math.max(this.nearRange.value, this.edgeRange.value);
+    const shownReach = crestRange;
+    const meshReach = this.tiers.meshRange.value + this.tiers.meshFade.value;
     const stale: { tile: TreeTile; nearest: number }[] = [];
     // A day of season, or a temperature change, re-sorts every part (leafless trees).
     const phase = this.land.seasonPhase.value;
@@ -1224,14 +1508,15 @@ export class ForestLayer {
         const radius = instanceSphere(tile.origin, tile.extent, ex, TREE_MARGIN, this.center);
         const inView = !view || !sphereOutsideView(this.center, radius, view);
         const nearest = this.center.distanceTo(eye) - radius;
+        tile.nearest = nearest;
         tile.seen = inView && nearest < shownReach;
-        if (tile.seen && (!tile.compactedAt || tile.compactedAt.distanceTo(eye) > COMPACT_STEP))
+        const moved = Math.max(COMPACT_STEP, nearest * 0.1);
+        if (tile.seen && (!tile.compactedAt || tile.compactedAt.distanceTo(eye) > moved))
           stale.push({ tile, nearest });
+        // Mesh trees far behind: their buffers go.
+        if (nearest > meshReach + 600) this.dropMeshes(tile);
       } else if (this.frame - tile.lastUsed > 120) {
-        for (const m of tile.meshes) {
-          this.group.remove(m);
-          m.geometry.dispose();
-        }
+        this.dispose(tile);
         this.tiles.delete(s);
       }
     }
@@ -1239,30 +1524,35 @@ export class ForestLayer {
     const sorts = layerLease(this.builds, this.ownSorts, this.compactBudgetMs, 'tree sorting');
     for (const { tile } of stale) {
       if (!sorts.next()) break;
-      this.compact(tile, eye, ex);
+      this.compact(tile, eye, ex, tile.nearest < meshReach + COMPACT_STEP);
     }
     sorts.close();
     let instances = 0;
     let triangles = 0;
+    let impostorCount = 0;
     for (const tile of this.tiles.values()) {
       for (const m of tile.meshes) {
-        m.userData.range =
-          m.userData.variant === 'crown' ? this.nearRange.value : this.edgeRange.value;
         const g = m.geometry as InstancedBufferGeometry;
         m.visible = tile.seen && g.instanceCount > 0;
         if (!m.visible) continue;
         instances += g.instanceCount;
-        triangles += g.instanceCount * (m.userData.triangles as number);
+        if (m === tile.impostors) impostorCount += g.instanceCount;
+        else triangles += g.instanceCount * (m.userData.triangles as number);
         placeCameraRelative(m, tile.origin, eye);
       }
     }
     this.stats.tiles = this.tiles.size;
     this.stats.instances = instances;
     this.stats.triangles = triangles;
+    this.stats.impostors = impostorCount;
   }
 
-  /** Sorts a part's trees within range into its near and far meshes, by distance from `eye`. */
-  private compact(tile: TreeTile, eye: Readonly<Vec3d>, ex: number): void {
+  /**
+   * Sorts a part's trees within range into its near, far and leafless meshes and its impostors,
+   * by distance from `eye`: mesh trees within the mesh band (when `near`), impostors from the
+   * band's start to the impostors' range, crests to theirs (WP-2.50).
+   */
+  private compact(tile: TreeTile, eye: Readonly<Vec3d>, ex: number, near: boolean): void {
     tile.compactedAt = (tile.compactedAt ?? new Vec3d()).copy(eye);
     // The eye relative to the part's origin, in float64.
     const ex0 = eye.x - tile.origin.x;
@@ -1271,19 +1561,34 @@ export class ForestLayer {
     const lodAt2 = this.lodDistance.value ** 2;
     const seasonal = Math.cos((this.land.seasonPhase.value - WARMEST_PHASE) * 2 * Math.PI);
     const offset = this.land.temperatureOffset.value;
+    const tiers = this.tiers;
+    const impostorsOn = tiers.enabled.value > 0.5 && tile.impostors !== null;
+    // Trees a step beyond a range stay, so the shaders' fades never run out of them before
+    // the next compaction.
+    const margin = Math.max(COMPACT_STEP, tile.nearest * 0.1) + 5;
+    const meshOut = (tiers.meshRange.value + tiers.meshFade.value / 2 + margin) ** 2;
+    const impIn = Math.max(0, tiers.meshRange.value - tiers.meshFade.value / 2 - margin) ** 2;
+    const impOut = (tiers.range.value + margin) ** 2;
+    const crestOut = (tiers.crestRange.value + margin) ** 2;
+    const crestMin = tiers.crestRise.value * 0.5;
+    let imp = 0;
+    const ig = tile.impostors?.geometry as InstancedBufferGeometry | undefined;
+    const iBase = ig ? (ig.getAttribute('iBase').array as Float32Array) : null;
+    const iUp = ig ? (ig.getAttribute('iUp').array as Float32Array) : null;
+    const iParams = ig ? (ig.getAttribute('iParams').array as Float32Array) : null;
+    const iImp = ig ? (ig.getAttribute('iImpostor').array as Float32Array) : null;
     for (const list of tile.lists) {
-      // Trees a step beyond the range stay, so the shader's fade never runs out of them
-      // before the next compaction.
-      const r =
-        (list.range === 'near' ? this.nearRange.value : this.edgeRange.value) + COMPACT_STEP;
-      const r2 = r * r;
+      if (near && !list.meshes) list.meshes = this.listMeshes(tile, list);
       const d = list.data;
       const n = d.length / INSTANCE_FLOATS;
       const counts = [0, 0, 0];
-      const near = list.meshes[0] ?? null;
-      const far = list.meshes[1] ?? near;
-      const bare = list.meshes[2] ?? null;
-      const targets = [near, far, bare];
+      const meshes = near ? list.meshes : null;
+      const nearMesh = meshes?.[0] ?? null;
+      const far = meshes?.[1] ?? nearMesh;
+      const bare = meshes?.[2] ?? null;
+      const targets = [nearMesh, far, bare];
+      const bareLayer = layerOf(BARE[list.kind] ?? '');
+      const kindLayer = layerOf(list.kind);
       for (let i = 0; i < n; i++) {
         const o = i * INSTANCE_FLOATS;
         const h = Math.max(d[o + 6]!, 0) * ex;
@@ -1291,47 +1596,64 @@ export class ForestLayer {
         const dy = d[o + 1]! + d[o + 4]! * h - ey0;
         const dz = d[o + 2]! + d[o + 5]! * h - ez0;
         const dist2 = dx * dx + dy * dy + dz * dz;
-        if (dist2 > r2) continue;
-        let slot: number = dist2 < lodAt2 || !list.meshes[1] ? 0 : 1;
         // Leafless in winter: each tree below its own threshold, the
         // surface temperature the shaders compute, takes its bare model.
-        if (bare && d[o + 9]! > 0) {
+        let leafless = false;
+        if (bareLayer >= 0 && d[o + 9]! > 0) {
           const hemisphere = Math.max(-1, Math.min(1, d[o + 4]! * 20));
           const t = d[o + 10]! + d[o + 11]! * seasonal * hemisphere + offset;
           const angle = d[o + 8]!;
           const jitter = ((angle * 3.17) % 1) - 0.5;
-          if (t < LEAFLESS_T + 2 * LEAFLESS_JITTER * jitter) slot = 2;
+          leafless = t < LEAFLESS_T + 2 * LEAFLESS_JITTER * jitter;
         }
-        const mesh = targets[slot];
-        if (!mesh) continue;
-        const g = mesh.geometry as InstancedBufferGeometry;
-        const k = counts[slot === 1 && far === near ? 0 : slot]!++;
-        (g.getAttribute('iBase').array as Float32Array).set(d.subarray(o, o + 3), k * 3);
-        (g.getAttribute('iUp').array as Float32Array).set(d.subarray(o + 3, o + 6), k * 3);
-        (g.getAttribute('iParams').array as Float32Array).set(
-          d.subarray(o + 6, o + GPU_FLOATS),
-          k * 4,
-        );
-      }
-      for (const [j, mesh] of [near, far, bare].entries()) {
-        if (!mesh || (j === 1 && mesh === near)) continue;
-        const g = mesh.geometry as InstancedBufferGeometry;
-        const count = counts[j]!;
-        g.instanceCount = count;
-        for (const [name, size] of [
-          ['iBase', 3],
-          ['iUp', 3],
-          ['iParams', 4],
-        ] as const) {
-          const a = g.getAttribute(name) as InstancedBufferAttribute;
-          a.clearUpdateRanges();
-          if (count > 0) {
-            a.addUpdateRange(0, count * size);
-            a.needsUpdate = true;
+        if (meshes && (dist2 < meshOut || !impostorsOn)) {
+          let slot: number = dist2 < lodAt2 || !meshes[1] ? 0 : 1;
+          if (bare && leafless) slot = 2;
+          const mesh = targets[slot];
+          if (mesh) {
+            const g = mesh.geometry as InstancedBufferGeometry;
+            const k = counts[slot === 1 && far === nearMesh ? 0 : slot]!++;
+            (g.getAttribute('iBase').array as Float32Array).set(d.subarray(o, o + 3), k * 3);
+            (g.getAttribute('iUp').array as Float32Array).set(d.subarray(o + 3, o + 6), k * 3);
+            (g.getAttribute('iParams').array as Float32Array).set(
+              d.subarray(o + 6, o + GPU_FLOATS),
+              k * 4,
+            );
           }
         }
+        if (
+          impostorsOn &&
+          dist2 >= impIn &&
+          (dist2 < impOut || (dist2 < crestOut && d[o + 12]! >= crestMin))
+        ) {
+          iBase!.set(d.subarray(o, o + 3), imp * 3);
+          iUp!.set(d.subarray(o + 3, o + 6), imp * 3);
+          iParams!.set(d.subarray(o + 6, o + GPU_FLOATS), imp * 4);
+          iImp![imp * 2] = leafless ? bareLayer : kindLayer;
+          iImp![imp * 2 + 1] = d[o + 12]!;
+          imp++;
+        }
       }
+      if (meshes)
+        for (const [j, mesh] of [nearMesh, far, bare].entries()) {
+          if (!mesh || (j === 1 && mesh === nearMesh)) continue;
+          setCount(mesh.geometry as InstancedBufferGeometry, counts[j]!, [
+            ['iBase', 3],
+            ['iUp', 3],
+            ['iParams', 4],
+          ]);
+        }
+      else if (list.meshes)
+        for (const mesh of list.meshes)
+          if (mesh) (mesh.geometry as InstancedBufferGeometry).instanceCount = 0;
     }
+    if (ig)
+      setCount(ig, imp, [
+        ['iBase', 3],
+        ['iUp', 3],
+        ['iParams', 4],
+        ['iImpostor', 2],
+      ]);
   }
 
   /**
@@ -1348,6 +1670,7 @@ export class ForestLayer {
     const foot = new Vec3d();
     const at = point.clone().normalize();
     for (const [tileKey, tile] of this.tiles) {
+      if (tile.crestOnly) continue;
       // Parts out of reach along the ground: their centers more than half a diagonal away.
       const r = tile.origin.length();
       if (Math.acos(Math.min(1, tile.origin.dot(at) / r)) * r > reach + TREE_PART_REACH) continue;
@@ -1367,74 +1690,139 @@ export class ForestLayer {
     }
   }
 
+  /** A list's mesh trees: near, far and leafless meshes, each holding at most all its trees. */
+  private listMeshes(tile: TreeTile, list: TreeList): (Mesh | null)[] {
+    const count = list.data.length / INSTANCE_FLOATS;
+    const out: (Mesh | null)[] = [];
+    const bareId = BARE[list.kind];
+    for (const lod of [0, 1, 2]) {
+      // Every tree draws whole near the eye (WP-2.50): no understory hides the trunks.
+      const geo = this.geometries.get(lod === 2 ? (bareId ?? '') : `${list.kind}/whole/${lod}`);
+      if (!geo || geo.position.length === 0) {
+        out.push(null);
+        continue;
+      }
+      const g = new InstancedBufferGeometry();
+      g.setAttribute('position', new BufferAttribute(geo.position, 3));
+      g.setAttribute('normal', new BufferAttribute(geo.normal, 3));
+      g.setAttribute('color', new BufferAttribute(geo.color, 3));
+      g.setAttribute('iBase', new InstancedBufferAttribute(new Float32Array(count * 3), 3));
+      g.setAttribute('iUp', new InstancedBufferAttribute(new Float32Array(count * 3), 3));
+      g.setAttribute('iParams', new InstancedBufferAttribute(new Float32Array(count * 4), 4));
+      g.instanceCount = 0;
+      const mesh = new Mesh(g, this.material);
+      mesh.userData.lod = lod;
+      mesh.userData.deciduous = DECIDUOUS.has(list.kind) && lod < 2 ? 1 : 0;
+      const fall = FALL_HUE[list.kind] ?? [0.5, 1];
+      mesh.userData.fallBase = fall[0];
+      mesh.userData.fallSpread = fall[1];
+      mesh.userData.triangles = geo.position.length / 9;
+      mesh.userData.crownLuma = geo.crownLuma;
+      mesh.userData.crownFill = geo.crownFill;
+      mesh.frustumCulled = false;
+      mesh.visible = false;
+      this.group.add(mesh);
+      tile.meshes.push(mesh);
+      out.push(mesh);
+    }
+    return out;
+  }
+
+  /** Drops a part's mesh trees (far behind the mesh band); its impostors stay. */
+  private dropMeshes(tile: TreeTile): void {
+    let any = false;
+    for (const list of tile.lists) {
+      if (!list.meshes) continue;
+      for (const m of list.meshes) {
+        if (!m) continue;
+        this.group.remove(m);
+        m.geometry.dispose();
+        any = true;
+      }
+      list.meshes = null;
+    }
+    if (any) tile.meshes = tile.impostors ? [tile.impostors] : [];
+  }
+
   private build(inst: TreeInstances): TreeTile {
-    const meshes: Mesh[] = [];
     const lists: TreeList[] = [];
+    let total = 0;
     for (const [key, data] of inst.lists) {
       const count = data.length / INSTANCE_FLOATS;
       if (count === 0) continue;
-      const [kind, variant] = key.split('/') as [TreeKind, TreeVariant];
-      const pair: (Mesh | null)[] = [];
-      const bareId = BARE[kind];
-      for (const lod of [0, 1, 2]) {
-        const geo = this.geometries.get(lod === 2 ? (bareId ?? '') : `${key}/${lod}`);
-        if (!geo || geo.position.length === 0) {
-          pair.push(null);
-          continue;
-        }
-        // Each mesh holds the trees compacted into it, at most all of them.
-        const g = new InstancedBufferGeometry();
-        g.setAttribute('position', new BufferAttribute(geo.position, 3));
-        g.setAttribute('normal', new BufferAttribute(geo.normal, 3));
-        g.setAttribute('color', new BufferAttribute(geo.color, 3));
-        g.setAttribute('iBase', new InstancedBufferAttribute(new Float32Array(count * 3), 3));
-        g.setAttribute('iUp', new InstancedBufferAttribute(new Float32Array(count * 3), 3));
-        g.setAttribute('iParams', new InstancedBufferAttribute(new Float32Array(count * 4), 4));
-        g.instanceCount = 0;
-        const mesh = new Mesh(g, this.material);
-        mesh.userData.variant = variant;
-        mesh.userData.lod = lod;
-        mesh.userData.range = variant === 'crown' ? this.nearRange.value : this.edgeRange.value;
-        mesh.userData.deciduous = DECIDUOUS.has(kind) && lod < 2 ? 1 : 0;
-        const fall = FALL_HUE[kind] ?? [0.5, 1];
-        mesh.userData.fallBase = fall[0];
-        mesh.userData.fallSpread = fall[1];
-        mesh.userData.triangles = geo.position.length / 9;
-        mesh.userData.crownLuma = geo.crownLuma;
-        mesh.userData.crownFill = geo.crownFill;
-        mesh.frustumCulled = false;
-        mesh.visible = false;
-        this.group.add(mesh);
-        meshes.push(mesh);
-        pair.push(mesh);
-      }
-      lists.push({ key, data, range: variant === 'crown' ? 'near' : 'edge', meshes: pair });
+      const [kind] = key.split('/') as [TreeKind, TreeVariant];
+      lists.push({ key, kind, data, meshes: null });
+      total += count;
+    }
+    // The impostors: one quad per tree, all kinds in one draw.
+    let impostors: Mesh | null = null;
+    if (total > 0) {
+      const g = new InstancedBufferGeometry();
+      g.setAttribute('position', this.quad.position);
+      g.setIndex(this.quad.index);
+      g.setAttribute('iBase', new InstancedBufferAttribute(new Float32Array(total * 3), 3));
+      g.setAttribute('iUp', new InstancedBufferAttribute(new Float32Array(total * 3), 3));
+      g.setAttribute('iParams', new InstancedBufferAttribute(new Float32Array(total * 4), 4));
+      g.setAttribute('iImpostor', new InstancedBufferAttribute(new Float32Array(total * 2), 2));
+      g.instanceCount = 0;
+      impostors = new Mesh(g, this.impostorMaterial);
+      impostors.userData.triangles = 2;
+      impostors.frustumCulled = false;
+      impostors.visible = false;
+      this.group.add(impostors);
     }
     return {
-      meshes,
+      meshes: impostors ? [impostors] : [],
       lists,
+      impostors,
       origin: inst.origin,
       lastUsed: this.frame,
       extent: instanceExtent([...inst.lists.values()], INSTANCE_FLOATS),
       compactedAt: null,
       seen: false,
+      nearest: Infinity,
+      crestOnly: inst.part.crestOnly === true,
     };
   }
 
   /** Drops all trees (world change). */
   clear(): void {
     this.building.clear();
-    for (const tile of this.tiles.values()) {
-      for (const m of tile.meshes) {
-        this.group.remove(m);
-        m.geometry.dispose();
-      }
-    }
+    for (const tile of this.tiles.values()) this.dispose(tile);
     this.tiles.clear();
   }
 
-  dispose(): void {
-    this.clear();
-    this.material.dispose();
+  dispose(): void;
+  dispose(tile: TreeTile): void;
+  dispose(tile?: TreeTile): void {
+    if (!tile) {
+      this.clear();
+      this.material.dispose();
+      this.impostorMaterial.dispose();
+      this.atlas.color.dispose();
+      this.atlas.normal.dispose();
+      return;
+    }
+    for (const m of tile.meshes) {
+      this.group.remove(m);
+      m.geometry.dispose();
+    }
+  }
+}
+
+/** Sets an instanced geometry's count and the ranges of its instance attributes to upload. */
+function setCount(
+  g: InstancedBufferGeometry,
+  count: number,
+  attributes: readonly (readonly [string, number])[],
+): void {
+  g.instanceCount = count;
+  for (const [name, size] of attributes) {
+    const a = g.getAttribute(name) as InstancedBufferAttribute;
+    a.clearUpdateRanges();
+    if (count > 0) {
+      a.addUpdateRange(0, count * size);
+      a.needsUpdate = true;
+    }
   }
 }

@@ -229,11 +229,16 @@ export function summarizeTerrain(frames: readonly { terrain: TerrainCounters }[]
  * pipeline's clouds and air, the rest of the pipeline kept). WP-2.45's: `snowDepth` (the snow's
  * depth in the vertex stage, its lip and blue shadow) and `snowPatches` (its finer patches).
  * WP-2.48's: `lightReach` (the ground's light loop without its reach test, as before it).
+ * WP-2.50's: `impostors` (the impostor tier; the mesh trees end at their band's edge) and
+ * `canopyPaint` (the shell's painted clumps, shaded as before).
  */
 export const BENCH_LAYERS: Record<string, (s: WorldScene) => void> = {
   terrain: (s) => (s.terrain.landMaterial.visible = false),
   shell: (s) => (s.terrain.canopy.enabled.value = 0),
   trees: (s) => (s.forest.enabled = false),
+  // The impostor tier alone (WP-2.50): the mesh trees end at their band's edge.
+  impostors: (s) => (s.forest.tiers.enabled.value = 0),
+  canopyPaint: (s) => (s.terrain.canopy.paint.value = 0),
   cover: (s) => (s.groundCover.enabled = false),
   props: (s) => (s.props.enabled = false),
   buildings: (s) => (s.structures.enabled = false),
