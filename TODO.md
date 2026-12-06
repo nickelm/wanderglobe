@@ -89,6 +89,7 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 
 ## Decisions Needed
 
+- [ ] D-332: the grass carpet on by default (branch `grass-default`, renders in `tools/out/grassdefault/`). Recommended: on, as the mix with the kinds, at tip contrast 1 (darker roots, lighter and slightly warmer tips); `?grass=off` and `OFF=grass` for comparison.
 - [ ] D-319: one run order for the macro and micro terrain, P-040 (WP-2.68 to WP-2.77) and P-039 together; it answers D-316 too. Recommended: WP-2.68 and WP-2.61 after WP-2.60, then WP-2.69 to WP-2.71, WP-2.62, WP-2.63, WP-2.72 and WP-2.73, all before WP-2.51.
 
 Open entries in `docs/decision-log.md`, each with what the code does today and a recommendation.
@@ -159,7 +160,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 
 - [x] The walker sometimes starts under the ground and cannot move (Niklas, 2026-12-06). Fixed on `fix-spawn-under-ground` (2026-12-06): the walk starts before the tiles round the spot have loaded, so the walker is put down on the height service's grid, which lacks the tiles' detail and hill country; the drawn surface that then arrives lay more than a step (0.35 m) over it at 59 of 88 spots of seed 1983 and 52 of 88 of seed 7 (up to hundreds of meters on mountains), and on the layered ground (worlds with tunnels) a floor more than a step over the feet read as rock, so the body held under it and every move was refused. The controller now lifts a body whose column has no floor within a step of its feet onto the lowest floor over them (a body in a bore or a cutting stands on its floor and is never lifted), and a body put down where the ground is not known yet waits for it (`tests/ground.test.ts`, `tests/gpu/spawnGround.test.ts`, `tools/spawnGround.preview.ts`). Not yet checked in the browser on a GPU.
-- [ ] The forest floor is flat: no darker green or brown carpet under trees (Niklas, 2026-12-06); for WP-2.33 and WP-2.54, with the blades' contrast.
+- [ ] The forest floor is flat: no darker green or brown carpet under trees (Niklas, 2026-12-06); for WP-2.33 and WP-2.54. The blades' contrast is a tuning value since D-332.
 - [ ] The land's shading pops at a split or merge of levels 10 to 12 (D-178): accepted by Niklas (2026-12-02); the fix, the parent's surface attributes in each slot, waits until the pops show.
 - [x] Smooth rock slopes under a low sun showed a mottle of squares about 48 m across (Niklas, 2026-12-02): the finest bake's own relief at the scale of its samples, drawn facet by facet (WP-2.40c, D-220). Gone with WP-2.42c's smooth shading everywhere: the summit's frame shows a soft unevenness of light where the squares were (`tools/out/wp242c/`).
 - [ ] A river's carved channel through high alpine relief can leave a wall one sample wide beside it (WP-2.40's measures: one spot on seed 1983's third range, 126 m over its neighbors); the channel's banks rise at 4% from the water and meet steep ground abruptly.
