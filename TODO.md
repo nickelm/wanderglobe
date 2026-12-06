@@ -150,6 +150,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 
 - D-301 to D-303: held for WP-2.60, more forest (P-038): the open biomes' density, the mountain valleys, gallery forest, 2026-12-06.
 - D-331 to D-334: `claude/vigilant-bohr-26kl2c`, procedural textures on objects and trees, the grass carpet by default, 2026-12-06.
+- D-335 to D-339: `claude/vigilant-bohr-26kl2c`, WP-2.51 the painted light: the ramp's classes, the shadow tint, the object shadow map, 2026-12-06.
 
 ## Known Gaps
 
