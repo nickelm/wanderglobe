@@ -149,6 +149,7 @@ import { forestTierShare, ImpostorStyle, impostorMaterial, screenDither } from '
 import { LUMA } from '../atmosphere/model';
 import { PAINT_COVER, SHRUB_CELL } from '../ground/coverPaint';
 import type { MeshOptions } from '../../common/terrain/tileMesh';
+import { castShadows } from '../lighting/objectShadow';
 
 type F = Node<'float'>;
 type V3 = Node<'vec3'>;
@@ -1308,28 +1309,37 @@ export class ForestLayer {
     const share = varyingProperty('float', 'vTreeShare');
     // The point in the tree's own frame (m from its foot): bark and leaves stay put on the tree.
     const treePoint = varyingProperty('vec3', 'vTreePoint');
-    m.positionNode = Fn(() => {
-      const groundRel = modelWorldMatrix.mul(vec4(ground, 1)).xyz;
-      const dist = groundRel.length();
-      const k = forestTierShare(this.tiers, dist);
-      // Past the band, collapsed; with the impostors off, the trees end at the band's edge.
-      const gone = select(
-        this.tiers.enabled.greaterThan(0.5),
-        k.greaterThanEqual(1),
-        dist.greaterThan(this.tiers.meshRange),
-      );
-      const s = select(gone, float(0), params.y);
-      share.assign(k);
-      treePoint.assign(local.mul(params.y));
-      const p = ground.add(ax.mul(local.x).add(up.mul(local.y)).add(az.mul(local.z)).mul(s));
-      const ap = lighting.atmosphere.aerialPerspective(
-        modelWorldMatrix.mul(vec4(p, 1)).xyz as V3,
-        3,
-      );
-      apInscatter.assign(ap.inscatter);
-      apTransmittance.assign(ap.transmittance);
-      return p;
-    })();
+    // The tree's vertex: `full` also hands the fragment its share, its point and its air; the
+    // objects' shadow pass (WP-2.78) takes the position alone, with the same tiers.
+    const place = (full: boolean) =>
+      Fn(() => {
+        const groundRel = modelWorldMatrix.mul(vec4(ground, 1)).xyz;
+        const dist = groundRel.length();
+        const k = forestTierShare(this.tiers, dist);
+        // Past the band, collapsed; with the impostors off, the trees end at the band's edge.
+        const gone = select(
+          this.tiers.enabled.greaterThan(0.5),
+          k.greaterThanEqual(1),
+          dist.greaterThan(this.tiers.meshRange),
+        );
+        const s = select(gone, float(0), params.y);
+        if (full) {
+          share.assign(k);
+          treePoint.assign(local.mul(params.y));
+        }
+        const p = ground.add(ax.mul(local.x).add(up.mul(local.y)).add(az.mul(local.z)).mul(s));
+        if (full) {
+          const ap = lighting.atmosphere.aerialPerspective(
+            modelWorldMatrix.mul(vec4(p, 1)).xyz as V3,
+            3,
+          );
+          apInscatter.assign(ap.inscatter);
+          apTransmittance.assign(ap.transmittance);
+        }
+        return p;
+      })();
+    m.positionNode = place(true);
+    m.castShadowPositionNode = place(false);
 
     const n0 = attribute('normal', 'vec3');
     const normal = normalize(ax.mul(n0.x).add(up.mul(n0.y)).add(az.mul(n0.z))) as V3;
@@ -1845,6 +1855,7 @@ export class ForestLayer {
       mesh.userData.leafScale = list.kind === 'tree-shrub' ? 2 / SHRUB_CELL : 1;
       mesh.frustumCulled = false;
       mesh.visible = false;
+      castShadows(mesh, 'trees');
       this.group.add(mesh);
       tile.meshes.push(mesh);
       out.push(mesh);

@@ -135,6 +135,7 @@ import {
 } from './coverPaint';
 import { CARPET_WATER, groundFacts, groundRootNode, ROOT_INPUTS } from './groundRoots';
 import type { FactsTile, RootInput } from './groundRoots';
+import { castShadows } from '../lighting/objectShadow';
 
 type V3 = Node<'vec3'>;
 type V4 = Node<'vec4'>;
@@ -1490,6 +1491,8 @@ export class GroundCoverLayer {
       mesh.userData.bush = BUSH_KINDS.has(kind) ? 1 : 0;
       // A bush's center: a third of its height up (its lumps are domes on the ground).
       mesh.userData.bushCenterY = geo.height * 0.3;
+      // Stones, logs, stumps and bushes cast the objects' shadow (WP-2.78); blades do not.
+      if (mesh.userData.plant === 0 || mesh.userData.bush === 1) castShadows(mesh, 'cover');
       mesh.userData.log = LOG_KINDS.has(kind) ? 1 : 0;
       mesh.userData.axisY = geo.axisY;
       mesh.userData.stiffness = STIFFNESS[kind] ?? 0;

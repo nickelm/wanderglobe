@@ -1429,10 +1429,9 @@ export class TerrainRenderer {
       const sheen = this.land
         .wetSheen(normal, view, at.sky, max(paved.x, level))
         .mul(dry.mul(float(1).sub(river)));
-      // Points of light (sparkle, glints) only in full sun: see SparkleInputs.fullSun.
-      const fullSun = L.terrainShadow
-        ? smoothstep(GLINT_FULL_SUN, 1, L.terrainShadow(at.p))
-        : float(1);
+      // Points of light (sparkle, glints) only in full sun: see SparkleInputs.fullSun. Out of
+      // the objects' shadows too (WP-2.78): `terrainLit` holds both.
+      const fullSun = L.terrainShadow ? smoothstep(GLINT_FULL_SUN, 1, at.terrainLit) : float(1);
       const sparkle = this.land.snowSparkle({
         snow: snow.mul(bare).mul(float(1).sub(river)),
         wrapped,

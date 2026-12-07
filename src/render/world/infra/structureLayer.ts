@@ -95,6 +95,7 @@ function softAttribute(id: string): BufferAttribute {
 }
 import { LIGHT_FLOATS, LIGHT_KINDS, lightPointMaterial, lightQuad } from './lightPoints';
 import type { BuiltSite, InfraScene } from './infraScene';
+import { castShadows } from '../lighting/objectShadow';
 
 type V3 = Node<'vec3'>;
 
@@ -685,6 +686,7 @@ export class StructureLayer {
         mesh.frustumCulled = false;
         mesh.visible = false;
         mesh.userData.ink = material === this.inkMaterial;
+        if (material === this.material) castShadows(mesh, 'buildings');
         this.group.add(mesh);
         meshes.push(mesh);
       }

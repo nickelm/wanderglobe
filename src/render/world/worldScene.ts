@@ -45,6 +45,7 @@ import { PropLayer } from './props/propLayer';
 import { GlobeMesh } from '../common/globeMesh';
 import { PlanetLighting } from './lighting/planetLighting';
 import { TerrainShadow } from './lighting/terrainShadow';
+import { ObjectShadow } from './lighting/objectShadow';
 import { WeatherState } from './weather/weatherState';
 import { Lightning } from './weather/lightning';
 import { Precipitation } from './weather/precipitation';
@@ -122,6 +123,11 @@ export class WorldScene {
    * world's global heights: `shadows.setHeights(global.height, global.n)` with the terrain's world.
    */
   readonly shadows: TerrainShadow;
+  /**
+   * The objects' shadows within about 120 m (lighting/objectShadow.ts, WP-2.78): trees,
+   * buildings, props, the cover and the walker on the ground and on each other.
+   */
+  readonly objectShadows: ObjectShadow;
   /** Tiled LOD terrain; drawn instead of the M1 grid mesh once a world has a global pass. */
   readonly terrain: TerrainRenderer;
   /** The tree kit near the camera, on the terrain's canopy shell. */
@@ -272,6 +278,9 @@ export class WorldScene {
     // Likewise the terrain's shadow; its bake reads the terrain's tiles.
     this.shadows = new TerrainShadow(this.lighting.sunDirection, options.radius);
     this.lighting.terrainShadow = (p) => this.shadows.visibility(p);
+    // And the objects' shadow map, read at the camera-relative point.
+    this.objectShadows = new ObjectShadow(renderer.reversedDepthBuffer);
+    this.lighting.objectShadow = (relative) => this.objectShadows.visibility(relative);
     this.terrain = new TerrainRenderer(this.lighting, this.climate);
     // The tile meshes' data from GPU pages, written on three's own device (WP-2.12c).
     this.terrain.adoptBuffer = bufferAdopter(renderer);
@@ -688,6 +697,29 @@ export class WorldScene {
     if (windSpeed > 0.5) this.terrain.water.windDirection.value.copy(wind).divideScalar(windSpeed);
     else this.terrain.water.windDirection.value.set(0, 0, 0);
     this.terrain.water.seaState.value = 1 + 0.9 * this.weatherState.storm.value;
+    // The objects' shadow map, once the casters are placed for the frame (WP-2.78).
+    this.objectShadows.update(
+      this.renderer,
+      this.scene,
+      tiles
+        ? [
+            this.forest.group,
+            this.groundCover.group,
+            this.props.group,
+            this.structures.group,
+            this.cities.group,
+            this.bridges.group,
+            this.actors,
+          ]
+        : [],
+      {
+        eye: o.eye,
+        sun: this.sun,
+        forward: o.forward,
+        groundAt: (d) => (tiles ? this.terrain.displayHeightAt(d) : null),
+        radius: this.lighting.radius,
+      },
+    );
     this.adapt(dt);
     this.draw(o.eye);
   }
@@ -815,6 +847,7 @@ export class WorldScene {
     this.clouds.dispose();
     this.weather.dispose();
     this.shadows.dispose();
+    this.objectShadows.dispose();
     this.lighting.atmosphere.dispose();
     this.precipitation?.dispose();
     this.effects.dispose();

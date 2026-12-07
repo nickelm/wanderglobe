@@ -80,7 +80,10 @@ export interface LightAt {
   moonlight: Vec3Node;
   /** The moonlit sky's irradiance on a surface facing straight up (zero by day). */
   moonSky: Vec3Node;
-  /** The terrain's shadow alone, 1 in full sun: the painted ramp's shadow side reads it. */
+  /**
+   * The terrain's shadow times the objects' (WP-2.78), 1 in full sun: the painted ramp's shadow
+   * side reads it.
+   */
   terrainLit: Node<'float'>;
 }
 
@@ -371,6 +374,13 @@ export class PlanetLighting {
    */
   terrainShadow: ((p: Vec3Node) => Node<'float'>) | null = null;
   /**
+   * Optional fraction of sunlight that reaches a camera-relative point past the objects near
+   * the camera: trees, buildings, props, the cover and the walker (lighting/objectShadow.ts,
+   * WP-2.78). It multiplies the terrain's shadow in `at`, so the painted ramp's shadow side and
+   * tint follow it. Set before materials are built.
+   */
+  objectShadow: ((relative: Vec3Node) => Node<'float'>) | null = null;
+  /**
    * Optional measure of how closed and deep the cloud over a planet-centered
    * point is, 0..1 (CloudLayer.overcast): the sky's light on surfaces turns
    * gray and dim by it (`overcastSky`). Set before materials are built.
@@ -595,9 +605,13 @@ export class PlanetLighting {
       .mul(this.sunIlluminance.mul(this.skyFill).mul(this.surfaceGain)) as Vec3Node;
     // Under cloud the sky's light is the cloud base's: gray, and dimmer the deeper the cloud.
     if (this.overcast) sky = overcastSky(sky, this.overcast(p));
-    const terrainLit = (
-      this.terrainShadow ? this.terrainShadow(p).toVar() : float(1)
-    ) as Node<'float'>;
+    // The objects' shadow (WP-2.78) joins the terrain's: exactly 1 where the map is off.
+    let shade = (this.terrainShadow ? this.terrainShadow(p) : null) as Node<'float'> | null;
+    if (this.objectShadow) {
+      const objects = this.objectShadow(relative);
+      shade = shade ? (shade.mul(objects) as Node<'float'>) : objects;
+    }
+    const terrainLit = (shade ? shade.toVar() : float(1)) as Node<'float'>;
     return {
       p,
       up,

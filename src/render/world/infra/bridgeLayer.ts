@@ -32,6 +32,7 @@ import type { TerrainRenderer } from '../terrain/terrainRenderer';
 import { assembleBridge } from './bridgeKit';
 import { bridgeRecords } from './bridgeRecords';
 import type { BridgeRecord } from './bridgeRecords';
+import { castShadows } from '../lighting/objectShadow';
 
 type V3 = Node<'vec3'>;
 
@@ -159,6 +160,7 @@ export class BridgeLayer {
       geo.setAttribute('softNormal', new BufferAttribute(softNormals(g.position, g.normal), 3));
     const mesh = new Mesh(geo, this.material);
     mesh.frustumCulled = false;
+    castShadows(mesh, 'buildings');
     this.group.add(mesh);
     return { mesh, origin: g.origin, lastUsed: this.frame };
   }

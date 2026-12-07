@@ -101,6 +101,7 @@ import {
   writeWallTower,
 } from './cityMesh';
 import type { GroundAt } from './cityMesh';
+import { castShadows } from '../lighting/objectShadow';
 
 type V3 = Node<'vec3'>;
 
@@ -1164,6 +1165,7 @@ export class CityLayer {
     const mesh = new Mesh(geo, this.material);
     mesh.frustumCulled = false;
     mesh.visible = false;
+    castShadows(mesh, 'buildings');
     if (this.inkMaterial) {
       // The painterly study (WP-2.49): soft normals, and an outline hull drawn with the chunk.
       geo.setAttribute('softNormal', new BufferAttribute(softNormals(g.position, g.normal), 3));

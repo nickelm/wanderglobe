@@ -1075,14 +1075,16 @@ export class GrassLayer {
     m.colorNode = Fn(() => {
       const albedo = (albedoV as V3).mul(tone).mul(shade) as V3;
       // The ground's normal: the carpet lights as the ground does (P-037).
-      const lit = L.shadeDiffuse(albedo, normalize(normalV) as V3, positionWorld as V3);
+      const at = L.at(positionWorld as V3);
+      const lit = L.shadeDiffuse(albedo, normalize(normalV) as V3, positionWorld as V3, at);
       // Light through the blades with the sun behind them, most at the tips.
       const toEye = normalize(positionWorld.negate());
       const through = max(dot(toEye.negate(), L.sunDirection), 0)
         .mul(max(dot(upV, L.sunDirection), 0))
         .mul(tipT)
         .mul(0.25);
-      const glow = albedo.mul(L.sunlightAt(L.planetPosition(positionWorld as V3))).mul(through);
+      // In the shadows of mountains and objects alike (`terrainLit`, WP-2.78).
+      const glow = albedo.mul(L.sunlightAt(at.p, at.terrainLit)).mul(through);
       return L.applyAerial(lit.add(glow) as V3, apIn as V3, apTr as V3);
     })();
     return m;

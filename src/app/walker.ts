@@ -30,6 +30,7 @@ import type { IndoorLight } from '../render/world/infra/tunnelLayer';
 import { localFrame } from '../world/edits/frame';
 import { CHARACTER_TUNING, CharacterController } from '../game/character/controller';
 import type { CharacterColumn } from '../game/character/controller';
+import { castShadows } from '../render/world/lighting/objectShadow';
 
 /** Turning speed on the keys (rad/s): the controller's. */
 export const TURN_RATE = CHARACTER_TUNING.turnRate;
@@ -241,6 +242,7 @@ export class WalkerFigure {
     );
     const ink = new Mesh(geometry, inkModelMaterial(this.inkOffset, lighting));
     lit.frustumCulled = ink.frustumCulled = false;
+    castShadows(lit, 'walker');
     this.ink = ink;
     this.group.add(lit, ink);
   }

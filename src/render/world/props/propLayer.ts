@@ -69,6 +69,7 @@ import type { PlanetLighting } from '../lighting/planetLighting';
 import type { TerrainRenderer } from '../terrain/terrainRenderer';
 import { pixelFootprint, switched } from '../forest/forestPaint';
 import { PAINT_COVER, ROCK_LOOK, rockTone } from '../ground/coverPaint';
+import { castShadows } from '../lighting/objectShadow';
 
 type V3 = Node<'vec3'>;
 type F = Node<'float'>;
@@ -571,6 +572,7 @@ export class PropLayer {
     } else {
       mesh = new Mesh(g, this.material);
       mesh.frustumCulled = false;
+      castShadows(mesh, 'props');
       this.group.add(mesh);
       this.meshes.set(id, mesh);
     }
