@@ -944,6 +944,8 @@ $env:TAG = "wp254b-on2"
 npm run bench
 ```
 
+**Signed off** 2026-12-07 (WP-2.54b) by Niklas: D-351 to D-358 hold, kept as built. With it, D-347 refined: every object near the walker is textured, and the textures are cheap, generated once into tiling, mipmapped arrays read with a few lookups (the bark and leaves already are; the cover's rock and wood still compute per pixel and move onto the kit in WP-2.55).
+
 ### WP-2.78 Trees and objects cast shadows
 
 D-337, decided at WP-2.54a's sign-off (Niklas, 2026-12-07: "trees need to cast a shadow too"). One shadow map from the sun within about 120 m of the walker, snapped to its texels: a depth pass of the casters' own position nodes (the forest's trees with their wind and tiers first, then buildings, props, cover and the walker), a filtered lookup multiplied into the painted light's terrain shadow so the shadow tint follows it; off below the quality governor's top tier if it costs too much. **Done when:** trees, houses and the walker cast soft shadows on the ground and on each other under a low and a high sun, without acne or swimming as the camera moves; the cost is measured on the G14 against a budget Niklas sets.
@@ -952,7 +954,7 @@ D-337, decided at WP-2.54a's sign-off (Niklas, 2026-12-07: "trees need to cast a
 
 Smooth normals with creases above about 40° in the model builder; brushed materials per material class (plaster, stone, timber, thatch, tile) in world-space triplanar along each part's axes; color per part with gradients in place of per-face schemes; the ink hull removed (D-287); the walker, props, landform props, bridges, walls, portals, bores and throats repainted; P-028's cozy proportions where Niklas accepts them. Open again since WP-2.49's review (D-328): brushed color as in D-272's treatment B, or homely houses (P-028: chunkier, cozier forms, soft shading, wrapped light, flat color per part with gentle gradients, no brush daubs), the recommendation; with homely houses no brush kit is built, and "brushed materials" above become flat colors with gradients. **Done when:** the walled town (still 6) reads as one painting with the ground; the silhouette check still identifies every model; the town view's budgets hold, at most 0.3 ms net.
 
-**Decided** 2026-12-06 (D-328, D-331): homely houses, no brush daubs; houses, walls, bridges, portals and props take procedural material textures (plaster, stone, timber, thatch, tile) in the painted ground's manner, fading to the mean color with distance.
+**Decided** 2026-12-06 (D-328, D-331): homely houses, no brush daubs; houses, walls, bridges, portals and props take procedural material textures (plaster, stone, timber, thatch, tile) in the painted ground's manner, fading to the mean color with distance. Refined 2026-12-07 (D-347): the materials are baked once into the paint kit's texture arrays (as `forestKit.ts` bakes bark and leaves) and read with a few lookups, not computed per pixel; WP-2.54b's rock (`rockTone`) and wood move onto the same kit here.
 
 ### WP-2.56 Painted skies
 

@@ -1289,41 +1289,59 @@ So: every terrain face takes the smooth normal (D-226); there are no cragginess 
 
 **Decision** (Niklas, 2026-12-07, at WP-2.54a's sign-off). "We should be using textures for all, including rocks and all other things. We need cheap textures (procedural) for all of this. It provides the necessary detail for ground-level walking." This widens D-331 from houses, objects, trunks and crowns to every drawn thing near the walker: the ground cover's stones, wood and mushrooms, boulders, landform props, bushes, the walker's kit, bridges, walls and portals. Each texture is computed in the shader in the object's own frame, in the manner of WP-2.54a's bark and leaf clusters (D-345) and the painted ground's kit, with no stored images, and fades to the material's mean color as a pixel outgrows its grain. WP-2.54b takes the cover's stones and wood, boulders, landform props and bushes; WP-2.55 the built kit and the remaining props. **Today.** WP-2.54a's bark and leaves; everything else flat-shaded.
 
+**Refined** 2026-12-07 (Niklas, after the bark bake): "It makes no sense to have computation for thousands of trees and rocks and all other things." The textures are generated once, at startup or when a biome first needs them, into tiling, mipmapped texture arrays that the shaders read (`forestKit.ts` beside the ground's `paintKit.ts`); offline-generated images in the repository are allowed. A pattern computed in the shader every frame stays only where it is cheaper than a read. The bark bake took the bark from about 2.1 ms to about 0.2 ms on the G14's walk at 2880 x 1800.
+
 ### D-348 · 2026-12-07 · open · Fewer trunks under the same foliage
 
 **Question** (Niklas, 2026-12-07: "I think the forests as a rule are too dense. It is hard to walk through them if collision had been on. Study for the future: how to maintain dense foliage while thinning out trunks somewhat."). How does a forest keep a closed, dense canopy seen from outside while leaving room to walk between the trunks? **Today.** Not studied; P-041 takes the question. **Recommendation.** None yet; P-041 proposes one before WP-2.33 adds collision classes.
 
-### D-351 · 2026-12-07 · open · The cover's roots take the ground's albedo
+### D-351 · 2026-12-07 · holds · The cover's roots take the ground's albedo
 
 **Question.** How does a plant of the ground cover meet the ground without a seam (WP-2.54b; WP-2.54's _done when_, stills 1 and 2)? **Today** (WP-2.54b, built). Per rooted item drawn (tufts, flowers, tussocks, reeds, bushes, ferns; not rock, wood or mushrooms), a compute pass computes the ground's albedo and normal where it stands, as the terrain's fragment shades it there, paint included, by the grass carpet's own function (`groundRoots.ts`, shared with WP-2.49's carpet, D-304), from facts the CPU takes once per placed cell; it runs after each fill and every 0.5 s. A blade takes that albedo at its root, 0.9 of it at the very root, and turns to its own color by 35% of its height (a bush by 20%, `ROOTS`). **Recommendation.** Keep, on by default.
 
-### D-352 · 2026-12-07 · open · Grass-like cover lit through the ground's normal
+**Decided** 2026-12-07 (Niklas, at WP-2.54b's sign-off): keep as built.
+
+### D-352 · 2026-12-07 · holds · Grass-like cover lit through the ground's normal
 
 **Question.** Should grass, flowers, reeds and ferns shade as the ground they grow from rather than by their blades' own facets? **Today** (WP-2.54b, built). Their lighting normal leans 35% (`UPRIGHT`) from the blade's own toward the ground's, and their ramp row as far toward the ground's (0.10, 0.15), so a tuft takes its meadow's light and keeps some shade of its own; bushes, rocks and wood keep their own normals. A larger share (0.85 was tried) made tufts vanish into a bright meadow at walking height. **Recommendation.** Keep 35%; raise it only if a still shows blades as dark specks on sunlit ground.
 
-### D-353 · 2026-12-07 · open · Bushes as clumps, more bushes and the understory
+**Decided** 2026-12-07 (Niklas, at WP-2.54b's sign-off): keep as built.
+
+### D-353 · 2026-12-07 · holds · Bushes as clumps, more bushes and the understory
 
 **Question.** How do bushes look, and where do more of them grow (Niklas, 2026-12-07: "Will also need bushes and so on")? **Today** (WP-2.54b, built). The cover's bushes are lit as soft clumps: the normal turned 75% to the one round the bush's middle, WP-2.54a's leaf clusters at a 0.35 m cell with half their lean, the forest's crown row and its transmitted rim (`canopyLight`), a fill of 0.35 on the shaded side, 60% of the kit's own green kept over the ground's hue, the clusters' tone at 70% and the leaves lifted 1.25. The forest's shrubs and hedges take the leaf clusters at a 0.6 m cell instead of the trees' 2 m. With the understory on (`more`): meadows add 0.022 bushes per slot, scrub 0.05 dry bushes, desert 0.012, moor and tundra 0.012, alpine 0.01; and the forest's fringe, its clearings and the first 0.12 of density under its canopy add bushes, ferns, stumps, logs, mushrooms and stones (`UNDERSTORY`). This places WP-2.31's near kit, which WP-2.33 was to place: only in slots the cover left empty (`coverExtra`), so every item placed before stays as it was. The cover stays within P-022's budget (23 kinds, under 24 draws); the cover is placed per view and not cached, so no `GENERATOR_VERSION` change. **Recommendation.** Keep; WP-2.33 takes over the near kit's placement under the trees when it comes, from these mixes.
 
-### D-354 · 2026-12-07 · open · Rock in the paint
+**Decided** 2026-12-07 (Niklas, at WP-2.54b's sign-off): keep as built.
+
+### D-354 · 2026-12-07 · holds · Rock in the paint
 
 **Question.** What procedural texture do rocks take (D-347)? **Today** (WP-2.54b, built; `rockTone`). In the rock's own frame: each facet its own tone and a broad mottle, out to 0.4 m per pixel (the landform props, seven times larger in their cells, to 2.8 m); near, under 8 cm per pixel (props 56 cm), one octave of grain, light and dark speckle, broken cracks along the borders of a cellular noise, a vein, and patches of lichen (gray-green, yellow, orange where dry) by moisture and cold and of moss on upward faces where wet and not frozen, faded to their mean share; beds and partings on sandstone pillars. Far, the rock costs one noise and a hash; the near tier runs only where it shows (Niklas's G14 measure of WP-2.54a, 2026-12-07). **Recommendation.** Keep; measure each part on the G14 (`OFF=rocks`).
 
-### D-355 · 2026-12-07 · open · Wood and mushrooms in the paint
+**Decided** 2026-12-07 (Niklas, at WP-2.54b's sign-off): keep as built.
+
+### D-355 · 2026-12-07 · holds · Wood and mushrooms in the paint
 
 **Question.** What do the near kit's stumps, logs and mushrooms look like up close (D-347)? **Today** (WP-2.54b, built). Bark in WP-2.54a's furrowed kind (`barkTone`) along the trunk's axis (a log's along its length), end grain on cut and broken faces (rings round a pale heart and dark checks out from it), faded by the footprint as the bark is; mushrooms a cap lighter toward its top with pale flecks and a pale stem darker at its foot. Wood is lit as the near trees' trunks are, under the forest's trunk row with its trunk fill (D-341), since the kit's dark bark browns went black on a side turned from the sun. This replaces `visual-style.md`'s "never a bark texture" on stumps and logs. **Recommendation.** Keep.
 
-### D-356 · 2026-12-07 · open · Ground cover in the paint on by default
+**Decided** 2026-12-07 (Niklas, at WP-2.54b's sign-off): keep as built.
+
+### D-356 · 2026-12-07 · holds · Ground cover in the paint on by default
 
 **Question.** Is WP-2.54b on by default? **Today.** On: `?paintCover=off` (or a list of parts on: `roots,up,bushes,more,rocks,wood,water`), the debug panel's _Ground cover in the paint_, `OFF=paintCover` and one `OFF=` per part in both benchmarks, `PAINT_COVER=` and `TREATMENTS=cover0,cover1` in the render preview. With every part off the frame is the one before. **Recommendation.** On by default; switch off parts the G14 prices too high against P-037's 0.6 ms, which WP-2.54a alone already exceeds (+5.2 ms on the walk at 5121 x 2160).
 
-### D-357 · 2026-12-07 · open · No grass carpet in rivers
+**Decided** 2026-12-07 (Niklas, at WP-2.54b's sign-off): keep as built.
+
+### D-357 · 2026-12-07 · holds · No grass carpet in rivers
 
 **Question** (Niklas, 2026-12-07: the grass carpet grows on rivers). The carpet's field kept off lakes only (`tile.lake`); river channels, which the terrain draws from the river index's segments, were not excluded, so its blades stood in the water. **Today** (WP-2.54b, built). Each node of the carpet takes its gap to the nearest river's water from the river index's stretches round it (`riverStretches`, `riverGap`, the source the ground cover already keeps its items out of the water by), and grows nothing within 0.5 m of the water, so none in the channel, rising to full by 2 m out (`CARPET_RIVER`), the width taken along the segment between its ends'; ground lower than the river's surface within 1.5 widths and 10 m of its line counts as its water too, since the terrain draws the water over low banks wider than the segment's width (the river view showed blades and the cover's tufts standing in that water). The forest floor's tufts are the carpet's and follow it. The ground cover, the new bushes and the understory skipped items within 1 m of a segment's width already; they now skip ground under the surface too. `setCarpetWater(false)` (the render preview's `water0`; the `water` part of `?paintCover=` and `PAINT_COVER=`, `OFF=coverWater` in the benchmarks, the debug panel's _None in rivers, on beaches_) restores both as before, and `?paintCover=off` switches it off with the rest. **Recommendation.** Keep.
 
-### D-358 · 2026-12-07 · open · No grass carpet on beach sand
+**Decided** 2026-12-07 (Niklas, at WP-2.54b's sign-off): keep as built.
+
+### D-358 · 2026-12-07 · holds · No grass carpet on beach sand
 
 **Question** (Niklas, 2026-12-07: "maybe if we have sandy beaches (at some point), no grass there either"). The carpet's roots read the paint with no shore (a distance of 10 km), so where the terrain draws a beach's sand the carpet saw dirt, and its scrub grew on dirt and on half the sand. **Today** (WP-2.54b, built). The roots take the coast's distance as the tile mesh does (the raw height over its gradient), so the paint's beach (`paintWeights`: ground under 3 to 10 m by the coast that is not green) is sand under the carpet as on the terrain, with the roots' albedo to match; and sand grows scrub only in a desert (aridity over 0.45 to 0.75) and away from a beach, so the coast's sand is bare. Inland desert sand keeps a dry scrub, thinned from half of the sand's share to 0.15 (`CARPET_SAND`), since at half it stood as a dense pale field on the dunes (the sheets' scrub coast). The paint draws no sand on river banks or on lakes above the coast's 10 m, so there is none for the carpet to avoid there; a river's or lake's sand, when the paint draws one, takes the same rule. **Recommendation.** Keep.
+
+**Decided** 2026-12-07 (Niklas, at WP-2.54b's sign-off): keep as built.
 
 ## Decisions on P-027, living adventurers
 

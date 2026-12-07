@@ -52,7 +52,7 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 | WP-2.57  | The color script                           | open   | P-037; D-288: color and air per zone; D-290: no grain.                                                                                                                                                |
 | WP-2.58  | The soft glow                              | open   | P-037; the glow per zone; D-325: a player setting to switch it off.                                                                                                                                   |
 | WP-2.54a | Vegetation: trees and the forest floor     | done   | P-037, P-035, D-331; signed off 2026-12-07 ("I love it"): D-340 to D-346 hold.                                                                                                                        |
-| WP-2.54b | Vegetation: ground cover in the paint      | review | P-037; D-347; built 2026-12-07, handed over: D-351 to D-358 open (roots, up, bushes and the understory, rock, wood, on by default; the carpet off rivers and beaches).                                |
+| WP-2.54b | Vegetation: ground cover in the paint      | done   | P-037; D-347; signed off 2026-12-07: D-351 to D-358 hold; bark and leaves baked (forestKit.ts).                                                                                                       |
 | WP-2.78  | Trees and objects cast shadows             | open   | D-337: a shadow map within 120 m, the forest first.                                                                                                                                                   |
 | WP-2.55  | Painted objects                            | open   | P-037; D-287: no ink outline; P-028; D-328: homely houses; D-331: procedural textures.                                                                                                                |
 | WP-2.59  | Readability                                | open   | P-037.                                                                                                                                                                                                |
@@ -95,7 +95,6 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 
 Open entries in `docs/decision-log.md`, each with what the code does today and a recommendation.
 
-- [ ] **D-351 to D-358** WP-2.54b, ground cover in the paint: the roots take the ground (D-351), grass lit 35% toward the ground's normal (D-352), bushes as clumps with more bushes and the forest's understory, placing WP-2.31's near kit ahead of WP-2.33 (D-353), rock (D-354), wood and mushrooms (D-355), on by default (D-356); no grass carpet in rivers (D-357) or on beach sand (D-358). Recommended: keep all; price each part on the G14 (`OFF=`), since WP-2.54a alone exceeds P-037's 0.6 ms.
 - [ ] **D-348** fewer trunks under the same dense foliage (P-041): a study before WP-2.33's collision; no recommendation yet.
 
 - [ ] **P-039** micro-terrain (`docs/proposals/P-039-micro-terrain.md`): D-313 fields and walls now on the interim cultural regions, hollow ways with phase 3; D-314 ponds now, brooks in WP-2.65; the run order of both proposals in D-319. Recommended as in the proposal.
@@ -109,6 +108,8 @@ Open entries in `docs/decision-log.md`, each with what the code does today and a
 - [ ] **P-027**'s other open questions (observer mode's clock, rally flags taken down or merged, several starts, the race's end, knowledge after a jump, Follow ticked on leaving and a cap on followed heroes, seeded combat, hostile factions in the roll, portal reach, gating high-level takeovers, multiplayer transport, the experience a grave holds, who takes a grave's gear, the party's size, crowding, the default population; armies and battles later).
 
 Decided on 2026-12-07: WP-2.54a signed off ("Overall: I love it. It looks awesome."); D-340 to D-346 hold; D-337 holds, trees cast shadows in WP-2.78; D-347, procedural textures on rocks and every object; D-348 and P-041 open, fewer trunks under dense foliage. D-349 and D-350 were reserved and are unused.
+
+Decided on 2026-12-07: WP-2.54b signed off; D-351 to D-358 hold (keep as built). D-347 refined: textures generated once (at startup or when a biome needs them) into tiling, mipmapped arrays, or offline images; bark and leaves baked, bark from about 2.1 to 0.2 ms. D-359 was reserved and is unused.
 
 Decided on 2026-12-07: WP-2.51 signed off ("Keep the painted light"); D-335 and D-336 hold; D-332 holds, the grass carpet on by default at tip contrast 1. D-333, D-334, D-338 and D-339 were reserved and are unused.
 
@@ -158,8 +159,6 @@ Decided on 2026-12-01: D-131 (the shared build budget stays at 8 ms), D-132 (zon
 Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): one line each, with the ids, the branch, the subject and the date. The merge that brings an id to `main` deletes its line.
 
 - D-301 to D-303: held for WP-2.60, more forest (P-038): the open biomes' density, the mountain valleys, gallery forest, 2026-12-06.
-- D-351 to D-356: `claude/vigilant-bohr-26kl2c`, WP-2.54b ground cover, bushes and rocks in the paint, 2026-12-07.
-- D-357 to D-359: `claude/vigilant-bohr-26kl2c`, WP-2.54b, the grass carpet off rivers and beaches, 2026-12-07.
 
 ## Known Gaps
 
