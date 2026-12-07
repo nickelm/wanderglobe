@@ -43,6 +43,16 @@ export const COVER_KINDS = [
   'cover-boulder-lichen',
   'cover-slab',
   'cover-pebbles',
+  // The near kit (WP-2.31), placed as the understory at a forest's edge and in its clearings
+  // while `CoverSite.understory` is on (WP-2.54b, D-353).
+  'cover-fern',
+  'cover-fern-tall',
+  'cover-stump',
+  'cover-log-3',
+  'cover-log-6',
+  'cover-mushrooms-brown',
+  'cover-mushrooms-red',
+  'cover-stone',
 ] as const;
 export type CoverKind = (typeof COVER_KINDS)[number];
 
@@ -63,6 +73,14 @@ export const COVER_HEIGHT: Readonly<Record<CoverKind, number>> = {
   'cover-boulder-lichen': 1.03,
   'cover-slab': 1.05,
   'cover-pebbles': 0.1,
+  'cover-fern': 0.371,
+  'cover-fern-tall': 0.86,
+  'cover-stump': 0.95,
+  'cover-log-3': 0.624,
+  'cover-log-6': 0.758,
+  'cover-mushrooms-brown': 0.15,
+  'cover-mushrooms-red': 0.12,
+  'cover-stone': 0.09,
 };
 
 /** Kinds that are rock: they keep their own color, never sway and never hide under snow. */
@@ -73,6 +91,19 @@ export const ROCK_KINDS: ReadonlySet<CoverKind> = new Set([
   'cover-boulder-lichen',
   'cover-slab',
   'cover-pebbles',
+]);
+
+/**
+ * Kinds that are neither rock nor plant (WP-2.54b): wood and mushrooms keep their own color,
+ * never sway, and take the boulders' ramp row (D-335 (c)).
+ */
+export const SOLID_KINDS: ReadonlySet<CoverKind> = new Set([
+  'cover-stump',
+  'cover-log-3',
+  'cover-log-6',
+  'cover-mushrooms-brown',
+  'cover-mushrooms-red',
+  'cover-stone',
 ]);
 
 /** Boulders at least this tall (m) are landing obstacles. */
@@ -118,6 +149,12 @@ export interface CoverSite {
   bank?: number;
   /** How much cliff stands just above, 0..1: talus, boulders fallen from it. */
   talus?: number;
+  /**
+   * More bushes and the understory (WP-2.54b, D-353), 0..1: bushes in meadows, scrub, moor and
+   * fell, and at a forest's edge and in its clearings ferns, stumps, logs, mushrooms and stones,
+   * also a little way inside the closed canopy. 0 or absent: the mix before it.
+   */
+  understory?: number;
 }
 
 /** One placed item: its kind, place in the cell (0..1), scale, turn (rad), shade and height (m). */
@@ -187,6 +224,36 @@ const TALUS: Mix = {
   'cover-boulder-large': 0.035,
   'cover-pebbles': 0.12,
 };
+/**
+ * More bushes by climate (WP-2.54b, D-353), added to each mix with the understory on: scattered
+ * shrubs in meadows, more in scrub, a few on moor, fell and in the desert.
+ */
+const MORE_BUSHES = {
+  meadow: { 'cover-bush': 0.022 },
+  dry: { 'cover-bush-dry': 0.05 },
+  desert: { 'cover-bush-dry': 0.012 },
+  tundra: { 'cover-bush': 0.012 },
+  alpine: { 'cover-bush': 0.01 },
+} as const satisfies Record<string, Mix>;
+/**
+ * The understory at a forest's edge, in its clearings and a little way under its canopy
+ * (WP-2.54b, D-353): bushes, ferns, stumps, logs, mushrooms and stones, at full strength on the
+ * canopy's line.
+ */
+const UNDERSTORY: Mix = {
+  'cover-bush': 0.12,
+  'cover-fern': 0.1,
+  'cover-fern-tall': 0.035,
+  'cover-stump': 0.006,
+  'cover-log-3': 0.005,
+  'cover-log-6': 0.003,
+  'cover-mushrooms-brown': 0.012,
+  'cover-mushrooms-red': 0.005,
+  'cover-stone': 0.02,
+};
+/** How far under the closed canopy the understory reaches, as forest density over the line. */
+const UNDERSTORY_DEPTH = 0.12;
+
 /** Marsh: reeds. */
 const MARSH: Mix = { 'cover-reeds': 0.45, 'cover-tuft': 0.25 };
 /** River gravel. */
@@ -213,29 +280,49 @@ function smooth(e0: number, e1: number, x: number): number {
  * flower tufts, whose color the cell's patch picks). The sum stays under 1.
  */
 export function coverMix(s: CoverSite): Mix {
-  if (s.forest >= CANOPY_THRESHOLD) return {};
+  const more = s.understory ?? 0;
+  if (s.forest >= CANOPY_THRESHOLD) {
+    // Under the canopy: nothing, but for the understory just inside its edge.
+    const inside = more > 0 ? smooth(UNDERSTORY_DEPTH, 0, s.forest - CANOPY_THRESHOLD) : 0;
+    if (inside <= 0) return {};
+    const hold = 1 - smooth(0.58, 0.72, s.steep);
+    const out: Mix = {};
+    for (const [k, p] of Object.entries(UNDERSTORY) as [keyof Mix, number][])
+      out[k] = p * inside * more * hold;
+    return out;
+  }
   if (s.cover === TileCover.Marsh) return MARSH;
   if (s.cover === TileCover.Gravel) return GRAVEL;
   if (s.cover === TileCover.Beach) return BEACH;
   let veg: Mix;
+  // More bushes (WP-2.54b): each mix with its bushes added, the mix before it without.
+  const add = (m: Mix, extra: Mix): Mix => {
+    if (more <= 0) return m;
+    const out: Mix = { ...m };
+    for (const [k, p] of Object.entries(extra) as [keyof Mix, number][])
+      out[k] = (out[k] ?? 0) + p * more;
+    return out;
+  };
+  const meadow = add(MEADOW, MORE_BUSHES.meadow);
+  const dry = add(DRY, MORE_BUSHES.dry);
   switch (s.cover) {
     case Biome.HotDesert:
     case Biome.ColdDesert:
     case Biome.RockyDesert:
     case Biome.RedRockDesert:
     case Biome.FogDesert:
-      veg = DESERT;
+      veg = add(DESERT, MORE_BUSHES.desert);
       break;
     case Biome.Tundra:
     case Biome.Moorland:
-      veg = TUNDRA;
+      veg = add(TUNDRA, MORE_BUSHES.tundra);
       break;
     case Biome.Alpine:
-      veg = ALPINE;
+      veg = add(ALPINE, MORE_BUSHES.alpine);
       break;
     case Biome.Shrubland:
     case Biome.Savanna:
-      veg = blend(DRY, MEADOW, smooth(0.35, 0.6, s.moisture));
+      veg = blend(dry, meadow, smooth(0.35, 0.6, s.moisture));
       break;
     case Biome.IceSheet:
     case Biome.SeaIce:
@@ -245,11 +332,24 @@ export function coverMix(s: CoverSite): Mix {
       return {};
     default:
       // Grassland and the open land of forest biomes: meadow, drier toward arid ground.
-      veg = blend(MEADOW, DRY, smooth(0.3, 0.15, s.moisture) * (s.meanT > 4 ? 1 : 0));
+      veg = blend(meadow, dry, smooth(0.3, 0.15, s.moisture) * (s.meanT > 4 ? 1 : 0));
   }
-  // The forest's fringe grows bushes.
+  // The forest's fringe grows bushes, and with the understory on its ferns, wood and stones.
   const fringe = smooth(0.2, CANOPY_THRESHOLD, s.forest);
   if (fringe > 0) veg = { ...veg, 'cover-bush': (veg['cover-bush'] ?? 0) + 0.06 * fringe };
+  if (fringe > 0 && more > 0) {
+    // The understory takes its share of the slots from what grew there.
+    let share = 0;
+    const under: Mix = {};
+    for (const [k, p] of Object.entries(UNDERSTORY) as [keyof Mix, number][]) {
+      under[k] = p * fringe;
+      share += p * fringe;
+    }
+    const kept: Mix = {};
+    for (const [k, p] of Object.entries(veg) as [keyof Mix, number][])
+      kept[k] = p * (1 - share * more);
+    veg = add(kept, under);
+  }
   // Fields keep tufts only along their verges, and the verges gather them.
   if (s.farmland > 0) {
     const verge = s.verge ?? 0;
@@ -304,6 +404,14 @@ const SCALE: Readonly<Record<CoverKind, readonly [number, number]>> = {
   'cover-boulder-lichen': [0.7, 1.4],
   'cover-slab': [0.6, 1.2],
   'cover-pebbles': [0.8, 1.5],
+  'cover-fern': [0.8, 1.3],
+  'cover-fern-tall': [0.8, 1.2],
+  'cover-stump': [0.7, 1.2],
+  'cover-log-3': [0.8, 1.2],
+  'cover-log-6': [0.8, 1.15],
+  'cover-mushrooms-brown': [0.8, 1.5],
+  'cover-mushrooms-red': [0.8, 1.4],
+  'cover-stone': [0.7, 1.6],
 };
 
 const FLOWERS: readonly CoverKind[] = [
