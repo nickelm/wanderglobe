@@ -102,6 +102,8 @@ import { latticeHashNode } from '../../common/latticeHash';
 import { earthElevationNode } from '../../common/seasons';
 import { dataTileFor, lakeSampler } from '../../common/terrain/tileMesh';
 import { TOWN_GREEN, TOWN_PARK } from '../city/cityLayer';
+import { riverGap, riverStretches } from '../forest/forestLayer';
+import type { RiverStretch } from '../forest/forestLayer';
 import { groundFacts, groundRootNode, ROOT_INPUTS } from './groundRoots';
 import { coverClass } from '../infra/roadProfile';
 import type { CoverClass } from '../infra/roadProfile';
@@ -120,6 +122,23 @@ type F = Node<'float'>;
 
 export type GrassMode = 'off' | 'g1' | 'g1d' | 'g2' | 'mix';
 export const GRASS_MODES: readonly GrassMode[] = ['off', 'g1', 'g1d', 'g2', 'mix'];
+
+/** The level of the tiles the carpet gathers its river stretches by (the ground cover's). */
+const RIVER_TILE_LEVEL = 9;
+/**
+ * The carpet by a river (D-357): none closer than `water` m to its water (the channel's
+ * half-width, so none inside it), full from `bank` m out.
+ */
+export const CARPET_RIVER = { water: 0.5, bank: 2 } as const;
+
+/** The carpet's share at `gap` m from a river's water (negative inside it). */
+export function carpetRiverMask(gap: number): number {
+  const t = Math.min(
+    1,
+    Math.max(0, (gap - CARPET_RIVER.water) / (CARPET_RIVER.bank - CARPET_RIVER.water)),
+  );
+  return t * t * (3 - 2 * t);
+}
 /** The treatment drawn by default (D-332): clumps near, shells beyond. */
 export const DEFAULT_GRASS: GrassMode = 'mix';
 
@@ -573,6 +592,17 @@ export class GrassLayer {
         grade: ((d: Readonly<Vec3d>, h: number) => number) | null;
       }
     >();
+    // River stretches by level-9 tile, to keep the carpet out of their water (D-357).
+    const world = this.terrain.currentWorld;
+    const rivers = new Map<number, readonly RiverStretch[]>();
+    const riversAt = (dir: Readonly<Vec3d>): readonly RiverStretch[] => {
+      if (!world?.rivers) return [];
+      const rk = tileForDirection(dir, RIVER_TILE_LEVEL);
+      const rid = (rk.face * 1024 + rk.x) * 1024 + rk.y;
+      let list = rivers.get(rid);
+      if (!list) rivers.set(rid, (list = riverStretches(world.rivers, rk, R)));
+      return list;
+    };
     const d = new Vec3d();
     const tuft = coverClass('cover-tuft');
     let count = 0;
@@ -641,6 +671,8 @@ export class GrassLayer {
       else g *= tw;
       const level = tile.lake(fx, fy);
       if (level > NO_LAKE / 2 && level > h - 0.1) g = 0;
+      // A river's water and a short bank (D-357): none in the channel, thin at its edge.
+      if (g > 0) g *= carpetRiverMask(riverGap(riversAt(d), d, R));
       if (g > 0 && this.testers?.clear?.(d, 0.5, tuft)) g = 0;
       up[k * 4 + 3] = g;
     }
@@ -724,7 +756,7 @@ export class GrassLayer {
       const k = instanceIndex;
       If(k.lessThan(u.count), () => {
         const at = (name: InputName) => inputs[name].element(k) as unknown as V4;
-        const { P, U, Lf, S, W, clim, g, green, cover, albedo } = groundRootNode(
+        const { P, U, Lf, S, W, clim, g, green, cover, albedo, shore } = groundRootNode(
           this.terrain,
           L,
           at,
@@ -751,8 +783,11 @@ export class GrassLayer {
           .mul(this.kinds);
         const lawn = meadow.mul(float(1).sub(heath)).toVar();
         const heather = meadow.add(bare.mul(0.6)).mul(heath).toVar();
+        // Sand grows scrub only in a desert, away from the coast (D-358): none on a beach.
+        const beach = smoothstep(150, 40, shore).mul(smoothstep(10, 3, P.w));
+        const desertSand = sand.mul(smoothstep(0.45, 0.75, Lf.x)).mul(float(1).sub(beach));
         const scrub = bare
-          .add(sand.mul(0.5))
+          .add(desertSand.mul(0.5))
           .mul(dryness)
           .mul(float(1).sub(heath))
           .mul(KIND.scrub.density)

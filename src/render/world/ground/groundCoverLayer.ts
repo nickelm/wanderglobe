@@ -108,7 +108,7 @@ import { RAMP } from '../lighting/planetLighting';
 import type { PlanetLighting } from '../lighting/planetLighting';
 import type { LandShading } from '../terrain/landShading';
 import type { TerrainRenderer } from '../terrain/terrainRenderer';
-import { riverStretches, treeDataTile } from '../forest/forestLayer';
+import { riverGap, riverStretches, treeDataTile } from '../forest/forestLayer';
 import { canopySeed, fieldAt } from '../../../world/canopy';
 import { airVelocity } from '../../../world/weather/wind';
 import type { WeatherView } from '../../../world/weather/frame';
@@ -451,15 +451,7 @@ export function* coverPlacer(
   const clear = ctx.clearNear ? ctx.clearNear(origin.clone().normalize(), half) : ctx.clear;
   const stretches = ctx.rivers?.(t) ?? [];
   /** Distance (m) from unit direction `p` to the nearest river's water, or Infinity. */
-  const waterGap = (p: Vec3d): number => {
-    let gap = Infinity;
-    for (const o of stretches) {
-      const ab = o.b.clone().sub(o.a);
-      const k = Math.min(1, Math.max(0, p.clone().sub(o.a).dot(ab) / Math.max(ab.dot(ab), 1e-30)));
-      gap = Math.min(gap, o.a.clone().addScaled(ab, k).distanceTo(p) * R - o.width / 2);
-    }
-    return gap;
-  };
+  const waterGap = (p: Vec3d): number => riverGap(stretches, p, R);
   const inWater = (p: Vec3d, margin: number): boolean => {
     for (const o of stretches) {
       const ab = o.b.clone().sub(o.a);

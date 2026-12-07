@@ -15,7 +15,7 @@
  * The grass carpet's roots and the cover's roots share both.
  */
 import type { Node, StorageBufferNode } from 'three/webgpu';
-import { cross, float, length, mix, normalize, select, vec3 } from 'three/tsl';
+import { clamp, cross, float, length, max, mix, normalize, select, vec3 } from 'three/tsl';
 import { cubeFaceUvToDirection, directionToCubeFace } from '../../../core/coords';
 import type { CubeFace } from '../../../core/coords';
 import { TILE_TEXELS } from '../../../core/tiles';
@@ -29,6 +29,7 @@ import {
   forestDensityAt,
   mapSample,
   organicMaterialAt,
+  SHORE_CLAMP,
 } from '../../common/terrain/tileMesh';
 import type { MeshOptions } from '../../common/terrain/tileMesh';
 import type { PlanetLighting } from '../lighting/planetLighting';
@@ -198,6 +199,13 @@ export function groundRootNode(
   // A town's green: the urban ground's green (cityGround.ts) under the paint's town grass,
   // as the terrain draws it.
   const green = S.w.greaterThan(0.5);
+  // The coast's distance (m; negative on land) as the tile mesh takes it, the raw height over
+  // its gradient (tileMesh.ts), so the paint draws its beaches' sand here too (D-358).
+  const shore = clamp(
+    P.w.negate().div(max(length(S.xyz), 1e-6)),
+    -SHORE_CLAMP,
+    SHORE_CLAMP,
+  ).toVar();
   const cover = {
     snow: g.snow,
     snowy: g.snowy,
@@ -208,7 +216,7 @@ export function groundRootNode(
     crop: g.crop,
     base: C.xyz as V3,
     aridity: Lf.x as F,
-    shore: float(1e4) as F,
+    shore: shore as F,
     height: P.w as F,
     road: float(0) as F,
     verge: float(0) as F,
@@ -244,7 +252,7 @@ export function groundRootNode(
   )
     .mul(p.albedo)
     .toVar();
-  return { P, U, C, Lf, S, W, up, clim, g, normal, green, cover, albedo };
+  return { P, U, C, Lf, S, W, up, clim, g, normal, green, cover, albedo, shore };
 }
 
 /** A read-only storage view of `n` vec4s. */

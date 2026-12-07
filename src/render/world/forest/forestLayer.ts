@@ -997,6 +997,33 @@ export function riverStretches(rivers: RiverIndex, k: TileKey, radius: number): 
   }));
 }
 
+/**
+ * Distance (m) from unit direction `p` to the nearest stretch's water (negative inside it), or
+ * Infinity with none; `radius` the planet's (m).
+ */
+export function riverGap(
+  stretches: readonly RiverStretch[],
+  p: Readonly<Vec3d>,
+  radius: number,
+): number {
+  let gap = Infinity;
+  for (const o of stretches) {
+    const abx = o.b.x - o.a.x;
+    const aby = o.b.y - o.a.y;
+    const abz = o.b.z - o.a.z;
+    const len2 = Math.max(abx * abx + aby * aby + abz * abz, 1e-30);
+    const k = Math.min(
+      1,
+      Math.max(0, ((p.x - o.a.x) * abx + (p.y - o.a.y) * aby + (p.z - o.a.z) * abz) / len2),
+    );
+    const dx = o.a.x + abx * k - p.x;
+    const dy = o.a.y + aby * k - p.y;
+    const dz = o.a.z + abz * k - p.z;
+    gap = Math.min(gap, Math.sqrt(dx * dx + dy * dy + dz * dz) * radius - o.width / 2);
+  }
+  return gap;
+}
+
 /** A model's crown fill (`crown.fill` in its spec, D-255): 0 where it names none. */
 function fillOf(id: string): number {
   return MODEL_SPECS[id]?.crown?.fill ?? 0;
