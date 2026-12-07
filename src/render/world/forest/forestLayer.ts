@@ -1301,7 +1301,7 @@ export class ForestLayer {
           .and(crown.greaterThan(0.01))
           .and(footprint.lessThan(LEAF_FOOTPRINT_MAX)),
         () => {
-          const leaf = leafTone(treePoint as V3, footprint as F);
+          const leaf = leafTone(treePoint as V3, footprint as F, params.z as F);
           paintMul.assign(vec3(mix(float(1), leaf.tone, crown)));
           lean.assign(leaf.lean.mul(crown));
           leafS.assign(leaf.s);
@@ -1313,7 +1313,12 @@ export class ForestLayer {
           .and(crown.lessThan(0.99))
           .and(footprint.lessThan(BARK_LOOK.patchFade[1])),
         () => {
-          const bark = barkTone(treePoint as V3, barkKind as unknown as F, footprint as F);
+          const bark = barkTone(
+            treePoint as V3,
+            barkKind as unknown as F,
+            footprint as F,
+            params.z as F,
+          );
           paintMul.assign(paintMul.mul(mix(bark, vec3(1), crown)));
         },
       );
