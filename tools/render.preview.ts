@@ -4039,7 +4039,9 @@ it('renders preview views', async () => {
     // CLOSEUP=kind (WP-2.54b): an observer view stands CLOSEUP_DIST m (3) from the nearest
     // cover item whose kind starts with `kind` (cover-bush, cover-boulder, cover-log...), on
     // the side it came from, looking at the item's middle, and settles again.
+    // CLOSEUP_MIN (m) the least height of the item.
     const closeup = process.env.CLOSEUP;
+    const closeupMin = Number(process.env.CLOSEUP_MIN ?? 0);
     if (closeup && station) {
       const R = params.radius;
       const eye = scene.observer.spot.clone().scale(R);
@@ -4062,7 +4064,7 @@ it('renders preview views', async () => {
       let bestD = Infinity;
       scene.groundCover.forEachItemNear(eye, 400, (_id, kind, base, h) => {
         const d = base.distanceTo(eye);
-        if (!kind.startsWith(closeup) || d < 4 || d >= bestD) return;
+        if (!kind.startsWith(closeup) || d < 4 || d >= bestD || h < closeupMin) return;
         best = base.clone();
         bestD = d;
         bestHeight = h;
