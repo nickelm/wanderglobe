@@ -197,6 +197,8 @@ export interface AtmosphereGuiParams {
   /** Mountain shadows, and their penumbra relative to the sun's disk. */
   shadows: boolean;
   shadowSoftness: number;
+  /** The objects' shadow map within about 120 m (WP-2.78). */
+  objectShadows: boolean;
   /** Glints on sunlit snow (0 = none). */
   sparkle: number;
   /** The painted light (WP-2.51): the soft ramp and the shadow tint; off is pure Lambert. */
@@ -607,6 +609,7 @@ export class DebugGui {
     const s = f.addFolder('Shadows and snow');
     s.add(a, 'shadows').name('Mountain shadows').onChange(apply);
     s.add(a, 'shadowSoftness', 0, 4, 0.05).name('Shadow softness').onChange(apply);
+    s.add(a, 'objectShadows').name('Object shadows (trees, houses)').onChange(apply);
     s.add(a, 'sparkle', 0, 3, 0.05).name('Snow sparkle').onChange(apply);
     s.add(a, 'paintedLight').name('Painted light').listen().onChange(apply);
     const p = f.addFolder('Post-processing');

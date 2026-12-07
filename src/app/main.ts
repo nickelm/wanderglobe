@@ -175,6 +175,7 @@ import {
   parseCoverPaint,
   setCoverPaint,
 } from '../render/world/ground/coverPaint';
+import { setObjectShadows } from '../render/world/lighting/objectShadow';
 import { StartScreen } from './startScreen';
 import type { SaveSummary } from './startScreen';
 import { Walker, WalkerFigure, WALKER_INSET, WALKER_RIG } from './walker';
@@ -364,6 +365,15 @@ async function main(): Promise<void> {
   // WP-2.54b: ?paintCover=off draws the ground cover, bushes and rocks as before the package;
   // ?paintCover=roots,up,bushes,more,rocks,wood,water keeps the parts listed (all on by default).
   if (query.has('paintCover')) setCoverPaint(parseCoverPaint(query.get('paintCover')));
+  // WP-2.78: ?shadows=off draws no objects' shadows; ?shadows=trees,buildings,props,cover,walker
+  // lets the kinds listed cast (all by default).
+  if (query.has('shadows')) {
+    try {
+      setObjectShadows(globe.objectShadows, query.get('shadows'));
+    } catch (err) {
+      console.warn(err);
+    }
+  }
   const grassWanted = query.get('grass') as GrassMode | null;
   if (grassWanted && GRASS_MODES.includes(grassWanted)) globe.grass.mode = grassWanted;
   const grassTips = Number(query.get('grassTips') ?? NaN);

@@ -121,6 +121,7 @@ import {
   parseCoverPaint,
   setCoverPaint,
 } from '../src/render/world/ground/coverPaint';
+import { setObjectShadows } from '../src/render/world/lighting/objectShadow';
 import { setCarpetWater } from '../src/render/world/ground/groundRoots';
 import { enableSagaStudy, SAGA_TRIALS, sagaTrialNames } from '../src/render/world/sagaStudy';
 
@@ -2341,7 +2342,9 @@ it('renders preview views', async () => {
           part !== 'cover0' &&
           part !== 'cover1' &&
           part !== 'water0' &&
-          part !== 'water1'
+          part !== 'water1' &&
+          part !== 'shadow0' &&
+          part !== 'shadow1'
         )
           throw new RangeError(
             `TREATMENTS: ${part} is none of ${OBJECT_STYLES}, ${GRASS_MODES}, tips<n>, ${SAGA_SHOTS}, ${LIGHT_SHOTS}`,
@@ -2536,6 +2539,9 @@ it('renders preview views', async () => {
   // of roots, up, bushes, more, rocks, wood (all on by default).
   if (process.env.PAINT_COVER !== undefined)
     setCoverPaint(parseCoverPaint(process.env.PAINT_COVER));
+  // SHADOWS=off: no objects' shadows (WP-2.78, as OFF=shadows); or the kinds that cast, a list
+  // of trees, buildings, props, cover, walker (all by default).
+  if (process.env.SHADOWS !== undefined) setObjectShadows(scene.objectShadows, process.env.SHADOWS);
   // Mountain shadows from the global heights; SHADOW=0 leaves them out.
   // SPARKLE=0 leaves the snow's glints out; WET=x (0..1) wets the ground whatever the weather.
   if (process.env.SHADOW !== '0') scene.shadows.setHeights(global.height, global.n);
@@ -4655,6 +4661,9 @@ it('renders preview views', async () => {
       // WP-2.54b: `cover0` the ground cover, bushes and rocks before it, `cover1` with them.
       if (parts.includes('cover0')) setCoverPaint(false);
       else if (parts.includes('cover1')) setCoverPaint(true);
+      // WP-2.78: `shadow0` without the objects' shadow map, `shadow1` with it.
+      if (parts.includes('shadow0')) scene.objectShadows.enabled = false;
+      else if (parts.includes('shadow1')) scene.objectShadows.enabled = true;
       // `water0` the grass carpet in rivers and on beaches as before (D-357, D-358), `water1` not.
       if (parts.includes('water0') || parts.includes('water1')) {
         setCarpetWater(parts.includes('water1'));
@@ -4691,6 +4700,65 @@ it('renders preview views', async () => {
       const tag = shot ? `-${shot}` : '';
       file = join(outDir, `render-${seed}-${v.name}${unedited}${tag}.png`);
       writeFileSync(file, encodePng(width, height, rgb));
+      if (scene.objectShadows.on.value > 0)
+        console.log(`  ${v.name}${tag}: object shadows ${scene.objectShadows.stats.draws} draws`);
+      if (process.env.SWIM === '1' && scene.objectShadows.on.value > 0) {
+        // WP-2.78's swimming check: the map's center moved by a fraction of a texel with the
+        // view held, snapped (as drawn) and not; where nothing swims the two frames are equal.
+        // The differences are counted where the shadow darkens the frame (`shadowed`: the
+        // frame with the map against one without it, by more than 4 levels).
+        const os = scene.objectShadows;
+        const frame = async () => {
+          scene.render(0);
+          await gpu.finish();
+          return head.readRgb();
+        };
+        const base = await frame();
+        os.enabled = false;
+        const none = await frame();
+        os.enabled = true;
+        const shadowed = new Uint8Array(base.length / 3);
+        for (let i = 0; i < shadowed.length; i++)
+          shadowed[i] = Number(none[i * 3 + 1]! - base[i * 3 + 1]! > 4);
+        const diff = (a: Uint8Array, b: Uint8Array) => {
+          let n = 0;
+          let sum = 0;
+          let most = 0;
+          let over = 0;
+          for (let i = 0; i < shadowed.length; i++) {
+            if (!shadowed[i]) continue;
+            n++;
+            for (let c = 0; c < 3; c++) {
+              const d = Math.abs(a[i * 3 + c]! - b[i * 3 + c]!);
+              sum += d;
+              most = Math.max(most, d);
+              if (d > 8) over++;
+            }
+          }
+          return `${(sum / Math.max(1, 3 * n)).toFixed(3)} mean, ${most} most, ${over} channels over 8`;
+        };
+        const lines: string[] = [];
+        for (const snap of [true, false]) {
+          os.snap = snap;
+          for (const k of [0.25, 0.5]) {
+            os.nudge.right = k;
+            os.nudge.up = k * 0.6;
+            const moved = await frame();
+            lines.push(`${snap ? 'snapped' : 'unsnapped'} ${k} texel: ${diff(base, moved)}`);
+            if (k === 0.5)
+              writeFileSync(
+                file.replace(/\.png$/, `-swim-${snap ? 'snapped' : 'unsnapped'}.png`),
+                encodePng(width, height, moved),
+              );
+          }
+        }
+        os.snap = true;
+        os.nudge.right = os.nudge.up = 0;
+        console.log(
+          `  ${v.name}${tag} swim (${shadowed.reduce((a, b) => a + b, 0)} shadowed px): ` +
+            lines.join('; '),
+        );
+      }
       if (saga.includes('glow') && scene.pipeline) {
         // P-037's glow check: this frame with the glow and without, the scene and the noise
         // standing still between them; the largest rise of a pixel's luma (of white) and the

@@ -10,7 +10,8 @@
  * automatic quality is on, each of the governor's steps down takes one thing
  * away, soft things first (`governed`):
  *
- *   1. the volumetric quality one level under the panel's choice,
+ *   1. the volumetric quality one level under the panel's choice, and the objects' shadow
+ *      map off (WP-2.78, D-361: it draws on the top tier alone),
  *   2. half the particles.
  *
  * A change of volumetric quality, bloom or grading makes the pipeline build
@@ -59,6 +60,7 @@ export function readAtmosphere(
     lightning: scene.lightning.enabled,
     shadows: scene.shadows.enabled,
     shadowSoftness: scene.shadows.softness.value,
+    objectShadows: scene.objectShadows.enabled,
     sparkle: scene.terrain.land.sparkle.value,
     paintedLight: scene.lighting.painted.value > 0.5,
     haze: scene.lighting.atmosphere.haze.value,
@@ -92,7 +94,7 @@ export function governorStatus(
   if (!p.autoQuality) return 'manual';
   const g = governed(p, level);
   if (level <= 0) return `full (${g.quality})`;
-  return `step ${level}: volumetrics ${g.quality}${level >= 2 ? `, particles ×${GOVERNED_DENSITY}` : ''}`;
+  return `step ${level}: volumetrics ${g.quality}, no object shadows${level >= 2 ? `, particles ×${GOVERNED_DENSITY}` : ''}`;
 }
 
 /**
@@ -128,6 +130,8 @@ export function applyAtmosphere(
   scene.lightning.enabled = p.lightning;
   scene.shadows.enabled = p.shadows;
   scene.shadows.softness.value = p.shadowSoftness;
+  // The objects' shadows on the governor's top tier alone (D-361).
+  scene.objectShadows.enabled = p.objectShadows && (!p.autoQuality || level <= 0);
   scene.terrain.land.sparkle.value = p.sparkle;
   scene.lighting.painted.value = p.paintedLight ? 1 : 0;
   scene.lighting.atmosphere.haze.value = p.haze;

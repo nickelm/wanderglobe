@@ -245,7 +245,9 @@ export function summarizeTerrain(frames: readonly { terrain: TerrainCounters }[]
  * `coverRoots`, `coverUp`, `bushes` (the bushes and shrubs as clumps), `understory` (more bushes
  * and the understory, placed again), `rocks` (rock on the cover's stones and the landform props)
  * `wood` (wood and mushrooms) and `coverWater` (the carpet and the cover in rivers and on beach
- * sand as before, placed again).
+ * sand as before, placed again). WP-2.78's: `shadows` (the objects' shadow map, its pass and its
+ * lookups), and each kind of caster alone: `treeShadows`, `buildingShadows` (houses, walls and
+ * bridges), `propShadows`, `coverShadows` (stones, logs and bushes) and `walkerShadows`.
  */
 export const BENCH_LAYERS: Record<string, (s: WorldScene) => void> = {
   terrain: (s) => (s.terrain.landMaterial.visible = false),
@@ -272,6 +274,13 @@ export const BENCH_LAYERS: Record<string, (s: WorldScene) => void> = {
   rocks: () => setCoverPaint(coverPaintParts().filter((p) => p !== 'rocks')),
   wood: () => setCoverPaint(coverPaintParts().filter((p) => p !== 'wood')),
   coverWater: () => setCoverPaint(coverPaintParts().filter((p) => p !== 'water')),
+  // WP-2.78's objects' shadow map: all of it, or one kind of caster (the pass still runs).
+  shadows: (s) => (s.objectShadows.enabled = false),
+  treeShadows: (s) => (s.objectShadows.casters.trees = false),
+  buildingShadows: (s) => (s.objectShadows.casters.buildings = false),
+  propShadows: (s) => (s.objectShadows.casters.props = false),
+  coverShadows: (s) => (s.objectShadows.casters.cover = false),
+  walkerShadows: (s) => (s.objectShadows.casters.walker = false),
   cover: (s) => (s.groundCover.enabled = false),
   // The grass carpet (WP-2.49, on by default since D-332).
   grass: (s) => (s.grass.mode = 'off'),
