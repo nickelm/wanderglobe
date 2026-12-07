@@ -132,6 +132,9 @@ const RIVER_TILE_LEVEL = 9;
  */
 export const CARPET_RIVER = { water: 0.5, bank: 2 } as const;
 
+/** The share of a desert's sand that grows the carpet's scrub (D-358; half before it). */
+export const CARPET_SAND = 0.15;
+
 /** The carpet's share at `gap` m from a river's water (negative inside it). */
 export function carpetRiverMask(gap: number): number {
   const t = Math.min(
@@ -679,7 +682,8 @@ export class GrassLayer {
       const level = tile.lake(fx, fy);
       if (level > NO_LAKE / 2 && level > h - 0.1) g = 0;
       // A river's water and a short bank (D-357): none in the channel, thin at its edge.
-      if (g > 0 && CARPET_WATER.rivers) g *= carpetRiverMask(riverGap(riversAt(d), d, R));
+      if (g > 0 && CARPET_WATER.rivers)
+        g *= carpetRiverMask(riverGap(riversAt(d), d, R, h / exaggeration));
       if (g > 0 && this.testers?.clear?.(d, 0.5, tuft)) g = 0;
       up[k * 4 + 3] = g;
     }
@@ -792,13 +796,17 @@ export class GrassLayer {
         const heather = meadow.add(bare.mul(0.6)).mul(heath).toVar();
         // Sand grows scrub only in a desert, away from the coast (D-358): none on a beach.
         const beach = smoothstep(150, 40, shore).mul(smoothstep(10, 3, P.w));
+        // Sand's scrub sparse (`CARPET_SAND`), where before it took half of the sand's share.
         const desertSand = select(
           CARPET_WATER.shore.greaterThan(0.5),
-          sand.mul(smoothstep(0.45, 0.75, Lf.x)).mul(float(1).sub(beach)),
-          sand,
+          sand
+            .mul(smoothstep(0.45, 0.75, Lf.x))
+            .mul(float(1).sub(beach))
+            .mul(CARPET_SAND),
+          sand.mul(0.5),
         );
         const scrub = bare
-          .add(desertSand.mul(0.5))
+          .add(desertSand)
           .mul(dryness)
           .mul(float(1).sub(heath))
           .mul(KIND.scrub.density)

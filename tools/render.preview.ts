@@ -289,6 +289,7 @@ export interface PreviewView {
     | 'hedges'
     | 'roadrow'
     | 'gallery'
+    | 'scrubcoast'
     | 'meadow'
     | 'alpine'
     | 'road'
@@ -958,6 +959,9 @@ export const PREVIEW_VIEWS: PreviewView[] = [
       ['wb-river-above', 'gallery', 30, 35, -50, 0],
       ['wb-beach', 'beach', 25, STAND_EYE, -10, 180],
       ['wb-beach-above', 'beach', 60, 30, -25, 180],
+      ['wb-scrub', 'scrubcoast', 25, STAND_EYE, -10, 0],
+      ['wb-scrub-back', 'scrubcoast', 25, STAND_EYE, -10, 180],
+      ['wb-scrub-above', 'scrubcoast', 60, 30, -25, 0],
     ] as const
   ).map(([name, target, back, eye, pitch, heading]): PreviewView => ({
     name,
@@ -2757,6 +2761,7 @@ it('renders preview views', async () => {
     hedges: null,
     roadrow: null,
     gallery: null,
+    scrubcoast: null,
     meadow: null,
     alpine: null,
     road: null,
@@ -2938,6 +2943,42 @@ it('renders preview views', async () => {
       if (!open || !FARMABLE_BIOMES.has(global.finish.biome[g]!)) continue;
       best = infra.habitability[h]!;
       targets.farmland = cellDir.clone();
+    }
+  }
+  // A sandy coast in scrub, savanna, steppe or moor (WP-2.54b, D-358): a cell 0–25 m high in those
+  // biomes beside the sea, off the polar coasts, nearest the main continent's middle; the paint draws its low
+  // ground as a beach's sand, where the carpet grew scrub or heather before D-358.
+  {
+    const n = global.n;
+    const SCRUB = new Set<number>([
+      Biome.Shrubland,
+      Biome.Savanna,
+      Biome.ColdDesert,
+      Biome.Moorland,
+    ]);
+    let nearest = -2;
+    const h = global.height;
+    for (let c = 0; c < h.length; c++) {
+      if (h[c]! <= 0 || h[c]! > 25 || !SCRUB.has(global.finish.biome[c]!)) continue;
+      const face = Math.floor(c / (n * n));
+      const j = Math.floor(c / n) % n;
+      const i = c % n;
+      const sea = [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ].some(([dx, dy]) => {
+        const x = i + dx!;
+        const y = j + dy!;
+        return x >= 0 && y >= 0 && x < n && y < n && h[face * n * n + y * n + x]! < 0;
+      });
+      if (!sea) continue;
+      cubeFaceUvToDirection(face as CubeFace, (i + 0.5) / n, (j + 0.5) / n, cellDir);
+      // Off the polar coasts (within about 44° of the equator).
+      if (Math.abs(cellDir.y) > 0.7 || cellDir.dot(main) <= nearest) continue;
+      nearest = cellDir.dot(main);
+      targets.scrubcoast = cellDir.clone();
     }
   }
   // A river 8–80 m wide through open, wet, temperate or boreal land, out of lakes

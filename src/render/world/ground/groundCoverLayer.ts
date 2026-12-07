@@ -133,7 +133,7 @@ import {
   UPRIGHT,
   woodTone,
 } from './coverPaint';
-import { groundFacts, groundRootNode, ROOT_INPUTS } from './groundRoots';
+import { CARPET_WATER, groundFacts, groundRootNode, ROOT_INPUTS } from './groundRoots';
 import type { FactsTile, RootInput } from './groundRoots';
 
 type V3 = Node<'vec3'>;
@@ -556,6 +556,9 @@ export function* coverPlacer(
         if (nearWater && inWater(p, 1)) continue;
         // On the finest mesh's facets, which the terrain draws near a low camera (WP-2.14c).
         const hp = facetAt(p);
+        // Nor on ground under a river's surface beside its channel (D-357), which the terrain
+        // draws as water too.
+        if (nearWater && CARPET_WATER.rivers && riverGap(stretches, p, R, hp) < 1) continue;
         const bx = p.x * R;
         const by = p.y * R;
         const bz = p.z * R;
@@ -687,6 +690,8 @@ export class GroundCoverLayer {
     every: 0,
   };
   private rootPass: ComputeNode | null = null;
+  /** The water rules' version the cover was placed under (D-357). */
+  private waterVersion = CARPET_WATER.version;
   private placedVersion = COVER_PLACEMENT.version;
   private frame = 0;
   private lastWorld: unknown = null;
@@ -1067,8 +1072,12 @@ export class GroundCoverLayer {
     const world = this.terrain.currentWorld;
     const opts = this.terrain.meshOptions();
     // More bushes and the understory switched (WP-2.54b): placed again.
-    if (this.placedVersion !== COVER_PLACEMENT.version) {
+    if (
+      this.placedVersion !== COVER_PLACEMENT.version ||
+      this.waterVersion !== CARPET_WATER.version
+    ) {
       this.placedVersion = COVER_PLACEMENT.version;
+      this.waterVersion = CARPET_WATER.version;
       this.clear();
     }
     if (world !== this.lastWorld) {

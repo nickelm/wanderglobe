@@ -75,7 +75,7 @@ import {
   projectToCubeFace,
 } from '../../../core/coords';
 import { Biome } from '../../../world/biomes';
-import { RIVER_SEGMENT_FIELDS } from '../../../world/riverIndex';
+import { NO_SURFACE, RIVER_SEGMENT_FIELDS } from '../../../world/riverIndex';
 import { naturalBank, waterDistance } from '../../common/water/naturalBanks';
 import type { RiverIndex } from '../../../world/riverIndex';
 import { FARMABLE_BIOMES } from '../../common/palette';
@@ -314,10 +314,15 @@ export interface RiverStretch {
   /** Unit directions of its ends. */
   a: Vec3d;
   b: Vec3d;
-  /** Width of the water (m). */
+  /** Width of the water (m), the mean of its ends'. */
   width: number;
   /** The segment's index, for its draws. */
   id: number;
+  /** The widths (m) and the water surfaces (m; above `NO_SURFACE / 2` none) at its ends. */
+  widthA?: number;
+  widthB?: number;
+  surfaceA?: number;
+  surfaceB?: number;
 }
 
 /** Bilinear forest density (0..1) at fractional sample coordinates of a data tile. */
@@ -994,17 +999,23 @@ export function riverStretches(rivers: RiverIndex, k: TileKey, radius: number): 
     b: new Vec3d(seg[s * f + 3]!, seg[s * f + 4]!, seg[s * f + 5]!),
     width: (seg[s * f + 6]! + seg[s * f + 7]!) / 2,
     id: s,
+    widthA: seg[s * f + 6]!,
+    widthB: seg[s * f + 7]!,
+    surfaceA: f > 8 ? seg[s * f + 8]! : NO_SURFACE,
+    surfaceB: f > 9 ? seg[s * f + 9]! : NO_SURFACE,
   }));
 }
 
 /**
  * Distance (m) from unit direction `p` to the nearest stretch's water (negative inside it), or
- * Infinity with none; `radius` the planet's (m).
+ * Infinity with none; `radius` the planet's (m). With the ground's raw `height` (m), ground under
+ * a river's surface within its flood band counts as in the water.
  */
 export function riverGap(
   stretches: readonly RiverStretch[],
   p: Readonly<Vec3d>,
   radius: number,
+  height?: number,
 ): number {
   let gap = Infinity;
   for (const o of stretches) {
@@ -1019,10 +1030,22 @@ export function riverGap(
     const dx = o.a.x + abx * k - p.x;
     const dy = o.a.y + aby * k - p.y;
     const dz = o.a.z + abz * k - p.z;
-    gap = Math.min(gap, Math.sqrt(dx * dx + dy * dy + dz * dz) * radius - o.width / 2);
+    const d = Math.sqrt(dx * dx + dy * dy + dz * dz) * radius;
+    const w = o.widthA !== undefined ? o.widthA + ((o.widthB ?? o.widthA) - o.widthA) * k : o.width;
+    gap = Math.min(gap, d - w / 2);
+    // Ground under the river's surface near its bed is water the terrain draws too: a channel
+    // wider than its width where the banks are low.
+    const sa = o.surfaceA ?? NO_SURFACE;
+    if (height !== undefined && sa < NO_SURFACE / 2 && d < 1.5 * w + RIVER_FLOOD) {
+      const surface = sa + ((o.surfaceB ?? sa) - sa) * k;
+      if (height < surface) gap = Math.min(gap, height - surface);
+    }
   }
   return gap;
 }
+
+/** How far beyond a river's width (m) ground under its surface counts as its water. */
+const RIVER_FLOOD = 10;
 
 /** A model's crown fill (`crown.fill` in its spec, D-255): 0 where it names none. */
 function fillOf(id: string): number {

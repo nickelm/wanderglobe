@@ -37,4 +37,14 @@ describe('the grass carpet by a river', () => {
     expect(carpetRiverMask(riverGap([stretch], at(10.1 + CARPET_RIVER.bank), R))).toBe(1);
     expect(carpetRiverMask(Infinity)).toBe(1);
   });
+
+  it('counts low ground under the surface beside the channel as water', () => {
+    const wet: RiverStretch = { ...stretch, widthA: 20, widthB: 20, surfaceA: 12, surfaceB: 11 };
+    // 15 m out, 5 m from the water's edge: on a bank above the surface, dry; below it, water.
+    expect(riverGap([wet], at(15), R, 14)).toBeCloseTo(5, 0);
+    expect(riverGap([wet], at(15), R, 11)).toBeLessThan(0);
+    expect(carpetRiverMask(riverGap([wet], at(15), R, 11))).toBe(0);
+    // Far beyond the flood band, low ground is dry.
+    expect(riverGap([wet], at(60), R, 0)).toBeGreaterThan(40);
+  });
 });
