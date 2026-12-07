@@ -338,17 +338,9 @@ export function coverMix(s: CoverSite): Mix {
   const fringe = smooth(0.2, CANOPY_THRESHOLD, s.forest);
   if (fringe > 0) veg = { ...veg, 'cover-bush': (veg['cover-bush'] ?? 0) + 0.06 * fringe };
   if (fringe > 0 && more > 0) {
-    // The understory takes its share of the slots from what grew there.
-    let share = 0;
     const under: Mix = {};
-    for (const [k, p] of Object.entries(UNDERSTORY) as [keyof Mix, number][]) {
-      under[k] = p * fringe;
-      share += p * fringe;
-    }
-    const kept: Mix = {};
-    for (const [k, p] of Object.entries(veg) as [keyof Mix, number][])
-      kept[k] = p * (1 - share * more);
-    veg = add(kept, under);
+    for (const [k, p] of Object.entries(UNDERSTORY) as [keyof Mix, number][]) under[k] = p * fringe;
+    veg = add(veg, under);
   }
   // Fields keep tufts only along their verges, and the verges gather them.
   if (s.farmland > 0) {
@@ -385,6 +377,22 @@ export function coverMix(s: CoverSite): Mix {
   const held: Mix = {};
   for (const [k, p] of Object.entries(mix) as [keyof Mix, number][]) held[k] = p * hold;
   return held;
+}
+
+/**
+ * What the understory adds to a site's mix (WP-2.54b, D-353): the mix with it less the mix
+ * without it, kind by kind. `coverInCell` draws these only in the slots the mix without it left
+ * empty, so every item of before stays where and what it was.
+ */
+export function coverExtra(s: CoverSite): Mix {
+  if (!(s.understory && s.understory > 0)) return {};
+  const base = coverMix({ ...s, understory: 0 });
+  const out: Mix = {};
+  for (const [k, p] of Object.entries(coverMix(s)) as [keyof Mix, number][]) {
+    const d = p - (base[k] ?? 0);
+    if (d > 1e-9) out[k] = d;
+  }
+  return out;
 }
 
 /** Each kind's scale range. */
@@ -448,9 +456,11 @@ export function coverInCell(
   site: CoverSite,
   out: CoverItem[] = [],
 ): CoverItem[] {
-  const mix = coverMix(site);
+  const mix = coverMix({ ...site, understory: 0 });
   const entries = Object.entries(mix) as [keyof Mix, number][];
-  if (entries.length === 0) return out;
+  // The understory's kinds (WP-2.54b), drawn only in the slots the mix left empty.
+  const extra = Object.entries(coverExtra(site)) as [keyof Mix, number][];
+  if (entries.length === 0 && extra.length === 0) return out;
   // Clumps of grass and fields of boulders: 0.25 to 1.75 times the mean.
   const clump = 0.25 + 1.5 * patch(gx, gy, face, PATCH_CELLS, seed ^ SEED_CLUMP);
   const field = 0.25 + 1.5 * patch(gx, gy, face, PATCH_CELLS, seed ^ SEED_FIELD);
@@ -482,6 +492,15 @@ export function coverInCell(
       }
       pick -= q;
     }
+    if (!kind)
+      for (const [k, p] of extra) {
+        const q = p * clump;
+        if (pick < q) {
+          kind = k as CoverKind;
+          break;
+        }
+        pick -= q;
+      }
     if (!kind) continue;
     const [lo, hi] = SCALE[kind];
     const scale = lo + (hi - lo) * hashBits(look, 0);

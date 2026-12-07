@@ -20,6 +20,7 @@ import { Biome } from '../src/world/biomes';
 import { CANOPY_THRESHOLD } from '../src/world/canopy';
 import {
   COVER_KINDS,
+  coverExtra,
   coverInCell,
   coverMix,
   ROCK_KINDS,
@@ -132,9 +133,17 @@ describe('ground cover in the paint', () => {
     // Just inside the canopy too, and none deep inside it.
     expect(block({ ...edge, forest: CANOPY_THRESHOLD + 0.02 }).length).toBeGreaterThan(0);
     expect(block({ ...edge, forest: CANOPY_THRESHOLD + 0.2 })).toHaveLength(0);
-    // Every mix stays under one per slot.
+    // The understory only adds, in the slots left empty: every item of before stays.
     for (const forest of [0, 0.3, CANOPY_THRESHOLD - 0.01, CANOPY_THRESHOLD + 0.01])
-      for (const cover of Object.values(Biome))
-        expect(sum(coverMix({ ...MEADOW, cover, forest, understory: 1 }))).toBeLessThanOrEqual(1);
+      for (const cover of [Biome.TemperateGrassland, Biome.Shrubland, Biome.Tundra]) {
+        const site = { ...MEADOW, cover, forest };
+        const before = block(site, 12);
+        const after = block({ ...site, understory: 1 }, 12);
+        const key = (i: CoverItem) => `${i.kind} ${i.u} ${i.v} ${i.scale}`;
+        const kept = new Set(after.map(key));
+        for (const item of before) expect(kept.has(key(item)), key(item)).toBe(true);
+        expect(sum(coverExtra(site))).toBe(0);
+        expect(sum(coverExtra({ ...site, understory: 1 }))).toBeGreaterThan(0);
+      }
   });
 });
