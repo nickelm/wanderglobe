@@ -46,7 +46,7 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 | WP-2.64  | Fields and boundaries                      | open   | P-039; D-313 open.                                                                                                                                                                                    |
 | WP-2.65  | Streams                                    | open   | P-039; D-314 open.                                                                                                                                                                                    |
 | WP-2.66  | Interest validation                        | open   | P-039; D-307.                                                                                                                                                                                         |
-| WP-2.51  | The painted light                          | review | P-037; built 2026-12-06: the painted ramp, tinted shadows; D-335 to D-337 open; `tools/out/wp251/`.                                                                                                   |
+| WP-2.51  | The painted light                          | done   | P-037; signed off 2026-12-07: D-335, D-336 hold, D-337 open; no cost on the G14.                                                                                                                      |
 | WP-2.52  | The deep air                               | open   | P-037; D-293: haze per zone; D-323: a base per zone, a player setting to switch it off, lessened up close.                                                                                            |
 | WP-2.53  | The ground's last facets retired           | open   | P-037; narrowed by D-327: smooth road profiles, no micro-facets; no brush kit, no terrain strokes.                                                                                                    |
 | WP-2.57  | The color script                           | open   | P-037; D-288: color and air per zone; D-290: no grain.                                                                                                                                                |
@@ -89,12 +89,11 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 
 ## Decisions Needed
 
-- [ ] D-332: the grass carpet on by default (branch `grass-default`, renders in `tools/out/grassdefault/`). Recommended: on, as the mix with the kinds, at tip contrast 1 (darker roots, lighter and slightly warmer tips); `?grass=off` and `OFF=grass` for comparison.
 - [ ] D-319: one run order for the macro and micro terrain, P-040 (WP-2.68 to WP-2.77) and P-039 together; it answers D-316 too. Recommended: WP-2.68 and WP-2.61 after WP-2.60, then WP-2.69 to WP-2.71, WP-2.62, WP-2.63, WP-2.72 and WP-2.73, all before WP-2.51.
 
 Open entries in `docs/decision-log.md`, each with what the code does today and a recommendation.
 
-- [ ] **WP-2.51** the painted light: D-335 the ramp's classes and shape (recommended as built; the plants' wide wrap to be judged on stills 1 and 2, the forest's shade in WP-2.54); D-336 the shadow tint until the color script (a hue with the luminance kept, the class's share scaled by the script's `shadowDepth`, clouds' shadow not counted); D-337 the object shadow map within 120 m (not built; recommended as its own package after WP-2.54 or with WP-2.59's contact shadows, measured on the G14 first).
+- [ ] **D-337** the object shadow map within 120 m (WP-2.51 did not build it): recommended as its own package after WP-2.54 or with WP-2.59's contact shadows, measured on the G14 first.
 
 - [ ] **P-039** micro-terrain (`docs/proposals/P-039-micro-terrain.md`): D-313 fields and walls now on the interim cultural regions, hollow ways with phase 3; D-314 ponds now, brooks in WP-2.65; the run order of both proposals in D-319. Recommended as in the proposal.
 - [ ] **D-096** the free camera: every build until phase 4, then `?dev`; P copies the view, G toggles collision; the wheel sets speed, not the field of view.
@@ -105,6 +104,8 @@ Open entries in `docs/decision-log.md`, each with what the code does today and a
 - [ ] **D-183** whether adventurers have children: recommended, no births; kin by claim through the record.
 - [ ] **P-030** and **P-031**'s remaining open questions (counts of schools, resonance scope, a claimed shard's field, raid size, the new age's threat; aspect opposition, borderland depth, keeps' guards, the history's length).
 - [ ] **P-027**'s other open questions (observer mode's clock, rally flags taken down or merged, several starts, the race's end, knowledge after a jump, Follow ticked on leaving and a cap on followed heroes, seeded combat, hostile factions in the roll, portal reach, gating high-level takeovers, multiplayer transport, the experience a grave holds, who takes a grave's gear, the party's size, crowding, the default population; armies and battles later).
+
+Decided on 2026-12-07: WP-2.51 signed off ("Keep the painted light"); D-335 and D-336 hold; D-332 holds, the grass carpet on by default at tip contrast 1. D-333, D-334, D-338 and D-339 were reserved and are unused.
 
 Decided on 2026-12-06: D-328 as recommended, homely houses with no brush daubs; D-331, procedural material textures on houses, objects, trunks and crowns, since the world has moved away from flat shading.
 
@@ -152,8 +153,6 @@ Decided on 2026-12-01: D-131 (the shared build budget stays at 8 ms), D-132 (zon
 Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): one line each, with the ids, the branch, the subject and the date. The merge that brings an id to `main` deletes its line.
 
 - D-301 to D-303: held for WP-2.60, more forest (P-038): the open biomes' density, the mountain valleys, gallery forest, 2026-12-06.
-- D-331 to D-334: `claude/vigilant-bohr-26kl2c`, procedural textures on objects and trees, the grass carpet by default, 2026-12-06.
-- D-335 to D-339: `claude/vigilant-bohr-26kl2c`, WP-2.51 the painted light: the ramp's classes, the shadow tint, the object shadow map, 2026-12-06.
 
 ## Known Gaps
 
