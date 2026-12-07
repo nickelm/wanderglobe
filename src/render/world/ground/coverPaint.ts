@@ -178,9 +178,10 @@ export const BUSH_ROUND = 0.75;
  * A bush's light: the fill its shaded side keeps (the forest's broadleaf crowns take none; a
  * bush in the open sees the sky round it) and the lift of its leaves over its kit color, so a
  * clump reads green at walking height, not as a dark lump; `lean` how far its clusters turn the
- * normal (WP-2.54a's crowns all the way), so they read as soft lobes, not as scales.
+ * normal (WP-2.54a's crowns all the way), so they read as soft lobes, not as scales; `green` how
+ * much of the kit's own green the leaves keep over the ground's hue.
  */
-export const BUSH_LIGHT = { fill: 0.35, lift: 1.4, lean: 0.5, contrast: 0.7 } as const;
+export const BUSH_LIGHT = { fill: 0.35, lift: 1.25, lean: 0.5, contrast: 0.7, green: 0.6 } as const;
 
 /**
  * Leaf clusters at a bush's scale: WP-2.54a's `leafTone` with its point and footprint scaled

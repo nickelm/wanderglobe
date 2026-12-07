@@ -986,7 +986,11 @@ export class GroundCoverLayer {
           up as V3,
           az as V3,
         );
-        const leafy = albedo.mul(
+        // A bush keeps more of its kit's green than a tuft does (`own` takes half the ground's
+        // hue), at the ground's brightness, so it reads as a shrub and not a mound of hay.
+        const kitGreen = model.mul(clamp(brightness, 0.5, 1.8));
+        const base = mix(albedo, mix(albedo, kitGreen, BUSH_LIGHT.green), tint) as V3;
+        const leafy = base.mul(
           mix(float(1), mix(float(1), leaf.tone, BUSH_LIGHT.contrast).mul(BUSH_LIGHT.lift), tint),
         ) as V3;
         const at = lighting.at(positionWorld as V3);
