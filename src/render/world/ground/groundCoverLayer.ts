@@ -120,6 +120,7 @@ import { BARK_LOOK, leanedNormal, pixelFootprint, switched } from '../forest/for
 import { wrapWave } from '../terrain/snowDepth';
 import {
   BUSH_CELL,
+  BUSH_LIGHT,
   BUSH_ROUND,
   bushTone,
   COVER_PLACEMENT,
@@ -990,8 +991,14 @@ export class GroundCoverLayer {
         const round = objectPoint.sub(vec3(0, bushCenter.mul(params.x), 0));
         const sphere = normalize(ax.mul(round.x).add(up.mul(round.y)).add(az.mul(round.z)));
         const soft = normalize(mix(normal, sphere, BUSH_ROUND)) as V3;
-        const clumped = leanedNormal(soft, leaf.lean, ax as V3, up as V3, az as V3);
-        const leafy = albedo.mul(mix(float(1), leaf.tone, tint)) as V3;
+        const clumped = leanedNormal(
+          soft,
+          leaf.lean.mul(BUSH_LIGHT.lean) as V3,
+          ax as V3,
+          up as V3,
+          az as V3,
+        );
+        const leafy = albedo.mul(mix(float(1), leaf.tone.mul(BUSH_LIGHT.lift), tint)) as V3;
         const at = lighting.at(positionWorld as V3);
         lit.assign(
           canopyLight(
@@ -1001,7 +1008,7 @@ export class GroundCoverLayer {
             positionWorld as V3,
             at,
             normalize(positionWorld.negate()) as V3,
-            0,
+            BUSH_LIGHT.fill,
             leaf.s,
             1,
           ).add(leafy.mul(groundLight).mul(float(1).sub(dot(clumped, up)).mul(0.5))),

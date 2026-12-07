@@ -39,6 +39,7 @@ import {
   float,
   floor,
   fract,
+  If,
   length,
   max,
   mix,
@@ -160,9 +161,9 @@ export function coverPartOf(group: string, rock: boolean): number {
  * The roots (D-351): how far up a blade (of its height) its color runs from the ground's to its
  * own, and the ground's shade at the very root (the carpet's darker root, D-332).
  */
-export const ROOTS = { reach: 0.6, bushReach: 0.25, shade: 0.82 } as const;
+export const ROOTS = { reach: 0.35, bushReach: 0.2, shade: 0.9 } as const;
 /** Up (D-352): how far the plants' lighting normal leans to the ground's, and the ramp with it. */
-export const UPRIGHT = 0.85;
+export const UPRIGHT = 0.35;
 
 /**
  * A bush's leaf clusters (m, D-353): the finest; WP-2.54a's octaves of two above it, so 0.35,
@@ -173,6 +174,13 @@ export const BUSH_CELL = 0.35;
 export const SHRUB_CELL = 0.6;
 /** How far a bush's normal turns to the one round its center (the rest its own face's). */
 export const BUSH_ROUND = 0.75;
+/**
+ * A bush's light: the fill its shaded side keeps (the forest's broadleaf crowns take none; a
+ * bush in the open sees the sky round it) and the lift of its leaves over its kit color, so a
+ * clump reads green at walking height, not as a dark lump; `lean` how far its clusters turn the
+ * normal (WP-2.54a's crowns all the way), so they read as soft lobes, not as scales.
+ */
+export const BUSH_LIGHT = { fill: 0.35, lift: 1.2, lean: 0.5 } as const;
 
 /**
  * Leaf clusters at a bush's scale: WP-2.54a's `leafTone` with its point and footprint scaled
@@ -199,10 +207,10 @@ export const ROCK_LOOK = {
   crackFade: [0.015, 0.08] as const,
   crackDark: 0.6,
   mottle: 0.6,
-  mottleFade: [0.2, 0.8] as const,
+  mottleFade: [0.1, 0.4] as const,
   mottleSpread: 0.22,
   lichen: 0.16,
-  lichenFade: [0.06, 0.4] as const,
+  lichenFade: [0.02, 0.06] as const,
   lichenColors: [
     [0.43, 0.45, 0.33],
     [0.55, 0.5, 0.16],
@@ -248,84 +256,83 @@ export function rockTone(
 ): RockTone {
   const L = ROCK_LOOK;
   const big = mix(float(1), float(L.propScale), size);
-  const grainK = smoothstep(L.grainFade[1], L.grainFade[0], footprint);
-  const speckK = smoothstep(L.speckFade[1], L.speckFade[0], footprint);
-  const crackK = smoothstep(L.crackFade[1], L.crackFade[0], footprint.div(big));
   const mottleK = smoothstep(L.mottleFade[1], L.mottleFade[0], footprint.div(big));
-  // Grain: two octaves of gradient noise.
-  const grain = (mx_noise_float(p.div(L.grain[0]) as V3) as F)
-    .mul(L.grainSpread[0])
-    .add((mx_noise_float(p.div(L.grain[1]).add(17.3) as V3) as F).mul(L.grainSpread[1]))
-    .mul(grainK);
-  // Speckle: single grains, light and dark.
-  const cell = mx_cell_noise_float(floor(p.div(L.speck)) as V3) as F;
-  const speck = smoothstep(0.9, 0.97, cell)
-    .mul(0.38)
-    .sub(smoothstep(0.1, 0.03, cell).mul(0.4))
-    .mul(speckK);
-  // Facets: each face its own tone, so a boulder's planes read at walking height.
+  // Far (lean: one noise): each face its own tone, so a boulder's planes read, and the mottle.
   const facet = hash3(floor(n.mul(9.5)) as V3)
     .sub(0.5)
     .mul(L.facet);
-  // Cracks: some borders of a cellular noise, stretched along the rock, broken by noise.
-  const c = clumpsAt(
-    vec3(p.x, p.y.mul(1.6), p.z) as V3,
-    big.mul(L.crack) as F,
-    uint(0x2c4b9d) as U,
-  );
-  const broken = smoothstep(-0.15, 0.2, mx_noise_float(p.div(big.mul(0.55)).add(3.1) as V3));
-  const crack = smoothstep(0.84, 0.97, c.s).mul(broken).mul(crackK);
-  // A thin wandering crack across the stone, here and there.
-  const vein = smoothstep(
-    0.045,
-    0.0,
-    abs(mx_noise_float(vec3(p.x, p.y.mul(0.4), p.z).div(big.mul(0.9)).add(7.7) as V3)),
-  )
-    .mul(smoothstep(0.1, 0.35, mx_noise_float(p.div(big.mul(1.7)).add(11.1) as V3)))
-    .mul(crackK);
-  // Mottle: lighter and darker patches, a little warmer where lighter.
   const m = (mx_noise_float(p.div(big.mul(L.mottle)) as V3) as F).mul(L.mottleSpread).mul(mottleK);
-  // Sandstone's beds: bands of their own tone, parted by dark lines, level in the object's frame.
-  const bedN = mx_noise_float(vec3(p.x.mul(0.05), p.y.div(L.bed), p.z.mul(0.05)) as V3) as F;
-  const parting = smoothstep(0.08, 0.0, abs(fract(p.y.div(L.bed).add(bedN.mul(0.3))).sub(0.5)));
-  const bands = bedN
-    .mul(0.18)
-    .sub(parting.mul(L.bedDark).mul(crackK))
-    .mul(bedded);
-  const value = float(1)
-    .add(grain)
-    .add(speck)
-    .add(facet)
-    .add(bands)
-    .mul(float(1).sub(crack.mul(L.crackDark)))
-    .mul(float(1).sub(vein.mul(0.45)));
-  const tone = vec3(1)
-    .add(vec3(1.0, 0.85, 0.7).mul(m))
-    .mul(value) as V3;
-  // Lichen: patches where it is not too dry, most in cool, wet air; their color per patch.
-  const lichenK = smoothstep(L.lichenFade[1], L.lichenFade[0], footprint);
-  const lc = clumpsAt(p as V3, float(L.lichen) as F, uint(0x71a3e5) as U);
+  const value = float(1).add(facet).toVar();
+  const dark = float(1).toVar();
+  // The overlays' amounts: lichen where it is not too dry, most in cool, wet air; moss on faces
+  // turned up where it is wet and not frozen. Far, their patches' mean share.
   const lichenAmount = smoothstep(0.1, 0.45, wet)
     .mul(smoothstep(24, 8, warm).mul(0.5).add(0.5))
     .mul(0.75);
-  const patchy = smoothstep(-0.05, 0.35, mx_noise_float(p.div(0.55).add(5.3) as V3));
-  const lichenMask = smoothstep(0.72, 0.5, lc.s).mul(patchy);
-  // Faded: the patches' mean share.
-  const lichen = mix(float(0.18), lichenMask, lichenK).mul(lichenAmount);
-  const pick = hashBitsNode(lc.hash, 5);
-  const [l0, l1, l2] = L.lichenColors;
-  const lichenColor = mix(
-    mix(vec3(...l0), vec3(...l1), smoothstep(0.55, 0.6, pick)),
-    vec3(...l2),
-    smoothstep(0.85, 0.9, pick).mul(smoothstep(0.5, 0.2, wet)),
-  );
-  // Moss on faces turned up and where it is wet and not frozen.
-  const mossMask = smoothstep(-0.1, 0.25, mx_noise_float(p.div(0.3).add(9.9) as V3));
-  const moss = mix(float(0.45), mossMask, lichenK)
-    .mul(smoothstep(0.3, 0.75, upness))
+  const mossAmount = smoothstep(0.3, 0.75, upness)
     .mul(smoothstep(0.4, 0.7, wet))
     .mul(smoothstep(-2, 5, warm))
     .mul(0.85);
+  const lichen = float(0.18).mul(lichenAmount).toVar();
+  const moss = float(0.45).mul(mossAmount).toVar();
+  const [l0, l1, l2] = L.lichenColors;
+  const lichenColor = vec3(...l0).toVar();
+  // Sandstone's beds (props only): bands of their own tone, level in the object's frame.
+  If(bedded.greaterThan(0.5), () => {
+    const bedN = mx_noise_float(vec3(p.x.mul(0.05), p.y.div(L.bed), p.z.mul(0.05)) as V3) as F;
+    const parting = smoothstep(0.08, 0.0, abs(fract(p.y.div(L.bed).add(bedN.mul(0.3))).sub(0.5)));
+    const crackK = smoothstep(L.crackFade[1], L.crackFade[0], footprint.div(big));
+    value.addAssign(bedN.mul(0.18).sub(parting.mul(L.bedDark).mul(crackK)));
+  });
+  // Near only (the cover's stones within about a hundred meters, the props' within several):
+  // grain, speckle, cracks, a vein, and the lichen's and moss's patches.
+  If(footprint.div(big).lessThan(L.crackFade[1]), () => {
+    const grainK = smoothstep(L.grainFade[1], L.grainFade[0], footprint);
+    const speckK = smoothstep(L.speckFade[1], L.speckFade[0], footprint);
+    const crackK = smoothstep(L.crackFade[1], L.crackFade[0], footprint.div(big));
+    const lichenK = smoothstep(L.lichenFade[1], L.lichenFade[0], footprint);
+    // Grain: one octave of gradient noise.
+    const grain = (mx_noise_float(p.div(L.grain[0]) as V3) as F).mul(L.grainSpread[0]).mul(grainK);
+    // Speckle: single grains, light and dark.
+    const cell = mx_cell_noise_float(floor(p.div(L.speck)) as V3) as F;
+    const speck = smoothstep(0.9, 0.97, cell)
+      .mul(0.38)
+      .sub(smoothstep(0.1, 0.03, cell).mul(0.4))
+      .mul(speckK);
+    // Cracks: some borders of a cellular noise, stretched along the rock, broken by noise; a
+    // thin wandering vein across the stone where the same noise runs through zero.
+    const c = clumpsAt(
+      vec3(p.x, p.y.mul(1.6), p.z) as V3,
+      big.mul(L.crack) as F,
+      uint(0x2c4b9d) as U,
+    );
+    const wander = mx_noise_float(p.div(big.mul(0.55)).add(3.1) as V3) as F;
+    const crack = smoothstep(0.84, 0.97, c.s).mul(smoothstep(-0.15, 0.2, wander)).mul(crackK);
+    const vein = smoothstep(0.04, 0.0, abs(wander.sub(0.3)))
+      .mul(smoothstep(0.5, 0.7, hashBitsNode(c.hash, 3)))
+      .mul(crackK);
+    value.addAssign(grain.add(speck));
+    dark.assign(float(1).sub(crack.mul(L.crackDark)).mul(float(1).sub(vein.mul(0.45))));
+    // Lichen and moss in patches of a cellular noise: lichen at the patches' hearts, moss on the
+    // patches the hash leaves it, one color per lichen patch.
+    const lc = clumpsAt(p as V3, float(L.lichen) as F, uint(0x71a3e5) as U);
+    const pick = hashBitsNode(lc.hash, 5);
+    const heart = smoothstep(0.72, 0.5, lc.s);
+    const lichenMask = heart.mul(smoothstep(0.35, 0.3, pick));
+    const mossMask = smoothstep(0.9, 0.55, lc.s).mul(smoothstep(0.3, 0.35, pick));
+    lichen.assign(mix(float(0.18), lichenMask, lichenK).mul(lichenAmount));
+    moss.assign(mix(float(0.45), mossMask, lichenK).mul(mossAmount));
+    lichenColor.assign(
+      mix(
+        mix(vec3(...l0), vec3(...l1), smoothstep(0.15, 0.18, pick)),
+        vec3(...l2),
+        smoothstep(0.28, 0.3, pick).mul(smoothstep(0.5, 0.2, wet)),
+      ),
+    );
+  });
+  const tone = vec3(1)
+    .add(vec3(1.0, 0.85, 0.7).mul(m))
+    .mul(value.mul(dark)) as V3;
   const share = max(lichen, moss).mul(float(1).sub(size.mul(0.6)));
   const over = mix(lichenColor, vec3(...L.moss), clamp(moss.div(max(lichen.add(moss), 1e-4)), 0, 1));
   return { tone, over: over as V3, share: share as F };
