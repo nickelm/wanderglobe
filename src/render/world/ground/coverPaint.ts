@@ -54,6 +54,7 @@ import {
 import { hashBitsNode } from '../../common/canopyNode';
 import { clumpsAt } from '../forest/canopyPaint';
 import { barkTone, BARK, leafTone } from '../forest/forestPaint';
+import { CARPET_WATER, setCarpetWater } from './groundRoots';
 import type { LeafTone } from '../forest/forestPaint';
 
 type F = Node<'float'>;
@@ -76,7 +77,15 @@ export const PAINT_COVER = {
 export const COVER_PLACEMENT = { more: 1, version: 0 };
 
 /** The parts `setCoverPaint` names. */
-export const PAINT_COVER_PARTS = ['roots', 'up', 'bushes', 'more', 'rocks', 'wood'] as const;
+export const PAINT_COVER_PARTS = [
+  'roots',
+  'up',
+  'bushes',
+  'more',
+  'rocks',
+  'wood',
+  'water',
+] as const;
 export type CoverPaintPart = (typeof PAINT_COVER_PARTS)[number];
 
 /** Every part on (`on` true) or off, or the listed parts on and the rest off. */
@@ -92,12 +101,18 @@ export function setCoverPaint(on: boolean | readonly CoverPaintPart[]): void {
     COVER_PLACEMENT.more = more;
     COVER_PLACEMENT.version++;
   }
+  // `water`: the carpet and the cover kept out of rivers and off beach sand (D-357, D-358).
+  setCarpetWater(has('water'));
 }
 
 /** Which parts are on now. */
 export function coverPaintParts(): CoverPaintPart[] {
   return PAINT_COVER_PARTS.filter((p) =>
-    p === 'more' ? COVER_PLACEMENT.more > 0 : PAINT_COVER[p].value > 0.5,
+    p === 'more'
+      ? COVER_PLACEMENT.more > 0
+      : p === 'water'
+        ? CARPET_WATER.rivers
+        : PAINT_COVER[p].value > 0.5,
   );
 }
 

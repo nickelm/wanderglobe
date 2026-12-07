@@ -551,12 +551,14 @@ export class DebugGui {
 
   /**
    * Adds the Ground cover in the paint folder (WP-2.54b): the cover's roots, the plants' up
-   * normals, the bushes as clumps, more bushes and the understory, rock and wood, each on or off
+   * normals, the bushes as clumps, more bushes and the understory, rock and wood, and none by water, each on or off
    * (all on by default; all off is the look before the package).
    */
   addCoverPaintControls(
-    v: Record<'roots' | 'up' | 'bushes' | 'more' | 'rocks' | 'wood', boolean>,
-    changed: (v: Record<'roots' | 'up' | 'bushes' | 'more' | 'rocks' | 'wood', boolean>) => void,
+    v: Record<'roots' | 'up' | 'bushes' | 'more' | 'rocks' | 'wood' | 'water', boolean>,
+    changed: (
+      v: Record<'roots' | 'up' | 'bushes' | 'more' | 'rocks' | 'wood' | 'water', boolean>,
+    ) => void,
   ): void {
     const f = this.folderBeforeStatus('Ground cover in the paint');
     const apply = () => changed(v);
@@ -566,6 +568,7 @@ export class DebugGui {
     f.add(v, 'more').name('More bushes, understory').onChange(apply);
     f.add(v, 'rocks').name('Rock texture').onChange(apply);
     f.add(v, 'wood').name('Wood and mushrooms').onChange(apply);
+    f.add(v, 'water').name('None in rivers, on beaches').onChange(apply);
     f.close();
   }
 

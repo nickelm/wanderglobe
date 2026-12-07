@@ -241,10 +241,11 @@ export function summarizeTerrain(frames: readonly { terrain: TerrainCounters }[]
  * forest floor as before it), and each part alone: `bark`, `leaves` (the leaf clusters on the
  * crowns and impostors), `forestLight` (the forest's ramp rows, shadow tint and transmitted
  * rim) and `floor` (the forest floor and its tufts in the grass carpet). WP-2.54b's: `paintCover`
- * (all six of its parts, the ground cover, bushes and rocks as before it), and each part alone:
+ * (all seven of its parts, the ground cover, bushes and rocks as before it), and each part alone:
  * `coverRoots`, `coverUp`, `bushes` (the bushes and shrubs as clumps), `understory` (more bushes
  * and the understory, placed again), `rocks` (rock on the cover's stones and the landform props)
- * and `wood` (wood and mushrooms).
+ * `wood` (wood and mushrooms) and `coverWater` (the carpet and the cover in rivers and on beach
+ * sand as before, placed again).
  */
 export const BENCH_LAYERS: Record<string, (s: WorldScene) => void> = {
   terrain: (s) => (s.terrain.landMaterial.visible = false),
@@ -270,6 +271,7 @@ export const BENCH_LAYERS: Record<string, (s: WorldScene) => void> = {
   understory: () => setCoverPaint(coverPaintParts().filter((p) => p !== 'more')),
   rocks: () => setCoverPaint(coverPaintParts().filter((p) => p !== 'rocks')),
   wood: () => setCoverPaint(coverPaintParts().filter((p) => p !== 'wood')),
+  coverWater: () => setCoverPaint(coverPaintParts().filter((p) => p !== 'water')),
   cover: (s) => (s.groundCover.enabled = false),
   // The grass carpet (WP-2.49, on by default since D-332).
   grass: (s) => (s.grass.mode = 'off'),

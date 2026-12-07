@@ -362,7 +362,7 @@ async function main(): Promise<void> {
   if (query.has('vegetation'))
     setForestPaint(globe.terrain.land.forestFloor, parseForestPaint(query.get('vegetation')));
   // WP-2.54b: ?paintCover=off draws the ground cover, bushes and rocks as before the package;
-  // ?paintCover=roots,up,bushes,more,rocks,wood keeps the parts listed (all on by default).
+  // ?paintCover=roots,up,bushes,more,rocks,wood,water keeps the parts listed (all on by default).
   if (query.has('paintCover')) setCoverPaint(parseCoverPaint(query.get('paintCover')));
   const grassWanted = query.get('grass') as GrassMode | null;
   if (grassWanted && GRASS_MODES.includes(grassWanted)) globe.grass.mode = grassWanted;
@@ -1679,7 +1679,7 @@ async function main(): Promise<void> {
       FOREST_PAINT_PARTS.filter((p) => v[p]),
     ),
   );
-  // WP-2.54b's parts: roots, up normals, bushes, more bushes and the understory, rock, wood.
+  // WP-2.54b's parts: roots, up normals, bushes, more bushes and the understory, rock, wood, water.
   const on = coverPaintParts();
   const paintCover = Object.fromEntries(PAINT_COVER_PARTS.map((p) => [p, on.includes(p)])) as Record<
     (typeof PAINT_COVER_PARTS)[number],

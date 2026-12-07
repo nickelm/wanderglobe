@@ -15,6 +15,7 @@ import {
   setCoverPaint,
 } from '../src/render/world/ground/coverPaint';
 import { coverGeometry, ROOTED_KINDS } from '../src/render/world/ground/groundCoverLayer';
+import { CARPET_WATER } from '../src/render/world/ground/groundRoots';
 import { BENCH_LAYERS } from '../src/app/bench/benchStats';
 import { Biome } from '../src/world/biomes';
 import { CANOPY_THRESHOLD } from '../src/world/canopy';
@@ -62,15 +63,26 @@ describe('ground cover in the paint', () => {
     expect(COVER_PLACEMENT.more).toBe(0);
     expect(COVER_PLACEMENT.version).toBe(version + 1);
     expect(coverPaintParts()).toEqual(['roots', 'rocks']);
+    expect(CARPET_WATER.rivers).toBe(false);
+    expect(CARPET_WATER.shore.value).toBe(0);
     // Setting the same placement again does not place the cover again.
     setCoverPaint(['roots']);
     expect(COVER_PLACEMENT.version).toBe(version + 1);
     setCoverPaint(true);
-    expect(coverPaintParts()).toHaveLength(6);
+    expect(coverPaintParts()).toHaveLength(7);
+    expect(CARPET_WATER.rivers).toBe(true);
   });
 
   it('names its parts among the benchmarks’ layers', () => {
-    for (const name of ['paintCover', 'coverRoots', 'coverUp', 'bushes', 'understory', 'rocks'])
+    for (const name of [
+      'paintCover',
+      'coverRoots',
+      'coverUp',
+      'bushes',
+      'understory',
+      'rocks',
+      'coverWater',
+    ])
       expect(BENCH_LAYERS[name]).toBeTypeOf('function');
     BENCH_LAYERS.rocks!(null as never);
     expect(PAINT_COVER.rocks.value).toBe(0);
@@ -123,7 +135,9 @@ describe('ground cover in the paint', () => {
   it('grows more bushes, and an understory at the forest’s edge', () => {
     const bushes = (items: CoverItem[]) =>
       items.filter((i) => i.kind === 'cover-bush' || i.kind === 'cover-bush-dry').length;
-    expect(bushes(block({ ...MEADOW, understory: 1 }))).toBeGreaterThan(1.6 * bushes(block(MEADOW)));
+    expect(bushes(block({ ...MEADOW, understory: 1 }))).toBeGreaterThan(
+      1.6 * bushes(block(MEADOW)),
+    );
     const dry = { ...MEADOW, cover: Biome.Shrubland, moisture: 0.2, aridity: 0.5 };
     expect(bushes(block({ ...dry, understory: 1 }))).toBeGreaterThan(1.5 * bushes(block(dry)));
     const edge = { ...MEADOW, forest: CANOPY_THRESHOLD - 0.01, understory: 1 };

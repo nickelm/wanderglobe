@@ -98,7 +98,7 @@
  *          VEGETATION=bark,leaves,light,floor keeps the parts listed; TREATMENTS=veg0,veg1
  *          renders each view without and with them,
  *        PAINT_COVER=off draws the ground cover, bushes and rocks before WP-2.54b (as
- *          OFF=paintCover), PAINT_COVER=roots,up,bushes,more,rocks,wood keeps the parts listed;
+ *          OFF=paintCover), PAINT_COVER=roots,up,bushes,more,rocks,wood,water keeps the parts listed;
  *          TREATMENTS=cover0,cover1 renders each view without and with them,
  *        LIGHT=lambert draws today's light, before WP-2.51's painted ramp (as TRY=lambert);
  *          TREATMENTS=lambert,painted renders each view in both lights; SAGA_SUN=noon,low
