@@ -4708,6 +4708,9 @@ it('renders preview views', async () => {
         // The differences are counted where the shadow darkens the frame (`shadowed`: the
         // frame with the map against one without it, by more than 4 levels).
         const os = scene.objectShadows;
+        // The grain stands still between the frames, as in the glow check.
+        const animated = scene.pipeline?.animateNoise;
+        if (scene.pipeline) scene.pipeline.animateNoise = false;
         const frame = async () => {
           scene.render(0);
           await gpu.finish();
@@ -4754,6 +4757,7 @@ it('renders preview views', async () => {
         }
         os.snap = true;
         os.nudge.right = os.nudge.up = 0;
+        if (scene.pipeline && animated !== undefined) scene.pipeline.animateNoise = animated;
         console.log(
           `  ${v.name}${tag} swim (${shadowed.reduce((a, b) => a + b, 0)} shadowed px): ` +
             lines.join('; '),

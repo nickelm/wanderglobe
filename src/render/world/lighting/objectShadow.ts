@@ -24,8 +24,9 @@
  * its tint follow it as they follow a mountain's shadow (WP-2.51): an object's shadow is cool
  * and blue, never black. Four bilinear comparisons half a texel apart (`blur`) make a 3 × 3
  * filter, softened further by `blur`. The receiver is pushed a texel and a half along its own
- * face's normal (from the position's screen derivatives) toward the light, and its depth a
- * little nearer the sun (`bias`), so a lit face does not shadow itself. Toward the edge of the
+ * face's normal (from the position's screen derivatives), and its depth a little nearer the sun
+ * (`bias`), so a lit face does not shadow itself; a face turned from the sun takes no shadow
+ * from the map (`terminator`), since the painted ramp already shades it softly. Toward the edge of the
  * square (`fade`, by the distance along the ground from its center) the shadow fades out
  * smoothly. Outside it, and while the map is off (`on` 0), the lookup returns 1 exactly and
  * costs a uniform branch.
@@ -221,6 +222,11 @@ export class ObjectShadow {
   readonly normalOffset = uniform(1.5);
   /** The receiver's depth moved toward the sun (m). */
   readonly bias = uniform(0.08);
+  /**
+   * The faces the map shades: from N·L 0 (none) to this (fully), so a face turned from the sun
+   * keeps the painted ramp's wrapped light and soft terminator rather than its own shadow.
+   */
+  readonly terminator = uniform(0.05);
   /** The fade toward the edge: from this share of `SHADOW_REACH` to its end (`fadeEnd`). */
   readonly fadeStart = uniform(0.7);
   readonly fadeEnd = uniform(0.95);
@@ -285,9 +291,12 @@ export class ObjectShadow {
         If(fade.lessThan(1), () => {
           const texel = float((2 * this.reach) / this.size);
           // The face's normal from the position's derivatives, turned toward the sun.
-          const n = normalize(cross(dFdx(relative), dFdy(relative)));
+          // The face's normal from the position's derivatives, turned toward the eye: the
+          // side of the face that is drawn.
+          const n0 = normalize(cross(dFdx(relative), dFdy(relative)));
+          const n = n0.mul(sign(dot(n0, relative)).negate());
           const nl = dot(n, this.toSun);
-          const q = d.add(n.mul(sign(nl)).mul(texel.mul(this.normalOffset)));
+          const q = d.add(n.mul(texel.mul(this.normalOffset)));
           const u = dot(q, this.right)
             .div(2 * this.reach)
             .add(0.5);
@@ -306,7 +315,10 @@ export class ObjectShadow {
             const s = tap(-1, -1).add(tap(1, -1)).add(tap(-1, 1)).add(tap(1, 1)).mul(0.25);
             // The square's own edge fades too, for points off the ground (a crown's top).
             const square = smoothstep(0.46, 0.5, edge);
-            lit.assign(mix(s, float(1), max(fade, square)));
+            // A face turned from the sun is in its own shade: the painted ramp's soft
+            // terminator draws it (WP-2.51), and the map leaves it alone (`turned`).
+            const turned = float(1).sub(smoothstep(0, this.terminator, nl));
+            lit.assign(mix(s, float(1), max(max(fade, square), turned)));
           });
         });
       });
