@@ -116,7 +116,11 @@
 import { RENDER_DETAIL } from '../src/render/common/terrain/tileMesh';
 import { prepareTrials, switchOff, switchOn } from '../src/app/bench/benchStats';
 import { parseForestPaint, setForestPaint } from '../src/render/world/forest/forestPaint';
-import { parseCoverPaint, setCoverPaint } from '../src/render/world/ground/coverPaint';
+import {
+  coverPaintParts,
+  parseCoverPaint,
+  setCoverPaint,
+} from '../src/render/world/ground/coverPaint';
 import { enableSagaStudy, SAGA_TRIALS, sagaTrialNames } from '../src/render/world/sagaStudy';
 
 /** The painted saga's shots in TREATMENTS (WP-2.49): today's look, each prototype, all three. */
@@ -4031,6 +4035,70 @@ it('renders preview views', async () => {
         (scene.props.group.visible ? scene.props.stats.pending : 0);
       stable = s.pending === 0 && treesPending === 0 && sig === last ? stable + 1 : 0;
       last = sig;
+    }
+    // CLOSEUP=kind (WP-2.54b): an observer view stands CLOSEUP_DIST m (3) from the nearest
+    // cover item whose kind starts with `kind` (cover-bush, cover-boulder, cover-log...), on
+    // the side it came from, looking at the item's middle, and settles again.
+    const closeup = process.env.CLOSEUP;
+    if (closeup && station) {
+      const R = params.radius;
+      const eye = scene.observer.spot.clone().scale(R);
+      // With a `cover0` treatment, an item placed before WP-2.54b too: the cover placed
+      // without the understory while the item is chosen.
+      const parts = coverPaintParts();
+      const settleCover = async () => {
+        for (let f = 0; f < 100; f++) {
+          scene.render(0);
+          await gpu.finish();
+          if (f > 3 && scene.groundCover.stats.pending === 0) break;
+        }
+      };
+      if (treatments.some((t) => t.split('+').includes('cover0'))) {
+        setCoverPaint(false);
+        await settleCover();
+      }
+      let best: Vec3d | null = null;
+      let bestHeight = 0;
+      let bestD = Infinity;
+      scene.groundCover.forEachItemNear(eye, 400, (_id, kind, base, h) => {
+        const d = base.distanceTo(eye);
+        if (!kind.startsWith(closeup) || d < 4 || d >= bestD) return;
+        best = base.clone();
+        bestD = d;
+        bestHeight = h;
+        console.log(`${v.name}: closeup ${kind} at ${d.toFixed(1)} m, ${h.toFixed(2)} m tall`);
+      });
+      setCoverPaint(parts);
+      await settleCover();
+      if (best) {
+        const item = (best as Vec3d).clone().normalize();
+        const { east, north } = localFrame(item);
+        const away = scene.observer.spot.clone().sub(item);
+        const back = Math.atan2(away.dot(east), away.dot(north));
+        const dist = Number(process.env.CLOSEUP_DIST ?? 3);
+        // The observer's own eye, without the walker (a chase view's figure stays behind).
+        scene.cameraMode = 'observer';
+        scene.beforeDraw = null;
+        if (stander) stander.figure.group.visible = false;
+        const eyeHeight = Math.max(OBSERVER_MIN_HEIGHT, Number(process.env.OBS_HEIGHT ?? 2));
+        scene.observer.place(
+          offsetPoint(item, back, dist, 0, R),
+          back + Math.PI,
+          -Math.atan2(eyeHeight - bestHeight * 0.5, dist),
+          eyeHeight,
+        );
+        for (let f = 0; f < 200; f++) {
+          scene.render(0);
+          await gpu.finish();
+          await new Promise((r) => setTimeout(r, 2));
+          const pending =
+            scene.terrain.stats.pending +
+            scene.groundCover.stats.pending +
+            scene.forest.stats.pending +
+            scene.props.stats.pending;
+          if (f > 20 && pending === 0) break;
+        }
+      } else console.log(`${v.name}: no ${closeup} within 400 m`);
     }
     if (v.opening || process.env.OPENINGS === '1')
       console.log(
