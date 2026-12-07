@@ -15,7 +15,7 @@
  * The grass carpet's roots and the cover's roots share both.
  */
 import type { Node, StorageBufferNode } from 'three/webgpu';
-import { clamp, cross, float, length, max, mix, normalize, select, vec3 } from 'three/tsl';
+import { clamp, cross, float, length, max, mix, normalize, select, uniform, vec3 } from 'three/tsl';
 import { cubeFaceUvToDirection, directionToCubeFace } from '../../../core/coords';
 import type { CubeFace } from '../../../core/coords';
 import { TILE_TEXELS } from '../../../core/tiles';
@@ -42,6 +42,22 @@ type F = Node<'float'>;
 /** The per-point inputs of the roots' pass, four floats each. */
 export const ROOT_INPUTS = ['pos', 'up', 'color', 'landform', 'slope', 'wrapped'] as const;
 export type RootInput = (typeof ROOT_INPUTS)[number];
+
+/**
+ * The grass carpet by water (D-357, D-358): `rivers` keeps it out of rivers' channels, `shore`
+ * (a uniform, 1 on) gives the roots the coast's distance, so the paint's beaches are sand under
+ * the carpet and grow none; `version` counts the switches, so the carpet's field is built again.
+ * Both off: the carpet as before WP-2.54b (the render preview's `water0`).
+ */
+export const CARPET_WATER = { rivers: true, shore: uniform(1), version: 0 };
+
+/** Switches the carpet's water rules on or off (both). */
+export function setCarpetWater(on: boolean): void {
+  if (CARPET_WATER.rivers === on && CARPET_WATER.shore.value === (on ? 1 : 0)) return;
+  CARPET_WATER.rivers = on;
+  CARPET_WATER.shore.value = on ? 1 : 0;
+  CARPET_WATER.version++;
+}
 
 /** A town green's and a park's ground (sRGB `#7FA860`, `#6F8A4E`, cityGround.ts), linear. */
 export const TOWN_GREEN_COLOR = [0x7f, 0xa8, 0x60].map((c) => srgbToLinear(c / 255));
@@ -216,7 +232,7 @@ export function groundRootNode(
     crop: g.crop,
     base: C.xyz as V3,
     aridity: Lf.x as F,
-    shore: shore as F,
+    shore: select(CARPET_WATER.shore.greaterThan(0.5), shore, float(1e4)) as F,
     height: P.w as F,
     road: float(0) as F,
     verge: float(0) as F,

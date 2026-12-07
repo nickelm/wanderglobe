@@ -78,6 +78,7 @@ import {
   positionWorld,
   pow,
   sin,
+  select,
   smoothstep,
   storage,
   uniform,
@@ -104,7 +105,7 @@ import { dataTileFor, lakeSampler } from '../../common/terrain/tileMesh';
 import { TOWN_GREEN, TOWN_PARK } from '../city/cityLayer';
 import { riverGap, riverStretches } from '../forest/forestLayer';
 import type { RiverStretch } from '../forest/forestLayer';
-import { groundFacts, groundRootNode, ROOT_INPUTS } from './groundRoots';
+import { CARPET_WATER, groundFacts, groundRootNode, ROOT_INPUTS } from './groundRoots';
 import { coverClass } from '../infra/roadProfile';
 import type { CoverClass } from '../infra/roadProfile';
 import type { InfraScene } from '../infra/infraScene';
@@ -391,6 +392,9 @@ export class GrassLayer {
   }
 
   /** Builds and places the carpet round `eye`. Call once per frame after the terrain. */
+  /** The water rules' version the field was built under. */
+  private waterVersion = CARPET_WATER.version;
+
   update(
     eye: Readonly<Vec3d>,
     heightAboveGround: number,
@@ -422,7 +426,10 @@ export class GrassLayer {
     const reach = Math.max(t.clumps, t.shells) + 2;
     const dt = air?.dt ?? 0;
     // The field: shift it when the eye has moved, then compute its nodes within the budget.
-    const fresh = this.built !== this.mode || !this.field;
+    // The water rules switched (D-357, D-358): the field afresh.
+    const fresh =
+      this.built !== this.mode || !this.field || this.waterVersion !== CARPET_WATER.version;
+    this.waterVersion = CARPET_WATER.version;
     if (fresh || this.field!.anchor.distanceTo(ground) > FIELD_STEP) {
       this.field = this.shiftField(fresh ? null : this.field, ground, reach, R);
       this.built = this.mode;
@@ -672,7 +679,7 @@ export class GrassLayer {
       const level = tile.lake(fx, fy);
       if (level > NO_LAKE / 2 && level > h - 0.1) g = 0;
       // A river's water and a short bank (D-357): none in the channel, thin at its edge.
-      if (g > 0) g *= carpetRiverMask(riverGap(riversAt(d), d, R));
+      if (g > 0 && CARPET_WATER.rivers) g *= carpetRiverMask(riverGap(riversAt(d), d, R));
       if (g > 0 && this.testers?.clear?.(d, 0.5, tuft)) g = 0;
       up[k * 4 + 3] = g;
     }
@@ -785,7 +792,11 @@ export class GrassLayer {
         const heather = meadow.add(bare.mul(0.6)).mul(heath).toVar();
         // Sand grows scrub only in a desert, away from the coast (D-358): none on a beach.
         const beach = smoothstep(150, 40, shore).mul(smoothstep(10, 3, P.w));
-        const desertSand = sand.mul(smoothstep(0.45, 0.75, Lf.x)).mul(float(1).sub(beach));
+        const desertSand = select(
+          CARPET_WATER.shore.greaterThan(0.5),
+          sand.mul(smoothstep(0.45, 0.75, Lf.x)).mul(float(1).sub(beach)),
+          sand,
+        );
         const scrub = bare
           .add(desertSand.mul(0.5))
           .mul(dryness)

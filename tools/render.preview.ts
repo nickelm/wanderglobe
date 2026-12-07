@@ -121,6 +121,7 @@ import {
   parseCoverPaint,
   setCoverPaint,
 } from '../src/render/world/ground/coverPaint';
+import { setCarpetWater } from '../src/render/world/ground/groundRoots';
 import { enableSagaStudy, SAGA_TRIALS, sagaTrialNames } from '../src/render/world/sagaStudy';
 
 /** The painted saga's shots in TREATMENTS (WP-2.49): today's look, each prototype, all three. */
@@ -949,6 +950,30 @@ export const PREVIEW_VIEWS: PreviewView[] = [
     pitch: -6 * DEG,
     detail: true,
   },
+  // The grass carpet by water (WP-2.54b, D-357, D-358; VIEWS=water): the gallery's river from
+  // its bank at walking height and from 25 m, and the check-5 coast's beach the same way.
+  ...(
+    [
+      ['wb-river', 'gallery', 15, STAND_EYE, -12],
+      ['wb-river-above', 'gallery', 45, 25, -30],
+      ['wb-beach', 'beach', 25, STAND_EYE, -10],
+      ['wb-beach-above', 'beach', 60, 30, -25],
+    ] as const
+  ).map(([name, target, back, eye, pitch]): PreviewView => ({
+    name,
+    dLat: 0,
+    dLon: 0,
+    altitude: 0,
+    tilt: 0,
+    heading: 0,
+    localTime: 14,
+    weather: 'clear',
+    target,
+    observerBack: back,
+    eyeHeight: eye,
+    pitch: pitch * DEG,
+    detail: true,
+  })),
   {
     // Ground detail (check 11): a hover at 5 m over open, unsettled
     // grassland or shrubland (target `meadow`), the sun from the side. TARGET=peak puts it on a mountain.
@@ -2128,6 +2153,7 @@ it('renders preview views', async () => {
         (wanted.split(',').includes('stand') && v.stand !== undefined) ||
         (wanted.split(',').includes('painterly') && v.name.startsWith('pw-')) ||
         (wanted.split(',').includes('grassfix') && v.name.startsWith('gf-')) ||
+        (wanted.split(',').includes('water') && v.name.startsWith('wb-')) ||
         (wanted.split(',').includes('ridges') && v.name.startsWith('ridges-')),
     ),
     ...(study && !map ? studyViews(studyElevations, studyWeather) : []),
@@ -2502,7 +2528,8 @@ it('renders preview views', async () => {
     setForestPaint(scene.terrain.land.forestFloor, parseForestPaint(process.env.VEGETATION));
   // PAINT_COVER=off: the ground cover, bushes and rocks before WP-2.54b; or the parts on, a list
   // of roots, up, bushes, more, rocks, wood (all on by default).
-  if (process.env.PAINT_COVER !== undefined) setCoverPaint(parseCoverPaint(process.env.PAINT_COVER));
+  if (process.env.PAINT_COVER !== undefined)
+    setCoverPaint(parseCoverPaint(process.env.PAINT_COVER));
   // Mountain shadows from the global heights; SHADOW=0 leaves them out.
   // SPARKLE=0 leaves the snow's glints out; WET=x (0..1) wets the ground whatever the weather.
   if (process.env.SHADOW !== '0') scene.shadows.setHeights(global.height, global.n);
@@ -4585,6 +4612,9 @@ it('renders preview views', async () => {
       // WP-2.54b: `cover0` the ground cover, bushes and rocks before it, `cover1` with them.
       if (parts.includes('cover0')) setCoverPaint(false);
       else if (parts.includes('cover1')) setCoverPaint(true);
+      // `water0` the grass carpet in rivers and on beaches as before (D-357, D-358), `water1` not.
+      if (parts.includes('water0')) setCarpetWater(false);
+      else if (parts.includes('water1')) setCarpetWater(true);
       const style = parts.find((p) => OBJECT_STYLES.includes(p as ObjectStyle)) as
         ObjectStyle | undefined;
       const grass = parts.find((p) => GRASS_MODES.includes(p as GrassMode)) as
