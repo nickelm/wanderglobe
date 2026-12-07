@@ -954,18 +954,18 @@ export const PREVIEW_VIEWS: PreviewView[] = [
   // its bank at walking height and from 25 m, and the check-5 coast's beach the same way.
   ...(
     [
-      ['wb-river', 'gallery', 15, STAND_EYE, -12],
-      ['wb-river-above', 'gallery', 45, 25, -30],
-      ['wb-beach', 'beach', 25, STAND_EYE, -10],
-      ['wb-beach-above', 'beach', 60, 30, -25],
+      ['wb-river', 'gallery', 15, STAND_EYE, -12, 0],
+      ['wb-river-above', 'gallery', 30, 35, -50, 0],
+      ['wb-beach', 'beach', 25, STAND_EYE, -10, 180],
+      ['wb-beach-above', 'beach', 60, 30, -25, 180],
     ] as const
-  ).map(([name, target, back, eye, pitch]): PreviewView => ({
+  ).map(([name, target, back, eye, pitch, heading]): PreviewView => ({
     name,
     dLat: 0,
     dLon: 0,
     altitude: 0,
     tilt: 0,
-    heading: 0,
+    heading: heading * DEG,
     localTime: 14,
     weather: 'clear',
     target,
