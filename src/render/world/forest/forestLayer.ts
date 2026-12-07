@@ -132,6 +132,17 @@ import {
 import { WARMEST_PHASE } from '../../common/seasons';
 import { foliage, LEAFLESS_JITTER, LEAFLESS_T } from './foliage';
 import { canopyLight } from './canopyPaint';
+import {
+  BARK,
+  BARK_LOOK,
+  barkTone,
+  FOREST_PAINT,
+  LEAF_FOOTPRINT_MAX,
+  leafTone,
+  leanedNormal,
+  pixelFootprint,
+  switched,
+} from './forestPaint';
 import { buildImpostorAtlas } from './impostors';
 import type { ImpostorAtlas } from './impostors';
 import { forestTierShare, ImpostorStyle, impostorMaterial, screenDither } from './impostorMaterial';
@@ -236,6 +247,12 @@ const FALL_HUE: Partial<Record<TreeKind, [number, number]>> = {
   'tree-poplar': [0.08, 0.15],
   'tree-oak': [0.7, 0.6],
   'tree-broadleaf': [0.5, 1],
+};
+/** The bark's kind per tree kind (WP-2.54a); the rest furrowed. Leafless models keep their kind's. */
+const BARK_OF: Partial<Record<TreeKind, number>> = {
+  'tree-fir': BARK.plated,
+  'tree-pine': BARK.plated,
+  'tree-birch': BARK.birch,
 };
 /** Groups that make up a trunk, dropped from crown-only trees. */
 const TRUNK_GROUPS = new Set(['trunk', 'wood']);
@@ -1217,6 +1234,8 @@ export class ForestLayer {
     const crownLuma = perMesh('crownLuma', 1);
     // The least share of sunlight on the crown's side turned from the sun (the spec's `crown.fill`).
     const crownFill = perMesh('crownFill', 0);
+    // The bark's kind (WP-2.54a, `BARK`): furrowed, plated or birch.
+    const barkKind = perMesh('bark', BARK.furrowed);
 
     // Tree frame: up, and two tangents rotated by the instance angle.
     const t0 = normalize(cross(up, vec3(0.0001, 1, 0.0002)));
@@ -1232,6 +1251,8 @@ export class ForestLayer {
     const apTransmittance = varyingProperty('vec3', 'vTreeTransmittance');
     // The impostor's share of the tree (WP-2.50): its pixels give way to the impostor's.
     const share = varyingProperty('float', 'vTreeShare');
+    // The point in the tree's own frame (m from its foot): bark and leaves stay put on the tree.
+    const treePoint = varyingProperty('vec3', 'vTreePoint');
     m.positionNode = Fn(() => {
       const groundRel = modelWorldMatrix.mul(vec4(ground, 1)).xyz;
       const dist = groundRel.length();
@@ -1244,6 +1265,7 @@ export class ForestLayer {
       );
       const s = select(gone, float(0), params.y);
       share.assign(k);
+      treePoint.assign(local.mul(params.y));
       const p = ground.add(ax.mul(local.x).add(up.mul(local.y)).add(az.mul(local.z)).mul(s));
       const ap = lighting.atmosphere.aerialPerspective(
         modelWorldMatrix.mul(vec4(p, 1)).xyz as V3,
@@ -1266,16 +1288,45 @@ export class ForestLayer {
       });
       // Seasons: deciduous crowns turn yellow, orange or red by kind and
       // tree, then brown; leafless trees are drawn with their bare models. Snow settles on crowns.
-      const crown = clamp(color.y.sub(color.x).mul(20), 0, 1);
+      const crown = clamp(color.y.sub(color.x).mul(20), 0, 1).toVar();
+      // The paint (WP-2.54a, forestPaint.ts): bark on the trunk and limbs, leaf clusters on the
+      // crown, each faded to the mean by the pixel's footprint; 1 (exactly) with both off.
+      const footprint = pixelFootprint(length(positionWorld) as F).toVar();
+      const paintMul = vec3(1).toVar();
+      const lean = vec3(0).toVar();
+      const leafS = float(0.5).toVar();
+      If(
+        FOREST_PAINT.leaves
+          .greaterThan(0.5)
+          .and(crown.greaterThan(0.01))
+          .and(footprint.lessThan(LEAF_FOOTPRINT_MAX)),
+        () => {
+          const leaf = leafTone(treePoint as V3, footprint as F);
+          paintMul.assign(vec3(mix(float(1), leaf.tone, crown)));
+          lean.assign(leaf.lean.mul(crown));
+          leafS.assign(leaf.s);
+        },
+      );
+      If(
+        FOREST_PAINT.bark
+          .greaterThan(0.5)
+          .and(crown.lessThan(0.99))
+          .and(footprint.lessThan(BARK_LOOK.patchFade[1])),
+        () => {
+          const bark = barkTone(treePoint as V3, barkKind as unknown as F, footprint as F);
+          paintMul.assign(paintMul.mul(mix(bark, vec3(1), crown)));
+        },
+      );
+      const toned = color.mul(paintMul);
       const sample = climate.sample(up as V3);
       const t = land.surfaceTemperature(sample, params.x, up as V3);
       const hue = fallBase.add(fract(params.z.mul(7.31)).sub(0.5).mul(fallSpread));
       // The vertex's value against the crown's mean (and the tree's shade): the painterly
       // crown's dark core and light rim (WP-2.46) in the fall's colors too.
-      const value = clamp(dot(color, vec3(...LUMA)).div(max(crownLuma, 1e-4)), 0.35, 1.8);
+      const value = clamp(dot(toned, vec3(...LUMA)).div(max(crownLuma, 1e-4)), 0.35, 1.8);
       let albedo: V3 = mix(
-        color,
-        foliage(color as V3, t, hue as F, value as F),
+        toned,
+        foliage(toned as V3, t, hue as F, value as F),
         crown.mul(turns),
       ) as V3;
       // Snow where the ground has it (cold and wet enough, decided as on the ground), on
@@ -1293,7 +1344,13 @@ export class ForestLayer {
       const far = smoothstep(FAR_LIGHT.from, FAR_LIGHT.to, length(positionWorld))
         .mul(FAR_LIGHT.share)
         .mul(crown);
-      const lightNormal = normalize(mix(normal, up, far)) as V3;
+      // Each leaf cluster a small dome (WP-2.54a): its normal leans out from the cluster's center.
+      const clustered = switched(
+        FOREST_PAINT.leaves,
+        leanedNormal(normal, lean as V3, ax as V3, up as V3, az as V3),
+        normal,
+      );
+      const lightNormal = normalize(mix(clustered, up, far)) as V3;
       // The forest's light (WP-2.50, canopyPaint.ts), shared with the impostors and the shell:
       // sunlight wrapped round the crown as round a soft mass (D-255), the crown's fill on its
       // side turned from the sun, and a warm rim and light through the leaves under a low sun.
@@ -1306,7 +1363,8 @@ export class ForestLayer {
         at,
         normalize(positionWorld.negate()) as V3,
         crownFill as unknown as F,
-        float(0.5) as F,
+        // Thinner leaves at a cluster's border (the shell's clumps likewise).
+        switched(FOREST_PAINT.leaves, leafS as F, float(0.5) as F),
         crown as F,
       );
       return lighting.applyAerial(lit as V3, apInscatter as V3, apTransmittance as V3);
@@ -1719,6 +1777,7 @@ export class ForestLayer {
       mesh.userData.triangles = geo.position.length / 9;
       mesh.userData.crownLuma = geo.crownLuma;
       mesh.userData.crownFill = geo.crownFill;
+      mesh.userData.bark = BARK_OF[list.kind] ?? BARK.furrowed;
       mesh.frustumCulled = false;
       mesh.visible = false;
       this.group.add(mesh);
