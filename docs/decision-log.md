@@ -1231,9 +1231,11 @@ So: every terrain face takes the smooth normal (D-226); there are no cragginess 
 
 **Decided** 2026-12-07 with WP-2.51's sign-off: as recommended. Niklas found the painted light subtle in his runs on the G14; a stronger shadow color is the color script's (WP-2.57).
 
-### D-337 · 2026-12-06 · open · The object shadow map within 120 m
+### D-337 · 2026-12-06 · holds · The object shadow map within 120 m
 
 **Question.** P-037 asks WP-2.51 to measure one shadow map of about 2,048² within 120 m as an option for the quality tiers (trees on the ground, a house on its yard). **Today.** Not built. Every lit material shades itself through `PlanetLighting` and three's lights and shadows are not used; the casters are instanced meshes whose positions come from their own vertex nodes (the forest's trees with their wind and tiers, the impostors, the ground cover, props, the city's buildings, bridges, the walker). A depth pass from the sun needs a depth-only variant of each of those materials, carrying the same vertex node, and a lookup in `PlanetLighting.at` with a filter; the largest caster is the forest, whose code WP-2.51 does not touch, and lavapipe could not measure the 0.2 ms budget of the G14 against its own spread (17% between identical runs in WP-2.49). **Recommendation.** Build it as its own small package after WP-2.54 (when the forest's materials are rebuilt anyway) or with WP-2.59's contact shadows: a sun camera snapped to texels round the walker, one depth pass of the casters' position nodes within 120 m, a 3 × 3 filtered lookup multiplied into `at().terrainLit` (so the shadow tint follows it), off by default and switched on by the quality governor's top tier; measure it on the G14 first.
+
+**Decided** 2026-12-07 (Niklas, at WP-2.54a's sign-off: "trees need to cast a shadow too"): as recommended, as its own package, WP-2.78, after WP-2.54b; the forest first among the casters; measured on the G14.
 
 ### D-332 · 2026-12-06 · holds · The grass carpet on by default
 
@@ -1241,33 +1243,55 @@ So: every terrain face takes the smooth normal (D-226); there are no cragginess 
 
 **Decided** 2026-12-07: (a), the carpet on by default as the mix at tip contrast 1 (Niklas: "I'm glad the grass carpet is in").
 
-### D-340 · 2026-12-07 · open · WP-2.54 split into WP-2.54a and WP-2.54b
+### D-340 · 2026-12-07 · holds · WP-2.54 split into WP-2.54a and WP-2.54b
 
 **Question.** WP-2.54 (vegetation in the paint) holds the trees, the forest's light, the forest floor and the whole ground cover: too much for one review, which `CLAUDE.md` asks to split before it starts. **Today** (2026-12-07). Split in the build order: WP-2.54a, trees and the forest floor (bark, leaf clusters on the crowns carried into the impostors and the shell, D-335 (h), the transmitted rim, the forest floor and its tufts in the grass carpet), built; WP-2.54b, ground cover in the paint (cover blades taking the ground's albedo at the root, upward normals for grass, flowers and reeds, bushes as clumps with spherical normals), open. WP-2.54's _done when_ splits with it: the forest edge's seam (still 2) and the crowns at 2, 50 and 350 m to WP-2.54a, the cover to WP-2.54b; P-037's 0.6 ms is the two together. **Recommendation.** Keep the split; WP-2.54b next in the run order, before WP-2.55.
 
-### D-341 · 2026-12-07 · open · The forest's ramp rows and shadow tint (D-335 (h))
+**Decided** 2026-12-07 at WP-2.54a's sign-off (Niklas: "D-340 - yes").
+
+### D-341 · 2026-12-07 · holds · The forest's ramp rows and shadow tint (D-335 (h))
 
 **Question** (D-335 (h), decided as WP-2.54's). The forest (crowns, impostors, shell) passed `RAMP.lambert` under its own wrap (`CROWN_WRAP` 0.5) and took no shadow tint. Which rows does it take? **Today** (WP-2.54a, `FOREST_RAMP` in `forestPaint.ts`, `canopyLight` in `canopyPaint.ts`, behind `FOREST_PAINT.light`). Crowns take P-037's row (0.50, 0.40, 0.6) on all three tiers, the shell too (P-037's table gives the shell 0.40, 0.40, 0.6; one row keeps the tiers' hand-overs free of a step in the light, and the wrap is the forest's 0.5 of before); trunks and limbs take P-037's (0.20, 0.25, 0.5), blended by the crown share per pixel; the shadow side's sky light leans toward the shadow tint by the row's share as the ground's does (D-336). The conifers' fill (D-255, `crown.fill`) stays as a floor under the ramp, and trunks take a fill of their own, 0.3 of the sunlight on their side turned from the sun (`FOREST_RAMP.trunkFill`), so a trunk against the light is dark brown with its bark showing instead of black (P-035's known gap). With the switch off, or the painted light off (`?light=lambert`), the forest's light of before exactly. **Recommendation.** As built.
 
-### D-342 · 2026-12-07 · open · The transmitted rim on crowns against a low sun
+**Decided** 2026-12-07: as recommended (Niklas: "yes to your recommendation").
+
+### D-342 · 2026-12-07 · holds · The transmitted rim on crowns against a low sun
 
 **Question** (P-037, _Vegetation_: a warm transmitted rim lights the edge of a crown seen against the sun). D-281's low sun gave the crowns a rim on their sunward edges and light through the leaves seen against the sun, faint at walking height. **Today** (WP-2.54a, `transmittedRim`, `TRANSMITTED_RIM`, behind `FOREST_PAINT.light`). Under the low sun of D-281 (from about 25° down to the horizon), a crown's edges seen against the sun glow: (1 − |N·V|)² for the edge, (−V·L)^2.5 for how near the sun the eye looks, 1.8 times the sunlight, tinted by a little warm light and the leaves' own color brightened toward yellow; strongest where the leaves are thin (a leaf cluster's or a shell clump's border), so a far canopy glows clump by clump and never as a sheet. Nothing on trunks. **Recommendation.** As built; the strength is the one tuning value to judge on the G14 against the sun (the low-sun forest views and saga still 8's sunset).
 
-### D-343 · 2026-12-07 · open · The forest floor near the camera
+**Decided** 2026-12-07: as built (Niklas: "yes (I love the crowns and light interaction)").
+
+### D-343 · 2026-12-07 · holds · The forest floor near the camera
 
 **Question** (Niklas, 2026-12-06: "There probably should be darker green or brown grass under trees in the forest? Right now, the forest floor is flat."). Under the closed canopy the ground took the canopy's own green (`coniferCanopy`, `broadleafCanopy`, `rainforestCanopy`), the color a forest has from afar, lit as an open meadow. **Source.** The ground already has the forest's cover per pixel: `LandShading.surface` thresholds `forestCoverNode` (the density bilinear with the trees', its glades and steep spots, D-296 to D-300), so the floor follows the trees' own edge with no new data, no pipeline change and no `GENERATOR_VERSION` bump. **Today** (WP-2.54a, `FOREST_FLOOR`, `LandShading.forestFloor`). Near the camera the ground under the canopy is the floor: leaf litter (`#5C4A34`) under broadleaf, needle litter (`#54452F`) under conifers, in patches of moss (`#4F5E2C`) from value noise of 8 and 2 m, 40% moss in a dry climate to 90% in a wet one; times 0.52 for the canopy's shade, which the light does not draw; with flecks of sun (value noise of 4 m cells from 0.35 to 0.6, up to 1.9 times as light) and the ground's detail noise. Outside the canopy's line the meadow takes up to 70% of the floor's color over 0.14 of forest density below the threshold, so the ground darkens and browns toward the trees rather than changing at a line. The floor is full within 1.5 km and gone by 4 km, where the shell and the canopy's green from afar take over. The painted kit's forest-floor material (needles, leaves, twigs) lies over it as before. **Recommendation.** As built. The floor's shade is an albedo term, not a shadow: a shadow map of the crowns (D-337) would replace it.
 
-### D-344 · 2026-12-07 · open · The grass carpet on the forest floor
+**Decided** 2026-12-07: as built (Niklas: "yes (but trees need to cast a shadow too)"); the trees' shadows are D-337 and WP-2.78.
+
+### D-344 · 2026-12-07 · holds · The grass carpet on the forest floor
 
 **Question.** D-304 keeps the grass carpet off the forest floor under the closed canopy, so near the walker the floor is bare ground while the meadow beside it is a carpet (Niklas's "flat"). Does the carpet grow under the trees? **Today** (WP-2.54a, `KIND.floor` in `grassLayer.ts`, behind `LandShading.forestFloor`). Under the closed canopy (the paint's forest-floor weight) the carpet grows low, broad tufts, half a meadow clump's height and 1.3 times its width, 0.6 as dense, in patches of value noise of 4 m cells, in the clumps and the shells alike; they take the floor's color from the ground beneath them, as every blade does (D-304), so the floor's browns and mosses reach the ground and the carpet together. The meadow's grass at the forest's edge takes the fringe's darker color the same way. **Recommendation.** As built, amending D-304's clause "no forest floor under the closed canopy"; WP-2.33 gives the floor its own kinds (ferns, moss, the litter's cover of D-306 and WP-2.31's kit) on this rule.
 
-### D-345 · 2026-12-07 · open · Bark and leaf clusters as procedural shading
+**Decided** 2026-12-07: as built (Niklas: "as built is good (nice solution)").
+
+### D-345 · 2026-12-07 · holds · Bark and leaf clusters as procedural shading
 
 **Question** (D-331: bark and foliage in the painted ground's manner, fading to the mean color with distance). How, at which scales, and how far? **Today** (WP-2.54a, `forestPaint.ts`). Both are computed in the trees' shaders, in the tree's own frame (meters from its foot, turned with it), so they never swim and no texture is stored: the painted kit's texture arrays are planar projections of the ground and would stretch round a trunk. **Bark** on trunks and limbs multiplies the tree's own color (its tint and the instance's shade kept): furrowed bark on broadleaf, oak, poplar, acacia, shrub and dead trees (the zero set of gradient noise of 0.11 by 2.6 m, a network of vertical furrows 0.55 darker between lighter ridges); plated bark on fir and pine (cells of 0.16 by 0.3 m, warm plates of their own shade parted by dark cracks); birch-like bark on the birch and its bare model (dark horizontal lenticels and dark patches toward the foot on the pale trunk); patches of lighter and darker bark of 0.7 m over all three. The grain fades out as a pixel grows from 2.5 to 8 cm, the patches from 0.12 to 0.4 m. **Leaf clusters** on crowns: cellular noise in the tree's frame, each cluster its own value (±0.22), lighter toward its top, eased to the mean and darkened toward its border, and its normal leaning out like a cushion's, none at its center or border; 2, 4 and 8 m, the octave by the pixel's footprint so a cluster spans at least five pixels, the coarsest the shell's finest clump (`CLUMP_CELL`), so the near crowns, the impostors (which read the same function at the point their depth gives) and the shell's clumps make one chain of scales; faded out where even the coarsest spans under about three pixels. **Recommendation.** As built; P-035's leaf cards on the silhouettes stay later.
 
-### D-346 · 2026-12-07 · open · Vegetation in the paint on by default
+**Decided** 2026-12-07: as built (Niklas: "as built, nice").
+
+### D-346 · 2026-12-07 · holds · Vegetation in the paint on by default
 
 **Question.** Are WP-2.54a's four parts (bark, leaf clusters, the forest's light, the floor) the default? **Today.** On in the app, the render preview and both benchmarks; `?vegetation=off` (or a list of the parts kept), the debug panel's _Vegetation in the paint_ folder, `OFF=vegetation` (or `bark`, `leaves`, `forestLight`, `floor`) in both benchmarks and the render preview, `VEGETATION=` and `TREATMENTS=veg0,veg1` in the render preview switch them off; all off renders as before the package to the byte. **Recommendation.** On by default, the switches kept until Niklas signs the look off, as for the grass carpet (D-332).
+
+**Decided** 2026-12-07: all on by default.
+
+### D-347 · 2026-12-07 · holds · Procedural textures on rocks and every object
+
+**Decision** (Niklas, 2026-12-07, at WP-2.54a's sign-off). "We should be using textures for all, including rocks and all other things. We need cheap textures (procedural) for all of this. It provides the necessary detail for ground-level walking." This widens D-331 from houses, objects, trunks and crowns to every drawn thing near the walker: the ground cover's stones, wood and mushrooms, boulders, landform props, bushes, the walker's kit, bridges, walls and portals. Each texture is computed in the shader in the object's own frame, in the manner of WP-2.54a's bark and leaf clusters (D-345) and the painted ground's kit, with no stored images, and fades to the material's mean color as a pixel outgrows its grain. WP-2.54b takes the cover's stones and wood, boulders, landform props and bushes; WP-2.55 the built kit and the remaining props. **Today.** WP-2.54a's bark and leaves; everything else flat-shaded.
+
+### D-348 · 2026-12-07 · open · Fewer trunks under the same foliage
+
+**Question** (Niklas, 2026-12-07: "I think the forests as a rule are too dense. It is hard to walk through them if collision had been on. Study for the future: how to maintain dense foliage while thinning out trunks somewhat."). How does a forest keep a closed, dense canopy seen from outside while leaving room to walk between the trunks? **Today.** Not studied; P-041 takes the question. **Recommendation.** None yet; P-041 proposes one before WP-2.33 adds collision classes.
 
 ## Decisions on P-027, living adventurers
 
