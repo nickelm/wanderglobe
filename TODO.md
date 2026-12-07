@@ -159,6 +159,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 
 - D-301 to D-303: held for WP-2.60, more forest (P-038): the open biomes' density, the mountain valleys, gallery forest, 2026-12-06.
 - D-351 to D-356: `claude/vigilant-bohr-26kl2c`, WP-2.54b ground cover, bushes and rocks in the paint, 2026-12-07.
+- D-357 to D-359: `claude/vigilant-bohr-26kl2c`, WP-2.54b, the grass carpet off rivers and beaches, 2026-12-07.
 
 ## Known Gaps
 
