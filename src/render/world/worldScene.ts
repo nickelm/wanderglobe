@@ -618,11 +618,13 @@ export class WorldScene {
         aspect: this.camera.aspect,
       };
       this.forest.update(o.eye, aboveGround, cull);
-      this.groundCover.update(o.eye, aboveGround, cull, {
-        view: this.weatherView,
-        gameTime: this.gameTime,
-        dt: effectDt,
-      });
+      this.groundCover.update(
+        o.eye,
+        aboveGround,
+        cull,
+        { view: this.weatherView, gameTime: this.gameTime, dt: effectDt },
+        this.renderer,
+      );
       this.grass.update(
         o.eye,
         aboveGround,

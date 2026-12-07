@@ -28,11 +28,17 @@ import {
   attribute,
   cos,
   cross,
+  dot,
+  float,
   Fn,
+  If,
+  length,
+  mix,
   modelWorldMatrix,
   normalize,
   positionWorld,
   sin,
+  uniform,
   vec3,
   vec4,
   varyingProperty,
@@ -61,8 +67,11 @@ import type { InfraScene } from '../infra/infraScene';
 import { RAMP } from '../lighting/planetLighting';
 import type { PlanetLighting } from '../lighting/planetLighting';
 import type { TerrainRenderer } from '../terrain/terrainRenderer';
+import { pixelFootprint, switched } from '../forest/forestPaint';
+import { PAINT_COVER, ROCK_LOOK, rockTone } from '../ground/coverPaint';
 
 type V3 = Node<'vec3'>;
+type F = Node<'float'>;
 
 /** Full models within this (m), far ones to PROP_FAR, none beyond. */
 export const PROP_NEAR = 2500;
@@ -335,6 +344,13 @@ export class PropLayer {
     const foot = base.add(disp.mul(ex));
     const apInscatter = varyingProperty('vec3', 'vPropInscatter');
     const apTransmittance = varyingProperty('vec3', 'vPropTransmittance');
+    // The rock's paint (WP-2.54b, coverPaint.ts): the point in the prop's own frame (m) and the
+    // climate there.
+    const objectPoint = varyingProperty('vec3', 'vPropObject');
+    const climateV = varyingProperty('vec4', 'vPropClimate');
+    const bedded = uniform(0).onObjectUpdate(
+      ({ object }) => ((object as Mesh | undefined)?.userData.bedded as number | undefined) ?? 0,
+    );
     m.positionNode = Fn(() => {
       const p = foot.add(ax.mul(local.x).add(up.mul(local.y)).add(az.mul(local.z)).mul(params.x));
       const ap = lighting.atmosphere.aerialPerspective(
@@ -343,16 +359,48 @@ export class PropLayer {
       );
       apInscatter.assign(ap.inscatter);
       apTransmittance.assign(ap.transmittance);
+      objectPoint.assign(local.mul(params.x));
+      climateV.assign(this.terrain.climate.sample(up as V3));
       return p;
     })();
     const n0 = attribute('normal', 'vec3');
     const normal = normalize(ax.mul(n0.x).add(up.mul(n0.y)).add(az.mul(n0.z))) as V3;
-    const albedo = attribute('color', 'vec3').mul(params.z) as V3;
-    m.colorNode = lighting.applyAerial(
-      lighting.shadeDiffuse(albedo, normal, positionWorld as V3, undefined, RAMP.boulder),
-      apInscatter as V3,
-      apTransmittance as V3,
-    );
+    const own = attribute('color', 'vec3').mul(params.z) as V3;
+    m.colorNode = Fn(() => {
+      // Rock in the paint (WP-2.54b): grain, speckle, facets, cracks, mottle, lichen and moss,
+      // and sandstone's beds on the pillars, faded to the mean by the pixel's footprint.
+      const footprint = pixelFootprint(length(positionWorld) as F).toVar();
+      const albedo = own.toVar();
+      If(
+        PAINT_COVER.rocks
+          .greaterThan(0.5)
+          .and(footprint.lessThan(ROCK_LOOK.mottleFade[1] * ROCK_LOOK.propScale)),
+        () => {
+          const r = rockTone(
+            objectPoint as V3,
+            attribute('normal', 'vec3') as V3,
+            footprint as F,
+            climateV.z as F,
+            climateV.x as F,
+            dot(normal, up) as F,
+            float(1) as F,
+            bedded as unknown as F,
+          );
+          albedo.assign(mix(own.mul(r.tone), r.over, r.share));
+        },
+      );
+      return lighting.applyAerial(
+        lighting.shadeDiffuse(
+          switched(PAINT_COVER.rocks, albedo as V3, own),
+          normal,
+          positionWorld as V3,
+          undefined,
+          RAMP.boulder,
+        ),
+        apInscatter as V3,
+        apTransmittance as V3,
+      );
+    })();
     return m;
   }
 
@@ -528,6 +576,8 @@ export class PropLayer {
     }
     mesh.userData.capacity = cap;
     mesh.userData.buffer = buffer;
+    // Sandstone's pillars are bedded (WP-2.54b).
+    mesh.userData.bedded = id.startsWith('prop-pillar') ? 1 : 0;
     mesh.userData.triangles = model.triangles;
     return mesh;
   }

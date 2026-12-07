@@ -147,6 +147,7 @@ import { buildImpostorAtlas } from './impostors';
 import type { ImpostorAtlas } from './impostors';
 import { forestTierShare, ImpostorStyle, impostorMaterial, screenDither } from './impostorMaterial';
 import { LUMA } from '../atmosphere/model';
+import { PAINT_COVER, SHRUB_CELL } from '../ground/coverPaint';
 import type { MeshOptions } from '../../common/terrain/tileMesh';
 
 type F = Node<'float'>;
@@ -1236,6 +1237,10 @@ export class ForestLayer {
     const crownFill = perMesh('crownFill', 0);
     // The bark's kind (WP-2.54a, `BARK`): furrowed, plated or birch.
     const barkKind = perMesh('bark', BARK.furrowed);
+    // The shrubs' and hedges' leaf clusters at their own scale (WP-2.54b, D-353): the point and
+    // the footprint scaled, while the cover's bushes are painted.
+    const leafScale = perMesh('leafScale', 1);
+    const leafK = switched(PAINT_COVER.bushes, leafScale as unknown as F, float(1) as F);
 
     // Tree frame: up, and two tangents rotated by the instance angle.
     const t0 = normalize(cross(up, vec3(0.0001, 1, 0.0002)));
@@ -1299,9 +1304,9 @@ export class ForestLayer {
         FOREST_PAINT.leaves
           .greaterThan(0.5)
           .and(crown.greaterThan(0.01))
-          .and(footprint.lessThan(LEAF_FOOTPRINT_MAX)),
+          .and(footprint.mul(leafK).lessThan(LEAF_FOOTPRINT_MAX)),
         () => {
-          const leaf = leafTone(treePoint as V3, footprint as F);
+          const leaf = leafTone(treePoint.mul(leafK) as V3, footprint.mul(leafK) as F);
           paintMul.assign(vec3(mix(float(1), leaf.tone, crown)));
           lean.assign(leaf.lean.mul(crown));
           leafS.assign(leaf.s);
@@ -1778,6 +1783,7 @@ export class ForestLayer {
       mesh.userData.crownLuma = geo.crownLuma;
       mesh.userData.crownFill = geo.crownFill;
       mesh.userData.bark = BARK_OF[list.kind] ?? BARK.furrowed;
+      mesh.userData.leafScale = list.kind === 'tree-shrub' ? 2 / SHRUB_CELL : 1;
       mesh.frustumCulled = false;
       mesh.visible = false;
       this.group.add(mesh);
