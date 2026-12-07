@@ -387,7 +387,7 @@ export function impostorMaterial(d: ImpostorDeps): MeshBasicNodeMaterial {
         .and(footprint.lessThan(LEAF_FOOTPRINT_MAX)),
       () => {
         const p = vec3(dot(surface, tAx), dot(surface, tUp), dot(surface, tAz)).add(vOffset);
-        const leaf = leafTone(p as V3, footprint as F);
+        const leaf = leafTone(p as V3, footprint as F, vMisc.y as F);
         paintMul.assign(mix(float(1), leaf.tone, crown));
         lean.assign(leaf.lean.mul(crown));
       },

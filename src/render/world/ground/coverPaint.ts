@@ -202,9 +202,9 @@ export const BUSH_LIGHT = { fill: 0.35, lift: 1.25, lean: 0.5, contrast: 0.7, gr
  * Leaf clusters at a bush's scale: WP-2.54a's `leafTone` with its point and footprint scaled
  * so its finest cell is `cell` m. Inlined: call it inside a `Fn`.
  */
-export function bushTone(p: V3, footprint: F, cell: number): LeafTone {
+export function bushTone(p: V3, footprint: F, cell: number, angle: F = float(0) as F): LeafTone {
   const k = 2 / cell;
-  return leafTone(p.mul(k) as V3, footprint.mul(k) as F);
+  return leafTone(p.mul(k) as V3, footprint.mul(k) as F, angle);
 }
 
 /**
@@ -376,8 +376,8 @@ export const WOOD_LOOK = {
   checks: 5,
 } as const;
 
-export function woodTone(p: V3, end: F, footprint: F): V3 {
-  const bark = barkTone(p, float(BARK.furrowed) as F, footprint);
+export function woodTone(p: V3, end: F, footprint: F, angle: F = float(0) as F): V3 {
+  const bark = barkTone(p, float(BARK.furrowed) as F, footprint, angle);
   const r = length(vec3(p.x, 0, p.z)) as F;
   const around = atan(p.z, p.x);
   const wobble = mx_noise_float(

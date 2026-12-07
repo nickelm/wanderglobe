@@ -1,62 +1,85 @@
 /**
- * Trees in the paint (WP-2.54a, D-331, D-340 to D-343): procedural material textures on the
- * near trees, in the painted ground's manner (WP-2.43, WP-2.44: tone and grain round a mean of
- * 1 that multiplies the tree's own color, faded to that mean by the pixel's footprint), and the
- * forest's painted light.
+ * Trees in the paint (WP-2.54a, D-331, D-340 to D-343): material textures on the near trees, in
+ * the painted ground's manner (WP-2.43, WP-2.44: tone and grain round a mean of 1 that
+ * multiplies the tree's own color), and the forest's painted light. Bark and leaf clusters are
+ * baked once into the forest kit (`src/workers/forestKit.ts`, the cost follow-up: about 2.8 ms
+ * of per-pixel noise on the owner's laptop at 2880 × 1800) and read here in a few fetches.
  *
  * - **Bark** (`barkTone`) on trunks and limbs, in the tree's own frame (meters from its foot,
  *   turned with it), so it does not swim: furrowed broadleaf bark (vertical ridges between dark
  *   furrows that wander and join), plated conifer bark (plates parted by dark cracks, each plate
  *   its own warm shade), birch-like bark (pale, with dark horizontal lenticels and dark patches
- *   low on the trunk). Large patches of a lighter and a darker brown over all three. The grain
- *   fades out as a pixel grows past a furrow, the patches as it grows past a patch, so a far
- *   trunk keeps the tree's mean color and the per-tree tint (the instance's shade multiplies it).
- * - **Leaves** (`leafTone`) on crowns: leaf clusters from cellular noise in the tree's frame,
+ *   low on the trunk). Large patches of a lighter and a darker brown over all three. One read of
+ *   the kit's bark array, round the trunk by the angle about the tree's axis and up it by the
+ *   height, offset per tree; the mipmaps fade the grain and then the patches as a pixel grows,
+ *   and the tone is lifted to a mean of 1 as they go, so a far trunk keeps the tree's mean color
+ *   and the per-tree tint (the instance's shade multiplies it).
+ * - **Leaves** (`leafTone`) on crowns: leaf clusters, cells of a 3D tile in the tree's frame,
  *   each a small dome with its own value, lighter toward its top and dark in the gaps between,
  *   and a normal leaning out from its center, so the crown's light breaks into clusters. Three
  *   octaves, `LEAF_CELL` × 2ⁿ (2, 4 and 8 m, the last the shell's finest clump,
  *   `CLUMP_CELL`), the octave chosen per pixel so a cluster spans at least `LEAF_PIXELS`
- *   pixels, so the near crowns, their impostors (which read the same function at the point
- *   their depth gives) and the shell's clumps make one chain of scales.
+ *   pixels, so the near crowns, their impostors (which read the same tile at the point their
+ *   depth gives) and the shell's clumps make one chain of scales.
  * - **The switches** (`FOREST_PAINT`): uniforms, 1 on, 0 today's look exactly: `bark`, `leaves`
  *   and `light` (the crowns' and trunks' ramp rows with the shadow tint, D-335 (h), and the
  *   transmitted rim against a low sun). The forest floor's switch is the ground's
  *   (`LandShading.forestFloor`). `setForestPaint` sets them together for the app's
  *   `?vegetation=`, the panel, the benchmarks' `OFF=vegetation` and the render preview.
  */
+import {
+  Data3DTexture,
+  DataArrayTexture,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  RedFormat,
+  RepeatWrapping,
+  RGBAFormat,
+  UnsignedByteType,
+} from 'three/webgpu';
 import type { Node } from 'three/webgpu';
 import {
   abs,
   atan,
   cameraProjectionMatrix,
   clamp,
-  cos,
   dot,
   float,
   floor,
   fract,
   int,
+  length,
   log,
+  log2,
   max,
   min,
   mix,
-  mx_noise_float,
   normalize,
   pow,
   screenSize,
   select,
-  sin,
   smoothstep,
-  uint,
+  sqrt,
+  texture,
+  texture3D,
   uniform,
+  vec2,
   vec3,
 } from 'three/tsl';
-import { hashBitsNode } from '../../common/canopyNode';
-// canopyPaint.ts imports this module too: only functions from it, called at shading time.
-import { clumpsAt } from './canopyPaint';
+import {
+  BARK,
+  BARK_KIT,
+  BARK_LOOK as KIT_BARK_LOOK,
+  BARK_MEANS,
+  BARK_TONE_MAX,
+  forestKit,
+  LEAF_KIT,
+  LEAF_LOOK,
+  LEAF_TONE_MAX,
+} from '../../../workers/forestKit';
+import type { ForestKit } from '../../../workers/forestKit';
 
 type F = Node<'float'>;
-type U = Node<'uint'>;
 type V3 = Node<'vec3'>;
 
 /** The forest's paint switches (WP-2.54a): 1 on (the default), 0 today's look. */
@@ -114,90 +137,175 @@ export function pixelFootprint(dist: F): F {
   return dist.mul(2).div(max(p11.mul(screenSize.y), 1e-3)) as F;
 }
 
-/** The bark's kinds (the near trees' per-mesh `bark`). */
-export const BARK = { furrowed: 0, plated: 1, birch: 2 } as const;
+export { BARK, LEAF_LOOK };
 
 /**
- * The bark's look: the furrows' and the lenticels' sizes (m), how dark they are, the patches'
- * size and spread, and the footprints (m per pixel) over which the grain and the patches fade
- * (full below the first, gone above the second).
+ * The bark's look (`forestKit.ts`'s `BARK_LOOK`: furrows, plates, lenticels, patches) and the
+ * footprints (m per pixel) over which a pixel's tone is lifted from the bark's own mean to 1, as
+ * the grain and then the patches give way to the mipmaps' average (from the first, done by the
+ * second): a far trunk keeps the tree's mean color and the per-tree tint.
  */
 export const BARK_LOOK = {
-  /**
-   * Furrowed: `count` ridges round the trunk, wandering by up to `wander` of their spacing over
-   * `length` m up it; furrows `dark` darker.
-   */
-  furrowed: { count: 16, length: 2.2, wander: 0.9, dark: 0.58 },
-  /** Plated: plates `width` m across and `length` m tall; cracks `dark` darker; a warm plate. */
-  plated: { width: 0.16, length: 0.3, dark: 0.6, warm: [1.12, 1.0, 0.88] as const },
-  /** Birch: lenticels `width` m long and `length` m tall, `dark`; dark patches near the foot. */
-  birch: { width: 0.07, length: 0.012, dark: 0.7, foot: 1.6 },
-  /** Patches of lighter and darker bark (m) and their spread (±). */
-  patch: 0.7,
-  patchSpread: 0.22,
+  ...KIT_BARK_LOOK,
   grainFade: [0.025, 0.08] as const,
   patchFade: [0.12, 0.4] as const,
 } as const;
 
+/** The baked kit's textures, shared by every material of the process (`forestTextures`). */
+interface ForestTextures {
+  bark: DataArrayTexture;
+  cluster: Data3DTexture;
+  radial: Data3DTexture;
+}
+
+/** 1 once the kit is on the GPU: until then bark and leaves keep the tree's own color. */
+export const FOREST_KIT_READY = uniform(0);
+/** The kit's baking time (ms) on the CPU, once baked. */
+export let forestKitMs = 0;
+
+let textures: ForestTextures | null = null;
+/** The kit baked in process (Node: tests and previews), shared by every renderer. */
+let inProcess: ForestKit | null = null;
+
+function arrayTexture(width: number, height: number, layers: number): DataArrayTexture {
+  const t = new DataArrayTexture(
+    new Uint8Array(width * height * layers * 4),
+    width,
+    height,
+    layers,
+  );
+  t.name = 'forest bark';
+  t.format = RGBAFormat;
+  t.type = UnsignedByteType;
+  t.magFilter = LinearFilter;
+  t.minFilter = LinearMipmapLinearFilter;
+  t.wrapS = RepeatWrapping;
+  t.wrapT = RepeatWrapping;
+  t.generateMipmaps = true;
+  t.needsUpdate = true;
+  return t;
+}
+
+function volume(size: number, rgba: boolean, name: string): Data3DTexture {
+  const t = new Data3DTexture(new Uint8Array(size ** 3 * (rgba ? 4 : 1)), size, size, size);
+  t.name = name;
+  t.format = rgba ? RGBAFormat : RedFormat;
+  t.type = UnsignedByteType;
+  t.minFilter = LinearFilter;
+  t.magFilter = LinearFilter;
+  t.wrapS = RepeatWrapping;
+  t.wrapT = RepeatWrapping;
+  t.wrapR = RepeatWrapping;
+  t.generateMipmaps = false;
+  t.unpackAlignment = 1;
+  t.needsUpdate = true;
+  return t;
+}
+
+function accept(t: ForestTextures, kit: ForestKit): void {
+  const b = kit.bark;
+  t.bark.image = { data: b.data, width: b.width, height: b.height, depth: b.layers };
+  t.bark.needsUpdate = true;
+  const s = kit.leaves.size;
+  t.cluster.image = { data: kit.leaves.cluster, width: s, height: s, depth: s };
+  t.cluster.needsUpdate = true;
+  t.radial.image = { data: kit.leaves.radial, width: s, height: s, depth: s };
+  t.radial.needsUpdate = true;
+  forestKitMs = kit.ms;
+  FOREST_KIT_READY.value = 1;
+}
+
+/**
+ * The baked kit's textures (`src/workers/forestKit.ts`), made on the first call: baked in a
+ * worker in the browser (bark and leaves keep the tree's own color the second or so until it
+ * lands), in process in Node.
+ */
+export function forestTextures(): ForestTextures {
+  if (textures) return textures;
+  const size = LEAF_KIT.cells * LEAF_KIT.texels;
+  const t: ForestTextures = {
+    bark: arrayTexture(BARK_KIT.width, BARK_KIT.height, BARK_KIT.layers.length),
+    cluster: volume(size, true, 'forest leaf clusters'),
+    radial: volume(size, false, 'forest leaf radial'),
+  };
+  textures = t;
+  if (typeof Worker !== 'undefined' && typeof window !== 'undefined') {
+    try {
+      const worker = new Worker(new URL('../../../workers/forestKit.worker.ts', import.meta.url), {
+        type: 'module',
+      });
+      worker.onmessage = (e: MessageEvent<ForestKit>) => {
+        accept(t, e.data);
+        worker.terminate();
+      };
+      worker.postMessage({});
+      return t;
+    } catch {
+      // Baked in process below.
+    }
+  }
+  inProcess ??= forestKit();
+  accept(t, inProcess);
+  return t;
+}
+
+/**
+ * A tree's own offset into the kit's tiles (0..1 on each axis), from its instance angle, so
+ * neighbors of one kind do not wear the same bark and clusters at the same place.
+ */
+export function treeOffset(angle: F): V3 {
+  return fract(vec3(angle.mul(2.39), angle.mul(4.87), angle.mul(6.13))) as V3;
+}
+
 /**
  * The bark's tone at point `p` (m, the tree's frame: x and z across, y up from its foot) for
- * bark kind `kind` (`BARK`), at a footprint of `footprint` m per pixel: an RGB multiplier round
- * a mean of about 1. Inlined: call it inside a `Fn`.
+ * bark kind `kind` (`BARK`) of the tree turned by `angle` (its instance angle), at a footprint of
+ * `footprint` m per pixel: an RGB multiplier round a mean of about 1. One read of the baked kit
+ * (`forestKit.ts`): u the angle round the tree's axis, v the height over the kind's period, at
+ * the mip level the footprint gives. Inlined: call it inside a `Fn`.
  */
-export function barkTone(p: V3, kind: F, footprint: F): V3 {
-  const grain = smoothstep(BARK_LOOK.grainFade[1], BARK_LOOK.grainFade[0], footprint).toVar();
-  const patchK = smoothstep(BARK_LOOK.patchFade[1], BARK_LOOK.patchFade[0], footprint);
-  // Furrowed: ridges running up the trunk, `count` round it (so they close in as it thins), each
-  // wandering sideways with the height and broken now and then, so furrows end and join.
-  const F_ = BARK_LOOK.furrowed;
-  const around = atan(p.z, p.x)
-    .div(Math.PI * 2)
-    .toVar();
-  const ring = vec3(cos(around.mul(Math.PI * 2)), 0, sin(around.mul(Math.PI * 2))).toVar();
-  const wander = mx_noise_float(
-    vec3(ring.x.mul(1.6), p.y.div(F_.length), ring.z.mul(1.6)) as V3,
-  ) as F;
-  const u = around.mul(F_.count).add(wander.mul(F_.wander));
-  const across = abs(fract(u).sub(0.5)).mul(2);
-  const broken = smoothstep(
-    -0.35,
-    0.05,
-    mx_noise_float(vec3(ring.x.mul(5), p.y.div(F_.length * 0.35), ring.z.mul(5)) as V3),
+export function barkTone(p: V3, kind: F, footprint: F, angle: F): V3 {
+  const tex = forestTextures();
+  const off = treeOffset(angle);
+  const layer = int(clamp(floor(kind.add(0.5)), 0, BARK_KIT.layers.length - 1)).toVar();
+  const byKind = (f: (k: number) => number) =>
+    select(
+      layer.equal(int(0)),
+      float(f(0)),
+      select(layer.equal(int(1)), float(f(1)), float(f(2))),
+    ) as F;
+  const period = byKind((k) => BARK_KIT.layers[k]!.period);
+  const around = atan(p.z, p.x).div(Math.PI * 2);
+  const radius = max(length(vec2(p.x, p.z)), 0.05);
+  // The texel's size on the trunk (m), round it and up it: the level where one covers a pixel.
+  const texelU = radius.mul((Math.PI * 2) / BARK_KIT.width);
+  const texelV = period.div(BARK_KIT.height);
+  const lod = max(log2(footprint.div(sqrt(texelU.mul(texelV)))), 0);
+  const uv = vec2(around.add(off.x), p.y.div(period).add(off.y));
+  const t = texture(tex.bark, uv).depth(layer).level(lod);
+  // As the pixel grows, the tone is lifted from the kind's mean to 1.
+  const lift = smoothstep(BARK_LOOK.grainFade[0], BARK_LOOK.patchFade[1], footprint).toVar();
+  const inv = vec3(
+    byKind((k) => 1 / BARK_MEANS[k]![0]),
+    byKind((k) => 1 / BARK_MEANS[k]![1]),
+    byKind((k) => 1 / BARK_MEANS[k]![2]),
   );
-  const furrow = smoothstep(0.62, 0.86, across).mul(broken);
-  const furrowed = float(1.1).sub(furrow.mul(F_.dark)).sub(across.mul(0.08));
-  // Plated: cells stretched across the trunk, parted by dark cracks.
-  const P = BARK_LOOK.plated;
-  const plates = clumpsAt(
-    vec3(p.x.div(P.width), p.y.div(P.length), p.z.div(P.width)) as V3,
-    float(1) as F,
-    uint(0x5a3c17) as U,
-  );
-  const crack = smoothstep(0.62, 0.92, plates.s);
-  const plateValue = hashBitsNode(plates.hash, 4).sub(0.5).mul(0.3).add(1.1);
-  const plated = mix(
-    vec3(P.warm[0], P.warm[1], P.warm[2]).mul(plateValue),
-    vec3(1 - P.dark),
-    crack,
-  );
-  // Birch: horizontal dashes (gradient noise much finer up the trunk than across it) and dark
-  // patches, more of them near the foot.
+  const tone = t.xyz.mul(BARK_TONE_MAX).mul(mix(vec3(1), inv, lift));
+  // Birch: more dark patches near the foot, from the blotches' noise in A.
   const B = BARK_LOOK.birch;
-  const n2 = mx_noise_float(vec3(p.x.div(B.width), p.y.div(B.length), p.z.div(B.width)) as V3);
-  const dash = smoothstep(0.22, 0.4, n2).mul(B.dark);
-  const low = smoothstep(B.foot, 0.2, p.y);
-  const blot = smoothstep(0.15, 0.4, mx_noise_float(p.mul(2.2) as V3).add(low.mul(0.35))).mul(0.75);
-  const birch = float(1.08).sub(max(dash, blot));
-  const isPlated = clamp(float(1).sub(abs(kind.sub(BARK.plated))), 0, 1);
-  const isBirch = clamp(kind.sub(BARK.plated), 0, 1);
-  const fine = mix(mix(vec3(furrowed), plated, isPlated), vec3(birch), isBirch) as V3;
-  // Patches of lighter and darker bark, a little warmer where lighter.
-  const n3 = mx_noise_float(p.div(BARK_LOOK.patch) as V3) as F;
-  const patch = vec3(1)
-    .add(vec3(1.0, 0.9, 0.75).mul(n3.mul(BARK_LOOK.patchSpread)))
-    .mul(patchK)
-    .add(float(1).sub(patchK));
-  return mix(vec3(1), fine, grain).mul(patch) as V3;
+  const n = t.w.mul(2).sub(1);
+  const low = smoothstep(B.foot, 0.2, p.y).mul(0.35);
+  const blot = (x: Node<'float'>) => smoothstep(0.15, 0.4, x).mul(0.75);
+  const foot = clamp(
+    float(1.08)
+      .sub(blot(n.add(low)))
+      .div(float(1.08).sub(blot(n))),
+    0,
+    1,
+  );
+  const isBirch = select(layer.equal(int(BARK.birch)), float(1), float(0));
+  const toned = tone.mul(mix(float(1), foot, isBirch.mul(float(1).sub(lift))));
+  return mix(vec3(1), toned, FOREST_KIT_READY) as V3;
 }
 
 /**
@@ -210,12 +318,6 @@ export const LEAF_OCTAVE = 2;
 export const LEAF_PIXELS = 5;
 /** Past this footprint (m per pixel) the clusters have faded out: the shaders skip them. */
 export const LEAF_FOOTPRINT_MAX = (LEAF_CELL / LEAF_PIXELS) * Math.pow(LEAF_OCTAVE, 2.6);
-/**
- * The clusters' look: the value spread between clusters, the lift toward a cluster's top
- * (of its radius) and the darkening of the gaps between them (from `gapFrom` of the radius), and
- * how far a cluster's normal leans out at its border.
- */
-export const LEAF_LOOK = { spread: 0.45, top: 0.3, gapFrom: 0.8, gap: 0.2, lean: 0.55 } as const;
 
 /** What the leaf clusters give a crown's pixel. */
 export interface LeafTone {
@@ -228,10 +330,15 @@ export interface LeafTone {
 }
 
 /**
- * The leaf clusters at point `p` (m, the tree's frame) at a footprint of `footprint` m per pixel.
- * Inlined: call it inside a `Fn`.
+ * The leaf clusters at point `p` (m, the tree's frame) of the tree turned by `angle` (its
+ * instance angle), at a footprint of `footprint` m per pixel: the baked kit's 3D tile
+ * (`forestKit.ts`) read at the two nearest octaves, two reads each. Each octave's scale keeps its
+ * own offset into the tile, so a cluster does not change as the octaves hand over. Inlined: call
+ * it inside a `Fn`.
  */
-export function leafTone(p: V3, footprint: F): LeafTone {
+export function leafTone(p: V3, footprint: F, angle: F): LeafTone {
+  const tex = forestTextures();
+  const off = treeOffset(angle);
   const level = clamp(
     log(max(footprint.mul(LEAF_PIXELS / LEAF_CELL), 1e-4)).div(Math.log(LEAF_OCTAVE)),
     0,
@@ -244,33 +351,25 @@ export function leafTone(p: V3, footprint: F): LeafTone {
     2.6,
     2.0,
     log(max(footprint.mul(LEAF_PIXELS / LEAF_CELL), 1e-4)).div(Math.log(LEAF_OCTAVE)),
-  );
-  const cell0 = pow(float(LEAF_OCTAVE), k0).mul(LEAF_CELL);
-  const at = (cell: F, salt: number) => {
-    const c = clumpsAt(p, cell, uint(salt).bitXor(uint(k0).mul(uint(0x9e3779b1))) as U);
-    // Its own value, lighter toward its top, eased to the mean toward its border, so two
-    // clusters meet in a soft dark gap rather than along a cell's straight edge.
-    const value = hashBitsNode(c.hash, 3)
-      .sub(0.5)
-      .mul(LEAF_LOOK.spread)
-      .add(c.out.y.mul(c.s).mul(LEAF_LOOK.top))
-      .mul(smoothstep(1, LEAF_LOOK.gapFrom - 0.25, c.s));
-    const gap = smoothstep(LEAF_LOOK.gapFrom, 1, c.s).mul(LEAF_LOOK.gap);
-    // The cluster's lean, out from its center (the tree's frame), as a cushion's: none at its
-    // center and none on its border, so the light has no seam between clusters.
-    const cushion = c.s.mul(float(1).sub(c.s)).mul(4);
+  ).mul(FOREST_KIT_READY);
+  const at = (k: Node<'float'>) => {
+    const cell = pow(float(LEAF_OCTAVE), k).mul(LEAF_CELL);
+    const uvw = p
+      .div(cell.mul(LEAF_KIT.cells))
+      .add(off)
+      .add(vec3(0.37, 0.61, 0.23).mul(k));
+    const c = texture3D(tex.cluster, uvw).level(int(0));
+    const s = texture3D(tex.radial, uvw).level(int(0)).x;
     return {
-      tone: float(1).add(value).sub(gap),
-      lean: c.out.mul(cushion.mul(LEAF_LOOK.lean)),
-      s: c.s,
+      tone: c.w.mul(LEAF_TONE_MAX) as F,
+      lean: c.xyz.mul(2).sub(1).mul(LEAF_LOOK.lean) as V3,
+      s: s as F,
     };
   };
-  const a = at(cell0 as F, 0x6b2f11);
-  const b = at(cell0.mul(LEAF_OCTAVE) as F, 0x31c4a9);
-  // The gaps darken the mean a little: the mean of `tone` is about 0.98, lifted back to 1.
-  const tone = mix(a.tone, b.tone, t).div(0.98);
+  const a = at(k0);
+  const b = at(k0.add(1));
   return {
-    tone: mix(float(1), tone, fade) as F,
+    tone: mix(float(1), mix(a.tone, b.tone, t), fade) as F,
     lean: mix(a.lean, b.lean, t).mul(fade) as V3,
     s: mix(float(0.5), mix(a.s, b.s, t), fade) as F,
   };

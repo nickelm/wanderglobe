@@ -1681,10 +1681,9 @@ async function main(): Promise<void> {
   );
   // WP-2.54b's parts: roots, up normals, bushes, more bushes and the understory, rock, wood, water.
   const on = coverPaintParts();
-  const paintCover = Object.fromEntries(PAINT_COVER_PARTS.map((p) => [p, on.includes(p)])) as Record<
-    (typeof PAINT_COVER_PARTS)[number],
-    boolean
-  >;
+  const paintCover = Object.fromEntries(
+    PAINT_COVER_PARTS.map((p) => [p, on.includes(p)]),
+  ) as Record<(typeof PAINT_COVER_PARTS)[number], boolean>;
   gui.addCoverPaintControls(paintCover, (v) =>
     setCoverPaint(PAINT_COVER_PARTS.filter((p) => v[p])),
   );
