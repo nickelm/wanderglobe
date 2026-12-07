@@ -88,7 +88,14 @@ describe('the benchmark layer switch', () => {
         singleSided: true,
         canopy: { enabled: u(), shading: u(), paint: u() },
         roadStyle: { enabled: u(), profile: u() },
-        land: { drifts: u(), softCover: u(), sparkle: u(), snowDepthScale: u(), fineSnow: u() },
+        land: {
+          drifts: u(),
+          softCover: u(),
+          sparkle: u(),
+          snowDepthScale: u(),
+          fineSnow: u(),
+          forestFloor: u(),
+        },
         paint: { strength: u() },
         lod: { maxLevel: 12 },
       },
@@ -122,7 +129,8 @@ describe('the benchmark layer switch', () => {
     expect([s.terrain.prepass, s.terrain.singleSided]).toEqual([false, false]);
     // WP-2.42c's switches: the ground's and the shell's terms, the deepest level, the volumetrics.
     // And WP-2.45's snow depth and finer patches.
-    expect(Object.values(s.terrain.land).map((x) => x.value)).toEqual([0, 0, 0, 0, 0]);
+    // And WP-2.54a's forest floor.
+    expect(Object.values(s.terrain.land).map((x) => x.value)).toEqual([0, 0, 0, 0, 0, 0]);
     expect(s.terrain.canopy.shading.value).toBe(0);
     // WP-2.50's impostors and the painted canopy.
     expect([s.forest.tiers.enabled.value, s.terrain.canopy.paint.value]).toEqual([0, 0]);
@@ -131,6 +139,10 @@ describe('the benchmark layer switch', () => {
     expect(s.terrain.paint.strength.value).toBe(0);
     // WP-2.51's painted light.
     expect(s.lighting.painted.value).toBe(0);
+    // WP-2.54a's vegetation in the paint: its module-wide uniforms, restored for later tests.
+    const { FOREST_PAINT } = await import('../src/render/world/forest/forestPaint');
+    expect(Object.values(FOREST_PAINT).map((x) => x.value)).toEqual([0, 0, 0]);
+    for (const x of Object.values(FOREST_PAINT)) x.value = 1;
     expect(s.pipeline.volumetricsEnabled).toBe(false);
     // WP-2.36b's cells and portals.
     expect(s.portalCulling).toBe(false);
