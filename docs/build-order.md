@@ -905,6 +905,43 @@ Built 2026-12-07 (WP-2.54a), handed over (D-340 to D-346 open). **Bark** (`fores
 
 **Signed off** 2026-12-07 (WP-2.54a) by Niklas: "Overall: I love it. It looks awesome." The grass carpet under the forest, the organic boundaries and the foliage and bark textures are kept as built; D-340 to D-346 hold. Asked at the sign-off: procedural textures on rocks and every other object (D-347, in WP-2.54b and WP-2.55); more bushes (WP-2.54b); trees that cast shadows (D-337, WP-2.78); and a study of forests with fewer trunks under the same dense foliage, since the forests are too dense to walk through once collision is on (D-348, P-041).
 
+Built 2026-12-07 (WP-2.54b), handed over (D-351 to D-358 open). **Roots** (D-351, `groundRoots.ts`, the grass carpet's pass, per item drawn): the cover's plants take the ground's albedo at the root as the terrain's own fragment shades it, a little darker at the very root (0.9), and turn to their own color by 35% of their height (a bush by 20%). **Up** (D-352): grass, flowers, reeds and ferns are lit through a normal leaned 35% toward the ground's, under the ground's ramp row. **Bushes** (D-353): soft clumps (the normal turned 75% round the bush's middle), WP-2.54a's leaf clusters at 0.35 m, the forest's crown row and rim, a fill of 0.35, 60% of the kit's green kept; with the understory (`more`) more bushes in meadows and scrub, and bushes, ferns, stumps, logs, mushrooms and stones at the forest's edge and under its first meters, only in the slots the cover left empty (`coverExtra`), so nothing placed before moves. **Rock** (D-354, `rockTone`): two tiers, the far one a facet tone and one mottle noise, the near one (under 8 cm per pixel) one grain octave, speckle, cracks, a vein and lichen or moss, so most pixels pay for the far tier only. **Wood** (D-355): bark and end grain on stumps and logs, lit under the forest's trunk row and fill (they rendered black under the boulders' light, the kit's bark being very dark); mushroom caps and stems. **By water** (D-357, D-358, after Niklas's report that the carpet grew on rivers): the carpet grows nothing within 0.5 m of a river's water, rising to full 2 m out, and ground under a river's surface within 1.5 widths and 10 m of its line counts as water; the cover skips the same ground; the roots take the coast's distance, so the paint's beach sand grows no carpet, and inland desert sand keeps a dry scrub thinned to 0.15 of the sand's share. **Switches**: `?paintCover=off` or a list of the parts on (`roots,up,bushes,more,rocks,wood,water`), the debug panel's _Ground cover in the paint_, `OFF=paintCover` (or `coverRoots`, `coverUp`, `bushes`, `understory`, `rocks`, `wood`, `coverWater`) in both benchmarks, `PAINT_COVER=` and `TREATMENTS=cover0,cover1` (`water0,water1` for the water rules alone) in the render preview; `CLOSEUP=<kind>` frames the nearest cover item at walking height, `VIEWS=water` a river, a beach and a scrub coast. **Renders** (`tools/out/wp254b/sheets/`, seed 1983, 960 x 540, `index.md`): saga stills 1, 2, 7 and 8, `gf-rock` and `gf-alpine`, the forest views, a close bush and two close boulders, the understory's kinds close up, a river and a coast, before and after. **Byte identity**: with `GRAIN=0 GRASS=off PAINT_COVER=off`, saga stills 1 and 8, `gf-rock` and `gf-alpine` on the final code equal `main`'s as files (and earlier, before the water rules and the wood light, 13 views including the 8 forest views); the river and beach rules (`water`) are not covered by a view `main` can render. **Costs** on lavapipe (seed 1983, 640 x 352, `STEP=1`, `GROUND=0`, `WARMUP=150`, since the default 900 frames took 29 min on the walk without settling; on, `OFF=paintCover`, on again; `tools/out/wp254b/bench-w/`): GPU wait p50 on the walk 2,005 and 1,968 ms on against 1,985 ms off; on the saga path 1,263 and 1,561 ms on against 1,226 ms off. The two identical saga runs differ by 24% and the walk's by 2%, so the GPU cost is under what lavapipe resolves. The cover's CPU section (p50) is 4.48 and 4.47 ms on the walk against 3.77 off, 4.97 and 5.09 on the saga path against 3.57: about 0.7 to 1.4 ms on the CPU on lavapipe's machine, for placing the understory's items and drawing more of them. The G14's per-part cost is for Niklas's run below. **Not verified**: the G14, against P-037's 0.6 ms for all of WP-2.54, which WP-2.54a alone exceeds (+5.2 ms on the walk at 5121 x 2160); the beach rule on a coast that is not desert (seed 1983 offered none near the main continent: the check-5 coast and the scrub coast are both desert sand); the `close-*` sheets predate the wood's light. No `GENERATOR_VERSION` change: the cover is placed in the renderer, not cached.
+
+For the G14 (PowerShell, `npm run build` and `npm run preview` first), the package off, then each part off alone:
+
+```powershell
+$env:PATHS = "walk,saga"
+$env:TAG = "wp254b-on"
+npm run bench
+$env:OFF = "paintCover"
+$env:TAG = "wp254b-off"
+npm run bench
+$env:OFF = "coverRoots"
+$env:TAG = "wp254b-off-roots"
+npm run bench
+$env:OFF = "coverUp"
+$env:TAG = "wp254b-off-up"
+npm run bench
+$env:OFF = "bushes"
+$env:TAG = "wp254b-off-bushes"
+npm run bench
+$env:OFF = "understory"
+$env:TAG = "wp254b-off-understory"
+npm run bench
+$env:OFF = "rocks"
+$env:TAG = "wp254b-off-rocks"
+npm run bench
+$env:OFF = "wood"
+$env:TAG = "wp254b-off-wood"
+npm run bench
+$env:OFF = "coverWater"
+$env:TAG = "wp254b-off-water"
+npm run bench
+Remove-Item Env:OFF
+$env:TAG = "wp254b-on2"
+npm run bench
+```
+
 ### WP-2.78 Trees and objects cast shadows
 
 D-337, decided at WP-2.54a's sign-off (Niklas, 2026-12-07: "trees need to cast a shadow too"). One shadow map from the sun within about 120 m of the walker, snapped to its texels: a depth pass of the casters' own position nodes (the forest's trees with their wind and tiers first, then buildings, props, cover and the walker), a filtered lookup multiplied into the painted light's terrain shadow so the shadow tint follows it; off below the quality governor's top tier if it costs too much. **Done when:** trees, houses and the walker cast soft shadows on the ground and on each other under a low and a high sun, without acne or swimming as the camera moves; the cost is measured on the G14 against a budget Niklas sets.
