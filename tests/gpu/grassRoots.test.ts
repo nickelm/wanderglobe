@@ -77,4 +77,59 @@ describe.skipIf(!gpu)('grass roots', () => {
     expect(cold[3]).toBeLessThan(0.05);
     head.dispose();
   }, 120_000);
+
+  it('grow the forest floor’s tufts in its brown under the canopy (WP-2.54a)', async () => {
+    const head = await headlessRenderer(gpu!.device, 64, 64);
+    const lighting = new PlanetLighting();
+    const terrain = new TerrainRenderer(lighting);
+    const grass = new GrassLayer(terrain, lighting);
+    const probe = grass as unknown as {
+      rootKernel(): Parameters<typeof head.renderer.compute>[0];
+      gpu: {
+        inputs: Record<string, { array: Float32Array; needsUpdate: boolean }>;
+        albedo: { array: Float32Array };
+      };
+      u: { count: { value: number }; n: { value: number }; radius: { value: number } };
+    };
+    const R = 6.4e6;
+    probe.u.radius.value = R;
+    lighting.eye.value.set(0, R + 2, 0);
+    // Flat green ground in full forest (density 1), at nodes 23 m apart: most under the closed
+    // canopy, some in its glades.
+    const n = 32;
+    const set = (name: string, k: number, v: number[]) =>
+      probe.gpu.inputs[name]!.array.set(v, k * 4);
+    for (let k = 0; k < n; k++) {
+      set('pos', k, [k * 23, 0, 0, 500]);
+      set('up', k, [0, 1, 0, 1]);
+      set('color', k, [0.12, 0.2, 0.05, 1]);
+      set('landform', k, [0.2, 0, 0, 0]);
+      set('slope', k, [0, 0, 0, 0]);
+      set('wrapped', k, [100 + k * 23, 200, 300, 0]);
+    }
+    for (const v of Object.values(probe.gpu.inputs)) v.needsUpdate = true;
+    probe.u.count.value = n;
+    probe.u.n.value = 6;
+    const kernel = probe.rootKernel();
+    const run = async () => {
+      await head.renderer.computeAsync(kernel);
+      return new Float32Array(await head.renderer.getArrayBufferAsync(probe.gpu.albedo as never));
+    };
+    terrain.land.forestFloor.value = 0;
+    const before = await run();
+    terrain.land.forestFloor.value = 1;
+    const floor = await run();
+    // Under the closed canopy no grass grew before (D-304): the nodes where none grows.
+    const under = [...Array(n).keys()].filter((k) => before[k * 4 + 3]! < 0.01);
+    expect(under.length).toBeGreaterThan(n / 4);
+    const mean = (a: Float32Array, c: number) =>
+      under.reduce((s, k) => s + a[k * 4 + c]!, 0) / under.length;
+    // With the floor: tufts in patches, in a color darker than the canopy's green and browner
+    // (red over green higher).
+    expect(mean(floor, 3)).toBeGreaterThan(0.1);
+    const y = (a: Float32Array) => 0.2126 * mean(a, 0) + 0.7152 * mean(a, 1) + 0.0722 * mean(a, 2);
+    expect(y(floor)).toBeLessThan(y(before));
+    expect(mean(floor, 0) / mean(floor, 1)).toBeGreaterThan(mean(before, 0) / mean(before, 1));
+    head.dispose();
+  }, 120_000);
 });

@@ -12,7 +12,8 @@
  * (WP-2.11b's terrain changes, each switchable), ?objects=a|b|c (the painterly style study's
  * treatments, WP-2.49), ?grass=off|g1|g1d|g2|mix (the grass carpet, the mix by default since
  * D-332; ?grassTips= its tip contrast, 0 the study's), ?saga=air,glow (the painted saga's
- * prototypes, WP-2.49's revised scope; `saga` for both), ?light=lambert (today's light before
+ * prototypes, WP-2.49's revised scope; `saga` for both), ?vegetation=off (the trees and the forest
+ * floor before WP-2.54a; or a list of the parts on: bark, leaves, light, floor), ?light=lambert (today's light before
  * WP-2.51's painted ramp, for comparison).
  */
 import { SEGMENT_LIST_LEVELS } from '../render/common/water/riverTables';
@@ -161,6 +162,12 @@ import type { PlaceFilter } from './placesPanel';
 import { adapterFacts, adapterLine } from './bench/adapter';
 import { prepareTrials, switchOff, switchOn } from './bench/benchStats';
 import { enableSagaStudy, sagaTrialNames } from '../render/world/sagaStudy';
+import {
+  FOREST_PAINT,
+  FOREST_PAINT_PARTS,
+  parseForestPaint,
+  setForestPaint,
+} from '../render/world/forest/forestPaint';
 import { StartScreen } from './startScreen';
 import type { SaveSummary } from './startScreen';
 import { Walker, WalkerFigure, WALKER_INSET, WALKER_RIG } from './walker';
@@ -343,6 +350,10 @@ async function main(): Promise<void> {
     console.info('Saga prototypes:', switchOn(globe, sagaTrials.join(',')).join(', '));
   // WP-2.51: ?light=lambert draws today's light, before the painted ramp.
   if (query.get('light') === 'lambert') globe.lighting.painted.value = 0;
+  // WP-2.54a: ?vegetation=off draws the trees and the forest floor as before the package;
+  // ?vegetation=bark,leaves,light,floor keeps the parts listed (all on by default).
+  if (query.has('vegetation'))
+    setForestPaint(globe.terrain.land.forestFloor, parseForestPaint(query.get('vegetation')));
   const grassWanted = query.get('grass') as GrassMode | null;
   if (grassWanted && GRASS_MODES.includes(grassWanted)) globe.grass.mode = grassWanted;
   const grassTips = Number(query.get('grassTips') ?? NaN);
@@ -1645,6 +1656,19 @@ async function main(): Promise<void> {
     globe.grass.mode = s.grass;
     globe.grass.contrast.value = s.grassTips;
   });
+  // WP-2.54a's parts, each a uniform: bark, leaf clusters, the forest's light and its floor.
+  const vegetation = {
+    bark: FOREST_PAINT.bark.value > 0.5,
+    leaves: FOREST_PAINT.leaves.value > 0.5,
+    light: FOREST_PAINT.light.value > 0.5,
+    floor: globe.terrain.land.forestFloor.value > 0.5,
+  };
+  gui.addVegetationControls(vegetation, (v) =>
+    setForestPaint(
+      globe.terrain.land.forestFloor,
+      FOREST_PAINT_PARTS.filter((p) => v[p]),
+    ),
+  );
   let audioHeld = false;
   const holdAudio = () => {
     if (!audio.started) return;

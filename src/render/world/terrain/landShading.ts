@@ -424,6 +424,30 @@ const PLAIN_EDGE: CoverEdge = { ring: float(0) as F, blur: float(0.05) as F, rag
 /** Field lattice (m), from worldgen/canopy.ts since hedgerows follow the fields. */
 export { FIELD_CELL };
 
+/**
+ * The forest floor near the camera (WP-2.54a, D-343). Under the closed canopy the ground took
+ * the canopy's own green, the color a forest has from afar; near the camera it is the floor:
+ * leaf or needle litter in patches of moss, more moss where the climate is wet, in the canopy's
+ * shade with flecks of sun, and in the fringe outside the canopy's line the meadow darkens and
+ * browns toward it, so the forest's edge is not a line on the ground. The grass carpet's roots
+ * take the same color (D-304).
+ */
+export const FOREST_FLOOR = {
+  /** The floor full within the first distance from the camera, the canopy's green past the second (m). */
+  range: [1500, 4000] as const,
+  /** The fringe outside the canopy's line, in forest density below its threshold. */
+  fringe: 0.14,
+  /** The share of the floor's color the meadow takes at the canopy's line. */
+  fringeShare: 0.7,
+  /** The canopy's shade on the floor, as a share of its albedo (the light draws no shadow of the crowns). */
+  shade: 0.52,
+  /** Moss: its patches' cells (m), and its share in a dry and in a wet climate. */
+  mossCells: [8, 2] as const,
+  moss: [0.4, 0.9] as const,
+  /** Sun flecks: from and to on the noise (−1..1) of 4 m cells, and their lift of the albedo. */
+  fleck: { cell: 4, from: 0.35, to: 0.6, lift: 0.9 },
+} as const;
+
 export class LandShading {
   /** 1 applies rock, snow, seasons and detail; 0 in debug color modes. */
   readonly enabled = uniform(1);
@@ -456,6 +480,12 @@ export class LandShading {
   readonly coniferCanopy = uniform(linearHex(0x2c4434));
   readonly broadleafCanopy = uniform(linearHex(0x3b5a33));
   readonly rainforestCanopy = uniform(linearHex(0x2e5a2e));
+  /** The forest floor (WP-2.54a, `FOREST_FLOOR`): 1 on, 0 the canopy's green as before (`OFF=floor`). */
+  readonly forestFloor = uniform(1);
+  /** The floor's leaf litter, needle litter and moss (sRGB in the palette's hex). */
+  readonly leafLitter = uniform(linearHex(0x5c4a34));
+  readonly needleLitter = uniform(linearHex(0x54452f));
+  readonly floorMoss = uniform(linearHex(0x4f5e2c));
   /** Forest density at which the canopy closes; the edge is sharp around it. */
   readonly forestThreshold = uniform(0.42);
   /** Farmland on (1) or off (0), and the crop colors of Part I's palette. */
@@ -1158,7 +1188,53 @@ export class LandShading {
       ) as F;
       evergreen = max(conifer, tropical).mul(canopy) as F;
       cover = canopy;
-      a = mix(a, shade, canopy) as V3;
+      // The forest floor near the camera (WP-2.54a, D-343), the canopy's green far off.
+      const near = this.forestFloor
+        .mul(smoothstep(FOREST_FLOOR.range[1], FOREST_FLOOR.range[0], i.distance ?? float(1e9)))
+        .toVar();
+      const floorColor = vec3(0).toVar();
+      const fringe = float(0).toVar();
+      If(near.greaterThan(0), () => {
+        const [coarse, fine] = FOREST_FLOOR.mossCells;
+        const patches = periodicValueNoise(i.wrapped, coarse)
+          .mul(0.65)
+          .add(
+            periodicValueNoise(i.wrapped, fine)
+              .mul(0.35)
+              .mul(smoothstep(2, 6, float(fine).div(meters))),
+          );
+        const wet = smoothstep(0.3, 0.7, moisture);
+        const mossShare = smoothstep(-0.15, 0.35, patches).mul(
+          mix(float(FOREST_FLOOR.moss[0]), float(FOREST_FLOOR.moss[1]), wet),
+        );
+        const fleckK = FOREST_FLOOR.fleck;
+        const fleck = smoothstep(
+          fleckK.from,
+          fleckK.to,
+          periodicValueNoise(i.wrapped, fleckK.cell),
+        ).mul(smoothstep(2, 6, float(fleckK.cell).div(meters)));
+        const litter = mix(this.leafLitter, this.needleLitter, max(conifer, tropical.mul(0.5)));
+        floorColor.assign(
+          mix(litter, this.floorMoss, mossShare)
+            .mul(FOREST_FLOOR.shade)
+            .mul(fleck.mul(fleckK.lift).add(1))
+            .mul(noise.mul(0.12).add(1)),
+        );
+        // Outside the canopy's line, the meadow takes the floor's color as the forest nears.
+        fringe.assign(
+          smoothstep(
+            this.forestThreshold.sub(FOREST_FLOOR.fringe),
+            this.forestThreshold,
+            cover0.add(noise.mul(0.08)),
+          )
+            .pow(1.5)
+            .mul(float(1).sub(canopy))
+            .mul(FOREST_FLOOR.fringeShare)
+            .mul(near),
+        );
+      });
+      a = mix(a, mix(shade, floorColor, near), canopy) as V3;
+      a = mix(a, floorColor, fringe) as V3;
     }
 
     // Vegetation browns as it cools (deciduous autumn and winter).

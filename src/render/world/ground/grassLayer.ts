@@ -116,6 +116,7 @@ import { coverClass } from '../infra/roadProfile';
 import type { CoverClass } from '../infra/roadProfile';
 import type { InfraScene } from '../infra/infraScene';
 import type { PlanetLighting } from '../lighting/planetLighting';
+import { periodicValueNoise } from '../terrain/landShading';
 import { paintWeights } from '../terrain/paintedGround';
 import { wrapWave } from '../terrain/snowDepth';
 import type { TerrainRenderer } from '../terrain/terrainRenderer';
@@ -198,7 +199,14 @@ const KIND = {
   heather: { height: 0.45, width: 1.35 },
   scrub: { height: 1.25, width: 1.7, density: 0.32 },
   tuft: { height: 0.8, width: 0.9, density: 0.07 },
+  /**
+   * The forest floor (WP-2.54a, D-344): low, broad tufts of moss and woodland grass in patches
+   * under the closed canopy, in the floor's color, while the ground's `forestFloor` is on.
+   */
+  floor: { height: 0.5, width: 1.3, density: 0.6 },
 } as const;
+/** The floor's patches: value noise of `cell` m (wrapped), grown from `from` to `to` on it. */
+const FLOOR_PATCH = { cell: 4, from: -0.3, to: 0.2 } as const;
 
 /** A small integer hash to 0..1, for the clump model's blades. */
 function hash2(i: number, j: number, k: number): number {
@@ -894,6 +902,17 @@ export class GrassLayer {
           .mul(KIND.scrub.density)
           .toVar();
         const tuft = rock.mul(KIND.tuft.density).mul(this.kinds).toVar();
+        // The forest floor's tufts under the closed canopy, in patches (0 with the floor off).
+        const floorTufts = w[PAINT_LAYER.forest]!.mul(KIND.floor.density)
+          .mul(
+            smoothstep(
+              FLOOR_PATCH.from,
+              FLOOR_PATCH.to,
+              periodicValueNoise(W.xyz as V3, FLOOR_PATCH.cell),
+            ),
+          )
+          .mul(land.forestFloor)
+          .toVar();
         // Off under snow and ice, thinner on steep ground; what the ground's look does not
         // decide (water, roads, a town) over all; a town's green full.
         const steep = length(S.xyz);
@@ -902,16 +921,21 @@ export class GrassLayer {
           .mul(smoothstep(1.1, 0.7, steep))
           .mul(U.w)
           .toVar();
-        const total = max(lawn.add(heather).add(scrub).add(tuft), 1e-4).toVar();
+        const total = max(lawn.add(heather).add(scrub).add(tuft).add(floorTufts), 1e-4).toVar();
         const shape = (pick: (k: (typeof KIND)[keyof typeof KIND]) => number) =>
           lawn
             .mul(pick(KIND.meadow))
             .add(heather.mul(pick(KIND.heather)))
             .add(scrub.mul(pick(KIND.scrub)))
             .add(tuft.mul(pick(KIND.tuft)))
+            .add(floorTufts.mul(pick(KIND.floor)))
             .div(total);
         const density = mix(min(total, 1).mul(keep), float(1), float(green));
-        const shells = mix(min(lawn.add(heather), 1).mul(keep), float(1), float(green));
+        const shells = mix(
+          min(lawn.add(heather).add(floorTufts), 1).mul(keep),
+          float(1),
+          float(green),
+        );
         outAlbedo.element(k).assign(vec4(albedo, density));
         outKind.element(k).assign(
           vec4(

@@ -60,6 +60,14 @@ import type { PlanetLighting } from '../lighting/planetLighting';
 import type { LandShading } from '../terrain/landShading';
 import { canopyLight } from './canopyPaint';
 import { foliage } from './foliage';
+import {
+  FOREST_PAINT,
+  LEAF_FOOTPRINT_MAX,
+  leafTone,
+  leanedNormal,
+  pixelFootprint,
+  switched,
+} from './forestPaint';
 import { IMPOSTOR_CELL, IMPOSTOR_FRAMES, IMPOSTOR_MAX_LOD } from './impostors';
 import type { ImpostorAtlas } from './impostors';
 
@@ -184,6 +192,8 @@ export function impostorMaterial(d: ImpostorDeps): MeshBasicNodeMaterial {
   const vAx = varyingProperty('vec4', 'vImpAx');
   const vMisc = varyingProperty('vec4', 'vImpMisc');
   const vFall = varyingProperty('vec4', 'vImpFall');
+  // The tree's center over its foot, in its own frame (m): the leaf clusters' frame (WP-2.54a).
+  const vOffset = varyingProperty('vec3', 'vImpOffset');
   const apInscatter = varyingProperty('vec3', 'vImpInscatter');
   const apTransmittance = varyingProperty('vec3', 'vImpTransmittance');
 
@@ -219,6 +229,7 @@ export function impostorMaterial(d: ImpostorDeps): MeshBasicNodeMaterial {
       .div(dist);
     const lod = clamp(log2(float(IMPOSTOR_CELL).div(max(pixels, 1e-3))), 0, IMPOSTOR_MAX_LOD);
     vCenter.assign(vec4(rel, radius));
+    vOffset.assign(b.xyz.mul(s));
     vUp.assign(vec4(up, params.w));
     vAx.assign(vec4(ax, imp.x));
     vMisc.assign(vec4(params.x, params.z, keep, lod));
@@ -361,9 +372,27 @@ export function impostorMaterial(d: ImpostorDeps): MeshBasicNodeMaterial {
     const nl = normalize(normalSum.add(vec3(0, 1e-4, 0)));
     const normal = normalize(tAx.mul(nl.x).add(tUp.mul(nl.y)).add(tAz.mul(nl.z))).toVar();
     const shade = vUp.w;
-    const raw = color.div(max(alpha, 1e-4)).mul(abs(shade)).toVar();
+    const plain = color.div(max(alpha, 1e-4)).mul(abs(shade)).toVar();
     // The near trees' seasons (forestLayer.ts): crowns by their green, fall colors by value.
-    const crown = clamp(raw.y.sub(raw.x).mul(20), 0, 1);
+    const crown = clamp(plain.y.sub(plain.x).mul(20), 0, 1).toVar();
+    // The near crowns' leaf clusters (WP-2.54a) at the point the depth gives, in the tree's frame
+    // from its foot, as the mesh trees read them.
+    const paintMul = float(1).toVar();
+    const lean = vec3(0).toVar();
+    const footprint = pixelFootprint(length(C.add(surface)) as F).toVar();
+    If(
+      FOREST_PAINT.leaves
+        .greaterThan(0.5)
+        .and(crown.greaterThan(0.01))
+        .and(footprint.lessThan(LEAF_FOOTPRINT_MAX)),
+      () => {
+        const p = vec3(dot(surface, tAx), dot(surface, tUp), dot(surface, tAz)).add(vOffset);
+        const leaf = leafTone(p as V3, footprint as F);
+        paintMul.assign(mix(float(1), leaf.tone, crown));
+        lean.assign(leaf.lean.mul(crown));
+      },
+    );
+    const raw = plain.mul(paintMul).toVar();
     const sample = climate.sample(tUp as V3);
     const t = land.surfaceTemperature(sample, vMisc.x as F, tUp as V3);
     const turns = vFall.x.mul(step(0, shade));
@@ -380,8 +409,13 @@ export function impostorMaterial(d: ImpostorDeps): MeshBasicNodeMaterial {
     albedo = land.wet(albedo);
     albedo = mix(albedo, land.snowColor, snow.mul(0.95)) as V3;
     // Lit from the sky's side as the far crowns are (D-255), with the forest's light.
-    const lean = smoothstep(250, 1200, length(C)).mul(0.8).mul(crown);
-    const lightNormal = normalize(mix(normal, tUp, lean)) as V3;
+    const skyward = smoothstep(250, 1200, length(C)).mul(0.8).mul(crown);
+    const clustered = switched(
+      FOREST_PAINT.leaves,
+      leanedNormal(normal as V3, lean as V3, tAx as V3, tUp as V3, tAz as V3),
+      normal as V3,
+    );
+    const lightNormal = normalize(mix(clustered, tUp, skyward)) as V3;
     const at = lighting.at(positionWorld as V3);
     const lit = canopyLight(
       lighting,

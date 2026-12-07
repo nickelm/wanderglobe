@@ -47,7 +47,7 @@ import {
   vec3,
 } from 'three/tsl';
 import { cellHashNode, hashBitsNode } from '../../common/canopyNode';
-import { RAMP } from '../lighting/planetLighting';
+import { FOREST_PAINT, FOREST_RAMP, transmittedRim } from './forestPaint';
 import type { LightAt, PlanetLighting } from '../lighting/planetLighting';
 
 type F = Node<'float'>;
@@ -97,7 +97,7 @@ export const LOW_SUN = {
 export const CROWN_WRAP = 0.5;
 
 /** One octave of clumps at a point: radial position, lean direction and the clump's hash. */
-interface Clumps {
+export interface Clumps {
   /** 0 at the clump's site, 1 on its border. */
   s: F;
   /** Unit vector from the site toward the point (not yet in the tangent plane). */
@@ -110,7 +110,7 @@ interface Clumps {
  * among the eight lattice cells round the point, sites jittered over the middle half of their
  * cells. Inlined: call it inside a `Fn`.
  */
-function clumpsAt(p: V3, cell: F, seed: U): Clumps {
+export function clumpsAt(p: V3, cell: F, seed: U): Clumps {
   const q = p.div(cell);
   const base = ivec3(floor(q.sub(0.5))).toVar();
   const f1 = float(1e9).toVar();
@@ -266,12 +266,32 @@ export function canopyLight(
   const fill = (typeof fillIn === 'number' ? float(fillIn) : fillIn) as F;
   const thin = (typeof thinIn === 'number' ? float(thinIn) : thinIn) as F;
   const sunFacing = dot(normal, L.sunDirection);
-  const wrap = max(
-    clamp(sunFacing.add(CROWN_WRAP).div(1 + CROWN_WRAP), 0, 1),
-    fill.mul(dot(normal, at.up).mul(0.225).add(0.775)),
-  )
+  const fillTerm = fill.mul(dot(normal, at.up).mul(0.225).add(0.775));
+  const legacyWrap = max(clamp(sunFacing.add(CROWN_WRAP).div(1 + CROWN_WRAP), 0, 1), fillTerm)
     .sub(max(sunFacing, 0))
     .mul(wrapShare);
+  // The painted ramp (WP-2.54a, D-341): crowns take P-037's row and trunks theirs, by the crown
+  // share, and the shadow tint; the conifers' fill stays as a floor under it. With the forest's
+  // light off (or the painted light), the forest's own wrap under Lambert, as before.
+  const on = FOREST_PAINT.light.mul(L.painted);
+  const ramp = {
+    wrap: mix(float(FOREST_RAMP.trunk.wrap), float(FOREST_RAMP.crown.wrap), wrapShare).mul(
+      FOREST_PAINT.light,
+    ) as F,
+    soft: mix(float(FOREST_RAMP.trunk.soft), float(FOREST_RAMP.crown.soft), wrapShare).mul(
+      FOREST_PAINT.light,
+    ) as F,
+    shadow: mix(float(FOREST_RAMP.trunk.shadow), float(FOREST_RAMP.crown.shadow), wrapShare).mul(
+      FOREST_PAINT.light,
+    ) as F,
+  };
+  // Trunks take a fill of their own (`FOREST_RAMP.trunkFill`), so a trunk against the light is
+  // dark brown rather than black and its bark still reads.
+  const paintedFill = mix(float(FOREST_RAMP.trunkFill), fill, wrapShare).mul(
+    dot(normal, at.up).mul(0.225).add(0.775),
+  );
+  const paintedWrap = max(paintedFill.sub(L.ramp(sunFacing as F, ramp)), 0);
+  const wrap = mix(legacyWrap, paintedWrap, on);
   const sunEl = dot(at.up, L.sunDirection);
   const low = smoothstep(LOW_SUN.from, LOW_SUN.to, sunEl).mul(smoothstep(-0.04, 0.03, sunEl));
   const rim = pow(float(1).sub(clamp(dot(normal, view), 0, 1)), float(LOW_SUN.rimPower)).mul(
@@ -291,8 +311,13 @@ export function canopyLight(
     )
     .add(albedo.mul(vec3(...LOW_SUN.translucencyTint)).mul(through.mul(LOW_SUN.translucency)))
     .mul(low);
-  // Today's Lambert under the forest's own wrap: the painted ramp's crowns wait for WP-2.54.
-  return L.shadeDiffuse(albedo, normal, relative, at, RAMP.lambert)
+  // The transmitted rim against a low sun (WP-2.54a, D-342), on the crowns: strongest where the
+  // leaves are thin (a cluster's or a clump's border), so a far canopy glows clump by clump.
+  const rim2 = transmittedRim(normal, view, L.sunDirection as unknown as V3, low as F, albedo).mul(
+    on.mul(wrapShare).mul(thin.mul(0.75).add(0.25)),
+  );
+  return L.shadeDiffuse(albedo, normal, relative, at, ramp)
     .add(albedo.mul(at.sunlight).mul(wrap))
-    .add(at.sunlight.mul(lowLight)) as V3;
+    .add(at.sunlight.mul(lowLight))
+    .add(at.sunlight.mul(rim2)) as V3;
 }

@@ -67,3 +67,4 @@ Ids are `P-nnn` and never reused. File names are `P-nnn-slug.md`.
 | P-038 | [More forest: groves on the steppe, trees in mountain valleys](P-038-more-forest.md)                     | in build order | 2          | Niklas          |
 | P-039 | [Micro-terrain: a notable feature every few seconds](P-039-micro-terrain.md)                             | prioritized    | 2, 4       | Niklas          |
 | P-040 | [Geology: rock with a history](P-040-geology.md)                                                         | prioritized    | 2–4, 6, 7  | Niklas          |
+| P-041 | [Dense crowns, fewer trunks](P-041-dense-crowns-fewer-trunks.md)                                         | open           | 2          | Niklas          |

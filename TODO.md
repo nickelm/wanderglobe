@@ -1,6 +1,6 @@
 # TODO
 
-The live list. Detail lives in `docs/build-order.md` (packages) and `docs/decision-log.md` (decisions); this file says where things stand. Updated 2026-12-06.
+The live list. Detail lives in `docs/build-order.md` (packages) and `docs/decision-log.md` (decisions); this file says where things stand. Updated 2026-12-07.
 
 ## Now: Phase 2, Walkable World
 
@@ -51,7 +51,9 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 | WP-2.53  | The ground's last facets retired           | open   | P-037; narrowed by D-327: smooth road profiles, no micro-facets; no brush kit, no terrain strokes.                                                                                                    |
 | WP-2.57  | The color script                           | open   | P-037; D-288: color and air per zone; D-290: no grain.                                                                                                                                                |
 | WP-2.58  | The soft glow                              | open   | P-037; the glow per zone; D-325: a player setting to switch it off.                                                                                                                                   |
-| WP-2.54  | Vegetation in the paint                    | open   | P-037, P-035; D-331: bark and foliage textures.                                                                                                                                                       |
+| WP-2.54a | Vegetation: trees and the forest floor     | done   | P-037, P-035, D-331; signed off 2026-12-07 ("I love it"): D-340 to D-346 hold.                                                                                                                        |
+| WP-2.54b | Vegetation: ground cover in the paint      | open   | P-037; D-340; D-347: textures on stones, boulders, props; more bushes.                                                                                                                                |
+| WP-2.78  | Trees and objects cast shadows             | open   | D-337: a shadow map within 120 m, the forest first.                                                                                                                                                   |
 | WP-2.55  | Painted objects                            | open   | P-037; D-287: no ink outline; P-028; D-328: homely houses; D-331: procedural textures.                                                                                                                |
 | WP-2.59  | Readability                                | open   | P-037.                                                                                                                                                                                                |
 | WP-2.24  | Movement tuning                            | open   | P-019 package 5.                                                                                                                                                                                      |
@@ -93,7 +95,7 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 
 Open entries in `docs/decision-log.md`, each with what the code does today and a recommendation.
 
-- [ ] **D-337** the object shadow map within 120 m (WP-2.51 did not build it): recommended as its own package after WP-2.54 or with WP-2.59's contact shadows, measured on the G14 first.
+- [ ] **D-348** fewer trunks under the same dense foliage (P-041): a study before WP-2.33's collision; no recommendation yet.
 
 - [ ] **P-039** micro-terrain (`docs/proposals/P-039-micro-terrain.md`): D-313 fields and walls now on the interim cultural regions, hollow ways with phase 3; D-314 ponds now, brooks in WP-2.65; the run order of both proposals in D-319. Recommended as in the proposal.
 - [ ] **D-096** the free camera: every build until phase 4, then `?dev`; P copies the view, G toggles collision; the wheel sets speed, not the field of view.
@@ -104,6 +106,8 @@ Open entries in `docs/decision-log.md`, each with what the code does today and a
 - [ ] **D-183** whether adventurers have children: recommended, no births; kin by claim through the record.
 - [ ] **P-030** and **P-031**'s remaining open questions (counts of schools, resonance scope, a claimed shard's field, raid size, the new age's threat; aspect opposition, borderland depth, keeps' guards, the history's length).
 - [ ] **P-027**'s other open questions (observer mode's clock, rally flags taken down or merged, several starts, the race's end, knowledge after a jump, Follow ticked on leaving and a cap on followed heroes, seeded combat, hostile factions in the roll, portal reach, gating high-level takeovers, multiplayer transport, the experience a grave holds, who takes a grave's gear, the party's size, crowding, the default population; armies and battles later).
+
+Decided on 2026-12-07: WP-2.54a signed off ("Overall: I love it. It looks awesome."); D-340 to D-346 hold; D-337 holds, trees cast shadows in WP-2.78; D-347, procedural textures on rocks and every object; D-348 and P-041 open, fewer trunks under dense foliage. D-349 and D-350 were reserved and are unused.
 
 Decided on 2026-12-07: WP-2.51 signed off ("Keep the painted light"); D-335 and D-336 hold; D-332 holds, the grass carpet on by default at tip contrast 1. D-333, D-334, D-338 and D-339 were reserved and are unused.
 
@@ -153,15 +157,12 @@ Decided on 2026-12-01: D-131 (the shared build budget stays at 8 ms), D-132 (zon
 Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): one line each, with the ids, the branch, the subject and the date. The merge that brings an id to `main` deletes its line.
 
 - D-301 to D-303: held for WP-2.60, more forest (P-038): the open biomes' density, the mountain valleys, gallery forest, 2026-12-06.
-- D-340 to D-346, WP-2.54a and WP-2.54b: branch `claude/vigilant-bohr-26kl2c`, WP-2.54's split and its first half, trees and the forest floor in the paint, 2026-12-07.
-- D-347 to D-350, P-041 and WP-2.78: branch `claude/vigilant-bohr-26kl2c`, WP-2.54a's sign-off: procedural textures on rocks and every object, trees casting shadows, thinner trunks under dense foliage, 2026-12-07.
 
 ## Known Gaps
 
 Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 
 - [x] The walker sometimes starts under the ground and cannot move (Niklas, 2026-12-06). Fixed on `fix-spawn-under-ground` (2026-12-06): the walk starts before the tiles round the spot have loaded, so the walker is put down on the height service's grid, which lacks the tiles' detail and hill country; the drawn surface that then arrives lay more than a step (0.35 m) over it at 59 of 88 spots of seed 1983 and 52 of 88 of seed 7 (up to hundreds of meters on mountains), and on the layered ground (worlds with tunnels) a floor more than a step over the feet read as rock, so the body held under it and every move was refused. The controller now lifts a body whose column has no floor within a step of its feet onto the lowest floor over them (a body in a bore or a cutting stands on its floor and is never lifted), and a body put down where the ground is not known yet waits for it (`tests/ground.test.ts`, `tests/gpu/spawnGround.test.ts`, `tools/spawnGround.preview.ts`). Not yet checked in the browser on a GPU.
-- [ ] The forest floor is flat: no darker green or brown carpet under trees (Niklas, 2026-12-06); for WP-2.33 and WP-2.54. The blades' contrast is a tuning value since D-332.
 - [ ] The land's shading pops at a split or merge of levels 10 to 12 (D-178): accepted by Niklas (2026-12-02); the fix, the parent's surface attributes in each slot, waits until the pops show.
 - [x] Smooth rock slopes under a low sun showed a mottle of squares about 48 m across (Niklas, 2026-12-02): the finest bake's own relief at the scale of its samples, drawn facet by facet (WP-2.40c, D-220). Gone with WP-2.42c's smooth shading everywhere: the summit's frame shows a soft unevenness of light where the squares were (`tools/out/wp242c/`).
 - [ ] A river's carved channel through high alpine relief can leave a wall one sample wide beside it (WP-2.40's measures: one spot on seed 1983's third range, 126 m over its neighbors); the channel's banks rise at 4% from the water and meet steep ground abruptly.
