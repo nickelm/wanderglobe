@@ -6,8 +6,11 @@
  *
  *   npx vitest run --config vitest.tools.config.ts tools/sagaSheets.preview.ts
  *
+ * WP-2.51 lays out the painted light's the same way: SHOTS=lambert,painted, with the stills
+ * rendered with SAGA_SUN=noon,low; the views are those with a render of the first shot.
+ *
  * Env: IN (tools/out/wp249c/renders), OUT (tools/out/wp249c), SEEDS (1983,7), SHOTS
- * (today,air,glow,saga), SCALE (1; 2 halves the tiles), BEFORE and AFTER (folders of
+ * (today,air,glow,saga), TITLE (the checks' heading), SCALE (1; 2 halves the tiles), BEFORE and AFTER (folders of
  * renders without any switch, render-<seed>-<view>.png, from before the prototypes and after:
  * the default scene's pixel diff).
  *
@@ -21,6 +24,10 @@
  *   the air against `today` (P-037: at least 90%).
  * - **Planes** (proxy, the range): the luma's mean and spread in four bands of rows from the
  *   horizon's band down, `today` against the air: each band's spread against the one below.
+ * - **Relief** (WP-2.51, with `lambert` and `painted` among the shots; proxies): over the
+ *   frame's lower 60% (the ground), the mean luma, the mean of the luma's gradient (|∂x| + |∂y|
+ *   between neighbors, of white: how much the relief's light and shade still tell apart), and
+ *   the darkest quarter's mean luma and its blue over red (the shadow side's tint).
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -73,18 +80,19 @@ it('lays out the painted saga sheets and checks', () => {
   const outDir = env('OUT', join(import.meta.dirname, 'out', 'wp249c'));
   const seeds = env('SEEDS', '1983,7').split(',');
   const shots = env('SHOTS', 'today,air,glow,saga').split(',');
+  const key = shots[0]!;
   const scale = Number(env('SCALE', '1'));
   mkdirSync(outDir, { recursive: true });
   const names = readdirSync(inDir);
-  // The views: every render-<seed>-<view>-today.png.
+  // The views: every render-<seed>-<view>-<first shot>.png.
   const views = [
     ...new Set(
       names
-        .map((n) => /^render-\d+-(saga[\w-]*?)-today\.png$/.exec(n)?.[1])
+        .map((n) => new RegExp(`^render-\\d+-(saga[\\w-]*?)-${key}\\.png$`).exec(n)?.[1])
         .filter((v): v is string => Boolean(v)),
     ),
   ].sort();
-  const lines: string[] = ['# The painted saga: checks (WP-2.49)', ''];
+  const lines: string[] = [`# ${env('TITLE', 'The painted saga: checks (WP-2.49)')}`, ''];
 
   // ---- Sheets.
   for (const view of views) {
@@ -216,6 +224,54 @@ it('lays out the painted saga sheets and checks', () => {
     ...planes,
     '',
   );
+  // ---- Relief (WP-2.51).
+  if (shots.includes('lambert') && shots.includes('painted')) {
+    const ground = (img: Image) => {
+      const y0 = Math.floor(img.height * 0.4);
+      const all: number[] = [];
+      let grad = 0;
+      let n = 0;
+      for (let y = y0; y < img.height - 1; y++)
+        for (let x = 0; x < img.width - 1; x++) {
+          const i = 3 * (y * img.width + x);
+          const l = luma(img.rgb, i);
+          all.push(i);
+          grad +=
+            Math.abs(luma(img.rgb, i + 3) - l) + Math.abs(luma(img.rgb, i + 3 * img.width) - l);
+          n++;
+        }
+      const mean = all.reduce((a, i) => a + luma(img.rgb, i), 0) / n;
+      const dark = all
+        .sort((a, b) => luma(img.rgb, a) - luma(img.rgb, b))
+        .slice(0, Math.max(1, Math.floor(n / 4)));
+      const darkLuma = dark.reduce((a, i) => a + luma(img.rgb, i), 0) / dark.length;
+      const blue =
+        dark.reduce((a, i) => a + img.rgb[i + 2]!, 0) /
+        Math.max(
+          1,
+          dark.reduce((a, i) => a + img.rgb[i]!, 0),
+        );
+      return { mean, grad: grad / n, darkLuma, blue };
+    };
+    lines.push(
+      '## Relief (the frame’s lower 60%: luma, its gradient, the darkest quarter’s luma and blue/red)',
+      '',
+      '| Seed | View | Luma, lambert → painted | Gradient ×1000, lambert → painted | Ratio | Darkest quarter | Blue/red there |',
+      '| --- | --- | ---: | ---: | ---: | ---: | ---: |',
+    );
+    for (const seed of seeds)
+      for (const view of views) {
+        const a = load(join(inDir, `render-${seed}-${view}-lambert.png`));
+        const b = load(join(inDir, `render-${seed}-${view}-painted.png`));
+        if (!a || !b) continue;
+        const ga = ground(a);
+        const gb = ground(b);
+        lines.push(
+          `| ${seed} | ${view} | ${ga.mean.toFixed(3)} → ${gb.mean.toFixed(3)} | ${(1000 * ga.grad).toFixed(1)} → ${(1000 * gb.grad).toFixed(1)} | ${(gb.grad / Math.max(ga.grad, 1e-9)).toFixed(2)} | ${ga.darkLuma.toFixed(3)} → ${gb.darkLuma.toFixed(3)} | ${ga.blue.toFixed(2)} → ${gb.blue.toFixed(2)} |`,
+        );
+      }
+    lines.push('');
+  }
   writeFileSync(join(outDir, 'checks.md'), lines.join('\n'));
   console.log(`${views.length} views; sheets and checks.md in ${outDir}`);
 });

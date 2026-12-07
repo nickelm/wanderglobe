@@ -97,6 +97,7 @@ import { sphereOutsideView } from '../../common/terrain/quadtree';
 import type { CullView } from '../../common/terrain/quadtree';
 import { WARMEST_PHASE } from '../../common/seasons';
 import type { InfraScene } from '../infra/infraScene';
+import { RAMP } from '../lighting/planetLighting';
 import type { PlanetLighting } from '../lighting/planetLighting';
 import type { LandShading } from '../terrain/landShading';
 import type { TerrainRenderer } from '../terrain/terrainRenderer';
@@ -728,8 +729,12 @@ export class GroundCoverLayer {
     // Faces are lit through a normal bent halfway to the vertical: each face keeps its own
     // shade, but sides turned from the sun read as shaded rock or grass, not as holes.
     const bent = normalize(normal.add(up.mul(BEND))) as V3;
+    // The painted ramp (WP-2.51): plants take the bushes' wide one, rocks the boulders'.
+    const byKind = (k: 'wrap' | 'soft' | 'shadow') =>
+      mix(float(RAMP.boulder[k]), float(RAMP.bush[k]), plant) as Node<'float'>;
+    const ramp = { wrap: byKind('wrap'), soft: byKind('soft'), shadow: byKind('shadow') };
     m.colorNode = lighting.applyAerial(
-      lighting.shadeDiffuse(albedo, bent, positionWorld as V3).add(bounce),
+      lighting.shadeDiffuse(albedo, bent, positionWorld as V3, undefined, ramp).add(bounce),
       apInscatter as V3,
       apTransmittance as V3,
     );

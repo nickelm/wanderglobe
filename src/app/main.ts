@@ -9,9 +9,11 @@
  * (the terrain benchmark, bench/browserBench.ts; ?benchSettle= seconds, ?benchOff=cover,trees
  * switches layers off, ?benchTry=prepass switches trials on, ?timestamps=0 runs without GPU
  * timestamp queries), ?prepass=0 (and ?prepassPush=, ?prepassSlope=, ?prepassUnits=), ?singleSided=0, ?holes=0 and ?lists=old
- * (WP-2.11b's terrain changes, each switchable), ?objects=a|b|c and ?grass=g1|g1d|g2|mix (the
- * painterly style study's treatments, WP-2.49), ?saga=air,glow (the painted saga's
- * prototypes, WP-2.49's revised scope; `saga` for both).
+ * (WP-2.11b's terrain changes, each switchable), ?objects=a|b|c (the painterly style study's
+ * treatments, WP-2.49), ?grass=off|g1|g1d|g2|mix (the grass carpet, the mix by default since
+ * D-332; ?grassTips= its tip contrast, 0 the study's), ?saga=air,glow (the painted saga's
+ * prototypes, WP-2.49's revised scope; `saga` for both), ?light=lambert (today's light before
+ * WP-2.51's painted ramp, for comparison).
  */
 import { SEGMENT_LIST_LEVELS } from '../render/common/water/riverTables';
 import type { BuildScheduler } from '../render/common/buildScheduler';
@@ -329,7 +331,8 @@ async function main(): Promise<void> {
   let grid = new CubeGrid(worldParams.resolution);
   const radius = DEFAULT_PLANET_PARAMS.radius;
   // The painterly style study (WP-2.49): ?objects= builds the objects' treatments (before the
-  // scene's materials) and shows one; ?grass= draws a grass carpet. Off by default.
+  // scene's materials) and shows one. The grass carpet is on by default as the mix (D-332);
+  // ?grass=off|g1|g1d|g2|mix picks a treatment.
   if (!enablePainterly(query.get('objects'))) prepareTrials(query.get('benchTry'));
   // The painted saga's prototypes (WP-2.49): ?saga=air,glow builds the air's shaders with the
   // scene and switches them on. Off by default.
@@ -338,8 +341,12 @@ async function main(): Promise<void> {
   const globe = new WorldScene(renderer, { radius, grid, input: false });
   if (sagaTrials.length > 0)
     console.info('Saga prototypes:', switchOn(globe, sagaTrials.join(',')).join(', '));
+  // WP-2.51: ?light=lambert draws today's light, before the painted ramp.
+  if (query.get('light') === 'lambert') globe.lighting.painted.value = 0;
   const grassWanted = query.get('grass') as GrassMode | null;
   if (grassWanted && GRASS_MODES.includes(grassWanted)) globe.grass.mode = grassWanted;
+  const grassTips = Number(query.get('grassTips') ?? NaN);
+  if (Number.isFinite(grassTips)) globe.grass.contrast.value = grassTips;
   globe.planetOrbit = orbitParams;
   globe.calendar = calendar;
   globe.globe.setFaceSeed(worldParams.seed);
@@ -1622,7 +1629,12 @@ async function main(): Promise<void> {
     start.options.weather = preset;
     globe.resetAtmosphere();
   });
-  gui.addStudyControls({ objects: painterly.style, grass: globe.grass.mode }, (s) => {
+  const study = {
+    objects: painterly.style,
+    grass: globe.grass.mode,
+    grassTips: globe.grass.contrast.value,
+  };
+  gui.addStudyControls(study, (s) => {
     if (painterly.compiled) setObjectStyle(s.objects);
     else if (s.objects !== 'a') {
       // The treatments' shaders are built with the scene: reload with them.
@@ -1631,6 +1643,7 @@ async function main(): Promise<void> {
       location.href = url.toString();
     }
     globe.grass.mode = s.grass;
+    globe.grass.contrast.value = s.grassTips;
   });
   let audioHeld = false;
   const holdAudio = () => {

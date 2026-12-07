@@ -65,7 +65,8 @@ import {
 import { rng } from '../../../core/rng';
 import { latticeHashNode } from '../../common/latticeHash';
 import { SKY_MARCH_STEPS_COARSE } from '../atmosphere/skyView';
-import type { LightAt, PlanetLighting } from '../lighting/planetLighting';
+import { RAMP } from '../lighting/planetLighting';
+import type { LightAt, PlanetLighting, RampClass } from '../lighting/planetLighting';
 
 type F = Node<'float'>;
 type V3 = Node<'vec3'>;
@@ -229,6 +230,8 @@ export interface WaterInputs {
   planet?: V3;
   /** Light at the fragment, if the material already built it (PlanetLighting.at). */
   light?: LightAt;
+  /** The land's class of the painted ramp (WP-2.51; the ground's by default). */
+  ramp?: RampClass;
 }
 
 /**
@@ -325,7 +328,7 @@ export class WaterShading {
       const river = i.river.mul(this.enabled).mul(float(1).sub(sea)).toVar();
       const wet = max(max(sea, lake), river).toVar();
       const footprint = max(length(fwidth(i.wavePosition)), 1e-4).toVar();
-      const land = L.shadeDiffuse(i.albedo, i.normal, i.relative, at).toVar();
+      const land = L.shadeDiffuse(i.albedo, i.normal, i.relative, at, i.ramp).toVar();
       const out = land.toVar();
       // Dry land skips the water body, waves, glint and foam.
       If(wet.greaterThan(0), () => {
@@ -508,7 +511,9 @@ export class WaterShading {
         const foamy = clamp(foam.add(caps), 0, 1);
         const surface = mix(body, vec3(0.8, 0.82, 0.82), foamy) as V3;
 
-        const bodyLight = L.shadeDiffuse(surface, i.up, i.relative, at).mul(float(1).sub(fresnel));
+        const bodyLight = L.shadeDiffuse(surface, i.up, i.relative, at, RAMP.lambert).mul(
+          float(1).sub(fresnel),
+        );
         const water = bodyLight.add(
           sky
             .add(glint.mul(clamp(nDotL.mul(20), 0, 1)))
@@ -518,7 +523,7 @@ export class WaterShading {
 
         // Lakes freeze in the cold season (sea ice stays a static biome until weather exists).
         const frozen = smoothstep(-1.5, -4, i.temperature).mul(lake).mul(float(1).sub(sea));
-        const ice = L.shadeDiffuse(vec3(0.75, 0.8, 0.86), i.up, i.relative, at);
+        const ice = L.shadeDiffuse(vec3(0.75, 0.8, 0.86), i.up, i.relative, at, RAMP.snow);
         out.assign(mix(land, mix(water, ice, frozen), wet));
       });
       return out;

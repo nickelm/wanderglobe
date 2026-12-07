@@ -100,7 +100,7 @@ import type { AdoptBuffer } from '../../common/adoptBuffer';
 import { TileMeshKernel } from '../../common/terrain/meshKernel';
 import { canopyLanes, TileDetailKernel } from '../../common/terrain/detailKernel';
 import { ClimateTexture } from '../../common/climateTexture';
-import { PlanetLighting } from '../lighting/planetLighting';
+import { PlanetLighting, RAMP } from '../lighting/planetLighting';
 import { RiverShading, RiverStyle } from '../../common/water/riverShading';
 import { RiverTables, SEGMENT_CODE_STRIDE } from '../../common/water/riverTables';
 import { WAVE_PERIOD, WaterShading } from '../water/waterShading';
@@ -1272,6 +1272,15 @@ export class TerrainRenderer {
         .mul(this.land.enabled)
         .mul(running);
       const foam = L.shadeDiffuse(vec3(0.82, 0.86, 0.88), normal, positionWorld, at);
+      // The painted ramp's class per pixel (WP-2.51, P-037's table): the ground's, the rock's
+      // where rock shows and the snow's under snow, blended by their shares.
+      const rockShare = clamp(ground.rock, 0, 1).mul(float(1).sub(snow));
+      const snowShare = clamp(snow, 0, 1);
+      const byCover = (k: 'wrap' | 'soft' | 'shadow') =>
+        float(RAMP.ground[k])
+          .add(rockShare.mul(RAMP.rock[k] - RAMP.ground[k]))
+          .add(snowShare.mul(RAMP.snow[k] - RAMP.ground[k]));
+      const landRamp = { wrap: byCover('wrap'), soft: byCover('soft'), shadow: byCover('shadow') };
       const surfaceWater = this.water.shade({
         albedo: landAlbedo as unknown as typeof normal,
         bed,
@@ -1288,6 +1297,7 @@ export class TerrainRenderer {
         wavePosition: wrapped,
         planet,
         light: at,
+        ramp: landRamp,
       });
       // Habitability peaks near 0.6 and is under 0.1 on half the land: 0.4 and up count as fully settled.
       const hab = clamp(this.habitability.sample(radial).div(0.4), 0, 1).toVar();

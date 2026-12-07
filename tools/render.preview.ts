@@ -94,6 +94,10 @@
  *          selection counts (WP-2.13a, D-144; 0 turns it off),
  *        OFF=cover,trees and TRY=prepass switch layers off and trials on, as in the terrain
  *          benchmark (BENCH_LAYERS, BENCH_TRIALS in src/app/bench/benchStats.ts),
+ *        LIGHT=lambert draws today's light, before WP-2.51's painted ramp (as TRY=lambert);
+ *          TREATMENTS=lambert,painted renders each view in both lights; SAGA_SUN=noon,low
+ *          renders VIEWS=saga's stills at noon and with the sun 8° up to the side in place of
+ *          their own times (-noon and -low in the names; the golden variants dropped),
  *        SCENE=map draws the map view (WorldMapScene) instead,
  *          from MAP_PREVIEW_VIEWS (globe, night, continent, region, floor, cities, capital, front, winter,
  *          and sharp at 1920 × 1080; with clouds, tile counts and frame times per view;
@@ -109,6 +113,11 @@ import { enableSagaStudy, SAGA_TRIALS, sagaTrialNames } from '../src/render/worl
 
 /** The painted saga's shots in TREATMENTS (WP-2.49): today's look, each prototype, all three. */
 const SAGA_SHOTS: string[] = ['today', ...SAGA_TRIALS, 'saga'];
+/**
+ * The light's shots in TREATMENTS (WP-2.51): `lambert` today's light, `painted` the painted
+ * ramp (the default); each sets `PlanetLighting.painted` for its shot.
+ */
+const LIGHT_SHOTS: string[] = ['lambert', 'painted'];
 import { makeZoneShift } from '../src/render/common/zoneLook';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { deserialize } from 'node:v8';
@@ -140,7 +149,7 @@ import {
   setObjectStyle,
 } from '../src/render/common/models/painterly';
 import type { ObjectStyle } from '../src/render/common/models/painterly';
-import { GRASS_MODES } from '../src/render/world/ground/grassLayer';
+import { DEFAULT_GRASS, GRASS_MODES, TIP_CONTRAST } from '../src/render/world/ground/grassLayer';
 import type { GrassMode } from '../src/render/world/ground/grassLayer';
 import { strikeAtPlace } from '../src/render/world/weather/lightning';
 import { buildFontAtlas, FONT_IDS } from '../src/render/map/labels/fontAtlas';
@@ -516,7 +525,28 @@ function sagaViews(seed: string): PreviewView[] {
     ...(s.shard ? [{ name: 'saga9-shard', ...clear, localTime: 12, pose: s.shard.pose }] : []),
   ];
   const only = process.env.SAGA_STILLS?.split(',');
-  return only ? views.filter((v) => only.some((w) => v.name.includes(w))) : views;
+  const chosen = only ? views.filter((v) => only.some((w) => v.name.includes(w))) : views;
+  // SAGA_SUN=noon,low (WP-2.51): each still at noon and under a low sun to the side, in place
+  // of its own time; the golden variants, which the low sun stands for, are dropped.
+  const suns = process.env.SAGA_SUN?.split(',').filter(Boolean);
+  if (!suns) return chosen;
+  return chosen
+    .filter((v) => !v.name.endsWith('-golden'))
+    .flatMap((v) =>
+      suns.map((sun): PreviewView => {
+        const { sunElevation: _e, sunSide: _s, sunSideAngle: _a, localTime: _t, ...rest } = v;
+        if (sun === 'noon') return { ...rest, name: `${v.name}-noon`, localTime: 12 };
+        if (sun === 'low')
+          return {
+            ...rest,
+            name: `${v.name}-low`,
+            sunElevation: 8 * DEG,
+            sunSide: true,
+            sunSideAngle: v.sunSideAngle ?? 50 * DEG,
+          };
+        throw new RangeError(`SAGA_SUN: ${sun} is neither noon nor low`);
+      }),
+    );
 }
 
 /** WP-2.50's forest scenes for a seed, from tools/forestViews.preview.ts's file (FORESTS). */
@@ -2248,7 +2278,9 @@ it('renders preview views', async () => {
   const head = await headlessRenderer(gpu.device, width, height, Number(process.env.MSAA ?? 0));
   // The painterly study (WP-2.49): OBJECTS=a|b|c builds the objects' treatments and shows
   // one; TREATMENTS=a,b,c,off,g1,g1d,g2,mix renders each view once per treatment (objects or
-  // grass), as render-<seed>-<view>-<treatment>.png; GRASS=g1|g1d|g2|mix draws a grass carpet.
+  // grass), as render-<seed>-<view>-<treatment>.png. The grass carpet is the mix by default
+  // (D-332); GRASS=off|g1|g1d|g2|mix picks another, GRASS_TIPS=n its tip contrast (default
+  // TIP_CONTRAST, 0 the study's), and a treatment's part `tips<n>` (mix+tips0) the same per shot.
   const treatments = env('TREATMENTS', '')
     .split(',')
     .filter(Boolean)
@@ -2259,10 +2291,12 @@ it('renders preview views', async () => {
         if (
           !OBJECT_STYLES.includes(part as ObjectStyle) &&
           !GRASS_MODES.includes(part as GrassMode) &&
-          !SAGA_SHOTS.includes(part)
+          !/^tips\d+(\.\d+)?$/.test(part) &&
+          !SAGA_SHOTS.includes(part) &&
+          !LIGHT_SHOTS.includes(part)
         )
           throw new RangeError(
-            `TREATMENTS: ${part} is none of ${OBJECT_STYLES}, ${GRASS_MODES}, ${SAGA_SHOTS}`,
+            `TREATMENTS: ${part} is none of ${OBJECT_STYLES}, ${GRASS_MODES}, tips<n>, ${SAGA_SHOTS}, ${LIGHT_SHOTS}`,
           );
       return t;
     });
@@ -2285,6 +2319,8 @@ it('renders preview views', async () => {
       throw new RangeError(`GRASS must be one of ${GRASS_MODES.join(', ')}`);
     scene.grass.mode = process.env.GRASS as GrassMode;
   }
+  const grassTips0 = Number(env('GRASS_TIPS', String(TIP_CONTRAST)));
+  scene.grass.contrast.value = grassTips0;
   // POST=0 draws directly, without the post-processing pipeline; BLOOM=0, GRAIN=0 (grain and
   // dither) and GRADE_TOD=0 (time-of-day grade) leave single stages out. VOLTEST=1 puts a
   // test height fog through the volumetric path (VOLSCALE sets its resolution, default 1/3;
@@ -2440,6 +2476,10 @@ it('renders preview views', async () => {
   // OFF and TRY as in the terrain benchmark: layers off, trials on (src/app/bench/benchStats.ts).
   switchOff(scene, process.env.OFF);
   switchOn(scene, process.env.TRY);
+  // LIGHT=lambert: today's light, before the painted ramp (WP-2.51).
+  if (process.env.LIGHT === 'lambert') scene.lighting.painted.value = 0;
+  else if (process.env.LIGHT && process.env.LIGHT !== 'painted')
+    throw new RangeError(`LIGHT: ${process.env.LIGHT} is neither lambert nor painted`);
   // Mountain shadows from the global heights; SHADOW=0 leaves them out.
   // SPARKLE=0 leaves the snow's glints out; WET=x (0..1) wets the ground whatever the weather.
   if (process.env.SHADOW !== '0') scene.shadows.setHeights(global.height, global.n);
@@ -4429,7 +4469,7 @@ it('renders preview views', async () => {
     // TREATMENTS (WP-2.49): the view once per treatment, a few frames to settle each.
     const shots = treatments.length > 0 ? treatments : [''];
     const objects0 = process.env.OBJECTS as ObjectStyle | undefined;
-    const grass0 = (process.env.GRASS ?? 'off') as GrassMode;
+    const grass0 = (process.env.GRASS ?? DEFAULT_GRASS) as GrassMode;
     scene.grass.mode = grass0;
     let file = '';
     // The readability figures' campfire burns for 2 s before the first picture.
@@ -4447,12 +4487,17 @@ it('renders preview views', async () => {
         if (scene.pipeline) scene.pipeline.glow = false;
         switchOn(scene, sagaTrialNames(saga.join(',')).join(','));
       }
+      // The light (WP-2.51): each shot that names one sets it.
+      if (parts.includes('lambert')) scene.lighting.painted.value = 0;
+      else if (parts.includes('painted')) scene.lighting.painted.value = 1;
       const style = parts.find((p) => OBJECT_STYLES.includes(p as ObjectStyle)) as
         ObjectStyle | undefined;
       const grass = parts.find((p) => GRASS_MODES.includes(p as GrassMode)) as
         GrassMode | undefined;
       if (shot) setObjectStyle(style ?? objects0 ?? 'a');
       scene.grass.mode = grass ?? grass0;
+      const tips = parts.find((p) => /^tips\d/.test(p));
+      scene.grass.contrast.value = tips ? Number(tips.slice(4)) : grassTips0;
       if (shot) {
         for (let f = 0; f < 3; f++) {
           scene.render(0);

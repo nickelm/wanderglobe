@@ -76,6 +76,7 @@ import { earthElevationNode } from '../../common/seasons';
 import type { CityGround } from '../city/cityGround';
 import type { LightShading, RoadShading } from '../infra/roadShading';
 import { ruralSpeckle } from '../infra/roadShading';
+import { RAMP } from '../lighting/planetLighting';
 import type { PlanetLighting } from '../lighting/planetLighting';
 import type { TerrainInputs } from '../terrain/terrainInputs';
 import { bumpNormal, exaggeratedNormal } from '../terrain/facets';
@@ -431,7 +432,7 @@ export function canopyShellMaterial(d: CanopyShellDeps): MeshBasicNodeMaterial {
         conifer.mul(0.45) as F,
         paint.s,
       ),
-      L.shadeDiffuse(albedo, normal as unknown as V3, positionWorld as V3, at),
+      L.shadeDiffuse(albedo, normal as unknown as V3, positionWorld as V3, at, RAMP.lambert),
     );
     return L.applyAerial(lit as V3, apInscatter as V3, apTransmittance as V3);
   })();

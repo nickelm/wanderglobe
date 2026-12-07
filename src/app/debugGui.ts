@@ -199,6 +199,8 @@ export interface AtmosphereGuiParams {
   shadowSoftness: number;
   /** Glints on sunlit snow (0 = none). */
   sparkle: number;
+  /** The painted light (WP-2.51): the soft ramp and the shadow tint; off is pure Lambert. */
+  paintedLight: boolean;
   /** Clear-air haze in front of nearby ground (1 = all of the in-scattered light). */
   haze: number;
   /** Master volume 0..1 of rain, wind and thunder; mute. */
@@ -510,11 +512,12 @@ export class DebugGui {
 
   /**
    * Adds the painterly style study's folder (WP-2.49): the objects' treatment (A as today; B and
-   * C reload the page with `?objects=` unless their shaders are built) and the grass carpet.
+   * C reload the page with `?objects=` unless their shaders are built), the grass carpet's
+   * treatment (the mix by default, `off` for comparison; D-332) and its blades' tip contrast.
    */
   addStudyControls(
-    study: { objects: ObjectStyle; grass: GrassMode },
-    changed: (s: { objects: ObjectStyle; grass: GrassMode }) => void,
+    study: { objects: ObjectStyle; grass: GrassMode; grassTips: number },
+    changed: (s: { objects: ObjectStyle; grass: GrassMode; grassTips: number }) => void,
   ): void {
     const f = this.folderBeforeStatus('Painterly study');
     const apply = () => changed(study);
@@ -524,6 +527,7 @@ export class DebugGui {
     f.add(study, 'grass', [...GRASS_MODES])
       .name('Grass carpet')
       .onChange(apply);
+    f.add(study, 'grassTips', 0, 3, 0.25).name('Grass tip contrast').onChange(apply);
     f.close();
   }
 
@@ -563,6 +567,7 @@ export class DebugGui {
     s.add(a, 'shadows').name('Mountain shadows').onChange(apply);
     s.add(a, 'shadowSoftness', 0, 4, 0.05).name('Shadow softness').onChange(apply);
     s.add(a, 'sparkle', 0, 3, 0.05).name('Snow sparkle').onChange(apply);
+    s.add(a, 'paintedLight').name('Painted light').listen().onChange(apply);
     const p = f.addFolder('Post-processing');
     p.add(a, 'post').name('Post-processing').onChange(apply);
     p.add(a, 'bloom').name('Bloom').onChange(apply);

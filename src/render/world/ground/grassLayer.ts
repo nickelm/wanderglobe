@@ -1,10 +1,12 @@
 /**
- * The painterly style study's grass carpet (WP-2.49, P-037): grass thick enough to hide the
- * ground near the camera, moving in the weather's wind, in the treatments the study renders
- * side by side. Off by default (`mode` 'off': the layer builds nothing and draws nothing); the
- * render preview's `GRASS` and `TREATMENTS`, the app's `?grass=` and the bench's trials turn it
- * on. WP-2.33 (D-118) is the carpet's eventual home; this is its study, revised after Niklas's
- * review (2026-12-06; WP-2.49's Built note, _Fixes after review_).
+ * The grass carpet (WP-2.49, P-037): grass thick enough to hide the ground near the camera,
+ * moving in the weather's wind. On by default since D-332 (2026-12-06), as the mix (G1 clumps
+ * near, G2 shells beyond) with the kinds by climate; the study's other treatments stay for
+ * comparison: `mode` 'off' builds nothing and draws nothing, and the render preview's `GRASS`
+ * and `TREATMENTS`, the app's `?grass=` and the debug panel pick one; the benches switch it off
+ * as the layer `grass` (`OFF=grass`, `?benchOff=grass`) and on as their trials. WP-2.33 (D-118)
+ * is its eventual home, with a model per kind (D-306); this is the study's carpet, revised after
+ * Niklas's review (2026-12-06; WP-2.49's Built note, _Fixes after review_).
  *
  * - **The field.** A patch round the eye's ground point on a 1 m lattice of the cube face, its
  *   nodes the ground's facts as the terrain's vertices hold them: the height on the finest
@@ -126,6 +128,8 @@ type F = Node<'float'>;
 
 export type GrassMode = 'off' | 'g1' | 'g1d' | 'g2' | 'mix';
 export const GRASS_MODES: readonly GrassMode[] = ['off', 'g1', 'g1d', 'g2', 'mix'];
+/** The treatment drawn by default (D-332): clumps near, shells beyond. */
+export const DEFAULT_GRASS: GrassMode = 'mix';
 
 /** Each treatment: clumps' lattice spacing (m) and range (m), shells' range (m; 0 none). */
 export const GRASS_TREATMENTS: Readonly<
@@ -176,11 +180,18 @@ const TOWN_GREEN_COLOR = [0x7f, 0xa8, 0x60].map((c) => srgbToLinear(c / 255));
 const TOWN_PARK_COLOR = [0x6f, 0x8a, 0x4e].map((c) => srgbToLinear(c / 255));
 
 /**
- * The blades' shade at the base and at the tip round the ground's albedo: the carpet's visible
- * mean stays the ground's (WP-2.49's color check).
+ * The blades' shade at the base and at the tip round the ground's albedo (D-304: the carpet
+ * takes the ground's color, and its visible mean stays near the ground's; WP-2.49's color check).
+ * The tip contrast (`GrassLayer.contrast`, D-332) widens the ramp by TIP_CONTRAST_STEP per unit,
+ * the roots darker and the tips lighter, and warms the tips by TIP_WARMTH per unit (red up, blue
+ * down, toward straw): at 0 the study's ramp of 0.7 to 1.1, at 1 0.64 to 1.25.
  */
 const BASE_SHADE = 0.7;
 const TIP_SHADE = 1.1;
+const TIP_CONTRAST_STEP = { base: -0.06, tip: 0.15 } as const;
+const TIP_WARMTH = 0.05;
+/** The tip contrast drawn by default (D-332), chosen from the sheet of 0, 1 and 2. */
+export const TIP_CONTRAST = 1;
 /** The kinds' shapes: height and width over a meadow clump's, and how much grows (0..1). */
 const KIND = {
   meadow: { height: 1, width: 1 },
@@ -286,10 +297,12 @@ interface Field {
 
 export class GrassLayer {
   readonly group = new Group();
-  /** The treatment drawn; 'off' draws nothing (the default). */
-  mode: GrassMode = 'off';
+  /** The treatment drawn; 'off' draws nothing. The mix by default (D-332). */
+  mode: GrassMode = DEFAULT_GRASS;
   /** The carpet's kinds by climate (heather, scrub, tufts on rock): 1 on, 0 grass alone. */
   readonly kinds = uniform(1);
+  /** The blades' tip contrast: 0 the study's ramp, 1 the default (D-332); see TIP_CONTRAST. */
+  readonly contrast = uniform(TIP_CONTRAST);
   readonly stats = {
     clumps: 0,
     shellTriangles: 0,
@@ -1124,7 +1137,7 @@ export class GrassLayer {
       return p;
     })();
     const tone = mix(0.94, 1.06, attribute('bladeTone', 'float')).mul(toneV);
-    const shade = mix(BASE_SHADE, TIP_SHADE, pow(tipT, 0.8));
+    const shade = this.bladeShade(tipT as F);
     m.colorNode = Fn(() => {
       const albedo = (albedoV as V3).mul(tone).mul(shade) as V3;
       // The ground's normal: the carpet lights as the ground does (P-037).
@@ -1139,6 +1152,21 @@ export class GrassLayer {
       return L.applyAerial(lit.add(glow) as V3, apIn as V3, apTr as V3);
     })();
     return m;
+  }
+
+  /**
+   * A blade's shade at height `h` (0 root, 1 tip) round the ground's albedo, per channel: the
+   * ramp widened by the tip contrast and the tips warmed (D-332).
+   */
+  private bladeShade(h: F): V3 {
+    const c = this.contrast;
+    const t = pow(h, 0.8);
+    const base = c.mul(TIP_CONTRAST_STEP.base).add(BASE_SHADE);
+    const tip = c.mul(TIP_CONTRAST_STEP.tip).add(TIP_SHADE);
+    const warm = c.mul(TIP_WARMTH).mul(t);
+    return vec3(warm.add(1), warm.mul(0.3).add(1), warm.negate().add(1)).mul(
+      mix(base, tip, t),
+    ) as V3;
   }
 
   private shellMaterial(): MeshBasicNodeMaterial {
@@ -1224,11 +1252,7 @@ export class GrassLayer {
       const tone = mix(b2.tone, b1.tone, float(b1.hit));
       const h = clamp(layer.div(max(tall, 1e-3)), 0, 1);
       // The shade turns to the ground's own as the layers sink at the range's end.
-      const shade = mix(
-        float(1),
-        mix(BASE_SHADE, TIP_SHADE, pow(h, 0.8)).mul(mix(0.92, 1.08, tone)),
-        fadeV,
-      );
+      const shade = mix(vec3(1, 1, 1), this.bladeShade(h as F).mul(mix(0.92, 1.08, tone)), fadeV);
       const albedo = (albedoV as V3).mul(shade) as V3;
       const lit = L.shadeDiffuse(albedo, normalize(normalV) as V3, positionWorld as V3);
       return L.applyAerial(lit, apIn as V3, apTr as V3);

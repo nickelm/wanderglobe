@@ -11,8 +11,10 @@
  *   function of the first hit's normal and the puff's seed makes the outline lumpy. The hit
  *   gives the normal and the depth, which the shader writes: puffs cut into each other, the
  *   ground and the models as solids do, with no sorting.
- * - **Toon light.** Three bands of the sun's light by N·L (highlight, midtone, shadow),
- *   the sky's light nearly flat, the moon's as the sun's, and a thin rim of sky light at
+ * - **Soft light.** The sun's light by the painted ramp on N·L (`RAMP.smoke`, WP-2.51) over
+ *   the shadow's floor, where there were three toon bands (highlight, midtone, shadow; still
+ *   drawn with the ramp off, `PlanetLighting.painted` 0), the sky's light nearly flat and
+ *   leaning toward the shadow tint on the shadow side, the moon's as the sun's, and a thin rim of sky light at
  *   the outline; all from `PlanetLighting.at` at the hit, so the puff takes the terrain's
  *   and the clouds' shadows and the zone's light like the ground. Glowing puffs (fire, a
  *   flash, a motor) add their color times the glow and keep only a hint of the bands.
@@ -55,6 +57,7 @@ import {
   vec3,
   vec4,
 } from 'three/tsl';
+import { RAMP } from '../lighting/planetLighting';
 import type { PlanetLighting } from '../lighting/planetLighting';
 import type { PuffBuffers } from './puffCompute';
 
@@ -224,7 +227,7 @@ export function puffMaterial(
     const at = L.at(hit);
     const ndl = dot(n, L.sunDirection);
     const w = 0.04;
-    const band = mix(
+    const toon = mix(
       mix(
         float(TOON_BANDS[0]),
         float(TOON_BANDS[1]),
@@ -233,12 +236,15 @@ export function puffMaterial(
       float(TOON_BANDS[2]),
       smoothstep(TOON_EDGES[1] - w, TOON_EDGES[1] + w, ndl),
     );
+    // The painted ramp (WP-2.51): the same floor and peak, eased between them.
+    const soft = L.ramp(ndl, RAMP.smoke).toVar();
+    const band = mix(toon, float(TOON_BANDS[0]).add(soft.mul(1 - TOON_BANDS[0])), L.painted);
     const moonBand = mix(
       float(TOON_BANDS[0]),
       float(1),
       smoothstep(-0.1, 0.1, dot(n, L.moonDirection)),
     );
-    const sky = at.sky.mul(dot(n, at.up).mul(0.2).add(0.8));
+    const sky = L.shadowSky(at.sky, soft, at, RAMP.smoke).mul(dot(n, at.up).mul(0.2).add(0.8));
     const rim = smoothstep(0.82, 0.9, float(1).sub(abs(dot(n, dir)))).mul(0.45);
     const night = vec3(0.55, 0.65, 1.0).mul(L.nightLight);
     let light = at.sunlight

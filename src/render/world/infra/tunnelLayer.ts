@@ -76,7 +76,7 @@ import type { WorldSeed } from '../../../core/rng';
 import { Vec3d } from '../../../core/vec3d';
 import { linePlanes } from '../../../world/edits/ground';
 import type { Alignments } from '../../../world/networks/alignments';
-import type { PlanetLighting } from '../lighting/planetLighting';
+import type { PlanetLighting, RampClass } from '../lighting/planetLighting';
 import type { TerrainRenderer } from '../terrain/terrainRenderer';
 import { buildTunnelChunk, chunksNear, portalTorches, tunnelChunks, tunnelKey } from './tunnelKit';
 import type { TunnelChunk } from './tunnelKit';
@@ -168,11 +168,16 @@ export class IndoorLight {
  * A model material lit as `litModelMaterial` under the sky and by the tunnel's light under the
  * rock (`IndoorLight`), for figures that walk into a bore.
  */
-export function indoorModelMaterial(L: PlanetLighting, indoor: IndoorLight): MeshBasicNodeMaterial {
+export function indoorModelMaterial(
+  L: PlanetLighting,
+  indoor: IndoorLight,
+  ramp?: RampClass,
+): MeshBasicNodeMaterial {
   const m = new MeshBasicNodeMaterial({ side: DoubleSide });
   const albedo = attribute('color', 'vec3').mul(attribute('ao', 'float')) as V3;
   m.colorNode = Fn(() => {
-    const today = () => L.shadeDiffuse(albedo, normalWorld as V3, positionWorld as V3);
+    const today = () =>
+      L.shadeDiffuse(albedo, normalWorld as V3, positionWorld as V3, undefined, ramp);
     // The painterly study (WP-2.49): the treatment the uniform picks, under the sky.
     const outdoor = (
       painterly.compiled
