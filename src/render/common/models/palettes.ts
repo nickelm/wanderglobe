@@ -29,8 +29,8 @@ export const SCHEMES: Record<string, PatchScheme> = {
     patch: 0.3,
   },
   sandstone: { name: 'Sandstone', colors: ['#B8693C', '#C98D58', '#A65A36'], patch: 0.5 },
-  // Bark of stumps and fallen logs (the near cover kit): flat browns in large patches,
-  // never a bark texture.
+  // Bark of stumps and fallen logs (the near cover kit): browns in large patches, under the
+  // ground cover's bark texture since WP-2.54b (D-355).
   bark: { name: 'Bark', colors: ['#4A3A2C', '#56442F', '#3F3226'], patch: 0.45 },
   // Timber and cloth, for figures and props.
   timber: { name: 'Timber', colors: ['#6B4F32', '#7D5C3A', '#5A4229'], patch: 0.4 },

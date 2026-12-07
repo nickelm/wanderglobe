@@ -1311,7 +1311,7 @@ So: every terrain face takes the smooth normal (D-226); there are no cragginess 
 
 ### D-355 · 2026-12-07 · open · Wood and mushrooms in the paint
 
-**Question.** What do the near kit's stumps, logs and mushrooms look like up close (D-347)? **Today** (WP-2.54b, built). Bark in WP-2.54a's furrowed kind (`barkTone`) along the trunk's axis (a log's along its length), end grain on cut and broken faces (rings round a pale heart and dark checks out from it), faded by the footprint as the bark is; mushrooms a cap lighter toward its top with pale flecks and a pale stem darker at its foot. This replaces `visual-style.md`'s "never a bark texture" on stumps and logs. **Recommendation.** Keep.
+**Question.** What do the near kit's stumps, logs and mushrooms look like up close (D-347)? **Today** (WP-2.54b, built). Bark in WP-2.54a's furrowed kind (`barkTone`) along the trunk's axis (a log's along its length), end grain on cut and broken faces (rings round a pale heart and dark checks out from it), faded by the footprint as the bark is; mushrooms a cap lighter toward its top with pale flecks and a pale stem darker at its foot. Wood is lit as the near trees' trunks are, under the forest's trunk row with its trunk fill (D-341), since the kit's dark bark browns went black on a side turned from the sun. This replaces `visual-style.md`'s "never a bark texture" on stumps and logs. **Recommendation.** Keep.
 
 ### D-356 · 2026-12-07 · open · Ground cover in the paint on by default
 

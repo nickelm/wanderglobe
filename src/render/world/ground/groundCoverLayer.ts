@@ -977,6 +977,24 @@ export class GroundCoverLayer {
         .shadeDiffuse(albedo, litNormal, positionWorld as V3, undefined, ramp)
         .add(bounce)
         .toVar();
+      // Wood (WP-2.54b, D-355) under the forest's trunk row and its trunk fill, as the near
+      // trees' trunks: the kit's dark bark browns otherwise went black on a side from the sun.
+      If(PAINT_COVER.wood.greaterThan(0.5).and(isWood), () => {
+        const at = lighting.at(positionWorld as V3);
+        lit.assign(
+          canopyLight(
+            lighting,
+            albedo,
+            bent,
+            positionWorld as V3,
+            at,
+            normalize(positionWorld.negate()) as V3,
+            0,
+            0,
+            0,
+          ).add(bounce),
+        );
+      });
       // Bushes (WP-2.54b) as soft clumps: a normal round the bush's center, leaf clusters at
       // its scale, the forest's crown row and its rim against a low sun.
       If(PAINT_COVER.bushes.greaterThan(0.5).and(bushy.greaterThan(0.5)), () => {
