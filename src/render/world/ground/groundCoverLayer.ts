@@ -917,11 +917,7 @@ export class GroundCoverLayer {
         tone.assign(mushroomTone(p, float(part.lessThan(4.5)) as F, footprint as F));
       });
       const textured = mix(own.mul(tone), overColor, overShare) as V3;
-      let albedo = switched(
-        max(PAINT_COVER.rocks, PAINT_COVER.wood) as F,
-        textured,
-        own,
-      ) as V3;
+      let albedo = switched(max(PAINT_COVER.rocks, PAINT_COVER.wood) as F, textured, own) as V3;
       // Grass laid flat by a rotor shows its paler side.
       albedo = albedo.mul(smoothstep(0.35, 0.8, bend).mul(tint).mul(0.35).add(1)) as V3;
       // The season browns them as it browns the grass around them (landShading.ts): by how
@@ -998,7 +994,9 @@ export class GroundCoverLayer {
           up as V3,
           az as V3,
         );
-        const leafy = albedo.mul(mix(float(1), leaf.tone.mul(BUSH_LIGHT.lift), tint)) as V3;
+        const leafy = albedo.mul(
+          mix(float(1), mix(float(1), leaf.tone, BUSH_LIGHT.contrast).mul(BUSH_LIGHT.lift), tint),
+        ) as V3;
         const at = lighting.at(positionWorld as V3);
         lit.assign(
           canopyLight(

@@ -180,7 +180,7 @@ export const BUSH_ROUND = 0.75;
  * clump reads green at walking height, not as a dark lump; `lean` how far its clusters turn the
  * normal (WP-2.54a's crowns all the way), so they read as soft lobes, not as scales.
  */
-export const BUSH_LIGHT = { fill: 0.35, lift: 1.2, lean: 0.5 } as const;
+export const BUSH_LIGHT = { fill: 0.35, lift: 1.4, lean: 0.5, contrast: 0.7 } as const;
 
 /**
  * Leaf clusters at a bush's scale: WP-2.54a's `leafTone` with its point and footprint scaled
@@ -307,12 +307,18 @@ export function rockTone(
       uint(0x2c4b9d) as U,
     );
     const wander = mx_noise_float(p.div(big.mul(0.55)).add(3.1) as V3) as F;
-    const crack = smoothstep(0.84, 0.97, c.s).mul(smoothstep(-0.15, 0.2, wander)).mul(crackK);
+    const crack = smoothstep(0.84, 0.97, c.s)
+      .mul(smoothstep(-0.15, 0.2, wander))
+      .mul(crackK);
     const vein = smoothstep(0.04, 0.0, abs(wander.sub(0.3)))
       .mul(smoothstep(0.5, 0.7, hashBitsNode(c.hash, 3)))
       .mul(crackK);
     value.addAssign(grain.add(speck));
-    dark.assign(float(1).sub(crack.mul(L.crackDark)).mul(float(1).sub(vein.mul(0.45))));
+    dark.assign(
+      float(1)
+        .sub(crack.mul(L.crackDark))
+        .mul(float(1).sub(vein.mul(0.45))),
+    );
     // Lichen and moss in patches of a cellular noise: lichen at the patches' hearts, moss on the
     // patches the hash leaves it, one color per lichen patch.
     const lc = clumpsAt(p as V3, float(L.lichen) as F, uint(0x71a3e5) as U);
@@ -334,7 +340,11 @@ export function rockTone(
     .add(vec3(1.0, 0.85, 0.7).mul(m))
     .mul(value.mul(dark)) as V3;
   const share = max(lichen, moss).mul(float(1).sub(size.mul(0.6)));
-  const over = mix(lichenColor, vec3(...L.moss), clamp(moss.div(max(lichen.add(moss), 1e-4)), 0, 1));
+  const over = mix(
+    lichenColor,
+    vec3(...L.moss),
+    clamp(moss.div(max(lichen.add(moss), 1e-4)), 0, 1),
+  );
   return { tone, over: over as V3, share: share as F };
 }
 
@@ -354,14 +364,14 @@ export function woodTone(p: V3, end: F, footprint: F): V3 {
   const bark = barkTone(p, float(BARK.furrowed) as F, footprint);
   const r = length(vec3(p.x, 0, p.z)) as F;
   const around = atan(p.z, p.x);
-  const wobble = mx_noise_float(vec3(cos(around).mul(2), p.y.mul(3), sin(around).mul(2)) as V3) as F;
+  const wobble = mx_noise_float(
+    vec3(cos(around).mul(2), p.y.mul(3), sin(around).mul(2)) as V3,
+  ) as F;
   const ringK = smoothstep(WOOD_LOOK.ringFade[1], WOOD_LOOK.ringFade[0], footprint);
   const ring = smoothstep(0.75, 0.95, fract(r.div(WOOD_LOOK.ring).add(wobble.mul(0.8))));
-  const check = smoothstep(
-    0.93,
-    1.0,
-    cos(around.mul(WOOD_LOOK.checks).add(wobble.mul(2.2))),
-  ).mul(smoothstep(0.03, 0.12, r));
+  const check = smoothstep(0.93, 1.0, cos(around.mul(WOOD_LOOK.checks).add(wobble.mul(2.2)))).mul(
+    smoothstep(0.03, 0.12, r),
+  );
   const heart = smoothstep(0.12, 0.0, r).mul(0.12);
   const grain = float(1.06)
     .add(heart)
