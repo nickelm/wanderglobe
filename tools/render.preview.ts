@@ -2335,7 +2335,9 @@ it('renders preview views', async () => {
           part !== 'veg0' &&
           part !== 'veg1' &&
           part !== 'cover0' &&
-          part !== 'cover1'
+          part !== 'cover1' &&
+          part !== 'water0' &&
+          part !== 'water1'
         )
           throw new RangeError(
             `TREATMENTS: ${part} is none of ${OBJECT_STYLES}, ${GRASS_MODES}, tips<n>, ${SAGA_SHOTS}, ${LIGHT_SHOTS}`,
@@ -4613,8 +4615,15 @@ it('renders preview views', async () => {
       if (parts.includes('cover0')) setCoverPaint(false);
       else if (parts.includes('cover1')) setCoverPaint(true);
       // `water0` the grass carpet in rivers and on beaches as before (D-357, D-358), `water1` not.
-      if (parts.includes('water0')) setCarpetWater(false);
-      else if (parts.includes('water1')) setCarpetWater(true);
+      if (parts.includes('water0') || parts.includes('water1')) {
+        setCarpetWater(parts.includes('water1'));
+        // The carpet's field is built afresh: until its nodes are all computed.
+        for (let f = 0; f < 300; f++) {
+          scene.render(0);
+          await gpu.finish();
+          if (f > 2 && scene.grass.stats.pending === 0) break;
+        }
+      }
       const style = parts.find((p) => OBJECT_STYLES.includes(p as ObjectStyle)) as
         ObjectStyle | undefined;
       const grass = parts.find((p) => GRASS_MODES.includes(p as GrassMode)) as
