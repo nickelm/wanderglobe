@@ -77,7 +77,6 @@ import {
   normalize,
   positionWorld,
   pow,
-  select,
   sin,
   smoothstep,
   storage,
@@ -90,7 +89,7 @@ import {
 } from 'three/tsl';
 import { placeCameraRelative } from '../../common/cameraRelative';
 import { cubeFaceUvToDirection, directionToCubeFace } from '../../../core/coords';
-import { MAX_TILE_LEVEL, tileForDirection, TILE_TEXELS } from '../../../core/tiles';
+import { MAX_TILE_LEVEL, tileForDirection } from '../../../core/tiles';
 import type { TileKey } from '../../../core/tiles';
 import type { CubeFace } from '../../../core/coords';
 import { Vec3d } from '../../../core/vec3d';
@@ -98,20 +97,12 @@ import { LAPSE_RATE } from '../../../world/climate';
 import { NO_LAKE } from '../../../world/gpu/tileSynth';
 import type { TileData } from '../../../world/gpu/tileSynth';
 import { airVelocity } from '../../../world/weather/wind';
-import { FARMABLE_BIOMES, srgbToLinear } from '../../common/palette';
 import { habitabilityAt } from '../../common/habitabilityTexture';
 import { latticeHashNode } from '../../common/latticeHash';
 import { earthElevationNode } from '../../common/seasons';
-import {
-  colorFor,
-  dataHeight,
-  dataTileFor,
-  forestDensityAt,
-  lakeSampler,
-  mapSample,
-  organicMaterialAt,
-} from '../../common/terrain/tileMesh';
+import { dataTileFor, lakeSampler } from '../../common/terrain/tileMesh';
 import { TOWN_GREEN, TOWN_PARK } from '../city/cityLayer';
+import { groundFacts, groundRootNode, ROOT_INPUTS } from './groundRoots';
 import { coverClass } from '../infra/roadProfile';
 import type { CoverClass } from '../infra/roadProfile';
 import type { InfraScene } from '../infra/infraScene';
@@ -176,9 +167,6 @@ const WIND_WAVE = 14;
 const WIND_SWELL = 3 * WIND_WAVE;
 const WAVE_SPEED = [0.45, 0.4] as const;
 const STIR = 1.7;
-/** A town green's and a park's ground (sRGB `#7FA860`, `#6F8A4E`, cityGround.ts), linear. */
-const TOWN_GREEN_COLOR = [0x7f, 0xa8, 0x60].map((c) => srgbToLinear(c / 255));
-const TOWN_PARK_COLOR = [0x6f, 0x8a, 0x4e].map((c) => srgbToLinear(c / 255));
 
 /**
  * The blades' shade at the base and at the tip round the ground's albedo (D-304: the carpet
@@ -274,7 +262,7 @@ const DONE = 1;
 const MISSING = 2;
 
 /** The field's per-node inputs, four floats each, as the compute pass reads them. */
-const INPUTS = ['pos', 'up', 'color', 'landform', 'slope', 'wrapped'] as const;
+const INPUTS = ROOT_INPUTS;
 type InputName = (typeof INPUTS)[number];
 
 /** The field round the eye: nodes on the cube face's 1 m lattice. */
@@ -586,10 +574,6 @@ export class GrassLayer {
       }
     >();
     const d = new Vec3d();
-    const e0 = new Vec3d();
-    const e1 = new Vec3d();
-    const tu = new Vec3d();
-    const tv = new Vec3d();
     const tuft = coverClass('cover-tuft');
     let count = 0;
     while (f.next < f.queue.length) {
@@ -600,7 +584,7 @@ export class GrassLayer {
       const b = Math.floor(k / f.n);
       cubeFaceUvToDirection(f.face as CubeFace, (f.i0 + a) / f.scale, (f.j0 + b) / f.scale, d);
       this.dirty = true;
-      const { pos, up, color, landform, slope, wrapped } = f.data;
+      const { pos, up, slope, wrapped } = f.data;
       const h = this.terrain.displaySurfaceAt(d) ?? 0;
       const r = R + h;
       const px = d.x * r;
@@ -635,71 +619,18 @@ export class GrassLayer {
       }
       f.state[k] = DONE;
       if (h <= 0.05) continue;
-      const size = TILE_TEXELS << t.level;
-      const cuv = directionToCubeFace(d);
-      const sx = cuv.u * size - t.x * TILE_TEXELS;
-      const sy = cuv.v * size - t.y * TILE_TEXELS;
-      const [fx, fy] = mapSample(t, tile.data.key, sx, sy);
-      // The slope as the finest tiles' vertices take it: the data's graded height a sample of
-      // their level each way, without the render detail (tileMesh.ts), so rock and snow fall
-      // where the terrain draws them.
-      const step = 2 ** (dk.level - t.level);
-      const span = TILE_TEXELS << dk.level;
-      const graded = tile.grade;
-      const at = (x: number, y: number, out: Vec3d) => {
-        cubeFaceUvToDirection(
-          dk.face as CubeFace,
-          (dk.x * TILE_TEXELS + x) / span,
-          (dk.y * TILE_TEXELS + y) / span,
-          out,
-        );
-        const raw = dataHeight(tile.data, x, y);
-        return graded ? graded(out, raw) : raw;
-      };
-      const gu = at(fx + step, fy, e1) - at(fx - step, fy, e0);
-      tu.copy(e1).sub(e0);
-      const du = Math.max(tu.length() * R, 1e-6);
-      const gv = at(fx, fy + step, e1) - at(fx, fy - step, e0);
-      tv.copy(e1).sub(e0);
-      const dv = Math.max(tv.length() * R, 1e-6);
-      tu.normalize();
-      tv.normalize();
-      const sU = gu / du;
-      const sV = gv / dv;
-      slope[k * 4] = tu.x * sU + tv.x * sV;
-      slope[k * 4 + 1] = tu.y * sU + tv.y * sV;
-      slope[k * 4 + 2] = tu.z * sU + tv.z * sV;
-      const mat = organicMaterialAt(tile.data, t, Math.round(sx), Math.round(sy), fx, fy);
-      let rgb = colorFor('biome', h, mat, t.level, false, opts.reliefScale);
-      // The zone's shift, as the vertices take it (tileMesh.ts).
-      if (opts.zoneShift)
-        rgb = opts.zoneShift.blend(
-          rgb,
-          t.face,
-          t.x * TILE_TEXELS + Math.round(sx),
-          t.y * TILE_TEXELS + Math.round(sy),
-          size,
-        );
-      color.set(
-        [
-          srgbToLinear(rgb[0]),
-          srgbToLinear(rgb[1]),
-          srgbToLinear(rgb[2]),
-          forestDensityAt(tile.data, fx, fy),
-        ],
-        k * 4,
-      );
       const hab = this.infra
         ? habitabilityAt(this.infra.habitability, this.infra.habitabilityResolution, d)
         : 0;
-      landform.set(
-        [
-          ((mat >>> 17) & 15) / 15,
-          ((mat >>> 21) & 7) / 7,
-          FARMABLE_BIOMES.has(mat & 0xff) ? 1 : 0,
-          hab,
-        ],
-        k * 4,
+      const { fx, fy } = groundFacts(
+        d,
+        h,
+        { t, dk: tile.t, data: tile.data, grade: tile.grade },
+        opts,
+        R,
+        hab,
+        f.data,
+        k,
       );
       // What keeps grass off whatever the ground's look: water, roads and paving, a town's
       // streets and buildings; a town's greens and parks grow it whatever the cell's forest or
@@ -775,8 +706,6 @@ export class GrassLayer {
    */
   private rootKernel(): ComputeNode {
     const land = this.terrain.land;
-    const paint = this.terrain.paint;
-    const climate = this.terrain.climate;
     const L = this.lighting;
     const u = this.u;
     const read = (name: InputName) =>
@@ -795,86 +724,13 @@ export class GrassLayer {
       const k = instanceIndex;
       If(k.lessThan(u.count), () => {
         const at = (name: InputName) => inputs[name].element(k) as unknown as V4;
-        const P = at('pos').toVar();
-        const U = at('up').toVar();
-        const C = at('color').toVar();
-        const Lf = at('landform').toVar();
-        const S = at('slope').toVar();
-        const W = at('wrapped').toVar();
-        const up = normalize(U.xyz).toVar();
-        const rel = P.xyz.add(u.offset).toVar();
-        const planet = L.planetPosition(rel as V3);
-        const distance = length(rel).toVar();
-        const clim = climate.sampleFine(up as V3).toVar();
-        const g = land.surface(
-          {
-            albedo: C.xyz as V3,
-            slope: S.xyz as V3,
-            height: P.w as F,
-            up: up as V3,
-            climate: clim as V4,
-            wrapped: W.xyz as V3,
-            forest: C.w as F,
-            landform: Lf.xyz as V3,
-            settled: Lf.w as F,
-            fieldPoint: normalize(planet).mul(u.radius) as V3,
-            distance: distance as F,
-          },
-          { footprint: float(0.5) as F, change: W.w as F },
+        const { P, U, Lf, S, W, clim, g, green, cover, albedo } = groundRootNode(
+          this.terrain,
+          L,
+          at,
+          u.offset as unknown as V3,
+          u.radius as unknown as F,
         );
-        const normal = normalize(up.sub(S.xyz)).toVar();
-        // The paint's frame: two directions across the normal, a node apart, for the mips.
-        const t0 = normalize(cross(normal, vec3(0.0001, 1, 0.0002))).toVar();
-        const t1 = cross(normal, t0);
-        // A town's green: the urban ground's green (cityGround.ts) under the paint's town grass,
-        // as the terrain draws it.
-        const green = S.w.greaterThan(0.5);
-        const cover = {
-          snow: g.snow,
-          snowy: g.snowy,
-          rock: g.rock,
-          dry: g.dry,
-          canopy: g.canopy,
-          farm: g.farm,
-          crop: g.crop,
-          base: C.xyz as V3,
-          aridity: Lf.x as F,
-          shore: float(1e4) as F,
-          height: P.w as F,
-          road: float(0) as F,
-          verge: float(0) as F,
-          detail: g.detail,
-          town: float(green) as F,
-          townGrass: float(1) as F,
-        };
-        const p = paint.sample({
-          relative: rel as V3,
-          dx: t0.mul(0.7) as V3,
-          dy: t1.mul(0.7) as V3,
-          height: P.w as F,
-          heightDx: float(0) as F,
-          heightDy: float(0) as F,
-          normal: normal as V3,
-          up: up as V3,
-          distance: distance as F,
-          pixel: float(0.02) as F,
-          pixelMax: float(0.5) as F,
-          mask: float(1) as F,
-          cover,
-          heading: g.heading,
-          explicitLevel: true,
-        });
-        const albedo = mix(
-          g.albedo,
-          select(
-            S.w.greaterThan(1.5),
-            vec3(...(TOWN_PARK_COLOR as [number, number, number])),
-            vec3(...(TOWN_GREEN_COLOR as [number, number, number])),
-          ),
-          float(green),
-        )
-          .mul(p.albedo)
-          .toVar();
         // How much grows: from the paint's covers, as the ground is painted there.
         const w = paintWeights(cover);
         const meadow = w[PAINT_LAYER.grass]!;

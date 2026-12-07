@@ -1,0 +1,251 @@
+/**
+ * The ground's albedo at a root (WP-2.49's grass carpet, D-304; WP-2.54b's ground cover, D-351):
+ * what the terrain's fragment would draw at a point, computed off the terrain in a compute pass
+ * from the facts the finest tiles' vertices hold there, so a plant's root takes the ground's own
+ * shaded color, paint included.
+ *
+ * - **On the CPU** (`groundFacts`): a point's biome color with the zone's shift and its forest
+ *   density, its landform's masks and habitability, and its slope as the finest tiles' vertices
+ *   take it (the data's graded height a sample of their level each way, without the render
+ *   detail), four floats each.
+ * - **On the GPU** (`groundRootNode`): `LandShading.surface` and the painted kit's sample at the
+ *   point, as the terrain's fragment there shades it (no screen derivatives: the footprint and
+ *   the mip given).
+ *
+ * The grass carpet's roots and the cover's roots share both.
+ */
+import type { Node, StorageBufferNode } from 'three/webgpu';
+import { cross, float, length, mix, normalize, select, vec3 } from 'three/tsl';
+import { cubeFaceUvToDirection, directionToCubeFace } from '../../../core/coords';
+import type { CubeFace } from '../../../core/coords';
+import { TILE_TEXELS } from '../../../core/tiles';
+import type { TileKey } from '../../../core/tiles';
+import { Vec3d } from '../../../core/vec3d';
+import type { TileData } from '../../../world/gpu/tileSynth';
+import { FARMABLE_BIOMES, srgbToLinear } from '../../common/palette';
+import {
+  colorFor,
+  dataHeight,
+  forestDensityAt,
+  mapSample,
+  organicMaterialAt,
+} from '../../common/terrain/tileMesh';
+import type { MeshOptions } from '../../common/terrain/tileMesh';
+import type { PlanetLighting } from '../lighting/planetLighting';
+import type { TerrainRenderer } from '../terrain/terrainRenderer';
+
+type V3 = Node<'vec3'>;
+type V4 = Node<'vec4'>;
+type F = Node<'float'>;
+
+/** The per-point inputs of the roots' pass, four floats each. */
+export const ROOT_INPUTS = ['pos', 'up', 'color', 'landform', 'slope', 'wrapped'] as const;
+export type RootInput = (typeof ROOT_INPUTS)[number];
+
+/** A town green's and a park's ground (sRGB `#7FA860`, `#6F8A4E`, cityGround.ts), linear. */
+export const TOWN_GREEN_COLOR = [0x7f, 0xa8, 0x60].map((c) => srgbToLinear(c / 255));
+export const TOWN_PARK_COLOR = [0x6f, 0x8a, 0x4e].map((c) => srgbToLinear(c / 255));
+
+/** Where a point's facts come from: its finest tile, the data tile and the edits over it. */
+export interface FactsTile {
+  /** The finest tile over the point. */
+  t: TileKey;
+  /** Its data tile (`dataTileFor(t)`) and the data. */
+  dk: TileKey;
+  data: TileData;
+  /** The terrain edits' grade on the finest tile, or null. */
+  grade: ((d: Readonly<Vec3d>, h: number) => number) | null;
+}
+
+const e0 = new Vec3d();
+const e1 = new Vec3d();
+const tu = new Vec3d();
+const tv = new Vec3d();
+
+/**
+ * The ground's facts at unit direction `d` (displayed height `h` m) on `tile`, as the finest
+ * tiles' vertices take them, written at float `k * 4` of `slope` (gradient, m per m; the fourth
+ * float left as it is), `color` (the biome's linear color with the zone's shift; the forest's
+ * density) and `landform` (aridity, glaciation, farmable, habitability `hab`). Returns the
+ * point's sample in the data tile.
+ */
+export function groundFacts(
+  d: Readonly<Vec3d>,
+  h: number,
+  tile: FactsTile,
+  opts: MeshOptions,
+  R: number,
+  hab: number,
+  out: { slope: Float32Array; color: Float32Array; landform: Float32Array },
+  k: number,
+): { fx: number; fy: number } {
+  const { t, dk } = tile;
+  const { slope, color, landform } = out;
+  const size = TILE_TEXELS << t.level;
+  const cuv = directionToCubeFace(d);
+  const sx = cuv.u * size - t.x * TILE_TEXELS;
+  const sy = cuv.v * size - t.y * TILE_TEXELS;
+  const [fx, fy] = mapSample(t, tile.data.key, sx, sy);
+  // The slope as the finest tiles' vertices take it: the data's graded height a sample of
+  // their level each way, without the render detail (tileMesh.ts), so rock and snow fall
+  // where the terrain draws them.
+  const step = 2 ** (dk.level - t.level);
+  const span = TILE_TEXELS << dk.level;
+  const graded = tile.grade;
+  const at = (x: number, y: number, out: Vec3d) => {
+    cubeFaceUvToDirection(
+      dk.face as CubeFace,
+      (dk.x * TILE_TEXELS + x) / span,
+      (dk.y * TILE_TEXELS + y) / span,
+      out,
+    );
+    const raw = dataHeight(tile.data, x, y);
+    return graded ? graded(out, raw) : raw;
+  };
+  const gu = at(fx + step, fy, e1) - at(fx - step, fy, e0);
+  tu.copy(e1).sub(e0);
+  const du = Math.max(tu.length() * R, 1e-6);
+  const gv = at(fx, fy + step, e1) - at(fx, fy - step, e0);
+  tv.copy(e1).sub(e0);
+  const dv = Math.max(tv.length() * R, 1e-6);
+  tu.normalize();
+  tv.normalize();
+  const sU = gu / du;
+  const sV = gv / dv;
+  slope[k * 4] = tu.x * sU + tv.x * sV;
+  slope[k * 4 + 1] = tu.y * sU + tv.y * sV;
+  slope[k * 4 + 2] = tu.z * sU + tv.z * sV;
+  const mat = organicMaterialAt(tile.data, t, Math.round(sx), Math.round(sy), fx, fy);
+  let rgb = colorFor('biome', h, mat, t.level, false, opts.reliefScale);
+  // The zone's shift, as the vertices take it (tileMesh.ts).
+  if (opts.zoneShift)
+    rgb = opts.zoneShift.blend(
+      rgb,
+      t.face,
+      t.x * TILE_TEXELS + Math.round(sx),
+      t.y * TILE_TEXELS + Math.round(sy),
+      size,
+    );
+  color.set(
+    [
+      srgbToLinear(rgb[0]),
+      srgbToLinear(rgb[1]),
+      srgbToLinear(rgb[2]),
+      forestDensityAt(tile.data, fx, fy),
+    ],
+    k * 4,
+  );
+  landform.set(
+    [
+      ((mat >>> 17) & 15) / 15,
+      ((mat >>> 21) & 7) / 7,
+      FARMABLE_BIOMES.has(mat & 0xff) ? 1 : 0,
+      hab,
+    ],
+    k * 4,
+  );
+  return { fx, fy };
+}
+
+/**
+ * The ground at one point of the roots' pass, as the terrain's fragment there shades it: `at`
+ * reads the point's inputs (`ROOT_INPUTS`: the position relative to the inputs' anchor and the
+ * raw height; up and the ground's keep; the color and forest; the landform; the slope and 1 on a
+ * town's green, 2 on a park; the wrapped position and the steepness's change), `offset` the
+ * anchor relative to the eye, `radius` the planet's. Inlined: call it inside a compute `Fn`.
+ */
+export function groundRootNode(
+  terrain: TerrainRenderer,
+  L: PlanetLighting,
+  at: (name: RootInput) => V4,
+  offset: V3,
+  radius: F,
+) {
+  const land = terrain.land;
+  const paint = terrain.paint;
+  const climate = terrain.climate;
+  const P = at('pos').toVar();
+  const U = at('up').toVar();
+  const C = at('color').toVar();
+  const Lf = at('landform').toVar();
+  const S = at('slope').toVar();
+  const W = at('wrapped').toVar();
+  const up = normalize(U.xyz).toVar();
+  const rel = P.xyz.add(offset).toVar();
+  const planet = L.planetPosition(rel as V3);
+  const distance = length(rel).toVar();
+  const clim = climate.sampleFine(up as V3).toVar();
+  const g = land.surface(
+    {
+      albedo: C.xyz as V3,
+      slope: S.xyz as V3,
+      height: P.w as F,
+      up: up as V3,
+      climate: clim as V4,
+      wrapped: W.xyz as V3,
+      forest: C.w as F,
+      landform: Lf.xyz as V3,
+      settled: Lf.w as F,
+      fieldPoint: normalize(planet).mul(radius) as V3,
+      distance: distance as F,
+    },
+    { footprint: float(0.5) as F, change: W.w as F },
+  );
+  const normal = normalize(up.sub(S.xyz)).toVar();
+  // The paint's frame: two directions across the normal, a node apart, for the mips.
+  const t0 = normalize(cross(normal, vec3(0.0001, 1, 0.0002))).toVar();
+  const t1 = cross(normal, t0);
+  // A town's green: the urban ground's green (cityGround.ts) under the paint's town grass,
+  // as the terrain draws it.
+  const green = S.w.greaterThan(0.5);
+  const cover = {
+    snow: g.snow,
+    snowy: g.snowy,
+    rock: g.rock,
+    dry: g.dry,
+    canopy: g.canopy,
+    farm: g.farm,
+    crop: g.crop,
+    base: C.xyz as V3,
+    aridity: Lf.x as F,
+    shore: float(1e4) as F,
+    height: P.w as F,
+    road: float(0) as F,
+    verge: float(0) as F,
+    detail: g.detail,
+    town: float(green) as F,
+    townGrass: float(1) as F,
+  };
+  const p = paint.sample({
+    relative: rel as V3,
+    dx: t0.mul(0.7) as V3,
+    dy: t1.mul(0.7) as V3,
+    height: P.w as F,
+    heightDx: float(0) as F,
+    heightDy: float(0) as F,
+    normal: normal as V3,
+    up: up as V3,
+    distance: distance as F,
+    pixel: float(0.02) as F,
+    pixelMax: float(0.5) as F,
+    mask: float(1) as F,
+    cover,
+    heading: g.heading,
+    explicitLevel: true,
+  });
+  const albedo = mix(
+    g.albedo,
+    select(
+      S.w.greaterThan(1.5),
+      vec3(...(TOWN_PARK_COLOR as [number, number, number])),
+      vec3(...(TOWN_GREEN_COLOR as [number, number, number])),
+    ),
+    float(green),
+  )
+    .mul(p.albedo)
+    .toVar();
+  return { P, U, C, Lf, S, W, up, clim, g, normal, green, cover, albedo };
+}
+
+/** A read-only storage view of `n` vec4s. */
+export type RootBuffer = StorageBufferNode<'vec4'>;
