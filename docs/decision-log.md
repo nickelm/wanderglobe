@@ -1293,6 +1293,30 @@ So: every terrain face takes the smooth normal (D-226); there are no cragginess 
 
 **Question** (Niklas, 2026-12-07: "I think the forests as a rule are too dense. It is hard to walk through them if collision had been on. Study for the future: how to maintain dense foliage while thinning out trunks somewhat."). How does a forest keep a closed, dense canopy seen from outside while leaving room to walk between the trunks? **Today.** Not studied; P-041 takes the question. **Recommendation.** None yet; P-041 proposes one before WP-2.33 adds collision classes.
 
+### D-351 · 2026-12-07 · open · The cover's roots take the ground's albedo
+
+**Question.** How does a plant of the ground cover meet the ground without a seam (WP-2.54b; WP-2.54's _done when_, stills 1 and 2)? **Today** (WP-2.54b, built). Per rooted item drawn (tufts, flowers, tussocks, reeds, bushes, ferns; not rock, wood or mushrooms), a compute pass computes the ground's albedo and normal where it stands, as the terrain's fragment shades it there, paint included, by the grass carpet's own function (`groundRoots.ts`, shared with WP-2.49's carpet, D-304), from facts the CPU takes once per placed cell; it runs after each fill and every 0.5 s. A blade takes that albedo at its root, 0.9 of it at the very root, and turns to its own color by 35% of its height (a bush by 20%, `ROOTS`). **Recommendation.** Keep, on by default.
+
+### D-352 · 2026-12-07 · open · Grass-like cover lit through the ground's normal
+
+**Question.** Should grass, flowers, reeds and ferns shade as the ground they grow from rather than by their blades' own facets? **Today** (WP-2.54b, built). Their lighting normal leans 35% (`UPRIGHT`) from the blade's own toward the ground's, and their ramp row as far toward the ground's (0.10, 0.15), so a tuft takes its meadow's light and keeps some shade of its own; bushes, rocks and wood keep their own normals. A larger share (0.85 was tried) made tufts vanish into a bright meadow at walking height. **Recommendation.** Keep 35%; raise it only if a still shows blades as dark specks on sunlit ground.
+
+### D-353 · 2026-12-07 · open · Bushes as clumps, more bushes and the understory
+
+**Question.** How do bushes look, and where do more of them grow (Niklas, 2026-12-07: "Will also need bushes and so on")? **Today** (WP-2.54b, built). The cover's bushes are lit as soft clumps: the normal turned 75% to the one round the bush's middle, WP-2.54a's leaf clusters at a 0.35 m cell with half their lean, the forest's crown row and its transmitted rim (`canopyLight`), a fill of 0.35 on the shaded side and the leaves lifted 1.2. The forest's shrubs and hedges take the leaf clusters at a 0.6 m cell instead of the trees' 2 m. With the understory on (`more`): meadows add 0.022 bushes per slot, scrub 0.05 dry bushes, desert 0.012, moor and tundra 0.012, alpine 0.01; and the forest's fringe, its clearings and the first 0.12 of density under its canopy add bushes, ferns, stumps, logs, mushrooms and stones (`UNDERSTORY`). This places WP-2.31's near kit, which WP-2.33 was to place: only in slots the cover left empty (`coverExtra`), so every item placed before stays as it was. The cover stays within P-022's budget (23 kinds, under 24 draws); the cover is placed per view and not cached, so no `GENERATOR_VERSION` change. **Recommendation.** Keep; WP-2.33 takes over the near kit's placement under the trees when it comes, from these mixes.
+
+### D-354 · 2026-12-07 · open · Rock in the paint
+
+**Question.** What procedural texture do rocks take (D-347)? **Today** (WP-2.54b, built; `rockTone`). In the rock's own frame: each facet its own tone and a broad mottle, out to 0.4 m per pixel (the landform props, seven times larger in their cells, to 2.8 m); near, under 8 cm per pixel (props 56 cm), one octave of grain, light and dark speckle, broken cracks along the borders of a cellular noise, a vein, and patches of lichen (gray-green, yellow, orange where dry) by moisture and cold and of moss on upward faces where wet and not frozen, faded to their mean share; beds and partings on sandstone pillars. Far, the rock costs one noise and a hash; the near tier runs only where it shows (Niklas's G14 measure of WP-2.54a, 2026-12-07). **Recommendation.** Keep; measure each part on the G14 (`OFF=rocks`).
+
+### D-355 · 2026-12-07 · open · Wood and mushrooms in the paint
+
+**Question.** What do the near kit's stumps, logs and mushrooms look like up close (D-347)? **Today** (WP-2.54b, built). Bark in WP-2.54a's furrowed kind (`barkTone`) along the trunk's axis (a log's along its length), end grain on cut and broken faces (rings round a pale heart and dark checks out from it), faded by the footprint as the bark is; mushrooms a cap lighter toward its top with pale flecks and a pale stem darker at its foot. This replaces `visual-style.md`'s "never a bark texture" on stumps and logs. **Recommendation.** Keep.
+
+### D-356 · 2026-12-07 · open · Ground cover in the paint on by default
+
+**Question.** Is WP-2.54b on by default? **Today.** On: `?paintCover=off` (or a list of parts on: `roots,up,bushes,more,rocks,wood`), the debug panel's _Ground cover in the paint_, `OFF=paintCover` and one `OFF=` per part in both benchmarks, `PAINT_COVER=` and `TREATMENTS=cover0,cover1` in the render preview. With every part off the frame is the one before. **Recommendation.** On by default; switch off parts the G14 prices too high against P-037's 0.6 ms, which WP-2.54a alone already exceeds (+5.2 ms on the walk at 5121 x 2160).
+
 ## Decisions on P-027, living adventurers
 
 Niklas changed the design on 2026-12-01: the world is populated by simulated adventurers in one shared timeline, and the player controls adventurers of one faction. D-148 to D-156 record his decisions; P-027 (`docs/proposals/P-027-living-adventurers.md`) fills them in, and `docs/design.md` (version 0.2, Sections 1, 2, 6 to 8, 10 to 15, 17 and 18) carries them. No code changes with them.
