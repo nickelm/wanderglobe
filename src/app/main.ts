@@ -13,8 +13,9 @@
  * treatments, WP-2.49), ?grass=off|g1|g1d|g2|mix (the grass carpet, the mix by default since
  * D-332; ?grassTips= its tip contrast, 0 the study's), ?saga=air,glow (the painted saga's
  * prototypes, WP-2.49's revised scope; `saga` for both), ?vegetation=off (the trees and the forest
- * floor before WP-2.54a; or a list of the parts on: bark, leaves, light, floor), ?light=lambert (today's light before
- * WP-2.51's painted ramp, for comparison).
+ * floor before WP-2.54a; or a list of the parts on: bark, leaves, light, floor), ?paintCover=off (the ground
+ * cover, bushes and rocks before WP-2.54b; or a list of the parts on: roots, up, bushes, more, rocks,
+ * wood), ?light=lambert (today's light before WP-2.51's painted ramp, for comparison).
  */
 import { SEGMENT_LIST_LEVELS } from '../render/common/water/riverTables';
 import type { BuildScheduler } from '../render/common/buildScheduler';
@@ -168,6 +169,12 @@ import {
   parseForestPaint,
   setForestPaint,
 } from '../render/world/forest/forestPaint';
+import {
+  coverPaintParts,
+  PAINT_COVER_PARTS,
+  parseCoverPaint,
+  setCoverPaint,
+} from '../render/world/ground/coverPaint';
 import { StartScreen } from './startScreen';
 import type { SaveSummary } from './startScreen';
 import { Walker, WalkerFigure, WALKER_INSET, WALKER_RIG } from './walker';
@@ -354,6 +361,9 @@ async function main(): Promise<void> {
   // ?vegetation=bark,leaves,light,floor keeps the parts listed (all on by default).
   if (query.has('vegetation'))
     setForestPaint(globe.terrain.land.forestFloor, parseForestPaint(query.get('vegetation')));
+  // WP-2.54b: ?paintCover=off draws the ground cover, bushes and rocks as before the package;
+  // ?paintCover=roots,up,bushes,more,rocks,wood keeps the parts listed (all on by default).
+  if (query.has('paintCover')) setCoverPaint(parseCoverPaint(query.get('paintCover')));
   const grassWanted = query.get('grass') as GrassMode | null;
   if (grassWanted && GRASS_MODES.includes(grassWanted)) globe.grass.mode = grassWanted;
   const grassTips = Number(query.get('grassTips') ?? NaN);
@@ -1668,6 +1678,15 @@ async function main(): Promise<void> {
       globe.terrain.land.forestFloor,
       FOREST_PAINT_PARTS.filter((p) => v[p]),
     ),
+  );
+  // WP-2.54b's parts: roots, up normals, bushes, more bushes and the understory, rock, wood.
+  const on = coverPaintParts();
+  const paintCover = Object.fromEntries(PAINT_COVER_PARTS.map((p) => [p, on.includes(p)])) as Record<
+    (typeof PAINT_COVER_PARTS)[number],
+    boolean
+  >;
+  gui.addCoverPaintControls(paintCover, (v) =>
+    setCoverPaint(PAINT_COVER_PARTS.filter((p) => v[p])),
   );
   let audioHeld = false;
   const holdAudio = () => {

@@ -143,6 +143,12 @@ describe('the benchmark layer switch', () => {
     const { FOREST_PAINT } = await import('../src/render/world/forest/forestPaint');
     expect(Object.values(FOREST_PAINT).map((x) => x.value)).toEqual([0, 0, 0]);
     for (const x of Object.values(FOREST_PAINT)) x.value = 1;
+    // WP-2.54b's ground cover in the paint: likewise, its placement switch too.
+    const { PAINT_COVER, COVER_PLACEMENT, setCoverPaint } =
+      await import('../src/render/world/ground/coverPaint');
+    expect(Object.values(PAINT_COVER).map((x) => x.value)).toEqual([0, 0, 0, 0, 0]);
+    expect(COVER_PLACEMENT.more).toBe(0);
+    setCoverPaint(true);
     expect(s.pipeline.volumetricsEnabled).toBe(false);
     // WP-2.36b's cells and portals.
     expect(s.portalCulling).toBe(false);

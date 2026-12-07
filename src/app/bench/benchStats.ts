@@ -8,6 +8,7 @@ import type { WorldScene } from '../../render/world/worldScene';
 import { enablePainterly, setObjectStyle } from '../../render/common/models/painterly';
 import { enableSagaStudy } from '../../render/world/sagaStudy';
 import { FOREST_PAINT, setForestPaint } from '../../render/world/forest/forestPaint';
+import { coverPaintParts, setCoverPaint } from '../../render/world/ground/coverPaint';
 
 /** The scene's sections timed per frame: a label, the object and its method. */
 export const SECTIONS: readonly [string, (s: WorldScene) => object, string][] = [
@@ -239,7 +240,11 @@ export function summarizeTerrain(frames: readonly { terrain: TerrainCounters }[]
  * treatments are trials). WP-2.54a's: `vegetation` (all four of its parts, the trees and the
  * forest floor as before it), and each part alone: `bark`, `leaves` (the leaf clusters on the
  * crowns and impostors), `forestLight` (the forest's ramp rows, shadow tint and transmitted
- * rim) and `floor` (the forest floor and its tufts in the grass carpet).
+ * rim) and `floor` (the forest floor and its tufts in the grass carpet). WP-2.54b's: `paintCover`
+ * (all six of its parts, the ground cover, bushes and rocks as before it), and each part alone:
+ * `coverRoots`, `coverUp`, `bushes` (the bushes and shrubs as clumps), `understory` (more bushes
+ * and the understory, placed again), `rocks` (rock on the cover's stones and the landform props)
+ * and `wood` (wood and mushrooms).
  */
 export const BENCH_LAYERS: Record<string, (s: WorldScene) => void> = {
   terrain: (s) => (s.terrain.landMaterial.visible = false),
@@ -256,6 +261,15 @@ export const BENCH_LAYERS: Record<string, (s: WorldScene) => void> = {
   leaves: () => (FOREST_PAINT.leaves.value = 0),
   forestLight: () => (FOREST_PAINT.light.value = 0),
   floor: (s) => (s.terrain.land.forestFloor.value = 0),
+  // WP-2.54b's ground cover, bushes and rocks in the paint (coverPaint.ts): uniforms, but for
+  // `understory`, which places the cover again.
+  paintCover: () => setCoverPaint(false),
+  coverRoots: () => setCoverPaint(coverPaintParts().filter((p) => p !== 'roots')),
+  coverUp: () => setCoverPaint(coverPaintParts().filter((p) => p !== 'up')),
+  bushes: () => setCoverPaint(coverPaintParts().filter((p) => p !== 'bushes')),
+  understory: () => setCoverPaint(coverPaintParts().filter((p) => p !== 'more')),
+  rocks: () => setCoverPaint(coverPaintParts().filter((p) => p !== 'rocks')),
+  wood: () => setCoverPaint(coverPaintParts().filter((p) => p !== 'wood')),
   cover: (s) => (s.groundCover.enabled = false),
   // The grass carpet (WP-2.49, on by default since D-332).
   grass: (s) => (s.grass.mode = 'off'),
