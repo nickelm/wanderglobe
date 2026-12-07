@@ -7,6 +7,7 @@
 import type { WorldScene } from '../../render/world/worldScene';
 import { enablePainterly, setObjectStyle } from '../../render/common/models/painterly';
 import { enableSagaStudy } from '../../render/world/sagaStudy';
+import { FOREST_PAINT, setForestPaint } from '../../render/world/forest/forestPaint';
 
 /** The scene's sections timed per frame: a label, the object and its method. */
 export const SECTIONS: readonly [string, (s: WorldScene) => object, string][] = [
@@ -235,7 +236,10 @@ export function summarizeTerrain(frames: readonly { terrain: TerrainCounters }[]
  * `canopyPaint` (the shell's painted clumps, shaded as before). WP-2.51's: `ramp` (the
  * painted light: every lit material by pure Lambert, without the shadow tint, as before it;
  * P-037's switch name). D-332's: `grass` (the grass carpet, on by default since then; its
- * treatments are trials).
+ * treatments are trials). WP-2.54a's: `vegetation` (all four of its parts, the trees and the
+ * forest floor as before it), and each part alone: `bark`, `leaves` (the leaf clusters on the
+ * crowns and impostors), `forestLight` (the forest's ramp rows, shadow tint and transmitted
+ * rim) and `floor` (the forest floor and its tufts in the grass carpet).
  */
 export const BENCH_LAYERS: Record<string, (s: WorldScene) => void> = {
   terrain: (s) => (s.terrain.landMaterial.visible = false),
@@ -246,6 +250,12 @@ export const BENCH_LAYERS: Record<string, (s: WorldScene) => void> = {
   canopyPaint: (s) => (s.terrain.canopy.paint.value = 0),
   // WP-2.51's painted light: today's Lambert and no shadow tint (a uniform, no new shaders).
   ramp: (s) => (s.lighting.painted.value = 0),
+  // WP-2.54a's vegetation in the paint (forestPaint.ts), all uniforms: no new shaders.
+  vegetation: (s) => setForestPaint(s.terrain.land.forestFloor, false),
+  bark: () => (FOREST_PAINT.bark.value = 0),
+  leaves: () => (FOREST_PAINT.leaves.value = 0),
+  forestLight: () => (FOREST_PAINT.light.value = 0),
+  floor: (s) => (s.terrain.land.forestFloor.value = 0),
   cover: (s) => (s.groundCover.enabled = false),
   // The grass carpet (WP-2.49, on by default since D-332).
   grass: (s) => (s.grass.mode = 'off'),

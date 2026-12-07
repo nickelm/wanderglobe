@@ -94,6 +94,9 @@
  *          selection counts (WP-2.13a, D-144; 0 turns it off),
  *        OFF=cover,trees and TRY=prepass switch layers off and trials on, as in the terrain
  *          benchmark (BENCH_LAYERS, BENCH_TRIALS in src/app/bench/benchStats.ts),
+ *        VEGETATION=off draws the trees and the forest floor before WP-2.54a (as OFF=vegetation),
+ *          VEGETATION=bark,leaves,light,floor keeps the parts listed; TREATMENTS=veg0,veg1
+ *          renders each view without and with them,
  *        LIGHT=lambert draws today's light, before WP-2.51's painted ramp (as TRY=lambert);
  *          TREATMENTS=lambert,painted renders each view in both lights; SAGA_SUN=noon,low
  *          renders VIEWS=saga's stills at noon and with the sun 8° up to the side in place of
@@ -109,6 +112,7 @@
  */
 import { RENDER_DETAIL } from '../src/render/common/terrain/tileMesh';
 import { prepareTrials, switchOff, switchOn } from '../src/app/bench/benchStats';
+import { parseForestPaint, setForestPaint } from '../src/render/world/forest/forestPaint';
 import { enableSagaStudy, SAGA_TRIALS, sagaTrialNames } from '../src/render/world/sagaStudy';
 
 /** The painted saga's shots in TREATMENTS (WP-2.49): today's look, each prototype, all three. */
@@ -2293,7 +2297,9 @@ it('renders preview views', async () => {
           !GRASS_MODES.includes(part as GrassMode) &&
           !/^tips\d+(\.\d+)?$/.test(part) &&
           !SAGA_SHOTS.includes(part) &&
-          !LIGHT_SHOTS.includes(part)
+          !LIGHT_SHOTS.includes(part) &&
+          part !== 'veg0' &&
+          part !== 'veg1'
         )
           throw new RangeError(
             `TREATMENTS: ${part} is none of ${OBJECT_STYLES}, ${GRASS_MODES}, tips<n>, ${SAGA_SHOTS}, ${LIGHT_SHOTS}`,
@@ -2480,6 +2486,10 @@ it('renders preview views', async () => {
   if (process.env.LIGHT === 'lambert') scene.lighting.painted.value = 0;
   else if (process.env.LIGHT && process.env.LIGHT !== 'painted')
     throw new RangeError(`LIGHT: ${process.env.LIGHT} is neither lambert nor painted`);
+  // VEGETATION=off: the trees and the forest floor before WP-2.54a; or the parts on, a list of
+  // bark, leaves, light, floor (all on by default).
+  if (process.env.VEGETATION !== undefined)
+    setForestPaint(scene.terrain.land.forestFloor, parseForestPaint(process.env.VEGETATION));
   // Mountain shadows from the global heights; SHADOW=0 leaves them out.
   // SPARKLE=0 leaves the snow's glints out; WET=x (0..1) wets the ground whatever the weather.
   if (process.env.SHADOW !== '0') scene.shadows.setHeights(global.height, global.n);
@@ -4490,6 +4500,9 @@ it('renders preview views', async () => {
       // The light (WP-2.51): each shot that names one sets it.
       if (parts.includes('lambert')) scene.lighting.painted.value = 0;
       else if (parts.includes('painted')) scene.lighting.painted.value = 1;
+      // WP-2.54a: `veg0` the trees and the forest floor before it, `veg1` with it.
+      if (parts.includes('veg0')) setForestPaint(scene.terrain.land.forestFloor, false);
+      else if (parts.includes('veg1')) setForestPaint(scene.terrain.land.forestFloor, true);
       const style = parts.find((p) => OBJECT_STYLES.includes(p as ObjectStyle)) as
         ObjectStyle | undefined;
       const grass = parts.find((p) => GRASS_MODES.includes(p as GrassMode)) as

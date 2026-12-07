@@ -532,6 +532,24 @@ export class DebugGui {
   }
 
   /**
+   * Adds the Vegetation folder (WP-2.54a): the trees' bark and leaf clusters, the forest's
+   * painted light and transmitted rim, and the forest floor, each on or off (all on by default;
+   * all off is the look before the package).
+   */
+  addVegetationControls(
+    v: { bark: boolean; leaves: boolean; light: boolean; floor: boolean },
+    changed: (v: { bark: boolean; leaves: boolean; light: boolean; floor: boolean }) => void,
+  ): void {
+    const f = this.folderBeforeStatus('Vegetation in the paint');
+    const apply = () => changed(v);
+    f.add(v, 'bark').name('Bark').onChange(apply);
+    f.add(v, 'leaves').name('Leaf clusters').onChange(apply);
+    f.add(v, 'light').name('Forest light and rim').onChange(apply);
+    f.add(v, 'floor').name('Forest floor').onChange(apply);
+    f.close();
+  }
+
+  /**
    * Adds the Atmosphere folder (see `AtmosphereGuiParams`). `changed` applies the values;
    * `weatherChanged` shows another weather.
    */
