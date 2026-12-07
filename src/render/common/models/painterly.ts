@@ -207,7 +207,7 @@ export function brushedAlbedo(albedo: V3, local: V3, localNormal: V3, dist: F): 
  * `relative` is the camera-relative position (the eye at the origin).
  */
 export function paintedLight(L: PlanetLighting, albedo: V3, soft: V3, relative: V3): V3 {
-  const at = L.at(relative);
+  const at = L.at(relative, soft);
   const lambert = L.shadeDiffuse(albedo, soft, relative, at);
   const sunFacing = dot(soft, L.sunDirection);
   const wrapped = smoothstep(-WRAP, WRAP_TO, sunFacing).mul(WRAP_TO);

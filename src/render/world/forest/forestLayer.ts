@@ -1428,7 +1428,7 @@ export class ForestLayer {
       // The forest's light (WP-2.50, canopyPaint.ts), shared with the impostors and the shell:
       // sunlight wrapped round the crown as round a soft mass (D-255), the crown's fill on its
       // side turned from the sun, and a warm rim and light through the leaves under a low sun.
-      const at = lighting.at(positionWorld as V3);
+      const at = lighting.at(positionWorld as V3, lightNormal);
       const lit = canopyLight(
         lighting,
         albedo,

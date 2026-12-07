@@ -981,7 +981,7 @@ export class GroundCoverLayer {
       // Wood (WP-2.54b, D-355) under the forest's trunk row and its trunk fill, as the near
       // trees' trunks: the kit's dark bark browns otherwise went black on a side from the sun.
       If(PAINT_COVER.wood.greaterThan(0.5).and(isWood), () => {
-        const at = lighting.at(positionWorld as V3);
+        const at = lighting.at(positionWorld as V3, bent);
         lit.assign(
           canopyLight(
             lighting,
@@ -1017,7 +1017,7 @@ export class GroundCoverLayer {
         const leafy = base.mul(
           mix(float(1), mix(float(1), leaf.tone, BUSH_LIGHT.contrast).mul(BUSH_LIGHT.lift), tint),
         ) as V3;
-        const at = lighting.at(positionWorld as V3);
+        const at = lighting.at(positionWorld as V3, clumped);
         lit.assign(
           canopyLight(
             lighting,

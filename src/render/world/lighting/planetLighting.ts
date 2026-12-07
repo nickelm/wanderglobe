@@ -379,7 +379,7 @@ export class PlanetLighting {
    * WP-2.78). It multiplies the terrain's shadow in `at`, so the painted ramp's shadow side and
    * tint follow it. Set before materials are built.
    */
-  objectShadow: ((relative: Vec3Node) => Node<'float'>) | null = null;
+  objectShadow: ((relative: Vec3Node, normal?: Vec3Node) => Node<'float'>) | null = null;
   /**
    * Optional measure of how closed and deep the cloud over a planet-centered
    * point is, 0..1 (CloudLayer.overcast): the sky's light on surfaces turns
@@ -566,7 +566,7 @@ export class PlanetLighting {
     albedo: Vec3Node,
     normal: Vec3Node,
     relative: Vec3Node,
-    at: LightAt = this.at(relative),
+    at: LightAt = this.at(relative, normal),
     ramp: RampClass = RAMP.ground,
   ): Vec3Node {
     const sunFacing = dot(normal, this.sunDirection);
@@ -595,9 +595,10 @@ export class PlanetLighting {
    * surface's normal and albedo. A material that shades several layers at one
    * point (land, water, roads) builds this once and passes it to each
    * `shadeDiffuse` call, so the sun's transmittance, the cloud shadow and the
-   * sky light are evaluated once per fragment.
+   * sky light are evaluated once per fragment. `normal`, the shading normal where the
+   * material has one, tells the objects' shadow map which faces are turned from the sun.
    */
-  at(relative: Vec3Node): LightAt {
+  at(relative: Vec3Node, normal?: Vec3Node): LightAt {
     const p = this.planetPosition(relative);
     const up = normalize(p) as Vec3Node;
     let sky = this.atmosphere
@@ -608,7 +609,7 @@ export class PlanetLighting {
     // The objects' shadow (WP-2.78) joins the terrain's: exactly 1 where the map is off.
     let shade = (this.terrainShadow ? this.terrainShadow(p) : null) as Node<'float'> | null;
     if (this.objectShadow) {
-      const objects = this.objectShadow(relative);
+      const objects = this.objectShadow(relative, normal);
       shade = shade ? (shade.mul(objects) as Node<'float'>) : objects;
     }
     const terrainLit = (shade ? shade.toVar() : float(1)) as Node<'float'>;

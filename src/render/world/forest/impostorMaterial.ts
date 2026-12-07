@@ -416,7 +416,7 @@ export function impostorMaterial(d: ImpostorDeps): MeshBasicNodeMaterial {
       normal as V3,
     );
     const lightNormal = normalize(mix(clustered, tUp, skyward)) as V3;
-    const at = lighting.at(positionWorld as V3);
+    const at = lighting.at(positionWorld as V3, lightNormal);
     const lit = canopyLight(
       lighting,
       albedo,

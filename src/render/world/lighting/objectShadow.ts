@@ -25,8 +25,9 @@
  * and blue, never black. Four bilinear comparisons half a texel apart (`blur`) make a 3 × 3
  * filter, softened further by `blur`. The receiver is pushed a texel and a half along its own
  * face's normal (from the position's screen derivatives), and its depth a little nearer the sun
- * (`bias`), so a lit face does not shadow itself; a face turned from the sun takes no shadow
- * from the map (`terminator`), since the painted ramp already shades it softly. Toward the edge of the
+ * (`bias`, and more on a face at a grazing angle to the sun: `slope`), so a lit face does not
+ * shadow itself; a face turned from the sun (by the material's shading normal where it gives
+ * one) takes no shadow from the map (`terminator`), since the painted ramp shades it softly. Toward the edge of the
  * square (`fade`, by the distance along the ground from its center) the shadow fades out
  * smoothly. Outside it, and while the map is off (`on` 0), the lookup returns 1 exactly and
  * costs a uniform branch.
@@ -65,6 +66,7 @@ import {
   Fn,
   If,
   abs,
+  min,
   cross,
   dFdx,
   dFdy,
@@ -222,6 +224,8 @@ export class ObjectShadow {
   readonly normalOffset = uniform(1.5);
   /** The receiver's depth moved toward the sun (m). */
   readonly bias = uniform(0.08);
+  /** The slope-scaled bias's factor: 1 moves it by the filter's reach times the face's tangent. */
+  readonly slope = uniform(1);
   /**
    * The faces the map shades: from N·L 0 (none) to this (fully), so a face turned from the sun
    * keeps the painted ramp's wrapped light and soft terminator rather than its own shadow.
@@ -275,7 +279,7 @@ export class ObjectShadow {
    * The share of the sun's light that reaches a camera-relative point past the objects,
    * 1 in full sun, for `PlanetLighting.at`. Exactly 1 while the map is off or outside it.
    */
-  visibility(relative: V3): F {
+  visibility(relative: V3, normal?: V3): F {
     return Fn(() => {
       const lit = float(1).toVar();
       If(this.on.greaterThan(0.5), () => {
@@ -290,7 +294,6 @@ export class ObjectShadow {
         ).toVar();
         If(fade.lessThan(1), () => {
           const texel = float((2 * this.reach) / this.size);
-          // The face's normal from the position's derivatives, turned toward the sun.
           // The face's normal from the position's derivatives, turned toward the eye: the
           // side of the face that is drawn.
           const n0 = normalize(cross(dFdx(relative), dFdy(relative)));
@@ -301,8 +304,13 @@ export class ObjectShadow {
             .div(2 * this.reach)
             .add(0.5);
           const v = float(0.5).sub(dot(q, this.upAxis).div(2 * this.reach));
+          // A face at a grazing angle to the sun changes its depth from the sun steeply across
+          // the filter's texels: the bias grows with the angle's tangent (`slope`), to 2 m.
+          const cosT = max(abs(nl), 0.05);
+          const tanT = float(1).sub(cosT.mul(cosT)).sqrt().div(cosT);
+          const slope = min(tanT.mul(texel.mul(this.blur.mul(0.5).add(0.5))).mul(this.slope), 2);
           // Distance from the light's camera, nearer by the bias, as the pass stored it.
-          const z = float(DEPTH_REACH).sub(dot(q, this.toSun)).sub(this.bias);
+          const z = float(DEPTH_REACH).sub(dot(q, this.toSun)).sub(this.bias).sub(slope);
           const z01 = z.div(2 * DEPTH_REACH);
           const ref = this.reversed ? float(1).sub(z01) : z01;
           const edge = max(abs(u.sub(0.5)), abs(v.sub(0.5)));
@@ -317,7 +325,10 @@ export class ObjectShadow {
             const square = smoothstep(0.46, 0.5, edge);
             // A face turned from the sun is in its own shade: the painted ramp's soft
             // terminator draws it (WP-2.51), and the map leaves it alone (`turned`).
-            const turned = float(1).sub(smoothstep(0, this.terminator, nl));
+            // The shading normal where the material gives one (the grass carpet's is the
+            // ground's), else the face's.
+            const facing = normal ? dot(normal, this.toSun) : nl;
+            const turned = float(1).sub(smoothstep(0, this.terminator, facing));
             lit.assign(mix(s, float(1), max(max(fade, square), turned)));
           });
         });
