@@ -52,6 +52,12 @@ import {
   vec3,
 } from 'three/tsl';
 import { hashBitsNode } from '../../common/canopyNode';
+import {
+  kitEndGrain,
+  kitRock,
+  MATERIAL_KIT_READY,
+  OBJECT_PAINT,
+} from '../../common/models/materialPaint';
 import { clumpsAt } from '../forest/canopyPaint';
 import { barkTone, BARK, leafTone } from '../forest/forestPaint';
 import { CARPET_WATER, setCarpetWater } from './groundRoots';
@@ -322,7 +328,7 @@ export function rockTone(
   const facet = hash3(floor(n.mul(9.5)) as V3)
     .sub(0.5)
     .mul(L.facet);
-  const m = (mx_noise_float(p.div(big.mul(L.mottle)) as V3) as F).mul(L.mottleSpread).mul(mottleK);
+  const m = float(0).toVar();
   const value = float(1).add(facet).toVar();
   const dark = float(1).toVar();
   // The overlays' amounts: lichen where it is not too dry, most in cool, wet air; moss on faces
@@ -345,9 +351,31 @@ export function rockTone(
     const crackK = smoothstep(L.crackFade[1], L.crackFade[0], footprint.div(big));
     value.addAssign(bedN.mul(0.18).sub(parting.mul(L.bedDark).mul(crackK)));
   });
+  // The objects' painted kit (WP-2.55a, D-347): the near patterns baked, three reads on the
+  // object's planes; the mipmaps fade them with the footprint.
+  const kit = OBJECT_PAINT.rocks.mul(MATERIAL_KIT_READY).greaterThan(0.5);
+  If(kit, () => {
+    const k = kitRock(p, n, footprint, big);
+    m.assign(k.mottle.mul(mottleK));
+    value.mulAssign(k.value);
+    const lichenK = smoothstep(L.lichenFade[1], L.lichenFade[0], footprint.div(big));
+    lichen.assign(mix(float(0.18), k.lichen, lichenK).mul(lichenAmount));
+    moss.assign(mix(float(0.45), k.moss, lichenK).mul(mossAmount));
+    lichenColor.assign(
+      mix(
+        mix(vec3(...l0), vec3(...l1), smoothstep(-0.05, 0.05, k.mottle)),
+        vec3(...l2),
+        smoothstep(0.1, 0.2, k.mottle).mul(smoothstep(0.5, 0.2, wet)),
+      ),
+    );
+  }).Else(() => {
+    m.assign(
+      (mx_noise_float(p.div(big.mul(L.mottle)) as V3) as F).mul(L.mottleSpread).mul(mottleK),
+    );
+  });
   // Near only (the cover's stones within about a hundred meters, the props' within several):
   // grain, speckle, cracks, a vein, and the lichen's and moss's patches.
-  If(footprint.div(big).lessThan(L.crackFade[1]), () => {
+  If(kit.not().and(footprint.div(big).lessThan(L.crackFade[1])), () => {
     const grainK = smoothstep(L.grainFade[1], L.grainFade[0], footprint);
     const speckK = smoothstep(L.speckFade[1], L.speckFade[0], footprint);
     const crackK = smoothstep(L.crackFade[1], L.crackFade[0], footprint.div(big));
@@ -423,21 +451,27 @@ export const WOOD_LOOK = {
 
 export function woodTone(p: V3, end: F, footprint: F, angle: F = float(0) as F): V3 {
   const bark = barkTone(p, float(BARK.furrowed) as F, footprint, angle);
-  const r = length(vec3(p.x, 0, p.z)) as F;
-  const around = atan(p.z, p.x);
-  const wobble = mx_noise_float(
-    vec3(cos(around).mul(2), p.y.mul(3), sin(around).mul(2)) as V3,
-  ) as F;
   const ringK = smoothstep(WOOD_LOOK.ringFade[1], WOOD_LOOK.ringFade[0], footprint);
-  const ring = smoothstep(0.75, 0.95, fract(r.div(WOOD_LOOK.ring).add(wobble.mul(0.8))));
-  const check = smoothstep(0.93, 1.0, cos(around.mul(WOOD_LOOK.checks).add(wobble.mul(2.2)))).mul(
-    smoothstep(0.03, 0.12, r),
-  );
-  const heart = smoothstep(0.12, 0.0, r).mul(0.12);
-  const grain = float(1.06)
-    .add(heart)
-    .sub(ring.mul(0.28).mul(ringK))
-    .sub(check.mul(0.45).mul(ringK));
+  const grain = float(0).toVar();
+  // The objects' painted kit (WP-2.55a): the disk's rings, checks and heart in one read.
+  If(OBJECT_PAINT.wood.mul(MATERIAL_KIT_READY).greaterThan(0.5), () => {
+    const g = kitEndGrain(p, footprint);
+    grain.assign(g.x.sub(g.y.mul(0.28).mul(ringK)).sub(g.z.mul(0.45).mul(ringK)));
+  }).Else(() => {
+    const r = length(vec3(p.x, 0, p.z)) as F;
+    const around = atan(p.z, p.x);
+    const wobble = mx_noise_float(
+      vec3(cos(around).mul(2), p.y.mul(3), sin(around).mul(2)) as V3,
+    ) as F;
+    const ring = smoothstep(0.75, 0.95, fract(r.div(WOOD_LOOK.ring).add(wobble.mul(0.8))));
+    const check = smoothstep(0.93, 1.0, cos(around.mul(WOOD_LOOK.checks).add(wobble.mul(2.2)))).mul(
+      smoothstep(0.03, 0.12, r),
+    );
+    const heart = smoothstep(0.12, 0.0, r).mul(0.12);
+    grain.assign(
+      float(1.06).add(heart).sub(ring.mul(0.28).mul(ringK)).sub(check.mul(0.45).mul(ringK)),
+    );
+  });
   return mix(bark, vec3(1.0, 0.97, 0.9).mul(grain), end) as V3;
 }
 
