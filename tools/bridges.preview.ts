@@ -289,6 +289,7 @@ function toModel(
     color,
     ao,
     outlineNormal: outlineNormals(position, normal),
+    material: new Uint8Array(count).fill(255),
     group: new Uint16Array(count),
     groupNames: ['bridge'],
     emissives: [],

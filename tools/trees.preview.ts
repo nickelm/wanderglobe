@@ -99,6 +99,7 @@ class Scene {
       color: Float32Array.from(this.col),
       ao: Float32Array.from(this.ao),
       outlineNormal: Float32Array.from(this.nrm),
+      material: new Uint8Array(triangles).fill(255),
       group: new Uint16Array(triangles),
       groupNames: [],
       emissives: [],

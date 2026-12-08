@@ -28,6 +28,7 @@
 import { EMISSIVE_COLORS, hexToLinear, MODEL_COLORS, SCHEMES } from './palettes';
 import type { PatchScheme } from './palettes';
 import { MODEL_BUDGETS } from './spec';
+import { materialOfColor } from './materials';
 import type {
   AnimChannel,
   ModelClass,
@@ -64,6 +65,11 @@ export interface BuiltModel {
    * hull stays closed across the model's hard edges.
    */
   outlineNormal: Float32Array;
+  /**
+   * The painted kit's material per triangle (WP-2.55a, `materials.ts`): from its group's color
+   * name or patch scheme; `MATERIAL.none` where it takes no texture.
+   */
+  material: Uint8Array;
   /** Color group index per triangle, into `groupNames`. */
   group: Uint16Array;
   groupNames: string[];
@@ -975,6 +981,7 @@ function finish(spec: ModelSpec, tris: Tri[], options: BuildOptions): BuiltModel
   const normal = new Float32Array(count * 9);
   const color = new Float32Array(count * 9);
   const groupIndex = new Uint16Array(count);
+  const material = new Uint8Array(count);
   const groupNames: string[] = [];
   const schemeId = options.scheme ?? spec.scheme;
   const scheme = schemeId ? SCHEMES[schemeId] : undefined;
@@ -1005,6 +1012,7 @@ function finish(spec: ModelSpec, tris: Tri[], options: BuildOptions): BuiltModel
     let g = groupNames.indexOf(t.group);
     if (g < 0) g = groupNames.push(t.group) - 1;
     groupIndex[i] = g;
+    material[i] = materialOfColor(spec.groups[t.group] ?? t.group, schemeId);
     const vn = t.na ? [t.na, t.nb!, t.nc!] : [n, n, n];
     [t.a, t.b, t.c].forEach((v, k) => {
       position.set(v, i * 9 + k * 3);
@@ -1052,6 +1060,7 @@ function finish(spec: ModelSpec, tris: Tri[], options: BuildOptions): BuiltModel
     color,
     ao,
     outlineNormal: outlineNormals(position, normal),
+    material,
     group: groupIndex,
     groupNames,
     emissives,

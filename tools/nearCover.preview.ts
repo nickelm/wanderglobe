@@ -102,6 +102,7 @@ function scene(items: Placed[], plate: { half: number; check: number }): BuiltMo
     color: Float32Array.from(col),
     ao: Float32Array.from(ao),
     outlineNormal: Float32Array.from(onm),
+    material: new Uint8Array(triangles).fill(255),
     group: new Uint16Array(triangles),
     groupNames: [],
     emissives: [],
