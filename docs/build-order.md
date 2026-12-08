@@ -950,6 +950,37 @@ npm run bench
 
 D-337, decided at WP-2.54a's sign-off (Niklas, 2026-12-07: "trees need to cast a shadow too"). One shadow map from the sun within about 120 m of the walker, snapped to its texels: a depth pass of the casters' own position nodes (the forest's trees with their wind and tiers first, then buildings, props, cover and the walker), a filtered lookup multiplied into the painted light's terrain shadow so the shadow tint follows it; off below the quality governor's top tier if it costs too much. **Done when:** trees, houses and the walker cast soft shadows on the ground and on each other under a low and a high sun, without acne or swimming as the camera moves; the cost is measured on the G14 against a budget Niklas sets.
 
+Built 2026-12-07 (WP-2.78), handed over (D-360 to D-364 open). **The map** (D-360, `lighting/objectShadow.ts`): a depth pass of its own before the frame, from the sun with an orthographic camera, into 2,048² texels over a square 240 m across, centered on the ground 36 m ahead of the eye and snapped to its texels along the light's axes in float64 before it is made camera-relative (Rule 4); only meshes marked as casters draw (`castShadows`, filtered by the renderer's object function), each with a depth-only material carrying its own position node, so the trees sway in their shadows (the forest gives a leaner `castShadowPositionNode` without the air's perspective). **The lookup** in `PlanetLighting.at` multiplies the terrain's shadow, so the ramp's shadow side and cool tint follow it: four bilinear comparisons (a soft filter of about 35 cm), the receiver pushed 1.5 texels along its face's normal and its depth toward the sun by 8 cm plus a slope-scaled bias; a face turned from the sun by its shading normal (the materials now pass it to `at`: the grass carpet's ground normal, the trees' bent normals, the cover's clumped ones) takes no shadow from the map, so the ramp's soft terminator stays; the shadow fades over the last 30% of the reach and at the square's edge. Off under a 1° sun, above 400 m and from the governor's first step down (D-361). **Casters** (D-362): mesh trees, houses, city buildings, bridges, landform props, the cover's stones, logs, stumps, mushrooms and bushes, the walker. **Receivers**: everything lit through `PlanetLighting`: the terrain, the grass carpet and the cover, trees and impostors, buildings, props, the water, the walker. **Switches**: `?shadows=off` or the kinds that cast (`trees,buildings,props,cover,walker`), the debug panel's _Object shadows (trees, houses)_, `OFF=shadows` (or `treeShadows`, `buildingShadows`, `propShadows`, `coverShadows`, `walkerShadows`) in both benchmarks, `SHADOWS=` and `TREATMENTS=shadow0,shadow1` in the render preview, and `SWIM=1` there for the swimming check. **Renders** (`tools/out/wp278/sheets/`, seed 1983, 960 x 540, `index.md`): the village green and the walker on the lane at a high and an 8° sun, the meadow and the figures of saga stills 2 and 8, the forest floor and edge views, before and after, and the swimming check. Under the 8° sun a belt of trees within 200 m shades the whole village green and its near houses, a genuine shadow (checked against the map itself); the conifers' tiers shadow each other in dark notches; the forest floor at noon, darkened by D-343's painted shade, goes very dark with real flecks of sun (D-363). **Swimming**: the map's center moved by a quarter and half a texel with the view held changes the shadowed pixels by at most 0 to 20 levels snapped (the rest is the far grass's own sway), against 51 to 102 unsnapped. **Byte identity**: with `GRAIN=0 GRASS=off PAINT_COVER=off`, `main` (fc1e08c) and `SHADOWS=off` are identical as files in `pw-green`, `pw-walker-low` and the three forest-floor views. **Pass size**: 6 draws at a forest's edge, 10 on the green, 18 on the walk's lane, 29 on a forest floor. **Costs** on lavapipe (seed 1983, the walk, 640 x 352, `STEP=1`, `GROUND=0`, `WARMUP=150`; on, `OFF=shadows`, on again; `tools/out/wp278/bench/`): GPU wait p50 1,969 and 2,108 ms on against 1,781 ms off, 11% and 18% more; draw calls p50 38 and 39 against 32, triangles p50 2.39 and 2.52 M against 1.94 M (the pass draws the casters a second time, about 0.5 M triangles on the walk's lane). The CPU's draw section moves within its run-to-run noise (12.5 and 7.3 ms against 10.0). lavapipe's rasterizer is not the G14's, so the share says only that the pass is not free; the G14's runs below measure it against D-364. **Not verified**: the G14's cost against D-364's recommended 1.0 ms; the browser (the app, the panel's switch and the governor's step were type-checked and unit-tested, not watched); a walk in motion (the swim check holds the view still). No `GENERATOR_VERSION` change.
+
+For the G14 (PowerShell, `npm run build` and `npm run preview` first), the map off, then each kind of caster off alone:
+
+```powershell
+$env:PATHS = "walk,saga"
+$env:TAG = "wp278-on"
+npm run bench
+$env:OFF = "shadows"
+$env:TAG = "wp278-off"
+npm run bench
+$env:OFF = "treeShadows"
+$env:TAG = "wp278-off-trees"
+npm run bench
+$env:OFF = "buildingShadows"
+$env:TAG = "wp278-off-buildings"
+npm run bench
+$env:OFF = "propShadows"
+$env:TAG = "wp278-off-props"
+npm run bench
+$env:OFF = "coverShadows"
+$env:TAG = "wp278-off-cover"
+npm run bench
+$env:OFF = "walkerShadows"
+$env:TAG = "wp278-off-walker"
+npm run bench
+Remove-Item Env:OFF
+$env:TAG = "wp278-on2"
+npm run bench
+```
+
 ### WP-2.55 Painted objects
 
 Smooth normals with creases above about 40° in the model builder; brushed materials per material class (plaster, stone, timber, thatch, tile) in world-space triplanar along each part's axes; color per part with gradients in place of per-face schemes; the ink hull removed (D-287); the walker, props, landform props, bridges, walls, portals, bores and throats repainted; P-028's cozy proportions where Niklas accepts them. Open again since WP-2.49's review (D-328): brushed color as in D-272's treatment B, or homely houses (P-028: chunkier, cozier forms, soft shading, wrapped light, flat color per part with gentle gradients, no brush daubs), the recommendation; with homely houses no brush kit is built, and "brushed materials" above become flat colors with gradients. **Done when:** the walled town (still 6) reads as one painting with the ground; the silhouette check still identifies every model; the town view's budgets hold, at most 0.3 ms net.
