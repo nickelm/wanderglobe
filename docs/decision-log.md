@@ -1453,29 +1453,41 @@ So: every terrain face takes the smooth normal (D-226); there are no cragginess 
 
 **Decided** 2026-12-08 (Niklas: "sign off on all your decisions as recommended"): keep as recommended.
 
-### D-379 · 2026-12-08 · open · Soft normals: a crease of 40° on flat parts and 75° on curved ones, within a part
+### D-379 · 2026-12-08 · holds · Soft normals: a crease of 40° on flat parts and 75° on curved ones, within a part
 
 **Question** (WP-2.55b, P-037: "smooth normals with creases above about 40°"). Which edges of a model shade round and which stay sharp? **Today.** The model builder gives every vertex, besides its face's normal, a soft normal (`BuiltModel.soft`, `builder.ts`): the mean of the distinct face normals that meet at the vertex within the same part and turn from the vertex's own face by less than the part's crease, with the occlusion averaged over the same corners. Boxes, frustums, houses, wings and masts take 40° (`CREASE.flat`), so a box's corners and a roof's ridge stay sharp; lofts, cylinders, blobs, skirts, trunks, arches and columns take 75° (`CREASE.curved`), so a six- or eight-sided column, a round tower or a rock shades round while a cylinder's caps keep their rim. Smoothing never crosses from one part to another, so where two parts meet the seam stays. Trunks and the painterly crowns keep their own normals. The planned houses of the city layer keep their face normals (their walls and roofs meet at 90° and more, past any crease); the cover's stones, logs, stumps and mushrooms smooth with their parts. **Recommendation.** Keep as built; if a tower or a column still reads faceted at the walker's distance, raise its sides in the spec rather than the crease.
 
-### D-380 · 2026-12-08 · open · Color per part: patch schemes blended smoothly, and a gradient of 12% up each part
+**Decided** 2026-12-08 (Niklas: "I recommend your choices so we can sign off and proceed"): keep as recommended.
+
+### D-380 · 2026-12-08 · holds · Color per part: patch schemes blended smoothly, and a gradient of 12% up each part
 
 **Question** (WP-2.55b, P-037: "color per part with gentle gradients in place of per-face schemes"). How does a part's color vary? **Today.** Beside the flat build's one color per face, each vertex carries a soft color (`BuiltModel.tint`): a part in a patch scheme (rock, lichen, timber, burnt, cloth) takes the scheme's colors blended continuously by the same smooth noise at the vertex rather than one color per face's center; and on buildings, figures and craft each group of each part is graded from 0.94 of its color at its lowest point to 1.06 at its highest (`GRADIENT.span`, 0.12), so walls lighten toward the eaves, roofs toward the ridge and the walker's coat toward the shoulders. The planned houses and the walls of the city layer take the same gradient over their walls (ground to eaves), roofs (eaves to ridge) and gables; trees, the cover and the landform props take none, having their own paint. **Recommendation.** Keep 12%; a stronger gradient reads as a lighting error at noon.
 
-### D-381 · 2026-12-08 · open · The painterly study's object treatments retired with the ink hull
+**Decided** 2026-12-08 (Niklas: "I recommend your choices so we can sign off and proceed"): keep as recommended.
+
+### D-381 · 2026-12-08 · holds · The painterly study's object treatments retired with the ink hull
 
 **Question** (WP-2.55b, D-287). WP-2.49's study built the objects' shaders three ways (A today's, B brushed with a thin own-tone outline, C brushed without), behind `?objects=` and the benchmark's trials `objectsA` to `objectsC`. D-287 dropped the ink, D-328 chose homely houses without brush daubs, and the soft forms replace the study's soft shading. **Today.** The study's object treatments are removed with the ink hull (`painterly.ts`, its test and its switches); the study's grass treatments stay (the debug panel's study folder, `TREATMENTS=g1,...` in the render preview). **Recommendation.** Keep them retired; the study's stills in `tools/out/` stay as its record.
 
-### D-382 · 2026-12-08 · open · The soft forms' switch: flat facets and per-face colors, without the ink
+**Decided** 2026-12-08 (Niklas: "I recommend your choices so we can sign off and proceed"): keep as recommended.
+
+### D-382 · 2026-12-08 · holds · The soft forms' switch: flat facets and per-face colors, without the ink
 
 **Question** (WP-2.55b). What does switching the soft forms off draw? **Today.** `SOFT_FORMS`, one uniform read by every object's shader through a select (`softForms.ts`), so the two looks need no second set of shaders and the off path is exactly the flat build: face normals, per-face colors and per-vertex occlusion as before the package. The ink hull is gone either way (D-287); nothing draws it any more. Switches: `?softForms=off`, the debug panel's _Soft forms on objects_, `SOFT_FORMS=off` and `TREATMENTS=soft0,soft1` in the render preview, `OFF=softForms` in the benchmarks. **Recommendation.** Keep the switch until the package is signed off and benched on the G14, then remove the flat path and the attributes only it reads.
 
-### D-383 · 2026-12-08 · open · The site buildings and the walker on the kit's shader; rock without its facet tone
+**Decided** 2026-12-08 (Niklas: "I recommend your choices so we can sign off and proceed"): keep as recommended.
+
+### D-383 · 2026-12-08 · holds · The site buildings and the walker on the kit's shader; rock without its facet tone
 
 **Question** (WP-2.55b, D-347: "every object near the walker is textured"). **Today.** The buildings the structure layer places (the town scatter of towns without a plan and the works yards) read the material kit as the city's houses do since WP-2.55a: their plaster, timber, stone, thatch and tile take one read of the kit at their face coordinates, multiplying their color, and fade to it with distance. The walker goes through the same shader, but the kit has no layer for its cloth, leather and skin (`materials.ts` gives figures none), so it shows the soft forms and its gradient and no texture. With the soft forms on, the cover's stones and the landform props shade round and drop the per-facet tone that WP-2.54b gave each face (a facet in its own tone would show the facets the smooth normal hides); their kit grain, mottle, lichen and moss stay. The per-pixel rock and end grain behind `PAINT_OBJECTS=rocks,wood` are removed as D-376 decided; until the kit lands (about half a second after the start) stones show their flat tone. **Recommendation.** Keep as built; give the kit a cloth and a leather layer (a weave and a soft grain, two more 256 × 256 layers) with the figures of phase 4, when there are more of them than the walker.
 
-### D-384 · 2026-12-08 · open · P-028's cozy proportions split into WP-2.55c
+**Decided** 2026-12-08 (Niklas: "I recommend your choices so we can sign off and proceed"): keep as recommended.
+
+### D-384 · 2026-12-08 · holds · P-028's cozy proportions split into WP-2.55c
 
 **Question** (WP-2.55b's scope: "P-028's cozy proportions where Niklas accepts them"). P-028 (cozy houses: chunkier, stacked masses, oversized roofs) is open; nothing of it is accepted. **Today.** WP-2.55b builds the shading and color of the forms and leaves the forms themselves as they are; P-028's proportions move to WP-2.55c, which starts only once Niklas decides P-028. The portals, bores and throats also leave WP-2.55b: the tunnels are broken since WP-2.78 (TODO, _Known gaps_), and repainting them waits for that fix. **Recommendation.** Decide P-028 with WP-2.55b's sheets at hand; if accepted, WP-2.55c changes the house and settlement-kit specs and the planned houses' masses, under the same silhouette check and budgets.
+
+**Decided** 2026-12-08 (Niklas: "I recommend your choices so we can sign off and proceed"): keep as recommended.
 
 ## Decisions on P-027, living adventurers
 
