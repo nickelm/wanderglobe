@@ -1192,6 +1192,54 @@ export const PREVIEW_VIEWS: PreviewView[] = [
     ...v,
     name: v.name!,
   })),
+  // WP-2.80's snow line and tree line (VIEWS=snowline): the highest summit near the main
+  // continent through the observer camera, from afar (22 km back, looking east, north and south
+  // at it, so the west, south and north faces show), at the hand-over of the snow's finer
+  // patches (5 km back) and near (2 km back), at 11:00 and with a low sun from the side
+  // (`-low`). `OFF=snowline` draws both lines as before.
+  ...(
+    [
+      {
+        name: 'sl-far-east',
+        observerBack: 22_000,
+        eyeHeight: 400,
+        pitch: 2 * DEG,
+        heading: 90 * DEG,
+      },
+      { name: 'sl-far-north', observerBack: 22_000, eyeHeight: 400, pitch: 2 * DEG, heading: 0 },
+      {
+        name: 'sl-far-south',
+        observerBack: 22_000,
+        eyeHeight: 400,
+        pitch: 2 * DEG,
+        heading: 180 * DEG,
+      },
+      {
+        name: 'sl-handover',
+        observerBack: 5_000,
+        eyeHeight: 150,
+        pitch: 8 * DEG,
+        heading: 90 * DEG,
+      },
+      { name: 'sl-near', observerBack: 2_000, eyeHeight: 60, pitch: 12 * DEG, heading: 90 * DEG },
+    ] as Partial<PreviewView>[]
+  ).flatMap((v): PreviewView[] =>
+    [
+      { ...v, localTime: 11 },
+      { ...v, name: `${v.name}-low`, sunElevation: 8 * DEG, sunSide: true },
+    ].map((w) => ({
+      dLat: 0,
+      dLon: 0,
+      altitude: 0,
+      tilt: 0,
+      heading: 0,
+      weather: 'clear',
+      detail: true,
+      target: 'peak',
+      ...w,
+      name: w.name!,
+    })),
+  ),
   {
     // 120 m over a rural road with a row of trees, looking down at it.
     name: 'roadrow',
@@ -2158,6 +2206,7 @@ it('renders preview views', async () => {
         (wanted.split(',').includes('stand') && v.stand !== undefined) ||
         (wanted.split(',').includes('painterly') && v.name.startsWith('pw-')) ||
         (wanted.split(',').includes('grassfix') && v.name.startsWith('gf-')) ||
+        (wanted.split(',').includes('snowline') && v.name.startsWith('sl-')) ||
         (wanted.split(',').includes('water') && v.name.startsWith('wb-')) ||
         (wanted.split(',').includes('ridges') && v.name.startsWith('ridges-')),
     ),
