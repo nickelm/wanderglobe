@@ -3960,9 +3960,12 @@ it('renders preview views', async () => {
       scene.chase.rig = WALKER_RIG;
       scene.chase.stickyLook = true;
       scene.chase.resetView();
-      scene.chase.zoom = v.bore?.zoom ?? v.chaseLook?.zoom ?? 1;
-      scene.chase.lookYaw = v.bore?.yaw ?? v.chaseLook?.yaw ?? 0;
-      scene.chase.lookPitch = v.bore?.pitch ?? v.chaseLook?.pitch ?? 0;
+      // CHASE_ZOOM, CHASE_YAW and CHASE_PITCH override the view's chase look (WP-2.78: the
+      // walker's feet and its shadow in frame).
+      const chaseEnv = (k: string) => (process.env[k] ? Number(process.env[k]) : undefined);
+      scene.chase.zoom = chaseEnv('CHASE_ZOOM') ?? v.bore?.zoom ?? v.chaseLook?.zoom ?? 1;
+      scene.chase.lookYaw = chaseEnv('CHASE_YAW') ?? v.bore?.yaw ?? v.chaseLook?.yaw ?? 0;
+      scene.chase.lookPitch = chaseEnv('CHASE_PITCH') ?? v.bore?.pitch ?? v.chaseLook?.pitch ?? 0;
       scene.chase.reset();
       pose();
       figure.group.visible = true;

@@ -280,8 +280,8 @@ export class WorldScene {
     this.lighting.terrainShadow = (p) => this.shadows.visibility(p);
     // And the objects' shadow map, read at the camera-relative point.
     this.objectShadows = new ObjectShadow(renderer.reversedDepthBuffer);
-    this.lighting.objectShadow = (relative, normal) =>
-      this.objectShadows.visibility(relative, normal);
+    this.lighting.objectShadow = (relative, normal, receive) =>
+      this.objectShadows.visibility(relative, normal, receive);
     this.terrain = new TerrainRenderer(this.lighting, this.climate);
     // The tile meshes' data from GPU pages, written on three's own device (WP-2.12c).
     this.terrain.adoptBuffer = bufferAdopter(renderer);
@@ -721,6 +721,12 @@ export class WorldScene {
         radius: this.lighting.radius,
       },
     );
+    // Within the map's reach the crowns' own shadows shade the forest floor, not its paint
+    // (D-363): the painted shade eases off where the map's shadows fade in.
+    const os = this.objectShadows;
+    const land = this.terrain.land;
+    land.objectFloor.value = os.on.value > 0 && os.casters.trees ? 1 : 0;
+    land.objectFloorRange.value.set(os.reach * os.fadeStart.value, os.reach * os.fadeEnd.value);
     this.adapt(dt);
     this.draw(o.eye);
   }

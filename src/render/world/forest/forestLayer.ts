@@ -149,7 +149,7 @@ import { forestTierShare, ImpostorStyle, impostorMaterial, screenDither } from '
 import { LUMA } from '../atmosphere/model';
 import { PAINT_COVER, SHRUB_CELL } from '../ground/coverPaint';
 import type { MeshOptions } from '../../common/terrain/tileMesh';
-import { castShadows } from '../lighting/objectShadow';
+import { CROWN_RECEIVE, castShadows } from '../lighting/objectShadow';
 
 type F = Node<'float'>;
 type V3 = Node<'vec3'>;
@@ -1428,7 +1428,9 @@ export class ForestLayer {
       // The forest's light (WP-2.50, canopyPaint.ts), shared with the impostors and the shell:
       // sunlight wrapped round the crown as round a soft mass (D-255), the crown's fill on its
       // side turned from the sun, and a warm rim and light through the leaves under a low sun.
-      const at = lighting.at(positionWorld as V3, lightNormal);
+      // A crown takes only part of the map's shadow (CROWN_RECEIVE): the tiers' shadows on
+      // each other read as noise at full strength, the trunks and the ground take it whole.
+      const at = lighting.at(positionWorld as V3, lightNormal, mix(float(1), CROWN_RECEIVE, crown));
       const lit = canopyLight(
         lighting,
         albedo,

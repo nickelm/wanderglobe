@@ -14,7 +14,7 @@
  * canopy shell beyond the mesh trees do not cast; the map ends long before them.
  *
  * **Camera-relative** (Rule 4). The map's center is a planet-centered point in float64 (the
- * ground under the eye, a little ahead of it), snapped to the map's texels along the light's
+ * ground under the eye), snapped to the map's texels along the light's
  * two axes, so the texel grid stays put on the ground as the camera moves and the shadows'
  * edges do not swim; only then is the eye subtracted, and the light's camera stands at that
  * camera-relative center, as everything else in the scene does.
@@ -22,7 +22,8 @@
  * **The lookup** (`visibility`). A lit material reads it through `PlanetLighting.at`, which
  * multiplies it into the terrain's shadow (`terrainLit`), so the painted ramp's shadow side and
  * its tint follow it as they follow a mountain's shadow (WP-2.51): an object's shadow is cool
- * and blue, never black. Four bilinear comparisons half a texel apart (`blur`) make a 3 × 3
+ * and blue, never black, and takes `strength` (0.65) of the sun's light at most, so the shadowed
+ * ground keeps the sky's light and a little sun. Four bilinear comparisons half a texel apart (`blur`) make a 3 × 3
  * filter, softened further by `blur`. The receiver is pushed a texel and a half along its own
  * face's normal (from the position's screen derivatives), and its depth a little nearer the sun
  * (`bias`, and more on a face at a grazing angle to the sun: `slope`), so a lit face does not
@@ -121,8 +122,20 @@ export const SHADOW_SIZE = 2048;
 export const MIN_SUN_ELEVATION = 1 * DEG;
 /** The camera's greatest height over the ground for the map to draw (m). */
 export const MAX_ALTITUDE = 400;
-/** How far the map's center lies ahead of the eye, as a share of `SHADOW_REACH`. */
-export const AHEAD = 0.3;
+/**
+ * How far the map's center lies ahead of the eye, as a share of `SHADOW_REACH`: none, so the
+ * shadows fade at one distance from the eye all round, the distance at which the forest floor's
+ * painted shade takes over again (`LandShading.objectFloor`, D-363).
+ */
+export const AHEAD = 0;
+/**
+ * The share of the sun's light an object's shadow takes away (`strength`): the rest still
+ * reaches the shadowed ground, so it reads as the painted ramp's shadow side, lit by the sky
+ * and a little sun, never near-black (D-360).
+ */
+export const SHADOW_STRENGTH = 0.65;
+/** The share of the map's shadow a tree's crown takes from it (`receive` in `visibility`). */
+export const CROWN_RECEIVE = 0.5;
 /**
  * The light's camera stands this far from the center toward the sun (m), and the map's depth
  * runs twice as far: under a sun 4° up a tree 40 m tall throws its shadow some 570 m.
@@ -234,6 +247,8 @@ export class ObjectShadow {
   /** The fade toward the edge: from this share of `SHADOW_REACH` to its end (`fadeEnd`). */
   readonly fadeStart = uniform(0.7);
   readonly fadeEnd = uniform(0.95);
+  /** The share of the sun's light a full shadow takes away (`SHADOW_STRENGTH`). */
+  readonly strength = uniform(SHADOW_STRENGTH);
   /**
    * For the swimming check (the render preview's `SWIM=1`): the center moved by this many
    * texels along the light's right and up axes before it is snapped, and the snap itself.
@@ -279,7 +294,7 @@ export class ObjectShadow {
    * The share of the sun's light that reaches a camera-relative point past the objects,
    * 1 in full sun, for `PlanetLighting.at`. Exactly 1 while the map is off or outside it.
    */
-  visibility(relative: V3, normal?: V3): F {
+  visibility(relative: V3, normal?: V3, receive?: F): F {
     return Fn(() => {
       const lit = float(1).toVar();
       If(this.on.greaterThan(0.5), () => {
@@ -329,7 +344,10 @@ export class ObjectShadow {
             // ground's), else the face's.
             const facing = normal ? dot(normal, this.toSun) : nl;
             const turned = float(1).sub(smoothstep(0, this.terminator, facing));
-            lit.assign(mix(s, float(1), max(max(fade, square), turned)));
+            const shadow = float(1).sub(mix(s, float(1), max(max(fade, square), turned)));
+            // Never all of the sun (`strength`), and a crown less (`receive`).
+            const taken = receive ? this.strength.mul(receive) : this.strength;
+            lit.assign(float(1).sub(shadow.mul(taken)));
           });
         });
       });

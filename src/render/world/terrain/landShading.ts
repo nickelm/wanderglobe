@@ -39,7 +39,7 @@
  * terrain tilts its normal over drifts (`driftField`). Rock's edge steps through a ring of
  * scree the same way.
  */
-import { Color } from 'three/webgpu';
+import { Color, Vector2 } from 'three/webgpu';
 import type { Node } from 'three/webgpu';
 import {
   abs,
@@ -441,6 +441,8 @@ export const FOREST_FLOOR = {
   fringeShare: 0.7,
   /** The canopy's shade on the floor, as a share of its albedo (the light draws no shadow of the crowns). */
   shade: 0.52,
+  /** The floor's albedo share within the objects' shadow map, which draws the crowns' shade (D-363). */
+  lifted: 1,
   /** Moss: its patches' cells (m), and its share in a dry and in a wet climate. */
   mossCells: [8, 2] as const,
   moss: [0.4, 0.9] as const,
@@ -482,6 +484,14 @@ export class LandShading {
   readonly rainforestCanopy = uniform(linearHex(0x2e5a2e));
   /** The forest floor (WP-2.54a, `FOREST_FLOOR`): 1 on, 0 the canopy's green as before (`OFF=floor`). */
   readonly forestFloor = uniform(1);
+  /**
+   * 1 while the objects' shadow map draws the trees' shadows (WP-2.78, D-363): within its reach
+   * the floor's painted shade eases off (from `shade` to `lifted`) and its painted flecks out, so
+   * the crowns' own shadows and the real gaps between them carry the shade; past it, the paint.
+   */
+  readonly objectFloor = uniform(0);
+  /** The distances from the camera (m) over which the map's shadows fade out (`objectFloor`). */
+  readonly objectFloorRange = uniform(new Vector2(84, 114));
   /** The floor's leaf litter, needle litter and moss (sRGB in the palette's hex). */
   readonly leafLitter = uniform(linearHex(0x5c4a34));
   readonly needleLitter = uniform(linearHex(0x54452f));
@@ -1220,6 +1230,21 @@ export class LandShading {
             .mul(fleck.mul(fleckK.lift).add(1))
             .mul(noise.mul(0.12).add(1)),
         );
+        // Within the objects' shadow map the crowns' shadows shade the floor (D-363): the
+        // painted shade and flecks ease out toward the camera.
+        If(this.objectFloor.greaterThan(0.5), () => {
+          const lift = smoothstep(
+            this.objectFloorRange.y,
+            this.objectFloorRange.x,
+            i.distance ?? float(1e9),
+          );
+          floorColor.assign(
+            mix(litter, this.floorMoss, mossShare)
+              .mul(mix(float(FOREST_FLOOR.shade), float(FOREST_FLOOR.lifted), lift))
+              .mul(fleck.mul(fleckK.lift).mul(float(1).sub(lift)).add(1))
+              .mul(noise.mul(0.12).add(1)),
+          );
+        });
         // Outside the canopy's line, the meadow takes the floor's color as the forest nears.
         fringe.assign(
           smoothstep(

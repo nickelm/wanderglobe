@@ -85,7 +85,16 @@ export interface LightAt {
    * side reads it.
    */
   terrainLit: Node<'float'>;
+  /**
+   * What the shadow side's tint reads in place of `terrainLit` where it is given: the terrain's
+   * shadow times only half of the objects' (`OBJECT_TINT`), so an object's shadow leans the sky's
+   * light a little toward the tint, and a pale surface in it (a birch's bark) does not turn blue.
+   */
+  tintLit?: Node<'float'>;
 }
+
+/** The share of the objects' shadow that leans the sky's light toward the shadow tint (D-360). */
+export const OBJECT_TINT = 0.5;
 
 /**
  * The painted ramp's parameters for one material class (P-037's table): `wrap` (w), how far
@@ -379,7 +388,9 @@ export class PlanetLighting {
    * WP-2.78). It multiplies the terrain's shadow in `at`, so the painted ramp's shadow side and
    * tint follow it. Set before materials are built.
    */
-  objectShadow: ((relative: Vec3Node, normal?: Vec3Node) => Node<'float'>) | null = null;
+  objectShadow:
+    ((relative: Vec3Node, normal?: Vec3Node, receive?: Node<'float'>) => Node<'float'>) | null =
+    null;
   /**
    * Optional measure of how closed and deep the cloud over a planet-centered
    * point is, 0..1 (CloudLayer.overcast): the sky's light on surfaces turns
@@ -480,7 +491,7 @@ export class PlanetLighting {
     const share = asFloat(ramp.shadow)
       .mul(this.painted)
       .mul(this.shadowDepth)
-      .mul(float(1).sub(clamp(lit, 0, 1).mul(at.terrainLit)));
+      .mul(float(1).sub(clamp(lit, 0, 1).mul(at.tintLit ?? at.terrainLit)));
     const tinted = this.shadowTint.mul(dot(sky, vec3(...LUMA)));
     return mix(sky, tinted, clamp(share, 0, 1)) as Vec3Node;
   }
@@ -598,7 +609,7 @@ export class PlanetLighting {
    * sky light are evaluated once per fragment. `normal`, the shading normal where the
    * material has one, tells the objects' shadow map which faces are turned from the sun.
    */
-  at(relative: Vec3Node, normal?: Vec3Node): LightAt {
+  at(relative: Vec3Node, normal?: Vec3Node, receive?: Node<'float'>): LightAt {
     const p = this.planetPosition(relative);
     const up = normalize(p) as Vec3Node;
     let sky = this.atmosphere
@@ -607,16 +618,23 @@ export class PlanetLighting {
     // Under cloud the sky's light is the cloud base's: gray, and dimmer the deeper the cloud.
     if (this.overcast) sky = overcastSky(sky, this.overcast(p));
     // The objects' shadow (WP-2.78) joins the terrain's: exactly 1 where the map is off.
-    let shade = (this.terrainShadow ? this.terrainShadow(p) : null) as Node<'float'> | null;
+    const terrain = (
+      this.terrainShadow ? this.terrainShadow(p).toVar() : null
+    ) as Node<'float'> | null;
+    let shade = terrain;
+    let tint: Node<'float'> | undefined;
     if (this.objectShadow) {
-      const objects = this.objectShadow(relative, normal);
-      shade = shade ? (shade.mul(objects) as Node<'float'>) : objects;
+      const objects = this.objectShadow(relative, normal, receive).toVar();
+      shade = terrain ? (terrain.mul(objects) as Node<'float'>) : objects;
+      const half = mix(float(1), objects, OBJECT_TINT);
+      tint = (terrain ? terrain.mul(half) : half).toVar() as Node<'float'>;
     }
     const terrainLit = (shade ? shade.toVar() : float(1)) as Node<'float'>;
     return {
       p,
       up,
       terrainLit,
+      ...(tint ? { tintLit: tint } : {}),
       // Surfaces are exposed above the sky under a low sun (`surfaceExposure`).
       sunlight: this.sunlightAt(p, terrainLit).mul(this.surfaceGain).toVar() as Vec3Node,
       // A lightning flash lights surfaces as a brief, bright sky; so do the explosions' flashes.

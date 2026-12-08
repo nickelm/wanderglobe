@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Vec3d } from '../src/core/vec3d';
 import { DEG } from '../src/core/units';
 import {
+  AHEAD,
   ObjectShadow,
   SHADOW_REACH,
   SHADOW_SIZE,
@@ -62,7 +63,7 @@ describe('the objects shadow map', () => {
     expect(Math.abs(k - Math.round(k))).toBeGreaterThan(0.01);
   });
 
-  it('centers the map on the ground ahead of the eye, with a right-handed light frame', () => {
+  it('centers the map on the ground under the eye, with a right-handed light frame', () => {
     const v = view(-12 * DEG, 140 * DEG, 8 * DEG, 90 * DEG);
     const f = shadowFrame(v);
     const ground = v.eye
@@ -71,9 +72,9 @@ describe('the objects shadow map', () => {
       .scale(R + 120);
     const along = f.focus.clone().sub(ground);
     expect(Math.abs(f.focus.length() - (R + 120))).toBeLessThan(0.5);
-    // AHEAD of the reach ahead, along the view (within a texel's snap).
-    expect(along.dot(v.forward)).toBeGreaterThan(0.3 * SHADOW_REACH - 2 * texel);
-    expect(along.length()).toBeLessThan(0.3 * SHADOW_REACH + 2 * texel);
+    // AHEAD of the reach ahead along the view (none: under the eye, within a texel's snap).
+    expect(along.dot(v.forward)).toBeGreaterThan(AHEAD * SHADOW_REACH - 2 * texel);
+    expect(along.length()).toBeLessThan(AHEAD * SHADOW_REACH + 2 * texel);
     const back = f.right.clone().cross(f.up);
     expect(back.distanceTo(v.sun)).toBeLessThan(1e-9);
     expect(Math.abs(f.right.dot(v.sun))).toBeLessThan(1e-12);
