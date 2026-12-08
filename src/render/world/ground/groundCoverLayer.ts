@@ -61,6 +61,7 @@ import {
   smoothstep,
   storage,
   uniform,
+  varying,
   varyingProperty,
   vec3,
   vec4,
@@ -915,9 +916,15 @@ export class GroundCoverLayer {
     })();
 
     // The soft forms (WP-2.55b): rock, wood and mushrooms shade round, in their soft colors.
-    const n0 = soften(attribute('normal', 'vec3') as V3, attribute('softNormal', 'vec3') as V3);
+    // Picked in the vertex stage, so each costs one varying as before: the cover's shader is at
+    // the 16 inter-stage variables WebGPU allows.
+    const n0 = varying(
+      soften(attribute('normal', 'vec3') as V3, attribute('softNormal', 'vec3') as V3),
+    ) as unknown as V3;
     const normal = normalize(ax.mul(n0.x).add(up.mul(n0.y)).add(az.mul(n0.z))) as V3;
-    const model = soften(attribute('color', 'vec3') as V3, attribute('softColor', 'vec3') as V3);
+    const model = varying(
+      soften(attribute('color', 'vec3') as V3, attribute('softColor', 'vec3') as V3),
+    ) as unknown as V3;
     const tint = attribute('tint', 'float');
     const part = attribute('part', 'float');
     // Green parts take the ground's brightness and half its hue, under the model's own
