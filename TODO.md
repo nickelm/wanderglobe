@@ -161,6 +161,7 @@ Decided on 2026-12-01: D-131 (the shared build budget stays at 8 ms), D-132 (zon
 Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): one line each, with the ids, the branch, the subject and the date. The merge that brings an id to `main` deletes its line.
 
 - D-301 to D-303: held for WP-2.60, more forest (P-038): the open biomes' density, the mountain valleys, gallery forest, 2026-12-06.
+- D-374 to D-378 and WP-2.55a, WP-2.55b: `claude/vigilant-bohr-26kl2c`, WP-2.55 split, the objects' painted kit (materials baked once, their assignment, the cover's rock and wood on the kit), 2026-12-08.
 
 ## Known Gaps
 
