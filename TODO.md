@@ -56,7 +56,7 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 | WP-2.78  | Trees and objects cast shadows             | done   | D-337; signed off 2026-12-08: D-360 to D-364 hold; 0.6 to 1.0 ms on the G14, inside the 1.0 ms budget.                                                                                                |
 | WP-2.79  | The WP-2.78 review's fixes                 | done   | signed off 2026-12-08; D-365 to D-368 hold: the carpet's flicker (uploaded on the frame it shifts), bushes 1.5x and darker, the tufts' calmer sway.                                                   |
 | WP-2.80  | Bush shadows, snow and tree lines          | done   | the shadow pass drew casters at last frame's place (D-369); snow and tree lines move with exposure and noise at every distance (D-370 to D-373).                                                      |
-| WP-2.55a | The objects' painted kit                   | review | P-037; D-347: materials baked once into a kit; D-374 to D-377 open (assignment, face coordinates, rock and wood, the bake).                                                                           |
+| WP-2.55a | The objects' painted kit                   | done   | P-037; D-347: materials baked once into a kit; D-374 to D-377 open (assignment, face coordinates, rock and wood, the bake).                                                                           |
 | WP-2.55b | Soft forms, the ink hull retired           | open   | P-037; D-287: no ink outline; P-028; D-328: homely houses.                                                                                                                                            |
 | WP-2.59  | Readability                                | open   | P-037.                                                                                                                                                                                                |
 | WP-2.24  | Movement tuning                            | open   | P-019 package 5.                                                                                                                                                                                      |
@@ -98,7 +98,6 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 
 Open entries in `docs/decision-log.md`, each with what the code does today and a recommendation.
 
-- [ ] **D-374 to D-377** WP-2.55a, the objects' painted kit: a part's material read from its spec group or a house's style and colors (recommended: until WP-2.76 exports a material per wall and roof); one read on face coordinates in meters, no triplanar; the cover's rock and wood on the kit with the per-pixel code kept behind the switch until sign-off; the kit baked in a worker at startup, not stored. Recommended: keep as built.
 - [ ] **D-348** fewer trunks under the same dense foliage (P-041): a study before WP-2.33's collision; no recommendation yet.
 
 - [ ] **P-039** micro-terrain (`docs/proposals/P-039-micro-terrain.md`): D-313 fields and walls now on the interim cultural regions, hollow ways with phase 3; D-314 ponds now, brooks in WP-2.65; the run order of both proposals in D-319. Recommended as in the proposal.
@@ -163,7 +162,6 @@ Decided on 2026-12-01: D-131 (the shared build budget stays at 8 ms), D-132 (zon
 Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): one line each, with the ids, the branch, the subject and the date. The merge that brings an id to `main` deletes its line.
 
 - D-301 to D-303: held for WP-2.60, more forest (P-038): the open biomes' density, the mountain valleys, gallery forest, 2026-12-06.
-- D-374 to D-378 and WP-2.55a, WP-2.55b: `claude/vigilant-bohr-26kl2c`, WP-2.55 split, the objects' painted kit (materials baked once, their assignment, the cover's rock and wood on the kit), 2026-12-08.
 
 ## Known Gaps
 
@@ -221,6 +219,7 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 - [ ] The atmosphere above 20 km was never tuned; the free camera renders from orbit anyway.
 - [ ] The "city" target `tools/render.preview.ts` picks on seed 1983 stands on a steep valley side; another seed or `TARGET=town` shows planned streets.
 - [x] Some terrain facets z-fight (Niklas, 2026-11-27): the canopy shell lying flat on the ground in its 9–12 km fade band. Fixed in WP-2.11a (the shell is cut where it would lie on the ground; the coplanarity check reports zero); to confirm in the browser.
+- [ ] **The tunnels are fully broken** (Niklas, 2026-12-08, WP-2.55a review): deferred to a later package; when and what broke is not yet known.
 - [ ] Some tunnel entrances do not meet their surroundings (Niklas, 2026-11-30, signing off WP-2.2e): holes and gaps around portals, and road and portal out of line. The terrain's 24 m mesh cannot draw the cuttings; WP-2.14's finer levels, then P-025's opening record (WP-2.35), take it up. Since WP-2.35a a portal's mouth opens only where the drawn surface lies within 1.5 m of the true one and shows a dark recess otherwise (D-261); to judge in the browser at the portals Niklas found.
 - [ ] A walled cutting before a portal still shows WP-2.2e's ragged edge where its box cuts coarse ground (seed 1983's portal 5 from 300 m; the crack check finds 14 pixels there and 2 at portal 20, where the cutting's walls do not cover the box's cut; the same pixels at 457e34f). The cuttings are open to the sky and exempt from the collar's rule (D-261); WP-2.35b left it (a walker in a cutting stands on its paving and between its walls whatever the coarse ground draws); a fix of the cutting's walls takes it up.
 - [x] No benchmark path passes an opening: since WP-2.36b the bench scene takes `ALIGNMENTS=` and the `tunnel` path runs through seed 1983's longest tunnel's entry portal to 200 m in.
