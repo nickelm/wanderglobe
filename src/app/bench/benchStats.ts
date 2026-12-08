@@ -249,6 +249,7 @@ export function summarizeTerrain(frames: readonly { terrain: TerrainCounters }[]
  * green before it) and `tuftSway` (the tufts' sway before it). WP-2.78's: `shadows` (the objects' shadow map, its pass and its
  * lookups), and each kind of caster alone: `treeShadows`, `buildingShadows` (houses, walls and
  * bridges), `propShadows`, `coverShadows` (stones, logs and bushes) and `walkerShadows`.
+ * WP-2.80's: `shadowSync` (the pass draws the casters where they stood the frame before).
  */
 export const BENCH_LAYERS: Record<string, (s: WorldScene) => void> = {
   terrain: (s) => (s.terrain.landMaterial.visible = false),
@@ -286,6 +287,8 @@ export const BENCH_LAYERS: Record<string, (s: WorldScene) => void> = {
   propShadows: (s) => (s.objectShadows.casters.props = false),
   coverShadows: (s) => (s.objectShadows.casters.cover = false),
   walkerShadows: (s) => (s.objectShadows.casters.walker = false),
+  // WP-2.80 (D-369): the pass draws the casters at their matrices of the frame before.
+  shadowSync: (s) => (s.objectShadows.sync = false),
   cover: (s) => (s.groundCover.enabled = false),
   // The grass carpet (WP-2.49, on by default since D-332).
   grass: (s) => (s.grass.mode = 'off'),

@@ -33,6 +33,17 @@
  * smoothly. Outside it, and while the map is off (`on` 0), the lookup returns 1 exactly and
  * costs a uniform branch.
  *
+ * **The casters' matrices** (WP-2.80, D-369). The pass runs before the frame is drawn, and
+ * three updates the scene's world matrices only when it draws the frame: before WP-2.80 the
+ * pass drew every caster at the place it had on the frame before (`matrixWorld` one frame
+ * old) under this frame's light camera. For a tree that is a frame's walk (a few cm); for the
+ * ground cover, which re-anchors its instances at the eye every 6 m (`REFILL_STEP`), it was the
+ * whole step on the frame of the refill: the instances relative to the new anchor, the matrix
+ * still at the old, so the stones' and bushes' shadows jumped up to 6 m away for a frame and
+ * back. The pass now brings the casters' groups' matrices up to date first (`sync`; `false`,
+ * `OFF=shadowSync`, draws as before). `measure` records in `stats.stale` the farthest a drawn
+ * caster stood from where its matrix put it (m), per kind.
+ *
  * Off by night (the sun under `MIN_SUN_ELEVATION`), with the camera high over the ground
  * (`MAX_ALTITUDE`), without tiles, and while `enabled` is false (the URL's `?shadows=off`, the
  * debug panel, the governor's lower tiers and `OFF=shadows` in the benchmarks).
@@ -42,6 +53,7 @@ import {
   GreaterEqualCompare,
   LessEqualCompare,
   LinearFilter,
+  Matrix4,
   NodeMaterial,
   OrthographicCamera,
   RedFormat,
@@ -255,8 +267,22 @@ export class ObjectShadow {
    */
   readonly nudge = { right: 0, up: 0 };
   snap = true;
-  /** Counters for the benchmarks: draw calls of the last pass and passes so far. */
-  readonly stats = { draws: 0, passes: 0 };
+  /**
+   * Bring the casters' world matrices up to date before the pass (WP-2.80, D-369); false draws
+   * them as before, a frame old (`OFF=shadowSync`).
+   */
+  sync = true;
+  /** Record `stats.stale` each pass (the preview's per-frame check; off in the app). */
+  measure = false;
+  /**
+   * Counters for the benchmarks: draw calls of the last pass and passes so far; with `measure`,
+   * the farthest a caster of each kind was drawn from its place this frame in the last pass (m).
+   */
+  readonly stats = {
+    draws: 0,
+    passes: 0,
+    stale: Object.fromEntries(SHADOW_CASTERS.map((k) => [k, 0])) as Record<ShadowCaster, number>,
+  };
 
   readonly size: number;
   readonly reach: number;
@@ -384,6 +410,7 @@ export class ObjectShadow {
     f: ObjectShadowFrame,
   ): void {
     this.stats.draws = 0;
+    for (const k of SHADOW_CASTERS) this.stats.stale[k] = 0;
     const eyeR = f.eye.length();
     const up = this.scratch.copy(f.eye).scale(1 / eyeR);
     const sunUp = up.dot(f.sun);
@@ -437,12 +464,20 @@ export class ObjectShadow {
     // The scene's matrices are this frame's already: the casters were placed for the eye.
     scene.matrixWorldAutoUpdate = false;
     renderer.transparent = false;
+    // The casters were placed for this frame's eye, but three composes their world matrices
+    // only when it draws the frame, after this pass: bring them up to date first (D-369).
+    if (this.sync) for (const g of groups) g.updateMatrixWorld();
     const casters = this.casters;
+    const measure = this.measure;
     renderer.setRenderObjectFunction(
       (object, sc, camera, geometry, material, group, lightsNode, clipping, passId) => {
         const kind = object.userData.shadowCaster as ShadowCaster | undefined;
         if (!object.castShadow || !kind || !casters[kind]) return;
         this.stats.draws++;
+        if (measure) {
+          const d = staleness(object, sc);
+          if (d > this.stats.stale[kind]) this.stats.stale[kind] = d;
+        }
         renderer.renderObject(
           object,
           sc,
@@ -470,6 +505,27 @@ export class ObjectShadow {
     this.target.dispose();
     this.depth.dispose();
   }
+}
+
+const freshWorld = new Matrix4();
+const freshLocal = new Matrix4();
+const usedAt = new Vector3();
+const freshAt = new Vector3();
+
+/**
+ * How far (m) an object's world matrix puts it from where its position, and its parents',
+ * place it now: 0 once the matrices are up to date, a frame's movement or a re-anchoring's
+ * step while they are a frame old (D-369).
+ */
+export function staleness(object: Object3D, root: Object3D): number {
+  freshWorld.identity();
+  for (let o: Object3D | null = object; o && o !== root; o = o.parent) {
+    freshLocal.compose(o.position, o.quaternion, o.scale);
+    freshWorld.premultiply(freshLocal);
+  }
+  usedAt.setFromMatrixPosition(object.matrixWorld);
+  freshAt.setFromMatrixPosition(freshWorld);
+  return usedAt.distanceTo(freshAt);
 }
 
 /**

@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { BoxGeometry, Group, Mesh, MeshBasicNodeMaterial, Scene } from 'three/webgpu';
+import type { Object3D, WebGPURenderer } from 'three/webgpu';
 import { Vec3d } from '../src/core/vec3d';
 import { DEG } from '../src/core/units';
 import {
@@ -6,8 +8,10 @@ import {
   ObjectShadow,
   SHADOW_REACH,
   SHADOW_SIZE,
+  castShadows,
   setObjectShadows,
   shadowFrame,
+  staleness,
 } from '../src/render/world/lighting/objectShadow';
 
 const R = 500_000;
@@ -97,4 +101,60 @@ describe('the objects shadow map', () => {
     expect(Object.values(s.casters).every(Boolean)).toBe(true);
     expect(() => setObjectShadows(s, 'trees,clouds')).toThrow(/clouds/);
   });
+
+  // WP-2.80 (D-369): the pass ran before three composed the frame's world matrices, so a
+  // caster re-anchored this frame (the ground cover every 6 m) cast its shadow a step away.
+  it('draws each caster where it stands this frame, not where it stood the frame before', () => {
+    const scene = new Scene();
+    const group = new Group();
+    const bush = new Mesh(new BoxGeometry(1, 1, 1), new MeshBasicNodeMaterial());
+    castShadows(bush, 'cover');
+    group.add(bush);
+    scene.add(group);
+    // The frame before: drawn, its matrices composed there.
+    bush.position.set(-3, 0, 2);
+    scene.updateMatrixWorld();
+    // This frame: re-anchored 6 m away, as the cover's refill does, and not yet drawn.
+    bush.position.set(3, 0, 2);
+    expect(staleness(bush, scene)).toBeCloseTo(6, 6);
+    const seen: number[] = [];
+    const renderer = fakeRenderer(scene, (o) => seen.push(staleness(o, scene)));
+    const v = view(20 * DEG, 10 * DEG, 30 * DEG, 120 * DEG);
+    const s = new ObjectShadow(true, 64, 10);
+    s.measure = true;
+    s.sync = false;
+    s.update(renderer, scene, [group], v);
+    expect(seen).toEqual([expect.closeTo(6, 6)]);
+    expect(s.stats.stale.cover).toBeCloseTo(6, 6);
+    // As the pass draws now: the matrices brought up to date first.
+    scene.updateMatrixWorld();
+    bush.position.set(9, 0, 2);
+    s.sync = true;
+    seen.length = 0;
+    s.update(renderer, scene, [group], v);
+    expect(seen).toEqual([0]);
+    expect(s.stats.stale.cover).toBe(0);
+    expect(s.stats.draws).toBe(1);
+  });
 });
+
+/**
+ * A stand-in for the renderer as the pass uses it: its state calls do nothing, and `render`
+ * hands each visible mesh to the render-object function the pass set, where `seen` looks at it.
+ */
+function fakeRenderer(scene: Scene, seen: (o: Object3D) => void): WebGPURenderer {
+  let fn: ((...a: unknown[]) => void) | null = null;
+  const target: Record<string, unknown> = {
+    setRenderObjectFunction: (f: typeof fn) => (fn = f),
+    getRenderObjectFunction: () => fn,
+    renderObject: (o: Object3D) => seen(o),
+    render: () =>
+      scene.traverseVisible((o) => {
+        if ((o as Mesh).isMesh) fn?.(o, scene, null, (o as Mesh).geometry, (o as Mesh).material);
+      }),
+  };
+  return new Proxy(target, {
+    get: (t, k) => (k in t ? t[k as string] : () => undefined),
+    set: () => true,
+  }) as unknown as WebGPURenderer;
+}
