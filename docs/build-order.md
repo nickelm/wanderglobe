@@ -132,7 +132,7 @@ WP-2.1 to WP-2.8 come from P-016, which holds their design and the figures they 
 **The order from 2026-12-08** (D-387, Niklas: "I want to make progress. New geology history awaits, and also at some point better water. I also want to get into phase 3 with the history and culture and director."). What remains of phase 2 runs in this order, and then phase 3 opens:
 
 1. WP-2.79's follow-up: the bushes' incidence tuned down (D-388)
-2. WP-2.68 Karst towers out; the geology baseline
+2. WP-2.68 Karst towers out; the geology baseline (2.68a the towers out, the seeds, maps and costs; 2.68b the stations and the before set; split 2026-12-08)
 3. WP-2.69 The geological history and the rock function
 4. WP-2.70 Rock in the erosion
 5. WP-2.71 Layered rock in the tile kernel
@@ -1089,6 +1089,26 @@ The packages below come from P-040, the geology layer (D-317, D-318, D-320 to D-
 ### WP-2.68 Karst towers out; the geology baseline
 
 D-318: `prop-karst-tower`, its far model, the drowned towers and the karst bay's prop crowding removed (`src/world/props.ts`, `src/data/models/prop-karst-tower*.json`, `src/render/world/props/propLayer.ts`, tests, `docs/visual-style.md`); pillars and inselbergs stay for WP-2.38. The benchmark seeds confirmed on eroded worlds; `tools/geology.preview.ts` finds the stations; `VIEWS=geology` renders them as the before set; `MODES=lithology` in `npm run maps`. **Done when:** no karst tower stands on five seeds; the baseline sheets and the cost table exist.
+
+**Split** (2026-12-08, before it started): the station renders alone are up to five seeds times nine rock families times three distances times two suns, some 270 frames on lavapipe and a review of their own, so the package runs in two parts.
+
+#### WP-2.68a Karst towers out; the seeds, maps and costs
+
+The towers, their far model, the drowned towers and the karst bay's crowding removed (`src/world/props.ts`, `src/data/models/prop-karst-tower*.json`, `src/render/world/props/propLayer.ts`, the callers that pass the karst bay's wonders, `tests/props.test.ts`, `docs/visual-style.md`); nothing stands where a tower stood. `tools/geology.preview.ts` confirms the five benchmark seeds on their eroded worlds (continents, rock and province shares, the land the towers stood on) and writes the eroded grid's rock and province maps (`MODES=lithology` in `npm run maps` draws the coarse world's); the cost table's baseline: the level-6 kernel's time on lavapipe and the size of the rock data held today. **Done when:** no karst tower on five seeds; the seeds' table, the maps and the cost table in `tools/out/wp268/`.
+
+Built 2026-12-08 (WP-2.68a), handed over (D-389 to D-391 open). `prop-karst-tower` and its far model are gone; `propChance` returns nothing on limestone, on a karst platform and at sea, so no pillar takes a tower's place (a karst platform's layered sandstone in a desert stays bare); `PropSite` lost `karstNear` and `karstWonder`, and the app, the bench scene and the render preview no longer pass the karst bay's wonders. Props are placed by the renderer and not stored, so `GENERATOR_VERSION` stays. `tools/geology.preview.ts` on the five seeds (`tools/out/wp268/`, index.md): every seed shows what it was chosen for (1983 tropical platform, dry extension, old shield; 4 tropical platform, dry extension, young mountains; 6 two old shields and a dry extension; 9 young mountains first; 14 two tropical platforms, the largest 285,000 km²); the towers stood on 3.5 to 10.9% of land and none stands now; the kernel takes 80.2 ms a level-6 tile on lavapipe over 16 land tiles of seed 1983 (D-391); rock and province maps are 1.5 MB each per world. `MODES=lithology` in `npm run maps` already drew the coarse world's rock; the eroded grid's maps are the tool's. Tests: `tests/props.test.ts` (no tower kind or spec, nothing on limestone, a karst platform or shallow sea). Not done: a render of tower land before and after; the G14 run.
+
+For the G14 (PowerShell, `npm run build` and `npm run preview` first): the props' cost should fall only where towers stood, so the walk and saga paths should equal WP-2.79's follow-up within noise:
+
+```
+$env:PATHS = "walk,saga"
+$env:TAG = "wp268a"
+npm run bench
+```
+
+#### WP-2.68b The geology stations and the before set
+
+`tools/geology.preview.ts` finds a station per rock family (the largest outcrop within 3 km of a road) on each seed; `VIEWS=geology` renders them from the road at walking height, from 300 m and from 3 km, at noon and at a low sun, as the before set of P-040's later packages; P-040's special views (a cuesta, a mesa edge, a stepped basalt plateau and the like) where today's world has them. **Done when:** the baseline sheets exist for the five seeds.
 
 ### WP-2.69 The geological history and the rock function
 
