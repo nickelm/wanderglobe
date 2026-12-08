@@ -175,6 +175,7 @@ import {
   parseCoverPaint,
   setCoverPaint,
 } from '../render/world/ground/coverPaint';
+import { parseObjectPaint, setObjectPaint } from '../render/common/models/materialPaint';
 import { setObjectShadows } from '../render/world/lighting/objectShadow';
 import { StartScreen } from './startScreen';
 import type { SaveSummary } from './startScreen';
@@ -365,6 +366,10 @@ async function main(): Promise<void> {
   // WP-2.54b: ?paintCover=off draws the ground cover, bushes and rocks as before the package;
   // ?paintCover=roots,up,bushes,more,rocks,wood,water keeps the parts listed (all on by default).
   if (query.has('paintCover')) setCoverPaint(parseCoverPaint(query.get('paintCover')));
+  // WP-2.55a: ?paintObjects=off draws houses, walls, the settlement kit and bridges flat and the
+  // cover's rock and end grain per pixel, as before the package; ?paintObjects=built,rocks,wood
+  // keeps the parts listed (all on by default).
+  if (query.has('paintObjects')) setObjectPaint(parseObjectPaint(query.get('paintObjects')));
   // WP-2.78: ?shadows=off draws no objects' shadows; ?shadows=trees,buildings,props,cover,walker
   // lets the kinds listed cast (all by default).
   if (query.has('shadows')) {

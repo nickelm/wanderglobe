@@ -100,6 +100,10 @@
  *        PAINT_COVER=off draws the ground cover, bushes and rocks before WP-2.54b (as
  *          OFF=paintCover), PAINT_COVER=roots,up,bushes,more,rocks,wood,water keeps the parts listed;
  *          TREATMENTS=cover0,cover1 renders each view without and with them,
+ *        PAINT_OBJECTS=off draws houses, walls, the settlement kit and bridges flat and the cover's
+ *          rock and end grain per pixel, before WP-2.55a (as OFF=objectPaint);
+ *          PAINT_OBJECTS=built,rocks,wood keeps the parts listed; TREATMENTS=obj0,obj1 renders
+ *          each view without and with them,
  *        LIGHT=lambert draws today's light, before WP-2.51's painted ramp (as TRY=lambert);
  *          TREATMENTS=lambert,painted renders each view in both lights; SAGA_SUN=noon,low
  *          renders VIEWS=saga's stills at noon and with the sun 8° up to the side in place of
@@ -121,6 +125,7 @@ import {
   parseCoverPaint,
   setCoverPaint,
 } from '../src/render/world/ground/coverPaint';
+import { parseObjectPaint, setObjectPaint } from '../src/render/common/models/materialPaint';
 import { setObjectShadows } from '../src/render/world/lighting/objectShadow';
 import { setCarpetWater } from '../src/render/world/ground/groundRoots';
 import { enableSagaStudy, SAGA_TRIALS, sagaTrialNames } from '../src/render/world/sagaStudy';
@@ -181,6 +186,7 @@ import {
   tileSettlements,
 } from '../src/world/gpu/tileSynth';
 import { alignmentCorridors } from '../src/world/networks/alignments';
+import { bridgeRecords } from '../src/render/world/infra/bridgeRecords';
 import { PORTAL_VIEW, portalView, viewPose } from '../src/app/places';
 import { bearing } from '../src/app/bench/path';
 import { Walker, WalkerFigure, WALKER_INSET, WALKER_RIG } from '../src/app/walker';
@@ -209,7 +215,12 @@ import { ImageChecks } from './bench/imageChecks';
 import { composeSheet } from './sheet';
 import { previewWorld } from './previewWorld';
 import { buildWorld } from '../src/world/worldBuild';
-import { settlementKind, settlementPoint, VILLAGE_MIN_POPULATION } from '../src/world/graph/graph';
+import {
+  BRIDGE_KIND_NAMES,
+  settlementKind,
+  settlementPoint,
+  VILLAGE_MIN_POPULATION,
+} from '../src/world/graph/graph';
 import { recordsOf } from '../src/render/world/city/cityLayer';
 import type { WorldSeed } from '../src/core/rng';
 import { localFrame } from '../src/world/edits/frame';
@@ -356,6 +367,11 @@ export interface PreviewView {
   study?: { row: number; col: number };
   /** The nth tunnel portal of the aligned roads, framed from the road (VIEWS=portal, PORTAL=n). */
   portal?: number;
+  /**
+   * A bridge of the aligned roads (VIEWS=bridge, WP-2.55a): record `index` (BRIDGE; default the
+   * longest), framed from `back` m to its side, 4 m over the ground, looking at its middle.
+   */
+  bridge?: { index: number | null; back: number };
   /**
    * An opening framed from `dist` m out (WP-2.35a): tunnel portal `index` (PORTAL_DIST), or a
    * sample site of a kind (VIEWS=sites).
@@ -2214,6 +2230,31 @@ it('renders preview views', async () => {
     // VIEWS=saga: the painted saga's benchmark stills (WP-2.49, P-037; tools/saga.preview.ts
     // lays them out in tools/bench/saga.json).
     ...(!map && wanted.split(',').includes('saga') ? sagaViews(env('SEED', '1983')) : []),
+    // VIEWS=bridge (WP-2.55a): a bridge of the aligned roads (ALIGNMENTS; BRIDGE=n, default the
+    // longest) from BRIDGE_BACK m to its side (60,180), at 11:00 and with the sun 8° up.
+    ...(!map && wanted.split(',').includes('bridge')
+      ? env('BRIDGE_BACK', '60,180')
+          .split(',')
+          .flatMap((b): PreviewView[] => {
+            const base = { dLat: 0, dLon: 0, altitude: 0, tilt: 0, heading: 0, detail: true };
+            const bridge = {
+              index: process.env.BRIDGE ? Number(process.env.BRIDGE) : null,
+              back: Number(b),
+            };
+            return [
+              { name: `bridge-${b}`, ...base, weather: 'clear', localTime: 11, bridge },
+              {
+                name: `bridge-${b}-low`,
+                ...base,
+                weather: 'clear',
+                sunElevation: 8 * DEG,
+                sunSide: true,
+                sunSideAngle: 60 * DEG,
+                bridge,
+              },
+            ];
+          })
+      : []),
     // VIEWS=forestviews: WP-2.50's distant forest scenes (tools/forestViews.preview.ts lays them
     // out in FORESTS, default tools/out/wp250/forest-views.json): a forest floor, a forest edge
     // and a hilltop vista, at 11:00 in clear air and with the sun 8° up ahead and to the side
@@ -2378,7 +2419,9 @@ it('renders preview views', async () => {
           part !== 'water0' &&
           part !== 'water1' &&
           part !== 'shadow0' &&
-          part !== 'shadow1'
+          part !== 'shadow1' &&
+          part !== 'obj0' &&
+          part !== 'obj1'
         )
           throw new RangeError(
             `TREATMENTS: ${part} is none of ${OBJECT_STYLES}, ${GRASS_MODES}, tips<n>, ${SAGA_SHOTS}, ${LIGHT_SHOTS}`,
@@ -2579,6 +2622,10 @@ it('renders preview views', async () => {
   // of roots, up, bushes, more, rocks, wood (all on by default).
   if (process.env.PAINT_COVER !== undefined)
     setCoverPaint(parseCoverPaint(process.env.PAINT_COVER));
+  // PAINT_OBJECTS=off: houses, walls, the settlement kit and bridges flat, the cover's rock and
+  // end grain per pixel, as before WP-2.55a; or the parts on, a list of built, rocks, wood.
+  if (process.env.PAINT_OBJECTS !== undefined)
+    setObjectPaint(parseObjectPaint(process.env.PAINT_OBJECTS));
   // SHADOWS=off: no objects' shadows (WP-2.78, as OFF=shadows); or the kinds that cast, a list
   // of trees, buildings, props, cover, walker (all by default).
   if (process.env.SHADOWS !== undefined) setObjectShadows(scene.objectShadows, process.env.SHADOWS);
@@ -3691,6 +3738,39 @@ it('renders preview views', async () => {
         pitch: pose.pitch,
       };
     }
+    // A bridge from its side (WP-2.55a).
+    if (v.bridge) {
+      const records = alignments ? bridgeRecords(alignments) : [];
+      let i = v.bridge.index ?? -1;
+      if (i < 0) records.forEach((r, k) => (i < 0 || r.length > records[i]!.length ? (i = k) : 0));
+      const r = records[i];
+      if (!r) {
+        console.log(`${v.name}: no bridge ${i} (ALIGNMENTS=…); skipped`);
+        continue;
+      }
+      const R = params.radius;
+      const pts = r.line.points;
+      const along = pts[pts.length - 1]!.clone().sub(pts[0]!).normalize();
+      const up = r.center.clone().normalize();
+      const side = up.clone().cross(along).normalize();
+      const mid = r.line.deck[Math.floor(r.line.deck.length / 2)]!;
+      const target = up.clone().scale(R + mid);
+      const eyeDir = up.clone().scale(R).addScaled(side, v.bridge.back).normalize();
+      const eye = eyeDir.clone().scale(R + Math.min(...r.line.ground) + 4);
+      const pose = viewPose(eye, target, R);
+      console.log(
+        `${v.name}: bridge ${i}, ${BRIDGE_KIND_NAMES[r.kind] ?? r.kind}, ${r.length.toFixed(0)} m, from ${v.bridge.back} m`,
+      );
+      portalStation = {
+        key: `bridge-${i}-${v.bridge.back}`,
+        label: v.name,
+        kind: 'wonder',
+        point: eyeDir,
+        facing: pose.heading,
+        height: 4,
+        pitch: pose.pitch,
+      };
+    }
     // A gate from its road (WP-2.39): the settlement at the target, planned as the city layer plans it.
     let gateView: { point: Vec3d; facing: number; gate?: [number, number] } | null = null;
     if ((v.gate || v.green) && target) {
@@ -4704,6 +4784,9 @@ it('renders preview views', async () => {
       // WP-2.54b: `cover0` the ground cover, bushes and rocks before it, `cover1` with them.
       if (parts.includes('cover0')) setCoverPaint(false);
       else if (parts.includes('cover1')) setCoverPaint(true);
+      // WP-2.55a: `obj0` the objects before the painted kit, `obj1` with it.
+      if (parts.includes('obj0')) setObjectPaint(false);
+      else if (parts.includes('obj1')) setObjectPaint(true);
       // WP-2.78: `shadow0` without the objects' shadow map, `shadow1` with it.
       if (parts.includes('shadow0')) scene.objectShadows.enabled = false;
       else if (parts.includes('shadow1')) scene.objectShadows.enabled = true;

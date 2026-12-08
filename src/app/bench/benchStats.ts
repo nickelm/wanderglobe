@@ -9,6 +9,7 @@ import { enablePainterly, setObjectStyle } from '../../render/common/models/pain
 import { enableSagaStudy } from '../../render/world/sagaStudy';
 import { FOREST_PAINT, setForestPaint } from '../../render/world/forest/forestPaint';
 import { COVER_LOOK, coverPaintParts, setCoverPaint } from '../../render/world/ground/coverPaint';
+import { OBJECT_PAINT, setObjectPaint } from '../../render/common/models/materialPaint';
 import { SNOW_LINE_ON } from '../../render/common/snowLineNode';
 
 /** The scene's sections timed per frame: a label, the object and its method. */
@@ -252,7 +253,9 @@ export function summarizeTerrain(frames: readonly { terrain: TerrainCounters }[]
  * bridges), `propShadows`, `coverShadows` (stones, logs and bushes) and `walkerShadows`.
  * WP-2.80's: `shadowSync` (the pass draws the casters where they stood the frame before) and
  * `snowline` (the snow line by altitude and steepness alone, and in the tools the tree line at
- * its level contour, as before).
+ * its level contour, as before). WP-2.55a's: `objectPaint` (the objects' painted kit: houses,
+ * walls, the settlement kit and bridges flat, the cover's rock and end grain per pixel, as before
+ * it), and each part alone: `builtPaint`, `kitRocks` and `kitWood`.
  */
 export const BENCH_LAYERS: Record<string, (s: WorldScene) => void> = {
   terrain: (s) => (s.terrain.landMaterial.visible = false),
@@ -296,6 +299,12 @@ export const BENCH_LAYERS: Record<string, (s: WorldScene) => void> = {
   // the tile kernel's: the tools' OFF=snowline builds the kernel without it (tileTuning.ts); in
   // the browser the tree line keeps its shape.
   snowline: () => (SNOW_LINE_ON.value = 0),
+  // WP-2.55a (D-374, D-375): the objects' painted kit, all of it or one part (uniforms): houses,
+  // walls, the settlement kit and bridges flat; the cover's rock and end grain per pixel.
+  objectPaint: () => setObjectPaint(false),
+  builtPaint: () => (OBJECT_PAINT.built.value = 0),
+  kitRocks: () => (OBJECT_PAINT.rocks.value = 0),
+  kitWood: () => (OBJECT_PAINT.wood.value = 0),
   cover: (s) => (s.groundCover.enabled = false),
   // The grass carpet (WP-2.49, on by default since D-332).
   grass: (s) => (s.grass.mode = 'off'),
