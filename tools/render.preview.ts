@@ -564,6 +564,36 @@ function sagaViews(seed: string): PreviewView[] {
     );
 }
 
+/**
+ * WP-2.80's snow line views for a seed (VIEWS=snowline): toward the saga's range from 12, 5 and
+ * 2 km short of its crest and across its flank (tools/snowlineViews.preview.ts), at 11:00 in clear
+ * air and with the sun 8° up to the side (`-low`). `OFF=snowline` draws both lines as before.
+ */
+function snowlineViews(seed: string): PreviewView[] {
+  const file =
+    process.env.SNOWLINES ?? join(import.meta.dirname, 'out', 'wp280', 'snowline-views.json');
+  const list = JSON.parse(readFileSync(file, 'utf8')) as {
+    seed: string;
+    name: string;
+    pose: { lat: number; lon: number; heading: number; pitch: number; height: number };
+  }[];
+  const base = { dLat: 0, dLon: 0, altitude: 0, tilt: 0, heading: 0, detail: true };
+  return list
+    .filter((v) => v.seed === seed)
+    .flatMap((v): PreviewView[] => [
+      { name: v.name, ...base, localTime: 11, weather: 'clear', pose: v.pose },
+      {
+        name: `${v.name}-low`,
+        ...base,
+        weather: 'clear',
+        sunElevation: 8 * DEG,
+        sunSide: true,
+        sunSideAngle: 60 * DEG,
+        pose: v.pose,
+      },
+    ]);
+}
+
 /** WP-2.50's forest scenes for a seed, from tools/forestViews.preview.ts's file (FORESTS). */
 function forestViews(seed: string): PreviewView[] {
   const file =
@@ -1192,54 +1222,6 @@ export const PREVIEW_VIEWS: PreviewView[] = [
     ...v,
     name: v.name!,
   })),
-  // WP-2.80's snow line and tree line (VIEWS=snowline): the highest summit near the main
-  // continent through the observer camera, from afar (22 km back, looking east, north and south
-  // at it, so the west, south and north faces show), at the hand-over of the snow's finer
-  // patches (5 km back) and near (2 km back), at 11:00 and with a low sun from the side
-  // (`-low`). `OFF=snowline` draws both lines as before.
-  ...(
-    [
-      {
-        name: 'sl-far-east',
-        observerBack: 22_000,
-        eyeHeight: 400,
-        pitch: 2 * DEG,
-        heading: 90 * DEG,
-      },
-      { name: 'sl-far-north', observerBack: 22_000, eyeHeight: 400, pitch: 2 * DEG, heading: 0 },
-      {
-        name: 'sl-far-south',
-        observerBack: 22_000,
-        eyeHeight: 400,
-        pitch: 2 * DEG,
-        heading: 180 * DEG,
-      },
-      {
-        name: 'sl-handover',
-        observerBack: 5_000,
-        eyeHeight: 150,
-        pitch: 8 * DEG,
-        heading: 90 * DEG,
-      },
-      { name: 'sl-near', observerBack: 2_000, eyeHeight: 60, pitch: 12 * DEG, heading: 90 * DEG },
-    ] as Partial<PreviewView>[]
-  ).flatMap((v): PreviewView[] =>
-    [
-      { ...v, localTime: 11 },
-      { ...v, name: `${v.name}-low`, sunElevation: 8 * DEG, sunSide: true },
-    ].map((w) => ({
-      dLat: 0,
-      dLon: 0,
-      altitude: 0,
-      tilt: 0,
-      heading: 0,
-      weather: 'clear',
-      detail: true,
-      target: 'peak',
-      ...w,
-      name: w.name!,
-    })),
-  ),
   {
     // 120 m over a rural road with a row of trees, looking down at it.
     name: 'roadrow',
@@ -2206,7 +2188,6 @@ it('renders preview views', async () => {
         (wanted.split(',').includes('stand') && v.stand !== undefined) ||
         (wanted.split(',').includes('painterly') && v.name.startsWith('pw-')) ||
         (wanted.split(',').includes('grassfix') && v.name.startsWith('gf-')) ||
-        (wanted.split(',').includes('snowline') && v.name.startsWith('sl-')) ||
         (wanted.split(',').includes('water') && v.name.startsWith('wb-')) ||
         (wanted.split(',').includes('ridges') && v.name.startsWith('ridges-')),
     ),
@@ -2226,6 +2207,9 @@ it('renders preview views', async () => {
     ...(!map && wanted.split(',').includes('treeviews')
       ? lowlandViews(env('SEED', '1983'), 'tree')
       : []),
+    // VIEWS=snowline: WP-2.80's snow line and tree line (tools/snowlineViews.preview.ts lays
+    // them out in SNOWLINES, default tools/out/wp280/snowline-views.json).
+    ...(!map && wanted.split(',').includes('snowline') ? snowlineViews(env('SEED', '1983')) : []),
     // VIEWS=saga: the painted saga's benchmark stills (WP-2.49, P-037; tools/saga.preview.ts
     // lays them out in tools/bench/saga.json).
     ...(!map && wanted.split(',').includes('saga') ? sagaViews(env('SEED', '1983')) : []),
