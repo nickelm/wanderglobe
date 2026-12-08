@@ -983,6 +983,8 @@ npm run bench
 
 **Measured** 2026-12-08 on the G14 (browser bench, 2880 x 1800, GPU render mean): walk 14.92 and 14.47 ms on, 13.82 ms with `OFF=shadows`; saga 22.23 and 21.53 ms on, 21.24 ms off. The shadows cost about 0.6 to 1.0 ms, inside D-364's 1.0 ms; the per-caster runs (trees, buildings) are within the 0.45 to 0.7 ms spread of two identical runs. Niklas at the review: "It looks good"; shadow strength "pretty good"; D-360 to D-364 hold.
 
+**Signed off** 2026-12-08 (WP-2.78) by Niklas.
+
 ### WP-2.55 Painted objects
 
 Smooth normals with creases above about 40° in the model builder; brushed materials per material class (plaster, stone, timber, thatch, tile) in world-space triplanar along each part's axes; color per part with gradients in place of per-face schemes; the ink hull removed (D-287); the walker, props, landform props, bridges, walls, portals, bores and throats repainted; P-028's cozy proportions where Niklas accepts them. Open again since WP-2.49's review (D-328): brushed color as in D-272's treatment B, or homely houses (P-028: chunkier, cozier forms, soft shading, wrapped light, flat color per part with gentle gradients, no brush daubs), the recommendation; with homely houses no brush kit is built, and "brushed materials" above become flat colors with gradients. **Done when:** the walled town (still 6) reads as one painting with the ground; the silhouette check still identifies every model; the town view's budgets hold, at most 0.3 ms net.

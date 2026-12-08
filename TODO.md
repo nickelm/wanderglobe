@@ -53,7 +53,7 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 | WP-2.58  | The soft glow                              | open   | P-037; the glow per zone; D-325: a player setting to switch it off.                                                                                                                                   |
 | WP-2.54a | Vegetation: trees and the forest floor     | done   | P-037, P-035, D-331; signed off 2026-12-07 ("I love it"): D-340 to D-346 hold.                                                                                                                        |
 | WP-2.54b | Vegetation: ground cover in the paint      | done   | P-037; D-347; signed off 2026-12-07: D-351 to D-358 hold; bark and leaves baked (forestKit.ts).                                                                                                       |
-| WP-2.78  | Trees and objects cast shadows             | review | D-337; built 2026-12-07 on `claude/vigilant-bohr-26kl2c`, D-360 to D-364 open; the G14 to measure.                                                                                                    |
+| WP-2.78  | Trees and objects cast shadows             | done   | D-337; signed off 2026-12-08: D-360 to D-364 hold; 0.6 to 1.0 ms on the G14, inside the 1.0 ms budget.                                                                                                |
 | WP-2.55  | Painted objects                            | open   | P-037; D-287: no ink outline; P-028; D-328: homely houses; D-331: procedural textures.                                                                                                                |
 | WP-2.59  | Readability                                | open   | P-037.                                                                                                                                                                                                |
 | WP-2.24  | Movement tuning                            | open   | P-019 package 5.                                                                                                                                                                                      |
@@ -159,7 +159,6 @@ Decided on 2026-12-01: D-131 (the shared build budget stays at 8 ms), D-132 (zon
 Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): one line each, with the ids, the branch, the subject and the date. The merge that brings an id to `main` deletes its line.
 
 - D-301 to D-303: held for WP-2.60, more forest (P-038): the open biomes' density, the mountain valleys, gallery forest, 2026-12-06.
-- D-360 to D-364: `claude/vigilant-bohr-26kl2c`, held for WP-2.78, trees and objects cast shadows (D-337), 2026-12-07.
 
 ## Known Gaps
 
