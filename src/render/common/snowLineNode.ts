@@ -16,6 +16,11 @@ type V3 = Node<'vec3'>;
 
 /** 1 shapes the snow line by exposure and noise; 0 the level line before WP-2.80. */
 export const SNOW_LINE_ON = uniform(1);
+/**
+ * A test's constant shift (°C) on top, 0 in the game: the render preview's `SNOWLINE_RAISE`
+ * (m) raises every reader's line by it to prove the far paths read the shift.
+ */
+export const SNOW_LINE_BIAS = uniform(0);
 
 /** `snowLineExposure`: −1 (steep, away from the sun's side) to 1 (steep, toward it). Inlined. */
 export function snowLineExposureNode(up: V3, g: V3): F {
@@ -58,5 +63,5 @@ export function snowLineNoiseNode(p: V3, canopySeed: U): F {
 export function snowLineShiftNode(p: V3, up: V3, g: V3 | null, canopySeed: U): F {
   const noise = snowLineNoiseNode(p, canopySeed).mul(SNOW_LINE.noiseC);
   const shift = g ? noise.add(snowLineExposureNode(up, g).mul(SNOW_LINE.exposureC)) : noise;
-  return shift.mul(SNOW_LINE_ON) as F;
+  return shift.mul(SNOW_LINE_ON).add(SNOW_LINE_BIAS) as F;
 }

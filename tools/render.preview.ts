@@ -252,6 +252,7 @@ import type { LandscapeSpot } from './landscapeSpots';
 import { DEFAULT_GLOBAL_RESOLUTION } from '../src/world/params';
 import { COARSE_RESOLUTION } from '../src/world/coarsePass';
 import { tileTuningFromEnv } from './tileTuning';
+import { SNOW_LINE_BIAS, SNOW_LINE_ON } from '../src/render/common/snowLineNode';
 
 export interface PreviewView {
   name: string;
@@ -2482,6 +2483,7 @@ it('renders preview views', async () => {
     height: global.height,
     forest: global.finish.forest,
     treeline: global.finish.treeline,
+    valleyFloor: global.finish.display.valleyFloor,
     lithology: global.finish.lithology,
     province: global.finish.province,
     basinCell: global.finish.drainage.basinCell,
@@ -2560,6 +2562,11 @@ it('renders preview views', async () => {
   // OFF and TRY as in the terrain benchmark: layers off, trials on (src/app/bench/benchStats.ts).
   switchOff(scene, process.env.OFF);
   switchOn(scene, process.env.TRY);
+  // WP-2.80's proofs that every path draws the snow line's shift: SNOWLINE_GAIN scales it
+  // (exposure and noise), SNOWLINE_RAISE (m) raises every reader's line by a constant.
+  if (process.env.SNOWLINE_GAIN) SNOW_LINE_ON.value = Number(process.env.SNOWLINE_GAIN);
+  if (process.env.SNOWLINE_RAISE)
+    SNOW_LINE_BIAS.value = Number(process.env.SNOWLINE_RAISE) * LAPSE_RATE;
   // LIGHT=lambert: today's light, before the painted ramp (WP-2.51).
   if (process.env.LIGHT === 'lambert') scene.lighting.painted.value = 0;
   else if (process.env.LIGHT && process.env.LIGHT !== 'painted')
@@ -5097,6 +5104,7 @@ async function renderMap(
     height: global.height,
     forest: global.finish.forest,
     treeline: global.finish.treeline,
+    valleyFloor: global.finish.display.valleyFloor,
     lithology: global.finish.lithology,
     province: global.finish.province,
     basinCell: global.finish.drainage.basinCell,

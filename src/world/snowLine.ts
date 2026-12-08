@@ -14,9 +14,10 @@
  *   sun's side is the equator's at middle and high latitudes and turns to the east toward the
  *   equator (`exposureLat`, |sin|), where the sun stands high at noon and clear mornings warm
  *   the east-facing slopes. The aspect is the downhill direction of the surface's gradient.
- *   The snow reads the drawn surface's gradient (as its steepness), the tree line
- *   the tile kernel's (the global slope with the ridges' and gullies' octaves it resolves), so
- *   a gully's pole-facing wall holds snow lower and its sunny wall lifts the trees higher.
+ *   The snow reads the drawn surface's gradient (as its steepness), so a gully's pole-facing
+ *   wall holds snow lower; the tree line the global slope's in the tile kernel (the finer
+ *   octaves' gradient differs between tile levels and would square the forest at a tile's
+ *   border), so it follows a range's faces, not each gully's walls.
  * - **Noise.** Value noise on the sea-level sphere of `noise` cells (m), at most `noiseC` °C
  *   either way: the line rises and falls by a few hundred meters along a range, over kilometers.
  *   Its lattice hash is the canopy's (`cellHash`, canopy.ts), seeded by the world's canopy seed
@@ -35,13 +36,13 @@ import { LAPSE_RATE } from './climate';
 export const SNOW_LINE = {
   /** Value noise octaves: cells (m) and weights. */
   noise: [
-    { cell: 2900, weight: 0.65 },
-    { cell: 1100, weight: 0.35 },
+    { cell: 7000, weight: 0.6 },
+    { cell: 2500, weight: 0.4 },
   ],
   /** °C at the noise's extremes (its sum normalized to −1..1): ±920 m, about ±300 m typically. */
-  noiseC: 6,
+  noiseC: 11,
   /** °C at full exposure: a steep slope facing the sun warmer, one facing away colder (±620 m). */
-  exposureC: 4,
+  exposureC: 5,
   /** The slope's steepness (m/m) over which exposure grows from none to full. */
   exposureSlope: [0.05, 0.5],
   /**

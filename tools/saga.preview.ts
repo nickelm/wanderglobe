@@ -150,6 +150,7 @@ it('lays out the painted saga benchmark scene', async () => {
       height: global.height,
       forest: global.finish.forest,
       treeline: global.finish.treeline,
+      valleyFloor: global.finish.display.valleyFloor,
       lithology: global.finish.lithology,
       province: global.finish.province,
       basinCell: global.finish.drainage.basinCell,

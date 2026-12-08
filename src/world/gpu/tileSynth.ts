@@ -463,6 +463,13 @@ export interface TileSynthOptions {
   forest: Uint8Array;
   /** Treeline height per global cell (physical m). */
   treeline: Float32Array;
+  /**
+   * The valley floor per display cell (physical m; `finish.display.valleyFloor`), as the
+   * renderer's climate texture has it. Below its floor a height's Earth-like elevation is
+   * compressed by reliefScale, so the tree line's shift (Earth m) moves it by reliefScale per
+   * meter there (WP-2.80, D-371). Absent: the shift moves it one for one everywhere.
+   */
+  valleyFloor?: Float32Array;
   /** Rock per global cell: strata and buttes only on layered rock. Absent: all layered, as before. */
   lithology?: Uint8Array;
   /** Terrain province per global cell: a range's crest age (WP-2.40c). Absent: every range young. */
@@ -858,6 +865,20 @@ export class TileSynthesizer {
     // lakes are at least 3 m deep, so that is enough.
     // Closed basins: bit 17 salt lake, bit 18 playa; a playa's cells
     // carry its crust's level like a lake, so the shore code below shapes them.
+    // Bit 19: the cell's tree line lies on or under its valley floor, where heights are
+    // compressed by reliefScale (WP-2.80, D-371).
+    const floor = opts.valleyFloor;
+    const dn = floor ? Math.round(Math.sqrt(floor.length / 6)) : 0;
+    const k = floor ? grid.n / dn : 0;
+    const treelineLow = (c: number): boolean => {
+      if (!floor || !Number.isInteger(k)) return false;
+      const n = grid.n;
+      const face = Math.floor(c / (n * n));
+      const j = Math.floor((c % (n * n)) / n);
+      const i = c % n;
+      const d = (face * dn + Math.floor(j / k)) * dn + Math.floor(i / k);
+      return opts.treeline[c]! <= Math.max(0, floor[d]!);
+    };
     const packed = new Uint32Array(grid.cellCount * 2);
     for (let c = 0; c < grid.cellCount; c++) {
       const depth = opts.lakeDepth[c]!;
@@ -865,6 +886,7 @@ export class TileSynthesizer {
       const playa = basin === BasinCell.Playa;
       packed[c * 2] =
         opts.biome[c]! |
+        (treelineLow(c) ? 1 << 19 : 0) |
         (depth > 0 || playa ? 1 << 16 : 0) |
         (basin === BasinCell.SaltLake ? 1 << 17 : 0) |
         (playa ? 1 << 18 : 0) |
@@ -1344,7 +1366,12 @@ ${
   t.treelineShape > 0
     ? `    // The tree line moves with the slope's exposure and the snow line's noise, ragged, and
     // thins over a wider band: scattered, shrinking stands rather than a contour (WP-2.80).
-    let tl = treeline + treeLineShift(d * R, d, g);
+    // Under the valley floor a meter of Earth-like elevation is reliefScale of a physical one.
+    let tlRate = select(1.0, RELIEF, ((mat >> 19u) & 1u) == 1u);
+    // Exposure from the global slope alone: the gullies' octaves stop where a tile cannot
+    // resolve them, so their gradient differs between levels and would square the forest's
+    // edge at a coarse tile's border (WP-2.80).
+    let tl = treeline + tlRate * treeLineShift(d * R, d, grad);
     forest *= smoothstep(tl + ${f(TREE_LINE.band)}, tl - ${f(TREE_LINE.band)}, h);`
     : `    forest *= smoothstep(treeline + ${f(t.treelineBand)}, treeline - ${f(t.treelineBand)}, h);`
 }
