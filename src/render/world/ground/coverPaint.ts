@@ -32,39 +32,27 @@
 import type { Node } from 'three/webgpu';
 import {
   abs,
-  atan,
   clamp,
-  cos,
   dot,
   float,
   floor,
   fract,
   If,
-  length,
   max,
   mix,
   mx_cell_noise_float,
   mx_noise_float,
   sin,
   smoothstep,
-  uint,
   uniform,
   vec3,
 } from 'three/tsl';
-import { hashBitsNode } from '../../common/canopyNode';
-import {
-  kitEndGrain,
-  kitRock,
-  MATERIAL_KIT_READY,
-  OBJECT_PAINT,
-} from '../../common/models/materialPaint';
-import { clumpsAt } from '../forest/canopyPaint';
+import { kitEndGrain, kitRock, MATERIAL_KIT_READY } from '../../common/models/materialPaint';
 import { barkTone, BARK, leafTone } from '../forest/forestPaint';
 import { CARPET_WATER, setCarpetWater } from './groundRoots';
 import type { LeafTone } from '../forest/forestPaint';
 
 type F = Node<'float'>;
-type U = Node<'uint'>;
 type V3 = Node<'vec3'>;
 
 /** The cover's paint switches (uniforms, 1 on): every part but `more`. */
@@ -307,9 +295,11 @@ function hash3(v: V3): F {
 
 /**
  * Rock at point `p` (m, the object's frame) with the face's own normal `n` (object frame, a facet
- * is one value), at `footprint` m per pixel. `wet` 0..1 is the climate's moisture, `warm` the
+ * is one value; with the soft forms the smooth normal), at `footprint` m per pixel. `wet` 0..1 is the climate's moisture, `warm` the
  * surface temperature (°C), `upness` the face's facing up (world N·up), `size` 1 on landform
- * props (larger cracks and mottle), `bedded` 1 on bedded sandstone. Inlined: call it in a `Fn`.
+ * props (larger cracks and mottle), `bedded` 1 on bedded sandstone, `facets` how much each
+ * face takes its own tone (1; 0 with the soft forms, WP-2.55b, where the faces shade as one
+ * surface and a tone per face would draw them again). Inlined: call it in a `Fn`.
  */
 export function rockTone(
   p: V3,
@@ -320,6 +310,7 @@ export function rockTone(
   upness: F,
   size: F,
   bedded: F,
+  facets: F = float(1) as F,
 ): RockTone {
   const L = ROCK_LOOK;
   const big = mix(float(1), float(L.propScale), size);
@@ -327,10 +318,10 @@ export function rockTone(
   // Far (lean: one noise): each face its own tone, so a boulder's planes read, and the mottle.
   const facet = hash3(floor(n.mul(9.5)) as V3)
     .sub(0.5)
-    .mul(L.facet);
+    .mul(L.facet)
+    .mul(facets);
   const m = float(0).toVar();
   const value = float(1).add(facet).toVar();
-  const dark = float(1).toVar();
   // The overlays' amounts: lichen where it is not too dry, most in cool, wet air; moss on faces
   // turned up where it is wet and not frozen. Far, their patches' mean share.
   const lichenAmount = smoothstep(0.1, 0.45, wet)
@@ -351,10 +342,10 @@ export function rockTone(
     const crackK = smoothstep(L.crackFade[1], L.crackFade[0], footprint.div(big));
     value.addAssign(bedN.mul(0.18).sub(parting.mul(L.bedDark).mul(crackK)));
   });
-  // The objects' painted kit (WP-2.55a, D-347): the near patterns baked, three reads on the
-  // object's planes; the mipmaps fade them with the footprint.
-  const kit = OBJECT_PAINT.rocks.mul(MATERIAL_KIT_READY).greaterThan(0.5);
-  If(kit, () => {
+  // The objects' painted kit (WP-2.55a, D-347, D-376): grain, speckle, cracks, vein, mottle and
+  // the lichen's and moss's patches baked, three reads on the object's planes; the mipmaps fade
+  // them with the footprint. Until the kit lands (D-377) the rock keeps its facets' tone alone.
+  If(MATERIAL_KIT_READY.greaterThan(0.5), () => {
     const k = kitRock(p, n, footprint, big);
     m.assign(k.mottle.mul(mottleK));
     value.mulAssign(k.value);
@@ -368,63 +359,8 @@ export function rockTone(
         smoothstep(0.1, 0.2, k.mottle).mul(smoothstep(0.5, 0.2, wet)),
       ),
     );
-  }).Else(() => {
-    m.assign(
-      (mx_noise_float(p.div(big.mul(L.mottle)) as V3) as F).mul(L.mottleSpread).mul(mottleK),
-    );
   });
-  // Near only (the cover's stones within about a hundred meters, the props' within several):
-  // grain, speckle, cracks, a vein, and the lichen's and moss's patches.
-  If(kit.not().and(footprint.div(big).lessThan(L.crackFade[1])), () => {
-    const grainK = smoothstep(L.grainFade[1], L.grainFade[0], footprint);
-    const speckK = smoothstep(L.speckFade[1], L.speckFade[0], footprint);
-    const crackK = smoothstep(L.crackFade[1], L.crackFade[0], footprint.div(big));
-    const lichenK = smoothstep(L.lichenFade[1], L.lichenFade[0], footprint);
-    // Grain: one octave of gradient noise.
-    const grain = (mx_noise_float(p.div(L.grain[0]) as V3) as F).mul(L.grainSpread[0]).mul(grainK);
-    // Speckle: single grains, light and dark.
-    const cell = mx_cell_noise_float(floor(p.div(L.speck)) as V3) as F;
-    const speck = smoothstep(0.9, 0.97, cell)
-      .mul(0.38)
-      .sub(smoothstep(0.1, 0.03, cell).mul(0.4))
-      .mul(speckK);
-    // Cracks: some borders of a cellular noise, stretched along the rock, broken by noise; a
-    // thin wandering vein across the stone where the same noise runs through zero.
-    const c = clumpsAt(
-      vec3(p.x, p.y.mul(1.6), p.z) as V3,
-      big.mul(L.crack) as F,
-      uint(0x2c4b9d) as U,
-    );
-    const wander = mx_noise_float(p.div(big.mul(0.55)).add(3.1) as V3) as F;
-    const crack = smoothstep(0.84, 0.97, c.s)
-      .mul(smoothstep(-0.15, 0.2, wander))
-      .mul(crackK);
-    const vein = smoothstep(0.04, 0.0, abs(wander.sub(0.3)))
-      .mul(smoothstep(0.5, 0.7, hashBitsNode(c.hash, 3)))
-      .mul(crackK);
-    value.addAssign(grain.add(speck));
-    dark.assign(
-      float(1)
-        .sub(crack.mul(L.crackDark))
-        .mul(float(1).sub(vein.mul(0.45))),
-    );
-    // Lichen and moss in patches of a cellular noise: lichen at the patches' hearts, moss on the
-    // patches the hash leaves it, one color per lichen patch.
-    const lc = clumpsAt(p as V3, float(L.lichen) as F, uint(0x71a3e5) as U);
-    const pick = hashBitsNode(lc.hash, 5);
-    const heart = smoothstep(0.72, 0.5, lc.s);
-    const lichenMask = heart.mul(smoothstep(0.35, 0.3, pick));
-    const mossMask = smoothstep(0.9, 0.55, lc.s).mul(smoothstep(0.3, 0.35, pick));
-    lichen.assign(mix(float(0.18), lichenMask, lichenK).mul(lichenAmount));
-    moss.assign(mix(float(0.45), mossMask, lichenK).mul(mossAmount));
-    lichenColor.assign(
-      mix(
-        mix(vec3(...l0), vec3(...l1), smoothstep(0.15, 0.18, pick)),
-        vec3(...l2),
-        smoothstep(0.28, 0.3, pick).mul(smoothstep(0.5, 0.2, wet)),
-      ),
-    );
-  });
+  const dark = float(1);
   const tone = vec3(1)
     .add(vec3(1.0, 0.85, 0.7).mul(m))
     .mul(value.mul(dark)) as V3;
@@ -452,25 +388,12 @@ export const WOOD_LOOK = {
 export function woodTone(p: V3, end: F, footprint: F, angle: F = float(0) as F): V3 {
   const bark = barkTone(p, float(BARK.furrowed) as F, footprint, angle);
   const ringK = smoothstep(WOOD_LOOK.ringFade[1], WOOD_LOOK.ringFade[0], footprint);
-  const grain = float(0).toVar();
-  // The objects' painted kit (WP-2.55a): the disk's rings, checks and heart in one read.
-  If(OBJECT_PAINT.wood.mul(MATERIAL_KIT_READY).greaterThan(0.5), () => {
+  const grain = float(1.06).toVar();
+  // The objects' painted kit (WP-2.55a, D-376): the disk's rings, checks and heart in one read;
+  // until it lands (D-377) the cut face keeps its mean tone.
+  If(MATERIAL_KIT_READY.greaterThan(0.5), () => {
     const g = kitEndGrain(p, footprint);
     grain.assign(g.x.sub(g.y.mul(0.28).mul(ringK)).sub(g.z.mul(0.45).mul(ringK)));
-  }).Else(() => {
-    const r = length(vec3(p.x, 0, p.z)) as F;
-    const around = atan(p.z, p.x);
-    const wobble = mx_noise_float(
-      vec3(cos(around).mul(2), p.y.mul(3), sin(around).mul(2)) as V3,
-    ) as F;
-    const ring = smoothstep(0.75, 0.95, fract(r.div(WOOD_LOOK.ring).add(wobble.mul(0.8))));
-    const check = smoothstep(0.93, 1.0, cos(around.mul(WOOD_LOOK.checks).add(wobble.mul(2.2)))).mul(
-      smoothstep(0.03, 0.12, r),
-    );
-    const heart = smoothstep(0.12, 0.0, r).mul(0.12);
-    grain.assign(
-      float(1.06).add(heart).sub(ring.mul(0.28).mul(ringK)).sub(check.mul(0.45).mul(ringK)),
-    );
   });
   return mix(bark, vec3(1.0, 0.97, 0.9).mul(grain), end) as V3;
 }

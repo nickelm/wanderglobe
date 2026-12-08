@@ -13,9 +13,11 @@
  *   vein, mottle and the lichen's and moss's patches, at the level the footprint gives.
  * - **End grain** (`kitEndGrain`): a log's cut face, one read of the disk round its axis.
  *
- * The switches (`OBJECT_PAINT`): uniforms, 1 on, 0 the look before the package exactly: `built`,
- * `rocks` and `wood`. `setObjectPaint` sets them for the app's `?paintObjects=`, the panel, the
- * render preview's `PAINT_OBJECTS=` and the benchmarks' `OFF=objectPaint`.
+ * The switch (`OBJECT_PAINT.built`): a uniform, 1 on, 0 the built world without its textures,
+ * as before the package. `setObjectPaint` sets it for the app's `?paintObjects=`, the render
+ * preview's `PAINT_OBJECTS=` and the benchmarks' `OFF=objectPaint`. WP-2.54b's per-pixel rock
+ * and end grain, which the kit replaced, were kept behind `rocks` and `wood` switches until
+ * WP-2.55b removed them (D-376); the cover's rock and wood always read the kit now.
  */
 import {
   DataArrayTexture,
@@ -53,17 +55,13 @@ type V2 = Node<'vec2'>;
 type V3 = Node<'vec3'>;
 type V4 = Node<'vec4'>;
 
-/** The objects' paint switches (WP-2.55a): 1 on (the default), 0 the look before. */
+/** The objects' paint switch (WP-2.55a): 1 on (the default), 0 the look before. */
 export const OBJECT_PAINT = {
   /** Plaster, stone, timber, thatch and tile on houses, walls, the settlement kit and bridges. */
   built: uniform(1),
-  /** The cover's stones and the landform props from the kit (0: WP-2.54b's per-pixel rock). */
-  rocks: uniform(1),
-  /** Logs' and stumps' end grain from the kit (0: per pixel). */
-  wood: uniform(1),
 };
 
-export const OBJECT_PAINT_PARTS = ['built', 'rocks', 'wood'] as const;
+export const OBJECT_PAINT_PARTS = ['built'] as const;
 export type ObjectPaintPart = (typeof OBJECT_PAINT_PARTS)[number];
 
 /** Every part on (`on` true) or off, or the listed parts on and the rest off. */
