@@ -6,6 +6,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { buildModel } from '../src/render/common/models/builder';
 import { MODEL_SPECS } from '../src/render/common/models/library';
 import {
+  BUSH_LOOK,
+  COVER_LOOK,
   COVER_PART,
   COVER_PLACEMENT,
   coverPaintParts,
@@ -87,6 +89,17 @@ describe('ground cover in the paint', () => {
     BENCH_LAYERS.rocks!(null as never);
     expect(PAINT_COVER.rocks.value).toBe(0);
     expect(PAINT_COVER.roots.value).toBe(1);
+  });
+
+  it('switches the review’s bushes and sway back (WP-2.79)', () => {
+    expect(COVER_LOOK.bushes.value).toBe(1);
+    expect(COVER_LOOK.sway.value).toBe(1);
+    expect(BUSH_LOOK.scale).toBeCloseTo(1.5);
+    BENCH_LAYERS.bushLook!(null as never);
+    BENCH_LAYERS.tuftSway!(null as never);
+    expect(COVER_LOOK.bushes.value).toBe(0);
+    expect(COVER_LOOK.sway.value).toBe(0);
+    COVER_LOOK.bushes.value = COVER_LOOK.sway.value = 1;
   });
 
   it('tells each part of the kit', () => {

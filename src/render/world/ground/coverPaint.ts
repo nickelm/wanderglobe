@@ -199,6 +199,51 @@ export const BUSH_ROUND = 0.75;
 export const BUSH_LIGHT = { fill: 0.35, lift: 1.25, lean: 0.5, contrast: 0.7, green: 0.6 } as const;
 
 /**
+ * The WP-2.78 review's look (WP-2.79), each a uniform, 1 on and 0 the look before it: `bushes`,
+ * the cover's bushes larger and a darker green (`BUSH_LOOK`, D-366); `sway`, the tufts' calmer
+ * sway in the wind (`TUFT_SWAY`, D-367). The benches switch them off as `bushLook` and
+ * `tuftSway` (`OFF=`), the render preview as well.
+ */
+export const COVER_LOOK = {
+  bushes: uniform(1),
+  sway: uniform(1),
+};
+
+/**
+ * The cover's bushes (D-366, Niklas's review of WP-2.78: "cabbages"): `scale` multiplies each
+ * bush's placed scale (the same bushes, the same places, half as large again), so its leaf
+ * clusters (`BUSH_CELL`, m) are more and smaller against it; `green` is how much of the kit's
+ * green the leaves keep over the ground's hue (`BUSH_LIGHT.green` before), `lift` their lift
+ * over it (`BUSH_LIGHT.lift` before) and `shade` a multiplier toward the forest crowns' value
+ * (linear RGB), so a bush reads as a dark shrub in a pale meadow, as the forest's edge does.
+ */
+export const BUSH_LOOK = { scale: 1.5, green: 0.85, lift: 1.05, shade: [0.74, 0.8, 0.7] } as const;
+
+/**
+ * The tufts' sway in the wind (D-367, the review's "too fast and erratic"): tuning values the
+ * weather's wind drives. Gusts roll along the wind as a wave of `wave` m and a swell three times
+ * as long, their phases advanced on the CPU at `waveSpeed[0]` × the wind's speed across the
+ * ground + `waveSpeed[1]` (m/s), so a change of wind changes their speed and never jumps them;
+ * they swing the lean by `swing` and `swellSwing` round `mean`, along one direction for the
+ * whole ring (the wind's at the eye, smoothed over `turn` s), measured from a world point, so
+ * neighbors sway together and the pattern stays put as the ring is filled again. The lean is
+ * `leanPerSpeed` of a plant's height per m/s, at most `maxLean`. Each plant stirs at its own
+ * phase at `stirRate` rad/s, by `stir[0]` + `stir[1]` per m/s of its height.
+ */
+export const TUFT_SWAY = {
+  wave: 14,
+  waveSpeed: [0.22, 0.45] as const,
+  mean: 0.75,
+  swing: 0.15,
+  swellSwing: 0.1,
+  leanPerSpeed: 0.04,
+  maxLean: 0.7,
+  turn: 3,
+  stirRate: 1.4,
+  stir: [0.01, 0.004] as const,
+} as const;
+
+/**
  * Leaf clusters at a bush's scale: WP-2.54a's `leafTone` with its point and footprint scaled
  * so its finest cell is `cell` m. Inlined: call it inside a `Fn`.
  */

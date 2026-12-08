@@ -121,8 +121,10 @@ import { wrapWave } from '../terrain/snowDepth';
 import {
   BUSH_CELL,
   BUSH_LIGHT,
+  BUSH_LOOK,
   BUSH_ROUND,
   bushTone,
+  COVER_LOOK,
   COVER_PLACEMENT,
   coverPartOf,
   mushroomTone,
@@ -130,6 +132,7 @@ import {
   ROCK_LOOK,
   rockTone,
   ROOTS,
+  TUFT_SWAY,
   UPRIGHT,
   woodTone,
 } from './coverPaint';
@@ -707,7 +710,17 @@ export class GroundCoverLayer {
     dNorth: uniform(new Vector3()),
     east: uniform(new Vector3(1, 0, 0)),
     north: uniform(new Vector3(0, 0, 1)),
+    // The tufts' sway (WP-2.79, TUFT_SWAY): the gusts' and the stir's phases, advanced here;
+    // the wind's direction across the ground for the whole ring, and the anchor's place along
+    // it from the sway's world point, modulo the swell.
+    wave: uniform(0),
+    swell: uniform(0),
+    stir: uniform(0),
+    dir: uniform(new Vector3(1, 0, 0)),
+    along: uniform(0),
   };
+  /** The sway's world point and its smoothed direction (WP-2.79). */
+  private readonly swayOrigin = { at: null as Vec3d | null, dir: new Vec3d() };
   private readonly wscratch = [new Vec3d(), new Vec3d(), new Vec3d(), new Vec3d(), new Vec3d()];
   private readonly center = new Vec3d();
   private filledAt: Vec3d | null = null;
@@ -790,12 +803,16 @@ export class GroundCoverLayer {
       albedo: storage(this.roots.albedo, 'vec4', ROOT_CAP).toReadOnly(),
       normal: storage(this.roots.normal, 'vec4', ROOT_CAP).toReadOnly(),
     };
+    // A bush half as large again (WP-2.79, D-366): its placed scale times BUSH_LOOK.scale.
+    const size = params.x.mul(
+      select(bushy.greaterThan(0.5).and(COVER_LOOK.bushes.greaterThan(0.5)), BUSH_LOOK.scale, 1),
+    );
     m.positionNode = Fn(() => {
       const rel = modelWorldMatrix.mul(vec4(foot, 1)).xyz;
       const dist = rel.length();
       // Shrink into the ground over the last 30% of the range.
       const k = clamp(range.sub(dist).div(max(range.mul(0.3), 1)), 0, 1);
-      const s = params.x.mul(k.mul(k).mul(k.mul(-2).add(3))).mul(float(1).sub(buried));
+      const s = size.mul(k.mul(k).mul(k.mul(-2).add(3))).mul(float(1).sub(buried));
       // Wind: the weather's air at the ground, a linear field over the
       // ring, across the ground.
       const wind = air.at
@@ -803,8 +820,10 @@ export class GroundCoverLayer {
         .add(air.dNorth.mul(dot(foot, air.north)));
       const breeze = wind.sub(up.mul(dot(wind, up)));
       const breezeSpeed = length(breeze);
-      // Gusts roll over a meadow as waves along the wind.
-      const waves = sin(
+      // Gusts roll over a meadow as waves along the wind. Before WP-2.79 their phase was the
+      // clock times a speed that changes with the gusts and from plant to plant, so the longer
+      // the session the faster and more erratic the sway; `COVER_LOOK.sway` 0 keeps it.
+      const waves0 = sin(
         dot(foot, breeze.div(max(breezeSpeed, 1e-3)))
           .div(WIND_WAVE)
           .mul(2 * Math.PI)
@@ -812,14 +831,32 @@ export class GroundCoverLayer {
       )
         .mul(0.25)
         .add(0.75);
+      // WP-2.79 (D-367): one direction for the ring, measured from a world point, the phases
+      // advanced on the CPU; a wave and a swell three times its length.
+      const x = dot(foot, air.dir).add(air.along);
+      const W = TUFT_SWAY;
+      const waves1 = sin(x.mul((2 * Math.PI) / W.wave).sub(air.wave))
+        .mul(W.swing)
+        .add(sin(x.mul((2 * Math.PI) / (3 * W.wave)).sub(air.swell)).mul(W.swellSwing))
+        .add(W.mean);
+      const calm = COVER_LOOK.sway.greaterThan(0.5);
+      const waves = select(calm, waves1, waves0);
       const flow = breeze.mul(waves);
       const speed = length(flow);
       const along = flow.div(max(speed, 1e-3));
-      const lean = min(speed.mul(LEAN_PER_SPEED), MAX_LEAN).mul(stiffness);
+      const lean = select(
+        calm,
+        min(speed.mul(W.leanPerSpeed), W.maxLean),
+        min(speed.mul(LEAN_PER_SPEED), MAX_LEAN),
+      ).mul(stiffness);
       // Each plant flutters at its own phase.
-      const flutter = sin(air.time.mul(speed.mul(0.3).add(5)).add(params.y.mul(7)))
-        .mul(min(speed, 15).mul(0.012).add(0.03))
-        .mul(stiffness);
+      const flutter0 = sin(air.time.mul(speed.mul(0.3).add(5)).add(params.y.mul(7))).mul(
+        min(speed, 15).mul(0.012).add(0.03),
+      );
+      const flutter1 = sin(air.stir.add(params.y.mul(7))).mul(
+        min(speed, 15).mul(W.stir[1]).add(W.stir[0]),
+      );
+      const flutter = select(calm, flutter1, flutter0).mul(stiffness);
       bend.assign(lean);
       // Bent from the root: the tip moves most, and drops as it leans.
       const tall = height.mul(s);
@@ -839,7 +876,7 @@ export class GroundCoverLayer {
       apTransmittance.assign(ap.transmittance);
       // The paint's inputs: the item's own frame at its full size, so its grain does not move
       // as it shrinks away.
-      objectPoint.assign(local.mul(params.x));
+      objectPoint.assign(local.mul(size));
       upK.assign(kk);
       wetV.assign(this.climate.sample(up as V3).z);
       // The ground at the root, from the roots' pass (none for a kind without roots).
@@ -1000,7 +1037,7 @@ export class GroundCoverLayer {
       // its scale, the forest's crown row and its rim against a low sun.
       If(PAINT_COVER.bushes.greaterThan(0.5).and(bushy.greaterThan(0.5)), () => {
         const leaf = bushTone(p, footprint as F, BUSH_CELL);
-        const round = objectPoint.sub(vec3(0, bushCenter.mul(params.x), 0));
+        const round = objectPoint.sub(vec3(0, bushCenter.mul(size), 0));
         const sphere = normalize(ax.mul(round.x).add(up.mul(round.y)).add(az.mul(round.z)));
         const soft = normalize(mix(normal, sphere, BUSH_ROUND)) as V3;
         const clumped = leanedNormal(
@@ -1012,11 +1049,17 @@ export class GroundCoverLayer {
         );
         // A bush keeps more of its kit's green than a tuft does (`own` takes half the ground's
         // hue), at the ground's brightness, so it reads as a shrub and not a mound of hay.
+        // WP-2.79 (D-366): more of the kit's green, less lift and a shade toward the forest
+        // crowns' value (`COVER_LOOK.bushes` 0 the look before).
         const kitGreen = model.mul(clamp(brightness, 0.5, 1.8));
-        const base = mix(albedo, mix(albedo, kitGreen, BUSH_LIGHT.green), tint) as V3;
-        const leafy = base.mul(
-          mix(float(1), mix(float(1), leaf.tone, BUSH_LIGHT.contrast).mul(BUSH_LIGHT.lift), tint),
-        ) as V3;
+        const darker = COVER_LOOK.bushes.greaterThan(0.5);
+        const green = select(darker, float(BUSH_LOOK.green), float(BUSH_LIGHT.green));
+        const lift = select(darker, float(BUSH_LOOK.lift), float(BUSH_LIGHT.lift));
+        const shade = select(darker, vec3(...BUSH_LOOK.shade), vec3(1, 1, 1));
+        const base = mix(albedo, mix(albedo, kitGreen, green), tint) as V3;
+        const leafy = base
+          .mul(mix(float(1), mix(float(1), leaf.tone, BUSH_LIGHT.contrast).mul(lift), tint))
+          .mul(mix(vec3(1, 1, 1), shade, tint)) as V3;
         const at = lighting.at(positionWorld as V3, clumped);
         lit.assign(
           canopyLight(
@@ -1250,6 +1293,7 @@ export class GroundCoverLayer {
     };
     const w0 = at(0, 0, this.wscratch[4]!);
     u.at.value.set(w0.x, w0.y, w0.z);
+    this.advanceSway(w0, up, a?.dt ?? 0);
     const STEP = 50;
     const e1 = at(STEP, 0, new Vec3d());
     const e0 = at(-STEP, 0, new Vec3d());
@@ -1272,6 +1316,42 @@ export class GroundCoverLayer {
     const de = ox * east.x + oy * east.y + oz * east.z;
     const dn = ox * north.x + oy * north.y + oz * north.z;
     u.at.value.addScaledVector(u.dEast.value, de).addScaledVector(u.dNorth.value, dn);
+  }
+
+  /**
+   * The tufts' sway (WP-2.79, D-367): the gusts' and the stir's phases advanced by `dt` at the
+   * wind's speed across the ground at the eye (`wind`), so a change of wind changes their speed
+   * and never jumps them; the wind's direction there smoothed over TUFT_SWAY.turn seconds; the
+   * anchor's place along it from a world point near the eye (reset 1 km away), so the waves stay
+   * put in the world as the ring is filled again round a new anchor.
+   */
+  private advanceSway(wind: Readonly<Vec3d>, up: Readonly<Vec3d>, dt: number): void {
+    const u = this.air;
+    const W = TUFT_SWAY;
+    const across = new Vec3d().copy(wind).addScaled(up, -wind.dot(up));
+    const speed = across.length();
+    const o = this.swayOrigin;
+    // The direction, smoothed and kept across the ground; still air keeps the last one.
+    if (o.dir.length() < 0.5) o.dir.copy(speed > 1e-3 ? across : this.wscratch[1]!);
+    if (speed > 1e-3) {
+      const k = dt > 0 ? 1 - Math.exp(-dt / W.turn) : 0;
+      o.dir.scale(1 - k).addScaled(across, k / speed);
+    }
+    o.dir.addScaled(up, -o.dir.dot(up));
+    if (o.dir.length() < 1e-6) o.dir.copy(this.wscratch[1]!);
+    o.dir.normalize();
+    u.dir.value.set(o.dir.x, o.dir.y, o.dir.z);
+    const c = W.waveSpeed[0] * speed + W.waveSpeed[1];
+    const turn = 2 * Math.PI;
+    u.wave.value = (u.wave.value + (dt * turn * c) / W.wave) % turn;
+    u.swell.value = (u.swell.value + (dt * turn * 0.7 * c) / (3 * W.wave)) % turn;
+    u.stir.value = (u.stir.value + dt * W.stirRate) % turn;
+    // The world point: kept while the anchor is within 1 km of it (the direction's turn with
+    // the eye's up then moves the waves by under a meter).
+    if (!o.at || o.at.distanceTo(this.anchor) > 1000) o.at = this.anchor.clone();
+    const swell = 3 * W.wave;
+    const along = this.anchor.clone().sub(o.at).dot(o.dir);
+    u.along.value = ((along % swell) + swell) % swell;
   }
 
   /** Copies the items within range and in view into the meshes, relative to an anchor at the eye. */

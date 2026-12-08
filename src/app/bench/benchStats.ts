@@ -8,7 +8,7 @@ import type { WorldScene } from '../../render/world/worldScene';
 import { enablePainterly, setObjectStyle } from '../../render/common/models/painterly';
 import { enableSagaStudy } from '../../render/world/sagaStudy';
 import { FOREST_PAINT, setForestPaint } from '../../render/world/forest/forestPaint';
-import { coverPaintParts, setCoverPaint } from '../../render/world/ground/coverPaint';
+import { COVER_LOOK, coverPaintParts, setCoverPaint } from '../../render/world/ground/coverPaint';
 
 /** The scene's sections timed per frame: a label, the object and its method. */
 export const SECTIONS: readonly [string, (s: WorldScene) => object, string][] = [
@@ -245,7 +245,8 @@ export function summarizeTerrain(frames: readonly { terrain: TerrainCounters }[]
  * `coverRoots`, `coverUp`, `bushes` (the bushes and shrubs as clumps), `understory` (more bushes
  * and the understory, placed again), `rocks` (rock on the cover's stones and the landform props)
  * `wood` (wood and mushrooms) and `coverWater` (the carpet and the cover in rivers and on beach
- * sand as before, placed again). WP-2.78's: `shadows` (the objects' shadow map, its pass and its
+ * sand as before, placed again). WP-2.79's: `bushLook` (the cover's bushes at their size and
+ * green before it) and `tuftSway` (the tufts' sway before it). WP-2.78's: `shadows` (the objects' shadow map, its pass and its
  * lookups), and each kind of caster alone: `treeShadows`, `buildingShadows` (houses, walls and
  * bridges), `propShadows`, `coverShadows` (stones, logs and bushes) and `walkerShadows`.
  */
@@ -274,6 +275,10 @@ export const BENCH_LAYERS: Record<string, (s: WorldScene) => void> = {
   rocks: () => setCoverPaint(coverPaintParts().filter((p) => p !== 'rocks')),
   wood: () => setCoverPaint(coverPaintParts().filter((p) => p !== 'wood')),
   coverWater: () => setCoverPaint(coverPaintParts().filter((p) => p !== 'water')),
+  // WP-2.79's review fixes, each a uniform: the bushes at their size and green before it, the
+  // tufts' sway before it.
+  bushLook: () => (COVER_LOOK.bushes.value = 0),
+  tuftSway: () => (COVER_LOOK.sway.value = 0),
   // WP-2.78's objects' shadow map: all of it, or one kind of caster (the pass still runs).
   shadows: (s) => (s.objectShadows.enabled = false),
   treeShadows: (s) => (s.objectShadows.casters.trees = false),
