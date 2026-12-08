@@ -56,7 +56,7 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 | WP-2.78  | Trees and objects cast shadows             | done   | D-337; signed off 2026-12-08: D-360 to D-364 hold; 0.6 to 1.0 ms on the G14, inside the 1.0 ms budget.                                                                                                |
 | WP-2.79  | The WP-2.78 review's fixes                 | done   | signed off 2026-12-08; D-365 to D-368 hold: the carpet's flicker (uploaded on the frame it shifts), bushes 1.5x and darker, the tufts' calmer sway.                                                   |
 | WP-2.80  | Bush shadows, snow and tree lines          | done   | the shadow pass drew casters at last frame's place (D-369); snow and tree lines move with exposure and noise at every distance (D-370 to D-373).                                                      |
-| WP-2.55a | The objects' painted kit                   | open   | P-037; D-328, D-331, D-347: materials baked once (plaster, stone, timber, thatch, tile, rock, end grain).                                                                                             |
+| WP-2.55a | The objects' painted kit                   | review | P-037; D-347: materials baked once into a kit; D-374 to D-377 open (assignment, face coordinates, rock and wood, the bake).                                                                           |
 | WP-2.55b | Soft forms, the ink hull retired           | open   | P-037; D-287: no ink outline; P-028; D-328: homely houses.                                                                                                                                            |
 | WP-2.59  | Readability                                | open   | P-037.                                                                                                                                                                                                |
 | WP-2.24  | Movement tuning                            | open   | P-019 package 5.                                                                                                                                                                                      |
@@ -98,6 +98,7 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 
 Open entries in `docs/decision-log.md`, each with what the code does today and a recommendation.
 
+- [ ] **D-374 to D-377** WP-2.55a, the objects' painted kit: a part's material read from its spec group or a house's style and colors (recommended: until WP-2.76 exports a material per wall and roof); one read on face coordinates in meters, no triplanar; the cover's rock and wood on the kit with the per-pixel code kept behind the switch until sign-off; the kit baked in a worker at startup, not stored. Recommended: keep as built.
 - [ ] **D-348** fewer trunks under the same dense foliage (P-041): a study before WP-2.33's collision; no recommendation yet.
 
 - [ ] **P-039** micro-terrain (`docs/proposals/P-039-micro-terrain.md`): D-313 fields and walls now on the interim cultural regions, hollow ways with phase 3; D-314 ponds now, brooks in WP-2.65; the run order of both proposals in D-319. Recommended as in the proposal.
