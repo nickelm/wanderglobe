@@ -322,6 +322,80 @@ describe.skipIf(!gpu)('tile synthesis (GPU)', async () => {
     expect(forested).toBeGreaterThan(100);
   });
 
+  it('keeps lowland forest where it was before the tree line took its shape', async () => {
+    // WP-2.80's shaped tree line (exposure, noise, rag, a wider band) belongs on a mountain's
+    // flanks; on low ground near a cold climate's line it moved the forest's edge by kilometers
+    // (the follow-up of 2026-12-08). Tiles whose ground is all low (uplift well under
+    // TREE_LINE.uplift) are the same bit for bit with and without the shape.
+    const n = g!.n;
+    const options = { ...synthOptions!, valleyFloor: g!.finish.display.valleyFloor };
+    const shaped = new TileSynthesizer(g!.grid, options);
+    const contour = new TileSynthesizer(g!.grid, { ...options, tuning: { treelineShape: 0 } });
+    const level = 6;
+    const per = n >> level; // global cells across a tile
+    const keys: TileKey[] = [];
+    const mountains: TileKey[] = [];
+    for (let face = 0; face < 6 && (keys.length < 12 || mountains.length < 4); face++) {
+      for (let y = 0; y < 1 << level; y++) {
+        for (let x = 0; x < 1 << level; x++) {
+          // The tile's cells and a margin of two: their uplift, and land near the tree line.
+          let upMax = 0;
+          let upMin = Infinity;
+          let near = 0;
+          for (let j = y * per - 2; j < (y + 1) * per + 2; j++) {
+            for (let i = x * per - 2; i < (x + 1) * per + 2; i++) {
+              if (i < 0 || j < 0 || i >= n || j >= n) continue;
+              const c = (face * n + j) * n + i;
+              upMax = Math.max(upMax, g!.uplift[c]!);
+              upMin = Math.min(upMin, g!.uplift[c]!);
+              const h = g!.height[c]!;
+              if (
+                h > 0 &&
+                g!.finish.forest[c]! > 100 &&
+                Math.abs(h - g!.finish.treeline[c]!) < 150
+              ) {
+                near++;
+              }
+            }
+          }
+          if (near < 2) continue;
+          const k = tileKey(face as CubeFace, level, x, y);
+          if (upMax < 350 && keys.length < 12) keys.push(k);
+          if (upMin > 1200 && mountains.length < 4) mountains.push(k);
+        }
+      }
+    }
+    expect(keys.length).toBeGreaterThan(0);
+    const a = await shaped.generate(keys);
+    const b = await contour.generate(keys);
+    expect(gpu!.errors).toEqual([]);
+    let edge = 0;
+    for (let t = 0; t < keys.length; t++) {
+      for (let s = 0; s < a[t]!.material.length; s++) {
+        const f = b[t]!.material[s]! >>> 24;
+        if (f > 0 && f < 150 && a[t]!.height[s]! > 0) edge++;
+      }
+      expect(Array.from(a[t]!.material)).toEqual(Array.from(b[t]!.material));
+    }
+    // The tiles hold forest thinning toward its line: the comparison is not vacuous.
+    expect(edge).toBeGreaterThan(100);
+    // On a range's flanks the line keeps its shape.
+    expect(mountains.length).toBeGreaterThan(0);
+    {
+      const ma = await shaped.generate(mountains);
+      const mb = await contour.generate(mountains);
+      let changed = 0;
+      for (let t = 0; t < mountains.length; t++) {
+        for (let s = 0; s < ma[t]!.material.length; s++) {
+          if (ma[t]!.material[s]! >>> 24 !== mb[t]!.material[s]! >>> 24) changed++;
+        }
+      }
+      expect(changed).toBeGreaterThan(0);
+    }
+    shaped.dispose();
+    contour.dispose();
+  });
+
   it('shapes a tepui and a caldera with its crater lake', async () => {
     const tepuiAt = main.clone();
     const calderaAt = new Vec3d(main.x + 0.05, main.y, main.z).normalize();

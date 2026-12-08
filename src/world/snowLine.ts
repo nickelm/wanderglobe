@@ -60,7 +60,29 @@ export const TREE_LINE = {
   band: 90,
   /** A finer noise that rags the line (cell m, m at most either way). */
   rag: { cell: 260, meters: 70 },
+  /**
+   * Where the line takes its shape (WP-2.80 follow-up, 2026-12-08): the global slope (m/m) and
+   * the tectonic uplift (reference m, the kernel's `mountain` measure) over which it grows from
+   * none to full. Elsewhere the line keeps the level contour and band of before. Where a cold
+   * climate brings the line down into rolling lowland (seed 1983's walk and saga paths, at 57°
+   * and 60° S: slopes under 0.2, uplift under 500 m), a shift of a hundred meters moved the
+   * forest's edge by kilometers; the shape belongs on a mountain's flanks.
+   */
+  slope: [0.1, 0.25],
+  uplift: [500, 1000],
 } as const;
+
+/**
+ * How much of its shape the tree line takes (0..1) on ground of a global slope (m/m) and a
+ * tectonic uplift (reference m): 1 on a mountain's flanks, 0 on gentle or low ground, where the
+ * line is the level contour as before WP-2.80.
+ */
+export function treeLineShape(slope: number, uplift: number): number {
+  return (
+    smooth(TREE_LINE.slope[0], TREE_LINE.slope[1], slope) *
+    smooth(TREE_LINE.uplift[0], TREE_LINE.uplift[1], uplift)
+  );
+}
 
 /** The snow line's lattice seed, XORed with the world's canopy seed (canopy.ts). */
 export const SEED_SNOW_LINE = 0x3a8c51;

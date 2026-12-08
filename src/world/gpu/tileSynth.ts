@@ -257,8 +257,9 @@ export const TILE_SYNTH_TUNING = {
   treelineBand: 30,
   /**
    * The tree line's shape (WP-2.80, D-371, snowLine.ts): 1 moves the line with the slope's
-   * exposure and the snow line's noise, ragged, over `TREE_LINE.band` m; 0 the level contour
-   * over `treelineBand` as before (`OFF=snowline` in the tools).
+   * exposure and the snow line's noise, ragged, over `TREE_LINE.band` m, on a mountain's flanks
+   * (`TREE_LINE.slope` and `uplift`; gentle or low ground keeps the contour); 0 the level contour over
+   * `treelineBand` everywhere, as before (`OFF=snowline` in the tools).
    */
   treelineShape: 1,
   /**
@@ -1371,8 +1372,14 @@ ${
     // Exposure from the global slope alone: the gullies' octaves stop where a tile cannot
     // resolve them, so their gradient differs between levels and would square the forest's
     // edge at a coarse tile's border (WP-2.80).
-    let tl = treeline + tlRate * treeLineShift(d * R, d, grad);
-    forest *= smoothstep(tl + ${f(TREE_LINE.band)}, tl - ${f(TREE_LINE.band)}, h);`
+    // Only on a mountain's flanks: on gentle or low ground (a cold climate's line in rolling
+    // lowland) the line keeps the level contour and band of before, bit for bit, since a shift there
+    // moves the forest's edge by kilometers (WP-2.80 follow-up, treeLineShape in snowLine.ts).
+    let tlShape = smoothstep(${f(TREE_LINE.slope[0])}, ${f(TREE_LINE.slope[1])}, slope)
+      * smoothstep(${f(TREE_LINE.uplift[0])}, ${f(TREE_LINE.uplift[1])}, up);
+    let tl = treeline + tlShape * tlRate * treeLineShift(d * R, d, grad);
+    let tlBand = mix(${f(t.treelineBand)}, ${f(TREE_LINE.band)}, tlShape);
+    forest *= smoothstep(tl + tlBand, tl - tlBand, h);`
     : `    forest *= smoothstep(treeline + ${f(t.treelineBand)}, treeline - ${f(t.treelineBand)}, h);`
 }
     forest *= 1.0 - smoothstep(${f(t.forestSlope[0])}, ${f(t.forestSlope[1])}, slope);

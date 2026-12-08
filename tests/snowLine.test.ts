@@ -7,6 +7,7 @@ import {
   snowLineExposure,
   snowLineNoise,
   snowLineShift,
+  treeLineShape,
   treeLineShift,
 } from '../src/world/snowLine';
 
@@ -96,5 +97,16 @@ describe('the snow line and tree line shape (WP-2.80)', () => {
     expect(Math.abs(tree - (TREE_LINE.share * snow) / LAPSE_RATE)).toBeLessThanOrEqual(
       TREE_LINE.rag.meters,
     );
+  });
+
+  it('shapes the tree line on a mountain flank only, not on gentle or low ground', () => {
+    // A cold climate's line in rolling lowland (the walk's and saga's ground) keeps its contour.
+    expect(treeLineShape(0.08, 2000)).toBe(0);
+    expect(treeLineShape(0.6, 400)).toBe(0);
+    expect(treeLineShape(0.04, 190)).toBe(0);
+    // A range's flank (the snow line views' range: slope 0.45, uplift 1500 m) takes it all.
+    expect(treeLineShape(0.45, 1500)).toBe(1);
+    expect(treeLineShape(0.18, 800)).toBeGreaterThan(0);
+    expect(treeLineShape(0.18, 800)).toBeLessThan(1);
   });
 });
