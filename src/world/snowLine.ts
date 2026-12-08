@@ -9,11 +9,12 @@
  * 10 °C, forest.ts). This module gives the shift of a place's temperature, in °C, that each
  * reads on top (a line moves by the shift over the lapse rate, 154 m per °C):
  *
- * - **Exposure.** A slope facing the equator takes more sun and is warmer, one facing the pole
- *   is colder: `exposureC` at full, growing with the slope's steepness (`exposureSlope`, m/m)
- *   and with latitude (`exposureLat`, |sin|: under a tropical sun the aspect matters little).
- *   The aspect is the downhill direction of the surface's gradient against the equatorward
- *   direction. The snow reads the drawn surface's gradient (as its steepness), the tree line
+ * - **Exposure.** A slope facing the sun's side takes more sun and is warmer, one facing away is
+ *   colder: `exposureC` at full, growing with the slope's steepness (`exposureSlope`, m/m). The
+ *   sun's side is the equator's at middle and high latitudes and turns to the east toward the
+ *   equator (`exposureLat`, |sin|), where the sun stands high at noon and clear mornings warm
+ *   the east-facing slopes. The aspect is the downhill direction of the surface's gradient.
+ *   The snow reads the drawn surface's gradient (as its steepness), the tree line
  *   the tile kernel's (the global slope with the ridges' and gullies' octaves it resolves), so
  *   a gully's pole-facing wall holds snow lower and its sunny wall lifts the trees higher.
  * - **Noise.** Value noise on the sea-level sphere of `noise` cells (m), at most `noiseC` °C
@@ -37,20 +38,23 @@ export const SNOW_LINE = {
     { cell: 2900, weight: 0.65 },
     { cell: 1100, weight: 0.35 },
   ],
-  /** °C at the noise's extremes (its sum normalized to −1..1): about ±540 m at the extremes. */
-  noiseC: 3.5,
-  /** °C at full exposure: a steep slope facing the equator warmer, the pole colder (±420 m). */
-  exposureC: 2.7,
+  /** °C at the noise's extremes (its sum normalized to −1..1): ±920 m, about ±300 m typically. */
+  noiseC: 6,
+  /** °C at full exposure: a steep slope facing the sun warmer, one facing away colder (±620 m). */
+  exposureC: 4,
   /** The slope's steepness (m/m) over which exposure grows from none to full. */
   exposureSlope: [0.05, 0.5],
-  /** |sin latitude| over which exposure grows from none to full (about 3° to 20°). */
+  /**
+   * |sin latitude| over which the sunny direction turns from the east (the tropics) to the
+   * equator (about 3° to 20°).
+   */
   exposureLat: [0.05, 0.35],
 } as const;
 
 /** The tree line's shape on top of the snow line's shift (WP-2.80, D-371). */
 export const TREE_LINE = {
   /** The share of the snow line's shift (°C) the tree line takes. */
-  share: 0.8,
+  share: 0.4,
   /** The band (physical m) over which the forest thins round its line, each way. */
   band: 90,
   /** A finer noise that rags the line (cell m, m at most either way). */
@@ -99,8 +103,10 @@ export function snowLineNoise(x: number, y: number, z: number, canopySeed: numbe
 }
 
 /**
- * How a slope faces, −1 (steep, toward the pole) to 1 (steep, toward the equator), 0 on level
- * ground and at the equator: `up` the unit radial direction, `g` the surface's gradient (m/m).
+ * How a slope faces, −1 to 1, 0 on level ground: `up` the unit radial direction, `g` the
+ * surface's gradient (m/m). The sunny direction is the equator's at middle and high latitudes
+ * and turns to the east toward the equator (`exposureLat`), where the sun stands high at noon
+ * and the clear mornings warm the east-facing slopes; the sum grows with steepness.
  */
 export function snowLineExposure(
   up: readonly [number, number, number],
@@ -118,14 +124,20 @@ export function snowLineExposure(
   const ny = 1 - up[1] * up[1];
   const nz = -up[2] * up[1];
   const nl = Math.max(Math.hypot(nx, ny, nz), 1e-9);
-  const sign = up[1] < 0 ? 1 : -1;
+  const toward = up[1] < 0 ? 1 / nl : -1 / nl;
+  // East across the ground.
+  const el = Math.max(Math.hypot(up[2], up[0]), 1e-9);
+  const w = smooth(SNOW_LINE.exposureLat[0], SNOW_LINE.exposureLat[1], Math.abs(up[1]));
+  let sx = w * nx * toward + ((1 - w) * up[2]) / el;
+  let sy = w * ny * toward;
+  let sz = w * nz * toward - ((1 - w) * up[0]) / el;
+  const sl = Math.max(Math.hypot(sx, sy, sz), 1e-9);
+  sx /= sl;
+  sy /= sl;
+  sz /= sl;
   // Downhill (−g) against it.
-  const facing = (-(gx * nx + gy * ny + gz * nz) / (s * nl)) * sign;
-  return (
-    facing *
-    smooth(SNOW_LINE.exposureSlope[0], SNOW_LINE.exposureSlope[1], s) *
-    smooth(SNOW_LINE.exposureLat[0], SNOW_LINE.exposureLat[1], Math.abs(up[1]))
-  );
+  const facing = -(gx * sx + gy * sy + gz * sz) / s;
+  return facing * smooth(SNOW_LINE.exposureSlope[0], SNOW_LINE.exposureSlope[1], s);
 }
 
 /**
@@ -186,11 +198,12 @@ fn snowLineExposure(up: vec3f, g: vec3f) -> f32 {
   let s = length(gt);
   if (s < 1e-9) { return 0.0; }
   let north = vec3f(-up.x * up.y, 1.0 - up.y * up.y, -up.z * up.y);
-  let nl = max(length(north), 1e-9);
-  let sgn = select(-1.0, 1.0, up.y < 0.0);
-  let facing = -dot(gt, north) / (s * nl) * sgn;
-  return facing * smoothstep(${f(SNOW_LINE.exposureSlope[0])}, ${f(SNOW_LINE.exposureSlope[1])}, s)
-    * smoothstep(${f(SNOW_LINE.exposureLat[0])}, ${f(SNOW_LINE.exposureLat[1])}, abs(up.y));
+  let toward = select(-1.0, 1.0, up.y < 0.0) / max(length(north), 1e-9);
+  let east = vec3f(up.z, 0.0, -up.x) / max(length(vec2f(up.z, up.x)), 1e-9);
+  let w = smoothstep(${f(SNOW_LINE.exposureLat[0])}, ${f(SNOW_LINE.exposureLat[1])}, abs(up.y));
+  let sunny = w * north * toward + (1.0 - w) * east;
+  let facing = -dot(gt, sunny / max(length(sunny), 1e-9)) / s;
+  return facing * smoothstep(${f(SNOW_LINE.exposureSlope[0])}, ${f(SNOW_LINE.exposureSlope[1])}, s);
 }
 fn snowLineShift(p: vec3f, up: vec3f, g: vec3f) -> f32 {
   var n = 0.0;

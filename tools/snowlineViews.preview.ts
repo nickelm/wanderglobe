@@ -3,9 +3,12 @@
  * lake) so the render preview (`VIEWS=snowline`) frames the same snow line from afar, at the
  * hand-over of the snow's finer patches and near. Walks the still's heading from the lake over
  * the global height and takes the range's crest (the highest ground within 45 km); the eyes
- * stand `BACKS` m short of it (default 12000, 5000 and 2000), `EYE` m (default 200, 120, 60)
+ * stand `BACKS` m short of it (default 12000, 5000 and 2000), `EYE` m (default 400, 150, 60)
  * over the ground, facing it, and one more 8 km to the side of the 5 km eye, facing across the
- * range's flank (its exposures side by side). Writes tools/out/wp280/snowline-views.json.
+ * range's flank (its exposures side by side). The distances count back from where the ground
+ * first reaches `LINE_AT` m (default 3800, about still 5's snow line on the default day), not
+ * from the crest, which lies deep in the snow. Writes tools/out/wp280/snowline-views.json and
+ * the height profile along the heading (snowline-profile.txt).
  *
  *   npx vitest run --config vitest.tools.config.ts tools/snowlineViews.preview.ts
  *
@@ -58,9 +61,23 @@ it('lays out the snow line views toward the saga range', async () => {
     }
   }
   console.log(profile.join('\n'));
+  mkdirSync(join(import.meta.dirname, 'out', 'wp280'), { recursive: true });
+  writeFileSync(
+    join(import.meta.dirname, 'out', 'wp280', 'snowline-profile.txt'),
+    profile.join('\n') + '\n',
+  );
   console.log(`crest ${top.toFixed(0)} m at ${(crest / 1000).toFixed(1)} km`);
+  // The eyes stand short of where the ground first reaches LINE_AT m (default 3800: about where
+  // still 5's snow line lies on the default day), not of the crest, which lies in the snow.
+  const lineAt = Number(env.LINE_AT ?? 3800);
+  for (let d = 0; d <= crest; d += 250)
+    if (h(offsetPoint(from, heading, d, 0, R).normalize()) >= lineAt) {
+      crest = d;
+      break;
+    }
+  console.log(`ground at ${lineAt} m: ${(crest / 1000).toFixed(1)} km`);
   const backs = (env.BACKS ?? '12000,5000,2000').split(',').map(Number);
-  const eyes = (env.EYE ?? '200,120,60').split(',').map(Number);
+  const eyes = (env.EYE ?? '400,150,60').split(',').map(Number);
   const pose = (p: Vec3d, facing: number, height: number, pitch: number) => ({
     lat: Math.asin(p.y),
     lon: Math.atan2(p.x, p.z),
@@ -76,7 +93,7 @@ it('lays out the snow line views toward the saga range', async () => {
       offsetPoint(from, heading, crest - b, 0, R).normalize(),
       heading,
       eyes[k] ?? 100,
-      (k === 0 ? 2 : k === 1 ? 6 : 10) * DEG,
+      (k === 0 ? 3 : k === 1 ? 7 : 10) * DEG,
     ),
   }));
   // Across the flank: 8 km to the side of the hand-over's eye, facing back along the range.

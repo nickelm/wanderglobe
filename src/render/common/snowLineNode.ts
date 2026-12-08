@@ -17,7 +17,7 @@ type V3 = Node<'vec3'>;
 /** 1 shapes the snow line by exposure and noise; 0 the level line before WP-2.80. */
 export const SNOW_LINE_ON = uniform(1);
 
-/** `snowLineExposure`: −1 (steep, poleward) to 1 (steep, equatorward). Inlined. */
+/** `snowLineExposure`: −1 (steep, away from the sun's side) to 1 (steep, toward it). Inlined. */
 export function snowLineExposureNode(up: V3, g: V3): F {
   const gt = g.sub(up.mul(dot(g, up)));
   const s = length(gt);
@@ -26,12 +26,17 @@ export function snowLineExposureNode(up: V3, g: V3): F {
     float(1).sub(up.y.mul(up.y)),
     up.z.mul(up.y).negate(),
   );
-  const nl = max(length(north), 1e-9);
-  const sign = select(up.y.lessThan(0), float(1), float(-1));
-  const facing = dot(gt, north).negate().div(max(s, 1e-9).mul(nl)).mul(sign);
-  return facing
-    .mul(smoothstep(SNOW_LINE.exposureSlope[0], SNOW_LINE.exposureSlope[1], s))
-    .mul(smoothstep(SNOW_LINE.exposureLat[0], SNOW_LINE.exposureLat[1], abs(up.y))) as F;
+  const toward = select(up.y.lessThan(0), float(1), float(-1)).div(max(length(north), 1e-9));
+  const east = vec3(up.z, 0, up.x.negate()).div(max(length(vec3(up.z, 0, up.x)), 1e-9));
+  const w = smoothstep(SNOW_LINE.exposureLat[0], SNOW_LINE.exposureLat[1], abs(up.y));
+  const sunny = north
+    .mul(toward)
+    .mul(w)
+    .add(east.mul(float(1).sub(w)));
+  const facing = dot(gt, sunny.div(max(length(sunny), 1e-9)))
+    .negate()
+    .div(max(s, 1e-9));
+  return facing.mul(smoothstep(SNOW_LINE.exposureSlope[0], SNOW_LINE.exposureSlope[1], s)) as F;
 }
 
 /** `snowLineNoise`: −1..1 at a point on the sea-level sphere (m). Inlined. */

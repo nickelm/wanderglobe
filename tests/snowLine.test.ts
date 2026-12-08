@@ -44,15 +44,18 @@ describe('the snow line and tree line shape (WP-2.80)', () => {
     }
   });
 
-  it('leaves level ground, east-facing slopes and the equator alone, and grows with steepness', () => {
+  it('leaves level ground alone, grows with steepness, and turns to the east in the tropics', () => {
     const { up, east, north } = frame(40 * DEG, -70 * DEG);
     expect(snowLineExposure(up, [0, 0, 0])).toBe(0);
     expect(Math.abs(snowLineExposure(up, scale(east, 0.8)))).toBeLessThan(1e-9);
     const gentle = snowLineExposure(up, scale(north, 0.15));
     expect(gentle).toBeGreaterThan(0);
     expect(gentle).toBeLessThan(snowLineExposure(up, scale(north, 0.4)));
+    // Near the equator a slope facing east (rising to the west) is the sunny one.
     const eq = frame(0.5 * DEG, 10 * DEG);
     expect(Math.abs(snowLineExposure(eq.up, scale(eq.north, 0.8)))).toBeLessThan(1e-3);
+    expect(snowLineExposure(eq.up, scale(eq.east, -0.8))).toBeCloseTo(1, 6);
+    expect(snowLineExposure(eq.up, scale(eq.east, 0.8))).toBeCloseTo(-1, 6);
   });
 
   it('moves the line by a few hundred meters over kilometers, smoothly, the same for the same seed', () => {
@@ -80,7 +83,7 @@ describe('the snow line and tree line shape (WP-2.80)', () => {
     expect(hi).toBeLessThanOrEqual(1);
     expect(lo).toBeGreaterThanOrEqual(-1);
     // ... and changes little over 100 m (no speckle: it is the line's low frequency).
-    expect((step * SNOW_LINE.noiseC) / LAPSE_RATE).toBeLessThan(40);
+    expect((step * SNOW_LINE.noiseC) / LAPSE_RATE).toBeLessThan(80);
   });
 
   it('gives the tree line its share of the snow line shift, ragged within its rag', () => {

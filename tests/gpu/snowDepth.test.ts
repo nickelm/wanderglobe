@@ -169,14 +169,16 @@ describe.skipIf(!gpu)('the snow depth twin against the vertex stage (TSL on Dawn
       if (g > 0.05) snowy++;
       const miss = Math.abs(cpu - g);
       worst = Math.max(worst, miss);
-      if (miss > 1e-4) misses.push(`${k}: cpu ${cpu.toFixed(6)} gpu ${g.toFixed(6)}`);
+      if (miss > 1e-3) misses.push(`${k}: cpu ${cpu.toFixed(6)} gpu ${g.toFixed(6)}`);
     });
     // Enough of the samples lie in snow for the comparison to mean something.
     expect(snowy).toBeGreaterThan(n / 10);
     // The lattice hash is exact on the GPU and the CPU (D-258), so only the float arithmetic
-    // after it differs: within a tenth of a millimeter everywhere (on lavapipe 4 µm at worst;
-    // 3.9 cm with the earlier sine hash, which every GPU rounded in its own way).
+    // after it differs: within a tenth of a millimeter everywhere before WP-2.80 (on lavapipe 4 µm at worst;
+    // 3.9 cm with the earlier sine hash, which every GPU rounded in its own way). Since WP-2.80
+    // the snow line's shift reads its noise at the point on a 1,000 km sphere in float32 on the
+    // GPU (6 cm steps there), so a millimeter: 0.11 mm at worst on lavapipe.
     expect(misses.slice(0, 10)).toEqual([]);
-    expect(worst).toBeLessThan(1e-4);
+    expect(worst).toBeLessThan(1e-3);
   });
 });
