@@ -54,7 +54,7 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 | WP-2.54a | Vegetation: trees and the forest floor     | done   | P-037, P-035, D-331; signed off 2026-12-07 ("I love it"): D-340 to D-346 hold.                                                                                                                        |
 | WP-2.54b | Vegetation: ground cover in the paint      | done   | P-037; D-347; signed off 2026-12-07: D-351 to D-358 hold; bark and leaves baked (forestKit.ts).                                                                                                       |
 | WP-2.78  | Trees and objects cast shadows             | done   | D-337; signed off 2026-12-08: D-360 to D-364 hold; 0.6 to 1.0 ms on the G14, inside the 1.0 ms budget.                                                                                                |
-| WP-2.79  | The WP-2.78 review's fixes                 | review | built 2026-12-08; D-365 to D-368 open: the carpet's flicker (uploaded on the frame it shifts), bushes 1.5x and darker, the tufts' calmer sway.                                                        |
+| WP-2.79  | The WP-2.78 review's fixes                 | done   | signed off 2026-12-08; D-365 to D-368 hold: the carpet's flicker (uploaded on the frame it shifts), bushes 1.5x and darker, the tufts' calmer sway.                                                   |
 | WP-2.55  | Painted objects                            | open   | P-037; D-287: no ink outline; P-028; D-328: homely houses; D-331: procedural textures.                                                                                                                |
 | WP-2.59  | Readability                                | open   | P-037.                                                                                                                                                                                                |
 | WP-2.24  | Movement tuning                            | open   | P-019 package 5.                                                                                                                                                                                      |
@@ -160,12 +160,12 @@ Decided on 2026-12-01: D-131 (the shared build budget stays at 8 ms), D-132 (zon
 Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): one line each, with the ids, the branch, the subject and the date. The merge that brings an id to `main` deletes its line.
 
 - D-301 to D-303: held for WP-2.60, more forest (P-038): the open biomes' density, the mountain valleys, gallery forest, 2026-12-06.
-- WP-2.79, D-365 to D-368: `claude/vigilant-bohr-26kl2c`, the WP-2.78 review's fixes: the grass carpet's flicker, larger and darker bushes, a calmer sway of the tufts, 2026-12-08.
 
 ## Known Gaps
 
 Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 
+- [ ] **Bush shadows jump every 3 to 5 s** (Niklas, 2026-12-08, WP-2.79 review): the shadows of the cover's bushes jump 2 to 3 m from their place and back for about a second, every 3 to 5 s while walking; the trees' shadows are steady. Likely the cover ring's refill or the bushes' caster reading a different anchor or scale than the drawn bush.
 - [x] **Grass flicker every 6 to 10 s** (Niklas, 2026-12-08, WP-2.78 review): the grass carpet flickers briefly every few seconds while walking, with shadows on or off. Fixed in WP-2.79 (D-365): a shift of the carpet's patch during its refresh every 6 s waited up to three frames for its upload, so the clumps drew the old patch a step off and the shells had no positions; the field is now uploaded on the frame it shifts (`tools/out/wp279/`: 28 of 601 frames out of sync on 20 s of the walk before, none after). Not yet watched in the browser.
 - [ ] **The far snow line and tree line are too straight** (Niklas, 2026-12-08): from a distance on the saga path a range's snow line, and perhaps its tree line, runs level. Snow today follows temperature by altitude and slides off steep ground; exposure to the sun and noise act only in the fine patches within 3 to 5.5 km. Wanted: the line rises and falls with exposure and with noise, far away too.
 - [x] **Bushes read as cabbages** (Niklas, 2026-12-08): keep the domed look, make them somewhat larger and a darker green; the cabbage look may return as a field crop later. Fixed in WP-2.79 (D-366): half as large again, more of the kit's green and a shade toward the forest crowns (`OFF=bushLook` as before).
