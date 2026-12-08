@@ -129,6 +129,19 @@ A third-person character walks the globe with the day-night cycle, weather and l
 
 WP-2.1 to WP-2.8 come from P-016, which holds their design and the figures they cite. At phase 1's exit (WP-1.10, 2026-11-28) the rest of phase 2 took ids after them, so the ids already cited stay valid: the sky of P-018 (WP-2.9, WP-2.10), P-017's terrain packages 2 to 10 (WP-2.11 to WP-2.19), P-019's controls (WP-2.20 to WP-2.27) and the rest of the recasting (WP-2.28); P-022's ground detail came later (WP-2.29 to WP-2.34, D-122). An id names a package; the run order below sets the sequence. It keeps each proposal's own order, puts P-017's local variation before WP-2.8 and the recasting after it, and the sky early, and alternates world, renderer and character work so that each review looks at something the last did not. Niklas approved the run order on 2026-11-28 (D-091) and P-022's places in it on 2026-11-30 (D-122). P-025's openings in the terrain took WP-2.35 to WP-2.37 on 2026-11-30 (D-115); walls and gates (WP-2.39, D-173) and the mountain ridges (WP-2.40) follow WP-2.14 since 2026-12-02: the general openings and the layered ground, and indoor light, after WP-2.14 and before movement tuning; natural caves before the diorama kit. P-037's revision, the painted saga (D-286), added WP-2.51 to WP-2.59 on 2026-12-05, before WP-2.24, with WP-2.56 after WP-2.10 (D-291); WP-2.50 and P-038's WP-2.60, decided meanwhile, keep their places after WP-2.49.
 
+**The order from 2026-12-08** (D-387, Niklas: "I want to make progress. New geology history awaits, and also at some point better water. I also want to get into phase 3 with the history and culture and director."). What remains of phase 2 runs in this order, and then phase 3 opens:
+
+1. WP-2.79's follow-up: the bushes' incidence tuned down (D-388)
+2. WP-2.68 Karst towers out; the geology baseline
+3. WP-2.69 The geological history and the rock function
+4. WP-2.70 Rock in the erosion
+5. WP-2.71 Layered rock in the tile kernel
+6. WP-2.74 Rock in the paint
+7. A discussion of water with Niklas (rivers, lakes, the sea, streams), which may add packages here
+8. Phase 2 closes; phase 3 opens
+
+Every other open package of the run order below, and the tunnels' fix in `TODO.md`'s _Known Gaps_, moves to the **later polish** block (_Phase 2 polish_, below phase 2's packages), keeping its id, its text and its relative order. None of them is an input of phase 3. Some are inputs of phase 4 and are to be done before phase 4 opens: WP-2.5 (the zone tier; P-031.3 needs it and the director's zones and level bands rest on its zone record), WP-2.7 and WP-2.8 (phase 4 places dioramas by zone brief on the kit and the ambient placement stage), WP-2.57 (the color script, which the director's brief overrides from phase 4, D-288), WP-2.66 (the director's nudges of stamps, recorded for phase 4) and WP-2.77 (the geological record the director reads). WP-2.74 was to follow WP-2.53 (D-319's recommendation); WP-2.53 is narrowed to smooth road profiles (D-327), which the rock paint does not need. The list below is the run order of D-091 as it stood on 2026-12-08.
+
 1. WP-2.1 Railways out
 2. WP-2.11 Terrain: one build scheduler and the cheap fixes
 3. WP-2.20 Input layer
@@ -832,7 +845,7 @@ P-038 (Niklas, 2026-12-06, signing off WP-2.50: "get trees to be more prevalent 
 
 **Done when:** the forested share of land per biome on five seeds before and after (`tools/diversity.preview.ts`); renders of a steppe, a mountain valley below the treeline, a treeline seen from the valley and a dry river, each from walking height, 300 m and 2 km, before and after; the benchmark's walk and summit on lavapipe and Niklas's G14 command block; `npm run check` passes.
 
-The packages below come from P-039, micro-terrain (2026-12-06; D-307 to D-316). Their place in the run order waits on D-316; P-039 rescoped WP-2.15, WP-2.32 and WP-2.34 above (D-312). Each ends with the `ramble` path's run and its table in P-039's appendix.
+The packages below come from P-039, micro-terrain (2026-12-06; D-307 to D-316). Their place in the run order: the later polish block (D-387, which supersedes D-316 and D-319); P-039 rescoped WP-2.15, WP-2.32 and WP-2.34 above (D-312). Each ends with the `ramble` path's run and its table in P-039's appendix.
 
 ### WP-2.61 Interest baseline
 
@@ -1069,7 +1082,7 @@ A wide, warm glow beside the thresholded bloom: a low knee, one more level in th
 
 The figure material: no brushwork, a crisp ramp, a rim from the sky, saturation 1.15 over the world; aerial perspective and height fog capped at a quarter within 60 m, the glow at a third; contact shadows; a selection outline colored by reaction and a ring on the ground, ready for phase 5's mobs and spells. **Done when:** the readability check passes in still 8 (3:1 at 10, 30 and 60 m against forest, snow and a sunset sky); at most 0.3 ms.
 
-The packages below come from P-040, the geology layer (D-317, D-318, D-320 to D-322, 2026-12-06): the macro terrain, integrated with P-039's micro-terrain. Their place in the run order is open (D-319, one order for both proposals). Generation time is reported, not budgeted (D-321). Each ends with the benchmark seeds' sheets (1983, 4, 6, 9, 14; `VIEWS=geology`), P-040's checks and its cost against P-040's budgets; each that changes generation bumps `GENERATOR_VERSION`.
+The packages below come from P-040, the geology layer (D-317, D-318, D-320 to D-322, 2026-12-06): the macro terrain, integrated with P-039's micro-terrain. Their place in the run order was open (D-319) and is set by D-387 (2026-12-08): WP-2.68 to WP-2.71 and WP-2.74 run next, the rest in the later polish block. Generation time is reported, not budgeted (D-321). Each ends with the benchmark seeds' sheets (1983, 4, 6, 9, 14; `VIEWS=geology`), P-040's checks and its cost against P-040's budgets; each that changes generation bumps `GENERATOR_VERSION`.
 
 ### WP-2.68 Karst towers out; the geology baseline
 
@@ -1110,6 +1123,42 @@ Each settlement's stone into the settlement kit's materials and palettes (a plai
 ### WP-2.77 Geological signatures of zones
 
 Each zone's signature (rocks, signature landforms, formations, palette), its blandness score, and the record the director will read in phase 4. **Done when:** a table per seed of zones and signatures, with the count of bland zones.
+
+## Phase 2 polish — later
+
+The open phase-2 packages that D-387 moved out of phase 2's run on 2026-12-08. Their scopes stay under phase 2 above, by id; they run after phase 3 opens, between later packages, in this order unless Niklas sets another. Those marked _before phase 4_ are inputs of phase 4 (D-387).
+
+1. WP-2.60 More forest (P-038)
+2. WP-2.61 Interest baseline, WP-2.62 Relief at 50 to 500 m, WP-2.63 Landform stamps (P-039)
+3. WP-2.72 Rock signatures: fields and stamp kinds, WP-2.73 Karst (P-040)
+4. WP-2.52 The deep air
+5. WP-2.53 The ground's last facets retired
+6. WP-2.57 The color script (_before phase 4_)
+7. WP-2.58 The soft glow
+8. WP-2.55c Cozy proportions (once P-028 is decided)
+9. WP-2.59 Readability
+10. The tunnels' fix (`TODO.md`, _Known Gaps_: the tunnels broken since WP-2.78, and the portals', bores' and throats' repaint on the kit, D-384)
+11. WP-2.24 Movement tuning
+12. WP-2.23 Flying mount
+13. WP-2.5 The zone tier (_before phase 4_)
+14. WP-2.15 Landform stamps on slopes, rock and sand; WP-2.64 Fields and boundaries; WP-2.32 Meso relief
+15. WP-2.6 Footpaths and game trails, then WP-2.65 Streams
+16. WP-2.10 Clouds that move with the weather, then WP-2.56 Painted skies
+17. WP-2.16 GPU placement and culling
+18. WP-2.33 The near cover layer
+19. WP-2.17 Local variation
+20. WP-2.34 Micro detail
+21. WP-2.37 Natural caves as contained shapes
+22. WP-2.38 Natural landmarks: fewer, varied, in place
+23. WP-2.75 Soils and vegetation from rock, WP-2.76 Building stone and resources, WP-2.77 Geological signatures of zones (_before phase 4_)
+24. WP-2.7 The diorama grammar and kit (_before phase 4_)
+25. WP-2.8 Ambient placement (_before phase 4_), then WP-2.66 Interest validation (_before phase 4_)
+26. WP-2.28 Lamps and smoke
+27. WP-2.18 Impostors for lines and singles
+28. WP-2.19 Horizon-map culling and the memory governor
+29. WP-2.25 Keybindings, settings and keyboard lock
+30. WP-2.26 Swimming
+31. WP-2.27 Gamepad
 
 ## Phase 3: History simulation — next
 
