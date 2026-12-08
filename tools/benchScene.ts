@@ -175,7 +175,6 @@ export async function benchScene(gpu: GpuContext, o: BenchSceneOptions): Promise
       province: global.finish.province,
       lithology: global.finish.lithology,
       biome: global.finish.biome,
-      karstWonders: propWonders(2),
       pillarWonders: propWonders(3),
     });
   scene.forest.enabled = scene.structures.enabled = true;

@@ -1,8 +1,8 @@
 /**
- * Landform props: tower karst, sandstone
- * pillars and inselbergs, the landforms a height field cannot hold, placed by
- * cell from rock, province and climate (they read the landform and biome
- * layers and change neither). Pure and deterministic, shared by the renderer and,
+ * Landform props: sandstone pillars and inselbergs, the landforms a height field cannot hold,
+ * placed by cell from rock, province and climate (they read the landform and biome layers and
+ * change neither). The karst towers are gone (WP-2.68a, D-318): nothing stands on limestone or a
+ * karst platform, and tower karst returns in the height field (WP-2.73). Pure and deterministic, shared by the renderer and,
  * for collision, later the clock.
  *
  * Cells lie on a lattice of PROP_CELL m (every PROP_STRIDE samples of the level-6
@@ -15,7 +15,7 @@ import { cellHash, hashBits } from './canopy';
 import { isLayered, Rock, rockOf } from './lithology';
 import { Province } from './provinces';
 
-export const PROP_KINDS = ['prop-karst-tower', 'prop-pillar', 'prop-inselberg'] as const;
+export const PROP_KINDS = ['prop-pillar', 'prop-inselberg'] as const;
 export type PropKind = (typeof PROP_KINDS)[number];
 
 /** Level-6 tile samples per prop cell along each axis (about 190 m). */
@@ -23,20 +23,10 @@ export const PROP_STRIDE = 4;
 
 /** Height (m) of each kind's model at scale 1, and the spread of its scale. */
 export const PROP_SIZE: Readonly<Record<PropKind, { height: number; scale: [number, number] }>> = {
-  'prop-karst-tower': { height: 148, scale: [0.6, 1.8] },
   'prop-pillar': { height: 88, scale: [0.6, 1.5] },
   'prop-inselberg': { height: 133, scale: [0.6, 1.3] },
 };
 
-/** The biomes whose limestone stands in tower karst (tools/lowlands.preview.ts reads it). */
-export const WET_WARM: ReadonlySet<number> = new Set([
-  Biome.TropicalRainforest,
-  Biome.TropicalSeasonalForest,
-  Biome.CloudForest,
-  Biome.Mangrove,
-  Biome.Savanna,
-  Biome.TemperateRainforest,
-]);
 const DRY: ReadonlySet<number> = new Set([
   Biome.HotDesert,
   Biome.RockyDesert,
@@ -54,17 +44,11 @@ const OPEN_WARM: ReadonlySet<number> = new Set([
 
 /** Chance per cell. Tuning knobs. */
 export const PROP_TUNING = {
-  /** Tower karst in limestone under a wet, warm climate (Guilin, Ha Long). */
-  karstWet: 0.3,
-  /** Scattered towers on limestone elsewhere. */
-  karstDry: 0.03,
-  /** Drowned towers on a karst shelf (sea 0–40 m deep next to limestone). */
-  karstDrowned: 0.22,
   /** Pillars in layered sandstone in a dry climate. */
   pillar: 0.05,
   /** Inselbergs on old granite under open, warm country. */
   inselberg: 0.006,
-  /** Near a karst bay or pillar forest wonder, within WONDER_REACH m. */
+  /** Near a pillar forest wonder, within WONDER_REACH m. */
   wonderDense: 0.5,
   wonderReach: 6000,
 };
@@ -79,10 +63,7 @@ export interface PropSite {
   lithology: number;
   province: number;
   biome: number;
-  /** Limestone on land within about a global cell (for drowned towers at sea). */
-  karstNear: boolean;
-  /** Distance (m) to the nearest karst-bay and pillar-forest wonders (Infinity: none). */
-  karstWonder: number;
+  /** Distance (m) to the nearest pillar-forest wonder (Infinity: none). */
   pillarWonder: number;
   /** A lake, river, town, road or pad here: nothing stands. */
   blocked: boolean;
@@ -132,19 +113,9 @@ export function propChance(s: PropSite): { kind: PropKind; p: number } | null {
   const rock = rockOf(s.lithology);
   const nearWonder = (d: number) =>
     d < T.wonderReach ? T.wonderDense * (1 - (d / T.wonderReach) ** 2) : 0;
-  if (s.height < 0) {
-    // Drowned towers on a shallow karst shelf.
-    if (s.height > -40 && (s.karstNear || s.karstWonder < T.wonderReach))
-      return {
-        kind: 'prop-karst-tower',
-        p: Math.max(s.karstNear ? T.karstDrowned : 0, nearWonder(s.karstWonder)),
-      };
-    return null;
-  }
-  if (rock === Rock.Limestone || s.province === Province.KarstPlatform) {
-    const base = WET_WARM.has(s.biome) ? T.karstWet : T.karstDry;
-    return { kind: 'prop-karst-tower', p: Math.max(base, nearWonder(s.karstWonder)) };
-  }
+  if (s.height < 0) return null;
+  // Where the karst towers stood (WP-2.68a, D-318): nothing, so no other prop takes their place.
+  if (rock === Rock.Limestone || s.province === Province.KarstPlatform) return null;
   if (
     rock === Rock.Sandstone &&
     isLayered(s.lithology) &&

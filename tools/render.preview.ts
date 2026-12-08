@@ -2661,7 +2661,6 @@ it('renders preview views', async () => {
       province: global.finish.province,
       lithology: global.finish.lithology,
       biome: global.finish.biome,
-      karstWonders: propWonders(2),
       pillarWonders: propWonders(3),
     });
   if (process.env.SPARKLE === '0') scene.terrain.land.sparkle.value = 0;

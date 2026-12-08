@@ -1,6 +1,6 @@
 /**
- * Landform props in the world view: tower karst,
- * sandstone pillars and inselbergs, placed by `worldgen/props.ts`.
+ * Landform props in the world view: sandstone pillars and inselbergs, placed by
+ * `world/props.ts` (the karst towers removed in WP-2.68a, D-318).
  *
  * - **Chunks.** A level-6 data tile (about 12 km) is one chunk, placed once on
  *   the CPU when it comes within reach: one candidate per PROP_STRIDE² samples.
@@ -58,7 +58,6 @@ import type { TileKey } from '../../../core/tiles';
 import { Vec3d } from '../../../core/vec3d';
 import type { TileData } from '../../../world/gpu/tileSynth';
 import { MAX_BAKED_LEVEL, NO_LAKE } from '../../../world/gpu/tileSynth';
-import { Rock, rockOf } from '../../../world/lithology';
 import { PROP_KINDS, PROP_SIZE, PROP_STRIDE, propInCell, propSeed } from '../../../world/props';
 import type { PropKind, PropSite } from '../../../world/props';
 import { buildModel } from '../../common/models/builder';
@@ -89,8 +88,7 @@ export interface PropWorldMaps {
   province: Uint8Array;
   lithology: Uint8Array;
   biome: Uint8Array;
-  /** Karst-bay and pillar-forest wonders, as unit directions. */
-  karstWonders: readonly Vec3d[];
+  /** Pillar-forest wonders, as unit directions. */
   pillarWonders: readonly Vec3d[];
 }
 
@@ -107,7 +105,6 @@ export interface PropObstacles {
 const OBSTACLE_FLOATS = 6;
 /** The collision radius as a share of a kind's widest ring, at scale 1 (m). */
 export const PROP_COLLISION_RADIUS: Readonly<Record<PropKind, number>> = {
-  'prop-karst-tower': 21,
   'prop-pillar': 16,
   'prop-inselberg': 105,
 };
@@ -156,7 +153,6 @@ export function placePropTile(
   const cellIndex = new Int32Array((TILE_TEXELS / PROP_STRIDE) ** 2).fill(-1);
   const obstacles: number[] = [];
   const d = new Vec3d();
-  const nb = new Vec3d();
   const cells = TILE_TEXELS / PROP_STRIDE;
   const gx0 = (t.x * TILE_TEXELS) / PROP_STRIDE;
   const gy0 = (t.y * TILE_TEXELS) / PROP_STRIDE;
@@ -177,29 +173,12 @@ export function placePropTile(
       const c = cellOf(d);
       const dx = (data.height[idx(sx + 1, sy)]! - data.height[idx(sx - 1, sy)]!) / (2 * sampleM);
       const dy = (data.height[idx(sx, sy + 1)]! - data.height[idx(sx, sy - 1)]!) / (2 * sampleM);
-      // Limestone on land within about a global cell, for drowned towers.
-      let karstNear = false;
-      if (h < 0) {
-        for (let k = 0; k < 8 && !karstNear; k++) {
-          const a = (k / 8) * 2 * Math.PI;
-          nb.copy(d);
-          const { east, north } = frame(d);
-          nb.addScaled(east, (1500 * Math.cos(a)) / radius).addScaled(
-            north,
-            (1500 * Math.sin(a)) / radius,
-          );
-          const cc = cellOf(nb.normalize());
-          karstNear = rockOf(maps.lithology[cc]!) === Rock.Limestone;
-        }
-      }
       const site: PropSite = {
         height: h,
         slope: Math.hypot(dx, dy),
         lithology: maps.lithology[c]!,
         province: maps.province[c]!,
         biome: maps.biome[c]!,
-        karstNear,
-        karstWonder: maps.karstWonders.length ? minDist(d, maps.karstWonders) : Infinity,
         pillarWonder: maps.pillarWonders.length ? minDist(d, maps.pillarWonders) : Infinity,
         // Lakes and river water (the material's river coverage, bits 8–15).
         blocked: (lake > NO_LAKE / 2 && h < lake) || ((mat >>> 8) & 0xff) > 0,

@@ -79,16 +79,26 @@ import {
 } from '../src/world/gpu/tileSynth';
 import type { TileData } from '../src/world/gpu/tileSynth';
 import { rockOf, Rock, ROCK_NAMES } from '../src/world/lithology';
-import { WET_WARM } from '../src/world/props';
 import { DEFAULT_GLOBAL_RESOLUTION, DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { RiverIndex, RIVER_SEGMENT_FIELDS } from '../src/world/riverIndex';
 import { cellCenterDirection } from '../src/world/rivers';
 import { PROVINCE_NAMES } from '../src/world/provinces';
+import { Biome } from '../src/world/biomes';
 import { buildWorld } from '../src/world/worldBuild';
 import { testGpu } from '../tests/gpu/device';
 import { encodePng } from './png';
 import { composeSheet } from './sheet';
 import { previewWorld } from './previewWorld';
+
+/** The wet, warm biomes whose limestone stood in tower karst before WP-2.68a (the views' rule). */
+const WET_WARM: ReadonlySet<number> = new Set([
+  Biome.TropicalRainforest,
+  Biome.TropicalSeasonalForest,
+  Biome.CloudForest,
+  Biome.Mangrove,
+  Biome.Savanna,
+  Biome.TemperateRainforest,
+]);
 
 const env = process.env;
 const LEVEL = 6;
@@ -324,7 +334,7 @@ it('finds and measures the kinds of lowland', async () => {
       const rock = rockOf(lith[c]!);
       switch (k) {
         case 'downs':
-          // Outside the wet, warm biomes, where limestone stands in tower karst (props.ts).
+          // Outside the wet, warm biomes, where limestone stood in tower karst until WP-2.68a.
           return rock === Rock.Limestone && !WET_WARM.has(global.finish.biome[c]!) ? w.band : 0;
         case 'vales':
           return rock === Rock.Shale ? w.band : 0;

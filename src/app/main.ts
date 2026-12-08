@@ -1195,7 +1195,6 @@ async function main(): Promise<void> {
               province: global.finish.province,
               lithology: global.finish.lithology,
               biome: global.finish.biome,
-              karstWonders: propWonders(WonderKind.KarstBay),
               pillarWonders: propWonders(WonderKind.PillarForest),
             }
           : null,
