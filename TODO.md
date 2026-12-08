@@ -96,7 +96,6 @@ Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/bui
 Open entries in `docs/decision-log.md`, each with what the code does today and a recommendation.
 
 - [ ] **D-348** fewer trunks under the same dense foliage (P-041): a study before WP-2.33's collision; no recommendation yet.
-- [ ] **D-360** to **D-364** the objects' shadows (WP-2.78): the map as built (a pass of its own, 2,048² over 240 m, snapped); off from the governor's first step; the casters (trees, buildings, bridges, props, the cover's stones and bushes, the walker); the forest floor's painted shade under the crowns' shadows (recommended: lifted within the map's reach); a budget of 1.0 ms on the G14's walk. Recommended as built.
 
 - [ ] **P-039** micro-terrain (`docs/proposals/P-039-micro-terrain.md`): D-313 fields and walls now on the interim cultural regions, hollow ways with phase 3; D-314 ponds now, brooks in WP-2.65; the run order of both proposals in D-319. Recommended as in the proposal.
 - [ ] **D-096** the free camera: every build until phase 4, then `?dev`; P copies the view, G toggles collision; the wheel sets speed, not the field of view.
@@ -166,6 +165,11 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 
 Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 
+- [ ] **Grass flicker every 6 to 10 s** (Niklas, 2026-12-08, WP-2.78 review): the grass carpet flickers briefly every few seconds while walking, with shadows on or off; cause not yet found (the carpet's field moving with the camera is the first suspect).
+- [ ] **The far snow line and tree line are too straight** (Niklas, 2026-12-08): from a distance on the saga path a range's snow line, and perhaps its tree line, runs level. Snow today follows temperature by altitude and slides off steep ground; exposure to the sun and noise act only in the fine patches within 3 to 5.5 km. Wanted: the line rises and falls with exposure and with noise, far away too.
+- [ ] **Bushes read as cabbages** (Niklas, 2026-12-08): keep the domed look, make them somewhat larger and a darker green; the cabbage look may return as a field crop later.
+- [ ] **Tufts move too fast and erratically in the wind** (Niklas, 2026-12-08): possibly settled once the weather drives the wind.
+- [ ] **Tufts of grass cast no shadow** (D-362): useful later, if the G14 allows.
 - [x] The walker sometimes starts under the ground and cannot move (Niklas, 2026-12-06). Fixed on `fix-spawn-under-ground` (2026-12-06): the walk starts before the tiles round the spot have loaded, so the walker is put down on the height service's grid, which lacks the tiles' detail and hill country; the drawn surface that then arrives lay more than a step (0.35 m) over it at 59 of 88 spots of seed 1983 and 52 of 88 of seed 7 (up to hundreds of meters on mountains), and on the layered ground (worlds with tunnels) a floor more than a step over the feet read as rock, so the body held under it and every move was refused. The controller now lifts a body whose column has no floor within a step of its feet onto the lowest floor over them (a body in a bore or a cutting stands on its floor and is never lifted), and a body put down where the ground is not known yet waits for it (`tests/ground.test.ts`, `tests/gpu/spawnGround.test.ts`, `tools/spawnGround.preview.ts`). Not yet checked in the browser on a GPU.
 - [ ] The land's shading pops at a split or merge of levels 10 to 12 (D-178): accepted by Niklas (2026-12-02); the fix, the parent's surface attributes in each slot, waits until the pops show.
 - [x] Smooth rock slopes under a low sun showed a mottle of squares about 48 m across (Niklas, 2026-12-02): the finest bake's own relief at the scale of its samples, drawn facet by facet (WP-2.40c, D-220). Gone with WP-2.42c's smooth shading everywhere: the summit's frame shows a soft unevenness of light where the squares were (`tools/out/wp242c/`).
