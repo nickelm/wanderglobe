@@ -85,6 +85,11 @@ import { latticeHashNode } from '../../common/latticeHash';
 import { earthElevationNode } from '../../common/seasons';
 import { WAVE_PERIOD } from '../water/waterShading';
 import { WARMEST_PHASE } from '../../common/seasons';
+import { snowLineShiftNode } from '../../common/snowLineNode';
+import { SNOW_LINE } from '../../../world/snowLine';
+
+/** The most the snow line's shape can warm a place (°C): the vertex's early skip allows for it. */
+export const SNOW_LINE_REACH = SNOW_LINE.noiseC + SNOW_LINE.exposureC + 0.01;
 
 type F = Node<'float'>;
 type V3 = Node<'vec3'>;
@@ -770,6 +775,20 @@ export class LandShading {
     return this.softEdge(x, 0.5, SOFT_EDGE.thin, edge);
   }
 
+  /**
+   * The snow line's shift of the temperature (°C) at a point of the ground (WP-2.80, D-370,
+   * `snowLineShift` in world/snowLine.ts): the slope's exposure and the low-frequency noise;
+   * without a slope (a tree's crown), the noise alone.
+   */
+  snowLineShift(i: { up: V3; slope?: V3 | null; fieldPoint?: V3 }): F {
+    return snowLineShiftNode(
+      (i.fieldPoint ?? i.up.mul(this.radius)) as V3,
+      i.up,
+      i.slope ?? null,
+      this.fieldSeed as unknown as Node<'uint'>,
+    );
+  }
+
   /** Snow's smooth cover 0..1 (`snowCover`'s decision without its patches or edge). */
   snowSmooth(t: F, steep: F, moisture: F, icy: F = float(0) as F): F {
     const cold = smoothstep(0, -5, t);
@@ -960,10 +979,18 @@ export class LandShading {
       const t0 = this.surfaceTemperature(i.climate, i.height, up).toVar();
       // Snow needs the temperature under 0 °C after the noise's ±1.5 °C: skip the rest where it
       // cannot be (most of the world, and three evaluations a vertex).
-      If(t0.lessThan(this.detail.mul(1.5).add(0.01)), () => {
+      If(t0.lessThan(this.detail.mul(1.5).add(SNOW_LINE_REACH)), () => {
         // The detail noise unfaded: within the depth's range its cells span many pixels.
         const noise = this.detailNoise(i.wrapped, float(1) as F).mul(this.detail);
-        const t = t0.add(noise.mul(1.5));
+        // The snow line's shape (WP-2.80), from the drawn normal as the fragment's from its slope.
+        const gradient = up.sub(i.normal.div(cosUp));
+        const shift = snowLineShiftNode(
+          up.mul(this.radius) as V3,
+          up as V3,
+          gradient as V3,
+          this.fieldSeed as unknown as Node<'uint'>,
+        );
+        const t = t0.add(noise.mul(1.5)).add(shift);
         const near = this.fineSnow.mul(
           smoothstep(SNOW_FINE.range[1], SNOW_FINE.range[0], distance),
         );
@@ -1268,6 +1295,9 @@ export class LandShading {
     // Grass and the forest floor brown with the trees' turning.
     const autumn = smoothstep(12, 4, t).mul(green).mul(0.8).mul(float(1).sub(evergreen));
     a = mix(a, this.autumnColor.mul(noise.mul(0.2).add(1)), autumn) as V3;
+    // The snow line's shape (WP-2.80, D-370): the slope's exposure and a low-frequency noise
+    // move it, the same function at every distance, so the far line is no contour.
+    const tSnow = t.add(this.snowLineShift(i)).toVar();
 
     // Vegetation holds steeper slopes where it is warm and wet.
     const vegetated = smoothstep(0.3, 0.55, moisture).mul(smoothstep(3, 10, annualMean)) as F;
@@ -1287,7 +1317,7 @@ export class LandShading {
       .mul(smoothstep(SNOW_FINE.range[1], SNOW_FINE.range[0], distance))
       .mul(this.enabled)
       .toVar();
-    const coldWet = smoothstep(1, -3, t)
+    const coldWet = smoothstep(1, -3, tSnow)
       .mul(max(smoothstep(0.03, 0.2, moisture), icy))
       .toVar();
     const fine = this.snowFineTerms(
@@ -1303,7 +1333,7 @@ export class LandShading {
       .mul(smoothstep(SNOW_FINE.leeSteep[0], SNOW_FINE.leeSteep[1], steep))
       .mul(coldWet)
       .mul(near.mul(SNOW_FINE.lee));
-    const smooth = this.snowSmooth(t, steep as unknown as F, moisture, icy as F);
+    const smooth = this.snowSmooth(tSnow, steep as unknown as F, moisture, icy as F);
     const patch = noise
       .mul(SNOW_PATCH)
       .mul(float(1).sub(near.mul(SNOW_FINE.coarseCut)))
@@ -1340,7 +1370,7 @@ export class LandShading {
     });
     const hollow = float(0).toVar();
     const drift = vec3(0).toVar();
-    If(t.lessThan(0.5).or(icy.greaterThan(0)), () => {
+    If(tSnow.lessThan(0.5).or(icy.greaterThan(0)), () => {
       const d = this.driftField(i.wrapped, meters as unknown as F);
       hollow.assign(d.height.mul(soft));
       drift.assign(d.gradient);
@@ -1395,7 +1425,7 @@ export class LandShading {
     // Snow lies under evergreen canopy more than on it: forests stay dark in winter.
     const snowEdge = edgeOf(snowDecision, rag as unknown as F);
     const snow = this.snowCover(
-      t as unknown as F,
+      tSnow as unknown as F,
       steep as unknown as F,
       moisture,
       patch as unknown as F,

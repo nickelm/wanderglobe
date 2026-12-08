@@ -382,7 +382,15 @@ export function canopyShellMaterial(d: CanopyShellDeps): MeshBasicNodeMaterial {
     albedo = mix(albedo, turned, deciduous) as V3;
     const bare = leafless(t as F).mul(deciduous);
     // The ground's snow cover, smooth (its patches and rings are the open ground's).
-    const groundSnow = smoothstep(0.3, 0.7, land.snowSmooth(t, float(0) as F, climate.z as F));
+    // The snow line's shape as on the ground (WP-2.80): exposure and noise.
+    const tSnow = t.add(
+      land.snowLineShift({ up: radial as V3, slope: inputs.slope as V3, fieldPoint: sea }),
+    );
+    const groundSnow = smoothstep(
+      0.3,
+      0.7,
+      land.snowSmooth(tSnow as F, float(0) as F, climate.z as F),
+    );
     const twigs = mix(FALL.twigs.mul(stand.z), land.snowColor, groundSnow.mul(0.5));
     albedo = mix(albedo, select(below, twigs.mul(0.6), twigs), bare) as V3;
     // Snow on the crowns (WP-2.42c): a share of the ground's, less on conifers and on slopes,

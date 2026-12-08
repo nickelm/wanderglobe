@@ -403,7 +403,13 @@ export function impostorMaterial(d: ImpostorDeps): MeshBasicNodeMaterial {
       crown.mul(turns),
     ) as V3;
     const snow = land
-      .snowCover(t, float(0), sample.z, fract(vMisc.y.mul(5.71)).sub(0.5).mul(0.35))
+      .snowCover(
+        // The snow line's noise as on the ground and the mesh trees (WP-2.80).
+        t.add(land.snowLineShift({ up: tUp as V3 })),
+        float(0),
+        sample.z,
+        fract(vMisc.y.mul(5.71)).sub(0.5).mul(0.35),
+      )
       .mul(crown)
       .mul(smoothstep(0.05, 0.4, dot(normal, tUp)));
     albedo = land.wet(albedo);

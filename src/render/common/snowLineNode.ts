@@ -1,0 +1,57 @@
+/**
+ * The snow line's shape on the GPU (WP-2.80, D-370): `snowLineShift` of world/snowLine.ts in
+ * TSL, the shift of a place's temperature (°C) by its slope's exposure and a low-frequency
+ * noise, which every reader of the snow line adds before its decision: the ground (near and
+ * far alike), the grass carpet's roots, the ground cover, the trees, impostors and canopy shell,
+ * and the map. `SNOW_LINE_ON` 0 draws the level line as before (`OFF=snowline`).
+ */
+import type { Node } from 'three/webgpu';
+import { abs, dot, float, length, max, select, smoothstep, uint, uniform, vec3 } from 'three/tsl';
+import { SEED_SNOW_LINE, SNOW_LINE } from '../../world/snowLine';
+import { valueNoiseNode } from './canopyNode';
+
+type F = Node<'float'>;
+type U = Node<'uint'>;
+type V3 = Node<'vec3'>;
+
+/** 1 shapes the snow line by exposure and noise; 0 the level line before WP-2.80. */
+export const SNOW_LINE_ON = uniform(1);
+
+/** `snowLineExposure`: −1 (steep, poleward) to 1 (steep, equatorward). Inlined. */
+export function snowLineExposureNode(up: V3, g: V3): F {
+  const gt = g.sub(up.mul(dot(g, up)));
+  const s = length(gt);
+  const north = vec3(
+    up.x.mul(up.y).negate(),
+    float(1).sub(up.y.mul(up.y)),
+    up.z.mul(up.y).negate(),
+  );
+  const nl = max(length(north), 1e-9);
+  const sign = select(up.y.lessThan(0), float(1), float(-1));
+  const facing = dot(gt, north).negate().div(max(s, 1e-9).mul(nl)).mul(sign);
+  return facing
+    .mul(smoothstep(SNOW_LINE.exposureSlope[0], SNOW_LINE.exposureSlope[1], s))
+    .mul(smoothstep(SNOW_LINE.exposureLat[0], SNOW_LINE.exposureLat[1], abs(up.y))) as F;
+}
+
+/** `snowLineNoise`: −1..1 at a point on the sea-level sphere (m). Inlined. */
+export function snowLineNoiseNode(p: V3, canopySeed: U): F {
+  let n: F = float(0);
+  let total = 0;
+  SNOW_LINE.noise.forEach((o, k) => {
+    const seed = canopySeed.bitXor(uint((SEED_SNOW_LINE + k) >>> 0)) as U;
+    n = n.add(valueNoiseNode(p, o.cell, seed).mul(o.weight)) as F;
+    total += o.weight;
+  });
+  return n.div(total) as F;
+}
+
+/**
+ * `snowLineShift` (°C) at a point on the sea-level sphere `p` (m) with unit radial `up` and the
+ * surface's gradient `g` (m/m; none: the noise alone), times `SNOW_LINE_ON`. Inlined.
+ */
+export function snowLineShiftNode(p: V3, up: V3, g: V3 | null, canopySeed: U): F {
+  const noise = snowLineNoiseNode(p, canopySeed).mul(SNOW_LINE.noiseC);
+  const shift = g ? noise.add(snowLineExposureNode(up, g).mul(SNOW_LINE.exposureC)) : noise;
+  return shift.mul(SNOW_LINE_ON) as F;
+}

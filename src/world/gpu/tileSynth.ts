@@ -59,6 +59,8 @@ import { LANDFORM } from './erosion';
 import { Biome, TileCover } from '../biomes';
 import { BasinCell } from '../drainage';
 import { buildLandformMasks, LANDFORM_MASK_WGSL } from './landformMasks';
+import { canopySeed } from '../canopy';
+import { snowLineWgsl, TREE_LINE } from '../snowLine';
 import { readSummary } from './tilePages';
 import { landformScale } from '../../core/units';
 import { settlementsAtLeast, VILLAGE_MIN_POPULATION } from '../graph/graph';
@@ -253,6 +255,12 @@ export const TILE_SYNTH_TUNING = {
   forestClumping: 0.9,
   /** Forest thins out over this height band around the treeline (physical m). */
   treelineBand: 30,
+  /**
+   * The tree line's shape (WP-2.80, D-371, snowLine.ts): 1 moves the line with the slope's
+   * exposure and the snow line's noise, ragged, over `TREE_LINE.band` m; 0 the level contour
+   * over `treelineBand` as before (`OFF=snowline` in the tools).
+   */
+  treelineShape: 1,
   /**
    * Arid landforms. Aridity (landform mask x) is remapped from
    * `aridRange` to 0..1. Rock is layered in strata `strataThickness` m thick; each
@@ -889,6 +897,7 @@ struct Tile { face: i32, level: i32, x: i32, y: i32, segStart: u32, segCount: u3
 @group(0) @binding(7) var<storage, read> gMasks: array<vec2u>;
 ${NOISE_WGSL}
 ${LANDFORM_MASK_WGSL}
+${snowLineWgsl(canopySeed(opts.seed))}
 ${bicubicSamplerWgsl('sampleHeight', 'gHeight')}
 ${bicubicSamplerWgsl('sampleUplift', 'gUplift')}
 
@@ -1331,7 +1340,14 @@ ${
     // height, steep slopes and water, then clumped into stands and clearings by noise
     // where the clumps are resolved (coarse tiles keep the mean).
     forest = f32((mat >> 24u) & 0xffu) / 255.0;
-    forest *= smoothstep(treeline + ${f(t.treelineBand)}, treeline - ${f(t.treelineBand)}, h);
+${
+  t.treelineShape > 0
+    ? `    // The tree line moves with the slope's exposure and the snow line's noise, ragged, and
+    // thins over a wider band: scattered, shrinking stands rather than a contour (WP-2.80).
+    let tl = treeline + treeLineShift(d * R, d, g);
+    forest *= smoothstep(tl + ${f(TREE_LINE.band)}, tl - ${f(TREE_LINE.band)}, h);`
+    : `    forest *= smoothstep(treeline + ${f(t.treelineBand)}, treeline - ${f(t.treelineBand)}, h);`
+}
     forest *= 1.0 - smoothstep(${f(t.forestSlope[0])}, ${f(t.forestSlope[1])}, slope);
     forest *= 1.0 - riverCover;
     forest *= select(1.0, 0.0, h < lakeLevel || h <= 0.0);

@@ -778,7 +778,9 @@ export class GroundCoverLayer {
     const temperature = params.z.add(params.w.mul(seasonal)).add(land.temperatureOffset);
     // Plants and stones alike sink under lying snow (the ground's cold threshold, decision
     // 125): boulders on a snowfield looked out of place.
-    const buried = smoothstep(-1, -4, temperature);
+    // The snow line's noise as on the ground (WP-2.80, D-370); the item has no slope here.
+    const snowT = temperature.add(land.snowLineShift({ up: up as V3 }));
+    const buried = smoothstep(-1, -4, snowT);
 
     const t0 = normalize(cross(up, vec3(0.0001, 1, 0.0002)));
     const t1 = cross(up, t0);
@@ -962,7 +964,7 @@ export class GroundCoverLayer {
       albedo = mix(albedo, land.autumnColor, autumn) as V3;
       albedo = land.wet(albedo);
       // Snow on rocks' upward faces where it lies.
-      const snow = smoothstep(-1, -4, temperature)
+      const snow = smoothstep(-1, -4, snowT)
         .mul(float(1).sub(plant))
         .mul(smoothstep(0.3, 0.7, dot(normal, up)));
       albedo = mix(albedo, land.snowColor, snow) as V3;

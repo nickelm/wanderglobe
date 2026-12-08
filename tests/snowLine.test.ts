@@ -1,0 +1,97 @@
+import { describe, expect, it } from 'vitest';
+import { DEG } from '../src/core/units';
+import { LAPSE_RATE } from '../src/world/climate';
+import {
+  SNOW_LINE,
+  TREE_LINE,
+  snowLineExposure,
+  snowLineNoise,
+  snowLineShift,
+  treeLineShift,
+} from '../src/world/snowLine';
+
+type V = [number, number, number];
+
+/** The radial up, east and north at a latitude and longitude. */
+function frame(lat: number, lon: number): { up: V; east: V; north: V } {
+  const up: V = [Math.cos(lat) * Math.sin(lon), Math.sin(lat), Math.cos(lat) * Math.cos(lon)];
+  const e = [up[2], 0, -up[0]];
+  const el = Math.hypot(e[0]!, e[2]!);
+  const east: V = [e[0]! / el, 0, e[2]! / el];
+  const north: V = [
+    up[1] * east[2] - up[2] * east[1],
+    up[2] * east[0] - up[0] * east[2],
+    up[0] * east[1] - up[1] * east[0],
+  ];
+  return { up, east, north };
+}
+const scale = (v: V, k: number): V => [v[0] * k, v[1] * k, v[2] * k];
+
+describe('the snow line and tree line shape (WP-2.80)', () => {
+  it('warms slopes facing the equator and cools slopes facing the pole, in both hemispheres', () => {
+    for (const lat of [46 * DEG, -46 * DEG]) {
+      const { up, north } = frame(lat, 20 * DEG);
+      // A gradient rising toward the north: the slope faces south (downhill is south).
+      const facesSouth = snowLineExposure(up, scale(north, 0.8));
+      const facesNorth = snowLineExposure(up, scale(north, -0.8));
+      if (lat > 0) {
+        expect(facesSouth).toBeCloseTo(1, 6);
+        expect(facesNorth).toBeCloseTo(-1, 6);
+      } else {
+        expect(facesSouth).toBeCloseTo(-1, 6);
+        expect(facesNorth).toBeCloseTo(1, 6);
+      }
+    }
+  });
+
+  it('leaves level ground, east-facing slopes and the equator alone, and grows with steepness', () => {
+    const { up, east, north } = frame(40 * DEG, -70 * DEG);
+    expect(snowLineExposure(up, [0, 0, 0])).toBe(0);
+    expect(Math.abs(snowLineExposure(up, scale(east, 0.8)))).toBeLessThan(1e-9);
+    const gentle = snowLineExposure(up, scale(north, 0.15));
+    expect(gentle).toBeGreaterThan(0);
+    expect(gentle).toBeLessThan(snowLineExposure(up, scale(north, 0.4)));
+    const eq = frame(0.5 * DEG, 10 * DEG);
+    expect(Math.abs(snowLineExposure(eq.up, scale(eq.north, 0.8)))).toBeLessThan(1e-3);
+  });
+
+  it('moves the line by a few hundred meters over kilometers, smoothly, the same for the same seed', () => {
+    const { up, east } = frame(45 * DEG, 5 * DEG);
+    const R = 500_000;
+    let lo = Infinity;
+    let hi = -Infinity;
+    let step = 0;
+    let prev: number | null = null;
+    for (let k = 0; k < 400; k++) {
+      const p: V = [
+        up[0] * R + east[0] * k * 100,
+        up[1] * R + east[1] * k * 100,
+        up[2] * R + east[2] * k * 100,
+      ];
+      const n = snowLineNoise(p[0], p[1], p[2], 1234);
+      expect(n).toBe(snowLineNoise(p[0], p[1], p[2], 1234));
+      lo = Math.min(lo, n);
+      hi = Math.max(hi, n);
+      if (prev !== null) step = Math.max(step, Math.abs(n - prev));
+      prev = n;
+    }
+    // Over 40 km it spans a good part of its range (hundreds of meters of altitude) ...
+    expect(((hi - lo) * SNOW_LINE.noiseC) / LAPSE_RATE).toBeGreaterThan(250);
+    expect(hi).toBeLessThanOrEqual(1);
+    expect(lo).toBeGreaterThanOrEqual(-1);
+    // ... and changes little over 100 m (no speckle: it is the line's low frequency).
+    expect((step * SNOW_LINE.noiseC) / LAPSE_RATE).toBeLessThan(40);
+  });
+
+  it('gives the tree line its share of the snow line shift, ragged within its rag', () => {
+    const { up, north } = frame(52 * DEG, 30 * DEG);
+    const R = 500_000;
+    const p = scale(up, R);
+    const g = scale(north, 0.6);
+    const snow = snowLineShift(p, up, g, 99);
+    const tree = treeLineShift(p, up, g, 99);
+    expect(Math.abs(tree - (TREE_LINE.share * snow) / LAPSE_RATE)).toBeLessThanOrEqual(
+      TREE_LINE.rag.meters,
+    );
+  });
+});

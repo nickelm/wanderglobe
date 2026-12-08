@@ -85,6 +85,8 @@ import { COAST_DISTANCE_MAX, CoastDistanceTexture } from './coastDistance';
 import { daylightNode, lakeIceNode, SEA_ICE, seaIceNode, SNOW, snowNode } from './mapDaylight';
 import { ClimateTexture } from '../common/climateTexture';
 import { earthElevationNode, surfaceTemperatureNode } from '../common/seasons';
+import { snowLineShiftNode } from '../common/snowLineNode';
+import { canopySeed } from '../../world/canopy';
 import {
   COASTLINE_PX,
   mapWaterNode,
@@ -217,6 +219,9 @@ export class MapRelief {
   readonly ambient = uniform(DEFAULT_HILLSHADE.ambient);
 
   private world: MapReliefWorld | null = null;
+  /** The world's canopy seed and radius, for the snow line's shape (WP-2.80). */
+  private readonly snowSeed = uniform(0, 'uint');
+  private readonly snowRadius = uniform(1e6);
   private mode: TileViewMode = 'biome';
   /** 1 in the biome view (map palette and water), 0 in debug color modes. */
   private readonly biomeMode = uniform(1);
@@ -454,7 +459,16 @@ export class MapRelief {
         radial,
         this.seasonPhase,
       );
-      const snow = snowNode(landTemperature, climate.z, steep).mul(seasonsOn);
+      // The snow line's shape as in the world view (WP-2.80, D-370): exposure and noise.
+      const snowTemperature = landTemperature.add(
+        snowLineShiftNode(
+          radial.mul(this.snowRadius) as Node<'vec3'>,
+          radial as Node<'vec3'>,
+          slope as Node<'vec3'>,
+          this.snowSeed as unknown as Node<'uint'>,
+        ),
+      );
+      const snow = snowNode(snowTemperature as Node<'float'>, climate.z, steep).mul(seasonsOn);
       const snowy = mix(builtLand, rgb(hexToLinear(SNOW)), snow);
       const land = mix(attribute('color', 'vec3'), snowy, this.biomeMode);
       // Water: flat depth bands with a dark coastline and lake outlines;
@@ -581,6 +595,8 @@ export class MapRelief {
     if (world) {
       this.biomeFill.setBiomes(world.biome, world.biomeResolution);
       this.reliefScale.value = world.reliefScale;
+      this.snowSeed.value = canopySeed(world.seed);
+      this.snowRadius.value = world.radius;
       this.coastPending = true;
     }
     this.detail = new Noise3(rng(world?.seed ?? 0, 'render-detail'));

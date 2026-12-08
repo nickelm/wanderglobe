@@ -18,7 +18,16 @@ import { LAPSE_RATE } from '../../../world/climate';
 import { latticeHash } from '../../common/latticeHash';
 import { WARMEST_PHASE } from '../../common/seasons';
 import { WAVE_PERIOD } from '../water/waterShading';
-import { SNOW_DEPTH, SNOW_DRIFTS, SNOW_FINE, SNOW_PATCH, SOFT_EDGE } from './landShading';
+import { SNOW_LINE_ON } from '../../common/snowLineNode';
+import { snowLineShift } from '../../../world/snowLine';
+import {
+  SNOW_DEPTH,
+  SNOW_DRIFTS,
+  SNOW_FINE,
+  SNOW_LINE_REACH,
+  SNOW_PATCH,
+  SOFT_EDGE,
+} from './landShading';
 import type { LandShading } from './landShading';
 
 const smoothstep = (a: number, b: number, x: number): number => {
@@ -95,6 +104,10 @@ export interface SnowParams {
   seasonPhase: number;
   /** °C added to the climate (the weather's and the previews' winters). */
   temperatureOffset: number;
+  /** The snow line's shape (WP-2.80): `SNOW_LINE_ON`, the planet's radius and the canopy seed. */
+  snowLine?: number;
+  radius?: number;
+  fieldSeed?: number;
 }
 
 /** The uniforms' values now. */
@@ -107,6 +120,9 @@ export function snowParamsOf(land: LandShading, out: Partial<SnowParams> = {}): 
   out.reliefScale = land.reliefScale.value;
   out.seasonPhase = land.seasonPhase.value;
   out.temperatureOffset = land.temperatureOffset.value;
+  out.snowLine = SNOW_LINE_ON.value;
+  out.radius = land.radius.value;
+  out.fieldSeed = land.fieldSeed.value;
   return out as SnowParams;
 }
 
@@ -160,9 +176,20 @@ export function snowDepthAt(p: SnowDepthPoint, s: SnowParams): number {
   const hemisphere = Math.min(1, Math.max(-1, uy * 20));
   const seasonal = Math.cos((s.seasonPhase - WARMEST_PHASE) * 2 * Math.PI) * hemisphere;
   const t0 = c[0]! - elevation * LAPSE_RATE + c[1]! * seasonal + s.temperatureOffset;
-  if (!(t0 < s.detail * 1.5 + 0.01)) return 0;
+  if (!(t0 < s.detail * 1.5 + SNOW_LINE_REACH)) return 0;
   const noise = detailNoise(w[0]!, w[1]!, w[2]!) * s.detail;
-  const t = t0 + noise * 1.5;
+  // The snow line's shape (WP-2.80), from the drawn normal: its gradient is up − n / cos.
+  const R = s.radius ?? 1e6;
+  const shift = s.snowLine
+    ? s.snowLine *
+      snowLineShift(
+        [ux * R, uy * R, uz * R],
+        [ux, uy, uz],
+        [ux - n.x / cosUp, uy - n.y / cosUp, uz - n.z / cosUp],
+        s.fieldSeed ?? 0,
+      )
+    : 0;
+  const t = t0 + noise * 1.5 + shift;
   const near = s.fineSnow * smoothstep(SNOW_FINE.range[1], SNOW_FINE.range[0], p.distance);
   // `snowSmooth` with the coarse patches.
   const cold = smoothstep(0, -5, t);
