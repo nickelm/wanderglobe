@@ -164,7 +164,7 @@ WP-2.1 to WP-2.8 come from P-016, which holds their design and the figures they 
 33. WP-2.53 The ground's last facets retired (narrowed by D-327)
 34. WP-2.57 The color script
 35. WP-2.58 The soft glow
-36. WP-2.54 Vegetation in the paint (2.54a trees and the forest floor, 2.54b ground cover, bushes and rocks; D-340, D-347), then WP-2.78 Trees and objects cast shadows (D-337)
+36. WP-2.54 Vegetation in the paint (2.54a trees and the forest floor, 2.54b ground cover, bushes and rocks; D-340, D-347), then WP-2.78 Trees and objects cast shadows (D-337), then WP-2.79 The WP-2.78 review's fixes (the carpet's flicker, bushes, the tufts' sway)
 37. WP-2.55 Painted objects
 38. WP-2.59 Readability
 39. WP-2.24 Movement tuning
@@ -984,6 +984,26 @@ npm run bench
 **Measured** 2026-12-08 on the G14 (browser bench, 2880 x 1800, GPU render mean): walk 14.92 and 14.47 ms on, 13.82 ms with `OFF=shadows`; saga 22.23 and 21.53 ms on, 21.24 ms off. The shadows cost about 0.6 to 1.0 ms, inside D-364's 1.0 ms; the per-caster runs (trees, buildings) are within the 0.45 to 0.7 ms spread of two identical runs. Niklas at the review: "It looks good"; shadow strength "pretty good"; D-360 to D-364 hold.
 
 **Signed off** 2026-12-08 (WP-2.78) by Niklas.
+
+### WP-2.79 The WP-2.78 review's fixes: the carpet's flicker, bushes, the tufts' sway
+
+**Scope** (Niklas's review of WP-2.78, 2026-12-08; TODO's Known Gaps). Three fixes to the ground's plants, each behind a switch where it changes the look. (1) The grass carpet flickers briefly every 6 to 10 s while walking, with the objects' shadows on or off: find the cause, make the patch's hand-over seamless and add a regression test. (2) The cover's bushes read as cabbages: keep the domed, lobed look, make them about 1.5 times larger and a darker green, toward the forest crowns' shade, with the same counts. (3) The tufts sway too fast and erratically in the wind: a slower, smoother, mostly coherent sway with less jitter, the wind's direction shared by neighbors, as tuning values the weather's wind can drive later. Files: `src/render/world/ground/grassLayer.ts`, `groundCoverLayer.ts`, `coverPaint.ts`, `src/app/bench/benchStats.ts`, `tools/grassFlicker.preview.ts`, tests. **Done when:** the flicker's cause is named and a per-frame record of the carpet along the walk shows it gone; before and after sheets of a close bush and saga stills 2 and 8; the sway measured or shown before and after; with the bushes and the sway switched to their old values (`OFF=bushLook,tuftSway`) the renders equal `main`'s; `npm run check` passes; D-365 to D-368 recorded.
+
+Built 2026-12-08 (WP-2.79), handed over (D-365 to D-368 open). **The flicker** (D-365, `grassLayer.ts`): the carpet's patch shifts with the eye every 4 m; on that frame the meshes move to the new anchor and the clumps index the new lattice, but the field's upload waited for its queue or for the fourth frame since the last upload. Outside a refresh that was the same frame; during the refresh of the whole patch every 6 s, computed 2 ms a frame and uploaded every fourth frame, a shift waited up to three frames, which drew the old patch's nodes a step off and left the shells' new mesh empty: the near carpet blinked. The field now goes to the GPU on the frame it shifts (`uploadDue`); `GrassLayer.stats.lag` and `bare` count frames out of sync; `tests/grassUpload.test.ts` simulates the schedule on a walk and a run and fails the old rule. **Reproduced headless** (`tools/grassFlicker.preview.ts`, the walk, 20 s at 30 frames a second, 256 x 144): before, 28 of 601 frames out of sync (two at a time at 14 shifts, 4.1 m off), with the near ground's texture jumping on exactly those frames; after, none (`tools/out/wp279/`). **Bushes** (D-366, `BUSH_LOOK`): the cover's bushes drawn at 1.5 times their placed scale in the shader (placement, counts, models and `COVER_HEIGHT` unchanged; the shadows follow, since the caster uses the same position node), 85% of the kit's green, a lift of 1.05, a shade of (0.74, 0.80, 0.70). **The tufts' sway** (D-367, `TUFT_SWAY`): the old phases were the clock times a speed that changes with the gusts and along the wave, so the sway sped up and turned to jitter as a session went on, and the waves jumped at each refill of the ring; now the phases advance per frame at the eye's wind, one smoothed direction for the ring measured from a world point, a wave of 14 m and a swell of 42 m, a smaller lean and a slow stir. Measured on the formulas under a synthetic gusty wind (`tools/tuftSway.preview.ts`): the tip's RMS speed 181 to 232 cm/s before (74 to 84% of the motion above 1 Hz), 1.2 to 1.5 cm/s after (0 to 4%). D-368 (open) asks for one sway field shared with the carpet, whose waves travel with the eye. **Switches**: `OFF=bushLook` and `OFF=tuftSway` in both benchmarks and the render preview (`COVER_LOOK`'s uniforms). **Renders** (`tools/out/wp279/sheets/`, `index.md`): a close bush and saga still 8, before and after; still 2's chase view renders headless from under the ground on `main` too (the walker at sea level), so it is left out. **Byte identity**: with `GRASS=off GRAIN=0 OFF=bushLook,tuftSway`, still 8 and the close bush equal `main`'s (76ef344) as files; with the carpet on, two runs differ wherever its field's per-frame budget fell differently. **Not verified**: the browser and the G14 (the flicker in motion, the sway's feel, the cost of the larger bushes and of an upload per shift during a refresh); the sway on real weather (the measure uses a synthetic wind). No `GENERATOR_VERSION` change: nothing in the world changes.
+
+For the G14 (PowerShell, `npm run build` and `npm run preview` first): the package on, then the bushes and the sway as before:
+
+```powershell
+$env:PATHS = "walk,saga"
+$env:TAG = "wp279-on"
+npm run bench
+$env:OFF = "bushLook,tuftSway"
+$env:TAG = "wp279-off"
+npm run bench
+Remove-Item Env:OFF
+$env:TAG = "wp279-on2"
+npm run bench
+```
 
 ### WP-2.55 Painted objects
 
