@@ -28,7 +28,7 @@
 import { EMISSIVE_COLORS, hexToLinear, MODEL_COLORS, SCHEMES } from './palettes';
 import type { PatchScheme } from './palettes';
 import { MODEL_BUDGETS } from './spec';
-import { materialOfColor } from './materials';
+import { faceUv, materialOfColor } from './materials';
 import type {
   AnimChannel,
   ModelClass,
@@ -60,11 +60,23 @@ export interface BuiltModel {
   /** Ambient occlusion 0..1 at each vertex. */
   ao: Float32Array;
   /**
-   * Smoothed normal at each vertex for ink outlines: the sum of the
-   * distinct face normals meeting at its position, normalized, so the inflated outline
-   * hull stays closed across the model's hard edges.
+   * The soft forms (WP-2.55b, D-379): per vertex the smooth normal (xyz) and the occlusion
+   * averaged with it (w). Within a part, the faces meeting at a vertex share their normal unless
+   * they turn by more than the part's crease angle (`CREASE`): a cylinder, a loft or a rock
+   * shades round, a box keeps its corners. Trunks and crown lumps keep their own normals.
    */
-  outlineNormal: Float32Array;
+  soft: Float32Array;
+  /**
+   * The soft forms' color per vertex (linear rgb, WP-2.55b, D-380): the part's color, a patch
+   * scheme's colors blended smoothly across the part in place of one per face, and a gentle
+   * gradient up the part (`GRADIENT`), lighter toward its top (a wall's eaves, a roof's ridge).
+   */
+  tint: Float32Array;
+  /**
+   * The painted kit's texture coordinates per vertex (WP-2.55b): two in meters on the face
+   * (across it level, up its slope; `faceUv` with +y up) and the triangle's material.
+   */
+  paint: Float32Array;
   /**
    * The painted kit's material per triangle (WP-2.55a, `materials.ts`): from its group's color
    * name or patch scheme; `MATERIAL.none` where it takes no texture.
@@ -91,6 +103,30 @@ const len = (a: V) => Math.sqrt(dot(a, a));
 const norm = (a: V): V => scale(a, 1 / (len(a) || 1));
 const DEG = Math.PI / 180;
 
+/**
+ * The soft forms' crease angles (WP-2.55b, D-379): faces of one part that meet at a vertex
+ * share their normal unless they turn by more than this. Curved primitives (lofts, cylinders,
+ * blobs, skirts, trunks, arches, columns) shade round across their facets, so a cylinder of five
+ * sides or more reads as round while its caps keep their rim; flat ones (boxes, houses,
+ * frustums, wings, masts) keep every edge over 40° (P-037's table), so a box's corners and a
+ * roof's ridge stay sharp.
+ */
+export const CREASE = { flat: 40 * DEG, curved: 75 * DEG } as const;
+const CURVED_PARTS = new Set(['loft', 'cylinder', 'blob', 'skirt', 'trunk', 'arch', 'column']);
+/** A part type's crease angle (rad). */
+export function creaseOf(type: string): number {
+  return CURVED_PARTS.has(type) ? CREASE.curved : CREASE.flat;
+}
+/**
+ * The gentle gradient up each part of a building, a figure or a craft (WP-2.55b, D-380): a
+ * group of a part is `1 - span / 2` times its color at its lowest point and `1 + span / 2` at its
+ * highest, so walls lighten toward the eaves and roofs toward the ridge (P-037: "lighter toward
+ * the eaves; roofs lighter toward the ridge"; figures "a soft vertical gradient"). Trees,
+ * cover and landform props have their own paint and take none.
+ */
+export const GRADIENT = { span: 0.12 } as const;
+const GRADED_CLASSES = new Set<ModelClass>(['building', 'person', 'craft']);
+
 interface Tri {
   a: V;
   b: V;
@@ -104,6 +140,10 @@ interface Tri {
   lump?: Lump;
   /** Per-vertex value 0 (the crown's core) .. 1 (its rim), for soft parts. */
   value?: [number, number, number];
+  /** The part it belongs to (a mirrored part shares its original's), for the soft forms. */
+  part: number;
+  /** The cosine of its part's crease angle (WP-2.55b, `creaseOf`). */
+  crease: number;
 }
 
 /** A soft part of a painterly crown: its frame for normals and its solid for culling. */
@@ -121,13 +161,19 @@ class Sink {
   /** Normals for the next triangles' vertices (trunks), or null; and the soft lump, or null. */
   normals: ((p: V) => V) | null = null;
   lump: Lump | null = null;
+  /** The part being emitted and the cosine of its crease angle (WP-2.55b). */
+  part = 0;
+  crease = Math.cos(CREASE.flat);
   tri(a: V, b: V, c: V, group: string, inside: V): void {
     const n = cross(sub(b, a), sub(c, a));
     const area = len(n);
     if (area < 1e-9) return;
     const centroid = scale(add(add(a, b), c), 1 / 3);
+    const { part, crease } = this;
     const t: Tri =
-      dot(n, sub(centroid, inside)) < 0 ? { a, b: c, c: b, group } : { a, b, c, group };
+      dot(n, sub(centroid, inside)) < 0
+        ? { a, b: c, c: b, group, part, crease }
+        : { a, b, c, group, part, crease };
     if (this.normals) {
       t.na = this.normals(t.a);
       t.nb = this.normals(t.b);
@@ -726,6 +772,25 @@ function patchColor(scheme: PatchScheme, center: V, normal: V, seed: number): st
   return scheme.colors[Math.floor(u * n)]!;
 }
 
+/**
+ * A patch scheme's color at a vertex for the soft forms (WP-2.55b, D-380): the same noise as
+ * `patchColor`, read at the vertex and blended between neighboring colors rather than picking
+ * one per face, so the scheme's colors flow across a part as a gentle gradient. Linear rgb.
+ */
+function smoothPatchColor(scheme: PatchScheme, p: V, faceNormal: V, seed: number): V {
+  if (scheme.underside && faceNormal[1] < -0.3) return hexToLinear(scheme.underside);
+  const n = scheme.colors.length;
+  if (n === 1) return hexToLinear(scheme.colors[0]!);
+  const mirrored: V = [p[0], p[1], Math.abs(p[2])];
+  const v = valueNoise(scale(mirrored, 1 / scheme.patch), seed);
+  const u = Math.min(1, Math.max(0, (v - 0.2) / 0.6)) * (n - 1);
+  const i = Math.min(n - 2, Math.floor(u));
+  const f = u - i;
+  const a = hexToLinear(scheme.colors[i]!);
+  const b = hexToLinear(scheme.colors[i + 1]!);
+  return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
+}
+
 /** A group's color as hex, `patch` read as magenta (the crown's core and rim are never patches). */
 function hexOf(groups: Record<string, string>, group: string): string {
   const h = groupHex(groups, group);
@@ -836,7 +901,11 @@ export function buildModel(spec: ModelSpec, options: BuildOptions = {}): BuiltMo
   const sink = new Sink();
   emitParts(sink, spec.parts, spec.groups);
   for (const r of spec.rotors ?? []) {
+    sink.part++;
+    sink.crease = Math.cos(CREASE.curved);
     rotorHub(sink, r);
+    sink.part++;
+    sink.crease = Math.cos(CREASE.flat);
     rotorBlades(sink, r);
   }
   return finish(spec, shapeCrown(sink.tris, spec.crown?.blend ?? 0.5), options);
@@ -846,6 +915,8 @@ function emitParts(sink: Sink, parts: PartSpec[], groups: Record<string, string>
   let lumps = 0;
   for (const p of parts) {
     const start = sink.tris.length;
+    sink.part++;
+    sink.crease = Math.cos(creaseOf(p.type));
     sink.lump = p.soft ? lumpOf(p, lumps++) : null;
     emitPart(sink, p, groups);
     sink.lump = null;
@@ -862,7 +933,14 @@ function emitParts(sink: Sink, parts: PartSpec[], groups: Record<string, string>
       for (let i = start; i < n; i++) {
         const t = sink.tris[i]!;
         // Reflection reverses orientation: swap two corners.
-        const r: Tri = { a: m(t.a), b: m(t.c), c: m(t.b), group: t.group };
+        const r: Tri = {
+          a: m(t.a),
+          b: m(t.c),
+          c: m(t.b),
+          group: t.group,
+          part: t.part,
+          crease: t.crease,
+        };
         if (t.na) {
           r.na = m(t.na);
           r.nb = m(t.nc!);
@@ -974,7 +1052,104 @@ function shapeCrown(tris: Tri[], blend: number): Tri[] {
   return kept;
 }
 
-/** Colors, occlusion, outline normals and emissives of a triangle list. */
+/**
+ * The soft forms of a triangle list (WP-2.55b): smooth normals with creases and the occlusion
+ * averaged with them, the per-vertex color with smooth schemes and gradients, and the kit's
+ * face coordinates. `normals` are the face normals, `color` and `ao` the flat build's.
+ */
+function softForms(
+  spec: ModelSpec,
+  tris: Tri[],
+  normals: V[],
+  color: Float32Array,
+  ao: Float32Array,
+  material: Uint8Array,
+  scheme: PatchScheme | undefined,
+  seed: number,
+): { soft: Float32Array; tint: Float32Array; paint: Float32Array } {
+  const count = tris.length;
+  const soft = new Float32Array(count * 12);
+  const tint = new Float32Array(count * 9);
+  const paint = new Float32Array(count * 9);
+  const corner = (c: number): V => {
+    const t = tris[(c / 3) | 0]!;
+    const k = c % 3;
+    return k === 0 ? t.a : k === 1 ? t.b : t.c;
+  };
+  // Corners by part and position (to 0.1 mm).
+  const at = new Map<string, number[]>();
+  for (let c = 0; c < count * 3; c++) {
+    const v = corner(c);
+    const key = `${tris[(c / 3) | 0]!.part}:${Math.round(v[0] * 1e4)},${Math.round(v[1] * 1e4)},${Math.round(v[2] * 1e4)}`;
+    let g = at.get(key);
+    if (!g) at.set(key, (g = []));
+    g.push(c);
+  }
+  for (const g of at.values())
+    for (const c of g) {
+      const i = (c / 3) | 0;
+      const t = tris[i]!;
+      const k = c % 3;
+      if (t.na) {
+        // Trunks and crown lumps: their own normals and occlusion.
+        soft.set([...[t.na, t.nb!, t.nc!][k]!, ao[c]!], c * 4);
+        continue;
+      }
+      const own = normals[i]!;
+      const seen: V[] = [];
+      const sum: V = [0, 0, 0];
+      let occ = 0;
+      let m = 0;
+      for (const d of g) {
+        const j = (d / 3) | 0;
+        if (tris[j]!.na) continue;
+        const nj = normals[j]!;
+        if (dot(nj, own) < t.crease) continue;
+        occ += ao[d]!;
+        m++;
+        // Coplanar triangles of one face count once.
+        if (seen.some((q) => dot(q, nj) > 0.9999)) continue;
+        seen.push(nj);
+        sum[0] += nj[0];
+        sum[1] += nj[1];
+        sum[2] += nj[2];
+      }
+      const n = len(sum) < 0.2 ? own : norm(sum);
+      soft.set([n[0], n[1], n[2], m ? occ / m : ao[c]!], c * 4);
+    }
+  // The gradient's span per part and group: the lowest and highest point.
+  const graded = GRADED_CLASSES.has(spec.class);
+  const range = new Map<string, [number, number]>();
+  if (graded)
+    for (const t of tris) {
+      const key = `${t.part}:${t.group}`;
+      const r = range.get(key) ?? [Infinity, -Infinity];
+      for (const v of [t.a, t.b, t.c]) {
+        r[0] = Math.min(r[0], v[1]);
+        r[1] = Math.max(r[1], v[1]);
+      }
+      range.set(key, r);
+    }
+  const uv = new Float32Array(6);
+  tris.forEach((t, i) => {
+    const patch = groupHex(spec.groups, t.group) === 'patch' && scheme !== undefined;
+    const r = graded ? range.get(`${t.part}:${t.group}`)! : null;
+    faceUv(t.a, t.b, t.c, [0, 1, 0], [1, 0, 0], [0, 0, 1], uv, 0);
+    [t.a, t.b, t.c].forEach((v, k) => {
+      const c = i * 3 + k;
+      const base: V = patch
+        ? smoothPatchColor(scheme, v, normals[i]!, seed)
+        : [color[c * 3]!, color[c * 3 + 1]!, color[c * 3 + 2]!];
+      let g = 1;
+      if (r && r[1] - r[0] > 0.05) g = 1 + GRADIENT.span * ((v[1] - r[0]) / (r[1] - r[0]) - 0.5);
+      tint.set([base[0] * g, base[1] * g, base[2] * g], c * 3);
+      paint.set([uv[k * 2]!, uv[k * 2 + 1]!, material[i]!], c * 3);
+    });
+  });
+  return { soft, tint, paint };
+}
+
+/** Colors, occlusion, the soft forms and emissives of a triangle list. */
 function finish(spec: ModelSpec, tris: Tri[], options: BuildOptions): BuiltModel {
   const count = tris.length;
   const position = new Float32Array(count * 9);
@@ -1043,6 +1218,7 @@ function finish(spec: ModelSpec, tris: Tri[], options: BuildOptions): BuiltModel
         ao[i * 3 + k] = ground ? 0.7 + 0.3 * g : 1;
       });
     });
+  const { soft, tint, paint } = softForms(spec, tris, normals, color, ao, material, scheme, seed);
   const emissives: Emissive[] = [];
   for (const e of spec.emissives ?? []) {
     const c = hexToLinear(EMISSIVE_COLORS[e.kind]!);
@@ -1059,7 +1235,9 @@ function finish(spec: ModelSpec, tris: Tri[], options: BuildOptions): BuiltModel
     normal,
     color,
     ao,
-    outlineNormal: outlineNormals(position, normal),
+    soft,
+    tint,
+    paint,
     material,
     group: groupIndex,
     groupNames,
@@ -1072,39 +1250,6 @@ function finish(spec: ModelSpec, tris: Tri[], options: BuildOptions): BuiltModel
 export function withinBudget(m: BuiltModel): boolean {
   const [lo, hi] = MODEL_BUDGETS[m.class];
   return m.triangles >= lo && m.triangles <= hi;
-}
-
-/**
- * Outline normals: vertices at the same position (to 0.1 mm) share the
- * normalized sum of the distinct face normals that meet there; where they cancel (the
- * two sides of a thin sheet), the face normal is kept.
- */
-export function outlineNormals(position: Float32Array, normal: Float32Array): Float32Array {
-  const key = (i: number) =>
-    `${Math.round(position[i]! * 1e4)},${Math.round(position[i + 1]! * 1e4)},${Math.round(position[i + 2]! * 1e4)}`;
-  const sums = new Map<string, { n: number[][]; sum: [number, number, number] }>();
-  for (let i = 0; i < position.length; i += 3) {
-    const k = key(i);
-    let e = sums.get(k);
-    if (!e) sums.set(k, (e = { n: [], sum: [0, 0, 0] }));
-    const nx = normal[i]!;
-    const ny = normal[i + 1]!;
-    const nz = normal[i + 2]!;
-    // Coplanar triangles of one face count once.
-    if (e.n.some((m) => m[0]! * nx + m[1]! * ny + m[2]! * nz > 0.9999)) continue;
-    e.n.push([nx, ny, nz]);
-    e.sum[0] += nx;
-    e.sum[1] += ny;
-    e.sum[2] += nz;
-  }
-  const out = new Float32Array(position.length);
-  for (let i = 0; i < position.length; i += 3) {
-    const sum = sums.get(key(i))!.sum;
-    const l = Math.hypot(sum[0], sum[1], sum[2]);
-    if (l < 0.2) out.set([normal[i]!, normal[i + 1]!, normal[i + 2]!], i);
-    else out.set([sum[0] / l, sum[1] / l, sum[2] / l], i);
-  }
-  return out;
 }
 
 // ---- Animated parts ----
@@ -1156,12 +1301,38 @@ function mirrorModel(m: BuiltModel): BuiltModel {
     }
     return o;
   };
+  // The soft normals and occlusion (four per vertex): the second and third vertex swapped, z
+  // negated.
+  const flipSoft = (a: Float32Array) => {
+    const o = new Float32Array(a.length);
+    for (let t = 0; t < a.length; t += 12)
+      for (const [dst, src] of [
+        [0, 0],
+        [4, 8],
+        [8, 4],
+      ] as const) {
+        o[t + dst] = a[t + src]!;
+        o[t + dst + 1] = a[t + src + 1]!;
+        o[t + dst + 2] = -a[t + src + 2]!;
+        o[t + dst + 3] = a[t + src + 3]!;
+      }
+    return o;
+  };
+  // The face's coordinates (three per vertex): swapped, and u negated (the mirror runs the face
+  // the other way across).
+  const mirrorPaint = (a: Float32Array) => {
+    const o = swap(a, 3);
+    for (let i = 0; i < o.length; i += 3) o[i] = -o[i]!;
+    return o;
+  };
   return {
     ...m,
     position: flip(m.position),
     normal: flip(m.normal),
-    outlineNormal: flip(m.outlineNormal),
+    soft: flipSoft(m.soft),
     color: swap(m.color, 3),
+    tint: swap(m.tint, 3),
+    paint: mirrorPaint(m.paint),
     ao: swap(m.ao, 1),
     bounds: {
       min: [m.bounds.min[0], m.bounds.min[1], -m.bounds.max[2]],

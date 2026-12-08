@@ -9,8 +9,8 @@
  *            (Part I acceptance check 6: each type recognizable by outline alone);
  *            instead of blades, shaded and as silhouettes.
  *
- * Shaded views carry ink outlines (INK=0 turns them off, INK_PX sets the
- * width). Also prints each model's triangle count against its class budget.
+ * Shaded views show the soft forms (WP-2.55b; SOFT=0 the flat facets and per-face colors of
+ * before). Also prints each model's triangle count against its class budget.
  *
  *   npx vitest run --config vitest.tools.config.ts tools/models.preview.ts
  *   MODELS=house,tree-oak SCHEME=timber  (scheme override); OUT=dir writes there
@@ -27,9 +27,8 @@ import type { M3 } from './modelRaster';
 import { encodePng } from './png';
 
 const CELL = Number(process.env.CELL ?? 320);
-/** Ink outlines (INK=0 turns them off) and their width in pixels. */
-const INK = process.env.INK !== '0';
-const INK_PX = Number(process.env.INK_PX ?? 1.6);
+/** The soft forms (SOFT=0: flat facets, as before WP-2.55b). */
+const SOFT = process.env.SOFT !== '0';
 
 it('model previews', () => {
   const ids = process.env.MODELS?.split(',').map((s) => s.trim()) ?? Object.keys(MODEL_SPECS);
@@ -41,7 +40,7 @@ it('model previews', () => {
     view(0.0001, Math.PI / 2 - 0.0001), // top
     view(0.0001, 0.0001), // front
   ];
-  const opts = { w: CELL, h: CELL, ink: INK ? INK_PX : 0 };
+  const opts = { w: CELL, h: CELL, soft: SOFT };
   const lines: string[] = [];
   for (const id of ids) {
     const spec = MODEL_SPECS[id];
@@ -107,7 +106,9 @@ function concat(models: BuiltModel[]): BuiltModel {
     normal: join('normal', f),
     color: join('color', f),
     ao: join('ao', f),
-    outlineNormal: join('outlineNormal', f),
+    soft: join('soft', f),
+    tint: join('tint', f),
+    paint: join('paint', f),
     group: join('group', (n) => new Uint16Array(n)),
   };
 }

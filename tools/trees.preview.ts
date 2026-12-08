@@ -37,6 +37,8 @@ class Scene {
   nrm: number[] = [];
   col: number[] = [];
   ao: number[] = [];
+  sft: number[] = [];
+  tnt: number[] = [];
 
   /** Adds `m` turned by `yaw`, tilted by `tilt` about x, scaled by `s`, at `at`, colors × `tint`. */
   add(m: BuiltModel, at: V, yaw: number, s: number, tint: V, tilt = 0): void {
@@ -54,6 +56,12 @@ class Scene {
       this.pos.push(at[0] + p[0] * s, at[1] + p[1] * s, at[2] + p[2] * s);
       this.nrm.push(...rot(m.normal[i]!, m.normal[i + 1]!, m.normal[i + 2]!));
       this.col.push(m.color[i]! * tint[0], m.color[i + 1]! * tint[1], m.color[i + 2]! * tint[2]);
+      const k = i / 3;
+      this.sft.push(
+        ...rot(m.soft[k * 4]!, m.soft[k * 4 + 1]!, m.soft[k * 4 + 2]!),
+        m.soft[k * 4 + 3]!,
+      );
+      this.tnt.push(m.tint[i]! * tint[0], m.tint[i + 1]! * tint[1], m.tint[i + 2]! * tint[2]);
     }
     for (const a of m.ao) this.ao.push(a);
   }
@@ -77,6 +85,8 @@ class Scene {
       this.nrm.push(n[0] / l, n[1] / l, n[2] / l);
       this.col.push(...color);
       this.ao.push(ao);
+      this.sft.push(n[0] / l, n[1] / l, n[2] / l, ao);
+      this.tnt.push(...color);
     }
   }
 
@@ -98,7 +108,9 @@ class Scene {
       normal: Float32Array.from(this.nrm),
       color: Float32Array.from(this.col),
       ao: Float32Array.from(this.ao),
-      outlineNormal: Float32Array.from(this.nrm),
+      soft: Float32Array.from(this.sft),
+      tint: Float32Array.from(this.tnt),
+      paint: new Float32Array(triangles * 9).map((_, i) => (i % 3 === 2 ? 255 : 0)),
       material: new Uint8Array(triangles).fill(255),
       group: new Uint16Array(triangles),
       groupNames: [],
@@ -165,7 +177,6 @@ function write(
   draw(img, w, 0, 0, m, view(yaw, pitch), false, {
     w,
     h,
-    ink: 0,
     center: frame.center,
     size: frame.size,
     sun,

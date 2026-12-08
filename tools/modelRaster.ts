@@ -1,7 +1,9 @@
 /**
  * The CPU rasterizer of the model previews, shared by
- * tools/models.preview.ts and tools/trees.preview.ts: flat-shaded triangles with
- * a z-buffer, a low sun from the front left and sky light, optional ink outlines.
+ * tools/models.preview.ts and tools/trees.preview.ts: triangles with a z-buffer, a low sun
+ * from the front left and sky light; with `soft` the builder's soft forms (WP-2.55b: smooth
+ * normals with creases, the soft color and occlusion), else its faces and their colors. The ink
+ * outlines went with WP-2.55b (D-287).
  */
 import type { BuiltModel, RotorDisc } from '../src/render/common/models/builder';
 
@@ -11,8 +13,8 @@ export interface RasterOptions {
   /** Cell size in pixels. */
   w: number;
   h: number;
-  /** Ink outline width in pixels (0: none). */
-  ink: number;
+  /** The soft forms (WP-2.55b; default true): smooth normals and colors, else flat facets. */
+  soft?: boolean;
   /** Framing: the point at the cell's center and the world size that fills 90% of it. */
   center?: [number, number, number];
   size?: number;
@@ -64,19 +66,15 @@ export function draw(
 ): void {
   const CW = o.w;
   const CH = o.h;
-  const INK = o.ink > 0;
-  const INK_PX = o.ink;
+  const soft = o.soft ?? true;
   const zbuf = new Float32Array(CW * CH).fill(-Infinity);
   for (let y = 0; y < CH; y++)
     for (let x = 0; x < CW; x++) img.set(SKY, ((oy + y) * width + ox + x) * 3);
   const c = o.center ?? m.bounds.min.map((v, i) => (v + m.bounds.max[i]!) / 2);
   const size = o.size ?? Math.hypot(...m.bounds.max.map((v, i) => v - m.bounds.min[i]!));
   const s = (Math.min(CW, CH) * 0.9) / size;
-  // Ink outlines: the inflated back faces first, in ink.
-  let inflate = 0;
   const proj = (i: number): [number, number, number] => {
-    const on = m.outlineNormal;
-    const p = [0, 1, 2].map((k) => m.position[i + k]! - c[k]! + on[i + k]! * inflate);
+    const p = [0, 1, 2].map((k) => m.position[i + k]! - c[k]!);
     const vx = rot[0] * p[0]! + rot[1] * p[1]! + rot[2] * p[2]!;
     const vy = rot[3] * p[0]! + rot[4] * p[1]! + rot[5] * p[2]!;
     const vz = rot[6] * p[0]! + rot[7] * p[1]! + rot[8] * p[2]!;
@@ -85,20 +83,11 @@ export function draw(
   // Low sun from the front left, above; sky light from above.
   const sun = o.sun ?? [0.55, 0.62, -0.56];
   const sl = Math.hypot(...sun);
-  for (const hull of INK && !silhouette ? [true, false] : [false]) {
-    inflate = hull ? INK_PX / s : 0;
+  {
     for (let t = 0; t < m.triangles; t++) {
-      // The face's own normal for the hull; the vertices' (smooth on painterly crowns,
-      // WP-2.46) interpolated across the face for the light.
-      const P = m.position;
-      const e1 = [0, 1, 2].map((k) => P[t * 9 + 3 + k]! - P[t * 9 + k]!);
-      const e2 = [0, 1, 2].map((k) => P[t * 9 + 6 + k]! - P[t * 9 + k]!);
-      const fx = e1[1]! * e2[2]! - e1[2]! * e2[1]!;
-      const fy = e1[2]! * e2[0]! - e1[0]! * e2[2]!;
-      const fz = e1[0]! * e2[1]! - e1[1]! * e2[0]!;
-      if (hull && rot[6] * fx + rot[7] * fy + rot[8] * fz > 0) continue;
+      // The vertices' normals (smooth with the soft forms, and on painterly crowns, WP-2.46)
+      // interpolated across the face for the light.
       const [a, b, cc] = [proj(t * 9), proj(t * 9 + 3), proj(t * 9 + 6)];
-      const N = m.normal;
       const x0 = Math.max(0, Math.floor(Math.min(a[0], b[0], cc[0])));
       const x1 = Math.min(CW - 1, Math.ceil(Math.max(a[0], b[0], cc[0])));
       const y0 = Math.max(0, Math.floor(Math.min(a[1], b[1], cc[1])));
@@ -118,21 +107,30 @@ export function draw(
           if (z <= zbuf[k]!) continue;
           zbuf[k] = z;
           const o = ((oy + y) * width + ox + x) * 3;
-          if (silhouette || hull) {
-            img[o] = img[o + 1] = img[o + 2] = hull ? 0x1a : 0;
+          if (silhouette) {
+            img[o] = img[o + 1] = img[o + 2] = 0;
             continue;
           }
-          const ao = w0 * m.ao[t * 3]! + w1 * m.ao[t * 3 + 1]! + w2 * m.ao[t * 3 + 2]!;
+          const S = m.soft;
+          const ao = soft
+            ? w0 * S[t * 12 + 3]! + w1 * S[t * 12 + 7]! + w2 * S[t * 12 + 11]!
+            : w0 * m.ao[t * 3]! + w1 * m.ao[t * 3 + 1]! + w2 * m.ao[t * 3 + 2]!;
           const at = (arr: Float32Array, k: number) =>
             w0 * arr[t * 9 + k]! + w1 * arr[t * 9 + 3 + k]! + w2 * arr[t * 9 + 6 + k]!;
-          const nl = Math.hypot(at(N, 0), at(N, 1), at(N, 2)) || 1;
-          const nx = at(N, 0) / nl;
-          const ny = at(N, 1) / nl;
-          const nz = at(N, 2) / nl;
+          const sn = (k: number) =>
+            w0 * S[t * 12 + k]! + w1 * S[t * 12 + 4 + k]! + w2 * S[t * 12 + 8 + k]!;
+          const n3 = soft
+            ? [sn(0), sn(1), sn(2)]
+            : [at(m.normal, 0), at(m.normal, 1), at(m.normal, 2)];
+          const nl = Math.hypot(n3[0]!, n3[1]!, n3[2]!) || 1;
+          const nx = n3[0]! / nl;
+          const ny = n3[1]! / nl;
+          const nz = n3[2]! / nl;
           const lambert = Math.max(0, (nx * sun[0]! + ny * sun[1]! + nz * sun[2]!) / sl);
           const sky = 0.5 + 0.25 * ny;
           const light = (sky * ao + 0.9 * lambert * (0.6 + 0.4 * ao)) * 1.05;
-          for (let ch = 0; ch < 3; ch++) img[o + ch] = toSrgb(at(m.color, ch) * light);
+          const albedo = soft ? m.tint : m.color;
+          for (let ch = 0; ch < 3; ch++) img[o + ch] = toSrgb(at(albedo, ch) * light);
         }
       }
     }
@@ -178,4 +176,26 @@ export function draw(
       }
     }
   }
+}
+
+/**
+ * The soft-forms attributes of a scene put together by hand (the previews' ground plates and
+ * joined models): the flat normals and occlusion as `soft`, the colors as `tint`, no paint.
+ */
+export function flatSoft(
+  normal: Float32Array,
+  color: Float32Array,
+  ao: Float32Array,
+): { soft: Float32Array; tint: Float32Array; paint: Float32Array } {
+  const n = ao.length;
+  const soft = new Float32Array(n * 4);
+  const paint = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    soft[i * 4] = normal[i * 3]!;
+    soft[i * 4 + 1] = normal[i * 3 + 1]!;
+    soft[i * 4 + 2] = normal[i * 3 + 2]!;
+    soft[i * 4 + 3] = ao[i]!;
+    paint[i * 3 + 2] = 255;
+  }
+  return { soft, tint: color.slice(), paint };
 }

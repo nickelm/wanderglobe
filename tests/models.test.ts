@@ -1,7 +1,14 @@
 /** Model specs and the procedural builder. */
 import { describe, expect, it } from 'vitest';
-import { buildModel, withinBudget } from '../src/render/common/models/builder';
+import {
+  buildModel,
+  CREASE,
+  creaseOf,
+  GRADIENT,
+  withinBudget,
+} from '../src/render/common/models/builder';
 import { MODEL_SPECS } from '../src/render/common/models/library';
+import { parseSoftForms } from '../src/render/common/models/softForms';
 import { EMISSIVE_COLORS, hexToLinear, SCHEMES } from '../src/render/common/models/palettes';
 import { ModelSpecError, validateSpec } from '../src/render/common/models/spec';
 import type { ModelSpec } from '../src/render/common/models/spec';
@@ -481,25 +488,89 @@ describe('model spec validation', () => {
   });
 });
 
-describe('ink outline normals', () => {
-  it('points corner outline normals out along the diagonal of a box', () => {
+describe('the soft forms (WP-2.55b, D-379, D-380)', () => {
+  const at = (a: Float32Array, i: number, w: number): number[] =>
+    Array.from(a.subarray(i * w, i * w + 3));
+
+  it('keeps a box corner sharp: its soft normals are its face normals', () => {
     const m = buildModel(one({ type: 'box', center: [0, 0, 0], size: [2, 2, 2] }), { noAo: true });
-    for (let i = 0; i < m.position.length; i += 3) {
-      const n = [m.outlineNormal[i]!, m.outlineNormal[i + 1]!, m.outlineNormal[i + 2]!];
-      expect(Math.hypot(...n)).toBeCloseTo(1, 5);
-      for (let k = 0; k < 3; k++)
-        expect(n[k]! * Math.sign(m.position[i + k]!)).toBeCloseTo(1 / Math.sqrt(3), 5);
+    for (let v = 0; v < m.ao.length; v++) {
+      const s = at(m.soft, v, 4);
+      const n = at(m.normal, v, 3);
+      for (let k = 0; k < 3; k++) expect(s[k]!).toBeCloseTo(n[k]!, 5);
     }
   });
 
-  it('gives every vertex of every library model a unit outline normal', () => {
-    for (const id of ['house', 'workshop', 'keep', 'bridge-arch']) {
-      const m = buildModel(MODEL_SPECS[id]!, { noAo: true });
-      for (let i = 0; i < m.outlineNormal.length; i += 3)
-        expect(
-          Math.hypot(m.outlineNormal[i]!, m.outlineNormal[i + 1]!, m.outlineNormal[i + 2]!),
-        ).toBeCloseTo(1, 4);
+  it('shades a cylinder round and keeps its cap flat', () => {
+    const m = buildModel(
+      one({ type: 'cylinder', from: [0, 0, 0], to: [0, 2, 0], radius: 1, sides: 12 }),
+      { noAo: true },
+    );
+    let side = 0;
+    for (let v = 0; v < m.ao.length; v++) {
+      const s = at(m.soft, v, 4);
+      expect(Math.hypot(s[0]!, s[1]!, s[2]!)).toBeCloseTo(1, 4);
+      const n = at(m.normal, v, 3);
+      if (Math.abs(n[1]!) > 0.99) {
+        // A cap: its own normal, up or down.
+        expect(Math.abs(s[1]!)).toBeCloseTo(1, 5);
+        continue;
+      }
+      // A side: the radial direction through the vertex.
+      const p = at(m.position, v, 3);
+      const r = Math.hypot(p[0]!, p[2]!);
+      expect(s[0]!).toBeCloseTo(p[0]! / r, 3);
+      expect(s[2]!).toBeCloseTo(p[2]! / r, 3);
+      expect(s[1]!).toBeCloseTo(0, 4);
+      side++;
     }
+    expect(side).toBeGreaterThan(0);
+  });
+
+  it('grades a building part lighter toward its top by the gradient span', () => {
+    const m = buildModel(one({ type: 'box', center: [0, 1, 0], size: [2, 2, 2] }), { noAo: true });
+    for (let v = 0; v < m.ao.length; v++) {
+      const y = m.position[v * 3 + 1]!;
+      const g = m.tint[v * 3]! / m.color[v * 3]!;
+      expect(g).toBeCloseTo(1 + GRADIENT.span * (y / 2 - 0.5), 5);
+    }
+  });
+
+  it('leaves the tint of a part without height ungraded', () => {
+    const m = buildModel(one({ type: 'box', center: [0, 0, 0], size: [2, 0.01, 2] }), {
+      noAo: true,
+    });
+    for (let i = 0; i < m.color.length; i++) expect(m.tint[i]).toBeCloseTo(m.color[i]!, 6);
+  });
+
+  it('gives every library model unit soft normals, occlusion in 0..1 and finite tints', () => {
+    for (const id of ['house', 'workshop', 'keep', 'bridge-arch', 'figure-walker', 'tree-oak']) {
+      const m = buildModel(MODEL_SPECS[id]!);
+      expect(m.soft.length).toBe(m.ao.length * 4);
+      expect(m.tint.length).toBe(m.color.length);
+      expect(m.paint.length).toBe(m.color.length);
+      for (let v = 0; v < m.ao.length; v++) {
+        const s = Array.from(m.soft.subarray(v * 4, v * 4 + 4));
+        expect(Math.hypot(s[0]!, s[1]!, s[2]!)).toBeCloseTo(1, 3);
+        expect(s[3]!).toBeGreaterThanOrEqual(0);
+        expect(s[3]!).toBeLessThanOrEqual(1);
+        for (let k = 0; k < 3; k++) expect(Number.isFinite(m.tint[v * 3 + k]!)).toBe(true);
+      }
+    }
+  });
+
+  it('gives the curved primitives the wider crease and the rest the flat one', () => {
+    expect(creaseOf('box')).toBeCloseTo(CREASE.flat, 9);
+    expect(creaseOf('cylinder')).toBeCloseTo(CREASE.curved, 9);
+    expect(creaseOf('loft')).toBeCloseTo(CREASE.curved, 9);
+  });
+});
+
+describe('the soft forms switch (WP-2.55b)', () => {
+  it('parses on and off and refuses anything else', () => {
+    for (const v of [undefined, null, '', 'on', '1', ' on ']) expect(parseSoftForms(v)).toBe(true);
+    for (const v of ['off', '0']) expect(parseSoftForms(v)).toBe(false);
+    expect(() => parseSoftForms('soft')).toThrow(/soft/);
   });
 });
 

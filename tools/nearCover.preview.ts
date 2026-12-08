@@ -47,7 +47,8 @@ function scene(items: Placed[], plate: { half: number; check: number }): BuiltMo
   const nrm: number[] = [];
   const col: number[] = [];
   const ao: number[] = [];
-  const onm: number[] = [];
+  const sft: number[] = [];
+  const tnt: number[] = [];
   for (const { model: m, at, yaw = 0 } of items) {
     const c = Math.cos(yaw);
     const s = Math.sin(yaw);
@@ -56,7 +57,9 @@ function scene(items: Placed[], plate: { half: number; check: number }): BuiltMo
       const p = turn(m.position[i]!, m.position[i + 1]!, m.position[i + 2]!);
       pos.push(at[0] + p[0], at[1] + p[1], at[2] + p[2]);
       nrm.push(...turn(m.normal[i]!, m.normal[i + 1]!, m.normal[i + 2]!));
-      onm.push(...turn(m.outlineNormal[i]!, m.outlineNormal[i + 1]!, m.outlineNormal[i + 2]!));
+      const k = i / 3;
+      sft.push(...turn(m.soft[k * 4]!, m.soft[k * 4 + 1]!, m.soft[k * 4 + 2]!), m.soft[k * 4 + 3]!);
+      tnt.push(m.tint[i]!, m.tint[i + 1]!, m.tint[i + 2]!);
       col.push(m.color[i]!, m.color[i + 1]!, m.color[i + 2]!);
     }
     for (const a of m.ao) ao.push(a);
@@ -78,7 +81,8 @@ function scene(items: Placed[], plate: { half: number; check: number }): BuiltMo
         for (let k = 0; k < 3; k++) {
           pos.push(t[k * 2]!, 0, t[k * 2 + 1]!);
           nrm.push(0, 1, 0);
-          onm.push(0, 1, 0);
+          sft.push(0, 1, 0, 1);
+          tnt.push(...shade);
           col.push(...shade);
           ao.push(1);
         }
@@ -101,7 +105,9 @@ function scene(items: Placed[], plate: { half: number; check: number }): BuiltMo
     normal: Float32Array.from(nrm),
     color: Float32Array.from(col),
     ao: Float32Array.from(ao),
-    outlineNormal: Float32Array.from(onm),
+    soft: Float32Array.from(sft),
+    tint: Float32Array.from(tnt),
+    paint: new Float32Array(triangles * 9).map((_, i) => (i % 3 === 2 ? 255 : 0)),
     material: new Uint8Array(triangles).fill(255),
     group: new Uint16Array(triangles),
     groupNames: [],
@@ -173,7 +179,7 @@ it('near cover kit contact sheet', () => {
   mkdirSync(out, { recursive: true });
   const threeQuarter = view(-Math.PI * 0.3, 0.42);
   const top = view(-Math.PI * 0.5, Math.PI / 2 - 0.0001);
-  const opts = { w: CELL_W, h: CELL_H, ink: 1.2 };
+  const opts = { w: CELL_W, h: CELL_H };
   const tiles: (Uint8Array | null)[][] = [];
   const labels: string[] = [];
   const lines: string[] = [];
@@ -276,7 +282,6 @@ it('near cover kit contact sheet', () => {
   draw(img, W, 0, 0, lineup, view(Math.PI * 0.5, 0.5), false, {
     w: W,
     h: H,
-    ink: 1.2,
     center: [1.0, 0.2, -1.4],
     size: 7.2,
   });

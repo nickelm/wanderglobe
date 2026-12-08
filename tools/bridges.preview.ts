@@ -17,20 +17,18 @@ import { it } from 'vitest';
 import { latLonToDirection } from '../src/core/coords';
 import { DEG, PLANET_RADIUS } from '../src/core/units';
 import { Vec3d } from '../src/core/vec3d';
-import { outlineNormals } from '../src/render/common/models/builder';
 import type { BuiltModel } from '../src/render/common/models/builder';
 import { hexToLinear } from '../src/render/common/models/palettes';
 import { mergeParts, placeBridge } from '../src/render/world/infra/bridgeKit';
 import type { BridgeLine, BridgeStyle } from '../src/render/world/infra/bridgeKit';
 import { archCount } from '../src/world/graph/bridges';
 import { gnomonic } from '../src/world/networks/pieces';
-import { draw, view } from './modelRaster';
+import { draw, flatSoft, view } from './modelRaster';
 import { encodePng } from './png';
 
 const R = PLANET_RADIUS;
 const W = Number(process.env.W ?? 800);
 const H = Number(process.env.H ?? 400);
-const INK_PX = Number(process.env.INK_PX ?? 1.4);
 
 interface Sample {
   name: string;
@@ -163,7 +161,14 @@ it('bridge kit previews', () => {
         dx * right.x + dy * right.y + dz * right.z,
       ];
     };
-    const tris: { p: number[]; n: number[]; c: number[]; ao: number }[] = [];
+    const tris: {
+      p: number[];
+      n: number[];
+      c: number[];
+      ao: number;
+      s?: number[];
+      t?: number[];
+    }[] = [];
     for (let t = 0; t < g.triangles; t++) {
       const p: number[] = [];
       for (let k = 0; k < 3; k++) {
@@ -183,7 +188,26 @@ it('bridge kit previews', () => {
         nl[0]! * up.x + nl[1]! * up.y + nl[2]! * up.z,
         nl[0]! * right.x + nl[1]! * right.y + nl[2]! * right.z,
       ];
-      tris.push({ p, n: nn, c: [g.color[o]!, g.color[o + 1]!, g.color[o + 2]!], ao: g.ao[t * 3]! });
+      // The soft forms (WP-2.55b): the smooth normals in the local frame, their occlusion, the tint.
+      const s: number[] = [];
+      for (let k = 0; k < 3; k++) {
+        const q = (t * 3 + k) * 4;
+        const sl = [g.soft[q]!, g.soft[q + 1]!, g.soft[q + 2]!];
+        s.push(
+          sl[0]! * fwd.x + sl[1]! * fwd.y + sl[2]! * fwd.z,
+          sl[0]! * up.x + sl[1]! * up.y + sl[2]! * up.z,
+          sl[0]! * right.x + sl[1]! * right.y + sl[2]! * right.z,
+          g.soft[q + 3]!,
+        );
+      }
+      tris.push({
+        p,
+        n: nn,
+        c: [g.color[o]!, g.color[o + 1]!, g.color[o + 2]!],
+        ao: g.ao[t * 3]!,
+        s,
+        t: Array.from(g.tint.subarray(o, o + 9)),
+      });
     }
     // Ground: a strip 120 m wide over the profile, extended a fifth beyond each end, and water.
     const grass = hexToLinear('#7A8C4A');
@@ -246,7 +270,6 @@ it('bridge kit previews', () => {
       draw(img, W * 2, ox, oy, m, view(yaw, pitch), false, {
         w: W,
         h: H,
-        ink: INK_PX,
         ...framing,
       });
     writeFileSync(join(out, `bridge-${b.name}.png`), encodePng(W * 2, H * 2, img));
@@ -258,7 +281,7 @@ it('bridge kit previews', () => {
 /** Triangles in the local frame as a model the rasterizer draws. */
 function toModel(
   name: string,
-  tris: { p: number[]; n: number[]; c: number[]; ao: number }[],
+  tris: { p: number[]; n: number[]; c: number[]; ao: number; s?: number[]; t?: number[] }[],
 ): BuiltModel {
   const count = tris.length;
   const position = new Float32Array(count * 9);
@@ -288,11 +311,23 @@ function toModel(
     normal,
     color,
     ao,
-    outlineNormal: outlineNormals(position, normal),
+    ...soften(flatSoft(normal, color, ao), tris),
     material: new Uint8Array(count).fill(255),
     group: new Uint16Array(count),
     groupNames: ['bridge'],
     emissives: [],
     bounds: { min, max },
   };
+}
+
+/** The bridge's own soft forms over the flat ones of the ground and water. */
+function soften(
+  flat: { soft: Float32Array; tint: Float32Array; paint: Float32Array },
+  tris: { s?: number[]; t?: number[] }[],
+): { soft: Float32Array; tint: Float32Array; paint: Float32Array } {
+  tris.forEach((t, i) => {
+    if (t.s) flat.soft.set(t.s, i * 12);
+    if (t.t) flat.tint.set(t.t, i * 9);
+  });
+  return flat;
 }
