@@ -165,7 +165,7 @@ WP-2.1 to WP-2.8 come from P-016, which holds their design and the figures they 
 34. WP-2.57 The color script
 35. WP-2.58 The soft glow
 36. WP-2.54 Vegetation in the paint (2.54a trees and the forest floor, 2.54b ground cover, bushes and rocks; D-340, D-347), then WP-2.78 Trees and objects cast shadows (D-337), then WP-2.79 The WP-2.78 review's fixes (the carpet's flicker, bushes, the tufts' sway), then WP-2.80 The bushes' shadows and the snow and tree lines
-37. WP-2.55 Painted objects
+37. WP-2.55 Painted objects (2.55a the objects' painted kit, 2.55b soft forms and the ink hull retired; split 2026-12-08)
 38. WP-2.59 Readability
 39. WP-2.24 Movement tuning
 40. WP-2.23 Flying mount
@@ -1024,6 +1024,18 @@ npm run bench
 Smooth normals with creases above about 40° in the model builder; brushed materials per material class (plaster, stone, timber, thatch, tile) in world-space triplanar along each part's axes; color per part with gradients in place of per-face schemes; the ink hull removed (D-287); the walker, props, landform props, bridges, walls, portals, bores and throats repainted; P-028's cozy proportions where Niklas accepts them. Open again since WP-2.49's review (D-328): brushed color as in D-272's treatment B, or homely houses (P-028: chunkier, cozier forms, soft shading, wrapped light, flat color per part with gentle gradients, no brush daubs), the recommendation; with homely houses no brush kit is built, and "brushed materials" above become flat colors with gradients. **Done when:** the walled town (still 6) reads as one painting with the ground; the silhouette check still identifies every model; the town view's budgets hold, at most 0.3 ms net.
 
 **Decided** 2026-12-06 (D-328, D-331): homely houses, no brush daubs; houses, walls, bridges, portals and props take procedural material textures (plaster, stone, timber, thatch, tile) in the painted ground's manner, fading to the mean color with distance. Refined 2026-12-07 (D-347): the materials are baked once into the paint kit's texture arrays (as `forestKit.ts` bakes bark and leaves) and read with a few lookups, not computed per pixel; WP-2.54b's rock (`rockTone`) and wood move onto the same kit here.
+
+**Split** 2026-12-08 (`claude/vigilant-bohr-26kl2c`): too large for one review, WP-2.55 runs as two packages. WP-2.55a bakes the materials and puts them on what has them (D-347's refinement); WP-2.55b changes the forms and the shading. The package's _done when_ belongs to WP-2.55b.
+
+### WP-2.55a The objects' painted kit
+
+**Scope.** The materials of D-328, D-331 and D-347 baked once into a tiling, mipmapped texture array in the manner of `forestKit.ts`: plaster, stone, timber, thatch, tile, and the rock and end grain that WP-2.54b computes per pixel (`src/workers/materialKit.ts` and its worker). Each model part and planned building takes a material (`src/render/common/models/materials.ts`, `builder.ts`; `src/render/world/city/cityMesh.ts`), each face texture coordinates in meters on its plane; the city layer and the bridges read one texel per pixel and multiply the part's color by it (`materialPaint.ts`, `cityLayer.ts`, `bridgeKit.ts`, `bridgeLayer.ts`); the cover's stones, the landform props and the logs' end grain read the kit in place of the per-pixel noise (`coverPaint.ts`). Switches: `?paintObjects=`, `PAINT_OBJECTS=`, `TREATMENTS=obj0,obj1`, `OFF=objectPaint,builtPaint,kitRocks,kitWood`. Not in it: the forms, normals and gradients, the ink hull, the walker, the portals, bores and throats (WP-2.55b).
+
+**Done when** houses, walls, the settlement kit, bridges, rocks and logs show their material near and fade to their color at 50 to 200 m, in before-and-after sheets at noon and a low sun (`tools/out/wp255/sheets/`); with the switch off the renders are byte-identical to before; `npm run check` is green.
+
+### WP-2.55b Soft forms and the ink hull retired
+
+**Scope.** The rest of WP-2.55: smooth normals with creases above about 40° in the model builder; color per part with gentle gradients in place of per-face schemes; the ink hull removed (D-287); the walker, props, portals, bores and throats repainted, the latter with the kit's materials; P-028's cozy proportions where Niklas accepts them. **Done when** WP-2.55's _done when_ holds: the walled town (still 6) reads as one painting with the ground; the silhouette check still identifies every model; the town view's budgets hold, at most 0.3 ms net for both packages.
 
 ### WP-2.56 Painted skies
 
