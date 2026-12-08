@@ -9,13 +9,14 @@
  * (the terrain benchmark, bench/browserBench.ts; ?benchSettle= seconds, ?benchOff=cover,trees
  * switches layers off, ?benchTry=prepass switches trials on, ?timestamps=0 runs without GPU
  * timestamp queries), ?prepass=0 (and ?prepassPush=, ?prepassSlope=, ?prepassUnits=), ?singleSided=0, ?holes=0 and ?lists=old
- * (WP-2.11b's terrain changes, each switchable), ?objects=a|b|c (the painterly style study's
- * treatments, WP-2.49), ?grass=off|g1|g1d|g2|mix (the grass carpet, the mix by default since
+ * (WP-2.11b's terrain changes, each switchable), ?grass=off|g1|g1d|g2|mix (the grass carpet, the mix by default since
  * D-332; ?grassTips= its tip contrast, 0 the study's), ?saga=air,glow (the painted saga's
  * prototypes, WP-2.49's revised scope; `saga` for both), ?vegetation=off (the trees and the forest
  * floor before WP-2.54a; or a list of the parts on: bark, leaves, light, floor), ?paintCover=off (the ground
  * cover, bushes and rocks before WP-2.54b; or a list of the parts on: roots, up, bushes, more, rocks,
- * wood), ?light=lambert (today's light before WP-2.51's painted ramp, for comparison).
+ * wood), ?light=lambert (today's light before WP-2.51's painted ramp, for comparison),
+ * ?paintObjects=off (the built world's material textures before WP-2.55a), ?softForms=off (the
+ * objects' flat facets and per-face colors before WP-2.55b).
  */
 import { SEGMENT_LIST_LEVELS } from '../render/common/water/riverTables';
 import type { BuildScheduler } from '../render/common/buildScheduler';
@@ -44,7 +45,7 @@ import { Vec3d } from '../core/vec3d';
 import { makeZoneShift } from '../render/common/zoneLook';
 import { recordsOf } from '../render/world/city/cityLayer';
 import { WorldScene } from '../render/world/worldScene';
-import { enablePainterly, painterly, setObjectStyle } from '../render/common/models/painterly';
+import { parseSoftForms, setSoftForms } from '../render/common/models/softForms';
 import { GRASS_MODES } from '../render/world/ground/grassLayer';
 import type { GrassMode } from '../render/world/ground/grassLayer';
 import { WorldMapScene } from '../render/map/mapScene';
@@ -325,8 +326,7 @@ async function main(): Promise<void> {
     canopyShell: true,
     canopyRange: 12,
     buildings: true,
-    ink: true,
-    inkWidth: 1.5,
+    softForms: parseSoftForms(query.get('softForms')),
     nightLights: 1,
     renderScale: 'auto',
     targetFps: 30,
@@ -346,10 +346,9 @@ async function main(): Promise<void> {
   // ---- Scenes
   let grid = new CubeGrid(worldParams.resolution);
   const radius = DEFAULT_PLANET_PARAMS.radius;
-  // The painterly style study (WP-2.49): ?objects= builds the objects' treatments (before the
-  // scene's materials) and shows one. The grass carpet is on by default as the mix (D-332);
-  // ?grass=off|g1|g1d|g2|mix picks a treatment.
-  if (!enablePainterly(query.get('objects'))) prepareTrials(query.get('benchTry'));
+  // The grass carpet is on by default as the mix (D-332); ?grass=off|g1|g1d|g2|mix picks a
+  // treatment.
+  prepareTrials(query.get('benchTry'));
   // The painted saga's prototypes (WP-2.49): ?saga=air,glow builds the air's shaders with the
   // scene and switches them on. Off by default.
   const sagaTrials = sagaTrialNames(query.get('saga'));
@@ -366,10 +365,11 @@ async function main(): Promise<void> {
   // WP-2.54b: ?paintCover=off draws the ground cover, bushes and rocks as before the package;
   // ?paintCover=roots,up,bushes,more,rocks,wood,water keeps the parts listed (all on by default).
   if (query.has('paintCover')) setCoverPaint(parseCoverPaint(query.get('paintCover')));
-  // WP-2.55a: ?paintObjects=off draws houses, walls, the settlement kit and bridges flat and the
-  // cover's rock and end grain per pixel, as before the package; ?paintObjects=built,rocks,wood
-  // keeps the parts listed (all on by default).
+  // WP-2.55a: ?paintObjects=off draws houses, walls, the settlement kit and bridges without
+  // their material textures, as before the package.
   if (query.has('paintObjects')) setObjectPaint(parseObjectPaint(query.get('paintObjects')));
+  // WP-2.55b: ?softForms=off draws the objects' flat facets and per-face colors, as before.
+  setSoftForms(viewParams.softForms);
   // WP-2.78: ?shadows=off draws no objects' shadows; ?shadows=trees,buildings,props,cover,walker
   // lets the kinds listed cast (all by default).
   if (query.has('shadows')) {
@@ -1525,8 +1525,7 @@ async function main(): Promise<void> {
       globe.terrain.canopy.enabled.value = v.canopyShell ? 1 : 0;
       globe.terrain.canopy.range.value = v.canopyRange * KM;
       globe.structures.enabled = v.buildings;
-      globe.structures.ink = v.ink;
-      globe.structures.setInk(v.inkWidth, 0);
+      setSoftForms(v.softForms);
       globe.structures.lightBrightness.value = v.nightLights;
       renderScale.targetMs = 1000 / v.targetFps;
       const fixed = RenderScaleController.fixed(v.renderScale);
@@ -1667,18 +1666,10 @@ async function main(): Promise<void> {
     globe.resetAtmosphere();
   });
   const study = {
-    objects: painterly.style,
     grass: globe.grass.mode,
     grassTips: globe.grass.contrast.value,
   };
   gui.addStudyControls(study, (s) => {
-    if (painterly.compiled) setObjectStyle(s.objects);
-    else if (s.objects !== 'a') {
-      // The treatments' shaders are built with the scene: reload with them.
-      const url = new URL(location.href);
-      url.searchParams.set('objects', s.objects);
-      location.href = url.toString();
-    }
     globe.grass.mode = s.grass;
     globe.grass.contrast.value = s.grassTips;
   });
@@ -1982,9 +1973,7 @@ async function main(): Promise<void> {
       globe.chase.lookHeld = input.orbiting;
     }
     if (viewParams.mode !== 'map') {
-      const rpp = radPerPixel();
-      globe.beforeDraw = (eye) =>
-        figure.place(walker, eye, rpp, viewParams.ink ? viewParams.inkWidth : 0);
+      globe.beforeDraw = (eye) => figure.place(walker, eye);
     } else globe.beforeDraw = null;
     if (viewParams.mode === 'map') map.render(dt);
     else globe.render(dt);

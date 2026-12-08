@@ -10,21 +10,14 @@
  * Speeds and limits are tuning values for feel, not measurements of anyone.
  */
 import { Group, Matrix4, Mesh, Vector3 } from 'three/webgpu';
-import { uniform } from 'three/tsl';
 import { DEG } from '../core/units';
 import { Vec3d } from '../core/vec3d';
 import { placeCameraRelative } from '../render/common/cameraRelative';
-import {
-  inkModelMaterial,
-  libraryModel,
-  litModelMaterial,
-  modelGeometry,
-} from '../render/common/models/threeModel';
+import { libraryModel, litModelMaterial, modelGeometry } from '../render/common/models/threeModel';
 import type { SpherePlace } from '../render/common/sphereMove';
 import type { ChaseRig, ChaseTarget } from '../render/world/camera/chaseCamera';
 import { RAMP } from '../render/world/lighting/planetLighting';
 import type { PlanetLighting } from '../render/world/lighting/planetLighting';
-import { inkScale, inkShown } from '../render/common/models/painterly';
 import { indoorModelMaterial } from '../render/world/infra/tunnelLayer';
 import type { IndoorLight } from '../render/world/infra/tunnelLayer';
 import { localFrame } from '../world/edits/frame';
@@ -212,18 +205,18 @@ export class Walker {
   }
 }
 
-/** The walker's model: the `figure-walker` spec as a lit mesh with its ink outline, placed camera-relative. */
+/**
+ * The walker's model: the `figure-walker` spec as a lit mesh in its soft forms (WP-2.55b; no ink
+ * outline, D-287), placed camera-relative.
+ */
 export class WalkerFigure {
   readonly group = new Group();
-  /** Ink width in world meters (set per frame from the pixel size and distance). */
-  readonly inkOffset = uniform(0.02);
   private readonly basis = new Matrix4();
   private readonly fwd = new Vector3();
   private readonly up = new Vector3();
   private readonly right = new Vector3();
   private readonly feet = new Vec3d();
   private readonly tmp = new Vec3d();
-  private readonly ink: Mesh;
 
   /**
    * `indoor`, the scene's `actorLight`, lights the figure by a tunnel's light while it stands
@@ -240,15 +233,13 @@ export class WalkerFigure {
         ? indoorModelMaterial(lighting, indoor, RAMP.figure)
         : litModelMaterial(lighting, RAMP.figure),
     );
-    const ink = new Mesh(geometry, inkModelMaterial(this.inkOffset, lighting));
-    lit.frustumCulled = ink.frustumCulled = false;
+    lit.frustumCulled = false;
     castShadows(lit, 'walker');
-    this.ink = ink;
-    this.group.add(lit, ink);
+    this.group.add(lit);
   }
 
-  /** Places the figure at the walker's feet, facing its heading; `radPerPixel` sizes the ink. */
-  place(walker: Walker, eye: Readonly<Vec3d>, radPerPixel: number, inkPx = 1.5): void {
+  /** Places the figure at the walker's feet, facing its heading. */
+  place(walker: Walker, eye: Readonly<Vec3d>): void {
     this.feet.copy(walker.renderSpot).scale(walker.radius + Math.max(0, walker.renderGround));
     // A small bob while moving, on the stride.
     if (walker.speed > 0.05)
@@ -269,9 +260,5 @@ export class WalkerFigure {
     this.right.copy(this.fwd).cross(this.up);
     this.basis.makeBasis(this.fwd, this.up, this.right);
     this.group.quaternion.setFromRotationMatrix(this.basis);
-    const d = this.feet.distanceTo(eye);
-    // The painterly study (WP-2.49): B's thinner outline, none in C.
-    this.inkOffset.value = inkPx * inkScale() * radPerPixel * Math.max(1, d);
-    this.ink.visible = inkShown();
   }
 }

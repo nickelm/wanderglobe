@@ -5,11 +5,11 @@
  * scene after a frame, and the statistics it summarizes them with.
  */
 import type { WorldScene } from '../../render/world/worldScene';
-import { enablePainterly, setObjectStyle } from '../../render/common/models/painterly';
+import { setSoftForms } from '../../render/common/models/softForms';
 import { enableSagaStudy } from '../../render/world/sagaStudy';
 import { FOREST_PAINT, setForestPaint } from '../../render/world/forest/forestPaint';
 import { COVER_LOOK, coverPaintParts, setCoverPaint } from '../../render/world/ground/coverPaint';
-import { OBJECT_PAINT, setObjectPaint } from '../../render/common/models/materialPaint';
+import { setObjectPaint } from '../../render/common/models/materialPaint';
 import { SNOW_LINE_ON } from '../../render/common/snowLineNode';
 
 /** The scene's sections timed per frame: a label, the object and its method. */
@@ -254,8 +254,8 @@ export function summarizeTerrain(frames: readonly { terrain: TerrainCounters }[]
  * WP-2.80's: `shadowSync` (the pass draws the casters where they stood the frame before) and
  * `snowline` (the snow line by altitude and steepness alone, and in the tools the tree line at
  * its level contour, as before). WP-2.55a's: `objectPaint` (the objects' painted kit: houses,
- * walls, the settlement kit and bridges flat, the cover's rock and end grain per pixel, as before
- * it), and each part alone: `builtPaint`, `kitRocks` and `kitWood`.
+ * walls, the settlement kit and bridges flat, as before it). WP-2.55b's:
+ * `softForms` (the objects' flat facets and per-face colors, as before it).
  */
 export const BENCH_LAYERS: Record<string, (s: WorldScene) => void> = {
   terrain: (s) => (s.terrain.landMaterial.visible = false),
@@ -299,12 +299,11 @@ export const BENCH_LAYERS: Record<string, (s: WorldScene) => void> = {
   // the tile kernel's: the tools' OFF=snowline builds the kernel without it (tileTuning.ts); in
   // the browser the tree line keeps its shape.
   snowline: () => (SNOW_LINE_ON.value = 0),
-  // WP-2.55a (D-374, D-375): the objects' painted kit, all of it or one part (uniforms): houses,
-  // walls, the settlement kit and bridges flat; the cover's rock and end grain per pixel.
+  // WP-2.55a (D-374, D-375): the objects' painted kit (a uniform): houses, walls, the settlement
+  // kit, bridges and the site buildings without their material textures.
   objectPaint: () => setObjectPaint(false),
-  builtPaint: () => (OBJECT_PAINT.built.value = 0),
-  kitRocks: () => (OBJECT_PAINT.rocks.value = 0),
-  kitWood: () => (OBJECT_PAINT.wood.value = 0),
+  // WP-2.55b (D-379, D-380): the objects' soft forms (a uniform): flat facets and per-face colors.
+  softForms: () => setSoftForms(false),
   cover: (s) => (s.groundCover.enabled = false),
   // The grass carpet (WP-2.49, on by default since D-332).
   grass: (s) => (s.grass.mode = 'off'),
@@ -362,16 +361,11 @@ export const BENCH_TRIALS: Record<string, (s: WorldScene) => void> = {
   lambert: (s) => (s.lighting.painted.value = 0),
   // The depth pre-pass, a trial while it was off (D-099); the default again since D-236.
   prepass: (s) => (s.terrain.prepass = true),
-  // The painterly study's shaders with today's look (WP-2.49): the cost of the branch alone.
-  objectsA: () => setObjectStyle('a'),
   // The terrain's micro-facets, off by default (strength 0), at strength 1 (P-022, WP-2.29).
   micro: (s) => (s.terrain.micro.strength.value = 1),
-  // The painterly style study (WP-2.49): the objects' treatments B and C (their shaders built
-  // with the scene: `prepareTrials` before it is made), and the grass carpet's (G1 at two
-  // densities, shells, clumps near with shells beyond: the default since D-332), and its tips
-  // at the study's contrast (0).
-  objectsB: () => setObjectStyle('b'),
-  objectsC: () => setObjectStyle('c'),
+  // The painterly style study (WP-2.49): the grass carpet's treatments (G1 at two densities,
+  // shells, clumps near with shells beyond: the default since D-332), and its tips at the
+  // study's contrast (0). Its objects' treatments went with the ink hull (WP-2.55b, D-381).
   grassG1: (s) => (s.grass.mode = 'g1'),
   grassG1d: (s) => (s.grass.mode = 'g1d'),
   grassShells: (s) => (s.grass.mode = 'g2'),
@@ -385,15 +379,10 @@ export const BENCH_TRIALS: Record<string, (s: WorldScene) => void> = {
   },
 };
 
-/**
- * What the named trials need before the scene is made: the painterly study's shaders for
- * `objectsA` to `objectsC` (A is today's look through them, to time the branch), and the painted
- * saga's for `sagaAir`. Returns whether the painterly study's were built.
- */
-export function prepareTrials(list: string | null | undefined): boolean {
+/** What the named trials need before the scene is made: the painted saga's shaders for `sagaAir`. */
+export function prepareTrials(list: string | null | undefined): void {
   const names = (list ?? '').split(',').map((x) => x.trim());
   enableSagaStudy(names.join(','));
-  return names.some((n) => /^objects[ABC]$/.test(n)) ? enablePainterly('a') : false;
 }
 
 /** Switches off the named layers (a comma-separated list); throws on a name it does not know. */

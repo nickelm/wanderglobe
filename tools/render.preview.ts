@@ -100,10 +100,12 @@
  *        PAINT_COVER=off draws the ground cover, bushes and rocks before WP-2.54b (as
  *          OFF=paintCover), PAINT_COVER=roots,up,bushes,more,rocks,wood,water keeps the parts listed;
  *          TREATMENTS=cover0,cover1 renders each view without and with them,
- *        PAINT_OBJECTS=off draws houses, walls, the settlement kit and bridges flat and the cover's
- *          rock and end grain per pixel, before WP-2.55a (as OFF=objectPaint);
- *          PAINT_OBJECTS=built,rocks,wood keeps the parts listed; TREATMENTS=obj0,obj1 renders
- *          each view without and with them,
+ *        PAINT_OBJECTS=off draws houses, walls, the settlement kit and bridges flat, before
+ *          WP-2.55a (as OFF=objectPaint); TREATMENTS=obj0,obj1 renders each view without and with
+ *          the kit,
+ *        SOFT_FORMS=off draws the objects' flat facets and per-face colors, before WP-2.55b (as
+ *          OFF=softForms; the ink hull stays retired); TREATMENTS=soft0,soft1 renders each view
+ *          without and with the soft forms,
  *        LIGHT=lambert draws today's light, before WP-2.51's painted ramp (as TRY=lambert);
  *          TREATMENTS=lambert,painted renders each view in both lights; SAGA_SUN=noon,low
  *          renders VIEWS=saga's stills at noon and with the sun 8° up to the side in place of
@@ -126,6 +128,7 @@ import {
   setCoverPaint,
 } from '../src/render/world/ground/coverPaint';
 import { parseObjectPaint, setObjectPaint } from '../src/render/common/models/materialPaint';
+import { parseSoftForms, setSoftForms } from '../src/render/common/models/softForms';
 import { setObjectShadows } from '../src/render/world/lighting/objectShadow';
 import { setCarpetWater } from '../src/render/world/ground/groundRoots';
 import { enableSagaStudy, SAGA_TRIALS, sagaTrialNames } from '../src/render/world/sagaStudy';
@@ -162,12 +165,6 @@ import { DAY, DEG, HOUR, KM, PLANET_SCALE } from '../src/core/units';
 import { Vec3d } from '../src/core/vec3d';
 import { FARMABLE_BIOMES } from '../src/render/common/palette';
 import { WorldScene } from '../src/render/world/worldScene';
-import {
-  enablePainterly,
-  OBJECT_STYLES,
-  setObjectStyle,
-} from '../src/render/common/models/painterly';
-import type { ObjectStyle } from '../src/render/common/models/painterly';
 import { DEFAULT_GRASS, GRASS_MODES, TIP_CONTRAST } from '../src/render/world/ground/grassLayer';
 import type { GrassMode } from '../src/render/world/ground/grassLayer';
 import { strikeAtPlace } from '../src/render/world/weather/lightning';
@@ -2394,20 +2391,19 @@ it('renders preview views', async () => {
   if (process.env.TUNING_AIR) Object.assign(AIR_LOOK, JSON.parse(process.env.TUNING_AIR));
   // The app antialiases with four samples (`antialias: true`); the previews draw one unless asked.
   const head = await headlessRenderer(gpu.device, width, height, Number(process.env.MSAA ?? 0));
-  // The painterly study (WP-2.49): OBJECTS=a|b|c builds the objects' treatments and shows
-  // one; TREATMENTS=a,b,c,off,g1,g1d,g2,mix renders each view once per treatment (objects or
-  // grass), as render-<seed>-<view>-<treatment>.png. The grass carpet is the mix by default
+  // The painterly study (WP-2.49): TREATMENTS=off,g1,g1d,g2,mix renders each view once per
+  // treatment of the grass, as render-<seed>-<view>-<treatment>.png (the objects' treatments
+  // went with the ink hull, WP-2.55b, D-381). The grass carpet is the mix by default
   // (D-332); GRASS=off|g1|g1d|g2|mix picks another, GRASS_TIPS=n its tip contrast (default
   // TIP_CONTRAST, 0 the study's), and a treatment's part `tips<n>` (mix+tips0) the same per shot.
   const treatments = env('TREATMENTS', '')
     .split(',')
     .filter(Boolean)
     .map((t) => {
-      // A treatment of the objects, of the grass, or one of each joined by '+' (b+mix); or the
+      // A treatment of the grass, a switch's shot, or several joined by '+' (soft0+mix); or the
       // painted saga's prototypes (WP-2.49): `today`, `air`, `glow`, `saga` (both).
       for (const part of t.split('+'))
         if (
-          !OBJECT_STYLES.includes(part as ObjectStyle) &&
           !GRASS_MODES.includes(part as GrassMode) &&
           !/^tips\d+(\.\d+)?$/.test(part) &&
           !SAGA_SHOTS.includes(part) &&
@@ -2421,21 +2417,18 @@ it('renders preview views', async () => {
           part !== 'shadow0' &&
           part !== 'shadow1' &&
           part !== 'obj0' &&
-          part !== 'obj1'
+          part !== 'obj1' &&
+          part !== 'soft0' &&
+          part !== 'soft1'
         )
           throw new RangeError(
-            `TREATMENTS: ${part} is none of ${OBJECT_STYLES}, ${GRASS_MODES}, tips<n>, ${SAGA_SHOTS}, ${LIGHT_SHOTS}`,
+            `TREATMENTS: ${part} is none of ${GRASS_MODES}, tips<n>, ${SAGA_SHOTS}, ${LIGHT_SHOTS}, veg0/1, cover0/1, water0/1, shadow0/1, obj0/1, soft0/1`,
           );
       return t;
     });
   // The painted saga's prototypes build their shaders with the scene (TRY or TREATMENTS).
   prepareTrials(process.env.TRY);
   enableSagaStudy(treatments.join(','));
-  if (
-    process.env.OBJECTS ||
-    treatments.some((t) => t.split('+').some((p) => OBJECT_STYLES.includes(p as ObjectStyle)))
-  )
-    enablePainterly(process.env.OBJECTS ?? 'a');
   const scene = new WorldScene(head.renderer, {
     radius: params.radius,
     grid: new CubeGrid(tres),
@@ -2622,10 +2615,11 @@ it('renders preview views', async () => {
   // of roots, up, bushes, more, rocks, wood (all on by default).
   if (process.env.PAINT_COVER !== undefined)
     setCoverPaint(parseCoverPaint(process.env.PAINT_COVER));
-  // PAINT_OBJECTS=off: houses, walls, the settlement kit and bridges flat, the cover's rock and
-  // end grain per pixel, as before WP-2.55a; or the parts on, a list of built, rocks, wood.
+  // PAINT_OBJECTS=off: houses, walls, the settlement kit and bridges flat, as before WP-2.55a.
   if (process.env.PAINT_OBJECTS !== undefined)
     setObjectPaint(parseObjectPaint(process.env.PAINT_OBJECTS));
+  // SOFT_FORMS=off: the objects' flat facets and per-face colors, as before WP-2.55b.
+  if (process.env.SOFT_FORMS !== undefined) setSoftForms(parseSoftForms(process.env.SOFT_FORMS));
   // SHADOWS=off: no objects' shadows (WP-2.78, as OFF=shadows); or the kinds that cast, a list
   // of trees, buildings, props, cover, walker (all by default).
   if (process.env.SHADOWS !== undefined) setObjectShadows(scene.objectShadows, process.env.SHADOWS);
@@ -4095,7 +4089,7 @@ it('renders preview views', async () => {
         // starts afresh each frame rather than easing out from where the rock held it.
         if (boreStand) scene.chase.reset();
         pose();
-        figure.place(walker, eye, scene.chase.fov / height);
+        figure.place(walker, eye);
       };
       if (boreStand) {
         pose();
@@ -4157,7 +4151,7 @@ it('renders preview views', async () => {
           const at = offsetPoint(spot, heading, r.ahead, r.right, params.radius).normalize();
           r.walker.setPlace(at, heading + Math.PI);
           r.walker.update(0, target);
-          r.figure.place(r.walker, eye, scene.observer.fov / height);
+          r.figure.place(r.walker, eye);
           r.figure.group.visible = true;
         }
       };
@@ -4756,7 +4750,6 @@ it('renders preview views', async () => {
     }
     // TREATMENTS (WP-2.49): the view once per treatment, a few frames to settle each.
     const shots = treatments.length > 0 ? treatments : [''];
-    const objects0 = process.env.OBJECTS as ObjectStyle | undefined;
     const grass0 = (process.env.GRASS ?? DEFAULT_GRASS) as GrassMode;
     scene.grass.mode = grass0;
     let file = '';
@@ -4787,6 +4780,9 @@ it('renders preview views', async () => {
       // WP-2.55a: `obj0` the objects before the painted kit, `obj1` with it.
       if (parts.includes('obj0')) setObjectPaint(false);
       else if (parts.includes('obj1')) setObjectPaint(true);
+      // WP-2.55b: `soft0` the objects' flat facets and per-face colors, `soft1` the soft forms.
+      if (parts.includes('soft0')) setSoftForms(false);
+      else if (parts.includes('soft1')) setSoftForms(true);
       // WP-2.78: `shadow0` without the objects' shadow map, `shadow1` with it.
       if (parts.includes('shadow0')) scene.objectShadows.enabled = false;
       else if (parts.includes('shadow1')) scene.objectShadows.enabled = true;
@@ -4800,11 +4796,8 @@ it('renders preview views', async () => {
           if (f > 2 && scene.grass.stats.pending === 0) break;
         }
       }
-      const style = parts.find((p) => OBJECT_STYLES.includes(p as ObjectStyle)) as
-        ObjectStyle | undefined;
       const grass = parts.find((p) => GRASS_MODES.includes(p as GrassMode)) as
         GrassMode | undefined;
-      if (shot) setObjectStyle(style ?? objects0 ?? 'a');
       scene.grass.mode = grass ?? grass0;
       const tips = parts.find((p) => /^tips\d/.test(p));
       scene.grass.contrast.value = tips ? Number(tips.slice(4)) : grassTips0;

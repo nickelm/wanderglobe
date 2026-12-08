@@ -7,8 +7,6 @@ import type { RenderScaleSetting } from '../render/common/renderScale';
 import { WEATHER_PRESETS } from '../world/weather/presets';
 import type { WeatherPreset } from '../world/weather/presets';
 import GUI from 'lil-gui';
-import { OBJECT_STYLES } from '../render/common/models/painterly';
-import type { ObjectStyle } from '../render/common/models/painterly';
 import { GRASS_MODES } from '../render/world/ground/grassLayer';
 import type { GrassMode } from '../render/world/ground/grassLayer';
 
@@ -58,9 +56,8 @@ export interface ViewGuiParams {
   canopyRange: number;
   /** Instanced buildings of towns and industry near the camera. */
   buildings: boolean;
-  /** Ink outlines on models and their width (px). */
-  ink: boolean;
-  inkWidth: number;
+  /** The objects' soft forms (WP-2.55b): smooth normals and gradients; off, flat facets. */
+  softForms: boolean;
   /** Brightness of town lights at night; 0 hides them. */
   nightLights: number;
   /** Canvas resolution relative to the device pixel ratio: 'auto' adapts to the frame time. */
@@ -389,8 +386,7 @@ export class DebugGui {
     t.add(view, 'canopyShell').name('Forest canopy (shell)').onChange(changed);
     t.add(view, 'canopyRange', 2, 20, 1).name('Canopy range (km)').onFinishChange(changed);
     t.add(view, 'buildings').name('Buildings').onChange(changed);
-    t.add(view, 'ink').name('Ink outlines on models').onChange(changed);
-    t.add(view, 'inkWidth', 0.5, 4, 0.1).name('Ink width (px)').onChange(changed);
+    t.add(view, 'softForms').name('Soft forms on objects').onChange(changed);
     t.add(view, 'nightLights', 0, 10, 0.1).name('Night lights (buildings)').onChange(changed);
     t.close();
 
@@ -513,19 +509,16 @@ export class DebugGui {
   }
 
   /**
-   * Adds the painterly style study's folder (WP-2.49): the objects' treatment (A as today; B and
-   * C reload the page with `?objects=` unless their shaders are built), the grass carpet's
-   * treatment (the mix by default, `off` for comparison; D-332) and its blades' tip contrast.
+   * Adds the painterly style study's folder (WP-2.49): the grass carpet's treatment (the mix by
+   * default, `off` for comparison; D-332) and its blades' tip contrast. The objects' treatments
+   * went with the ink hull in WP-2.55b (D-381).
    */
   addStudyControls(
-    study: { objects: ObjectStyle; grass: GrassMode; grassTips: number },
-    changed: (s: { objects: ObjectStyle; grass: GrassMode; grassTips: number }) => void,
+    study: { grass: GrassMode; grassTips: number },
+    changed: (s: { grass: GrassMode; grassTips: number }) => void,
   ): void {
     const f = this.folderBeforeStatus('Painterly study');
     const apply = () => changed(study);
-    f.add(study, 'objects', [...OBJECT_STYLES])
-      .name('Objects (A, B, C)')
-      .onChange(apply);
     f.add(study, 'grass', [...GRASS_MODES])
       .name('Grass carpet')
       .onChange(apply);

@@ -641,11 +641,6 @@ export class WorldScene {
         { view: this.weatherView, gameTime: this.gameTime, dt: effectDt },
         this.renderer,
       );
-      this.structures.setInk(
-        this.structures.inkWidth,
-        (this.camera.fov * Math.PI) / 180 / this.viewportHeight,
-      );
-      this.cities.inkPixel.value = this.structures.inkPixel.value;
       // Settlements from their plans replace the town scatter where they draw.
       this.cities.enabled = this.structures.enabled && this.citiesOn && this.cities.hasWorld;
       this.structures.towns = !this.cities.enabled;
