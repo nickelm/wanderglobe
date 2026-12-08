@@ -121,6 +121,35 @@ const SEED_LOOK = 0x3c6ef3;
 const SEED_CLUMP = 0x510e52;
 const SEED_FIELD = 0x9b05e8;
 const SEED_FLOWER = 0x1f83d9;
+const SEED_THICKET = 0x5be0cd;
+const SEED_THICKET_FINE = 0x19137e;
+
+/**
+ * Bush incidence (the WP-2.79 follow-up, D-388, Niklas 2026-12-08: "I see them virtually
+ * everywhere"). Since WP-2.79 drew bushes half as large again and darker, the open land's even
+ * scatter read as bushes everywhere. Now the open land's bushes (meadow, scrub, moor, fell, desert
+ * and the understory's `MORE_BUSHES`) grow only in thickets, a low-frequency pattern over the
+ * cells, and bushes stay where land has a reason for them: a forest's margin, a field's verge
+ * (hedgerows) and among rocks at the edge of scree and talus.
+ */
+export const BUSH_INCIDENCE = {
+  /** The open land's bushes at a thicket's heart, as a share of the mix before (WP-2.54b). */
+  open: 1.3,
+  /** Cells per block of the thicket pattern (about 84 m), and of its finer octave (24 m). */
+  thicketCells: 14,
+  thicketFine: 4,
+  /** The fine octave's weight in the pattern. */
+  fineWeight: 0.28,
+  /** The pattern's ramp: no open-land bushes below `from`, all of them above `to`. */
+  from: 0.5,
+  to: 0.8,
+  /** Forest density where a forest's margin starts to grow bushes (was 0.2; the line is 0.42). */
+  fringeFrom: 0.3,
+  /** Bushes per slot on a field's verge (hedgerows), times the verge and the farmland. */
+  verge: 0.03,
+  /** Bushes per slot among rocks, where scree or talus thins out into soil. */
+  rock: 0.03,
+} as const;
 
 /** The ground-cover hash seed of a world. */
 export function coverSeed(worldSeed: WorldSeed): number {
@@ -155,6 +184,11 @@ export interface CoverSite {
    * also a little way inside the closed canopy. 0 or absent: the mix before it.
    */
   understory?: number;
+  /**
+   * The thicket pattern here, 0..1 (D-388): the share of the open land's bushes that grows.
+   * `coverInCell` fills it from the cell; absent, 1, a thicket's heart.
+   */
+  thicket?: number;
 }
 
 /** One placed item: its kind, place in the cell (0..1), scale, turn (rad), shade and height (m). */
@@ -334,8 +368,12 @@ export function coverMix(s: CoverSite): Mix {
       // Grassland and the open land of forest biomes: meadow, drier toward arid ground.
       veg = blend(meadow, dry, smooth(0.3, 0.15, s.moisture) * (s.meanT > 4 ? 1 : 0));
   }
+  // The open land's bushes grow in thickets (D-388).
+  const open = BUSH_INCIDENCE.open * (s.thicket ?? 1);
+  for (const k of ['cover-bush', 'cover-bush-dry'] as const)
+    if (veg[k] !== undefined) veg = { ...veg, [k]: veg[k] * open };
   // The forest's fringe grows bushes, and with the understory on its ferns, wood and stones.
-  const fringe = smooth(0.2, CANOPY_THRESHOLD, s.forest);
+  const fringe = smooth(BUSH_INCIDENCE.fringeFrom, CANOPY_THRESHOLD, s.forest);
   if (fringe > 0) veg = { ...veg, 'cover-bush': (veg['cover-bush'] ?? 0) + 0.06 * fringe };
   if (fringe > 0 && more > 0) {
     const under: Mix = {};
@@ -352,6 +390,8 @@ export function coverMix(s: CoverSite): Mix {
     if (lush > 0) {
       kept['cover-tuft'] = (kept['cover-tuft'] ?? 0) + 0.12 * lush;
       kept.flowers = (kept.flowers ?? 0) + 0.03 * lush;
+      // Hedgerows: bushes along the verges (D-388).
+      kept['cover-bush'] = (kept['cover-bush'] ?? 0) + BUSH_INCIDENCE.verge * lush;
     }
     veg = kept;
   }
@@ -369,6 +409,15 @@ export function coverMix(s: CoverSite): Mix {
   let rock: Mix = talus > steep ? TALUS : ROCK;
   if (s.aridity > 0.4) rock = { ...rock, 'cover-slab': 0.02 * s.aridity + 0.02 * talus };
   else if (s.moisture > 0.35 && s.meanT < 8) rock = { ...rock, 'cover-boulder-lichen': 0.03 };
+  // Bushes among the rocks where scree or talus thins out into soil (D-388).
+  const among = smooth(0.1, 0.35, rocky) * (1 - smooth(0.5, 0.8, rocky));
+  if (among > 0) {
+    const bush = s.aridity > 0.4 ? 'cover-bush-dry' : 'cover-bush';
+    rock = {
+      ...rock,
+      [bush]: (rock[bush] ?? 0) + (BUSH_INCIDENCE.rock * among) / Math.max(rocky, 0.1),
+    };
+  }
   const mix = blend(veg, rock, rocky);
   // Nothing stays put on a face steeper than about 30–35°:
   // rock faces, buttes' sides and steep hillsides stay bare.
@@ -456,6 +505,14 @@ export function coverInCell(
   site: CoverSite,
   out: CoverItem[] = [],
 ): CoverItem[] {
+  // The thicket pattern (D-388): two octaves of value noise over blocks of cells.
+  const B = BUSH_INCIDENCE;
+  if (site.thicket === undefined) {
+    const p =
+      (1 - B.fineWeight) * patch(gx, gy, face, B.thicketCells, seed ^ SEED_THICKET) +
+      B.fineWeight * patch(gx, gy, face, B.thicketFine, seed ^ SEED_THICKET_FINE);
+    site = { ...site, thicket: smooth(B.from, B.to, p) };
+  }
   const mix = coverMix({ ...site, understory: 0 });
   const entries = Object.entries(mix) as [keyof Mix, number][];
   // The understory's kinds (WP-2.54b), drawn only in the slots the mix left empty.

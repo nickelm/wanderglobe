@@ -4,6 +4,7 @@ import { MODEL_SPECS } from '../src/render/common/models/library';
 import { Biome, TileCover } from '../src/world/biomes';
 import { CANOPY_THRESHOLD } from '../src/world/canopy';
 import {
+  BUSH_INCIDENCE,
   COVER_HEIGHT,
   COVER_KINDS,
   COVER_SLOTS,
@@ -136,5 +137,34 @@ describe('ground cover', () => {
       const sum = Object.values(coverMix({ ...MEADOW, ...extra })).reduce((a, b) => a + b, 0);
       expect(sum).toBeLessThanOrEqual(1);
     }
+  });
+  it("grows the open land's bushes in thickets, and keeps them at verges, rocks and margins (D-388)", () => {
+    const isBush = (i: CoverItem) => i.kind === 'cover-bush' || i.kind === 'cover-bush-dry';
+    const n = 160;
+    const items = block({ ...MEADOW, understory: 1 }, n);
+    // Fewer than a third of the bushes at a thicket's heart everywhere (thicket 1, the old even
+    // scatter times BUSH_INCIDENCE.open).
+    const heart = block({ ...MEADOW, understory: 1, thicket: 1 }, n);
+    expect(count(items, isBush)).toBeLessThan(0.33 * count(heart, isBush));
+    expect(count(items, isBush)).toBeGreaterThan(0);
+    // Clustered: most 10 × 10 blocks of cells hold none, a few hold many.
+    const per = new Map<string, number>();
+    for (let y = 0; y < n; y++)
+      for (let x = 0; x < n; x++) {
+        const cell: CoverItem[] = [];
+        coverInCell(1000 + x, 2000 + y, 2, 1234, { ...MEADOW, understory: 1 }, cell);
+        const k = `${Math.floor(x / 10)},${Math.floor(y / 10)}`;
+        per.set(k, (per.get(k) ?? 0) + count(cell, isBush));
+      }
+    const blocks = [...per.values()];
+    expect(blocks.filter((b) => b === 0).length).toBeGreaterThan(blocks.length * 0.4);
+    expect(Math.max(...blocks)).toBeGreaterThan(10);
+    // No thicket: open meadow has no bushes, but a verge, a forest's margin and the rocks do.
+    const bare = { ...MEADOW, understory: 1, thicket: 0 };
+    expect(count(block(bare), isBush)).toBe(0);
+    expect(count(block({ ...bare, farmland: 1, verge: 1 }), isBush)).toBeGreaterThan(0);
+    expect(count(block({ ...bare, forest: CANOPY_THRESHOLD - 0.02 }), isBush)).toBeGreaterThan(0);
+    expect(count(block({ ...bare, steep: 0.42 }), isBush)).toBeGreaterThan(0);
+    expect(BUSH_INCIDENCE.fringeFrom).toBeLessThan(CANOPY_THRESHOLD);
   });
 });

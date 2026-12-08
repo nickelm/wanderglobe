@@ -2224,6 +2224,32 @@ it('renders preview views', async () => {
     // VIEWS=snowline: WP-2.80's snow line and tree line (tools/snowlineViews.preview.ts lays
     // them out in SNOWLINES, default tools/out/wp280/snowline-views.json).
     ...(!map && wanted.split(',').includes('snowline') ? snowlineViews(env('SEED', '1983')) : []),
+    // VIEWS=walkstart (the WP-2.79 follow-up, D-388): the benchmark walk's first key, toward the
+    // forest (south) at noon in clear air, as the walk's first frame sees it.
+    ...(!map && wanted.split(',').includes('walkstart')
+      ? (() => {
+          const walk = JSON.parse(
+            readFileSync(join(import.meta.dirname, 'bench', 'paths', 'walk.json'), 'utf8'),
+          ) as { keys: { lat: number; lon: number; height: number; pitch: number }[] };
+          const k = walk.keys[0]!;
+          const pose = {
+            lat: k.lat,
+            lon: k.lon,
+            heading: Math.PI,
+            pitch: k.pitch,
+            height: k.height,
+          };
+          const base = { dLat: 0, dLon: 0, altitude: 0, tilt: 0, heading: 0, detail: true };
+          const view: PreviewView = {
+            name: 'walkstart',
+            ...base,
+            weather: 'clear',
+            localTime: 12,
+            pose,
+          };
+          return [view];
+        })()
+      : []),
     // VIEWS=saga: the painted saga's benchmark stills (WP-2.49, P-037; tools/saga.preview.ts
     // lays them out in tools/bench/saga.json).
     ...(!map && wanted.split(',').includes('saga') ? sagaViews(env('SEED', '1983')) : []),
@@ -4228,6 +4254,24 @@ it('renders preview views', async () => {
         (scene.props.group.visible ? scene.props.stats.pending : 0);
       stable = s.pending === 0 && treesPending === 0 && sig === last ? stable + 1 : 0;
       last = sig;
+    }
+    // COVER_COUNT=r1,r2 (the WP-2.79 follow-up, D-388): the cover items round the observer's
+    // spot within each radius (m) along the ground, the bushes apart, printed per view.
+    if (process.env.COVER_COUNT) {
+      const R = params.radius;
+      const spot = scene.observer.spot.clone().normalize();
+      const eye = spot.clone().scale(R);
+      for (const r of process.env.COVER_COUNT.split(',').map(Number)) {
+        let all = 0;
+        let bushes = 0;
+        // Reached in 3D from sea level, so up to 9 km of ground height; counted along the ground.
+        scene.groundCover.forEachItemNear(eye, r + 9000, (_id, kind, base) => {
+          if (Math.acos(Math.min(1, base.clone().normalize().dot(spot))) * R > r) return;
+          all++;
+          if (kind === 'cover-bush' || kind === 'cover-bush-dry') bushes++;
+        });
+        console.log(`${v.name}: cover within ${r} m: ${all} items, ${bushes} bushes`);
+      }
     }
     // CLOSEUP=kind (WP-2.54b): an observer view stands CLOSEUP_DIST m (3) from the nearest
     // cover item whose kind starts with `kind` (cover-bush, cover-boulder, cover-log...), on

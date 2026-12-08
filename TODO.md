@@ -101,6 +101,8 @@ Phase 2's packages in the run order of D-091 (the later ones in the polish block
 
 Open entries in `docs/decision-log.md`, each with what the code does today and a recommendation.
 
+- [ ] **D-388** bush incidence (WP-2.79 follow-up): the open land's bushes in thickets, kept at margins, verges and rocks; recommended, keep as built (`tools/out/wp279a/`).
+
 - [ ] **D-348** fewer trunks under the same dense foliage (P-041): a study before WP-2.33's collision; no recommendation yet.
 
 - [ ] **P-039** micro-terrain (`docs/proposals/P-039-micro-terrain.md`): D-313 fields and walls now on the interim cultural regions, hollow ways with phase 3; D-314 ponds now, brooks in WP-2.65 (both in the later polish block, D-387). Recommended as in the proposal.
@@ -225,7 +227,7 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 - [ ] The atmosphere above 20 km was never tuned; the free camera renders from orbit anyway.
 - [ ] The "city" target `tools/render.preview.ts` picks on seed 1983 stands on a steep valley side; another seed or `TARGET=town` shows planned streets.
 - [x] Some terrain facets z-fight (Niklas, 2026-11-27): the canopy shell lying flat on the ground in its 9–12 km fade band. Fixed in WP-2.11a (the shell is cut where it would lie on the ground; the coplanarity check reports zero); to confirm in the browser.
-- [ ] **Dark green bushes too frequent** (Niklas, 2026-12-08, WP-2.55b review): since WP-2.79 made them larger and darker they show almost everywhere; tune their incidence down.
+- [x] **Dark green bushes too frequent** (Niklas, 2026-12-08, WP-2.55b review): since WP-2.79 made them larger and darker they show almost everywhere; tune their incidence down. Fixed in WP-2.79's follow-up (D-388, open): the open land's bushes grow in thickets, the margins, verges and rocks keep theirs; about a third as many within 400 m on seed 1983's walk and saga stills (`tools/out/wp279a/`).
 - [ ] **Smaller hovels and one-story medieval houses** (Niklas, 2026-12-08): the planned settlements need humbler, more medieval houses in the theme-park style; later.
 - [ ] **The walker needs a skeleton** (Niklas, 2026-12-08): an articulated figure that can take open-license animation; later.
 - [ ] **The tunnels are fully broken** (Niklas, 2026-12-08, WP-2.55a review): deferred to a later package, with the portals', bores' and throats' repaint on the kit taken out of WP-2.55b (D-384). Diagnosed 2026-12-08 (WP-2.55b, `VIEWS=portal PORTAL=0,1` on seed 1983 with WP-2.55a's alignments, `tools/out/wp255b/tunnels/`): whole at `a682fd3` (WP-2.54b's sign-off), broken from `9a4114d` (WP-2.78, the objects' shadow map; `fc1e08c` between them only reserves ids) through `34e0029` and `main`. Symptom: six WGSL errors per run, "unresolved value 'undefined'" in the vertex shader of a `MeshBasicNodeMaterial`, with three's warning that `DepthTexture.compareFunction()` does not support the vertex shader; that pipeline is invalid and does not draw, the portal and its cutting are gone and the ground round the mouth shows torn spikes and gray shards. Likely cause: the bore's vertex stage works out the light at each mouth (`mouthLight` in `tunnelLayer.ts`, `positionNode`) through `PlanetLighting.at`, which since WP-2.78 multiplies in the objects' shadow map, a depth comparison three r187 cannot emit in a vertex shader; any other opening or portal material that reads `at` per vertex would fail the same way. Not fixed.
