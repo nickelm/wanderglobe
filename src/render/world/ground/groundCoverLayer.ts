@@ -779,7 +779,9 @@ export class GroundCoverLayer {
     // Plants and stones alike sink under lying snow (the ground's cold threshold, decision
     // 125): boulders on a snowfield looked out of place.
     // The snow line's noise as on the ground (WP-2.80, D-370); the item has no slope here.
-    const snowT = temperature.add(land.snowLineShift({ up: up as V3 }));
+    // In a Fn of its own: the noise's lattice hash assigns, and outside a Fn TSL drops the
+    // assignments (an unmixed hash; WP-2.80 follow-up).
+    const snowT = Fn(() => temperature.add(land.snowLineShift({ up: up as V3 })))();
     const buried = smoothstep(-1, -4, snowT);
 
     const t0 = normalize(cross(up, vec3(0.0001, 1, 0.0002)));
