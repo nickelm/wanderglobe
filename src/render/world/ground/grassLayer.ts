@@ -280,6 +280,27 @@ export function clumpGeometry(): BufferGeometry {
   return g;
 }
 
+/** Frames between uploads while the field's nodes are being computed. */
+const UPLOAD_EVERY = 4;
+
+/**
+ * Whether the field goes to the GPU this frame (WP-2.79, D-365): when it has changed and its
+ * queue is done, every UPLOAD_EVERY frames while nodes are being computed, and always on the
+ * frame it shifted. A shift moves the patch's anchor and lattice, and the meshes are placed at
+ * the new anchor and the clumps index the new lattice on that same frame; until 2.79 a shift
+ * during a refresh of the whole patch (every FIELD_REFRESH s) or while nodes were pending waited
+ * up to three frames for its upload, and on those frames the clumps read the old patch's nodes
+ * shifted by a step and the shells' new mesh had no positions: the carpet blinked out.
+ */
+export function uploadDue(s: {
+  dirty: boolean;
+  shifted: boolean;
+  done: boolean;
+  sinceUpload: number;
+}): boolean {
+  return s.dirty && (s.shifted || s.done || s.sinceUpload >= UPLOAD_EVERY);
+}
+
 /** A node's state: not yet computed (no grass), computed, or waiting for its data tile. */
 const DONE = 1;
 const MISSING = 2;
@@ -330,7 +351,17 @@ export class GrassLayer {
     triangles: 0,
     pending: 0,
     computes: 0,
+    /**
+     * The field's sync with the GPU this frame (WP-2.79): `lag`, how far (m) the anchor the
+     * meshes are placed at lies from the anchor the GPU's nodes are relative to, and `bare`, 1
+     * while the shells' mesh has no positions; both 0 when the carpet draws what it holds.
+     */
+    lag: 0,
+    bare: 0,
   };
+  /** The anchor of the field the GPU's buffers hold, and whether the shells' mesh has them. */
+  private gpuAnchor: Vec3d | null = null;
+  private shellsFilled = false;
   private built: GrassMode = 'off';
   private materials: { clump: MeshBasicNodeMaterial; shell: MeshBasicNodeMaterial } | null = null;
   private clumps: Mesh | null = null;
@@ -433,7 +464,8 @@ export class GrassLayer {
     const fresh =
       this.built !== this.mode || !this.field || this.waterVersion !== CARPET_WATER.version;
     this.waterVersion = CARPET_WATER.version;
-    if (fresh || this.field!.anchor.distanceTo(ground) > FIELD_STEP) {
+    const shifted = fresh || this.field!.anchor.distanceTo(ground) > FIELD_STEP;
+    if (shifted) {
       this.field = this.shiftField(fresh ? null : this.field, ground, reach, R);
       this.built = this.mode;
       this.fillShells(t.shells);
@@ -457,7 +489,14 @@ export class GrassLayer {
     this.stats.pending = f.queue.length - f.next;
     this.sinceUpload++;
     let rooted = false;
-    if (this.dirty && (f.next >= f.queue.length || this.sinceUpload >= 4)) {
+    if (
+      uploadDue({
+        dirty: this.dirty,
+        shifted,
+        done: f.next >= f.queue.length,
+        sinceUpload: this.sinceUpload,
+      })
+    ) {
       this.upload(f);
       rooted = true;
     }
@@ -476,6 +515,8 @@ export class GrassLayer {
     this.u.shellRange.value = t.shells;
     this.updateAir(ground, f.anchor, R, dt, air);
     for (const m of [this.clumps, this.shells]) if (m) placeCameraRelative(m, f.anchor, eye);
+    this.stats.lag = this.gpuAnchor ? this.gpuAnchor.distanceTo(f.anchor) : 0;
+    this.stats.bare = this.shells && !this.shellsFilled ? 1 : 0;
     this.stats.clumpMs = 0;
     this.stats.triangles =
       (this.clumps?.visible ? this.stats.clumps * BLADES * SEGMENTS * 2 : 0) +
@@ -741,6 +782,8 @@ export class GrassLayer {
     }
     this.dirty = false;
     this.sinceUpload = 0;
+    this.gpuAnchor = f.anchor.clone();
+    this.shellsFilled = true;
   }
 
   /**
@@ -916,6 +959,7 @@ export class GrassLayer {
       this.shells = null;
     }
     this.stats.shellTriangles = 0;
+    this.shellsFilled = false;
     if (range <= 0) return;
     const n = f.n;
     const flat = new Float32Array(n * n * 2);
