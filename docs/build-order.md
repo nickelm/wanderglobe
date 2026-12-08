@@ -164,7 +164,7 @@ WP-2.1 to WP-2.8 come from P-016, which holds their design and the figures they 
 33. WP-2.53 The ground's last facets retired (narrowed by D-327)
 34. WP-2.57 The color script
 35. WP-2.58 The soft glow
-36. WP-2.54 Vegetation in the paint (2.54a trees and the forest floor, 2.54b ground cover, bushes and rocks; D-340, D-347), then WP-2.78 Trees and objects cast shadows (D-337), then WP-2.79 The WP-2.78 review's fixes (the carpet's flicker, bushes, the tufts' sway)
+36. WP-2.54 Vegetation in the paint (2.54a trees and the forest floor, 2.54b ground cover, bushes and rocks; D-340, D-347), then WP-2.78 Trees and objects cast shadows (D-337), then WP-2.79 The WP-2.78 review's fixes (the carpet's flicker, bushes, the tufts' sway), then WP-2.80 The bushes' shadows and the snow and tree lines
 37. WP-2.55 Painted objects
 38. WP-2.59 Readability
 39. WP-2.24 Movement tuning
@@ -1006,6 +1006,14 @@ Remove-Item Env:OFF
 $env:TAG = "wp279-on2"
 npm run bench
 ```
+
+### WP-2.80 The bushes' shadows, and the snow line and tree line with exposure and noise
+
+**Scope** (Niklas, 2026-12-08: WP-2.79's review and the saga stills; TODO's Known Gaps). (1) The shadows of the cover's bushes jump 2 to 3 m from their place and back for about a second, every 3 to 5 s while walking, the trees' shadows steady: find the cause before changing anything, reproduce it headless with a per-frame metric as WP-2.79 did for the carpet, say whether it predates WP-2.79, fix it with a regression test. (2) The snow line is too rigid: from afar on the saga path a range's snow line, and maybe its tree line, runs level, because exposure and noise act only in the snow's fine patches within 3 to 5.5 km. Both lines should rise and fall with the slope's exposure (shaded, pole-facing slopes hold snow lower, sunny ones higher; the tree line higher on sunny slopes and ragged, thinning into scattered stands rather than a contour) and a low-frequency noise of a few hundred meters, with one function near and far so nothing changes at a hand-over; Rule 13 holds (the shift is the climate's own variation). Tuning values named, `OFF=snowline` drawing the old behavior. Files: `src/render/world/lighting/objectShadow.ts`; `src/world/snowLine.ts`, `src/render/common/snowLineNode.ts`, `src/world/gpu/tileSynth.ts`, the land shading, the snow's depth, the forest's crowns, impostors and shell, the ground cover, the map's relief; the tools.
+
+**Done when** the bushes' shadow jump is reproduced headless, its cause found and fixed with a regression test; the far snow line and tree line visibly follow the terrain in before-and-after sheets (`tools/out/wp280/sheets/`: the saga's range from afar, a slope at 1 to 3 km, the hand-over at 3 to 6 km, a low sun) without a seam at the hand-over; the documents and the decision log are updated; `npm run check` is green.
+
+**Built** (2026-12-08, in review; D-369 to D-373). (1) The objects' shadow pass drew its casters with the frame before's world matrices, since three composes them only when it draws the frame; the cover re-anchors its instances at the eye every 6 m of walk or 0.2 rad of turn, so on that frame every stone and bush cast up to 6 m off its place (headless, `tools/bushShadow.preview.ts`: 16 of 301 frames of the walk before, 0 after; 17 with WP-2.79 off, so it predates it). The pass now brings its caster groups' matrices up to date first (`OFF=shadowSync` as before), with a regression test. (2) One temperature shift by exposure and a low-frequency noise (`src/world/snowLine.ts`, TSL and WGSL twins) moves the snow line for every reader at every distance and the tree line in the tile kernel by 0.4 of it, ragged and thinning over ±90 m; `OFF=snowline` draws both as before. Sheets in `tools/out/wp280/sheets/` (`index.md`). Not in it: gullies' hollowness (D-372), exposure for the cover and the trees (D-373). No `GENERATOR_VERSION` bump: tiles are synthesized, not stored.
 
 ### WP-2.55 Painted objects
 
