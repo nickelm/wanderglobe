@@ -25,7 +25,7 @@ import {
 } from 'three/tsl';
 import { placeCameraRelative } from '../../common/cameraRelative';
 import { materialTone } from '../../common/models/materialPaint';
-import { painterly, softNormals, styledSurface } from '../../common/models/painterly';
+import { soften } from '../../common/models/softForms';
 import { Vec3d } from '../../../core/vec3d';
 import type { Alignments, NetworkBridges } from '../../../world/networks/alignments';
 import type { PlanetLighting } from '../lighting/planetLighting';
@@ -76,23 +76,17 @@ export class BridgeLayer {
       apTr.assign(ap.transmittance);
       return local;
     })();
-    const normal = normalize(attribute('normal', 'vec3')) as V3;
+    // The soft forms (WP-2.55b): smooth normals, the soft color and occlusion.
+    const soft = attribute('soft', 'vec4');
+    const normal = normalize(soften(attribute('normal', 'vec3') as V3, soft.xyz as V3)) as V3;
     // The painted kit's stone and timber (WP-2.55a).
     const paint = attribute('paint', 'vec3');
-    const albedo = attribute('color', 'vec3')
-      .mul(attribute('ao', 'float'))
-      .mul(materialTone(paint.z as Node<'float'>, paint.xy as Node<'vec2'>)) as V3;
-    const today = () => lighting.shadeDiffuse(albedo, normal, positionWorld as V3);
-    // The painterly study (WP-2.49): the treatment the uniform picks.
-    const shaded = painterly.compiled
-      ? styledSurface(today, lighting, {
-          albedo,
-          soft: normalize(attribute('softNormal', 'vec3')) as V3,
-          local,
-          localNormal: normal,
-          relative: positionWorld as V3,
-        })
-      : today();
+    const flat = attribute('color', 'vec3').mul(attribute('ao', 'float')) as V3;
+    const round = attribute('tint', 'vec3').mul(soft.w) as V3;
+    const albedo = soften(flat, round).mul(
+      materialTone(paint.z as Node<'float'>, paint.xy as Node<'vec2'>),
+    ) as V3;
+    const shaded = lighting.shadeDiffuse(albedo, normal, positionWorld as V3);
     m.colorNode = lighting.applyAerial(shaded, apIn as V3, apTr as V3);
     this.material = m;
   }
@@ -162,8 +156,8 @@ export class BridgeLayer {
     geo.setAttribute('color', new BufferAttribute(g.color, 3));
     geo.setAttribute('ao', new BufferAttribute(g.ao, 1));
     geo.setAttribute('paint', new BufferAttribute(g.paint, 3));
-    if (painterly.compiled)
-      geo.setAttribute('softNormal', new BufferAttribute(softNormals(g.position, g.normal), 3));
+    geo.setAttribute('soft', new BufferAttribute(g.soft, 4));
+    geo.setAttribute('tint', new BufferAttribute(g.tint, 3));
     const mesh = new Mesh(geo, this.material);
     mesh.frustumCulled = false;
     castShadows(mesh, 'buildings');

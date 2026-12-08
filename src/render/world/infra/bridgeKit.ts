@@ -95,6 +95,10 @@ export interface BridgeGeometry {
    * vertex (WP-2.55a).
    */
   paint: Float32Array;
+  /** The soft forms per vertex (WP-2.55b): the smooth normal and its occlusion (`BuiltModel.soft`). */
+  soft: Float32Array;
+  /** The soft forms' color per vertex (WP-2.55b, `BuiltModel.tint`). */
+  tint: Float32Array;
   triangles: number;
   /** Bounding radius about the origin (m). */
   radius: number;
@@ -713,6 +717,8 @@ export function mergeParts(parts: readonly Placement[], origin: Vec3d): BridgeGe
   const color = new Float32Array(tris * 9);
   const ao = new Float32Array(tris * 3);
   const paint = new Float32Array(tris * 9);
+  const soft = new Float32Array(tris * 12);
+  const tint = new Float32Array(tris * 9);
   // The faces' level axes: east and north at the origin, its radial up.
   const up = origin.clone().normalize();
   const east = new Vec3d(0, 1, 0).cross(up).normalize();
@@ -755,6 +761,21 @@ export function mergeParts(parts: readonly Placement[], origin: Vec3d): BridgeGe
       normal[v * 3] = wx / nl;
       normal[v * 3 + 1] = wy / nl;
       normal[v * 3 + 2] = wz / nl;
+      // The soft forms (WP-2.55b): the smooth normal under the same map, its occlusion, its color.
+      const sx = m.soft[k * 4]!;
+      const sy = m.soft[k * 4 + 1]!;
+      const sz = m.soft[k * 4 + 2]!;
+      const qx = yz.x * sx + zx.x * sy + xy.x * sz;
+      const qy = yz.y * sx + zx.y * sy + xy.y * sz;
+      const qz = yz.z * sx + zx.z * sy + xy.z * sz;
+      const ql = (Math.hypot(qx, qy, qz) || 1) * sign;
+      soft[v * 4] = qx / ql;
+      soft[v * 4 + 1] = qy / ql;
+      soft[v * 4 + 2] = qz / ql;
+      soft[v * 4 + 3] = m.soft[k * 4 + 3]!;
+      tint[v * 3] = m.tint[k * 3]!;
+      tint[v * 3 + 1] = m.tint[k * 3 + 1]!;
+      tint[v * 3 + 2] = m.tint[k * 3 + 2]!;
       color[v * 3] = m.color[k * 3]!;
       color[v * 3 + 1] = m.color[k * 3 + 1]!;
       color[v * 3 + 2] = m.color[k * 3 + 2]!;
@@ -779,5 +800,5 @@ export function mergeParts(parts: readonly Placement[], origin: Vec3d): BridgeGe
       }
     }
   }
-  return { origin, position, normal, color, ao, paint, triangles: tris, radius };
+  return { origin, position, normal, color, ao, paint, soft, tint, triangles: tris, radius };
 }

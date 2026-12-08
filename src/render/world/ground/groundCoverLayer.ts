@@ -32,6 +32,7 @@ import {
   Group,
   InstancedBufferGeometry,
   InstancedInterleavedBuffer,
+  InterleavedBuffer,
   InterleavedBufferAttribute,
   Mesh,
   MeshBasicNodeMaterial,
@@ -86,6 +87,7 @@ import {
 import type { CoverItem, CoverKind, CoverSite } from '../../../world/groundCover';
 import { buildModel } from '../../common/models/builder';
 import type { BuiltModel } from '../../common/models/builder';
+import { soften } from '../../common/models/softForms';
 import { MODEL_SPECS } from '../../common/models/library';
 import { habitabilityAt } from '../../common/habitabilityTexture';
 import type { ClimateTexture } from '../../common/climateTexture';
@@ -126,6 +128,7 @@ import {
   bushTone,
   COVER_LOOK,
   COVER_PLACEMENT,
+  COVER_PART,
   coverPartOf,
   mushroomTone,
   PAINT_COVER,
@@ -612,6 +615,9 @@ export function* coverPlacer(
   return { tile: t, part, origin, lift: lift / vh.length, lists, roots, fields };
 }
 
+/** Floats per vertex of the cover's soft forms: the smooth normal, the soft color (WP-2.55b). */
+const SOFT_COVER_FLOATS = 6;
+
 /** A kit model's triangles with its occlusion baked into the color, and a tint weight per vertex. */
 export function coverGeometry(model: BuiltModel, rock: boolean) {
   const n = model.triangles * 9;
@@ -620,15 +626,27 @@ export function coverGeometry(model: BuiltModel, rock: boolean) {
   // What each vertex is for the paint (WP-2.54b, `COVER_PART`), and the bark's mean height (a
   // log's axis).
   const part = new Float32Array(model.triangles * 3);
+  // The soft forms (WP-2.55b), interleaved: per vertex the smooth normal and the soft color with
+  // its occlusion. Rock, wood and mushrooms take them; plants and blooms keep their faces (their
+  // light comes from the ground's normal and the bushes' own round normal).
+  const soft = new Float32Array(model.triangles * 3 * SOFT_COVER_FLOATS);
   let barkY = 0;
   let barkN = 0;
   for (let t = 0; t < model.triangles; t++) {
     const group = model.groupNames[model.group[t]!]!;
     const tinted = !rock && TINTED_GROUPS.has(group);
     const kind = coverPartOf(group, rock);
+    const round = kind !== COVER_PART.plant && kind !== COVER_PART.bloom;
     for (let v = 0; v < 3; v++) {
       const ao = model.ao[t * 3 + v]!;
       for (let c = 0; c < 3; c++) color[t * 9 + v * 3 + c] = model.color[t * 9 + v * 3 + c]! * ao;
+      const o = (t * 3 + v) * SOFT_COVER_FLOATS;
+      for (let c = 0; c < 3; c++) {
+        soft[o + c] = round ? model.soft[(t * 3 + v) * 4 + c]! : model.normal[t * 9 + v * 3 + c]!;
+        soft[o + 3 + c] = round
+          ? model.tint[t * 9 + v * 3 + c]! * model.soft[(t * 3 + v) * 4 + 3]!
+          : color[t * 9 + v * 3 + c]!;
+      }
       tint[t * 3 + v] = tinted ? 1 : 0;
       part[t * 3 + v] = kind;
       if (group === 'bark') {
@@ -641,6 +659,7 @@ export function coverGeometry(model: BuiltModel, rock: boolean) {
     position: model.position.slice(),
     normal: model.normal.slice(),
     color,
+    soft,
     tint,
     part,
     height: Math.max(1e-3, model.bounds.max[1]),
@@ -895,9 +914,10 @@ export class GroundCoverLayer {
       return p;
     })();
 
-    const n0 = attribute('normal', 'vec3');
+    // The soft forms (WP-2.55b): rock, wood and mushrooms shade round, in their soft colors.
+    const n0 = soften(attribute('normal', 'vec3') as V3, attribute('softNormal', 'vec3') as V3);
     const normal = normalize(ax.mul(n0.x).add(up.mul(n0.y)).add(az.mul(n0.z))) as V3;
-    const model = attribute('color', 'vec3');
+    const model = soften(attribute('color', 'vec3') as V3, attribute('softColor', 'vec3') as V3);
     const tint = attribute('tint', 'float');
     const part = attribute('part', 'float');
     // Green parts take the ground's brightness and half its hue, under the model's own
@@ -933,6 +953,7 @@ export class GroundCoverLayer {
             dot(normal, up) as F,
             float(0) as F,
             float(0) as F,
+            soften(float(1) as F, float(0) as F),
           );
           tone.assign(r.tone);
           overColor.assign(r.over);
@@ -1551,6 +1572,10 @@ export class GroundCoverLayer {
     g.setAttribute('position', new BufferAttribute(geo.position, 3));
     g.setAttribute('normal', new BufferAttribute(geo.normal, 3));
     g.setAttribute('color', new BufferAttribute(geo.color, 3));
+    // The soft forms (WP-2.55b) in one buffer (WebGPU allows eight vertex buffers).
+    const soft = new InterleavedBuffer(geo.soft, SOFT_COVER_FLOATS);
+    g.setAttribute('softNormal', new InterleavedBufferAttribute(soft, 3, 0));
+    g.setAttribute('softColor', new InterleavedBufferAttribute(soft, 3, 3));
     g.setAttribute('tint', new BufferAttribute(geo.tint, 1));
     g.setAttribute('part', new BufferAttribute(geo.part, 1));
     // One interleaved buffer for the items (WebGPU allows only eight vertex buffers).

@@ -25,7 +25,7 @@ import { simplify } from '../../../world/settlements/geom';
 import { BUILDING_FIELDS } from '../../../world/settlements/pack';
 import type { PackedPlan } from '../../../world/settlements/pack';
 import { SettlementFrame } from '../../../world/settlements/frame';
-import { buildModel } from '../../common/models/builder';
+import { buildModel, GRADIENT } from '../../common/models/builder';
 import type { BuiltModel } from '../../common/models/builder';
 import { modelSpec } from '../../common/models/library';
 import { faceUv } from '../../common/models/materials';
@@ -98,6 +98,11 @@ export interface CityGeometry {
    * (`MATERIAL`, 255 none) per vertex (WP-2.55a).
    */
   paint: Float32Array;
+  /**
+   * The soft forms (WP-2.55b, D-379, D-380) per vertex: the smooth normal (xyz; a kit model's
+   * own, the face's on the planned houses' planes) and the gradient's factor on the color (w).
+   */
+  soft: Float32Array;
   triangles: number;
 }
 
@@ -150,9 +155,22 @@ export class GeometryWriter {
   private readonly gnd = new Floats();
   private readonly wal = new Floats();
   private readonly pnt = new Floats();
+  private readonly sft = new Floats();
   private readonly uv = new Float32Array(6);
   /** The material of the faces written next (`MATERIAL`, WP-2.55a); callers set it. */
   material: number = MATERIAL.none;
+  /**
+   * The soft forms (WP-2.55b) of the next triangle: its vertices' smooth normals in the plan's
+   * frame (x, y, rise; nine numbers, a kit model's), or null for the face's; their gradient
+   * factors (three), or null for `gradeRise`'s.
+   */
+  softNormals: number[] | null = null;
+  grades: number[] | null = null;
+  /**
+   * The rises (m) over which the faces written next lighten by `GRADIENT.span` (a planned
+   * house's walls from the floor to the eaves, its roof from the eaves to the ridge), or null.
+   */
+  gradeRise: [number, number] | null = null;
   /** The frame linearized at the chunk: its point, the local x and y axes and the up (world). */
   private readonly x0: number;
   private readonly y0: number;
@@ -230,11 +248,32 @@ export class GeometryWriter {
     nz /= l;
     // The kit's coordinates in the plan's frame (x, y level, rise up), before the sphere.
     faceUv(a, b, c, PLAN_UP, PLAN_X, PLAN_Y, this.uv, 0);
+    const sn = this.softNormals;
+    const gr = this.gradeRise;
     for (let k = 0; k < 3; k++) {
       this.pnt.push3(this.uv[k * 2]!, this.uv[k * 2 + 1]!, this.material);
       const p = k === 0 ? pa : k === 1 ? pb : pc;
       this.pos.push3(p[0], p[1], p[2]);
       this.nrm.push3(nx, ny, nz);
+      if (sn) {
+        // The model's normal from the plan's frame to the world's, as the positions go.
+        const x = sn[k * 3]!;
+        const y = sn[k * 3 + 1]!;
+        const r = sn[k * 3 + 2]!;
+        const sx = this.wx[0] * x + this.wy[0] * y + this.up[0] * r;
+        const sy = this.wx[1] * x + this.wy[1] * y + this.up[1] * r;
+        const sz = this.wx[2] * x + this.wy[2] * y + this.up[2] * r;
+        const sl = Math.hypot(sx, sy, sz) || 1;
+        this.sft.push3(sx / sl, sy / sl, sz / sl);
+      } else this.sft.push3(nx, ny, nz);
+      const rise = (k === 0 ? a : k === 1 ? b : c)[2];
+      this.sft.push1(
+        this.grades
+          ? this.grades[k]!
+          : gr && gr[1] - gr[0] > 0.05
+            ? 1 + GRADIENT.span * (Math.min(1, Math.max(0, (rise - gr[0]) / (gr[1] - gr[0]))) - 0.5)
+            : 1,
+      );
       this.col.push3(color[0], color[1], color[2]);
       this.gnd.push1(ground);
       const w = wall?.[k];
@@ -320,6 +359,7 @@ export class GeometryWriter {
       ground: this.gnd.finish(),
       wall: this.wal.finish(),
       paint: this.pnt.finish(),
+      soft: this.sft.finish(),
       triangles: this.pos.length / 9,
     };
   }
@@ -419,6 +459,9 @@ export function writeBuilding(
     w.box(cs, base, 0, dim(wall, 0.72), dim(wall, 0.72), hi, 0, hash, false);
   const flatTop = roof === Roof.Flat || rise <= 0.05;
   w.material = mats.wall;
+  // The soft forms' gradient (WP-2.55b, D-380): walls and gables lighten toward the eaves and
+  // the ridge, a roof toward its ridge.
+  w.gradeRise = [0, height + (flatTop ? 0 : rise)];
   w.box(cs, 0, height, wall, roofColor, hi, windows, hash, flatTop, mats.roof);
   if (!flatTop) {
     // Pitched roofs over eaves: ridge along the length axis.
@@ -433,17 +476,22 @@ export function writeBuilding(
     ];
     const top = height + rise;
     const eave = height - EAVE * (rise / Math.max(hw, 0.1));
+    const roofRise: [number, number] = [roof === Roof.Shed ? height : eave, top];
+    const wallRise: [number, number] = [0, top];
     // The roof's slopes in its material, the gables in the wall's.
     if (roof === Roof.Gable) {
       w.material = mats.roof;
+      w.gradeRise = roofRise;
       w.quad(P(-L, -W, eave), P(L, -W, eave), P(L, 0, top), P(-L, 0, top), roofColor, hi);
       w.quad(P(L, W, eave), P(-L, W, eave), P(-L, 0, top), P(L, 0, top), roofColor, hi);
       w.material = mats.wall;
+      w.gradeRise = wallRise;
       w.tri(P(-hl, -hw, height), P(-hl, 0, top), P(-hl, hw, height), wall, hi);
       w.tri(P(hl, hw, height), P(hl, 0, top), P(hl, -hw, height), wall, hi);
     } else if (roof === Roof.Hip) {
       const r = Math.max(0, L - W);
       w.material = mats.roof;
+      w.gradeRise = roofRise;
       w.quad(P(-L, -W, eave), P(L, -W, eave), P(r, 0, top), P(-r, 0, top), roofColor, hi);
       w.quad(P(L, W, eave), P(-L, W, eave), P(-r, 0, top), P(r, 0, top), roofColor, hi);
       w.tri(P(L, -W, eave), P(L, W, eave), P(r, 0, top), dim(roofColor, 0.92), hi);
@@ -451,13 +499,16 @@ export function writeBuilding(
     } else {
       // Shed: one slope from the front (low) to the back (high).
       w.material = mats.roof;
+      w.gradeRise = roofRise;
       w.quad(P(-L, -W, height), P(L, -W, height), P(L, W, top), P(-L, W, top), roofColor, hi);
       w.material = mats.wall;
+      w.gradeRise = wallRise;
       w.tri(P(-hl, -hw, height), P(-hl, hw, top), P(-hl, hw, height), wall, hi);
       w.tri(P(hl, hw, height), P(hl, hw, top), P(hl, -hw, height), wall, hi);
       w.quad(P(-hl, hw, height), P(hl, hw, height), P(hl, hw, top), P(-hl, hw, top), wall, hi);
     }
   }
+  w.gradeRise = null;
   if (lod === Lod.Kit) {
     const c = Math.cos(angle);
     const s = Math.sin(angle);
@@ -539,12 +590,43 @@ export function writeModel(
     const mz = p[i + 2]! * scale;
     return [x + mx * fx + mz * rx, y + mx * fy + mz * ry, my * scale - (my < 0.05 ? sink : 0)];
   };
+  const sn: number[] = new Array<number>(9);
+  const gr: number[] = new Array<number>(3);
   for (let t = 0; t < m.triangles; t++) {
     const o = t * 9;
     // Faces that look straight down stand on or under the ground: left out where asked.
     if (dropBottoms && modelNormalY(p, o) < -0.99) continue;
     w.material = m.material[t]!;
+    // The soft forms (WP-2.55b): the model's smooth normals turned as its positions are, and
+    // its gradient.
+    for (let k = 0; k < 3; k++) {
+      const q = (t * 3 + k) * 4;
+      const nx = m.soft[q]!;
+      const nz = m.soft[q + 2]!;
+      sn[k * 3] = nx * fx + nz * rx;
+      sn[k * 3 + 1] = nx * fy + nz * ry;
+      sn[k * 3 + 2] = m.soft[q + 1]!;
+    }
+    modelGrades(m, t, gr);
+    w.softNormals = sn;
+    w.grades = gr;
     w.tri(v(o), v(o + 3), v(o + 6), [c[o]!, c[o + 1]!, c[o + 2]!], ground);
+  }
+  w.softNormals = null;
+  w.grades = null;
+}
+
+/**
+ * A kit model's gradient factors at triangle `t`'s vertices (WP-2.55b): its soft color over its
+ * flat color, the same in each channel where the part takes one color (the city's kit has no
+ * patch schemes).
+ */
+function modelGrades(m: BuiltModel, t: number, out: number[]): void {
+  for (let k = 0; k < 3; k++) {
+    const i = (t * 3 + k) * 3;
+    const flat = m.color[i]! + m.color[i + 1]! + m.color[i + 2]!;
+    const soft = m.tint[i]! + m.tint[i + 1]! + m.tint[i + 2]!;
+    out[k] = flat > 1e-6 ? soft / flat : 1;
   }
 }
 
@@ -586,6 +668,7 @@ export function writeWallSection(
   const sz = wall.thickness / T;
   const half = wall.thickness / 2;
   const n = p.length / 2;
+  const grades: number[] = [1, 1, 1];
   for (let i = 0; i + 1 < n; i++) {
     const ax = p[i * 2]!;
     const ay = p[i * 2 + 1]!;
@@ -663,10 +746,15 @@ export function writeWallSection(
         if (xs.every((x) => x <= -B / 2 + 1e-3) && cullStart) continue;
         if (xs.every((x) => x >= B / 2 - 1e-3) && cullEnd) continue;
         w.material = m.material[tr]!;
+        // The soft forms (WP-2.55b): the curtain's gradient; its faces are planes, sheared
+        // along the ground, and keep their own normals.
+        modelGrades(m, tr, grades);
+        w.grades = grades;
         w.tri(v(o), v(o + 3), v(o + 6), [col[o]!, col[o + 1]!, col[o + 2]!], g0);
       }
     }
   }
+  w.grades = null;
   return true;
 }
 
@@ -958,5 +1046,6 @@ export function patchRange(
   put(target.ground, g.ground, 1);
   put(target.wall, g.wall, 4);
   put(target.paint, g.paint, 3);
+  put(target.soft, g.soft, 4);
   return true;
 }

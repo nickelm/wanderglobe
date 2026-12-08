@@ -19,12 +19,13 @@
  * - Buildings keep their real size; only the ground point is exaggerated.
  */
 import {
-  BackSide,
   BufferAttribute,
   DoubleSide,
   Group,
   InstancedBufferAttribute,
   InstancedBufferGeometry,
+  InstancedInterleavedBuffer,
+  InterleavedBufferAttribute,
   Mesh,
   MeshBasicNodeMaterial,
 } from 'three/webgpu';
@@ -34,7 +35,6 @@ import {
   cos,
   cross,
   dot,
-  float,
   Fn,
   max,
   modelWorldMatrix,
@@ -73,26 +73,9 @@ import { buildable, townLocal } from './urbanPattern';
 
 /** Half-size (m) a town building keeps clear of the urban ground's streets. */
 const TOWN_MARGIN = 7;
-import { INK_LINEAR, libraryModel } from '../../common/models/threeModel';
-import {
-  inkScale,
-  inkShown,
-  painterly,
-  softNormals,
-  styledInk,
-  styledSurface,
-} from '../../common/models/painterly';
-
-/** The painterly study's soft normals of a library model (WP-2.49), shared by its tiles. */
-const softCache = new Map<string, BufferAttribute>();
-function softAttribute(id: string): BufferAttribute {
-  let a = softCache.get(id);
-  if (!a) {
-    const m = libraryModel(id);
-    softCache.set(id, (a = new BufferAttribute(softNormals(m.position, m.normal), 3)));
-  }
-  return a;
-}
+import { libraryModel } from '../../common/models/threeModel';
+import { materialTone } from '../../common/models/materialPaint';
+import { soften } from '../../common/models/softForms';
 import { LIGHT_FLOATS, LIGHT_KINDS, lightPointMaterial, lightQuad } from './lightPoints';
 import type { BuiltSite, InfraScene } from './infraScene';
 import { castShadows } from '../lighting/objectShadow';
@@ -411,14 +394,6 @@ export class StructureLayer {
   private readonly tiles = new Map<string, BuiltTile>();
   private readonly center = new Vec3d();
   private readonly material: MeshBasicNodeMaterial;
-  private readonly inkMaterial: MeshBasicNodeMaterial;
-  /** Ink outlines on buildings (GUI toggle). */
-  ink = true;
-  /** Outline width: radians per pixel × width in pixels (set with `setInk`). */
-  readonly inkPixel = uniform(0);
-  /** Outlines fade out by this distance (m), where buildings are a few pixels across. */
-  readonly inkRange = uniform(5000);
-  private inkWidthPx = 1.6;
   /** Night light strength (GUI); 0 hides them. */
   readonly lightBrightness = uniform(3);
   private readonly lightMaterial: MeshBasicNodeMaterial;
@@ -431,24 +406,12 @@ export class StructureLayer {
     lighting: PlanetLighting,
   ) {
     this.material = this.buildMaterial(lighting);
-    this.inkMaterial = this.buildMaterial(lighting, true);
     this.lightMaterial = lightPointMaterial(
       lighting,
       terrain.exaggerationUniform,
       this.range,
       this.lightBrightness,
     );
-  }
-
-  /** Outline width in pixels and the camera's radians per pixel. */
-  setInk(widthPx: number, pixelAngle: number): void {
-    this.inkWidthPx = widthPx;
-    // The painterly study (WP-2.49): B's thinner outline.
-    this.inkPixel.value = widthPx * inkScale() * pixelAngle;
-  }
-
-  get inkWidth(): number {
-    return this.inkWidthPx;
   }
 
   /** Whether towns get scattered buildings (off where settlement plans draw them). */
@@ -468,18 +431,17 @@ export class StructureLayer {
   }
 
   /**
-   * The building material, or with `outline` its ink outline: the same
-   * instance, inflated along the model's outline normals by `inkWidth` pixels at its
-   * distance, back faces only, in ink, fading out toward `inkRange`.
+   * The building material: the model placed by its instance (WP-2.55b: its soft forms and the
+   * painted kit's materials, no ink outline, D-287).
    */
-  private buildMaterial(lighting: PlanetLighting, outline = false): MeshBasicNodeMaterial {
+  private buildMaterial(lighting: PlanetLighting): MeshBasicNodeMaterial {
     // Double-sided like the other world-view layers; shading uses the builder's outward
     // face normals, so either side shades the same.
-    const m = new MeshBasicNodeMaterial({ side: outline ? BackSide : DoubleSide });
+    const m = new MeshBasicNodeMaterial({ side: DoubleSide });
     const base = attribute('iBase', 'vec3');
     const up = normalize(attribute('iUp', 'vec3'));
     const params = attribute('iParams', 'vec4'); // ground height, angle, scale x, scale y
-    const style = attribute('iStyle', 'vec4'); // scale z, tint
+    const style = attribute('iStyle', 'vec2'); // scale z, tint
     const ex = this.terrain.exaggerationUniform;
     // Tangents west (t0) and south (t1); the model's +x turns by the angle from t0,
     // its +z is to the right of +x (right-handed, as specs are).
@@ -498,21 +460,10 @@ export class StructureLayer {
       // Shrink buildings away toward the edge of the range, like the trees.
       const dist = modelWorldMatrix.mul(vec4(ground, 1)).xyz.length();
       const k = smoothstep(this.range, this.range.sub(this.fade), dist);
-      let p = ground
+      const p = ground
         .add(ax.mul(local.x.mul(params.z).mul(k)))
         .add(up.mul(local.y.mul(params.w).mul(k)))
         .add(az.mul(local.z.mul(style.x).mul(k)));
-      if (outline) {
-        const on = attribute('outlineNormal', 'vec3');
-        const n = normalize(
-          ax
-            .mul(on.x.div(params.z))
-            .add(up.mul(on.y.div(params.w)))
-            .add(az.mul(on.z.div(style.x))),
-        );
-        const fadeInk = float(1).sub(smoothstep(this.inkRange.mul(0.6), this.inkRange, dist));
-        p = p.add(n.mul(dist.mul(this.inkPixel).mul(fadeInk).mul(k)));
-      }
       const ap = lighting.atmosphere.aerialPerspective(
         modelWorldMatrix.mul(vec4(p, 1)).xyz as V3,
         6,
@@ -521,8 +472,10 @@ export class StructureLayer {
       apTr.assign(ap.transmittance);
       return p;
     })();
-    // The face normal under the instance's non-uniform scale (inverse transpose).
-    const n0 = attribute('normal', 'vec3');
+    // The model's normal under the instance's non-uniform scale (inverse transpose): the face's,
+    // or with the soft forms (WP-2.55b) the smooth one.
+    const soft = attribute('soft', 'vec4');
+    const n0 = soften(attribute('normal', 'vec3') as V3, soft.xyz as V3);
     const normal = normalize(
       ax
         .mul(n0.x.div(params.z))
@@ -530,35 +483,20 @@ export class StructureLayer {
         .add(az.mul(n0.z.div(style.x))),
     ) as V3;
     const roof = dot(normal, up).greaterThan(0.5);
-    // Spec colors with their baked ambient occlusion, varied per instance.
-    const albedo = attribute('color', 'vec3').mul(attribute('ao', 'float')).mul(style.y) as V3;
+    // Spec colors with their baked ambient occlusion (the soft forms' where on), varied per
+    // instance, times the painted kit's material (WP-2.55b).
+    const paint = attribute('paint', 'vec3');
+    const flat = attribute('color', 'vec3').mul(attribute('ao', 'float')) as V3;
+    const round = attribute('tint', 'vec3').mul(soft.w) as V3;
+    const albedo = soften(flat, round)
+      .mul(style.y)
+      .mul(materialTone(paint.z as Node<'float'>, paint.xy as Node<'vec2'>)) as V3;
     // Lit windows on walls at night.
     const night = nightFactor(up as V3, lighting.sunDirection);
     const glow = mul(night, roof.select(0, 0.004));
     const windows = vec3(1, 0.75, 0.45).mul(glow) as V3;
-    let shaded: V3 = lighting.shadeDiffuse(albedo, normal, positionWorld as V3).add(windows) as V3;
-    let ink: V3 = vec3(...INK_LINEAR) as V3;
-    if (painterly.compiled) {
-      // The painterly study (WP-2.49): the treatment the uniform picks.
-      const s0 = attribute('softNormal', 'vec3');
-      const soft = normalize(
-        ax
-          .mul(s0.x.div(params.z))
-          .add(up.mul(s0.y.div(params.w)))
-          .add(az.mul(s0.z.div(style.x))),
-      ) as V3;
-      const flat = shaded;
-      shaded = styledSurface(() => flat, lighting, {
-        albedo,
-        soft,
-        local: vec3(local.x.mul(params.z), local.y.mul(params.w), local.z.mul(style.x)) as V3,
-        localNormal: n0 as V3,
-        relative: positionWorld as V3,
-        extra: windows,
-      });
-      ink = styledInk(ink, lighting, albedo, normal, positionWorld as V3);
-    }
-    m.colorNode = lighting.applyAerial((outline ? ink : shaded) as V3, apIn as V3, apTr as V3);
+    const shaded = lighting.shadeDiffuse(albedo, normal, positionWorld as V3).add(windows) as V3;
+    m.colorNode = lighting.applyAerial(shaded, apIn as V3, apTr as V3);
     return m;
   }
 
@@ -635,10 +573,10 @@ export class StructureLayer {
         const radius = instanceSphere(tile.origin, tile.extent, ex, BUILDING_MARGIN, this.center);
         const seen = !view || !sphereOutsideView(this.center, radius, view);
         for (const m of tile.meshes) {
-          if (seen && !m.userData.ink && !m.userData.light)
+          if (seen && !m.userData.light)
             instances += (m.geometry as InstancedBufferGeometry).instanceCount;
           placeCameraRelative(m, tile.origin, eye);
-          m.visible = seen && (!m.userData.ink || (this.ink && inkShown()));
+          m.visible = seen;
         }
       } else {
         for (const m of tile.meshes) m.visible = false;
@@ -663,33 +601,24 @@ export class StructureLayer {
       g.setAttribute('normal', new BufferAttribute(m.normal, 3));
       g.setAttribute('color', new BufferAttribute(m.color, 3));
       g.setAttribute('ao', new BufferAttribute(m.ao, 1));
-      g.setAttribute('outlineNormal', new BufferAttribute(m.outlineNormal, 3));
-      if (painterly.compiled) g.setAttribute('softNormal', softAttribute(model));
-      const base = new Float32Array(count * 3);
-      const up = new Float32Array(count * 3);
-      const params = new Float32Array(count * 4);
-      const style = new Float32Array(count * 4);
-      for (let i = 0; i < count; i++) {
-        const o = i * BUILDING_FLOATS;
-        base.set(data.subarray(o, o + 3), i * 3);
-        up.set(data.subarray(o + 3, o + 6), i * 3);
-        params.set(data.subarray(o + 6, o + 10), i * 4);
-        style.set(data.subarray(o + 10, o + 12), i * 4);
-      }
-      g.setAttribute('iBase', new InstancedBufferAttribute(base, 3));
-      g.setAttribute('iUp', new InstancedBufferAttribute(up, 3));
-      g.setAttribute('iParams', new InstancedBufferAttribute(params, 4));
-      g.setAttribute('iStyle', new InstancedBufferAttribute(style, 4));
+      // The soft forms and the painted kit (WP-2.55b).
+      g.setAttribute('soft', new BufferAttribute(m.soft, 4));
+      g.setAttribute('tint', new BufferAttribute(m.tint, 3));
+      g.setAttribute('paint', new BufferAttribute(m.paint, 3));
+      // The instances in one interleaved buffer (WebGPU allows eight vertex buffers): base xyz,
+      // up xyz, ground height, angle, scale x and y, scale z and tint.
+      const buffer = new InstancedInterleavedBuffer(data.slice(), BUILDING_FLOATS);
+      g.setAttribute('iBase', new InterleavedBufferAttribute(buffer, 3, 0));
+      g.setAttribute('iUp', new InterleavedBufferAttribute(buffer, 3, 3));
+      g.setAttribute('iParams', new InterleavedBufferAttribute(buffer, 4, 6));
+      g.setAttribute('iStyle', new InterleavedBufferAttribute(buffer, 2, 10));
       g.instanceCount = count;
-      for (const material of [this.material, this.inkMaterial]) {
-        const mesh = new Mesh(g, material);
-        mesh.frustumCulled = false;
-        mesh.visible = false;
-        mesh.userData.ink = material === this.inkMaterial;
-        if (material === this.material) castShadows(mesh, 'buildings');
-        this.group.add(mesh);
-        meshes.push(mesh);
-      }
+      const mesh = new Mesh(g, this.material);
+      mesh.frustumCulled = false;
+      mesh.visible = false;
+      castShadows(mesh, 'buildings');
+      this.group.add(mesh);
+      meshes.push(mesh);
     }
     const lights = inst.lights.length / LIGHT_FLOATS;
     if (lights > 0) {
@@ -729,7 +658,7 @@ export class StructureLayer {
   private dropTile(tile: BuiltTile): void {
     for (const m of tile.meshes) {
       this.group.remove(m);
-      if (!m.userData.ink) m.geometry.dispose();
+      m.geometry.dispose();
     }
   }
 
@@ -741,7 +670,6 @@ export class StructureLayer {
   dispose(): void {
     this.clear();
     this.material.dispose();
-    this.inkMaterial.dispose();
     this.lightMaterial.dispose();
     this.quad.dispose();
   }

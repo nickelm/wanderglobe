@@ -63,6 +63,7 @@ import { PROP_KINDS, PROP_SIZE, PROP_STRIDE, propInCell, propSeed } from '../../
 import type { PropKind, PropSite } from '../../../world/props';
 import { buildModel } from '../../common/models/builder';
 import { MODEL_SPECS } from '../../common/models/library';
+import { soften } from '../../common/models/softForms';
 import type { InfraScene } from '../infra/infraScene';
 import { RAMP } from '../lighting/planetLighting';
 import type { PlanetLighting } from '../lighting/planetLighting';
@@ -364,9 +365,14 @@ export class PropLayer {
       climateV.assign(this.terrain.climate.sample(up as V3));
       return p;
     })();
-    const n0 = attribute('normal', 'vec3');
+    // The soft forms (WP-2.55b): the smooth normal, the soft color and occlusion.
+    const soft = attribute('soft', 'vec4');
+    const n0 = soften(attribute('normal', 'vec3') as V3, soft.xyz as V3);
     const normal = normalize(ax.mul(n0.x).add(up.mul(n0.y)).add(az.mul(n0.z))) as V3;
-    const own = attribute('color', 'vec3').mul(params.z) as V3;
+    const own = soften(
+      attribute('color', 'vec3') as V3,
+      attribute('tint', 'vec3').mul(soft.w) as V3,
+    ).mul(params.z) as V3;
     m.colorNode = Fn(() => {
       // Rock in the paint (WP-2.54b): grain, speckle, facets, cracks, mottle, lichen and moss,
       // and sandstone's beds on the pillars, faded to the mean by the pixel's footprint.
@@ -379,13 +385,14 @@ export class PropLayer {
         () => {
           const r = rockTone(
             objectPoint as V3,
-            attribute('normal', 'vec3') as V3,
+            n0,
             footprint as F,
             climateV.z as F,
             climateV.x as F,
             dot(normal, up) as F,
             float(1) as F,
             bedded as unknown as F,
+            soften(float(1) as F, float(0) as F),
           );
           albedo.assign(mix(own.mul(r.tone), r.over, r.share));
         },
@@ -560,6 +567,9 @@ export class PropLayer {
     g.setAttribute('position', new BufferAttribute(model.position.slice(), 3));
     g.setAttribute('normal', new BufferAttribute(model.normal.slice(), 3));
     g.setAttribute('color', new BufferAttribute(color, 3));
+    // The soft forms (WP-2.55b): the smooth normal and occlusion, and the soft color.
+    g.setAttribute('soft', new BufferAttribute(model.soft, 4));
+    g.setAttribute('tint', new BufferAttribute(model.tint, 3));
     const buffer = new InstancedInterleavedBuffer(new Float32Array(cap * FLOATS), FLOATS);
     g.setAttribute('iBase', new InterleavedBufferAttribute(buffer, 3, 0));
     g.setAttribute('iDisp', new InterleavedBufferAttribute(buffer, 3, 3));
