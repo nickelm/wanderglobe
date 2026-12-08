@@ -24,6 +24,7 @@ import {
   vec4,
 } from 'three/tsl';
 import { placeCameraRelative } from '../../common/cameraRelative';
+import { materialTone } from '../../common/models/materialPaint';
 import { painterly, softNormals, styledSurface } from '../../common/models/painterly';
 import { Vec3d } from '../../../core/vec3d';
 import type { Alignments, NetworkBridges } from '../../../world/networks/alignments';
@@ -76,7 +77,11 @@ export class BridgeLayer {
       return local;
     })();
     const normal = normalize(attribute('normal', 'vec3')) as V3;
-    const albedo = attribute('color', 'vec3').mul(attribute('ao', 'float')) as V3;
+    // The painted kit's stone and timber (WP-2.55a).
+    const paint = attribute('paint', 'vec3');
+    const albedo = attribute('color', 'vec3')
+      .mul(attribute('ao', 'float'))
+      .mul(materialTone(paint.z as Node<'float'>, paint.xy as Node<'vec2'>)) as V3;
     const today = () => lighting.shadeDiffuse(albedo, normal, positionWorld as V3);
     // The painterly study (WP-2.49): the treatment the uniform picks.
     const shaded = painterly.compiled
@@ -156,6 +161,7 @@ export class BridgeLayer {
     geo.setAttribute('normal', new BufferAttribute(g.normal, 3));
     geo.setAttribute('color', new BufferAttribute(g.color, 3));
     geo.setAttribute('ao', new BufferAttribute(g.ao, 1));
+    geo.setAttribute('paint', new BufferAttribute(g.paint, 3));
     if (painterly.compiled)
       geo.setAttribute('softNormal', new BufferAttribute(softNormals(g.position, g.normal), 3));
     const mesh = new Mesh(geo, this.material);

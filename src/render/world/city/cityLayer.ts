@@ -57,6 +57,7 @@ import {
   vec4,
 } from 'three/tsl';
 import { placeCameraRelative } from '../../common/cameraRelative';
+import { materialTone } from '../../common/models/materialPaint';
 import { painterly, softNormals, styledInk, styledSurface } from '../../common/models/painterly';
 import { BuildScheduler, layerLease } from '../../common/buildScheduler';
 import { sphereOutsideView } from '../../common/terrain/quadtree';
@@ -104,6 +105,8 @@ import type { GroundAt } from './cityMesh';
 import { castShadows } from '../lighting/objectShadow';
 
 type V3 = Node<'vec3'>;
+type V2 = Node<'vec2'>;
+type F = Node<'float'>;
 
 /** Field chunks are built within this distance (m) of the camera. */
 const FIELD_RANGE = 4500;
@@ -493,6 +496,7 @@ export class CityLayer {
       color: attr('color').array as Float32Array,
       ground: attr('cityGround').array as Float32Array,
       wall: attr('cityWall').array as Float32Array,
+      paint: attr('cityPaint').array as Float32Array,
       triangles: 0,
     };
     if (!patchRange(target, range[0], range[1], w.finish())) return false;
@@ -502,6 +506,7 @@ export class CityLayer {
       ['color', 3],
       ['cityGround', 1],
       ['cityWall', 4],
+      ['cityPaint', 3],
     ] as const) {
       const a = attr(name);
       a.addUpdateRange(range[0] * 3 * k, range[1] * 3 * k);
@@ -1162,6 +1167,7 @@ export class CityLayer {
     geo.setAttribute('color', new BufferAttribute(g.color, 3));
     geo.setAttribute('cityGround', new BufferAttribute(g.ground, 1));
     geo.setAttribute('cityWall', new BufferAttribute(g.wall, 4));
+    geo.setAttribute('cityPaint', new BufferAttribute(g.paint, 3));
     const mesh = new Mesh(geo, this.material);
     mesh.frustumCulled = false;
     mesh.visible = false;
@@ -1370,6 +1376,10 @@ export class CityLayer {
         .mul(step(0.8, v))
         .mul(wall.z);
       const near = float(1).sub(smoothstep(this.windowRange.mul(0.7), this.windowRange, dist));
+      // The painted kit's material (WP-2.55a): plaster, stone, timber, thatch or tile on the
+      // face, faded to the part's own color by the mipmaps with distance.
+      const paint = attribute('cityPaint', 'vec3');
+      albedo.assign(albedo.mul(materialTone(paint.z as F, paint.xy as V2)));
       const glass = vec3(0.09, 0.1, 0.12);
       albedo.assign(mix(albedo, glass, pane.mul(near).mul(0.7)));
       let shaded = L.shadeDiffuse(albedo as unknown as V3, normal, positionWorld as V3);

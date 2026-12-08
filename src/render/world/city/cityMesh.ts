@@ -28,9 +28,45 @@ import { SettlementFrame } from '../../../world/settlements/frame';
 import { buildModel } from '../../common/models/builder';
 import type { BuiltModel } from '../../common/models/builder';
 import { modelSpec } from '../../common/models/library';
+import { faceUv } from '../../common/models/materials';
+import { MATERIAL } from '../../../workers/materialKit';
+
+const PLAN_UP = [0, 0, 1] as const;
+const PLAN_X = [1, 0, 0] as const;
+const PLAN_Y = [0, 1, 0] as const;
+
+/**
+ * The kit's materials of a settlement's walls and roofs (WP-2.55a, D-374): by the culture's
+ * style and the color the generator chose. Nordic walls are boards; a wall in a fired red
+ * (Western brick) is coursed stone; others plaster. A straw-colored roof is thatch, a flat roof
+ * plaster, any other pitched roof tile.
+ */
+export function cityMaterials(
+  style: number,
+  wallHex: number,
+  roofHex: number,
+  flat: boolean,
+): { wall: number; roof: number } {
+  const r = (wallHex >> 16) & 255;
+  const g = (wallHex >> 8) & 255;
+  const b = wallHex & 255;
+  const wall =
+    style === Style.Nordic
+      ? MATERIAL.timber
+      : r - b > 60 && r - g > 40 && r < 200
+        ? MATERIAL.stone
+        : MATERIAL.plaster;
+  const rr = (roofHex >> 16) & 255;
+  const rg = (roofHex >> 8) & 255;
+  const rb = roofHex & 255;
+  const straw = rr > rb + 50 && rg > rb + 30 && Math.abs(rr - rg) < 40;
+  const roof = flat ? MATERIAL.plaster : straw ? MATERIAL.thatch : MATERIAL.tile;
+  return { wall, roof };
+}
 import {
   BuildingKind,
   District,
+  Style,
   Extra,
   LandmarkKind,
   Roof,
@@ -57,6 +93,11 @@ export interface CityGeometry {
   ground: Float32Array;
   /** Along the wall (m), height above the floor (m), window flag, building hash. */
   wall: Float32Array;
+  /**
+   * The painted kit's texture coordinates (m, across the face and up it) and material
+   * (`MATERIAL`, 255 none) per vertex (WP-2.55a).
+   */
+  paint: Float32Array;
   triangles: number;
 }
 
@@ -108,6 +149,10 @@ export class GeometryWriter {
   private readonly col = new Floats();
   private readonly gnd = new Floats();
   private readonly wal = new Floats();
+  private readonly pnt = new Floats();
+  private readonly uv = new Float32Array(6);
+  /** The material of the faces written next (`MATERIAL`, WP-2.55a); callers set it. */
+  material: number = MATERIAL.none;
   /** The frame linearized at the chunk: its point, the local x and y axes and the up (world). */
   private readonly x0: number;
   private readonly y0: number;
@@ -183,7 +228,10 @@ export class GeometryWriter {
     nx /= l;
     ny /= l;
     nz /= l;
+    // The kit's coordinates in the plan's frame (x, y level, rise up), before the sphere.
+    faceUv(a, b, c, PLAN_UP, PLAN_X, PLAN_Y, this.uv, 0);
     for (let k = 0; k < 3; k++) {
+      this.pnt.push3(this.uv[k * 2]!, this.uv[k * 2 + 1]!, this.material);
       const p = k === 0 ? pa : k === 1 ? pb : pc;
       this.pos.push3(p[0], p[1], p[2]);
       this.nrm.push3(nx, ny, nz);
@@ -224,6 +272,7 @@ export class GeometryWriter {
     windows = 0,
     hash = 0,
     top = true,
+    topMaterial = this.material,
   ): void {
     const n = corners.length / 2;
     let along = 0;
@@ -244,6 +293,8 @@ export class GeometryWriter {
       this.quad([ax, ay, lo], [bx, by, lo], [bx, by, hi], [ax, ay, hi], wallColor, ground, w);
       along += len;
     }
+    const sideMaterial = this.material;
+    this.material = topMaterial;
     if (top)
       for (let i = 1; i + 1 < n; i++) {
         this.tri(
@@ -254,6 +305,7 @@ export class GeometryWriter {
           ground,
         );
       }
+    this.material = sideMaterial;
   }
 
   get triangles(): number {
@@ -267,6 +319,7 @@ export class GeometryWriter {
       color: this.col.finish(),
       ground: this.gnd.finish(),
       wall: this.wal.finish(),
+      paint: this.pnt.finish(),
       triangles: this.pos.length / 9,
     };
   }
@@ -338,6 +391,9 @@ export function writeBuilding(
   let wall = srgb(b[o + 8]!);
   let roofColor = srgb(b[o + 9]!);
   const hash = ((i * 2654435761) >>> 0) / 4294967296;
+  const flatRoof = roof === Roof.Flat || rise <= 0.05;
+  const mats = cityMaterials(plan.style, b[o + 8]!, b[o + 9]!, flatRoof);
+  w.material = MATERIAL.stone;
   if (ruin === Ruin.Ruined) {
     // A low mound of rubble: a frustum-ish box, dark and dusty.
     const rc = srgb(0x6e655a);
@@ -362,7 +418,8 @@ export function writeBuilding(
   if (floor > 0.3 || lod === Lod.Kit)
     w.box(cs, base, 0, dim(wall, 0.72), dim(wall, 0.72), hi, 0, hash, false);
   const flatTop = roof === Roof.Flat || rise <= 0.05;
-  w.box(cs, 0, height, wall, roofColor, hi, windows, hash, flatTop);
+  w.material = mats.wall;
+  w.box(cs, 0, height, wall, roofColor, hi, windows, hash, flatTop, mats.roof);
   if (!flatTop) {
     // Pitched roofs over eaves: ridge along the length axis.
     const c = Math.cos(angle);
@@ -376,20 +433,26 @@ export function writeBuilding(
     ];
     const top = height + rise;
     const eave = height - EAVE * (rise / Math.max(hw, 0.1));
+    // The roof's slopes in its material, the gables in the wall's.
     if (roof === Roof.Gable) {
+      w.material = mats.roof;
       w.quad(P(-L, -W, eave), P(L, -W, eave), P(L, 0, top), P(-L, 0, top), roofColor, hi);
       w.quad(P(L, W, eave), P(-L, W, eave), P(-L, 0, top), P(L, 0, top), roofColor, hi);
+      w.material = mats.wall;
       w.tri(P(-hl, -hw, height), P(-hl, 0, top), P(-hl, hw, height), wall, hi);
       w.tri(P(hl, hw, height), P(hl, 0, top), P(hl, -hw, height), wall, hi);
     } else if (roof === Roof.Hip) {
       const r = Math.max(0, L - W);
+      w.material = mats.roof;
       w.quad(P(-L, -W, eave), P(L, -W, eave), P(r, 0, top), P(-r, 0, top), roofColor, hi);
       w.quad(P(L, W, eave), P(-L, W, eave), P(-r, 0, top), P(r, 0, top), roofColor, hi);
       w.tri(P(L, -W, eave), P(L, W, eave), P(r, 0, top), dim(roofColor, 0.92), hi);
       w.tri(P(-L, W, eave), P(-L, -W, eave), P(-r, 0, top), dim(roofColor, 0.92), hi);
     } else {
       // Shed: one slope from the front (low) to the back (high).
+      w.material = mats.roof;
       w.quad(P(-L, -W, height), P(L, -W, height), P(L, W, top), P(-L, W, top), roofColor, hi);
+      w.material = mats.wall;
       w.tri(P(-hl, -hw, height), P(-hl, hw, top), P(-hl, hw, height), wall, hi);
       w.tri(P(hl, hw, height), P(hl, hw, top), P(hl, -hw, height), wall, hi);
       w.quad(P(-hl, hw, height), P(hl, hw, height), P(hl, hw, top), P(-hl, hw, top), wall, hi);
@@ -398,6 +461,7 @@ export function writeBuilding(
   if (lod === Lod.Kit) {
     const c = Math.cos(angle);
     const s = Math.sin(angle);
+    w.material = MATERIAL.stone;
     if (extras & Extra.Chimney && !flatTop) {
       // Chunky chimney (slightly oversized) near one gable end.
       const cx = x + hl * 0.55 * c - hw * 0.25 * s;
@@ -479,6 +543,7 @@ export function writeModel(
     const o = t * 9;
     // Faces that look straight down stand on or under the ground: left out where asked.
     if (dropBottoms && modelNormalY(p, o) < -0.99) continue;
+    w.material = m.material[t]!;
     w.tri(v(o), v(o + 3), v(o + 6), [c[o]!, c[o + 1]!, c[o + 2]!], ground);
   }
 }
@@ -597,6 +662,7 @@ export function writeWallSection(
         const xs = [pos[o]!, pos[o + 3]!, pos[o + 6]!];
         if (xs.every((x) => x <= -B / 2 + 1e-3) && cullStart) continue;
         if (xs.every((x) => x >= B / 2 - 1e-3) && cullEnd) continue;
+        w.material = m.material[tr]!;
         w.tri(v(o), v(o + 3), v(o + 6), [col[o]!, col[o + 1]!, col[o + 2]!], g0);
       }
     }
@@ -677,6 +743,7 @@ export function writeLandmark(
   lod: Lod,
   ground: GroundAt,
 ): boolean {
+  w.material = MATERIAL.stone;
   const l = plan.landmarks[li]!;
   const h0 = ground(l.x, l.y);
   if (h0 === null) return false;
@@ -795,6 +862,7 @@ export function writePrisms(
   coverage: Float32Array,
   ground: GroundAt,
 ): boolean {
+  w.material = MATERIAL.none;
   const { blockPoints: bp, blockOffsets: bo, blockInfo: bi } = plan;
   for (const b of blocks) {
     const h = bi[b * 4 + 2]!;
@@ -889,5 +957,6 @@ export function patchRange(
   put(target.color, g.color, 3);
   put(target.ground, g.ground, 1);
   put(target.wall, g.wall, 4);
+  put(target.paint, g.paint, 3);
   return true;
 }

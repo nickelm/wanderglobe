@@ -35,6 +35,7 @@
 import { Vec3d } from '../../../core/vec3d';
 import { BRIDGE_TUNING } from '../../../world/graph/bridges';
 import { buildModel } from '../../common/models/builder';
+import { faceUv } from '../../common/models/materials';
 import type { BuiltModel } from '../../common/models/builder';
 import { modelSpec } from '../../common/models/library';
 
@@ -89,6 +90,11 @@ export interface BridgeGeometry {
   normal: Float32Array;
   color: Float32Array;
   ao: Float32Array;
+  /**
+   * The painted kit's texture coordinates (m, across each face and up it) and material per
+   * vertex (WP-2.55a).
+   */
+  paint: Float32Array;
   triangles: number;
   /** Bounding radius about the origin (m). */
   radius: number;
@@ -706,6 +712,15 @@ export function mergeParts(parts: readonly Placement[], origin: Vec3d): BridgeGe
   const normal = new Float32Array(tris * 9);
   const color = new Float32Array(tris * 9);
   const ao = new Float32Array(tris * 3);
+  const paint = new Float32Array(tris * 9);
+  // The faces' level axes: east and north at the origin, its radial up.
+  const up = origin.clone().normalize();
+  const east = new Vec3d(0, 1, 0).cross(up).normalize();
+  const north = up.clone().cross(east);
+  const U = [up.x, up.y, up.z] as const;
+  const E = [east.x, east.y, east.z] as const;
+  const N = [north.x, north.y, north.z] as const;
+  const uv = new Float32Array(6);
   let v = 0;
   let radius = 0;
   for (const p of parts) {
@@ -744,7 +759,25 @@ export function mergeParts(parts: readonly Placement[], origin: Vec3d): BridgeGe
       color[v * 3 + 1] = m.color[k * 3 + 1]!;
       color[v * 3 + 2] = m.color[k * 3 + 2]!;
       ao[v] = m.ao[k]!;
+      if (k % 3 === 2) {
+        const o = (v - 2) * 3;
+        faceUv(
+          position.subarray(o, o + 3),
+          position.subarray(o + 3, o + 6),
+          position.subarray(o + 6, o + 9),
+          U,
+          E,
+          N,
+          uv,
+          0,
+        );
+        for (let c = 0; c < 3; c++) {
+          paint[o + c * 3] = uv[c * 2]!;
+          paint[o + c * 3 + 1] = uv[c * 2 + 1]!;
+          paint[o + c * 3 + 2] = m.material[(k - 2) / 3]!;
+        }
+      }
     }
   }
-  return { origin, position, normal, color, ao, triangles: tris, radius };
+  return { origin, position, normal, color, ao, paint, triangles: tris, radius };
 }
