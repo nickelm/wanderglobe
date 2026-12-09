@@ -67,6 +67,8 @@
  *          CAM_VEL=<forward>[,<right>[,<up>]] (m/s) gives the camera a velocity for the
  *          particles' streaks; PERF_PRECIP=n times the frame without and with the particles,
  *          interleaved over n rounds (tools/precip.preview.ts times them on a plain scene),
+ *        VIEWS=geology the geology stations of WP-2.69 (GEOLOGY_VIEWS, GEO_SHOTS, GEO_KINDS;
+ *          tools/geologyStations.preview.ts lays them out),
  *        VIEWS=portal frames tunnel portals from the road as the app's Places jump does
  *          (PORTAL=n or a list, default 0; even n a tunnel's entry, odd its exit; PORTAL_TIME
  *          local hours, 14), with ALIGNMENTS=path; files render-<seed>-portal<n>.png;
@@ -749,6 +751,64 @@ function lowlandViews(
           process.env.LOWLAND_SHOTS.split(',').some((s) => v.name.endsWith(`-${s}`)),
       )
   );
+}
+
+/**
+ * The geology stations (WP-2.69, D-389; tools/geologyStations.preview.ts lays them out in
+ * GEOLOGY_VIEWS, default tools/out/wp269/geology-views.json): each rock family's station from
+ * the road at walking height, from 300 m and from 3 km, at noon under a clear sky with the trees
+ * and buildings drawn; those marked `lowSun` also with the sun 12° up to the side (`-low`).
+ * GEO_SHOTS=walk,near,far renders only those; GEO_KINDS=a,b only those families.
+ */
+function geologyViews(seed: string): PreviewView[] {
+  const file =
+    process.env.GEOLOGY_VIEWS ?? join(import.meta.dirname, 'out', 'wp269', 'geology-views.json');
+  type Pose = {
+    lat: number;
+    lon: number;
+    heading: number;
+    pitch: number;
+    height?: number;
+    ground?: number;
+  };
+  const list = JSON.parse(readFileSync(file, 'utf8')) as {
+    seed: string;
+    kind: string;
+    lowSun?: boolean;
+    walk: Pose;
+    near: Pose;
+    far: Pose;
+  }[];
+  const base = { dLat: 0, dLon: 0, altitude: 0, tilt: 0, heading: 0, detail: true };
+  const shots = process.env.GEO_SHOTS?.split(',') ?? ['walk', 'near', 'far'];
+  const kinds = process.env.GEO_KINDS?.split(',');
+  return list
+    .filter((v) => v.seed === seed && (!kinds || kinds.includes(v.kind)))
+    .flatMap((v) =>
+      (['walk', 'near', 'far'] as const)
+        .filter((shot) => shots.includes(shot))
+        .flatMap((shot): PreviewView[] => [
+          {
+            name: `geo-${v.kind}-${shot}`,
+            ...base,
+            localTime: 12,
+            weather: 'clear',
+            pose: v[shot],
+          },
+          ...(v.lowSun
+            ? [
+                {
+                  name: `geo-${v.kind}-${shot}-low`,
+                  ...base,
+                  sunElevation: 12 * DEG,
+                  sunSide: true,
+                  weather: 'clear' as const,
+                  pose: v[shot],
+                },
+              ]
+            : []),
+        ]),
+    );
 }
 
 /**
@@ -2250,6 +2310,8 @@ it('renders preview views', async () => {
           return [view];
         })()
       : []),
+    // VIEWS=geology: the geology stations WP-2.69 changes (D-389; tools/geologyStations.preview.ts).
+    ...(!map && wanted.split(',').includes('geology') ? geologyViews(env('SEED', '1983')) : []),
     // VIEWS=saga: the painted saga's benchmark stills (WP-2.49, P-037; tools/saga.preview.ts
     // lays them out in tools/bench/saga.json).
     ...(!map && wanted.split(',').includes('saga') ? sagaViews(env('SEED', '1983')) : []),
