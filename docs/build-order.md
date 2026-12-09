@@ -1136,6 +1136,16 @@ Signed off 2026-12-09 (WP-2.69) by Niklas: "I will sign off on everything." D-39
 
 The domain map on the global grid; the rock function at the current surface in every iteration, without the blur; erodibility and talus per rock; karst flow loss, the groundwater store and springs (`src/world/gpu/erosion.ts`, `globalPipeline.ts`). **Done when:** P-040's edge check passes; mesas, cuestas, gorges and dry valleys show in the eroded hillshade.
 
+Built 2026-12-09 (WP-2.70), handed over (D-401 to D-405 open). `src/world/geology/rockMap.ts`: the rock map, per global cell the rock function's parts that do not depend on height, built in the worldgen worker before the erosion (1.5 to 2.3 s), with a CPU and a WGSL `surfaceRock` that agree with the lithology byte's rock (D-401). The erosion reads the rock at its current surface every iteration, carried through the landform gain over a valley floor refreshed every 25 iterations: K over the unit's hardness, the talus of the higher cell's rock, diffusion times K; the erodibility blur is gone and the gain's smoothing stops at rock contacts (D-402). Karst: soluble rock sinks a share of its flow, at most the rain of six cells, into a groundwater store that follows the drainage and returns at the first insoluble cell; springs listed in `FinishResult.springs` (D-403; the CPU's rivers do not see the loss yet). `GENERATOR_VERSION` 14. On the five benchmark seeds: the edge check at 0.3 rises from 4.6–12.4% to 24.2–36.4% of the contacts, at 0.1 from 16–29% to 65–76% (P-040's 60% at 0.3 not met, D-404); lakes as a share of land 1983 0.50 → 0.63%, 4 0.38 → 0.47%, 6 1.25 → 1.49%, 9 1.88 → 0.91% (D-398's lake shrinks), 14 0.16 → 0.27% (D-405). Costs on lavapipe, seed 1983 at 512²: the erosion 117.8 → 153.0 s, a world 131.2 → 166.9 s (`tools/timings.preview.ts`); the level-6 kernel is unchanged code, D-391's 16 tiles 78.5 → 130.3 ms a tile in a batch, all from one tile that a migrated river's channel now crosses (1,225 river segments against 95; 440 ms alone), the other fifteen 89.8 → 83.3 ms each (`TODO.md`, _Known Gaps_). Tools: `tools/rockErosion.preview.ts` (the relief before and after, the edge check, lakes, springs; `tools/out/wp270/`), the WP-2.69 tools on the new worlds. Tests: `tests/rockMap.test.ts`, `tests/gpu/erosion.test.ts` (the WGSL rock equals the CPU's; the erosion with rock is deterministic and keeps land and sea). Not done: the CPU's drainage and rivers with the karst's sinks (D-403, WP-2.73); the G14 run.
+
+For the G14 (PowerShell, `npm run build` and `npm run preview` first): the renderer and the tile kernel are unchanged, so the walk and saga paths differ only where the eroded ground moved under them (heights, rivers, lakes, trees and props follow it):
+
+```
+$env:PATHS = "walk,saga"
+$env:TAG = "wp270"
+npm run bench
+```
+
 ### WP-2.71 Layered rock in the tile kernel
 
 The stratigraphic remap on dipping, folded bed planes (caprocks, mesas, buttes, cuestas, hogbacks) in place of `hillCuestas` and the 75 m strata (`tileSynth.ts`, `landformMasks.ts`); the stratigraphic coordinate for the shader. **Done when:** a mesa edge, a cuesta and a hogback read as such from the road; tiles agree across edges and levels.
