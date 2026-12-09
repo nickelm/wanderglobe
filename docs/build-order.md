@@ -1146,6 +1146,12 @@ $env:TAG = "wp270"
 npm run bench
 ```
 
+Signed off 2026-12-09 (WP-2.70) by Niklas: "Agree with D-401 through D-405." D-401 to D-405 hold. G14 in Chromium at 5121 × 2160 (the ultrawide, not the 2880 × 1800 of WP-2.55): GPU render mean 37.0 ms on the walk and 32.2 ms on the saga, against 20.0 and 29.0 ms at the same size after WP-2.80. The paths were laid out on generator 12; on generator 14 the walk has no forest and the saga's forest is far off, so the numbers do not compare until the paths are laid out again and the forest's share is checked (the WP-2.70 follow-up). Niklas, the same day: coasts read too tall almost everywhere, though some have low banks; interior relief is more varied; tors and round granite domes go (the round hills should come from the relief); terrain should be spectacular rather than realistic (D-406).
+
+### WP-2.70 follow-up: tors and domes out, forest, coasts and the bench paths
+
+Remove the tor and granite dome props and their models as the karst towers went in WP-2.68a. Measure the forest's share of land per biome on the five seeds on generators 13 and 14 and restore it if the geology moved it. Profile the coasts per seed (height and slope within 2 km of the sea, by rock) and report why most stand tall. Lay the benchmark paths and the saga stills out again on generator 14. **Done when:** no tors or domes in the station renders; the forest share is within a few points of generator 13 or the cause is named; the coast profile table is in the handover; the walk path has forest again.
+
 ### WP-2.71 Layered rock in the tile kernel
 
 The stratigraphic remap on dipping, folded bed planes (caprocks, mesas, buttes, cuestas, hogbacks) in place of `hillCuestas` and the 75 m strata (`tileSynth.ts`, `landformMasks.ts`); the stratigraphic coordinate for the shader. **Done when:** a mesa edge, a cuesta and a hogback read as such from the road; tiles agree across edges and levels.
