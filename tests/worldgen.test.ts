@@ -143,6 +143,7 @@ describe('generateWorld', () => {
       'elevation',
       'climate',
       'climate modifiers',
+      'geology',
       'lithology',
       'biomes',
       'distinctness',
