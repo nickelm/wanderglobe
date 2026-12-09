@@ -1184,6 +1184,35 @@ Not verified: the app in a browser and the G14's times; the tunnel path; the tor
 
 D-409 as recommended: the landform gain's valley floor no lower than sea level on land; on hard rock a share of the sea's depth back in the floor, blended by erodibility; soft rock, deltas and river mouths low; the kernel's cliff and beach gates by rock as well as slope. The sandstone pillar props and their models out, as the tors went (D-411); the pillar-forest wonder crowds nothing until WP-2.72's stamps. The frame time: the walk's and saga's GPU time on generators 13 and 15 on the same paths, with layers off, headless, to name what grew since WP-2.69. Bumps `GENERATOR_VERSION`; the bench paths and the saga stills laid out again. **Done when:** on the five seeds about a third of the shore tall and a third low, the tall share at least twice as high on hard rock as on soft; no pillars in the station renders; the frame time's growth has a named cause, or a fix.
 
+Built 2026-12-09, handed over. **Coasts** (D-409, D-412, open): the landform gain's valley floor no lower than sea level on land, twice the sea's depth back in it on hard rock (erodibility 0.45 to 0.7), none within three cells of a river mouth (`LANDFORM.floorAtSea`, `hardShare`, `hardK`, `mouthFlow`, `mouthCells` in `erosion.ts`); the tile kernel reads a hardness per coastal cell (packed into the material word's second byte) and opens the cliffs on hard rock and the beaches on soft (`coastHard` and the `hard*` and `soft*` tuning in `tileSynth.ts`, `cliffMax` 300 m). On seeds 1983, 4, 6, 9 and 14 (`tools/coastProfile.preview.ts`, `tools/out/wp281/coast-g15-g16.md`), generator 15 → 16: tall shore 12 → 14%, 19 → 17%, 16 → 18%, 11 → 13%, 18 → 22%; low shore 10 → 21%, 14 → 21%, 11 → 16%, 10 → 15%, 11 → 18%; on hard rock tall 18 → 32% and low 12 → 9%, on soft rock tall 19 → 11% and low 12 → 26%, the ratio of the tall shares 1.0 → 2.9 (2.4 to 4.7 by seed); the coastal cells' median 241 to 564 m → 39 to 146 m. The ratio is met, the thirds are not (D-412). **Pillars** (D-411, D-414): the sandstone pillars and with them the landform prop layer out; Niklas's view of seed 1983 at −35.33°, 150.27°, 942 m, before and after in `tools/out/wp281/pillars-sheet.png`: the same red sand, without the capped columns. **The frame time** (D-413, open): no change of the renderer since WP-2.55b but removals; the paths moved. With WP-2.55b's code on generator 12's world the new walk carries 3.64 M triangles at the median against the old walk's 2.40 M and up to 20,988 mesh trees against 6,983, the new saga 2.16 M against 1.65 M and 17,291 trees against 12,285; lavapipe's GPU wait does not rank them as the G14 does (today's walk 3,239 ms at the median against the old walk's 4,502 ms), so the G14 splits them. Today's walk on lavapipe with one layer off: 3,239 ms all on, 2,261 trees off, 2,429 grass carpet off, 2,769 shadows off, 2,958 cover off. **The bench paths** (Niklas's doubt): the browser bench flies `tools/bench/paths/` as built into `dist` (`import.meta.glob`), so after a pull it needs `npm run build`; a result's `pathGeneratorVersion` says which were flown. The walk starts at −52.73°, 163.78° and the saga at −50.14°, 154.10°, as their JSON says; both lie in the same cold conifer country of seed 1983, about 57 km apart, so they look alike. `tools/out/wp281/bench-paths-sheet.png`: the first and last frames of today's walk and saga, the generator-12 walk and saga on generator 12's code and world (the walk across grass to a lake's forest and into it, the saga across grass toward a conifer line, rising over a lake), and the same poses on generator 15's world, where the walk's forest is gone. `GENERATOR_VERSION` 16; the paths and the saga's stills laid out again: the walk unchanged (village 2424 into closed forest, 935 m, the edge at 675 m), the saga from village 564 with a rise of 26 m, the summit and the gorge moved; `walk-g12` and `saga-g12` keep the generator-12 poses (not in `all`).
+
+For the G14 (PowerShell; `npm run build` after the pull, `npm run preview` in a second window; the app builds generator 16's world on first load):
+
+```
+$env:W = "2880"
+$env:H = "1800"
+$env:TAG = "wp281"
+$env:PATHS = "walk,saga,walk-g12,saga-g12"
+npm run bench
+npm run bench
+$env:PATHS = "walk,saga"
+$env:OFF = "trees"
+npm run bench
+Remove-Item Env:OFF
+$env:OFF = "grass"
+npm run bench
+Remove-Item Env:OFF
+$env:OFF = "cover"
+npm run bench
+Remove-Item Env:OFF
+$env:OFF = "shadows"
+npm run bench
+Remove-Item Env:OFF
+$env:OFF = "shell"
+npm run bench
+Remove-Item Env:OFF
+```
+
 ### WP-2.71 Layered rock in the tile kernel
 
 The stratigraphic remap on dipping, folded bed planes (caprocks, mesas, buttes, cuestas, hogbacks) in place of `hillCuestas` and the 75 m strata (`tileSynth.ts`, `landformMasks.ts`); the stratigraphic coordinate for the shader. **Done when:** a mesa edge, a cuesta and a hogback read as such from the road; tiles agree across edges and levels.
