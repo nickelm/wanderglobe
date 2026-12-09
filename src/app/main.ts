@@ -1398,6 +1398,7 @@ async function main(): Promise<void> {
         n: globalN,
         // The zones read the graph's settlements: every settled zone holds a village (D-141).
         finish: (input) => worldgen.finish({ ...input, settlements: zoneSettlements(map.graph) }),
+        rockMap: (geology, n) => worldgen.rockMap(geology, n),
         onProgress: (stage, f) => status(stage, f, 1),
         cancelled: () => token !== generation,
       });

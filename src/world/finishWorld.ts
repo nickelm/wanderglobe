@@ -17,6 +17,7 @@ import type { Rivers } from './rivers';
 import type { WorldSeed } from '../core/rng';
 import { segmentZones } from './zones';
 import { lithologyMap } from './geology/lithologyByte';
+import { ROCK_EROSION } from './gpu/erosion';
 import type { GeologyRecord } from './geology/record';
 import { RockFunction } from './geology/rockAt';
 import type { ZoneSettlements, Zones } from './zones';
@@ -49,6 +50,11 @@ export interface FinishInput {
    * it, elevation is height ÷ reliefScale.
    */
   valleyFloor?: Float32Array;
+  /**
+   * Karst groundwater (km²·m/yr) the erosion returned per cell (WP-2.70): springs where the
+   * store under soluble rock comes back up; absent without a geology.
+   */
+  spring?: Float32Array;
   /**
    * Terrain province and rock on the tectonic grid, with its
    * cells per face edge (n must be a multiple); absent in worlds stored before them.
@@ -97,8 +103,32 @@ export interface FinishResult {
   lithology?: Uint8Array;
   /** Zones with names and look recipes; absent in worlds stored before them. */
   zones?: Zones;
+  /**
+   * The karst's springs (WP-2.70): global cells where the erosion's groundwater came back up,
+   * at least `ROCK_EROSION.springMin`, with the groundwater (km²·m/yr); absent in worlds stored
+   * before them.
+   */
+  springs?: Springs;
   display: DisplayMaps;
   timings: { stage: string; ms: number }[];
+}
+
+export interface Springs {
+  cells: Uint32Array;
+  discharge: Float32Array;
+}
+
+/** The springs: land cells that return at least `min` of the karst's groundwater. */
+export function listSprings(spring: Float32Array, height: Float32Array, min: number): Springs {
+  const cells: number[] = [];
+  const discharge: number[] = [];
+  for (let c = 0; c < spring.length; c++) {
+    if (spring[c]! >= min && height[c]! > 0) {
+      cells.push(c);
+      discharge.push(spring[c]!);
+    }
+  }
+  return { cells: Uint32Array.from(cells), discharge: Float32Array.from(discharge) };
 }
 
 export function globalBiomes(
@@ -299,6 +329,9 @@ export function finishWorld(input: FinishInput): FinishResult {
     province,
     lithology,
     zones,
+    springs: input.spring
+      ? listSprings(input.spring, input.height, ROCK_EROSION.springMin)
+      : undefined,
     display,
     timings,
   };

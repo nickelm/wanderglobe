@@ -26,6 +26,21 @@
  *  5. Thermal: symmetric pairwise exchange wherever the slope between two
  *     neighbors exceeds the talus angle. Conserves material and is race-free.
  *
+ * Rock (P-040, WP-2.70). With a rock map (`geology/rockMap.ts`) each iteration
+ * asks which rock crops out at the current surface: the reference height is
+ * carried to the physical height the rock is laid out for by the landform gain
+ * over the valley floor (below, refreshed with the routing surface), and the
+ * rock's column is walked there. The rock sets the incision's erodibility K
+ * (P-040's profiles over the unit's hardness), the talus of the slope it holds
+ * (a pair of cells takes the higher one's rock, so the exchange stays
+ * symmetric) and, for soluble rock, a karst flow loss: a share
+ * min(0.8, σ · P / P₀) of the surface flow, at most the rain of `sinkCells`
+ * cells, sinks into a groundwater store that follows the drainage underground
+ * and returns at the first cell of insoluble rock downstream: a spring. Small
+ * valleys on limestone hang dry; a river arriving from other ground keeps its
+ * flow and cuts a gorge. Without a rock map (worlds stored before the
+ * geology), a blurred erodibility map scales the incision and the talus.
+ *
  * Ocean cells (h ≤ 0) are base level and do not erode by flow. Land never
  * erodes below a small height above sea level, so coastlines stay put.
  *
@@ -48,6 +63,8 @@
  * out "height" plus "flow" (drainage area, km² · m/yr of rain) and "receiver".
  */
 import { CUBE_FACE_COUNT } from '../../core/coords';
+import { ROCK_MAP_WGSL } from '../geology/rockMap';
+import type { RockMap } from '../geology/rockMap';
 import type { GlobalGrid } from './globalGrid';
 import { LINEAR_ID_WGSL } from './gpuContext';
 
@@ -158,6 +175,35 @@ export const GLACIAL = {
   deepenArea: 200,
 };
 
+/**
+ * Rock in the erosion (P-040, WP-2.70): karst flow loss and its springs. Tuning values chosen
+ * for look.
+ */
+export const ROCK_EROSION = {
+  /** The largest share of a cell's surface flow that sinks into soluble rock. */
+  karstShare: 0.8,
+  /** Rainfall (mm/yr) at which rock of solubility 1 sinks `karstShare` of its flow. */
+  karstRain: 1000,
+  /**
+   * A cell sinks at most the rain of this many cells: a valley on limestone hangs dry, while
+   * a river arriving from other ground loses little and cuts a gorge.
+   */
+  sinkCells: 6,
+  /** Groundwater (km²·m/yr) a spring returns at least, to be listed (`FinishResult.springs`). */
+  springMin: 10,
+  /**
+   * Hillslope diffusion times the rock's erodibility to this power: soft rock creeps into
+   * graded slopes, hard rock keeps its edges (0: the same for every rock).
+   */
+  diffusionByRock: 1,
+  /**
+   * The landform gain's smoothing of the relief above the valley floor stops at rock contacts:
+   * neighbors whose erodibility differs by more than this factor are left out, so a scarp where
+   * hard rock meets soft keeps its step through the gain (0: smooth across, as without rock).
+   */
+  contactRatio: 1.5,
+};
+
 const f = (x: number) => (Number.isInteger(x) ? `${x}.0` : String(x));
 const RCV_MASK = 0x0fffffff;
 
@@ -170,6 +216,12 @@ export interface ErosionOptions {
   landform?: Partial<typeof LANDFORM>;
   /** Glacial landform settings; deepen 0 and troughPower 1 turn them off. */
   glacial?: Partial<typeof GLACIAL>;
+  /**
+   * The rock map: the erosion reads the rock at its current surface each iteration and leaves
+   * map "spring" (groundwater returned per cell, km²·m/yr). Without it, map "erodibility".
+   */
+  rock?: RockMap;
+  rockTuning?: Partial<typeof ROCK_EROSION>;
   onProgress?: (fraction: number) => void;
 }
 
@@ -178,6 +230,7 @@ export async function runErosion(grid: GlobalGrid, opts: ErosionOptions): Promis
   const t = { ...EROSION_TUNING, ...opts.tuning };
   const lf = { ...LANDFORM, ...opts.landform };
   const gl = { ...GLACIAL, ...opts.glacial };
+  const rk = { ...ROCK_EROSION, ...opts.rockTuning };
   const gpu = grid.gpu;
   const n = grid.n;
   if (CUBE_FACE_COUNT * n * n > RCV_MASK) throw new RangeError(`Grid ${n} too large`);
@@ -372,18 +425,52 @@ ${main(`  let wc = w[id];
   }
   rcv[id] = best | (bestK << 28u);`)}`);
 
+  // Drainage with the karst's groundwater: soluble rock sinks a share of the surface flow (rock.z)
+  // into the store, which follows the receivers underground and comes back up at the first cell
+  // whose rock holds no karst.
   const flow = gpu.kernel(`${head}
 @group(0) @binding(0) var<storage, read> rcv: array<u32>;
 @group(0) @binding(1) var<storage, read> rain: array<f32>;
 @group(0) @binding(2) var<storage, read> aIn: array<f32>;
 @group(0) @binding(3) var<storage, read_write> aOut: array<f32>;
-${main(`  var a = CELL_AREA * max(rain[id], 0.0) / 1000.0;
+@group(0) @binding(4) var<storage, read> gIn: array<f32>;
+@group(0) @binding(5) var<storage, read_write> gOut: array<f32>;
+@group(0) @binding(6) var<storage, read> rock: array<vec4f>;
+${main(`  let own = CELL_AREA * max(rain[id], 0.0) / 1000.0;
+  var a = own;
+  var g = 0.0;
   for (var k = 0; k < 8; k++) {
     let nb = neighbor(c, k);
     if (nb < 0) { continue; }
-    if ((rcv[nb] & RCV_MASK) == u32(c) && nb != c) { a += aIn[nb]; }
+    if ((rcv[nb] & RCV_MASK) == u32(c) && nb != c) { a += aIn[nb]; g += gIn[nb]; }
   }
-  aOut[id] = a;`)}`);
+  let share = rock[id].z;
+  if (share > 0.0) {
+    let lost = min(share * a, ${f(rk.sinkCells)} * own);
+    a -= lost;
+    g += lost;
+  } else {
+    a += g;
+    g = 0.0;
+  }
+  aOut[id] = a;
+  gOut[id] = g;`)}`);
+  // Springs: the groundwater that comes back up at a cell (land whose rock holds no karst).
+  const springs = gpu.kernel(`${head}
+@group(0) @binding(0) var<storage, read> rcv: array<u32>;
+@group(0) @binding(1) var<storage, read> gIn: array<f32>;
+@group(0) @binding(2) var<storage, read> rock: array<vec4f>;
+@group(0) @binding(3) var<storage, read_write> spring: array<f32>;
+${main(`  var g = 0.0;
+  let r = rock[id];
+  if (r.w >= 0.0 && r.z <= 0.0) {
+    for (var k = 0; k < 8; k++) {
+      let nb = neighbor(c, k);
+      if (nb < 0) { continue; }
+      if ((rcv[nb] & RCV_MASK) == u32(c) && nb != c) { g += gIn[nb]; }
+    }
+  }
+  spring[id] = g;`)}`);
 
   const incise = gpu.kernel(`${head}
 @group(0) @binding(0) var<storage, read> hIn: array<f32>;
@@ -392,7 +479,7 @@ ${main(`  var a = CELL_AREA * max(rain[id], 0.0) / 1000.0;
 @group(0) @binding(3) var<storage, read_write> hOut: array<f32>;
 @group(0) @binding(4) var<storage, read> h0: array<f32>;
 @group(0) @binding(5) var<storage, read> w: array<f32>;
-@group(0) @binding(6) var<storage, read> erod: array<f32>;
+@group(0) @binding(6) var<storage, read> rock: array<vec4f>;
 ${main(`  let hc = hIn[id];
   if (hc <= 0.0) { hOut[id] = hc; return; }
   // Closed hollows below the routing surface fill with sediment.
@@ -403,34 +490,83 @@ ${main(`  let hc = hIn[id];
   if (rc != id) {
     let hr = hIn[rc];
     if (hc > hr) {
-      let F = ${f(t.kdt)} * erod[id] * pow(max(area[id], 1e-6), ${f(t.m)}) / neighborDist(i32(r >> 28u));
+      let F = ${f(t.kdt)} * rock[id].x * pow(max(area[id], 1e-6), ${f(t.m)}) / neighborDist(i32(r >> 28u));
       hn = (hc + u + F * hr) / (1.0 + F);
     }
   }
   var sum = 0.0;
   for (var k = 0; k < 4; k++) { sum += max(hIn[neighbor(c, k)], 0.0); }
-  hn += ${f(t.diffusion)} * (0.25 * sum - hc);
+  hn += ${f(t.diffusion)} * ${rk.diffusionByRock && opts.rock ? `pow(rock[id].x, ${f(rk.diffusionByRock)})` : '1.0'} * (0.25 * sum - hc);
   hOut[id] = max(hn, ${f(t.minLand)});`)}`);
 
   const thermal = gpu.kernel(`${head}
 @group(0) @binding(0) var<storage, read> hIn: array<f32>;
 @group(0) @binding(1) var<storage, read_write> hOut: array<f32>;
-@group(0) @binding(2) var<storage, read> erod: array<f32>;
+@group(0) @binding(2) var<storage, read> rock: array<vec4f>;
 ${main(`  let hc = hIn[id];
-  // Hard rock stands steeper than weak rock; 1 keeps today's talus.
-  let talus = ${f(t.talus)} * clamp(inverseSqrt(erod[id]), 0.6, 1.6);
+  // Hard rock stands steeper than weak rock. A pair takes the talus of its higher cell's rock,
+  // which holds the slope, so both cells agree and the exchange conserves material.
+  let talus = rock[id].y;
   var dh = 0.0;
   for (var k = 0; k < 8; k++) {
     let nb = neighbor(c, k);
     if (nb < 0) { continue; }
     let diff = hIn[nb] - hc;
-    let excess = abs(diff) - talus * neighborDist(k);
+    let excess = abs(diff) - select(talus, rock[nb].y, diff > 0.0) * neighborDist(k);
     if (excess > 0.0) { dh += sign(diff) * ${f(t.thermalRate)} * excess; }
   }
   var hn = hc + dh;
   // Thermal creep must not turn land into sea or sea into land.
   if (hc > 0.0) { hn = max(hn, ${f(t.minLand)}); } else { hn = min(hn, 0.0); }
   hOut[id] = hn;`)}`);
+
+  // The rock at the current surface: erodibility, talus, karst share and rock kind (−1 at sea).
+  const peak = (v: string) =>
+    `if (${v} > ${f(lf.peakSoftLimit)}) { ${v} = ${f(lf.peakSoftLimit)} + (${v} - ${f(lf.peakSoftLimit)}) * ${f(lf.peakCompression)}; }`;
+  const rockAtSurface = opts.rock
+    ? gpu.kernel(`${head}
+@group(0) @binding(0) var<storage, read> h: array<f32>;
+@group(0) @binding(1) var<storage, read> valleyFloor: array<f32>;
+@group(0) @binding(2) var<storage, read> rmCells: array<vec4u>;
+@group(0) @binding(3) var<storage, read> rmIntrusions: array<vec2f>;
+@group(0) @binding(4) var<storage, read> rmUnits: array<vec4f>;
+@group(0) @binding(5) var<storage, read> rmColumns: array<vec2u>;
+@group(0) @binding(6) var<storage, read> rain: array<f32>;
+@group(0) @binding(7) var<storage, read_write> rock: array<vec4f>;
+${ROCK_MAP_WGSL}
+${main(`  let hc = h[id];
+  if (hc <= 0.0) { rock[id] = vec4f(1.0, ${f(t.talus)}, 0.0, -1.0); return; }
+  // The physical height the rock is laid out for: the landform gain over the valley floor.
+  var p = (hc + ${f(lf.gain - 1)} * max(hc - min(valleyFloor[id], hc), 0.0)) * RELIEF;
+  ${peak('p')}
+  let s = surfaceRock(id, p);
+  let k = min(u32(s.x), ROCK_KINDS - 1u);
+  let share = min(${f(rk.karstShare)}, ROCK_SOLUBILITY[k] * max(rain[id], 0.0) / ${f(rk.karstRain)});
+  rock[id] = vec4f(ROCK_K[k] / s.y, ${f(t.talus)} * ROCK_TALUS[k] * s.y, share, f32(k));`)}`)
+    : null;
+  // The smoothing of the relief above the floor, within one rock: contacts keep their steps.
+  const contactBlur =
+    opts.rock && rk.contactRatio > 1
+      ? gpu.kernel(`${head}
+@group(0) @binding(0) var<storage, read> vIn: array<f32>;
+@group(0) @binding(1) var<storage, read_write> vOut: array<f32>;
+@group(0) @binding(2) var<storage, read> rock: array<vec4f>;
+${main(`  var sum = 2.0 * vIn[id];
+  var wsum = 2.0;
+  let kc = log(rock[id].x);
+  for (var k = 0; k < 8; k++) {
+    let nb = neighbor(c, k);
+    if (nb >= 0 && abs(log(rock[nb].x) - kc) <= ${f(Math.log(rk.contactRatio))}) { sum += vIn[nb]; wsum += 1.0; }
+  }
+  vOut[id] = sum / wsum;`)}`)
+      : null;
+  // Worlds without a rock map: the blurred erodibility, its talus, no karst.
+  const rockLegacy = gpu.kernel(`${head}
+@group(0) @binding(0) var<storage, read> h: array<f32>;
+@group(0) @binding(1) var<storage, read> erod: array<f32>;
+@group(0) @binding(2) var<storage, read_write> rock: array<vec4f>;
+${main(`  let e = erod[id];
+  rock[id] = vec4f(e, ${f(t.talus)} * clamp(inverseSqrt(e), 0.6, 1.6), 0.0, select(-1.0, 0.0, h[id] > 0.0));`)}`);
 
   // Buffers.
   const hPhys = grid.get('height');
@@ -443,14 +579,51 @@ ${main(`  let hc = hIn[id];
     'erosion.w2',
     'flow',
     'erosion.a2',
+    'erosion.g',
+    'erosion.g2',
+    'erosion.v',
+    'erosion.v2',
   ]) {
     grid.map(name);
   }
   const rcv = grid.map('receiver', 'u32');
   const count = grid.cellCount;
-  // Erodibility from the rock; uniform where the caller gave none.
-  if (!grid.has('erodibility')) grid.upload('erodibility', new Float32Array(count).fill(1));
-  const erod = grid.get('erodibility');
+  const rock = gpu.storage(16 * count, 'erosion.rock');
+  const rockMap = opts.rock
+    ? [
+        gpu.storageFrom(opts.rock.cells, 'rock map cells'),
+        gpu.storageFrom(opts.rock.intrusions, 'rock map intrusions'),
+        gpu.storageFrom(opts.rock.units, 'rock map units'),
+        gpu.storageFrom(opts.rock.columns, 'rock map columns'),
+      ]
+    : [];
+  if (opts.rock && opts.rock.n !== n) throw new RangeError('The rock map is for another grid');
+  // Erodibility from the rock; uniform where the caller gave neither rock map nor erodibility.
+  if (!opts.rock && !grid.has('erodibility'))
+    grid.upload('erodibility', new Float32Array(count).fill(1));
+  // The valley floor (reference m) of the surface in erosion.h, into erosion.v.
+  const floorCells = Math.max(1, Math.round(lf.radius / cellLength));
+  const valleyFloorOf = (src: string, dst: string, tmp: string) => {
+    gpu.copy(grid.get(src), grid.get(dst));
+    for (let p = 0; p < floorCells; p++) {
+      gpu.dispatchLinear(floorMin, [grid.get(dst), grid.get(tmp)], count);
+      grid.swap(dst, tmp);
+    }
+    for (let p = 0; p < 2 * floorCells; p++) {
+      gpu.dispatchLinear(floorBlur, [grid.get(dst), grid.get(tmp)], count);
+      grid.swap(dst, tmp);
+    }
+  };
+  const rockStep = () => {
+    if (rockAtSurface)
+      gpu.dispatchLinear(
+        rockAtSurface,
+        [grid.get('erosion.h'), grid.get('erosion.v'), ...rockMap, rain, rock],
+        count,
+      );
+    else
+      gpu.dispatchLinear(rockLegacy, [grid.get('erosion.h'), grid.get('erodibility'), rock], count);
+  };
 
   gpu.dispatchLinear(
     toRef,
@@ -481,10 +654,27 @@ ${main(`  let hc = hIn[id];
   const iterations = Math.max(0, Math.round(t.iterations * opts.erosionStrength));
   for (let it = 0; it < iterations; it++) {
     if (it > 0 && it % t.fillEvery === 0) fillPasses(t.fillPasses);
+    // The valley floor the rock's height is reckoned from, refreshed with the routing surface.
+    if (rockAtSurface && it % t.fillEvery === 0)
+      valleyFloorOf('erosion.h', 'erosion.v', 'erosion.v2');
+    rockStep();
     gpu.dispatchLinear(receivers, [grid.get('erosion.h'), grid.get('erosion.w'), rcv], count);
     for (let p = 0; p < t.flowPasses; p++) {
-      gpu.dispatchLinear(flow, [rcv, rain, grid.get('flow'), grid.get('erosion.a2')], count);
+      gpu.dispatchLinear(
+        flow,
+        [
+          rcv,
+          rain,
+          grid.get('flow'),
+          grid.get('erosion.a2'),
+          grid.get('erosion.g'),
+          grid.get('erosion.g2'),
+          rock,
+        ],
+        count,
+      );
       grid.swap('flow', 'erosion.a2');
+      grid.swap('erosion.g', 'erosion.g2');
     }
     gpu.dispatchLinear(
       incise,
@@ -495,34 +685,37 @@ ${main(`  let hc = hIn[id];
         grid.get('erosion.h2'),
         grid.get('erosion.h0'),
         grid.get('erosion.w'),
-        erod,
+        rock,
       ],
       count,
     );
-    gpu.dispatchLinear(thermal, [grid.get('erosion.h2'), grid.get('erosion.h'), erod], count);
+    gpu.dispatchLinear(thermal, [grid.get('erosion.h2'), grid.get('erosion.h'), rock], count);
     if ((it + 1) % t.chunk === 0 || it === iterations - 1) {
       await gpu.finish();
       opts.onProgress?.((it + 1) / iterations);
     }
   }
+  // Springs: where the karst's groundwater comes back up, from the last drainage.
+  if (rockAtSurface) {
+    if (iterations > 0) {
+      gpu.dispatchLinear(springs, [rcv, grid.get('erosion.g'), rock, grid.map('spring')], count);
+    } else grid.map('spring');
+  }
   // The valley floor: the lowest ground within the landform radius, then smoothed.
-  const floorCells = Math.max(1, Math.round(lf.radius / cellLength));
-  gpu.copy(grid.get('erosion.h'), grid.get('erosion.w'));
-  for (let p = 0; p < floorCells; p++) {
-    gpu.dispatchLinear(floorMin, [grid.get('erosion.w'), grid.get('erosion.w2')], count);
-    grid.swap('erosion.w', 'erosion.w2');
-  }
-  for (let p = 0; p < 2 * floorCells; p++) {
-    gpu.dispatchLinear(floorBlur, [grid.get('erosion.w'), grid.get('erosion.w2')], count);
-    grid.swap('erosion.w', 'erosion.w2');
-  }
+  valleyFloorOf('erosion.h', 'erosion.w', 'erosion.w2');
   gpu.dispatchLinear(
     aboveFloor,
     [grid.get('erosion.h'), grid.get('erosion.w'), grid.get('erosion.h0')],
     count,
   );
   for (let p = 0; p < lf.smoothing; p++) {
-    gpu.dispatchLinear(floorBlur, [grid.get('erosion.h0'), grid.get('erosion.w2')], count);
+    if (contactBlur)
+      gpu.dispatchLinear(
+        contactBlur,
+        [grid.get('erosion.h0'), grid.get('erosion.w2'), rock],
+        count,
+      );
+    else gpu.dispatchLinear(floorBlur, [grid.get('erosion.h0'), grid.get('erosion.w2')], count);
     grid.swap('erosion.h0', 'erosion.w2');
   }
   gpu.dispatchLinear(
@@ -599,7 +792,13 @@ ${main(`  let hc = hIn[id];
     'erosion.w',
     'erosion.w2',
     'erosion.a2',
+    'erosion.g',
+    'erosion.g2',
+    'erosion.v',
+    'erosion.v2',
   ]) {
     grid.release(name);
   }
+  rock.destroy();
+  for (const b of rockMap) b.destroy();
 }

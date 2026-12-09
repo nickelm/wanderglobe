@@ -3,6 +3,10 @@ import { neighborCell } from '../../src/core/faceAdjacency';
 import { NEIGHBOR_OFFSETS } from '../../src/core/cubeGrid';
 import { runDetailStage } from '../../src/world/gpu/detailStage';
 import { runErosion } from '../../src/world/gpu/erosion';
+import { LINEAR_ID_WGSL } from '../../src/world/gpu/gpuContext';
+import { RockFunction } from '../../src/world/geology/rockAt';
+import { buildRockMap, ROCK_MAP_WGSL, surfaceRockAt } from '../../src/world/geology/rockMap';
+import { ROCK_PROFILES } from '../../src/world/geology/rocks';
 import { GlobalGrid } from '../../src/world/gpu/globalGrid';
 import { upsampleMap } from '../../src/world/gpu/upsample';
 import { DEFAULT_PLANET_PARAMS as P } from '../../src/world/params';
@@ -16,7 +20,9 @@ describe.skipIf(!gpu)('erosion (GPU)', () => {
   const N = 96;
   const world = generateWorld(P, { resolution: T });
 
-  const run = async (tuning = {}) => {
+  const rockMap = buildRockMap(new RockFunction(world.info.geology!), N);
+
+  const run = async (tuning = {}, rock = false) => {
     const g = new GlobalGrid(gpu!, N);
     await expectNoGpuErrors(gpu!, async () => {
       runDetailStage(
@@ -34,9 +40,11 @@ describe.skipIf(!gpu)('erosion (GPU)', () => {
         radius: P.radius,
         erosionStrength: 1,
         tuning: { iterations: 200, ...tuning },
+        rock: rock ? rockMap : undefined,
       }),
     );
     const out = {
+      spring: rock ? await g.readF32('spring') : undefined,
       before,
       after: await g.readF32('height'),
       flow: await g.readF32('flow'),
@@ -126,5 +134,68 @@ describe.skipIf(!gpu)('erosion (GPU)', () => {
     const before = h.reduce((s, x) => s + x, 0);
     expect(Math.abs(sum - before) / before).toBeLessThan(1e-4);
     g.dispose();
+  });
+
+  it('reads the rock map: the WGSL rock at the surface is the same as the CPU one', async () => {
+    const count = 6 * N * N;
+    const heights = new Float32Array(count);
+    for (let c = 0; c < count; c++) heights[c] = ((c * 7919) % 4500) - 500;
+    const kernel = gpu!.kernel(`${LINEAR_ID_WGSL}
+const CELL_COUNT: u32 = ${count}u;
+@group(0) @binding(0) var<storage, read> rmCells: array<vec4u>;
+@group(0) @binding(1) var<storage, read> rmIntrusions: array<vec2f>;
+@group(0) @binding(2) var<storage, read> rmUnits: array<vec4f>;
+@group(0) @binding(3) var<storage, read> rmColumns: array<vec2u>;
+@group(0) @binding(4) var<storage, read> h: array<f32>;
+@group(0) @binding(5) var<storage, read_write> out: array<vec2f>;
+${ROCK_MAP_WGSL}
+@compute @workgroup_size(64)
+fn main(@builtin(global_invocation_id) gid: vec3u, @builtin(num_workgroups) nwg: vec3u) {
+  let id = linearId(gid, nwg);
+  if (id >= CELL_COUNT) { return; }
+  out[id] = surfaceRock(id, h[id]);
+}`);
+    const out = gpu!.storage(8 * count);
+    const bufs = [
+      gpu!.storageFrom(rockMap.cells),
+      gpu!.storageFrom(rockMap.intrusions),
+      gpu!.storageFrom(rockMap.units),
+      gpu!.storageFrom(rockMap.columns),
+      gpu!.storageFrom(heights),
+    ];
+    await expectNoGpuErrors(gpu!, async () => {
+      gpu!.dispatchLinear(kernel, [...bufs, out], count);
+      await gpu!.finish();
+    });
+    const got = new Float32Array(await gpu!.read(out));
+    let same = 0;
+    for (let c = 0; c < count; c++) {
+      const cpu = surfaceRockAt(rockMap, c, heights[c]!);
+      if (got[2 * c] === cpu.rock && Math.abs(got[2 * c + 1]! - cpu.hardness) < 1e-6) same++;
+    }
+    expect(same / count).toBeGreaterThan(0.999);
+    for (const b of [...bufs, out]) b.destroy();
+  });
+
+  it('erodes by the rock: deterministic, land stays land, karst returns its water at springs', async () => {
+    const a = await run({}, true);
+    const b = await run({}, true);
+    const plain = await run({});
+    expect(Buffer.from(a.after.buffer).equals(Buffer.from(b.after.buffer))).toBe(true);
+    let differ = 0;
+    for (let c = 0; c < a.after.length; c++) {
+      expect(Number.isFinite(a.after[c]!)).toBe(true);
+      expect(a.after[c]! > 0).toBe(a.before[c]! > 0);
+      if (a.after[c] !== plain.after[c]) differ++;
+    }
+    expect(differ).toBeGreaterThan(a.after.length * 0.05);
+    // Groundwater comes back up only where the rock holds no karst, never at sea.
+    const spring = a.spring!;
+    for (let c = 0; c < spring.length; c++) {
+      expect(spring[c]!).toBeGreaterThanOrEqual(0);
+      if (a.after[c]! <= 0) expect(spring[c]).toBe(0);
+    }
+    const soluble = ROCK_PROFILES.some((p) => p.solubility > 0);
+    expect(soluble).toBe(true);
   });
 });

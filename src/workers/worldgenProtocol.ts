@@ -1,6 +1,8 @@
 /** Messages between the main thread and the world-generation worker. */
 import type { GraphWorld } from '../world/worldBuild';
 import type { FinishInput, FinishResult } from '../world/finishWorld';
+import type { GeologyRecord } from '../world/geology/record';
+import type { RockMap } from '../world/geology/rockMap';
 import type { PlanetParams } from '../world/params';
 import type { WorldInfo, WorldMaps } from '../world/pipeline';
 
@@ -18,7 +20,15 @@ export interface FinishRequest {
   input: FinishInput;
 }
 
-export type ToWorldgenWorker = GenerateRequest | FinishRequest;
+/** The rock map on the global grid, before the GPU erosion (WP-2.70). */
+export interface RockMapRequest {
+  type: 'rockMap';
+  id: number;
+  geology: GeologyRecord;
+  n: number;
+}
+
+export type ToWorldgenWorker = GenerateRequest | FinishRequest | RockMapRequest;
 
 export interface ProgressMessage {
   type: 'progress';
@@ -48,5 +58,11 @@ export interface FinishResultMessage {
   result: FinishResult;
 }
 
+export interface RockMapMessage {
+  type: 'rockMapped';
+  id: number;
+  result: RockMap;
+}
+
 export type FromWorldgenWorker =
-  ProgressMessage | ResultMessage | FinishResultMessage | ErrorMessage;
+  ProgressMessage | ResultMessage | FinishResultMessage | RockMapMessage | ErrorMessage;

@@ -5,6 +5,8 @@
  */
 import type { GraphWorld } from '../world/worldBuild';
 import type { FinishInput, FinishResult } from '../world/finishWorld';
+import type { GeologyRecord } from '../world/geology/record';
+import type { RockMap } from '../world/geology/rockMap';
 import type { PlanetParams } from '../world/params';
 import type { ProgressCallback, World } from '../world/pipeline';
 import type { FromWorldgenWorker, ToWorldgenWorker } from './worldgenProtocol';
@@ -25,6 +27,7 @@ interface Pending {
   id: number;
   resolve: (w: GeneratedWorld) => void;
   resolveFinish?: (r: FinishResult) => void;
+  resolveRock?: (r: RockMap) => void;
   reject: (e: Error) => void;
   onProgress?: ProgressCallback;
 }
@@ -69,8 +72,23 @@ export class WorldgenClient {
         input.seaLevelTemperature,
         input.temperatureRange,
         ...(input.valleyFloor ? [input.valleyFloor] : []),
+        ...(input.spring ? [input.spring] : []),
       ].map((a) => a.buffer as ArrayBuffer);
       worker.postMessage({ type: 'finish', id, input } satisfies ToWorldgenWorker, transfer);
+    });
+  }
+
+  /**
+   * Builds the rock map of an `n`-per-face global grid off the main thread (WP-2.70). The record
+   * is copied, not transferred. Cancels any pending request.
+   */
+  rockMap(geology: GeologyRecord, n: number): Promise<RockMap> {
+    this.cancel();
+    const worker = this.ensureWorker();
+    const id = this.nextId++;
+    return new Promise<RockMap>((resolveRock, reject) => {
+      this.pending = { id, resolve: () => {}, resolveRock, reject };
+      worker.postMessage({ type: 'rockMap', id, geology, n } satisfies ToWorldgenWorker);
     });
   }
 
@@ -118,6 +136,10 @@ export class WorldgenClient {
       case 'finished':
         this.pending = null;
         p.resolveFinish?.(msg.result);
+        break;
+      case 'rockMapped':
+        this.pending = null;
+        p.resolveRock?.(msg.result);
         break;
       case 'error':
         this.pending = null;

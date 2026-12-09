@@ -2,27 +2,39 @@
  * The global pass: from a tectonic world to the eroded global
  * grid, drainage, rivers and biomes.
  *
- *   GPU (main thread): detail noise → climate upsampling → erosion
+ *   CPU (worker, via `rockMap`):     the rock map on the global grid (P-040)
+ *   GPU (main thread): detail noise → climate upsampling → erosion, reading the rock
  *   CPU (worker, via `finish`):      drainage → rivers → biomes → display maps
  *
- * The CPU part is injected as `finish`, so this module does not depend on the
- * worker plumbing (src/workers) and tests can run it in-process.
+ * The CPU parts are injected as `rockMap` and `finish`, so this module does not
+ * depend on the worker plumbing (src/workers) and tests can run it in-process.
  */
 import { CubeGrid } from '../core/cubeGrid';
 import { provinceWeight } from './elevation';
+import { buildRockMap } from './geology/rockMap';
+import type { RockMap } from './geology/rockMap';
+import type { GeologyRecord } from './geology/record';
+import { RockFunction } from './geology/rockAt';
 import { erodibilityField } from './lithology';
 import { Province } from './provinces';
 import { LAPSE_RATE } from './climate';
 import type { FinishInput, FinishResult } from './finishWorld';
 import { runDetailStage } from './gpu/detailStage';
 import { runErosion } from './gpu/erosion';
+import type { ErosionOptions } from './gpu/erosion';
 import { GlobalGrid } from './gpu/globalGrid';
 import type { GpuContext } from './gpu/gpuContext';
 import { upsampleMap } from './gpu/upsample';
 import type { PlanetParams } from './params';
 import type { World } from './pipeline';
 
-export const GLOBAL_STAGES = ['detail', 'erosion', 'readback', 'drainage, rivers, biomes'] as const;
+export const GLOBAL_STAGES = [
+  'rock map',
+  'detail',
+  'erosion',
+  'readback',
+  'drainage, rivers, biomes',
+] as const;
 
 export interface GlobalWorld {
   n: number;
@@ -39,6 +51,10 @@ export interface GlobalWorld {
 export interface GlobalOptions {
   n: number;
   finish: (input: FinishInput) => Promise<FinishResult>;
+  /** Erosion settings over the defaults, for tools. */
+  erosion?: Pick<ErosionOptions, 'tuning' | 'landform' | 'glacial' | 'rockTuning'>;
+  /** The rock map on the global grid (WP-2.70); built in-process when absent. */
+  rockMap?: (geology: GeologyRecord, n: number) => Promise<RockMap>;
   onProgress?: (stage: string, fraction: number) => void;
   /** Checked between steps; return true to abandon the run. */
   cancelled?: () => boolean;
@@ -75,8 +91,19 @@ export async function buildGlobalWorld(
   };
 
   try {
-    opts.onProgress?.('detail', 0);
     const m = tectonic.maps;
+    // The rock map: the erosion reads the rock at its current surface (P-040, WP-2.70).
+    const geology = tectonic.info.geology;
+    let rock: RockMap | undefined;
+    if (geology) {
+      opts.onProgress?.('rock map', 0);
+      rock = opts.rockMap
+        ? await opts.rockMap(geology, n)
+        : buildRockMap(new RockFunction(geology), n);
+      lap('rock map');
+      check();
+    }
+    opts.onProgress?.('detail', 0);
     runDetailStage(
       grid,
       {
@@ -103,8 +130,9 @@ export async function buildGlobalWorld(
     upsampleMap(grid, T, m.runoff, 'runoff');
     upsampleMap(grid, T, seaLevel, 'seaLevelTemperature');
     upsampleMap(grid, T, m.temperatureRange, 'temperatureRange');
-    // Erodibility from the rock; worlds stored before it erode uniformly.
-    if (m.lithology)
+    // Erodibility from the lithology byte where there is no geology; worlds stored before it
+    // erode uniformly.
+    if (!rock && m.lithology)
       upsampleMap(grid, T, erodibilityField(new CubeGrid(T), m.lithology), 'erodibility');
     await gpu.finish();
     lap('detail + upsample');
@@ -114,6 +142,8 @@ export async function buildGlobalWorld(
       reliefScale: params.reliefScale,
       radius: params.radius,
       erosionStrength: params.erosionStrength,
+      rock,
+      ...opts.erosion,
       onProgress: (f) => {
         opts.onProgress?.('erosion', f);
         if (opts.cancelled?.()) throw new GlobalPassCancelled();
@@ -133,6 +163,7 @@ export async function buildGlobalWorld(
       seaLevelTemperature: await grid.readF32('seaLevelTemperature'),
       temperatureRange: await grid.readF32('temperatureRange'),
       valleyFloor: grid.has('valleyFloor') ? await grid.readF32('valleyFloor') : undefined,
+      spring: grid.has('spring') ? await grid.readF32('spring') : undefined,
       reliefScale: params.reliefScale,
       radius: params.radius,
       displayN: T,
@@ -182,6 +213,7 @@ function releaseUnused(grid: GlobalGrid): void {
     'temperatureRange',
     'erodibility',
     'valleyFloor',
+    'spring',
     'glacier',
     'flow',
     'receiver',

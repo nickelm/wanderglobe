@@ -9,6 +9,8 @@ import { finishWorld } from '../world/finishWorld';
 import type { FinishResult } from '../world/finishWorld';
 import { generateWorld, worldBuffers } from '../world/pipeline';
 import { geologyBuffers } from '../world/geology/record';
+import { RockFunction } from '../world/geology/rockAt';
+import { buildRockMap, rockMapBuffers } from '../world/geology/rockMap';
 import { riverBuffers } from '../world/rivers';
 import type { FromWorldgenWorker, ToWorldgenWorker } from './worldgenProtocol';
 
@@ -23,6 +25,15 @@ ctx.onmessage = (e) => {
     try {
       const result = finishWorld(msg.input);
       ctx.postMessage({ type: 'finished', id: msg.id, result }, finishBuffers(result));
+    } catch (err) {
+      ctx.postMessage({ type: 'error', id: msg.id, message: String(err) });
+    }
+    return;
+  }
+  if (msg.type === 'rockMap') {
+    try {
+      const result = buildRockMap(new RockFunction(msg.geology), msg.n);
+      ctx.postMessage({ type: 'rockMapped', id: msg.id, result }, rockMapBuffers(result));
     } catch (err) {
       ctx.postMessage({ type: 'error', id: msg.id, message: String(err) });
     }
@@ -64,6 +75,7 @@ function finishBuffers(r: FinishResult): ArrayBuffer[] {
     r.biome.buffer,
     r.forest.buffer,
     r.treeline.buffer,
+    ...(r.springs ? [r.springs.cells.buffer, r.springs.discharge.buffer] : []),
     ...Object.values(r.display).map((a: ArrayBufferView) => a.buffer),
     ...riverBuffers(r.rivers),
     ...(r.channels
