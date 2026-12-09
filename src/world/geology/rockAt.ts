@@ -15,8 +15,9 @@
  * roof. A cover lies on the surface: the rock function knows no surface, so a caller that asks
  * for covers passes the surface's height (the erosion, the kernel and the shader know theirs).
  *
- * Runs on the CPU (WP-2.69); the erosion's and the kernel's GPU versions follow in WP-2.70 and
- * WP-2.71 from the same record.
+ * Runs on the CPU. The erosion reads it on the GPU through the rock map (`rockMap.ts`, WP-2.70):
+ * per global cell the parts that do not depend on height, so the erosion walks the column at its
+ * current surface; the kernel's GPU version follows in WP-2.71 from the same record.
  */
 import { directionToCubeFace } from '../../core/coords';
 import type { CubeFaceUv } from '../../core/coords';
@@ -182,49 +183,70 @@ export class RockFunction {
   /** The intrusion holding (d, h) among those listed at coarse cell `c`, or −1. */
   private intrusionAt(c: number, d: Readonly<Vec3d>, h: number): number {
     const r = this.record;
-    const R = r.radius;
     for (let s = 0; s < INTRUSION_SLOTS; s++) {
       const i = r.cellIntrusion[c * INTRUSION_SLOTS + s]! - 1;
       if (i < 0) break;
       if (h >= r.intrusionRoof[i]!) continue;
-      const ax = r.intrusionA[3 * i]!;
-      const ay = r.intrusionA[3 * i + 1]!;
-      const az = r.intrusionA[3 * i + 2]!;
-      const bx = r.intrusionB[3 * i]!;
-      const by = r.intrusionB[3 * i + 1]!;
-      const bz = r.intrusionB[3 * i + 2]!;
-      const dx = d.x - ax;
-      const dy = d.y - ay;
-      const dz = d.z - az;
-      const rad = r.intrusionRadius[i]! / R;
-      switch (r.intrusionKind[i]) {
-        case IntrusionKind.Pluton: {
-          // Local axes: the major axis b, the minor a × b.
-          const mx = ay * bz - az * by;
-          const my = az * bx - ax * bz;
-          const mz = ax * by - ay * bx;
-          const u = (dx * bx + dy * by + dz * bz) / rad;
-          const v = (dx * mx + dy * my + dz * mz) / (r.intrusionMinor[i]! / R);
-          if (u * u + v * v <= 1) return i;
-          break;
-        }
-        case IntrusionKind.Sliver: {
-          const ex = bx - ax;
-          const ey = by - ay;
-          const ez = bz - az;
-          const l2 = ex * ex + ey * ey + ez * ez;
-          const t = l2 > 0 ? Math.min(1, Math.max(0, (dx * ex + dy * ey + dz * ez) / l2)) : 0;
-          const px = dx - t * ex;
-          const py = dy - t * ey;
-          const pz = dz - t * ez;
-          if (px * px + py * py + pz * pz <= rad * rad) return i;
-          break;
-        }
-        default:
-          if (dx * dx + dy * dy + dz * dz <= rad * rad) return i;
-      }
+      if (this.intrusionContains(i, d)) return i;
     }
     return -1;
+  }
+
+  /**
+   * The intrusions whose plan holds direction `d`, in the order the rock function tries them
+   * (each holds the points below its roof): the erosion's rock map stores them per cell.
+   */
+  intrusionsAt(d: Readonly<Vec3d>): number[] {
+    const r = this.record;
+    const out: number[] = [];
+    if (r.intrusionCount === 0) return out;
+    const c = this.cellOf(d);
+    for (let s = 0; s < INTRUSION_SLOTS; s++) {
+      const i = r.cellIntrusion[c * INTRUSION_SLOTS + s]! - 1;
+      if (i < 0) break;
+      if (this.intrusionContains(i, d)) out.push(i);
+    }
+    return out;
+  }
+
+  /** Whether intrusion `i`'s plan holds direction `d`. */
+  private intrusionContains(i: number, d: Readonly<Vec3d>): boolean {
+    const r = this.record;
+    const R = r.radius;
+    const ax = r.intrusionA[3 * i]!;
+    const ay = r.intrusionA[3 * i + 1]!;
+    const az = r.intrusionA[3 * i + 2]!;
+    const bx = r.intrusionB[3 * i]!;
+    const by = r.intrusionB[3 * i + 1]!;
+    const bz = r.intrusionB[3 * i + 2]!;
+    const dx = d.x - ax;
+    const dy = d.y - ay;
+    const dz = d.z - az;
+    const rad = r.intrusionRadius[i]! / R;
+    switch (r.intrusionKind[i]) {
+      case IntrusionKind.Pluton: {
+        // Local axes: the major axis b, the minor a × b.
+        const mx = ay * bz - az * by;
+        const my = az * bx - ax * bz;
+        const mz = ax * by - ay * bx;
+        const u = (dx * bx + dy * by + dz * bz) / rad;
+        const v = (dx * mx + dy * my + dz * mz) / (r.intrusionMinor[i]! / R);
+        return u * u + v * v <= 1;
+      }
+      case IntrusionKind.Sliver: {
+        const ex = bx - ax;
+        const ey = by - ay;
+        const ez = bz - az;
+        const l2 = ex * ex + ey * ey + ez * ez;
+        const t = l2 > 0 ? Math.min(1, Math.max(0, (dx * ex + dy * ey + dz * ez) / l2)) : 0;
+        const px = dx - t * ex;
+        const py = dy - t * ey;
+        const pz = dz - t * ez;
+        return px * px + py * py + pz * pz <= rad * rad;
+      }
+      default:
+        return dx * dx + dy * dy + dz * dz <= rad * rad;
+    }
   }
 
   /**
