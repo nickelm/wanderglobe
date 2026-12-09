@@ -6,7 +6,7 @@ The live list. Detail lives in `docs/build-order.md` (packages) and `docs/decisi
 
 Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/build-order.md`.
 
-**The order to phase 3** (D-387, Niklas, 2026-12-08): the bushes' incidence tuned down (a WP-2.79 follow-up, D-388); then the geology core, WP-2.68, WP-2.69, WP-2.70, WP-2.71 and WP-2.74; then a discussion of water; then phase 3. Every other open package below (status `later`) and the tunnels' fix move to the later polish block (`docs/build-order.md`, _Phase 2 polish_), which runs after phase 3 opens. Before phase 4: WP-2.5, WP-2.7, WP-2.8, WP-2.57, WP-2.66 and WP-2.77, which phase 4 reads.
+**The order to phase 3** (D-387, Niklas, 2026-12-08): the bushes' incidence tuned down (a WP-2.79 follow-up, D-388); then the geology core, WP-2.68, WP-2.69, WP-2.70, WP-2.71 and WP-2.74; then P-039's micro-terrain, WP-2.61 to WP-2.66 (D-399, 2026-12-09); then a discussion of water; then phase 3. Every other open package below (status `later`) and the tunnels' fix move to the later polish block (`docs/build-order.md`, _Phase 2 polish_), which runs after phase 3 opens. Before phase 4: WP-2.5, WP-2.7, WP-2.8, WP-2.57, WP-2.66 and WP-2.77, which phase 4 reads.
 
 Phase 2's packages in the run order of D-091 (the later ones in the polish block's order in `docs/build-order.md`):
 
@@ -44,12 +44,12 @@ Phase 2's packages in the run order of D-091 (the later ones in the polish block
 | WP-2.49  | The painted saga: bench and style frames   | done    | P-037 revised (D-291); signed off 2026-12-06: the air and the glow kept behind switches (D-323, D-325 hold, each to be switched off by the player), the strokes dropped (D-327); `tools/out/wp249c/`. |
 | WP-2.50  | Distant forest                             | done    | D-277 to D-285, D-294 to D-300 hold; signed off 2026-12-06; the G14's walk at 82 fps.                                                                                                                 |
 | WP-2.60  | More forest                                | later   | P-038: groves on the steppe, trees in mountain valleys, gallery forest; D-301 to D-303.                                                                                                               |
-| WP-2.61  | Interest baseline                          | later   | P-039; D-307, D-309; place in the run order: D-316.                                                                                                                                                   |
-| WP-2.62  | Relief at 50 to 500 m                      | later   | P-039; D-310.                                                                                                                                                                                         |
-| WP-2.63  | Landform stamps: framework, glacial        | later   | P-039; D-311.                                                                                                                                                                                         |
-| WP-2.64  | Fields and boundaries                      | later   | P-039; D-313 open.                                                                                                                                                                                    |
-| WP-2.65  | Streams                                    | later   | P-039; D-314 open.                                                                                                                                                                                    |
-| WP-2.66  | Interest validation                        | later   | P-039; D-307.                                                                                                                                                                                         |
+| WP-2.61  | Interest baseline                          | open    | P-039; D-307, D-309; place in the run order: D-399.                                                                                                                                                   |
+| WP-2.62  | Relief at 50 to 500 m                      | open    | P-039; D-310.                                                                                                                                                                                         |
+| WP-2.63  | Landform stamps: framework, glacial        | open    | P-039; D-311.                                                                                                                                                                                         |
+| WP-2.64  | Fields and boundaries                      | open    | P-039; D-313 open.                                                                                                                                                                                    |
+| WP-2.65  | Streams                                    | open    | P-039; D-314 open.                                                                                                                                                                                    |
+| WP-2.66  | Interest validation                        | open    | P-039; D-307.                                                                                                                                                                                         |
 | WP-2.51  | The painted light                          | done    | P-037; signed off 2026-12-07: D-335, D-336 hold, D-337 open; no cost on the G14.                                                                                                                      |
 | WP-2.52  | The deep air                               | later   | P-037; D-293: haze per zone; D-323: a base per zone, a player setting to switch it off, lessened up close.                                                                                            |
 | WP-2.53  | The ground's last facets retired           | later   | P-037; narrowed by D-327: smooth road profiles, no micro-facets; no brush kit, no terrain strokes.                                                                                                    |
@@ -88,8 +88,8 @@ Phase 2's packages in the run order of D-091 (the later ones in the polish block
 | WP-2.27  | Gamepad                                    | later   | P-019 package 8.                                                                                                                                                                                      |
 | WP-2.68a | Karst towers out; seeds, maps and costs    | done    | P-040, D-318; signed off 2026-12-09: D-389 to D-391 hold.                                                                                                                                             |
 | WP-2.68b | Geology stations and the before set        | folded  | P-040; folded into WP-2.69 on 2026-12-09 (D-389).                                                                                                                                                     |
-| WP-2.69  | Geological history and the rock function   | current | P-040, D-317; built 2026-12-09, handed over; D-395 to D-398 open; `GENERATOR_VERSION` 13.                                                                                                             |
-| WP-2.70  | Rock in the erosion                        | open    | P-040.                                                                                                                                                                                                |
+| WP-2.69  | Geological history and the rock function   | done    | P-040, D-317; signed off 2026-12-09: D-395 to D-398 hold; `GENERATOR_VERSION` 13.                                                                                                                     |
+| WP-2.70  | Rock in the erosion                        | current | P-040.                                                                                                                                                                                                |
 | WP-2.71  | Layered rock in the tile kernel            | open    | P-040.                                                                                                                                                                                                |
 | WP-2.72  | Rock signatures: fields and stamps         | later   | P-040.                                                                                                                                                                                                |
 | WP-2.73  | Karst                                      | later   | P-040, D-318, D-322; towers as stamps.                                                                                                                                                                |
@@ -102,10 +102,9 @@ Phase 2's packages in the run order of D-091 (the later ones in the polish block
 
 Open entries in `docs/decision-log.md`, each with what the code does today and a recommendation.
 
-- [ ] **D-395 to D-398** WP-2.69, the geology: the lithology byte derived from the rock function for today's readers (D-395), the stage after the climate modifiers with the datums at an estimate of the eroded surface (D-396), the record's shape (D-397), today's landforms changing with the derived byte (D-398). Recommended: keep each until WP-2.70 to WP-2.72 move the readers onto the rock function.
 - [ ] **D-348** fewer trunks under the same dense foliage (P-041): a study before WP-2.33's collision; no recommendation yet.
 
-- [ ] **P-039** micro-terrain (`docs/proposals/P-039-micro-terrain.md`): D-313 fields and walls now on the interim cultural regions, hollow ways with phase 3; D-314 ponds now, brooks in WP-2.65 (both in the later polish block, D-387). Recommended as in the proposal.
+- [ ] **P-039** micro-terrain (`docs/proposals/P-039-micro-terrain.md`): D-313 fields and walls now on the interim cultural regions, hollow ways with phase 3; D-314 ponds now, brooks in WP-2.65 (both in the run order after the geology core, D-399). Recommended as in the proposal.
 - [ ] **D-096** the free camera: every build until phase 4, then `?dev`; P copies the view, G toggles collision; the wheel sets speed, not the field of view.
 - [ ] **P-002** the shape of the difficulty curve (cap 100 is set, D-052); **P-005** binding versus defeating an aspect.
 - [ ] **D-158** faction switching: recommended, a new game only for now.
@@ -169,7 +168,6 @@ Decided on 2026-12-01: D-131 (the shared build budget stays at 8 ms), D-132 (zon
 Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): one line each, with the ids, the branch, the subject and the date. The merge that brings an id to `main` deletes its line.
 
 - D-301 to D-303: held for WP-2.60, more forest (P-038): the open biomes' density, the mountain valleys, gallery forest, 2026-12-06.
-- D-395 to D-400: `claude/vigilant-bohr-26kl2c`, WP-2.69, the geological history and the rock function (P-040), 2026-12-09.
 
 ## Known Gaps
 

@@ -845,7 +845,7 @@ P-038 (Niklas, 2026-12-06, signing off WP-2.50: "get trees to be more prevalent 
 
 **Done when:** the forested share of land per biome on five seeds before and after (`tools/diversity.preview.ts`); renders of a steppe, a mountain valley below the treeline, a treeline seen from the valley and a dry river, each from walking height, 300 m and 2 km, before and after; the benchmark's walk and summit on lavapipe and Niklas's G14 command block; `npm run check` passes.
 
-The packages below come from P-039, micro-terrain (2026-12-06; D-307 to D-316). Their place in the run order: the later polish block (D-387, which supersedes D-316 and D-319); P-039 rescoped WP-2.15, WP-2.32 and WP-2.34 above (D-312). Each ends with the `ramble` path's run and its table in P-039's appendix.
+The packages below come from P-039, micro-terrain (2026-12-06; D-307 to D-316). Their place in the run order: after the geology core, before the discussion of water (D-399, superseding D-387 in this point); P-039 rescoped WP-2.15, WP-2.32 and WP-2.34 above (D-312). Each ends with the `ramble` path's run and its table in P-039's appendix.
 
 ### WP-2.61 Interest baseline
 
@@ -1129,6 +1129,8 @@ $env:PATHS = "walk,saga"
 $env:TAG = "wp269"
 npm run bench
 ```
+
+Signed off 2026-12-09 (WP-2.69) by Niklas: "I will sign off on everything." D-395 to D-398 hold; no G14 run yet. Review fixes before sign-off: stations stand on dry ground (`REPICK=`), seed 9's grown lake recorded in D-398, seed 1983's stale tool cache regenerated. Niklas saw the globe map of seed 1983 unchanged: expected, as the map draws biomes and relief, which move by meters, and not rock; the rock's new colors and strata reach the view with WP-2.71 and WP-2.74.
 
 ### WP-2.70 Rock in the erosion
 

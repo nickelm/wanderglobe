@@ -1965,26 +1965,42 @@ _Note 2026-12-06:_ D-319 proposes one run order for P-039 and P-040 together (ma
 
 **Decided** 2026-12-09 (Niklas: "ok, but offline (generation) cost is a cost I am willing to pay"): the 16 land tiles are the reference for the tile kernel's cost; the budget binds the kernel that builds tiles while the game runs, while the generation of a world may cost more where the geology needs it.
 
-### D-395 · 2026-12-09 · open · The lithology byte derived from the rock function
+### D-395 · 2026-12-09 · holds · The lithology byte derived from the rock function
 
 **Question.** WP-2.69 replaces the per-cell draw of rock (`assignLithology`) with the geological record, but every reader of rock today (the erosion's erodibility and talus, the tile kernel's landform masks, the biomes' soil, the shading, props, zones and wonders) reads the ten-value lithology byte. How is the byte made from the record until WP-2.70 to WP-2.75 move those readers onto the rock function? **Today** the byte is the rock at the surface mapped onto the old values (`LEGACY_ROCK` in `src/world/geology/rocks.ts`): gneiss and quartzite as granite, slate and serpentine as schist, marble and dolomite as limestone, evaporite as shale, tuff as ash, conglomerate as sandstone. A cover shows only where the byte had it before (loess, till and ash fall) and at least 8 m thick; under alluvium and dune sand the byte takes the bedrock. `LAYERED` is set on bedded sedimentary rock whose beds dip under 6°, so a fold belt's tilted beds no longer carry the 75 m strata. A domain of the ocean setting gives basalt on land (an island too small to be a body of its own) and nothing at sea. The coarse pass evaluates it at the surface estimate (D-396), the global pass at the eroded heights. **Recommendation.** Keep it until the readers move: it keeps every current reader working, and each later package retires a part of it.
 
 **Rationale.** P-040 asks for the byte to become the surface unit's rock "so every current reader keeps working through the migration"; the mapping takes the nearest old value by erodibility and look.
 
-### D-396 · 2026-12-09 · open · Where the geology stage runs, and the surface it is cut at
+**Decided** 2026-12-09 (Niklas: "I will sign off on everything."), as recommended.
+
+### D-396 · 2026-12-09 · holds · Where the geology stage runs, and the surface it is cut at
 
 **Question.** P-040 places the `geology` stage after the provinces and before the uplift, with a stripping depth per domain that decides which unit crops out. But the coarse pass has no eroded surface: the global pass's eroded ground stands some 6 to 14 times the coarse heights, so a column cut at the coarse height would show its top units everywhere. **Today** the stage runs after the climate modifiers, before the byte (`src/world/pipeline.ts`): the karst platforms, soft sediment and glaciated lowland are carved from the climate as before (`finishProvinces`, same stream, so the province maps are identical), then the geology reads them. Each domain's datum is set from an estimate of the eroded surface, the coarse height times a gain per province (the median ratio of eroded to coarse height on seed 1983 at generator 12: from 6 for a young range to 13.9 for an arc), less its mean structure, plus a stripping share of its column. Nothing upstream of the stage changes. **Recommendation.** Keep the placement: geology does not yet shape the uplift (WP-2.70 brings rock into the erosion, which reads the rock at the current surface each iteration and then needs no estimate). Re-measure the gains if the erosion's gain changes.
 
 **Rationale.** A stage placed earlier would change the stages after it for no gain while nothing reads the rock before the erosion; the measured gains put the outcrop where the eroded ground will be.
 
-### D-397 · 2026-12-09 · open · The record's shape
+**Decided** 2026-12-09 (Niklas: "I will sign off on everything."), as recommended.
+
+### D-397 · 2026-12-09 · holds · The record's shape
 
 **Question.** P-040 sketches the record: up to 4,096 domains, 1,024 columns of up to 12 units, a domain id per global cell with edges warped by 1 to 5 km of noise. **Today** (`src/world/geology/record.ts`) domains are kept per coarse cell (6 km) and looked up through a direction warped by noise of 14 km wavelength and 2.5 km amplitude, so the global grid and the tiles need no domain map of their own; domains are Poisson-disc seeds per connected body of one setting (spacing 22 to 70 km by setting, 25 km in forelands within 180 km of a young range), grown inside their body; fragments of a setting under 4 coarse cells join their neighbors' setting. Columns hold at most 12 units, the last the basement (thrust stacks keep their top 11); a per-cell structural surface (a blurred share of the coarse relief, larger in basins and on plateaus) lets beds follow the land's broad shape. Plutons, serpentine slivers and volcanic necks are intrusions with a roof height, listed per cell in two slots. Covers are a kind and a depth per cell; `rockAt` needs the caller's surface height to place them. The record is 1.5 MB on the CPU, stored in the world cache with the coarse world. **Recommendation.** Keep it; WP-2.70 decides whether the erosion's GPU pass wants a domain map at 512² or the same warped lookup.
 
 **Rationale.** The coarse domains are as many as P-040 asks for (about 790 to 1,030 per seed) at a quarter of the memory, and the warp hides the 6 km grid.
 
-### D-398 · 2026-12-09 · open · Today's landforms change with the derived byte
+**Decided** 2026-12-09 (Niklas: "I will sign off on everything."), as recommended.
+
+### D-398 · 2026-12-09 · holds · Today's landforms change with the derived byte
 
 **Question.** The derived byte (D-395) agrees with the old one on 55 to 58% of land cells on the five benchmark seeds; the rock shares stay close, but where each rock lies follows the domains now, and the strata and karst gates in the tile kernel follow the byte. Biomes, through soil, agree on 95 to 97% of land. The eroded heights move a few meters with the erodibility, and where a closed depression's sill rises the lake behind it spreads: on seed 9 a glacial trough's lake on till grows from 919 to 5,746 global cells (some 13,000 km²) as its outlet rises 8 m, and lakes cover 1.9% of that seed's land against 1.0% before; on the other four seeds lake cover moves from 0.41 to 0.50% of land (1983), 0.38 to 0.38% (4), 1.13 to 1.25% (6) and 0.16 to 0.16% (14). The station renders show the change where it is largest. **Today** the change ships with WP-2.69 (generator 13). **Recommendation.** Accept it: the old byte was noise by province, and the new one has a cause; WP-2.70 to WP-2.72 replace what the byte gates.
 
 **Rationale.** Keeping the old byte beside the record would mean two sources of rock, against Rule 13's one source per layer.
+
+**Decided** 2026-12-09 (Niklas: "I will sign off on everything."), as recommended.
+
+### D-399 · 2026-12-09 · holds · Micro-terrain joins the run order after the geology core
+
+**Question.** D-387 put P-039's micro-terrain packages (WP-2.61 to WP-2.66) in the later polish block. Niklas asked on 2026-12-09 to bring micro-terrain into phase 2's run order: "I talked about micro-terrain earlier to be added to WP2. I think that is still important to do, as there is not a lot of visual at low level."
+
+**Decision.** WP-2.61 to WP-2.66 run after the geology core (WP-2.70, WP-2.71, WP-2.74), in their own order, and before the discussion of water and phase 3. WP-2.15, WP-2.32 and WP-2.34 (rescoped by P-039, D-312) stay in the polish block until WP-2.61's baseline shows what the near ground still lacks. Supersedes D-387 in this one point.
+
+**Rationale.** The geology core sets the rock that the stamps and the relief at 50 to 500 m read (P-040 integrates both as the macro and micro terrain), so micro-terrain after it builds on the final rock; the near ground is where the world shows least today.
