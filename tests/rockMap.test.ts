@@ -5,7 +5,8 @@ import { rng } from '../src/core/rng';
 import { Vec3d } from '../src/core/vec3d';
 import { lithologyByteAt } from '../src/world/geology/lithologyByte';
 import { RockFunction } from '../src/world/geology/rockAt';
-import { buildRockMap, surfaceRockAt } from '../src/world/geology/rockMap';
+import { BASEMENT } from '../src/world/geology/record';
+import { buildRockMap, ROCK_BAND_CELLS, surfaceRockAt } from '../src/world/geology/rockMap';
 import { LEGACY_ROCK, ROCK_KIND_COUNT } from '../src/world/geology/rocks';
 import { rockOf } from '../src/world/lithology';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
@@ -54,5 +55,33 @@ describe('the rock map (WP-2.70)', () => {
       if (surfaceRockAt(map, c, 3000).rock !== surfaceRockAt(map, c, 200).rock) changed++;
     }
     expect(changed).toBeGreaterThan(100);
+  });
+
+  it('band-limits the units the erosion sees, keeping wide contacts', () => {
+    // With a bed step g, no unit thinner than ROCK_BAND_CELLS · g shows (but the column's last);
+    // with a small step, the rock is the unbanded one wherever the unit is thick.
+    let limited = 0;
+    let kept = 0;
+    let thick = 0;
+    for (let c = 0; c < 6 * N * N; c += 5) {
+      for (const h of [200, 1200, 2500]) {
+        const plain = surfaceRockAt(map, c, h);
+        const g = 40;
+        const band = surfaceRockAt(map, c, h, undefined, g);
+        if (band.unit >= 0) {
+          const t = map.units[4 * band.unit + 1]!;
+          const col = map.cells[4 * c]! & 0xffff;
+          const last = band.unit === map.columns[2 * col]! + map.columns[2 * col + 1]! - 1;
+          expect(t >= ROCK_BAND_CELLS * g || t >= BASEMENT || last).toBe(true);
+          if (band.unit !== plain.unit) limited++;
+        }
+        if (plain.unit >= 0 && map.units[4 * plain.unit + 1]! >= ROCK_BAND_CELLS * g) {
+          thick++;
+          if (band.unit === plain.unit) kept++;
+        }
+      }
+    }
+    expect(limited).toBeGreaterThan(0);
+    expect(kept).toBe(thick);
   });
 });

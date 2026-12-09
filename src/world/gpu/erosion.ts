@@ -534,12 +534,26 @@ ${main(`  let hc = hIn[id];
 @group(0) @binding(6) var<storage, read> rain: array<f32>;
 @group(0) @binding(7) var<storage, read_write> rock: array<vec4f>;
 ${ROCK_MAP_WGSL}
+// The physical height the rock is laid out for: the landform gain over the valley floor.
+fn physAt(i: u32) -> f32 {
+  let hc = h[i];
+  var p = (hc + ${f(lf.gain - 1)} * max(hc - min(valleyFloor[i], hc), 0.0)) * RELIEF;
+  ${peak('p')}
+  return p;
+}
 ${main(`  let hc = h[id];
   if (hc <= 0.0) { rock[id] = vec4f(1.0, ${f(t.talus)}, 0.0, -1.0); return; }
-  // The physical height the rock is laid out for: the landform gain over the valley floor.
-  var p = (hc + ${f(lf.gain - 1)} * max(hc - min(valleyFloor[id], hc), 0.0)) * RELIEF;
-  ${peak('p')}
-  let s = surfaceRock(id, p);
+  let p = physAt(id);
+  // The band limit: the bed plane's step (folds, dip) to the land neighbors of the same column.
+  let col = rockColumn(id);
+  let b = rockPlane(id);
+  var g = 0.0;
+  for (var k = 0; k < 4; k++) {
+    let nb = neighbor(c, k);
+    if (nb < 0 || h[nb] <= 0.0 || rockColumn(u32(nb)) != col) { continue; }
+    g = max(g, abs(rockPlane(u32(nb)) - b));
+  }
+  let s = surfaceRock(id, p, g);
   let k = min(u32(s.x), ROCK_KINDS - 1u);
   let share = min(${f(rk.karstShare)}, ROCK_SOLUBILITY[k] * max(rain[id], 0.0) / ${f(rk.karstRain)});
   rock[id] = vec4f(ROCK_K[k] / s.y, ${f(t.talus)} * ROCK_TALUS[k] * s.y, share, f32(k));`)}`)

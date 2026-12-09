@@ -153,7 +153,8 @@ ${ROCK_MAP_WGSL}
 fn main(@builtin(global_invocation_id) gid: vec3u, @builtin(num_workgroups) nwg: vec3u) {
   let id = linearId(gid, nwg);
   if (id >= CELL_COUNT) { return; }
-  out[id] = surfaceRock(id, h[id]);
+  // A bed step for the band limit on some cells, none on others.
+  out[id] = surfaceRock(id, h[id], f32(id % 5u) * 20.0);
 }`);
     const out = gpu!.storage(8 * count);
     const bufs = [
@@ -170,7 +171,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u, @builtin(num_workgroups) nwg:
     const got = new Float32Array(await gpu!.read(out));
     let same = 0;
     for (let c = 0; c < count; c++) {
-      const cpu = surfaceRockAt(rockMap, c, heights[c]!);
+      const cpu = surfaceRockAt(rockMap, c, heights[c]!, undefined, (c % 5) * 20);
       if (got[2 * c] === cpu.rock && Math.abs(got[2 * c + 1]! - cpu.hardness) < 1e-6) same++;
     }
     expect(same / count).toBeGreaterThan(0.999);

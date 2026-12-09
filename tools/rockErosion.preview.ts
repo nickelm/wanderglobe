@@ -14,12 +14,14 @@
  * erodibility rises by at least half again from the hard to the soft cell. Along the line through
  * the pair (the cell behind the hard one, the pair, the cell beyond the soft one) the slope
  * changes by more than 0.3 (physical m per m) across one cell at a slope break; P-040 asks for
- * breaks at 60% of the contacts. Both worlds are measured on the same record and rock function.
+ * breaks at 60% of the contacts. Both worlds are measured on the same record and rock function,
+ * band-limited as the erosion sees it (`ROCK_BAND_CELLS`). One-cell bands: the share of layered
+ * land cells whose unit differs from both neighbors along a row or column, which agree (striping).
  *
  * Writes OUT/rock-erosion.md (the tables) and per seed OUT/relief-<seed>.png: three crops chosen
  * on the after world (the layered ground with the most contacts, the fold belt with the most, the
  * karst with the most soluble outcrop and springs), each as the hillshade before, after, and the
- * rock at the after surface with the springs in blue.
+ * band-limited rock the erosion sees at the after surface, breaks in red, springs in blue.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -27,6 +29,7 @@ import { join } from 'node:path';
 import { deserialize } from 'node:v8';
 import { it } from 'vitest';
 import { cubeFaceUvToDirection } from '../src/core/coords';
+import { neighborCell } from '../src/core/faceAdjacency';
 import type { CubeFace } from '../src/core/coords';
 import { hashString64 } from '../src/core/rng';
 import { DEG } from '../src/core/units';
@@ -34,7 +37,7 @@ import { Vec3d } from '../src/core/vec3d';
 import { COARSE_RESOLUTION } from '../src/world/coarsePass';
 import { GeoSetting } from '../src/world/geology/record';
 import { RockFunction } from '../src/world/geology/rockAt';
-import { buildRockMap, surfaceRockAt } from '../src/world/geology/rockMap';
+import { buildRockMap, rockBandStep, surfaceRockAt } from '../src/world/geology/rockMap';
 import type { RockMap } from '../src/world/geology/rockMap';
 import { ROCK_KIND_NAMES, ROCK_PROFILES } from '../src/world/geology/rocks';
 import type { PlanetParams } from '../src/world/params';
@@ -82,6 +85,11 @@ interface Edge {
   b2: number;
   /** Per cell: 1 at a contact's hard cell, 2 where it breaks. */
   mark: Uint8Array;
+  /** Layered land cells, and those in a one-cell band (both line neighbors in another, equal unit). */
+  layeredCells: number;
+  oneCell: number;
+  /** Per cell: the band-limited rock at the surface, as the erosion sees it. */
+  rock: Uint8Array;
 }
 
 /** P-040's edge check on heights `h` (m) with lakes `lake`. */
@@ -98,8 +106,20 @@ function edgeCheck(
   const unit = new Int32Array(h.length);
   const k = new Float32Array(h.length);
   const s = { rock: 0, hardness: 1, unit: -1 } as ReturnType<typeof surfaceRockAt>;
+  const nbs = [0, 0, 0, 0];
+  const nbh = [0, 0, 0, 0];
   for (let c = 0; c < h.length; c++) {
-    surfaceRockAt(map, c, h[c]!, s);
+    // The band-limited rock, as the erosion sees it.
+    let g = 0;
+    if (h[c]! > 0) {
+      nbs[0] = neighborCell(n, c, 1, 0);
+      nbs[1] = neighborCell(n, c, -1, 0);
+      nbs[2] = neighborCell(n, c, 0, 1);
+      nbs[3] = neighborCell(n, c, 0, -1);
+      for (let k = 0; k < 4; k++) nbh[k] = nbs[k]! >= 0 ? h[nbs[k]!]! : 0;
+      g = rockBandStep(map, c, nbs, nbh);
+    }
+    surfaceRockAt(map, c, h[c]!, s, g);
     rock[c] = s.rock;
     unit[c] = s.unit;
     k[c] = ROCK_PROFILES[s.rock]!.k / s.hardness;
@@ -141,7 +161,29 @@ function edgeCheck(
           } else mark[a] ||= 1;
         }
       }
-  return { contacts, breaks, b1, b2, mark };
+  // Grid-scale striping: a cell whose unit differs from both neighbors along a line, which agree.
+  let layeredCells = 0;
+  let oneCell = 0;
+  for (let f = 0; f < 6; f++)
+    for (let j = 1; j < n - 1; j++)
+      for (let i = 1; i < n - 1; i++) {
+        const b = f * nn + j * n + i;
+        if (h[b]! <= 0 || !layered[b] || unit[b]! < 0) continue;
+        layeredCells++;
+        for (const [di, dj] of [
+          [1, 0],
+          [0, 1],
+        ] as const) {
+          const a = b - dj * n - di;
+          const c = b + dj * n + di;
+          if (h[a]! <= 0 || h[c]! <= 0 || col(a) !== col(b) || col(c) !== col(b)) continue;
+          if (unit[a] === unit[c] && unit[a] !== unit[b]) {
+            oneCell++;
+            break;
+          }
+        }
+      }
+  return { contacts, breaks, b1, b2, mark, rock, layeredCells, oneCell };
 }
 
 function hillshade(
@@ -297,7 +339,7 @@ it('rock in the erosion: relief, edges, springs, lakes', { timeout: 6 * 3600_000
       edges.push(e);
       const pc = (x: number) => (e.contacts ? ((100 * x) / e.contacts).toFixed(1) : '–');
       edgeRows.push(
-        `| ${seed} | ${w.name} | ${e.contacts} | ${pc(e.b1)} | ${pc(e.b2)} | **${pc(e.breaks)}** |`,
+        `| ${seed} | ${w.name} | ${e.contacts} | ${pc(e.b1)} | ${pc(e.b2)} | **${pc(e.breaks)}** | ${((100 * e.oneCell) / Math.max(1, e.layeredCells)).toFixed(1)} |`,
       );
     }
     // The change in height on land, and the surface rock's shares after.
@@ -372,8 +414,7 @@ it('rock in the erosion: relief, edges, springs, lakes', { timeout: 6 * 3600_000
       const rockColor = (c: number): [number, number, number] => {
         if (springSet.has(c)) return [40, 140, 255];
         if (ea.mark[c] === 2) return [230, 40, 40];
-        surfaceRockAt(map, c, after.global.height[c]!, s);
-        const rgb = ROCK_KIND_RGB[s.rock] ?? [128, 128, 128];
+        const rgb = ROCK_KIND_RGB[ea.rock[c]!] ?? [128, 128, 128];
         return [rgb[0], rgb[1], rgb[2]];
       };
       tiles.push([
@@ -429,8 +470,8 @@ it('rock in the erosion: relief, edges, springs, lakes', { timeout: 6 * 3600_000
     '',
     `## The edge check (P-040: slope breaks over ${BREAK} at 60% of hard-over-soft contacts)`,
     '',
-    '| Seed | World | Contacts | Change > 0.1 % | > 0.2 % | > 0.3 % |',
-    '| ---- | ----- | -------: | -------------: | ------: | ------: |',
+    '| Seed | World | Contacts | Change > 0.1 % | > 0.2 % | > 0.3 % | One-cell bands % |',
+    '| ---- | ----- | -------: | -------------: | ------: | ------: | ---------------: |',
     ...edgeRows,
     '',
     '## Karst and costs (after)',

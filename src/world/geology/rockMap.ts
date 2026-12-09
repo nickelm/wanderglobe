@@ -94,6 +94,18 @@ export function rockMapBuffers(m: RockMap): ArrayBuffer[] {
   return [m.cells, m.intrusions, m.units, m.columns].map((a) => a.buffer as ArrayBuffer);
 }
 
+/**
+ * The band limit (WP-2.70 review): the erosion sees no unit whose outcrop band the bed plane's
+ * pattern (folds, dip) would make narrower than `ROCK_BAND_CELLS` cells of the global grid. Where
+ * the plane changes by `g` meters from a cell to its neighbor, a unit thinner than
+ * `ROCK_BAND_CELLS · g` is unresolved and gives way to the nearest resolved unit of the column;
+ * contacts between resolved units stay where they are. The surface's own slope does not count: it
+ * changes cell by cell, and a limit that followed it would itself flicker at the grid's scale
+ * (tried: one-cell bands 2.8% of layered land against 1.6%, and the edge check at 0.3 fell from
+ * 26% to 4% on seed 1983).
+ */
+export const ROCK_BAND_CELLS = 3;
+
 export interface SurfaceRock {
   rock: RockKind;
   /** The unit's hardness factor (1 for a cover or an intrusion). */
@@ -102,15 +114,48 @@ export interface SurfaceRock {
   unit: number;
 }
 
+/** The column of cell `c` (cells of one column share a bed plane), or −1 for the sea floor. */
+export function rockColumnOf(m: RockMap, c: number): number {
+  const meta = m.cells[4 * c]!;
+  return meta & OCEAN_BIT ? -1 : meta & COLUMN_MASK;
+}
+
+/**
+ * The bed plane's step `g` (m per cell) for the band limit at cell `c`: its largest change to an
+ * edge neighbor on land (`surfaces` > 0) in the same column; `neighbors` are the four edge
+ * neighbors (−1 for none). The CPU twin of the band step in the erosion's WGSL.
+ */
+export function rockBandStep(
+  m: RockMap,
+  c: number,
+  neighbors: readonly number[],
+  surfaces: readonly number[],
+): number {
+  const col = rockColumnOf(m, c);
+  if (col < 0) return 0;
+  const f = new Float32Array(m.cells.buffer, m.cells.byteOffset, m.cells.length);
+  const b = f[4 * c + 1]!;
+  let g = 0;
+  for (let k = 0; k < neighbors.length; k++) {
+    const nb = neighbors[k]!;
+    if (nb < 0 || surfaces[k]! <= 0 || rockColumnOf(m, nb) !== col) continue;
+    g = Math.max(g, Math.abs(f[4 * nb + 1]! - b));
+  }
+  return g;
+}
+
 /**
  * The rock at the surface of global cell `c` standing at height `surface` (m): the rock the
- * lithology byte maps (D-395). The CPU twin of `ROCK_MAP_WGSL`'s `surfaceRock`.
+ * lithology byte maps (D-395). The CPU twin of `ROCK_MAP_WGSL`'s `surfaceRock`. With a bed step
+ * `g` > 0 (`rockBandStep`), units thinner than `ROCK_BAND_CELLS · g` give way to the nearest
+ * thicker unit of the column: the band-limited rock the erosion sees.
  */
 export function surfaceRockAt(
   m: RockMap,
   c: number,
   surface: number,
   out: SurfaceRock = { rock: RockKind.None, hardness: 1, unit: -1 },
+  g = 0,
 ): SurfaceRock {
   const cells = m.cells;
   const f = new Float32Array(cells.buffer, cells.byteOffset + 16 * c, 4);
@@ -144,11 +189,33 @@ export function surfaceRockAt(
   const below = Math.max(0, f[1]! - h);
   let top = 0;
   let u = start;
-  for (let q = 0; q < len; q++) {
+  let q = 0;
+  for (; q < len; q++) {
     u = start + q;
     const t = m.units[4 * u + 1]!;
     if (below < top + t || t >= BASEMENT || q === len - 1) break;
     top += t;
+  }
+  const thin = Math.fround(ROCK_BAND_CELLS * g);
+  const t0 = m.units[4 * u + 1]!;
+  if (g > 0 && t0 < thin && t0 < BASEMENT && q < len - 1) {
+    // Unresolved: the nearest unit of the column at least `thin` thick (the last never ends).
+    let best = Infinity;
+    let s = 0;
+    for (let p = 0; p < len; p++) {
+      const v = start + p;
+      const t = m.units[4 * v + 1]!;
+      const last = t >= BASEMENT || p === len - 1;
+      if (t >= thin || last) {
+        const d = Math.max(s - below, last ? 0 : Math.fround(below - Math.fround(s + t)), 0);
+        if (d < best) {
+          best = d;
+          u = v;
+        }
+      }
+      if (last) break;
+      s = Math.fround(s + t);
+    }
   }
   out.rock = m.units[4 * u]! as RockKind;
   out.hardness = m.units[4 * u + 2]!;
@@ -162,7 +229,8 @@ const wgslArray = (values: readonly number[]): string =>
 /**
  * WGSL for the rock at the surface. The including kernel binds
  *   rmCells: array<vec4u>, rmIntrusions: array<vec2f>, rmUnits: array<vec4f>, rmColumns: array<vec2u>
- * and calls `surfaceRock(cell, height)`, which returns (rock, hardness); `ROCK_K`, `ROCK_TALUS`
+ * and calls `surfaceRock(cell, height, g)`, which returns (rock, hardness) (`g` the bed step of
+ * the band limit, 0 for none); `rockPlane` and `rockColumn` serve the step; `ROCK_K`, `ROCK_TALUS`
  * and `ROCK_SOLUBILITY` are P-040's profiles by rock kind (`ROCK_PROFILES`).
  */
 export const ROCK_MAP_WGSL = /* wgsl */ `
@@ -175,8 +243,17 @@ fn legacyCoverKind(k: u32) -> bool {
   return k == ${RockKind.Loess}u || k == ${RockKind.Till}u || k == ${RockKind.AshFall}u;
 }
 
-// The rock at the surface of a cell standing at height p (m), and its hardness.
-fn surfaceRock(c: u32, p: f32) -> vec2f {
+const ROCK_BAND_CELLS: f32 = ${ROCK_BAND_CELLS}.0;
+
+fn rockPlane(c: u32) -> f32 { return bitcast<f32>(rmCells[c].y); }
+fn rockColumn(c: u32) -> i32 {
+  let bits = rmCells[c].x;
+  return select(i32(bits & ${COLUMN_MASK}u), -1, (bits & ${OCEAN_BIT}u) != 0u);
+}
+
+// The rock at the surface of a cell standing at height p (m), and its hardness; with a bed step
+// g > 0 (m per cell), units thinner than ROCK_BAND_CELLS · g give way to the nearest thicker one.
+fn surfaceRock(c: u32, p: f32, g: f32) -> vec2f {
   let cell = rmCells[c];
   let bits = cell.x;
   if ((bits & ${OCEAN_BIT}u) != 0u) { return vec2f(select(0.0, ${RockKind.Basalt}.0, p > 0.0), 1.0); }
@@ -201,11 +278,29 @@ fn surfaceRock(c: u32, p: f32) -> vec2f {
   let below = max(0.0, bitcast<f32>(cell.y) - h);
   var top = 0.0;
   var u = col.x;
-  for (var q = 0u; q < col.y; q++) {
+  var q = 0u;
+  for (; q < col.y; q++) {
     u = col.x + q;
     let t = rmUnits[u].y;
     if (below < top + t || t >= ${BASEMENT}.0 || q + 1u == col.y) { break; }
     top += t;
+  }
+  let thin = ROCK_BAND_CELLS * g;
+  let t0 = rmUnits[u].y;
+  if (g > 0.0 && t0 < thin && t0 < ${BASEMENT}.0 && q + 1u < col.y) {
+    var best = 3.4e38;
+    var s = 0.0;
+    for (var p2 = 0u; p2 < col.y; p2++) {
+      let v = col.x + p2;
+      let t = rmUnits[v].y;
+      let last = t >= ${BASEMENT}.0 || p2 + 1u == col.y;
+      if (t >= thin || last) {
+        let d = max(max(s - below, select(below - (s + t), 0.0, last)), 0.0);
+        if (d < best) { best = d; u = v; }
+      }
+      if (last) { break; }
+      s += t;
+    }
   }
   let unit = rmUnits[u];
   return vec2f(unit.x, unit.z);
