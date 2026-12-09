@@ -93,7 +93,6 @@ describe('the objects shadow map', () => {
     expect(s.casters).toEqual({
       trees: true,
       buildings: false,
-      props: false,
       cover: false,
       walker: true,
     });

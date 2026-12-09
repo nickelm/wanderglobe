@@ -102,7 +102,6 @@ describe('the benchmark layer switch', () => {
       forest: { enabled: true, tiers: { enabled: u() } },
       groundCover: { enabled: true },
       grass: { mode: 'mix', contrast: u() },
-      props: { enabled: true },
       structures: { enabled: true },
       bridges: { enabled: true },
       tunnels: { enabled: true },
@@ -113,7 +112,7 @@ describe('the benchmark layer switch', () => {
       lighting: { painted: u() },
       objectShadows: {
         enabled: true,
-        casters: { trees: true, buildings: true, props: true, cover: true, walker: true },
+        casters: { trees: true, buildings: true, cover: true, walker: true },
       },
     };
     expect(switchOff(s as never, 'cover, shell')).toEqual(['cover', 'shell']);
@@ -145,7 +144,7 @@ describe('the benchmark layer switch', () => {
     expect(s.lighting.painted.value).toBe(0);
     // WP-2.78's objects' shadow map, and each kind of caster.
     expect(s.objectShadows.enabled).toBe(false);
-    expect(Object.values(s.objectShadows.casters)).toEqual([false, false, false, false, false]);
+    expect(Object.values(s.objectShadows.casters)).toEqual([false, false, false, false]);
     // WP-2.54a's vegetation in the paint: its module-wide uniforms, restored for later tests.
     const { FOREST_PAINT } = await import('../src/render/world/forest/forestPaint');
     expect(Object.values(FOREST_PAINT).map((x) => x.value)).toEqual([0, 0, 0]);

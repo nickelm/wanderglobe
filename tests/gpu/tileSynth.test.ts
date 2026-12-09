@@ -430,11 +430,23 @@ describe.skipIf(!gpu)('tile synthesis (GPU)', async () => {
   });
 
   it('rounds the crests of high mountains: no sawtooth, no summit of one sample (WP-2.40)', async () => {
-    // The highest dry cell's level-6 tile, the finest bake, as drawn at the finer levels too.
+    // The highest dry cell's level-6 tile, the finest bake, as drawn at the finer levels too,
+    // inland: since WP-2.81 a hard coast can stand as tall as an inland range (D-409), and a tile
+    // that falls to the sea measures the coast's flank, not the crests.
     const n = g!.n;
+    const inland = (c: number, r = 8) => {
+      const face = Math.floor(c / (n * n));
+      const x0 = c % n;
+      const y0 = Math.floor(c / n) % n;
+      for (let y = Math.max(0, y0 - r); y <= Math.min(n - 1, y0 + r); y++)
+        for (let x = Math.max(0, x0 - r); x <= Math.min(n - 1, x0 + r); x++)
+          if (g!.height[face * n * n + y * n + x]! <= 0) return false;
+      return true;
+    };
     let best = 0;
     for (let c = 0; c < g!.height.length; c++)
-      if (g!.height[c]! > g!.height[best]! && g!.finish.drainage.lakeDepth[c]! <= 0) best = c;
+      if (g!.height[c]! > g!.height[best]! && g!.finish.drainage.lakeDepth[c]! <= 0 && inland(c))
+        best = c;
     const top = cubeFaceUvToDirection(
       Math.floor(best / (n * n)) as CubeFace,
       ((best % n) + 0.5) / n,
