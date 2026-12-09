@@ -89,7 +89,7 @@ Phase 2's packages in the run order of D-091 (the later ones in the polish block
 | WP-2.68a | Karst towers out; seeds, maps and costs    | done   | P-040, D-318; signed off 2026-12-09: D-389 to D-391 hold.                                                                                                                                             |
 | WP-2.68b | Geology stations and the before set        | folded | P-040; folded into WP-2.69 on 2026-12-09 (D-389).                                                                                                                                                     |
 | WP-2.69  | Geological history and the rock function   | done   | P-040, D-317; signed off 2026-12-09: D-395 to D-398 hold; `GENERATOR_VERSION` 13.                                                                                                                     |
-| WP-2.70  | Rock in the erosion                        | done   | P-040; signed off 2026-12-09: D-401 to D-405 hold; `GENERATOR_VERSION` 14; follow-up current (tors and domes, forest, coasts, bench paths).                                                           |
+| WP-2.70  | Rock in the erosion                        | done   | P-040; signed off 2026-12-09: D-401 to D-405 hold. Follow-up handed over 2026-12-09: tors and domes out (D-407), the coast fix (D-408), coasts (D-409); `GENERATOR_VERSION` 15.                       |
 | WP-2.71  | Layered rock in the tile kernel            | open   | P-040.                                                                                                                                                                                                |
 | WP-2.72  | Rock signatures: fields and stamps         | later  | P-040.                                                                                                                                                                                                |
 | WP-2.73  | Karst                                      | later  | P-040, D-318, D-322; towers as stamps.                                                                                                                                                                |
@@ -102,6 +102,8 @@ Phase 2's packages in the run order of D-091 (the later ones in the polish block
 
 Open entries in `docs/decision-log.md`, each with what the code does today and a recommendation.
 
+- [ ] **D-408** the coastline is no rock contact: recommended, keep the WP-2.70 follow-up's fix (generator 15).
+- [ ] **D-409** tall and low coasts: recommended, a package that floors the landform gain's valley floor at sea level, gives hard rock a share of the sea's depth back, and gates the kernel's cliffs and beaches by rock.
 - [ ] **D-348** fewer trunks under the same dense foliage (P-041): a study before WP-2.33's collision; no recommendation yet.
 
 - [ ] **P-039** micro-terrain (`docs/proposals/P-039-micro-terrain.md`): D-313 fields and walls now on the interim cultural regions, hollow ways with phase 3; D-314 ponds now, brooks in WP-2.65 (both in the run order after the geology core, D-399). Recommended as in the proposal.
