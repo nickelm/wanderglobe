@@ -15,8 +15,9 @@
  * the pair (the cell behind the hard one, the pair, the cell beyond the soft one) the slope
  * changes by more than 0.3 (physical m per m) across one cell at a slope break; P-040 asks for
  * breaks at 60% of the contacts. Both worlds are measured on the same record and rock function,
- * band-limited as the erosion sees it (`ROCK_BAND_CELLS`). One-cell bands: the share of layered
- * land cells whose unit differs from both neighbors along a row or column, which agree (striping).
+ * band-limited and despeckled as the erosion sees it (`ROCK_BAND_CELLS`). One-cell bands: the
+ * share of layered land cells whose unit differs from both neighbors along a row or column, which
+ * agree (striping), in the band-limited rock before the despeckle removes them.
  *
  * Writes OUT/rock-erosion.md (the tables) and per seed OUT/relief-<seed>.png: three crops chosen
  * on the after world (the layered ground with the most contacts, the fold belt with the most, the
@@ -124,6 +125,52 @@ function edgeCheck(
     unit[c] = s.unit;
     k[c] = ROCK_PROFILES[s.rock]!.k / s.hardness;
   }
+  const colOf = (c: number) => map.cells[4 * c]! & 0xffff;
+  // Grid-scale striping: a cell whose unit differs from both neighbors along a line, which agree.
+  let layeredCells = 0;
+  let oneCell = 0;
+  for (let f = 0; f < 6; f++)
+    for (let j = 1; j < n - 1; j++)
+      for (let i = 1; i < n - 1; i++) {
+        const b = f * nn + j * n + i;
+        if (h[b]! <= 0 || !layered[b] || unit[b]! < 0) continue;
+        layeredCells++;
+        for (const [di, dj] of [
+          [1, 0],
+          [0, 1],
+        ] as const) {
+          const a = b - dj * n - di;
+          const c = b + dj * n + di;
+          if (h[a]! <= 0 || h[c]! <= 0 || colOf(a) !== colOf(b) || colOf(c) !== colOf(b)) continue;
+          if (unit[a] === unit[c] && unit[a] !== unit[b]) {
+            oneCell++;
+            break;
+          }
+        }
+      }
+  // The erosion's despeckle: a cell whose rock differs from both its neighbors along a row or a
+  // column, which agree, takes theirs.
+  {
+    const r0 = rock.slice();
+    const u0 = unit.slice();
+    const k0 = k.slice();
+    const same = (a: number, b: number) => r0[a] === r0[b] && k0[a] === k0[b] && u0[a] === u0[b];
+    for (let c = 0; c < h.length; c++) {
+      if (h[c]! <= 0) continue;
+      for (const [di, dj] of [
+        [1, 0],
+        [0, 1],
+      ] as const) {
+        const a = neighborCell(n, c, di, dj);
+        const b = neighborCell(n, c, -di, -dj);
+        if (a < 0 || b < 0 || h[a]! <= 0 || !same(a, b) || same(a, c)) continue;
+        rock[c] = r0[a]!;
+        unit[c] = u0[a]!;
+        k[c] = k0[a]!;
+        break;
+      }
+    }
+  }
   const mark = new Uint8Array(h.length);
   let contacts = 0;
   let breaks = 0;
@@ -159,28 +206,6 @@ function edgeCheck(
             breaks++;
             mark[a] = 2;
           } else mark[a] ||= 1;
-        }
-      }
-  // Grid-scale striping: a cell whose unit differs from both neighbors along a line, which agree.
-  let layeredCells = 0;
-  let oneCell = 0;
-  for (let f = 0; f < 6; f++)
-    for (let j = 1; j < n - 1; j++)
-      for (let i = 1; i < n - 1; i++) {
-        const b = f * nn + j * n + i;
-        if (h[b]! <= 0 || !layered[b] || unit[b]! < 0) continue;
-        layeredCells++;
-        for (const [di, dj] of [
-          [1, 0],
-          [0, 1],
-        ] as const) {
-          const a = b - dj * n - di;
-          const c = b + dj * n + di;
-          if (h[a]! <= 0 || h[c]! <= 0 || col(a) !== col(b) || col(c) !== col(b)) continue;
-          if (unit[a] === unit[c] && unit[a] !== unit[b]) {
-            oneCell++;
-            break;
-          }
         }
       }
   return { contacts, breaks, b1, b2, mark, rock, layeredCells, oneCell };

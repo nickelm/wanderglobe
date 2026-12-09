@@ -558,6 +558,28 @@ ${main(`  let hc = h[id];
   let share = min(${f(rk.karstShare)}, ROCK_SOLUBILITY[k] * max(rain[id], 0.0) / ${f(rk.karstRain)});
   rock[id] = vec4f(ROCK_K[k] / s.y, ${f(t.talus)} * ROCK_TALUS[k] * s.y, share, f32(k));`)}`)
     : null;
+  // The last of the striping: a cell whose rock differs from both its neighbors along a row or a
+  // column, which agree, takes theirs (a band one cell wide the plane's limit lets through where
+  // the surface's slope narrows it).
+  const rockDespeckle = opts.rock
+    ? gpu.kernel(`${head}
+@group(0) @binding(0) var<storage, read> rIn: array<vec4f>;
+@group(0) @binding(1) var<storage, read_write> rOut: array<vec4f>;
+${main(`  let r = rIn[id];
+  var o = r;
+  if (r.w >= 0.0) {
+    for (var k = 0; k < 4; k += 2) {
+      let a = neighbor(c, k);
+      let b = neighbor(c, k + 1);
+      if (a < 0 || b < 0) { continue; }
+      let ra = rIn[a];
+      // Same rock: K, talus and kind (the karst share follows each cell's rain).
+      let rb = rIn[b];
+      if (ra.w >= 0.0 && all(ra.xyw == rb.xyw) && any(ra.xyw != r.xyw)) { o = ra; break; }
+    }
+  }
+  rOut[id] = o;`)}`)
+    : null;
   // The smoothing of the relief above the floor, within one rock: contacts keep their steps.
   const contactBlur =
     opts.rock && rk.contactRatio > 1
@@ -603,6 +625,7 @@ ${main(`  let e = erod[id];
   const rcv = grid.map('receiver', 'u32');
   const count = grid.cellCount;
   const rock = gpu.storage(16 * count, 'erosion.rock');
+  const rockRaw = opts.rock ? gpu.storage(16 * count, 'erosion.rockRaw') : null;
   const rockMap = opts.rock
     ? [
         gpu.storageFrom(opts.rock.cells, 'rock map cells'),
@@ -629,13 +652,14 @@ ${main(`  let e = erod[id];
     }
   };
   const rockStep = () => {
-    if (rockAtSurface)
+    if (rockAtSurface && rockDespeckle && rockRaw) {
       gpu.dispatchLinear(
         rockAtSurface,
-        [grid.get('erosion.h'), grid.get('erosion.v'), ...rockMap, rain, rock],
+        [grid.get('erosion.h'), grid.get('erosion.v'), ...rockMap, rain, rockRaw],
         count,
       );
-    else
+      gpu.dispatchLinear(rockDespeckle, [rockRaw, rock], count);
+    } else
       gpu.dispatchLinear(rockLegacy, [grid.get('erosion.h'), grid.get('erodibility'), rock], count);
   };
 
@@ -814,5 +838,6 @@ ${main(`  let e = erod[id];
     grid.release(name);
   }
   rock.destroy();
+  rockRaw?.destroy();
   for (const b of rockMap) b.destroy();
 }
