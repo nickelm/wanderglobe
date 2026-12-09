@@ -2055,7 +2055,7 @@ _Note 2026-12-06:_ D-319 proposes one run order for P-039 and P-040 together (ma
 
 **Decision** (Niklas, 2026-12-09, WP-2.70 review): "tors and round granite domes go (the round hills should come from the relief)". Built in the WP-2.70 follow-up as the karst towers went in WP-2.68a (D-318): `prop-inselberg` and its far model are removed (`src/world/props.ts`, `src/data/models/prop-inselberg*.json`, `src/render/world/props/propLayer.ts`), and nothing takes their place on granite; the tile kernel's tors on the hard knolls' tops (`torHeight`, 20 m) are out too (0, the term left out of the shader; generator 11's tuning keeps its 14 m for the comparison). Pillars stay the one landform prop. Granite domes and tors return in the height field as stamps (WP-2.72).
 
-**Rationale.** The inselbergs stood on the ground as models, round and alike, 36 to 39 to a 12 km tile on the granite shields of seeds 1983, 4, 6 and 9 (`tools/domeStations.preview.ts` on generator 14), and read as placed objects rather than landforms; the kernel's tors were bumps on the knolls of the same rock. The relief, not a prop, should make round hills (D-406).
+**Rationale.** The inselbergs stood on the ground as models, round and alike, 31 to 39 to a 12 km tile on the granite shields of all five benchmark seeds (`tools/domeStations.preview.ts` on generator 14), and read as placed objects rather than landforms; the kernel's tors were bumps on the knolls of the same rock. The relief, not a prop, should make round hills (D-406).
 
 ### D-408 · 2026-12-09 · open · The coastline is no rock contact
 

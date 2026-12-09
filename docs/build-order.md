@@ -1152,6 +1152,32 @@ Signed off 2026-12-09 (WP-2.70) by Niklas: "Agree with D-401 through D-405." D-4
 
 Remove the tor and granite dome props and their models as the karst towers went in WP-2.68a. Measure the forest's share of land per biome on the five seeds on generators 13 and 14 and restore it if the geology moved it. Profile the coasts per seed (height and slope within 2 km of the sea, by rock) and report why most stand tall. Lay the benchmark paths and the saga stills out again on generator 14. **Done when:** no tors or domes in the station renders; the forest share is within a few points of generator 13 or the cause is named; the coast profile table is in the handover; the walk path has forest again.
 
+Built 2026-12-09 (the WP-2.70 follow-up), handed over (D-407 records Niklas's removal; D-408 and D-409 open; D-410 was reserved and not used); `GENERATOR_VERSION` 15. Sheets and tables in `tools/out/wp270f/`.
+
+**Tors and domes out** (D-407). `prop-inselberg` and its far model removed (`src/world/props.ts`, `src/data/models/prop-inselberg*.json`, `src/render/world/props/propLayer.ts`, `tests/props.test.ts`), nothing on granite where they stood; the tile kernel's tors on the hard knolls' tops (`torHeight` 20 m) are out (0, the term left out of the shader; generator 11's tuning keeps its own). On generator 14 the inselbergs stood 31 to 39 to a 12 km tile on the granite shields of all five benchmark seeds (`tools/domeStations.preview.ts`, run at 25f0ebd). The station sheets (`stations-<seed>-<kind>.png`, generator 14 against 15; `geologyStations.preview.ts`'s eight stations and an inselberg station each on seeds 1983, 4 and 9) show the domes before and none after, the stations otherwise alike but for the coast fix's shift on the coastal ones.
+
+**Forest.** `tools/forestShare.preview.ts` on generators 13 (a worktree at 5646063), 14 and 15: the share of land forested (density 0.42 or more, where the canopy closes) fell by 0.5 to 0.9 points on the global grid and by 0.1 to 2.5 points on 96 level-6 tiles per seed (`forest-g13-g14.md`); on generator 15, by 0.0 to 0.5 and 0.0 to 1.8 points (`forest-g13-g15.md`). Per biome the forest biomes keep their share of land within 0.5 points and their forested share within 2 points; the alpine biome gains 0.5 points of land (1.2 on generator 14). The maps (`forest-g13-g15-<seed>.png`) show losses and gains only as specks along the tree line. So the forest did not drop; the paths moved: the walk's start stands at the taiga's tree line, where its cell rose from 279 to 333 m and its tree line fell from 197 to 151 m with the valley floor, so the forest within 2 km of it went from 24.7% (already thin on generator 13; the path was laid out on generator 12) to none; the saga's start went from 12.3 to 7.5%. The eroded ground rose there with the rock in the erosion (D-405); the coast fix (below) leaves the walk's cell as it was on generator 14.
+
+**Coasts** (`tools/coastProfile.preview.ts`, `coast-g13-g15.md`, `coast-g14-g15.md`; D-408, D-409). Per seed, the global grid's coastal cells (land beside the sea) and level-6 tiles round 100 of them: the height at 150, 500, 1,000 and 2,000 m from the sea; cliffs (the shore steeper than 0.7), tall ground (25 m or more 150 m inland) and low banks (5 m or less); by rock and province. Why most coasts stand tall: the erosion leaves them at sea level (with the landform gain at 1 the coastal cells stand at 0 to 1 m, `tools/coastExperiment.preview.ts`), and the gain lifts them, since its valley floor is the lowest ground within 20 km, at a coast the sea floor, so the coast's relief counts the near sea's depth, times 11. The kernel draws the shore between a sea cell at about −3 m and a land cell hundreds of meters up 1.5 km away, and its cliff gate, read from the same slope, is open on 38 to 50% of the shore while its beaches need a gentle one. The coasts' height follows the province and the sea's depth, not the rock: granite, gneiss and schist have the lowest coasts, loess, ash, basalt, shale and sandstone the tallest. One bug, fixed (D-408): WP-2.70's smoothing within one rock left the sea's cells out of a coast's smoothing wherever the coast's rock differs from the sea's placeholder erodibility, so generator 14's coastal cells stood at a median of 449 to 1,059 m against 301 to 825 m on generator 13; on generator 15, 241 to 564 m; tall ground 150 m inland on 11 to 19% of the shore (generator 14: 20 to 29%, generator 13: 15 to 24%), low banks on 10 to 14%, cliffs about 1% (generator 14: 4 to 5%). D-409 recommends the rest as a package: the gain's floor no lower than sea level, a share of the sea's depth back on hard rock, the kernel's cliff and beach gates by rock.
+
+**Bench paths.** `tools/bench.paths.preview.ts` and `tools/saga.preview.ts` (seeds 1983 and 7) on generator 15. The walk's finder now reads the valley floor as the app's tiles do (the tree line's shift since WP-2.80) and tries up to 40 villages; on seed 1983 it runs from village 2424 over 675 m of open ground into closed forest (935 m, 170 s; before: village 2682, 510 m). The saga's village is 564, its meadow 45 m short of a forest edge; the summit, gorge and glide moved with the ground. The tunnel path is not laid out again: it needs an alignment record, and the tunnels are a known gap. The walk's shots (`paths/bench-walk-*.png`) end in front of closed conifer forest.
+
+For the G14 (PowerShell, `npm run build` and `npm run preview` first; the app builds generator 15's world on first load): the walk and saga at 2880 × 1800, the size of the WP-2.55 runs (walk 15.4 to 15.7 ms, saga 22.2 to 22.5 ms), then at full screen:
+
+```
+$env:PATHS = "walk,saga"
+$env:W = "2880"
+$env:H = "1800"
+$env:TAG = "wp270f-2880"
+npm run bench
+Remove-Item Env:W
+Remove-Item Env:H
+$env:TAG = "wp270f-full"
+npm run bench
+```
+
+Not verified: the app in a browser and the G14's times; the tunnel path; the tors, which no station frames on its own (the term is gone from the shader); the coast tables are sampled (100 tiles a seed, synthesized on lavapipe), not whole coastlines.
+
 ### WP-2.71 Layered rock in the tile kernel
 
 The stratigraphic remap on dipping, folded bed planes (caprocks, mesas, buttes, cuestas, hogbacks) in place of `hillCuestas` and the 75 m strata (`tileSynth.ts`, `landformMasks.ts`); the stratigraphic coordinate for the shader. **Done when:** a mesa edge, a cuesta and a hogback read as such from the road; tiles agree across edges and levels.
