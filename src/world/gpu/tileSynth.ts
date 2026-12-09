@@ -64,6 +64,7 @@ import { bicubicSamplerWgsl } from './gridWgsl';
 import { NOISE_WGSL, packPermutations } from './noiseWgsl';
 import { LANDFORM } from './erosion';
 import { Biome, TileCover } from '../biomes';
+import { Rock, rockOf } from '../lithology';
 import { BasinCell } from '../drainage';
 import { buildLandformMasks, LANDFORM_MASK_WGSL } from './landformMasks';
 import { canopySeed } from '../canopy';
@@ -334,13 +335,47 @@ export const TILE_SYNTH_TUNING = {
    * `beachSand` m.
    */
   cliffRelief: [25, 70] as [number, number],
-  cliffMax: 220,
+  cliffMax: 300,
   cliffPower: 0.3,
   cliffFoot: 0.4,
   beachRelief: [40, 90] as [number, number],
   beachHeight: 6,
   beachPower: 1.8,
   beachSand: 2.5,
+  /**
+   * The coast's rock (D-409, WP-2.81): how hard the shore's rock stands, per rock of the
+   * lithology byte (0 soft, 1 hard), read over the land among the four global cells round a
+   * sample. On hard rock the cliff gate opens at `coastRockRelief` of `cliffRelief`, a cliff
+   * stands at least `hardCliff` m tall (times the noise) with the height near sea level raised to
+   * `hardCliffPower`, on headlands and, by `hardHeadland`, between them, from `hardBand` of the
+   * sea proximity inland (wider than the coastal noise's band), and up to `hardRiver` of the
+   * usual reach from a river; on soft rock cliffs fade to `softCliff` of their weight, the
+   * beaches' gate opens up to `softBeach` times `beachRelief` and their flattening reaches
+   * `softBeachHeight` times `beachHeight`. `coastRock` 0 is generator 15's coast (the slope
+   * alone; with `cliffMax` 220).
+   */
+  coastRock: 1,
+  coastHard: {
+    [Rock.None]: 0,
+    [Rock.Granite]: 1,
+    [Rock.Schist]: 0.5,
+    [Rock.Sandstone]: 0.35,
+    [Rock.Shale]: 0,
+    [Rock.Limestone]: 0.85,
+    [Rock.Basalt]: 1,
+    [Rock.Ash]: 0,
+    [Rock.Loess]: 0,
+    [Rock.Till]: 0,
+  } as Record<number, number>,
+  coastRockRelief: 0.15,
+  hardCliff: 120,
+  hardHeadland: 0.5,
+  hardCliffPower: 0.15,
+  hardBand: [0.15, 0.5] as [number, number],
+  hardRiver: 0.25,
+  softCliff: 0.25,
+  softBeach: 2,
+  softBeachHeight: 2.5,
   /**
    * Marshes: on ground with aridity below `marshArid` (fading between),
    * global slope below `marshSlope` m/m, up to `marshRise` m above the water table, in
@@ -893,6 +928,12 @@ export class TileSynthesizer {
       const d = (face * dn + Math.floor(j / k)) * dn + Math.floor(i / k);
       return opts.treeline[c]! <= Math.max(0, floor[d]!);
     };
+    // Bits 8 to 15: the coast's hardness on land (D-409), 1 + 254 × hardness; 0 at sea.
+    const lith = opts.lithology;
+    const coastHard = (c: number) =>
+      lith && opts.height[c]! > 0
+        ? 1 + Math.round(254 * Math.min(1, Math.max(0, t.coastHard[rockOf(lith[c]!)] ?? 0)))
+        : 0;
     const packed = new Uint32Array(grid.cellCount * 2);
     for (let c = 0; c < grid.cellCount; c++) {
       const depth = opts.lakeDepth[c]!;
@@ -900,6 +941,7 @@ export class TileSynthesizer {
       const playa = basin === BasinCell.Playa;
       packed[c * 2] =
         opts.biome[c]! |
+        (coastHard(c) << 8) |
         (treelineLow(c) ? 1 << 19 : 0) |
         (depth > 0 || playa ? 1 << 16 : 0) |
         (basin === BasinCell.SaltLake ? 1 << 17 : 0) |
@@ -988,6 +1030,28 @@ fn lakeFraction(d: vec3f) -> f32 {
   let bilinear = mix(mix(a, b, tx), mix(c, e, tx), ty);
   let bridge = max(a * e * (1.0 - 0.7 * abs(tx - ty)), b * c * (1.0 - 0.7 * abs(tx + ty - 1.0)));
   return max(bilinear, bridge);
+}
+
+// The coast's rock hardness (D-409): bilinear over the land among the four global cells
+// around d (a sea cell carries none), 0 with no land among them.
+fn coastHardness(d: vec3f) -> f32 {
+  let face = dirFace(d);
+  let uv = projectToFace(d, face);
+  let fi = uv.x * f32(N) - 0.5;
+  let fj = uv.y * f32(N) - 0.5;
+  let i0 = i32(floor(fi));
+  let j0 = i32(floor(fj));
+  let tx = fi - floor(fi);
+  let ty = fj - floor(fj);
+  let v = vec4f(
+    f32((gMaterial[wrapCellSafe(face, i0, j0)].x >> 8u) & 0xffu),
+    f32((gMaterial[wrapCellSafe(face, i0 + 1, j0)].x >> 8u) & 0xffu),
+    f32((gMaterial[wrapCellSafe(face, i0, j0 + 1)].x >> 8u) & 0xffu),
+    f32((gMaterial[wrapCellSafe(face, i0 + 1, j0 + 1)].x >> 8u) & 0xffu));
+  let w = vec4f((1.0 - tx) * (1.0 - ty), tx * (1.0 - ty), (1.0 - tx) * ty, tx * ty)
+    * select(vec4f(0.0), vec4f(1.0), v > vec4f(0.0));
+  let sw = w.x + w.y + w.z + w.w;
+  return select(0.0, dot(w, max(v - 1.0, vec4f(0.0))) / (254.0 * sw), sw > 1e-6);
 }
 
 // The biome of the nearest land cell among the 5×5 around d; with none, one by
@@ -1430,7 +1494,10 @@ ${
   var rockyShore = 0.0;
   let coastW = select(smoothstep(0.55, 0.95, masks.w), smoothstep(0.3, 0.8, masks.z), base <= 0.0)
     * select(1.0, 0.0, lakeLevel > NO_LAKE * 0.5);
-  if (coastW > 0.0) {
+  // Hard rock's cliffs (D-409) reach farther inland than the coastal noise's band.
+  let hardBandW = select(smoothstep(${f(t.hardBand[0])}, ${f(t.hardBand[1])}, masks.w), 0.0, base <= 0.0)
+    * select(1.0, 0.0, lakeLevel > NO_LAKE * 0.5);
+  if (coastW > 0.0 || hardBandW > 0.0) {
     let ce = normalize(cross(vec3f(0.0, 1.0, 0.0), d) + vec3f(1e-7, 0.0, 0.0));
     let cn = cross(d, ce);
     let cd = 0.5 * QUARTER_PI * 2.0 / f32(N);
@@ -1459,19 +1526,30 @@ ${
     let relief = cslope * 1500.0;
     let region = noise3(d * (R / 18000.0) + vec3f(3.3, 8.1, 0.7), 512u);
     let headland = smoothstep(0.0, 0.4, cnoise + 0.35 * region);
-    let notRiver = smoothstep(riverHalf + 300.0, riverHalf + 1200.0, riverDist);
-    let cliffW = coastW * headland * notRiver
-      * smoothstep(${f(t.cliffRelief[0])}, ${f(t.cliffRelief[1])}, relief);
-    let cliffH = clamp(relief, ${f(t.cliffRelief[0])}, ${f(t.cliffMax)})
+    // The rock (D-409): hard rock stands in cliffs on lower relief, soft rock in beaches.
+    let coastRock = coastHardness(d);
+    let hardRock = ${f(lith ? t.coastRock : 0)} * coastRock;
+    let softRock = ${f(lith ? t.coastRock : 0)} * (1.0 - coastRock);
+    // A river's mouth stays open; on hard rock the cliffs close in nearer it (a gorge's mouth).
+    let riverReach = mix(1.0, ${f(t.hardRiver)}, hardRock);
+    let notRiver = smoothstep(riverHalf + 300.0 * riverReach, riverHalf + 1200.0 * riverReach, riverDist);
+    let gateScale = mix(1.0, ${f(t.coastRockRelief)}, hardRock);
+    // Hard rock's cliffs reach farther inland than the coastal noise's band.
+    let cliffBand = mix(coastW, max(coastW, hardBandW), hardRock);
+    let cliffW = cliffBand * mix(headland, 1.0, ${f(t.hardHeadland)} * hardRock) * notRiver
+      * smoothstep(${f(t.cliffRelief[0])} * gateScale, ${f(t.cliffRelief[1])} * gateScale, relief)
+      * mix(1.0, ${f(t.softCliff)}, softRock);
+    let cliffH = clamp(max(relief, ${f(t.hardCliff)} * hardRock), ${f(t.cliffRelief[0])}, ${f(t.cliffMax)})
       * (0.7 + 0.3 * noise3(d * (R / 2500.0) + vec3f(1.9, 4.4, 2.8), 512u));
     let hc = select(cliffH, ${f(t.cliffFoot)} * cliffH, h <= 0.0);
     if (cliffW > 0.0 && abs(h) < hc) {
-      let p = mix(1.0, ${f(t.cliffPower)}, cliffW);
+      let p = mix(1.0, mix(${f(t.cliffPower)}, ${f(t.hardCliffPower)}, hardRock), cliffW);
       h = sign(h) * hc * pow(abs(h) / hc, p);
     }
-    beachW = coastW * (1.0 - headland) * (1.0 - smoothstep(${f(t.beachRelief[0])}, ${f(t.beachRelief[1])}, relief))
+    let beachScale = mix(1.0, ${f(t.softBeach)}, softRock);
+    beachW = coastW * (1.0 - headland) * (1.0 - smoothstep(${f(t.beachRelief[0])} * beachScale, ${f(t.beachRelief[1])} * beachScale, relief))
       * (1.0 - smoothstep(0.35, 0.65, masks.y));
-    let hb = ${f(t.beachHeight)};
+    let hb = ${f(t.beachHeight)} * mix(1.0, ${f(t.softBeachHeight)}, softRock);
     if (beachW > 0.0 && abs(h) < hb) {
       h = sign(h) * hb * pow(abs(h) / hb, mix(1.0, ${f(t.beachPower)}, beachW));
     }

@@ -144,6 +144,24 @@ export const LANDFORM = {
    */
   peakSoftLimit: 6500,
   peakCompression: 0.4,
+  /**
+   * The coast's floor (D-409, WP-2.81). The valley floor is the lowest ground within `radius`,
+   * which at a coast is the sea floor, so the gain counted the near sea's depth into the coast's
+   * relief and lifted every coast hundreds of meters. On land the floor now stands no lower than
+   * sea level (`floorAtSea`), so a coast starts low with the land's own relief behind it; on hard
+   * rock (erodibility under `hardK`, granite, gneiss, quartzite, basalt, dolomite, massive
+   * limestone and marble) the sea's depth times `hardShare` is back in the floor, blended by the
+   * erodibility, for tall coasts and cliffs (twice the depth, which lifted every coast before:
+   * the hard coasts stand taller than generator 15's, D-406). Ground within about `mouthCells` cells of a river's
+   * mouth (drainage of `mouthFlow` km²·m/yr, from a drawn river's 20 m³/s to a large one's
+   * 300) keeps its floor at sea level, for estuaries, deltas and marsh. `floorAtSea` false is
+   * generator 15's floor.
+   */
+  floorAtSea: true,
+  hardShare: 2,
+  hardK: [0.45, 0.7] as [number, number],
+  mouthFlow: [600, 10_000] as [number, number],
+  mouthCells: 3,
 };
 
 /**
@@ -288,6 +306,43 @@ ${main(`  var sum = 2.0 * vIn[id];
     if (nb >= 0) { sum += vIn[nb]; wsum += 1.0; }
   }
   vOut[id] = sum / wsum;`)}`);
+  // The coast's floor (D-409): river mouths, a land cell by the sea with a river's drainage,
+  // spread a few cells; then on land the floor no lower than sea level but on hard rock, where a
+  // share of the sea's depth stays in it.
+  const mouthSeed = gpu.kernel(`${head}
+@group(0) @binding(0) var<storage, read> h: array<f32>;
+@group(0) @binding(1) var<storage, read> area: array<f32>;
+@group(0) @binding(2) var<storage, read_write> mouth: array<f32>;
+${main(`  var m = 0.0;
+  if (h[id] > 0.0) {
+    var bySea = false;
+    for (var k = 0; k < 8; k++) {
+      let nb = neighbor(c, k);
+      if (nb >= 0 && h[nb] <= 0.0) { bySea = true; }
+    }
+    if (bySea) { m = smoothstep(${f(lf.mouthFlow[0])}, ${f(lf.mouthFlow[1])}, area[id]); }
+  }
+  mouth[id] = m;`)}`);
+  const mouthSpread = gpu.kernel(`${head}
+@group(0) @binding(0) var<storage, read> vIn: array<f32>;
+@group(0) @binding(1) var<storage, read_write> vOut: array<f32>;
+${main(`  var m = vIn[id];
+  for (var k = 0; k < 8; k++) {
+    let nb = neighbor(c, k);
+    if (nb >= 0) { m = max(m, ${f(1 - 1 / (lf.mouthCells + 1))} * vIn[nb]); }
+  }
+  vOut[id] = m;`)}`);
+  const coastFloor = gpu.kernel(`${head}
+@group(0) @binding(0) var<storage, read> h: array<f32>;
+@group(0) @binding(1) var<storage, read> rock: array<vec4f>;
+@group(0) @binding(2) var<storage, read> mouth: array<f32>;
+@group(0) @binding(3) var<storage, read_write> valleyFloor: array<f32>;
+${main(`  let v = valleyFloor[id];
+  if (h[id] <= 0.0 || v >= 0.0) { return; }
+  // No erosion ran (rock unset, K 0): no hard rock.
+  let k = rock[id].x;
+  let hard = select(0.0, 1.0 - smoothstep(${f(lf.hardK[0])}, ${f(lf.hardK[1])}, k), k > 0.0);
+  valleyFloor[id] = v * ${f(lf.hardShare)} * hard * (1.0 - mouth[id]);`)}`);
   // Relief above the floor (0 at sea), then blurred by floorBlur, then the gain.
   const aboveFloor = gpu.kernel(`${head}
 @group(0) @binding(0) var<storage, read> h: array<f32>;
@@ -538,7 +593,8 @@ ${ROCK_MAP_WGSL}
 // The physical height the rock is laid out for: the landform gain over the valley floor.
 fn physAt(i: u32) -> f32 {
   let hc = h[i];
-  var p = (hc + ${f(lf.gain - 1)} * max(hc - min(valleyFloor[i], hc), 0.0)) * RELIEF;
+  let fl = ${lf.floorAtSea ? 'max(valleyFloor[i], 0.0)' : 'valleyFloor[i]'};
+  var p = (hc + ${f(lf.gain - 1)} * max(hc - min(fl, hc), 0.0)) * RELIEF;
   ${peak('p')}
   return p;
 }
@@ -745,6 +801,23 @@ ${main(`  let e = erod[id];
   }
   // The valley floor: the lowest ground within the landform radius, then smoothed.
   valleyFloorOf('erosion.h', 'erosion.w', 'erosion.w2');
+  if (lf.floorAtSea) {
+    // The coast's floor (D-409): erosion.h0 and erosion.h2 are free until the relief below.
+    gpu.dispatchLinear(
+      mouthSeed,
+      [grid.get('erosion.h'), grid.get('flow'), grid.get('erosion.h0')],
+      count,
+    );
+    for (let p = 0; p < 2 * lf.mouthCells; p++) {
+      gpu.dispatchLinear(mouthSpread, [grid.get('erosion.h0'), grid.get('erosion.h2')], count);
+      grid.swap('erosion.h0', 'erosion.h2');
+    }
+    gpu.dispatchLinear(
+      coastFloor,
+      [grid.get('erosion.h'), rock, grid.get('erosion.h0'), grid.get('erosion.w')],
+      count,
+    );
+  }
   gpu.dispatchLinear(
     aboveFloor,
     [grid.get('erosion.h'), grid.get('erosion.w'), grid.get('erosion.h0')],

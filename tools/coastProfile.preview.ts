@@ -8,7 +8,8 @@
  *
  * Env: SEEDS (1983,4,6,9,14), OUT (tools/out/wp270f), LABEL (g<GENERATOR_VERSION>), BEFORE (a
  * label whose OUT/coast-<label>.json exists: writes OUT/coast-<before>-<label>.md), TILES (100 level-6 tiles per
- * seed round randomly drawn coastal cells), GRES (the app's default).
+ * seed round randomly drawn coastal cells), GRES (the app's default), TUNE (a JSON of the tile
+ * kernel's tuning overrides).
  *
  * On the tiles, sea is ground at or under 0 m outside a lake; a land sample's distance to the
  * sea comes from a chamfer transform over the tile, kept only where it is shorter than the
@@ -39,7 +40,12 @@ import type { TileKey } from '../src/core/tiles';
 import { Vec3d } from '../src/core/vec3d';
 import { COARSE_RESOLUTION } from '../src/world/coarsePass';
 import { globalMapSampler } from '../src/world/edits/samplers';
-import { NO_LAKE, sampleSpacing, TileSynthesizer } from '../src/world/gpu/tileSynth';
+import {
+  NO_LAKE,
+  sampleSpacing,
+  TILE_SYNTH_TUNING,
+  TileSynthesizer,
+} from '../src/world/gpu/tileSynth';
 import { ROCK_NAMES, rockOf } from '../src/world/lithology';
 import { DEFAULT_GLOBAL_RESOLUTION, DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { PROVINCE_NAMES } from '../src/world/provinces';
@@ -204,6 +210,8 @@ it('profiles the coasts', { timeout: 7_200_000 }, async () => {
         province: f.province,
         basinCell: f.drainage.basinCell,
         basinLevel: f.drainage.basinLevel,
+        // TUNE: a JSON of TILE_SYNTH_TUNING overrides, to try the kernel's coast (WP-2.81).
+        tuning: env.TUNE ? (JSON.parse(env.TUNE) as Partial<typeof TILE_SYNTH_TUNING>) : undefined,
         index: new RiverIndex(f.rivers, {
           height: global.height,
           radius: R,
@@ -355,6 +363,44 @@ it('profiles the coasts', { timeout: 7_200_000 }, async () => {
       const a = pa[k];
       lines.push(row(`${k}${a ? ` (${pc(a.tall, a.ring)}, ${pc(a.low, a.ring)})` : ''}`, b));
     }
+  }
+  // Hard and soft rock (D-409, WP-2.81): erodibility under about 0.6 against the weak rocks.
+  const HARDNESS: Record<string, string[]> = {
+    hard: ['granite and gneiss', 'basalt', 'limestone'],
+    medium: ['schist'],
+    soft: ['sandstone', 'shale', 'volcanic ash', 'loess', 'glacial till'],
+  };
+  lines.push('', `## Hard and soft rock, per seed (${before} → ${LABEL}: tall, low)`, '');
+  lines.push(
+    '| seed | hard tall | hard low | soft tall | soft low | hard ÷ soft tall |',
+    '| --- | --- | --- | --- | --- | --- |',
+  );
+  const group = (r: SeedResult | undefined, g: string) => {
+    const b = bin();
+    for (const k of HARDNESS[g]!) if (r?.rock[k]) merge(b, r.rock[k]);
+    return b;
+  };
+  const ratio = (h: Bin, so: Bin) =>
+    h.ring && so.ring && so.tall ? (h.tall / h.ring / (so.tall / so.ring)).toFixed(1) : '–';
+  const pair = (a: Bin, b: Bin, k: 'tall' | 'low') => `${pc(a[k], a.ring)} → ${pc(b[k], b.ring)}`;
+  const all = [...B.map((r) => r.seed), 'all'];
+  for (const seed of all) {
+    const pickA = seed === 'all' ? A : A.filter((r) => r.seed === seed);
+    const pickB = seed === 'all' ? B : B.filter((r) => r.seed === seed);
+    const sum = (rs: SeedResult[], g: string) => {
+      const b = bin();
+      for (const r of rs) merge(b, group(r, g));
+      return b;
+    };
+    const [ha, sa, hb, sb] = [
+      sum(pickA, 'hard'),
+      sum(pickA, 'soft'),
+      sum(pickB, 'hard'),
+      sum(pickB, 'soft'),
+    ];
+    lines.push(
+      `| ${seed} | ${pair(ha, hb, 'tall')} | ${pair(ha, hb, 'low')} | ${pair(sa, sb, 'tall')} | ${pair(sa, sb, 'low')} | ${ratio(ha, sa)} → ${ratio(hb, sb)} |`,
+    );
   }
   writeFileSync(join(OUT, `coast-${before}-${LABEL}.md`), lines.join('\n') + '\n');
   console.log(lines.join('\n'));
