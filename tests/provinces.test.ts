@@ -49,20 +49,21 @@ describe('terrain provinces and lithology', () => {
     expect(again.maps.boundary).toEqual(w.maps.boundary);
   });
 
-  it('gates landforms by rock: karst on limestone, soft sediment on loess, layers only in sediment', () => {
+  it('gates landforms by rock: layers only in sediment, glaciated ground under till or old rock', () => {
     for (const w of worlds) {
       const m = w.maps;
       for (let c = 0; c < m.height.length; c++) {
         const l = m.lithology[c]!;
         const rock = rockOf(l);
-        if (m.province[c] === Province.KarstPlatform) expect(rock).toBe(Rock.Limestone);
-        if (m.province[c] === Province.SoftSediment) expect(rock).toBe(Rock.Loess);
+        // The byte comes from the rock function (WP-2.69): tests/geology.test.ts checks its
+        // agreement with the karst platforms and soft sediment.
         if (isLayered(l)) {
           expect([Rock.Sandstone, Rock.Shale, Rock.Limestone]).toContain(rock);
         }
         if (m.province[c] === Province.GlaciatedLowland) {
           expect(m.temperature[c]!).toBeLessThan(3);
-          expect([Rock.Till, Rock.Granite]).toContain(rock);
+          // Till where thick; else the bedrock the ice scoured.
+          expect([Rock.Loess, Rock.Ash]).not.toContain(rock);
         }
       }
     }

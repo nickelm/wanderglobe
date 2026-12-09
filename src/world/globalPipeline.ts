@@ -143,6 +143,7 @@ export async function buildGlobalWorld(
               n: T,
               province: m.province,
               lithology: m.lithology,
+              geology: tectonic.info.geology,
               seasonality: m.seasonality,
               fog: m.fog,
               ecotone: m.ecotone,

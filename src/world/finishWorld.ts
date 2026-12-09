@@ -16,6 +16,9 @@ import { extractRivers } from './rivers';
 import type { Rivers } from './rivers';
 import type { WorldSeed } from '../core/rng';
 import { segmentZones } from './zones';
+import { lithologyMap } from './geology/lithologyByte';
+import type { GeologyRecord } from './geology/record';
+import { RockFunction } from './geology/rockAt';
 import type { ZoneSettlements, Zones } from './zones';
 
 export interface FinishInput {
@@ -54,6 +57,11 @@ export interface FinishInput {
     n: number;
     province: Uint8Array;
     lithology: Uint8Array;
+    /**
+     * The geological record (WP-2.69): with it the global lithology byte is the rock function's
+     * at the eroded surface; without it (worlds stored before), the tectonic byte upsampled.
+     */
+    geology?: GeologyRecord;
     /** Climate modifiers; absent in worlds stored before them. */
     seasonality?: Float32Array;
     fog?: Float32Array;
@@ -228,7 +236,13 @@ export function finishWorld(input: FinishInput): FinishResult {
   );
   const tect = input.tectonic;
   const province = tect ? upsampleNearest(tect.province, tect.n, input.n) : undefined;
-  const lithology = tect ? upsampleNearest(tect.lithology, tect.n, input.n) : undefined;
+  const lithology = tect
+    ? tect.geology
+      ? time('lithology', () =>
+          lithologyMap(new RockFunction(tect.geology!), input.n, input.height),
+        )
+      : upsampleNearest(tect.lithology, tect.n, input.n)
+    : undefined;
   const modifiers =
     tect?.seasonality && tect.fog && tect.ecotone && lithology
       ? {

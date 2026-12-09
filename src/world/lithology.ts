@@ -1,16 +1,17 @@
 /**
- * Stage: lithology.
+ * The lithology byte and the finishing of the province map.
  *
- * Rock by province, with noise and layering, after climate. Rock sets
- * erodibility for the erosion pass, soil for biomes, rock colors for shading,
- * and gates landforms: strata, mesas and buttes only in horizontally layered
- * sedimentary rock (the `LAYERED` bit) in a dry climate, karst only in
- * limestone.
+ * The byte is a rock per cell (`Rock`, ten values, with `LAYERED` on horizontally layered
+ * sedimentary rock) that today's readers take: the erosion's erodibility, the biomes, the tile
+ * kernel's landform masks (strata, mesas and buttes only in layered sedimentary rock in a dry
+ * climate), the props and the wonders. Since WP-2.69 it is derived from the rock function at the
+ * surface (`geology/lithologyByte.ts`, D-395); the geological record holds the rock itself.
  *
- * The stage also finishes the province map: sedimentary basins whose rock is
- * limestone become karst platforms, those on loess soft sediment, and cold
- * shields and basins that an ice age would have covered become glaciated
- * lowland on glacial till.
+ * `finishProvinces` carves the province map's last three provinces, as the lithology stage did
+ * before the geology: sedimentary basins become karst platforms where a broad noise passes a
+ * threshold and soft sediment where it falls below another, and cold shields and basins that an
+ * ice age would have covered become glaciated lowland. It draws from `rng(seed, "lithology")` as
+ * before, so the provinces are what they were.
  */
 import { landformScale, PLANET_RADIUS } from '../core/units';
 import type { CubeGrid } from '../core/cubeGrid';
@@ -91,16 +92,12 @@ export const LITHOLOGY_TUNING = {
   erodibilityBlur: 6,
 };
 
-export interface Lithology {
-  /** `Rock` per cell, with `LAYERED` on horizontal sedimentary rock. */
-  lithology: Uint8Array;
-}
-
 /**
- * Assigns rock and finishes the province map in place (karst platform, soft
- * sediment, glaciated lowland).
+ * Finishes the province map in place (karst platform, soft sediment, glaciated lowland) and
+ * returns the provinces as they were before the ice ages (glaciated lowland's shield or basin),
+ * which the geology reads.
  */
-export function assignLithology(
+export function finishProvinces(
   grid: CubeGrid,
   province: Uint8Array,
   height: Float32Array,
@@ -108,70 +105,28 @@ export function assignLithology(
   r: Rng,
   characters?: CharacterMap,
   radius = PLANET_RADIUS,
-): Lithology {
+): { preGlacial: Uint8Array } {
   const L = LITHOLOGY_TUNING;
-  // Rock patches set per unit sphere at R₀: scaled, they keep their size (D-086).
+  // Patches set per unit sphere at R₀: scaled, they keep their size (D-086).
   const ls = landformScale(radius);
   const n = grid.cellCount;
   const broad = new Noise3(r.fork('broad'));
-  const fine = new Noise3(r.fork('fine'));
-  const lithology = new Uint8Array(n);
+  const preGlacial = new Uint8Array(n);
   const x = new Vec3d();
   for (let c = 0; c < n; c++) {
     grid.center(c, x);
-    const n1 = broad.fbm(x.x * 5 * ls, x.y * 5 * ls, x.z * 5 * ls, 3);
-    const n2 = fine.fbm(x.x * 17 * ls, x.y * 17 * ls, x.z * 17 * ls, 3);
     const land = height[c]! > 0;
     const fx = effectAt(characters, c);
-    let rock: number;
-    let layered = false;
     // Land outside the tectonic provinces (coastal plains on the shelf's crust) is a sedimentary basin.
     if (land && province[c] === Province.None) province[c] = Province.SedimentaryBasin;
-    switch (province[c]) {
-      case Province.YoungCollision:
-        rock = n2 > 0.35 ? Rock.Limestone : n1 > 0 ? Rock.Granite : Rock.Schist;
-        break;
-      case Province.HighPlateau:
-        if (n1 > -0.2) {
-          rock = n2 > 0 ? Rock.Sandstone : Rock.Shale;
-          layered = true;
-        } else rock = Rock.Basalt;
-        break;
-      case Province.OldMountains:
-        rock = n2 > 0.25 ? Rock.Sandstone : n1 > 0 ? Rock.Schist : Rock.Granite;
-        break;
-      case Province.Shield:
-        rock = n2 > 0.45 ? Rock.Schist : Rock.Granite;
-        break;
-      case Province.BasinAndRange:
-        rock = n2 > 0.3 ? Rock.Granite : n2 < -0.3 ? Rock.Ash : Rock.Sandstone;
-        break;
-      case Province.Rift:
-        rock = n2 > 0 ? Rock.Basalt : Rock.Ash;
-        break;
-      case Province.VolcanicArc:
-        rock = land ? (n2 > -0.2 ? Rock.Ash : Rock.Basalt) : Rock.None;
-        break;
-      case Province.Hotspot:
-        rock = land ? Rock.Basalt : Rock.None;
-        break;
-      case Province.SedimentaryBasin:
-        layered = true;
-        if (n1 > L.karstThreshold + fx.karst) {
-          rock = Rock.Limestone;
-          province[c] = Province.KarstPlatform;
-        } else if (n1 < L.loessThreshold + fx.loess) {
-          rock = Rock.Loess;
-          layered = false;
-          province[c] = Province.SoftSediment;
-        } else rock = n2 > 0 ? Rock.Sandstone : Rock.Shale;
-        break;
-      default:
-        // Land raised from ocean crust: volcanic.
-        rock = land ? Rock.Basalt : Rock.None;
+    if (province[c] === Province.SedimentaryBasin) {
+      const n1 = broad.fbm(x.x * 5 * ls, x.y * 5 * ls, x.z * 5 * ls, 3);
+      if (n1 > L.karstThreshold + fx.karst) province[c] = Province.KarstPlatform;
+      else if (n1 < L.loessThreshold + fx.loess) province[c] = Province.SoftSediment;
     }
-    // Ground an ice age would have covered: shields and basins under till.
     const pv = province[c]!;
+    preGlacial[c] = pv;
+    // Ground an ice age would have covered: shields and basins.
     if (
       land &&
       temperature[c]! < L.glaciatedBelow &&
@@ -180,15 +135,10 @@ export function assignLithology(
         pv === Province.SedimentaryBasin ||
         pv === Province.SoftSediment ||
         pv === Province.KarstPlatform)
-    ) {
+    )
       province[c] = Province.GlaciatedLowland;
-      // Thin till over the shield's bedrock; thick till over soft ground.
-      rock = pv === Province.Shield && n2 > 0 ? Rock.Granite : Rock.Till;
-      layered = false;
-    }
-    lithology[c] = rock | (layered ? LAYERED : 0);
   }
-  return { lithology };
+  return { preGlacial };
 }
 
 /**

@@ -8,6 +8,7 @@ import { COARSE_RESOLUTION } from '../world/coarsePass';
 import { finishWorld } from '../world/finishWorld';
 import type { FinishResult } from '../world/finishWorld';
 import { generateWorld, worldBuffers } from '../world/pipeline';
+import { geologyBuffers } from '../world/geology/record';
 import { riverBuffers } from '../world/rivers';
 import type { FromWorldgenWorker, ToWorldgenWorker } from './worldgenProtocol';
 
@@ -41,9 +42,13 @@ ctx.onmessage = (e) => {
       msg.resolution === COARSE_RESOLUTION
         ? built.world
         : generateWorld(msg.params, { resolution: msg.resolution, onProgress: progress });
-    ctx.postMessage({ type: 'result', id: msg.id, maps: world.maps, info: world.info, map }, [
+    const transfer = new Set<ArrayBuffer>([
       ...worldBuffers(world.maps),
       ...graphWorldBuffers(map),
+      ...(world.info.geology ? geologyBuffers(world.info.geology) : []),
+    ]);
+    ctx.postMessage({ type: 'result', id: msg.id, maps: world.maps, info: world.info, map }, [
+      ...transfer,
     ]);
   } catch (err) {
     ctx.postMessage({ type: 'error', id: msg.id, message: String(err) });

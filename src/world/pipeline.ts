@@ -19,7 +19,11 @@ import {
 } from './characters';
 import type { Character } from './characters';
 import { computeClimateModifiers } from './climateModifiers';
-import { assignLithology } from './lithology';
+import { finishProvinces } from './lithology';
+import { buildGeology, surfaceEstimate } from './geology/geologyStage';
+import { lithologyMap } from './geology/lithologyByte';
+import type { GeologyRecord } from './geology/record';
+import { RockFunction } from './geology/rockAt';
 import { assignProvinces } from './provinces';
 import { CubeGrid } from '../core/cubeGrid';
 import { rng } from '../core/rng';
@@ -67,7 +71,10 @@ export interface WorldMaps {
   biome: Uint8Array;
   /** Terrain province per cell (`Province`). */
   province: Uint8Array;
-  /** Rock per cell (`Rock`, with `LAYERED` on horizontal sedimentary rock). */
+  /**
+   * Rock per cell (`Rock`, with `LAYERED` on horizontal sedimentary rock): the lithology byte
+   * derived from the rock function at the surface the erosion will leave (D-395, D-396).
+   */
   lithology: Uint8Array;
   /** Climate modifiers: seasonality −1..1, cold-current fog 0..1, ecotone noise. */
   seasonality: Float32Array;
@@ -108,6 +115,8 @@ export interface WorldInfo {
   continents?: { character: Character; area: number; latitude: number }[];
   /** Times the distinctness check redrew a character. */
   characterRedraws?: number;
+  /** The geological record (P-040, WP-2.69); absent in worlds stored before it. */
+  geology?: GeologyRecord;
   timings: StageTiming[];
 }
 
@@ -129,6 +138,7 @@ export const PIPELINE_STAGES = [
   'elevation',
   'climate',
   'climate modifiers',
+  'geology',
   'lithology',
   'biomes',
   'distinctness',
@@ -143,6 +153,8 @@ export interface GenerateOptions {
   onProgress?: ProgressCallback;
   /** Reuse a grid of the right resolution, e.g. in tests. */
   grid?: CubeGrid;
+  /** The geology's stream name (default "geology"); tests draw it from another to check isolation. */
+  geologyStream?: string;
 }
 
 export function generateWorld(params: PlanetParams, options: GenerateOptions): World {
@@ -217,8 +229,9 @@ export function generateWorld(params: PlanetParams, options: GenerateOptions): W
       for (let c = 0; c < grid.cellCount; c++) m.moistureBias[c] = effectAt(characters, c).moisture;
       return m;
     });
-    const { lithology } = st('lithology', () =>
-      assignLithology(
+    // The province map's last three provinces, then the geological history on them.
+    const geo = st('geology', () => {
+      const { preGlacial } = finishProvinces(
         grid,
         provinces.province,
         elevation.height,
@@ -226,6 +239,30 @@ export function generateWorld(params: PlanetParams, options: GenerateOptions): W
         rng(seed, 'lithology'),
         characters,
         params.radius,
+      );
+      const record = buildGeology(
+        {
+          grid,
+          radius: params.radius,
+          seed,
+          province: provinces.province,
+          preGlacial,
+          continentalness,
+          height: elevation.height,
+          temperature: climate.temperature,
+          moisture: climate.moisture,
+          characters,
+        },
+        rng(seed, options.geologyStream ?? 'geology'),
+      );
+      return { record, preGlacial };
+    });
+    // Today's readers take the byte, at the surface the erosion will leave.
+    const lithology = st('lithology', () =>
+      lithologyMap(
+        new RockFunction(geo.record),
+        grid.n,
+        surfaceEstimate(elevation.height, geo.preGlacial),
       ),
     );
     const biome = st('biomes', () =>
@@ -235,7 +272,16 @@ export function generateWorld(params: PlanetParams, options: GenerateOptions): W
         province: provinces.province,
       }),
     );
-    return { provinces, uplift, elevation, climate, modifiers, lithology, biome };
+    return {
+      provinces,
+      uplift,
+      elevation,
+      climate,
+      modifiers,
+      geology: geo.record,
+      lithology,
+      biome,
+    };
   };
   let built = run(stage);
   // Distinctness: at most MAX_REDRAWS redraws of the smaller of the
@@ -267,7 +313,7 @@ export function generateWorld(params: PlanetParams, options: GenerateOptions): W
     }
     return count;
   });
-  const { provinces, uplift, elevation, climate, modifiers, lithology, biome } = built;
+  const { provinces, uplift, elevation, climate, modifiers, geology, lithology, biome } = built;
   options.onProgress?.('done', 1);
 
   const { landmasses } = labelLandmasses(grid, elevation.height, params.radius);
@@ -326,6 +372,7 @@ export function generateWorld(params: PlanetParams, options: GenerateOptions): W
         .map((area, k) => ({ character: character[k]!, area, latitude: continents.latitude[k]! }))
         .sort((x, y) => y.area - x.area),
       characterRedraws: redraws,
+      geology,
       timings,
     },
   };
