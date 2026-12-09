@@ -880,4 +880,130 @@ export class RiverIndex {
   }
 }
 
+/**
+ * The river segments a detail tile draws (WP-2.70 review): a migrated river winds in segments a
+ * few tens of meters long, and a coarse tile crossed by one looped over a thousand of them for
+ * every sample. Within a tile's list, runs of consecutive segments of one polyline are simplified
+ * (Douglas–Peucker) to the tile's resolution: an interior point is dropped where it lies within
+ * `chord` texels of the chord, and its width within `width` texels and both surfaces within
+ * `surface` texels (in meters) of the chord's interpolation. A level's texel shrinks by half per
+ * level, so tiles at walking height keep every point that matters.
+ */
+export const TILE_SEGMENT_TOLERANCE = { chord: 0.5, width: 0.25, surface: 0.02 };
+
+/**
+ * The records (FIELDS values each) of `ids`, sorted segment ids of one tile, simplified to a
+ * texel of `texel` meters on a planet of radius `radius`: consecutive segments of one polyline
+ * (one's end is the next one's start) merge while the chord holds them within the tolerances.
+ */
+export function simplifyTileSegments(
+  data: ArrayLike<number>,
+  ids: readonly number[],
+  texel: number,
+  radius: number,
+  tol: { chord: number; width: number; surface: number } = TILE_SEGMENT_TOLERANCE,
+): Float64Array {
+  const out: number[] = [];
+  const chordTol = (tol.chord * texel) / radius;
+  const widthTol = tol.width * texel;
+  const surfTol = tol.surface * texel;
+  // Points of a run: point 0 is the first segment's start, point i (≥ 1) segment i − 1's end.
+  const px = (run: number[], i: number, f: number): number =>
+    i === 0 ? data[run[0]! * FIELDS + f]! : data[run[i - 1]! * FIELDS + f + 3]!;
+  const width = (run: number[], i: number) =>
+    i === 0 ? data[run[0]! * FIELDS + 6]! : data[run[i - 1]! * FIELDS + 7]!;
+  const surf = (run: number[], i: number, q: 0 | 1) =>
+    i === 0 ? data[run[0]! * FIELDS + 8 + 2 * q]! : data[run[i - 1]! * FIELDS + 9 + 2 * q]!;
+  const emit = (run: number[], i: number, j: number) => {
+    out.push(
+      px(run, i, 0),
+      px(run, i, 1),
+      px(run, i, 2),
+      px(run, j, 0),
+      px(run, j, 1),
+      px(run, j, 2),
+      width(run, i),
+      width(run, j),
+      surf(run, i, 0),
+      surf(run, j, 0),
+      surf(run, i, 1),
+      surf(run, j, 1),
+    );
+  };
+  // Whether every point strictly between i and j lies within the tolerances of chord i–j; else the
+  // worst one by chord distance (or the first out of tolerance otherwise).
+  const worst = (run: number[], i: number, j: number): number => {
+    const ax = px(run, i, 0);
+    const ay = px(run, i, 1);
+    const az = px(run, i, 2);
+    const bx = px(run, j, 0) - ax;
+    const by = px(run, j, 1) - ay;
+    const bz = px(run, j, 2) - az;
+    const bb = Math.max(bx * bx + by * by + bz * bz, 1e-30);
+    let far = -1;
+    let farD = chordTol;
+    let off = -1;
+    for (let m = i + 1; m < j; m++) {
+      const dx = px(run, m, 0) - ax;
+      const dy = px(run, m, 1) - ay;
+      const dz = px(run, m, 2) - az;
+      const t = Math.min(1, Math.max(0, (dx * bx + dy * by + dz * bz) / bb));
+      const d = Math.hypot(dx - t * bx, dy - t * by, dz - t * bz);
+      if (d > farD) {
+        farD = d;
+        far = m;
+      }
+      if (off < 0) {
+        const w = width(run, i) + (width(run, j) - width(run, i)) * t;
+        const s0 = surf(run, i, 0) + (surf(run, j, 0) - surf(run, i, 0)) * t;
+        const s1 = surf(run, i, 1) + (surf(run, j, 1) - surf(run, i, 1)) * t;
+        if (
+          Math.abs(width(run, m) - w) > widthTol ||
+          Math.abs(surf(run, m, 0) - s0) > surfTol ||
+          Math.abs(surf(run, m, 1) - s1) > surfTol
+        )
+          off = m;
+      }
+    }
+    return far >= 0 ? far : off;
+  };
+  const simplify = (run: number[]) => {
+    const n = run.length; // points 0..n
+    const keep = new Uint8Array(n + 1);
+    keep[0] = keep[n] = 1;
+    const stack = [0, n];
+    while (stack.length > 0) {
+      const j = stack.pop()!;
+      const i = stack.pop()!;
+      if (j - i < 2) continue;
+      const m = worst(run, i, j);
+      if (m < 0) continue;
+      keep[m] = 1;
+      stack.push(i, m, m, j);
+    }
+    let last = 0;
+    for (let p = 1; p <= n; p++) {
+      if (!keep[p]) continue;
+      emit(run, last, p);
+      last = p;
+    }
+  };
+  let run: number[] = [];
+  for (const s of ids) {
+    const prev = run.length > 0 ? run[run.length - 1]! : -1;
+    const joined =
+      prev >= 0 &&
+      data[prev * FIELDS + 3] === data[s * FIELDS] &&
+      data[prev * FIELDS + 4] === data[s * FIELDS + 1] &&
+      data[prev * FIELDS + 5] === data[s * FIELDS + 2];
+    if (!joined && run.length > 0) {
+      simplify(run);
+      run = [];
+    }
+    run.push(s);
+  }
+  if (run.length > 0) simplify(run);
+  return Float64Array.from(out);
+}
+
 export const RIVER_SEGMENT_FIELDS = FIELDS;

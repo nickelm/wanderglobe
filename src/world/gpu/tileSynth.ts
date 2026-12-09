@@ -40,7 +40,13 @@
 import { Noise3 } from '../../core/noise';
 import { rng } from '../../core/rng';
 import type { WorldSeed } from '../../core/rng';
-import { tileSampleDirection, TILE_BORDER, TILE_STRIDE, TILE_TEXELS } from '../../core/tiles';
+import {
+  texelSizeAtLevel,
+  tileSampleDirection,
+  TILE_BORDER,
+  TILE_STRIDE,
+  TILE_TEXELS,
+} from '../../core/tiles';
 import { Vec3d } from '../../core/vec3d';
 import type { TileKey } from '../../core/tiles';
 import {
@@ -49,6 +55,7 @@ import {
   RIVER_INDEX_LEVEL,
   RIVER_SEGMENT_FIELDS,
   RiverIndex,
+  simplifyTileSegments,
 } from '../riverIndex';
 import type { GlobalGrid } from './globalGrid';
 import type { GpuContext } from './gpuContext';
@@ -1835,7 +1842,11 @@ ${
     const t = this.tuning;
     const TILE_WORDS = 12;
     const tileWords = new Int32Array(keys.length * TILE_WORDS);
-    const segIds: number[] = [];
+    // Each tile's river segments, simplified to its texel (a migrated river's fine
+    // segments would otherwise cost a coarse tile a thousand per sample).
+    const src = this.opts.index.segments.data;
+    const segRecords: Float64Array[] = [];
+    let segTotal = 0;
     const deltaIds: number[][] = [];
     keys.forEach((k, slot) => {
       if (k.level > MAX_BAKED_LEVEL) throw new RangeError(`Level ${k.level} > ${MAX_BAKED_LEVEL}`);
@@ -1843,20 +1854,28 @@ ${
         k.level >= RIVER_INDEX_LEVEL
           ? this.opts.index.forTile(k, t.riverReach, this.opts.radius)
           : [];
+      const recs = simplifyTileSegments(
+        src,
+        ids,
+        texelSizeAtLevel(k.level, this.opts.radius),
+        this.opts.radius,
+      );
+      const count = recs.length / RIVER_SEGMENT_FIELDS;
       const w = slot * TILE_WORDS;
       tileWords[w] = k.face;
       tileWords[w + 1] = k.level;
       tileWords[w + 2] = k.x;
       tileWords[w + 3] = k.y;
-      tileWords[w + 4] = segIds.length;
-      tileWords[w + 5] = ids.length;
+      tileWords[w + 4] = segTotal;
+      tileWords[w + 5] = count;
       tileWords[w + 6] = this.octavesAt(k.level);
-      segIds.push(...ids);
+      segRecords.push(recs);
+      segTotal += count;
       deltaIds.push(this.opts.index.deltasForTile(k, this.opts.radius));
     });
     // Delta records follow the segments in the same buffer (same stride), then the
     // settlements' (WP-2.41).
-    let deltaAt = segIds.length;
+    let deltaAt = segTotal;
     deltaIds.forEach((ids, slot) => {
       tileWords[slot * TILE_WORDS + 7] = deltaAt;
       tileWords[slot * TILE_WORDS + 8] = ids.length;
@@ -1869,15 +1888,14 @@ ${
       tileWords[slot * TILE_WORDS + 10] = ids.length;
       settleAt += ids.length;
     });
-    const src = this.opts.index.segments.data;
     const segData = new Float32Array(Math.max(1, settleAt) * RIVER_SEGMENT_FIELDS);
-    segIds.forEach((s, i) => {
-      for (let k = 0; k < RIVER_SEGMENT_FIELDS; k++) {
-        segData[i * RIVER_SEGMENT_FIELDS + k] = src[s * RIVER_SEGMENT_FIELDS + k]!;
-      }
-    });
+    let segAt = 0;
+    for (const recs of segRecords) {
+      segData.set(recs, segAt);
+      segAt += recs.length;
+    }
     const deltas = this.opts.index.deltas;
-    let at = segIds.length;
+    let at = segTotal;
     for (const ids of deltaIds) {
       for (const id of ids) {
         for (let k = 0; k < DELTA_FIELDS; k++) {
