@@ -1,0 +1,23 @@
+{
+  "seed": "1983",
+  "generatorVersion": 12,
+  "globalResolution": 512,
+  "name": "walk-g12",
+  "description": "Kept for the frame time (WP-2.81): the walk as laid out on generator 12 and flown after WP-2.55 (15.4 to 15.7 ms of GPU time on the G14 at 2880 x 1800), on the world of today. From village 2682 over open ground into closed forest: the edge 250 m out, 510 m at 5.5 m/s on a heading of 180°",
+  "keys": [
+    {
+      "t": 0,
+      "lat": -0.9874074894633483,
+      "lon": 2.863772327062541,
+      "height": 2,
+      "pitch": -0.12
+    },
+    {
+      "t": 92.73,
+      "lat": -0.9884274894633487,
+      "lon": 2.863772327062541,
+      "height": 2,
+      "pitch": -0.12
+    }
+  ]
+}

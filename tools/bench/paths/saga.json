@@ -2,7 +2,7 @@
   "name": "saga",
   "description": "The painted saga's benchmark path (WP-2.49, P-037): across the green of village 564 on foot to a meadow 45 m short of a forest edge (105 m), a ride up a rise 26 m over it (382 m at 15.0 m/s), facing the sun 10° up, then a glide 300 m up at 30 m/s toward the range 34 km off",
   "seed": "1983",
-  "generatorVersion": 15,
+  "generatorVersion": 16,
   "globalResolution": 512,
   "hour": 17.97,
   "keys": [
