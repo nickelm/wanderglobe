@@ -12,7 +12,8 @@
  *
  * On the tiles, sea is ground at or under 0 m outside a lake; a land sample's distance to the
  * sea comes from a chamfer transform over the tile, kept only where it is shorter than the
- * distance to the tile's edge (sea beyond the edge is not seen). Per shore (land samples within
+ * distance to the tile's edge (sea beyond the edge is not seen); a sample in a sea cell is binned
+ * by the highest land cell beside it. Per shore (land samples within
  * 70 m of the sea) and per ring 100 to 200 m inland:
  * - cliff: the shore sample's slope is at least 0.7 m/m (35°);
  * - tall: the ring stands 25 m or more above the sea; low bank: 5 m or less;
@@ -143,11 +144,24 @@ it('profiles the coasts', { timeout: 7_200_000 }, async () => {
         rock: {},
         province: {},
       };
-      const binsAt = (c: number) => [
-        res.all,
-        (res.rock[ROCK_NAMES[rockOf(lith[c]!)]!] ??= bin()),
-        (res.province[PROVINCE_NAMES[prov[c]!]!] ??= bin()),
-      ];
+      // A shore sample in a sea cell takes the rock and province of the highest land beside it.
+      const landOf = (c: number) => {
+        if (global.height[c]! > 0) return c;
+        let best = c;
+        for (let k = 0; k < 8; k++) {
+          const nb = grid.neighbors8[c * 8 + k]!;
+          if (nb >= 0 && global.height[nb]! > Math.max(0, global.height[best]!)) best = nb;
+        }
+        return best;
+      };
+      const binsAt = (c0: number) => {
+        const c = landOf(c0);
+        return [
+          res.all,
+          (res.rock[ROCK_NAMES[rockOf(lith[c]!)]!] ??= bin()),
+          (res.province[PROVINCE_NAMES[prov[c]!]!] ??= bin()),
+        ];
+      };
       const sea = (c: number) => global.height[c]! <= 0 && !(lake[c]! > 0);
       const coastal: number[] = [];
       for (let c = 0; c < grid.cellCount; c++) {
