@@ -199,7 +199,8 @@ export const ROCK_EROSION = {
   /**
    * The landform gain's smoothing of the relief above the valley floor stops at rock contacts:
    * neighbors whose erodibility differs by more than this factor are left out, so a scarp where
-   * hard rock meets soft keeps its step through the gain (0: smooth across, as without rock).
+   * hard rock meets soft keeps its step through the gain (0: smooth across, as without rock). The
+   * coastline is no contact: the sea's zero relief is always in the smoothing (D-408).
    */
   contactRatio: 1.5,
 };
@@ -581,6 +582,9 @@ ${main(`  let r = rIn[id];
   rOut[id] = o;`)}`)
     : null;
   // The smoothing of the relief above the floor, within one rock: contacts keep their steps.
+  // The sea is no rock (its K of 1 is a placeholder): a coast's cells smooth with the sea's
+  // zero relief as before the rock (generator 13), or hard-rock coasts would keep the gain's
+  // full relief at the shore and stand half as tall again (the WP-2.70 follow-up, D-408).
   const contactBlur =
     opts.rock && rk.contactRatio > 1
       ? gpu.kernel(`${head}
@@ -592,7 +596,7 @@ ${main(`  var sum = 2.0 * vIn[id];
   let kc = log(rock[id].x);
   for (var k = 0; k < 8; k++) {
     let nb = neighbor(c, k);
-    if (nb >= 0 && abs(log(rock[nb].x) - kc) <= ${f(Math.log(rk.contactRatio))}) { sum += vIn[nb]; wsum += 1.0; }
+    if (nb >= 0 && (rock[nb].w < 0.0 || abs(log(rock[nb].x) - kc) <= ${f(Math.log(rk.contactRatio))})) { sum += vIn[nb]; wsum += 1.0; }
   }
   vOut[id] = sum / wsum;`)}`)
       : null;
