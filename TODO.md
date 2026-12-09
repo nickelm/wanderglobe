@@ -1,6 +1,6 @@
 # TODO
 
-The live list. Detail lives in `docs/build-order.md` (packages) and `docs/decision-log.md` (decisions); this file says where things stand. Updated 2026-12-08.
+The live list. Detail lives in `docs/build-order.md` (packages) and `docs/decision-log.md` (decisions); this file says where things stand. Updated 2026-12-09.
 
 ## Now: Phase 2, Walkable World
 
@@ -88,7 +88,7 @@ Phase 2's packages in the run order of D-091 (the later ones in the polish block
 | WP-2.27  | Gamepad                                    | later   | P-019 package 8.                                                                                                                                                                                      |
 | WP-2.68a | Karst towers out; seeds, maps and costs    | done    | P-040, D-318; signed off 2026-12-09: D-389 to D-391 hold.                                                                                                                                             |
 | WP-2.68b | Geology stations and the before set        | folded  | P-040; folded into WP-2.69 on 2026-12-09 (D-389).                                                                                                                                                     |
-| WP-2.69  | Geological history and the rock function   | current | P-040, D-317.                                                                                                                                                                                         |
+| WP-2.69  | Geological history and the rock function   | current | P-040, D-317; built 2026-12-09, handed over; D-395 to D-398 open; `GENERATOR_VERSION` 13.                                                                                                             |
 | WP-2.70  | Rock in the erosion                        | open    | P-040.                                                                                                                                                                                                |
 | WP-2.71  | Layered rock in the tile kernel            | open    | P-040.                                                                                                                                                                                                |
 | WP-2.72  | Rock signatures: fields and stamps         | later   | P-040.                                                                                                                                                                                                |
@@ -102,6 +102,7 @@ Phase 2's packages in the run order of D-091 (the later ones in the polish block
 
 Open entries in `docs/decision-log.md`, each with what the code does today and a recommendation.
 
+- [ ] **D-395 to D-398** WP-2.69, the geology: the lithology byte derived from the rock function for today's readers (D-395), the stage after the climate modifiers with the datums at an estimate of the eroded surface (D-396), the record's shape (D-397), today's landforms changing with the derived byte (D-398). Recommended: keep each until WP-2.70 to WP-2.72 move the readers onto the rock function.
 - [ ] **D-348** fewer trunks under the same dense foliage (P-041): a study before WP-2.33's collision; no recommendation yet.
 
 - [ ] **P-039** micro-terrain (`docs/proposals/P-039-micro-terrain.md`): D-313 fields and walls now on the interim cultural regions, hollow ways with phase 3; D-314 ponds now, brooks in WP-2.65 (both in the later polish block, D-387). Recommended as in the proposal.

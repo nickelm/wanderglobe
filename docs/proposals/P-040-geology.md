@@ -1,6 +1,6 @@
 # P-040: Geology: rock with a history
 
-Status: in build order (D-317, D-318 and D-320 to D-322 hold; D-319 superseded by D-387: WP-2.68 to WP-2.71 and WP-2.74 before phase 3, the rest in phase 2's later polish block; WP-2.68a built 2026-12-08)
+Status: in build order (D-317, D-318 and D-320 to D-322 hold; D-319 superseded by D-387: WP-2.68 to WP-2.71 and WP-2.74 before phase 3, the rest in phase 2's later polish block; WP-2.68a built 2026-12-08, signed off 2026-12-09; WP-2.69 built 2026-12-09, the stage placed after the climate modifiers, D-396)
 Date: 2026-12-06
 Origin: Niklas, 2026-12-06: "replace the uniform, fairly vanilla mountains with distinct geology that shapes landforms, looks, ecology, culture and narrative"; the karst towers "look bad and should be removed"
 Phase: 2 (the physical layer and its look), 3 (the historian reads the rock), 4 (the director's signatures and nudges), 6 and 7 (resources, gathering, mines as dungeons)
