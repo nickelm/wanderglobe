@@ -21,7 +21,7 @@ import { join } from 'node:path';
 import { it } from 'vitest';
 import { directionToCubeFace } from '../src/core/coords';
 import type { CubeFace } from '../src/core/coords';
-import { tileKey, TILE_TEXELS } from '../src/core/tiles';
+import { texelSizeAtLevel, tileKey, TILE_TEXELS } from '../src/core/tiles';
 import type { TileKey } from '../src/core/tiles';
 import { Vec3d } from '../src/core/vec3d';
 import { PROVINCE_COLORS, ROCK_COLORS } from '../src/render/common/cellColors';
@@ -34,7 +34,7 @@ import { DEFAULT_GLOBAL_RESOLUTION, DEFAULT_PLANET_PARAMS } from '../src/world/p
 import { propChance, PROP_STRIDE } from '../src/world/props';
 import type { PropKind } from '../src/world/props';
 import { Province, PROVINCE_NAMES } from '../src/world/provinces';
-import { RiverIndex } from '../src/world/riverIndex';
+import { RiverIndex, RIVER_SEGMENT_FIELDS, simplifyTileSegments } from '../src/world/riverIndex';
 import { cellCenterDirection } from '../src/world/rivers';
 import { buildWorld } from '../src/world/worldBuild';
 import { worldKey } from '../src/world/worldStore';
@@ -303,7 +303,22 @@ it('geology baseline', async () => {
         if (round > 0) times.push((performance.now() - t0) / keys.length);
       }
       times.sort((a, b) => a - b);
-      timingLine = `Level-6 tile synthesis on seed ${name}: ${times[1]!.toFixed(1)} ms a tile (median of 3 rounds of ${keys.length} land tiles in a batch, on this machine's adapter).`;
+      // River segments per tile: those within reach, and those the kernel loops over (simplified).
+      let rawMax = 0;
+      let simpleMax = 0;
+      let rawSum = 0;
+      let simpleSum = 0;
+      for (const k of keys) {
+        const ids = index.forTile(k, synth.tuning.riverReach, R);
+        const m =
+          simplifyTileSegments(index.segments.data, ids, texelSizeAtLevel(k.level, R), R).length /
+          RIVER_SEGMENT_FIELDS;
+        rawMax = Math.max(rawMax, ids.length);
+        simpleMax = Math.max(simpleMax, m);
+        rawSum += ids.length;
+        simpleSum += m;
+      }
+      timingLine = `Level-6 tile synthesis on seed ${name}: ${times[1]!.toFixed(1)} ms a tile (median of 3 rounds of ${keys.length} land tiles in a batch, on this machine's adapter). River segments a tile: ${(rawSum / keys.length).toFixed(0)} within reach on average (at most ${rawMax}), ${(simpleSum / keys.length).toFixed(0)} drawn (at most ${simpleMax}).`;
       console.log(timingLine);
       synth.dispose();
     }
