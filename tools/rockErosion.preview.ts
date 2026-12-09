@@ -194,6 +194,7 @@ function hillshade(
 function bestWindow(
   score: Float32Array,
   n: number,
+  taken: readonly { face: number; i0: number; j0: number }[] = [],
 ): { face: number; i0: number; j0: number; sum: number } {
   const nn = n * n;
   let best = { face: 0, i0: 0, j0: 0, sum: -1 };
@@ -214,7 +215,10 @@ function bestWindow(
           I[j0 * (n + 1) + i0 + WIN]! -
           I[(j0 + WIN) * (n + 1) + i0]! +
           I[j0 * (n + 1) + i0]!;
-        if (s > best.sum) best = { face: f, i0, j0, sum: s };
+        const overlaps = taken.some(
+          (t) => t.face === f && Math.abs(t.i0 - i0) < WIN && Math.abs(t.j0 - j0) < WIN,
+        );
+        if (s > best.sum && !overlaps) best = { face: f, i0, j0, sum: s };
       }
   }
   return best;
@@ -344,11 +348,19 @@ it('rock in the erosion: relief, edges, springs, lakes', { timeout: 6 * 3600_000
       }
       scoreKarst[c] = solubleMap[c]! + (springSet.has(c) ? 20 : 0);
     }
-    const crops = [
-      { name: 'LAYERED', w: bestWindow(scoreLayered, n) },
-      { name: 'FOLD BELT', w: bestWindow(scoreFold, n) },
-      { name: 'KARST', w: bestWindow(scoreKarst, n) },
-    ];
+    // Each crop away from the ones before it.
+    const taken: { face: number; i0: number; j0: number }[] = [];
+    const crops = (
+      [
+        ['LAYERED', scoreLayered],
+        ['FOLD BELT', scoreFold],
+        ['KARST', scoreKarst],
+      ] as const
+    ).map(([name, score]) => {
+      const w = bestWindow(score, n, taken);
+      if (w.sum > 0) taken.push(w);
+      return { name, w };
+    });
     const tiles: (Uint8Array | null)[][] = [];
     const cropRows: string[] = [];
     for (const { name, w } of crops) {
