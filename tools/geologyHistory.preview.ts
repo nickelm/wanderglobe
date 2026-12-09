@@ -44,32 +44,9 @@ import { buildWorld } from '../src/world/worldBuild';
 import { testGpu } from '../tests/gpu/device';
 import { encodePng, decodePng } from './png';
 import { previewWorld } from './previewWorld';
+import { ROCK_KIND_RGB } from './rockColors';
 import { composeSheet, drawText } from './sheet';
 
-/** P-040's first shade per rock (the color table), covers in soft earth tones; sRGB 0..255. */
-export const ROCK_KIND_RGB: readonly [number, number, number][] = [
-  [46, 56, 71], // none: sea
-  [0xb4, 0xad, 0xa3], // granite
-  [0x8f, 0x8a, 0x84], // gneiss
-  [0x7c, 0x7f, 0x72], // schist
-  [0x4f, 0x56, 0x60], // slate
-  [0xe0, 0xdc, 0xd2], // quartzite
-  [0xec, 0xe9, 0xe2], // marble
-  [0xc9, 0xa7, 0x7a], // sandstone (buff; red tints below)
-  [0x7a, 0x6e, 0x62], // shale
-  [0xd8, 0xd2, 0xc2], // limestone
-  [0xe4, 0xdd, 0xcc], // dolomite
-  [0xd9, 0xc6, 0xd6], // evaporite
-  [0x3a, 0x36, 0x34], // basalt
-  [0xc9, 0xb6, 0x8a], // tuff
-  [0x5f, 0x6e, 0x57], // serpentine
-  [0xa8, 0x92, 0x7a], // conglomerate
-  [0xb9, 0xb2, 0x8c], // alluvium
-  [0xd6, 0xc2, 0x8a], // loess
-  [0x9c, 0xa3, 0x95], // till
-  [0x8f, 0x86, 0x7c], // ash fall
-  [0xe8, 0xcf, 0x92], // dune sand
-];
 /** Red sandstone and conglomerate (tints 1 and 3). */
 const RED: [number, number, number] = [0xb0, 0x6a, 0x3a];
 /** Limestone and dolomite read close to marble on a map: a faint blue cast tells them apart. */
