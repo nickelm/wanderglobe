@@ -1178,6 +1178,12 @@ npm run bench
 
 Not verified: the app in a browser and the G14's times; the tunnel path; the tors, which no station frames on its own (the term is gone from the shader); the coast tables are sampled (100 tiles a seed, synthesized on lavapipe), not whole coastlines.
 
+**Signed off** 2026-12-09 (Niklas: "Signing off, please proceed."): D-407 holds; D-408 and D-409 hold as recommended, D-409 built next as WP-2.81. The tunnel path stays as it was. On the G14 at 2880 × 1800 (Chromium, NVIDIA; `tools/out/bench-*-browser-wp270f-2880.json`): the walk 26.0 ms of GPU time (p95 40.0), the saga 35.8 ms (p95 49.0), against 15.4 to 15.7 and 22.2 to 22.5 ms at the same size after WP-2.55; both paths moved since, so WP-2.81 finds where the time went. Niklas's notes: the terrain is progressing; the walk and the saga show alike surroundings, and he doubts the forest's account; the sandstone pillars of dry layered rock (seed 1983 at −35.33°, 150.27°) read as the tors did and go too (D-411); footpaths and game trails (WP-2.6) and the other packages of the polish block are to be looked at again.
+
+### WP-2.81 Tall and low coasts; sandstone pillars out; the frame time
+
+D-409 as recommended: the landform gain's valley floor no lower than sea level on land; on hard rock a share of the sea's depth back in the floor, blended by erodibility; soft rock, deltas and river mouths low; the kernel's cliff and beach gates by rock as well as slope. The sandstone pillar props and their models out, as the tors went (D-411); the pillar-forest wonder crowds nothing until WP-2.72's stamps. The frame time: the walk's and saga's GPU time on generators 13 and 15 on the same paths, with layers off, headless, to name what grew since WP-2.69. Bumps `GENERATOR_VERSION`; the bench paths and the saga stills laid out again. **Done when:** on the five seeds about a third of the shore tall and a third low, the tall share at least twice as high on hard rock as on soft; no pillars in the station renders; the frame time's growth has a named cause, or a fix.
+
 ### WP-2.71 Layered rock in the tile kernel
 
 The stratigraphic remap on dipping, folded bed planes (caprocks, mesas, buttes, cuestas, hogbacks) in place of `hillCuestas` and the 75 m strata (`tileSynth.ts`, `landformMasks.ts`); the stratigraphic coordinate for the shader. **Done when:** a mesa edge, a cuesta and a hogback read as such from the road; tiles agree across edges and levels.
