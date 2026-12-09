@@ -1489,9 +1489,11 @@ So: every terrain face takes the smooth normal (D-226); there are no cragginess 
 
 **Decided** 2026-12-08 (Niklas: "I recommend your choices so we can sign off and proceed"): keep as recommended.
 
-### D-388 · 2026-12-08 · open · Bushes where the land has a reason: thickets, margins, verges and rocks
+### D-388 · 2026-12-08 · holds · Bushes where the land has a reason: thickets, margins, verges and rocks
 
 **Question** (Niklas, 2026-12-08, reviewing WP-2.55b: "The incidence of dark green bushes is almost too high; I see them virtually everywhere. We should tune this."). **Today** (before this change) the cover's bushes were a mix share per slot of every open cell (`groundCover.ts`): 0.02 in meadow and 0.05 in scrub, with WP-2.54b's `MORE_BUSHES` (0.022 and 0.05 more, a few on moor, fell and in the desert), and a forest's fringe added 0.06 and the understory 0.12 from a forest density of 0.2 up to the canopy's line. With five slots per 6 m cell, an open meadow held a bush about every 13 m, and since WP-2.79 drew them half as large again and darker (D-366) and they show to 450 m, they read as everywhere. **Change** (`BUSH_INCIDENCE`): the open land's bushes grow only in thickets, a pattern of two octaves of value noise (14 cells, about 84 m, and 4 cells, 24 m, at 0.28) through a ramp from 0.5 to 0.8, which leaves about 56% of open land with no bushes and 15% dense, and gives a thicket's heart 1.3 times the old scatter (about a quarter of the old number over open land); a forest's margin grows its bushes from a density of 0.3 instead of 0.2; field verges grow hedgerow bushes (0.03 per slot times the verge); scree and talus that thin into soil keep a few bushes among their rocks (0.03 per slot). The cover is placed by the renderer from the tiles and is not part of the cached world, so `GENERATOR_VERSION` stays. Counts and sheets: `tools/out/wp279a/` (index.md). **Recommendation.** Keep as built; if bushes still read as too many from afar, lower `open` before narrowing the margins, since the margins and hedgerows are where bushes belong.
+
+**Decided** 2026-12-09 (Niklas: "bush density is good"): keep as built.
 
 ## Decisions on P-027, living adventurers
 
@@ -1945,14 +1947,20 @@ _Note 2026-12-06:_ D-319 proposes one run order for P-039 and P-040 together (ma
 
 **Rationale.** Progress toward the game: the geology core changes the ground every later stage reads (the history's peoples, stone and resources, the director's zones), so it comes before the history; the polish packages refine what the player sees and can come between later packages.
 
-### D-389 · 2026-12-08 · open · WP-2.68 split into WP-2.68a and WP-2.68b
+### D-389 · 2026-12-08 · holds · WP-2.68 split into WP-2.68a and WP-2.68b
 
 **Question.** WP-2.68 removes the karst towers and makes the geology baseline: the seeds confirmed, the maps, the cost table and the station renders. The renders alone are up to five seeds times nine rock families times three distances times two suns, some 270 frames on lavapipe, a review of their own. **Today** WP-2.68a is built (the towers out, the seeds, maps and costs); WP-2.68b (the stations found and rendered as the before set) is in the build order, not started. **Recommendation.** Keep the split; run WP-2.68b before WP-2.69, since its renders are the before set every later geology package is judged against.
 
-### D-390 · 2026-12-08 · open · The karst bay wonder without its towers
+**Decided** 2026-12-09 (Niklas: "please sign off and proceed", on the recommendation to fold WP-2.68b into WP-2.69): keep the split; WP-2.68b is not run on its own, and WP-2.69 renders the stations it changes as its own before and after.
+
+### D-390 · 2026-12-08 · holds · The karst bay wonder without its towers
 
 **Question.** The karst bay is still chosen as a wonder on tropical coastal karst platforms (`wonders.ts`) and named, but without the towers it crowded it shows as a plain coast until WP-2.73 recasts it (P-040). **Today** it is chosen and named as before; nothing in the tiles shapes it. **Recommendation.** Leave the choice as it is until WP-2.73: dropping it from the candidates now would change the chosen wonders and their names (a `GENERATOR_VERSION` bump) for a few packages only.
 
-### D-391 · 2026-12-08 · open · The kernel's cost baseline for P-040's budget
+**Decided** 2026-12-09 (Niklas): keep the karst bay wonder as it is until WP-2.73 recasts it.
+
+### D-391 · 2026-12-08 · holds · The kernel's cost baseline for P-040's budget
 
 **Question.** P-040 budgets the rock remap and fields at +15% per level-6 tile on lavapipe against 60.8 ms (generator 12, WP-2.41c's 16 lowland windows on that day's container). **Today** `tools/geology.preview.ts` times 16 land tiles spread over seed 1983's land (a fixed stride over the grid) at 80.2 ms a tile on this container: other tiles (mountains among them) and another machine. **Recommendation.** Take the tool's set, re-measured in the same run as the change, as P-040's reference for WP-2.70 to WP-2.72, since a budget in percent needs before and after on one machine and one set of tiles.
+
+**Decided** 2026-12-09 (Niklas: "ok, but offline (generation) cost is a cost I am willing to pay"): the 16 land tiles are the reference for the tile kernel's cost; the budget binds the kernel that builds tiles while the game runs, while the generation of a world may cost more where the geology needs it.

@@ -86,9 +86,9 @@ Phase 2's packages in the run order of D-091 (the later ones in the polish block
 | WP-2.25  | Keybindings, settings, keyboard lock       | later   | P-019 package 6.                                                                                                                                                                                      |
 | WP-2.26  | Swimming                                   | later   | P-019 package 7.                                                                                                                                                                                      |
 | WP-2.27  | Gamepad                                    | later   | P-019 package 8.                                                                                                                                                                                      |
-| WP-2.68a | Karst towers out; seeds, maps and costs    | current | P-040, D-318; built 2026-12-08, in review: D-389 to D-391 open.                                                                                                                                       |
-| WP-2.68b | Geology stations and the before set        | next    | P-040; split 2026-12-08 (D-389).                                                                                                                                                                      |
-| WP-2.69  | Geological history and the rock function   | open    | P-040, D-317.                                                                                                                                                                                         |
+| WP-2.68a | Karst towers out; seeds, maps and costs    | done    | P-040, D-318; signed off 2026-12-09: D-389 to D-391 hold.                                                                                                                                             |
+| WP-2.68b | Geology stations and the before set        | folded  | P-040; folded into WP-2.69 on 2026-12-09 (D-389).                                                                                                                                                     |
+| WP-2.69  | Geological history and the rock function   | current | P-040, D-317.                                                                                                                                                                                         |
 | WP-2.70  | Rock in the erosion                        | open    | P-040.                                                                                                                                                                                                |
 | WP-2.71  | Layered rock in the tile kernel            | open    | P-040.                                                                                                                                                                                                |
 | WP-2.72  | Rock signatures: fields and stamps         | later   | P-040.                                                                                                                                                                                                |
@@ -101,10 +101,6 @@ Phase 2's packages in the run order of D-091 (the later ones in the polish block
 ## Decisions Needed
 
 Open entries in `docs/decision-log.md`, each with what the code does today and a recommendation.
-
-- [ ] **D-389** to **D-391** (WP-2.68a): keep the split, WP-2.68b before WP-2.69; the karst bay wonder kept until WP-2.73; the geology tool's 16 land tiles as P-040's cost reference.
-
-- [ ] **D-388** bush incidence (WP-2.79 follow-up): the open land's bushes in thickets, kept at margins, verges and rocks; recommended, keep as built (`tools/out/wp279a/`).
 
 - [ ] **D-348** fewer trunks under the same dense foliage (P-041): a study before WP-2.33's collision; no recommendation yet.
 
@@ -171,7 +167,6 @@ Decided on 2026-12-01: D-131 (the shared build budget stays at 8 ms), D-132 (zon
 
 Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): one line each, with the ids, the branch, the subject and the date. The merge that brings an id to `main` deletes its line.
 
-- D-387 to D-394: `claude/vigilant-bohr-26kl2c`, the new order (geology core, water, phase 3), bush incidence and WP-2.68, the geology baseline, 2026-12-08.
 - D-301 to D-303: held for WP-2.60, more forest (P-038): the open biomes' density, the mountain valleys, gallery forest, 2026-12-06.
 
 ## Known Gaps

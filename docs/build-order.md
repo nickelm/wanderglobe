@@ -1022,6 +1022,8 @@ npm run bench
 
 **Follow-up: bush incidence** (2026-12-08, `claude/vigilant-bohr-26kl2c`, D-388; Niklas reviewing WP-2.55b: "The incidence of dark green bushes is almost too high; I see them virtually everywhere."). The open land's bushes grow only in thickets (`BUSH_INCIDENCE` in `src/world/groundCover.ts`: two octaves of value noise over 84 m and 24 m, a ramp that leaves more than half of the open land bare, 1.3 times the old scatter at a thicket's heart); a forest's margin grows bushes from a density of 0.3 (0.2 before); field verges grow hedgerow bushes; scree and talus thinning into soil keep a few. Headless counts on seed 1983 within 400 m: the walk's start 2,287 to 715 bushes, saga 2 1,622 to 573, saga 6 2,843 to 1,058, saga 8 1,847 to 659; within 100 m of the forest edges of saga 2 and 8, 143 to 130 and 125 to 106. The cover is placed by the renderer, not stored, so `GENERATOR_VERSION` stays. `tools/render.preview.ts` gained `VIEWS=walkstart` and `COVER_COUNT=`; `tests/groundCover.test.ts` checks the thickets, the clustering and the margins, verges and rocks. Sheets: `tools/out/wp279a/` (index.md).
 
+Follow-up signed off 2026-12-09 by Niklas: "bush density is good" (D-388 holds).
+
 ### WP-2.80 The bushes' shadows, and the snow line and tree line with exposure and noise
 
 **Scope** (Niklas, 2026-12-08: WP-2.79's review and the saga stills; TODO's Known Gaps). (1) The shadows of the cover's bushes jump 2 to 3 m from their place and back for about a second, every 3 to 5 s while walking, the trees' shadows steady: find the cause before changing anything, reproduce it headless with a per-frame metric as WP-2.79 did for the carpet, say whether it predates WP-2.79, fix it with a regression test. (2) The snow line is too rigid: from afar on the saga path a range's snow line, and maybe its tree line, runs level, because exposure and noise act only in the snow's fine patches within 3 to 5.5 km. Both lines should rise and fall with the slope's exposure (shaded, pole-facing slopes hold snow lower, sunny ones higher; the tree line higher on sunny slopes and ragged, thinning into scattered stands rather than a contour) and a low-frequency noise of a few hundred meters, with one function near and far so nothing changes at a hand-over; Rule 13 holds (the shift is the climate's own variation). Tuning values named, `OFF=snowline` drawing the old behavior. Files: `src/render/world/lighting/objectShadow.ts`; `src/world/snowLine.ts`, `src/render/common/snowLineNode.ts`, `src/world/gpu/tileSynth.ts`, the land shading, the snow's depth, the forest's crowns, impostors and shell, the ground cover, the map's relief; the tools.
@@ -1098,6 +1100,8 @@ The towers, their far model, the drowned towers and the karst bay's crowding rem
 
 Built 2026-12-08 (WP-2.68a), handed over (D-389 to D-391 open). `prop-karst-tower` and its far model are gone; `propChance` returns nothing on limestone, on a karst platform and at sea, so no pillar takes a tower's place (a karst platform's layered sandstone in a desert stays bare); `PropSite` lost `karstNear` and `karstWonder`, and the app, the bench scene and the render preview no longer pass the karst bay's wonders. Props are placed by the renderer and not stored, so `GENERATOR_VERSION` stays. `tools/geology.preview.ts` on the five seeds (`tools/out/wp268/`, index.md): every seed shows what it was chosen for (1983 tropical platform, dry extension, old shield; 4 tropical platform, dry extension, young mountains; 6 two old shields and a dry extension; 9 young mountains first; 14 two tropical platforms, the largest 285,000 km²); the towers stood on 3.5 to 10.9% of land and none stands now; the kernel takes 80.2 ms a level-6 tile on lavapipe over 16 land tiles of seed 1983 (D-391); rock and province maps are 1.5 MB each per world. `MODES=lithology` in `npm run maps` already drew the coarse world's rock; the eroded grid's maps are the tool's. Tests: `tests/props.test.ts` (no tower kind or spec, nothing on limestone, a karst platform or shallow sea). Not done: a render of tower land before and after; the G14 run.
 
+Signed off 2026-12-09 (WP-2.68a) by Niklas, with the new order (D-387) and the bushes' follow-up (D-388): D-388 to D-391 hold. WP-2.68b is folded into WP-2.69 (D-389): the stations WP-2.69 changes are rendered there before and after.
+
 For the G14 (PowerShell, `npm run build` and `npm run preview` first): the props' cost should fall only where towers stood, so the walk and saga paths should equal WP-2.79's follow-up within noise:
 
 ```
@@ -1107,6 +1111,8 @@ npm run bench
 ```
 
 #### WP-2.68b The geology stations and the before set
+
+Folded into WP-2.69 on 2026-12-09 (D-389); not run on its own.
 
 `tools/geology.preview.ts` finds a station per rock family (the largest outcrop within 3 km of a road) on each seed; `VIEWS=geology` renders them from the road at walking height, from 300 m and from 3 km, at noon and at a low sun, as the before set of P-040's later packages; P-040's special views (a cuesta, a mesa edge, a stepped basalt plateau and the like) where today's world has them. **Done when:** the baseline sheets exist for the five seeds.
 
