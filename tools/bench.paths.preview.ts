@@ -99,6 +99,8 @@ it('lays out the benchmark paths', async () => {
     height: global.height,
     forest: global.finish.forest,
     treeline: global.finish.treeline,
+    // The tree line's shift reads the valley floor (WP-2.80), as the app's tiles do.
+    valleyFloor: global.finish.display.valleyFloor,
     lithology: global.finish.lithology,
     province: global.finish.province,
     basinCell: global.finish.drainage.basinCell,
@@ -157,7 +159,8 @@ it('lays out the benchmark paths', async () => {
       return best > 0.5;
     })
     .sort((a, b) => b.p.dot(main) - a.p.dot(main))
-    .slice(0, 12);
+    // The nearest first; up to 40 (12 before generator 15, which found none on seed 1983).
+    .slice(0, 40);
   let walk: BenchPath | null = null;
   for (const v of villages) {
     const ground = await groundNear(v.p, 1600);

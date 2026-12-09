@@ -1,28 +1,28 @@
 {
   "seed": "1983",
-  "generatorVersion": 12,
+  "generatorVersion": 15,
   "globalResolution": 512,
   "name": "summit",
-  "description": "Up the last 500 m (340 m of climb) to the highest land (10823 m on the level-6 tiles), then a full turn",
+  "description": "Up the last 500 m (325 m of climb) to the highest land (10887 m on the level-6 tiles), then a full turn",
   "keys": [
     {
       "t": 0,
-      "lat": -1.0160063261841217,
-      "lon": -2.747611040908374,
+      "lat": -1.0158838181988485,
+      "lon": -2.7476922737424014,
       "height": 30,
       "pitch": -0.1
     },
     {
       "t": 20,
-      "lat": -1.0163896983917802,
-      "lon": -2.7493649163279645,
+      "lat": -1.0164399461975084,
+      "lon": -2.7492704078038077,
       "height": 2,
       "pitch": -0.02
     },
     {
       "t": 60,
-      "lat": -1.0163896983917802,
-      "lon": -2.7493649163279645,
+      "lat": -1.0164399461975084,
+      "lon": -2.7492704078038077,
       "height": 2,
       "pitch": -0.02,
       "turn": 6.283185307179586

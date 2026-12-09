@@ -1,77 +1,77 @@
 {
   "name": "saga",
-  "description": "The painted saga's benchmark path (WP-2.49, P-037): across the green of village 1443 on foot to a meadow 45 m short of a forest edge (235 m), a ride up a rise 17 m over it (395 m at 15.0 m/s), facing the sun 10° up, then a glide 300 m up at 30 m/s toward the range 39 km off",
+  "description": "The painted saga's benchmark path (WP-2.49, P-037): across the green of village 564 on foot to a meadow 45 m short of a forest edge (105 m), a ride up a rise 26 m over it (382 m at 15.0 m/s), facing the sun 10° up, then a glide 300 m up at 30 m/s toward the range 34 km off",
   "seed": "1983",
-  "generatorVersion": 12,
+  "generatorVersion": 15,
   "globalResolution": 512,
-  "hour": 18.1,
+  "hour": 17.97,
   "keys": [
     {
       "t": 0,
-      "lat": -1.0548494468483,
-      "lon": -2.268948465211494,
+      "lat": -0.8750324881189528,
+      "lon": 2.6895772491669625,
       "height": 2,
       "pitch": -0.1
     },
     {
-      "t": 42.73,
-      "lat": -1.0543794468483,
-      "lon": -2.268948465211494,
+      "t": 19.09,
+      "lat": -0.8750324617140626,
+      "lon": 2.6892496217180253,
       "height": 2,
       "pitch": -0.1
     },
     {
-      "t": 44.73,
-      "lat": -1.0543794468483,
-      "lon": -2.268948465211494,
+      "t": 21.09,
+      "lat": -0.8750324617140626,
+      "lon": 2.6892496217180253,
       "height": 2,
       "pitch": -0.05,
-      "heading": -2.8198420991930897
+      "heading": -0.5516549825284763
     },
     {
-      "t": 71.08,
-      "lat": -1.0551293917320312,
-      "lon": -2.269455446137651,
+      "t": 46.53,
+      "lat": -0.8743823660058354,
+      "lon": 2.6886260547699035,
       "height": 2,
       "pitch": -0.02,
-      "heading": -2.8198420991930897
+      "heading": -0.5516549825284763
     },
     {
-      "t": 74.08,
-      "lat": -1.0551293917320312,
-      "lon": -2.269455446137651,
+      "t": 49.53,
+      "lat": -0.8743823660058354,
+      "lon": 2.6886260547699035,
       "height": 2,
       "pitch": 0.02,
-      "heading": -1.70056405305498
+      "heading": -1.7071541094705398
     },
     {
-      "t": 76.08,
-      "lat": -1.0551293917320312,
-      "lon": -2.269455446137651,
+      "t": 51.53,
+      "lat": -0.8743823660058354,
+      "lon": 2.6886260547699035,
       "height": 2,
       "pitch": 0.02,
-      "heading": -1.70056405305498
+      "heading": -1.7071541094705398
     },
     {
-      "t": 79.08,
-      "lat": -1.0551293917320312,
-      "lon": -2.269455446137651,
+      "t": 54.53,
+      "lat": -0.8743823660058354,
+      "lon": 2.6886260547699035,
       "height": 2,
       "pitch": -0.02,
       "heading": 5.585053606381854
     },
     {
-      "t": 89.08,
-      "lat": -1.0546696339758237,
-      "lon": -2.2702369269691487,
+      "t": 64.53,
+      "lat": -0.8739226504576889,
+      "lon": 2.6880251533900315,
       "height": 300,
       "pitch": -0.08,
       "heading": 5.585053606381854
     },
     {
-      "t": 109.08,
-      "lat": -1.0537493340352682,
-      "lon": -2.2717960941652566,
+      "t": 84.53,
+      "lat": -0.8730026871504442,
+      "lon": 2.6868253291798365,
       "height": 300,
       "pitch": -0.08,
       "heading": 5.585053606381854
