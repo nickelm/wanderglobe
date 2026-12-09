@@ -10,12 +10,14 @@
  * written only when it does not exist yet, so the before and after frames keep their poses),
  * STATIONS (8: how many in all), PER_SEED (2), LOW (3: how many also take a low sun),
  * BEFORE_VERSION (12: the generator whose cached worlds are the before; tools/previewWorld.ts's
- * disk cache must hold them).
+ * disk cache must hold them), REPICK (seed:kind,…: lays out those stations again in the existing
+ * file, keeping the others' poses and the entry's place and low sun).
  *
  * A station: the largest connected outcrop (global cells of one rock kind at the surface, a
  * cover where at least 8 m thick) whose cells within 3 km of a road changed their byte (rock or
  * the layered bit); the station's cell is the changed cell near a road closest to the outcrop's
- * middle. `walk` stands on the nearest road point facing it, `near` 300 m from it and 60 m up,
+ * middle. Stations and the road points they are seen from are dry in both worlds: no lake, salt
+ * lake or playa (a lake the new eroded heights fill would put the walking camera on its water). `walk` stands on the nearest road point facing it, `near` 300 m from it and 60 m up,
  * `far` 3 km from it and 500 m up, each facing it.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -70,13 +72,18 @@ it('finds the geology stations WP-2.69 changes', async () => {
   const out = env.OUT ?? join(import.meta.dirname, 'out', 'wp269');
   mkdirSync(out, { recursive: true });
   const file = join(out, 'geology-views.json');
-  if (existsSync(file)) {
+  const repick = env.REPICK
+    ? env.REPICK.split(',').map((e) => e.split(':') as [string, string])
+    : null;
+  if (existsSync(file) && !repick) {
     console.log(`${file} exists: the views keep their poses`);
     return;
   }
   const gpu = await testGpu();
   if (!gpu) throw new Error('No WebGPU adapter (Dawn) available');
-  const seeds = (env.SEEDS ?? '1983,4,6,9,14').split(',');
+  const seeds = repick
+    ? [...new Set(repick.map(([seed]) => seed))]
+    : (env.SEEDS ?? '1983,4,6,9,14').split(',');
   const gres = Number(env.GRES ?? DEFAULT_GLOBAL_RESOLUTION);
   const total = Number(env.STATIONS ?? 8);
   const perSeed = Number(env.PER_SEED ?? 2);
@@ -98,6 +105,10 @@ it('finds the geology stations WP-2.69 changes', async () => {
     const before = stored.global.finish.lithology!;
     const after = global.finish.lithology!;
     const h = global.height;
+    // Standing water in either world: a lake, a salt lake or a playa.
+    const wetIn = (g: StoredWorld['global'], c: number) =>
+      g.finish.drainage.lakeDepth[c]! > 0 || (g.finish.drainage.basinCell?.[c] ?? 0) > 0;
+    const dry = (c: number) => h[c]! > 5 && !wetIn(global, c) && !wetIn(stored.global, c);
     const n = global.n;
     const nn = n * n;
     const rocks = new RockFunction(built.world.info.geology!);
@@ -206,7 +217,7 @@ it('finds the geology stations WP-2.69 changes', async () => {
         }
       }
       next++;
-      const hits = cells.filter((c) => nearRoad[c] && changed(c) && h[c]! > 5);
+      const hits = cells.filter((c) => nearRoad[c] && changed(c) && dry(c));
       if (!hits.length) continue;
       const mid = new Vec3d();
       for (const c of cells) mid.add(dirOf(c, d));
@@ -216,8 +227,10 @@ it('finds the geology stations WP-2.69 changes', async () => {
       const prev = best.get(k);
       if (!prev || hits.length > prev.score) {
         const station = dirOf(cell);
-        let road = roadPoints[0]!;
-        for (const p of roadPoints) if (p.dot(station) > road.dot(station)) road = p;
+        let road: Vec3d | null = null;
+        for (const p of roadPoints)
+          if ((!road || p.dot(station) > road.dot(station)) && dry(cellOf(p))) road = p;
+        if (!road) continue;
         best.set(k, {
           seed: name,
           kind: k,
@@ -244,12 +257,13 @@ it('finds the geology stations WP-2.69 changes', async () => {
   // The stations: the highest scores, one family once, at most PER_SEED a seed.
   candidates.sort((a, b) => b.score - a.score);
   const chosen: Candidate[] = [];
-  for (const c of candidates) {
-    if (chosen.length >= total) break;
-    if (chosen.some((x) => x.kind === c.kind)) continue;
-    if (chosen.filter((x) => x.seed === c.seed).length >= perSeed) continue;
-    chosen.push(c);
-  }
+  if (!repick)
+    for (const c of candidates) {
+      if (chosen.length >= total) break;
+      if (chosen.some((x) => x.kind === c.kind)) continue;
+      if (chosen.filter((x) => x.seed === c.seed).length >= perSeed) continue;
+      chosen.push(c);
+    }
   const R = DEFAULT_PLANET_PARAMS.radius;
   const groundOf = (c: Candidate, p: Vec3d) => {
     const n = c.n;
@@ -259,7 +273,7 @@ it('finds the geology stations WP-2.69 changes', async () => {
     return Math.max(0, c.heights[(uv.face * n + j) * n + i]!);
   };
   const ll = (p: Vec3d) => ({ lat: Math.asin(p.y), lon: Math.atan2(p.x, p.z) });
-  const views = chosen.map((c, idx) => {
+  const viewOf = (c: Candidate, lowSun: boolean) => {
     const target = groundOf(c, c.station);
     const fromRoad = c.road.dot(c.station) < Math.cos(150 / R) ? bearing(c.road, c.station) : 0;
     const pose = (eye: Vec3d, up: number) => {
@@ -277,7 +291,7 @@ it('finds the geology stations WP-2.69 changes', async () => {
     return {
       seed: c.seed,
       kind: ROCK_KIND_NAMES[c.kind]!.replace(/ /g, '-'),
-      lowSun: idx < lows,
+      lowSun,
       changed: `${ROCK_NAMES[rockOf(c.before)]}${isLayered(c.before) ? ' (layered)' : ''} → ${ROCK_NAMES[rockOf(c.after)]}${isLayered(c.after) ? ' (layered)' : ''}`,
       outcropCells: c.outcrop,
       changedNearRoad: c.score,
@@ -285,7 +299,20 @@ it('finds the geology stations WP-2.69 changes', async () => {
       near: { ...pose(near, 60), ground: 60 },
       far: { ...pose(far, 500), ground: 500 },
     };
-  });
+  };
+  type View = ReturnType<typeof viewOf>;
+  let views: View[];
+  if (repick) {
+    views = JSON.parse(readFileSync(file, 'utf8')) as View[];
+    for (const [seed, kind] of repick) {
+      const k = views.findIndex((v) => v.seed === seed && v.kind === kind);
+      const c = candidates.find(
+        (x) => x.seed === seed && ROCK_KIND_NAMES[x.kind]!.replace(/ /g, '-') === kind,
+      );
+      if (k < 0 || !c) throw new Error(`no station ${seed}:${kind} to lay out again`);
+      views[k] = viewOf(c, views[k]!.lowSun);
+    }
+  } else views = chosen.map((c, idx) => viewOf(c, idx < lows));
   writeFileSync(file, JSON.stringify(views, null, 2) + '\n');
   console.log(`wrote ${file}: ${views.map((v) => `${v.seed} ${v.kind}`).join(', ')}`);
 }, 7_200_000);
