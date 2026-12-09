@@ -2078,3 +2078,9 @@ _Note 2026-12-06:_ D-319 proposes one run order for P-039 and P-040 together (ma
 **Decision** (Niklas, 2026-12-09, the WP-2.70 follow-up's review, with a view of seed 1983 at −35.33°, 150.27°: "I still see tors"): the sandstone pillar props (`prop-pillar` and its far model), placed in layered sandstone in dry country and crowded near pillar-forest wonders (`src/world/props.ts`), go as the tors and domes went (D-407). With them no landform prop remains. Pillars, hoodoos and buttes return in the height field: WP-2.71's layered rock cuts mesas and buttes, and WP-2.72's stamps the towers and needles. Built in WP-2.81.
 
 **Rationale.** The pillars stand on flat sand as alike, capped columns, scattered rather than cut from a scarp, and read as placed objects, as the domes did. D-406 wants such forms from the relief.
+
+### D-416 · 2026-12-09 · holds · Footpaths and more forest join the run order
+
+**Decision** (Niklas, 2026-12-09, after the WP-2.70 follow-up: "Wasn't there also more roads at smaller scale to be added? Footpaths and game trails and such? [...] Perhaps we should reevaluate some of the WP2 tasks that are off the build order", then "Yes, this sounds good to me" to the recommended order): after the geology core (WP-2.81, WP-2.71, WP-2.74) the run order to phase 3 is P-039's WP-2.61 to WP-2.64, then WP-2.60 more forest (P-038), then WP-2.6 footpaths and game trails (D-066), then WP-2.65 streams, then WP-2.66 interest validation, then the discussion of water. The rest of the polish block keeps its order (D-387).
+
+**Rationale.** Footpaths and trails need ground worth walking (the micro-terrain) and give the streams their crossings (fords, stepping stones, footbridges), so they sit between the two; more forest gives the paths something to wind through and WP-2.66 something to count. Supersedes nothing: it amends the order of D-387 and D-399.

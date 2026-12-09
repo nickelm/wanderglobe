@@ -6,7 +6,7 @@ The live list. Detail lives in `docs/build-order.md` (packages) and `docs/decisi
 
 Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/build-order.md`.
 
-**The order to phase 3** (D-387, Niklas, 2026-12-08): the bushes' incidence tuned down (a WP-2.79 follow-up, D-388); then the geology core, WP-2.68, WP-2.69, WP-2.70, WP-2.71 and WP-2.74; then P-039's micro-terrain, WP-2.61 to WP-2.66 (D-399, 2026-12-09); then a discussion of water; then phase 3. Every other open package below (status `later`) and the tunnels' fix move to the later polish block (`docs/build-order.md`, _Phase 2 polish_), which runs after phase 3 opens. Before phase 4: WP-2.5, WP-2.7, WP-2.8, WP-2.57, WP-2.66 and WP-2.77, which phase 4 reads.
+**The order to phase 3** (D-387, Niklas, 2026-12-08): the bushes' incidence tuned down (a WP-2.79 follow-up, D-388); then the geology core, WP-2.68, WP-2.69, WP-2.70, WP-2.81 (coasts, D-409), WP-2.71 and WP-2.74; then P-039's micro-terrain, WP-2.61 to WP-2.64 (D-399, 2026-12-09), WP-2.60 more forest, WP-2.6 footpaths and game trails, WP-2.65 streams and WP-2.66 interest validation (D-416, 2026-12-09); then a discussion of water; then phase 3. Every other open package below (status `later`) and the tunnels' fix move to the later polish block (`docs/build-order.md`, _Phase 2 polish_), which runs after phase 3 opens. Before phase 4: WP-2.5, WP-2.7, WP-2.8, WP-2.57, WP-2.66 and WP-2.77, which phase 4 reads.
 
 Phase 2's packages in the run order of D-091 (the later ones in the polish block's order in `docs/build-order.md`):
 
@@ -43,7 +43,7 @@ Phase 2's packages in the run order of D-091 (the later ones in the polish block
 | WP-2.36b | The dark clear and the culling by portals  | done    | P-025 package 2, second half; D-271 holds; on the G14 0.52 ms inside against 3.0 ms without the culling.                                                                                              |
 | WP-2.49  | The painted saga: bench and style frames   | done    | P-037 revised (D-291); signed off 2026-12-06: the air and the glow kept behind switches (D-323, D-325 hold, each to be switched off by the player), the strokes dropped (D-327); `tools/out/wp249c/`. |
 | WP-2.50  | Distant forest                             | done    | D-277 to D-285, D-294 to D-300 hold; signed off 2026-12-06; the G14's walk at 82 fps.                                                                                                                 |
-| WP-2.60  | More forest                                | later   | P-038: groves on the steppe, trees in mountain valleys, gallery forest; D-301 to D-303.                                                                                                               |
+| WP-2.60  | More forest                                | open    | P-038: groves on the steppe, trees in mountain valleys, gallery forest; D-301 to D-303; after WP-2.64 (D-416).                                                                                        |
 | WP-2.61  | Interest baseline                          | open    | P-039; D-307, D-309; place in the run order: D-399.                                                                                                                                                   |
 | WP-2.62  | Relief at 50 to 500 m                      | open    | P-039; D-310.                                                                                                                                                                                         |
 | WP-2.63  | Landform stamps: framework, glacial        | open    | P-039; D-311.                                                                                                                                                                                         |
@@ -69,7 +69,7 @@ Phase 2's packages in the run order of D-091 (the later ones in the polish block
 | WP-2.5   | The zone tier                              | later   | D-069.                                                                                                                                                                                                |
 | WP-2.15  | Landform stamps on slopes, rock and sand   | later   | P-017 package 6, rescoped by P-039 (D-312).                                                                                                                                                           |
 | WP-2.32  | Meso relief                                | later   | P-022 package 4, carried on by P-039; D-117.                                                                                                                                                          |
-| WP-2.6   | Footpaths and game trails                  | later   | D-066.                                                                                                                                                                                                |
+| WP-2.6   | Footpaths and game trails                  | open    | D-066; after WP-2.60, before WP-2.65 (D-416).                                                                                                                                                         |
 | WP-2.10  | Clouds that move with the weather          | later   | P-018 option 5.                                                                                                                                                                                       |
 | WP-2.56  | Painted skies                              | later   | P-037; after WP-2.10.                                                                                                                                                                                 |
 | WP-2.16  | GPU placement and culling                  | later   | P-017 package 7, D-081; the near trees came with WP-2.50 (D-285).                                                                                                                                     |
@@ -170,7 +170,6 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 
 - D-301 to D-303: held for WP-2.60, more forest (P-038): the open biomes' density, the mountain valleys, gallery forest, 2026-12-06.
 - WP-2.81, D-411 to D-415: `claude/vigilant-bohr-26kl2c`, tall and low coasts (D-409), sandstone pillars out, the frame time since WP-2.69, 2026-12-09.
-- D-416: `main`, footpaths and more forest into the run order after the micro-terrain, 2026-12-09.
 
 ## Known Gaps
 
