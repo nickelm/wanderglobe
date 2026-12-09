@@ -32,7 +32,6 @@ import { TileSynthesizer, tileSettlements } from '../src/world/gpu/tileSynth';
 import { isLayered, Rock, ROCK_COUNT, ROCK_NAMES, rockOf } from '../src/world/lithology';
 import { DEFAULT_GLOBAL_RESOLUTION, DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { propChance, PROP_STRIDE } from '../src/world/props';
-import type { PropKind } from '../src/world/props';
 import { Province, PROVINCE_NAMES } from '../src/world/provinces';
 import { RiverIndex, RIVER_SEGMENT_FIELDS, simplifyTileSegments } from '../src/world/riverIndex';
 import { cellCenterDirection } from '../src/world/rivers';
@@ -138,7 +137,8 @@ it('geology baseline', async () => {
         pillarWonder: Infinity,
         blocked: false,
       };
-      const kind: PropKind | undefined = propChance(site)?.kind;
+      // A string: the inselbergs left the kinds in the WP-2.70 follow-up (D-407), counted as 0.
+      const kind: string | undefined = propChance(site)?.kind;
       if (kind === 'prop-pillar') pillars += w;
       else if (kind === 'prop-inselberg') inselbergs += w;
     }

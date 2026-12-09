@@ -1,6 +1,6 @@
 /**
- * Landform props in the world view: sandstone pillars and inselbergs, placed by
- * `world/props.ts` (the karst towers removed in WP-2.68a, D-318).
+ * Landform props in the world view: sandstone pillars, placed by `world/props.ts` (the karst
+ * towers removed in WP-2.68a, D-318, the inselbergs in the WP-2.70 follow-up, D-407).
  *
  * - **Chunks.** A level-6 data tile (about 12 km) is one chunk, placed once on
  *   the CPU when it comes within reach: one candidate per PROP_STRIDE² samples.
@@ -106,7 +106,6 @@ const OBSTACLE_FLOATS = 6;
 /** The collision radius as a share of a kind's widest ring, at scale 1 (m). */
 export const PROP_COLLISION_RADIUS: Readonly<Record<PropKind, number>> = {
   'prop-pillar': 16,
-  'prop-inselberg': 105,
 };
 
 interface Chunk {

@@ -136,7 +136,7 @@ export class WorldScene {
   readonly groundCover: GroundCoverLayer;
   /** The grass carpet (WP-2.49): the mix by default (D-332); mode 'off' draws nothing. */
   readonly grass: GrassLayer;
-  /** Landform props: tower karst, pillars, inselbergs. */
+  /** Landform props: sandstone pillars. */
   readonly props: PropLayer;
   /** Buildings of towns and industry near the camera. */
   readonly structures: StructureLayer;

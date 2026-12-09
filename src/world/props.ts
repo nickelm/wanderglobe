@@ -1,9 +1,11 @@
 /**
- * Landform props: sandstone pillars and inselbergs, the landforms a height field cannot hold,
- * placed by cell from rock, province and climate (they read the landform and biome layers and
- * change neither). The karst towers are gone (WP-2.68a, D-318): nothing stands on limestone or a
- * karst platform, and tower karst returns in the height field (WP-2.73). Pure and deterministic, shared by the renderer and,
- * for collision, later the clock.
+ * Landform props: sandstone pillars, the landform a height field cannot hold, placed by cell
+ * from rock, province and climate (they read the landform and biome layers and change neither).
+ * The karst towers are gone (WP-2.68a, D-318): nothing stands on limestone or a karst platform,
+ * and tower karst returns in the height field (WP-2.73). The inselbergs, round granite domes,
+ * are gone too (the WP-2.70 follow-up, D-407): nothing stands on granite, and domes and tors
+ * return from the relief and the stamps (WP-2.72). Pure and deterministic, shared by the
+ * renderer and, for collision, later the clock.
  *
  * Cells lie on a lattice of PROP_CELL m (every PROP_STRIDE samples of the level-6
  * tiles), each holding at most one prop at a hashed spot inside it.
@@ -15,7 +17,7 @@ import { cellHash, hashBits } from './canopy';
 import { isLayered, Rock, rockOf } from './lithology';
 import { Province } from './provinces';
 
-export const PROP_KINDS = ['prop-pillar', 'prop-inselberg'] as const;
+export const PROP_KINDS = ['prop-pillar'] as const;
 export type PropKind = (typeof PROP_KINDS)[number];
 
 /** Level-6 tile samples per prop cell along each axis (about 190 m). */
@@ -24,7 +26,6 @@ export const PROP_STRIDE = 4;
 /** Height (m) of each kind's model at scale 1, and the spread of its scale. */
 export const PROP_SIZE: Readonly<Record<PropKind, { height: number; scale: [number, number] }>> = {
   'prop-pillar': { height: 88, scale: [0.6, 1.5] },
-  'prop-inselberg': { height: 133, scale: [0.6, 1.3] },
 };
 
 const DRY: ReadonlySet<number> = new Set([
@@ -34,20 +35,11 @@ const DRY: ReadonlySet<number> = new Set([
   Biome.ColdDesert,
   Biome.Shrubland,
 ]);
-const OPEN_WARM: ReadonlySet<number> = new Set([
-  Biome.Savanna,
-  Biome.HotDesert,
-  Biome.RockyDesert,
-  Biome.Shrubland,
-  Biome.TemperateGrassland,
-]);
 
 /** Chance per cell. Tuning knobs. */
 export const PROP_TUNING = {
   /** Pillars in layered sandstone in a dry climate. */
   pillar: 0.05,
-  /** Inselbergs on old granite under open, warm country. */
-  inselberg: 0.006,
   /** Near a pillar forest wonder, within WONDER_REACH m. */
   wonderDense: 0.5,
   wonderReach: 6000,
@@ -123,13 +115,7 @@ export function propChance(s: PropSite): { kind: PropKind; p: number } | null {
   )
     return { kind: 'prop-pillar', p: Math.max(T.pillar, nearWonder(s.pillarWonder)) };
   if (s.pillarWonder < T.wonderReach) return { kind: 'prop-pillar', p: nearWonder(s.pillarWonder) };
-  if (
-    rock === Rock.Granite &&
-    (s.province === Province.Shield || s.province === Province.OldMountains) &&
-    OPEN_WARM.has(s.biome) &&
-    s.slope < 0.08
-  )
-    return { kind: 'prop-inselberg', p: T.inselberg };
+  // Where the inselbergs stood (D-407): nothing; round hills come from the relief.
   return null;
 }
 

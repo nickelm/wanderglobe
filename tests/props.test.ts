@@ -29,11 +29,16 @@ describe('landform props', () => {
     expect(
       propChance(site({ lithology: Rock.Sandstone | LAYERED, biome: Biome.TemperateForest })),
     ).toBeNull();
-    expect(
-      propChance(
-        site({ lithology: Rock.Granite, province: Province.Shield, biome: Biome.Savanna }),
-      )!.kind,
-    ).toBe('prop-inselberg');
+  });
+
+  it('places no inselberg and nothing on granite (the WP-2.70 follow-up, D-407)', () => {
+    expect(PROP_KINDS as readonly string[]).not.toContain('prop-inselberg');
+    const specs = readdirSync(join(import.meta.dirname, '..', 'src', 'data', 'models'));
+    expect(specs.filter((f) => f.includes('inselberg') || /\btor\b|dome/.test(f))).toEqual([]);
+    // Old granite under open, warm country, where the inselbergs stood: nothing.
+    for (const province of [Province.Shield, Province.OldMountains])
+      for (const biome of [Biome.Savanna, Biome.HotDesert, Biome.TemperateGrassland])
+        expect(propChance(site({ lithology: Rock.Granite, province, biome }))).toBeNull();
   });
 
   it('places no karst tower and nothing where one stood (WP-2.68a, D-318)', () => {

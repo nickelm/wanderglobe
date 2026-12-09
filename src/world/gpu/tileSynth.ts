@@ -179,7 +179,9 @@ export const TILE_SYNTH_TUNING = {
    * - foothills: `foothills` m of swells growing with the uplift toward a range
    *   (`foothillUplift`), fading where the mountains' own relief takes over.
    * Within them: dells (`dellDepth`; `dellShape`: the noise's ramp and the most of a hill's
-   * height a dell takes) let into the hillsides as hollows, and tors on the knolls (`torHeight`).
+   * height a dell takes) let into the hillsides as hollows. The tors on the hard knolls' tops
+   * (`torHeight` m) are out (0) since the WP-2.70 follow-up (D-407): granite's tors and domes
+   * return as stamps (WP-2.72); generator 11's tuning keeps its own.
    * The swells read in a low sun (WP-2.41c, D-221): their profile steepens the flanks and domes
    * the tops (`swellProfile`: the shape's height at the top of a flank, and how much of the S
    * between floor and top is taken), a third octave of `swellNook` [0] m adds spurs, coves and
@@ -234,7 +236,7 @@ export const TILE_SYNTH_TUNING = {
   escarpment: [0.14, 2.6] as [number, number],
   dellDepth: 28,
   dellShape: [0.3, 0.5, 0.5] as [number, number, number],
-  torHeight: 20,
+  torHeight: 0,
   hillRiver: 900,
   hillLake: [0, 0.5] as [number, number],
   hillCoast: [0.5, 0.9] as [number, number],
@@ -816,15 +818,19 @@ fn hillCountry(d: vec3f, m1: vec4f, m2: vec4f, up: f32, mountain: f32, grad: vec
       flow / max(length(flow), 1e-6), length(flow) > 1e-3);
     hills += drumW * ${f(t.drumlinHeight)} * drumRes * hillDrumlins(d * (R / ${f(t.drumlinSpacing)}), flow);
   }
-  // Dells: hollows let into the hillsides; tors on the knolls' tops.
+  // Dells: hollows let into the hillsides; tors on the knolls' tops where torHeight > 0.
   let hilly = min(swellAmp / 30.0 + knollW, 1.0);
   if (hilly > 0.0) {
     let dn = noise3(d * (R / 800.0) + vec3f(8.3, 29.9, 4.1), 512u) * resolved(800.0, spacing);
     hills -= min(${f(t.dellDepth)}, ${f(dellCap)} * hills) * hilly * smoothstep(${f(dellLo)}, ${f(dellHi)}, dn)
       * smoothstep(0.15, 0.4, shape);
-    let tn = noise3(d * (R / 420.0) + vec3f(55.1, 13.7, 90.3), 512u) * resolved(420.0, spacing);
+${
+  t.torHeight > 0
+    ? `    let tn = noise3(d * (R / 420.0) + vec3f(55.1, 13.7, 90.3), 512u) * resolved(420.0, spacing);
     hills += ${f(t.torHeight)} * knollW * smoothstep(0.75, 0.95, hard) * smoothstep(0.45, 0.65, tn)
-      * smoothstep(0.35, 0.7, shape);
+      * smoothstep(0.35, 0.7, shape);`
+    : ''
+}
   }
   hills *= low;
   if (band > 0.0) {

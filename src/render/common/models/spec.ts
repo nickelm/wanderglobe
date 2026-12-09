@@ -78,7 +78,7 @@ export const MODEL_BUDGETS = {
   tree: [12, 420],
   /** Ground cover: tufts, reeds, bushes, boulders, slabs, pebbles; ferns, stumps, logs, mushrooms, stones. */
   cover: [8, 40],
-  /** Landform props: karst towers, pillars, stacks, inselbergs; 30–200. */
+  /** Landform props: pillars, stacks; 30–200. */
   prop: [30, 200],
 } as const satisfies Record<string, readonly [number, number]>;
 export type ModelClass = keyof typeof MODEL_BUDGETS;
