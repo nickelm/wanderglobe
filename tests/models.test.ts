@@ -81,6 +81,11 @@ describe('model library', () => {
       'factory-hall',
       'stack',
       'fuel-tank',
+      // Landform props, gone (D-318, D-407, D-411): such forms come from the height field.
+      'prop-karst-tower',
+      'prop-inselberg',
+      'prop-pillar',
+      'prop-pillar-lod',
     ])
       expect(ids).not.toContain(gone);
     for (const id of [
@@ -95,7 +100,6 @@ describe('model library', () => {
       'tree-oak',
       'tree-fir',
       'cover-boulder',
-      'prop-pillar',
       'figure-walker',
     ])
       expect(ids).toContain(id);

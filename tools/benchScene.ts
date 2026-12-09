@@ -167,16 +167,6 @@ export async function benchScene(gpu: GpuContext, o: BenchSceneOptions): Promise
   });
   scene.terrainReady = true;
   scene.shadows.setHeights(global.height, global.n);
-  const propWonders = (kind: number) =>
-    wonders.filter((w) => w.kind === kind).map((w) => new Vec3d(...w.dir));
-  if (global.finish.province && global.finish.lithology)
-    scene.props.setMaps({
-      n: global.n,
-      province: global.finish.province,
-      lithology: global.finish.lithology,
-      biome: global.finish.biome,
-      pillarWonders: propWonders(3),
-    });
   scene.forest.enabled = scene.structures.enabled = true;
 
   // The clock and the weather, as the app runs them.

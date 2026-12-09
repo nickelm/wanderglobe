@@ -78,8 +78,6 @@ export const MODEL_BUDGETS = {
   tree: [12, 420],
   /** Ground cover: tufts, reeds, bushes, boulders, slabs, pebbles; ferns, stumps, logs, mushrooms, stones. */
   cover: [8, 40],
-  /** Landform props: pillars, stacks; 30–200. */
-  prop: [30, 200],
 } as const satisfies Record<string, readonly [number, number]>;
 export type ModelClass = keyof typeof MODEL_BUDGETS;
 
@@ -207,8 +205,7 @@ export type PartSpec =
   | (PartBase & { type: 'mast'; center: Vec3; height: number; base: number; top: number })
   | (PartBase & {
       /**
-       * A vertical column of rings: landform props' towers, pillars and
-       * domes. Each ring has a height, a radius and an offset (x, z) for lean and bulge;
+       * A vertical column of rings (stones of the ground cover). Each ring has a height, a radius and an offset (x, z) for lean and bulge;
        * `jitter` moves each ring vertex in or out by up to ± that fraction; the base is
        * closed and the top ends in a peak `top` m above the last ring (0: flat).
        */

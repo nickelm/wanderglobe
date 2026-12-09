@@ -41,7 +41,6 @@ import { WeatherTexture } from './clouds/weatherTexture';
 import { ForestLayer } from './forest/forestLayer';
 import { GrassLayer } from './ground/grassLayer';
 import { GroundCoverLayer } from './ground/groundCoverLayer';
-import { PropLayer } from './props/propLayer';
 import { GlobeMesh } from '../common/globeMesh';
 import { PlanetLighting } from './lighting/planetLighting';
 import { TerrainShadow } from './lighting/terrainShadow';
@@ -125,7 +124,7 @@ export class WorldScene {
   readonly shadows: TerrainShadow;
   /**
    * The objects' shadows within about 120 m (lighting/objectShadow.ts, WP-2.78): trees,
-   * buildings, props, the cover and the walker on the ground and on each other.
+   * buildings, the cover and the walker on the ground and on each other.
    */
   readonly objectShadows: ObjectShadow;
   /** Tiled LOD terrain; drawn instead of the M1 grid mesh once a world has a global pass. */
@@ -136,14 +135,12 @@ export class WorldScene {
   readonly groundCover: GroundCoverLayer;
   /** The grass carpet (WP-2.49): the mix by default (D-332); mode 'off' draws nothing. */
   readonly grass: GrassLayer;
-  /** Landform props: sandstone pillars. */
-  readonly props: PropLayer;
   /** Buildings of towns and industry near the camera. */
   readonly structures: StructureLayer;
   /** Settlements drawn from their plans. */
   readonly cities: CityLayer;
   /**
-   * The one main-thread build budget the terrain, trees, ground cover, props, buildings and
+   * The one main-thread build budget the terrain, trees, ground cover, buildings and
    * settlements share each frame (WP-2.12a, D-094).
    */
   readonly builds = new BuildScheduler();
@@ -294,17 +291,9 @@ export class WorldScene {
       this.terrain.land,
     );
     this.grass = new GrassLayer(this.terrain, this.lighting);
-    this.props = new PropLayer(this.terrain, this.lighting);
     this.structures = new StructureLayer(this.terrain, this.lighting);
     this.cities = new CityLayer(this.terrain, this.lighting);
-    for (const layer of [
-      this.terrain,
-      this.forest,
-      this.groundCover,
-      this.props,
-      this.structures,
-      this.cities,
-    ])
+    for (const layer of [this.terrain, this.forest, this.groundCover, this.structures, this.cities])
       layer.builds = this.builds;
     // Woods and parks inside planned towns keep their trees and canopy.
     const cityBuilt = (d: Readonly<Vec3d>) => (this.cities.enabled ? this.cities.builtAt(d) : null);
@@ -326,7 +315,6 @@ export class WorldScene {
       this.forest.group,
       this.groundCover.group,
       this.grass.group,
-      this.props.group,
       this.structures.group,
       this.cities.group,
       this.bridges.group,
@@ -432,7 +420,6 @@ export class WorldScene {
     this.forest.setInfrastructure(scene);
     this.groundCover.setInfrastructure(scene);
     this.grass.setInfrastructure(scene);
-    this.props.setInfrastructure(scene);
     this.openings.setSites(scene?.openingSites ?? [], this.orbit.radius);
   }
 
@@ -646,7 +633,6 @@ export class WorldScene {
       this.structures.towns = !this.cities.enabled;
       this.structures.update(o.eye, aboveGround, cull);
       this.cities.update(o.eye, aboveGround, cull);
-      this.props.update(o.eye, aboveGround);
       this.bridges.update(o.eye, aboveGround);
       // Last: the cells and portals hide what the camera cannot see from inside a bore.
       this.cellView = this.portalCulling
@@ -671,7 +657,6 @@ export class WorldScene {
       this.forest.group.visible = false;
       this.groundCover.group.visible = false;
       this.grass.group.visible = false;
-      this.props.group.visible = false;
       this.structures.group.visible = false;
       this.cities.group.visible = false;
     }
@@ -701,7 +686,6 @@ export class WorldScene {
         ? [
             this.forest.group,
             this.groundCover.group,
-            this.props.group,
             this.structures.group,
             this.cities.group,
             this.bridges.group,
@@ -776,7 +760,6 @@ export class WorldScene {
       this.forest.group,
       this.groundCover.group,
       this.grass.group,
-      this.props.group,
       this.structures.group,
       this.cities.group,
       this.bridges.group,
@@ -840,7 +823,6 @@ export class WorldScene {
     this.forest.dispose();
     this.groundCover.dispose();
     this.grass.dispose();
-    this.props.dispose();
     this.structures.dispose();
     this.cities.dispose();
     this.bridges.dispose();

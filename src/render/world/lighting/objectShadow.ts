@@ -1,6 +1,6 @@
 /**
  * The objects' shadow map (WP-2.78, D-337): one depth map from the sun over a square about
- * 240 m across round the camera's ground, so trees, buildings, props, the ground cover and the
+ * 240 m across round the camera's ground, so trees, buildings, the ground cover and the
  * walker cast shadows on the ground and on each other. Mountains keep their own shadow
  * (terrainShadow.ts); this one is for what stands on the ground.
  *
@@ -117,7 +117,7 @@ const rendererState = {
 type V3 = Node<'vec3'>;
 
 /** What casts: the switches per kind (`OFF=treeShadows` and the rest). */
-export const SHADOW_CASTERS = ['trees', 'buildings', 'props', 'cover', 'walker'] as const;
+export const SHADOW_CASTERS = ['trees', 'buildings', 'cover', 'walker'] as const;
 export type ShadowCaster = (typeof SHADOW_CASTERS)[number];
 
 /** Marks a mesh as a caster of the objects' shadow map, of a kind. */
@@ -230,7 +230,6 @@ export class ObjectShadow {
   readonly casters: Record<ShadowCaster, boolean> = {
     trees: true,
     buildings: true,
-    props: true,
     cover: true,
     walker: true,
   };

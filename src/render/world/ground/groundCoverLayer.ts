@@ -958,8 +958,6 @@ export class GroundCoverLayer {
             wetV as F,
             temperature as F,
             dot(normal, up) as F,
-            float(0) as F,
-            float(0) as F,
             soften(float(1) as F, float(0) as F),
           );
           tone.assign(r.tone);

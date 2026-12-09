@@ -2709,22 +2709,11 @@ it('renders preview views', async () => {
   // SOFT_FORMS=off: the objects' flat facets and per-face colors, as before WP-2.55b.
   if (process.env.SOFT_FORMS !== undefined) setSoftForms(parseSoftForms(process.env.SOFT_FORMS));
   // SHADOWS=off: no objects' shadows (WP-2.78, as OFF=shadows); or the kinds that cast, a list
-  // of trees, buildings, props, cover, walker (all by default).
+  // of trees, buildings, cover, walker (all by default).
   if (process.env.SHADOWS !== undefined) setObjectShadows(scene.objectShadows, process.env.SHADOWS);
   // Mountain shadows from the global heights; SHADOW=0 leaves them out.
   // SPARKLE=0 leaves the snow's glints out; WET=x (0..1) wets the ground whatever the weather.
   if (process.env.SHADOW !== '0') scene.shadows.setHeights(global.height, global.n);
-  // Landform props, as main.ts sets them; PROPS=0 leaves them out.
-  const propWonders = (kind: number) =>
-    wonders.filter((w) => w.kind === kind).map((w) => new Vec3d(...w.dir));
-  if (process.env.PROPS !== '0' && global.finish.province && global.finish.lithology)
-    scene.props.setMaps({
-      n: global.n,
-      province: global.finish.province,
-      lithology: global.finish.lithology,
-      biome: global.finish.biome,
-      pillarWonders: propWonders(3),
-    });
   if (process.env.SPARKLE === '0') scene.terrain.land.sparkle.value = 0;
   // MICRO=x scales the ground's micro-facets (0 = off); GLINT=x their glints.
   if (process.env.MICRO) scene.terrain.micro.strength.value = Number(process.env.MICRO);
@@ -4305,14 +4294,11 @@ it('renders preview views', async () => {
       const s = scene.terrain.stats;
       const sig = `${s.drawn}/${s.deepest}/${s.meshes}`;
       if (process.env.DEBUG) console.log(v.name, f, JSON.stringify(s), o.tilt, o.altitude);
-      if (process.env.DEBUG_PROPS)
-        console.log('props', scene.props.group.visible, JSON.stringify(scene.props.stats));
       const treesPending =
         (scene.forest.group.visible ? scene.forest.stats.pending : 0) +
         (scene.structures.group.visible ? scene.structures.stats.pending : 0) +
         (scene.cities.group.visible ? scene.cities.stats.pending : 0) +
-        (scene.groundCover.group.visible ? scene.groundCover.stats.pending : 0) +
-        (scene.props.group.visible ? scene.props.stats.pending : 0);
+        (scene.groundCover.group.visible ? scene.groundCover.stats.pending : 0);
       stable = s.pending === 0 && treesPending === 0 && sig === last ? stable + 1 : 0;
       last = sig;
     }
@@ -4394,8 +4380,7 @@ it('renders preview views', async () => {
           const pending =
             scene.terrain.stats.pending +
             scene.groundCover.stats.pending +
-            scene.forest.stats.pending +
-            scene.props.stats.pending;
+            scene.forest.stats.pending;
           if (f > 20 && pending === 0) break;
         }
       } else console.log(`${v.name}: no ${closeup} within 400 m`);
@@ -5149,12 +5134,6 @@ it('renders preview views', async () => {
     if (scene.forest.stats.instances) {
       console.log(
         `  trees: ${scene.forest.stats.tiles} parts, ${scene.forest.stats.instances} trees, ${(scene.forest.stats.triangles / 1e6).toFixed(2)} M triangles, ${scene.forest.stats.impostors} impostors (atlas baked in ${scene.forest.stats.bakeMs.toFixed(0)} ms), trees ready to ${scene.forest.stats.ready.toFixed(0)} m; ${scene.terrain.stats.shells} canopy shells`,
-      );
-    }
-    if (scene.props.stats.instances) {
-      const ps = scene.props.stats;
-      console.log(
-        `  props: ${ps.chunks} tiles, ${ps.instances} props in ${ps.draws} draws, ${(ps.triangles / 1e6).toFixed(3)} M triangles`,
       );
     }
     if (scene.groundCover.stats.instances) {

@@ -111,7 +111,6 @@ import type { TimingPhase } from '../world/timingReport';
 import type { PlanetParams } from '../world/params';
 import type { World } from '../world/pipeline';
 import type { GraphWorld } from '../world/worldBuild';
-import { WonderKind } from '../world/graph/graph';
 import { CITY_POPULATION } from '../world/settlements/tiers';
 import {
   ALIGNMENT_VERSION,
@@ -370,7 +369,7 @@ async function main(): Promise<void> {
   if (query.has('paintObjects')) setObjectPaint(parseObjectPaint(query.get('paintObjects')));
   // WP-2.55b: ?softForms=off draws the objects' flat facets and per-face colors, as before.
   setSoftForms(viewParams.softForms);
-  // WP-2.78: ?shadows=off draws no objects' shadows; ?shadows=trees,buildings,props,cover,walker
+  // WP-2.78: ?shadows=off draws no objects' shadows; ?shadows=trees,buildings,cover,walker
   // lets the kinds listed cast (all by default).
   if (query.has('shadows')) {
     try {
@@ -1186,19 +1185,6 @@ async function main(): Promise<void> {
         edits,
         zoneShift: global.finish.zones ? makeZoneShift(global.finish.zones, global.n) : undefined,
       });
-      const propWonders = (kind: number) =>
-        terrain.wonders.filter((w) => w.kind === kind).map((w) => new Vec3d(...w.dir));
-      globe.props.setMaps(
-        global.finish.province && global.finish.lithology
-          ? {
-              n: global.n,
-              province: global.finish.province,
-              lithology: global.finish.lithology,
-              biome: global.finish.biome,
-              pillarWonders: propWonders(WonderKind.PillarForest),
-            }
-          : null,
-      );
       globe.shadows.setHeights(global.height, global.n);
       globe.weather.setGround(meanGround(weatherGrid, globalMapSampler(global.height, global.n)));
       globe.setInfrastructure(infra);

@@ -31,7 +31,6 @@ import { COARSE_RESOLUTION } from '../src/world/coarsePass';
 import { TileSynthesizer, tileSettlements } from '../src/world/gpu/tileSynth';
 import { isLayered, Rock, ROCK_COUNT, ROCK_NAMES, rockOf } from '../src/world/lithology';
 import { DEFAULT_GLOBAL_RESOLUTION, DEFAULT_PLANET_PARAMS } from '../src/world/params';
-import { propChance, PROP_STRIDE } from '../src/world/props';
 import { Province, PROVINCE_NAMES } from '../src/world/provinces';
 import { RiverIndex, RIVER_SEGMENT_FIELDS, simplifyTileSegments } from '../src/world/riverIndex';
 import { cellCenterDirection } from '../src/world/rivers';
@@ -98,9 +97,10 @@ it('geology baseline', async () => {
     const h = global.height;
     const cells = h.length;
     const d = new Vec3d();
-    // Removed towers per global cell: its area over a prop cell's (PROP_STRIDE level-6 samples).
+    // Removed towers per global cell: its area over a prop cell's (the removed props' lattice of
+    // 4 level-6 samples).
     const cellM = ((Math.PI / 2) * R) / n;
-    const propM = (PROP_STRIDE * ((Math.PI / 2) * R)) / (TILE_TEXELS * 64);
+    const propM = (4 * ((Math.PI / 2) * R)) / (TILE_TEXELS * 64);
     const propsPerCell = (cellM / propM) ** 2;
     let land = 0;
     const rock = new Float64Array(ROCK_COUNT);
@@ -109,8 +109,6 @@ it('geology baseline', async () => {
     let towersWet = 0;
     let towersDry = 0;
     let towerLand = 0;
-    let pillars = 0;
-    let inselbergs = 0;
     for (let c = 0; c < cells; c++) {
       if (h[c]! <= 0) continue;
       // Shares by cell: the equi-angular cells are near equal in area.
@@ -127,20 +125,6 @@ it('geology baseline', async () => {
         if (WET_WARM.has(biome[c]!)) towersWet += 0.3 * propsPerCell;
         else towersDry += 0.03 * propsPerCell;
       }
-      // What stands now: the same site through today's placement (slope from the grid).
-      const site = {
-        height: h[c]!,
-        slope: 0,
-        lithology: l,
-        province: prov[c]!,
-        biome: biome[c]!,
-        pillarWonder: Infinity,
-        blocked: false,
-      };
-      // A string: the inselbergs left the kinds in the WP-2.70 follow-up (D-407), counted as 0.
-      const kind: string | undefined = propChance(site)?.kind;
-      if (kind === 'prop-pillar') pillars += w;
-      else if (kind === 'prop-inselberg') inselbergs += w;
     }
     const conts = built.world.info.continents ?? [];
     const chars = conts
@@ -194,7 +178,7 @@ it('geology baseline', async () => {
         .join(' | ')} |`,
     );
     towerRows.push(
-      `| ${name} | ${pct(towerLand / land)} | ${Math.round(towersWet + towersDry).toLocaleString('en-US')} | 0 | ${pct(pillars / land)} | ${pct(inselbergs / land)} |`,
+      `| ${name} | ${pct(towerLand / land)} | ${Math.round(towersWet + towersDry).toLocaleString('en-US')} | 0 |`,
     );
     const key = worldKey(params, COARSE_RESOLUTION, gres);
     let bytes: number;
@@ -345,10 +329,10 @@ it('geology baseline', async () => {
     '',
     '## The karst towers removed',
     '',
-    "Tower land: limestone or karst platform, where the removed rule placed towers (30% of 190 m cells where wet and warm, 3% elsewhere; drowned towers on shelves not counted). Towers before: the rule's expectation over that land. Pillars and inselbergs: the share of land whose site supports them, unchanged by the removal (the props' own clump noise and blocks thin them further).",
+    "Tower land: limestone or karst platform, where the removed rule placed towers (30% of 190 m cells where wet and warm, 3% elsewhere; drowned towers on shelves not counted). Towers before: the rule's expectation over that land.  The landform props are all gone since WP-2.81 (D-318, D-407, D-411).",
     '',
-    '| seed | tower land | towers before (about) | towers now | pillar land | inselberg land |',
-    '| --- | --- | --- | --- | --- | --- |',
+    '| seed | tower land | towers before (about) | towers now |',
+    '| --- | --- | --- | --- |',
     ...towerRows,
     '',
     "## Costs (P-040's budgets, the baseline)",

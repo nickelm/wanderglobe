@@ -1,6 +1,6 @@
 /**
  * Ground cover, bushes and rocks in the paint (WP-2.54b, D-347, D-351 to D-355): the ground
- * cover's and the landform props' procedural material textures, in the manner of WP-2.54a's bark
+ * cover's procedural material textures, in the manner of WP-2.54a's bark
  * and leaf clusters (`forestPaint.ts`) and the painted ground's kit: computed in the shader in
  * the object's own frame (meters from its foot, turned with it), so nothing swims and no image
  * is stored, as a tone round a mean of 1 that multiplies the object's own color, faded to that
@@ -19,9 +19,9 @@
  *   (ferns, logs, stumps, mushrooms, stones) at the forest's edge and in its clearings
  *   (`CoverSite.understory`, `groundCover.ts`). A placement switch: the layer re-places its
  *   chunks when it changes.
- * - **Rocks** (`rocks`): stones, boulders, slabs, pebbles and the landform props as rock: grain,
- *   speckle, facets of their own tone, darker cracks, mottling, lichen and moss in patches by
- *   climate and facing (`rockTone`); sandstone pillars in beds.
+ * - **Rocks** (`rocks`): stones, boulders, slabs and pebbles as rock: grain, speckle, facets of
+ *   their own tone, darker cracks, mottling, lichen and moss in patches by climate and facing
+ *   (`rockTone`).
  * - **Wood** (`wood`): logs and stumps in WP-2.54a's furrowed bark with end grain (rings and
  *   checks) on their cut and broken faces (`woodTone`); mushrooms a cap and stem tone
  *   (`mushroomTone`).
@@ -31,7 +31,6 @@
  */
 import type { Node } from 'three/webgpu';
 import {
-  abs,
   clamp,
   dot,
   float,
@@ -41,7 +40,6 @@ import {
   max,
   mix,
   mx_cell_noise_float,
-  mx_noise_float,
   sin,
   smoothstep,
   uniform,
@@ -272,11 +270,6 @@ export const ROCK_LOOK = {
     [0.55, 0.27, 0.09],
   ] as const,
   moss: [0.12, 0.2, 0.05] as const,
-  /** Props are larger: their cracks and mottle by this factor. */
-  propScale: 7,
-  /** Sandstone's beds (m) and how dark their partings. */
-  bed: 1.4,
-  bedDark: 0.35,
 } as const;
 
 /** The rock's tone and its overlay (lichen, moss) at a point. */
@@ -296,8 +289,7 @@ function hash3(v: V3): F {
 /**
  * Rock at point `p` (m, the object's frame) with the face's own normal `n` (object frame, a facet
  * is one value; with the soft forms the smooth normal), at `footprint` m per pixel. `wet` 0..1 is the climate's moisture, `warm` the
- * surface temperature (°C), `upness` the face's facing up (world N·up), `size` 1 on landform
- * props (larger cracks and mottle), `bedded` 1 on bedded sandstone, `facets` how much each
+ * surface temperature (°C), `upness` the face's facing up (world N·up), `facets` how much each
  * face takes its own tone (1; 0 with the soft forms, WP-2.55b, where the faces shade as one
  * surface and a tone per face would draw them again). Inlined: call it in a `Fn`.
  */
@@ -308,13 +300,10 @@ export function rockTone(
   wet: F,
   warm: F,
   upness: F,
-  size: F,
-  bedded: F,
   facets: F = float(1) as F,
 ): RockTone {
   const L = ROCK_LOOK;
-  const big = mix(float(1), float(L.propScale), size);
-  const mottleK = smoothstep(L.mottleFade[1], L.mottleFade[0], footprint.div(big));
+  const mottleK = smoothstep(L.mottleFade[1], L.mottleFade[0], footprint);
   // Far (lean: one noise): each face its own tone, so a boulder's planes read, and the mottle.
   const facet = hash3(floor(n.mul(9.5)) as V3)
     .sub(0.5)
@@ -335,21 +324,14 @@ export function rockTone(
   const moss = float(0.45).mul(mossAmount).toVar();
   const [l0, l1, l2] = L.lichenColors;
   const lichenColor = vec3(...l0).toVar();
-  // Sandstone's beds (props only): bands of their own tone, level in the object's frame.
-  If(bedded.greaterThan(0.5), () => {
-    const bedN = mx_noise_float(vec3(p.x.mul(0.05), p.y.div(L.bed), p.z.mul(0.05)) as V3) as F;
-    const parting = smoothstep(0.08, 0.0, abs(fract(p.y.div(L.bed).add(bedN.mul(0.3))).sub(0.5)));
-    const crackK = smoothstep(L.crackFade[1], L.crackFade[0], footprint.div(big));
-    value.addAssign(bedN.mul(0.18).sub(parting.mul(L.bedDark).mul(crackK)));
-  });
   // The objects' painted kit (WP-2.55a, D-347, D-376): grain, speckle, cracks, vein, mottle and
   // the lichen's and moss's patches baked, three reads on the object's planes; the mipmaps fade
   // them with the footprint. Until the kit lands (D-377) the rock keeps its facets' tone alone.
   If(MATERIAL_KIT_READY.greaterThan(0.5), () => {
-    const k = kitRock(p, n, footprint, big);
+    const k = kitRock(p, n, footprint, float(1) as F);
     m.assign(k.mottle.mul(mottleK));
     value.mulAssign(k.value);
-    const lichenK = smoothstep(L.lichenFade[1], L.lichenFade[0], footprint.div(big));
+    const lichenK = smoothstep(L.lichenFade[1], L.lichenFade[0], footprint);
     lichen.assign(mix(float(0.18), k.lichen, lichenK).mul(lichenAmount));
     moss.assign(mix(float(0.45), k.moss, lichenK).mul(mossAmount));
     lichenColor.assign(
@@ -364,7 +346,7 @@ export function rockTone(
   const tone = vec3(1)
     .add(vec3(1.0, 0.85, 0.7).mul(m))
     .mul(value.mul(dark)) as V3;
-  const share = max(lichen, moss).mul(float(1).sub(size.mul(0.6)));
+  const share = max(lichen, moss);
   const over = mix(
     lichenColor,
     vec3(...L.moss),

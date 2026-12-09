@@ -19,7 +19,6 @@ export const SECTIONS: readonly [string, (s: WorldScene) => object, string][] = 
   ['cover', (s) => s.groundCover, 'update'],
   ['structures', (s) => s.structures, 'update'],
   ['cities', (s) => s.cities, 'update'],
-  ['props', (s) => s.props, 'update'],
   ['bridges', (s) => s.bridges, 'update'],
   ['tunnels', (s) => s.tunnels, 'update'],
   ['shadows', (s) => s.shadows, 'update'],
@@ -245,12 +244,12 @@ export function summarizeTerrain(frames: readonly { terrain: TerrainCounters }[]
  * rim) and `floor` (the forest floor and its tufts in the grass carpet). WP-2.54b's: `paintCover`
  * (all seven of its parts, the ground cover, bushes and rocks as before it), and each part alone:
  * `coverRoots`, `coverUp`, `bushes` (the bushes and shrubs as clumps), `understory` (more bushes
- * and the understory, placed again), `rocks` (rock on the cover's stones and the landform props)
+ * and the understory, placed again), `rocks` (rock on the cover's stones),
  * `wood` (wood and mushrooms) and `coverWater` (the carpet and the cover in rivers and on beach
  * sand as before, placed again). WP-2.79's: `bushLook` (the cover's bushes at their size and
  * green before it) and `tuftSway` (the tufts' sway before it). WP-2.78's: `shadows` (the objects' shadow map, its pass and its
  * lookups), and each kind of caster alone: `treeShadows`, `buildingShadows` (houses, walls and
- * bridges), `propShadows`, `coverShadows` (stones, logs and bushes) and `walkerShadows`.
+ * bridges), `coverShadows` (stones, logs and bushes) and `walkerShadows`.
  * WP-2.80's: `shadowSync` (the pass draws the casters where they stood the frame before) and
  * `snowline` (the snow line by altitude and steepness alone, and in the tools the tree line at
  * its level contour, as before). WP-2.55a's: `objectPaint` (the objects' painted kit: houses,
@@ -290,7 +289,6 @@ export const BENCH_LAYERS: Record<string, (s: WorldScene) => void> = {
   shadows: (s) => (s.objectShadows.enabled = false),
   treeShadows: (s) => (s.objectShadows.casters.trees = false),
   buildingShadows: (s) => (s.objectShadows.casters.buildings = false),
-  propShadows: (s) => (s.objectShadows.casters.props = false),
   coverShadows: (s) => (s.objectShadows.casters.cover = false),
   walkerShadows: (s) => (s.objectShadows.casters.walker = false),
   // WP-2.80 (D-369): the pass draws the casters at their matrices of the frame before.
@@ -307,7 +305,6 @@ export const BENCH_LAYERS: Record<string, (s: WorldScene) => void> = {
   cover: (s) => (s.groundCover.enabled = false),
   // The grass carpet (WP-2.49, on by default since D-332).
   grass: (s) => (s.grass.mode = 'off'),
-  props: (s) => (s.props.enabled = false),
   buildings: (s) => (s.structures.enabled = false),
   bridges: (s) => (s.bridges.enabled = false),
   tunnels: (s) => (s.tunnels.enabled = false),
