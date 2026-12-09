@@ -1214,39 +1214,36 @@ Each zone's signature (rocks, signature landforms, formations, palette), its bla
 
 ## Phase 2 polish — later
 
-The open phase-2 packages that D-387 moved out of phase 2's run on 2026-12-08. Their scopes stay under phase 2 above, by id; they run after phase 3 opens, between later packages, in this order unless Niklas sets another. Those marked _before phase 4_ are inputs of phase 4 (D-387).
+The open phase-2 packages that D-387 moved out of phase 2's run on 2026-12-08. Their scopes stay under phase 2 above, by id; they run after phase 3 opens, between later packages, in this order unless Niklas sets another. D-416 (2026-12-09) took WP-2.60 and WP-2.6 into the run order after the micro-terrain, with WP-2.64, WP-2.65 and WP-2.66 (D-399). Those marked _before phase 4_ are inputs of phase 4 (D-387).
 
-1. WP-2.60 More forest (P-038)
-2. WP-2.61 Interest baseline, WP-2.62 Relief at 50 to 500 m, WP-2.63 Landform stamps (P-039)
-3. WP-2.72 Rock signatures: fields and stamp kinds, WP-2.73 Karst (P-040)
-4. WP-2.52 The deep air
-5. WP-2.53 The ground's last facets retired
-6. WP-2.57 The color script (_before phase 4_)
-7. WP-2.58 The soft glow
-8. WP-2.55c Cozy proportions (once P-028 is decided)
-9. WP-2.59 Readability
-10. The tunnels' fix (`TODO.md`, _Known Gaps_: the tunnels broken since WP-2.78, and the portals', bores' and throats' repaint on the kit, D-384)
-11. WP-2.24 Movement tuning
-12. WP-2.23 Flying mount
-13. WP-2.5 The zone tier (_before phase 4_)
-14. WP-2.15 Landform stamps on slopes, rock and sand; WP-2.64 Fields and boundaries; WP-2.32 Meso relief
-15. WP-2.6 Footpaths and game trails, then WP-2.65 Streams
-16. WP-2.10 Clouds that move with the weather, then WP-2.56 Painted skies
-17. WP-2.16 GPU placement and culling
-18. WP-2.33 The near cover layer
-19. WP-2.17 Local variation
-20. WP-2.34 Micro detail
-21. WP-2.37 Natural caves as contained shapes
-22. WP-2.38 Natural landmarks: fewer, varied, in place
-23. WP-2.75 Soils and vegetation from rock, WP-2.76 Building stone and resources, WP-2.77 Geological signatures of zones (_before phase 4_)
-24. WP-2.7 The diorama grammar and kit (_before phase 4_)
-25. WP-2.8 Ambient placement (_before phase 4_), then WP-2.66 Interest validation (_before phase 4_)
-26. WP-2.28 Lamps and smoke
-27. WP-2.18 Impostors for lines and singles
-28. WP-2.19 Horizon-map culling and the memory governor
-29. WP-2.25 Keybindings, settings and keyboard lock
-30. WP-2.26 Swimming
-31. WP-2.27 Gamepad
+1. WP-2.72 Rock signatures: fields and stamp kinds, WP-2.73 Karst (P-040)
+2. WP-2.52 The deep air
+3. WP-2.53 The ground's last facets retired
+4. WP-2.57 The color script (_before phase 4_)
+5. WP-2.58 The soft glow
+6. WP-2.55c Cozy proportions (once P-028 is decided)
+7. WP-2.59 Readability
+8. The tunnels' fix (`TODO.md`, _Known Gaps_: the tunnels broken since WP-2.78, and the portals', bores' and throats' repaint on the kit, D-384)
+9. WP-2.24 Movement tuning
+10. WP-2.23 Flying mount
+11. WP-2.5 The zone tier (_before phase 4_)
+12. WP-2.15 Landform stamps on slopes, rock and sand; WP-2.32 Meso relief
+13. WP-2.10 Clouds that move with the weather, then WP-2.56 Painted skies
+14. WP-2.16 GPU placement and culling
+15. WP-2.33 The near cover layer
+16. WP-2.17 Local variation
+17. WP-2.34 Micro detail
+18. WP-2.37 Natural caves as contained shapes
+19. WP-2.38 Natural landmarks: fewer, varied, in place
+20. WP-2.75 Soils and vegetation from rock, WP-2.76 Building stone and resources, WP-2.77 Geological signatures of zones (_before phase 4_)
+21. WP-2.7 The diorama grammar and kit (_before phase 4_)
+22. WP-2.8 Ambient placement (_before phase 4_)
+23. WP-2.28 Lamps and smoke
+24. WP-2.18 Impostors for lines and singles
+25. WP-2.19 Horizon-map culling and the memory governor
+26. WP-2.25 Keybindings, settings and keyboard lock
+27. WP-2.26 Swimming
+28. WP-2.27 Gamepad
 
 ## Phase 3: History simulation — next
 
