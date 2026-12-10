@@ -127,6 +127,14 @@ const NONE = new Vector4();
 /** No plugs forced open: the empty set `setInside` is given whenever no bore holds the camera. */
 const NO_PLUGS: ReadonlySet<number> = new Set();
 
+/**
+ * How many updates a bore's mouths stay forced open after the camera's profile test last held
+ * (D-424's grace, WP-2.83): the chase camera leaves the profile for a few frames at a bend or
+ * at a mouth's plane, and the plug that answered the collar's verdict there swings with the
+ * tile churn — the green flicker along the bore.
+ */
+const INSIDE_GRACE = 30;
+
 export { TORCH_COLOR, TUNNEL_AMBIENT };
 
 /**
@@ -285,6 +293,10 @@ export class TunnelLayer {
     [];
   /** The tunnels near the camera, and where the camera lies in each (as of the last update). */
   private nearTunnels: { index: number; place: TunnelPlace }[] = [];
+  /** The plugs whose mouths were forced open at the last update that forced any (D-424's grace). */
+  private lastForced: readonly number[] = [];
+  /** The frame `lastForced` was set at. */
+  private lastForcedFrame = -Infinity;
   private readonly eyeAt = new Vec3d();
   private readonly scratch = new Vec3d();
 
@@ -551,6 +563,8 @@ export class TunnelLayer {
     this.inward = 0;
     if (!show) {
       this.boreAir.value = 1;
+      this.lastForced = [];
+      this.lastForcedFrame = -Infinity;
       this.terrain?.setPlugged('tunnels', new Set());
       this.terrain?.setInside(NO_PLUGS);
       return;
@@ -602,11 +616,35 @@ export class TunnelLayer {
     this.terrain?.setPlugged('tunnels', new Set(this.plugs));
     // The bore the camera stands in: its mouths open whatever the drawn ground's error,
     // for from inside they are the frame of the view (D-424) — the collar's rule serves
-    // looks from outside, where a coarse cut would tear.
+    // looks from outside, where a coarse cut would tear. Since WP-2.83 a bore whose mouth
+    // the camera stands at opens its mouths too: within the bore's profile and a shelter
+    // band of a face the drawn ground is at its finest, and the face's plane alone decided
+    // the rule before, so a walker crossing it toggled the plug against the light (the
+    // green flicker at the mouths).
     const inBore = this.locate(eye);
-    this.terrain?.setInside(
-      inBore ? new Set([mouthPlug(inBore.index, 0), mouthPlug(inBore.index, 1)]) : NO_PLUGS,
-    );
+    const forced: number[] = [];
+    if (inBore) forced.push(mouthPlug(inBore.index, 0), mouthPlug(inBore.index, 1));
+    for (const { index, place } of this.nearTunnels) {
+      if (inBore && index === inBore.index) continue;
+      const t = this.records[index]!;
+      if (Math.abs(place.lateral) > t.halfWidth + 0.5) continue;
+      if (place.height < -1.5 || place.height > crownHeight(t.halfWidth) + 1.5) continue;
+      const atFace = Math.min(
+        Math.abs(place.s - t.portals[0]),
+        Math.abs(place.s - t.portals[1]),
+      );
+      if (atFace <= INDOOR.shelter) forced.push(mouthPlug(index, 0), mouthPlug(index, 1));
+    }
+    // And the force outlasts the test by a few frames (INSIDE_GRACE): a bend or a mouth's
+    // plane takes the camera off the profile for a moment, and handing the mouths back to
+    // the collar there is what toggled the plug (WP-2.83).
+    if (forced.length) {
+      this.lastForced = forced;
+      this.lastForcedFrame = this.frame;
+    } else if (this.frame - this.lastForcedFrame <= INSIDE_GRACE) {
+      forced.push(...this.lastForced);
+    }
+    this.terrain?.setInside(forced.length ? new Set(forced) : NO_PLUGS);
   }
 
   /** The tunnel's mouths for chunk mesh `mesh`: their points of light and the sun in their faces' frames. */
@@ -900,6 +938,8 @@ export class TunnelLayer {
     for (const b of this.built.values()) this.drop(b);
     this.built.clear();
     this.near = [];
+    this.lastForced = [];
+    this.lastForcedFrame = -Infinity;
     this.terrain?.setPlugged('tunnels', new Set());
     this.terrain?.setInside(NO_PLUGS);
   }
