@@ -355,6 +355,26 @@ export const ROCK_TALUS = {
   lift: 1.0,
 };
 
+/**
+ * Where bare rock shows its bands (the WP-2.74 follow-up, D-447): a face from the first steepness
+ * (tan; about 31°) to the second (about 50°), moved by the detail noise × `noise` and on dry land
+ * by up to `arid` (thin regolith: faces from about 6°, whole from about 35°); off the faces
+ * the rock reads as regolith and scree, its unit's color without bands (rockPaint.ts). Where
+ * plants can grow (`grow`: moisture and the annual mean temperature, °C), soil holds `soilLift`
+ * steeper and patches of the ground's own cover break the moderate rock up to `patches`, by the
+ * detail noise over `patchNoise`. The bands fade where the snow's decision passes `snow`.
+ */
+export const ROCK_FACE = {
+  steep: [0.6, 1.2] as [number, number],
+  noise: 0.25,
+  arid: 0.5,
+  grow: { moisture: [0.12, 0.4] as [number, number], mean: [-4, 4] as [number, number] },
+  soilLift: 0.12,
+  patches: 0.6,
+  patchNoise: [0.0, 0.5] as [number, number],
+  snow: [0.3, 0.5] as [number, number],
+};
+
 /** sRGB hex to a linear color. */
 function linearHex(h: number): Color {
   return new Color().setHex(h);
@@ -762,9 +782,11 @@ export class LandShading {
     vegetated: F,
     edge: CoverEdge = PLAIN_EDGE,
     icy: F = float(0) as F,
+    soil: F = float(0) as F,
   ): F {
-    // The ice sheet buries all but its cliffs (WP-2.44, D-247): rock from about 40°.
-    const lift = max(vegetated.mul(0.45), icy.mul(ICE_ROCK_LIFT));
+    // The ice sheet buries all but its cliffs (WP-2.44, D-247): rock from about 40°. Where plants
+    // can grow, soil holds a little steeper (`ROCK_FACE.soilLift`, D-447).
+    const lift = max(vegetated.mul(0.45), icy.mul(ICE_ROCK_LIFT)).add(soil.mul(ROCK_FACE.soilLift));
     const x = this.rockDecision(steep, noise).add(edge.rag) as F;
     return this.softEdge(x, lift.add(0.52) as F, SOFT_EDGE.thinRock, edge);
   }
@@ -1397,6 +1419,22 @@ export class LandShading {
     // The knobs bare rock inside the snow (WP-2.45), drawn over it rather than cut from its
     // decision, so they add no edge, ring or lip of the snow's own (a cut drew thin slivers).
     const knobRock = fine.knob.mul(smoothstep(0.5, 0.7, snowDecision)).toVar();
+    // Where plants can grow, soil holds steeper and patches of cover break the moderate rock
+    // (D-447); a face is rock steep enough to stand bare, where the bands show.
+    const grow = smoothstep(ROCK_FACE.grow.moisture[0], ROCK_FACE.grow.moisture[1], moisture)
+      .mul(smoothstep(ROCK_FACE.grow.mean[0], ROCK_FACE.grow.mean[1], annualMean))
+      .toVar();
+    // Dry land keeps little regolith: its faces begin on gentler slopes.
+    const arid = i.landform ? i.landform.x : smoothstep(0.32, 0.14, moisture);
+    const face = smoothstep(
+      ROCK_FACE.steep[0],
+      ROCK_FACE.steep[1],
+      steep.add(noise.mul(ROCK_FACE.noise)).add(smoothstep(0.3, 0.8, arid).mul(ROCK_FACE.arid)),
+    ).toVar();
+    const patches = grow
+      .mul(float(1).sub(face))
+      .mul(smoothstep(ROCK_FACE.patchNoise[0], ROCK_FACE.patchNoise[1], noise))
+      .mul(ROCK_FACE.patches);
     const rock = max(
       this.rockCover(
         steep as unknown as F,
@@ -1407,7 +1445,8 @@ export class LandShading {
           rag as unknown as F,
         ),
         icy as unknown as F,
-      ),
+        grow as unknown as F,
+      ).mul(float(1).sub(patches)),
       knobRock,
     ).toVar();
     // The ice sheet's bare ice, and its tone: darker in the hollows, grayer when steeper.
@@ -1450,6 +1489,10 @@ export class LandShading {
           moisture,
           aridity: aridity as F,
           noise: noise as unknown as F,
+          face: face
+            .mul(float(1).sub(smoothstep(ROCK_FACE.snow[0], ROCK_FACE.snow[1], snowDecision)))
+            .mul(this.enabled) as unknown as F,
+          point: (i.fieldPoint ?? i.up.mul(this.radius)) as V3,
         });
         If(r.known.greaterThan(0.5), () => {
           rockAlbedo.assign(r.color);

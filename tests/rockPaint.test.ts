@@ -4,12 +4,24 @@ import type { TileData } from '../src/world/gpu/tileSynth';
 import { decodeStrata, encodeStrata, STRATA_INTRUSION } from '../src/world/gpu/tileSynth';
 import { strataAt } from '../src/render/common/terrain/tileMesh';
 import {
+  bandFactorCpu,
+  columnColors,
+  packageAt,
+  packageKey,
+  DOMAIN_MEANS_AT,
   DOMAINS_AT,
   MAX_COLUMN_UNITS,
+  regionTexels,
   rockPalette,
+  rockShades,
   rockTable,
+  striking,
+  UNIT_ENTRIES,
   UNITS_AT,
 } from '../src/render/world/terrain/rockPaint';
+import { RockFunction } from '../src/world/geology/rockAt';
+import { cubeFaceUvToDirection } from '../src/core/coords';
+import { Vec3d } from '../src/core/vec3d';
 import { BASEMENT } from '../src/world/geology/record';
 import { ROCK_KIND_COUNT } from '../src/world/geology/rocks';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
@@ -73,7 +85,7 @@ describe('the strata word (WP-2.74)', () => {
 describe('the rock table (WP-2.74)', () => {
   it('holds every rock and tint, the layered flag on bedded rock', () => {
     const p = rockPalette();
-    expect(p.length).toBe(ROCK_KIND_COUNT * 4 * 4 * 4);
+    expect(p.length).toBe(ROCK_KIND_COUNT * 4 * 5 * 4);
     for (let i = 0; i < p.length; i++) expect(Number.isFinite(p[i]!)).toBe(true);
   });
 
@@ -89,7 +101,7 @@ describe('the rock table (WP-2.74)', () => {
       expect(len).toBeLessThanOrEqual(MAX_COLUMN_UNITS);
       let z = 0;
       for (let q = 0; q < len; q++) {
-        const w = (UNITS_AT + start + q) * 4;
+        const w = (UNITS_AT + (start + q) * UNIT_ENTRIES) * 4;
         expect(t[w]).toBeCloseTo(z, 3);
         const last = q === len - 1 || r.unitThickness[start + q]! >= BASEMENT;
         if (last) expect(t[w + 1]).toBe(1e9);
@@ -99,5 +111,107 @@ describe('the rock table (WP-2.74)', () => {
       checked++;
     }
     expect(checked).toBeGreaterThan(0.9 * r.domainCount);
+  });
+});
+
+describe('the rock paint, subtle and natural (the WP-2.74 follow-up)', () => {
+  const r = generateWorld({ ...DEFAULT_PLANET_PARAMS, seed: '9' }, { resolution: 64 }).info
+    .geology!;
+
+  it("pulls a column's units toward its mean, striking units less (D-445)", () => {
+    const { columnMean, unitColor } = columnColors(r);
+    let plain = 0;
+    let strike = 0;
+    for (let c = 0; c < r.columnCount; c++)
+      for (let q = 0; q < r.columnLength[c]!; q++) {
+        const u = r.columnStart[c]! + q;
+        const own = rockShades(r.unitRock[u]!, r.unitTint[u]! & 3).mean;
+        for (let ch = 0; ch < 3; ch++) {
+          const mean = columnMean[c * 3 + ch]!;
+          const toOwn = own[ch]! - mean;
+          if (Math.abs(toOwn) < 1e-3) continue;
+          const kept = (unitColor[u * 3 + ch]! - mean) / toOwn;
+          if (striking(r.unitRock[u]!, r.unitTint[u]!)) {
+            expect(kept).toBeCloseTo(0.85, 3);
+            strike++;
+          } else {
+            expect(kept).toBeCloseTo(0.4, 3);
+            plain++;
+          }
+        }
+      }
+    expect(plain).toBeGreaterThan(100);
+    // The table carries each domain's column mean and each unit's color.
+    const t = rockTable(r);
+    const k = r.domainColumn.findIndex((c) => r.columnLength[c]! > 1);
+    const c = r.domainColumn[k]!;
+    expect(t[(DOMAIN_MEANS_AT + k) * 4]).toBeCloseTo(columnMean[c * 3]!, 5);
+    const u = r.columnStart[c]!;
+    expect(t[(UNITS_AT + u * UNIT_ENTRIES + 1) * 4 + 1]).toBeCloseTo(unitColor[u * 3 + 1]!, 5);
+    expect(strike).toBeGreaterThanOrEqual(0);
+  });
+
+  it('bands are subtle and irregular, a few prominent, none without amplitude (D-446)', () => {
+    const lime = rockShades(9, 0);
+    const ratios = lime.shades.map((sh) => sh.map((v, ch) => v / lime.mean[ch]!));
+    expect(ratios.length).toBe(3);
+    // No amplitude (off a face): the unit's color.
+    for (let z = 0; z < 200; z += 3.7)
+      for (const v of bandFactorCpu(z, 4, 17, false, ratios, 0)) expect(v).toBeCloseTo(1, 6);
+    // On a face: the value along s, its steps' places and sizes.
+    const lum = (f: number[]) => 0.2126 * f[0]! + 0.7152 * f[1]! + 0.0722 * f[2]!;
+    const steps: number[] = [];
+    let strong = 0;
+    for (let z = 0.25; z < 4000; z += 0.25) {
+      const v = lum(bandFactorCpu(z, 8, 17, false, ratios, 1));
+      steps.push(Math.abs(v - 1));
+      if (Math.abs(v - 1) > 0.12) strong++;
+    }
+    const sorted = [...steps].sort((a, b) => a - b);
+    // Most of a face within a few percent of the unit's color; a minority strong (prominent beds).
+    expect(sorted[Math.floor(sorted.length * 0.5)]!).toBeLessThan(0.08);
+    expect(strong / steps.length).toBeLessThan(0.15);
+    expect(strong).toBeGreaterThan(0);
+    // Irregular: the packages' thicknesses vary, some merged into thicker ones (a package that
+    // takes the shade of the one above reads as one with it).
+    const runs: number[] = [];
+    let prev = packageKey(Math.floor(packageAt(0, 8, 17).xw), 17);
+    let since = 0;
+    for (let z = 0.25; z < 4000; z += 0.25) {
+      since += 0.25;
+      const k = packageKey(Math.floor(packageAt(z, 8, 17).xw), 17);
+      if (k !== prev) {
+        runs.push(since);
+        since = 0;
+        prev = k;
+      }
+    }
+    const long = runs.slice(1);
+    const mean = long.reduce((a, b) => a + b, 0) / long.length;
+    const sd = Math.sqrt(long.reduce((a, b) => a + (b - mean) ** 2, 0) / long.length);
+    expect(sd / mean).toBeGreaterThan(0.2);
+    expect(Math.max(...long) / Math.min(...long)).toBeGreaterThan(4);
+  });
+
+  it("maps each domain's column mean by direction for the edges' blend (D-448)", () => {
+    const n = 32;
+    const t0 = performance.now();
+    const texels = regionTexels(r, n);
+    expect(performance.now() - t0).toBeLessThan(5000);
+    expect(texels.length).toBe(6 * n * n * 4);
+    const rocks = new RockFunction(r);
+    const { columnMean } = columnColors(r);
+    const d = new Vec3d();
+    for (const [f, i, j] of [
+      [0, 3, 5],
+      [2, 17, 9],
+      [5, 30, 30],
+    ] as const) {
+      cubeFaceUvToDirection(f, (i + 0.5) / n, (j + 0.5) / n, d);
+      const c = r.domainColumn[rocks.domainAt(d)]!;
+      const o = ((f * n + j) * n + i) * 4;
+      expect(texels[o]).toBeCloseTo(columnMean[c * 3]!, 6);
+      expect(texels[o + 3]).toBe(1);
+    }
   });
 });
