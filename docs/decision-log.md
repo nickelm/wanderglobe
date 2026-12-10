@@ -2159,21 +2159,29 @@ _Note 2026-12-06:_ D-319 proposes one run order for P-039 and P-040 together (ma
 
 ## Decisions on WP-2.85, the places list's summit and landforms
 
-### D-425 · 2026-12-10 · open · Where the landform finder runs, and the check on the tiles
+### D-425 · 2026-12-10 · holds · Where the landform finder runs, and the check on the tiles
 
 **Question.** Where do the places list's landforms and highest summit get found (WP-2.85), and may their viewpoints read tiles? **Today** (`src/world/geology/landformSites.ts`). The app finds them at start on the main thread from the geology record, the eroded global grid and the graph's roads (`findLandformSites`, `highestSummit`): 167 to 194 ms in Node on seeds 1983, 4 and 9 (`tools/out/wp285/places.md`), most of it the scan of the cells within reach of a road and the rock function's setup; nothing is stored, so `GENERATOR_VERSION` stays 18. The global grid (1.5 km) misses what hides a landform from a road at 2 m: the road's own sidehill, the kernel's ridges, the forest. So once the world is shown the app reads a few tiles in the background (`summitOnTiles`, `landformsOnTiles`; level 6 round each site and its eyes, level 5 round the summit out to 36 km): per site the eye whose line to the face clears the tiles' ground and forest and over whose foreground the top rises most (at least 1.5°); a site no eye sees is left out (12 of 24, 10 of 20 and 12 of 23 kept on seeds 1983, 4 and 9). On lavapipe that takes 7 to 8 s; on a GPU about 70 tiles' synthesis, untimed. The list is filled in again when it is done, and a `?goto=` of those kinds waits for it. **Options.** (a) As built. (b) The finder in the world build's finish stage, stored with the world (a generator bump, no main-thread time). (c) No tiles: the global grid's viewpoints only, many of them blocked. **Recommendation.** (a); (b) if the finder grows or the G14's start shows it.
 
-### D-426 · 2026-12-10 · open · The highest summit framed from a griffin's height
+**Decided** 2026-12-10 (Niklas: "Sign off on 425. 426. 427. 428."), as recommended.
+
+### D-426 · 2026-12-10 · holds · The highest summit framed from a griffin's height
 
 **Question.** How is the world's highest summit framed so it reads as the tallest mountain? **Today.** From 12 to 30 km out on 16 bearings, 1 to 3 km under the top (at least 150 m over the ground), where the line of sight clears the level-5 tiles and the top stands highest over the skyline round it, out to 40° either side (`SUMMIT_TILES`): on seed 1983 from 12 km, 1,356 m over the ground and 2 km under the top. Views from the ground 8 to 18 km out, chosen on the global grid or on the tiles, showed nearer ridges of the same massif taller than the summit (`tools/out/wp285/`, the first renders). A walk from the place starts 500 m from the top on its gentlest side. **Options.** (a) As built. (b) A view from a valley at walking height, the summit's flank filling the frame. (c) Both, as two places. **Recommendation.** (a): at its own level every other mountain falls below it.
 
-### D-427 · 2026-12-10 · open · Named peaks from the coarse pass do not match the summits the tiles draw
+**Decided** 2026-12-10 (Niklas: "Sign off on 425. 426. 427. 428."), as recommended.
+
+### D-427 · 2026-12-10 · holds · Named peaks from the coarse pass do not match the summits the tiles draw
 
 **Question.** Why was seed 1983's 10.9 km mountain not in the list, and what should name it? **Found** (`tools/out/wp285/places.md`). Named peaks (`extractRelief`) are found on the coarse pass's grid (128 a face, about 6 km), from its heights before the global grid's erosion and landform gain: on seed 1983 the coarse world stands at most 1,250 m, so its 43 named peaks are listed at 292 to 1,250 m. The summit the tiles draw (10,872 m at −58.24°, −157.52°) stands over the global grid's highest cell (9,098 m); the nearest named peak, Mount Veironnak, is 15.9 km off and listed at 1,137 m, and the coarse world's highest, Mount Draur (1,250 m), 24.9 km off. So the summit was in the list only as a nearby peak under another name, framed from its coarse anchor and described with the coarse height. Seeds 4 and 9 alike (nearest 4.4 and 34.5 km). WP-2.85 adds the summit as its own unnamed place. **Options.** (a) Keep the named peaks as they are. (b) Re-anchor each named peak on the global grid's highest cell within its coarse cell and its neighbors after the global pass, its height from the global grid (or the tiles'), and name the highest summit from them (a generator bump). (c) Name the summit place after the nearest named peak within some kilometers. **Recommendation.** (b) as a later package; until then the summit place is "the highest summit" and the peaks' descriptions keep the coarse heights.
 
-### D-428 · 2026-12-10 · open · Buttes are few and low on the tiles
+**Decided** 2026-12-10 (Niklas: "Sign off on 425. 426. 427. 428."), as recommended. Niklas: "We should be naming things in the final world." Built as WP-2.87, after WP-2.74.
+
+### D-428 · 2026-12-10 · holds · Buttes are few and low on the tiles
 
 **Question.** Should buttes stay a kind of their own in the places list? **Today.** A butte is a global cell on flat beds that stands 60 m over all eight neighbors with a cap's foot in its relief. The global grid finds 2 to 6 per seed near roads, and the tiles keep one each on seeds 1983, 4 and 9, rising 2.3 to 5.4° over its foreground: the kernel's lowering makes them low rounded hills more than capped towers (WP-2.71's mesas read as scarps at a hill's end, not flat tops). **Options.** (a) Keep the kind; it fills as WP-2.72's stamps place buttes by rock. (b) Fold buttes into mesa edges. **Recommendation.** (a).
+
+**Decided** 2026-12-10 (Niklas: "Sign off on 425. 426. 427. 428."), as recommended.
 
 ### D-431 · 2026-12-10 · holds · The density byte decodes by one multiply by the reciprocal
 
