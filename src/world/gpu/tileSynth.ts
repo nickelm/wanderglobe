@@ -1430,6 +1430,7 @@ ${
       * ${f(t.layeredRemap)};
     var lrK = lrCalm;
     if (lrK > 0.0) { lrK *= 1.0 - ${t.hillRelief > 0 ? 'settlementFold(d, tile)' : '0.0'}; }
+    lrK *= 1.0 - ${f(LAYERED_ROCK.alpine)} * mountain;
     let lrArid = smoothstep(${f(t.aridRange[0])}, ${f(t.aridRange[1])}, masks.x);
     let lr = layeredRemap(d, h, base, lrK * mix(${f(LAYERED_ROCK.bedHumid)}, 1.0, lrArid),
       lrK * mix(${f(LAYERED_ROCK.contactHumid)}, 1.0, lrArid), sampleSpacing);

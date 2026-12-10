@@ -30,7 +30,13 @@
  * The lowering of each cap is bounded by the soft unit below it (`footShare` of its thickness),
  * by the steepest face the cap's rock holds (`gainMax` at P-040's face angle of 85°) and by
  * `maxLower`; it scales with the contrast in erodibility between the two units (K over the unit's
- * hardness, as the erosion reads it, D-402).
+ * hardness, as the erosion reads it, D-402). The beds' own ledges stand only where the beds lie
+ * nearly flat (`bedDip`); on steeper beds and in folds the contacts alone draw (hogbacks rather than
+ * corduroy), and a riser's resolution reads its width in plan (its thickness over the bed plane's
+ * slope). In the kernel the lowering is bounded by the relief that is there: at most `floorShare`
+ * of the ground's height over the lowest of the global grid within `floorRadius`, so plains stay
+ * plains; and in mountains (the kernel's uplift weight) the contacts are weaker by `alpine`, so
+ * the ranges keep their own crests and gullies.
  *
  * **On the GPU.** `packLayeredRock` lays the record out as 32-bit words for the kernel (the
  * domains per coarse cell, the structure and covers, the domains' planes, the columns with the
@@ -87,7 +93,21 @@ export const LAYERED_ROCK = {
   /** A cover this thick (m) hides the beds, from none at the first value. */
   cover: [3, 12] as [number, number],
   /** The width (m) over which the remap passes from one domain to the next at a fault. */
-  faultBlend: 400,
+  faultBlend: 1500,
+  /**
+   * The local floor: the lowest of the global grid within `floorRadius` m (six points on a
+   * ring and the point itself); the remap lowers ground by at most `floorShare` of its height
+   * over that floor (kernel only).
+   */
+  floorRadius: 3000,
+  /**
+   * The beds' ledges stand where the beds lie flat: full up to the first slope of the bed plane
+   * (m per m, about 14°), none from the second (about 31°); steeper beds show their contacts only.
+   */
+  bedDip: [0.25, 0.6] as [number, number],
+  /** In mountains (the tile kernel's uplift weight) the contacts keep this share less. */
+  alpine: 0.6,
+  floorShare: 0.6,
   /** The width (m) over which an intrusion's plan and roof fade the beds out. */
   intrusionBlend: 300,
 };
@@ -265,7 +285,10 @@ export class LayeredRock {
     this.table = unitRemapTable(record);
   }
 
-  /** The lowering (m) of ground at `h` in domain `k` at direction `d` (no intrusion, no blend). */
+  /**
+   * The lowering (m) of ground at `h` in domain `k` at direction `d` (no intrusion, no blend, and
+   * without the kernel's bounds by the local floor and the mountains, which read its grids).
+   */
   domainLowering(
     k: number,
     d: Readonly<Vec3d>,
@@ -278,15 +301,24 @@ export class LayeredRock {
     if (r.domainSetting[k] === GeoSetting.Ocean) return 0;
     const col = r.domainColumn[k]!;
     const z = this.rocks.planeAt(k, d) - h;
+    const g = this.gradient(k);
     return columnLowering(
       this.table,
       r.columnStart[col]!,
       r.columnLength[col]!,
       z,
-      kBed,
+      kBed * smoothstep(T.bedDip[1], T.bedDip[0], g),
       kContact,
-      spacing,
+      spacing * Math.max(1, g),
     );
+  }
+
+  /** The bound on domain `k`'s bed plane's slope (m per m): the dip and the folds' steepest. */
+  gradient(k: number): number {
+    const r = this.rocks.record;
+    const dip = Math.hypot(r.domainDip[3 * k]!, r.domainDip[3 * k + 1]!, r.domainDip[3 * k + 2]!);
+    const amp = r.domainFoldAmp[k]!;
+    return dip + (amp > 0 ? (amp * 2 * Math.PI) / Math.max(1, r.domainFoldWave[k]!) : 0);
   }
 
   /** The domain at `d` (the rock function's). */
@@ -583,13 +615,31 @@ fn layeredRemap(d: vec3f, h: f32, ground: f32, kBed: f32, kContact: f32, spacing
     let ocean = geoU(wdm + 14u) != 0u;
     let column = geoU(wdm + 13u);
     if (!ocean && intr < 1.0) {
-      lower += wt[c] * (1.0 - intr) * columnLowering(column, plane - h, kBed, kContact, spacing);
+      // A riser's width in plan shrinks with the beds' slope: steep beds draw as finer risers.
+      let gradP = length(vec3f(geoF(wdm + 4u), geoF(wdm + 5u), geoF(wdm + 6u)))
+        + geoF(wdm + 7u) * TWO_PI / max(geoF(wdm + 11u), 1.0);
+      lower += wt[c] * (1.0 - intr)
+        * columnLowering(column, plane - h, kBed * smoothstep(${fl(T.bedDip[1])}, ${fl(T.bedDip[0])}, gradP),
+          kContact, spacing * max(1.0, gradP));
     }
     if (wt[c] > best) {
       best = wt[c];
       s = h - plane;
       col = select(select(f32(column + 1u), 65535.0, intr > 0.5), 0.0, ocean);
     }
+  }
+  // The local floor: no more than floorShare of the ground's height over the lowest of the global
+  // grid round it, so the beds reshape relief that is there and do not dig into plains.
+  if (lower > 0.0) {
+    let t1 = normalize(select(cross(d, vec3f(0.0, 1.0, 0.0)), cross(d, vec3f(1.0, 0.0, 0.0)), abs(d.y) > 0.9));
+    let t2 = cross(d, t1);
+    let rr = ${fl(T.floorRadius)} / R;
+    var floorH = ground;
+    for (var a = 0; a < 6; a++) {
+      let th = f32(a) * ${fl(Math.PI / 3)};
+      floorH = min(floorH, heightAt(normalize(d + rr * (cos(th) * t1 + sin(th) * t2))));
+    }
+    lower = min(lower, ${fl(T.floorShare)} * max(0.0, h - floorH));
   }
   return vec3f(lower, s, col);
 }
