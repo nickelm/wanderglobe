@@ -284,7 +284,9 @@ class Sink {
    * A triangle of planet-frame points with their (s, u, v), its normal turned toward
    * `inside` (a planet-frame point), in the bore frame `fr`. `rock` (the bore's own rock)
    * gives the smooth normal per vertex and marks the triangle for the painted kit's rock
-   * layer (WP-2.82, D-384); without it, a flat part's smooth normal is the face's own.
+   * layer (WP-2.82, D-384), and its color per vertex when that varies — the patches and
+   * their soot, read at each vertex's own place so they blend across the quads' edges
+   * (D-424); without it, a flat part's smooth normal is the face's own.
    */
   tri(
     p: [Vec3d, Vec3d, Vec3d],
@@ -292,7 +294,10 @@ class Sink {
     color: [number, number, number],
     inside: Vec3d,
     fr: { u: Vec3d; f: Vec3d; r: Vec3d },
-    rock?: { n: [Vec3d, Vec3d, Vec3d] },
+    rock?: {
+      n: [Vec3d, Vec3d, Vec3d];
+      c?: [[number, number, number], [number, number, number], [number, number, number]];
+    },
   ): void {
     const e1 = p[1].clone().sub(p[0]);
     const e2 = p[2].clone().sub(p[0]);
@@ -312,7 +317,7 @@ class Sink {
       // the face's own on a flat part; a kit part's comes with its builder's payload.
       const sn = rock ? rock.n[i]! : n;
       this.normal.push(sn.x, sn.y, sn.z);
-      this.color.push(...color);
+      this.color.push(...(rock?.c?.[i] ?? color));
       this.bore.push(...q[i]!);
       this.boreNormal.push(sn.dot(fr.f), sn.dot(fr.r), sn.dot(fr.u));
       this.material.push(rock ? MATERIAL.rock : MATERIAL.none);
@@ -517,8 +522,24 @@ export function buildTunnelChunk(
       const fr = tunnelFrame(t, sm);
       const inside = tunnelPoint(t, sm, R, TUNNEL.spring * 0.6);
       for (let j = 0; j + 1 < A.p.length; j++) {
+        // Rock in patches two rings by two vertices (D-423) — each patch's color and its
+        // soot read at the vertex's own place, so the patches and the torches' soot blend
+        // across the quads' edges and the bore reads smooth from inside (D-424): a per-quad
+        // color steps on every mesh line and reads as facets under the mouths' light.
+        const patchAt = (
+          kk: number,
+          jj: number,
+          q: readonly [number, number, number],
+        ): [number, number, number] => {
+          const base = rock[Math.floor(hash(key, kk >> 1, (jj >> 1) + 200) * rock.length)]!;
+          const sw = sooted(q[0], q[1], q[2]);
+          return base.map(
+            (x, i) => x * (1 - 0.75 * sw) + soot[i]! * 0.75 * sw,
+          ) as [number, number, number];
+        };
         const quad = (i0: number, i1: number, i2: number) => {
           const pts = [A, A, Bq, Bq];
+          const ring = [k, k, k + 1, k + 1];
           const idx = [j, j + 1, j + 1, j];
           const P = [i0, i1, i2].map((i) => pts[i]!.p[idx[i]!]!) as [Vec3d, Vec3d, Vec3d];
           const Q = [i0, i1, i2].map((i) => pts[i]!.q[idx[i]!]!) as [
@@ -526,19 +547,11 @@ export function buildTunnelChunk(
             [number, number, number],
             [number, number, number],
           ];
-          // Rock in patches two rings by two vertices; the per-face tone is gone with the
-          // flat shading (D-424), the patch and its soot are the color.
-          const base = rock[Math.floor(hash(key, k >> 1, (j >> 1) + 200) * rock.length)]!;
-          const cq = Q.reduce(
-            (a, b) => [a[0] + b[0] / 3, a[1] + b[1] / 3, a[2] + b[2] / 3],
-            [0, 0, 0],
-          );
-          const sw = sooted(cq[0], cq[1], cq[2]);
-          const patch = base.map(
-            (x, i) => x * (1 - 0.75 * sw) + soot[i]! * 0.75 * sw,
-          ) as [number, number, number];
+          const C = [i0, i1, i2].map((i, m) =>
+            patchAt(ring[i]!, idx[i]!, Q[m]!),
+          ) as [[number, number, number], [number, number, number], [number, number, number]];
           const N = [i0, i1, i2].map((i) => pts[i]!.n[idx[i]!]!) as [Vec3d, Vec3d, Vec3d];
-          sink.tri(P, Q, patch, inside, fr, { n: N });
+          sink.tri(P, Q, C[0]!, inside, fr, { n: N, c: C });
         };
         quad(0, 1, 2);
         quad(0, 2, 3);

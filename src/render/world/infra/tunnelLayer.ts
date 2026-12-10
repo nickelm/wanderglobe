@@ -363,7 +363,8 @@ export class TunnelLayer {
       const sight = attribute('sight', 'vec4');
       // The surface (D-379, D-383, D-424): the normals are smooth in both frames — the
       // bore's own rock on the nominal arch, the placed parts on the builder's — and the
-      // color is the patch without the per-face tone (the flat Lambert look is retired
+      // color is the patch, read per vertex so it blends across the quads' edges, without
+      // the per-face tone (the flat Lambert look is retired
       // inside bores, whatever the soft-forms switch): the torches' pools and the sun
       // through a mouth shade round. The kit parts among the bore (the portal's masonry,
       // the torches' brackets, the cutting's abutments) take the built models' material at

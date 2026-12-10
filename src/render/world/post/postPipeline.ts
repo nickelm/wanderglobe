@@ -44,8 +44,8 @@
  * 5. **Final pass**, the only full-screen quad at full resolution: scene ·
  *    transmittance + in-scatter with a depth-aware upsample, the overlay over
  *    it, bloom, the time-of-day grade (grade.ts), the tone curve with the
- *    renderer's exposure, the sRGB encoding, then film grain and a dither of
- *    ±0.5 of an 8-bit step.
+ *    renderer's exposure, the sRGB encoding, then a dither of ±0.5 of an 8-bit
+ *    step (the film grain this pass carried is retired, D-290).
  *
  * With volumetrics, overlay and bloom off the frame is one scene pass and one
  * full-screen pass, exactly as three's direct path with a tone curve. Each
@@ -358,7 +358,14 @@ export class PostPipeline {
   readonly glowKnee = uniform(GLOW.knee);
   readonly glowWarm = uniform(new Vector3(...GLOW.warm));
   grading = true;
-  grain = true;
+  /**
+   * Off: the film grain is retired (D-290, 2026-12-05, "grain is a photographic artifact,
+   * and a screen-fixed texture slides over a world whose strokes are fixed to the ground").
+   * Removed with WP-2.82 on 2026-12-10, ahead of the color script (WP-2.57), after a bore
+   * seen from inside — dark, smooth walls under the indoor exposure — made it read as
+   * flicker; the dither stays, as the decision kept it.
+   */
+  grain = false;
   dither = true;
   volumetricsEnabled = true;
   /** Average the marched result over 3 × 3 low-resolution texels before the upsample. */

@@ -98,7 +98,7 @@ Phase 2's packages in the run order of D-091 (the later ones in the polish block
 | WP-2.75  | Soils and vegetation from rock             | later   | P-040; with WP-2.60.                                                                                                                                                                                  |
 | WP-2.76  | Building stone and resources               | later   | P-040.                                                                                                                                                                                                |
 | WP-2.77  | Geological signatures of zones             | later   | P-040.                                                                                                                                                                                                |
-| WP-2.82  | The tunnels' fix and the portals' repaint  | open    | in flight on `wp-2.82-tunnels-fix`: the fix (D-422 open), the repaint on the kit (D-423 open) and the bore from inside — smooth shading, the mouth open while the camera stands in it (D-424 holds, Niklas's browser pass) — are in; renders in `tools/out/wp282-*`, awaiting sign-off.   |
+| WP-2.82  | The tunnels' fix and the portals' repaint  | done    | Signed off 2026-12-10: D-422 and D-423 open (recommended, keep as built); D-424 holds, amended the same day — the patches and their soot blend per vertex, so the bore reads smooth; D-290's film grain executed with it, ahead of WP-2.57. Follow-up: WP-2.83, the interiors (Niklas, 2026-12-10).   |
 
 ## Decisions Needed
 
