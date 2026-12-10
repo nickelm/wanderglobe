@@ -104,6 +104,8 @@ export interface BrowserBenchFrame {
   heapBytes: number;
   /** three's frame number, to match the timestamps that resolve later. */
   frameId: number;
+  /** The observer's eye as drawn (planet-centered m, to 0.1 m), so a run shows the camera moved. */
+  eye?: [number, number, number];
 }
 
 type Phase =
@@ -280,6 +282,7 @@ export class BrowserBench {
       gpuBytes: info.memory.total ?? 0,
       heapBytes: mem?.usedJSHeapSize ?? 0,
       frameId: info.frame,
+      eye: [round(s.observer.eye.x, 1), round(s.observer.eye.y, 1), round(s.observer.eye.z, 1)],
     });
     if (this.timestamps) this.resolveTimestamps();
     const path = this.paths[p.path]!;
@@ -453,6 +456,7 @@ export class BrowserBench {
       treeTriangles: stat(frames.map((f) => f.treeTriangles ?? 0)),
       gpuBytesMax: Math.max(0, ...frames.map((f) => f.gpuBytes)),
       heapBytesMax: Math.max(0, ...frames.map((f) => f.heapBytes)),
+      moved: moved(frames),
     };
   }
 
@@ -465,12 +469,12 @@ export class BrowserBench {
         `| ${String(r.path)} | ${s.frames} | ${s.interval.p50} | ${s.interval.p95} | ${s.interval.p99} | ${s.interval.max} | ` +
         `${s.over33} | ${s.cpu.p50} / ${s.cpu.p95} | ${g ? `${g.render.p50} / ${g.render.p95}` : '—'} | ` +
         `${s.calls.p50} / ${s.calls.max} | ${(s.triangles.p50 / 1e6).toFixed(2)} M | ${s.terrain.generated} | ` +
-        `${s.terrain.waitingFrames} | ${(s.gpuBytesMax / 2 ** 20).toFixed(0)} MiB |`
+        `${s.terrain.waitingFrames} | ${(s.gpuBytesMax / 2 ** 20).toFixed(0)} MiB | ${s.moved.toFixed(0)} m |`
       );
     });
     return [
-      '| path | frames | p50 ms | p95 | p99 | max | > 33 ms | CPU p50 / p95 | GPU p50 / p95 | calls p50 / max | triangles p50 | tiles made | frames waiting | GPU memory |',
-      '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
+      '| path | frames | p50 ms | p95 | p99 | max | > 33 ms | CPU p50 / p95 | GPU p50 / p95 | calls p50 / max | triangles p50 | tiles made | frames waiting | GPU memory | eye moved |',
+      '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
       ...rows,
     ].join('\n');
   }
@@ -502,4 +506,15 @@ export class BrowserBench {
     };
     this.panel.append(title, pre, save);
   }
+}
+
+/** How far the eye went over a run (m): the sum of its steps between recorded frames. */
+export function moved(frames: readonly Pick<BrowserBenchFrame, 'eye'>[]): number {
+  let sum = 0;
+  for (let k = 1; k < frames.length; k++) {
+    const a = frames[k - 1]!.eye;
+    const b = frames[k]!.eye;
+    if (a && b) sum += Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+  }
+  return round(sum, 1);
 }

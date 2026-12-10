@@ -64,6 +64,12 @@ page.on('pageerror', (e) => {
   pageErrors.push(e.message);
   log('page error:', e.message.slice(0, 200));
 });
+// The app's start fails on a layer or trial its build does not know (BENCH_LAYERS, BENCH_TRIALS):
+// main() logs it and shows it on the page, and the benchmark never appears.
+const appErrors = [];
+page.on('console', (m) => {
+  if (m.type() === 'error') appErrors.push(m.text());
+});
 let failed = false;
 try {
   log(`Chromium with WebGPU from ${mode}, ${fullScreen ? 'full screen' : 'a fixed viewport'}`);
@@ -78,7 +84,17 @@ try {
   if (env.TRY) query.set('benchTry', env.TRY);
   for (const [k, v] of new URLSearchParams(env.QUERY ?? '')) query.set(k, v);
   await page.goto(`${APP}?${query.toString()}`);
-  await page.waitForFunction(() => Boolean(window.wanderglobeBench), null, { timeout: 300_000 });
+  for (const start = Date.now(); ;) {
+    if (await page.evaluate(() => Boolean(window.wanderglobeBench))) break;
+    const unknown = appErrors.find((e) => /Unknown (layer|trial)/.test(e));
+    if (unknown)
+      throw new Error(
+        `The app at ${APP} does not know a name in OFF or TRY (${unknown.slice(0, 300)}). ` +
+          'Its build is older than the switch: pull, run npm run build, restart npm run preview, and run again.',
+      );
+    if (Date.now() - start > 300_000) throw new Error('the benchmark did not start in 300 s');
+    await page.waitForTimeout(1000);
+  }
   // An app built before the layer switch ignores ?benchOff= and would measure the whole scene.
   if (env.OFF || env.TRY) {
     const [off, trials] = await page.evaluate(() => [
@@ -126,6 +142,10 @@ try {
     for (let n = 2; existsSync(file); n++) file = join(OUT, `${stem}-${n}.json`);
     writeFileSync(file, JSON.stringify(r) + '\n');
     log(`${r.path}: ${file}`);
+    // The camera's way (frames carry the eye since the WP-2.74 follow-up): a path that moves
+    // must show it.
+    if (r.summary.moved !== undefined)
+      log(`${r.path}: the eye moved ${r.summary.moved} m over ${r.summary.frames} frames`);
     const g = r.summary.gpu;
     if (g) {
       const top = Object.entries(g.passes)
