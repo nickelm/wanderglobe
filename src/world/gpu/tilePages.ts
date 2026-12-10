@@ -25,6 +25,10 @@
  *               tangent vector in planet coordinates
  *   7 shore     f32, signed distance to the coastline (m; positive at sea),
  *               or to a lake's shore where nearer
+ *   8 strata    u32, the vertex's sample's stratigraphic coordinate and rock code
+ *               (tileSynth.ts, `encodeStrata`; WP-2.74, D-419), in a plane of its own
+ *               (`TilePagePool.strata`, one word per entry), since the first eight words
+ *               are read as two vec4s
  *
  * The derivation follows `buildTileMesh` with lake shores on, the biome view and
  * no edits: tiles with edits, deeper levels and the debug views are built on the
@@ -48,9 +52,12 @@ export const PAGE_EDGE = PAGE_SEGMENTS + 1;
 export const PAGE_ENTRIES = PAGE_EDGE * PAGE_EDGE;
 /** Samples between page entries. */
 export const PAGE_STEP = TILE_TEXELS / PAGE_SEGMENTS;
-/** 32-bit words per entry (see the module doc). */
+/** 32-bit words per entry in the pool's main buffer (see the module doc). */
 export const PAGE_WORDS = 8;
-export const PAGE_BYTES = PAGE_ENTRIES * PAGE_WORDS * 4;
+/** Bytes per page: the main buffer's eight words and the strata plane's ninth (WP-2.74). */
+export const PAGE_BYTES = PAGE_ENTRIES * (PAGE_WORDS + 1) * 4;
+/** Bytes per page in the main buffer. */
+const PAGE_MAIN_BYTES = PAGE_ENTRIES * PAGE_WORDS * 4;
 /**
  * Floats per page summary: displayed height range [min, max], then the range of each
  * quadrant q = qy · 2 + qx over its 33 × 33 vertices, then the densest forest on land, then
@@ -70,6 +77,8 @@ export interface PageData {
   inner: Float32Array;
   slope: Float32Array;
   shore: Float32Array;
+  /** The strata words (tileSynth.ts, `decodeStrata`). */
+  strata: Uint32Array;
 }
 
 /** A page's summary. */
@@ -110,6 +119,7 @@ struct Job { face: i32, level: i32, x: i32, y: i32, slot: u32, page: u32, pad0: 
 @group(0) @binding(0) var<storage, read> samples: array<vec4u>;
 @group(0) @binding(1) var<storage, read> jobs: array<Job>;
 @group(0) @binding(2) var<storage, read_write> pages: array<vec4u>;
+@group(0) @binding(3) var<storage, read_write> strata: array<u32>;
 
 const R: f32 = ${f(radius)};
 const STRIDE: i32 = ${TILE_STRIDE};
@@ -225,6 +235,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   let at = job.page * u32(EDGE * EDGE * 2) + u32(v) * 2u;
   pages[at] = vec4u(here.x, bitcast<u32>(level), mat, bitcast<u32>(inner));
   pages[at + 1u] = vec4u(bitcast<vec3u>(slope), bitcast<u32>(shore));
+  strata[job.page * u32(EDGE * EDGE) + u32(v)] = here.w;
 }
 `;
 
@@ -378,7 +389,7 @@ export const SAMPLE_TILE_BYTES = TILE_STRIDE * TILE_STRIDE * 16;
  * Tiles' full-resolution samples kept on the GPU (WP-2.14b): what the detail kernel
  * (render/common/terrain/detailKernel.ts) reads to write the finest tiles, the level-6
  * ancestors of levels 7 and up and the tiles with edits. Each entry is a copy of the
- * synthesizer's batch slot (height, lake level, material, 0 per sample). The caller allocates
+ * synthesizer's batch slot (height, lake level, material, strata per sample). The caller allocates
  * entries, as for pages.
  */
 export class TileSamplePool {
@@ -403,6 +414,8 @@ export class TileSamplePool {
  */
 export class TilePagePool {
   readonly buffer: GPUBuffer;
+  /** The pages' ninth word, the strata (WP-2.74): one u32 per entry, PAGE_ENTRIES per page. */
+  readonly strata: GPUBuffer;
   private readonly pageKernel: GPUComputePipeline;
   private readonly summaryKernel: GPUComputePipeline;
 
@@ -411,7 +424,8 @@ export class TilePagePool {
     readonly capacity: number,
     radius: number,
   ) {
-    this.buffer = gpu.storage(capacity * PAGE_BYTES, 'tiles.pages');
+    this.buffer = gpu.storage(capacity * PAGE_MAIN_BYTES, 'tiles.pages');
+    this.strata = gpu.storage(capacity * PAGE_ENTRIES * 4, 'tiles.pageStrata');
     this.pageKernel = gpu.kernel(pageWgsl(radius));
     this.summaryKernel = gpu.kernel(SUMMARY_WGSL);
   }
@@ -435,7 +449,7 @@ export class TilePagePool {
     if (jobs.length > 0) {
       this.gpu.dispatch(
         this.pageKernel,
-        [samples, jobBuf, this.buffer],
+        [samples, jobBuf, this.buffer, this.strata],
         [Math.ceil(PAGE_ENTRIES / WORKGROUP_SIZE), 1, jobs.length],
       );
       this.gpu.dispatch(
@@ -451,7 +465,10 @@ export class TilePagePool {
 
   /** Reads a page back (tests and tools). */
   async read(page: number): Promise<PageData> {
-    const raw = await this.gpu.read(this.buffer, PAGE_BYTES, page * PAGE_BYTES);
+    const raw = await this.gpu.read(this.buffer, PAGE_MAIN_BYTES, page * PAGE_MAIN_BYTES);
+    const strata = new Uint32Array(
+      await this.gpu.read(this.strata, PAGE_ENTRIES * 4, page * PAGE_ENTRIES * 4),
+    );
     const u = new Uint32Array(raw);
     const fl = new Float32Array(raw);
     const n = PAGE_ENTRIES;
@@ -462,6 +479,7 @@ export class TilePagePool {
       inner: new Float32Array(n),
       slope: new Float32Array(n * 3),
       shore: new Float32Array(n),
+      strata,
     };
     for (let v = 0; v < n; v++) {
       const o = v * PAGE_WORDS;
@@ -477,5 +495,6 @@ export class TilePagePool {
 
   dispose(): void {
     this.buffer.destroy();
+    this.strata.destroy();
   }
 }

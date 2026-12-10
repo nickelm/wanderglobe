@@ -27,7 +27,7 @@
  * - summit: seed 1983's highest global cell and the level-6 ground round it, with the alpine
  *   ridges and the detail octaves off in turn, to split the summit's height (`summit.md`).
  * - dump: the DUMP tiles as `dump-<seed>-<face>-<level>-<x>-<y>.png`: hillshades before and
- *   after, the change (red lowered, blue raised, full at 200 m), the column (hashed colors, black
+ *   after, the change (red lowered, blue raised, full at 200 m), the domain (hashed colors, black
  *   none, white an intrusion) and the stratigraphic coordinate in 50 m bands; with the domains
  *   on a grid of samples in `domains-<seed>.txt`.
  * - agree: AGREE_TILES (40) level-6 land tiles, before and after: the largest difference between
@@ -64,6 +64,7 @@ import { ROCK_KIND_NAMES } from '../src/world/geology/rocks';
 import { GEO_SETTING_NAMES } from '../src/world/geology/record';
 import {
   decodeStrata,
+  STRATA_INTRUSION,
   LAYERED_ROCK_GENERATOR_17,
   sampleSpacing,
   TILE_SYNTH_TUNING,
@@ -310,13 +311,13 @@ it('checks the layered rock (WP-2.71)', async () => {
                 : [Math.round(255 * (1 - v)), Math.round(255 * (1 - v)), 255],
               o + 6 * W,
             );
-            // The column (hashed to a color; black none, white an intrusion).
-            const col = (ta!.strata?.[tileSampleIndex(px, py)] ?? 0) >>> 16;
+            // The domain (hashed to a color; black none, white an intrusion).
+            const col = decodeStrata(ta!.strata?.[tileSampleIndex(px, py)] ?? 0).code;
             const hc = Math.imul(col, 2654435761) >>> 0;
             rgb.set(
               col === 0
                 ? [0, 0, 0]
-                : col === 0xffff
+                : col >= STRATA_INTRUSION
                   ? [255, 255, 255]
                   : [hc & 255, (hc >>> 8) & 255, (hc >>> 16) & 255],
               o + 9 * W,

@@ -54,6 +54,82 @@ import type { GeologyRecord } from './record';
 import { DOMAIN_WARP, RockFunction } from './rockAt';
 import { ROCK_PROFILES, RockKind } from './rocks';
 
+/**
+ * The strata word's rock codes (tileSynth.ts, `encodeStrata`): 0 none, a domain + 1 below this,
+ * and from here on an intrusion's rock (WP-2.74, D-429).
+ */
+export const STRATA_INTRUSION = 2016;
+
+/** Floats per domain in `bedSlopeTable`: the anchor, the dip, the fold axis, amplitude, wavelength, phase. */
+export const BED_SLOPE_FLOATS = 12;
+
+/**
+ * Per domain what the bed plane's slope at a point needs (WP-2.74): the anchor (unit vector),
+ * the dip vector (the plane's height falls by R·dip·Δd), the fold axis, the fold's amplitude
+ * (m), wavelength (m) and phase. The structure, smooth over coarse cells, is left out.
+ */
+export function bedSlopeTable(r: GeologyRecord): Float32Array {
+  const out = new Float32Array(Math.max(1, r.domainCount) * BED_SLOPE_FLOATS);
+  for (let k = 0; k < r.domainCount; k++) {
+    const o = k * BED_SLOPE_FLOATS;
+    for (let c = 0; c < 3; c++) {
+      out[o + c] = r.domainAnchor[3 * k + c]!;
+      out[o + 3 + c] = r.domainDip[3 * k + c]!;
+      out[o + 6 + c] = r.domainFoldAxis[3 * k + c]!;
+    }
+    out[o + 9] = r.domainFoldAmp[k]!;
+    out[o + 10] = Math.max(1, r.domainFoldWave[k]!);
+    out[o + 11] = r.domainFoldPhase[k]!;
+  }
+  return out;
+}
+
+/**
+ * The bed plane's slope (m per m) of domain `k` at direction `d` along the unit tangent `t`
+ * (rockAt.ts, `planeAt`, differentiated), from `bedSlopeTable`. `bedSlopeWgsl` is its twin.
+ */
+export function bedSlopeAt(
+  table: Float32Array,
+  k: number,
+  d: Readonly<Vec3d>,
+  t: Readonly<Vec3d>,
+  R: number,
+): number {
+  const o = k * BED_SLOPE_FLOATS;
+  let g = -(t.x * table[o + 3]! + t.y * table[o + 4]! + t.z * table[o + 5]!);
+  const amp = table[o + 9]!;
+  if (amp > 0) {
+    const ax = table[o + 6]!;
+    const ay = table[o + 7]!;
+    const az = table[o + 8]!;
+    const kw = (2 * Math.PI) / table[o + 10]!;
+    const ph =
+      kw * R * ((d.x - table[o]!) * ax + (d.y - table[o + 1]!) * ay + (d.z - table[o + 2]!) * az) +
+      table[o + 11]!;
+    g += amp * kw * Math.cos(ph) * (t.x * ax + t.y * ay + t.z * az);
+  }
+  return g;
+}
+
+/** WGSL: `bedSlope(k, d, t)` as `bedSlopeAt`, reading `vec4f` entries of `buffer` from `at`. */
+export function bedSlopeWgsl(buffer: string, at: string, R: number): string {
+  return /* wgsl */ `
+fn bedSlope(k: u32, d: vec3f, t: vec3f) -> f32 {
+  let a = ${buffer}[${at} + 3u * k];
+  let b = ${buffer}[${at} + 3u * k + 1u];
+  let c = ${buffer}[${at} + 3u * k + 2u];
+  var g = -dot(t, vec3f(a.w, b.x, b.y));
+  if (c.y > 0.0) {
+    let axis = vec3f(b.z, b.w, c.x);
+    let kw = ${(2 * Math.PI).toFixed(9)} / c.z;
+    let ph = kw * ${R.toFixed(3)} * dot(d - a.xyz, axis) + c.w;
+    g += c.y * kw * cos(ph) * dot(t, axis);
+  }
+  return g;
+}
+`;
+}
+
 /** Tuning, chosen for look. Lengths in meters. */
 export const LAYERED_ROCK = {
   /**
@@ -346,7 +422,7 @@ const INTRUSION_WORDS = 12;
  * structure (f32), the cover's thickness (f32) and the intrusion slots; per domain: the anchor,
  * the datum, the dip, the fold axis, the fold's amplitude, wavelength and phase, the column, and
  * whether it is ocean floor; per unit the remap's table; per column its first unit and count; per
- * intrusion its kind, two points, radius, minor axis and roof.
+ * intrusion its kind, two points, radius, minor axis, roof and rock.
  */
 export function packLayeredRock(r: GeologyRecord): {
   words: Uint32Array;
@@ -412,6 +488,7 @@ export function packLayeredRock(r: GeologyRecord): {
     f[w + 7] = r.intrusionRadius[i]!;
     f[w + 8] = r.intrusionMinor[i]!;
     f[w + 9] = r.intrusionRoof[i]!;
+    words[w + 10] = r.intrusionRock[i]!;
   }
   return { words, layout };
 }
@@ -443,6 +520,8 @@ const GEO_N: i32 = ${r.n};
 const GEO_WARP_FREQ: f32 = ${fl(r.radius / DOMAIN_WARP.wavelength)};
 const GEO_WARP_AMP: f32 = ${fl(DOMAIN_WARP.amplitude / r.radius)};
 const GEO_HAS_INTRUSIONS: bool = ${r.intrusionCount > 0};
+// The rock of the intrusion geoIntrusion found strongest (its last call).
+var<private> geoIntrusionRock: u32 = 0u;
 
 fn geoU(i: u32) -> u32 { return perm[i]; }
 fn geoF(i: u32) -> f32 { return bitcast<f32>(perm[i]); }
@@ -531,7 +610,13 @@ fn geoIntrusion(d: vec3f, ground: f32) -> f32 {
     if (i1 == 0u) { continue; }
     let roof = geoF(${at(layout.intrusions)} + ${INTRUSION_WORDS}u * (i1 - 1u) + 9u);
     let below = smoothstep(roof + ${fl(T.intrusionBlend)}, roof - ${fl(T.intrusionBlend)}, ground);
-    if (below > 0.0) { m = max(m, below * geoIntrusionPlan(i1 - 1u, d)); }
+    if (below > 0.0) {
+      let share = below * geoIntrusionPlan(i1 - 1u, d);
+      if (share > m) {
+        m = share;
+        geoIntrusionRock = geoU(${at(layout.intrusions)} + ${INTRUSION_WORDS}u * (i1 - 1u) + 10u);
+      }
+    }
   }
   return m;
 }
@@ -575,8 +660,9 @@ fn columnLowering(col: u32, z: f32, kBed: f32, kContact: f32, spacing: f32) -> f
   return lowerBed + lower;
 }
 
-// The remap at d for ground at h: (lowering, s of the dominant domain, its column + 1 (0 for the
-// sea floor's domains, 65535 inside an intrusion)). ground is the smooth global height there,
+// The remap at d for ground at h: (lowering, s of the dominant domain, its rock code: the domain
+// + 1, 0 for the sea floor's domains and domains past the code's range, STRATA_INTRUSION plus
+// the rock inside an intrusion (tileSynth.ts, encodeStrata). ground is the smooth global height there,
 // which decides intrusions. kBed and kContact scale the beds and the contacts (0..1).
 fn layeredRemap(d: vec3f, h: f32, ground: f32, kBed: f32, kContact: f32, spacing: f32) -> vec3f {
   let wd = geoWarp(d);
@@ -625,7 +711,8 @@ fn layeredRemap(d: vec3f, h: f32, ground: f32, kBed: f32, kContact: f32, spacing
     if (wt[c] > best) {
       best = wt[c];
       s = h - plane;
-      col = select(select(f32(column + 1u), 65535.0, intr > 0.5), 0.0, ocean);
+      let code = select(k + 1u, 0u, k + 1u >= ${STRATA_INTRUSION}u);
+      col = select(select(f32(code), f32(${STRATA_INTRUSION}u + geoIntrusionRock), intr > 0.5), 0.0, ocean);
     }
   }
   // The local floor: no more than floorShare of the ground's height over the lowest of the global

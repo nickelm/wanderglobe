@@ -174,18 +174,19 @@ describe.skipIf(!gpu)('tile synthesis (GPU)', async () => {
           deepest = Math.min(deepest, dh);
           if (off[t]!.height[i]! <= 0) continue;
           land++;
-          const { column } = decodeStrata(on[t]!.strata![i]!);
-          if (column < 0) continue;
+          const { domain } = decodeStrata(on[t]!.strata![i]!);
+          if (domain < 0) continue;
           columns++;
           tileSampleDirection(keys[t]!, x, y, p);
-          if (world.info.geology!.domainColumn[rocks.domainAt(p)] === column) agree++;
+          const col = world.info.geology!.domainColumn;
+          if (col[rocks.domainAt(p)] === col[domain]) agree++;
         }
     // On the default world (2026-12-10): no sample raised by more than 1.5 m; the remap lowers
     // a share of the samples, by up to a few hundred meters on a scarp's foot.
     expect(raised).toBe(0);
     expect(lowered).toBeGreaterThan(0);
     expect(deepest).toBeLessThan(-20);
-    // The coordinate names the rock function's column on land, but at its domains' edges.
+    // The coordinate names the rock function's domain on land, and its column but at domains' edges.
     expect(columns).toBeGreaterThan(0.9 * land);
     expect(agree).toBeGreaterThan(0.97 * columns);
     bare.dispose();

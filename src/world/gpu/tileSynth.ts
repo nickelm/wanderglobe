@@ -36,10 +36,12 @@
  *            cell, NO_LAKE elsewhere. The level is defined on dry ground near
  *            the lake too, so level − height is a signed depth whose zero
  *            crossing is the shoreline, following the fine terrain.
- *   strata   u32, the stratigraphic coordinate (WP-2.71): s, the height above the bed plane
- *            through the column's top before the layered rock's remap (m, half float), in bits
- *            0–15, and the column + 1 in bits 16–31 (0: none, the sea or the sea floor's rock;
- *            0xffff: an intrusion); see `decodeStrata`. The shader's banding reads it (WP-2.74).
+ *   strata   u32, the stratigraphic coordinate (WP-2.71, WP-2.74): s, the height above the bed
+ *            plane through the column's top before the layered rock's remap, in bits 0–20 as a
+ *            signed fixed point of 1/32 m (±32 km), and the rock code in bits 21–31: the
+ *            domain + 1 (0: none, the sea or the sea floor's rock), or `STRATA_INTRUSION` plus
+ *            the intrusion's rock; see `encodeStrata` and `decodeStrata`. The pages carry it as
+ *            their ninth word and the ground shader bands by it (WP-2.74, D-419).
  */
 import { Noise3 } from '../../core/noise';
 import { rng } from '../../core/rng';
@@ -80,6 +82,7 @@ import {
   LAYERED_ROCK,
   layeredRockNoise,
   layeredRockWgsl,
+  STRATA_INTRUSION,
   packLayeredRock,
 } from '../geology/layeredRock';
 import { PROFILE_TUNING } from '../riverIndex';
@@ -458,14 +461,51 @@ export function toHalf(x: number): number {
   return sign | h;
 }
 
-/** The stratigraphic coordinate s (m) and the column (−1 for none, −2 in an intrusion) of a sample's `strata` word. */
-export function decodeStrata(word: number): { s: number; column: number } {
-  const hi = word >>> 16;
+/** Steps of the strata word's s per meter (a signed fixed point in 21 bits: ±32 km). */
+export const STRATA_SCALE = 32;
+/** The strata word's s bits, and where the rock code starts. */
+export const STRATA_S_BITS = 21;
+/** Rock codes from here on are intrusions: the code less this is the intrusion's `RockKind`. */
+export { STRATA_INTRUSION };
+const STRATA_S_MAX = (1 << (STRATA_S_BITS - 1)) - 1;
+
+/** A strata word of s (m) and a rock code (0 none, domain + 1, or `STRATA_INTRUSION` + rock). */
+export function encodeStrata(s: number, code: number): number {
+  const q = Math.max(-STRATA_S_MAX, Math.min(STRATA_S_MAX, Math.round(s * STRATA_SCALE)));
+  return ((q & ((1 << STRATA_S_BITS) - 1)) | (code << STRATA_S_BITS)) >>> 0;
+}
+
+/**
+ * A sample's `strata` word: s (m), the rock code, the domain (−1 for none, −2 in an intrusion)
+ * and, in an intrusion, its rock (−1 elsewhere).
+ */
+export function decodeStrata(word: number): {
+  s: number;
+  code: number;
+  domain: number;
+  rock: number;
+} {
+  const code = word >>> STRATA_S_BITS;
+  const q = (word << (32 - STRATA_S_BITS)) >> (32 - STRATA_S_BITS);
   return {
-    s: fromHalf(word & 0xffff),
-    column: hi === 0 ? -1 : hi === 0xffff ? -2 : hi - 1,
+    s: q / STRATA_SCALE,
+    code,
+    domain: code === 0 ? -1 : code >= STRATA_INTRUSION ? -2 : code - 1,
+    rock: code >= STRATA_INTRUSION ? code - STRATA_INTRUSION : -1,
   };
 }
+
+/** WGSL: the strata word of s (m) and a rock code (as `encodeStrata`). */
+export const STRATA_WGSL = /* wgsl */ `
+fn encodeStrata(s: f32, code: u32) -> u32 {
+  let q = i32(clamp(round(s * ${STRATA_SCALE}.0), -${STRATA_S_MAX}.0, ${STRATA_S_MAX}.0));
+  return (bitcast<u32>(q) & ${(1 << STRATA_S_BITS) - 1}u) | (code << ${STRATA_S_BITS}u);
+}
+fn strataS(word: u32) -> f32 {
+  return f32(bitcast<i32>(word << ${32 - STRATA_S_BITS}u) >> ${32 - STRATA_S_BITS}u) / ${STRATA_SCALE}.0;
+}
+fn strataCode(word: u32) -> u32 { return word >> ${STRATA_S_BITS}u; }
+`;
 
 /** The number a half float's bits hold. */
 export function fromHalf(h: number): number {
@@ -916,6 +956,8 @@ export class TileSynthesizer {
   private readonly masks: GPUBuffer;
   private readonly firstWavelength: number;
   private readonly settlements: readonly TileSettlement[];
+  /** The geological record whose columns the strata words name (null without the remap). */
+  readonly geology: GeologyRecord | null;
 
   constructor(
     private readonly grid: GlobalGrid,
@@ -931,6 +973,7 @@ export class TileSynthesizer {
     // The noise tables, then the layered rock's warp and its record (WP-2.71): one buffer, since
     // WebGPU's default allows eight storage buffers in a stage and the kernel binds eight.
     const geology = t.layeredRemap > 0 ? opts.geology : undefined;
+    this.geology = geology ?? null;
     const noises = [new Noise3(r.fork('detail')), new Noise3(r.fork('gullies'))];
     if (geology) noises.push(layeredRockNoise(geology));
     const perm = packPermutations(noises);
@@ -1000,10 +1043,11 @@ struct Tile { face: i32, level: i32, x: i32, y: i32, segStart: u32, segCount: u3
 @group(0) @binding(3) var<storage, read> gMaterial: array<vec2u>;
 @group(0) @binding(4) var<storage, read> segs: array<f32>;
 @group(0) @binding(5) var<storage, read> tiles: array<Tile>;
-// Per sample: height and lake level (f32 bits), material, unused.
+// Per sample: height and lake level (f32 bits), material, strata (encodeStrata).
 @group(0) @binding(6) var<storage, read_write> outSample: array<vec4u>;
 @group(0) @binding(7) var<storage, read> gMasks: array<vec2u>;
 ${NOISE_WGSL}
+${STRATA_WGSL}
 ${LANDFORM_MASK_WGSL}
 ${snowLineWgsl(canopySeed(opts.seed))}
 ${bicubicSamplerWgsl('sampleHeight', 'gHeight')}
@@ -1435,7 +1479,7 @@ ${
     let lr = layeredRemap(d, h, base, lrK * mix(${f(LAYERED_ROCK.bedHumid)}, 1.0, lrArid),
       lrK * mix(${f(LAYERED_ROCK.contactHumid)}, 1.0, lrArid), sampleSpacing);
     h -= lr.x;
-    strataWord = (pack2x16float(vec2f(lr.y, 0.0)) & 0xffffu) | (u32(lr.z) << 16u);
+    strataWord = encodeStrata(lr.y, u32(lr.z));
 `
     : t.layeredRemap > 0
       ? ''
