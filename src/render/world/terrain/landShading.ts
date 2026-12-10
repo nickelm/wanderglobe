@@ -340,11 +340,15 @@ export const SNOW_DEPTH = {
 
 /**
  * The ground round bare rock in the rock's hue (WP-2.74): from the first steepness (tan) to the
- * second, this share, less on vegetated ground; dry bare ground this share more; brightened by
+ * second, this share, less on vegetated ground; dry ground this share more on slopes over
+ * `dryGround`; brightened by
  * `lift` over the ground's own brightness.
  */
 export const ROCK_TALUS = {
-  steep: [0.3, 0.6] as [number, number],
+  /** Slopes (rise over run) over which the ground below the faces takes the rock's hue. */
+  steep: [0.55, 1.0] as [number, number],
+  /** Dry ground takes `dry` more of it on slopes over these, so a grassy hillside stays grass. */
+  dryGround: [0.3, 0.6] as [number, number],
   share: 0.5,
   vegetated: 0.6,
   dry: 0.35,
@@ -1426,7 +1430,11 @@ export class LandShading {
     const talus = smoothstep(ROCK_TALUS.steep[0], ROCK_TALUS.steep[1], steep)
       .mul(float(1).sub(vegetated.mul(ROCK_TALUS.vegetated)))
       .mul(ROCK_TALUS.share)
-      .add(smoothstep(0.35, 0.8, aridity).mul(ROCK_TALUS.dry))
+      .add(
+        smoothstep(0.35, 0.8, aridity)
+          .mul(smoothstep(ROCK_TALUS.dryGround[0], ROCK_TALUS.dryGround[1], steep))
+          .mul(ROCK_TALUS.dry),
+      )
       .mul(float(1).sub(cover))
       .mul(float(1).sub(farmed))
       .min(1)
