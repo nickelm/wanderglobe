@@ -7,8 +7,11 @@
  * - **Bore.** Rings every `TUNNEL.ring` m or less along the floor's line, each a profile
  *   of walls rising `TUNNEL.spring` m to a flattened round arch (`profileHeight`), its
  *   vertices moved in or out along the profile's normal by a seeded jitter and a slow
- *   swell: faceted, flat-shaded rock in dark warm grays, sooted over the torches, on a
- *   floor of packed gravel (main roads) or earth. Rings stand plumb, sheared to the
+ *   swell: rock in dark warm grays in patches two rings by two vertices, sooted over the
+ *   torches, reading the painted kit's rock layer under the layer's shader (WP-2.82) and
+ *   shading round on the arch's nominal normals — always smooth, the flat Lambert facets
+ *   retired inside bores (D-424) — on a floor of packed gravel (main roads) or earth.
+ *   Rings stand plumb, sheared to the
  *   grade like the bridge kit's frames. The jitter is a pure function of the tunnel's
  *   key and the ring's index, so chunks meet seamlessly.
  * - **Torches** (`torchLayout`): an iron bracket on a wall plate and a pitch torch
@@ -19,10 +22,13 @@
  *   `TUNNEL.lining` m deep, set into the hillside where the cutting's cone ends.
  *
  * Every vertex carries its place in the bore's frame, (s, u, v): arc length, offset
- * to the right and height over the floor, and its normal in that frame (along, right,
+ * to the right and height over the floor, and its smooth normal in that frame (along, right,
  * up), so the layer's shader lights it from the torches' positions along the run
  * without real lights, and its portal light (`tunnelLight.ts`): its view of each mouth's
- * opening and the bounce from it, baked when the chunk is built. Positions are float32
+ * opening and the bounce from it, baked when the chunk is built. The placed kit parts
+ * among the bore (the portals, the torches' brackets, the cutting's abutments) carry the
+ * built models' payload besides: the painted kit's face coordinates and material, and the
+ * soft forms' patch color with its occlusion (WP-2.82, D-424). Positions are float32
  * offsets (m) from the chunk's origin on the sphere, in the planet frame. Pure: no three.js.
  */
 import { rng } from '../../../core/rng';
@@ -31,6 +37,7 @@ import { Vec3d } from '../../../core/vec3d';
 import { hexToLinear } from '../../common/models/palettes';
 import { kitModel, mergeParts } from './bridgeKit';
 import type { Placement } from './bridgeKit';
+import { MATERIAL } from '../../../workers/materialKit';
 import {
   CUTTING,
   torchLayout,
@@ -229,20 +236,30 @@ export function roughRing(
 export interface TunnelGeometry {
   /** The chunk's origin: the floor's axis point at its first end, on the sphere (m, planet frame). */
   origin: Vec3d;
-  /** Three vertices per triangle: offsets from `origin` (m), flat normals, linear colors. */
+  /**
+   * Three vertices per triangle: offsets from `origin` (m) and the smooth normal in the
+   * planet frame — the nominal arch's on the bore's own rock (D-379), the builder's on a
+   * kit part, the face's own on a flat part; the bore shades smooth always (D-424) — and
+   * linear colors: the rock's patch with its soot (no per-face tone, D-424), a kit part's
+   * patch color with its occlusion, the floors' gravel or earth.
+   */
   position: Float32Array;
   normal: Float32Array;
   color: Float32Array;
   /** Per vertex: arc length, offset to the right and height over the floor (m). */
   bore: Float32Array;
-  /** Per vertex: its normal in the bore's frame (along, right, up). */
+  /** Per vertex: the smooth normal of `normal` in the bore's frame (along, right, up). */
   boreNormal: Float32Array;
+  /** Per vertex: the painted kit's material (255 none; WP-2.82) — the bore's own rock 5, the kit parts their spec's. */
+  material: Float32Array;
   /**
    * Per vertex: its view of the entry's and the exit's opening and their bounce (four
    * values), and the share of each opening it sees (two), baked by `bakePortalLight`.
    */
   portal: Float32Array;
   sight: Float32Array;
+  /** Per vertex: the painted kit's face coordinates (m, across and up; WP-2.82) — (0, 0) on the bore's own rock. */
+  uv: Float32Array;
   triangles: number;
   /** Flames: offsets from `origin`, colors, and per vertex its flame's foot (offset) and number. */
   flames: { position: Float32Array; color: Float32Array; foot: Float32Array; triangles: number };
@@ -257,12 +274,19 @@ class Sink {
   readonly color: number[] = [];
   readonly bore: number[] = [];
   readonly boreNormal: number[] = [];
+  /** Per vertex: the painted kit's material (255 none) and face coordinates (m, two). */
+  readonly material: number[] = [];
+  readonly uv: number[] = [];
 
   constructor(readonly origin: Vec3d) {}
 
   /**
    * A triangle of planet-frame points with their (s, u, v), its normal turned toward
-   * `inside` (a planet-frame point), in the bore frame `fr`.
+   * `inside` (a planet-frame point), in the bore frame `fr`. `rock` (the bore's own rock)
+   * gives the smooth normal per vertex and marks the triangle for the painted kit's rock
+   * layer (WP-2.82, D-384), and its color per vertex when that varies — the patches and
+   * their soot, read at each vertex's own place so they blend across the quads' edges
+   * (D-424); without it, a flat part's smooth normal is the face's own.
    */
   tri(
     p: [Vec3d, Vec3d, Vec3d],
@@ -270,6 +294,10 @@ class Sink {
     color: [number, number, number],
     inside: Vec3d,
     fr: { u: Vec3d; f: Vec3d; r: Vec3d },
+    rock?: {
+      n: [Vec3d, Vec3d, Vec3d];
+      c?: [[number, number, number], [number, number, number], [number, number, number]];
+    },
   ): void {
     const e1 = p[1].clone().sub(p[0]);
     const e2 = p[2].clone().sub(p[0]);
@@ -285,10 +313,15 @@ class Sink {
     if (n.dot(inside.clone().sub(c)) < 0) n.scale(-1);
     for (let i = 0; i < 3; i++) {
       this.position.push(p[i]!.x - this.origin.x, p[i]!.y - this.origin.y, p[i]!.z - this.origin.z);
-      this.normal.push(n.x, n.y, n.z);
-      this.color.push(...color);
+      // The smooth normal in both frames (D-424): the nominal arch's on the bore's rock,
+      // the face's own on a flat part; a kit part's comes with its builder's payload.
+      const sn = rock ? rock.n[i]! : n;
+      this.normal.push(sn.x, sn.y, sn.z);
+      this.color.push(...(rock?.c?.[i] ?? color));
       this.bore.push(...q[i]!);
-      this.boreNormal.push(n.dot(fr.f), n.dot(fr.r), n.dot(fr.u));
+      this.boreNormal.push(sn.dot(fr.f), sn.dot(fr.r), sn.dot(fr.u));
+      this.material.push(rock ? MATERIAL.rock : MATERIAL.none);
+      this.uv.push(0, 0);
     }
   }
 }
@@ -466,12 +499,20 @@ export function buildTunnelChunk(
 
   // The rough bore's rings in this chunk: walls and floor.
   if (n > 0) {
-    const ringPts: { p: Vec3d[]; q: [number, number, number][] }[] = [];
+    const prof = boreProfile(B);
+    const ringPts: { p: Vec3d[]; q: [number, number, number][]; n: Vec3d[] }[] = [];
     for (let k = c.r0; k <= c.r1; k++) {
       const rough = roughRing(key, B, k, n, S[k]!);
+      const frk = tunnelFrame(t, S[k]!);
       ringPts.push({
         p: rough.map(([u, v, ds]) => at(t, S[k]!, u, v, R, ds)),
         q: rough.map(([u, v, ds]) => [S[k]! + ds, u, v] as [number, number, number]),
+        // The nominal arch's smooth normal, into the bore (D-379's curved crease):
+        // boreProfile's outward one negated, in the ring's own frame.
+        n: prof.map(
+          ([, , nu, nv]) =>
+            frk.r.clone().scale(-nu).addScaled(frk.u, -nv).normalize() as Vec3d,
+        ),
       });
     }
     for (let k = c.r0; k < c.r1; k++) {
@@ -481,8 +522,24 @@ export function buildTunnelChunk(
       const fr = tunnelFrame(t, sm);
       const inside = tunnelPoint(t, sm, R, TUNNEL.spring * 0.6);
       for (let j = 0; j + 1 < A.p.length; j++) {
-        const quad = (i0: number, i1: number, i2: number, part: number) => {
+        // Rock in patches two rings by two vertices (D-423) — each patch's color and its
+        // soot read at the vertex's own place, so the patches and the torches' soot blend
+        // across the quads' edges and the bore reads smooth from inside (D-424): a per-quad
+        // color steps on every mesh line and reads as facets under the mouths' light.
+        const patchAt = (
+          kk: number,
+          jj: number,
+          q: readonly [number, number, number],
+        ): [number, number, number] => {
+          const base = rock[Math.floor(hash(key, kk >> 1, (jj >> 1) + 200) * rock.length)]!;
+          const sw = sooted(q[0], q[1], q[2]);
+          return base.map(
+            (x, i) => x * (1 - 0.75 * sw) + soot[i]! * 0.75 * sw,
+          ) as [number, number, number];
+        };
+        const quad = (i0: number, i1: number, i2: number) => {
           const pts = [A, A, Bq, Bq];
+          const ring = [k, k, k + 1, k + 1];
           const idx = [j, j + 1, j + 1, j];
           const P = [i0, i1, i2].map((i) => pts[i]!.p[idx[i]!]!) as [Vec3d, Vec3d, Vec3d];
           const Q = [i0, i1, i2].map((i) => pts[i]!.q[idx[i]!]!) as [
@@ -490,23 +547,14 @@ export function buildTunnelChunk(
             [number, number, number],
             [number, number, number],
           ];
-          // Rock in patches two rings by two vertices, each face a little lighter or darker.
-          const base = rock[Math.floor(hash(key, k >> 1, (j >> 1) + 200) * rock.length)]!;
-          const shade = 0.9 + 0.2 * hash(key, k * 2 + part, j + 300);
-          const cq = Q.reduce(
-            (a, b) => [a[0] + b[0] / 3, a[1] + b[1] / 3, a[2] + b[2] / 3],
-            [0, 0, 0],
-          );
-          const sw = sooted(cq[0], cq[1], cq[2]);
-          const col = base.map((x, i) => (x * (1 - 0.75 * sw) + soot[i]! * 0.75 * sw) * shade) as [
-            number,
-            number,
-            number,
-          ];
-          sink.tri(P, Q, col, inside, fr);
+          const C = [i0, i1, i2].map((i, m) =>
+            patchAt(ring[i]!, idx[i]!, Q[m]!),
+          ) as [[number, number, number], [number, number, number], [number, number, number]];
+          const N = [i0, i1, i2].map((i) => pts[i]!.n[idx[i]!]!) as [Vec3d, Vec3d, Vec3d];
+          sink.tri(P, Q, C[0]!, inside, fr, { n: N, c: C });
         };
-        quad(0, 1, 2, 0);
-        quad(0, 2, 3, 1);
+        quad(0, 1, 2);
+        quad(0, 2, 3);
       }
       // The floor between the walls' feet.
       const last = A.p.length - 1;
@@ -685,25 +733,32 @@ export function buildTunnelChunk(
       const y = origin.y + placed.position[v * 3 + 1]!;
       const z = origin.z + placed.position[v * 3 + 2]!;
       const d = new Vec3d(x - axis.x, y - axis.y, z - axis.z);
-      const n = new Vec3d(
-        placed.normal[v * 3]!,
-        placed.normal[v * 3 + 1]!,
-        placed.normal[v * 3 + 2]!,
+      // The built models' payload (WP-2.82, D-424): the portal's masonry, the torches'
+      // brackets and the cutting's abutments take the painted kit and the soft forms
+      // exactly as every placed model does (`modelSurface`, threeModel.ts) — the builder's
+      // smooth normal in both frames, the patch color with its occlusion — inside the
+      // bore's light.
+      const sn = new Vec3d(
+        placed.soft[v * 4]!,
+        placed.soft[v * 4 + 1]!,
+        placed.soft[v * 4 + 2]!,
       );
+      const w = placed.soft[v * 4 + 3]!;
       sink.position.push(
         placed.position[v * 3]!,
         placed.position[v * 3 + 1]!,
         placed.position[v * 3 + 2]!,
       );
-      sink.normal.push(n.x, n.y, n.z);
-      const ao = placed.ao[v]!;
+      sink.normal.push(sn.x, sn.y, sn.z);
       sink.color.push(
-        placed.color[v * 3]! * ao,
-        placed.color[v * 3 + 1]! * ao,
-        placed.color[v * 3 + 2]! * ao,
+        placed.tint[v * 3]! * w,
+        placed.tint[v * 3 + 1]! * w,
+        placed.tint[v * 3 + 2]! * w,
       );
       sink.bore.push(sAt + d.dot(fr.f), d.dot(fr.r), d.dot(fr.u));
-      sink.boreNormal.push(n.dot(fr.f), n.dot(fr.r), n.dot(fr.u));
+      sink.boreNormal.push(sn.dot(fr.f), sn.dot(fr.r), sn.dot(fr.u));
+      sink.material.push(placed.paint[v * 3 + 2]!);
+      sink.uv.push(placed.paint[v * 3]!, placed.paint[v * 3 + 1]!);
     }
   }
   // Flames, in their own geometry.
@@ -726,8 +781,10 @@ export function buildTunnelChunk(
     color: Float32Array.from(sink.color),
     bore,
     boreNormal: Float32Array.from(sink.boreNormal),
+    material: Float32Array.from(sink.material),
     portal: lit.portal,
     sight: lit.sight,
+    uv: Float32Array.from(sink.uv),
     triangles: position.length / 9,
     flames: {
       position: Float32Array.from(fl[0]!),

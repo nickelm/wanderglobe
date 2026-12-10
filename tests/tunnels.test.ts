@@ -29,6 +29,7 @@ import {
 } from '../src/world/networks/tunnels';
 import type { TunnelRecord } from '../src/world/networks/tunnels';
 import { mouthBuffer, TunnelTables } from '../src/render/world/infra/tunnelTables';
+import { MATERIAL } from '../src/workers/materialKit';
 import { InfraScene } from '../src/render/world/infra/infraScene';
 import {
   corridorAt,
@@ -177,6 +178,33 @@ describe('the bore', () => {
     const other = buildTunnelChunk(t, c!, R, tunnelKey(4, t));
     expect(a.position).toEqual(b.position);
     expect(a.position).not.toEqual(other.position);
+  });
+
+  it('shades smooth inside: one normal and one color per shared vertex of the rock', () => {
+    // D-424: the bore's rock reads smooth from inside. A vertex's ring normal and its
+    // patch color are the same for every triangle sharing it, so no mesh line steps
+    // inside; the kit parts among the rock (the linings' blocks) keep their faces' own.
+    const [c] = tunnelChunks(t, 0, R);
+    const g = buildTunnelChunk(t, c!, R, tunnelKey(1983, t));
+    const normals = new Map<string, Set<string>>();
+    const colors = new Map<string, Set<string>>();
+    const seen = (m: Map<string, Set<string>>, k: string, v: string) => {
+      let s = m.get(k);
+      if (!s) m.set(k, (s = new Set()));
+      s.add(v);
+    };
+    let rock = 0;
+    for (let v = 0; v < g.triangles * 3; v++) {
+      if (g.material[v] !== MATERIAL.rock) continue;
+      rock++;
+      const at = (a: ArrayLike<number>) =>
+        [a[v * 3], a[v * 3 + 1]!, a[v * 3 + 2]!].map((x) => x.toFixed(4)).join();
+      seen(normals, [g.position[v * 3], g.position[v * 3 + 1], g.position[v * 3 + 2]].join(), at(g.normal));
+      seen(colors, [g.position[v * 3], g.position[v * 3 + 1], g.position[v * 3 + 2]].join(), at(g.color));
+    }
+    expect(rock).toBeGreaterThan(100);
+    for (const [p, ns] of normals) expect(ns.size, `at ${p}`).toBe(1);
+    for (const cs of colors.values()) expect(cs.size).toBe(1);
   });
 });
 
