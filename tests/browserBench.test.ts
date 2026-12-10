@@ -8,7 +8,7 @@ import { latLonToDirection } from '../src/core/coords';
 import type { BenchHost } from '../src/app/bench/browserBench';
 import { BrowserBench } from '../src/app/bench/browserBench';
 import type { BenchPath } from '../src/app/bench/path';
-import type { Vec3d } from '../src/core/vec3d';
+import { Vec3d } from '../src/core/vec3d';
 
 const element = () => {
   const e = {
@@ -87,6 +87,11 @@ function standIn() {
     },
     observer: {
       place: (dir: Vec3d) => places.push({ dir: dir.clone(), t: 0 }),
+      // The eye as drawn: on the unit sphere's last placed direction, times a planet's radius.
+      get eye() {
+        const last = places[places.length - 1];
+        return last ? last.dir.clone().scale(500_000) : new Vec3d(0, 0, 500_000);
+      },
     },
   };
   const renderer = {
@@ -152,6 +157,7 @@ describe('the browser benchmark', () => {
         interval: { p50: number };
         calls: { max: number };
         treesMax: number;
+        moved: number;
         gpu: unknown;
       };
       frames: { t: number }[];
@@ -168,6 +174,8 @@ describe('the browser benchmark', () => {
     expect(one!.summary.interval.p50).toBeCloseTo(frame, 2);
     expect(one!.summary.calls.max).toBe(80);
     expect(one!.summary.treesMax).toBe(1234);
+    // The eye moves along the path: 0.001 rad of longitude on a 500 km sphere, 500 m.
+    expect(one!.summary.moved).toBeGreaterThan(400);
     expect(one!.summary.gpu).toBeNull();
     // The adapter check (D-120) names the adapter in every result.
     expect(
