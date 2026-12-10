@@ -17,7 +17,16 @@ const N = 64;
 
 describe('the objects painted kit (WP-2.55a)', () => {
   it('scales each built material to a mean tone of 1, so the mipmaps fade it to the part color', () => {
-    for (let layer = MATERIAL.plaster; layer <= MATERIAL.tile; layer++) {
+    for (const layer of [
+      MATERIAL.plaster,
+      MATERIAL.stone,
+      MATERIAL.timber,
+      MATERIAL.thatch,
+      MATERIAL.tile,
+      MATERIAL.gravel,
+      MATERIAL.earth,
+      MATERIAL.sett,
+    ]) {
       const { data } = bakeMaterial(layer, N);
       for (let c = 0; c < 3; c++) {
         let sum = 0;
@@ -49,7 +58,7 @@ describe('the objects painted kit (WP-2.55a)', () => {
     expect(Buffer.from(a).equals(Buffer.from(b))).toBe(true);
     const kit = materialKit();
     expect(kit.data.length).toBe(MATERIAL_KIT.size ** 2 * 4 * MATERIAL_KIT.layers.length);
-    expect(materialKitBytes()).toBeLessThan(3 * 1024 * 1024);
+    expect(materialKitBytes()).toBeLessThan(4 * 1024 * 1024);
   });
 
   it('names a material by color and by style', () => {

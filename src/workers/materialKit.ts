@@ -26,6 +26,11 @@
  *   A the moss's; read on three planes in the object's frame.
  * - **End grain**: a log's cut face, one disk round the tile's center: rings, checks and a pale
  *   heart (`woodTone`, D-355), its tone not normalized (A the disk's radius, m over `meters`).
+ * - **Gravel**: a floor's packed gravel: stones in a matrix, the interstices dark and low, grit
+ *   between, each stone its own tone (WP-2.83, D-441).
+ * - **Earth**: a floor's trampled earth: soil in broad clouds, fine grit, sparse pale pebbles.
+ * - **Sett**: a paved apron: courses of dressed setts along the road, staggered, dark joints,
+ *   worn crowns.
  *
  * Deterministic: pure hash noise from fixed salts, the same kit in every world. Pure: no DOM, no
  * GPU; it runs in `materialKit.worker.ts` in the browser and in process in Node.
@@ -40,6 +45,9 @@ export const MATERIAL = {
   tile: 4,
   rock: 5,
   endgrain: 6,
+  gravel: 7,
+  earth: 8,
+  sett: 9,
   none: 255,
 } as const;
 export type MaterialName = Exclude<keyof typeof MATERIAL, 'none'>;
@@ -55,6 +63,9 @@ export const MATERIAL_KIT = {
     { kind: 'tile', meters: 1.6 },
     { kind: 'rock', meters: 1.2 },
     { kind: 'endgrain', meters: 1.0 },
+    { kind: 'gravel', meters: 0.8 },
+    { kind: 'earth', meters: 1.6 },
+    { kind: 'sett', meters: 1.2 },
   ],
 } as const;
 
@@ -88,6 +99,19 @@ export const MATERIAL_LOOK = {
     lichen: 0.16,
   },
   endgrain: { ring: 0.022, checks: 5, heart: 0.12 },
+  /** The tunnels' floors (WP-2.83, D-441). */
+  gravel: { stone: 0.07, joint: 0.5, spread: 0.22, grit: 0.024, bind: 0.22, warm: 0.05 },
+  earth: { cloud: 0.32, cloudSpread: 0.2, grain: 0.07, stone: 0.045, stones: 0.35, warm: 0.035 },
+  sett: {
+    course: 0.12,
+    width: 0.2,
+    joint: 0.025,
+    jointDark: 0.6,
+    spread: 0.18,
+    warm: 0.06,
+    dome: 0.05,
+    wander: 0.008,
+  },
 } as const;
 
 /** The kit's level-0 data. */
@@ -363,6 +387,65 @@ function endgrain(u: number, v: number, S: number): Texel {
   return [grain, ring, check, Math.min(1, r / S)];
 }
 
+/** A floor's packed gravel: stones in a matrix, the interstices dark and low, grit between. */
+function gravel(u: number, v: number, S: number): Texel {
+  const L = MATERIAL_LOOK.gravel;
+  const c = cellular(u, v, S, L.stone, 181);
+  const tone = 1 + (unit(c.id) - 0.5) * 2 * L.spread;
+  const warm = (unit(hash2(c.id, 7, 181)) - 0.5) * 2 * L.warm;
+  // The matrix between the stones sits dark; a stone wears lightest at its crown.
+  const recess = 1 - L.joint * smooth(0.55, 0.92, c.s);
+  const crown = 1 + 0.12 * smooth(L.stone * 0.45, L.stone * 0.05, c.d1);
+  const grit = cellular(u, v, S, L.grit, 191);
+  const bind = 1 - L.bind * smooth(0.6, 0.95, grit.s);
+  const grain = fbm(u, v, S, 0.12, 193, 2) * 0.06;
+  const t = (tone + grain) * recess * bind * crown;
+  return [t * (1 + warm), t, t * (1 - warm), 1];
+}
+
+/** A floor's trampled earth: soil in broad clouds, fine grit, sparse pale pebbles. */
+function earth(u: number, v: number, S: number): Texel {
+  const L = MATERIAL_LOOK.earth;
+  const cloud = fbm(u, v, S, L.cloud, 197) * L.cloudSpread;
+  const grain =
+    tiled(u, v, S, 0.05, 199) * L.grain +
+    unit(hash2(Math.floor(u / 0.006), Math.floor(v / 0.006), 211)) * 0.02;
+  const c = cellular(u, v, S, L.stone, 223);
+  const pebble = smooth(0.3, 0.1, c.d1) * (unit(hash2(c.id, 1, 223)) < L.stones ? 1 : 0);
+  const warm = tiled(u, v, S, 0.9, 227) * L.warm * (1 - pebble);
+  const t = 1 + cloud + grain + pebble * 0.22;
+  return [t * (1 + warm), t, t * (1 - warm), 1];
+}
+
+/** A paved apron: courses of dressed setts along the road, staggered, dark joints, worn crowns. */
+function sett(u: number, v: number, S: number): Texel {
+  const L = MATERIAL_LOOK.sett;
+  const rows = cells(S, L.course);
+  const h = S / rows;
+  // The courses wander a little, as laid paving does.
+  const vv = v + tiled(u, v, S, 1.2, 157, 2.4) * L.wander;
+  const row = wrap(Math.floor(vv / h), rows);
+  const inRow = fract(vv / h) * h;
+  const across = cells(S, L.width);
+  const w = S / across;
+  const uu = u + (row % 2) * w * 0.5;
+  const col = wrap(Math.floor(uu / w), across);
+  const x = fract(uu / w);
+  const id = hash2(row, col, 163);
+  const tone = 1 + (unit(id) - 0.5) * 2 * L.spread;
+  const warm = (unit(hash2(id, 3, 163)) - 0.5) * 2 * L.warm;
+  // Dark joints on all four sides of a sett; its crown worn lightest.
+  const joint = Math.min(x * w, (1 - x) * w, inRow, h - inRow);
+  const recess = 1 - (1 - L.jointDark) * smooth(L.joint, L.joint * 0.4, joint);
+  const dome = 1 + L.dome * (1 - Math.abs(x - 0.5) * 2) * (1 - Math.abs(inRow / h - 0.5) * 2);
+  const wear = fbm(u, v, S, 0.35, 167, 2) * 0.05;
+  const grain =
+    tiled(u, v, S, 0.09, 173, 0.012) * 0.05 +
+    (unit(hash2(Math.floor(u / 0.008), Math.floor(v / 0.008), 179)) - 0.5) * 0.05;
+  const t = (tone + grain + wear) * recess * dome;
+  return [t * (1 + warm), t, t * (1 - warm * 1.3), 1];
+}
+
 const BAKERS: ((u: number, v: number, S: number) => Texel)[] = [
   plaster,
   stone,
@@ -371,6 +454,9 @@ const BAKERS: ((u: number, v: number, S: number) => Texel)[] = [
   tile,
   rock,
   endgrain,
+  gravel,
+  earth,
+  sett,
 ];
 
 const byte = (x: number) => Math.min(255, Math.max(0, Math.round(x)));
@@ -393,7 +479,7 @@ export function bakeMaterial(layer: number, size: number = MATERIAL_KIT.size) {
   for (let k = 0; k < size * size; k++)
     for (let c = 0; c < 3; c++) means[c] += raw[k * 4 + c]! / (size * size);
   const data = new Uint8Array(size * size * 4);
-  const normalized = layer <= MATERIAL.tile;
+  const normalized = layer <= MATERIAL.tile || layer >= MATERIAL.gravel;
   for (let k = 0; k < size * size; k++) {
     for (let c = 0; c < 4; c++) {
       const x = raw[k * 4 + c]!;

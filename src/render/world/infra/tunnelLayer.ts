@@ -67,13 +67,14 @@ import {
   time,
   uniform,
   varyingProperty,
+  vec2,
   vec3,
   vec4,
 } from 'three/tsl';
 import { placeCameraRelative } from '../../common/cameraRelative';
 import { modelSurface } from '../../common/models/threeModel';
 import { soften } from '../../common/models/softForms';
-import { kitRock, materialTone, MATERIAL_KIT_READY } from '../../common/models/materialPaint';
+import { kitFloor, kitRock, materialTone, MATERIAL_KIT_READY } from '../../common/models/materialPaint';
 import { pixelFootprint } from '../forest/forestPaint';
 import { ROCK_LOOK } from '../ground/coverPaint';
 import { MATERIAL } from '../../../workers/materialKit';
@@ -383,10 +384,20 @@ export class TunnelLayer {
       // their face's coordinates (D-331), their patch colors with their occlusion; the
       // bore's own rock reads the kit's rock layer below.
       const normal = normalize(attribute('normal', 'vec3')) as V3;
-      const built = materialTone(
-        select(frame.w.equal(float(MATERIAL.rock)), float(MATERIAL.none), frame.w),
-        sight.zw,
-      );
+      // The floors take the kit's own floor layers at the footprint's level (D-441): a floor
+      // lies under the eye at a graze, where the screen's derivatives would blur it too soon.
+      const footprint = pixelFootprint(length(positionWorld)) as F;
+      const floorMat = frame.w
+        .greaterThan(float(MATERIAL.endgrain + 0.5))
+        .and(frame.w.lessThan(float(MATERIAL.sett + 0.5)));
+      const built = select(
+        floorMat,
+        kitFloor(frame.w, vec2(s, u), footprint),
+        materialTone(
+          select(frame.w.equal(float(MATERIAL.rock)), float(MATERIAL.none), frame.w),
+          sight.zw,
+        ),
+      ) as V3;
       const surface = attribute('color', 'vec3').mul(built) as V3;
       // The bore's own rock (D-384): the kit's rock layer at the fragment's place in the
       // bore's frame, three reads on the frame's planes — grain, speckle, cracks and vein
@@ -404,7 +415,6 @@ export class TunnelLayer {
       If(
         MATERIAL_KIT_READY.greaterThan(0.5).and(frame.w.equal(float(MATERIAL.rock))),
         () => {
-          const footprint = pixelFootprint(length(positionWorld)) as F;
           const k = kitRock(bore, nb, footprint, float(BORE_ROCK_SCALE));
           const mottle = k.mottle.mul(
             smoothstep(ROCK_LOOK.mottleFade[1], ROCK_LOOK.mottleFade[0], footprint),
