@@ -22,6 +22,12 @@
  *   kernel's coastal profile reads) is 50 m or more, where its headlands are cut into cliffs.
  * The global grid: the coastal cells (land with a sea cell beside it) and their height, the
  * first ground the kernel interpolates from.
+ *
+ * Margins (D-415): each shore is also binned by its plate margin on the tectonic grid, by the
+ * nearest boundary in units of that boundary type's uplift width (`UPLIFT_PROFILES`, scaled by
+ * the planet): convergent (collision, cordillera, trench or island arc within 1.5 widths), else
+ * divergent or transform (ridge, rift or transform within 1.5 widths), else passive; and by the
+ * boundary uplift of its global cell (reference m).
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -38,7 +44,11 @@ import {
 } from '../src/core/tiles';
 import type { TileKey } from '../src/core/tiles';
 import { Vec3d } from '../src/core/vec3d';
+import { landformScale } from '../src/core/units';
+import { BoundaryType } from '../src/world/boundaries';
 import { COARSE_RESOLUTION } from '../src/world/coarsePass';
+import { UPLIFT_PROFILES } from '../src/world/elevation';
+import { distanceFromSources } from '../src/world/fields';
 import { globalMapSampler } from '../src/world/edits/samplers';
 import {
   NO_LAKE,
@@ -122,7 +132,25 @@ interface SeedResult {
   all: Bin;
   rock: Record<string, Bin>;
   province: Record<string, Bin>;
+  /** By plate margin and by boundary uplift (D-415); absent in older runs. */
+  margin?: Record<string, Bin>;
+  uplift?: Record<string, Bin>;
 }
+
+/** Margin classes and uplift bins (D-415). */
+const MARGINS = ['convergent', 'divergent or transform', 'passive'];
+const CONVERGENT: number[] = [
+  BoundaryType.Collision,
+  BoundaryType.Cordillera,
+  BoundaryType.Trench,
+  BoundaryType.IslandArc,
+];
+const UPLIFT_BINS: [string, number][] = [
+  ['uplift < 0 m', 0],
+  ['uplift 0–250 m', 250],
+  ['uplift 250–1000 m', 1000],
+  ['uplift ≥ 1000 m', Infinity],
+];
 
 it('profiles the coasts', { timeout: 7_200_000 }, async () => {
   mkdirSync(OUT, { recursive: true });
@@ -135,7 +163,7 @@ it('profiles the coasts', { timeout: 7_200_000 }, async () => {
       const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed: seedText });
       const params = { ...DEFAULT_PLANET_PARAMS, seed: built.seed };
       const gres = Number(env.GRES ?? DEFAULT_GLOBAL_RESOLUTION);
-      const { global } = await previewWorld(gpu, params, COARSE_RESOLUTION, gres);
+      const { global, world } = await previewWorld(gpu, params, COARSE_RESOLUTION, gres);
       const n = global.n;
       const R = params.radius;
       const f = global.finish;
@@ -149,7 +177,36 @@ it('profiles the coasts', { timeout: 7_200_000 }, async () => {
         all: bin(),
         rock: {},
         province: {},
+        margin: {},
+        uplift: {},
       };
+      // The plate margin per tectonic cell (D-415): the nearest boundary of each type, in widths.
+      const tn = world.info.resolution;
+      const tgrid = new CubeGrid(tn);
+      const tb = world.maps.boundary;
+      const conv = new Float64Array(tgrid.cellCount).fill(Infinity);
+      const other = new Float64Array(tgrid.cellCount).fill(Infinity);
+      for (const prof of UPLIFT_PROFILES) {
+        const src = new Uint8Array(tgrid.cellCount);
+        for (let c = 0; c < tgrid.cellCount; c++) if (tb[c] === prof.type) src[c] = 1;
+        if (!src.includes(1)) continue;
+        const width = prof.width * landformScale(R);
+        const field = distanceFromSources(tgrid, src, (3 * width) / R);
+        const into = CONVERGENT.includes(prof.type) ? conv : other;
+        for (let c = 0; c < tgrid.cellCount; c++)
+          into[c] = Math.min(into[c]!, (field.angle[c]! * R) / width);
+      }
+      const tuv: CubeFaceUv = { face: 0, u: 0, v: 0 };
+      const td = new Vec3d();
+      const marginOf = (c: number) => {
+        td.set(grid.centers[c * 3]!, grid.centers[c * 3 + 1]!, grid.centers[c * 3 + 2]!);
+        directionToCubeFace(td, tuv);
+        const t =
+          (tuv.face * tn + Math.min(tn - 1, Math.floor(tuv.v * tn))) * tn +
+          Math.min(tn - 1, Math.floor(tuv.u * tn));
+        return conv[t]! <= 1.5 ? MARGINS[0]! : other[t]! <= 1.5 ? MARGINS[1]! : MARGINS[2]!;
+      };
+      const upliftOf = (c: number) => UPLIFT_BINS.find(([, top]) => global.uplift[c]! < top)![0];
       // A shore sample in a sea cell takes the rock and province of the highest land beside it.
       const landOf = (c: number) => {
         if (global.height[c]! > 0) return c;
@@ -166,6 +223,8 @@ it('profiles the coasts', { timeout: 7_200_000 }, async () => {
           res.all,
           (res.rock[ROCK_NAMES[rockOf(lith[c]!)]!] ??= bin()),
           (res.province[PROVINCE_NAMES[prov[c]!]!] ??= bin()),
+          (res.margin![marginOf(c)] ??= bin()),
+          (res.uplift![upliftOf(c)] ??= bin()),
         ];
       };
       const sea = (c: number) => global.height[c]! <= 0 && !(lake[c]! > 0);
@@ -401,6 +460,29 @@ it('profiles the coasts', { timeout: 7_200_000 }, async () => {
     lines.push(
       `| ${seed} | ${pair(ha, hb, 'tall')} | ${pair(ha, hb, 'low')} | ${pair(sa, sb, 'tall')} | ${pair(sa, sb, 'low')} | ${ratio(ha, sa)} → ${ratio(hb, sb)} |`,
     );
+  }
+  // Plate margins and boundary uplift (D-415), where the run has them.
+  for (const by of ['margin', 'uplift'] as const) {
+    if (!B.some((r) => r[by])) continue;
+    const keysOf = by === 'margin' ? MARGINS : UPLIFT_BINS.map(([k]) => k);
+    lines.push(
+      '',
+      `## By ${by === 'margin' ? 'plate margin' : 'boundary uplift'}, ${LABEL}`,
+      '',
+      '| seed | class | coastal cells | share of coastal cells | cell median | cell p90 | ring samples | tall at 150 m | low bank at 150 m |',
+      '| --- | --- | --- | --- | --- | --- | --- | --- | --- |',
+    );
+    for (const seed of all) {
+      const pick = seed === 'all' ? B : B.filter((r) => r.seed === seed);
+      const total = pick.reduce((t, r) => t + r.all.cells, 0);
+      for (const k of keysOf) {
+        const b = bin();
+        for (const r of pick) if (r[by]?.[k]) merge(b, r[by][k]);
+        lines.push(
+          `| ${seed} | ${k} | ${b.cells} | ${pc(b.cells, total)} | ${quantile(b.cellHeights, 0.5)} m | ${quantile(b.cellHeights, 0.9)} m | ${b.ring} | ${pc(b.tall, b.ring)} | ${pc(b.low, b.ring)} |`,
+        );
+      }
+    }
   }
   writeFileSync(join(OUT, `coast-${before}-${LABEL}.md`), lines.join('\n') + '\n');
   console.log(lines.join('\n'));
