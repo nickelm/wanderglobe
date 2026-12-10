@@ -289,6 +289,8 @@ it('measures the banded share of mountain land', async () => {
         const column = record.domainColumn[st.domain]!;
         const units = unitsOf(record, column);
         const z0 = -st.s;
+        // Dry land (D-446): the bands less faded, the units less pulled to the column's mean.
+        const dry = smooth(0.35, 0.8, m.landform[3 * v]!) * ROCK_PAINT.arid.share;
         const lateral = Math.max(
           smooth(
             ROCK_PAINT.lateral.from,
@@ -296,6 +298,7 @@ it('measures the banded share of mountain land', async () => {
             valueNoise(p, ROCK_PAINT.lateral.cell, 0) * 0.7 + noise * 0.3,
           ),
           ROCK_PAINT.lateral.floor,
+          dry * ROCK_PAINT.arid.lateral,
         );
         const amp =
           face * lateral * (1 + (ROCK_PAINT.humid.bands - 1) * smooth(0.35, 0.8, moisture));
@@ -329,7 +332,9 @@ it('measures the banded share of mountain land', async () => {
           const keep = 1 - ROCK_PAINT.regolith + ROCK_PAINT.regolith * face;
           const col = [0, 1, 2].map((ch) => {
             const mean = columnMean[column * 3 + ch]!;
-            return mean + (unitColor[u.u * 3 + ch]! * factor[ch]! - mean) * keep;
+            const unitKeep = ROCK_PAINT.unitKeep[striking(u.rock, u.tint) ? 1 : 0];
+            const spread = (unitKeep + (1 - unitKeep) * dry) / unitKeep;
+            return mean + (unitColor[u.u * 3 + ch]! * factor[ch]! - mean) * keep * spread;
           });
           after.push(lum(col));
         }

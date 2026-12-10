@@ -13,6 +13,7 @@ import {
   MAX_COLUMN_UNITS,
   regionTexels,
   rockPalette,
+  ROCK_PAINT,
   rockShades,
   rockTable,
   striking,
@@ -132,10 +133,10 @@ describe('the rock paint, subtle and natural (the WP-2.74 follow-up)', () => {
           if (Math.abs(toOwn) < 1e-3) continue;
           const kept = (unitColor[u * 3 + ch]! - mean) / toOwn;
           if (striking(r.unitRock[u]!, r.unitTint[u]!)) {
-            expect(kept).toBeCloseTo(0.85, 3);
+            expect(kept).toBeCloseTo(ROCK_PAINT.unitKeep[1], 3);
             strike++;
           } else {
-            expect(kept).toBeCloseTo(0.4, 3);
+            expect(kept).toBeCloseTo(ROCK_PAINT.unitKeep[0], 3);
             plain++;
           }
         }

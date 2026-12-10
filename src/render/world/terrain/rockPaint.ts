@@ -98,7 +98,7 @@ export const ROCK_PAINT = {
    * A unit's own color kept against its column's mean (the rest is the mean): plain units, and
    * striking ones (red beds, evaporite, basalt flows), which alone stand out in a range.
    */
-  unitKeep: [0.4, 0.85] as [number, number],
+  unitKeep: [0.55, 0.9] as [number, number],
   /** The column's mean is over its units down to this depth (m): what ranges lay bare. */
   meanDepth: 1500,
   /** A package of beds, one shade: this many beds, at least and at most these meters. */
@@ -126,13 +126,19 @@ export const ROCK_PAINT = {
   fade: [0.25, 0.5] as [number, number],
   /** Off the faces (regolith): the unit's color this share toward the column's mean. */
   regolith: 0.35,
+  /**
+   * Dry land (aridity 0.35 to 0.8, D-446): this share of the pull toward the column's mean undone
+   * (units keep more of their own colors), and the bands at least `lateral` of their strength.
+   */
+  arid: { share: 0.6, lateral: 0.8 },
   /** Bands fade along strike: from `from` to `to` of a noise of `cell` m; never below `floor`. */
   lateral: { cell: 2048, from: -0.5, to: 0.3, floor: 0.2 },
   /**
    * The domains' mean colors by direction (D-448): texels per face edge, and the lookup moved by
-   * a noise of `cell` m by up to `jitter` m, so the blend between two domains runs along a ragged line.
+   * a noise of `cell` m by up to `jitter` m, so the blend between two domains runs along a ragged line;
+   * `strength` of the way, so a domain near an edge keeps some of its own color.
    */
-  region: { size: ROCK_PAINT_REGION, cell: 2048, jitter: 1200 },
+  region: { size: ROCK_PAINT_REGION, cell: 1536, jitter: 800, strength: 0.7 },
   /** Humid rock: how much duller, darker and lichen-tinted at full moisture, its bands this strong. */
   humid: {
     dull: 0.3,
@@ -632,10 +638,29 @@ export class RockPaint {
           const within = max(z.sub(top), 0).toVar();
           // The bands' strength: faces only, faded in and out along strike.
           const n1 = valueNoise(i.point, P.lateral.cell, 0).toVar();
+          // Dry land: thin regolith and no lichen, its strata plain to see (D-446): the units keep
+          // more of their own colors and the bands fade along strike less.
+          const dry = smoothstep(0.35, 0.8, i.aridity).mul(P.arid.share).toVar();
           const lateral = max(
-            smoothstep(P.lateral.from, P.lateral.to, n1.mul(0.7).add(i.noise.mul(0.3))),
-            P.lateral.floor,
+            max(
+              smoothstep(P.lateral.from, P.lateral.to, n1.mul(0.7).add(i.noise.mul(0.3))),
+              P.lateral.floor,
+            ),
+            dry.mul(P.arid.lateral),
           );
+          // A unit's color spread from the column's mean by the dry land's share: its kept share
+          // keep (striking or plain) becomes keep + (1 − keep) · dry.
+          const spread = (c: V3, strikingUnit: F) => {
+            const keep = select(
+              strikingUnit.greaterThan(0.5),
+              float(P.unitKeep[1]),
+              float(P.unitKeep[0]),
+            );
+            return max(
+              colMean.add(c.sub(colMean).mul(keep.add(float(1).sub(keep).mul(dry)).div(keep))),
+              vec3(0),
+            ) as unknown as V3;
+          };
           const amp = i.face
             .mul(lateral)
             .mul(mix(float(1), float(P.humid.bands), smoothstep(0.35, 0.8, i.moisture)))
@@ -697,7 +722,9 @@ export class RockPaint {
             .mul(mix(float(1), float(P.footShade), foot));
           band.mulAssign(mix(float(1), bedShade, vis(bed).mul(amp)));
           // Off the faces, regolith: the unit's color toward the column's mean.
-          band.assign(mix(colMean, band, mix(float(1 - P.regolith), float(1), i.face)));
+          band.assign(
+            mix(colMean, spread(band, look.w), mix(float(1 - P.regolith), float(1), i.face)),
+          );
           // The contact nearest, blended over a few meters or the pixel's change in s with the
           // unit beyond it.
           const toTop = within;
@@ -707,8 +734,12 @@ export class RockPaint {
           If(upward.or(downward), () => {
             const other = entry(
               at.add(select(upward, int(-UNIT_ENTRIES), int(UNIT_ENTRIES))).add(1),
-            ).xyz;
-            const otherColor = mix(colMean, other, mix(float(1 - P.regolith), float(1), i.face));
+            );
+            const otherColor = mix(
+              colMean,
+              spread(other.xyz, other.w),
+              mix(float(1 - P.regolith), float(1), i.face),
+            );
             const d = min(toTop, toFoot);
             band.assign(
               mix(
@@ -745,7 +776,11 @@ export class RockPaint {
               mix(texel(0, 1), texel(1, 1), fxy.x),
               fxy.y,
             );
-            const ratio = clamp(region.div(max(colMean, vec3(1e-3))), 0.4, 2.5);
+            const ratio = mix(
+              vec3(1),
+              clamp(region.div(max(colMean, vec3(1e-3))), 0.4, 2.5),
+              P.region.strength,
+            );
             band.mulAssign(ratio);
           });
           color.assign(band);
