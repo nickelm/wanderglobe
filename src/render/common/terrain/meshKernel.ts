@@ -126,6 +126,9 @@ const STEP: i32 = ${TILE_TEXELS / PAGE_SEGMENTS};
 const GRID: i32 = ${grid};
 const NO_LAKE: f32 = ${NO_LAKE};
 const LAKE_DRY: f32 = ${f(LAKE_DRY)};
+// The density byte as one multiply by the reciprocal, rounded once, as the CPU twin
+// (tileMesh.ts, densityByte) takes it (D-431).
+const INV_255: f32 = 1.0 / 255.0;
 const SEA_ICE: u32 = ${Biome.SeaIce}u;
 const SAND: vec3f = ${v3(WATER_BIOME_DRY_COLORS.sand)};
 const ROCK: vec3f = ${v3(WATER_BIOME_DRY_COLORS.rock)};
@@ -207,7 +210,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   let level = bitcast<f32>(here.y);
   let mat = here.z;
   let water = select(-LAKE_DRY, max(-LAKE_DRY, level - h), level > NO_LAKE * 0.5);
-  let forest = select(0.0, f32(mat >> 24u) / 255.0, h > 0.0);
+  let forest = select(0.0, f32(mat >> 24u) * INV_255, h > 0.0);
 
   // The morph target: the parent's heights at the even vertices the vertex lies between.
   var ia = i;

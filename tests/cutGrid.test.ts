@@ -8,6 +8,7 @@ import {
   CUT_VERTICES,
   cutIndex,
   cutLocal,
+  cutLocalNear,
   faceFrames,
   octDecode12,
   octEncode12,
@@ -59,6 +60,29 @@ describe('the shared grid', () => {
       // Relative to the offset itself, as precise as float32 allows, not to the planet's radius.
       expect(single.distanceTo(exact)).toBeLessThan(2e-6 * exact.length() + 1e-6);
       expect(cutLocal(2, gx / n, gy / n, ua, va, R).distanceTo(exact)).toBeLessThan(1e-7);
+    }
+  });
+
+  it("offsets a vertex from a lattice anchor to a micrometer in float32 through the tangent addition", () => {
+    // The detail kernel's form (D-432): the same vertices, all within a lattice cell of the
+    // anchor (about 3 km) and a stencil step, where the tangent addition replaces the sine.
+    const n = 64 * 2 ** 12;
+    const [ua, va] = [f32(0.3141), f32(0.6273)];
+    const anchor = cubeFaceUvToDirection(2, ua, va).scale(R);
+    for (const [di, dj] of [
+      [3, -2],
+      [120, 77],
+      [-600, 410],
+    ]) {
+      const gx = Math.round(ua * n) + di;
+      const gy = Math.round(va * n) + dj;
+      const exact = cubeFaceUvToDirection(2, gx / n, gy / n)
+        .scale(R)
+        .sub(anchor);
+      const single = cutLocalNear(2, gx / n, gy / n, ua, va, R, f32);
+      // Relative to the offset itself, as precise as float32 allows, not to the planet's radius.
+      expect(single.distanceTo(exact)).toBeLessThan(2e-6 * exact.length() + 1e-6);
+      expect(cutLocalNear(2, gx / n, gy / n, ua, va, R).distanceTo(exact)).toBeLessThan(1e-7);
     }
   });
 

@@ -402,7 +402,7 @@ export function faceFrames(eye: Readonly<Vec3d>, radius: number, period: number)
 /**
  * The shader's offset of face point (u, v) from anchor (ua, va) on the sphere of `radius`, in
  * float64 (for tests: the shader computes the same in float32): R · (dir − dir(anchor)), from
- * the angle differences, as `CUT_WGSL`'s cutLocal.
+ * the angle differences, as `cutLocalWgsl`'s cutLocal (the vertex shader's form).
  */
 export function cutLocal(
   face: number,
@@ -425,6 +425,55 @@ export function cutLocal(
   const tva = tan(va);
   const dtu = f(f(Math.sin(f(2 * q * f(u - ua)))) / f(f(Math.cos(au)) * f(Math.cos(aua))));
   const dtv = f(f(Math.sin(f(2 * q * f(v - va)))) / f(f(Math.cos(av)) * f(Math.cos(ava))));
+  const c = CUBE_FACES[face]!;
+  const n2 = f(1 + f(f(tu * tu) + f(tv * tv)));
+  const na2 = f(1 + f(f(tua * tua) + f(tva * tva)));
+  const len = f(Math.sqrt(n2));
+  const lena = f(Math.sqrt(na2));
+  // |F|² − |F_a|², from the differences.
+  const d2 = f(f(dtu * f(tu + tua)) + f(dtv * f(tv + tva)));
+  const dInv = f(-d2 / f(f(f(len + lena) * len) * lena));
+  const inv = f(1 / len);
+  const out = new Vec3d();
+  for (const k of ['x', 'y', 'z'] as const) {
+    const dF = f(f(dtu * c.uAxis[k]) + f(dtv * c.vAxis[k]));
+    const fa = f(f(c.normal[k] + f(tua * c.uAxis[k])) + f(tva * c.vAxis[k]));
+    out[k] = f(radius * f(f(dF * inv) + f(fa * dInv)));
+  }
+  return out;
+}
+
+/**
+ * `cutLocalNearWgsl`'s twin, the detail kernel's form of the same offset (D-432): the tangent
+ * addition tan(a + d) − tan(a) = tan d · (1 + tan²a) / (1 − tan a · tan d), with tan d to two
+ * terms, x · (1 + x²/3), exact to 2e-11 of itself where the kernel's anchors sit (an angle of
+ * at most about 3e-2 rad), and the anchor's two tangents as the kernel's job packs them (the
+ * float32 of the float64 value, `detailJob`): no builtin sine, whose small-angle relative error
+ * the WGSL spec does not bound, enters the offset. `f` rounds to float32 to mirror the shader;
+ * without it this is the reference the GPU must hold.
+ */
+export function cutLocalNear(
+  face: number,
+  u: number,
+  v: number,
+  ua: number,
+  va: number,
+  radius: number,
+  f: (x: number) => number = (x) => x,
+): Vec3d {
+  const q = Math.PI / 4;
+  const tan = (s: number) => f(Math.tan(f(q * f(2 * s - 1))));
+  const tu = tan(u);
+  const tv = tan(v);
+  const tua = f(Math.tan(q * (2 * ua - 1)));
+  const tva = f(Math.tan(q * (2 * va - 1)));
+  const dt = (s: number, sa: number, t: number) => {
+    const d = f(f(2 * q) * f(s - sa));
+    const td = f(f(d) * f(1 + f(f(d * d) / 3)));
+    return f(f(td * f(1 + f(t * t))) / f(1 - f(t * td)));
+  };
+  const dtu = dt(u, ua, tua);
+  const dtv = dt(v, va, tva);
   const c = CUBE_FACES[face]!;
   const n2 = f(1 + f(f(tu * tu) + f(tv * tv)));
   const na2 = f(1 + f(f(tua * tua) + f(tva * tva)));
@@ -484,7 +533,23 @@ fn cutDir(face: i32, gx: i32, gy: i32, n: i32) -> vec3f {
   return normalize(N[face] + wu * U[face] + wv * V[face]);
 }`;
 
-/** R · (dir − dir(anchor)) on a face, precise near the anchor (cutGrid.ts, `cutLocal`). */
+/** The tail both cutLocal forms share: the lengths, the difference of the squares, the offset. */
+const cutLocalTailWgsl = (radius: number) => `
+  let len = sqrt(1.0 + tu * tu + tv * tv);
+  let lena = sqrt(1.0 + tua * tua + tva * tva);
+  let d2 = dtu * (tu + tua) + dtv * (tv + tva);
+  let dInv = -d2 / ((len + lena) * len * lena);
+  let dF = dtu * U[face] + dtv * V[face];
+  let fa = N[face] + tua * U[face] + tva * V[face];
+  return ${f(radius)} * (dF / len + fa * dInv);
+`;
+
+/**
+ * R · (dir − dir(anchor)) on a face, precise near the anchor (cutGrid.ts, `cutLocal`): the
+ * vertex shader's form (terrainInputs.ts), whose anchor is a face's and can lie half a face
+ * away, where the angle difference leaves the small range the kernel's form below needs; at
+ * that scale the builtins' absolute error is centimeters of position, below the visible.
+ */
 export const cutLocalWgsl = (radius: number) => `
 fn cutLocal(face: i32, gx: i32, gy: i32, n: i32, a: vec2f) -> vec3f {
   ${faceArrays()}
@@ -501,11 +566,38 @@ fn cutLocal(face: i32, gx: i32, gy: i32, n: i32, a: vec2f) -> vec3f {
   let tva = tan(ava);
   let dtu = sin(2.0 * q * (u - a.x)) / (cos(au) * cos(aua));
   let dtv = sin(2.0 * q * (v - a.y)) / (cos(av) * cos(ava));
-  let len = sqrt(1.0 + tu * tu + tv * tv);
-  let lena = sqrt(1.0 + tua * tua + tva * tva);
-  let d2 = dtu * (tu + tua) + dtv * (tv + tva);
-  let dInv = -d2 / ((len + lena) * len * lena);
-  let dF = dtu * U[face] + dtv * V[face];
-  let fa = N[face] + tua * U[face] + tva * V[face];
-  return ${f(radius)} * (dF / len + fa * dInv);
+  ${cutLocalTailWgsl(radius)}
+}`;
+
+/**
+ * R · (dir − dir(anchor)) within one anchor cell (cutGrid.ts, `cutLocalNear`; D-432): the
+ * detail kernel's form (detailKernel.ts), whose anchors are the lattice's, whose cells are
+ * about 3 km and the angle difference at most about 3e-2 rad with the stencils. A builtin
+ * sine of so small an argument keeps only its absolute error (the WGSL spec promises 2^-11 of
+ * it; this machine's adapters give about 1.5e-7), which is a relative error of 1e-4 and more
+ * at the offset it scales; the tangent addition with tan d to two terms, exact to 2e-11 of
+ * itself there, and the anchor's two tangents packed beside its uv hold the offset to about
+ * 3e-7 of itself.
+ */
+export const cutLocalNearWgsl = (radius: number) => `
+fn cutLocalNear(face: i32, gx: i32, gy: i32, n: i32, a: vec2f, ta: vec2f) -> vec3f {
+  ${faceArrays()}
+  let q = 0.78539816339744830962;
+  let u = f32(gx) / f32(n);
+  let v = f32(gy) / f32(n);
+  let au = q * (2.0 * u - 1.0);
+  let av = q * (2.0 * v - 1.0);
+  let tu = tan(au);
+  let tv = tan(av);
+  // The anchor's tangents arrive packed, exact to float32 (D-432).
+  let tua = ta.x;
+  let tva = ta.y;
+  // tan(a + d) - tan(a) = tan d (1 + tan a squared) / (1 - tan a * tan d), tan d to two terms.
+  let du = 2.0 * q * (u - a.x);
+  let dv = 2.0 * q * (v - a.y);
+  let tdu = du * (1.0 + du * du / 3.0);
+  let tdv = dv * (1.0 + dv * dv / 3.0);
+  let dtu = tdu * (1.0 + tua * tua) / (1.0 - tua * tdu);
+  let dtv = tdv * (1.0 + tva * tva) / (1.0 - tva * tdv);
+  ${cutLocalTailWgsl(radius)}
 }`;

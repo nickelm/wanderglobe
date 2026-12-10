@@ -1,6 +1,6 @@
 # TODO
 
-The live list. Detail lives in `docs/build-order.md` (packages) and `docs/decision-log.md` (decisions); this file says where things stand. Updated 2026-12-09.
+The live list. Detail lives in `docs/build-order.md` (packages) and `docs/decision-log.md` (decisions); this file says where things stand. Updated 2026-12-10.
 
 ## Now: Phase 2, Walkable World
 
@@ -100,6 +100,7 @@ Phase 2's packages in the run order of D-091 (the later ones in the polish block
 | WP-2.76  | Building stone and resources               | later   | P-040.                                                                                                                                                                                                |
 | WP-2.77  | Geological signatures of zones             | later   | P-040.                                                                                                                                                                                                |
 | WP-2.82  | The tunnels' fix and the portals' repaint  | done    | Signed off 2026-12-10: D-422 and D-423 open (recommended, keep as built); D-424 holds, amended the same day — the patches and their soot blend per vertex, so the bore reads smooth; D-290's film grain executed with it, ahead of WP-2.57. Follow-up: WP-2.83, the interiors (Niklas, 2026-12-10).   |
+| WP-2.86  | The tile kernels' agreement fixed     | done    | Signed off 2026-12-10: D-431 (the density byte by one multiply by the reciprocal), D-432 (the anchor offset by the tangent addition); both GPU test files green on both adapters, the worst bound 1.12 mm against D-079's centimeter. |
 
 ## Decisions Needed
 
@@ -179,8 +180,8 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 
 - D-301 to D-303: held for WP-2.60, more forest (P-038): the open biomes' density, the mountain valleys, gallery forest, 2026-12-06.
 - D-425 to D-429: `claude/vigilant-bohr-26kl2c`, WP-2.85 (the places list's landforms and highest summit), then WP-2.74, rock in the paint, 2026-12-10.
+- WP-2.87, D-435 to D-439: `claude/vigilant-bohr-26kl2c`, WP-2.74 (rock in the paint) and WP-2.87 (named features found on the final world, D-427), 2026-12-10.
 - WP-2.83 to WP-2.84: `wp-2.83-interiors`, the tunnels' interiors — the floors' kit layers, the interior dressing, and the observer's underground collision riding along (Niklas, 2026-12-10, after the WP-2.82 handover), 2026-12-10.
-- WP-2.86, D-430 to D-434: `wp-2.86-kernel-agreement`, the GPU tile kernels' agreement with their CPU twin (`tests/gpu/detailKernel.test.ts` and `tests/gpu/tilePages.test.ts` red on `main` since at least generator 17), 2026-12-10.
 
 ## Known Gaps
 
