@@ -102,6 +102,7 @@ it('lays out the benchmark paths', async () => {
     // The tree line's shift reads the valley floor (WP-2.80), as the app's tiles do.
     valleyFloor: global.finish.display.valleyFloor,
     lithology: global.finish.lithology,
+    geology: global.geology,
     province: global.finish.province,
     basinCell: global.finish.drainage.basinCell,
     basinLevel: global.finish.drainage.basinLevel,

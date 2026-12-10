@@ -49,6 +49,7 @@ it('render tile mosaic', async () => {
     forest: g.finish.forest,
     treeline: g.finish.treeline,
     lithology: g.finish.lithology,
+    geology: g.geology,
     province: g.finish.province,
     basinCell: g.finish.drainage.basinCell,
     basinLevel: g.finish.drainage.basinLevel,

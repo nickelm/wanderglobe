@@ -167,6 +167,7 @@ it('measures the forest share', { timeout: 7_200_000 }, async () => {
       treeline: f.treeline,
       valleyFloor: f.display.valleyFloor,
       lithology: f.lithology,
+      geology: global.geology,
       province: f.province,
       basinCell: f.drainage.basinCell,
       basinLevel: f.drainage.basinLevel,

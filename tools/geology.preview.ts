@@ -254,6 +254,7 @@ it('geology baseline', async () => {
         treeline: global.finish.treeline,
         valleyFloor: global.finish.display.valleyFloor,
         lithology: lith,
+        geology: global.geology,
         province: prov,
         basinCell: global.finish.drainage.basinCell,
         basinLevel: global.finish.drainage.basinLevel,

@@ -1,0 +1,634 @@
+/**
+ * The layered rock in the tile kernel (WP-2.71): its checks, its stations and the summit's
+ * figure, generator 17's kernel (`LAYERED_ROCK_GENERATOR_17`: the cuestas, buttes and 75 m
+ * strata) against today's (the stratigraphic remap), on the same worlds.
+ *
+ *   npx vitest run --config vitest.tools.config.ts tools/layeredRock.preview.ts
+ *
+ * Env: SEEDS (1983,4,6,9,14), GRES (512), OUT (tools/out/wp271), MODES (spikes,cost,stations,
+ * summit), TILES (300: land tiles of level 6 per seed for the spike check), FLAG (0.1).
+ *
+ * - spikes: per seed, TILES level-6 land tiles (a fixed stride over the land cells), before and
+ *   after: the highest sample, the 99th percentile, the tile's relief (max − min), the local
+ *   relief (the 95th percentile of max − min in windows of 8 × 8 samples, about 380 m) and the
+ *   needles (samples that are the highest within 3 samples and stand 40 m over that window's
+ *   mean); every tile where one grows by more than FLAG (and 5 m) is listed. `spikes.md`.
+ * - cost: D-391's 16 land tiles of seed 1983, the kernel's time per tile, before and after.
+ * - stations: a mesa edge, a cuesta and a hogback within 3 km of a road, over the seeds, as
+ *   views in the geology stations' format (`layered-views.json`, for `VIEWS=geology` with
+ *   GEOLOGY_VIEWS): global cells where the ground crosses the foot of a cap (`unitRemapTable`)
+ *   with flat beds (dip under 1°), gently dipping beds (2° to 15°) or steep ones (over 25°), the
+ *   candidates' level-6 tiles synthesized before and after, the station the sample whose slope
+ *   the remap steepens most; `walk` stands on the nearest road point facing it, `near` 300 m and
+ *   `far` 3 km off, 60 m and 500 m up. Written only when the file does not exist.
+ * - summit: seed 1983's highest global cell and the level-6 ground round it, with the alpine
+ *   ridges and the detail octaves off in turn, to split the summit's height (`summit.md`).
+ */
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { it } from 'vitest';
+import { directionToCubeFace } from '../src/core/coords';
+import {
+  tileForDirection,
+  tileKey,
+  tileKeyString,
+  tileSampleDirection,
+  tileSampleIndex,
+  TILE_TEXELS,
+} from '../src/core/tiles';
+import type { TileKey } from '../src/core/tiles';
+import { DEG } from '../src/core/units';
+import { Vec3d } from '../src/core/vec3d';
+import { bearing } from '../src/app/bench/path';
+import { COARSE_RESOLUTION } from '../src/world/coarsePass';
+import { offsetPoint } from '../src/world/edits/frame';
+import { LayeredRock, UNIT_WORDS } from '../src/world/geology/layeredRock';
+import { newRockSample } from '../src/world/geology/rockAt';
+import { ROCK_KIND_NAMES } from '../src/world/geology/rocks';
+import { GEO_SETTING_NAMES } from '../src/world/geology/record';
+import {
+  LAYERED_ROCK_GENERATOR_17,
+  TILE_SYNTH_TUNING,
+  TileSynthesizer,
+  tileSettlements,
+} from '../src/world/gpu/tileSynth';
+import type { TileData } from '../src/world/gpu/tileSynth';
+import { DEFAULT_GLOBAL_RESOLUTION, DEFAULT_PLANET_PARAMS } from '../src/world/params';
+import { RiverIndex } from '../src/world/riverIndex';
+import { cellCenterDirection } from '../src/world/rivers';
+import { buildWorld } from '../src/world/worldBuild';
+import { testGpu } from '../tests/gpu/device';
+import { previewWorld } from './previewWorld';
+
+const env = process.env;
+
+interface TileStats {
+  max: number;
+  p99: number;
+  relief: number;
+  local: number;
+  needles: number;
+}
+
+function stats(t: TileData): TileStats {
+  const v: number[] = [];
+  const h = (x: number, y: number) => t.height[tileSampleIndex(x, y)]!;
+  for (let y = 0; y < TILE_TEXELS; y++) for (let x = 0; x < TILE_TEXELS; x++) v.push(h(x, y));
+  const sorted = [...v].sort((a, b) => a - b);
+  const W = 8;
+  const locals: number[] = [];
+  for (let y = 0; y + W <= TILE_TEXELS; y += W)
+    for (let x = 0; x + W <= TILE_TEXELS; x += W) {
+      let lo = Infinity;
+      let hi = -Infinity;
+      for (let j = 0; j < W; j++)
+        for (let i = 0; i < W; i++) {
+          const z = h(x + i, y + j);
+          lo = Math.min(lo, z);
+          hi = Math.max(hi, z);
+        }
+      locals.push(hi - lo);
+    }
+  locals.sort((a, b) => a - b);
+  let needles = 0;
+  for (let y = 3; y < TILE_TEXELS - 3; y++)
+    for (let x = 3; x < TILE_TEXELS - 3; x++) {
+      const c = h(x, y);
+      if (c <= 0) continue;
+      let top = true;
+      let sum = 0;
+      for (let j = -3; j <= 3 && top; j++)
+        for (let i = -3; i <= 3; i++) {
+          if (i === 0 && j === 0) continue;
+          const z = h(x + i, y + j);
+          if (z >= c) {
+            top = false;
+            break;
+          }
+          sum += z;
+        }
+      if (top && c - sum / 48 > 40) needles++;
+    }
+  return {
+    max: sorted[sorted.length - 1]!,
+    p99: sorted[Math.floor(sorted.length * 0.99)]!,
+    relief: sorted[sorted.length - 1]! - sorted[0]!,
+    local: locals[Math.floor(locals.length * 0.95)]!,
+    needles,
+  };
+}
+
+it('checks the layered rock (WP-2.71)', async () => {
+  const gpu = await testGpu();
+  if (!gpu) throw new Error('No WebGPU adapter (Dawn) available');
+  const out = env.OUT ?? join(import.meta.dirname, 'out', 'wp271');
+  mkdirSync(out, { recursive: true });
+  const seeds = (env.SEEDS ?? '1983,4,6,9,14').split(',');
+  const modes = (env.MODES ?? 'spikes,cost,stations,summit').split(',');
+  const gres = Number(env.GRES ?? DEFAULT_GLOBAL_RESOLUTION);
+  const flag = Number(env.FLAG ?? 0.1);
+  const spikeLines: string[] = [];
+  const spikeSummary: string[] = [];
+  type Cand = {
+    seed: string;
+    kind: 'mesa-edge' | 'cuesta' | 'hogback';
+    score: number;
+    d: Vec3d;
+    dip: number;
+    setting: string;
+    cap: string;
+    soft: string;
+    capL: number;
+    road: Vec3d;
+  };
+  const cands: Cand[] = [];
+  const synthsBySeed = new Map<
+    string,
+    { before: TileSynthesizer; after: TileSynthesizer; R: number }
+  >();
+  const lines: string[] = [];
+
+  for (const name of seeds) {
+    const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed: name });
+    const params = { ...DEFAULT_PLANET_PARAMS, seed: built.seed };
+    const R = params.radius;
+    const { global } = await previewWorld(gpu, params, COARSE_RESOLUTION, gres);
+    const h = global.height;
+    const n = global.n;
+    const index = new RiverIndex(global.finish.rivers, {
+      height: h,
+      radius: R,
+      lakeDepth: global.finish.drainage.lakeDepth,
+      channels: global.finish.channels,
+    });
+    const base = {
+      seed: params.seed,
+      reliefScale: params.reliefScale,
+      radius: R,
+      biome: global.finish.biome,
+      lakeDepth: global.finish.drainage.lakeDepth,
+      height: h,
+      forest: global.finish.forest,
+      treeline: global.finish.treeline,
+      valleyFloor: global.finish.display.valleyFloor,
+      lithology: global.finish.lithology,
+      geology: global.geology,
+      province: global.finish.province,
+      basinCell: global.finish.drainage.basinCell,
+      basinLevel: global.finish.drainage.basinLevel,
+      index,
+      settlements: tileSettlements(built.graph.settlements),
+    };
+    const before = new TileSynthesizer(global.grid, { ...base, tuning: LAYERED_ROCK_GENERATOR_17 });
+    const after = new TileSynthesizer(global.grid, base);
+    synthsBySeed.set(name, { before, after, R });
+    const d = new Vec3d();
+    const keyOf = (c: number) => tileForDirection(cellCenterDirection(n, c, d), 6);
+
+    // ---- spikes
+    if (modes.includes('spikes')) {
+      const want = Number(env.TILES ?? 300);
+      let land = 0;
+      for (let c = 0; c < h.length; c++) if (h[c]! > 20) land++;
+      const stride = Math.max(1, Math.floor(land / want));
+      const keys = new Map<string, TileKey>();
+      let seen = 0;
+      for (let c = 0; c < h.length && keys.size < want; c++) {
+        if (h[c]! <= 20) continue;
+        if (seen++ % stride !== 0) continue;
+        const k = keyOf(c);
+        keys.set(tileKeyString(k), k);
+      }
+      const list = [...keys.values()];
+      const grow = { max: 0, p99: 0, relief: 0, local: 0, needles: 0 };
+      let flagged = 0;
+      const deltas: number[] = [];
+      let lowerMax = 0;
+      let raiseMax = 0;
+      const growth: number[] = [];
+      for (let i = 0; i < list.length; i += 24) {
+        const batch = list.slice(i, i + 24);
+        const [a, b] = [await before.generate(batch), await after.generate(batch)];
+        batch.forEach((k, t) => {
+          const sa = stats(a[t]!);
+          const sb = stats(b[t]!);
+          for (let s = 0; s < a[t]!.height.length; s += 7) {
+            const dh = b[t]!.height[s]! - a[t]!.height[s]!;
+            deltas.push(dh);
+            lowerMax = Math.min(lowerMax, dh);
+            raiseMax = Math.max(raiseMax, dh);
+          }
+          const g = (x: number, y: number) => (y - x) / Math.max(Math.abs(x), 1);
+          const bad: string[] = [];
+          for (const f of ['max', 'p99', 'relief', 'local'] as const) {
+            const r = g(sa[f], sb[f]);
+            if (r > flag && sb[f] - sa[f] > 5) {
+              grow[f]++;
+              bad.push(
+                `${f} ${sa[f].toFixed(0)} → ${sb[f].toFixed(0)} m (+${(100 * r).toFixed(0)}%)`,
+              );
+            }
+          }
+          growth.push(g(sa.local, sb.local));
+          if (sb.needles > sa.needles) {
+            grow.needles++;
+            bad.push(`needles ${sa.needles} → ${sb.needles}`);
+          }
+          if (bad.length) {
+            flagged++;
+            const c = tileSampleDirection(k, TILE_TEXELS / 2, TILE_TEXELS / 2);
+            spikeLines.push(
+              `| ${name} | ${tileKeyString(k)} | ${(Math.asin(c.y) / DEG).toFixed(2)}°, ${(Math.atan2(c.x, c.z) / DEG).toFixed(2)}° | ${bad.join('; ')} |`,
+            );
+          }
+        });
+      }
+      deltas.sort((x, y) => x - y);
+      growth.sort((x, y) => x - y);
+      const q = (p: number) => deltas[Math.floor(p * (deltas.length - 1))]!;
+      spikeSummary.push(
+        `| ${name} | ${list.length} | ${grow.max} | ${grow.p99} | ${grow.relief} | ${grow.local} | ${grow.needles} | ${flagged} | ${q(0.01).toFixed(0)} / ${q(0.5).toFixed(1)} / ${q(0.99).toFixed(1)} | ${lowerMax.toFixed(0)} / +${raiseMax.toFixed(1)} | ${(100 * growth[Math.floor(growth.length / 2)]!).toFixed(1)}% / ${(100 * growth[Math.floor(growth.length * 0.9)]!).toFixed(1)}% |`,
+      );
+      console.log(spikeSummary[spikeSummary.length - 1]);
+    }
+
+    // ---- cost: D-391's sixteen land tiles.
+    if (modes.includes('cost') && name === '1983') {
+      const keys: TileKey[] = [];
+      const seen = new Set<string>();
+      const size = TILE_TEXELS * 64;
+      for (let c = 0; c < h.length && keys.length < 16; c += 9973) {
+        if (h[c]! <= 50) continue;
+        cellCenterDirection(n, c, d);
+        const uv = directionToCubeFace(d);
+        const k = tileKey(
+          uv.face,
+          6,
+          Math.floor((uv.u * size) / TILE_TEXELS),
+          Math.floor((uv.v * size) / TILE_TEXELS),
+        );
+        const s = tileKeyString(k);
+        if (seen.has(s)) continue;
+        seen.add(s);
+        keys.push(k);
+      }
+      const time = async (s: TileSynthesizer) => {
+        const times: number[] = [];
+        for (let round = 0; round < 4; round++) {
+          const t0 = performance.now();
+          await s.generate(keys);
+          if (round > 0) times.push((performance.now() - t0) / keys.length);
+        }
+        return times.sort((a, b) => a - b)[1]!;
+      };
+      const t1 = await time(before);
+      const t2 = await time(after);
+      const t3 = await time(before);
+      const t4 = await time(after);
+      const tb = (t1 + t3) / 2;
+      const ta = (t2 + t4) / 2;
+      lines.push(
+        `Kernel cost (D-391's 16 land tiles of seed 1983, level 6, lavapipe, median of 3 batches, twice interleaved): generator 17 ${tb.toFixed(1)} ms a tile, the remap ${ta.toFixed(1)} ms (${(100 * (ta / tb - 1)).toFixed(1)}%).`,
+      );
+      console.log(lines[lines.length - 1]);
+    }
+
+    // ---- stations: candidate cells where the ground crosses a cap's foot near a road.
+    if (modes.includes('stations') && global.geology) {
+      const lr = new LayeredRock(global.geology);
+      const rec = global.geology;
+      const rs = newRockSample();
+      const nn = n * n;
+      const roads = built.graph.roads;
+      const roadPts: Vec3d[] = [];
+      const nearRoad = new Int32Array(h.length).fill(-1);
+      for (let k = 0; k < roads.count; k++) {
+        for (let q = roads.offsets[k]!; q + 1 < roads.offsets[k + 1]!; q++) {
+          const p0 = new Vec3d(
+            roads.points[3 * q]!,
+            roads.points[3 * q + 1]!,
+            roads.points[3 * q + 2]!,
+          );
+          const p1 = new Vec3d(
+            roads.points[3 * q + 3]!,
+            roads.points[3 * q + 4]!,
+            roads.points[3 * q + 5]!,
+          );
+          const len = Math.acos(Math.min(1, p0.dot(p1))) * R;
+          const steps = Math.max(1, Math.ceil(len / 400));
+          for (let t = 0; t <= steps; t++) {
+            const p = p0
+              .clone()
+              .scale(1 - t / steps)
+              .addScaled(p1, t / steps)
+              .normalize();
+            roadPts.push(p);
+            const uv = directionToCubeFace(p);
+            const i = Math.min(n - 1, Math.floor(uv.u * n));
+            const j = Math.min(n - 1, Math.floor(uv.v * n));
+            for (let dj = -2; dj <= 2; dj++)
+              for (let di = -2; di <= 2; di++) {
+                const ii = i + di;
+                const jj = j + dj;
+                if (ii >= 0 && jj >= 0 && ii < n && jj < n)
+                  nearRoad[uv.face * nn + jj * n + ii] = roadPts.length - 1;
+              }
+          }
+        }
+      }
+      const wet = (c: number) =>
+        global.finish.drainage.lakeDepth[c]! > 0 ||
+        (global.finish.drainage.basinCell?.[c] ?? 0) > 0;
+      const unitAt = (col: number, z: number) => {
+        const start = rec.columnStart[col]!;
+        const len = rec.columnLength[col]!;
+        let q = 0;
+        for (; q + 1 < len; q++)
+          if (z < lr.table[UNIT_WORDS * (start + q)]! + lr.table[UNIT_WORDS * (start + q) + 1]!)
+            break;
+        return q;
+      };
+      const best = new Map<string, Cand[]>();
+      for (let c = 0; c < h.length; c++) {
+        if (nearRoad[c]! < 0 || h[c]! < 20 || wet(c)) continue;
+        cellCenterDirection(n, c, d);
+        const k = lr.domainAt(d);
+        if (rec.domainSetting[k] === 0) continue;
+        const col = rec.domainColumn[k]!;
+        const start = rec.columnStart[col]!;
+        const P = lr.rocks.planeAt(k, d, rs);
+        const dip = rs.dip / DEG;
+        // The units the ground spans over the cell and its neighbors (±1.5 km).
+        const f = Math.floor(c / nn);
+        const r0 = c - f * nn;
+        const j0 = Math.floor(r0 / n);
+        const i0 = r0 - j0 * n;
+        let lo = Infinity;
+        let hi = -Infinity;
+        for (let dj = -1; dj <= 1; dj++)
+          for (let di = -1; di <= 1; di++) {
+            const ii = i0 + di;
+            const jj = j0 + dj;
+            if (ii < 0 || jj < 0 || ii >= n || jj >= n) continue;
+            const z = h[f * nn + jj * n + ii]!;
+            lo = Math.min(lo, z);
+            hi = Math.max(hi, z);
+          }
+        const qa = unitAt(col, P - hi);
+        const qb = unitAt(col, P - lo);
+        let capQ = -1;
+        let capL = 0;
+        for (let q = qa; q < qb; q++) {
+          const L = lr.table[UNIT_WORDS * (start + q) + 2]!;
+          if (L > capL) {
+            capL = L;
+            capQ = q;
+          }
+        }
+        if (capQ < 0 || capL < 40) continue;
+        const kind =
+          dip < 1 ? 'mesa-edge' : dip >= 2 && dip <= 15 ? 'cuesta' : dip > 25 ? 'hogback' : null;
+        if (!kind) continue;
+        const forest = global.finish.forest[c]! / 255;
+        const score = capL * Math.min(1, (hi - lo) / 300) * (1 - 0.7 * forest);
+        const list = best.get(kind) ?? [];
+        list.push({
+          seed: name,
+          kind,
+          score,
+          d: d.clone(),
+          dip,
+          setting: GEO_SETTING_NAMES[rec.domainSetting[k]!]!,
+          cap: ROCK_KIND_NAMES[rec.unitRock[start + capQ]!]!,
+          soft: ROCK_KIND_NAMES[rec.unitRock[start + capQ + 1]!]!,
+          capL,
+          road: roadPts[nearRoad[c]!]!.clone(),
+        });
+        best.set(kind, list);
+      }
+      for (const [kind, list] of best) {
+        list.sort((a, b) => b.score - a.score);
+        // Keep a few, spread apart.
+        const kept: Cand[] = [];
+        for (const x of list) {
+          if (kept.length >= 4) break;
+          if (kept.some((y) => y.d.dot(x.d) > Math.cos(30_000 / R))) continue;
+          kept.push(x);
+        }
+        cands.push(...kept);
+        console.log(
+          `seed ${name} ${kind}: ${list.length} cells, kept ${kept.map((x) => `${x.cap}/${x.soft} ${x.capL.toFixed(0)} m dip ${x.dip.toFixed(1)}° (${x.setting})`).join('; ')}`,
+        );
+      }
+    }
+
+    // ---- summit
+    if (modes.includes('summit') && name === '1983') {
+      let top = 0;
+      for (let c = 0; c < h.length; c++) if (h[c]! > h[top]!) top = c;
+      const topDir = cellCenterDirection(n, top);
+      const sum = new Vec3d(
+        Math.cos(-58.24 * DEG) * Math.sin(-157.52 * DEG),
+        Math.sin(-58.24 * DEG),
+        Math.cos(-58.24 * DEG) * Math.cos(-157.52 * DEG),
+      );
+      const keys = new Map<string, TileKey>();
+      for (let a = 0; a < 16; a++)
+        for (let r = 0; r <= 3000; r += 300) {
+          const k = tileForDirection(
+            offsetPoint(topDir, (a * Math.PI) / 8, r, 0, R).normalize(),
+            6,
+          );
+          keys.set(tileKeyString(k), k);
+        }
+      const list = [...keys.values()];
+      const variants: [string, Partial<typeof TILE_SYNTH_TUNING>][] = [
+        ['today', {}],
+        ['no alpine summit boost', { alpineSummit: 0 }],
+        ['no alpine ridges', { alpineRelief: [0, 0] }],
+        ['no detail octaves', { detailPlains: 0, detailPerUplift: 0 }],
+        [
+          'no alpine ridges, no detail',
+          { alpineRelief: [0, 0], detailPlains: 0, detailPerUplift: 0 },
+        ],
+      ];
+      // The global grid's own highest cell and its neighbors.
+      let gmax = -Infinity;
+      for (let c = 0; c < h.length; c++) gmax = Math.max(gmax, h[c]!);
+      const ls: string[] = [
+        `Seed 1983's highest global cell ${top}: ${h[top]!.toFixed(0)} m at ${(Math.asin(topDir.y) / DEG).toFixed(2)}°, ${(Math.atan2(topDir.x, topDir.z) / DEG).toFixed(2)}°; the summit path's peak at −58.24°, −157.52° lies ${((Math.acos(Math.min(1, sum.dot(topDir))) * R) / 1000).toFixed(2)} km from it.`,
+        '',
+        '| Kernel | highest sample within 3 km (m) | where |',
+        '| --- | ---: | --- |',
+      ];
+      for (const [label, tuning] of variants) {
+        const s = new TileSynthesizer(global.grid, { ...base, tuning });
+        const tiles = await s.generate(list);
+        let hiH = -Infinity;
+        let at = new Vec3d();
+        const p = new Vec3d();
+        for (const t of tiles)
+          for (let y = 0; y <= TILE_TEXELS; y++)
+            for (let x = 0; x <= TILE_TEXELS; x++) {
+              tileSampleDirection(t.key, x, y, p);
+              if (Math.acos(Math.min(1, p.dot(topDir))) * R > 3000) continue;
+              const z = t.height[tileSampleIndex(x, y)]!;
+              if (z > hiH) {
+                hiH = z;
+                at = p.clone();
+              }
+            }
+        ls.push(
+          `| ${label} | ${hiH.toFixed(0)} | ${(Math.asin(at.y) / DEG).toFixed(3)}°, ${(Math.atan2(at.x, at.z) / DEG).toFixed(3)}° |`,
+        );
+        s.dispose();
+      }
+      writeFileSync(
+        join(out, 'summit.md'),
+        `# The summit's height (WP-2.71)\n\n${ls.join('\n')}\n`,
+      );
+      console.log(ls.join('\n'));
+    }
+  }
+
+  if (modes.includes('spikes')) {
+    const md = [
+      `# Spike check (WP-2.71): generator 17's kernel against the layered rock's remap`,
+      '',
+      `Per seed, level-6 land tiles at a fixed stride over the land; a tile counts where a figure grows by more than ${(flag * 100).toFixed(0)}% and 5 m. Local relief: the 95th percentile of max − min in 8 × 8-sample windows (about 380 m). Needles: samples the highest within 3 samples, 40 m over that window's mean. Δh: after − before over every 7th sample.`,
+      '',
+      '| Seed | Tiles | max grows | p99 grows | relief grows | local relief grows | more needles | tiles flagged | Δh p1 / p50 / p99 (m) | Δh least / most (m) | local relief change, median / p90 |',
+      '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- | --- |',
+      ...spikeSummary,
+      '',
+      '## Tiles flagged',
+      '',
+      '| Seed | Tile | Center | Growth |',
+      '| --- | --- | --- | --- |',
+      ...spikeLines,
+      '',
+      ...lines,
+      '',
+    ];
+    writeFileSync(join(out, 'spikes.md'), md.join('\n'));
+  } else if (lines.length) writeFileSync(join(out, 'cost.md'), lines.join('\n') + '\n');
+
+  if (modes.includes('stations')) {
+    const file = join(out, 'layered-views.json');
+    if (existsSync(file)) {
+      console.log(`${file} exists: the views keep their poses`);
+      return;
+    }
+    const views: unknown[] = [];
+    const report: string[] = [];
+    for (const kind of ['mesa-edge', 'cuesta', 'hogback'] as const) {
+      const list = cands
+        .filter((c) => c.kind === kind)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 6);
+      let pick: { c: Cand; station: Vec3d; gain: number; drop: number } | null = null;
+      for (const c of list) {
+        const s = synthsBySeed.get(c.seed)!;
+        const R = s.R;
+        // The level-6 tiles within 2 km of the cell.
+        const keys = new Map<string, TileKey>();
+        for (let a = 0; a < 12; a++)
+          for (let r = 0; r <= 2000; r += 250) {
+            const k = tileForDirection(offsetPoint(c.d, (a * Math.PI) / 6, r, 0, R).normalize(), 6);
+            keys.set(tileKeyString(k), k);
+          }
+        const list6 = [...keys.values()];
+        const [a, b] = [await s.before.generate(list6), await s.after.generate(list6)];
+        const spacing = ((Math.PI / 2) * R) / (TILE_TEXELS << 6);
+        let bestGain = 0;
+        let bestDrop = 0;
+        let station: Vec3d | null = null;
+        const p = new Vec3d();
+        for (let t = 0; t < list6.length; t++)
+          for (let y = 1; y < TILE_TEXELS - 1; y++)
+            for (let x = 1; x < TILE_TEXELS - 1; x++) {
+              const slope = (hh: Float32Array) =>
+                Math.hypot(
+                  hh[tileSampleIndex(x + 1, y)]! - hh[tileSampleIndex(x - 1, y)]!,
+                  hh[tileSampleIndex(x, y + 1)]! - hh[tileSampleIndex(x, y - 1)]!,
+                ) /
+                (2 * spacing);
+              const sb = slope(b[t]!.height);
+              const sa = slope(a[t]!.height);
+              if (b[t]!.height[tileSampleIndex(x, y)]! <= 2) continue;
+              if (sb > 0.8 && sb - sa > bestGain) {
+                tileSampleDirection(list6[t]!, x, y, p);
+                if (Math.acos(Math.min(1, p.dot(c.d))) * R > 2000) continue;
+                bestGain = sb - sa;
+                bestDrop =
+                  a[t]!.height[tileSampleIndex(x, y)]! - b[t]!.height[tileSampleIndex(x, y)]!;
+                station = p.clone();
+              }
+            }
+        console.log(`${kind} ${c.seed} ${c.cap}/${c.soft}: slope gain ${bestGain.toFixed(2)}`);
+        if (station && (!pick || bestGain > pick.gain))
+          pick = { c, station, gain: bestGain, drop: bestDrop };
+      }
+      if (!pick) {
+        report.push(`${kind}: none found`);
+        continue;
+      }
+      const { c, station } = pick;
+      const s = synthsBySeed.get(c.seed)!;
+      const R = s.R;
+      const sampler = async (q: Vec3d) => {
+        const k = tileForDirection(q, 6);
+        const [t] = await s.after.generate([k]);
+        const uv = directionToCubeFace(q);
+        const size = TILE_TEXELS * 64;
+        const x = Math.round(uv.u * size - k.x * TILE_TEXELS);
+        const y = Math.round(uv.v * size - k.y * TILE_TEXELS);
+        return Math.max(
+          0,
+          t!.height[
+            tileSampleIndex(
+              Math.min(TILE_TEXELS, Math.max(0, x)),
+              Math.min(TILE_TEXELS, Math.max(0, y)),
+            )
+          ]!,
+        );
+      };
+      const target = await sampler(station);
+      const ll = (q: Vec3d) => ({ lat: Math.asin(q.y), lon: Math.atan2(q.x, q.z) });
+      const fromRoad = c.road.dot(station) < Math.cos(150 / R) ? bearing(c.road, station) : 0;
+      const pose = async (eye: Vec3d, up: number) => {
+        const g = await sampler(eye);
+        const dist = Math.max(1, Math.acos(Math.min(1, eye.dot(station))) * R);
+        return {
+          ...ll(eye),
+          heading: bearing(eye, station),
+          pitch: Math.max(-25 * DEG, Math.min(15 * DEG, Math.atan2(target - (g + up), dist))),
+        };
+      };
+      const walk = await pose(c.road, 1.7);
+      const near = offsetPoint(station, fromRoad, -300, 0, R).normalize();
+      const far = offsetPoint(station, fromRoad, -3000, 0, R).normalize();
+      const roadDist = Math.acos(Math.min(1, c.road.dot(station))) * R;
+      views.push({
+        seed: c.seed,
+        kind,
+        lowSun: true,
+        changed: `${c.cap} over ${c.soft}, dip ${c.dip.toFixed(1)}°, ${c.setting}`,
+        capLowering: Math.round(c.capL),
+        roadDistance: Math.round(roadDist),
+        walk: { ...walk, pitch: walk.pitch / 2, height: 1.7 },
+        near: { ...(await pose(near, 60)), ground: 60 },
+        far: { ...(await pose(far, 500)), ground: 500 },
+      });
+      report.push(
+        `${kind}: seed ${c.seed} at ${(Math.asin(station.y) / DEG).toFixed(3)}°, ${(Math.atan2(station.x, station.z) / DEG).toFixed(3)}°, ${c.cap} over ${c.soft} (the cap's lowering ${c.capL.toFixed(0)} m), dip ${c.dip.toFixed(1)}°, ${c.setting}; the road ${roadDist.toFixed(0)} m off; slope +${pick.gain.toFixed(2)} at the station, lowered ${pick.drop.toFixed(0)} m`,
+      );
+    }
+    writeFileSync(file, JSON.stringify(views, null, 2) + '\n');
+    writeFileSync(
+      join(out, 'stations.md'),
+      `# The layered rock's stations (WP-2.71)\n\n${report.map((r) => `- ${r}`).join('\n')}\n`,
+    );
+    console.log(report.join('\n'));
+  }
+}, 14_400_000);

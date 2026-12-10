@@ -183,6 +183,7 @@ it('finds a granite ridge, a sandstone cliff or a beach and lays out their views
       forest: global.finish.forest,
       treeline: global.finish.treeline,
       lithology: lith,
+      geology: global.geology,
       province: prov,
       basinCell: global.finish.drainage.basinCell,
       basinLevel: global.finish.drainage.basinLevel,

@@ -39,7 +39,10 @@ export async function previewWorld(
     const stored = deserialize(readFileSync(file)) as StoredWorld;
     if (stored.version === GENERATOR_VERSION) {
       console.log(`world ${key}: from cache`);
-      return { world: stored.tectonic, global: restoreGlobalWorld(gpu, stored.global) };
+      return {
+        world: stored.tectonic,
+        global: restoreGlobalWorld(gpu, stored.global, stored.tectonic.info.geology),
+      };
     }
   }
   const t0 = performance.now();

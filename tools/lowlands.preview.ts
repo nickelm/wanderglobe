@@ -264,6 +264,7 @@ it('finds and measures the kinds of lowland', async () => {
       forest: global.finish.forest,
       treeline: global.finish.treeline,
       lithology: global.finish.lithology,
+      geology: global.geology,
       province: global.finish.province,
       basinCell: global.finish.drainage.basinCell,
       basinLevel: global.finish.drainage.basinLevel,

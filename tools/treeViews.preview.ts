@@ -115,6 +115,7 @@ it('finds tree subjects and lays out their views', async () => {
     forest,
     treeline: global.finish.treeline,
     lithology: global.finish.lithology!,
+    geology: global.geology,
     province: global.finish.province!,
     basinCell: global.finish.drainage.basinCell,
     basinLevel: global.finish.drainage.basinLevel,
