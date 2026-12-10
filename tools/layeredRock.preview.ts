@@ -20,8 +20,9 @@
  *   GEOLOGY_VIEWS): global cells where the ground crosses the foot of a cap (`unitRemapTable`)
  *   with flat beds (dip under 1°), gently dipping beds (2° to 15°) or steep ones (over 25°), in
  *   the settings where each belongs (mesas and cuestas under caps of bedded rock or basalt), the
- *   candidates' level-6 tiles synthesized before and after, the station the sample whose slope
- *   the remap steepens most; `walk` stands on the nearest road point facing it, `near` 300 m and
+ *   CANDIDATES (12) best candidates' level-6 tiles synthesized before and after; of them the one
+ *   with the most riser samples within 2.5 km of the road (steeper than 0.6 after, steepened by
+ *   0.3 and lowered 10 m or more), the station its sample whose slope the remap steepens most; `walk` stands on the nearest road point facing it, `near` 300 m and
  *   `far` 3 km off, 60 m and 500 m up. Written only when the file does not exist.
  * - summit: seed 1983's highest global cell and the level-6 ground round it, with the alpine
  *   ridges and the detail octaves off in turn, to split the summit's height (`summit.md`).
@@ -29,6 +30,9 @@
  *   after, the change (red lowered, blue raised, full at 200 m), the column (hashed colors, black
  *   none, white an intrusion) and the stratigraphic coordinate in 50 m bands; with the domains
  *   on a grid of samples in `domains-<seed>.txt`.
+ * - agree: AGREE_TILES (40) level-6 land tiles, before and after: the largest difference between
+ *   a tile's last column and its right neighbor's first (the same directions), and between a
+ *   tile's even samples and its parent's at level 5 (median, p99, max; `agree.md`, appended).
  * - paths: the ground under the benchmark paths (`tools/bench/paths/`, their keys and every
  *   25 m between them) and the saga's stills (`tools/bench/saga.json`), the largest change per
  *   path or still set (`paths.md`, appended).
@@ -41,6 +45,8 @@ import type { CubeFace } from '../src/core/coords';
 import {
   tileForDirection,
   tileKey,
+  neighborTile,
+  parentTile,
   tileKeyString,
   tileSampleDirection,
   tileSampleIndex,
@@ -583,6 +589,56 @@ it('checks the layered rock (WP-2.71)', async () => {
       }
     }
 
+    // ---- agree: shared edge samples of neighbors, and a tile against its parent, before and after.
+    if (modes.includes('agree')) {
+      const want = Number(env.AGREE_TILES ?? 40);
+      const keys: TileKey[] = [];
+      const seen = new Set<string>();
+      for (let c = 0; c < h.length && keys.length < want; c += 7919) {
+        if (h[c]! <= 50) continue;
+        const k = keyOf(c);
+        const ks = tileKeyString(k);
+        if (seen.has(ks) || k.x + 1 >= 64) continue;
+        seen.add(ks);
+        keys.push(k);
+      }
+      const W = TILE_TEXELS;
+      const res: string[] = [];
+      for (const [label, s] of [
+        ['before', before],
+        ['after', after],
+      ] as const) {
+        let edge = 0;
+        const lv: number[] = [];
+        for (const k of keys) {
+          const right = neighborTile(k, 1, 0);
+          const parent = parentTile(k)!;
+          const [t, r, pt] = await s.generate([k, right, parent]);
+          for (let y = 0; y <= W; y++)
+            edge = Math.max(
+              edge,
+              Math.abs(t!.height[tileSampleIndex(W, y)]! - r!.height[tileSampleIndex(0, y)]!),
+            );
+          const cx = k.x & 1;
+          const cy = k.y & 1;
+          for (let y = 0; y <= W; y += 2)
+            for (let x = 0; x <= W; x += 2)
+              lv.push(
+                Math.abs(
+                  t!.height[tileSampleIndex(x, y)]! -
+                    pt!.height[tileSampleIndex((cx * W + x) / 2, (cy * W + y) / 2)]!,
+                ),
+              );
+        }
+        lv.sort((a, b) => a - b);
+        const q = (f: number) => lv[Math.floor(f * (lv.length - 1))]!;
+        res.push(
+          `| ${name} | ${label} | ${keys.length} | ${edge.toFixed(3)} | ${q(0.5).toFixed(1)} / ${q(0.99).toFixed(1)} / ${q(1).toFixed(1)} |`,
+        );
+      }
+      writeFileSync(join(out, 'agree.md'), res.join('\n') + '\n', { flag: 'a' });
+    }
+
     // ---- summit
     if (modes.includes('summit') && name === '1983') {
       let top = 0;
@@ -686,8 +742,9 @@ it('checks the layered rock (WP-2.71)', async () => {
       const list = cands
         .filter((c) => c.kind === kind)
         .sort((a, b) => b.score - a.score)
-        .slice(0, 6);
-      let pick: { c: Cand; station: Vec3d; gain: number; drop: number } | null = null;
+        .slice(0, Number(env.CANDIDATES ?? 12));
+      let pick: { c: Cand; station: Vec3d; gain: number; drop: number; risers: number } | null =
+        null;
       for (const c of list) {
         const s = synthsBySeed.get(c.seed)!;
         const R = s.R;
@@ -703,6 +760,8 @@ it('checks the layered rock (WP-2.71)', async () => {
         const spacing = ((Math.PI / 2) * R) / (TILE_TEXELS << 6);
         let bestGain = 0;
         let bestDrop = 0;
+        // Riser samples: steep after, steepened by the remap, lowered 10 m or more.
+        let risers = 0;
         let station: Vec3d | null = null;
         const p = new Vec3d();
         for (let t = 0; t < list6.length; t++)
@@ -717,6 +776,14 @@ it('checks the layered rock (WP-2.71)', async () => {
               const sb = slope(b[t]!.height);
               const sa = slope(a[t]!.height);
               if (b[t]!.height[tileSampleIndex(x, y)]! <= 2) continue;
+              if (
+                sb > 0.6 &&
+                sb - sa > 0.3 &&
+                a[t]!.height[tileSampleIndex(x, y)]! - b[t]!.height[tileSampleIndex(x, y)]! > 10
+              ) {
+                tileSampleDirection(list6[t]!, x, y, p);
+                if (Math.acos(Math.min(1, p.dot(c.road))) * R < 2500) risers++;
+              }
               if (sb > 0.8 && sb - sa > bestGain) {
                 tileSampleDirection(list6[t]!, x, y, p);
                 if (Math.acos(Math.min(1, p.dot(c.d))) * R > 2000) continue;
@@ -727,9 +794,11 @@ it('checks the layered rock (WP-2.71)', async () => {
                 station = p.clone();
               }
             }
-        console.log(`${kind} ${c.seed} ${c.cap}/${c.soft}: slope gain ${bestGain.toFixed(2)}`);
-        if (station && (!pick || bestGain > pick.gain))
-          pick = { c, station, gain: bestGain, drop: bestDrop };
+        console.log(
+          `${kind} ${c.seed} ${c.cap}/${c.soft}: slope gain ${bestGain.toFixed(2)}, ${risers} riser samples`,
+        );
+        if (station && (!pick || risers > pick.risers))
+          pick = { c, station, gain: bestGain, drop: bestDrop, risers };
       }
       if (!pick) {
         report.push(`${kind}: none found`);
@@ -783,7 +852,7 @@ it('checks the layered rock (WP-2.71)', async () => {
         far: { ...(await pose(far, 500)), ground: 500 },
       });
       report.push(
-        `${kind}: seed ${c.seed} at ${(Math.asin(station.y) / DEG).toFixed(3)}°, ${(Math.atan2(station.x, station.z) / DEG).toFixed(3)}°, ${c.cap} over ${c.soft} (the cap's lowering ${c.capL.toFixed(0)} m), dip ${c.dip.toFixed(1)}°, ${c.setting}; the road ${roadDist.toFixed(0)} m off; slope +${pick.gain.toFixed(2)} at the station, lowered ${pick.drop.toFixed(0)} m`,
+        `${kind}: seed ${c.seed} at ${(Math.asin(station.y) / DEG).toFixed(3)}°, ${(Math.atan2(station.x, station.z) / DEG).toFixed(3)}°, ${c.cap} over ${c.soft} (the cap's lowering ${c.capL.toFixed(0)} m), dip ${c.dip.toFixed(1)}°, ${c.setting}; the road ${roadDist.toFixed(0)} m off; slope +${pick.gain.toFixed(2)} at the station, lowered ${pick.drop.toFixed(0)} m; ${pick.risers} riser samples within 2.5 km of the road`,
       );
     }
     writeFileSync(file, JSON.stringify(views, null, 2) + '\n');
