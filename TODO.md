@@ -94,7 +94,7 @@ Phase 2's packages in the run order of D-091 (the later ones in the polish block
 | WP-2.71  | Layered rock in the tile kernel            | done    | P-040; signed off 2026-12-10: D-417 to D-420 hold; generator 18; on the G14 no popping.                                                                                                               |
 | WP-2.72  | Rock signatures: fields and stamps         | later   | P-040.                                                                                                                                                                                                |
 | WP-2.73  | Karst                                      | later   | P-040, D-318, D-322; towers as stamps.                                                                                                                                                                |
-| WP-2.85  | Landforms and the highest summit in places | current | Niklas 2026-12-10: cuestas, hogbacks, mesas and the tallest peak in the L list.                                                                                                                       |
+| WP-2.85  | Landforms and the highest summit in places | handed over | Niklas 2026-12-10; built 2026-12-10: the summit and 10 to 12 landforms a seed in the L list; D-425 to D-428 open (D-429 reserved, not used).                                                          |
 | WP-2.74  | Rock in the paint                          | open    | P-040; after WP-2.85 (landform places); D-419: the bed coordinate in the pages.                                                                                                                       |
 | WP-2.75  | Soils and vegetation from rock             | later   | P-040; with WP-2.60.                                                                                                                                                                                  |
 | WP-2.76  | Building stone and resources               | later   | P-040.                                                                                                                                                                                                |
@@ -104,10 +104,10 @@ Phase 2's packages in the run order of D-091 (the later ones in the polish block
 
 Open entries in `docs/decision-log.md`, each with what the code does today and a recommendation.
 
-- [ ] **D-417** layered rock: the relief reshaped by the record, lowering only, bounded by the local floor and weaker in mountains; recommended as built, tuned in review.
-- [ ] **D-418** generator 17's cuestas, buttes and mesas go: recommended, they return from the remap or as stamps by rock.
-- [ ] **D-419** the stratigraphic coordinate reaches the tiles, not the paint: recommended, a ninth page word in WP-2.74.
-- [ ] **D-420** the summit (10.87 km) stands above the soft limit by the kernel's alpine relief: recommended, keep; else fade the summit boost.
+- [ ] **D-425** the landform finder at app start (about 0.2 s), its viewpoints checked on a few tiles in the background: recommended as built; in the world build if it grows.
+- [ ] **D-426** the highest summit framed from a griffin's height, 1 to 3 km under its top, where it stands highest on the skyline: recommended as built.
+- [ ] **D-427** named peaks come from the coarse pass and miss the summits the tiles draw (why the 10.9 km mountain was missing): recommended, re-anchor them on the global grid in a later package.
+- [ ] **D-428** buttes are few and low on the tiles (one a seed): recommended, keep the kind for WP-2.72's stamps.
 - [ ] **D-413** the frame time since WP-2.55: recommended, the new bench paths as the baseline and the cost split by layer on the G14 (Niklas runs it at a later review).
 - [ ] **D-348** fewer trunks under the same dense foliage (P-041): a study before WP-2.33's collision; no recommendation yet.
 
