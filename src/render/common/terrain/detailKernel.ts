@@ -127,6 +127,10 @@ const STEP: i32 = ${TILE_TEXELS / TILE_SEGMENTS};
 const STRIDE: i32 = ${TILE_STRIDE};
 const BORDER: i32 = ${TILE_BORDER};
 const SAMPLES: u32 = ${TILE_STRIDE * TILE_STRIDE}u;
+// The density byte as one multiply by the reciprocal, rounded once, as the CPU twin
+// (tileMesh.ts, densityByte) takes it: a true divide differs by an ULP from the
+// compiled "/ 255.0" (D-431).
+const INV_255: f32 = 1.0 / 255.0;
 
 fn jf(i: u32) -> f32 { return bitcast<f32>(job[i]); }
 fn ji(i: u32) -> i32 { return bitcast<i32>(job[i]); }
@@ -137,7 +141,7 @@ fn sampleAt(x: i32, y: i32) -> vec4u {
   let cy = clamp(y, -BORDER, TEXELS + BORDER);
   return samples[job[H_DATA] * SAMPLES + u32((cy + BORDER) * STRIDE + cx + BORDER)];
 }
-fn densityOf(m: u32) -> f32 { return f32(m >> 24u) / 255.0; }
+fn densityOf(m: u32) -> f32 { return f32(m >> 24u) * INV_255; }
 // The forest density at (fx, fy), bilinear between the four samples round it, clamped into the
 // border (forestDensityAt): the trees' contour, not the samples' squares (D-300).
 fn forestBil(fx: f32, fy: f32) -> f32 {
