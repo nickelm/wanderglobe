@@ -45,6 +45,8 @@ export interface GlobalWorld {
   /** Boundary uplift (reference m), CPU copy. */
   uplift: Float32Array;
   finish: FinishResult;
+  /** The geological record (WP-2.69), which the tile kernel's layered rock reads (WP-2.71). */
+  geology?: GeologyRecord;
   timings: { stage: string; ms: number }[];
 }
 
@@ -197,7 +199,7 @@ export async function buildGlobalWorld(
     check();
     opts.onProgress?.('done', 1);
     releaseUnused(grid);
-    return { n, grid, height, uplift, finish, timings };
+    return { n, grid, height, uplift, finish, geology, timings };
   } catch (err) {
     grid.dispose();
     throw err;
@@ -226,6 +228,7 @@ function releaseUnused(grid: GlobalGrid): void {
 export function restoreGlobalWorld(
   gpu: GpuContext,
   stored: { n: number; height: Float32Array; uplift: Float32Array; finish: FinishResult },
+  geology?: GeologyRecord,
 ): GlobalWorld {
   const grid = new GlobalGrid(gpu, stored.n);
   grid.upload('height', stored.height);
@@ -236,6 +239,7 @@ export function restoreGlobalWorld(
     height: stored.height,
     uplift: stored.uplift,
     finish: stored.finish,
+    geology,
     timings: [],
   };
 }

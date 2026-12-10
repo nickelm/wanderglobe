@@ -16,7 +16,9 @@ import type { TileKey } from '../../src/core/tiles';
 import { Vec3d } from '../../src/core/vec3d';
 import { finishWorld } from '../../src/world/finishWorld';
 import { buildGlobalWorld } from '../../src/world/globalPipeline';
+import { LayeredRock } from '../../src/world/geology/layeredRock';
 import {
+  decodeStrata,
   HILL_COUNTRY_GENERATOR_11,
   MAX_BAKED_LEVEL,
   NO_LAKE,
@@ -60,6 +62,7 @@ describe.skipIf(!gpu)('tile synthesis (GPU)', async () => {
         treeline: g.finish.treeline,
         // As the app builds it: rock and closed basins.
         lithology: g.finish.lithology,
+        geology: g.geology,
         province: g.finish.province,
         basinCell: g.finish.drainage.basinCell,
         basinLevel: g.finish.drainage.basinLevel,
@@ -133,6 +136,59 @@ describe.skipIf(!gpu)('tile synthesis (GPU)', async () => {
       }
     }
     expect(worst).toBe(0);
+  });
+
+  it('reshapes layered rock by lowering it only, and hands on the stratigraphic coordinate (WP-2.71)', async () => {
+    // Land tiles of level 6 over the default world, with the layered rock's remap and without
+    // the geology (no remap, no strata, no buttes).
+    const n = g!.n;
+    const dirOf = (c: number) =>
+      cubeFaceUvToDirection(
+        Math.floor(c / (n * n)) as CubeFace,
+        ((c % n) + 0.5) / n,
+        ((Math.floor(c / n) % n) + 0.5) / n,
+      );
+    const keys: TileKey[] = [];
+    for (let c = 0; c < g!.height.length && keys.length < 16; c += 1499) {
+      if (g!.height[c]! > 60) keys.push(tileForDirection(dirOf(c), MAX_BAKED_LEVEL));
+    }
+    const bare = new TileSynthesizer(g!.grid, { ...synthOptions!, geology: undefined });
+    const [on, off] = [await synth!.generate(keys), await bare.generate(keys)];
+    expect(gpu!.errors).toEqual([]);
+    const rocks = new LayeredRock(world.info.geology!);
+    const p = new Vec3d();
+    let raised = 0;
+    let lowered = 0;
+    let deepest = 0;
+    let land = 0;
+    let columns = 0;
+    let agree = 0;
+    for (let t = 0; t < keys.length; t++)
+      for (let y = 0; y <= TILE_TEXELS; y += 2)
+        for (let x = 0; x <= TILE_TEXELS; x += 2) {
+          const i = tileSampleIndex(x, y);
+          const dh = on[t]!.height[i]! - off[t]!.height[i]!;
+          // Lakes and marshes raise ground left below their level back to it: a meter or so.
+          if (dh > 1.5) raised++;
+          if (dh < -1) lowered++;
+          deepest = Math.min(deepest, dh);
+          if (off[t]!.height[i]! <= 0) continue;
+          land++;
+          const { column } = decodeStrata(on[t]!.strata![i]!);
+          if (column < 0) continue;
+          columns++;
+          tileSampleDirection(keys[t]!, x, y, p);
+          if (world.info.geology!.domainColumn[rocks.domainAt(p)] === column) agree++;
+        }
+    // On the default world (2026-12-10): no sample raised by more than 1.5 m; the remap lowers
+    // a share of the samples, by up to a few hundred meters on a scarp's foot.
+    expect(raised).toBe(0);
+    expect(lowered).toBeGreaterThan(0);
+    expect(deepest).toBeLessThan(-20);
+    // The coordinate names the rock function's column on land, but at its domains' edges.
+    expect(columns).toBeGreaterThan(0.9 * land);
+    expect(agree).toBeGreaterThan(0.97 * columns);
+    bare.dispose();
   });
 
   it('cuts channels along rivers', async () => {

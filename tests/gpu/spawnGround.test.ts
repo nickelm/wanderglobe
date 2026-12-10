@@ -63,6 +63,7 @@ describe.skipIf(!gpu)('the spawn on the drawn ground (GPU)', () => {
           forest: g.finish.forest,
           treeline: g.finish.treeline,
           lithology: g.finish.lithology,
+          geology: g.geology,
           province: g.finish.province,
           basinCell: g.finish.drainage.basinCell,
           basinLevel: g.finish.drainage.basinLevel,

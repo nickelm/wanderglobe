@@ -1070,6 +1070,7 @@ async function main(): Promise<void> {
         treeline: global.finish.treeline,
         valleyFloor: global.finish.display.valleyFloor,
         lithology: global.finish.lithology,
+        geology: global.geology,
         province: global.finish.province,
         basinCell: global.finish.drainage.basinCell,
         basinLevel: global.finish.drainage.basinLevel,
@@ -1340,7 +1341,7 @@ async function main(): Promise<void> {
         buildScreen.done(0, "loaded from the browser's world cache");
         timed('show the coarse world', () => showTectonic(stored.tectonic));
         const restored = timed('restore the global maps', () =>
-          restoreGlobalWorld(gpu, stored.global),
+          restoreGlobalWorld(gpu, stored.global, stored.tectonic.info.geology),
         );
         const terrain = timed('river index, wonders, tile synthesizer', () =>
           terrainOf(restored, params, graphWorld),

@@ -36,6 +36,10 @@
  *            cell, NO_LAKE elsewhere. The level is defined on dry ground near
  *            the lake too, so level − height is a signed depth whose zero
  *            crossing is the shoreline, following the fine terrain.
+ *   strata   u32, the stratigraphic coordinate (WP-2.71): s, the height above the bed plane
+ *            through the column's top before the layered rock's remap (m, half float), in bits
+ *            0–15, and the column + 1 in bits 16–31 (0: none, the sea or the sea floor's rock;
+ *            0xffff: an intrusion); see `decodeStrata`. The shader's banding reads it (WP-2.74).
  */
 import { Noise3 } from '../../core/noise';
 import { rng } from '../../core/rng';
@@ -71,6 +75,14 @@ import { snowLineWgsl, TREE_LINE } from '../snowLine';
 import { readSummary } from './tilePages';
 import { landformScale } from '../../core/units';
 import { settlementsAtLeast, VILLAGE_MIN_POPULATION } from '../graph/graph';
+import type { GeologyRecord } from '../geology/record';
+import {
+  LAYERED_ROCK,
+  layeredRockNoise,
+  layeredRockWgsl,
+  packLayeredRock,
+} from '../geology/layeredRock';
+import { PROFILE_TUNING } from '../riverIndex';
 import type { SettlementList } from '../graph/graph';
 import { builtUpRadius } from '../graph/urban';
 import type { PageJob, PageSummary, TilePagePool, TileSamplePool } from './tilePages';
@@ -272,7 +284,18 @@ export const TILE_SYNTH_TUNING = {
    */
   treelineShape: 1,
   /**
-   * Arid landforms. Aridity (landform mask x) is remapped from
+   * Layered rock (WP-2.71, P-040; `layeredRock.ts`): 1 reshapes the ground's relief by the rock
+   * function's beds, benches where soft rock is stripped onto a harder unit and risers where a
+   * hard unit caps a softer one, on dipping and folded bed planes (mesas, buttes, cuestas,
+   * hogbacks), in place of the hill country's cuestas, the buttes and the 75 m strata; 0 draws
+   * generator 17's cuestas, buttes and strata instead (`LAYERED_ROCK_GENERATOR_17`). The remap
+   * is calm where the hill country is (rivers, lakes, coasts, settlements' folds), and weaker
+   * where the climate is humid (`LAYERED_ROCK.contactHumid`, `bedHumid`). Needs the geology
+   * record (`TileSynthOptions.geology`); without it neither is drawn.
+   */
+  layeredRemap: 1,
+  /**
+   * Generator 17's arid landforms (`layeredRemap` 0). Aridity (landform mask x) is remapped from
    * `aridRange` to 0..1. Rock is layered in strata `strataThickness` m thick; each
    * layer is stepped into a bench and a cliff by s ↦ s^p with p from
    * `strataSharpness` (per layer), where the regional layering noise (wavelength
@@ -395,6 +418,12 @@ export const HILL_COUNTRY_GENERATOR_11: Partial<typeof TILE_SYNTH_TUNING> = {
   hillLake: [0.15, 0.45],
 };
 
+/**
+ * Generator 17's layered rock as a tuning: the hill country's cuestas, the arid buttes and the
+ * 75 m strata in place of WP-2.71's remap, for comparison (the render preview's TILE_TUNING).
+ */
+export const LAYERED_ROCK_GENERATOR_17: Partial<typeof TILE_SYNTH_TUNING> = { layeredRemap: 0 };
+
 /** Deepest level with baked tiles (about 48 m samples at R = 500 km). */
 export const MAX_BAKED_LEVEL = 6;
 
@@ -429,6 +458,25 @@ export function toHalf(x: number): number {
   return sign | h;
 }
 
+/** The stratigraphic coordinate s (m) and the column (−1 for none, −2 in an intrusion) of a sample's `strata` word. */
+export function decodeStrata(word: number): { s: number; column: number } {
+  const hi = word >>> 16;
+  return {
+    s: fromHalf(word & 0xffff),
+    column: hi === 0 ? -1 : hi === 0xffff ? -2 : hi - 1,
+  };
+}
+
+/** The number a half float's bits hold. */
+export function fromHalf(h: number): number {
+  const sign = h & 0x8000 ? -1 : 1;
+  const exp = (h >>> 10) & 0x1f;
+  const mant = h & 0x3ff;
+  if (exp === 0) return sign * mant * 2 ** -24;
+  if (exp === 31) return mant ? NaN : sign * Infinity;
+  return sign * (1 + mant / 1024) * 2 ** (exp - 15);
+}
+
 export interface TileData {
   key: TileKey;
   /** TILE_STRIDE² physical heights (m). */
@@ -437,6 +485,8 @@ export interface TileData {
   material: Uint32Array;
   /** TILE_STRIDE² lake surface heights (m), NO_LAKE where no lake is near. */
   lake: Float32Array;
+  /** TILE_STRIDE² stratigraphic coordinates, packed (see the module doc and `decodeStrata`). */
+  strata?: Uint32Array;
   minHeight: number;
   maxHeight: number;
 }
@@ -491,6 +541,11 @@ export interface TileSynthOptions {
   basinCell?: Uint8Array;
   basinLevel?: Float32Array;
   index: RiverIndex;
+  /**
+   * The geological record (WP-2.69): the layered rock's remap reads its beds (WP-2.71). Absent:
+   * no remap and no stratigraphic coordinate.
+   */
+  geology?: GeologyRecord;
   tuning?: Partial<typeof TILE_SYNTH_TUNING>;
   /** The chosen natural wonders the kernel shapes; absent: none. */
   wonders?: readonly TileWonder[];
@@ -832,9 +887,13 @@ ${
     : ''
 }
   }
-  hills *= low;
+  hills *= low;${
+    t.layeredRemap > 0
+      ? ''
+      : `
   if (band > 0.0) {
     hills += low * band * hillCuestas(d, up, hard, spacing);
+  }`
   }
   return hills;
 }
@@ -869,10 +928,23 @@ export class TileSynthesizer {
     this.settlements = opts.settlements ?? [];
 
     const r = rng(opts.seed, 'tiles');
-    this.perm = gpu.storageFrom(
-      packPermutations([new Noise3(r.fork('detail')), new Noise3(r.fork('gullies'))]),
-      'tiles.perm',
-    );
+    // The noise tables, then the layered rock's warp and its record (WP-2.71): one buffer, since
+    // WebGPU's default allows eight storage buffers in a stage and the kernel binds eight.
+    const geology = t.layeredRemap > 0 ? opts.geology : undefined;
+    const noises = [new Noise3(r.fork('detail')), new Noise3(r.fork('gullies'))];
+    if (geology) noises.push(layeredRockNoise(geology));
+    const perm = packPermutations(noises);
+    let layeredWgsl = `fn layeredRemap(d: vec3f, h: f32, ground: f32, kBed: f32, kContact: f32, spacing: f32) -> vec3f { return vec3f(0.0); }`;
+    if (geology) {
+      const packed = packLayeredRock(geology);
+      const all = new Uint32Array(perm.length + packed.words.length);
+      all.set(perm);
+      all.set(packed.words, perm.length);
+      layeredWgsl = layeredRockWgsl(geology, packed.layout, perm.length, 1024);
+      this.perm = gpu.storageFrom(all, 'tiles.perm');
+    } else {
+      this.perm = gpu.storageFrom(perm, 'tiles.perm');
+    }
     // Per cell: biome | lake << 16 | forest << 24, then two half floats: the lake
     // surface (the Priority-Flood fill level, terrain + depth) and the treeline.
     // Half floats give about 1 m at these heights: lake levels are flat per lake and
@@ -1086,6 +1158,8 @@ fn gully(q: vec3f, t: vec3f, salt: u32) -> vec2f {
 
 ${t.hillRelief > 0 ? hillCountryWgsl(t, R) : ''}
 
+${layeredWgsl}
+
 // River channels: every segment within reach cuts the ground down to
 // its channel, whose water surface comes from the river index's profile and never
 // rises downstream. Each segment lowers h by its own share, so where channels meet
@@ -1182,6 +1256,8 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   var riverHalf = 0.0;
   var riverSurf = NO_LAKE;
   var globalSlope = 0.0;
+  // The stratigraphic coordinate for the shader (WP-2.71; decodeStrata).
+  var strataWord = 0u;
 
   if (base > 0.0) {
     // Rivers: the nearest channel (relative to its floodplain) shapes the terrain.
@@ -1209,10 +1285,11 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
         bestDist = dist;
         bestWidth = w;
       }${
-        t.hillRelief > 0
+        t.hillRelief > 0 || geology
           ? `
       // The hill country's calm by rivers (WP-2.41): the least over the segments, within the
-      // reach every tile's list covers, so it is continuous and tiles agree on it.
+      // reach every tile's list covers, so it is continuous and tiles agree on it. The layered
+      // rock's remap is calm there too (WP-2.71).
       hillRiver = min(hillRiver, smoothstep(min(plain, 1500.0), min(plain + ${f(t.hillRiver)}, 2400.0), dist));`
           : ''
       }
@@ -1339,6 +1416,29 @@ ${
 `
     : ''
 }
+${
+  geology
+    ? `
+    // Layered rock (WP-2.71, layeredRock.ts): the relief reshaped by the beds, lowering only,
+    // calm where the hill country is: by rivers, in lakes and on their shores, by the sea, on the
+    // lowest ground and in the settlements' folds; weaker in humid climates; none under a cover.
+    let lrCalm = hillRiver
+      * (1.0 - smoothstep(${f(t.hillLake[0])}, ${f(t.hillLake[1])}, lakeFraction(d)))
+      * (1.0 - smoothstep(${f(t.hillCoast[0])}, ${f(t.hillCoast[1])}, masks.w))
+      * smoothstep(1.0, 12.0, base) * dryBed
+      * (1.0 - smoothstep(${f(LAYERED_ROCK.cover[0])}, ${f(LAYERED_ROCK.cover[1])}, geoBilinear(d, 2u)))
+      * ${f(t.layeredRemap)};
+    var lrK = lrCalm;
+    if (lrK > 0.0) { lrK *= 1.0 - ${t.hillRelief > 0 ? 'settlementFold(d, tile)' : '0.0'}; }
+    let lrArid = smoothstep(${f(t.aridRange[0])}, ${f(t.aridRange[1])}, masks.x);
+    let lr = layeredRemap(d, h, base, lrK * mix(${f(LAYERED_ROCK.bedHumid)}, 1.0, lrArid),
+      lrK * mix(${f(LAYERED_ROCK.contactHumid)}, 1.0, lrArid), sampleSpacing);
+    h -= lr.x;
+    strataWord = (pack2x16float(vec2f(lr.y, 0.0)) & 0xffffu) | (u32(lr.z) << 16u);
+`
+    : t.layeredRemap > 0
+      ? ''
+      : `
     // Arid landforms: buttes and mesas on dry plains and plateaus,
     // then the layered rock stepped into benches and cliffs.
     // Only horizontally layered sedimentary rock steps into strata and buttes.
@@ -1369,6 +1469,8 @@ ${
         h = mix(h, (k + pow(s, p)) * T, strength);
       }
     }
+`
+}
     // Coastal plains stay land, so detail does not pepper the coast with islands.
     h = select(h, max(h, 0.05), base > 0.5);
 
@@ -1593,7 +1695,8 @@ ${
   // Rivers cut their channels last, so coastal noise, skerries and
   // delta fans cannot dam them. Not under lakes: a lake bed has no channel.
   if (base > 0.0 && dryBed > 0.0) {
-    let stepped = smoothstep(3.0 * ${f(t.strataThickness)}, 1.2 * ${f(t.strataThickness)}, sampleSpacing);
+    // The river index's falls step down 75 m layers (PROFILE_TUNING.strata).
+    let stepped = smoothstep(3.0 * ${f(PROFILE_TUNING.strata)}, 1.2 * ${f(PROFILE_TUNING.strata)}, sampleSpacing);
     h = mix(h, carveRivers(d, h, tile, stepped), dryBed);
   }
   // The chosen natural wonders, after the rivers: a river's valley would
@@ -1721,7 +1824,7 @@ ${
   if (h > 0.0 && h >= lakeOut && biomeOut <= ${Biome.SeaIce}u) { biomeOut = landBiomeNear(d); }
   outSample[slot] = vec4u(bitcast<u32>(h), bitcast<u32>(lakeOut),
     biomeOut | (u32(riverCover * 255.0) << 8u) | (mat & 0x10000u) | maskBits
-    | (u32(clamp(forest, 0.0, 1.0) * 255.0) << 24u), 0u);
+    | (u32(clamp(forest, 0.0, 1.0) * 255.0) << 24u), strataWord);
 }`;
     this.pipeline = gpu.kernel(code);
   }
@@ -1948,10 +2051,12 @@ ${
     const heights = new Float32Array(keys.length * SAMPLES);
     const lakes = new Float32Array(keys.length * SAMPLES);
     const materials = new Uint32Array(keys.length * SAMPLES);
+    const strata = new Uint32Array(keys.length * SAMPLES);
     for (let i = 0; i < heights.length; i++) {
       heights[i] = asF32[i * 4]!;
       lakes[i] = asF32[i * 4 + 1]!;
       materials[i] = asU32[i * 4 + 2]!;
+      strata[i] = asU32[i * 4 + 3]!;
     }
 
     return keys.map((key, slot) => {
@@ -1967,6 +2072,7 @@ ${
         height,
         material: materials.slice(slot * SAMPLES, (slot + 1) * SAMPLES),
         lake: lakes.slice(slot * SAMPLES, (slot + 1) * SAMPLES),
+        strata: strata.slice(slot * SAMPLES, (slot + 1) * SAMPLES),
         minHeight: lo,
         maxHeight: hi,
       };
