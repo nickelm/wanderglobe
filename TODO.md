@@ -172,6 +172,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - D-301 to D-303: held for WP-2.60, more forest (P-038): the open biomes' density, the mountain valleys, gallery forest, 2026-12-06.
 - D-417 to D-421: `claude/vigilant-bohr-26kl2c`, WP-2.71, layered rock in the tile kernel, 2026-12-10.
 - WP-2.82, D-422 to D-424: `wp-2.82-tunnels-fix`, the tunnels' fix and the portals', bores' and throats' repaint on the kit (TODO _Known Gaps_; D-384), 2026-12-10.
+- WP-2.83 to WP-2.84: `wp-2.83-interiors`, the tunnels' interiors — the floors' kit layers, the interior dressing, and the observer's underground collision riding along (Niklas, 2026-12-10, after the WP-2.82 handover), 2026-12-10.
 
 ## Known Gaps
 
