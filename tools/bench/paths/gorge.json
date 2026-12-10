@@ -1,41 +1,41 @@
 {
   "seed": "1983",
-  "generatorVersion": 16,
+  "generatorVersion": 17,
   "globalResolution": 512,
   "name": "gorge",
-  "description": "Along a rim of the canyon spot's country (cell 1411127, score 2513, height 2657 m, biome 10), where the ground falls 345 m in 300 m, looking across, then out over the drop and down",
+  "description": "Along a rim of the canyon spot's country (cell 439726, score 2999, height 2678 m, biome 10), where the ground falls 253 m in 300 m, looking across, then out over the drop and down",
   "keys": [
     {
       "t": 0,
-      "lat": -0.15135241663183654,
-      "lon": 2.5297821835862777,
+      "lat": 0.24305004973078315,
+      "lon": -1.0347589301404538,
       "height": 2,
       "pitch": -0.2,
-      "heading": 0.39269908169872414
+      "heading": 3.9269908169872414
     },
     {
       "t": 30,
-      "lat": -0.15158202668811038,
-      "lon": 2.5303429314482857,
+      "lat": 0.24347431379572515,
+      "lon": -1.0351960646013108,
       "height": 2,
       "pitch": -0.2,
-      "heading": 0.39269908169872414
+      "heading": 3.9269908169872414
     },
     {
       "t": 32,
-      "lat": -0.15158202668811038,
-      "lon": 2.5303429314482857,
+      "lat": 0.24347431379572515,
+      "lon": -1.0351960646013108,
       "height": 2,
       "pitch": -0.3,
-      "heading": 0.39269908169872414
+      "heading": 3.9269908169872414
     },
     {
       "t": 60,
-      "lat": -0.15047335518418178,
-      "lon": 2.5308073998597136,
+      "lat": 0.2426256963541305,
+      "lon": -1.0360701955070313,
       "height": 30,
       "pitch": -0.3,
-      "heading": 0.39269908169872414
+      "heading": 3.9269908169872414
     }
   ]
 }
