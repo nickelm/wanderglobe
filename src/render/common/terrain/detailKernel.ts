@@ -19,11 +19,12 @@
  * finest octave and a cutting's bank would turn into centimeters of height. Each vertex is
  * therefore taken relative to an anchor: the center of the cell of a fixed lattice
  * (ANCHOR_CELLS per face edge, about 3 km) that holds the vertex, on the face `cutCanon` puts it
- * on. Its offset from the anchor is `cutLocal`'s (meters, precise to about 10⁻⁶ of the offset);
- * the anchor's own share of each noise octave's argument (the anchor's direction times R / λ,
- * modulo the noise's period of 256) and the edits relative to it are computed on the CPU in
- * float64. The anchor depends only on the vertex, so every tile that shares a vertex, at any
- * level and from either face of a seam, computes it from the same numbers and gets the same bits.
+ * on. Its offset from the anchor is `cutLocalNear`'s (meters, precise to about 10⁻⁶ of the
+ * offset; D-432); the anchor's own share of each noise octave's argument (the anchor's direction
+ * times R / λ, modulo the noise's period of 256), its two tangents for the offset's tangent
+ * addition and the edits relative to it are computed on the CPU in float64. The anchor depends
+ * only on the vertex, so every tile that shares a vertex, at any level and from either face of
+ * a seam, computes it from the same numbers and gets the same bits.
  *
  * **Summary.** The kernel also writes the slot's displayed height range and densest forest
  * (atomics on the float bits, all of them non-negative); `build` resolves with them.
@@ -56,7 +57,7 @@ import {
   CUT_VERTEX_WORDS,
   CUT_VERTICES,
   cutStoreWgsl,
-  cutLocalWgsl,
+  cutLocalNearWgsl,
 } from './cutGrid';
 import type { ZoneTable } from './meshKernel';
 import { colorWgsl } from './meshKernel';
@@ -69,8 +70,8 @@ import { LAKE_DRY, landColorTable, SHORE_CLAMP, WATER_BIOME_DRY_COLORS } from '.
 export const ANCHOR_CELLS = 256;
 /** The most render-detail octaves an anchor carries (λ = 100 m down to 6.25 m). */
 export const MAX_DETAIL_OCTAVES = 5;
-/** Words per anchor record: face, u, v, the octaves' bases, the edit lists. */
-const ANCHOR_WORDS = 3 + 3 * MAX_DETAIL_OCTAVES + 6;
+/** Words per anchor record: face, u, v, the anchor's two tangents (D-432), the octaves' bases, the edit lists. */
+const ANCHOR_WORDS = 5 + 3 * MAX_DETAIL_OCTAVES + 6;
 /** Words of a job's header (see `detailJob`). */
 const HEADER_WORDS = 32;
 /** Words of the clearings' mask, a bit per grid vertex. */
@@ -190,7 +191,7 @@ ${NOISE_WGSL}
 ${CUT_CANON_WGSL}
 ${CUT_DIR_WGSL}
 ${ORGANIC_EDGE_WGSL}
-${cutLocalWgsl(radius)}
+${cutLocalNearWgsl(radius)}
 ${EDIT_LISTS_WGSL}
 ${EDITS_WGSL}
 ${colorWgsl(reliefScale)}
@@ -289,8 +290,10 @@ fn anchorOf(face: i32, gx: i32, gy: i32, level: i32) -> u32 {
   return job[H_ANCHORS] + k * ANCHOR_WORDS;
 }
 fn anchorUv(a: u32) -> vec2f { return vec2f(jf(a + 1u), jf(a + 2u)); }
+// The anchor's tangents, packed in float32 of the float64 value (D-432).
+fn anchorTan(a: u32) -> vec2f { return vec2f(jf(a + 3u), jf(a + 4u)); }
 fn editsOf(a: u32) -> EditLists {
-  let o = a + 3u + 3u * MAX_OCT;
+  let o = a + 5u + 3u * MAX_OCT;
   return EditLists(job[o], job[o + 1u], job[o + 2u], job[o + 3u], job[o + 4u], job[o + 5u]);
 }
 
@@ -301,7 +304,7 @@ fn detailed(h: f32, relief: f32, octaves: u32, a: u32, p: vec3f) -> f32 {
   var d = 0.0;
   var lambda = 100.0;
   for (var k = 0u; k < octaves; k++) {
-    let base = vec3f(jf(a + 3u + 3u * k), jf(a + 4u + 3u * k), jf(a + 5u + 3u * k));
+    let base = vec3f(jf(a + 5u + 3u * k), jf(a + 6u + 3u * k), jf(a + 7u + 3u * k));
     d += 0.12 * (0.5 + relief) * (lambda / 100.0) * noise3(base + p / lambda, 0u);
     lambda *= 0.5;
   }
@@ -365,7 +368,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   let n = SEGS << u32(level);
   let c = cutCanon(face, ji(H_X) * SEGS + i, ji(H_Y) * SEGS + j, n);
   let a = anchorOf(c.x, c.y, c.z, level);
-  let p = cutLocal(c.x, c.y, c.z, n, anchorUv(a));
+  let p = cutLocalNear(c.x, c.y, c.z, n, anchorUv(a), anchorTan(a));
 
   // The surface: the data, the render detail and the edits, of the tile and of its parent.
   let h0 = bil(xy.x, xy.y);
@@ -406,14 +409,15 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   // offsets to the anchor of the vertex's cell on this face (precise where directions are not).
   let ja = anchorOf(face, ji(H_X) * SEGS + i, ji(H_Y) * SEGS + j, level);
   let auv = anchorUv(ja);
+  let atn = anchorTan(ja);
   let gx = ji(H_X) * SEGS + i;
   let gy = ji(H_Y) * SEGS + j;
   let iu0 = max(i - 1, 0);
   let iu1 = min(i + 1, SEGS);
   let jv0 = max(j - 1, 0);
   let jv1 = min(j + 1, SEGS);
-  var tu = cutLocal(face, gx + iu1 - i, gy, n, auv) - cutLocal(face, gx + iu0 - i, gy, n, auv);
-  var tv = cutLocal(face, gx, gy + jv1 - j, n, auv) - cutLocal(face, gx, gy + jv0 - j, n, auv);
+  var tu = cutLocalNear(face, gx + iu1 - i, gy, n, auv, atn) - cutLocalNear(face, gx + iu0 - i, gy, n, auv, atn);
+  var tv = cutLocalNear(face, gx, gy + jv1 - j, n, auv, atn) - cutLocalNear(face, gx, gy + jv0 - j, n, auv, atn);
   let du = length(tu) / f32((iu1 - iu0) * STEP);
   let dv = length(tv) / f32((jv1 - jv0) * STEP);
   tu = normalize(tu);
@@ -432,7 +436,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     raw[k] = r;
     var g = r;
     if (job[H_EDITS] != 0u) {
-      g = editHeight(cutLocal(face, gxs + ox, gys + oy, ns, auv), r, editsOf(ja));
+      g = editHeight(cutLocalNear(face, gxs + ox, gys + oy, ns, auv, atn), r, editsOf(ja));
     }
     flats[k] = max(max(0.0, g), lakeAt(q.x, q.y));
   }
@@ -465,7 +469,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
           let ox = select(select(0, 2, k == 1), -2, k == 0);
           let oy = select(select(0, 2, k == 3), -2, k == 2);
           let off = tu * (f32(ox) * du) + tv * (f32(oy) * dv);
-          let hk = graded(cutLocal(face, gxs + ox, gys + oy, ns, auv), bitcast<f32>(e.x) + dot(ps, off), ja);
+          let hk = graded(cutLocalNear(face, gxs + ox, gys + oy, ns, auv, atn), bitcast<f32>(e.x) + dot(ps, off), ja);
           he[k] = max(max(0.0, hk), bitcast<f32>(e.y));
         }
         nParent = normalize(up - (tu * ((he[1] - he[0]) / (4.0 * du)) + tv * ((he[3] - he[2]) / (4.0 * dv))));
@@ -478,7 +482,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
       let ox = select(select(0, d, k == 1), -d, k == 0);
       let oy = select(select(0, d, k == 3), -d, k == 2);
       let q = vec2f(xy.x + f32(ox) * scale, xy.y + f32(oy) * scale);
-      hs[k] = drawnAt(q, cutLocal(face, gxs + ox, gys + oy, ns, auv), relief, octaves, ja);
+      hs[k] = drawnAt(q, cutLocalNear(face, gxs + ox, gys + oy, ns, auv, atn), relief, octaves, ja);
     }
     let g = tu * ((hs[1] - hs[0]) / (2.0 * f32(d) * du)) + tv * ((hs[3] - hs[2]) / (2.0 * f32(d) * dv));
     let nn = normalize(up - g);
@@ -731,20 +735,27 @@ export function detailJob(
   anchors.forEach((a, k) => {
     const o = anchorsAt + k * ANCHOR_WORDS;
     words[o] = a.face;
-    fl[o + 1] = (a.cx + 0.5) / ANCHOR_CELLS;
-    fl[o + 2] = (a.cy + 0.5) / ANCHOR_CELLS;
+    const u = (a.cx + 0.5) / ANCHOR_CELLS;
+    const v = (a.cy + 0.5) / ANCHOR_CELLS;
+    fl[o + 1] = u;
+    fl[o + 2] = v;
+    // The anchor's tangents for the offset's tangent addition, the float32 of the float64
+    // value (cutLocalNear, D-432).
+    const q = Math.PI / 4;
+    fl[o + 3] = Math.fround(Math.tan(q * (2 * u - 1)));
+    fl[o + 4] = Math.fround(Math.tan(q * (2 * v - 1)));
     // Each octave's argument at the anchor, modulo the noise's period (float64).
     let lambda = 100;
-    for (let q = 0; q < MAX_DETAIL_OCTAVES; q++) {
+    for (let w = 0; w < MAX_DETAIL_OCTAVES; w++) {
       const k3 = R / lambda;
       const wrap = (x: number) => ((x % 256) + 256) % 256;
-      fl[o + 3 + 3 * q] = wrap(a.dir.x * k3);
-      fl[o + 4 + 3 * q] = wrap(a.dir.y * k3);
-      fl[o + 5 + 3 * q] = wrap(a.dir.z * k3);
+      fl[o + 5 + 3 * w] = wrap(a.dir.x * k3);
+      fl[o + 6 + 3 * w] = wrap(a.dir.y * k3);
+      fl[o + 7 + 3 * w] = wrap(a.dir.z * k3);
       lambda /= 2;
     }
     const e = edits?.anchors[k];
-    const lo = o + 3 + 3 * MAX_DETAIL_OCTAVES;
+    const lo = o + 5 + 3 * MAX_DETAIL_OCTAVES;
     if (e)
       words.set(
         [

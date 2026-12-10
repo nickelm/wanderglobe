@@ -1,6 +1,6 @@
 # TODO
 
-The live list. Detail lives in `docs/build-order.md` (packages) and `docs/decision-log.md` (decisions); this file says where things stand. Updated 2026-12-09.
+The live list. Detail lives in `docs/build-order.md` (packages) and `docs/decision-log.md` (decisions); this file says where things stand. Updated 2026-12-10.
 
 ## Now: Phase 2, Walkable World
 
@@ -100,6 +100,7 @@ Phase 2's packages in the run order of D-091 (the later ones in the polish block
 | WP-2.76  | Building stone and resources               | later   | P-040.                                                                                                                                                                                                |
 | WP-2.77  | Geological signatures of zones             | later   | P-040.                                                                                                                                                                                                |
 | WP-2.82  | The tunnels' fix and the portals' repaint  | done    | Signed off 2026-12-10: D-422 and D-423 open (recommended, keep as built); D-424 holds, amended the same day — the patches and their soot blend per vertex, so the bore reads smooth; D-290's film grain executed with it, ahead of WP-2.57. Follow-up: WP-2.83, the interiors (Niklas, 2026-12-10).   |
+| WP-2.86  | The tile kernels' agreement fixed     | in review | D-431 (the density byte by one multiply by the reciprocal) and D-432 (the anchor offset by the tangent addition, the small-angle sine out) hold; both GPU test files green on both adapters, the worst bound 1.12 mm against D-079's centimeter. |
 
 ## Decisions Needed
 
