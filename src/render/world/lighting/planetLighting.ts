@@ -610,6 +610,25 @@ export class PlanetLighting {
    * material has one, tells the objects' shadow map which faces are turned from the sun.
    */
   at(relative: Vec3Node, normal?: Vec3Node, receive?: Node<'float'>): LightAt {
+    return this.lightAt(relative, normal, receive, true);
+  }
+
+  /**
+   * `at` for a vertex stage: the same light without the objects' shadow map, whose depth
+   * comparison three r187 cannot emit in a vertex shader — a pipeline that reads it there is
+   * invalid and draws nothing (the tunnels' bores work out their mouths' light per vertex,
+   * WP-2.82). The terrain's shadow stays: it reads the depth map without a comparison.
+   */
+  atVertex(relative: Vec3Node): LightAt {
+    return this.lightAt(relative, undefined, undefined, false);
+  }
+
+  private lightAt(
+    relative: Vec3Node,
+    normal: Vec3Node | undefined,
+    receive: Node<'float'> | undefined,
+    objects: boolean,
+  ): LightAt {
     const p = this.planetPosition(relative);
     const up = normalize(p) as Vec3Node;
     let sky = this.atmosphere
@@ -623,7 +642,7 @@ export class PlanetLighting {
     ) as Node<'float'> | null;
     let shade = terrain;
     let tint: Node<'float'> | undefined;
-    if (this.objectShadow) {
+    if (objects && this.objectShadow) {
       const objects = this.objectShadow(relative, normal, receive).toVar();
       shade = terrain ? (terrain.mul(objects) as Node<'float'>) : objects;
       const half = mix(float(1), objects, OBJECT_TINT);

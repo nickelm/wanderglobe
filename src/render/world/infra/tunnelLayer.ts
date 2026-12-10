@@ -127,10 +127,16 @@ export const MAX_BOXES = INTERIOR_BOXES;
 /**
  * The outdoor light that comes in at a mouth, at camera-relative point `rel` there: the opening's
  * brightness (`INDOOR.aperture` of the light on level ground, sun, sky, night and flashes) and the
- * sunlight there (after the air, the clouds and the terrain's shadow). Any shader stage.
+ * sunlight there (after the air, the clouds and the terrain's shadow). Any shader stage; in a
+ * vertex stage pass `vertex`, which drops the objects' shadow map (a depth comparison cannot be
+ * emitted there, WP-2.82).
  */
-export function mouthLight(L: PlanetLighting, rel: V3): { opening: V3; sun: V3 } {
-  const at = L.at(rel);
+export function mouthLight(
+  L: PlanetLighting,
+  rel: V3,
+  vertex = false,
+): { opening: V3; sun: V3 } {
+  const at = vertex ? L.atVertex(rel) : L.at(rel);
   return {
     opening: L.shadeDiffuse(vec3(1) as V3, at.up, rel, at).mul(INDOOR.aperture) as V3,
     sun: at.sunlight,
@@ -324,7 +330,7 @@ export class TunnelLayer {
       apTr.assign(ap.transmittance);
       // The light at each mouth, the same for the whole chunk: worked out per vertex.
       for (const k of [0, 1]) {
-        const light = mouthLight(L, mouthAt[k]!.xyz as V3);
+        const light = mouthLight(L, mouthAt[k]!.xyz as V3, true);
         mouthOpening[k]!.assign(light.opening);
         mouthSun[k]!.assign(light.sun);
       }

@@ -1254,7 +1254,7 @@ The open phase-2 packages that D-387 moved out of phase 2's run on 2026-12-08. T
 5. WP-2.58 The soft glow
 6. WP-2.55c Cozy proportions (once P-028 is decided)
 7. WP-2.59 Readability
-8. The tunnels' fix (`TODO.md`, _Known Gaps_: the tunnels broken since WP-2.78, and the portals', bores' and throats' repaint on the kit, D-384)
+8. WP-2.82 The tunnels' fix and the portals', bores' and throats' repaint on the kit (`TODO.md`, _Known Gaps_: the tunnels broken since WP-2.78; D-384)
 9. WP-2.24 Movement tuning
 10. WP-2.23 Flying mount
 11. WP-2.5 The zone tier (_before phase 4_)
