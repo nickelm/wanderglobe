@@ -516,6 +516,13 @@ export class TerrainRenderer {
   mouthHoles = true;
   /** The plugs whose interiors are drawn, by the layer that draws them (`setPlugged`). */
   private readonly plugged = new Map<string, ReadonlySet<number>>();
+  /**
+   * The plugs of the bores the camera stands in (`setInside`): their openings open
+   * whatever the drawn ground's error, for from inside a mouth is the frame of the view
+   * and the collar's coarse sheet would stand in the passage (D-424; the collar's rule is
+   * for looks from outside).
+   */
+  private insidePlugs: ReadonlySet<number> = new Set();
   /** The plugs whose openings into the hill are open, last frame. */
   private readonly openPlugs = new Set<number>();
   /** Scales the pre-pass's push (`?prepassPush=`), for finding the least that works. */
@@ -1513,6 +1520,14 @@ export class TerrainRenderer {
     this.plugged.set(source, plugs);
   }
 
+  /**
+   * The plugs of the bores the camera stands in (the tunnels' layer, each frame): their
+   * openings into the hill open whatever the drawn ground's error (D-424).
+   */
+  setInside(plugs: ReadonlySet<number>): void {
+    this.insidePlugs = plugs;
+  }
+
   /** Whether plug `plug`'s openings into the hill were open at the last update. */
   plugOpen(plug: number): boolean {
     return this.openPlugs.has(plug);
@@ -1556,7 +1571,8 @@ export class TerrainRenderer {
    * Opens and closes the openings for this frame's drawn tiles (WP-2.35a, D-110): a plug's
    * openings open while a layer draws its interior (`setPlugged`); of them, those into the hill
    * only where the drawn surface's error at each of their samples (`plugSamples`) is within
-   * `OPENING.collar`. The walled cuttings open with their plug alone. Uploads what changed.
+   * `OPENING.collar`, or always while the camera stands in their bore (`setInside`, D-424).
+   * The walled cuttings open with their plug alone. Uploads what changed.
    */
   private updateOpenings(drawn: readonly { tile: TileKey; morph: number }[]): void {
     const tables = this.tunnels;
@@ -1575,7 +1591,9 @@ export class TerrainRenderer {
         st.plugged++;
         byKey ??= new Map(drawn.map((d) => [tileKeyString(d.tile), this.geomorph ? d.morph : 1]));
         const map = byKey;
-        accurate = tables.plugSamples(plug).every((d) => this.drawnError(d, map) <= OPENING.collar);
+        accurate =
+          this.insidePlugs.has(plug) ||
+          tables.plugSamples(plug).every((d) => this.drawnError(d, map) <= OPENING.collar);
         if (accurate) {
           st.open++;
           this.openPlugs.add(plug);

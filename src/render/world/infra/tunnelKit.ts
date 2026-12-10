@@ -9,8 +9,9 @@
  *   vertices moved in or out along the profile's normal by a seeded jitter and a slow
  *   swell: rock in dark warm grays in patches two rings by two vertices, sooted over the
  *   torches, reading the painted kit's rock layer under the layer's shader (WP-2.82) and
- *   shading round on the arch's nominal normals with the soft forms, on a floor of packed
- *   gravel (main roads) or earth. Rings stand plumb, sheared to the
+ *   shading round on the arch's nominal normals — always smooth, the flat Lambert facets
+ *   retired inside bores (D-424) — on a floor of packed gravel (main roads) or earth.
+ *   Rings stand plumb, sheared to the
  *   grade like the bridge kit's frames. The jitter is a pure function of the tunnel's
  *   key and the ring's index, so chunks meet seamlessly.
  * - **Torches** (`torchLayout`): an iron bracket on a wall plate and a pitch torch
@@ -21,13 +22,13 @@
  *   `TUNNEL.lining` m deep, set into the hillside where the cutting's cone ends.
  *
  * Every vertex carries its place in the bore's frame, (s, u, v): arc length, offset
- * to the right and height over the floor, and its normal in that frame (along, right,
+ * to the right and height over the floor, and its smooth normal in that frame (along, right,
  * up), so the layer's shader lights it from the torches' positions along the run
  * without real lights, and its portal light (`tunnelLight.ts`): its view of each mouth's
  * opening and the bounce from it, baked when the chunk is built. The placed kit parts
  * among the bore (the portals, the torches' brackets, the cutting's abutments) carry the
- * built models' payload besides: the painted kit's face coordinates and material, the
- * soft forms' smooth normal, occlusion and color (WP-2.82). Positions are float32
+ * built models' payload besides: the painted kit's face coordinates and material, and the
+ * soft forms' patch color with its occlusion (WP-2.82, D-424). Positions are float32
  * offsets (m) from the chunk's origin on the sphere, in the planet frame. Pure: no three.js.
  */
 import { rng } from '../../../core/rng';
@@ -235,15 +236,19 @@ export function roughRing(
 export interface TunnelGeometry {
   /** The chunk's origin: the floor's axis point at its first end, on the sphere (m, planet frame). */
   origin: Vec3d;
-  /** Three vertices per triangle: offsets from `origin` (m), flat normals, linear colors. */
+  /**
+   * Three vertices per triangle: offsets from `origin` (m) and the smooth normal in the
+   * planet frame — the nominal arch's on the bore's own rock (D-379), the builder's on a
+   * kit part, the face's own on a flat part; the bore shades smooth always (D-424) — and
+   * linear colors: the rock's patch with its soot (no per-face tone, D-424), a kit part's
+   * patch color with its occlusion, the floors' gravel or earth.
+   */
   position: Float32Array;
   normal: Float32Array;
   color: Float32Array;
   /** Per vertex: arc length, offset to the right and height over the floor (m). */
   bore: Float32Array;
-  /**
-   * Per vertex: the face's normal in the bore's frame (along, right, up).
-   */
+  /** Per vertex: the smooth normal of `normal` in the bore's frame (along, right, up). */
   boreNormal: Float32Array;
   /** Per vertex: the painted kit's material (255 none; WP-2.82) — the bore's own rock 5, the kit parts their spec's. */
   material: Float32Array;
@@ -255,13 +260,6 @@ export interface TunnelGeometry {
   sight: Float32Array;
   /** Per vertex: the painted kit's face coordinates (m, across and up; WP-2.82) — (0, 0) on the bore's own rock. */
   uv: Float32Array;
-  /**
-   * Per vertex (WP-2.82): the soft forms' smooth normal in the planet frame — the nominal
-   * arch's on the bore's own rock (D-379), the builder's on a kit part, the face's own on a
-   * flat part — and the flat color's per-face tone (1 on kit parts and flat parts): the soft
-   * color is the flat one over it, so the flat build keeps its exact colors.
-   */
-  kit: Float32Array;
   triangles: number;
   /** Flames: offsets from `origin`, colors, and per vertex its flame's foot (offset) and number. */
   flames: { position: Float32Array; color: Float32Array; foot: Float32Array; triangles: number };
@@ -279,19 +277,14 @@ class Sink {
   /** Per vertex: the painted kit's material (255 none) and face coordinates (m, two). */
   readonly material: number[] = [];
   readonly uv: number[] = [];
-  /**
-   * Per vertex: the soft forms' smooth normal in the planet frame and the flat color's
-   * per-face tone (1 where the flat color is the soft one).
-   */
-  readonly kit: number[] = [];
 
   constructor(readonly origin: Vec3d) {}
 
   /**
    * A triangle of planet-frame points with their (s, u, v), its normal turned toward
    * `inside` (a planet-frame point), in the bore frame `fr`. `rock` (the bore's own rock)
-   * gives the soft forms' smooth normal per vertex and the flat color's per-face tone, and
-   * marks the triangle for the painted kit's rock layer (WP-2.82, D-384).
+   * gives the smooth normal per vertex and marks the triangle for the painted kit's rock
+   * layer (WP-2.82, D-384); without it, a flat part's smooth normal is the face's own.
    */
   tri(
     p: [Vec3d, Vec3d, Vec3d],
@@ -299,7 +292,7 @@ class Sink {
     color: [number, number, number],
     inside: Vec3d,
     fr: { u: Vec3d; f: Vec3d; r: Vec3d },
-    rock?: { n: [Vec3d, Vec3d, Vec3d]; shade: number },
+    rock?: { n: [Vec3d, Vec3d, Vec3d] },
   ): void {
     const e1 = p[1].clone().sub(p[0]);
     const e2 = p[2].clone().sub(p[0]);
@@ -315,18 +308,15 @@ class Sink {
     if (n.dot(inside.clone().sub(c)) < 0) n.scale(-1);
     for (let i = 0; i < 3; i++) {
       this.position.push(p[i]!.x - this.origin.x, p[i]!.y - this.origin.y, p[i]!.z - this.origin.z);
-      this.normal.push(n.x, n.y, n.z);
+      // The smooth normal in both frames (D-424): the nominal arch's on the bore's rock,
+      // the face's own on a flat part; a kit part's comes with its builder's payload.
+      const sn = rock ? rock.n[i]! : n;
+      this.normal.push(sn.x, sn.y, sn.z);
       this.color.push(...color);
       this.bore.push(...q[i]!);
-      this.boreNormal.push(n.dot(fr.f), n.dot(fr.r), n.dot(fr.u));
-      // The painted kit's and the soft forms' payload: a flat part softens to itself and
-      // takes no material; the bore's rock shades round on the nominal arch and reads the
-      // kit's rock layer, its per-face tone carried so the soft color is the flat one over
-      // it and the flat build keeps its exact colors.
-      const sn = rock ? rock.n[i]! : n;
+      this.boreNormal.push(sn.dot(fr.f), sn.dot(fr.r), sn.dot(fr.u));
       this.material.push(rock ? MATERIAL.rock : MATERIAL.none);
       this.uv.push(0, 0);
-      this.kit.push(sn.x, sn.y, sn.z, rock ? rock.shade : 1);
     }
   }
 }
@@ -527,7 +517,7 @@ export function buildTunnelChunk(
       const fr = tunnelFrame(t, sm);
       const inside = tunnelPoint(t, sm, R, TUNNEL.spring * 0.6);
       for (let j = 0; j + 1 < A.p.length; j++) {
-        const quad = (i0: number, i1: number, i2: number, part: number) => {
+        const quad = (i0: number, i1: number, i2: number) => {
           const pts = [A, A, Bq, Bq];
           const idx = [j, j + 1, j + 1, j];
           const P = [i0, i1, i2].map((i) => pts[i]!.p[idx[i]!]!) as [Vec3d, Vec3d, Vec3d];
@@ -536,25 +526,22 @@ export function buildTunnelChunk(
             [number, number, number],
             [number, number, number],
           ];
-          // Rock in patches two rings by two vertices, each face a little lighter or darker.
+          // Rock in patches two rings by two vertices; the per-face tone is gone with the
+          // flat shading (D-424), the patch and its soot are the color.
           const base = rock[Math.floor(hash(key, k >> 1, (j >> 1) + 200) * rock.length)]!;
-          const shade = 0.9 + 0.2 * hash(key, k * 2 + part, j + 300);
           const cq = Q.reduce(
             (a, b) => [a[0] + b[0] / 3, a[1] + b[1] / 3, a[2] + b[2] / 3],
             [0, 0, 0],
           );
           const sw = sooted(cq[0], cq[1], cq[2]);
-          // The patch with its soot and the per-face tone (the shade) make the flat color;
-          // the soft forms divide the tone back out (D-383).
           const patch = base.map(
             (x, i) => x * (1 - 0.75 * sw) + soot[i]! * 0.75 * sw,
           ) as [number, number, number];
-          const col = patch.map((x) => x * shade) as [number, number, number];
           const N = [i0, i1, i2].map((i) => pts[i]!.n[idx[i]!]!) as [Vec3d, Vec3d, Vec3d];
-          sink.tri(P, Q, col, inside, fr, { n: N, shade });
+          sink.tri(P, Q, patch, inside, fr, { n: N });
         };
-        quad(0, 1, 2, 0);
-        quad(0, 2, 3, 1);
+        quad(0, 1, 2);
+        quad(0, 2, 3);
       }
       // The floor between the walls' feet.
       const last = A.p.length - 1;
@@ -733,36 +720,32 @@ export function buildTunnelChunk(
       const y = origin.y + placed.position[v * 3 + 1]!;
       const z = origin.z + placed.position[v * 3 + 2]!;
       const d = new Vec3d(x - axis.x, y - axis.y, z - axis.z);
-      const n = new Vec3d(
-        placed.normal[v * 3]!,
-        placed.normal[v * 3 + 1]!,
-        placed.normal[v * 3 + 2]!,
+      // The built models' payload (WP-2.82, D-424): the portal's masonry, the torches'
+      // brackets and the cutting's abutments take the painted kit and the soft forms
+      // exactly as every placed model does (`modelSurface`, threeModel.ts) — the builder's
+      // smooth normal in both frames, the patch color with its occlusion — inside the
+      // bore's light.
+      const sn = new Vec3d(
+        placed.soft[v * 4]!,
+        placed.soft[v * 4 + 1]!,
+        placed.soft[v * 4 + 2]!,
       );
+      const w = placed.soft[v * 4 + 3]!;
       sink.position.push(
         placed.position[v * 3]!,
         placed.position[v * 3 + 1]!,
         placed.position[v * 3 + 2]!,
       );
-      sink.normal.push(n.x, n.y, n.z);
-      const ao = placed.ao[v]!;
+      sink.normal.push(sn.x, sn.y, sn.z);
       sink.color.push(
-        placed.color[v * 3]! * ao,
-        placed.color[v * 3 + 1]! * ao,
-        placed.color[v * 3 + 2]! * ao,
+        placed.tint[v * 3]! * w,
+        placed.tint[v * 3 + 1]! * w,
+        placed.tint[v * 3 + 2]! * w,
       );
       sink.bore.push(sAt + d.dot(fr.f), d.dot(fr.r), d.dot(fr.u));
-      sink.boreNormal.push(n.dot(fr.f), n.dot(fr.r), n.dot(fr.u));
-      // The built models' payload (WP-2.82): the portal's masonry, the torches' brackets
-      // and the cutting's abutments take the painted kit and the soft forms as every
-      // placed model does (`modelSurface`, threeModel.ts), inside the bore's light.
+      sink.boreNormal.push(sn.dot(fr.f), sn.dot(fr.r), sn.dot(fr.u));
       sink.material.push(placed.paint[v * 3 + 2]!);
       sink.uv.push(placed.paint[v * 3]!, placed.paint[v * 3 + 1]!);
-      sink.kit.push(
-        placed.soft[v * 4]!,
-        placed.soft[v * 4 + 1]!,
-        placed.soft[v * 4 + 2]!,
-        1,
-      );
     }
   }
   // Flames, in their own geometry.
@@ -789,7 +772,6 @@ export function buildTunnelChunk(
     portal: lit.portal,
     sight: lit.sight,
     uv: Float32Array.from(sink.uv),
-    kit: Float32Array.from(sink.kit),
     triangles: position.length / 9,
     flames: {
       position: Float32Array.from(fl[0]!),
