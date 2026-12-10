@@ -170,6 +170,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 
 - D-301 to D-303: held for WP-2.60, more forest (P-038): the open biomes' density, the mountain valleys, gallery forest, 2026-12-06.
 - WP-2.81, D-411 to D-415: `claude/vigilant-bohr-26kl2c`, tall and low coasts (D-409), sandstone pillars out, the frame time since WP-2.69, 2026-12-09.
+- D-417 to D-421: `claude/vigilant-bohr-26kl2c`, WP-2.71, layered rock in the tile kernel, 2026-12-10.
 
 ## Known Gaps
 
