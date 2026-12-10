@@ -6,7 +6,8 @@
  *   npx vitest run --config vitest.tools.config.ts tools/layeredRock.preview.ts
  *
  * Env: SEEDS (1983,4,6,9,14), GRES (512), OUT (tools/out/wp271), MODES (spikes,cost,stations,
- * summit), TILES (300: land tiles of level 6 per seed for the spike check), FLAG (0.1).
+ * summit; also dump and paths), TILES (300: land tiles of level 6 per seed for the spike check),
+ * FLAG (0.1), DUMP (seed:face/level/x/y,...).
  *
  * - spikes: per seed, TILES level-6 land tiles (a fixed stride over the land cells), before and
  *   after: the highest sample, the 99th percentile, the tile's relief (max − min), the local
@@ -14,20 +15,29 @@
  *   needles (samples that are the highest within 3 samples and stand 40 m over that window's
  *   mean); every tile where one grows by more than FLAG (and 5 m) is listed. `spikes.md`.
  * - cost: D-391's 16 land tiles of seed 1983, the kernel's time per tile, before and after.
- * - stations: a mesa edge, a cuesta and a hogback within 3 km of a road, over the seeds, as
+ * - stations: a mesa edge, a cuesta and a hogback within 2.5 km of a road, over the seeds, as
  *   views in the geology stations' format (`layered-views.json`, for `VIEWS=geology` with
  *   GEOLOGY_VIEWS): global cells where the ground crosses the foot of a cap (`unitRemapTable`)
- *   with flat beds (dip under 1°), gently dipping beds (2° to 15°) or steep ones (over 25°), the
+ *   with flat beds (dip under 1°), gently dipping beds (2° to 15°) or steep ones (over 25°), in
+ *   the settings where each belongs (mesas and cuestas under caps of bedded rock or basalt), the
  *   candidates' level-6 tiles synthesized before and after, the station the sample whose slope
  *   the remap steepens most; `walk` stands on the nearest road point facing it, `near` 300 m and
  *   `far` 3 km off, 60 m and 500 m up. Written only when the file does not exist.
  * - summit: seed 1983's highest global cell and the level-6 ground round it, with the alpine
  *   ridges and the detail octaves off in turn, to split the summit's height (`summit.md`).
+ * - dump: the DUMP tiles as `dump-<seed>-<face>-<level>-<x>-<y>.png`: hillshades before and
+ *   after, the change (red lowered, blue raised, full at 200 m), the column (hashed colors, black
+ *   none, white an intrusion) and the stratigraphic coordinate in 50 m bands; with the domains
+ *   on a grid of samples in `domains-<seed>.txt`.
+ * - paths: the ground under the benchmark paths (`tools/bench/paths/`, their keys and every
+ *   25 m between them) and the saga's stills (`tools/bench/saga.json`), the largest change per
+ *   path or still set (`paths.md`, appended).
  */
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { it } from 'vitest';
 import { directionToCubeFace } from '../src/core/coords';
+import type { CubeFace } from '../src/core/coords';
 import {
   tileForDirection,
   tileKey,
@@ -47,7 +57,9 @@ import { newRockSample } from '../src/world/geology/rockAt';
 import { ROCK_KIND_NAMES } from '../src/world/geology/rocks';
 import { GEO_SETTING_NAMES } from '../src/world/geology/record';
 import {
+  decodeStrata,
   LAYERED_ROCK_GENERATOR_17,
+  sampleSpacing,
   TILE_SYNTH_TUNING,
   TileSynthesizer,
   tileSettlements,
@@ -58,6 +70,7 @@ import { RiverIndex } from '../src/world/riverIndex';
 import { cellCenterDirection } from '../src/world/rivers';
 import { buildWorld } from '../src/world/worldBuild';
 import { testGpu } from '../tests/gpu/device';
+import { encodePng } from './png';
 import { previewWorld } from './previewWorld';
 
 const env = process.env;
@@ -252,6 +265,78 @@ it('checks the layered rock (WP-2.71)', async () => {
       console.log(spikeSummary[spikeSummary.length - 1]);
     }
 
+    // ---- dump: hillshades of chosen tiles before and after, with the remap's lowering.
+    if (modes.includes('dump') && env.DUMP) {
+      for (const spec of env.DUMP.split(',')) {
+        if (!spec.startsWith(name + ':')) continue;
+        const [f, l, x, y] = spec
+          .slice(name.length + 1)
+          .split('/')
+          .map(Number);
+        const key = tileKey(f! as CubeFace, l!, x!, y!);
+        const [tb] = await before.generate([key]);
+        const [ta] = await after.generate([key]);
+        const W = TILE_TEXELS;
+        const rgb = new Uint8Array(3 * W * 5 * W);
+        const sp = sampleSpacing(l!, R);
+        const shade = (t: TileData, px: number, py: number) => {
+          const at = (i: number, j: number) =>
+            t.height[
+              tileSampleIndex(Math.min(W - 1, Math.max(0, i)), Math.min(W - 1, Math.max(0, j)))
+            ]!;
+          const dx = (at(px + 1, py) - at(px - 1, py)) / (2 * sp);
+          const dy = (at(px, py + 1) - at(px, py - 1)) / (2 * sp);
+          const nz = 1 / Math.hypot(dx, dy, 1);
+          return Math.max(0, Math.min(1, (-dx * 0.6 - dy * 0.6 + 0.55) * nz));
+        };
+        for (let py = 0; py < W; py++)
+          for (let px = 0; px < W; px++) {
+            const o = 3 * (py * 5 * W + px);
+            const a = Math.round(255 * shade(tb!, px, py));
+            const b = Math.round(255 * shade(ta!, px, py));
+            rgb.set([a, a, a], o);
+            rgb.set([b, b, b], o + 3 * W);
+            const dl = ta!.height[tileSampleIndex(px, py)]! - tb!.height[tileSampleIndex(px, py)]!;
+            const v = Math.min(1, Math.abs(dl) / 200);
+            rgb.set(
+              dl < 0
+                ? [255, Math.round(255 * (1 - v)), Math.round(255 * (1 - v))]
+                : [Math.round(255 * (1 - v)), Math.round(255 * (1 - v)), 255],
+              o + 6 * W,
+            );
+            // The column (hashed to a color; black none, white an intrusion).
+            const col = (ta!.strata?.[tileSampleIndex(px, py)] ?? 0) >>> 16;
+            const hc = Math.imul(col, 2654435761) >>> 0;
+            rgb.set(
+              col === 0
+                ? [0, 0, 0]
+                : col === 0xffff
+                  ? [255, 255, 255]
+                  : [hc & 255, (hc >>> 8) & 255, (hc >>> 16) & 255],
+              o + 9 * W,
+            );
+            // The stratigraphic coordinate in 50 m bands.
+            const sv = decodeStrata(ta!.strata?.[tileSampleIndex(px, py)] ?? 0).s;
+            const g = Math.round(255 * (sv / 50 - Math.floor(sv / 50)));
+            rgb.set([g, g, g], o + 12 * W);
+          }
+        if (global.geology) {
+          const lr = new LayeredRock(global.geology);
+          const row: string[] = [];
+          for (let py = 0; py < W; py += 32)
+            for (let px = 0; px < W; px += 16) {
+              const dd = tileSampleDirection(key, px, py);
+              const k = lr.domainAt(dd);
+              row.push(`${px},${py}:${k}/${global.geology.domainColumn[k]}`);
+            }
+          writeFileSync(join(out, `domains-${name}.txt`), `${spec}: ${row.join(' ')}\n`, {
+            flag: 'a',
+          });
+        }
+        writeFileSync(join(out, `dump-${name}-${f}-${l}-${x}-${y}.png`), encodePng(5 * W, W, rgb));
+      }
+    }
+
     // ---- cost: D-391's sixteen land tiles.
     if (modes.includes('cost') && name === '1983') {
       const keys: TileKey[] = [];
@@ -326,8 +411,8 @@ it('checks the layered rock (WP-2.71)', async () => {
             const uv = directionToCubeFace(p);
             const i = Math.min(n - 1, Math.floor(uv.u * n));
             const j = Math.min(n - 1, Math.floor(uv.v * n));
-            for (let dj = -2; dj <= 2; dj++)
-              for (let di = -2; di <= 2; di++) {
+            for (let dj = -1; dj <= 1; dj++)
+              for (let di = -1; di <= 1; di++) {
                 const ii = i + di;
                 const jj = j + dj;
                 if (ii >= 0 && jj >= 0 && ii < n && jj < n)
@@ -389,6 +474,19 @@ it('checks the layered rock (WP-2.71)', async () => {
         const kind =
           dip < 1 ? 'mesa-edge' : dip >= 2 && dip <= 15 ? 'cuesta' : dip > 25 ? 'hogback' : null;
         if (!kind) continue;
+        // Each landform where it belongs: mesas on flat-lying cover (plateaus, basins,
+        // platforms, rifts, flood basalts), cuestas on gently tilted cover, hogbacks in fold
+        // belts and orogens; caps of bedded rock or basalt for mesas and cuestas.
+        const setting = GEO_SETTING_NAMES[rec.domainSetting[k]!]!;
+        const capRock = ROCK_KIND_NAMES[rec.unitRock[start + capQ]!]!;
+        const settings: Record<string, string[]> = {
+          'mesa-edge': ['plateau', 'basin', 'platform', 'rift', 'extension', 'hotspot'],
+          cuesta: ['basin', 'platform', 'plateau', 'fold belt', 'extension'],
+          hogback: ['fold belt', 'young orogen core', 'old orogen', 'extension'],
+        };
+        if (!settings[kind]!.includes(setting)) continue;
+        const coverRock = ['sandstone', 'limestone', 'dolomite', 'conglomerate', 'basalt'];
+        if (kind !== 'hogback' && !coverRock.includes(capRock)) continue;
         const forest = global.finish.forest[c]! / 255;
         const score = capL * Math.min(1, (hi - lo) / 300) * (1 - 0.7 * forest);
         const list = best.get(kind) ?? [];
@@ -419,6 +517,69 @@ it('checks the layered rock (WP-2.71)', async () => {
         console.log(
           `seed ${name} ${kind}: ${list.length} cells, kept ${kept.map((x) => `${x.cap}/${x.soft} ${x.capL.toFixed(0)} m dip ${x.dip.toFixed(1)}° (${x.setting})`).join('; ')}`,
         );
+      }
+    }
+
+    // ---- paths: the ground under the benchmark paths and the saga's stills, before and after.
+    if (modes.includes('paths')) {
+      const dir = join(import.meta.dirname, 'bench');
+      const files = [...readdirSync(join(dir, 'paths')).map((f) => join('paths', f)), 'saga.json'];
+      const ll = (lat: number, lon: number) =>
+        new Vec3d(Math.cos(lat) * Math.sin(lon), Math.sin(lat), Math.cos(lat) * Math.cos(lon));
+      const groundAt = async (s: TileSynthesizer, q: Vec3d) => {
+        const k = tileForDirection(q, 6);
+        const [t] = await s.generate([k]);
+        const uv = directionToCubeFace(q);
+        const size = TILE_TEXELS * 64;
+        const x = Math.min(TILE_TEXELS, Math.max(0, Math.round(uv.u * size - k.x * TILE_TEXELS)));
+        const y = Math.min(TILE_TEXELS, Math.max(0, Math.round(uv.v * size - k.y * TILE_TEXELS)));
+        return t!.height[tileSampleIndex(x, y)]!;
+      };
+      for (const f of files) {
+        const json = JSON.parse(readFileSync(join(dir, f), 'utf8')) as unknown;
+        const entries = (Array.isArray(json) ? json : [json]) as Record<string, unknown>[];
+        for (const e of entries) {
+          if (String(e.seed) !== name) continue;
+          // Every object with a lat and lon; a path's keys also between them every 25 m.
+          const pts: { label: string; q: Vec3d }[] = [];
+          const walkObj = (o: unknown, label: string) => {
+            if (!o || typeof o !== 'object') return;
+            const r = o as Record<string, unknown>;
+            if (typeof r.lat === 'number' && typeof r.lon === 'number')
+              pts.push({ label, q: ll(r.lat, r.lon) });
+            for (const [kk, v] of Object.entries(r))
+              if (kk !== 'keys') walkObj(v, label ? `${label}.${kk}` : kk);
+          };
+          walkObj(e, '');
+          const keysArr = e.keys as { lat: number; lon: number }[] | undefined;
+          if (keysArr)
+            for (let i = 0; i + 1 < keysArr.length; i++) {
+              const a = ll(keysArr[i]!.lat, keysArr[i]!.lon);
+              const b = ll(keysArr[i + 1]!.lat, keysArr[i + 1]!.lon);
+              const len = Math.acos(Math.min(1, a.dot(b))) * R;
+              const steps = Math.max(1, Math.ceil(len / 25));
+              for (let t = 0; t <= steps; t++)
+                pts.push({
+                  label: `key ${i}`,
+                  q: a
+                    .clone()
+                    .scale(1 - t / steps)
+                    .addScaled(b, t / steps)
+                    .normalize(),
+                });
+            }
+          let worst = 0;
+          let where = '';
+          for (const p of pts) {
+            const dh = (await groundAt(after, p.q)) - (await groundAt(before, p.q));
+            if (Math.abs(dh) > Math.abs(worst)) {
+              worst = dh;
+              where = p.label;
+            }
+          }
+          const line = `| ${f} | ${String(e.name ?? e.seed)} | ${pts.length} | ${worst.toFixed(2)} | ${where} |`;
+          writeFileSync(join(out, 'paths.md'), line + '\n', { flag: 'a' });
+        }
       }
     }
 
@@ -559,6 +720,7 @@ it('checks the layered rock (WP-2.71)', async () => {
               if (sb > 0.8 && sb - sa > bestGain) {
                 tileSampleDirection(list6[t]!, x, y, p);
                 if (Math.acos(Math.min(1, p.dot(c.d))) * R > 2000) continue;
+                if (Math.acos(Math.min(1, p.dot(c.road))) * R > 2500) continue;
                 bestGain = sb - sa;
                 bestDrop =
                   a[t]!.height[tileSampleIndex(x, y)]! - b[t]!.height[tileSampleIndex(x, y)]!;
