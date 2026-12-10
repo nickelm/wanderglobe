@@ -172,7 +172,8 @@ import {
   VERTEX_LAYOUT,
 } from '../../common/terrain/tileMesh';
 import type { TileGeometry } from '../../common/terrain/tileMesh';
-import type { MeshOptions, TileViewMode } from '../../common/terrain/tileMesh';
+import type { BedSlopes, MeshOptions, TileViewMode } from '../../common/terrain/tileMesh';
+import { bedSlopeTable } from '../../../world/geology/layeredRock';
 import { MicroFacets } from './microFacets';
 import { PaintedGround } from './paintedGround';
 import { sagaStudy } from '../sagaStudy';
@@ -442,6 +443,8 @@ export class TerrainRenderer {
   cityGround: CityGround | null = null;
   private mode: TileViewMode = 'biome';
   private detail: Noise3 = new Noise3(rng(0, 'render-detail'));
+  /** The record's bed slopes for the CPU's strata (`strataAt`, WP-2.74). */
+  private bedSlopes: BedSlopes | null = null;
   private readonly index = new BufferAttribute(buildTileIndex(), 1);
   private material: MeshBasicNodeMaterial;
   /** The ground's own material (not the shell's), for the benchmark's layer switch. */
@@ -1057,6 +1060,7 @@ export class TerrainRenderer {
         canopy: float(0).toVar(),
         rock: float(0).toVar(),
         dry: float(0).toVar(),
+        layered: float(0).toVar(),
         farm: float(0).toVar(),
         crop: float(0).toVar(),
         heading: float(0).toVar(),
@@ -1072,6 +1076,7 @@ export class TerrainRenderer {
           wrapped,
           forest: surfaceAttr.w,
           landform: inputs.landform,
+          strata: inputs.strata,
           settled: this.habitability.sample(radial),
           fieldPoint: normalize(planet).mul(radius),
           distance,
@@ -1084,6 +1089,7 @@ export class TerrainRenderer {
         ground.canopy.assign(g.canopy);
         ground.rock.assign(g.rock);
         ground.dry.assign(g.dry);
+        ground.layered.assign(g.layered);
         ground.farm.assign(g.farm);
         ground.crop.assign(g.crop);
         ground.heading.assign(g.heading);
@@ -1218,7 +1224,8 @@ export class TerrainRenderer {
           snow,
           snowy: ground.snowy,
           rock: ground.rock,
-          dry: ground.dry,
+          dry: ground.layered,
+          strata: inputs.strata,
           canopy,
           farm: ground.farm,
           crop: ground.crop,
@@ -1627,6 +1634,7 @@ export class TerrainRenderer {
       detail: this.detail,
       edits: w.edits ?? null,
       zoneShift: w.zoneShift ?? null,
+      bedSlopes: this.bedSlopes,
       canopyClear: w.infra
         ? (d, extra) => {
             // Planned towns lower the shell only where they build.
@@ -1666,6 +1674,11 @@ export class TerrainRenderer {
       this.water.reliefScale.value = world.reliefScale;
       this.land.reliefScale.value = world.reliefScale;
     }
+    // The rock paint's domains, columns and units and the strata's bed slopes (WP-2.74): the
+    // record the tiles' strata words name.
+    this.land.rockPaint.setRecord(world?.synth.geology ?? null);
+    const geology = world?.synth.geology ?? null;
+    this.bedSlopes = geology ? { table: bedSlopeTable(geology), radius: world!.radius } : null;
     this.rivers = world?.rivers
       ? new RiverTables(world.rivers, world.radius, { encodeGradient: true })
       : null;
@@ -1759,6 +1772,7 @@ export class TerrainRenderer {
           zones: zoneTable,
           edits: world.edits ?? null,
           octaves: (level) => renderDetailOctaves(level, R).length,
+          geology: world.synth.geology,
         });
       }
     }
@@ -1872,6 +1886,7 @@ export class TerrainRenderer {
       lakeShore: true,
       edits: w.edits ?? null,
       zoneShift: w.zoneShift ?? null,
+      bedSlopes: this.bedSlopes,
       canopyClear: w.infra
         ? (d, extra) => {
             // Planned towns lower the shell only where they build.
@@ -2944,5 +2959,6 @@ export class TerrainRenderer {
     this.mouthMaterial.dispose();
     this.mouthDepthMaterial.dispose();
     this.paint.dispose();
+    this.land.rockPaint.dispose();
   }
 }

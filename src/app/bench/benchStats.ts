@@ -330,6 +330,10 @@ export const BENCH_LAYERS: Record<string, (s: WorldScene) => void> = {
   sparkle: (s) => (s.terrain.land.sparkle.value = 0),
   // WP-2.43b's painted ground: the kit's albedo and normal maps near the camera.
   paint: (s) => (s.terrain.paint.strength.value = 0),
+  // WP-2.74's rock in the paint (P-040's switches): every rock the plain gray, no unit lookup
+  // (`rockPaint`); or the units' colors without their packages and beds (`banding`).
+  rockPaint: (s) => (s.terrain.land.rockPaint.enabled.value = 0),
+  banding: (s) => (s.terrain.land.rockPaint.banding.value = 0),
   // WP-2.45's snow: its depth (the drawn surface raised in the vertex stage, the lip's light and
   // blue shadow) and its finer patches near the camera.
   snowDepth: (s) => (s.terrain.land.snowDepthScale.value = 0),

@@ -24,6 +24,7 @@ import {
   int,
   mix,
   positionLocal,
+  step,
   storage,
   uint,
   uintBitsToFloat,
@@ -45,11 +46,16 @@ import {
   CUT_NORMAL_WGSL,
   CUT_NORMALS,
   CUT_PLACES,
+  CUT_STRATA,
   CUT_VERTEX_WORDS,
   CUT_VERTICES,
   cutLocalWgsl,
 } from '../../common/terrain/cutGrid';
 import { TILE_SEGMENTS } from '../../common/terrain/quadtree';
+import { STRATA_S_BITS, STRATA_SCALE } from '../../../world/gpu/tileSynth';
+
+const STRATA_S_MASK = 2 ** STRATA_S_BITS - 1;
+const STRATA_S_HALF = 2 ** (STRATA_S_BITS - 1);
 
 type F = Node<'float'>;
 type V3 = Node<'vec3'>;
@@ -72,6 +78,12 @@ export interface TerrainInputs {
   normal: V3;
   color: V3;
   landform: V3;
+  /**
+   * The rock at the drawn surface (WP-2.74, D-419): the stratigraphic coordinate s (m, smooth;
+   * morphed with the position) and the rock code (flat: 0 none, the domain + 1, or
+   * `STRATA_INTRUSION` plus an intrusion's rock; tileSynth.ts, `decodeStrata`).
+   */
+  strata: Node<'vec2'>;
   /** The tile as (cube face, level, x, y). */
   tile: V4;
   /** The tile's morph (0 the parent's surface, 1 its own). */
@@ -148,6 +160,12 @@ export function meshInputs(prefix: string): TerrainInputs {
     normal: up.sub(slope).normalize() as V3,
     color: attribute('color', 'vec3') as V3,
     landform: attribute('landform', 'vec3') as V3,
+    strata: vec2(
+      attribute('strata', 'vec2').x,
+      varying(attribute('strata', 'vec2').y, `${prefix}Code`).setInterpolation(
+        InterpolationSamplingType.FLAT,
+      ),
+    ) as unknown as Node<'vec2'>,
     tile: tile as unknown as V4,
     morph: morph as unknown as F,
     wrapped: wrapOrigin.add(local) as V3,
@@ -302,6 +320,27 @@ export function cutInputs(
   ) as V4;
   const rangesA = flat(ranges, 'RangesA');
   const rangesB = flat(ranges2, 'RangesB');
+  // The strata word (CUT_STRATA; WP-2.74): s as a signed fixed point in 23 bits, the code above.
+  const strataWord = (v: I) => word(v, CUT_STRATA);
+  const strataS = (w: Node<'uint'>) => {
+    const q = float(w.bitAnd(uint(STRATA_S_MASK)));
+    return q.sub(step(STRATA_S_HALF, q).mul(STRATA_S_MASK + 1)).div(STRATA_SCALE) as F;
+  };
+  // s morphs toward the mean of the two vertices the morph target lies between, as the position.
+  const sOwn = strataS(strataWord(vid));
+  const sMorphed = mix(
+    strataS(strataWord(sources.y.mul(CUT_EDGE).add(sources.x)))
+      .add(strataS(strataWord(sources.w.mul(CUT_EDGE).add(sources.z))))
+      .mul(0.5),
+    sOwn,
+    morphAt,
+  );
+  // One varying with the landform masks, one flat with the morph: 16 locations between stages.
+  const landformS = varying(vec4(vec(CUT_LAYOUT.landform), sMorphed), `${prefix}Landform`) as V4;
+  const morphCode = flat(
+    vec2(meta.y, float(strataWord(vid).shiftRight(uint(STRATA_S_BITS)))),
+    'MorphCode',
+  ) as unknown as Node<'vec2'>;
   return {
     position: (exaggeration) => {
       const frame = face.mul(FRAME_VEC4S);
@@ -359,9 +398,10 @@ export function cutInputs(
     slope: slopeEdge.xyz as V3,
     normal,
     color: varying(vec(CUT_LAYOUT.color), `${prefix}Color`) as V3,
-    landform: varying(vec(CUT_LAYOUT.landform), `${prefix}Landform`) as V3,
+    landform: landformS.xyz as V3,
+    strata: vec2(landformS.w, morphCode.y) as unknown as Node<'vec2'>,
     tile: flat(key, 'Tile'),
-    morph: flat(meta.y, 'Morph') as F,
+    morph: morphCode.x as F,
     wrapped,
     // Two flat vec4s, not eight scalars: a pipeline has 16 locations between its stages.
     riverStart: rangesA.x as F,

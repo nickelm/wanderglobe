@@ -67,7 +67,6 @@ import {
   smoothstep,
   sin,
   sqrt,
-  step,
   uint,
   uniform,
   vec3,
@@ -87,6 +86,7 @@ import { WAVE_PERIOD } from '../water/waterShading';
 import { WARMEST_PHASE } from '../../common/seasons';
 import { snowLineShiftNode } from '../../common/snowLineNode';
 import { SNOW_LINE } from '../../../world/snowLine';
+import { RockPaint } from './rockPaint';
 
 /** The most the snow line's shape can warm a place (°C): the vertex's early skip allows for it. */
 export const SNOW_LINE_REACH = SNOW_LINE.noiseC + SNOW_LINE.exposureC + 0.01;
@@ -120,6 +120,11 @@ export interface LandInputs {
   fieldPoint?: V3;
   /** Distance from the camera (m): snow's finer patches fade with it (WP-2.45). */
   distance?: F;
+  /**
+   * The rock at the drawn surface (WP-2.74): the stratigraphic coordinate (m) and the rock code
+   * (`TerrainInputs.strata`); without it rock is the plain gray.
+   */
+  strata?: Node<'vec2'>;
 }
 
 /** What `LandShading.snowDepth` reads at a point of the drawn surface (WP-2.45). */
@@ -333,8 +338,18 @@ export const SNOW_DEPTH = {
   taper: [0.45, 0.68],
 } as const;
 
-/** Strata on dry ground: layer thickness (m), as tileSynth's strataThickness. */
-export const STRATA_THICKNESS = 75;
+/**
+ * The ground round bare rock in the rock's hue (WP-2.74): from the first steepness (tan) to the
+ * second, this share, less on vegetated ground; dry bare ground this share more; brightened by
+ * `lift` over the ground's own brightness.
+ */
+export const ROCK_TALUS = {
+  steep: [0.3, 0.6] as [number, number],
+  share: 0.5,
+  vegetated: 0.6,
+  dry: 0.35,
+  lift: 1.0,
+};
 
 /** sRGB hex to a linear color. */
 function linearHex(h: number): Color {
@@ -466,12 +481,10 @@ export class LandShading {
   readonly temperatureOffset = uniform(0);
   /** Albedo detail-noise strength (0 = flat colors). */
   readonly detail = uniform(1);
+  /** Rock without a record (the sea floor's domains, no geology): one gray. */
   readonly rockColor = uniform(new Color(0.13, 0.12, 0.105));
-  /** Dry rock: the cliff-forming sandstones and the slope-forming shales between them. */
-  readonly cliffRock = [0xb06a3a, 0xc4925c, 0x965532, 0xd6bc8e, 0xa0603a].map((h) =>
-    uniform(linearHex(h)),
-  );
-  readonly slopeRock = uniform(linearHex(0xa06a48));
+  /** Rock by the geological record, banded along the beds (WP-2.74). */
+  readonly rockPaint = new RockPaint();
   readonly snowColor = uniform(new Color(0.82, 0.85, 0.9));
   /** Bare glacier ice (WP-2.44, D-247): blue, plainly not snow. */
   readonly iceColor = uniform(new Color(0.36, 0.55, 0.68));
@@ -1139,6 +1152,8 @@ export class LandShading {
     canopy: F;
     rock: F;
     dry: F;
+    /** Rock the paint draws layered (WP-2.74): bedded rock and flows by the record, else dry rock. */
+    layered: F;
     farm: F;
     crop: F;
     heading: F;
@@ -1399,23 +1414,46 @@ export class LandShading {
     const softHollow = hollow.mul(SOFT_EDGE.hollows).add(1);
     // Rock varies with smooth noise in space, not by face.
     const rockTone = noise.mul(0.25).add(1);
-    // Dry rock is layered and red: each stratum's cliff in one of the
-    // sandstone shades, its foot in the shale; moist rock stays gray.
+    // Dry land (the micro-facets, the roads' red soil; the paint's layered rock without a record).
     const dryRock = i.landform
       ? smoothstep(0.3, 0.75, i.landform.x)
       : smoothstep(0.32, 0.14, moisture);
-    const layer = i.height.div(STRATA_THICKNESS);
-    const k = floor(layer);
-    const inLayer = fract(layer);
-    const pick = hash3(vec3(k, 0, 7));
-    let cliff: V3 = this.cliffRock[0]! as unknown as V3;
-    for (let c = 1; c < this.cliffRock.length; c++) {
-      cliff = mix(cliff, this.cliffRock[c]!, step(c / this.cliffRock.length, pick)) as V3;
+    // Rock in the paint (WP-2.74, rockPaint.ts): bare rock in its unit's colors, banded along the
+    // beds; the ground below steep rock and dry bare ground take the rock's hue (talus, sand).
+    const rockAlbedo = (this.rockColor as unknown as V3).mul(1).toVar();
+    const layeredRock = dryRock.toVar();
+    const aridity = i.landform ? i.landform.x : smoothstep(0.32, 0.14, moisture);
+    const talus = smoothstep(ROCK_TALUS.steep[0], ROCK_TALUS.steep[1], steep)
+      .mul(float(1).sub(vegetated.mul(ROCK_TALUS.vegetated)))
+      .mul(ROCK_TALUS.share)
+      .add(smoothstep(0.35, 0.8, aridity).mul(ROCK_TALUS.dry))
+      .mul(float(1).sub(cover))
+      .mul(float(1).sub(farmed))
+      .min(1)
+      .toVar();
+    if (i.strata) {
+      const strata = i.strata;
+      // The pixel's change in s, in uniform control flow (before the branch).
+      const sWidth = (rooted ? rooted.footprint : fwidth(strata.x)) as F;
+      If(rock.add(talus).greaterThan(0.002), () => {
+        const r = this.rockPaint.sample({
+          strata,
+          sWidth: sWidth.toVar() as unknown as F,
+          moisture,
+          aridity: aridity as F,
+          noise: noise as unknown as F,
+        });
+        If(r.known.greaterThan(0.5), () => {
+          rockAlbedo.assign(r.color);
+          layeredRock.assign(r.layered);
+        });
+      });
     }
-    const banded = mix(this.slopeRock, cliff, smoothstep(0.08, 0.2, inLayer));
-    // Dry ground below the cliffs takes the rock's tint too: talus and red sand.
-    a = mix(a, a.mul(mix(vec3(1), vec3(1.08, 0.9, 0.74), dryRock.mul(0.6))), dryRock) as V3;
-    a = mix(a, mix(this.rockColor, banded, dryRock).mul(rockTone), rock) as V3;
+    // The talus and dry ground take the rock's hue at the ground's own brightness.
+    const rockLum = max(dot(rockAlbedo, vec3(0.2126, 0.7152, 0.0722)), 0.02);
+    const groundLum = dot(a, vec3(0.2126, 0.7152, 0.0722));
+    a = mix(a, rockAlbedo.mul(groundLum.div(rockLum)).mul(ROCK_TALUS.lift), talus) as V3;
+    a = mix(a, rockAlbedo.mul(rockTone), rock) as V3;
     // Bare ice is its own material, glacier blue (WP-2.44): it shows where the firn will not
     // lie, on the ice sheet's steeper slopes, and never as a grayed snow.
     a = mix(a, this.iceColor.mul(softHollow.mul(softGray)), ice) as V3;
@@ -1472,6 +1510,7 @@ export class LandShading {
       canopy: cover.mul(this.enabled) as F,
       rock: rock.mul(this.enabled) as F,
       dry: dryRock.mul(this.enabled) as F,
+      layered: layeredRock.mul(this.enabled) as F,
       farm: farmed.mul(this.enabled) as F,
       crop: crop as unknown as F,
       heading: heading as unknown as F,

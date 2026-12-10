@@ -18,8 +18,9 @@
  *   steep ground takes the two whose weights (the smooth normal's components in the frame, to the
  *   fourth power) are largest, so cliffs do not stretch. The two blend by the paint's relief
  *   rather than by a cross-fade, which keeps the strokes crisp where they meet. On steep layered
- *   rock the beds follow the height (the projection's second coordinate is the ground's height),
- *   so they lie level.
+ *   rock the beds follow the stratigraphic coordinate where the record names a domain (the
+ *   projection's second coordinate is s, WP-2.74), so they dip with the beds, and the height
+ *   elsewhere, so they lie level.
  * - **Blended by cover.** Each pixel paints its two strongest materials of WP-2.42c's cover
  *   weights (`PaintWeights`), blended by weight and relief.
  * - **No visible repeat.** Most materials blend a second tiling, turned by atan(1/2) and 1.79
@@ -68,6 +69,7 @@ import {
   SLOPE_MAX,
 } from '../../../workers/paintKit';
 import type { PaintKit } from '../../../workers/paintKit';
+import { STRATA_INTRUSION } from '../../../world/gpu/tileSynth';
 
 type F = Node<'float'>;
 type V2 = Node<'vec2'>;
@@ -186,8 +188,16 @@ export interface PaintCover {
   /** Snow or the ice sheet's bare ice. */
   snowy: F;
   rock: F;
-  /** Dry, layered rock and its talus. */
+  /**
+   * Layered rock and its talus: bedded rock and stacked flows by the geological record (WP-2.74),
+   * dry rock where the record knows none. Painted with the layered material, the rest granite.
+   */
   dry: F;
+  /**
+   * The rock at the drawn surface (WP-2.74; `TerrainInputs.strata`): where its code names a
+   * domain, the layered material's rows follow the beds (s) rather than the height.
+   */
+  strata?: Node<'vec2'>;
   canopy: F;
   farm: F;
   /** The field's crop: 0 wheat, 1 fallow, 2 green crop, 3 pasture. */
@@ -467,6 +477,13 @@ export class PaintedGround {
         i.relative.xy.add(this.origin.xy),
         i.height.sub(this.heightEye).add(this.origin.z),
       ).toVar();
+      // The layered material's rows along the beds where the record names a domain (WP-2.74):
+      // s for the height, so on a dipping bed they dip with it.
+      const strata = world.cover.strata;
+      const bedded = strata
+        ? strata.y.greaterThan(0.5).and(strata.y.lessThan(STRATA_INTRUSION - 0.5))
+        : null;
+      const qBeds = strata ? vec3(q.xy, strata.x).toVar() : null;
       const material = (layer: I) => {
         const out = { albedo: vec4(1, 1, 1, 0.5).toVar(), gradient: vec3(0).toVar() };
         // Rows and furrows (crop, stubble, plowed) fade where a pixel's long side spans a row,
@@ -476,11 +493,15 @@ export class PaintedGround {
           smoothstep(ROW_FADE[1], ROW_FADE[0], i.pixelMax),
           float(1),
         );
-        const first = this.project(layer, a1, q, i);
+        const qq =
+          bedded && qBeds
+            ? (select(layer.equal(PAINT_LAYER.sandstone).and(bedded), qBeds, q) as V3)
+            : (q as V3);
+        const first = this.project(layer, a1, qq, i);
         out.albedo.assign(first.albedo);
         out.gradient.assign(first.gradient);
         If(p2.greaterThan(p1.mul(0.08)), () => {
-          const second = this.project(layer, a2, q, i);
+          const second = this.project(layer, a2, qq, i);
           // By relief, tilted toward the stronger projection.
           const t = smoothstep(
             -0.12,
