@@ -50,6 +50,7 @@ import {
   floor,
   Fn,
   If,
+  length,
   max,
   min,
   mix,
@@ -72,6 +73,10 @@ import {
 import { placeCameraRelative } from '../../common/cameraRelative';
 import { modelSurface } from '../../common/models/threeModel';
 import { soften } from '../../common/models/softForms';
+import { kitRock, materialTone, MATERIAL_KIT_READY } from '../../common/models/materialPaint';
+import { pixelFootprint } from '../forest/forestPaint';
+import { ROCK_LOOK } from '../ground/coverPaint';
+import { MATERIAL } from '../../../workers/materialKit';
 import type { WorldSeed } from '../../../core/rng';
 import { Vec3d } from '../../../core/vec3d';
 import { linePlanes } from '../../../world/edits/ground';
@@ -120,6 +125,13 @@ type V4 = Node<'vec4'>;
 const NONE = new Vector4();
 
 export { TORCH_COLOR, TUNNEL_AMBIENT };
+
+/**
+ * The bore's own rock on the painted kit (WP-2.82, D-384): its patterns this many times
+ * their size, as the landform props' are larger than the cover stones' — a hewn passage's
+ * walls read in longer strokes than a boulder.
+ */
+const BORE_ROCK_SCALE = 2;
 
 /** Most boxes of a bore's air handed to the precipitation (`boxes`). */
 export const MAX_BOXES = INTERIOR_BOXES;
@@ -302,7 +314,9 @@ export class TunnelLayer {
 
   /**
    * The bore's material: the kit's colors under torch light, shaded as the world outside the
-   * portal faces and by the mouths' light inside (D-114).
+   * portal faces and by the mouths' light inside (D-114); its rock reads the painted kit's
+   * rock layer and its placed parts the built models' material, with the soft forms
+   * (WP-2.82, D-384).
    */
   private boreMaterial(): MeshBasicNodeMaterial {
     const L = this.lighting;
@@ -341,16 +355,73 @@ export class TunnelLayer {
       const s = bore.x;
       const u = bore.y;
       const v = bore.z;
-      const nb = normalize(attribute('boreNormal', 'vec3'));
-      const normal = normalize(attribute('normal', 'vec3')) as V3;
-      const albedo = attribute('color', 'vec3') as V3;
+      const frame = attribute('boreNormal', 'vec4');
+      const nb = normalize(frame.xyz);
+      const kit = attribute('kit', 'vec4');
+      const sight = attribute('sight', 'vec4');
+      // The surface (WP-2.55b, D-379 and D-383): with the soft forms the smooth normal
+      // (`kit.xyz`) and the color without the per-face tone (the flat one over it, `kit.w`),
+      // else the flat build exactly. The kit parts among the bore (the portal's masonry,
+      // the torches' brackets, the cutting's abutments) take the built models' material at
+      // their face's coordinates (D-331); the bore's own rock reads the kit's rock layer
+      // below.
+      const normal = soften(normalize(attribute('normal', 'vec3')), normalize(kit.xyz)) as V3;
+      const built = materialTone(
+        select(frame.w.equal(float(MATERIAL.rock)), float(MATERIAL.none), frame.w),
+        sight.zw,
+      );
+      const surface = soften(attribute('color', 'vec3'), attribute('color', 'vec3').div(kit.w))
+        .mul(built) as V3;
+      // The bore's own rock (D-384): the kit's rock layer at the fragment's place in the
+      // bore's frame, three reads on the frame's planes — grain, speckle, cracks and vein
+      // in its value, the mottle — and the growth only where the daylight reaches. Until
+      // the kit lands the patch stands alone (D-377).
+      const grain = vec3(1).toVar();
+      const growth = vec3(0).toVar();
+      const grown = float(0).toVar();
       const portal = attribute('portal', 'vec4');
-      const sight = attribute('sight', 'vec2');
       // Under the sky outside the faces, under the rock from INDOOR.shelter m in.
       const inward = min(s.sub(mouth.x), mouth.y.sub(s));
       const open = float(1)
         .sub(smoothstep(0, INDOOR.shelter, inward))
         .toVar();
+      If(
+        MATERIAL_KIT_READY.greaterThan(0.5).and(frame.w.equal(float(MATERIAL.rock))),
+        () => {
+          const footprint = pixelFootprint(length(positionWorld)) as F;
+          const k = kitRock(bore, nb, footprint, float(BORE_ROCK_SCALE));
+          const mottle = k.mottle.mul(
+            smoothstep(ROCK_LOOK.mottleFade[1], ROCK_LOOK.mottleFade[0], footprint),
+          );
+          grain.assign(
+            vec3(1)
+              .add(vec3(1.0, 0.85, 0.7).mul(mottle))
+              .mul(k.value),
+          );
+          // WP-2.54b's growth, the bore's share of daylight for the climate's wet: lichen
+          // where the light comes in, moss above it on faces that hold it.
+          const daylit = smoothstep(0.05, 0.7, open);
+          const lichen = k.lichen.mul(daylit).mul(0.75);
+          const moss = k.moss.mul(daylit).mul(smoothstep(0.2, 0.8, nb.z)).mul(0.5);
+          grown.assign(max(lichen, moss));
+          const [l0, l1, l2] = ROCK_LOOK.lichenColors;
+          growth.assign(
+            mix(
+              mix(vec3(...l0), vec3(...l1), smoothstep(-0.05, 0.05, k.mottle)),
+              vec3(...l2),
+              smoothstep(0.1, 0.2, k.mottle),
+            ),
+          );
+          growth.assign(
+            mix(
+              growth,
+              vec3(...ROCK_LOOK.moss) as V3,
+              clamp(moss.div(max(lichen.add(moss), 1e-4)), 0, 1),
+            ),
+          );
+        },
+      );
+      const albedo = mix(surface.mul(grain), growth as V3, grown) as V3;
       const outdoor = vec3(0).toVar();
       If(open.greaterThan(0), () => {
         outdoor.assign(L.shadeDiffuse(albedo, normal, positionWorld as V3));
@@ -730,14 +801,25 @@ export class TunnelLayer {
   build(c: TunnelChunk): Built {
     const t = this.records[c.tunnel]!;
     const g = buildTunnelChunk(t, c, this.radius, this.keys[c.tunnel] ?? 0);
+    // The material rides the frame normal and the kit's face coordinates the sight, so the
+    // mesh keeps within the renderer's eight vertex buffers (WP-2.82).
+    const frame = new Float32Array(g.material.length * 4);
+    const sight = new Float32Array(g.material.length * 4);
+    for (let j = 0; j < g.material.length; j++) {
+      frame.set(g.boreNormal.slice(j * 3, j * 3 + 3), j * 4);
+      frame[j * 4 + 3] = g.material[j]!;
+      sight.set(g.sight.slice(j * 2, j * 2 + 2), j * 4);
+      sight.set(g.uv.slice(j * 2, j * 2 + 2), j * 4 + 2);
+    }
     const geo = new BufferGeometry();
     geo.setAttribute('position', new BufferAttribute(g.position, 3));
     geo.setAttribute('normal', new BufferAttribute(g.normal, 3));
     geo.setAttribute('color', new BufferAttribute(g.color, 3));
     geo.setAttribute('bore', new BufferAttribute(g.bore, 3));
-    geo.setAttribute('boreNormal', new BufferAttribute(g.boreNormal, 3));
+    geo.setAttribute('boreNormal', new BufferAttribute(frame, 4));
     geo.setAttribute('portal', new BufferAttribute(g.portal, 4));
-    geo.setAttribute('sight', new BufferAttribute(g.sight, 2));
+    geo.setAttribute('sight', new BufferAttribute(sight, 4));
+    geo.setAttribute('kit', new BufferAttribute(g.kit, 4));
     const bore = new Mesh(geo, this.material);
     bore.frustumCulled = false;
     const tl = torchLayout(t);

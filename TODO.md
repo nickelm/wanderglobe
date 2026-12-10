@@ -98,7 +98,7 @@ Phase 2's packages in the run order of D-091 (the later ones in the polish block
 | WP-2.75  | Soils and vegetation from rock             | later   | P-040; with WP-2.60.                                                                                                                                                                                  |
 | WP-2.76  | Building stone and resources               | later   | P-040.                                                                                                                                                                                                |
 | WP-2.77  | Geological signatures of zones             | later   | P-040.                                                                                                                                                                                                |
-| WP-2.82  | The tunnels' fix and the portals' repaint  | open    | in flight on `wp-2.82-tunnels-fix`: the fix is in (D-422 open, portals draw again), the repaint on the kit (D-384) to come.                                                                            |
+| WP-2.82  | The tunnels' fix and the portals' repaint  | open    | in flight on `wp-2.82-tunnels-fix`: the fix (D-422 open) and the repaint on the kit (D-423 open) are in; renders in `tools/out/wp282-*`, awaiting sign-off.                                              |
 
 ## Decisions Needed
 
@@ -107,6 +107,7 @@ Open entries in `docs/decision-log.md`, each with what the code does today and a
 - [ ] **D-413** the frame time since WP-2.55: recommended, the new bench paths as the baseline and the cost split by layer on the G14 (Niklas runs it at a later review).
 - [ ] **D-348** fewer trunks under the same dense foliage (P-041): a study before WP-2.33's collision; no recommendation yet.
 - [ ] **D-422** the vertex stages' light without the objects' shadow map (WP-2.82): recommended, keep as built; it restores the pre-WP-2.78 light at the tunnels' mouths.
+- [ ] **D-423** the portals', bores' and throats' repaint on the kit (WP-2.82): recommended, keep as built; the kit parts inside a bore keep their flat colors, the eight vertex buffers do not hold their patch colors as well.
 
 - [ ] **P-039** micro-terrain (`docs/proposals/P-039-micro-terrain.md`): D-313 fields and walls now on the interim cultural regions, hollow ways with phase 3; D-314 ponds now, brooks in WP-2.65 (both in the run order after the geology core, D-399). Recommended as in the proposal.
 - [ ] **D-096** the free camera: every build until phase 4, then `?dev`; P copies the view, G toggles collision; the wheel sets speed, not the field of view.
