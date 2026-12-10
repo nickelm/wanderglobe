@@ -466,6 +466,17 @@ export function strataAt(
   return encodeStrata(sum / wsum, near);
 }
 
+/** The strata word of the sample nearest (fx, fy), 0 where it has no rock code (the mesh kernel's). */
+function sampleStrata(data: TileData, fx: number, fy: number): number {
+  const w =
+    data.strata?.[
+      (Math.min(TILE_TEXELS, Math.max(0, Math.round(fy))) + TILE_BORDER) * TILE_STRIDE +
+        Math.min(TILE_TEXELS, Math.max(0, Math.round(fx))) +
+        TILE_BORDER
+    ] ?? 0;
+  return decodeStrata(w).code === 0 ? 0 : w;
+}
+
 /** s at τ = 0 over the 3 × 3 round (ca, cb) of the 4 × 4 (see `strataAt`). */
 function bracketS(tau: Float64Array, sv: Float64Array, ca: number, cb: number): number {
   let below = -Infinity;
@@ -1046,10 +1057,13 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
       color[v * 3 + 1] = srgbToLinear(rgb[1]);
       color[v * 3 + 2] = srgbToLinear(rgb[2]);
       forest[v] = opts.mode === 'biome' && hOwn[v]! > 0 ? forestDensityAt(sources.data, fx, fy) : 0;
+      // Down to the finest bake a vertex is a sample and takes its word, as the mesh kernel does.
       strata[v] =
-        opts.mode === 'biome'
-          ? strataAt(sources.data, fx, fy, hOwn[v]!, opts.bedSlopes ?? null)
-          : 0;
+        opts.mode !== 'biome'
+          ? 0
+          : t.level <= MAX_BAKED_LEVEL
+            ? sampleStrata(sources.data, fx, fy)
+            : strataAt(sources.data, fx, fy, hOwn[v]!, opts.bedSlopes ?? null);
       landform[v * 3] = ((look >>> 17) & 15) / 15;
       landform[v * 3 + 1] = ((look >>> 21) & 7) / 7;
       landform[v * 3 + 2] =

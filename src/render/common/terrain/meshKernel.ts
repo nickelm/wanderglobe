@@ -214,7 +214,9 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   let mat = here.z;
   let water = select(-LAKE_DRY, max(-LAKE_DRY, level - h), level > NO_LAKE * 0.5);
   let forest = select(0.0, f32(mat >> 24u) * INV_255, h > 0.0);
-  let strataWord = pageStrata[job.page * u32(GRID) + u32(j * EDGE + i)];
+  // No rock code (the sea): the word 0, as the CPU's strataAt gives it.
+  let strataRaw = pageStrata[job.page * u32(GRID) + u32(j * EDGE + i)];
+  let strataWord = select(strataRaw, 0u, strataCode(strataRaw) == 0u);
 
   // The morph target: the parent's heights at the even vertices the vertex lies between.
   var ia = i;

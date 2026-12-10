@@ -95,6 +95,7 @@ describe('the benchmark layer switch', () => {
           snowDepthScale: u(),
           fineSnow: u(),
           forestFloor: u(),
+          rockPaint: { enabled: u(), banding: u() },
         },
         paint: { strength: u() },
         lod: { maxLevel: 12 },
@@ -126,6 +127,9 @@ describe('the benchmark layer switch', () => {
     expect(s.terrain.landMaterial.visible).toBe(false);
     expect(s.postEnabled).toBe(false);
     expect(s.terrain.parts.surface.value).toBe(0);
+    // WP-2.74's rock paint.
+    expect(s.terrain.land.rockPaint.enabled.value).toBe(0);
+    expect(s.terrain.land.rockPaint.banding.value).toBe(0);
     // WP-2.48's light loop without its reach test.
     expect(s.terrain.parts.lightReach.value).toBe(0);
     expect(s.terrain.roadStyle.profile.value).toBe(0);
@@ -133,7 +137,8 @@ describe('the benchmark layer switch', () => {
     // WP-2.42c's switches: the ground's and the shell's terms, the deepest level, the volumetrics.
     // And WP-2.45's snow depth and finer patches.
     // And WP-2.54a's forest floor.
-    expect(Object.values(s.terrain.land).map((x) => x.value)).toEqual([0, 0, 0, 0, 0, 0]);
+    const { rockPaint: _rock, ...uniforms } = s.terrain.land;
+    expect(Object.values(uniforms).map((x) => x.value)).toEqual([0, 0, 0, 0, 0, 0]);
     expect(s.terrain.canopy.shading.value).toBe(0);
     // WP-2.50's impostors and the painted canopy.
     expect([s.forest.tiers.enabled.value, s.terrain.canopy.paint.value]).toEqual([0, 0]);
