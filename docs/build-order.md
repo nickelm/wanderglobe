@@ -1213,6 +1213,8 @@ npm run bench
 Remove-Item Env:OFF
 ```
 
+**Signed off** 2026-12-10 (Niklas: "It looks awesome. The coasts are believable and beautiful."): D-414 and D-415 hold; D-413 stays open until a G14 run, which Niklas offers for the next review.
+
 ### WP-2.71 Layered rock in the tile kernel
 
 The stratigraphic remap on dipping, folded bed planes (caprocks, mesas, buttes, cuestas, hogbacks) in place of `hillCuestas` and the 75 m strata (`tileSynth.ts`, `landformMasks.ts`); the stratigraphic coordinate for the shader. **Done when:** a mesa edge, a cuesta and a hogback read as such from the road; tiles agree across edges and levels.
