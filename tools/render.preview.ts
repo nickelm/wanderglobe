@@ -2421,7 +2421,8 @@ it('renders preview views', async () => {
         }))
       : []),
     // VIEWS=walkin: the walker walking into the tunnel from its cutting (WP-2.36a), WALKIN m
-    // inside the entry face (negative: in the cutting), facing in; and at 60 m facing back out.
+    // inside the entry face (negative: in the cutting), facing in; and at 60 m facing back out,
+    // or at the depths of WALKIN_OUT (D-424: how a mouth reads from within).
     ...(!map && wanted.split(',').includes('walkin')
       ? [
           ...env('WALKIN', '-7,3,15,40,100,200')
@@ -2429,6 +2430,14 @@ it('renders preview views', async () => {
             .map(Number)
             .map((d) => [`walkin${d < 0 ? 'm' : ''}${Math.abs(d)}`, { inside: d }] as const),
           ['walkin60-out', { inside: 60, out: true }] as const,
+          ...env('WALKIN_OUT', '')
+            .split(',')
+            .filter((d) => d !== '')
+            .map(Number)
+            .map(
+              (d) =>
+                [`walkin${d < 0 ? 'm' : ''}${Math.abs(d)}-out`, { inside: d, out: true }] as const,
+            ),
         ].map(([name, b]): PreviewView => ({
           name,
           dLat: 0,
