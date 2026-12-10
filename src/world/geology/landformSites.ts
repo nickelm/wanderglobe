@@ -64,7 +64,7 @@ export const LANDFORM_SITES = {
   /** A cover this thick (m) hides the beds (the kernel's `LAYERED_ROCK.cover` end). */
   cover: 12,
   /** The viewpoint: on a road this far from the site (m), the eye this high (m). */
-  roadNear: 600,
+  roadNear: 1000,
   roadFar: 3500,
   eye: 2,
   /** Roads are sampled every this many meters. */
@@ -519,6 +519,9 @@ export const LANDFORM_TILES = {
   /** The top rises at least `rise` rad over the foreground, short of the last `near` of the line. */
   rise: 1.5 * DEG,
   near: 0.1,
+  /** A rise counts up to `fullRise` (rad); the eye is best about `distance` m off. */
+  fullRise: 8 * DEG,
+  distance: 2000,
   /** The sight line is sampled every `step` m and clears the ground by `clearance` m. */
   step: 30,
   clearance: 1,
@@ -565,9 +568,11 @@ export async function landformsOnTiles(
     const face = (ground.height(site.at) + top) / 2;
     const tall = (d: Readonly<Vec3d>) =>
       ground.height(d) + (ground.forest(d) > T.forest ? T.trees : 0);
-    // Of the eyes that see the face, the one over whose foreground the top rises most.
+    // Of the eyes that see the face, the one over whose foreground the top rises most (up to
+    // `T.fullRise`: steeper is a wall at the eye's feet), from about `T.distance` m.
     let seen: LandformEye | null = null;
-    let bestRise = T.rise;
+    let bestRise = 0;
+    let bestScore = -Infinity;
     for (const e of site.eyes) {
       const g = ground.height(e.eye);
       // No tree beside the eye: the forest within `T.open` m of it toward the site.
@@ -597,8 +602,12 @@ export async function landformsOnTiles(
           .normalize();
         fore = Math.max(fore, Math.atan2(tall(p) - eyeAlt - (d * d) / (2 * R), d));
       }
-      if (up - fore > bestRise) {
-        bestRise = up - fore;
+      const rise = up - fore;
+      if (rise < T.rise) continue;
+      const score = viewScore(rise, e.distance);
+      if (score > bestScore) {
+        bestScore = score;
+        bestRise = rise;
         seen = e;
       }
     }
@@ -613,9 +622,16 @@ export async function landformsOnTiles(
         rise: bestRise,
       });
   }
-  // Kind by kind, the landform that rises most in its view first.
+  // Kind by kind, the landform best in its view first.
   const kindOrder = (k: LandformKind) => LANDFORM_KINDS.indexOf(k);
-  return out.sort((a, b) => kindOrder(a.kind) - kindOrder(b.kind) || (b.rise ?? 0) - (a.rise ?? 0));
+  const score = (x: LandformSite) => viewScore(x.rise ?? 0, x.distance);
+  return out.sort((a, b) => kindOrder(a.kind) - kindOrder(b.kind) || score(b) - score(a));
+}
+
+/** How well a landform shows from an eye: its rise over the foreground, capped, at a middling distance. */
+function viewScore(rise: number, distance: number): number {
+  const T = LANDFORM_TILES;
+  return Math.min(rise, T.fullRise) - 0.03 * Math.abs(Math.log(distance / T.distance));
 }
 
 /** The world's highest summit as the global grid has it, and a viewpoint on it. */
