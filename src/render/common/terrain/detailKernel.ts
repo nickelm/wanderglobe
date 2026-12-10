@@ -44,7 +44,9 @@ import { WORKGROUP_SIZE } from '../../../world/gpu/gpuContext';
 import { NOISE_WGSL } from '../../../world/gpu/noiseWgsl';
 import { PAGE_EDGE, SAMPLE_TILE_BYTES } from '../../../world/gpu/tilePages';
 import type { TilePagePool, TileSamplePool } from '../../../world/gpu/tilePages';
-import { NO_LAKE } from '../../../world/gpu/tileSynth';
+import { NO_LAKE, STRATA_INTRUSION, STRATA_WGSL } from '../../../world/gpu/tileSynth';
+import { bedSlopeTable, bedSlopeWgsl } from '../../../world/geology/layeredRock';
+import type { GeologyRecord } from '../../../world/geology/record';
 import { NO_ZONE, ZONE_TUNING } from '../../../world/zones';
 import {
   canonicalPoint as canonical,
@@ -54,6 +56,7 @@ import {
   seamDirection,
   CUT_EDGE,
   CUT_PLACES,
+  CUT_STRATA,
   CUT_VERTEX_WORDS,
   CUT_VERTICES,
   cutStoreWgsl,
@@ -172,8 +175,19 @@ fn dataXY(sx: f32, sy: f32) -> vec2f {
 }
 `;
 
-function mainWgsl(radius: number, reliefScale: number, n: number, zoned: boolean): string {
+function mainWgsl(
+  radius: number,
+  reliefScale: number,
+  n: number,
+  zoned: boolean,
+  zonesEnd: number,
+  bedAt: number,
+): string {
   return /* wgsl */ `${HEADER}
+// The tables: the palette to 256, the zones' shifts to ZONES_END, the bed slopes from BED_AT (0: none).
+const ZONES_END = ${zonesEnd}u;
+const BED_AT = ${bedAt}u;
+${bedSlopeWgsl('tables', 'BED_AT', radius)}
 @group(0) @binding(0) var<storage, read> samples: array<vec4u>;
 @group(0) @binding(1) var<storage, read> pages: array<vec4u>;
 @group(0) @binding(2) var<storage, read> job: array<u32>;
@@ -264,6 +278,70 @@ fn materialAt(fx: f32, fy: f32) -> u32 {
   let y = i32(min(f32(TEXELS), max(0.0, floor(fy + 0.5))));
   return sampleAt(x, y).z;
 }
+${STRATA_WGSL}
+// The strata word at data point (fx, fy) for ground drawn at h (tileMesh.ts, strataAt): s − height
+// bilinear over the four samples of the nearest's rock code, plus h; the nearest's code.
+// s at tau = 0 over the 3 x 3 round (ca, cb) of the 4 x 4 (tileMesh.ts, bracketS).
+fn bracketS(tau: ptr<function, array<f32, 16>>, sv: ptr<function, array<f32, 16>>, ok: u32, ca: i32, cb: i32) -> f32 {
+  var below = -1e30;
+  var sBelow = 0.0;
+  var above = 1e30;
+  var sAbove = 0.0;
+  for (var b = cb - 1; b <= cb + 1; b++) {
+    for (var a = ca - 1; a <= ca + 1; a++) {
+      let q = b * 4 + a;
+      if ((ok & (1u << u32(q))) == 0u) { continue; }
+      let t = (*tau)[q];
+      if (t <= 0.0 && t > below) { below = t; sBelow = (*sv)[q]; }
+      if (t >= 0.0 && t < above) { above = t; sAbove = (*sv)[q]; }
+    }
+  }
+  if (below < -1e29) { return sAbove - above; }
+  if (above > 1e29) { return sBelow - below; }
+  if (above - below < 1e-6) { return sBelow; }
+  return sBelow + (sAbove - sBelow) * -below / (above - below);
+}
+// The strata word at (fx, fy) for ground drawn at h (tileMesh.ts, strataAt, its twin). g: the
+// bed plane's rise per data sample along x and y, from the domain's dip and folds (bedGrad).
+fn strataAt(fx: f32, fy: f32, h: f32, near: u32, g: vec2f) -> u32 {
+  if (near == 0u) { return 0u; }
+  let lo = f32(-BORDER);
+  let hi = f32(TEXELS + BORDER);
+  let x = min(hi, max(lo, fx));
+  let y = min(hi, max(lo, fy));
+  let x0 = min(hi - 1.0, floor(x));
+  let y0 = min(hi - 1.0, floor(y));
+  let tx = x - x0;
+  let ty = y - y0;
+  var tau: array<f32, 16>;
+  var sv: array<f32, 16>;
+  var ok = 0u;
+  for (var q = 0; q < 16; q++) {
+    let ix = min(hi, max(lo, x0 - 1.0 + f32(q % 4)));
+    let iy = min(hi, max(lo, y0 - 1.0 + f32(q / 4)));
+    let e = sampleAt(i32(ix), i32(iy));
+    if (strataCode(e.w) != near) { continue; }
+    ok |= 1u << u32(q);
+    tau[q] = bitcast<f32>(e.x) - h - (g.x * (ix - x) + g.y * (iy - y));
+    sv[q] = strataS(e.w);
+  }
+  var sum = 0.0;
+  var wsum = 0.0;
+  for (var c = 0; c < 4; c++) {
+    let ca = 1 + c % 2;
+    let cb = 1 + c / 2;
+    let w = select(1.0 - tx, tx, c % 2 == 1) * select(1.0 - ty, ty, c / 2 == 1);
+    if (w <= 0.0 || (ok & (1u << u32(cb * 4 + ca))) == 0u) { continue; }
+    sum += w * bracketS(&tau, &sv, ok, ca, cb);
+    wsum += w;
+  }
+  return encodeStrata(sum / wsum, near);
+}
+fn strataNear(fx: f32, fy: f32) -> u32 {
+  let nx = i32(min(f32(TEXELS), max(0.0, floor(fx + 0.5))));
+  let ny = i32(min(f32(TEXELS), max(0.0, floor(fy + 0.5))));
+  return strataCode(sampleAt(nx, ny).w);
+}
 fn depthAt(fx: f32, fy: f32) -> f32 {
   let l = lakeAt(fx, fy);
   return select(-LAKE_DRY, l - bil(fx, fy), l > NO_LAKE * 0.5);
@@ -326,7 +404,7 @@ fn drawnAt(q: vec2f, pa: vec3f, relief: f32, octaves: u32, a: u32) -> f32 {
 fn zoneShiftCell(rgb: vec3f, c: u32) -> vec3f {
   let cell = zoneCells[c];
   let z = cell & 0xffffu;
-  if (z == NO_ZONE || 256u + z >= arrayLength(&tables)) { return rgb; }
+  if (z == NO_ZONE || 256u + z >= ZONES_END) { return rgb; }
   let r = tables[256u + z];
   if (r.w < 0.5) { return rgb; }
   let w = min(1.0, (f32(cell >> 16u) + 0.5) / EDGE_CELLS);
@@ -549,6 +627,15 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     farm,
   ));
   storeNormals(job[H_OUT] + u32(v) * ${CUT_VERTEX_WORDS}u, nOwn, nParent);
+  // The strata: the bed plane's rise per data sample from the domain's dip and folds.
+  let near = strataNear(xy.x, xy.y);
+  var bedG = vec2f(0.0);
+  if (BED_AT > 0u && near > 0u && near < ${STRATA_INTRUSION}u) {
+    let dv0 = cutDir(c.x, c.y, c.z, n);
+    let k = near - 1u;
+    bedG = vec2f(bedSlope(k, dv0, tu) * du, bedSlope(k, dv0, tv) * dv) / scale;
+  }
+  out[job[H_OUT] + u32(v) * ${CUT_VERTEX_WORDS}u + ${CUT_STRATA}u] = strataAt(xy.x, xy.y, h, near, bedG);
 
   bitsMin(0u, shown);
   bitsMax(1u, shown);
@@ -627,6 +714,8 @@ export interface DetailOptions {
   edits?: TerrainEdits | null;
   /** Render-detail octaves at a level (tileMesh.ts, `renderDetailOctaves`). */
   octaves: (level: number) => number;
+  /** The geological record whose bed slopes the strata read (`strataAt`); level beds without. */
+  geology?: GeologyRecord | null;
 }
 
 /** One anchor of a job: its cell and face, and its unit direction (float64). */
@@ -824,16 +913,21 @@ export class TileDetailKernel {
       throw new RangeError(`Zone cells of ${z.n} per face edge overflow the kernel's integers`);
     if (opts.octaves(12) > MAX_DETAIL_OCTAVES)
       throw new RangeError(`More than ${MAX_DETAIL_OCTAVES} render-detail octaves`);
-    this.main = gpu.kernel(mainWgsl(opts.radius, opts.reliefScale, z?.n ?? 1, z !== null));
-    this.edge = gpu.kernel(EDGE_WGSL);
-    // The palette, then the zones' shifts.
+    // The palette, then the zones' shifts, then the bed slopes (WP-2.74).
     const palette = landColorTable();
     let count = 0;
     if (z)
       for (let c = 0; c < z.zones.zone.length; c++)
         if (z.zones.zone[c]! !== NO_ZONE) count = Math.max(count, z.zones.zone[c]! + 1);
-    const tables = new Float32Array((256 + Math.max(1, count)) * 4);
+    const zonesEnd = 256 + Math.max(1, count);
+    const bed = opts.geology ? bedSlopeTable(opts.geology) : null;
+    const tables = new Float32Array(zonesEnd * 4 + (bed?.length ?? 0));
     tables.set(palette, 0);
+    if (bed) tables.set(bed, zonesEnd * 4);
+    this.main = gpu.kernel(
+      mainWgsl(opts.radius, opts.reliefScale, z?.n ?? 1, z !== null, zonesEnd, bed ? zonesEnd : 0),
+    );
+    this.edge = gpu.kernel(EDGE_WGSL);
     for (let k = 0; k < count; k++) {
       const r = z!.zones.records[k]?.recipe;
       if (r) tables.set([r.hue, r.saturation, r.value, 1], (256 + k) * 4);

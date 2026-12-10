@@ -33,9 +33,15 @@ export const CUT_VERTICES = CUT_EDGE * CUT_EDGE;
  * come from as float32, the other thirteen values as half floats in pairs (`CUT_PLACES`), and in
  * the word and a half WP-2.40b kept free, P-029's smooth normals (WP-2.42, D-226): the vertex's
  * own and, at an even vertex, its parent's, octahedral at 12 bits a coordinate (`CUT_NORMALS`).
- * Sixteen float32 words before WP-2.40.
+ * Sixteen float32 words before WP-2.40; the twelfth, the strata (`CUT_STRATA`), since WP-2.74.
  */
-export const CUT_VERTEX_WORDS = 11;
+export const CUT_VERTEX_WORDS = 12;
+/**
+ * The word holding the vertex's strata word as the tile kernel writes it (tileSynth.ts,
+ * `encodeStrata`; WP-2.74, D-419): the stratigraphic coordinate at the drawn surface and the rock
+ * code, which the ground shader bands by. Written after `storeCut` (which zeroes it).
+ */
+export const CUT_STRATA = 11;
 /** Bytes per slot. */
 export const SLOT_BYTES = CUT_VERTICES * CUT_VERTEX_WORDS * 4;
 /**
@@ -263,6 +269,7 @@ export function packCutVertices(m: TileMeshData): Uint32Array {
     }
     packCutVertex(x, out, v * CUT_VERTEX_WORDS);
     packCutNormals(m.normal, m.parentNormal, out, v * CUT_VERTEX_WORDS, v * 3, v * 3);
+    out[v * CUT_VERTEX_WORDS + CUT_STRATA] = m.strata[v]!;
   }
   return out;
 }

@@ -30,12 +30,26 @@ import { seamDirection } from './cutGrid';
 import { cubeFaceUvToDirection, directionToCubeFace } from '../../../core/coords';
 import type { CubeFaceUv } from '../../../core/coords';
 import type { Noise3 } from '../../../core/noise';
-import { parentTile, tileKey, TILE_BORDER, TILE_STRIDE, TILE_TEXELS } from '../../../core/tiles';
+import {
+  parentTile,
+  tileKey,
+  tileSampleDirection,
+  TILE_BORDER,
+  TILE_STRIDE,
+  TILE_TEXELS,
+} from '../../../core/tiles';
 import type { TileKey } from '../../../core/tiles';
 import { Vec3d } from '../../../core/vec3d';
 import { Biome, TileCover } from '../../../world/biomes';
 import type { TileData } from '../../../world/gpu/tileSynth';
-import { MAX_BAKED_LEVEL, NO_LAKE } from '../../../world/gpu/tileSynth';
+import {
+  decodeStrata,
+  encodeStrata,
+  MAX_BAKED_LEVEL,
+  NO_LAKE,
+  STRATA_INTRUSION,
+} from '../../../world/gpu/tileSynth';
+import { bedSlopeAt } from '../../../world/geology/layeredRock';
 import { BIOME_COLORS, FARMABLE_BIOMES, HEIGHT_RAMP, hsl, ramp, srgbToLinear } from '../palette';
 import type { Rgb } from '../palette';
 import type { TerrainEdits } from '../../../world/edits';
@@ -103,6 +117,11 @@ export interface TileMeshData {
    */
   landform: Float32Array;
   /**
+   * The strata word per vertex (tileSynth.ts, `encodeStrata`; WP-2.74): the stratigraphic
+   * coordinate at the drawn surface (`strataAt`) and the nearest sample's rock code.
+   */
+  strata: Uint32Array;
+  /**
    * Displayed height before exaggeration (m): the sea flat at 0, a lake at its level. With
    * `parentShown`, the parent's displayed height at even vertices (0 at odd ones), what the
    * shared grid's shader makes positions from (cutGrid.ts).
@@ -169,6 +188,8 @@ export interface MeshOptions {
   canopyClear?: ((d: Readonly<Vec3d>, extra: number) => boolean) | null;
   /** The zones' palette shift on land; none when absent. */
   zoneShift?: ZoneShift | null;
+  /** The record's bed slopes for the strata (`strataAt`); level beds when absent. */
+  bedSlopes?: BedSlopes | null;
 }
 
 /**
@@ -336,6 +357,139 @@ export function forestDensityAt(data: TileData, fx: number, fy: number): number 
     (f(i) * (1 - tx) + f(i + 1) * tx) * (1 - ty) +
     (f(i + TILE_STRIDE) * (1 - tx) + f(i + TILE_STRIDE + 1) * tx) * ty
   );
+}
+
+/** What `strataAt` needs of the record: `bedSlopeTable` and the planet's radius. */
+export interface BedSlopes {
+  table: Float32Array;
+  radius: number;
+}
+
+const strataDir = new Vec3d();
+const strataStep = new Vec3d();
+const strataTan = new Vec3d();
+
+/**
+ * The bed plane's change (m) per data sample along x and y at (fx, fy) of `data`, for domain `k`.
+ */
+function bedGradient(
+  data: TileData,
+  fx: number,
+  fy: number,
+  k: number,
+  bed: BedSlopes,
+): [number, number] {
+  const d = tileSampleDirection(data.key, fx, fy, strataDir);
+  const out: [number, number] = [0, 0];
+  for (let a = 0; a < 2; a++) {
+    const e = tileSampleDirection(
+      data.key,
+      fx + (a === 0 ? 1 : 0),
+      fy + (a === 1 ? 1 : 0),
+      strataStep,
+    );
+    strataTan.copy(e).sub(d);
+    const m = strataTan.length() * bed.radius;
+    strataTan.normalize();
+    out[a] = bedSlopeAt(bed.table, k, d, strataTan, bed.radius) * m;
+  }
+  return out;
+}
+
+/**
+ * The strata word at fractional data coordinates (fx, fy) for ground drawn at height `h` (WP-2.74,
+ * D-436). The bands are surfaces of constant height over the bed plane, so a vertex's s is read
+ * by that height, not by place: each sample j of the 4 × 4 round the point stands τⱼ over the bed
+ * plane through the vertex's ground (its height over the vertex's, less the bed plane's rise
+ * there, from the domain's dip and folds, `bedSlopeAt`); each of the four samples round the point
+ * interpolates s at τ = 0 between the samples of its 3 × 3 that bracket it (or from the nearest
+ * at a slope of one where none does), and the four blend bilinearly, so the value is continuous.
+ * Where the layered rock's remap steepens a riser between samples, s follows the beds through it
+ * rather than the samples' squares. Samples of another rock code than the nearest's are left
+ * out. Without `bed` (no record) the bed plane is taken level. The detail kernel's `strataAt` is
+ * its twin. 0 without strata or where the nearest sample has no rock code.
+ */
+export function strataAt(
+  data: TileData,
+  fx: number,
+  fy: number,
+  h: number,
+  bed: BedSlopes | null = null,
+): number {
+  const st = data.strata;
+  if (!st) return 0;
+  const lo = -TILE_BORDER;
+  const hi = TILE_TEXELS + TILE_BORDER;
+  const x = Math.min(hi, Math.max(lo, fx));
+  const y = Math.min(hi, Math.max(lo, fy));
+  const x0 = Math.min(hi - 1, Math.floor(x));
+  const y0 = Math.min(hi - 1, Math.floor(y));
+  const tx = x - x0;
+  const ty = y - y0;
+  const near = decodeStrata(
+    st[
+      (Math.min(TILE_TEXELS, Math.max(0, Math.round(fy))) + TILE_BORDER) * TILE_STRIDE +
+        Math.min(TILE_TEXELS, Math.max(0, Math.round(fx))) +
+        TILE_BORDER
+    ]!,
+  ).code;
+  if (near === 0) return 0;
+  const [gx, gy] = bed && near < STRATA_INTRUSION ? bedGradient(data, x, y, near - 1, bed) : [0, 0];
+  // The 4 × 4 samples from (x0 − 1, y0 − 1): τ and s, NaN where the code differs.
+  const tau = new Float64Array(16);
+  const sv = new Float64Array(16);
+  for (let b = 0; b < 4; b++)
+    for (let a = 0; a < 4; a++) {
+      const ix = Math.min(hi, Math.max(lo, x0 - 1 + a));
+      const iy = Math.min(hi, Math.max(lo, y0 - 1 + b));
+      const k = (iy + TILE_BORDER) * TILE_STRIDE + ix + TILE_BORDER;
+      const dc = decodeStrata(st[k]!);
+      const q = b * 4 + a;
+      if (dc.code !== near) {
+        tau[q] = NaN;
+        continue;
+      }
+      tau[q] = Math.fround(data.height[k]!) - h - (gx * (ix - x) + gy * (iy - y));
+      sv[q] = dc.s;
+    }
+  let sum = 0;
+  let wsum = 0;
+  for (let c = 0; c < 4; c++) {
+    const ca = 1 + (c % 2);
+    const cb = 1 + (c >> 1);
+    const w = (c % 2 === 1 ? tx : 1 - tx) * (c >> 1 === 1 ? ty : 1 - ty);
+    if (w <= 0 || Number.isNaN(tau[cb * 4 + ca]!)) continue;
+    sum += w * bracketS(tau, sv, ca, cb);
+    wsum += w;
+  }
+  // The nearest sample has the code and a weight of at least a quarter, so wsum > 0.
+  return encodeStrata(sum / wsum, near);
+}
+
+/** s at τ = 0 over the 3 × 3 round (ca, cb) of the 4 × 4 (see `strataAt`). */
+function bracketS(tau: Float64Array, sv: Float64Array, ca: number, cb: number): number {
+  let below = -Infinity;
+  let sBelow = 0;
+  let above = Infinity;
+  let sAbove = 0;
+  for (let b = cb - 1; b <= cb + 1; b++)
+    for (let a = ca - 1; a <= ca + 1; a++) {
+      const q = b * 4 + a;
+      const t = tau[q]!;
+      if (Number.isNaN(t)) continue;
+      if (t <= 0 && t > below) {
+        below = t;
+        sBelow = sv[q]!;
+      }
+      if (t >= 0 && t < above) {
+        above = t;
+        sAbove = sv[q]!;
+      }
+    }
+  if (below === -Infinity) return sAbove - above;
+  if (above === Infinity) return sBelow - below;
+  if (above - below < 1e-6) return sBelow;
+  return sBelow + ((sAbove - sBelow) * -below) / (above - below);
 }
 
 /**
@@ -632,6 +786,7 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
   const color = new Float32Array(n3);
   const forest = new Float32Array(TILE_VERTEX_COUNT);
   const landform = new Float32Array(TILE_VERTEX_COUNT * 3);
+  const strata = new Uint32Array(TILE_VERTEX_COUNT);
   const shown = new Float32Array(TILE_VERTEX_COUNT);
   const parentShown = new Float32Array(TILE_VERTEX_COUNT);
   const normal = new Float32Array(n3);
@@ -891,6 +1046,10 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
       color[v * 3 + 1] = srgbToLinear(rgb[1]);
       color[v * 3 + 2] = srgbToLinear(rgb[2]);
       forest[v] = opts.mode === 'biome' && hOwn[v]! > 0 ? forestDensityAt(sources.data, fx, fy) : 0;
+      strata[v] =
+        opts.mode === 'biome'
+          ? strataAt(sources.data, fx, fy, hOwn[v]!, opts.bedSlopes ?? null)
+          : 0;
       landform[v * 3] = ((look >>> 17) & 15) / 15;
       landform[v * 3 + 1] = ((look >>> 21) & 7) / 7;
       landform[v * 3 + 2] =
@@ -964,6 +1123,7 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
       forest[dst] = forest[src]!;
       forestInner[dst] = forestInner[src]!;
       landform.copyWithin(dst * 3, src * 3, src * 3 + 3);
+      strata[dst] = strata[src]!;
     }
   }
   return {
@@ -981,6 +1141,7 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
     forest,
     forestInner,
     landform,
+    strata,
     shown,
     parentShown,
     normal,
@@ -1000,12 +1161,12 @@ export function dataTileFor(t: TileKey): TileKey {
 /**
  * Floats per vertex in a tile mesh's data buffer, interleaved (WP-2.12c): the
  * `surface` vec4 (raw height, signed lake depth, coast distance, forest density),
- * `canopyEdge`, `parentDisp`, `slope`, `color` and `landform`. The CPU packs it
+ * `canopyEdge`, `parentDisp`, `slope`, `color`, `landform` and `strata`. The CPU packs it
  * from `TileMeshData` (`packTileVertices`); the GPU writes it from pages
  * (meshKernel.ts). With `position`, `up` and `parentBase` a mesh has four vertex
  * buffers.
  */
-export const VERTEX_FLOATS = 17;
+export const VERTEX_FLOATS = 19;
 /** Offsets of the attributes in a vertex's floats. */
 export const VERTEX_LAYOUT = {
   surface: [0, 4],
@@ -1014,6 +1175,8 @@ export const VERTEX_LAYOUT = {
   slope: [8, 3],
   color: [11, 3],
   landform: [14, 3],
+  /** The stratigraphic coordinate (m) and the rock code (WP-2.74; `decodeStrata`). */
+  strata: [17, 2],
 } as const;
 
 /** The interleaved data buffer of a mesh built on the CPU. */
@@ -1032,6 +1195,9 @@ export function packTileVertices(m: TileMeshData): Float32Array {
       out[o + 11 + c] = m.color[v * 3 + c]!;
       out[o + 14 + c] = m.landform[v * 3 + c]!;
     }
+    const st = decodeStrata(m.strata[v]!);
+    out[o + 17] = st.s;
+    out[o + 18] = st.code;
   }
   return out;
 }

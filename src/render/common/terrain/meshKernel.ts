@@ -18,7 +18,7 @@ import { NO_ZONE, ZONE_TUNING } from '../../../world/zones';
 import type { GpuContext } from '../../../world/gpu/gpuContext';
 import { WORKGROUP_SIZE } from '../../../world/gpu/gpuContext';
 import { FACE_WGSL } from '../../../world/gpu/gridWgsl';
-import { NO_LAKE, TILE_SAMPLE_DIR_WGSL } from '../../../world/gpu/tileSynth';
+import { NO_LAKE, STRATA_WGSL, TILE_SAMPLE_DIR_WGSL } from '../../../world/gpu/tileSynth';
 import { PAGE_EDGE, PAGE_SEGMENTS } from '../../../world/gpu/tilePages';
 import type { TilePagePool } from '../../../world/gpu/tilePages';
 import { Biome } from '../../../world/biomes';
@@ -31,7 +31,7 @@ import {
   VERTEX_FLOATS,
   WATER_BIOME_DRY_COLORS,
 } from './tileMesh';
-import { CUT_NORMALS_STORE_WGSL, CUT_VERTEX_WORDS, cutStoreWgsl } from './cutGrid';
+import { CUT_NORMALS_STORE_WGSL, CUT_STRATA, CUT_VERTEX_WORDS, cutStoreWgsl } from './cutGrid';
 import { ZONE_BLEND_WGSL } from '../zoneLook';
 
 /** The zones the palette shift reads, as `makeZoneShift` takes them. */
@@ -114,6 +114,8 @@ struct Job { face: i32, level: i32, x: i32, y: i32, page: u32, parentPage: u32, 
 // Per zone: hue shift (degrees), saturation and value factors, and 1 where it has a record.
 @group(0) @binding(4) var<storage, read> recipes: array<vec4f>;
 @group(0) @binding(5) var<storage, read_write> out: array<u32>;
+// The pages' ninth word, the strata (tilePages.ts, WP-2.74).
+@group(0) @binding(6) var<storage, read> pageStrata: array<u32>;
 ${cutStoreWgsl()}
 ${CUT_NORMALS_STORE_WGSL}
 
@@ -161,6 +163,7 @@ fn parentShown(i: i32, j: i32) -> f32 {
 }
 
 ${colorWgsl(reliefScale)}
+${STRATA_WGSL}
 // The zone's palette shift in global cell c (makeZoneShift).
 fn zoneShiftCell(rgb: vec3f, c: u32) -> vec3f {
   let cell = zoneCells[c];
@@ -211,6 +214,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   let mat = here.z;
   let water = select(-LAKE_DRY, max(-LAKE_DRY, level - h), level > NO_LAKE * 0.5);
   let forest = select(0.0, f32(mat >> 24u) * INV_255, h > 0.0);
+  let strataWord = pageStrata[job.page * u32(GRID) + u32(j * EDGE + i)];
 
   // The morph target: the parent's heights at the even vertices the vertex lies between.
   var ia = i;
@@ -264,6 +268,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
       parent = pageNormal(job.parentPage, qi + i / 2, qj + j / 2, up);
     }
     storeNormals(job.outBase + u32(v) * ${CUT_VERTEX_WORDS}u, own, parent);
+    out[job.outBase + u32(v) * ${CUT_VERTEX_WORDS}u + ${CUT_STRATA}u] = strataWord;
     return;
   }
   let o = v * OUT_FLOATS;
@@ -284,6 +289,8 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   out[o + 14] = bitcast<u32>(f32((mat >> 17u) & 15u) / 15.0);
   out[o + 15] = bitcast<u32>(f32((mat >> 21u) & 7u) / 7.0);
   out[o + 16] = bitcast<u32>(farm);
+  out[o + 17] = bitcast<u32>(strataS(strataWord));
+  out[o + 18] = bitcast<u32>(f32(strataCode(strataWord)));
 }
 `;
 }
@@ -360,7 +367,15 @@ export class TileMeshKernel {
     );
     this.gpu.dispatch(
       this.pipeline,
-      [this.pool.buffer, this.job, this.palette, this.zoneCells, this.recipes, out],
+      [
+        this.pool.buffer,
+        this.job,
+        this.palette,
+        this.zoneCells,
+        this.recipes,
+        out,
+        this.pool.strata,
+      ],
       [Math.ceil(TILE_VERTEX_COUNT / WORKGROUP_SIZE), 1, 1],
     );
     this.gpu.flush();

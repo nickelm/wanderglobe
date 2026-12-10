@@ -2,8 +2,9 @@
  * The GPU detail kernel against its CPU twin (WP-2.14b, D-079): the slots it writes for tiles
  * below the finest bake and for tiles with edits hold, at every vertex, the heights
  * `buildTileMesh` computes in float64 within a centimeter, and the rest of the slot within
- * float32 rounding; vertices two tiles share (same level, a coarser neighbor's surface, a face
- * seam) come out the same to the bit.
+ * float32 rounding, and its strata words (WP-2.74) the same rock codes with s within 10 cm;
+ * vertices two tiles share (same level, a coarser neighbor's surface, a face seam) come out the
+ * same to the bit.
  */
 import { describe, expect, it } from 'vitest';
 import { cubeFaceUvToDirection, directionToCubeFace } from '../../src/core/coords';
@@ -36,6 +37,7 @@ import { canopyLanes, TileDetailKernel } from '../../src/render/common/terrain/d
 import {
   CUT_EDGE,
   CUT_PLACES,
+  CUT_STRATA,
   CUT_VALUES,
   CUT_VERTEX_WORDS,
   CUT_VERTICES,
@@ -48,7 +50,8 @@ import { makeZoneShift } from '../../src/render/common/zoneLook';
 import { TILE_SEGMENTS, vertexSpacing } from '../../src/render/common/terrain/quadtree';
 import { finishWorld } from '../../src/world/finishWorld';
 import { buildGlobalWorld } from '../../src/world/globalPipeline';
-import { TileSynthesizer } from '../../src/world/gpu/tileSynth';
+import { decodeStrata, TileSynthesizer } from '../../src/world/gpu/tileSynth';
+import { bedSlopeTable } from '../../src/world/geology/layeredRock';
 import type { TileData } from '../../src/world/gpu/tileSynth';
 import { TilePagePool, TileSamplePool } from '../../src/world/gpu/tilePages';
 import { offsetPoint, TerrainEdits } from '../../src/world/edits';
@@ -237,6 +240,7 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
       edits,
       zoneShift,
       canopyClear: clear,
+      bedSlopes: g!.geology ? { table: bedSlopeTable(g!.geology), radius: R } : null,
     };
     const m = buildTileMesh(t, { data, parentData: parent?.data ?? null }, opts);
     const cpuWords = packCutVertices(m);
@@ -248,6 +252,7 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
       zones: zoneShift!.table,
       edits,
       octaves: (level) => renderDetailOctaves(level, R).length,
+      geology: g!.geology,
     });
     const out = g!.grid.gpu.storage(SLOT_BYTES, 'test.slot');
     const lanes = canopyLanes(t, R, clear);
@@ -268,7 +273,28 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
       slot,
       summary,
       normals: { cpu: normalsOf(cpuWords), slot: normalsOf(slotWords) },
+      strata: strataAgreement(cpuWords, slotWords),
     };
+  }
+
+  /**
+   * The strata words of two slots (WP-2.74): the vertices whose rock codes differ, the largest
+   * difference in s (m) where they agree, and how many carry a code.
+   */
+  function strataAgreement(a: Uint32Array, b: Uint32Array) {
+    let codes = 0;
+    let worst = 0;
+    let coded = 0;
+    for (let v = 0; v < CUT_VERTICES; v++) {
+      const x = decodeStrata(a[v * CUT_VERTEX_WORDS + CUT_STRATA]!);
+      const y = decodeStrata(b[v * CUT_VERTEX_WORDS + CUT_STRATA]!);
+      if (x.code !== y.code) codes++;
+      else if (x.code !== 0) {
+        coded++;
+        worst = Math.max(worst, Math.abs(x.s - y.s));
+      }
+    }
+    return { codes, worst, coded };
   }
 
   /** A slot's smooth normals per vertex (WP-2.42): own x, y, z, then the parent's. */
@@ -363,8 +389,13 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
     for (let level = 7; level <= MAX_TILE_LEVEL; level++) {
       const t = tileForDirection(top, level);
       expect(dataTileFor(t)).toEqual(d6);
-      const { cpu, slot, summary, m, normals } = await both(t, data!, 0, null, null, null);
+      const { cpu, slot, summary, m, normals, strata } = await both(t, data!, 0, null, null, null);
       worst = Math.max(worst, compare(t, cpu, slot, normals));
+      // The strata (WP-2.74): the same rock codes, s within a few centimeters (float32 against
+      // float64, and the words' 1/32 m).
+      expect(strata.codes).toBe(0);
+      expect(strata.coded).toBeGreaterThan(0);
+      expect(strata.worst).toBeLessThan(0.1);
       if (renderDetailOctaves(level, R).length > 0) detailed++;
       expect(Math.abs(summary.minHeight - m.minHeight)).toBeLessThan(BOUND);
       expect(Math.abs(summary.maxHeight - m.maxHeight)).toBeLessThan(BOUND);
