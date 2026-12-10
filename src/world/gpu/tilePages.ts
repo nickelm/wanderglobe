@@ -122,6 +122,10 @@ const NO_LAKE: f32 = ${NO_LAKE};
 const LAKE_DRY: f32 = ${f(LAKE_DRY)};
 const SHORE_CLAMP: f32 = ${f(SHORE_CLAMP)};
 const MARSH: u32 = ${TileCover.Marsh}u;
+// The density byte as one multiply by the reciprocal, rounded once: a true divide differs
+// by an ULP from what the backends compile "/ 255.0" into, and the CPU twin (tileMesh.ts,
+// densityByte) multiplies the same constant (D-431).
+const INV_255: f32 = 1.0 / 255.0;
 
 var<private> job: Job;
 
@@ -145,7 +149,7 @@ fn depth(x: i32, y: i32) -> f32 {
   let l = lake(x, y);
   return select(-LAKE_DRY, l - raw(x, y), l > NO_LAKE * 0.5);
 }
-fn density(m: u32) -> f32 { return f32(m >> 24u) / 255.0; }
+fn density(m: u32) -> f32 { return f32(m >> 24u) * INV_255; }
 fn vertexDir(i: i32, j: i32) -> vec3f {
   let n = TEXELS << u32(job.level);
   return tileSampleDir(job.face, job.x * TEXELS + i * STEP, job.y * TEXELS + j * STEP, n);
@@ -238,6 +242,8 @@ const STEP: u32 = ${PAGE_STEP}u;
 const STRIDE: u32 = ${TILE_STRIDE}u;
 const BORDER: u32 = ${TILE_BORDER}u;
 const BIG: f32 = 3.0e38;
+// The density byte as one multiply by the reciprocal, like the page kernel (D-431).
+const INV_255: f32 = 1.0 / 255.0;
 // Per thread: min and max overall and per quadrant, the forest maximum and the error.
 var<workgroup> acc: array<array<f32, 12>, ${WORKGROUP_SIZE}>;
 
@@ -294,7 +300,7 @@ fn main(@builtin(local_invocation_index) lid: u32, @builtin(workgroup_id) wid: v
         a[3u + q * 2u] = max(a[3u + q * 2u], shown);
       }
     }
-    if (h > 0.0) { a[10] = max(a[10], f32(e.z >> 24u) / 255.0); }
+    if (h > 0.0) { a[10] = max(a[10], f32(e.z >> 24u) * INV_255); }
   }
   acc[lid] = a;
   workgroupBarrier();

@@ -304,6 +304,18 @@ export function materialAt(data: TileData, fx: number, fy: number): number {
 }
 
 /**
+ * The forest density byte of a packed material word, decoded as the WGSL kernels decode it
+ * (`density`, `densityOf` and the mesh kernel's forest): one float32 multiply by the
+ * reciprocal of 255, rounded once. A true division `b / 255` differs by an ULP from the
+ * compiled `b / 255.0`, which the backends take as a multiply by the rounded reciprocal, so
+ * both sides take the multiply and agree bit for bit (D-431).
+ */
+export const INV_255 = Math.fround(1 / 255);
+export function densityByte(m: number): number {
+  return Math.fround((m >>> 24) * INV_255);
+}
+
+/**
  * The forest density at fractional data coordinates (fx, fy), bilinear between the four samples
  * round it (clamped into the border): the trees' density and the vertices', so the ground's
  * canopy under them follows the trees' contour, not the samples' squares (D-300).
@@ -319,7 +331,7 @@ export function forestDensityAt(data: TileData, fx: number, fy: number): number 
   const ty = y - y0;
   const m = data.material;
   const i = (y0 + TILE_BORDER) * TILE_STRIDE + x0 + TILE_BORDER;
-  const f = (k: number) => (m[k]! >>> 24) / 255;
+  const f = (k: number) => densityByte(m[k]!);
   return (
     (f(i) * (1 - tx) + f(i + 1) * tx) * (1 - ty) +
     (f(i + TILE_STRIDE) * (1 - tx) + f(i + TILE_STRIDE + 1) * tx) * ty
@@ -901,7 +913,7 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
       TILE_TEXELS + TILE_BORDER,
       Math.max(-TILE_BORDER, Math.round(doy + sy * dscale)),
     );
-    return (sources.data.material[(y + TILE_BORDER) * TILE_STRIDE + x + TILE_BORDER]! >>> 24) / 255;
+    return densityByte(sources.data.material[(y + TILE_BORDER) * TILE_STRIDE + x + TILE_BORDER]!);
   };
   // Vertices in a clearing (widened by half a vertex spacing, so a road between two
   // vertices clears one) count as unforested: the shell slopes down to road lanes and
