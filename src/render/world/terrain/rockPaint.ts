@@ -70,10 +70,10 @@ type V4 = Node<'vec4'>;
 /** Tuning, chosen for look. Lengths in meters. */
 export const ROCK_PAINT = {
   /** Saturation's factor on P-040's shades (HSV), for colored ranges (D-406). */
-  saturation: 1.3,
+  saturation: 1.5,
   /** Saturation added on top (HSL), so near-gray rock takes its hue too, and lightness's factor. */
-  chroma: 0.08,
-  lightness: 0.86,
+  chroma: 0.06,
+  lightness: 0.84,
   /** The three shades' spread round their mean, times this (bolder bands than P-040's table). */
   contrast: 1.8,
   /** A package of beds, one shade: this many beds, at least and at most these meters. */
@@ -105,13 +105,13 @@ export const ROCK_SHADES: readonly (readonly [number, number, number, number])[]
   [0x8f8a84, 0x6f6a66, 0xa9a39a, 0xc4beb4], // gneiss: pale bands
   [0x7c7f72, 0x646859, 0x8e8f80, 0xa7a99a], // schist: sheen
   [0x4f5660, 0x3e444d, 0x626a73, 0x343a42], // slate: blue-black
-  [0xe0dcd2, 0xcfc8ba, 0xede9e0, 0xb07a52], // quartzite: rust
+  [0xd2d7dc, 0xbcc3ca, 0xe4e8eb, 0xb07a52], // quartzite, cooler than P-040's (D-435): rust
   [0xece9e2, 0xd9d4ca, 0xf5f2ec, 0x9a968e], // marble: gray veins
   [0xc9a77a, 0xb48c5e, 0xd9be93, 0x6b4a36], // sandstone, buff: desert varnish
   [0x7a6e62, 0x5f564d, 0x8d8072, 0xa06a48], // shale: red shale
   [0xd8d2c2, 0xc4bdaa, 0xe6e1d3, 0xa9a69c], // limestone: rain streaks
   [0xe4ddcc, 0xd3c9b2, 0xefe9da, 0xe8c9b0], // dolomite: warm pink
-  [0xe2d8d0, 0xd0bfb4, 0xefe8e2, 0xc99a8e], // evaporite: gypsum white, salt pink
+  [0xe8d0c8, 0xd6b6aa, 0xf2e2dc, 0xc99a8e], // evaporite, pinker than P-040's (D-435): salt pink
   [0x3a3634, 0x2e2b2b, 0x4a3f3a, 0x6a4a3a], // basalt: rust flow tops
   [0xc9b68a, 0xb59e6e, 0xd9c9a2, 0xc99e8a], // tuff: pink ignimbrite
   [0x5f6e57, 0x4c5a47, 0x7b8564, 0x9a6a3e], // serpentine: rust
