@@ -156,7 +156,13 @@ import { FrameTimeOverlay } from './frameTimeOverlay';
 import { FixedStep } from './input/fixedStep';
 import { InputManager } from './input/inputManager';
 import { FreeCamera, parseCam } from './freeCamera';
-import { nearestPlace, PLACE_LABELS, placeRegistry, resolveGoto } from './places';
+import { nearestPlace, PLACE_LABELS, placeRegistry, resolveGoto, SIGHT_KINDS } from './places';
+import {
+  findLandformSites,
+  highestSummit,
+  landformsOnTiles,
+  summitOnTiles,
+} from '../world/geology/landformSites';
 import type { Place } from './places';
 import { PlacesPanel } from './placesPanel';
 import type { PlaceFilter } from './placesPanel';
@@ -874,6 +880,18 @@ async function main(): Promise<void> {
   let lastJump = -1;
   /** `?goto=<kind>[:n]`, an index or a name: a place to jump to once the world is ready. */
   let pendingGoto = query.get('goto');
+  /** Whether the summit and the landforms are still being checked on the tiles (WP-2.85). */
+  let sightsPending = false;
+  /** `?goto=` once the world is ready; the summit and the landforms once they are checked. */
+  const jumpPending = () => {
+    if (!pendingGoto) return;
+    const p = resolveGoto(pendingGoto, places);
+    const sight = (k: string) => SIGHT_KINDS.some((x) => k.toLowerCase().startsWith(x));
+    if (sightsPending && (!p || SIGHT_KINDS.includes(p.kind) || sight(pendingGoto))) return;
+    pendingGoto = null;
+    if (p) goToPlace(p);
+    else notice('No such place in this world (?goto=)');
+  };
   /** Jumps the free camera to a place's view. */
   const goToPlace = (p: Place) => {
     if (!globe.terrainReady) return;
@@ -1229,7 +1247,26 @@ async function main(): Promise<void> {
         new Map(terrain.wonders.map((w) => [w.feature, w.dir])),
       );
       if (alignments) stations.push(...roadStations(alignments, params.radius));
-      places = placeRegistry({
+      // The highest summit and the layered rock's landforms near the roads (WP-2.85), from the
+      // geology record and the global grid; the summit's top from a few tiles once they are read.
+      const sights0 = performance.now();
+      const summit = highestSummit(global.height, global.n, params.radius);
+      const landforms = global.geology
+        ? findLandformSites({
+            radius: params.radius,
+            height: global.height,
+            n: global.n,
+            lakeDepth: global.finish.drainage.lakeDepth,
+            basinCell: global.finish.drainage.basinCell,
+            forest: global.finish.forest,
+            geology: global.geology,
+            roads: gw.graph.roads,
+          })
+        : [];
+      console.info(
+        `Places: the highest summit and ${landforms.length} landforms in ${(performance.now() - sights0).toFixed(0)} ms`,
+      );
+      const placeWorld = {
         radius: params.radius,
         alignments,
         bridges: alignments
@@ -1241,7 +1278,34 @@ async function main(): Promise<void> {
         graph: gw.graph,
         heightAt: globalMapSampler(global.height, global.n),
         wonderSites: new Map(terrain.wonders.map((w) => [w.feature, w.dir])),
-      });
+        summit,
+        landforms,
+      };
+      // The summit's top and viewpoint, and the landforms' viewpoints, checked on a few tiles
+      // (the global grid misses the kernel's ridges, a road's sidehill and the forest); a
+      // `?goto=` of those kinds waits for them.
+      const sightSynth = synth;
+      sightsPending = !!sightSynth;
+      if (sightSynth)
+        void (async () => {
+          const t0 = performance.now();
+          const s = summit ? await summitOnTiles(sightSynth, summit, params.radius) : null;
+          const seen = await landformsOnTiles(sightSynth, landforms, params.radius);
+          if (synth !== sightSynth) return;
+          console.info(
+            `Places: the summit and ${seen.length} of ${landforms.length} landforms checked on the tiles in ${(performance.now() - t0).toFixed(0)} ms`,
+          );
+          places = placeRegistry({ ...placeWorld, summit: s, landforms: seen });
+          lastJump = -1;
+          panel.setPlaces(places);
+          start.setPlaces(places);
+          sightsPending = false;
+          jumpPending();
+        })().catch((e: unknown) => {
+          sightsPending = false;
+          console.warn('Places on the tiles:', e);
+        });
+      places = placeRegistry(placeWorld);
       lastJump = -1;
       panel.setPlaces(places);
       start.setPlaces(places);
@@ -1303,12 +1367,7 @@ async function main(): Promise<void> {
         }
       }
       // `?goto=`: the free camera at a place.
-      if (pendingGoto) {
-        const p = resolveGoto(pendingGoto, places);
-        pendingGoto = null;
-        if (p) goToPlace(p);
-        else notice('No such place in this world (?goto=)');
-      }
+      jumpPending();
     };
     map.setGraph(null);
     const key = worldKey(params, resolution, globalN);

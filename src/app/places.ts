@@ -16,6 +16,13 @@
  *   grows with the span, a little above the deck and looking at its middle.
  * - **Natural wonders**: the graph's chosen wonders, from their observer stations
  *   (`wonderStations`).
+ * - **The highest summit** (WP-2.85): the global grid's highest cell (`highestSummit`), its top
+ *   and viewpoint read from a few tiles once the synthesizer is up (`summitOnTiles`): from 12 to
+ *   30 km out, 1 to 3 km under the top, where it stands highest over the skyline round it.
+ * - **Cuestas, hogbacks, mesa edges and buttes** (WP-2.85): the landforms the layered rock cuts
+ *   near the roads (`findLandformSites`, from the geology record and the global grid), each from
+ *   the road at `LANDFORM_VIEW.eye` m, looking at its face; their viewpoints are checked on the
+ *   tiles once the synthesizer is up (`landformsOnTiles`), and those none sees are left out.
  * - **Named features** with a position (peaks, ranges, lakes, islands, hills, plains,
  *   plateaus, deserts, forests, wetlands, rivers, straits, salt flats), from `FEATURE_VIEW`
  *   out on the side whose ground is lowest, looking at the feature's anchor.
@@ -43,6 +50,8 @@ import {
   WONDER_KIND_NAMES,
 } from '../world/graph/graph';
 import type { WorldGraph } from '../world/graph/graph';
+import { ROCK_KIND_NAMES } from '../world/geology/rocks';
+import type { LandformKind, LandformSite, Summit } from '../world/geology/landformSites';
 import { STRUCTURE } from '../world/networks/alignment';
 import { alignedPoint } from '../world/networks/alignments';
 import type { Alignments, NetworkBridges } from '../world/networks/alignments';
@@ -54,6 +63,11 @@ export const PLACE_KINDS = [
   'rope',
   'timber',
   'wonder',
+  'summit',
+  'cuesta',
+  'hogback',
+  'mesa',
+  'butte',
   'feature',
   'city',
   'town',
@@ -67,6 +81,11 @@ export const PLACE_LABELS: Record<PlaceKind, string> = {
   rope: 'rope bridge',
   timber: 'timber bridge',
   wonder: 'natural wonder',
+  summit: 'highest summit',
+  cuesta: 'cuesta',
+  hogback: 'hogback',
+  mesa: 'mesa edge',
+  butte: 'butte',
   feature: 'named feature',
   city: 'city',
   town: 'town',
@@ -125,12 +144,17 @@ export interface PlaceWorld {
   heightAt?: (d: Readonly<Vec3d>) => number;
   /** Where the tiles shape each wonder, by feature id. */
   wonderSites?: ReadonlyMap<number, readonly [number, number, number]>;
+  /** The world's highest summit and its viewpoint (`highestSummit`), where found. */
+  summit?: Summit | null;
+  /** The landforms the layered rock cuts near the roads (`findLandformSites`), where found. */
+  landforms?: readonly LandformSite[] | null;
 }
 
 /** A kind of place: what it is called and how its places are found. */
 export interface PlaceSource {
   kind: PlaceKind;
-  collect(w: PlaceWorld): Omit<Place, 'kind' | 'label'>[];
+  /** The places; one may name its own label (else its name, or its kind and number). */
+  collect(w: PlaceWorld): (Omit<Place, 'kind' | 'label'> & { label?: string })[];
 }
 
 /**
@@ -519,6 +543,94 @@ const townSource = (kind: 'city' | 'town'): PlaceSource => ({
   },
 });
 
+/** How the landforms are framed: the eye `eye` m over the road, the pitch within ±`pitch` rad. */
+export const LANDFORM_VIEW = { eye: 2, pitch: 15 * DEG };
+
+/** Meters as a list shows them: 10,874 m. */
+const meters = (m: number) => `${Math.round(m).toLocaleString('en-US')} m`;
+
+/**
+ * The world's highest summit: from its viewpoint some kilometers out (`summitView`), looking at
+ * the top, its height as the tiles draw it once they have been read (`Summit.tile`), else the
+ * global grid's; a walk starts below the top on its gentlest side.
+ */
+const summitSource: PlaceSource = {
+  kind: 'summit',
+  collect: (w) => {
+    const s = w.summit;
+    if (!s) return [];
+    const R = w.radius;
+    const top = s.tile ?? { at: s.at, height: s.height };
+    const eye = s.eye.clone().scale(R + s.eyeGround + s.eyeHeight);
+    const target = top.at.clone().scale(R + top.height);
+    return [
+      {
+        name: '',
+        label: 'the highest summit',
+        description: `${s.tile ? '' : 'about '}${meters(s.tile ? top.height : Math.round(top.height / 100) * 100)}, the tallest mountain of the world, seen from ${(s.distance / 1000).toFixed(0)} km`,
+        position: top.at.clone(),
+        view: lookFrom(eye, target, R, s.eyeHeight),
+        walk: walkFacing(s.walk, top.at),
+      },
+    ];
+  },
+};
+
+/** The landform kinds as the place kinds name them. */
+const LANDFORM_PLACE: Record<LandformKind, PlaceKind> = {
+  cuesta: 'cuesta',
+  hogback: 'hogback',
+  'mesa-edge': 'mesa',
+  butte: 'butte',
+};
+
+/** What a landform's line says: its kind, its rocks and its beds. */
+export function landformDescription(s: LandformSite): string {
+  const cap = ROCK_KIND_NAMES[s.cap] ?? 'rock';
+  const soft = ROCK_KIND_NAMES[s.soft] ?? 'rock';
+  const dip = `${Math.max(1, Math.round(s.dip / DEG))}°`;
+  const from = `seen from a road ${(s.distance / 1000).toFixed(1)} km off`;
+  switch (s.kind) {
+    case 'cuesta':
+      return `a cuesta of ${cap} over ${soft}, its beds dipping ${dip}, ${from}`;
+    case 'hogback':
+      return `a hogback of ${cap} over ${soft}, its beds dipping ${dip}, ${from}`;
+    case 'mesa-edge':
+      return `a mesa edge of ${cap} over ${soft} on flat beds, ${from}`;
+    case 'butte':
+      return `a butte capped with ${cap} over ${soft}, ${from}`;
+  }
+}
+
+/**
+ * The landforms of one kind the layered rock cuts (`findLandformSites`): from the road at
+ * walking height, looking at the landform's face halfway up to its top.
+ */
+const landformSource = (kind: PlaceKind): PlaceSource => ({
+  kind,
+  collect: (w) => {
+    const R = w.radius;
+    return (w.landforms ?? [])
+      .filter((s) => LANDFORM_PLACE[s.kind] === kind)
+      .map((s) => {
+        const eye = s.eye.clone().scale(R + s.eyeGround + LANDFORM_VIEW.eye);
+        const target = s.at.clone().scale(R + s.aim);
+        const view = lookFrom(eye, target, R, LANDFORM_VIEW.eye);
+        view.pitch = Math.max(-LANDFORM_VIEW.pitch, Math.min(LANDFORM_VIEW.pitch, view.pitch));
+        return {
+          name: '',
+          description: landformDescription(s),
+          position: s.at.clone(),
+          view,
+          walk: walkFacing(s.eye, s.at),
+        };
+      });
+  },
+});
+
+/** The kinds whose places are checked on the tiles after start (the summit and the landforms). */
+export const SIGHT_KINDS: readonly PlaceKind[] = ['summit', 'cuesta', 'hogback', 'mesa', 'butte'];
+
 /** The kinds of place, in the lists' order: a new kind is an entry here. */
 export const PLACE_SOURCES: readonly PlaceSource[] = [
   portalSource,
@@ -527,6 +639,11 @@ export const PLACE_SOURCES: readonly PlaceSource[] = [
   bridgeSource('rope'),
   bridgeSource('timber'),
   wonderSource,
+  summitSource,
+  landformSource('cuesta'),
+  landformSource('hogback'),
+  landformSource('mesa'),
+  landformSource('butte'),
   featureSource,
   townSource('city'),
   townSource('town'),
@@ -539,9 +656,9 @@ export function placeRegistry(w: PlaceWorld): Place[] {
     const list = src.collect(w);
     list.forEach((p, n) =>
       out.push({
-        kind: src.kind,
-        label: p.name || `${PLACE_LABELS[src.kind]} ${n}`,
         ...p,
+        kind: src.kind,
+        label: p.label ?? (p.name || `${PLACE_LABELS[src.kind]} ${n}`),
       }),
     );
   }
