@@ -69,6 +69,12 @@
  *          interleaved over n rounds (tools/precip.preview.ts times them on a plain scene),
  *        VIEWS=geology the geology stations of WP-2.69 (GEOLOGY_VIEWS, GEO_SHOTS, GEO_KINDS;
  *          tools/geologyStations.preview.ts lays them out),
+ *        VIEWS=places frames places of the app's Places list (src/app/places.ts) as its jump
+ *          does, from the place's view: PLACES=kind:n,… (default summit:0,cuesta:0,hogback:0,
+ *          mesa:0,butte:0; a kind alone is its first; `kind:all` every one), PLACE_TIME local
+ *          hours (11), PLACE_WALK=1 also from the walk's start at 2 m facing the place; files
+ *          render-<seed>-place-<kind><n>[-walk].png; the highest summit from the level-6 tiles
+ *          (WP-2.85),
  *        VIEWS=portal frames tunnel portals from the road as the app's Places jump does
  *          (PORTAL=n or a list, default 0; even n a tunnel's entry, odd its exit; PORTAL_TIME
  *          local hours, 14), with ALIGNMENTS=path; files render-<seed>-portal<n>.png;
@@ -186,7 +192,14 @@ import {
 } from '../src/world/gpu/tileSynth';
 import { alignmentCorridors } from '../src/world/networks/alignments';
 import { bridgeRecords } from '../src/render/world/infra/bridgeRecords';
-import { PORTAL_VIEW, portalView, viewPose } from '../src/app/places';
+import { placeRegistry, placesOf, PORTAL_VIEW, portalView, viewPose } from '../src/app/places';
+import type { Place, PlaceKind } from '../src/app/places';
+import {
+  findLandformSites,
+  highestSummit,
+  landformsOnTiles,
+  summitOnTiles,
+} from '../src/world/geology/landformSites';
 import { bearing } from '../src/app/bench/path';
 import { Walker, WalkerFigure, WALKER_INSET, WALKER_RIG } from '../src/app/walker';
 import {
@@ -366,6 +379,8 @@ export interface PreviewView {
   study?: { row: number; col: number };
   /** The nth tunnel portal of the aligned roads, framed from the road (VIEWS=portal, PORTAL=n). */
   portal?: number;
+  /** A place of the Places list (VIEWS=places): its kind, its index ('all' expands), the walk's start. */
+  place?: { kind: PlaceKind; index: number; walk?: boolean };
   /**
    * A bridge of the aligned roads (VIEWS=bridge, WP-2.55a): record `index` (BRIDGE; default the
    * longest), framed from `back` m to its side, 4 m over the ground, looking at its middle.
@@ -2427,6 +2442,34 @@ it('renders preview views', async () => {
           detail: true,
         }))
       : []),
+    // VIEWS=places (WP-2.85): places of the Places list from their views, as the app jumps.
+    ...(!map && wanted.split(',').includes('places')
+      ? env('PLACES', 'summit:0,cuesta:0,hogback:0,mesa:0,butte:0')
+          .split(',')
+          .flatMap((e): PreviewView[] => {
+            const [k, nText] = e.split(':');
+            const kind = k as PlaceKind;
+            const counts = nText === 'all' ? 8 : 1;
+            return Array.from({ length: counts }, (_, q) =>
+              nText === 'all' ? q : Number(nText ?? 0),
+            ).flatMap((index) =>
+              [false, ...(process.env.PLACE_WALK === '1' ? [true] : [])].map(
+                (walk): PreviewView => ({
+                  name: `place-${kind}${index}${walk ? '-walk' : ''}`,
+                  dLat: 0,
+                  dLon: 0,
+                  altitude: 0,
+                  tilt: 0,
+                  heading: 0,
+                  localTime: Number(env('PLACE_TIME', '11')),
+                  weather: 'clear',
+                  place: { kind, index, walk },
+                  detail: true,
+                }),
+              ),
+            );
+          })
+      : []),
     ...(!map && wanted.split(',').includes('portal') && !process.env.PORTAL_DIST
       ? env('PORTAL', '0')
           .split(',')
@@ -2621,6 +2664,39 @@ it('renders preview views', async () => {
     // generator11 draw those generators' tiles (tools/tileTuning.ts).
     tuning: tileTuningFromEnv(),
   });
+  // The Places list's summit and landforms (VIEWS=places, WP-2.85), as the app finds them.
+  let placesCache: Place[] | null = null;
+  const placesList = async (): Promise<Place[]> => {
+    if (placesCache) return placesCache;
+    const t0 = performance.now();
+    const found = highestSummit(global.height, global.n, params.radius);
+    const summit = found ? await summitOnTiles(synth, found, params.radius) : null;
+    const found2 = global.geology
+      ? findLandformSites({
+          radius: params.radius,
+          height: global.height,
+          n: global.n,
+          lakeDepth: global.finish.drainage.lakeDepth,
+          basinCell: global.finish.drainage.basinCell,
+          forest: global.finish.forest,
+          geology: global.geology,
+          roads: built.graph.roads,
+        })
+      : [];
+    const landforms = await landformsOnTiles(synth, found2, params.radius);
+    placesCache = placeRegistry({
+      radius: params.radius,
+      alignments: null,
+      graph: null,
+      heightAt: globalMapSampler(global.height, global.n),
+      summit,
+      landforms,
+    });
+    console.log(
+      `places: the summit and ${landforms.length} of ${found2.length} landforms in ${(performance.now() - t0).toFixed(0)} ms`,
+    );
+    return placesCache;
+  };
   // The finest bake's ground under a direction, bilinear in its level-6 tile (the `ground` poses).
   const bakedGround = async (d: Vec3d): Promise<number> => {
     const key = tileForDirection(d, MAX_BAKED_LEVEL);
@@ -3709,6 +3785,34 @@ it('renders preview views', async () => {
       view.midwinter && target
         ? { ...view, day: Math.sign(target.y) === Math.sign(main.y) ? 150 : 335 }
         : view;
+    // A place of the Places list (VIEWS=places): the app's view of it, or its walk's start.
+    if (v.place) {
+      const list = placesOf(await placesList(), v.place.kind);
+      const p = list[v.place.index];
+      if (!p) {
+        console.log(`${v.name}: no ${v.place.kind} ${v.place.index} in this world; skipped`);
+        continue;
+      }
+      const at = v.place.walk ? p.walk.spot : p.view.spot;
+      // The walk's shot looks at the place's ground from 2 m.
+      const walkPitch = v.place.walk
+        ? Math.atan2(
+            (await bakedGround(p.position.clone())) - (await bakedGround(at.clone())) - 2,
+            Math.max(1, Math.acos(Math.min(1, at.dot(p.position))) * params.radius),
+          )
+        : 0;
+      v.pose = {
+        lat: Math.asin(Math.max(-1, Math.min(1, at.y))),
+        lon: Math.atan2(at.x, at.z),
+        heading: v.place.walk ? p.walk.heading : p.view.heading,
+        pitch: v.place.walk ? Math.max(-20 * DEG, Math.min(30 * DEG, walkPitch)) : p.view.pitch,
+        height: v.place.walk ? 2 : p.view.height,
+      };
+      const q = p.position;
+      console.log(
+        `${v.name}: ${p.label}, ${p.description}; at ${(Math.asin(q.y) / DEG).toFixed(3)}°, ${(Math.atan2(q.x, q.z) / DEG).toFixed(3)}°; eye ${(v.pose.lat / DEG).toFixed(3)}°, ${(v.pose.lon / DEG).toFixed(3)}°, ${v.pose.height} m up, heading ${(v.pose.heading / DEG).toFixed(0)}°, pitch ${(v.pose.pitch / DEG).toFixed(1)}°`,
+      );
+    }
     const o = scene.orbit;
     if (target) {
       // Stand back from the target, south of it, looking north.
