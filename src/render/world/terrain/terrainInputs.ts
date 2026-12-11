@@ -18,6 +18,9 @@ import { InterpolationSamplingType, Vector3, Vector4 } from 'three/webgpu';
 import type { Mesh, Node, StorageBufferAttribute } from 'three/webgpu';
 import {
   attribute,
+  max,
+  min,
+  select,
   float,
   If,
   instanceIndex,
@@ -84,6 +87,12 @@ export interface TerrainInputs {
    * `STRATA_INTRUSION` plus an intrusion's rock; tileSynth.ts, `decodeStrata`).
    */
   strata: Node<'vec2'>;
+  /**
+   * Where rock codes meet (WP-2.88, D-450): the other code round the triangle's first vertex
+   * (flat; its own where none differs) and the vertex's code interpolated over the triangle, so a
+   * pixel finds how far it lies toward each of the two; absent on meshes.
+   */
+  contact?: Node<'vec2'>;
   /** The tile as (cube face, level, x, y). */
   tile: V4;
   /** The tile's morph (0 the parent's surface, 1 its own). */
@@ -337,10 +346,37 @@ export function cutInputs(
   );
   // One varying with the landform masks, one flat with the morph: 16 locations between stages.
   const landformS = varying(vec4(vec(CUT_LAYOUT.landform), sMorphed), `${prefix}Landform`) as V4;
-  const morphCode = flat(
-    vec2(meta.y, float(strataWord(vid).shiftRight(uint(STRATA_S_BITS)))),
-    'MorphCode',
-  ) as unknown as Node<'vec2'>;
+  // The rock code, and the other code among the eight grid neighbors (WP-2.88, D-450): the
+  // highest that differs, else the lowest, else its own. A triangle's vertices are all
+  // neighbors of its first, so a triangle of two codes holds the first's code and this one.
+  const codeAt = (v: I) => float(strataWord(v).shiftRight(uint(STRATA_S_BITS)));
+  const ownCode = codeAt(vid);
+  const clampEdge = (k: I, d: number) =>
+    (d < 0
+      ? select(k.add(d).lessThan(0), int(0), k.add(d))
+      : d > 0
+        ? select(k.add(d).greaterThan(S), int(S), k.add(d))
+        : k) as I;
+  // Pure expressions: this runs outside a shader function, where assignments do not record.
+  let lo: F = ownCode as F;
+  let hi: F = ownCode as F;
+  for (const [di, dj] of [
+    [-1, -1],
+    [0, -1],
+    [1, -1],
+    [-1, 0],
+    [1, 0],
+    [-1, 1],
+    [0, 1],
+    [1, 1],
+  ] as const) {
+    const c = codeAt(clampEdge(j, dj).mul(CUT_EDGE).add(clampEdge(i, di)) as I);
+    lo = min(lo, c) as F;
+    hi = max(hi, c) as F;
+  }
+  const otherCode = select(hi.greaterThan(ownCode), hi, lo);
+  const morphCode = flat(vec3(meta.y, ownCode, otherCode), 'MorphCode') as unknown as V3;
+  const colorCode = varying(vec4(vec(CUT_LAYOUT.color), ownCode), `${prefix}Color`) as V4;
   return {
     position: (exaggeration) => {
       const frame = face.mul(FRAME_VEC4S);
@@ -397,9 +433,11 @@ export function cutInputs(
     canopyEdge: slopeEdge.w as F,
     slope: slopeEdge.xyz as V3,
     normal,
-    color: varying(vec(CUT_LAYOUT.color), `${prefix}Color`) as V3,
+    // The color with the vertex's rock code (one location; WP-2.88).
+    color: colorCode.xyz as V3,
     landform: landformS.xyz as V3,
     strata: vec2(landformS.w, morphCode.y) as unknown as Node<'vec2'>,
+    contact: vec2(morphCode.z, colorCode.w) as unknown as Node<'vec2'>,
     tile: flat(key, 'Tile'),
     morph: morphCode.x as F,
     wrapped,

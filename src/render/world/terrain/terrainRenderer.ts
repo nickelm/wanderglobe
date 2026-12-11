@@ -1077,6 +1077,7 @@ export class TerrainRenderer {
           forest: surfaceAttr.w,
           landform: inputs.landform,
           strata: inputs.strata,
+          contact: inputs.contact,
           settled: this.habitability.sample(radial),
           fieldPoint: normalize(planet).mul(radius),
           distance,

@@ -446,6 +446,11 @@ export interface RockPaintInputs {
   face: F;
   /** The pixel's point (planet-centered, m; float32 is fine at the noise's kilometers). */
   point: V3;
+  /**
+   * Where two rock codes meet (WP-2.88, D-450): the code across the contact and how far (0..1)
+   * the color goes to the two codes' mean (`contactShare`); none away from a contact.
+   */
+  contact?: { other: F; share: F };
 }
 
 /** Value noise in [−1, 1] of cells `cell` m at `p` (not periodic; for kilometer scales). */
@@ -794,6 +799,32 @@ export class RockPaint {
           color.assign(mix(color, accent, share));
         });
       });
+      // A contact between two codes (WP-2.88, D-450): both sides go to the two columns' mean
+      // color at the line, so the colors meet in a blend wherever the line runs.
+      const contact = i.contact;
+      if (contact) {
+        If(contact.share.greaterThan(1e-3).and(known.greaterThan(0.5)), () => {
+          const meanOf = (c: F) => {
+            const m = vec3(...P.plain).toVar();
+            If(c.greaterThanEqual(STRATA_INTRUSION), () => {
+              m.assign(pal(c.sub(STRATA_INTRUSION).mul(TINTS) as F, 4).xyz);
+            }).ElseIf(c.greaterThan(0.5), () => {
+              m.assign(entry(int(c).sub(1).add(DOMAIN_MEANS_AT)).xyz);
+            });
+            return m;
+          };
+          const other = floor(contact.other.add(0.5)) as F;
+          color.assign(
+            mix(
+              color,
+              meanOf(code as F)
+                .add(meanOf(other))
+                .mul(0.5),
+              contact.share.min(1),
+            ),
+          );
+        });
+      }
       // Weathering: humid rock duller, darker and lichen-tinted.
       const humid = smoothstep(0.35, 0.8, i.moisture).toVar();
       const gray = dot(color, vec3(0.2126, 0.7152, 0.0722));

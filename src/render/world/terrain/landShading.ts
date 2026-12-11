@@ -69,6 +69,7 @@ import {
   sqrt,
   uint,
   uniform,
+  vec2,
   vec3,
 } from 'three/tsl';
 import { LAPSE_RATE } from '../../../world/climate';
@@ -125,6 +126,8 @@ export interface LandInputs {
    * (`TerrainInputs.strata`); without it rock is the plain gray.
    */
   strata?: Node<'vec2'>;
+  /** Where rock codes meet (`TerrainInputs.contact`; WP-2.88): the other code, the code interpolated. */
+  contact?: Node<'vec2'>;
 }
 
 /** What `LandShading.snowDepth` reads at a point of the drawn surface (WP-2.45). */
@@ -374,6 +377,13 @@ export const ROCK_FACE = {
   patchNoise: [0.0, 0.5] as [number, number],
   snow: [0.3, 0.5] as [number, number],
 };
+
+/**
+ * Where two rock codes meet (WP-2.88, D-450): the line between them is moved off the triangles'
+ * middle by the detail noise × `wander` (in shares of the triangle, kept `edge` from its edges),
+ * and both sides blend to the two columns' mean over `width` m either side, at least `pixels` px.
+ */
+export const ROCK_CONTACT = { wander: 0.4, edge: 0.1, width: 12, pixels: 1.5 };
 
 /** sRGB hex to a linear color. */
 function linearHex(h: number): Color {
@@ -789,6 +799,47 @@ export class LandShading {
     const lift = max(vegetated.mul(0.45), icy.mul(ICE_ROCK_LIFT)).add(soil.mul(ROCK_FACE.soilLift));
     const x = this.rockDecision(steep, noise).add(edge.rag) as F;
     return this.softEdge(x, lift.add(0.52) as F, SOFT_EDGE.thinRock, edge);
+  }
+
+  /**
+   * The rock code a pixel takes where two meet in a triangle (WP-2.88, D-450). `contact` is the
+   * other code round the triangle (flat) and the code interpolated over it: u, the share of the
+   * higher code, crosses a threshold moved by the detail noise, so the line runs through the
+   * triangles rather than along their edges and is the same on both triangles of an edge. Near the
+   * line both sides go to the two columns' mean over `ROCK_CONTACT.width` m (and at least
+   * `pixels` px), within the triangles that hold both codes, so no edge shows where the code
+   * flips.
+   */
+  rockContact(
+    strata: Node<'vec2'>,
+    contact: Node<'vec2'>,
+    noise: F,
+    meters: F,
+  ): { code: F; other: F; share: F } {
+    const own = floor(strata.y.add(0.5));
+    const other = floor(contact.x.add(0.5));
+    const lo = min(own, other).toVar();
+    const hi = max(own, other).toVar();
+    const two = hi.greaterThan(lo.add(0.5)).toVar();
+    const u = clamp(contact.y.sub(lo).div(max(hi.sub(lo), 1)), 0, 1).toVar();
+    // u's change per pixel, here in uniform control flow.
+    const du = fwidth(u).toVar();
+    const K = ROCK_CONTACT;
+    const th = clamp(noise.mul(K.wander).add(0.5), K.edge, 1 - K.edge).toVar();
+    // The blend's half width in u: meters over meters per unit of u, at least a few pixels,
+    // and inside the triangle (u stays from the threshold by at least `edge` at its edges).
+    const half = min(
+      max(du.mul(K.width).div(max(meters, 1e-3)), du.mul(K.pixels)),
+      min(th, float(1).sub(th)).mul(0.9),
+    );
+    const d = abs(u.sub(th));
+    const share = select(two, float(1).sub(smoothstep(0, max(half, 1e-5), d)), float(0));
+    const code = select(two.and(u.greaterThan(th)), hi, lo);
+    return {
+      code: select(two, code, own) as F,
+      other: select(code.equal(hi), lo, hi) as F,
+      share: share as F,
+    };
   }
 
   /** The decision `rockCover` thresholds, for its edge's width in meters (WP-2.42b). */
@@ -1482,9 +1533,14 @@ export class LandShading {
       const strata = i.strata;
       // The pixel's change in s, in uniform control flow (before the branch).
       const sWidth = (rooted ? rooted.footprint : fwidth(strata.x)) as F;
+      // Where two rock codes meet in a triangle (WP-2.88, D-450), the line between them follows
+      // the codes interpolated over it, moved by the detail noise, not the triangles' edges.
+      const c =
+        i.contact && !rooted ? this.rockContact(strata, i.contact, noise as F, meters as F) : null;
       If(rock.add(talus).greaterThan(0.002), () => {
         const r = this.rockPaint.sample({
-          strata,
+          strata: c ? (vec2(strata.x, c.code) as unknown as Node<'vec2'>) : strata,
+          contact: c ? { other: c.other, share: c.share } : undefined,
           sWidth: sWidth.toVar() as unknown as F,
           moisture,
           aridity: aridity as F,
