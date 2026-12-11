@@ -18,7 +18,7 @@
  *   same bytes, and the decision is integer arithmetic throughout, so the two agree on every
  *   stamp bit for bit.
  * - **Groups.** Drumlins, kettles and kames belong to glacial swarms (a lattice of about 6 km,
- *   each swarm a disk of 3 to 6 km whose density falls from its center); a swarm is a drumlin
+ *   each swarm a disk of 3.5 to 6 km, whole over its inner half and falling to its rim); a swarm is a drumlin
  *   swarm or a kame-and-kettle field, and draws its own axis, fan, density, grain and shape.
  *   Knolls gather in clusters (a lattice of a global cell). A district lattice of about 18 km
  *   sets which kind of swarm leads and how many swarms and clusters there are. Two drumlin
@@ -64,10 +64,10 @@ export const LANDFORM_STAMPS = {
   district: 18_000,
   /** Districts: the share of glacial swarms that are drumlin swarms, and of swarms present. */
   drumlinShare: [0.35, 0.85] as [number, number],
-  swarmShare: [0.45, 0.9] as [number, number],
+  swarmShare: [0.6, 0.95] as [number, number],
   clusterShare: [0.35, 0.9] as [number, number],
   /** The steepest flank (m/m) per kind on its soft or hard ground. */
-  flank: [0.36, 0.7, 0.45, 0.42],
+  flank: [0.4, 0.7, 0.45, 0.42],
   /** One stamp in fifty is large for its kind (P-039, Variation). */
   large: 1311,
   /** A kettle: its banks' slope above its water and the run of its fill, flat rim (m), reach (m). */
@@ -557,17 +557,18 @@ export function stampCandidate(
     (Math.floor(gj / L.district) + ds[1]) >>> 0,
     (face + ds[2]) >>> 0,
   );
-  // The group's center (jittered within the middle half of its cell) and radius (0.22 to 0.48
-  // of its cell), in 1/64 global cells.
+  // The group's center (jittered within the middle half of its cell) and radius (0.30 to 0.48
+  // of its cell), in 1/64 global cells; the intensity is whole over the inner half of its area
+  // and falls to 0 at its rim.
   const G64 = G * 64;
   const cx = si * G64 + Math.floor((G64 * (16384 + (u16(group[0]) >>> 1))) / 65536);
   const cy = sj * G64 + Math.floor((G64 * (16384 + (u16(group[1]) >>> 1))) / 65536);
-  const rs = Math.floor((G64 * (14418 + Math.floor((u16(group2[0]) * 17039) / 65536))) / 65536);
+  const rs = Math.floor((G64 * (19661 + Math.floor((u16(group2[0]) * 11796) / 65536))) / 65536);
   const dx = px - cx;
   const dy = py - cy;
   const d2 = dx * dx + dy * dy;
   const r2 = rs * rs;
-  let intensity = d2 >= r2 ? 0 : Math.floor(((r2 - d2) * 32767) / r2);
+  let intensity = d2 >= r2 ? 0 : Math.min(32767, Math.floor(((r2 - d2) * 65534) / r2));
   // The district: which swarms lead and how many groups there are.
   const t = LANDFORM_STAMPS;
   const share = (range: [number, number], bits: number) =>
@@ -690,14 +691,14 @@ export function stampShape(L: StampLayout, gates: Uint32Array, c: StampCandidate
   let waterRadius = 0;
   let waterDepth = 0;
   if (kind === LandformKind.Drumlin) {
-    const width = large ? 460 : clamp(125 * Math.exp(0.38 * zs) * grain, 70, 250);
+    const width = large ? 520 : clamp(170 * Math.exp(0.38 * zs) * grain, 90, 320);
     const elong = clamp(2 + 3 * unit(d4) + stretch, 2, 5);
-    const length = clamp(width * elong, 150, large ? 1150 : 900);
+    const length = clamp(width * elong, 200, large ? 1300 : 1000);
     const stoss = 0.34 + 0.1 * unit(d5);
     lengthUp = stoss * length;
     lengthDown = Math.min((1 - stoss) * length, room);
     halfWidth = width / 2;
-    const h = large ? 45 : clamp(18 * Math.exp(0.45 * (0.6 * zs + 0.8 * zh)) * grain, 8, 45);
+    const h = large ? 50 : clamp(24 * Math.exp(0.45 * (0.6 * zs + 0.8 * zh)) * grain, 8, 50);
     // Flanks: the profile (1 − e)^p is at most about 1.54 h / semi-axis steep.
     height = Math.min(h, (t.flank[kind]! * Math.min(halfWidth, lengthUp)) / 1.54);
     power = 1.7 + 0.6 * round;
@@ -711,7 +712,7 @@ export function stampShape(L: StampLayout, gates: Uint32Array, c: StampCandidate
     const turn = ((unit(u16(c.group2[1])) - 0.5) * 30 * Math.PI) / 180;
     const fan = (unit(hi16(c.group[0])) * 30 * Math.PI) / 180;
     const G64 = L.swarm * 64;
-    const rs = (G64 * (14418 + (u16(c.group2[0]) * 17039) / 65536)) / 65536;
+    const rs = (G64 * (19661 + (u16(c.group2[0]) * 11796) / 65536)) / 65536;
     const across = -Math.sin(flow + turn);
     const along = Math.cos(flow + turn);
     // The candidate's offset from the swarm's center (face axes, as east-north is close enough

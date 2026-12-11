@@ -131,13 +131,13 @@ fn lsCandidate(kind: u32, face: i32, i: i32, j: i32) -> LsCand {
   let cx = si * G64 + G64 * (16384u + ((c.g.x & 0xffffu) >> 1u)) / 65536u;
   let cy = sj * G64 + G64 * (16384u + ((c.g.y & 0xffffu) >> 1u)) / 65536u;
   c.center = vec2i(i32(cx), i32(cy));
-  let rs = i32(G64 * (14418u + (c.g2.x & 0xffffu) * 17039u / 65536u) / 65536u);
+  let rs = i32(G64 * (19661u + (c.g2.x & 0xffffu) * 11796u / 65536u) / 65536u);
   let dx = px - i32(cx);
   let dy = py - i32(cy);
   let d2 = dx * dx + dy * dy;
   let r2 = rs * rs;
   var inten = 0u;
-  if (d2 < r2) { inten = u32((r2 - d2) * 32767 / r2); }
+  if (d2 < r2) { inten = min(32767u, u32((r2 - d2) * 65534 / r2)); }
   if (knoll) {
     if ((c.g.z & 0xffffu) >= ${u(cs0)} + (c.dist.z & 0xffffu) * ${u(cs1)} / 65536u) { inten = 0u; }
   } else {
@@ -190,14 +190,14 @@ fn lsShape(kind: u32, face: i32, i: i32, j: i32, c: LsCand) -> LsShape {
   s.waterRadius = 0.0;
   s.waterDepth = 0.0;
   if (kind == 0u) {
-    let width = select(clamp(125.0 * exp(0.38 * zs) * grain, 70.0, 250.0), 460.0, large);
+    let width = select(clamp(170.0 * exp(0.38 * zs) * grain, 90.0, 320.0), 520.0, large);
     let elong = clamp(2.0 + 3.0 * lsUnit(d4) + stretch, 2.0, 5.0);
-    let length = clamp(width * elong, 150.0, select(900.0, 1150.0, large));
+    let length = clamp(width * elong, 200.0, select(1000.0, 1300.0, large));
     let stoss = 0.34 + 0.1 * lsUnit(d5);
     s.lUp = stoss * length;
     s.lDown = min((1.0 - stoss) * length, room);
     s.halfWidth = width / 2.0;
-    let hh = select(clamp(18.0 * exp(0.45 * (0.6 * zs + 0.8 * zh)) * grain, 8.0, 45.0), 45.0, large);
+    let hh = select(clamp(24.0 * exp(0.45 * (0.6 * zs + 0.8 * zh)) * grain, 8.0, 50.0), 50.0, large);
     s.height = min(hh, LS_FLANK[0] * min(s.halfWidth, s.lUp) / 1.54);
     s.power = 1.7 + 0.6 * round;
     let gx = clamp(c.center.x / 64, 0, ${L.n - 1});
@@ -206,7 +206,7 @@ fn lsShape(kind: u32, face: i32, i: i32, j: i32, c: LsCand) -> LsShape {
     let flow = f32((w1 >> 8u) & 0xffu) / 256.0 * 6.283185307;
     let turn = (lsUnit(c.g2.y & 0xffffu) - 0.5) * ${f((30 * Math.PI) / 180)};
     let fan = lsUnit(c.g.x >> 16u) * ${f((30 * Math.PI) / 180)};
-    let rs = f32(${L.swarm * 64}u) * (14418.0 + f32(c.g2.x & 0xffffu) * 17039.0 / 65536.0) / 65536.0;
+    let rs = f32(${L.swarm * 64}u) * (19661.0 + f32(c.g2.x & 0xffffu) * 11796.0 / 65536.0) / 65536.0;
     let across = -sin(flow + turn);
     let along = cos(flow + turn);
     let px = f32(i) / f32(sub) * 64.0 - f32(c.center.x);
