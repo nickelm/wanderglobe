@@ -26,13 +26,14 @@ import type { World } from './pipeline';
 import type { WeatherPreset } from './weather/presets';
 
 /**
- * Bump whenever generation output changes, so cached worlds are regenerated. 21: the tiles'
+ * Bump whenever generation output changes, so cached worlds are regenerated. 22: the landform
+ * stamps (drumlins, knolls, kames, kettle ponds; WP-2.63), so roads are aligned anew. 21: the tiles'
  * relief at 50 to 500 m, the band-pass gain and the hollows (WP-2.62), so roads are aligned
  * anew on the level-5 tiles that see it. 20: the mouths' re-cut, the throat, the short bores and
  * the ramps' tree clearings (WP-2.83a). 19 was claimed by both a branch (D-457) and WP-2.87 on
  * main (the named relief), so worlds cached at either 19 regenerate.
  */
-export const GENERATOR_VERSION = 21;
+export const GENERATOR_VERSION = 22;
 
 /** The database, its version and its object stores (tools/browser/page.mjs opens the same). */
 export const DB_NAME = 'wanderglobe-worlds';
