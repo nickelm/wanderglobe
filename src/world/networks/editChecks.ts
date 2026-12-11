@@ -19,6 +19,7 @@
  * Pure: no three.js.
  */
 import { tileForDirection, tileKeyString } from '../../core/tiles';
+import { CORRIDOR_SEGMENT_FIELDS, segmentNearest } from '../edits/corridor';
 import { Vec3d } from '../../core/vec3d';
 import { CHANNEL_PROTECTION, channelHold } from '../edits/channels';
 import type { TerrainEdits } from '../edits/terrainEdits';
@@ -60,6 +61,48 @@ export function openingHoles(
     return near.some((i) => insideOpening(o, i, p, R));
   };
 }
+
+/**
+ * What tears the ground at a step between `a` and `b` (1 cm apart), from the corridors:
+ * - `legs`: one corridor reaches both sides, its nearest segment a different, non-adjacent one
+ *   on each (two legs of a road, a hairpin's banks meeting on their medial line: P-042's
+ *   switchback case, for the stack's footprints, WP-2.92);
+ * - `reach`: a corridor reaches one side and not the other (an edit ending without its fade);
+ * - `other`: neither (a mouth's cap, a bore's hold, a channel).
+ */
+export function stepCause(
+  edits: TerrainEdits,
+  a: Readonly<Vec3d>,
+  b: Readonly<Vec3d>,
+): 'legs' | 'reach' | 'other' {
+  const lists = edits.tileLists(tileForDirection(a, 12));
+  if (!lists) return 'other';
+  const seg = edits.corridorTable;
+  const R = edits.radius;
+  let reach = false;
+  for (const g of lists.groups) {
+    const near = (d: Readonly<Vec3d>) => {
+      let best = -1;
+      let bestD = Infinity;
+      for (const s of g.ids) {
+        const n = segmentNearest(seg, s, d, R);
+        if (n.d < bestD) {
+          bestD = n.d;
+          best = s;
+        }
+      }
+      return best >= 0 && bestD < seg[best * CORRIDOR_SEGMENT_FIELDS + 11]! ? best : -1;
+    };
+    const sa = near(a);
+    const sb = near(b);
+    if (sa >= 0 && sb >= 0 && Math.abs(sa - sb) > 1) return 'legs';
+    if (sa >= 0 !== sb >= 0) reach = true;
+  }
+  return reach ? 'reach' : 'other';
+}
+
+/** A grade counts as over its class's maximum past this (m/m): the record's float32 rounding. */
+export const GRADE_SLACK = 0.0005;
 
 /** The grade bins' upper edges (m/m); the last bin is open. */
 export const GRADE_BINS = [0.02, 0.05, 0.08, 0.12, 0.14, 0.2, 0.25, 0.3] as const;
@@ -113,7 +156,8 @@ export function gradeHistograms(al: Alignments): GradeHistogram[] {
       } else if (st0 === STRUCTURE.Corridor && st1 === STRUCTURE.Corridor) {
         h.open[bin(g)]! += len;
         h.steepestOpen = Math.max(h.steepestOpen, g);
-        if (g > h.maxGrade) {
+        // Over the maximum by more than the profile's rounding (a stored float32 design).
+        if (g > h.maxGrade + GRADE_SLACK) {
           h.overOpen += len;
           over.set(c, (over.get(c) ?? 0) + len);
         }

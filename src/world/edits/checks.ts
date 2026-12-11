@@ -288,6 +288,9 @@ export interface StepHit {
   dir: Vec3d;
   jump: number;
   baseJump: number;
+  /** The ends of the last interval, 1 cm or less apart. */
+  a: Vec3d;
+  b: Vec3d;
 }
 
 /**
@@ -362,7 +365,13 @@ export function continuitySteps(
             const left = Math.abs(fb - fa);
             if (left > bound) {
               worst = Math.max(worst, left);
-              steps.push({ dir: w.at((ax + bx) / 2, (ay + by) / 2), jump: left, baseJump });
+              steps.push({
+                dir: w.at((ax + bx) / 2, (ay + by) / 2),
+                jump: left,
+                baseJump,
+                a: w.at(ax, ay),
+                b: w.at(bx, by),
+              });
             }
           }
         }

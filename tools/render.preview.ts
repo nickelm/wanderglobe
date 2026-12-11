@@ -501,7 +501,7 @@ type SeamAngle = (typeof SEAM_ANGLES)[number];
  * The edits' screenshot set (WP-2.91, VIEWS=seams): every portal, every cutting deeper than 5 m
  * and every abutment of the seed's benchmark sites (SEAM_SITES, default tools/bench/edits.json),
  * each from SEAM_ANGLES (road, above, side, back) at noon and with the sun 8° up to the side
- * (SEAM_TIMES=noon,low). SEAMS=a,b keeps the sites whose names hold one of those words, and
+ * (SEAM_TIMES=noon,low). SEAMS=a,b keeps the sites of those names (portal6, cutting0, arches-a), and
  * SEAMS_MAX (default 6) caps the sites, portals first: on lavapipe a frame takes minutes.
  */
 function seamViews(seed: string): PreviewView[] {
@@ -513,7 +513,7 @@ function seamViews(seed: string): PreviewView[] {
   const order = ['portal', 'cutting', 'abutment'];
   const sites = (all.seeds[seed]?.sites ?? [])
     .filter((s) => order.includes(s.kind))
-    .filter((s) => words.length === 0 || words.some((w) => s.name.includes(w)))
+    .filter((s) => words.length === 0 || words.includes(s.name))
     .sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind))
     .slice(0, Number(process.env.SEAMS_MAX ?? 6));
   const angles = (process.env.SEAM_ANGLES ?? SEAM_ANGLES.join(','))
@@ -3850,11 +3850,11 @@ it('renders preview views', async () => {
     let floor: number;
     if (site.kind === 'portal') {
       // The face nearest the site's position, so a record from other code frames the same place.
-      let best: { t: TunnelRecord; end: 0 | 1; d: number } | null = null;
-      for (const t of alignments ? tunnelRecords(alignments) : [])
+      let best: { t: TunnelRecord; k: number; end: 0 | 1; d: number } | null = null;
+      for (const [k, t] of (alignments ? tunnelRecords(alignments) : []).entries())
         for (const end of [0, 1] as const) {
           const d = tunnelPoint(t, t.portals[end], R).normalize().distanceTo(center) * R;
-          if (d < 150 && (!best || d < best.d)) best = { t, end, d };
+          if (d < 150 && (!best || d < best.d)) best = { t, k, end, d };
         }
       if (!best) return null;
       const face = best.t.portals[best.end];
@@ -3862,7 +3862,7 @@ it('renders preview views', async () => {
       target = tunnelPoint(best.t, face, R, 3);
       out = tunnelFrame(best.t, face).f.scale(best.end === 0 ? -1 : 1);
       console.log(
-        `${site.name}: the face of tunnel ${tunnelRecords(alignments!).indexOf(best.t)} end ${best.end}, ${best.d.toFixed(1)} m from the site`,
+        `${site.name}: the face of tunnel ${best.k} end ${best.end}, ${best.d.toFixed(1)} m from the site`,
       );
     } else {
       floor = await editedGround(center);

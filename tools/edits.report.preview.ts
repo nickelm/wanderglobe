@@ -61,6 +61,7 @@ import {
   GRADE_BINS,
   gradeHistograms,
   openingHoles,
+  stepCause,
 } from '../src/world/networks/editChecks';
 import {
   boreHolds,
@@ -254,6 +255,8 @@ it(
       spikes: SpikeHit[];
       steps: StepHit[];
       worstJump: number;
+      /** The steps by cause (`stepCause`): one corridor's legs, a corridor's reach, other. */
+      causes: { legs: number; reach: number; other: number };
       steep9: number;
       missed9: number;
       steep12: number;
@@ -294,6 +297,8 @@ it(
       const m12 = steepMissed(scan, twin, vertexSpacing(12, R));
       for (const s of spikes) mark(s.dir, 'spike', s.slopeBreak, w.name);
       for (const s of cont.steps.slice(0, 50)) mark(s.dir, 'step', s.jump, w.name);
+      const causes = { legs: 0, reach: 0, other: 0 };
+      for (const s of cont.steps) causes[stepCause(edits, s.a, s.b)]++;
       for (const d of m9.hits.slice(0, 40)) mark(d, 'material', 9, w.name);
       const res: WinResult = {
         name: w.name,
@@ -303,6 +308,7 @@ it(
         spikes,
         steps: cont.steps,
         worstJump: cont.worst,
+        causes,
         steep9: m9.steep,
         missed9: m9.missed,
         steep12: m12.steep,
@@ -395,6 +401,9 @@ it(
       spikesAtPortals: portals.reduce((a, r) => a + r.spikes.length, 0),
       steps: sum((r) => r.steps.length),
       worstJump: r2(results.reduce((a, r) => Math.max(a, r.worstJump), 0)),
+      stepsLegs: sum((r) => r.causes.legs),
+      stepsReach: sum((r) => r.causes.reach),
+      stepsOther: sum((r) => r.causes.other),
       steepArea: Math.round(sum((r) => r.steep12)),
       missed9: Math.round(sum((r) => r.missed9)),
       missed12: Math.round(sum((r) => r.missed12)),
@@ -449,7 +458,8 @@ it(
       `| spikes | clusters on the 1 m raster, break > ${threshold.toFixed(2)} (base q${EDIT_CHECKS.baseQuantile} ${baseQ.toFixed(3)}) | ${summary.spikes} (${summary.spikesAtPortals} at portals) |`,
     );
     md.push(
-      `| continuity | jumps > ${EDIT_CHECKS.continuityJump} m between 0.25 m samples; worst | ${summary.steps}; ${summary.worstJump} m |`,
+      `| continuity | jumps > ${EDIT_CHECKS.continuityJump} m between 0.25 m samples, still over it across 1 cm; worst | ${summary.steps}; ${summary.worstJump} m |`,
+      `| continuity | the steps by cause: one corridor's legs, a corridor's reach, other | ${summary.stepsLegs}, ${summary.stepsReach}, ${summary.stepsOther} |`,
     );
     md.push(
       `| formation | road on the ground > 1 m off its design: at mouths, junctions, elsewhere (m) | ${summary.fidelity.mouthOver1}, ${summary.fidelity.junctionOver1}, ${summary.fidelity.plainOver1} |`,
@@ -501,7 +511,7 @@ it(
       md.push(`Most over the maximum: ${worstLinks.slice(0, 12).join('; ')}.`, '');
     md.push('## Windows', '');
     md.push(
-      '| window | kind | link | at (lat, lon) | spikes (worst break, lift) | steps (worst jump) | soil on rock L9 / L12 (m²) | face L12: axis, lip, hang | slit L12 / L9 (m) | passage L12 |',
+      '| window | kind | link | at (lat, lon) | spikes (worst break, lift) | steps (worst jump; legs, reach, other) | soil on rock L9 / L12 (m²) | face L12: axis, lip, hang | slit L12 / L9 (m) | passage L12 |',
     );
     md.push('| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |');
     for (const r of results) {
@@ -511,7 +521,7 @@ it(
       const g12 = r.gaps?.levels[12];
       const g9 = r.gaps?.levels[9];
       md.push(
-        `| ${r.name} | ${r.kind} | ${r.link} | ${r.at} | ${sp} | ${r.steps.length} (${r.worstJump.toFixed(2)}) | ${Math.round(r.missed9)} / ${Math.round(r.missed12)} | ` +
+        `| ${r.name} | ${r.kind} | ${r.link} | ${r.at} | ${sp} | ${r.steps.length} (${r.worstJump.toFixed(2)}; ${r.causes.legs}, ${r.causes.reach}, ${r.causes.other}) | ${Math.round(r.missed9)} / ${Math.round(r.missed12)} | ` +
           (g12
             ? `${g12.faceAxis.toFixed(2)}, ${g12.faceLip.toFixed(2)}, ${g12.faceHang.toFixed(2)} | ${g12.slit.toFixed(2)} / ${g9!.slit.toFixed(2)} | ${g12.passage.toFixed(2)} |`
             : ' | | |'),
@@ -576,7 +586,11 @@ it(
       JSON.stringify(
         {
           summary,
-          windows: results.map((r) => ({ ...r, spikes: r.spikes.length, steps: r.steps.length })),
+          windows: results.map((r) => ({
+            ...r,
+            spikes: r.spikes.length,
+            steps: r.steps.length,
+          })),
           marks,
         },
         null,
