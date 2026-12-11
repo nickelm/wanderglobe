@@ -181,7 +181,7 @@ import {
   parseCoverPaint,
   setCoverPaint,
 } from '../render/world/ground/coverPaint';
-import { parseObjectPaint, setObjectPaint } from '../render/common/models/materialPaint';
+import { parseObjectPaint, setObjectPaint, setTunnelGrowth } from '../render/common/models/materialPaint';
 import { setObjectShadows } from '../render/world/lighting/objectShadow';
 import { StartScreen } from './startScreen';
 import type { SaveSummary } from './startScreen';
@@ -373,6 +373,9 @@ async function main(): Promise<void> {
   // WP-2.55a: ?paintObjects=off draws houses, walls, the settlement kit and bridges without
   // their material textures, as before the package.
   if (query.has('paintObjects')) setObjectPaint(parseObjectPaint(query.get('paintObjects')));
+  // WP-2.54b: ?growth=off draws the tunnels' lichen and moss out (the bore's and the throats'),
+  // to tell their shimmer under motion apart from the mouths' rim in the inside flicker.
+  if (query.has('growth')) setTunnelGrowth(query.get('growth') !== 'off');
   // WP-2.55b: ?softForms=off draws the objects' flat facets and per-face colors, as before.
   setSoftForms(viewParams.softForms);
   // WP-2.78: ?shadows=off draws no objects' shadows; ?shadows=trees,buildings,cover,walker

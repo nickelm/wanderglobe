@@ -286,7 +286,9 @@ class Sink {
    * gives the smooth normal per vertex and marks the triangle for the painted kit's rock
    * layer (WP-2.82, D-384), and its color per vertex when that varies — the patches and
    * their soot, read at each vertex's own place so they blend across the quads' edges
-   * (D-424); without it, a flat part's smooth normal is the face's own.
+   * (D-424); without it, a flat part's smooth normal is the face's own. `part` names a
+   * flat part's material in the painted kit with its face coordinates — the floors'
+   * gravel, earth and sett (WP-2.83, D-441).
    */
   tri(
     p: [Vec3d, Vec3d, Vec3d],
@@ -298,6 +300,7 @@ class Sink {
       n: [Vec3d, Vec3d, Vec3d];
       c?: [[number, number, number], [number, number, number], [number, number, number]];
     },
+    part?: { material: number; uv?: readonly (readonly [number, number])[] },
   ): void {
     const e1 = p[1].clone().sub(p[0]);
     const e2 = p[2].clone().sub(p[0]);
@@ -320,8 +323,9 @@ class Sink {
       this.color.push(...(rock?.c?.[i] ?? color));
       this.bore.push(...q[i]!);
       this.boreNormal.push(sn.dot(fr.f), sn.dot(fr.r), sn.dot(fr.u));
-      this.material.push(rock ? MATERIAL.rock : MATERIAL.none);
-      this.uv.push(0, 0);
+      this.material.push(rock ? MATERIAL.bore : (part?.material ?? MATERIAL.none));
+      const fuv = part?.uv?.[i];
+      this.uv.push(fuv?.[0] ?? 0, fuv?.[1] ?? 0);
     }
   }
 }
@@ -366,6 +370,34 @@ function wallAt(
   const a = sides(roughRing(key, B, k, n, S[k]!));
   const b = sides(roughRing(key, B, k + 1, n, S[k + 1]!));
   return { left: a.left * (1 - f) + b.left * f, right: a.right * (1 - f) + b.right * f };
+}
+
+/**
+ * The rough wall's floor corner at |u|, left and right, at arc length `s`: the rings' floor
+ * corners, which move only outward, interpolated between the ring's neighbors — the foot a
+ * boulder of dressing tucks against (D-442).
+ */
+function wallFoot(
+  t: TunnelRecord,
+  key: number,
+  rings: BoreRings,
+  s: number,
+): { left: number; right: number } {
+  const S = rings.s;
+  const B = t.halfWidth;
+  if (S.length < 2 || s <= S[0]! || s >= S[S.length - 1]!) return { left: -B, right: B };
+  let k = 0;
+  while (k + 1 < S.length - 1 && S[k + 1]! <= s) k++;
+  const f = (s - S[k]!) / (S[k + 1]! - S[k]!);
+  const n = S.length - 1;
+  const a = roughRing(key, B, k, n, S[k]!);
+  const b = roughRing(key, B, k + 1, n, S[k + 1]!);
+  const corner = (ring: [number, number, number][], side: number) =>
+    side < 0 ? ring[0]![0] : ring[ring.length - 1]![0];
+  return {
+    left: corner(a, -1) * (1 - f) + corner(b, -1) * f,
+    right: corner(a, 1) * (1 - f) + corner(b, 1) * f,
+  };
 }
 
 /** A torch on the wall: its bracket's placement and its flame's foot (planet frame). */
@@ -430,6 +462,127 @@ export function portalPlacement(
   };
 }
 
+/** The bore's dressing (WP-2.83, D-442): rubble in the verge between the road and the wall. */
+const DRESSING = {
+  /** A rubble site about this far apart along a main road's bore, and a local road's (m). */
+  mainSpacing: 55,
+  localSpacing: 34,
+  /** A site keeps this far inside the rough bore's ends, clear of the linings' fade (m). */
+  inset: 4,
+  /** How far a boulder's roadward edge may cross the road's edge (m). */
+  encroach: 0.2,
+} as const;
+
+/**
+ * The bore's dressing (WP-2.83, D-442): rubble in the verge between the road and the wall —
+ * a boulder tucked against the rough wall's foot, stones and pebbles spilling roadward — at
+ * sites on a global lattice of `spacing` m, jittered and sided by hashes of the tunnel's
+ * key, so the chunks agree on every rebuild and a site belongs to exactly one chunk. Main
+ * roads, kept for traffic, are sparser and their rocks smaller than a local road's. Only the
+ * rough bore wears it, never the linings, and none of it is collision: the walker's ground
+ * does not know it (D-442).
+ */
+export function dressingParts(
+  t: TunnelRecord,
+  key: number,
+  rings: BoreRings,
+  c: TunnelChunk,
+  R: number,
+): { place: Placement; s: number }[] {
+  const out: { place: Placement; s: number }[] = [];
+  const a = Math.max(c.s0, t.portals[0] + rings.lining + DRESSING.inset);
+  const b = Math.min(c.s1, t.portals[1] - rings.lining - DRESSING.inset);
+  if (b - a < 8) return out;
+  const spacing = t.main ? DRESSING.mainSpacing : DRESSING.localSpacing;
+  for (let k = Math.ceil((a - spacing) / spacing); k * spacing < b; k++) {
+    const s = k * spacing + (hash(key, k, 1) - 0.5) * spacing * 0.5;
+    if (s < a || s >= b) continue;
+    const side = hash(key, k, 2) < 0.5 ? -1 : 1;
+    dressingCluster(t, key, k, 0, s, side, rings, R, out);
+    if (hash(key, k, 3) < 0.3) {
+      const s1 = s + spacing * 0.3;
+      if (s1 < b) dressingCluster(t, key, k, 1, s1, -side, rings, R, out);
+    }
+  }
+  return out;
+}
+
+/**
+ * One rubble cluster at `s` on `side`: a boulder of the cover kit (`cover-boulder`, scaled)
+ * tucked against the rough wall's foot — its center inside the wall's own, jittered face by
+ * over half its reach, so it reads embedded — stones about it and a patch or two of pebbles
+ * toward the road's edge, all yawed and sized by the site's hashes. The boulder's roadward
+ * edge keeps within `DRESSING.encroach` of the road's edge, so the carriageway stays clear.
+ */
+function dressingCluster(
+  t: TunnelRecord,
+  key: number,
+  k: number,
+  salt: number,
+  s: number,
+  side: number,
+  rings: BoreRings,
+  R: number,
+  out: { place: Placement; s: number }[],
+): void {
+  const h = (n: number) => hash(key, k * 4 + salt, n);
+  const roadHalf = t.halfWidth - TUNNEL.margin;
+  const scale = (t.main ? 0.42 : 0.52) + h(4) * (t.main ? 0.3 : 0.42);
+  const foot = wallFoot(t, key, rings, s);
+  const wall = Math.abs(side > 0 ? foot.right : foot.left);
+  const reach = Math.max(roadHalf - DRESSING.encroach + 0.9 * scale, wall - 0.55 * scale);
+  const { u, f, r } = tunnelFrame(t, s);
+  const yaw = h(5) * 2 * Math.PI;
+  const roll = (h(6) - 0.5) * 0.24;
+  const cy = Math.cos(yaw);
+  const sn = Math.sin(yaw);
+  out.push({
+    place: {
+      model: 'cover-boulder',
+      at: at(t, s, side * reach, 0, R),
+      x: f.clone().scale(cy * scale).addScaled(r, side * sn * scale),
+      y: u.clone().scale(scale).addScaled(r, side * roll),
+      z: r.clone().scale(side * cy * scale).addScaled(f, -sn * scale),
+    },
+    s,
+  });
+  const stones = Math.floor(h(7) * 3.2);
+  for (let i = 0; i < stones; i++) {
+    const ss = s + (h(8 + i * 3) - 0.5) * 3.2;
+    const span = Math.max(0.1, reach - roadHalf - 0.3);
+    const uu = side * (roadHalf + 0.12 + h(9 + i * 3) * span);
+    const st = 1.1 + h(10 + i * 3) * 1.3;
+    const ya = h(11 + i * 3) * 2 * Math.PI;
+    out.push({
+      place: {
+        model: 'cover-stone',
+        at: at(t, ss, uu, 0, R),
+        x: f.clone().scale(Math.cos(ya) * st).addScaled(r, Math.sin(ya) * st),
+        y: u.clone().scale(st),
+        z: r.clone().scale(Math.cos(ya) * st).addScaled(f, -Math.sin(ya) * st),
+      },
+      s: ss,
+    });
+  }
+  if (h(12) < 0.55) {
+    const patches = 1 + Math.floor(h(13) * 1.9);
+    for (let i = 0; i < patches; i++) {
+      const ss = s + (h(14 + i * 2) - 0.5) * 2.6;
+      const uu = side * (roadHalf + 0.1 + h(15 + i * 2) * 0.5);
+      out.push({
+        place: {
+          model: 'cover-pebbles',
+          at: at(t, ss, uu, 0, R),
+          x: f.clone().scale(1.4),
+          y: u.clone().scale(1.4),
+          z: r.clone().scale(1.4),
+        },
+        s: ss,
+      });
+    }
+  }
+}
+
 /** A flame: a five-sided double cone 0.55 m tall on its foot, standing up `up`. */
 function flame(sink: number[][], foot: Vec3d, up: Vec3d, across: Vec3d, origin: Vec3d, k: number) {
   const side = up.clone().cross(across).normalize();
@@ -481,6 +634,16 @@ export function buildTunnelChunk(
   const rock = TUNNEL_COLORS.rock.map(linear);
   const soot = linear(TUNNEL_COLORS.soot);
   const floorColor = linear(t.main ? TUNNEL_COLORS.gravel : TUNNEL_COLORS.earth);
+  /** The floors' material in the painted kit: packed gravel on a main road's bore, earth else. */
+  const floorMat = t.main ? MATERIAL.gravel : MATERIAL.earth;
+  /** A flat part's payload: its material and its face coordinates (s, u) per vertex. */
+  const flat = (
+    material: number,
+    Q: readonly (readonly [number, number, number])[],
+  ): { material: number; uv: [number, number][] } => ({
+    material,
+    uv: Q.map((q) => [q[0], q[1]] as [number, number]),
+  });
   const torches = torchLayout(t);
   const torchS = (k: number) => torches.first + k * torches.spacing;
   const sideOf = (k: number) => torches.side * (k % 2 === 0 ? 1 : -1);
@@ -561,8 +724,24 @@ export function buildTunnelChunk(
       const P = [A.p[0]!, A.p[last]!, Bq.p[last]!, Bq.p[0]!];
       const Q = [A.q[0]!, A.q[last]!, Bq.q[last]!, Bq.q[0]!];
       const above = tunnelPoint(t, sm, R, 3);
-      sink.tri([P[0]!, P[1]!, P[2]!], [Q[0]!, Q[1]!, Q[2]!], floorColor, above, fr);
-      sink.tri([P[0]!, P[2]!, P[3]!], [Q[0]!, Q[2]!, Q[3]!], floorColor, above, fr);
+      sink.tri(
+        [P[0]!, P[1]!, P[2]!],
+        [Q[0]!, Q[1]!, Q[2]!],
+        floorColor,
+        above,
+        fr,
+        undefined,
+        flat(floorMat, [Q[0]!, Q[1]!, Q[2]!]),
+      );
+      sink.tri(
+        [P[0]!, P[2]!, P[3]!],
+        [Q[0]!, Q[2]!, Q[3]!],
+        floorColor,
+        above,
+        fr,
+        undefined,
+        flat(floorMat, [Q[0]!, Q[2]!, Q[3]!]),
+      );
     }
   }
 
@@ -582,8 +761,24 @@ export function buildTunnelChunk(
         [b, -B, 0],
       ];
       const above = tunnelPoint(t, sm, R, 3);
-      sink.tri([P[0]!, P[1]!, P[2]!], [Q[0]!, Q[1]!, Q[2]!], floorColor, above, fr);
-      sink.tri([P[0]!, P[2]!, P[3]!], [Q[0]!, Q[2]!, Q[3]!], floorColor, above, fr);
+      sink.tri(
+        [P[0]!, P[1]!, P[2]!],
+        [Q[0]!, Q[1]!, Q[2]!],
+        floorColor,
+        above,
+        fr,
+        undefined,
+        flat(floorMat, [Q[0]!, Q[1]!, Q[2]!]),
+      );
+      sink.tri(
+        [P[0]!, P[2]!, P[3]!],
+        [Q[0]!, Q[2]!, Q[3]!],
+        floorColor,
+        above,
+        fr,
+        undefined,
+        flat(floorMat, [Q[0]!, Q[2]!, Q[3]!]),
+      );
     }
   };
   const mid = (t.portals[0] + t.portals[1]) / 2;
@@ -615,8 +810,24 @@ export function buildTunnelChunk(
         [face, -W, 0.05],
       ];
       const above = tunnelPoint(t, face, R, 3);
-      sink.tri([P[0]!, P[1]!, P[2]!], [Q[0]!, Q[1]!, Q[2]!], setts, above, fr);
-      sink.tri([P[0]!, P[2]!, P[3]!], [Q[0]!, Q[2]!, Q[3]!], setts, above, fr);
+      sink.tri(
+        [P[0]!, P[1]!, P[2]!],
+        [Q[0]!, Q[1]!, Q[2]!],
+        setts,
+        above,
+        fr,
+        undefined,
+        flat(MATERIAL.sett, [Q[0]!, Q[1]!, Q[2]!]),
+      );
+      sink.tri(
+        [P[0]!, P[2]!, P[3]!],
+        [Q[0]!, Q[2]!, Q[3]!],
+        setts,
+        above,
+        fr,
+        undefined,
+        flat(MATERIAL.sett, [Q[0]!, Q[2]!, Q[3]!]),
+      );
       continue;
     }
     const H = ap.halfWidth;
@@ -643,10 +854,9 @@ export function buildTunnelChunk(
       const s0 = face - dir * ap.d[q]!;
       const s1 = face - dir * ap.d[q + 1]!;
       const fr = tunnelFrame(t, face);
-      const color =
-        ap.d[q]! < APRON - 1e-6
-          ? setts
-          : linear(t.main ? TUNNEL_COLORS.gravel : TUNNEL_COLORS.earth);
+      const inApron = ap.d[q]! < APRON - 1e-6;
+      const color = inApron ? setts : linear(t.main ? TUNNEL_COLORS.gravel : TUNNEL_COLORS.earth);
+      const mat = inApron ? MATERIAL.sett : floorMat;
       const quad = [P(q, -H, 0.05), P(q, H, 0.05), P(q + 1, H, 0.05), P(q + 1, -H, 0.05)];
       const Q: [number, number, number][] = [
         [s0, -H, 0.05],
@@ -655,8 +865,24 @@ export function buildTunnelChunk(
         [s1, -H, 0.05],
       ];
       const above = P(q, 0, 3);
-      sink.tri([quad[0]!, quad[1]!, quad[2]!], [Q[0]!, Q[1]!, Q[2]!], color, above, fr);
-      sink.tri([quad[0]!, quad[2]!, quad[3]!], [Q[0]!, Q[2]!, Q[3]!], color, above, fr);
+      sink.tri(
+        [quad[0]!, quad[1]!, quad[2]!],
+        [Q[0]!, Q[1]!, Q[2]!],
+        color,
+        above,
+        fr,
+        undefined,
+        flat(mat, [Q[0]!, Q[1]!, Q[2]!]),
+      );
+      sink.tri(
+        [quad[0]!, quad[2]!, quad[3]!],
+        [Q[0]!, Q[2]!, Q[3]!],
+        color,
+        above,
+        fr,
+        undefined,
+        flat(mat, [Q[0]!, Q[2]!, Q[3]!]),
+      );
       // The walls: dressed stone from a meter under the floor to the cutting's depth.
       const top = Math.min(ap.wall[q]!, ap.wall[q + 1]!);
       if (top <= 0) continue;
@@ -690,6 +916,8 @@ export function buildTunnelChunk(
     const w = wallTorch(t, key, rings, s, sideOf(k), k, R);
     parts.push({ place: w.bracket, s, flame: w.flame, k });
   }
+  // The bore's dressing (WP-2.83, D-442): rubble in the verge, hashed per site.
+  for (const d of dressingParts(t, key, rings, c, R)) parts.push({ ...d, k: 0 });
   const mouths: [number, number, boolean][] = [
     [t.portals[0], 1, c.entry],
     [t.portals[1], -1, c.exit],

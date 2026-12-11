@@ -528,6 +528,11 @@ export class TerrainRenderer {
   private insidePlugs: ReadonlySet<number> = new Set();
   /** The plugs whose openings into the hill are open, last frame. */
   private readonly openPlugs = new Set<number>();
+  /**
+   * Per plug, the updates its open openings have stayed beyond the collar's stay margin
+   * (`OPENING.collarFrames` closes one, WP-2.83).
+   */
+  private readonly collarStreak = new Map<number, number>();
   /** Scales the pre-pass's push (`?prepassPush=`), for finding the least that works. */
   readonly prepassPush = uniform(1);
   /**
@@ -1579,12 +1584,16 @@ export class TerrainRenderer {
    * openings open while a layer draws its interior (`setPlugged`); of them, those into the hill
    * only where the drawn surface's error at each of their samples (`plugSamples`) is within
    * `OPENING.collar`, or always while the camera stands in their bore (`setInside`, D-424).
-   * The walled cuttings open with their plug alone. Uploads what changed.
+   * An opening that was open holds through the churn a moving camera causes — within
+   * `OPENING.collarStay` times the collar, at worst for `OPENING.collarFrames` updates — so
+   * the plug does not toggle against the recess (WP-2.83). The walled cuttings open with their
+   * plug alone. Uploads what changed.
    */
   private updateOpenings(drawn: readonly { tile: TileKey; morph: number }[]): void {
     const tables = this.tunnels;
     const st = this.stats.openings;
     st.plugged = st.open = st.collar = 0;
+    const wasOpen = new Set(this.openPlugs);
     this.openPlugs.clear();
     if (!tables) return;
     const plugged = new Set<number>();
@@ -1593,14 +1602,30 @@ export class TerrainRenderer {
     let byKey: Map<string, number> | null = null;
     for (const [plug, ids] of tables.plugs) {
       const on = plugged.has(plug);
+      if (!on) this.collarStreak.delete(plug);
       let accurate = false;
       if (on) {
         st.plugged++;
         byKey ??= new Map(drawn.map((d) => [tileKeyString(d.tile), this.geomorph ? d.morph : 1]));
         const map = byKey;
-        accurate =
-          this.insidePlugs.has(plug) ||
-          tables.plugSamples(plug).every((d) => this.drawnError(d, map) <= OPENING.collar);
+        let worst = 0;
+        for (const d of tables.plugSamples(plug))
+          worst = Math.max(worst, this.drawnError(d, map));
+        if (this.insidePlugs.has(plug) || worst <= OPENING.collar) {
+          accurate = true;
+          this.collarStreak.delete(plug);
+        } else if (wasOpen.has(plug) && worst <= OPENING.collar * OPENING.collarStay) {
+          // Mild churn: the drawn ground crossed the collar for a moment under a moving
+          // camera, and the tiles under the samples are already refining (WP-2.83).
+          accurate = true;
+          this.collarStreak.delete(plug);
+        } else if (wasOpen.has(plug)) {
+          // Coarser than that: hold for a few updates before closing, so a brief excursion
+          // does not trade the mouth's light for the plug (WP-2.83).
+          const streak = (this.collarStreak.get(plug) ?? 0) + 1;
+          this.collarStreak.set(plug, streak);
+          accurate = streak <= OPENING.collarFrames;
+        }
         if (accurate) {
           st.open++;
           this.openPlugs.add(plug);
@@ -1688,6 +1713,7 @@ export class TerrainRenderer {
     const mouths = world?.infra?.openings;
     this.tunnels =
       mouths && mouths.count > 0 ? new TunnelTables(this.roads, mouths, world.radius) : null;
+    this.collarStreak.clear();
     this.lights = world?.infra
       ? new LightTables(
           world.infra.lights,

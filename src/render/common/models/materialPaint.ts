@@ -85,6 +85,19 @@ export function parseObjectPaint(value: string | null | undefined): boolean | Ob
   return parts as ObjectPaintPart[];
 }
 
+/**
+ * The tunnels' growth switch (WP-2.54b's lichen and moss, on the bore D-384 and the throats):
+ * 1 on (the default), 0 the bare rock. `?growth=off` in the app and `GROWTH=0` in the render
+ * preview draw it out, to tell the growth's shimmer under motion apart from the mouths' rim
+ * in the inside flicker (WP-2.83's deferral).
+ */
+export const TUNNEL_GROWTH = uniform(1);
+
+/** Sets the tunnels' growth for the app's `?growth=` and the render preview's `GROWTH=`. */
+export function setTunnelGrowth(on: boolean): void {
+  TUNNEL_GROWTH.value = on ? 1 : 0;
+}
+
 /** 1 once the kit is on the GPU: until then every object keeps its own color. */
 export const MATERIAL_KIT_READY = uniform(0);
 /** The kit's baking time (ms) on the CPU, once baked. */
@@ -147,11 +160,11 @@ export function materialTexture(): DataArrayTexture {
   return t;
 }
 
-/** A layer's size (m) by its index, for the five built materials (a `select` chain). */
+/** A layer's size (m) by its index, for the built materials and the tunnels' floors (a `select` chain). */
 function layerMeters(layer: Node<'int'>): F {
   const L = MATERIAL_KIT.layers;
   let m: F = float(L[MATERIAL.tile].meters) as F;
-  for (let k = MATERIAL.thatch; k >= MATERIAL.plaster; k--)
+  for (let k = MATERIAL.sett; k >= MATERIAL.plaster; k--)
     m = select(layer.equal(int(k)), float(L[k]!.meters), m) as F;
   return m;
 }
@@ -164,7 +177,12 @@ function layerMeters(layer: Node<'int'>): F {
  */
 export function materialTone(material: F, uv: V2): V3 {
   const tex = materialTexture();
-  const has = material.lessThan(MATERIAL.endgrain - 0.5);
+  // The kit's tone layers: every one but the end grain (its own channels) and none. The
+  // tunnels' floors (gravel, earth, sett, D-441) sit past the end grain's id.
+  const floors = material
+    .greaterThan(MATERIAL.endgrain + 0.5)
+    .and(material.lessThan(MATERIAL.sett + 0.5));
+  const has = material.lessThan(MATERIAL.endgrain - 0.5).or(floors);
   const layer = int(max(material.add(0.5), 0)).toVar();
   const safe = select(has, layer, int(0));
   const t = texture(tex, uv.div(layerMeters(safe))).depth(safe);
@@ -218,4 +236,24 @@ export function kitEndGrain(p: V3, footprint: F): V3 {
   const lod = max(log2(footprint.div(S / MATERIAL_KIT.size)), 0);
   const g = texture(tex, vec2(p.x, p.z).div(S).add(0.5)).depth(int(MATERIAL.endgrain)).level(lod);
   return vec3(g.x.mul(MATERIAL_TONE_MAX), g.y, g.z) as V3;
+}
+
+/**
+ * The kit's floor layer for the tunnels' floors — gravel, earth, sett (WP-2.83, D-441): one
+ * read of the layer at `uv` (m, along and across the bore) at the level the footprint gives,
+ * for a floor lies under the eye at a graze, where the screen's derivatives would blur it too
+ * soon. 1 where the material is none of the three, the kit is not ready or the objects' paint
+ * is off. Inlined: call it inside a `Fn`.
+ */
+export function kitFloor(material: F, uv: V2, footprint: F): V3 {
+  const tex = materialTexture();
+  const isFloor = material
+    .greaterThan(MATERIAL.endgrain + 0.5)
+    .and(material.lessThan(MATERIAL.sett + 0.5));
+  const safe = select(isFloor, int(max(material.add(0.5), 0)), int(0));
+  const m = layerMeters(safe);
+  const lod = max(log2(footprint.div(m.div(float(MATERIAL_KIT.size)))), 0);
+  const t = texture(tex, uv.div(m)).depth(safe).level(lod) as V4;
+  const on = select(isFloor, float(1), float(0)).mul(MATERIAL_KIT_READY).mul(OBJECT_PAINT.built);
+  return mix(vec3(1), t.xyz.mul(MATERIAL_TONE_MAX), on) as V3;
 }

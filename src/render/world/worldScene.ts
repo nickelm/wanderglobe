@@ -30,7 +30,7 @@ import type { CubeGrid } from '../../core/cubeGrid';
 import { celestialRotation, moonDirection, moonIlluminatedFraction } from '../../core/moon';
 import { DEG } from '../../core/units';
 import { Vec3d } from '../../core/vec3d';
-import { ObserverCamera, OBSERVER_FINE_GROUND_HEIGHT } from './camera/observerCamera';
+import { ObserverCamera, OBSERVER_FINE_GROUND_HEIGHT, OBSERVER_INSET } from './camera/observerCamera';
 import { ChaseCamera, PULL_INSET } from './camera/chaseCamera';
 import { LayeredGround } from '../../world/edits/ground';
 import type { GroundColumn } from '../../world/edits/ground';
@@ -250,6 +250,8 @@ export class WorldScene {
   private readonly scratch = new Vec3d();
   /** The chase camera's layered ground (`chaseLayers`). */
   private chaseGround: LayeredGround | null = null;
+  /** The observer's layered ground (`observerLayersAt`). */
+  private observerLayers: LayeredGround | null = null;
   /** The camera's velocity, for the terrain's look-ahead. */
   private readonly motion = new MotionEstimate();
   /** The viewport's height in CSS pixels: what the terrain's LOD and the input count in. */
@@ -437,6 +439,31 @@ export class WorldScene {
     return (d, h) => ground.at(d, h);
   }
 
+  /**
+   * The observer's layered ground over the drawn surface, while the world has interiors: its
+   * floor and ceiling under the eye (a bore's void) and the surface over it where it is
+   * lifted to, so flying underground needs no G (D-443). The bench's pinned floor, when the
+   * app gives one, is the surface here as it is for the clamp.
+   */
+  private observerLayersAt(): void {
+    const layers = this.terrain.edits?.layers ?? null;
+    const ob = this.observer;
+    if (!layers || layers.empty) {
+      ob.layersAt = null;
+      ob.aboveAt = null;
+      return;
+    }
+    if (this.observerLayers?.layers !== layers) {
+      // The observer's own ground (the bench's floor, the fine or coarse drawn surface) is
+      // the terrain of the column, read anew each query.
+      const groundAt = (d: Readonly<Vec3d>) => ob.groundAt?.(d) ?? null;
+      this.observerLayers = new LayeredGround(layers, groundAt, OBSERVER_INSET);
+    }
+    const ground = this.observerLayers;
+    ob.layersAt = (d, h, reach) => ground.at(d, h, reach);
+    ob.aboveAt = (d, feet) => ground.above(d, feet);
+  }
+
   resize(width: number, height: number): void {
     this.renderer.setSize(width, height, false);
     this.viewportHeight = Math.max(1, height);
@@ -476,6 +503,13 @@ export class WorldScene {
                 ? this.terrain.displayHeightAt(d)
                 : this.terrain.drawnSurfaceAt(d)
           : null;
+      // The layered ground over the same surface (D-443): the eye flies a bore's void —
+      // its floor, its crown, its walls — instead of clamping to the terrain's height.
+      if (tiles) this.observerLayersAt();
+      else {
+        ob.layersAt = null;
+        ob.aboveAt = null;
+      }
       ob.update(dt);
       this.camera.fov = ob.fov / DEG;
       o = ob;

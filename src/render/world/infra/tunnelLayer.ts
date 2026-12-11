@@ -67,13 +67,14 @@ import {
   time,
   uniform,
   varyingProperty,
+  vec2,
   vec3,
   vec4,
 } from 'three/tsl';
 import { placeCameraRelative } from '../../common/cameraRelative';
 import { modelSurface } from '../../common/models/threeModel';
 import { soften } from '../../common/models/softForms';
-import { kitRock, materialTone, MATERIAL_KIT_READY } from '../../common/models/materialPaint';
+import { kitFloor, kitRock, materialTone, MATERIAL_KIT_READY, TUNNEL_GROWTH } from '../../common/models/materialPaint';
 import { pixelFootprint } from '../forest/forestPaint';
 import { ROCK_LOOK } from '../ground/coverPaint';
 import { MATERIAL } from '../../../workers/materialKit';
@@ -126,6 +127,14 @@ const NONE = new Vector4();
 
 /** No plugs forced open: the empty set `setInside` is given whenever no bore holds the camera. */
 const NO_PLUGS: ReadonlySet<number> = new Set();
+
+/**
+ * How many updates a bore's mouths stay forced open after the camera's profile test last held
+ * (D-424's grace, WP-2.83): the chase camera leaves the profile for a few frames at a bend or
+ * at a mouth's plane, and the plug that answered the collar's verdict there swings with the
+ * tile churn — the green flicker along the bore.
+ */
+const INSIDE_GRACE = 30;
 
 export { TORCH_COLOR, TUNNEL_AMBIENT };
 
@@ -285,6 +294,10 @@ export class TunnelLayer {
     [];
   /** The tunnels near the camera, and where the camera lies in each (as of the last update). */
   private nearTunnels: { index: number; place: TunnelPlace }[] = [];
+  /** The plugs whose mouths were forced open at the last update that forced any (D-424's grace). */
+  private lastForced: readonly number[] = [];
+  /** The frame `lastForced` was set at. */
+  private lastForcedFrame = -Infinity;
   private readonly eyeAt = new Vec3d();
   private readonly scratch = new Vec3d();
 
@@ -371,10 +384,20 @@ export class TunnelLayer {
       // their face's coordinates (D-331), their patch colors with their occlusion; the
       // bore's own rock reads the kit's rock layer below.
       const normal = normalize(attribute('normal', 'vec3')) as V3;
-      const built = materialTone(
-        select(frame.w.equal(float(MATERIAL.rock)), float(MATERIAL.none), frame.w),
-        sight.zw,
-      );
+      // The floors take the kit's own floor layers at the footprint's level (D-441): a floor
+      // lies under the eye at a graze, where the screen's derivatives would blur it too soon.
+      const footprint = pixelFootprint(length(positionWorld)) as F;
+      const floorMat = frame.w
+        .greaterThan(float(MATERIAL.endgrain + 0.5))
+        .and(frame.w.lessThan(float(MATERIAL.sett + 0.5)));
+      const built = select(
+        floorMat,
+        kitFloor(frame.w, vec2(s, u), footprint),
+        materialTone(
+          select(frame.w.equal(float(MATERIAL.rock)), float(MATERIAL.none), frame.w),
+          sight.zw,
+        ),
+      ) as V3;
       const surface = attribute('color', 'vec3').mul(built) as V3;
       // The bore's own rock (D-384): the kit's rock layer at the fragment's place in the
       // bore's frame, three reads on the frame's planes — grain, speckle, cracks and vein
@@ -390,9 +413,15 @@ export class TunnelLayer {
         .sub(smoothstep(0, INDOOR.shelter, inward))
         .toVar();
       If(
-        MATERIAL_KIT_READY.greaterThan(0.5).and(frame.w.equal(float(MATERIAL.rock))),
+        MATERIAL_KIT_READY.greaterThan(0.5).and(
+          frame.w
+            .equal(float(MATERIAL.bore))
+            .or(frame.w.equal(float(MATERIAL.rock))),
+        ),
         () => {
-          const footprint = pixelFootprint(length(positionWorld)) as F;
+          // The bore's own rock at its place in the bore's frame, and a rock part among it
+          // (the dressing's boulders, D-442) at its own place there — the same rock, so a
+          // fallen block matches the wall it came from.
           const k = kitRock(bore, nb, footprint, float(BORE_ROCK_SCALE));
           const mottle = k.mottle.mul(
             smoothstep(ROCK_LOOK.mottleFade[1], ROCK_LOOK.mottleFade[0], footprint),
@@ -407,7 +436,7 @@ export class TunnelLayer {
           const daylit = smoothstep(0.05, 0.7, open);
           const lichen = k.lichen.mul(daylit).mul(0.75);
           const moss = k.moss.mul(daylit).mul(smoothstep(0.2, 0.8, nb.z)).mul(0.5);
-          grown.assign(max(lichen, moss));
+          grown.assign(max(lichen, moss).mul(TUNNEL_GROWTH));
           const [l0, l1, l2] = ROCK_LOOK.lichenColors;
           growth.assign(
             mix(
@@ -551,6 +580,8 @@ export class TunnelLayer {
     this.inward = 0;
     if (!show) {
       this.boreAir.value = 1;
+      this.lastForced = [];
+      this.lastForcedFrame = -Infinity;
       this.terrain?.setPlugged('tunnels', new Set());
       this.terrain?.setInside(NO_PLUGS);
       return;
@@ -602,11 +633,35 @@ export class TunnelLayer {
     this.terrain?.setPlugged('tunnels', new Set(this.plugs));
     // The bore the camera stands in: its mouths open whatever the drawn ground's error,
     // for from inside they are the frame of the view (D-424) — the collar's rule serves
-    // looks from outside, where a coarse cut would tear.
+    // looks from outside, where a coarse cut would tear. Since WP-2.83 a bore whose mouth
+    // the camera stands at opens its mouths too: within the bore's profile and a shelter
+    // band of a face the drawn ground is at its finest, and the face's plane alone decided
+    // the rule before, so a walker crossing it toggled the plug against the light (the
+    // green flicker at the mouths).
     const inBore = this.locate(eye);
-    this.terrain?.setInside(
-      inBore ? new Set([mouthPlug(inBore.index, 0), mouthPlug(inBore.index, 1)]) : NO_PLUGS,
-    );
+    const forced: number[] = [];
+    if (inBore) forced.push(mouthPlug(inBore.index, 0), mouthPlug(inBore.index, 1));
+    for (const { index, place } of this.nearTunnels) {
+      if (inBore && index === inBore.index) continue;
+      const t = this.records[index]!;
+      if (Math.abs(place.lateral) > t.halfWidth + 0.5) continue;
+      if (place.height < -1.5 || place.height > crownHeight(t.halfWidth) + 1.5) continue;
+      const atFace = Math.min(
+        Math.abs(place.s - t.portals[0]),
+        Math.abs(place.s - t.portals[1]),
+      );
+      if (atFace <= INDOOR.shelter) forced.push(mouthPlug(index, 0), mouthPlug(index, 1));
+    }
+    // And the force outlasts the test by a few frames (INSIDE_GRACE): a bend or a mouth's
+    // plane takes the camera off the profile for a moment, and handing the mouths back to
+    // the collar there is what toggled the plug (WP-2.83).
+    if (forced.length) {
+      this.lastForced = forced;
+      this.lastForcedFrame = this.frame;
+    } else if (this.frame - this.lastForcedFrame <= INSIDE_GRACE) {
+      forced.push(...this.lastForced);
+    }
+    this.terrain?.setInside(forced.length ? new Set(forced) : NO_PLUGS);
   }
 
   /** The tunnel's mouths for chunk mesh `mesh`: their points of light and the sun in their faces' frames. */
@@ -900,6 +955,8 @@ export class TunnelLayer {
     for (const b of this.built.values()) this.drop(b);
     this.built.clear();
     this.near = [];
+    this.lastForced = [];
+    this.lastForcedFrame = -Infinity;
     this.terrain?.setPlugged('tunnels', new Set());
     this.terrain?.setInside(NO_PLUGS);
   }
