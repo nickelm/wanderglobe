@@ -4,7 +4,7 @@ Every decision that cannot be derived from the code, with its date, rationale an
 
 Status words: **holds**, **superseded**, **open**. Ids are `D-nnn` and never reused.
 
-The entries dated 2026-11-26 were written on the day the design document arrived. D-001 to D-025 record what the code base already embodied, taken from the former `CLAUDE.md` rules and the extraction notes (`docs/archive/extraction-notes.md`); D-026 to D-041 record the decisions of `docs/design.md` by section; D-042 to D-051 are the conflicts between the code and the design, of which D-042 to D-047 and D-051 were decided the same day and D-048 to D-050 stay open; D-052 to D-064 record Niklas's answers to the first proposals; D-065 to D-075 his answers to P-016 (2026-11-27); D-076 to D-082 his answers to P-017, terrain level of detail (2026-11-27); D-083 to D-088 record decisions and questions from work packages (WP-1.3, WP-1.5, WP-1.6); D-089 Niklas's answer to P-018; D-090 his answers to P-019, controls (2026-11-28); D-116 to D-122 his answers to P-022, ground detail (2026-11-30). D-148 to D-156 record Niklas's change to the design on 2026-12-01, living adventurers, and D-157 to D-159 the questions it opened (P-027); D-160 to D-165 his revision of the same day (the population field, search and reach), D-166 to D-169 his second review (follow, rally flags, armies, the remains of the fallen), and D-180 to D-183 his third, on 2026-12-02 (graves, retirement, standing orders, flags on the globe, lineage). D-192 to D-216 record his brainstorm later the same day: D-192 to D-199 on living adventurers, D-200 to D-204 and D-210 to D-212 on magic and the shards (P-030), D-205 to D-209 and D-213 to D-216 on factions and borderlands (P-031); D-217 and D-218 are questions the brainstorm opened. Niklas's review the same day decided D-216 to D-218 and accepted P-030 and P-031 (D-219). D-171 to D-174 are questions from WP-2.4, settlement plans from organic cores. D-286 records Niklas's revision of P-037 on 2026-12-05, the painted saga, which retires the faceted look (D-028); D-287 to D-293 are the questions it opened, decided the same day. D-307 to D-316 come from P-039, micro-terrain (2026-12-06): D-307 and D-308 were decided in Niklas's brief, D-309 to D-312 and D-315 at his review the same day; D-313, D-314 and D-316 stay open.
+The entries dated 2026-11-26 were written on the day the design document arrived. D-001 to D-025 record what the code base already embodied, taken from the former `CLAUDE.md` rules and the extraction notes (`docs/archive/extraction-notes.md`); D-026 to D-041 record the decisions of `docs/design.md` by section; D-042 to D-051 are the conflicts between the code and the design, of which D-042 to D-047 and D-051 were decided the same day and D-048 to D-050 stay open; D-052 to D-064 record Niklas's answers to the first proposals; D-065 to D-075 his answers to P-016 (2026-11-27); D-076 to D-082 his answers to P-017, terrain level of detail (2026-11-27); D-083 to D-088 record decisions and questions from work packages (WP-1.3, WP-1.5, WP-1.6); D-089 Niklas's answer to P-018; D-090 his answers to P-019, controls (2026-11-28); D-116 to D-122 his answers to P-022, ground detail (2026-11-30). D-148 to D-156 record Niklas's change to the design on 2026-12-01, living adventurers, and D-157 to D-159 the questions it opened (P-027); D-160 to D-165 his revision of the same day (the population field, search and reach), D-166 to D-169 his second review (follow, rally flags, armies, the remains of the fallen), and D-180 to D-183 his third, on 2026-12-02 (graves, retirement, standing orders, flags on the globe, lineage). D-192 to D-216 record his brainstorm later the same day: D-192 to D-199 on living adventurers, D-200 to D-204 and D-210 to D-212 on magic and the shards (P-030), D-205 to D-209 and D-213 to D-216 on factions and borderlands (P-031); D-217 and D-218 are questions the brainstorm opened. Niklas's review the same day decided D-216 to D-218 and accepted P-030 and P-031 (D-219). D-171 to D-174 are questions from WP-2.4, settlement plans from organic cores. D-286 records Niklas's revision of P-037 on 2026-12-05, the painted saga, which retires the faceted look (D-028); D-287 to D-293 are the questions it opened, decided the same day. D-307 to D-316 come from P-039, micro-terrain (2026-12-06): D-307 and D-308 were decided in Niklas's brief, D-309 to D-312 and D-315 at his review the same day; D-313, D-314 and D-316 stay open. D-490 to D-511 come from P-042, terrain edits and stitching (2026-12-11): D-490 to D-499, D-501 and D-502 were decided in Niklas's brief, the rest the same day as recommended.
 
 ## Decisions that hold from the globe
 
@@ -312,6 +312,8 @@ Railways, stations, yards, rail bridges, the rail router classes and every layer
 
 Main road, local road, footpath and game trail are the types; D-043's king's road, road and track are in-world names of the first two. Main and local roads are graph roads with corridor edits; footpaths and trails are surface marks that edit no terrain and ford small streams or cross on footbridges. Every class winds: the router's ground preference and seeded wander apply to all four, scaled to each class's radius, and reuse makes networks branch. Route numbers go.
 
+**Amended 2026-12-11 by D-495:** five classes (great road, cart road, track, footpath, game trail), and footpaths edit the ground a little (P-042).
+
 ### D-067 · 2026-11-27 · holds · Settlements at pre-industrial scale, down to hamlets
 
 A city above 10,000 people, a town 1,000–10,000, a village 100–1,000, a hamlet under 100, a farmstead one household. Targets for a 500 km world: 4–8 cities, 40–80 towns, 1,500–3,000 villages (at least one per settled zone), 8,000–15,000 hamlets, farmsteads at 1 per 1–4 km² of farmland. Today's world has 214–340 settlements, fewer than its zones.
@@ -526,6 +528,8 @@ Niklas, reviewing WP-2.2b in the browser (2026-11-30): the mountain road climbin
 
 **Decision** (Niklas, 2026-11-30): lean into the fantasy. Grand stone bridges stay: a fill deeper than about 25 m becomes a bridge of stone arches over the valley. Rope suspension bridges carry local roads over deep gorges; only modern bridges are out (no steel trusses, cables or concrete). Causeways, stone-faced embankments, take the middle fills. Tunnels are not out: where a road would climb too steeply it goes into a carved, torch-lit tunnel in the manner of the reference game's dwarven roads, and tunnels may wind with their route and have rough-hewn walls. The world side is WP-2.2c (revised the same day); the kit that draws arches, rope bridges, causeway walls, portals and tunnel interiors is WP-2.2d.
 
+**Amended 2026-12-11 by D-494 and D-503:** the structure thresholds become per class (P-042); the tunnels' minimum is D-497.
+
 ### D-103 · 2026-11-30 · holds · A floor inside a tunnel for the one height function
 
 **Question.** WP-2.2e draws carved tunnels: a bore along the road's design line, torches, portals, and the terrain opened at each mouth. The one height function (Rule 12) knows only the terrain's surface, so a character walks over the hill, not through the tunnel, and the cameras clear the hill above it. How should the world give a character the tunnel's floor? **Today** nothing does: a tunnel is to be seen, not walked. **Recommendation.** A second, layered query beside the height function: given a position and the height the character stands at, the floor of any tunnel bore that contains it (the aligned tunnel runs, as segments with their design elevation), else the surface. The height function itself stays the surface, so trees, buildings and tiles are untouched; the character controller (`src/game/character/`) and the chase camera ask the layered query. Take it up with the character work that needs it (P-019's later packages, or WP-2.24's movement tuning), and the same query then serves caves and the dwarven halls of later phases.
@@ -542,9 +546,11 @@ Niklas, the same day: delves are for later (P-021, prioritized); the places beco
 
 Niklas's acceptance of 2026-11-30 of P-025 (`docs/proposals/P-025-terrain-openings-tunnels-caves-dungeons.md`), after the plan was checked against WP-2.2e on its branch. The ids start at D-110 because parallel branches have taken D-103 to D-109.
 
-### D-110 · 2026-11-30 · holds · Openings by a fragment-discard mask
+### D-110 · 2026-11-30 · superseded · Openings by a fragment-discard mask
 
 The terrain opens wherever a tunnel, a cave or a stair goes underground by discarding its fragments inside the opening's volume, in both terrain passes, at every level of detail, CDLOD included; entrance models with a collar and a throat hide the seams. WP-2.2e's tunnel mouths are the first instance and stand as built. A hole opens only when its interior is resident and where the drawn surface lies within the entrance's collar. A notch edit, holes in the mesh and a stencil cut were weighed and set aside (P-025, _Options_).
+
+**Superseded 2026-12-11 by D-499:** seams are stitched with shared vertices and a hole is topology at every stitched level; no entrance model hides a seam (P-042, from WP-2.97 on).
 
 ### D-111 · 2026-11-30 · holds · One ground function with layers
 
@@ -1028,6 +1034,8 @@ So: every terrain face takes the smooth normal (D-226); there are no cragginess 
 **Question** (WP-2.35a, D-110: an opening opens only where the drawn surface lies within the entrance's collar). Which error, and where? **Today** (built): at both ends of every chord into the hill and at its half-width either side of its middle, the drawn leaf's error, the larger of the fixed share of its spacing (5%) and its data's whole error (the worst gap against samples four times finer; the selection counts a twentieth of it, D-144), and while the leaf morphs, its parent's error in proportion to the morph left; the collar is 1.5 m (P-025). Only baked tiles (levels to 6) know their data's error; a finer leaf takes its nearest baked ancestor's, halved per level, as the selection does, except at the deepest level drawn (12), whose surface is the one the openings are cut against and counts the fixed share alone. On seed 1983 this opens a portal's bore from 30 m and mostly from 300 m, and keeps every portal and site closed at 3 km (`tools/out/wp235/`). Counting the finer levels' error as unknown (none) opened them at 3 km on 10 m facets; halving down to level 12 too kept the portals closed even at 30 m. The walled cuttings are exempt: they are open to the sky, and they open while their portal is drawn, as WP-2.2e built them for the 24 m facets. A portal or a site whose opening the rule keeps closed shows a dark recess behind its face. **Options.** (a) As built. (b) A distance from the camera instead: simpler, but blind to rough ground. (c) No collar rule: open wherever plugged, as WP-2.2e did within the lists' reach. **Recommendation.** (a); judge it in the browser at the portals Niklas found wanting at WP-2.2e: a portal that flips between its recess and its bore as the camera moves would want hysteresis (open at 1.5 m, close at 2 m).
 
 **Decision** (Niklas, 2026-12-05). As recommended. Niklas saw a few tunnels lie so close to the surface that they come and go (P-036, option 4).
+
+**Amended 2026-12-11 by D-499 and D-506:** a stitched portal is open wherever it is drawn, so the collar's rule retires for stitched seams with WP-2.97.
 
 ### D-262 · 2026-12-05 · holds · The openings' bareness, and where the tunnel records live
 
@@ -2351,11 +2359,15 @@ The wiring (`worldScene.ts`, `observerLayersAt`, beside the chase camera's `chas
 
 **Why.** The mouths of seed 1983 render with their banks drawn and no walls: the portals before (`tools/out/wp283-floors-portal2/`) and after (`tools/out/wp283a-final/`, with `wp283a-recut/` the first pass) show the headwall set into the carved hillside and the grass standing on visible ground, and the walk-in set (`wp283a-recut3/`) reads a mouth from the apron, from inside, and looking back out. Making the banks visible is what sets the carpet on ground again. Flagged, not chased here: along the carved bank the corridor's verge paint reads as a pale flat strip at a portal — honest paint, stark against a fresh cut; for Niklas's eye. What remains of the portal sliver at the lining's junction with the rough rock is judged from close poses (`wp283a-seam/`) and recorded in the to-do's gap.
 
-### D-457 · 2026-12-11 · holds · A bore shorter than 25 m is blasted, not carved
+**Amended 2026-12-11 by D-499:** the throat-width discard box goes with the stitching (WP-2.97); the mouths keep no walls.
+
+### D-457 · 2026-12-11 · superseded · A bore shorter than 25 m is blasted, not carved
 
 **Decision** (WP-2.83a; Niklas, 2026-12-11, WP-2.83's sign-off, on the gap line's bores of 5 to 10 m: "in these situations, we should just blast the rock! (Or create a small cut, not a full tunnel with the arch and all)."). A tunnel run shorter than `TUNNEL_MIN_RUN` (25 m) is not carved: `openShortBores` demotes it to a corridor before the records are built, keeping the profile the bore would have had — the road stays on the ground as a blasted ramp at the tunnel's grade (`TUNNEL_GRADE`, up to 25%), its cutting the ground's own, with no bore, no lining, no portal and no mouth machinery. It runs before `joinTunnels` (`link.ts`), so a demoted stretch facing a longer bore across a deep cleft re-joins into one tunnel; the alignment record's format is unchanged, but its contents move, so `GENERATOR_VERSION` bumps (to 19 on the branch; the merge moves past it to 20, for WP-2.87 on main had taken 19 too) and cached worlds regenerate. Confirmed (Niklas, 2026-12-11, the merged branch): the 7 m bore is gone, and off the places list — "that's fine".
 
 **Why.** A bore is born wherever the road's profile would cut more than 30 m into the ground (`TUNNEL_CUT`), however short the run — the portals' sub-6 m fallback sets a bore's least length — so silly bores were born from short sample runs. Seed 1983, the same generator with the rule off and on (the record re-made with `openShortBores` disabled, `tools/out/alignments-1983-node457.bin`): without it 25 bores over 860 links, five under the rule's 25 m — of 7.4, 7.4, 12.3, 17.6 and 18.0 m, the first of the record order a 7.4 m bore; with it (`ALIGNMENTS=tools/out/alignments-1983-wp283a.bin`) 20 bores, none under 47.6 m, median 82.1 m — (the handover's 22-and-7.5 m pair had read a record of the older generator; and Niklas's follow-up, 2026-12-11 — "silly bores - this does not seem to work. Tunnel 0 and 1 for 1983 is 7m meters long. There is still an arch." — is the without-case seen on the deployed site: `main` carries neither this rule nor the re-cut, and the places list reads that 7.4 m first bore's two portals as "tunnel 0 and 1", each "a tunnel 7 m long"); the demoted stretches are the corridors' own cuts, as any road's.
+
+**Superseded 2026-12-11 by D-497:** the minimum becomes a covered length, its value open (D-504).
 
 ### D-463 · 2026-12-11 · holds · The bore's first rings follow the lining's chord, a margin outside it
 
@@ -2540,14 +2552,14 @@ The tiles do not know that a road has a corridor through the trees. The forest l
 
 **Why.** Seed 1983: the mountain road of the 202 m bore (link 268) ran 25.0% in the open for hundreds of meters into its portal and the 76 m bore's road (link 790) much the same (D-472's record); after, both keep their class bound in the open and the climb runs under the hill. The same three seeds' records re-made before and after (before at e43c53d, `tools/alignment.preview.ts` SAVE; the last column `tools/bores.preview.ts`, the rock cover on the sampled line):
 
-| seed | record | bores | tunnel km | longest bore | km over 16% in the open | least rock over a crown |
-| ---- | ------ | ----- | --------- | ------------ | ----------------------- | ----------------------- |
-| 1983 | before (`alignments-1983-wp283a.bin`) | 20 | 4.6 | 1686 m | 8.5, of it 0.8 at 25% | 15.9 m |
-| 1983 | after (`alignments-1983-wp289.bin`) | 34 | 8.8 | 2173 m | 0.0 | 3.7 m |
-| 4 | before | 19 | 6.6 | 2371 m | 17.1 | 19.4 m |
-| 4 | after | 43 | 15.6 | 2595 m | 0.0 | 4.2 m |
-| 27 | before | 13 | 3.6 | 898 m | 0.0 | 20.6 m |
-| 27 | after | 13 | 3.6 | 898 m | 0.0 | 20.6 m |
+| seed | record                                | bores | tunnel km | longest bore | km over 16% in the open | least rock over a crown |
+| ---- | ------------------------------------- | ----- | --------- | ------------ | ----------------------- | ----------------------- |
+| 1983 | before (`alignments-1983-wp283a.bin`) | 20    | 4.6       | 1686 m       | 8.5, of it 0.8 at 25%   | 15.9 m                  |
+| 1983 | after (`alignments-1983-wp289.bin`)   | 34    | 8.8       | 2173 m       | 0.0                     | 3.7 m                   |
+| 4    | before                                | 19    | 6.6       | 2371 m       | 17.1                    | 19.4 m                  |
+| 4    | after                                 | 43    | 15.6      | 2595 m       | 0.0                     | 4.2 m                   |
+| 27   | before                                | 13    | 3.6       | 898 m        | 0.0                     | 20.6 m                  |
+| 27   | after                                 | 13    | 3.6       | 898 m        | 0.0                     | 20.6 m                  |
 
 Seed 27 has no forced pieces and its after record is identical to its before — the stage is inert where it does not apply. On seed 4 the route is the same 21 576 km over the same 810 links bit for bit; only the mountain roads' points moved under the hill (8014 → 7769 on the ground). The bores' thin covers (3.7–5.4 m on the sampled line) are D-476's subject: the drawn surface cuts deeper than the line's samples, and its breaches are held separately.
 
@@ -2562,3 +2574,159 @@ Seed 27 has no forced pieces and its after record is identical to its before —
 **Decision** (WP-2.89; the dark streak above the portals, found while verifying D-475 and fixed in the same package). Over every tunnel's tube the drawn ground is held to at least the crown plus `BORE_HOLD.margin` (8 m) of rock: `boreHolds` (`tunnels.ts`) turns each record into a `BoreHoldEdit`, and `edits/boreHold.ts` raises the surface to a cap — the floor's design plus the crown and the margin — within a capsule round the bore's line, `BORE_HOLD.capExtra` (6 m) beyond the tube's half-width, fading out laterally over `BORE_HOLD.fade` (18 m) and ramping in over `BORE_HOLD.alongFade` (60 m) from each face's arc length, so the mouths' own shaping always wins at a portal; chords no longer than `BORE_MAX_SEGMENT` (250 m), the along-ramp evaluated exactly from each segment's arc length and the faces (a smoothstep no chord's ends can stand in for — a linear bake over a 250 m chord read 0.8 where the truth was 1). A pure raise: no cut is touched, and where the ground already stands above the cap nothing moves. It composes third in the one height function — corridors → protected channels → the holds → the mouths' terraform → pads — and in the WGSL twin (`eBores`), the GPU test bounding the difference at 0.98 mm. No `GENERATOR_VERSION` bump: a runtime edit, as the corridors are.
 
 **Why.** The streak was the tile synthesis' gully carving: the baked pages carve gullies (the mesh stage's render detail is a plain `Noise3` with no gully filter), while the bore's siting measures its cover along its own line against the coarse pass — so a trench the synthesis cuts across the bore can reach its crown and hang the lining out of the flank, a dark streak on the hillside (the tunnel layer draws tube chunks within 2500 m of the camera, and the exposed lining reads dark). The mouths' terraform, the openings' discard and the object shadows all leave it standing — each ruled out in turn by render bisect and by ray. Seed 1983, the drawn surface measured through the renderer's own CPU twin (`tools/boreCover.preview.ts`: level-9 mesh samples over the level-6 data tiles, the render-detail octaves and the edits applied, a lateral comb at the crown's and the floor's altitudes, 60 m clear of each face; record `alignments-1983-wp289.bin`): without the hold 3 stretches, 280 m exposed, worst 36.5 m below the crown — bore 3 (link 268) s 170–330, the streak over portal 6 — plus bore 3 s 2070–2120 at 5.8 m and bore 32 (link 790) s 130–170 at 7.9 m, the package's other link; with the hold 0 stretches, 0 m exposed. The portals render clean: `tools/out/portal6-before-1983/` (the streak), `portal6-hold-1983/` (the same pose, hold on, everything else identical), `portal7-hold-1983/`. Rejected: a synth-side gully damp near bores (the noise stage would hold infrastructure knowledge, and every cutting term would need the damp), hiding the tube chunks where the ground covers them (no cheap drawn-height query to steer it by), extending the daylit gallery instead (a 40 m trench up a hillside is not a road), and larger router margins (they kill the bores D-474 was for). Tested in `tests/boreHold.test.ts`; the WGSL against the CPU in `tests/gpu/detailKernel.test.ts`. Re-measured on the merged generator (23, WP-2.62's hollows among the carving the hold must beat): 0 stretches, 0 m exposed — the cap is absolute, so it holds whatever the synthesis carves.
+
+## Decisions on P-042, terrain edits and stitching
+
+Niklas's brief of 2026-12-11 (`docs/proposals/P-042-terrain-edits-and-stitching.md`), after the gaps round the tunnels' ramps and the spikes on roads near tunnels: ten principles for every edit of the terrain, decided in the brief (D-490 to D-499, D-501), the packages before phase 3 (D-502), and the questions the proposal opened (D-500, D-503 to D-511), decided the same day as recommended.
+
+### D-490 · 2026-12-11 · holds · Terrain edits are made in the generation bake
+
+**Decision** (Niklas, 2026-12-11, principle 1). All terrain edits, earthworks, cuts and stitching happen in the generation and bake pipeline, not in runtime rendering; the runtime loads finished, stitched geometry. Today the alignment record alone is stored and every tile composes the edits at runtime, in an order fixed by the statements of `applyTo` (`terrainEdits.ts`). What "finished" means on a planet whose unedited ground is synthesized on demand is D-500.
+
+**Why.** The gaps and spikes of 2026-12-11 come from compositions that nobody checks, because they happen in every tile as it is drawn; decided once, offline, a composition can be checked once per world (D-501).
+
+### D-491 · 2026-12-11 · holds · One stack of edit operators
+
+**Decision** (Niklas, 2026-12-11, principle 2). Final terrain = the base surface (after erosion; the tile synthesis and the render detail, as Rule 12 places the edits today) followed by an ordered stack of operators. No system writes heights directly. Each operator has a footprint given as a signed distance field (a spline corridor, a polygon, a disc, a capsule), a target height function, a blend mode (set, add, raise, lower, min, max, smooth blend) and a falloff profile with a core and slope-limited shoulders. P-042 orders the stack in five layers (landform nudges, formations, structure grading, holds, protection), composed by priority within a layer like layers of paint, each priority's weighted mean target taken in proportion to its strongest weight, with protection last; a fading operator hands the ground back to what lies beneath it and never suppresses it.
+
+**Why.** The corridors, the mouth cone, the channels' protection, the bores' hold, the mouths' terraform and the pads each have their own formula today; their order decides the result, and the corridors' denominator suppresses a road under a fading higher-priority corridor (P-042's audit, defect 1). D-111's one ground function holds: the stack is that function's edits. Rule 12 in `CLAUDE.md` is restated when WP-2.92 builds the stack.
+
+### D-492 · 2026-12-11 · holds · Earthworks are organic, and settle
+
+**Decision** (Niklas, 2026-12-11, principle 3). Cuts and earthworks look natural and rounded, never mathematically straight: smooth-blended operations, rounded crests and toes on cut and fill slopes, slope angles that vary along their length, noise on shoulders and edges, irregular outlines, and a short local erosion and settling pass after the edits. Older roads (from the history record) have softer, overgrown earthworks. P-042 gives the figures (smooth radii of 1.5 to 4 m, runs varying ±25% over 40 to 80 m, a warp of 1 to 3 m on the outlines, a settle pass of 20 thermal and 5 diffusion iterations on a 1 m raster, stored as a residual).
+
+### D-493 · 2026-12-11 · holds · Edited ground takes the natural ground's material rules
+
+**Decision** (Niklas, 2026-12-11, principle 4). Where cuts, embankments or ramps pass the slope threshold, rock shows through, exactly as on natural steep slopes; carving never makes a grass-covered vertical face. The exposed rock follows the local geology (the rock function at the cut's own depth, P-040). P-042 specifies the inputs: the slope at the edit's resolution (a baked exposure channel, so a narrow bank reads at every level), the rock column at depth, the rocks' own thresholds, fill as made ground, and vegetation (trees, the canopy shell, bushes) reading the edited slope, where trees read the unedited bake today.
+
+### D-494 · 2026-12-11 · holds · Roads as saga: plan, profile, structures
+
+**Decision** (Niklas, 2026-12-11, principle 5). Roads and paths stay winding and epic: meanders, switchbacks, roads clinging to hillsides. Civil-engineering logic only keeps them buildable: route in plan view (the existing router), then optimize the vertical profile with a maximum grade and smoothed vertical curves, balancing grade against following the terrain; compare the profile with the terrain for cuttings and embankments, switching to bridges or tunnels by thresholds. This takes P-036's options 1 and 2 (steeper walking roads, cut before fill) and its option 4's small fixes out of their parking; option 3, the builders' culture, stays with phase 3 (D-508).
+
+### D-495 · 2026-12-11 · holds · Five road classes
+
+**Decision** (Niklas, 2026-12-11, principle 5). Road classes differ by width, maximum grade, curvature, earthwork scale and allowed structures: great roads or king's roads (wide, paved, gentle grades, major earthworks, causeways and bridges), cart roads (moderate grades, following the terrain, switchbacks, modest earthworks), tracks, footpaths (steep grades allowed; steps in place of ramps on steep sections) and game trails (no earthworks). The code's `main` becomes the great road, `local` and `mountainRoad` the cart road, `track` the track; footpaths and game trails come with WP-2.6. The figures are D-503.
+
+**Amends D-066:** four route classes become five, and footpaths edit the ground a little (steps, small benches); game trails still edit none.
+
+### D-496 · 2026-12-11 · holds · Carving follows the ground
+
+**Decision** (Niklas, 2026-12-11, principle 6). The carving method depends on the local rock or soil (P-040): steep blasted faces with benches and rubble in hard rock (granite, basalt), clean near-vertical cuts in limestone, crumbling faces with talus in shale and slate, gentle slopes in earth and clay, shallow angle-of-repose slopes in sand and gravel. Fill slopes, retaining walls and dressing follow the same logic (dry stone, timber cribbing, masonry). Even hard-rock cuts keep weathered, rounded edges. P-042's carving table extends this to every rock kind of `geology/rocks.ts`, with a berm at the rockhead where a cut passes from a cover into bedrock.
+
+### D-497 · 2026-12-11 · holds · No short tunnels
+
+**Decision** (Niklas, 2026-12-11, principle 7). Below a minimum covered length a road cuts through the rock as an open cut or a gorge; tunnels are kept for long passages, with dramatic portals. The covered length is the length with at least the hold's margin of rock over the crown. The value is D-504.
+
+**Supersedes D-457** (a bore shorter than 25 m is blasted): the rule becomes a covered length, and its value is open.
+
+### D-498 · 2026-12-11 · holds · Openings are volumetric cutters
+
+**Decision** (Niklas, 2026-12-11, principle 8). Tunnels, caves and dungeon entrances are 3D signed distance volumes. Their intersection with the terrain's surface gives the hole region and the exact seam curve where the portal sits; the portal is built from the seam. D-260's chord record becomes the bore cutter's sampling; D-113's bounded fields are the caves' cutters.
+
+### D-499 · 2026-12-11 · holds · Seams stitched with identical vertices
+
+**Decision** (Niklas, 2026-12-11, principle 9). Every place a mesh meets the terrain (tunnel portals, ramps, bridge abutments, foundations) declares a seam. In the bake the seam's vertices are inserted into the terrain mesh and the stitch region is triangulated again (constrained triangulation), so terrain and structure share bit-identical boundary vertices. No approximate aprons, no overlaps to hide gaps. Terrain patches round seams are exempt from the level of detail's morph, and each level of a stitched tile shares the same seam vertices. Dressing (portal frames, walls) may be added for looks, never to cover a gap.
+
+**Supersedes D-110** (openings by a fragment-discard mask, entrance models hiding the seams), from WP-2.97 on: a hole is topology at every stitched level. P-025 had set holes in the mesh aside because they follow the grid and change with the level (option C); inserting the seam's own vertices at every level answers both. D-261's collar rule and D-440's hysteresis retire for stitched seams with it; D-456's throat-width discard box goes, its "no walls" holds.
+
+### D-500 · 2026-12-11 · holds · What "finished geometry" means on a planet synthesized on demand
+
+**Question.** D-490 has the runtime load finished, stitched geometry. The unedited ground is synthesized per tile on the GPU, from the global grid, at 3 m between vertices under the walker (Rule 12, the _Level of detail_ section of `CLAUDE.md`). What is baked, and what does the runtime still evaluate?
+
+**Today.** Only the alignment record is stored; the corridors, mouths and holds are rebuilt at load and composed in every tile, on the CPU and the GPU.
+
+**Options.** (a) Bake the operators and everything derived from them (catch lines, settle residuals as int8 decimeters on a 1 m raster round earthworks deeper than 1 m, material channels at 2 m, seams, stitched patches), keep the unedited ground procedural, and have the runtime evaluate the baked operator list as fixed records (no solving, no classification, no ordering decisions) and sample the pages. About 40 MB a world (P-042's budget). (b) Bake the whole edited surface as stored height tiles round every footprint: about 20,000 km of roads, 30 m wide, at 1 m is over a gigabyte a world. (c) Keep today's runtime composition and bake only the seams: the stack's composition stays unchecked.
+
+**Recommendation.** (a). It keeps the world's storage small, the procedural ground's detail where nothing is edited, and the CPU twin (D-079) exact, since both twins read the same baked records.
+
+**Decided** 2026-12-11 (Niklas: "Agree with your recommendations."). Holds as recommended.
+
+### D-501 · 2026-12-11 · holds · Invariants checked on every generated world
+
+**Decision** (Niklas, 2026-12-11, principle 10). Automated checks run on every generated world: zero gaps (exact vertex equality along every seam at every level, no T-junctions, watertight meshes round every opening); road grade per class within its limits, with histograms per road; spike detection (curvature outliers near edit footprints); the material check (no vegetated or soil-textured faces above the rock-exposure threshold in edited areas). With them come debug views of the edit footprints, seams and road classes, and an automatic screenshot set of every tunnel portal, cutting and bridge abutment from fixed angles. P-042's table gives each check's measure and threshold; the cheap checks run in the build's last stage, the full set with renders in `tools/`. Whether a failure stops a build is D-510.
+
+### D-502 · 2026-12-11 · holds · P-042's packages run before phase 3
+
+**Decision** (Niklas, 2026-12-11: "Add its work packages to the build order before WP3, with dependencies"). WP-2.91 to WP-2.99 join D-387's order to phase 3. P-042 places them after WP-2.63 (in flight) and before WP-2.64: fields' hedge banks (WP-2.64), footpaths' steps (WP-2.6) and streams' crossings (WP-2.65) are edits and build on the stack. Their dependencies are in `docs/build-order.md`; Niklas may move the block within the order.
+
+### D-503 · 2026-12-11 · holds · Grade limits and figures per road class
+
+**Question.** D-495's five classes need their width, preferred and maximum grade, tightest radius, vertical curve, terrain-following weight, deepest cut and fill before a structure, and allowed structures.
+
+**Today.** `ROUTE_CLASSES` (`router.ts`): main 8% and 60 m, local 12% and 20 m, mountain road 14% and 12 m, track 20% and 8 m; formation half-widths 7, 4.5, 3.5 and 2.5 m; D-102's structure thresholds the same for every class (`ARCH_FILL` 25 m, `TUNNEL_CUT` 30 m, `CAUSEWAY_FILL` 6 m).
+
+**Recommendation.** P-042's classes table: great road 5% preferred and 8% maximum, cart road 8% and 12% (14% in mountains), track 12% and 20%, footpath 20% as a ramp and up to 70% as steps, game trail whatever the walker climbs; tunnels at 25% on great and cart roads only; deepest cut and fill before a structure 15/6, 10/4, 4/2, 1.5/1 and 0/0 m. The grades keep today's for the existing classes, so WP-2.93's change comes from the profile and the thresholds, not from new limits; P-036's "more tolerant to steep roads" is answered by the footpaths.
+
+**Decided** 2026-12-11 (Niklas: "Agree with your recommendations."). Holds as recommended.
+
+### D-504 · 2026-12-11 · holds · The minimum covered length of a tunnel
+
+**Question.** D-497 needs a value. **Today:** 25 m of run (`TUNNEL_MIN_RUN`, D-457); on seed 1983 at generator 20 the shortest bore kept is 47.6 m, the median 82.1 m.
+
+**Options.** (a) 40 m: few change. (b) 60 m: bores shorter than about the length of their two portals' cuttings become gorges. (c) 100 m: tunnels become rare and long, many gorges.
+
+**Recommendation.** (b), 60 m of covered length, with WP-2.93's before and after count on the four benchmark seeds to confirm it; a gorge of 30 m or more over 60 m is a dramatic place of its own.
+
+**Decided** 2026-12-11 (Niklas: "Agree with your recommendations."). Holds as recommended.
+
+### D-505 · 2026-12-11 · holds · How footpath steps are modeled
+
+**Question.** D-495 lets footpaths climb steeply in steps. Is a step the ground's, a model's, or both?
+
+**Options.** (a) A terrace operator quantizes the path's profile into treads and risers (risers 0.15 to 0.25 m, treads 0.3 to 0.6 m, flights of 8 to 15 with landings) in the ground, and a step kit of the local stone stands on it, meeting each tread on a planar seam. (b) Steps are models only, on a smooth ramp in the ground; the walker climbs the ramp, the eye sees the steps (an overlap). (c) The ground only: risers as steep facets, which the 3 m mesh cannot draw sharply.
+
+**Recommendation.** (a): the walker's ground and the drawn steps agree, the treads are exact on every level by their planes, and the same operator serves D-101's long stairs to a mountaintop fortress.
+
+**Decided** 2026-12-11 (Niklas: "Agree with your recommendations."). Holds as recommended.
+
+### D-506 · 2026-12-11 · holds · Which levels are stitched, and a portal from afar
+
+**Question.** D-499 stitches every level of a stitched tile with the same seam. From which level, and what is drawn beyond it?
+
+**Today.** The discard opens a passage from about 300 m (the collar, D-261) and the cuttings at every level from 6; a closed portal shows a dark recess.
+
+**Recommendation.** Stitch from the coarsest level drawn within the portal's own draw distance (about level 8 within 2.5 km, where the tube chunks are drawn) to level 12, so a portal that is drawn is always open; beyond it neither the portal nor its hole is drawn and the ground is whole. About 90 portals × 5 levels of small patches a world, well under 1 MB.
+
+**Decided** 2026-12-11 (Niklas: "Agree with your recommendations."). Holds as recommended.
+
+### D-507 · 2026-12-11 · holds · Foundations: planar pads or stitched seams
+
+**Question.** D-499 names foundations among the seams. A world holds tens of thousands of buildings; stitching each at levels 10 to 12 would take hundreds of megabytes.
+
+**Options.** (a) Every building stands on a `set` pad whose plane covers its footprint plus one cell of the coarsest level it is drawn at; a mesh on a plane is the plane wherever a triangle's three vertices lie on it, so the seam is exact at every level without new vertices, and the check proves it. (b) Stitch every foundation. (c) Pads in towns, stitching for the few buildings on slopes outside them.
+
+**Recommendation.** (c), pads wherever a building stands in a settlement, stitched seams for lone buildings on slopes (mills, shrines, watchtowers).
+
+**Decided** 2026-12-11 (Niklas: "Agree with your recommendations."). Holds as recommended.
+
+### D-508 · 2026-12-11 · holds · A road's age before the history exists
+
+**Question.** D-492 softens older roads' earthworks by their age from the history record, which phase 3 builds; and P-036 asked to hold off terraforming until the history has decided which roads exist (2026-12-05).
+
+**Recommendation.** Until phase 3 each road takes an age from its class and a seeded draw (`rng(seed, 'edits').fork('age')`): great roads old, tracks of any age. Every stage after route planning (P-042's stages 2 to 8) is a pure function of the routes, their classes and their ages, so the history simulation reruns them over its own roads and builders, which is P-036's option 3.
+
+**Decided** 2026-12-11 (Niklas: "Agree with your recommendations."). Holds as recommended.
+
+### D-509 · 2026-12-11 · holds · Bit-identical seam vertices across two pipelines
+
+**Question.** The terrain's patch and a portal are drawn by different materials. Equal float32 inputs do not by themselves give equal clip positions: two shaders may order the same arithmetic differently.
+
+**Options.** (a) One shared TSL function computes a seam vertex's position from the float32 local position and the anchor's camera-relative offset (computed once per frame in float64, Rule 4), with the position output declared `@invariant` in WGSL; a GPU test reads back both pipelines' clip positions for every seam vertex and compares them bitwise. (b) Draw the structure's first ring as part of the terrain patch's draw, in the terrain's pipeline, with the structure's material through a per-vertex switch.
+
+**Recommendation.** (a), with (b) as the fallback if three's node builder cannot emit the attribute or the test fails on an adapter.
+
+**Decided** 2026-12-11 (Niklas: "Agree with your recommendations."). Holds as recommended.
+
+### D-510 · 2026-12-11 · holds · Does a failed check stop a build?
+
+**Recommendation.** No in the app: a world with a failed check builds and is reported in `?dev` and the debug panel (a player's world must never fail to generate, Rule 10's spirit). Yes in the tests: the benchmark seeds' checks run in CI where the GPU allows, and locally before every hand-over that touches the ground.
+
+**Decided** 2026-12-11 (Niklas: "Agree with your recommendations."). Holds as recommended.
+
+### D-511 · 2026-12-11 · holds · Fix the defects now or with the stack
+
+**Question.** P-042's audit found the causes of the gaps and spikes: the corridors' priority denominator, the bores' hold applied after the channels' protection, the mouth cone's level end against the graded floor, `steepestAhead` reading the climb ahead only, and the cutting boxes' slits beside the formation.
+
+**Recommendation.** Fix the first four in WP-2.91, after its before set and with the after set beside it, so the tunnels look right while the stack is built; the box's slits are the discard's own and go with the stitching (WP-2.97). `steepestAhead` changes the record (`GENERATOR_VERSION` bump); the other three are runtime edits.
+
+**Decided** 2026-12-11 (Niklas: "Agree with your recommendations."). Holds as recommended.

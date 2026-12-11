@@ -1,6 +1,6 @@
 # P-036: Roads that fit the ground
 
-Status: parked
+Status: parked (options 1, 2 and 4 taken up by P-042 on 2026-12-11, D-494; option 3 waits for phase 3, D-508)
 Date: 2026-12-05
 Origin: Niklas, signing off WP-2.35a (2026-12-05)
 Phase: 3
@@ -39,3 +39,5 @@ Park options 1 to 3 until phase 3, as Niklas suggests: roads are history's work,
 ## Decision
 
 Niklas, 2026-12-05: postpone the larger issues so the build order can proceed; hold off on terraforming until history and culture have had their impact. Parked until phase 3; option 4 stays on the known gaps.
+
+2026-12-11: P-042, terrain edits and stitching, takes up options 1 and 2 (steeper walking roads as footpaths with steps, cut before fill with banks that blend into the ground) and option 4's fixes (piers to the drawn ground, a minimum rock cover over a tunnel's roof) before phase 3 (D-494, D-497, WP-2.93, WP-2.98). Option 3, the builders' culture, stays with phase 3: every stage after route planning is a function of the routes, their classes and their ages, so the history can rerun it (D-508).
