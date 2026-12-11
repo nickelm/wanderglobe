@@ -56,6 +56,7 @@ import type { TileData } from '../../src/world/gpu/tileSynth';
 import { TilePagePool, TileSamplePool } from '../../src/world/gpu/tilePages';
 import { offsetPoint, TerrainEdits } from '../../src/world/edits';
 import type { ChannelSource } from '../../src/world/edits';
+import type { BoreHoldEdit } from '../../src/world/edits/boreHold';
 import { TERRAFORM } from '../../src/world/edits/mouth';
 import type { MouthEdit } from '../../src/world/edits/mouth';
 import { DEFAULT_PLANET_PARAMS } from '../../src/world/params';
@@ -204,6 +205,23 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
       segments: { count: 1, data: seg, fields: RIVER_SEGMENT_FIELDS },
       forTile: () => [0],
     };
+    // A bore's rock hold (WP-2.89): its cap stands over the ground along half its
+    // line, so the raise, the lateral fade and the ramp in from the faces all act.
+    const ba = offsetPoint(center, 5.2, -350, 0, R);
+    const bm = offsetPoint(center, 5.2, 0, 0, R);
+    const bb = offsetPoint(center, 5.2, 350, 0, R);
+    const bore: BoreHoldEdit = {
+      points: Float64Array.from([ba.x, ba.y, ba.z, bm.x, bm.y, bm.z, bb.x, bb.y, bb.z]),
+      elevation: Float64Array.from([
+        dataHeight(data, ba) + 2,
+        dataHeight(data, bm) - 6,
+        dataHeight(data, bb) + 2,
+      ]),
+      s: Float64Array.from([0, 350, 700]),
+      portals: [80, 620],
+      halfWidth: 7,
+      crown: 6,
+    };
     return new TerrainEdits({
       radius: R,
       corridors: [
@@ -211,6 +229,7 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
         { ...fill, halfWidth: 3, fillRun: 1.5, cutRun: 1, reach: 35, fade: 10, priority: 2 },
       ],
       mouths: [mouth],
+      bores: [bore],
       pads: [
         {
           center: pad,

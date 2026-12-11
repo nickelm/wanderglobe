@@ -37,6 +37,7 @@ import { archHeight, OPENING, OPENING_KIND, OpeningList } from '../edits/opening
 import type { Openings } from '../edits/openings';
 import { onLine } from '../edits/ground';
 import type { BoreInterior, CuttingInterior, GroundInteriors } from '../edits/ground';
+import type { BoreHoldEdit } from '../edits/boreHold';
 
 /** The tunnels' proportions and spacings (m). */
 export const TUNNEL = {
@@ -525,6 +526,27 @@ export function tunnelInteriors(records: readonly TunnelRecord[], R: number): Gr
       })),
   );
   return { bores, cuttings, openings: tunnelMouthSegments(records, R) };
+}
+
+/**
+ * The bores' rock holds of `records` (`world/edits/boreHold.ts`, WP-2.89): over each tube
+ * the drawn ground is held to the crown plus a margin of rock, so the synthesized tiles'
+ * gullies and ridges — which the bore's siting cannot see — never hang the tube out of
+ * the flank.
+ */
+export function boreHolds(records: readonly TunnelRecord[]): BoreHoldEdit[] {
+  return records.map((t) => {
+    const points = new Float64Array(t.points.length * 3);
+    t.points.forEach((p, i) => points.set([p.x, p.y, p.z], i * 3));
+    return {
+      points,
+      elevation: Float64Array.from(t.design),
+      s: Float64Array.from(t.s),
+      portals: [t.portals[0]!, t.portals[1]!],
+      halfWidth: t.halfWidth,
+      crown: crownHeight(t.halfWidth),
+    };
+  });
 }
 
 /** Where a point lies in a tunnel's frame (`tunnelPlace`). */

@@ -27,6 +27,7 @@
  * vertices near that anchor.
  */
 import type { Vec3d } from '../../core/vec3d';
+import { BORE_HOLD, BORE_SEGMENT_FIELDS } from './boreHold';
 import { CHANNEL_PROTECTION } from './channels';
 import { CORRIDOR_SEGMENT_FIELDS } from './corridor';
 import { TERRAFORM } from './mouth';
@@ -37,6 +38,8 @@ import { NO_SURFACE, RIVER_SEGMENT_FIELDS } from '../riverIndex';
 export const SEG_WORDS = 13;
 /** Floats per channel segment record. */
 export const CHANNEL_WORDS = 8;
+/** Floats per bore hold segment record (WP-2.89). */
+export const BORE_WORDS = 14;
 /** Floats per mouth terraform record. */
 export const MOUTH_WORDS = 11;
 /** Floats per pad record. */
@@ -48,6 +51,8 @@ export interface AnchorEdits {
   groups: number;
   channelAt: number;
   channels: number;
+  boreAt: number;
+  bores: number;
   mouthAt: number;
   mouths: number;
   padAt: number;
@@ -135,6 +140,29 @@ fn eHold(p: vec3f, at: u32, count: u32) -> f32 {
   }
   return hold;
 }
+// The bores' rock hold (boreAt, WP-2.89): a pure raise to the cap round the bore's
+// line. The record: a and b (m, relative), the cap's altitude at a and b, the arc
+// lengths at a and b, the faces' arc lengths, the cap's radius and its reach. The
+// along-ramp is a smoothstep the chord's ends cannot stand in for, so it is
+// evaluated here, exactly as boreHoldRaise does.
+fn eBores(p: vec3f, h: f32, at: u32, count: u32) -> f32 {
+  var res = h;
+  for (var k = 0u; k < count; k++) {
+    let r = at + k * ${BORE_WORDS}u;
+    let n = eNearest(p, eVec(r), eVec(r + 3u));
+    let reach = jf(r + 13u);
+    if (n.x >= reach) { continue; }
+    let sa = jf(r + 8u) + (jf(r + 9u) - jf(r + 8u)) * n.y;
+    var w = eSmooth(0.0, ${f(BORE_HOLD.alongFade)}, sa - jf(r + 10u));
+    w *= eSmooth(0.0, ${f(BORE_HOLD.alongFade)}, jf(r + 11u) - sa);
+    if (w <= 0.0) { continue; }
+    w *= 1.0 - eSmooth(jf(r + 12u), reach, n.x);
+    if (w <= 0.0) { continue; }
+    let cap = jf(r + 6u) + (jf(r + 7u) - jf(r + 6u)) * n.y;
+    res = res + w * max(0.0, cap - res);
+  }
+  return res;
+}
 // The mouths' terraform (mouthAt): the cap the ground is held under and the edit's weight.
 // The record: the apex (m, relative), the unit axis into the hill, the floor, the formation's
 // half-width, the skirt, the fade and the road's climb out behind the apex.
@@ -169,8 +197,8 @@ fn ePadWeight(p: vec3f, r: u32) -> f32 {
   let t = dist / margin;
   return t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
 }
-// The edited height (TerrainEdits.apply): corridors, then the channels held, then the mouths'
-// terraform cut, then the pads.
+// The edited height (TerrainEdits.apply): corridors, then the channels held, then
+// the bores' rock held over the tubes, then the mouths' terraform cut, then the pads.
 fn editHeight(p: vec3f, h: f32, e: EditLists) -> f32 {
   if (h <= 0.0) { return h; }
   var res = eCorridors(p, h, e.corridorAt, e.groups);
@@ -178,6 +206,7 @@ fn editHeight(p: vec3f, h: f32, e: EditLists) -> f32 {
     let hold = eHold(p, e.channelAt, e.channels);
     if (hold > 0.0) { res -= hold * (res - h); }
   }
+  if (e.bores > 0u) { res = eBores(p, res, e.boreAt, e.bores); }
   for (var k = 0u; k < e.mouths; k++) {
     let mw = eMouth(p, e.mouthAt + k * ${MOUTH_WORDS}u);
     if (mw.y > 0.0) { res -= mw.y * max(0.0, res - mw.x); }
@@ -213,7 +242,7 @@ fn editCover(p: vec3f, e: EditLists) -> f32 {
 
 /** WGSL of the struct `editHeight` and `editCover` take: one anchor's lists, offsets in `job`. */
 export const EDIT_LISTS_WGSL = /* wgsl */ `
-struct EditLists { corridorAt: u32, groups: u32, channelAt: u32, channels: u32, mouthAt: u32, mouths: u32, padAt: u32, pads: u32 };
+struct EditLists { corridorAt: u32, groups: u32, channelAt: u32, channels: u32, boreAt: u32, bores: u32, mouthAt: u32, mouths: u32, padAt: u32, pads: u32 };
 `;
 
 /** Distance (m) from unit direction `c` to the chord a–b of unit directions, as segmentNearest. */
@@ -312,6 +341,29 @@ export function packAnchorEdits(
         channelCount++;
       }
     }
+    const boreAt = out.length;
+    let boreCount = 0;
+    {
+      const seg = edits.boreTable;
+      for (const s of lists.bores) {
+        const o = s * BORE_SEGMENT_FIELDS;
+        const dist = chordDistance(
+          seg[o]!,
+          seg[o + 1]!,
+          seg[o + 2]!,
+          seg[o + 3]!,
+          seg[o + 4]!,
+          seg[o + 5]!,
+          a,
+          R,
+        );
+        if (dist > seg[o + 13]! + reach) continue;
+        rel(seg[o]!, seg[o + 1]!, seg[o + 2]!, a);
+        rel(seg[o + 3]!, seg[o + 4]!, seg[o + 5]!, a);
+        for (let k = 6; k <= 13; k++) out.push(seg[o + k]!);
+        boreCount++;
+      }
+    }
     const mouthAt = out.length;
     let mouthCount = 0;
     for (const m of lists.mouths) {
@@ -335,6 +387,8 @@ export function packAnchorEdits(
       groups,
       channelAt,
       channels: channelCount,
+      boreAt,
+      bores: boreCount,
       mouthAt,
       mouths: mouthCount,
       padAt,
