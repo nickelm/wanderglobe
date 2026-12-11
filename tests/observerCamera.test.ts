@@ -4,6 +4,7 @@ import { latLonToDirection } from '../src/core/coords';
 import { DEG, KM } from '../src/core/units';
 import { Vec3d } from '../src/core/vec3d';
 import {
+  OBSERVER_INSET,
   OBSERVER_MAX_FOV,
   OBSERVER_MAX_HEIGHT,
   OBSERVER_MIN_FOV,
@@ -17,8 +18,23 @@ import {
 } from '../src/render/world/camera/observerStations';
 import type { ObserverStation } from '../src/render/world/camera/observerStations';
 import { localFrame } from '../src/render/world/infra/infraScene';
+import { GroundLayers, LayeredGround } from '../src/world/edits/ground';
+import { corridorAt, corridorSegments, CORRIDOR_SEGMENT_FIELDS } from '../src/world/edits/corridor';
+import { alignmentCorridors } from '../src/world/networks/alignments';
+import type { Alignments } from '../src/world/networks/alignments';
+import {
+  crownHeight,
+  tunnelDirection,
+  tunnelFloor,
+  tunnelFrame,
+  tunnelInteriors,
+  tunnelPoint,
+  tunnelRecords,
+} from '../src/world/networks/tunnels';
 import { buildWorld } from '../src/world/worldBuild';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
+import { frame, sampleAlignments, STRAIGHT } from './helpers/tunnelSample';
+import type { SampleRoad } from './helpers/tunnelSample';
 
 const R = DEFAULT_PLANET_PARAMS.radius;
 
@@ -182,6 +198,106 @@ describe('ObserverCamera', () => {
     for (let i = 0; i < 1200; i++) c.walk(1 * KM, 0);
     expect(Math.abs(c.spot.dot(plane)) * R).toBeLessThan(50);
     expect(Math.acos(Math.min(1, c.spot.dot(s.point))) * R).toBeGreaterThan(1199 * KM);
+  });
+});
+
+/** The terrain of the sample road: its ground under the corridor edits, as the one height function. */
+function surfaceOf(al: Alignments, road: SampleRoad): (d: Readonly<Vec3d>) => number {
+  const corridors = alignmentCorridors(al);
+  const seg = corridorSegments(corridors);
+  const ids: number[][] = corridors.map(() => []);
+  for (let s = 0; s < seg.length / CORRIDOR_SEGMENT_FIELDS; s++)
+    ids[seg[s * CORRIDOR_SEGMENT_FIELDS + 14]!]!.push(s);
+  return (d) => {
+    const [x, y] = frame.toPlane(d);
+    let h = road.ground(x, y);
+    for (const list of ids) {
+      const e = corridorAt(seg, list, d, h, R);
+      if (e) h += (e.target - h) * e.weight;
+    }
+    return h;
+  };
+}
+
+describe('the observer on the layered ground (a bore, D-443)', () => {
+  const al = sampleAlignments(STRAIGHT);
+  const t = tunnelRecords(al)[0]!;
+  const surface = surfaceOf(al, STRAIGHT);
+  const ground = new LayeredGround(
+    new GroundLayers(R, tunnelInteriors(tunnelRecords(al), R)),
+    surface,
+    OBSERVER_INSET,
+  );
+  const mid = (t.portals[0] + t.portals[1]) / 2;
+  const F = tunnelFloor(t, mid);
+  const crown = crownHeight(t.halfWidth);
+
+  /** An observer over the bore's line, `over` m over its floor, `at` m along it, facing along it. */
+  function flyer(at: number, over: number): ObserverCamera {
+    const c = new ObserverCamera(R);
+    c.groundAt = surface;
+    c.layersAt = (d, h, reach) => ground.at(d, h, reach);
+    c.aboveAt = (d, feet) => ground.above(d, feet);
+    c.clearance = 0.2;
+    c.placeAt(tunnelPoint(t, at, R, over), tunnelFrame(t, at).f, 45 * DEG);
+    return c;
+  }
+
+  it('flies through the bore under the hill, not lifted onto it', () => {
+    const c = flyer(t.portals[0] - 20, 3);
+    c.manualSpeed = 20;
+    c.input.forward = 1;
+    const bore = t.portals[1] - t.portals[0];
+    for (let i = 0; i < bore + 40; i++) {
+      c.update(1 / 20); // one meter a frame
+      // Never lifted onto the hill over the bore, never sunk under its floor.
+      expect(c.altitude).toBeGreaterThan(F - 0.5);
+      expect(c.altitude).toBeLessThan(F + crown + 0.5);
+    }
+    const along = Math.acos(Math.min(1, c.spot.dot(tunnelDirection(t, t.portals[0])))) * R;
+    expect(along).toBeGreaterThan(bore + 10);
+    expect(c.altitude).toBeCloseTo(F + 3, 4);
+  });
+
+  it('stops under the crown, and does not pop onto the hill over it', () => {
+    const c = flyer(mid, 1);
+    c.manualSpeed = 10;
+    c.input.climb = 1;
+    for (let i = 0; i < 60; i++) c.update(1 / 30);
+    // The ground's own ceiling over the axis (the arch at the eye's inset off the wall).
+    const ceiling = ground.ceiling(tunnelDirection(t, mid), F)!;
+    expect(c.altitude).toBeCloseTo(ceiling - 0.2, 5);
+    expect(c.groundHeight).toBeCloseTo(F, 6);
+  });
+
+  it('rests over the bore’s floor when it descends onto it', () => {
+    const c = flyer(mid, crown - 1);
+    c.manualSpeed = 10;
+    c.input.climb = -1;
+    for (let i = 0; i < 60; i++) c.update(1 / 30);
+    expect(c.altitude).toBeCloseTo(F + 0.2, 5);
+  });
+
+  it('stops at a wall from inside the bore, and stays in it', () => {
+    const c = flyer(mid, 3);
+    c.manualSpeed = 5;
+    c.input.right = 1;
+    for (let i = 0; i < 80; i++) c.update(1 / 30);
+    const { r } = tunnelFrame(t, mid);
+    const lateral = Math.asin(Math.max(-1, Math.min(1, r.dot(c.spot)))) * R;
+    expect(lateral).toBeLessThan(t.halfWidth);
+    expect(lateral).toBeGreaterThan(t.halfWidth - 2);
+    // Not lifted onto the hill the wall holds back.
+    expect(c.altitude).toBeCloseTo(F + 3, 5);
+  });
+
+  it('lifts onto the hill when it flies into the rock above the crown, as ever', () => {
+    const c = flyer(t.portals[0] - 20, crown + 2);
+    c.manualSpeed = 20;
+    c.input.forward = 1;
+    for (let i = 0; i < 80; i++) c.update(1 / 20);
+    expect(c.altitude).toBeGreaterThan(F + crown + 10);
+    expect(c.altitude).toBeLessThan(F + 61);
   });
 });
 

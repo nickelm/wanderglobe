@@ -137,7 +137,7 @@ import {
   parseCoverPaint,
   setCoverPaint,
 } from '../src/render/world/ground/coverPaint';
-import { parseObjectPaint, setObjectPaint } from '../src/render/common/models/materialPaint';
+import { parseObjectPaint, setObjectPaint, setTunnelGrowth } from '../src/render/common/models/materialPaint';
 import { parseSoftForms, setSoftForms } from '../src/render/common/models/softForms';
 import { setObjectShadows } from '../src/render/world/lighting/objectShadow';
 import { setCarpetWater } from '../src/render/world/ground/groundRoots';
@@ -2794,6 +2794,7 @@ it('renders preview views', async () => {
   // PAINT_OBJECTS=off: houses, walls, the settlement kit and bridges flat, as before WP-2.55a.
   if (process.env.PAINT_OBJECTS !== undefined)
     setObjectPaint(parseObjectPaint(process.env.PAINT_OBJECTS));
+  if (process.env.GROWTH !== undefined) setTunnelGrowth(process.env.GROWTH !== '0');
   // SOFT_FORMS=off: the objects' flat facets and per-face colors, as before WP-2.55b.
   if (process.env.SOFT_FORMS !== undefined) setSoftForms(parseSoftForms(process.env.SOFT_FORMS));
   // SHADOWS=off: no objects' shadows (WP-2.78, as OFF=shadows); or the kinds that cast, a list

@@ -46,6 +46,15 @@ export const OPENING = {
    * one (the entrance's collar, P-025 §1): the drawn leaf's error under it.
    */
   collar: 1.5,
+  /**
+   * An opening that was open stays open while the drawn surface stays within this multiple of
+   * `collar` of the true one (WP-2.83): a moving camera's tile churn crosses the collar for a
+   * few frames at a time, and a mouth that toggled with it flickered its plug against the
+   * recess. The collar alone still opens a closed one; the margin only holds an open one.
+   */
+  collarStay: 2,
+  /** The updates an open opening may hold beyond `collarStay` before it closes again. */
+  collarFrames: 10,
 } as const;
 
 /** Values per opening in `Openings.data`. */
