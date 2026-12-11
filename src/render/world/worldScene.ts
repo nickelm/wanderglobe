@@ -11,6 +11,7 @@
  * The frame goes through the post-processing pipeline (post/postPipeline.ts);
  * `postEnabled = false`, or a pipeline that fails, draws directly as before.
  */
+import { DebugLineLayer } from './debugLineLayer';
 import {
   AgXToneMapping,
   AmbientLight,
@@ -150,6 +151,8 @@ export class WorldScene {
   readonly bridges: BridgeLayer;
   /** Carved tunnels of the aligned roads: bores, torches and portals. */
   readonly tunnels: TunnelLayer;
+  /** Debug line work (the edits' debug view, WP-2.91): empty unless a debug view fills it. */
+  readonly debugLines = new DebugLineLayer();
   /** The throats of the openings' sites: mouths in slopes, shafts (WP-2.35a). */
   readonly openings: OpeningLayer;
   /**
@@ -324,6 +327,7 @@ export class WorldScene {
       this.openings.group,
       this.clouds.group,
       this.actors,
+      this.debugLines.group,
     );
     // Smoke, fire and explosions: one system for every source.
     this.effects = new EffectsSystem(this.lighting, options.radius, this.flashLights);
@@ -598,6 +602,7 @@ export class WorldScene {
 
     // World object placement: float64 subtraction first, then write float32.
     placePlanetCentered(this.globe.group, o.eye);
+    this.debugLines.update(o.eye);
     // A figure's owner marks it again in `beforeDraw` while it is drawn.
     this.actorLight.active = false;
     this.beforeDraw?.(o.eye);

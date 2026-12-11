@@ -172,7 +172,12 @@ import {
   VERTEX_LAYOUT,
 } from '../../common/terrain/tileMesh';
 import type { TileGeometry } from '../../common/terrain/tileMesh';
-import type { BedSlopes, MeshOptions, TileViewMode } from '../../common/terrain/tileMesh';
+import type {
+  BedSlopes,
+  MeshOptions,
+  SurfaceSampler,
+  TileViewMode,
+} from '../../common/terrain/tileMesh';
 import { bedSlopeTable } from '../../../world/geology/layeredRock';
 import { MicroFacets } from './microFacets';
 import { PaintedGround } from './paintedGround';
@@ -2307,6 +2312,36 @@ export class TerrainRenderer {
   }
 
   /**
+   * The true ground under a direction before and after the edits (physical m): the resident data
+   * tile with the render detail at the finest level (the mesh's vertices sample this function),
+   * and the one height function's edits over it; null where the data tile is not resident (it is
+   * asked for). The edits' debug view reads it (WP-2.91, `?debug=edits`).
+   */
+  editSurfacesAt(dir: Readonly<Vec3d>): { base: number; final: number } | null {
+    const opts = this.meshOptions();
+    if (!opts) return null;
+    const t = tileForDirection(dir, MAX_TILE_LEVEL);
+    const key = dataTileFor(t);
+    const data = this.data.get(key);
+    if (!data) {
+      this.requestDataTile(key, 1e6);
+      return null;
+    }
+    const k = tileKeyString(t);
+    let f = this.plainSurfaces.get(k);
+    if (!f || f.data !== data) {
+      if (this.plainSurfaces.size >= 256) this.plainSurfaces.clear();
+      f = { data, at: surfaceSampler(t, MAX_TILE_LEVEL, data, { ...opts, edits: null }) };
+      this.plainSurfaces.set(k, f);
+    }
+    const uv: CubeFaceUv = { face: 0, u: 0, v: 0 };
+    directionToCubeFace(dir, uv);
+    const size = TILE_TEXELS * (1 << t.level);
+    const base = f.at(uv.u * size - t.x * TILE_TEXELS, uv.v * size - t.y * TILE_TEXELS, dir);
+    return { base, final: opts.edits ? opts.edits.apply(dir, base) : base };
+  }
+
+  /**
    * The drawn surface under a direction (m, displayed): the finest facets (`displaySurfaceAt`)
    * plus the snow's depth the vertex stage lifts them by there (`snowDepthAt`), for the cameras'
    * clearance (WP-2.47). The ground and the walker's feet stay on `displaySurfaceAt` (D-251).
@@ -2457,6 +2492,8 @@ export class TerrainRenderer {
     return nearest;
   }
 
+  /** The unedited surface's samplers of the finest tiles the edits' debug view read lately. */
+  private readonly plainSurfaces = new Map<string, { data: TileData; at: SurfaceSampler }>();
   /** The finest tiles' facet samplers the walker and the cameras stood on lately (displaySurfaceAt). */
   private readonly facets = new Map<
     string,

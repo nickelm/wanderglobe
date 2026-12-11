@@ -18,6 +18,7 @@
  * ?paintObjects=off (the built world's material textures before WP-2.55a), ?softForms=off (the
  * objects' flat facets and per-face colors before WP-2.55b).
  */
+import { EditsDebugView } from './editsDebugView';
 import { SEGMENT_LIST_LEVELS } from '../render/common/water/riverTables';
 import type { BuildScheduler } from '../render/common/buildScheduler';
 import '../style.css';
@@ -454,6 +455,9 @@ async function main(): Promise<void> {
   globe.chase.stickyLook = true;
   /** The one height function for the walker: the drawn surface, else the height service. */
   let heights: HeightService | null = null;
+  // The edits' debug view (WP-2.91, `?debug=edits`): round the eye, once a world's roads are aligned.
+  const editsDebugWanted = query.get('debug') === 'edits';
+  let editsView: EditsDebugView | null = null;
   walker.groundAt = (d) => {
     const drawn = globe.terrainReady ? globe.terrain.displaySurfaceAt(d) : null;
     if (drawn !== null) return drawn;
@@ -1278,6 +1282,11 @@ async function main(): Promise<void> {
         ),
       );
       globe.tunnels.setAlignments(alignments, params.seed);
+      editsView?.dispose();
+      editsView =
+        editsDebugWanted && alignments
+          ? new EditsDebugView(globe, alignments, params.radius)
+          : null;
       globe.bridges.setAlignments(alignments, {
         road: gw.graph.bridges,
         arches: alignments ? nameArches(archSites(alignments), gw.graph, params.seed) : [],
@@ -2082,7 +2091,10 @@ async function main(): Promise<void> {
       globe.chase.lookHeld = input.orbiting;
     }
     if (viewParams.mode !== 'map') {
-      globe.beforeDraw = (eye) => figure.place(walker, eye);
+      globe.beforeDraw = (eye) => {
+        figure.place(walker, eye);
+        editsView?.update(eye, now);
+      };
     } else globe.beforeDraw = null;
     if (viewParams.mode === 'map') {
       // The view's mark follows its camera or the walker (redrawn only when it moves).
