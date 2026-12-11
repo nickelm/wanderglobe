@@ -22,6 +22,7 @@
  * - **Hills, plains, plateaus.** Components above HILLS_MIN_AREA,
  *   PLAIN_MIN_AREA and PLATEAU_MIN_AREA; hills bridge one-cell gaps like ranges.
  */
+import type { CubeGrid } from '../../core/cubeGrid';
 import { MinHeap } from '../../core/heap';
 import { FeatureKind } from '../graph/graph';
 import type { Point } from '../graph/graph';
@@ -46,11 +47,55 @@ const enum Relief {
 }
 
 export function reliefClasses(input: GeographyInput): Uint8Array {
-  const { grid, height, slope, reliefScale, uplift } = input.ctx;
+  return reliefClassesOf(coarseSurface(input));
+}
+
+/**
+ * The surface relief features are found on: the coarse pass's grid and heights
+ * (`coarseSurface`), or the final global grid's summarized on the coarse grid (WP-2.87,
+ * `finalRelief.ts`).
+ */
+export interface ReliefSurface {
+  grid: CubeGrid;
+  radius: number;
+  /** Physical height (m) per cell: land above 0; the records' heights, ridge lines and peaks. */
+  height: Float32Array;
+  /** The cell's mean physical height (m) for a record's mean; `height` when absent. */
+  mean?: Float32Array;
+  /** Reference height (m) of a land cell, which the classes' thresholds read. */
+  refAt: (c: number) => number;
+  /** Reference slope per cell. */
+  slope: Float32Array;
+  /** Boundary uplift (reference m) per cell. */
+  uplift?: Float32Array;
+  /** A land cell for the classes (the coarse pass: height over 0). */
+  land: (c: number) => boolean;
+  /** A peak's prominence (physical m) in reference m: its filter and magnitude. */
+  prominenceRef: (prominence: number) => number;
+}
+
+/** The coarse pass's surface: its heights divided by the relief scale. */
+export function coarseSurface(input: GeographyInput): ReliefSurface {
+  const { grid, height, slope, reliefScale, uplift, radius } = input.ctx;
+  return {
+    grid,
+    radius,
+    height,
+    refAt: (c) => height[c]! / reliefScale,
+    slope,
+    uplift,
+    land: (c) => height[c]! > 0,
+    prominenceRef: (p) => p / reliefScale,
+  };
+}
+
+/** Relief class per cell of a surface (see the module comment). */
+export function reliefClassesOf(surface: ReliefSurface): Uint8Array {
+  const { grid, slope, uplift } = surface;
   const out = new Uint8Array(grid.cellCount);
   for (let c = 0; c < grid.cellCount; c++) {
-    if (height[c]! <= 0) continue;
-    const h = height[c]! / reliefScale;
+    if (!surface.land(c)) continue;
+    const h = surface.refAt(c);
     const s = slope[c]!;
     const u = uplift?.[c] ?? 0;
     // A plateau is flat around the cell too, so a ridge crest is not one.
@@ -70,13 +115,12 @@ export function reliefClasses(input: GeographyInput): Uint8Array {
 
 /** Dijkstra within a cell set from `start`; cost per edge = angle × weight(cell entered). */
 function localDijkstra(
-  input: GeographyInput,
+  grid: CubeGrid,
   cells: readonly number[],
   index: Map<number, number>,
   start: number,
   weight: (c: number) => number,
 ): { dist: Float64Array; prev: Int32Array } {
-  const { grid } = input.ctx;
   const dist = new Float64Array(cells.length).fill(Infinity);
   const prev = new Int32Array(cells.length).fill(-1);
   const heap = new MinHeap(256);
@@ -113,16 +157,24 @@ function farthest(dist: Float64Array): number {
 
 /** The ridge line of a range: its longest geodesic's ends, joined along high ground. */
 export function ridgeLine(input: GeographyInput, cells: readonly number[]): Point[] {
-  const { grid, height } = input.ctx;
+  return ridgeLineOf(input.ctx.grid, input.ctx.height, cells);
+}
+
+/** The ridge line of a range of `cells` over `height`. */
+export function ridgeLineOf(
+  grid: CubeGrid,
+  height: Float32Array,
+  cells: readonly number[],
+): Point[] {
   const index = new Map<number, number>();
   cells.forEach((c, i) => index.set(c, i));
   let top = cells[0]!;
   for (const c of cells) if (height[c]! > height[top]!) top = c;
   const hMax = Math.max(1, height[top]!);
   const flat = () => 1;
-  const e1 = cells[farthest(localDijkstra(input, cells, index, top, flat).dist)]!;
-  const e2 = cells[farthest(localDijkstra(input, cells, index, e1, flat).dist)]!;
-  const { prev } = localDijkstra(input, cells, index, e1, (c) => {
+  const e1 = cells[farthest(localDijkstra(grid, cells, index, top, flat).dist)]!;
+  const e2 = cells[farthest(localDijkstra(grid, cells, index, e1, flat).dist)]!;
+  const { prev } = localDijkstra(grid, cells, index, e1, (c) => {
     const t = 1 - Math.max(0, height[c]!) / hMax;
     return 1 + 3 * t * t;
   });
@@ -137,7 +189,14 @@ export function ridgeLine(input: GeographyInput, cells: readonly number[]): Poin
  * highest first.
  */
 export function prominentPeaks(input: GeographyInput): { cell: number; prominence: number }[] {
-  const { grid, height } = input.ctx;
+  return prominentPeaksOf(input.ctx.grid, input.ctx.height);
+}
+
+/** Peaks by prominence over the land (height over 0) of `height`, highest first. */
+export function prominentPeaksOf(
+  grid: CubeGrid,
+  height: Float32Array,
+): { cell: number; prominence: number }[] {
   const land: number[] = [];
   for (let c = 0; c < grid.cellCount; c++) if (height[c]! > 0) land.push(c);
   land.sort((a, b) => height[b]! - height[a]! || a - b);
@@ -183,9 +242,29 @@ export function prominentPeaks(input: GeographyInput): { cell: number; prominenc
 }
 
 export function extractRelief(input: GeographyInput, fb: FeatureBuilder, region: Int32Array): void {
-  const { grid, height, radius, reliefScale } = input.ctx;
+  extractReliefOn(coarseSurface(input), fb, region);
+}
+
+/** Thresholds of a peak in reference meters (`PEAK_MIN_PROMINENCE`, `PEAK_MIN_HEIGHT`). */
+export interface PeakThresholds {
+  prominence: number;
+  height: number;
+}
+
+/**
+ * Ranges, peaks, hills, plains and plateaus of a surface into `fb`, in that order;
+ * `region` per cell. Returns the peaks' cells in the order added.
+ */
+export function extractReliefOn(
+  surface: ReliefSurface,
+  fb: FeatureBuilder,
+  region: Int32Array,
+  peaks: PeakThresholds = { prominence: PEAK_MIN_PROMINENCE, height: PEAK_MIN_HEIGHT },
+): number[] {
+  const { grid, height, radius } = surface;
+  const mean = surface.mean ?? height;
   const N = grid.cellCount;
-  const cls = reliefClasses(input);
+  const cls = reliefClassesOf(surface);
 
   const add = (kind: FeatureKind, cells: number[], polyline?: Point[]) => {
     const a = cellArea(grid, cells, radius);
@@ -195,7 +274,7 @@ export function extractRelief(input: GeographyInput, fb: FeatureBuilder, region:
     let sum = 0;
     for (const c of cells) {
       top = Math.max(top, height[c]!);
-      sum += height[c]!;
+      sum += mean[c]!;
     }
     return fb.add({
       kind,
@@ -230,14 +309,15 @@ export function extractRelief(input: GeographyInput, fb: FeatureBuilder, region:
       .filter((cells) => cells.length > 0 && cellArea(grid, cells, radius) >= minArea);
   };
   for (const cells of bridged(Relief.Mountain, RANGE_MIN_AREA)) {
-    add(FeatureKind.Range, cells, ridgeLine(input, cells));
+    add(FeatureKind.Range, cells, ridgeLineOf(grid, height, cells));
   }
 
   // Peaks, inside or outside ranges.
   const rangeLayer = fb.layers.relief;
-  for (const p of prominentPeaks(input)) {
-    const prom = p.prominence / reliefScale;
-    if (prom < PEAK_MIN_PROMINENCE || height[p.cell]! / reliefScale < PEAK_MIN_HEIGHT) continue;
+  const peakCells: number[] = [];
+  for (const p of prominentPeaksOf(grid, height)) {
+    const prom = surface.prominenceRef(p.prominence);
+    if (prom < peaks.prominence || surface.refAt(p.cell) < peaks.height) continue;
     const r = rangeLayer[p.cell]!;
     fb.add({
       kind: FeatureKind.Peak,
@@ -250,6 +330,7 @@ export function extractRelief(input: GeographyInput, fb: FeatureBuilder, region:
       parent: r >= 0 && fb.records[r]!.kind === FeatureKind.Range ? r : -1,
       region: region[p.cell]!,
     });
+    peakCells.push(p.cell);
   }
 
   const simple = (k: Relief, kind: FeatureKind, minArea: number) => {
@@ -262,4 +343,5 @@ export function extractRelief(input: GeographyInput, fb: FeatureBuilder, region:
   for (const cells of bridged(Relief.Hills, HILLS_MIN_AREA)) add(FeatureKind.Hills, cells);
   simple(Relief.Plain, FeatureKind.Plain, PLAIN_MIN_AREA);
   simple(Relief.Plateau, FeatureKind.Plateau, PLATEAU_MIN_AREA);
+  return peakCells;
 }

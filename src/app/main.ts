@@ -157,12 +157,8 @@ import { FixedStep } from './input/fixedStep';
 import { InputManager } from './input/inputManager';
 import { FreeCamera, parseCam } from './freeCamera';
 import { nearestPlace, PLACE_LABELS, placeRegistry, resolveGoto, SIGHT_KINDS } from './places';
-import {
-  findLandformSites,
-  highestSummit,
-  landformsOnTiles,
-  summitOnTiles,
-} from '../world/geology/landformSites';
+import { findLandformSites, landformsOnTiles, summitOnTiles } from '../world/geology/landformSites';
+import { finalReliefOf, namedSummit, peaksOnTiles } from '../world/geography/finalRelief';
 import type { Place } from './places';
 import { PlacesPanel } from './placesPanel';
 import type { PlaceFilter } from './placesPanel';
@@ -181,7 +177,11 @@ import {
   parseCoverPaint,
   setCoverPaint,
 } from '../render/world/ground/coverPaint';
-import { parseObjectPaint, setObjectPaint, setTunnelGrowth } from '../render/common/models/materialPaint';
+import {
+  parseObjectPaint,
+  setObjectPaint,
+  setTunnelGrowth,
+} from '../render/common/models/materialPaint';
 import { setObjectShadows } from '../render/world/lighting/objectShadow';
 import { StartScreen } from './startScreen';
 import type { SaveSummary } from './startScreen';
@@ -1267,10 +1267,11 @@ async function main(): Promise<void> {
         new Map(terrain.wonders.map((w) => [w.feature, w.dir])),
       );
       if (alignments) stations.push(...roadStations(alignments, params.radius));
-      // The highest summit and the layered rock's landforms near the roads (WP-2.85), from the
-      // geology record and the global grid; the summit's top from a few tiles once they are read.
+      // The highest summit (WP-2.85), the highest named peak on the final world (WP-2.87), and
+      // the layered rock's landforms near the roads, from the geology record and the global grid;
+      // the summit's viewpoint and the landforms' from a few tiles once they are read.
       const sights0 = performance.now();
-      const summit = highestSummit(global.height, global.n, params.radius);
+      const summit = namedSummit(gw.graph, global.height, global.n, params.radius);
       const landforms = global.geology
         ? findLandformSites({
             radius: params.radius,
@@ -1473,10 +1474,25 @@ async function main(): Promise<void> {
         return;
       }
       buildScreen.done(1, `${global.finish.rivers.count} rivers`);
-      // 3. Roads aligned on the eroded world.
+      // The named relief on the final world (WP-2.87): found before the synthesizer, which
+      // shapes the wonders by their feature ids; the peaks' tops then read from the tiles.
+      const relief = timed('named relief on the final grid', () =>
+        finalReliefOf(map.graph, global, params),
+      );
       const terrain = timed('river index, wonders, tile synthesizer', () =>
         terrainOf(global, params, map),
       );
+      const peaks0 = performance.now();
+      await peaksOnTiles(map.graph, terrain.synth, params.radius);
+      laps.push({
+        stage: `named peaks on the tiles (${relief.peaks.length})`,
+        ms: performance.now() - peaks0,
+      });
+      if (token !== generation) {
+        global.grid.dispose();
+        return;
+      }
+      // 3. Roads aligned on the eroded world.
       const alignments = await alignNetworks(map, params, terrain, 2);
       if (token !== generation) {
         global.grid.dispose();

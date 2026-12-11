@@ -639,6 +639,8 @@ export interface Summit {
   /** The highest global cell's center (unit direction) and its height (m). */
   at: Vec3d;
   height: number;
+  /** Its named peak's name (WP-2.87), where the world names its summits. */
+  name?: string;
   /** Where the tiles were read: the highest sample there and its height, once known. */
   tile?: { at: Vec3d; height: number };
   /** The viewpoint (unit direction), its ground (m), how high over it the eye stands (m). */
@@ -676,6 +678,26 @@ export function highestSummit(height: Float32Array, n: number, R: number): Summi
   const at = cellCenterDirection(n, top);
   const z = height[top]!;
   return { at, height: z, ...summitView(at, z, height, n, R) };
+}
+
+/**
+ * The world's highest summit as its highest named peak (WP-2.87): the peak's top on the tiles
+ * (`peaksOnTiles`), its name, and the viewpoint over the global grid as `highestSummit`'s.
+ */
+export function peakSummit(
+  peak: { at: Readonly<Vec3d>; height: number; name: string },
+  height: Float32Array,
+  n: number,
+  R: number,
+): Summit {
+  const at = peak.at.clone();
+  return {
+    at,
+    height: peak.height,
+    name: peak.name,
+    tile: { at: at.clone(), height: peak.height },
+    ...summitView(at, peak.height, height, n, R),
+  };
 }
 
 /** The viewpoint and walk of a summit at `at`, `z` m high. */
@@ -726,7 +748,7 @@ export function summitView(
 
 /**
  * Where the tiles are read for the summit: its top on level `level` within `reach` m of the
- * highest cell on a grid of `step` m; the walk's start `walk` m below the top on the gentlest of
+ * highest cell on a grid of `step` m (then a fifth of it round the best); the walk's start `walk` m below the top on the gentlest of
  * `bearings`; the viewpoint's lines of sight over level `viewLevel`, with the eye `eyes` m over
  * the ground (the lowest that sees the top), sampled every `sightStep` m, clearing the ground by
  * `clearance` m.
@@ -734,7 +756,7 @@ export function summitView(
 export const SUMMIT_TILES = {
   level: 6,
   reach: 2000,
-  step: 25,
+  step: 50,
   walk: 500,
   bearings: 32,
   viewLevel: 5,
@@ -791,6 +813,66 @@ function skyline(
   return most;
 }
 
+/** A point `dist` m from `c` toward heading `b` (rad, clockwise from north). */
+function aroundPoint(c: Readonly<Vec3d>, b: number, dist: number, R: number): Vec3d {
+  const { east, north } = localFrame(c);
+  return c
+    .clone()
+    .addScaled(north, (Math.cos(b) * dist) / R)
+    .addScaled(east, (Math.sin(b) * dist) / R)
+    .normalize();
+}
+
+/**
+ * The highest ground within `SUMMIT_TILES.reach` of `c` on a grid of `SUMMIT_TILES.step` m,
+ * then on a grid of a fifth of that within a step of the best.
+ */
+function topIn(
+  ground: (d: Readonly<Vec3d>) => number,
+  c: Readonly<Vec3d>,
+  R: number,
+): { at: Vec3d; height: number } {
+  const T = SUMMIT_TILES;
+  let at = c.clone();
+  let height = -Infinity;
+  const scan = (center: Readonly<Vec3d>, reach: number, step: number) => {
+    const from = center.clone();
+    for (let y = -reach; y <= reach; y += step)
+      for (let x = -reach; x <= reach; x += step) {
+        const r = Math.hypot(x, y);
+        if (r > reach) continue;
+        const p = r > 0 ? aroundPoint(from, Math.atan2(x, y), r, R) : from.clone();
+        const z = ground(p);
+        if (z > height) {
+          height = z;
+          at = p;
+        }
+      }
+  };
+  scan(c, T.reach, T.step);
+  scan(at, T.step, T.step / 5);
+  return { at, height };
+}
+
+/**
+ * The top as the level-`SUMMIT_TILES.level` tiles draw it within `SUMMIT_TILES.reach` m of `at`
+ * (a named peak's, WP-2.87; the summit's of `summitOnTiles`): one batch of tiles.
+ */
+export async function topOnTiles(
+  synth: SightTiles,
+  at: Readonly<Vec3d>,
+  R: number,
+): Promise<{ at: Vec3d; height: number }> {
+  const T = SUMMIT_TILES;
+  const pts: Vec3d[] = [];
+  const step = Math.min(T.reach, 500);
+  for (let y = -T.reach; y <= T.reach; y += step)
+    for (let x = -T.reach; x <= T.reach; x += step)
+      pts.push(aroundPoint(at, Math.atan2(x, y), Math.hypot(x, y), R));
+  const ground = (await tileGround(synth, pts, T.level)).height;
+  return topIn(ground, at, R);
+}
+
 /**
  * The summit as the tiles draw it (D-420: the kernel's alpine relief stands up to about 1.8 km
  * over the global grid's compressed crest): the highest sample of the level-6 tiles within
@@ -821,20 +903,8 @@ export async function summitOnTiles(synth: SightTiles, s: Summit, R: number): Pr
     return pts;
   };
   const near = (await tileGround(synth, disc(s.at, T.reach + T.walk), T.level)).height;
-  // The top.
-  let at = s.at.clone();
-  let height = -Infinity;
-  for (let y = -T.reach; y <= T.reach; y += T.step)
-    for (let x = -T.reach; x <= T.reach; x += T.step) {
-      const r = Math.hypot(x, y);
-      if (r > T.reach) continue;
-      const p = r > 0 ? around(s.at, Math.atan2(x, y), r) : s.at.clone();
-      const z = near(p);
-      if (z > height) {
-        height = z;
-        at = p;
-      }
-    }
+  // The top: a named peak's is known (`peakSummit`).
+  const { at, height } = s.tile ?? topIn(near, s.at, R);
   // The walk: where the ground falls least, below the top.
   let walk = around(at, 0, T.walk);
   let gentlest = -Infinity;

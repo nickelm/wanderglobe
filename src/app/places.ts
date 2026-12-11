@@ -16,9 +16,10 @@
  *   grows with the span, a little above the deck and looking at its middle.
  * - **Natural wonders**: the graph's chosen wonders, from their observer stations
  *   (`wonderStations`).
- * - **The highest summit** (WP-2.85): the global grid's highest cell (`highestSummit`), its top
- *   and viewpoint read from a few tiles once the synthesizer is up (`summitOnTiles`): from 12 to
- *   30 km out, 1 to 3 km under the top, where it stands highest over the skyline round it.
+ * - **The highest summit** (WP-2.85): the world's highest named peak (`namedSummit`, WP-2.87),
+ *   under its name, its top as the tiles draw it; its viewpoint read from a few tiles once the
+ *   synthesizer is up (`summitOnTiles`): from 12 to 30 km out, 1 to 3 km under the top, where it
+ *   stands highest over the skyline round it.
  * - **Cuestas, hogbacks, mesa edges and buttes** (WP-2.85): the landforms the layered rock cuts
  *   near the roads (`findLandformSites`, from the geology record and the global grid), each from
  *   the road at `LANDFORM_VIEW.eye` m, looking at its face; their viewpoints are checked on the
@@ -144,7 +145,7 @@ export interface PlaceWorld {
   heightAt?: (d: Readonly<Vec3d>) => number;
   /** Where the tiles shape each wonder, by feature id. */
   wonderSites?: ReadonlyMap<number, readonly [number, number, number]>;
-  /** The world's highest summit and its viewpoint (`highestSummit`), where found. */
+  /** The world's highest summit and its viewpoint (`namedSummit`), where found. */
   summit?: Summit | null;
   /** The landforms the layered rock cuts near the roads (`findLandformSites`), where found. */
   landforms?: readonly LandformSite[] | null;
@@ -550,8 +551,8 @@ export const LANDFORM_VIEW = { eye: 2, pitch: 15 * DEG };
 const meters = (m: number) => `${Math.round(m).toLocaleString('en-US')} m`;
 
 /**
- * The world's highest summit: from its viewpoint some kilometers out (`summitView`), looking at
- * the top, its height as the tiles draw it once they have been read (`Summit.tile`), else the
+ * The world's highest summit, under its peak's name: from its viewpoint some kilometers out
+ * (`summitView`), looking at the top, its height as the tiles draw it (`Summit.tile`), else the
  * global grid's; a walk starts below the top on its gentlest side.
  */
 const summitSource: PlaceSource = {
@@ -565,8 +566,8 @@ const summitSource: PlaceSource = {
     const target = top.at.clone().scale(R + top.height);
     return [
       {
-        name: '',
-        label: 'the highest summit',
+        name: s.name ?? '',
+        label: s.name || 'the highest summit',
         description: `${s.tile ? '' : 'about '}${meters(s.tile ? top.height : Math.round(top.height / 100) * 100)}, the tallest mountain of the world, seen from ${(s.distance / 1000).toFixed(0)} km`,
         position: top.at.clone(),
         view: lookFrom(eye, target, R, s.eyeHeight),

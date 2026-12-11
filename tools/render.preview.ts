@@ -124,7 +124,8 @@
  *          CVD=1 also writes each image as seen with protanopia, deuteranopia, tritanopia;
  *          OVERLAY=1 adds the graph debug overlay, TINT=x sets the territory tint opacity;
  *          MAP_HERE=lat,lon,heading (degrees) puts the view's mark there and centers each view
- *          on it (WP-2.88), OUT a directory for the images
+ *          on it (WP-2.88), MAP_AT=lat,lon (degrees) centers each view there without the mark,
+ *          OUT a directory for the images
  *
  * Output: tools/out/render-<seed>-<view>.png, or render-<seed>-map-<view>[-<cvd>].png
  * (gitignored).
@@ -137,7 +138,11 @@ import {
   parseCoverPaint,
   setCoverPaint,
 } from '../src/render/world/ground/coverPaint';
-import { parseObjectPaint, setObjectPaint, setTunnelGrowth } from '../src/render/common/models/materialPaint';
+import {
+  parseObjectPaint,
+  setObjectPaint,
+  setTunnelGrowth,
+} from '../src/render/common/models/materialPaint';
 import { parseSoftForms, setSoftForms } from '../src/render/common/models/softForms';
 import { setObjectShadows } from '../src/render/world/lighting/objectShadow';
 import { setCarpetWater } from '../src/render/world/ground/groundRoots';
@@ -198,10 +203,10 @@ import { placeRegistry, placesOf, PORTAL_VIEW, portalView, viewPose } from '../s
 import type { Place, PlaceKind } from '../src/app/places';
 import {
   findLandformSites,
-  highestSummit,
   landformsOnTiles,
   summitOnTiles,
 } from '../src/world/geology/landformSites';
+import { finalReliefOf, namedSummit, peaksOnTiles } from '../src/world/geography/finalRelief';
 import { bearing } from '../src/app/bench/path';
 import { Walker, WalkerFigure, WALKER_INSET, WALKER_RIG } from '../src/app/walker';
 import {
@@ -2506,6 +2511,9 @@ it('renders preview views', async () => {
   const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed });
   const params = { ...DEFAULT_PLANET_PARAMS, seed: built.seed };
   const { world, global } = await previewWorld(gpu, params, tres, gres);
+  // The named relief on the final world, as the app finds it (WP-2.87); the peaks' tops are read
+  // from the tiles where a view needs them (the map, the places).
+  finalReliefOf(built.graph, global, params);
   // ALIGNMENTS=path: roads along a record from tools/alignment.preview.ts (SAVE),
   // with their corridors cut into the terrain.
   const alignments = process.env.ALIGNMENTS
@@ -2680,7 +2688,8 @@ it('renders preview views', async () => {
   const placesList = async (): Promise<Place[]> => {
     if (placesCache) return placesCache;
     const t0 = performance.now();
-    const found = highestSummit(global.height, global.n, params.radius);
+    await peaksOnTiles(built.graph, synth, params.radius);
+    const found = namedSummit(built.graph, global.height, global.n, params.radius);
     const summit = found ? await summitOnTiles(synth, found, params.radius) : null;
     const found2 = global.geology
       ? findLandformSites({
@@ -5388,8 +5397,19 @@ async function renderMap(
     basinCell: global.finish.drainage.basinCell,
     basinLevel: global.finish.drainage.basinLevel,
     index: riverIndex,
+    // The chosen wonders shaped in the tiles, as the app's synthesizer does.
+    wonders: tileWonders(
+      sitedWonders(
+        built.graph,
+        params.radius,
+        globalMapSampler(global.height, global.n),
+        wonderWet(global),
+      ),
+    ),
     settlements: tileSettlements(built.graph.settlements),
   });
+  // The named peaks' tops as the tiles draw them (WP-2.87), for their labels.
+  await peaksOnTiles(built.graph, synth, params.radius);
   const main = new Vec3d(...world.info.mainContinent);
   const lat0 = Math.asin(main.y);
   const lon0 = Math.atan2(main.x, main.z);
@@ -5418,6 +5438,9 @@ async function renderMap(
         heading: (hereEnv[2] ?? 0) * DEG,
       }
     : null;
+  // MAP_AT=lat,lon (degrees): each view centered there, without a mark (WP-2.87).
+  const atEnv = process.env.MAP_AT?.split(',').map(Number);
+  const center = atEnv ? latLonToDirection(atEnv[0]! * DEG, atEnv[1]! * DEG) : here?.dir;
   // One renderer and scene per image size.
   const sizes = new Map<string, PreviewView[]>();
   for (const v of o.views) {
@@ -5458,9 +5481,9 @@ async function renderMap(
       const cam = scene.orbit;
       cam.lat = lat0 + v.dLat;
       cam.lon = lon0 + v.dLon;
-      if (here) {
-        cam.lat = Math.asin(here.dir.y) + v.dLat;
-        cam.lon = Math.atan2(here.dir.x, here.dir.z) + v.dLon;
+      if (center) {
+        cam.lat = Math.asin(center.y) + v.dLat;
+        cam.lon = Math.atan2(center.x, center.z) + v.dLon;
       } else if (v.target === 'city') {
         const s = built.graph.settlements;
         let big = 0;
