@@ -678,12 +678,12 @@ These come from the headless runner on lavapipe, with the same settings before a
 | ------ | -------------- | ------: | ----------: | ----------: | ------------: | -------: | -------: | -------------: |
 | ramble | 1.77 km        | 11 → 10 | 14.5 → 13.2 | 68.2 → 74.1 | 104.5 → 102.7 | 81 → 81% | 80 → 78% |  1.69 → 1.56 M |
 | walk   | 0.93 → 0.88 km |   7 → 7 |  18.6 → 6.4 | 63.2 → 83.5 |  83.6 → 117.3 | 92 → 94% | 53 → 63% |  1.51 → 1.52 M |
-| ground | 0.93 km        |   6 → … |    32.7 → … |    66.2 → … |      81.8 → … |   93 → … |   52 → … |              … |
+| ground | 0.93 → 0.88 km |   6 → 7 |  32.7 → 7.3 | 66.2 → 82.4 |  81.8 → 115.5 | 93 → 93% | 52 → 63% |  1.62 → 1.66 M |
 
 - **`ramble`.** The median gap falls from 14.5 to 13.2 s, which meets the done-when. The long gap at the end of the track remains (now 320 to 885 m, 102.7 s). So does the last 390 m up to the crest. A second rise now beats at 320 m. The hollows near the river are fewer by one, so G90 rises.
 - **`walk`.** The re-laid route is 50 m shorter (the forest edge is nearer). It gains a rise and a copse, and G50 falls to 6.4 s. The open climb to the forest edge is now one gap of 117 s.
-- **`ground`.** The after run was still going at hand-over (`tools/out/wp262/bench/`).
-- **Triangles.** The triangle count at the median does not rise. The relief's line in section 7 (≤ +20%) holds on lavapipe.
+- **`ground`.** This is the walk's route at the 1.7 m eye, with the same gains as the walk. G50 falls from 32.7 to 7.3 s, and the open climb's gap is 115.5 s.
+- **Triangles.** At the median the count changes from −8% (ramble) to +3% (ground). The relief's line in section 7 (≤ +20%) holds on lavapipe.
 
 #### The renders
 
