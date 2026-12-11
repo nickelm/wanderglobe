@@ -253,7 +253,7 @@ describe('tunnel sooner (D-474)', () => {
     }
   });
 
-  it('reads the steepest climb ahead within the window, and no drop', () => {
+  it('reads the steepest climb ahead within the window, going either way', () => {
     const climb = steepestAhead(ground, s, TUNNEL_SOON_WINDOW);
     // Level ground with the slope beyond the window: nothing ahead.
     expect(climb[10]!).toBe(0);
@@ -262,9 +262,15 @@ describe('tunnel sooner (D-474)', () => {
       expect(climb[i]!).toBeGreaterThan(0.39);
     // Past the top of the slope, the plateau ahead: nothing.
     expect(climb[climb.length - 1]!).toBe(0);
-    // A fall does not ease the threshold: the class profile can follow a drop.
+    // A fall is a climb for one coming the other way (WP-2.91, D-511): the window past its
+    // foot reads it, and the road reads the same whichever end its link starts from.
     const falling = s.map((x) => 400 - Math.min(300, Math.max(0, (x - 1000) * 0.4)));
-    expect(steepestAhead(falling, s, TUNNEL_SOON_WINDOW)[Math.round(2000 / 10)]!).toBe(0);
+    const down = steepestAhead(falling, s, TUNNEL_SOON_WINDOW);
+    expect(down[Math.round(1800 / 10)]!).toBeGreaterThan(0.39);
+    expect(down[Math.round(2000 / 10)]!).toBe(0);
+    const back = s.map((x) => s[s.length - 1]! - x).reverse();
+    const reversed = steepestAhead([...falling].reverse(), back, TUNNEL_SOON_WINDOW).reverse();
+    for (let i = 0; i < s.length; i++) expect(reversed[i]!).toBeCloseTo(down[i]!, 12);
   });
 
   it('takes the climb under the hill and keeps the class grade on the ground', () => {

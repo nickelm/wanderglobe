@@ -12,6 +12,7 @@ import { terrainEditsFor } from '../src/world/edits';
 import { alignmentCorridors, mouthTerraform } from '../src/world/networks/alignments';
 import type { Alignments } from '../src/world/networks/alignments';
 import { frame, R, sampleAlignments, STRAIGHT } from './helpers/tunnelSample';
+import { tunnelDirection, tunnelFloor, tunnelRecords } from '../src/world/networks/tunnels';
 import type { SampleRoad } from './helpers/tunnelSample';
 
 /** The terrain of a sample road, as the one height function composes it: corridors, then the mouths. */
@@ -159,5 +160,45 @@ describe('the mouths’ terraform (D-475)', () => {
         const at2 = mouthAt(climbing, frame.toSphere(-160 + r * Math.cos((a * Math.PI) / 180), r * Math.sin((a * Math.PI) / 180)), R);
         if (at2) expect(at2.cap).toBeGreaterThanOrEqual(floor - 1e-9);
       }
+  });
+});
+
+describe('the mouth meets the graded floor at the face (WP-2.91, D-511)', () => {
+  // A road climbing at 20% under a hill: the bore's floor climbs into the hill at the entry
+  // and falls into it at the exit. The cone's end once held the apex's elevation level, so at
+  // the face, `foot` m further in, the ground and the floor disagreed by grade × foot.
+  const STEEP: SampleRoad = {
+    from: -320,
+    to: 320,
+    y: () => 0,
+    ground: (x) => 100 + 0.2 * x + 60 * Math.exp(-((x / 200) ** 2)),
+    design: (x) => 100 + 0.2 * x,
+  };
+  const al = sampleAlignments(STEEP);
+  const t = tunnelRecords(al)[0]!;
+  const edits = terrainEditsFor({
+    radius: R,
+    corridors: alignmentCorridors(al),
+    mouths: mouthTerraform(al),
+  });
+  const ground = (d: Readonly<Vec3d>) => {
+    const [x, y] = frame.toPlane(d);
+    return STEEP.ground(x, y);
+  };
+
+  it('stands the ground at the floor across the face, climbing in or falling in', () => {
+    expect(mouthTerraform(al).map((m) => m.gradeIn)).toEqual([
+      expect.closeTo(0.2, 3),
+      0,
+    ]);
+    for (const end of [0, 1] as const) {
+      const face = t.portals[end];
+      const c = tunnelDirection(t, face);
+      const [x] = frame.toPlane(c);
+      for (const y of [-4, 0, 4]) {
+        const d = frame.toSphere(x, y);
+        expect(Math.abs(edits.apply(d, ground(d)) - tunnelFloor(t, face))).toBeLessThan(0.02);
+      }
+    }
   });
 });

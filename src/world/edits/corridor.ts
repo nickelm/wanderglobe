@@ -14,6 +14,10 @@
  * never ends in a step; the aligner sets the reach from a run's deepest cut or
  * fill so the banks meet the ground, and makes a main road's deepest cuts tunnels.
  *
+ * Past its first and last point the design holds the end's elevation, or, where the corridor
+ * gives `extend`, runs on at that grade (WP-2.91, D-511): a tunnel mouth's cone continues the
+ * bore's floor past its apex to the portal's face, so the ground and the floor agree there.
+ *
  * Segments are chords between unit directions, measured like the river carve
  * (`carveRivers` in tileSynth.ts): the chord's distance × R. A chord sags
  * L² / 8R below the sphere, so segments are split to CORRIDOR_MAX_SEGMENT
@@ -38,13 +42,23 @@ export interface CorridorEdit {
   fade: number;
   /** Larger wins where corridors overlap (class rank). */
   priority: number;
+  /**
+   * The design's grade continued past the first and the last point (m of rise per m outward,
+   * WP-2.91): a mouth's cone runs on at the bore floor's grade past its apex. Absent or 0: the
+   * end's elevation, level.
+   */
+  extend?: readonly [number, number];
 }
 
 /** Defaults for a corridor's banks: fill 1 : 1.5, cut 1 : 1, fading out over 10 m. */
 export const CORRIDOR_BANKS = { fillRun: 1.5, cutRun: 1, fade: 10 };
 
-/** Values per prepared segment: a.xyz, b.xyz, zA, zB, halfWidth, fillRun, cutRun, reach, fade, priority, corridor. */
-export const CORRIDOR_SEGMENT_FIELDS = 15;
+/**
+ * Values per prepared segment: a.xyz, b.xyz, zA, zB, halfWidth, fillRun, cutRun, reach, fade,
+ * priority, corridor, and the grades the design runs on at past a (on a corridor's first
+ * segment) and past b (on its last), 0 elsewhere (`extend`).
+ */
+export const CORRIDOR_SEGMENT_FIELDS = 17;
 
 /** Throws unless corridor `c` (number `ci`, for the message) is well formed. */
 export function validateCorridor(c: CorridorEdit, ci: number): void {
@@ -64,6 +78,7 @@ export function corridorSegments(corridors: readonly CorridorEdit[]): Float64Arr
   let o = 0;
   corridors.forEach((c, ci) => {
     validateCorridor(c, ci);
+    const last = c.elevation.length - 2;
     for (let i = 0; i + 1 < c.elevation.length; i++) {
       for (let k = 0; k < 6; k++) out[o + k] = c.points[i * 3 + k]!;
       out[o + 6] = c.elevation[i]!;
@@ -75,6 +90,8 @@ export function corridorSegments(corridors: readonly CorridorEdit[]): Float64Arr
       out[o + 12] = Math.min(c.fade, c.reach - c.halfWidth);
       out[o + 13] = c.priority;
       out[o + 14] = ci;
+      out[o + 15] = i === 0 ? (c.extend?.[0] ?? 0) : 0;
+      out[o + 16] = i === last ? (c.extend?.[1] ?? 0) : 0;
       o += CORRIDOR_SEGMENT_FIELDS;
     }
   });
@@ -87,7 +104,11 @@ function smoothstep(a: number, b: number, x: number): number {
   return t * t * (3 - 2 * t);
 }
 
-/** Distance (m) from `dir` to segment s and the design elevation at its nearest point. */
+/**
+ * Distance (m) from `dir` to segment s and the design elevation at its nearest point: past an
+ * end of the corridor's polyline, the end's elevation run on at that end's grade (fields 15 and
+ * 16, `extend`) over the distance along the segment's line beyond it.
+ */
 export function segmentNearest(
   seg: Float64Array,
   s: number,
@@ -105,9 +126,15 @@ export function segmentNearest(
   const py = dir.y - ay;
   const pz = dir.z - az;
   const len2 = bx * bx + by * by + bz * bz;
-  const t = len2 > 1e-30 ? Math.min(1, Math.max(0, (px * bx + py * by + pz * bz) / len2)) : 0;
+  const raw = len2 > 1e-30 ? (px * bx + py * by + pz * bz) / len2 : 0;
+  const t = Math.min(1, Math.max(0, raw));
   const d = Math.hypot(px - t * bx, py - t * by, pz - t * bz) * radius;
-  return { d, z: seg[o + 6]! + (seg[o + 7]! - seg[o + 6]!) * t };
+  let z = seg[o + 6]! + (seg[o + 7]! - seg[o + 6]!) * t;
+  // Beyond an end, along the segment's line (m), at the end's grade.
+  const len = Math.sqrt(len2) * radius;
+  if (raw < 0) z += seg[o + 15]! * -raw * len;
+  else if (raw > 1) z += seg[o + 16]! * (raw - 1) * len;
+  return { d, z };
 }
 
 /**

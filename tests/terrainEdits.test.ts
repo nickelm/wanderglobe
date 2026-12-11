@@ -115,14 +115,51 @@ describe('corridor edits', () => {
   });
 });
 
+describe("a corridor's ends", () => {
+  it('hold their elevation level by default, and run on at `extend` where given (WP-2.91)', () => {
+    // A corridor from 6 km south to the center, rising 1 m per 100 m northward.
+    const pts: number[] = [];
+    const el: number[] = [];
+    for (let a = -6000; a <= 0; a += 3000) {
+      const p = at(a, 0);
+      pts.push(p.x, p.y, p.z);
+      el.push(100 + a / 100);
+    }
+    const base: CorridorEdit = {
+      points: Float64Array.from(pts),
+      elevation: Float64Array.from(el),
+      halfWidth: 5,
+      ...CORRIDOR_BANKS,
+      reach: 60,
+      priority: 0,
+    };
+    const level = new TerrainEdits({ radius: R, corridors: [base] });
+    const graded = new TerrainEdits({ radius: R, corridors: [{ ...base, extend: [-0.5, 0.2] }] });
+    // On the polyline, the same.
+    expect(graded.apply(at(-1000, 0), 120)).toBeCloseTo(level.apply(at(-1000, 0), 120), 9);
+    // Past the north end, on the round formation: level, or at the end's grade.
+    expect(level.apply(at(4, 0), 120)).toBeCloseTo(100, 6);
+    expect(graded.apply(at(4, 0), 120)).toBeCloseTo(100.8, 4);
+    // Past the south end, at its own grade (outward).
+    expect(graded.apply(at(-6004, 0), 120)).toBeCloseTo(40 - 2, 2);
+    // Continuous through the end.
+    let prev = graded.apply(at(-3, 2), 120);
+    for (let d = -2.9; d <= 4; d += 0.1) {
+      const h = graded.apply(at(d, 2), 120);
+      expect(Math.abs(h - prev)).toBeLessThan(0.05);
+      prev = h;
+    }
+  });
+});
+
 describe('composition', () => {
   const low = corridor(() => 100, { priority: 0 });
   const high = corridor(() => 110, { priority: 1 }, 90 * DEG);
 
-  it('blends overlapping corridors, the higher rank four times as heavily', () => {
+  it('paints overlapping corridors by rank, the higher over the lower (WP-2.91)', () => {
     const e = new TerrainEdits({ radius: R, corridors: [low, high] });
-    // Where both formations cover the ground: (1 · 100 + 4 · 110) / 5.
-    expect(e.apply(at(0, 0), 105)).toBeCloseTo(108, 6);
+    // Where both formations cover the ground, the higher rank's elevation.
+    expect(e.apply(at(0, 0), 105)).toBeCloseTo(110, 6);
     // On one formation alone, that corridor's elevation.
     expect(e.apply(at(1000, 0), 105)).toBeCloseTo(100, 6);
     expect(e.apply(at(0, 1000), 105)).toBeCloseTo(110, 6);
@@ -134,6 +171,25 @@ describe('composition', () => {
       [-12, 20],
     ] as const) {
       expect(f.apply(at(a, c), 105)).toBeCloseTo(e.apply(at(a, c), 105), 9);
+    }
+  });
+
+  it('hands the ground back to the lower rank where the higher fades, never to the terrain', () => {
+    // P-042's defect 1: the largest priority as the denominator suppressed a road inside a
+    // higher-ranked corridor's fade, returning the ground to the raw hillside there.
+    const e = new TerrainEdits({
+      radius: R,
+      corridors: [low, corridor(() => 100, { priority: 8, reach: 60, fade: 10 }, 90 * DEG)],
+    });
+    // Along the low road, across the high corridor's fade (50 to 60 m from its line): the low
+    // road's formation throughout, on a hillside 30 m over it.
+    for (let d = 40; d <= 70; d += 0.5) expect(e.apply(at(d, 0), 130)).toBeCloseTo(100, 6);
+    // Off both formations the ground changes continuously through the fade: no step.
+    let prev = e.apply(at(40, 30), 130);
+    for (let d = 40.25; d <= 75; d += 0.25) {
+      const h = e.apply(at(d, 30), 130);
+      expect(Math.abs(h - prev)).toBeLessThan(0.3);
+      prev = h;
     }
   });
 
@@ -232,6 +288,26 @@ describe('protected river channels', () => {
     for (let along = -zone + 0.5; along < zone; along += 1) {
       expect(f(at(along, 0), carved(along))).toBe(carved(along));
     }
+  });
+
+  it("never lets a bore's rock hold raise the ground inside a channel (WP-2.91)", () => {
+    // A bore along the road's line, under the river: its cap (floor 90 + crown 6 + margin 8)
+    // stands 11 m over the plain, past the faces' ramps.
+    const a = offsetPoint(CENTER, 0, -1000, 0, R);
+    const b = offsetPoint(CENTER, 0, 1000, 0, R);
+    const bore = {
+      points: Float64Array.from([a.x, a.y, a.z, b.x, b.y, b.z]),
+      elevation: Float64Array.from([90, 90]),
+      s: Float64Array.from([0, 2000]),
+      portals: [0, 2000] as [number, number],
+      halfWidth: 5,
+      crown: 6,
+    };
+    const e = new TerrainEdits({ radius: R, bores: [bore], channels: riverSource() });
+    for (let along = -zone + 0.25; along < zone; along += 0.5)
+      expect(e.apply(at(along, 0), carved(along))).toBe(carved(along));
+    // Beyond the channel's fade the hold stands.
+    expect(e.apply(at(zone + CHANNEL_PROTECTION.fade + 5, 0), 100)).toBeCloseTo(104, 6);
   });
 
   it('lets cuts through a channel stand', () => {

@@ -368,10 +368,12 @@ export function easedTunnelCut(slope: number, classGrade: number): number {
 }
 
 /**
- * The steepest climb of the ground (m/m, positive) between adjacent samples within
- * `window` m of arc length ahead of each point (D-472's look-ahead). A drop ahead does
- * not ease the threshold: the class profile can follow a fall, and what the road cannot
- * keep is the climb.
+ * The steepest climb of the ground (m/m, positive) between adjacent samples that a traveler
+ * meets within `window` m of arc length ahead of each point, going either way along the line
+ * (D-472's look-ahead, both directions since WP-2.91, D-511): the climb ahead in the line's
+ * own direction, and the fall behind, which is a climb for one coming the other way. A link's
+ * direction is the order its ends were listed in, so a road that descends its steep ground is
+ * eased as the same road climbing it would be, its bore born at the foot either way.
  */
 export function steepestAhead(
   ground: readonly number[],
@@ -384,6 +386,10 @@ export function steepestAhead(
     let steepest = 0;
     for (let k = i + 1; k < n && s[k]! - s[i]! <= window; k++) {
       const g = (ground[k]! - ground[k - 1]!) / (s[k]! - s[k - 1]!);
+      if (g > steepest) steepest = g;
+    }
+    for (let k = i - 1; k >= 0 && s[i]! - s[k]! <= window; k--) {
+      const g = (ground[k]! - ground[k + 1]!) / (s[k + 1]! - s[k]!);
       if (g > steepest) steepest = g;
     }
     out[i] = steepest;

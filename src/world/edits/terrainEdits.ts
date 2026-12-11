@@ -6,17 +6,21 @@
  * grid where no tile is loaded) and returns the edited height, composed in a
  * fixed order:
  *
- * 1. Corridors (roads, canals), blended where they overlap, the
- *    higher priority weighing four times as much per rank.
- * 2. Protected river channels: where the corridors raised the ground inside a
- *    carved channel or its inner banks, it is held at the carved height (the
- *    kernel's carve stays the minimum, so no embankment dams a river).
- * 3. The bores' rock hold (WP-2.89): over a tunnel's tube the ground is held
+ * 1. Corridors (roads, canals), composed by priority like layers of paint
+ *    (P-042's continuous blend, WP-2.91): lowest priority first, each
+ *    priority's weighted mean target pulling the ground so far in proportion
+ *    to its strongest weight, W = 1 − Π(1 − w). A fading corridor hands the
+ *    ground back to what lies under it, never suppresses it.
+ * 2. The bores' rock hold (WP-2.89): over a tunnel's tube the ground is held
  *    to at least the crown plus a margin of rock — a pure raise, so no cutting
  *    is touched — because the tiles' synthesis carves gullies the bore's siting
  *    cannot see and a trench crossing the bore would hang the tube out of the
  *    flank. It ramps to nothing within `alongFade` meters of each face, so the
  *    mouths' own shaping always wins at a portal.
+ * 3. Protected river channels: where the corridors or the holds raised the
+ *    ground inside a carved channel or its inner banks, it is held at the
+ *    carved height (the kernel's carve stays the minimum, so no embankment or
+ *    hold dams a river; the hold before the protection since WP-2.91).
  * 4. The mouths' terraform (D-475): the hillside round a tunnel's portal cut
  *    under its graded shoulder, a pure cut (the `min` of edits/mouth.ts), so
  *    nothing above it — the road, its bench, a held channel — is touched.
@@ -71,7 +75,7 @@ export type EditFn = (dir: Readonly<Vec3d>, h: number) => number;
  */
 export interface TileEditLists {
   pads: readonly PreparedPad[];
-  /** Corridor segments by corridor, sorted by corridor; ids index `corridorTable`. */
+  /** Corridor segments by corridor, sorted by priority, then corridor; ids index `corridorTable`. */
   groups: readonly { priority: number; ids: readonly number[] }[];
   /** The mouths' terraform (D-475), prepared; the GPU twin packs them per anchor. */
   mouths: readonly PreparedMouth[];
@@ -329,20 +333,29 @@ export class TerrainEdits {
     h: number,
   ): number {
     let e = h;
-    if (corridors.groups.length > 0) {
+    // The corridors by priority, lowest first, like layers of paint (P-042's continuous blend,
+    // WP-2.91): each priority's corridors pull the ground so far toward their weighted mean
+    // target in proportion to W = 1 − Π(1 − w), so a corridor fading out hands the ground back
+    // to whatever lies under it — a road of lower rank, or the terrain — and never suppresses it.
+    const groups = corridors.groups;
+    for (let i = 0; i < groups.length; ) {
+      const p = groups[i]!.priority;
       let num = 0;
       let den = 0;
-      let top = 0;
-      for (const g of corridors.groups) {
-        const r = corridorAt(this.seg, g.ids, dir, h, this.radius);
+      let keep = 1;
+      for (; i < groups.length && groups[i]!.priority === p; i++) {
+        const r = corridorAt(this.seg, groups[i]!.ids, dir, e, this.radius);
         if (!r || r.weight <= 0) continue;
-        const p = 4 ** g.priority;
-        num += p * r.weight * (r.target - h);
-        den += p * r.weight;
-        top = Math.max(top, p);
+        num += r.weight * r.target;
+        den += r.weight;
+        keep *= 1 - r.weight;
       }
-      if (den > 0) e = h + num / Math.max(den, top);
+      if (den > 0) e += (1 - keep) * (num / den - e);
     }
+    // The bores' rock hold (WP-2.89): a pure raise under the tube, before the channels'
+    // protection (WP-2.91), so no hold raises the ground inside a carved channel either.
+    const boreIds = bores();
+    if (boreIds.length > 0) e = boreHoldRaise(this.boreSeg, boreIds, dir, e, this.radius);
     if (e > h && this.channels) {
       const ids = channels();
       if (ids.length > 0) {
@@ -350,10 +363,6 @@ export class TerrainEdits {
         if (hold > 0) e -= hold * (e - h);
       }
     }
-    // The bores' rock hold (WP-2.89): a pure raise under the tube, before the mouths'
-    // cut so a mouth's shaping near its face always wins.
-    const boreIds = bores();
-    if (boreIds.length > 0) e = boreHoldRaise(this.boreSeg, boreIds, dir, e, this.radius);
     // The mouths' terraform: a pure cut over whatever the corridors shaped (D-475).
     for (const m of mouths()) {
       const at = mouthAt(m, dir, this.radius);
@@ -402,9 +411,11 @@ export class TerrainEdits {
       if (!list) byCorridor.set(ci, (list = []));
       list.push(s);
     }
+    // By priority, lowest first, then by corridor: the order applyTo paints them in.
     const groups = [...byCorridor.entries()]
-      .sort((a, b) => a[0] - b[0])
-      .map(([ci, ids]) => ({ priority: this.priorities[ci]!, ids }));
+      .map(([ci, ids]) => ({ ci, priority: this.priorities[ci]!, ids }))
+      .sort((a, b) => a.priority - b.priority || a.ci - b.ci)
+      .map(({ priority, ids }) => ({ priority, ids }));
     return { groups };
   }
 

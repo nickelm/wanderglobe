@@ -47,6 +47,10 @@ export interface MouthEdit {
    * tunnel; 0 where it falls. The cap follows it behind the apex, so the shoulder tracks
    * the road's climb and never shaves the approach's bench into a dip. */
   gradeOut: number;
+  /** The bore floor's rise per meter into the hill past the apex (m/m), where it climbs
+   * inward; 0 where it falls (WP-2.91, D-511). The cap follows it ahead of the apex as the
+   * mouth's cone does, so a floor that climbs to the face is never cut back to the apex's. */
+  gradeIn?: number;
   /** The bench's half-width: the mouth cone's formation (m). */
   halfWidth: number;
   /** How far the shoulder reaches beyond the bench across the road (m). */
@@ -117,7 +121,8 @@ export function mouthAt(
   const cap =
     e.floor +
     Math.max(0, r - e.halfWidth) * slope +
-    Math.max(0, -along) * e.gradeOut;
+    Math.max(0, -along) * e.gradeOut +
+    Math.max(0, along) * (e.gradeIn ?? 0);
   // The shoulder reaches the bench alone along the bore, the skirt across it.
   const reach = e.halfWidth + e.skirt * (1 - keep);
   const fade = Math.max(1e-6, Math.min(e.fade, e.skirt));

@@ -420,10 +420,10 @@ export function alignLink(
   const classGrade = cls.map(
     (c) => (c === UNROUTED ? FOLLOW_GROUND : ROUTE_CLASSES[CLASS_KEYS[c]!].maxGrade)!,
   );
-  // A forced piece's cut threshold eases by how far the ground's climb ahead passes
-  // its class's grade, from TUNNEL_CUT at the bound to TUNNEL_SOON_FLOOR at
-  // TUNNEL_GRADE, so the bore is born where the road would leave its class and the
-  // climb goes under the hill (D-472).
+  // A forced piece's cut threshold eases by how far the ground's climb ahead, either way
+  // along the line (WP-2.91), passes its class's grade, from TUNNEL_CUT at the bound to
+  // TUNNEL_SOON_FLOOR at TUNNEL_GRADE, so the bore is born where the road would leave its
+  // class and the climb goes under the hill (D-472).
   const climb = steepestAhead(ground, s, TUNNEL_SOON_WINDOW);
   const cut = classGrade.map((g, i) =>
     forcedAt[i] ? easedTunnelCut(climb[i]!, g) : TUNNEL_CUT,

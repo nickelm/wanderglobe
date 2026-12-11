@@ -290,7 +290,22 @@ function mouthCorridor(al: Alignments, m: TunnelMouth): CorridorEdit | null {
     fade: Math.min(MOUTH.fade, m.bank / 2),
     reach: m.halfWidth + m.bank,
     priority: MOUTH.priority,
+    // Past the apex the cone runs on at the bore floor's grade (WP-2.91, D-511), so the ground
+    // meets the floor at the portal's face, `foot` m further in, at the floor's own height.
+    extend: [floorGradeIn(al, m), 0],
   };
+}
+
+/**
+ * The bore floor's rise per meter from a mouth's apex into the hill (m/m, negative where it
+ * falls inward): the design from the apex to the run's next point inside.
+ */
+export function floorGradeIn(al: Alignments, m: TunnelMouth): number {
+  const inner = m.apex - m.out;
+  if (inner < al.offsets[m.link]! || inner >= al.offsets[m.link + 1]!) return 0;
+  const d =
+    alignedPoint(al, m.link, inner).distanceTo(alignedPoint(al, m.link, m.apex)) * al.radius;
+  return d > 0 ? (al.design[inner]! - al.design[m.apex]!) / d : 0;
 }
 
 /**
@@ -378,6 +393,9 @@ export function mouthTerraform(al: Alignments): MouthEdit[] {
       axis,
       floor: al.design[m.apex]!,
       gradeOut: step > 0 ? Math.max(0, (al.design[behind]! - al.design[m.apex]!) / step) : 0,
+      // The floor's climb into the hill: the cap rises with it ahead of the apex, as the cone
+      // does, so a floor that climbs to the face is never cut back to the apex's (WP-2.91).
+      gradeIn: Math.max(0, floorGradeIn(al, m)),
       halfWidth: m.halfWidth,
       skirt: m.skirt,
       fade: TERRAFORM.fade,
