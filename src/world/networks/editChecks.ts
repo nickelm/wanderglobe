@@ -7,8 +7,10 @@
  * - **The formation's fidelity.** Along every road on the ground, the final surface on the
  *   centerline against the road's design: the road the terrain shader paints is the ground
  *   the edits leave, so where they leave it off the design the road spikes (P-042's defect 1,
- *   the suppression in a higher priority's fade). Read over any base (the global grid in the
- *   report): the composition, not the relief, decides it. Split by where it happens: within
+ *   the suppression in a higher priority's fade). Read by default over the ground the aligner
+ *   read (the level-5 relief at the record's points): the global grid lies hundreds of meters
+ *   off it in high mountains, where a protected channel of the grid's valley would then hold a
+ *   road down that the tiles carry on a slope. Split by where it happens: within
  *   `mouthNear` m of a mouth's apex, within `junctionNear` m of another link, or elsewhere.
  * - **Channels.** Inside a carved channel's protected zone, no edit raises the ground
  *   (Rule 12): the final height against the base along every carved river segment that an
@@ -185,7 +187,8 @@ class PointHash {
 export function formationFidelity(
   al: Alignments,
   edits: TerrainEdits,
-  base: (dir: Readonly<Vec3d>) => number,
+  /** The unedited ground; by default the ground the aligner read, between the record's points. */
+  base: ((dir: Readonly<Vec3d>) => number) | null = null,
   step: number = FIDELITY.step,
 ): Fidelity {
   const R = al.radius;
@@ -231,7 +234,7 @@ export function formationFidelity(
         const f = (q + 0.5) / n;
         d.set(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, a.z + (b.z - a.z) * f).normalize();
         const z = al.design[i - 1]! + (al.design[i]! - al.design[i - 1]!) * f;
-        const h = base(d);
+        const h = base ? base(d) : al.ground[i - 1]! + (al.ground[i]! - al.ground[i - 1]!) * f;
         if (h <= 0) continue;
         const off = edits.apply(d, h) - z;
         const where = mouths.near(d, FIDELITY.mouthNear)

@@ -223,6 +223,10 @@ import {
   tunnelRecords,
 } from '../src/world/networks/tunnels';
 import type { Alignments } from '../src/world/networks/alignments';
+import { EditsDebug } from '../src/world/networks/editsDebug';
+import type { DebugMark } from '../src/world/networks/editsDebug';
+import type { TunnelRecord } from '../src/world/networks/tunnels';
+import { EditsTwin, squareAround } from './editsTwin';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { RiverIndex } from '../src/world/riverIndex';
 import { testGpu } from '../tests/gpu/device';
@@ -400,6 +404,13 @@ export interface PreviewView {
    */
   opening?: { kind: 'portal' | 'slope' | 'shaft'; index: number; dist: number };
   /**
+   * A seam of the edits' screenshot set (WP-2.91, VIEWS=seams): a benchmark site of
+   * tools/bench/edits.json (a portal, a cutting deeper than 5 m, a bridge's abutment) from one
+   * of four angles: from the road at walking height 30 m out, from 45° above 60 m out, from the
+   * side 30 m out, and looking back out of the portal or along the cut.
+   */
+  seam?: { site: SeamSite; angle: SeamAngle };
+  /**
    * The walker in tunnel BORE on the layered ground (WP-2.35b), through the chase camera: `at`
    * the entry (in its cutting, `back` m before the face) or halfway through, the camera at
    * `zoom` and orbited by `yaw` and `pitch` (rad).
@@ -471,6 +482,62 @@ export interface PreviewView {
     ground?: number;
     height?: number;
   };
+}
+
+/** A site of tools/bench/edits.json (tools/edits.sites.preview.ts's `EditSite`), as the seams read it. */
+interface SeamSite {
+  kind: string;
+  name: string;
+  lat: number;
+  lon: number;
+  link?: number;
+  heading?: number;
+  depth?: number;
+}
+const SEAM_ANGLES = ['road', 'above', 'side', 'back'] as const;
+type SeamAngle = (typeof SEAM_ANGLES)[number];
+
+/**
+ * The edits' screenshot set (WP-2.91, VIEWS=seams): every portal, every cutting deeper than 5 m
+ * and every abutment of the seed's benchmark sites (SEAM_SITES, default tools/bench/edits.json),
+ * each from SEAM_ANGLES (road, above, side, back) at noon and with the sun 8° up to the side
+ * (SEAM_TIMES=noon,low). SEAMS=a,b keeps the sites whose names hold one of those words, and
+ * SEAMS_MAX (default 6) caps the sites, portals first: on lavapipe a frame takes minutes.
+ */
+function seamViews(seed: string): PreviewView[] {
+  const file = process.env.SEAM_SITES ?? join(import.meta.dirname, 'bench', 'edits.json');
+  const all = JSON.parse(readFileSync(file, 'utf8')) as {
+    seeds: Record<string, { sites: SeamSite[] }>;
+  };
+  const words = (process.env.SEAMS ?? '').split(',').filter(Boolean);
+  const order = ['portal', 'cutting', 'abutment'];
+  const sites = (all.seeds[seed]?.sites ?? [])
+    .filter((s) => order.includes(s.kind))
+    .filter((s) => words.length === 0 || words.some((w) => s.name.includes(w)))
+    .sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind))
+    .slice(0, Number(process.env.SEAMS_MAX ?? 6));
+  const angles = (process.env.SEAM_ANGLES ?? SEAM_ANGLES.join(','))
+    .split(',')
+    .filter((a): a is SeamAngle => (SEAM_ANGLES as readonly string[]).includes(a));
+  const times = (process.env.SEAM_TIMES ?? 'noon,low').split(',');
+  return sites.flatMap((site) =>
+    angles.flatMap((angle) =>
+      times.map(
+        (time): PreviewView => ({
+          name: `seam-${site.name}-${angle}-${time}`,
+          dLat: 0,
+          dLon: 0,
+          altitude: 0,
+          tilt: 0,
+          heading: 0,
+          weather: 'clear',
+          detail: true,
+          seam: { site, angle },
+          ...(time === 'low' ? { sunElevation: 8 * DEG, sunSide: true } : { localTime: 12 }),
+        }),
+      ),
+    ),
+  );
 }
 
 /**
@@ -2414,6 +2481,8 @@ it('renders preview views', async () => {
               })),
           )
       : []),
+    // VIEWS=seams: the edits' screenshot set (WP-2.91).
+    ...(!map && wanted.split(',').includes('seams') ? seamViews(String(seed)) : []),
     // VIEWS=sites: WP-2.35a's sample openings, each from SITE_DIST m.
     ...(!map && wanted.split(',').includes('sites')
       ? (['slope', 'shaft'] as const).flatMap((kind) =>
@@ -3747,6 +3816,92 @@ it('renders preview views', async () => {
     scene.setInfrastructure(infra);
   }
   /** An eye `dist` m out from an opening, looking at it (WP-2.35a). */
+  // The edits' debug lines (DEBUG=edits, WP-2.91) over the analytic final surface.
+  const editsDebug =
+    process.env.DEBUG === 'edits' && alignments && scene.terrain.edits
+      ? new EditsDebug(alignments, params.radius)
+      : null;
+  const editsTwin =
+    editsDebug && scene.terrain.edits ? new EditsTwin(synth, scene.terrain.edits, params) : null;
+  const reportMarks: DebugMark[] = process.env.REPORT
+    ? (
+        JSON.parse(readFileSync(process.env.REPORT, 'utf8')) as {
+          marks: { lat: number; lon: number; kind: DebugMark['kind'] }[];
+        }
+      ).marks.map((m) => ({ dir: latLonToDirection(m.lat * DEG, m.lon * DEG), kind: m.kind }))
+    : [];
+  /** The ground with the edits (m), from the finest bake. */
+  const editedGround = async (d: Vec3d): Promise<number> => {
+    const b = await bakedGround(d);
+    return scene.terrain.edits ? scene.terrain.edits.apply(d, b) : b;
+  };
+  /** A seam's eye (WP-2.91): see `PreviewView.seam`. */
+  const seamPose = async (
+    site: SeamSite,
+    angle: SeamAngle,
+  ): Promise<PreviewView['pose'] | null> => {
+    const R = params.radius;
+    const center = latLonToDirection(site.lat * DEG, site.lon * DEG);
+    const { east, north } = localFrame(center);
+    const h = (site.heading ?? 0) * DEG;
+    // `out` points away from the site along its road: out of a portal, back along a cutting.
+    let out = east.clone().scale(-Math.sin(h)).addScaled(north, -Math.cos(h));
+    let target: Vec3d;
+    let floor: number;
+    if (site.kind === 'portal') {
+      // The face nearest the site's position, so a record from other code frames the same place.
+      let best: { t: TunnelRecord; end: 0 | 1; d: number } | null = null;
+      for (const t of alignments ? tunnelRecords(alignments) : [])
+        for (const end of [0, 1] as const) {
+          const d = tunnelPoint(t, t.portals[end], R).normalize().distanceTo(center) * R;
+          if (d < 150 && (!best || d < best.d)) best = { t, end, d };
+        }
+      if (!best) return null;
+      const face = best.t.portals[best.end];
+      floor = tunnelFloor(best.t, face);
+      target = tunnelPoint(best.t, face, R, 3);
+      out = tunnelFrame(best.t, face).f.scale(best.end === 0 ? -1 : 1);
+      console.log(
+        `${site.name}: the face of tunnel ${tunnelRecords(alignments!).indexOf(best.t)} end ${best.end}, ${best.d.toFixed(1)} m from the site`,
+      );
+    } else {
+      floor = await editedGround(center);
+      target = center.clone().scale(R + floor + 1.5);
+    }
+    const c = target.clone().normalize();
+    const up = c.clone();
+    out = out.addScaled(up, -out.dot(up)).normalize();
+    const side = up.clone().cross(out).normalize();
+    const at = (dir: Vec3d, m: number) => c.clone().addScaled(dir, m / R).normalize();
+    let eyeDir: Vec3d;
+    let alt: number;
+    let look = target;
+    if (angle === 'road') {
+      eyeDir = at(out, 30);
+      alt = (await editedGround(eyeDir)) + 1.7;
+    } else if (angle === 'above') {
+      eyeDir = at(out, 42);
+      alt = target.length() - R + 42;
+    } else if (angle === 'side') {
+      eyeDir = at(side, 30);
+      alt = Math.max((await editedGround(eyeDir)) + 1.7, floor + 1.7);
+    } else {
+      // Back out of the portal, or along the cut: from just before the face (the cutting's
+      // deepest point) toward the road 40 m out.
+      eyeDir = at(out, site.kind === 'portal' ? 2 : 0);
+      alt = floor + 1.7;
+      const far = at(out, 40);
+      look = far.clone().scale(R + (await editedGround(far)) + 1.5);
+    }
+    const pose = viewPose(eyeDir.clone().scale(R + alt), look, R);
+    return {
+      lat: pose.lat,
+      lon: pose.lon,
+      heading: pose.heading,
+      pitch: pose.pitch,
+      altitude: pose.altitude,
+    };
+  };
   const openingPose = async (
     o: NonNullable<PreviewView['opening']>,
   ): Promise<PreviewView['pose'] | null> => {
@@ -3928,6 +4083,25 @@ it('renders preview views', async () => {
         pitch: 0,
         height: 2,
       };
+    }
+    // A seam of the edits' screenshot set (WP-2.91).
+    if (v.seam) {
+      const pose = await seamPose(v.seam.site, v.seam.angle);
+      if (!pose) {
+        console.log(`${v.name}: no portal near ${v.seam.site.name} in this record; skipped`);
+        continue;
+      }
+      v.pose = pose;
+    }
+    // DEBUG=edits (WP-2.91): the edits' footprints, catch lines, seams and classes round the
+    // eye's ground point, with the checks' hits of REPORT (an edits-report-<seed>.json).
+    if (editsDebug && v.pose) {
+      const at = v.seam
+        ? latLonToDirection(v.seam.site.lat * DEG, v.seam.site.lon * DEG)
+        : latLonToDirection(v.pose.lat, v.pose.lon);
+      const range = Number(process.env.DEBUG_RANGE ?? 300);
+      await editsTwin!.load(squareAround(at, range, params.radius));
+      scene.debugLines.set(editsDebug.lines(at, range, editsTwin!, reportMarks));
     }
     // An opening from a distance (WP-2.35a): a fixed eye looking at it.
     if (v.opening) {
