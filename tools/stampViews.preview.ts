@@ -10,11 +10,13 @@
  *
  * Env: SEED (1983), GRES (the app's default), OUT (tools/out/wp263/stamp-views.json; written
  * only when it does not exist yet, so before and after frames keep their poses), PROBES (cells
- * probed per kind, 600), RADIUS (the field's radius, m: 1500).
+ * probed per kind, 600), RADIUS (the field's radius, m: 1500), OPEN (the most global forest at a
+ * probed cell, 25), CANDIDATES (6).
  *
  * Kinds: `swarm`, the most drumlins of 3 m or more within RADIUS of a point; `kettles`, the most
- * kettle ponds and kames there, of the CANDIDATES best checked in the tiles for the most samples
- * under water. Views: `walk` (the eye) 250 m from the field's center on its lower side, facing
+ * kettle ponds and kames there; both on open ground (the global forest at most OPEN), of the
+ * CANDIDATES best checked in the tiles for the most forms or samples under water times the share
+ * of open ground. Views: `walk` (the eye) 250 m from the field's center on its lower side, facing
  * across it; `oblique` (the air) 1.6 km back at 300 m, looking down at the center; `high` 4.5 km
  * back at 2 km.
  */
@@ -84,11 +86,18 @@ it('lays out the landform stamps views', async () => {
       ((Math.floor(c / n) % n) + 0.5) / n,
     );
   const pick = rng(params.seed, 'stamp-views');
+  // Open ground, so the forms are not under the canopy: the global forest at most OPEN.
+  const open = Number(env.OPEN ?? 25);
   type Probe = { center: Vec3d; count: number };
   const best = (bit: number, score: (d: Vec3d) => number): Probe[] => {
     const cells: number[] = [];
     for (let c = 0; c < 6 * n * n; c++)
-      if (((gates[c * 2 + 1]! >>> 24) & bit) !== 0 && global.height[c]! > 10) cells.push(c);
+      if (
+        ((gates[c * 2 + 1]! >>> 24) & bit) !== 0 &&
+        global.height[c]! > 10 &&
+        global.finish.forest[c]! <= open
+      )
+        cells.push(c);
     const found: Probe[] = [];
     for (let k = 0; k < Math.min(probes, cells.length); k++) {
       const center = dirOf(cells[Math.floor(pick.nextFloat() * cells.length)]!);
@@ -119,6 +128,8 @@ it('lays out the landform stamps views', async () => {
     const ks = [...keys.values()];
     const tiles = await synth.generate(ks);
     let wet = 0;
+    let all = 0;
+    let clear = 0;
     let lowest = { h: Infinity, d: center };
     for (let t = 0; t < ks.length; t++)
       for (let y = 0; y < TILE_TEXELS; y++)
@@ -128,9 +139,11 @@ it('lays out the landform stamps views', async () => {
           const i = tileSampleIndex(x, y);
           const h = tiles[t]!.height[i]!;
           if (tiles[t]!.lake[i]! > h) wet++;
+          all++;
+          if (tiles[t]!.material[i]! >>> 24 < 64) clear++;
           if (h < lowest.h) lowest = { h, d };
         }
-    return { wet, lowest: lowest.d };
+    return { wet, open: clear / Math.max(1, all), lowest: lowest.d };
   };
   const views: unknown[] = [];
   const ll = (d: Vec3d) => ({ lat: Math.asin(d.y), lon: Math.atan2(d.x, d.z) });
@@ -138,14 +151,32 @@ it('lays out the landform stamps views', async () => {
     // The eye on the field's lower side, facing across it; the air 1.6 km back along that line.
     let heading = bearing(low, center);
     if (low.dot(center) > Math.cos(100 / R)) heading = 0;
-    const eye = offsetPoint(center, heading, -250, 0, R);
+    // The eye 250 m out, or further round and out where a settlement (hamlets too) is within
+    // 400 m of it, so it stands in the open.
+    const pts = built.graph.settlements.points;
+    const clearOf = (p: Vec3d) => {
+      for (let i = 0; i < pts.length; i += 3)
+        if (p.x * pts[i]! + p.y * pts[i + 1]! + p.z * pts[i + 2]! > Math.cos(400 / R)) return false;
+      return true;
+    };
+    let eye = offsetPoint(center, heading, -250, 0, R);
+    search: for (const back of [250, 400, 600])
+      for (let k = 0; k < 12; k++) {
+        const hd = heading + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 6);
+        const p = offsetPoint(center, hd, -back, 0, R);
+        if (clearOf(p)) {
+          eye = p;
+          break search;
+        }
+      }
+    const eyeHeading = bearing(eye, center);
     const air = offsetPoint(center, heading, -1600, 0, R);
     const high = offsetPoint(center, heading, -4500, 0, R);
     views.push({
       seed: seedName,
       kind,
       note,
-      walk: { ...ll(eye), heading, pitch: -1 * (Math.PI / 180), height: 1.7 },
+      walk: { ...ll(eye), heading: eyeHeading, pitch: -1 * (Math.PI / 180), height: 1.7 },
       high: { ...ll(high), heading, pitch: -Math.atan2(2000, 4500), ground: 2000 },
       oblique: { ...ll(air), heading, pitch: -Math.atan2(300, 1600), ground: 300 },
     });
@@ -155,11 +186,27 @@ it('lays out the landform stamps views', async () => {
     1,
     (c) => stamps.near(c, radius).filter((r) => r.kind === LandformKind.Drumlin).length,
   );
-  const swarm = drumlins[0]!;
-  const swarmCenter = centroid(swarm.center, [LandformKind.Drumlin]);
-  const swarmTiles = await inTiles(swarmCenter);
-  lay('swarm', swarmCenter, swarmTiles.lowest, `${swarm.count} drumlins within ${radius} m`);
-  console.log(`swarm: ${swarm.count} drumlins, ${swarmTiles.wet} samples under water`);
+  // Of the CANDIDATES best, the most drumlins on the most open ground in the tiles.
+  let swarm = {
+    center: drumlins[0]!.center,
+    count: 0,
+    score: -1,
+    open: 0,
+    low: drumlins[0]!.center,
+  };
+  for (const k of drumlins.slice(0, Number(env.CANDIDATES ?? 6))) {
+    const center = centroid(k.center, [LandformKind.Drumlin]);
+    const t = await inTiles(center);
+    console.log(`swarm candidate: ${k.count} drumlins, ${(100 * t.open).toFixed(0)}% open`);
+    if (k.count * t.open > swarm.score)
+      swarm = { center, count: k.count, score: k.count * t.open, open: t.open, low: t.lowest };
+  }
+  lay(
+    'swarm',
+    swarm.center,
+    swarm.low,
+    `${swarm.count} drumlins within ${radius} m, ${(100 * swarm.open).toFixed(0)}% open`,
+  );
 
   const kettles = best(
     4,
@@ -171,22 +218,32 @@ it('lays out the landform stamps views', async () => {
   let field = {
     center: kettles[0]!.center,
     count: kettles[0]!.count,
-    wet: -1,
+    wet: 0,
+    open: 0,
+    score: -1,
     low: kettles[0]!.center,
   };
   for (const k of kettles.slice(0, Number(env.CANDIDATES ?? 6))) {
     const center = centroid(k.center, [LandformKind.Kettle, LandformKind.Kame]);
     const t = await inTiles(center);
     console.log(
-      `kettle field candidate: ${k.count} kettles and kames, ${t.wet} samples under water`,
+      `kettle field candidate: ${k.count} kettles and kames, ${t.wet} samples under water, ${(100 * t.open).toFixed(0)}% open`,
     );
-    if (t.wet > field.wet) field = { center, count: k.count, wet: t.wet, low: t.lowest };
+    if (t.wet * t.open > field.score)
+      field = {
+        center,
+        count: k.count,
+        wet: t.wet,
+        open: t.open,
+        score: t.wet * t.open,
+        low: t.lowest,
+      };
   }
   lay(
     'kettles',
     field.center,
     field.low,
-    `${field.count} kettles and kames, ${field.wet} samples under water`,
+    `${field.count} kettles and kames, ${field.wet} samples under water, ${(100 * field.open).toFixed(0)}% open`,
   );
   synth.dispose();
   mkdirSync(dirname(out), { recursive: true });
