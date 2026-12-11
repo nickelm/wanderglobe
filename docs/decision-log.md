@@ -4,7 +4,7 @@ Every decision that cannot be derived from the code, with its date, rationale an
 
 Status words: **holds**, **superseded**, **open**. Ids are `D-nnn` and never reused.
 
-The entries dated 2026-11-26 were written on the day the design document arrived. D-001 to D-025 record what the code base already embodied, taken from the former `CLAUDE.md` rules and the extraction notes (`docs/archive/extraction-notes.md`); D-026 to D-041 record the decisions of `docs/design.md` by section; D-042 to D-051 are the conflicts between the code and the design, of which D-042 to D-047 and D-051 were decided the same day and D-048 to D-050 stay open; D-052 to D-064 record Niklas's answers to the first proposals; D-065 to D-075 his answers to P-016 (2026-11-27); D-076 to D-082 his answers to P-017, terrain level of detail (2026-11-27); D-083 to D-088 record decisions and questions from work packages (WP-1.3, WP-1.5, WP-1.6); D-089 Niklas's answer to P-018; D-090 his answers to P-019, controls (2026-11-28); D-116 to D-122 his answers to P-022, ground detail (2026-11-30). D-148 to D-156 record Niklas's change to the design on 2026-12-01, living adventurers, and D-157 to D-159 the questions it opened (P-027); D-160 to D-165 his revision of the same day (the population field, search and reach), D-166 to D-169 his second review (follow, rally flags, armies, the remains of the fallen), and D-180 to D-183 his third, on 2026-12-02 (graves, retirement, standing orders, flags on the globe, lineage). D-192 to D-216 record his brainstorm later the same day: D-192 to D-199 on living adventurers, D-200 to D-204 and D-210 to D-212 on magic and the shards (P-030), D-205 to D-209 and D-213 to D-216 on factions and borderlands (P-031); D-217 and D-218 are questions the brainstorm opened. Niklas's review the same day decided D-216 to D-218 and accepted P-030 and P-031 (D-219). D-171 to D-174 are questions from WP-2.4, settlement plans from organic cores. D-286 records Niklas's revision of P-037 on 2026-12-05, the painted saga, which retires the faceted look (D-028); D-287 to D-293 are the questions it opened, decided the same day. D-307 to D-316 come from P-039, micro-terrain (2026-12-06): D-307 and D-308 were decided in Niklas's brief, D-309 to D-312 and D-315 at his review the same day; D-313, D-314 and D-316 stay open. D-490 to D-511 come from P-042, terrain edits and stitching (2026-12-11): D-490 to D-499, D-501 and D-502 were decided in Niklas's brief, the rest stay open.
+The entries dated 2026-11-26 were written on the day the design document arrived. D-001 to D-025 record what the code base already embodied, taken from the former `CLAUDE.md` rules and the extraction notes (`docs/archive/extraction-notes.md`); D-026 to D-041 record the decisions of `docs/design.md` by section; D-042 to D-051 are the conflicts between the code and the design, of which D-042 to D-047 and D-051 were decided the same day and D-048 to D-050 stay open; D-052 to D-064 record Niklas's answers to the first proposals; D-065 to D-075 his answers to P-016 (2026-11-27); D-076 to D-082 his answers to P-017, terrain level of detail (2026-11-27); D-083 to D-088 record decisions and questions from work packages (WP-1.3, WP-1.5, WP-1.6); D-089 Niklas's answer to P-018; D-090 his answers to P-019, controls (2026-11-28); D-116 to D-122 his answers to P-022, ground detail (2026-11-30). D-148 to D-156 record Niklas's change to the design on 2026-12-01, living adventurers, and D-157 to D-159 the questions it opened (P-027); D-160 to D-165 his revision of the same day (the population field, search and reach), D-166 to D-169 his second review (follow, rally flags, armies, the remains of the fallen), and D-180 to D-183 his third, on 2026-12-02 (graves, retirement, standing orders, flags on the globe, lineage). D-192 to D-216 record his brainstorm later the same day: D-192 to D-199 on living adventurers, D-200 to D-204 and D-210 to D-212 on magic and the shards (P-030), D-205 to D-209 and D-213 to D-216 on factions and borderlands (P-031); D-217 and D-218 are questions the brainstorm opened. Niklas's review the same day decided D-216 to D-218 and accepted P-030 and P-031 (D-219). D-171 to D-174 are questions from WP-2.4, settlement plans from organic cores. D-286 records Niklas's revision of P-037 on 2026-12-05, the painted saga, which retires the faceted look (D-028); D-287 to D-293 are the questions it opened, decided the same day. D-307 to D-316 come from P-039, micro-terrain (2026-12-06): D-307 and D-308 were decided in Niklas's brief, D-309 to D-312 and D-315 at his review the same day; D-313, D-314 and D-316 stay open. D-490 to D-511 come from P-042, terrain edits and stitching (2026-12-11): D-490 to D-499, D-501 and D-502 were decided in Niklas's brief, the rest the same day as recommended.
 
 ## Decisions that hold from the globe
 
@@ -2548,7 +2548,7 @@ The tiles do not know that a road has a corridor through the trees. The forest l
 
 ## Decisions on P-042, terrain edits and stitching
 
-Niklas's brief of 2026-12-11 (`docs/proposals/P-042-terrain-edits-and-stitching.md`), after the gaps round the tunnels' ramps and the spikes on roads near tunnels: ten principles for every edit of the terrain, decided in the brief (D-490 to D-499, D-501), the packages before phase 3 (D-502), and the questions the proposal opens (D-500, D-503 to D-511).
+Niklas's brief of 2026-12-11 (`docs/proposals/P-042-terrain-edits-and-stitching.md`), after the gaps round the tunnels' ramps and the spikes on roads near tunnels: ten principles for every edit of the terrain, decided in the brief (D-490 to D-499, D-501), the packages before phase 3 (D-502), and the questions the proposal opened (D-500, D-503 to D-511), decided the same day as recommended.
 
 ### D-490 · 2026-12-11 · holds · Terrain edits are made in the generation bake
 
@@ -2600,7 +2600,7 @@ Niklas's brief of 2026-12-11 (`docs/proposals/P-042-terrain-edits-and-stitching.
 
 **Supersedes D-110** (openings by a fragment-discard mask, entrance models hiding the seams), from WP-2.97 on: a hole is topology at every stitched level. P-025 had set holes in the mesh aside because they follow the grid and change with the level (option C); inserting the seam's own vertices at every level answers both. D-261's collar rule and D-440's hysteresis retire for stitched seams with it; D-456's throat-width discard box goes, its "no walls" holds.
 
-### D-500 · 2026-12-11 · open · What "finished geometry" means on a planet synthesized on demand
+### D-500 · 2026-12-11 · holds · What "finished geometry" means on a planet synthesized on demand
 
 **Question.** D-490 has the runtime load finished, stitched geometry. The unedited ground is synthesized per tile on the GPU, from the global grid, at 3 m between vertices under the walker (Rule 12, the _Level of detail_ section of `CLAUDE.md`). What is baked, and what does the runtime still evaluate?
 
@@ -2610,6 +2610,8 @@ Niklas's brief of 2026-12-11 (`docs/proposals/P-042-terrain-edits-and-stitching.
 
 **Recommendation.** (a). It keeps the world's storage small, the procedural ground's detail where nothing is edited, and the CPU twin (D-079) exact, since both twins read the same baked records.
 
+**Decided** 2026-12-11 (Niklas: "Agree with your recommendations."). Holds as recommended.
+
 ### D-501 · 2026-12-11 · holds · Invariants checked on every generated world
 
 **Decision** (Niklas, 2026-12-11, principle 10). Automated checks run on every generated world: zero gaps (exact vertex equality along every seam at every level, no T-junctions, watertight meshes round every opening); road grade per class within its limits, with histograms per road; spike detection (curvature outliers near edit footprints); the material check (no vegetated or soil-textured faces above the rock-exposure threshold in edited areas). With them come debug views of the edit footprints, seams and road classes, and an automatic screenshot set of every tunnel portal, cutting and bridge abutment from fixed angles. P-042's table gives each check's measure and threshold; the cheap checks run in the build's last stage, the full set with renders in `tools/`. Whether a failure stops a build is D-510.
@@ -2618,7 +2620,7 @@ Niklas's brief of 2026-12-11 (`docs/proposals/P-042-terrain-edits-and-stitching.
 
 **Decision** (Niklas, 2026-12-11: "Add its work packages to the build order before WP3, with dependencies"). WP-2.91 to WP-2.99 join D-387's order to phase 3. P-042 places them after WP-2.63 (in flight) and before WP-2.64: fields' hedge banks (WP-2.64), footpaths' steps (WP-2.6) and streams' crossings (WP-2.65) are edits and build on the stack. Their dependencies are in `docs/build-order.md`; Niklas may move the block within the order.
 
-### D-503 · 2026-12-11 · open · Grade limits and figures per road class
+### D-503 · 2026-12-11 · holds · Grade limits and figures per road class
 
 **Question.** D-495's five classes need their width, preferred and maximum grade, tightest radius, vertical curve, terrain-following weight, deepest cut and fill before a structure, and allowed structures.
 
@@ -2626,7 +2628,9 @@ Niklas's brief of 2026-12-11 (`docs/proposals/P-042-terrain-edits-and-stitching.
 
 **Recommendation.** P-042's classes table: great road 5% preferred and 8% maximum, cart road 8% and 12% (14% in mountains), track 12% and 20%, footpath 20% as a ramp and up to 70% as steps, game trail whatever the walker climbs; tunnels at 25% on great and cart roads only; deepest cut and fill before a structure 15/6, 10/4, 4/2, 1.5/1 and 0/0 m. The grades keep today's for the existing classes, so WP-2.93's change comes from the profile and the thresholds, not from new limits; P-036's "more tolerant to steep roads" is answered by the footpaths.
 
-### D-504 · 2026-12-11 · open · The minimum covered length of a tunnel
+**Decided** 2026-12-11 (Niklas: "Agree with your recommendations."). Holds as recommended.
+
+### D-504 · 2026-12-11 · holds · The minimum covered length of a tunnel
 
 **Question.** D-497 needs a value. **Today:** 25 m of run (`TUNNEL_MIN_RUN`, D-457); on seed 1983 at generator 20 the shortest bore kept is 47.6 m, the median 82.1 m.
 
@@ -2634,7 +2638,9 @@ Niklas's brief of 2026-12-11 (`docs/proposals/P-042-terrain-edits-and-stitching.
 
 **Recommendation.** (b), 60 m of covered length, with WP-2.93's before and after count on the four benchmark seeds to confirm it; a gorge of 30 m or more over 60 m is a dramatic place of its own.
 
-### D-505 · 2026-12-11 · open · How footpath steps are modeled
+**Decided** 2026-12-11 (Niklas: "Agree with your recommendations."). Holds as recommended.
+
+### D-505 · 2026-12-11 · holds · How footpath steps are modeled
 
 **Question.** D-495 lets footpaths climb steeply in steps. Is a step the ground's, a model's, or both?
 
@@ -2642,7 +2648,9 @@ Niklas's brief of 2026-12-11 (`docs/proposals/P-042-terrain-edits-and-stitching.
 
 **Recommendation.** (a): the walker's ground and the drawn steps agree, the treads are exact on every level by their planes, and the same operator serves D-101's long stairs to a mountaintop fortress.
 
-### D-506 · 2026-12-11 · open · Which levels are stitched, and a portal from afar
+**Decided** 2026-12-11 (Niklas: "Agree with your recommendations."). Holds as recommended.
+
+### D-506 · 2026-12-11 · holds · Which levels are stitched, and a portal from afar
 
 **Question.** D-499 stitches every level of a stitched tile with the same seam. From which level, and what is drawn beyond it?
 
@@ -2650,7 +2658,9 @@ Niklas's brief of 2026-12-11 (`docs/proposals/P-042-terrain-edits-and-stitching.
 
 **Recommendation.** Stitch from the coarsest level drawn within the portal's own draw distance (about level 8 within 2.5 km, where the tube chunks are drawn) to level 12, so a portal that is drawn is always open; beyond it neither the portal nor its hole is drawn and the ground is whole. About 90 portals × 5 levels of small patches a world, well under 1 MB.
 
-### D-507 · 2026-12-11 · open · Foundations: planar pads or stitched seams
+**Decided** 2026-12-11 (Niklas: "Agree with your recommendations."). Holds as recommended.
+
+### D-507 · 2026-12-11 · holds · Foundations: planar pads or stitched seams
 
 **Question.** D-499 names foundations among the seams. A world holds tens of thousands of buildings; stitching each at levels 10 to 12 would take hundreds of megabytes.
 
@@ -2658,13 +2668,17 @@ Niklas's brief of 2026-12-11 (`docs/proposals/P-042-terrain-edits-and-stitching.
 
 **Recommendation.** (c), pads wherever a building stands in a settlement, stitched seams for lone buildings on slopes (mills, shrines, watchtowers).
 
-### D-508 · 2026-12-11 · open · A road's age before the history exists
+**Decided** 2026-12-11 (Niklas: "Agree with your recommendations."). Holds as recommended.
+
+### D-508 · 2026-12-11 · holds · A road's age before the history exists
 
 **Question.** D-492 softens older roads' earthworks by their age from the history record, which phase 3 builds; and P-036 asked to hold off terraforming until the history has decided which roads exist (2026-12-05).
 
 **Recommendation.** Until phase 3 each road takes an age from its class and a seeded draw (`rng(seed, 'edits').fork('age')`): great roads old, tracks of any age. Every stage after route planning (P-042's stages 2 to 8) is a pure function of the routes, their classes and their ages, so the history simulation reruns them over its own roads and builders, which is P-036's option 3.
 
-### D-509 · 2026-12-11 · open · Bit-identical seam vertices across two pipelines
+**Decided** 2026-12-11 (Niklas: "Agree with your recommendations."). Holds as recommended.
+
+### D-509 · 2026-12-11 · holds · Bit-identical seam vertices across two pipelines
 
 **Question.** The terrain's patch and a portal are drawn by different materials. Equal float32 inputs do not by themselves give equal clip positions: two shaders may order the same arithmetic differently.
 
@@ -2672,12 +2686,18 @@ Niklas's brief of 2026-12-11 (`docs/proposals/P-042-terrain-edits-and-stitching.
 
 **Recommendation.** (a), with (b) as the fallback if three's node builder cannot emit the attribute or the test fails on an adapter.
 
-### D-510 · 2026-12-11 · open · Does a failed check stop a build?
+**Decided** 2026-12-11 (Niklas: "Agree with your recommendations."). Holds as recommended.
+
+### D-510 · 2026-12-11 · holds · Does a failed check stop a build?
 
 **Recommendation.** No in the app: a world with a failed check builds and is reported in `?dev` and the debug panel (a player's world must never fail to generate, Rule 10's spirit). Yes in the tests: the benchmark seeds' checks run in CI where the GPU allows, and locally before every hand-over that touches the ground.
 
-### D-511 · 2026-12-11 · open · Fix the defects now or with the stack
+**Decided** 2026-12-11 (Niklas: "Agree with your recommendations."). Holds as recommended.
+
+### D-511 · 2026-12-11 · holds · Fix the defects now or with the stack
 
 **Question.** P-042's audit found the causes of the gaps and spikes: the corridors' priority denominator, the bores' hold applied after the channels' protection, the mouth cone's level end against the graded floor, `steepestAhead` reading the climb ahead only, and the cutting boxes' slits beside the formation.
 
 **Recommendation.** Fix the first four in WP-2.91, after its before set and with the after set beside it, so the tunnels look right while the stack is built; the box's slits are the discard's own and go with the stitching (WP-2.97). `steepestAhead` changes the record (`GENERATOR_VERSION` bump); the other three are runtime edits.
+
+**Decided** 2026-12-11 (Niklas: "Agree with your recommendations."). Holds as recommended.

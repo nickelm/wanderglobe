@@ -1,6 +1,6 @@
 # P-042: Terrain edits and stitching
 
-Status: in build order (D-490 to D-499, D-501 and D-502 hold, 2026-12-11; D-500 and D-503 to D-511 open; WP-2.91 to WP-2.99)
+Status: in build order (D-490 to D-511 hold, 2026-12-11; WP-2.91 to WP-2.99)
 Date: 2026-12-11
 Origin: Niklas, 2026-12-11
 Phase: 2 (before phase 3: the edit stack, the roads' classes and profiles, the cutters and the stitching), 3 (the history sets a road's age and builders), 4 (the director's nudges are operators, D-045), 6 (dungeon entrances are cutters)
@@ -441,7 +441,7 @@ WP-2.6 (footpaths and game trails) and WP-2.64 (fields and boundaries, whose hed
 
 ## Open questions
 
-Each is an open entry in `docs/decision-log.md` with a recommendation.
+Each was an open entry in `docs/decision-log.md` with a recommendation; Niklas decided all as recommended on 2026-12-11.
 
 - **D-500** What "finished geometry" means on a planet synthesized on demand. Recommended: the unedited ground stays procedural; every operator, catch line, residual, material channel, seam and patch is baked; the runtime evaluates the baked operators as fixed records and samples the pages.
 - **D-503** The grade limits and the other figures per class (the classes table).
@@ -456,4 +456,4 @@ Each is an open entry in `docs/decision-log.md` with a recommendation.
 
 ## Decision
 
-Niklas, 2026-12-11: the ten principles hold (D-490 to D-499, D-501), and the packages run before phase 3 (D-502). D-500 and D-503 to D-511 are open.
+Niklas, 2026-12-11: the ten principles hold (D-490 to D-499, D-501), and the packages run before phase 3 (D-502). The open questions were decided the same day as recommended (D-500, D-503 to D-511: "Agree with your recommendations.").
