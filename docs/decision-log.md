@@ -2342,3 +2342,96 @@ The wiring (`worldScene.ts`, `observerLayersAt`, beside the chase camera's `chas
 **Verified in tests** (`tests/observerCamera.test.ts`, over the sample STRAIGHT bore and its hill): the eye flies the bore end to end under the hill at a steady height, never lifted onto it (the old behavior, and the reason G was needed); it stops under the crown at its clearance and rests over the floor at it; it stops at a wall from inside and stays in the bore; and flying into the hillside above the crown still lifts it onto the hill. **To confirm in the browser** (Niklas): `?goto=tunnel:0`, the free camera's collision on, fly in through the mouth. The headless renders cannot check it — they place their cameras directly. **The check stands open** (2026-12-11): his pass had read the pre-branch main (the sign-off note below).
 
 **Signed off** 2026-12-11 (Niklas: "Please sign off and commit to main."), and merged to main. His browser pass that morning had read the pre-WP-2.83 main — the deployed site serves main only, for every push to main deploys the site, and the branch's preview server had stopped — so three of his reports match the old world exactly: the eye pushed out at a mouth onto the surface above (what this decision fixes), the floor bare of gravel (D-441's layers, which he had confirmed in the browser on 2026-12-10) and no objects in the bore (D-442's dressing). All three are to re-check on the fresh deploy, and are the follow-up package's first items if any still holds there. The rest of his review stands regardless and is recorded in the to-do's gaps: the mouths' z-fighting is left for the main session ("Leave it, I will ask Claude to look at it"), the mouths' retaining walls are to go for openings cut into the ground ("Can't we get rid of them and just have openings cut into the ground?"), a thin sliver gaps a portal and the terrain outside, bores of 5 to 10 m are to become blast cuts ("we should just blast the rock"), the roads are to wind more with the organic terrain (they ride the eroded level-5 relief already), and the routing of roads, tunnels, footpaths and game trails wants a pass ("Maybe that is a later case, or one for the main session"). D-442's open question — objects inside a tunnel — he left unanswered.
+
+### D-466 · 2026-12-11 · open · How the interest metric reads P-039's definition where it leaves room
+
+**Question.** P-039's metric (D-309) leaves a few terms open. WP-2.61 had to read them somehow to measure at all. Should these readings hold?
+
+**Today** (`src/world/graph/interest.ts`, WP-2.61):
+
+- **Angular size `α`** is the geometric mean of the feature's angular width and angular height. For a flat feature (a pond, a clearing, a salt flat, a field), the height is its depth foreshortened by the angle the eye looks down at it. A pond 40 m across seen from 2.7 m at 100 m is a sliver, as it is on screen.
+- **Moments.** Beats at the same sample count as one moment for the gaps, so three things appearing together make one gap of zero and not two.
+- **Once per route.** A feature beats once per route. A peak that drops behind a hill and comes back does not beat again; habituation (30 s per kind and size class, classes a factor 2.5 apart) works on top of that.
+- **The route's ends count as gaps.** From the start to the first beat and from the last beat to the end, unless a beat stands on the end.
+- **Reveal.** The median sight distance over five rays (−30°, −15°, 0, 15°, 30°), measured to 4 km, grows threefold to over 1 km within 50 m of path.
+- **A hollow** is in view when rays reach both its floor (1 m over it) and its far rim.
+- **Haze** is `C(d) = exp(−3.912 d / 35 km)`, the fair preset's visibility.
+- **Sky.** `S = 1.5` when the feature's crest stands above the eye's line to the ground 50, 150, 400 and 1000 m beyond it.
+
+**Options.** (a) Hold these readings. (b) Count beats per feature per sight episode, so a landmark that hides and returns beats again. (c) Leave the ends out of the gaps.
+
+**Recommendation.** (a). The readings are the strict side of each choice: a route scores no better for features that repeat or for its own ends. The director's repairs (phase 4) then aim at gaps that a player actually walks. If the zones' numbers (P-039, Appendix) turn out too harsh only because of the ends, (c) is a one-line change.
+
+### D-467 · 2026-12-11 · open · The canopy hides what lies beyond it in the interest metric
+
+**Question.** Should the forest's canopy block the metric's lines of sight?
+
+**Today.** It does: a sight ray meets a canopy 15 m over the ground wherever the forest cover's smoothstep from 0.3 to 0.7 rises. In a forest, the route's own trees therefore hide almost everything but the cover's own features (edges, clearings), and the forest zones fail the targets by far. The tool runs a `CANOPY=0` variant for comparison (P-039, Appendix).
+
+The tiles do not know that a road has a corridor through the trees. The forest layer clears a road's verge, but the level-6 forest field does not show it.
+
+**Options.**
+
+- (a) As built: the canopy blocks lines of sight.
+- (b) Clear the canopy within a corridor along the route (the road's verge, about 10 m), so what stands along the road and over the trees counts.
+- (c) No canopy.
+
+**Recommendation.** (a) for the baseline, with the `CANOPY=0` reading next to it. The truth lies between the two, and the gap between them is the share of the problem that is the trees, not the ground. Build (b) in WP-2.66, when the zone tier's routes carry their own corridors. (c) would hide the fact that a forest walk sees little beyond its trees. That is a design question in its own right: the director's lever of thinning trees to open a view (P-039, section 1) exists for it.
+
+### D-468 · 2026-12-11 · open · Which routes and zones the interest tool measures
+
+**Question.** P-039 says the tool "samples every aligned road in a set of zones on five seeds". Which zones and which routes, while the zone tier (D-069) does not yet exist?
+
+**Today** (`tools/interest.preview.ts`):
+
+- **Seeds.** Five: 1983, 4, 6, 9 and 14.
+- **Zones.** For each seed, the eight zones (`ZONES`) spread evenly over the ranking of zones with at least 20 km of road and track, ranked by length. The longest zones alone were all jungle and savanna on seed 1983, which measures one kind of ground.
+- **Routes.** Each zone's roads are aligned on the ground as the app aligns them (`buildAlignments` on level-5 tiles). Its tracks stay on their graph lines, since nothing aligns a track before the zone tier.
+- **Ground.** Heights, cover and water come from the level-6 tiles, synthesized as the app does, wonders included. Lookups beyond the tiles (sight rays reaching far records) fall back to the global grid and are counted.
+
+**Options.** (a) As built. (b) Every zone with roads on each seed, at about 10 s a zone on lavapipe. (c) Wait for the zone tier's footpaths.
+
+**Recommendation.** (a) until WP-2.66, which measures the zone tier's own routes and should measure every zone. Eight zones spread over the ranking show each kind of ground at a cost that suits a tuning loop.
+
+### D-469 · 2026-12-11 · open · The `ramble` path as laid out, and how the runners fly it
+
+**Question.** Does the `ramble` path that `tools/bench.paths.preview.ts` lays out stand as P-039's benchmark route (section 7), with the differences below?
+
+**Today** (`tools/bench/paths/ramble.json`, seed 1983, village 2061):
+
+- **Ground.** Glaciated (1.00), soft rock.
+- **Legs.**
+  - 500 m along the village's track. The graph gives it a track, not a local road, and it does not run between fields, since there are no field systems before WP-2.64.
+  - 600 m over open ground, past one hollow and one rise.
+  - 390 m to a river and across it.
+  - 300 m up 4 m to a crest, where the sight distance grows to 1990 m.
+- **Length.** 1775 m, 323 s at 5.5 m/s: just under section 7's 1.8 to 2.2 km and six minutes.
+- **Missing.** The forest edge. No village among the 16 laid out has a forest edge within 1 km of its crossing, and the leg is left out and noted in the path's description, as section 7 asks.
+- **Flight.** Both runners fly the observer at the chase camera's eye height (2.7 m over the ground), pitched down 0.1 rad, at 16:00 in fair weather. They do not fly the chase camera behind a figure: the benchmark paths are observer poses (WP-2.36). The frame therefore lacks the figure's few hundred triangles, and the eye stands where the chase camera's would, a little ahead of it.
+
+**Options.**
+
+- (a) Hold the path as laid out.
+- (b) Relax the crossing's radius to 2 km, so a forest edge can be found, at the cost of a longer path.
+- (c) Add a chase camera with a figure to the benchmark paths.
+
+**Recommendation.** (a) for the baseline. The path is laid out again after each `GENERATOR_VERSION` bump in any case (WP-2.62 bumps it), and the stamps of WP-2.63 and the fields of WP-2.64 will change which village scores best. Revisit (b) then. (c) changes every path's numbers for a few hundred triangles; leave it out.
+
+### D-470 · 2026-12-11 · open · How the CDLOD appearance factor is measured
+
+**Question.** P-039, section 4, asks for the factor by which a form of wavelength λ comes into the drawn geometry at a distance proportional to λ. How is it measured?
+
+**Today** (`src/app/bench/appearance.ts`, measured by the headless runner on each path flown at the eye's height):
+
+1. Every tenth frame (`APPEAR_EVERY`), the runner reads the drawn tile's level along the view axis at distances of 5 m to 10.24 km, doubling.
+2. Each level's mesh spacing is `texelSizeAtLevel · 256 / 64`, 3 m at level 12.
+3. A wavelength λ "has appeared" at a distance where the median spacing over the frames is at most λ/2, which is two vertices across it, section 4's minimum.
+4. `D(λ)` is the farthest such distance, interpolated in log space, and the factor is `D(λ) / λ`.
+
+**Options.**
+
+- (a) λ/2, as built.
+- (b) λ/3, the "three to four to read as round" of section 4, which gives smaller distances.
+- (c) Report both.
+
+**Recommendation.** (a), with the λ/3 reading derivable from the same levels if a package needs it. Two vertices is where a form starts to exist in the mesh. The metric's question is whether a form at L ≥ 24 px is in the mesh at all.
