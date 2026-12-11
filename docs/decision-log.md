@@ -2271,29 +2271,39 @@ Niklas's review of WP-2.74 in the browser (2026-12-10; seed 1983, a range by the
 
 ## Decisions on WP-2.87, named features on the final world
 
-### D-458 · 2026-12-11 · open · Where the named relief is found: the final grid summarized on the coarse grid, after the global pass
+### D-458 · 2026-12-11 · holds · Where the named relief is found: the final grid summarized on the coarse grid, after the global pass
 
 **Question.** How are the ranges, peaks, hills, plains and plateaus found on the final world (D-427, WP-2.87), and where does that run? **Today** (`src/world/geography/finalRelief.ts`). After the global pass the global grid (eroded, with the landform gain) is summarized on the coarse grid the feature layers live on (128 a face, about 6 km): per coarse cell its highest global cell (summits, ranges' highest points and ridge lines), its mean height and mean uplift; the classes read the mean's Earth-like elevation over the valley floor (`earthElevation`, as the biomes) and its reference slope, with the coarse pass's thresholds unchanged (`reliefClassesOf`). Peaks are found by prominence over the cells' highest heights, at least 500 physical m of prominence (`FINAL_PEAKS`; above the valley floor the gain's relief is Earth-like) and an Earth-like elevation of 1,000 m. The coarse pass still finds its own relief (the pass roads read its ranges, and its names keep the features' stream as it was); the new stage swaps its features for the final ones, which follow every other feature in the list (`replaceRelief`), so the stored graph changes (`GENERATOR_VERSION` 19). It runs on the main thread between the global pass and the tile synthesizer (137 to 209 ms in Node on seeds 1983, 4 and 9), then each peak's top is read from the level-6 tiles (D-462) before the roads are aligned: 9.7 to 15.2 s for 77 to 95 peaks on lavapipe, on a GPU untimed (one to four tiles a peak). A stored world carries the result. **Options.** (a) As built. (b) The full global grid (1.5 km cells) for the peaks: closer summits named apart, 4 to 16 times the cells and a layer finer than the other features'. (c) The CPU part in the worker's finish stage (it would need the coarse graph's land layer and regions). **Recommendation.** (a); (c) if the main thread's 0.2 s shows on the G14.
 
-### D-459 · 2026-12-11 · open · The relief's names are new, from their own stream
+**Decided** 2026-12-11 (Niklas: "Sign off on your decisions."). Holds.
+
+### D-459 · 2026-12-11 · holds · The relief's names are new, from their own stream
 
 **Question.** What do the final relief features take for names? **Today.** New names from `rng(seed, "names").fork("relief")` in id order, in the flavor of the feature's region, never a name the graph already holds (features, settlements, roads, bridges); the coarse relief's names were drawn first from the features' stream as before, so no other feature, settlement or road changes its name. So seed 1983's tallest mountain is Mount Nun in the Waward Mountains, where the coarse pass had Mount Draur (1,250 m) in the Grebrurd Range. **Options.** (a) As built. (b) A final feature takes the name of the coarse feature of its kind it overlaps most (a range its coarse range's, a peak the nearest coarse peak's within some kilometers), new names only for the rest: names a player may have seen before WP-2.87 survive, at the cost of names chosen for features that were not these. **Recommendation.** (a): nothing stores a name, and the coarse features were the wrong mountains.
 
-### D-460 · 2026-12-11 · open · The relief classes on the final grid: more hills, fewer and smaller plains
+**Decided** 2026-12-11 (Niklas: "Sign off on your decisions."). Holds.
+
+### D-460 · 2026-12-11 · holds · The relief classes on the final grid: more hills, fewer and smaller plains
 
 **Question.** Should the classes' thresholds (tuned on the coarse heights) be calibrated again for the final grid? **Found** (`tools/out/wp287/relief.md`). With the same thresholds in reference meters the mountains keep their share of the land (21 → 20 %, 26 → 25 %, 21 → 23 % on seeds 1983, 4 and 9) and the ranges their sizes (the largest 69 → 68k km², 109 → 107k, 122 → 135k), but the final ground's Earth-like relief turns plain into hills: plains 52 → 35 %, 48 → 37 %, 40 → 25 % of the land, hills 15 → 25 %, 14 → 22 %, 10 → 24 %. Seed 1983's Brend Plain (395k km²) becomes two plains of 59 and 53k km²; seed 9 has no plain left and one hill country of 211k km² (the Dogrist Hills) with one other. Plateaus stay too small to name on all three, as before. On the map the plains' names give way to the zones' anyway (`ZONE_REPLACES`); the hills' do not. **Options.** (a) Keep the thresholds: the final ground is what the player walks. (b) Raise the hills' and plains' slope bounds for the final grid until the shares match the coarse pass's. (c) Split hill countries larger than some area along rivers and ridges. **Recommendation.** (a) now; (c) with the zones' next pass.
 
-### D-461 · 2026-12-11 · open · The other named features stay on the coarse pass
+**Decided** 2026-12-11 (Niklas: "Sign off on your decisions."). Holds. Niklas: "The loss of massive plains is not a loss; there is more visual interest. I see enough flattish terrain for now."
+
+### D-461 · 2026-12-11 · holds · The other named features stay on the coarse pass
 
 **Question.** Which other named features should move to the final world? **Today.** None of the others ran on the final grid before WP-2.87, and none moves: continents, islands, archipelagos, oceans, seas, bays and straits (the coastline, nearly the same on both grids), deserts, forests and wetlands (the coarse biomes), salt flats and wonder candidates (the coarse drainage and rock; the chosen wonders are sited on the eroded ground when the tiles are set up), lakes and river main stems (the coarse drainage). Their names, kinds and anchors are unchanged (checked on seeds 1983, 4 and 9). The rivers and lakes are where the two worlds part most: a named river is the coarse drainage's main stem, not the global pass's river the map and the tiles draw, and a lake's surface height is the coarse one. **Options.** (a) Leave them. (b) A package for the rivers and lakes on the final drainage (names from the final rivers' main stems and lakes, heights from the global grid). **Recommendation.** (b) as a later package; the cover features with the zones.
 
-### D-462 · 2026-12-11 · open · The highest summit is the highest named peak as the tiles draw it
+**Decided** 2026-12-11 (Niklas: "Sign off on your decisions."). Holds.
+
+### D-462 · 2026-12-11 · holds · The highest summit is the highest named peak as the tiles draw it
 
 **Question.** Which summit is the world's highest, now that every named peak has its tiles' height? **Today.** Each peak's top is the highest sample of the level-6 tiles within 2 km of its highest global cell (`topOnTiles`: a 50 m scan refined to 10 m round the best, WP-2.85's search), and the places list's summit is the highest named peak (`namedSummit`), under its name. On seeds 1983 and 4 that is the global grid's highest cell's peak (Mount Nun 10,874 m; Mount Tore 10,042 m); on seed 9 the tiles lift a peak 78 km away (Mount Tel, its cell 6,973 m) to 8,585 m, 11 m over the highest cell's peak (Mount Gird, 7,020 m on the grid, 8,574 m on the tiles), so Mount Tel is the summit. A peak's prominence stays the grid's (its col is not read from the tiles), and the tiles' finer levels (detail down to 6 m) may add some meters to a top. **Options.** (a) As built. (b) The highest global cell's peak, as WP-2.85 had it. **Recommendation.** (a): the summit the player can stand on.
 
 ## Decisions on WP-2.83, the tunnels' interiors
 
 **Decided** 2026-12-11 (Niklas: "Sign off on 450 and 451"), as recommended.
+
+**Decided** 2026-12-11 (Niklas: "Sign off on your decisions."). Holds.
 
 ### D-440 · 2026-12-10 · holds · The mouths' hold: a mouth's state moves in steps, not flickers
 

@@ -1253,6 +1253,8 @@ Built 2026-12-11, handed over (D-458 to D-462 open; D-439 reserved, not used); `
 
 Tests: `tests/finalRelief.test.ts` (seed 1983's coarse graph over a stand-in final grid with a 9 km cone: the highest peak on its highest global cell, in a range; every other feature, its name and every reference to it kept; names unique and the same twice; the tops on analytic tiles, and the places list's summit under the peak's name, reachable by `?goto=`). `tests/landformSites.test.ts` passes unchanged with the shared top search. Not verified: the app in a browser (the build's added main-thread time, the peaks' tile reads on a GPU, the map's labels in the app with zones); seeds 4 and 9 are counted, not rendered; `npm run maps` (`MODES=features`) runs the coarse pass alone and still draws the coarse relief.
 
+**Signed off** 2026-12-11 (Niklas: "It looks so good. ... Sign off on your decisions."): D-458 to D-462 hold; D-439 unused. Fewer plains is accepted ("more visual interest"); build time is never a concern; the globe's peak icons are to revisit (TODO, Known gaps).
+
 ### WP-2.72 Rock signatures: fields and stamp kinds
 
 After P-039's stamp framework (WP-2.63), whose gates it moves onto the rock function. Continuous fields in the tile kernel: joint-guided valleys, slate crests, shale badlands, tuff gorges, serpentine hills. Stamp kinds: tors (from P-039's catalog), granite domes, dolomite towers and needles, conglomerate towers; talus fans colored and sized by their rock. Potential caves for lava tubes and sea caves (D-322). **Done when:** the station renders of each family differ at a glance on Niklas's review sheet; WP-2.71's remap and these fields within 15% per level-6 tile on lavapipe.
