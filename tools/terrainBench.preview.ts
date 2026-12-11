@@ -69,6 +69,7 @@ import { adapterFacts, adapterLine } from '../src/app/bench/adapter';
 import { appearance, APPEAR_DISTANCES } from '../src/app/bench/appearance';
 import { benchInterest, INTEREST_TABLE_HEAD, interestRow } from '../src/app/bench/interestBench';
 import { offsetPoint } from '../src/world/edits/frame';
+import { globalMapSampler } from '../src/world/edits/samplers';
 import {
   drawnLevelAt,
   drawnLevelsAt,
@@ -529,7 +530,15 @@ it(
       };
       // The interest metric (WP-2.61), on the ground the run left resident.
       const interest =
-        env.INTEREST === '0' ? null : benchInterest(path, s.terrain, b.built.graph, R);
+        env.INTEREST === '0'
+          ? null
+          : benchInterest(
+              path,
+              s.terrain,
+              b.built.graph,
+              R,
+              globalMapSampler(b.global.height, b.global.n),
+            );
       interestRows.push(interestRow(name, interest));
       if (interest)
         console.log(

@@ -85,6 +85,8 @@ export function benchInterest(
   terrain: InterestTerrain,
   graph: WorldGraph | null,
   radius: number,
+  /** Heights where no tile is resident (the global grid and the edits); else 0, counted. */
+  fallback?: (dir: Readonly<Vec3d>) => number,
 ): BenchInterest | null {
   const t0 = performance.now();
   const route = pathRoute(path, radius);
@@ -93,8 +95,9 @@ export function benchInterest(
   const ground: InterestGround = {
     height(d) {
       const h = terrain.heightAt(d);
-      if (h === null) missing++;
-      return h ?? 0;
+      if (h !== null) return h;
+      missing++;
+      return fallback ? fallback(d) : 0;
     },
     canopy(d) {
       const g = terrain.groundAt(d);

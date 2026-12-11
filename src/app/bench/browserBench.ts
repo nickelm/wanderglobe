@@ -88,7 +88,12 @@ export interface BenchHost {
   /** What the browser offers for the low-power preference, for comparison; null if nothing. */
   lowPowerAdapter?: () => Promise<AdapterFacts | null>;
   /** The world graph and the planet's radius, for the interest metric; null before a world. */
-  interestWorld?: () => { graph: WorldGraph; radius: number } | null;
+  interestWorld?: () => {
+    graph: WorldGraph;
+    radius: number;
+    /** Heights where no tile is resident (the height service). */
+    height?: (dir: Readonly<Vec3d>) => number;
+  } | null;
 }
 
 /** One frame of a path. Times are milliseconds. */
@@ -347,7 +352,9 @@ export class BrowserBench {
     const iw = this.interest ? (this.host.interestWorld?.() ?? null) : null;
     let interest: BenchInterest | null = null;
     try {
-      interest = iw ? benchInterest(path, this.host.globe.terrain, iw.graph, iw.radius) : null;
+      interest = iw
+        ? benchInterest(path, this.host.globe.terrain, iw.graph, iw.radius, iw.height)
+        : null;
     } catch (err) {
       console.warn('benchmark: the interest metric failed', err);
     }
