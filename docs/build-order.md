@@ -140,6 +140,8 @@ WP-2.1 to WP-2.8 come from P-016, which holds their design and the figures they 
 7. A discussion of water with Niklas (rivers, lakes, the sea, streams), which may add packages here
 8. Phase 2 closes; phase 3 opens
 
+On 2026-12-11 (D-502) P-042's packages, WP-2.91 to WP-2.99, joined this order after WP-2.63 and before WP-2.64, so they run before phase 3 opens (their section follows WP-2.77 below).
+
 Every other open package of the run order below, and the tunnels' fix in `TODO.md`'s _Known Gaps_, moves to the **later polish** block (_Phase 2 polish_, below phase 2's packages), keeping its id, its text and its relative order. None of them is an input of phase 3. Some are inputs of phase 4 and are to be done before phase 4 opens: WP-2.5 (the zone tier; P-031.3 needs it and the director's zones and level bands rest on its zone record), WP-2.7 and WP-2.8 (phase 4 places dioramas by zone brief on the kit and the ambient placement stage), WP-2.57 (the color script, which the director's brief overrides from phase 4, D-288), WP-2.66 (the director's nudges of stamps, recorded for phase 4) and WP-2.77 (the geological record the director reads). WP-2.74 was to follow WP-2.53 (D-319's recommendation); WP-2.53 is narrowed to smooth road profiles (D-327), which the rock paint does not need. The list below is the run order of D-091 as it stood on 2026-12-08.
 
 1. WP-2.1 Railways out
@@ -1394,6 +1396,44 @@ Each settlement's stone into the settlement kit's materials and palettes (a plai
 ### WP-2.77 Geological signatures of zones
 
 Each zone's signature (rocks, signature landforms, formations, palette), its blandness score, and the record the director will read in phase 4. **Done when:** a table per seed of zones and signatures, with the count of bland zones.
+
+The packages below come from P-042, terrain edits and stitching (2026-12-11; D-490 to D-511). Their place in the run order (D-502): after WP-2.63, before WP-2.64, so the fields' hedge banks (WP-2.64), the footpaths' steps (WP-2.6) and the streams' crossings (WP-2.65) build on the stack; all before phase 3. Each depends on the one before it unless noted. Each ends with P-042's benchmark sites (`tools/bench/edits.json`) before and after, the `tunnel`, `walk` and `ramble` bench paths, and `npm run check`.
+
+### WP-2.91 Edits baseline: the checks, the debug views, the benchmark sites and four defects fixed
+
+Depends on WP-2.89 (merged). The measuring instruments first, on the code as it is: the benchmark sites laid out per seed (1983, 4, 27, 7) by a tool that lays them out again after a `GENERATOR_VERSION` bump; the checks of P-042's table that apply today (grade histograms per road, the spike detector on a 1 m raster inside footprints, continuity, the channels, the bores' cover, the material check, and the gap measure, which for discard openings is a ray probe at the box's and the passage's edges); the debug views (`?debug=edits`, `DEBUG=edits`: footprints, catch lines, seams, classes, the checks' hits); and the screenshot set (`VIEWS=seams`: every portal, cutting deeper than 5 m and abutment from four angles, at noon and under a low sun). Then, by D-511, four defects fixed with the before set beside the after: the corridors composed by priority with weights that fade continuously (P-042's continuous blend) in place of the largest priority as the denominator (the spikes at the mouth cone's edge and at junctions); the bores' hold before the channels' protection; the mouth cone's end following the floor's grade to the face; `steepestAhead` in both directions (`GENERATOR_VERSION` bump). **Done when:** the check report of the four seeds before and after; seed 1983's spikes near links 268 and 790 and the wedges of `portal6` and `portal7` gone in the screenshot set, or each remainder named with its cause; the debug views shown in the app; `npm run check` passes.
+
+### WP-2.92 The edit stack
+
+Depends on WP-2.91. P-042's operator model in `src/world/edits/stack.ts`: footprints as signed distance fields (spline with station and offset, polygon, disc, capsule), targets, blend modes (set, add, max, min, smooth max and min), shoulders with catch lines found per station, the five layers with protection last, commutative within a layer; the corridors, the mouth cone, the channels' protection, the bores' hold, the mouths' terraform and the pads ported to operators; the operator list baked per level-6 tile (D-500) and read by the detail kernel, its CPU twin and `HeightService`, bounded at a centimeter (D-079). The invariants _no forced fade_ and _continuous blend_ hold by construction. Rule 12 in `CLAUDE.md` and the edits section of `docs/world-design.md` are restated. **Done when:** every old edit kind reproduces its old surface within 1 cm away from the defects' sites (a test per kind); the switchbacks of the benchmark sites show no step between legs; the stack's per-tile cost against today's on lavapipe (at most +5%); `npm run check` passes.
+
+### WP-2.93 Road classes and the vertical profile
+
+Depends on WP-2.92. D-494, D-495 and D-503: the five classes in `router.ts` (footpaths and trails as classes for WP-2.6 to route), the profile optimization in place of `designProfile`'s moving averages (grade bound, vertical curves, cut and fill costs per class, terrain-following weight), the structure classification per class (cutting, gorge, embankment, causeway, arch bridge, rope bridge, tunnel; steps for footpaths), the minimum covered tunnel length (D-497, D-504) with gorges below it. The router's plan is not touched. `GENERATOR_VERSION` bumps; the bench paths are laid out again. **Done when:** the grade histograms of the four seeds before and after, no road on the ground beyond its class's maximum; the bores counted and measured before and after (as D-457's and D-474's tables), with the new gorges listed; the profile's cost per world (at most 3 s on the pool); `npm run check` passes.
+
+### WP-2.94 Organic earthworks and the settle pass
+
+Depends on WP-2.93. D-492: smooth crests and toes, runs varying along the station, shoulder and outline noise, and the settle pass on the GPU (thermal settling to the material's repose, diffusion on fresh fill, the formation held), stored as the edit pages' residual and read by both twins; the operators' age (D-508). **Done when:** the benchmark cuttings and embankments from the road and from 300 m before and after; the spike check at zero on the four seeds; the settle pass's time (at most 8 s a world) and the pages' size (within D-500's budget); `npm run check` passes.
+
+### WP-2.95 Carving by ground and rock exposure
+
+Depends on WP-2.94 and WP-2.74. D-493 and D-496: the cut face, benches, berm at the rockhead, foot and fill slope from the rock column (P-042's carving table); the exposure channel at 2 m so a narrow bank reads at every level; the rocks' `faceDeg` and `talus` in the shader's rock threshold (natural ground too, judged on both); fill as made ground; trees, the canopy shell and the cover reading the edited slope and the disturbance channel; the banks' tone (`docs/visual-style.md`'s lighter fill and darker cut). **Done when:** a cutting in each rock kind of the benchmark sites, from the road, at walking height and from 300 m, under noon and a low sun; the material check at zero texels at every level drawn; the natural ground's rock before and after on the `saga` and `summit` paths; `npm run check` passes.
+
+### WP-2.96 Volumetric cutters and seam curves
+
+Depends on WP-2.92 and WP-2.93. D-498: the bores' cutters from their records (the swept arch, sampled as D-260's chords), the sample sites' and the caves' cutters (D-113, for WP-2.37); the hole region and the seam curve per opening from the final surface (marching squares at 0.25 m, bisection to 1 mm, simplification to 0.5 m and 2 cm); the `Seam` record and its storage; the portal and the bore's first ring built from the seam. The discard stays in this package, cut to the seam's hole. **Done when:** every portal of the four seeds has a closed seam whose vertices lie within 1 cm of the surface and of the cutter's zero set; the portals from the screenshot set with the kit on the seam; `npm run check` passes.
+
+### WP-2.97 Stitched openings
+
+Depends on WP-2.96. D-499, D-506, D-509: stitched patches per seam per level (the region on even vertices, constrained Delaunay triangulation with the seam and frame edges, baked interior heights, frame vertices on the terrain's own path, no morph inside), the cell masks of the level-`L` nodes under a patch, the shared position function and `@invariant`, and the GPU test reading back clip positions. The discard mask, the collar's rule and its hysteresis retire for stitched openings; the throat box goes. **Done when:** the zero-gap and watertight checks pass on every portal of the four seeds at every stitched level; the screenshot set shows no sliver, wedge or slot at any portal, from 4 m to the portal's draw distance, with the camera moving (a frame burst diffed for flicker, as D-440's probe); the patches' GPU time on the `tunnel` path (at most 0.2 ms) and memory; `npm run check` passes.
+
+### WP-2.98 Stitched contact seams: abutments, walls, steps, foundations
+
+Depends on WP-2.97 and WP-2.95. Contact seams without a hole: bridge abutments and piers to the drawn ground (P-036's option 4), retaining walls' toes, footpath steps on their treads (D-505), and foundations by planar pads or stitching (D-507); the planar-core check. **Done when:** every abutment and retaining wall of the benchmark sites passes the zero-gap check; a town on a slope from its road and from 300 m; `npm run check` passes.
+
+### WP-2.99 Validation on every world; P-042 closes
+
+Depends on every package above. The cheap checks run as the build's last stage in the worker (D-501, D-510), reported in `?dev` and the debug panel; the full set with the screenshot set on the four seeds; the generation's added time and storage against P-042's budgets (22 s, 40 MB); `docs/world-design.md` and `docs/visual-style.md` brought to the code; P-042 marked done. **Done when:** the report of all checks on the four seeds with no failure, or each named with its cause; the timing table of a cold build on lavapipe and the G14 command block for Niklas; `npm run check` passes.
 
 ## Phase 2 polish — later
 
