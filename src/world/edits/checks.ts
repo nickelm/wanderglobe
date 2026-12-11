@@ -413,7 +413,7 @@ export function steepMissed(
   for (let j = 1; j + 1 < n; j++)
     for (let i = 1; i + 1 < n; i++) {
       const k = j * n + i;
-      if (!scan.edited[k]) continue;
+      if (!scan.edited[k] || scan.hidden[k]) continue;
       // Only where the edits moved the ground: the natural slopes are the natural rule's.
       if (Math.abs(scan.final[k]! - scan.base[k]!) <= EDIT_CHECKS.moved) continue;
       const gx = (scan.final[k + 1]! - scan.final[k - 1]!) / (2 * st);
