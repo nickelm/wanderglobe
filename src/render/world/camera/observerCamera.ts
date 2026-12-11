@@ -23,7 +23,10 @@
  *   (ui/touchControls.ts) feed `stick`, added to the keys.
  * - **Ground:** the scene gives `groundAt`, the displayed surface with its
  *   snow (WP-2.47); until the ground under the eye is known it counts as sea
- *   level, and a station's eye height is applied once it is.
+ *   level, and a station's eye height is applied once it is. The scene may also
+ *   give the layered ground (`layersAt` with `aboveAt`, D-443): while `collide`
+ *   holds, the eye then flies the interiors' voids — a bore's floor under it,
+ *   its crown over it, its walls stopping it — where before it took G to enter.
  * - **The free camera** (P-019, WP-2.22) sets `manualSpeed` (the wheel scales it), a
  *   `boostFactor` of ten, a `clearance` under the chase camera's eye, and may switch
  *   `collide` off to pass under the ground; `placeAt` starts it from another camera's eye
@@ -52,6 +55,13 @@ export const OBSERVER_DEFAULT_FOV = 45 * DEG;
 const MAX_PITCH = 85 * DEG;
 /** How far under sea level the eye may go with collision off (m). */
 const UNDERGROUND_FLOOR = -20 * KM;
+/** The eye keeps this far (m) off a bore's walls: the layered ground's inset (D-443). */
+export const OBSERVER_INSET = 0.3;
+/** A step that runs into a bore's wall is tried at this many samples along it, the last clear one taken. */
+const WALL_STEPS = 8;
+
+/** A column of the layered ground: its floor (−Infinity where none is within reach) and ceiling (m). */
+type ObserverColumn = { floor: number; ceiling: number } | null;
 
 /** A view the free camera can store and recall: where the eye is and where it looks. */
 export interface ObserverPose {
@@ -101,6 +111,19 @@ export class ObserverCamera implements CameraControls {
   clearance: Meters = OBSERVER_MIN_HEIGHT;
   /** Whether the ground stops the eye; off, it flies through and under it. */
   collide = true;
+  /**
+   * The layered ground (D-111) at a unit direction for a point `h` m high, within `reach` m
+   * under it: the floor at or under it (−Infinity where none: the rock) and the ceiling over
+   * that floor; null where the terrain is not known yet. Where given, while `collide` holds,
+   * the eye flies the interiors' voids — a bore's floor under it, its crown over it, its
+   * walls stopping it — so flying underground needs no G (D-443).
+   */
+  layersAt: ((d: Readonly<Vec3d>, h: number, reach?: number) => ObserverColumn) | null = null;
+  /**
+   * The lowest surface over `feet` m at a unit direction (m): where an eye found in the rock
+   * is lifted to (D-443); null with `layersAt` null (the displayed surface then).
+   */
+  aboveAt: ((d: Readonly<Vec3d>, feet: number) => number | null) | null = null;
 
   /** Outputs, updated by `update()`. Planet-centered world frame, float64. */
   readonly eye = new Vec3d();
@@ -111,6 +134,13 @@ export class ObserverCamera implements CameraControls {
 
   private readonly east = new Vec3d();
   private readonly north = new Vec3d();
+  /** Whether the eye stands under a roof (its column's ceiling is finite: inside a bore). */
+  private roofed = false;
+  /** The move's start, to shorten or refuse a step that runs into a bore's wall. */
+  private readonly moveSpot = new Vec3d();
+  private moveHeading = 0;
+  /** A sample direction along such a step. */
+  private readonly probe = new Vec3d();
 
   constructor(readonly radius: Meters) {
     this.update(0);
@@ -130,6 +160,7 @@ export class ObserverCamera implements CameraControls {
     this.pitch = pitch;
     this.fov = OBSERVER_DEFAULT_FOV;
     this.groundHeight = null;
+    this.roofed = false;
     this.pendingHeight = clamp(height, OBSERVER_MIN_HEIGHT, OBSERVER_MAX_HEIGHT);
     this.alt = this.pendingHeight;
     this.update(0);
@@ -149,6 +180,7 @@ export class ObserverCamera implements CameraControls {
     this.fov = clamp(fov, OBSERVER_MIN_FOV, OBSERVER_MAX_FOV);
     this.pendingHeight = null;
     this.groundHeight = null;
+    this.roofed = false;
     this.alt = r - this.radius;
     this.update(0);
   }
@@ -174,6 +206,7 @@ export class ObserverCamera implements CameraControls {
     this.fov = clamp(p.fov, OBSERVER_MIN_FOV, OBSERVER_MAX_FOV);
     this.pendingHeight = null;
     this.groundHeight = null;
+    this.roofed = false;
     this.alt = p.altitude;
     this.update(0);
   }
@@ -285,32 +318,29 @@ export class ObserverCamera implements CameraControls {
   update(dt: number): void {
     const inp = this.input;
     const st = this.stick;
+    // The move's start, for a step that runs into a bore's wall (shortened or refused).
+    this.moveSpot.copy(this.spot);
+    this.moveHeading = this.heading;
+    const wasAlt = this.alt;
+    let level = 0;
+    let right = 0;
     if (dt > 0) {
       // A brisk pace near the ground, faster from higher up; Shift (or ×5) for more.
       const boost = inp.boost || st.boost ? this.boostFactor : 1;
       const speed = this.speed * boost;
       const forward = clamp(inp.forward + st.forward, -1, 1) * speed * dt;
-      const right = clamp(inp.right + st.right, -1, 1) * speed * dt;
+      right = clamp(inp.right + st.right, -1, 1) * speed * dt;
       const climb = clamp(inp.climb + st.climb, -1, 1) * speed * dt;
       // Forward follows the view, pitch included; strafing stays level.
-      const level = forward * Math.cos(this.pitch);
+      level = forward * Math.cos(this.pitch);
       if (level || right) this.walk(level, right);
       this.alt += forward * Math.sin(this.pitch) + climb;
       if (inp.turn) this.heading = wrapAngle(this.heading + inp.turn * 0.8 * dt);
     }
-    // The ground under the eye after the move: the floor and the ceiling.
-    const g = this.groundAt?.(this.spot);
-    if (g !== undefined && g !== null) this.groundHeight = g;
-    if (this.pendingHeight !== null && this.groundHeight !== null) {
-      // A new station: its eye height above the ground, now that the ground is known.
-      this.alt = this.ground + this.pendingHeight;
-      this.pendingHeight = null;
-    }
-    this.alt = clamp(
-      this.alt,
-      this.collide ? this.ground + this.clearance : UNDERGROUND_FLOOR,
-      this.ground + OBSERVER_MAX_HEIGHT,
-    );
+    // The ground under the eye after the move: the layered ground's column where the world
+    // has interiors (D-443), the displayed surface alone elsewhere.
+    if (this.collide && this.layersAt) this.groundLayers(level, right, wasAlt);
+    else this.groundScalar();
     const { east, north } = localFrame(this.spot);
     this.east.copy(east);
     this.north.copy(north);
@@ -337,6 +367,102 @@ export class ObserverCamera implements CameraControls {
     const R = this.radius;
     const h = this.altitude;
     this.far = 1.05 * (Math.sqrt(h * (2 * R + h)) + Math.sqrt(top * (2 * R + top)));
+  }
+
+  /** The displayed surface alone (no layers, or collision off): clamped over it, or free under. */
+  private groundScalar(): void {
+    const g = this.groundAt?.(this.spot);
+    if (g !== undefined && g !== null) this.groundHeight = g;
+    if (this.pendingHeight !== null && this.groundHeight !== null) {
+      // A new station: its eye height above the ground, now that the ground is known.
+      this.alt = this.ground + this.pendingHeight;
+      this.pendingHeight = null;
+    }
+    this.alt = clamp(
+      this.alt,
+      this.collide ? this.ground + this.clearance : UNDERGROUND_FLOOR,
+      this.ground + OBSERVER_MAX_HEIGHT,
+    );
+  }
+
+  /**
+   * The layered ground under the eye after a move (D-443): where the world has interiors the
+   * eye flies a bore's void — the bore's floor under it, its crown over it, its walls
+   * stopping it — and the terrain's surface alone elsewhere, lifted onto the rock that rises
+   * past it as ever. `level` and `right` are the move's horizontal parts (m), `wasAlt` the
+   * altitude before it.
+   */
+  private groundLayers(level: number, right: number, wasAlt: number): void {
+    const layers = this.layersAt!;
+    // A floor this frame's descent crossed still counts: a fast drop lands on it, not in it.
+    const reach = Math.max(0, wasAlt - this.alt);
+    let c = layers(this.spot, this.alt, reach);
+    if (c === null) {
+      // The column is not known here (tiles still loading): the last known ground holds.
+      this.groundScalar();
+      return;
+    }
+    if (c.floor === -Infinity && this.roofed) {
+      // A bore's wall, from inside it: the move stops at the last of a few samples along it
+      // whose column still holds the eye, and is refused where none does.
+      let keep = 0;
+      for (let i = 1; i <= WALL_STEPS; i++) {
+        const t = i / WALL_STEPS;
+        const d = this.probe
+          .copy(this.moveSpot)
+          .scale(1 - t)
+          .addScaled(this.spot, t)
+          .normalize();
+        const s = layers(d, this.alt, reach);
+        if (s === null || s.floor === -Infinity || this.alt >= s.ceiling) break;
+        keep = t;
+      }
+      this.spot.copy(this.moveSpot);
+      this.heading = this.moveHeading;
+      if (keep > 0 && (level || right)) this.walk(level * keep, right * keep);
+      c = layers(this.spot, this.alt, reach);
+      if (c === null || c.floor === -Infinity) {
+        // Refused, and no floor holds the eye now: hold where it is, still in the bore.
+        return;
+      }
+    }
+    if (c.floor === -Infinity || this.alt >= c.ceiling) {
+      // The rock: the terrain risen past the eye, or the band between a bore's crown and the
+      // hill above it. Under a roof the crown stops it; from the open it is lifted onto the
+      // surface over it, as the terrain always did.
+      if (this.roofed && c.floor > -Infinity) {
+        this.alt = Math.max(c.floor + this.clearance, c.ceiling - this.clearance);
+        this.groundHeight = c.floor;
+        return;
+      }
+      this.lift();
+      return;
+    }
+    // In the column's interval: the open sky over the terrain, or a bore's void.
+    const floor = c.ceiling < Infinity ? c.floor : Math.max(0, c.floor);
+    this.groundHeight = floor;
+    if (this.pendingHeight !== null) {
+      // A new station: its eye height above the floor, now that the ground is known.
+      this.alt = floor + this.pendingHeight;
+      this.pendingHeight = null;
+    }
+    this.alt = clamp(
+      this.alt,
+      floor + this.clearance,
+      Math.max(floor + this.clearance, c.ceiling - this.clearance),
+    );
+    if (c.ceiling === Infinity && this.alt > floor + OBSERVER_MAX_HEIGHT)
+      this.alt = floor + OBSERVER_MAX_HEIGHT;
+    this.roofed = c.ceiling < Infinity;
+  }
+
+  /** Lifts the eye onto the surface over it (the rock it flew into); holds where none is known. */
+  private lift(): void {
+    const above = this.aboveAt?.(this.spot, this.alt);
+    if (above === null || above === undefined) return;
+    this.groundHeight = Math.max(0, above);
+    this.alt = this.groundHeight + this.clearance;
+    this.roofed = false;
   }
 }
 
