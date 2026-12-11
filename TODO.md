@@ -179,6 +179,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - D-429: `claude/vigilant-bohr-26kl2c`, WP-2.74, rock in the paint, 2026-12-10.
 - D-435 to D-439: `claude/vigilant-bohr-26kl2c`, WP-2.74 (rock in the paint) and WP-2.87 (named features found on the final world, D-427), 2026-12-10.
 - D-445 to D-449: `claude/vigilant-bohr-26kl2c`, the WP-2.74 follow-up: subtler, rarer bands, soil and scree over the rock, softer domain edges, 2026-12-10.
+- WP-2.88, D-450 to D-454: `claude/vigilant-bohr-26kl2c`, the rock paint's hard soil edge and the free camera on the globe map, 2026-12-11.
 - D-440 to D-442: `wp-2.83-interiors`, WP-2.83, the tunnels' interiors (first the mouths' flicker, then the floors' kit layers, the interior dressing, the observer's underground collision), 2026-12-10.
 - WP-2.83 to WP-2.84: `wp-2.83-interiors`, the tunnels' interiors — the floors' kit layers, the interior dressing, and the observer's underground collision riding along (Niklas, 2026-12-10, after the WP-2.82 handover), 2026-12-10.
 
