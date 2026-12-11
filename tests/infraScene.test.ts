@@ -9,6 +9,8 @@ import {
   BUILT_TOWN,
   OUTLINE_REACH,
   InfraScene,
+  mouthClearings,
+  PORTAL_CLEARING,
   ROAD_CLEARING,
   localFrame,
   offsetPoint,
@@ -21,6 +23,8 @@ import { decodeSegmentWidth, RiverTables } from '../src/render/common/water/rive
 import { buildWorld } from '../src/world/worldBuild';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { hamletStart, RoadSurface, URBAN_VERTICES } from '../src/world/graph/graph';
+import { tunnelPoint, tunnelRecords } from '../src/world/networks/tunnels';
+import { R as SAMPLE_R, sampleAlignments, WINDING } from './helpers/tunnelSample';
 
 const R = DEFAULT_PLANET_PARAMS.radius;
 
@@ -233,5 +237,50 @@ describe('InfraScene from a generated world', () => {
     }
     expect(k).toBe(towns.length);
     expect(shaped).toBeGreaterThan(0);
+  });
+});
+
+describe('the mouths’ tree clearings', () => {
+  const w = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed: 7 }, { grid: new CubeGrid(64) });
+  const al = sampleAlignments(WINDING);
+  const t = tunnelRecords(al)[0]!;
+  // A scene over the sample's tunnels: the mouths' clearings answer isClear with theirs.
+  const scene = new InfraScene(w.graph, SAMPLE_R, al);
+  const ap = t.approaches[0]!;
+
+  it('rides the cutting’s own pieces out to its end, and the face’s capsule (D-471)', () => {
+    const cs = mouthClearings(t, 0, SAMPLE_R);
+    expect(cs).toHaveLength(ap.points.length);
+    for (const c of cs) expect(c.r).toBeCloseTo(t.halfWidth + PORTAL_CLEARING, 6);
+    // The first is the face's capsule: 6 m out of the face, PORTAL_CLEARING_DEPTH in.
+    const face = t.portals[0]!;
+    expect(cs[0]!.a.distanceTo(tunnelPoint(t, face - 6, SAMPLE_R).normalize())).toBeLessThan(1e-9);
+    expect(cs[0]!.b.distanceTo(tunnelPoint(t, face + 16, SAMPLE_R).normalize())).toBeLessThan(1e-9);
+    // The rest follow the cutting's own polyline, in its order.
+    for (let q = 0; q + 1 < ap.points.length; q++) {
+      expect(cs[q + 1]!.a.distanceTo(ap.points[q]!)).toBeLessThan(1e-9);
+      expect(cs[q + 1]!.b.distanceTo(ap.points[q + 1]!)).toBeLessThan(1e-9);
+    }
+  });
+
+  it('clears a tree on the ramp, keeps the slopes and the ground past the cut', () => {
+    // On the cutting's middle: cleared, deep inside its capsule.
+    const mid = ap.points[Math.floor(ap.points.length / 2)]!;
+    expect(scene.isClear(mid)).toBe(true);
+    // Twenty-two meters across the cutting at its middle — across the track, not
+    // along a map axis, for the road winds: the slopes keep their trees.
+    const acrossMid = mid
+      .clone()
+      .cross(ap.points[7]!.clone().sub(ap.points[5]!).normalize())
+      .normalize();
+    const side = mid.clone().addScaled(acrossMid, 22 / SAMPLE_R).normalize();
+    expect(scene.isClear(side)).toBe(false);
+    // Past the cut's end, across the road that continues there: the mouth's
+    // capsules end with the cut, and the road's own verge is narrower than this.
+    const last = ap.points.at(-1)!;
+    const out = last.clone().sub(ap.points.at(-2)!).normalize();
+    const acrossEnd = last.clone().cross(out).normalize();
+    const past = last.clone().addScaled(acrossEnd, 22 / SAMPLE_R).normalize();
+    expect(scene.isClear(past)).toBe(false);
   });
 });
