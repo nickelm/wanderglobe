@@ -379,4 +379,206 @@ Niklas, 2026-12-06, reviewing the proposal: "Good finding on 3m grid; everything
 
 ## Appendix: measurements
 
-None yet. WP-2.61 writes the baseline here.
+### WP-2.61: the baseline (2026-12-11)
+
+Measured before anything changes, on generator version 19, on lavapipe in a cloud session. The metric itself is the same on every machine. The frame times are not; Niklas's G14 run gives those (the command block below).
+
+#### Summary
+
+- **Zones.** No zone meets the target. 0 of 40 meet G90 ≤ 20 s and Q ≤ 15% (eight zones on each of five seeds, 4612 km of road and track).
+  - With the canopy as occluder (D-467), the medians over the zones are G50 29.1 s, G90 142.5 s, Q 94% and coverage 34%. Only one zone has G50 ≤ 12 s.
+  - Without the canopy, the medians are G50 19.1 s, G90 76.4 s, Q 85% and coverage 81%.
+  - The best zone is seed 14's Bagrepria Highlands (temperate grassland, old mountains): G50 13.6 s and G90 63.6 s, or 12.7 s and 52.7 s without the canopy. Even that zone is three times over the G90 target.
+  - What finds features is the detector. Of 17,362 beats, rises make 36% and hollows 29%, then forest edges 15%, hamlets 8% and reveals 8%.
+  - Villages, streams, copses, shores, bridges, towns, crossings, clearings and ponds together make 4%. Streams and ponds are rare because the level-6 tiles carry only the larger rivers and lakes.
+  - The jungles and rainforests are worst: G90 of 127 to 412 s with the canopy, because the trees hide everything that is not an edge or a clearing.
+  - Open, rough ground does best: moors, cold desert, tundra and the highlands, at G50 of 12 to 20 s.
+- **The `ramble` path.** 11 beats in 1.77 km: G50 14.5 s, G90 68.2 s, Gmax 104.5 s, Q 81%, coverage 80%. Its glaciated till is near the zones' best, and still four times over G90.
+- **The appearance factor.** On `ramble`, CDLOD draws a form of wavelength λ (two vertices across it) out to about 53 λ for λ from 12 to 100 m, and to 27 λ for 6 m.
+  - The metric's legibility reach is lower. A form λ wide and λ/4 high reaches 24 px at about 24 λ, or 36 λ against the sky.
+  - So the mesh already holds every form the metric counts by the time it becomes legible. Section 4's fear of forms that appear late does not bite at today's error share (D-144).
+  - The 6 m forms are the exception. Their reach equals the level-12 mesh's 160 m, and a 3 m tall rise of that size is legible to about 140 m.
+
+The baseline confirms P-039's premise: the ground is too smooth and too uniform between 6 and 500 m, not just too empty of records. The quiet share is the measure the packages must move, and the trees' share of the problem (the gap between the two readings) is the director's lever, not the terrain's.
+
+#### The zones
+
+`tools/interest.preview.ts` (`SEEDS=1983,4,6,9,14`, `ZONES=8`, defaults otherwise; D-468):
+
+- For each seed, eight zones spread evenly over the ranking of zones with at least 20 km of road and track.
+- Roads are aligned on level-5 tiles. Tracks stay on their graph lines.
+- Heights, cover and water come from the level-6 tiles.
+- The last column is the same run with `CANOPY=0`.
+- Q is after the quiet-stretch exception. "Kinds" is the number of feature kinds that beat.
+- No zone meets G90 ≤ 20 s and Q ≤ 15%, with or without the canopy.
+- Each zone took 6 to 32 s on lavapipe (P-039's budget: 1 s per zone in a worker on a GPU).
+
+**Seed 1983.**
+
+| Zone                    | Biome, province                       |    km | Beats/min | G50 s | G90 s | Gmax s |   Q | Coverage | Kinds | Most beats                                       | No canopy: G50, G90, Q, coverage |
+| ----------------------- | ------------------------------------- | ----: | --------: | ----: | ----: | -----: | --: | -------: | ----: | ------------------------------------------------ | -------------------------------- |
+| 91 the Sal Jungle       | tropical seasonal forest, shield      | 349.7 |       0.6 |  42.7 | 273.2 |   1203 | 97% |      19% |     9 | forest edge 219, rise 183, hamlet 119, hollow 89 | 27.3, 84.5, 90%, 75%             |
+| 635 the Greil Pinewoods | taiga, glaciated lowland              | 150.2 |       1.3 |  24.5 | 122.6 |    647 | 94% |      47% |     6 | rise 208, hollow 195, forest edge 75, hamlet 54  | 21.8, 88.5, 90%, 79%             |
+| 581 the Bijaq Forest    | temperate rainforest, basin and range | 120.1 |       0.7 |  45.5 | 251.6 |    798 | 97% |      19% |     7 | rise 92, forest edge 52, hollow 39, hamlet 36    | 23.4, 78.8, 88%, 84%             |
+| 71 the Sey Wilds        | tropical rainforest, karst platform   |  95.7 |       0.5 |  87.3 | 297.3 |    605 | 98% |      11% |     7 | rise 75, hollow 23, hamlet 20, forest edge 15    | 20.4, 76.4, 86%, 84%             |
+| 114 the Duq Woods       | cloud forest, rift                    |  79.0 |       0.8 |  58.2 | 174.5 |    467 | 97% |      13% |     6 | rise 106, hollow 31, hamlet 20, forest edge 18   | 13.6, 54.1, 79%, 82%             |
+| 126 the Naitkay Wilds   | tropical rainforest, rift             |  48.6 |       1.4 |  20.0 | 127.0 |    389 | 91% |      42% |     8 | rise 66, hollow 62, forest edge 33, reveal 22    | 17.3, 66.4, 84%, 82%             |
+| 748 the Ziqjam Fells    | tundra, glaciated lowland             |  36.9 |       2.2 |  18.2 |  76.9 |    171 | 83% |      79% |     5 | hollow 106, rise 99, reveal 20, hamlet 12        | 18.2, 76.8, 84%, 79%             |
+| 439 the Raanteil Taiga  | taiga, glaciated lowland              |  18.7 |       1.7 |  29.1 |  83.3 |    214 | 92% |      87% |     5 | rise 38, hollow 37, reveal 10, hamlet 8          | 29.1, 83.3, 92%, 87%             |
+
+**Seed 4.**
+
+| Zone                   | Biome, province                       |    km | Beats/min | G50 s | G90 s | Gmax s |   Q | Coverage | Kinds | Most beats                                       | No canopy: G50, G90, Q, coverage |
+| ---------------------- | ------------------------------------- | ----: | --------: | ----: | ----: | -----: | --: | -------: | ----: | ------------------------------------------------ | -------------------------------- |
+| 200 the Krecho Forest  | temperate rainforest, basin and range | 311.0 |       0.9 |  32.7 | 195.5 |    786 | 95% |      26% |    13 | rise 266, forest edge 217, hollow 150, hamlet 96 | 19.1, 71.8, 84%, 81%             |
+| 29 the Nay Moors       | moorland and heath, rift              | 177.3 |       1.9 |  18.2 |  82.6 |    398 | 86% |      62% |     9 | rise 395, hollow 377, forest edge 118, reveal 91 | 15.5, 58.2, 79%, 86%             |
+| 734 the Tozhate Veld   | savanna, shield                       | 127.0 |       1.5 |  26.4 | 118.5 |    296 | 91% |      65% |     7 | hollow 173, rise 167, forest edge 125, reveal 51 | 20.9, 75.6, 86%, 81%             |
+| 728 the Pra Plains     | savanna, shield                       |  94.1 |       1.3 |  31.8 | 138.5 |    344 | 95% |      54% |     8 | rise 101, forest edge 94, hollow 78, hamlet 39   | 24.5, 80.0, 89%, 80%             |
+| 321 the Graafak Plains | savanna, basin and range              |  75.0 |       0.8 |  48.2 | 190.2 |    757 | 97% |      43% |     7 | forest edge 52, rise 33, hollow 31, reveal 28    | 35.5, 195.5, 95%, 54%            |
+| 772 the Sota Moors     | moorland and heath, karst platform    |  55.2 |       1.9 |  16.4 |  90.4 |    415 | 89% |      53% |     8 | rise 115, hollow 103, forest edge 33, reveal 31  | 13.6, 62.8, 80%, 87%             |
+| 768 the Brosk Waste    | cold desert, karst platform           |  37.8 |       2.5 |  14.5 |  71.9 |    273 | 83% |      72% |     7 | rise 113, hollow 105, forest edge 27, reveal 18  | 13.6, 55.3, 78%, 89%             |
+| 704 the Saryk Jungle   | tropical rainforest, volcanic arc     |  19.4 |       1.4 |  17.3 | 128.0 |    302 | 92% |      29% |     6 | rise 33, hollow 27, forest edge 13, reveal 6     | 11.8, 51.0, 76%, 82%             |
+
+**Seed 6.**
+
+| Zone                    | Biome, province                        |    km | Beats/min | G50 s | G90 s | Gmax s |   Q | Coverage | Kinds | Most beats                                        | No canopy: G50, G90, Q, coverage |
+| ----------------------- | -------------------------------------- | ----: | --------: | ----: | ----: | -----: | --: | -------: | ----: | ------------------------------------------------- | -------------------------------- |
+| 713 the Palliomo Forest | temperate forest, shield               | 319.8 |       0.9 |  38.3 | 183.8 |    672 | 95% |      32% |     9 | rise 263, forest edge 187, hollow 173, hamlet 123 | 23.6, 83.6, 88%, 80%             |
+| 177 the Gath Uplands    | tropical rainforest, old mountains     | 162.9 |       1.1 |  24.5 | 152.5 |    575 | 94% |      22% |     9 | rise 228, hollow 136, forest edge 65, hamlet 35   | 13.6, 53.6, 78%, 85%             |
+| 198 the Gur Wilds       | tropical rainforest, hotspot           | 114.2 |       1.0 |  28.2 | 161.5 |    495 | 95% |      30% |     9 | rise 133, hollow 100, forest edge 49, hamlet 43   | 17.1, 61.1, 82%, 86%             |
+| 714 the Moldafe Sands   | cold desert, shield                    |  86.5 |       1.3 |  32.7 |  98.5 |    425 | 93% |      63% |     8 | hollow 142, rise 115, reveal 33, hamlet 23        | 25.0, 87.3, 89%, 79%             |
+| 851 the Zorqay Waste    | cold desert, sedimentary basin         |  93.9 |       2.0 |  17.7 |  79.1 |    297 | 85% |      67% |    10 | hollow 233, rise 200, reveal 60, forest edge 33   | 18.2, 72.7, 85%, 73%             |
+| 686 the Miofolne Jungle | tropical rainforest, sedimentary basin |  48.4 |       0.5 |  52.7 | 411.5 |    727 | 97% |      14% |     8 | hamlet 20, rise 16, forest edge 15, hollow 6      | 40.9, 132.7, 96%, 66%            |
+| 70 the Soarat Forest    | temperate rainforest, shield           |  33.1 |       0.7 |  33.6 | 225.8 |    739 | 97% |      16% |     7 | rise 20, forest edge 18, hamlet 9, hollow 8       | 21.8, 81.8, 85%, 81%             |
+| 870 the Qaara Woods     | temperate rainforest, shield           |  18.4 |       0.6 |  79.5 | 243.5 |    292 | 98% |       9% |     6 | rise 19, hamlet 6, hollow 4, forest edge 2        | 13.6, 59.5, 83%, 82%             |
+
+**Seed 9.**
+
+| Zone                      | Biome, province               |    km | Beats/min | G50 s | G90 s | Gmax s |   Q | Coverage | Kinds | Most beats                                        | No canopy: G50, G90, Q, coverage |
+| ------------------------- | ----------------------------- | ----: | --------: | ----: | ----: | -----: | --: | -------: | ----: | ------------------------------------------------- | -------------------------------- |
+| 882 the Graata Plains     | savanna, basin and range      | 467.6 |       2.0 |  20.0 |  78.2 |    356 | 87% |      73% |    10 | hollow 996, rise 993, forest edge 376, reveal 253 | 18.2, 64.5, 83%, 87%             |
+| 303 the Rauk Taiga        | taiga, rift                   | 143.6 |       1.5 |  29.5 |  97.0 |    463 | 92% |      70% |    11 | hollow 273, rise 232, reveal 77, hamlet 35        | 29.5, 97.0, 92%, 70%             |
+| 925 the Thukme Forest     | cloud forest, basin and range | 123.0 |       1.3 |  23.6 | 130.0 |    960 | 93% |      30% |     7 | rise 194, hollow 129, forest edge 85, reveal 36   | 13.6, 55.5, 79%, 82%             |
+| 390 the Greirho Taiga     | taiga, basin and range        |  78.8 |       1.4 |  17.3 | 121.8 |    521 | 93% |      29% |     8 | rise 119, hollow 75, forest edge 64, hamlet 47    | 11.8, 53.4, 78%, 81%             |
+| 318 the Skalast Pinewoods | taiga, basin and range        |  64.3 |       0.8 |  34.5 | 232.9 |    582 | 96% |      24% |     8 | rise 50, forest edge 44, hamlet 21, hollow 20     | 23.6, 80.6, 88%, 77%             |
+| 534 the Drenen Fells      | tundra, basin and range       |  51.5 |       1.9 |  20.0 |  89.8 |    314 | 88% |      72% |     7 | rise 121, hollow 115, reveal 21, shore 18         | 20.0, 89.8, 88%, 72%             |
+| 290 the Gurrar Barrens    | tundra, glaciated lowland     |  33.6 |       1.7 |  25.5 |  82.5 |    181 | 90% |      85% |     5 | hollow 73, rise 70, reveal 20, hamlet 8           | 25.5, 82.5, 90%, 85%             |
+| 760 the Kair Uplands      | tundra, young collision range |  17.5 |       2.6 |  14.1 |  76.4 |    265 | 82% |      69% |     6 | hollow 58, rise 56, hamlet 8, reveal 7            | 12.7, 69.1, 77%, 77%             |
+
+**Seed 14.**
+
+| Zone                        | Biome, province                        |    km | Beats/min | G50 s | G90 s | Gmax s |   Q | Coverage | Kinds | Most beats                                        | No canopy: G50, G90, Q, coverage |
+| --------------------------- | -------------------------------------- | ----: | --------: | ----: | ----: | -----: | --: | -------: | ----: | ------------------------------------------------- | -------------------------------- |
+| 359 the Dern Forest         | temperate rainforest, shield           | 325.9 |       0.9 |  36.4 | 196.4 |    789 | 95% |      24% |    11 | rise 309, hollow 164, forest edge 152, hamlet 128 | 19.1, 71.8, 85%, 83%             |
+| 718 the Bagrepria Highlands | temperate grassland, old mountains     | 199.4 |       2.6 |  13.6 |  63.6 |    574 | 83% |      70% |     8 | rise 614, hollow 587, forest edge 149, reveal 134 | 12.7, 52.7, 77%, 84%             |
+| 283 the Sti Jungle          | tropical rainforest, basin and range   | 132.5 |       0.6 |  50.0 | 319.1 |    602 | 98% |      12% |     7 | rise 92, hamlet 54, hollow 37, forest edge 26     | 18.2, 82.7, 88%, 74%             |
+| 810 the Dopria Wilds        | tropical rainforest, sedimentary basin | 108.4 |       0.6 |  52.7 | 233.1 |    875 | 98% |      12% |     9 | rise 78, hollow 42, forest edge 33, hamlet 32     | 16.4, 71.8, 84%, 81%             |
+| 272 the Nebrern Wilds       | tropical rainforest, shield            |  85.5 |       0.9 |  39.9 | 160.9 |    585 | 96% |      34% |     7 | rise 66, forest edge 57, hollow 45, hamlet 29     | 28.2, 83.6, 91%, 81%             |
+| 107 the Topre Jungle        | tropical seasonal forest, shield       |  63.2 |       1.0 |  28.2 | 165.5 |    746 | 95% |      37% |     7 | forest edge 51, rise 50, hollow 45, hamlet 16     | 24.5, 78.2, 88%, 84%             |
+| 24 the Feri Jungle          | tropical rainforest, shield            |  25.3 |       0.7 |  50.9 | 254.5 |    438 | 97% |      14% |     7 | rise 23, forest edge 9, hamlet 7, hollow 4        | 22.7, 86.7, 89%, 80%             |
+| 532 the Saurd Moors         | moorland and heath, glaciated lowland  |  18.2 |       1.3 |  11.8 | 142.5 |    408 | 94% |      26% |     7 | rise 24, hollow 21, forest edge 10, hamlet 7      | 12.7, 75.1, 80%, 78%             |
+
+#### The benchmark paths
+
+These come from the headless runner on lavapipe:
+
+```
+PATHS=<path> STEP=1 WARMUP=150 npx vitest run --config vitest.tools.config.ts tools/terrainBench.preview.ts
+```
+
+- The metric runs along each path's own route, sampled every 5 m at the path's eye.
+- Heights come from the tiles the run left resident, with the global grid beyond them. The far sight rays (about 15,000 lookups per path) fall back to the global grid; the numbers were the same with a fallback of 0.
+- Features come from the graph's records near the route and from the detector on the same ground.
+- The runners have no water mask, so streams and ponds are not detected on the paths. Ramble's river crossing does not beat.
+- The interest table follows the frame table in every runner's output. The browser runner gives the same table on the app's ground. It was not run here, since Chromium needs a GPU for the app.
+
+| Path   |   Route | Beats | G50 s | G90 s | Gmax s |    Q | Coverage | Beats by kind                              |
+| ------ | ------: | ----: | ----: | ----: | -----: | ---: | -------: | ------------------------------------------ |
+| ramble | 1.77 km |    11 |  14.5 |  68.2 |  104.5 |  81% |      80% | hollow 6, rise 4, village 1                |
+| walk   | 0.93 km |     7 |  18.6 |  63.2 |   83.6 |  92% |      53% | hollow 3, forest edge 2, rise 1, village 1 |
+| ground | 0.93 km |     6 |  32.7 |  66.2 |   81.8 |  93% |      52% | hollow 3, forest edge 1, rise 1, village 1 |
+| summit | 0.49 km |     1 |  90.0 |  90.0 |   90.0 | 100% |      24% | rise 1                                     |
+
+- **`ramble`.**
+  - It beats at the village, at a rise at 285 m along the track, and then in a cluster of rises and hollows between 860 and 1395 m on the open leg and toward the river.
+  - Between 285 and 860 m (the end of the track and the start of the open leg) it has no beat for 104.5 s. The last 380 m up to the crest have none either.
+  - The crest, where the sight distance grows to 1990 m, does not count as a reveal: the median of the five rays does not grow threefold within 50 m.
+- **`walk` and `ground`.**
+  - These are the same route at a 2.7 m and a 1.7 m eye.
+  - The lower eye loses a forest edge's beat and moves the first gap from 29 to 33 s.
+  - The longest gap, 82 to 84 s, runs from 235 m to 695 m over the open ground up to the forest edge at 675 m. The last 235 m in the forest are a gap of 42 s.
+- **`summit`.**
+  - This path climbs to the highest land and turns on the spot, so its one beat is a rise at the start.
+  - The metric is for travel, not for a view that turns in place. The number is recorded as the paths' baseline and not judged against the targets.
+
+Frame times on lavapipe (1.5 to 2.6 s per frame at the median) say nothing about the G14. They are in `tools/out/bench-<path>-2026-12-11-wp261.json` with the counts (triangles at the median 1.5 to 1.7 M, 35 to 37 draw calls on the ground paths).
+
+#### The appearance factor
+
+The headless runner reads the drawn tile's level along the view axis at 5 m to 10.24 km, every tenth frame of a path flown at the eye's height (`APPEAR_EVERY`), and turns the median mesh spacing into the distance D(λ) to which a wavelength λ is drawn with two vertices across it (D-470). The factor is D(λ)/λ.
+
+On `ramble` after the full warmup (900 frames: the quadtree settled), at the default error share (D-144):
+
+| Distance     | 5–160 m | 320 m | 640 m | 1.28 km | 2.56 km | 5.12 km | 10.24 km |
+| ------------ | ------: | ----: | ----: | ------: | ------: | ------: | -------: |
+| Level drawn  |      12 |    11 |    11 |      10 |       9 |       8 |        7 |
+| Mesh spacing |   3.0 m | 6.0 m | 6.0 m |    12 m |    24 m |    48 m |     96 m |
+
+| λ      |   6 m |  12 m |    25 m |    50 m |   100 m |     200 m |     400 m |
+| ------ | ----: | ----: | ------: | ------: | ------: | --------: | --------: |
+| D(λ)   | 160 m | 641 m | 1.34 km | 2.67 km | 5.34 km | ≥ 10.2 km | ≥ 10.2 km |
+| Factor |    27 |    53 |      53 |      53 |      53 |      ≥ 51 |      ≥ 26 |
+
+The level halves its spacing for every halving of distance, so the factor is constant, about 53 λ, once a level's reach is past its own first doubling. Level 12, the finest, reaches 160 m, so the 6 m forms stop at 27 λ.
+
+A form λ wide and λ/4 high reaches the metric's 24 px at about 24 λ, or 36 λ against the sky, in fair weather. Every form the metric counts is therefore in the mesh before it becomes legible, with room to spare, except at 6 m and below. P-039's fallback there (an analytic normal in the shading until the mesh catches up) is needed only for the ridge-and-furrow and the meso band, as planned.
+
+With a short warmup (150 frames) the quadtree has not settled on lavapipe, and the levels near the eye are one coarser (`walk` and `ground` read factors of 27 for 50 to 100 m). The G14's run, which settles in a few frames, gives the reference.
+
+### On the G14 (Niklas)
+
+The times come from the G14 at full screen (D-134). Run in _Standard_ GPU mode, plugged in, as for P-022. Each environment variable goes on its own line.
+
+**0. The branch.**
+
+```powershell
+git fetch origin
+git checkout claude/vigilant-bohr-26kl2c
+npm install
+```
+
+**1. Headless**, on the four paths. The interest table follows the frame table.
+
+```powershell
+$env:PATHS = "ramble,walk,ground,summit"
+$env:TAG = "wp261"
+npx vitest run --config vitest.tools.config.ts tools/terrainBench.preview.ts
+Remove-Item Env:TAG
+```
+
+**2. In the browser**, full screen, with the window kept in front. Start the server in a second PowerShell window:
+
+```powershell
+npm run build
+npm run preview
+```
+
+Then run the benchmark in the first window:
+
+```powershell
+npm run bench
+Remove-Item Env:PATHS
+```
+
+The results land in `tools/out/bench-<path>-<date>.json` and `tools/out/bench-<path>-<date>-browser.json`. Each holds an `interest` entry beside its frames. Paste the tables, or send the JSON files.
+
+**3. The zone tables** (optional, about 15 minutes on a GPU; the same numbers on every machine):
+
+```powershell
+npx vitest run --config vitest.tools.config.ts tools/interest.preview.ts
+$env:CANOPY = "0"
+$env:OUT = "tools/out/interest-nocanopy"
+npx vitest run --config vitest.tools.config.ts tools/interest.preview.ts
+Remove-Item Env:CANOPY
+Remove-Item Env:OUT
+```
