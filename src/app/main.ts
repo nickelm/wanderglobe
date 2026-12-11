@@ -80,6 +80,7 @@ import { DEFAULT_TILE_MEMORY_MIB } from '../render/common/terrain/terrainBudget'
 import { WeatherFeed } from '../render/weather/weatherFeed';
 import { GpuContext } from '../world/gpu/gpuContext';
 import {
+  LANDFORM_STAMPS_GENERATOR_21,
   MICRO_RELIEF_GENERATOR_20,
   TileSynthesizer,
   tileSettlements,
@@ -1127,10 +1128,9 @@ async function main(): Promise<void> {
         wonders: tileWonders(wonders),
         settlements: tileSettlements(gw.graph.settlements),
         // The benchmark's ?benchOff=microRelief (WP-2.62): the tiles without the relief at 50
-        // to 500 m, as generator 20 drew them (the tile kernel's switch, BENCH_LAYERS).
-        tuning: (query.get('benchOff') ?? '').split(',').some((n) => n.trim() === 'microRelief')
-          ? MICRO_RELIEF_GENERATOR_20
-          : undefined,
+        // to 500 m, as generator 20 drew them; ?benchOff=stamps (WP-2.63): without the landform
+        // stamps, as generator 21 drew them (the tile kernel's switches, BENCH_LAYERS).
+        tuning: tileTuningOff((query.get('benchOff') ?? '').split(',').map((n) => n.trim())),
       });
       return { riverIndex, synth: tiles, wonders };
     };
@@ -2162,3 +2162,12 @@ main().catch((err: unknown) => {
   console.error(err);
   showFatalError(String(err));
 });
+
+/** The tile kernel's switches among the benchmark's ?benchOff layers (WP-2.62, WP-2.63). */
+function tileTuningOff(off: readonly string[]) {
+  if (!off.includes('microRelief') && !off.includes('stamps')) return undefined;
+  return {
+    ...(off.includes('microRelief') ? MICRO_RELIEF_GENERATOR_20 : {}),
+    ...(off.includes('stamps') ? LANDFORM_STAMPS_GENERATOR_21 : {}),
+  };
+}
