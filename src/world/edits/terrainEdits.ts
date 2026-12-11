@@ -11,7 +11,16 @@
  * 2. Protected river channels: where the corridors raised the ground inside a
  *    carved channel or its inner banks, it is held at the carved height (the
  *    kernel's carve stays the minimum, so no embankment dams a river).
- * 3. Pads (level ground a game asks for; later shelves, yards and lock chambers) over them: on a
+ * 3. The bores' rock hold (WP-2.89): over a tunnel's tube the ground is held
+ *    to at least the crown plus a margin of rock — a pure raise, so no cutting
+ *    is touched — because the tiles' synthesis carves gullies the bore's siting
+ *    cannot see and a trench crossing the bore would hang the tube out of the
+ *    flank. It ramps to nothing within `alongFade` meters of each face, so the
+ *    mouths' own shaping always wins at a portal.
+ * 4. The mouths' terraform (D-475): the hillside round a tunnel's portal cut
+ *    under its graded shoulder, a pure cut (the `min` of edits/mouth.ts), so
+ *    nothing above it — the road, its bench, a held channel — is touched.
+ * 5. Pads (level ground a game asks for; later shelves, yards and lock chambers) over them: on a
  *    pad the surface is exactly the pad's elevation. Pads do not overlap in
  *    practice; if they do, the first one wins. Pads are exempt from step 2,
  *    since a pad placed on the coarse pass cannot see the rendered river it
@@ -46,8 +55,12 @@ import {
 import type { CorridorEdit } from './corridor';
 import { GroundLayers, NO_INTERIORS } from './ground';
 import type { GroundInteriors } from './ground';
+import { mouthAt, prepareMouth } from './mouth';
+import type { MouthEdit, PreparedMouth } from './mouth';
 import { padWeight, preparePad } from './pad';
 import type { PadEdit, PreparedPad } from './pad';
+import { boreHoldRaise, boreSegments, BORE_SEGMENT_FIELDS } from './boreHold';
+import type { BoreHoldEdit } from './boreHold';
 
 /** A height function restricted to one tile's edits: (direction, unedited height) → height. */
 export type EditFn = (dir: Readonly<Vec3d>, h: number) => number;
@@ -60,8 +73,12 @@ export interface TileEditLists {
   pads: readonly PreparedPad[];
   /** Corridor segments by corridor, sorted by corridor; ids index `corridorTable`. */
   groups: readonly { priority: number; ids: readonly number[] }[];
+  /** The mouths' terraform (D-475), prepared; the GPU twin packs them per anchor. */
+  mouths: readonly PreparedMouth[];
   /** Protected channel segments; ids index `channelSegments`. */
   channels: readonly number[];
+  /** The bores' rock holds (WP-2.89); ids index `boreTable`. */
+  bores: readonly number[];
 }
 
 /** Corridor segments are listed per tile of this level by their endpoints. */
@@ -82,6 +99,10 @@ export interface TerrainEditsOptions {
   radius: number;
   pads?: readonly PadEdit[];
   corridors?: readonly CorridorEdit[];
+  /** The tunnel mouths' terraform (D-475). */
+  mouths?: readonly MouthEdit[];
+  /** The bores' rock holds (WP-2.89): rock held over every tunnel's tube. */
+  bores?: readonly BoreHoldEdit[];
   /** The river index whose carved channels stay last; none protects nothing. */
   channels?: ChannelSource | null;
   /**
@@ -98,8 +119,12 @@ interface NearCorridors {
 
 interface Near {
   corridors: NearCorridors;
+  /** The mouths' terraform near the point, listed on first need. */
+  mouths: () => readonly PreparedMouth[];
   /** Channel segments near the tile, listed on first need. */
   channels: () => readonly number[];
+  /** The bores' hold segments near the tile, listed on first need. */
+  bores: () => readonly number[];
 }
 
 /** The bounding cap of tile `k` with its border: center and angular radius. */
@@ -129,6 +154,13 @@ export class TerrainEdits {
   private readonly segCount: number;
   private readonly priorities: number[];
   private readonly byTile = new Map<string, number[]>();
+  /** The mouths' terraform (D-475), prepared, indexed by the apex's tile. */
+  private readonly mouthPrepared: PreparedMouth[];
+  private readonly mouthByTile = new Map<string, PreparedMouth[]>();
+  /** The bores' rock holds (WP-2.89), as a segment table indexed like the corridors'. */
+  private readonly boreSeg: Float64Array;
+  private readonly boreSegCount: number;
+  private readonly boreByTile = new Map<string, number[]>();
   private readonly channels: ChannelSource | null;
   private readonly pointCache = new Map<string, Near>();
 
@@ -144,26 +176,44 @@ export class TerrainEdits {
     this.priorities = corridors.map((c) => c.priority);
     this.seg = corridorSegments(corridors);
     this.segCount = this.seg.length / CORRIDOR_SEGMENT_FIELDS;
+    this.mouthPrepared = (opts.mouths ?? []).map((m) => prepareMouth(m, opts.radius));
+    this.boreSeg = boreSegments(opts.bores ?? [], opts.radius);
+    this.boreSegCount = this.boreSeg.length / BORE_SEGMENT_FIELDS;
     this.channels = opts.channels ?? null;
     const d = new Vec3d();
-    for (let s = 0; s < this.segCount; s++) {
-      const keys = new Set<string>();
-      for (const e of [0, 3]) {
-        const o = s * CORRIDOR_SEGMENT_FIELDS + e;
-        d.set(this.seg[o]!, this.seg[o + 1]!, this.seg[o + 2]!);
-        keys.add(tileKeyString(tileForDirection(d, CORRIDOR_INDEX_LEVEL)));
-      }
-      for (const key of keys) {
-        let list = this.byTile.get(key);
-        if (!list) this.byTile.set(key, (list = []));
-        list.push(s);
-      }
+    for (const m of this.mouthPrepared) {
+      const key = tileKeyString(tileForDirection(d.set(m.ax, m.ay, m.az), CORRIDOR_INDEX_LEVEL));
+      let list = this.mouthByTile.get(key);
+      if (!list) this.mouthByTile.set(key, (list = []));
+      list.push(m);
     }
+    const indexSegments = (
+      seg: Float64Array,
+      fields: number,
+      into: Map<string, number[]>,
+    ): void => {
+      const count = seg.length / fields;
+      for (let s = 0; s < count; s++) {
+        const keys = new Set<string>();
+        for (const e of [0, 3]) {
+          const o = s * fields + e;
+          d.set(seg[o]!, seg[o + 1]!, seg[o + 2]!);
+          keys.add(tileKeyString(tileForDirection(d, CORRIDOR_INDEX_LEVEL)));
+        }
+        for (const key of keys) {
+          let list = into.get(key);
+          if (!list) into.set(key, (list = []));
+          list.push(s);
+        }
+      }
+    };
+    indexSegments(this.seg, CORRIDOR_SEGMENT_FIELDS, this.byTile);
+    indexSegments(this.boreSeg, BORE_SEGMENT_FIELDS, this.boreByTile);
   }
 
-  /** Number of edit records (pads and corridors). */
+  /** Number of edit records (pads, corridors, mouths and bores). */
   get count(): number {
-    return this.prepared.length + this.priorities.length;
+    return this.prepared.length + this.priorities.length + this.mouthPrepared.length + this.boreSegCount;
   }
 
   get padCount(): number {
@@ -174,11 +224,15 @@ export class TerrainEdits {
     return this.priorities.length;
   }
 
+  get mouthCount(): number {
+    return this.mouthPrepared.length;
+  }
+
   /** The edited height at unit direction `dir`, given the unedited height `h` there. */
   apply(dir: Readonly<Vec3d>, h: number): number {
     if (h <= 0) return h;
     const near = this.near(dir);
-    return this.applyTo(this.prepared, near.corridors, near.channels, dir, h);
+    return this.applyTo(this.prepared, near.corridors, near.mouths, near.channels, near.bores, dir, h);
   }
 
   /** How much of the ground at `dir` is bare formation: 1 on a pad or a corridor's formation. */
@@ -200,17 +254,40 @@ export class TerrainEdits {
   forTile(t: TileKey): EditFn | null {
     const pads = this.padsForTile(t);
     const corridors = this.corridorsForTile(t);
-    if (pads.length === 0 && corridors.groups.length === 0) return null;
+    const mouths = this.mouthsForTile(t);
+    const bores = this.boresForTile(t);
+    if (
+      pads.length === 0 &&
+      corridors.groups.length === 0 &&
+      mouths.length === 0 &&
+      bores.length === 0
+    )
+      return null;
     const channels = this.channelLister(t);
-    return (dir, h) => (h <= 0 ? h : this.applyTo(pads, corridors, channels, dir, h));
+    return (dir, h) =>
+      h <= 0 ? h : this.applyTo(pads, corridors, () => mouths, channels, () => bores, dir, h);
   }
 
   /** What `forTile(t)` applies, as lists (null where it is null), for the GPU twin. */
   tileLists(t: TileKey): TileEditLists | null {
     const pads = this.padsForTile(t);
     const corridors = this.corridorsForTile(t);
-    if (pads.length === 0 && corridors.groups.length === 0) return null;
-    return { pads, groups: corridors.groups, channels: this.channelLister(t)() };
+    const mouths = this.mouthsForTile(t);
+    const bores = this.boresForTile(t);
+    if (
+      pads.length === 0 &&
+      corridors.groups.length === 0 &&
+      mouths.length === 0 &&
+      bores.length === 0
+    )
+      return null;
+    return {
+      pads,
+      groups: corridors.groups,
+      mouths,
+      channels: this.channelLister(t)(),
+      bores,
+    };
   }
 
   /** The corridors' segment table (CORRIDOR_SEGMENT_FIELDS per segment, split as applied). */
@@ -221,6 +298,11 @@ export class TerrainEdits {
   /** The protected channels' segments, or null where nothing is protected. */
   get channelSegments(): ChannelSource['segments'] | null {
     return this.channels?.segments ?? null;
+  }
+
+  /** The bores' hold segments (BORE_SEGMENT_FIELDS each), split as applied. */
+  get boreTable(): Float64Array {
+    return this.boreSeg;
   }
 
   /** The pads whose reach meets tile `t`'s cap, in order. */
@@ -240,7 +322,9 @@ export class TerrainEdits {
   private applyTo(
     pads: readonly PreparedPad[],
     corridors: NearCorridors,
+    mouths: () => readonly PreparedMouth[],
     channels: () => readonly number[],
+    bores: () => readonly number[],
     dir: Readonly<Vec3d>,
     h: number,
   ): number {
@@ -265,6 +349,15 @@ export class TerrainEdits {
         const hold = channelHold(this.channels.segments, ids, dir, this.radius);
         if (hold > 0) e -= hold * (e - h);
       }
+    }
+    // The bores' rock hold (WP-2.89): a pure raise under the tube, before the mouths'
+    // cut so a mouth's shaping near its face always wins.
+    const boreIds = bores();
+    if (boreIds.length > 0) e = boreHoldRaise(this.boreSeg, boreIds, dir, e, this.radius);
+    // The mouths' terraform: a pure cut over whatever the corridors shaped (D-475).
+    for (const m of mouths()) {
+      const at = mouthAt(m, dir, this.radius);
+      if (at) e -= at.weight * Math.max(0, e - at.cap);
     }
     for (const p of pads) {
       const w = padWeight(p, dir, this.radius);
@@ -322,6 +415,51 @@ export class TerrainEdits {
     return () => (ids ??= channelsForTile(src, t, this.radius));
   }
 
+  /** The bores' hold segments that can reach tile `t`, by the index tile and its neighbors. */
+  private boresForTile(t: TileKey): number[] {
+    if (this.boreSegCount === 0 || t.level < CORRIDOR_INDEX_LEVEL) return [];
+    const shift = t.level - CORRIDOR_INDEX_LEVEL;
+    const anc = tileKey(t.face, CORRIDOR_INDEX_LEVEL, t.x >> shift, t.y >> shift);
+    const cand = new Set<number>();
+    for (let dy = -1; dy <= 1; dy++)
+      for (let dx = -1; dx <= 1; dx++) {
+        const k = dx === 0 && dy === 0 ? anc : neighborTile(anc, dx, dy);
+        for (const s of this.boreByTile.get(tileKeyString(k)) ?? []) cand.add(s);
+      }
+    // Chords longer than the index tile's reach still reach over a border: keep
+    // those whose either end is within a chord of the tile's cap.
+    const { c, angle } = tileCap(t);
+    const seg = this.boreSeg;
+    const out: number[] = [];
+    for (const s of [...cand].sort((x, y) => x - y)) {
+      const o = s * BORE_SEGMENT_FIELDS;
+      const len = Math.acos(
+        Math.min(1, seg[o]! * seg[o + 3]! + seg[o + 1]! * seg[o + 4]! + seg[o + 2]! * seg[o + 5]!),
+      );
+      const nearer = Math.min(
+        Math.acos(Math.min(1, c.x * seg[o]! + c.y * seg[o + 1]! + c.z * seg[o + 2]!)),
+        Math.acos(Math.min(1, c.x * seg[o + 3]! + c.y * seg[o + 4]! + c.z * seg[o + 5]!)),
+      );
+      if (nearer > angle + len + seg[o + 13]! / this.radius) continue;
+      out.push(s);
+    }
+    return out;
+  }
+
+  /** The mouths' terraform that can reach tile `t`, by the apex's tile and its neighbors. */
+  private mouthsForTile(t: TileKey): PreparedMouth[] {
+    if (this.mouthPrepared.length === 0 || t.level < CORRIDOR_INDEX_LEVEL) return [];
+    const shift = t.level - CORRIDOR_INDEX_LEVEL;
+    const anc = tileKey(t.face, CORRIDOR_INDEX_LEVEL, t.x >> shift, t.y >> shift);
+    const out: PreparedMouth[] = [];
+    for (let dy = -1; dy <= 1; dy++)
+      for (let dx = -1; dx <= 1; dx++) {
+        const k = dx === 0 && dy === 0 ? anc : neighborTile(anc, dx, dy);
+        for (const m of this.mouthByTile.get(tileKeyString(k)) ?? []) out.push(m);
+      }
+    return out;
+  }
+
   /** Edits near a point, by the level-POINT_LEVEL tile under it (cached). */
   private near(dir: Readonly<Vec3d>): Near {
     const t = tileForDirection(dir, POINT_LEVEL);
@@ -329,7 +467,14 @@ export class TerrainEdits {
     let n = this.pointCache.get(key);
     if (!n) {
       if (this.pointCache.size >= POINT_CACHE) this.pointCache.clear();
-      n = { corridors: this.corridorsForTile(t), channels: this.channelLister(t) };
+      let mouths: PreparedMouth[] | null = null;
+      let boreList: number[] | null = null;
+      n = {
+        corridors: this.corridorsForTile(t),
+        mouths: () => (mouths ??= this.mouthsForTile(t)),
+        channels: this.channelLister(t),
+        bores: () => (boreList ??= this.boresForTile(t)),
+      };
       this.pointCache.set(key, n);
     }
     return n;

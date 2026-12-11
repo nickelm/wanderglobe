@@ -8,12 +8,16 @@
  * blast the rock!"). The counts here size the minimum run below which the road stays open
  * as a cutting.
  *
+ * WP-2.89 adds the bores' crown cover: the least rock over each bore's crown along its
+ * line (`ground − floor − crownHeight`), and how much of each bore runs with the ground
+ * below the crown — a stretch the openings cut open to the sky (a daylighted bore).
+ *
  * Prints a table of the lengths' distribution and the shortest bores. Pure: no three.js.
  */
 import { readFileSync } from 'node:fs';
 import { deserialize } from 'node:v8';
 import { it } from 'vitest';
-import { tunnelRecords } from '../src/world/networks/tunnels';
+import { crownHeight, tunnelRecords } from '../src/world/networks/tunnels';
 import type { Alignments } from '../src/world/networks/alignments';
 
 it('measures the bores’ lengths of an alignment record', () => {
@@ -36,4 +40,29 @@ it('measures the bores’ lengths of an alignment record', () => {
     console.log(`  under ${String(hi).padStart(3)} m: ${String(band(hi)).padStart(3)} (${((100 * band(hi)) / n).toFixed(0)}%)`);
   console.log('the twelve shortest:');
   for (const b of bores.slice(0, 12)) console.log(`  link ${String(b.link).padStart(4)}: ${b.length.toFixed(1)} m`);
+
+  // The crown cover (WP-2.89): the least rock over the crown along each bore, and the share
+  // of its line where the ground stands below the crown (the openings cut such a stretch
+  // open to the sky). Negative cover is a daylighted bore.
+  const tunnels = tunnelRecords(al);
+  const rows = tunnels.map((t, k) => {
+    const crown = crownHeight(t.halfWidth);
+    let least = Infinity;
+    let daylit = 0;
+    for (let i = 0; i < t.points.length; i++) {
+      const over = al.ground[t.i0 + i]! - (t.design[i]! + crown);
+      least = Math.min(least, over);
+      if (over < 0) daylit++;
+    }
+    return { k, link: t.link, length: t.length, least, daylit: daylit / t.points.length };
+  });
+  const daylit = rows.filter((r) => r.daylit > 0).length;
+  console.log(`crown cover m: least over all bores ${Math.min(...rows.map((r) => r.least)).toFixed(1)}, ` +
+    `${daylit} of ${rows.length} bores run daylit somewhere`);
+  console.log('the eight thinnest covers:');
+  for (const r of [...rows].sort((a, b) => a.least - b.least).slice(0, 8))
+    console.log(
+      `  bore ${String(r.k).padStart(3)} (link ${String(r.link).padStart(4)}, ${r.length.toFixed(0).padStart(4)} m):` +
+        ` least rock over the crown ${r.least.toFixed(1)} m, daylit ${(100 * r.daylit).toFixed(0)}% of its line`,
+    );
 });

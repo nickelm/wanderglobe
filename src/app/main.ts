@@ -123,6 +123,7 @@ import {
   alignmentStats,
   archSites,
   matchBridges,
+  mouthTerraform,
 } from '../world/networks/alignments';
 import { nameArches } from '../world/names';
 import type { Alignments } from '../world/networks/alignments';
@@ -131,7 +132,7 @@ import { linkTasks } from '../world/networks/tasks';
 import { taskRivers } from '../world/networks/riverCrossings';
 import { groundCover } from '../world/networks/tileHeights';
 import { globalMapSampler, HeightService, LayeredGround, terrainEditsFor } from '../world/edits';
-import { tunnelInteriors, tunnelRecords } from '../world/networks/tunnels';
+import { tunnelInteriors, tunnelRecords, boreHolds } from '../world/networks/tunnels';
 import { buildWeatherClimate, meanGround } from '../world/weather/climate';
 import { WeatherGrid } from '../world/weather/grid';
 import { WEATHER_PRESETS } from '../world/weather/presets';
@@ -1220,12 +1221,15 @@ async function main(): Promise<void> {
         radius: params.radius,
         height: (d) => heights?.height(d) ?? 0,
       };
-      // The one height function: the aligned corridors over the global grid, river channels last;
+      // The one height function: the aligned corridors, the mouths' terraform (D-475)
+      // and the bores' rock holds (WP-2.89) over the global grid, river channels last;
       // and the ground's layers, the tunnels' interiors under it (D-111).
       const edits = terrainEditsFor({
         radius: params.radius,
         channels: riverIndex,
         corridors: alignments ? alignmentCorridors(alignments) : [],
+        mouths: alignments ? mouthTerraform(alignments) : [],
+        bores: alignments ? boreHolds(tunnelRecords(alignments)) : undefined,
         interiors: alignments
           ? tunnelInteriors(tunnelRecords(alignments), params.radius)
           : undefined,

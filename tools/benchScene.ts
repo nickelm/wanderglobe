@@ -18,9 +18,9 @@ import { InfraScene } from '../src/render/world/infra/infraScene';
 import { WorldScene } from '../src/render/world/worldScene';
 import { COARSE_RESOLUTION } from '../src/world/coarsePass';
 import { globalMapSampler, terrainEditsFor } from '../src/world/edits';
-import { alignmentCorridors } from '../src/world/networks/alignments';
+import { alignmentCorridors, mouthTerraform } from '../src/world/networks/alignments';
 import type { Alignments } from '../src/world/networks/alignments';
-import { tunnelInteriors, tunnelRecords } from '../src/world/networks/tunnels';
+import { boreHolds, tunnelInteriors, tunnelRecords } from '../src/world/networks/tunnels';
 import type { GlobalWorld } from '../src/world/globalPipeline';
 import type { GpuContext } from '../src/world/gpu/gpuContext';
 import { TileSynthesizer, tileSettlements } from '../src/world/gpu/tileSynth';
@@ -145,6 +145,8 @@ export async function benchScene(gpu: GpuContext, o: BenchSceneOptions): Promise
       radius: params.radius,
       channels: riverIndex,
       corridors: alignments ? alignmentCorridors(alignments) : [],
+      mouths: alignments ? mouthTerraform(alignments) : [],
+      bores: alignments ? boreHolds(tunnelRecords(alignments)) : undefined,
       interiors: alignments ? tunnelInteriors(tunnelRecords(alignments), params.radius) : undefined,
     }),
     zoneShift: global.finish.zones ? makeZoneShift(global.finish.zones, global.n) : undefined,

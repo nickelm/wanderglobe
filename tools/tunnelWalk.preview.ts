@@ -28,9 +28,10 @@ import { COARSE_RESOLUTION } from '../src/world/coarsePass';
 import { LayeredGround, localFrame, terrainEditsFor } from '../src/world/edits';
 import { TileSynthesizer, tileSettlements } from '../src/world/gpu/tileSynth';
 import type { TileData } from '../src/world/gpu/tileSynth';
-import { alignmentCorridors } from '../src/world/networks/alignments';
+import { alignmentCorridors, mouthTerraform } from '../src/world/networks/alignments';
 import type { Alignments } from '../src/world/networks/alignments';
 import {
+  boreHolds,
   crownHeight,
   tunnelDirection,
   tunnelFloor,
@@ -93,6 +94,8 @@ it('walks the longest tunnel end to end', { timeout: 3_600_000 }, async () => {
     radius: R,
     channels: rivers,
     corridors: alignmentCorridors(al),
+    mouths: mouthTerraform(al),
+    bores: boreHolds(records),
     interiors: tunnelInteriors(records, R),
   });
   const opts: MeshOptions = {
