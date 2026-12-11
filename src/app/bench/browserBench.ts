@@ -498,11 +498,16 @@ export class BrowserBench {
       '| path | frames | p50 ms | p95 | p99 | max | > 33 ms | CPU p50 / p95 | GPU p50 / p95 | calls p50 / max | triangles p50 | tiles made | frames waiting | GPU memory | eye moved |',
       '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
       ...rows,
-      '',
-      ...INTEREST_TABLE_HEAD,
-      ...this.results.map((r) =>
-        interestRow(String(r.path), (r.interest as BenchInterest | null) ?? null),
-      ),
+      // The interest metric's table, when a path has it (WP-2.61).
+      ...(this.results.some((r) => r.interest)
+        ? [
+            '',
+            ...INTEREST_TABLE_HEAD,
+            ...this.results.map((r) =>
+              interestRow(String(r.path), (r.interest as BenchInterest | null) ?? null),
+            ),
+          ]
+        : []),
     ].join('\n');
   }
 

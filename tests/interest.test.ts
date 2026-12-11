@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { appearance, APPEAR_DISTANCES, meshSpacing } from '../src/app/bench/appearance';
+import { benchInterest, pathRoute } from '../src/app/bench/interestBench';
+import type { BenchPath } from '../src/app/bench/path';
 import { Vec3d } from '../src/core/vec3d';
 import { offsetPoint } from '../src/world/edits/frame';
 import {
@@ -223,5 +226,51 @@ describe('interest metric (P-039, D-309)', () => {
     const p = forms.find((f) => f.kind === 'pond')!;
     expect(dist(new Vec3d(...p.point), pond)).toBeLessThan(25);
     expect(p.flat).toBe(true);
+  });
+
+  it('walks a benchmark path every 5 m at its own eye', () => {
+    const lat = (d: Vec3d) => Math.asin(d.y);
+    const lon = (d: Vec3d) => Math.atan2(d.x, d.z);
+    const end = at(550);
+    const path: BenchPath = {
+      name: 'test',
+      description: '',
+      seed: '1',
+      generatorVersion: 0,
+      globalResolution: 0,
+      keys: [
+        { t: 0, lat: lat(START), lon: lon(START), height: 2.7, pitch: 0 },
+        { t: 100, lat: lat(end), lon: lon(end), height: 2.7, pitch: 0 },
+      ],
+    };
+    const route = pathRoute(path, R)!;
+    expect(route.length).toBeGreaterThanOrEqual(110);
+    expect(route[1]!.along).toBe(5);
+    expect(route[0]!.eye).toBe(2.7);
+    // Facing along the way.
+    const ahead = at(100);
+    expect(route[0]!.forward.dot(ahead.clone().sub(START).normalize())).toBeGreaterThan(0.999);
+    const r = benchInterest(path, { heightAt: () => 100, groundAt: () => null }, null, R)!;
+    expect(r.summary.beats).toBe(0);
+    expect(r.missing).toBe(0);
+    // A tunnel's path has none.
+    const bore = { ...path, keys: path.keys.map((k) => ({ ...k, floor: 50 })) };
+    expect(pathRoute(bore, R)).toBeNull();
+  });
+
+  it('turns the drawn levels ahead into the distance a wavelength appears at', () => {
+    expect(meshSpacing(12, R)).toBeCloseTo(3.0, 1);
+    // Level 12 to 20 m, then one level coarser per doubling of distance.
+    const levels = APPEAR_DISTANCES.map((d) =>
+      Math.max(0, 12 - Math.max(0, Math.round(Math.log2(d / 20)))),
+    );
+    const a = appearance([levels, levels, levels], R);
+    const f12 = a.factors.find((f) => f.wavelength === 12)!;
+    // 12 m needs a spacing of 6 m: level 11, drawn to 40 m.
+    expect(f12.distance).toBe(40);
+    expect(f12.factor).toBeCloseTo(40 / 12, 1);
+    const f6 = a.factors.find((f) => f.wavelength === 6)!;
+    expect(f6.distance).toBeGreaterThanOrEqual(20);
+    expect(f6.distance).toBeLessThan(40);
   });
 });
