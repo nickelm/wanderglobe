@@ -19,7 +19,7 @@ import {
 import { urbanTexels } from '../src/render/map/infra/urbanTexture';
 import { buildLabels, HAMLET_LABEL_SCALE } from '../src/render/map/labels/labelModel';
 import type { MapLabel } from '../src/render/map/labels/labelModel';
-import { MARK_SHAPES } from '../src/render/map/overlays/mapOverlayModel';
+import { HERE_MARK, hereMark, MARK_SHAPES } from '../src/render/map/overlays/mapOverlayModel';
 import { buildWorld } from '../src/world/worldBuild';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { RoadClass, settlementKind, URBAN_VERTICES } from '../src/world/graph/graph';
@@ -214,5 +214,30 @@ describe('map infrastructure helpers', () => {
         expect(Math.hypot(m.position[i]!, m.position[i + 1]!)).toBeLessThan(0.7);
       expect(Array.from(m.part)).toContain(1);
     }
+  });
+});
+
+describe("the view's mark on the map (WP-2.88)", () => {
+  it('lies on the ground at the place, turned to the heading, in the figure mark color', () => {
+    const d = latLonToDirection(40 * DEG, -20 * DEG);
+    const p: [number, number, number] = [d.x, d.y, d.z];
+    const north = hereMark('here', p, 0);
+    const east = hereMark('here', p, 90 * DEG);
+    expect(MARK_SHAPES).toContain(north.shape);
+    expect(north.color).toBe(HERE_MARK.color);
+    for (const m of [north, east]) {
+      expect(Math.hypot(...m.axis)).toBeCloseTo(1, 9);
+      expect(m.axis[0] * p[0] + m.axis[1] * p[1] + m.axis[2] * p[2]).toBeCloseTo(0, 9);
+      expect(m.point[0]).toBeCloseTo(p[0], 12);
+      expect(m.bands).toEqual(['globe', 'continent', 'region']);
+    }
+    // Heading 0 points north (toward +Y), 90° east (toward +X at longitude −20°'s east).
+    expect(north.axis[1]).toBeGreaterThan(0.7);
+    expect(east.axis[1]).toBeCloseTo(0, 9);
+    const step = latLonToDirection(40 * DEG, -19.9 * DEG);
+    const toEast = [step.x - d.x, step.y - d.y, step.z - d.z];
+    expect(
+      east.axis[0] * toEast[0]! + east.axis[1] * toEast[1]! + east.axis[2] * toEast[2]!,
+    ).toBeGreaterThan(0);
   });
 });

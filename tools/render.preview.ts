@@ -122,7 +122,9 @@
  *          from MAP_PREVIEW_VIEWS (globe, night, continent, region, floor, cities, capital, front, winter,
  *          and sharp at 1920 × 1080; with clouds, tile counts and frame times per view;
  *          CVD=1 also writes each image as seen with protanopia, deuteranopia, tritanopia;
- *          OVERLAY=1 adds the graph debug overlay, TINT=x sets the territory tint opacity
+ *          OVERLAY=1 adds the graph debug overlay, TINT=x sets the territory tint opacity;
+ *          MAP_HERE=lat,lon,heading (degrees) puts the view's mark there and centers each view
+ *          on it (WP-2.88), OUT a directory for the images
  *
  * Output: tools/out/render-<seed>-<view>.png, or render-<seed>-map-<view>[-<cvd>].png
  * (gitignored).
@@ -5405,8 +5407,16 @@ async function renderMap(
   };
   let weatherModel = new WeatherModel(weatherConfig);
   let weatherTime = 0;
-  const outDir = join(import.meta.dirname, 'out');
+  const outDir = process.env.OUT ?? join(import.meta.dirname, 'out');
   mkdirSync(outDir, { recursive: true });
+  // MAP_HERE=lat,lon,heading (degrees): the view's mark there (WP-2.88), each view centered on it.
+  const hereEnv = process.env.MAP_HERE?.split(',').map(Number);
+  const here = hereEnv
+    ? {
+        dir: latLonToDirection(hereEnv[0]! * DEG, hereEnv[1]! * DEG),
+        heading: (hereEnv[2] ?? 0) * DEG,
+      }
+    : null;
   // One renderer and scene per image size.
   const sizes = new Map<string, PreviewView[]>();
   for (const v of o.views) {
@@ -5442,11 +5452,15 @@ async function renderMap(
       rivers: riverIndex,
     });
     scene.relief.buildBudgetMs = 10_000;
+    if (here) scene.setHere(here.dir, here.heading);
     for (const v of group) {
       const cam = scene.orbit;
       cam.lat = lat0 + v.dLat;
       cam.lon = lon0 + v.dLon;
-      if (v.target === 'city') {
+      if (here) {
+        cam.lat = Math.asin(here.dir.y) + v.dLat;
+        cam.lon = Math.atan2(here.dir.x, here.dir.z) + v.dLon;
+      } else if (v.target === 'city') {
         const s = built.graph.settlements;
         let big = 0;
         for (let i = 1; i < s.cells.length; i++) if (s.population[i]! > s.population[big]!) big = i;

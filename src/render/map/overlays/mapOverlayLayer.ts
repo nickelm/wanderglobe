@@ -210,6 +210,13 @@ function symbolDistance(code: F, x: F, y: F): F {
     star: () => sdStar(x, y, 0.45),
     // A standing figure: a head over a body, for a traveller or a point of interest.
     figure: () => min(sdCircle(x, y, 0, 0.55, 0.3), sdStadium(x, y, 0.3, 0.42, -0.25)),
+    // The view's pointer (WP-2.88): an arrow with a notched back, its tip along the heading.
+    pointer: () => {
+      const ax = abs(x);
+      const flank = ax.mul(1.75).add(y.sub(0.95).mul(0.72)).div(Math.hypot(1.75, 0.72));
+      const back = ax.mul(-0.42).sub(y.add(0.38).mul(0.72)).div(Math.hypot(0.42, 0.72));
+      return max(flank, back) as F;
+    },
   };
   let d: F = float(FAR);
   // The code arrives as an interpolated varying: round it, since an exact float

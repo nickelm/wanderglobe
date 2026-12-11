@@ -27,7 +27,7 @@ import type { CubeGrid } from '../../core/cubeGrid';
 import type { WorldSeed } from '../../core/rng';
 import { Vec3d } from '../../core/vec3d';
 import type { World } from '../../world/pipeline';
-import type { WorldGraph } from '../../world/graph/graph';
+import type { Point, WorldGraph } from '../../world/graph/graph';
 import { placePlanetCentered } from '../common/cameraRelative';
 import { GlobeMesh } from '../common/globeMesh';
 import type { ViewMode } from '../common/globeMesh';
@@ -49,6 +49,7 @@ import type { FontAtlas } from './labels/fontAtlas';
 import { layoutGlyphs } from './glyphLayout';
 import { CubeGrid as FeatureGrid } from '../../core/cubeGrid';
 import { MapOverlayLayer } from './overlays/mapOverlayLayer';
+import { hereMark } from './overlays/mapOverlayModel';
 import { Biome } from '../../world/biomes';
 import { buildInfraOverlays, INFRA_LAYERS } from './infra/infraModel';
 import type { InfraLayer } from './infra/infraModel';
@@ -82,6 +83,11 @@ export class WorldMapScene {
    */
   readonly infraLines: MapOverlayLayer<InfraLayer>;
   readonly infraSites: MapOverlayLayer<InfraLayer>;
+  /** The view's mark (WP-2.88): where the free camera, the walker or the chase camera is. */
+  readonly here: MapOverlayLayer<'here'>;
+  /** The view's place and heading as last set (`setHere`), for redrawing on a new world. */
+  private herePlace: { dir: Vec3d; heading: number } | null = null;
+  private hereDirty = false;
   /** CPU time per section of `render`: `?dev&cputime=1` in the app, `PERF` in the preview. */
   readonly cpu = new SectionTimer();
   /** Urban fills and settlement glyphs (GUI toggle). */
@@ -166,6 +172,11 @@ export class WorldMapScene {
       layers: ['sites'],
       renderOrder: 12,
     });
+    // Over everything the map draws but its names.
+    this.here = new MapOverlayLayer<'here'>(options.radius, infraUniforms, {
+      layers: ['here'],
+      renderOrder: 40,
+    });
     this.lights = new MapLights(options.radius, this.relief.exaggeration);
     this.glyphs = new GlyphLayer(options.radius, {
       exaggeration: this.relief.exaggeration,
@@ -191,6 +202,7 @@ export class WorldMapScene {
       this.lights.group,
       this.infraLines.group,
       this.infraSites.group,
+      this.here.group,
     );
     this.overlayScene.add(this.labels.group);
     this.scene.add(this.reliefLight, new AmbientLight(0xffffff, 0.55));
@@ -312,6 +324,51 @@ export class WorldMapScene {
     this.lightsDirty = true;
   }
 
+  /**
+   * The view's place on the map (WP-2.88): a pointer at unit direction `dir`, turned to
+   * `heading` (rad clockwise from north), redrawn when it moves; null removes it. The app
+   * passes the free camera's, the walker's or the chase camera's ground position each frame.
+   */
+  setHere(dir: Readonly<Vec3d> | null, heading = 0): void {
+    const was = this.herePlace;
+    if (!dir) {
+      if (was) {
+        this.herePlace = null;
+        this.hereDirty = true;
+      }
+      return;
+    }
+    if (was && was.dir.distanceTo(dir) < 1e-9 && Math.abs(was.heading - heading) < 1e-4) return;
+    this.herePlace = { dir: dir.clone().normalize(), heading };
+    this.hereDirty = true;
+  }
+
+  /** The view's place as last set, or null. */
+  get herePoint(): Readonly<Vec3d> | null {
+    return this.herePlace?.dir ?? null;
+  }
+
+  private drawHere(): void {
+    if (!this.hereDirty) return;
+    this.hereDirty = false;
+    const h = this.herePlace;
+    const w = this.world;
+    const grid = this.grid;
+    const dir = new Vec3d();
+    // Raw height under the mark, as the overlays drape on it; the sea level offshore.
+    const heightAt = (p: Readonly<Point>) =>
+      w && w.info.resolution === grid.n
+        ? Math.max(0, w.maps.height[grid.cellOfDirection(dir.set(p[0], p[1], p[2]))]!)
+        : 0;
+    this.here.updateOverlays(
+      {
+        lines: [],
+        marks: h ? [hereMark('here', [h.dir.x, h.dir.y, h.dir.z], h.heading)] : [],
+      },
+      heightAt,
+    );
+  }
+
   /** Shows or hides roads or site symbols; route names go with roads. */
   setInfraVisible(layer: InfraLayer, on: boolean): void {
     this.infraLines.visible[layer] = on;
@@ -354,6 +411,7 @@ export class WorldMapScene {
       if (this.pendingWorld.world) this.relief.climate.setWorld(this.pendingWorld.world);
       this.world = this.pendingWorld.world;
       this.pendingWorld = null;
+      this.hereDirty = true;
     }
     if (this.pendingFloor) {
       this.relief.climate.setValleyFloor(this.pendingFloor.floor);
@@ -476,6 +534,8 @@ export class WorldMapScene {
     cpu.lap('infra lines');
     this.infraSites.update(o.eye, cssPixelAngle, o.range * cssPixelAngle, fades, o.up);
     cpu.lap('infra sites');
+    this.drawHere();
+    this.here.update(o.eye, cssPixelAngle, o.range * cssPixelAngle, fades, o.up);
     this.relief.urbanOn.value = this.showTowns ? 1 : 0;
     for (const k of SETTLEMENT_GLYPHS) {
       if (this.showTowns) this.glyphs.hidden.delete(k);
@@ -546,6 +606,7 @@ export class WorldMapScene {
     this.relief.dispose();
     this.infraLines.dispose();
     this.infraSites.dispose();
+    this.here.dispose();
     this.lights.dispose();
     this.glyphs.dispose();
     this.labels.dispose();

@@ -517,15 +517,20 @@ async function main(): Promise<void> {
     if (mode === 'map') {
       // The place left behind, for a save made from the map.
       lastPlace = { dir: walker.spot.clone(), heading: walker.heading };
+      // The view the map marks (WP-2.88): the free camera's or the character's.
+      mapFrom = was === 'fly' || was === 'walk' ? was : null;
+      const here = viewOnMap();
       if (was === 'fly') leaveFree();
       // The world view's render targets are not kept while the map shows.
       globe.pipeline?.release();
       audio.cancelThunder();
       input.enabled = false;
       figure.group.visible = false;
+      // The map opens centered on the view's place, else over the camera.
       const from = was === 'fly' ? globe.observer : globe.chase;
-      map.orbit.lat = from.lat;
-      map.orbit.lon = from.lon;
+      map.orbit.lat = here ? Math.asin(Math.max(-1, Math.min(1, here.dir.y))) : from.lat;
+      map.orbit.lon = here ? Math.atan2(here.dir.x, here.dir.z) : from.lon;
+      map.setHere(here?.dir ?? null, here?.heading);
       map.orbit.heading = 0;
       map.orbit.targetAltitude = Math.max(map.orbit.targetAltitude, MAP_ALTITUDE);
       globe.inputEnabled = false;
@@ -648,6 +653,18 @@ async function main(): Promise<void> {
   /** Whether this world has been walked, and where the walk was left for the map. */
   let walked = false;
   let lastPlace: { dir: Vec3d; heading: number } | null = null;
+  /** The view the map was opened from (WP-2.88): its mark follows that camera or the walker. */
+  let mapFrom: 'fly' | 'walk' | null = null;
+  /**
+   * Where the view is, for the map's mark: the ground under the free camera and its heading, or
+   * the walker's place and facing (the chase camera follows it); none before a walk.
+   */
+  const viewOnMap = (): { dir: Vec3d; heading: number } | null => {
+    if (!walked || !shown || !mapFrom) return null;
+    return mapFrom === 'fly'
+      ? { dir: globe.observer.spot.clone(), heading: globe.observer.heading }
+      : { dir: walker.spot.clone(), heading: walker.heading };
+  };
   /** The save loaded or last written in this world; Ctrl S and its name overwrite it. */
   let currentSave: { id: string; name: string } | null = null;
   const latLonText = (dir: Readonly<Vec3d>) => {
@@ -2021,8 +2038,12 @@ async function main(): Promise<void> {
     if (viewParams.mode !== 'map') {
       globe.beforeDraw = (eye) => figure.place(walker, eye);
     } else globe.beforeDraw = null;
-    if (viewParams.mode === 'map') map.render(dt);
-    else globe.render(dt);
+    if (viewParams.mode === 'map') {
+      // The view's mark follows its camera or the walker (redrawn only when it moves).
+      const v = viewOnMap();
+      map.setHere(v?.dir ?? null, v?.heading);
+      map.render(dt);
+    } else globe.render(dt);
     bench?.afterFrame(now);
     const listening = viewParams.mode !== 'map';
     const falling = globe.precipitation?.levels;

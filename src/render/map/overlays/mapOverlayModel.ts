@@ -7,6 +7,7 @@
  * Lines are densified to great-circle steps of at most `MAX_STEP`, so they can be
  * draped on the relief.
  */
+import { localFrame } from '../../../core/greatCircle';
 import { polylinePoint } from '../../../world/graph/graph';
 import type { Point } from '../../../world/graph/graph';
 import type { ZoomBand } from '../zoomBands';
@@ -85,7 +86,8 @@ export type MarkShape =
   | 'fuel-depot'
   | 'bridge'
   | 'star'
-  | 'figure';
+  | 'figure'
+  | 'pointer';
 /** In code order: a shape's index is its code in the layer's shader, so new shapes go last. */
 export const MARK_SHAPES: readonly MarkShape[] = [
   'arrowhead',
@@ -99,6 +101,7 @@ export const MARK_SHAPES: readonly MarkShape[] = [
   'bridge',
   'star',
   'figure',
+  'pointer',
 ];
 
 /** A mark lying on the map at a point: its own frame is `axis` (along) and the left of it. */
@@ -139,6 +142,50 @@ export interface MarkBadge {
 export interface MapOverlays<L extends string = OverlayLayer> {
   lines: OverlayLine<L>[];
   marks: OverlayMark<L>[];
+}
+
+/**
+ * The mark of the view on the map (WP-2.88): where the free camera, the walker or the chase
+ * camera is, as a pointer lying flat on the map and turned to the view's heading, in the
+ * Part II figure mark's color (`#FFB347`) with a dark casing so it reads on the pale fills, the
+ * snow and the night side alike. Sizes in CSS px; every band.
+ */
+export const HERE_MARK = {
+  color: 0xffb347,
+  casingColor: 0x2a2a2a,
+  /** The pointer's length along the heading and its width across it (px). */
+  length: 22,
+  width: 22,
+  casing: 1.6,
+} as const;
+
+/** The view's mark at unit direction `point`, facing `heading` (rad clockwise from north). */
+export function hereMark<L extends string>(
+  layer: L,
+  point: Readonly<Point>,
+  heading: number,
+): OverlayMark<L> {
+  const p = normalize(point);
+  const { east, north } = localFrame(p);
+  const s = Math.sin(heading);
+  const c = Math.cos(heading);
+  return {
+    layer,
+    shape: 'pointer',
+    point: p,
+    axis: normalize([
+      east[0] * s + north[0] * c,
+      east[1] * s + north[1] * c,
+      east[2] * s + north[2] * c,
+    ]),
+    length: HERE_MARK.length,
+    width: HERE_MARK.width,
+    color: HERE_MARK.color,
+    outline: 0,
+    casing: HERE_MARK.casing,
+    casingColor: HERE_MARK.casingColor,
+    bands: ['globe', 'continent', 'region'],
+  };
 }
 
 /** Longest great-circle step of a drawn line (radians on the unit sphere, about 10 km on Earth). */
