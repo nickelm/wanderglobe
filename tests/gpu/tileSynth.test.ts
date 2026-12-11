@@ -17,9 +17,11 @@ import { Vec3d } from '../../src/core/vec3d';
 import { finishWorld } from '../../src/world/finishWorld';
 import { buildGlobalWorld } from '../../src/world/globalPipeline';
 import { LayeredRock } from '../../src/world/geology/layeredRock';
+import { LandformKind, LandformStamps } from '../../src/world/graph/landforms';
 import {
   decodeStrata,
   HILL_COUNTRY_GENERATOR_11,
+  LANDFORM_STAMPS_GENERATOR_21,
   MAX_BAKED_LEVEL,
   MICRO_RELIEF_GENERATOR_20,
   NO_LAKE,
@@ -584,7 +586,9 @@ describe.skipIf(!gpu)('tile synthesis (GPU)', async () => {
     p95s.sort((a, b) => a - b);
     // On the default world (2026-12-02): the hills' 95th percentile per tile from 0 (plains,
     // the coast) to 87 m, 15.5 m the median of twelve tiles; the largest change 214 m (a scarp).
-    expect(p95s[Math.floor(p95s.length / 2)]!).toBeGreaterThan(8);
+    // Since WP-2.63 (2026-12-11) the knolls are clusters of stamps, not fields over every patch
+    // of bare hard rock, and the median is 7.6 m.
+    expect(p95s[Math.floor(p95s.length / 2)]!).toBeGreaterThan(6);
     expect(most).toBeLessThan(700);
 
     // A settlement on the seam between two tiles: inside its built-up radius the ground is the
@@ -722,6 +726,114 @@ describe.skipIf(!gpu)('tile synthesis (GPU)', async () => {
     expect(changes[Math.floor(changes.length * 0.95)]!).toBeLessThanOrEqual(25);
     expect(steeper).toBeGreaterThanOrEqual(Math.ceil(keys.length / 4));
     expect(newlySteep).toBe(0);
+    older.dispose();
+  });
+  it('draws the landform stamps the CPU enumerates, within the relief limits (WP-2.63)', async () => {
+    // Level-6 tiles over glacial ground and old hard rock, with the stamps and without.
+    const n = g!.n;
+    const gates = synth!.stampGates!;
+    expect(gates).not.toBeNull();
+    const dirOf = (c: number) =>
+      cubeFaceUvToDirection(
+        Math.floor(c / (n * n)) as CubeFace,
+        ((c % n) + 0.5) / n,
+        ((Math.floor(c / n) % n) + 0.5) / n,
+      );
+    const keys: TileKey[] = [];
+    const seen = new Set<string>();
+    for (const bits of [1, 4, 2])
+      for (
+        let c = 0;
+        c < g!.height.length && keys.length < 4 * (bits === 2 ? 6 : bits === 4 ? 5 : 1);
+        c += 211
+      ) {
+        if (((gates[c * 2 + 1]! >>> 24) & bits) === 0 || g!.height[c]! <= 20) continue;
+        const k = tileForDirection(dirOf(c), MAX_BAKED_LEVEL);
+        const s = `${k.face}/${k.x}/${k.y}`;
+        if (!seen.has(s)) {
+          seen.add(s);
+          keys.push(k);
+        }
+      }
+    expect(keys.length).toBeGreaterThan(0);
+    const older = new TileSynthesizer(g!.grid, {
+      ...synthOptions!,
+      tuning: LANDFORM_STAMPS_GENERATOR_21,
+    });
+    const [now, before] = [await synth!.generate(keys), await older.generate(keys)];
+    expect(gpu!.errors).toEqual([]);
+    const spacing = ((Math.PI / 2) * params.radius) / (TILE_TEXELS << MAX_BAKED_LEVEL);
+    const changes: number[] = [];
+    let newlySteep = 0;
+    let ponds = 0;
+    for (let t = 0; t < keys.length; t++) {
+      const a = before[t]!;
+      const b = now[t]!;
+      for (let y = 1; y < TILE_TEXELS - 1; y++)
+        for (let x = 1; x < TILE_TEXELS - 1; x++) {
+          const i = tileSampleIndex(x, y);
+          changes.push(Math.abs(b.height[i]! - a.height[i]!));
+          const sl = (h: Float32Array) =>
+            Math.hypot(
+              h[tileSampleIndex(x + 1, y)]! - h[tileSampleIndex(x - 1, y)]!,
+              h[tileSampleIndex(x, y + 1)]! - h[tileSampleIndex(x, y - 1)]!,
+            ) /
+            (2 * spacing);
+          // No slope over 45° on soft ground where there was none (the gates' hardness byte).
+          const d = tileSampleDirection(keys[t]!, x, y);
+          const uv = projectToCubeFace(d, keys[t]!.face);
+          const cell =
+            (keys[t]!.face * n + Math.min(n - 1, Math.floor(uv.v * n))) * n +
+            Math.min(n - 1, Math.floor(uv.u * n));
+          const soft = ((gates[cell * 2]! >>> 8) & 0xff) < 140;
+          if (soft && sl(b.height) > 1 && sl(a.height) <= 1) newlySteep++;
+          // Newly under water: the kettles' ponds (and marsh pools the new ground makes).
+          if (b.lake[i]! > b.height[i]! && !(a.lake[i]! > a.height[i]!)) ponds++;
+        }
+    }
+    changes.sort((p, q) => p - q);
+    expect(changes[Math.floor(changes.length * 0.95)]!).toBeLessThanOrEqual(25);
+    expect(newlySteep).toBe(0);
+    // The CPU's records stand in the GPU's tiles: most of the larger rises are there.
+    const cpu = new LandformStamps(params.seed, { ...synthOptions!, n }, undefined, gates);
+    let checked = 0;
+    let found = 0;
+    let kettles = 0;
+    let wet = 0;
+    for (let t = 0; t < keys.length; t++) {
+      const center = tileSampleDirection(keys[t]!, TILE_TEXELS / 2, TILE_TEXELS / 2);
+      for (const rec of cpu.near(center, 5000)) {
+        if (rec.kind === LandformKind.Kettle) {
+          if (rec.width < 1.5 * spacing) continue;
+          const p = new Vec3d(...rec.point);
+          const uv = projectToCubeFace(p, keys[t]!.face);
+          const x = Math.round(uv.u * (TILE_TEXELS << keys[t]!.level) - keys[t]!.x * TILE_TEXELS);
+          const y = Math.round(uv.v * (TILE_TEXELS << keys[t]!.level) - keys[t]!.y * TILE_TEXELS);
+          if (x < 0 || y < 0 || x > TILE_TEXELS || y > TILE_TEXELS) continue;
+          const i = tileSampleIndex(x, y);
+          kettles++;
+          if (now[t]!.lake[i]! > now[t]!.height[i]!) wet++;
+          continue;
+        }
+        if (rec.height < 6 || rec.width < 2.5 * spacing) continue;
+        const p = new Vec3d(...rec.point);
+        const uv = projectToCubeFace(p, keys[t]!.face);
+        const x = Math.round(uv.u * (TILE_TEXELS << keys[t]!.level) - keys[t]!.x * TILE_TEXELS);
+        const y = Math.round(uv.v * (TILE_TEXELS << keys[t]!.level) - keys[t]!.y * TILE_TEXELS);
+        if (x < 0 || y < 0 || x > TILE_TEXELS || y > TILE_TEXELS) continue;
+        const i = tileSampleIndex(x, y);
+        checked++;
+        if (now[t]!.height[i]! - before[t]!.height[i]! > 0.25 * rec.height) found++;
+      }
+    }
+    console.log(
+      `WP-2.63 test: ${keys.length} tiles, ${checked} rises checked, ${found} risen, ` +
+        `${kettles} kettles, ${wet} under water, ${ponds} samples newly under water, ` +
+        `change p95 ${changes[Math.floor(changes.length * 0.95)]!.toFixed(2)} m`,
+    );
+    expect(checked).toBeGreaterThan(0);
+    expect(found / checked).toBeGreaterThan(0.6);
+    if (kettles > 0) expect(wet / kettles).toBeGreaterThan(0.5);
     older.dispose();
   });
 });

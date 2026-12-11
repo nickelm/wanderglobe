@@ -15,6 +15,12 @@ import { LINEAR_ID_WGSL } from './gpuContext';
 import type { GpuContext } from './gpuContext';
 import { NOISE_WGSL, PERMUTATION_SIZE, packPermutations } from './noiseWgsl';
 import { hollowDepth, microBand, microGain, microHollows, microReliefWgsl } from './microRelief';
+import { Vec3d } from '../../core/vec3d';
+import { cubeFaceUvToDirection } from '../../core/coords';
+import type { CubeFace } from '../../core/coords';
+import { LandformStamps, stampCandidate, stampHash } from '../graph/landforms';
+import { FACE_WGSL, gridWgsl } from './gridWgsl';
+import { landformStampsWgsl } from './landformStamps';
 
 export interface GpuSelfTest {
   name: string;
@@ -206,11 +212,231 @@ fn main(@builtin(global_invocation_id) gid: vec3u, @builtin(num_workgroups) nwg:
   }
 }
 
+/** The self-test's gates: a seeded pattern of glacial soft ground and old hard rock. */
+function testGate(c: number, word: number): number {
+  const [x, y, z] = stampHash(c >>> 0, 0x2545f491, 0x9e3779b9);
+  const knoll = c % 3 === 0;
+  if (word === 0) {
+    const ice = 110 + (x & 63);
+    const hard = knoll ? 200 + ((x >>> 8) & 31) : (x >>> 8) & 63;
+    const arid = (x >>> 16) & 31;
+    const age = knoll ? 230 + ((x >>> 24) & 15) : (x >>> 24) & 255;
+    return (ice | (hard << 8) | (arid << 16) | (age << 24)) >>> 0;
+  }
+  const layered = y & 31;
+  const flow = (y >>> 8) & 0xff;
+  // A few cells flagged wet, settled or steep, so the kettles' exclusion is exercised.
+  const flags = (z & 15) === 0 ? z & 7 : 0;
+  return (layered | (flow << 8) | (flags << 16) | (0xf << 24)) >>> 0;
+}
+
+/**
+ * The landform stamps (WP-2.63) against their CPU twin (landforms.ts): every candidate of each
+ * kind in a test region of 12 × 12 global cells holding a drumlin swarm and a kettle field, its hash words, group, gate, intensity and
+ * decision bit for bit; then the rises (height and gradient) and the kettles' ground and water
+ * at seeded points there, within a tolerance (the GPU's exp, pow and tan are approximations).
+ */
+async function landformStampsAgreement(gpu: GpuContext): Promise<string | null> {
+  const n = 512;
+  const R = 500_000;
+  const gates = new Uint32Array(6 * n * n * 2);
+  for (let c = 0; c < 6 * n * n; c++) {
+    gates[c * 2] = testGate(c, 0);
+    gates[c * 2 + 1] = testGate(c, 1);
+  }
+  const stamps = new LandformStamps(
+    'self-test',
+    {
+      n,
+      radius: R,
+      biome: new Uint8Array(0),
+      height: new Float32Array(0),
+      treeline: new Float32Array(0),
+      lakeDepth: new Float32Array(0),
+    },
+    undefined,
+    gates,
+  );
+  const L = stamps.layout;
+  const face = 2;
+  const span = 12;
+  // The first region along the face's middle row with a drumlin swarm and a kettle field.
+  let gi0 = 0;
+  const gj0 = 250;
+  const standing = (kind: number, i0: number) => {
+    const sub = L.sub[kind]!;
+    const out: [number, number][] = [];
+    for (let j = gj0 * sub; j < (gj0 + span) * sub; j++)
+      for (let i = i0 * sub; i < (i0 + span) * sub; i++)
+        if (stampCandidate(L, gates, kind, face, i, j).accept) out.push([i, j]);
+    return out;
+  };
+  for (; gi0 + span <= n; gi0 += span)
+    if (standing(0, gi0).length >= 5 && standing(2, gi0).length >= 5) break;
+  const cands: number[] = [];
+  for (let kind = 0; kind < 4; kind++) {
+    const sub = L.sub[kind]!;
+    for (let j = gj0 * sub; j < (gj0 + span) * sub; j++)
+      for (let i = gi0 * sub; i < (gi0 + span) * sub; i++) cands.push(kind, face, i, j);
+  }
+  const count = cands.length / 4;
+  const anchor = (c: Readonly<Vec3d>) => 120 + 40 * c.x;
+  const points = 4096;
+  const r = rng('self-test', 'landform-stamps');
+  // Half the points anywhere in the region, half near the stamps that stand there.
+  const near: [number, number, number][] = [];
+  for (let kind = 0; kind < 4; kind++)
+    for (const [i, j] of standing(kind, gi0)) near.push([kind, i, j]);
+  const pts = new Float32Array(points * 4);
+  const dirs: Vec3d[] = [];
+  for (let k = 0; k < points; k++) {
+    let u: number;
+    let v: number;
+    if (k % 2 === 0 || near.length === 0) {
+      u = (gi0 + 0.5 + r.range(0, span - 1)) / n;
+      v = (gj0 + 0.5 + r.range(0, span - 1)) / n;
+    } else {
+      const [kind, i, j] = near[r.int(near.length)]!;
+      const nm = n * L.sub[kind]!;
+      u = (i + 0.5 + r.range(-1.5, 1.5)) / nm;
+      v = (j + 0.5 + r.range(-1.5, 1.5)) / nm;
+    }
+    const d = cubeFaceUvToDirection(face as CubeFace, u, v);
+    const x = Math.fround(d.x);
+    const y = Math.fround(d.y);
+    const z = Math.fround(d.z);
+    dirs.push(new Vec3d(x, y, z));
+    pts.set([x, y, z, Math.fround(anchor(new Vec3d(x, y, z)) + r.range(-15, 15))], k * 4);
+  }
+  const candBuf = gpu.storageFrom(new Int32Array(cands));
+  const candOut = gpu.storage(count * 20 * 4);
+  const ptBuf = gpu.storageFrom(pts);
+  const ptOut = gpu.storage(points * 8 * 4);
+  try {
+    const head = `${FACE_WGSL}${gridWgsl(n)}${LINEAR_ID_WGSL}
+const R: f32 = ${R}.0;
+fn testGate(c: u32, word: u32) -> u32 {
+  var v = vec3u(c, 0x2545f491u, 0x9e3779b9u) * 1664525u + 1013904223u;
+  v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
+  v ^= v >> vec3u(16u);
+  v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
+  let knoll = c % 3u == 0u;
+  if (word == 0u) {
+    let ice = 110u + (v.x & 63u);
+    let hard = select((v.x >> 8u) & 63u, 200u + ((v.x >> 8u) & 31u), knoll);
+    let arid = (v.x >> 16u) & 31u;
+    let age = select((v.x >> 24u) & 255u, 230u + ((v.x >> 24u) & 15u), knoll);
+    return ice | (hard << 8u) | (arid << 16u) | (age << 24u);
+  }
+  let flags = select(0u, v.z & 7u, (v.z & 15u) == 0u);
+  return (v.y & 31u) | (((v.y >> 8u) & 0xffu) << 8u) | (flags << 16u) | (0xfu << 24u);
+}
+fn stampGate(c: i32) -> vec2u { return vec2u(testGate(u32(c), 0u), testGate(u32(c), 1u)); }
+fn stampAnchor(c: vec3f) -> f32 { return 120.0 + 40.0 * c.x; }
+${landformStampsWgsl(L)}`;
+    const candCode = `${head}
+@group(0) @binding(0) var<storage, read> cands: array<vec4i>;
+@group(0) @binding(1) var<storage, read_write> outv: array<u32>;
+@compute @workgroup_size(64)
+fn main(@builtin(global_invocation_id) gid: vec3u, @builtin(num_workgroups) nwg: vec3u) {
+  let id = linearId(gid, nwg);
+  if (id >= ${count}u) { return; }
+  let q = cands[id];
+  let c = lsCandidate(u32(q.x), q.y, q.z, q.w);
+  let o = id * 20u;
+  outv[o] = c.h.x; outv[o + 1u] = c.h.y; outv[o + 2u] = c.h.z;
+  outv[o + 3u] = c.h2.x; outv[o + 4u] = c.h2.y; outv[o + 5u] = c.h2.z;
+  outv[o + 6u] = c.g.x; outv[o + 7u] = c.g.y; outv[o + 8u] = c.g.z;
+  outv[o + 9u] = c.g2.x; outv[o + 10u] = c.g2.y; outv[o + 11u] = c.g2.z;
+  outv[o + 12u] = c.dist.x; outv[o + 13u] = c.dist.y; outv[o + 14u] = c.dist.z;
+  outv[o + 15u] = u32(c.center.x); outv[o + 16u] = u32(c.center.y);
+  outv[o + 17u] = c.gate; outv[o + 18u] = c.inten; outv[o + 19u] = select(0u, 1u, c.accept);
+}`;
+    gpu.dispatchLinear(gpu.kernel(candCode), [candBuf, candOut], count);
+    const ptCode = `${head}
+@group(0) @binding(0) var<storage, read> pts: array<vec4f>;
+@group(0) @binding(1) var<storage, read_write> outv: array<vec4f>;
+@compute @workgroup_size(64)
+fn main(@builtin(global_invocation_id) gid: vec3u, @builtin(num_workgroups) nwg: vec3u) {
+  let id = linearId(gid, nwg);
+  if (id >= ${points}u) { return; }
+  let p = pts[id];
+  outv[id * 2u] = stampRises(p.xyz, 48.0, 15u);
+  let k = stampKettles(p.xyz, p.w, 48.0, 15u, 1.0);
+  outv[id * 2u + 1u] = vec4f(k, 0.0, 0.0);
+}`;
+    gpu.dispatchLinear(gpu.kernel(ptCode), [ptBuf, ptOut], points);
+    const out = new Uint32Array(await gpu.read(candOut));
+    let accepted = 0;
+    for (let k = 0; k < count; k++) {
+      const [kind, f, i, j] = [
+        cands[k * 4]!,
+        cands[k * 4 + 1]!,
+        cands[k * 4 + 2]!,
+        cands[k * 4 + 3]!,
+      ];
+      const c = stampCandidate(L, gates, kind, f, i, j);
+      const want = [
+        ...c.h,
+        ...c.h2,
+        ...c.group,
+        ...c.group2,
+        ...c.district,
+        c.groupCenter[0],
+        c.groupCenter[1],
+        c.gate,
+        c.intensity,
+        c.accept ? 1 : 0,
+      ];
+      if (c.accept) accepted++;
+      for (let a = 0; a < 20; a++)
+        if (out[k * 20 + a] !== want[a]! >>> 0)
+          return `candidate ${kind}/${f}/${i}/${j} word ${a}: GPU ${out[k * 20 + a]}, CPU ${want[a]}`;
+    }
+    if (accepted < 20) return `only ${accepted} stamps stand in the test region`;
+    const pv = new Float32Array(await gpu.read(ptOut));
+    let risen = 0;
+    let wet = 0;
+    for (let k = 0; k < points; k++) {
+      const d = dirs[k]!;
+      const want = stamps.rises(d, 48);
+      const [kh, level] = stamps.kettles(d, pts[k * 4 + 3]!, 48, 1, anchor);
+      const got = pv.subarray(k * 8, k * 8 + 8);
+      const tol = [0.03, 2e-3, 2e-3, 2e-3];
+      for (let a = 0; a < 4; a++)
+        if (!(Math.abs(got[a]! - want[a]!) <= tol[a]! * Math.max(1, Math.abs(want[a]!))))
+          return `point ${k} rises ${a}: GPU ${got[a]}, CPU ${want[a]}`;
+      if (!(Math.abs(got[4]! - kh) <= 0.03 * Math.max(1, Math.abs(kh))))
+        return `point ${k} kettle ground: GPU ${got[4]}, CPU ${kh}`;
+      const gl = got[5]! > -1e29 ? got[5]! : NaN;
+      if (
+        Number.isNaN(gl) !== Number.isNaN(level) ||
+        (!Number.isNaN(level) && Math.abs(gl - level) > 0.03)
+      )
+        return `point ${k} kettle water: GPU ${got[5]}, CPU ${level}`;
+      if (want[0] > 0) risen++;
+      if (!Number.isNaN(level)) wet++;
+    }
+    if (risen < points / 10 || wet === 0)
+      return `too few stamps at the points: ${risen} risen, ${wet} on ponds`;
+    return null;
+  } finally {
+    candBuf.destroy();
+    candOut.destroy();
+    ptBuf.destroy();
+    ptOut.destroy();
+  }
+}
+
 export const GPU_SELF_TESTS: GpuSelfTest[] = [
   { name: 'grid addressing (n = 3)', run: (gpu) => gridAddressing(gpu, 3) },
   { name: 'grid addressing (n = 64)', run: (gpu) => gridAddressing(gpu, 64) },
   { name: 'noise (Perlin, fBm, ridged)', run: noiseAgreement },
   { name: 'micro-relief (band-pass gain, hollows; WP-2.62)', run: microReliefAgreement },
+  {
+    name: 'landform stamps (candidates bit for bit, rises, kettles; WP-2.63)',
+    run: landformStampsAgreement,
+  },
 ];
 
 /** Runs one self-test and converts exceptions and device errors into failures. */
