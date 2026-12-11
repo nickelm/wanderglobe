@@ -747,7 +747,7 @@ The app's world cache regenerates at generator 21 on the first run, and the road
 
 ### WP-2.63: landform stamps, glacial and shield country (2026-12-11)
 
-Generator 21 against 22, on lavapipe in a cloud session. `landformStamps` 0 gives generator 21's tiles bit for bit: 27 tiles of levels 4 to 6 hash the same with `OFF=stamps` as at generator 21's commit. So every before here is the same code with the stamps switched off (`TILE_TUNING=generator21`, or `OFF=stamps` in the runners).
+Generator 21 against 22, on lavapipe in a cloud session, on the branch before WP-2.89's merge; merged with main's 23, the stamps ship as generator 24. `landformStamps` 0 gives generator 21's tiles bit for bit: 27 tiles of levels 4 to 6 hash the same with `OFF=stamps` as at generator 21's commit. So every before here is the same code with the stamps switched off (`TILE_TUNING=generator21`, or `OFF=stamps` in the runners).
 
 #### The agreement
 
@@ -867,7 +867,7 @@ What they show:
 
 Run this in the browser at your usual size (no `SIZE`), in _Standard_ GPU mode, plugged in, with the browser window kept in front. Each environment variable goes on its own line. The first run is every path with everything on. The second is glide and gorge with `OFF=microRelief`, for WP-2.62's share against D-315's 0.4 ms. The third is glide and gorge with `OFF=stamps`, for the stamps' share. `OFF=microRelief` also leaves the stamps out, since they need the relief at 50 to 500 m.
 
-**0. The branch.** `npm run build` must follow `git pull`, so the preview serves generator 22.
+**0. The branch.** `npm run build` must follow `git pull`, so the preview serves generator 24.
 
 ```powershell
 git fetch origin
@@ -900,4 +900,4 @@ Remove-Item Env:TAG
 Remove-Item Env:PATHS
 ```
 
-The app's world cache regenerates at generator 22 on the first run, and the roads align anew; let that finish before the bench. Paste the tables, or send `tools/out/bench-*-wp263*.json`.
+The app's world cache regenerates at generator 24 on the first run, and the roads align anew; let that finish before the bench. Paste the tables, or send `tools/out/bench-*-wp263*.json`.

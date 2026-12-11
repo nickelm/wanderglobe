@@ -26,14 +26,22 @@ import type { World } from './pipeline';
 import type { WeatherPreset } from './weather/presets';
 
 /**
- * Bump whenever generation output changes, so cached worlds are regenerated. 22: the landform
- * stamps (drumlins, knolls, kames, kettle ponds; WP-2.63), so roads are aligned anew. 21: the tiles'
- * relief at 50 to 500 m, the band-pass gain and the hollows (WP-2.62), so roads are aligned
- * anew on the level-5 tiles that see it. 20: the mouths' re-cut, the throat, the short bores and
- * the ramps' tree clearings (WP-2.83a). 19 was claimed by both a branch (D-457) and WP-2.87 on
- * main (the named relief), so worlds cached at either 19 regenerate.
+ * Bump whenever generation output changes, so cached worlds are regenerated. 24: the landform
+ * stamps (drumlins, knolls, kames, kettle ponds; WP-2.63), so roads are aligned anew; 22 on
+ * their branch, which WP-2.89's 22 and the merge's 23 took first. 23: the merged
+ * generator passes both WP-2.62's relief at 50 to 500 m and WP-2.89's tunnel sooner, which
+ * each took 21 on their own lines (the relief on main, the easing and its floor 21 and 22 on
+ * the branch); worlds cached at 21 from either line, or at 22, regenerate. 22: the
+ * tunnel-sooner floor raised to keep 3 m of rock over a bore's crown on the sampled
+ * line (WP-2.89, D-474). 21: the tiles' relief at 50 to 500 m, the band-pass gain and the
+ * hollows (WP-2.62), so roads are aligned anew on the level-5 tiles that see it; on the
+ * tunnel branch, a forced piece keeps its class's grade in the open and its cut threshold
+ * eases where the ground's climb ahead passes it (WP-2.89, D-474). 20: the mouths' re-cut,
+ * the throat, the short bores and the ramps' tree clearings (WP-2.83a). 19 was claimed by
+ * both a branch (D-457) and WP-2.87 on main (the named relief), so worlds cached at either
+ * 19 regenerate.
  */
-export const GENERATOR_VERSION = 22;
+export const GENERATOR_VERSION = 24;
 
 /** The database, its version and its object stores (tools/browser/page.mjs opens the same). */
 export const DB_NAME = 'wanderglobe-worlds';

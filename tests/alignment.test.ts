@@ -14,11 +14,13 @@ import {
   ARCH_FILL,
   CAUSEWAY_FILL,
   designProfile,
+  easedTunnelCut,
   EARTHWORK_LIMITS,
   earthworks,
   fitPlan,
   joinTunnels,
   openShortBores,
+  steepestAhead,
   steepTunnelProfile,
   STRUCTURE,
   structureAt,
@@ -26,6 +28,8 @@ import {
   TUNNEL_GRADE,
   TUNNEL_JOIN,
   TUNNEL_MIN_RUN,
+  TUNNEL_SOON_FLOOR,
+  TUNNEL_SOON_WINDOW,
 } from '../src/world/networks/alignment';
 import type { Structure } from '../src/world/networks/alignment';
 
@@ -214,6 +218,93 @@ describe('steep tunnels (D-104)', () => {
     const plain = designProfile(gentle, s, classGrade, {});
     const { design } = steepTunnelProfile(gentle, s, classGrade, limits, {});
     expect(design).toEqual(plain);
+  });
+});
+
+describe('tunnel sooner (D-474)', () => {
+  // Level ground, then a 40% slope 300 m high, then a plateau long enough that the
+  // class's profile could stay on the ground were the slope not there: the piece a
+  // forced one cannot route around.
+  const s = Array.from({ length: 601 }, (_, i) => i * 10);
+  const ground = s.map((x) => 100 + Math.min(300, Math.max(0, (x - 1000) * 0.4)));
+  const classGrade = 0.08;
+  const ends = { startZ: ground[0], endZ: ground[ground.length - 1] };
+  const structures = (design: readonly number[], cut: (i: number) => number): Structure[] =>
+    design.map((z, i) => structureAt(z, ground[i]!, { tunnelCut: cut(i), archFill: ARCH_FILL }));
+  const firstTunnel = (st: readonly Structure[]) => st.findIndex((v) => v === STRUCTURE.Tunnel);
+  /** The steepest grade between two neighboring points neither of which is in a bore. */
+  const steepestOpen = (design: readonly number[], st: readonly Structure[]): number => {
+    let worst = 0;
+    for (let i = 1; i < design.length; i++)
+      if (st[i] !== STRUCTURE.Tunnel && st[i - 1] !== STRUCTURE.Tunnel)
+        worst = Math.max(worst, Math.abs(design[i]! - design[i - 1]!) / (s[i]! - s[i - 1]!));
+    return worst;
+  };
+
+  it('eases the cut threshold by how far the climb ahead passes the class bound', () => {
+    expect(easedTunnelCut(0, classGrade)).toBe(TUNNEL_CUT);
+    expect(easedTunnelCut(classGrade, classGrade)).toBe(TUNNEL_CUT);
+    expect(easedTunnelCut(TUNNEL_GRADE, classGrade)).toBe(TUNNEL_SOON_FLOOR);
+    expect(easedTunnelCut(1, classGrade)).toBe(TUNNEL_SOON_FLOOR);
+    for (let k = 0; k <= 10; k++) {
+      const cut = easedTunnelCut(classGrade + (k / 10) * (TUNNEL_GRADE - classGrade), classGrade);
+      expect(cut).toBeLessThanOrEqual(TUNNEL_CUT);
+      expect(cut).toBeGreaterThanOrEqual(TUNNEL_SOON_FLOOR);
+    }
+  });
+
+  it('reads the steepest climb ahead within the window, and no drop', () => {
+    const climb = steepestAhead(ground, s, TUNNEL_SOON_WINDOW);
+    // Level ground with the slope beyond the window: nothing ahead.
+    expect(climb[10]!).toBe(0);
+    // The slope's foot, and the whole window before it, read the 40% climb.
+    for (const i of [Math.round(900 / 10), Math.round(950 / 10), Math.round(1000 / 10)])
+      expect(climb[i]!).toBeGreaterThan(0.39);
+    // Past the top of the slope, the plateau ahead: nothing.
+    expect(climb[climb.length - 1]!).toBe(0);
+    // A fall does not ease the threshold: the class profile can follow a drop.
+    const falling = s.map((x) => 400 - Math.min(300, Math.max(0, (x - 1000) * 0.4)));
+    expect(steepestAhead(falling, s, TUNNEL_SOON_WINDOW)[Math.round(2000 / 10)]!).toBe(0);
+  });
+
+  it('takes the climb under the hill and keeps the class grade on the ground', () => {
+    const climb = steepestAhead(ground, s, TUNNEL_SOON_WINDOW);
+    const easedCut = (i: number) => easedTunnelCut(climb[i]!, classGrade);
+    const eased = steepTunnelProfile(
+      ground,
+      s,
+      s.map(() => classGrade),
+      (i) => ({ tunnelCut: easedCut(i), archFill: ARCH_FILL }),
+      ends,
+    );
+    const easedSt = structures(eased.design, easedCut);
+    // The old rule: a forced piece's bound flat at TUNNEL_GRADE, so the road climbs at
+    // 25% in the open until its cut passes TUNNEL_CUT.
+    const old = steepTunnelProfile(
+      ground,
+      s,
+      s.map(() => TUNNEL_GRADE),
+      () => EARTHWORK_LIMITS.main,
+      ends,
+    );
+    const oldSt = structures(old.design, () => TUNNEL_CUT);
+    expect(steepestOpen(old.design, oldSt)).toBeGreaterThan(classGrade * 2);
+    expect(steepestOpen(eased.design, easedSt)).toBeLessThanOrEqual(classGrade + 1e-9);
+    // The bore is born sooner, toward the slope's foot (s = 1000).
+    const plain = steepTunnelProfile(
+      ground,
+      s,
+      s.map(() => classGrade),
+      () => EARTHWORK_LIMITS.main,
+      ends,
+    );
+    const plainSt = structures(plain.design, () => TUNNEL_CUT);
+    expect(firstTunnel(plainSt)).toBeGreaterThan(0);
+    expect(firstTunnel(easedSt)).toBeLessThan(firstTunnel(plainSt));
+    // The climb itself is under the hill: the slope's middle and top are in the bore.
+    for (const x of [1300, 1700]) expect(easedSt[Math.round(x / 10)]).toBe(STRUCTURE.Tunnel);
+    // The road leaves the hill again on the plateau.
+    expect(easedSt[easedSt.length - 1]).not.toBe(STRUCTURE.Tunnel);
   });
 });
 

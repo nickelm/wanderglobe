@@ -11,7 +11,8 @@ import { WALKER_RIG } from '../src/app/walker';
 import { corridorAt, corridorSegments, CORRIDOR_SEGMENT_FIELDS } from '../src/world/edits/corridor';
 import { GroundLayers, LayeredGround, NO_INTERIORS } from '../src/world/edits/ground';
 import { archHeight, insideOpening } from '../src/world/edits/openings';
-import { alignmentCorridors } from '../src/world/networks/alignments';
+import { mouthCut, prepareMouth } from '../src/world/edits/mouth';
+import { alignmentCorridors, mouthTerraform } from '../src/world/networks/alignments';
 import type { Alignments } from '../src/world/networks/alignments';
 import {
   crownHeight,
@@ -35,6 +36,8 @@ function surfaceOf(al: Alignments, road: SampleRoad): (d: Readonly<Vec3d>) => nu
   const ids: number[][] = corridors.map(() => []);
   for (let s = 0; s < seg.length / CORRIDOR_SEGMENT_FIELDS; s++)
     ids[seg[s * CORRIDOR_SEGMENT_FIELDS + 14]!]!.push(s);
+  // The mouths' terraform (D-475) over the corridors, as applyTo composes them.
+  const mouths = mouthTerraform(al).map((m) => prepareMouth(m, R));
   return (d) => {
     const [x, y] = frame.toPlane(d);
     let h = road.ground(x, y);
@@ -42,6 +45,7 @@ function surfaceOf(al: Alignments, road: SampleRoad): (d: Readonly<Vec3d>) => nu
       const e = corridorAt(seg, list, d, h, R);
       if (e) h += (e.target - h) * e.weight;
     }
+    for (const m of mouths) h = mouthCut(m, d, h, R);
     return h;
   };
 }
