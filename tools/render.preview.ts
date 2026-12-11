@@ -197,7 +197,7 @@ import {
   TileSynthesizer,
   tileSettlements,
 } from '../src/world/gpu/tileSynth';
-import { alignmentCorridors } from '../src/world/networks/alignments';
+import { alignmentCorridors, mouthTerraform } from '../src/world/networks/alignments';
 import { bridgeRecords } from '../src/render/world/infra/bridgeRecords';
 import { placeRegistry, placesOf, PORTAL_VIEW, portalView, viewPose } from '../src/app/places';
 import type { Place, PlaceKind } from '../src/app/places';
@@ -214,6 +214,7 @@ import {
   OBSERVER_MIN_HEIGHT,
 } from '../src/render/world/camera/observerCamera';
 import {
+  boreHolds,
   tunnelDirection,
   tunnelFloor,
   tunnelFrame,
@@ -2751,6 +2752,14 @@ it('renders preview views', async () => {
             radius: params.radius,
             channels: riverIndex,
             corridors: alignments ? alignmentCorridors(alignments) : [],
+            // MOUTHS=0 leaves the mouths' terraform out, for comparison (WP-2.89).
+            mouths:
+              alignments && process.env.MOUTHS !== '0' ? mouthTerraform(alignments) : [],
+            // BORES=0 leaves the bores' rock holds out, for comparison (WP-2.89).
+            bores:
+              alignments && process.env.BORES !== '0'
+                ? boreHolds(tunnelRecords(alignments))
+                : undefined,
             interiors: alignments
               ? tunnelInteriors(tunnelRecords(alignments), params.radius)
               : undefined,
@@ -3773,6 +3782,11 @@ it('renders preview views', async () => {
       }
     }
     const pose = viewPose(eyeDir.clone().scale(R + alt), target, R);
+    if (o.kind === 'portal')
+      console.log(
+        `pose portal${o.index} d${o.dist}: lat ${(pose.lat / DEG).toFixed(5)} lon ${(pose.lon / DEG).toFixed(5)} ` +
+          `heading ${(pose.heading / DEG).toFixed(3)} pitch ${(pose.pitch / DEG).toFixed(3)} altitude ${pose.altitude.toFixed(2)}`,
+      );
     return {
       lat: pose.lat,
       lon: pose.lon,
