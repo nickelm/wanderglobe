@@ -79,7 +79,11 @@ import { DEFAULT_LOD } from '../render/common/terrain/quadtree';
 import { DEFAULT_TILE_MEMORY_MIB } from '../render/common/terrain/terrainBudget';
 import { WeatherFeed } from '../render/weather/weatherFeed';
 import { GpuContext } from '../world/gpu/gpuContext';
-import { TileSynthesizer, tileSettlements } from '../world/gpu/tileSynth';
+import {
+  MICRO_RELIEF_GENERATOR_20,
+  TileSynthesizer,
+  tileSettlements,
+} from '../world/gpu/tileSynth';
 import { GPU_SELF_TESTS, runSelfTest } from '../world/gpu/selfTests';
 import { RiverIndex } from '../world/riverIndex';
 import { zoneSettlements } from '../world/zones';
@@ -1122,6 +1126,11 @@ async function main(): Promise<void> {
         index: riverIndex,
         wonders: tileWonders(wonders),
         settlements: tileSettlements(gw.graph.settlements),
+        // The benchmark's ?benchOff=microRelief (WP-2.62): the tiles without the relief at 50
+        // to 500 m, as generator 20 drew them (the tile kernel's switch, BENCH_LAYERS).
+        tuning: (query.get('benchOff') ?? '').split(',').some((n) => n.trim() === 'microRelief')
+          ? MICRO_RELIEF_GENERATOR_20
+          : undefined,
       });
       return { riverIndex, synth: tiles, wonders };
     };

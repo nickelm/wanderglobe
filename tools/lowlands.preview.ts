@@ -10,6 +10,9 @@
  *
  * Env: SEEDS (1983,4: kinds the first seed lacks are looked for in the next), GRES (the app's
  * default), OUT (tools/out/wp241), SYNTH (JSON: tile kernel tuning for the "after" variant),
+ * BEFORE (JSON tuning, or `generator20` for the tiles before WP-2.62's relief at 50 to 500 m:
+ * the first column is then that kernel, named BEFORE_NAME (20), in place of generators 10 and
+ * 11, and the timing, the settlements' check and the change of the ground compare against it),
  * SURVEY (random lowland windows per seed for the share of hill country, 48), TIMING=0 skips
  * the kernel's timing, SETTLE (settlements checked per seed, 40), VIEWS_OUT (the render views'
  * file; written only when it does not exist yet, so before and after frames keep their poses;
@@ -34,6 +37,9 @@
  * - flattest: the share of samples with a slope under 2% (central differences);
  * - slopes (WP-2.41c): the 50th and 95th percentiles and the shares over 10% and 20%, and the
  *   local relief within 1 km (max − min over a 21-sample box) at the 50th and 95th percentiles;
+ * - WP-2.62's limits: the relief within 500 m (an 11-sample box) at the 50th and 95th
+ *   percentiles, the steepest slope and the share over 100% (45°), and the change of the ground
+ *   against the first column at the 95th percentile (|Δh|);
  * - floodplain: of the samples within a floodplain (8 widths and at least 250 m of a river at
  *   least 60 m wide whose water falls less than 0.2%, as the kernel's floodplain edit has it),
  *   the count, the share under 2% slope and the 95th percentile of slope.
@@ -73,6 +79,7 @@ import { settlementsAtLeast, VILLAGE_MIN_POPULATION } from '../src/world/graph/g
 import { builtUpRadius } from '../src/world/graph/urban';
 import {
   HILL_COUNTRY_GENERATOR_11,
+  MICRO_RELIEF_GENERATOR_20,
   TILE_SYNTH_TUNING,
   TileSynthesizer,
   tileSettlements,
@@ -106,6 +113,8 @@ const WINDOW = 192;
 const BOX = 41;
 /** The local relief's box: 21 samples, about 1 km. */
 const BOX_1K = 21;
+/** The relief within 500 m (WP-2.62): 11 samples, about 480 m. */
+const BOX_500 = 11;
 /** Candidate windows per hill kind, the one of the most hill relief taken (CANDIDATES). */
 const CANDIDATES = Number(process.env.CANDIDATES ?? 6);
 /** The oblique view (WP-2.41c): its eye's height over the ground and its distance back (m). */
@@ -271,7 +280,16 @@ it('finds and measures the kinds of lowland', async () => {
       index,
       settlements: tileSettlements(built.graph.settlements),
     };
-    const synthOff = new TileSynthesizer(global.grid, { ...base, tuning: { hillRelief: 0 } });
+    // BEFORE (WP-2.62): the first column is that kernel rather than generator 10's.
+    const before: Partial<typeof TILE_SYNTH_TUNING> | null = env.BEFORE
+      ? env.BEFORE === 'generator20'
+        ? MICRO_RELIEF_GENERATOR_20
+        : JSON.parse(env.BEFORE)
+      : null;
+    const synthOff = new TileSynthesizer(global.grid, {
+      ...base,
+      tuning: before ?? { hillRelief: 0 },
+    });
     // The global grid's surface as the tiles carve it (rivers, coasts), without their relief.
     const synthBase = new TileSynthesizer(global.grid, {
       ...base,
@@ -286,11 +304,11 @@ it('finds and measures the kinds of lowland', async () => {
     const synthOn = new TileSynthesizer(global.grid, { ...base, tuning: after });
     // Generator 11's hill country (WP-2.41a/b) for comparison, unless GEN11=0.
     const synthMid =
-      env.GEN11 === '0'
+      env.GEN11 === '0' || before
         ? null
         : new TileSynthesizer(global.grid, { ...base, tuning: HILL_COUNTRY_GENERATOR_11 });
     const variants = [
-      { name: '10', synth: synthOff },
+      { name: before ? (env.BEFORE_NAME ?? '20') : '10', synth: synthOff },
       ...(synthMid ? [{ name: '11', synth: synthMid }] : []),
       { name: env.AFTER_NAME ?? '12', synth: synthOn },
     ];
@@ -457,8 +475,19 @@ it('finds and measures the kinds of lowland', async () => {
       return mask;
     };
 
-    const measure = (h: Float32Array, h0: Float32Array, w: number, fp: Uint8Array | null) => {
+    const measure = (
+      h: Float32Array,
+      h0: Float32Array,
+      w: number,
+      fp: Uint8Array | null,
+      hRef: Float32Array | null = null,
+    ) => {
       const rel = relief2k(h, w);
+      const rel500 = relief2k(h, w, BOX_500);
+      const r500: number[] = [];
+      const dh: number[] = [];
+      let steepest = 0;
+      let over100 = 0;
       const res = new Float32Array(h.length);
       for (let i = 0; i < h.length; i++) res[i] = h[i]! - h0[i]!;
       const hillRel = relief2k(res, w);
@@ -474,12 +503,16 @@ it('finds and measures the kinds of lowland', async () => {
       for (let y = r; y < w - r; y++)
         for (let x = r; x < w - r; x++) {
           rv.push(rel[y * w + x]!);
+          r500.push(rel500[y * w + x]!);
+          if (hRef) dh.push(Math.abs(h[y * w + x]! - hRef[y * w + x]!));
           hv.push(hillRel[y * w + x]!);
           r1.push(rel1[y * w + x]!);
           const gx = (h[y * w + x + 1]! - h[y * w + x - 1]!) / (2 * spacing);
           const gy = (h[(y + 1) * w + x]! - h[(y - 1) * w + x]!) / (2 * spacing);
           const s = Math.hypot(gx, gy);
           sv.push(s);
+          steepest = Math.max(steepest, s);
+          if (s > 1) over100++;
           if (s < 0.02) flat++;
           count++;
           if (fp?.[y * w + x]) fpSlopes.push(s);
@@ -494,6 +527,11 @@ it('finds and measures the kinds of lowland', async () => {
         relief1kP95: pct(r1, 0.95),
         slopeP50: pct(sv, 0.5),
         slopeP95: pct(sv, 0.95),
+        relief500P50: pct(r500, 0.5),
+        relief500P95: pct(r500, 0.95),
+        steepest,
+        over100: over100 / count,
+        changeP95: hRef ? pct(dh, 0.95) : NaN,
         over10: sv.filter((v) => v > 0.1).length / count,
         over20: sv.filter((v) => v > 0.2).length / count,
         flattest: flat / count,
@@ -635,6 +673,7 @@ it('finds and measures the kinds of lowland', async () => {
     const f = (x: number, d = 0) => (Number.isFinite(x) ? x.toFixed(d) : '–');
     const share = (x: number) => `${(100 * x).toFixed(0)}%`;
     const slopeRows: string[] = [];
+    const limitRows: string[] = [];
     md.push(`## Seed ${seedName}`, '', `Each cell: generator ${names}.`, '');
     md.push(
       '| kind | where | hill country | hill relief p50 | hill relief p95 | relief p50 | relief p95 | flattest | floodplain flat (slope p95) |',
@@ -648,7 +687,7 @@ it('finds and measures the kinds of lowland', async () => {
       const off = reads[0]!;
       const gr = await readWindow(synthBase, win);
       const fp = floodplain(win, on.keys);
-      const ms = reads.map((r) => measure(r.h, gr.h, win.size, fp));
+      const ms = reads.map((r) => measure(r.h, gr.h, win.size, fp, off.h));
       const lat = Math.asin(p.d.y) / DEG;
       const lon = Math.atan2(p.d.x, p.d.z) / DEG;
       (report.windows as Record<string, unknown>)[p.kind] = {
@@ -678,6 +717,12 @@ it('finds and measures the kinds of lowland', async () => {
           `${all((m) => f(m.relief1kP50))} m | ${all((m) => f(m.relief1kP95))} m | ${all((m) => share(m.flattest))} |`,
       );
       console.log(slopeRows[slopeRows.length - 1]);
+      limitRows.push(
+        `| ${p.kind} | ${all((m) => f(m.relief500P50, 1))} m | ${all((m) => f(m.relief500P95, 1))} m | ` +
+          `${all((m) => f(100 * m.steepest, 0))}% | ${all((m) => (100 * m.over100).toFixed(2))}% | ` +
+          `${all((m) => f(m.changeP95, 1))} m |`,
+      );
+      console.log(limitRows[limitRows.length - 1]);
       let lo = Infinity;
       let hi = -Infinity;
       for (const r of reads)
@@ -889,6 +934,12 @@ it('finds and measures the kinds of lowland', async () => {
       '| kind | slope p50 | slope p95 | over 10% | over 20% | relief 1 km p50 | relief 1 km p95 | under 2% |',
       '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
       ...slopeRows,
+      '',
+      `WP-2.62's measures: the relief within 500 m (max − min over ${BOX_500} samples), the steepest slope, the share over 100% (45°) and the change of the ground against generator ${variants[0]!.name} at the 95th percentile, generator ${names}:`,
+      '',
+      '| kind | relief 500 m p50 | relief 500 m p95 | steepest | over 100% | change p95 |',
+      '| --- | ---: | ---: | ---: | ---: | ---: |',
+      ...limitRows,
     );
     if (rows.length > 0) {
       const sheet = composeSheet({
@@ -919,22 +970,46 @@ it('finds and measures the kinds of lowland', async () => {
         )
           land.push(c);
       // Per variant: the means over the windows (all hold the same count of samples).
-      const sums = variants.map(() => ({ hill: 0, over10: 0, over20: 0, flattest: 0 }));
+      const sums = variants.map(() => ({
+        hill: 0,
+        over10: 0,
+        over20: 0,
+        flattest: 0,
+        slopeP95: 0,
+        relief500P95: 0,
+        steepest: 0,
+        over100: 0,
+        changeP95: 0,
+      }));
       const perKind: Record<string, number[]> = {};
+      const changes: number[] = [];
+      const pooled: number[] = [];
       for (let k = 0; k < surveyN; k++) {
         const c = land[r.int(land.length)]!;
         const win = windowAt(dirOf(c), 96);
         const h0 = (await readWindow(synthBase, win)).h;
         const ms = [];
-        for (const v of variants)
-          ms.push(measure((await readWindow(v.synth, win)).h, h0, 96, null));
+        let hRef: Float32Array | null = null;
+        for (const v of variants) {
+          const h = (await readWindow(v.synth, win)).h;
+          hRef ??= h;
+          ms.push(measure(h, h0, 96, null, hRef));
+          if (v === variants[variants.length - 1])
+            for (let i = 0; i < h.length; i++) pooled.push(Math.abs(h[i]! - hRef[i]!));
+        }
         ms.forEach((m, i) => {
           const sm = sums[i]!;
           sm.hill += m.hill / surveyN;
           sm.over10 += m.over10 / surveyN;
           sm.over20 += m.over20 / surveyN;
           sm.flattest += m.flattest / surveyN;
+          sm.slopeP95 += m.slopeP95 / surveyN;
+          sm.relief500P95 += m.relief500P95 / surveyN;
+          sm.steepest = Math.max(sm.steepest, m.steepest);
+          sm.over100 += m.over100 / surveyN;
+          sm.changeP95 += m.changeP95 / surveyN;
         });
+        changes.push(ms[ms.length - 1]!.changeP95);
         const w = W[c]!;
         const kind =
           w.band > 0.4
@@ -960,6 +1035,15 @@ it('finds and measures the kinds of lowland', async () => {
         sums.map((m) => pc(m.over20)).join(' / ') +
         ', under 2% ' +
         sums.map((m) => pc(m.flattest)).join(' / ') +
+        '; slope p95 (mean of the windows) ' +
+        sums.map((m) => pc(m.slopeP95)).join(' / ') +
+        ', relief within 500 m p95 ' +
+        sums.map((m) => `${m.relief500P95.toFixed(1)} m`).join(' / ') +
+        ', steepest ' +
+        sums.map((m) => pc(m.steepest)).join(' / ') +
+        ', over 100% ' +
+        sums.map((m) => `${(100 * m.over100).toFixed(3)}%`).join(' / ') +
+        `, the change against generator ${variants[0]!.name}: p95 over all samples ${pct(pooled, 0.95).toFixed(1)} m, p99 ${pct(pooled, 0.99).toFixed(1)} m, the windows' p95 at the mean ${sums[sums.length - 1]!.changeP95.toFixed(1)} m and worst ${Math.max(...changes).toFixed(1)} m` +
         `; hill country by kind (generator ${variants[variants.length - 1]!.name}): ` +
         Object.entries(perKind)
           .map(

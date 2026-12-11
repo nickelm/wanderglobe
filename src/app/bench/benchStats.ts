@@ -254,7 +254,10 @@ export function summarizeTerrain(frames: readonly { terrain: TerrainCounters }[]
  * `snowline` (the snow line by altitude and steepness alone, and in the tools the tree line at
  * its level contour, as before). WP-2.55a's: `objectPaint` (the objects' painted kit: houses,
  * walls, the settlement kit and bridges flat, as before it). WP-2.55b's:
- * `softForms` (the objects' flat facets and per-face colors, as before it).
+ * `softForms` (the objects' flat facets and per-face colors, as before it). WP-2.62's:
+ * `microRelief` (the tiles without the relief at 50 to 500 m, generator 20's ground: the tile
+ * kernel's switch, taken where the kernel is built, by `tileTuningFromEnv` in the tools and by
+ * `?benchOff=microRelief` in the app; nothing changes in the scene).
  */
 export const BENCH_LAYERS: Record<string, (s: WorldScene) => void> = {
   terrain: (s) => (s.terrain.landMaterial.visible = false),
@@ -302,6 +305,9 @@ export const BENCH_LAYERS: Record<string, (s: WorldScene) => void> = {
   objectPaint: () => setObjectPaint(false),
   // WP-2.55b (D-379, D-380): the objects' soft forms (a uniform): flat facets and per-face colors.
   softForms: () => setSoftForms(false),
+  // WP-2.62 (D-310): the tile kernel's relief at 50 to 500 m, switched where the kernel is built
+  // (tools/tileTuning.ts, the app's terrainOf); nothing to do in the scene.
+  microRelief: () => {},
   cover: (s) => (s.groundCover.enabled = false),
   // The grass carpet (WP-2.49, on by default since D-332).
   grass: (s) => (s.grass.mode = 'off'),

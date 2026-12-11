@@ -14,6 +14,7 @@ import { GlobalGrid } from './globalGrid';
 import { LINEAR_ID_WGSL } from './gpuContext';
 import type { GpuContext } from './gpuContext';
 import { NOISE_WGSL, PERMUTATION_SIZE, packPermutations } from './noiseWgsl';
+import { hollowDepth, microBand, microGain, microHollows, microReliefWgsl } from './microRelief';
 
 export interface GpuSelfTest {
   name: string;
@@ -132,10 +133,84 @@ fn main(@builtin(global_invocation_id) gid: vec3u, @builtin(num_workgroups) nwg:
   }
 }
 
+/**
+ * The tile kernel's relief at 50 to 500 m (WP-2.62) against its CPU twin (microRelief.ts): the
+ * band-pass gain's share, the gain, the hollows' depth and the hollows themselves, at seeded
+ * random directions, fall lines, grounds and sample spacings.
+ */
+async function microReliefAgreement(gpu: GpuContext): Promise<string | null> {
+  const r = rng('self-test', 'micro-relief');
+  const R = 500_000;
+  const count = 4096;
+  // Per point: direction and spacing; fall line and depth; aridity, hardness, mountain, slope.
+  const pts = new Float32Array(count * 12);
+  for (let k = 0; k < count; k++) {
+    let x = r.range(-1, 1);
+    let y = r.range(-1, 1);
+    let z = r.range(-1, 1);
+    const l = Math.hypot(x, y, z) || 1;
+    x /= l;
+    y /= l;
+    z /= l;
+    let fx = r.range(-1, 1);
+    let fy = r.range(-1, 1);
+    let fz = r.range(-1, 1);
+    const dot = fx * x + fy * y + fz * z;
+    fx -= dot * x;
+    fy -= dot * y;
+    fz -= dot * z;
+    const s = r.range(0, 1) / (Math.hypot(fx, fy, fz) || 1);
+    const o = k * 12;
+    pts.set([x, y, z, [24, 48, 96][k % 3]!, fx * s, fy * s, fz * s, r.range(0, 15)], o);
+    pts.set([r.range(0, 1), r.range(0, 1), r.range(0, 1), r.range(0, 1.2)], o + 8);
+  }
+  const inBuf = gpu.storageFrom(pts);
+  const outBuf = gpu.storage(count * 16);
+  try {
+    const code = `${LINEAR_ID_WGSL}
+@group(0) @binding(0) var<storage, read> pts: array<vec4f>;
+@group(0) @binding(1) var<storage, read_write> outv: array<vec4f>;
+${microReliefWgsl(R)}
+@compute @workgroup_size(64)
+fn main(@builtin(global_invocation_id) gid: vec3u, @builtin(num_workgroups) nwg: vec3u) {
+  let id = linearId(gid, nwg);
+  if (id >= ${count}u) { return; }
+  let a = pts[id * 3u];
+  let b = pts[id * 3u + 1u];
+  let c = pts[id * 3u + 2u];
+  outv[id] = vec4f(microBand(100.0 + 40.0 * b.w), microGain(c.x, c.y, c.z, c.w),
+    hollowDepth(c.x, c.y, c.w), microHollows(a.xyz, b.xyz, b.w, a.w));
+}`;
+    gpu.dispatchLinear(gpu.kernel(code), [inBuf, outBuf], count);
+    const out = new Float32Array(await gpu.read(outBuf));
+    const tol = [1e-5, 1e-5, 1e-4, 0.03];
+    for (let k = 0; k < count; k++) {
+      const o = k * 12;
+      const p = (i: number) => pts[o + i]!;
+      const want = [
+        microBand(Math.fround(100 + 40 * p(7))),
+        microGain(p(8), p(9), p(10), p(11)),
+        hollowDepth(p(8), p(9), p(11)),
+        microHollows([p(0), p(1), p(2)], [p(4), p(5), p(6)], p(7), p(3), R),
+      ];
+      for (let a = 0; a < 4; a++) {
+        const e = Math.abs(out[k * 4 + a]! - want[a]!);
+        if (!(e <= tol[a]! * Math.max(1, Math.abs(want[a]!))))
+          return `point ${k} fn ${a}: GPU ${out[k * 4 + a]}, CPU ${want[a]}`;
+      }
+    }
+    return null;
+  } finally {
+    inBuf.destroy();
+    outBuf.destroy();
+  }
+}
+
 export const GPU_SELF_TESTS: GpuSelfTest[] = [
   { name: 'grid addressing (n = 3)', run: (gpu) => gridAddressing(gpu, 3) },
   { name: 'grid addressing (n = 64)', run: (gpu) => gridAddressing(gpu, 64) },
   { name: 'noise (Perlin, fBm, ridged)', run: noiseAgreement },
+  { name: 'micro-relief (band-pass gain, hollows; WP-2.62)', run: microReliefAgreement },
 ];
 
 /** Runs one self-test and converts exceptions and device errors into failures. */

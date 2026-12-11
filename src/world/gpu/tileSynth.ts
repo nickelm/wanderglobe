@@ -86,6 +86,7 @@ import {
   packLayeredRock,
 } from '../geology/layeredRock';
 import { PROFILE_TUNING } from '../riverIndex';
+import { MICRO_RELIEF, microBand, microReliefWgsl } from './microRelief';
 import type { SettlementList } from '../graph/graph';
 import { builtUpRadius } from '../graph/urban';
 import type { PageJob, PageSummary, TilePagePool, TileSamplePool } from './tilePages';
@@ -214,6 +215,14 @@ export const TILE_SYNTH_TUNING = {
    * HILL_COUNTRY_GENERATOR_11 generator 11's.
    */
   hillRelief: 1,
+  /**
+   * Relief at 50 to 500 m (WP-2.62, P-039 section 2, D-310; `microRelief.ts`, MICRO_RELIEF): 1
+   * draws the band-pass gain on the detail octaves, the gullies and the hill country's nooks and
+   * dells, and the spurs and hollows along the fall line; 0 draws generator 20's tiles bit for bit
+   * (`MICRO_RELIEF_GENERATOR_20`; `OFF=microRelief` in the tools). Needs the hill country
+   * (`hillRelief` > 0), whose calm it shares.
+   */
+  microRelief: 1,
   swellWavelength: [2000, 850] as [number, number],
   swellFloor: 0.12,
   swellProfile: [0.9, 0.6] as [number, number],
@@ -419,13 +428,23 @@ export const HILL_COUNTRY_GENERATOR_11: Partial<typeof TILE_SYNTH_TUNING> = {
   dellShape: [0.3, 0.55, 0.4],
   torHeight: 14,
   hillLake: [0.15, 0.45],
+  microRelief: 0,
 };
 
 /**
  * Generator 17's layered rock as a tuning: the hill country's cuestas, the arid buttes and the
  * 75 m strata in place of WP-2.71's remap, for comparison (the render preview's TILE_TUNING).
  */
-export const LAYERED_ROCK_GENERATOR_17: Partial<typeof TILE_SYNTH_TUNING> = { layeredRemap: 0 };
+export const LAYERED_ROCK_GENERATOR_17: Partial<typeof TILE_SYNTH_TUNING> = {
+  layeredRemap: 0,
+  microRelief: 0,
+};
+
+/**
+ * Generator 20's tiles, before WP-2.62's relief at 50 to 500 m (the band-pass gain and the
+ * hollows), for comparison (`tools/lowlands.preview.ts`, `OFF=microRelief` in the tools).
+ */
+export const MICRO_RELIEF_GENERATOR_20: Partial<typeof TILE_SYNTH_TUNING> = { microRelief: 0 };
 
 /** Deepest level with baked tiles (about 48 m samples at R = 500 km). */
 export const MAX_BAKED_LEVEL = 6;
@@ -752,6 +771,7 @@ const f = (x: number) => (Number.isInteger(x) ? `${x}.0` : String(x));
  * them there (0..1). Needs the kernel's noise, `resolved`, `hash1`, `pcg3` and `segs`.
  */
 function hillCountryWgsl(t: typeof TILE_SYNTH_TUNING, R: number): string {
+  const micro = t.microRelief > 0;
   const [l1, l2] = t.swellWavelength;
   const [top, k] = t.swellProfile;
   const [nookL, nookAmp] = t.swellNook;
@@ -762,7 +782,15 @@ function hillCountryWgsl(t: typeof TILE_SYNTH_TUNING, R: number): string {
   const [dellLo, dellHi, dellCap] = t.dellShape;
   const [u0, u1, u2, u3] = t.cuestaUplift;
   const cw = t.cuestaWidth * landformScale(R);
-  return /* wgsl */ `
+  return /* wgsl */ `${
+    micro
+      ? `
+// The band-pass gain the hill country's nooks and dells take (WP-2.62; set by the kernel before
+// it calls hillCountry), and the swells' amplitude hillCountry leaves for the fall line.
+var<private> mrHillGain: f32 = 0.0;
+var<private> mrSwellAmp: f32 = 0.0;`
+      : ''
+  }
 // The settlements' folds: 1 within a built-up radius, fading to 0 over the fold's margin.
 fn settlementFold(d: vec3f, tile: Tile) -> f32 {
   var fold = 0.0;
@@ -795,7 +823,7 @@ fn hillSwell(d: vec3f, spacing: f32) -> f32 {
   s = ${f(top)} * (${f(1 - k)} * u + ${f(k)} * select(1.0, u * u * (3.0 - 2.0 * u), u < 1.0));${
     nookAmp > 0
       ? `
-  s += ${f(nookAmp)} * noise3(d * (R / ${f(nookL)}) + vec3f(61.3, 17.9, 33.1), 512u)
+  s += ${f(nookAmp)}${micro ? ` * (1.0 + mrHillGain * ${f(microBand(nookL))})` : ''} * noise3(d * (R / ${f(nookL)}) + vec3f(61.3, 17.9, 33.1), 512u)
     * resolved(${f(nookL)}, spacing) * smoothstep(0.08, 0.45, s);`
       : ''
   }
@@ -891,7 +919,7 @@ fn hillCountry(d: vec3f, m1: vec4f, m2: vec4f, up: f32, mountain: f32, grad: vec
         : ''
     }
   var hills = 0.0;
-  var shape = 0.0;
+  var shape = 0.0;${micro ? '\n  mrSwellAmp = swellAmp * low;' : ''}
   if (swellAmp > 0.0) {
     shape = hillSwell(d, spacing);
     hills += swellAmp * shape;
@@ -917,7 +945,7 @@ fn hillCountry(d: vec3f, m1: vec4f, m2: vec4f, up: f32, mountain: f32, grad: vec
   let hilly = min(swellAmp / 30.0 + knollW, 1.0);
   if (hilly > 0.0) {
     let dn = noise3(d * (R / 800.0) + vec3f(8.3, 29.9, 4.1), 512u) * resolved(800.0, spacing);
-    hills -= min(${f(t.dellDepth)}, ${f(dellCap)} * hills) * hilly * smoothstep(${f(dellLo)}, ${f(dellHi)}, dn)
+    hills -= min(${f(t.dellDepth)}, ${f(dellCap)} * hills)${micro ? ` * (1.0 + mrHillGain * ${f(microBand(800))})` : ''} * hilly * smoothstep(${f(dellLo)}, ${f(dellHi)}, dn)
       * smoothstep(0.15, 0.4, shape);
 ${
   t.torHeight > 0
@@ -964,6 +992,8 @@ export class TileSynthesizer {
     private readonly opts: TileSynthOptions,
   ) {
     const t = (this.tuning = { ...TILE_SYNTH_TUNING, ...opts.tuning });
+    // Relief at 50 to 500 m (WP-2.62): with the hill country, whose calm it shares.
+    const micro = t.hillRelief > 0 && t.microRelief > 0;
     const gpu = grid.gpu;
     const R = opts.radius;
     this.firstWavelength = (t.firstOctaveCells * ((Math.PI / 2) * R)) / grid.n;
@@ -1201,6 +1231,7 @@ fn gully(q: vec3f, t: vec3f, salt: u32) -> vec2f {
 }
 
 ${t.hillRelief > 0 ? hillCountryWgsl(t, R) : ''}
+${micro ? microReliefWgsl(R) : ''}
 
 ${layeredWgsl}
 
@@ -1361,7 +1392,24 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
 
     // Detail octaves.
     let up = upliftAt(d);
-    let mountain = smoothstep(500.0, 2500.0, up);
+    let mountain = smoothstep(500.0, 2500.0, up);${
+      micro
+        ? `
+    // Relief at 50 to 500 m (WP-2.62, microRelief.ts): calm where the hill country is (rivers
+    // and their floodplains, lakes and their shores, the sea, the lowest ground), in the
+    // settlements' folds and on lake beds; the gain from the ground's rock and climate.
+    let mrHillCalm = hillRiver
+      * (1.0 - smoothstep(${f(t.hillLake[0])}, ${f(t.hillLake[1])}, lakeFraction(d)))
+      * (1.0 - smoothstep(${f(t.hillCoast[0])}, ${f(t.hillCoast[1])}, masks.w))
+      * smoothstep(1.0, 12.0, base);
+    var mrFold = 1.0;
+    if (mrHillCalm > 0.0) { mrFold = settlementFold(d, tile); }
+    let mrCalm = mrHillCalm * (1.0 - mrFold) * dryBed * ${f(t.microRelief)};
+    let mrM2 = landformMasks2(d);
+    let mrGain = mrCalm * microGain(masks.x, mrM2.w, mountain, slope);
+    mrHillGain = mrGain;`
+        : ''
+    }
     let lowland = mix(${f(t.lowlandDetail)}, 1.0, smoothstep(${f(t.flatSlope[0])}, ${f(t.flatSlope[1])}, slope));
     // Landscape position: above the ring mean on ridges, below it in valleys.
     let ring = ${f(t.positionRing)} * 2.0 * QUARTER_PI / f32(N);
@@ -1382,7 +1430,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
       let n = noise3(q, 0u);
       let ridge = 0.45 - 2.0 * softAbs(n, crestEps(lambda, sampleSpacing, crestAge));
       detail += a0 * pow(lambda / LAMBDA0, ${f(t.roughness)}) * mix(n, ridge, mountain)
-        * resolved(lambda, sampleSpacing);
+        * resolved(lambda, sampleSpacing)${micro ? ' * (1.0 + mrGain * microBand(lambda))' : ''};
       lambda *= 0.5;
     }
 
@@ -1423,17 +1471,27 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
 
     var gullies = 0.0;
     lambda = LAMBDA0;
-    var gAmp = ${f(t.gullies)} * mix(${f(t.gullyValley)}, 1.0, position);
+    var gAmp = ${f(t.gullies)} * mix(${f(t.gullyValley)}, 1.0, position);${
+      micro
+        ? `
+    // The fall line the hollows follow: the global slope and the coarser gullies (WP-2.62).
+    var mrFall = g;`
+        : ''
+    }
     for (var o = 0u; o < tile.octaves; o++) {
       let gs = length(g);
       if (gs > 1e-5) {
         let across = normalize(cross(d, g / gs));
         let q = d * (R / lambda);
         let w = gully(q, across, o * 7919u);
-        let depth = gAmp * min(gs, ${f(t.gullySlopeCap)}) * lambda * resolved(lambda, sampleSpacing);
+        let depth = gAmp * min(gs, ${f(t.gullySlopeCap)}) * lambda * resolved(lambda, sampleSpacing)${
+          micro ? '\n          * (1.0 + mrGain * microBand(lambda))' : ''
+        };
         // Creases: 1 − |sin| style valleys from the wave (−1 at gully floors).
         gullies += depth * w.x;
-        g += depth * (-TWO_PI / lambda) * w.y * across;
+        g += depth * (-TWO_PI / lambda) * w.y * across;${
+          micro ? `\n        if (lambda >= ${f(MICRO_RELIEF.fallWavelength)}) { mrFall = g; }` : ''
+        }
       }
       lambda *= 0.5;
       gAmp *= ${f(t.gullyDecay)};
@@ -1459,7 +1517,26 @@ ${
     }
 `
     : ''
-}
+}${
+      micro
+        ? `
+    // Spurs and hollows along the fall line (WP-2.62, microRelief.ts): the fall line is the global
+    // slope, the coarser gullies' and the hill country's swells' (finite differences).
+    if (mrCalm > 0.0) {
+      var fall = mrFall;
+      let swellK = ${f(t.hillRelief)} * mrHillCalm * (1.0 - mrFold) * mrSwellAmp;
+      if (swellK > 0.0) {
+        let st = ${f(MICRO_RELIEF.fallStep / R)};
+        let se = hillSwell(normalize(d + st * e0), sampleSpacing) - hillSwell(normalize(d - st * e0), sampleSpacing);
+        let sn = hillSwell(normalize(d + st * n0), sampleSpacing) - hillSwell(normalize(d - st * n0), sampleSpacing);
+        fall += swellK * (se * e0 + sn * n0) / ${f(2 * MICRO_RELIEF.fallStep)};
+      }
+      let depth = mrCalm * (1.0 - mountain) * hollowDepth(masks.x, mrM2.w, length(fall));
+      if (depth > 0.0) { h += microHollows(d, fall, depth, sampleSpacing); }
+    }
+`
+        : ''
+    }
 ${
   geology
     ? `

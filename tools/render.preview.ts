@@ -752,6 +752,31 @@ function lowlandViews(
                     },
                   ]
                 : []),
+              // WP-2.62's low-sun shots, only when LOWLAND_SHOTS names them: `eye`, the walk's
+              // pose at the chase camera's eye (2.7 m), and `air`, the oblique's at 300 m over
+              // the ground, both with the sun low to the side.
+              ...(process.env.LOWLAND_SHOTS?.split(',').includes('eye')
+                ? [
+                    {
+                      name: `${prefix}-${v.kind}-eye`,
+                      ...base,
+                      ...low,
+                      detail: true,
+                      pose: { ...v.walk, height: 2.7 },
+                    },
+                  ]
+                : []),
+              ...(v.oblique && process.env.LOWLAND_SHOTS?.split(',').includes('air')
+                ? [
+                    {
+                      name: `${prefix}-${v.kind}-air`,
+                      ...base,
+                      ...low,
+                      detail: true,
+                      pose: { ...v.oblique, ground: 300 },
+                    },
+                  ]
+                : []),
               // Standing on a rise, looking across a valley (WP-2.41c).
               ...(v.rise
                 ? [
@@ -766,7 +791,7 @@ function lowlandViews(
                 : []),
             ],
       )
-      // LOWLAND_SHOTS=walk,high,oblique,rise renders only those.
+      // LOWLAND_SHOTS=walk,high,oblique,rise renders only those (and eye, air: WP-2.62).
       .filter(
         (v) =>
           !process.env.LOWLAND_SHOTS ||
