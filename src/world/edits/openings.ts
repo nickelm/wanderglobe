@@ -12,7 +12,7 @@
  *   arch rising min(`OPENING.rise`, half-width) over them, all grown by `OPENING.margin`.
  *   A bore's mouth and a mouth in a slope are such chords, level or nearly so.
  * - With a roof below zero, the volume is a box: within the chord's span and half-width, from
- *   `OPENING.frontFloor` over the floor up to −roof. The walled cutting before a portal and
+ *   `OPENING.frontFloor` over the floor up to −roof. The open cutting before a portal and
  *   the apron before a mouth are such boxes.
  * - A chord that stands upright (b straight over a) is a shaft: the passage's test, whose
  *   lateral distance is then horizontal and whose height over the axis is zero, becomes a
@@ -62,7 +62,7 @@ export const OPENING_FIELDS = 8;
 
 /**
  * What an opening is, for the CPU's rules (the GPU sees only the formula): a bore's mouth (and
- * its apron), the walled cutting before a portal, a mouth in a slope (and its apron), a shaft.
+ * its apron), the open cutting before a portal, a mouth in a slope (and its apron), a shaft.
  * Only openings into the hill follow the collar's rule; a cutting is open to the sky and opens
  * while its portal is drawn.
  */

@@ -47,6 +47,7 @@ import {
   tunnelMouthSegments,
   tunnelPoint,
   tunnelRecords,
+  type TunnelRecord,
 } from '../../../world/networks/tunnels';
 import type { UrbanInfo } from './urbanPattern';
 
@@ -200,6 +201,32 @@ export interface Clearing {
 
 /** Clearings indexed by level-CLEARING_LEVEL tile, for tree placement. */
 export const CLEARING_LEVEL = 6;
+
+/**
+ * The tree clearings of one mouth of `t` (WP-2.83a, D-471): the face's capsule — a little
+ * out, `PORTAL_CLEARING_DEPTH` into the hill — and, where the mouth has a cutting, its own
+ * pieces out to the cut's end, so no tree stands on the ramp the re-cut opened as the
+ * mouth's face (Niklas, 2026-12-11: trees on the entrance ramp).
+ */
+export function mouthClearings(
+  t: TunnelRecord,
+  end: 0 | 1,
+  R: number,
+): { a: Vec3d; b: Vec3d; r: number }[] {
+  const dir = end === 0 ? 1 : -1;
+  const face = t.portals[end];
+  const out = [
+    {
+      a: tunnelPoint(t, face - dir * 6, R).normalize(),
+      b: tunnelPoint(t, face + dir * PORTAL_CLEARING_DEPTH, R).normalize(),
+      r: t.halfWidth + PORTAL_CLEARING,
+    },
+  ];
+  const ap = t.approaches[end];
+  for (let q = 0; ap && q + 1 < ap.points.length; q++)
+    out.push({ a: ap.points[q]!, b: ap.points[q + 1]!, r: t.halfWidth + PORTAL_CLEARING });
+  return out;
+}
 
 export class InfraScene {
   readonly segments: RiverSegments;
@@ -375,17 +402,13 @@ export class InfraScene {
       }
     };
     addRoads(graph.roads);
-    // Tunnel portals: no trees, cover or buildings on the portal or over its headwall.
+    // Tunnel portals: no trees, cover or buildings on the portal, over its headwall, or on
+    // the cutting the re-cut opened before it (D-471).
     this.openings = tunnelMouthSegments(tunnels, radius);
     this.nextPlug = 2 * tunnels.length;
     for (const t of tunnels) {
-      for (const [face, dir] of [
-        [t.portals[0], 1],
-        [t.portals[1], -1],
-      ] as const) {
-        const a = tunnelPoint(t, face - dir * 6, radius).normalize();
-        const b = tunnelPoint(t, face + dir * PORTAL_CLEARING_DEPTH, radius).normalize();
-        this.clear(a, b, t.halfWidth + PORTAL_CLEARING, true);
+      for (const end of [0, 1] as const) {
+        for (const c of mouthClearings(t, end, radius)) this.clear(c.a, c.b, c.r, true);
       }
     }
 

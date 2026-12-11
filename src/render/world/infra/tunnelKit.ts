@@ -12,7 +12,11 @@
  *   shading round on the arch's nominal normals — always smooth, the flat Lambert facets
  *   retired inside bores (D-424) — on a floor of packed gravel (main roads) or earth.
  *   Rings stand plumb, sheared to the
- *   grade like the bridge kit's frames. The jitter is a pure function of the tunnel's
+ *   grade like the bridge kit's frames. At each mouth the first rings run in the
+ *   lining's own chord frame, `THROAT.margin` m outside its opening, blending back to
+ *   the bore's true curve past the lining's rim (the throat, D-463): the lining is a
+ *   straight tube while the bore curves, and the rock must follow it under the rim or
+ *   the two part at the lining's back edge. The jitter is a pure function of the tunnel's
  *   key and the ring's index, so chunks meet seamlessly.
  * - **Torches** (`torchLayout`): an iron bracket on a wall plate and a pitch torch
  *   (spec `tunnel-torch`), set against the hewn wall, and a flame of ten triangles that
@@ -26,7 +30,7 @@
  * up), so the layer's shader lights it from the torches' positions along the run
  * without real lights, and its portal light (`tunnelLight.ts`): its view of each mouth's
  * opening and the bounce from it, baked when the chunk is built. The placed kit parts
- * among the bore (the portals, the torches' brackets, the cutting's abutments) carry the
+ * among the bore (the portals, the torches' brackets) carry the
  * built models' payload besides: the painted kit's face coordinates and material, and the
  * soft forms' patch color with its occlusion (WP-2.82, D-424). Positions are float32
  * offsets (m) from the chunk's origin on the sphere, in the planet frame. Pure: no three.js.
@@ -39,7 +43,6 @@ import { kitModel, mergeParts } from './bridgeKit';
 import type { Placement } from './bridgeKit';
 import { MATERIAL } from '../../../workers/materialKit';
 import {
-  CUTTING,
   torchLayout,
   TUNNEL,
   tunnelFrame,
@@ -420,11 +423,19 @@ function wallTorch(
   const v = TUNNEL.torchHeight - FLAME_FOOT[1];
   const wall = wallAt(t, key, rings, s, v);
   const reach = (side > 0 ? wall.right : wall.left) - 0.03;
-  const { u, f, r } = tunnelFrame(t, s);
-  const plate = tunnelPoint(t, s, R, v).addScaled(r, side * reach);
-  const x = r.clone().scale(-side);
-  const bracket: Placement = { model: 'tunnel-torch', at: plate, x, y: u.clone(), z: f.clone() };
-  const flame = plate.clone().addScaled(x, FLAME_FOOT[0]).addScaled(u, FLAME_FOOT[1]);
+  // Against the rock's own wall in its blended frame (D-463): under a lining the wall
+  // runs in the lining's chord frame, and the bracket follows it.
+  const place = throatPlace(t, s, R, throatFrames(t, rings.lining, R));
+  const plate = place.at(side * reach, v, 0);
+  const x = place.x.clone().scale(-side);
+  const bracket: Placement = {
+    model: 'tunnel-torch',
+    at: plate,
+    x,
+    y: place.y.clone(),
+    z: place.z.clone(),
+  };
+  const flame = plate.clone().addScaled(x, FLAME_FOOT[0]).addScaled(place.y, FLAME_FOOT[1]);
   return { bracket, flame, k };
 }
 
@@ -459,6 +470,158 @@ export function portalPlacement(
     x: r.scale(t.halfWidth / PORTAL_HALF_WIDTH),
     y: u,
     z: b.sub(a).scale(1 / PORTAL_DEPTH),
+  };
+}
+
+/**
+ * The throat at each mouth (WP-2.83a, D-463): the rough bore's first rings run in its
+ * lining's chord frame, `THROAT.margin` m outside the lining's opening, blending back
+ * to the bore's true curve over `THROAT.hold` + `THROAT.blend` m past the rim. The
+ * lining is a straight tube set on the chord of its middle station while the bore
+ * curves; held to that chord, the rock meets the lining's rim from behind at every
+ * winding, and stands clear of the soffit's face by the margin. Without the hold the
+ * frames part at the rim and a crescent opens between the lining's back edge and the
+ * rock (see-through to the bank beside the mouth); where the bore runs straight the
+ * two faces coincide instead and flicker against each other.
+ */
+export const THROAT = {
+  /** The rock stands this far outside the lining's opening under it (m). */
+  margin: 0.12,
+  /** The chord frame holds this far past the lining's rim before blending back (m). */
+  hold: 1,
+  /** The blend back to the bore's true curve spans this much more (m). */
+  blend: 2.5,
+} as const;
+
+/** One mouth's chord frame: the lining's own placement, as a frame for the rock to meet. */
+interface ThroatFrame {
+  /** The lining's midpoint (planet frame) and its arc length. */
+  mid: Vec3d;
+  sMid: number;
+  /** The chord's axes: along the bore's arc `z` (toward increasing s), the middle
+   * station's right `x` and up `y`. */
+  x: Vec3d;
+  y: Vec3d;
+  z: Vec3d;
+  /**
+   * Arc length of the lining's back rim: the soffit's band runs a quarter meter past
+   * the lining's back at full depth.
+   */
+  rim: number;
+}
+
+/** The chord frame of the mouth at `face`, running inward `dir`, its lining `lining` m deep. */
+function throatFrame(
+  t: TunnelRecord,
+  face: number,
+  dir: number,
+  lining: number,
+  R: number,
+): ThroatFrame {
+  const a = tunnelPoint(t, face, R);
+  const b = tunnelPoint(t, face + dir * lining, R);
+  const sMid = face + (dir * lining) / 2;
+  const { u, r } = tunnelFrame(t, sMid);
+  return {
+    mid: a.clone().add(b).scale(0.5),
+    sMid,
+    x: r,
+    y: u,
+    // Along the chord toward increasing arc length: the lining's own placement runs
+    // into the hill, which is against the arc at an exit.
+    z: b.clone().sub(a).normalize().scale(dir),
+    rim: face + dir * 1.025 * lining,
+  };
+}
+
+/** Both mouths' chord frames, for the rings and the fittings that meet them. */
+function throatFrames(t: TunnelRecord, lining: number, R: number): [ThroatFrame, ThroatFrame] {
+  return [
+    throatFrame(t, t.portals[0], 1, lining, R),
+    throatFrame(t, t.portals[1], -1, lining, R),
+  ];
+}
+
+/**
+ * How the rock follows the mouths at arc length `s` (D-463): a weight per mouth's chord
+ * frame, 1 under its lining and past its rim, faded to 0 over the blend; and the margin
+ * the rock stands outside the lining's opening, kept under the lining and a little past
+ * the rim.
+ */
+export function throatWeights(
+  s: number,
+  entry: ThroatFrame,
+  exit: ThroatFrame,
+): { we: number; wx: number; margin: number } {
+  const step = (past: number) => {
+    const c = Math.min(1, Math.max(0, (past - THROAT.hold) / THROAT.blend));
+    return 1 - c * c * (3 - 2 * c);
+  };
+  const de = s - entry.rim;
+  const dx = exit.rim - s;
+  return {
+    we: step(de),
+    wx: step(dx),
+    margin: THROAT.margin * Math.min(1, Math.max(0, 1 - Math.min(de, dx) / 2)),
+  };
+}
+
+/**
+ * The rock's own frame at `s` (D-463): the bore's true frame blended with the mouths'
+ * chord frames by their weights, so the rings and the fittings placed against them
+ * (the torches' brackets) follow the lining under its rim and the bore's curve between
+ * the throats. Between the throats the blend is the bore's frame itself, and `at` its
+ * own placement, unchanged.
+ */
+function throatPlace(
+  t: TunnelRecord,
+  s: number,
+  R: number,
+  frames: readonly ThroatFrame[],
+): {
+  /** The profile point (u, v) at this station, `ds` m further along the frame's axis. */
+  at: (u: number, v: number, ds: number) => Vec3d;
+  /** The frame's right, up and along, for the normals and the fittings' placement. */
+  x: Vec3d;
+  y: Vec3d;
+  z: Vec3d;
+} {
+  const { we, wx } = throatWeights(s, frames[0]!, frames[1]!);
+  if (we === 0 && wx === 0) {
+    const { u, f, r } = tunnelFrame(t, s);
+    return {
+      at: (uu, v, ds) => tunnelPoint(t, s, R, v).addScaled(r, uu).addScaled(f, ds),
+      x: r,
+      y: u,
+      z: f,
+    };
+  }
+  const ft = tunnelFrame(t, s);
+  // The three frames weighted so the coefficients sum to 1: each mouth's chord by how
+  // much the rock follows it, the true frame by the rest, the cross term renormalized.
+  const w = 1 + we * wx;
+  const ce = we / w;
+  const cx = wx / w;
+  const ct = ((1 - we) * (1 - wx)) / w;
+  const e = frames[0]!;
+  const x = frames[1]!;
+  const axis = (a: Vec3d, b: Vec3d, c: Vec3d): Vec3d =>
+    a.clone().scale(ce).add(b.clone().scale(cx)).addScaled(c, ct).normalize();
+  const right = axis(e.x, x.x, ft.r);
+  const up = axis(e.y, x.y, ft.u);
+  const along = axis(e.z, x.z, ft.f);
+  const base = e.mid
+    .clone()
+    .addScaled(e.z, s - e.sMid)
+    .scale(ce)
+    .add(x.mid.clone().addScaled(x.z, s - x.sMid).scale(cx))
+    .addScaled(tunnelPoint(t, s, R, 0), ct);
+  return {
+    at: (uu, v, ds) =>
+      base.clone().addScaled(right, uu).addScaled(up, v).addScaled(along, ds),
+    x: right,
+    y: up,
+    z: along,
   };
 }
 
@@ -660,21 +823,32 @@ export function buildTunnelChunk(
     return Math.max(0, 1 - Math.hypot(along / 2.2, across / 3)) * Math.min(1, up / 1.2);
   };
 
-  // The rough bore's rings in this chunk: walls and floor.
+  // The rough bore's rings in this chunk: walls and floor. At the mouths the rings run
+  // in their lining's chord frame, a margin outside the opening, blending back to the
+  // true curve past the rim (the throat, D-463).
   if (n > 0) {
     const prof = boreProfile(B);
+    const frames = throatFrames(t, rings.lining, R);
     const ringPts: { p: Vec3d[]; q: [number, number, number][]; n: Vec3d[] }[] = [];
     for (let k = c.r0; k <= c.r1; k++) {
-      const rough = roughRing(key, B, k, n, S[k]!);
-      const frk = tunnelFrame(t, S[k]!);
+      const s = S[k]!;
+      const place = throatPlace(t, s, R, frames);
+      const { margin } = throatWeights(s, frames[0]!, frames[1]!);
+      const rough = roughRing(key, B, k, n, s);
+      // The margin moves the profile out along its own normals, the floor corners only
+      // outward on the floor, so the rock clears the lining's soffit under it.
+      const out = rough.map(([u, v, ds], j): [number, number, number] => {
+        const [, pv, nu, nv] = prof[j]!;
+        return [u + nu * margin, pv === 0 ? 0 : v + nv * margin, ds];
+      });
       ringPts.push({
-        p: rough.map(([u, v, ds]) => at(t, S[k]!, u, v, R, ds)),
-        q: rough.map(([u, v, ds]) => [S[k]! + ds, u, v] as [number, number, number]),
+        p: out.map(([u, v, ds]) => place.at(u, v, ds)),
+        q: out.map(([u, v, ds]) => [s + ds, u, v] as [number, number, number]),
         // The nominal arch's smooth normal, into the bore (D-379's curved crease):
         // boreProfile's outward one negated, in the ring's own frame.
         n: prof.map(
           ([, , nu, nv]) =>
-            frk.r.clone().scale(-nu).addScaled(frk.u, -nv).normalize() as Vec3d,
+            place.x.clone().scale(-nu).addScaled(place.y, -nv).normalize() as Vec3d,
         ),
       });
     }
@@ -784,10 +958,10 @@ export function buildTunnelChunk(
   const mid = (t.portals[0] + t.portals[1]) / 2;
   if (c.entry) floorRun(t.portals[0], n > 0 ? S[0]! + 0.5 : mid);
   if (c.exit) floorRun(n > 0 ? S[n]! - 0.5 : mid, t.portals[1]);
-  // Before each portal: with a cutting, its paved floor between the walls (setts over the
-  // apron, the road's own floor beyond); without, the apron.
+  // Before each portal: with a cutting, its paved floor on the carved formation (setts
+  // over the apron, the road's own floor beyond — its banks are the terrain's own carve,
+  // D-456); without, the apron.
   const setts = linear(TUNNEL_COLORS.setts);
-  const walls: { place: Placement; s: number }[] = [];
   for (const [face, dir, mine, ap] of [
     [t.portals[0], 1, c.entry, t.approaches[0]],
     [t.portals[1], -1, c.exit, t.approaches[1]],
@@ -883,32 +1057,11 @@ export function buildTunnelChunk(
         undefined,
         flat(mat, [Q[0]!, Q[2]!, Q[3]!]),
       );
-      // The walls: dressed stone from a meter under the floor to the cutting's depth.
-      const top = Math.min(ap.wall[q]!, ap.wall[q + 1]!);
-      if (top <= 0) continue;
-      for (const side of [-1, 1]) {
-        const a = P(q, side * (H + CUTTING.thick / 2), -1);
-        const b = P(q + 1, side * (H + CUTTING.thick / 2), -1);
-        const { u, r } = frameAt(q);
-        walls.push({
-          place: {
-            model: 'bridge-abutment',
-            at: a.clone().add(b).scale(0.5),
-            x: b.clone().sub(a),
-            y: u.clone().scale(top + 1),
-            z: r.clone().scale(CUTTING.thick),
-          },
-          s: (s0 + s1) / 2,
-        });
-      }
     }
   }
 
   // Placed parts: torches in this chunk, and the portals with their torches.
-  const parts: { place: Placement; s: number; flame?: Vec3d; k: number }[] = walls.map((w) => ({
-    ...w,
-    k: 0,
-  }));
+  const parts: { place: Placement; s: number; flame?: Vec3d; k: number }[] = [];
   for (let k = 0; k < torches.count; k++) {
     const s = torchS(k);
     const mine = (s >= c.s0 || c.entry) && (s < c.s1 || c.exit);
@@ -961,8 +1114,8 @@ export function buildTunnelChunk(
       const y = origin.y + placed.position[v * 3 + 1]!;
       const z = origin.z + placed.position[v * 3 + 2]!;
       const d = new Vec3d(x - axis.x, y - axis.y, z - axis.z);
-      // The built models' payload (WP-2.82, D-424): the portal's masonry, the torches'
-      // brackets and the cutting's abutments take the painted kit and the soft forms
+      // The built models' payload (WP-2.82, D-424): the portal's masonry and the torches'
+      // brackets take the painted kit and the soft forms
       // exactly as every placed model does (`modelSurface`, threeModel.ts) — the builder's
       // smooth normal in both frames, the patch color with its occlusion — inside the
       // bore's light.

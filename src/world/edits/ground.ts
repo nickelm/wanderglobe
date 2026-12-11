@@ -9,9 +9,9 @@
  * - **A bore** (a carved tunnel): within its half-width of the design line, its floor at the
  *   design elevation, its ceiling the bore's profile over it (walls `spring` m high under a
  *   flattened round arch); beyond its portal faces, the paved apron, open to the sky.
- * - **A cutting** (the walled cutting before a portal): its paved floor between the walls,
- *   open to the sky, and the walls themselves, each a column of masonry whose top is its only
- *   surface (nothing under it can be stood on).
+ * - **A cutting** (the open cutting before a portal, D-456): its paved floor, open to the
+ *   sky. Its banks are the road corridor's own carve — terrain, drawn and walked — and no
+ *   walls stand at its sides.
  *
  * Four queries over these:
  *
@@ -25,8 +25,8 @@
  * - **Above**: the lowest surface over the feet, where a body in the rock is lifted to.
  *
  * Each layer stays a height field (2.5D), so the controller's rules, slope, step and fall,
- * keep their meaning on every layer. `inset` keeps a body's center that far off a bore's or a
- * cutting's walls (its radius). The interiors' records are plain data (`GroundInteriors`); the
+ * keep their meaning on every layer. `inset` keeps a body's center that far off a bore's
+ * wall and a cutting's bank foot (its radius). The interiors' records are plain data (`GroundInteriors`); the
  * world's tunnels give theirs through `tunnelInteriors` (`world/networks/tunnels.ts`). Pure:
  * no three.js; only the near records are tested, kept in a list round the last query.
  */
@@ -54,15 +54,12 @@ export interface BoreInterior {
   pave: number;
 }
 
-/** A walled cutting's floor and walls, from its face out (m). */
+/** A cutting's paved floor, from its face out (m). */
 export interface CuttingInterior {
   points: readonly Readonly<Vec3d>[];
   floor: readonly number[];
-  /** The walls' height over the floor at each point (0: none). */
-  wall: readonly number[];
-  /** Half the paved floor's width, and the walls' thickness (m). */
+  /** Half the paved floor's width: the mouth's formation (m). */
   halfWidth: number;
-  thick: number;
   /** The paving stands this far over the floor (m). */
   pave: number;
 }
@@ -93,11 +90,10 @@ export const GROUND = {
   pad: 6,
 } as const;
 
-/** One surface in a column: its height, its own ceiling, and whether it is solid below. */
+/** One surface in a column: its height and its own ceiling. */
 interface Surface {
   h: number;
   ceil: number;
-  solid: boolean;
   /**
    * A bore's void (m, low and high): the terrain inside it is no surface (D-265). A column
    * within a body's inset of the bore's wall carves without a floor of its own (`h` NaN).
@@ -187,7 +183,7 @@ export class GroundLayers {
         ),
     );
     this.cuttingCaps = interiors.cuttings.map((k) =>
-      k.points.slice(1).map((p, q) => segCap(k.points[q]!, p, k.halfWidth + k.thick)),
+      k.points.slice(1).map((p, q) => segCap(k.points[q]!, p, k.halfWidth)),
     );
     this.borePlanes = interiors.bores.map((b) => linePlanes(b.points));
     this.cuttingPlanes = interiors.cuttings.map((k) => linePlanes(k.points));
@@ -261,14 +257,13 @@ export class GroundLayers {
           ceil:
             best.floor +
             archHeight(b.halfWidth, b.spring, Math.min(b.halfWidth, best.lateral + inset)),
-          solid: false,
           carve: [
             best.floor - OPENING.below,
             best.floor + archHeight(b.halfWidth, b.spring, lateral) + OPENING.margin,
           ],
         });
       } else if (room) {
-        out.push({ h: best.floor + b.pave, ceil: Infinity, solid: false });
+        out.push({ h: best.floor + b.pave, ceil: Infinity });
       }
     };
     for (const { b, i } of set.bores) {
@@ -294,14 +289,12 @@ export class GroundLayers {
     flush();
     // Each cutting: its nearest segment, between its face and its outer end.
     let cutting = -1;
-    let near: { lateral: number; floor: number; top: number } | null = null;
+    let near: { lateral: number; floor: number } | null = null;
     const flushCutting = () => {
       if (cutting < 0 || !near) return;
       const k = this.interiors.cuttings[cutting]!;
       if (near.lateral + inset < k.halfWidth)
-        out.push({ h: near.floor + k.pave, ceil: Infinity, solid: false });
-      else if (near.top > 0 && near.lateral - inset < k.halfWidth + k.thick)
-        out.push({ h: near.floor + near.top, ceil: Infinity, solid: true });
+        out.push({ h: near.floor + k.pave, ceil: Infinity });
     };
     for (const { c, q } of set.cuttings) {
       const k = this.interiors.cuttings[c]!;
@@ -319,7 +312,6 @@ export class GroundLayers {
       near = {
         lateral,
         floor: k.floor[q]! + (k.floor[q + 1]! - k.floor[q]!) * tc,
-        top: Math.min(k.wall[q]!, k.wall[q + 1]!),
       };
     }
     flushCutting();
@@ -357,7 +349,7 @@ export class LayeredGround {
     readonly open: (i: number) => boolean = () => true,
   ) {}
 
-  /** The column at `d`: its surfaces, highest-first, those under a solid one dropped; false if unknown. */
+  /** The column at `d`: its surfaces, highest-first; false if unknown. */
   private column(d: Readonly<Vec3d>): boolean {
     const g = this.surface(d);
     if (g === null) return false;
@@ -369,20 +361,17 @@ export class LayeredGround {
     const list = this.surfaces;
     list.length = 0;
     if (this.layers.empty) {
-      list.push({ h: g, ceil: Infinity, solid: false });
+      list.push({ h: g, ceil: Infinity });
       return true;
     }
     this.layers.interiorSurfaces(d, this.inset, list);
     // The terrain, unless an opening discards it there or a bore's void holds it (D-265).
     const carved = list.some((s) => s.carve && g > s.carve[0] && g < s.carve[1]);
     if (!carved && !this.layers.cutAt(d, g, this.open))
-      list.push({ h: g, ceil: Infinity, solid: false });
+      list.push({ h: g, ceil: Infinity });
     // A bore's column within the body's inset of its wall carves, but holds no floor.
     for (let k = list.length - 1; k >= 0; k--) if (Number.isNaN(list[k]!.h)) list.splice(k, 1);
     list.sort((a, b) => b.h - a.h);
-    // Nothing under a solid column (a cutting's wall) is a surface.
-    const solid = list.findIndex((s) => s.solid);
-    if (solid >= 0) list.length = solid + 1;
     return true;
   }
 
