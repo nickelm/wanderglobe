@@ -19,6 +19,13 @@
  *   following the ground down at 30 m above it.
  * - glide: a griffin at 300 m above the ground and 30 m/s for 60 s across a seam of the cube's
  *   faces, over land as close to the main continent as a seam passes.
+ * - ramble (WP-2.61, P-039 section 7; its own test, `-t ramble`, which writes ramble.json only):
+ *   the chase camera's eye (2.7 m) at running speed at 16:00 from a village on glaciated or soft
+ *   ground in hill country with farmland and a river near (the village meeting most of these,
+ *   the rest noted in the description), 500 m along its road between fields, 600 m over open
+ *   ground past the most forms the interest detector finds (rises, hollows, ponds), on to a
+ *   stream or river crossing, 400 m along a forest edge, and 300 m up to a crest where the
+ *   sight distance grows the most; on the level-6 tiles (tools/interestTiles.ts).
  * - tunnel (WP-2.36b; its own test, `-t tunnel`, with ALIGNMENTS=<record> of
  *   tools/alignment.preview.ts): the walker's eye (2 m over the floor, the keys' `floor`) at
  *   running speed from 30 m out in the cutting of the seed's longest tunnel through its entry
@@ -48,6 +55,10 @@ import { buildWorld } from '../src/world/worldBuild';
 import { testGpu } from '../tests/gpu/device';
 import type { BenchKey, BenchPath } from '../src/app/bench/path';
 import { bearing } from '../src/app/bench/path';
+import { FeatureKind, SETTLEMENT_RIVER } from '../src/world/graph/graph';
+import { detectForms, routeSamples, sightDistance } from '../src/world/graph/interest';
+import { Rock, rockOf } from '../src/world/lithology';
+import { interestSynth, InterestTiles } from './interestTiles';
 import { findSpots, WorldSampler } from './landscapeSpots';
 import { previewWorld } from './previewWorld';
 
@@ -366,3 +377,336 @@ it('lays out the tunnel path', () => {
   writeFileSync(join(out, 'tunnel.json'), JSON.stringify(p, null, 2) + '\n');
   console.log(`tunnel: ${keys.length} keys, ${keys.at(-1)!.t} s; ${p.description}`);
 });
+
+it('lays out the ramble path', async () => {
+  const gpu = await testGpu();
+  if (!gpu) throw new Error('No WebGPU adapter (Dawn) available');
+  const seed = env.SEED ?? '1983';
+  const gres = Number(env.GRES ?? DEFAULT_GLOBAL_RESOLUTION);
+  const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed });
+  const params = { ...DEFAULT_PLANET_PARAMS, seed: built.seed };
+  const R = params.radius;
+  const { world, global } = await previewWorld(gpu, params, COARSE_RESOLUTION, gres);
+  const sampler = new WorldSampler(global, R);
+  const fin = global.finish;
+  const graph = built.graph;
+  const synth = interestSynth(global, built, params);
+  const T = new InterestTiles(synth, global);
+  const SOFT = new Set<number>([Rock.Till, Rock.Shale, Rock.Loess, Rock.Sandstone, Rock.Ash]);
+  const main = new Vec3d(...world.info.mainContinent);
+  const sp = graph.settlements;
+  const hills = (i: number) => {
+    const f = graph.features.layers.relief[sp.cells[i]!]!;
+    return f >= 0 && graph.features.kind[f] === FeatureKind.Hills;
+  };
+  // The global grid's criteria first (soft rock, hill country, open land, a river), nearest the main
+  // continent first; the tiles then check glaciation, the fields and the river.
+  const candidates = [...sp.cells.keys()]
+    .filter((i) => sp.population[i]! < TOWN_POPULATION && sp.population[i]! >= 100)
+    .map((i) => {
+      const p = new Vec3d(...settlementPoint(sp, i));
+      const c = sampler.cell(p);
+      const soft = SOFT.has(rockOf(fin.lithology?.[c] ?? 0));
+      const open = fin.forest[c]! / 255 < 0.35;
+      const river = (sp.flags[i]! & SETTLEMENT_RIVER) !== 0;
+      return { i, p, soft, hills: hills(i), open, pre: +soft + +hills(i) + +open + +river };
+    })
+    .sort((a, b) => b.pre - a.pre || b.p.dot(main) - a.p.dot(main))
+    .slice(0, Number(env.RAMBLE_CANDIDATES ?? 24));
+  const ring = (c: Readonly<Vec3d>, radius: number, step: number) => {
+    const out: Vec3d[] = [];
+    for (let r = step; r <= radius; r += step)
+      for (let h = 0; h < 32; h++) out.push(sampler.offset(c, (h * Math.PI) / 16, r));
+    return out;
+  };
+  type Village = {
+    i: number;
+    p: Vec3d;
+    score: number;
+    notes: string[];
+    glaciation: number;
+    soft: boolean;
+  };
+  const villages: Village[] = [];
+  for (const v of candidates) {
+    T.clear();
+    await T.cover([v.p], 3000, R);
+    const around = ring(v.p, 500, 100);
+    const fields = around.filter((q) => T.forest(q) < 0.3 && !T.water(q)).length / around.length;
+    const river = ring(v.p, 2000, 50).some((q) => T.river(q));
+    const glaciation = T.glaciation(v.p);
+    const glaciated = glaciation >= 0.3;
+    const notes: string[] = [];
+    if (!glaciated && !v.soft) notes.push('neither glaciated nor on soft rock');
+    if (!v.hills) notes.push('not in hill country');
+    if (fields < 0.6) notes.push(`fields round it only ${(fields * 100).toFixed(0)}% open`);
+    if (!river) notes.push('no river within 2 km');
+    const score =
+      +(glaciated || v.soft) + +glaciated * 0.5 + +v.hills + Math.min(1, fields / 0.6) + +river;
+    villages.push({ i: v.i, p: v.p, score, notes, glaciation, soft: v.soft });
+  }
+  villages.sort((a, b) => b.score - a.score);
+  if (!villages.length) throw new Error('No village for the ramble');
+  /** The ramble from village v: its way points, legs, what is missing and a score. */
+  const layout = async (village: Village) => {
+    const v = { ...village, notes: [...village.notes] };
+    T.clear();
+    await T.cover([v.p], 4000, R);
+    const dist = (a: Readonly<Vec3d>, b: Readonly<Vec3d>) =>
+      Math.acos(Math.max(-1, Math.min(1, a.dot(b)))) * R;
+    const way: Vec3d[] = [v.p.clone()];
+    const legs: string[] = [];
+    const goTo = (q: Vec3d) => way.push(q);
+    const here = () => way[way.length - 1]!;
+    const heading = () => bearing(way[way.length - 2] ?? here(), here());
+    /** Points every `step` m on a straight line of `length` m from p on heading h. */
+    const line = (p: Readonly<Vec3d>, h: number, length: number, step = 25) => {
+      const out: Vec3d[] = [];
+      for (let d = step; d <= length + 1e-6; d += step) out.push(sampler.offset(p, h, d));
+      return out;
+    };
+    const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / Math.max(1, v.length);
+
+    const villageRivers = ring(v.p, 2500, 50).filter((q) => T.river(q));
+    const nearestRiver = (q: Readonly<Vec3d>) =>
+      villageRivers.length ? Math.min(...villageRivers.map((r) => dist(q, r))) : Infinity;
+    // ---- 1. 500 m along the village's road or track between fields: the line least wooded.
+    let road: { pts: Vec3d[]; forest: number; cls: string } | null = null;
+    for (const [net, cls] of [
+      [graph.roads, 'road'],
+      [graph.tracks, 'track'],
+    ] as const) {
+      for (let k = 0; k < net.count; k++) {
+        const a = net.offsets[k]!;
+        const b = net.offsets[k + 1]! - 1;
+        for (const [from, dir] of [
+          [a, 1],
+          [b, -1],
+        ] as const) {
+          const p0 = new Vec3d(
+            net.points[from * 3]!,
+            net.points[from * 3 + 1]!,
+            net.points[from * 3 + 2]!,
+          );
+          if (dist(p0, v.p) > 150) continue;
+          // Walk the polyline 500 m from the village.
+          const pts: Vec3d[] = [];
+          let left = 500;
+          let prev = v.p.clone();
+          for (let q = from + dir; q >= a && q <= b && left > 0; q += dir) {
+            const pq = new Vec3d(
+              net.points[q * 3]!,
+              net.points[q * 3 + 1]!,
+              net.points[q * 3 + 2]!,
+            );
+            const seg = dist(prev, pq);
+            const h = bearing(prev, pq);
+            for (const x of line(prev, h, Math.min(seg, left))) pts.push(x);
+            left -= seg;
+            prev = pq;
+          }
+          if (pts.length < 10) continue;
+          // Least wooded, and toward the river the walk will cross.
+          const forest =
+            mean(pts.map((q) => T.forest(q))) +
+            Math.min(2000, nearestRiver(pts[pts.length - 1]!)) / 2000;
+          if (!road || forest < road.forest) road = { pts, forest, cls };
+        }
+      }
+    }
+    if (road) {
+      for (const q of road.pts) goTo(q);
+      legs.push(`${(road.pts.length * 25).toFixed(0)} m along its ${road.cls}`);
+    } else {
+      v.notes.push('no road or track leaves it');
+      for (const q of line(v.p, 0, 500)) goTo(q);
+      legs.push('500 m north (no road)');
+    }
+
+    // ---- 2. 600 m over open ground past the most forms the detector finds, toward a river.
+    const forms = detectForms(here(), 1500, T, R, { cover: T, route: [here()] });
+    const formPts = forms
+      .filter((f) => ['rise', 'hollow', 'pond'].includes(f.kind))
+      .map((f) => ({ p: new Vec3d(...f.point), kind: f.kind }));
+    const riverPts = ring(here(), 2500, 50).filter((q) => T.river(q));
+    const riverDistance = (q: Readonly<Vec3d>) =>
+      riverPts.length ? Math.min(...riverPts.map((r) => dist(q, r))) : Infinity;
+    let open: { h: number; score: number; passed: string[] } | null = null;
+    const back = heading() + Math.PI;
+    for (let k = 0; k < 36; k++) {
+      const h = (k * Math.PI) / 18;
+      const turn = Math.abs(Math.atan2(Math.sin(h - back), Math.cos(h - back)));
+      if (turn < Math.PI / 3) continue;
+      const pts = line(here(), h, 600);
+      if (pts.some((q) => T.water(q) || T.river(q))) continue;
+      const forest = mean(pts.map((q) => T.forest(q)));
+      if (forest > 0.35 || pts.some((q) => T.forest(q) > 0.8)) continue;
+      const passed = formPts.filter((f) => pts.some((q) => dist(q, f.p) < 120));
+      const water = passed.some((f) => f.kind === 'pond' || f.kind === 'hollow');
+      const toRiver = riverDistance(pts[pts.length - 1]!);
+      const score = passed.length + (water ? 3 : 0) - Math.min(4, toRiver / 300);
+      if (!open || score > open.score) open = { h, score, passed: passed.map((f) => f.kind) };
+    }
+    if (open) {
+      for (const q of line(here(), open.h, 600)) goTo(q);
+      const counts = open.passed.reduce<Record<string, number>>(
+        (a, k) => ((a[k] = (a[k] ?? 0) + 1), a),
+        {},
+      );
+      legs.push(
+        `600 m over open ground past ${
+          Object.entries(counts)
+            .map(([k, n]) => `${n} ${k}${n > 1 ? 's' : ''}`)
+            .join(', ') || 'no detected form'
+        }`,
+      );
+      if (!open.passed.some((k) => k === 'pond' || k === 'hollow'))
+        v.notes.push('no pond or dell on the open ground');
+    } else v.notes.push('no open heading for the 600 m');
+
+    // ---- 3. A stream or river crossing: to the nearest river sample and 40 m beyond.
+    const nearRiver = ring(here(), 1500, 25)
+      .filter((q) => T.river(q))
+      .sort((a, b) => dist(here(), a) - dist(here(), b))[0];
+    if (nearRiver) {
+      const h = bearing(here(), nearRiver);
+      const d = dist(here(), nearRiver);
+      for (const q of line(here(), h, d + 40)) goTo(q);
+      legs.push(`${(d + 40).toFixed(0)} m to a river and across it`);
+    } else v.notes.push('no river within 1.5 km of the open ground');
+
+    // ---- 4. 400 m along a forest edge (the wood on the left), from the nearest edge.
+    const left = (p: Readonly<Vec3d>, h: number, d: number) =>
+      sampler.offset(p, h - Math.PI / 2, d);
+    const right = (p: Readonly<Vec3d>, h: number, d: number) =>
+      sampler.offset(p, h + Math.PI / 2, d);
+    const edgeAt = (q: Readonly<Vec3d>) => {
+      if (T.forest(q) >= 0.5) return false;
+      for (let k = 0; k < 8; k++)
+        if (T.forest(sampler.offset(q, (k * Math.PI) / 4, 30)) >= 0.6) return true;
+      return false;
+    };
+    const edge = ring(here(), 1000, 25)
+      .filter(edgeAt)
+      .sort((a, b) => dist(here(), a) - dist(here(), b))[0];
+    if (edge) {
+      const d = dist(here(), edge);
+      if (d > 25) for (const q of line(here(), bearing(here(), edge), d)) goTo(q);
+      // The wood's side: the heading with the wood 30 m to the left.
+      let h = 0;
+      let bestSide = -Infinity;
+      for (let k = 0; k < 24; k++) {
+        const a = (k * Math.PI) / 12;
+        const s = T.forest(left(here(), a, 30)) - T.forest(right(here(), a, 30));
+        if (s > bestSide) {
+          bestSide = s;
+          h = a;
+        }
+      }
+      let along = 0;
+      for (let step = 0; step < 16; step++) {
+        let pick = h;
+        let score = Infinity;
+        for (let k = -6; k <= 6; k++) {
+          const a = h + (k * Math.PI) / 36;
+          const q = sampler.offset(here(), a, 25);
+          const s =
+            Math.abs(T.forest(left(q, a, 30)) - 1) +
+            T.forest(right(q, a, 30)) +
+            T.forest(q) +
+            (T.water(q) ? 5 : 0) +
+            0.02 * Math.abs(k);
+          if (s < score) {
+            score = s;
+            pick = a;
+          }
+        }
+        h = pick;
+        goTo(sampler.offset(here(), h, 25));
+        along += 25;
+      }
+      legs.push(`${d > 25 ? `${d.toFixed(0)} m to a forest edge, ` : ''}${along} m along it`);
+    } else v.notes.push('no forest edge within 1 km of the crossing');
+
+    // ---- 5. 300 m up to a crest where the sight distance grows the most.
+    const sample = (p: Vec3d, h: number) => {
+      const s = routeSamples([p, sampler.offset(p, h, 10)], R)[0]!;
+      return sightDistance(s, T.height(p), T, R);
+    };
+    let climb: { h: number; gain: number; rise: number; from: number; to: number } | null = null;
+    const start = here();
+    const sight0 = sample(start, heading());
+    for (let k = 0; k < 24; k++) {
+      const h = (k * Math.PI) / 12;
+      const pts = line(start, h, 300);
+      const end = pts[pts.length - 1]!;
+      const rise = T.height(end) - T.height(start);
+      if (rise < 3 || pts.some((q) => T.water(q))) continue;
+      const to = sample(end, h);
+      const gain = to / Math.max(10, sample(pts[pts.length - 3]!, h));
+      if (!climb || gain * Math.min(1, to / 1000) > climb.gain * Math.min(1, climb.to / 1000))
+        climb = { h, gain, rise, from: sight0, to };
+    }
+    if (climb) {
+      for (const q of line(start, climb.h, 300)) goTo(q);
+      legs.push(
+        `300 m up ${climb.rise.toFixed(0)} m to a crest where the sight distance grows to ${climb.to.toFixed(0)} m`,
+      );
+      if (climb.to < 1000) v.notes.push('no reveal over 1 km at the crest');
+    } else v.notes.push('no rise within 300 m at the end');
+
+    let total = 0;
+    for (let k = 1; k < way.length; k++) total += dist(way[k - 1]!, way[k]!);
+    // The village's criteria, the legs found, and a length near 2 km (P-039: 1.8 to 2.2 km).
+    const score =
+      v.score -
+      v.notes.length +
+      village.notes.length +
+      5 -
+      Math.max(0, Math.abs(total - 2000) - 200) / 300;
+    return { v, way, legs, total, score };
+  };
+  let best: Awaited<ReturnType<typeof layout>> | null = null;
+  for (const village of villages.slice(0, Number(env.RAMBLE_TRIES ?? 16))) {
+    const r = await layout(village);
+    console.log(
+      `ramble: village ${village.i}: score ${r.score.toFixed(2)}, ${r.total.toFixed(0)} m; ${r.legs.join('; ')}; missing: ${r.v.notes.join('; ') || 'nothing'}`,
+    );
+    if (!best || r.score > best.score + 1e-9) best = r;
+  }
+  const { v, way, legs } = best!;
+  const dist = (a: Readonly<Vec3d>, b: Readonly<Vec3d>) =>
+    Math.acos(Math.max(-1, Math.min(1, a.dot(b)))) * R;
+  // ---- The keys: every way point, at the run.
+  const speed = 5.5;
+  const keys: BenchKey[] = [];
+  let t = 0;
+  for (let k = 0; k < way.length; k++) {
+    if (k > 0) t += dist(way[k - 1]!, way[k]!) / speed;
+    keys.push(key(t, way[k]!, 2.7, -0.1));
+  }
+  const total = t * speed;
+  const why = [
+    v.glaciation >= 0.3 ? `glaciated (${v.glaciation.toFixed(2)})` : null,
+    v.soft ? 'soft rock' : null,
+  ]
+    .filter(Boolean)
+    .join(', ');
+  const p: BenchPath = {
+    seed,
+    generatorVersion: GENERATOR_VERSION,
+    globalResolution: gres,
+    name: 'ramble',
+    description:
+      `P-039's ramble (WP-2.61) from village ${v.i}${why ? ` (${why})` : ''}: ${legs.join('; ')}; ` +
+      `${total.toFixed(0)} m at ${speed} m/s, the chase camera's eye (2.7 m), 16:00` +
+      (v.notes.length ? `. Missing: ${v.notes.join('; ')}` : ''),
+    hour: 16,
+    keys,
+  };
+  const out = env.OUT ?? join(import.meta.dirname, 'bench', 'paths');
+  mkdirSync(out, { recursive: true });
+  writeFileSync(join(out, 'ramble.json'), JSON.stringify(p, null, 2) + '\n');
+  console.log(`ramble: ${keys.length} keys, ${keys.at(-1)!.t} s; ${p.description}`);
+  synth.dispose();
+}, 3_600_000);
