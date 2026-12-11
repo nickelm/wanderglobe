@@ -17,9 +17,11 @@
  * - **Mouths in the terrain** (`tunnelMouthSegments`): from each face, openings
  *   (`world/edits/openings.ts`) along the bore `TUNNEL.open` m into the hill, inside which the
  *   terrain's fragment shader discards the ground (`RoadShading.openingHole`), so the bore shows and can be
- *   entered; over the apron before each face, the ground standing over the floor too
+ *   entered; over the apron and the cutting before each face, the ground standing over the floor too
  *   (a coarse tile's bank, or a cutting narrower than the bore: a chord whose spring is
- *   negative). Further in, the ground stands above the roof (a tunnel cuts more than
+ *   negative — the cutting's banks are the road corridor's own carve and no walls stand
+ *   there (D-456); the box keeps the cutting's paved floor open over the coarser tiles).
+ *   Further in, the ground stands above the roof (a tunnel cuts more than
  *   TUNNEL_CUT m).
  *
  * Arc lengths `s` are measured along the design line in three dimensions from the run's
@@ -72,21 +74,22 @@ export const TUNNEL = {
 } as const;
 
 /**
- * The walled cutting before each portal (m): along the last `length` m of road, sampled
- * every `step` m, dressed stone walls `thick` m thick at the mouth's formation edge, as high
- * as the cutting is deep there (from the alignment's ground) within `wallMin`..`wallMax`, and
- * none where it is shallower than `none`. The terrain's mesh (24 m between vertices at its
- * finest) cannot draw a cutting a dozen meters wide, so between the walls the terrain opens
- * from just over the floor to `above` m over the walls' tops, and a paved floor lies there.
+ * The open cutting before each portal (m): along the last `length` m of road, sampled
+ * every `step` m, the cut's depth over the floor at each sample (from the alignment's
+ * ground), and no discard box where it is shallower than `least`. The road's corridor and
+ * the mouth's grade (`MOUTH`) carve the cut into the ground and the ground's own banks
+ * hold it — no walls are built (D-456) — but the coarser tiles' chords (24 m and more
+ * between vertices) cannot draw a cutting a dozen meters wide, so a discard box as wide as
+ * the throat (half the bore plus its margin, what the mouth's cone holds flat at the face)
+ * clears the cut's airspace alone: from just over the floor to `above` m over the bank
+ * tops, never the ground beside. The finer tiles draw the banks whole, and the grass on
+ * them stands on drawn ground.
  */
 export const CUTTING = {
   length: 36,
   step: 4,
-  thick: 1.2,
-  wallMin: 2.5,
-  wallMax: 8.3,
-  none: 1.5,
-  above: 40,
+  least: 1.5,
+  above: 2.5,
 } as const;
 
 /** The road before a portal: its cutting's samples from the face out. */
@@ -96,8 +99,8 @@ export interface MouthApproach {
   floor: number[];
   /** Distance (m) of each sample from the face, along the road. */
   d: number[];
-  /** The walls' height over the floor at each sample (m; 0: no wall). */
-  wall: number[];
+  /** The cut's depth over the floor at each sample (m; 0 under `CUTTING.least`). */
+  depth: number[];
   /** Half the cutting's width: the mouth's formation (m). */
   halfWidth: number;
 }
@@ -218,8 +221,8 @@ export function tunnelRecords(al: Alignments): TunnelRecord[] {
 /**
  * The road before portal `end` of `t` (0 the entry, 1 the exit): from the face out along the
  * link, `CUTTING.length` m (or half the way to the next structure along the road) resampled
- * every `CUTTING.step` m or less, with the cutting's
- * walls by its depth there (the alignment's ground less the design).
+ * every `CUTTING.step` m or less, with the cut's depth there (the alignment's ground less
+ * the design).
  */
 export function mouthApproach(
   al: Alignments,
@@ -263,15 +266,13 @@ export function mouthApproach(
     if (run >= length) break;
   }
   const L = Math.max(CUTTING.step, length);
-  const out: MouthApproach = { points: [], floor: [], d: [], wall: [], halfWidth };
+  const out: MouthApproach = { points: [], floor: [], d: [], depth: [], halfWidth };
   const push = (p: Vec3d, z: number, g: number, d: number) => {
     out.points.push(p);
     out.floor.push(z);
     out.d.push(d);
     const cut = g - z;
-    out.wall.push(
-      cut < CUTTING.none ? 0 : Math.min(CUTTING.wallMax, Math.max(CUTTING.wallMin, cut)),
-    );
+    out.depth.push(cut < CUTTING.least ? 0 : cut);
   };
   push(line[0]!.p.clone(), line[0]!.z, line[0]!.g, 0);
   let d = 0;
@@ -452,11 +453,22 @@ export function tunnelMouthSegments(records: readonly TunnelRecord[], R: number)
       const ap = t.approaches[dir === 1 ? 0 : 1];
       if (ap) {
         for (let q = 0; q + 1 < ap.points.length; q++) {
-          const top = Math.min(ap.wall[q]!, ap.wall[q + 1]!);
+          const top = Math.min(ap.depth[q]!, ap.depth[q + 1]!);
           if (top <= 0) break;
           const a0 = ap.points[q + 1]!.clone().scale((R + ap.floor[q + 1]!) / R);
           const b0 = ap.points[q]!.clone().scale((R + ap.floor[q]!) / R);
-          out.push(OPENING_KIND.cutting, a0, b0, ap.halfWidth, -(top + CUTTING.above), plug);
+          // The box clears the throat alone: as wide as the cone holds the formation at the
+          // face (half the bore plus its margin), not the whole mouth — past that the carved
+          // road's edge draws under the paving, and a wider box opens a slot at its edge, on
+          // the terrain's backfaces (D-456).
+          out.push(
+            OPENING_KIND.cutting,
+            a0,
+            b0,
+            t.halfWidth + TUNNEL.holeMargin,
+            -(top + CUTTING.above),
+            plug,
+          );
         }
       } else {
         const outer = Math.max(0, Math.min(t.s.at(-1)!, face - dir * TUNNEL.apron));
@@ -469,7 +481,12 @@ export function tunnelMouthSegments(records: readonly TunnelRecord[], R: number)
         const s1 = face + dir * (k + 1) * d;
         const a = tunnelPoint(t, s0, R).scale(1 / R);
         const b = tunnelPoint(t, s1, R).scale(1 / R);
-        out.push(OPENING_KIND.bore, a, b, t.halfWidth, TUNNEL.spring, plug);
+        // The GPU grows an arched passage by OPENING.margin all round, so the chords hold
+        // half the bore less the margin and the discard keeps to the bore's own width: at
+        // the lining the rough walls stand at it exactly (the rings' jitter fades in from
+        // zero), and a wider discard opens a rim past them, on the raw hill's backfaces —
+        // the sky showing through the mouth's edge (D-456).
+        out.push(OPENING_KIND.bore, a, b, t.halfWidth - OPENING.margin, TUNNEL.spring, plug);
       }
     }
   }
@@ -479,7 +496,7 @@ export function tunnelMouthSegments(records: readonly TunnelRecord[], R: number)
 /**
  * The layered ground's interiors of `records` (`world/edits/ground.ts`, D-111): each bore's floor
  * along its design line between its faces, its apron (or a short overlap with its cutting) past
- * each face, each walled cutting's paved floor and walls, and the mouths' openings.
+ * each face, each cutting's paved floor, and the mouths' openings.
  */
 export function tunnelInteriors(records: readonly TunnelRecord[], R: number): GroundInteriors {
   /** A bore's floor runs this far (m) into the cutting before a face, so the two overlap. */
@@ -503,9 +520,7 @@ export function tunnelInteriors(records: readonly TunnelRecord[], R: number): Gr
       .map((ap) => ({
         points: ap.points,
         floor: ap.floor,
-        wall: ap.wall,
         halfWidth: ap.halfWidth,
-        thick: CUTTING.thick,
         pave: TUNNEL.pave,
       })),
   );

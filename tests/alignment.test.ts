@@ -18,12 +18,14 @@ import {
   earthworks,
   fitPlan,
   joinTunnels,
+  openShortBores,
   steepTunnelProfile,
   STRUCTURE,
   structureAt,
   TUNNEL_CUT,
   TUNNEL_GRADE,
   TUNNEL_JOIN,
+  TUNNEL_MIN_RUN,
 } from '../src/world/networks/alignment';
 import type { Structure } from '../src/world/networks/alignment';
 
@@ -236,5 +238,51 @@ describe('joined tunnels', () => {
     // A gap longer than TUNNEL_JOIN stays a cutting.
     expect(TUNNEL_JOIN).toBeLessThan(50);
     expect(run(20, 4).slice(3, 7)).toEqual([C, C, C, C]);
+  });
+});
+
+describe('short bores open as cuttings (D-457)', () => {
+  const T = STRUCTURE.Tunnel;
+  const C = STRUCTURE.Corridor;
+  // Samples 10 m apart.
+  const s = Array.from({ length: 12 }, (_, i) => i * 10);
+  const design = s.map(() => 100);
+
+  it('opens a bore shorter than TUNNEL_MIN_RUN and keeps a longer one', () => {
+    // A 20 m run, then a 50 m one.
+    const st = [C, T, T, C, C, C, T, T, T, T, T, C] as Structure[];
+    openShortBores(st, s);
+    expect(st.slice(1, 3)).toEqual([C, C]);
+    expect(st.slice(6, 11)).toEqual([T, T, T, T, T]);
+  });
+
+  it('measures the run by arc length, not by points', () => {
+    // Two points 45 m apart keep their bore; two points 15 m apart open.
+    const wide = [0, 10, 55, 100, 115, 130] as const;
+    const st = [C, T, T, C, T, T] as Structure[];
+    openShortBores(st, wide);
+    expect(st.slice(1, 3)).toEqual([T, T]);
+    expect(st.slice(4, 6)).toEqual([C, C]);
+  });
+
+  it('lets the join take a demoted stretch back across a deep cleft', () => {
+    // A 40 m bore, a cleft cut over 15 m deep with a 10 m bore in it, then a 30 m
+    // bore 35 m on: the short one opens, and the join takes the whole cleft —
+    // demoted stretch included — back into one bore.
+    const wide = [0, 10, 20, 30, 40, 50, 60, 70, 80, 85, 115, 125] as const;
+    const st = [C, T, T, T, T, T, C, T, C, T, T, C] as Structure[];
+    const ground = st.map((v, i) =>
+      i === 6 || i === 8 ? 130 : i === 7 ? 135 : v === T ? 140 : 110,
+    );
+    openShortBores(st, wide);
+    expect(st[7]).toBe(C);
+    joinTunnels(st, wide, design, ground);
+    expect(st.slice(1, 11)).toEqual([T, T, T, T, T, T, T, T, T, T]);
+  });
+
+  it('sits between the silly bores and the pass bores of the measured seed', () => {
+    // Seed 1983's bores: 7.5 m, 12.2 m, then a cluster at about 48 m (tools/bores.preview.ts).
+    expect(TUNNEL_MIN_RUN).toBeGreaterThan(12.2);
+    expect(TUNNEL_MIN_RUN).toBeLessThan(47.8);
   });
 });

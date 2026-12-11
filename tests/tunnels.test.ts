@@ -14,6 +14,9 @@ import {
   chunksNear,
   dressingParts,
   PORTAL_DEPTH,
+  portalPlacement,
+  roughRing,
+  THROAT,
   tunnelChunks,
   tunnelKey,
 } from '../src/render/world/infra/tunnelKit';
@@ -28,6 +31,7 @@ import {
   tunnelPoint,
   tunnelRecords,
 } from '../src/world/networks/tunnels';
+import { OPENING } from '../src/world/edits/openings';
 import type { TunnelRecord } from '../src/world/networks/tunnels';
 import { mouthBuffer, TunnelTables } from '../src/render/world/infra/tunnelTables';
 import { MATERIAL } from '../src/workers/materialKit';
@@ -151,7 +155,7 @@ describe('the bore', () => {
           expect(p.length() - R - tunnelFloor(t, s)).toBeCloseTo(0, 1);
         }
         // Inside the profile's rough envelope.
-        // The jambs and the cutting's walls stand a meter into the ground (on its grade).
+        // The jambs stand a meter into the ground (on its grade).
         expect(h).toBeGreaterThan(-1.6);
         // Under the portal's cornice, 8.8 m up.
         expect(h).toBeLessThan(8.9);
@@ -170,6 +174,92 @@ describe('the bore', () => {
     const short = { ...t, portals: [100, 116] as [number, number], length: 16 };
     expect(boreRings(short).s).toEqual([]);
     expect(boreRings(short).lining).toBe(8);
+  });
+
+  it('holds its first rings in each lining\'s chord frame, just outside the opening (D-463)', () => {
+    // The throat: the lining is a straight tube on its middle station's frame while the
+    // bore curves, so the rock's first ring runs in that frame, THROAT.margin outside
+    // the spec's opening — no window at the lining's rim, no face coinciding with the
+    // soffit — and past the throat the rings are the bore's own curve again.
+    const key = tunnelKey(1983, t);
+    const rings = boreRings(t);
+    const chunks = tunnelChunks(t, 0, R);
+    for (const mouth of [0, 1] as const) {
+      const face = t.portals[mouth]!;
+      const dir = mouth === 0 ? 1 : -1;
+      const c = chunks[mouth === 0 ? 0 : chunks.length - 1]!;
+      const g = buildTunnelChunk(t, c, R, key);
+      const place = portalPlacement(t, face, dir, rings.lining, R);
+      const sMid = face + (dir * rings.lining) / 2;
+      // The lining's frame: the placement's axes, the across one unscaled and the along
+      // one turned to the bore's arc (the placement runs into the hill at an exit).
+      const right = place.x.clone().normalize();
+      const up = place.y.clone();
+      const along = place.z.clone().scale(dir).normalize();
+      const inLining = (v: number, s: number, u: number, h: number) => {
+        const p = new Vec3d(
+          g.origin.x + g.position[v * 3]!,
+          g.origin.y + g.position[v * 3 + 1]!,
+          g.origin.z + g.position[v * 3 + 2]!,
+        );
+        return p
+          .clone()
+          .sub(place.at)
+          .addScaled(along, -(s - sMid))
+          .addScaled(right, -u)
+          .addScaled(up, -h)
+          .length();
+      };
+      const first = mouth === 0 ? rings.s[0]! : rings.s.at(-1)!;
+      let ring = 0;
+      let crown = 0;
+      let walls = 0;
+      for (let v = 0; v < g.triangles * 3; v++) {
+        if (g.material[v] !== MATERIAL.bore) continue;
+        const [s, u, h] = [g.bore[v * 3]!, g.bore[v * 3 + 1]!, g.bore[v * 3 + 2]!];
+        if (Math.abs(s - first) >= 1e-4) continue;
+        // In the lining's own frame, at the profile the vertex records.
+        expect(inLining(v, s, u, h)).toBeLessThan(5e-3);
+        if (Math.abs(u) < 0.5) {
+          // The crown: the margin straight up.
+          expect(h - crownHeight(t.halfWidth)).toBeCloseTo(THROAT.margin, 2);
+          crown++;
+        } else if (Math.abs(u) > t.halfWidth - 0.5) {
+          // The walls: the margin straight out.
+          expect(Math.abs(u) - t.halfWidth).toBeCloseTo(THROAT.margin, 2);
+          walls++;
+        }
+        ring++;
+      }
+      expect(ring).toBeGreaterThan(10);
+      expect(crown).toBeGreaterThan(2);
+      expect(walls).toBeGreaterThan(4);
+    }
+    // Between the throats the blend is the identity: a ring well inside is the plain
+    // placement of its rough profile, to the vertex.
+    const kMid = Math.floor(rings.s.length / 2);
+    const sMid = rings.s[kMid]!;
+    const fr = tunnelFrame(t, sMid);
+    const rough = roughRing(key, t.halfWidth, kMid, rings.s.length - 1, sMid);
+    const plain = rough.map(([u, v, ds]) =>
+      tunnelPoint(t, sMid, R, v).addScaled(fr.r, u).addScaled(fr.f, ds),
+    );
+    const cMid = chunks.find((c) => c.r0 <= kMid && kMid <= c.r1)!;
+    const gMid = buildTunnelChunk(t, cMid, R, key);
+    let hits = 0;
+    for (let v = 0; v < gMid.triangles * 3; v++) {
+      if (gMid.material[v] !== MATERIAL.bore) continue;
+      const s = gMid.bore[v * 3]!;
+      if (Math.abs(s - sMid) >= 0.45) continue;
+      const p = new Vec3d(
+        gMid.origin.x + gMid.position[v * 3]!,
+        gMid.origin.y + gMid.position[v * 3 + 1]!,
+        gMid.origin.z + gMid.position[v * 3 + 2]!,
+      );
+      expect(plain.some((w) => w.distanceTo(p) < 1e-3)).toBe(true);
+      hits++;
+    }
+    expect(hits).toBeGreaterThanOrEqual(30);
   });
 
   it('is seeded: the same key builds the same rock, another key other rock', () => {
@@ -345,10 +435,15 @@ describe('torches', () => {
           .sub(tunnelPoint(t, s, R))
           .dot(r);
         sides.push(Math.sign(u));
-        // On the wall, inset by the bracket.
+        // On the wall, inset by the bracket. Under a lining the bracket follows the
+        // lining's chord frame (D-463), so its flame's foot takes that frame's tilt
+        // against the floor; between the throats it stands at its designed height.
         expect(Math.abs(u)).toBeGreaterThan(t.halfWidth - 1.3);
         expect(Math.abs(u)).toBeLessThan(t.halfWidth + 0.5);
-        expect(foot.length() - R - tunnelFloor(t, s)).toBeCloseTo(TUNNEL.torchHeight, 1);
+        const over = foot.length() - R - tunnelFloor(t, s);
+        const throat =
+          s < t.portals[0] + 14 || s > t.portals[1] - 14;
+        expect(Math.abs(over - TUNNEL.torchHeight)).toBeLessThan(throat ? 0.15 : 0.05);
       }
     }
     expect(sides).toHaveLength(l.count);
@@ -371,17 +466,17 @@ describe('the mouths in the terrain', () => {
     expect(fronts).toBe(2 * (t.approaches[0]!.points.length - 1));
     const at = (i: number) =>
       new Vec3d(mouths.data[i]!, mouths.data[i + 1]!, mouths.data[i + 2]!).scale(R);
-    // The entry's cutting ends at its face; its top is the walls' plus CUTTING.above.
+    // The entry's cutting ends at its face; its box opens to the cut's depth plus CUTTING.above.
     const ap = t.approaches[0]!;
     expect(at(3).distanceTo(tunnelPoint(t, t.portals[0], R))).toBeLessThan(0.05);
-    expect(-mouths.data[7]!).toBeCloseTo(Math.min(ap.wall[0]!, ap.wall[1]!) + CUTTING.above, 6);
-    expect(mouths.data[6]).toBe(ap.halfWidth);
+    expect(-mouths.data[7]!).toBeCloseTo(Math.min(ap.depth[0]!, ap.depth[1]!) + CUTTING.above, 6);
+    expect(mouths.data[6]).toBe(t.halfWidth + TUNNEL.holeMargin);
     const k = fronts / 2;
     expect(at(k * 8).distanceTo(tunnelPoint(t, t.portals[0], R))).toBeLessThan(0.05);
     expect(
       at((k + 2) * 8 + 3).distanceTo(tunnelPoint(t, t.portals[0] + TUNNEL.open, R)),
     ).toBeLessThan(0.05);
-    expect(mouths.data[k * 8 + 6]).toBe(t.halfWidth);
+    expect(mouths.data[k * 8 + 6]).toBe(t.halfWidth - OPENING.margin);
     expect(mouths.data[k * 8 + 7]).toBe(TUNNEL.spring);
   });
 
@@ -440,14 +535,15 @@ describe('the mouths in the terrain', () => {
     );
   });
 
-  it('pave and wall the cutting before each portal', () => {
+  it('pave the open cutting before each portal', () => {
     const [c] = tunnelChunks(t, 0, R);
     const g = buildTunnelChunk(t, c!, R, 1);
     const ap = t.approaches[0]!;
     expect(ap.d.at(-1)).toBeCloseTo(CUTTING.length, 6);
     expect(ap.halfWidth).toBe(FORMATION_HALF_WIDTH.main);
-    // The cutting is deep before the portal: walls as high as they go.
-    expect(ap.wall[0]).toBe(CUTTING.wallMax);
+    // The cutting is deep before the portal: its depth runs unclamped to the hill
+    // (the WP-2.35b walls stood at most 8.3 m).
+    expect(ap.depth[0]!).toBeGreaterThanOrEqual(8.3);
     let paved = 0;
     for (let v = 0; v < g.triangles * 3; v++) {
       const s = g.bore[v * 3]!;

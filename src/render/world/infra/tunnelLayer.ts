@@ -380,7 +380,7 @@ export class TunnelLayer {
       // the per-face tone (the flat Lambert look is retired
       // inside bores, whatever the soft-forms switch): the torches' pools and the sun
       // through a mouth shade round. The kit parts among the bore (the portal's masonry,
-      // the torches' brackets, the cutting's abutments) take the built models' material at
+      // the torches' brackets) take the built models' material at
       // their face's coordinates (D-331), their patch colors with their occlusion; the
       // bore's own rock reads the kit's rock layer below.
       const normal = normalize(attribute('normal', 'vec3')) as V3;

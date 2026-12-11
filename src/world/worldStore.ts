@@ -25,8 +25,13 @@ import type { PlanetParams } from './params';
 import type { World } from './pipeline';
 import type { WeatherPreset } from './weather/presets';
 
-/** Bump whenever generation output changes, so cached worlds are regenerated. */
-export const GENERATOR_VERSION = 19;
+/**
+ * Bump whenever generation output changes, so cached worlds are regenerated. 20: the mouths'
+ * re-cut, the throat, the short bores and the ramps' tree clearings (WP-2.83a). 19 was claimed
+ * by both this branch (D-457) and WP-2.87 on main (the named relief), so worlds cached at
+ * either 19 regenerate.
+ */
+export const GENERATOR_VERSION = 20;
 
 /** The database, its version and its object stores (tools/browser/page.mjs opens the same). */
 export const DB_NAME = 'wanderglobe-worlds';
