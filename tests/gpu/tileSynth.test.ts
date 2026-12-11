@@ -21,6 +21,7 @@ import {
   decodeStrata,
   HILL_COUNTRY_GENERATOR_11,
   MAX_BAKED_LEVEL,
+  MICRO_RELIEF_GENERATOR_20,
   NO_LAKE,
   TILE_SYNTH_TUNING,
   TileSynthesizer,
@@ -669,6 +670,58 @@ describe.skipIf(!gpu)('tile synthesis (GPU)', async () => {
     // 3 of 12 steeper by 1.4 to 3.4 times, two more 1.3 times, just short of the bar.
     expect(steeper).toBeGreaterThanOrEqual(Math.ceil(keys.length / 4));
     expect(gentler).toBeLessThanOrEqual(1);
+    older.dispose();
+  });
+  it('adds relief at 50 to 500 m within its limits (WP-2.62)', async () => {
+    // Lowland tiles of the default world with the band-pass gain and the hollows, and without.
+    const n = g!.n;
+    const dirOf = (c: number) =>
+      cubeFaceUvToDirection(
+        Math.floor(c / (n * n)) as CubeFace,
+        ((c % n) + 0.5) / n,
+        ((Math.floor(c / n) % n) + 0.5) / n,
+      );
+    const keys: TileKey[] = [];
+    for (let c = 0; c < g!.height.length && keys.length < 12; c += 997) {
+      const h = g!.height[c]!;
+      if (h > 40 && h < 600 && g!.finish.drainage.lakeDepth[c]! <= 0)
+        keys.push(tileForDirection(dirOf(c), MAX_BAKED_LEVEL));
+    }
+    const older = new TileSynthesizer(g!.grid, {
+      ...synthOptions!,
+      tuning: MICRO_RELIEF_GENERATOR_20,
+    });
+    const [now, before] = [await synth!.generate(keys), await older.generate(keys)];
+    expect(gpu!.errors).toEqual([]);
+    const spacing = ((Math.PI / 2) * params.radius) / (TILE_TEXELS << MAX_BAKED_LEVEL);
+    const slopes = (h: Float32Array) => {
+      const v: number[] = [];
+      for (let y = 1; y < TILE_TEXELS - 1; y++)
+        for (let x = 1; x < TILE_TEXELS - 1; x++) {
+          const gx = h[tileSampleIndex(x + 1, y)]! - h[tileSampleIndex(x - 1, y)]!;
+          const gy = h[tileSampleIndex(x, y + 1)]! - h[tileSampleIndex(x, y - 1)]!;
+          v.push(Math.hypot(gx, gy) / (2 * spacing));
+        }
+      return v.sort((a, b) => a - b);
+    };
+    let steeper = 0;
+    let newlySteep = 0;
+    const changes: number[] = [];
+    for (let t = 0; t < keys.length; t++) {
+      const a = slopes(before[t]!.height);
+      const b = slopes(now[t]!.height);
+      const p95 = (v: number[]) => v[Math.floor(v.length * 0.95)]!;
+      if (p95(b) > p95(a) * 1.1 + 0.002) steeper++;
+      // No slope over 45° where there was none.
+      if (b[b.length - 1]! > 1 && a[a.length - 1]! <= 1) newlySteep++;
+      for (let i = 0; i < TILE_STRIDE * TILE_STRIDE; i++)
+        changes.push(Math.abs(now[t]!.height[i]! - before[t]!.height[i]!));
+    }
+    changes.sort((a, b) => a - b);
+    // P-039's limit: at most 25 m at the 95th percentile.
+    expect(changes[Math.floor(changes.length * 0.95)]!).toBeLessThanOrEqual(25);
+    expect(steeper).toBeGreaterThanOrEqual(Math.ceil(keys.length / 4));
+    expect(newlySteep).toBe(0);
     older.dispose();
   });
 });
