@@ -853,6 +853,22 @@ P-039 (D-307, D-309): the interest metric (`src/world/graph/interest.ts`: record
 
 **Done when:** P-039's appendix holds the five seeds' zone tables and the paths' numbers, and a synthetic route with a feature every 60 m scores a median gap of 11 s.
 
+**Handed over** 2026-12-11 (branch `claude/vigilant-bohr-26kl2c`).
+
+- **Built.**
+  - The metric, `src/world/graph/interest.ts`: records from the graph, the detector, beats with habituation, reveals, gaps, the quiet share with its exception, coverage and variety. Its readings of P-039 are D-466.
+  - `tests/interest.test.ts`: a feature every 60 m scores G50 = 60/5.5 s.
+  - `tools/interest.preview.ts` over the level-6 tiles (D-468), with `CANOPY=0` (D-467).
+  - The `ramble` path, laid out by `tools/bench.paths.preview.ts -t ramble` (D-469; no forest edge was found).
+  - The metric in both runners (`src/app/bench/interestBench.ts`; `INTEREST=0` and `?benchInterest=0` skip it).
+  - The appearance factor in the headless runner (`src/app/bench/appearance.ts`, D-470).
+- **Result.**
+  - No zone of 40 on five seeds meets G90 ≤ 20 s and Q ≤ 15%. The median G90 is 142 s with the canopy and 76 s without it.
+  - `ramble` scores G50 14.5 s, G90 68.2 s and Q 81%.
+  - CDLOD draws a form of wavelength λ out to about 53 λ, beyond the distance at which the metric's forms become legible.
+  - P-039's appendix has the tables.
+- **Changes no world.**
+
 ### WP-2.62 Relief at 50 to 500 m
 
 P-039 (D-310): the band-pass gain and the spurs and hollows along the fall line in the tile kernel, with their CPU twin and limits (slopes under 45° on soft ground, none in channels, floodplains, folds and corridors, at most 25 m at the 95th percentile). A `GENERATOR_VERSION` bump; roads aligned anew; the bench paths laid out again.
