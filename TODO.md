@@ -181,6 +181,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - D-456 to D-457: `wp-2.83a-mouths`, WP-2.83a, the mouths' re-cut (the retaining walls to go, openings cut into the ground, the portal sliver) and the short bores' blast cuts, 2026-12-11.
 - D-463 to D-465: `wp-2.83a-mouths`, WP-2.83a, the throat at each mouth (the bore's first rings meeting the lining's rim, closing the portal's sliver), 2026-12-11.
 - D-466 to D-470: `claude/vigilant-bohr-26kl2c`, WP-2.61, the interest baseline (P-039), 2026-12-11.
+- D-471 to D-473: `wp-2.83a-mouths`, WP-2.83a's follow-ups: the mouths' cuttings' tree clearings (D-471) and the steep road before a ramp (D-472, open), 2026-12-11.
 - WP-2.83 to WP-2.84: `wp-2.83-interiors`, the tunnels' interiors — the floors' kit layers, the interior dressing, and the observer's underground collision riding along (Niklas, 2026-12-10, after the WP-2.82 handover), 2026-12-10.
 
 ## Known Gaps
