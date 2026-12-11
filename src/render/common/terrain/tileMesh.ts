@@ -405,9 +405,9 @@ function bedGradient(
  * interpolates s at τ = 0 between the samples of its 3 × 3 that bracket it (or from the nearest
  * at a slope of one where none does), and the four blend bilinearly, so the value is continuous.
  * Where the layered rock's remap steepens a riser between samples, s follows the beds through it
- * rather than the samples' squares. Samples of another rock code than the nearest's are left
- * out. Without `bed` (no record) the bed plane is taken level. The detail kernel's `strataAt` is
- * its twin. 0 without strata or where the nearest sample has no rock code.
+ * rather than the samples' squares. Samples of another rock code than the point's
+ * (`strataCodeAt`) are left out. Without `bed` (no record) the bed plane is taken level. The detail kernel's `strataAt` is
+ * its twin. 0 without strata or where the point's code is none.
  */
 export function strataAt(
   data: TileData,
@@ -426,13 +426,7 @@ export function strataAt(
   const y0 = Math.min(hi - 1, Math.floor(y));
   const tx = x - x0;
   const ty = y - y0;
-  const near = decodeStrata(
-    st[
-      (Math.min(TILE_TEXELS, Math.max(0, Math.round(fy))) + TILE_BORDER) * TILE_STRIDE +
-        Math.min(TILE_TEXELS, Math.max(0, Math.round(fx))) +
-        TILE_BORDER
-    ]!,
-  ).code;
+  const near = strataCodeAt(st, x0, y0, tx, ty);
   if (near === 0) return 0;
   const [gx, gy] = bed && near < STRATA_INTRUSION ? bedGradient(data, x, y, near - 1, bed) : [0, 0];
   // The 4 × 4 samples from (x0 − 1, y0 − 1): τ and s, NaN where the code differs.
@@ -462,8 +456,39 @@ export function strataAt(
     sum += w * bracketS(tau, sv, ca, cb);
     wsum += w;
   }
-  // The nearest sample has the code and a weight of at least a quarter, so wsum > 0.
+  // A corner with a weight holds the code (its weights sum to a quarter at least), so wsum > 0.
   return encodeStrata(sum / wsum, near);
+}
+
+/**
+ * The rock code at a point of the data, in square (x0, y0) at (tx, ty) within it (WP-2.88, D-450):
+ * of the four samples round it, the code whose bilinear weights sum highest (the first on a tie),
+ * so where two codes meet the line between them runs through the samples' squares, not along
+ * their edges as the nearest sample's code did. The detail kernel's `strataNear` is its twin.
+ */
+export function strataCodeAt(
+  st: Uint32Array,
+  x0: number,
+  y0: number,
+  tx: number,
+  ty: number,
+): number {
+  const code = [0, 0, 0, 0];
+  const w = [(1 - tx) * (1 - ty), tx * (1 - ty), (1 - tx) * ty, tx * ty].map(Math.fround);
+  for (let c = 0; c < 4; c++)
+    code[c] = decodeStrata(
+      st[(y0 + (c >> 1) + TILE_BORDER) * TILE_STRIDE + x0 + (c % 2) + TILE_BORDER]!,
+    ).code;
+  for (let c = 1; c < 4; c++)
+    for (let b = 0; b < c; b++)
+      if (code[b] === code[c]) {
+        w[b] = Math.fround(w[b]! + w[c]!);
+        w[c] = -1;
+        break;
+      }
+  let best = 0;
+  for (let c = 1; c < 4; c++) if (w[c]! > w[best]!) best = c;
+  return code[best]!;
 }
 
 /** The strata word of the sample nearest (fx, fy), 0 where it has no rock code (the mesh kernel's). */

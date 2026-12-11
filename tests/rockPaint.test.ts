@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { TILE_BORDER, TILE_STRIDE } from '../src/core/tiles';
 import type { TileData } from '../src/world/gpu/tileSynth';
 import { decodeStrata, encodeStrata, STRATA_INTRUSION } from '../src/world/gpu/tileSynth';
-import { strataAt } from '../src/render/common/terrain/tileMesh';
+import { strataAt, strataCodeAt } from '../src/render/common/terrain/tileMesh';
 import {
   bandFactorCpu,
   columnColors,
@@ -80,6 +80,40 @@ describe('the strata word (WP-2.74)', () => {
     // At a sample's own height and place, its own s.
     const k = (10 + TILE_BORDER) * TILE_STRIDE + 12 + TILE_BORDER;
     expect(decodeStrata(strataAt(data, 12, 10, height[k]!)).s).toBeCloseTo(G(height[k]!), 1);
+  });
+});
+
+describe('the rock code between samples (WP-2.88)', () => {
+  it('takes the code of the larger bilinear share, so the line runs through the squares', () => {
+    // Code 3 on samples with x + y < 20, code 9 beyond: a diagonal edge between samples. The
+    // nearest sample's code drew it as steps along the squares' edges; the shares draw it as a
+    // curve through the squares.
+    const n = TILE_STRIDE * TILE_STRIDE;
+    const strata = new Uint32Array(n);
+    for (let j = 0; j < TILE_STRIDE; j++)
+      for (let i = 0; i < TILE_STRIDE; i++) {
+        const x = i - TILE_BORDER;
+        const y = j - TILE_BORDER;
+        strata[j * TILE_STRIDE + i] = encodeStrata(0, x + y < 20 ? 3 : 9);
+      }
+    const at = (fx: number, fy: number) =>
+      strataCodeAt(
+        strata,
+        Math.floor(fx),
+        Math.floor(fy),
+        fx - Math.floor(fx),
+        fy - Math.floor(fy),
+      );
+    // Square (9, 9): three corners of 3, (10, 10) of 9. At (9.6, 9.6) the nearest sample is
+    // (10, 10), but 9's share is 0.36: 3. Square (10, 9): one corner of 3. At (10.4, 9.3) the
+    // nearest is (10, 9), but 3's share is 0.42: 9.
+    expect(at(9.6, 9.6)).toBe(3);
+    expect(at(9.8, 9.8)).toBe(9);
+    expect(at(10.4, 9.3)).toBe(9);
+    expect(at(10.2, 9.2)).toBe(3);
+    // Far from the edge, the one code.
+    expect(at(3.5, 2.5)).toBe(3);
+    expect(at(25.5, 20.5)).toBe(9);
   });
 });
 

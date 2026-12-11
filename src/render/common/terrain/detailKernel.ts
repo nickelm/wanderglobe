@@ -280,7 +280,7 @@ fn materialAt(fx: f32, fy: f32) -> u32 {
 }
 ${STRATA_WGSL}
 // The strata word at data point (fx, fy) for ground drawn at h (tileMesh.ts, strataAt): s − height
-// bilinear over the four samples of the nearest's rock code, plus h; the nearest's code.
+// bilinear over the four samples of the vertex's rock code (strataNear), plus h; that code.
 // s at tau = 0 over the 3 x 3 round (ca, cb) of the 4 x 4 (tileMesh.ts, bracketS).
 fn bracketS(tau: ptr<function, array<f32, 16>>, sv: ptr<function, array<f32, 16>>, ok: u32, ca: i32, cb: i32) -> f32 {
   var below = -1e30;
@@ -337,10 +337,33 @@ fn strataAt(fx: f32, fy: f32, h: f32, near: u32, g: vec2f) -> u32 {
   }
   return encodeStrata(sum / wsum, near);
 }
+// The rock code at (fx, fy) (tileMesh.ts, strataCodeAt): of the four samples round it, the code
+// whose bilinear weights sum highest, so where two meet the line between them runs through the
+// squares of the samples rather than along their edges (WP-2.88, D-450).
 fn strataNear(fx: f32, fy: f32) -> u32 {
-  let nx = i32(min(f32(TEXELS), max(0.0, floor(fx + 0.5))));
-  let ny = i32(min(f32(TEXELS), max(0.0, floor(fy + 0.5))));
-  return strataCode(sampleAt(nx, ny).w);
+  let lo = f32(-BORDER);
+  let hi = f32(TEXELS + BORDER);
+  let x = min(hi, max(lo, fx));
+  let y = min(hi, max(lo, fy));
+  let x0 = min(hi - 1.0, floor(x));
+  let y0 = min(hi - 1.0, floor(y));
+  let tx = x - x0;
+  let ty = y - y0;
+  var code = array<u32, 4>(0u, 0u, 0u, 0u);
+  var w = array<f32, 4>((1.0 - tx) * (1.0 - ty), tx * (1.0 - ty), (1.0 - tx) * ty, tx * ty);
+  for (var c = 0; c < 4; c++) {
+    code[c] = strataCode(sampleAt(i32(x0) + c % 2, i32(y0) + c / 2).w);
+  }
+  for (var c = 1; c < 4; c++) {
+    for (var b = 0; b < c; b++) {
+      if (code[b] == code[c]) { w[b] += w[c]; w[c] = -1.0; break; }
+    }
+  }
+  var best = 0;
+  for (var c = 1; c < 4; c++) {
+    if (w[c] > w[best]) { best = c; }
+  }
+  return code[best];
 }
 fn depthAt(fx: f32, fy: f32) -> f32 {
   let l = lakeAt(fx, fy);
