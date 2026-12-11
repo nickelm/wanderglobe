@@ -869,6 +869,8 @@ P-039 (D-307, D-309): the interest metric (`src/world/graph/interest.ts`: record
   - P-039's appendix has the tables.
 - **Changes no world.**
 
+**Signed off** 2026-12-11 (Niklas: "Sign off."): D-466 to D-470 hold as recommended. On the G14 (Chromium, NVIDIA, 5121 × 2160; `bench-*-2026-12-11-browser.json`), GPU render time mean and p95: ramble 32.1 ms (40.5), walk 30.1 ms (50.1), ground 31.5 ms (51.2), summit 15.4 ms (33.9); the walk stood at 37.0 ms at this size after WP-2.70. The frame interval's median is 33.3 ms on the three ground paths, so the screen takes every second refresh there (D-413 stays open). The interest numbers agree between the G14's two runners but not with lavapipe: ramble G50 27.3 s, G90 64.5 s, 10 beats on the G14 against 14.5 s, 68.2 s, 11 beats headless on lavapipe; walk G50 18.2 s, G90 44.0 s; ground 31.8 s, 44.9 s. The metric reads the resident tiles, which settle differently on the two machines, so WP-2.62's before and after compare runs from one machine.
+
 ### WP-2.62 Relief at 50 to 500 m
 
 P-039 (D-310): the band-pass gain and the spurs and hollows along the fall line in the tile kernel, with their CPU twin and limits (slopes under 45° on soft ground, none in channels, floodplains, folds and corridors, at most 25 m at the 95th percentile). A `GENERATOR_VERSION` bump; roads aligned anew; the bench paths laid out again.

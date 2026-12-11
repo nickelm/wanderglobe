@@ -2379,7 +2379,7 @@ The wiring (`worldScene.ts`, `observerLayersAt`, beside the chase camera's `chas
 
 **Decision** (Niklas, 2026-12-11, running the merged branch: “Tunnel sooner sounds good (but it needs to terraform the terrain, not just a hole in it; we can have a hole where there is actually an entrance, but around it there should be deformation).”). (b), tunnel sooner, with the mouth's ground part of the package: the terrain round a new portal deforms to receive the road — banks and a graded approach shaped into the hillside, as the re-cut's cuttings shape theirs — a hole only where the entrance itself is. The cut threshold eases where a forced piece's open grade passes its class bound, so the road on the ground keeps its class; longer bores, another `GENERATOR_VERSION`. A package of its own; the junction seams of `portal6` and `portal7` are its first check.
 
-### D-466 · 2026-12-11 · open · How the interest metric reads P-039's definition where it leaves room
+### D-466 · 2026-12-11 · holds · How the interest metric reads P-039's definition where it leaves room
 
 **Question.** P-039's metric (D-309) leaves a few terms open. WP-2.61 had to read them somehow to measure at all. Should these readings hold?
 
@@ -2398,7 +2398,9 @@ The wiring (`worldScene.ts`, `observerLayersAt`, beside the chase camera's `chas
 
 **Recommendation.** (a). The readings are the strict side of each choice: a route scores no better for features that repeat or for its own ends. The director's repairs (phase 4) then aim at gaps that a player actually walks. If the zones' numbers (P-039, Appendix) turn out too harsh only because of the ends, (c) is a one-line change.
 
-### D-467 · 2026-12-11 · open · The canopy hides what lies beyond it in the interest metric
+**Decided** 2026-12-11 (Niklas: "Sign off."). Holds as recommended.
+
+### D-467 · 2026-12-11 · holds · The canopy hides what lies beyond it in the interest metric
 
 **Question.** Should the forest's canopy block the metric's lines of sight?
 
@@ -2414,7 +2416,9 @@ The tiles do not know that a road has a corridor through the trees. The forest l
 
 **Recommendation.** (a) for the baseline, with the `CANOPY=0` reading next to it. The truth lies between the two, and the gap between them is the share of the problem that is the trees, not the ground. Build (b) in WP-2.66, when the zone tier's routes carry their own corridors. (c) would hide the fact that a forest walk sees little beyond its trees. That is a design question in its own right: the director's lever of thinning trees to open a view (P-039, section 1) exists for it.
 
-### D-468 · 2026-12-11 · open · Which routes and zones the interest tool measures
+**Decided** 2026-12-11 (Niklas: "Sign off."). Holds as recommended.
+
+### D-468 · 2026-12-11 · holds · Which routes and zones the interest tool measures
 
 **Question.** P-039 says the tool "samples every aligned road in a set of zones on five seeds". Which zones and which routes, while the zone tier (D-069) does not yet exist?
 
@@ -2429,7 +2433,9 @@ The tiles do not know that a road has a corridor through the trees. The forest l
 
 **Recommendation.** (a) until WP-2.66, which measures the zone tier's own routes and should measure every zone. Eight zones spread over the ranking show each kind of ground at a cost that suits a tuning loop.
 
-### D-469 · 2026-12-11 · open · The `ramble` path as laid out, and how the runners fly it
+**Decided** 2026-12-11 (Niklas: "Sign off."). Holds as recommended.
+
+### D-469 · 2026-12-11 · holds · The `ramble` path as laid out, and how the runners fly it
 
 **Question.** Does the `ramble` path that `tools/bench.paths.preview.ts` lays out stand as P-039's benchmark route (section 7), with the differences below?
 
@@ -2453,7 +2459,9 @@ The tiles do not know that a road has a corridor through the trees. The forest l
 
 **Recommendation.** (a) for the baseline. The path is laid out again after each `GENERATOR_VERSION` bump in any case (WP-2.62 bumps it), and the stamps of WP-2.63 and the fields of WP-2.64 will change which village scores best. Revisit (b) then. (c) changes every path's numbers for a few hundred triangles; leave it out.
 
-### D-470 · 2026-12-11 · open · How the CDLOD appearance factor is measured
+**Decided** 2026-12-11 (Niklas: "Sign off."). Holds as recommended.
+
+### D-470 · 2026-12-11 · holds · How the CDLOD appearance factor is measured
 
 **Question.** P-039, section 4, asks for the factor by which a form of wavelength λ comes into the drawn geometry at a distance proportional to λ. How is it measured?
 
@@ -2471,3 +2479,5 @@ The tiles do not know that a road has a corridor through the trees. The forest l
 - (c) Report both.
 
 **Recommendation.** (a), with the λ/3 reading derivable from the same levels if a package needs it. Two vertices is where a form starts to exist in the mesh. The metric's question is whether a form at L ≥ 24 px is in the mesh at all.
+
+**Decided** 2026-12-11 (Niklas: "Sign off."). Holds as recommended.
