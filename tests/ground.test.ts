@@ -1,6 +1,6 @@
 /**
  * The layered ground (WP-2.35b, D-111): the floor, ceiling and wall queries over the terrain
- * outside its openings, a carved tunnel's bore and its walled cuttings; the controller walking
+ * outside its openings, a carved tunnel's bore and its open cuttings; the controller walking
  * through a sample tunnel on them; the chase camera's boom inside the bore.
  */
 import { describe, expect, it } from 'vitest';
@@ -15,7 +15,6 @@ import { alignmentCorridors } from '../src/world/networks/alignments';
 import type { Alignments } from '../src/world/networks/alignments';
 import {
   crownHeight,
-  CUTTING,
   TUNNEL,
   tunnelDirection,
   tunnelFloor,
@@ -131,24 +130,25 @@ describe('the layered ground: floor, ceiling and walls', () => {
     expect(ground.ceiling(dm, Fm)).toBeCloseTo(Fm + crownHeight(t.halfWidth), 6);
   });
 
-  it('paves the cutting between its walls, open to the sky, and walls it', () => {
+  it('paves the open cutting to the sky; its banks are the ground beside it', () => {
     const ap = t.approaches[0]!;
     const q = 2;
     const dq = ap.points[q]!;
     const z = ap.floor[q]!;
-    expect(ap.wall[q]! > 0 && ap.wall[q + 1]! > 0).toBe(true);
+    expect(ap.depth[q]! > 0 && ap.depth[q + 1]! > 0).toBe(true);
     expect(ground.floor(dq, z, 0.35)).toBeCloseTo(z + TUNNEL.pave, 6);
     expect(ground.ceiling(dq, z + TUNNEL.pave)).toBe(Infinity);
-    // The wall's column: its top is the only surface; nothing under it to stand on.
+    // A meter past the formation's edge, where the walls' masonry stood, the carved bank is
+    // the ground itself: a surface to stand on, open to the sky (D-456).
     const { r } = tunnelFrame(t, t.portals[0]);
-    const inWall = dq
+    const atBank = dq
       .clone()
-      .addScaled(r, (ap.halfWidth + CUTTING.thick / 2) / R)
+      .addScaled(r, (ap.halfWidth + 1) / R)
       .normalize();
-    expect(ground.wall(inWall, z + TUNNEL.pave, 1.8, 0.35)).toBe(true);
-    const top = ground.top(inWall)!;
-    expect(top).toBeGreaterThan(z + CUTTING.wallMin - 0.01);
-    expect(ground.floor(inWall, top - 0.5)).toBe(-Infinity);
+    const bank = surface(atBank);
+    expect(bank).toBeGreaterThan(z);
+    expect(ground.floor(atBank, bank + 0.1)).toBeCloseTo(bank, 6);
+    expect(ground.ceiling(atBank, bank)).toBe(Infinity);
   });
 });
 
@@ -319,7 +319,7 @@ describe('a body under the ground (the spawn under the ground, 2026-12-06)', () 
     expect(body.height).toBeCloseTo(F, 6);
   });
 
-  it('leaves a body in a walled cutting on its paving when the ground beside it rises', () => {
+  it('leaves a body in the open cutting on its paving when the ground beside it rises', () => {
     const { t, body, arrive } = rising(STRAIGHT, 20);
     const ap = t.approaches[0]!;
     const z = ap.floor[2]! + TUNNEL.pave;

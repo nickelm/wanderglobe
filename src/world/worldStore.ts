@@ -25,8 +25,8 @@ import type { PlanetParams } from './params';
 import type { World } from './pipeline';
 import type { WeatherPreset } from './weather/presets';
 
-/** Bump whenever generation output changes, so cached worlds are regenerated. */
-export const GENERATOR_VERSION = 18;
+/** Bump whenever generation output changes, so cached worlds are regenerated. 19: the short bores blast open (D-457). */
+export const GENERATOR_VERSION = 19;
 
 /** The database, its version and its object stores (tools/browser/page.mjs opens the same). */
 export const DB_NAME = 'wanderglobe-worlds';

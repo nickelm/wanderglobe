@@ -39,6 +39,7 @@ import { CORRIDOR_MAX_SEGMENT } from '../edits/terrainEdits';
 import {
   EARTHWORK_LIMITS,
   joinTunnels,
+  openShortBores,
   roundCorner,
   STRUCTURE,
   steepTunnelProfile,
@@ -487,6 +488,9 @@ export function alignLink(
     if (c === UNROUTED) return STRUCTURE.Corridor;
     return structureAt(z, ground[i]!, EARTHWORK_LIMITS[CLASS_KEYS[c]!]);
   });
+  // Bores too short to be worth their portals open as cuttings (D-457); then the join
+  // takes a demoted stretch back where a deep cleft parts longer bores.
+  openShortBores(structure, s);
   // Tunnels a short, deep cutting would part are one.
   joinTunnels(structure, s, design, ground);
   // 4. Thin for storage.

@@ -329,6 +329,9 @@ export function steepTunnelProfile(
 export const TUNNEL_JOIN = 40;
 export const TUNNEL_JOIN_CUT = 15;
 
+/** A bore shorter than this (m) opens as a cutting instead (WP-2.83a, D-457). */
+export const TUNNEL_MIN_RUN = 25;
+
 /**
  * Joins tunnels that a short, deep cutting would part (WP-2.2e): the points of a gap of at
  * most TUNNEL_JOIN m between two tunnel runs, every one of them on the ground and cut more
@@ -351,6 +354,30 @@ export function joinTunnels(
       if (deep) for (let k = last + 1; k < i; k++) structure[k] = STRUCTURE.Tunnel;
     }
     last = i;
+  }
+}
+
+/**
+ * Opens bores shorter than `TUNNEL_MIN_RUN` as cuttings (WP-2.83a, D-457): a bore is born
+ * wherever the profile would cut more than `tunnelCut` (30 m) into the ground, however
+ * briefly, and a bore of a few meters is two portals and their linings round a vestigial
+ * arch (seed 1983's shortest is 7.5 m). The points keep the profile they were designed
+ * with, so the cut the road then holds open may run deeper than `tunnelCut` — a blasted
+ * pass — and `joinTunnels` runs after this, so a short bore against a longer one across a
+ * deep cleft joins it rather than opening twice. In place.
+ */
+export function openShortBores(structure: Structure[], s: readonly number[]): void {
+  let i = 0;
+  while (i < structure.length) {
+    if (structure[i] !== STRUCTURE.Tunnel) {
+      i++;
+      continue;
+    }
+    let j = i;
+    while (j + 1 < structure.length && structure[j + 1] === STRUCTURE.Tunnel) j++;
+    if (s[j]! - s[i]! < TUNNEL_MIN_RUN)
+      for (let k = i; k <= j; k++) structure[k] = STRUCTURE.Corridor;
+    i = j + 1;
   }
 }
 
