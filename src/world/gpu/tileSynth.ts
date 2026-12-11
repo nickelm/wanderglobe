@@ -286,8 +286,13 @@ export const TILE_SYNTH_TUNING = {
   /** Forest clumping: noise wavelengths (m) and strength. */
   forestClumps: [1600, 500] as [number, number],
   forestClumping: 0.9,
-  /** Forest thins out over this height band around the treeline (physical m). */
-  treelineBand: 30,
+  /**
+   * Forest thins out over this height band around the treeline (physical m), each way —
+   * widened for WP-2.60 (D-302, P-038: the line a feature to see, the forest thinning and
+   * its trees shortening over the last hundred or two meters) to the flanks' `TREE_LINE.band`,
+   * so both the level contour and the ragged flank thin over the same 180 m.
+   */
+  treelineBand: 90,
   /**
    * The tree line's shape (WP-2.80, D-371, snowLine.ts): 1 moves the line with the slope's
    * exposure and the snow line's noise, ragged, over `TREE_LINE.band` m, on a mountain's flanks
