@@ -10,7 +10,8 @@
  *
  * Env: SEEDS (1983,4: kinds the first seed lacks are looked for in the next), GRES (the app's
  * default), OUT (tools/out/wp241), SYNTH (JSON: tile kernel tuning for the "after" variant),
- * BEFORE (JSON tuning, or `generator20` for the tiles before WP-2.62's relief at 50 to 500 m:
+ * BEFORE (JSON tuning, `generator21` for the tiles before WP-2.63's landform stamps, or
+ * `generator20` for the tiles before WP-2.62's relief at 50 to 500 m:
  * the first column is then that kernel, named BEFORE_NAME (20), in place of generators 10 and
  * 11, and the timing, the settlements' check and the change of the ground compare against it),
  * SURVEY (random lowland windows per seed for the share of hill country, 48), TIMING=0 skips
@@ -79,6 +80,7 @@ import { settlementsAtLeast, VILLAGE_MIN_POPULATION } from '../src/world/graph/g
 import { builtUpRadius } from '../src/world/graph/urban';
 import {
   HILL_COUNTRY_GENERATOR_11,
+  LANDFORM_STAMPS_GENERATOR_21,
   MICRO_RELIEF_GENERATOR_20,
   TILE_SYNTH_TUNING,
   TileSynthesizer,
@@ -284,7 +286,9 @@ it('finds and measures the kinds of lowland', async () => {
     const before: Partial<typeof TILE_SYNTH_TUNING> | null = env.BEFORE
       ? env.BEFORE === 'generator20'
         ? MICRO_RELIEF_GENERATOR_20
-        : JSON.parse(env.BEFORE)
+        : env.BEFORE === 'generator21'
+          ? LANDFORM_STAMPS_GENERATOR_21
+          : JSON.parse(env.BEFORE)
       : null;
     const synthOff = new TileSynthesizer(global.grid, {
       ...base,

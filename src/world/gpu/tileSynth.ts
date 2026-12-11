@@ -87,6 +87,8 @@ import {
 } from '../geology/layeredRock';
 import { PROFILE_TUNING } from '../riverIndex';
 import { MICRO_RELIEF, microBand, microReliefWgsl } from './microRelief';
+import { buildStampGates, stampLayout } from '../graph/landforms';
+import { landformStampsWgsl } from './landformStamps';
 import type { SettlementList } from '../graph/graph';
 import { builtUpRadius } from '../graph/urban';
 import type { PageJob, PageSummary, TilePagePool, TileSamplePool } from './tilePages';
@@ -223,6 +225,28 @@ export const TILE_SYNTH_TUNING = {
    * (`hillRelief` > 0), whose calm it shares.
    */
   microRelief: 1,
+  /**
+   * Landform stamps (WP-2.63, P-039 section 3, D-311; `src/world/graph/landforms.ts`, the kernel's
+   * `landformStamps.ts`): 1 draws the drumlins, knolls, kames and kettle ponds as stamps, in place
+   * of the hill country's drumlin lattice and knoll noise, with the fall line taking the stamps'
+   * slope and the hollows damped on glaciated ground (D-480); 0 draws generator 21's tiles bit
+   * for bit (`LANDFORM_STAMPS_GENERATOR_21`; `OFF=stamps` in the tools). Needs the relief at 50 to
+   * 500 m (`microRelief` > 0), whose calm it shares.
+   */
+  landformStamps: 1,
+  /** The hollows' depth at full glaciation, as a share (D-480 b), over the glaciation mask's range. */
+  hollowGlacial: [0.4, 0.85, 1 / 3] as [number, number, number],
+  /** The stamps' calm by rivers: from the floodplain's edge out, m (WP-2.63; the hill country's is `hillRiver`). */
+  stampRiver: 250,
+  /**
+   * The stamps' calm by the sea, over the sea proximity (the hill country's is `hillCoast`):
+   * only the last cell before the shore, for drumlins run out to glacial coasts.
+   */
+  stampCoast: [0.8, 0.95] as [number, number],
+  /** The stamps' calm on uplifted ground, over the uplift (m; the hill country's is the mountains'). */
+  stampUplift: [1500, 3000] as [number, number],
+  /** The finest detail octave a kettle's anchor takes (m): finer ground its banks take up. */
+  stampAnchorWavelength: 900,
   swellWavelength: [2000, 850] as [number, number],
   swellFloor: 0.12,
   swellProfile: [0.9, 0.6] as [number, number],
@@ -429,6 +453,7 @@ export const HILL_COUNTRY_GENERATOR_11: Partial<typeof TILE_SYNTH_TUNING> = {
   torHeight: 14,
   hillLake: [0.15, 0.45],
   microRelief: 0,
+  landformStamps: 0,
 };
 
 /**
@@ -438,13 +463,25 @@ export const HILL_COUNTRY_GENERATOR_11: Partial<typeof TILE_SYNTH_TUNING> = {
 export const LAYERED_ROCK_GENERATOR_17: Partial<typeof TILE_SYNTH_TUNING> = {
   layeredRemap: 0,
   microRelief: 0,
+  landformStamps: 0,
 };
 
 /**
  * Generator 20's tiles, before WP-2.62's relief at 50 to 500 m (the band-pass gain and the
  * hollows), for comparison (`tools/lowlands.preview.ts`, `OFF=microRelief` in the tools).
  */
-export const MICRO_RELIEF_GENERATOR_20: Partial<typeof TILE_SYNTH_TUNING> = { microRelief: 0 };
+export const MICRO_RELIEF_GENERATOR_20: Partial<typeof TILE_SYNTH_TUNING> = {
+  microRelief: 0,
+  landformStamps: 0,
+};
+
+/**
+ * Generator 21's tiles, before WP-2.63's landform stamps (the hill country's drumlins and knolls
+ * as they were), for comparison (`OFF=stamps` in the tools, `?benchOff=stamps` in the app).
+ */
+export const LANDFORM_STAMPS_GENERATOR_21: Partial<typeof TILE_SYNTH_TUNING> = {
+  landformStamps: 0,
+};
 
 /** Deepest level with baked tiles (about 48 m samples at R = 500 km). */
 export const MAX_BAKED_LEVEL = 6;
@@ -772,6 +809,8 @@ const f = (x: number) => (Number.isInteger(x) ? `${x}.0` : String(x));
  */
 function hillCountryWgsl(t: typeof TILE_SYNTH_TUNING, R: number): string {
   const micro = t.microRelief > 0;
+  // With the landform stamps (WP-2.63) the knolls and drumlins are stamps, not fields.
+  const stamped = micro && t.landformStamps > 0;
   const [l1, l2] = t.swellWavelength;
   const [top, k] = t.swellProfile;
   const [nookL, nookAmp] = t.swellNook;
@@ -924,13 +963,13 @@ fn hillCountry(d: vec3f, m1: vec4f, m2: vec4f, up: f32, mountain: f32, grad: vec
     shape = hillSwell(d, spacing);
     hills += swellAmp * shape;
   }
-  if (knollW > 0.0) {
+  if (${stamped ? 'false' : 'knollW > 0.0'}) {
     let knob = hillKnolls(d, spacing);
     hills += knollW * mix(${f(t.knollIce)}, 1.0, ice) * ${f(t.knollHeight)} * knob;
     shape = max(shape, knob);
   }
   let drumRes = resolved(${f(t.drumlinSpacing)}, spacing);
-  if (drumW > 0.0 && drumRes > 0.0) {
+  if (${stamped ? 'false' : 'drumW > 0.0 && drumRes > 0.0'}) {
     // The ice flowed toward the equator and downhill.
     let eq = vec3f(0.0, -sign(d.y), 0.0) + d * abs(d.y);
     let gl = length(grad);
@@ -982,6 +1021,8 @@ export class TileSynthesizer {
   private readonly material: GPUBuffer;
   /** Per global cell: landform masks, four unorm8 (landformMasks.ts). */
   private readonly masks: GPUBuffer;
+  /** The landform stamps' gates, two words per global cell (landforms.ts), or null without them. */
+  readonly stampGates: Uint32Array | null;
   private readonly firstWavelength: number;
   private readonly settlements: readonly TileSettlement[];
   /** The geological record whose columns the strata words name (null without the remap). */
@@ -994,6 +1035,8 @@ export class TileSynthesizer {
     const t = (this.tuning = { ...TILE_SYNTH_TUNING, ...opts.tuning });
     // Relief at 50 to 500 m (WP-2.62): with the hill country, whose calm it shares.
     const micro = t.hillRelief > 0 && t.microRelief > 0;
+    // The landform stamps (WP-2.63): with the relief at 50 to 500 m, whose calm they share.
+    const stamps = micro && t.landformStamps > 0;
     const gpu = grid.gpu;
     const R = opts.radius;
     this.firstWavelength = (t.firstOctaveCells * ((Math.PI / 2) * R)) / grid.n;
@@ -1038,12 +1081,31 @@ export class TileSynthesizer {
       const d = (face * dn + Math.floor(j / k)) * dn + Math.floor(i / k);
       return opts.treeline[c]! <= Math.max(0, floor[d]!);
     };
-    const packed = new Uint32Array(grid.cellCount * 2);
+    // Words 2 and 3: the landform stamps' gates (WP-2.63, landforms.ts), zero without them.
+    const gates = stamps
+      ? buildStampGates({
+          n: grid.n,
+          radius: R,
+          biome: opts.biome,
+          height: opts.height,
+          treeline: opts.treeline,
+          lakeDepth: opts.lakeDepth,
+          lithology: opts.lithology,
+          province: opts.province,
+          settlements: this.settlements,
+        })
+      : null;
+    this.stampGates = gates;
+    const packed = new Uint32Array(grid.cellCount * 4);
     for (let c = 0; c < grid.cellCount; c++) {
+      if (gates) {
+        packed[c * 4 + 2] = gates[c * 2]!;
+        packed[c * 4 + 3] = gates[c * 2 + 1]!;
+      }
       const depth = opts.lakeDepth[c]!;
       const basin = opts.basinCell?.[c] ?? 0;
       const playa = basin === BasinCell.Playa;
-      packed[c * 2] =
+      packed[c * 4] =
         opts.biome[c]! |
         (treelineLow(c) ? 1 << 19 : 0) |
         (depth > 0 || playa ? 1 << 16 : 0) |
@@ -1052,7 +1114,7 @@ export class TileSynthesizer {
         (opts.forest[c]! << 24);
       const level =
         depth > 0 ? opts.height[c]! + depth : playa ? opts.basinLevel![c]! : NO_LAKE_HALF;
-      packed[c * 2 + 1] = toHalf(level) | (toHalf(Math.max(-60_000, opts.treeline[c]!)) << 16);
+      packed[c * 4 + 1] = toHalf(level) | (toHalf(Math.max(-60_000, opts.treeline[c]!)) << 16);
     }
     this.material = gpu.storageFrom(packed, 'tiles.globalMaterial');
     this.masks = buildLandformMasks(
@@ -1070,7 +1132,7 @@ struct Tile { face: i32, level: i32, x: i32, y: i32, segStart: u32, segCount: u3
 @group(0) @binding(0) var<storage, read> perm: array<u32>;
 @group(0) @binding(1) var<storage, read> gHeight: array<f32>;
 @group(0) @binding(2) var<storage, read> gUplift: array<f32>;
-@group(0) @binding(3) var<storage, read> gMaterial: array<vec2u>;
+@group(0) @binding(3) var<storage, read> gMaterial: array<vec4u>;
 @group(0) @binding(4) var<storage, read> segs: array<f32>;
 @group(0) @binding(5) var<storage, read> tiles: array<Tile>;
 // Per sample: height and lake level (f32 bits), material, strata (encodeStrata).
@@ -1232,6 +1294,55 @@ fn gully(q: vec3f, t: vec3f, salt: u32) -> vec2f {
 
 ${t.hillRelief > 0 ? hillCountryWgsl(t, R) : ''}
 ${micro ? microReliefWgsl(R) : ''}
+${
+  stamps
+    ? `${landformStampsWgsl(stampLayout(opts.seed, grid.n, R))}
+// The stamps' gates (words 2 and 3 of the global material) and a kettle's anchor (WP-2.63).
+fn stampGate(c: i32) -> vec2u { return gMaterial[c].zw; }
+// The anchor is the ground the tiles draw at the center, as near as a function of the center
+// alone gets it: the global grid's height, the detail's octaves down to ${f(t.stampAnchorWavelength)} m and the hill
+// country's swells, at full calm. A pond's level must be the same in every sample and tile; the
+// rest of the ground, finer and calmer, the kettle's banks take up (landforms.ts, kettleGround).
+fn stampAnchor(c: vec3f) -> f32 {
+  let base = heightAt(c);
+  let e0 = normalize(cross(vec3f(0.0, 1.0, 0.0), c) + vec3f(1e-7, 0.0, 0.0));
+  let n0 = cross(c, e0);
+  let dl = 0.5 * QUARTER_PI * 2.0 / f32(N);
+  let he = heightAt(normalize(c + dl * e0)) - heightAt(normalize(c - dl * e0));
+  let hn = heightAt(normalize(c + dl * n0)) - heightAt(normalize(c - dl * n0));
+  let grad = (he * e0 + hn * n0) / (2.0 * dl * R);
+  let slope = length(grad);
+  let up = upliftAt(c);
+  let mountain = smoothstep(500.0, 2500.0, up);
+  let lowland = mix(${f(t.lowlandDetail)}, 1.0, smoothstep(${f(t.flatSlope[0])}, ${f(t.flatSlope[1])}, slope));
+  let ring = ${f(t.positionRing)} * 2.0 * QUARTER_PI / f32(N);
+  let ringMean = 0.25 * (heightAt(normalize(c + ring * e0)) + heightAt(normalize(c - ring * e0))
+    + heightAt(normalize(c + ring * n0)) + heightAt(normalize(c - ring * n0)));
+  let relScale = ${f(t.positionScale)} + ${f(t.positionSlope)} * slope * ring * R;
+  let position = smoothstep(-1.0, 1.0, (base - ringMean) / relScale);
+  let a0 = (${f(t.detailPlains)} * lowland + ${f(t.detailPerUplift)} * max(up, 0.0)) * RELIEF
+    * ${f(LANDFORM.gain)} * mix(${f(t.valleyDetail)}, ${f(t.ridgeDetail)}, position);
+  var detail = 0.0;
+  var lambda = LAMBDA0;
+  for (var o = 0u; o < 16u; o++) {
+    if (lambda < ${f(t.stampAnchorWavelength)}) { break; }
+    let q = c * (R / lambda) + f32(o) * vec3f(17.31, 9.17, 3.71);
+    detail += a0 * pow(lambda / LAMBDA0, ${f(t.roughness)}) * noise3(q, 0u);
+    lambda *= 0.5;
+  }
+  var hills = 0.0;${
+    t.hillRelief > 0
+      ? `
+  // hillCountry() sets the hollows' swell amplitude for the sample: keep the sample's.
+  let keep = mrSwellAmp;
+  hills = ${f(t.hillRelief)} * hillCountry(c, landformMasks(c), landformMasks2(c), up, mountain, grad, ${f(t.stampAnchorWavelength / 2)});
+  mrSwellAmp = keep;`
+      : ''
+  }
+  return base + detail + hills;
+}`
+    : ''
+}
 
 ${layeredWgsl}
 
@@ -1332,12 +1443,19 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   var riverSurf = NO_LAKE;
   var globalSlope = 0.0;
   // The stratigraphic coordinate for the shader (WP-2.71; decodeStrata).
-  var strataWord = 0u;
+  var strataWord = 0u;${
+    stamps
+      ? `
+  // A kettle pond's water level here (WP-2.63), or NO_STAMP_WATER.
+  var lsWater = NO_STAMP_WATER;`
+      : ''
+  }
 
   if (base > 0.0) {
     // Rivers: the nearest channel (relative to its floodplain) shapes the terrain.
     var nearest = 1.0e9;
     var hillRiver = 1.0;
+    var stampRiver = 1.0;
     var bestDist = 1.0e9;
     var bestWidth = 0.0;
     for (var s = 0u; s < tile.segCount; s++) {
@@ -1365,7 +1483,14 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
       // The hill country's calm by rivers (WP-2.41): the least over the segments, within the
       // reach every tile's list covers, so it is continuous and tiles agree on it. The layered
       // rock's remap is calm there too (WP-2.71).
-      hillRiver = min(hillRiver, smoothstep(min(plain, 1500.0), min(plain + ${f(t.hillRiver)}, 2400.0), dist));`
+      hillRiver = min(hillRiver, smoothstep(min(plain, 1500.0), min(plain + ${f(t.hillRiver)}, 2400.0), dist));${
+        stamps
+          ? `
+      // The stamps' calm by rivers (WP-2.63): only the floodplain and a short reach past it, for
+      // a glacial lowland's drumlins stand between its brooks.
+      stampRiver = min(stampRiver, smoothstep(min(plain, 1500.0), min(plain, 1500.0) + ${f(t.stampRiver)}, dist));`
+          : ''
+      }`
           : ''
       }
       if (dist < riverDist && segs[o + 8u] < ${f(NO_SURFACE * 0.5)}) {
@@ -1403,7 +1528,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
       * (1.0 - smoothstep(${f(t.hillCoast[0])}, ${f(t.hillCoast[1])}, masks.w))
       * smoothstep(1.0, 12.0, base);
     var mrFold = 1.0;
-    if (mrHillCalm > 0.0) { mrFold = settlementFold(d, tile); }
+    if (mrHillCalm > 0.0${stamps ? ' || stampRiver > 0.0' : ''}) { mrFold = settlementFold(d, tile); }
     let mrCalm = mrHillCalm * (1.0 - mrFold) * dryBed * ${f(t.microRelief)};
     let mrM2 = landformMasks2(d);
     let mrGain = mrCalm * microGain(masks.x, mrM2.w, mountain, slope);
@@ -1522,8 +1647,29 @@ ${
         ? `
     // Spurs and hollows along the fall line (WP-2.62, microRelief.ts): the fall line is the global
     // slope, the coarser gullies' and the hill country's swells' (finite differences).
+${
+  stamps
+    ? `
+    // Landform stamps (WP-2.63, landformStamps.ts): the drumlins, knolls and kames, calm where
+    // the hill country is (by rivers, lakes and coasts, in the folds), none on lake beds or in the
+    // mountains; their slope joins the fall line (D-480 c).
+    let lsCalm = stampRiver
+      * (1.0 - smoothstep(${f(t.hillLake[0])}, ${f(t.hillLake[1])}, lakeFraction(d)))
+      * (1.0 - smoothstep(${f(t.stampCoast[0])}, ${f(t.stampCoast[1])}, masks.w))
+      * smoothstep(1.0, 12.0, base)
+      * (1.0 - mrFold) * (1.0 - clamp((lakeLevel - base) / 2.0, 0.0, 1.0))
+      * ${f(t.landformStamps)} * (1.0 - smoothstep(${f(t.stampUplift[0])}, ${f(t.stampUplift[1])}, up));
+    let lsNear = gMaterial[dirCell(d)].w >> 24u;
+    var lsFall = vec3f(0.0);
+    if (lsCalm > 0.0 && lsNear != 0u) {
+      let rise = stampRises(d, sampleSpacing, lsNear);
+      h += lsCalm * rise.x;
+      lsFall = lsCalm * rise.yzw;
+    }`
+    : ''
+}
     if (mrCalm > 0.0) {
-      var fall = mrFall;
+      var fall = mrFall${stamps ? ' + lsFall' : ''};
       let swellK = ${f(t.hillRelief)} * mrHillCalm * (1.0 - mrFold) * mrSwellAmp;
       if (swellK > 0.0) {
         let st = ${f(MICRO_RELIEF.fallStep / R)};
@@ -1531,8 +1677,24 @@ ${
         let sn = hillSwell(normalize(d + st * n0), sampleSpacing) - hillSwell(normalize(d - st * n0), sampleSpacing);
         fall += swellK * (se * e0 + sn * n0) / ${f(2 * MICRO_RELIEF.fallStep)};
       }
-      let depth = mrCalm * (1.0 - mountain) * hollowDepth(masks.x, mrM2.w, length(fall));
+      let depth = mrCalm * (1.0 - mountain) * hollowDepth(masks.x, mrM2.w, length(fall))${
+        stamps
+          ? `
+        // Young glacial ground is hardly dissected yet (D-480 b): its small forms are the stamps.
+        * (1.0 - ${f(1 - t.hollowGlacial[2])} * smoothstep(${f(t.hollowGlacial[0])}, ${f(t.hollowGlacial[1])}, masks.y))`
+          : ''
+      };
       if (depth > 0.0) { h += microHollows(d, fall, depth, sampleSpacing); }
+    }${
+      stamps
+        ? `
+    // Kettle ponds (WP-2.63): bowls with their banks, after the hollows so none crosses a pond.
+    if (lsCalm > 0.0 && (lsNear & 4u) != 0u) {
+      let k = stampKettles(d, h, sampleSpacing, lsNear, lsCalm);
+      h = k.x;
+      lsWater = k.y;
+    }`
+        : ''
     }
 `
         : ''
@@ -1916,7 +2078,17 @@ ${
       }
     }
   }
-  // River banks: ground just outside a channel and within about a
+${
+  stamps
+    ? `  // A kettle's pond (WP-2.63): water at its level over the bowl, after the marshes, which
+  // would level it; not where the skerries or a river reshaped the ground.
+  if (lsWater > NO_STAMP_WATER * 0.5 && h < lsWater && skerry <= 0.0 && riverCover <= 0.0) {
+    lakeOut = max(lakeOut, lsWater);
+    forest = 0.0;
+  }
+`
+    : ''
+}  // River banks: ground just outside a channel and within about a
   // meter and a half of its water is a bar, sand on lowland rivers and gravel on steep
   // or glacial ones, in patches that alternate along and across the river (point
   // bars, shoals). Not in marshes, under lakes or in towns' ground (none here yet).

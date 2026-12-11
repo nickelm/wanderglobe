@@ -257,7 +257,8 @@ export function summarizeTerrain(frames: readonly { terrain: TerrainCounters }[]
  * `softForms` (the objects' flat facets and per-face colors, as before it). WP-2.62's:
  * `microRelief` (the tiles without the relief at 50 to 500 m, generator 20's ground: the tile
  * kernel's switch, taken where the kernel is built, by `tileTuningFromEnv` in the tools and by
- * `?benchOff=microRelief` in the app; nothing changes in the scene).
+ * `?benchOff=microRelief` in the app; nothing changes in the scene). WP-2.63's: `stamps` (the
+ * tiles without the landform stamps, generator 21's ground, switched the same way).
  */
 export const BENCH_LAYERS: Record<string, (s: WorldScene) => void> = {
   terrain: (s) => (s.terrain.landMaterial.visible = false),
@@ -308,6 +309,9 @@ export const BENCH_LAYERS: Record<string, (s: WorldScene) => void> = {
   // WP-2.62 (D-310): the tile kernel's relief at 50 to 500 m, switched where the kernel is built
   // (tools/tileTuning.ts, the app's terrainOf); nothing to do in the scene.
   microRelief: () => {},
+  // WP-2.63 (D-311): the tile kernel's landform stamps, switched where the kernel is built
+  // (tools/tileTuning.ts, the app's terrainOf); nothing to do in the scene.
+  stamps: () => {},
   cover: (s) => (s.groundCover.enabled = false),
   // The grass carpet (WP-2.49, on by default since D-332).
   grass: (s) => (s.grass.mode = 'off'),

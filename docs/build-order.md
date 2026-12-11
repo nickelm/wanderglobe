@@ -909,6 +909,58 @@ P-039 (D-311): lattices per kind, gates, groups, profiles, the kernels' evaluati
 
 **Done when:** the GPU and the CPU agree on every stamp of a test region bit for bit, a drumlin swarm and a kame-and-kettle field render from 2.7 m and 300 m, and the metric improves on glaciated zones.
 
+**Handed over** 2026-12-11 (branch `claude/vigilant-bohr-26kl2c`), generator 24 after merging WP-2.89's 23 (22 on the branch, where the measurements below were made). Split: kames came in, and hummocks, eskers and moraines did not (D-486). They follow in the package below.
+
+- **Built.**
+  - The stamps (`src/world/graph/landforms.ts`, the stream `landform-stamps`):
+    - lattices per kind, with gates per global cell from the existing layers (glaciation, hardness, aridity, the ice's flow, water, the shore, settlements, steep ground);
+    - swarms, clusters and districts for variety;
+    - profiles: whaleback, dome, and kettle bowl and pond;
+    - records of 3 m and more for the graph (`LandformStamps.near`).
+  - The kernel's evaluation in `src/world/gpu/landformStamps.ts`, with an integer decision that is bit for bit the CPU's.
+  - The self-test `landform stamps (candidates bit for bit, rises, kettles; WP-2.63)` and a GPU test in `tests/gpu/tileSynth.test.ts`.
+  - The kinds:
+    - The drumlins and knolls left the hill country for stamps, smaller and many more.
+    - Kames are new.
+    - Kettle ponds are new, with their water as a tile lake level. The level comes from an anchor that is a function of the center (D-484).
+  - The gates:
+    - drumlins, kames and kettles on soft unlayered rock the ice left, the tundra and taiga included, but not on today's ice sheet or on mountainsides;
+    - knolls on hard old rock off the layered beds, or on any hard rock the ice scoured.
+  - The stamps' own calm (D-485).
+  - D-480: (b) the hollows damped to a third on fully glaciated ground, and (c) the hollows following the stamps' slope.
+  - `landformStamps` 0 gives generator 21's tiles bit for bit. The switches are `OFF=stamps` and `TILE_TUNING=generator21` in the tools, `?benchOff=stamps` in the app, and `BENCH_LAYERS`.
+  - The tools:
+    - `tools/stampViews.preview.ts` finds a swarm and a kettle field on open ground.
+    - The interest tool's `GLACIATED=1` keeps the zones on ground the ice left.
+    - The lowlands tool takes `BEFORE=generator21`.
+    - The tools' interest tiles count a sample under the tile's own lake level as water, as the app's bench does, so kettle ponds count.
+  - The roads aligned anew, and the bench paths laid out again.
+- **Result.** The numbers are in P-039's appendix.
+  - The GPU and the CPU agree bit for bit on all 16,272 candidates of the self-test's region (916 stamps), and the GPU test finds 1,666 of the CPU's 1,801 larger rises in the tiles.
+  - WP-2.62's brown patch in the drumlin view was the snow line in a deep hollow, not water. It is gone with the damped hollows.
+  - The renders from 2.7 m and 300 m at a low sun are in `tools/out/wp263/`. The swarm reads as rows of whalebacks along the ice, and the kettle field's ponds as water.
+  - The limits:
+    - settlements change 0.0 m;
+    - no soft ground goes over 45°;
+    - the change is 12.9 m and 3.9 m at the 95th percentile of the two seeds' surveys;
+    - the drumlin window changes 31.8 m at its 95th percentile (D-489).
+  - **The metric on glaciated zones does not improve, so the done-when is not met** (20 zones on five seeds).
+    - As built: G50 goes from 15.0 to 15.5 s at the median, G90 from 72.4 to 75.0 s, and G90 falls in 5 zones.
+    - With the hollows undamped: G50 goes to 14.5 s, G90 to 69.3 s, and G90 falls in 19 zones.
+    - So D-480 (b) costs more than the stamps add: it damps the hollows on ground where no stamps stand (D-489).
+  - The paths (lavapipe, `OFF=stamps` against 22):
+    - `ramble`'s G90 goes from 74.1 to 72.1 s, but its G50 goes from 13.2 to 17.3 s as two early rises merge;
+    - `walk`'s G90 goes from 83.5 to 70.9 s, and `ground`'s from 82.4 to 70.9 s;
+    - triangles rise by at most 6%.
+- **Open.**
+  - D-484 to D-489.
+  - The G14's budget run, with `OFF=stamps` (P-039's appendix has the block).
+  - The kernel's cost: lavapipe's timings scatter more than the stamps' share (D-489).
+
+**Signed off** 2026-12-11 (Niklas: "Signing off as built; merge and push!"): D-484 to D-489 hold, D-489 as (a): D-480 (b)'s damping stays, so the glaciated zones' metric falls against generator 21 (the gap and D-489 (c) are in TODO's Known Gaps); the drumlin window's change is accepted; the cost awaits the G14 run in P-039's appendix.
+
+**Follow-up (to be numbered when scheduled):** hummocks, eskers and moraines (P-039 section 3; D-486). Hummocky moraine is a dense field of small mounds on stagnant-ice till. Eskers are sinuous ridges along the ice's former channels, laid as polylines rather than lattice points. End and recessional moraines are arcs across the ice's flow at its former edges. All three use the framework's gates, groups and CPU twin.
+
 ### WP-2.64 Fields and boundaries
 
 P-039, section 5 (D-313 open): field systems and boundary styles per cultural region; ridge-and-furrow with its analytic normal; terraces as an analytic edit; the wall kit and its placement, clearance cairns; hedge banks (D-121).
