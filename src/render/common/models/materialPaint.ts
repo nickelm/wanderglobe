@@ -134,7 +134,8 @@ export function materialTexture(): DataArrayTexture {
   t.wrapS = RepeatWrapping;
   t.wrapT = RepeatWrapping;
   t.generateMipmaps = true;
-  t.anisotropy = 4;
+  // The bores' walls and floors are read at grazes along the run (`kitRock`, `kitFloor`).
+  t.anisotropy = 16;
   t.needsUpdate = true;
   kitTexture = t;
   if (typeof Worker !== 'undefined' && typeof window !== 'undefined') {
@@ -190,6 +191,15 @@ export function materialTone(material: F, uv: V2): V3 {
   return mix(vec3(1), t.xyz.mul(MATERIAL_TONE_MAX), on) as V3;
 }
 
+/**
+ * The screen's gradients of a kit read's coordinates (m), taken where control flow is uniform
+ * (`dFdx`, `dFdy` held in a variable at the top of the shader), for anisotropic reads.
+ */
+export interface KitGrad {
+  dx: V3;
+  dy: V3;
+}
+
 /** What the kit's rock gives a pixel: value, mottle (0 none), lichen and moss masks. */
 export interface KitRock {
   value: F;
@@ -204,7 +214,7 @@ export interface KitRock {
  * larger): three reads on the frame's planes, weighted by the normal, at the level the footprint
  * gives. Inlined: call it inside a `Fn`.
  */
-export function kitRock(p: V3, n: V3, footprint: F, scale: F): KitRock {
+export function kitRock(p: V3, n: V3, footprint: F, scale: F, grad?: KitGrad): KitRock {
   const tex = materialTexture();
   const S = MATERIAL_KIT.layers[MATERIAL.rock].meters;
   const texel = scale.mul(S / MATERIAL_KIT.size);
@@ -212,10 +222,19 @@ export function kitRock(p: V3, n: V3, footprint: F, scale: F): KitRock {
   const w0 = pow(abs(n), vec3(4));
   const w = w0.div(max(w0.x.add(w0.y).add(w0.z), 1e-5));
   const q = p.div(scale.mul(S));
-  const at = (uv: V2) => texture(tex, uv).depth(int(MATERIAL.rock)).level(lod) as V4;
-  const x = at(vec2(q.z, q.y) as V2);
-  const y = at(vec2(q.x, q.z).add(0.37) as V2);
-  const z = at(vec2(q.x, q.y).add(0.61) as V2);
+  // With the screen's gradients of `p` the reads are anisotropic: a face seen at a graze (a
+  // bore's walls and floor along the run) takes the long axis of its footprint, which the
+  // distance alone does not see, so the pattern does not alias and crawl as the eye moves.
+  const k = grad ? scale.mul(S) : null;
+  const gx = grad && k ? grad.dx.div(k) : null;
+  const gy = grad && k ? grad.dy.div(k) : null;
+  const at = (uv: V2, pick: (v: V3) => V2) => {
+    const t = texture(tex, uv).depth(int(MATERIAL.rock));
+    return (gx && gy ? t.grad(pick(gx), pick(gy)) : t.level(lod)) as V4;
+  };
+  const x = at(vec2(q.z, q.y) as V2, (v) => vec2(v.z, v.y) as V2);
+  const y = at(vec2(q.x, q.z).add(0.37) as V2, (v) => vec2(v.x, v.z) as V2);
+  const z = at(vec2(q.x, q.y).add(0.61) as V2, (v) => vec2(v.x, v.y) as V2);
   const s = x.mul(w.x).add(y.mul(w.y)).add(z.mul(w.z));
   return {
     value: s.x.mul(MATERIAL_TONE_MAX) as F,
@@ -245,7 +264,7 @@ export function kitEndGrain(p: V3, footprint: F): V3 {
  * soon. 1 where the material is none of the three, the kit is not ready or the objects' paint
  * is off. Inlined: call it inside a `Fn`.
  */
-export function kitFloor(material: F, uv: V2, footprint: F): V3 {
+export function kitFloor(material: F, uv: V2, footprint: F, grad?: { dx: V2; dy: V2 }): V3 {
   const tex = materialTexture();
   const isFloor = material
     .greaterThan(MATERIAL.endgrain + 0.5)
@@ -253,7 +272,9 @@ export function kitFloor(material: F, uv: V2, footprint: F): V3 {
   const safe = select(isFloor, int(max(material.add(0.5), 0)), int(0));
   const m = layerMeters(safe);
   const lod = max(log2(footprint.div(m.div(float(MATERIAL_KIT.size)))), 0);
-  const t = texture(tex, uv.div(m)).depth(safe).level(lod) as V4;
+  const read = texture(tex, uv.div(m)).depth(safe);
+  // Anisotropic with the screen's gradients (as `kitRock`): the floor at a graze ahead.
+  const t = (grad ? read.grad(grad.dx.div(m), grad.dy.div(m)) : read.level(lod)) as V4;
   const on = select(isFloor, float(1), float(0)).mul(MATERIAL_KIT_READY).mul(OBJECT_PAINT.built);
   return mix(vec3(1), t.xyz.mul(MATERIAL_TONE_MAX), on) as V3;
 }

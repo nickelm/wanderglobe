@@ -45,6 +45,8 @@ import {
   abs,
   attribute,
   clamp,
+  dFdx,
+  dFdy,
   dot,
   float,
   floor,
@@ -384,15 +386,22 @@ export class TunnelLayer {
       // their face's coordinates (D-331), their patch colors with their occlusion; the
       // bore's own rock reads the kit's rock layer below.
       const normal = normalize(attribute('normal', 'vec3')) as V3;
-      // The floors take the kit's own floor layers at the footprint's level (D-441): a floor
-      // lies under the eye at a graze, where the screen's derivatives would blur it too soon.
+      // The screen's gradients of the bore's frame, taken here where control flow is uniform:
+      // along a bore every wall and the floor lie at a graze, where a level from the distance
+      // alone undersamples the pattern along the run and it crawls and sparkles as the eye
+      // moves. The rock and floor reads below take them, anisotropic (16 ×), so a face keeps
+      // its detail across the run and averages it along.
+      const boreDx = dFdx(bore).toVar();
+      const boreDy = dFdy(bore).toVar();
+      // The floors take the kit's own floor layers (D-441); the footprint from the distance
+      // alone still sets the fades.
       const footprint = pixelFootprint(length(positionWorld)) as F;
       const floorMat = frame.w
         .greaterThan(float(MATERIAL.endgrain + 0.5))
         .and(frame.w.lessThan(float(MATERIAL.sett + 0.5)));
       const built = select(
         floorMat,
-        kitFloor(frame.w, vec2(s, u), footprint),
+        kitFloor(frame.w, vec2(s, u), footprint, { dx: boreDx.xy, dy: boreDy.xy }),
         materialTone(
           select(frame.w.equal(float(MATERIAL.rock)), float(MATERIAL.none), frame.w),
           sight.zw,
@@ -422,7 +431,10 @@ export class TunnelLayer {
           // The bore's own rock at its place in the bore's frame, and a rock part among it
           // (the dressing's boulders, D-442) at its own place there — the same rock, so a
           // fallen block matches the wall it came from.
-          const k = kitRock(bore, nb, footprint, float(BORE_ROCK_SCALE));
+          const k = kitRock(bore, nb, footprint, float(BORE_ROCK_SCALE), {
+            dx: boreDx as V3,
+            dy: boreDy as V3,
+          });
           const mottle = k.mottle.mul(
             smoothstep(ROCK_LOOK.mottleFade[1], ROCK_LOOK.mottleFade[0], footprint),
           );
