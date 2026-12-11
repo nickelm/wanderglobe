@@ -396,3 +396,30 @@ export function passingObjectsNear(
   });
   return out;
 }
+
+/**
+ * The finest drawn terrain level at each of `spots` (null where none is drawn): one pass over
+ * the drawn tiles for many points, for the CDLOD appearance factor (P-039, section 4; WP-2.61).
+ */
+export function drawnLevelsAt(
+  scene: WorldScene,
+  spots: readonly Readonly<Vec3d>[],
+): (number | null)[] {
+  const uvs = spots.map((s) => directionToCubeFace(s));
+  const best: (number | null)[] = spots.map(() => null);
+  for (const key of scene.terrain.drawnKeys()) {
+    const [face, level, x, y] = key.split('/').map(Number) as [number, number, number, number];
+    const s = 2 ** level;
+    for (let k = 0; k < uvs.length; k++) {
+      const uv = uvs[k]!;
+      if (uv.face !== face) continue;
+      if (
+        Math.min(s - 1, Math.floor(uv.u * s)) !== x ||
+        Math.min(s - 1, Math.floor(uv.v * s)) !== y
+      )
+        continue;
+      if (best[k] === null || level > best[k]!) best[k] = level;
+    }
+  }
+  return best;
+}

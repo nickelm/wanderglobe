@@ -28,7 +28,15 @@
  * D-175), MAX_LEVEL (the selection's deepest level, 12), NODE_ERROR (the share of a node's error from its data the selection counts,
  * D-144), MICRO (the micro-facets' strength, 0 by
  * default; TRY=micro is 1), GROUND (0: no ground metrics), GROUND_EVERY (the flat pane on
- * every n-th frame, 10).
+ * every n-th frame, 10), INTEREST (0: no interest metric), APPEAR_EVERY (the drawn levels ahead on
+ * every n-th frame near the ground, 10; 0: none).
+ *
+ * The interest metric (P-039, WP-2.61, src/app/bench/interestBench.ts): after a path's last
+ * frame, outside the measured time, its beats, gaps, quiet share and coverage along the path's
+ * route on the ground the run left resident; in the result's `interest` and a table. The CDLOD
+ * appearance factor (src/app/bench/appearance.ts): from the drawn levels ahead of the eye, the
+ * distance at which the selection draws a form of each wavelength, in the result's
+ * `summary.appearance`.
  *
  * The adapter (D-120): every result names the GPU it ran on (`machine.adapter`, and
  * `machine.adapterFacts` with its class and every field Dawn gives) and what Dawn offers for each
@@ -58,8 +66,12 @@ import { it } from 'vitest';
 import { GENERATOR_VERSION } from '../src/world/worldStore';
 import { testGpu, testGpuAdapters } from '../tests/gpu/device';
 import { adapterFacts, adapterLine } from '../src/app/bench/adapter';
+import { appearance, APPEAR_DISTANCES } from '../src/app/bench/appearance';
+import { benchInterest, INTEREST_TABLE_HEAD, interestRow } from '../src/app/bench/interestBench';
+import { offsetPoint } from '../src/world/edits/frame';
 import {
   drawnLevelAt,
+  drawnLevelsAt,
   groundClass,
   largestFlatPane,
   latticePatch,
@@ -118,6 +130,11 @@ interface BenchFrame {
   checks?: CheckFrame;
   /** The ground metrics, on frames near the ground (P-022). */
   ground?: GroundFrame;
+  /**
+   * The finest drawn level at `APPEAR_DISTANCES` ahead along the heading, on every
+   * APPEAR_EVERY-th frame near the ground (the CDLOD appearance factor, WP-2.61).
+   */
+  appear?: (number | null)[];
 }
 
 /** The ground under the walker in a frame (P-022, WP-2.29). */
@@ -278,6 +295,7 @@ it(
     const date = new Date().toISOString().slice(0, 10);
     const rows: string[] = [];
     const groundRows: string[] = [];
+    const interestRows: string[] = [];
 
     // ALIGNMENTS=path: the roads' alignments (tools/alignment.preview.ts, SAVE), with their
     // corridors, bridges and tunnels; the tunnel path needs them.
@@ -331,6 +349,8 @@ it(
       let passing: PassingCounter | null = null;
       const lastSpot = new Vec3d();
       let groundFrames = 0;
+      const appearEvery = Number(env.APPEAR_EVERY ?? 10);
+      let appearFrames = 0;
       const measureGround = (): GroundFrame | undefined => {
         const ob = s.observer;
         if (!groundOn || ob.height > 10) return undefined;
@@ -416,6 +436,19 @@ it(
           );
         }
         const ground = measuring ? measureGround() : undefined;
+        let appear: (number | null)[] | undefined;
+        if (
+          measuring &&
+          appearEvery > 0 &&
+          s.observer.height <= 10 &&
+          appearFrames++ % appearEvery === 0
+        ) {
+          const pose = poseAt(path, t);
+          appear = drawnLevelsAt(
+            s,
+            APPEAR_DISTANCES.map((d) => offsetPoint(pose.dir, pose.heading, d, 0, R)),
+          );
+        }
         // Tile and plan results resolve in tasks of their own: let them land between frames.
         await yieldToTasks();
         return {
@@ -430,6 +463,7 @@ it(
           heapBytes: process.memoryUsage().heapUsed,
           checks: checked,
           ground,
+          appear,
         } satisfies BenchFrame;
       };
 
@@ -487,7 +521,29 @@ it(
             `${name}: ${(i * step).toFixed(1)} / ${duration} s, ${((performance.now() - r0) / 1000).toFixed(0)} s`,
           );
       }
-      const summary = { ...summarize(frames), ground: summarizeGround(frames, passing) };
+      const appeared = frames.flatMap((f) => (f.appear ? [f.appear] : []));
+      const summary = {
+        ...summarize(frames),
+        ground: summarizeGround(frames, passing),
+        appearance: appeared.length ? appearance(appeared, R) : null,
+      };
+      // The interest metric (WP-2.61), on the ground the run left resident.
+      const interest =
+        env.INTEREST === '0' ? null : benchInterest(path, s.terrain, b.built.graph, R);
+      interestRows.push(interestRow(name, interest));
+      if (interest)
+        console.log(
+          `${name}: interest ${interest.summary.beats} beats, G50 ${interest.summary.g50.toFixed(1)} s, ` +
+            `G90 ${interest.summary.g90.toFixed(1)} s, Q ${(100 * interest.summary.quietExcused).toFixed(0)}%, ` +
+            `coverage ${(100 * interest.summary.coverage).toFixed(0)}%; ${interest.features.records} records, ` +
+            `${interest.features.detected} detected, ${interest.missing} lookups off the resident tiles, ${interest.ms} ms`,
+        );
+      if (summary.appearance)
+        console.log(
+          `${name}: appearance (λ m: distance m, factor) ${summary.appearance.factors
+            .map((f) => `${f.wavelength}: ${f.distance ?? '—'}, ${f.factor ?? '—'}`)
+            .join('; ')}; levels by distance ${JSON.stringify(summary.appearance.levels)}`,
+        );
       const result = {
         path: name,
         description: path.description,
@@ -507,6 +563,7 @@ it(
         warmup: { frames: warm, seconds: round(warmSeconds, 1), settled: settled >= 3 },
         runSeconds: round((performance.now() - r0) / 1000, 1),
         summary,
+        interest,
         frames,
       };
       const file = join(out, `bench-${name}-${tagged}.json`);
@@ -561,6 +618,7 @@ it(
         ...rows,
       ].join('\n'),
     );
+    if (interestRows.length) console.log(['', ...INTEREST_TABLE_HEAD, ...interestRows].join('\n'));
     if (groundRows.length)
       console.log(
         [

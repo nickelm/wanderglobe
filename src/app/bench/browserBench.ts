@@ -17,6 +17,10 @@
  * `?benchTry=prepass` switches trials on (BENCH_TRIALS), to
  * split the frame's cost by layer (WP-2.11a).
  *
+ * After each path, outside its frames, the interest metric (P-039, WP-2.61; interestBench.ts)
+ * along the path's route on the ground the run left resident: beats, gaps, quiet share and
+ * coverage, in the result's `interest` and a second table (`?benchInterest=0` skips it).
+ *
  * Results go to `window.wanderglobeBench` (for tools/browser.bench.mjs) and to a panel with a
  * table and a button that saves them as JSON.
  */
@@ -39,6 +43,9 @@ import {
   timeSections,
 } from './benchStats';
 import type { TerrainCounters } from './benchStats';
+import type { WorldGraph } from '../../world/graph/graph';
+import { benchInterest, INTEREST_TABLE_HEAD, interestRow } from './interestBench';
+import type { BenchInterest } from './interestBench';
 import { pathDuration, poseAt } from './path';
 import type { BenchPath } from './path';
 
@@ -80,6 +87,8 @@ export interface BenchHost {
   adapterFacts?: AdapterFacts;
   /** What the browser offers for the low-power preference, for comparison; null if nothing. */
   lowPowerAdapter?: () => Promise<AdapterFacts | null>;
+  /** The world graph and the planet's radius, for the interest metric; null before a world. */
+  interestWorld?: () => { graph: WorldGraph; radius: number } | null;
 }
 
 /** One frame of a path. Times are milliseconds. */
@@ -159,6 +168,7 @@ export class BrowserBench {
   /** The adapter of the run (D-120), and what the low-power preference offers. */
   readonly adapter: AdapterFacts;
   private lowPower: AdapterFacts | null = null;
+  private readonly interest: boolean;
 
   constructor(
     private readonly host: BenchHost,
@@ -168,8 +178,11 @@ export class BrowserBench {
       hour?: number;
       off?: string | null;
       trials?: string | null;
+      /** False: no interest metric after each path. */
+      interest?: boolean;
     } = {},
   ) {
+    this.interest = options.interest ?? true;
     this.settleMax = (options.settleSeconds ?? 120) * 1000;
     this.off = options.off ?? '';
     this.trials = options.trials ?? '';
@@ -330,6 +343,14 @@ export class BrowserBench {
     }
     this.gpuByFrame.clear();
     const canvas = this.host.renderer.domElement;
+    // The interest metric (WP-2.61), on the ground the run left resident.
+    const iw = this.interest ? (this.host.interestWorld?.() ?? null) : null;
+    let interest: BenchInterest | null = null;
+    try {
+      interest = iw ? benchInterest(path, this.host.globe.terrain, iw.graph, iw.radius) : null;
+    } catch (err) {
+      console.warn('benchmark: the interest metric failed', err);
+    }
     this.results.push({
       path: path.name,
       description: path.description,
@@ -355,6 +376,7 @@ export class BrowserBench {
       },
       warmup: this.warmup,
       summary: this.summarize(frames),
+      interest,
       frames,
     });
     if (index + 1 < this.paths.length) this.beginPath(index + 1, now);
@@ -476,6 +498,11 @@ export class BrowserBench {
       '| path | frames | p50 ms | p95 | p99 | max | > 33 ms | CPU p50 / p95 | GPU p50 / p95 | calls p50 / max | triangles p50 | tiles made | frames waiting | GPU memory | eye moved |',
       '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
       ...rows,
+      '',
+      ...INTEREST_TABLE_HEAD,
+      ...this.results.map((r) =>
+        interestRow(String(r.path), (r.interest as BenchInterest | null) ?? null),
+      ),
     ].join('\n');
   }
 

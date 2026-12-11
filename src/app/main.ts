@@ -111,6 +111,7 @@ import type { TimingPhase } from '../world/timingReport';
 import type { PlanetParams } from '../world/params';
 import type { World } from '../world/pipeline';
 import type { GraphWorld } from '../world/worldBuild';
+import type { WorldGraph } from '../world/graph/graph';
 import { CITY_POPULATION } from '../world/settlements/tiers';
 import {
   ALIGNMENT_VERSION,
@@ -668,6 +669,8 @@ async function main(): Promise<void> {
       ? { dir: globe.observer.spot.clone(), heading: globe.observer.heading }
       : { dir: walker.spot.clone(), heading: walker.heading };
   };
+  /** The world graph and radius the benchmark's interest metric reads (WP-2.61). */
+  let benchWorld: { graph: WorldGraph; radius: number } | null = null;
   /** The save loaded or last written in this world; Ctrl S and its name overwrite it. */
   let currentSave: { id: string; name: string } | null = null;
   const latLonText = (dir: Readonly<Vec3d>) => {
@@ -1199,6 +1202,7 @@ async function main(): Promise<void> {
       const { riverIndex } = terrain;
       synth = terrain.synth;
       const infra = new InfraScene(gw.graph, params.radius, alignments);
+      benchWorld = { graph: gw.graph, radius: params.radius };
       // The one height function: the aligned corridors over the global grid, river channels last;
       // and the ground's layers, the tunnels' interiors under it (D-111).
       const edits = terrainEditsFor({
@@ -1917,12 +1921,14 @@ async function main(): Promise<void> {
               const a = await navigator.gpu.requestAdapter({ powerPreference: 'low-power' });
               return a ? adapterFacts(a.info, isSoftwareAdapter(a)) : null;
             },
+            interestWorld: () => benchWorld,
           },
           benchPaths,
           {
             settleSeconds: Number(query.get('benchSettle') ?? 120),
             off: query.get('benchOff'),
             trials: query.get('benchTry'),
+            interest: query.get('benchInterest') !== '0',
           },
         )
       : null;
