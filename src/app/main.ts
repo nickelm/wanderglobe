@@ -118,6 +118,7 @@ import {
   alignmentStats,
   archSites,
   matchBridges,
+  mouthTerraform,
 } from '../world/networks/alignments';
 import { nameArches } from '../world/names';
 import type { Alignments } from '../world/networks/alignments';
@@ -1199,12 +1200,14 @@ async function main(): Promise<void> {
       const { riverIndex } = terrain;
       synth = terrain.synth;
       const infra = new InfraScene(gw.graph, params.radius, alignments);
-      // The one height function: the aligned corridors over the global grid, river channels last;
-      // and the ground's layers, the tunnels' interiors under it (D-111).
+      // The one height function: the aligned corridors and the mouths' terraform (D-475)
+      // over the global grid, river channels last; and the ground's layers, the tunnels'
+      // interiors under it (D-111).
       const edits = terrainEditsFor({
         radius: params.radius,
         channels: riverIndex,
         corridors: alignments ? alignmentCorridors(alignments) : [],
+        mouths: alignments ? mouthTerraform(alignments) : [],
         interiors: alignments
           ? tunnelInteriors(tunnelRecords(alignments), params.radius)
           : undefined,

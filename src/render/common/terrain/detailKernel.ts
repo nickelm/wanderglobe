@@ -74,7 +74,7 @@ export const ANCHOR_CELLS = 256;
 /** The most render-detail octaves an anchor carries (λ = 100 m down to 6.25 m). */
 export const MAX_DETAIL_OCTAVES = 5;
 /** Words per anchor record: face, u, v, the anchor's two tangents (D-432), the octaves' bases, the edit lists. */
-const ANCHOR_WORDS = 5 + 3 * MAX_DETAIL_OCTAVES + 6;
+const ANCHOR_WORDS = 5 + 3 * MAX_DETAIL_OCTAVES + 8;
 /** Words of a job's header (see `detailJob`). */
 const HEADER_WORDS = 32;
 /** Words of the clearings' mask, a bit per grid vertex. */
@@ -395,7 +395,9 @@ fn anchorUv(a: u32) -> vec2f { return vec2f(jf(a + 1u), jf(a + 2u)); }
 fn anchorTan(a: u32) -> vec2f { return vec2f(jf(a + 3u), jf(a + 4u)); }
 fn editsOf(a: u32) -> EditLists {
   let o = a + 5u + 3u * MAX_OCT;
-  return EditLists(job[o], job[o + 1u], job[o + 2u], job[o + 3u], job[o + 4u], job[o + 5u]);
+  return EditLists(
+    job[o], job[o + 1u], job[o + 2u], job[o + 3u], job[o + 4u], job[o + 5u], job[o + 6u], job[o + 7u],
+  );
 }
 
 // The render detail (surfaceSampler): octaves of λ = 100 m halving, amplitude following the
@@ -875,6 +877,8 @@ export function detailJob(
           e.groups,
           editsAt + e.channelAt,
           e.channels,
+          editsAt + e.mouthAt,
+          e.mouths,
           editsAt + e.padAt,
           e.pads,
         ],

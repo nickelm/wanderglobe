@@ -10,6 +10,8 @@
 import { Vec3d } from '../../core/vec3d';
 import { CORRIDOR_BANKS } from '../edits/corridor';
 import type { CorridorEdit } from '../edits/corridor';
+import { TERRAFORM } from '../edits/mouth';
+import type { MouthEdit } from '../edits/mouth';
 import { CAUSEWAY_FILL, STRUCTURE } from './alignment';
 import type { AlignedLink, ClassKey, Network } from './link';
 import { CLASS_KEYS, CROSSING_FIELDS, NETWORK, UNROUTED } from './link';
@@ -155,6 +157,9 @@ export function boreHalfWidth(main: boolean): number {
  * leg, another road) never lifts the ground before a portal, on a formation at least the
  * bore's half-width plus `MOUTH.side` wide, its cut bank reaching `MOUTH.reach` m beyond it
  * (less near another mouth, at least `MOUTH.least`), fading over at most `MOUTH.fade` m.
+ * Beside the cone, the mouth's terraform (`mouthTerraform`, D-475) grades the hillside
+ * round the face into a shoulder — the ground deforms to receive the road, and only the
+ * entrance itself is a hole.
  */
 export const MOUTH = { approach: 30, side: 0.5, priority: 8, reach: 14, least: 3, fade: 6 };
 
@@ -168,6 +173,9 @@ export interface TunnelMouth {
   halfWidth: number;
   /** How far its cut bank reaches beyond the formation (m): less near another mouth. */
   bank: number;
+  /** How far the terraform's shoulder reaches beyond the formation (m): the deeper the face
+   * stands in the hill, the further it grades (D-475). */
+  skirt: number;
   /** How far out along the road it grades (m): halfway to a mouth facing it, at most `MOUTH.approach`. */
   approach: number;
   main: boolean;
@@ -193,6 +201,15 @@ export function tunnelMouths(al: Alignments): TunnelMouth[] {
             boreHalfWidth(isMain) + MOUTH.side,
           ),
           bank: MOUTH.reach,
+          // The terraform's reach: the deeper the face stands in the hill, the further the
+          // skirt grades the hillside round it (D-475), from a shoulder at grade to the cap.
+          skirt: Math.min(
+            TERRAFORM.reach,
+            Math.max(
+              TERRAFORM.least,
+              Math.abs(al.ground[apex]! - al.design[apex]!) * TERRAFORM.run,
+            ),
+          ),
           approach: MOUTH.approach,
           main: isMain,
         });
@@ -231,7 +248,11 @@ export function tunnelMouths(al: Alignments): TunnelMouth[] {
   return out;
 }
 
-/** The mouth corridor of `m`: the approach from its apex out along the road. */
+/**
+ * The mouth's cone: the approach from its apex out along the road. Null where the approach
+ * is too short to shape (a bridge mouth, an unrouted piece): the face stands at the run's
+ * end point.
+ */
 function mouthCorridor(al: Alignments, m: TunnelMouth): CorridorEdit | null {
   const o = al.offsets[m.link]!;
   const e = al.offsets[m.link + 1]!;
@@ -325,6 +346,42 @@ export function alignmentCorridors(al: Alignments): CorridorEdit[] {
   for (const m of tunnelMouths(al)) {
     const c = mouthCorridor(al, m);
     if (c) out.push(c);
+  }
+  return out;
+}
+
+/**
+ * The mouths' terraform (WP-2.89, D-475): one `MouthEdit` per mouth, the hillside round the
+ * portal graded into a shoulder that receives the road — where the cone's banks and their
+ * fade would tear a wedge into the hill (D-472). Each edit is the pure cut of
+ * `edits/mouth.ts`; the discard keeps D-456's throat width, a hole only at the entrance.
+ */
+export function mouthTerraform(al: Alignments): MouthEdit[] {
+  const out: MouthEdit[] = [];
+  for (const m of tunnelMouths(al)) {
+    // The bore's axis into the hill: toward the run's next point inside.
+    const inner = m.apex - m.out;
+    if (inner < al.offsets[m.link]! || inner >= al.offsets[m.link + 1]!) continue;
+    const axis = alignedPoint(al, m.link, inner)
+      .sub(alignedPoint(al, m.link, m.apex))
+      .normalize();
+    // The road's own climb out from the apex, where it rises away from the tunnel: the cap
+    // follows it behind, so the shoulder tracks the road and never shaves its bench (D-475).
+    const behind = m.apex + m.out;
+    const step =
+      behind >= al.offsets[m.link]! && behind < al.offsets[m.link + 1]!
+        ? alignedPoint(al, m.link, behind).distanceTo(alignedPoint(al, m.link, m.apex)) *
+          al.radius
+        : 0;
+    out.push({
+      apex: alignedPoint(al, m.link, m.apex),
+      axis,
+      floor: al.design[m.apex]!,
+      gradeOut: step > 0 ? Math.max(0, (al.design[behind]! - al.design[m.apex]!) / step) : 0,
+      halfWidth: m.halfWidth,
+      skirt: m.skirt,
+      fade: TERRAFORM.fade,
+    });
   }
   return out;
 }

@@ -56,6 +56,8 @@ import type { TileData } from '../../src/world/gpu/tileSynth';
 import { TilePagePool, TileSamplePool } from '../../src/world/gpu/tilePages';
 import { offsetPoint, TerrainEdits } from '../../src/world/edits';
 import type { ChannelSource } from '../../src/world/edits';
+import { TERRAFORM } from '../../src/world/edits/mouth';
+import type { MouthEdit } from '../../src/world/edits/mouth';
 import { DEFAULT_PLANET_PARAMS } from '../../src/world/params';
 import { generateWorld } from '../../src/world/pipeline';
 import { RIVER_SEGMENT_FIELDS, RiverIndex } from '../../src/world/riverIndex';
@@ -166,7 +168,8 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
     );
   }
 
-  /** Edits round `center`: two corridors (a cutting and a fill), a pad and a protected channel. */
+  /** Edits round `center`: two corridors (a cutting and a fill), a pad, a protected channel
+   * and a tunnel mouth's terraform (D-475). */
   function editsAround(data: TileData, center: Vec3d): TerrainEdits {
     const line = (heading: number, len: number, dz0: number, dz1: number) => {
       const a = offsetPoint(center, heading, -len / 2, 0, R);
@@ -179,6 +182,19 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
     const cut = line(0.3, 1400, -9, -4);
     const fill = line(1.9, 1200, 6, 3);
     const pad = offsetPoint(center, 1.0, 120, -80, R);
+    // A mouth 200 m out, its bore aimed at the peak: the ground rises into its cap, so the
+    // cut bites, and its climb out behind the apex exercises the cap's tilt.
+    const apex = offsetPoint(center, 2.8, -200, 0, R);
+    const axis = offsetPoint(center, 2.8, -175, 0, R).sub(apex).normalize();
+    const mouth: MouthEdit = {
+      apex,
+      axis,
+      floor: dataHeight(data, apex) - 6,
+      gradeOut: 0.05,
+      halfWidth: 7,
+      skirt: 30,
+      fade: TERRAFORM.fade,
+    };
     // A channel across the fill, with a water surface, so the hold acts where the fill raises.
     const ca = offsetPoint(center, 0.2, -300, 0, R);
     const cb = offsetPoint(center, 0.2, 300, 0, R);
@@ -194,6 +210,7 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
         { ...cut, halfWidth: 4, fillRun: 1.5, cutRun: 1, reach: 40, fade: 10, priority: 1 },
         { ...fill, halfWidth: 3, fillRun: 1.5, cutRun: 1, reach: 35, fade: 10, priority: 2 },
       ],
+      mouths: [mouth],
       pads: [
         {
           center: pad,
@@ -420,7 +437,7 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
     }
   });
 
-  it('writes the edits of the CPU twin: corridors, a protected channel, a pad', async () => {
+  it('writes the edits of the CPU twin: corridors, a protected channel, a mouth, a pad', async () => {
     const top = peak();
     const d6 = tileForDirection(top, 6);
     const p5 = parentTile(d6)!;

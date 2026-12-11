@@ -18,6 +18,8 @@
  *   and its segment count, then per segment SEG_WORDS: a and b relative to the anchor (m),
  *   zA, zB, halfWidth, fillRun, cutRun, reach, fade;
  * - protected channel segments, CHANNEL_WORDS each: a and b (m), the widths at a and b;
+ * - the mouths' terraform (D-475), MOUTH_WORDS each: the apex relative to the anchor (m),
+ *   the unit axis into the hill, the floor, the formation's half-width, the skirt, the fade;
  * - pads, PAD_WORDS each: the center relative to the anchor (m), the unit tangents along the
  *   heading and to its right, along0, along1, across0, across1, elevation, margin.
  * A list holds what can reach any point within `reach` m of the anchor, from the tile's own lists
@@ -27,6 +29,7 @@
 import type { Vec3d } from '../../core/vec3d';
 import { CHANNEL_PROTECTION } from './channels';
 import { CORRIDOR_SEGMENT_FIELDS } from './corridor';
+import { TERRAFORM } from './mouth';
 import type { TerrainEdits, TileEditLists } from './terrainEdits';
 import { NO_SURFACE, RIVER_SEGMENT_FIELDS } from '../riverIndex';
 
@@ -34,6 +37,8 @@ import { NO_SURFACE, RIVER_SEGMENT_FIELDS } from '../riverIndex';
 export const SEG_WORDS = 13;
 /** Floats per channel segment record. */
 export const CHANNEL_WORDS = 8;
+/** Floats per mouth terraform record. */
+export const MOUTH_WORDS = 11;
 /** Floats per pad record. */
 export const PAD_WORDS = 15;
 
@@ -43,6 +48,8 @@ export interface AnchorEdits {
   groups: number;
   channelAt: number;
   channels: number;
+  mouthAt: number;
+  mouths: number;
   padAt: number;
   pads: number;
 }
@@ -128,6 +135,25 @@ fn eHold(p: vec3f, at: u32, count: u32) -> f32 {
   }
   return hold;
 }
+// The mouths' terraform (mouthAt): the cap the ground is held under and the edit's weight.
+// The record: the apex (m, relative), the unit axis into the hill, the floor, the formation's
+// half-width, the skirt, the fade and the road's climb out behind the apex.
+fn eMouth(p: vec3f, r: u32) -> vec2f {
+  let d = p - eVec(r);
+  let rr = length(d);
+  let half = jf(r + 7u);
+  let skirt = jf(r + 8u);
+  let fade = min(jf(r + 9u), skirt);
+  let al = dot(d, eVec(r + 3u));
+  var bore = 0.0;
+  if (rr > 1e-9) { bore = max(0.0, al / rr); }
+  let keep = bore * bore;
+  let slope = ${f(1 / TERRAFORM.run)} + ${f(1 - 1 / TERRAFORM.run)} * keep;
+  let cap = jf(r + 6u) + max(0.0, rr - half) * slope + max(0.0, -al) * jf(r + 10u);
+  let reach = half + skirt * (1.0 - keep);
+  if (rr >= half + skirt + fade) { return vec2f(cap, 0.0); }
+  return vec2f(cap, 1.0 - eSmooth(reach - fade, reach, rr));
+}
 // The terrain's weight around the pad at \`r\` (padWeight): 0 on it, 1 beyond its margin.
 fn ePadWeight(p: vec3f, r: u32) -> f32 {
   let d = p - eVec(r);
@@ -143,13 +169,18 @@ fn ePadWeight(p: vec3f, r: u32) -> f32 {
   let t = dist / margin;
   return t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
 }
-// The edited height (TerrainEdits.apply): corridors, then the channels held, then the pads.
+// The edited height (TerrainEdits.apply): corridors, then the channels held, then the mouths'
+// terraform cut, then the pads.
 fn editHeight(p: vec3f, h: f32, e: EditLists) -> f32 {
   if (h <= 0.0) { return h; }
   var res = eCorridors(p, h, e.corridorAt, e.groups);
   if (res > h && e.channels > 0u) {
     let hold = eHold(p, e.channelAt, e.channels);
     if (hold > 0.0) { res -= hold * (res - h); }
+  }
+  for (var k = 0u; k < e.mouths; k++) {
+    let mw = eMouth(p, e.mouthAt + k * ${MOUTH_WORDS}u);
+    if (mw.y > 0.0) { res -= mw.y * max(0.0, res - mw.x); }
   }
   for (var k = 0u; k < e.pads; k++) {
     let r = e.padAt + k * ${PAD_WORDS}u;
@@ -182,7 +213,7 @@ fn editCover(p: vec3f, e: EditLists) -> f32 {
 
 /** WGSL of the struct `editHeight` and `editCover` take: one anchor's lists, offsets in `job`. */
 export const EDIT_LISTS_WGSL = /* wgsl */ `
-struct EditLists { corridorAt: u32, groups: u32, channelAt: u32, channels: u32, padAt: u32, pads: u32 };
+struct EditLists { corridorAt: u32, groups: u32, channelAt: u32, channels: u32, mouthAt: u32, mouths: u32, padAt: u32, pads: u32 };
 `;
 
 /** Distance (m) from unit direction `c` to the chord a–b of unit directions, as segmentNearest. */
@@ -281,6 +312,17 @@ export function packAnchorEdits(
         channelCount++;
       }
     }
+    const mouthAt = out.length;
+    let mouthCount = 0;
+    for (const m of lists.mouths) {
+      const q = m.edit;
+      if (Math.hypot(m.ax - a.x, m.ay - a.y, m.az - a.z) * R > q.halfWidth + q.skirt + q.fade + reach)
+        continue;
+      rel(m.ax, m.ay, m.az, a);
+      out.push(m.fx, m.fy, m.fz);
+      out.push(q.floor, q.halfWidth, q.skirt, q.fade, q.gradeOut);
+      mouthCount++;
+    }
     const padAt = out.length;
     for (const p of lists.pads) {
       const q = p.pad;
@@ -293,6 +335,8 @@ export function packAnchorEdits(
       groups,
       channelAt,
       channels: channelCount,
+      mouthAt,
+      mouths: mouthCount,
       padAt,
       pads: lists.pads.length,
     };

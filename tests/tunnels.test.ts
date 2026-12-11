@@ -48,9 +48,11 @@ import {
   alignmentCorridors,
   CLASS_PRIORITY,
   MOUTH,
+  mouthTerraform,
   tunnelMouths,
 } from '../src/world/networks/alignments';
 import type { Alignments } from '../src/world/networks/alignments';
+import { mouthCut, prepareMouth } from '../src/world/edits/mouth';
 import { FORMATION_HALF_WIDTH } from '../src/world/networks/pieces';
 import { frame, R, sampleAlignments, STRAIGHT, WINDING } from './helpers/tunnelSample';
 import type { SampleRoad } from './helpers/tunnelSample';
@@ -71,11 +73,14 @@ function editedHeight(al: Alignments, road: SampleRoad, d: Vec3d, x: number, y: 
   const ids: number[][] = corridors.map(() => []);
   for (let s = 0; s < seg.length / CORRIDOR_SEGMENT_FIELDS; s++)
     ids[seg[s * CORRIDOR_SEGMENT_FIELDS + 14]!]!.push(s);
+  // The mouths' terraform (D-475) over the corridors, as applyTo composes them.
+  const mouths = mouthTerraform(al).map((m) => prepareMouth(m, R));
   let h = road.ground(x, y);
   for (const list of ids) {
     const e = corridorAt(seg, list, d, h, R);
     if (e) h += (e.target - h) * e.weight;
   }
+  for (const m of mouths) h = mouthCut(m, d, h, R);
   return h;
 }
 
