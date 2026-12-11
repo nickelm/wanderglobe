@@ -14,7 +14,8 @@
  * probed cell, 25), CANDIDATES (6).
  *
  * Kinds: `swarm`, the most drumlins of 3 m or more within RADIUS of a point; `kettles`, the most
- * kettle ponds and kames there; both on open ground (the global forest at most OPEN), of the
+ * kettle ponds and kames there; both on open ground (the global forest at most OPEN) outside the
+ * tundra, the ice sheet and the alpine belt (so a warmer render shows the ground), of the
  * CANDIDATES best checked in the tiles for the most forms or samples under water times the share
  * of open ground. Views: `walk` (the eye) 250 m from the field's center on its lower side, facing
  * across it; `oblique` (the air) 1.6 km back at 300 m, looking down at the center; `high` 4.5 km
@@ -35,6 +36,7 @@ import {
 import type { TileKey } from '../src/core/tiles';
 import { Vec3d } from '../src/core/vec3d';
 import { bearing } from '../src/app/bench/path';
+import { Biome } from '../src/world/biomes';
 import { COARSE_RESOLUTION } from '../src/world/coarsePass';
 import { offsetPoint } from '../src/world/edits/frame';
 import { LandformKind, LandformStamps } from '../src/world/graph/landforms';
@@ -88,6 +90,9 @@ it('lays out the landform stamps views', async () => {
   const pick = rng(params.seed, 'stamp-views');
   // Open ground, so the forms are not under the canopy: the global forest at most OPEN.
   const open = Number(env.OPEN ?? 25);
+  // Ground that thaws, so a warmer render shows it and the ponds' water: not the tundra, the ice
+  // sheet or the alpine belt.
+  const cold = new Set<number>([Biome.Tundra, Biome.IceSheet, Biome.Alpine]);
   type Probe = { center: Vec3d; count: number };
   const best = (bit: number, score: (d: Vec3d) => number): Probe[] => {
     const cells: number[] = [];
@@ -95,7 +100,8 @@ it('lays out the landform stamps views', async () => {
       if (
         ((gates[c * 2 + 1]! >>> 24) & bit) !== 0 &&
         global.height[c]! > 10 &&
-        global.finish.forest[c]! <= open
+        global.finish.forest[c]! <= open &&
+        !cold.has(global.finish.biome[c]!)
       )
         cells.push(c);
     const found: Probe[] = [];
