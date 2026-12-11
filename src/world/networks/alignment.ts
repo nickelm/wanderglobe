@@ -340,8 +340,16 @@ export const TUNNEL_MIN_RUN = 25;
  * passes its class's grade (D-472): at the class bound the normal `TUNNEL_CUT` holds,
  * at `TUNNEL_GRADE` a cutting this deep — the road enters the hill at its class's grade
  * over a ramp this deep, and the climb goes under it.
+ *
+ * The floor keeps the bore enclosed: a crown stands `TUNNEL.spring + TUNNEL.rise` = 6.0 m
+ * over the floor and the openings' volume grows 0.3 m past it, so a threshold under about
+ * 6.3 m admits bores whose crown pokes through the hillside — the openings would cut the
+ * thin stretch open to the sky. The bore's own profile then re-smooths the design a few
+ * meters higher at the run's thin end, so the floor carries working cover too: 12 m leaves
+ * about 3 m of rock over the roof on the sampled line, enough that the ground's dips
+ * between the samples and the render detail's own wobble stay covered.
  */
-export const TUNNEL_SOON_FLOOR = 5;
+export const TUNNEL_SOON_FLOOR = 12;
 /** How far ahead of a point the ground's climb is read for the easing (m), so a bore is
  * born before the climb it takes, its portal at the foot with a graded approach (D-472). */
 export const TUNNEL_SOON_WINDOW = 150;
