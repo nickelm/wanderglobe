@@ -182,6 +182,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - D-439: `claude/vigilant-bohr-26kl2c`, WP-2.87, named features found on the final world (D-427), 2026-12-10.
 - D-458 to D-462: `claude/vigilant-bohr-26kl2c`, WP-2.87, named features found on the final world, 2026-12-11.
 - D-456 to D-457: `wp-2.83a-mouths`, WP-2.83a, the mouths' re-cut (the retaining walls to go, openings cut into the ground, the portal sliver) and the short bores' blast cuts, 2026-12-11.
+- D-463 to D-465: `wp-2.83a-mouths`, WP-2.83a, the throat at each mouth (the bore's first rings meeting the lining's rim, closing the portal's sliver), 2026-12-11.
 - WP-2.83 to WP-2.84: `wp-2.83-interiors`, the tunnels' interiors — the floors' kit layers, the interior dressing, and the observer's underground collision riding along (Niklas, 2026-12-10, after the WP-2.82 handover), 2026-12-10.
 
 ## Known Gaps
