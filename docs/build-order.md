@@ -877,6 +877,28 @@ P-039 (D-310): the band-pass gain and the spurs and hollows along the fall line 
 
 **Done when:** the slope's 95th percentile and the relief within 500 m rise on the lowland windows of `tools/lowlands.preview.ts` within the limits, the median gap on `ramble` falls, the package holds its budget on the G14 (D-315), and Niklas signs off the low-sun renders.
 
+**Handed over** 2026-12-11 (branch `claude/vigilant-bohr-26kl2c`), generator 21.
+
+- **Built.**
+  - `src/world/gpu/microRelief.ts`, with its CPU twin and the self-test `micro-relief (band-pass gain, hollows; WP-2.62)`.
+  - The band-pass gain on the tile kernel's components of 50 to 500 m: the detail octaves, the gullies, and the hill country's nooks and dells. Each component is multiplied by 1 + g·(1 − exp(−2π²σ²/λ²)), with σ = 150 m (D-479).
+  - The spurs and hollows: waves across the fall line, 190 to 300 m long and 3 to 15 m deep, on a jittered 480 m lattice.
+  - The gain and the depth come from the rock's hardness and the climate's wetness alone (D-480). They are calm in channels, lakes, coasts, floodplains, settlement folds and mountains, and on flat ground.
+  - The hill country's swells, knolls and drumlins stay as they were; they move in WP-2.63.
+  - `microRelief` 0 gives generator 20's tiles bit for bit. The switches are `OFF=microRelief` and `TILE_TUNING=generator20` in the tools, `?benchOff=microRelief` in the app, and `BENCH_LAYERS`.
+  - The lowlands tool's new measures: the relief within 500 m, the steepest slope, the share over 100% and the change.
+  - The lowland views from 2.7 m and 300 m in the render preview (`LOWLAND_SHOTS=eye,air`), and `tools/pairSheets.preview.ts`.
+  - The bench paths laid out again.
+- **Result.** The numbers are in P-039's appendix.
+  - Every hill-country window's slope p95 and relief within 500 m rise, for example the vales from 3.4 to 8.5% and from 17.9 to 33.4 m.
+  - The change is at most 18.9 m at the 95th percentile, in the basalt foothills.
+  - No slope goes over 45° outside hard rock (D-481).
+  - Settlements change 0.0 m.
+  - `ramble`'s G50 goes from 14.5 to 13.2 s.
+  - The zones' median G50 goes from 28.6 to 20.5 s and G90 from 140.5 to 111.5 s; G90 falls in all 40 zones.
+  - The GPU and CPU twin agree, and `tests/gpu/tileSynth.test.ts` holds the limits.
+- **Open.** D-479 to D-481. The G14's budget run (P-039's appendix has the block).
+
 ### WP-2.63 Landform stamps: the framework, glacial and shield country
 
 P-039 (D-311): lattices per kind, gates, groups, profiles, the kernels' evaluation and the CPU twin; records in `src/world/graph/landforms.ts`; drumlins and knolls moved from the hill country into stamps, smaller and many more; hummocks, kettle ponds with their water, eskers and moraines; the variety per swarm and district.

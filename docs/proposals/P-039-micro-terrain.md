@@ -582,3 +582,165 @@ npx vitest run --config vitest.tools.config.ts tools/interest.preview.ts
 Remove-Item Env:CANOPY
 Remove-Item Env:OUT
 ```
+
+### WP-2.62: relief at 50 to 500 m (2026-12-11)
+
+Generator 20 against 21, on lavapipe in a cloud session. The tile kernel's `microRelief` 0 gives generator 20's tiles bit for bit (the same tile hash), so every before here is the same code with the relief switched off (`TILE_TUNING=generator20`, or `OFF=microRelief` in the runners).
+
+#### The lowland windows
+
+`BEFORE=generator20 npx vitest run --config vitest.tools.config.ts tools/lowlands.preview.ts` (seeds 1983 and 4; `tools/out/wp262/lowlands/`). Slopes come from central differences over two samples at 47.9 m. The relief within 500 m is max − min over 11 samples. The change is the ground against generator 20.
+
+| Window, seed 1983  | Slope p95    | Relief 500 m p95 | Steepest   | Over 100% | Change p95 |
+| ------------------ | ------------ | ---------------- | ---------- | --------- | ---------: |
+| vales (shale)      | 3.4 → 8.5%   | 17.9 → 33.4 m    | 20 → 36%   | 0 → 0     |      4.0 m |
+| scarplands         | 16.6 → 23.1% | 89.8 → 98.3 m    | 49 → 55%   | 0 → 0     |      8.3 m |
+| drumlins (till)    | 26.7 → 28.5% | 60.7 → 70.2 m    | 53 → 65%   | 0 → 0     |      7.8 m |
+| knolls (granite)   | 4.6 → 9.3%   | 23.0 → 30.3 m    | 9 → 25%    | 0 → 0     |      4.1 m |
+| foothills (basalt) | 47.8 → 55.8% | 214.5 → 236.6 m  | 101 → 131% | 0 → 0.16% |     18.9 m |
+| rolling (basalt)   | 13.3 → 19.8% | 58.6 → 69.8 m    | 34 → 51%   | 0 → 0     |      8.1 m |
+| plains             | 2.2 → 2.5%   | 12.6 → 12.9 m    | 24 → 24%   | 0 → 0     |      0.4 m |
+| floodplain         | 4.3 → 5.2%   | 20.9 → 22.6 m    | 8 → 15%    | 0 → 0     |      1.5 m |
+| **seed 4, downs**  | 22.3 → 27.6% | 103.3 → 117.6 m  | 51 → 82%   | 0 → 0     |     10.4 m |
+
+- **The surveys.** These are 48 windows of 4.6 km per seed.
+  - Seed 1983: the slope p95 (the windows' mean) goes from 11 to 15%, and the relief within 500 m from 39.8 to 46.2 m. No sample is over 100%. The change is 7.1 m at the 95th percentile of all samples (12.6 m at the 99th), with 14.7 m in the worst window.
+  - Seed 4: 9 → 12% and 39.6 → 44.7 m, no sample over 100%. The change is 6.2 m at the 95th percentile (12.5 m at the 99th), with 18.0 m in the worst window.
+- **The limits.**
+  - At most 25 m at the 95th percentile: held everywhere. The worst window is 18.9 m, in the basalt foothills.
+  - No slope over 45° on soft ground: held. The only samples over 100% are 0.16% of the basalt foothills, which are hard rock and steep before (101%) (D-481).
+  - None in channels, floodplains, folds or corridors: the floodplain window changes 1.5 m at its 95th percentile. That is the valley sides inside the window; its flat belt's slope p95 stays at 5.0%. The 80 settlements in hill country on the two seeds change 0.0 m within their built-up radius. The road corridors are edits applied after the tiles (Rule 12), so they flatten the new relief as they did the old.
+- **The GPU test.** `tests/gpu/tileSynth.test.ts` checks on Dawn that the change's 95th percentile is at most 25 m, that the ground is steeper on at least a quarter of the tiles, and that no sample that was under 100% goes over it.
+- **The twin.** The self-test `micro-relief (band-pass gain, hollows; WP-2.62)` passes: the CPU twin (`src/world/gpu/microRelief.ts`) and the kernel agree within 1e-5 on the band and the gain and within 0.03 m on the hollows, over 4096 random points.
+
+#### The zones
+
+`OUT=tools/out/wp262/interest npx vitest run --config vitest.tools.config.ts tools/interest.preview.ts`, the same zones as WP-2.61's (with the canopy), generator 19/20 → 21:
+
+- **Medians over the 40 zones.** G50 goes from 28.6 to 20.5 s and G90 from 140.5 to 111.5 s. The excused quiet share Q goes from 94 to 92%, and coverage from 33 to 37%. (These medians are of 40 values, the middle two averaged.)
+- **Per zone.** G90 falls in all 40 zones and G50 in 35. The beats go from 17,362 to 23,482, almost all of them rises and hollows.
+- **Against the target.** Still no zone meets G90 ≤ 20 s and Q ≤ 15%.
+  - The best is still the Bagrepria Highlands, at G50 10.9 s and G90 56.4 s.
+  - The largest gains are in the forested zones whose ground was smooth. The Sey Wilds' G90 goes from 297 to 154 s, and the Bijaq Forest's from 252 to 146 s.
+- **Where G50 rose.** Five zones rose by 1 to 6 s while their G90 fell:
+  - the Saryk Jungle, the Soarat Forest, the Greirho Taiga, the Kair Uplands and the Saurd Moors.
+  - In these, the habituation merges beats that came close together.
+- The relief does what P-039 asks of it at 50 to 500 m. Most of the remaining gap belongs to the stamps, the fields and the streams (WP-2.63 to WP-2.65) and to the canopy.
+
+| Seed | Zone                        |       G50 s |         G90 s |        Q | Coverage |       Beats |        Rises, hollows |
+| ---: | --------------------------- | ----------: | ------------: | -------: | -------: | ----------: | --------------------: |
+| 1983 | 91 the Sal Jungle           | 42.7 → 39.1 | 273.2 → 186.4 | 97 → 96% | 19 → 20% |   680 → 846 |    183, 89 → 292, 151 |
+| 1983 | 635 the Greil Pinewoods     | 24.5 → 15.5 |  122.6 → 84.7 | 94 → 89% | 47 → 47% |   586 → 892 |   208, 195 → 377, 262 |
+| 1983 | 581 the Bijaq Forest        | 45.5 → 36.8 | 251.6 → 146.3 | 97 → 95% | 19 → 22% |   241 → 385 |      92, 39 → 186, 86 |
+| 1983 | 71 the Sey Wilds            | 87.3 → 51.4 | 297.3 → 153.5 | 98 → 97% | 11 → 14% |   143 → 245 |      75, 23 → 159, 40 |
+| 1983 | 114 the Duq Woods           | 58.2 → 49.1 | 174.5 → 168.5 | 97 → 97% | 13 → 11% |   184 → 204 |     106, 31 → 112, 40 |
+| 1983 | 126 the Naitkay Wilds       | 20.0 → 18.2 |  127.0 → 81.5 | 91 → 90% | 42 → 47% |   207 → 314 |      66, 62 → 141, 81 |
+| 1983 | 748 the Ziqjam Fells        | 18.2 → 11.8 |   76.9 → 49.1 | 83 → 83% | 79 → 75% |   242 → 369 |    99, 106 → 175, 137 |
+| 1983 | 439 the Raanteil Taiga      | 29.1 → 17.3 |   83.3 → 66.1 | 92 → 84% | 87 → 85% |    94 → 137 |       38, 37 → 60, 50 |
+|    4 | 200 the Krecho Forest       | 32.7 → 30.9 | 195.5 → 145.0 | 95 → 94% | 26 → 27% |  860 → 1062 |   266, 150 → 396, 202 |
+|    4 | 29 the Nay Moors            | 18.2 → 12.3 |   82.6 → 57.3 | 86 → 84% | 62 → 62% | 1036 → 1478 |   395, 377 → 644, 487 |
+|    4 | 734 the Tozhate Veld        | 26.4 → 18.2 |  118.5 → 84.5 | 91 → 86% | 65 → 72% |   562 → 759 |   167, 173 → 271, 249 |
+|    4 | 728 the Pra Plains          | 31.8 → 20.0 |  138.5 → 88.8 | 95 → 89% | 54 → 62% |   358 → 506 |    101, 78 → 193, 129 |
+|    4 | 321 the Graafak Plains      | 48.2 → 30.0 | 190.2 → 186.4 | 97 → 95% | 43 → 51% |   174 → 216 |       33, 31 → 55, 46 |
+|    4 | 772 the Sota Moors          | 16.4 → 12.7 |   90.4 → 73.1 | 89 → 88% | 53 → 51% |   314 → 398 |   115, 103 → 174, 119 |
+|    4 | 768 the Brosk Waste         | 14.5 → 12.7 |   71.9 → 67.3 | 83 → 84% | 72 → 68% |   285 → 320 |   113, 105 → 141, 108 |
+|    4 | 704 the Saryk Jungle        | 17.3 → 19.1 | 128.0 → 127.6 | 92 → 91% | 29 → 28% |     84 → 92 |       33, 27 → 37, 28 |
+|    6 | 713 the Palliomo Forest     | 38.3 → 28.2 | 183.8 → 133.3 | 95 → 93% | 32 → 37% |  865 → 1217 |   263, 173 → 477, 271 |
+|    6 | 177 the Gath Uplands        | 24.5 → 20.9 | 152.5 → 128.2 | 94 → 93% | 22 → 23% |   525 → 637 |   228, 136 → 281, 183 |
+|    6 | 198 the Gur Wilds           | 28.2 → 26.4 | 161.5 → 117.3 | 95 → 93% | 30 → 32% |   345 → 463 |   133, 100 → 213, 130 |
+|    6 | 851 the Zorqay Waste        | 17.7 → 14.5 |   79.1 → 58.2 | 85 → 84% | 67 → 70% |   578 → 725 |   200, 233 → 301, 269 |
+|    6 | 714 the Moldafe Sands       | 32.7 → 23.6 |   98.5 → 89.7 | 93 → 90% | 63 → 65% |   343 → 406 |   115, 142 → 149, 167 |
+|    6 | 686 the Miofolne Jungle     | 52.7 → 50.9 | 411.5 → 224.5 | 97 → 97% | 14 → 16% |     67 → 98 |        16, 6 → 42, 12 |
+|    6 | 70 the Soarat Forest        | 33.6 → 39.5 | 225.8 → 194.1 | 97 → 97% | 16 → 16% |     66 → 81 |        20, 8 → 31, 12 |
+|    6 | 870 the Qaara Woods         | 79.5 → 50.9 | 243.5 → 209.5 | 98 → 96% |  9 → 10% |     34 → 43 |         19, 4 → 25, 7 |
+|    9 | 882 the Graata Plains       | 20.0 → 13.6 |   78.2 → 56.4 | 87 → 83% | 73 → 76% | 2890 → 3945 | 993, 996 → 1653, 1257 |
+|    9 | 303 the Rauk Taiga          | 29.5 → 16.4 |   97.0 → 56.4 | 92 → 82% | 70 → 86% |  667 → 1182 |   232, 273 → 525, 446 |
+|    9 | 925 the Thukme Forest       | 23.6 → 17.3 | 130.0 → 109.5 | 93 → 92% | 30 → 28% |   480 → 612 |   194, 129 → 261, 184 |
+|    9 | 390 the Greirho Taiga       | 17.3 → 18.2 |  121.8 → 88.5 | 93 → 91% | 29 → 29% |   330 → 432 |    119, 75 → 182, 111 |
+|    9 | 318 the Skalast Pinewoods   | 34.5 → 22.7 | 232.9 → 169.5 | 96 → 94% | 24 → 28% |   158 → 235 |       50, 20 → 95, 50 |
+|    9 | 534 the Drenen Fells        | 20.0 → 17.3 |   89.8 → 58.8 | 88 → 83% | 72 → 77% |   290 → 432 |   121, 115 → 187, 148 |
+|    9 | 290 the Gurrar Barrens      | 25.5 → 13.2 |   82.5 → 50.9 | 90 → 82% | 85 → 86% |   174 → 313 |     70, 73 → 160, 102 |
+|    9 | 760 the Kair Uplands        | 14.1 → 15.8 |   76.4 → 69.9 | 82 → 87% | 69 → 67% |   136 → 142 |       56, 58 → 62, 54 |
+|   14 | 359 the Dern Forest         | 36.4 → 32.7 | 196.4 → 142.7 | 95 → 94% | 24 → 27% |  842 → 1144 |   309, 164 → 505, 258 |
+|   14 | 718 the Bagrepria Highlands | 13.6 → 10.9 |   63.6 → 56.4 | 83 → 82% | 70 → 66% | 1557 → 1830 |   614, 587 → 776, 630 |
+|   14 | 283 the Sti Jungle          | 50.0 → 43.6 | 319.1 → 205.4 | 98 → 97% | 12 → 12% |   226 → 307 |      92, 37 → 155, 53 |
+|   14 | 810 the Dopria Wilds        | 52.7 → 45.9 | 233.1 → 172.8 | 98 → 97% | 12 → 14% |   204 → 294 |      78, 42 → 144, 63 |
+|   14 | 272 the Nebrern Wilds       | 39.9 → 26.4 | 160.9 → 141.8 | 96 → 94% | 34 → 38% |   224 → 299 |      66, 45 → 113, 68 |
+|   14 | 107 the Topre Jungle        | 28.2 → 27.3 | 165.5 → 109.1 | 95 → 93% | 37 → 44% |   189 → 281 |      50, 45 → 114, 71 |
+|   14 | 24 the Feri Jungle          | 50.9 → 45.5 | 254.5 → 173.3 | 97 → 97% | 14 → 14% |     50 → 57 |        23, 4 → 27, 11 |
+|   14 | 532 the Saurd Moors         | 11.8 → 13.6 | 142.5 → 113.6 | 94 → 92% | 26 → 28% |     72 → 84 |       24, 21 → 32, 22 |
+
+#### The benchmark paths
+
+These come from the headless runner on lavapipe, with the same settings before and after: `PATHS=<path> STEP=1 WARMUP=150`. The short warmup is as in WP-2.61. The before is the branch's last commit before the relief, in a worktree; it reproduces WP-2.61's numbers exactly. The paths were laid out again at generator 21 (`tools/bench.paths.preview.ts`). `ramble` keeps its route. The walk's forest edge moved from 675 to 625 m.
+
+| Path   | Route          |   Beats |       G50 s |       G90 s |        Gmax s |        Q | Coverage | Triangles, p50 |
+| ------ | -------------- | ------: | ----------: | ----------: | ------------: | -------: | -------: | -------------: |
+| ramble | 1.77 km        | 11 → 10 | 14.5 → 13.2 | 68.2 → 74.1 | 104.5 → 102.7 | 81 → 81% | 80 → 78% |  1.69 → 1.56 M |
+| walk   | 0.93 → 0.88 km |   7 → 7 |  18.6 → 6.4 | 63.2 → 83.5 |  83.6 → 117.3 | 92 → 94% | 53 → 63% |  1.51 → 1.52 M |
+| ground | 0.93 km        |   6 → … |    32.7 → … |    66.2 → … |      81.8 → … |   93 → … |   52 → … |              … |
+
+- **`ramble`.** The median gap falls from 14.5 to 13.2 s, which meets the done-when. The long gap at the end of the track remains (now 320 to 885 m, 102.7 s). So does the last 390 m up to the crest. A second rise now beats at 320 m. The hollows near the river are fewer by one, so G90 rises.
+- **`walk`.** The re-laid route is 50 m shorter (the forest edge is nearer). It gains a rise and a copse, and G50 falls to 6.4 s. The open climb to the forest edge is now one gap of 117 s.
+- **`ground`.** The after run was still going at hand-over (`tools/out/wp262/bench/`).
+- **Triangles.** The triangle count at the median does not rise. The relief's line in section 7 (≤ +20%) holds on lavapipe.
+
+#### The renders
+
+These are in `tools/out/wp262/` (`index.md`, `pairs-1.png` to `pairs-10.png`), seed 1983, generator 20 left and 21 right.
+
+- The lowland windows' drumlins, rolling ground and vales, each from 2.7 m and from 300 m with the sun 20° up (`VIEWS=lowlands LOWLAND_SHOTS=eye,air`).
+- `VIEWS=stand`, P-022's standing views at 11:00 and at a low sun.
+
+The drumlin country changes most. From 300 m the ground between the drumlins is cut into spurs and hollows down every slope, and a hollow in the foreground holds a small pool. From 2.7 m the skyline gains a shoulder and a dip. The rolling ground and the vales change less. The standing views, on level ground by water and roads, barely change.
+
+#### Kernel cost
+
+The tile synthesis time was not measured. Lavapipe was busy with the benches throughout, and a timing there says little about the G14. The G14's headless run with and without `OFF=microRelief` gives the GPU time; section 7's ≤ +30% for the synthesis is to be read from `TIMING=1` in `tools/lowlands.preview.ts` on an idle machine.
+
+### On the G14 (Niklas), WP-2.62
+
+Run this at full screen, in _Standard_ GPU mode, plugged in. Each environment variable goes on its own line. The relief's line in section 7 is ≤ 0.4 ms GPU at the median, ≤ +20% triangles and tile synthesis ≤ +30%. `OFF=microRelief` draws generator 20's tiles on the same world for the difference.
+
+**0. The branch.**
+
+```powershell
+git fetch origin
+git checkout claude/vigilant-bohr-26kl2c
+npm install
+```
+
+**1. Headless**, with and without the relief.
+
+```powershell
+$env:PATHS = "ramble,walk,ground,glide,summit"
+$env:TAG = "wp262"
+npx vitest run --config vitest.tools.config.ts tools/terrainBench.preview.ts
+$env:OFF = "microRelief"
+$env:TAG = "wp262-off"
+npx vitest run --config vitest.tools.config.ts tools/terrainBench.preview.ts
+Remove-Item Env:OFF
+Remove-Item Env:TAG
+```
+
+**2. In the browser.** Start the server in a second PowerShell window:
+
+```powershell
+npm run build
+npm run preview
+```
+
+Then, in the first window, with the browser window kept in front:
+
+```powershell
+$env:TAG = "wp262"
+npm run bench
+$env:OFF = "microRelief"
+$env:TAG = "wp262-off"
+npm run bench
+Remove-Item Env:OFF
+Remove-Item Env:TAG
+Remove-Item Env:PATHS
+```
+
+The app's world cache regenerates at generator 21 on the first run, and the roads align anew; let that finish before the bench. Paste the tables, or send `tools/out/bench-*-wp262*.json`.

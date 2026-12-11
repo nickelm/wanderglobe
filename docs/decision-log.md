@@ -2481,3 +2481,49 @@ The tiles do not know that a road has a corridor through the trees. The forest l
 **Recommendation.** (a), with the λ/3 reading derivable from the same levels if a package needs it. Two vertices is where a form starts to exist in the mesh. The metric's question is whether a form at L ≥ 24 px is in the mesh at all.
 
 **Decided** 2026-12-11 (Niklas: "Sign off."). Holds as recommended.
+
+### D-479 · 2026-12-11 · open · The band-pass gain taken per component, and which components take it
+
+**Question.** P-039's band-pass gain is `h' = h + g · (h − G_σ ∗ h)` on the level-6 data. How does a kernel that computes each sample as a pure function of its direction take a Gaussian of the ground around it, and which of the kernel's forms does it amplify?
+
+**Today** (WP-2.62, `src/world/gpu/microRelief.ts`):
+
+1. The kernel builds the relief from components whose wavelength it knows. The gain is taken per component in the frequency domain: a component of wavelength λ is multiplied by `1 + g · (1 − exp(−2π²σ²/λ²))`, the complement of the Gaussian at its frequency, with σ = 150 m. No blur over neighbors is evaluated.
+2. The detail octaves, the gullies and the hill country's nooks (480 m) and dells (800 m) take it.
+3. The swells (2 and 0.85 km, almost untouched by σ = 150 m anyway), the knolls and the drumlins do not: the knolls and drumlins become stamps in WP-2.63.
+4. Tiles of every level see the same gain on what they resolve, so a coarse tile stays a low-pass version of a fine one.
+
+**Options.**
+
+- (a) Per component, as built.
+- (b) A real blur: the kernel evaluates its ground at a few dozen neighbors (σ is three level-6 samples, so a 3σ disk holds about 100). Exact for every form, including the swells' profile and the layered rock's risers, but the tile synthesis would cost tens of times more.
+- (c) A second pass over the finished tile with a border of 3σ. The tile's border would have to grow from its few samples to nine, and a level-5 tile would blur a different field than a level-6 one, so the levels would disagree.
+
+**Recommendation.** (a). It costs one exponential per component, keeps the levels consistent, and every amplified form keeps its cause. What it cannot gain, the swells' sharpened flanks, WP-2.41c already shaped by hand.
+
+### D-480 · 2026-12-11 · open · The gain and the hollows from the rock and the climate alone, with glaciated ground not set apart
+
+**Question.** P-039 asks for a gain of 0.4 to 1.2 by landform kind and hollows 3 to 15 m deep, "more on soft rock and in wet climates". Which of the ground's properties set them, and should young glacial ground be dissected?
+
+**Today** (WP-2.62): both come from one weight, half the rock's softness (the landform masks' hardness from 0.3 to 0.7) and half the climate's wetness (aridity from 0.15 to 0.7): the gain 0.4 on hard, dry ground to 1.2 on soft, wet ground, the hollows 3 to 15 m. The gain is 0 in the mountains (uplift from 500 to 2,500 m, as the kernel's other lowland forms) and fades on global slopes of 45 to 80%; the hollows come in on slopes of 1 to 6%. The fall line the hollows follow is the global slope, the gullies coarser than 500 m and the hill country's swells (finite differences at 100 m); the drumlins and knolls are not in it, so a hollow may cross a drumlin aslant. No rule names a place: a window of soft, wet till and one of dry granite differ only by their masks (Rule 10, D-415). Glaciated till is soft, so `ramble`'s drumlin country takes nearly the deepest hollows. In nature, ground the ice left some 15,000 years ago is hardly dissected yet; its small forms are the drumlins, eskers and kettles of WP-2.63.
+
+**Options.**
+
+- (a) As built.
+- (b) Damp the hollows by the glaciation mask (for example to a third at full glaciation), once WP-2.63's swarms give that ground its own small forms.
+- (c) Put the drumlins into the fall line (their gradient is analytic in the kernel), so hollows run down a drumlin's flanks rather than across it.
+
+**Recommendation.** (a) now, and (b) with (c) in WP-2.63, when the glaciated ground gets its stamps: damping it now would leave `ramble`, on glaciated till, without the forms it is measured for.
+
+### D-481 · 2026-12-11 · open · Slopes over 45° on hard rock
+
+**Question.** P-039's limit keeps slopes under 45° on soft ground, so the walker's 50° limit never binds outside rock. On hard rock the limit says nothing. Should the relief still keep under it there?
+
+**Today** (WP-2.62): the hollows leave the ground under 90% wherever they are (their depth is held to the room the fall line's slope leaves), but the gain on the detail octaves and gullies reads only the global slope. On the lowland windows of `tools/lowlands.preview.ts` no sample on soft ground passes 100%, and none in 96 random lowland windows of seeds 1983 and 4. Seed 1983's foothills window, on basalt in a rift (hardness 0.85), has 0.16% of its samples over 100% after against 0.004% before, its steepest 131% against 101%.
+
+**Options.**
+
+- (a) As built: hard rock may stand steeper, where the walker's limit is meant to bind.
+- (b) Fade the gain by the local slope as the hollows are (the fall line known before the octaves), so no sample anywhere passes 90% that did not before.
+
+**Recommendation.** (a). The steep samples are faces of hard rock in a rift's foothills, where a crag is the right reading, and (b) costs a second finite difference of the swells before the octaves.
