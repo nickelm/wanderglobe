@@ -153,9 +153,17 @@ export class InterestTiles implements InterestGround, InterestCover {
     return (this.material(d) >>> 24) / 255;
   }
 
+  /**
+   * Water: the global cell's lake or sea, or a sample under the tile's own lake level (a kettle
+   * pond, WP-2.63; the app's bench reads water the same way, `TerrainRenderer.groundAt`).
+   */
   water(d: Readonly<Vec3d>): boolean {
     const m = this.material(d);
-    return ((m >>> 16) & 1) === 1 || (m & 0xff) <= 2;
+    if (((m >>> 16) & 1) === 1 || (m & 0xff) <= 2) return true;
+    const l = this.locate(d);
+    if (!l) return false;
+    const i = Math.round(l.fy) * TILE_STRIDE + Math.round(l.fx);
+    return l.t.lake[i]! > l.t.height[i]!;
   }
 
   /** A river in the sample: its coverage (0..255) at least an eighth (the narrowest, 18 m, covers 0.4 of a 48 m sample). */

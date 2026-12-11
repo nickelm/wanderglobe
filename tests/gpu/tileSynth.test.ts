@@ -337,14 +337,24 @@ describe.skipIf(!gpu)('tile synthesis (GPU)', async () => {
     const [tile] = await synth!.generate([tileForDirection(dir, 6)]);
     let wet = 0;
     let dryNear = 0;
-    let level = NO_LAKE;
+    // The lake's level is the most common one among the wet samples: a kettle pond (WP-2.63)
+    // may stand in the same tile at a level of its own.
+    const levels = new Map<number, number>();
     for (let i = 0; i < tile!.lake.length; i++) {
       const l = tile!.lake[i]!;
       if (l <= NO_LAKE / 2) continue;
-      level = Math.max(level, l);
-      if (l > tile!.height[i]!) wet++;
-      else dryNear++;
+      if (l > tile!.height[i]!) {
+        wet++;
+        levels.set(l, (levels.get(l) ?? 0) + 1);
+      } else dryNear++;
     }
+    let level = NO_LAKE;
+    let most = 0;
+    for (const [l, count] of levels)
+      if (count > most) {
+        most = count;
+        level = l;
+      }
     // Water where the terrain lies below the level, and a dry margin with the level
     // defined, so the shoreline is a zero crossing.
     expect(wet).toBeGreaterThan(10);
@@ -779,14 +789,16 @@ describe.skipIf(!gpu)('tile synthesis (GPU)', async () => {
               h[tileSampleIndex(x, y + 1)]! - h[tileSampleIndex(x, y - 1)]!,
             ) /
             (2 * spacing);
-          // No slope over 45° on soft ground where there was none (the gates' hardness byte).
+          // No slope over 45° on soft ground where there was none (the gates' hardness byte); a
+          // slope already at 45° that a far stamp's fall line moves by less than 0.002 is a tie.
           const d = tileSampleDirection(keys[t]!, x, y);
           const uv = projectToCubeFace(d, keys[t]!.face);
           const cell =
             (keys[t]!.face * n + Math.min(n - 1, Math.floor(uv.v * n))) * n +
             Math.min(n - 1, Math.floor(uv.u * n));
           const soft = ((gates[cell * 2]! >>> 8) & 0xff) < 140;
-          if (soft && sl(b.height) > 1 && sl(a.height) <= 1) newlySteep++;
+          if (soft && sl(b.height) > Math.max(1, sl(a.height) + 0.002) && sl(a.height) <= 1)
+            newlySteep++;
           // Newly under water: the kettles' ponds (and marsh pools the new ground makes).
           if (b.lake[i]! > b.height[i]! && !(a.lake[i]! > a.height[i]!)) ponds++;
         }

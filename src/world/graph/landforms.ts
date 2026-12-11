@@ -14,7 +14,10 @@
  *   gate at its global cell times its group's intensity there. The gates are bytes per global
  *   cell (`buildStampGates`): the glaciation, the rock's hardness, the aridity and the crest age,
  *   blurred over kilometers as the landform masks are, the layered rock, the ice's flow, and
- *   flags for water, settlements and steep ground. The CPU builds them and the GPU reads the
+ *   flags for water, the shore, settlements, steep ground, mountainsides and the ice sheet of
+ *   today. Drumlins, kames and kettles stand on soft unlayered rock the ice left (tundra and
+ *   taiga included, the ice sheet itself not), knolls on hard old rock off the layered beds or
+ *   on any hard rock the ice scoured. The CPU builds them and the GPU reads the
  *   same bytes, and the decision is integer arithmetic throughout, so the two agree on every
  *   stamp bit for bit.
  * - **Groups.** Drumlins, kettles and kames belong to glacial swarms (a lattice of about 6 km,
@@ -64,7 +67,7 @@ export const LANDFORM_STAMPS = {
   district: 18_000,
   /** Districts: the share of glacial swarms that are drumlin swarms, and of swarms present. */
   drumlinShare: [0.35, 0.85] as [number, number],
-  swarmShare: [0.6, 0.95] as [number, number],
+  swarmShare: [0.75, 1] as [number, number],
   clusterShare: [0.35, 0.9] as [number, number],
   /** The steepest flank (m/m) per kind on its soft or hard ground. */
   flank: [0.4, 0.7, 0.45, 0.42],
@@ -95,6 +98,16 @@ export const GATE_WATER = 8;
  * shores by, `landformMasks.ts`): no kettle, for the shore's shelf would let its pond out.
  */
 export const GATE_SHORE = 16;
+/**
+ * Under an ice sheet today (the biome): no stamp stands on the ice. The glaciation's own byte
+ * cannot tell the ice sheet from the tundra the ice left, which both stand at 1.
+ */
+export const GATE_ICE = 32;
+/**
+ * Mountainsides (a fall of more than 10% to a neighbor cell): no drumlin, kame or kettle, which
+ * belong to the lowland the ice spread over and would push a steep slope past 45°.
+ */
+export const GATE_RUGGED = 64;
 /** Cells from the sea within which `GATE_SHORE` holds. */
 const SHORE_CELLS = 5;
 
@@ -195,18 +208,22 @@ const byte = (x: number) => Math.round(Math.min(1, Math.max(0, x)) * 255);
  * a global cell from its two words, 0..32767.
  */
 export const GATE_RAMPS = {
-  // Drumlins: glaciated (0.3 to 0.86, fading at the ice sheet's core), soft rock, not layered.
+  // Drumlins: glaciated (from 0.3, none on the ice sheet itself, `GATE_ICE`), soft rock, not
+  // layered (the layered rock's remap would steepen them past 45°).
   drumlin: {
     ice: [byte(0.3), byte(0.42)],
-    iceTop: [byte(0.8), byte(0.92)],
     soft: [byte(0.3), byte(0.55)],
   },
-  // Knolls: hard rock on old ground (shields, old ranges, the ground the ice scoured).
-  knoll: { hard: [byte(0.55), byte(0.72)], age: [byte(0.6), byte(0.88)] },
-  // Kettles and kames: the ice's stagnant margin, soft ground, not dry.
+  // Knolls: hard rock on old ground off the layered rock (shields, old ranges), or any hard
+  // ground the ice scoured.
+  knoll: {
+    hard: [byte(0.55), byte(0.72)],
+    age: [byte(0.6), byte(0.88)],
+    ice: [byte(0.4), byte(0.6)],
+  },
+  // Kettles and kames: ground the ice left (from 0.28), soft, not layered, not dry.
   kettle: {
     ice: [byte(0.28), byte(0.38)],
-    iceTop: [byte(0.72), byte(0.86)],
     soft: [byte(0.3), byte(0.55)],
     arid: [byte(0.2), byte(0.35)],
   },
@@ -222,26 +239,28 @@ export function kindGate(kind: number, w0: number, w1: number): number {
   const layered = w1 & 0xff;
   const flags = (w1 >>> 16) & 0xff;
   const G = GATE_RAMPS;
-  if ((flags & GATE_WATER) !== 0) return 0;
+  if ((flags & (GATE_WATER | GATE_ICE)) !== 0) return 0;
   const unlayered = 32767 - ramp15(layered, G.layered[0], G.layered[1]);
+  // Knolls: old ground off the layered rock, or any ground the ice scoured.
   if (kind === LandformKind.Knoll)
     return mul15(
-      mul15(
-        ramp15(hard, G.knoll.hard[0], G.knoll.hard[1]),
-        ramp15(age, G.knoll.age[0], G.knoll.age[1]),
+      ramp15(hard, G.knoll.hard[0], G.knoll.hard[1]),
+      Math.max(
+        mul15(ramp15(age, G.knoll.age[0], G.knoll.age[1]), unlayered),
+        ramp15(ice, G.knoll.ice[0], G.knoll.ice[1]),
       ),
-      unlayered,
     );
+  if ((flags & GATE_RUGGED) !== 0) return 0;
   if (kind === LandformKind.Drumlin) {
     const D = G.drumlin;
     return mul15(
-      mul15(ramp15(ice, D.ice[0], D.ice[1]), 32767 - ramp15(ice, D.iceTop[0], D.iceTop[1])),
+      ramp15(ice, D.ice[0], D.ice[1]),
       mul15(32767 - ramp15(hard, D.soft[0], D.soft[1]), unlayered),
     );
   }
   const K = G.kettle;
   let g = mul15(
-    mul15(ramp15(ice, K.ice[0], K.ice[1]), 32767 - ramp15(ice, K.iceTop[0], K.iceTop[1])),
+    ramp15(ice, K.ice[0], K.ice[1]),
     mul15(32767 - ramp15(hard, K.soft[0], K.soft[1]), unlayered),
   );
   g = mul15(g, 32767 - ramp15(arid, K.arid[0], K.arid[1]));
@@ -321,6 +340,7 @@ export function buildStampGates(input: StampGateInput): Uint32Array {
   const flags = new Uint8Array(count);
   const centers = grid.centers;
   for (let c = 0; c < count; c++) {
+    if (input.biome[c] === Biome.IceSheet) flags[c] |= GATE_ICE;
     if (input.height[c]! <= 0 || input.lakeDepth[c]! > 0) {
       flags[c] |= GATE_WET | GATE_WATER;
       for (let k = 0; k < 8; k++) {
@@ -416,6 +436,7 @@ export function buildStampGates(input: StampGateInput): Uint32Array {
     const angle = Math.atan2(fy, fx);
     const a8 = Math.round((angle / (2 * Math.PI)) * 256) & 0xff;
     if (steep > 0.03) flags[c] |= GATE_STEEP;
+    if (steep > 0.1) flags[c] |= GATE_RUGGED;
     out[c * 2] =
       byte(ice[c]!) | (byte(hard[c]!) << 8) | (byte(arid[c]!) << 16) | (byte(age[c]!) << 24);
     out[c * 2 + 1] = (byte(layered[c]!) | (a8 << 8) | (flags[c]! << 16)) >>> 0;

@@ -16,7 +16,9 @@
  */
 import type { StampLayout } from '../graph/landforms';
 import {
+  GATE_ICE,
   GATE_RAMPS,
+  GATE_RUGGED,
   GATE_SETTLED,
   GATE_SHORE,
   GATE_STEEP,
@@ -73,19 +75,19 @@ fn lsKindGate(kind: u32, w0: u32, w1: u32) -> u32 {
   let arid = (w0 >> 16u) & 0xffu;
   let age = (w0 >> 24u) & 0xffu;
   let flags = (w1 >> 16u) & 0xffu;
-  if ((flags & ${u(GATE_WATER)}) != 0u) { return 0u; }
+  if ((flags & ${u(GATE_WATER | GATE_ICE)}) != 0u) { return 0u; }
   let unlayered = 32767u - lsRamp(w1 & 0xffu, ${u(G.layered[0])}, ${u(G.layered[1])});
   if (kind == 1u) {
-    return lsMul(lsMul(lsRamp(hard, ${u(G.knoll.hard[0])}, ${u(G.knoll.hard[1])}),
-      lsRamp(age, ${u(G.knoll.age[0])}, ${u(G.knoll.age[1])})), unlayered);
+    return lsMul(lsRamp(hard, ${u(G.knoll.hard[0])}, ${u(G.knoll.hard[1])}),
+      max(lsMul(lsRamp(age, ${u(G.knoll.age[0])}, ${u(G.knoll.age[1])}), unlayered),
+        lsRamp(ice, ${u(G.knoll.ice[0])}, ${u(G.knoll.ice[1])})));
   }
+  if ((flags & ${u(GATE_RUGGED)}) != 0u) { return 0u; }
   if (kind == 0u) {
-    return lsMul(lsMul(lsRamp(ice, ${u(G.drumlin.ice[0])}, ${u(G.drumlin.ice[1])}),
-        32767u - lsRamp(ice, ${u(G.drumlin.iceTop[0])}, ${u(G.drumlin.iceTop[1])})),
+    return lsMul(lsRamp(ice, ${u(G.drumlin.ice[0])}, ${u(G.drumlin.ice[1])}),
       lsMul(32767u - lsRamp(hard, ${u(G.drumlin.soft[0])}, ${u(G.drumlin.soft[1])}), unlayered));
   }
-  var g = lsMul(lsMul(lsRamp(ice, ${u(G.kettle.ice[0])}, ${u(G.kettle.ice[1])}),
-      32767u - lsRamp(ice, ${u(G.kettle.iceTop[0])}, ${u(G.kettle.iceTop[1])})),
+  var g = lsMul(lsRamp(ice, ${u(G.kettle.ice[0])}, ${u(G.kettle.ice[1])}),
     lsMul(32767u - lsRamp(hard, ${u(G.kettle.soft[0])}, ${u(G.kettle.soft[1])}), unlayered));
   g = lsMul(g, 32767u - lsRamp(arid, ${u(G.kettle.arid[0])}, ${u(G.kettle.arid[1])}));
   if (kind == 2u && (flags & ${u(GATE_WET | GATE_SETTLED | GATE_STEEP | GATE_SHORE)}) != 0u) { return 0u; }
