@@ -9,7 +9,7 @@
  *
  * Env: APP (http://localhost:4173/wanderglobe/), SEED (1983), GOTO (town:0; any `?goto=`),
  * WORLD, MODE (gpu, lavapipe), MINUTES (to wait for buildings, 20), W, H (960 × 540), OFF
- * (layers off, as `?off=`),
+ * (layers off, as `?off=`), QUERY (more URL switches, as `debug=edits`),
  * OUT (tools/out/browser). Exits 1 if no building was drawn.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -44,6 +44,8 @@ try {
   if (mode !== 'gpu' && env.ALIGN !== '1') query.set('align', '0');
   // OFF=trees,cover,…: layers off by the benchmark's names (?off=), to spare a software GPU.
   if (env.OFF) query.set('off', env.OFF);
+  // QUERY=debug=edits&…: more of the app's URL switches.
+  for (const [k, v] of new URLSearchParams(env.QUERY ?? '')) query.set(k, v);
   await page.goto(`${APP}?${query.toString()}`, { waitUntil: 'commit', timeout: 600_000 });
   await page.waitForFunction(() => Boolean(window.wanderglobe), null, {
     timeout: 40 * 60_000,

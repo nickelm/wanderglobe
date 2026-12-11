@@ -11,14 +11,16 @@
  * Node's Dawn, once, and is cached on disk as for every other tool (previewWorld.ts).
  *
  * Env: SEED (1983), GRES (global grid, 512: the app's default; a URL with another `gres`
- * finds no cached world), OUT (directory, default tools/out/browser). Writes
+ * finds no cached world), OUT (directory, default tools/out/browser), ALIGNMENTS (a saved
+ * record of tools/alignment.preview.ts to store with the world). Writes
  * world-<seed>.json (the record without its arrays) and world-<seed>.bin (the arrays).
  *
  * The record is what the app stores after generating the seed: the coarse pass with its
  * validity retries, the tectonic world of the seed that passed, and the global pass, at
  * the app's coarse resolution and default parameters, under the key the app computes.
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { deserialize } from 'node:v8';
 import { join } from 'node:path';
 import { it } from 'vitest';
 import { testGpu } from '../tests/gpu/device';
@@ -26,6 +28,7 @@ import { buildWorld, graphWorld } from '../src/world/worldBuild';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { GENERATOR_VERSION, worldKey } from '../src/world/worldStore';
 import type { StoredWorld } from '../src/world/worldStore';
+import type { Alignments } from '../src/world/networks/alignments';
 import { previewWorld } from './previewWorld';
 import { DEFAULT_GLOBAL_RESOLUTION } from '../src/world/params';
 import { COARSE_RESOLUTION } from '../src/world/coarsePass';
@@ -79,6 +82,11 @@ it('writes a world for the browser', async () => {
     tectonic: built.world,
     map: graphWorld(built),
     global: { n: global.n, height: global.height, uplift: global.uplift, finish: global.finish },
+    // ALIGNMENTS=<record> (tools/alignment.preview.ts, SAVE): the roads stored with the world,
+    // so a software GPU need not align them (the edits' debug view wants them, WP-2.91).
+    ...(process.env.ALIGNMENTS
+      ? { alignments: deserialize(readFileSync(process.env.ALIGNMENTS)) as Alignments }
+      : {}),
   };
   const chunks: Uint8Array[] = [];
   const size = { bytes: 0 };
