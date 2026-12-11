@@ -48,6 +48,8 @@ export const MATERIAL = {
   gravel: 7,
   earth: 8,
   sett: 9,
+  /** Not layers: the bore's own rock, which the tunnel's shader reads by kitRock alone (D-384), and none. */
+  bore: 254,
   none: 255,
 } as const;
 export type MaterialName = Exclude<keyof typeof MATERIAL, 'none'>;

@@ -74,7 +74,7 @@ import {
 import { placeCameraRelative } from '../../common/cameraRelative';
 import { modelSurface } from '../../common/models/threeModel';
 import { soften } from '../../common/models/softForms';
-import { kitFloor, kitRock, materialTone, MATERIAL_KIT_READY } from '../../common/models/materialPaint';
+import { kitFloor, kitRock, materialTone, MATERIAL_KIT_READY, TUNNEL_GROWTH } from '../../common/models/materialPaint';
 import { pixelFootprint } from '../forest/forestPaint';
 import { ROCK_LOOK } from '../ground/coverPaint';
 import { MATERIAL } from '../../../workers/materialKit';
@@ -413,8 +413,15 @@ export class TunnelLayer {
         .sub(smoothstep(0, INDOOR.shelter, inward))
         .toVar();
       If(
-        MATERIAL_KIT_READY.greaterThan(0.5).and(frame.w.equal(float(MATERIAL.rock))),
+        MATERIAL_KIT_READY.greaterThan(0.5).and(
+          frame.w
+            .equal(float(MATERIAL.bore))
+            .or(frame.w.equal(float(MATERIAL.rock))),
+        ),
         () => {
+          // The bore's own rock at its place in the bore's frame, and a rock part among it
+          // (the dressing's boulders, D-442) at its own place there — the same rock, so a
+          // fallen block matches the wall it came from.
           const k = kitRock(bore, nb, footprint, float(BORE_ROCK_SCALE));
           const mottle = k.mottle.mul(
             smoothstep(ROCK_LOOK.mottleFade[1], ROCK_LOOK.mottleFade[0], footprint),
@@ -429,7 +436,7 @@ export class TunnelLayer {
           const daylit = smoothstep(0.05, 0.7, open);
           const lichen = k.lichen.mul(daylit).mul(0.75);
           const moss = k.moss.mul(daylit).mul(smoothstep(0.2, 0.8, nb.z)).mul(0.5);
-          grown.assign(max(lichen, moss));
+          grown.assign(max(lichen, moss).mul(TUNNEL_GROWTH));
           const [l0, l1, l2] = ROCK_LOOK.lichenColors;
           growth.assign(
             mix(

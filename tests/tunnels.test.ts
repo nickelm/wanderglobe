@@ -12,6 +12,7 @@ import {
   boreRings,
   buildTunnelChunk,
   chunksNear,
+  dressingParts,
   PORTAL_DEPTH,
   tunnelChunks,
   tunnelKey,
@@ -195,7 +196,7 @@ describe('the bore', () => {
     };
     let rock = 0;
     for (let v = 0; v < g.triangles * 3; v++) {
-      if (g.material[v] !== MATERIAL.rock) continue;
+      if (g.material[v] !== MATERIAL.bore) continue;
       rock++;
       const at = (a: ArrayLike<number>) =>
         [a[v * 3], a[v * 3 + 1]!, a[v * 3 + 2]!].map((x) => x.toFixed(4)).join();
@@ -258,6 +259,42 @@ describe('chunks', () => {
     expect(flames).toBe(layout.count + 4);
     // About 10–12 triangles per meter (a 1.2 km bridge piece in three tiers: 17).
     expect(tris / t.length).toBeLessThan(14);
+  });
+});
+
+describe('rubble in the verge (WP-2.83, D-442)', () => {
+  const al = sampleAlignments(LONG);
+  const t = tunnelRecords(al)[0]!;
+  const key = tunnelKey(1983, t);
+  const rings = boreRings(t);
+  const mid = tunnelChunks(t, 0, R)[3]!;
+  const layout = dressingParts(t, key, rings, mid, R);
+
+  it('dresses a long rough bore in the verge, never the carriageway nor the linings', () => {
+    expect(layout.length).toBeGreaterThan(8);
+    const roadHalf = t.halfWidth - TUNNEL.margin;
+    for (const { place, s } of layout) {
+      expect(s).toBeGreaterThanOrEqual(t.portals[0] + rings.lining);
+      expect(s).toBeLessThanOrEqual(t.portals[1] - rings.lining);
+      const { r } = tunnelFrame(t, s);
+      const a = tunnelPoint(t, s, R);
+      const d = new Vec3d(place.at.x - a.x, place.at.y - a.y, place.at.z - a.z);
+      const uu = Math.abs(d.dot(r));
+      expect(uu).toBeGreaterThanOrEqual(roadHalf + 0.05);
+      expect(uu).toBeLessThanOrEqual(t.halfWidth + 1);
+    }
+  });
+
+  it('is seeded: the same key lays the same rubble, another key another', () => {
+    expect(JSON.stringify(dressingParts(t, key, rings, mid, R))).toBe(JSON.stringify(layout));
+    const other = dressingParts(t, tunnelKey(4, t), rings, mid, R);
+    expect(JSON.stringify(other)).not.toBe(JSON.stringify(layout));
+  });
+
+  it('dresses nothing where the linings meet (a short bore)', () => {
+    const short = { ...t, portals: [100, 116] as [number, number], length: 16 };
+    const [c] = tunnelChunks(short, 0, R);
+    expect(dressingParts(short, key, boreRings(short), c!, R)).toEqual([]);
   });
 });
 

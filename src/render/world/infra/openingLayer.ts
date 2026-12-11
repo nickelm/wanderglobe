@@ -41,7 +41,7 @@ import {
   vec4,
 } from 'three/tsl';
 import { placeCameraRelative } from '../../common/cameraRelative';
-import { kitRock, MATERIAL_KIT_READY } from '../../common/models/materialPaint';
+import { kitRock, MATERIAL_KIT_READY, TUNNEL_GROWTH } from '../../common/models/materialPaint';
 import { pixelFootprint } from '../forest/forestPaint';
 import { ROCK_LOOK } from '../ground/coverPaint';
 import { Vec3d } from '../../../core/vec3d';
@@ -138,7 +138,7 @@ function throatMaterial(L: PlanetLighting, fade: number): MeshBasicNodeMaterial 
       const daylit = smoothstep(0.05, 0.6, day);
       const lichen = k.lichen.mul(daylit).mul(0.75);
       const moss = k.moss.mul(daylit).mul(0.3);
-      grown.assign(max(lichen, moss));
+      grown.assign(max(lichen, moss).mul(TUNNEL_GROWTH));
       const [l0, l1, l2] = ROCK_LOOK.lichenColors;
       growth.assign(
         mix(

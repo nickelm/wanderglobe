@@ -85,6 +85,19 @@ export function parseObjectPaint(value: string | null | undefined): boolean | Ob
   return parts as ObjectPaintPart[];
 }
 
+/**
+ * The tunnels' growth switch (WP-2.54b's lichen and moss, on the bore D-384 and the throats):
+ * 1 on (the default), 0 the bare rock. `?growth=off` in the app and `GROWTH=0` in the render
+ * preview draw it out, to tell the growth's shimmer under motion apart from the mouths' rim
+ * in the inside flicker (WP-2.83's deferral).
+ */
+export const TUNNEL_GROWTH = uniform(1);
+
+/** Sets the tunnels' growth for the app's `?growth=` and the render preview's `GROWTH=`. */
+export function setTunnelGrowth(on: boolean): void {
+  TUNNEL_GROWTH.value = on ? 1 : 0;
+}
+
 /** 1 once the kit is on the GPU: until then every object keeps its own color. */
 export const MATERIAL_KIT_READY = uniform(0);
 /** The kit's baking time (ms) on the CPU, once baked. */
