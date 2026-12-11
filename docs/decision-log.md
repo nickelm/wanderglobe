@@ -2482,7 +2482,7 @@ The tiles do not know that a road has a corridor through the trees. The forest l
 
 **Decided** 2026-12-11 (Niklas: "Sign off."). Holds as recommended.
 
-### D-479 · 2026-12-11 · open · The band-pass gain taken per component, and which components take it
+### D-479 · 2026-12-11 · holds · The band-pass gain taken per component, and which components take it
 
 **Question.** P-039's band-pass gain is `h' = h + g · (h − G_σ ∗ h)` on the level-6 data. How does a kernel that computes each sample as a pure function of its direction take a Gaussian of the ground around it, and which of the kernel's forms does it amplify?
 
@@ -2501,7 +2501,9 @@ The tiles do not know that a road has a corridor through the trees. The forest l
 
 **Recommendation.** (a). It costs one exponential per component, keeps the levels consistent, and every amplified form keeps its cause. What it cannot gain, the swells' sharpened flanks, WP-2.41c already shaped by hand.
 
-### D-480 · 2026-12-11 · open · The gain and the hollows from the rock and the climate alone, with glaciated ground not set apart
+**Decided** 2026-12-11 (Niklas: "The relief is great. Agree with your recommendations."). Holds as recommended.
+
+### D-480 · 2026-12-11 · holds · The gain and the hollows from the rock and the climate alone, with glaciated ground not set apart
 
 **Question.** P-039 asks for a gain of 0.4 to 1.2 by landform kind and hollows 3 to 15 m deep, "more on soft rock and in wet climates". Which of the ground's properties set them, and should young glacial ground be dissected?
 
@@ -2515,7 +2517,9 @@ The tiles do not know that a road has a corridor through the trees. The forest l
 
 **Recommendation.** (a) now, and (b) with (c) in WP-2.63, when the glaciated ground gets its stamps: damping it now would leave `ramble`, on glaciated till, without the forms it is measured for.
 
-### D-481 · 2026-12-11 · open · Slopes over 45° on hard rock
+**Decided** 2026-12-11 (Niklas: "The relief is great. Agree with your recommendations."). Holds as recommended.
+
+### D-481 · 2026-12-11 · holds · Slopes over 45° on hard rock
 
 **Question.** P-039's limit keeps slopes under 45° on soft ground, so the walker's 50° limit never binds outside rock. On hard rock the limit says nothing. Should the relief still keep under it there?
 
@@ -2527,3 +2531,5 @@ The tiles do not know that a road has a corridor through the trees. The forest l
 - (b) Fade the gain by the local slope as the hollows are (the fall line known before the octaves), so no sample anywhere passes 90% that did not before.
 
 **Recommendation.** (a). The steep samples are faces of hard rock in a rift's foothills, where a crag is the right reading, and (b) costs a second finite difference of the swells before the octaves.
+
+**Decided** 2026-12-11 (Niklas: "The relief is great. Agree with your recommendations."). Holds as recommended.

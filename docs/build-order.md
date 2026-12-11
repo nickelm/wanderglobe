@@ -899,6 +899,8 @@ P-039 (D-310): the band-pass gain and the spurs and hollows along the fall line 
   - The GPU and CPU twin agree, and `tests/gpu/tileSynth.test.ts` holds the limits.
 - **Open.** D-479 to D-481. The G14's budget run (P-039's appendix has the block).
 
+**Signed off** 2026-12-11 (Niklas: "I love it. [...] The relief is great. Agree with your recommendations. Sign off and proceed!"): D-479 to D-481 hold as recommended; D-482 and D-483 unused. On the G14 in Chromium at 2880 × 1800 (`bench-*-2026-12-11-browser-wp262.json`, generator 21, paths laid out on 21), GPU render time mean and p95: glide 25.9 ms (27.6), gorge 21.1 ms (24.2), walk 24.9 ms (40.1), summit 11.9 ms (25.5); triangles at the median 1.03 M, 1.98 M, 2.42 M and 1.80 M. Against WP-2.88's runs at the same size, glide rose from 19.6 ms and the gorge from 14.2 ms, but the paths were laid out again and no run with `OFF=microRelief` was made, so the relief's share against D-315's 0.4 ms is not yet split: WP-2.63's G14 block runs glide and gorge with and without it.
+
 ### WP-2.63 Landform stamps: the framework, glacial and shield country
 
 P-039 (D-311): lattices per kind, gates, groups, profiles, the kernels' evaluation and the CPU twin; records in `src/world/graph/landforms.ts`; drumlins and knolls moved from the hill country into stamps, smaller and many more; hummocks, kettle ponds with their water, eskers and moraines; the variety per swarm and district.
