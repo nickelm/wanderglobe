@@ -9,9 +9,12 @@
  *   class finds no route; near the anchors any ground may be cut or filled.
  *   Where no class finds one, the last is routed again over ground of any
  *   steepness at a high price (`forced`, counted for review); a forced piece's
- *   profile keeps to TUNNEL_GRADE, so where its ground climbs steeper the road
- *   goes into a carved tunnel along the routed plan (or onto arches across a
- *   drop) instead of climbing it (D-102). A piece neither class can route keeps its straight chord, follows
+ *   cut threshold eases where the ground's climb ahead passes its class's
+ *   grade (`easedTunnelCut`, D-472), so the bore takes the steep climb under
+ *   the hill and the road on the ground keeps its class's grade — where its
+ *   ground climbs steeper still, it goes into a carved tunnel along the
+ *   routed plan (or onto arches across a drop) instead of climbing it
+ *   (D-102). A piece neither class can route keeps its straight chord, follows
  *   the ground and carries no corridor (`UNROUTED`).
  * - **Steep tunnels** (D-104). Inside a tunnel the profile may climb at TUNNEL_GRADE
  *   whatever the class, as the dwarven roads do: the profile is designed with the class's
@@ -37,14 +40,17 @@
 import { Vec3d } from '../../core/vec3d';
 import { CORRIDOR_MAX_SEGMENT } from '../edits/terrainEdits';
 import {
-  EARTHWORK_LIMITS,
+  ARCH_FILL,
+  easedTunnelCut,
   joinTunnels,
   openShortBores,
   roundCorner,
+  steepestAhead,
   STRUCTURE,
   steepTunnelProfile,
   structureAt,
-  TUNNEL_GRADE,
+  TUNNEL_CUT,
+  TUNNEL_SOON_WINDOW,
 } from './alignment';
 import type { Structure } from './alignment';
 import { gnomonic, routePiece } from './pieces';
@@ -409,21 +415,25 @@ export function alignLink(
   }
   // 3. Profile and earthworks along the whole link.
   const ground = points.map((p) => height(p));
-  // An unrouted piece follows the ground; a forced one keeps to TUNNEL_GRADE and tunnels
-  // where its ground is steeper (D-102).
-  const classGrade = cls.map((c, i) =>
-    c === UNROUTED
-      ? FOLLOW_GROUND
-      : forcedAt[i]
-        ? TUNNEL_GRADE
-        : ROUTE_CLASSES[CLASS_KEYS[c]!].maxGrade,
+  // An unrouted piece follows the ground (D-102); every routed piece, forced ones
+  // included, keeps its class's grade in the open (D-472).
+  const classGrade = cls.map(
+    (c) => (c === UNROUTED ? FOLLOW_GROUND : ROUTE_CLASSES[CLASS_KEYS[c]!].maxGrade)!,
+  );
+  // A forced piece's cut threshold eases by how far the ground's climb ahead passes
+  // its class's grade, from TUNNEL_CUT at the bound to TUNNEL_SOON_FLOOR at
+  // TUNNEL_GRADE, so the bore is born where the road would leave its class and the
+  // climb goes under the hill (D-472).
+  const climb = steepestAhead(ground, s, TUNNEL_SOON_WINDOW);
+  const cut = classGrade.map((g, i) =>
+    forcedAt[i] ? easedTunnelCut(climb[i]!, g) : TUNNEL_CUT,
   );
   // Inside a tunnel the profile may climb at TUNNEL_GRADE whatever the class (D-104).
   const { design, grade } = steepTunnelProfile(
     ground,
     s,
     classGrade,
-    (i) => (cls[i] === UNROUTED ? null : EARTHWORK_LIMITS[CLASS_KEYS[cls[i]!]!]),
+    (i) => (cls[i] === UNROUTED ? null : { tunnelCut: cut[i]!, archFill: ARCH_FILL }),
     { startZ: ground[0], endZ: ground[ground.length - 1] },
   );
   // Bridges: the crossings the pieces made, found again on the plan, with their decks.
@@ -486,7 +496,7 @@ export function alignLink(
     const c = cls[i]!;
     if (bridge[i]) return STRUCTURE.Bridge;
     if (c === UNROUTED) return STRUCTURE.Corridor;
-    return structureAt(z, ground[i]!, EARTHWORK_LIMITS[CLASS_KEYS[c]!]);
+    return structureAt(z, ground[i]!, { tunnelCut: cut[i]!, archFill: ARCH_FILL });
   });
   // Bores too short to be worth their portals open as cuttings (D-457); then the join
   // takes a demoted stretch back where a deep cleft parts longer bores.

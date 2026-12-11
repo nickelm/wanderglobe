@@ -26,12 +26,14 @@ import type { World } from './pipeline';
 import type { WeatherPreset } from './weather/presets';
 
 /**
- * Bump whenever generation output changes, so cached worlds are regenerated. 20: the mouths'
- * re-cut, the throat, the short bores and the ramps' tree clearings (WP-2.83a). 19 was claimed
- * by both this branch (D-457) and WP-2.87 on main (the named relief), so worlds cached at
- * either 19 regenerate.
+ * Bump whenever generation output changes, so cached worlds are regenerated. 21: tunnel
+ * sooner — a forced piece keeps its class's grade in the open and its cut threshold eases
+ * where the ground's climb ahead passes it (WP-2.89, D-474). 20: the mouths' re-cut, the
+ * throat, the short bores and the ramps' tree clearings (WP-2.83a). 19 was claimed by both
+ * that branch (D-457) and WP-2.87 on main (the named relief), so worlds cached at either 19
+ * regenerate.
  */
-export const GENERATOR_VERSION = 20;
+export const GENERATOR_VERSION = 21;
 
 /** The database, its version and its object stores (tools/browser/page.mjs opens the same). */
 export const DB_NAME = 'wanderglobe-worlds';

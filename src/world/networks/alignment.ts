@@ -16,7 +16,10 @@
  *   it is uniform and the samples even. The ends are pinned to their anchors'
  *   elevations.
  * - **Steep tunnels** (`steepTunnelProfile`, D-104). Inside a tunnel the profile may climb at
- *   TUNNEL_GRADE whatever the class; on the ground it keeps the class's grade.
+ *   TUNNEL_GRADE whatever the class; on the ground it keeps the class's grade. A forced
+ *   piece's cut threshold eases where the ground's climb ahead passes its class's grade
+ *   (`easedTunnelCut`, D-472), so the bore takes the steep climb and the road on the
+ *   ground keeps its class.
  * - **Earthworks** (`earthworks`). Design minus ground (D-102): fill beyond
  *   `archFill` stands on a stone bridge of arches over the valley, cut beyond
  *   `tunnelCut` goes into a carved tunnel, and the rest is a corridor of cut
@@ -331,6 +334,54 @@ export const TUNNEL_JOIN_CUT = 15;
 
 /** A bore shorter than this (m) opens as a cutting instead (WP-2.83a, D-457). */
 export const TUNNEL_MIN_RUN = 25;
+
+/**
+ * The floor to which a forced piece's cut threshold eases (m) as the ground's climb
+ * passes its class's grade (D-472): at the class bound the normal `TUNNEL_CUT` holds,
+ * at `TUNNEL_GRADE` a cutting this deep — the road enters the hill at its class's grade
+ * over a ramp this deep, and the climb goes under it.
+ */
+export const TUNNEL_SOON_FLOOR = 5;
+/** How far ahead of a point the ground's climb is read for the easing (m), so a bore is
+ * born before the climb it takes, its portal at the foot with a graded approach (D-472). */
+export const TUNNEL_SOON_WINDOW = 150;
+
+/**
+ * The eased cut threshold of a forced piece (D-472): where the ground's climb ahead
+ * passes the class's grade, the threshold eases from `TUNNEL_CUT` at the class bound to
+ * `TUNNEL_SOON_FLOOR` at `TUNNEL_GRADE`, so the bore is born where the road would leave
+ * its class and takes the steep climb under the hill — D-104's dwarven rule inside-out.
+ * At or under the class bound the normal `TUNNEL_CUT`; past `TUNNEL_GRADE`, the floor.
+ */
+export function easedTunnelCut(slope: number, classGrade: number): number {
+  if (slope <= classGrade) return TUNNEL_CUT;
+  const t = Math.min(1, (slope - classGrade) / (TUNNEL_GRADE - classGrade));
+  return TUNNEL_CUT - t * (TUNNEL_CUT - TUNNEL_SOON_FLOOR);
+}
+
+/**
+ * The steepest climb of the ground (m/m, positive) between adjacent samples within
+ * `window` m of arc length ahead of each point (D-472's look-ahead). A drop ahead does
+ * not ease the threshold: the class profile can follow a fall, and what the road cannot
+ * keep is the climb.
+ */
+export function steepestAhead(
+  ground: readonly number[],
+  s: readonly number[],
+  window: number,
+): Float64Array {
+  const n = ground.length;
+  const out = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    let steepest = 0;
+    for (let k = i + 1; k < n && s[k]! - s[i]! <= window; k++) {
+      const g = (ground[k]! - ground[k - 1]!) / (s[k]! - s[k - 1]!);
+      if (g > steepest) steepest = g;
+    }
+    out[i] = steepest;
+  }
+  return out;
+}
 
 /**
  * Joins tunnels that a short, deep cutting would part (WP-2.2e): the points of a gap of at
