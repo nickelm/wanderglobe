@@ -12,7 +12,8 @@
  * track or more, ranked by it, taken evenly from the busiest to the quietest; or a list of zone
  * ids, which applies to every seed), SPEED (5.5 m/s), ALIGN (0: the roads on their graph lines
  * too, without aligning; faster), CANOPY (0: the forest's canopy hides nothing from the sight
- * lines), GRES (the app's default), OUT (tools/out/interest).
+ * lines), GRES (the app's default), OUT (tools/out/interest), GLACIATED (1: only glaciated zones,
+ * whose land's mean glaciation in the landform stamps' gates is 0.4 or more; WP-2.63).
  *
  * A zone's routes are the stretches of its roads and tracks inside it, of 200 m or more. The
  * tracks are the graph's two-point lines until the zone tier aligns them (D-069, D-140); the
@@ -37,6 +38,7 @@ import {
   summarizeInterest,
 } from '../src/world/graph/interest';
 import type { InterestSummary } from '../src/world/graph/interest';
+import { buildStampGates } from '../src/world/graph/landforms';
 import { alignedPoint } from '../src/world/networks/alignments';
 import { buildAlignments } from '../src/world/networks/build';
 import { alignLink, groundField } from '../src/world/networks/link';
@@ -146,8 +148,32 @@ it(
           }
       // Zones with 20 km of road and track or more, ranked by that length; N of them spread
       // evenly over the ranking, so the busiest, the middling and the quietest all count.
+      // GLACIATED=1 (WP-2.63): only zones whose land is glaciated on the whole (the landform
+      // stamps' glaciation, the mean of its cells' at 0.4 or more), where the stamps stand.
+      const glaciated = new Map<number, number>();
+      if (env.GLACIATED === '1') {
+        const gates = buildStampGates({
+          n,
+          radius: R,
+          biome: fin.biome,
+          height: global.height,
+          treeline: fin.treeline,
+          lakeDepth: fin.drainage.lakeDepth,
+        });
+        const sum = new Map<number, [number, number]>();
+        for (let c = 0; c < zones.zone.length; c++) {
+          const z = zones.zone[c]!;
+          if (z === NO_ZONE || global.height[c]! <= 0) continue;
+          const a = sum.get(z) ?? [0, 0];
+          a[0] += (gates[c * 2]! & 0xff) / 255;
+          a[1]++;
+          sum.set(z, a);
+        }
+        for (const [z, [t, k]] of sum) glaciated.set(z, t / k);
+      }
       const ranked = [...lineLength.entries()]
         .filter(([, l]) => l >= 20_000)
+        .filter(([z]) => env.GLACIATED !== '1' || (glaciated.get(z) ?? 0) >= 0.4)
         .sort((a, b) => b[1] - a[1] || a[0] - b[0])
         .map(([z]) => z);
       const want = Number(zoneArg);

@@ -32,8 +32,9 @@
  *
  * Stamps of 3 m of prominence or more are records (`LandformRecord`, `landformsNear`): kind,
  * position, size, orientation, the swarm they belong to and a kettle's water level. The records
- * carry the stamp's own height; the tile kernel calms it near rivers, lakes, coasts and in the
- * settlements' folds, as it does the hill country.
+ * carry the stamp's own height; the tile kernel calms it on floodplains and 250 m past them, in
+ * lakes, in the last cell before the sea, in the settlements' folds and on uplift of 1.5 to 3 km
+ * (D-485), and anchors a kettle's water on the ground it draws at the kettle's center (D-484).
  */
 import { CUBE_FACES, directionToCubeFace } from '../../core/coords';
 import type { CubeFaceUv } from '../../core/coords';
