@@ -62,21 +62,33 @@ export function openingHoles(
   };
 }
 
+/** The causes `stepCause` names. */
+export type StepCause = 'medial' | 'reach' | 'corridors' | 'holds';
+
 /**
- * What tears the ground at a step between `a` and `b` (1 cm apart), from the corridors:
- * - `legs`: one corridor reaches both sides, its nearest segment a different, non-adjacent one
- *   on each (two legs of a road, a hairpin's banks meeting on their medial line: P-042's
- *   switchback case, for the stack's footprints, WP-2.92);
- * - `reach`: a corridor reaches one side and not the other (an edit ending without its fade);
- * - `other`: neither (a mouth's cap, a bore's hold, a channel).
+ * What tears the ground at a step between `a` and `b` (1 cm apart, the base `ha` and `hb`
+ * there), given the full edits and the corridors alone:
+ * - `holds`: the corridors alone are continuous there, so a later edit tears it (a mouth's cap,
+ *   a bore's hold, a channel's protection);
+ * - `medial`: one corridor reaches both sides with a different nearest segment on each: the
+ *   inside of a bend or a hairpin's two legs, whose banks meet on their medial line at
+ *   different heights (P-042's switchback case, for the stack's footprints, WP-2.92);
+ * - `reach`: a corridor reaches one side and not the other (an edit cut off without its fade:
+ *   the old priority denominator's switch);
+ * - `corridors`: the corridors tear it some other way.
  */
 export function stepCause(
   edits: TerrainEdits,
+  corridorsOnly: TerrainEdits,
   a: Readonly<Vec3d>,
   b: Readonly<Vec3d>,
-): 'legs' | 'reach' | 'other' {
+  ha: number,
+  hb: number,
+  bound: number,
+): StepCause {
+  if (Math.abs(corridorsOnly.apply(a, ha) - corridorsOnly.apply(b, hb)) <= bound) return 'holds';
   const lists = edits.tileLists(tileForDirection(a, 12));
-  if (!lists) return 'other';
+  if (!lists) return 'corridors';
   const seg = edits.corridorTable;
   const R = edits.radius;
   let reach = false;
@@ -95,10 +107,10 @@ export function stepCause(
     };
     const sa = near(a);
     const sb = near(b);
-    if (sa >= 0 && sb >= 0 && Math.abs(sa - sb) > 1) return 'legs';
+    if (sa >= 0 && sb >= 0 && sa !== sb) return 'medial';
     if (sa >= 0 !== sb >= 0) reach = true;
   }
-  return reach ? 'reach' : 'other';
+  return reach ? 'reach' : 'corridors';
 }
 
 /** A grade counts as over its class's maximum past this (m/m): the record's float32 rounding. */

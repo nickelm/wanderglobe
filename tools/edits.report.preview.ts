@@ -63,6 +63,7 @@ import {
   openingHoles,
   stepCause,
 } from '../src/world/networks/editChecks';
+import type { StepCause } from '../src/world/networks/editChecks';
 import {
   boreHolds,
   crownHeight,
@@ -133,6 +134,8 @@ it(
       channels: global.finish.channels,
     });
     const records = tunnelRecords(al);
+    // The corridors alone, to tell a step the corridors make from one the later edits make.
+    const corridorsOnly = terrainEditsFor({ radius: R, corridors: alignmentCorridors(al) });
     const holes = tunnelMouthSegments(records, R);
     const edits = terrainEditsFor({
       radius: R,
@@ -253,10 +256,12 @@ it(
       link: number;
       at: string;
       spikes: SpikeHit[];
+      /** Each spike's cause: its nearest step's (`stepCause`), or `crease`. */
+      spikeCauses: string[];
       steps: StepHit[];
       worstJump: number;
-      /** The steps by cause (`stepCause`): one corridor's legs, a corridor's reach, other. */
-      causes: { legs: number; reach: number; other: number };
+      /** The steps by cause (`stepCause`). */
+      causes: Record<StepCause, number>;
       steep9: number;
       missed9: number;
       steep12: number;
@@ -297,8 +302,33 @@ it(
       const m12 = steepMissed(scan, twin, vertexSpacing(12, R));
       for (const s of spikes) mark(s.dir, 'spike', s.slopeBreak, w.name);
       for (const s of cont.steps.slice(0, 50)) mark(s.dir, 'step', s.jump, w.name);
-      const causes = { legs: 0, reach: 0, other: 0 };
-      for (const s of cont.steps) causes[stepCause(edits, s.a, s.b)]++;
+      const causes: Record<StepCause, number> = { medial: 0, reach: 0, corridors: 0, holds: 0 };
+      const stepCauses = cont.steps.map((st) =>
+        stepCause(
+          edits,
+          corridorsOnly,
+          st.a,
+          st.b,
+          twin.base(st.a),
+          twin.base(st.b),
+          EDIT_CHECKS.continuityJump,
+        ),
+      );
+      for (const c of stepCauses) causes[c]++;
+      // A spike takes the cause of a step within 3 m of its sharpest sample, else it is a crease:
+      // a fold without a tear.
+      const spikeCauses = spikes.map((sp) => {
+        let best = -1;
+        let bestD = 3 / R;
+        cont.steps.forEach((st, q) => {
+          const d = st.dir.distanceTo(sp.dir);
+          if (d < bestD) {
+            bestD = d;
+            best = q;
+          }
+        });
+        return best < 0 ? 'crease' : stepCauses[best]!;
+      });
       for (const d of m9.hits.slice(0, 40)) mark(d, 'material', 9, w.name);
       const res: WinResult = {
         name: w.name,
@@ -309,6 +339,7 @@ it(
         steps: cont.steps,
         worstJump: cont.worst,
         causes,
+        spikeCauses,
         steep9: m9.steep,
         missed9: m9.missed,
         steep12: m12.steep,
@@ -399,11 +430,15 @@ it(
       baseQuantile: Math.round(baseQ * 1000) / 1000,
       spikes: sum((r) => r.spikes.length),
       spikesAtPortals: portals.reduce((a, r) => a + r.spikes.length, 0),
+      spikesByCause: results
+        .flatMap((r) => r.spikeCauses)
+        .reduce<Record<string, number>>((a, c) => ({ ...a, [c]: (a[c] ?? 0) + 1 }), {}),
       steps: sum((r) => r.steps.length),
       worstJump: r2(results.reduce((a, r) => Math.max(a, r.worstJump), 0)),
-      stepsLegs: sum((r) => r.causes.legs),
+      stepsMedial: sum((r) => r.causes.medial),
       stepsReach: sum((r) => r.causes.reach),
-      stepsOther: sum((r) => r.causes.other),
+      stepsCorridors: sum((r) => r.causes.corridors),
+      stepsHolds: sum((r) => r.causes.holds),
       steepArea: Math.round(sum((r) => r.steep12)),
       missed9: Math.round(sum((r) => r.missed9)),
       missed12: Math.round(sum((r) => r.missed12)),
@@ -456,10 +491,15 @@ it(
     md.push('## Summary', '', '| check | measure | value |', '| --- | --- | --- |');
     md.push(
       `| spikes | clusters on the 1 m raster, break > ${threshold.toFixed(2)} (base q${EDIT_CHECKS.baseQuantile} ${baseQ.toFixed(3)}) | ${summary.spikes} (${summary.spikesAtPortals} at portals) |`,
+      `| spikes | by cause (a step's within 3 m, else a crease) | ${
+        Object.entries(summary.spikesByCause)
+          .map(([c, n]) => `${c} ${n}`)
+          .join(', ') || 'none'
+      } |`,
     );
     md.push(
       `| continuity | jumps > ${EDIT_CHECKS.continuityJump} m between 0.25 m samples, still over it across 1 cm; worst | ${summary.steps}; ${summary.worstJump} m |`,
-      `| continuity | the steps by cause: one corridor's legs, a corridor's reach, other | ${summary.stepsLegs}, ${summary.stepsReach}, ${summary.stepsOther} |`,
+      `| continuity | the steps by cause: one corridor's medial line, a corridor's reach cut off, other corridors, the holds and caps after them | ${summary.stepsMedial}, ${summary.stepsReach}, ${summary.stepsCorridors}, ${summary.stepsHolds} |`,
     );
     md.push(
       `| formation | road on the ground > 1 m off its design: at mouths, junctions, elsewhere (m) | ${summary.fidelity.mouthOver1}, ${summary.fidelity.junctionOver1}, ${summary.fidelity.plainOver1} |`,
@@ -511,7 +551,7 @@ it(
       md.push(`Most over the maximum: ${worstLinks.slice(0, 12).join('; ')}.`, '');
     md.push('## Windows', '');
     md.push(
-      '| window | kind | link | at (lat, lon) | spikes (worst break, lift) | steps (worst jump; legs, reach, other) | soil on rock L9 / L12 (m²) | face L12: axis, lip, hang | slit L12 / L9 (m) | passage L12 |',
+      '| window | kind | link | at (lat, lon) | spikes (worst break, lift) | steps (worst jump; medial, reach, corridors, holds) | soil on rock L9 / L12 (m²) | face L12: axis, lip, hang | slit L12 / L9 (m) | passage L12 |',
     );
     md.push('| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |');
     for (const r of results) {
@@ -521,7 +561,7 @@ it(
       const g12 = r.gaps?.levels[12];
       const g9 = r.gaps?.levels[9];
       md.push(
-        `| ${r.name} | ${r.kind} | ${r.link} | ${r.at} | ${sp} | ${r.steps.length} (${r.worstJump.toFixed(2)}; ${r.causes.legs}, ${r.causes.reach}, ${r.causes.other}) | ${Math.round(r.missed9)} / ${Math.round(r.missed12)} | ` +
+        `| ${r.name} | ${r.kind} | ${r.link} | ${r.at} | ${sp} | ${r.steps.length} (${r.worstJump.toFixed(2)}; ${r.causes.medial}, ${r.causes.reach}, ${r.causes.corridors}, ${r.causes.holds}) | ${Math.round(r.missed9)} / ${Math.round(r.missed12)} | ` +
           (g12
             ? `${g12.faceAxis.toFixed(2)}, ${g12.faceLip.toFixed(2)}, ${g12.faceHang.toFixed(2)} | ${g12.slit.toFixed(2)} / ${g9!.slit.toFixed(2)} | ${g12.passage.toFixed(2)} |`
             : ' | | |'),
@@ -530,17 +570,17 @@ it(
     md.push('');
     md.push('## Spikes', '');
     const allSpikes = results
-      .flatMap((r) => r.spikes.map((s) => ({ r, s })))
+      .flatMap((r) => r.spikes.map((s, q) => ({ r, s, cause: r.spikeCauses[q]! })))
       .sort((a, b) => b.s.slopeBreak - a.s.slopeBreak);
     if (allSpikes.length === 0) md.push('None.', '');
     else {
       md.push(
-        '| window | link | at (lat, lon) | break | base break | lift (m) | samples |',
-        '| --- | --- | --- | --- | --- | --- | --- |',
+        '| window | link | at (lat, lon) | break | base break | lift (m) | samples | cause |',
+        '| --- | --- | --- | --- | --- | --- | --- | --- |',
       );
-      for (const { r, s } of allSpikes.slice(0, 60))
+      for (const { r, s, cause } of allSpikes.slice(0, 60))
         md.push(
-          `| ${r.name} | ${r.link} | ${latlon(s.dir)} | ${s.slopeBreak.toFixed(2)} | ${s.baseBreak.toFixed(2)} | ${s.lift.toFixed(2)} | ${s.samples} |`,
+          `| ${r.name} | ${r.link} | ${latlon(s.dir)} | ${s.slopeBreak.toFixed(2)} | ${s.baseBreak.toFixed(2)} | ${s.lift.toFixed(2)} | ${s.samples} | ${cause} |`,
         );
       md.push('');
     }
