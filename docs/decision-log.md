@@ -2533,3 +2533,109 @@ The tiles do not know that a road has a corridor through the trees. The forest l
 **Recommendation.** (a). The steep samples are faces of hard rock in a rift's foothills, where a crag is the right reading, and (b) costs a second finite difference of the swells before the octaves.
 
 **Decided** 2026-12-11 (Niklas: "The relief is great. Agree with your recommendations."). Holds as recommended.
+
+### D-484 · 2026-12-11 · open · A kettle pond's level, from the ground at its center as a function of the center alone
+
+**Question.** A pond's water must stand at one level in every sample and every tile that draws it, but the ground the tiles draw at the pond's center is known only after the whole kernel has run there. Where does the level come from?
+
+**Today** (WP-2.63): the level is the kettle's anchor less its depth to the water. The anchor is the ground at the center as nearly as a function of the center alone gets it (`stampAnchor` in the tile kernel): the global grid's height, the detail octaves down to 900 m with their amplitude computed at the center, and the hill country's swells at full calm. The finer ground, the gullies and the hollows are not in it. The bowl's banks take up the difference within the kettle's reach (230 m past the water): a flat rim of 75 m at the level plus 0.3 m, then a fill falling at 1 in 3 and a cut rising at 0.45 back to the ground. Where the pond holds water (the stamps' calm at 0.75 or more and the bowl resolved), the banks are drawn at full weight, so the water never runs out through a calmer sample. On the GPU test's 24 tiles 317 of the 324 kettles checked hold water, and 2,707 samples lie newly under it; the change of all samples is 11.7 m at the 95th percentile. The kernel's twin in landforms.ts takes the anchor as a function, which the self-test supplies; the CPU does not compute the tiles' detail.
+
+**Options.**
+
+- (a) As built.
+- (b) A second pass over the finished tile that reads the ground at the center. This is exact, but a center outside the tile's border is not in the tile, so neighboring tiles would disagree.
+- (c) Kettle ponds as small lakes of the global finish stage: the lake records, the drainage and the map would know them, but the global grid's 1.5 km cells cannot hold ponds of 60 to 260 m.
+
+**Recommendation.** (a). The banks absorb what the anchor misses at the cost of a cut or fill of a few meters, and the level agrees everywhere by construction.
+
+### D-485 · 2026-12-11 · open · The stamps' calm: nearer rivers, coasts and uplift than the hill country's
+
+**Question.** Should the stamps be calm wherever the hill country is (WP-2.41), or nearer to rivers, coasts and uplift?
+
+**Today** (WP-2.63): the stamps have their own calm. Rivers calm them from the floodplain's edge over 250 m, against the hill country's 900 m. The sea calms them only in the last cell before the shore (sea proximity 0.8 to 0.95, against 0.5 to 0.9). Uplift calms them from 1,500 to 3,000 m, against the mountains' 500 to 2,500 m. Lakes, lake beds and the settlements' folds calm them as they calm the hill country. With the hill country's calm, the stamps on the test world stood at a fifth of their height, for a glacial lowland is full of brooks, lakes and coast, and its uplift is often 1 km. Kettles are gated off within five global cells of the sea (`GATE_SHORE`), where the skerry coasts flatten the ground toward sea level and would let a pond's water out.
+
+**Options.**
+
+- (a) As built.
+- (b) The hill country's calm: fewer and lower stamps near water, which is where glacial landscapes have most of theirs.
+
+**Recommendation.** (a). Drumlins run down to lake shores and coasts, and kettle fields lie along outwash rivers; the floodplain, the channels and the road corridors are still cut after them.
+
+### D-486 · 2026-12-11 · open · Kames as a fourth kind, and hummocks, eskers and moraines split off
+
+**Question.** P-039 lists drumlins, knolls, hummocks, kettle ponds, eskers and moraines for this package. What does it build, and what waits?
+
+**Today** (WP-2.63): drumlins, knolls, kettle ponds with their water, and kames, which P-039 does not list. Kames are mounds of 5 to 15 m and 100 to 250 m across among the kettles, as a kame-and-kettle field has them; without them a kettle field is a plain with holes. Hummocks (forms of 10 to 30 m) need the render detail of levels 7 to 12, which the level-6 kernel does not draw. Eskers and moraines are lines, not points; they need a lattice of polylines along the ice's flow and its former edge. These three go to a follow-up package, recorded under WP-2.63 in the build order, to be numbered when it is scheduled.
+
+**Options.**
+
+- (a) As built, with the follow-up for hummocks, eskers and moraines.
+- (b) Kames out, until a proposal names them.
+
+**Recommendation.** (a).
+
+### D-487 · 2026-12-11 · open · The stamps' records beside the interest metric's detector
+
+**Question.** Should the stamps' records (`LandformStamps.near` in `src/world/graph/landforms.ts`: kind, center, size, height, heading) feed the interest metric as features, beside the detector that finds rises, hollows and ponds in the level-6 tiles?
+
+**Today** (WP-2.63): the records exist for the director and for tests (the GPU test checks that the CPU's larger rises stand in the tiles: 1,666 of 1,801 rose by a quarter of their height or more). The metric does not read them. It still finds the stamps through its detector, which reads them in the tile heights and lakes. Feeding both would count every drumlin twice.
+
+**Options.**
+
+- (a) As built: the detector only.
+- (b) The records replace the detector's rises and ponds where the stamps are, and the detector keeps the rest.
+
+**Recommendation.** (a) until the director plans with landforms (phase 5); then (b), so a quest can name a drumlin rather than a tile's rise.
+
+### D-488 · 2026-12-11 · open · Kettle ponds near roads
+
+**Question.** Settlements gate kettles off (their built-up radius times 1.6 plus 750 m), but roads do not. May a kettle pond lie by a road?
+
+**Today** (WP-2.63): the roads are aligned on the tiles with the stamps (generator 22), so they see the bowls as ground. Their corridors are edits applied after the tiles, setting the ground under the road. The pond's level is a per-sample value of the tile, which the corridor edit does not clear, so a corridor cut below a pond's level next to it would draw water at the road's edge. This has not been seen in the renders, and it was not measured.
+
+**Options.**
+
+- (a) As built.
+- (b) The gates take the graph's roads as they take the settlements: no kettle within a few hundred meters of a road's line. The roads' lines are graph lines, which the alignment moves by up to a cell, so the margin would empty much of a kettle field near any road.
+- (c) The corridor edit clears the tile's lake level under the road and its banks, as it lowers the forest there.
+
+**Recommendation.** (c), in a follow-up, once a render or the browser shows a case; (b) costs too many kettles.
+
+### D-489 · 2026-12-11 · open · WP-2.63 against its done-when: the metric on glaciated zones, the drumlin window's change, the kernel's cost
+
+**Question.** Three of WP-2.63's measures fall short on the test worlds:
+
+- the interest metric on glaciated zones gets worse, not better;
+- the drumlin window's change passes WP-2.62's 25 m;
+- the tile synthesis may pass P-039's +30%.
+
+Which are accepted, and what follows for the first?
+
+**Today** (WP-2.63, generator 22; the numbers in P-039's appendix):
+
+- **The metric.** The 20 glaciated zones of `tools/interest.preview.ts` (`GLACIATED=1 ZONES=4`, five seeds) compare as follows:
+
+  | Generator 22              | G50 median  | G90 median  | G90 falls in |
+  | ------------------------- | ----------- | ----------- | ------------ |
+  | as built                  | 15.0 → 15.5 | 72.4 → 75.0 | 5 of 20      |
+  | with the hollows undamped | 15.0 → 14.5 | 72.4 → 69.3 | 19 of 20     |
+  - **As built,** the beats fall from 14,405 to 14,187.
+  - **With the hollows undamped** (`TILE_TUNING={"hollowGlacial":[0.4,0.85,1]}`, the stamps as built), the beats rise to 15,164 and the excused quiet share falls from 86 to 85%.
+
+  So the stamps raise the metric, and D-480 (b) costs more than they add. The damping applies by the glaciation mask wherever the ice reached, but the stamps stand only where their gates hold: soft unlayered rock for drumlins, kames and kettles, and hard rock for knolls. Glaciated limestone, sandstone and basalt of middling hardness, and the gaps between swarms, lose their hollows and get nothing in their place. D-480 (b) assumed "WP-2.63's swarms give that ground its own small forms", and on that ground they do not.
+
+- **The change.** Seed 1983's drumlin window changes 31.8 m at the 95th percentile. Every other window stays within 25 m (5.3 m at most), and the surveys change 12.9 and 3.9 m at the 95th percentile of all samples. The worst survey windows reach 50.7 and 45.9 m.
+
+  These are the windows where the hill country's old drumlins, whalebacks up to 55 m high on a 600 m lattice over the whole till, gave way to the stamps' swarms. The change is the old forms leaving, not the new ones overshooting. The drumlin window's steepest slope falls from 57 to 41%, and its relief within 500 m from 62.5 to 57.6 m at the 95th percentile. No soft ground goes over 45°, and settlements change 0.0 m.
+
+- **The cost.** Lavapipe's tile synthesis timings scatter more than the stamps' share. On seed 1983's lowland windows a tile took 65.1 → 91.6 ms in one run and 67.1 → 60.9 ms in another; on seed 4, 70.1 → 68.7 and 58.3 → 64.4 ms. A sample evaluates up to 52 lattice candidates (25 for the drumlins, 9 for each other kind). The G14 has not measured it.
+
+**Options.**
+
+- (a) As built: D-480 (b) as decided, the change and the cost accepted. The metric stays below generator 21 on glaciated zones.
+- (b) Drop D-480 (b): the hollows at full depth on glaciated ground. This was measured above: G90 falls in 19 of 20 zones.
+- (c) Damp the hollows only where the glacial stamps can stand: by the stamps' gate or their swarm's intensity at the sample, rather than by the glaciation mask alone. Ground the ice left without forms of its own keeps its hollows. This was not measured.
+- For the change: accept it, since the limit was set for relief added on top of the old forms and the stamps replace forms; or keep the hill country's old drumlins under the stamps, which would undo the swarms.
+- For the cost: measure on the G14 (P-039's block). If the synthesis is over D-315's budget, gather each tile's candidates once in a pass before the samples (one lattice walk per tile into workgroup memory).
+
+**Recommendation.** (c), measured in a short follow-up, as the faithful reading of D-480 (b). Meanwhile, (b) if Niklas prefers the measured gain now. Accept the change. Measure the cost on the G14 first.

@@ -744,3 +744,160 @@ Remove-Item Env:PATHS
 ```
 
 The app's world cache regenerates at generator 21 on the first run, and the roads align anew; let that finish before the bench. Paste the tables, or send `tools/out/bench-*-wp262*.json`.
+
+### WP-2.63: landform stamps, glacial and shield country (2026-12-11)
+
+Generator 21 against 22, on lavapipe in a cloud session. `landformStamps` 0 gives generator 21's tiles bit for bit: 27 tiles of levels 4 to 6 hash the same with `OFF=stamps` as at generator 21's commit. So every before here is the same code with the stamps switched off (`TILE_TUNING=generator21`, or `OFF=stamps` in the runners).
+
+#### The agreement
+
+- **The self-test.** `landform stamps (candidates bit for bit, rises, kettles; WP-2.63)` checks the kernel against `landforms.ts`:
+  - all 16,272 lattice candidates of a synthetic test region agree bit for bit (916 stamps). The region's gates flag one cell in sixteen as wet, settled, steep, by the shore, on the ice sheet or on a mountainside;
+  - at 4,096 random points (1,015 on a rise, 46 on a pond) the rises, the kettles' ground and the water level agree within the test's tolerances (3% of the height for the rises and the kettles' ground, 0.03 m for the water). Before the final gates, the largest errors were 0.022 m, 0.016 m and 7e-6 m.
+
+  The profiles are float, and the decision is integer.
+
+- **The GPU test.** The WP-2.63 test in `tests/gpu/tileSynth.test.ts` runs on 24 level-6 tiles:
+  - 1,666 of the CPU's 1,801 larger rises stand in the tiles by a quarter of their height or more;
+  - 317 of the 324 kettles checked hold water, and 2,707 samples are newly under water;
+  - the change is 11.7 m at the 95th percentile;
+  - no sample on soft ground goes newly over 100%. One sample already at 45° moves by less than 0.002, and the test counts that as a tie.
+
+#### The lowland windows
+
+`BEFORE=generator21 BEFORE_NAME=21 AFTER_NAME=22 npx vitest run --config vitest.tools.config.ts tools/lowlands.preview.ts` (seeds 1983 and 4; `tools/out/wp263/lowlands/`). The measures are WP-2.62's.
+
+| Window, seed 1983  | Slope p95    | Relief 500 m p95 | Steepest   | Over 100%    | Change p95 |
+| ------------------ | ------------ | ---------------- | ---------- | ------------ | ---------: |
+| vales (shale)      | 8.5 → 8.5%   | 33.4 → 33.4 m    | 36 → 36%   | 0 → 0        |      0.0 m |
+| scarplands         | 23.1 → 21.5% | 98.3 → 94.5 m    | 55 → 57%   | 0 → 0        |      5.3 m |
+| drumlins (till)    | 25.9 → 22.5% | 62.5 → 57.6 m    | 57 → 41%   | 0 → 0        |     31.8 m |
+| knolls (granite)   | 13.6 → 16.2% | 54.4 → 58.7 m    | 34 → 61%   | 0 → 0        |      0.0 m |
+| foothills (basalt) | 55.8 → 55.8% | 236.6 → 236.6 m  | 131 → 131% | 0.16 → 0.16% |      0.0 m |
+| rolling (basalt)   | 19.8 → 19.8% | 69.8 → 69.8 m    | 51 → 51%   | 0 → 0        |      0.0 m |
+| plains             | 2.5 → 2.5%   | 12.9 → 12.9 m    | 24 → 24%   | 0 → 0        |      0.0 m |
+| floodplain         | 5.2 → 5.2%   | 22.6 → 22.6 m    | 15 → 15%   | 0 → 0        |      0.0 m |
+| **seed 4, downs**  | 27.6 → 25.7% | 117.6 → 113.1 m  | 82 → 72%   | 0 → 0        |      5.2 m |
+
+- **The drumlin window loses relief.** The hill country's drumlin lattice covered the whole till with whalebacks up to 55 m high, 600 m apart. The stamps gather drumlins into swarms of 3.5 to 6 km, with open ground between them, so:
+  - the slope p95 falls from 25.9 to 22.5%;
+  - the steepest slope falls from 57 to 41%;
+  - the relief within 500 m falls from 62.5 to 57.6 m.
+
+  The renders show what this buys: rows of streamlined forms along the ice where there were blotchy swells (`pairs-3.png`). The change there, 31.8 m at the 95th percentile, is over WP-2.62's 25 m (D-489). It is the old forms going, not the new ones overshooting.
+
+- **The knolls** gain relief (54.4 → 58.7 m) and a steepest slope of 61% on granite. The share of the window the tool counts as hill country rises from 48 to 83%.
+- **The scarplands and the downs** lose a little (23.1 → 21.5% and 27.6 → 25.7%). Both lie at 51 to 53° south, and the loss is probably the hollows damped where the ice reached (D-480 b); the stamps' records there were not counted.
+- **The surveys** (48 windows of 4.6 km per seed):
+  - Seed 1983: the slope p95 (the windows' mean) goes from 15 to 11%, and the relief within 500 m from 46.2 to 43.1 m. The share over 10% goes from 17 to 11%. No sample is over 100%. The change is 12.9 m at the 95th percentile of all samples (39.2 m at the 99th). The worst window changes 50.7 m.
+  - Seed 4: 12 → 12% and 44.7 → 45.4 m. The change is 3.9 m (20.2 m at the 99th), and the worst window 45.9 m.
+
+  Seed 1983's lowlands are mostly glaciated, so its loss is the drumlin lattice and the damped hollows together. The interest metric below is the measure P-039 sets for this.
+
+- **The limits.**
+  - At most 25 m at the 95th percentile: held in the surveys (12.9 and 3.9 m) and in every window but the drumlins' (D-489).
+  - No slope over 45° on soft ground: held. The only samples over 100% are the basalt foothills' 0.16%, unchanged.
+  - Settlements: the 80 settlements in hill country on the two seeds change 0.0 m within their built-up radius.
+  - The road corridors are cut after the stamps (Rule 12). Kettles are gated off within a settlement's fold and a kettle's reach of it, but not off roads (D-488).
+- **Kernel cost.** Lavapipe's timing of 16 level-6 tiles (`TIMING`, median of three rounds) scatters more than the stamps' share:
+  - seed 1983's windows: 65.1 → 91.6 ms a tile in one run, 67.1 → 60.9 ms in the final one;
+  - seed 4: 70.1 → 68.7 ms and 58.3 → 64.4 ms.
+
+  Section 7's +30% is to be read on the G14 (D-489).
+
+#### The zones
+
+`GLACIATED=1 ZONES=4 npx vitest run --config vitest.tools.config.ts tools/interest.preview.ts`: four zones per seed on the five seeds, whose land has a mean glaciation of 0.4 or more (`tools/out/wp263/interest-before/` with `TILE_TUNING=generator21`, `interest-after/`).
+
+Every before here is generator 21 read with the tools' water as the app's bench reads it: a sample under the tile's own lake level is water (`tools/interestTiles.ts`, WP-2.63). This changes generator 21's numbers only slightly: G90 medians 72.7 against 72.4 s. Medians are over the 20 zones, with the middle two averaged.
+
+- **As built.**
+  - G50 goes from 15.0 to 15.5 s, and G90 from 72.4 to 75.0 s.
+  - The excused quiet share goes from 86 to 87%, and coverage from 64 to 66%.
+  - G90 falls in 5 zones of 20 and G50 in 7. The beats fall from 14,405 to 14,187.
+  - No zone meets the target.
+  - The metric does not improve. The done-when is not met (D-489).
+- **With the hollows undamped** (`TILE_TUNING={"hollowGlacial":[0.4,0.85,1]}`, `interest-undamped/`): the stamps as built, without D-480 (b).
+  - G50 goes from 15.0 to 14.5 s, and G90 from 72.4 to 69.3 s.
+  - The excused quiet share goes from 86 to 85%, and coverage from 64 to 66%.
+  - G90 falls in 19 zones of 20 and G50 in 12. The beats rise to 15,164.
+- **So the stamps raise the metric, and the damping of the hollows costs more than they add.**
+  - The damping applies wherever the ice reached.
+  - The stamps stand only where their gates hold. Zones where the gates mostly fail lose rises and hollows and gain few stamps: the Diotria Downs (karst platform; rises 762 → 693), and the Kan Steppe and the Gaahel Pinewoods (basin and range).
+  - The zones whose gates hold gain both ways, for example the Shan Heath: G90 113.6 → 92.4 s, and its rises 150 → 202.
+  - D-489 asks whether to damp only where the stamps stand.
+- **Kettle ponds** count in 4 of the 20 zones, 2 to 9 each.
+
+#### The benchmark paths
+
+The headless runner on lavapipe, `PATHS=ramble,walk,ground STEP=1 WARMUP=150`, the short warmup as in WP-2.61 and WP-2.62, with `OFF=stamps` (generator 21's tiles) against generator 22, on the paths as laid out at 22 (`tools/out/wp263/bench/`). These runs were made on the branch before WP-2.89's merge (generator 23 on main). The paths were laid out again after the merge.
+
+| Path   |   Beats |       G50 s |       G90 s |        Gmax s |        Q | Coverage | Triangles, p50 |
+| ------ | ------: | ----------: | ----------: | ------------: | -------: | -------: | -------------: |
+| ramble | 10 → 10 | 13.2 → 17.3 | 74.1 → 72.1 | 102.7 → 107.3 | 81 → 81% | 78 → 79% |  1.68 → 1.72 M |
+| walk   |   7 → 8 |   6.4 → 6.8 | 83.5 → 70.9 | 117.3 → 110.9 | 94 → 89% | 63 → 68% |  1.60 → 1.69 M |
+| ground |   7 → 8 |   7.3 → 6.8 | 82.4 → 70.9 | 115.5 → 110.0 | 93 → 89% | 63 → 64% |  1.70 → 1.70 M |
+
+- **`ramble`.**
+  - **What it gains.** G90 falls from 74.1 to 72.1 s.
+  - **What it loses.** Its two early rises at 295 and 320 m merge into one at 285 m, so G50 rises from 13.2 to 17.3 s. The long gap to 875 m stays.
+- **`walk` and `ground`.** Each gains a hollow at the forest's edge (270 m). G90 falls from 83 to 71 s, and Q from 94 to 89%.
+- **Triangles** at the median change by +0 to +6%, within section 7's +20%.
+- **Frame times** on lavapipe were not compared, since other jobs ran beside these runs. The G14's block measures the GPU's share.
+
+#### The renders
+
+The renders are in `tools/out/wp263/`: `index.md`, `pairs-1.png` to `pairs-3.png`, and `thaw/`. They show seed 1983, generator 21 left and 22 right. Each view is shot from 2.7 m and from 300 m with the sun 20° up from the side (`VIEWS=lowlands LOWLAND_SHOTS=eye,air`). The views are:
+
+- WP-2.62's drumlin view;
+- the drumlin swarm and the kame-and-kettle field that `tools/stampViews.preview.ts` finds on open ground outside the tundra, the ice sheet and the alpine belt (`stamp-views.json`: 82 drumlins within 1.5 km; 79 kettles and kames with 197 samples under water).
+
+What they show:
+
+- **The swarm.** From 300 m: rows of whalebacks along the ice's flow, with streamlined shadows, where there were soft swells with no direction. From 2.7 m: a drumlin's flank and crest rise where the ground was level.
+- **The kettle field.** From 300 m: some twenty ponds, each level in its own hollow, with low kames among them, where the hill country's knolls stood as broad domes. From 2.7 m the ponds lie below the eye line, and the horizon is lower and broken by kames.
+- **WP-2.62's drumlin view** lies under snow at the default date. The ground is calmer: the hill country's big whalebacks left, and few stamps stand there.
+- **WP-2.62's brown patch.** In `tools/out/wp262/pairs-1.png` the patch was not water and not marsh:
+  - no lake, marsh or river is in the tiles within 3 km, and the cover is moorland throughout;
+  - it was the lowest ground in view, a WP-2.62 hollow (236 m), where the snow line left bare brown ground inside a ring of snow edge.
+
+  With the hollows damped on glaciated ground, it is gone from the same view.
+
+### On the G14 (Niklas), WP-2.63
+
+Run this in the browser at your usual size (no `SIZE`), in _Standard_ GPU mode, plugged in, with the browser window kept in front. Each environment variable goes on its own line. The first run is every path with everything on. The second is glide and gorge with `OFF=microRelief`, for WP-2.62's share against D-315's 0.4 ms. The third is glide and gorge with `OFF=stamps`, for the stamps' share. `OFF=microRelief` also leaves the stamps out, since they need the relief at 50 to 500 m.
+
+**0. The branch.** `npm run build` must follow `git pull`, so the preview serves generator 22.
+
+```powershell
+git fetch origin
+git checkout claude/vigilant-bohr-26kl2c
+git pull
+npm install
+npm run build
+```
+
+**1. The server**, in a second PowerShell window:
+
+```powershell
+npm run preview
+```
+
+**2. The runs**, in the first window:
+
+```powershell
+$env:TAG = "wp263"
+npm run bench
+$env:PATHS = "glide,gorge"
+$env:OFF = "microRelief"
+$env:TAG = "wp263-micro-off"
+npm run bench
+$env:OFF = "stamps"
+$env:TAG = "wp263-stamps-off"
+npm run bench
+Remove-Item Env:OFF
+Remove-Item Env:TAG
+Remove-Item Env:PATHS
+```
+
+The app's world cache regenerates at generator 22 on the first run, and the roads align anew; let that finish before the bench. Paste the tables, or send `tools/out/bench-*-wp263*.json`.
