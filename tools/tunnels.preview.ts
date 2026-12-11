@@ -63,8 +63,11 @@ import {
 } from '../src/world/networks/tunnels';
 import type { TunnelRecord } from '../src/world/networks/tunnels';
 import { corridorAt, corridorSegments, CORRIDOR_SEGMENT_FIELDS } from '../src/world/edits/corridor';
+import { BORE_SEGMENT_FIELDS, boreSegments, boreHoldRaise } from '../src/world/edits/boreHold';
+import { boreHolds } from '../src/world/networks/tunnels';
+import { mouthCut, prepareMouth } from '../src/world/edits/mouth';
 import { STRUCTURE, TUNNEL_CUT } from '../src/world/networks/alignment';
-import { alignmentCorridors, packAlignments } from '../src/world/networks/alignments';
+import { alignmentCorridors, mouthTerraform, packAlignments } from '../src/world/networks/alignments';
 import type { Alignments } from '../src/world/networks/alignments';
 import { CLASS_KEYS, NETWORK } from '../src/world/networks/link';
 import type { AlignedLink } from '../src/world/networks/link';
@@ -166,6 +169,11 @@ function terrainMesh(al: Alignments, origin: Vec3d, material: MeshBasicNodeMater
   const height = new Float64Array((nx + 1) * (ny + 1));
   const cover = new Float64Array((nx + 1) * (ny + 1));
   const dirs: Vec3d[] = [];
+  // The mouths' terraform over the corridors (D-475), as the one height function does,
+  // with the bores' rock hold (D-476) raised before the mouths' cut.
+  const mouths = mouthTerraform(al).map((e) => prepareMouth(e, R));
+  const boreSeg = boreSegments(boreHolds(tunnelRecords(al)), R);
+  const boreIds = Array.from({ length: boreSeg.length / BORE_SEGMENT_FIELDS }, (_, i) => i);
   for (let j = 0; j <= ny; j++)
     for (let i = 0; i <= nx; i++) {
       const x = x0 + i * GRID;
@@ -179,6 +187,10 @@ function terrainMesh(al: Alignments, origin: Vec3d, material: MeshBasicNodeMater
         h += (e.target - h) * e.weight;
         c = Math.max(c, e.cover);
       }
+      // The bores' rock hold, then the mouths' terraform (D-475, D-476), in the one
+      // height function's order over the corridors.
+      h = boreHoldRaise(boreSeg, boreIds, d, h, R);
+      for (const m of mouths) h = mouthCut(m, d, h, R);
       height[j * (nx + 1) + i] = h;
       cover[j * (nx + 1) + i] = c;
       dirs.push(d);
