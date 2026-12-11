@@ -194,7 +194,7 @@ it('finds the named relief on the final world (WP-2.87)', async () => {
     lines.push(`## Seed ${seed}`, '');
     lines.push(
       `- The world's highest summit (WP-2.85): the global grid's highest cell ${m(summit.height)} at ${ll(summit.at)}; on the level-6 tiles ${m(top.tile!.height)} at ${ll(top.tile!.at)}.`,
-      `- The highest named peak: ${f.names[hp]} ${m(f.height[hp]!)} at ${ll(hpAt)}, ${offKm.toFixed(2)} km from the summit's top on the tiles, ${m(f.height[hp]! - top.tile!.height)} from its height; its global cell ${m(f.height[hp]! - (lift.get(hp) ?? 0))}; in ${range >= 0 ? f.names[range] : 'no range'}.`,
+      `- The highest named peak: ${f.names[hp]} ${m(f.height[hp]!)} at ${ll(hpAt)}, ${offKm.toFixed(2)} km from the summit's top on the tiles, ${m(f.height[hp]! - top.tile!.height)} from its height; its global cell ${m(f.height[hp]! - (lift.get(hp) ?? 0))}; in ${range >= 0 ? `${f.names[range]} (its label's anchor at ${ll(anchor(f, range))})` : 'no range'}.`,
       `- Kinds before → after: ${RELIEF.map((k) => `${FEATURE_KIND_NAMES[k]} ${count(before, k)} → ${count(after, k)}`).join(', ')}; the other ${otherAfter.length} features ${same ? 'unchanged (names, kinds, anchors)' : 'CHANGED'}.`,
       `- Land by relief class (coarse cells): before ${classesBefore}; after ${classesAfter}.`,
       `- Peaks before (the coarse grid): ${peaksBefore.length}, ${quantiles(peaksBefore.map((p) => p.height))}; ${distribution(peaksBefore)}.`,
