@@ -830,7 +830,7 @@ Every before here is generator 21 read with the tools' water as the app's bench 
 
 #### The benchmark paths
 
-The headless runner on lavapipe, `PATHS=ramble,walk,ground STEP=1 WARMUP=150`, the short warmup as in WP-2.61 and WP-2.62, with `OFF=stamps` (generator 21's tiles) against generator 22, on the paths as laid out at 22 (`tools/out/wp263/bench/`). These runs were made on the branch before WP-2.89's merge (generator 23 on main). The paths were laid out again after the merge.
+The headless runner on lavapipe, `PATHS=ramble,walk,ground STEP=1 WARMUP=150`, the short warmup as in WP-2.61 and WP-2.62, with `OFF=stamps` (generator 21's tiles) against generator 22, on the paths as laid out at 22 (`tools/out/wp263/bench/`). These runs were made on the branch before WP-2.89's merge (generator 23 on main). The paths were laid out again after the merge, at 24. `ramble` takes the route measured here (village 2061, 1.78 km) in place of main's at 23 (village 1153, 2.38 km). The other paths keep their routes.
 
 | Path   |   Beats |       G50 s |       G90 s |        Gmax s |        Q | Coverage | Triangles, p50 |
 | ------ | ------: | ----------: | ----------: | ------------: | -------: | -------: | -------------: |
