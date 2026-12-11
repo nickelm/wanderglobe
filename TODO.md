@@ -194,6 +194,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 
 - D-301 to D-303: held for WP-2.60, more forest (P-038): the open biomes' density, the mountain valleys, gallery forest, 2026-12-06.
 - WP-2.83 to WP-2.84: `wp-2.83-interiors`, the tunnels' interiors — the floors' kit layers, the interior dressing, and the observer's underground collision riding along (Niklas, 2026-12-10, after the WP-2.82 handover), 2026-12-10.
+- D-512 to D-517: `claude/vigilant-bohr-26kl2c`, WP-2.91, the edits baseline: checks, debug views, benchmark sites, four defects (P-042), 2026-12-11.
 
 ## Known Gaps
 
