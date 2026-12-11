@@ -957,6 +957,8 @@ P-039 (D-311): lattices per kind, gates, groups, profiles, the kernels' evaluati
   - The G14's budget run, with `OFF=stamps` (P-039's appendix has the block).
   - The kernel's cost: lavapipe's timings scatter more than the stamps' share (D-489).
 
+**Signed off** 2026-12-11 (Niklas: "Signing off as built; merge and push!"): D-484 to D-489 hold, D-489 as (a): D-480 (b)'s damping stays, so the glaciated zones' metric falls against generator 21 (the gap and D-489 (c) are in TODO's Known Gaps); the drumlin window's change is accepted; the cost awaits the G14 run in P-039's appendix.
+
 **Follow-up (to be numbered when scheduled):** hummocks, eskers and moraines (P-039 section 3; D-486). Hummocky moraine is a dense field of small mounds on stagnant-ice till. Eskers are sinuous ridges along the ice's former channels, laid as polylines rather than lattice points. End and recessional moraines are arcs across the ice's flow at its former edges. All three use the framework's gates, groups and CPU twin.
 
 ### WP-2.64 Fields and boundaries

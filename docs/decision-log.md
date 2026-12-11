@@ -2575,7 +2575,7 @@ Seed 27 has no forced pieces and its after record is identical to its before —
 
 **Why.** The streak was the tile synthesis' gully carving: the baked pages carve gullies (the mesh stage's render detail is a plain `Noise3` with no gully filter), while the bore's siting measures its cover along its own line against the coarse pass — so a trench the synthesis cuts across the bore can reach its crown and hang the lining out of the flank, a dark streak on the hillside (the tunnel layer draws tube chunks within 2500 m of the camera, and the exposed lining reads dark). The mouths' terraform, the openings' discard and the object shadows all leave it standing — each ruled out in turn by render bisect and by ray. Seed 1983, the drawn surface measured through the renderer's own CPU twin (`tools/boreCover.preview.ts`: level-9 mesh samples over the level-6 data tiles, the render-detail octaves and the edits applied, a lateral comb at the crown's and the floor's altitudes, 60 m clear of each face; record `alignments-1983-wp289.bin`): without the hold 3 stretches, 280 m exposed, worst 36.5 m below the crown — bore 3 (link 268) s 170–330, the streak over portal 6 — plus bore 3 s 2070–2120 at 5.8 m and bore 32 (link 790) s 130–170 at 7.9 m, the package's other link; with the hold 0 stretches, 0 m exposed. The portals render clean: `tools/out/portal6-before-1983/` (the streak), `portal6-hold-1983/` (the same pose, hold on, everything else identical), `portal7-hold-1983/`. Rejected: a synth-side gully damp near bores (the noise stage would hold infrastructure knowledge, and every cutting term would need the damp), hiding the tube chunks where the ground covers them (no cheap drawn-height query to steer it by), extending the daylit gallery instead (a 40 m trench up a hillside is not a road), and larger router margins (they kill the bores D-474 was for). Tested in `tests/boreHold.test.ts`; the WGSL against the CPU in `tests/gpu/detailKernel.test.ts`. Re-measured on the merged generator (23, WP-2.62's hollows among the carving the hold must beat): 0 stretches, 0 m exposed — the cap is absolute, so it holds whatever the synthesis carves.
 
-### D-484 · 2026-12-11 · open · A kettle pond's level, from the ground at its center as a function of the center alone
+### D-484 · 2026-12-11 · holds · A kettle pond's level, from the ground at its center as a function of the center alone
 
 **Question.** A pond's water must stand at one level in every sample and every tile that draws it, but the ground the tiles draw at the pond's center is known only after the whole kernel has run there. Where does the level come from?
 
@@ -2589,7 +2589,9 @@ Seed 27 has no forced pieces and its after record is identical to its before —
 
 **Recommendation.** (a). The banks absorb what the anchor misses at the cost of a cut or fill of a few meters, and the level agrees everywhere by construction.
 
-### D-485 · 2026-12-11 · open · The stamps' calm: nearer rivers, coasts and uplift than the hill country's
+**Decided** 2026-12-11 (Niklas: "Signing off as built; merge and push!"), as recommended. Holds.
+
+### D-485 · 2026-12-11 · holds · The stamps' calm: nearer rivers, coasts and uplift than the hill country's
 
 **Question.** Should the stamps be calm wherever the hill country is (WP-2.41), or nearer to rivers, coasts and uplift?
 
@@ -2602,7 +2604,9 @@ Seed 27 has no forced pieces and its after record is identical to its before —
 
 **Recommendation.** (a). Drumlins run down to lake shores and coasts, and kettle fields lie along outwash rivers; the floodplain, the channels and the road corridors are still cut after them.
 
-### D-486 · 2026-12-11 · open · Kames as a fourth kind, and hummocks, eskers and moraines split off
+**Decided** 2026-12-11 (Niklas: "Signing off as built; merge and push!"), as recommended. Holds.
+
+### D-486 · 2026-12-11 · holds · Kames as a fourth kind, and hummocks, eskers and moraines split off
 
 **Question.** P-039 lists drumlins, knolls, hummocks, kettle ponds, eskers and moraines for this package. What does it build, and what waits?
 
@@ -2615,7 +2619,9 @@ Seed 27 has no forced pieces and its after record is identical to its before —
 
 **Recommendation.** (a).
 
-### D-487 · 2026-12-11 · open · The stamps' records beside the interest metric's detector
+**Decided** 2026-12-11 (Niklas: "Signing off as built; merge and push!"), as recommended. Holds.
+
+### D-487 · 2026-12-11 · holds · The stamps' records beside the interest metric's detector
 
 **Question.** Should the stamps' records (`LandformStamps.near` in `src/world/graph/landforms.ts`: kind, center, size, height, heading) feed the interest metric as features, beside the detector that finds rises, hollows and ponds in the level-6 tiles?
 
@@ -2628,7 +2634,9 @@ Seed 27 has no forced pieces and its after record is identical to its before —
 
 **Recommendation.** (a) until the director plans with landforms (phase 5); then (b), so a quest can name a drumlin rather than a tile's rise.
 
-### D-488 · 2026-12-11 · open · Kettle ponds near roads
+**Decided** 2026-12-11 (Niklas: "Signing off as built; merge and push!"), as recommended: the records stand beside the metric now and feed it in phase 5. Holds.
+
+### D-488 · 2026-12-11 · holds · Kettle ponds near roads
 
 **Question.** Settlements gate kettles off (their built-up radius times 1.6 plus 750 m), but roads do not. May a kettle pond lie by a road?
 
@@ -2642,7 +2650,9 @@ Seed 27 has no forced pieces and its after record is identical to its before —
 
 **Recommendation.** (c), in a follow-up, once a render or the browser shows a case; (b) costs too many kettles.
 
-### D-489 · 2026-12-11 · open · WP-2.63 against its done-when: the metric on glaciated zones, the drumlin window's change, the kernel's cost
+**Decided** 2026-12-11 (Niklas: "Signing off as built; merge and push!"), as recommended: (c), the corridor clearing the pond's level, in a follow-up once a render or the browser shows a case (TODO, Known Gaps). Holds.
+
+### D-489 · 2026-12-11 · holds · WP-2.63 against its done-when: the metric on glaciated zones, the drumlin window's change, the kernel's cost
 
 **Question.** Three of WP-2.63's measures fall short on the test worlds:
 
@@ -2680,6 +2690,8 @@ Which are accepted, and what follows for the first?
 - For the cost: measure on the G14 (P-039's block). If the synthesis is over D-315's budget, gather each tile's candidates once in a pass before the samples (one lattice walk per tile into workgroup memory).
 
 **Recommendation.** (c), measured in a short follow-up, as the faithful reading of D-480 (b). Meanwhile, (b) if Niklas prefers the measured gain now. Accept the change. Measure the cost on the G14 first.
+
+**Decided** 2026-12-11 (Niklas: "Signing off as built; merge and push!"): (a), as built. D-480 (b) stays as decided, the drumlin window's change is accepted, and the cost is measured on the G14 with P-039's block. Option (c), damping the hollows only where the stamps can stand, is not built now; it stays in TODO's Known Gaps. Holds.
 
 ## Decisions on P-042, terrain edits and stitching
 
