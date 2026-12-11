@@ -225,8 +225,9 @@ function testGate(c: number, word: number): number {
   }
   const layered = y & 31;
   const flow = (y >>> 8) & 0xff;
-  // A few cells flagged wet, settled or steep, so the kettles' exclusion is exercised.
-  const flags = (z & 15) === 0 ? z & 7 : 0;
+  // One cell in sixteen flagged wet, settled, steep, by the shore, on the ice sheet or on a
+  // mountainside, so the gates' exclusions are exercised.
+  const flags = (z & 15) === 0 ? (z >>> 4) & 0x77 : 0;
   return (layered | (flow << 8) | (flags << 16) | (0xf << 24)) >>> 0;
 }
 
@@ -328,7 +329,7 @@ fn testGate(c: u32, word: u32) -> u32 {
     let age = select((v.x >> 24u) & 255u, 230u + ((v.x >> 24u) & 15u), knoll);
     return ice | (hard << 8u) | (arid << 16u) | (age << 24u);
   }
-  let flags = select(0u, v.z & 7u, (v.z & 15u) == 0u);
+  let flags = select(0u, (v.z >> 4u) & 0x77u, (v.z & 15u) == 0u);
   return (v.y & 31u) | (((v.y >> 8u) & 0xffu) << 8u) | (flags << 16u) | (0xfu << 24u);
 }
 fn stampGate(c: i32) -> vec2u { return vec2u(testGate(u32(c), 0u), testGate(u32(c), 1u)); }
