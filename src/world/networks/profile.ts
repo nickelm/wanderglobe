@@ -25,7 +25,10 @@
  *   (as `steepTunnelProfile` did). A bore covered by less than `TUNNEL_COVER.margin` m of
  *   rock over its crown for under `TUNNEL_COVER.minLength` m opens as a gorge (D-497,
  *   D-504): its points never tunnel again and keep their class's grade, and the profile is
- *   designed once more, so no road on the ground is steeper than its class.
+ *   designed once more, so no road on the ground is steeper than its class. After the first
+ *   design each redesign covers only `PROFILE.window` m round the points whose bore changed,
+ *   the rest held, unless the held ends cannot be joined within the bound (D-550): a long
+ *   link's passes then cost a window's Newton steps, not the whole link's.
  *
  * Pure and deterministic.
  */
@@ -50,6 +53,13 @@ export const PROFILE = {
   /** Passes of the tunnels' shrinking, and rounds of opening the short ones as gorges. */
   passes: 6,
   rounds: 4,
+  /**
+   * After a link's first design, a change of its bores designs again only this far (m) on
+   * either side of the points that changed, the rest held: the problem is convex and a
+   * change's effect dies out within a few hundred meters, so the long links do not take
+   * the whole of a link's Newton steps for every pass (0: the whole link every time).
+   */
+  window: 3000,
 };
 
 /** What the profile asks of a point: its class's figures and its grade bound. */
@@ -392,21 +402,51 @@ export function linkProfile(p: LinkProfileProblem): LinkProfile {
   let settled = true;
   let design: number[] = [];
   let grade: number[] = [];
+  let solved: Uint8Array | null = null;
   const solve = (m: Uint8Array) => {
     grade = Array.from(p.grade, (g, i) => (m[i] ? Math.max(g, TUNNEL_GRADE) : g));
-    const r = optimizeProfile({
-      ground,
-      s,
-      grade,
-      figures: p.figures,
-      free: m,
-      startZ: p.startZ,
-      endZ: p.endZ,
-      init: design.length ? design : undefined,
-    });
-    solves++;
-    iterations += r.iterations;
-    design = r.z;
+    // The stretches to design: the whole link the first time, then the windows round the
+    // points whose bore changed since the last design (PROFILE.window).
+    const spans: [number, number][] = [];
+    if (!solved || !PROFILE.window) spans.push([0, n - 1]);
+    else
+      for (let i = 0; i < n; i++) {
+        if (m[i] === solved[i]) continue;
+        let a = i;
+        let b = i;
+        while (a > 0 && s[i]! - s[a]! < PROFILE.window) a--;
+        while (b < n - 1 && s[b]! - s[i]! < PROFILE.window) b++;
+        const last = spans[spans.length - 1];
+        if (last && a <= last[1]) last[1] = Math.max(last[1], b);
+        else spans.push([a, b]);
+      }
+    // A window whose held ends the bound cannot join (a bore opened on a long climb) would
+    // break it: the whole link then.
+    const joinable = ([a, b]: [number, number]) => {
+      let reach = 0;
+      for (let j = a; j < b; j++) reach += Math.min(grade[j]!, grade[j + 1]!) * (s[j + 1]! - s[j]!);
+      return Math.abs(design[b]! - design[a]!) <= reach * (1 - 1e-9);
+    };
+    if (!spans.every(([a, b]) => (a === 0 && b === n - 1) || joinable([a, b])))
+      spans.splice(0, spans.length, [0, n - 1]);
+    solved = m.slice();
+    for (const [a, b] of spans) {
+      const r = optimizeProfile({
+        ground: Array.prototype.slice.call(ground, a, b + 1) as number[],
+        s: Array.prototype.slice.call(s, a, b + 1) as number[],
+        grade: grade.slice(a, b + 1),
+        figures: p.figures.slice(a, b + 1),
+        free: m.subarray(a, b + 1),
+        // A window's ends hold the last design; the link's own ends as asked.
+        startZ: a === 0 ? p.startZ : design[a],
+        endZ: b === n - 1 ? p.endZ : design[b],
+        init: design.length ? design.slice(a, b + 1) : undefined,
+      });
+      solves++;
+      iterations += r.iterations;
+      if (a === 0 && b === n - 1) design = r.z;
+      else for (let i = a; i <= b; i++) design[i] = r.z[i - a]!;
+    }
   };
   const deep = (i: number) => ground[i]! - design[i]! > p.tunnelCut[i]! && !gorge[i];
   /**

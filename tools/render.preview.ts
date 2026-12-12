@@ -503,7 +503,8 @@ const SEAM_ANGLES = ['road', 'above', 'side', 'back'] as const;
 type SeamAngle = (typeof SEAM_ANGLES)[number];
 
 /**
- * The edits' screenshot set (WP-2.91, VIEWS=seams): every portal, every cutting deeper than 5 m,
+ * The edits' screenshot set (WP-2.91, VIEWS=seams): every portal, every cutting deeper than 5 m
+ * and every gorge (WP-2.93),
  * every abutment and (WP-2.92) every switchback of the seed's benchmark sites (SEAM_SITES, default tools/bench/edits.json),
  * each from SEAM_ANGLES (road, above, side, back) at noon and with the sun 8° up to the side
  * (SEAM_TIMES=noon,low). SEAMS=a,b keeps the sites of those names (portal6, cutting0, arches-a), and
@@ -515,7 +516,7 @@ function seamViews(seed: string): PreviewView[] {
     seeds: Record<string, { sites: SeamSite[] }>;
   };
   const words = (process.env.SEAMS ?? '').split(',').filter(Boolean);
-  const order = ['portal', 'cutting', 'abutment', 'switchback'];
+  const order = ['portal', 'cutting', 'gorge', 'abutment', 'switchback'];
   const sites = (all.seeds[seed]?.sites ?? [])
     .filter((s) => order.includes(s.kind))
     .filter((s) => words.length === 0 || words.includes(s.name))

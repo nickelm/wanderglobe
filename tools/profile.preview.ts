@@ -118,13 +118,22 @@ it('designs the profile over stored plans', () => {
   const radius = DEFAULT_PLANET_PARAMS.radius;
   const t0 = performance.now();
   let profileMs = 0;
+  let slowest = 0;
   const links: AlignedLink[] = [];
   for (const plan of plans) {
     const link = profileLink(plan, radius, env.LEGACY === '1' ? legacy : null);
     profileMs += link.profileMs ?? 0;
+    slowest = Math.max(slowest, link.profileMs ?? 0);
     links.push(link);
   }
   const wall = performance.now() - t0;
+  if (env.SLOW)
+    for (const l of [...links]
+      .sort((a, b) => (b.profileMs ?? 0) - (a.profileMs ?? 0))
+      .slice(0, +env.SLOW))
+      console.log(
+        `slow link ${l.id}: ${(l.profileMs ?? 0).toFixed(0)} ms, ${l.length.toFixed(0)} m, ${plans.find((p) => p.id === l.id)!.s.length} points`,
+      );
   const points = plans.reduce((n, p) => n + p.s.length, 0);
   const al = packAlignments(links, radius, { ms: 0, tiles: 0 });
   if (env.SAVE) writeFileSync(env.SAVE, serialize(al));
@@ -133,7 +142,7 @@ it('designs the profile over stored plans', () => {
   say(
     `${plans.length} links, ${points} points; profile and structures ${(profileMs / 1000).toFixed(2)} s ` +
       `on one core (${((1000 * profileMs) / points).toFixed(2)} µs a point; the whole stage with ` +
-      `thinning ${(wall / 1000).toFixed(2)} s); on a pool of 8 workers about ${(profileMs / 8000).toFixed(2)} s`,
+      `thinning ${(wall / 1000).toFixed(2)} s); on a pool of 8 workers about ${(profileMs / 8000).toFixed(2)} s; the slowest link ${(slowest / 1000).toFixed(2)} s`,
   );
   if (env.CHECK) {
     const ref = deserialize(readFileSync(env.CHECK)) as Alignments;
