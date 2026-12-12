@@ -1,6 +1,7 @@
 /**
- * Causeways in the terrain (D-102): road stretches filled more than
- * CAUSEWAY_FILL m (`causeways` in alignments.ts) whose fill banks the terrain
+ * Causeways in the terrain (D-102): road stretches filled deeper than their class's
+ * deepest fill (6 m on a great road, 4 m on a cart road since WP-2.93, D-503; `causeways`
+ * in alignments.ts) whose fill banks the terrain
  * shader faces as dressed stone, courses and joints drawn from the bank's own
  * position (`RoadShading.coverage` finds the bank, `masonry` draws it). The
  * banks stay the one height function's (Rule 12): nothing here changes a height.

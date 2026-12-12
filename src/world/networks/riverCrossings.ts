@@ -44,6 +44,8 @@ export const CROSSING_TUNING = {
     local: 4.5,
     mountainRoad: 3.5,
     track: 2.5,
+    footpath: 1.5,
+    trail: 1,
   },
 };
 

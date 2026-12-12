@@ -41,18 +41,20 @@ import { Vec3d } from '../../core/vec3d';
 import { CORRIDOR_MAX_SEGMENT } from '../edits/terrainEdits';
 import {
   ARCH_FILL,
+  boreHalfWidth,
+  crownHeight,
+  EARTHWORK_LIMITS,
   easedTunnelCut,
   joinTunnels,
-  openShortBores,
   roundCorner,
   steepestAhead,
   STRUCTURE,
-  steepTunnelProfile,
   structureAt,
   TUNNEL_CUT,
   TUNNEL_SOON_WINDOW,
 } from './alignment';
-import type { Structure } from './alignment';
+import type { EarthworkLimits, Structure } from './alignment';
+import { linkProfile } from './profile';
 import { gnomonic, routePiece } from './pieces';
 import { Noise3 } from '../../core/noise';
 import { rng } from '../../core/rng';
@@ -61,12 +63,30 @@ import { crossingCost, CROSSING_TUNING, PlaneRivers, riverSurface, spanOf } from
 import { TASK_RIVER_FIELDS } from './riverCrossings';
 import type { TaskRivers } from './riverCrossings';
 import { COVER_WATER, coverForest } from './tileHeights';
-import { ROUTE_CLASSES } from './router';
+import { ROAD_KINDS, ROUTE_CLASSES } from './router';
+import type { RoadKindFigures } from './router';
 
 export type ClassKey = keyof typeof ROUTE_CLASSES;
-/** Class codes stored per point (`AlignedLink.cls`); UNROUTED marks a piece no class could route. */
-export const CLASS_KEYS: readonly ClassKey[] = ['main', 'local', 'mountainRoad', 'track'];
+/**
+ * Class codes stored per point (`AlignedLink.cls`); UNROUTED marks a piece no class could route.
+ * Footpaths and trails (WP-2.93) take the codes after the four the road network routes today, so
+ * the stored codes of the roads are unchanged; the paths of WP-2.6 will store them.
+ */
+export const CLASS_KEYS: readonly ClassKey[] = [
+  'main',
+  'local',
+  'mountainRoad',
+  'track',
+  'footpath',
+  'trail',
+];
 export const UNROUTED = 255;
+/**
+ * The share of its class's maximum grade the profile holds a road on the ground to (WP-2.93):
+ * a stored point's chord to the next across a bend is up to half a percent shorter than the
+ * plan's arc between them, which would put a road at its bound over it (D-552).
+ */
+export const GRADE_HOLD = 0.99;
 /** The grade bound (m/m) of a profile that follows the ground: unrouted pieces. */
 export const FOLLOW_GROUND = 10;
 
@@ -80,6 +100,8 @@ export const ROUTE_SPACING: Record<ClassKey, number> = {
   local: 40,
   mountainRoad: 25,
   track: 25,
+  footpath: 10,
+  trail: 10,
 };
 
 /** Networks a link comes from. */
@@ -152,6 +174,9 @@ export const WANDER_TUNING: Record<
   local: { amp: 50, wave: 600, long: 250, longWave: 3500 },
   mountainRoad: { amp: 8, wave: 500, long: 0, longWave: 1 },
   track: { amp: 25, wave: 450, long: 40, longWave: 1500 },
+  // The footpath's and the trail's own wander is WP-2.6's (and P-043's wobble, D-541).
+  footpath: { amp: 0, wave: 1, long: 0, longWave: 1 },
+  trail: { amp: 0, wave: 1, long: 0, longWave: 1 },
 };
 /** Where the wander fades: within this of a link's ends and of a river crossing (m), and on side slopes steeper than `slope`. */
 export const WANDER_FADE = {
@@ -217,6 +242,45 @@ export interface AlignedLink {
   length: number;
   /** The rivers it bridges (CROSSING_FIELDS each), along it. */
   crossings: Float64Array;
+  /** Time the profile and the structures took (ms): P-042's stages 2 and 3. */
+  profileMs?: number;
+}
+
+/** A river crossing found on a link's plan: its deck and the record it stores (CROSSING_FIELDS). */
+export interface PlannedCrossing {
+  /** The plan's samples the deck spans, from the one before to the one after. */
+  lo: number;
+  hi: number;
+  /** Deck elevation (m): the water plus the class's clearance, or the banks', whichever is higher. */
+  deck: number;
+  /** The record's fields (CROSSING_FIELDS). */
+  record: number[];
+}
+
+/**
+ * A link's plan: the routed, rounded, resampled and wandered line with the ground along it,
+ * everything the profile and the structures are designed from (P-042's stage 1). The router
+ * makes it; `profileLink` designs the rest, so the profile can be designed again over a
+ * stored plan (`tools/profile.preview.ts`).
+ */
+export interface LinkPlan {
+  id: number;
+  network: Network;
+  line: number;
+  /** Samples every `LINK_TUNING.step` m or less: unit directions, xyz interleaved. */
+  points: Float64Array;
+  /** Arc length (m), ground elevation (m), class code and whether its piece was forced, per sample. */
+  s: Float64Array;
+  ground: Float64Array;
+  cls: Uint8Array;
+  forced: Uint8Array;
+  /** The rivers it bridges, in the order the pieces crossed them. */
+  crossings: PlannedCrossing[];
+  fellBack: number;
+  forcedPieces: number;
+  unrouted: number;
+  violations: number;
+  expansions: number;
 }
 
 /** Aligns link `task` over `ground` (or a height function) on a planet of `radius` m. */
@@ -225,6 +289,15 @@ export function alignLink(
   groundIn: AlignGround | ((d: Readonly<Vec3d>) => number),
   radius: number,
 ): AlignedLink {
+  return profileLink(planLink(task, groundIn, radius), radius);
+}
+
+/** The plan of link `task` (P-042's stage 1): its pieces routed, rounded, resampled, wandered. */
+export function planLink(
+  task: LinkTask,
+  groundIn: AlignGround | ((d: Readonly<Vec3d>) => number),
+  radius: number,
+): LinkPlan {
   const G: AlignGround = typeof groundIn === 'function' ? { height: groundIn } : groundIn;
   const height = G.height;
   /** Crossings the routed pieces made: river index, and a point near it. */
@@ -413,41 +486,15 @@ export function alignLink(
     for (let i = 1; i < points.length; i++)
       s[i] = s[i - 1]! + points[i]!.distanceTo(points[i - 1]!) * radius;
   }
-  // 3. Profile and earthworks along the whole link.
+  // 3. The ground along the line, and the rivers it bridges with their decks.
   const ground = points.map((p) => height(p));
-  // An unrouted piece follows the ground (D-102); every routed piece, forced ones
-  // included, keeps its class's grade in the open (D-472).
-  const classGrade = cls.map(
-    (c) => (c === UNROUTED ? FOLLOW_GROUND : ROUTE_CLASSES[CLASS_KEYS[c]!].maxGrade)!,
-  );
-  // A forced piece's cut threshold eases by how far the ground's climb ahead, either way
-  // along the line (WP-2.91), passes its class's grade, from TUNNEL_CUT at the bound to
-  // TUNNEL_SOON_FLOOR at TUNNEL_GRADE, so the bore is born where the road would leave its
-  // class and the climb goes under the hill (D-472).
-  const climb = steepestAhead(ground, s, TUNNEL_SOON_WINDOW);
-  const cut = classGrade.map((g, i) =>
-    forcedAt[i] ? easedTunnelCut(climb[i]!, g) : TUNNEL_CUT,
-  );
-  // Inside a tunnel the profile may climb at TUNNEL_GRADE whatever the class (D-104).
-  const { design, grade } = steepTunnelProfile(
-    ground,
-    s,
-    classGrade,
-    (i) => (cls[i] === UNROUTED ? null : { tunnelCut: cut[i]!, archFill: ARCH_FILL }),
-    { startZ: ground[0], endZ: ground[ground.length - 1] },
-  );
-  // Bridges: the crossings the pieces made, found again on the plan, with their decks.
-  const bridge = new Uint8Array(points.length);
-  const crossings: number[] = [];
+  const crossings: PlannedCrossing[] = [];
   if (G.rivers)
     for (const rc of routedCrossings) {
       const found = crossingOnPlan(points, s, rc.river, rc.at, G.rivers, radius);
       if (!found) continue;
       // Two pieces can report one crossing at their shared anchor.
-      if (
-        crossings.some((_, q) => q % CROSSING_FIELDS === 0 && Math.abs(crossings[q]! - found.s) < 1)
-      )
-        continue;
+      if (crossings.some((c) => Math.abs(c.record[0]! - found.s) < 1)) continue;
       const c = cls[found.i]!;
       const key = c === UNROUTED ? task.cls : CLASS_KEYS[c]!;
       const half = 0.5 * found.span;
@@ -464,45 +511,175 @@ export function alignLink(
       for (let k = lo; k <= hi; k++) floor = Math.min(floor, ground[k]!);
       const surface = riverSurface(G.rivers, rc.river, found.u) ?? floor;
       const deck = Math.max(surface + CROSSING_TUNING.clearance[key], banks + 1);
-      for (let k = lo; k <= hi; k++) {
-        design[k] = Math.max(design[k]!, deck);
-        bridge[k] = 1;
-      }
-      // The approaches climb to the deck within the grade, on an embankment.
-      for (let k = hi + 1; k < points.length; k++) {
-        const z = design[k - 1]! - grade[k]! * (s[k]! - s[k - 1]!);
-        if (design[k]! >= z) break;
-        design[k] = z;
-      }
-      for (let k = lo - 1; k >= 0; k--) {
-        const z = design[k + 1]! - grade[k]! * (s[k + 1]! - s[k]!);
-        if (design[k]! >= z) break;
-        design[k] = z;
-      }
-      crossings.push(
-        found.s,
-        found.point.x,
-        found.point.y,
-        found.point.z,
-        G.rivers.ids[rc.river]!,
-        found.width,
-        found.span,
+      crossings.push({
+        lo,
+        hi,
         deck,
-        found.sin,
-        deck - surface,
-      );
+        record: [
+          found.s,
+          found.point.x,
+          found.point.y,
+          found.point.z,
+          G.rivers.ids[rc.river]!,
+          found.width,
+          found.span,
+          deck,
+          found.sin,
+          deck - surface,
+        ],
+      });
     }
+  const flat = new Float64Array(points.length * 3);
+  points.forEach((p, i) => flat.set([p.x, p.y, p.z], i * 3));
+  return {
+    id: task.id,
+    network: task.network,
+    line: task.line,
+    points: flat,
+    s: Float64Array.from(s),
+    ground: Float64Array.from(ground),
+    cls: Uint8Array.from(cls),
+    forced: Uint8Array.from(forcedAt, (f) => (f ? 1 : 0)),
+    crossings,
+    fellBack,
+    forcedPieces: forced,
+    unrouted,
+    violations,
+    expansions,
+  };
+}
+
+/**
+ * The profile of an unrouted piece: it follows the ground (D-102), as the trail does, at
+ * any grade, and carries no corridor.
+ */
+export const FOLLOW_FIGURES: RoadKindFigures = { ...ROAD_KINDS.trail, name: 'unrouted' };
+
+/**
+ * The profile as it was before WP-2.93 (moving averages, D-104's steep tunnels, D-457's
+ * short bores): `tests/helpers/legacyProfile.ts` provides it for the tools' before and after.
+ */
+export interface LegacyProfile {
+  steepTunnelProfile: (
+    ground: readonly number[],
+    s: readonly number[],
+    classGrade: readonly number[],
+    limits: (i: number) => EarthworkLimits | null,
+    opts: { startZ?: number; endZ?: number },
+  ) => { design: number[]; grade: number[] };
+  openShortBores: (structure: Structure[], s: readonly number[]) => void;
+}
+
+/**
+ * The profile, the bridges and the structures of a planned link (P-042's stages 2 and 3),
+ * thinned for storage. Pure: a function of the plan alone (and of `legacy`, the old
+ * profile, for the tools).
+ */
+export function profileLink(
+  plan: LinkPlan,
+  radius: number,
+  legacy: LegacyProfile | null = null,
+): AlignedLink {
+  const t0 = performance.now();
+  const n = plan.s.length;
+  const points: Vec3d[] = [];
+  for (let i = 0; i < n; i++)
+    points.push(new Vec3d(plan.points[i * 3]!, plan.points[i * 3 + 1]!, plan.points[i * 3 + 2]!));
+  const s = Array.from(plan.s);
+  const ground = Array.from(plan.ground);
+  const cls = Array.from(plan.cls);
+  const forcedAt = Array.from(plan.forced, (f) => f === 1);
+  const key = (c: number) => (c === UNROUTED ? null : CLASS_KEYS[c]!);
+  // An unrouted piece follows the ground (D-102); every routed piece, forced ones
+  // included, keeps its class's grade in the open (D-472).
+  const classGrade = cls.map((c) => {
+    const k = key(c);
+    return k ? ROUTE_CLASSES[k].maxGrade : FOLLOW_GROUND;
+  });
+  const limits = cls.map((c) => {
+    const k = key(c);
+    return k ? EARTHWORK_LIMITS[k] : null;
+  });
+  // A forced piece's cut threshold eases by how far the ground's climb ahead, either way
+  // along the line (WP-2.91), passes its class's grade, from TUNNEL_CUT at the bound to
+  // TUNNEL_SOON_FLOOR at TUNNEL_GRADE, so the bore is born where the road would leave its
+  // class and the climb goes under the hill (D-472).
+  const climb = steepestAhead(ground, s, TUNNEL_SOON_WINDOW);
+  const cut = classGrade.map((g, i) => {
+    const base = limits[i]?.tunnelCut ?? Infinity;
+    return forcedAt[i] && base === TUNNEL_CUT ? easedTunnelCut(climb[i]!, g) : base;
+  });
+  const ends = { startZ: ground[0], endZ: ground[ground.length - 1] };
+  let design: number[];
+  let grade: number[];
+  let tunnel: Uint8Array | null = null;
+  if (legacy) {
+    // Inside a tunnel the profile may climb at TUNNEL_GRADE whatever the class (D-104).
+    ({ design, grade } = legacy.steepTunnelProfile(
+      ground,
+      s,
+      classGrade,
+      (i) => (cls[i] === UNROUTED ? null : { tunnelCut: cut[i]!, archFill: ARCH_FILL }),
+      ends,
+    ));
+  } else {
+    // The profile optimization with its bores and gorges (WP-2.93).
+    const main = CLASS_KEYS.indexOf('main');
+    const lp = linkProfile({
+      ground,
+      s,
+      // The bound held a little under the class's maximum: the record keeps fewer points than
+      // the plan, and its chords across a bend are shorter than the plan's arc (D-552).
+      grade: classGrade.map((g) => (g === FOLLOW_GROUND ? g : g * GRADE_HOLD)),
+      figures: cls.map((c) => {
+        const k = key(c);
+        return k ? ROAD_KINDS[ROUTE_CLASSES[k].kind] : FOLLOW_FIGURES;
+      }),
+      tunnelCut: cut,
+      crown: cls.map((c) => crownHeight(boreHalfWidth(c === main))),
+      ...ends,
+    });
+    ({ design, grade, tunnel } = lp);
+  }
+  // Bridges: the crossings the pieces made, with their decks.
+  const bridge = new Uint8Array(n);
+  const crossings: number[] = [];
+  for (const c of plan.crossings) {
+    const { lo, hi, deck } = c;
+    for (let k = lo; k <= hi; k++) {
+      design[k] = Math.max(design[k]!, deck);
+      bridge[k] = 1;
+    }
+    // The approaches climb to the deck within the grade, on an embankment.
+    for (let k = hi + 1; k < n; k++) {
+      const z = design[k - 1]! - grade[k]! * (s[k]! - s[k - 1]!);
+      if (design[k]! >= z) break;
+      design[k] = z;
+    }
+    for (let k = lo - 1; k >= 0; k--) {
+      const z = design[k + 1]! - grade[k]! * (s[k + 1]! - s[k]!);
+      if (design[k]! >= z) break;
+      design[k] = z;
+    }
+    crossings.push(...c.record);
+  }
   const structure = design.map((z, i): Structure => {
     const c = cls[i]!;
     if (bridge[i]) return STRUCTURE.Bridge;
     if (c === UNROUTED) return STRUCTURE.Corridor;
-    return structureAt(z, ground[i]!, { tunnelCut: cut[i]!, archFill: ARCH_FILL });
+    if (legacy) return structureAt(z, ground[i]!, { tunnelCut: cut[i]!, archFill: ARCH_FILL });
+    // The profile's bores; elsewhere a fill past the class's arch threshold stands on arches.
+    if (tunnel![i]) return STRUCTURE.Tunnel;
+    return structureAt(z, ground[i]!, { tunnelCut: Infinity, archFill: limits[i]!.archFill });
   });
-  // Bores too short to be worth their portals open as cuttings (D-457); then the join
-  // takes a demoted stretch back where a deep cleft parts longer bores.
-  openShortBores(structure, s);
-  // Tunnels a short, deep cutting would part are one.
-  joinTunnels(structure, s, design, ground);
+  if (legacy) {
+    // Bores too short to be worth their portals open as cuttings (D-457); then the join
+    // takes a demoted stretch back where a deep cleft parts longer bores.
+    legacy.openShortBores(structure, s);
+    // Tunnels a short, deep cutting would part are one.
+    joinTunnels(structure, s, design, ground);
+  }
+  const profileMs = performance.now() - t0;
   // 4. Thin for storage.
   const keep = thin(
     points,
@@ -513,21 +690,22 @@ export function alignLink(
   );
   const m = keep.length;
   const out: AlignedLink = {
-    id: task.id,
-    network: task.network,
-    line: task.line,
+    id: plan.id,
+    network: plan.network,
+    line: plan.line,
     points: new Float64Array(m * 3),
     design: new Float32Array(m),
     ground: new Float32Array(m),
     structure: new Uint8Array(m),
     cls: new Uint8Array(m),
-    fellBack,
-    forced,
-    unrouted,
-    violations,
-    expansions,
+    fellBack: plan.fellBack,
+    forced: plan.forcedPieces,
+    unrouted: plan.unrouted,
+    violations: plan.violations,
+    expansions: plan.expansions,
     length: s[s.length - 1]!,
     crossings: sortCrossings(crossings),
+    profileMs,
   };
   keep.forEach((i, k) => {
     out.points[k * 3] = points[i]!.x;

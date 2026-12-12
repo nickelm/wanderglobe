@@ -28,7 +28,7 @@
  * first point (the neighbor on the ground before it). Pure: no three.js.
  */
 import { Vec3d } from '../../core/vec3d';
-import { STRUCTURE } from './alignment';
+import { BORE_SPRING, crownHeight, STRUCTURE } from './alignment';
 import { alignedPoint, boreHalfWidth, MOUTH, TUNNEL_MARGIN, structureRuns } from './alignments';
 import type { Alignments } from './alignments';
 import { CLASS_KEYS, UNROUTED } from './link';
@@ -44,7 +44,7 @@ export const TUNNEL = {
   /** The bore is this much wider than its road (the world's TUNNEL_MARGIN). */
   margin: TUNNEL_MARGIN,
   /** Walls rise this far from the floor to the arch's springing. */
-  spring: 3.2,
+  spring: BORE_SPRING,
   /** The arch rises at most this far over the springing (a flattened round arch). */
   rise: OPENING.rise,
   /** Rings of the bore's rough-hewn rock this far apart along it. */
@@ -138,10 +138,7 @@ export interface TunnelRecord {
   approaches: [MouthApproach | null, MouthApproach | null];
 }
 
-/** The crown's height over the floor (m) of a bore `halfWidth` m wide at the floor. */
-export function crownHeight(halfWidth: number): number {
-  return TUNNEL.spring + Math.min(TUNNEL.rise, halfWidth);
-}
+export { crownHeight } from './alignment';
 
 /**
  * The height of the bore's profile (its wall or arch) over the floor at `lateral` m from

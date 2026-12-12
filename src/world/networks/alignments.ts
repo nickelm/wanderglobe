@@ -12,13 +12,14 @@ import { CORRIDOR_BANKS } from '../edits/corridor';
 import type { CorridorEdit } from '../edits/corridor';
 import { TERRAFORM } from '../edits/mouth';
 import type { MouthEdit } from '../edits/mouth';
-import { CAUSEWAY_FILL, STRUCTURE } from './alignment';
+import { boreHalfWidth, STRUCTURE } from './alignment';
 import type { AlignedLink, ClassKey, Network } from './link';
 import { CLASS_KEYS, CROSSING_FIELDS, NETWORK, UNROUTED } from './link';
-import { BridgeKind, RoadClass, ROAD_WIDTH } from '../graph/graph';
+import { BridgeKind, RoadClass } from '../graph/graph';
 import type { BridgeList } from '../graph/graph';
 import { archCount, bridgeKind } from '../graph/bridges';
 import { FORMATION_HALF_WIDTH } from './pieces';
+import { ROAD_KINDS, ROUTE_CLASSES } from './router';
 
 /** Version of the stored record and the stage that made it: a stored record of another is aligned anew. */
 export const ALIGNMENT_VERSION = 8;
@@ -139,15 +140,11 @@ export const CLASS_PRIORITY: Record<ClassKey, number> = {
   local: 2,
   mountainRoad: 1,
   track: 0,
+  footpath: -1,
+  trail: -2,
 };
 
-/** The carved tunnels' bores are this much wider than their roads (m): 11 m on main roads, 8 m on others. */
-export const TUNNEL_MARGIN = 3;
-
-/** Half the width (m) of a carved tunnel's bore at its floor, on a main road or another. */
-export function boreHalfWidth(main: boolean): number {
-  return (ROAD_WIDTH[main ? RoadClass.Main : RoadClass.Local]! + TUNNEL_MARGIN) / 2;
-}
+export { boreHalfWidth, TUNNEL_MARGIN } from './alignment';
 
 /**
  * The mouth corridors (WP-2.2e): at each end of a tunnel where a road on the ground meets
@@ -385,8 +382,7 @@ export function mouthTerraform(al: Alignments): MouthEdit[] {
     const behind = m.apex + m.out;
     const step =
       behind >= al.offsets[m.link]! && behind < al.offsets[m.link + 1]!
-        ? alignedPoint(al, m.link, behind).distanceTo(alignedPoint(al, m.link, m.apex)) *
-          al.radius
+        ? alignedPoint(al, m.link, behind).distanceTo(alignedPoint(al, m.link, m.apex)) * al.radius
         : 0;
     out.push({
       apex: alignedPoint(al, m.link, m.apex),
@@ -463,7 +459,8 @@ export function alignmentStats(al: Alignments) {
         const e = al.design[i]! - al.ground[i]!;
         deepestFill = Math.max(deepestFill, e);
         deepestCut = Math.max(deepestCut, -e);
-        if (e > CAUSEWAY_FILL) causeway += d / 1000;
+        if (e > ROAD_KINDS[ROUTE_CLASSES[CLASS_KEYS[al.cls[i]!]!].kind].deepestFill)
+          causeway += d / 1000;
       }
     }
   }
@@ -475,7 +472,7 @@ export function alignmentStats(al: Alignments) {
     /** Tunnels and stone bridges over valleys: km, count and the longest (km). */
     tunnel: { ...out(tunnel), steepest: tunnelSteepest, steepKm: tunnelSteep },
     arches: out(arches),
-    /** Km of causeway: fill over CAUSEWAY_FILL m on the ground. */
+    /** Km of causeway: fill over the class's deepest fill on the ground (`causeways`). */
     causeway,
     /** The deepest fill and cut left to the terrain edits (m). */
     deepestFill,
@@ -594,13 +591,15 @@ export function crossingKind(
 }
 
 /**
- * The causeways of `al` (D-102): runs of points on the ground filled more than
- * CAUSEWAY_FILL m (and at most ARCH_FILL m, beyond which they stand on arches), as
- * [link, first, last]. The fill is the record's design less its ground, the same the
- * corridor edit builds its banks from, so the kit can face these banks in stone.
+ * The causeways of `al` (D-102): runs of points on the ground filled deeper than their class's
+ * deepest fill before a structure (D-503, WP-2.93: 6 m on a great road, 4 m on a cart road;
+ * `fill` m for every class where given), and at most ARCH_FILL m, beyond which they stand on
+ * arches, as [link, first, last]. The fill is the record's design less its ground, the same
+ * the corridor edit builds its banks from, so the kit can face these banks in stone.
  */
-export function causeways(al: Alignments, fill = CAUSEWAY_FILL): [number, number, number][] {
+export function causeways(al: Alignments, fill?: number): [number, number, number][] {
   const out: [number, number, number][] = [];
+  const deepest = CLASS_KEYS.map((key) => fill ?? ROAD_KINDS[ROUTE_CLASSES[key].kind].deepestFill);
   for (let k = 0; k < al.count; k++) {
     const e = al.offsets[k + 1]!;
     let i = al.offsets[k]!;
@@ -608,7 +607,7 @@ export function causeways(al: Alignments, fill = CAUSEWAY_FILL): [number, number
       const on = (q: number) =>
         al.structure[q] === STRUCTURE.Corridor &&
         al.cls[q] !== UNROUTED &&
-        al.design[q]! - al.ground[q]! > fill;
+        al.design[q]! - al.ground[q]! > deepest[al.cls[q]!]!;
       if (!on(i)) {
         i++;
         continue;

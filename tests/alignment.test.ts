@@ -13,25 +13,60 @@ import { ROUTE_CLASSES } from '../src/world/networks/router';
 import {
   ARCH_FILL,
   CAUSEWAY_FILL,
-  designProfile,
   easedTunnelCut,
   EARTHWORK_LIMITS,
   earthworks,
   fitPlan,
   joinTunnels,
-  openShortBores,
   steepestAhead,
-  steepTunnelProfile,
   STRUCTURE,
   structureAt,
+  TUNNEL_COVER,
   TUNNEL_CUT,
   TUNNEL_GRADE,
   TUNNEL_JOIN,
-  TUNNEL_MIN_RUN,
   TUNNEL_SOON_FLOOR,
   TUNNEL_SOON_WINDOW,
 } from '../src/world/networks/alignment';
 import type { Structure } from '../src/world/networks/alignment';
+import { coveredLength, linkProfile, optimizeProfile, runsOf } from '../src/world/networks/profile';
+import type { LinkProfile } from '../src/world/networks/profile';
+import { ROAD_KINDS } from '../src/world/networks/router';
+
+/** A great road's profile with grade bound `grade` (one, or per point) and its ends pinned. */
+function designProfile(
+  ground: readonly number[],
+  s: readonly number[],
+  grade: number | readonly number[],
+  opts: { startZ?: number; endZ?: number } = {},
+): number[] {
+  return optimizeProfile({
+    ground,
+    s,
+    grade: typeof grade === 'number' ? s.map(() => grade) : grade,
+    figures: s.map(() => ROAD_KINDS.great),
+    ...opts,
+  }).z;
+}
+
+/** A great road's whole profile with its bores (`linkProfile`), the cut threshold per point. */
+function steepTunnelProfile(
+  ground: readonly number[],
+  s: readonly number[],
+  classGrade: readonly number[],
+  cut: (i: number) => number,
+  opts: { startZ?: number; endZ?: number } = {},
+): LinkProfile {
+  return linkProfile({
+    ground,
+    s,
+    grade: classGrade,
+    figures: s.map(() => ROAD_KINDS.great),
+    tunnelCut: s.map((_, i) => cut(i)),
+    crown: s.map(() => 6),
+    ...opts,
+  });
+}
 
 describe('plan fitting', () => {
   it('rounds corners with the minimum radius and keeps the ends', () => {
@@ -97,9 +132,13 @@ describe('design profile and earthworks', () => {
       expect(z[z.length - 1]).toBe(100);
       for (let i = 1; i < z.length; i++)
         expect(Math.abs(z[i]! - z[i - 1]!) / step).toBeLessThanOrEqual(g + 1e-9);
-      // No kinks: the grade changes little between neighbors.
+      // Vertical curves: the grade changes by at most 1/K per meter (D-503: a great road
+      // takes 30 m per 10%).
+      const K = ROAD_KINDS.great.verticalCurve;
       for (let i = 2; i < z.length; i++)
-        expect(Math.abs(z[i]! - 2 * z[i - 1]! + z[i - 2]!) / step).toBeLessThan(g / 2);
+        expect(Math.abs(z[i]! - 2 * z[i - 1]! + z[i - 2]!) / step / step).toBeLessThan(
+          (1 / K) * 1.001,
+        );
     }
   });
 
@@ -187,16 +226,16 @@ describe('steep tunnels (D-104)', () => {
   const s = Array.from({ length: 401 }, (_, i) => i * 10);
   const ground = s.map((x) => 100 + Math.min(300, Math.max(0, (x - 1000) * 0.4)));
   const classGrade = s.map(() => 0.08);
-  const limits = () => EARTHWORK_LIMITS.main;
   const ends = { startZ: ground[0], endZ: ground[ground.length - 1] };
   const tunnels = (z: readonly number[]) =>
     z.map((v, i) => structureAt(v, ground[i]!, EARTHWORK_LIMITS.main) === STRUCTURE.Tunnel);
 
   it('climbs at up to TUNNEL_GRADE inside a tunnel and keeps the class grade on the ground', () => {
     const plain = designProfile(ground, s, classGrade, ends);
-    const { design, grade } = steepTunnelProfile(ground, s, classGrade, limits, ends);
+    const lp = steepTunnelProfile(ground, s, classGrade, () => TUNNEL_CUT, ends);
+    const { design, grade } = lp;
     const before = tunnels(plain);
-    const after = tunnels(design);
+    const after = Array.from(lp.tunnel, (v) => v === 1);
     expect(before.filter(Boolean).length).toBeGreaterThan(0);
     // Shorter tunnels.
     expect(after.filter(Boolean).length).toBeLessThan(before.filter(Boolean).length);
@@ -216,8 +255,10 @@ describe('steep tunnels (D-104)', () => {
   it('changes nothing where the class profile has no tunnel', () => {
     const gentle = s.map((x) => 100 + 0.05 * x);
     const plain = designProfile(gentle, s, classGrade, {});
-    const { design } = steepTunnelProfile(gentle, s, classGrade, limits, {});
-    expect(design).toEqual(plain);
+    const lp = steepTunnelProfile(gentle, s, classGrade, () => TUNNEL_CUT, {});
+    expect(lp.design).toEqual(plain);
+    expect(lp.solves).toBe(1);
+    expect(lp.tunnel.every((v) => v === 0)).toBe(true);
   });
 });
 
@@ -229,8 +270,8 @@ describe('tunnel sooner (D-474)', () => {
   const ground = s.map((x) => 100 + Math.min(300, Math.max(0, (x - 1000) * 0.4)));
   const classGrade = 0.08;
   const ends = { startZ: ground[0], endZ: ground[ground.length - 1] };
-  const structures = (design: readonly number[], cut: (i: number) => number): Structure[] =>
-    design.map((z, i) => structureAt(z, ground[i]!, { tunnelCut: cut(i), archFill: ARCH_FILL }));
+  const structures = (lp: LinkProfile): Structure[] =>
+    Array.from(lp.tunnel, (v) => (v ? STRUCTURE.Tunnel : STRUCTURE.Corridor));
   const firstTunnel = (st: readonly Structure[]) => st.findIndex((v) => v === STRUCTURE.Tunnel);
   /** The steepest grade between two neighboring points neither of which is in a bore. */
   const steepestOpen = (design: readonly number[], st: readonly Structure[]): number => {
@@ -280,20 +321,20 @@ describe('tunnel sooner (D-474)', () => {
       ground,
       s,
       s.map(() => classGrade),
-      (i) => ({ tunnelCut: easedCut(i), archFill: ARCH_FILL }),
+      easedCut,
       ends,
     );
-    const easedSt = structures(eased.design, easedCut);
+    const easedSt = structures(eased);
     // The old rule: a forced piece's bound flat at TUNNEL_GRADE, so the road climbs at
     // 25% in the open until its cut passes TUNNEL_CUT.
     const old = steepTunnelProfile(
       ground,
       s,
       s.map(() => TUNNEL_GRADE),
-      () => EARTHWORK_LIMITS.main,
+      () => TUNNEL_CUT,
       ends,
     );
-    const oldSt = structures(old.design, () => TUNNEL_CUT);
+    const oldSt = structures(old);
     expect(steepestOpen(old.design, oldSt)).toBeGreaterThan(classGrade * 2);
     expect(steepestOpen(eased.design, easedSt)).toBeLessThanOrEqual(classGrade + 1e-9);
     // The bore is born sooner, toward the slope's foot (s = 1000).
@@ -301,10 +342,10 @@ describe('tunnel sooner (D-474)', () => {
       ground,
       s,
       s.map(() => classGrade),
-      () => EARTHWORK_LIMITS.main,
+      () => TUNNEL_CUT,
       ends,
     );
-    const plainSt = structures(plain.design, () => TUNNEL_CUT);
+    const plainSt = structures(plain);
     expect(firstTunnel(plainSt)).toBeGreaterThan(0);
     expect(firstTunnel(easedSt)).toBeLessThan(firstTunnel(plainSt));
     // The climb itself is under the hill: the slope's middle and top are in the bore.
@@ -338,48 +379,80 @@ describe('joined tunnels', () => {
   });
 });
 
-describe('short bores open as cuttings (D-457)', () => {
-  const T = STRUCTURE.Tunnel;
-  const C = STRUCTURE.Corridor;
-  // Samples 10 m apart.
-  const s = Array.from({ length: 12 }, (_, i) => i * 10);
-  const design = s.map(() => 100);
-
-  it('opens a bore shorter than TUNNEL_MIN_RUN and keeps a longer one', () => {
-    // A 20 m run, then a 50 m one.
-    const st = [C, T, T, C, C, C, T, T, T, T, T, C] as Structure[];
-    openShortBores(st, s);
-    expect(st.slice(1, 3)).toEqual([C, C]);
-    expect(st.slice(6, 11)).toEqual([T, T, T, T, T]);
-  });
-
-  it('measures the run by arc length, not by points', () => {
-    // Two points 45 m apart keep their bore; two points 15 m apart open.
-    const wide = [0, 10, 55, 100, 115, 130] as const;
-    const st = [C, T, T, C, T, T] as Structure[];
-    openShortBores(st, wide);
-    expect(st.slice(1, 3)).toEqual([T, T]);
-    expect(st.slice(4, 6)).toEqual([C, C]);
-  });
-
-  it('lets the join take a demoted stretch back across a deep cleft', () => {
-    // A 40 m bore, a cleft cut over 15 m deep with a 10 m bore in it, then a 30 m
-    // bore 35 m on: the short one opens, and the join takes the whole cleft —
-    // demoted stretch included — back into one bore.
-    const wide = [0, 10, 20, 30, 40, 50, 60, 70, 80, 85, 115, 125] as const;
-    const st = [C, T, T, T, T, T, C, T, C, T, T, C] as Structure[];
-    const ground = st.map((v, i) =>
-      i === 6 || i === 8 ? 130 : i === 7 ? 135 : v === T ? 140 : 110,
+describe('no short tunnels (D-497, D-504)', () => {
+  // Level ground at 100 m with a ridge across the road `high` m high, its top `wide` m long,
+  // its flanks rising `side` m per meter.
+  const s = Array.from({ length: 401 }, (_, i) => i * 10);
+  const ridge = (wide: number, high: number, side: number) =>
+    s.map((x) => {
+      const d = Math.abs(x - 2000) - wide / 2;
+      return 100 + (d <= 0 ? high : Math.max(0, high - side * d));
+    });
+  const fin = ridge(10, 60, 3);
+  const range = ridge(400, 120, 0.6);
+  const run = (ground: number[]) =>
+    steepTunnelProfile(
+      ground,
+      s,
+      s.map(() => 0.08),
+      () => TUNNEL_CUT,
+      {
+        startZ: ground[0],
+        endZ: ground[ground.length - 1],
+      },
     );
-    openShortBores(st, wide);
-    expect(st[7]).toBe(C);
-    joinTunnels(st, wide, design, ground);
-    expect(st.slice(1, 11)).toEqual([T, T, T, T, T, T, T, T, T, T]);
+  const steepestOpen = (lp: LinkProfile) => {
+    let worst = 0;
+    for (let i = 1; i < s.length; i++)
+      if (!lp.tunnel[i] && !lp.tunnel[i - 1])
+        worst = Math.max(worst, Math.abs(lp.design[i]! - lp.design[i - 1]!) / 10);
+    return worst;
+  };
+
+  it('measures a bore covered by its rock over the crown', () => {
+    const ground = s.map(() => 200);
+    const design = s.map(() => 100);
+    const crown = s.map(() => 6);
+    // Everywhere 94 m of rock over the crown: covered end to end.
+    expect(coveredLength(ground, design, s, crown, 10, 20)).toBeCloseTo(100);
+    // Rock 2 m over the crown at one point: of its two segments, the share under the margin
+    // (linear between the points) is not covered.
+    const thin = ground.map((g, i) => (i === 15 ? 100 + 6 + 2 : g));
+    expect(coveredLength(thin, design, s, crown, 10, 20)).toBeCloseTo(100 - (2 * 10 * 6) / 92, 6);
   });
 
-  it('sits between the silly bores and the pass bores of the measured seed', () => {
-    // Seed 1983's bores: 7.5 m, 12.2 m, then a cluster at about 48 m (tools/bores.preview.ts).
-    expect(TUNNEL_MIN_RUN).toBeGreaterThan(12.2);
-    expect(TUNNEL_MIN_RUN).toBeLessThan(47.8);
+  it('opens a ridge covered for less than the minimum as a gorge at the class grade', () => {
+    // A narrow ridge: the bore would be covered for a few dozen meters only.
+    const lp = run(fin);
+    expect(lp.tunnel.every((v) => v === 0)).toBe(true);
+    expect(lp.gorge.some((v) => v === 1)).toBe(true);
+    // The road through the gorge keeps its class's grade, and cuts deeper than a bore's threshold.
+    expect(steepestOpen(lp)).toBeLessThanOrEqual(0.08 + 1e-9);
+    const i = 200;
+    expect(fin[i]! - lp.design[i]!).toBeGreaterThan(TUNNEL_CUT);
+  });
+
+  it('keeps a bore under a ridge covered for longer than the minimum', () => {
+    const lp = run(range);
+    const bores = runsOf(lp.tunnel);
+    expect(bores.length).toBe(1);
+    const [i0, i1] = bores[0]!;
+    expect(
+      coveredLength(
+        range,
+        lp.design,
+        s,
+        s.map(() => 6),
+        i0,
+        i1,
+      ),
+    ).toBeGreaterThanOrEqual(TUNNEL_COVER.minLength);
+    expect(lp.gorge.every((v) => v === 0)).toBe(true);
+    expect(steepestOpen(lp)).toBeLessThanOrEqual(0.08 + 1e-9);
+  });
+
+  it('is 60 m, against the 25 m run before (D-457 superseded)', () => {
+    expect(TUNNEL_COVER.minLength).toBe(60);
+    expect(TUNNEL_COVER.margin).toBe(8);
   });
 });

@@ -4,8 +4,9 @@
  * through its gap, and plans and profiles from them within radius and grade.
  */
 import { describe, expect, it } from 'vitest';
-import { designProfile, fitPlan } from '../src/world/networks/alignment';
-import { MOVES, ROUTE_CLASSES, route } from '../src/world/networks/router';
+import { fitPlan } from '../src/world/networks/alignment';
+import { optimizeProfile } from '../src/world/networks/profile';
+import { MOVES, ROAD_KINDS, ROUTE_CLASSES, route } from '../src/world/networks/router';
 import type { RouteClass } from '../src/world/networks/router';
 
 type Path = [number, number][];
@@ -74,12 +75,14 @@ describe('the alignment router', () => {
     // The plan rounds the hairpins at the class's radius; the profile keeps its grade.
     const plan = fitPlan(r.path, cls.minRadius, 2);
     expect(plan.violations.length).toBeLessThanOrEqual(2);
-    const z = designProfile(
-      plan.points.map(([x, y]) => h(x, y)),
-      plan.s,
-      cls.maxGrade,
-      { startZ: 0, endZ: 180, smooth: 50, verticalCurve: 40 },
-    );
+    const z = optimizeProfile({
+      ground: plan.points.map(([x, y]) => h(x, y)),
+      s: plan.s,
+      grade: plan.s.map(() => cls.maxGrade),
+      figures: plan.s.map(() => ROAD_KINDS[cls.kind]),
+      startZ: 0,
+      endZ: 180,
+    }).z;
     for (let i = 1; i < z.length; i++)
       expect(Math.abs(z[i]! - z[i - 1]!) / (plan.s[i]! - plan.s[i - 1]!)).toBeLessThanOrEqual(
         cls.maxGrade + 1e-9,

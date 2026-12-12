@@ -12,7 +12,9 @@
 import { Vec3d } from '../../core/vec3d';
 import { CORRIDOR_BANKS } from '../edits/corridor';
 import type { CorridorEdit } from '../edits/corridor';
-import { designProfile, earthworks, fitPlan, simplify, STRUCTURE } from './alignment';
+import { earthworks, fitPlan, simplify, STRUCTURE } from './alignment';
+import { optimizeProfile } from './profile';
+import { ROAD_KINDS } from './router';
 import type { EarthworkLimits, Structure } from './alignment';
 import { route } from './router';
 import type { RouteClass } from './router';
@@ -23,6 +25,9 @@ export const FORMATION_HALF_WIDTH = {
   local: 4.5,
   mountainRoad: 3.5,
   track: 2.5,
+  // WP-2.93: P-042's footpath (1.5 m wide) and game trail (0.6 m; it edits no ground).
+  footpath: 0.75,
+  trail: 0.3,
 };
 
 export interface PieceOptions {
@@ -185,10 +190,14 @@ export function alignPiece(
   const h = (x: number, y: number) => height(frame.toSphere(x, y, scratch));
   const plan = fitPlan(r.plane, o.cls.minRadius, o.step ?? 10);
   const ground = plan.points.map(([x, y]) => h(x, y));
-  const design = designProfile(ground, plan.s, o.cls.maxGrade, {
+  const design = optimizeProfile({
+    ground,
+    s: plan.s,
+    grade: ground.map(() => o.cls.maxGrade),
+    figures: ground.map(() => ROAD_KINDS[o.cls.kind]),
     startZ: o.startZ ?? ground[0],
     endZ: o.endZ ?? ground[ground.length - 1],
-  });
+  }).z;
   const structure = earthworks(design, ground, o.limits);
   const points = plan.points.map(([x, y]) => frame.toSphere(x, y));
   // Corridor edits for each run of corridor points, banks reaching as far as their

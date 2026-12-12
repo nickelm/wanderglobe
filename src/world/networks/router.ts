@@ -33,9 +33,141 @@
  */
 import { MinHeap } from '../../core/heap';
 
+/**
+ * The five road classes (D-495, P-042's _The classes_): the great road (the code's `main`),
+ * the cart road (`local`, and `mountainRoad` in the mountains), the track, the footpath and
+ * the game trail. A route class (`ROUTE_CLASSES`) is how the router lays one out; its kind
+ * says which of the five it is, and `ROAD_KINDS` holds the five's figures (D-503).
+ */
+export type RoadKind = 'great' | 'cart' | 'track' | 'footpath' | 'trail';
+
+/** What may carry a road of a kind where the ground does not (P-042's classes table). */
+export type StructureKind =
+  | 'cutting'
+  | 'gorge'
+  | 'embankment'
+  | 'causeway'
+  | 'arch bridge'
+  | 'rope bridge'
+  | 'tunnel'
+  | 'steps';
+
+/**
+ * The figures of a road kind (D-503; every figure a tuning value). The grades are the route
+ * classes' own (`RouteClass.maxGrade`); the rest is the vertical profile's (`profile.ts`,
+ * P-042's _Plan, profile, structures_) and the structures' (`structures.ts`).
+ */
+export interface RoadKindFigures {
+  /** The in-world name. */
+  name: string;
+  /** Grade (m/m) the profile prefers: each meter steeper than it costs `PROFILE.prefer` × the excess². */
+  preferredGrade: number;
+  /** Steepest grade (m/m) climbed as a ramp; steeper, up to the route class's maximum, as steps (footpaths). */
+  rampGrade: number;
+  /** Steepest grade (m/m) in a tunnel; null where the kind never tunnels. */
+  tunnelGrade: number | null;
+  /** The vertical curve: meters of road per unit change of grade (P-042's `K`: 30 m per 10% is 300). */
+  verticalCurve: number;
+  /** Terrain following, P-042's `λ`: the cost of the profile's curvature, per (1/m)² per meter. */
+  follow: number;
+  /** Cost of a meter of road cut or filled `e` m: `cut` or `fill` × e^1.5 (P-042's `w_cut`, `w_fill`). */
+  cut: number;
+  fill: number;
+  /** Deepest cut and fill (m) before the earthwork is a structure: a gorge, a causeway (D-503). */
+  deepestCut: number;
+  deepestFill: number;
+  /** The structures the kind may have. */
+  structures: readonly StructureKind[];
+}
+
+/**
+ * D-503's table (P-042's classes; D-550 the profile's weights). The cut and fill costs grow
+ * with the class (a great road keeps long even grades and pays for its earthworks; a
+ * footpath follows the ground), and fill costs more than cut (P-036's "cut before fill",
+ * D-494). `follow` sets the shortest bump a profile rides over rather than following it:
+ * about 600 m on a great road, 250 m on a cart road, 120 m on a track, 40 m on a footpath.
+ */
+export const ROAD_KINDS: Record<RoadKind, RoadKindFigures> = {
+  great: {
+    name: 'great road',
+    preferredGrade: 0.05,
+    rampGrade: 0.08,
+    tunnelGrade: 0.25,
+    verticalCurve: 300,
+    follow: 2e7,
+    cut: 1,
+    fill: 1.5,
+    deepestCut: 15,
+    deepestFill: 6,
+    structures: ['cutting', 'gorge', 'embankment', 'causeway', 'arch bridge', 'tunnel'],
+  },
+  cart: {
+    name: 'cart road',
+    preferredGrade: 0.08,
+    rampGrade: 0.14,
+    tunnelGrade: 0.25,
+    verticalCurve: 150,
+    follow: 1.5e6,
+    cut: 1,
+    fill: 1.5,
+    deepestCut: 10,
+    deepestFill: 4,
+    structures: [
+      'cutting',
+      'gorge',
+      'embankment',
+      'causeway',
+      'arch bridge',
+      'rope bridge',
+      'tunnel',
+    ],
+  },
+  track: {
+    name: 'track',
+    preferredGrade: 0.12,
+    rampGrade: 0.2,
+    tunnelGrade: null,
+    verticalCurve: 80,
+    follow: 1e5,
+    cut: 0.8,
+    fill: 1.2,
+    deepestCut: 4,
+    deepestFill: 2,
+    structures: ['cutting', 'embankment', 'arch bridge'],
+  },
+  footpath: {
+    name: 'footpath',
+    preferredGrade: 0.2,
+    rampGrade: 0.3,
+    tunnelGrade: null,
+    verticalCurve: 30,
+    follow: 2e3,
+    cut: 0.6,
+    fill: 1,
+    deepestCut: 1.5,
+    deepestFill: 1,
+    structures: ['cutting', 'embankment', 'rope bridge', 'steps'],
+  },
+  trail: {
+    name: 'game trail',
+    preferredGrade: Math.tan((50 * Math.PI) / 180),
+    rampGrade: Math.tan((50 * Math.PI) / 180),
+    tunnelGrade: null,
+    verticalCurve: 1,
+    follow: 0,
+    cut: 1000,
+    fill: 1000,
+    deepestCut: 0,
+    deepestFill: 0,
+    structures: [],
+  },
+};
+
 /** Design parameters of a road class (table, to be tuned). */
 export interface RouteClass {
   name: string;
+  /** Which of the five road classes it is (D-495). */
+  kind: RoadKind;
   /** Steepest grade (m/m). */
   maxGrade: number;
   /** Tightest curve radius (m). */
@@ -57,6 +189,7 @@ export const ROUTE_CLASSES = {
   // P-016's table and D-100 (WP-2.2b): roads for carts and riders that bend with the land,
   // cheaper to turn than to cut or fill.
   main: {
+    kind: 'great',
     name: 'main road',
     maxGrade: 0.08,
     minRadius: 60,
@@ -66,6 +199,7 @@ export const ROUTE_CLASSES = {
     maxOver: 2.2,
   },
   local: {
+    kind: 'cart',
     name: 'local road',
     maxGrade: 0.12,
     minRadius: 20,
@@ -75,6 +209,7 @@ export const ROUTE_CLASSES = {
     maxOver: 2,
   },
   mountainRoad: {
+    kind: 'cart',
     name: 'mountain road',
     maxGrade: 0.14,
     minRadius: 12,
@@ -84,6 +219,7 @@ export const ROUTE_CLASSES = {
     maxOver: 2.2,
   },
   track: {
+    kind: 'track',
     name: 'track',
     maxGrade: 0.2,
     minRadius: 8,
@@ -91,6 +227,29 @@ export const ROUTE_CLASSES = {
     curveWeight: 0.1,
     earthWeight: 0.3,
     maxOver: 2.2,
+  },
+  // WP-2.93: the footpath and the game trail as classes, for WP-2.6 to route (D-495, D-503).
+  // A footpath climbs 30% as a ramp and to 70% in steps; a trail takes what the walker
+  // climbs (50°) and edits no ground.
+  footpath: {
+    kind: 'footpath',
+    name: 'footpath',
+    maxGrade: 0.7,
+    minRadius: 3,
+    gradeWeight: 1,
+    curveWeight: 0.05,
+    earthWeight: 0.5,
+    maxOver: 1,
+  },
+  trail: {
+    kind: 'trail',
+    name: 'game trail',
+    maxGrade: Math.tan((50 * Math.PI) / 180),
+    minRadius: 0,
+    gradeWeight: 1,
+    curveWeight: 0,
+    earthWeight: 0,
+    maxOver: 1,
   },
 } satisfies Record<string, RouteClass>;
 
