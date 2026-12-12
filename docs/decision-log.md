@@ -2851,7 +2851,7 @@ Niklas's brief of 2026-12-11 (`docs/proposals/P-042-terrain-edits-and-stitching.
 
 **Decided** 2026-12-11 (Niklas: "Agree with your recommendations."). Holds as recommended.
 
-### D-512 · 2026-12-11 · open · The spike detector's crease floor
+### D-512 · 2026-12-11 · holds · The spike detector's crease floor
 
 **Question.** P-042's spike check flags a sample whose second difference on the 1 m raster passes the base surface's own 99.9th percentile where the base lacks one. On the benchmark seeds the base is smooth at a meter (its 99.9th percentile is about 0.1 m/m on seed 1983), so every crease the edits draw by design (a cut bank's toe at 1 : 1 breaks by about 1 m/m, a fill's by 0.7, a mouth cap's rim by up to 1) would count as a spike, and the count would say nothing about the defects.
 
@@ -2859,10 +2859,14 @@ Niklas's brief of 2026-12-11 (`docs/proposals/P-042-terrain-edits-and-stitching.
 
 **Recommendation.** Keep the floor at 2 m/m until the stack (WP-2.92) draws its shoulders with a falloff profile; then lower it to the stack's steepest designed crease, so the check tightens as the forms soften.
 
-### D-513 · 2026-12-11 · open · What the continuity check calls a step
+**Decided** 2026-12-12 (Niklas: "I am signing off on 2.91 and your recommendations."), as recommended. Holds.
+
+### D-513 · 2026-12-11 · holds · What the continuity check calls a step
 
 **Question.** P-042 bounds the final surface's jump between adjacent 0.25 m samples at 0.3 m. A bank of 1 : 1 climbs 0.25 m over that step, a rock cut steeper than 1.2 : 1 more, so by the letter every steep cut fails, while a true discontinuity (where one edit's target replaces another's at once) is a jump over no distance at all.
 
 **What the code does** (WP-2.91, `continuitySteps`). A jump over 0.3 m between 0.25 m samples is followed by halving the interval toward the larger part down to 1 cm; only a jump still over 0.3 m across 1 cm counts as a step, and the step's size is that remaining jump. The terrain's holes are left out as in D-512.
 
 **Recommendation.** Keep this reading of the check: it separates a steep but continuous bank from a tear, which is what the gaps and spikes come from, and a steep bank is the material check's business.
+
+**Decided** 2026-12-12 (Niklas: "I am signing off on 2.91 and your recommendations."), as recommended. Holds.
