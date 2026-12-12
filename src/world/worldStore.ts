@@ -27,7 +27,10 @@ import type { WeatherPreset } from './weather/presets';
 
 /**
 /**
- * Bump whenever generation output changes, so cached worlds are regenerated. 26: the merge
+ * Bump whenever generation output changes, so cached worlds are regenerated. 27: the roads'
+ * vertical profile optimized per class, no short tunnels and gorges below them (WP-2.93,
+ * D-503, D-504), so roads are aligned anew; the router's plan and the physical world are
+ * unchanged. 26: the merge
  * of WP-2.63's landform stamps and WP-2.60's forest — the stamps took 24 on main, the
  * tunnel sooner 25 (WP-2.91, D-511), the forest 24 and then the gate 25 on the branch — so
  * worlds cached at 24 or 25 from either line regenerate. 25 on main: tunnel sooner
@@ -50,7 +53,7 @@ import type { WeatherPreset } from './weather/presets';
  * both a branch (D-457) and WP-2.87 on main (the named relief), so worlds cached at either
  * 19 regenerate.
  */
-export const GENERATOR_VERSION = 26;
+export const GENERATOR_VERSION = 27;
 
 /** The database, its version and its object stores (tools/browser/page.mjs opens the same). */
 export const DB_NAME = 'wanderglobe-worlds';
