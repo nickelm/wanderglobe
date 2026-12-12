@@ -409,14 +409,28 @@ export function linkProfile(p: LinkProfileProblem): LinkProfile {
     design = r.z;
   };
   const deep = (i: number) => ground[i]! - design[i]! > p.tunnelCut[i]! && !gorge[i];
-  /** The bores as the structures name them: the mask and any point cut past its threshold,
-   * then the joins across short, deep cleft (`joinTunnels`). */
+  /**
+   * The bores as the structures name them: the mask and any point cut past its threshold, then
+   * the joins across short, deep clefts (`joinTunnels`). A run that holds any point but a
+   * gorge's is a bore, the gorges in it included: a fragment the shrinking opened earlier does
+   * not cut a deep notch with two mouths into a long bore. A run of gorge points alone stays a
+   * gorge.
+   */
   const bores = () => {
     const st: Structure[] = design.map((_, i) =>
-      mask[i] || deep(i) ? STRUCTURE.Tunnel : STRUCTURE.Corridor,
+      mask[i] || ground[i]! - design[i]! > p.tunnelCut[i]! ? STRUCTURE.Tunnel : STRUCTURE.Corridor,
     );
     joinTunnels(st, s, design, ground);
-    return Uint8Array.from(st, (v, i) => (v === STRUCTURE.Tunnel && !gorge[i] ? 1 : 0));
+    const t = Uint8Array.from(st, (v) => (v === STRUCTURE.Tunnel ? 1 : 0));
+    for (const [i0, i1] of runsOf(t)) {
+      let bore = false;
+      for (let i = i0; i <= i1 && !bore; i++) bore = !gorge[i];
+      for (let i = i0; i <= i1; i++) {
+        if (bore) gorge[i] = 0;
+        else t[i] = 0;
+      }
+    }
+    return t;
   };
   solve(mask);
   for (let round = 0; round < PROFILE.rounds; round++) {
@@ -468,7 +482,15 @@ export function linkProfile(p: LinkProfileProblem): LinkProfile {
       // A last design with the opened points at their class's grade, the bores as they are.
       mask = Uint8Array.from(mask, (v, i) => (v && !gorge[i] ? 1 : 0));
       if (steep) solve(mask);
-      return { design, grade, tunnel: bores(), gorge, solves, iterations, settled: false };
+      // The last design's bores, any still covered for less than the minimum open as they are.
+      const last = bores();
+      for (const [i0, i1] of runsOf(last))
+        if (coveredLength(ground, design, s, p.crown, i0, i1) < TUNNEL_COVER.minLength)
+          for (let i = i0; i <= i1; i++) {
+            last[i] = 0;
+            gorge[i] = 1;
+          }
+      return { design, grade, tunnel: last, gorge, solves, iterations, settled: false };
     }
     mask = Uint8Array.from(mask, (v, i) => (v && !gorge[i] ? 1 : 0));
     solve(mask);
