@@ -1527,6 +1527,10 @@ Depends on WP-2.101 and WP-2.103. D-538, D-548: pinch, pull and twist as baked p
 
 Depends on WP-2.101, WP-2.103 and WP-2.65, after the discussion of water. D-537, D-542: the migration's steps as velocities (the snowplow push on cut banks, deposition on point bars, terraces with incision), the valley bent with the river by a page, the vector rivers advected by the same map; deltas from deposition, distributaries shaped by light warps; compared with today's floodplain and with an erosion-only sketch on one river. Niklas's idea of rivers cut like roads is weighed here. **Done when:** a report with renders of three rivers per approach from the bench paths, the cost per world, and a recommendation on whether to build it and in which phase; `npm run check` passes.
 
+### WP-2.107 Forest floors the walker can navigate
+
+P-041, D-348, before WP-2.33's collision classes (Niklas, 2026-12-12: the floors must be navigable once the trees block; fewer trees, not only fewer trunks, and performance may improve with them). The study first: the spacing of the whole trees where the walker goes, on the forest views (`VIEWS=forestviews`) and the walk path — the closed forest's edge belts (the 8 m crown lattice, 2.4 m between adjacent trunks at worst; the deep forest draws crowns only within `INTERIOR_REACH` = 11 m of an edge), the open land and fringe (an 18 m lattice jittered over its whole cell, thinned by density, groves of up to four trees 4–9 m round a host), the road rows (11 m) — the least gap between neighbors and the counts of whole and crown-only trees. Then the placing (`src/render/world/forest/forestLayer.ts`): the crown lattice to the study's pick of 10–12 m with the jitter bounded to the middle half of the cell, so adjacent trunks never stand closer than half the lattice; the open lattice's jitter to 10–90%; the groves unchanged; the canopy still closing from the hilltop vista (crowns 8–11 m wide) with the shell keeping the far read. The collision floor documented for WP-2.33: which trees block, the minimum gap, the radii. Coordinates with the close-range look proposal where it lands (near trees' look, not their placing). The numbers: trees per square kilometer and per frame on the walk path before and after (14,312 near its start today; the walk's GPU time rose from 19.1 to about 30.6 ms with the forest), which D-413's frame-time review takes up. **Done when:** the least gap between adjacent trunks on every lattice is at least the documented floor; the forest views' checks still read a closed canopy from outside and lanes from within; the walk path's tree count and frame time before and after; D-348 resolves with the chosen spacing; `npm run check` passes.
+
 ## Phase 2 polish — later
 
 The open phase-2 packages that D-387 moved out of phase 2's run on 2026-12-08. Their scopes stay under phase 2 above, by id; they run after phase 3 opens, between later packages, in this order unless Niklas sets another. D-416 (2026-12-09) took WP-2.60 and WP-2.6 into the run order after the micro-terrain, with WP-2.64, WP-2.65 and WP-2.66 (D-399). Those marked _before phase 4_ are inputs of phase 4 (D-387).
@@ -1545,22 +1549,23 @@ The open phase-2 packages that D-387 moved out of phase 2's run on 2026-12-08. T
 12. WP-2.15 Landform stamps on slopes, rock and sand; WP-2.32 Meso relief
 13. WP-2.10 Clouds that move with the weather, then WP-2.56 Painted skies
 14. WP-2.16 GPU placement and culling
-15. WP-2.33 The near cover layer
-16. WP-2.17 Local variation
-17. WP-2.34 Micro detail
-18. WP-2.37 Natural caves as contained shapes
-19. WP-2.38 Natural landmarks: fewer, varied, in place
-20. WP-2.75 Soils and vegetation from rock, WP-2.76 Building stone and resources, WP-2.77 Geological signatures of zones (_before phase 4_)
-21. WP-2.7 The diorama grammar and kit (_before phase 4_)
-22. WP-2.8 Ambient placement (_before phase 4_)
-23. WP-2.28 Lamps and smoke
-24. WP-2.18 Impostors for lines and singles
-25. WP-2.19 Horizon-map culling and the memory governor
-26. WP-2.25 Keybindings, settings and keyboard lock
-27. WP-2.26 Swimming
-28. WP-2.27 Gamepad
-29. WP-2.105 Composition brushes for the director (P-043, _before phase 4_)
-30. WP-2.106 River valleys and meanders by deformation: a study (P-043, after WP-2.65 and the discussion of water)
+15. WP-2.107 Forest floors the walker can navigate (P-041, D-348; before WP-2.33)
+16. WP-2.33 The near cover layer
+17. WP-2.17 Local variation
+18. WP-2.34 Micro detail
+19. WP-2.37 Natural caves as contained shapes
+20. WP-2.38 Natural landmarks: fewer, varied, in place
+21. WP-2.75 Soils and vegetation from rock, WP-2.76 Building stone and resources, WP-2.77 Geological signatures of zones (_before phase 4_)
+22. WP-2.7 The diorama grammar and kit (_before phase 4_)
+23. WP-2.8 Ambient placement (_before phase 4_)
+24. WP-2.28 Lamps and smoke
+25. WP-2.18 Impostors for lines and singles
+26. WP-2.19 Horizon-map culling and the memory governor
+27. WP-2.25 Keybindings, settings and keyboard lock
+28. WP-2.26 Swimming
+29. WP-2.27 Gamepad
+30. WP-2.105 Composition brushes for the director (P-043, _before phase 4_)
+31. WP-2.106 River valleys and meanders by deformation: a study (P-043, after WP-2.65 and the discussion of water)
 
 ## Phase 3: History simulation — next
 
