@@ -1488,6 +1488,12 @@ Depends on WP-2.92. D-494, D-495 and D-503: the five classes in `router.ts` (foo
 - **Renders** (`tools/out/wp293/before/` and `after/`): `cam/` the red road at noon and at a low sun; `seams-1983/` `gorge0` and `switchback0` from the road and above; `seams-7/` `portal1` from the road and above.
 - **Not done.** The ground the profile reads is still the level-5 relief (D-554 recommends a package for it). The record keeps four structure codes; the finer earthworks are derived, not stored. Footpaths and trails are classes only: nothing routes them. Legs that close in plan are still the router's to part. The app was not run in a browser; the renders and the reports are headless, on lavapipe.
 
+**Signed off** 2026-12-12 (Niklas: "Sign off with your recommendations, merge, and proceed with D-554."): D-550 to D-554 hold as recommended; D-555 unused. D-553's fewer stone bridges stand until Niklas flies over seeds 1983 and 4; seed 4's `portal63` hairpin and seed 7's overlapping legs stay in Known Gaps.
+
+### WP-2.93a The ground the profile reads
+
+Depends on WP-2.93. D-554 (a): the profile and the structures read the ground at the plan's points from finer tiles (level 9, about 12 m, or the render detail on level 6 as `HeightService` reads it), so cut and fill balance on the ground that is drawn; the router keeps the level-5 relief. `GENERATOR_VERSION` bumps; the bench paths and `tools/bench/edits.json` are laid out again. **Done when:** the drawn ground's difference from the profile's ground (`tools/crossSection.preview.ts`, `SAMPLE=300`) before and after on the four seeds, its mean within 0.3 m and its 5–95% band within ±2 m; the red road near seed 1983's longest tunnel (link 259) balanced in cut and fill, its sections and renders before and after; WP-2.93's grade, bore and gorge tables again; the ground's sampling cost per world on the pool (the profile's share stays within 3 s); `npm run check` passes.
+
 ### WP-2.94 Organic earthworks and the settle pass
 
 Depends on WP-2.93. D-492: smooth crests and toes, runs varying along the station, shoulder and outline noise, and the settle pass on the GPU (thermal settling to the material's repose, diffusion on fresh fill, the formation held), stored as the edit pages' residual and read by both twins; the operators' age (D-508). **Done when:** the benchmark cuttings and embankments from the road and from 300 m before and after; the spike check at zero on the four seeds; the settle pass's time (at most 8 s a world) and the pages' size (within D-500's budget); `npm run check` passes.

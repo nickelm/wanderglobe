@@ -3115,7 +3115,7 @@ The fade: 0 within 10 m of a pin and full at 40 m for great and cart roads; 0 wi
 
 **Decided** 2026-12-12 (Niklas: "ok"). Holds as recommended.
 
-### D-550 · 2026-12-12 · open · The vertical profile's solver and weights
+### D-550 · 2026-12-12 · holds · The vertical profile's solver and weights
 
 **Question.** P-042 gives the profile's form (cut and fill costs to the power 1.5, a curvature weight per class, the grade bound and the vertical curve as constraints) but not its weights or its solver. Which, so that the classes of D-503 read as they should?
 
@@ -3123,7 +3123,9 @@ The fade: 0 within 10 m of a pin and full at 40 m for great and cart roads; 0 wi
 
 **Recommendation.** Keep the solver and the weights as built. The ratio of cut to fill is the weights' choice: a fill weight of 1 would bring it near 1.2.
 
-### D-551 · 2026-12-12 · open · Structures per class from the profile
+**Decided** 2026-12-12 (Niklas: "Sign off with your recommendations, merge, and proceed with D-554."). Holds as recommended: the solver and the weights as built, with the 3 km window.
+
+### D-551 · 2026-12-12 · holds · Structures per class from the profile
 
 **Question.** D-503 gives each class its deepest cut and fill before a structure. How does the record classify, and which thresholds change?
 
@@ -3131,7 +3133,9 @@ The fade: 0 within 10 m of a pin and full at 40 m for great and cart roads; 0 wi
 
 **Recommendation.** Keep as built; the record format and the edits are unchanged, so the earthworks' carving (WP-2.94) reads the classification without a new field.
 
-### D-552 · 2026-12-12 · open · The covered length, and the gorges below it
+**Decided** 2026-12-12 (Niklas: "Sign off with your recommendations, merge, and proceed with D-554."). Holds as recommended: the structures per class as built, no new record field.
+
+### D-552 · 2026-12-12 · holds · The covered length, and the gorges below it
 
 **Question.** D-497 and D-504 make a bore covered for less than 60 m a gorge. How is the covered length measured, and what profile does a gorge take?
 
@@ -3141,7 +3145,9 @@ The fade: 0 within 10 m of a pin and full at 40 m for great and cart roads; 0 wi
 
 **Recommendation.** (a): the road on the ground keeps its class, and the few gorges past 30 m are the dramatic cuts D-504 anticipated.
 
-### D-553 · 2026-12-12 · open · Fewer stone bridges over valleys
+**Decided** 2026-12-12 (Niklas: "Sign off with your recommendations, merge, and proceed with D-554."). Holds as recommended: option (a), as built.
+
+### D-553 · 2026-12-12 · holds · Fewer stone bridges over valleys
 
 **Question.** The optimized profile follows the ground more closely than the moving averages, so fewer valleys are crossed on fills deeper than `ARCH_FILL`: arches over valleys fall from 57 to 32 (20.2 to 11.6 km) on seed 1983, 101 to 66 on 4, 48 to 32 on 27 and 94 to 64 on 7, and causeways (by D-551's thresholds) from 96 to 56 km on 1983. Is that wanted?
 
@@ -3151,7 +3157,9 @@ The fade: 0 within 10 m of a pin and full at 40 m for great and cart roads; 0 wi
 
 **Recommendation.** (a) for this package, with Niklas's flight over seeds 1983 and 4 to judge it; (b) is one number if the valleys look poorer.
 
-### D-554 · 2026-12-12 · open · The ground the profile reads
+**Decided** 2026-12-12 (Niklas: "Sign off with your recommendations, merge, and proceed with D-554."). Holds as recommended: option (a) for this package; Niklas's flight over seeds 1983 and 4 still judges it, and (b) is one number if the valleys look poorer.
+
+### D-554 · 2026-12-12 · holds · The ground the profile reads
 
 **Question.** Niklas saw a road near seed 1983's longest tunnel favor fill over cut (2026-12-12). WP-2.93 measured it: the record's design there lies within 1.5 m of the ground the aligner read, before and after the new profile, but the drawn ground (level 12 with the render detail, before the edits) lies 4 to 14 m under that ground along the 360 m in view, so the formation stands on fill the whole way (2,846 m² of fill and no cut across its sections before, 2,918 m² after; `tools/crossSection.preview.ts`). Over the world the drawn ground lies a mean 1.3 to 1.7 m under the aligner's (300 points of road on the ground, seed 1983, on the generator-27 record: mean −1.68 m, median −0.14 m, 5% −9.4 m, 95% +4.8 m; 41 of the 300 more than 4 m under, 21 more than 4 m over). The profile balances cut against fill on a ground that is not the one drawn.
 
@@ -3160,3 +3168,5 @@ The fade: 0 within 10 m of a pin and full at 40 m for great and cart roads; 0 wi
 **Options.** (a) Sample the ground the profile reads at the plan's points from finer tiles (level 9, 12 m, or the render detail on level 6 as `HeightService` does), so cut and fill balance on what is drawn; the router keeps the level-5 relief. The cost is the tiles' synthesis for the corridors, not the solve. (b) Keep the level-5 ground and let WP-2.94's settle pass carry the difference. (c) Correct the level-5 ground by a statistical offset: no, the difference has both signs.
 
 **Recommendation.** (a), as its own small package after WP-2.93 (before WP-2.94, whose carving reads the cut and fill), with the cost measured on the pool.
+
+**Decided** 2026-12-12 (Niklas: "Sign off with your recommendations, merge, and proceed with D-554."). Holds as recommended: option (a), as its own package, WP-2.93a, before WP-2.94.
