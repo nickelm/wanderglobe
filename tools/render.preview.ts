@@ -88,6 +88,9 @@
  *          VIEWS=walkin walks into it (WP-2.36a): the walker WALKIN m inside the entry face
  *          (-7,3,15,40,100,200; negative in the cutting) facing in, and at 60 m facing back out
  *          (render-<seed>-walkin*.png); SUN_EL and WEATHER set the hour and the weather,
+ *        VIEWS=cam with CAM=lat,lon,altitude,heading,pitch,fov (degrees and m, the app's `cam=`
+ *          as its free camera copies a view) frames that eye at noon and with the sun 8° up to
+ *          the side (render-<seed>-cam-noon.png, -cam-low.png; WP-2.93),
  *        VIEWS=sites places WP-2.35a's sample openings, a mouth in a slope and a shaft, near
  *          tunnel portal SITE_NEAR (default 0; ALIGNMENTS=path) or at SITE_AT=lat,lon (deg), on
  *          the drawn ground, and frames each from SITE_DIST (30,300,3000) m
@@ -481,6 +484,8 @@ export interface PreviewView {
     altitude?: number;
     ground?: number;
     height?: number;
+    /** The field of view (rad); the observer's default without it. */
+    fov?: number;
   };
 }
 
@@ -536,6 +541,38 @@ function seamViews(seed: string): PreviewView[] {
       })),
     ),
   );
+}
+
+/**
+ * The app's copied view (VIEWS=cam, WP-2.93): CAM as the free camera's `cam=` writes it
+ * (latitude, longitude, altitude above sea level in m, heading, pitch and field of view in
+ * degrees), at noon and with the sun 8° up to the side.
+ */
+function camViews(): PreviewView[] {
+  const v = (process.env.CAM ?? '').split(',').map(Number);
+  if (v.length !== 6 || v.some((x) => !Number.isFinite(x)))
+    throw new Error('VIEWS=cam needs CAM=lat,lon,altitude,heading,pitch,fov');
+  const [lat, lon, altitude, heading, pitch, fov] = v as [
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+  ];
+  const pose = {
+    lat: lat * DEG,
+    lon: lon * DEG,
+    altitude,
+    heading: heading * DEG,
+    pitch: pitch * DEG,
+    fov: fov * DEG,
+  };
+  const base = { dLat: 0, dLon: 0, altitude: 0, tilt: 0, heading: 0, detail: true };
+  return [
+    { name: 'cam-noon', ...base, weather: 'clear', localTime: 12, pose },
+    { name: 'cam-low', ...base, weather: 'clear', sunElevation: 8 * DEG, sunSide: true, pose },
+  ];
 }
 
 /**
@@ -2479,6 +2516,8 @@ it('renders preview views', async () => {
               })),
           )
       : []),
+    // VIEWS=cam: the app's copied view (CAM, as `cam=`), at noon and under a low sun (WP-2.93).
+    ...(!map && wanted.split(',').includes('cam') ? camViews() : []),
     // VIEWS=seams: the edits' screenshot set (WP-2.91).
     ...(!map && wanted.split(',').includes('seams') ? seamViews(String(seed)) : []),
     // VIEWS=sites: WP-2.35a's sample openings, each from SITE_DIST m.
@@ -4339,7 +4378,7 @@ it('renders preview views', async () => {
       const altitude =
         v.pose.altitude ??
         (await bakedGround(latLonToDirection(v.pose.lat, v.pose.lon))) + v.pose.ground!;
-      scene.observer.setPose({ ...v.pose, altitude, fov: OBSERVER_DEFAULT_FOV });
+      scene.observer.setPose({ ...v.pose, altitude, fov: v.pose.fov ?? OBSERVER_DEFAULT_FOV });
       scene.observer.collide = false;
     }
     scene.beforeDraw = null;

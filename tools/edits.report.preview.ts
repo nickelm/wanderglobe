@@ -215,7 +215,7 @@ it(
       };
       for (const s of all.seeds[seed]?.sites ?? [])
         if (
-          ['junction', 'switchback', 'shortBore', 'rock'].includes(s.kind) ||
+          ['junction', 'switchback', 'shortBore', 'gorge', 'rock'].includes(s.kind) ||
           (s.kind === 'cutting' && s.bench)
         )
           wins.push({

@@ -18,7 +18,8 @@
  *   links 268, 790 and 181, and each seed's longest);
  * - cutting: the deepest point of every run of road on the ground cut deeper than 5 m (all, for
  *   the screenshot set; the deepest twelve are `bench`, for the report's windows);
- * - shortBore: cuttings deeper than the tunnel threshold (30 m), the bores D-457 opened;
+ * - gorge: cuttings deeper than their class's deepest cut (15 m on a great road, 10 m on a cart
+ *   road; D-503), the open cuts below a tunnel's least covered length (D-497, D-504; WP-2.93);
  * - junction: three meetings of a main road and a lesser one in cut or fill (P-042's defect 1);
  * - switchback: three pairs of legs of one road within each other's reach (defect 4);
  * - rock: the deepest cutting in each rock kind (granite and gneiss, schist, sandstone, shale,
@@ -27,8 +28,8 @@
  *   longest river bridge, and the deepest causeway's ends;
  * - town: the town on the steepest ground (the relief within 1 km of its center);
  * - path: the starts of the `walk` and `ramble` bench paths.
- * Kinds P-042 names that the code does not build yet (gorges, retaining walls) are listed
- * under `absent`.
+ * Kinds P-042 names that the code does not build yet (retaining walls) are listed under
+ * `absent`.
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -42,7 +43,7 @@ import { localFrame, offsetPoint } from '../src/world/edits/frame';
 import { globalMapSampler } from '../src/world/edits/samplers';
 import { BridgeKind, settlementPoint } from '../src/world/graph/graph';
 import { Rock, ROCK_NAMES, rockOf } from '../src/world/lithology';
-import { STRUCTURE, TUNNEL_CUT } from '../src/world/networks/alignment';
+import { STRUCTURE } from '../src/world/networks/alignment';
 import {
   alignedPoint,
   archSites,
@@ -52,6 +53,7 @@ import {
 import type { Alignments } from '../src/world/networks/alignments';
 import { CLASS_KEYS, UNROUTED } from '../src/world/networks/link';
 import { FORMATION_HALF_WIDTH } from '../src/world/networks/pieces';
+import { classifyAlignment, EARTHWORK } from '../src/world/networks/structures';
 import { tunnelDirection, tunnelRecords } from '../src/world/networks/tunnels';
 import { DEFAULT_GLOBAL_RESOLUTION, DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { TOWN_POPULATION } from '../src/world/settlements/tiers';
@@ -164,7 +166,9 @@ it('lays out the edits’ benchmark sites', async () => {
       }
     });
 
-    // Cuttings deeper than 5 m on the ground: the deepest point of each run.
+    // Cuttings deeper than 5 m on the ground: the deepest point of each run, a gorge where it
+    // cuts deeper than its class's deepest cut.
+    const kinds = classifyAlignment(al);
     const cuts: EditSite[] = [];
     for (let k = 0; k < al.count; k++) {
       const e = al.offsets[k + 1]!;
@@ -187,7 +191,7 @@ it('lays out the edits’ benchmark sites', async () => {
         alignedPoint(al, k, deep, p);
         alignedPoint(al, k, Math.min(j + 1, e - 1), q);
         cuts.push({
-          kind: cut(deep) > TUNNEL_CUT ? 'shortBore' : 'cutting',
+          kind: kinds[deep] === EARTHWORK.Gorge ? 'gorge' : 'cutting',
           name: '',
           lat: lat(p),
           lon: lon(p),
@@ -470,13 +474,10 @@ it('lays out the edits’ benchmark sites', async () => {
       bores: tunnels.length,
       cuttings: cuts.length,
       absent: [
-        'gorge (WP-2.93)',
-        'retaining wall (WP-2.93)',
-        ...(sites.some((x) => x.kind === 'shortBore')
+        'retaining wall (not built)',
+        ...(sites.some((x) => x.kind === 'gorge')
           ? []
-          : [
-              "shortBore: no road on the ground cuts deeper than 30 m, and the record does not mark D-457's demoted bores (the deepest cuttings stand in for them)",
-            ]),
+          : ["gorge: no road on the ground cuts deeper than its class's deepest cut"]),
         ...(sites.some((x) => x.kind === 'junction') ? [] : ['junction: none found']),
       ],
       sites,

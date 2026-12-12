@@ -56,6 +56,8 @@ const SPACING: Record<ClassKey, number> = {
   local: 25,
   mountainRoad: 12.5,
   track: 12.5,
+  footpath: 5,
+  trail: 5,
 };
 
 /** Pieces of polyline k of `net`, anchored every `pieceM` along its cell centers. */

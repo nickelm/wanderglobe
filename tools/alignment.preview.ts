@@ -11,7 +11,8 @@
  * close), ROWS=1 (a line per link), SAVE=path (writes the record with
  * v8.serialize, for `ALIGNMENTS=path` in tools/render.preview.ts), LOAD=path
  * (measures a saved record instead of aligning: no GPU, no tiles),
- * ALIGN_TUNING='{"greed":1.5,"spacing":{"local":40}}'.
+ * ALIGN_TUNING='{"greed":1.5,"spacing":{"local":40}}', PLANS=path (also writes every link's plan,
+ * the routed line and the ground along it, for tools/profile.preview.ts).
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { deserialize, serialize } from 'node:v8';
@@ -35,7 +36,6 @@ import {
 } from '../src/world/networks/alignments';
 import { buildAlignments } from '../src/world/networks/build';
 import {
-  alignLink,
   CLASS_KEYS,
   UNROUTED,
   CROSSING_FIELDS,
@@ -43,8 +43,11 @@ import {
   GROUND_TUNING,
   LINK_TUNING,
   NETWORK,
+  planLink,
+  profileLink,
   ROUTE_SPACING,
 } from '../src/world/networks/link';
+import type { LinkPlan } from '../src/world/networks/link';
 import { linkTasks } from '../src/world/networks/tasks';
 import { groundCover, tileHeightSampler } from '../src/world/networks/tileHeights';
 import { taskRivers } from '../src/world/networks/riverCrossings';
@@ -89,6 +92,8 @@ it('aligns the network of a world', async () => {
   let synthMs = 0;
   let alignMs = 0;
   let missing = 0;
+  let profileMs = 0;
+  const plans: LinkPlan[] = [];
   const rows: string[] = [];
   let index = null as RiverIndex | null;
   const align = async (): Promise<Alignments> => {
@@ -145,7 +150,7 @@ it('aligns the network of a world', async () => {
       run: (task, tiles, rivers) => {
         const t0 = performance.now();
         const ground = tileHeightSampler(new Map(tiles));
-        const link = alignLink(
+        const plan = planLink(
           task,
           {
             height: ground.height,
@@ -156,6 +161,9 @@ it('aligns the network of a world', async () => {
           },
           R,
         );
+        if (env.PLANS) plans.push(plan);
+        const link = profileLink(plan, R);
+        profileMs += link.profileMs ?? 0;
         missing += ground.missing();
         alignMs += performance.now() - t0;
         rows.push(
@@ -174,6 +182,10 @@ it('aligns the network of a world', async () => {
     });
   };
   const al = env.LOAD ? (deserialize(readFileSync(env.LOAD)) as Alignments) : await align();
+  // The plans (P-042's stage 1), for tools/profile.preview.ts to design the profile again.
+  if (env.PLANS) writeFileSync(env.PLANS, serialize(plans.sort((x, y) => x.id - y.id)));
+  if (!env.LOAD)
+    console.log(`profile and structures: ${(profileMs / 1000).toFixed(2)} s on one core`);
   // Length against the anchors' chords, and the river crossings, from the record.
   let chordSum = 0;
   let lengthSum = 0;
