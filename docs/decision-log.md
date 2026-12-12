@@ -556,6 +556,8 @@ The terrain opens wherever a tunnel, a cave or a stair goes underground by disca
 
 The ground a character stands on is a set of height fields: the terrain outside open openings, tunnel floors, and the levels of caves and dungeons, with floor, ceiling and wall queries in `src/world/edits/` beside the one height function, so the headless game reads it under Rule 6. This takes D-103's recommendation and decides it. Rule 12 is restated when WP-2.35 builds it.
 
+**Amended 2026-12-12 by D-531** (P-043): layer 0 of the edit stack moves the ground sideways; its edits are pure functions of direction and of the unedited height at the direction their displacement names.
+
 ### D-112 · 2026-11-30 · holds · Interiors in place
 
 Tunnels, caves and dungeons lie at their true places under the terrain and are entered without a load, under a cover rule that keeps every ceiling a few meters below the surface. A separate space behind a transition (as D-058 for crossings) serves only what is not physical, such as an aspect's realm, or what cannot meet the cover rule.
@@ -2715,6 +2717,8 @@ Niklas's brief of 2026-12-11 (`docs/proposals/P-042-terrain-edits-and-stitching.
 
 **Decision** (Niklas, 2026-12-11, principle 3). Cuts and earthworks look natural and rounded, never mathematically straight: smooth-blended operations, rounded crests and toes on cut and fill slopes, slope angles that vary along their length, noise on shoulders and edges, irregular outlines, and a short local erosion and settling pass after the edits. Older roads (from the history record) have softer, overgrown earthworks. P-042 gives the figures (smooth radii of 1.5 to 4 m, runs varying ±25% over 40 to 80 m, a warp of 1 to 3 m on the outlines, a settle pass of 20 thermal and 5 diffusion iterations on a 1 m raster, stored as a residual).
 
+**Amended 2026-12-12 by D-535** (P-043): earthworks also take the ground's own detail, with detail retention `κ = 1` on banks and catch slopes, and berms come from the snowplow push (D-534).
+
 ### D-493 · 2026-12-11 · holds · Edited ground takes the natural ground's material rules
 
 **Decision** (Niklas, 2026-12-11, principle 4). Where cuts, embankments or ramps pass the slope threshold, rock shows through, exactly as on natural steep slopes; carving never makes a grass-covered vertical face. The exposed rock follows the local geology (the rock function at the cut's own depth, P-040). P-042 specifies the inputs: the slope at the edit's resolution (a baked exposure channel, so a narrow bank reads at every level), the rock column at depth, the rocks' own thresholds, fill as made ground, and vegetation (trees, the canopy shell, bushes) reading the edited slope, where trees read the unedited bake today.
@@ -2722,6 +2726,8 @@ Niklas's brief of 2026-12-11 (`docs/proposals/P-042-terrain-edits-and-stitching.
 ### D-494 · 2026-12-11 · holds · Roads as saga: plan, profile, structures
 
 **Decision** (Niklas, 2026-12-11, principle 5). Roads and paths stay winding and epic: meanders, switchbacks, roads clinging to hillsides. Civil-engineering logic only keeps them buildable: route in plan view (the existing router), then optimize the vertical profile with a maximum grade and smoothed vertical curves, balancing grade against following the terrain; compare the profile with the terrain for cuttings and embankments, switching to bridges or tunnels by thresholds. This takes P-036's options 1 and 2 (steeper walking roads, cut before fill) and its option 4's small fixes out of their parking; option 3, the builders' culture, stays with phase 3 (D-508).
+
+**Amended 2026-12-12 by D-536** (P-043): the plan takes a short-wavelength wobble and the profile an undulation, by class, fading to zero near seams.
 
 ### D-495 · 2026-12-11 · holds · Five road classes
 
@@ -2910,3 +2916,193 @@ Niklas's brief of 2026-12-11 (`docs/proposals/P-042-terrain-edits-and-stitching.
 **Options.** (a) Build at load, as now. (b) Store the records and the lists in the world cache: no build at load, about the records' size in storage (a few MB a world), a version bump at every change of an operator's figures.
 
 **Recommendation.** (a) until a stage that is expensive at load (the settle residuals of D-492, the seams of WP-2.97) needs storing anyway; then store the stack with them.
+
+### D-301 · 2026-12-11 · holds · The open biomes' base density: 0.30 for the grassy opens, a little for moor and tundra
+
+**Decision** (WP-2.60, P-038 option 1). `FOREST_BASE` (`src/world/forest.ts`): temperate grassland 0.10 → 0.30, shrubland 0.18 → 0.30, savanna 0.22 → 0.30, wetland 0.15 → 0.30, moorland 0.04 → 0.12, tundra 0.03 → 0.08. The deserts stay bare and the alpine meadow keeps 0.02; `GENERATOR_VERSION` 23 → 24 with D-302's first shape, cached worlds regenerating.
+
+**Why.** At 0.10 a grassland stayed under D-296's glade threshold, so the steppe was a scatter of single trees and shrubs; at 0.30 the glades open most of the land and D-298's groves gather it into copses and groves a few hundred meters across. The steppe stays open country, not a mat: at the global measure the grassy opens still read 0.0% forested (0.30 is under the canopy's 0.42 threshold) while the kernel's woods rise across the five seeds by 2.2 to 4.5 points (`tools/out/wp260/forest-g23-g25.md`; seed 1983's walk place 21.5 → 26.5% wooded). The deserts keep their look, the moors keep most of theirs.
+
+### D-302 · 2026-12-12 · holds · Mountain cells below a mountain-height treeline take their climate's forest
+
+**Decision** (WP-2.60, P-038 option 2). In `forestMaps` (`src/world/forest.ts`): an alpine, tundra or moorland cell whose treeline stands at mountain height — the treeline's reference elevation at least `VALLEY_LINE_REFERENCE` (800 m) — and whose own warmest month is still above 10 °C takes the base its climate would give without the height class: taiga (0.75) where the cell's annual mean at its elevation is under `VALLEY_TAIGA_ANNUAL` (5 °C), temperate forest (0.85) at or above it. A moor fires only within `MOOR_VALLEY_WARMTH` (3 °C) of the line's summer, so the mild moors keep their own base. The treeline band in the tiles widens 30 → 90 m each way (`treelineBand`), so the level contour thins over the flanks' 180 m, hoisted so the corridor's groves keep it too, and the placed trees shorten toward the line, 0.55 of size at the line's 10 °C warmest month to full size at 16 °C (`forestLayer.ts`). The peaks and high slopes stay bare by the treeline cut at the fine height. `GENERATOR_VERSION` 24 → 25 when the gate took this shape; cached worlds regenerate.
+
+**Why.** Two earlier shapes failed on seed 1983 before this one. A straddle test (the sea-level warmest month over 10 °C and the cell's own summer under it) fired 3,670 cells of the main continent, all peak cells whose fine ground never drops under their own line — a probe over 60 of them found wooded ground under the line in none, the visible slopes belonging to neighboring cells the gate skipped. The proposal's literal rule (any gate cell whose ground lies below the line) fired 8,587 cells, 6,207 of them moorland — mostly cold-oceanic lowland moor, warmest month 10–13 °C at sea, whose whole climate sits under a low line; dense taiga there would lose the moors as places, which D-301 had just kept. The line-height gate keeps the rule to the height class's own work: 3,165 cells (1,282 tundra, 1,883 moorland), the below-line mountain country, and the fired cells' sampled ground comes out mostly wooded under the line, about 70 to 90% of it. On seed 1983 no alpine cell fires — the classifier's alpine wants a reference height over 2,600 m with an annual mean under 4 °C, which below a mountain-height line happens in hot country's high valleys; across the five seeds the alpine biome reads 2.0% forested. Per biome over the five seeds: tundra forested 0 → 6.7% (base mean 0.03 → 0.12), moorland 0 → 16.7% (0.04 → 0.23), the land shares and the under-treeline shares bit-identical — only the forest map moved. Renders: `tools/out/wp260/before/` and `after/`, the valley and treeline pairs (a glade at 1,717 m under a line at 2,045 m, cell 14701). Tested in `tests/forest.test.ts` (the four gate cases) and, for the placed trees' shortening, in `tests/forestLayer.test.ts`.
+
+### D-303 · 2026-12-11 · holds · Gallery groves along the dry country's rivers, under the treeline and out of the lakes
+
+**Decision** (WP-2.60, P-038 option 3). In the tile kernel's cover stage (`tileSynth.ts`), the corridor gate — aridity, or a dry-country cell biome — grows groved woods along rivers through dry country: savanna always, and since WP-2.60 temperate grassland and shrubland too, so the gallery runs the dry country's rivers. The woods are the grove noise at 0.6, gated by the corridor's fertility and thinned by the river's own cover, kept under the treeline (the groves multiply the hoisted treeline cut, so a corridor never stands woods above the line) and out of the lakes. The corridor's green paint is unchanged. Lakeshores are deferred, river-first: a shore gallery wants the lake index and a shoreline mask, and the rivers carry the discovery (Pillar 1: trees mark water from afar).
+
+**Why.** The dry river's pair (`tools/out/wp260/{before,after}/render-1983-geo-dryriver-*`): a 23.3 m river through grassland at aridity 0.13, where generator 23 grew no corridor — after, groved woods run its banks, seen from the bank at walking height and from 2 km.
+
+### D-524 · 2026-12-12 · holds · The orientation HUD: what it shows and how it is toggled
+
+**Decision** (WP-2.100, Niklas's WP-2.60 review). `src/app/hud.ts`: a HUD over the world view in both the walk and the free camera, toggled by H (`hud` action; `?hud=off|data|on`, on by default, off under `?bench` unless it says otherwise). A compass strip (a 224 px canvas redrawn each frame: a tick every 15°, the cardinals between, the exact heading under the caret), then latitude and longitude to four decimals with the hemisphere spelled, the eye's altitude above sea level — the camera's `|eye| − R` — with the ground under the eye when the walk knows it, and the heading and pitch from the camera's eye and forward (`headingOf`, `pitchOf`, tested in `tests/hud.test.ts` against `core/coords`' known directions; the heading is clockwise from north, atan2's −π..π wrapped by `headingDegrees`). The readouts refresh at 10 Hz. It hides in the map view, where the whole map is showing.
+
+**Why.** The review: "we need a moving map and a compass, lat, long, altitude, and camera dir UI (togglable) for both free camera and the walking mode. Could help in orienting yourself. Would also allow me to read altitude when seeing where I find trees." The debug panel (`?dev`) already carried the numbers, but as disabled fields on a debugging surface, not something to walk with; the altitude above sea — the one to compare with a treeline — is now in view whenever a tree line is, with the ground's beside it.
+
+### D-525 · 2026-12-12 · holds · The view copied to the clipboard: a block, not only a link
+
+**Decision** (WP-2.100). P copies the view in both the walk and the free camera (`copyView` joined the ground context, where before it was the free camera's): five lines — the seed and mode, latitude and longitude with the eye's and the ground's altitudes, the heading and pitch, the eye's planet-centered xyz in meters, and the view's URL (`viewQuery`, so a paste of the last line opens the view again) — `hudCopyBlock` in `src/app/hud.ts`, tested in `tests/hud.test.ts`. The outcome toasts. The free camera's old path copied the URL alone; the block carries it as its last line, so nothing is lost.
+
+**Why.** The review: "should be able to copy view lat, long, dir, alt, pos, world seed, etc into clipboard for debugging." A link reproduces the view but not the numbers; a debugging note pasted into a report wants the numbers first and the link last.
+
+### D-526 · 2026-12-12 · holds · The moving map: the map view's own scene as a north-up inset at its floor band
+
+**Decision** (WP-2.100). The HUD's inset (`MapInset` in `mapInset.ts`, aimed from `hud.ts`): the map scene - the same one `M` shows - rendered into a 224 px square in the canvas' lower-right corner, below the readouts. It shares the map view's own camera (`map.orbit`), re-aimed at the camera's ground position, north-up (heading 0), altitude pinned to `MAP_FLOOR` (100 km, the closest the map draws), so `M` still opens centered where the player stands, as it already did. The label pass and its overlay are skipped at that size - illegible there; `render(dt, inset)` and the placements invalidated on exit so the map view recomputes them at its own size - while the here-mark stays, the player's dot at the center. It re-renders into its own small render target at most every 0.5 s and that texture blits into the canvas' square every frame it shows, and never in the map view itself: the world's own final pass clears the canvas each frame, so anything less would flicker, and the map scene at its floor band is too costly per frame to draw directly (WP-2.100's benchmark: ~8 ms of the walk's 17, the whole globe's tiles drawn into the square). `?hud=data` starts the HUD without it.
+
+**Why.** The review asked for "a moving map"; the map's renderer is the illustrated one (Part II), not a new minimap to design, and re-aiming its own camera makes the inset and `M` agree by construction. The floor band is the closest the map draws today — 100 km up, about 80 km of ground across the square — a locator of roads, rivers, settlements and forest patches with the player at the center; a walking-scale minimap would want map tiles below the floor band, which this package does not build (a follow-up if the locator is not close enough).
+
+## Decisions on P-043, terrain deformation brushes
+
+Niklas's brief of 2026-12-12 (`docs/proposals/P-043-terrain-deformation-brushes.md`), extending P-042: deformation brushes that move the generated ground instead of overwriting it, so edits keep the landscape's organic character, and roads less straight and level. The brief's points hold (D-530 to D-540); the questions the proposal opened (D-541 to D-549) were decided the same day as recommended.
+
+### D-530 · 2026-12-12 · holds · Deformation brushes are operators of the one edit stack
+
+**Decision** (Niklas, 2026-12-12). Deformation brushes are new operator types in P-042's edit stack (D-491), not a separate system: the same records, footprints, falloffs, sources, baking (D-500) and twins (D-079). They form a layer 0, which runs before the strict layers 1 to 5. The strict brushes stay for the places that need exact behavior: seams, portals, abutments and foundations.
+
+**Why.** The stack's footprints, index and twins already carry everything a deformation needs; a second system would duplicate them and need its own ordering against the first.
+
+### D-531 · 2026-12-12 · holds · A deformation is a displacement field on the synthesis input
+
+**Decision** (Niklas, 2026-12-12, point 1). `h′(x) = h(x + d(x)) + v(x)`, with an optional vertical term `v`. The tile kernel and the height service sample every band and the tile's materials at the moved position, so moved ground carries its own detail, rock and cover. Rivers, lakes, wonders' sited shapes and strict cores are pinned: no brush moves them (P-043, _Where the warp applies_).
+
+**Amends D-111 and Rule 12:** an edit is a pure function of direction and of the unedited height at that direction, or, for layer 0, at the direction its displacement names. `CLAUDE.md`'s Rule 12 and `docs/world-design.md` are restated when WP-2.101 builds it.
+
+### D-532 · 2026-12-12 · holds · Five brushes on the stack's footprints
+
+**Decision** (Niklas, 2026-12-12, point 1). Push (out of a corridor or region, compressing against the edges), pull (toward a line or a point), pinch, swell and twist. Footprints are the stack's signed distance shapes (spline, polygon, disc, capsule), with a smooth falloff and a seeded noise on the amplitude.
+
+### D-533 · 2026-12-12 · holds · No folding
+
+**Decision** (Niklas, 2026-12-12, point 2). Lateral displacement never lets neighboring samples cross. Every displacement's Jacobian is bounded (D-545 holds the figures). Strong deformations are compositions of small steps of smooth velocity fields, as in diffeomorphic image registration. Vertical terms are unrestricted. An automated folding check joins WP-2.91's checks and runs on every generated world (D-501, D-510).
+
+**Why.** A heightfield holds one height per ground position; a fold would draw the ground twice, mirrored. Each small step is invertible, and a composition of invertible maps is invertible.
+
+### D-534 · 2026-12-12 · holds · Two material modes: pure warp and the snowplow
+
+**Decision** (Niklas, 2026-12-12, point 3). Pure warp moves the ground and does not conserve volume. The mass-conserving push moves the material above a base like a snowplow: what leaves a corridor is deposited on the adjacent banks as berms and embankments, shaped by the angle of repose and the local rock. P-043 gives the form: the pushed thickness is the pulled-back thickness times the inverse map's Jacobian, plus the strict formation's residual cut, with the rock's bulking, settled to repose.
+
+### D-535 · 2026-12-12 · holds · Strict edits keep the ground's detail where exactness allows
+
+**Decision** (Niklas, 2026-12-12, point 4). Strict edits apply to the ground's low-frequency band and restore its high-frequency detail with a retention `κ`: `h′ = (1 − w) h + w (T + κ H)`. `κ = 0` in every pinned core (portals, seams, abutments, pads), so exact behavior is unchanged there.
+
+**Amends D-492:** organic earthworks take the ground's own detail (`κ = 1` on banks and catch slopes) besides P-042's noise on shoulders and outlines.
+
+### D-536 · 2026-12-12 · holds · Organic roads by class
+
+**Decision** (Niklas, 2026-12-12, point 5). Roads are too straight and level; mild bumps and twists are welcome. Per class: a lateral wobble of the centerline, a vertical undulation within the class's grade limit, surface detail by detail transfer with varying camber, width and ruts, and banks by a snowplow push in the shoulders followed by detail transfer. Footpaths and tracks are the most irregular, great roads the smoothest. All organic variation, the deformation and `κ` fade to zero near tunnel portals, bridge abutments and other seams, so the stitching stays exact.
+
+**Amends D-494:** the plan and the profile take the wobble and the undulation; the router's plan is otherwise unchanged.
+
+### D-537 · 2026-12-12 · holds · River shaping by deformation is evaluated
+
+**Decision** (Niklas, 2026-12-12, point 6). Meander shaping by pushing cut banks and depositing point bars over iterations (migrating meanders, oxbows, terraces, valleys that bend with the river) is evaluated against erosion-based approaches, possibly in a later phase. Deltas come mainly from deposition and the hydraulic erosion, with warps only to shape distributary channels. D-542 holds the question of the split.
+
+### D-538 · 2026-12-12 · holds · Composition brushes for the director
+
+**Decision** (Niklas, 2026-12-12, point 7). The director uses composition brushes to narrow passes, frame landmarks with pulled ridges and tighten gorges at monuments, within D-045's local, bounded nudges. D-548 holds their bounds.
+
+### D-539 · 2026-12-12 · holds · Deformation runs before placement; strict edits and stitching after
+
+**Decision** (Niklas, 2026-12-12, point 8). Deformations run after erosion and before the placement of settlements, vegetation and structures; anything placed earlier is moved by the same warp. Strict edits, cutters and stitching come after all deformation; the zero-gap invariant (D-501) is unchanged.
+
+**How the code meets it** (P-043, _Pipeline order_). World-scale brushes (the director's, the river valleys) run as a stage after erosion and before placement. Road-bound brushes need the roads, so they run in layer 0 at the stack's stage; what lies in their reach moves by the forward map or is pinned. Rivers, lakes, settlement pads, structure records and wonders are pinned by zero velocity; named features are found on the final world (WP-2.87). Every seam lies inside a pin, where the warp is the identity and `κ = 0`.
+
+### D-540 · 2026-12-12 · holds · Offline budgets, determinism and benchmarks
+
+**Decision** (Niklas, 2026-12-12, point 9). Deformation is decided in the bake only. P-043's budgets: at most 5 s and 5 MB added to a cold build beyond P-042's 22 s and 40 MB, and an edited tile's synthesis at most 3% dearer than with P-042's stack alone. Every seeded term draws from its own stream (`rng(seed, 'edits').fork('deform')`, the director's and the rivers' streams). Every package compares before and after on P-042's benchmark sites and on long straight segments, hillside roads and the banks near tunnels, with spectra of the plan and the profile.
+
+### D-541 · 2026-12-12 · holds · The organic amplitudes per road class
+
+**Question.** How strong is each road class's wobble, undulation, detail retention `κ`, camber, width variation, ruts and bank push, and how far from a seam does the variation fade?
+
+**Today.** The wander bends roads at 450 m to 5 km and fades on side slopes over 8%; the profile has nothing shorter than about 150 m; the formation is flat, level and of constant width; `κ` is 0 everywhere.
+
+**Recommendation.** P-043's table:
+
+| Class      | Wobble             | Undulation         | `κ`  | Camber                 | Width | Ruts          | Bank push |
+| ---------- | ------------------ | ------------------ | ---- | ---------------------- | ----- | ------------- | --------- |
+| Great road | 0.5 m at 150–300 m | 0.2 m at 200–400 m | 0.05 | crown 2%, banked to 4% | ± 5%  | none (setts)  | 1 m       |
+| Cart road  | 1.5 m at 80–200 m  | 0.5 m at 80–200 m  | 0.15 | 1–4%                   | ± 10% | 5 cm          | 2 m       |
+| Track      | 2.5 m at 60–150 m  | 0.8 m at 40–120 m  | 0.3  | 0–6%                   | ± 15% | 10 cm         | 2.5 m     |
+| Footpath   | 1.5 m at 15–60 m   | follows the ground | 0.6  | follows the ground     | ± 20% | groove 10 cm  | 1 m       |
+| Game trail | none               | none               | 1    | none                   | none  | trodden marks | none      |
+
+The fade: 0 within 10 m of a pin and full at 40 m for great and cart roads; 0 within 5 m and full at 20 m for tracks and footpaths. All are tuning values, judged from the benchmark renders in WP-2.104.
+
+**Decided** 2026-12-12 (Niklas: "good"). Holds as recommended.
+
+### D-542 · 2026-12-12 · holds · Rivers: how far warps, how far erosion
+
+**Question.** Should river shapes come from deformation, from erosion, or from both, and which part from which?
+
+**Today.** Large lowland rivers migrate (Howard and Knutson, `channels/migration.ts`) inside a floodplain band and leave oxbows; the kernel carves the channel along the migrated line; the valley does not follow the river; there are no cut banks, point bars or terraces; deltas have no distributaries.
+
+**Options.** (a) Erosion only: physical, but it needs channel-resolving rasters and long runs that do not fit a planet synthesized on demand. (b) Deformation driven by the migration's steps: cheap, and the channel and its valley move by one map. (c) A hybrid: migration for the planform, deformation for the valley, the cut banks, the point bars and the terraces, erosion and deposition for deltas, light warps for distributaries.
+
+**Recommendation.** (c), as a study (WP-2.106) after WP-2.65 and the discussion of water, which also weighs Niklas's idea of rivers cut like roads (TODO, 2026-12-12).
+
+**Decided** 2026-12-12 (Niklas: "sounds good"). Holds as recommended.
+
+### D-543 · 2026-12-12 · holds · Does a road's age soften its deformation?
+
+**Question.** Should the historian's age of a road (D-508's seeded draw until phase 3) change its organic variation over time?
+
+**Today.** D-492 softens older earthworks; nothing else reads the age.
+
+**Recommendation.** Yes, for what wears: with age the banks settle further, the ruts deepen and `κ` rises (an old road has worn into the ground), on a curve that saturates after a few centuries. The wobble and the undulation belong to the plan and the profile, which do not change with age. Every term stays a pure function of the routes, their classes and their ages, so the history reruns it (D-508).
+
+**Decided** 2026-12-12 (Niklas: "yes"). Holds as recommended.
+
+### D-544 · 2026-12-12 · holds · Analytic records and baked pages
+
+**Question.** How are deformations stored and evaluated?
+
+**Options.** (a) Everything as baked displacement pages: about 800 MB a world for the roads' bands at 2 m. (b) Everything analytic: the general fields (composition, river valleys) have no closed form. (c) Analytic records for footprint-bound brushes (a monotone map of the normal coordinate along a spline or capsule, radial maps for discs, a twist by angle), with closed-form Jacobians; baked pages at 8 to 16 m for general fields, integrated in small steps.
+
+**Recommendation.** (c). It keeps storage within D-540's 5 MB, makes the folding bound provable from each record's parameters, and costs the kernel one profile and one move per sample.
+
+**Decided** 2026-12-12 (Niklas: "ok"). Holds as recommended.
+
+### D-545 · 2026-12-12 · holds · How strong a deformation may be
+
+**Question.** The bounds on the Jacobian and the stretch, and the step size of the composition.
+
+**Recommendation.** `det ∇φ` in [0.25, 4]; the singular values of `∇φ` in [0.4, 2.5] (compression steepens slopes by up to its inverse, stretching blurs the ground's detail); steps with `‖τ∇u‖ ≤ 0.1`, so each step's determinant is at least 0.81; the kernel's octave fade divided by the smallest stretch. Tuning values, judged on the benchmark sites with the grade, spike and material checks.
+
+**Decided** 2026-12-12 (Niklas: "yes, good"). Holds as recommended.
+
+### D-546 · 2026-12-12 · holds · How the low and high bands are split
+
+**Question.** How does a strict edit separate the ground's low band, which it replaces, from the high band, which it keeps?
+
+**Options.** (a) Per kernel component, by wavelength, as D-479 takes the band-pass gain: exact, free and identical in both twins. (b) Gradient-domain (Poisson) blending in the bake for every edit: general, but a solve per footprint and a raster per edit. (c) A blur of the synthesized tile at runtime: not a pure function of direction.
+
+**Recommendation.** (a) for every operator, with the cutoff about four times the operator's half-width; (b) only for raster terms that have no components (the settle residual, the berms).
+
+**Decided** 2026-12-12 (Niklas: "yes"). Holds as recommended.
+
+### D-547 · 2026-12-12 · holds · Where berms go and how much they bulk
+
+**Question.** On which bank does the snowplow push deposit its material, and how much room does it take?
+
+**Recommendation.** On side slopes over 10%, on the downhill bank (cut and cast, as hill roads are built); on gentler ground, split by the push's two directions. Bulking from the rock the cut passes through: 1.3 to 1.6 for hard rock, 1.1 to 1.25 for soil and loose cover. Berm slopes settle to the rock's critical slope (0.6 × `talus`), capped at about 35°. The volume balance holds per operator within 2%.
+
+**Decided** 2026-12-12 (Niklas: "yes"). Holds as recommended.
+
+### D-548 · 2026-12-12 · holds · The composition brushes' bounds, and when they run
+
+**Question.** How large may the director's composition brushes be, and at which stage do they run?
+
+**Recommendation.** A footprint of at most 5 km across, a lateral move of at most 400 m, the Jacobian bounds of D-545, and no settlement, road, river or wonder inside the footprint (all pinned). They run after erosion and before placement (D-539), on `rng(seed, 'director').fork('compose')`. WP-2.105 builds the brushes, a dev tool and three set pieces placed by hand; the director chooses where to use them in phase 4.
+
+**Decided** 2026-12-12 (Niklas: "ok"). Holds as recommended.
+
+### D-549 · 2026-12-12 · holds · Where P-043's packages run
+
+**Question.** Where do WP-2.101 to WP-2.106 run relative to P-042's packages and phase 3?
+
+**Recommendation.** WP-2.101 to WP-2.104 after WP-2.98 and before WP-2.99, so that WP-2.99 validates both proposals on every world and phase 3 opens on the final ground; WP-2.105 after phase 3 opens and before phase 4, which reads it; WP-2.106 after WP-2.65 and the discussion of water. WP-2.102 depends only on WP-2.92 and could run earlier; running it with the others keeps P-042's packages tuned on one surface and P-043's on another.
+
+**Decided** 2026-12-12 (Niklas: "ok"). Holds as recommended.

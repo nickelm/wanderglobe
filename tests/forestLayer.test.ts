@@ -24,6 +24,7 @@ import {
   TREE_TILE_LEVEL,
   treeDataTile,
   treeGeometry,
+  treelineSize,
 } from '../src/render/world/forest/forestLayer';
 import type { TreeContext } from '../src/render/world/forest/forestLayer';
 import { waterDistance } from '../src/render/common/water/naturalBanks';
@@ -164,11 +165,14 @@ describe('tree placement', () => {
     expect(count(dryForestLand, 'tree-acacia')).toBe(0);
   });
 
-  it('stands each forest tree with its top at the canopy height of its stand', () => {
+  it('stands each forest tree with its top at the canopy height of its stand, the trees shortened toward the treeline (WP-2.60, D-302)', () => {
     const p = placeTrees(t, data(k7, 1), opts, 1983, climateOf(0));
     const seed = canopySeed(1983);
     const fir = p.lists.get('tree-fir/crown')!;
     const height = buildModel(MODEL_SPECS['tree-fir']!, { noAo: true }).bounds.max[1];
+    // The fixture's climate (0 °C at the ground, a 10 K range) sits below the treeline
+    // everywhere, so every tree stands at the line's size.
+    const shorten = treelineSize(0);
     for (let i = 0; i < Math.min(fir.length, 200 * INSTANCE_FLOATS); i += INSTANCE_FLOATS) {
       const R = opts.radius;
       // Its own stand's, or near a border the stand across it (D-294).
@@ -176,11 +180,12 @@ describe('tree placement', () => {
       const top = fir[i + 7]! * height;
       const fits = [standAt(x, y, z, 1, 0, seed), treeStandAt(x, y, z, 1, 0, seed, 0)].some(
         (s) =>
-          top >= s.height * (1 - LUMP) * 0.85 - 1e-3 && top <= s.height * (1 + LUMP) * 1.1 + 1e-3,
+          top >= s.height * shorten * (1 - LUMP) * 0.85 - 1e-3 &&
+          top <= s.height * shorten * (1 + LUMP) * 1.1 + 1e-3,
       );
       expect(fits).toBe(true);
       expect(top).toBeGreaterThanOrEqual(
-        STAND_HEIGHTS.conifer[0] * YOUNG_HEIGHT * (1 - LUMP) * 0.85 - 1e-3,
+        STAND_HEIGHTS.conifer[0] * YOUNG_HEIGHT * (1 - LUMP) * 0.85 * shorten - 1e-3,
       );
     }
     expect(CANOPY_THRESHOLD).toBe(0.42);

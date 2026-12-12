@@ -106,7 +106,8 @@ src/render/world/   the world view: worldScene.ts; camera/ (observer, chase, sta
                infra/ (roads, bridges, carved tunnels, structures, lights), lighting/ (sun, sky, terrain shadows), weather/
                (weather state, precipitation, lightning), post/ (the pipeline: volumetrics, bloom, grade, grain),
                effects/ (toon smoke, fire, bursts)
-src/render/map/     the world map: mapScene.ts, mapCamera.ts, mapRelief.ts, zoom bands, biome fill, hillshade, patterns,
+src/render/map/     the world map: mapScene.ts, mapCamera.ts, mapRelief.ts, mapInset.ts (the HUD's cached
+               moving map), zoom bands, biome fill, hillshade, patterns,
                glyphs, labels/ (SDF atlas, styles, band tables, placement), infra/ (roads, bridge symbols, city glyphs,
                urban fill), overlays/ (the generic line and mark layer)
 src/render/weather/weatherFeed.ts  the weather model on the main thread, feeding the scene's texture
@@ -114,7 +115,8 @@ src/history/   the history simulation (phase 3): peoples, cultures, wars, ruins,
 src/game/      the game (phases 4–9): the director, characters, combat, quests; character/ (the ground controller).
 src/app/       the shell that becomes the game: main.ts, startScreen.ts, walker.ts (the walker and its figure), debugGui.ts,
                atmosphereSettings.ts, buildScreen.ts, timeControls.ts, weatherLine.ts, frameTimeOverlay.ts, freeCamera.ts,
-               touchControls.ts, audio/, input/ (the input layer: actions, the intent, the fixed step),
+               hud.ts (the orientation HUD: compass, coordinates, the moving map inset), touchControls.ts, audio/,
+               input/ (the input layer: actions, the intent, the fixed step),
                bench/ (the terrain benchmark in the browser, and the paths and counters it shares with the
                headless runner)
 src/sandbox/   the effects sandbox page; src/viewer/ the model viewer page
