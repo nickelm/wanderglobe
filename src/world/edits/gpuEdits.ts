@@ -178,7 +178,8 @@ fn eTarget(g: ESeg, tk: f32, fill: f32, cut: f32, e: f32, base: f32, o: u32) -> 
   return base;
 }
 // How much of a catch's hold the spline's free ends leave (EditStack.endHold).
-fn eEndHold(p: vec3f, o: u32, k0: u32, k1: u32, fade: f32, far: f32) -> f32 {
+fn eEndHold(p: vec3f, o: u32, k0: u32, k1: u32, fade: f32, run: f32, far: f32) -> f32 {
+  let near = far + ${f(CATCH.endMax)};
   var hold = 1.0;
   for (var k = k0; k < k1; k++) {
     let r = o + E_HEAD + k * E_SEG;
@@ -190,11 +191,11 @@ fn eEndHold(p: vec3f, o: u32, k0: u32, k1: u32, fade: f32, far: f32) -> f32 {
     if (!(len > 0.0)) { continue; }
     if (free0) {
       let q = p - eVec(r);
-      hold *= 1.0 - eSmooth(0.0, fade, -dot(q, u) / len) * (1.0 - eSmooth(far, far + 1.0, length(q)));
+      hold *= 1.0 - eSmooth(fade - run, fade, -dot(q, u) / len) * (1.0 - eSmooth(near, near + 1.0, length(q)));
     }
     if (free1) {
       let q = p - eVec(r + 3u);
-      hold *= 1.0 - eSmooth(0.0, fade, dot(q, u) / len) * (1.0 - eSmooth(far, far + 1.0, length(q)));
+      hold *= 1.0 - eSmooth(fade - run, fade, dot(q, u) / len) * (1.0 - eSmooth(near, near + 1.0, length(q)));
     }
   }
   return hold;
@@ -253,7 +254,7 @@ fn eSpline(p: vec3f, e: f32, base: f32, o: u32, k0: u32, k1: u32) -> EOut {
     let catchFade = jf(o + 12u);
     let held = eSmooth(${f(CATCH.lo)}, ${f(CATCH.hi)}, abs(goal - e)) *
       (1.0 - eSmooth(catchOuter - catchFade, catchOuter, sdMin)) *
-      eEndHold(p, o, k0, k1, catchFade, max(outer, catchOuter));
+      eEndHold(p, o, k0, k1, catchFade, max(catchFade, min(${f(CATCH.endMax)}, abs(goal - e))), max(outer, catchOuter));
     weight = max(weight, held);
   }
   let rampLen = jf(o + 15u);

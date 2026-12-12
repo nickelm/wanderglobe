@@ -196,7 +196,13 @@ export const MEDIAL = {
 
 /** No forced fade (D-519): a bank keeps its weight while its target stands more than `hi` m off
  * the ground so far, fading from `hi` to `lo`. */
-export const CATCH = { lo: 0.15, hi: 3 };
+export const CATCH = {
+  lo: 0.15,
+  hi: 3,
+  /** At a free end the hold gives way over the gap it holds (m), at least the fade and at most
+   * this, so the bank it drops is never a cliff. */
+  endMax: 20,
+};
 
 /** Coarsest tile level the stack edits: level-5 vertices are about 380 m apart. */
 export const EDIT_MIN_LEVEL = 5;
@@ -897,7 +903,16 @@ export class EditStack {
       const held =
         smoothstep(CATCH.lo, CATCH.hi, Math.abs(target - e)) *
         (1 - smoothstep(catchOuter - catchFade, catchOuter, sdMin)) *
-        this.endHold(seg, pieces, i0, i1, dir, catchFade, Math.max(outer, catchOuter));
+        this.endHold(
+          seg,
+          pieces,
+          i0,
+          i1,
+          dir,
+          catchFade,
+          Math.max(catchFade, Math.min(CATCH.endMax, Math.abs(target - e))),
+          Math.max(outer, catchOuter),
+        );
       weight = Math.max(weight, held);
     }
     const rampLen = ops[o + 15]!;
@@ -916,8 +931,9 @@ export class EditStack {
 
   /**
    * How much of a catch's hold is left at `dir` by the spline's free ends (D-519): 0 more than
-   * `fade` m past either end along its chord, easing in over the fade; the end counts only
-   * within `far` m (and a meter) of its point, so an end out of reach, which another tile may
+   * `fade` m past either end along its chord, easing in over `run` m back from there (the gap the
+   * hold keeps, so the bank it lets go is never a cliff); the end counts only within `far` +
+   * `CATCH.endMax` m (and a meter) of its point, so an end out of reach, which another tile may
    * not list, has no say.
    */
   private endHold(
@@ -927,6 +943,7 @@ export class EditStack {
     i1: number,
     dir: Readonly<Vec3d>,
     fade: number,
+    run: number,
     far: number,
   ): number {
     const R = this.radius;
@@ -951,7 +968,10 @@ export class EditStack {
         const pz = dir.z - seg[o + at + 2]!;
         const over = ((sign * (px * ux + py * uy + pz * uz)) / len) * R;
         const dist = Math.hypot(px, py, pz) * R;
-        hold *= 1 - smoothstep(0, fade, over) * (1 - smoothstep(far, far + 1, dist));
+        hold *=
+          1 -
+          smoothstep(fade - run, fade, over) *
+            (1 - smoothstep(far + CATCH.endMax, far + CATCH.endMax + 1, dist));
       }
     }
     return hold;
