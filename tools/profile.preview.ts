@@ -10,7 +10,8 @@
  * Env: PLANS (required), SEED (a label), LEGACY=1, SAVE (writes the record, as the alignment
  * tool's SAVE does), BEFORE (a record to compare the bores and the gorges against: which bores
  * opened as gorges), CHECK (a record that LEGACY=1 must reproduce bit for bit, the plans'
- * proof), LINKS (ids: a line per point of these links), OUT (tools/out/wp293), TAG.
+ * proof), LINKS (ids: a line per point of these links), OUT (tools/out/wp293), TAG, GROUND_COST=1
+ * (WP-2.93a: the cost of reading the profile's ground at the plans' points, per link).
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -36,6 +37,13 @@ import {
 } from '../src/world/networks/structures';
 import { crownHeight, tunnelRecords } from '../src/world/networks/tunnels';
 import { coveredLength } from '../src/world/networks/profile';
+import { tileKeyString, TILE_STRIDE } from '../src/core/tiles';
+import {
+  drawnGroundSampler,
+  planGroundTiles,
+  regroundPlan,
+  renderDetailNoise,
+} from '../src/world/networks/fineGround';
 import { TUNNEL_COVER } from '../src/world/networks/alignment';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import * as legacy from '../tests/helpers/legacyProfile';
@@ -135,6 +143,31 @@ it('designs the profile over stored plans', () => {
         `slow link ${l.id}: ${(l.profileMs ?? 0).toFixed(0)} ms, ${l.length.toFixed(0)} m, ${plans.find((p) => p.id === l.id)!.s.length} points`,
       );
   const points = plans.reduce((n, p) => n + p.s.length, 0);
+  // GROUND_COST=1 (WP-2.93a): the profile's ground read again at every plan's points, as the
+  // workers read it, over stand-in data tiles (one array of heights for every key: the cost
+  // does not depend on the heights, only on land), timed per link with the link's profile.
+  if (env.GROUND_COST === '1') {
+    const stand = new Float32Array(TILE_STRIDE * TILE_STRIDE);
+    for (let i = 0; i < stand.length; i++) stand[i] = 500 + 40 * Math.sin(i * 0.37);
+    const noise = renderDetailNoise(1983);
+    let groundMs = 0;
+    let worst = 0;
+    let worstId = -1;
+    links.forEach((link, j) => {
+      const plan = plans[j]!;
+      const tiles = new Map(planGroundTiles(plan.points).map((k) => [tileKeyString(k), stand]));
+      const g0 = performance.now();
+      regroundPlan(plan, drawnGroundSampler(tiles, radius, noise).height);
+      const ms = performance.now() - g0;
+      groundMs += ms;
+      if (ms + (link.profileMs ?? 0) > worst)
+        [worst, worstId] = [ms + (link.profileMs ?? 0), link.id];
+    });
+    const total = groundMs + profileMs;
+    say(
+      `Ground cost: the profile's ground read at ${points} points in ${(groundMs / 1000).toFixed(2)} s on one core (${((groundMs * 1000) / points).toFixed(2)} µs a point); ground and profile ${(total / 1000).toFixed(2)} s, over the pool of 8 about ${(total / 8000).toFixed(2)} s; the slowest link's ground and profile ${(worst / 1000).toFixed(2)} s (link ${worstId}); the pool's share ${(Math.max(total / 8, worst) / 1000).toFixed(2)} s.`,
+    );
+  }
   const al = packAlignments(links, radius, { ms: 0, tiles: 0 });
   if (env.SAVE) writeFileSync(env.SAVE, serialize(al));
   say(`# Profile over plans: seed ${seed}, ${tag}`);

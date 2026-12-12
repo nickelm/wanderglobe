@@ -11,14 +11,16 @@
  * the GPU (as it does the router's) and hands their heights to the worker, which reads the
  * plan's ground again (`regroundPlan`) before it designs the profile.
  */
+import { directionToCubeFace } from '../../core/coords';
 import type { CubeFaceUv } from '../../core/coords';
 import { Noise3 } from '../../core/noise';
 import { rng } from '../../core/rng';
 import type { WorldSeed } from '../../core/rng';
-import { tileForDirection, tileKeyString } from '../../core/tiles';
+import { tileForDirection, tileKey, tileKeyString } from '../../core/tiles';
 import type { TileKey } from '../../core/tiles';
 import { Vec3d } from '../../core/vec3d';
-import { drawnBaseHeight, drawnDetailOctaves } from '../tileSurface';
+import { drawnBaseHeightAt, drawnDetailOctaves } from '../tileSurface';
+import type { TileHeights } from '../tileSurface';
 import type { LinkPlan } from './link';
 import { crossingDeck } from './link';
 
@@ -62,16 +64,25 @@ export function drawnGroundSampler(
   let missing = 0;
   const lambdas = drawnDetailOctaves(radius);
   const uv: CubeFaceUv = { face: 0, u: 0, v: 0 };
+  const size = 1 << PROFILE_GROUND_LEVEL;
+  // The last tile read: consecutive points of a plan mostly share one (tileForDirection's key).
+  let last: TileHeights | null = null;
   return {
     missing: () => missing,
     height(d) {
-      const key = tileForDirection(d, PROFILE_GROUND_LEVEL);
-      const height = tiles.get(tileKeyString(key));
-      if (!height) {
-        missing++;
-        return 0;
+      directionToCubeFace(d, uv);
+      const x = Math.min(size - 1, Math.max(0, Math.floor(uv.u * size)));
+      const y = Math.min(size - 1, Math.max(0, Math.floor(uv.v * size)));
+      if (!last || last.key.face !== uv.face || last.key.x !== x || last.key.y !== y) {
+        const key = tileKey(uv.face, PROFILE_GROUND_LEVEL, x, y);
+        const height = tiles.get(tileKeyString(key));
+        if (!height) {
+          missing++;
+          return 0;
+        }
+        last = { key, height };
       }
-      return drawnBaseHeight({ key, height }, d, radius, lambdas, noise, uv);
+      return drawnBaseHeightAt(last, uv, d, radius, lambdas, noise);
     },
   };
 }

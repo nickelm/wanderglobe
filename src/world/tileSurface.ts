@@ -136,7 +136,18 @@ export function drawnBaseHeight(
   noise: Noise3,
   uv: CubeFaceUv = { face: 0, u: 0, v: 0 },
 ): number {
-  directionToCubeFace(dir, uv);
+  return drawnBaseHeightAt(data, directionToCubeFace(dir, uv), dir, radius, lambdas, noise);
+}
+
+/** `drawnBaseHeight` with the direction's cube-face coordinates `uv` given. */
+export function drawnBaseHeightAt(
+  data: TileHeights,
+  uv: Readonly<CubeFaceUv>,
+  dir: Readonly<Vec3d>,
+  radius: number,
+  lambdas: readonly number[],
+  noise: Noise3,
+): number {
   const n = TILE_TEXELS << data.key.level;
   const gx = uv.u * n;
   const gy = uv.v * n;
