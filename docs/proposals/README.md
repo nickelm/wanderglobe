@@ -69,4 +69,4 @@ Ids are `P-nnn` and never reused. File names are `P-nnn-slug.md`.
 | P-040 | [Geology: rock with a history](P-040-geology.md)                                                         | prioritized    | 2–4, 6, 7   | Niklas          |
 | P-041 | [Dense crowns, fewer trunks](P-041-dense-crowns-fewer-trunks.md)                                         | open           | 2           | Niklas          |
 | P-042 | [Terrain edits and stitching](P-042-terrain-edits-and-stitching.md)                                      | in build order | 2–4, 6      | Niklas          |
-| P-043 | [Terrain deformation brushes](P-043-terrain-deformation-brushes.md)                                      | open           | 2, 4, later | Niklas          |
+| P-043 | [Terrain deformation brushes](P-043-terrain-deformation-brushes.md)                                      | in build order | 2, 4, later | Niklas          |

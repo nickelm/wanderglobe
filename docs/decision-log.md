@@ -2897,7 +2897,7 @@ Niklas's brief of 2026-12-11 (`docs/proposals/P-042-terrain-edits-and-stitching.
 
 ## Decisions on P-043, terrain deformation brushes
 
-Niklas's brief of 2026-12-12 (`docs/proposals/P-043-terrain-deformation-brushes.md`), extending P-042: deformation brushes that move the generated ground instead of overwriting it, so edits keep the landscape's organic character, and roads less straight and level. The brief's points hold (D-530 to D-540); the questions the proposal opened are open with recommendations (D-541 to D-549).
+Niklas's brief of 2026-12-12 (`docs/proposals/P-043-terrain-deformation-brushes.md`), extending P-042: deformation brushes that move the generated ground instead of overwriting it, so edits keep the landscape's organic character, and roads less straight and level. The brief's points hold (D-530 to D-540); the questions the proposal opened (D-541 to D-549) were decided the same day as recommended.
 
 ### D-530 · 2026-12-12 · holds · Deformation brushes are operators of the one edit stack
 
@@ -2955,7 +2955,7 @@ Niklas's brief of 2026-12-12 (`docs/proposals/P-043-terrain-deformation-brushes.
 
 **Decision** (Niklas, 2026-12-12, point 9). Deformation is decided in the bake only. P-043's budgets: at most 5 s and 5 MB added to a cold build beyond P-042's 22 s and 40 MB, and an edited tile's synthesis at most 3% dearer than with P-042's stack alone. Every seeded term draws from its own stream (`rng(seed, 'edits').fork('deform')`, the director's and the rivers' streams). Every package compares before and after on P-042's benchmark sites and on long straight segments, hillside roads and the banks near tunnels, with spectra of the plan and the profile.
 
-### D-541 · 2026-12-12 · open · The organic amplitudes per road class
+### D-541 · 2026-12-12 · holds · The organic amplitudes per road class
 
 **Question.** How strong is each road class's wobble, undulation, detail retention `κ`, camber, width variation, ruts and bank push, and how far from a seam does the variation fade?
 
@@ -2973,7 +2973,9 @@ Niklas's brief of 2026-12-12 (`docs/proposals/P-043-terrain-deformation-brushes.
 
 The fade: 0 within 10 m of a pin and full at 40 m for great and cart roads; 0 within 5 m and full at 20 m for tracks and footpaths. All are tuning values, judged from the benchmark renders in WP-2.104.
 
-### D-542 · 2026-12-12 · open · Rivers: how far warps, how far erosion
+**Decided** 2026-12-12 (Niklas: "good"). Holds as recommended.
+
+### D-542 · 2026-12-12 · holds · Rivers: how far warps, how far erosion
 
 **Question.** Should river shapes come from deformation, from erosion, or from both, and which part from which?
 
@@ -2983,7 +2985,9 @@ The fade: 0 within 10 m of a pin and full at 40 m for great and cart roads; 0 wi
 
 **Recommendation.** (c), as a study (WP-2.106) after WP-2.65 and the discussion of water, which also weighs Niklas's idea of rivers cut like roads (TODO, 2026-12-12).
 
-### D-543 · 2026-12-12 · open · Does a road's age soften its deformation?
+**Decided** 2026-12-12 (Niklas: "sounds good"). Holds as recommended.
+
+### D-543 · 2026-12-12 · holds · Does a road's age soften its deformation?
 
 **Question.** Should the historian's age of a road (D-508's seeded draw until phase 3) change its organic variation over time?
 
@@ -2991,7 +2995,9 @@ The fade: 0 within 10 m of a pin and full at 40 m for great and cart roads; 0 wi
 
 **Recommendation.** Yes, for what wears: with age the banks settle further, the ruts deepen and `κ` rises (an old road has worn into the ground), on a curve that saturates after a few centuries. The wobble and the undulation belong to the plan and the profile, which do not change with age. Every term stays a pure function of the routes, their classes and their ages, so the history reruns it (D-508).
 
-### D-544 · 2026-12-12 · open · Analytic records and baked pages
+**Decided** 2026-12-12 (Niklas: "yes"). Holds as recommended.
+
+### D-544 · 2026-12-12 · holds · Analytic records and baked pages
 
 **Question.** How are deformations stored and evaluated?
 
@@ -2999,13 +3005,17 @@ The fade: 0 within 10 m of a pin and full at 40 m for great and cart roads; 0 wi
 
 **Recommendation.** (c). It keeps storage within D-540's 5 MB, makes the folding bound provable from each record's parameters, and costs the kernel one profile and one move per sample.
 
-### D-545 · 2026-12-12 · open · How strong a deformation may be
+**Decided** 2026-12-12 (Niklas: "ok"). Holds as recommended.
+
+### D-545 · 2026-12-12 · holds · How strong a deformation may be
 
 **Question.** The bounds on the Jacobian and the stretch, and the step size of the composition.
 
 **Recommendation.** `det ∇φ` in [0.25, 4]; the singular values of `∇φ` in [0.4, 2.5] (compression steepens slopes by up to its inverse, stretching blurs the ground's detail); steps with `‖τ∇u‖ ≤ 0.1`, so each step's determinant is at least 0.81; the kernel's octave fade divided by the smallest stretch. Tuning values, judged on the benchmark sites with the grade, spike and material checks.
 
-### D-546 · 2026-12-12 · open · How the low and high bands are split
+**Decided** 2026-12-12 (Niklas: "yes, good"). Holds as recommended.
+
+### D-546 · 2026-12-12 · holds · How the low and high bands are split
 
 **Question.** How does a strict edit separate the ground's low band, which it replaces, from the high band, which it keeps?
 
@@ -3013,20 +3023,28 @@ The fade: 0 within 10 m of a pin and full at 40 m for great and cart roads; 0 wi
 
 **Recommendation.** (a) for every operator, with the cutoff about four times the operator's half-width; (b) only for raster terms that have no components (the settle residual, the berms).
 
-### D-547 · 2026-12-12 · open · Where berms go and how much they bulk
+**Decided** 2026-12-12 (Niklas: "yes"). Holds as recommended.
+
+### D-547 · 2026-12-12 · holds · Where berms go and how much they bulk
 
 **Question.** On which bank does the snowplow push deposit its material, and how much room does it take?
 
 **Recommendation.** On side slopes over 10%, on the downhill bank (cut and cast, as hill roads are built); on gentler ground, split by the push's two directions. Bulking from the rock the cut passes through: 1.3 to 1.6 for hard rock, 1.1 to 1.25 for soil and loose cover. Berm slopes settle to the rock's critical slope (0.6 × `talus`), capped at about 35°. The volume balance holds per operator within 2%.
 
-### D-548 · 2026-12-12 · open · The composition brushes' bounds, and when they run
+**Decided** 2026-12-12 (Niklas: "yes"). Holds as recommended.
+
+### D-548 · 2026-12-12 · holds · The composition brushes' bounds, and when they run
 
 **Question.** How large may the director's composition brushes be, and at which stage do they run?
 
 **Recommendation.** A footprint of at most 5 km across, a lateral move of at most 400 m, the Jacobian bounds of D-545, and no settlement, road, river or wonder inside the footprint (all pinned). They run after erosion and before placement (D-539), on `rng(seed, 'director').fork('compose')`. WP-2.105 builds the brushes, a dev tool and three set pieces placed by hand; the director chooses where to use them in phase 4.
 
-### D-549 · 2026-12-12 · open · Where P-043's packages run
+**Decided** 2026-12-12 (Niklas: "ok"). Holds as recommended.
+
+### D-549 · 2026-12-12 · holds · Where P-043's packages run
 
 **Question.** Where do WP-2.101 to WP-2.106 run relative to P-042's packages and phase 3?
 
 **Recommendation.** WP-2.101 to WP-2.104 after WP-2.98 and before WP-2.99, so that WP-2.99 validates both proposals on every world and phase 3 opens on the final ground; WP-2.105 after phase 3 opens and before phase 4, which reads it; WP-2.106 after WP-2.65 and the discussion of water. WP-2.102 depends only on WP-2.92 and could run earlier; running it with the others keeps P-042's packages tuned on one surface and P-043's on another.
+
+**Decided** 2026-12-12 (Niklas: "ok"). Holds as recommended.

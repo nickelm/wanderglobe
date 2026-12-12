@@ -1,6 +1,6 @@
 # P-043: Terrain deformation brushes
 
-Status: open (D-530 to D-540 hold, D-541 to D-549 open, 2026-12-12; WP-2.101 to WP-2.106)
+Status: in build order (D-530 to D-549 hold, 2026-12-12; WP-2.101 to WP-2.106)
 Date: 2026-12-12
 Origin: Niklas, 2026-12-12; extends P-042 (terrain edits and stitching)
 Phase: 2 (the deformation operators, detail-preserving strict edits, the snowplow push, organic roads), 4 (the director's composition brushes), later (rivers, after WP-2.65 and the discussion of water)
@@ -354,4 +354,4 @@ The run order: WP-2.101 to WP-2.104 after WP-2.98 and before WP-2.99, so that WP
 
 ## Decision
 
-D-530 to D-540 hold (Niklas's brief, 2026-12-12). D-541 to D-549 are open with recommendations. D-111, D-492 and D-494 are amended.
+D-530 to D-540 hold (Niklas's brief, 2026-12-12). D-541 to D-549 were decided the same day as recommended (Niklas: "D-530 to 540 - good. D-541 - good. D-542 - sounds good. D-543 - yes [...] Let's implement this."). D-111, D-492 and D-494 are amended.
