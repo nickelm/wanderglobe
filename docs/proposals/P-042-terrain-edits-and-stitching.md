@@ -612,3 +612,92 @@ The checks hold or improve on most seeds: no channel raised, no grade over its c
 - _The red road near seed 1983's 2.1 km tunnel_ (link 259): the record's design lies within 1.5 m of the ground the aligner read, before and after. The drawn ground (level 12 with the render detail, before the edits) lies 4 to 14 m under that ground along the 360 m in view, so the formation stands on fill the whole way: 2,846 m² of fill and no cut before, 2,918 m² after across the sections (`tools/crossSection.preview.ts`). Over 300 points of road on the ground on seed 1983 the drawn ground lies a mean 1.7 m under the aligner's (median −0.1 m, 5% −9.4 m, 95% +4.8 m; 41 points more than 4 m under, 21 more than 4 m over). Not the profile but the ground it reads: D-554. The renders before and after (`cam/`) are near alike.
 - _Seed 1983's switchback on link 604_ (596 in the generator-27 records): the legs stand 2.7 m apart in plan, 44.4 m apart in height before and 36.7 m after; the short bores beside it, whose mouths stood 36 to 44 m off their design, are gone, and the road runs on the surface. The legs still sit some 11 to 25 m off their designs through the stack's blend: legs that close in plan are the router's to part (Known Gaps).
 - _Seed 7's link 124_: the leg the stack lifted 27.8 m beside a mouth (the worst stretch off its design on the seed before) is no longer among the seed's 30 worst (the 30th now 10.1 m); the legs still overlap in plan, which is the router's (Known Gaps).
+
+## Appendix: the ground the profile reads, WP-2.93a (2026-12-12)
+
+D-554 (a): the router keeps the level-5 relief; the profile and the structures read the drawn ground at the plan's points (D-560: the level-6 data tile through its Catmull-Rom with the render detail's two octaves of 100 and 50 m, `drawnBaseHeight`, equal to the renderer's level-12 surface before the edits within a millimeter). Before is generator 27 (`main` at 3500641, the records in `tools/out/wp293a/before/`), after is generator 28; the plans differ only where a world's settlements or edits do, so most differences are the profile's ground. Output in `tools/out/wp293a/` (`index.md` there).
+
+**The candidates** (seed 1983, 300 points of road on the ground, `tools/profileGround.preview.ts`; the drawn ground less the candidate, m):
+
+| candidate                               | mean  | RMS  | 5%    | median | 95%  | past ±4 m |
+| --------------------------------------- | ----- | ---- | ----- | ------ | ---- | --------- |
+| level-5 relief, bilinear (generator 27) | −1.09 | 6.91 | −6.49 | −0.13  | 4.62 | 55        |
+| level-6 data, Catmull-Rom               | 0.07  | 1.10 | −0.67 | 0.00   | 0.88 | 4         |
+| level-9 facets (the mesh at level 9)    | −0.09 | 1.09 | −0.35 | −0.00  | 0.27 | 1         |
+| level-6 data with the render detail     | 0.00  | 0.00 | 0.00  | 0.00   | 0.00 | 0         |
+
+Level 9 cannot be synthesized (the data stops at level 6); its surface is the level-6 data and the detail, read at level 9's vertices. The level-6 tiles cost about what a level-5 tile does (153 against 143 ms on lavapipe), 2,024 of them on seed 1983 besides the router's 1,261.
+
+**The drawn ground less the profile's ground** (`tools/crossSection.preview.ts`, `SAMPLE=300`, with the settlements' folds):
+
+| seed | before: mean (m) | 5% / 95% (m)  | past −4 / +4 m | after: mean | 5% / 95%     | past ±4 m |
+| ---- | ---------------- | ------------- | -------------- | ----------- | ------------ | --------- |
+| 1983 | −1.09            | −6.49 / 4.62  | 35 / 20        | 0.00        | −0.00 / 0.00 | 0         |
+| 4    | −1.43            | −11.39 / 5.36 | 42 / 26        | 0.00        | −0.00 / 0.00 | 0         |
+| 27   | −0.38            | −6.90 / 5.20  | 23 / 20        | −0.00       | −0.00 / 0.00 | 0         |
+| 7    | −2.75            | −15.40 / 3.21 | 55 / 13        | −0.00       | −0.00 / 0.00 | 0         |
+
+**The red road** (seed 1983, link 259, 19 sections every 20 m from Niklas's camera): before, no cut and 3,052 m² of fill, the design 4.3 to 14.3 m over the drawn ground; after, 63 m² of cut and 120 m² of fill, the design within −1.0 to +4.0 m of it.
+
+**Bores, gorges, arches, causeways** (as WP-2.93's tables; before on the generator-27 record):
+
+| seed |        | bores | km    | longest (m) | shortest | median | covered < 60 m | least rock over a crown (m) | gorges | km    | deepest cut (m) | runs past 30 m | arches over valleys (km) | causeway km |
+| ---- | ------ | ----- | ----- | ----------- | -------- | ------ | -------------- | --------------------------- | ------ | ----- | --------------- | -------------- | ------------------------ | ----------- |
+| 1983 | before | 28    | 10.08 | 2934        | 78.2     | 152.9  | 2              | 2.0                         | 150    | 16.22 | 31.7            | 5              | 32 (11.6)                | 55.5        |
+| 1983 | after  | 115   | 23.62 | 3624        | 72.6     | 139.2  | 0              | −8.8                        | 1320   | 40.09 | 48.9            | 29             | 92 (14.7)                | 327.7       |
+| 4    | before | 35    | 19.80 | 4514        | 78.6     | 229.3  | 1              | −6.5                        | 236    | 27.15 | 34.1            | 2              | 66 (16.7)                | 83.8        |
+| 4    | after  | 127   | 34.57 | 4274        | 72.5     | 139.3  | 3              | −6.3                        | 1647   | 56.42 | 53.7            | 39             | 177 (22.6)               | 375.9       |
+| 27   | before | 12    | 3.70  | 1433        | 88.1     | 143.2  | 0              | 20.9                        | 118    | 11.13 | 30.0            | 0              | 32 (9.6)                 | 52.5        |
+| 27   | after  | 31    | 4.14  | 434         | 72.6     | 110.0  | 0              | 17.6                        | 1175   | 34.62 | 37.6            | 14             | 48 (10.0)                | 322.8       |
+| 7    | before | 29    | 9.93  | 2180        | 73.0     | 196.7  | 0              | 1.6                         | 213    | 17.85 | 41.0            | 3              | 64 (22.6)                | 71.5        |
+| 7    | after  | 95    | 20.38 | 1160        | 72.4     | 137.9  | 1              | −5.8                        | 1476   | 47.84 | 61.6            | 35             | 133 (25.7)               | 335.8       |
+
+No road on the ground is past its class's maximum, before or after, on any seed. The structures grow because the profile now sees the level-6 relief the router never saw: a spur the plan crosses on the level-5 ground's smooth flank is a bore or a cut past the class's deepest, a hollow a causeway (D-561).
+
+**Cut and fill on the ground per class** (M m², cut / fill, cut : fill; "before on the drawn ground" is the generator-27 design measured on the ground the renderer draws, `ON=`):
+
+| seed | class         | before on the level-5 ground | before on the drawn ground           | after             |
+| ---- | ------------- | ---------------------------- | ------------------------------------ | ----------------- |
+| 1983 | great         | 1.99 / 1.21, 1.65            | 5.34 / 8.22, 0.65; fill to 95.3 m    | 5.79 / 3.51, 1.65 |
+| 1983 | cart          | 1.80 / 1.28, 1.41            | 11.04 / 18.46, 0.60; fill to 100.1 m | 7.68 / 4.80, 1.60 |
+| 1983 | mountain road | 0.20 / 0.14, 1.46            | 0.36 / 1.56, 0.23; fill to 104.7 m   | 0.40 / 0.24, 1.66 |
+| 4    | great         | 2.00 / 1.30, 1.54            | 4.48 / 9.70, 0.46; fill to 195.6 m   | 5.53 / 3.32, 1.67 |
+| 4    | cart          | 2.08 / 1.44, 1.45            | 11.45 / 20.94, 0.55; fill to 156.3 m | 8.46 / 5.31, 1.59 |
+| 4    | mountain road | 0.55 / 0.36, 1.51            | 0.26 / 8.10, 0.03; fill to 90.1 m    | 0.97 / 0.59, 1.64 |
+| 27   | great         | 2.00 / 1.24, 1.62            | 5.32 / 8.83, 0.60; fill to 79.4 m    | 5.77 / 3.51, 1.64 |
+| 27   | cart          | 1.98 / 1.42, 1.40            | 12.67 / 19.63, 0.65; fill to 77.2 m  | 8.62 / 5.40, 1.59 |
+| 27   | mountain road | 0.04 / 0.03, 1.17            | 0.06 / 0.12, 0.46; fill to 37.5 m    | 0.08 / 0.05, 1.42 |
+| 7    | great         | 1.73 / 1.11, 1.56            | 3.96 / 9.78, 0.40; fill to 94.0 m    | 4.71 / 2.94, 1.60 |
+| 7    | cart          | 1.87 / 1.33, 1.41            | 9.17 / 25.54, 0.36; fill to 174.3 m  | 7.43 / 4.62, 1.61 |
+| 7    | mountain road | 0.40 / 0.21, 1.87            | 0.27 / 4.38, 0.06; fill to 93.0 m    | 0.67 / 0.41, 1.62 |
+
+On the level-5 ground the generator-27 designs balanced at 1.17 to 1.87 (D-550); on the ground the renderer draws they stood on fill (0.03 to 0.65), and the earthworks were two to four times what the profile believed. After, the designs balance at 1.42 to 1.67 on the drawn ground, with 31 to 44% less earthwork on great roads and 57 to 65% less on cart roads than the generator-27 designs there.
+
+**Cost** (`tools/profile.preview.ts`, `GROUND_COST=1`; one core, lavapipe session, measured while other runs shared the machine, so high):
+
+| seed | profile and structures before (s) | after (s) | reading the ground (s; µs a point) | ground and profile (s) | slowest link, ground and profile (s) | the pool's share (s) |
+| ---- | --------------------------------- | --------- | ---------------------------------- | ---------------------- | ------------------------------------ | -------------------- |
+| 1983 | 4.08                              | 5.05      | 7.67 (3.55)                        | 12.72                  | 0.60 (link 596)                      | 1.59                 |
+| 4    | 6.44                              | 6.62      | 8.53 (3.96)                        | 15.14                  | 1.53 (link 17)                       | 1.89                 |
+| 27   | 4.32                              | 4.56      | 9.30 (4.06)                        | 13.86                  | 0.52 (link 693)                      | 1.73                 |
+| 7    | 4.00                              | 4.25      | 6.08 (3.39)                        | 10.33                  | 0.78 (link 473)                      | 1.29                 |
+
+The pool's share is the larger of the total over eight workers and the slowest link: 1.3 to 1.9 s, within D-554's 3 s. The data tiles under the plans, 1,641 to 2,163 a world, are synthesized on the main thread's GPU besides the router's 1,016 to 1,304.
+
+**The edits' checks** (`tools/edits.report.preview.ts` on the generator-27 sites with seed 4's `portal63` added as a window, `tools/out/wp293a/{before,after}/edits/`; the portals' windows are the record's own, so they grow with the bores):
+
+| check                                                     | 1983 before      | 1983 after       | 4 before          | 4 after           | 27 before         | 27 after       | 7 before         | 7 after           |
+| --------------------------------------------------------- | ---------------- | ---------------- | ----------------- | ----------------- | ----------------- | -------------- | ---------------- | ----------------- |
+| bores (windows)                                           | 28 (82)          | 115 (256)        | 35 (96)           | 127 (281)         | 12 (51)           | 31 (89)        | 29 (85)          | 95 (217)          |
+| spikes (at portals)                                       | 107 (88)         | 431 (415)        | 121 (97)          | 315 (298)         | 43 (18)           | 57 (41)        | 116 (90)         | 258 (242)         |
+| spikes at the other sites                                 | 19 of 26         | 16 of 26         | 24 of 26          | 17 of 27          | 25 of 27          | 16 of 27       | 26 of 27         | 16 of 27          |
+| steps, worst (m)                                          | 0, 0             | 0, 0             | 36, 0.52          | 0, 0              | 0, 0              | 0, 0           | 0, 0             | 64, 0.43          |
+| road > 1 m off design: mouths / junctions / elsewhere (m) | 84/2223/5268     | 1680/6936/9759   | 181/2708/4486     | 390/7002/10292    | 238/2523/2737     | 294/4374/4595  | 100/2944/5468    | 614/4836/11883    |
+| worst off: mouths / junctions / elsewhere (m)             | 15.84/5.01/24.78 | 35.84/14.1/24.67 | 26.03/14.71/27.63 | 27.48/14.79/31.67 | 23.46/13.77/24.84 | 26.29/18.93/24 | 13.01/7.95/24.83 | 21.11/22.43/23.43 |
+| channels raised                                           | 0                | 0                | 0                 | 0                 | 0                 | 0              | 0                | 0                 |
+| cover: stations under 8 m, breached (of)                  | 7, 0 (712)       | 1, 0 (1137)      | 80, 0 (1634)      | 1, 0 (2127)       | 7, 0 (240)        | 0, 0 (94)      | 29, 0 (688)      | 2, 0 (1029)       |
+
+- _Seed 4's `portal63`_ (link 455): before, 36 steps up to 0.52 m (corridors) and spikes to a 46 m break; after, no bore there, the road climbs the spur in a shallow cut, and the window at the same place has no step and two creases (worst break 3.1). The renders in `portal63/` show the stepped bank gone.
+- _Seed 7's `portal174`_ (link 714): a new hairpin of the same kind, 64 steps up to 0.43 m (other corridors), where generator 27 had no bore.
+- The road on the ground off its design by more than 1 m grows two to three times, most at the new mouths and at junctions (D-563); seed 1983's worst, 35.8 m, at link 596's mouths. The worst away from mouths and junctions stay at the same places as before (24 to 32 m).
+- No channel is raised, no bore's cover is breached, and the spikes at the benchmark sites fall on every seed.
