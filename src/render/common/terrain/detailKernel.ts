@@ -874,16 +874,16 @@ export function detailJob(
     if (e)
       words.set(
         [
-          editsAt + e.corridorAt,
-          e.groups,
+          editsAt + e.nudgeAt,
+          e.nudges,
+          editsAt + e.formAt,
+          e.forms,
+          editsAt + e.gradeAt,
+          e.grades,
+          editsAt + e.holdAt,
+          e.holds,
           editsAt + e.channelAt,
           e.channels,
-          editsAt + e.boreAt,
-          e.bores,
-          editsAt + e.mouthAt,
-          e.mouths,
-          editsAt + e.padAt,
-          e.pads,
         ],
         lo,
       );

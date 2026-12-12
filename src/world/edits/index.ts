@@ -6,12 +6,34 @@ export { CORRIDOR_BANKS, corridorAt, corridorSegments } from './corridor';
 export type { CorridorEdit } from './corridor';
 export { gradeBlend, padWeight, preparePad } from './pad';
 export type { PadEdit, PreparedPad } from './pad';
+export { CORRIDOR_MAX_SEGMENT, CORRIDOR_MIN_LEVEL, TerrainEdits } from './terrainEdits';
 export {
-  CORRIDOR_INDEX_LEVEL,
-  CORRIDOR_MAX_SEGMENT,
-  CORRIDOR_MIN_LEVEL,
-  TerrainEdits,
-} from './terrainEdits';
+  BLEND_CODE,
+  CATCH,
+  EDIT_MIN_LEVEL,
+  EditStack,
+  LAYER,
+  MEDIAL,
+  STACK_INDEX_LEVEL,
+} from './stack';
+export type {
+  Blend,
+  EditOperator,
+  Falloff,
+  Footprint,
+  Layer,
+  Ramp,
+  Shoulder,
+  Target,
+} from './stack';
+export {
+  boreHoldOperator,
+  CATCH_EXTEND,
+  corridorOperator,
+  mouthOperator,
+  PAD_PRIORITY,
+  padOperator,
+} from './operators';
 export type { EditFn, TerrainEditsOptions, TileEditLists } from './terrainEdits';
 export { EDITS_WGSL, packAnchorEdits } from './gpuEdits';
 export type { AnchorEdits } from './gpuEdits';

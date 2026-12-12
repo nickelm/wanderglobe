@@ -1,0 +1,1105 @@
+/**
+ * The edit stack (P-042, D-491, WP-2.92): every change to the terrain's surface beyond the
+ * tile kernel's own synthesis is an **operator** — a footprint given as a signed distance
+ * field, a target height, a blend mode and a falloff — and the final ground is the base
+ * surface followed by the operators in five fixed **layers**:
+ *
+ * | layer          | operators today                                   | within the layer          |
+ * | -------------- | ------------------------------------------------- | ------------------------- |
+ * | 1 landform     | none yet (the director's nudges, D-045)           | min, max, add             |
+ * | 2 formations   | road corridors, the mouths' cones, pads           | painted by priority       |
+ * | 3 grading      | the mouths' terraform (D-475)                     | min, max, add             |
+ * | 4 holds        | the bores' rock hold (D-476)                      | min, max, add             |
+ * | 5 protection   | the carved river channels                         | min toward the base       |
+ *
+ * **Within a layer the result never depends on the operators' order.** Formations are
+ * painted like layers of paint (P-042's continuous blend): by priority, lowest first, each
+ * priority's weighted mean target pulling the ground so far in proportion to
+ * W = 1 − Π(1 − w), so an operator fading out hands the ground back to what lies beneath it.
+ * In the other layers every operator acts on the layer's input, and the layer keeps the
+ * deepest cut, the highest raise and the sum of the offsets. Protection is last, so no
+ * operator can raise the ground inside a carved channel.
+ *
+ * **Footprints** (`Footprint`): a spline with a station and an offset (roads, mouths' cones,
+ * the bores' lines), a polygon (pads), a disc with an anisotropic radius (the mouths'
+ * terraform), a capsule, and the river index's channels. **Targets**: a design profile per
+ * spline point (running on at its grade past the ends), a plane with a tilt, an offset, the
+ * base itself, and the mouth's cone. **Blends**: `set`, `add`, `max`, `min`, `smax`, `smin`
+ * (P-042's polynomial smooth max of radius `k`, between the ground and the target).
+ *
+ * **A spline's station is continuous** (the medial blend, D-518): where two branches of one
+ * spline lie within reach of a point — the inside of a bend, a switchback's two legs — the
+ * operator blends their targets over a band about their medial line, by the difference of
+ * their signed distances, instead of switching at once to the nearer one. Away from those
+ * bands the nearest point decides, as it always did.
+ *
+ * **No forced fade** (D-519): a shoulder whose bank has not met the base ground by the
+ * operator's reach keeps its full weight while its displacement passes `CATCH.hi`, out to
+ * `CATCH.extend` m further: the catch line is found per station on the ground the tile draws,
+ * and the forced fade is left only past that, where a structure belongs (WP-2.93).
+ *
+ * **Baked** (D-500): `EditStack` flattens the operators once into fixed records (a header
+ * per operator, a segment table for the splines) and lists them per level-6 tile; the tiles,
+ * the CPU twin (`evaluate`) and the GPU twin (gpuEdits.ts) read the same records, and nothing
+ * at runtime solves, classifies or orders. Only land is edited: a height at or below the sea
+ * is returned unchanged.
+ */
+import {
+  childTiles,
+  neighborTile,
+  tileForDirection,
+  tileKey,
+  tileKeyString,
+  tileSampleDirection,
+  TILE_TEXELS,
+} from '../../core/tiles';
+import type { TileKey } from '../../core/tiles';
+import { Vec3d } from '../../core/vec3d';
+import { channelHold, channelsForTile } from './channels';
+import type { ChannelSource } from './channels';
+import { localFrame } from './frame';
+
+/** The five layers, in the order the stack applies them. */
+export const LAYER = { landform: 1, formation: 2, grading: 3, hold: 4, protection: 5 } as const;
+export type Layer = 1 | 2 | 3 | 4 | 5;
+
+/** A footprint: where an operator acts, as a signed distance (m, negative inside). */
+export type Footprint =
+  /** A polyline of unit directions with a half-width per point: its core is within the half-width. */
+  | {
+      kind: 'spline';
+      points: Float64Array;
+      halfWidth: Float64Array;
+      /** The station per point (m); the arc length from the first point by default. */
+      station?: Float64Array;
+      /** Longest chord (m, SPLINE_MAX_SEGMENT by default): longer ones are split. */
+      maxSegment?: number;
+    }
+  /** A polygon in the frame of `center` turned to `heading` (radians clockwise from north): ring
+   * of (along, across) pairs in meters, across positive to the right; corners rounded outward. */
+  | {
+      kind: 'polygon';
+      center: Readonly<Vec3d>;
+      heading: number;
+      ring: Float64Array;
+      cornerRadius: number;
+    }
+  /** A disc of `radius`; with `axis` (a unit tangent at the center), the radius eases to
+   * `radiusAlong` on the axis ahead of the center by the square of the angle's cosine. */
+  | {
+      kind: 'disc';
+      center: Readonly<Vec3d>;
+      radius: number;
+      axis?: Readonly<Vec3d>;
+      radiusAlong?: number;
+    }
+  /** A capsule: the segment a–b (unit directions) grown by `radius`. */
+  | { kind: 'capsule'; a: Readonly<Vec3d>; b: Readonly<Vec3d>; radius: number };
+
+/** A target height. */
+export type Target =
+  /** A design height per spline point, run on at `extend` (m/m outward) past the first and last. */
+  | { kind: 'profile'; z: Float64Array; extend?: readonly [number, number] }
+  /** A plane through the footprint's center at `z`, rising `tilt` m/m along its frame (along, across). */
+  | { kind: 'plane'; z: number; tilt?: readonly [number, number] }
+  /** The ground so far, moved by `delta` m. */
+  | { kind: 'offset'; delta: number }
+  /** The base surface, before every operator (protection). */
+  | { kind: 'base' }
+  /**
+   * The mouth's cone (D-475): `z` over the disc's `flat` radius, rising beyond it at `across`
+   * m/m across the axis easing to `along` on it (by the square of the angle's cosine), plus
+   * `back` m/m behind the center and `ahead` m/m in front of it along the axis.
+   */
+  | {
+      kind: 'cone';
+      z: number;
+      flat: number;
+      across: number;
+      along: number;
+      back: number;
+      ahead: number;
+    };
+
+export type Blend = 'set' | 'add' | 'max' | 'min' | 'smax' | 'smin';
+
+/** The weight across the footprint: 1 out to `inner`, 0 from `outer` (signed distance, m). */
+export interface Falloff {
+  inner: number;
+  outer: number;
+  /** `smooth` fades by a smoothstep, `smoother` by a smootherstep (pads, C²). */
+  curve?: 'smooth' | 'smoother';
+}
+
+/** A ramp along a spline's station: 0 before `from`, 1 from `from + length` to `to − length`. */
+export interface Ramp {
+  from: number;
+  to: number;
+  length: number;
+}
+
+/**
+ * A spline's banks beyond its core: the profile's height held between the fill bank below,
+ * falling 1 m per `fillRun` m, and the cut bank above, rising 1 m per `cutRun` m.
+ */
+export interface Shoulder {
+  fillRun: number;
+  cutRun: number;
+  /** How far past the falloff's outer edge a bank that has not met the ground keeps its
+   * weight (m, D-519); 0 keeps the falloff as it is. */
+  catchExtend?: number;
+  /** The fade past the catch line's extension (m). */
+  catchFade?: number;
+}
+
+export interface EditOperator {
+  layer: Layer;
+  /** Within the formations, higher priorities paint over lower ones. */
+  priority: number;
+  source: {
+    kind: 'road' | 'mouth' | 'gorge' | 'pad' | 'bench' | 'hold' | 'terraform' | 'nudge' | 'wonder';
+    ref: number;
+  };
+  footprint: Footprint;
+  target: Target;
+  blend: Blend;
+  /** The smooth radius of `smax` and `smin` (m). */
+  k?: number;
+  falloff: Falloff;
+  ramp?: Ramp;
+  shoulder?: Shoulder;
+  /** What the operator lays bare (`cover`): the formation's edge (`edge`), or its weight (`weight`). */
+  cover?: 'edge' | 'weight';
+}
+
+/** The medial blend (D-518): its band's width is `base + share` × the signed distance (m). */
+export const MEDIAL = {
+  base: 1,
+  share: 0.25,
+  /** How close to a shared vertex a clamped candidate yields to its neighbor (m). */
+  gate: 0.1,
+  /** The least weight of a candidate inside the band (keeps the blend's sum positive). */
+  floor: 1e-4,
+};
+
+/** No forced fade (D-519): a bank keeps its weight while it stands more than `hi` m off the
+ * base ground, fading from `hi` to `lo`. */
+export const CATCH = { lo: 0.15, hi: 0.3 };
+
+/** Coarsest tile level the stack edits: level-5 vertices are about 380 m apart. */
+export const EDIT_MIN_LEVEL = 5;
+/** The level of the baked lists (D-500). */
+export const STACK_INDEX_LEVEL = 6;
+/** Longest spline segment (m): longer ones are split, so a chord sags at most L² / 8R. */
+export const SPLINE_MAX_SEGMENT = 500;
+
+/** Codes in the records (the GPU twin reads the same). */
+export const FOOTPRINT_CODE = { spline: 0, polygon: 1, disc: 2, capsule: 3 } as const;
+export const BLEND_CODE = { set: 0, add: 1, max: 2, min: 3, smax: 4, smin: 5 } as const;
+export const TARGET_CODE = { profile: 0, plane: 1, offset: 2, base: 3, cone: 4 } as const;
+export const COVER_CODE = { none: 0, edge: 1, weight: 2 } as const;
+
+/**
+ * An operator's header (OP_HEAD values): footprint, blend, priority, count (segments or ring
+ * corners), falloff inner, outer, curve (0 smooth, 1 smoother), k, target kind, fill run,
+ * cut run (0: no shoulder), the catch's outer edge, its fade, the ramp's from, to and length
+ * (length 0: none), cover; then OP_PARAMS target values: plane z, tilt along, tilt across /
+ * offset delta / cone z, flat, across, along, back, ahead; then, for the footprints other
+ * than splines, OP_GEOMETRY values: the center (unit direction), the frame's along and
+ * across unit tangents, four shape values (polygon: corner radius; disc: radius, radius
+ * along; capsule: length, radius), then the polygon's ring.
+ */
+export const OP_HEAD = 18;
+export const OP_PARAMS = 6;
+export const OP_GEOMETRY = 13;
+
+/**
+ * Values per spline segment: a.xyz, b.xyz (unit directions), zA, zB, half-widths at a and b,
+ * stations at a and b, the previous segment's and the next one's unit chord directions (0
+ * where none), the profile's grades past a (first segment) and past b (last), the operator.
+ */
+export const SEG_FIELDS = 23;
+
+function smoothstep(a: number, b: number, x: number): number {
+  if (b <= a) return x < a ? 0 : 1;
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+}
+
+function smootherstep(a: number, b: number, x: number): number {
+  if (b <= a) return x < a ? 0 : 1;
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * t * (t * (t * 6 - 15) + 10);
+}
+
+/** P-042's polynomial smooth max of radius k (k = 0: the max). */
+export function smax(a: number, b: number, k: number): number {
+  if (k <= 0) return Math.max(a, b);
+  const q = Math.max(k - Math.abs(a - b), 0);
+  return Math.max(a, b) + (q * q) / (4 * k);
+}
+
+export function smin(a: number, b: number, k: number): number {
+  return -smax(-a, -b, k);
+}
+
+/** The ground after one operator of weight `w` and target `t` over `e`. */
+export function blendHeight(code: number, e: number, t: number, w: number, k: number): number {
+  switch (code) {
+    // `add` moves the ground by the target's offset from it, as `set` does, but sums with the
+    // other offsets of its layer instead of competing with the cuts and raises.
+    case BLEND_CODE.set:
+    case BLEND_CODE.add:
+      return e + w * (t - e);
+    case BLEND_CODE.max:
+      return e + w * Math.max(0, t - e);
+    case BLEND_CODE.min:
+      return e - w * Math.max(0, e - t);
+    case BLEND_CODE.smax:
+      return e + w * (smax(e, t, k) - e);
+    default:
+      return e + w * (smin(e, t, k) - e);
+  }
+}
+
+/** A tile's lists: the pieces (operator records and spline segments) and the channels. */
+export interface StackLists {
+  /** Piece ids in stack order. */
+  pieces: Int32Array;
+  /** Protected channel segments (the river index's), listed on first need. */
+  channels: () => readonly number[];
+}
+
+/** One operator's evaluation: its target, weight and what it lays bare. */
+interface OpOut {
+  target: number;
+  weight: number;
+  cover: number;
+}
+
+const NONE: OpOut = { target: 0, weight: 0, cover: 0 };
+
+/** The bounding cap of tile `k` with its border: center and angular radius. */
+export function tileCap(k: TileKey): { c: Vec3d; angle: number } {
+  const c = tileSampleDirection(k, TILE_TEXELS / 2, TILE_TEXELS / 2);
+  let capCos = 1;
+  const corner = new Vec3d();
+  for (const [sx, sy] of [
+    [-2, -2],
+    [TILE_TEXELS + 2, -2],
+    [-2, TILE_TEXELS + 2],
+    [TILE_TEXELS + 2, TILE_TEXELS + 2],
+  ] as const) {
+    tileSampleDirection(k, sx, sy, corner);
+    capCos = Math.min(capCos, c.dot(corner));
+  }
+  return { c, angle: Math.acos(Math.min(1, capCos)) };
+}
+
+/** The (along, across) frame at `center` turned to `heading` (radians clockwise from north). */
+export function headingFrame(center: Readonly<Vec3d>, heading: number): { u: Vec3d; v: Vec3d } {
+  const { east, north } = localFrame(center);
+  const s = Math.sin(heading);
+  const k = Math.cos(heading);
+  return {
+    u: east.clone().scale(s).addScaled(north, k),
+    v: east.clone().scale(k).addScaled(north, -s),
+  };
+}
+
+/** The operators, baked: fixed records, a segment table and the per-tile lists. */
+export class EditStack {
+  readonly radius: number;
+  /** The operators' records, in stack order (`opAt` gives each one's start). */
+  readonly ops: Float64Array;
+  readonly opAt: Int32Array;
+  readonly opLayer: Uint8Array;
+  /** How far beyond its core an operator can act (m): its reach, catch and medial band. */
+  readonly opReach: Float64Array;
+  readonly opSource: readonly EditOperator['source'][];
+  /** Spline segments (SEG_FIELDS each), in stack order. */
+  readonly seg: Float64Array;
+  /** Per piece: its operator and its segment (−1 for operators other than splines). */
+  readonly pieceOp: Int32Array;
+  readonly pieceSeg: Int32Array;
+  /** Per piece: a bounding cap's center (unit direction) and angular radius. */
+  private readonly pieceCap: Float64Array;
+  private readonly index = new Map<string, Int32Array>();
+  readonly channels: ChannelSource | null;
+
+  constructor(radius: number, operators: readonly EditOperator[], channels: ChannelSource | null) {
+    this.radius = radius;
+    this.channels = channels;
+    // Stack order: by layer, then priority, then as given (a stable sort).
+    const order = operators
+      .map((op, i) => ({ op, i }))
+      .sort((a, b) => a.op.layer - b.op.layer || a.op.priority - b.op.priority || a.i - b.i)
+      .map((x) => x.op);
+    const ops: number[] = [];
+    const opAt: number[] = [];
+    const layers: number[] = [];
+    const reach: number[] = [];
+    const seg: number[] = [];
+    const pieceOp: number[] = [];
+    const pieceSeg: number[] = [];
+    const caps: number[] = [];
+    order.forEach((op, id) => {
+      validateOperator(op);
+      opAt.push(ops.length);
+      layers.push(op.layer);
+      const r = this.record(op, ops, seg, id, pieceOp, pieceSeg, caps);
+      reach.push(r);
+    });
+    this.ops = Float64Array.from(ops);
+    this.opAt = Int32Array.from(opAt);
+    this.opLayer = Uint8Array.from(layers);
+    this.opReach = Float64Array.from(reach);
+    this.opSource = order.map((o) => o.source);
+    this.seg = Float64Array.from(seg);
+    this.pieceOp = Int32Array.from(pieceOp);
+    this.pieceSeg = Int32Array.from(pieceSeg);
+    this.pieceCap = Float64Array.from(caps);
+    this.buildIndex();
+  }
+
+  get operatorCount(): number {
+    return this.opAt.length;
+  }
+
+  get pieceCount(): number {
+    return this.pieceOp.length;
+  }
+
+  /** Writes operator `op` (number `id`) into the records; returns its reach beyond its core (m). */
+  private record(
+    op: EditOperator,
+    ops: number[],
+    seg: number[],
+    id: number,
+    pieceOp: number[],
+    pieceSeg: number[],
+    caps: number[],
+  ): number {
+    const R = this.radius;
+    const f = op.footprint;
+    const t = op.target;
+    const sh = op.shoulder;
+    const outer = op.falloff.outer;
+    const catchOuter = sh && (sh.catchExtend ?? 0) > 0 ? outer + sh.catchExtend! : outer;
+    const catchFade = sh?.catchFade ?? 0;
+    const far = Math.max(outer, catchOuter);
+    // The medial band can reach a segment this much farther than the nearest one.
+    const band = MEDIAL.base + MEDIAL.share * Math.max(0, far);
+    const head = [
+      FOOTPRINT_CODE[f.kind],
+      BLEND_CODE[op.blend],
+      op.priority,
+      f.kind === 'spline' ? f.halfWidth.length - 1 : f.kind === 'polygon' ? f.ring.length / 2 : 0,
+      op.falloff.inner,
+      outer,
+      op.falloff.curve === 'smoother' ? 1 : 0,
+      op.k ?? 0,
+      TARGET_CODE[t.kind],
+      sh?.fillRun ?? 0,
+      sh?.cutRun ?? 0,
+      catchOuter,
+      catchFade,
+      op.ramp?.from ?? 0,
+      op.ramp?.to ?? 0,
+      op.ramp?.length ?? 0,
+      COVER_CODE[op.cover ?? 'none'],
+      0,
+    ];
+    const params = [0, 0, 0, 0, 0, 0];
+    if (t.kind === 'plane') params.splice(0, 3, t.z, t.tilt?.[0] ?? 0, t.tilt?.[1] ?? 0);
+    else if (t.kind === 'offset') params[0] = t.delta;
+    else if (t.kind === 'cone')
+      params.splice(0, 6, t.z, t.flat, t.across, t.along, t.back, t.ahead);
+    ops.push(...head, ...params);
+    if (f.kind === 'spline') {
+      if (t.kind !== 'profile' && t.kind !== 'offset' && t.kind !== 'base')
+        throw new Error('edit stack: a spline takes a profile, an offset or the base');
+      return this.recordSpline(f, t, seg, id, pieceOp, pieceSeg, caps, far, band);
+    }
+    if (t.kind === 'profile') throw new Error('edit stack: a profile needs a spline');
+    // The frame: the center, the along and across tangents, the shape.
+    let center: Vec3d;
+    let u: Vec3d;
+    let v: Vec3d;
+    const shape = [0, 0, 0, 0];
+    let bound: number;
+    if (f.kind === 'polygon') {
+      center = new Vec3d(f.center.x, f.center.y, f.center.z);
+      ({ u, v } = headingFrame(center, f.heading));
+      shape[0] = f.cornerRadius;
+      bound = 0;
+      for (let i = 0; i < f.ring.length; i += 2)
+        bound = Math.max(bound, Math.hypot(f.ring[i]!, f.ring[i + 1]!));
+      bound += f.cornerRadius;
+    } else if (f.kind === 'disc') {
+      center = new Vec3d(f.center.x, f.center.y, f.center.z);
+      if (f.axis) {
+        u = new Vec3d(f.axis.x, f.axis.y, f.axis.z);
+        v = center.clone().cross(u).normalize();
+      } else {
+        const fr = localFrame(center);
+        u = fr.north;
+        v = fr.east;
+      }
+      shape[0] = f.radius;
+      shape[1] = f.radiusAlong ?? f.radius;
+      bound = Math.max(shape[0], shape[1]);
+    } else {
+      center = new Vec3d(f.a.x, f.a.y, f.a.z);
+      const b = new Vec3d(f.b.x, f.b.y, f.b.z);
+      const len = center.distanceTo(b) * R;
+      u = b.clone().sub(center);
+      // The capsule's axis in the tangent plane at a.
+      u.addScaled(center, -u.dot(center));
+      if (u.lengthSq() < 1e-30) u = localFrame(center).north;
+      u.normalize();
+      v = center.clone().cross(u).normalize();
+      shape[0] = len;
+      shape[1] = f.radius;
+      bound = len + f.radius;
+    }
+    ops.push(center.x, center.y, center.z, u.x, u.y, u.z, v.x, v.y, v.z, ...shape);
+    if (f.kind === 'polygon') ops.push(...f.ring);
+    pieceOp.push(id);
+    pieceSeg.push(-1);
+    const c =
+      f.kind === 'capsule'
+        ? center
+            .clone()
+            .add(new Vec3d(f.b.x, f.b.y, f.b.z))
+            .normalize()
+        : center;
+    const capR = f.kind === 'capsule' ? bound / 2 + f.radius : bound;
+    caps.push(c.x, c.y, c.z, (capR + far) / R);
+    return bound + far;
+  }
+
+  private recordSpline(
+    f: Extract<Footprint, { kind: 'spline' }>,
+    t: Extract<Target, { kind: 'profile' | 'offset' | 'base' }>,
+    seg: number[],
+    id: number,
+    pieceOp: number[],
+    pieceSeg: number[],
+    caps: number[],
+    far: number,
+    band: number,
+  ): number {
+    const R = this.radius;
+    const n = f.halfWidth.length;
+    if (f.points.length !== n * 3 || n < 2) throw new Error(`edit stack: a spline of ${n} points`);
+    if (t.kind === 'profile' && t.z.length !== n)
+      throw new Error('edit stack: a profile per point');
+    // Split long chords (they sag L² / 8R under the sphere), interpolating every value.
+    const pts: Vec3d[] = [];
+    const z: number[] = [];
+    const hw: number[] = [];
+    const st: number[] = [];
+    const a = new Vec3d();
+    const b = new Vec3d();
+    let s = 0;
+    for (let i = 0; i < n; i++) {
+      b.set(f.points[i * 3]!, f.points[i * 3 + 1]!, f.points[i * 3 + 2]!);
+      const zi = t.kind === 'profile' ? t.z[i]! : 0;
+      if (i > 0) {
+        const len = a.distanceTo(b) * R;
+        const parts = Math.ceil(len / (f.maxSegment ?? SPLINE_MAX_SEGMENT));
+        const z0 = t.kind === 'profile' ? t.z[i - 1]! : 0;
+        const s0 = f.station ? f.station[i - 1]! : s;
+        const s1 = f.station ? f.station[i]! : s + len;
+        for (let k = 1; k < parts; k++) {
+          const q = k / parts;
+          pts.push(
+            new Vec3d(
+              a.x + (b.x - a.x) * q,
+              a.y + (b.y - a.y) * q,
+              a.z + (b.z - a.z) * q,
+            ).normalize(),
+          );
+          z.push(z0 + (zi - z0) * q);
+          hw.push(f.halfWidth[i - 1]! + (f.halfWidth[i]! - f.halfWidth[i - 1]!) * q);
+          st.push(s0 + (s1 - s0) * q);
+        }
+        s += len;
+      }
+      pts.push(b.clone());
+      z.push(zi);
+      hw.push(f.halfWidth[i]!);
+      st.push(f.station ? f.station[i]! : s);
+      a.copy(b);
+    }
+    const m = pts.length - 1;
+    const dirs: Vec3d[] = [];
+    for (let i = 0; i < m; i++) dirs.push(pts[i + 1]!.clone().sub(pts[i]!).normalize());
+    const ext = t.kind === 'profile' ? (t.extend ?? [0, 0]) : [0, 0];
+    let widest = 0;
+    for (const w of hw) widest = Math.max(widest, w);
+    const reach = widest + far + band;
+    for (let i = 0; i < m; i++) {
+      const p = pts[i]!;
+      const q = pts[i + 1]!;
+      const prev = i > 0 ? dirs[i - 1]! : null;
+      const next = i + 1 < m ? dirs[i + 1]! : null;
+      pieceOp.push(id);
+      pieceSeg.push(seg.length / SEG_FIELDS);
+      seg.push(
+        p.x,
+        p.y,
+        p.z,
+        q.x,
+        q.y,
+        q.z,
+        z[i]!,
+        z[i + 1]!,
+        hw[i]!,
+        hw[i + 1]!,
+        st[i]!,
+        st[i + 1]!,
+        prev?.x ?? 0,
+        prev?.y ?? 0,
+        prev?.z ?? 0,
+        next?.x ?? 0,
+        next?.y ?? 0,
+        next?.z ?? 0,
+        i === 0 ? ext[0]! : 0,
+        i === m - 1 ? ext[1]! : 0,
+        id,
+        0,
+        0,
+      );
+      const c = p.clone().add(q).normalize();
+      const half = (p.distanceTo(q) * R) / 2;
+      caps.push(c.x, c.y, c.z, (half + reach) / R);
+    }
+    return reach;
+  }
+
+  /** The per-tile lists at STACK_INDEX_LEVEL: every piece whose cap meets a tile's cap. */
+  private buildIndex(): void {
+    const n = this.pieceOp.length;
+    const lists = new Map<string, number[]>();
+    const capOf = new Map<string, { c: Vec3d; angle: number }>();
+    const d = new Vec3d();
+    const L = STACK_INDEX_LEVEL;
+    for (let p = 0; p < n; p++) {
+      d.set(this.pieceCap[p * 4]!, this.pieceCap[p * 4 + 1]!, this.pieceCap[p * 4 + 2]!);
+      const angle = this.pieceCap[p * 4 + 3]!;
+      const home = tileForDirection(d, L);
+      // A piece reaches at most a few hundred meters; a level-6 tile is about 12 km.
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++) {
+          const k = dx === 0 && dy === 0 ? home : neighborTile(home, dx, dy);
+          const key = tileKeyString(k);
+          let cap = capOf.get(key);
+          if (!cap) capOf.set(key, (cap = tileCap(k)));
+          const between = Math.acos(Math.min(1, cap.c.dot(d)));
+          if (between > cap.angle + angle) continue;
+          let list = lists.get(key);
+          if (!list) lists.set(key, (list = []));
+          if (list[list.length - 1] !== p) list.push(p);
+        }
+    }
+    for (const [key, list] of lists) this.index.set(key, Int32Array.from(list));
+  }
+
+  /** The pieces that reach tile `t` (any level from EDIT_MIN_LEVEL), in stack order. */
+  piecesForTile(t: TileKey): Int32Array {
+    if (this.pieceOp.length === 0 || t.level < EDIT_MIN_LEVEL) return EMPTY;
+    if (t.level < STACK_INDEX_LEVEL) {
+      // The union of the level-6 lists under the tile.
+      const seen = new Set<number>();
+      const under = (k: TileKey): void => {
+        if (k.level === STACK_INDEX_LEVEL) {
+          for (const p of this.index.get(tileKeyString(k)) ?? EMPTY) seen.add(p);
+        } else for (const c of childTiles(k)) under(c);
+      };
+      under(t);
+      return this.filterByCap(Int32Array.from([...seen].sort((a, b) => a - b)), t);
+    }
+    const shift = t.level - STACK_INDEX_LEVEL;
+    const anc = tileKey(t.face, STACK_INDEX_LEVEL, t.x >> shift, t.y >> shift);
+    const list = this.index.get(tileKeyString(anc)) ?? EMPTY;
+    return shift === 0 ? list : this.filterByCap(list, t);
+  }
+
+  /** The level-6 tile of a point (whose lists a point query reads). */
+  tileAt(dir: Readonly<Vec3d>): TileKey {
+    return tileForDirection(dir, STACK_INDEX_LEVEL);
+  }
+
+  /** The pieces of a point's level-6 tile (what a point query evaluates). */
+  piecesAt(dir: Readonly<Vec3d>): Int32Array {
+    if (this.pieceOp.length === 0) return EMPTY;
+    return this.index.get(tileKeyString(tileForDirection(dir, STACK_INDEX_LEVEL))) ?? EMPTY;
+  }
+
+  private filterByCap(list: Int32Array, t: TileKey): Int32Array {
+    if (list.length === 0) return list;
+    const { c, angle } = tileCap(t);
+    const out: number[] = [];
+    for (const p of list) {
+      const o = p * 4;
+      const dot =
+        c.x * this.pieceCap[o]! + c.y * this.pieceCap[o + 1]! + c.z * this.pieceCap[o + 2]!;
+      if (Math.acos(Math.min(1, dot)) <= angle + this.pieceCap[o + 3]!) out.push(p);
+    }
+    return out.length === list.length ? list : Int32Array.from(out);
+  }
+
+  /** The protected channel segments near tile `t`, listed on first need. */
+  channelLister(t: TileKey): () => readonly number[] {
+    const src = this.channels;
+    if (!src) return () => [];
+    let ids: number[] | null = null;
+    return () => (ids ??= channelsForTile(src, t, this.radius));
+  }
+
+  /**
+   * The edited height at `dir` over the base height `h`, from the pieces `pieces` (in stack
+   * order) and the protected channel segments `channels` lists.
+   */
+  evaluate(
+    pieces: Int32Array,
+    channels: () => readonly number[],
+    dir: Readonly<Vec3d>,
+    h: number,
+  ): number {
+    if (h <= 0) return h;
+    let e = h;
+    let i = 0;
+    const n = pieces.length;
+    while (i < n) {
+      const layer = this.opLayer[this.pieceOp[pieces[i]!]!]!;
+      let j = i;
+      while (j < n && this.opLayer[this.pieceOp[pieces[j]!]!] === layer) j++;
+      e =
+        layer === LAYER.formation
+          ? this.paint(pieces, i, j, dir, e, h)
+          : this.minMax(pieces, i, j, dir, e, h);
+      i = j;
+    }
+    if (e > h && this.channels) {
+      const ids = channels();
+      if (ids.length > 0) {
+        const hold = channelHold(this.channels.segments, ids, dir, this.radius);
+        if (hold > 0) e -= hold * (e - h);
+      }
+    }
+    return e;
+  }
+
+  /** How much of the ground at `dir` is bare formation: 1 on a pad or a road's bed. */
+  cover(pieces: Int32Array, dir: Readonly<Vec3d>): number {
+    let c = 0;
+    for (let i = 0; i < pieces.length;) {
+      const op = this.pieceOp[pieces[i]!]!;
+      let j = i;
+      while (j < pieces.length && this.pieceOp[pieces[j]!] === op) j++;
+      if (this.ops[this.opAt[op]! + 16]! !== COVER_CODE.none) {
+        const out = this.op(op, pieces, i, j, dir, 0, 0);
+        c = Math.max(c, out.cover);
+        if (c >= 1) return c;
+      }
+      i = j;
+    }
+    return c;
+  }
+
+  /** Layer 2: painted by priority, each priority's mean over the ground so far by W. */
+  private paint(
+    pieces: Int32Array,
+    i0: number,
+    i1: number,
+    dir: Readonly<Vec3d>,
+    e: number,
+    base: number,
+  ): number {
+    let num = 0;
+    let den = 0;
+    let keep = 1;
+    let prio = NaN;
+    let start = e;
+    for (let i = i0; i < i1;) {
+      const op = this.pieceOp[pieces[i]!]!;
+      let j = i;
+      while (j < i1 && this.pieceOp[pieces[j]!] === op) j++;
+      const o = this.opAt[op]!;
+      const p = this.ops[o + 2]!;
+      if (p !== prio) {
+        if (den > 0) e += (1 - keep) * (num / den - e);
+        num = 0;
+        den = 0;
+        keep = 1;
+        prio = p;
+        start = e;
+      }
+      const out = this.op(op, pieces, i, j, dir, start, base);
+      if (out.weight > 0) {
+        // Every blend paints the height it would leave at full weight.
+        const goal = blendHeight(this.ops[o + 1]!, start, out.target, 1, this.ops[o + 7]!);
+        num += out.weight * goal;
+        den += out.weight;
+        keep *= 1 - out.weight;
+      }
+      i = j;
+    }
+    if (den > 0) e += (1 - keep) * (num / den - e);
+    return e;
+  }
+
+  /** Layers 1, 3 and 4: each operator on the layer's input; the deepest cut, the highest raise, the sum of the offsets. */
+  private minMax(
+    pieces: Int32Array,
+    i0: number,
+    i1: number,
+    dir: Readonly<Vec3d>,
+    e: number,
+    base: number,
+  ): number {
+    let lo = 0;
+    let hi = 0;
+    let add = 0;
+    for (let i = i0; i < i1;) {
+      const op = this.pieceOp[pieces[i]!]!;
+      let j = i;
+      while (j < i1 && this.pieceOp[pieces[j]!] === op) j++;
+      const o = this.opAt[op]!;
+      const out = this.op(op, pieces, i, j, dir, e, base);
+      if (out.weight > 0) {
+        const code = this.ops[o + 1]!;
+        const r = blendHeight(code, e, out.target, out.weight, this.ops[o + 7]!) - e;
+        if (code === BLEND_CODE.add) add += r;
+        else if (r < 0) lo = Math.min(lo, r);
+        else hi = Math.max(hi, r);
+      }
+      i = j;
+    }
+    return e + lo + hi + add;
+  }
+
+  /** Operator `op` at `dir` over its pieces i0..i1 of `pieces`, the ground so far `e`. */
+  private op(
+    op: number,
+    pieces: Int32Array,
+    i0: number,
+    i1: number,
+    dir: Readonly<Vec3d>,
+    e: number,
+    base: number,
+  ): OpOut {
+    const o = this.opAt[op]!;
+    const fp = this.ops[o]!;
+    return fp === FOOTPRINT_CODE.spline
+      ? this.spline(o, pieces, i0, i1, dir, e, base)
+      : this.shape(o, dir, e, base);
+  }
+
+  /** A spline operator: the medial blend of its branches (D-518), its shoulder, its catch. */
+  private spline(
+    o: number,
+    pieces: Int32Array,
+    i0: number,
+    i1: number,
+    dir: Readonly<Vec3d>,
+    e: number,
+    base: number,
+  ): OpOut {
+    const R = this.radius;
+    const ops = this.ops;
+    const seg = this.seg;
+    // Pass 1: the nearest signed distance.
+    let sdMin = Infinity;
+    for (let i = i0; i < i1; i++) {
+      const g = splineNear(seg, this.pieceSeg[pieces[i]!]!, dir, R);
+      if (g.sd < sdMin) sdMin = g.sd;
+    }
+    const outer = ops[o + 5]!;
+    const catchOuter = ops[o + 11]!;
+    if (!(sdMin < Math.max(outer, catchOuter))) return NONE;
+    const band = MEDIAL.base + MEDIAL.share * Math.max(0, sdMin);
+    const tk = ops[o + 8]!;
+    const fill = ops[o + 9]!;
+    const cut = ops[o + 10]!;
+    // Pass 2: the candidates within the band, weighted by their distance and their gate.
+    let sw = 0;
+    let st = 0;
+    let sz = 0;
+    let ss = 0;
+    let shw = 0;
+    let sp = 0;
+    for (let i = i0; i < i1; i++) {
+      const s = this.pieceSeg[pieces[i]!]!;
+      const g = splineNear(seg, s, dir, R);
+      if (g.sd >= sdMin + band) continue;
+      const w =
+        (1 - smoothstep(0, 1, (g.sd - sdMin) / band)) *
+        Math.max(MEDIAL.floor, gate(seg, s, dir, R, g));
+      if (w <= 0) continue;
+      let t: number;
+      if (tk === TARGET_CODE.profile) {
+        t = g.z;
+        if (g.sd > 0 && fill > 0) t = Math.min(Math.max(e, g.z - g.sd / fill), g.z + g.sd / cut);
+      } else if (tk === TARGET_CODE.offset) t = e + ops[o + OP_HEAD]!;
+      else t = base;
+      sw += w;
+      st += w * t;
+      sz += w * g.z;
+      ss += w * g.s;
+      shw += w * g.hw;
+      sp += w * g.past;
+    }
+    if (!(sw > 0)) return NONE;
+    const target = st / sw;
+    let weight = falloff(ops, o, sdMin);
+    // No forced fade (D-519): a bank off the base ground keeps its weight to the catch's edge,
+    // beside the spline only: past its own ends the road goes on as something else (a bore, a
+    // bridge, another corridor), and the hold fades over the catch's fade there.
+    if (catchOuter > outer && tk === TARGET_CODE.profile && fill > 0 && sdMin > 0) {
+      const z = sz / sw;
+      const onBase = Math.min(Math.max(base, z - sdMin / fill), z + sdMin / cut);
+      const catchFade = ops[o + 12]!;
+      const held =
+        smoothstep(CATCH.lo, CATCH.hi, Math.abs(onBase - base)) *
+        (1 - smoothstep(catchOuter - catchFade, catchOuter, sdMin)) *
+        (1 - smoothstep(0, catchFade, sp / sw));
+      weight = Math.max(weight, held);
+    }
+    const rampLen = ops[o + 15]!;
+    if (rampLen > 0) {
+      const s = ss / sw;
+      weight *= smoothstep(0, rampLen, s - ops[o + 13]!) * smoothstep(0, rampLen, ops[o + 14]! - s);
+    }
+    let cover = 0;
+    const cc = ops[o + 16]!;
+    if (cc === COVER_CODE.edge) {
+      const hw = shw / sw;
+      cover = 1 - smoothstep(0, Math.max(2, 0.5 * hw), sdMin);
+    } else if (cc === COVER_CODE.weight) cover = weight;
+    return { target, weight, cover };
+  }
+
+  /** A polygon, disc or capsule operator. */
+  private shape(o: number, dir: Readonly<Vec3d>, e: number, base: number): OpOut {
+    const R = this.radius;
+    const ops = this.ops;
+    const g = o + OP_HEAD + OP_PARAMS;
+    const dx = dir.x - ops[g]!;
+    const dy = dir.y - ops[g + 1]!;
+    const dz = dir.z - ops[g + 2]!;
+    const x = (dx * ops[g + 3]! + dy * ops[g + 4]! + dz * ops[g + 5]!) * R;
+    const y = (dx * ops[g + 6]! + dy * ops[g + 7]! + dz * ops[g + 8]!) * R;
+    const fp = ops[o]!;
+    let sd: number;
+    let r = 0;
+    let keep = 0;
+    if (fp === FOOTPRINT_CODE.polygon) {
+      sd = polygonDistance(ops, g + OP_GEOMETRY, ops[o + 3]!, x, y) - ops[g + 9]!;
+    } else if (fp === FOOTPRINT_CODE.disc) {
+      r = Math.hypot(x, y);
+      const bore = r > 1e-9 ? Math.max(0, x / r) : 0;
+      keep = bore * bore;
+      sd = r - (ops[g + 9]! + (ops[g + 10]! - ops[g + 9]!) * keep);
+    } else {
+      const len = ops[g + 9]!;
+      const t = Math.min(len, Math.max(0, x));
+      sd = Math.hypot(x - t, y) - ops[g + 10]!;
+    }
+    const weight = falloff(ops, o, sd);
+    if (weight <= 0) return NONE;
+    const p = o + OP_HEAD;
+    let target: number;
+    switch (ops[o + 8]!) {
+      case TARGET_CODE.plane:
+        target = ops[p]! + ops[p + 1]! * x + ops[p + 2]! * y;
+        break;
+      case TARGET_CODE.offset:
+        target = e + ops[p]!;
+        break;
+      case TARGET_CODE.base:
+        target = base;
+        break;
+      default: {
+        // The cone: about the disc's center, along its axis.
+        if (fp !== FOOTPRINT_CODE.disc) {
+          r = Math.hypot(x, y);
+          const bore = r > 1e-9 ? Math.max(0, x / r) : 0;
+          keep = bore * bore;
+        }
+        const slope = ops[p + 2]! + (ops[p + 3]! - ops[p + 2]!) * keep;
+        target =
+          ops[p]! +
+          Math.max(0, r - ops[p + 1]!) * slope +
+          Math.max(0, -x) * ops[p + 4]! +
+          Math.max(0, x) * ops[p + 5]!;
+      }
+    }
+    return {
+      target,
+      weight,
+      cover: ops[o + 16]! === COVER_CODE.weight ? weight : 0,
+    };
+  }
+
+  /**
+   * The spline operators of the formations at `dir`: each one's nearest station and signed
+   * distance (for the checks' causes). Within an operator's reach only.
+   */
+  splinesAt(dir: Readonly<Vec3d>): { op: number; station: number; sd: number }[] {
+    const pieces = this.piecesAt(dir);
+    const out: { op: number; station: number; sd: number }[] = [];
+    for (let i = 0; i < pieces.length;) {
+      const op = this.pieceOp[pieces[i]!]!;
+      let j = i;
+      while (j < pieces.length && this.pieceOp[pieces[j]!] === op) j++;
+      const o = this.opAt[op]!;
+      if (this.opLayer[op] === LAYER.formation && this.ops[o] === FOOTPRINT_CODE.spline) {
+        let best = Infinity;
+        let station = 0;
+        for (let k = i; k < j; k++) {
+          const g = splineNear(this.seg, this.pieceSeg[pieces[k]!]!, dir, this.radius);
+          if (g.sd < best) {
+            best = g.sd;
+            station = g.s;
+          }
+        }
+        if (best < this.ops[o + 5]!) out.push({ op, station, sd: best });
+      }
+      i = j;
+    }
+    return out;
+  }
+}
+
+const EMPTY = new Int32Array(0);
+
+/** The weight of the falloff at signed distance `sd`. */
+function falloff(ops: Float64Array, o: number, sd: number): number {
+  const inner = ops[o + 4]!;
+  const outer = ops[o + 5]!;
+  if (sd <= inner) return 1;
+  if (sd >= outer) return 0;
+  return ops[o + 6]! > 0 ? 1 - smootherstep(inner, outer, sd) : 1 - smoothstep(inner, outer, sd);
+}
+
+/** One spline segment at a point: signed distance, design height, station, half-width. */
+interface Near {
+  sd: number;
+  z: number;
+  s: number;
+  hw: number;
+  /** The point past b (+) or before a (+) along the segment's chord (m). */
+  overB: number;
+  overA: number;
+  /** How far the point lies past the spline's own end, beyond this segment's free end (m). */
+  past: number;
+}
+
+/**
+ * Segment `s` at `dir`: the nearest point's distance (the chord's, × R) less the half-width
+ * there, the design height there — past a spline's end, the end's run on at its grade along
+ * the segment's line (`extend`) — and the station, likewise.
+ */
+export function splineNear(seg: Float64Array, s: number, dir: Readonly<Vec3d>, R: number): Near {
+  const o = s * SEG_FIELDS;
+  const ax = seg[o]!;
+  const ay = seg[o + 1]!;
+  const az = seg[o + 2]!;
+  const bx = seg[o + 3]! - ax;
+  const by = seg[o + 4]! - ay;
+  const bz = seg[o + 5]! - az;
+  const px = dir.x - ax;
+  const py = dir.y - ay;
+  const pz = dir.z - az;
+  const len2 = bx * bx + by * by + bz * bz;
+  const raw = len2 > 1e-30 ? (px * bx + py * by + pz * bz) / len2 : 0;
+  const t = Math.min(1, Math.max(0, raw));
+  const d = Math.hypot(px - t * bx, py - t * by, pz - t * bz) * R;
+  const len = Math.sqrt(len2) * R;
+  let z = seg[o + 6]! + (seg[o + 7]! - seg[o + 6]!) * t;
+  let st = seg[o + 10]! + (seg[o + 11]! - seg[o + 10]!) * t;
+  let past = 0;
+  if (raw < 0 && seg[o + 12] === 0 && seg[o + 13] === 0 && seg[o + 14] === 0) {
+    z += seg[o + 18]! * -raw * len;
+    st += raw * len;
+    past = -raw * len;
+  } else if (raw > 1 && seg[o + 15] === 0 && seg[o + 16] === 0 && seg[o + 17] === 0) {
+    z += seg[o + 19]! * (raw - 1) * len;
+    st += (raw - 1) * len;
+    past = (raw - 1) * len;
+  }
+  const hw = seg[o + 8]! + (seg[o + 9]! - seg[o + 8]!) * t;
+  return { sd: d - hw, z, s: st, hw, overB: (raw - 1) * len, overA: -raw * len, past };
+}
+
+/**
+ * The gate of segment `s`'s candidate at a point (D-518): a candidate clamped at a vertex it
+ * shares with a neighbor whose own foot lies past the vertex (the neighbor is nearer: the
+ * inside of a bend, or a straight run on) yields to that neighbor, over `MEDIAL.gate` m, so
+ * only the local minima of the distance along the spline compete in the medial blend.
+ */
+function gate(seg: Float64Array, s: number, dir: Readonly<Vec3d>, R: number, g: Near): number {
+  const o = s * SEG_FIELDS;
+  const eps = MEDIAL.gate;
+  let w = 1;
+  // At b: the next segment's foot past b.
+  const nx = seg[o + 15]!;
+  const ny = seg[o + 16]!;
+  const nz = seg[o + 17]!;
+  if (nx !== 0 || ny !== 0 || nz !== 0) {
+    const rho =
+      ((dir.x - seg[o + 3]!) * nx + (dir.y - seg[o + 4]!) * ny + (dir.z - seg[o + 5]!) * nz) * R;
+    w *= 1 - smoothstep(0, eps, rho) * smoothstep(-eps, 0, g.overB);
+  }
+  // At a: the previous segment's foot before a.
+  const qx = seg[o + 12]!;
+  const qy = seg[o + 13]!;
+  const qz = seg[o + 14]!;
+  if (qx !== 0 || qy !== 0 || qz !== 0) {
+    const rho =
+      ((seg[o]! - dir.x) * qx + (seg[o + 1]! - dir.y) * qy + (seg[o + 2]! - dir.z) * qz) * R;
+    w *= 1 - smoothstep(0, eps, rho) * smoothstep(-eps, 0, g.overA);
+  }
+  return w;
+}
+
+/** The signed distance (m) from (x, y) to the polygon of `count` corners at `at` (x, y pairs). */
+function polygonDistance(
+  ops: Float64Array,
+  at: number,
+  count: number,
+  x: number,
+  y: number,
+): number {
+  let best = Infinity;
+  let inside = false;
+  for (let i = 0, j = count - 1; i < count; j = i++) {
+    const xi = ops[at + 2 * i]!;
+    const yi = ops[at + 2 * i + 1]!;
+    const xj = ops[at + 2 * j]!;
+    const yj = ops[at + 2 * j + 1]!;
+    const ex = xi - xj;
+    const ey = yi - yj;
+    const wx = x - xj;
+    const wy = y - yj;
+    const l2 = ex * ex + ey * ey;
+    const t = l2 > 0 ? Math.min(1, Math.max(0, (wx * ex + wy * ey) / l2)) : 0;
+    best = Math.min(best, Math.hypot(wx - t * ex, wy - t * ey));
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside ? -best : best;
+}
+
+/** Throws unless the operator is well formed. */
+export function validateOperator(op: EditOperator): void {
+  if (!(op.falloff.outer >= op.falloff.inner)) throw new Error('edit stack: falloff outer < inner');
+  if (op.layer === LAYER.protection) throw new Error('edit stack: protection is the channels');
+  if (op.blend === 'set' && op.layer !== LAYER.formation && op.layer !== LAYER.landform)
+    throw new Error('edit stack: set paints only in the formations and the landform');
+  if (op.shoulder && (!(op.shoulder.fillRun > 0) || !(op.shoulder.cutRun > 0)))
+    throw new Error('edit stack: a shoulder needs positive runs');
+}

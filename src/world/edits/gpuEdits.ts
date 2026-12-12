@@ -1,64 +1,63 @@
 /**
- * The GPU twin of the edits (WP-2.14b, D-079): `TerrainEdits.apply` and `cover` in WGSL, for the
- * kernel that writes the terrain's finest tiles on the GPU (render/common/terrain/detailKernel.ts).
- * The TypeScript in terrainEdits.ts, corridor.ts, channels.ts and pad.ts stays the reference, the
- * CPU twin every point query uses; a GPU test bounds the difference of the heights at a centimeter.
+ * The GPU twin of the edit stack (WP-2.14b, D-079, WP-2.92): `EditStack.evaluate` and `cover`
+ * in WGSL, for the kernel that writes the terrain's finest tiles on the GPU
+ * (render/common/terrain/detailKernel.ts). The TypeScript in stack.ts stays the reference, the
+ * CPU twin every point query uses; a GPU test bounds the difference of the heights at a
+ * centimeter.
  *
  * **Precision.** A unit direction in float32 is off by up to 6 · 10⁻⁸, 3 cm on the 500 km
  * planet, which a cutting's bank turns into 3 cm of height. So the GPU works in meters relative
  * to an **anchor** near the point: the kernel gives each vertex the offset from its anchor
- * (`cutLocal`, from angle differences, precise to about 10⁻⁶ of the offset), and the edits of
- * each anchor are packed here with their positions relative to it, subtracted in float64. An
+ * (`cutLocal`, from angle differences, precise to about 10⁻⁶ of the offset), and the operators
+ * of each anchor are packed here with their positions relative to it, subtracted in float64. An
  * anchor is a fixed point of a lattice chosen from the vertex's own position, so every tile
- * that shares a vertex computes it from the same numbers and gets the same bits.
+ * that shares a vertex computes it from the same numbers and gets the same bits: a piece that
+ * one tile lists and another does not lies out of reach of the vertex and adds nothing.
  *
- * **Layout.** One float32 chunk per job; per anchor, three lists of records (`AnchorEdits` gives
- * their offsets in the chunk and their counts):
- * - corridors by corridor, sorted by priority and then corridor as `applyTo` paints them: per
- *   corridor its priority and its segment count, then per segment SEG_WORDS: a and b relative
- *   to the anchor (m), zA, zB, halfWidth, fillRun, cutRun, reach, fade, and the grades past a
- *   and past b (`extend`, WP-2.91);
- * - protected channel segments, CHANNEL_WORDS each: a and b (m), the widths at a and b;
- * - the mouths' terraform (D-475), MOUTH_WORDS each: the apex relative to the anchor (m),
- *   the unit axis into the hill, the floor, the formation's half-width, the skirt, the fade,
- *   the road's climb out and the floor's climb in (WP-2.91);
- * - pads, PAD_WORDS each: the center relative to the anchor (m), the unit tangents along the
- *   heading and to its right, along0, along1, across0, across1, elevation, margin.
- * A list holds what can reach any point within `reach` m of the anchor, from the tile's own lists
- * (`TerrainEdits.tileLists`), so it holds everything `forTile` would apply at the tile's
- * vertices near that anchor.
+ * **Layout.** One float32 chunk per job; per anchor, five lists (`AnchorEdits` gives their
+ * offsets in the chunk and their counts): the operators of layers 1 to 4 in stack order, each
+ * an operator's record of stack.ts (OP_HEAD and OP_PARAMS values) followed, for a spline, by
+ * the segments that can reach the anchor's cell (SEG_WORDS each: a and b relative to the anchor
+ * (m), zA, zB, the half-widths, the stations, the neighbors' unit directions, the grades past
+ * the ends; the header's count is the segments packed), and for the other footprints by their
+ * geometry (OP_GEOMETRY values, the center relative to the anchor, then the polygon's ring);
+ * and the protected channel segments, CHANNEL_WORDS each: a and b (m), the widths at a and b.
  */
 import type { Vec3d } from '../../core/vec3d';
-import { BORE_HOLD, BORE_SEGMENT_FIELDS } from './boreHold';
 import { CHANNEL_PROTECTION } from './channels';
-import { CORRIDOR_SEGMENT_FIELDS } from './corridor';
-import { TERRAFORM } from './mouth';
+import {
+  BLEND_CODE,
+  CATCH,
+  COVER_CODE,
+  FOOTPRINT_CODE,
+  LAYER,
+  MEDIAL,
+  OP_GEOMETRY,
+  OP_HEAD,
+  OP_PARAMS,
+  SEG_FIELDS,
+  TARGET_CODE,
+} from './stack';
 import type { TerrainEdits, TileEditLists } from './terrainEdits';
 import { NO_SURFACE, RIVER_SEGMENT_FIELDS } from '../riverIndex';
 
-/** Floats per corridor segment record. */
-export const SEG_WORDS = 15;
+/** Floats per spline segment record. */
+export const SEG_WORDS = 20;
 /** Floats per channel segment record. */
 export const CHANNEL_WORDS = 8;
-/** Floats per bore hold segment record (WP-2.89). */
-export const BORE_WORDS = 14;
-/** Floats per mouth terraform record. */
-export const MOUTH_WORDS = 12;
-/** Floats per pad record. */
-export const PAD_WORDS = 15;
 
 /** Where one anchor's lists start in the chunk (floats) and how long they are. */
 export interface AnchorEdits {
-  corridorAt: number;
-  groups: number;
+  nudgeAt: number;
+  nudges: number;
+  formAt: number;
+  forms: number;
+  gradeAt: number;
+  grades: number;
+  holdAt: number;
+  holds: number;
   channelAt: number;
   channels: number;
-  boreAt: number;
-  bores: number;
-  mouthAt: number;
-  mouths: number;
-  padAt: number;
-  pads: number;
 }
 
 const f = (x: number) => (Number.isInteger(x) ? `${x}.0` : String(x));
@@ -70,10 +69,18 @@ const f = (x: number) => (Number.isInteger(x) ? `${x}.0` : String(x));
  * the chunk's start in `job`.
  */
 export const EDITS_WGSL = /* wgsl */ `
+const E_HEAD = ${OP_HEAD + OP_PARAMS}u;
+const E_GEO = ${OP_GEOMETRY}u;
+const E_SEG = ${SEG_WORDS}u;
 fn eSmooth(a: f32, b: f32, x: f32) -> f32 {
   if (b <= a) { return select(1.0, 0.0, x < a); }
   let t = clamp((x - a) / (b - a), 0.0, 1.0);
   return t * t * (3.0 - 2.0 * t);
+}
+fn eSmoother(a: f32, b: f32, x: f32) -> f32 {
+  if (b <= a) { return select(1.0, 0.0, x < a); }
+  let t = clamp((x - a) / (b - a), 0.0, 1.0);
+  return t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
 }
 fn eVec(i: u32) -> vec3f { return vec3f(jf(i), jf(i + 1u), jf(i + 2u)); }
 // The nearest point of segment (a, b) to p: its distance (m) and its parameter.
@@ -85,72 +92,266 @@ fn eNearest(p: vec3f, a: vec3f, b: vec3f) -> vec2f {
   if (len2 > 1e-12) { t = clamp(dot(ap, ab) / len2, 0.0, 1.0); }
   return vec2f(length(ap - t * ab), t);
 }
-// One corridor's nearest segment from the record at \`o\` (\`count\` of them): its record, distance
-// and design elevation; the record is 0xffffffff when the list is empty. Past the polyline's
-// ends the design runs on at the end's grade (segmentNearest, WP-2.91).
-struct ENear { rec: u32, d: f32, z: f32 };
-fn eCorridorNearest(p: vec3f, o: u32, count: u32) -> ENear {
-  var best = ENear(0xffffffffu, 3.0e38, 0.0);
-  for (var s = 0u; s < count; s++) {
-    let r = o + s * ${SEG_WORDS}u;
-    let a = eVec(r);
-    let b = eVec(r + 3u);
-    let n = eNearest(p, a, b);
-    if (n.x < best.d) {
-      var z = jf(r + 6u) + (jf(r + 7u) - jf(r + 6u)) * n.y;
-      let ab = b - a;
-      let len2 = dot(ab, ab);
-      if (len2 > 1e-12) {
-        let len = sqrt(len2);
-        let raw = dot(p - a, ab) / len2;
-        if (raw < 0.0) { z += jf(r + 13u) * -raw * len; }
-        else if (raw > 1.0) { z += jf(r + 14u) * (raw - 1.0) * len; }
-      }
-      best = ENear(r, n.x, z);
-    }
-  }
-  return best;
+fn eSmax(a: f32, b: f32, k: f32) -> f32 {
+  if (k <= 0.0) { return max(a, b); }
+  let q = max(k - abs(a - b), 0.0);
+  return max(a, b) + q * q / (4.0 * k);
 }
-// The corridors (corridorAt, applyTo's continuous blend, WP-2.91): by priority, lowest first,
-// each priority's weighted mean target pulling the ground so far by W = 1 − Π(1 − w).
-fn eCorridors(p: vec3f, h: f32, at: u32, groups: u32) -> f32 {
+// The ground after one operator (blendHeight).
+fn eBlend(code: f32, e: f32, t: f32, w: f32, k: f32) -> f32 {
+  if (code == ${f(BLEND_CODE.set)} || code == ${f(BLEND_CODE.add)}) { return e + w * (t - e); }
+  if (code == ${f(BLEND_CODE.max)}) { return e + w * max(0.0, t - e); }
+  if (code == ${f(BLEND_CODE.min)}) { return e - w * max(0.0, e - t); }
+  if (code == ${f(BLEND_CODE.smax)}) { return e + w * (eSmax(e, t, k) - e); }
+  return e + w * (-eSmax(-e, -t, k) - e);
+}
+// An operator record's length (floats).
+fn eOpLen(o: u32) -> u32 {
+  let n = u32(jf(o + 3u));
+  if (jf(o) == ${f(FOOTPRINT_CODE.spline)}) { return E_HEAD + n * E_SEG; }
+  return E_HEAD + E_GEO + 2u * n;
+}
+fn eFalloff(o: u32, sd: f32) -> f32 {
+  let inner = jf(o + 4u);
+  let outer = jf(o + 5u);
+  if (sd <= inner) { return 1.0; }
+  if (sd >= outer) { return 0.0; }
+  if (jf(o + 6u) > 0.0) { return 1.0 - eSmoother(inner, outer, sd); }
+  return 1.0 - eSmooth(inner, outer, sd);
+}
+struct EOut { t: f32, w: f32, c: f32 };
+struct ESeg { sd: f32, z: f32, s: f32, hw: f32, overB: f32, overA: f32, past: f32 };
+fn eSegSd(p: vec3f, r: u32) -> f32 {
+  let n = eNearest(p, eVec(r), eVec(r + 3u));
+  return n.x - (jf(r + 8u) + (jf(r + 9u) - jf(r + 8u)) * n.y);
+}
+// One spline segment at p (splineNear): signed distance, design height and station (run on
+// past the spline's ends), half-width, and how far past b and before a along the chord.
+fn eSeg(p: vec3f, r: u32) -> ESeg {
+  let a = eVec(r);
+  let ab = eVec(r + 3u) - a;
+  let ap = p - a;
+  let len2 = dot(ab, ab);
+  var raw = 0.0;
+  if (len2 > 1e-12) { raw = dot(ap, ab) / len2; }
+  let t = clamp(raw, 0.0, 1.0);
+  let d = length(ap - t * ab);
+  let len = sqrt(len2);
+  var z = jf(r + 6u) + (jf(r + 7u) - jf(r + 6u)) * t;
+  var s = jf(r + 10u) + (jf(r + 11u) - jf(r + 10u)) * t;
+  var past = 0.0;
+  if (raw < 0.0 && all(eVec(r + 12u) == vec3f(0.0))) {
+    z += jf(r + 18u) * -raw * len;
+    s += raw * len;
+    past = -raw * len;
+  } else if (raw > 1.0 && all(eVec(r + 15u) == vec3f(0.0))) {
+    z += jf(r + 19u) * (raw - 1.0) * len;
+    s += (raw - 1.0) * len;
+    past = (raw - 1.0) * len;
+  }
+  let hw = jf(r + 8u) + (jf(r + 9u) - jf(r + 8u)) * t;
+  return ESeg(d - hw, z, s, hw, (raw - 1.0) * len, -raw * len, past);
+}
+// A candidate clamped at a vertex whose neighbor's foot lies past it yields (gate, D-518).
+fn eGate(p: vec3f, r: u32, g: ESeg) -> f32 {
+  var w = 1.0;
+  let nx = eVec(r + 15u);
+  if (any(nx != vec3f(0.0))) {
+    let rho = dot(p - eVec(r + 3u), nx);
+    w *= 1.0 - eSmooth(0.0, ${f(MEDIAL.gate)}, rho) * eSmooth(-${f(MEDIAL.gate)}, 0.0, g.overB);
+  }
+  let pv = eVec(r + 12u);
+  if (any(pv != vec3f(0.0))) {
+    let rho = dot(eVec(r) - p, pv);
+    w *= 1.0 - eSmooth(0.0, ${f(MEDIAL.gate)}, rho) * eSmooth(-${f(MEDIAL.gate)}, 0.0, g.overA);
+  }
+  return w;
+}
+// A spline operator (EditStack.spline): the medial blend of its branches, its shoulder and catch.
+fn eSpline(p: vec3f, e: f32, base: f32, o: u32) -> EOut {
+  let n = u32(jf(o + 3u));
+  let s0 = o + E_HEAD;
+  var sdMin = 3.0e38;
+  for (var k = 0u; k < n; k++) { sdMin = min(sdMin, eSegSd(p, s0 + k * E_SEG)); }
+  let outer = jf(o + 5u);
+  let catchOuter = jf(o + 11u);
+  if (!(sdMin < max(outer, catchOuter))) { return EOut(0.0, 0.0, 0.0); }
+  let band = ${f(MEDIAL.base)} + ${f(MEDIAL.share)} * max(0.0, sdMin);
+  let tk = jf(o + 8u);
+  let fill = jf(o + 9u);
+  let cut = jf(o + 10u);
+  var sw = 0.0;
+  var st = 0.0;
+  var sz = 0.0;
+  var ss = 0.0;
+  var shw = 0.0;
+  var sp = 0.0;
+  for (var k = 0u; k < n; k++) {
+    let r = s0 + k * E_SEG;
+    let g = eSeg(p, r);
+    if (g.sd >= sdMin + band) { continue; }
+    let w = (1.0 - eSmooth(0.0, 1.0, (g.sd - sdMin) / band)) * max(${f(MEDIAL.floor)}, eGate(p, r, g));
+    if (w <= 0.0) { continue; }
+    var t = base;
+    if (tk == ${f(TARGET_CODE.profile)}) {
+      t = g.z;
+      if (g.sd > 0.0 && fill > 0.0) { t = min(max(e, g.z - g.sd / fill), g.z + g.sd / cut); }
+    } else if (tk == ${f(TARGET_CODE.offset)}) {
+      t = e + jf(o + ${OP_HEAD}u);
+    }
+    sw += w;
+    st += w * t;
+    sz += w * g.z;
+    ss += w * g.s;
+    shw += w * g.hw;
+    sp += w * g.past;
+  }
+  if (!(sw > 0.0)) { return EOut(0.0, 0.0, 0.0); }
+  let goal = st / sw;
+  var weight = eFalloff(o, sdMin);
+  if (catchOuter > outer && tk == ${f(TARGET_CODE.profile)} && fill > 0.0 && sdMin > 0.0) {
+    let z = sz / sw;
+    let onBase = min(max(base, z - sdMin / fill), z + sdMin / cut);
+    let catchFade = jf(o + 12u);
+    let held = eSmooth(${f(CATCH.lo)}, ${f(CATCH.hi)}, abs(onBase - base)) *
+      (1.0 - eSmooth(catchOuter - catchFade, catchOuter, sdMin)) *
+      (1.0 - eSmooth(0.0, catchFade, sp / sw));
+    weight = max(weight, held);
+  }
+  let rampLen = jf(o + 15u);
+  if (rampLen > 0.0) {
+    let s = ss / sw;
+    weight *= eSmooth(0.0, rampLen, s - jf(o + 13u)) * eSmooth(0.0, rampLen, jf(o + 14u) - s);
+  }
+  var cover = 0.0;
+  let cc = jf(o + 16u);
+  if (cc == ${f(COVER_CODE.edge)}) { cover = 1.0 - eSmooth(0.0, max(2.0, 0.5 * shw / sw), sdMin); }
+  else if (cc == ${f(COVER_CODE.weight)}) { cover = weight; }
+  return EOut(goal, weight, cover);
+}
+// The signed distance from (x, y) to the polygon of n corners at \`at\`.
+fn ePolygon(at: u32, n: u32, x: f32, y: f32) -> f32 {
+  var best = 3.0e38;
+  var inside = false;
+  var j = n - 1u;
+  for (var i = 0u; i < n; i++) {
+    let xi = jf(at + 2u * i);
+    let yi = jf(at + 2u * i + 1u);
+    let xj = jf(at + 2u * j);
+    let yj = jf(at + 2u * j + 1u);
+    let ex = xi - xj;
+    let ey = yi - yj;
+    let wx = x - xj;
+    let wy = y - yj;
+    let l2 = ex * ex + ey * ey;
+    var t = 0.0;
+    if (l2 > 0.0) { t = clamp((wx * ex + wy * ey) / l2, 0.0, 1.0); }
+    best = min(best, length(vec2f(wx - t * ex, wy - t * ey)));
+    if ((yi > y) != (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) { inside = !inside; }
+    j = i;
+  }
+  return select(best, -best, inside);
+}
+// A polygon, disc or capsule operator (EditStack.shape).
+fn eShape(p: vec3f, e: f32, base: f32, o: u32) -> EOut {
+  let g = o + E_HEAD;
+  let d = p - eVec(g);
+  let x = dot(d, eVec(g + 3u));
+  let y = dot(d, eVec(g + 6u));
+  let fp = jf(o);
+  var sd = 0.0;
+  var r = 0.0;
+  var keep = 0.0;
+  var shaped = false;
+  if (fp == ${f(FOOTPRINT_CODE.polygon)}) {
+    sd = ePolygon(g + E_GEO, u32(jf(o + 3u)), x, y) - jf(g + 9u);
+  } else if (fp == ${f(FOOTPRINT_CODE.disc)}) {
+    r = length(vec2f(x, y));
+    var bore = 0.0;
+    if (r > 1e-9) { bore = max(0.0, x / r); }
+    keep = bore * bore;
+    shaped = true;
+    sd = r - (jf(g + 9u) + (jf(g + 10u) - jf(g + 9u)) * keep);
+  } else {
+    let t = clamp(x, 0.0, jf(g + 9u));
+    sd = length(vec2f(x - t, y)) - jf(g + 10u);
+  }
+  let w = eFalloff(o, sd);
+  if (w <= 0.0) { return EOut(0.0, 0.0, 0.0); }
+  let q = o + ${OP_HEAD}u;
+  let tk = jf(o + 8u);
+  var goal = base;
+  if (tk == ${f(TARGET_CODE.plane)}) {
+    goal = jf(q) + jf(q + 1u) * x + jf(q + 2u) * y;
+  } else if (tk == ${f(TARGET_CODE.offset)}) {
+    goal = e + jf(q);
+  } else if (tk == ${f(TARGET_CODE.cone)}) {
+    if (!shaped) {
+      r = length(vec2f(x, y));
+      var bore = 0.0;
+      if (r > 1e-9) { bore = max(0.0, x / r); }
+      keep = bore * bore;
+    }
+    let slope = jf(q + 2u) + (jf(q + 3u) - jf(q + 2u)) * keep;
+    goal = jf(q) + max(0.0, r - jf(q + 1u)) * slope + max(0.0, -x) * jf(q + 4u) + max(0.0, x) * jf(q + 5u);
+  }
+  return EOut(goal, w, select(0.0, w, jf(o + 16u) == ${f(COVER_CODE.weight)}));
+}
+fn eOp(p: vec3f, e: f32, base: f32, o: u32) -> EOut {
+  if (jf(o) == ${f(FOOTPRINT_CODE.spline)}) { return eSpline(p, e, base, o); }
+  return eShape(p, e, base, o);
+}
+// The formations: painted by priority, lowest first, each priority's mean over the ground so
+// far in proportion to W = 1 − Π(1 − w) (EditStack.paint).
+fn ePaint(p: vec3f, h: f32, base: f32, at: u32, count: u32) -> f32 {
   var res = h;
   var num = 0.0;
   var den = 0.0;
   var keep = 1.0;
+  var prio = -3.0e38;
+  var start = h;
   var o = at;
-  for (var g = 0u; g < groups; g++) {
-    let priority = jf(o);
-    let count = u32(jf(o + 1u));
-    let n = eCorridorNearest(p, o + 2u, count);
-    o += 2u + count * ${SEG_WORDS}u;
-    if (n.rec != 0xffffffffu) {
-      let w = jf(n.rec + 8u);
-      let reach = jf(n.rec + 11u);
-      if (n.d < reach) {
-        var goal = n.z;
-        if (n.d > w) {
-          let e = n.d - w;
-          goal = min(max(res, n.z - e / jf(n.rec + 9u)), n.z + e / jf(n.rec + 10u));
-        }
-        let weight = 1.0 - eSmooth(reach - jf(n.rec + 12u), reach, n.d);
-        if (weight > 0.0) {
-          num += weight * goal;
-          den += weight;
-          keep *= 1.0 - weight;
-        }
-      }
-    }
-    // The last corridor of its priority: paint the priority's mean over the ground so far.
-    let last = g + 1u >= groups || jf(o) != priority;
-    if (last) {
+  for (var i = 0u; i < count; i++) {
+    let pr = jf(o + 2u);
+    if (pr != prio) {
       if (den > 0.0) { res += (1.0 - keep) * (num / den - res); }
       num = 0.0;
       den = 0.0;
       keep = 1.0;
+      prio = pr;
+      start = res;
     }
+    let out = eOp(p, start, base, o);
+    if (out.w > 0.0) {
+      let goal = eBlend(jf(o + 1u), start, out.t, 1.0, jf(o + 7u));
+      num += out.w * goal;
+      den += out.w;
+      keep *= 1.0 - out.w;
+    }
+    o += eOpLen(o);
   }
+  if (den > 0.0) { res += (1.0 - keep) * (num / den - res); }
   return res;
+}
+// Layers 1, 3 and 4: every operator on the layer's input; the deepest cut, the highest raise
+// and the sum of the offsets (EditStack.minMax).
+fn eMinMax(p: vec3f, e: f32, base: f32, at: u32, count: u32) -> f32 {
+  var lo = 0.0;
+  var hi = 0.0;
+  var add = 0.0;
+  var o = at;
+  for (var i = 0u; i < count; i++) {
+    let out = eOp(p, e, base, o);
+    if (out.w > 0.0) {
+      let code = jf(o + 1u);
+      let r = eBlend(code, e, out.t, out.w, jf(o + 7u)) - e;
+      if (code == ${f(BLEND_CODE.add)}) { add += r; }
+      else if (r < 0.0) { lo = min(lo, r); }
+      else { hi = max(hi, r); }
+    }
+    o += eOpLen(o);
+  }
+  return e + lo + hi + add;
 }
 // How strongly the ground is held to its carved height inside a channel (channelHold).
 fn eHold(p: vec3f, at: u32, count: u32) -> f32 {
@@ -166,113 +367,44 @@ fn eHold(p: vec3f, at: u32, count: u32) -> f32 {
   }
   return hold;
 }
-// The bores' rock hold (boreAt, WP-2.89): a pure raise to the cap round the bore's
-// line. The record: a and b (m, relative), the cap's altitude at a and b, the arc
-// lengths at a and b, the faces' arc lengths, the cap's radius and its reach. The
-// along-ramp is a smoothstep the chord's ends cannot stand in for, so it is
-// evaluated here, exactly as boreHoldRaise does.
-fn eBores(p: vec3f, h: f32, at: u32, count: u32) -> f32 {
-  var res = h;
-  for (var k = 0u; k < count; k++) {
-    let r = at + k * ${BORE_WORDS}u;
-    let n = eNearest(p, eVec(r), eVec(r + 3u));
-    let reach = jf(r + 13u);
-    if (n.x >= reach) { continue; }
-    let sa = jf(r + 8u) + (jf(r + 9u) - jf(r + 8u)) * n.y;
-    var w = eSmooth(0.0, ${f(BORE_HOLD.alongFade)}, sa - jf(r + 10u));
-    w *= eSmooth(0.0, ${f(BORE_HOLD.alongFade)}, jf(r + 11u) - sa);
-    if (w <= 0.0) { continue; }
-    w *= 1.0 - eSmooth(jf(r + 12u), reach, n.x);
-    if (w <= 0.0) { continue; }
-    let cap = jf(r + 6u) + (jf(r + 7u) - jf(r + 6u)) * n.y;
-    res = res + w * max(0.0, cap - res);
-  }
-  return res;
-}
-// The mouths' terraform (mouthAt): the cap the ground is held under and the edit's weight.
-// The record: the apex (m, relative), the unit axis into the hill, the floor, the formation's
-// half-width, the skirt, the fade, the road's climb out behind the apex and the floor's climb
-// in ahead of it (WP-2.91).
-fn eMouth(p: vec3f, r: u32) -> vec2f {
-  let d = p - eVec(r);
-  let rr = length(d);
-  let half = jf(r + 7u);
-  let skirt = jf(r + 8u);
-  let fade = min(jf(r + 9u), skirt);
-  let al = dot(d, eVec(r + 3u));
-  var bore = 0.0;
-  if (rr > 1e-9) { bore = max(0.0, al / rr); }
-  let keep = bore * bore;
-  let slope = ${f(1 / TERRAFORM.run)} + ${f(1 - 1 / TERRAFORM.run)} * keep;
-  let cap = jf(r + 6u) + max(0.0, rr - half) * slope + max(0.0, -al) * jf(r + 10u) + max(0.0, al) * jf(r + 11u);
-  let reach = half + skirt * (1.0 - keep);
-  if (rr >= half + skirt + fade) { return vec2f(cap, 0.0); }
-  return vec2f(cap, 1.0 - eSmooth(reach - fade, reach, rr));
-}
-// The terrain's weight around the pad at \`r\` (padWeight): 0 on it, 1 beyond its margin.
-fn ePadWeight(p: vec3f, r: u32) -> f32 {
-  let d = p - eVec(r);
-  let along = dot(d, eVec(r + 3u));
-  let across = dot(d, eVec(r + 6u));
-  let margin = jf(r + 14u);
-  let ea = max(max(jf(r + 9u) - along, 0.0), along - jf(r + 10u));
-  let ec = max(max(jf(r + 11u) - across, 0.0), across - jf(r + 12u));
-  if (ea >= margin || ec >= margin) { return 1.0; }
-  let dist = length(vec2f(ea, ec));
-  if (dist <= 0.0) { return 0.0; }
-  if (dist >= margin) { return 1.0; }
-  let t = dist / margin;
-  return t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
-}
-// The edited height (TerrainEdits.apply): corridors, then the bores' rock held over the
-// tubes, then the channels held (WP-2.91), then the mouths' terraform cut, then the pads.
+// The edited height (EditStack.evaluate): the five layers, protection last.
 fn editHeight(p: vec3f, h: f32, e: EditLists) -> f32 {
   if (h <= 0.0) { return h; }
-  var res = eCorridors(p, h, e.corridorAt, e.groups);
-  if (e.bores > 0u) { res = eBores(p, res, e.boreAt, e.bores); }
+  var res = h;
+  if (e.nudges > 0u) { res = eMinMax(p, res, h, e.nudgeAt, e.nudges); }
+  if (e.forms > 0u) { res = ePaint(p, res, h, e.formAt, e.forms); }
+  if (e.grades > 0u) { res = eMinMax(p, res, h, e.gradeAt, e.grades); }
+  if (e.holds > 0u) { res = eMinMax(p, res, h, e.holdAt, e.holds); }
   if (res > h && e.channels > 0u) {
     let hold = eHold(p, e.channelAt, e.channels);
     if (hold > 0.0) { res -= hold * (res - h); }
   }
-  for (var k = 0u; k < e.mouths; k++) {
-    let mw = eMouth(p, e.mouthAt + k * ${MOUTH_WORDS}u);
-    if (mw.y > 0.0) { res -= mw.y * max(0.0, res - mw.x); }
-  }
-  for (var k = 0u; k < e.pads; k++) {
-    let r = e.padAt + k * ${PAD_WORDS}u;
-    let w = ePadWeight(p, r);
-    if (w >= 1.0) { continue; }
-    let elevation = jf(r + 13u);
-    res = elevation + (res - elevation) * w;
-    break;
-  }
   return res;
 }
-// How much of the ground is bare formation (TerrainEdits.cover): 1 on a pad or a road's bed.
-fn editCover(p: vec3f, e: EditLists) -> f32 {
+fn eCoverOf(p: vec3f, at: u32, count: u32) -> f32 {
   var c = 0.0;
-  for (var k = 0u; k < e.pads; k++) { c = max(c, 1.0 - ePadWeight(p, e.padAt + k * ${PAD_WORDS}u)); }
-  if (c >= 1.0) { return c; }
-  var o = e.corridorAt;
-  for (var g = 0u; g < e.groups; g++) {
-    let count = u32(jf(o + 1u));
-    let n = eCorridorNearest(p, o + 2u, count);
-    o += 2u + count * ${SEG_WORDS}u;
-    if (n.rec == 0xffffffffu) { continue; }
-    let w = jf(n.rec + 8u);
-    if (n.d >= jf(n.rec + 11u)) { continue; }
-    c = max(c, 1.0 - eSmooth(w, w + max(2.0, 0.5 * w), n.d));
+  var o = at;
+  for (var i = 0u; i < count; i++) {
+    if (jf(o + 16u) != ${f(COVER_CODE.none)}) { c = max(c, eOp(p, 0.0, 0.0, o).c); }
+    o += eOpLen(o);
   }
   return c;
+}
+// How much of the ground is bare formation (EditStack.cover): 1 on a pad or a road's bed.
+fn editCover(p: vec3f, e: EditLists) -> f32 {
+  var c = eCoverOf(p, e.nudgeAt, e.nudges);
+  c = max(c, eCoverOf(p, e.formAt, e.forms));
+  c = max(c, eCoverOf(p, e.gradeAt, e.grades));
+  return max(c, eCoverOf(p, e.holdAt, e.holds));
 }
 `;
 
 /** WGSL of the struct `editHeight` and `editCover` take: one anchor's lists, offsets in `job`. */
 export const EDIT_LISTS_WGSL = /* wgsl */ `
-struct EditLists { corridorAt: u32, groups: u32, channelAt: u32, channels: u32, boreAt: u32, bores: u32, mouthAt: u32, mouths: u32, padAt: u32, pads: u32 };
+struct EditLists { nudgeAt: u32, nudges: u32, formAt: u32, forms: u32, gradeAt: u32, grades: u32, holdAt: u32, holds: u32, channelAt: u32, channels: u32 };
 `;
 
-/** Distance (m) from unit direction `c` to the chord a–b of unit directions, as segmentNearest. */
+/** Distance (m) from unit direction `c` to the chord a–b of unit directions. */
 function chordDistance(
   ax: number,
   ay: number,
@@ -296,7 +428,7 @@ function chordDistance(
 
 /**
  * Packs the edits of `lists` (one tile's) for each anchor (unit directions) into one float
- * chunk: each record that can reach a point within `reach` m of the anchor, positions relative
+ * chunk: each piece that can reach a point within `reach` m of the anchor, positions relative
  * to the anchor in meters, subtracted in float64. Returns the chunk and each anchor's offsets.
  */
 export function packAnchorEdits(
@@ -305,40 +437,71 @@ export function packAnchorEdits(
   anchors: readonly Readonly<Vec3d>[],
   reach: number,
 ): { data: Float32Array; anchors: AnchorEdits[] } {
-  const R = edits.radius;
-  const seg = edits.corridorTable;
-  const channels = edits.channelSegments;
+  const stack = edits.stack;
+  const R = stack.radius;
+  const ops = stack.ops;
+  const seg = stack.seg;
+  const channels = stack.channels?.segments ?? null;
   const CF = channels?.fields ?? RIVER_SEGMENT_FIELDS;
+  const channelIds = channels ? lists.channels() : [];
+  const pieces = lists.pieces;
   const out: number[] = [];
   const rel = (x: number, y: number, z: number, a: Readonly<Vec3d>) =>
     out.push((x - a.x) * R, (y - a.y) * R, (z - a.z) * R);
+  // The tile's pieces grouped by operator, in stack order.
+  const groups: { op: number; from: number; to: number }[] = [];
+  for (let i = 0; i < pieces.length;) {
+    const op = stack.pieceOp[pieces[i]!]!;
+    let j = i;
+    while (j < pieces.length && stack.pieceOp[pieces[j]!] === op) j++;
+    groups.push({ op, from: i, to: j });
+    i = j;
+  }
   const result = anchors.map((a): AnchorEdits => {
-    const corridorAt = out.length;
-    let groups = 0;
-    for (const g of lists.groups) {
-      const near = g.ids.filter((s) => {
-        const o = s * CORRIDOR_SEGMENT_FIELDS;
-        const d = chordDistance(
-          seg[o]!,
-          seg[o + 1]!,
-          seg[o + 2]!,
-          seg[o + 3]!,
-          seg[o + 4]!,
-          seg[o + 5]!,
-          a,
-          R,
-        );
-        return d <= seg[o + 11]! + reach;
-      });
-      if (near.length === 0) continue;
-      groups++;
-      out.push(g.priority, near.length);
-      for (const s of near) {
-        const o = s * CORRIDOR_SEGMENT_FIELDS;
-        rel(seg[o]!, seg[o + 1]!, seg[o + 2]!, a);
-        rel(seg[o + 3]!, seg[o + 4]!, seg[o + 5]!, a);
-        for (let k = 6; k <= 12; k++) out.push(seg[o + k]!);
-        out.push(seg[o + 15]!, seg[o + 16]!);
+    const at: number[] = [0, 0, 0, 0];
+    const count: number[] = [0, 0, 0, 0];
+    for (let layer = LAYER.landform; layer <= LAYER.hold; layer++) {
+      at[layer - 1] = out.length;
+      for (const g of groups) {
+        if (stack.opLayer[g.op] !== layer) continue;
+        const o = stack.opAt[g.op]!;
+        const far = stack.opReach[g.op]! + reach;
+        const head = Array.from(ops.subarray(o, o + OP_HEAD + OP_PARAMS));
+        if (ops[o] === FOOTPRINT_CODE.spline) {
+          const near: number[] = [];
+          for (let k = g.from; k < g.to; k++) {
+            const s = stack.pieceSeg[pieces[k]!]!;
+            const q = s * SEG_FIELDS;
+            const d = chordDistance(
+              seg[q]!,
+              seg[q + 1]!,
+              seg[q + 2]!,
+              seg[q + 3]!,
+              seg[q + 4]!,
+              seg[q + 5]!,
+              a,
+              R,
+            );
+            if (d <= far) near.push(s);
+          }
+          if (near.length === 0) continue;
+          head[3] = near.length;
+          out.push(...head);
+          for (const s of near) {
+            const q = s * SEG_FIELDS;
+            rel(seg[q]!, seg[q + 1]!, seg[q + 2]!, a);
+            rel(seg[q + 3]!, seg[q + 4]!, seg[q + 5]!, a);
+            for (let k = 6; k <= 19; k++) out.push(seg[q + k]!);
+          }
+        } else {
+          const g0 = o + OP_HEAD + OP_PARAMS;
+          const d = Math.hypot(ops[g0]! - a.x, ops[g0 + 1]! - a.y, ops[g0 + 2]! - a.z) * R;
+          if (d > far) continue;
+          out.push(...head);
+          rel(ops[g0]!, ops[g0 + 1]!, ops[g0 + 2]!, a);
+          for (let k = 3; k < OP_GEOMETRY + 2 * ops[o + 3]!; k++) out.push(ops[g0 + k]!);
+        }
+        count[layer - 1]!++;
       }
     }
     const channelAt = out.length;
@@ -346,7 +509,7 @@ export function packAnchorEdits(
     if (channels) {
       const p = CHANNEL_PROTECTION;
       const d = channels.data;
-      for (const s of lists.channels) {
+      for (const s of channelIds) {
         const o = s * CF;
         // Rivers without a water surface are not carved: nothing to protect (channelHold).
         if (CF > 8 && d[o + 8]! > NO_SURFACE * 0.5) continue;
@@ -369,58 +532,17 @@ export function packAnchorEdits(
         channelCount++;
       }
     }
-    const boreAt = out.length;
-    let boreCount = 0;
-    {
-      const seg = edits.boreTable;
-      for (const s of lists.bores) {
-        const o = s * BORE_SEGMENT_FIELDS;
-        const dist = chordDistance(
-          seg[o]!,
-          seg[o + 1]!,
-          seg[o + 2]!,
-          seg[o + 3]!,
-          seg[o + 4]!,
-          seg[o + 5]!,
-          a,
-          R,
-        );
-        if (dist > seg[o + 13]! + reach) continue;
-        rel(seg[o]!, seg[o + 1]!, seg[o + 2]!, a);
-        rel(seg[o + 3]!, seg[o + 4]!, seg[o + 5]!, a);
-        for (let k = 6; k <= 13; k++) out.push(seg[o + k]!);
-        boreCount++;
-      }
-    }
-    const mouthAt = out.length;
-    let mouthCount = 0;
-    for (const m of lists.mouths) {
-      const q = m.edit;
-      if (Math.hypot(m.ax - a.x, m.ay - a.y, m.az - a.z) * R > q.halfWidth + q.skirt + q.fade + reach)
-        continue;
-      rel(m.ax, m.ay, m.az, a);
-      out.push(m.fx, m.fy, m.fz);
-      out.push(q.floor, q.halfWidth, q.skirt, q.fade, q.gradeOut, q.gradeIn ?? 0);
-      mouthCount++;
-    }
-    const padAt = out.length;
-    for (const p of lists.pads) {
-      const q = p.pad;
-      rel(p.cx, p.cy, p.cz, a);
-      out.push(p.fwd.x, p.fwd.y, p.fwd.z, p.right.x, p.right.y, p.right.z);
-      out.push(q.along0, q.along1, q.across0, q.across1, q.elevation, q.margin);
-    }
     return {
-      corridorAt,
-      groups,
+      nudgeAt: at[0]!,
+      nudges: count[0]!,
+      formAt: at[1]!,
+      forms: count[1]!,
+      gradeAt: at[2]!,
+      grades: count[2]!,
+      holdAt: at[3]!,
+      holds: count[3]!,
       channelAt,
       channels: channelCount,
-      boreAt,
-      bores: boreCount,
-      mouthAt,
-      mouths: mouthCount,
-      padAt,
-      pads: lists.pads.length,
     };
   });
   return { data: Float32Array.from(out), anchors: result };

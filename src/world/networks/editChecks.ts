@@ -19,7 +19,6 @@
  * Pure: no three.js.
  */
 import { tileForDirection, tileKeyString } from '../../core/tiles';
-import { CORRIDOR_SEGMENT_FIELDS, segmentNearest } from '../edits/corridor';
 import { Vec3d } from '../../core/vec3d';
 import { CHANNEL_PROTECTION, channelHold } from '../edits/channels';
 import type { TerrainEdits } from '../edits/terrainEdits';
@@ -87,31 +86,21 @@ export function stepCause(
   bound: number,
 ): StepCause {
   if (Math.abs(corridorsOnly.apply(a, ha) - corridorsOnly.apply(b, hb)) <= bound) return 'holds';
-  const lists = edits.tileLists(tileForDirection(a, 12));
-  if (!lists) return 'corridors';
-  const seg = edits.corridorTable;
-  const R = edits.radius;
+  const sa = edits.stack.splinesAt(a);
+  const sb = edits.stack.splinesAt(b);
   let reach = false;
-  for (const g of lists.groups) {
-    const near = (d: Readonly<Vec3d>) => {
-      let best = -1;
-      let bestD = Infinity;
-      for (const s of g.ids) {
-        const n = segmentNearest(seg, s, d, R);
-        if (n.d < bestD) {
-          bestD = n.d;
-          best = s;
-        }
-      }
-      return best >= 0 && bestD < seg[best * CORRIDOR_SEGMENT_FIELDS + 11]! ? best : -1;
-    };
-    const sa = near(a);
-    const sb = near(b);
-    if (sa >= 0 && sb >= 0 && sa !== sb) return 'medial';
-    if (sa >= 0 !== sb >= 0) reach = true;
+  for (const x of sa) {
+    const y = sb.find((q) => q.op === x.op);
+    if (!y) reach = true;
+    // The nearest stations on the two sides lie apart: two branches of one spline.
+    else if (Math.abs(x.station - y.station) > MEDIAL_STATIONS) return 'medial';
   }
+  if (sb.some((y) => !sa.some((x) => x.op === y.op))) reach = true;
   return reach ? 'reach' : 'corridors';
 }
+
+/** Two nearest stations this far apart across a step are two branches of a spline (m). */
+const MEDIAL_STATIONS = 2;
 
 /** A grade counts as over its class's maximum past this (m/m): the record's float32 rounding. */
 export const GRADE_SLACK = 0.0005;

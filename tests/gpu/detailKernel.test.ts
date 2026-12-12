@@ -54,7 +54,8 @@ import { decodeStrata, TileSynthesizer } from '../../src/world/gpu/tileSynth';
 import { bedSlopeTable } from '../../src/world/geology/layeredRock';
 import type { TileData } from '../../src/world/gpu/tileSynth';
 import { TilePagePool, TileSamplePool } from '../../src/world/gpu/tilePages';
-import { offsetPoint, TerrainEdits } from '../../src/world/edits';
+import { corridorOperator, LAYER, offsetPoint, TerrainEdits } from '../../src/world/edits';
+import type { EditOperator } from '../../src/world/edits';
 import type { ChannelSource } from '../../src/world/edits';
 import type { BoreHoldEdit } from '../../src/world/edits/boreHold';
 import { TERRAFORM } from '../../src/world/edits/mouth';
@@ -502,6 +503,137 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
     }
     expect(edited).toBeGreaterThan(100);
     console.log(`edits: the largest height difference ${(worst * 1000).toFixed(2)} mm`);
+  });
+
+  it("writes the stack's operators as the CPU twin: a hairpin, every footprint, target and blend (WP-2.92)", async () => {
+    const top = peak();
+    const d6 = tileForDirection(top, 6);
+    const p5 = parentTile(d6)!;
+    const [data, parentData] = await load([d6, p5]);
+    await synth!.synthesize([{ key: p5, page: 0, cpu: false }], pages);
+    const at = (along: number, across: number) => offsetPoint(top, 0.6, along, across, R);
+    // A hairpin: two legs 24 m apart joined by a half circle, climbing 8 %.
+    const pts: Vec3d[] = [];
+    const leg = 300;
+    for (let a = -leg; a <= 0; a += 25) pts.push(at(a, -12));
+    for (let k = 1; k < 12; k++) {
+      const t = (k / 12) * Math.PI;
+      pts.push(at(12 * Math.sin(t), -12 * Math.cos(t)));
+    }
+    for (let a = 0; a >= -leg; a -= 25) pts.push(at(a, 12));
+    const z0 = dataHeight(data!, top);
+    const station = [0];
+    for (let i = 1; i < pts.length; i++)
+      station.push(station[i - 1]! + pts[i]!.distanceTo(pts[i - 1]!) * R);
+    const hairpin = corridorOperator(
+      {
+        points: Float64Array.from(pts.flatMap((p) => [p.x, p.y, p.z])),
+        elevation: Float64Array.from(station.map((s) => z0 - 20 + 0.08 * s)),
+        halfWidth: 4,
+        fillRun: 1.5,
+        cutRun: 1,
+        reach: 40,
+        fade: 10,
+        priority: 2,
+      },
+      0,
+    );
+    const operators: EditOperator[] = [
+      hairpin,
+      // Layer 1: a capsule raising the ground 5 m, a disc cut by a smooth min, a smooth max.
+      {
+        layer: LAYER.landform,
+        priority: 0,
+        source: { kind: 'nudge', ref: 1 },
+        footprint: { kind: 'capsule', a: at(-400, 150), b: at(-100, 200), radius: 40 },
+        target: { kind: 'offset', delta: 5 },
+        blend: 'add',
+        falloff: { inner: 0, outer: 30 },
+      },
+      {
+        layer: LAYER.landform,
+        priority: 0,
+        source: { kind: 'nudge', ref: 2 },
+        footprint: { kind: 'disc', center: at(200, -200), radius: 60 },
+        target: { kind: 'plane', z: z0 - 30, tilt: [0.05, -0.02] },
+        blend: 'smin',
+        k: 4,
+        falloff: { inner: 0, outer: 40 },
+      },
+      {
+        layer: LAYER.landform,
+        priority: 0,
+        source: { kind: 'nudge', ref: 3 },
+        footprint: { kind: 'disc', center: at(250, 200), radius: 50 },
+        target: { kind: 'offset', delta: 25 },
+        blend: 'smax',
+        k: 6,
+        falloff: { inner: 0, outer: 40, curve: 'smoother' },
+      },
+      // Layer 2: a polygon terrace at a tilted plane, over the hairpin's priority.
+      {
+        layer: LAYER.formation,
+        priority: 5,
+        source: { kind: 'bench', ref: 4 },
+        footprint: {
+          kind: 'polygon',
+          center: at(-150, -150),
+          heading: 0.6 + 0.3,
+          ring: Float64Array.from([-60, -20, 60, -30, 70, 25, -50, 35]),
+          cornerRadius: 5,
+        },
+        target: { kind: 'plane', z: z0 - 10, tilt: [0.03, 0] },
+        blend: 'set',
+        falloff: { inner: 0, outer: 25, curve: 'smoother' },
+        cover: 'weight',
+      },
+      // Layer 3: a disc graded down to the base where the formations raised it.
+      {
+        layer: LAYER.grading,
+        priority: 0,
+        source: { kind: 'terraform', ref: 5 },
+        footprint: {
+          kind: 'disc',
+          center: at(-150, 0),
+          radius: 30,
+          axis: at(-140, 0).sub(at(-150, 0)).normalize(),
+          radiusAlong: 15,
+        },
+        target: { kind: 'base' },
+        blend: 'min',
+        falloff: { inner: 0, outer: 15 },
+      },
+      // Layer 4: a hold raising a capsule's ground to at least a plane.
+      {
+        layer: LAYER.hold,
+        priority: 0,
+        source: { kind: 'hold', ref: 6 },
+        footprint: { kind: 'capsule', a: at(0, -300), b: at(100, -350), radius: 20 },
+        target: { kind: 'offset', delta: 12 },
+        blend: 'max',
+        falloff: { inner: 0, outer: 10 },
+      },
+    ];
+    const edits = new TerrainEdits({ radius: R, operators });
+    // Every operator moves the ground somewhere.
+    for (const p of [
+      at(-250, 170),
+      at(200, -200),
+      at(250, 200),
+      at(-150, -150),
+      at(50, -320),
+      at(-200, 12),
+    ]) {
+      const h = dataHeight(data!, p);
+      expect(Math.abs(edits.apply(p.clone().normalize(), h) - h)).toBeGreaterThan(0.5);
+    }
+    let worst = 0;
+    for (const t of [d6, ...[7, 8, 9].map((l) => tileForDirection(top, l))]) {
+      const parent = t.level === 6 ? { data: parentData!, page: 0 } : null;
+      const { cpu, slot, normals } = await both(t, data!, 0, parent, edits, clearing(top));
+      worst = Math.max(worst, compare(t, cpu, slot, normals));
+    }
+    console.log(`stack: the largest height difference ${(worst * 1000).toFixed(2)} mm`);
   });
 
   it("takes the edits into a baked tile's parent normal, as its parent draws them (WP-2.42b)", async () => {

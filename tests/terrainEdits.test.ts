@@ -11,6 +11,7 @@ import { offsetPoint } from '../src/render/world/infra/infraScene';
 import {
   CHANNEL_PROTECTION,
   CORRIDOR_BANKS,
+  CATCH_EXTEND,
   CORRIDOR_MIN_LEVEL,
   TerrainEdits,
 } from '../src/world/edits';
@@ -76,12 +77,17 @@ describe('corridor edits', () => {
     expect(fill.apply(at(0, 5 + 6), 109)).toBe(109);
   });
 
-  it('does nothing beyond its reach and fades in without a step', () => {
-    // Ground 100 m below the formation: the bank cannot reach it, and the edit fades out.
-    expect(fill.apply(at(0, 60.01), 10)).toBe(10);
-    expect(fill.apply(at(0, 80), 10)).toBe(10);
+  it('does nothing beyond its reach and its catch, and fades in without a step', () => {
+    // Ground 100 m below the formation: the bank cannot reach it. Its weight holds past the
+    // reach while the bank is off the ground (D-519, no forced fade), and fades out at the
+    // catch's edge, CATCH_EXTEND m further.
+    expect(fill.apply(at(0, 60.01), 10)).toBeGreaterThan(10);
+    expect(fill.apply(at(0, 60.01 + CATCH_EXTEND), 10)).toBe(10);
+    expect(fill.apply(at(0, 100), 10)).toBe(10);
+    // On ground the bank meets, the old reach holds.
+    expect(fill.apply(at(0, 60.01), 110)).toBe(110);
     let last = fill.apply(at(0, 0), 10);
-    for (let x = 0.25; x <= 70; x += 0.25) {
+    for (let x = 0.25; x <= 90; x += 0.25) {
       const h = fill.apply(at(0, x), 10);
       // Continuous: at most the fade's steepest slope, 1.5 / fade × the bank's ~70 m
       // above the ground at reach − fade, times the 0.25 m step. The aligner sets the
@@ -317,7 +323,7 @@ describe('protected river channels', () => {
     expect(e.apply(at(30, 0), carved(30))).toBeCloseTo(90, 6);
   });
 
-  it('lets pads fill a channel', () => {
+  it('holds a channel under a pad (protection last, P-042)', () => {
     const pad: PadEdit = {
       center: at(0, 0),
       heading: 0,
@@ -329,7 +335,8 @@ describe('protected river channels', () => {
       margin: 200,
     };
     const e = new TerrainEdits({ radius: R, pads: [pad], channels: riverSource() });
-    expect(e.apply(at(0, 0), carved(0))).toBe(101);
+    // The carved bed stays; off the channel the pad is level.
+    expect(e.apply(at(0, 0), carved(0))).toBe(carved(0));
     expect(e.apply(at(200, 0), carved(200))).toBe(101);
   });
 
