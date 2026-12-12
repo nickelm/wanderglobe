@@ -205,6 +205,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 
 - WP-2.83 to WP-2.84: `wp-2.83-interiors`, the tunnels' interiors — the floors' kit layers, the interior dressing, and the observer's underground collision riding along (Niklas, 2026-12-10, after the WP-2.82 handover), 2026-12-10.
 - D-550 to D-555: `claude/vigilant-bohr-26kl2c`, WP-2.93, road classes and the vertical profile (P-042), 2026-12-12.
+- WP-2.107 to WP-2.108, D-556 to D-559, P-044: `wp-2.107-forest-floors`, forest floors the walker can navigate (P-041, D-348; WP-2.108 spare, the mountain forest's valley floors), 2026-12-12.
 
 ## Known Gaps
 
