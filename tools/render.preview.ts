@@ -498,8 +498,8 @@ const SEAM_ANGLES = ['road', 'above', 'side', 'back'] as const;
 type SeamAngle = (typeof SEAM_ANGLES)[number];
 
 /**
- * The edits' screenshot set (WP-2.91, VIEWS=seams): every portal, every cutting deeper than 5 m
- * and every abutment of the seed's benchmark sites (SEAM_SITES, default tools/bench/edits.json),
+ * The edits' screenshot set (WP-2.91, VIEWS=seams): every portal, every cutting deeper than 5 m,
+ * every abutment and (WP-2.92) every switchback of the seed's benchmark sites (SEAM_SITES, default tools/bench/edits.json),
  * each from SEAM_ANGLES (road, above, side, back) at noon and with the sun 8° up to the side
  * (SEAM_TIMES=noon,low). SEAMS=a,b keeps the sites of those names (portal6, cutting0, arches-a), and
  * SEAMS_MAX (default 6) caps the sites, portals first: on lavapipe a frame takes minutes.
@@ -510,7 +510,7 @@ function seamViews(seed: string): PreviewView[] {
     seeds: Record<string, { sites: SeamSite[] }>;
   };
   const words = (process.env.SEAMS ?? '').split(',').filter(Boolean);
-  const order = ['portal', 'cutting', 'abutment'];
+  const order = ['portal', 'cutting', 'abutment', 'switchback'];
   const sites = (all.seeds[seed]?.sites ?? [])
     .filter((s) => order.includes(s.kind))
     .filter((s) => words.length === 0 || words.includes(s.name))
@@ -522,20 +522,18 @@ function seamViews(seed: string): PreviewView[] {
   const times = (process.env.SEAM_TIMES ?? 'noon,low').split(',');
   return sites.flatMap((site) =>
     angles.flatMap((angle) =>
-      times.map(
-        (time): PreviewView => ({
-          name: `seam-${site.name}-${angle}-${time}`,
-          dLat: 0,
-          dLon: 0,
-          altitude: 0,
-          tilt: 0,
-          heading: 0,
-          weather: 'clear',
-          detail: true,
-          seam: { site, angle },
-          ...(time === 'low' ? { sunElevation: 8 * DEG, sunSide: true } : { localTime: 12 }),
-        }),
-      ),
+      times.map((time): PreviewView => ({
+        name: `seam-${site.name}-${angle}-${time}`,
+        dLat: 0,
+        dLon: 0,
+        altitude: 0,
+        tilt: 0,
+        heading: 0,
+        weather: 'clear',
+        detail: true,
+        seam: { site, angle },
+        ...(time === 'low' ? { sunElevation: 8 * DEG, sunSide: true } : { localTime: 12 }),
+      })),
     ),
   );
 }
@@ -2847,8 +2845,7 @@ it('renders preview views', async () => {
             channels: riverIndex,
             corridors: alignments ? alignmentCorridors(alignments) : [],
             // MOUTHS=0 leaves the mouths' terraform out, for comparison (WP-2.89).
-            mouths:
-              alignments && process.env.MOUTHS !== '0' ? mouthTerraform(alignments) : [],
+            mouths: alignments && process.env.MOUTHS !== '0' ? mouthTerraform(alignments) : [],
             // BORES=0 leaves the bores' rock holds out, for comparison (WP-2.89).
             bores:
               alignments && process.env.BORES !== '0'
@@ -3872,7 +3869,11 @@ it('renders preview views', async () => {
     const up = c.clone();
     out = out.addScaled(up, -out.dot(up)).normalize();
     const side = up.clone().cross(out).normalize();
-    const at = (dir: Vec3d, m: number) => c.clone().addScaled(dir, m / R).normalize();
+    const at = (dir: Vec3d, m: number) =>
+      c
+        .clone()
+        .addScaled(dir, m / R)
+        .normalize();
     let eyeDir: Vec3d;
     let alt: number;
     let look = target;

@@ -2870,3 +2870,43 @@ Niklas's brief of 2026-12-11 (`docs/proposals/P-042-terrain-edits-and-stitching.
 **Recommendation.** Keep this reading of the check: it separates a steep but continuous bank from a tear, which is what the gaps and spikes come from, and a steep bank is the material check's business.
 
 **Decided** 2026-12-12 (Niklas: "I am signing off on 2.91 and your recommendations."), as recommended. Holds.
+
+### D-518 · 2026-12-12 · open · How a spline's branches meet: the medial blend
+
+**Question.** P-042 asks for a continuous blend where operators overlap (D-491), but within one corridor the old rule took the nearest segment's target: where two of its segments are equally near — the inside of a bend, a hairpin's two legs — the target jumped from one leg's profile to the other's. On seed 1983 every step the WP-2.91 report counted (5,573) was such a medial line, up to 46 m at link 604's switchback. What does the stack do there?
+
+**What the code does** (WP-2.92, `EditStack.spline`, `eSpline`). Every segment of a spline is a candidate with its own nearest point, design height and target. Candidates within a band of the nearest signed distance are averaged, each weighted by 1 − smoothstep of its distance beyond the nearest over the band; the band is `MEDIAL.base + MEDIAL.share` × the distance (1 m plus a quarter), widened per candidate by `MEDIAL.spread` (0.3) × its target's distance from the band's mean, at most `MEDIAL.spreadMax` (20 m). A candidate clamped at a vertex its neighbor continues past yields to that neighbor over `MEDIAL.gate` (0.1 m), so on a straight run or the outside of a bend nothing changes and only true branches compete. The result is continuous; between two legs H m apart in height the ground climbs over a band of about 0.3 H/2 m, about 6 m/m at the steepest on a test hairpin whose legs stand 54 m apart (`tests/editStack.test.ts`), against 0.3 m in 1 cm (D-513's step) before. Away from the bands every corridor reproduces the old surface within 1 cm. It costs three passes over a spline's segments where one was enough before, and 20 m more reach.
+
+**Options.** (a) The medial blend as built. (b) Without the spread (a 1 m + 0.25 × distance band only): cheaper by one pass, but legs far apart in height meet at up to about 30 m/m, at D-513's threshold. (c) A retaining wall as a structure between legs (WP-2.93's classification), with the terrain stepping under it: the step stays in the ground.
+
+**Recommendation.** (a): no step in the ground, whatever stands on it later. WP-2.93 may still put a wall where the slope between legs passes the rock's face angle.
+
+### D-519 · 2026-12-12 · open · No forced fade: the catch held at runtime
+
+**Question.** P-042's principle (no forced fade) has a bank keep its slope until it meets the ground, its catch line baked per station on the final ground (D-500's list of baked things). The aligner reads the level-5 relief, up to 100 m off the drawn ground on seed 1983's link 604, so a bank sized at generation can still be off the drawn ground at its reach, where the old corridor faded it to nothing: a fill drops to the plain over the fade, a cut lifts back. Where is the catch line found?
+
+**What the code does** (WP-2.92). At runtime, per point, against the ground the tile draws: beside a spline, a bank whose foot (the profile held between the fill and cut banks, on the base ground) stands more than 0.15 to 0.3 m (`CATCH`) off the base keeps its full weight past the falloff's edge for `CATCH_EXTEND` (20 m), fading out over the corridor's fade there; past a spline's own ends (the road goes on as a bore, a bridge or another corridor) and on a mouth's cone (the mouth's terraform grades that hillside) it fades as before. A bank that meets the ground within the old reach is unchanged.
+
+**Options.** (a) The runtime hold as built, 20 m. (b) The same with a larger or no limit: a deep fill on a steep slope can need 60 m and more, and such a bank belongs to a structure (WP-2.93's arches and causeways), not to the terrain. (c) D-500's baked catch line: needs the drawn ground at generation, which only the tiles have.
+
+**Recommendation.** (a), with the limit revisited after WP-2.93, whose profile and structures should leave few banks that 20 m cannot close. The figure is a tuning value; the report's spike and step counts before and after are in P-042's appendix.
+
+### D-520 · 2026-12-12 · open · The bores' hold weighs its nearest point once
+
+**Question.** The old hold applied each of a bore's chords in turn, each with its own nearest point's cap, lateral fade and ramp. On a record's 10 m chords several reach every point, so their weights compounded: the 60 m ramp from each face and the 18 m lateral fade leaked toward the faces and outward by the chords' overlap (on the straight test bore the hold still raised the ground by 3 m inside the cutting before the face, which the mouth's terraform, applied after it, hid), and on a grade the cap was the highest of the chords' within reach. The stack applies the holds in layer 4, after the mouths' grading (D-491), so the leak would lift the cutting.
+
+**What the code does** (WP-2.92). The hold is one spline operator in layer 4: its nearest point (the medial blend, D-518) gives the cap, the lateral fade and the station the ramp reads, once. One chord reproduces the old hold within 1 cm; over many it is never above the old surface, the same on the cap's plateau to the grade times the chords' overlap, and lower in the ramps and the fade.
+
+**Options.** (a) Nearest once, as built: the ramp and the fade are what D-476 states. (b) The old chords in turn (built and measured: the old surface exactly), with the holds' layer before the grading so the terraform hides the leak again: not P-042's order, and the leak still reaches past a face where no terraform cuts.
+
+**Recommendation.** (a).
+
+### D-521 · 2026-12-12 · open · Where the stack is baked
+
+**Question.** D-500 bakes the operators as fixed records. Are they stored with the world, or built at load?
+
+**What the code does** (WP-2.92). `TerrainEdits` builds the stack at load, as the corridors were built before, from the stored alignment record: it flattens the operators into records and lists them per level-6 tile (seed 1983: about 0.5 s on the main thread, against 0.2 s for the corridors before, measured with the cost preview). Nothing new is stored, so `GENERATOR_VERSION` does not change.
+
+**Options.** (a) Build at load, as now. (b) Store the records and the lists in the world cache: no build at load, about the records' size in storage (a few MB a world), a version bump at every change of an operator's figures.
+
+**Recommendation.** (a) until a stage that is expensive at load (the settle residuals of D-492, the seams of WP-2.97) needs storing anyway; then store the stack with them.
