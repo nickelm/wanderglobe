@@ -21,6 +21,7 @@ export type Action =
   | 'freeCamera'
   | 'map'
   | 'places'
+  | 'hud'
   | 'resetCamera'
   | 'snapback'
   | 'fast'
@@ -56,6 +57,8 @@ export const DEFAULT_BINDINGS: Readonly<Record<Action, readonly Binding[]>> = {
   map: [{ key: 'KeyM' }],
   // The places list (WP-2.2e): the world's sightseeing places to fly to.
   places: [{ key: 'KeyL' }],
+  // The orientation HUD (WP-2.100): the compass, the coordinates, the moving map inset.
+  hud: [{ key: 'KeyH' }],
   // The chase camera (Niklas 2026-11-29): Backspace puts it back behind the character, F8
   // switches its snapback after an orbit on and off.
   resetCamera: [{ key: 'Backspace' }],
@@ -88,9 +91,9 @@ const MOVEMENT: readonly Action[] = [
 
 /** The actions live in each context; the rest read as released there. */
 export const CONTEXT_ACTIONS: Readonly<Record<InputContext, readonly Action[]>> = {
-  ground: [...MOVEMENT, 'jump', 'freeCamera', 'map', 'places'],
-  air: [...MOVEMENT, 'jump', 'descend', 'freeCamera', 'map', 'places'],
-  swim: [...MOVEMENT, 'jump', 'descend', 'freeCamera', 'map', 'places'],
+  ground: [...MOVEMENT, 'jump', 'freeCamera', 'map', 'places', 'hud', 'copyView'],
+  air: [...MOVEMENT, 'jump', 'descend', 'freeCamera', 'map', 'places', 'hud'],
+  swim: [...MOVEMENT, 'jump', 'descend', 'freeCamera', 'map', 'places', 'hud'],
   freeCamera: [
     'moveForward',
     'moveBack',
@@ -104,6 +107,7 @@ export const CONTEXT_ACTIONS: Readonly<Record<InputContext, readonly Action[]>> 
     'teleport',
     'copyView',
     'collision',
+    'hud',
     ...BOOKMARK_ACTIONS,
     'freeCamera',
     'map',

@@ -396,8 +396,12 @@ export class WorldMapScene {
     this.camera.updateProjectionMatrix();
   }
 
-  /** Advances camera easing and renders one frame. `dt` is real seconds since the last frame. */
-  render(dt: number): void {
+  /**
+   * Advances camera easing and renders one frame. `dt` is real seconds since the last
+   * frame. `inset` renders as the HUD's moving map (WP-2.100): the label pass and its
+   * overlay are skipped (illegible at that size) and the caller owns the viewport.
+   */
+  render(dt: number, inset = false): void {
     const cpu = this.cpu;
     cpu.begin();
     if (this.pendingGrid) {
@@ -547,23 +551,29 @@ export class WorldMapScene {
       region: this.bands.fade('region'),
     });
     cpu.lap('glyphs');
-    // Labels: the collision pass runs once the camera has been still for a moment.
-    const moved =
-      this.lastEye.distanceTo(o.eye) > 1e-4 * o.altitude ||
-      this.lastForward.distanceTo(o.forward) > 1e-5;
-    this.stillTime = moved ? 0 : this.stillTime + Math.max(0, dt);
-    if (moved) this.labels.invalidate();
-    this.lastEye.copy(o.eye);
-    this.lastForward.copy(o.forward);
-    this.labels.group.visible = this.showLabels;
-    this.labels.update(
-      this.labelView(),
-      this.bands.band,
-      (b) => this.bands.fade(b),
-      dt,
-      this.stillTime >= SETTLE_TIME,
-      !moved,
-    );
+    // Labels: the collision pass runs once the camera has been still for a moment. The
+    // inset skips them — at its size they are illegible — and `renderInset` invalidates
+    // the placements on exit, so the map view recomputes them at its own size.
+    this.labels.group.visible = this.showLabels && !inset;
+    if (inset) {
+      this.stillTime = 0;
+    } else {
+      const moved =
+        this.lastEye.distanceTo(o.eye) > 1e-4 * o.altitude ||
+        this.lastForward.distanceTo(o.forward) > 1e-5;
+      this.stillTime = moved ? 0 : this.stillTime + Math.max(0, dt);
+      if (moved) this.labels.invalidate();
+      this.lastEye.copy(o.eye);
+      this.lastForward.copy(o.forward);
+      this.labels.update(
+        this.labelView(),
+        this.bands.band,
+        (b) => this.bands.fade(b),
+        dt,
+        this.stillTime >= SETTLE_TIME,
+        !moved,
+      );
+    }
     cpu.lap('labels');
     // Weather moves with game time: re-bake the cloud field while the map is on screen.
     this.weather?.bake(this.renderer, performance.now());
@@ -578,10 +588,35 @@ export class WorldMapScene {
       this.renderer.toneMapping = toneMapping;
     }
     cpu.lap('render');
-    if (this.showLabels && this.labels.hasFonts)
+    if (!inset && this.showLabels && this.labels.hasFonts)
       drawOverlay(this.renderer, this.overlayScene, this.camera);
     cpu.lap('label overlay');
     cpu.end();
+  }
+
+  /**
+   * Renders one frame as a square inset of `sizeCss` CSS pixels (WP-2.100's moving map):
+   * the caller has aimed the camera north-up over the player and set the viewport and
+   * scissor; this pins the scene's viewport notions to the square for the duration. The
+   * label placements are invalidated afterward, so the map view's next full frame places
+   * them at its own size.
+   */
+  renderInset(dt: number, sizeCss: number): void {
+    const w = this.viewportWidth;
+    const h = this.viewportHeight;
+    const aspect = this.camera.aspect;
+    this.viewportWidth = this.viewportHeight = Math.max(1, sizeCss);
+    this.camera.aspect = 1;
+    this.camera.updateProjectionMatrix();
+    try {
+      this.render(dt, true);
+    } finally {
+      this.viewportWidth = w;
+      this.viewportHeight = h;
+      this.camera.aspect = aspect;
+      this.camera.updateProjectionMatrix();
+      this.labels.invalidate();
+    }
   }
 
   /** Screen projection for labels (CSS px), matching the camera this frame. */
