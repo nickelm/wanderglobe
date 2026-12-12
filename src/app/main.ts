@@ -5,7 +5,8 @@
  * from standing height to orbit, and a debug panel for time of day, weather and the look.
  *
  * URL: ?seed=, ?gres=512|1024|2048, ?mode=map|walk|fly, ?lat=&lon= (degrees), ?tod= (hours),
- * ?weather=<preset>, ?dev (the debug panel and `window.wanderglobe`), ?bench=all|walk,summit,…
+ * ?weather=<preset>, ?hud=off|data|on (the orientation HUD, WP-2.100: on by default, `data`
+ * without the moving map inset, `off` — and off under ?bench unless it says otherwise), ?dev (the debug panel and `window.wanderglobe`), ?bench=all|walk,summit,…
  * (the terrain benchmark, bench/browserBench.ts; ?benchSettle= seconds, ?benchOff=cover,trees
  * switches layers off, ?benchTry=prepass switches trials on, ?timestamps=0 runs without GPU
  * timestamp queries), ?prepass=0 (and ?prepassPush=, ?prepassSlope=, ?prepassUnits=), ?singleSided=0, ?holes=0 and ?lists=old
@@ -163,7 +164,9 @@ import type {
 import { FrameTimeOverlay } from './frameTimeOverlay';
 import { FixedStep } from './input/fixedStep';
 import { InputManager } from './input/inputManager';
-import { FreeCamera, parseCam } from './freeCamera';
+import { FreeCamera, parseCam, viewQuery } from './freeCamera';
+import { OrientationHud, headingOf, hudModes, pitchOf } from './hud';
+import type { HudSnapshot } from './hud';
 import { nearestPlace, PLACE_LABELS, placeRegistry, resolveGoto, SIGHT_KINDS } from './places';
 import { findLandformSites, landformsOnTiles, summitOnTiles } from '../world/geology/landformSites';
 import { finalReliefOf, namedSummit, peaksOnTiles } from '../world/geography/finalRelief';
@@ -577,7 +580,7 @@ async function main(): Promise<void> {
         input.enabled = true;
         figure.group.visible = true;
         helpKeys.innerHTML =
-          '<kbd>W S</kbd> move · <kbd>A D</kbd> sidestep · <kbd>Q E</kbd> turn · <kbd>Space</kbd> jump · left drag orbits · right drag looks · <kbd>Shift</kbd> walk/run · <kbd>Num Lock</kbd> autorun · <kbd>Backspace</kbd> camera back · <kbd>F8</kbd> snapback · <kbd>F9</kbd> fly · <kbd>M</kbd> map · <kbd>L</kbd> places · <kbd>Ctrl S</kbd> save';
+          '<kbd>W S</kbd> move · <kbd>A D</kbd> sidestep · <kbd>Q E</kbd> turn · <kbd>Space</kbd> jump · left drag orbits · right drag looks · <kbd>Shift</kbd> walk/run · <kbd>Num Lock</kbd> autorun · <kbd>Backspace</kbd> camera back · <kbd>F8</kbd> snapback · <kbd>F9</kbd> fly · <kbd>M</kbd> map · <kbd>L</kbd> places · <kbd>H</kbd> HUD · <kbd>P</kbd> copy view · <kbd>Ctrl S</kbd> save';
       } else {
         // The free camera (WP-2.22): from the character's camera, which stays put, or over
         // the character when the walk has not drawn yet.
@@ -602,7 +605,7 @@ async function main(): Promise<void> {
         input.rightButtonOnly = true;
         freeLine.hidden = false;
         helpKeys.innerHTML =
-          '<kbd>W A S D</kbd> move · <kbd>Space X</kbd> up, down · <kbd>Q E</kbd> turn · right drag looks · wheel speed · <kbd>Shift</kbd> ×10 · <kbd>T</kbd> bring the character · <kbd>G</kbd> collision · <kbd>P</kbd> copy view · <kbd>1–9</kbd> bookmarks, <kbd>Shift</kbd> stores · <kbd>L</kbd> places · <kbd>F9</kbd> back';
+          '<kbd>W A S D</kbd> move · <kbd>Space X</kbd> up, down · <kbd>Q E</kbd> turn · right drag looks · wheel speed · <kbd>Shift</kbd> ×10 · <kbd>T</kbd> bring the character · <kbd>G</kbd> collision · <kbd>P</kbd> copy view · <kbd>H</kbd> HUD · <kbd>1–9</kbd> bookmarks, <kbd>Shift</kbd> stores · <kbd>L</kbd> places · <kbd>F9</kbd> back';
       }
     }
     writeUrl();
@@ -1963,6 +1966,49 @@ async function main(): Promise<void> {
         )
       : null;
 
+  // ---- The orientation HUD (WP-2.100): the compass, the readouts, the moving map inset.
+  const hud = new OrientationHud({
+    root: document.body,
+    renderer,
+    map,
+    seed: worldParams.seed,
+    modes: hudModes(query.get('hud'), bench !== null),
+  });
+  /**
+   * The HUD's frame of the active camera. `withUrl` adds the copy block's view link —
+   * built only on a copy (P), so the per-frame snapshot stays a handful of fields.
+   */
+  const hudState = (withUrl = false): HudSnapshot => {
+    const fly = viewParams.mode === 'fly';
+    const cam = fly ? globe.observer : globe.chase;
+    return {
+      mode: fly ? 'fly' : 'walk',
+      lat: cam.lat,
+      lon: cam.lon,
+      altitude: cam.altitude,
+      groundHeight: fly ? null : walker.groundHeight,
+      eye: cam.eye,
+      forward: cam.forward,
+      seed: worldParams.seed,
+      url: withUrl
+        ? viewQuery(worldParams.seed, {
+            lat: cam.lat,
+            lon: cam.lon,
+            altitude: cam.altitude,
+            heading: headingOf(cam.eye, cam.forward),
+            pitch: pitchOf(cam.eye, cam.forward),
+            fov: fly ? globe.observer.fov : globe.chase.fov,
+          })
+        : '',
+    };
+  };
+  /** Copies the view block and toasts how it went. */
+  const copyTheView = () => {
+    void hud.copy(hudState(true)).then((r) =>
+      notice(r === 'copied' ? 'View copied' : 'Could not copy: the clipboard refused'),
+    );
+  };
+
   // ---- The frame loop
   let last = performance.now();
   let lastClockText = 0;
@@ -2022,6 +2068,9 @@ async function main(): Promise<void> {
       else if (viewParams.mode === 'fly' && !free.returning) returnToCharacter();
     } else if (intent.pressed.has('map')) setMode('map');
     if (intent.pressed.has('places')) panel.toggle();
+    // The orientation HUD (WP-2.100): H toggles it in both the walk and the free camera;
+    // P copies the view block everywhere (below, in each mode's branch).
+    if (intent.pressed.has('hud')) hud.toggle();
     if (viewParams.mode === 'fly' && !bench) {
       if (free.returning) {
         if (free.updateGlide(dt)) setMode('walk');
@@ -2033,13 +2082,7 @@ async function main(): Promise<void> {
           walker.update(0, globe.chase.target);
           teleported = true;
         }
-        if (ev.copy) {
-          const url = `${location.origin}${location.pathname}?${ev.copy}&gres=${worldParams.globalResolution}`;
-          console.info('View:', url);
-          navigator.clipboard
-            ?.writeText(url)
-            .catch((err: unknown) => console.warn('Could not copy the view', err));
-        }
+        if (ev.copy) copyTheView();
       }
       freeLine.textContent = free.status();
     }
@@ -2050,6 +2093,7 @@ async function main(): Promise<void> {
       w.turn = intent.turn;
       w.run = intent.run;
       if (intent.pressed.has('jump')) w.jump = true;
+      if (intent.pressed.has('copyView')) copyTheView();
       const rpp = radPerPixel();
       // Right drag: mouselook, the heading follows (first swinging to where an orbit left the
       // camera, as in the reference game); left drag orbits the camera alone.
@@ -2101,7 +2145,13 @@ async function main(): Promise<void> {
       const v = viewOnMap();
       map.setHere(v?.dir ?? null, v?.heading);
       map.render(dt);
-    } else globe.render(dt);
+    } else {
+      globe.render(dt);
+      // The orientation HUD over the world view: the compass and the readouts, and the
+      // moving map inset into the canvas' corner (WP-2.100). It hides itself in the map
+      // view, where the whole map is showing.
+      hud.update(now, dt, hudState());
+    }
     bench?.afterFrame(now);
     const listening = viewParams.mode !== 'map';
     const falling = globe.precipitation?.levels;
