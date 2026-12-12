@@ -172,10 +172,17 @@ export interface EditOperator {
   cover?: 'edge' | 'weight';
 }
 
-/** The medial blend (D-518): its band's width is `base + share` × the signed distance (m). */
+/**
+ * The medial blend (D-518): its band's width is `base + share` × the signed distance (m), widened
+ * per candidate by `spread` × its target's distance from the band's mean, at most `spreadMax` m,
+ * so two legs far apart in height meet over a wider band and never more steeply than about
+ * 3 / `spread` m/m.
+ */
 export const MEDIAL = {
   base: 1,
   share: 0.25,
+  spread: 0.3,
+  spreadMax: 20,
   /** How close to a shared vertex a clamped candidate yields to its neighbor (m). */
   gate: 0.1,
   /** The least weight of a candidate inside the band (keeps the blend's sum positive). */
@@ -389,7 +396,7 @@ export class EditStack {
     const catchFade = sh?.catchFade ?? 0;
     const far = Math.max(outer, catchOuter);
     // The medial band can reach a segment this much farther than the nearest one.
-    const band = MEDIAL.base + MEDIAL.share * Math.max(0, far);
+    const band = MEDIAL.base + MEDIAL.share * Math.max(0, far) + MEDIAL.spreadMax;
     const head = [
       FOOTPRINT_CODE[f.kind],
       BLEND_CODE[op.blend],
@@ -769,9 +776,9 @@ export class EditStack {
       let j = i;
       while (j < i1 && this.pieceOp[pieces[j]!] === op) j++;
       const o = this.opAt[op]!;
+      const code = this.ops[o + 1]!;
       const out = this.op(op, pieces, i, j, dir, e, base);
       if (out.weight > 0) {
-        const code = this.ops[o + 1]!;
         const r = blendHeight(code, e, out.target, out.weight, this.ops[o + 7]!) - e;
         if (code === BLEND_CODE.add) add += r;
         else if (r < 0) lo = Math.min(lo, r);
@@ -815,8 +822,8 @@ export class EditStack {
     // Pass 1: the nearest signed distance.
     let sdMin = Infinity;
     for (let i = i0; i < i1; i++) {
-      const g = splineNear(seg, this.pieceSeg[pieces[i]!]!, dir, R);
-      if (g.sd < sdMin) sdMin = g.sd;
+      const sd = segmentSd(seg, this.pieceSeg[pieces[i]!]!, dir, R);
+      if (sd < sdMin) sdMin = sd;
     }
     const outer = ops[o + 5]!;
     const catchOuter = ops[o + 11]!;
@@ -825,7 +832,32 @@ export class EditStack {
     const tk = ops[o + 8]!;
     const fill = ops[o + 9]!;
     const cut = ops[o + 10]!;
-    // Pass 2: the candidates within the band, weighted by their distance and their gate.
+    const targetOf = (g: Near): number => {
+      if (tk === TARGET_CODE.profile) {
+        if (g.sd > 0 && fill > 0) return Math.min(Math.max(e, g.z - g.sd / fill), g.z + g.sd / cut);
+        return g.z;
+      }
+      return tk === TARGET_CODE.offset ? e + ops[o + OP_HEAD]! : base;
+    };
+    // Pass 2: the mean target of the candidates within the band, weighted by their distance
+    // and their gate.
+    let w0 = 0;
+    let t0 = 0;
+    for (let i = i0; i < i1; i++) {
+      const s = this.pieceSeg[pieces[i]!]!;
+      if (segmentSd(seg, s, dir, R) >= sdMin + band) continue;
+      const g = splineNear(seg, s, dir, R);
+      if (g.sd >= sdMin + band) continue;
+      const w =
+        (1 - smoothstep(0, 1, (g.sd - sdMin) / band)) *
+        Math.max(MEDIAL.floor, gate(seg, s, dir, R, g));
+      if (w <= 0) continue;
+      w0 += w;
+      t0 += w * targetOf(g);
+    }
+    if (!(w0 > 0)) return NONE;
+    t0 /= w0;
+    // Pass 3: each candidate's band widened by its target's distance from that mean.
     let sw = 0;
     let st = 0;
     let sz = 0;
@@ -834,18 +866,15 @@ export class EditStack {
     let sp = 0;
     for (let i = i0; i < i1; i++) {
       const s = this.pieceSeg[pieces[i]!]!;
+      if (segmentSd(seg, s, dir, R) >= sdMin + band + MEDIAL.spreadMax) continue;
       const g = splineNear(seg, s, dir, R);
-      if (g.sd >= sdMin + band) continue;
+      const t = targetOf(g);
+      const own = band + Math.min(MEDIAL.spread * Math.abs(t - t0), MEDIAL.spreadMax);
+      if (g.sd >= sdMin + own) continue;
       const w =
-        (1 - smoothstep(0, 1, (g.sd - sdMin) / band)) *
+        (1 - smoothstep(0, 1, (g.sd - sdMin) / own)) *
         Math.max(MEDIAL.floor, gate(seg, s, dir, R, g));
       if (w <= 0) continue;
-      let t: number;
-      if (tk === TARGET_CODE.profile) {
-        t = g.z;
-        if (g.sd > 0 && fill > 0) t = Math.min(Math.max(e, g.z - g.sd / fill), g.z + g.sd / cut);
-      } else if (tk === TARGET_CODE.offset) t = e + ops[o + OP_HEAD]!;
-      else t = base;
       sw += w;
       st += w * t;
       sz += w * g.z;
@@ -1034,6 +1063,25 @@ export function splineNear(seg: Float64Array, s: number, dir: Readonly<Vec3d>, R
   }
   const hw = seg[o + 8]! + (seg[o + 9]! - seg[o + 8]!) * t;
   return { sd: d - hw, z, s: st, hw, overB: (raw - 1) * len, overA: -raw * len, past };
+}
+
+/** Segment `s`'s signed distance at `dir` alone (splineNear's `sd`, the same arithmetic). */
+function segmentSd(seg: Float64Array, s: number, dir: Readonly<Vec3d>, R: number): number {
+  const o = s * SEG_FIELDS;
+  const ax = seg[o]!;
+  const ay = seg[o + 1]!;
+  const az = seg[o + 2]!;
+  const bx = seg[o + 3]! - ax;
+  const by = seg[o + 4]! - ay;
+  const bz = seg[o + 5]! - az;
+  const px = dir.x - ax;
+  const py = dir.y - ay;
+  const pz = dir.z - az;
+  const len2 = bx * bx + by * by + bz * bz;
+  const raw = len2 > 1e-30 ? (px * bx + py * by + pz * bz) / len2 : 0;
+  const t = Math.min(1, Math.max(0, raw));
+  const d = Math.hypot(px - t * bx, py - t * by, pz - t * bz) * R;
+  return d - (seg[o + 8]! + (seg[o + 9]! - seg[o + 8]!) * t);
 }
 
 /**

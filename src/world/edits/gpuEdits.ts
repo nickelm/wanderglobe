@@ -16,7 +16,8 @@
  *
  * **Layout.** One float32 chunk per job; per anchor, five lists (`AnchorEdits` gives their
  * offsets in the chunk and their counts): the operators of layers 1 to 4 in stack order, each
- * an operator's record of stack.ts (OP_HEAD and OP_PARAMS values) followed, for a spline, by
+ * an operator's record of stack.ts (OP_HEAD and OP_PARAMS values), its bounding sphere (the
+ * center relative to the anchor and a radius, m: beyond it the kernel skips it), followed, for a spline, by
  * the segments that can reach the anchor's cell (SEG_WORDS each: a and b relative to the anchor
  * (m), zA, zB, the half-widths, the stations, the neighbors' unit directions, the grades past
  * the ends; the header's count is the segments packed), and for the other footprints by their
@@ -69,7 +70,8 @@ const f = (x: number) => (Number.isInteger(x) ? `${x}.0` : String(x));
  * the chunk's start in `job`.
  */
 export const EDITS_WGSL = /* wgsl */ `
-const E_HEAD = ${OP_HEAD + OP_PARAMS}u;
+const E_BOUND = ${OP_HEAD + OP_PARAMS}u;
+const E_HEAD = ${OP_HEAD + OP_PARAMS + 4}u;
 const E_GEO = ${OP_GEOMETRY}u;
 const E_SEG = ${SEG_WORDS}u;
 fn eSmooth(a: f32, b: f32, x: f32) -> f32 {
@@ -167,12 +169,20 @@ fn eGate(p: vec3f, r: u32, g: ESeg) -> f32 {
   }
   return w;
 }
+// A candidate's target (EditStack.spline's targetOf).
+fn eTarget(g: ESeg, tk: f32, fill: f32, cut: f32, e: f32, base: f32, o: u32) -> f32 {
+  if (tk == ${f(TARGET_CODE.profile)}) {
+    if (g.sd > 0.0 && fill > 0.0) { return min(max(e, g.z - g.sd / fill), g.z + g.sd / cut); }
+    return g.z;
+  }
+  if (tk == ${f(TARGET_CODE.offset)}) { return e + jf(o + ${OP_HEAD}u); }
+  return base;
+}
 // A spline operator (EditStack.spline): the medial blend of its branches, its shoulder and catch.
-fn eSpline(p: vec3f, e: f32, base: f32, o: u32) -> EOut {
-  let n = u32(jf(o + 3u));
+fn eSpline(p: vec3f, e: f32, base: f32, o: u32, k0: u32, k1: u32) -> EOut {
   let s0 = o + E_HEAD;
   var sdMin = 3.0e38;
-  for (var k = 0u; k < n; k++) { sdMin = min(sdMin, eSegSd(p, s0 + k * E_SEG)); }
+  for (var k = k0; k < k1; k++) { sdMin = min(sdMin, eSegSd(p, s0 + k * E_SEG)); }
   let outer = jf(o + 5u);
   let catchOuter = jf(o + 11u);
   if (!(sdMin < max(outer, catchOuter))) { return EOut(0.0, 0.0, 0.0); }
@@ -180,25 +190,37 @@ fn eSpline(p: vec3f, e: f32, base: f32, o: u32) -> EOut {
   let tk = jf(o + 8u);
   let fill = jf(o + 9u);
   let cut = jf(o + 10u);
+  // Pass 2: the mean target within the band (D-518).
+  var w0 = 0.0;
+  var t0 = 0.0;
+  for (var k = k0; k < k1; k++) {
+    let r = s0 + k * E_SEG;
+    if (eSegSd(p, r) >= sdMin + band) { continue; }
+    let g = eSeg(p, r);
+    if (g.sd >= sdMin + band) { continue; }
+    let w = (1.0 - eSmooth(0.0, 1.0, (g.sd - sdMin) / band)) * max(${f(MEDIAL.floor)}, eGate(p, r, g));
+    if (w <= 0.0) { continue; }
+    w0 += w;
+    t0 += w * eTarget(g, tk, fill, cut, e, base, o);
+  }
+  if (!(w0 > 0.0)) { return EOut(0.0, 0.0, 0.0); }
+  t0 /= w0;
+  // Pass 3: each candidate's band widened by its target's distance from the mean.
   var sw = 0.0;
   var st = 0.0;
   var sz = 0.0;
   var ss = 0.0;
   var shw = 0.0;
   var sp = 0.0;
-  for (var k = 0u; k < n; k++) {
+  for (var k = k0; k < k1; k++) {
     let r = s0 + k * E_SEG;
+    if (eSegSd(p, r) >= sdMin + band + ${f(MEDIAL.spreadMax)}) { continue; }
     let g = eSeg(p, r);
-    if (g.sd >= sdMin + band) { continue; }
-    let w = (1.0 - eSmooth(0.0, 1.0, (g.sd - sdMin) / band)) * max(${f(MEDIAL.floor)}, eGate(p, r, g));
+    let t = eTarget(g, tk, fill, cut, e, base, o);
+    let own = band + min(${f(MEDIAL.spread)} * abs(t - t0), ${f(MEDIAL.spreadMax)});
+    if (g.sd >= sdMin + own) { continue; }
+    let w = (1.0 - eSmooth(0.0, 1.0, (g.sd - sdMin) / own)) * max(${f(MEDIAL.floor)}, eGate(p, r, g));
     if (w <= 0.0) { continue; }
-    var t = base;
-    if (tk == ${f(TARGET_CODE.profile)}) {
-      t = g.z;
-      if (g.sd > 0.0 && fill > 0.0) { t = min(max(e, g.z - g.sd / fill), g.z + g.sd / cut); }
-    } else if (tk == ${f(TARGET_CODE.offset)}) {
-      t = e + jf(o + ${OP_HEAD}u);
-    }
     sw += w;
     st += w * t;
     sz += w * g.z;
@@ -298,7 +320,9 @@ fn eShape(p: vec3f, e: f32, base: f32, o: u32) -> EOut {
   return EOut(goal, w, select(0.0, w, jf(o + 16u) == ${f(COVER_CODE.weight)}));
 }
 fn eOp(p: vec3f, e: f32, base: f32, o: u32) -> EOut {
-  if (jf(o) == ${f(FOOTPRINT_CODE.spline)}) { return eSpline(p, e, base, o); }
+  // The packed operator's bounding sphere (packAnchorEdits): beyond it, it adds nothing.
+  if (length(p - eVec(o + E_BOUND)) > jf(o + E_BOUND + 3u)) { return EOut(0.0, 0.0, 0.0); }
+  if (jf(o) == ${f(FOOTPRINT_CODE.spline)}) { return eSpline(p, e, base, o, 0u, u32(jf(o + 3u))); }
   return eShape(p, e, base, o);
 }
 // The formations: painted by priority, lowest first, each priority's mean over the ground so
@@ -487,6 +511,31 @@ export function packAnchorEdits(
           if (near.length === 0) continue;
           head[3] = near.length;
           out.push(...head);
+          // The bounding sphere of the packed chords, grown by the operator's reach and a meter
+          // for float32: the kernel skips the operator beyond it, where it adds nothing.
+          let cx = 0;
+          let cy = 0;
+          let cz = 0;
+          for (const s of near) {
+            const q = s * SEG_FIELDS;
+            cx += seg[q]! + seg[q + 3]!;
+            cy += seg[q + 1]! + seg[q + 4]!;
+            cz += seg[q + 2]! + seg[q + 5]!;
+          }
+          cx /= 2 * near.length;
+          cy /= 2 * near.length;
+          cz /= 2 * near.length;
+          let rad = 0;
+          for (const s of near) {
+            const q = s * SEG_FIELDS;
+            for (const e of [0, 3])
+              rad = Math.max(
+                rad,
+                Math.hypot(seg[q + e]! - cx, seg[q + e + 1]! - cy, seg[q + e + 2]! - cz) * R,
+              );
+          }
+          rel(cx, cy, cz, a);
+          out.push(rad + stack.opReach[g.op]! + 1);
           for (const s of near) {
             const q = s * SEG_FIELDS;
             rel(seg[q]!, seg[q + 1]!, seg[q + 2]!, a);
@@ -498,6 +547,8 @@ export function packAnchorEdits(
           const d = Math.hypot(ops[g0]! - a.x, ops[g0 + 1]! - a.y, ops[g0 + 2]! - a.z) * R;
           if (d > far) continue;
           out.push(...head);
+          rel(ops[g0]!, ops[g0 + 1]!, ops[g0 + 2]!, a);
+          out.push(stack.opReach[g.op]! + 1);
           rel(ops[g0]!, ops[g0 + 1]!, ops[g0 + 2]!, a);
           for (let k = 3; k < OP_GEOMETRY + 2 * ops[o + 3]!; k++) out.push(ops[g0 + k]!);
         }
