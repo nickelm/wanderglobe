@@ -5,7 +5,8 @@
  *   npx vitest run --config vitest.tools.config.ts tools/edits.report.preview.ts
  *
  * Env: ALIGNMENTS (required: a record of tools/alignment.preview.ts, SAVE), SEED (1983), GRES,
- *   SITES (tools/bench/edits.json: the benchmark sites' windows, besides every mouth),
+ *   SITES (tools/bench/edits.json: the benchmark sites' windows, besides every mouth; a site of kind
+ *   `window` is scanned wherever it stands, WP-2.93a),
  *   OUT (tools/out/wp291/<TAG>), TAG (a label for the report), MOUTHS (the most mouths scanned,
  *   by the record's order; all by default), HALF (a window's half-width, 70 m), SKIP
  *   (fidelity,channels: leave those world-wide passes out, for a quick run).
@@ -215,7 +216,7 @@ it(
       };
       for (const s of all.seeds[seed]?.sites ?? [])
         if (
-          ['junction', 'switchback', 'shortBore', 'rock'].includes(s.kind) ||
+          ['junction', 'switchback', 'shortBore', 'rock', 'window'].includes(s.kind) ||
           ((s.kind === 'cutting' || s.kind === 'gorge') && s.bench)
         )
           wins.push({
