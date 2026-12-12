@@ -2150,7 +2150,16 @@ async function main(): Promise<void> {
       // The orientation HUD over the world view: the compass and the readouts, and the
       // moving map inset into the canvas' corner (WP-2.100). It hides itself in the map
       // view, where the whole map is showing.
-      hud.update(now, dt, hudState());
+      if (hud.visible) {
+        // The map's here-mark follows the active camera's ground place, as the map view's
+        // does (WP-2.88), so the inset's dot sits where the camera stands.
+        const flying = viewParams.mode === 'fly';
+        map.setHere(
+          flying ? globe.observer.spot : walker.spot,
+          flying ? globe.observer.heading : walker.heading,
+        );
+        hud.update(now, dt, hudState());
+      }
     }
     bench?.afterFrame(now);
     const listening = viewParams.mode !== 'map';
