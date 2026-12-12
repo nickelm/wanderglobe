@@ -3114,3 +3114,49 @@ The fade: 0 within 10 m of a pin and full at 40 m for great and cart roads; 0 wi
 **Recommendation.** WP-2.101 to WP-2.104 after WP-2.98 and before WP-2.99, so that WP-2.99 validates both proposals on every world and phase 3 opens on the final ground; WP-2.105 after phase 3 opens and before phase 4, which reads it; WP-2.106 after WP-2.65 and the discussion of water. WP-2.102 depends only on WP-2.92 and could run earlier; running it with the others keeps P-042's packages tuned on one surface and P-043's on another.
 
 **Decided** 2026-12-12 (Niklas: "ok"). Holds as recommended.
+
+### D-550 · 2026-12-12 · open · The vertical profile's solver and weights
+
+**Question.** P-042 gives the profile's form (cut and fill costs to the power 1.5, a curvature weight per class, the grade bound and the vertical curve as constraints) but not its weights or its solver. Which, so that the classes of D-503 read as they should?
+
+**Today** (WP-2.93, `profile.ts`, `ROAD_KINDS` in `router.ts`; every figure a tuning value). A damped semi-smooth Newton solve on the banded (five-diagonal) system, from the ground's grade-bounded envelope: the data cost `w·φ(e)` with `φ(e) = (e² + 0.25)^0.75 − 0.35` (|e|^1.5, smoothed within half a meter), cut weight 1 and fill weight 1.5 on great and cart roads (0.8 and 1.2 on a track, 0.6 and 1 on a footpath: cut before fill, D-494), a quadratic penalty of 0.5 per m² past the class's deepest cut and fill, a penalty of 400 on a grade past the class's preferred grade, the curvature's square weighted by the terrain-following weight (2·10⁷, 1.5·10⁶, 10⁵, 2·10³ and 0 for the five classes), and the grade bound and the vertical curve as stiff penalties (10⁹, 10¹¹) with a last exact projection onto the grade bound. On seeds 1983, 4, 27 and 7: no road on the ground past its class's maximum; earthwork under the roads (Σ depth × length) down from 3.5 to 3.2 M m² on great roads and from 7.4 to 3.1 M m² on cart roads (seed 1983), cut : fill from 1.0 to 1.4–1.65. After a link's first design, a change of its bores designs again only 3 km round the points that changed (`PROFILE.window`), the rest held, and the whole link when the held ends cannot be joined within the bound: the problem is convex and the change's effect dies out well within that. Without the windows the two longest links of seed 4 took 8 and 4 s on one worker; with them a world's profile and structures take 3.2 to 5.9 s on one core, alone on the machine (1.4 to 2.7 µs a point), 0.4 to 0.7 s spread over the pool of eight, and the slowest link 2.15 s (seed 4's link 17, 399 km), so the pool's share is at most 2.2 s a world (the moving averages: 1.0 to 1.3 s on one core). The records differ from the whole-link designs by a few bores on the longest links: the bores' fixed point depends on the path to it. One such difference leaves the stretch beside seed 4's `portal63` (link 455) on the surface where the whole-link design kept a bore, and the hairpin's legs meet there in the stack: 36 steps up to 0.52 m and a spike of 46 m (TODO, Known Gaps).
+
+**Recommendation.** Keep the solver and the weights as built. The ratio of cut to fill is the weights' choice: a fill weight of 1 would bring it near 1.2.
+
+### D-551 · 2026-12-12 · open · Structures per class from the profile
+
+**Question.** D-503 gives each class its deepest cut and fill before a structure. How does the record classify, and which thresholds change?
+
+**Today** (WP-2.93, `structures.ts`). The record keeps D-102's four structure codes (corridor, arches, tunnel, river bridge); the finer earthworks are derived from it and the class (`classifyAlignment`): ground within 0.5 m of the design, a cutting, a gorge past the class's deepest cut (15, 10, 4 and 1.5 m), an embankment, a causeway past its deepest fill (6, 4, 2 and 1 m), arches past `ARCH_FILL` (25 m), a rope bridge where `archSites` picks one, a tunnel, a river bridge, and steps where a footpath climbs past its 30% ramp. The causeways' stone facing (`causeways`, the world view's kit) follows the class: cart roads' fills are faced from 4 m, not 6. `ARCH_FILL` and `TUNNEL_CUT` (30 m) stay for great and cart roads; tracks and footpaths have no tunnels.
+
+**Recommendation.** Keep as built; the record format and the edits are unchanged, so the earthworks' carving (WP-2.94) reads the classification without a new field.
+
+### D-552 · 2026-12-12 · open · The covered length, and the gorges below it
+
+**Question.** D-497 and D-504 make a bore covered for less than 60 m a gorge. How is the covered length measured, and what profile does a gorge take?
+
+**Today** (WP-2.93, `linkProfile`, `coveredLength`). The covered length is the length with at least 8 m of ground over the crown (6.0 m over the floor), linear between the points, so the stored record measures as the plan does. The bores of the class's profile are optimized at up to 25% (D-104) and shrink to a fixed point; a run covered for less than 60 m is marked a gorge, keeps its class's grade and is never tunneled again, and the link is optimized once more (at most four rounds, then the remaining short runs open). A gorge is as deep as the class's grade demands, and few pass `TUNNEL_CUT`'s 30 m: 5, 2, 0 and 3 runs on seeds 1983, 4, 27 and 7, the deepest 31.7, 34.1, 30.0 and 41.0 m (seed 7's link 580, a great road, over 90 m). A run of bore points that holds anything but gorge points is a bore whole, so a fragment the shrinking opened early does not stay a notch inside a long bore (seed 1983's link 328 had one 54 m deep with two mouths until it was found). Three bores, two on seed 1983 (link 596, 59.7 m; link 259, 109 m long, 30.3 m) and one on seed 4 (link 281, 51.8 m), measure under 60 m covered on the stored record, whose points stand up to 90 m apart in a bore, though all three pass on the plan's points; the edits report's cover check reads the drawn ground. The profile holds roads on the ground to 99% of their class's maximum (`GRADE_HOLD`), since a stored chord across a bend is a little shorter than the plan's arc. The measure counts the bore's own points only: counting the segments to its open neighbors let a bore 52 m long between its faces pass. Covered for less than 60 m before and after: 17, 13, 4 and 13 bores, then none on the plan's points; the shortest bore is 73 to 88 m (32 to 38 m before).
+
+**Options.** (a) As built. (b) A gorge may take the tunnel's 25% like D-457's blasted ramps, which keeps it shallower but puts steep road on the ground. (c) Cap a gorge's depth and keep the bore where the cap would be passed, short as it is.
+
+**Recommendation.** (a): the road on the ground keeps its class, and the few gorges past 30 m are the dramatic cuts D-504 anticipated.
+
+### D-553 · 2026-12-12 · open · Fewer stone bridges over valleys
+
+**Question.** The optimized profile follows the ground more closely than the moving averages, so fewer valleys are crossed on fills deeper than `ARCH_FILL`: arches over valleys fall from 57 to 32 (20.2 to 11.6 km) on seed 1983, 101 to 66 on 4, 48 to 32 on 27 and 94 to 64 on 7, and causeways (by D-551's thresholds) from 96 to 56 km on 1983. Is that wanted?
+
+**Today.** The bridges follow from the profile alone (D-102): where the design stands more than 25 m over the ground.
+
+**Options.** (a) Accept: a road dips into a valley where its grade lets it, and bridges where it cannot. (b) Lower the great road's `ARCH_FILL` to bring back long viaducts on the main roads, the theme park's landmarks. (c) A preference for height on great roads (a fill weight that falls past the deepest fill), so they keep their level across valleys.
+
+**Recommendation.** (a) for this package, with Niklas's flight over seeds 1983 and 4 to judge it; (b) is one number if the valleys look poorer.
+
+### D-554 · 2026-12-12 · open · The ground the profile reads
+
+**Question.** Niklas saw a road near seed 1983's longest tunnel favor fill over cut (2026-12-12). WP-2.93 measured it: the record's design there lies within 1.5 m of the ground the aligner read, before and after the new profile, but the drawn ground (level 12 with the render detail, before the edits) lies 4 to 14 m under that ground along the 360 m in view, so the formation stands on fill the whole way (2,846 m² of fill and no cut across its sections before, 2,918 m² after; `tools/crossSection.preview.ts`). Over the world the drawn ground lies a mean 1.3 to 1.7 m under the aligner's (300 points of road on the ground, seed 1983, on the generator-27 record: mean −1.68 m, median −0.14 m, 5% −9.4 m, 95% +4.8 m; 41 of the 300 more than 4 m under, 21 more than 4 m over). The profile balances cut against fill on a ground that is not the one drawn.
+
+**Today.** The plan samples the level-5 tiles' relief (about 96 m between samples, D-102); the profile and the structures read those samples. The edits then fit the drawn ground to the design.
+
+**Options.** (a) Sample the ground the profile reads at the plan's points from finer tiles (level 9, 12 m, or the render detail on level 6 as `HeightService` does), so cut and fill balance on what is drawn; the router keeps the level-5 relief. The cost is the tiles' synthesis for the corridors, not the solve. (b) Keep the level-5 ground and let WP-2.94's settle pass carry the difference. (c) Correct the level-5 ground by a statistical offset: no, the difference has both signs.
+
+**Recommendation.** (a), as its own small package after WP-2.93 (before WP-2.94, whose carving reads the cut and fill), with the cost measured on the pool.

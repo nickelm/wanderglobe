@@ -527,3 +527,88 @@ What the numbers say:
 - **The faces.** The holds weigh their nearest point once (D-520): the ground at a face's axis lies within 0.12 m of the floor at level 12 on every seed, against 1.4 to 2.7 m before, so the leak WP-2.91 could not name was the compounded hold. The same change lowers the hold in its ramps: more stations under 8 m of rock (1983: 3 to 12 of 513; 4: 6 to 57 of 1,250), none breached.
 - **Overlapping legs.** Road more than 1 m off its design at mouths on seed 7 doubles (113 to 226 m): link 124's legs overlap in plan beside a mouth, and the blend lifts one 27.7 m toward the other, where the nearest-segment rule kept it exact and tore at the other. No surface serves both; WP-2.93's plan must part them.
 - **Cost** (`tools/edits.cost.preview.ts`, seed 1983's 45 edited tiles at the benchmark sites, levels 7 to 12, lavapipe, before and after run back to back): the GPU kernel 902 to 1,004 ms with edits (+11%; 132 and 130 ms without), the CPU twin 20.3 to 26.3 s (+30%), the stack's build at load 197 to 664 ms. Over WP-2.92's bound of +5%: the medial blend evaluates a spline's near segments in three passes over a band 20 m wider than one pass needed. Keeping each segment's nearest point from the first pass (a small fixed array per spline on the GPU) would save two of the three evaluations; not done. Timings on this machine drift by a third over hours (the same before code: 674 ms in the morning, 902 ms here).
+
+## Appendix: road classes and the vertical profile, WP-2.93 (2026-12-12)
+
+The four seeds' plans saved once (`tools/alignment.preview.ts`, `PLANS`) and profiled twice by `tools/profile.preview.ts`: before with the moving averages (`LEGACY=1`, which reproduces the stored generator-26 records bit for bit on all four seeds, so the plans are the same), after with the optimization. The plan is the same on both sides; every difference is the profile's and the structures'. Output in `tools/out/wp293/` (`index.md` there).
+
+**Grades on the ground** (km per bin of the class's open road; "over" is road past the class's maximum by more than 0.05%):
+
+| seed | class                | before: ≤ 8% / ≤ 12% / ≤ 14% / ≤ 20% / ≤ 25% (km) | over (m), steepest | after: ≤ 8% / ≤ 12% / ≤ 14% / ≤ 20% (km) | over (m), steepest |
+| ---- | -------------------- | ------------------------------------------------- | ------------------ | ---------------------------------------- | ------------------ |
+| 1983 | great (main)         | 5951.2 / 25.2 / 0.0 / 0.0 / 0.0                   | 0, 8.0%            | 5977.2 / 0.0 / 0.0 / 0.0                 | 0, 8.0%            |
+| 1983 | cart (local)         | 15043.1 / 360.7 / 20.1 / 0.0 / 0.0                | 108, 12.1%         | 14928.1 / 496.6 / 0.0 / 0.0              | 0, 12.0%           |
+| 1983 | cart (mountain road) | 108.8 / 42.2 / 25.1 / 3.2 / 0.0                   | 39, 14.1%          | 106.8 / 39.3 / 39.0 / 0.0                | 0, 13.9%           |
+| 4    | great (main)         | 5877.4 / 28.1 / 0.0 / 0.0 / 0.0                   | 0, 8.0%            | 5907.3 / 0.0 / 0.0 / 0.0                 | 0, 8.0%            |
+| 4    | cart (local)         | 14728.3 / 431.0 / 28.5 / 0.0 / 0.0                | 197, 23.3%         | 14595.8 / 591.5 / 0.0 / 0.0              | 0, 12.0%           |
+| 4    | cart (mountain road) | 179.1 / 104.0 / 77.7 / 15.8 / 0.0                 | 223, 25.0%         | 173.3 / 97.8 / 116.0 / 0.0               | 0, 14.0%           |
+| 27   | great (main)         | 6349.6 / 31.6 / 0.0 / 0.0 / 0.0                   | 0, 8.0%            | 6381.8 / 0.0 / 0.0 / 0.0                 | 0, 8.0%            |
+| 27   | cart (local)         | 16064.7 / 411.5 / 23.3 / 0.0 / 0.0                | 89, 12.1%          | 15922.9 / 575.6 / 0.0 / 0.0              | 0, 11.9%           |
+| 27   | cart (mountain road) | 19.2 / 8.0 / 3.5 / 1.4 / 0.0                      | 0, 14.0%           | 19.5 / 7.2 / 6.8 / 0.0                   | 0, 13.9%           |
+| 7    | great (main)         | 4797.9 / 31.2 / 0.0 / 0.0 / 0.0                   | 0, 8.0%            | 4829.1 / 0.0 / 0.0 / 0.0                 | 0, 8.0%            |
+| 7    | cart (local)         | 12279.9 / 423.6 / 23.3 / 0.0 / 0.0                | 97, 12.1%          | 12137.1 / 591.3 / 0.0 / 0.0              | 0, 11.9%           |
+| 7    | cart (mountain road) | 118.1 / 134.0 / 54.8 / 10.5 / 0.0                 | 146, 19.9%         | 120.7 / 112.7 / 88.4 / 0.0               | 0, 14.0%           |
+
+No road on the ground is past its class's maximum on any seed after (D-503's _done when_); a great road's ≤ 12% before holds grades a hair over 8%, within the slack. Before, the moving averages left 0.1 to 0.2% over the bound on many short stretches, and D-457's blasted ramps put cart roads on the ground at up to 23 and 25% on seeds 4 and 7. The profile holds roads to 99% of the maximum (`GRADE_HOLD`): a stored record's chord across a bend is up to 0.7% shorter than the plan's arc.
+
+**Bores and gorges** (as D-457's and D-474's tables; the length is between the portal faces, the covered length over the bore's own points on the stored record, D-552):
+
+| seed |        | bores | km    | longest (m) | shortest | median | covered < 60 m (record) | least rock over a crown (m) | gorges (cuts past the class's deepest) | km    | deepest cut (m) | runs past 30 m |
+| ---- | ------ | ----- | ----- | ----------- | -------- | ------ | ----------------------- | --------------------------- | -------------------------------------- | ----- | --------------- | -------------- |
+| 1983 | before | 39    | 8.27  | 2099        | 32.4     | 73.6   | 17                      | 1.6                         | 153                                    | 16.92 | 30.0            | 0              |
+| 1983 | after  | 28    | 10.08 | 2934        | 78.2     | 152.9  | 2                       | 2.0                         | 150                                    | 16.22 | 31.7            | 5              |
+| 4    | before | 39    | 16.08 | 4115        | 32.5     | 149.0  | 13                      | −2.3                        | 237                                    | 28.21 | 31.3            | 3              |
+| 4    | after  | 35    | 19.80 | 4514        | 78.6     | 229.3  | 1                       | −6.5                        | 236                                    | 27.15 | 34.1            | 2              |
+| 27   | before | 9     | 2.26  | 736         | 38.1     | 108.7  | 4                       | 19.6                        | 101                                    | 13.21 | 30.1            | 1              |
+| 27   | after  | 12    | 3.70  | 1433        | 88.1     | 143.2  | 0                       | 20.9                        | 118                                    | 11.13 | 30.0            | 0              |
+| 7    | before | 35    | 7.54  | 850         | 37.2     | 119.8  | 13                      | 0.2                         | 190                                    | 20.45 | 30.2            | 1              |
+| 7    | after  | 29    | 9.93  | 2180        | 73.0     | 196.7  | 0                       | 1.6                         | 213                                    | 17.85 | 41.0            | 3              |
+
+Every bore covered for less than 60 m on the plan's points is gone (D-504); the shortest left is 73 to 88 m between its faces. Three measure under 60 m on the stored record, whose points stand up to 90 m apart in a bore: seed 1983's link 596 (78 m long, 59.7 m covered) and link 259 (109 m, 30.3 m), and seed 4's link 281 (98 m, 51.8 m). The bores grew longer on every seed (+1.4 to +3.7 km): a bore freed of the cut's cost climbs at 25% to where the hill is thick, and short bores near a long one join it (seed 7's longest from 850 m to 2.18 km, seed 27's from 736 m to 1.43 km, seed 4's from 4.12 to 4.51 km). The cuts past the class's deepest cut (D-551's gorges) are about as many as before, and few pass 30 m: where a bore would be covered for less than 60 m the road keeps its class's grade through the rock, to 31.7, 34.1, 30.0 and 41.0 m (seed 7's link 580, a great road, over 90 m). The runs are listed in `tools/out/wp293/after/gorges-over-30m-<seed>.md`. The least rock over a crown is negative on seed 4 before and after: link 455's 2.7 km bore (−1.8 m, as before) and link 17's longest bore, which now runs 4.65 km under a cleft whose floor the crown passes by 6.5 m (−2.3 m before): joined bores (`joinTunnels`), not short ones; the edits report's cover check reads them on the drawn ground below.
+
+**Earthworks on the ground** (Σ depth × length under the centerline, M m², cut / fill):
+
+| seed | great roads before | after       | cart roads (local) before | after       |
+| ---- | ------------------ | ----------- | ------------------------- | ----------- |
+| 1983 | 1.77 / 1.70        | 1.99 / 1.21 | 3.68 / 3.71               | 1.80 / 1.28 |
+| 4    | 1.74 / 1.80        | 2.00 / 1.30 | 3.87 / 3.88               | 2.08 / 1.44 |
+| 27   | 1.74 / 1.80        | 2.00 / 1.24 | 4.07 / 4.09               | 1.98 / 1.42 |
+| 7    | 1.53 / 1.56        | 1.73 / 1.11 | 3.45 / 3.49               | 1.87 / 1.33 |
+
+Cut : fill from 1.0 to 1.4–1.65 (cut before fill, D-550); the earthworks under cart roads about half. Arches over valleys fall from 57, 101, 48 and 94 to 32, 66, 32 and 64 (20.2 to 11.6 km on 1983), causeways by D-551's thresholds from 96, 150, 100 and 140 km to 56, 84, 53 and 72 km (D-553).
+
+**Cost.** The profile and the structures of a world on one core, alone on this machine (lavapipe session, 2026-12-12), and the slowest single link, which bounds the pool's share from below:
+
+| seed | links | points    | moving averages (s) | optimized (s) | µs a point | over the pool of eight (s) | slowest link (s) |
+| ---- | ----- | --------- | ------------------- | ------------- | ---------- | -------------------------- | ---------------- |
+| 1983 | 850   | 2,159,154 | 1.31                | 3.95          | 1.83       | 0.49                       | 0.44             |
+| 4    | 815   | 2,150,534 | 1.27                | 5.86          | 2.73       | 0.73                       | 2.15             |
+| 27   | 895   | 2,290,888 | 1.20                | 3.22          | 1.41       | 0.40                       | 0.36             |
+| 7    | 753   | 1,790,607 | 0.99                | 3.38          | 1.89       | 0.42                       | 0.40             |
+
+The aligner's workers profile their own links (`AlignedLink.profileMs`), so a world's profile costs the pool at most the larger of the two last columns: 2.15 s on seed 4, within the bound of 3 s. Before the windows (D-550) the redesigns covered the whole link every pass, and seed 4's two longest links (399 and 340 km, 32 designs each) took 7.9 and 4.1 s alone; the whole stage took 10 to 16 s on one core.
+
+**The edits' checks** (`tools/edits.report.preview.ts` on the same sites before and after, `tools/out/wp293/edits-sites-compare.json`; the full table in `tools/out/wp293/edits-table.md`):
+
+| check                                                     | 1983 before            | 1983 after           | 4 before               | 4 after                | 27 before            | 27 after             | 7 before               | 7 after              |
+| --------------------------------------------------------- | ---------------------- | -------------------- | ---------------------- | ---------------------- | -------------------- | -------------------- | ---------------------- | -------------------- |
+| bores (windows)                                           | 39 (104)               | 28 (82)              | 39 (104)               | 35 (96)                | 9 (45)               | 12 (51)              | 35 (97)                | 29 (85)              |
+| spikes (at portals)                                       | 150 (125)              | 102 (88)             | 132 (107)              | 132 (97)               | 23 (10)              | 30 (18)              | 144 (117)              | 112 (90)             |
+| steps, worst (m)                                          | 0, 0                   | 0, 0                 | 4, 0.32                | 36, 0.52               | 0, 0                 | 0, 0                 | 0, 0                   | 0, 0                 |
+| road > 1 m off design: mouths / junctions / elsewhere (m) | 1220/4593/6992         | 84/2223/5268         | 81/4010/5674           | 181/2708/4486          | 246/3079/2747        | 238/2523/2737        | 198/2755/8669          | 100/2944/5468        |
+| worst off: mouths / junctions / elsewhere (m)             | 43.56/5.25/24.75       | 15.84/5.01/24.78     | 21.88/13.77/29.06      | 26.03/14.71/27.63      | 28.83/18.79/28.85    | 23.46/13.77/24.84    | 26.44/7.89/27.8        | 13.01/7.95/24.83     |
+| channels raised                                           | 0                      | 0                    | 0                      | 0                      | 0                    | 0                    | 0                      | 0                    |
+| grades over the class (m): main/local/mountain            | 0/108/39               | 0/0/0                | 0/197/223              | 0/0/0                  | 0/89/0               | 0/0/0                | 0/97/146               | 0/0/0                |
+| cover thin / breached of stations                         | 11 / 0 of 519          | 7 / 0 of 712         | 62 / 0 of 1251         | 80 / 0 of 1634         | 9 / 0 of 150         | 7 / 0 of 240         | 12 / 0 of 432          | 29 / 0 of 688        |
+| edited rock area (m²); soil on rock L9 / L12              | 774726; 125052 / 12518 | 525800; 76813 / 7797 | 740700; 147339 / 13187 | 714820; 123090 / 11131 | 351715; 73290 / 5868 | 377790; 65638 / 5235 | 802046; 120216 / 12120 | 647914; 93331 / 9025 |
+| face L12 axis/lip/hang (m)                                | 0.1/0.58/0.92          | 0.08/0.61/0.83       | 0.15/0.63/1.05         | 0.08/0.57/1.05         | 0.1/0.46/0.48        | 0.04/0.53/0.78       | 0.12/0.51/0.96         | 0.4/0.47/1.14        |
+| slit L12 (m), length > 5 cm                               | 5.21, 1720             | 2.42, 1067           | 1.37, 1161             | 1.53, 1050             | 2.38, 403            | 2.37, 469            | 2.53, 1131             | 4.38, 759            |
+| passage wall uncovered L12 (m)                            | 9.93                   | 8.33                 | 14.32                  | 10.46                  | 9.02                 | 6.47                 | 13.75                  | 15.9                 |
+
+The checks hold or improve on most seeds: no channel raised, no grade over its class, the road off its design at the mouths down on three seeds (1983: 1,220 to 84 m, the worst 43.6 to 15.8 m; up on 4, 81 to 181 m), fewer spikes on 1983 and 7, the passage wall better covered on three. Two regress. Seed 4 has 36 steps, up to 0.52 m, all at `portal63` on link 455, where the profile leaves a hairpin's climb on the surface that the whole-link design kept in a bore; the legs meet in the stack there, with a 46 m spike (TODO, Known Gaps). Seed 7's thin cover rises from 12 to 29 of its stations (none breached), and its worst face axis from 0.12 to 0.40 m, with the longer bores.
+
+**Niklas's three sites.**
+
+- _The red road near seed 1983's 2.1 km tunnel_ (link 259): the record's design lies within 1.5 m of the ground the aligner read, before and after. The drawn ground (level 12 with the render detail, before the edits) lies 4 to 14 m under that ground along the 360 m in view, so the formation stands on fill the whole way: 2,846 m² of fill and no cut before, 2,918 m² after across the sections (`tools/crossSection.preview.ts`). Over 300 points of road on the ground on seed 1983 the drawn ground lies a mean 1.7 m under the aligner's (median −0.1 m, 5% −9.4 m, 95% +4.8 m; 41 points more than 4 m under, 21 more than 4 m over). Not the profile but the ground it reads: D-554. The renders before and after (`cam/`) are near alike.
+- _Seed 1983's switchback on link 604_ (596 in the generator-27 records): the legs stand 2.7 m apart in plan, 44.4 m apart in height before and 36.7 m after; the short bores beside it, whose mouths stood 36 to 44 m off their design, are gone, and the road runs on the surface. The legs still sit some 11 to 25 m off their designs through the stack's blend: legs that close in plan are the router's to part (Known Gaps).
+- _Seed 7's link 124_: the leg the stack lifted 27.8 m beside a mouth (the worst stretch off its design on the seed before) is no longer among the seed's 30 worst (the 30th now 10.1 m); the legs still overlap in plan, which is the router's (Known Gaps).
