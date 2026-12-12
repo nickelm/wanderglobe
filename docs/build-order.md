@@ -142,6 +142,8 @@ WP-2.1 to WP-2.8 come from P-016, which holds their design and the figures they 
 
 On 2026-12-11 (D-502) P-042's packages, WP-2.91 to WP-2.99, joined this order after WP-2.63 and before WP-2.64, so they run before phase 3 opens (their section follows WP-2.77 below).
 
+On 2026-12-12 P-043's packages (terrain deformation brushes, D-530 to D-549) joined it (D-549): WP-2.101 to WP-2.104 after WP-2.98 and before WP-2.99, so WP-2.99 validates both proposals and phase 3 opens on the final ground; WP-2.105 and WP-2.106 in the later block (their section follows P-042's below).
+
 Every other open package of the run order below, and the tunnels' fix in `TODO.md`'s _Known Gaps_, moves to the **later polish** block (_Phase 2 polish_, below phase 2's packages), keeping its id, its text and its relative order. None of them is an input of phase 3. Some are inputs of phase 4 and are to be done before phase 4 opens: WP-2.5 (the zone tier; P-031.3 needs it and the director's zones and level bands rest on its zone record), WP-2.7 and WP-2.8 (phase 4 places dioramas by zone brief on the kit and the ambient placement stage), WP-2.57 (the color script, which the director's brief overrides from phase 4, D-288), WP-2.66 (the director's nudges of stamps, recorded for phase 4) and WP-2.77 (the geological record the director reads). WP-2.74 was to follow WP-2.53 (D-319's recommendation); WP-2.53 is narrowed to smooth road profiles (D-327), which the rock paint does not need. The list below is the run order of D-091 as it stood on 2026-12-08.
 
 1. WP-2.1 Railways out
@@ -1478,11 +1480,37 @@ Depends on WP-2.97 and WP-2.95. Contact seams without a hole: bridge abutments a
 
 ### WP-2.99 Validation on every world; P-042 closes
 
-Depends on every package above. The cheap checks run as the build's last stage in the worker (D-501, D-510), reported in `?dev` and the debug panel; the full set with the screenshot set on the four seeds; the generation's added time and storage against P-042's budgets (22 s, 40 MB); `docs/world-design.md` and `docs/visual-style.md` brought to the code; P-042 marked done. **Done when:** the report of all checks on the four seeds with no failure, or each named with its cause; the timing table of a cold build on lavapipe and the G14 command block for Niklas; `npm run check` passes.
+Depends on every package above and, by D-549, on WP-2.101 to WP-2.104 below (their folding check and volume balance join the report). The cheap checks run as the build's last stage in the worker (D-501, D-510), reported in `?dev` and the debug panel; the full set with the screenshot set on the four seeds; the generation's added time and storage against P-042's budgets (22 s, 40 MB); `docs/world-design.md` and `docs/visual-style.md` brought to the code; P-042 marked done. **Done when:** the report of all checks on the four seeds with no failure, or each named with its cause; the timing table of a cold build on lavapipe and the G14 command block for Niklas; `npm run check` passes.
 
 ### WP-2.100 Orientation: the moving map, the compass and the view's numbers
 
 From Niklas's WP-2.60 review (2026-12-12): a togglable HUD in both the walk and the free camera. A compass strip and readouts — heading, latitude, longitude, altitude, the camera's pitch — the view copied to the clipboard for reports (lat, lon, dir, alt, the eye's planet-centered position, the world seed, the URL), and a moving map: a small north-up inset of the map scene centered on the camera. `src/app/hud.ts`, the `hud` action (H) and `copyView` in the walk's context too (`src/app/input/`), the inset render in `main.ts`'s frame loop, the map scene's render in an inset mode. **Done when:** the heading reads true at known places (a test), the inset follows both cameras, the copy block carries every number, the walk's added cost with the inset measured on the G14, `npm run check` passes.
+
+The packages below come from P-043, terrain deformation brushes (2026-12-12; D-530 to D-549): operators of P-042's stack that move the generated ground instead of overwriting it, detail-preserving strict edits, the snowplow push and organic roads. Their place in the run order (D-549): WP-2.101 to WP-2.104 after WP-2.98 and before WP-2.99; WP-2.105 after phase 3 opens, before phase 4; WP-2.106 after WP-2.65 and the discussion of water. Each ends with P-042's benchmark sites and P-043's (`straight`, `hillside`, `bankPortal`, and seed 1983's raised road) before and after, from the road, at walking height and from 300 m, under noon and a low sun; the plan's and the profile's spectra; the checks of P-042 and the folding check; and `npm run check`.
+
+### WP-2.101 Deformation operators and the folding check
+
+Depends on WP-2.92 and WP-2.91. D-530 to D-533, D-539, D-544, D-545: layer 0 of the stack (`src/world/edits/stack.ts`), the five brushes as analytic records (`src/world/edits/deform.ts`: monotone maps of the normal coordinate along splines and capsules, radial maps for discs, the twist) with closed-form Jacobians and their bounds; the baked displacement pages for general fields (integration in small steps, inversion by fixed-point iteration); the warp of the kernel's input in `gpuEdits.ts` and `tileSynth.ts` (the move in the tile's tangent frame, the octave fade divided by the smallest stretch, the materials read at the moved position) and in the height service; the pins (rivers, lakes, wonders, strict cores); the forward map for placed things; the folding check in `checks.ts`; pure warp only. `CLAUDE.md`'s Rule 12 and `docs/world-design.md` restated (D-531). **Done when:** the folding check at zero on the four seeds and on a stress set of every brush at its bounds, overlapping; a deliberately folding record reported; the twins within 1 cm on warped samples; a sheet of the five brushes on a sample hill (`tools/deform.preview.ts`); an edited tile's synthesis at most 3% dearer; `npm run check` passes.
+
+### WP-2.102 Detail-preserving strict edits
+
+Depends on WP-2.92. D-535, D-546: the low and high bands per kernel component at each operator's cutoff, detail retention `κ` per operator in both twins, `κ = 0` in pinned cores; Poisson blending for the settle residual's raster. **Done when:** the benchmark cuttings, a road's running surface and the town pad before and after; the high-band energy on formations equal to `κ` times the ground's beside them; the planar-core and zero-gap checks unchanged; `npm run check` passes.
+
+### WP-2.103 The mass-conserving push and berms
+
+Depends on WP-2.101 and WP-2.94. D-534, D-547: the snowplow mode (the pushed thickness times the inverse map's Jacobian), the strict formation's residual cut added per station, the downhill bank on side slopes, bulking by the rock the cut passes, berms settled to repose in the settle pass; the volume-balance check. **Done when:** the volume balance within 2% for every push on the four seeds; berms in three rock kinds from the road and from 300 m; the settle pass within its 8 s; `npm run check` passes.
+
+### WP-2.104 Organic roads
+
+Depends on WP-2.93, WP-2.102 and WP-2.103. D-536, D-541, D-543: the wobble after `fitPlan`, the undulation in the profile's target, `κ` on the running surface, camber, width and ruts as targets (the ruts and the crown in the shader from the same function), the bank push in the shoulders, the pin field from the structure records with its fade, age where D-543 decides; `GENERATOR_VERSION` bumps and the bench paths are laid out again. **Done when:** the long straight segments, hillside roads and the banks near tunnels of the four seeds before and after, per class; the plan's spectrum showing energy in the 20 to 300 m bands where there was none, within the class's radius; grades within class; zero gaps at every portal and abutment; `npm run check` passes.
+
+### WP-2.105 Composition brushes for the director
+
+Depends on WP-2.101 and WP-2.103. D-538, D-548: pinch, pull and twist as baked pages on the director's stream, their bounds, a dev tool to place them (`?dev`, the debug panel), and three set pieces placed by hand on the benchmark seeds: a narrowed pass, a landmark framed by pulled ridges from a road, a gorge tightened at a wonder. The director's choice of where to use them comes with phase 4. **Done when:** the three set pieces before and after from their viewpoints; the folding check at zero; `npm run check` passes.
+
+### WP-2.106 River valleys and meanders by deformation: a study
+
+Depends on WP-2.101, WP-2.103 and WP-2.65, after the discussion of water. D-537, D-542: the migration's steps as velocities (the snowplow push on cut banks, deposition on point bars, terraces with incision), the valley bent with the river by a page, the vector rivers advected by the same map; deltas from deposition, distributaries shaped by light warps; compared with today's floodplain and with an erosion-only sketch on one river. Niklas's idea of rivers cut like roads is weighed here. **Done when:** a report with renders of three rivers per approach from the bench paths, the cost per world, and a recommendation on whether to build it and in which phase; `npm run check` passes.
 
 ## Phase 2 polish — later
 
@@ -1516,6 +1544,8 @@ The open phase-2 packages that D-387 moved out of phase 2's run on 2026-12-08. T
 26. WP-2.25 Keybindings, settings and keyboard lock
 27. WP-2.26 Swimming
 28. WP-2.27 Gamepad
+29. WP-2.105 Composition brushes for the director (P-043, _before phase 4_)
+30. WP-2.106 River valleys and meanders by deformation: a study (P-043, after WP-2.65 and the discussion of water)
 
 ## Phase 3: History simulation — next
 

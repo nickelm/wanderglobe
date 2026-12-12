@@ -5,6 +5,8 @@ Date: 2026-12-11
 Origin: Niklas, 2026-12-11
 Phase: 2 (before phase 3: the edit stack, the roads' classes and profiles, the cutters and the stitching), 3 (the history sets a road's age and builders), 4 (the director's nudges are operators, D-045), 6 (dungeon entrances are cutters)
 
+Follow-up: P-043, terrain deformation brushes (2026-12-12), adds operators that move the ground (layer 0 of the stack) and detail retention on strict edits.
+
 ## Question
 
 Two defects show at the tunnels of seed 1983. Gaps open around the ramps, where the terrain meets a portal's geometry, and roads near some tunnels rise into steep spikes. Both have the same cause: several systems edit the terrain on their own, each with its own rule, and nothing states what their sum must satisfy. The corridors blend by priority, the mouths' terraform cuts after them, the bores' hold raises before that, the openings discard fragments in a box, and the portal kit builds its rim from analytic positions that no terrain vertex shares. Each was right for the case it was built for; together they fail where they overlap.
