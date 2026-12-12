@@ -122,7 +122,7 @@ fn eFalloff(o: u32, sd: f32) -> f32 {
   return 1.0 - eSmooth(inner, outer, sd);
 }
 struct EOut { t: f32, w: f32, c: f32 };
-struct ESeg { sd: f32, z: f32, s: f32, hw: f32, overB: f32, overA: f32, past: f32 };
+struct ESeg { sd: f32, z: f32, s: f32, hw: f32, overB: f32, overA: f32 };
 fn eSegSd(p: vec3f, r: u32) -> f32 {
   let n = eNearest(p, eVec(r), eVec(r + 3u));
   return n.x - (jf(r + 8u) + (jf(r + 9u) - jf(r + 8u)) * n.y);
@@ -141,31 +141,30 @@ fn eSeg(p: vec3f, r: u32) -> ESeg {
   let len = sqrt(len2);
   var z = jf(r + 6u) + (jf(r + 7u) - jf(r + 6u)) * t;
   var s = jf(r + 10u) + (jf(r + 11u) - jf(r + 10u)) * t;
-  var past = 0.0;
   if (raw < 0.0 && all(eVec(r + 12u) == vec3f(0.0))) {
     z += jf(r + 18u) * -raw * len;
     s += raw * len;
-    past = -raw * len;
   } else if (raw > 1.0 && all(eVec(r + 15u) == vec3f(0.0))) {
     z += jf(r + 19u) * (raw - 1.0) * len;
     s += (raw - 1.0) * len;
-    past = (raw - 1.0) * len;
   }
   let hw = jf(r + 8u) + (jf(r + 9u) - jf(r + 8u)) * t;
-  return ESeg(d - hw, z, s, hw, (raw - 1.0) * len, -raw * len, past);
+  return ESeg(d - hw, z, s, hw, (raw - 1.0) * len, -raw * len);
 }
-// A candidate clamped at a vertex whose neighbor's foot lies past it yields (gate, D-518).
-fn eGate(p: vec3f, r: u32, g: ESeg) -> f32 {
+// The gate (D-518): a vertex two segments share is counted once.
+fn eGate(p: vec3f, r: u32, g: ESeg, widen: f32) -> f32 {
   var w = 1.0;
-  let nx = eVec(r + 15u);
-  if (any(nx != vec3f(0.0))) {
-    let rho = dot(p - eVec(r + 3u), nx);
-    w *= 1.0 - eSmooth(0.0, ${f(MEDIAL.gate)}, rho) * eSmooth(-${f(MEDIAL.gate)}, 0.0, g.overB);
+  if (any(eVec(r + 15u) != vec3f(0.0))) {
+    var eb = ${f(MEDIAL.gate)} + widen;
+    if (widen < 0.0) { eb = ${f(MEDIAL.gate)} + ${f(MEDIAL.gateShare)} * length(p - eVec(r + 3u)); }
+    w *= 1.0 - eSmooth(-eb, 0.0, g.overB);
   }
   let pv = eVec(r + 12u);
   if (any(pv != vec3f(0.0))) {
+    var ea = ${f(MEDIAL.gate)} + widen;
+    if (widen < 0.0) { ea = ${f(MEDIAL.gate)} + ${f(MEDIAL.gateShare)} * length(p - eVec(r)); }
     let rho = dot(eVec(r) - p, pv);
-    w *= 1.0 - eSmooth(0.0, ${f(MEDIAL.gate)}, rho) * eSmooth(-${f(MEDIAL.gate)}, 0.0, g.overA);
+    w *= 1.0 - eSmooth(0.0, ea, rho) * eSmooth(-ea, 0.0, g.overA);
   }
   return w;
 }
@@ -177,6 +176,28 @@ fn eTarget(g: ESeg, tk: f32, fill: f32, cut: f32, e: f32, base: f32, o: u32) -> 
   }
   if (tk == ${f(TARGET_CODE.offset)}) { return e + jf(o + ${OP_HEAD}u); }
   return base;
+}
+// How much of a catch's hold the spline's free ends leave (EditStack.endHold).
+fn eEndHold(p: vec3f, o: u32, k0: u32, k1: u32, fade: f32, far: f32) -> f32 {
+  var hold = 1.0;
+  for (var k = k0; k < k1; k++) {
+    let r = o + E_HEAD + k * E_SEG;
+    let free0 = all(eVec(r + 12u) == vec3f(0.0));
+    let free1 = all(eVec(r + 15u) == vec3f(0.0));
+    if (!free0 && !free1) { continue; }
+    let u = eVec(r + 3u) - eVec(r);
+    let len = length(u);
+    if (!(len > 0.0)) { continue; }
+    if (free0) {
+      let q = p - eVec(r);
+      hold *= 1.0 - eSmooth(0.0, fade, -dot(q, u) / len) * (1.0 - eSmooth(far, far + 1.0, length(q)));
+    }
+    if (free1) {
+      let q = p - eVec(r + 3u);
+      hold *= 1.0 - eSmooth(0.0, fade, dot(q, u) / len) * (1.0 - eSmooth(far, far + 1.0, length(q)));
+    }
+  }
+  return hold;
 }
 // A spline operator (EditStack.spline): the medial blend of its branches, its shoulder and catch.
 fn eSpline(p: vec3f, e: f32, base: f32, o: u32, k0: u32, k1: u32) -> EOut {
@@ -190,15 +211,16 @@ fn eSpline(p: vec3f, e: f32, base: f32, o: u32, k0: u32, k1: u32) -> EOut {
   let tk = jf(o + 8u);
   let fill = jf(o + 9u);
   let cut = jf(o + 10u);
-  // Pass 2: the mean target within the band (D-518).
+  // Pass 2: the mean target within the widest band (D-518).
+  let wide = band + ${f(MEDIAL.spreadMax)};
   var w0 = 0.0;
   var t0 = 0.0;
   for (var k = k0; k < k1; k++) {
     let r = s0 + k * E_SEG;
-    if (eSegSd(p, r) >= sdMin + band) { continue; }
+    if (eSegSd(p, r) >= sdMin + wide) { continue; }
     let g = eSeg(p, r);
-    if (g.sd >= sdMin + band) { continue; }
-    let w = (1.0 - eSmooth(0.0, 1.0, (g.sd - sdMin) / band)) * max(${f(MEDIAL.floor)}, eGate(p, r, g));
+    if (g.sd >= sdMin + wide) { continue; }
+    let w = (1.0 - eSmooth(0.0, 1.0, (g.sd - sdMin) / wide)) * max(${f(MEDIAL.floor)}, eGate(p, r, g, -1.0));
     if (w <= 0.0) { continue; }
     w0 += w;
     t0 += w * eTarget(g, tk, fill, cut, e, base, o);
@@ -208,10 +230,8 @@ fn eSpline(p: vec3f, e: f32, base: f32, o: u32, k0: u32, k1: u32) -> EOut {
   // Pass 3: each candidate's band widened by its target's distance from the mean.
   var sw = 0.0;
   var st = 0.0;
-  var sz = 0.0;
   var ss = 0.0;
   var shw = 0.0;
-  var sp = 0.0;
   for (var k = k0; k < k1; k++) {
     let r = s0 + k * E_SEG;
     if (eSegSd(p, r) >= sdMin + band + ${f(MEDIAL.spreadMax)}) { continue; }
@@ -219,25 +239,21 @@ fn eSpline(p: vec3f, e: f32, base: f32, o: u32, k0: u32, k1: u32) -> EOut {
     let t = eTarget(g, tk, fill, cut, e, base, o);
     let own = band + min(${f(MEDIAL.spread)} * abs(t - t0), ${f(MEDIAL.spreadMax)});
     if (g.sd >= sdMin + own) { continue; }
-    let w = (1.0 - eSmooth(0.0, 1.0, (g.sd - sdMin) / own)) * max(${f(MEDIAL.floor)}, eGate(p, r, g));
+    let w = (1.0 - eSmooth(0.0, 1.0, (g.sd - sdMin) / own)) * max(${f(MEDIAL.floor)}, eGate(p, r, g, own - band));
     if (w <= 0.0) { continue; }
     sw += w;
     st += w * t;
-    sz += w * g.z;
     ss += w * g.s;
     shw += w * g.hw;
-    sp += w * g.past;
   }
   if (!(sw > 0.0)) { return EOut(0.0, 0.0, 0.0); }
   let goal = st / sw;
   var weight = eFalloff(o, sdMin);
   if (catchOuter > outer && tk == ${f(TARGET_CODE.profile)} && fill > 0.0 && sdMin > 0.0) {
-    let z = sz / sw;
-    let onBase = min(max(base, z - sdMin / fill), z + sdMin / cut);
     let catchFade = jf(o + 12u);
-    let held = eSmooth(${f(CATCH.lo)}, ${f(CATCH.hi)}, abs(onBase - base)) *
+    let held = eSmooth(${f(CATCH.lo)}, ${f(CATCH.hi)}, abs(goal - e)) *
       (1.0 - eSmooth(catchOuter - catchFade, catchOuter, sdMin)) *
-      (1.0 - eSmooth(0.0, catchFade, sp / sw));
+      eEndHold(p, o, k0, k1, catchFade, max(outer, catchOuter));
     weight = max(weight, held);
   }
   let rampLen = jf(o + 15u);

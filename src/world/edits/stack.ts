@@ -30,13 +30,15 @@
  * **A spline's station is continuous** (the medial blend, D-518): where two branches of one
  * spline lie within reach of a point — the inside of a bend, a switchback's two legs — the
  * operator blends their targets over a band about their medial line, by the difference of
- * their signed distances, instead of switching at once to the nearer one. Away from those
- * bands the nearest point decides, as it always did.
+ * their signed distances (widened as their targets spread), instead of switching at once to
+ * the nearer one. Away from those bands the nearest point decides, as it always did. In the
+ * min and max layers a spline (the bores' holds) weighs its nearest point once (D-520).
  *
- * **No forced fade** (D-519): a shoulder whose bank has not met the base ground by the
- * operator's reach keeps its full weight while its displacement passes `CATCH.hi`, out to
- * `CATCH.extend` m further: the catch line is found per station on the ground the tile draws,
- * and the forced fade is left only past that, where a structure belongs (WP-2.93).
+ * **No forced fade** (D-519): beside a spline, a bank that has not met the ground so far by
+ * the operator's reach keeps its full weight while its target stands more than `CATCH.hi` off
+ * that ground, out to the shoulder's `catchExtend` m further (operators.ts: 20 m for a road):
+ * the catch line is found per point on the ground the tile draws, and the forced fade is left
+ * only past that, where a structure belongs (WP-2.93).
  *
  * **Baked** (D-500): `EditStack` flattens the operators once into fixed records (a header
  * per operator, a segment table for the splines) and lists them per level-6 tile; the tiles,
@@ -183,15 +185,18 @@ export const MEDIAL = {
   share: 0.25,
   spread: 0.3,
   spreadMax: 20,
-  /** How close to a shared vertex a clamped candidate yields to its neighbor (m). */
+  /** How close to a shared vertex a clamped candidate yields to its neighbor (m): this, plus as
+   * much as its band was widened by its target's spread, so a far leg hands over gently; for
+   * the reference mean, plus `gateShare` × the distance to the vertex. */
   gate: 0.1,
+  gateShare: 0.5,
   /** The least weight of a candidate inside the band (keeps the blend's sum positive). */
   floor: 1e-4,
 };
 
-/** No forced fade (D-519): a bank keeps its weight while it stands more than `hi` m off the
- * base ground, fading from `hi` to `lo`. */
-export const CATCH = { lo: 0.15, hi: 0.3 };
+/** No forced fade (D-519): a bank keeps its weight while its target stands more than `hi` m off
+ * the ground so far, fading from `hi` to `lo`. */
+export const CATCH = { lo: 0.15, hi: 3 };
 
 /** Coarsest tile level the stack edits: level-5 vertices are about 380 m apart. */
 export const EDIT_MIN_LEVEL = 5;
@@ -839,18 +844,19 @@ export class EditStack {
       }
       return tk === TARGET_CODE.offset ? e + ops[o + OP_HEAD]! : base;
     };
-    // Pass 2: the mean target of the candidates within the band, weighted by their distance
-    // and their gate.
+    // Pass 2: the mean target of the candidates within the widest band, weighted by their
+    // distance and their gate: a reference that moves slowly, so the bands it widens do too.
+    const wide = band + MEDIAL.spreadMax;
     let w0 = 0;
     let t0 = 0;
     for (let i = i0; i < i1; i++) {
       const s = this.pieceSeg[pieces[i]!]!;
-      if (segmentSd(seg, s, dir, R) >= sdMin + band) continue;
+      if (segmentSd(seg, s, dir, R) >= sdMin + wide) continue;
       const g = splineNear(seg, s, dir, R);
-      if (g.sd >= sdMin + band) continue;
+      if (g.sd >= sdMin + wide) continue;
       const w =
-        (1 - smoothstep(0, 1, (g.sd - sdMin) / band)) *
-        Math.max(MEDIAL.floor, gate(seg, s, dir, R, g));
+        (1 - smoothstep(0, 1, (g.sd - sdMin) / wide)) *
+        Math.max(MEDIAL.floor, gate(seg, s, dir, R, g, -1));
       if (w <= 0) continue;
       w0 += w;
       t0 += w * targetOf(g);
@@ -860,10 +866,8 @@ export class EditStack {
     // Pass 3: each candidate's band widened by its target's distance from that mean.
     let sw = 0;
     let st = 0;
-    let sz = 0;
     let ss = 0;
     let shw = 0;
-    let sp = 0;
     for (let i = i0; i < i1; i++) {
       const s = this.pieceSeg[pieces[i]!]!;
       if (segmentSd(seg, s, dir, R) >= sdMin + band + MEDIAL.spreadMax) continue;
@@ -873,29 +877,27 @@ export class EditStack {
       if (g.sd >= sdMin + own) continue;
       const w =
         (1 - smoothstep(0, 1, (g.sd - sdMin) / own)) *
-        Math.max(MEDIAL.floor, gate(seg, s, dir, R, g));
+        Math.max(MEDIAL.floor, gate(seg, s, dir, R, g, own - band));
       if (w <= 0) continue;
       sw += w;
       st += w * t;
-      sz += w * g.z;
       ss += w * g.s;
       shw += w * g.hw;
-      sp += w * g.past;
     }
     if (!(sw > 0)) return NONE;
     const target = st / sw;
     let weight = falloff(ops, o, sdMin);
-    // No forced fade (D-519): a bank off the base ground keeps its weight to the catch's edge,
-    // beside the spline only: past its own ends the road goes on as something else (a bore, a
-    // bridge, another corridor), and the hold fades over the catch's fade there.
+    // No forced fade (D-519): a bank still off the ground so far (its target more than
+    // CATCH.lo to CATCH.hi m from it) keeps its weight to the catch's edge, beside the spline
+    // only: past its own ends the road goes on as something else (a bore, a bridge, another
+    // corridor), and the hold fades over the catch's fade there. The hold's share of the move is
+    // held · (target − ground), which grows from 0 as the gap does, so it never steps.
     if (catchOuter > outer && tk === TARGET_CODE.profile && fill > 0 && sdMin > 0) {
-      const z = sz / sw;
-      const onBase = Math.min(Math.max(base, z - sdMin / fill), z + sdMin / cut);
       const catchFade = ops[o + 12]!;
       const held =
-        smoothstep(CATCH.lo, CATCH.hi, Math.abs(onBase - base)) *
+        smoothstep(CATCH.lo, CATCH.hi, Math.abs(target - e)) *
         (1 - smoothstep(catchOuter - catchFade, catchOuter, sdMin)) *
-        (1 - smoothstep(0, catchFade, sp / sw));
+        this.endHold(seg, pieces, i0, i1, dir, catchFade, Math.max(outer, catchOuter));
       weight = Math.max(weight, held);
     }
     const rampLen = ops[o + 15]!;
@@ -910,6 +912,49 @@ export class EditStack {
       cover = 1 - smoothstep(0, Math.max(2, 0.5 * hw), sdMin);
     } else if (cc === COVER_CODE.weight) cover = weight;
     return { target, weight, cover };
+  }
+
+  /**
+   * How much of a catch's hold is left at `dir` by the spline's free ends (D-519): 0 more than
+   * `fade` m past either end along its chord, easing in over the fade; the end counts only
+   * within `far` m (and a meter) of its point, so an end out of reach, which another tile may
+   * not list, has no say.
+   */
+  private endHold(
+    seg: Float64Array,
+    pieces: Int32Array,
+    i0: number,
+    i1: number,
+    dir: Readonly<Vec3d>,
+    fade: number,
+    far: number,
+  ): number {
+    const R = this.radius;
+    let hold = 1;
+    for (let i = i0; i < i1; i++) {
+      const o = this.pieceSeg[pieces[i]!]! * SEG_FIELDS;
+      const free0 = seg[o + 12] === 0 && seg[o + 13] === 0 && seg[o + 14] === 0;
+      const free1 = seg[o + 15] === 0 && seg[o + 16] === 0 && seg[o + 17] === 0;
+      if (!free0 && !free1) continue;
+      const ux = seg[o + 3]! - seg[o]!;
+      const uy = seg[o + 4]! - seg[o + 1]!;
+      const uz = seg[o + 5]! - seg[o + 2]!;
+      const len = Math.hypot(ux, uy, uz);
+      if (!(len > 0)) continue;
+      for (const [free, at, sign] of [
+        [free0, 0, -1],
+        [free1, 3, 1],
+      ] as const) {
+        if (!free) continue;
+        const px = dir.x - seg[o + at]!;
+        const py = dir.y - seg[o + at + 1]!;
+        const pz = dir.z - seg[o + at + 2]!;
+        const over = ((sign * (px * ux + py * uy + pz * uz)) / len) * R;
+        const dist = Math.hypot(px, py, pz) * R;
+        hold *= 1 - smoothstep(0, fade, over) * (1 - smoothstep(far, far + 1, dist));
+      }
+    }
+    return hold;
   }
 
   /** A polygon, disc or capsule operator. */
@@ -1024,8 +1069,6 @@ interface Near {
   /** The point past b (+) or before a (+) along the segment's chord (m). */
   overB: number;
   overA: number;
-  /** How far the point lies past the spline's own end, beyond this segment's free end (m). */
-  past: number;
 }
 
 /**
@@ -1051,18 +1094,15 @@ export function splineNear(seg: Float64Array, s: number, dir: Readonly<Vec3d>, R
   const len = Math.sqrt(len2) * R;
   let z = seg[o + 6]! + (seg[o + 7]! - seg[o + 6]!) * t;
   let st = seg[o + 10]! + (seg[o + 11]! - seg[o + 10]!) * t;
-  let past = 0;
   if (raw < 0 && seg[o + 12] === 0 && seg[o + 13] === 0 && seg[o + 14] === 0) {
     z += seg[o + 18]! * -raw * len;
     st += raw * len;
-    past = -raw * len;
   } else if (raw > 1 && seg[o + 15] === 0 && seg[o + 16] === 0 && seg[o + 17] === 0) {
     z += seg[o + 19]! * (raw - 1) * len;
     st += (raw - 1) * len;
-    past = (raw - 1) * len;
   }
   const hw = seg[o + 8]! + (seg[o + 9]! - seg[o + 8]!) * t;
-  return { sd: d - hw, z, s: st, hw, overB: (raw - 1) * len, overA: -raw * len, past };
+  return { sd: d - hw, z, s: st, hw, overB: (raw - 1) * len, overA: -raw * len };
 }
 
 /** Segment `s`'s signed distance at `dir` alone (splineNear's `sd`, the same arithmetic). */
@@ -1085,32 +1125,46 @@ function segmentSd(seg: Float64Array, s: number, dir: Readonly<Vec3d>, R: number
 }
 
 /**
- * The gate of segment `s`'s candidate at a point (D-518): a candidate clamped at a vertex it
- * shares with a neighbor whose own foot lies past the vertex (the neighbor is nearer: the
- * inside of a bend, or a straight run on) yields to that neighbor, over `MEDIAL.gate` m, so
- * only the local minima of the distance along the spline compete in the medial blend.
+ * The gate of segment `s`'s candidate at a point (D-518), so a vertex two segments share is
+ * counted once: a candidate whose foot comes within `MEDIAL.gate` m of its end b, where a next
+ * segment goes on, yields to that next segment; and a candidate clamped at its start a yields
+ * to the previous segment wherever that one's foot lies before a (the previous segment is
+ * nearer: the inside of a bend, or a straight run on). Across a vertex the two gates sum to 1,
+ * so only the local minima of the distance along the spline compete in the medial blend.
  */
-function gate(seg: Float64Array, s: number, dir: Readonly<Vec3d>, R: number, g: Near): number {
+function gate(
+  seg: Float64Array,
+  s: number,
+  dir: Readonly<Vec3d>,
+  R: number,
+  g: Near,
+  widen: number,
+): number {
   const o = s * SEG_FIELDS;
-  const eps = MEDIAL.gate;
+  // The handover's width: `widen` m more than the least, or with `widen` < 0, `gateShare` × the
+  // distance to the vertex more.
+  const eps = (at: number): number =>
+    MEDIAL.gate +
+    (widen >= 0
+      ? widen
+      : MEDIAL.gateShare *
+        Math.hypot(dir.x - seg[o + at]!, dir.y - seg[o + at + 1]!, dir.z - seg[o + at + 2]!) *
+        R);
   let w = 1;
-  // At b: the next segment's foot past b.
-  const nx = seg[o + 15]!;
-  const ny = seg[o + 16]!;
-  const nz = seg[o + 17]!;
-  if (nx !== 0 || ny !== 0 || nz !== 0) {
-    const rho =
-      ((dir.x - seg[o + 3]!) * nx + (dir.y - seg[o + 4]!) * ny + (dir.z - seg[o + 5]!) * nz) * R;
-    w *= 1 - smoothstep(0, eps, rho) * smoothstep(-eps, 0, g.overB);
+  // At b: the next segment takes the vertex.
+  if (seg[o + 15] !== 0 || seg[o + 16] !== 0 || seg[o + 17] !== 0) {
+    const eb = eps(3);
+    w *= 1 - smoothstep(-eb, 0, g.overB);
   }
   // At a: the previous segment's foot before a.
   const qx = seg[o + 12]!;
   const qy = seg[o + 13]!;
   const qz = seg[o + 14]!;
   if (qx !== 0 || qy !== 0 || qz !== 0) {
+    const ea = eps(0);
     const rho =
       ((seg[o]! - dir.x) * qx + (seg[o + 1]! - dir.y) * qy + (seg[o + 2]! - dir.z) * qz) * R;
-    w *= 1 - smoothstep(0, eps, rho) * smoothstep(-eps, 0, g.overA);
+    w *= 1 - smoothstep(0, ea, rho) * smoothstep(-ea, 0, g.overA);
   }
   return w;
 }
