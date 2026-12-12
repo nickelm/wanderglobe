@@ -440,9 +440,7 @@ export function linkProfile(p: LinkProfileProblem): LinkProfile {
     let opened = false;
     const tunnel = bores();
     for (const [i0, i1] of runsOf(tunnel)) {
-      const a = Math.max(0, i0 - 1);
-      const b = Math.min(n - 1, i1 + 1);
-      if (coveredLength(ground, design, s, p.crown, a, b) >= TUNNEL_COVER.minLength) continue;
+      if (coveredLength(ground, design, s, p.crown, i0, i1) >= TUNNEL_COVER.minLength) continue;
       for (let i = i0; i <= i1; i++) gorge[i] = 1;
       opened = true;
     }
@@ -457,9 +455,7 @@ export function linkProfile(p: LinkProfileProblem): LinkProfile {
     let steep = false;
     let opened = false;
     for (const [i0, i1] of runsOf(tunnel)) {
-      const a = Math.max(0, i0 - 1);
-      const b = Math.min(n - 1, i1 + 1);
-      if (coveredLength(ground, design, s, p.crown, a, b) >= TUNNEL_COVER.minLength) continue;
+      if (coveredLength(ground, design, s, p.crown, i0, i1) >= TUNNEL_COVER.minLength) continue;
       for (let i = i0; i <= i1; i++) {
         tunnel[i] = 0;
         gorge[i] = 1;

@@ -58,8 +58,9 @@ function boreTable(al: Alignments) {
       t.design,
       t.s,
       ground.map(() => crown),
-      0,
-      t.points.length - 1,
+      // The bore's own points: the record's run holds a neighbor on either side.
+      1,
+      t.points.length - 2,
     );
     return { link: t.link, length: t.length, covered, least, center: t.center };
   });
