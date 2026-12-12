@@ -182,6 +182,7 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
     };
     const cut = line(0.3, 1400, -9, -4);
     const fill = line(1.9, 1200, 6, 3);
+    const spur = line(0.9, 200, 4, 1);
     const pad = offsetPoint(center, 1.0, 120, -80, R);
     // A mouth 200 m out, its bore aimed at the peak: the ground rises into its cap, so the
     // cut bites, and its climb out behind the apex exercises the cap's tilt.
@@ -192,6 +193,8 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
       axis,
       floor: dataHeight(data, apex) - 6,
       gradeOut: 0.05,
+      // The floor's grade from the apex to the face (WP-2.91): the cap rises with it inward.
+      gradeIn: 0.08,
       halfWidth: 7,
       skirt: 30,
       fade: TERRAFORM.fade,
@@ -227,6 +230,18 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
       corridors: [
         { ...cut, halfWidth: 4, fillRun: 1.5, cutRun: 1, reach: 40, fade: 10, priority: 1 },
         { ...fill, halfWidth: 3, fillRun: 1.5, cutRun: 1, reach: 35, fade: 10, priority: 2 },
+        // A short corridor of the fill's priority across it, running on at a grade past both
+        // ends (WP-2.91: the corridors of one priority averaged, `extend`).
+        {
+          ...spur,
+          halfWidth: 3,
+          fillRun: 1.5,
+          cutRun: 1,
+          reach: 30,
+          fade: 10,
+          priority: 2,
+          extend: [0.06, -0.04],
+        },
       ],
       mouths: [mouth],
       bores: [bore],

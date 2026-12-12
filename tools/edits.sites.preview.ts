@@ -492,7 +492,7 @@ it('lays out the edits’ benchmark sites', async () => {
         seeds: file.seeds,
       },
       null,
-      1,
+      2,
     ) + '\n',
   );
 }, 3_600_000);
