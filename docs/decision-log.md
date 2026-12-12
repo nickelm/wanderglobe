@@ -2877,7 +2877,7 @@ Niklas's brief of 2026-12-11 (`docs/proposals/P-042-terrain-edits-and-stitching.
 
 **Decided** 2026-12-12 (Niklas: "I am signing off on 2.91 and your recommendations."), as recommended. Holds.
 
-### D-518 · 2026-12-12 · open · How a spline's branches meet: the medial blend
+### D-518 · 2026-12-12 · holds · How a spline's branches meet: the medial blend
 
 **Question.** P-042 asks for a continuous blend where operators overlap (D-491), but within one corridor the old rule took the nearest segment's target: where two of its segments are equally near — the inside of a bend, a hairpin's two legs — the target jumped from one leg's profile to the other's. On seed 1983 every step the WP-2.91 report counted (5,573) was such a medial line, up to 46 m at link 604's switchback. What does the stack do there?
 
@@ -2887,7 +2887,9 @@ Niklas's brief of 2026-12-11 (`docs/proposals/P-042-terrain-edits-and-stitching.
 
 **Recommendation.** (a): no step in the ground, whatever stands on it later; the cost brought under the bound by caching the passes' nearest points, in a follow-up before WP-2.97. WP-2.93 may still put a wall where the slope between legs passes the rock's face angle.
 
-### D-519 · 2026-12-12 · open · No forced fade: the catch held at runtime
+**Decided** 2026-12-12 (Niklas: "Approved. Sign off on your recommendations."), as recommended. The cost is brought under the +5% bound by the nearest points cached between the passes, a follow-up before WP-2.97 (TODO, Known Gaps). Holds.
+
+### D-519 · 2026-12-12 · holds · No forced fade: the catch held at runtime
 
 **Question.** P-042's principle (no forced fade) has a bank keep its slope until it meets the ground, its catch line baked per station on the final ground (D-500's list of baked things). The aligner reads the level-5 relief, up to 100 m off the drawn ground on seed 1983's link 604, so a bank sized at generation can still be off the drawn ground at its reach, where the old corridor faded it to nothing: a fill drops to the plain over the fade, a cut lifts back. Where is the catch line found?
 
@@ -2897,7 +2899,9 @@ Niklas's brief of 2026-12-11 (`docs/proposals/P-042-terrain-edits-and-stitching.
 
 **Recommendation.** (a), with the limit revisited after WP-2.93, whose profile and structures should leave few banks that 20 m cannot close. The figure is a tuning value; the report's spike and step counts before and after are in P-042's appendix.
 
-### D-520 · 2026-12-12 · open · The bores' hold weighs its nearest point once
+**Decided** 2026-12-12 (Niklas: "Approved. Sign off on your recommendations."), as recommended. Holds.
+
+### D-520 · 2026-12-12 · holds · The bores' hold weighs its nearest point once
 
 **Question.** The old hold applied each of a bore's chords in turn, each with its own nearest point's cap, lateral fade and ramp. On a record's 10 m chords several reach every point, so their weights compounded: the 60 m ramp from each face and the 18 m lateral fade leaked toward the faces and outward by the chords' overlap (on the straight test bore the hold still raised the ground by 3 m inside the cutting before the face, which the mouth's terraform, applied after it, hid), and on a grade the cap was the highest of the chords' within reach. The stack applies the holds in layer 4, after the mouths' grading (D-491), so the leak would lift the cutting.
 
@@ -2907,7 +2911,9 @@ Niklas's brief of 2026-12-11 (`docs/proposals/P-042-terrain-edits-and-stitching.
 
 **Recommendation.** (a).
 
-### D-521 · 2026-12-12 · open · Where the stack is baked
+**Decided** 2026-12-12 (Niklas: "Approved. Sign off on your recommendations."), as recommended. Holds.
+
+### D-521 · 2026-12-12 · holds · Where the stack is baked
 
 **Question.** D-500 bakes the operators as fixed records. Are they stored with the world, or built at load?
 
@@ -2916,6 +2922,8 @@ Niklas's brief of 2026-12-11 (`docs/proposals/P-042-terrain-edits-and-stitching.
 **Options.** (a) Build at load, as now. (b) Store the records and the lists in the world cache: no build at load, about the records' size in storage (a few MB a world), a version bump at every change of an operator's figures.
 
 **Recommendation.** (a) until a stage that is expensive at load (the settle residuals of D-492, the seams of WP-2.97) needs storing anyway; then store the stack with them.
+
+**Decided** 2026-12-12 (Niklas: "Approved. Sign off on your recommendations."), as recommended. Holds.
 
 ### D-301 · 2026-12-11 · holds · The open biomes' base density: 0.30 for the grassy opens, a little for moor and tundra
 
