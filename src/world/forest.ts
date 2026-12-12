@@ -50,6 +50,24 @@ export const FOREST_BASE: Readonly<Partial<Record<Biome, number>>> = {
  */
 export const VALLEY_TAIGA_ANNUAL = 5;
 
+/**
+ * The reference elevation (m) the treeline must reach before a valley takes forest
+ * (WP-2.60, D-302). A line at mountain height means the cell's bareness comes from its
+ * height class: the lowland beneath it is forest country, and the heights alone are bare.
+ * A line near the lowlands — a cold-oceanic moor or tundra coast whose whole climate
+ * sits under the line — keeps its own base, so the moors and the cold coasts stay
+ * places (P-038).
+ */
+export const VALLEY_LINE_REFERENCE = 800;
+
+/**
+ * The warmth (°C) by which a moor's ground may rise past the treeline's summer before the
+ * moor is lowland (WP-2.60, D-302): a moor within it of the line is a mountain moor and
+ * takes the valley forest; beyond it the moor keeps its own base, so the mild moors
+ * stay places.
+ */
+export const MOOR_VALLEY_WARMTH = 3;
+
 export interface ForestMaps {
   /** Base density per global cell, 0..255. */
   forest: Uint8Array;
@@ -62,41 +80,46 @@ export function forestMaps(input: FinishInput, biome: Uint8Array): ForestMaps {
   const forest = new Uint8Array(biome.length);
   const treeline = new Float32Array(biome.length);
   for (let c = 0; c < biome.length; c++) {
-    // A mountain cell's valleys take the forest their climate would give without the height
-    // class (WP-2.60, D-302): alpine, tundra and moorland cells whose treeline passes within
-    // the cell's own relief — the floor warmer than the line, the reference height above it —
-    // take the floor climate's forest, and the treeline cut at the fine height woods exactly
-    // the ground under the line. A lowland moor or tundra, whose whole cell stands below the
-    // line (or above it, too cold for trees at all), keeps its own base.
-    let base = FOREST_BASE[biome[c] as Biome] ?? 0;
-    const kind = biome[c] as Biome;
+    // The physical height whose Earth-like elevation reaches the treeline's warmest month.
     const warmest = seaLevelTemperature[c]! + temperatureRange[c]!;
-    if (
-      (kind === Biome.Alpine || kind === Biome.Tundra || kind === Biome.Moorland) &&
-      warmest > TREELINE_WARMEST_MONTH
-    ) {
-      const floor = input.valleyFloor?.[c];
-      const topWarmest =
-        warmest -
-        LAPSE_RATE *
-          (floor === undefined
-            ? input.height[c]! / reliefScale
-            : earthElevation(input.height[c]!, floor, reliefScale));
-      if (topWarmest < TREELINE_WARMEST_MONTH) {
-        base =
-          seaLevelTemperature[c]! < VALLEY_TAIGA_ANNUAL
-            ? FOREST_BASE[Biome.Taiga]!
-            : FOREST_BASE[Biome.TemperateForest]!;
-      }
-    }
-    forest[c] = Math.round(255 * base);
-    // The physical height whose Earth-like elevation reaches the treeline.
     const elevation = (warmest - TREELINE_WARMEST_MONTH) / LAPSE_RATE;
     const floor = input.valleyFloor?.[c];
     treeline[c] =
       floor === undefined
         ? elevation * reliefScale
         : heightAtEarthElevation(elevation, floor, reliefScale);
+    // A mountain cell whose ground lies below the treeline takes the forest its climate
+    // would give without the height class (WP-2.60, D-302, P-038 option 2): a valley
+    // classed alpine, tundra or moorland by its height is bare though real mountain
+    // valleys are wooded, and the treeline cut at the fine height keeps the peaks and
+    // the high slopes bare. The gate asks two things of a firing cell: that its treeline
+    // sits at mountain height, so the bareness comes from the height class and not from a
+    // cold lowland's whole climate lying under a low line, and that its own warmest month
+    // is still warm enough for trees. A moor fires only within MOOR_VALLEY_WARMTH of the
+    // line's summer: mild moors, like the lowland ones, keep their own base.
+    let base = FOREST_BASE[biome[c] as Biome] ?? 0;
+    const kind = biome[c] as Biome;
+    if (
+      (kind === Biome.Alpine || kind === Biome.Tundra || kind === Biome.Moorland) &&
+      elevation >= VALLEY_LINE_REFERENCE
+    ) {
+      const ref =
+        floor === undefined
+          ? Math.max(0, input.height[c]!) / reliefScale
+          : earthElevation(input.height[c]!, floor, reliefScale);
+      // The cell's own warmest month at its reference elevation.
+      const summer = warmest - LAPSE_RATE * ref;
+      if (
+        summer > TREELINE_WARMEST_MONTH &&
+        (kind !== Biome.Moorland || summer <= TREELINE_WARMEST_MONTH + MOOR_VALLEY_WARMTH)
+      ) {
+        base =
+          summer - temperatureRange[c]! < VALLEY_TAIGA_ANNUAL
+            ? FOREST_BASE[Biome.Taiga]!
+            : FOREST_BASE[Biome.TemperateForest]!;
+      }
+    }
+    forest[c] = Math.round(255 * base);
   }
   return { forest, treeline };
 }
