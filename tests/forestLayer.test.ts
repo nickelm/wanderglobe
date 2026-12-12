@@ -115,8 +115,9 @@ describe('tree placement', () => {
   it('closes the canopy in forest, scatters trees in the open, none at sea', () => {
     expect(count(placeTrees(t, data(k7, 0), opts, 1, climateOf(0)))).toBe(0);
     const dense = placeTrees(t, data(k7, 1), opts, 1, climateOf(0));
-    // A part is about 770 m on this planet: a 7.2 m lattice holds about 11,000 crowns.
-    expect(count(dense)).toBeGreaterThan(8000);
+    // A part is about 770 m on this planet: an 11 m lattice holds about 4,500 crowns
+    // (WP-2.107: lanes between the trunks, the crowns still closing).
+    expect(count(dense)).toBeGreaterThan(3500);
     for (const v of dense.lists.values())
       for (let i = 0; i < v.length; i += INSTANCE_FLOATS) expect(v[i + 6]).toBeGreaterThan(0);
     // Inside the forest, crowns only; whole trees along its edge, and round the rare clearing

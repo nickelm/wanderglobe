@@ -159,10 +159,24 @@ type V3 = Node<'vec3'>;
 export const TREE_TILE_LEVEL = 9;
 /** ...in TREE_SPLIT² parts each (about 770 m), so a part places within a frame's budget. */
 export const TREE_SPLIT = 2;
-/** Crown lattice in closed forest (m): crowns are about 8–11 m wide, so they touch. */
-export const CROWN_SPACING = 8;
-/** Lattice of open-land and fringe trees (m). */
+/**
+ * Crown lattice in closed forest (m): crowns are about 8–11 m wide, so they still close,
+ * and with the placement's jitter bounded to the middle half of a global cell, adjacent
+ * trunks never stand closer than half the lattice — lanes a walker can follow once the
+ * trees block (WP-2.107, D-556). The cube face's warp compresses or stretches the realized
+ * spacing by up to a factor of 1.4 either way.
+ */
+export const CROWN_SPACING = 11;
+/** Lattice of open-land and fringe trees (m), global like the crown lattice. */
 export const OPEN_SPACING = 18;
+/**
+ * The clearance (m, nominal) an open-land tree keeps from any place the crown lattice may
+ * put one (WP-2.107, D-556): the two lattices are independent, so without it a fringe or
+ * glade tree could stand in the "hole" between crown sites, about a fifth of the crown
+ * spacing from a trunk — a squeeze in every forest edge. Gated to near-forest ground, so
+ * open country keeps its trees.
+ */
+export const CROWN_CLEARANCE = 3;
 /**
  * Groves in the open (D-298): value noise of `cell` m, mapped from `from` to `to` to 0..1 (between
  * groves, in one); the open lattice keeps `within` times its trees in a grove and `between`
@@ -449,6 +463,11 @@ export function* treePlacer(
   };
   const crestOnly = part.crestOnly === true;
   let crest = 0;
+  // The crown lattice's step (m to samples) and the part's face-wide sample phase: the
+  // lattice's cells are global, each part placing those whose indices round into its span.
+  const step = CROWN_SPACING / sampleM;
+  const phaseU = t.x * TILE_TEXELS + x0;
+  const phaseV = t.y * TILE_TEXELS + y0;
 
   /** The biome at the data sample nearest (sx, sy). */
   const biomeAt = (sx: number, sy: number): number => {
@@ -498,6 +517,23 @@ export function* treePlacer(
     const q = scratchDir(sx, sy);
     const n = canopyLumpAt(q.x * R, q.y * R, q.z * R, GROVE.cell, cSeed ^ SEED_GROVE);
     return smooth(GROVE.from, GROVE.to, n);
+  };
+  /**
+   * How far (m, nominal) a site stands from the nearest place the crown lattice may put a
+   * tree: the lattice's cells are global (phaseU, phaseV), each tree within the middle half
+   * of its cell, so the nearest possible position is the nearest cell's jittered region.
+   * The realized distance follows the face's warp.
+   */
+  const crownGap = (sx: number, sy: number): number => {
+    const gapOf = (f: number): number => {
+      const k = Math.round(f);
+      const d = Math.abs(f - k);
+      return d <= 0.25 ? 0.25 - d : 0;
+    };
+    return (
+      Math.hypot(gapOf((t.x * TILE_TEXELS + sx) / step), gapOf((t.y * TILE_TEXELS + sy) / step)) *
+      sampleM
+    );
   };
 
   // River stretches near the tile: woods along them (below), and every tree keeps out of
@@ -574,10 +610,19 @@ export function* treePlacer(
           ? 'tree-oak'
           : 'tree-birch';
 
-  // Closed forest: a crown lattice, each tree at its stand's canopy top.
-  const step = CROWN_SPACING / sampleM;
-  const cells = Math.ceil(span / step);
-  for (let b = 0; b < cells; b++) {
+  // Closed forest: a crown lattice, each tree at its stand's canopy top. The lattice is
+  // global — each part places the cells whose indices round into its span, face-wide — so
+  // one lattice runs over the whole planet and the seams between parts and tiles are
+  // invisible to it (WP-2.107, D-556).
+  const baseU = Math.round(phaseU / step);
+  const baseV = Math.round(phaseV / step);
+  // The face's edge clamps the lattice exactly: the last cell placed is the last whose
+  // jitter region (the middle half of the cell) lies wholly inside the face, so no tree
+  // extrapolates onto the neighbor face, where that face's lattice places its own.
+  const faceLast = Math.floor(size / step - 0.75);
+  const cells = Math.min(Math.round((phaseU + span) / step), faceLast + 1) - baseU;
+  const cellsV = Math.min(Math.round((phaseV + span) / step), faceLast + 1) - baseV;
+  for (let b = 0; b < cellsV; b++) {
     for (let a = 0; a < cells; a++) {
       // Draw every value for every candidate, so results never depend on rejections.
       const jx = r.nextFloat();
@@ -588,9 +633,11 @@ export function* treePlacer(
       const tone = r.range(0.9, 1.1);
       const standPick = r.nextFloat();
       const kindPick = r.nextFloat();
-      const sx = x0 + (a + 0.15 + 0.7 * jx) * step;
-      const sy = y0 + (b + 0.15 + 0.7 * jy) * step;
-      if (sx >= x0 + span || sy >= y0 + span) continue;
+      // The jitter keeps to the middle half of the cell, so adjacent trunks never stand
+      // closer than half the lattice, across parts and tiles alike: lanes between the
+      // trunks for the walker once the trees block (P-041, WP-2.107, D-556).
+      const sx = (baseU + a + 0.25 + 0.5 * jx) * step - t.x * TILE_TEXELS;
+      const sy = (baseV + b + 0.25 + 0.5 * jy) * step - t.y * TILE_TEXELS;
       const f = coverAt(sx, sy);
       if (f < CANOPY_THRESHOLD) continue;
       crest = crestAt(sx, sy);
@@ -639,11 +686,18 @@ export function* treePlacer(
   }
 
   // Open land and the fringe: trees and shrubs, more toward the forest, gathered in groves in
-  // the open (D-298).
+  // the open (D-298). The lattice is global, as the crown lattice is (WP-2.107, D-556).
   const openStep = OPEN_SPACING / sampleM;
-  const openCells = Math.ceil(span / openStep);
+  const openBaseU = Math.round(phaseU / openStep);
+  const openBaseV = Math.round(phaseV / openStep);
+  // The same exact clamp at the face's edge, for this lattice's wider jitter (the middle
+  // 80% of the cell).
+  const openFaceLast = Math.floor(size / openStep - 0.9);
+  const openCells = Math.min(Math.round((phaseU + span) / openStep), openFaceLast + 1) - openBaseU;
+  const openCellsV =
+    Math.min(Math.round((phaseV + span) / openStep), openFaceLast + 1) - openBaseV;
   const groveSeed = (cSeed ^ SEED_GROVE) >>> 0;
-  for (let b = 0; b < openCells; b++) {
+  for (let b = 0; b < openCellsV; b++) {
     for (let a = 0; a < openCells; a++) {
       const jx = r.nextFloat();
       const jy = r.nextFloat();
@@ -654,9 +708,11 @@ export function* treePlacer(
       const tone = r.range(0.88, 1.12);
       const standPick = r.nextFloat();
       const kindPick = r.nextFloat();
-      const sx = x0 + (a + jx) * openStep;
-      const sy = y0 + (b + jy) * openStep;
-      if (sx >= x0 + span || sy >= y0 + span) continue;
+      // Jitter over the middle 80% of the cell, so adjacent open-land trees keep at least a
+      // fifth of the lattice apart, across parts and tiles alike: none touch, on the fringe
+      // least of all (WP-2.107, D-556).
+      const sx = (openBaseU + a + 0.1 + 0.8 * jx) * openStep - t.x * TILE_TEXELS;
+      const sy = (openBaseV + b + 0.1 + 0.8 * jy) * openStep - t.y * TILE_TEXELS;
       const f = coverAt(sx, sy);
       if (f >= CANOPY_THRESHOLD || f < 0.03) continue;
       // The fringe (within 0.15 of the threshold) is half full; open land by its density,
@@ -668,6 +724,11 @@ export function* treePlacer(
         0.35 * f * (GROVE.between + (GROVE.within - GROVE.between) * grove),
       );
       if (keep >= 0.5 * fringe + open * (1 - fringe)) continue;
+      // Near the forest (the site's own cover past a quarter below the threshold), the tree
+      // keeps its clearance from the crown lattice, so the fringe's lanes run to the
+      // forest's edge and a glade's rim has no squeeze between its trees and the forest's
+      // (WP-2.107, D-556).
+      if (f > CANOPY_THRESHOLD - 0.25 && crownGap(sx, sy) < CROWN_CLEARANCE) continue;
       crest = crestAt(sx, sy);
       if (crestOnly && crest < CREST_PLACE) continue;
       const h = site(sx, sy);
@@ -717,6 +778,8 @@ export function* treePlacer(
         const mx = sx + Math.cos(turn) * dist;
         const my = sy + Math.sin(turn) * dist;
         if (mx < x0 || my < y0 || mx >= x0 + span || my >= y0 + span) continue;
+        // A member keeps the crown lattice's clearance too, on the host's near-forest gate.
+        if (f > CANOPY_THRESHOLD - 0.25 && crownGap(mx, my) < CROWN_CLEARANCE) continue;
         const mh = site(mx, my);
         if (mh === null) continue;
         push(
