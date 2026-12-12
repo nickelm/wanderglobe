@@ -17,6 +17,7 @@ import { DEG } from '../core/units';
 import type { Meters, Radians } from '../core/units';
 import { Vec3d } from '../core/vec3d';
 import { MAP_FLOOR } from '../render/map/mapCamera';
+import { MapInset } from '../render/map/mapInset';
 import type { WorldMapScene } from '../render/map/mapScene';
 import type { WebGPURenderer } from 'three/webgpu';
 
@@ -24,9 +25,9 @@ import type { WebGPURenderer } from 'three/webgpu';
 export const HUD = {
   /** The text readouts refresh at this interval (ms); the compass redraws every frame. */
   textEvery: 100,
-  /** The inset re-renders at least this often (s), and whenever the eye moved this far (m). */
+  /** The map re-renders into its own texture at most this often (s); the texture blits
+   * into the canvas every frame — the map scene is too costly per frame at its floor band. */
   mapEvery: 0.5,
-  mapMove: 5,
   /** The inset's square side and its margin from the canvas' corner, in CSS pixels. */
   insetSize: 224,
   margin: 14,
@@ -114,10 +115,10 @@ const CARDINALS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] as const;
 /**
  * The overlay: a DOM column in the canvas' bottom-right corner (the compass strip and
  * the readouts) with the inset drawn into the canvas just below it, `update()` called once
- * a frame with the active camera's state. Text refreshes at `HUD.textEvery`; the compass
- * redraws every frame it shows (a 224 px canvas, a handful of ticks); the inset renders
- * when the eye has moved `HUD.mapMove` or `HUD.mapEvery` has passed, which both walking
- * and flight outrun only barely.
+ * a frame with the active camera's state. The compass redraws every frame it shows and
+ * the text refreshes at `HUD.textEvery`; the inset's map re-renders into its own small
+ * texture at `HUD.mapEvery` and that texture blits into the canvas every frame — the
+ * world's post pipeline clears the canvas each frame, so anything less would flicker.
  */
 export class OrientationHud {
   /** Whether the HUD shows at all (H toggles; `?hud=` sets the start). */
@@ -132,8 +133,8 @@ export class OrientationHud {
   private readonly hint: HTMLElement;
   private readonly renderer: WebGPURenderer;
   private readonly map: WorldMapScene;
+  private readonly inset: MapInset;
   private readonly ratio: number;
-  private readonly lastEye = new Vec3d(0, 0, 0);
   private lastMapAt = -Infinity;
   private lastTextAt = -Infinity;
   private readonly state: HudSnapshot;
@@ -149,6 +150,7 @@ export class OrientationHud {
     this.mapOn = opts.modes.map;
     this.renderer = opts.renderer;
     this.map = opts.map;
+    this.inset = new MapInset(opts.map);
     this.ratio = Math.min(2, window.devicePixelRatio || 1);
     this.state = {
       mode: 'walk',
@@ -184,7 +186,8 @@ export class OrientationHud {
     if (!this.visible) this.box.style.display = 'none';
   }
 
-  /** One frame: the compass every frame, the text at `HUD.textEvery`, the inset when due. */
+  /** One frame: the compass every frame, the text at `HUD.textEvery`, the inset's map
+   * re-rendered at `HUD.mapEvery` and its texture blitted into the canvas every frame. */
   update(nowMs: number, dt: number, s: Readonly<HudSnapshot>): void {
     const st = this.state;
     st.mode = s.mode;
@@ -211,7 +214,7 @@ export class OrientationHud {
         `alt ${st.altitude.toFixed(0)} m${
           st.groundHeight !== null ? ` · ground ${st.groundHeight.toFixed(0)} m` : ''
         }`,
-        `${degrees.toFixed(0)}°${Math.abs(pitch / DEG) >= 0.05 ? ` · pitch ${(pitch / DEG).toFixed(1)}°` : ''}`,
+        `${Math.round(degrees) % 360}°${Math.abs(pitch / DEG) >= 0.05 ? ` · pitch ${(pitch / DEG).toFixed(1)}°` : ''}`,
       ].join('<br>');
     }
     if (this.mapOn) this.renderInset(nowMs, dt, st);
@@ -219,36 +222,31 @@ export class OrientationHud {
 
   /**
    * The moving map: the map scene re-aimed at the camera, north-up at its floor band,
-   * drawn into the canvas' lower-right corner. The map's own camera is shared, so `M`
+   * re-rendered into its own small texture at `HUD.mapEvery` (the map draws the whole
+   * globe's tiles at once — too costly per frame), and that texture blitted into the
+   * canvas' lower-right corner below the readouts every frame, because the world's own
+   * final pass clears the canvas each frame. The map's own camera is shared, so `M`
    * opens where the player stands — as it already did — and the inset never fights the
    * bands' fades, which settle at the fixed altitude.
    */
   private renderInset(nowMs: number, dt: number, s: Readonly<HudSnapshot>): void {
-    if (s.eye.distanceTo(this.lastEye) <= HUD.mapMove && (nowMs - this.lastMapAt) / 1000 < HUD.mapEvery)
-      return;
-    this.lastMapAt = nowMs;
-    this.lastEye.copy(s.eye);
-    const orbit = this.map.orbit;
-    orbit.lat = s.lat;
-    orbit.lon = s.lon;
-    orbit.heading = 0;
-    orbit.altitude = orbit.targetAltitude = HUD.insetAltitude;
-    // Three's viewport and scissor are in CSS pixels (it applies the pixel ratio); the
-    // canvas' corner is measured in the same units.
     const canvas = this.renderer.domElement;
     const size = HUD.insetSize;
-    const margin = HUD.margin;
-    const x = canvas.clientWidth - size - margin;
-    const y = margin;
-    this.renderer.setScissorTest(true);
-    this.renderer.setScissor(x, y, size, size);
-    this.renderer.setViewport(x, y, size, size);
-    try {
-      this.map.renderInset(dt, size);
-    } finally {
-      this.renderer.setScissorTest(false);
-      this.renderer.setViewport(0, 0, canvas.clientWidth, canvas.clientHeight);
+    const x = canvas.clientWidth - size - HUD.margin;
+    // Three r187's WebGPU backend hands the rect to `setScissorRect` unflipped, and
+    // WebGPU counts y from the canvas' TOP (verified by tools/scissor.preview.ts), so
+    // the square's y here is its top edge, not the bottom's as setScissor's doc says.
+    const y = canvas.clientHeight - size - HUD.margin;
+    if ((nowMs - this.lastMapAt) / 1000 >= HUD.mapEvery) {
+      this.lastMapAt = nowMs;
+      const orbit = this.map.orbit;
+      orbit.lat = s.lat;
+      orbit.lon = s.lon;
+      orbit.heading = 0;
+      orbit.altitude = orbit.targetAltitude = HUD.insetAltitude;
+      this.inset.render(this.renderer, size, dt);
     }
+    this.inset.blit(this.renderer, x, y, size);
   }
 
   /** The compass strip: a ±45° tape of ticks and cardinals under a center caret. */
@@ -280,7 +278,7 @@ export class OrientationHud {
         ctx.fillText(at.toString(), x, 27);
       }
     }
-    // The caret at the top edge, and the exact heading under it.
+    // The caret at the top edge, and the exact heading under it (359.7 reads 0, not 360).
     ctx.fillStyle = '#ffb347';
     ctx.beginPath();
     ctx.moveTo(half - 4, 0);
@@ -289,7 +287,7 @@ export class OrientationHud {
     ctx.fill();
     ctx.font = 'bold 11px system-ui, sans-serif';
     ctx.fillStyle = '#f2f2f2';
-    ctx.fillText(`${degrees.toFixed(0)}°`, half, 38);
+    ctx.fillText(`${Math.round(degrees) % 360}°`, half, 38);
   }
 
   /**
