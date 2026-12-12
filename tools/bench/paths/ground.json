@@ -1,21 +1,21 @@
 {
   "seed": "1983",
-  "generatorVersion": 23,
+  "generatorVersion": 25,
   "globalResolution": 512,
   "name": "ground",
-  "description": "The walk's route at a 1.7 m eye, for the ground metrics (P-022). From village 2424 over open ground into closed forest: the edge 625 m out, 885 m at 5.5 m/s on a heading of 101°",
+  "description": "The walk's route at a 1.7 m eye, for the ground metrics (P-022). From village 1651 over open ground into closed forest: the edge 600 m out, 860 m at 5.5 m/s on a heading of 68°",
   "keys": [
     {
       "t": 0,
-      "lat": -0.9202295054849691,
-      "lon": 2.858494863985358,
+      "lat": -0.928713523588624,
+      "lon": 2.9230178807755673,
       "height": 1.7,
       "pitch": -0.12
     },
     {
-      "t": 160.91,
-      "lat": -0.9205728344773707,
-      "lon": 2.8613625444758233,
+      "t": 156.36,
+      "lat": -0.928053621430063,
+      "lon": 2.9256690188371333,
       "height": 1.7,
       "pitch": -0.12
     }
