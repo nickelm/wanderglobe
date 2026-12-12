@@ -283,6 +283,11 @@ async function main(): Promise<void> {
 
   const container = document.getElementById('app')!;
   const device = await requestRendererDevice(probe.adapter, probe.limits);
+  // A lost device (driver reset, GPU process crash, out of memory) otherwise shows only as
+  // the next readback's AbortError; log the reason the browser gives.
+  void device.lost.then((info) =>
+    console.error(`WebGPU device lost (${info.reason}): ${info.message || 'no message'}`),
+  );
   // Reversed depth: the observer camera needs a near plane under a meter with the horizon
   // thousands of kilometers away.
   const renderer = new WebGPURenderer({
