@@ -1480,6 +1480,10 @@ Depends on WP-2.97 and WP-2.95. Contact seams without a hole: bridge abutments a
 
 Depends on every package above. The cheap checks run as the build's last stage in the worker (D-501, D-510), reported in `?dev` and the debug panel; the full set with the screenshot set on the four seeds; the generation's added time and storage against P-042's budgets (22 s, 40 MB); `docs/world-design.md` and `docs/visual-style.md` brought to the code; P-042 marked done. **Done when:** the report of all checks on the four seeds with no failure, or each named with its cause; the timing table of a cold build on lavapipe and the G14 command block for Niklas; `npm run check` passes.
 
+### WP-2.100 Orientation: the moving map, the compass and the view's numbers
+
+From Niklas's WP-2.60 review (2026-12-12): a togglable HUD in both the walk and the free camera. A compass strip and readouts — heading, latitude, longitude, altitude, the camera's pitch — the view copied to the clipboard for reports (lat, lon, dir, alt, the eye's planet-centered position, the world seed, the URL), and a moving map: a small north-up inset of the map scene centered on the camera. `src/app/hud.ts`, the `hud` action (H) and `copyView` in the walk's context too (`src/app/input/`), the inset render in `main.ts`'s frame loop, the map scene's render in an inset mode. **Done when:** the bearing reads true at known places (a test), the inset follows both cameras, the copy block carries every number, the walk's added cost with the inset measured on the G14, `npm run check` passes.
+
 ## Phase 2 polish — later
 
 The open phase-2 packages that D-387 moved out of phase 2's run on 2026-12-08. Their scopes stay under phase 2 above, by id; they run after phase 3 opens, between later packages, in this order unless Niklas sets another. D-416 (2026-12-09) took WP-2.60 and WP-2.6 into the run order after the micro-terrain, with WP-2.64, WP-2.65 and WP-2.66 (D-399). Those marked _before phase 4_ are inputs of phase 4 (D-387).
