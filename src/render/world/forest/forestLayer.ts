@@ -186,7 +186,7 @@ const SEED_GROVE = 0x3a91c7;
  */
 const TREE_SIZE_WARM = 16;
 const TREE_SIZE_AT_LINE = 0.55;
-const treelineSize = (warmest: number): number =>
+export const treelineSize = (warmest: number): number =>
   TREE_SIZE_AT_LINE +
   (1 - TREE_SIZE_AT_LINE) * smooth(TREELINE_WARMEST_MONTH, TREE_SIZE_WARM, warmest);
 /** Half the distance (m) over which the placement takes the ground's slope for the cover. */
