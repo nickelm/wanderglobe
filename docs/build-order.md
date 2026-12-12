@@ -847,6 +847,33 @@ P-038 (Niklas, 2026-12-06, signing off WP-2.50: "get trees to be more prevalent 
 
 **Done when:** the forested share of land per biome on five seeds before and after (`tools/diversity.preview.ts`); renders of a steppe, a mountain valley below the treeline, a treeline seen from the valley and a dry river, each from walking height, 300 m and 2 km, before and after; the benchmark's walk and summit on lavapipe and Niklas's G14 command block; `npm run check` passes.
 
+**Handed over** 2026-12-12 (branch `wp-2.60-more-forest`), generator 25.
+
+- **Built.**
+  - `FOREST_BASE` (`src/world/forest.ts`): temperate grassland, shrubland, savanna and wetland 0.30, moorland 0.12, tundra 0.08; the deserts stay bare, the alpine meadow keeps 0.02 (D-301).
+  - The valley rule in `forestMaps`: an alpine, tundra or moorland cell whose treeline stands at mountain height — a reference elevation of at least `VALLEY_LINE_REFERENCE` (800 m) — and whose own warmest month stays above 10 °C takes the base its climate would give without the height class, taiga under `VALLEY_TAIGA_ANNUAL` (5 °C) annual and temperate forest at or above it; a moor fires only within `MOOR_VALLEY_WARMTH` (3 °C) of the line's summer (D-302). On seed 1983 it fires 3,165 cells (1,282 tundra, 1,883 moorland); the cold-oceanic low moors and the mild lowland moors keep their own base.
+  - The corridor gate in the tile kernel grows to temperate grassland and shrubland, its groves kept under the treeline (the hoisted cut) and out of the lakes (D-303).
+  - The treeline band in the tiles 30 → 90 m each way, so the level contour thins over the flanks' 180 m; the placed trees shorten toward the line, 0.55 of size at its 10 °C warmest month and full size at 16 °C (`forestLayer.ts`).
+  - `tests/forest.test.ts`: the four gate cases of D-302 (the mountain taiga, the mild temperate, the cold-oceanic coast, the mild moor). `tools/forestMoreViews.preview.ts` finds the valley and treeline scenes per seed.
+  - The bench paths laid out again on generator 25: the walk and its ground twin re-aimed (village 1651, the edge 600 m out, 860 m on a heading of 68° — generator 23's route ended in the stand the wider band now thins), the ramble re-aimed to village 79 on soft rock, 73 keys against 96 (its score the highest at 7.00, but the route loses the old one's river and forest-edge legs: the edge moved away from village 1153's crossing under the denser steppe — Niklas may want a look), summit, gorge and glide bit-identical in keys.
+- **Result.**
+  - Forest share (`tools/forestShare.preview.ts`, `tools/out/wp260/forest-g23-g25.md`): the kernel's woods rise 2.2 to 4.5 points across the five seeds (1983: 23.1 → 25.9% of samples); at the global measure tundra forests 0 → 6.7%, moorland 0 → 16.7%, alpine 0 → 2.0%, while the grassy opens stay 0.0% — the steppe is groves and copses, not a mat. The walk place 21.5 → 26.5% wooded, the saga place unchanged; the deserts, the land shares and the under-treeline shares untouched.
+  - Nothing else moved: the diversity record's eroded sections are identical to generator 23's (`tools/out/wp260/diversity-g25.md` against `diversity-g23.md`).
+  - Renders (`tools/out/wp260/before/` and `after/`, seed 1983, poses from `forest-views.json`): the steppe's groves where generator 23 had a scatter; the valley — a glade at 1,717 m under a line at 2,045 m — whose basin fills with an organic woodland climbing to the line, at noon and a 12° sun; the treeline from the valley, a wall of woods to the sky; the dry river's groved banks where generator 23 grew none. Each from walking height, 300 m and 2 km, before and after.
+  - The bench pair (`tools/out/bench-*wp260a*.json` here and the `b` runs under `wanderglobe-main/tools/out/`; walk and summit, 1280 × 704, `STEP=0.5`, two interleaved runs a side, both sides on the routes as laid out on generator 23 for a like-for-like route, on this machine's NVIDIA RTX 5070 Ti Laptop GPU through Dawn — no lavapipe on Windows): in both pairs the after's walk median sits above the before's, by 2.5 and 4.7 ms (40.6 against 38.1, 39.3 against 34.5), frames over 33 ms rising from 246 and 193 to 263 and 265; the frame's triangles (1.88 to 1.92 M) and draw calls (61 to 77 at the median) spread as much between runs of one side as between the sides. The summit shows no cost: 17.9 and 15.6 ms before, 25.1 and 15.1 after — the session's first run highest, the matched second pair 15.1 against 15.6 — and its turn reads the same, the high country bare. The stills in `tools/out/wp260/bench/`: along the walk the country denser and the far stand's rim thinner where the route crosses near its line (the route's forest ground 233.7 → 195.2 m), the widened band at work.
+  - The G14's browser block:
+
+    ```powershell
+    npm run build
+    npm run preview
+    $env:PATHS = "walk,summit"
+    $env:TAG = "wp260"
+    npm run bench
+    Remove-Item Env:PATHS
+    Remove-Item Env:TAG
+    ```
+- **Deferred.** The lakeshores' gallery, river-first (D-303). The savanna's corridors predate the package and are not re-rendered here.
+
 The packages below come from P-039, micro-terrain (2026-12-06; D-307 to D-316). Their place in the run order: after the geology core, before the discussion of water (D-399, superseding D-387 in this point); P-039 rescoped WP-2.15, WP-2.32 and WP-2.34 above (D-312). Each ends with the `ramble` path's run and its table in P-039's appendix.
 
 ### WP-2.61 Interest baseline

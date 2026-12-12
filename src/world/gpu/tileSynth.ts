@@ -310,8 +310,13 @@ export const TILE_SYNTH_TUNING = {
   /** Forest clumping: noise wavelengths (m) and strength. */
   forestClumps: [1600, 500] as [number, number],
   forestClumping: 0.9,
-  /** Forest thins out over this height band around the treeline (physical m). */
-  treelineBand: 30,
+  /**
+   * Forest thins out over this height band around the treeline (physical m), each way —
+   * widened for WP-2.60 (D-302, P-038: the line a feature to see, the forest thinning and
+   * its trees shortening over the last hundred or two meters) to the flanks' `TREE_LINE.band`,
+   * so both the level contour and the ragged flank thin over the same 180 m.
+   */
+  treelineBand: 90,
   /**
    * The tree line's shape (WP-2.80, D-371, snowLine.ts): 1 moves the line with the slope's
    * exposure and the snow line's noise, ragged, over `TREE_LINE.band` m, on a mountain's flanks
@@ -1430,6 +1435,9 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   let sampleSpacing = R * 2.0 * QUARTER_PI / denom;
   var riverCover = 0.0;
   var forest = 0.0;
+  // The forest's cut at the tree line, 1 on land below it (set on land only): the gallery's
+  // groves take it too, so a corridor never stands woods above the line (WP-2.60, D-303).
+  var tlCut = 1.0;
   // Landform masks for the renderer: aridity in bits 17–20, glaciation in 21–23.
   let masks = landformMasks(d);
   let maskBits = (u32(round(masks.x * 15.0)) << 17u) | (u32(round(masks.y * 7.0)) << 21u);
@@ -1778,8 +1786,10 @@ ${
       * smoothstep(${f(TREE_LINE.uplift[0])}, ${f(TREE_LINE.uplift[1])}, up);
     let tl = treeline + tlShape * tlRate * treeLineShift(d * R, d, grad);
     let tlBand = mix(${f(t.treelineBand)}, ${f(TREE_LINE.band)}, tlShape);
-    forest *= smoothstep(tl + tlBand, tl - tlBand, h);`
-    : `    forest *= smoothstep(treeline + ${f(t.treelineBand)}, treeline - ${f(t.treelineBand)}, h);`
+    tlCut = smoothstep(tl + tlBand, tl - tlBand, h);
+    forest *= tlCut;`
+    : `    tlCut = smoothstep(treeline + ${f(t.treelineBand)}, treeline - ${f(t.treelineBand)}, h);
+    forest *= tlCut;`
 }
     forest *= 1.0 - smoothstep(${f(t.forestSlope[0])}, ${f(t.forestSlope[1])}, slope);
     forest *= 1.0 - riverCover;
@@ -1906,12 +1916,22 @@ ${
     if (h > 0.0 && biomeOut <= ${Biome.SeaIce}u) { biomeOut = ${Biome.Savanna}u; }
   }
   if (h > 0.0 && fertile > 0.0) {
-    // Dry biomes turn green; the corridor's inner part is wooded in clumps.
-    let dry = smoothstep(0.3, 0.7, masks.x) + select(0.0, 1.0, biomeOut == ${Biome.Savanna}u);
+    // Dry biomes turn green; the corridor's inner part is wooded in clumps. The gate is
+    // aridity or a dry-country cell biome (P-038, D-303): savanna always, and since WP-2.60
+    // grassland and shrubland too, so the gallery runs the dry country's rivers. The groves
+    // keep the tree line's cut and stay out of lakes.
+    let dry = smoothstep(0.3, 0.7, masks.x)
+      + select(0.0, 1.0, biomeOut == ${Biome.Savanna}u)
+      + select(0.0, 1.0, biomeOut == ${Biome.TemperateGrassland}u)
+      + select(0.0, 1.0, biomeOut == ${Biome.Shrubland}u);
     if (dry > 0.0 && fertile > 0.5) {
       biomeOut = ${Biome.TemperateGrassland}u;
       let groves = smoothstep(0.1, 0.4, noise3(d * (R / 450.0) + vec3f(1.0, 9.0, 4.0), 0u));
-      forest = max(forest, 0.6 * groves * smoothstep(0.6, 1.0, fertile) * (1.0 - riverCover));
+      forest = max(
+        forest,
+        0.6 * groves * smoothstep(0.6, 1.0, fertile) * (1.0 - riverCover) * tlCut
+          * select(1.0, 0.0, h < lakeLevel),
+      );
     }
   } else if (h <= 0.0) {
     forest = 0.0;

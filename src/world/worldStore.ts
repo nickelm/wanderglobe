@@ -26,11 +26,18 @@ import type { World } from './pipeline';
 import type { WeatherPreset } from './weather/presets';
 
 /**
- * Bump whenever generation output changes, so cached worlds are regenerated. 25: tunnel sooner
+/**
+ * Bump whenever generation output changes, so cached worlds are regenerated. 26: the merge
+ * of WP-2.63's landform stamps and WP-2.60's forest — the stamps took 24 on main, the
+ * tunnel sooner 25 (WP-2.91, D-511), the forest 24 and then the gate 25 on the branch — so
+ * worlds cached at 24 or 25 from either line regenerate. 25 on main: tunnel sooner
  * reads the ground's climb in both directions along a link (WP-2.91, D-511), so roads are
- * aligned anew; the physical world is unchanged. 24: the landform
+ * aligned anew; the physical world is unchanged. 24 on main: the landform
  * stamps (drumlins, knolls, kames, kettle ponds; WP-2.63), so roads are aligned anew; 22 on
- * their branch, which WP-2.89's 22 and the merge's 23 took first. 23: the merged
+ * their branch, which WP-2.89's 22 and the merge's 23 took first. 24 on the branch: the
+ * forest raised — the open biomes' base, a mountain cell's valley forest under the treeline
+ * and the wider treeline band (WP-2.60, D-301, D-302), so the world graph's movement and
+ * line of sight read the new map. 23: the merged
  * generator passes both WP-2.62's relief at 50 to 500 m and WP-2.89's tunnel sooner, which
  * each took 21 on their own lines (the relief on main, the easing and its floor 21 and 22 on
  * the branch); worlds cached at 21 from either line, or at 22, regenerate. 22: the
@@ -43,7 +50,7 @@ import type { WeatherPreset } from './weather/presets';
  * both a branch (D-457) and WP-2.87 on main (the named relief), so worlds cached at either
  * 19 regenerate.
  */
-export const GENERATOR_VERSION = 25;
+export const GENERATOR_VERSION = 26;
 
 /** The database, its version and its object stores (tools/browser/page.mjs opens the same). */
 export const DB_NAME = 'wanderglobe-worlds';

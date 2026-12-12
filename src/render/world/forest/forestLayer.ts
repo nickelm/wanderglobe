@@ -114,6 +114,7 @@ import {
   tropicalShare,
 } from '../../../world/canopy';
 import { earthElevation, LAPSE_RATE } from '../../../world/climate';
+import { TREELINE_WARMEST_MONTH } from '../../../world/forest';
 import { MAX_BAKED_LEVEL, NO_LAKE } from '../../../world/gpu/tileSynth';
 import type { TileData } from '../../../world/gpu/tileSynth';
 import type { ClimateTexture } from '../../common/climateTexture';
@@ -177,6 +178,17 @@ export const GROVE = {
   near: [4, 9] as const,
 } as const;
 const SEED_GROVE = 0x3a91c7;
+/**
+ * Trees shorten toward the treeline (WP-2.60, D-302, P-038: the forest thins and its trees
+ * shorten over the last hundred or two meters): full size where the site's warmest month
+ * reaches TREE_SIZE_WARM (°C), TREE_SIZE_AT_LINE of it at the line's 10 °C
+ * (`TREELINE_WARMEST_MONTH`), between by a smooth step.
+ */
+const TREE_SIZE_WARM = 16;
+const TREE_SIZE_AT_LINE = 0.55;
+export const treelineSize = (warmest: number): number =>
+  TREE_SIZE_AT_LINE +
+  (1 - TREE_SIZE_AT_LINE) * smooth(TREELINE_WARMEST_MONTH, TREE_SIZE_WARM, warmest);
 /** Half the distance (m) over which the placement takes the ground's slope for the cover. */
 const SLOPE_STEP = 24;
 /** Hedgerows: lattice (m), half-width of the band along a field boundary (m), share of trees. */
@@ -507,10 +519,13 @@ export function* treePlacer(
     return h;
   };
   let meanT = 0;
-  /** Climate at the current site: sets the annual mean `meanT` (°C) there. */
+  let warmestT = 0;
+  /** Climate at the current site: sets the annual mean `meanT` and the warmest month
+   * `warmestT` (°C) there. */
   const climateHere = (h: number) => {
     ctx.climate(d, climate);
     meanT = climate[0]! - earthElevation(h, climate[3]!, opts.reliefScale) * LAPSE_RATE;
+    warmestT = meanT + climate[1]!;
   };
   const push = (
     kind: TreeKind,
@@ -594,11 +609,13 @@ export function* treePlacer(
         cSeed,
         standPick,
       );
-      // Trees at the edge stand lower, growing to the stand's height inside.
+      // Trees at the edge stand lower, growing to the stand's height inside; toward the
+      // treeline they shorten (WP-2.60, D-302).
       const top =
         standTop(stand, d.x * R, d.y * R, d.z * R, cSeed) *
         (EDGE_TREES + (1 - EDGE_TREES) * edgeRise(f)) *
-        (0.85 + 0.25 * size01);
+        (0.85 + 0.25 * size01) *
+        treelineSize(warmestT);
       const kind = standTree(stand, tropical, pick, kindPick);
       // Inside a stand, crowns only; at its edge, along a road lane or by a town, whole
       // trees: their trunks show where the shell slopes down.
@@ -658,12 +675,18 @@ export function* treePlacer(
       climateHere(h);
       const moisture = climate[2]!;
       const conifers = coniferShare(meanT);
+      // Toward the treeline the open land's trees shorten too (WP-2.60, D-302).
+      const size = scale * treelineSize(warmestT);
       if (fringe > 0.25 && pick >= 0.3) {
         // The fringe takes after the forest beside it: the stand's kinds, lower.
         const tropical = tropicalShare(meanT);
         const stand = treeStandAt(d.x * R, d.y * R, d.z * R, conifers, tropical, cSeed, standPick);
         const kind = standTree(stand, tropical, (pick - 0.3) / 0.7, kindPick);
-        const top = stand.height * EDGE_TREES * (0.75 + (0.35 * (scale - 0.8)) / 0.45);
+        const top =
+          stand.height *
+          EDGE_TREES *
+          (0.75 + (0.35 * (scale - 0.8)) / 0.45) *
+          treelineSize(warmestT);
         const evergreen = tropical > 0.5 ? -1 : 1;
         push(kind, 'whole', h, top / modelHeight(kind), angle, stand.shade * tone * evergreen);
         continue;
@@ -680,7 +703,7 @@ export function* treePlacer(
       else if (conifers > 0.5) kind = pick < 0.75 ? 'tree-fir' : 'tree-birch';
       else kind = pick < 0.6 ? 'tree-birch' : pick < 0.85 ? 'tree-broadleaf' : 'tree-oak';
       const evergreen = tropicalShare(meanT) > 0.5 ? -1 : 1;
-      push(kind, 'whole', h, scale, angle, tone * evergreen);
+      push(kind, 'whole', h, size, angle, tone * evergreen);
       // A tree in a grove gathers a few more of its kind round it, a few meters off, drawn
       // from a hash of its lattice cell so a crest-only part places the same ones (D-298).
       const gx = (t.x * TREE_SPLIT + part.i) * 64 + a;
@@ -700,7 +723,7 @@ export function* treePlacer(
           kind,
           'whole',
           mh,
-          scale * (0.7 + 0.45 * hashBits(hm, 20)),
+          size * (0.7 + 0.45 * hashBits(hm, 20)),
           2 * Math.PI * hashBits(hm, 5),
           tone * (0.94 + 0.12 * hashBits(hm, 15)) * evergreen,
         );
