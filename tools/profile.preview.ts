@@ -11,7 +11,8 @@
  * tool's SAVE does), BEFORE (a record to compare the bores and the gorges against: which bores
  * opened as gorges), CHECK (a record that LEGACY=1 must reproduce bit for bit, the plans'
  * proof), LINKS (ids: a line per point of these links), OUT (tools/out/wp293), TAG, GROUND_COST=1
- * (WP-2.93a: the cost of reading the profile's ground at the plans' points, per link).
+ * (WP-2.93a: the cost of reading the profile's ground at the plans' points, per link), ON (plans:
+ * the designs' cut and fill on their ground, WP-2.93a).
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -232,6 +233,45 @@ it('designs the profile over stored plans', () => {
         `${(r.cut / Math.max(1, r.fill)).toFixed(2)} | ${r.deepCut.toFixed(1)} | ${r.deepFill.toFixed(1)} |`,
     );
   });
+  // ON=<plans> (WP-2.93a): the same designs' cut and fill on those plans' ground — the drawn
+  // ground, for the plans of generator 28 — at the stored points (the plans' points are the
+  // router's, the same in both).
+  if (env.ON) {
+    const on = new Map((deserialize(readFileSync(env.ON)) as LinkPlan[]).map((p) => [p.id, p]));
+    const ground = new Float32Array(al.ground.length);
+    const p = new Vec3d();
+    for (let k = 0; k < al.count; k++) {
+      const plan = on.get(links[k]!.id)!;
+      let j = 0;
+      for (let i = al.offsets[k]!; i < al.offsets[k + 1]!; i++) {
+        alignedPoint(al, k, i, p);
+        let best = Infinity;
+        // The stored points are the plan's, in order: the nearest from the last one on.
+        for (let q = j; q < plan.s.length; q++) {
+          const dd =
+            (plan.points[q * 3]! - p.x) ** 2 +
+            (plan.points[q * 3 + 1]! - p.y) ** 2 +
+            (plan.points[q * 3 + 2]! - p.z) ** 2;
+          if (dd < best) [best, j] = [dd, q];
+          // Found (within a meter) and well past it: the rest lie further on.
+          else if (best * radius * radius < 1 && dd * radius * radius > 2500) break;
+        }
+        ground[i] = plan.ground[j]!;
+      }
+    }
+    say('');
+    say(`## Cut and fill on the ground of ${env.ON} per class`);
+    say('');
+    say('| class | km | cut (m²) | fill (m²) | cut : fill | deepest cut | deepest fill |');
+    say('| --- | --- | --- | --- | --- | --- | --- |');
+    cutFill({ ...al, ground }).forEach((r, c) => {
+      if (r.km === 0) return;
+      say(
+        `| ${CLASS_KEYS[c]} | ${r.km.toFixed(0)} | ${(r.cut / 1e6).toFixed(2)} M | ${(r.fill / 1e6).toFixed(2)} M | ` +
+          `${(r.cut / Math.max(1, r.fill)).toFixed(2)} | ${r.deepCut.toFixed(1)} | ${r.deepFill.toFixed(1)} |`,
+      );
+    });
+  }
   const kinds = classifyAlignment(al);
   const lengths = earthworkLengths(al, kinds);
   say('');

@@ -14,7 +14,8 @@
  * ALIGN_TUNING='{"greed":1.5,"spacing":{"local":40}}', PLANS=path (also writes every link's plan,
  * the routed line and the ground along it, for tools/profile.preview.ts), ROUTER_GROUND=1 (the
  * profile reads the router's level-5 ground, as generator 27 did, not the drawn ground at the
- * plan's points, WP-2.93a).
+ * plan's points, WP-2.93a), PROFILE_DETAIL=0 (the profile reads the level-6 data without the
+ * render detail, for D-560's comparison).
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { deserialize, serialize } from 'node:v8';
@@ -192,7 +193,13 @@ it('aligns the network of a world', async () => {
         let plan = planIn;
         let groundMs = 0;
         if (env.ROUTER_GROUND !== '1') {
-          const ground = drawnGroundSampler(new Map(tiles), R, detail);
+          const ground = drawnGroundSampler(
+            new Map(tiles),
+            R,
+            detail,
+            // PROFILE_DETAIL=0: the level-6 data alone, without the render detail (D-560).
+            env.PROFILE_DETAIL === '0' ? [] : undefined,
+          );
           plan = regroundPlan(planIn, ground.height);
           groundMs = performance.now() - t0;
           missing += ground.missing();

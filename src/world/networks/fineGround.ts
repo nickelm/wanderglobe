@@ -54,15 +54,16 @@ export function renderDetailNoise(seed: WorldSeed): Noise3 {
 /**
  * The drawn ground before the edits at a unit direction, from data tiles by key string
  * (their heights, TILE_STRIDE² each); `missing` counts lookups outside the tiles given
- * (they read 0).
+ * (they read 0). `lambdas`, the render detail's octaves, are the drawn ground's by default;
+ * none reads the data alone (the tools' comparison, D-560).
  */
 export function drawnGroundSampler(
   tiles: ReadonlyMap<string, Float32Array>,
   radius: number,
   noise: Noise3,
+  lambdas: readonly number[] = drawnDetailOctaves(radius),
 ): { height: (d: Readonly<Vec3d>) => number; missing: () => number } {
   let missing = 0;
-  const lambdas = drawnDetailOctaves(radius);
   const uv: CubeFaceUv = { face: 0, u: 0, v: 0 };
   const size = 1 << PROFILE_GROUND_LEVEL;
   // The last tile read: consecutive points of a plan mostly share one (tileForDirection's key).
