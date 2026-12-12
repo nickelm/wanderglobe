@@ -194,6 +194,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 
 - WP-2.83 to WP-2.84: `wp-2.83-interiors`, the tunnels' interiors — the floors' kit layers, the interior dressing, and the observer's underground collision riding along (Niklas, 2026-12-10, after the WP-2.82 handover), 2026-12-10.
 - D-518 to D-523: `claude/vigilant-bohr-26kl2c`, WP-2.92, the edit stack (P-042), 2026-12-12.
+- WP-2.100 and D-524 to D-529: `wp-2.100-orientation-hud`, the moving map, the compass, the coordinates and the view copied to the clipboard (Niklas's WP-2.60 review, 2026-12-12), 2026-12-12.
 
 ## Known Gaps
 
