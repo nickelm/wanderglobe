@@ -27,7 +27,11 @@ import type { WeatherPreset } from './weather/presets';
 
 /**
 /**
- * Bump whenever generation output changes, so cached worlds are regenerated. 27: the roads'
+ * Bump whenever generation output changes, so cached worlds are regenerated. 28: the
+ * profile and the structures read the drawn ground at the plan's points, the level-6 data
+ * tiles with the render detail's default octaves, not the router's level-5 relief (WP-2.93a,
+ * D-554), so roads are aligned anew; the router's plan and the physical world are
+ * unchanged. 27: the roads'
  * vertical profile optimized per class, no short tunnels and gorges below them (WP-2.93,
  * D-503, D-504), so roads are aligned anew; the router's plan and the physical world are
  * unchanged. 26: the merge
@@ -53,7 +57,7 @@ import type { WeatherPreset } from './weather/presets';
  * both a branch (D-457) and WP-2.87 on main (the named relief), so worlds cached at either
  * 19 regenerate.
  */
-export const GENERATOR_VERSION = 27;
+export const GENERATOR_VERSION = 28;
 
 /** The database, its version and its object stores (tools/browser/page.mjs opens the same). */
 export const DB_NAME = 'wanderglobe-worlds';

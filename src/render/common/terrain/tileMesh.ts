@@ -50,6 +50,7 @@ import {
   STRATA_INTRUSION,
 } from '../../../world/gpu/tileSynth';
 import { bedSlopeAt } from '../../../world/geology/layeredRock';
+import { dataHeight, detailOctaves, renderDetail } from '../../../world/tileSurface';
 import { BIOME_COLORS, FARMABLE_BIOMES, HEIGHT_RAMP, hsl, ramp, srgbToLinear } from '../palette';
 import type { Rgb } from '../palette';
 import type { TerrainEdits } from '../../../world/edits';
@@ -238,64 +239,8 @@ function edgeVertex(e: number, k: number): number {
   }
 }
 
-/**
- * Catmull-Rom weights of the four samples round a fraction t (WP-2.40c): the curve passes
- * through the samples and its slope is continuous across them.
- */
-function catmullRom(t: number, w: number[]): void {
-  const t2 = t * t;
-  const t3 = t2 * t;
-  w[0] = 0.5 * (-t3 + 2 * t2 - t);
-  w[1] = 0.5 * (3 * t3 - 5 * t2 + 2);
-  w[2] = 0.5 * (-3 * t3 + 4 * t2 + t);
-  w[3] = 0.5 * (t3 - t2);
-}
-const WX = [0, 0, 0, 0];
-const WY = [0, 0, 0, 0];
-
-/**
- * The data's height at fractional sample coordinates (clamped into the border): Catmull-Rom
- * through the 4 × 4 samples round the point, which meets the samples where they lie and keeps
- * the slope continuous between them (WP-2.40c). Bilinear before, whose slope broke at every
- * sample line, so the levels from 9 on drew each 48 m cell as an almost flat patch with a crease
- * round it, which the flat facets shaded as a square. Its outer samples stay on the data's cube
- * face: along a face's edge both faces then read the same samples, also by a cube corner,
- * where the borders beyond the corner differ; at a sample it reads that sample alone.
- */
-export function dataHeight(data: TileData, fx: number, fy: number): number {
-  const lo = -TILE_BORDER;
-  const hi = TILE_TEXELS + TILE_BORDER;
-  const x = Math.min(hi, Math.max(lo, fx));
-  const y = Math.min(hi, Math.max(lo, fy));
-  const x0 = Math.min(hi - 1, Math.floor(x));
-  const y0 = Math.min(hi - 1, Math.floor(y));
-  catmullRom(x - x0, WX);
-  catmullRom(y - y0, WY);
-  // The outer samples of the stencil stay on the face (in the data's coordinates, within its
-  // border); the two round the point are read wherever they lie, as bilinear read them.
-  const n = TILE_TEXELS << data.key.level;
-  const ox = data.key.x * TILE_TEXELS;
-  const oy = data.key.y * TILE_TEXELS;
-  const xLo = Math.min(x0, Math.max(lo, -ox));
-  const xHi = Math.max(x0 + 1, Math.min(hi, n - ox));
-  const yLo = Math.min(y0, Math.max(lo, -oy));
-  const yHi = Math.max(y0 + 1, Math.min(hi, n - oy));
-  const h = data.height;
-  const at = (i: number, j: number) => h[(j + TILE_BORDER) * TILE_STRIDE + i + TILE_BORDER]!;
-  // Relative to the sample at (x0, y0), so float32 on the GPU keeps millimeters.
-  const base = at(x0, y0);
-  let sum = 0;
-  for (let b = 0; b < 4; b++) {
-    const j = Math.min(yHi, Math.max(yLo, y0 + b - 1));
-    let row = 0;
-    for (let a = 0; a < 4; a++) {
-      const i = Math.min(xHi, Math.max(xLo, x0 + a - 1));
-      row += WX[a]! * (at(i, j) - base);
-    }
-    sum += WY[b]! * row;
-  }
-  return base + sum;
-}
+/** The data's height at fractional sample coordinates: the world's (`tileSurface.ts`), shared. */
+export { dataHeight };
 
 /** Signed lake depth stored for vertices with no lake nearby (m). */
 export const LAKE_DRY = 50;
@@ -575,10 +520,8 @@ export const RENDER_DETAIL = { finestLevel: 9 };
 
 /** Render-detail octaves for a level below the finest bake (wavelengths ≥ 2 vertex spacings). */
 export function renderDetailOctaves(level: number, radius: number): number[] {
-  const out: number[] = [];
   const floor = 2 * vertexSpacing(Math.min(level, RENDER_DETAIL.finestLevel), radius);
-  for (let lambda = 100; lambda >= floor; lambda /= 2) out.push(lambda);
-  return level > MAX_BAKED_LEVEL ? out : [];
+  return level > MAX_BAKED_LEVEL ? detailOctaves(floor) : [];
 }
 
 /** Lake level of `src` at tile `t`'s sample coordinates. */
@@ -628,13 +571,7 @@ export function surfaceSampler(
     if (lambdas.length === 0 || h <= 0) return h;
     // Amplitude follows the local relief of the baked surface.
     const r = relief ?? reliefAt(sx, sy);
-    let detail = 0;
-    for (const lambda of lambdas) {
-      const f = R / lambda;
-      detail +=
-        0.12 * (0.5 + r) * (lambda / 100) * opts.detail.noise(dir.x * f, dir.y * f, dir.z * f);
-    }
-    return h + detail;
+    return h + renderDetail(dir, r, lambdas, R, opts.detail);
   };
   const out = grade
     ? (sx: number, sy: number, dir: Readonly<Vec3d>, relief?: number) =>

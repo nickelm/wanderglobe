@@ -7,14 +7,18 @@
  * the same code inline in tools and tests). Tasks go out in curve order with
  * a few in flight per worker; their tiles are synthesized just before, kept
  * in a small cache that consecutive tasks share, and copied to the worker
- * with the task. Results are packed in task order, so the record does not
- * depend on which worker finished first.
+ * with the task. With `plan` and `profile` (WP-2.93a, the app and the tools) a link takes two
+ * trips: the worker plans it over the router's tiles, the stage synthesizes the data tiles
+ * under the plan's points (`synthesizeGround`, a cache of their own on the same GPU chain),
+ * and a worker designs its profile over that ground. Results are packed in task order, so
+ * the record does not depend on which worker finished first.
  */
 import { tileKeyString } from '../../core/tiles';
 import type { TileKey } from '../../core/tiles';
 import type { Alignments } from './alignments';
 import { packAlignments } from './alignments';
-import type { AlignedLink, LinkTask } from './link';
+import { planGroundTiles } from './fineGround';
+import type { AlignedLink, LinkPlan, LinkTask } from './link';
 import type { TaskRivers } from './riverCrossings';
 import { taskTiles } from './tileHeights';
 import type { TileGround } from './tileHeights';
@@ -25,20 +29,15 @@ export class AlignmentCancelled extends Error {
   }
 }
 
-export interface AlignmentBuildOptions {
+interface AlignmentBuildCommon {
   tasks: readonly LinkTask[];
   radius: number;
   /** The ground of these tiles, in order (TILE_STRIDE² samples each). */
   synthesize: (keys: TileKey[]) => Promise<TileGround[]>;
   /** The rivers near these tiles; none by default. */
   rivers?: (keys: TileKey[]) => TaskRivers;
-  /** Workers available, and how to run one task on one. */
+  /** Workers available. */
   workers: number;
-  run: (
-    task: LinkTask,
-    tiles: [string, TileGround][],
-    rivers: TaskRivers | null,
-  ) => Promise<AlignedLink>;
   /** Fraction done (by anchor-chord length) and links done. */
   onProgress?: (fraction: number, done: number, total: number) => void;
   cancelled?: () => boolean;
@@ -48,6 +47,38 @@ export interface AlignmentBuildOptions {
   batch?: number;
 }
 
+/** One step per link: the profile reads the plan's own ground (the router's level-5 relief). */
+export interface AlignmentBuildInOne extends AlignmentBuildCommon {
+  /** Aligns one task on one worker. */
+  run: (
+    task: LinkTask,
+    tiles: [string, TileGround][],
+    rivers: TaskRivers | null,
+  ) => Promise<AlignedLink>;
+}
+
+/**
+ * Two steps per link (WP-2.93a): the plan over the router's tiles, then the profile over the
+ * drawn ground at the plan's points, from the data tiles under them (`planGroundTiles`),
+ * synthesized in between.
+ */
+export interface AlignmentBuildInTwo extends AlignmentBuildCommon {
+  /** Plans one task on one worker. */
+  plan: (
+    task: LinkTask,
+    tiles: [string, TileGround][],
+    rivers: TaskRivers | null,
+  ) => Promise<LinkPlan>;
+  /** The data tiles' heights (level PROFILE_GROUND_LEVEL), in order. */
+  synthesizeGround: (keys: TileKey[]) => Promise<Float32Array[]>;
+  /** Designs a plan's profile on one worker over the data tiles under its points. */
+  profile: (plan: LinkPlan, tiles: [string, Float32Array][]) => Promise<AlignedLink>;
+  /** Data tiles kept between tasks (272 KB each). */
+  cacheGroundTiles?: number;
+}
+
+export type AlignmentBuildOptions = AlignmentBuildInOne | AlignmentBuildInTwo;
+
 function taskLength(t: LinkTask): number {
   let L = 0;
   const a = t.anchors;
@@ -56,44 +87,49 @@ function taskLength(t: LinkTask): number {
   return L;
 }
 
-export async function buildAlignments(o: AlignmentBuildOptions): Promise<Alignments> {
-  const t0 = performance.now();
-  const cache = new Map<string, TileGround>();
-  const capacity = o.cacheTiles ?? 192;
-  const batch = o.batch ?? 8;
+/**
+ * A cache of synthesized tiles shared by the stage's lanes: `ensure` returns the tiles of
+ * `keys`, synthesizing those not cached on the one GPU chain (`gpu`), most recently used
+ * kept, the rest evicted past `capacity` unless a lane holds them.
+ */
+function tileCache<T>(
+  synthesize: (keys: TileKey[]) => Promise<T[]>,
+  capacity: number,
+  batch: number,
+  gpu: { chain: Promise<unknown> },
+): { ensure: (keys: TileKey[]) => Promise<[string, T][]>; synthesized: () => number } {
+  const cache = new Map<string, T>();
   let synthesized = 0;
-  // One synthesizer call at a time.
-  let gpu: Promise<unknown> = Promise.resolve();
   // Tiles a lane is waiting for or about to hand out are pinned: another lane's
   // eviction must not drop them in between (it did, with 16 lanes).
   const pinned = new Map<string, number>();
   const queued = new Set<string>();
-  const ensure = async (keys: TileKey[]): Promise<[string, TileGround][]> => {
+  const ensure = async (keys: TileKey[]): Promise<[string, T][]> => {
     const want = keys.map((k) => tileKeyString(k));
     for (const s of want) pinned.set(s, (pinned.get(s) ?? 0) + 1);
     try {
       const missing = keys.filter((_, i) => !cache.has(want[i]!) && !queued.has(want[i]!));
       for (const k of missing) queued.add(tileKeyString(k));
       if (missing.length) {
-        const job = gpu.then(async () => {
+        const job = gpu.chain.then(async () => {
           try {
             for (let i = 0; i < missing.length; i += batch) {
               const part = missing.slice(i, i + batch);
-              const heights = await o.synthesize(part);
-              part.forEach((k, j) => cache.set(tileKeyString(k), heights[j]!));
+              const tiles = await synthesize(part);
+              part.forEach((k, j) => cache.set(tileKeyString(k), tiles[j]!));
               synthesized += part.length;
             }
           } finally {
             for (const k of missing) queued.delete(tileKeyString(k));
           }
         });
-        gpu = job.catch(() => undefined);
+        gpu.chain = job.catch(() => undefined);
       }
       // Calls run in order: once the chain is done, so are this lane's tiles and any another lane queued.
-      await gpu;
+      await gpu.chain;
       return want.map((s) => {
         const h = cache.get(s);
-        if (!h) throw new Error(`alignment: tile ${s} was not synthesized`);
+        if (h === undefined) throw new Error(`alignment: tile ${s} was not synthesized`);
         // Most recently used last.
         cache.delete(s);
         cache.set(s, h);
@@ -111,6 +147,19 @@ export async function buildAlignments(o: AlignmentBuildOptions): Promise<Alignme
       }
     }
   };
+  return { ensure, synthesized: () => synthesized };
+}
+
+export async function buildAlignments(o: AlignmentBuildOptions): Promise<Alignments> {
+  const t0 = performance.now();
+  const batch = o.batch ?? 8;
+  // One synthesizer call at a time, whichever tiles.
+  const gpu = { chain: Promise.resolve() as Promise<unknown> };
+  const routed = tileCache(o.synthesize, o.cacheTiles ?? 192, batch, gpu);
+  const two = 'plan' in o ? o : null;
+  const drawn = two
+    ? tileCache(two.synthesizeGround, two.cacheGroundTiles ?? 128, batch, gpu)
+    : null;
 
   const lengths = o.tasks.map(taskLength);
   const totalLength = lengths.reduce((a, b) => a + b, 0) || 1;
@@ -125,9 +174,18 @@ export async function buildAlignments(o: AlignmentBuildOptions): Promise<Alignme
       const i = next++;
       const task = o.tasks[i]!;
       const keys = taskTiles(task, o.radius);
-      const tiles = await ensure(keys);
+      const tiles = await routed.ensure(keys);
       if (o.cancelled?.()) throw new AlignmentCancelled();
-      results.push(await o.run(task, tiles, o.rivers ? o.rivers(keys) : null));
+      const rivers = o.rivers ? o.rivers(keys) : null;
+      let link: AlignedLink;
+      if (two && drawn) {
+        const plan = await two.plan(task, tiles, rivers);
+        if (o.cancelled?.()) throw new AlignmentCancelled();
+        const ground = await drawn.ensure(planGroundTiles(plan.points));
+        if (o.cancelled?.()) throw new AlignmentCancelled();
+        link = await two.profile(plan, ground);
+      } else link = await (o as AlignmentBuildInOne).run(task, tiles, rivers);
+      results.push(link);
       doneLength += lengths[i]!;
       o.onProgress?.(doneLength / totalLength, results.length, o.tasks.length);
     }
@@ -140,5 +198,9 @@ export async function buildAlignments(o: AlignmentBuildOptions): Promise<Alignme
     ),
   );
   if (failure !== null) throw failure;
-  return packAlignments(results, o.radius, { ms: performance.now() - t0, tiles: synthesized });
+  return packAlignments(results, o.radius, {
+    ms: performance.now() - t0,
+    tiles: routed.synthesized(),
+    groundTiles: drawn?.synthesized() ?? 0,
+  });
 }

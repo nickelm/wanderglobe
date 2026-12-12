@@ -1001,9 +1001,18 @@ async function main(): Promise<void> {
   let alignWorkers = 0;
   /**
    * Time the last alignment spent in the main thread's two services to the pool: the GPU's
-   * tile synthesis (one call at a time) and the river lookups for each task.
+   * tile synthesis (one call at a time) for the router and for the profile's ground
+   * (WP-2.93a), and the river lookups for each task; and the workers' time on the profile's
+   * ground and the profile, with the slowest link's.
    */
-  const alignService = { synthMs: 0, riversMs: 0 };
+  const alignService = {
+    synthMs: 0,
+    groundSynthMs: 0,
+    riversMs: 0,
+    groundMs: 0,
+    profileMs: 0,
+    slowestMs: 0,
+  };
   const alignmentPhase = (al: Alignments | null | undefined): TimingPhase[] =>
     al
       ? [
@@ -1011,11 +1020,27 @@ async function main(): Promise<void> {
             phase: `Roads (${alignWorkers} workers)`,
             stages: [
               { stage: 'tile synthesis (GPU, one call at a time)', ms: alignService.synthMs },
+              {
+                stage: 'profile ground: data tiles (GPU, same chain)',
+                ms: alignService.groundSynthMs,
+              },
               { stage: 'river lookups (main thread)', ms: alignService.riversMs },
               {
                 stage: 'routing in the workers, not overlapped',
-                ms: Math.max(0, al.ms - alignService.synthMs - alignService.riversMs),
+                ms: Math.max(
+                  0,
+                  al.ms - alignService.synthMs - alignService.groundSynthMs - alignService.riversMs,
+                ),
               },
+              {
+                stage: 'profile ground in the workers (summed over the pool)',
+                ms: alignService.groundMs,
+              },
+              {
+                stage: 'profile and structures in the workers (summed over the pool)',
+                ms: alignService.profileMs,
+              },
+              { stage: 'slowest link: ground and profile', ms: alignService.slowestMs },
             ],
             totalMs: al.ms,
           },
@@ -1162,6 +1187,7 @@ async function main(): Promise<void> {
           : new AlignmentPool(params.radius, params.seed);
       alignWorkers = pool.size;
       alignService.synthMs = 0;
+      alignService.groundSynthMs = 0;
       alignService.riversMs = 0;
       try {
         const al = await buildAlignments({
@@ -1185,7 +1211,17 @@ async function main(): Promise<void> {
             alignService.riversMs += performance.now() - s0;
             return r;
           },
-          run: (task, tiles, rivers) => pool.run(task, tiles, rivers),
+          plan: (task, tiles, rivers) => pool.plan(task, tiles, rivers),
+          // The profile's ground: the data tiles under the plan's points (WP-2.93a).
+          synthesizeGround: async (keys) => {
+            const s0 = performance.now();
+            const byKey = new Map(
+              (await terrain.synth.generate(keys)).map((t) => [tileKeyString(t.key), t.height]),
+            );
+            alignService.groundSynthMs += performance.now() - s0;
+            return keys.map((k) => byKey.get(tileKeyString(k))!);
+          },
+          profile: (plan, tiles) => pool.profile(plan, tiles),
           onProgress: (f, done, total) =>
             status(
               `aligning roads: ${done} of ${total} links`,
@@ -1195,6 +1231,9 @@ async function main(): Promise<void> {
             ),
           cancelled: () => token !== generation,
         });
+        alignService.groundMs = pool.groundMs;
+        alignService.profileMs = pool.profileMs;
+        alignService.slowestMs = pool.slowestMs;
         const m = matchBridges(al, { road: gw.graph.bridges });
         const s = alignmentStats(al);
         console.info(
@@ -2004,9 +2043,11 @@ async function main(): Promise<void> {
   };
   /** Copies the view block and toasts how it went. */
   const copyTheView = () => {
-    void hud.copy(hudState(true)).then((r) =>
-      notice(r === 'copied' ? 'View copied' : 'Could not copy: the clipboard refused'),
-    );
+    void hud
+      .copy(hudState(true))
+      .then((r) =>
+        notice(r === 'copied' ? 'View copied' : 'Could not copy: the clipboard refused'),
+      );
   };
 
   // ---- The frame loop

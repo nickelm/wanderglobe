@@ -244,6 +244,8 @@ export interface AlignedLink {
   crossings: Float64Array;
   /** Time the profile and the structures took (ms): P-042's stages 2 and 3. */
   profileMs?: number;
+  /** Time reading the profile's ground at the plan's points took (ms; WP-2.93a). */
+  groundMs?: number;
 }
 
 /** A river crossing found on a link's plan: its deck and the record it stores (CROSSING_FIELDS). */
@@ -253,6 +255,14 @@ export interface PlannedCrossing {
   hi: number;
   /** Deck elevation (m): the water plus the class's clearance, or the banks', whichever is higher. */
   deck: number;
+  /**
+   * The river's surface at the crossing (m), or null where the river has none (the lowest
+   * ground under the deck stands in), and the class's clearance over it (m): the deck is
+   * set again from these when the profile's ground is read again (`regroundPlan`, WP-2.93a).
+   * Absent on plans saved before generator 28.
+   */
+  water?: number | null;
+  clearance?: number;
   /** The record's fields (CROSSING_FIELDS). */
   record: number[];
 }
@@ -506,15 +516,15 @@ export function planLink(
       };
       const lo = sAt(found.s - half);
       const hi = Math.min(points.length - 1, sAt(found.s + half) + 1);
-      const banks = Math.max(ground[lo]!, ground[hi]!);
-      let floor = Infinity;
-      for (let k = lo; k <= hi; k++) floor = Math.min(floor, ground[k]!);
-      const surface = riverSurface(G.rivers, rc.river, found.u) ?? floor;
-      const deck = Math.max(surface + CROSSING_TUNING.clearance[key], banks + 1);
+      const water = riverSurface(G.rivers, rc.river, found.u);
+      const clearance = CROSSING_TUNING.clearance[key];
+      const { deck, surface } = crossingDeck(ground, lo, hi, water, clearance);
       crossings.push({
         lo,
         hi,
         deck,
+        water,
+        clearance,
         record: [
           found.s,
           found.point.x,
@@ -547,6 +557,25 @@ export function planLink(
     violations,
     expansions,
   };
+}
+
+/**
+ * A crossing's deck over `ground`'s samples `lo` to `hi`: the river's surface `water` (or the
+ * lowest ground there, where the river has none) plus `clearance`, or 1 m over the higher
+ * bank, whichever is higher; and the surface it stands over.
+ */
+export function crossingDeck(
+  ground: ArrayLike<number>,
+  lo: number,
+  hi: number,
+  water: number | null,
+  clearance: number,
+): { deck: number; surface: number } {
+  const banks = Math.max(ground[lo]!, ground[hi]!);
+  let floor = Infinity;
+  for (let k = lo; k <= hi; k++) floor = Math.min(floor, ground[k]!);
+  const surface = water ?? floor;
+  return { deck: Math.max(surface + clearance, banks + 1), surface };
 }
 
 /**

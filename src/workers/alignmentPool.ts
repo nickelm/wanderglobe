@@ -1,9 +1,11 @@
 /**
  * A pool of alignment workers: one per core but one, at most
- * eight. `run` hands a task to the least busy worker; `dispose` ends them all.
+ * eight. `plan` and `profile` hand a link's two steps (WP-2.93a) to the least busy worker;
+ * `dispose` ends them all.
  */
 import type { WorldSeed } from '../core/rng';
-import type { AlignedLink, LinkTask } from '../world/networks/link';
+import { planBuffers } from '../world/networks/fineGround';
+import type { AlignedLink, LinkPlan, LinkTask } from '../world/networks/link';
 import type { TaskRivers } from '../world/networks/riverCrossings';
 import type { TileGround } from '../world/networks/tileHeights';
 import type { AlignRequest, AlignResponse } from './alignment.worker';
@@ -20,16 +22,24 @@ interface Slot {
  */
 export const ALIGN_POOL_MAX = 8;
 
+type Waiting = {
+  resolve: (r: LinkPlan | AlignedLink) => void;
+  reject: (e: Error) => void;
+  slot: Slot;
+};
+
 export class AlignmentPool {
   readonly size: number;
   private readonly slots: Slot[] = [];
-  private readonly waiting = new Map<
-    number,
-    { resolve: (l: AlignedLink) => void; reject: (e: Error) => void; slot: Slot }
-  >();
+  private readonly waiting = new Map<number, Waiting>();
   private nextId = 1;
   /** Height lookups that fell outside the tiles sent (should stay 0). */
   missing = 0;
+  /** Time the workers spent reading the profile's ground, and designing profiles (ms). */
+  groundMs = 0;
+  profileMs = 0;
+  /** The slowest link's ground and profile (ms). */
+  slowestMs = 0;
 
   constructor(
     readonly radius: number,
@@ -50,7 +60,14 @@ export class AlignmentPool {
         if ('error' in e.data) w.reject(new Error(e.data.error));
         else {
           this.missing += e.data.missing;
-          w.resolve(e.data.link);
+          if ('link' in e.data) {
+            const l = e.data.link;
+            const ms = (l.groundMs ?? 0) + (l.profileMs ?? 0);
+            this.groundMs += l.groundMs ?? 0;
+            this.profileMs += l.profileMs ?? 0;
+            this.slowestMs = Math.max(this.slowestMs, ms);
+            w.resolve(l);
+          } else w.resolve(e.data.plan);
         }
       };
       worker.onerror = (e) => {
@@ -64,20 +81,39 @@ export class AlignmentPool {
     }
   }
 
-  run(
-    task: LinkTask,
-    tiles: [string, TileGround][],
-    rivers: TaskRivers | null,
-  ): Promise<AlignedLink> {
+  private send<T>(build: (id: number) => AlignRequest, transfer: Transferable[] = []): Promise<T> {
     const slot = this.slots.reduce((a, b) => (b.busy < a.busy ? b : a));
     const id = this.nextId++;
     slot.busy++;
-    return new Promise((resolve, reject) => {
-      this.waiting.set(id, { resolve, reject, slot });
-      const msg: AlignRequest = { id, task, radius: this.radius, seed: this.seed, tiles, rivers };
-      // Tiles stay in the stage's cache: copied, not transferred.
-      slot.worker.postMessage(msg);
+    return new Promise<T>((resolve, reject) => {
+      this.waiting.set(id, { resolve: resolve as Waiting['resolve'], reject, slot });
+      slot.worker.postMessage(build(id), transfer);
     });
+  }
+
+  /** Plans a task over the router's tiles (copied: they stay in the stage's cache). */
+  plan(
+    task: LinkTask,
+    tiles: [string, TileGround][],
+    rivers: TaskRivers | null,
+  ): Promise<LinkPlan> {
+    return this.send((id) => ({
+      kind: 'plan',
+      id,
+      task,
+      radius: this.radius,
+      seed: this.seed,
+      tiles,
+      rivers,
+    }));
+  }
+
+  /** Designs a plan's profile over the drawn ground of its data tiles (the plan is transferred). */
+  profile(plan: LinkPlan, tiles: [string, Float32Array][]): Promise<AlignedLink> {
+    return this.send(
+      (id) => ({ kind: 'profile', id, plan, radius: this.radius, seed: this.seed, tiles }),
+      planBuffers(plan),
+    );
   }
 
   dispose(): void {
