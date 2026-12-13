@@ -8,6 +8,7 @@ import {
   snowLineNoise,
   snowLineShift,
   treeLineShape,
+  treeLineShelter,
   treeLineShift,
 } from '../src/world/snowLine';
 
@@ -93,10 +94,35 @@ describe('the snow line and tree line shape (WP-2.80)', () => {
     const p = scale(up, R);
     const g = scale(north, 0.6);
     const snow = snowLineShift(p, up, g, 99);
-    const tree = treeLineShift(p, up, g, 99);
+    const tree = treeLineShift(p, up, g, 0, 0, 99);
     expect(Math.abs(tree - (TREE_LINE.share * snow) / LAPSE_RATE)).toBeLessThanOrEqual(
       TREE_LINE.rag.meters,
     );
+  });
+
+  it('shelters the lee flank and bares the windward one (WP-2.108, D-559)', () => {
+    const f = frame(46 * DEG, 20 * DEG);
+    const risingEast = scale(f.east, 0.6);
+    const risingWest = scale(f.east, -0.6);
+    // A strong westerly, 0.8 of the prevailing-wind field's relative scale blowing
+    // toward the east, past the ramp's second speed.
+    const lee = treeLineShelter(f.up, risingWest, 0.8, 0);
+    const windward = treeLineShelter(f.up, risingEast, 0.8, 0);
+    // The wind crosses the crest and descends the flank that rises away from it, so
+    // the line stands higher there than on the flank whose face it blows up.
+    expect(lee).toBeGreaterThan(150);
+    expect(windward).toBe(-lee);
+    // A wind across the slope's crest line moves the line not at all (to rounding
+    // dust: the projection of the gradient on the ground plane leaves a residue
+    // of the frame's basis, as the sun exposure's cross-slope case).
+    expect(Math.abs(treeLineShelter(f.up, risingEast, 0, 0.8))).toBeLessThan(1e-9);
+    // A calm leaves the line where the sun alone puts it; a gentle wind part of it.
+    expect(treeLineShelter(f.up, risingWest, 0.05, 0)).toBe(0);
+    const gentle = treeLineShelter(f.up, risingWest, 0.3, 0);
+    expect(gentle).toBeGreaterThan(0);
+    expect(gentle).toBeLessThan(lee);
+    // Level ground keeps its line.
+    expect(treeLineShelter(f.up, [0, 0, 0], 8, 0)).toBe(0);
   });
 
   it('shapes the tree line on a mountain flank only, not on gentle or low ground', () => {
