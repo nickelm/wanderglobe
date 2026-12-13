@@ -15,7 +15,8 @@ import type { PadEdit } from './pad';
 import { LAYER } from './stack';
 import type { EditOperator } from './stack';
 
-/** Pads paint over every road (they were applied last before the stack). */
+/** Pads paint over every road (they were applied last before the stack), the beds' hold
+ * included (stack.ts, `BED.top`). */
 export const PAD_PRIORITY = 16;
 
 /** How far a road's bank that has not met the ground keeps its weight past its reach (m, D-519). */
@@ -29,7 +30,8 @@ const MOUTH_PRIORITY = 8;
  * the design profile held between the fill and cut banks, set by priority, its weight 1 out to
  * `reach − fade` from the centerline and 0 from `reach`; a bank still off the ground there
  * keeps its weight `CATCH_EXTEND` m further (D-519). A mouth's cone keeps the old fade: its
- * hillside belongs to the mouth's terraform (layer 3), which grades it to the portal.
+ * hillside belongs to the mouth's terraform (layer 3), which grades it to the portal. Both are
+ * beds (D-569): within the half-width the design holds over every other corridor's reach.
  */
 export function corridorOperator(c: CorridorEdit, ref: number): EditOperator {
   const n = c.elevation.length;
@@ -54,6 +56,8 @@ export function corridorOperator(c: CorridorEdit, ref: number): EditOperator {
       catchFade: Math.max(fade, 1),
     },
     cover: 'edge',
+    // Its design holds within its half-width over every other corridor's reach (D-569).
+    bed: true,
   };
 }
 

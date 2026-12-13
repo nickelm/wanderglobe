@@ -8,6 +8,7 @@ export { gradeBlend, padWeight, preparePad } from './pad';
 export type { PadEdit, PreparedPad } from './pad';
 export { CORRIDOR_MAX_SEGMENT, CORRIDOR_MIN_LEVEL, TerrainEdits } from './terrainEdits';
 export {
+  BED,
   BLEND_CODE,
   CATCH,
   EDIT_MIN_LEVEL,

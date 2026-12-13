@@ -4,14 +4,18 @@
  * away from the old defects' sites — the medial bands inside a spline's bends, where the old
  * nearest-segment rule stepped, and the forced fades, where a bank still off the ground was
  * faded to nothing. The stack is commutative within a layer, and continuous across a hairpin.
+ * A road holds its own design within its half-width against another's reach (the beds' hold,
+ * WP-2.93b).
  */
 import { describe, expect, it } from 'vitest';
 import { Vec3d } from '../src/core/vec3d';
 import {
+  BED,
   CATCH,
   CATCH_EXTEND,
   CORRIDOR_BANKS,
   MEDIAL,
+  PAD_PRIORITY,
   padOperator,
   TerrainEdits,
 } from '../src/world/edits';
@@ -151,13 +155,14 @@ function worstOver(
 
 /**
  * The stack and the old composer over the same edits. The stack's corridors keep the old fade
- * (no catch, D-519): the catch changes the surface only at the forced fades, which the catch's
- * own test checks.
+ * (no catch, D-519) and hold no beds (D-569): the catch changes the surface only at the forced
+ * fades and the beds only where one corridor's reach meets another's bed, which their own tests
+ * check.
  */
 function both(o: ConstructorParameters<typeof LegacyEdits>[0]): [TerrainEdits, LegacyEdits] {
   const operators = (o.corridors ?? []).map((c, i) => {
     const op = corridorOperator(c, i);
-    return { ...op, shoulder: { ...op.shoulder!, catchExtend: 0 } };
+    return { ...op, shoulder: { ...op.shoulder!, catchExtend: 0 }, bed: false };
   });
   return [new TerrainEdits({ ...o, corridors: [], operators }), new LegacyEdits(o)];
 }
@@ -483,6 +488,144 @@ describe('the edit stack', () => {
     expect(steps(legacy)).toBeGreaterThan(0.3);
     // The spread band (D-518): about 3 / MEDIAL.spread m/m at the steepest, 54 m apart.
     expect(steps(stack)).toBeLessThan(0.1);
+  });
+});
+
+describe("the beds' hold (WP-2.93b, D-569, D-570)", () => {
+  /** A straight corridor along y(x) from `from` to `to` (points every 50 m) at design z(x, y). */
+  const road = (
+    y: (x: number) => number,
+    from: number,
+    to: number,
+    z: number,
+    over: Partial<CorridorEdit> = {},
+  ) => corridorOf(plane(y, from, to, 50), () => z, { halfWidth: 4, reach: 40, ...over });
+  /** The stack over `corridors`, with or without the beds. */
+  const stackOf = (corridors: CorridorEdit[], beds = true) =>
+    new TerrainEdits({
+      radius: R,
+      operators: corridors.map((c, i) => ({ ...corridorOperator(c, i), bed: beds })),
+    });
+  const flat = () => 100;
+  const at = (e: TerrainEdits, x: number, y: number) => e.apply(frame.toSphere(x, y), flat());
+  /** The largest jump between samples 1 cm apart along a row from (x0, y0) to (x1, y1). */
+  const jump = (e: TerrainEdits, x0: number, y0: number, x1: number, y1: number) => {
+    const n = Math.round(Math.hypot(x1 - x0, y1 - y0) / 0.01);
+    let worst = 0;
+    let prev = at(e, x0, y0);
+    for (let k = 1; k <= n; k++) {
+      const h = at(e, x0 + ((x1 - x0) * k) / n, y0 + ((y1 - y0) * k) / n);
+      worst = Math.max(worst, Math.abs(h - prev));
+      prev = h;
+    }
+    return worst;
+  };
+
+  it("keeps a road's design within its half-width against another road's bank, of any priority", () => {
+    // A on the ground; B 14 m beside it on a 12 m fill, whose bank reaches over A's bed.
+    for (const priority of [2, 4]) {
+      const a = road(() => 0, -400, 400, 100, { priority: 2 });
+      const b = road(() => 14, -400, 400, 112, { priority, halfWidth: 3, reach: 33 });
+      const held = stackOf([a, b]);
+      const loose = stackOf([a, b], false);
+      // Without the beds the bank lifts A's centerline by meters.
+      expect(at(loose, 0, 0) - 100).toBeGreaterThan(1);
+      for (let x = -300; x <= 300; x += 37)
+        for (let y = -4; y <= 4; y += 0.5) expect(at(held, x, y)).toBeCloseTo(100, 6);
+      // B on its own bed, and the ground between them continuous.
+      expect(at(held, 0, 14)).toBeCloseTo(112, 6);
+      expect(jump(held, 0, -20, 0, 30)).toBeLessThan(0.05);
+    }
+  });
+
+  it('where two beds overlap, the higher priority wins and one priority holds each its own centerline', () => {
+    // A along x on the ground, C along y on a 10 m fill, crossing at the origin.
+    const a = road(() => 0, -300, 300, 100, { priority: 2 });
+    const cOf = (priority: number) =>
+      corridorOf(
+        [
+          [0, -300],
+          [0, 300],
+        ],
+        () => 110,
+        { halfWidth: 4, reach: 40, priority },
+      );
+    // One priority: each centerline holds its own beyond the other's bed and fade, the crossing
+    // between them, nearer the nearer centerline.
+    const same = stackOf([a, cOf(2)]);
+    for (const x of [-200, -40, -7.1, 7.1, 40, 200]) expect(at(same, x, 0)).toBeCloseTo(100, 6);
+    for (const y of [-200, -40, -7.1, 7.1, 40, 200]) expect(at(same, 0, y)).toBeCloseTo(110, 6);
+    expect(at(same, 0, 0)).toBeCloseTo(105, 6);
+    expect(at(same, 2, 0)).toBeLessThan(105);
+    expect(at(same, 0, 2)).toBeGreaterThan(105);
+    // A higher: A's design through the crossing, C's from its bed's edge and fade on.
+    const ranked = stackOf([a, cOf(1)]);
+    for (const x of [-40, -3, 0, 3, 40]) expect(at(ranked, x, 0)).toBeCloseTo(100, 6);
+    expect(at(ranked, 0, 3.9)).toBeCloseTo(100, 6);
+    expect(at(ranked, 0, 7.1)).toBeCloseTo(110, 6);
+    // Continuous: 10 m between the designs is passed over the bed's fade, never a step.
+    for (const e of [same, ranked])
+      for (let r = -12; r <= 12; r += 3) {
+        expect(jump(e, -15, r, 15, r)).toBeLessThan(0.1);
+        expect(jump(e, r, -15, r, 15)).toBeLessThan(0.1);
+      }
+  });
+
+  it('gives way past a free end: a road ending on another holds no bed beyond its end', () => {
+    // B (a 6 m cutting) ends on A's centerline; A runs through on the ground.
+    const a = road(() => 0, -300, 300, 100, { priority: 2 });
+    const b = corridorOf(
+      [
+        [0, -300],
+        [0, -150],
+        [0, 0],
+      ],
+      () => 94,
+      { halfWidth: 3, reach: 30, priority: 2 },
+    );
+    const e = stackOf([a, b]);
+    // Past B's end on A's far side, and along A beyond B's bed and fade: A's design.
+    expect(at(e, 0, 3.5)).toBeCloseTo(100, 6);
+    for (const x of [-60, -6.1, 6.1, 60]) expect(at(e, x, 0)).toBeCloseTo(100, 6);
+    // Along B away from A's bed and fade: B's design.
+    for (const y of [-120, -40, -7.1]) expect(at(e, 0, y)).toBeCloseTo(94, 6);
+    for (let r = -9; r <= 9; r += 3) {
+      expect(jump(e, -15, r, 15, r)).toBeLessThan(0.1);
+      expect(jump(e, r, -15, r, 15)).toBeLessThan(0.1);
+    }
+  });
+
+  it('changes nothing where one corridor acts alone, its branches included', () => {
+    const y = (x: number) => 42 * Math.sin(x / 58);
+    const c = corridorOf(plane(y, -400, 400), (x) => rolling(x, y(x)) + 4 * Math.cos(x / 60));
+    const held = stackOf([c]);
+    const loose = stackOf([c], false);
+    for (let x = -450; x <= 450; x += 7)
+      for (let yy = -110; yy <= 110; yy += 1.9) {
+        const d = frame.toSphere(x, yy);
+        expect(
+          Math.abs(held.apply(d, rolling(x, yy)) - loose.apply(d, rolling(x, yy))),
+        ).toBeLessThan(1e-9);
+      }
+  });
+
+  it('is held below the pads, and only on formation splines with a profile', () => {
+    expect(PAD_PRIORITY).toBeGreaterThanOrEqual(BED.top);
+    const c = corridorOperator(
+      road(() => 0, -100, 100, 100),
+      0,
+    );
+    expect(c.bed).toBe(true);
+    expect(
+      () => new TerrainEdits({ radius: R, operators: [{ ...c, priority: BED.top }] }),
+    ).toThrow();
+    expect(
+      () =>
+        new TerrainEdits({
+          radius: R,
+          operators: [{ ...c, layer: 4, blend: 'max' }],
+        }),
+    ).toThrow();
   });
 });
 

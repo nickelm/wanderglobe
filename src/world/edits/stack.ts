@@ -34,6 +34,19 @@
  * the nearer one. Away from those bands the nearest point decides, as it always did. In the
  * min and max layers a spline (the bores' holds) weighs its nearest point once (D-520).
  *
+ * **A road holds its own design** (the beds' hold, D-569, WP-2.93b): within its half-width, beside
+ * its spline, a corridor marked `bed` keeps its own design against every other formation's reach —
+ * another road's bank, shoulder or falloff, a mouth's cone of a higher priority. Once the
+ * formations below `BED.top` are painted, the beds paint over them, by priority as the
+ * formations do: each bed's weight β is 1 within the half-width and eases to 0 over `BED.fade` m
+ * beyond it and past the spline's free ends. Where two beds overlap (a junction, two corridors'
+ * legs side by side in plan) the higher priority's design wins, handing over within `BED.fade`
+ * m of its edge, and beds of one priority are averaged weighted by β and their nearness to their
+ * centerlines, so each holds its own on its centerline (D-570).
+ * Where one corridor alone acts the beds change nothing; the pads (`BED.top` and above), the
+ * grading, the holds and the protection still follow. Within one corridor the medial blend
+ * (D-518) decides between its branches, as before.
+ *
  * **No forced fade** (D-519): beside a spline, a bank that has not met the ground so far by
  * the operator's reach keeps its full weight while its target stands more than `CATCH.hi` off
  * that ground, out to the shoulder's `catchExtend` m further (operators.ts: 20 m for a road):
@@ -172,6 +185,9 @@ export interface EditOperator {
   shoulder?: Shoulder;
   /** What the operator lays bare (`cover`): the formation's edge (`edge`), or its weight (`weight`). */
   cover?: 'edge' | 'weight';
+  /** A formation spline with a profile: its design holds within its half-width over every other
+   * formation's reach (the beds' hold, D-569). */
+  bed?: boolean;
 }
 
 /**
@@ -204,6 +220,15 @@ export const CATCH = {
   endMax: 20,
 };
 
+/**
+ * The beds' hold (D-569, D-570): a bed's weight eases from 1 at its half-width to 0 `fade` m
+ * beyond it (and `fade` m past a free end); its design is weighted by the weight times
+ * (`near` / (`near` + its distance from the centerline))², so on each centerline its own design
+ * dominates where beds overlap; the beds paint over the formations below priority `top` (the
+ * pads, operators.ts's PAD_PRIORITY, paint over them).
+ */
+export const BED = { fade: 3, near: 1, top: 16 };
+
 /** Coarsest tile level the stack edits: level-5 vertices are about 380 m apart. */
 export const EDIT_MIN_LEVEL = 5;
 /** The level of the baked lists (D-500). */
@@ -221,7 +246,7 @@ export const COVER_CODE = { none: 0, edge: 1, weight: 2 } as const;
  * An operator's header (OP_HEAD values): footprint, blend, priority, count (segments or ring
  * corners), falloff inner, outer, curve (0 smooth, 1 smoother), k, target kind, fill run,
  * cut run (0: no shoulder), the catch's outer edge, its fade, the ramp's from, to and length
- * (length 0: none), cover; then OP_PARAMS target values: plane z, tilt along, tilt across /
+ * (length 0: none), cover, bed (1: the beds' hold, D-569); then OP_PARAMS target values: plane z, tilt along, tilt across /
  * offset delta / cone z, flat, across, along, back, ahead; then, for the footprints other
  * than splines, OP_GEOMETRY values: the center (unit direction), the frame's along and
  * across unit tangents, four shape values (polygon: corner radius; disc: radius, radius
@@ -288,14 +313,17 @@ export interface StackLists {
   channels: () => readonly number[];
 }
 
-/** One operator's evaluation: its target, weight and what it lays bare. */
+/** One operator's evaluation: its target, weight and what it lays bare; for a bed (D-569), the
+ * bed's weight and its weight in the beds' mean. */
 interface OpOut {
   target: number;
   weight: number;
   cover: number;
+  bed: number;
+  near: number;
 }
 
-const NONE: OpOut = { target: 0, weight: 0, cover: 0 };
+const NONE: OpOut = { target: 0, weight: 0, cover: 0, bed: 0, near: 0 };
 
 /** The bounding cap of tile `k` with its border: center and angular radius. */
 export function tileCap(k: TileKey): { c: Vec3d; angle: number } {
@@ -426,7 +454,7 @@ export class EditStack {
       op.ramp?.to ?? 0,
       op.ramp?.length ?? 0,
       COVER_CODE[op.cover ?? 'none'],
-      0,
+      op.bed ? 1 : 0,
     ];
     const params = [0, 0, 0, 0, 0, 0];
     if (t.kind === 'plane') params.splice(0, 3, t.z, t.tilt?.[0] ?? 0, t.tilt?.[1] ?? 0);
@@ -728,7 +756,13 @@ export class EditStack {
     return c;
   }
 
-  /** Layer 2: painted by priority, each priority's mean over the ground so far by W. */
+  /**
+   * Layer 2: painted by priority, each priority's mean over the ground so far by W; then, before
+   * the first priority from `BED.top` on (or at the end), the beds (D-569, D-570), painted the
+   * same way over that ground: by priority, each priority's designs averaged by bed and nearness
+   * and laid on by 1 − Π(1 − β). The beds' paint is kept as one affine map while the formations
+   * are painted, so the walk stays one pass.
+   */
   private paint(
     pieces: Int32Array,
     i0: number,
@@ -742,6 +776,14 @@ export class EditStack {
     let keep = 1;
     let prio = NaN;
     let start = e;
+    // The beds of the priority at hand (their weighted designs, their weights, Π(1 − β)), and
+    // the beds painted so far as the map e ↦ bedA · e + bedC.
+    let bedNum = 0;
+    let bedDen = 0;
+    let bedKeep = 1;
+    let bedA = 1;
+    let bedC = 0;
+    let held = false;
     for (let i = i0; i < i1;) {
       const op = this.pieceOp[pieces[i]!]!;
       let j = i;
@@ -753,7 +795,18 @@ export class EditStack {
         num = 0;
         den = 0;
         keep = 1;
+        if (bedDen > 0) {
+          bedC = bedKeep * bedC + (1 - bedKeep) * (bedNum / bedDen);
+          bedA *= bedKeep;
+        }
+        bedNum = 0;
+        bedDen = 0;
+        bedKeep = 1;
         prio = p;
+        if (!held && p >= BED.top) {
+          if (bedA < 1) e = bedA * e + bedC;
+          held = true;
+        }
         start = e;
       }
       const out = this.op(op, pieces, i, j, dir, start, base);
@@ -764,9 +817,19 @@ export class EditStack {
         den += out.weight;
         keep *= 1 - out.weight;
       }
+      if (out.bed > 0) {
+        bedNum += out.near * out.target;
+        bedDen += out.near;
+        bedKeep *= 1 - out.bed;
+      }
       i = j;
     }
     if (den > 0) e += (1 - keep) * (num / den - e);
+    if (bedDen > 0) {
+      bedC = bedKeep * bedC + (1 - bedKeep) * (bedNum / bedDen);
+      bedA *= bedKeep;
+    }
+    if (!held && bedA < 1) e = bedA * e + bedC;
     return e;
   }
 
@@ -874,6 +937,8 @@ export class EditStack {
     let st = 0;
     let ss = 0;
     let shw = 0;
+    let sb = 0;
+    const bed = ops[o + 17]! > 0;
     for (let i = i0; i < i1; i++) {
       const s = this.pieceSeg[pieces[i]!]!;
       if (segmentSd(seg, s, dir, R) >= sdMin + band + MEDIAL.spreadMax) continue;
@@ -889,6 +954,7 @@ export class EditStack {
       st += w * t;
       ss += w * g.s;
       shw += w * g.hw;
+      if (bed) sb += w * beside(seg, s, g);
     }
     if (!(sw > 0)) return NONE;
     const target = st / sw;
@@ -926,7 +992,12 @@ export class EditStack {
       const hw = shw / sw;
       cover = 1 - smoothstep(0, Math.max(2, 0.5 * hw), sdMin);
     } else if (cc === COVER_CODE.weight) cover = weight;
-    return { target, weight, cover };
+    if (!bed) return { target, weight, cover, bed: 0, near: 0 };
+    // The beds' hold (D-569): within the half-width beside the spline, easing out over BED.fade.
+    const b = weight * (1 - smoothstep(0, BED.fade, sdMin)) * (sb / sw);
+    if (!(b > 0)) return { target, weight, cover, bed: 0, near: 0 };
+    const q = BED.near / (BED.near + Math.max(0, sdMin + shw / sw));
+    return { target, weight, cover, bed: b, near: b * q * q };
   }
 
   /**
@@ -1036,6 +1107,8 @@ export class EditStack {
       target,
       weight,
       cover: ops[o + 16]! === COVER_CODE.weight ? weight : 0,
+      bed: 0,
+      near: 0,
     };
   }
 
@@ -1123,6 +1196,20 @@ export function splineNear(seg: Float64Array, s: number, dir: Readonly<Vec3d>, R
   }
   const hw = seg[o + 8]! + (seg[o + 9]! - seg[o + 8]!) * t;
   return { sd: d - hw, z, s: st, hw, overB: (raw - 1) * len, overA: -raw * len };
+}
+
+/**
+ * How much of segment `s`'s candidate `g` lies beside its spline (D-569): 1 but past a free end
+ * (no neighbor there), where it eases to 0 over `BED.fade` m along the chord.
+ */
+function beside(seg: Float64Array, s: number, g: Near): number {
+  const o = s * SEG_FIELDS;
+  let b = 1;
+  if (seg[o + 15] === 0 && seg[o + 16] === 0 && seg[o + 17] === 0)
+    b *= 1 - smoothstep(0, BED.fade, g.overB);
+  if (seg[o + 12] === 0 && seg[o + 13] === 0 && seg[o + 14] === 0)
+    b *= 1 - smoothstep(0, BED.fade, g.overA);
+  return b;
 }
 
 /** Segment `s`'s signed distance at `dir` alone (splineNear's `sd`, the same arithmetic). */
@@ -1224,4 +1311,12 @@ export function validateOperator(op: EditOperator): void {
     throw new Error('edit stack: set paints only in the formations and the landform');
   if (op.shoulder && (!(op.shoulder.fillRun > 0) || !(op.shoulder.cutRun > 0)))
     throw new Error('edit stack: a shoulder needs positive runs');
+  if (
+    op.bed &&
+    (op.layer !== LAYER.formation ||
+      op.footprint.kind !== 'spline' ||
+      op.target.kind !== 'profile' ||
+      op.priority >= BED.top)
+  )
+    throw new Error('edit stack: a bed is a formation spline with a profile below BED.top');
 }

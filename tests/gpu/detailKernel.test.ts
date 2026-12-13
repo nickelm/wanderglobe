@@ -527,6 +527,63 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
     console.log(`edits: the largest height difference ${(worst * 1000).toFixed(2)} mm`);
   });
 
+  it("writes the beds' hold as the CPU twin: banks over beds, overlapping beds, a free end (WP-2.93b)", async () => {
+    const top = peak();
+    const [data] = await load([tileForDirection(top, 6)]);
+    // A in a cutting; B beside it on a fill, its bank over A's bed; C of a lower priority
+    // ending on A's centerline; D of A's priority crossing A and B, so beds overlap.
+    const line = (heading: number, along: number, across: number, len: number, dz: number) => {
+      const a = offsetPoint(top, heading, along - len / 2, across, R);
+      const b = offsetPoint(top, heading, along + len / 2, across, R);
+      return {
+        points: Float64Array.from([a.x, a.y, a.z, b.x, b.y, b.z]),
+        elevation: Float64Array.from([dataHeight(data!, a) + dz, dataHeight(data!, b) + dz]),
+      };
+    };
+    const banks = { fillRun: 1.5, cutRun: 1, fade: 10 };
+    const corridors = [
+      { ...line(0.4, 0, 0, 900, -7), ...banks, halfWidth: 4, reach: 40, priority: 2 },
+      { ...line(0.4, 0, 14, 900, 8), ...banks, halfWidth: 3, reach: 35, priority: 2 },
+      {
+        ...line(0.4 + Math.PI / 2, -100, 0, 200, 3),
+        ...banks,
+        halfWidth: 3,
+        reach: 30,
+        priority: 1,
+      },
+      { ...line(0.4 + 1.2, 0, 0, 500, 2), ...banks, halfWidth: 3, reach: 30, priority: 2 },
+    ];
+    const ops = (bed: boolean) => corridors.map((c, i) => ({ ...corridorOperator(c, i), bed }));
+    const held = new TerrainEdits({ radius: R, operators: ops(true) });
+    const loose = new TerrainEdits({ radius: R, operators: ops(false) });
+    let worst = 0;
+    let moved = 0;
+    for (const l of [9, 10, 11]) {
+      const t = tileForDirection(top, l);
+      const { cpu, slot, m } = await both(t, data!, 0, null, held, null);
+      worst = Math.max(worst, compare(t, cpu, slot));
+      const opts: MeshOptions = {
+        radius: R,
+        reliefScale: params.reliefScale,
+        mode: 'biome',
+        detail,
+        lakeShore: true,
+      };
+      const without = buildTileMesh(
+        t,
+        { data: data!, parentData: null },
+        { ...opts, edits: loose },
+      );
+      for (let v = 0; v < CUT_VERTICES; v++)
+        if (Math.abs(m.height[v]! - without.height[v]!) > 0.1) moved++;
+    }
+    // The beds moved the ground where the corridors meet, and the GPU follows the CPU there.
+    expect(moved).toBeGreaterThan(100);
+    console.log(
+      `beds: ${moved} vertices moved, the largest difference ${(worst * 1000).toFixed(2)} mm`,
+    );
+  });
+
   it("writes the stack's operators as the CPU twin: a hairpin, every footprint, target and blend (WP-2.92)", async () => {
     const top = peak();
     const d6 = tileForDirection(top, 6);

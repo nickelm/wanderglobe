@@ -37,6 +37,7 @@
 import type { Vec3d } from '../../core/vec3d';
 import { CHANNEL_PROTECTION } from './channels';
 import {
+  BED,
   BLEND_CODE,
   CATCH,
   COVER_CODE,
@@ -114,6 +115,21 @@ fn eSmooth(a: f32, b: f32, x: f32) -> f32 {
   let t = clamp((x - a) / (b - a), 0.0, 1.0);
   return t * t * (3.0 - 2.0 * t);
 }
+// How much of a candidate lies beside its spline (the beds' hold, EditStack's beside).
+fn eBeside(r: u32, overB: f32, overA: f32) -> f32 {
+  var b = 1.0;
+  if (all(eVec(r + 15u) == vec3f(0.0))) { b *= 1.0 - eSmooth(0.0, ${f(BED.fade)}, overB); }
+  if (all(eVec(r + 12u) == vec3f(0.0))) { b *= 1.0 - eSmooth(0.0, ${f(BED.fade)}, overA); }
+  return b;
+}
+// A spline's output with its bed (EditStack.spline's end).
+fn eBedOut(goal: f32, weight: f32, cover: f32, bed: bool, sdMin: f32, sb: f32, sw: f32, shw: f32) -> EOut {
+  if (!bed) { return EOut(goal, weight, cover, 0.0, 0.0); }
+  let b = weight * (1.0 - eSmooth(0.0, ${f(BED.fade)}, sdMin)) * (sb / sw);
+  if (!(b > 0.0)) { return EOut(goal, weight, cover, 0.0, 0.0); }
+  let q = ${f(BED.near)} / (${f(BED.near)} + max(0.0, sdMin + shw / sw));
+  return EOut(goal, weight, cover, b, b * q * q);
+}
 fn eSmoother(a: f32, b: f32, x: f32) -> f32 {
   if (b <= a) { return select(1.0, 0.0, x < a); }
   let t = clamp((x - a) / (b - a), 0.0, 1.0);
@@ -156,7 +172,8 @@ fn eFalloff(o: u32, sd: f32) -> f32 {
   if (jf(o + 6u) > 0.0) { return 1.0 - eSmoother(inner, outer, sd); }
   return 1.0 - eSmooth(inner, outer, sd);
 }
-struct EOut { t: f32, w: f32, c: f32 };
+// An operator's target, weight and cover; a bed's weight and its weight in the beds' mean (D-569).
+struct EOut { t: f32, w: f32, c: f32, b: f32, n: f32 };
 struct ESeg { sd: f32, z: f32, s: f32, hw: f32, overB: f32, overA: f32 };
 fn eSegSd(p: vec3f, r: u32) -> f32 {
   let n = eNearest(p, eVec(r), eVec(r + 3u));
@@ -241,7 +258,7 @@ fn eShape(p: vec3f, e: f32, base: f32, o: u32) -> EOut {
     sd = length(vec2f(x - t, y)) - jf(g + 10u);
   }
   let w = eFalloff(o, sd);
-  if (w <= 0.0) { return EOut(0.0, 0.0, 0.0); }
+  if (w <= 0.0) { return EOut(0.0, 0.0, 0.0, 0.0, 0.0); }
   let q = o + ${OP_HEAD}u;
   let tk = jf(o + 8u);
   var goal = base;
@@ -259,12 +276,12 @@ fn eShape(p: vec3f, e: f32, base: f32, o: u32) -> EOut {
     let slope = jf(q + 2u) + (jf(q + 3u) - jf(q + 2u)) * keep;
     goal = jf(q) + max(0.0, r - jf(q + 1u)) * slope + max(0.0, -x) * jf(q + 4u) + max(0.0, x) * jf(q + 5u);
   }
-  return EOut(goal, w, select(0.0, w, jf(o + 16u) == ${f(COVER_CODE.weight)}));
+  return EOut(goal, w, select(0.0, w, jf(o + 16u) == ${f(COVER_CODE.weight)}), 0.0, 0.0);
 }
 fn eOp(p: vec3f, e: f32, base: f32, o: u32) -> EOut {
   eTally(1u);
   // The packed operator's bounding sphere (packAnchorEdits): beyond it, it adds nothing.
-  if (length(p - eVec(o + E_BOUND)) > jf(o + E_BOUND + 3u)) { return EOut(0.0, 0.0, 0.0); }
+  if (length(p - eVec(o + E_BOUND)) > jf(o + E_BOUND + 3u)) { return EOut(0.0, 0.0, 0.0, 0.0, 0.0); }
   if (jf(o) == ${f(FOOTPRINT_CODE.spline)}) { return eSpline(p, e, base, o); }
   return eShape(p, e, base, o);
 }
@@ -319,7 +336,7 @@ fn eSpline(p: vec3f, e: f32, base: f32, o: u32) -> EOut {
     if (eRunLow(p, o, n, u0) >= min(sdMin, reach)) { continue; }
     for (var k = u0 * E_RUN; k < min(n, (u0 + 1u) * E_RUN); k++) { eTally(1u); sdMin = min(sdMin, eSegSd(p, s0 + k * E_SEG)); }
   }
-  if (!(sdMin < reach)) { return EOut(0.0, 0.0, 0.0); }
+  if (!(sdMin < reach)) { return EOut(0.0, 0.0, 0.0, 0.0, 0.0); }
   let band = ${f(MEDIAL.base)} + ${f(MEDIAL.share)} * max(0.0, sdMin);
   let tk = jf(o + 8u);
   let fill = jf(o + 9u);
@@ -344,13 +361,15 @@ fn eSpline(p: vec3f, e: f32, base: f32, o: u32) -> EOut {
     t0 += w * eTarget(g, tk, fill, cut, e, base, o);
   }
   }
-  if (!(w0 > 0.0)) { return EOut(0.0, 0.0, 0.0); }
+  if (!(w0 > 0.0)) { return EOut(0.0, 0.0, 0.0, 0.0, 0.0); }
   t0 /= w0;
   // Pass 3: each candidate's band widened by its target's distance from the mean.
   var sw = 0.0;
   var st = 0.0;
   var ss = 0.0;
   var shw = 0.0;
+  var sb = 0.0;
+  let bed = jf(o + 17u) > 0.0;
   for (var u0 = 0u; u0 < runs; u0++) {
   eTally(1u);
   if (eRunLow(p, o, n, u0) >= sdMin + wide) { continue; }
@@ -368,9 +387,10 @@ fn eSpline(p: vec3f, e: f32, base: f32, o: u32) -> EOut {
     st += w * t;
     ss += w * g.s;
     shw += w * g.hw;
+    if (bed) { sb += w * eBeside(r, g.overB, g.overA); }
   }
   }
-  if (!(sw > 0.0)) { return EOut(0.0, 0.0, 0.0); }
+  if (!(sw > 0.0)) { return EOut(0.0, 0.0, 0.0, 0.0, 0.0); }
   let goal = st / sw;
   var weight = eFalloff(o, sdMin);
   if (catchOuter > outer && tk == ${f(TARGET_CODE.profile)} && fill > 0.0 && sdMin > 0.0) {
@@ -389,7 +409,7 @@ fn eSpline(p: vec3f, e: f32, base: f32, o: u32) -> EOut {
   let cc = jf(o + 16u);
   if (cc == ${f(COVER_CODE.edge)}) { cover = 1.0 - eSmooth(0.0, max(2.0, 0.5 * shw / sw), sdMin); }
   else if (cc == ${f(COVER_CODE.weight)}) { cover = weight; }
-  return EOut(goal, weight, cover);
+  return eBedOut(goal, weight, cover, bed, sdMin, sb, sw, shw);
 }
 // The signed distance from (x, y) to the polygon of n corners at \`at\`.
 fn ePolygon(at: u32, n: u32, x: f32, y: f32) -> f32 {
@@ -418,6 +438,8 @@ fn ePolygon(at: u32, n: u32, x: f32, y: f32) -> f32 {
 ${EDIT_SHAPE_WGSL}
 // The formations: painted by priority, lowest first, each priority's mean over the ground so
 // far in proportion to W = 1 − Π(1 − w) (EditStack.paint).
+// Then, before the first priority from BED.top on (or at the end), the beds painted the same way
+// over that ground, kept as the map res ↦ bedA · res + bedC meanwhile (D-569, D-570).
 fn ePaint(p: vec3f, h: f32, base: f32, at: u32, count: u32) -> f32 {
   var res = h;
   var num = 0.0;
@@ -425,6 +447,12 @@ fn ePaint(p: vec3f, h: f32, base: f32, at: u32, count: u32) -> f32 {
   var keep = 1.0;
   var prio = -3.0e38;
   var start = h;
+  var bedNum = 0.0;
+  var bedDen = 0.0;
+  var bedKeep = 1.0;
+  var bedA = 1.0;
+  var bedC = 0.0;
+  var held = false;
   var o = at;
   for (var i = 0u; i < count; i++) {
     let pr = jf(o + 2u);
@@ -433,7 +461,18 @@ fn ePaint(p: vec3f, h: f32, base: f32, at: u32, count: u32) -> f32 {
       num = 0.0;
       den = 0.0;
       keep = 1.0;
+      if (bedDen > 0.0) {
+        bedC = bedKeep * bedC + (1.0 - bedKeep) * (bedNum / bedDen);
+        bedA *= bedKeep;
+      }
+      bedNum = 0.0;
+      bedDen = 0.0;
+      bedKeep = 1.0;
       prio = pr;
+      if (!held && pr >= ${f(BED.top)}) {
+        if (bedA < 1.0) { res = bedA * res + bedC; }
+        held = true;
+      }
       start = res;
     }
     let out = eOp(p, start, base, o);
@@ -443,9 +482,19 @@ fn ePaint(p: vec3f, h: f32, base: f32, at: u32, count: u32) -> f32 {
       den += out.w;
       keep *= 1.0 - out.w;
     }
+    if (out.b > 0.0) {
+      bedNum += out.n * out.t;
+      bedDen += out.n;
+      bedKeep *= 1.0 - out.b;
+    }
     o += eOpLen(o);
   }
   if (den > 0.0) { res += (1.0 - keep) * (num / den - res); }
+  if (bedDen > 0.0) {
+    bedC = bedKeep * bedC + (1.0 - bedKeep) * (bedNum / bedDen);
+    bedA *= bedKeep;
+  }
+  if (!held && bedA < 1.0) { res = bedA * res + bedC; }
   return res;
 }
 // Layers 1, 3 and 4: every operator on the layer's input; the deepest cut, the highest raise
@@ -571,7 +620,7 @@ fn eSpline(p: vec3f, e: f32, base: f32, o: u32) -> EOut {
     if (k % E_RUN == 0u) { eTally(1u); skip = eRunLow(p, o, n, k / E_RUN) >= min(sdMin, reach); }
     if (!skip) { eTally(1u); sdMin = min(sdMin, eSegSd(p, s0 + k * E_SEG)); }
   }
-  if (!(sdMin < reach)) { return EOut(0.0, 0.0, 0.0); }
+  if (!(sdMin < reach)) { return EOut(0.0, 0.0, 0.0, 0.0, 0.0); }
   let band = ${f(MEDIAL.base)} + ${f(MEDIAL.share)} * max(0.0, sdMin);
   let tk = jf(o + 8u);
   let fill = jf(o + 9u);
@@ -597,13 +646,15 @@ fn eSpline(p: vec3f, e: f32, base: f32, o: u32) -> EOut {
       }
     }
   }
-  if (!(w0 > 0.0)) { return EOut(0.0, 0.0, 0.0); }
+  if (!(w0 > 0.0)) { return EOut(0.0, 0.0, 0.0, 0.0, 0.0); }
   t0 /= w0;
   // Pass 3: each candidate's band widened by its target's distance from the mean.
   var sw = 0.0;
   var st = 0.0;
   var ss = 0.0;
   var shw = 0.0;
+  var sb = 0.0;
+  let bed = jf(o + 17u) > 0.0;
   for (var k = 0u; k < n; k++) {
     if (k % E_RUN == 0u) { eTally(1u); skip = eRunLow(p, o, n, k / E_RUN) >= sdMin + wide; }
     if (!skip) {
@@ -620,12 +671,13 @@ fn eSpline(p: vec3f, e: f32, base: f32, o: u32) -> EOut {
             st += w * t;
             ss += w * g.s;
             shw += w * g.hw;
+            if (bed) { sb += w * eBeside(r, g.overB, g.overA); }
           }
         }
       }
     }
   }
-  if (!(sw > 0.0)) { return EOut(0.0, 0.0, 0.0); }
+  if (!(sw > 0.0)) { return EOut(0.0, 0.0, 0.0, 0.0, 0.0); }
   let goal = st / sw;
   var weight = eFalloff(o, sdMin);
   if (catchOuter > outer && tk == ${f(TARGET_CODE.profile)} && fill > 0.0 && sdMin > 0.0) {
@@ -644,7 +696,7 @@ fn eSpline(p: vec3f, e: f32, base: f32, o: u32) -> EOut {
   let cc = jf(o + 16u);
   if (cc == ${f(COVER_CODE.edge)}) { cover = 1.0 - eSmooth(0.0, max(2.0, 0.5 * shw / sw), sdMin); }
   else if (cc == ${f(COVER_CODE.weight)}) { cover = weight; }
-  return EOut(goal, weight, cover);
+  return eBedOut(goal, weight, cover, bed, sdMin, sb, sw, shw);
 }
 // The signed distance from (x, y) to the polygon of n corners at \`at\`.
 fn ePolygon(at: u32, n: u32, x: f32, y: f32) -> f32 {
@@ -689,7 +741,8 @@ fn eHold(p: vec3f, at: u32, count: u32) -> f32 {
 }
 // The edited height (EditStack.evaluate) of ground h > 0, or with \`cover\` how much of the
 // ground is bare formation (EditStack.cover): the four layers in one loop round one \`eOp\`,
-// layer 2 painted by priority (ePaint), the others min-max (eMinMax), then protection.
+// layer 2 painted by priority with the beds' hold (ePaint), the others min-max (eMinMax), then
+// protection.
 fn editWalk(p: vec3f, h: f32, e: EditLists, cover: bool) -> f32 {
   var res = h;
   var c = 0.0;
@@ -709,6 +762,12 @@ fn editWalk(p: vec3f, h: f32, e: EditLists, cover: bool) -> f32 {
     var keep = 1.0;
     var prio = -3.0e38;
     var start = res;
+    var bedNum = 0.0;
+    var bedDen = 0.0;
+    var bedKeep = 1.0;
+    var bedA = 1.0;
+    var bedC = 0.0;
+    var held = false;
     var o = at;
     for (var i = 0u; i < count; i++) {
       if (paint) {
@@ -718,7 +777,18 @@ fn editWalk(p: vec3f, h: f32, e: EditLists, cover: bool) -> f32 {
           num = 0.0;
           den = 0.0;
           keep = 1.0;
+          if (bedDen > 0.0) {
+            bedC = bedKeep * bedC + (1.0 - bedKeep) * (bedNum / bedDen);
+            bedA *= bedKeep;
+          }
+          bedNum = 0.0;
+          bedDen = 0.0;
+          bedKeep = 1.0;
           prio = pr;
+          if (!held && pr >= ${f(BED.top)}) {
+            if (bedA < 1.0) { res = bedA * res + bedC; }
+            held = true;
+          }
           start = res;
         }
       }
@@ -736,6 +806,11 @@ fn editWalk(p: vec3f, h: f32, e: EditLists, cover: bool) -> f32 {
             num += out.w * goal;
             den += out.w;
             keep *= 1.0 - out.w;
+            if (out.b > 0.0) {
+              bedNum += out.n * out.t;
+              bedDen += out.n;
+              bedKeep *= 1.0 - out.b;
+            }
           } else {
             let code = jf(o + 1u);
             let r = eBlend(code, input, out.t, out.w, jf(o + 7u)) - input;
@@ -750,6 +825,11 @@ fn editWalk(p: vec3f, h: f32, e: EditLists, cover: bool) -> f32 {
     if (!cover && count > 0u) {
       if (paint) {
         if (den > 0.0) { res += (1.0 - keep) * (num / den - res); }
+        if (bedDen > 0.0) {
+          bedC = bedKeep * bedC + (1.0 - bedKeep) * (bedNum / bedDen);
+          bedA *= bedKeep;
+        }
+        if (!held && bedA < 1.0) { res = bedA * res + bedC; }
       } else {
         res = input + lo + hi + add;
       }
