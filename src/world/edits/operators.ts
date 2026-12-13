@@ -56,8 +56,9 @@ export function corridorOperator(c: CorridorEdit, ref: number): EditOperator {
       catchFade: Math.max(fade, 1),
     },
     cover: 'edge',
-    // Its design holds within its half-width over every other corridor's reach (D-569).
-    bed: true,
+    // Its design holds within its half-width over every other corridor's reach (D-569); a mouth's
+    // cone holds on past its apex to the portal's face, where its design runs on.
+    bed: mouth ? 'runOn' : true,
   };
 }
 

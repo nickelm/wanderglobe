@@ -369,7 +369,8 @@ fn eSpline(p: vec3f, e: f32, base: f32, o: u32) -> EOut {
   var ss = 0.0;
   var shw = 0.0;
   var sb = 0.0;
-  let bed = jf(o + 17u) > 0.0;
+  let bedCode = jf(o + 17u);
+  let bed = bedCode > 0.0;
   for (var u0 = 0u; u0 < runs; u0++) {
   eTally(1u);
   if (eRunLow(p, o, n, u0) >= sdMin + wide) { continue; }
@@ -387,7 +388,7 @@ fn eSpline(p: vec3f, e: f32, base: f32, o: u32) -> EOut {
     st += w * t;
     ss += w * g.s;
     shw += w * g.hw;
-    if (bed) { sb += w * eBeside(r, g.overB, g.overA); }
+    if (bed) { sb += w * select(eBeside(r, g.overB, g.overA), 1.0, bedCode > 1.0); }
   }
   }
   if (!(sw > 0.0)) { return EOut(0.0, 0.0, 0.0, 0.0, 0.0); }
@@ -654,7 +655,8 @@ fn eSpline(p: vec3f, e: f32, base: f32, o: u32) -> EOut {
   var ss = 0.0;
   var shw = 0.0;
   var sb = 0.0;
-  let bed = jf(o + 17u) > 0.0;
+  let bedCode = jf(o + 17u);
+  let bed = bedCode > 0.0;
   for (var k = 0u; k < n; k++) {
     if (k % E_RUN == 0u) { eTally(1u); skip = eRunLow(p, o, n, k / E_RUN) >= sdMin + wide; }
     if (!skip) {
@@ -671,7 +673,7 @@ fn eSpline(p: vec3f, e: f32, base: f32, o: u32) -> EOut {
             st += w * t;
             ss += w * g.s;
             shw += w * g.hw;
-            if (bed) { sb += w * eBeside(r, g.overB, g.overA); }
+            if (bed) { sb += w * select(eBeside(r, g.overB, g.overA), 1.0, bedCode > 1.0); }
           }
         }
       }

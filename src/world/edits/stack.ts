@@ -39,7 +39,8 @@
  * another road's bank, shoulder or falloff, a mouth's cone of a higher priority. Once the
  * formations below `BED.top` are painted, the beds paint over them, by priority as the
  * formations do: each bed's weight β is 1 within the half-width and eases to 0 over `BED.fade` m
- * beyond it and past the spline's free ends. Where two beds overlap (a junction, two corridors'
+ * beyond it and past the spline's free ends (but for a mouth's cone, whose design runs on to the
+ * portal's face). Where two beds overlap (a junction, two corridors'
  * legs side by side in plan) the higher priority's design wins, handing over within `BED.fade`
  * m of its edge, and beds of one priority are averaged weighted by β and their nearness to their
  * centerlines, so each holds its own on its centerline (D-570).
@@ -186,8 +187,9 @@ export interface EditOperator {
   /** What the operator lays bare (`cover`): the formation's edge (`edge`), or its weight (`weight`). */
   cover?: 'edge' | 'weight';
   /** A formation spline with a profile: its design holds within its half-width over every other
-   * formation's reach (the beds' hold, D-569). */
-  bed?: boolean;
+   * formation's reach (the beds' hold, D-569), easing out past its free ends; `runOn`: past its
+   * ends too, where its design runs on (a mouth's cone to the portal's face). */
+  bed?: boolean | 'runOn';
 }
 
 /**
@@ -246,7 +248,7 @@ export const COVER_CODE = { none: 0, edge: 1, weight: 2 } as const;
  * An operator's header (OP_HEAD values): footprint, blend, priority, count (segments or ring
  * corners), falloff inner, outer, curve (0 smooth, 1 smoother), k, target kind, fill run,
  * cut run (0: no shoulder), the catch's outer edge, its fade, the ramp's from, to and length
- * (length 0: none), cover, bed (1: the beds' hold, D-569); then OP_PARAMS target values: plane z, tilt along, tilt across /
+ * (length 0: none), cover, bed (1: the beds' hold, D-569; 2: run on past the ends); then OP_PARAMS target values: plane z, tilt along, tilt across /
  * offset delta / cone z, flat, across, along, back, ahead; then, for the footprints other
  * than splines, OP_GEOMETRY values: the center (unit direction), the frame's along and
  * across unit tangents, four shape values (polygon: corner radius; disc: radius, radius
@@ -454,7 +456,7 @@ export class EditStack {
       op.ramp?.to ?? 0,
       op.ramp?.length ?? 0,
       COVER_CODE[op.cover ?? 'none'],
-      op.bed ? 1 : 0,
+      op.bed === 'runOn' ? 2 : op.bed ? 1 : 0,
     ];
     const params = [0, 0, 0, 0, 0, 0];
     if (t.kind === 'plane') params.splice(0, 3, t.z, t.tilt?.[0] ?? 0, t.tilt?.[1] ?? 0);
@@ -938,7 +940,8 @@ export class EditStack {
     let ss = 0;
     let shw = 0;
     let sb = 0;
-    const bed = ops[o + 17]! > 0;
+    const bedCode = ops[o + 17]!;
+    const bed = bedCode > 0;
     for (let i = i0; i < i1; i++) {
       const s = this.pieceSeg[pieces[i]!]!;
       if (segmentSd(seg, s, dir, R) >= sdMin + band + MEDIAL.spreadMax) continue;
@@ -954,7 +957,7 @@ export class EditStack {
       st += w * t;
       ss += w * g.s;
       shw += w * g.hw;
-      if (bed) sb += w * beside(seg, s, g);
+      if (bed) sb += w * (bedCode > 1 ? 1 : beside(seg, s, g));
     }
     if (!(sw > 0)) return NONE;
     const target = st / sw;

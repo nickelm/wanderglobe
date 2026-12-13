@@ -504,7 +504,10 @@ describe("the beds' hold (WP-2.93b, D-569, D-570)", () => {
   const stackOf = (corridors: CorridorEdit[], beds = true) =>
     new TerrainEdits({
       radius: R,
-      operators: corridors.map((c, i) => ({ ...corridorOperator(c, i), bed: beds })),
+      operators: corridors.map((c, i) => {
+        const op = corridorOperator(c, i);
+        return { ...op, bed: beds ? op.bed : false };
+      }),
     });
   const flat = () => 100;
   const at = (e: TerrainEdits, x: number, y: number) => e.apply(frame.toSphere(x, y), flat());
@@ -593,6 +596,28 @@ describe("the beds' hold (WP-2.93b, D-569, D-570)", () => {
       expect(jump(e, -15, r, 15, r)).toBeLessThan(0.1);
       expect(jump(e, r, -15, r, 15)).toBeLessThan(0.1);
     }
+  });
+
+  it("runs a mouth's cone on past its apex: no other bed shows through at the face", () => {
+    // A mouth's cone (priority 8) ends at its apex on A's centerline, 6 m below A's design.
+    const a = road(() => 0, -300, 300, 100, { priority: 4 });
+    const cone = corridorOf(
+      [
+        [0, -300],
+        [0, -150],
+        [0, 0],
+      ],
+      () => 94,
+      { halfWidth: 3, reach: 30, priority: 8 },
+    );
+    const e = stackOf([a, cone]);
+    const ended = new TerrainEdits({
+      radius: R,
+      operators: [a, cone].map((c, i) => ({ ...corridorOperator(c, i), bed: true })),
+    });
+    for (const y of [-2, 0, 1, 2]) expect(at(e, 0, y)).toBeCloseTo(94, 6);
+    // A road's free end would ease out there, and A's design would show through.
+    expect(at(ended, 0, 2)).toBeGreaterThan(95);
   });
 
   it('changes nothing where one corridor acts alone, its branches included', () => {
