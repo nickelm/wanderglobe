@@ -3136,10 +3136,10 @@ The fade: 0 within 10 m of a pin and full at 40 m for great and cart roads; 0 wi
 - **Radii** — the kit's trunks are 0.45–0.75 m in radius (birch the thinner, firs 0.5 at the top and 0.75 at the flared foot); the walker's radius is WP-2.33's to set. A 3 m nominal gap leaves about 1.5 m clear at the worst warp; the lattice's 5.5 m leaves lanes of about 4 m.
 - **The tiers** — impostors (about 170 m–2.6 km, crests to 5 km) are one quad per tree from the whole models' baked views: a picture of a trunk, nothing to collide with; the canopy shell (2–12 km) is the terrain lifted by the canopy height. A tree is always a mesh tree before it is close enough to block, so the collision records near the walker read the mesh band's placements alone.
 
-### D-558 · 2026-12-13 · open · The forest's density is runtime-tunable
+### D-558 · 2026-12-13 · holds · The forest's density is runtime-tunable
 
 **Question** (Niklas, 2026-12-13, reviewing WP-2.107: "I am not 100% sure about the new density… is there any way to be able to tune this freely in some parameter rather than strictly like this?"). Does the crown lattice stay a fixed 11 m, and what does tuning look like?
 
 **Recommendation.** Keep 11 m as the default and make the placement tunable at runtime: the lattices ride `MeshOptions` (`crownSpacing`, `openSpacing`; the constants are the defaults), the forest layer holds the live values (`setSpacing` drops the placed trees, which replant deterministically from their seeded streams as the tiles rebuild), and the app exposes them as the debug panel's _Crown lattice_ and _Open lattice_ sliders (under _Terrain tiles_) and the `?crowns=` and `?open=` URL switches. The walkability guarantee is parametric — with the jitter held to the middle half of a cell, adjacent trunks never stand closer than half the lattice, whatever the lattice is — so any value keeps the lanes; the study sweeps counts and gaps for any setting offline (`tools/forestFloors.preview.ts`, `CROWNS=`/`OPEN=`).
 
-**Decided** — open: the default awaits Niklas's walk through a tuned forest (he will judge from a walk, not stills). WP-2.107 ships with the knob and the 11 m default; the signed-off value is whatever the walk lands on.
+**Decided** 2026-12-13 (Niklas, from a walk: "This looks great. We keep the current default and the tunable parameter for later."). Holds as recommended: the knob ships — the debug panel's sliders and the URL switches — and 11 m stays the default.

@@ -1,6 +1,6 @@
 # P-041: Dense crowns, fewer trunks
 
-Status: in build order (WP-2.107)
+Status: done (WP-2.107, signed off 2026-12-13)
 Date: 2026-12-07 (measured and proposed 2026-12-12)
 Origin: Niklas, signing off WP-2.54a (2026-12-07): "I think the forests as a rule are too dense. It is hard to walk through them if collision had been on. Study for the future: how to maintain dense foliage while thinning out trunks somewhat."
 Phase: 2 (before WP-2.33's collision classes)
