@@ -778,6 +778,49 @@ function forestViews(seed: string): PreviewView[] {
 }
 
 /**
+ * The mountain-forest valley's scenes for a seed, from tools/valleyViews.preview.ts's file
+ * (VALLEYS): a valley floor the rule woods under a bare wall, the wall from the floor and
+ * the range from on high (WP-2.108, D-559).
+ */
+function valleyViews(seed: string): PreviewView[] {
+  const file =
+    process.env.VALLEYS ?? join(import.meta.dirname, 'out', 'wp2108', 'valley-views.json');
+  const list = JSON.parse(readFileSync(file, 'utf8')) as {
+    seed: string;
+    kind: string;
+    day?: number;
+    pose: { lat: number; lon: number; heading: number; pitch: number; height?: number };
+  }[];
+  const base = { dLat: 0, dLon: 0, altitude: 0, tilt: 0, heading: 0, detail: true };
+  return list
+    .filter((v) => v.seed === seed)
+    .flatMap((v): PreviewView[] => [
+      {
+        name: `valley-${v.kind}`,
+        ...base,
+        localTime: 11,
+        weather: 'clear',
+        day: v.day,
+        pose: v.pose,
+      },
+      ...(v.kind === 'far'
+        ? []
+        : [
+            {
+              name: `valley-${v.kind}-low`,
+              ...base,
+              weather: 'clear' as const,
+              sunElevation: 8 * DEG,
+              sunSide: true,
+              sunSideAngle: 35 * DEG,
+              day: v.day,
+              pose: v.pose,
+            },
+          ]),
+    ]);
+}
+
+/**
  * The lowland views of WP-2.41 for a seed, from tools/lowlands.preview.ts's file; with `prefix`
  * `rock`, WP-2.42's rock views from tools/rocks.preview.ts's (ROCKS); with `tree`, WP-2.46's
  * tree views from tools/treeViews.preview.ts's (TREES), both shots under a clear sky with the
@@ -2496,6 +2539,11 @@ it('renders preview views', async () => {
     // and a hilltop vista, at 11:00 in clear air and with the sun 8° up ahead and to the side
     // (`-low`: the canopy's rim light and translucency).
     ...(!map && wanted.split(',').includes('forestviews') ? forestViews(env('SEED', '1983')) : []),
+    // VIEWS=valley: WP-2.108's mountain-forest valley scenes (tools/valleyViews.preview.ts
+    // lays them out in VALLEYS, default tools/out/wp2108/valley-views.json): the wooded
+    // floor, the wall above it and the range from on high, at 11:00 in clear air and with
+    // the sun 8° up to the side (`-low`).
+    ...(!map && wanted.split(',').includes('valley') ? valleyViews(env('SEED', '1983')) : []),
     // VIEWS=portal: the nth tunnel portals (PORTAL=n or a list, default 0) from the road, as
     // the app's Places jump frames them; it needs ALIGNMENTS.
     ...(!map && wanted.split(',').includes('portal') && process.env.PORTAL_DIST
@@ -2802,6 +2850,9 @@ it('renders preview views', async () => {
     height: global.height,
     forest: global.finish.forest,
     treeline: global.finish.treeline,
+    // The prevailing wind of the climate stage, for the tree line's lee shelter (WP-2.108, D-559).
+    windEast: world.maps.windEast,
+    windNorth: world.maps.windNorth,
     valleyFloor: global.finish.display.valleyFloor,
     lithology: global.finish.lithology,
     geology: global.geology,
@@ -5644,6 +5695,9 @@ async function renderMap(
     height: global.height,
     forest: global.finish.forest,
     treeline: global.finish.treeline,
+    // The prevailing wind of the climate stage, for the tree line's lee shelter (WP-2.108, D-559).
+    windEast: world.maps.windEast,
+    windNorth: world.maps.windNorth,
     valleyFloor: global.finish.display.valleyFloor,
     lithology: global.finish.lithology,
     geology: global.geology,
