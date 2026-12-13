@@ -191,6 +191,14 @@ export interface MeshOptions {
   zoneShift?: ZoneShift | null;
   /** The record's bed slopes for the strata (`strataAt`); level beds when absent. */
   bedSlopes?: BedSlopes | null;
+  /**
+   * The forest's placement lattices (m): the crown spacing sets the trunks' density, the
+   * open spacing the open land's. The forest layer's defaults apply when absent
+   * (`CROWN_SPACING`, `OPEN_SPACING`); the app's forest control tunes these live
+   * (WP-2.107, D-558).
+   */
+  crownSpacing?: number;
+  openSpacing?: number;
 }
 
 /**
