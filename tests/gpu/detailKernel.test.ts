@@ -708,6 +708,78 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
     expect(p90(now)).toBeLessThan(p90(before) / 3);
   });
 
+  it('culls the runs and splits the submissions without changing a bit (WP-2.92a)', async () => {
+    const top = peak();
+    const d6 = tileForDirection(top, 6);
+    const [data] = await load([d6]);
+    // A road winding over 4 km round the peak: hundreds of segments in each anchor's lists.
+    const z0 = dataHeight(data!, top);
+    const pts: Vec3d[] = [];
+    for (let k = 0; k <= 400; k++) {
+      const u = k / 400;
+      pts.push(offsetPoint(top, 0.3, -2000 + 4000 * u, 300 * Math.sin(u * 6 * Math.PI), R));
+    }
+    const station = [0];
+    for (let i = 1; i < pts.length; i++)
+      station.push(station[i - 1]! + pts[i]!.distanceTo(pts[i - 1]!) * R);
+    const edits = new TerrainEdits({
+      radius: R,
+      operators: [
+        corridorOperator(
+          {
+            points: Float64Array.from(pts.flatMap((p) => [p.x, p.y, p.z])),
+            elevation: Float64Array.from(station.map((x) => z0 - 30 + 0.04 * x)),
+            halfWidth: 4,
+            fillRun: 1.5,
+            cutRun: 1,
+            reach: 40,
+            fade: 10,
+            priority: 2,
+          },
+          0,
+        ),
+      ],
+    });
+    const run = async (
+      t: TileKey,
+      o: { cull: boolean; dispatchWork: number },
+    ): Promise<{ words: Uint32Array; visits: number; dispatches: number }> => {
+      const kernel = new TileDetailKernel(g!.grid.gpu, samples!, pages!, {
+        radius: R,
+        reliefScale: params.reliefScale,
+        detail,
+        zones: zoneShift!.table,
+        edits,
+        octaves: (level) => renderDetailOctaves(level, R).length,
+        geology: g!.geology,
+        tally: true,
+        ...o,
+      });
+      const out = g!.grid.gpu.storage(SLOT_BYTES, 'test.slot');
+      const sum = await kernel.build(t, { dataKey: d6, dataSlot: 0, parentPage: null }, out, 0);
+      const words = new Uint32Array(await g!.grid.gpu.read(out));
+      out.destroy();
+      kernel.dispose();
+      return { words, visits: sum.tally!.exact, dispatches: sum.tally!.dispatches };
+    };
+    for (const t of [d6, tileForDirection(top, 7), tileForDirection(top, 9)]) {
+      const walked = await run(t, { cull: false, dispatchWork: Infinity });
+      const culled = await run(t, { cull: true, dispatchWork: Infinity });
+      const split = await run(t, { cull: true, dispatchWork: 2e4 });
+      expect(culled.dispatches).toBe(1);
+      expect(split.dispatches).toBeGreaterThan(1);
+      expect(culled.visits).toBeLessThan(walked.visits);
+      expect(split.visits).toBe(culled.visits);
+      let diff = 0;
+      for (let k = 0; k < walked.words.length; k++)
+        if (culled.words[k] !== walked.words[k] || split.words[k] !== walked.words[k]) diff++;
+      expect(diff).toBe(0);
+      console.log(
+        `L${t.level}: ${walked.visits} visits walked, ${culled.visits} culled; ${split.dispatches} submissions`,
+      );
+    }
+  });
+
   it('gives vertices two tiles share the same bits', async () => {
     const top = peak();
     const d6 = tileForDirection(top, 6);
