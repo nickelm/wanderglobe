@@ -11,6 +11,8 @@
  *   HALF (half the section's width, 40 m), STEP (2 m across), OUT (tools/out/wp293), TAG.
  *
  * SAMPLE=n also compares the drawn ground with the ground the aligner read at n points of road.
+ * The ground is synthesized with the settlements' folds, as the app draws it (WP-2.93a);
+ * SETTLEMENTS=0 leaves them out, as the tool did before.
  *
  * Output: OUT/cross-<seed>-<TAG>.md, a line per station: the design and the centerline's base
  * and final, the cut and fill areas across the section (m²), the side the ground falls to and
@@ -24,7 +26,7 @@ import { latLonToDirection } from '../src/core/coords';
 import { Vec3d } from '../src/core/vec3d';
 import { COARSE_RESOLUTION } from '../src/world/coarsePass';
 import { terrainEditsFor } from '../src/world/edits';
-import { TileSynthesizer } from '../src/world/gpu/tileSynth';
+import { TileSynthesizer, tileSettlements } from '../src/world/gpu/tileSynth';
 import { alignedPoint, alignmentCorridors, mouthTerraform } from '../src/world/networks/alignments';
 import type { Alignments } from '../src/world/networks/alignments';
 import { boreHolds, tunnelInteriors, tunnelRecords } from '../src/world/networks/tunnels';
@@ -95,6 +97,8 @@ it('measures a road’s cross-sections', async () => {
     basinCell: global.finish.drainage.basinCell,
     basinLevel: global.finish.drainage.basinLevel,
     index: riverIndex,
+    // The settlements' folds, as the app and the alignment stage synthesize the ground (WP-2.93a).
+    settlements: env.SETTLEMENTS === '0' ? undefined : tileSettlements(built.graph.settlements),
   });
   const twin = new EditsTwin(synth, edits, params);
 

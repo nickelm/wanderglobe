@@ -77,6 +77,7 @@ import {
   softwareAdapterNotice,
 } from '../render/common/webgpuSupport';
 import { RENDER_DETAIL } from '../render/common/terrain/tileMesh';
+import { parseDetailProbes } from '../render/common/terrain/detailKernel';
 import type { TileViewMode } from '../render/common/terrain/tileMesh';
 import { DEFAULT_LOD } from '../render/common/terrain/quadtree';
 import { DEFAULT_TILE_MEMORY_MIB } from '../render/common/terrain/terrainBudget';
@@ -284,6 +285,11 @@ async function main(): Promise<void> {
 
   const container = document.getElementById('app')!;
   const device = await requestRendererDevice(probe.adapter, probe.limits);
+  // A lost device (driver reset, GPU process crash, out of memory) otherwise shows only as
+  // the next readback's AbortError; log the reason the browser gives.
+  void device.lost.then((info) =>
+    console.error(`WebGPU device lost (${info.reason}): ${info.message || 'no message'}`),
+  );
   // Reversed depth: the observer camera needs a near plane under a meter with the horizon
   // thousands of kilometers away.
   const renderer = new WebGPURenderer({
@@ -419,10 +425,30 @@ async function main(): Promise<void> {
   globe.terrain.usePages = query.get('pages') !== '0';
   // ?cdlod=0 draws a mesh per tile, with skirts, as before WP-2.13c (until it is signed off).
   globe.terrain.useCut = query.get('cdlod') !== '0';
-  // The finest levels and the tiles with edits are built on the CPU, as before WP-2.14b, until
-  // the GPU detail kernel's edit stack is bounded: on Windows its dispatches outlast the
-  // driver's 2 s limit and Chrome's GPU process dies (2026-12-13, TODO). ?detail=1 turns it on.
-  globe.terrain.useDetailKernel = query.get('detail') === '1';
+  // The finest levels and the tiles with edits are built by the GPU detail kernel (WP-2.14b,
+  // WP-2.92a); ?detail=0 builds them on the CPU. Its pipelines compile asynchronously: a
+  // blocking compile during loading killed Chrome's GPU process on Windows (D-565). ?detail=1
+  // also logs what it does ([detail] lines); ?detailWork=n sets the most edit visits per
+  // submission (D-564) and ?detailCull=0 walks every spline segment as before WP-2.92a.
+  globe.terrain.useDetailKernel = query.get('detail') !== '0';
+  if (query.has('detailWork')) globe.terrain.detailWork = Number(query.get('detailWork'));
+  globe.terrain.detailCull = query.get('detailCull') !== '0';
+  // D-565's ladder for the crash: ?detailWgsl=flat compiles the edits' flat walk, and
+  // ?detailProbe=a,b isolates a part of the kernel (DETAIL_PROBES: compile, noedits, deep, a
+  // footprint, a layer, nochannels, nocover). With the kernel on, it says in the console what
+  // it is doing ([detail] lines), so the last line before a crash names the step.
+  if (query.get('detail') === '1') {
+    const { probes, unknown } = parseDetailProbes(query.get('detailProbe'));
+    globe.terrain.detailWgsl = query.get('detailWgsl') === 'flat' ? 'flat' : 'current';
+    globe.terrain.detailProbes = probes;
+    globe.terrain.detailLog = (line) => console.info(`[detail] ${line}`);
+    console.info(
+      `[detail] kernel on: wgsl ${globe.terrain.detailWgsl}, probes ${probes.join(',') || 'none'}` +
+        `${unknown.length ? ` (unknown, ignored: ${unknown.join(',')})` : ''}, ` +
+        `work ${globe.terrain.detailWork ?? 'default'}, cull ${globe.terrain.detailCull ? 'on' : 'off'}; ` +
+        `adapter ${describeAdapter(probe.adapter)}`,
+    );
+  }
   // ?detailLevel=12: the render detail's octaves down to the finest level's (D-175; 9 by default).
   if (query.has('detailLevel')) RENDER_DETAIL.finestLevel = Number(query.get('detailLevel'));
   // ?nodeError=k: how much of a node's error from its data counts (WP-2.13a, D-144; 0 is the
@@ -1011,9 +1037,18 @@ async function main(): Promise<void> {
   let alignWorkers = 0;
   /**
    * Time the last alignment spent in the main thread's two services to the pool: the GPU's
-   * tile synthesis (one call at a time) and the river lookups for each task.
+   * tile synthesis (one call at a time) for the router and for the profile's ground
+   * (WP-2.93a), and the river lookups for each task; and the workers' time on the profile's
+   * ground and the profile, with the slowest link's.
    */
-  const alignService = { synthMs: 0, riversMs: 0 };
+  const alignService = {
+    synthMs: 0,
+    groundSynthMs: 0,
+    riversMs: 0,
+    groundMs: 0,
+    profileMs: 0,
+    slowestMs: 0,
+  };
   const alignmentPhase = (al: Alignments | null | undefined): TimingPhase[] =>
     al
       ? [
@@ -1021,11 +1056,27 @@ async function main(): Promise<void> {
             phase: `Roads (${alignWorkers} workers)`,
             stages: [
               { stage: 'tile synthesis (GPU, one call at a time)', ms: alignService.synthMs },
+              {
+                stage: 'profile ground: data tiles (GPU, same chain)',
+                ms: alignService.groundSynthMs,
+              },
               { stage: 'river lookups (main thread)', ms: alignService.riversMs },
               {
                 stage: 'routing in the workers, not overlapped',
-                ms: Math.max(0, al.ms - alignService.synthMs - alignService.riversMs),
+                ms: Math.max(
+                  0,
+                  al.ms - alignService.synthMs - alignService.groundSynthMs - alignService.riversMs,
+                ),
               },
+              {
+                stage: 'profile ground in the workers (summed over the pool)',
+                ms: alignService.groundMs,
+              },
+              {
+                stage: 'profile and structures in the workers (summed over the pool)',
+                ms: alignService.profileMs,
+              },
+              { stage: 'slowest link: ground and profile', ms: alignService.slowestMs },
             ],
             totalMs: al.ms,
           },
@@ -1172,6 +1223,7 @@ async function main(): Promise<void> {
           : new AlignmentPool(params.radius, params.seed);
       alignWorkers = pool.size;
       alignService.synthMs = 0;
+      alignService.groundSynthMs = 0;
       alignService.riversMs = 0;
       try {
         const al = await buildAlignments({
@@ -1195,7 +1247,17 @@ async function main(): Promise<void> {
             alignService.riversMs += performance.now() - s0;
             return r;
           },
-          run: (task, tiles, rivers) => pool.run(task, tiles, rivers),
+          plan: (task, tiles, rivers) => pool.plan(task, tiles, rivers),
+          // The profile's ground: the data tiles under the plan's points (WP-2.93a).
+          synthesizeGround: async (keys) => {
+            const s0 = performance.now();
+            const byKey = new Map(
+              (await terrain.synth.generate(keys)).map((t) => [tileKeyString(t.key), t.height]),
+            );
+            alignService.groundSynthMs += performance.now() - s0;
+            return keys.map((k) => byKey.get(tileKeyString(k))!);
+          },
+          profile: (plan, tiles) => pool.profile(plan, tiles),
           onProgress: (f, done, total) =>
             status(
               `aligning roads: ${done} of ${total} links`,
@@ -1205,6 +1267,9 @@ async function main(): Promise<void> {
             ),
           cancelled: () => token !== generation,
         });
+        alignService.groundMs = pool.groundMs;
+        alignService.profileMs = pool.profileMs;
+        alignService.slowestMs = pool.slowestMs;
         const m = matchBridges(al, { road: gw.graph.bridges });
         const s = alignmentStats(al);
         console.info(

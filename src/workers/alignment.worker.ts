@@ -1,24 +1,44 @@
 /**
- * Alignment worker: aligns one link of the network tier at a
- * time over the level-5 tile heights sent with it, and transfers the result.
+ * Alignment worker: plans one link of the network tier at a time over the level-5 tile
+ * heights sent with it, then designs a plan's profile over the drawn ground at its points,
+ * from the data tiles sent with it (WP-2.93a), and transfers the results.
  */
 import type { WorldSeed } from '../core/rng';
-import { alignLink, groundField } from '../world/networks/link';
-import type { AlignedLink, LinkTask } from '../world/networks/link';
+import type { Noise3 } from '../core/noise';
+import {
+  drawnGroundSampler,
+  planBuffers,
+  regroundPlan,
+  renderDetailNoise,
+} from '../world/networks/fineGround';
+import { groundField, planLink, profileLink } from '../world/networks/link';
+import type { AlignedLink, LinkPlan, LinkTask } from '../world/networks/link';
 import type { TaskRivers } from '../world/networks/riverCrossings';
 import { tileHeightSampler } from '../world/networks/tileHeights';
 import type { TileGround } from '../world/networks/tileHeights';
 
-export interface AlignRequest {
-  id: number;
-  task: LinkTask;
-  radius: number;
-  seed: WorldSeed;
-  tiles: [string, TileGround][];
-  rivers: TaskRivers | null;
-}
+export type AlignRequest =
+  | {
+      kind: 'plan';
+      id: number;
+      task: LinkTask;
+      radius: number;
+      seed: WorldSeed;
+      tiles: [string, TileGround][];
+      rivers: TaskRivers | null;
+    }
+  | {
+      kind: 'profile';
+      id: number;
+      plan: LinkPlan;
+      radius: number;
+      seed: WorldSeed;
+      tiles: [string, Float32Array][];
+    };
 export type AlignResponse =
-  { id: number; link: AlignedLink; missing: number } | { id: number; error: string };
+  | { id: number; plan: LinkPlan; missing: number }
+  | { id: number; link: AlignedLink; missing: number }
+  | { id: number; error: string };
 
 const ctx = self as unknown as {
   onmessage: ((e: MessageEvent<AlignRequest>) => void) | null;
@@ -26,24 +46,37 @@ const ctx = self as unknown as {
 };
 
 let field: { seed: WorldSeed; radius: number; at: ReturnType<typeof groundField> } | null = null;
+let detail: { seed: WorldSeed; noise: Noise3 } | null = null;
 
 ctx.onmessage = (e) => {
-  const { id, task, radius, seed, tiles, rivers } = e.data;
+  const m = e.data;
   try {
-    if (!field || field.seed !== seed || field.radius !== radius)
-      field = { seed, radius, at: groundField(seed, radius) };
-    const ground = tileHeightSampler(new Map(tiles));
-    const link = alignLink(
-      task,
-      {
-        height: ground.height,
-        cover: ground.cover,
-        rivers: rivers ?? undefined,
-        field: field.at,
-        seed,
-      },
-      radius,
-    );
+    if (m.kind === 'plan') {
+      const { id, task, radius, seed, tiles, rivers } = m;
+      if (!field || field.seed !== seed || field.radius !== radius)
+        field = { seed, radius, at: groundField(seed, radius) };
+      const ground = tileHeightSampler(new Map(tiles));
+      const plan = planLink(
+        task,
+        {
+          height: ground.height,
+          cover: ground.cover,
+          rivers: rivers ?? undefined,
+          field: field.at,
+          seed,
+        },
+        radius,
+      );
+      ctx.postMessage({ id, plan, missing: ground.missing() }, planBuffers(plan));
+      return;
+    }
+    const { id, plan, radius, seed, tiles } = m;
+    if (!detail || detail.seed !== seed) detail = { seed, noise: renderDetailNoise(seed) };
+    const t0 = performance.now();
+    const ground = drawnGroundSampler(new Map(tiles), radius, detail.noise);
+    const grounded = regroundPlan(plan, ground.height);
+    const groundMs = performance.now() - t0;
+    const link = { ...profileLink(grounded, radius), groundMs };
     ctx.postMessage({ id, link, missing: ground.missing() }, [
       link.points.buffer,
       link.design.buffer,
@@ -53,6 +86,9 @@ ctx.onmessage = (e) => {
       link.crossings.buffer,
     ]);
   } catch (err) {
-    ctx.postMessage({ id, error: err instanceof Error ? (err.stack ?? err.message) : String(err) });
+    ctx.postMessage({
+      id: m.id,
+      error: err instanceof Error ? (err.stack ?? err.message) : String(err),
+    });
   }
 };

@@ -20,9 +20,19 @@
  * center relative to the anchor and a radius, m: beyond it the kernel skips it), followed, for a spline, by
  * the segments that can reach the anchor's cell (SEG_WORDS each: a and b relative to the anchor
  * (m), zA, zB, the half-widths, the stations, the neighbors' unit directions, the grades past
- * the ends; the header's count is the segments packed), and for the other footprints by their
- * geometry (OP_GEOMETRY values, the center relative to the anchor, then the polygon's ring);
- * and the protected channel segments, CHANNEL_WORDS each: a and b (m), the widths at a and b.
+ * the ends; the header's count is the segments packed) and their runs (RUN_WORDS each per
+ * RUN_SEGMENTS segments: a sphere round their chords and their widest half-width), and for the
+ * other footprints by their geometry (OP_GEOMETRY values, the center relative to the anchor,
+ * then the polygon's ring); and the protected channel segments, CHANNEL_WORDS each: a and b
+ * (m), the widths at a and b.
+ *
+ * **Work** (WP-2.92a, D-564). A spline's walk skips a run whose sphere lies farther than the
+ * nearest segment found so far, the operator's reach, or (in the blend's passes and the free
+ * ends' hold) the band past the nearest within which a segment counts: each segment it skips is
+ * one the walk would have passed over or multiplied by exactly 1, so the heights keep their
+ * bits; the medial blend still weighs every segment within its band. The bounds stand a meter
+ * short of the true distance (RUN_SLACK) for float32. `anchorWork` bounds a vertex's visits from
+ * the packed lists, and the detail kernel splits a job's vertices into submissions by it.
  */
 import type { Vec3d } from '../../core/vec3d';
 import { CHANNEL_PROTECTION } from './channels';
@@ -44,8 +54,26 @@ import { NO_SURFACE, RIVER_SEGMENT_FIELDS } from '../riverIndex';
 
 /** Floats per spline segment record. */
 export const SEG_WORDS = 20;
+/**
+ * Segments per run (WP-2.92a): a spline's packed segments are grouped in runs of this many,
+ * each with a bounding sphere, so the kernel skips at once the runs that cannot reach a vertex
+ * instead of walking every segment the anchor's cell can reach.
+ */
+export const RUN_SEGMENTS = 8;
+/** Floats per run record: the center relative to the anchor (m), the radius, the widest half-width. */
+export const RUN_WORDS = 5;
+/** How far short of a run's true distance its bound stays (m), for float32's rounding. */
+export const RUN_SLACK = 1;
 /** Floats per channel segment record. */
 export const CHANNEL_WORDS = 8;
+
+/** What `packAnchorEdits` packs (everything by default): the detail kernel's probes (D-565). */
+export interface PackFilter {
+  /** Whether an operator is packed, by its footprint (FOOTPRINT_CODE) and layer (LAYER). */
+  keep?: (footprint: number, layer: number) => boolean;
+  /** False: no protected channel is packed. */
+  channels?: boolean;
+}
 
 /** Where one anchor's lists start in the chunk (floats) and how long they are. */
 export interface AnchorEdits {
@@ -63,17 +91,24 @@ export interface AnchorEdits {
 
 const f = (x: number) => (Number.isInteger(x) ? `${x}.0` : String(x));
 
-/**
- * WGSL of the edits. The including kernel declares `job: array<u32>` (the chunk's floats as
- * bits) and `fn jf(i: u32) -> f32 { return bitcast<f32>(job[i]); }`. Positions are in meters
- * relative to the anchor; `at` and the counts come from the anchor's `AnchorEdits`, offset by
- * the chunk's start in `job`.
- */
-export const EDITS_WGSL = /* wgsl */ `
+/** The edits' functions without loops: both walks share them. */
+const EDIT_HELPERS_WGSL = /* wgsl */ `
 const E_BOUND = ${OP_HEAD + OP_PARAMS}u;
 const E_HEAD = ${OP_HEAD + OP_PARAMS + 4}u;
 const E_GEO = ${OP_GEOMETRY}u;
 const E_SEG = ${SEG_WORDS}u;
+const E_RUN = ${RUN_SEGMENTS}u;
+const E_RUN_WORDS = ${RUN_WORDS}u;
+fn eRuns(n: u32) -> u32 { return (n + E_RUN - 1u) / E_RUN; }
+// Run q of the spline at o (n segments, WP-2.92a): the least distance from p to its chords
+// (m), and the least signed distance, each a slack short of float32's rounding.
+fn eRunFar(p: vec3f, o: u32, n: u32, q: u32) -> f32 {
+  let r = o + E_HEAD + n * E_SEG + q * E_RUN_WORDS;
+  return length(p - vec3f(jf(r), jf(r + 1u), jf(r + 2u))) - jf(r + 3u) - ${f(RUN_SLACK)};
+}
+fn eRunLow(p: vec3f, o: u32, n: u32, q: u32) -> f32 {
+  return eRunFar(p, o, n, q) - jf(o + E_HEAD + n * E_SEG + q * E_RUN_WORDS + 4u);
+}
 fn eSmooth(a: f32, b: f32, x: f32) -> f32 {
   if (b <= a) { return select(1.0, 0.0, x < a); }
   let t = clamp((x - a) / (b - a), 0.0, 1.0);
@@ -110,7 +145,7 @@ fn eBlend(code: f32, e: f32, t: f32, w: f32, k: f32) -> f32 {
 // An operator record's length (floats).
 fn eOpLen(o: u32) -> u32 {
   let n = u32(jf(o + 3u));
-  if (jf(o) == ${f(FOOTPRINT_CODE.spline)}) { return E_HEAD + n * E_SEG; }
+  if (jf(o) == ${f(FOOTPRINT_CODE.spline)}) { return E_HEAD + n * E_SEG + eRuns(n) * E_RUN_WORDS; }
   return E_HEAD + E_GEO + 2u * n;
 }
 fn eFalloff(o: u32, sd: f32) -> f32 {
@@ -177,120 +212,10 @@ fn eTarget(g: ESeg, tk: f32, fill: f32, cut: f32, e: f32, base: f32, o: u32) -> 
   if (tk == ${f(TARGET_CODE.offset)}) { return e + jf(o + ${OP_HEAD}u); }
   return base;
 }
-// How much of a catch's hold the spline's free ends leave (EditStack.endHold).
-fn eEndHold(p: vec3f, o: u32, k0: u32, k1: u32, fade: f32, run: f32, far: f32) -> f32 {
-  let near = far + ${f(CATCH.endMax)};
-  var hold = 1.0;
-  for (var k = k0; k < k1; k++) {
-    let r = o + E_HEAD + k * E_SEG;
-    let free0 = all(eVec(r + 12u) == vec3f(0.0));
-    let free1 = all(eVec(r + 15u) == vec3f(0.0));
-    if (!free0 && !free1) { continue; }
-    let u = eVec(r + 3u) - eVec(r);
-    let len = length(u);
-    if (!(len > 0.0)) { continue; }
-    if (free0) {
-      let q = p - eVec(r);
-      hold *= 1.0 - eSmooth(fade - run, fade, -dot(q, u) / len) * (1.0 - eSmooth(near, near + 1.0, length(q)));
-    }
-    if (free1) {
-      let q = p - eVec(r + 3u);
-      hold *= 1.0 - eSmooth(fade - run, fade, dot(q, u) / len) * (1.0 - eSmooth(near, near + 1.0, length(q)));
-    }
-  }
-  return hold;
-}
-// A spline operator (EditStack.spline): the medial blend of its branches, its shoulder and catch.
-fn eSpline(p: vec3f, e: f32, base: f32, o: u32, k0: u32, k1: u32) -> EOut {
-  let s0 = o + E_HEAD;
-  var sdMin = 3.0e38;
-  for (var k = k0; k < k1; k++) { sdMin = min(sdMin, eSegSd(p, s0 + k * E_SEG)); }
-  let outer = jf(o + 5u);
-  let catchOuter = jf(o + 11u);
-  if (!(sdMin < max(outer, catchOuter))) { return EOut(0.0, 0.0, 0.0); }
-  let band = ${f(MEDIAL.base)} + ${f(MEDIAL.share)} * max(0.0, sdMin);
-  let tk = jf(o + 8u);
-  let fill = jf(o + 9u);
-  let cut = jf(o + 10u);
-  // Pass 2: the mean target within the widest band (D-518).
-  let wide = band + ${f(MEDIAL.spreadMax)};
-  var w0 = 0.0;
-  var t0 = 0.0;
-  for (var k = k0; k < k1; k++) {
-    let r = s0 + k * E_SEG;
-    if (eSegSd(p, r) >= sdMin + wide) { continue; }
-    let g = eSeg(p, r);
-    if (g.sd >= sdMin + wide) { continue; }
-    let w = (1.0 - eSmooth(0.0, 1.0, (g.sd - sdMin) / wide)) * max(${f(MEDIAL.floor)}, eGate(p, r, g, -1.0));
-    if (w <= 0.0) { continue; }
-    w0 += w;
-    t0 += w * eTarget(g, tk, fill, cut, e, base, o);
-  }
-  if (!(w0 > 0.0)) { return EOut(0.0, 0.0, 0.0); }
-  t0 /= w0;
-  // Pass 3: each candidate's band widened by its target's distance from the mean.
-  var sw = 0.0;
-  var st = 0.0;
-  var ss = 0.0;
-  var shw = 0.0;
-  for (var k = k0; k < k1; k++) {
-    let r = s0 + k * E_SEG;
-    if (eSegSd(p, r) >= sdMin + band + ${f(MEDIAL.spreadMax)}) { continue; }
-    let g = eSeg(p, r);
-    let t = eTarget(g, tk, fill, cut, e, base, o);
-    let own = band + min(${f(MEDIAL.spread)} * abs(t - t0), ${f(MEDIAL.spreadMax)});
-    if (g.sd >= sdMin + own) { continue; }
-    let w = (1.0 - eSmooth(0.0, 1.0, (g.sd - sdMin) / own)) * max(${f(MEDIAL.floor)}, eGate(p, r, g, own - band));
-    if (w <= 0.0) { continue; }
-    sw += w;
-    st += w * t;
-    ss += w * g.s;
-    shw += w * g.hw;
-  }
-  if (!(sw > 0.0)) { return EOut(0.0, 0.0, 0.0); }
-  let goal = st / sw;
-  var weight = eFalloff(o, sdMin);
-  if (catchOuter > outer && tk == ${f(TARGET_CODE.profile)} && fill > 0.0 && sdMin > 0.0) {
-    let catchFade = jf(o + 12u);
-    let held = eSmooth(${f(CATCH.lo)}, ${f(CATCH.hi)}, abs(goal - e)) *
-      (1.0 - eSmooth(catchOuter - catchFade, catchOuter, sdMin)) *
-      eEndHold(p, o, k0, k1, catchFade, max(catchFade, min(${f(CATCH.endMax)}, abs(goal - e))), max(outer, catchOuter));
-    weight = max(weight, held);
-  }
-  let rampLen = jf(o + 15u);
-  if (rampLen > 0.0) {
-    let s = ss / sw;
-    weight *= eSmooth(0.0, rampLen, s - jf(o + 13u)) * eSmooth(0.0, rampLen, jf(o + 14u) - s);
-  }
-  var cover = 0.0;
-  let cc = jf(o + 16u);
-  if (cc == ${f(COVER_CODE.edge)}) { cover = 1.0 - eSmooth(0.0, max(2.0, 0.5 * shw / sw), sdMin); }
-  else if (cc == ${f(COVER_CODE.weight)}) { cover = weight; }
-  return EOut(goal, weight, cover);
-}
-// The signed distance from (x, y) to the polygon of n corners at \`at\`.
-fn ePolygon(at: u32, n: u32, x: f32, y: f32) -> f32 {
-  var best = 3.0e38;
-  var inside = false;
-  var j = n - 1u;
-  for (var i = 0u; i < n; i++) {
-    let xi = jf(at + 2u * i);
-    let yi = jf(at + 2u * i + 1u);
-    let xj = jf(at + 2u * j);
-    let yj = jf(at + 2u * j + 1u);
-    let ex = xi - xj;
-    let ey = yi - yj;
-    let wx = x - xj;
-    let wy = y - yj;
-    let l2 = ex * ex + ey * ey;
-    var t = 0.0;
-    if (l2 > 0.0) { t = clamp((wx * ex + wy * ey) / l2, 0.0, 1.0); }
-    best = min(best, length(vec2f(wx - t * ex, wy - t * ey)));
-    if ((yi > y) != (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) { inside = !inside; }
-    j = i;
-  }
-  return select(best, -best, inside);
-}
+`;
+
+/** A polygon, disc or capsule operator, and any operator (`eOp`): both walks share them. */
+const EDIT_SHAPE_WGSL = /* wgsl */ `
 // A polygon, disc or capsule operator (EditStack.shape).
 fn eShape(p: vec3f, e: f32, base: f32, o: u32) -> EOut {
   let g = o + E_HEAD;
@@ -337,11 +262,160 @@ fn eShape(p: vec3f, e: f32, base: f32, o: u32) -> EOut {
   return EOut(goal, w, select(0.0, w, jf(o + 16u) == ${f(COVER_CODE.weight)}));
 }
 fn eOp(p: vec3f, e: f32, base: f32, o: u32) -> EOut {
+  eTally(1u);
   // The packed operator's bounding sphere (packAnchorEdits): beyond it, it adds nothing.
   if (length(p - eVec(o + E_BOUND)) > jf(o + E_BOUND + 3u)) { return EOut(0.0, 0.0, 0.0); }
-  if (jf(o) == ${f(FOOTPRINT_CODE.spline)}) { return eSpline(p, e, base, o, 0u, u32(jf(o + 3u))); }
+  if (jf(o) == ${f(FOOTPRINT_CODE.spline)}) { return eSpline(p, e, base, o); }
   return eShape(p, e, base, o);
 }
+`;
+
+/** The walk over the lists: loops over the runs and segments, an `eOp` per layer. */
+const EDIT_WALK_WGSL = /* wgsl */ `
+// How much of a catch's hold the spline's free ends leave (EditStack.endHold).
+fn eEndHold(p: vec3f, o: u32, fade: f32, run: f32, far: f32) -> f32 {
+  let near = far + ${f(CATCH.endMax)};
+  var hold = 1.0;
+  let n = u32(jf(o + 3u));
+  for (var u0 = 0u; u0 < eRuns(n); u0++) {
+  // Past near + 1 m of a run's every end, each of its factors is exactly 1.
+  eTally(1u);
+  if (eRunFar(p, o, n, u0) >= near + 1.0) { continue; }
+  for (var k = u0 * E_RUN; k < min(n, (u0 + 1u) * E_RUN); k++) {
+    eTally(1u);
+    let r = o + E_HEAD + k * E_SEG;
+    let free0 = all(eVec(r + 12u) == vec3f(0.0));
+    let free1 = all(eVec(r + 15u) == vec3f(0.0));
+    if (!free0 && !free1) { continue; }
+    let u = eVec(r + 3u) - eVec(r);
+    let len = length(u);
+    if (!(len > 0.0)) { continue; }
+    if (free0) {
+      let q = p - eVec(r);
+      hold *= 1.0 - eSmooth(fade - run, fade, -dot(q, u) / len) * (1.0 - eSmooth(near, near + 1.0, length(q)));
+    }
+    if (free1) {
+      let q = p - eVec(r + 3u);
+      hold *= 1.0 - eSmooth(fade - run, fade, dot(q, u) / len) * (1.0 - eSmooth(near, near + 1.0, length(q)));
+    }
+  }
+  }
+  return hold;
+}
+// A spline operator (EditStack.spline): the medial blend of its branches, its shoulder and catch.
+fn eSpline(p: vec3f, e: f32, base: f32, o: u32) -> EOut {
+  let s0 = o + E_HEAD;
+  let n = u32(jf(o + 3u));
+  let runs = eRuns(n);
+  let outer = jf(o + 5u);
+  let catchOuter = jf(o + 11u);
+  let reach = max(outer, catchOuter);
+  // Pass 1: the nearest segment. A run that cannot come nearer than the nearest so far, or
+  // within the operator's reach, changes nothing: where nothing is within reach the operator
+  // adds nothing, and otherwise the nearest lies in a run that is walked.
+  var sdMin = 3.0e38;
+  for (var u0 = 0u; u0 < runs; u0++) {
+    eTally(1u);
+    if (eRunLow(p, o, n, u0) >= min(sdMin, reach)) { continue; }
+    for (var k = u0 * E_RUN; k < min(n, (u0 + 1u) * E_RUN); k++) { eTally(1u); sdMin = min(sdMin, eSegSd(p, s0 + k * E_SEG)); }
+  }
+  if (!(sdMin < reach)) { return EOut(0.0, 0.0, 0.0); }
+  let band = ${f(MEDIAL.base)} + ${f(MEDIAL.share)} * max(0.0, sdMin);
+  let tk = jf(o + 8u);
+  let fill = jf(o + 9u);
+  let cut = jf(o + 10u);
+  // Pass 2: the mean target within the widest band (D-518).
+  let wide = band + ${f(MEDIAL.spreadMax)};
+  var w0 = 0.0;
+  var t0 = 0.0;
+  // Passes 2 and 3 skip every segment past sdMin + wide: so a run that cannot come nearer.
+  for (var u0 = 0u; u0 < runs; u0++) {
+  eTally(1u);
+  if (eRunLow(p, o, n, u0) >= sdMin + wide) { continue; }
+  for (var k = u0 * E_RUN; k < min(n, (u0 + 1u) * E_RUN); k++) {
+    eTally(1u);
+    let r = s0 + k * E_SEG;
+    if (eSegSd(p, r) >= sdMin + wide) { continue; }
+    let g = eSeg(p, r);
+    if (g.sd >= sdMin + wide) { continue; }
+    let w = (1.0 - eSmooth(0.0, 1.0, (g.sd - sdMin) / wide)) * max(${f(MEDIAL.floor)}, eGate(p, r, g, -1.0));
+    if (w <= 0.0) { continue; }
+    w0 += w;
+    t0 += w * eTarget(g, tk, fill, cut, e, base, o);
+  }
+  }
+  if (!(w0 > 0.0)) { return EOut(0.0, 0.0, 0.0); }
+  t0 /= w0;
+  // Pass 3: each candidate's band widened by its target's distance from the mean.
+  var sw = 0.0;
+  var st = 0.0;
+  var ss = 0.0;
+  var shw = 0.0;
+  for (var u0 = 0u; u0 < runs; u0++) {
+  eTally(1u);
+  if (eRunLow(p, o, n, u0) >= sdMin + wide) { continue; }
+  for (var k = u0 * E_RUN; k < min(n, (u0 + 1u) * E_RUN); k++) {
+    eTally(1u);
+    let r = s0 + k * E_SEG;
+    if (eSegSd(p, r) >= sdMin + band + ${f(MEDIAL.spreadMax)}) { continue; }
+    let g = eSeg(p, r);
+    let t = eTarget(g, tk, fill, cut, e, base, o);
+    let own = band + min(${f(MEDIAL.spread)} * abs(t - t0), ${f(MEDIAL.spreadMax)});
+    if (g.sd >= sdMin + own) { continue; }
+    let w = (1.0 - eSmooth(0.0, 1.0, (g.sd - sdMin) / own)) * max(${f(MEDIAL.floor)}, eGate(p, r, g, own - band));
+    if (w <= 0.0) { continue; }
+    sw += w;
+    st += w * t;
+    ss += w * g.s;
+    shw += w * g.hw;
+  }
+  }
+  if (!(sw > 0.0)) { return EOut(0.0, 0.0, 0.0); }
+  let goal = st / sw;
+  var weight = eFalloff(o, sdMin);
+  if (catchOuter > outer && tk == ${f(TARGET_CODE.profile)} && fill > 0.0 && sdMin > 0.0) {
+    let catchFade = jf(o + 12u);
+    let held = eSmooth(${f(CATCH.lo)}, ${f(CATCH.hi)}, abs(goal - e)) *
+      (1.0 - eSmooth(catchOuter - catchFade, catchOuter, sdMin)) *
+      eEndHold(p, o, catchFade, max(catchFade, min(${f(CATCH.endMax)}, abs(goal - e))), max(outer, catchOuter));
+    weight = max(weight, held);
+  }
+  let rampLen = jf(o + 15u);
+  if (rampLen > 0.0) {
+    let s = ss / sw;
+    weight *= eSmooth(0.0, rampLen, s - jf(o + 13u)) * eSmooth(0.0, rampLen, jf(o + 14u) - s);
+  }
+  var cover = 0.0;
+  let cc = jf(o + 16u);
+  if (cc == ${f(COVER_CODE.edge)}) { cover = 1.0 - eSmooth(0.0, max(2.0, 0.5 * shw / sw), sdMin); }
+  else if (cc == ${f(COVER_CODE.weight)}) { cover = weight; }
+  return EOut(goal, weight, cover);
+}
+// The signed distance from (x, y) to the polygon of n corners at \`at\`.
+fn ePolygon(at: u32, n: u32, x: f32, y: f32) -> f32 {
+  var best = 3.0e38;
+  var inside = false;
+  var j = n - 1u;
+  for (var i = 0u; i < n; i++) {
+    eTally(1u);
+    let xi = jf(at + 2u * i);
+    let yi = jf(at + 2u * i + 1u);
+    let xj = jf(at + 2u * j);
+    let yj = jf(at + 2u * j + 1u);
+    let ex = xi - xj;
+    let ey = yi - yj;
+    let wx = x - xj;
+    let wy = y - yj;
+    let l2 = ex * ex + ey * ey;
+    var t = 0.0;
+    if (l2 > 0.0) { t = clamp((wx * ex + wy * ey) / l2, 0.0, 1.0); }
+    best = min(best, length(vec2f(wx - t * ex, wy - t * ey)));
+    if ((yi > y) != (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) { inside = !inside; }
+    j = i;
+  }
+  return select(best, -best, inside);
+}
+${EDIT_SHAPE_WGSL}
 // The formations: painted by priority, lowest first, each priority's mean over the ground so
 // far in proportion to W = 1 − Π(1 − w) (EditStack.paint).
 fn ePaint(p: vec3f, h: f32, base: f32, at: u32, count: u32) -> f32 {
@@ -398,6 +472,7 @@ fn eMinMax(p: vec3f, e: f32, base: f32, at: u32, count: u32) -> f32 {
 fn eHold(p: vec3f, at: u32, count: u32) -> f32 {
   var hold = 0.0;
   for (var s = 0u; s < count; s++) {
+    eTally(1u);
     let r = at + s * ${CHANNEL_WORDS}u;
     let n = eNearest(p, eVec(r), eVec(r + 3u));
     let w = jf(r + 6u) + (jf(r + 7u) - jf(r + 6u)) * n.y;
@@ -440,6 +515,274 @@ fn editCover(p: vec3f, e: EditLists) -> f32 {
 }
 `;
 
+/**
+ * The flat walk (D-565 (b), `?detailWgsl=flat`): the same arithmetic in the same order as
+ * EDIT_WALK_WGSL, written for compilers that may stumble over the loops of the other. One
+ * `eOp` call site (a loop over the four layers instead of an `eMinMax` or `ePaint` per layer
+ * and four `eCoverOf`), one `editWalk` the kernel calls from one site for both the height and
+ * the cover; each spline pass a single loop over its segments with the run's test at the
+ * run's first segment (instead of a loop over the runs round a loop over their segments); no
+ * `continue`, no `break` (a test turned round into an `if` round the rest of the body, the
+ * channels' early stop into the loop's condition); no function-scope array. The loop bounds
+ * are the packed counts, fixed before each loop.
+ */
+const EDIT_FLAT_WGSL = /* wgsl */ `
+// How much of a catch's hold the spline's free ends leave (EditStack.endHold).
+fn eEndHold(p: vec3f, o: u32, fade: f32, run: f32, far: f32) -> f32 {
+  let near = far + ${f(CATCH.endMax)};
+  var hold = 1.0;
+  let n = u32(jf(o + 3u));
+  var skip = false;
+  for (var k = 0u; k < n; k++) {
+    // Past near + 1 m of a run's every end, each of its factors is exactly 1.
+    if (k % E_RUN == 0u) { eTally(1u); skip = eRunFar(p, o, n, k / E_RUN) >= near + 1.0; }
+    if (!skip) {
+      eTally(1u);
+      let r = o + E_HEAD + k * E_SEG;
+      let free0 = all(eVec(r + 12u) == vec3f(0.0));
+      let free1 = all(eVec(r + 15u) == vec3f(0.0));
+      let u = eVec(r + 3u) - eVec(r);
+      let len = length(u);
+      if ((free0 || free1) && len > 0.0) {
+        if (free0) {
+          let q = p - eVec(r);
+          hold *= 1.0 - eSmooth(fade - run, fade, -dot(q, u) / len) * (1.0 - eSmooth(near, near + 1.0, length(q)));
+        }
+        if (free1) {
+          let q = p - eVec(r + 3u);
+          hold *= 1.0 - eSmooth(fade - run, fade, dot(q, u) / len) * (1.0 - eSmooth(near, near + 1.0, length(q)));
+        }
+      }
+    }
+  }
+  return hold;
+}
+// A spline operator (EditStack.spline): the medial blend of its branches, its shoulder and catch.
+fn eSpline(p: vec3f, e: f32, base: f32, o: u32) -> EOut {
+  let s0 = o + E_HEAD;
+  let n = u32(jf(o + 3u));
+  let outer = jf(o + 5u);
+  let catchOuter = jf(o + 11u);
+  let reach = max(outer, catchOuter);
+  // Pass 1: the nearest segment, a run skipped where it cannot come nearer (EDIT_WALK_WGSL).
+  var sdMin = 3.0e38;
+  var skip = false;
+  for (var k = 0u; k < n; k++) {
+    if (k % E_RUN == 0u) { eTally(1u); skip = eRunLow(p, o, n, k / E_RUN) >= min(sdMin, reach); }
+    if (!skip) { eTally(1u); sdMin = min(sdMin, eSegSd(p, s0 + k * E_SEG)); }
+  }
+  if (!(sdMin < reach)) { return EOut(0.0, 0.0, 0.0); }
+  let band = ${f(MEDIAL.base)} + ${f(MEDIAL.share)} * max(0.0, sdMin);
+  let tk = jf(o + 8u);
+  let fill = jf(o + 9u);
+  let cut = jf(o + 10u);
+  // Pass 2: the mean target within the widest band (D-518).
+  let wide = band + ${f(MEDIAL.spreadMax)};
+  var w0 = 0.0;
+  var t0 = 0.0;
+  for (var k = 0u; k < n; k++) {
+    if (k % E_RUN == 0u) { eTally(1u); skip = eRunLow(p, o, n, k / E_RUN) >= sdMin + wide; }
+    if (!skip) {
+      eTally(1u);
+      let r = s0 + k * E_SEG;
+      if (!(eSegSd(p, r) >= sdMin + wide)) {
+        let g = eSeg(p, r);
+        if (!(g.sd >= sdMin + wide)) {
+          let w = (1.0 - eSmooth(0.0, 1.0, (g.sd - sdMin) / wide)) * max(${f(MEDIAL.floor)}, eGate(p, r, g, -1.0));
+          if (!(w <= 0.0)) {
+            w0 += w;
+            t0 += w * eTarget(g, tk, fill, cut, e, base, o);
+          }
+        }
+      }
+    }
+  }
+  if (!(w0 > 0.0)) { return EOut(0.0, 0.0, 0.0); }
+  t0 /= w0;
+  // Pass 3: each candidate's band widened by its target's distance from the mean.
+  var sw = 0.0;
+  var st = 0.0;
+  var ss = 0.0;
+  var shw = 0.0;
+  for (var k = 0u; k < n; k++) {
+    if (k % E_RUN == 0u) { eTally(1u); skip = eRunLow(p, o, n, k / E_RUN) >= sdMin + wide; }
+    if (!skip) {
+      eTally(1u);
+      let r = s0 + k * E_SEG;
+      if (!(eSegSd(p, r) >= sdMin + band + ${f(MEDIAL.spreadMax)})) {
+        let g = eSeg(p, r);
+        let t = eTarget(g, tk, fill, cut, e, base, o);
+        let own = band + min(${f(MEDIAL.spread)} * abs(t - t0), ${f(MEDIAL.spreadMax)});
+        if (!(g.sd >= sdMin + own)) {
+          let w = (1.0 - eSmooth(0.0, 1.0, (g.sd - sdMin) / own)) * max(${f(MEDIAL.floor)}, eGate(p, r, g, own - band));
+          if (!(w <= 0.0)) {
+            sw += w;
+            st += w * t;
+            ss += w * g.s;
+            shw += w * g.hw;
+          }
+        }
+      }
+    }
+  }
+  if (!(sw > 0.0)) { return EOut(0.0, 0.0, 0.0); }
+  let goal = st / sw;
+  var weight = eFalloff(o, sdMin);
+  if (catchOuter > outer && tk == ${f(TARGET_CODE.profile)} && fill > 0.0 && sdMin > 0.0) {
+    let catchFade = jf(o + 12u);
+    let held = eSmooth(${f(CATCH.lo)}, ${f(CATCH.hi)}, abs(goal - e)) *
+      (1.0 - eSmooth(catchOuter - catchFade, catchOuter, sdMin)) *
+      eEndHold(p, o, catchFade, max(catchFade, min(${f(CATCH.endMax)}, abs(goal - e))), max(outer, catchOuter));
+    weight = max(weight, held);
+  }
+  let rampLen = jf(o + 15u);
+  if (rampLen > 0.0) {
+    let s = ss / sw;
+    weight *= eSmooth(0.0, rampLen, s - jf(o + 13u)) * eSmooth(0.0, rampLen, jf(o + 14u) - s);
+  }
+  var cover = 0.0;
+  let cc = jf(o + 16u);
+  if (cc == ${f(COVER_CODE.edge)}) { cover = 1.0 - eSmooth(0.0, max(2.0, 0.5 * shw / sw), sdMin); }
+  else if (cc == ${f(COVER_CODE.weight)}) { cover = weight; }
+  return EOut(goal, weight, cover);
+}
+// The signed distance from (x, y) to the polygon of n corners at \`at\`.
+fn ePolygon(at: u32, n: u32, x: f32, y: f32) -> f32 {
+  var best = 3.0e38;
+  var inside = false;
+  var j = n - 1u;
+  for (var i = 0u; i < n; i++) {
+    eTally(1u);
+    let xi = jf(at + 2u * i);
+    let yi = jf(at + 2u * i + 1u);
+    let xj = jf(at + 2u * j);
+    let yj = jf(at + 2u * j + 1u);
+    let ex = xi - xj;
+    let ey = yi - yj;
+    let wx = x - xj;
+    let wy = y - yj;
+    let l2 = ex * ex + ey * ey;
+    var t = 0.0;
+    if (l2 > 0.0) { t = clamp((wx * ex + wy * ey) / l2, 0.0, 1.0); }
+    best = min(best, length(vec2f(wx - t * ex, wy - t * ey)));
+    if ((yi > y) != (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) { inside = !inside; }
+    j = i;
+  }
+  return select(best, -best, inside);
+}
+${EDIT_SHAPE_WGSL}
+// How strongly the ground is held to its carved height inside a channel (channelHold): the
+// loop stops once the hold is whole, as the other walk's break.
+fn eHold(p: vec3f, at: u32, count: u32) -> f32 {
+  var hold = 0.0;
+  for (var s = 0u; s < count && !(hold >= 1.0); s++) {
+    eTally(1u);
+    let r = at + s * ${CHANNEL_WORDS}u;
+    let n = eNearest(p, eVec(r), eVec(r + 3u));
+    let w = jf(r + 6u) + (jf(r + 7u) - jf(r + 6u)) * n.y;
+    let zone = 0.5 * w + max(${f(CHANNEL_PROTECTION.minBank)}, ${f(CHANNEL_PROTECTION.bankShare)} * w);
+    if (!(n.x >= zone + ${f(CHANNEL_PROTECTION.fade)})) {
+      hold = max(hold, 1.0 - eSmooth(zone, zone + ${f(CHANNEL_PROTECTION.fade)}, n.x));
+    }
+  }
+  return hold;
+}
+// The edited height (EditStack.evaluate) of ground h > 0, or with \`cover\` how much of the
+// ground is bare formation (EditStack.cover): the four layers in one loop round one \`eOp\`,
+// layer 2 painted by priority (ePaint), the others min-max (eMinMax), then protection.
+fn editWalk(p: vec3f, h: f32, e: EditLists, cover: bool) -> f32 {
+  var res = h;
+  var c = 0.0;
+  for (var layer = 0u; layer < 4u; layer++) {
+    var at = e.nudgeAt;
+    var count = e.nudges;
+    if (layer == 1u) { at = e.formAt; count = e.forms; }
+    else if (layer == 2u) { at = e.gradeAt; count = e.grades; }
+    else if (layer == 3u) { at = e.holdAt; count = e.holds; }
+    let paint = layer == 1u && !cover;
+    let input = res;
+    var lo = 0.0;
+    var hi = 0.0;
+    var add = 0.0;
+    var num = 0.0;
+    var den = 0.0;
+    var keep = 1.0;
+    var prio = -3.0e38;
+    var start = res;
+    var o = at;
+    for (var i = 0u; i < count; i++) {
+      if (paint) {
+        let pr = jf(o + 2u);
+        if (pr != prio) {
+          if (den > 0.0) { res += (1.0 - keep) * (num / den - res); }
+          num = 0.0;
+          den = 0.0;
+          keep = 1.0;
+          prio = pr;
+          start = res;
+        }
+      }
+      if (!cover || jf(o + 16u) != ${f(COVER_CODE.none)}) {
+        var eIn = input;
+        var base = h;
+        if (paint) { eIn = start; }
+        if (cover) { eIn = 0.0; base = 0.0; }
+        let out = eOp(p, eIn, base, o);
+        if (cover) {
+          c = max(c, out.c);
+        } else if (out.w > 0.0) {
+          if (paint) {
+            let goal = eBlend(jf(o + 1u), start, out.t, 1.0, jf(o + 7u));
+            num += out.w * goal;
+            den += out.w;
+            keep *= 1.0 - out.w;
+          } else {
+            let code = jf(o + 1u);
+            let r = eBlend(code, input, out.t, out.w, jf(o + 7u)) - input;
+            if (code == ${f(BLEND_CODE.add)}) { add += r; }
+            else if (r < 0.0) { lo = min(lo, r); }
+            else { hi = max(hi, r); }
+          }
+        }
+      }
+      o += eOpLen(o);
+    }
+    if (!cover && count > 0u) {
+      if (paint) {
+        if (den > 0.0) { res += (1.0 - keep) * (num / den - res); }
+      } else {
+        res = input + lo + hi + add;
+      }
+    }
+  }
+  if (cover) { return c; }
+  if (res > h && e.channels > 0u) {
+    let hold = eHold(p, e.channelAt, e.channels);
+    if (hold > 0.0) { res -= hold * (res - h); }
+  }
+  return res;
+}
+`;
+
+/**
+ * WGSL of the edits. The including kernel declares `job: array<u32>` (the chunk's floats as
+ * bits), `fn jf(i: u32) -> f32 { return bitcast<f32>(job[i]); }` and `fn eTally(n: u32)`,
+ * which the walk calls once per operator header, spline segment, ring corner and channel
+ * segment it visits (empty but for the counts of WP-2.92a: detailKernel.ts, `DetailOptions.tally`).
+ * Positions are in meters relative to the anchor; `at` and the counts come from the anchor's
+ * `AnchorEdits`, offset by the chunk's start in `job`. It defines `editHeight(p, h, lists)`
+ * and `editCover(p, lists)`.
+ */
+export const EDITS_WGSL = EDIT_HELPERS_WGSL + EDIT_WALK_WGSL;
+
+/**
+ * The same edits as EDITS_WGSL in the flat walk (D-565 (b), `?detailWgsl=flat`): it defines
+ * `editWalk(p, h, lists, cover)` instead, the edited height of ground h > 0 or, with `cover`,
+ * the cover, so the kernel can call it from one site. The same bits on lavapipe
+ * (tests/gpu/detailKernel.test.ts).
+ */
+export const EDITS_FLAT_WGSL = EDIT_HELPERS_WGSL + EDIT_FLAT_WGSL;
+
 /** WGSL of the struct `editHeight` and `editCover` take: one anchor's lists, offsets in `job`. */
 export const EDIT_LISTS_WGSL = /* wgsl */ `
 struct EditLists { nudgeAt: u32, nudges: u32, formAt: u32, forms: u32, gradeAt: u32, grades: u32, holdAt: u32, holds: u32, channelAt: u32, channels: u32 };
@@ -471,12 +814,18 @@ function chordDistance(
  * Packs the edits of `lists` (one tile's) for each anchor (unit directions) into one float
  * chunk: each piece that can reach a point within `reach` m of the anchor, positions relative
  * to the anchor in meters, subtracted in float64. Returns the chunk and each anchor's offsets.
+ * `cull` false gives every run an endless radius, so the kernel walks every segment (the
+ * reference the culling is tested against; WP-2.92a). `only` leaves pieces out, for the
+ * detail kernel's probes (`?detailProbe`, D-565): the operators it does not `keep` (by
+ * footprint code and layer) and, with `channels` false, the protected channels.
  */
 export function packAnchorEdits(
   edits: TerrainEdits,
   lists: TileEditLists,
   anchors: readonly Readonly<Vec3d>[],
   reach: number,
+  cull = true,
+  only: PackFilter = {},
 ): { data: Float32Array; anchors: AnchorEdits[] } {
   const stack = edits.stack;
   const R = stack.radius;
@@ -484,7 +833,7 @@ export function packAnchorEdits(
   const seg = stack.seg;
   const channels = stack.channels?.segments ?? null;
   const CF = channels?.fields ?? RIVER_SEGMENT_FIELDS;
-  const channelIds = channels ? lists.channels() : [];
+  const channelIds = channels && only.channels !== false ? lists.channels() : [];
   const pieces = lists.pieces;
   const out: number[] = [];
   const rel = (x: number, y: number, z: number, a: Readonly<Vec3d>) =>
@@ -506,6 +855,7 @@ export function packAnchorEdits(
       for (const g of groups) {
         if (stack.opLayer[g.op] !== layer) continue;
         const o = stack.opAt[g.op]!;
+        if (only.keep && !only.keep(ops[o]!, layer)) continue;
         const far = stack.opReach[g.op]! + reach;
         const head = Array.from(ops.subarray(o, o + OP_HEAD + OP_PARAMS));
         if (ops[o] === FOOTPRINT_CODE.spline) {
@@ -558,6 +908,37 @@ export function packAnchorEdits(
             rel(seg[q]!, seg[q + 1]!, seg[q + 2]!, a);
             rel(seg[q + 3]!, seg[q + 4]!, seg[q + 5]!, a);
             for (let k = 6; k <= 19; k++) out.push(seg[q + k]!);
+          }
+          // The runs (WP-2.92a): every RUN_SEGMENTS packed segments, the sphere round their
+          // ends (each chord lies within it) and their widest half-width.
+          for (let r0 = 0; r0 < near.length; r0 += RUN_SEGMENTS) {
+            const run = near.slice(r0, r0 + RUN_SEGMENTS);
+            let rx = 0;
+            let ry = 0;
+            let rz = 0;
+            for (const s of run) {
+              const q = s * SEG_FIELDS;
+              rx += seg[q]! + seg[q + 3]!;
+              ry += seg[q + 1]! + seg[q + 4]!;
+              rz += seg[q + 2]! + seg[q + 5]!;
+            }
+            rx /= 2 * run.length;
+            ry /= 2 * run.length;
+            rz /= 2 * run.length;
+            let rr = 0;
+            let hw = 0;
+            for (const s of run) {
+              const q = s * SEG_FIELDS;
+              for (const e of [0, 3])
+                rr = Math.max(
+                  rr,
+                  Math.hypot(seg[q + e]! - rx, seg[q + e + 1]! - ry, seg[q + e + 2]! - rz) * R,
+                );
+              hw = Math.max(hw, seg[q + 8]!, seg[q + 9]!);
+            }
+            rel(rx, ry, rz, a);
+            // Without `cull` (tests, ?detailCull=0) no run is ever skipped.
+            out.push(cull ? rr : 1e30, hw);
           }
         } else {
           const g0 = o + OP_HEAD + OP_PARAMS;
@@ -614,4 +995,47 @@ export function packAnchorEdits(
     };
   });
   return { data: Float32Array.from(out), anchors: result };
+}
+
+/**
+ * The most an anchor's lists can cost one vertex (WP-2.92a), in the visits `eTally` counts:
+ * `height` per `editHeight` call, `cover` per `editCover` call. Every operator header counts
+ * one; a spline's packed segments four times (the nearest pass, the mean, the blend, the free
+ * ends), a polygon's corners once, the channel segments once. The kernel's bounds (an
+ * operator's sphere, a run's) only ever visit less.
+ */
+export function anchorWork(data: Float32Array, e: AnchorEdits): { height: number; cover: number } {
+  let height = e.channels;
+  let cover = 0;
+  const walk = (at: number, count: number) => {
+    let o = at;
+    for (let i = 0; i < count; i++) {
+      const n = data[o + 3]!;
+      const spline = data[o] === FOOTPRINT_CODE.spline;
+      const w =
+        1 +
+        (spline
+          ? 4 * (n + Math.ceil(n / RUN_SEGMENTS))
+          : data[o] === FOOTPRINT_CODE.polygon
+            ? n
+            : 0);
+      height += w;
+      if (data[o + 16] !== COVER_CODE.none) cover += w;
+      o += opLength(data, o);
+    }
+  };
+  walk(e.nudgeAt, e.nudges);
+  walk(e.formAt, e.forms);
+  walk(e.gradeAt, e.grades);
+  walk(e.holdAt, e.holds);
+  return { height, cover };
+}
+
+/** A packed operator record's length (floats), as the kernel's `eOpLen`. */
+export function opLength(data: Float32Array, o: number): number {
+  const n = data[o + 3]!;
+  const head = OP_HEAD + OP_PARAMS + 4;
+  if (data[o] === FOOTPRINT_CODE.spline)
+    return head + n * SEG_WORDS + Math.ceil(n / RUN_SEGMENTS) * RUN_WORDS;
+  return head + OP_GEOMETRY + 2 * n;
 }

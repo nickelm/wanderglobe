@@ -99,6 +99,7 @@ import type { PageSummary } from '../../../world/gpu/tilePages';
 import type { AdoptBuffer } from '../../common/adoptBuffer';
 import { TileMeshKernel } from '../../common/terrain/meshKernel';
 import { canopyLanes, TileDetailKernel } from '../../common/terrain/detailKernel';
+import type { DetailOptions, DetailProbe, DetailWgsl } from '../../common/terrain/detailKernel';
 import { ClimateTexture } from '../../common/climateTexture';
 import { PlanetLighting, RAMP } from '../lighting/planetLighting';
 import { RiverShading, RiverStyle } from '../../common/water/riverShading';
@@ -435,6 +436,21 @@ export class TerrainRenderer {
   private kernel: TileMeshKernel | null = null;
   /** The finest tiles and those with edits on the GPU (WP-2.14b; `?detail=0` builds them on the CPU). */
   useDetailKernel = true;
+  /** The detail kernel's most edit visits per submission (WP-2.92a; null: DISPATCH_WORK). */
+  detailWork: number | null = null;
+  /** False: the detail kernel walks every spline segment (WP-2.92a's check). */
+  detailCull = true;
+  /** The detail kernel's edit WGSL (`?detailWgsl=flat`, D-565). */
+  detailWgsl: DetailWgsl = 'current';
+  /** The detail kernel's probes (`?detailProbe=`, D-565); none by default. */
+  detailProbes: DetailProbe[] = [];
+  /**
+   * Where the detail kernel logs (D-565): with it the pipelines are created asynchronously and
+   * the tiles stay on the CPU until they are ready; null: created at once, silently.
+   */
+  detailLog: ((line: string) => void) | null = null;
+  /** Counts the worlds the detail kernel was asked for, so a late pipeline is dropped. */
+  private detailGeneration = 0;
   private samplePool: TileSamplePool | null = null;
   private detailKernel: TileDetailKernel | null = null;
 
@@ -823,6 +839,8 @@ export class TerrainRenderer {
    */
   private detailed(t: TileKey): boolean {
     if (!this.detailKernel || !this.cut || this.mode !== 'biome') return false;
+    // The probe `deep` (D-565): only the levels below the bake, as with ?align=0.
+    if (this.detailProbes.includes('deep')) return t.level > MAX_BAKED_LEVEL;
     return t.level > MAX_BAKED_LEVEL || this.edited(t);
   }
 
@@ -1615,8 +1633,7 @@ export class TerrainRenderer {
         byKey ??= new Map(drawn.map((d) => [tileKeyString(d.tile), this.geomorph ? d.morph : 1]));
         const map = byKey;
         let worst = 0;
-        for (const d of tables.plugSamples(plug))
-          worst = Math.max(worst, this.drawnError(d, map));
+        for (const d of tables.plugSamples(plug)) worst = Math.max(worst, this.drawnError(d, map));
         if (this.insidePlugs.has(plug) || worst <= OPENING.collar) {
           accurate = true;
           this.collarStreak.delete(plug);
@@ -1777,6 +1794,7 @@ export class TerrainRenderer {
     this.kernel?.dispose();
     this.pool?.dispose();
     this.detailKernel?.dispose();
+    this.detailGeneration++;
     this.samplePool?.dispose();
     this.kernel = null;
     this.pool = null;
@@ -1797,7 +1815,7 @@ export class TerrainRenderer {
       if (this.cut && this.useDetailKernel) {
         this.samplePool = new TileSamplePool(world.synth.gpu, SAMPLE_CAPACITY);
         const R = world.radius;
-        this.detailKernel = new TileDetailKernel(world.synth.gpu, this.samplePool, this.pool, {
+        const opts: DetailOptions = {
           radius: R,
           reliefScale: world.reliefScale,
           detail: this.detail,
@@ -1805,7 +1823,36 @@ export class TerrainRenderer {
           edits: world.edits ?? null,
           octaves: (level) => renderDetailOctaves(level, R).length,
           geology: world.synth.geology,
-        });
+          dispatchWork: this.detailWork ?? undefined,
+          cull: this.detailCull,
+          wgsl: this.detailWgsl,
+          probes: this.detailProbes,
+          log: this.detailLog,
+        };
+        // The pipelines are created asynchronously and the CPU builds the tiles until they are
+        // ready: a blocking compile of the kernel (about 1.5 s on D3D12) during loading stalled
+        // Chrome's GPU process on Windows until its watchdog killed it (D-565, 2026-12-13).
+        const log = this.detailLog ?? (() => {});
+        const generation = this.detailGeneration;
+        const samplePool = this.samplePool;
+        TileDetailKernel.create(world.synth.gpu, samplePool, this.pool, opts).then(
+          (kernel) => {
+            if (this.detailGeneration !== generation || this.samplePool !== samplePool) {
+              kernel.dispose();
+              return;
+            }
+            if (this.detailProbes.includes('compile')) {
+              log(
+                'probe compile: the pipelines are created; the kernel is never dispatched, the CPU builds every tile',
+              );
+              kernel.dispose();
+              return;
+            }
+            this.detailKernel = kernel;
+            log('the kernel is on: the next tiles below the bake and with edits go to it');
+          },
+          () => log('the kernel stays off: the CPU builds every tile'),
+        );
       }
     }
     this.freePages = Array.from(

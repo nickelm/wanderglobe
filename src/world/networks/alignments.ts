@@ -47,6 +47,8 @@ export interface Alignments {
   /** Time the stage took (ms) and the tiles it synthesized. */
   ms: number;
   tiles: number;
+  /** The data tiles synthesized for the profile's ground (WP-2.93a); absent before generator 28. */
+  groundTiles?: number;
   /**
    * River crossings: CROSSING_FIELDS each (arc length along the
    * link, point, river index segment, width, span, deck elevation, |sin|), the
@@ -62,7 +64,7 @@ export interface Alignments {
 export function packAlignments(
   links: readonly AlignedLink[],
   radius: number,
-  stats: { ms: number; tiles: number },
+  stats: { ms: number; tiles: number; groundTiles?: number },
 ): Alignments {
   const sorted = [...links].sort((a, b) => a.id - b.id);
   const count = sorted.length;
@@ -90,6 +92,7 @@ export function packAlignments(
     unrouted: new Uint16Array(count),
     ms: stats.ms,
     tiles: stats.tiles,
+    groundTiles: stats.groundTiles ?? 0,
     crossings: new Float64Array(nc * CROSSING_FIELDS),
     crossingLink: new Int32Array(nc),
     crossingBridge: new Int32Array(nc).fill(-1),

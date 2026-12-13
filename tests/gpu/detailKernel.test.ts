@@ -274,7 +274,20 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
     };
   }
 
-  /** The kernel's slot for `t` and the CPU's, with its mesh. */
+  /** Where the flat walk's slot differs from the current one's: '' where nowhere. */
+  function flatDifference(a: Uint32Array, b: Uint32Array): string {
+    const f32 = (w: number) => new Float32Array(new Uint32Array([w]).buffer)[0]!;
+    let count = 0;
+    let first = '';
+    for (let k = 0; k < a.length; k++) {
+      if (a[k] === b[k]) continue;
+      if (count++ === 0)
+        first = `word ${k % CUT_VERTEX_WORDS} of vertex ${Math.floor(k / CUT_VERTEX_WORDS)}: ${f32(a[k]!)} against ${f32(b[k]!)}`;
+    }
+    return count === 0 ? '' : `${count} words differ, first ${first}`;
+  }
+
+  /** The kernel's slot for `t` (the current walk's, the same as the flat walk's) and the CPU's, with its mesh. */
   async function both(
     t: TileKey,
     data: TileData,
@@ -297,28 +310,37 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
     const m = buildTileMesh(t, { data, parentData: parent?.data ?? null }, opts);
     const cpuWords = packCutVertices(m);
     const cpu = slotValues(cpuWords);
-    const kernel = new TileDetailKernel(g!.grid.gpu, samples!, pages!, {
-      radius: R,
-      reliefScale: params.reliefScale,
-      detail,
-      zones: zoneShift!.table,
-      edits,
-      octaves: (level) => renderDetailOctaves(level, R).length,
-      geology: g!.geology,
-    });
-    const out = g!.grid.gpu.storage(SLOT_BYTES, 'test.slot');
     const lanes = canopyLanes(t, R, clear);
-    const summary = await kernel.build(
-      t,
-      { dataKey: data.key, dataSlot, parentPage: parent?.page ?? null },
-      out,
-      0,
-      lanes,
-    );
-    const slotWords = new Uint32Array(await g!.grid.gpu.read(out));
+    const run = async (wgsl: 'current' | 'flat') => {
+      const kernel = new TileDetailKernel(g!.grid.gpu, samples!, pages!, {
+        radius: R,
+        reliefScale: params.reliefScale,
+        detail,
+        zones: zoneShift!.table,
+        edits,
+        octaves: (level) => renderDetailOctaves(level, R).length,
+        geology: g!.geology,
+        wgsl,
+      });
+      const out = g!.grid.gpu.storage(SLOT_BYTES, 'test.slot');
+      const summary = await kernel.build(
+        t,
+        { dataKey: data.key, dataSlot, parentPage: parent?.page ?? null },
+        out,
+        0,
+        lanes,
+      );
+      const words = new Uint32Array(await g!.grid.gpu.read(out));
+      out.destroy();
+      kernel.dispose();
+      return { summary, words };
+    };
+    const { summary, words: slotWords } = await run('current');
+    // The flat walk (D-565 (b)) writes the same bits.
+    const flat = await run('flat');
+    expect(flatDifference(slotWords, flat.words)).toBe('');
+    expect(flat.summary).toEqual(summary);
     const slot = slotValues(slotWords);
-    out.destroy();
-    kernel.dispose();
     return {
       m,
       cpu,
@@ -706,6 +728,130 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
     );
     expect(now.length).toBeGreaterThan(10);
     expect(p90(now)).toBeLessThan(p90(before) / 3);
+  });
+
+  it('culls the runs and splits the submissions without changing a bit (WP-2.92a)', async () => {
+    const top = peak();
+    const d6 = tileForDirection(top, 6);
+    const [data] = await load([d6]);
+    // A road winding over 4 km round the peak: hundreds of segments in each anchor's lists.
+    const z0 = dataHeight(data!, top);
+    const pts: Vec3d[] = [];
+    for (let k = 0; k <= 400; k++) {
+      const u = k / 400;
+      pts.push(offsetPoint(top, 0.3, -2000 + 4000 * u, 300 * Math.sin(u * 6 * Math.PI), R));
+    }
+    const station = [0];
+    for (let i = 1; i < pts.length; i++)
+      station.push(station[i - 1]! + pts[i]!.distanceTo(pts[i - 1]!) * R);
+    const edits = new TerrainEdits({
+      radius: R,
+      operators: [
+        corridorOperator(
+          {
+            points: Float64Array.from(pts.flatMap((p) => [p.x, p.y, p.z])),
+            elevation: Float64Array.from(station.map((x) => z0 - 30 + 0.04 * x)),
+            halfWidth: 4,
+            fillRun: 1.5,
+            cutRun: 1,
+            reach: 40,
+            fade: 10,
+            priority: 2,
+          },
+          0,
+        ),
+      ],
+    });
+    const run = async (
+      t: TileKey,
+      o: { cull: boolean; dispatchWork: number; wgsl?: 'current' | 'flat' },
+    ): Promise<{ words: Uint32Array; visits: number; dispatches: number }> => {
+      const kernel = new TileDetailKernel(g!.grid.gpu, samples!, pages!, {
+        radius: R,
+        reliefScale: params.reliefScale,
+        detail,
+        zones: zoneShift!.table,
+        edits,
+        octaves: (level) => renderDetailOctaves(level, R).length,
+        geology: g!.geology,
+        tally: true,
+        ...o,
+      });
+      const out = g!.grid.gpu.storage(SLOT_BYTES, 'test.slot');
+      const sum = await kernel.build(t, { dataKey: d6, dataSlot: 0, parentPage: null }, out, 0);
+      const words = new Uint32Array(await g!.grid.gpu.read(out));
+      out.destroy();
+      kernel.dispose();
+      return { words, visits: sum.tally!.exact, dispatches: sum.tally!.dispatches };
+    };
+    for (const t of [d6, tileForDirection(top, 7), tileForDirection(top, 9)]) {
+      const walked = await run(t, { cull: false, dispatchWork: Infinity });
+      const culled = await run(t, { cull: true, dispatchWork: Infinity });
+      const split = await run(t, { cull: true, dispatchWork: 1e6 });
+      // The flat walk (D-565 (b)): the same bits and the same visits.
+      const flat = await run(t, { cull: true, dispatchWork: Infinity, wgsl: 'flat' });
+      expect(flatDifference(culled.words, flat.words)).toBe('');
+      expect(flat.visits).toBe(culled.visits);
+      expect(culled.dispatches).toBe(1);
+      expect(split.dispatches).toBeGreaterThan(1);
+      expect(culled.visits).toBeLessThan(walked.visits);
+      expect(split.visits).toBe(culled.visits);
+      let diff = 0;
+      for (let k = 0; k < walked.words.length; k++)
+        if (culled.words[k] !== walked.words[k] || split.words[k] !== walked.words[k]) diff++;
+      expect(diff).toBe(0);
+      console.log(
+        `L${t.level}: ${walked.visits} visits walked, ${culled.visits} culled; ${split.dispatches} submissions`,
+      );
+    }
+    // The probes' path (D-565): pipelines created asynchronously, the jobs logged, the bits
+    // the same; with `noedits` the lists are packed empty, so the slot is the unedited one.
+    const t = tileForDirection(top, 7);
+    const lines: string[] = [];
+    const base = {
+      radius: R,
+      reliefScale: params.reliefScale,
+      detail,
+      zones: zoneShift!.table,
+      octaves: (level: number) => renderDetailOctaves(level, R).length,
+      geology: g!.geology,
+      log: (line: string) => lines.push(line),
+    };
+    const slotOf = async (kernel: TileDetailKernel) => {
+      const out = g!.grid.gpu.storage(SLOT_BYTES, 'test.slot');
+      await kernel.build(t, { dataKey: d6, dataSlot: 0, parentPage: null }, out, 0);
+      const words = new Uint32Array(await g!.grid.gpu.read(out));
+      out.destroy();
+      kernel.dispose();
+      return words;
+    };
+    const probed = await slotOf(
+      await TileDetailKernel.create(g!.grid.gpu, samples!, pages!, {
+        ...base,
+        edits,
+        wgsl: 'flat',
+      }),
+    );
+    expect(
+      flatDifference((await run(t, { cull: true, dispatchWork: Infinity })).words, probed),
+    ).toBe('');
+    expect(lines.some((l) => l.startsWith('the main pipeline is ready'))).toBe(true);
+    expect(lines.some((l) => l.includes('the first with edits') && l.endsWith('dispatching'))).toBe(
+      true,
+    );
+    expect(lines.some((l) => l.endsWith('submitted'))).toBe(true);
+    expect(lines.some((l) => l.includes(': done, heights'))).toBe(true);
+    const plain = await slotOf(new TileDetailKernel(g!.grid.gpu, samples!, pages!, base));
+    const empty = await slotOf(
+      new TileDetailKernel(g!.grid.gpu, samples!, pages!, {
+        ...base,
+        edits,
+        probes: ['noedits'],
+        log: null,
+      }),
+    );
+    expect(flatDifference(plain, empty)).toBe('');
+    expect(flatDifference(plain, probed)).not.toBe('');
   });
 
   it('gives vertices two tiles share the same bits', async () => {

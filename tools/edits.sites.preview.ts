@@ -16,8 +16,9 @@
  *   tools/render.preview.ts numbers them, 2 × tunnel + end), its bore's length, the heading of
  *   its axis into the hill, and a note on the problem tunnels of P-042 (seed 1983's bores on
  *   links 268, 790 and 181, and each seed's longest);
- * - cutting: the deepest point of every run of road on the ground cut deeper than 5 m (all, for
- *   the screenshot set; the deepest twelve are `bench`, for the report's windows);
+ * - cutting: the deepest point of every run of road on the ground cut deeper than 5 m (the
+ *   deepest CUTS_MAX, 200 by default, for the screenshot set, D-562; the deepest twelve are
+ *   `bench`, for the report's windows);
  * - gorge: cuttings deeper than their class's deepest cut (15 m on a great road, 10 m on a cart
  *   road; D-503), the open cuts below a tunnel's least covered length (D-497, D-504; WP-2.93);
  * - junction: three meetings of a main road and a lesser one in cut or fill (P-042's defect 1);
@@ -209,7 +210,9 @@ it('lays out the edits’ benchmark sites', async () => {
       c.name = `${c.kind}${i}`;
       if (i < 12) c.bench = true;
     });
-    sites.push(...cuts);
+    // The deepest CUTS_MAX (200) only (WP-2.93a, D-562): on the drawn ground every seed has
+    // some 6,000 runs past 5 m, which made the file 8 MB; the count stays in `cuttings`.
+    sites.push(...cuts.slice(0, Number(env.CUTS_MAX ?? 200)));
 
     // The deepest cutting in each rock kind.
     const byRock = new Map<string, EditSite>();

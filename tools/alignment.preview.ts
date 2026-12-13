@@ -12,7 +12,10 @@
  * v8.serialize, for `ALIGNMENTS=path` in tools/render.preview.ts), LOAD=path
  * (measures a saved record instead of aligning: no GPU, no tiles),
  * ALIGN_TUNING='{"greed":1.5,"spacing":{"local":40}}', PLANS=path (also writes every link's plan,
- * the routed line and the ground along it, for tools/profile.preview.ts).
+ * the routed line and the ground along it, for tools/profile.preview.ts), ROUTER_GROUND=1 (the
+ * profile reads the router's level-5 ground, as generator 27 did, not the drawn ground at the
+ * plan's points, WP-2.93a), PROFILE_DETAIL=0 (the profile reads the level-6 data without the
+ * render detail, for D-560's comparison).
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { deserialize, serialize } from 'node:v8';
@@ -50,6 +53,11 @@ import {
 import type { LinkPlan } from '../src/world/networks/link';
 import { linkTasks } from '../src/world/networks/tasks';
 import { groundCover, tileHeightSampler } from '../src/world/networks/tileHeights';
+import {
+  drawnGroundSampler,
+  regroundPlan,
+  renderDetailNoise,
+} from '../src/world/networks/fineGround';
 import { taskRivers } from '../src/world/networks/riverCrossings';
 import { Vec3d } from '../src/core/vec3d';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
@@ -93,6 +101,12 @@ it('aligns the network of a world', async () => {
   let alignMs = 0;
   let missing = 0;
   let profileMs = 0;
+  let groundSampleMs = 0;
+  let groundSynthMs = 0;
+  let slowest = { ms: 0, id: -1 };
+  const planMs = new Map<number, number>();
+  const byTask = new Map(tasks.map((t) => [t.id, t]));
+  const detail = renderDetailNoise(params.seed);
   const plans: LinkPlan[] = [];
   const rows: string[] = [];
   let index = null as RiverIndex | null;
@@ -147,7 +161,7 @@ it('aligns the network of a world', async () => {
         return out;
       },
       rivers: env.RIVERS === '0' ? undefined : (keys) => taskRivers(rivers, keys, R),
-      run: (task, tiles, rivers) => {
+      plan: (task, tiles, rivers) => {
         const t0 = performance.now();
         const ground = tileHeightSampler(new Map(tiles));
         const plan = planLink(
@@ -161,17 +175,50 @@ it('aligns the network of a world', async () => {
           },
           R,
         );
+        missing += ground.missing();
+        planMs.set(plan.id, performance.now() - t0);
+        return Promise.resolve(plan);
+      },
+      // The profile's ground (WP-2.93a): the data tiles under the plan's points.
+      synthesizeGround: async (keys) => {
+        if (env.ROUTER_GROUND === '1') return keys.map(() => new Float32Array(0));
+        const t0 = performance.now();
+        const out = (await synth.generate(keys)).map((t) => t.height);
+        groundSynthMs += performance.now() - t0;
+        return out;
+      },
+      profile: (planIn, tiles) => {
+        const t0 = performance.now();
+        // ROUTER_GROUND=1: the profile reads the router's level-5 ground, as generator 27 did.
+        let plan = planIn;
+        let groundMs = 0;
+        if (env.ROUTER_GROUND !== '1') {
+          const ground = drawnGroundSampler(
+            new Map(tiles),
+            R,
+            detail,
+            // PROFILE_DETAIL=0: the level-6 data alone, without the render detail (D-560).
+            env.PROFILE_DETAIL === '0' ? [] : undefined,
+          );
+          plan = regroundPlan(planIn, ground.height);
+          groundMs = performance.now() - t0;
+          missing += ground.missing();
+        }
         if (env.PLANS) plans.push(plan);
         const link = profileLink(plan, R);
         profileMs += link.profileMs ?? 0;
-        missing += ground.missing();
-        alignMs += performance.now() - t0;
+        groundSampleMs += groundMs;
+        const linkMs = groundMs + (link.profileMs ?? 0);
+        if (linkMs > slowest.ms) slowest = { ms: linkMs, id: plan.id };
+        const task = byTask.get(plan.id)!;
+        alignMs += (planMs.get(plan.id) ?? 0) + performance.now() - t0;
         rows.push(
           `  ${task.id} road ${task.line} (${task.cls}): ` +
             `${(link.length / 1000).toFixed(1)} km, ${link.design.length} points, ${link.fellBack} fell back, ` +
-            `${link.forced} forced, ${link.unrouted} unrouted, ${link.violations} tight, ${(performance.now() - t0).toFixed(0)} ms`,
+            `${link.forced} forced, ${link.unrouted} unrouted, ${link.violations} tight, ` +
+            `${((planMs.get(plan.id) ?? 0) + performance.now() - t0).toFixed(0)} ms`,
         );
-        return Promise.resolve(link);
+        return Promise.resolve({ ...link, groundMs });
       },
       onProgress: (f, done, total) => {
         if (f - last >= 0.05 || done === total) {
@@ -184,8 +231,18 @@ it('aligns the network of a world', async () => {
   const al = env.LOAD ? (deserialize(readFileSync(env.LOAD)) as Alignments) : await align();
   // The plans (P-042's stage 1), for tools/profile.preview.ts to design the profile again.
   if (env.PLANS) writeFileSync(env.PLANS, serialize(plans.sort((x, y) => x.id - y.id)));
-  if (!env.LOAD)
+  if (!env.LOAD) {
     console.log(`profile and structures: ${(profileMs / 1000).toFixed(2)} s on one core`);
+    // The profile's ground (WP-2.93a): its data tiles on the GPU, its sampling in the workers;
+    // the pool's share of the ground and the profile, max(total / 8, the slowest link).
+    const total = groundSampleMs + profileMs;
+    console.log(
+      `profile ground: ${al.groundTiles ?? 0} data tiles in ${(groundSynthMs / 1000).toFixed(1)} s ` +
+        `(GPU), sampled in ${(groundSampleMs / 1000).toFixed(2)} s on one core; ground and profile ` +
+        `${(total / 1000).toFixed(2)} s on one core, the slowest link ${(slowest.ms / 1000).toFixed(2)} s ` +
+        `(link ${slowest.id}); the pool's share ${(Math.max(total / 8, slowest.ms) / 1000).toFixed(2)} s`,
+    );
+  }
   // Length against the anchors' chords, and the river crossings, from the record.
   let chordSum = 0;
   let lengthSum = 0;

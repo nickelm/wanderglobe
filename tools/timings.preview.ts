@@ -22,7 +22,12 @@ import { finishWorld } from '../src/world/finishWorld';
 import { buildGlobalWorld } from '../src/world/globalPipeline';
 import { TileSynthesizer, tileSettlements } from '../src/world/gpu/tileSynth';
 import { buildAlignments } from '../src/world/networks/build';
-import { alignLink, groundField } from '../src/world/networks/link';
+import { groundField, planLink, profileLink } from '../src/world/networks/link';
+import {
+  drawnGroundSampler,
+  regroundPlan,
+  renderDetailNoise,
+} from '../src/world/networks/fineGround';
 import { taskRivers } from '../src/world/networks/riverCrossings';
 import { linkTasks } from '../src/world/networks/tasks';
 import { groundCover, tileHeightSampler } from '../src/world/networks/tileHeights';
@@ -91,6 +96,8 @@ async function timeBuild(
     });
     const field = groundField(params.seed, R);
     let synthMs = 0;
+    let groundSynthMs = 0;
+    const detail = renderDetailNoise(params.seed);
     t0 = performance.now();
     await buildAlignments({
       tasks: linkTasks(built.graph, R),
@@ -106,10 +113,10 @@ async function timeBuild(
         return out;
       },
       rivers: (keys) => taskRivers(index, keys, R),
-      run: (task, tiles, rivers) => {
+      plan: (task, tiles, rivers) => {
         const ground = tileHeightSampler(new Map(tiles));
         return Promise.resolve(
-          alignLink(
+          planLink(
             task,
             {
               height: ground.height,
@@ -122,13 +129,25 @@ async function timeBuild(
           ),
         );
       },
+      // The profile's ground (WP-2.93a): the data tiles under the plan's points.
+      synthesizeGround: async (keys) => {
+        const s0 = performance.now();
+        const out = (await synth.generate(keys)).map((t) => t.height);
+        groundSynthMs += performance.now() - s0;
+        return out;
+      },
+      profile: (plan, tiles) => {
+        const ground = drawnGroundSampler(new Map(tiles), R, detail);
+        return Promise.resolve(profileLink(regroundPlan(plan, ground.height), R));
+      },
     });
     const total = performance.now() - t0;
     phases.push({
       phase: 'Roads',
       stages: [
         { stage: 'tile synthesis', ms: synthMs },
-        { stage: 'routing (one core)', ms: total - synthMs },
+        { stage: 'profile ground: data tiles', ms: groundSynthMs },
+        { stage: 'routing (one core)', ms: total - synthMs - groundSynthMs },
       ],
       note: 'inline on one core; the app runs a pool of workers',
     });
