@@ -3217,9 +3217,9 @@ The fade: 0 within 10 m of a pin and full at 40 m for great and cart roads; 0 wi
 
 **Recommendation.** (b) as a small follow-up in the stack before WP-2.94, since the stretches off at junctions tripled on seeds 1983 and 4; (a) until then.
 
-## Decisions on WP-2.92a, the detail kernel's edit stack bounded
-
 **Decided** 2026-12-13 (Niklas: "Yes, please go ahead. Signing off and merging, proceed!"). Holds as recommended: (b), a small follow-up in the stack before WP-2.94.
+
+## Decisions on WP-2.92a, the detail kernel's edit stack bounded
 
 ### D-564 · 2026-12-13 · holds · The detail kernel's edit work: runs of eight, 2 · 10⁷ visits per submission
 
