@@ -765,7 +765,7 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
     for (const t of [d6, tileForDirection(top, 7), tileForDirection(top, 9)]) {
       const walked = await run(t, { cull: false, dispatchWork: Infinity });
       const culled = await run(t, { cull: true, dispatchWork: Infinity });
-      const split = await run(t, { cull: true, dispatchWork: 2e4 });
+      const split = await run(t, { cull: true, dispatchWork: 1e6 });
       expect(culled.dispatches).toBe(1);
       expect(split.dispatches).toBeGreaterThan(1);
       expect(culled.visits).toBeLessThan(walked.visits);
