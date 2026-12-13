@@ -164,10 +164,12 @@ export const TREE_SPLIT = 2;
  * and with the placement's jitter bounded to the middle half of a global cell, adjacent
  * trunks never stand closer than half the lattice — lanes a walker can follow once the
  * trees block (WP-2.107, D-556). The cube face's warp compresses or stretches the realized
- * spacing by up to a factor of 1.4 either way.
+ * spacing by up to a factor of 1.4 either way. It is the default of the placement's
+ * `crownSpacing` option, which the app's forest control tunes live (D-558).
  */
 export const CROWN_SPACING = 11;
-/** Lattice of open-land and fringe trees (m), global like the crown lattice. */
+/** Lattice of open-land and fringe trees (m), global like the crown lattice; the default
+ * of the placement's `openSpacing` option (D-558). */
 export const OPEN_SPACING = 18;
 /**
  * The clearance (m, nominal) an open-land tree keeps from any place the crown lattice may
@@ -424,6 +426,9 @@ export function* treePlacer(
   const R = opts.radius;
   const size = TILE_TEXELS * (1 << t.level);
   const sampleM = ((Math.PI / 2) * R) / size;
+  // The placement lattices: the options override, the constants default (WP-2.107, D-558).
+  const crownSpacing = opts.crownSpacing ?? CROWN_SPACING;
+  const openSpacing = opts.openSpacing ?? OPEN_SPACING;
   const ground = surfaceSampler(t, GROUND_LEVEL, data, opts);
   const lake = lakeSampler(t, data);
   const cSeed = canopySeed(seed);
@@ -465,7 +470,7 @@ export function* treePlacer(
   let crest = 0;
   // The crown lattice's step (m to samples) and the part's face-wide sample phase: the
   // lattice's cells are global, each part placing those whose indices round into its span.
-  const step = CROWN_SPACING / sampleM;
+  const step = crownSpacing / sampleM;
   const phaseU = t.x * TILE_TEXELS + x0;
   const phaseV = t.y * TILE_TEXELS + y0;
 
@@ -687,15 +692,14 @@ export function* treePlacer(
 
   // Open land and the fringe: trees and shrubs, more toward the forest, gathered in groves in
   // the open (D-298). The lattice is global, as the crown lattice is (WP-2.107, D-556).
-  const openStep = OPEN_SPACING / sampleM;
+  const openStep = openSpacing / sampleM;
   const openBaseU = Math.round(phaseU / openStep);
   const openBaseV = Math.round(phaseV / openStep);
   // The same exact clamp at the face's edge, for this lattice's wider jitter (the middle
   // 80% of the cell).
   const openFaceLast = Math.floor(size / openStep - 0.9);
   const openCells = Math.min(Math.round((phaseU + span) / openStep), openFaceLast + 1) - openBaseU;
-  const openCellsV =
-    Math.min(Math.round((phaseV + span) / openStep), openFaceLast + 1) - openBaseV;
+  const openCellsV = Math.min(Math.round((phaseV + span) / openStep), openFaceLast + 1) - openBaseV;
   const groveSeed = (cSeed ^ SEED_GROVE) >>> 0;
   for (let b = 0; b < openCellsV; b++) {
     for (let a = 0; a < openCells; a++) {
@@ -1270,6 +1274,9 @@ export class ForestLayer {
     bakeMs: 0,
   };
 
+  /** The placement lattices (m): the app's forest control tunes them (WP-2.107, D-558). */
+  private crownSpacing = CROWN_SPACING;
+  private openSpacing = OPEN_SPACING;
   private readonly tiles = new Map<string, TreeTile>();
   /** Parts being placed, a few rows per frame. */
   private readonly building = new Map<string, Generator<void, TreeInstances, void>>();
@@ -1685,7 +1692,18 @@ export class ForestLayer {
       let done = false;
       while (data && lease.next()) {
         let it = this.building.get(s);
-        if (!it) this.building.set(s, (it = treePlacer(k, data, opts, world.seed, ctx, part)));
+        if (!it)
+          this.building.set(
+            s,
+            (it = treePlacer(
+              k,
+              data,
+              { ...opts, crownSpacing: this.crownSpacing, openSpacing: this.openSpacing },
+              world.seed,
+              ctx,
+              part,
+            )),
+          );
         const r = it.next();
         if (r.done) {
           this.building.delete(s);
@@ -2012,6 +2030,17 @@ export class ForestLayer {
       nearest: Infinity,
       crestOnly: inst.part.crestOnly === true,
     };
+  }
+
+  /**
+   * Sets the placement lattices (m). A change drops the placed trees, which replant
+   * deterministically from their seeded streams as the tiles rebuild (WP-2.107, D-558).
+   */
+  setSpacing(crownSpacing: number, openSpacing: number): void {
+    if (crownSpacing === this.crownSpacing && openSpacing === this.openSpacing) return;
+    this.crownSpacing = crownSpacing;
+    this.openSpacing = openSpacing;
+    this.clear();
   }
 
   /** Drops all trees (world change). */

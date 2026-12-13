@@ -43,6 +43,7 @@ import { tileKeyString } from '../core/tiles';
 import { DEG, HOUR, KM, PLANET_SCALE } from '../core/units';
 import type { WorldTime } from '../core/units';
 import { FOREST_TIERS } from '../render/world/forest/impostorMaterial';
+import { CROWN_SPACING, OPEN_SPACING } from '../render/world/forest/forestLayer';
 import { Vec3d } from '../core/vec3d';
 import { makeZoneShift } from '../render/common/zoneLook';
 import { recordsOf } from '../render/world/city/cityLayer';
@@ -310,6 +311,11 @@ async function main(): Promise<void> {
   };
 
   // ---- URL and parameters
+  /** A meters switch from the URL, clamped to a range; the fallback when absent or not a number. */
+  const spacingParam = (v: string | null, fallback: number, min: number, max: number): number => {
+    const n = Number(v);
+    return v !== null && Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+  };
   const gresWanted = Number(query.get('gres') ?? benchPaths?.[0]?.globalResolution);
   const worldParams: WorldGuiParams = {
     seed: query.get('seed') ?? benchPaths?.[0]?.seed ?? String(DEFAULT_PLANET_PARAMS.seed),
@@ -339,6 +345,8 @@ async function main(): Promise<void> {
     groundCover: true,
     treeRange: FOREST_TIERS.meshRange / KM,
     edgeTreeRange: FOREST_TIERS.impostorRange / KM,
+    crownSpacing: spacingParam(query.get('crowns'), CROWN_SPACING, 8, 14),
+    openSpacing: spacingParam(query.get('open'), OPEN_SPACING, 12, 24),
     canopyShell: true,
     canopyRange: 12,
     buildings: true,
@@ -1641,6 +1649,7 @@ async function main(): Promise<void> {
       globe.groundCover.enabled = v.groundCover;
       globe.forest.meshRange.value = v.treeRange * KM;
       globe.forest.impostorRange.value = Math.max(v.edgeTreeRange, v.treeRange) * KM;
+      globe.forest.setSpacing(v.crownSpacing, v.openSpacing);
       globe.terrain.canopy.enabled.value = v.canopyShell ? 1 : 0;
       globe.terrain.canopy.range.value = v.canopyRange * KM;
       globe.structures.enabled = v.buildings;
@@ -2004,9 +2013,11 @@ async function main(): Promise<void> {
   };
   /** Copies the view block and toasts how it went. */
   const copyTheView = () => {
-    void hud.copy(hudState(true)).then((r) =>
-      notice(r === 'copied' ? 'View copied' : 'Could not copy: the clipboard refused'),
-    );
+    void hud
+      .copy(hudState(true))
+      .then((r) =>
+        notice(r === 'copied' ? 'View copied' : 'Could not copy: the clipboard refused'),
+      );
   };
 
   // ---- The frame loop

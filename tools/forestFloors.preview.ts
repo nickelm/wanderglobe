@@ -2,8 +2,9 @@
  * The forest floors' study for WP-2.107 (P-041, D-348): measures, where the walker goes, the
  * spacing of the whole trees whose trunks will block once WP-2.33 adds collision classes —
  * the least gap between neighboring trunks, the counts of whole, crown-only and shrub trees,
- * and trees per square kilometer — before and after the lattice change (`CROWN_SPACING`,
- * `OPEN_SPACING` and their jitter bounds in `src/render/world/forest/forestLayer.ts`).
+ * and trees per square kilometer — before and after a lattice change (`CROWN_SPACING`,
+ * `OPEN_SPACING` and their jitter bounds in `src/render/world/forest/forestLayer.ts`;
+ * `CROWNS=` and `OPEN=` override them).
  *
  * Spots: the walk bench path's keys (`WALK`, default tools/bench/paths/walk.json: from a
  * village over open ground into closed forest) and the forest views' eyes (`FORESTS`,
@@ -92,7 +93,9 @@ it('measures the forest floors the walker navigates', async () => {
   const out = env.OUT ?? join(import.meta.dirname, 'out');
   mkdirSync(out, { recursive: true });
   const seedName = env.SEED ?? '1983';
-  const tag = env.TAG ?? `${CROWN_SPACING}m`;
+  const crownSpacing = Number(env.CROWNS) || CROWN_SPACING;
+  const openSpacing = Number(env.OPEN) || OPEN_SPACING;
+  const tag = env.TAG ?? `${crownSpacing}m`;
   const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed: seedName });
   const params = { ...DEFAULT_PLANET_PARAMS, seed: built.seed };
   const R = params.radius;
@@ -144,6 +147,8 @@ it('measures the forest floors the walker navigates', async () => {
     mode: 'biome',
     detail: new Noise3(rng(params.seed, 'render-detail')),
     edits: null,
+    crownSpacing,
+    openSpacing,
   };
 
   // Spots: the walk path's keys, then the forest views' eyes.
@@ -158,7 +163,10 @@ it('measures the forest floors the walker navigates', async () => {
       keys: { lat: number; lon: number }[];
     };
     walk.keys.forEach((k, i) =>
-      spots.push({ name: `walk-${`${i}`.padStart(2, '0')}`, center: latLonToDirection(k.lat, k.lon) }),
+      spots.push({
+        name: `walk-${`${i}`.padStart(2, '0')}`,
+        center: latLonToDirection(k.lat, k.lon),
+      }),
     );
   } else {
     console.log(`${walkFile} not found: the walk spots are skipped`);
@@ -313,8 +321,8 @@ it('measures the forest floors the walker navigates', async () => {
   const summary = {
     seed: seedName,
     tag,
-    crownSpacing: CROWN_SPACING,
-    openSpacing: OPEN_SPACING,
+    crownSpacing,
+    openSpacing,
     groveNear: GROVE.near,
     rowSpacing: ROW_SPACING,
     gallerySpacing: GALLERY_SPACING,
