@@ -37,7 +37,7 @@ import type { TileKey } from '../../../core/tiles';
 import { Vec3d } from '../../../core/vec3d';
 import { Biome, TileCover } from '../../../world/biomes';
 import { EDITS_WGSL, packAnchorEdits } from '../../../world/edits';
-import { EDIT_LISTS_WGSL } from '../../../world/edits/gpuEdits';
+import { anchorWork, EDIT_LISTS_WGSL } from '../../../world/edits/gpuEdits';
 import type { TerrainEdits, TileEditLists } from '../../../world/edits';
 import type { GpuContext } from '../../../world/gpu/gpuContext';
 import { WORKGROUP_SIZE } from '../../../world/gpu/gpuContext';
@@ -119,6 +119,8 @@ const H_EXTRA_COUNT = 17u;
 const H_ANCHORS = 18u;
 const H_EDITS = 19u;
 const H_LANES = 20u;
+const H_BASE = 21u;
+const H_END = 22u;
 const ANCHOR_WORDS = ${ANCHOR_WORDS}u;
 const MAX_OCT = ${MAX_DETAIL_OCTAVES}u;
 `;
@@ -175,6 +177,24 @@ fn dataXY(sx: f32, sy: f32) -> vec2f {
 }
 `;
 
+/** Words of a job's summary: the height range, the densest forest, and the edits' walk (tally). */
+const SUMMARY_WORDS = 8;
+
+/**
+ * The edits' walk, counted (WP-2.92a, `DetailOptions.tally`): every operator header, spline
+ * segment, ring corner and channel segment a vertex visits, summed per job (exact, and in
+ * thousands so it cannot wrap) and the most of any one vertex.
+ */
+const TALLY_WGSL = /* wgsl */ `
+var<private> eTallyN: u32 = 0u;
+fn eTally(n: u32) { eTallyN += n; }
+fn tallyVertex() {
+  atomicAdd(&summary[3], eTallyN);
+  atomicAdd(&summary[4], (eTallyN + 512u) / 1024u);
+  atomicMax(&summary[5], eTallyN);
+}
+`;
+
 function mainWgsl(
   radius: number,
   reliefScale: number,
@@ -182,6 +202,7 @@ function mainWgsl(
   zoned: boolean,
   zonesEnd: number,
   bedAt: number,
+  tally: boolean,
 ): string {
   return /* wgsl */ `${HEADER}
 // The tables: the palette to 256, the zones' shifts to ZONES_END, the bed slopes from BED_AT (0: none).
@@ -197,8 +218,9 @@ ${bedSlopeWgsl('tables', 'BED_AT', radius)}
 @group(0) @binding(4) var<storage, read> zoneCells: array<u32>;
 @group(0) @binding(5) var<storage, read> perm: array<u32>;
 @group(0) @binding(6) var<storage, read_write> out: array<u32>;
-@group(0) @binding(7) var<storage, read_write> summary: array<atomic<u32>, 4>;
+@group(0) @binding(7) var<storage, read_write> summary: array<atomic<u32>, ${SUMMARY_WORDS}>;
 ${COMMON}
+${tally ? TALLY_WGSL : 'fn eTally(n: u32) {}'}
 ${cutStoreWgsl()}
 ${CUT_NORMALS_STORE_WGSL}
 ${NOISE_WGSL}
@@ -457,8 +479,9 @@ fn bitsMax(i: u32, x: f32) { atomicMax(&summary[i], bitcast<u32>(max(x, 0.0))); 
 
 @compute @workgroup_size(${WORKGROUP_SIZE})
 fn main(@builtin(global_invocation_id) gid: vec3u) {
-  let v = i32(gid.x);
-  if (v >= EDGE * EDGE) { return; }
+  // This dispatch's share of the vertices (WP-2.92a): [H_BASE, H_END).
+  let v = i32(gid.x + job[H_BASE]);
+  if (v >= i32(job[H_END])) { return; }
   let i = v % EDGE;
   let j = v / EDGE;
   let face = ji(H_FACE);
@@ -670,6 +693,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     bitsMax(1u, parentShown);
   }
   bitsMax(2u, forest);
+  ${tally ? 'tallyVertex();' : ''}
 }
 `;
 }
@@ -728,6 +752,47 @@ export interface DetailSummary {
   minHeight: number;
   maxHeight: number;
   forestMax: number;
+  /** With `DetailOptions.tally`: the edits' walk, counted (`eTally`). */
+  tally?: {
+    /** Visits over the job, in thousands rounded per vertex (×1024). */
+    visits: number;
+    /** The same, exact modulo 2³². */
+    exact: number;
+    /** The most visits of any vertex. */
+    vertexMax: number;
+    /** The submissions the job was split into. */
+    dispatches: number;
+  };
+}
+
+/**
+ * The most edit visits (`anchorWork`'s estimate) one submission of the detail kernel may carry
+ * (WP-2.92a, D-564). A visit costs a few dozen instructions; a slow integrated GPU running this
+ * branchy kernel at a few percent of its peak still makes 10⁸ visits a second, so a share of
+ * 2 · 10⁷ visits is about 0.2 s at worst, a tenth of Windows' 2 s limit (TDR), and on a
+ * discrete GPU a few milliseconds.
+ */
+export const DISPATCH_WORK = 2e7;
+
+/**
+ * The detail kernel's vertex ranges [base, end), in order, each of them carrying at most
+ * `budget` of `work` (a vertex over the budget alone goes in a range of its own).
+ */
+export function dispatchRanges(work: Float64Array, budget: number): [number, number][] {
+  const ranges: [number, number][] = [];
+  let base = 0;
+  let sum = 0;
+  for (let v = 0; v < work.length; v++) {
+    const w = work[v]!;
+    if (v > base && sum + w > budget) {
+      ranges.push([base, v]);
+      base = v;
+      sum = 0;
+    }
+    sum += w;
+  }
+  ranges.push([base, work.length]);
+  return ranges;
 }
 
 /** The kernel's per-world options. */
@@ -742,6 +807,12 @@ export interface DetailOptions {
   octaves: (level: number) => number;
   /** The geological record whose bed slopes the strata read (`strataAt`); level beds without. */
   geology?: GeologyRecord | null;
+  /** Counts the edits' walk into the summary (tools and tests; WP-2.92a). */
+  tally?: boolean;
+  /** The most edit work per submission (`DISPATCH_WORK` by default). */
+  dispatchWork?: number;
+  /** False: no run of a spline is skipped (`packAnchorEdits`); the same heights, more work. */
+  cull?: boolean;
 }
 
 /** One anchor of a job: its cell and face, and its unit direction (float64). */
@@ -764,6 +835,23 @@ export function detailJob(
   lists: TileEditLists | null,
   lanes: Uint32Array | null,
 ): Uint32Array {
+  return detailJobWork(t, src, outBase, opts, lists, lanes).words;
+}
+
+/**
+ * The job buffer for tile `t` and the most its edits can cost each grid vertex (WP-2.92a), in
+ * the visits `eTally` counts (`anchorWork`): `editHeight` nine times at every vertex (the
+ * vertex, the slope's four neighbors, the normal's four), fourteen at an even one (its
+ * parent's height and normal besides), and `editCover` once. All zero without edits.
+ */
+export function detailJobWork(
+  t: TileKey,
+  src: DetailSources,
+  outBase: number,
+  opts: DetailOptions,
+  lists: TileEditLists | null,
+  lanes: Uint32Array | null,
+): { words: Uint32Array; work: Float64Array } {
   const R = opts.radius;
   const L = t.level;
   const n = TILE_SEGMENTS * 2 ** L;
@@ -817,6 +905,7 @@ export function detailJob(
           lists,
           anchors.map((a) => a.dir),
           cellReach,
+          opts.cull ?? true,
         )
       : null;
 
@@ -890,7 +979,32 @@ export function detailJob(
   });
   if (edits) fl.set(edits.data, editsAt);
   if (lanes) words.set(lanes, lanesAt);
-  return words;
+  words[21] = 0;
+  words[22] = CUT_VERTICES;
+
+  const work = new Float64Array(CUT_VERTICES);
+  if (edits) {
+    const costs = edits.anchors.map((e) => anchorWork(edits.data, e));
+    const extraOf = new Map<string, number>();
+    for (let k = 0; k < extras.length; k += 4)
+      extraOf.set(`${extras[k]}/${extras[k + 1]}/${extras[k + 2]}`, extras[k + 3]!);
+    const own = (cx: number, cy: number) => (cy - y0) * nx + cx - x0;
+    for (let j = 0; j < CUT_EDGE; j++)
+      for (let i = 0; i < CUT_EDGE; i++) {
+        const gx = t.x * TILE_SEGMENTS + i;
+        const gy = t.y * TILE_SEGMENTS + j;
+        const [cf, cgx, cgy] = canonical(t.face, gx, gy, n);
+        const a =
+          cf === t.face
+            ? own(anchorCell(cgx, L), anchorCell(cgy, L))
+            : extraOf.get(`${cf}/${anchorCell(cgx, L)}/${anchorCell(cgy, L)}`)!;
+        const ja = own(anchorCell(gx, L), anchorCell(gy, L));
+        const calls = (i & 1) === 0 && (j & 1) === 0 && L > 0 ? 14 : 9;
+        work[j * CUT_EDGE + i] =
+          calls * Math.max(costs[a]!.height, costs[ja]!.height) + costs[a]!.cover;
+      }
+  }
+  return { words, work };
 }
 
 /**
@@ -955,7 +1069,15 @@ export class TileDetailKernel {
     tables.set(palette, 0);
     if (bed) tables.set(bed, zonesEnd * 4);
     this.main = gpu.kernel(
-      mainWgsl(opts.radius, opts.reliefScale, z?.n ?? 1, z !== null, zonesEnd, bed ? zonesEnd : 0),
+      mainWgsl(
+        opts.radius,
+        opts.reliefScale,
+        z?.n ?? 1,
+        z !== null,
+        zonesEnd,
+        bed ? zonesEnd : 0,
+        opts.tally ?? false,
+      ),
     );
     this.edge = gpu.kernel(EDGE_WGSL);
     for (let k = 0; k < count; k++) {
@@ -988,33 +1110,54 @@ export class TileDetailKernel {
     if (src.dataSlot < 0 || src.dataSlot >= this.samples.capacity)
       throw new RangeError(`Sample pool entry ${src.dataSlot}`);
     const lists = this.opts.edits?.tileLists(t) ?? null;
-    const words = detailJob(t, src, outBase, this.opts, lists, lanes);
+    const { words, work } = detailJobWork(t, src, outBase, this.opts, lists, lanes);
+    const ranges = dispatchRanges(work, this.opts.dispatchWork ?? DISPATCH_WORK);
+    words[21] = ranges[0]![0];
+    words[22] = ranges[0]![1];
     const gpu = this.gpu;
     gpu.flush();
     const job = gpu.storageFrom(words, 'tiles.detailJob');
-    const summary = gpu.storageFrom(new Uint32Array([0x7f7fffff, 0, 0, 0]), 'tiles.detailSummary');
-    const groups: [number] = [Math.ceil(CUT_VERTICES / WORKGROUP_SIZE)];
-    gpu.dispatch(
-      this.main,
-      [
-        { buffer: this.samples.buffer, size: this.samples.capacity * SAMPLE_TILE_BYTES },
-        this.pages.buffer,
-        job,
-        this.tables,
-        this.zoneCells,
-        this.perm,
-        out,
-        summary,
-      ],
-      groups,
+    const summary = gpu.storageFrom(
+      new Uint32Array([0x7f7fffff, 0, 0, 0, 0, 0, 0, 0]),
+      'tiles.detailSummary',
     );
-    gpu.dispatch(this.edge, [this.samples.buffer, job, out], groups);
+    const bindings = [
+      { buffer: this.samples.buffer, size: this.samples.capacity * SAMPLE_TILE_BYTES },
+      this.pages.buffer,
+      job,
+      this.tables,
+      this.zoneCells,
+      this.perm,
+      out,
+      summary,
+    ];
+    // Each share of the vertices is a submission of its own (WP-2.92a): the queue writes the
+    // next share's range into the job between them, in order.
+    ranges.forEach(([base, end], k) => {
+      if (k > 0) gpu.write(job, new Uint32Array([base, end]), 21 * 4);
+      gpu.dispatch(this.main, bindings, [Math.ceil((end - base) / WORKGROUP_SIZE)]);
+      gpu.flush();
+    });
+    gpu.dispatch(
+      this.edge,
+      [this.samples.buffer, job, out],
+      [Math.ceil(CUT_VERTICES / WORKGROUP_SIZE)],
+    );
     gpu.flush();
     job.destroy();
-    return gpu.read(summary, 16).then((raw) => {
+    return gpu.read(summary, 4 * SUMMARY_WORDS).then((raw) => {
       summary.destroy();
       const fl = new Float32Array(raw);
-      return { minHeight: fl[0]!, maxHeight: fl[1]!, forestMax: fl[2]! };
+      const u = new Uint32Array(raw);
+      const sum: DetailSummary = { minHeight: fl[0]!, maxHeight: fl[1]!, forestMax: fl[2]! };
+      if (this.opts.tally)
+        sum.tally = {
+          visits: u[4]! * 1024,
+          exact: u[3]!,
+          vertexMax: u[5]!,
+          dispatches: ranges.length,
+        };
+      return sum;
     });
   }
 

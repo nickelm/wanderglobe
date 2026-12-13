@@ -435,6 +435,10 @@ export class TerrainRenderer {
   private kernel: TileMeshKernel | null = null;
   /** The finest tiles and those with edits on the GPU (WP-2.14b; `?detail=0` builds them on the CPU). */
   useDetailKernel = true;
+  /** The detail kernel's most edit visits per submission (WP-2.92a; null: DISPATCH_WORK). */
+  detailWork: number | null = null;
+  /** False: the detail kernel walks every spline segment (WP-2.92a's check). */
+  detailCull = true;
   private samplePool: TileSamplePool | null = null;
   private detailKernel: TileDetailKernel | null = null;
 
@@ -1615,8 +1619,7 @@ export class TerrainRenderer {
         byKey ??= new Map(drawn.map((d) => [tileKeyString(d.tile), this.geomorph ? d.morph : 1]));
         const map = byKey;
         let worst = 0;
-        for (const d of tables.plugSamples(plug))
-          worst = Math.max(worst, this.drawnError(d, map));
+        for (const d of tables.plugSamples(plug)) worst = Math.max(worst, this.drawnError(d, map));
         if (this.insidePlugs.has(plug) || worst <= OPENING.collar) {
           accurate = true;
           this.collarStreak.delete(plug);
@@ -1805,6 +1808,8 @@ export class TerrainRenderer {
           edits: world.edits ?? null,
           octaves: (level) => renderDetailOctaves(level, R).length,
           geology: world.synth.geology,
+          dispatchWork: this.detailWork ?? undefined,
+          cull: this.detailCull,
         });
       }
     }

@@ -44,6 +44,16 @@ import { NO_SURFACE, RIVER_SEGMENT_FIELDS } from '../riverIndex';
 
 /** Floats per spline segment record. */
 export const SEG_WORDS = 20;
+/**
+ * Segments per run (WP-2.92a): a spline's packed segments are grouped in runs of this many,
+ * each with a bounding sphere, so the kernel skips at once the runs that cannot reach a vertex
+ * instead of walking every segment the anchor's cell can reach.
+ */
+export const RUN_SEGMENTS = 8;
+/** Floats per run record: the center relative to the anchor (m), the radius, the widest half-width. */
+export const RUN_WORDS = 5;
+/** How far short of a run's true distance its bound stays (m), for float32's rounding. */
+export const RUN_SLACK = 1;
 /** Floats per channel segment record. */
 export const CHANNEL_WORDS = 8;
 
@@ -65,7 +75,9 @@ const f = (x: number) => (Number.isInteger(x) ? `${x}.0` : String(x));
 
 /**
  * WGSL of the edits. The including kernel declares `job: array<u32>` (the chunk's floats as
- * bits) and `fn jf(i: u32) -> f32 { return bitcast<f32>(job[i]); }`. Positions are in meters
+ * bits), `fn jf(i: u32) -> f32 { return bitcast<f32>(job[i]); }` and `fn eTally(n: u32)`,
+ * which the walk calls once per operator header, spline segment, ring corner and channel
+ * segment it visits (empty but for the work counts of WP-2.92a, `EDIT_TALLY_WGSL`). Positions are in meters
  * relative to the anchor; `at` and the counts come from the anchor's `AnchorEdits`, offset by
  * the chunk's start in `job`.
  */
@@ -74,6 +86,18 @@ const E_BOUND = ${OP_HEAD + OP_PARAMS}u;
 const E_HEAD = ${OP_HEAD + OP_PARAMS + 4}u;
 const E_GEO = ${OP_GEOMETRY}u;
 const E_SEG = ${SEG_WORDS}u;
+const E_RUN = ${RUN_SEGMENTS}u;
+const E_RUN_WORDS = ${RUN_WORDS}u;
+fn eRuns(n: u32) -> u32 { return (n + E_RUN - 1u) / E_RUN; }
+// Run q of the spline at o (n segments, WP-2.92a): the least distance from p to its chords
+// (m), and the least signed distance, each a slack short of float32's rounding.
+fn eRunFar(p: vec3f, o: u32, n: u32, q: u32) -> f32 {
+  let r = o + E_HEAD + n * E_SEG + q * E_RUN_WORDS;
+  return length(p - vec3f(jf(r), jf(r + 1u), jf(r + 2u))) - jf(r + 3u) - ${f(RUN_SLACK)};
+}
+fn eRunLow(p: vec3f, o: u32, n: u32, q: u32) -> f32 {
+  return eRunFar(p, o, n, q) - jf(o + E_HEAD + n * E_SEG + q * E_RUN_WORDS + 4u);
+}
 fn eSmooth(a: f32, b: f32, x: f32) -> f32 {
   if (b <= a) { return select(1.0, 0.0, x < a); }
   let t = clamp((x - a) / (b - a), 0.0, 1.0);
@@ -110,7 +134,7 @@ fn eBlend(code: f32, e: f32, t: f32, w: f32, k: f32) -> f32 {
 // An operator record's length (floats).
 fn eOpLen(o: u32) -> u32 {
   let n = u32(jf(o + 3u));
-  if (jf(o) == ${f(FOOTPRINT_CODE.spline)}) { return E_HEAD + n * E_SEG; }
+  if (jf(o) == ${f(FOOTPRINT_CODE.spline)}) { return E_HEAD + n * E_SEG + eRuns(n) * E_RUN_WORDS; }
   return E_HEAD + E_GEO + 2u * n;
 }
 fn eFalloff(o: u32, sd: f32) -> f32 {
@@ -178,10 +202,16 @@ fn eTarget(g: ESeg, tk: f32, fill: f32, cut: f32, e: f32, base: f32, o: u32) -> 
   return base;
 }
 // How much of a catch's hold the spline's free ends leave (EditStack.endHold).
-fn eEndHold(p: vec3f, o: u32, k0: u32, k1: u32, fade: f32, run: f32, far: f32) -> f32 {
+fn eEndHold(p: vec3f, o: u32, fade: f32, run: f32, far: f32) -> f32 {
   let near = far + ${f(CATCH.endMax)};
   var hold = 1.0;
-  for (var k = k0; k < k1; k++) {
+  let n = u32(jf(o + 3u));
+  for (var u0 = 0u; u0 < eRuns(n); u0++) {
+  // Past near + 1 m of a run's every end, each of its factors is exactly 1.
+  eTally(1u);
+  if (eRunFar(p, o, n, u0) >= near + 1.0) { continue; }
+  for (var k = u0 * E_RUN; k < min(n, (u0 + 1u) * E_RUN); k++) {
+    eTally(1u);
     let r = o + E_HEAD + k * E_SEG;
     let free0 = all(eVec(r + 12u) == vec3f(0.0));
     let free1 = all(eVec(r + 15u) == vec3f(0.0));
@@ -198,16 +228,27 @@ fn eEndHold(p: vec3f, o: u32, k0: u32, k1: u32, fade: f32, run: f32, far: f32) -
       hold *= 1.0 - eSmooth(fade - run, fade, dot(q, u) / len) * (1.0 - eSmooth(near, near + 1.0, length(q)));
     }
   }
+  }
   return hold;
 }
 // A spline operator (EditStack.spline): the medial blend of its branches, its shoulder and catch.
-fn eSpline(p: vec3f, e: f32, base: f32, o: u32, k0: u32, k1: u32) -> EOut {
+fn eSpline(p: vec3f, e: f32, base: f32, o: u32) -> EOut {
   let s0 = o + E_HEAD;
-  var sdMin = 3.0e38;
-  for (var k = k0; k < k1; k++) { sdMin = min(sdMin, eSegSd(p, s0 + k * E_SEG)); }
+  let n = u32(jf(o + 3u));
+  let runs = eRuns(n);
   let outer = jf(o + 5u);
   let catchOuter = jf(o + 11u);
-  if (!(sdMin < max(outer, catchOuter))) { return EOut(0.0, 0.0, 0.0); }
+  let reach = max(outer, catchOuter);
+  // Pass 1: the nearest segment. A run that cannot come nearer than the nearest so far, or
+  // within the operator's reach, changes nothing: where nothing is within reach the operator
+  // adds nothing, and otherwise the nearest lies in a run that is walked.
+  var sdMin = 3.0e38;
+  for (var u0 = 0u; u0 < runs; u0++) {
+    eTally(1u);
+    if (eRunLow(p, o, n, u0) >= min(sdMin, reach)) { continue; }
+    for (var k = u0 * E_RUN; k < min(n, (u0 + 1u) * E_RUN); k++) { eTally(1u); sdMin = min(sdMin, eSegSd(p, s0 + k * E_SEG)); }
+  }
+  if (!(sdMin < reach)) { return EOut(0.0, 0.0, 0.0); }
   let band = ${f(MEDIAL.base)} + ${f(MEDIAL.share)} * max(0.0, sdMin);
   let tk = jf(o + 8u);
   let fill = jf(o + 9u);
@@ -216,7 +257,12 @@ fn eSpline(p: vec3f, e: f32, base: f32, o: u32, k0: u32, k1: u32) -> EOut {
   let wide = band + ${f(MEDIAL.spreadMax)};
   var w0 = 0.0;
   var t0 = 0.0;
-  for (var k = k0; k < k1; k++) {
+  // Passes 2 and 3 skip every segment past sdMin + wide: so a run that cannot come nearer.
+  for (var u0 = 0u; u0 < runs; u0++) {
+  eTally(1u);
+  if (eRunLow(p, o, n, u0) >= sdMin + wide) { continue; }
+  for (var k = u0 * E_RUN; k < min(n, (u0 + 1u) * E_RUN); k++) {
+    eTally(1u);
     let r = s0 + k * E_SEG;
     if (eSegSd(p, r) >= sdMin + wide) { continue; }
     let g = eSeg(p, r);
@@ -226,6 +272,7 @@ fn eSpline(p: vec3f, e: f32, base: f32, o: u32, k0: u32, k1: u32) -> EOut {
     w0 += w;
     t0 += w * eTarget(g, tk, fill, cut, e, base, o);
   }
+  }
   if (!(w0 > 0.0)) { return EOut(0.0, 0.0, 0.0); }
   t0 /= w0;
   // Pass 3: each candidate's band widened by its target's distance from the mean.
@@ -233,7 +280,11 @@ fn eSpline(p: vec3f, e: f32, base: f32, o: u32, k0: u32, k1: u32) -> EOut {
   var st = 0.0;
   var ss = 0.0;
   var shw = 0.0;
-  for (var k = k0; k < k1; k++) {
+  for (var u0 = 0u; u0 < runs; u0++) {
+  eTally(1u);
+  if (eRunLow(p, o, n, u0) >= sdMin + wide) { continue; }
+  for (var k = u0 * E_RUN; k < min(n, (u0 + 1u) * E_RUN); k++) {
+    eTally(1u);
     let r = s0 + k * E_SEG;
     if (eSegSd(p, r) >= sdMin + band + ${f(MEDIAL.spreadMax)}) { continue; }
     let g = eSeg(p, r);
@@ -247,6 +298,7 @@ fn eSpline(p: vec3f, e: f32, base: f32, o: u32, k0: u32, k1: u32) -> EOut {
     ss += w * g.s;
     shw += w * g.hw;
   }
+  }
   if (!(sw > 0.0)) { return EOut(0.0, 0.0, 0.0); }
   let goal = st / sw;
   var weight = eFalloff(o, sdMin);
@@ -254,7 +306,7 @@ fn eSpline(p: vec3f, e: f32, base: f32, o: u32, k0: u32, k1: u32) -> EOut {
     let catchFade = jf(o + 12u);
     let held = eSmooth(${f(CATCH.lo)}, ${f(CATCH.hi)}, abs(goal - e)) *
       (1.0 - eSmooth(catchOuter - catchFade, catchOuter, sdMin)) *
-      eEndHold(p, o, k0, k1, catchFade, max(catchFade, min(${f(CATCH.endMax)}, abs(goal - e))), max(outer, catchOuter));
+      eEndHold(p, o, catchFade, max(catchFade, min(${f(CATCH.endMax)}, abs(goal - e))), max(outer, catchOuter));
     weight = max(weight, held);
   }
   let rampLen = jf(o + 15u);
@@ -274,6 +326,7 @@ fn ePolygon(at: u32, n: u32, x: f32, y: f32) -> f32 {
   var inside = false;
   var j = n - 1u;
   for (var i = 0u; i < n; i++) {
+    eTally(1u);
     let xi = jf(at + 2u * i);
     let yi = jf(at + 2u * i + 1u);
     let xj = jf(at + 2u * j);
@@ -337,9 +390,10 @@ fn eShape(p: vec3f, e: f32, base: f32, o: u32) -> EOut {
   return EOut(goal, w, select(0.0, w, jf(o + 16u) == ${f(COVER_CODE.weight)}));
 }
 fn eOp(p: vec3f, e: f32, base: f32, o: u32) -> EOut {
+  eTally(1u);
   // The packed operator's bounding sphere (packAnchorEdits): beyond it, it adds nothing.
   if (length(p - eVec(o + E_BOUND)) > jf(o + E_BOUND + 3u)) { return EOut(0.0, 0.0, 0.0); }
-  if (jf(o) == ${f(FOOTPRINT_CODE.spline)}) { return eSpline(p, e, base, o, 0u, u32(jf(o + 3u))); }
+  if (jf(o) == ${f(FOOTPRINT_CODE.spline)}) { return eSpline(p, e, base, o); }
   return eShape(p, e, base, o);
 }
 // The formations: painted by priority, lowest first, each priority's mean over the ground so
@@ -398,6 +452,7 @@ fn eMinMax(p: vec3f, e: f32, base: f32, at: u32, count: u32) -> f32 {
 fn eHold(p: vec3f, at: u32, count: u32) -> f32 {
   var hold = 0.0;
   for (var s = 0u; s < count; s++) {
+    eTally(1u);
     let r = at + s * ${CHANNEL_WORDS}u;
     let n = eNearest(p, eVec(r), eVec(r + 3u));
     let w = jf(r + 6u) + (jf(r + 7u) - jf(r + 6u)) * n.y;
@@ -471,12 +526,15 @@ function chordDistance(
  * Packs the edits of `lists` (one tile's) for each anchor (unit directions) into one float
  * chunk: each piece that can reach a point within `reach` m of the anchor, positions relative
  * to the anchor in meters, subtracted in float64. Returns the chunk and each anchor's offsets.
+ * `cull` false gives every run an endless radius, so the kernel walks every segment (the
+ * reference the culling is tested against; WP-2.92a).
  */
 export function packAnchorEdits(
   edits: TerrainEdits,
   lists: TileEditLists,
   anchors: readonly Readonly<Vec3d>[],
   reach: number,
+  cull = true,
 ): { data: Float32Array; anchors: AnchorEdits[] } {
   const stack = edits.stack;
   const R = stack.radius;
@@ -559,6 +617,37 @@ export function packAnchorEdits(
             rel(seg[q + 3]!, seg[q + 4]!, seg[q + 5]!, a);
             for (let k = 6; k <= 19; k++) out.push(seg[q + k]!);
           }
+          // The runs (WP-2.92a): every RUN_SEGMENTS packed segments, the sphere round their
+          // ends (each chord lies within it) and their widest half-width.
+          for (let r0 = 0; r0 < near.length; r0 += RUN_SEGMENTS) {
+            const run = near.slice(r0, r0 + RUN_SEGMENTS);
+            let rx = 0;
+            let ry = 0;
+            let rz = 0;
+            for (const s of run) {
+              const q = s * SEG_FIELDS;
+              rx += seg[q]! + seg[q + 3]!;
+              ry += seg[q + 1]! + seg[q + 4]!;
+              rz += seg[q + 2]! + seg[q + 5]!;
+            }
+            rx /= 2 * run.length;
+            ry /= 2 * run.length;
+            rz /= 2 * run.length;
+            let rr = 0;
+            let hw = 0;
+            for (const s of run) {
+              const q = s * SEG_FIELDS;
+              for (const e of [0, 3])
+                rr = Math.max(
+                  rr,
+                  Math.hypot(seg[q + e]! - rx, seg[q + e + 1]! - ry, seg[q + e + 2]! - rz) * R,
+                );
+              hw = Math.max(hw, seg[q + 8]!, seg[q + 9]!);
+            }
+            rel(rx, ry, rz, a);
+            // Without `cull` (tests, ?detailCull=0) no run is ever skipped.
+            out.push(cull ? rr : 1e30, hw);
+          }
         } else {
           const g0 = o + OP_HEAD + OP_PARAMS;
           const d = Math.hypot(ops[g0]! - a.x, ops[g0 + 1]! - a.y, ops[g0 + 2]! - a.z) * R;
@@ -614,4 +703,47 @@ export function packAnchorEdits(
     };
   });
   return { data: Float32Array.from(out), anchors: result };
+}
+
+/**
+ * The most an anchor's lists can cost one vertex (WP-2.92a), in the visits `eTally` counts:
+ * `height` per `editHeight` call, `cover` per `editCover` call. Every operator header counts
+ * one; a spline's packed segments four times (the nearest pass, the mean, the blend, the free
+ * ends), a polygon's corners once, the channel segments once. The kernel's bounds (an
+ * operator's sphere, a run's) only ever visit less.
+ */
+export function anchorWork(data: Float32Array, e: AnchorEdits): { height: number; cover: number } {
+  let height = e.channels;
+  let cover = 0;
+  const walk = (at: number, count: number) => {
+    let o = at;
+    for (let i = 0; i < count; i++) {
+      const n = data[o + 3]!;
+      const spline = data[o] === FOOTPRINT_CODE.spline;
+      const w =
+        1 +
+        (spline
+          ? 4 * (n + Math.ceil(n / RUN_SEGMENTS))
+          : data[o] === FOOTPRINT_CODE.polygon
+            ? n
+            : 0);
+      height += w;
+      if (data[o + 16] !== COVER_CODE.none) cover += w;
+      o += opLength(data, o);
+    }
+  };
+  walk(e.nudgeAt, e.nudges);
+  walk(e.formAt, e.forms);
+  walk(e.gradeAt, e.grades);
+  walk(e.holdAt, e.holds);
+  return { height, cover };
+}
+
+/** A packed operator record's length (floats), as the kernel's `eOpLen`. */
+export function opLength(data: Float32Array, o: number): number {
+  const n = data[o + 3]!;
+  const head = OP_HEAD + OP_PARAMS + 4;
+  if (data[o] === FOOTPRINT_CODE.spline)
+    return head + n * SEG_WORDS + Math.ceil(n / RUN_SEGMENTS) * RUN_WORDS;
+  return head + OP_GEOMETRY + 2 * n;
 }
