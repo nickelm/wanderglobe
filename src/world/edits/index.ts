@@ -12,6 +12,7 @@ export {
   CATCH,
   EDIT_MIN_LEVEL,
   EditStack,
+  FOOTPRINT_CODE,
   LAYER,
   MEDIAL,
   STACK_INDEX_LEVEL,
@@ -35,8 +36,8 @@ export {
   padOperator,
 } from './operators';
 export type { EditFn, TerrainEditsOptions, TileEditLists } from './terrainEdits';
-export { EDITS_WGSL, packAnchorEdits } from './gpuEdits';
-export type { AnchorEdits } from './gpuEdits';
+export { EDITS_FLAT_WGSL, EDITS_WGSL, packAnchorEdits } from './gpuEdits';
+export type { AnchorEdits, PackFilter } from './gpuEdits';
 export {
   siteWonders,
   WONDER_MAX_UNEVEN,

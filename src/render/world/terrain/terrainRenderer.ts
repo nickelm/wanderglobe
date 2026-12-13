@@ -99,6 +99,7 @@ import type { PageSummary } from '../../../world/gpu/tilePages';
 import type { AdoptBuffer } from '../../common/adoptBuffer';
 import { TileMeshKernel } from '../../common/terrain/meshKernel';
 import { canopyLanes, TileDetailKernel } from '../../common/terrain/detailKernel';
+import type { DetailOptions, DetailProbe, DetailWgsl } from '../../common/terrain/detailKernel';
 import { ClimateTexture } from '../../common/climateTexture';
 import { PlanetLighting, RAMP } from '../lighting/planetLighting';
 import { RiverShading, RiverStyle } from '../../common/water/riverShading';
@@ -439,6 +440,17 @@ export class TerrainRenderer {
   detailWork: number | null = null;
   /** False: the detail kernel walks every spline segment (WP-2.92a's check). */
   detailCull = true;
+  /** The detail kernel's edit WGSL (`?detailWgsl=flat`, D-565). */
+  detailWgsl: DetailWgsl = 'current';
+  /** The detail kernel's probes (`?detailProbe=`, D-565); none by default. */
+  detailProbes: DetailProbe[] = [];
+  /**
+   * Where the detail kernel logs (D-565): with it the pipelines are created asynchronously and
+   * the tiles stay on the CPU until they are ready; null: created at once, silently.
+   */
+  detailLog: ((line: string) => void) | null = null;
+  /** Counts the worlds the detail kernel was asked for, so a late pipeline is dropped. */
+  private detailGeneration = 0;
   private samplePool: TileSamplePool | null = null;
   private detailKernel: TileDetailKernel | null = null;
 
@@ -827,6 +839,8 @@ export class TerrainRenderer {
    */
   private detailed(t: TileKey): boolean {
     if (!this.detailKernel || !this.cut || this.mode !== 'biome') return false;
+    // The probe `deep` (D-565): only the levels below the bake, as with ?align=0.
+    if (this.detailProbes.includes('deep')) return t.level > MAX_BAKED_LEVEL;
     return t.level > MAX_BAKED_LEVEL || this.edited(t);
   }
 
@@ -1780,6 +1794,7 @@ export class TerrainRenderer {
     this.kernel?.dispose();
     this.pool?.dispose();
     this.detailKernel?.dispose();
+    this.detailGeneration++;
     this.samplePool?.dispose();
     this.kernel = null;
     this.pool = null;
@@ -1800,7 +1815,7 @@ export class TerrainRenderer {
       if (this.cut && this.useDetailKernel) {
         this.samplePool = new TileSamplePool(world.synth.gpu, SAMPLE_CAPACITY);
         const R = world.radius;
-        this.detailKernel = new TileDetailKernel(world.synth.gpu, this.samplePool, this.pool, {
+        const opts: DetailOptions = {
           radius: R,
           reliefScale: world.reliefScale,
           detail: this.detail,
@@ -1810,7 +1825,42 @@ export class TerrainRenderer {
           geology: world.synth.geology,
           dispatchWork: this.detailWork ?? undefined,
           cull: this.detailCull,
-        });
+          wgsl: this.detailWgsl,
+          probes: this.detailProbes,
+          log: this.detailLog,
+        };
+        const log = this.detailLog;
+        if (!log) {
+          this.detailKernel = new TileDetailKernel(
+            world.synth.gpu,
+            this.samplePool,
+            this.pool,
+            opts,
+          );
+        } else {
+          // The probes' path (D-565): the pipelines asynchronously, the tiles on the CPU until
+          // they are ready; with `compile`, never dispatched.
+          const generation = this.detailGeneration;
+          const samplePool = this.samplePool;
+          TileDetailKernel.create(world.synth.gpu, samplePool, this.pool, opts).then(
+            (kernel) => {
+              if (this.detailGeneration !== generation || this.samplePool !== samplePool) {
+                kernel.dispose();
+                return;
+              }
+              if (this.detailProbes.includes('compile')) {
+                log(
+                  'probe compile: the pipelines are created; the kernel is never dispatched, the CPU builds every tile',
+                );
+                kernel.dispose();
+                return;
+              }
+              this.detailKernel = kernel;
+              log('the kernel is on: the next tiles below the bake and with edits go to it');
+            },
+            () => log('the kernel stays off: the CPU builds every tile'),
+          );
+        }
       }
     }
     this.freePages = Array.from(

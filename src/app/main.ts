@@ -77,6 +77,7 @@ import {
   softwareAdapterNotice,
 } from '../render/common/webgpuSupport';
 import { RENDER_DETAIL } from '../render/common/terrain/tileMesh';
+import { parseDetailProbes } from '../render/common/terrain/detailKernel';
 import type { TileViewMode } from '../render/common/terrain/tileMesh';
 import { DEFAULT_LOD } from '../render/common/terrain/quadtree';
 import { DEFAULT_TILE_MEMORY_MIB } from '../render/common/terrain/terrainBudget';
@@ -432,6 +433,22 @@ async function main(): Promise<void> {
   globe.terrain.useDetailKernel = query.get('detail') === '1';
   if (query.has('detailWork')) globe.terrain.detailWork = Number(query.get('detailWork'));
   globe.terrain.detailCull = query.get('detailCull') !== '0';
+  // D-565's ladder for the crash: ?detailWgsl=flat compiles the edits' flat walk, and
+  // ?detailProbe=a,b isolates a part of the kernel (DETAIL_PROBES: compile, noedits, deep, a
+  // footprint, a layer, nochannels, nocover). With the kernel on, it says in the console what
+  // it is doing ([detail] lines), so the last line before a crash names the step.
+  if (globe.terrain.useDetailKernel) {
+    const { probes, unknown } = parseDetailProbes(query.get('detailProbe'));
+    globe.terrain.detailWgsl = query.get('detailWgsl') === 'flat' ? 'flat' : 'current';
+    globe.terrain.detailProbes = probes;
+    globe.terrain.detailLog = (line) => console.info(`[detail] ${line}`);
+    console.info(
+      `[detail] kernel on: wgsl ${globe.terrain.detailWgsl}, probes ${probes.join(',') || 'none'}` +
+        `${unknown.length ? ` (unknown, ignored: ${unknown.join(',')})` : ''}, ` +
+        `work ${globe.terrain.detailWork ?? 'default'}, cull ${globe.terrain.detailCull ? 'on' : 'off'}; ` +
+        `adapter ${describeAdapter(probe.adapter)}`,
+    );
+  }
   // ?detailLevel=12: the render detail's octaves down to the finest level's (D-175; 9 by default).
   if (query.has('detailLevel')) RENDER_DETAIL.finestLevel = Number(query.get('detailLevel'));
   // ?nodeError=k: how much of a node's error from its data counts (WP-2.13a, D-144; 0 is the

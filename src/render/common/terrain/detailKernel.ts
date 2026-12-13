@@ -42,7 +42,14 @@ import { TILE_BORDER, TILE_STRIDE, TILE_TEXELS } from '../../../core/tiles';
 import type { TileKey } from '../../../core/tiles';
 import { Vec3d } from '../../../core/vec3d';
 import { Biome, TileCover } from '../../../world/biomes';
-import { EDITS_WGSL, packAnchorEdits } from '../../../world/edits';
+import {
+  EDITS_FLAT_WGSL,
+  EDITS_WGSL,
+  FOOTPRINT_CODE,
+  LAYER,
+  packAnchorEdits,
+} from '../../../world/edits';
+import type { PackFilter } from '../../../world/edits';
 import { anchorWork, EDIT_LISTS_WGSL } from '../../../world/edits/gpuEdits';
 import type { TerrainEdits, TileEditLists } from '../../../world/edits';
 import type { GpuContext } from '../../../world/gpu/gpuContext';
@@ -201,6 +208,296 @@ fn tallyVertex() {
 }
 `;
 
+/** The edits at a vertex and the displayed surface round it, in the walk of EDITS_WGSL. */
+const GRADED_WGSL = /* wgsl */ `
+fn graded(p: vec3f, h: f32, a: u32) -> f32 {
+  if (job[H_EDITS] == 0u) { return h; }
+  return editHeight(p, h, editsOf(a));
+}
+// The displayed surface at data point q, offset pa (m) from anchor a: the data, the render
+// detail at the amplitude given and the edits (the smooth normal's stencil; WP-2.42).
+fn drawnAt(q: vec2f, pa: vec3f, relief: f32, octaves: u32, a: u32) -> f32 {
+  let h = graded(pa, detailed(bil(q.x, q.y), relief, octaves, a, pa), a);
+  return max(max(0.0, h), lakeAt(q.x, q.y));
+}
+`;
+
+/**
+ * The surface, the slope and the smooth normals of the main pass (`mainWgsl`), with an
+ * `editHeight` call at each point the edits are asked: the vertex, its parent, the slope's
+ * four neighbors, the normals' four or eight.
+ */
+const SURFACE_WGSL = /* wgsl */ `  let h = graded(p, detailed(h0, relief, job[H_OCTAVES], a, p), a);
+  let lake = lakeAt(xy.x, xy.y);
+  let shown = max(max(0.0, h), lake);
+  let even = (i & 1) == 0 && (j & 1) == 0;
+  var parentShown = 0.0;
+  if (even) {
+    let mode = job[H_PARENT_MODE];
+    if (mode == ${PARENT_OWN}u) {
+      parentShown = shown;
+    } else if (mode == ${PARENT_FROM_PAGE}u) {
+      let qi = u32((ji(H_X) & 1) * (SEGS / 2) + i / 2);
+      let qj = u32((ji(H_Y) & 1) * (SEGS / 2) + j / 2);
+      let e = pages[job[H_PARENT_PAGE] * PAGE_EDGE * PAGE_EDGE * 2u + (qj * PAGE_EDGE + qi) * 2u];
+      parentShown = max(max(0.0, graded(p, bitcast<f32>(e.x), a)), bitcast<f32>(e.y));
+    } else {
+      let hp = graded(p, detailed(h0, relief, job[H_PARENT_OCTAVES], a, p), a);
+      parentShown = max(max(0.0, hp), lake);
+    }
+  }
+
+  // Tangents and meters per tile sample from the vertex grid, one-sided on the edges, from
+  // offsets to the anchor of the vertex's cell on this face (precise where directions are not).
+  let ja = anchorOf(face, ji(H_X) * SEGS + i, ji(H_Y) * SEGS + j, level);
+  let auv = anchorUv(ja);
+  let atn = anchorTan(ja);
+  let gx = ji(H_X) * SEGS + i;
+  let gy = ji(H_Y) * SEGS + j;
+  let iu0 = max(i - 1, 0);
+  let iu1 = min(i + 1, SEGS);
+  let jv0 = max(j - 1, 0);
+  let jv1 = min(j + 1, SEGS);
+  var tu = cutLocalNear(face, gx + iu1 - i, gy, n, auv, atn) - cutLocalNear(face, gx + iu0 - i, gy, n, auv, atn);
+  var tv = cutLocalNear(face, gx, gy + jv1 - j, n, auv, atn) - cutLocalNear(face, gx, gy + jv0 - j, n, auv, atn);
+  let du = length(tu) / f32((iu1 - iu0) * STEP);
+  let dv = length(tv) / f32((jv1 - jv0) * STEP);
+  tu = normalize(tu);
+  tv = normalize(tv);
+  // The displayed surface one tile sample away, the edits included, the render detail not.
+  let ns = TEXELS << u32(level);
+  let gxs = ji(H_X) * TEXELS + sx;
+  let gys = ji(H_Y) * TEXELS + sy;
+  var flats = array<f32, 4>();
+  var raw = array<f32, 4>();
+  for (var k = 0; k < 4; k++) {
+    let ox = select(select(0, 1, k == 1), -1, k == 0);
+    let oy = select(select(0, 1, k == 3), -1, k == 2);
+    let q = vec2f(xy.x + f32(ox) * scale, xy.y + f32(oy) * scale);
+    let r = bil(q.x, q.y);
+    raw[k] = r;
+    var g = r;
+    if (job[H_EDITS] != 0u) {
+      g = editHeight(cutLocalNear(face, gxs + ox, gys + oy, ns, auv, atn), r, editsOf(ja));
+    }
+    flats[k] = max(max(0.0, g), lakeAt(q.x, q.y));
+  }
+  let slope = tu * ((flats[1] - flats[0]) / (2.0 * du)) + tv * ((flats[3] - flats[2]) / (2.0 * dv));
+
+  // The smooth normals (WP-2.42, D-226): the drawn surface's, by central differences d tile
+  // samples apart (1 for the tile's own surface, 2 for its parent's at an even vertex) with the
+  // render detail's amplitude taken at the vertex, against the slope's tangents
+  // (buildTileMesh's smoothNormal).
+  let up = cutDir(face, gx, gy, n);
+  var nOwn = up;
+  var nParent = up;
+  for (var w = 0; w < 2; w++) {
+    let d = w + 1;
+    var octaves = job[H_OCTAVES];
+    if (w == 1) {
+      if (!even || job[H_PARENT_MODE] == ${PARENT_OWN}u) { nParent = nOwn; break; }
+      if (job[H_PARENT_MODE] == ${PARENT_FROM_PAGE}u) {
+        let qi = u32((ji(H_X) & 1) * (SEGS / 2) + i / 2);
+        let qj = u32((ji(H_Y) & 1) * (SEGS / 2) + j / 2);
+        let at = job[H_PARENT_PAGE] * PAGE_EDGE * PAGE_EDGE * 2u + (qj * PAGE_EDGE + qi) * 2u;
+        let ps = bitcast<vec3f>(pages[at + 1u].xyz);
+        if (job[H_EDITS] == 0u) { nParent = normalize(up - ps); break; }
+        // With edits (WP-2.42b): the page's unedited surface extended along its slope two
+        // samples each way, the edits applied there, by central differences, so a road's bank
+        // shades at morph 0 as its parent draws it.
+        let e = pages[at];
+        var he = array<f32, 4>();
+        for (var k = 0; k < 4; k++) {
+          let ox = select(select(0, 2, k == 1), -2, k == 0);
+          let oy = select(select(0, 2, k == 3), -2, k == 2);
+          let off = tu * (f32(ox) * du) + tv * (f32(oy) * dv);
+          let hk = graded(cutLocalNear(face, gxs + ox, gys + oy, ns, auv, atn), bitcast<f32>(e.x) + dot(ps, off), ja);
+          he[k] = max(max(0.0, hk), bitcast<f32>(e.y));
+        }
+        nParent = normalize(up - (tu * ((he[1] - he[0]) / (4.0 * du)) + tv * ((he[3] - he[2]) / (4.0 * dv))));
+        break;
+      }
+      octaves = job[H_PARENT_OCTAVES];
+    }
+    var hs = array<f32, 4>();
+    for (var k = 0; k < 4; k++) {
+      let ox = select(select(0, d, k == 1), -d, k == 0);
+      let oy = select(select(0, d, k == 3), -d, k == 2);
+      let q = vec2f(xy.x + f32(ox) * scale, xy.y + f32(oy) * scale);
+      hs[k] = drawnAt(q, cutLocalNear(face, gxs + ox, gys + oy, ns, auv, atn), relief, octaves, ja);
+    }
+    let g = tu * ((hs[1] - hs[0]) / (2.0 * f32(d) * du)) + tv * ((hs[3] - hs[2]) / (2.0 * f32(d) * dv));
+    let nn = normalize(up - g);
+    if (w == 0) { nOwn = nn; } else { nParent = nn; }
+  }
+
+`;
+
+/**
+ * The same as SURFACE_WGSL in the flat walk (D-565 (b), `?detailWgsl=flat`): every point the
+ * edits are asked at is a query of one loop over the stencil (constant bound) round one
+ * `editWalk` call, the cover's included, instead of `editHeight` inlined at six sites; the
+ * answers go into named values and vectors, not arrays indexed in the loop. The queries: 0 the
+ * vertex, 1 its parent, 2 to 5 the slope's neighbors, 6 to 9 the own normal's, 10 to 13 the
+ * parent normal's (two samples away), 14 the cover. The same arithmetic in the same order.
+ */
+const FLAT_SURFACE_WGSL = /* wgsl */ `
+  let lake = lakeAt(xy.x, xy.y);
+  let even = (i & 1) == 0 && (j & 1) == 0;
+  let mode = job[H_PARENT_MODE];
+  let edits = job[H_EDITS] != 0u;
+  // The parent's page entry: its unedited height and lake, then its slope.
+  var pe = vec4u(0u);
+  var ps = vec3f(0.0);
+  if (even && mode == ${PARENT_FROM_PAGE}u) {
+    let qi = u32((ji(H_X) & 1) * (SEGS / 2) + i / 2);
+    let qj = u32((ji(H_Y) & 1) * (SEGS / 2) + j / 2);
+    let at = job[H_PARENT_PAGE] * PAGE_EDGE * PAGE_EDGE * 2u + (qj * PAGE_EDGE + qi) * 2u;
+    pe = pages[at];
+    ps = bitcast<vec3f>(pages[at + 1u].xyz);
+  }
+  // Tangents and meters per tile sample (SURFACE_WGSL).
+  let ja = anchorOf(face, ji(H_X) * SEGS + i, ji(H_Y) * SEGS + j, level);
+  let auv = anchorUv(ja);
+  let atn = anchorTan(ja);
+  let gx = ji(H_X) * SEGS + i;
+  let gy = ji(H_Y) * SEGS + j;
+  let iu0 = max(i - 1, 0);
+  let iu1 = min(i + 1, SEGS);
+  let jv0 = max(j - 1, 0);
+  let jv1 = min(j + 1, SEGS);
+  var tu = cutLocalNear(face, gx + iu1 - i, gy, n, auv, atn) - cutLocalNear(face, gx + iu0 - i, gy, n, auv, atn);
+  var tv = cutLocalNear(face, gx, gy + jv1 - j, n, auv, atn) - cutLocalNear(face, gx, gy + jv0 - j, n, auv, atn);
+  let du = length(tu) / f32((iu1 - iu0) * STEP);
+  let dv = length(tv) / f32((jv1 - jv0) * STEP);
+  tu = normalize(tu);
+  tv = normalize(tv);
+  let ns = TEXELS << u32(level);
+  let gxs = ji(H_X) * TEXELS + sx;
+  let gys = ji(H_Y) * TEXELS + sy;
+
+  var hOwn = 0.0;
+  var hPar = 0.0;
+  var cov = 0.0;
+  var fl = vec4f(0.0);
+  var rw = vec4f(0.0);
+  var hs = vec4f(0.0);
+  var hp = vec4f(0.0);
+  for (var q = 0u; q < 15u; q++) {
+    var pt = p;
+    var an = a;
+    var hin = 0.0;
+    var asked = true;
+    let cover = q == 14u;
+    // The stencil's neighbor k of the queries 2 to 13, one or two samples away.
+    let k = i32(q + 2u) % 4;
+    let grp = select(0u, (q - 2u) / 4u, q >= 2u);
+    let d = select(1, 2, q >= 10u && q < 14u);
+    let ox = select(select(0, d, k == 1), -d, k == 0);
+    let oy = select(select(0, d, k == 3), -d, k == 2);
+    if (q == 0u) {
+      hin = detailed(h0, relief, job[H_OCTAVES], a, p);
+    } else if (q == 1u) {
+      asked = even && mode != ${PARENT_OWN}u;
+      if (asked) {
+        if (mode == ${PARENT_FROM_PAGE}u) { hin = bitcast<f32>(pe.x); }
+        else { hin = detailed(h0, relief, job[H_PARENT_OCTAVES], a, p); }
+      }
+    } else if (cover) {
+      asked = edits && hOwn > 0.0 && forestBil(xy.x, xy.y) > 0.0;
+    } else {
+      an = ja;
+      pt = cutLocalNear(face, gxs + ox, gys + oy, ns, auv, atn);
+      let at = vec2f(xy.x + f32(ox) * scale, xy.y + f32(oy) * scale);
+      if (grp == 0u) {
+        hin = bil(at.x, at.y);
+      } else if (grp == 1u) {
+        hin = detailed(bil(at.x, at.y), relief, job[H_OCTAVES], ja, pt);
+      } else {
+        asked = even && mode != ${PARENT_OWN}u && (mode != ${PARENT_FROM_PAGE}u || edits);
+        if (asked) {
+          if (mode == ${PARENT_FROM_PAGE}u) {
+            let off = tu * (f32(ox) * du) + tv * (f32(oy) * dv);
+            hin = bitcast<f32>(pe.x) + dot(ps, off);
+          } else {
+            hin = detailed(bil(at.x, at.y), relief, job[H_PARENT_OCTAVES], ja, pt);
+          }
+        }
+      }
+    }
+    // The one call: the edited height (graded, editHeight) or the cover (editCover).
+    var res = hin;
+    if (asked && edits && (cover || !(hin <= 0.0))) { res = editWalk(pt, hin, editsOf(an), cover); }
+    let m = vec4<bool>(k == 0, k == 1, k == 2, k == 3);
+    if (q == 0u) { hOwn = res; }
+    else if (q == 1u) { hPar = res; }
+    else if (cover) { cov = res; }
+    else if (grp == 0u) { fl = select(fl, vec4f(res), m); rw = select(rw, vec4f(hin), m); }
+    else if (grp == 1u) { hs = select(hs, vec4f(res), m); }
+    else { hp = select(hp, vec4f(res), m); }
+  }
+
+  let h = hOwn;
+  let shown = max(max(0.0, h), lake);
+  var parentShown = 0.0;
+  if (even) {
+    if (mode == ${PARENT_OWN}u) {
+      parentShown = shown;
+    } else if (mode == ${PARENT_FROM_PAGE}u) {
+      parentShown = max(max(0.0, hPar), bitcast<f32>(pe.y));
+    } else {
+      parentShown = max(max(0.0, hPar), lake);
+    }
+  }
+  // The displayed surface one tile sample away, the edits included, the render detail not.
+  let raw = array<f32, 4>(rw.x, rw.y, rw.z, rw.w);
+  let flats = vec4f(
+    max(max(0.0, fl.x), stencilLake(xy, scale, 0, 1)),
+    max(max(0.0, fl.y), stencilLake(xy, scale, 1, 1)),
+    max(max(0.0, fl.z), stencilLake(xy, scale, 2, 1)),
+    max(max(0.0, fl.w), stencilLake(xy, scale, 3, 1)),
+  );
+  let slope = tu * ((flats.y - flats.x) / (2.0 * du)) + tv * ((flats.w - flats.z) / (2.0 * dv));
+
+  // The smooth normals (SURFACE_WGSL): the own surface one sample apart, the parent's two.
+  let up = cutDir(face, gx, gy, n);
+  let own = vec4f(
+    max(max(0.0, hs.x), stencilLake(xy, scale, 0, 1)),
+    max(max(0.0, hs.y), stencilLake(xy, scale, 1, 1)),
+    max(max(0.0, hs.z), stencilLake(xy, scale, 2, 1)),
+    max(max(0.0, hs.w), stencilLake(xy, scale, 3, 1)),
+  );
+  let nOwn = normalize(up - (tu * ((own.y - own.x) / (2.0 * f32(1) * du)) + tv * ((own.w - own.z) / (2.0 * f32(1) * dv))));
+  var nParent = nOwn;
+  if (even && mode != ${PARENT_OWN}u) {
+    if (mode == ${PARENT_FROM_PAGE}u) {
+      if (!edits) {
+        nParent = normalize(up - ps);
+      } else {
+        let lk = bitcast<f32>(pe.y);
+        let he = vec4f(max(max(0.0, hp.x), lk), max(max(0.0, hp.y), lk), max(max(0.0, hp.z), lk), max(max(0.0, hp.w), lk));
+        nParent = normalize(up - (tu * ((he.y - he.x) / (4.0 * du)) + tv * ((he.w - he.z) / (4.0 * dv))));
+      }
+    } else {
+      let par = vec4f(
+        max(max(0.0, hp.x), stencilLake(xy, scale, 0, 2)),
+        max(max(0.0, hp.y), stencilLake(xy, scale, 1, 2)),
+        max(max(0.0, hp.z), stencilLake(xy, scale, 2, 2)),
+        max(max(0.0, hp.w), stencilLake(xy, scale, 3, 2)),
+      );
+      nParent = normalize(up - (tu * ((par.y - par.x) / (2.0 * f32(2) * du)) + tv * ((par.w - par.z) / (2.0 * f32(2) * dv))));
+    }
+  }
+`;
+
+/** The lake level at the stencil's neighbor k, d tile samples from the vertex (the flat walk). */
+const STENCIL_LAKE_WGSL = /* wgsl */ `
+fn stencilLake(xy: vec2f, scale: f32, k: i32, d: i32) -> f32 {
+  let ox = select(select(0, d, k == 1), -d, k == 0);
+  let oy = select(select(0, d, k == 3), -d, k == 2);
+  return lakeAt(xy.x + f32(ox) * scale, xy.y + f32(oy) * scale);
+}
+`;
 function mainWgsl(
   radius: number,
   reliefScale: number,
@@ -209,6 +506,8 @@ function mainWgsl(
   zonesEnd: number,
   bedAt: number,
   tally: boolean,
+  flat = false,
+  cover = true,
 ): string {
   return /* wgsl */ `${HEADER}
 // The tables: the palette to 256, the zones' shifts to ZONES_END, the bed slopes from BED_AT (0: none).
@@ -235,7 +534,7 @@ ${CUT_DIR_WGSL}
 ${ORGANIC_EDGE_WGSL}
 ${cutLocalNearWgsl(radius)}
 ${EDIT_LISTS_WGSL}
-${EDITS_WGSL}
+${flat ? EDITS_FLAT_WGSL : EDITS_WGSL}
 ${colorWgsl(reliefScale)}
 const NO_LAKE: f32 = ${NO_LAKE};
 const LAKE_DRY: f32 = ${f(LAKE_DRY)};
@@ -442,17 +741,7 @@ fn detailed(h: f32, relief: f32, octaves: u32, a: u32, p: vec3f) -> f32 {
   }
   return h + d;
 }
-fn graded(p: vec3f, h: f32, a: u32) -> f32 {
-  if (job[H_EDITS] == 0u) { return h; }
-  return editHeight(p, h, editsOf(a));
-}
-
-// The displayed surface at data point q, offset pa (m) from anchor a: the data, the render
-// detail at the amplitude given and the edits (the smooth normal's stencil; WP-2.42).
-fn drawnAt(q: vec2f, pa: vec3f, relief: f32, octaves: u32, a: u32) -> f32 {
-  let h = graded(pa, detailed(bil(q.x, q.y), relief, octaves, a, pa), a);
-  return max(max(0.0, h), lakeAt(q.x, q.y));
-}
+${flat ? STENCIL_LAKE_WGSL : GRADED_WGSL}
 
 // The zone's palette shift in global cell c (makeZoneShift).
 fn zoneShiftCell(rgb: vec3f, c: u32) -> vec3f {
@@ -518,110 +807,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     relief = across + along;
     if (onU && onV) { relief = 0.0; } else if (onU) { relief = 2.0 * along; } else if (onV) { relief = 2.0 * across; }
   }
-  let h = graded(p, detailed(h0, relief, job[H_OCTAVES], a, p), a);
-  let lake = lakeAt(xy.x, xy.y);
-  let shown = max(max(0.0, h), lake);
-  let even = (i & 1) == 0 && (j & 1) == 0;
-  var parentShown = 0.0;
-  if (even) {
-    let mode = job[H_PARENT_MODE];
-    if (mode == ${PARENT_OWN}u) {
-      parentShown = shown;
-    } else if (mode == ${PARENT_FROM_PAGE}u) {
-      let qi = u32((ji(H_X) & 1) * (SEGS / 2) + i / 2);
-      let qj = u32((ji(H_Y) & 1) * (SEGS / 2) + j / 2);
-      let e = pages[job[H_PARENT_PAGE] * PAGE_EDGE * PAGE_EDGE * 2u + (qj * PAGE_EDGE + qi) * 2u];
-      parentShown = max(max(0.0, graded(p, bitcast<f32>(e.x), a)), bitcast<f32>(e.y));
-    } else {
-      let hp = graded(p, detailed(h0, relief, job[H_PARENT_OCTAVES], a, p), a);
-      parentShown = max(max(0.0, hp), lake);
-    }
-  }
-
-  // Tangents and meters per tile sample from the vertex grid, one-sided on the edges, from
-  // offsets to the anchor of the vertex's cell on this face (precise where directions are not).
-  let ja = anchorOf(face, ji(H_X) * SEGS + i, ji(H_Y) * SEGS + j, level);
-  let auv = anchorUv(ja);
-  let atn = anchorTan(ja);
-  let gx = ji(H_X) * SEGS + i;
-  let gy = ji(H_Y) * SEGS + j;
-  let iu0 = max(i - 1, 0);
-  let iu1 = min(i + 1, SEGS);
-  let jv0 = max(j - 1, 0);
-  let jv1 = min(j + 1, SEGS);
-  var tu = cutLocalNear(face, gx + iu1 - i, gy, n, auv, atn) - cutLocalNear(face, gx + iu0 - i, gy, n, auv, atn);
-  var tv = cutLocalNear(face, gx, gy + jv1 - j, n, auv, atn) - cutLocalNear(face, gx, gy + jv0 - j, n, auv, atn);
-  let du = length(tu) / f32((iu1 - iu0) * STEP);
-  let dv = length(tv) / f32((jv1 - jv0) * STEP);
-  tu = normalize(tu);
-  tv = normalize(tv);
-  // The displayed surface one tile sample away, the edits included, the render detail not.
-  let ns = TEXELS << u32(level);
-  let gxs = ji(H_X) * TEXELS + sx;
-  let gys = ji(H_Y) * TEXELS + sy;
-  var flats = array<f32, 4>();
-  var raw = array<f32, 4>();
-  for (var k = 0; k < 4; k++) {
-    let ox = select(select(0, 1, k == 1), -1, k == 0);
-    let oy = select(select(0, 1, k == 3), -1, k == 2);
-    let q = vec2f(xy.x + f32(ox) * scale, xy.y + f32(oy) * scale);
-    let r = bil(q.x, q.y);
-    raw[k] = r;
-    var g = r;
-    if (job[H_EDITS] != 0u) {
-      g = editHeight(cutLocalNear(face, gxs + ox, gys + oy, ns, auv, atn), r, editsOf(ja));
-    }
-    flats[k] = max(max(0.0, g), lakeAt(q.x, q.y));
-  }
-  let slope = tu * ((flats[1] - flats[0]) / (2.0 * du)) + tv * ((flats[3] - flats[2]) / (2.0 * dv));
-
-  // The smooth normals (WP-2.42, D-226): the drawn surface's, by central differences d tile
-  // samples apart (1 for the tile's own surface, 2 for its parent's at an even vertex) with the
-  // render detail's amplitude taken at the vertex, against the slope's tangents
-  // (buildTileMesh's smoothNormal).
-  let up = cutDir(face, gx, gy, n);
-  var nOwn = up;
-  var nParent = up;
-  for (var w = 0; w < 2; w++) {
-    let d = w + 1;
-    var octaves = job[H_OCTAVES];
-    if (w == 1) {
-      if (!even || job[H_PARENT_MODE] == ${PARENT_OWN}u) { nParent = nOwn; break; }
-      if (job[H_PARENT_MODE] == ${PARENT_FROM_PAGE}u) {
-        let qi = u32((ji(H_X) & 1) * (SEGS / 2) + i / 2);
-        let qj = u32((ji(H_Y) & 1) * (SEGS / 2) + j / 2);
-        let at = job[H_PARENT_PAGE] * PAGE_EDGE * PAGE_EDGE * 2u + (qj * PAGE_EDGE + qi) * 2u;
-        let ps = bitcast<vec3f>(pages[at + 1u].xyz);
-        if (job[H_EDITS] == 0u) { nParent = normalize(up - ps); break; }
-        // With edits (WP-2.42b): the page's unedited surface extended along its slope two
-        // samples each way, the edits applied there, by central differences, so a road's bank
-        // shades at morph 0 as its parent draws it.
-        let e = pages[at];
-        var he = array<f32, 4>();
-        for (var k = 0; k < 4; k++) {
-          let ox = select(select(0, 2, k == 1), -2, k == 0);
-          let oy = select(select(0, 2, k == 3), -2, k == 2);
-          let off = tu * (f32(ox) * du) + tv * (f32(oy) * dv);
-          let hk = graded(cutLocalNear(face, gxs + ox, gys + oy, ns, auv, atn), bitcast<f32>(e.x) + dot(ps, off), ja);
-          he[k] = max(max(0.0, hk), bitcast<f32>(e.y));
-        }
-        nParent = normalize(up - (tu * ((he[1] - he[0]) / (4.0 * du)) + tv * ((he[3] - he[2]) / (4.0 * dv))));
-        break;
-      }
-      octaves = job[H_PARENT_OCTAVES];
-    }
-    var hs = array<f32, 4>();
-    for (var k = 0; k < 4; k++) {
-      let ox = select(select(0, d, k == 1), -d, k == 0);
-      let oy = select(select(0, d, k == 3), -d, k == 2);
-      let q = vec2f(xy.x + f32(ox) * scale, xy.y + f32(oy) * scale);
-      hs[k] = drawnAt(q, cutLocalNear(face, gxs + ox, gys + oy, ns, auv, atn), relief, octaves, ja);
-    }
-    let g = tu * ((hs[1] - hs[0]) / (2.0 * f32(d) * du)) + tv * ((hs[3] - hs[2]) / (2.0 * f32(d) * dv));
-    let nn = normalize(up - g);
-    if (w == 0) { nOwn = nn; } else { nParent = nn; }
-  }
-
+${flat ? FLAT_SURFACE_WGSL : SURFACE_WGSL}
   // The coast distance from the raw height and its gradient, or a lake's shore where nearer.
   let rU = (raw[1] - raw[0]) / (2.0 * du);
   let rV = (raw[3] - raw[2]) / (2.0 * dv);
@@ -664,7 +850,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     farm = tables[biome].w;
   }
   // No canopy on a road's bed or a pad; it thins over their margins.
-  if (job[H_EDITS] != 0u && forest > 0.0) { forest *= 1.0 - editCover(p, editsOf(a)); }
+${!cover ? '' : flat ? '  if (job[H_EDITS] != 0u && forest > 0.0) { forest *= 1.0 - cov; }' : '  if (job[H_EDITS] != 0u && forest > 0.0) { forest *= 1.0 - editCover(p, editsOf(a)); }'}
   let color = toLinear(rgb);
 
   storeCut(job[H_OUT] + u32(v) * ${CUT_VERTEX_WORDS}u, array<f32, 16>(
@@ -818,6 +1004,78 @@ export interface DetailOptions {
   dispatchWork?: number;
   /** False: no run of a spline is skipped (`packAnchorEdits`); the same heights, more work. */
   cull?: boolean;
+  /** The edits' WGSL (D-565): EDITS_WGSL's walk (`current`, the default) or the flat walk. */
+  wgsl?: DetailWgsl;
+  /** The probes (`?detailProbe`, D-565), to find what crashes D3D12; none by default. */
+  probes?: readonly DetailProbe[];
+  /** Where the kernel says what it is doing (`[detail]` lines in the console); silent without. */
+  log?: ((line: string) => void) | null;
+}
+
+/** The edits' WGSL of the detail kernel (D-565). */
+export type DetailWgsl = 'current' | 'flat';
+
+/**
+ * The detail kernel's probes (D-565, `?detailProbe=a,b`), each isolating a part of it on a
+ * machine whose GPU process crashes. `compile`: the pipelines are created (asynchronously,
+ * logged) and never dispatched; the CPU builds every tile. `noedits`: the tiles with edits go
+ * to the kernel as usual, but every anchor's lists are packed empty (`editHeight` is entered
+ * and walks nothing). `deep`: only the levels below the finest bake go to the kernel, as with
+ * `?align=0`, and the tiles with edits at level 6 and coarser stay on the CPU (no parent page).
+ * A footprint (`spline`, `polygon`, `disc`, `capsule`) or a layer (`landform`, `formation`,
+ * `grading`, `hold`): only its operators are packed (several: any of them). `nochannels`: no
+ * protected channel is packed. `nocover`: `editCover` is never called (the canopy is not
+ * thinned on a road's bed); the WGSL changes.
+ */
+export const DETAIL_PROBES = [
+  'compile',
+  'noedits',
+  'deep',
+  'spline',
+  'polygon',
+  'disc',
+  'capsule',
+  'landform',
+  'formation',
+  'grading',
+  'hold',
+  'nochannels',
+  'nocover',
+] as const;
+export type DetailProbe = (typeof DETAIL_PROBES)[number];
+
+/** The probes of a `?detailProbe=` value (comma-separated); unknown names are reported. */
+export function parseDetailProbes(value: string | null): {
+  probes: DetailProbe[];
+  unknown: string[];
+} {
+  const probes: DetailProbe[] = [];
+  const unknown: string[] = [];
+  for (const raw of (value ?? '').split(',')) {
+    const name = raw.trim();
+    if (!name) continue;
+    if ((DETAIL_PROBES as readonly string[]).includes(name)) probes.push(name as DetailProbe);
+    else unknown.push(name);
+  }
+  return { probes, unknown };
+}
+
+/** What the probes leave of the edits (`packAnchorEdits`'s filter); null: nothing at all. */
+export function probeFilter(probes: readonly DetailProbe[]): PackFilter | null {
+  if (probes.includes('noedits')) return null;
+  const kinds = (['spline', 'polygon', 'disc', 'capsule'] as const).filter((k) =>
+    probes.includes(k),
+  );
+  const layers = (['landform', 'formation', 'grading', 'hold'] as const).filter((k) =>
+    probes.includes(k),
+  );
+  const filter: PackFilter = {};
+  if (kinds.length > 0 || layers.length > 0)
+    filter.keep = (footprint, layer) =>
+      (kinds.length === 0 || kinds.some((k) => FOOTPRINT_CODE[k] === footprint)) &&
+      (layers.length === 0 || layers.some((k) => LAYER[k] === layer));
+  if (probes.includes('nochannels')) filter.channels = false;
+  return filter;
 }
 
 /** One anchor of a job: its cell and face, and its unit direction (float64). */
@@ -903,6 +1161,8 @@ export function detailJobWork(
   // The edits per anchor: whatever can reach its cell (half a diagonal, about 2.2 km) and a sample.
   const cellReach =
     ((Math.PI / 2) * R) / ANCHOR_CELLS + (4 * ((Math.PI / 2) * R)) / (TILE_TEXELS << L);
+  // The probes (D-565) pack the lists with fewer pieces, or empty.
+  const filter = probeFilter(opts.probes ?? []);
   const edits =
     lists && opts.edits
       ? packAnchorEdits(
@@ -911,6 +1171,7 @@ export function detailJobWork(
           anchors.map((a) => a.dir),
           cellReach,
           opts.cull ?? true,
+          filter ?? { keep: () => false, channels: false },
         )
       : null;
 
@@ -1044,59 +1305,136 @@ export function canopyLanes(
 }
 
 /** Writes slots of the shared grid on the GPU for the finest tiles and those with edits. One per world. */
+/** The kernel's WGSL and tables for `opts` (one per world). */
+function kernelSources(opts: DetailOptions): {
+  main: string;
+  tables: Float32Array;
+  cells: Uint32Array | null;
+} {
+  const z = opts.zones ?? null;
+  if (z && TILE_TEXELS * 2 ** 12 * z.n >= 2 ** 32)
+    throw new RangeError(`Zone cells of ${z.n} per face edge overflow the kernel's integers`);
+  if (opts.octaves(12) > MAX_DETAIL_OCTAVES)
+    throw new RangeError(`More than ${MAX_DETAIL_OCTAVES} render-detail octaves`);
+  // The palette, then the zones' shifts, then the bed slopes (WP-2.74).
+  const palette = landColorTable();
+  let count = 0;
+  if (z)
+    for (let c = 0; c < z.zones.zone.length; c++)
+      if (z.zones.zone[c]! !== NO_ZONE) count = Math.max(count, z.zones.zone[c]! + 1);
+  const zonesEnd = 256 + Math.max(1, count);
+  const bed = opts.geology ? bedSlopeTable(opts.geology) : null;
+  const tables = new Float32Array(zonesEnd * 4 + (bed?.length ?? 0));
+  tables.set(palette, 0);
+  if (bed) tables.set(bed, zonesEnd * 4);
+  for (let k = 0; k < count; k++) {
+    const r = z!.zones.records[k]?.recipe;
+    if (r) tables.set([r.hue, r.saturation, r.value, 1], (256 + k) * 4);
+  }
+  let cells: Uint32Array | null = null;
+  if (z) {
+    cells = new Uint32Array(z.zones.zone.length);
+    for (let c = 0; c < cells.length; c++) cells[c] = z.zones.zone[c]! | (z.zones.edge[c]! << 16);
+  }
+  const main = mainWgsl(
+    opts.radius,
+    opts.reliefScale,
+    z?.n ?? 1,
+    z !== null,
+    zonesEnd,
+    bed ? zonesEnd : 0,
+    opts.tally ?? false,
+    opts.wgsl === 'flat',
+    !(opts.probes ?? []).includes('nocover'),
+  );
+  return { main, tables, cells };
+}
+
+/** The main pass's WGSL for `opts` (tools and tests: what the browser compiles). */
+export function detailKernelWgsl(opts: DetailOptions): { main: string; edge: string } {
+  return { main: kernelSources(opts).main, edge: EDGE_WGSL };
+}
+
+/** What a probe run has logged once (D-565): the first job, the first with edits, and so on. */
+interface ProbeLog {
+  firstJob: boolean;
+  firstEdits: boolean;
+  firstPage: boolean;
+  firstSplit: boolean;
+  biggestJob: number;
+}
+
+/** Writes slots of the shared grid on the GPU for the finest tiles and those with edits. One per world. */
 export class TileDetailKernel {
   private readonly main: GPUComputePipeline;
   private readonly edge: GPUComputePipeline;
   private readonly tables: GPUBuffer;
   private readonly zoneCells: GPUBuffer;
   private readonly perm: GPUBuffer;
+  private readonly logged: ProbeLog = {
+    firstJob: false,
+    firstEdits: false,
+    firstPage: false,
+    firstSplit: false,
+    biggestJob: 0,
+  };
+
+  /**
+   * The kernel with its pipelines created asynchronously (D-565's probes): the console says
+   * when each is asked for and when it is ready or failed, so a crash in compiling shows as
+   * the last line. Rejects if a pipeline fails.
+   */
+  static async create(
+    gpu: GpuContext,
+    samples: TileSamplePool,
+    pages: TilePagePool,
+    opts: DetailOptions,
+  ): Promise<TileDetailKernel> {
+    const log = opts.log ?? (() => {});
+    const src = kernelSources(opts);
+    const one = async (name: string, code: string): Promise<GPUComputePipeline> => {
+      const t0 = performance.now();
+      log(`creating the ${name} pipeline (${code.length} characters of WGSL)`);
+      const module = gpu.device.createShaderModule({ code, label: `tiles.detail.${name}` });
+      try {
+        const p = await gpu.device.createComputePipelineAsync({
+          label: `tiles.detail.${name}`,
+          layout: 'auto',
+          compute: { module, entryPoint: 'main' },
+        });
+        log(`the ${name} pipeline is ready (${(performance.now() - t0).toFixed(0)} ms)`);
+        return p;
+      } catch (e) {
+        const info = await module.getCompilationInfo().catch(() => null);
+        const messages = info?.messages.map(
+          (m) => `${m.type} ${m.lineNum}:${m.linePos} ${m.message}`,
+        );
+        log(
+          `the ${name} pipeline failed: ${String(e)}${messages?.length ? `; ${messages.join('; ')}` : ''}`,
+        );
+        throw e;
+      }
+    };
+    // One after the other, so the last line names the one that was being created.
+    const main = await one('main', src.main);
+    const edge = await one('edge', EDGE_WGSL);
+    return new TileDetailKernel(gpu, samples, pages, opts, { main, edge });
+  }
 
   constructor(
     private readonly gpu: GpuContext,
     private readonly samples: TileSamplePool,
     private readonly pages: TilePagePool,
     readonly opts: DetailOptions,
+    pipelines?: { main: GPUComputePipeline; edge: GPUComputePipeline },
   ) {
-    const z = opts.zones ?? null;
-    if (z && TILE_TEXELS * 2 ** 12 * z.n >= 2 ** 32)
-      throw new RangeError(`Zone cells of ${z.n} per face edge overflow the kernel's integers`);
-    if (opts.octaves(12) > MAX_DETAIL_OCTAVES)
-      throw new RangeError(`More than ${MAX_DETAIL_OCTAVES} render-detail octaves`);
-    // The palette, then the zones' shifts, then the bed slopes (WP-2.74).
-    const palette = landColorTable();
-    let count = 0;
-    if (z)
-      for (let c = 0; c < z.zones.zone.length; c++)
-        if (z.zones.zone[c]! !== NO_ZONE) count = Math.max(count, z.zones.zone[c]! + 1);
-    const zonesEnd = 256 + Math.max(1, count);
-    const bed = opts.geology ? bedSlopeTable(opts.geology) : null;
-    const tables = new Float32Array(zonesEnd * 4 + (bed?.length ?? 0));
-    tables.set(palette, 0);
-    if (bed) tables.set(bed, zonesEnd * 4);
-    this.main = gpu.kernel(
-      mainWgsl(
-        opts.radius,
-        opts.reliefScale,
-        z?.n ?? 1,
-        z !== null,
-        zonesEnd,
-        bed ? zonesEnd : 0,
-        opts.tally ?? false,
-      ),
-    );
-    this.edge = gpu.kernel(EDGE_WGSL);
-    for (let k = 0; k < count; k++) {
-      const r = z!.zones.records[k]?.recipe;
-      if (r) tables.set([r.hue, r.saturation, r.value, 1], (256 + k) * 4);
-    }
-    this.tables = gpu.storageFrom(tables, 'tiles.detailTables');
-    if (z) {
-      const cells = new Uint32Array(z.zones.zone.length);
-      for (let c = 0; c < cells.length; c++) cells[c] = z.zones.zone[c]! | (z.zones.edge[c]! << 16);
-      this.zoneCells = gpu.storageFrom(cells, 'tiles.detailZoneCells');
-    } else {
-      this.zoneCells = gpu.storage(4, 'tiles.detailZoneCells');
-    }
+    const src = kernelSources(opts);
+    this.main = pipelines?.main ?? gpu.kernel(src.main);
+    this.edge = pipelines?.edge ?? gpu.kernel(EDGE_WGSL);
+    this.tables = gpu.storageFrom(src.tables, 'tiles.detailTables');
+    this.zoneCells = src.cells
+      ? gpu.storageFrom(src.cells, 'tiles.detailZoneCells')
+      : gpu.storage(4, 'tiles.detailZoneCells');
     this.perm = gpu.storageFrom(Uint32Array.from(opts.detail.permutation), 'tiles.detailPerm');
   }
 
@@ -1136,8 +1474,10 @@ export class TileDetailKernel {
       out,
       summary,
     ];
-    // Each share of the vertices is a submission of its own (WP-2.92a): the queue writes the
-    // next share's range into the job between them, in order.
+    // The probes' console (D-565): the first job of each kind, and each job twice the size of
+    // any before it over a megabyte, before its dispatch and when it is done, so the last line
+    // before a crash says what was running.
+    const note = this.noteJob(t, words, ranges.length);
     ranges.forEach(([base, end], k) => {
       if (k > 0) gpu.write(job, new Uint32Array([base, end]), 21 * 4);
       gpu.dispatch(this.main, bindings, [Math.ceil((end - base) / WORKGROUP_SIZE)]);
@@ -1150,11 +1490,16 @@ export class TileDetailKernel {
     );
     gpu.flush();
     job.destroy();
+    if (note) this.opts.log?.(`${note}: submitted`);
     return gpu.read(summary, 4 * SUMMARY_WORDS).then((raw) => {
       summary.destroy();
       const fl = new Float32Array(raw);
       const u = new Uint32Array(raw);
       const sum: DetailSummary = { minHeight: fl[0]!, maxHeight: fl[1]!, forestMax: fl[2]! };
+      if (note)
+        this.opts.log?.(
+          `${note}: done, heights ${sum.minHeight.toFixed(1)} to ${sum.maxHeight.toFixed(1)} m`,
+        );
       if (this.opts.tally)
         sum.tally = {
           visits: u[4]! * 1024,
@@ -1164,6 +1509,33 @@ export class TileDetailKernel {
         };
       return sum;
     });
+  }
+
+  /** Logs a job the probes' console names (`build`); its name, or null when it is not one. */
+  private noteJob(t: TileKey, words: Uint32Array, submissions: number): string | null {
+    const log = this.opts.log;
+    if (!log) return null;
+    const g = this.logged;
+    const edits = words[19] !== 0;
+    const page = words[8] === PARENT_FROM_PAGE;
+    const why: string[] = [];
+    if (!g.firstJob) why.push('the first job');
+    if (edits && !g.firstEdits) why.push('the first with edits');
+    if (page && !g.firstPage) why.push("the first from its parent's page");
+    if (submissions > 1 && !g.firstSplit) why.push('the first split');
+    if (words.byteLength > Math.max(2 ** 20, 2 * g.biggestJob)) why.push('the largest yet');
+    g.firstJob = true;
+    g.firstEdits ||= edits;
+    g.firstPage ||= page;
+    g.firstSplit ||= submissions > 1;
+    g.biggestJob = Math.max(g.biggestJob, words.byteLength);
+    if (why.length === 0) return null;
+    const name = `job ${t.level}/${t.face}/${t.x}/${t.y}`;
+    log(
+      `${name} (${why.join(', ')}): ${(words.byteLength / 1024).toFixed(0)} KiB, edits ${edits ? 'packed' : 'none'}, ` +
+        `${submissions} submission${submissions === 1 ? '' : 's'}; dispatching`,
+    );
+    return name;
   }
 
   dispose(): void {
