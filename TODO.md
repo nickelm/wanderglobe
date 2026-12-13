@@ -210,6 +210,8 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - WP-2.93a, D-560 to D-563: `claude/vigilant-bohr-26kl2c`, the ground the profile reads (D-554, P-042), 2026-12-12.
 - WP-2.92a, D-564 to D-566: `claude/vigilant-bohr-26kl2c`, the detail kernel's edit stack bounded for Windows (the 2 s limit; after the 2026-12-13 hotfix), 2026-12-13.
 - WP-2.108, D-559, P-044: the mountain forest's valley floors (WP-2.108, next; reserved 2026-12-12 by `wp-2.107-forest-floors`).
+- P-045: `wp-2.108-mountain-forest-valley`, the tropical species kit — palm and rainforest trees and their stand picks (a parked proposal; reserved 2026-12-13).
+- WP-2.109, D-567, D-568: `wp-2.108-mountain-forest-valley`, the lowland forest pattern — the riparian nourishment gradient and the road rows removed (reserved 2026-12-13).
 
 ## Known Gaps
 
