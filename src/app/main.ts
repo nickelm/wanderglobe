@@ -416,8 +416,10 @@ async function main(): Promise<void> {
   globe.terrain.usePages = query.get('pages') !== '0';
   // ?cdlod=0 draws a mesh per tile, with skirts, as before WP-2.13c (until it is signed off).
   globe.terrain.useCut = query.get('cdlod') !== '0';
-  // ?detail=0 builds the finest levels and the tiles with edits on the CPU, as before WP-2.14b.
-  globe.terrain.useDetailKernel = query.get('detail') !== '0';
+  // The finest levels and the tiles with edits are built on the CPU, as before WP-2.14b, until
+  // the GPU detail kernel's edit stack is bounded: on Windows its dispatches outlast the
+  // driver's 2 s limit and Chrome's GPU process dies (2026-12-13, TODO). ?detail=1 turns it on.
+  globe.terrain.useDetailKernel = query.get('detail') === '1';
   // ?detailLevel=12: the render detail's octaves down to the finest level's (D-175; 9 by default).
   if (query.has('detailLevel')) RENDER_DETAIL.finestLevel = Number(query.get('detailLevel'));
   // ?nodeError=k: how much of a node's error from its data counts (WP-2.13a, D-144; 0 is the
