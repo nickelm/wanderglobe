@@ -26,8 +26,11 @@ import type { World } from './pipeline';
 import type { WeatherPreset } from './weather/presets';
 
 /**
-/**
- * Bump whenever generation output changes, so cached worlds are regenerated. 27: the roads'
+ * Bump whenever generation output changes, so cached worlds are regenerated. 28: the
+ * valley rule reads the valley floor's own warmth (WP-2.108, D-559), so the floors of
+ * line-straddling mountain cells carry forest — the stored forest map changes; the
+ * tree line's flank shift gains the prevailing wind's lee shelter, which the tiles
+ * synthesize on demand and no stored map carries. 27: the roads'
  * vertical profile optimized per class, no short tunnels and gorges below them (WP-2.93,
  * D-503, D-504), so roads are aligned anew; the router's plan and the physical world are
  * unchanged. 26: the merge
@@ -53,7 +56,7 @@ import type { WeatherPreset } from './weather/presets';
  * both a branch (D-457) and WP-2.87 on main (the named relief), so worlds cached at either
  * 19 regenerate.
  */
-export const GENERATOR_VERSION = 27;
+export const GENERATOR_VERSION = 28;
 
 /** The database, its version and its object stores (tools/browser/page.mjs opens the same). */
 export const DB_NAME = 'wanderglobe-worlds';
