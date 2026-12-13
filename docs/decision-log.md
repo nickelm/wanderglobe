@@ -3173,7 +3173,7 @@ The fade: 0 within 10 m of a pin and full at 40 m for great and cart roads; 0 wi
 
 **Decided** 2026-12-12 (Niklas: "Sign off with your recommendations, merge, and proceed with D-554."). Holds as recommended: option (a), as its own package, WP-2.93a, before WP-2.94.
 
-### D-560 · 2026-12-12 · open · The ground the profile reads: the level-6 data with the render detail
+### D-560 · 2026-12-12 · holds · The ground the profile reads: the level-6 data with the render detail
 
 **Question.** D-554 (a) leaves open which finer ground the profile and the structures read at the plan's points: the level-9 tiles (about 12 m) or the render detail on level 6. Which matches the drawn ground best at an acceptable cost?
 
@@ -3183,7 +3183,9 @@ The fade: 0 within 10 m of a pin and full at 40 m for great and cart roads; 0 wi
 
 **Recommendation.** (a): the profile balances cut and fill on the ground the meshes draw, and the cost is the data tiles' synthesis, which (b) shares.
 
-### D-561 · 2026-12-12 · open · More bores, gorges and causeways on the drawn ground
+**Decided** 2026-12-13 (Niklas: "Yes, please go ahead. Signing off and merging, proceed!"). Holds as recommended: (a), the ground the meshes draw.
+
+### D-561 · 2026-12-12 · holds · More bores, gorges and causeways on the drawn ground
 
 **Question.** On the drawn ground the roads' earthworks change character. The level-6 data carry relief between 100 and 200 m that the router's level-5 relief smooths away (the drawn ground differs from it by 6.9 m RMS at points of road), so the profile, which cannot follow it within its class's curvature weight, cuts through the spurs and fills across the hollows. Is the result wanted?
 
@@ -3193,7 +3195,9 @@ The fade: 0 within 10 m of a pin and full at 40 m for great and cart roads; 0 wi
 
 **Recommendation.** (a) for this package, judged in Niklas's flight over seeds 1983 and 4; (b) is one number per class and the first to try if the cuts read too often, before (c)'s cost.
 
-### D-562 · 2026-12-12 · open · The edits' benchmark sites: the deepest 200 cuttings
+**Decided** 2026-12-13 (Niklas: "Yes, please go ahead. Signing off and merging, proceed!"). Holds as recommended: (a) for now, to be judged on a flight over seeds 1983 and 4; (b), one threshold per class, is the first to try if the cuts read too often.
+
+### D-562 · 2026-12-12 · holds · The edits' benchmark sites: the deepest 200 cuttings
 
 **Question.** `tools/edits.sites.preview.ts` listed every run of road on the ground cut deeper than 5 m in `tools/bench/edits.json`, for the screenshot set. On the drawn ground (D-561) each seed has 6,190 to 7,400 such runs (882 on seed 4 before), and the file grew from 0.87 to 7.9 MB. How many should it keep?
 
@@ -3201,7 +3205,9 @@ The fade: 0 within 10 m of a pin and full at 40 m for great and cart roads; 0 wi
 
 **Recommendation.** Keep the deepest 200: the screenshot set never reached past them, and a file of megabytes would enter the history at every layout.
 
-### D-563 · 2026-12-12 · open · More road off its design where the stack meets the new structures
+**Decided** 2026-12-13 (Niklas: "Yes, please go ahead. Signing off and merging, proceed!"). Holds as recommended: the deepest 200.
+
+### D-563 · 2026-12-12 · holds · More road off its design where the stack meets the new structures
 
 **Question.** On the drawn ground the edits report (`tools/edits.report.preview.ts`, the same sites before and after) finds more road on the ground more than 1 m off its design: at mouths 84, 181, 238 and 100 m → 1,680, 390, 294 and 614 m on seeds 1983, 4, 27 and 7, at junctions 2,223, 2,708, 2,523 and 2,944 → 6,936, 7,002, 4,374 and 4,836 m, elsewhere 5,268, 4,486, 2,737 and 5,468 → 9,759, 10,292, 4,595 and 11,883 m, of about 21,000 km a seed. Is the stack to hold the new designs closer?
 
@@ -3213,7 +3219,9 @@ The fade: 0 within 10 m of a pin and full at 40 m for great and cart roads; 0 wi
 
 ## Decisions on WP-2.92a, the detail kernel's edit stack bounded
 
-### D-564 · 2026-12-13 · open · The detail kernel's edit work: runs of eight, 2 · 10⁷ visits per submission
+**Decided** 2026-12-13 (Niklas: "Yes, please go ahead. Signing off and merging, proceed!"). Holds as recommended: (b), a small follow-up in the stack before WP-2.94.
+
+### D-564 · 2026-12-13 · holds · The detail kernel's edit work: runs of eight, 2 · 10⁷ visits per submission
 
 **Question.** How is the GPU detail kernel's edit work bounded per vertex and per submission, so that no submission nears Windows' 2 s limit (TDR) on a slow GPU?
 
@@ -3223,7 +3231,9 @@ The fade: 0 within 10 m of a pin and full at 40 m for great and cart roads; 0 wi
 
 **Recommendation.** (a): the split costs nothing measurable (the four seeds' 69 heaviest jobs take 2,249 ms on lavapipe in one submission each and 1,896 ms split, within the machine's drift), and it holds whatever the roads come to carry.
 
-### D-565 · 2026-12-13 · open · What crashed Chrome's GPU process: the 2 s limit is not borne out
+**Decided** 2026-12-13 (Niklas: "Yes, please go ahead. Signing off and merging, proceed!"). Holds as recommended: (a), runs of eight and 2 · 10⁷ visits per submission.
+
+### D-565 · 2026-12-13 · holds · What crashed Chrome's GPU process: the 2 s limit is not borne out
 
 **Question.** Is the crash since WP-2.92 (Chrome and Edge on Windows, D3D12, three machines and three GPU makers; `STATUS_ACCESS_VIOLATION`, then the device lost) the kernel outlasting the 2 s limit, as the hotfix assumed?
 
@@ -3250,7 +3260,9 @@ The fade: 0 within 10 m of a pin and full at 40 m for great and cart roads; 0 wi
 
 **Recommendation.** Holds: the kernel's pipelines are always created asynchronously (the synchronous path is gone, `terrainRenderer.ts`), and the kernel is on by default again (`?detail=0` builds on the CPU; `?detail=1` logs the `[detail]` lines). WP-2.92a's bounds stay (they make edited tiles 27 to 38% cheaper); the flat walk and the probes stay behind their switches as tools, and the flat walk need not become the default.
 
-### D-566 · 2026-12-13 · open · The stack's cost (D-518's follow-up)
+**Decided** 2026-12-13 (Niklas: "Yes, please go ahead. Signing off and merging, proceed!"). Holds as recommended: the kernel's pipelines are created asynchronously and the kernel is on by default.
+
+### D-566 · 2026-12-13 · holds · The stack's cost (D-518's follow-up)
 
 **Question.** WP-2.92's stack cost +11% on the GPU and +30% in the CPU twin per edited tile against the bound of +5% (D-518). What is left of it?
 
@@ -3259,6 +3271,8 @@ The fade: 0 within 10 m of a pin and full at 40 m for great and cart roads; 0 wi
 **Options.** (a) The same runs in the CPU twin (`EditStack.spline`: a tile's pieces of an operator grouped in runs with a cap each, skipped by the same exact rule) in a small package before WP-2.97. (b) D-518's cache of each segment's nearest point between the passes. (c) Leave the CPU twin as it is: the app builds its tiles on the GPU.
 
 **Recommendation.** (a): the same construction keeps the two twins alike and their bits, and the CPU twin builds every tile with `?detail=0`, today's default.
+
+**Decided** 2026-12-13 (Niklas: "Yes, please go ahead. Signing off and merging, proceed!"). Holds as recommended: (a), the same runs in the CPU twin, in a small package before WP-2.97.
 
 ### D-556 · 2026-12-12 · holds · The forest lattices: spacing, jitter, one lattice over the face
 
