@@ -54,6 +54,10 @@ export interface ViewGuiParams {
   /** The forests' canopy shell and its range (km). */
   canopyShell: boolean;
   canopyRange: number;
+  /** The forests' placement lattices (m): the crown spacing sets the trunks' density (D-558). */
+  crownSpacing: number;
+  /** The open land's and fringe's tree lattice (m) (D-558). */
+  openSpacing: number;
   /** Instanced buildings of towns and industry near the camera. */
   buildings: boolean;
   /** The objects' soft forms (WP-2.55b): smooth normals and gradients; off, flat facets. */
@@ -383,6 +387,8 @@ export class DebugGui {
     t.add(view, 'groundCover').name('Ground cover').onChange(changed);
     t.add(view, 'treeRange', 0.05, 1, 0.01).name('Mesh tree range (km)').onFinishChange(changed);
     t.add(view, 'edgeTreeRange', 0.5, 6, 0.1).name('Impostor range (km)').onFinishChange(changed);
+    t.add(view, 'crownSpacing', 8, 14, 0.5).name('Crown lattice (m)').onFinishChange(changed);
+    t.add(view, 'openSpacing', 12, 24, 0.5).name('Open lattice (m)').onFinishChange(changed);
     t.add(view, 'canopyShell').name('Forest canopy (shell)').onChange(changed);
     t.add(view, 'canopyRange', 2, 20, 1).name('Canopy range (km)').onFinishChange(changed);
     t.add(view, 'buildings').name('Buildings').onChange(changed);
