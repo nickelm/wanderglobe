@@ -81,6 +81,9 @@ async function timeBuild(
       height: global.height,
       forest: global.finish.forest,
       treeline: global.finish.treeline,
+      // The prevailing wind of the climate stage, for the tree line's lee shelter (WP-2.108, D-559).
+      windEast: built.world.maps.windEast,
+      windNorth: built.world.maps.windNorth,
       lithology: global.finish.lithology,
       geology: global.geology,
       province: global.finish.province,

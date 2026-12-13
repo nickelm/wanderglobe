@@ -54,7 +54,7 @@ it('walks the longest tunnel end to end', { timeout: 3_600_000 }, async () => {
   const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed: env.SEED ?? '1983' });
   const params = { ...DEFAULT_PLANET_PARAMS, seed: built.seed };
   const R = params.radius;
-  const { global } = await previewWorld(
+  const { world, global } = await previewWorld(
     gpu,
     params,
     COARSE_RESOLUTION,
@@ -82,6 +82,9 @@ it('walks the longest tunnel end to end', { timeout: 3_600_000 }, async () => {
     height: global.height,
     forest: global.finish.forest,
     treeline: global.finish.treeline,
+    // The prevailing wind of the climate stage, for the tree line's lee shelter (WP-2.108, D-559).
+    windEast: world.maps.windEast,
+    windNorth: world.maps.windNorth,
     lithology: global.finish.lithology,
     geology: global.geology,
     province: global.finish.province,

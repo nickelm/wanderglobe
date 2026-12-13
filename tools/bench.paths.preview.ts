@@ -110,6 +110,9 @@ it('lays out the benchmark paths', async () => {
     height: global.height,
     forest: global.finish.forest,
     treeline: global.finish.treeline,
+    // The prevailing wind of the climate stage, for the tree line's lee shelter (WP-2.108, D-559).
+    windEast: world.maps.windEast,
+    windNorth: world.maps.windNorth,
     // The tree line's shift reads the valley floor (WP-2.80), as the app's tiles do.
     valleyFloor: global.finish.display.valleyFloor,
     lithology: global.finish.lithology,
@@ -390,7 +393,7 @@ it('lays out the ramble path', async () => {
   const sampler = new WorldSampler(global, R);
   const fin = global.finish;
   const graph = built.graph;
-  const synth = interestSynth(global, built, params);
+  const synth = interestSynth(global, built, params, world);
   const T = new InterestTiles(synth, global);
   const SOFT = new Set<number>([Rock.Till, Rock.Shale, Rock.Loess, Rock.Sandstone, Rock.Ash]);
   const main = new Vec3d(...world.info.mainContinent);

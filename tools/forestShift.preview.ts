@@ -74,7 +74,7 @@ it('measures how the tree line shape moves the forest', { timeout: 3_600_000 }, 
   const seed = env.SEED ?? '1983';
   const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed });
   const params = { ...DEFAULT_PLANET_PARAMS, seed: built.seed };
-  const { global } = await previewWorld(
+  const { world, global } = await previewWorld(
     gpu,
     params,
     COARSE_RESOLUTION,
@@ -90,6 +90,9 @@ it('measures how the tree line shape moves the forest', { timeout: 3_600_000 }, 
     height: global.height,
     forest: global.finish.forest,
     treeline: global.finish.treeline,
+    // The prevailing wind of the climate stage, for the tree line's lee shelter (WP-2.108, D-559).
+    windEast: world.maps.windEast,
+    windNorth: world.maps.windNorth,
     valleyFloor: global.finish.display.valleyFloor,
     lithology: global.finish.lithology,
     province: global.finish.province,

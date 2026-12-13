@@ -258,7 +258,7 @@ it('finds and measures the kinds of lowland', async () => {
     const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed: seedName });
     const params = { ...DEFAULT_PLANET_PARAMS, seed: built.seed };
     const R = params.radius;
-    const { global } = await previewWorld(gpu, params, COARSE_RESOLUTION, gres);
+    const { world, global } = await previewWorld(gpu, params, COARSE_RESOLUTION, gres);
     const index = new RiverIndex(global.finish.rivers, {
       height: global.height,
       radius: R,
@@ -274,6 +274,9 @@ it('finds and measures the kinds of lowland', async () => {
       height: global.height,
       forest: global.finish.forest,
       treeline: global.finish.treeline,
+      // The prevailing wind of the climate stage, for the tree line's lee shelter (WP-2.108, D-559).
+      windEast: world.maps.windEast,
+      windNorth: world.maps.windNorth,
       lithology: global.finish.lithology,
       geology: global.geology,
       province: global.finish.province,

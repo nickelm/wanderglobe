@@ -188,7 +188,7 @@ it(
             ),
           ]
         : zoneArg.split(',').map(Number);
-      const synth = interestSynth(global, built, params);
+      const synth = interestSynth(global, built, params, built.world);
       const tiles = new InterestTiles(synth, global);
       const rivers = new RiverIndex(fin.rivers, {
         height: global.height,

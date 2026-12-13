@@ -43,7 +43,7 @@ it('measures the spawn height against the drawn ground', { timeout: 3_600_000 },
     const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed });
     const params = { ...DEFAULT_PLANET_PARAMS, seed: built.seed };
     const R = params.radius;
-    const { global } = await previewWorld(
+    const { world, global } = await previewWorld(
       gpu,
       params,
       COARSE_RESOLUTION,
@@ -64,6 +64,9 @@ it('measures the spawn height against the drawn ground', { timeout: 3_600_000 },
       height: global.height,
       forest: global.finish.forest,
       treeline: global.finish.treeline,
+      // The prevailing wind of the climate stage, for the tree line's lee shelter (WP-2.108, D-559).
+      windEast: world.maps.windEast,
+      windNorth: world.maps.windNorth,
       lithology: global.finish.lithology,
       geology: global.geology,
       province: global.finish.province,
