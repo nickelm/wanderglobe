@@ -3208,3 +3208,35 @@ The fade: 0 within 10 m of a pin and full at 40 m for great and cart roads; 0 wi
 **Options.** (a) Accept for now and judge it in flight; the worst sit at mouths, where WP-2.94's organic earthworks and the portals' own aprons rework the ground. (b) Give a corridor's own road priority over a neighbor's reach within its half-width (the stack's holds, WP-2.92) so a road never sits off its design for another road's bank. (c) D-561 (b) or (c): fewer cuts and fills, so fewer reaches overlap.
 
 **Recommendation.** (b) as a small follow-up in the stack before WP-2.94, since the stretches off at junctions tripled on seeds 1983 and 4; (a) until then.
+
+## Decisions on WP-2.92a, the detail kernel's edit stack bounded
+
+### D-564 · 2026-12-13 · open · The detail kernel's edit work: runs of eight, 2 · 10⁷ visits per submission
+
+**Question.** How is the GPU detail kernel's edit work bounded per vertex and per submission, so that no submission nears Windows' 2 s limit (TDR) on a slow GPU?
+
+**Today** (WP-2.92a). Per anchor a spline's packed segments stand in runs of eight (`RUN_SEGMENTS`), each with a sphere round its chords and its widest half-width; the kernel skips a run that cannot come nearer than the nearest segment so far, the operator's reach, or the band past the nearest within which a segment counts (a meter of slack for float32), so it skips only segments the walk passed over and the slots keep their bits (tests/gpu/detailKernel.test.ts; the 65 heaviest jobs of the four seeds timed both before and after hash the same). A vertex's visits are bounded from the packed lists (`anchorWork`: every operator header, four passes over each spline's segments and runs, ring corners, channel segments; nine `editHeight` calls at a vertex, fourteen at an even one, and `editCover`), and `build` submits a tile's vertices in ranges of at most `DISPATCH_WORK` = 2 · 10⁷ of that bound, each a submission of its own; at most 9 submissions per job on the four seeds. On lavapipe (four CPU threads) the kernel makes about 3 · 10⁸ visits a second (seed 4's heaviest job: 2.8 · 10⁷ visits in 98 ms before the runs); since the runs the bound overstates the counted visits 1.7 to 145 times (median 33; the heaviest counted job on the four seeds is 9.8 · 10⁶ visits). A submission is therefore at most 2 · 10⁷ visits, about 0.07 s on lavapipe and 0.2 s on a GPU as slow as 10⁸ visits a second.
+
+**Options.** (a) As built. (b) A bound that counts the runs a vertex can reach (tighter, fewer submissions, a few milliseconds more on the CPU per job). (c) No split: one submission per tile, as before, since the heaviest job is 10⁷ visits.
+
+**Recommendation.** (a): the split costs nothing measurable (the four seeds' 69 heaviest jobs take 2,249 ms on lavapipe in one submission each and 1,896 ms split, within the machine's drift), and it holds whatever the roads come to carry.
+
+### D-565 · 2026-12-13 · open · What crashed Chrome's GPU process: the 2 s limit is not borne out
+
+**Question.** Is the crash since WP-2.92 (Chrome and Edge on Windows, D3D12, three machines and three GPU makers; `STATUS_ACCESS_VIOLATION`, then the device lost) the kernel outlasting the 2 s limit, as the hotfix assumed?
+
+**Today** (WP-2.92a). The measurements (`tools/edits.work.preview.ts`, every edited level-5 and level-6 tile world-wide and the tiles round 40 sites of each kind, levels 5 to 12, about 5,000 jobs a seed) do not bear it out: before this package the heaviest job counted on the GPU was 2.8 · 10⁷ visits (seed 4, a switchback at level 8), 98 ms whole on lavapipe; a discrete GPU runs it in milliseconds, and the work per job never approached seconds. The same WGSL is compiled with `?align=0`, which works, so the compile is not it either. What remains is something in running the edits' loops on D3D12 that lavapipe (Vulkan) does not show: a miscompile of the new nested loops by the shader compilers every maker shares (Tint's HLSL, FXC or DXC) that hangs (then Windows logs event 4101, a TDR) or faults. WP-2.92a's bounds are in either way, and `?detailWork` and `?detailCull` let a Windows run tell the cases apart.
+
+**Options.** (a) Before the kernel goes back on: a Windows run of `?detail=1` as built, with `?detailWork=100000` (submissions of a few milliseconds) and with `?detailCull=0` (the walk before WP-2.92a), and Windows' event 4101 after each crash. If all crash and 4101 is logged: a hang that is not about duration (a miscompile); if 4101 is absent: a fault. (b) If it still crashes: a package that simplifies the edits' WGSL for D3D12 — one `editHeight` call site in a loop over the stencil instead of six inlined, no `continue` in the segment loops, the passes' loops flattened — and, to narrow it, a switch per layer.
+
+**Recommendation.** (a) at sign-off, with the kernel off by default until a Windows run passes; (b) only if it still crashes.
+
+### D-566 · 2026-12-13 · open · The stack's cost (D-518's follow-up)
+
+**Question.** WP-2.92's stack cost +11% on the GPU and +30% in the CPU twin per edited tile against the bound of +5% (D-518). What is left of it?
+
+**Today** (WP-2.92a). The GPU side is below the old cost now: seed 1983's, 4's, 27's and 7's edited tiles (`tools/edits.cost.preview.ts`, levels 7 to 12) take 807, 964, 843 and 1,029 ms before and 588, 615, 557 and 641 ms after (−27 to −38%; 93 to 124 ms without edits, unchanged). The CPU twin is untouched (24.8, 27.3, 25.2, 33.8 s before, 25.5, 25.0, 20.7, 25.5 s after: the machine's drift).
+
+**Options.** (a) The same runs in the CPU twin (`EditStack.spline`: a tile's pieces of an operator grouped in runs with a cap each, skipped by the same exact rule) in a small package before WP-2.97. (b) D-518's cache of each segment's nearest point between the passes. (c) Leave the CPU twin as it is: the app builds its tiles on the GPU.
+
+**Recommendation.** (a): the same construction keeps the two twins alike and their bits, and the CPU twin builds every tile with `?detail=0`, today's default.

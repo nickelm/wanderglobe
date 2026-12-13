@@ -20,9 +20,19 @@
  * center relative to the anchor and a radius, m: beyond it the kernel skips it), followed, for a spline, by
  * the segments that can reach the anchor's cell (SEG_WORDS each: a and b relative to the anchor
  * (m), zA, zB, the half-widths, the stations, the neighbors' unit directions, the grades past
- * the ends; the header's count is the segments packed), and for the other footprints by their
- * geometry (OP_GEOMETRY values, the center relative to the anchor, then the polygon's ring);
- * and the protected channel segments, CHANNEL_WORDS each: a and b (m), the widths at a and b.
+ * the ends; the header's count is the segments packed) and their runs (RUN_WORDS each per
+ * RUN_SEGMENTS segments: a sphere round their chords and their widest half-width), and for the
+ * other footprints by their geometry (OP_GEOMETRY values, the center relative to the anchor,
+ * then the polygon's ring); and the protected channel segments, CHANNEL_WORDS each: a and b
+ * (m), the widths at a and b.
+ *
+ * **Work** (WP-2.92a, D-564). A spline's walk skips a run whose sphere lies farther than the
+ * nearest segment found so far, the operator's reach, or (in the blend's passes and the free
+ * ends' hold) the band past the nearest within which a segment counts: each segment it skips is
+ * one the walk would have passed over or multiplied by exactly 1, so the heights keep their
+ * bits; the medial blend still weighs every segment within its band. The bounds stand a meter
+ * short of the true distance (RUN_SLACK) for float32. `anchorWork` bounds a vertex's visits from
+ * the packed lists, and the detail kernel splits a job's vertices into submissions by it.
  */
 import type { Vec3d } from '../../core/vec3d';
 import { CHANNEL_PROTECTION } from './channels';
@@ -77,7 +87,7 @@ const f = (x: number) => (Number.isInteger(x) ? `${x}.0` : String(x));
  * WGSL of the edits. The including kernel declares `job: array<u32>` (the chunk's floats as
  * bits), `fn jf(i: u32) -> f32 { return bitcast<f32>(job[i]); }` and `fn eTally(n: u32)`,
  * which the walk calls once per operator header, spline segment, ring corner and channel
- * segment it visits (empty but for the work counts of WP-2.92a, `EDIT_TALLY_WGSL`). Positions are in meters
+ * segment it visits (empty but for the counts of WP-2.92a: detailKernel.ts, `DetailOptions.tally`). Positions are in meters
  * relative to the anchor; `at` and the counts come from the anchor's `AnchorEdits`, offset by
  * the chunk's start in `job`.
  */

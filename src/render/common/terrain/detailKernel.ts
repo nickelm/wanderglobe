@@ -28,6 +28,12 @@
  *
  * **Summary.** The kernel also writes the slot's displayed height range and densest forest
  * (atomics on the float bits, all of them non-negative); `build` resolves with them.
+ *
+ * **Submissions** (WP-2.92a, D-564). `detailJobWork` bounds each vertex's edit visits from its
+ * anchors' packed lists (`anchorWork`: nine `editHeight` calls at a vertex, fourteen at an even
+ * one, and `editCover`), and `build` submits the vertices in ranges of at most `DISPATCH_WORK`
+ * of it, each a submission of its own, writing the next range into the job's header between
+ * them; the edge pass follows over all of them. With `tally` the kernel counts the visits.
  */
 import type { CubeFace } from '../../../core/coords';
 import { cubeFaceUvToDirection } from '../../../core/coords';
@@ -767,10 +773,9 @@ export interface DetailSummary {
 
 /**
  * The most edit visits (`anchorWork`'s estimate) one submission of the detail kernel may carry
- * (WP-2.92a, D-564). A visit costs a few dozen instructions; a slow integrated GPU running this
- * branchy kernel at a few percent of its peak still makes 10⁸ visits a second, so a share of
- * 2 · 10⁷ visits is about 0.2 s at worst, a tenth of Windows' 2 s limit (TDR), and on a
- * discrete GPU a few milliseconds.
+ * (WP-2.92a, D-564). Lavapipe on four CPU threads makes about 3 · 10⁸ visits a second; a GPU
+ * as slow as 10⁸ takes 0.2 s for a share of 2 · 10⁷, a tenth of Windows' 2 s limit (TDR), and
+ * the estimate overstates the visits the runs leave many times over.
  */
 export const DISPATCH_WORK = 2e7;
 
