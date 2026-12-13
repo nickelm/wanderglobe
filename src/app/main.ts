@@ -425,19 +425,19 @@ async function main(): Promise<void> {
   globe.terrain.usePages = query.get('pages') !== '0';
   // ?cdlod=0 draws a mesh per tile, with skirts, as before WP-2.13c (until it is signed off).
   globe.terrain.useCut = query.get('cdlod') !== '0';
-  // The finest levels and the tiles with edits are built on the CPU, as before WP-2.14b: since
-  // WP-2.92 the GPU detail kernel's edit stack crashed Chrome's GPU process on Windows
-  // (2026-12-13, TODO). WP-2.92a bounds its work; ?detail=1 turns it on until a Windows run
-  // signs it off. With it, ?detailWork=n sets the most edit visits per submission (D-564) and
-  // ?detailCull=0 walks every spline segment as before WP-2.92a (the same heights).
-  globe.terrain.useDetailKernel = query.get('detail') === '1';
+  // The finest levels and the tiles with edits are built by the GPU detail kernel (WP-2.14b,
+  // WP-2.92a); ?detail=0 builds them on the CPU. Its pipelines compile asynchronously: a
+  // blocking compile during loading killed Chrome's GPU process on Windows (D-565). ?detail=1
+  // also logs what it does ([detail] lines); ?detailWork=n sets the most edit visits per
+  // submission (D-564) and ?detailCull=0 walks every spline segment as before WP-2.92a.
+  globe.terrain.useDetailKernel = query.get('detail') !== '0';
   if (query.has('detailWork')) globe.terrain.detailWork = Number(query.get('detailWork'));
   globe.terrain.detailCull = query.get('detailCull') !== '0';
   // D-565's ladder for the crash: ?detailWgsl=flat compiles the edits' flat walk, and
   // ?detailProbe=a,b isolates a part of the kernel (DETAIL_PROBES: compile, noedits, deep, a
   // footprint, a layer, nochannels, nocover). With the kernel on, it says in the console what
   // it is doing ([detail] lines), so the last line before a crash names the step.
-  if (globe.terrain.useDetailKernel) {
+  if (query.get('detail') === '1') {
     const { probes, unknown } = parseDetailProbes(query.get('detailProbe'));
     globe.terrain.detailWgsl = query.get('detailWgsl') === 'flat' ? 'flat' : 'current';
     globe.terrain.detailProbes = probes;

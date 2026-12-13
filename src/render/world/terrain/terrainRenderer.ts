@@ -1829,38 +1829,30 @@ export class TerrainRenderer {
           probes: this.detailProbes,
           log: this.detailLog,
         };
-        const log = this.detailLog;
-        if (!log) {
-          this.detailKernel = new TileDetailKernel(
-            world.synth.gpu,
-            this.samplePool,
-            this.pool,
-            opts,
-          );
-        } else {
-          // The probes' path (D-565): the pipelines asynchronously, the tiles on the CPU until
-          // they are ready; with `compile`, never dispatched.
-          const generation = this.detailGeneration;
-          const samplePool = this.samplePool;
-          TileDetailKernel.create(world.synth.gpu, samplePool, this.pool, opts).then(
-            (kernel) => {
-              if (this.detailGeneration !== generation || this.samplePool !== samplePool) {
-                kernel.dispose();
-                return;
-              }
-              if (this.detailProbes.includes('compile')) {
-                log(
-                  'probe compile: the pipelines are created; the kernel is never dispatched, the CPU builds every tile',
-                );
-                kernel.dispose();
-                return;
-              }
-              this.detailKernel = kernel;
-              log('the kernel is on: the next tiles below the bake and with edits go to it');
-            },
-            () => log('the kernel stays off: the CPU builds every tile'),
-          );
-        }
+        // The pipelines are created asynchronously and the CPU builds the tiles until they are
+        // ready: a blocking compile of the kernel (about 1.5 s on D3D12) during loading stalled
+        // Chrome's GPU process on Windows until its watchdog killed it (D-565, 2026-12-13).
+        const log = this.detailLog ?? (() => {});
+        const generation = this.detailGeneration;
+        const samplePool = this.samplePool;
+        TileDetailKernel.create(world.synth.gpu, samplePool, this.pool, opts).then(
+          (kernel) => {
+            if (this.detailGeneration !== generation || this.samplePool !== samplePool) {
+              kernel.dispose();
+              return;
+            }
+            if (this.detailProbes.includes('compile')) {
+              log(
+                'probe compile: the pipelines are created; the kernel is never dispatched, the CPU builds every tile',
+              );
+              kernel.dispose();
+              return;
+            }
+            this.detailKernel = kernel;
+            log('the kernel is on: the next tiles below the bake and with edits go to it');
+          },
+          () => log('the kernel stays off: the CPU builds every tile'),
+        );
       }
     }
     this.freePages = Array.from(

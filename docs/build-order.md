@@ -1513,6 +1513,7 @@ Depends on WP-2.92 (and the hotfix of 2026-12-13 on `main`, which turned the GPU
   - The console: with `?detail=1`, `[detail]` lines with the settings and the adapter, each pipeline created asynchronously (asked for, ready or failed; the tiles on the CPU meanwhile), and the first job of each kind dispatched, submitted and done.
   - Tests: `tests/detailProbe.test.ts` (the probes' names and what each packs; the flat WGSL's single call sites); `tests/gpu/detailKernel.test.ts` (every slot built by both walks, the same bits; the asynchronous path and its lines; `noedits` the unedited slot).
   - Not run: no Windows machine, no browser (Chromium on lavapipe cannot align roads, so the edited path would not run); Tint's HLSL, DXC and FXC are not available here, naga 31's HLSL only. The ladder for a Windows run is in D-565.
+- **Found, 2026-12-13** (D-565). Niklas's G14 run of the probes' build: the main pipeline compiles in 1.5 s asynchronously with no crash, and `?detail=1` then ran in the world view along a road without one. The crash was the synchronous compile during loading, which Chrome's GPU watchdog ended. The kernel's pipelines are now always created asynchronously (the tiles on the CPU until they are ready), and the kernel is on by default again; `?detail=0` builds on the CPU.
 
 ### WP-2.93a The ground the profile reads
 

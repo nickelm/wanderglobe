@@ -3246,6 +3246,10 @@ The fade: 0 within 10 m of a pin and full at 40 m for great and cart roads; 0 wi
 
 **Still open.** The cause, until the ladder runs on a Windows machine; the kernel stays off by default.
 
+**Found** (2026-12-13, Niklas on the G14, NVIDIA). With the probes' build, `?detail=1&detailProbe=compile` logged `creating the main pipeline (49022 characters of WGSL)`, then `the main pipeline is ready (1483 ms)` and the edge pipeline 123 ms later, with no crash, twice; plain `?detail=1` then ran the kernel in the world view, a flight and a walk along a road, with no crash. The probes' path compiles asynchronously (`createComputePipelineAsync`, the tiles on the CPU meanwhile); without `?detail=1`'s log the renderer created the kernel synchronously (`createComputePipeline` in the constructor), during loading. A compile of about 1.5 s on D3D12 (the inlined edit walk, some 290 loops) on the GPU process's main thread, behind a world's loading work, is what its watchdog ended with the access violation; it matches the crash coming just before the globe shows, the missing event 4101, `?align=0` and `?detail=0` working only by luck of timing or by never compiling, and the bounds and the flat walk changing nothing. The earlier runs of the probes that crashed most likely ran a build from before them (unknown switches are ignored, so the kernel compiled synchronously).
+
+**Recommendation.** Holds: the kernel's pipelines are always created asynchronously (the synchronous path is gone, `terrainRenderer.ts`), and the kernel is on by default again (`?detail=0` builds on the CPU; `?detail=1` logs the `[detail]` lines). WP-2.92a's bounds stay (they make edited tiles 27 to 38% cheaper); the flat walk and the probes stay behind their switches as tools, and the flat walk need not become the default.
+
 ### D-566 · 2026-12-13 · open · The stack's cost (D-518's follow-up)
 
 **Question.** WP-2.92's stack cost +11% on the GPU and +30% in the CPU twin per edited tile against the bound of +5% (D-518). What is left of it?
