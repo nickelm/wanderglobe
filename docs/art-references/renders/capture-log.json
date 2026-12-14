@@ -22,12 +22,12 @@
   {
     "id": "taiga-vista",
     "ok": true,
-    "seconds": 283
+    "seconds": 244
   },
   {
     "id": "taiga-walk",
     "ok": true,
-    "seconds": 283
+    "seconds": 268
   },
   {
     "id": "temperate-grassland-vista",
@@ -37,7 +37,7 @@
   {
     "id": "temperate-grassland-walk",
     "ok": true,
-    "seconds": 474
+    "seconds": 220
   },
   {
     "id": "temperate-forest-vista",
@@ -57,7 +57,7 @@
   {
     "id": "temperate-rainforest-walk",
     "ok": true,
-    "seconds": 517
+    "seconds": 366
   },
   {
     "id": "cold-desert-vista",
@@ -87,7 +87,7 @@
   {
     "id": "shrubland-walk",
     "ok": true,
-    "seconds": 517
+    "seconds": 143
   },
   {
     "id": "savanna-vista",
@@ -116,9 +116,8 @@
   },
   {
     "id": "tropical-rainforest-walk",
-    "ok": false,
-    "seconds": 602,
-    "log": " Test Files  1 failed (1)\n      Tests  1 failed (1)\n⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯\n FAIL  tools/render.preview.ts > renders preview views\nTestTimeoutError: Test timed out in 600000ms.\n    2484|   if (!gpu) throw new Error('No WebGPU adapter (Dawn) available');"
+    "ok": true,
+    "seconds": 454
   },
   {
     "id": "alpine-meadow-vista",
@@ -138,17 +137,17 @@
   {
     "id": "cloud-forest-walk",
     "ok": true,
-    "seconds": 346
+    "seconds": 412
   },
   {
     "id": "mangrove-vista",
     "ok": true,
-    "seconds": 210
+    "seconds": 289
   },
   {
     "id": "mangrove-walk",
     "ok": true,
-    "seconds": 210
+    "seconds": 311
   },
   {
     "id": "rocky-desert-vista",
