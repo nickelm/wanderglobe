@@ -48,6 +48,9 @@ it('render tile mosaic', async () => {
     height: g.height,
     forest: g.finish.forest,
     treeline: g.finish.treeline,
+    // The prevailing wind of the climate stage, for the tree line's lee shelter (WP-2.108, D-559).
+    windEast: world.maps.windEast,
+    windNorth: world.maps.windNorth,
     lithology: g.finish.lithology,
     geology: g.geology,
     province: g.finish.province,

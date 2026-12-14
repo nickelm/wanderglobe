@@ -24,12 +24,19 @@ import { INTEREST } from '../src/world/graph/interest';
 import type { PlanetParams } from '../src/world/params';
 import { RiverIndex } from '../src/world/riverIndex';
 import type { BuiltWorld } from '../src/world/worldBuild';
+import type { World } from '../src/world/pipeline';
 import { tileTuningFromEnv } from './tileTuning';
 
 export const INTEREST_LEVEL = 6;
 
 /** The synthesizer as tools/benchScene.ts sets it up (the app's tiles, wonders included). */
-export function interestSynth(global: GlobalWorld, built: BuiltWorld, params: PlanetParams) {
+export function interestSynth(
+  global: GlobalWorld,
+  built: BuiltWorld,
+  params: PlanetParams,
+  /** The tectonic world, for its climate maps' prevailing wind (WP-2.108, D-559). */
+  tectonic?: World,
+) {
   const R = params.radius;
   const riverIndex = new RiverIndex(global.finish.rivers, {
     height: global.height,
@@ -52,6 +59,10 @@ export function interestSynth(global: GlobalWorld, built: BuiltWorld, params: Pl
     height: global.height,
     forest: global.finish.forest,
     treeline: global.finish.treeline,
+    // The prevailing wind of the climate stage, for the tree line's lee shelter (WP-2.108, D-559).
+    ...(tectonic
+      ? { windEast: tectonic.maps.windEast, windNorth: tectonic.maps.windNorth }
+      : {}),
     valleyFloor: global.finish.display.valleyFloor,
     lithology: global.finish.lithology,
     geology: global.geology,

@@ -81,7 +81,7 @@ it('checks the bands against the beds and across tiles', async () => {
     const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed: name });
     const params = { ...DEFAULT_PLANET_PARAMS, seed: built.seed };
     const R = params.radius;
-    const { global } = await previewWorld(gpu, params, COARSE_RESOLUTION, gres);
+    const { world, global } = await previewWorld(gpu, params, COARSE_RESOLUTION, gres);
     const index = new RiverIndex(global.finish.rivers, {
       height: global.height,
       radius: R,
@@ -97,6 +97,9 @@ it('checks the bands against the beds and across tiles', async () => {
       height: global.height,
       forest: global.finish.forest,
       treeline: global.finish.treeline,
+      // The prevailing wind of the climate stage, for the tree line's lee shelter (WP-2.108, D-559).
+      windEast: world.maps.windEast,
+      windNorth: world.maps.windNorth,
       valleyFloor: global.finish.display.valleyFloor,
       lithology: global.finish.lithology,
       geology: global.geology,

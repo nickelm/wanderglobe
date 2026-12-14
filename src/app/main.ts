@@ -1164,8 +1164,9 @@ async function main(): Promise<void> {
         climate,
       });
     };
-    /** The river index, the sited wonders and the tile synthesizer of a global world. */
-    const terrainOf = (global: GlobalWorld, params: PlanetParams, gw: GraphWorld) => {
+    /** The river index, the sited wonders and the tile synthesizer of a global world. The
+     * tectonic world lends its climate maps' prevailing wind to the tree line's shelter. */
+    const terrainOf = (global: GlobalWorld, params: PlanetParams, gw: GraphWorld, tectonic: World) => {
       const riverIndex = new RiverIndex(global.finish.rivers, {
         height: global.height,
         radius: params.radius,
@@ -1187,6 +1188,10 @@ async function main(): Promise<void> {
         height: global.height,
         forest: global.finish.forest,
         treeline: global.finish.treeline,
+        // The prevailing wind of the climate stage, on the tectonic grid where it was
+        // computed, for the tree line's lee shelter (WP-2.108, D-559).
+        windEast: tectonic.maps.windEast,
+        windNorth: tectonic.maps.windNorth,
         valleyFloor: global.finish.display.valleyFloor,
         lithology: global.finish.lithology,
         geology: global.geology,
@@ -1291,7 +1296,7 @@ async function main(): Promise<void> {
       params: PlanetParams,
       gw: GraphWorld,
       alignments: Alignments | null,
-      terrain: ReturnType<typeof terrainOf> = terrainOf(global, params, gw),
+      terrain: ReturnType<typeof terrainOf> = terrainOf(global, params, gw, world),
     ) => {
       const old = globalWorld;
       const oldSynth = synth;
@@ -1536,7 +1541,7 @@ async function main(): Promise<void> {
           restoreGlobalWorld(gpu, stored.global, stored.tectonic.info.geology),
         );
         const terrain = timed('river index, wonders, tile synthesizer', () =>
-          terrainOf(restored, params, graphWorld),
+          terrainOf(restored, params, graphWorld, stored.tectonic),
         );
         const current =
           stored.alignments?.version === ALIGNMENT_VERSION ? stored.alignments : undefined;
@@ -1592,7 +1597,7 @@ async function main(): Promise<void> {
         finalReliefOf(map.graph, global, params),
       );
       const terrain = timed('river index, wonders, tile synthesizer', () =>
-        terrainOf(global, params, map),
+        terrainOf(global, params, map, world),
       );
       const peaks0 = performance.now();
       await peaksOnTiles(map.graph, terrain.synth, params.radius);

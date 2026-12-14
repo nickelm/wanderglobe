@@ -9,7 +9,9 @@
  * alpine/tundra/moor cell keeps a base of at most 0.12, a fired one takes 0.75 or
  * more, so 150/255 separates them), the tile kernel's slope gate (`forestSlope`
  * in src/world/gpu/tileSynth.ts) and the biome mix. It also recounts D-302's
- * fired cells (3,165 on seed 1983).
+ * fired cells (3,165 on seed 1983) and measures WP-2.108 (D-559): the floors of
+ * line-straddling cells that now carry forest, and the lee shelter the tree
+ * line's flank shift takes from the prevailing wind.
  *
  *   npx vitest run --config vitest.tools.config.ts tools/mountainForest.preview.ts --silent=false
  *   env: SEED (1983), TRES (128), GRES (512)
@@ -25,7 +27,7 @@ import { COARSE_RESOLUTION } from '../src/world/coarsePass';
 import { FeatureKind, FEATURE_KIND_NAMES } from '../src/world/graph/graph';
 import { finalReliefOf } from '../src/world/geography/finalRelief';
 import { DEFAULT_GLOBAL_RESOLUTION, DEFAULT_PLANET_PARAMS } from '../src/world/params';
-import { TREE_LINE } from '../src/world/snowLine';
+import { TREE_LINE, treeLineShape, treeLineShelter } from '../src/world/snowLine';
 import { buildWorld } from '../src/world/worldBuild';
 import { testGpu } from '../tests/gpu/device';
 import { previewWorld } from './previewWorld';
@@ -49,7 +51,7 @@ it('measures the mountain forest against the treeline', async () => {
   const seed = Number(process.env.SEED ?? 1983);
   const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed });
   const params = { ...DEFAULT_PLANET_PARAMS, seed: built.seed };
-  const { global } = await previewWorld(
+  const { world: tectonic, global } = await previewWorld(
     gpu,
     params,
     Number(process.env.TRES ?? COARSE_RESOLUTION),
@@ -58,7 +60,7 @@ it('measures the mountain forest against the treeline', async () => {
   // The final relief (WP-2.87): the eroded ranges and their names, as the app
   // shows them, swapped into the coarse graph in place.
   finalReliefOf(built.graph, global, params);
-  const { height, finish } = global;
+  const { height, uplift, finish } = global;
   const { biome, forest, treeline } = finish;
   const gGrid = new CubeGrid(global.n);
   const coarseGrid = new CubeGrid(built.graph.resolution);
@@ -118,6 +120,46 @@ it('measures the mountain forest against the treeline', async () => {
       if (d > 0) s = Math.max(s, Math.abs(height[nb]! - h) / d);
     }
     return s;
+  };
+
+  // The prevailing wind of the climate stage (WP-2.108, D-559): the tectonic maps, each
+  // global cell reading the tectonic cell its center falls in, as the tile kernel packs it.
+  const windN = tectonic.info.resolution;
+  const windEast = tectonic.maps.windEast;
+  const windNorth = tectonic.maps.windNorth;
+  const windAt = (cell: number): [number, number] => {
+    const n = global.n;
+    const face = Math.floor(cell / (n * n));
+    const j = Math.floor((cell % (n * n)) / n);
+    const i = cell % n;
+    const t =
+      (face * windN + Math.floor(((j + 0.5) * windN) / n)) * windN +
+      Math.floor(((i + 0.5) * windN) / n);
+    return [windEast[t] ?? 0, windNorth[t] ?? 0];
+  };
+
+  /** The gradient vector (m/m) at a global cell: central differences over the opposite
+   * neighbors of each face axis, as the kernel's flank shift reads it. Null at a seam. */
+  const gradientAt = (cell: number): [number, number, number] | null => {
+    let gx = 0;
+    let gy = 0;
+    let gz = 0;
+    for (let k = 0; k < 2; k++) {
+      const a = gGrid.neighbors4[cell * 4 + 2 * k]!;
+      const b = gGrid.neighbors4[cell * 4 + 2 * k + 1]!;
+      if (a < 0 || b < 0) return null;
+      const ax = gGrid.centers[a * 3]! - gGrid.centers[b * 3]!;
+      const ay = gGrid.centers[a * 3 + 1]! - gGrid.centers[b * 3 + 1]!;
+      const az = gGrid.centers[a * 3 + 2]! - gGrid.centers[b * 3 + 2]!;
+      const chord = Math.hypot(ax, ay, az);
+      if (chord < 1e-12) return null;
+      const arc = 2 * Math.asin(Math.min(1, chord / 2)) * params.radius;
+      const dh = (height[a]! - height[b]!) / arc;
+      gx += (dh * ax) / chord;
+      gy += (dh * ay) / chord;
+      gz += (dh * az) / chord;
+    }
+    return [gx, gy, gz];
   };
 
   // Every relief-layer feature's global cells, coarse cells deduplicated onto the
@@ -207,9 +249,14 @@ it('measures the mountain forest against the treeline', async () => {
     let bareSlope = 0; // over the second
     let floorUnder = 0; // mean floor at least a band under the line
     let floorOver = 0;
-    let straddle = 0; // floor under, representative above, unfired
+    let straddleWooded = 0; // floor under, representative above: wooded (WP-2.108, D-559)
+    let straddleBare = 0; // ...and still bare
     const underBy: number[] = []; // how far the floor lies under the line
     const aboveBy: number[] = []; // how far the representative ground stands above
+    const shelters: number[] = []; // the lee shelter's line move on the shaped flanks
+    let windE = 0; // the mean prevailing wind over those flanks
+    let windNn = 0;
+    let windCells = 0;
     const bio = new Map<number, number>();
     for (const c of cells) {
       const h = height[c]!;
@@ -228,6 +275,34 @@ it('measures the mountain forest against the treeline', async () => {
       const s = slopeAt(c);
       if (s > FOREST_SLOPE[0]) thin++;
       if (s > FOREST_SLOPE[1]) bareSlope++;
+      // The lee shelter (WP-2.108, D-559): the line's move on this flank by the
+      // prevailing wind, with the kernel's ramps over the slope and the uplift.
+      const grad = gradientAt(c);
+      if (grad) {
+        const shape = treeLineShape(
+          Math.hypot(grad[0], grad[1], grad[2]),
+          uplift[c]!,
+        );
+        if (shape > 0) {
+          const wind = windAt(c);
+          windE += wind[0];
+          windNn += wind[1];
+          windCells++;
+          shelters.push(
+            shape *
+              treeLineShelter(
+                [
+                  gGrid.centers[c * 3]!,
+                  gGrid.centers[c * 3 + 1]!,
+                  gGrid.centers[c * 3 + 2]!,
+                ],
+                grad,
+                wind[0],
+                wind[1],
+              ),
+          );
+        }
+      }
       if (floor && floorGrid) {
         // The display cell under this global cell, through its direction.
         scratch.x = gGrid.centers[c * 3]!;
@@ -237,7 +312,10 @@ it('measures the mountain forest against the treeline', async () => {
         if (fl < t - band) {
           floorUnder++;
           underBy.push(t - fl);
-          if (h >= t && forest[c]! < FIRED && ATM.has(b)) straddle++;
+          if (h >= t && ATM.has(b)) {
+            if (forest[c]! >= FIRED) straddleWooded++;
+            else straddleBare++;
+          }
         } else floorOver++;
       }
     }
@@ -254,14 +332,26 @@ it('measures the mountain forest against the treeline', async () => {
       bareSlope,
       floorUnder,
       floorOver,
-      straddle,
+      straddleWooded,
+      straddleBare,
       underBy,
       aboveBy,
+      shelters,
+      windE: windCells ? windE / windCells : 0,
+      windNn: windCells ? windNn / windCells : 0,
+      windCells,
       bio,
     };
   };
 
   const analyzed = new Map(ranges.map((f) => [f, analyze(f)]));
+  const shelterText = (s: readonly number[]): string =>
+    s.length === 0
+      ? '—'
+      : `${m(Math.min(...s))} to ${m(Math.max(...s))}, median ${m(median(s))}; ` +
+        // Lee and windward flanks pair up, so the median of both cancels: the
+        // typical move is the median of the absolute one.
+        `median |move| ${m(median(s.map(Math.abs)))}`;
   console.log(`\n${ranges.length} named ranges, by area:`);
   for (const f of ranges) {
     const a = analyzed.get(f)!;
@@ -271,8 +361,10 @@ it('measures the mountain forest against the treeline', async () => {
         `line median ${m(median(a.ts))}, rep. above line ${pct(a.above, a.cells.length)}, ` +
         `fired ${a.fired}/${a.atm}, slope > ${FOREST_SLOPE[0]} ${pct(a.thin, a.cells.length)}` +
         (floor
-          ? `, floors under line ${pct(a.floorUnder, a.cells.length)}, straddle ${a.straddle}`
-          : ''),
+          ? `, floors under line ${pct(a.floorUnder, a.cells.length)}, ` +
+            `straddle ${a.straddleWooded} wooded / ${a.straddleBare} bare`
+          : '') +
+        `, lee shelter ${shelterText(a.shelters)}`,
     );
   }
 
@@ -309,7 +401,15 @@ it('measures the mountain forest against the treeline', async () => {
     console.log(
       `  mean floors at least ${band} m under the line on ${pct(a.floorUnder, a.cells.length)} of cells ` +
         `(median ${m(median(a.underBy))} under), over it on ${pct(a.floorOver, a.cells.length)}; ` +
-        `${a.straddle} cells straddle: floor under the line, representative ground above it, unfired`,
+        `${a.straddleWooded + a.straddleBare} cells straddle (floor under the line, representative above): ` +
+        `${a.straddleWooded} wooded, ${a.straddleBare} still bare (WP-2.108, D-559)`,
+    );
+  }
+  if (a.windCells > 0) {
+    console.log(
+      `  prevailing wind toward ${(Math.atan2(a.windE, a.windNn) / DEG).toFixed(0)}° at ` +
+        `${Math.hypot(a.windE, a.windNn).toFixed(2)} of the prevailing-wind field's relative ` +
+        `scale over the shaped flanks; lee shelter ${shelterText(a.shelters)} of line`,
     );
   }
 
@@ -335,9 +435,21 @@ it('measures the mountain forest against the treeline', async () => {
         thinSlope: s.thin,
         bareSlope: s.bareSlope,
         floorUnder: s.floorUnder,
-        straddle: s.straddle,
+        straddleWooded: s.straddleWooded,
+        straddleBare: s.straddleBare,
         medianFloorUnder: median(s.underBy),
         medianAboveBy: median(s.aboveBy),
+        leeShelter: {
+          cells: s.shelters.length,
+          median: s.shelters.length ? median(s.shelters) : null,
+          min: s.shelters.length ? Math.min(...s.shelters) : null,
+          max: s.shelters.length ? Math.max(...s.shelters) : null,
+        },
+        wind: {
+          towardDeg: s.windCells ? (Math.atan2(s.windE, s.windNn) / DEG) : null,
+          /** The field's relative scale (0..1), not m/s. */
+          relativeSpeed: s.windCells ? Math.hypot(s.windE, s.windNn) : null,
+        },
       };
     }),
   };

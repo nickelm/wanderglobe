@@ -102,7 +102,7 @@ it('finds the named relief on the final world (WP-2.87)', async () => {
     const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed });
     const params = { ...DEFAULT_PLANET_PARAMS, seed: built.seed };
     const R = params.radius;
-    const { global } = await previewWorld(gpu, params, COARSE_RESOLUTION, gres);
+    const { world, global } = await previewWorld(gpu, params, COARSE_RESOLUTION, gres);
     const before = snapshot(built.graph.features);
     // Land per relief class (cells of the coarse grid): before and after.
     const shares = (surface: ReliefSurface) => {
@@ -148,6 +148,9 @@ it('finds the named relief on the final world (WP-2.87)', async () => {
       height: global.height,
       forest: global.finish.forest,
       treeline: global.finish.treeline,
+      // The prevailing wind of the climate stage, for the tree line's lee shelter (WP-2.108, D-559).
+      windEast: world.maps.windEast,
+      windNorth: world.maps.windNorth,
       valleyFloor: global.finish.display.valleyFloor,
       lithology: global.finish.lithology,
       geology: global.geology,
