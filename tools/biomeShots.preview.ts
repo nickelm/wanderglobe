@@ -356,8 +356,20 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
       console.log(`${e.slug}: none in this world`);
       continue;
     }
+    // The biome's typical ground: the median height and |latitude| of its cells, so a place
+    // is chosen where the biome usually is, not on its rare mountain outliers.
+    const median = (xs: number[]) => xs.sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? 0;
+    const tStride = Math.max(1, Math.floor(cells.length / 4000));
+    const sampleCells = cells.filter((_, i) => i % tStride === 0);
+    const typH = median(sampleCells.map((c) => h[c]!));
+    const typLat = median(sampleCells.map((c) => Math.abs(cellCenterDirection(n, c).y)));
+    const atypical = (c: number) =>
+      Math.abs(Math.max(0, h[c]!) - Math.max(0, typH)) / 600 +
+      Math.abs(Math.abs(cellCenterDirection(n, c).y) - typLat) / Math.sin(15 * DEG);
+    console.log(`${e.slug}: typical ground ${typH.toFixed(0)} m, latitude ${(Math.asin(typLat) / DEG).toFixed(0)}°`);
     const stride = Math.max(1, Math.floor(cells.length / 6000));
-    const scored: { c: number; d: Vec3d; p: number; relief: number; water: number }[] = [];
+    const scored: { c: number; d: Vec3d; p: number; relief: number; water: number; typ: number }[] =
+      [];
     for (let i = 0; i < cells.length; i += stride) {
       const c = cells[i]!;
       const d = cellCenterDirection(n, c).clone();
@@ -376,11 +388,16 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
           if (h[q]! <= 0 || lake[q]! > 0) water++;
         }
       const p = 0.6 * near.share + 0.4 * far.share;
-      scored.push({ c, d, p, relief: hi - lo, water: water / 36 });
+      // Coastal biomes (fog desert, mangrove) want the sea in reach.
+      if (e.coastal && water === 0) continue;
+      scored.push({ c, d, p, relief: hi - lo, water: water / 36, typ: atypical(c) });
     }
     // Vista candidates: purity first, then relief and some water in reach.
     const vistaScore = (s: (typeof scored)[number]) =>
-      2 * s.p + Math.min(s.relief, 900) / 900 + (s.water > 0 && s.water < 0.5 ? 0.3 : 0);
+      3 * s.p +
+      Math.min(s.relief, 700) / 700 +
+      (s.water > 0 && s.water < 0.5 ? 0.3 : 0) -
+      Math.min(2, s.typ);
     scored.sort((a, b) => vistaScore(b) - vistaScore(a));
     console.log(`${e.slug}: ${cells.length} cells, ${scored.length} pure candidates`);
     if (scored.length === 0) {
@@ -398,6 +415,7 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
 
     // ---- The vista.
     let vista: { eye: Vec3d; ground: number; head: number; pitch: number; why: string } | null = null;
+    let beachAim: Vec3d[] | null = null;
     for (const cand of scored.slice(0, 12)) {
       // The highest cell within 3 km that is still the biome, then the bake's highest sample
       // within 600 m of it.
@@ -416,7 +434,8 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
         const sand = [cand.d, ...ringOf(cand.d, [250, 500, 750, 1000], 16)].filter(
           (q) => coverAt(q) === TileCover.Beach,
         );
-        if (sand.length < 4) continue;
+        if (sand.length < 3) continue;
+        beachAim = sand;
       }
       await load([top, ...ringOf(top, [300, 600, 2000, 5000, 9000, 14000], 16)]);
       let eye = top;
@@ -471,6 +490,20 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
         const pitch = Math.max(-12 * DEG, Math.min(-1.5 * DEG, 0.6 * down));
         if (!best || score > best.score) best = { head, score, pitch, share, relief, water: wfrac };
       }
+      if (beachAim && best) {
+        // A beach's vista looks down at its sand from the headland.
+        const c = beachAim.reduce((a, q) => a.add(q), new Vec3d()).normalize();
+        const { east, north } = localFrame(eye);
+        const to = c.clone().sub(eye);
+        const head = Math.atan2(to.dot(east), to.dot(north));
+        const along = Math.max(200, dist(c, eye));
+        best = {
+          ...best,
+          head,
+          share: 1,
+          pitch: Math.max(-14 * DEG, Math.min(-2 * DEG, Math.atan2(-eyeAlt, along) * 0.8)),
+        };
+      }
       if (!best || best.share < 0.7) continue;
       vista = {
         eye,
@@ -488,8 +521,20 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
 
     // ---- The walk: a road through pure ground near the best candidates.
     let walk: { eye: Vec3d; ground: number; head: number; pitch: number; why: string } | null = null;
-    const pool = scored.slice().sort((a, b) => b.p - a.p);
-    const anchors = [vista ? vista.eye : pool[0]!.d, ...pool.slice(0, 40).map((s) => s.d)];
+    // Near the vista first (one place per biome), then the purest typical stands.
+    const home = vista ? vista.eye : scored[0]!.d;
+    const pool = scored
+      .slice()
+      .sort((a, b) => b.p - Math.min(2, b.typ) / 3 - (a.p - Math.min(2, a.typ) / 3));
+    const anchors = [
+      home,
+      ...pool
+        .filter((s) => dist(s.d, home) < 40_000)
+        .sort((a, b) => dist(a.d, home) - dist(b.d, home))
+        .slice(0, 20)
+        .map((s) => s.d),
+    ];
+    const farAnchors = pool.slice(0, 40).map((s) => s.d);
     const roadPts: { p: Vec3d; tan: Vec3d; cls: number }[] = [];
     for (const line of infra.roadLines) {
       const pts = line.points;
@@ -502,8 +547,8 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
     }
     const roadNear = (d: Readonly<Vec3d>, within: number) =>
       roadPts.filter((r) => dist(r.p, d) < within);
-    for (const anchor of anchors) {
-      if (e.kind === 'sea') break;
+    const roadWalk = async (anchor: Vec3d) => {
+      if (e.kind === 'sea') return;
       const cands = roadNear(anchor, 12_000).filter(
         (r) =>
           outsideCores(r.p) &&
@@ -511,7 +556,7 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
           matches(e, cellOf(r.p)) &&
           purity(e, r.p, [800, 1600, 2500], 12).share >= 0.85,
       );
-      if (cands.length === 0) continue;
+      if (cands.length === 0) return;
       cands.sort((x, y) => dist(x.p, anchor) - dist(y.p, anchor));
       for (const r of cands.slice(0, 6)) {
         await load([r.p, ...ringOf(r.p, [300, 1000], 8)]);
@@ -536,12 +581,9 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
         };
         break;
       }
-      if (walk) break;
-    }
-    if (!walk) {
-      // No road through the biome: open ground near the vista (or the purest stand), facing
-      // its longest view, through the terrain.
-      for (const anchor of anchors) {
+    };
+    const openWalk = async (anchor: Vec3d) => {
+      {
         const pts = [anchor, ...ringOf(anchor, [400, 900, 1500, 2200], 12)];
         await load(pts);
         let found: { eye: Vec3d; ground: number; head: number; pitch: number; why: string } | null =
@@ -589,12 +631,15 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
           };
           break;
         }
-        if (found) {
-          walk = found;
-          break;
-        }
+        if (found) walk = found;
       }
-    }
+    };
+    // A road within 12 km of the vista or a stand near it; else open ground there; only then
+    // the other stands.
+    for (const a of anchors) if (!walk) await roadWalk(a);
+    for (const a of anchors.slice(0, 6)) if (!walk) await openWalk(a);
+    for (const a of farAnchors) if (!walk) await roadWalk(a);
+    for (const a of farAnchors) if (!walk) await openWalk(a);
     if (!vista && !walk) {
       noLocation.set(e.slug, `No frame found in seed ${seedName}: the stands are too small or broken by water.`);
       continue;

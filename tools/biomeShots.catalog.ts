@@ -29,6 +29,8 @@ export interface BiomeEntry {
   source: string;
   /** Two sentences: the intended look and mood. */
   look: string;
+  /** The biome lives on coasts: its places keep the sea in reach. */
+  coastal?: boolean;
   /** Weather for the vista and the walk (presets of src/world/weather/presets.ts). */
   weather: { vista: WeatherPreset; walk: WeatherPreset };
   /** Content the shots need that the renderer does not have (empty: a style paint-over). */
@@ -228,6 +230,7 @@ export const BIOME_CATALOG: BiomeEntry[] = [
   },
   {
     slug: 'mangrove',
+    coastal: true,
     name: 'Mangrove',
     code: Biome.Mangrove,
     kind: 'biome',
@@ -267,6 +270,7 @@ export const BIOME_CATALOG: BiomeEntry[] = [
   },
   {
     slug: 'fog-desert',
+    coastal: true,
     name: 'Fog desert',
     code: Biome.FogDesert,
     kind: 'biome',
