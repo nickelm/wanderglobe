@@ -114,14 +114,7 @@ export function buildWorldGraphWithContext(input: WorldGraphInput): GraphBuild {
   lap('urban extents');
   // Footpaths and trails grow from the settlements, the network and the
   // drainage (WP-2.6): after the urban extents, whose area sizes the mill spurs.
-  const { paths, mills } = buildPaths(
-    ctx,
-    settlements,
-    roads.network,
-    tracks,
-    cost,
-    urban,
-  );
+  const { paths, mills } = buildPaths(ctx, settlements, roads.network, tracks, cost, urban);
   lap('paths');
   const geo: { saltFlats?: SaltFlatSite[] } = {};
   const features = extractFeatures(

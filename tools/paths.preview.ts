@@ -167,87 +167,97 @@ const fmt = (x: number, d = 2) =>
     ? x.toLocaleString('en-US', { maximumFractionDigits: d, minimumFractionDigits: d })
     : '–';
 
-it(
-  'measures footpath and trail density',
-  async () => {
-    const seeds = (process.env.SEEDS ?? '1983,4,7,3,42').split(',').map((x) => x.trim());
-    const results: SeedResult[] = [];
-    const grid = new CubeGrid(COARSE_RESOLUTION);
-    for (const seed of seeds) {
-      const params = { ...DEFAULT_PLANET_PARAMS, seed };
-      const built = buildWorld(params, { grid });
-      const r = measure(seed, built);
-      results.push(r);
-      console.log(
-        `seed ${seed}: ${r.links.join(' + ')} path links, ${r.km.map((k) => k.toFixed(0)).join(' + ')} km, paths stage ${(r.pathsMs / 1000).toFixed(2)} s`,
-      );
-    }
+it('measures footpath and trail density', async () => {
+  const seeds = (process.env.SEEDS ?? '1983,4,7,3,42').split(',').map((x) => x.trim());
+  const results: SeedResult[] = [];
+  const grid = new CubeGrid(COARSE_RESOLUTION);
+  for (const seed of seeds) {
+    const params = { ...DEFAULT_PLANET_PARAMS, seed };
+    const built = buildWorld(params, { grid });
+    const r = measure(seed, built);
+    results.push(r);
+    console.log(
+      `seed ${seed}: ${r.links.join(' + ')} path links, ${r.km.map((k) => k.toFixed(0)).join(' + ')} km, paths stage ${(r.pathsMs / 1000).toFixed(2)} s`,
+    );
+  }
 
-    const L: string[] = [];
-    L.push('# Footpath and game trail density');
-    L.push('');
-    L.push(
-      `Coarse pass at ${COARSE_RESOLUTION}² per face, radius ${fmt(DEFAULT_PLANET_PARAMS.radius / 1000, 0)} km, on ${cpus()[0]?.model ?? 'unknown CPU'} (${cpus().length} threads). P-016's targets by context; the graph tier's slice (D-069, D-581), whose capillaries the zone tier and phase 3 add.`,
-    );
-    L.push('');
-    L.push('| seed | class | links | km | mean (km) | longest (km) | paths stage (ms) |');
-    L.push('| ' + Array(7).fill('---').join(' | ') + ' |');
-    for (const r of results)
-      for (let c = 0; c < PATH_CLASS_NAMES.length; c++)
-        L.push(
-          `| ${r.seed} | ${PATH_CLASS_NAMES[c]} | ${fmt(r.links[c], 0)} | ${fmt(r.km[c], 0)} | ${fmt(r.meanKm[c])} | ${fmt(r.longestKm[c])} | ${c === 0 ? fmt(r.pathsMs, 0) : ''} |`,
-        );
-    L.push('');
-    L.push(
-      'The footpath links by the growth rule their exact endpoints name (settlement points, mill sites, network points), and the trail terminals joined:',
-    );
-    L.push('');
-    L.push('| seed | settlement to settlement | to a mill site | to the network | trail terminals |');
-    L.push('| --- | --- | --- | --- | --- |');
-    for (const r of results)
+  const L: string[] = [];
+  L.push('# Footpath and game trail density');
+  L.push('');
+  L.push(
+    `Coarse pass at ${COARSE_RESOLUTION}² per face, radius ${fmt(DEFAULT_PLANET_PARAMS.radius / 1000, 0)} km, on ${cpus()[0]?.model ?? 'unknown CPU'} (${cpus().length} threads). P-016's targets by context; the graph tier's slice (D-069, D-581), whose capillaries the zone tier and phase 3 add.`,
+  );
+  L.push('');
+  L.push('| seed | class | links | km | mean (km) | longest (km) | paths stage (ms) |');
+  L.push('| ' + Array(7).fill('---').join(' | ') + ' |');
+  for (const r of results)
+    for (let c = 0; c < PATH_CLASS_NAMES.length; c++)
       L.push(
-        `| ${r.seed} | ${fmt(r.rules.neighbor, 0)} | ${fmt(r.rules.mill, 0)} | ${fmt(r.rules.lane, 0)} | ${fmt(r.links[1]!, 0)} |`,
+        `| ${r.seed} | ${PATH_CLASS_NAMES[c]} | ${fmt(r.links[c], 0)} | ${fmt(r.km[c], 0)} | ${fmt(r.meanKm[c])} | ${fmt(r.longestKm[c])} | ${c === 0 ? fmt(r.pathsMs, 0) : ''} |`,
       );
+  L.push('');
+  L.push(
+    'The footpath links by the growth rule their exact endpoints name (settlement points, mill sites, network points), and the trail terminals joined:',
+  );
+  L.push('');
+  L.push('| seed | settlement to settlement | to a mill site | to the network | trail terminals |');
+  L.push('| --- | --- | --- | --- | --- |');
+  for (const r of results)
     L.push(
-      'Where a road already crosses the stream at a mill’s cell, the lane’s segment reaches the site and the spur is not stored twice; every site keeps its record and its reaching link (tests/paths.test.ts).',
+      `| ${r.seed} | ${fmt(r.rules.neighbor, 0)} | ${fmt(r.rules.mill, 0)} | ${fmt(r.rules.lane, 0)} | ${fmt(r.links[1]!, 0)} |`,
     );
-    if (results.some((r) => r.rules.other > 0))
-      L.push('', `Footpath links with no settlement end (a growth bug): ${results.map((r) => r.rules.other).join(', ')}.`);
-    L.push('');
-    L.push('Km of path per km² of each context, against P-016’s targets:');
-    L.push('');
-    for (let c = 0; c < PATH_CLASS_NAMES.length; c++) {
-      L.push(`**${PATH_CLASS_NAMES[c]}**`);
-      L.push('');
-      L.push('| seed | ' + CONTEXTS.join(' | ') + ' |');
-      L.push('| ' + Array(CONTEXTS.length + 1).fill('---').join(' | ') + ' |');
-      for (const r of results)
-        L.push(
-          `| ${r.seed} | ${r.kmPerKm2[c]!.map((x, i) => `${fmt(x)} of ${fmt(TARGETS[PATH_CLASS_NAMES[c]]![i]![0], 2)}–${fmt(TARGETS[PATH_CLASS_NAMES[c]]![i]![1], 2)}`).join(' | ')} |`,
-        );
-      L.push('');
-    }
+  L.push(
+    'Where a road already crosses the stream at a mill’s cell, the lane’s segment reaches the site and the spur is not stored twice; every site keeps its record and its reaching link (tests/paths.test.ts).',
+  );
+  if (results.some((r) => r.rules.other > 0))
     L.push(
-      'Mill sites (D-581): the spurs’ targets and the settlements they serve, of the villages, towns and cities (hamlets hold no mills):',
+      '',
+      `Footpath links with no settlement end (a growth bug): ${results.map((r) => r.rules.other).join(', ')}.`,
     );
-    L.push('');
-    L.push('| seed | villages, towns, cities | mill sites | settlements served |');
-    L.push('| --- | --- | --- | --- |');
-    for (const r of results)
-      L.push(`| ${r.seed} | ${fmt(r.villagesPlus, 0)} | ${fmt(r.mills, 0)} | ${fmt(r.served, 0)} |`);
-    L.push('');
-    L.push('Context areas (km² of land):');
+  L.push('');
+  L.push('Km of path per km² of each context, against P-016’s targets:');
+  L.push('');
+  for (let c = 0; c < PATH_CLASS_NAMES.length; c++) {
+    L.push(`**${PATH_CLASS_NAMES[c]}**`);
     L.push('');
     L.push('| seed | ' + CONTEXTS.join(' | ') + ' |');
-    L.push('| ' + Array(CONTEXTS.length + 1).fill('---').join(' | ') + ' |');
+    L.push(
+      '| ' +
+        Array(CONTEXTS.length + 1)
+          .fill('---')
+          .join(' | ') +
+        ' |',
+    );
     for (const r of results)
-      L.push(`| ${r.seed} | ${r.landKm2.map((x) => fmt(x, 0)).join(' | ')} |`);
+      L.push(
+        `| ${r.seed} | ${r.kmPerKm2[c]!.map((x, i) => `${fmt(x)} of ${fmt(TARGETS[PATH_CLASS_NAMES[c]]![i]![0], 2)}–${fmt(TARGETS[PATH_CLASS_NAMES[c]]![i]![1], 2)}`).join(' | ')} |`,
+      );
     L.push('');
+  }
+  L.push(
+    'Mill sites (D-581): the spurs’ targets and the settlements they serve, of the villages, towns and cities (hamlets hold no mills):',
+  );
+  L.push('');
+  L.push('| seed | villages, towns, cities | mill sites | settlements served |');
+  L.push('| --- | --- | --- | --- |');
+  for (const r of results)
+    L.push(`| ${r.seed} | ${fmt(r.villagesPlus, 0)} | ${fmt(r.mills, 0)} | ${fmt(r.served, 0)} |`);
+  L.push('');
+  L.push('Context areas (km² of land):');
+  L.push('');
+  L.push('| seed | ' + CONTEXTS.join(' | ') + ' |');
+  L.push(
+    '| ' +
+      Array(CONTEXTS.length + 1)
+        .fill('---')
+        .join(' | ') +
+      ' |',
+  );
+  for (const r of results) L.push(`| ${r.seed} | ${r.landKm2.map((x) => fmt(x, 0)).join(' | ')} |`);
+  L.push('');
 
-    const out = process.env.OUT ?? 'tools/out/paths.md';
-    mkdirSync(dirname(join(process.cwd(), out)), { recursive: true });
-    writeFileSync(join(process.cwd(), out), L.join('\n') + '\n');
-    console.log(`wrote ${out} (${L.length} lines)`);
-  },
-  600_000,
-);
+  const out = process.env.OUT ?? 'tools/out/paths.md';
+  mkdirSync(dirname(join(process.cwd(), out)), { recursive: true });
+  writeFileSync(join(process.cwd(), out), L.join('\n') + '\n');
+  console.log(`wrote ${out} (${L.length} lines)`);
+}, 600_000);

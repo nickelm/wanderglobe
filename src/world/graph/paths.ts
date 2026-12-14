@@ -41,13 +41,7 @@ import { BRIDGE_MIN_DISCHARGE } from './movement';
 import type { GraphContext } from './input';
 import { CapWalker } from './input';
 import { PointIndex } from './pointIndex';
-import type {
-  MillSites,
-  PathNetwork,
-  RoadNetwork,
-  SettlementList,
-  UrbanExtents,
-} from './graph';
+import type { MillSites, PathNetwork, RoadNetwork, SettlementList, UrbanExtents } from './graph';
 import { PathClass } from './graph';
 import { CITY_MIN_POPULATION, hamletStart, roadStart } from './graph';
 
@@ -158,7 +152,15 @@ export function buildPaths(
   const pts: number[] = [];
   const cls: number[] = [];
   const seen = new Set<string>();
-  const add = (ax: number, ay: number, az: number, bx: number, by: number, bz: number, kind: number) => {
+  const add = (
+    ax: number,
+    ay: number,
+    az: number,
+    bx: number,
+    by: number,
+    bz: number,
+    kind: number,
+  ) => {
     const ka = `${ax},${ay},${az}`;
     const kb = `${bx},${by},${bz}`;
     const pair = ka < kb ? `${kind}:${ka}|${kb}` : `${kind}:${kb}|${ka}`;
@@ -181,7 +183,15 @@ export function buildPaths(
     const steps = Math.max(1, Math.ceil(len / 200));
     for (let k = 0; k <= steps; k++) {
       const t = k / steps;
-      if (laneNear.near(ax + (bx - ax) * t, ay + (by - ay) * t, az + (bz - az) * t, laneChord, () => true))
+      if (
+        laneNear.near(
+          ax + (bx - ax) * t,
+          ay + (by - ay) * t,
+          az + (bz - az) * t,
+          laneChord,
+          () => true,
+        )
+      )
         return true;
     }
     return false;
@@ -214,9 +224,7 @@ export function buildPaths(
       // Gabriel: no third settlement inside the disc on ab as diameter.
       mid.set(ax + bx, ay + by, az + bz);
       const m = 1 / mid.length();
-      if (
-        settle.near(mid.x * m, mid.y * m, mid.z * m, 0.5 * l + 1e-12, (c) => c !== a && c !== b)
-      )
+      if (settle.near(mid.x * m, mid.y * m, mid.z * m, 0.5 * l + 1e-12, (c) => c !== a && c !== b))
         return;
       // One landmass, and no sea or lake to cross (the tracks' rule).
       if (!dryLink(grid, radius, label, ctx.lakeDepth, ax, ay, az, bx, by, bz, 400)) return;
@@ -240,8 +248,7 @@ export function buildPaths(
       const dy = tracks.points[p * 3 + 1]!;
       const dz = tracks.points[p * 3 + 2]!;
       for (let i = offRoad; i < s.cells.length; i++) {
-        const d =
-          dx * s.points[i * 3]! + dy * s.points[i * 3 + 1]! + dz * s.points[i * 3 + 2]!;
+        const d = dx * s.points[i * 3]! + dy * s.points[i * 3 + 1]! + dz * s.points[i * 3 + 2]!;
         if (d > 1 - 1e-12) {
           let l = ownTracks.get(i);
           if (!l) ownTracks.set(i, (l = new Set()));
@@ -351,8 +358,7 @@ export function buildPaths(
   const barren = new Set<number>(TRAIL_BARREN);
   const root = new Uint8Array(grid.cellCount);
   for (let c = 0; c < grid.cellCount; c++) {
-    if (donors[c]! > 0 || label[c]! < 0 || barren.has(ctx.biome[c]!) || nearSettlement(c))
-      continue;
+    if (donors[c]! > 0 || label[c]! < 0 || barren.has(ctx.biome[c]!) || nearSettlement(c)) continue;
     root[c] = 1;
   }
   const cap = chord(PATH_TUNING.trailLinkMax, radius);
@@ -363,8 +369,7 @@ export function buildPaths(
     // A confluence of headwater streams, or a lake shore: the water a trail
     // grows from. The stream floor is the headwater discharge, so the smaller
     // streams count.
-    const confluence =
-      ctx.discharge[c]! >= RIVER_TUNING.headwaterDischarge && donors[c]! >= 2;
+    const confluence = ctx.discharge[c]! >= RIVER_TUNING.headwaterDischarge && donors[c]! >= 2;
     if (!confluence) {
       let shore = false;
       for (let k = 0; k < 8 && !shore; k++) {
@@ -391,8 +396,7 @@ export function buildPaths(
     const dx = bx - ax;
     const dy = by - ay;
     const dz = bz - az;
-    const c =
-      Math.sqrt(dx * dx + dy * dy + dz * dz) * radius * 0.5 * (cost[a]! + cost[b]!);
+    const c = Math.sqrt(dx * dx + dy * dy + dz * dz) * radius * 0.5 * (cost[a]! + cost[b]!);
     if (c >= bestCost[q]!) return;
     if (!dryLink(grid, radius, label, ctx.lakeDepth, ax, ay, az, bx, by, bz, 800)) return;
     bestCost[q] = c;
