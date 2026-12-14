@@ -1,6 +1,6 @@
 # P-044: The mountain-forest valley — the valley rule reads the floor
 
-Status: in build order (WP-2.108)
+Status: done (WP-2.108)
 Date: 2026-12-12
 Origin: Niklas's WP-2.60 review, 2026-12-12
 Phase: 2
@@ -23,4 +23,4 @@ The mountain ranges read bare where real inner ranges carry woods. The treeline 
 
 ## Decision
 
-Niklas, 2026-12-13: built as WP-2.108 (D-559) on `wp-2.108-mountain-forest-valley`, in review. The subalpine thinning folds into the package; the palm and rainforest species kit parks as P-045; the road tree rows go entirely in a follow-up, WP-2.109, which also generalizes the riparian `fertile` belt into a grove-likelihood gradient in every marginal biome (amending D-303).
+Niklas, 2026-12-13: built as WP-2.108 (D-559) on `wp-2.108-mountain-forest-valley`, in review. The subalpine thinning folds into the package; the palm and rainforest species kit parks as P-045; the road tree rows go entirely in a follow-up, WP-2.109, which also generalizes the riparian `fertile` belt into a grove-likelihood gradient in every marginal biome (amending D-303). Signed off 2026-12-14 ("Excellent. All looks good."), with the review's floor fix: the ground's litter follows the trees past the shell's steep opening (D-343 amended).
