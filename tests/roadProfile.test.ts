@@ -35,8 +35,9 @@ describe('the road profiles', () => {
     expect(setts.setts).toEqual([0.15, 0.25]);
     // Potholes on dirt more than on gravel.
     expect(dirt.potholes).toBeGreaterThan(gravel.potholes);
-    // The table is in surface-code order, and the shader looks far enough out for every verge.
-    expect(PROFILE_TABLE.map((p) => p)).toEqual([setts, gravel, dirt]);
+    // The table is in surface-code order (the paths' profiles after the roads', WP-2.6), and the
+    // shader looks far enough out for every verge.
+    expect(PROFILE_TABLE.slice(0, 3)).toEqual([setts, gravel, dirt]);
     for (const p of PROFILE_TABLE) expect(p.verge + p.grassVerge).toBeLessThan(PROFILE_REACH);
     // Nothing changes beyond 3 km.
     expect(PROFILE_RANGE[1]).toBeLessThanOrEqual(3000);
