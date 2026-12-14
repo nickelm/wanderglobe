@@ -218,10 +218,15 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
     if (want.size === 0) return;
     for (const t of await synth.generate([...want.values()])) tiles.set(tileKeyString(t.key), t);
   };
+  /** Tiles a check read before they were loaded: `settled` loads them and runs it again. */
+  const missing = new Map<string, TileKey>();
   const sample = (d: Readonly<Vec3d>) => {
     const k = keyOf(d);
     const t = tiles.get(tileKeyString(k));
-    if (!t) return null;
+    if (!t) {
+      missing.set(tileKeyString(k), k);
+      return null;
+    }
     const uv = directionToCubeFace(d);
     const size = TILE_TEXELS << LEVEL;
     const sx = Math.round(uv.u * size - k.x * TILE_TEXELS);
@@ -245,6 +250,19 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
     return s.t.height[s.i]! <= 0 || ((m >>> 8) & 0xff) > 60 || ((m >>> 16) & 1) === 1;
   };
 
+  /**
+   * Runs a check until it reads no tile that was not loaded, so its answer never depends on
+   * which tiles an earlier check happened to load (an ONLY run places as the full run does).
+   */
+  const settled = async <T>(f: () => Promise<T>): Promise<T> => {
+    for (;;) {
+      missing.clear();
+      const r = await f();
+      if (missing.size === 0) return r;
+      for (const t of await synth.generate([...missing.values()]))
+        tiles.set(tileKeyString(t.key), t);
+    }
+  };
   const cellOf = (d: Readonly<Vec3d>) => grid.cellOfDirection(d as Vec3d);
   const isLand = (c: number) => h[c]! > 0 && !(lake[c]! > 0);
   /** Whether a cell counts as the entry's biome (sea ice is a sea biome: its cells). */
@@ -438,7 +456,6 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
     // ---- The vista.
     let vista: { eye: Vec3d; ground: number; head: number; pitch: number; why: string } | null =
       null;
-    let beachAim: Vec3d[] | null = null;
     // A beach's candidates are many and mostly sandless: it tries more of them, flattest first.
     const vistaPool =
       e.kind === 'cover'
@@ -447,7 +464,9 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
             .sort((a, b) => a.relief - b.relief)
             .slice(0, 120)
         : scored.slice(0, 12);
-    for (const cand of vistaPool) {
+    type Vista = { eye: Vec3d; ground: number; head: number; pitch: number; why: string };
+    const tryVista = async (cand: (typeof scored)[number]): Promise<Vista | null> => {
+      let beachAim: Vec3d[] | null = null;
       // The highest cell within 3 km that is still the biome, then the bake's highest sample
       // within 600 m of it.
       let top = cand.d;
@@ -465,7 +484,7 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
         const sand = [cand.d, ...ringOf(cand.d, [250, 500, 750, 1000], 16)].filter(
           (q) => coverAt(q) === TileCover.Beach,
         );
-        if (sand.length < 3) continue;
+        if (sand.length < 3) return null;
         beachAim = sand;
       }
       await load([top, ...ringOf(top, [300, 600, 2000, 5000, 9000, 14000], 16)]);
@@ -475,7 +494,7 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
         const g = groundAt(q);
         if (g > eyeG && (e.kind === 'cover' || matches(e, cellOf(q)))) [eye, eyeG] = [q, g];
       }
-      if (!Number.isFinite(eyeG) || eyeG <= 0 || !outsideCores(eye) || !okSite(eye)) continue;
+      if (!Number.isFinite(eyeG) || eyeG <= 0 || !outsideCores(eye) || !okSite(eye)) return null;
       const lift = forestBiome ? VISTA_HEIGHT_FOREST : VISTA_HEIGHT;
       const eyeAlt = eyeG + lift;
       let best: {
@@ -486,6 +505,17 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
         relief: number;
         water: number;
       } | null = null;
+      // Every tile the headings read, loaded first: a check never depends on what an earlier
+      // biome happened to load.
+      await load(
+        Array.from({ length: 36 }, (_, a) =>
+          [500, 2000, 5000, 9000, 12000, 14000].flatMap((s) =>
+            [-0.35, 0, 0.35].map((side) =>
+              offsetPoint(eye, (a / 36) * 2 * Math.PI + side, s, 0, R),
+            ),
+          ),
+        ).flat(),
+      );
       for (let a = 0; a < 36; a++) {
         const head = (a / 36) * 2 * Math.PI;
         let same = 0;
@@ -545,8 +575,8 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
           pitch: Math.max(-14 * DEG, Math.min(-2 * DEG, Math.atan2(-eyeAlt, along) * 0.8)),
         };
       }
-      if (!best || best.share < 0.7) continue;
-      vista = {
+      if (!best || best.share < 0.7) return null;
+      return {
         eye,
         ground: eyeG,
         head: best.head,
@@ -557,7 +587,10 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
           `${best.relief.toFixed(0)} m of relief` +
           (best.water > 0.02 ? ', water in view' : ''),
       };
-      break;
+    };
+    for (const cand of vistaPool) {
+      vista = await settled(() => tryVista(cand));
+      if (vista) break;
     }
 
     // ---- The walk: a road through pure ground near the best candidates.
@@ -589,8 +622,9 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
     }
     const roadNear = (d: Readonly<Vec3d>, within: number) =>
       roadPts.filter((r) => dist(r.p, d) < within);
-    const roadWalk = async (anchor: Vec3d) => {
-      if (e.kind === 'sea') return;
+    type Walk = { eye: Vec3d; ground: number; head: number; pitch: number; why: string };
+    const roadWalk = async (anchor: Vec3d): Promise<Walk | null> => {
+      if (e.kind === 'sea') return null;
       const cands = roadNear(anchor, 12_000).filter(
         (r) =>
           outsideCores(r.p) &&
@@ -598,14 +632,18 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
           matches(e, cellOf(r.p)) &&
           purity(e, r.p, [800, 1600, 2500], 12).share >= 0.85,
       );
-      if (cands.length === 0) return;
+      if (cands.length === 0) return null;
       cands.sort((x, y) => dist(x.p, anchor) - dist(y.p, anchor));
       for (const r of cands.slice(0, 6)) {
-        await load([r.p, ...ringOf(r.p, [300, 1000], 8)]);
+        await load([r.p, ...ringOf(r.p, [30, 200, 300, 1000], 8)]);
         const g = groundAt(r.p);
         if (!Number.isFinite(g) || g <= 0) continue;
-        // Through the forest biomes the road runs between trees: woods on both sides.
-        if (forestBiome && Math.min(...ringOf(r.p, [45, 90], 8).map(densityAt)) < 0.5) continue;
+        // Through the forest biomes the road runs between trees: closed woods 30 to 200 m round it.
+        if (forestBiome && Math.min(...ringOf(r.p, [30, 60, 120, 200], 8).map(densityAt)) < 0.6)
+          continue;
+        // Through the open biomes it runs in the open: no wood within 150 m of it.
+        if (!forestBiome && Math.max(...ringOf(r.p, [40, 80, 150], 8).map(densityAt)) > 0.4)
+          continue;
         if (
           e.kind === 'cover' &&
           ![r.p, ...ringOf(r.p, [100, 250, 500], 8)].some((q) => coverAt(q) === TileCover.Beach)
@@ -618,7 +656,7 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
         const head =
           Math.abs(rise(along)) <= Math.abs(rise(along + Math.PI)) ? along : along + Math.PI;
         const grade = Math.atan2(rise(head), 150);
-        walk = {
+        return {
           eye: r.p,
           ground: g,
           head,
@@ -627,13 +665,14 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
             100 * purity(e, r.p, [800, 1600, 2500], 12).share
           ).toFixed(0)}% the biome within 2.5 km, facing along it on its more level side`,
         };
-        break;
       }
+      return null;
     };
-    const openWalk = async (anchor: Vec3d) => {
+    const openWalk = async (anchor: Vec3d): Promise<Walk | null> => {
       {
         const pts = [anchor, ...ringOf(anchor, [400, 900, 1500, 2200, 3000, 4000], 12)];
-        await load(pts);
+        // Every tile the walk's checks read round each point: the skyline to 4 km.
+        await load(pts.flatMap((q) => [q, ...ringOf(q, [90, 1000, 2500, 4000], 8)]));
         let found: { eye: Vec3d; ground: number; head: number; pitch: number; why: string } | null =
           null;
         for (const p of pts) {
@@ -695,15 +734,21 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
           };
           break;
         }
-        if (found) walk = found;
+        return found;
       }
     };
     // A road within 12 km of the vista or a stand near it; else open ground there; only then
-    // the other stands.
-    for (const a of anchors) if (!walk) await roadWalk(a);
-    for (const a of anchors.slice(0, 6)) if (!walk) await openWalk(a);
-    for (const a of farAnchors) if (!walk) await roadWalk(a);
-    for (const a of farAnchors) if (!walk) await openWalk(a);
+    // the other stands. In the forest biomes the walk goes under the trees first: a road's
+    // clearing (and the fields and glades the bake does not carry) reads as meadow.
+    const tries: [Vec3d[], (a: Vec3d) => Promise<Walk | null>][] = [
+      ...(forestBiome ? [[anchors.slice(0, 6), openWalk] as [Vec3d[], typeof openWalk]] : []),
+      [anchors, roadWalk],
+      [anchors.slice(0, 6), openWalk],
+      [farAnchors, roadWalk],
+      [farAnchors, openWalk],
+    ];
+    for (const [list, f] of tries)
+      for (const a of list) if (!walk) walk = await settled(() => f(a));
     if (!vista && !walk) {
       noLocation.set(
         e.slug,

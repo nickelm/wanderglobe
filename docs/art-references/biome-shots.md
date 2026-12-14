@@ -49,28 +49,28 @@ Angles in degrees, heading clockwise from north, pitch positive up, field of vie
 | `ice-sheet-walk` | Ice sheet | walk | the Grek Uplands | -69.4794 | -178.9547 | 2477 | 2.7 | 0° | -10.0° | 45° (89°) | day 328 (6 Jan), 06:45 | 88° / 25° (88°) | fair: fair-weather cumulus, a little cirrus (0.3) |
 | `tundra-vista` | Tundra | vista | the Mirlond Barrens | -68.9005 | -141.5919 | 525 | 30 | 260° | -1.5° | 38° (78°) | day 328 (6 Jan), 11:00 | 19° / 42° (119°) | fair: fair-weather cumulus, a little cirrus (0.3) |
 | `tundra-walk` | Tundra | walk | the Mirlond Barrens | -68.9005 | -141.5919 | 525 | 2.7 | 180° | -10.0° | 45° (89°) | day 328 (6 Jan), 14:30 | 314° / 38° (134°) | fair: fair-weather cumulus, a little cirrus (0.3) |
-| `taiga-vista` | Taiga (boreal forest) | vista | the Livend Taiga | 53.9444 | -132.6275 | 414 | 45 | 120° | -2.1° | 38° (78°) | day 145 (8 Jul), 16:30 | 266° / 31° (146°) | fair: fair-weather cumulus, a little cirrus (0.3) |
+| `taiga-vista` | Taiga (boreal forest) | vista | the Livend Taiga | 53.9444 | -132.6275 | 414 | 45 | 140° | -2.5° | 38° (78°) | day 145 (8 Jul), 16:30 | 266° / 31° (126°) | fair: fair-weather cumulus, a little cirrus (0.3) |
 | `taiga-walk` | Taiga (boreal forest) | walk | the Livend Taiga | 53.7955 | -132.7730 | 293 | 2.7 | 150° | -8.0° | 45° (89°) | day 145 (8 Jul), 17:15 | 275° / 24° (125°) | fair: fair-weather cumulus, a little cirrus (0.3) |
 | `temperate-grassland-vista` | Temperate grassland | vista | the Akubil Downs | 41.4540 | 122.5657 | 700 | 30 | 320° | -3.1° | 38° (78°) | day 145 (8 Jul), 06:45 | 80° / 23° (120°) | fair: fair-weather cumulus, a little cirrus (0.3) |
 | `temperate-grassland-walk` | Temperate grassland | walk | the Akubil Downs | 41.6783 | 122.4264 | 452 | 2.7 | 255° | -4.4° | 45° (89°) | day 145 (8 Jul), 09:15 | 107° / 50° (148°) | fair: fair-weather cumulus, a little cirrus (0.3) |
 | `temperate-forest-vista` | Temperate deciduous forest | vista | the Stin Waste | 29.0860 | -96.9828 | 573 | 45 | 220° | -1.5° | 38° (78°) | day 145 (8 Jul), 07:30 | 80° / 30° (141°) | fair: fair-weather cumulus, a little cirrus (0.3) |
 | `temperate-forest-walk` | Temperate deciduous forest | walk | the Stin Waste | 29.0860 | -96.9828 | 573 | 2.7 | 315° | -10.0° | 45° (89°) | day 145 (8 Jul), 09:00 | 89° / 49° (134°) | fair: fair-weather cumulus, a little cirrus (0.3) |
 | `temperate-rainforest-vista` | Temperate rainforest | vista | the Wurn Forest | 35.9479 | -178.1409 | 634 | 45 | 270° | -1.8° | 38° (78°) | day 145 (8 Jul), 11:00 | 133° / 71° (138°) | overcast: overcast deck about 900 m over the ground, no sun on the ground |
-| `temperate-rainforest-walk` | Temperate rainforest | walk | the Ruth Forest | 35.9387 | -176.8359 | 628 | 2.7 | 180° | -1.5° | 45° (89°) | day 145 (8 Jul), 11:00 | 133° / 71° (48°) | overcast: overcast deck about 900 m over the ground, no sun on the ground |
+| `temperate-rainforest-walk` | Temperate rainforest | walk | the Wurn Forest | 35.9479 | -178.1409 | 634 | 2.7 | 180° | -10.0° | 45° (89°) | day 145 (8 Jul), 11:00 | 133° / 71° (48°) | overcast: overcast deck about 900 m over the ground, no sun on the ground |
 | `cold-desert-vista` | Cold desert and steppe | vista | the Gromigrio Waste | 33.2087 | 77.9437 | 635 | 30 | 140° | -3.1° | 38° (78°) | day 145 (8 Jul), 16:30 | 278° / 30° (138°) | clear: clear sky, a little cirrus (0.3) |
 | `cold-desert-walk` | Cold desert and steppe | walk | the Gromigrio Waste | 33.3136 | 79.1016 | 32 | 2.7 | 183° | -3.2° | 45° (89°) | day 145 (8 Jul), 07:15 | 80° / 27° (103°) | clear: clear sky, a little cirrus (0.3) |
 | `hot-desert-vista` | Hot desert (sand sea) | vista | the Ganem Waste | 21.6223 | 131.9507 | 523 | 30 | 160° | -2.4° | 38° (78°) | day 145 (8 Jul), 16:30 | 285° / 28° (125°) | clear: clear sky, a little cirrus (0.3) |
 | `hot-desert-walk` | Hot desert (sand sea) | walk | the Ganem Waste | 21.6223 | 131.9507 | 523 | 2.7 | 225° | -10.0° | 45° (89°) | day 145 (8 Jul), 09:00 | 81° / 48° (145°) | clear: clear sky, a little cirrus (0.3) |
 | `shrubland-vista` | Mediterranean scrub (shrubland) | vista | the Tongiur Downs | 42.5215 | 85.1480 | 420 | 30 | 180° | -1.8° | 38° (78°) | day 145 (8 Jul), 18:00 | 287° / 15° (107°) | clear: clear sky, a little cirrus (0.3) |
-| `shrubland-walk` | Mediterranean scrub (shrubland) | walk | the Tongiur Downs | 41.9458 | 84.7266 | 301 | 2.7 | 0° | -3.2° | 45° (89°) | day 145 (8 Jul), 09:15 | 107° / 50° (107°) | clear: clear sky, a little cirrus (0.3) |
+| `shrubland-walk` | Mediterranean scrub (shrubland) | walk | the Tongiur Downs | 41.7363 | 85.2099 | 173 | 2.7 | 267° | -1.7° | 45° (89°) | day 145 (8 Jul), 09:15 | 107° / 50° (160°) | clear: clear sky, a little cirrus (0.3) |
 | `savanna-vista` | Savanna | vista | the Dybyavav Wilds | -9.5141 | -32.7523 | 481 | 30 | 220° | -2.1° | 38° (78°) | day 328 (6 Jan), 07:30 | 110° / 24° (110°) | fair: fair-weather cumulus, a little cirrus (0.3) |
 | `savanna-walk` | Savanna | walk | the Nebya Plains | -10.2155 | -33.5085 | 94 | 2.7 | 134° | -2.2° | 45° (89°) | day 328 (6 Jan), 16:15 | 250° / 28° (116°) | fair: fair-weather cumulus, a little cirrus (0.3) |
 | `tropical-seasonal-forest-vista` | Tropical seasonal (monsoon) forest | vista | the Dyav Wilds | -1.3323 | -43.6467 | 500 | 45 | 40° | -1.5° | 38° (78°) | day 328 (6 Jan), 17:00 | 248° / 14° (153°) | fair: fair-weather cumulus, a little cirrus (0.3) |
-| `tropical-seasonal-forest-walk` | Tropical seasonal (monsoon) forest | walk | the Dyav Wilds | -1.3127 | -43.2422 | 648 | 2.7 | 180° | -2.4° | 45° (89°) | day 328 (6 Jan), 16:00 | 246° / 28° (66°) | fair: fair-weather cumulus, a little cirrus (0.3) |
+| `tropical-seasonal-forest-walk` | Tropical seasonal (monsoon) forest | walk | the Dyav Wilds | -1.3323 | -43.6467 | 500 | 2.7 | 270° | -10.0° | 45° (89°) | day 328 (6 Jan), 09:30 | 123° / 48° (147°) | fair: fair-weather cumulus, a little cirrus (0.3) |
 | `tropical-rainforest-vista` | Tropical rainforest | vista | the Zuzur Wilds | -8.4473 | 158.0047 | 441 | 45 | 70° | -2.5° | 38° (78°) | day 328 (6 Jan), 17:15 | 249° / 14° (179°) | fair: fair-weather cumulus, a little cirrus (0.3) |
 | `tropical-rainforest-walk` | Tropical rainforest | walk | the Zuzur Wilds | -8.4473 | 158.0047 | 441 | 2.7 | 60° | -10.0° | 45° (89°) | day 328 (6 Jan), 16:15 | 250° / 27° (171°) | fair: fair-weather cumulus, a little cirrus (0.3) |
-| `alpine-meadow-vista` | Alpine meadow | vista | the Tuzmok Barrens | 18.9015 | -55.1546 | 3736 | 45 | 100° | -7.9° | 38° (78°) | day 145 (8 Jul), 17:30 | 289° / 14° (171°) | fair: fair-weather cumulus, a little cirrus (0.3) |
-| `alpine-meadow-walk` | Alpine meadow | walk | the Zhori Highlands | 20.2224 | -54.0079 | 2654 | 2.7 | 319° | -4.8° | 45° (89°) | day 145 (8 Jul), 09:00 | 79° / 48° (120°) | fair: fair-weather cumulus, a little cirrus (0.3) |
+| `alpine-meadow-vista` | Alpine meadow | vista | the Tuzmok Barrens | 18.9015 | -55.1546 | 3736 | 30 | 100° | -7.7° | 38° (78°) | day 145 (8 Jul), 17:30 | 289° / 14° (171°) | fair: fair-weather cumulus, a little cirrus (0.3) |
+| `alpine-meadow-walk` | Alpine meadow | walk | the Tuzmok Barrens | 18.9015 | -55.1546 | 3736 | 2.7 | 90° | -10.0° | 45° (89°) | day 145 (8 Jul), 16:30 | 286° / 27° (164°) | fair: fair-weather cumulus, a little cirrus (0.3) |
 | `cloud-forest-vista` | Cloud forest | vista | the Nabuk Forest | -12.0239 | 153.4455 | 1597 | 45 | 230° | -1.7° | 38° (78°) | day 328 (6 Jan), 11:00 | 127° / 73° (103°) | fog: fog over the ground under a low deck |
 | `cloud-forest-walk` | Cloud forest | walk | the Nabuk Forest | -11.9780 | 153.4455 | 1638 | 2.7 | 180° | -10.0° | 45° (89°) | day 328 (6 Jan), 11:00 | 127° / 73° (53°) | fog: fog over the ground under a low deck |
 | `mangrove-vista` | Mangrove | vista | the Lilabio Marshes | 5.4120 | 79.1446 | 3 | 45 | 220° | -1.5° | 38° (78°) | day 145 (8 Jul), 07:00 | 69° / 16° (152°) | fair: fair-weather cumulus, a little cirrus (0.3) |
@@ -118,7 +118,7 @@ Angles in degrees, heading clockwise from north, pitch positive up, field of vie
 
 *Intended look and mood:* Endless dark firs and pines in drooping tiers, broken by birch stands, bogs and lakes, the skyline stepping where one stand gives way to the next. It feels deep, quiet and a little ominous, the forest of trappers, wolves and long roads between lodges.
 
-- `taiga-vista` (vista): the highest ground of a stand 100% pure within 10 km; 100% of the land ahead to 14 km is the biome, 422 m of relief.
+- `taiga-vista` (vista): the highest ground of a stand 100% pure within 10 km; 100% of the land ahead to 14 km is the biome, 405 m of relief, water in view.
 - `taiga-walk` (walk): no road crosses pure taiga (boreal forest): under the trees in the stand, facing its most open level heading (skyline -0.5°).
 - *Style paint-over:* the renderer has the biome's content.
 
@@ -149,7 +149,7 @@ Angles in degrees, heading clockwise from north, pitch positive up, field of vie
 *Intended look and mood:* Towering dark conifers over a floor of moss and ferns, wet and dim, with mist on the slopes and fast streams under fallen trunks. The mood is ancient and hushed, a green cathedral that swallows sound.
 
 - `temperate-rainforest-vista` (vista): the highest ground of a stand 100% pure within 10 km; 100% of the land ahead to 14 km is the biome, 668 m of relief, water in view.
-- `temperate-rainforest-walk` (walk): on a local road (dirt) through ground 100% the biome within 2.5 km, facing along it on its more level side.
+- `temperate-rainforest-walk` (walk): no road crosses pure temperate rainforest: under the trees in the stand, facing its most open level heading (skyline -6.0°).
 - *Needs content that does not exist yet* (biome paint-over): giant conifers taller than the temperate kit; moss-covered trunks, hanging lichen, fern carpets.
 
 ### Cold desert and steppe
@@ -179,7 +179,7 @@ Angles in degrees, heading clockwise from north, pitch positive up, field of vie
 *Intended look and mood:* Sun-baked hills of sage-green and olive scrub over pale rock, with dark cypress-like spires, gnarled groves and terraced slopes above a bright sea. It is warm, fragrant and relaxed, the land of vineyards, shrines and whitewashed villages.
 
 - `shrubland-vista` (vista): the highest ground of a stand 95% pure within 10 km; 100% of the land ahead to 14 km is the biome, 411 m of relief, water in view.
-- `shrubland-walk` (walk): on a local road (dirt) through ground 86% the biome within 2.5 km, facing along it on its more level side.
+- `shrubland-walk` (walk): on a main road (gravel) through ground 100% the biome within 2.5 km, facing along it on its more level side.
 - *Needs content that does not exist yet* (biome paint-over): cypress, olive and umbrella-pine silhouettes.
 
 ### Savanna
@@ -199,7 +199,7 @@ Angles in degrees, heading clockwise from north, pitch positive up, field of vie
 *Intended look and mood:* A lighter, broken tropical forest of broad crowns, teak-like trees and bamboo thickets, lush green after the rains and dusty gold in the dry season. It is humid and lively, with temple ruins and river villages under the trees.
 
 - `tropical-seasonal-forest-vista` (vista): the highest ground of a stand 100% pure within 10 km; 100% of the land ahead to 14 km is the biome, 952 m of relief.
-- `tropical-seasonal-forest-walk` (walk): on a local road (dirt) through ground 100% the biome within 2.5 km, facing along it on its more level side.
+- `tropical-seasonal-forest-walk` (walk): no road crosses pure tropical seasonal (monsoon) forest: under the trees in the stand, facing its most open level heading (skyline -3.9°).
 - *Needs content that does not exist yet* (biome paint-over): tropical tree kit (broad flat crowns, bamboo, palms).
 
 ### Tropical rainforest
@@ -219,7 +219,7 @@ Angles in degrees, heading clockwise from north, pitch positive up, field of vie
 *Intended look and mood:* Bright green high pastures scattered with flowers and boulders, below gray crags, snowfields and sharp peaks, with the last firs in the valleys beneath. It is airy, majestic and refreshing, the reward at the top of a long climb.
 
 - `alpine-meadow-vista` (vista): the highest ground of a stand 100% pure within 10 km; 100% of the land ahead to 14 km is the biome, 1133 m of relief, water in view.
-- `alpine-meadow-walk` (walk): on a main road (gravel) through ground 100% the biome within 2.5 km, facing along it on its more level side.
+- `alpine-meadow-walk` (walk): no road crosses pure alpine meadow: on open ground in the stand, facing its most open level heading (skyline -10.0°).
 - *Style paint-over:* the renderer has the biome's content.
 
 ### Cloud forest
