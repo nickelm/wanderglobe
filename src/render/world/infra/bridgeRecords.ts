@@ -215,9 +215,12 @@ export interface FordRecord {
  * (P-016). The stones' line is a chord across the crossing — the record's own point
  * along the path's direction there, out to the stream's width and a step beyond: the
  * stored points are thinned too far apart to follow, and a ford crosses straight. Its
- * deck is the water's surface (the crossing's deck less its height over the water)
- * plus the stones' rise, so the water breaks over their tops; at the water's edge the
- * bank stands at the water's own height, so the chord meets the ground at both ends.
+ * deck is the walked line's own heights across, from the link's stored grounds, so the
+ * chord meets the bank at both ends; the stones break the record's water surface only
+ * where that sits within `FORD.wade` of the walked line's bank, because the record's
+ * surface can sit far above the carved channel where the river's two-point profile
+ * disagrees with the ground (D-583) — there the stones lie on the walked line, a wade
+ * under whatever water the world draws.
  */
 export function fordRecords(al: Alignments): FordRecord[] {
   const R = al.radius;
@@ -253,23 +256,48 @@ export function fordRecords(al: Alignments): FordRecord[] {
     const t = b.sub(a);
     if (t.length() < 1e-12) continue;
     t.normalize();
-    // The water's surface at the crossing: the record's deck less its height over the
-    // water (`crossingDeck` writes both), so the stones break the water, not the bed.
-    const surface = al.crossings[o + 7]! - al.crossings[o + 9]!;
+    // The stored points either side of the crossing, as (meters along the chord
+    // from the crossing point, stored ground), in the link's own order: the
+    // chord's samples take the walked line's heights from them. The crossing's
+    // own point is a unit direction, the stored points meters — the crossing
+    // point scaled by `R` puts both in meters for the projection.
+    const pm = new Vec3d(p.x * R, p.y * R, p.z * R);
+    const offs: Array<[number, number]> = [];
+    for (let i = Math.max(al.offsets[k]!, near - 8); i <= Math.min(e - 1, near + 8); i++) {
+      alignedPoint(al, k, i, q);
+      offs.push([q.sub(pm).dot(t), al.ground[i]!]);
+    }
+    const groundAt = (u: number): number => {
+      if (u <= offs[0]![0]!) return offs[0]![1]!;
+      for (let i = 1; i < offs.length; i++)
+        if (offs[i]![0]! >= u) {
+          const [u0, g0] = offs[i - 1]!;
+          const [u1, g1] = offs[i]!;
+          return g0 + (g1 - g0) * (u1 > u0 ? (u - u0) / (u1 - u0) : 0);
+        }
+      return offs[offs.length - 1]![1]!;
+    };
     const half = width / 2 + 1.2;
     const points: Vec3d[] = [];
     const deck: number[] = [];
     const ground: number[] = [];
     for (let u = -half; u <= half + 1e-9; u += FORD_CHORD) {
+      const g = groundAt(u);
       points.push(
         p
           .clone()
           .addScaled(t, u / R)
           .normalize(),
       );
-      deck.push(surface + FORD.rise);
-      ground.push(surface);
+      ground.push(g);
     }
+    // The water the stones break: the record's surface, no higher than a wade
+    // over the chord's own bank (`FORD.wade`) — the banks the stones' ends meet
+    // are the stream's, and a surface above them has lost the channel.
+    let bank = -Infinity;
+    for (const g of ground) bank = Math.max(bank, g);
+    const surface = Math.min(al.crossings[o + 7]! - al.crossings[o + 9]!, bank + FORD.wade);
+    for (let i = 0; i < ground.length; i++) deck.push(Math.max(surface, ground[i]!) + FORD.rise);
     const line: BridgeLine = {
       points,
       deck,

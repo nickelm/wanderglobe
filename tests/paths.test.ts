@@ -45,6 +45,7 @@ import {
   bandFor,
   bandForTask,
   CLASS_KEYS,
+  FOOTBRIDGE_LIFT,
   GROUND_TUNING,
   LINK_TUNING,
   NETWORK,
@@ -288,6 +289,13 @@ describe('the path engine (WP-2.6: class-keyed routing, fords, the no-earthworks
   });
 
   it('stores a path as the ground it follows, bridging only a footpath wide crossing', () => {
+    // The crossings' banks on the fixture's sine ground (100 + 10 sin(i/9)): the
+    // first run's, for the lift's cap, and the second's, for a deck it does not touch.
+    let banks = -Infinity;
+    for (let i = 44; i <= 56; i++) banks = Math.max(banks, 100 + 10 * Math.sin(i / 9));
+    let saneBanks = -Infinity;
+    for (let i = 88; i <= 100; i++) saneBanks = Math.max(saneBanks, 100 + 10 * Math.sin(i / 9));
+    const saneDeck = saneBanks + 1;
     const build = (cls: 'footpath' | 'trail'): AlignedLink => {
       const N = 101; // 1 km at the plan's step
       const points = new Float64Array(N * 3);
@@ -309,7 +317,9 @@ describe('the path engine (WP-2.6: class-keyed routing, fords, the no-earthworks
         cls: Uint8Array.from({ length: N }, () => CLASS_KEYS.indexOf(cls)),
         forced: new Uint8Array(N),
         crossings: [
-          // One crossing, 30 m wide (over the 24 m ford width), deck at 130 m.
+          // One crossing, 30 m wide (over the 24 m ford width), priced at a deck
+          // of 130 m — 30 m above the ground it spans. A second, sane one: its
+          // deck a rope bridge's lift under the banks it spans.
           {
             lo: 44,
             hi: 56,
@@ -317,6 +327,14 @@ describe('the path engine (WP-2.6: class-keyed routing, fords, the no-earthworks
             water: 120,
             clearance: 1.5,
             record: [500, 0, 0, 0, 7, 30, 60, 130, 1, 10],
+          },
+          {
+            lo: 88,
+            hi: 100,
+            deck: saneDeck,
+            water: saneDeck - 1.5,
+            clearance: 1.5,
+            record: [1000, 0, 0, 0, 8, 30, 60, saneDeck, 1, 1.5],
           },
         ],
         fellBack: 0,
@@ -329,20 +347,28 @@ describe('the path engine (WP-2.6: class-keyed routing, fords, the no-earthworks
     };
     const foot = build('footpath');
     const trail = build('trail');
-    // Both keep the crossing in the record; its width tells a ford from a footbridge.
-    expect(foot.crossings.length).toBe(10);
-    expect(trail.crossings.length).toBe(10);
-    // The footpath bridges: one run of Bridge points at the deck, the ground elsewhere.
-    let bridged = 0;
+    // Both keep the crossings in the record; their width tells a ford from a footbridge.
+    expect(foot.crossings.length).toBe(20);
+    expect(trail.crossings.length).toBe(20);
+    // The footpath bridges: runs of Bridge points at their decks, the ground
+    // elsewhere. The first crossing's priced deck (130) floats 30 m above the
+    // ground it spans, so its run is held to a rope bridge's lift over the banks
+    // (D-583); the second's deck is sane and stands as priced.
+    let first = 0;
+    let second = 0;
     const footN = foot.points.length / 3;
     for (let i = 0; i < footN; i++)
       if (foot.structure[i] === STRUCTURE.Bridge) {
-        bridged++;
-        expect(foot.design[i]).toBe(130);
-        expect(foot.design[i]!).toBeGreaterThan(foot.ground[i]!);
+        const d = foot.design[i]!;
+        expect(foot.ground[i]!).toBeLessThan(d);
+        if (Math.abs(d - saneDeck) < 0.01) second++;
+        else {
+          expect(Math.abs(d - (banks + FOOTBRIDGE_LIFT))).toBeLessThan(0.01);
+          first++;
+        }
       } else expect(foot.design[i]).toBeCloseTo(foot.ground[i]!, 3);
-    expect(bridged).toBeGreaterThan(0);
-    expect(bridged).toBeLessThan(footN);
+    expect(first).toBeGreaterThan(0);
+    expect(second).toBeGreaterThan(0);
     // The trail wades: the ground everywhere, Corridor all the way.
     for (let i = 0; i < trail.points.length / 3; i++) {
       expect(trail.structure[i]).toBe(STRUCTURE.Corridor);
@@ -570,8 +596,9 @@ describe('the marks (WP-2.6 part D: paint, clearings, footbridges and fords)', (
   /**
    * A path plan over 1 km of rolling ground, 30 m off the road's line, crossing a
    * stream midway: `wide` over the ford width takes a footbridge, under it a ford.
+   * `bogusWater` prices the ford's water far above the walked line (D-583).
    */
-  const markPlan = (cls: 'footpath' | 'trail', wide: boolean): LinkPlan => {
+  const markPlan = (cls: 'footpath' | 'trail', wide: boolean, bogusWater?: number): LinkPlan => {
     const N = 101;
     const points = new Float64Array(N * 3);
     const s = new Float64Array(N);
@@ -598,9 +625,10 @@ describe('the marks (WP-2.6 part D: paint, clearings, footbridges and fords)', (
           lo: 44,
           hi: 56,
           // Wide: 30 m, a footbridge at deck 260 over water 250. Narrow: 8 m, a
-          // ford, the water at 200 — deck 211, 11 m over it.
-          deck: wide ? 260 : 211,
-          water: wide ? 250 : 200,
+          // ford, the water at 200 — deck 211, 11 m over it. A bogus water sits
+          // far above the walked line with no depth under it.
+          deck: wide ? 260 : (bogusWater ?? 211),
+          water: wide ? 250 : (bogusWater ?? 200),
           clearance: 1.5,
           record: [
             500,
@@ -610,9 +638,9 @@ describe('the marks (WP-2.6 part D: paint, clearings, footbridges and fords)', (
             7,
             wide ? 30 : 8,
             wide ? 60 : 16,
-            wide ? 260 : 211,
+            wide ? 260 : (bogusWater ?? 211),
             1,
-            wide ? 10 : 11,
+            wide ? 10 : bogusWater !== undefined ? 0 : 11,
           ],
         },
       ],
@@ -761,8 +789,10 @@ describe('the marks (WP-2.6 part D: paint, clearings, footbridges and fords)', (
     const f = fords[0]!;
     expect(f.span).toBe(8);
     expect(f.line.style).toBe('ford');
-    // The stones' deck rides the water (200) plus their rise, flat across.
-    for (const d of f.line.deck) expect(d).toBeCloseTo(200 + FORD.rise, 6);
+    // The stones ride the water (200) plus their rise across the channel, and
+    // the walked ground where that stands above the water — bank to bank.
+    for (let i = 0; i < f.line.deck.length; i++)
+      expect(f.line.deck[i]).toBeCloseTo(Math.max(200, f.line.ground[i]!) + FORD.rise, 6);
     // The chord spans the stream and a step beyond, crossing the record's point.
     expect(f.length).toBeGreaterThan(8);
     expect(f.length).toBeLessThan(8 + 2.4 + 2.1);
@@ -772,5 +802,34 @@ describe('the marks (WP-2.6 part D: paint, clearings, footbridges and fords)', (
     const trail = packAlignments([pathLink(markPlan('trail', true), R)], R, { ms: 0, tiles: 0 });
     expect(bridgeRecords(trail)).toEqual([]);
     expect(fordRecords(trail)).toEqual([]);
+  });
+
+  it('lays a ford’s stones on the walked line when the record’s water sits far above it', () => {
+    // The record's surface 800 m over a ground that walks at about 200: the priced
+    // water has lost the channel (D-583, the river's two-point profile). The stones
+    // keep to the path's own ground — the chord's grounds are the walked line's, and
+    // their deck rides at most a wade over its bank, breaking no water the world
+    // does not draw.
+    const al = packAlignments([pathLink(markPlan('footpath', false, 1000), R)], R, {
+      ms: 0,
+      tiles: 0,
+    });
+    const fords = fordRecords(al);
+    expect(fords).toHaveLength(1);
+    const f = fords[0]!;
+    for (const g of f.line.ground) expect(g).toBeLessThan(300);
+    let bank = -Infinity;
+    for (const g of f.line.ground) bank = Math.max(bank, g);
+    for (const d of f.line.deck) expect(d).toBeCloseTo(bank + FORD.wade + FORD.rise, 3);
+    // The sane ford above still breaks the record's water where the walked line
+    // runs under it: the clamp only bites when the surface is more than a wade
+    // over the chord's bank.
+    const sane = packAlignments([pathLink(markPlan('footpath', false), R)], R, {
+      ms: 0,
+      tiles: 0,
+    });
+    const sf = fordRecords(sane)[0]!;
+    for (let i = 0; i < sf.line.deck.length; i++)
+      expect(sf.line.deck[i]).toBeCloseTo(Math.max(200, sf.line.ground[i]!) + FORD.rise, 6);
   });
 });

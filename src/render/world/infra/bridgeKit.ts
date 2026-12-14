@@ -703,6 +703,12 @@ export interface BridgeKitStyle {
 export const FORD = {
   stride: 0.8,
   rise: 0.06,
+  /**
+   * The highest water a ford's stones are trusted to break over the walked line (m):
+   * past this the record's surface has lost the channel (D-583) and the stones lie
+   * on the walked line itself, a wade's depth under whatever water is there.
+   */
+  wade: 0.6,
   /** Each stone's scale between these, by its own index's hash. */
   scale: [0.75, 1.15] as const,
 };
