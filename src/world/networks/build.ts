@@ -10,7 +10,9 @@
  * with the task. With `plan` and `profile` (WP-2.93a, the app and the tools) a link takes two
  * trips: the worker plans it over the router's tiles, the stage synthesizes the data tiles
  * under the plan's points (`synthesizeGround`, a cache of their own on the same GPU chain),
- * and a worker designs its profile over that ground. Results are packed in task order, so
+ * and a worker designs its profile over that ground. A path takes one trip: it edits no
+ * ground (D-066), so its plan is its store (`pathLink`, D-582 — the paths route eagerly
+ * with the roads) and no data tiles or profile follow. Results are packed in task order, so
  * the record does not depend on which worker finished first.
  */
 import { tileKeyString } from '../../core/tiles';
@@ -18,6 +20,7 @@ import type { TileKey } from '../../core/tiles';
 import type { Alignments } from './alignments';
 import { packAlignments } from './alignments';
 import { planGroundTiles } from './fineGround';
+import { NETWORK, pathLink } from './link';
 import type { AlignedLink, LinkPlan, LinkTask } from './link';
 import type { TaskRivers } from './riverCrossings';
 import { taskTiles } from './tileHeights';
@@ -181,9 +184,14 @@ export async function buildAlignments(o: AlignmentBuildOptions): Promise<Alignme
       if (two && drawn) {
         const plan = await two.plan(task, tiles, rivers);
         if (o.cancelled?.()) throw new AlignmentCancelled();
-        const ground = await drawn.ensure(planGroundTiles(plan.points));
-        if (o.cancelled?.()) throw new AlignmentCancelled();
-        link = await two.profile(plan, ground);
+        // A path edits no ground (D-066): the plan is its store, and no data
+        // tiles or profile follow (D-582, eager with the roads).
+        if (task.network === NETWORK.Path) link = pathLink(plan, o.radius);
+        else {
+          const ground = await drawn.ensure(planGroundTiles(plan.points));
+          if (o.cancelled?.()) throw new AlignmentCancelled();
+          link = await two.profile(plan, ground);
+        }
       } else link = await (o as AlignmentBuildInOne).run(task, tiles, rivers);
       results.push(link);
       doneLength += lengths[i]!;

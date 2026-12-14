@@ -8,7 +8,9 @@
  * ground or enter a protected channel. The same seed builds the same paths.
  * The engine describe covers the class-keyed routing the paths align with
  * (WP-2.6 B): narrow bands, wading and footbridge costs, and the no-earthworks
- * store (`pathLink`), all synthetic and quick.
+ * store (`pathLink`), all synthetic and quick. The marks describe covers part D:
+ * the paint lists and their codes, the clearings and the thinning beside them,
+ * the footbridge and the fords.
  */
 import { describe, expect, it } from 'vitest';
 import { latLonToDirection } from '../src/core/coords';
@@ -20,16 +22,25 @@ import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { RIVER_TUNING } from '../src/world/rivers';
 import { BRIDGE_MIN_DISCHARGE } from '../src/world/graph/movement';
 import {
+  BridgeKind,
   CITY_MIN_POPULATION,
   hamletStart,
   PathClass,
   RoadClass,
+  RoadSurface,
   surfaceDistance,
 } from '../src/world/graph/graph';
 import type { WorldGraph } from '../src/world/graph/graph';
 import { PATH_TUNING } from '../src/world/graph/paths';
-import { CLASS_PRIORITY } from '../src/world/networks/alignments';
+import {
+  CLASS_PRIORITY,
+  alignedPoint,
+  alignmentCorridors,
+  packAlignments,
+} from '../src/world/networks/alignments';
 import { STRUCTURE } from '../src/world/networks/alignment';
+import { buildAlignments } from '../src/world/networks/build';
+import { gradeHistograms } from '../src/world/networks/editChecks';
 import {
   bandFor,
   bandForTask,
@@ -41,10 +52,16 @@ import {
   planLink,
   WANDER_FADE,
 } from '../src/world/networks/link';
-import type { AlignedLink, LinkPlan } from '../src/world/networks/link';
+import type { AlignedLink, LinkPlan, LinkTask } from '../src/world/networks/link';
 import { CROSSING_TUNING, crossingCost } from '../src/world/networks/riverCrossings';
-import { gnomonic } from '../src/world/networks/pieces';
+import { FORMATION_HALF_WIDTH, gnomonic } from '../src/world/networks/pieces';
 import { linkTasks } from '../src/world/networks/tasks';
+import type { TileGround } from '../src/world/networks/tileHeights';
+import { bridgeRecords, fordRecords } from '../src/render/world/infra/bridgeRecords';
+import { FORD } from '../src/render/world/infra/bridgeKit';
+import { FILL_STEP, SURFACE_CODES, roadCode } from '../src/render/world/infra/causeways';
+import { InfraScene } from '../src/render/world/infra/infraScene';
+import { PROFILE_TABLE, ROAD_PROFILES } from '../src/render/world/infra/roadProfile';
 
 describe('footpaths and game trails on a generated world (seed 1983)', () => {
   const grid = new CubeGrid(128);
@@ -370,5 +387,390 @@ describe('the path engine (WP-2.6: class-keyed routing, fords, the no-earthworks
     expect(tasks.filter((t) => t.network === NETWORK.Road).length).toBe(1);
     // Without the option, the roads stand alone, as they always have.
     expect(linkTasks(graph, R).length).toBe(1);
+  });
+});
+
+describe('the eager record (WP-2.6 part C, D-582: the paths ride the stored alignments)', () => {
+  const R = PLANET_RADIUS;
+  const center = latLonToDirection(12 * DEG, 24 * DEG);
+  const frame = gnomonic(center, R);
+  /** Unit directions at frame coordinates (x, y), m in the gnomonic plane. */
+  const at = (x: number, y: number): Vec3d => frame.toSphere(x, y);
+
+  /** A footpath plan over 1 km of rolling ground, crossing a 30 m stream midway. */
+  const pathPlan = (): LinkPlan => {
+    const N = 101;
+    const points = new Float64Array(N * 3);
+    const s = new Float64Array(N);
+    const ground = new Float64Array(N);
+    for (let i = 0; i < N; i++) {
+      const d = at(-500 + i * 10, 3 * Math.sin(i / 25));
+      points.set([d.x, d.y, d.z], i * 3);
+      s[i] = i * 10;
+      ground[i] = 200 + 30 * Math.sin(i / 8);
+    }
+    // The crossing's own point: where the path crosses, midway.
+    const p = at(0, 3 * Math.sin(2));
+    return {
+      id: 1,
+      network: NETWORK.Path,
+      line: 4,
+      points,
+      s,
+      ground,
+      cls: Uint8Array.from({ length: N }, () => CLASS_KEYS.indexOf('footpath')),
+      forced: new Uint8Array(N),
+      crossings: [
+        // 30 m wide, over the 24 m ford width: a footbridge, deck at 260 m.
+        {
+          lo: 44,
+          hi: 56,
+          deck: 260,
+          water: 250,
+          clearance: 1.5,
+          record: [500, p.x, p.y, p.z, 7, 30, 60, 260, 1, 10],
+        },
+      ],
+      fellBack: 0,
+      forcedPieces: 0,
+      unrouted: 0,
+      violations: 0,
+      expansions: 0,
+    };
+  };
+
+  /** A local road on the same ground: a corridor in fill, the kind the edits build. */
+  const roadLink = (): AlignedLink => {
+    const N = 21;
+    const points = new Float64Array(N * 3);
+    let length = 0;
+    let last: Vec3d | null = null;
+    for (let i = 0; i < N; i++) {
+      const d = at(-500 + i * 50, 0);
+      points.set([d.x, d.y, d.z], i * 3);
+      if (last) length += 2 * R * Math.asin(d.distanceTo(last) / (2 * R));
+      last = d;
+    }
+    return {
+      id: 0,
+      network: NETWORK.Road,
+      line: 0,
+      points,
+      design: Float32Array.from({ length: N }, (_, i) => 205 + 5 * Math.sin(i / 4)),
+      ground: Float32Array.from({ length: N }, () => 200),
+      structure: Uint8Array.from({ length: N }, () => STRUCTURE.Corridor),
+      cls: Uint8Array.from({ length: N }, () => CLASS_KEYS.indexOf('local')),
+      fellBack: 0,
+      forced: 0,
+      unrouted: 0,
+      violations: 0,
+      expansions: 0,
+      length,
+      crossings: new Float64Array(0),
+    };
+  };
+
+  it('routes a path through the two-trip stage in one trip: no data tiles, no profile', async () => {
+    const plan = pathPlan();
+    const anchors = new Float64Array(2 * 3);
+    anchors.set([plan.points[0]!, plan.points[1]!, plan.points[2]!], 0);
+    anchors.set([plan.points[3 * 100]!, plan.points[3 * 100 + 1]!, plan.points[3 * 100 + 2]!], 3);
+    const task: LinkTask = {
+      id: 0,
+      network: NETWORK.Path,
+      line: 4,
+      anchors,
+      cls: 'footpath',
+      fallback: [],
+    };
+    let groundTiles = 0;
+    const al = await buildAlignments({
+      tasks: [task],
+      radius: R,
+      workers: 1,
+      synthesize: async (keys) => keys.map((): TileGround => ({ height: new Float32Array([0]) })),
+      plan: async () => plan,
+      synthesizeGround: async (keys) => {
+        groundTiles += keys.length;
+        return keys.map(() => new Float32Array());
+      },
+      profile: async () => {
+        throw new Error('a path takes no profile trip');
+      },
+    });
+    expect(groundTiles).toBe(0);
+    expect(al.count).toBe(1);
+    expect(al.network[0]).toBe(NETWORK.Path);
+    expect(al.cls[0]).toBe(CLASS_KEYS.indexOf('footpath'));
+    // The store: the ground everywhere but the bridged run, and the crossing held.
+    let bridges = 0;
+    for (let i = 0; i < al.offsets[1]!; i++)
+      if (al.structure[i] === STRUCTURE.Bridge) bridges++;
+      else expect(al.design[i]).toBeCloseTo(al.ground[i]!, 3);
+    expect(bridges).toBeGreaterThan(0);
+    expect(al.crossingLink.length).toBe(1);
+  });
+
+  it('carries the paths in the record and edits no ground for them (D-066)', () => {
+    const road = roadLink();
+    const path = pathLink(pathPlan(), R);
+    const roadsOnly = packAlignments([road], R, { ms: 0, tiles: 0 });
+    const both = packAlignments([road, path], R, { ms: 0, tiles: 0 });
+    // The record holds both, the roads first (packed in link order).
+    expect(roadsOnly.count).toBe(1);
+    expect(both.count).toBe(2);
+    expect(both.network[0]).toBe(NETWORK.Road);
+    expect(both.network[1]).toBe(NETWORK.Path);
+    // The path rides the record but never the edit stack: the road's corridor is
+    // the same one edit, to the point, whether the path is there or not.
+    const before = alignmentCorridors(roadsOnly, null);
+    const after = alignmentCorridors(both, null);
+    expect(before.length).toBe(1);
+    expect(after.length).toBe(1);
+    expect(after[0]!.halfWidth).toBe(before[0]!.halfWidth);
+    expect(after[0]!.points.length).toBe(before[0]!.points.length);
+    expect(after[0]!.priority).toBe(before[0]!.priority);
+  });
+
+  it('keeps the paths out of the roads’ grade report: their grades are the terrain’s own', () => {
+    const both = packAlignments([roadLink(), pathLink(pathPlan(), R)], R, { ms: 0, tiles: 0 });
+    const h = gradeHistograms(both);
+    const foot = h[CLASS_KEYS.indexOf('footpath')]!;
+    expect(foot.open.every((n) => n === 0)).toBe(true);
+    expect(foot.overOpen).toBe(0);
+    expect(foot.worst).toEqual([]);
+    // The road still reports: its corridor is real work the report watches.
+    const local = h[CLASS_KEYS.indexOf('local')]!;
+    expect(local.open.reduce((a, b) => a + b, 0)).toBeGreaterThan(0);
+  });
+
+  it('draws a footpath’s footbridge as the kit’s rope bridge, never a road’s', () => {
+    const al = packAlignments([pathLink(pathPlan(), R)], R, { ms: 0, tiles: 0 });
+    expect(al.crossingLink.length).toBe(1);
+    // The crossing is in the record, carried as the paths' own rope bridge: one
+    // record, flagged foot, with no name, no arches and no road's kind.
+    const out = bridgeRecords(al);
+    expect(out).toHaveLength(1);
+    expect(out[0]!.foot).toBe(true);
+    expect(out[0]!.kind).toBe(BridgeKind.Rope);
+    expect(out[0]!.name).toBe('');
+    expect(out[0]!.arches).toBe(0);
+  });
+});
+
+describe('the marks (WP-2.6 part D: paint, clearings, footbridges and fords)', () => {
+  const R = PLANET_RADIUS;
+  const center = latLonToDirection(12 * DEG, 24 * DEG);
+  const frame = gnomonic(center, R);
+  const at = (x: number, y: number): Vec3d => frame.toSphere(x, y);
+  // A small real graph — settlements and roads of their own, far from the sample
+  // frame — so the InfraScene runs as it does in the renderer.
+  const w = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed: 7 }, { grid: new CubeGrid(64) });
+
+  /**
+   * A path plan over 1 km of rolling ground, 30 m off the road's line, crossing a
+   * stream midway: `wide` over the ford width takes a footbridge, under it a ford.
+   */
+  const markPlan = (cls: 'footpath' | 'trail', wide: boolean): LinkPlan => {
+    const N = 101;
+    const points = new Float64Array(N * 3);
+    const s = new Float64Array(N);
+    const ground = new Float64Array(N);
+    for (let i = 0; i < N; i++) {
+      const d = at(-500 + i * 10, 30 + 3 * Math.sin(i / 25));
+      points.set([d.x, d.y, d.z], i * 3);
+      s[i] = i * 10;
+      ground[i] = 200 + 30 * Math.sin(i / 8);
+    }
+    // The crossing's own point: where the path crosses, midway.
+    const p = at(0, 30 + 3 * Math.sin(2));
+    return {
+      id: 1,
+      network: NETWORK.Path,
+      line: 4,
+      points,
+      s,
+      ground,
+      cls: Uint8Array.from({ length: N }, () => CLASS_KEYS.indexOf(cls)),
+      forced: new Uint8Array(N),
+      crossings: [
+        {
+          lo: 44,
+          hi: 56,
+          // Wide: 30 m, a footbridge at deck 260 over water 250. Narrow: 8 m, a
+          // ford, the water at 200 — deck 211, 11 m over it.
+          deck: wide ? 260 : 211,
+          water: wide ? 250 : 200,
+          clearance: 1.5,
+          record: [
+            500,
+            p.x,
+            p.y,
+            p.z,
+            7,
+            wide ? 30 : 8,
+            wide ? 60 : 16,
+            wide ? 260 : 211,
+            1,
+            wide ? 10 : 11,
+          ],
+        },
+      ],
+      fellBack: 0,
+      forcedPieces: 0,
+      unrouted: 0,
+      violations: 0,
+      expansions: 0,
+    };
+  };
+
+  /** The same ground's local road, 30 m away: the marks must not touch its paint. */
+  const roadLink = (): AlignedLink => {
+    const N = 21;
+    const points = new Float64Array(N * 3);
+    let length = 0;
+    let last: Vec3d | null = null;
+    for (let i = 0; i < N; i++) {
+      const d = at(-500 + i * 50, 0);
+      points.set([d.x, d.y, d.z], i * 3);
+      if (last) length += 2 * R * Math.asin(d.distanceTo(last) / (2 * R));
+      last = d;
+    }
+    return {
+      id: 0,
+      network: NETWORK.Road,
+      line: 0,
+      points,
+      design: Float32Array.from({ length: N }, (_, i) => 205 + 5 * Math.sin(i / 4)),
+      ground: Float32Array.from({ length: N }, () => 200),
+      structure: Uint8Array.from({ length: N }, () => STRUCTURE.Corridor),
+      cls: Uint8Array.from({ length: N }, () => CLASS_KEYS.indexOf('local')),
+      fellBack: 0,
+      forced: 0,
+      unrouted: 0,
+      violations: 0,
+      expansions: 0,
+      length,
+      crossings: new Float64Array(0),
+    };
+  };
+
+  it('extends the surfaces: a mark’s code is its class, a path never carries fill', () => {
+    expect(RoadSurface.Footpath).toBe(3);
+    expect(RoadSurface.Trail).toBe(4);
+    expect(PROFILE_TABLE).toHaveLength(5);
+    // The paths' profiles: no potholes on a walked line.
+    expect(ROAD_PROFILES[RoadSurface.Footpath]!.potholes).toBe(0);
+    expect(ROAD_PROFILES[RoadSurface.Trail]!.potholes).toBe(0);
+    // The codes: a path's mark is its class alone; a road's carries its fill above it,
+    // in FILL_STEP m steps rounded up.
+    expect(roadCode(RoadSurface.Trail)).toBe(RoadSurface.Trail);
+    expect(roadCode(RoadSurface.Gravel, 3)).toBe(
+      RoadSurface.Gravel + SURFACE_CODES * Math.ceil(3 / FILL_STEP),
+    );
+  });
+
+  it('paints the marks on their own lists: the roads’ paint is untouched', () => {
+    const roadsOnly = packAlignments([roadLink()], R, { ms: 0, tiles: 0 });
+    const both = packAlignments([roadLink(), pathLink(markPlan('footpath', false), R)], R, {
+      ms: 0,
+      tiles: 0,
+    });
+    const a = new InfraScene(w.graph, R, roadsOnly);
+    const b = new InfraScene(w.graph, R, both);
+    // The roads' own segments: identical, point for point and code for code.
+    expect(b.segments.count).toBe(a.segments.count);
+    expect([...b.segments.data]).toEqual([...a.segments.data]);
+    expect([...b.segments.codes!]).toEqual([...a.segments.codes!]);
+    // The paths' own: every segment a footpath's full width and code, each a chord
+    // of the record's points, none longer than the chord cap.
+    expect(b.pathSegments.count).toBeGreaterThan(0);
+    for (let q = 0; q < b.pathSegments.count; q++) {
+      const o = q * 8;
+      const data = b.pathSegments.data;
+      expect(data[o + 6]).toBe(2 * FORMATION_HALF_WIDTH.footpath);
+      expect(data[o + 7]).toBe(2 * FORMATION_HALF_WIDTH.footpath);
+      expect(b.pathSegments.codes![q]).toBe(roadCode(RoadSurface.Footpath));
+      const u = new Vec3d(data[o]!, data[o + 1]!, data[o + 2]!);
+      const v = new Vec3d(data[o + 3]!, data[o + 4]!, data[o + 5]!);
+      expect(u.distanceTo(v) * R).toBeLessThan(200);
+    }
+  });
+
+  it('clears the walked line bare and thins the woods beside it', () => {
+    const al = packAlignments([pathLink(markPlan('footpath', false), R)], R, { ms: 0, tiles: 0 });
+    const scene = new InfraScene(w.graph, R, al);
+    const o = al.offsets[0]!;
+    const e = al.offsets[1]!;
+    const mid = Math.floor((o + e) / 2);
+    /** The stored path point `i`, and `m` m across it from the radial. */
+    const acrossAt = (i: number, m: number): Vec3d => {
+      const c = alignedPoint(al, 0, i);
+      const f = alignedPoint(al, 0, Math.min(e - 1, i + 1));
+      const b = alignedPoint(al, 0, Math.max(o, i - 1));
+      const along = f.clone().sub(b).normalize();
+      return c
+        .clone()
+        .addScaled(c.clone().cross(along).normalize(), m / R)
+        .normalize();
+    };
+    // The walked line is clear of trees and of cover; the grass keeps close to it.
+    expect(scene.isClear(alignedPoint(al, 0, mid), false)).toBe(true);
+    expect(scene.isClear(acrossAt(mid, 0.5), false, 0, 'tall')).toBe(true);
+    expect(scene.isClear(acrossAt(mid, 0.3), false, 0, 'grass')).toBe(true);
+    // The carpet's tester heeds only the built works' clearings (Niklas, 2026-12-14:
+    // the grass carpet grew over a ford) — a path's is one, so it keeps off too.
+    expect(scene.isClear(alignedPoint(al, 0, mid), true)).toBe(true);
+    expect(scene.isClear(acrossAt(mid, 0.5), true, 0, 'grass')).toBe(true);
+    // Tall cover stands again beyond the clearing (half 0.75 + 0.35 clear).
+    expect(scene.isClear(acrossAt(mid, 1.5), false, 0, 'tall')).toBe(false);
+    expect(scene.isClear(acrossAt(mid, 3), false)).toBe(false);
+    // The thin band (to 2.2 m): some trees go, some stand, and the same direction
+    // always agrees with itself, whatever rebuilds the tiles.
+    let thinned = 0;
+    let kept = 0;
+    for (let i = o + 2; i < e - 2; i += 3) {
+      const d = acrossAt(i, 1.8);
+      const first = scene.thinnedTree(d);
+      expect(scene.thinnedTree(d)).toBe(first);
+      if (first) thinned++;
+      else kept++;
+      // Outside the band, no tree goes.
+      expect(scene.thinnedTree(acrossAt(i, 3))).toBe(false);
+    }
+    expect(thinned).toBeGreaterThan(0);
+    expect(kept).toBeGreaterThan(0);
+  });
+
+  it('draws the footbridge as the kit’s rope bridge and lays the ford on the water', () => {
+    // A stream wider than the ford width: the footbridge, and no ford under it.
+    const wide = packAlignments([pathLink(markPlan('footpath', true), R)], R, { ms: 0, tiles: 0 });
+    const bridges = bridgeRecords(wide);
+    expect(bridges).toHaveLength(1);
+    expect(bridges[0]!.foot).toBe(true);
+    expect(bridges[0]!.line.style).toBe('rope');
+    expect(bridges[0]!.span).toBe(60);
+    expect(fordRecords(wide)).toEqual([]);
+    // A stream a footpath wades: the ford, its stones breaking the water.
+    const narrow = packAlignments([pathLink(markPlan('footpath', false), R)], R, {
+      ms: 0,
+      tiles: 0,
+    });
+    const fords = fordRecords(narrow);
+    expect(fords).toHaveLength(1);
+    const f = fords[0]!;
+    expect(f.span).toBe(8);
+    expect(f.line.style).toBe('ford');
+    // The stones' deck rides the water (200) plus their rise, flat across.
+    for (const d of f.line.deck) expect(d).toBeCloseTo(200 + FORD.rise, 6);
+    // The chord spans the stream and a step beyond, crossing the record's point.
+    expect(f.length).toBeGreaterThan(8);
+    expect(f.length).toBeLessThan(8 + 2.4 + 2.1);
+    const p = at(0, 30 + 3 * Math.sin(2));
+    expect(f.center.distanceTo(p) * R).toBeLessThan(2);
+    // A trail wades with nothing: no bridge, no stones (P-016).
+    const trail = packAlignments([pathLink(markPlan('trail', true), R)], R, { ms: 0, tiles: 0 });
+    expect(bridgeRecords(trail)).toEqual([]);
+    expect(fordRecords(trail)).toEqual([]);
   });
 });

@@ -29,7 +29,7 @@ import type { RiverSegments } from '../riverIndex';
 import { STRUCTURE } from './alignment';
 import { alignedPoint, tunnelMouths } from './alignments';
 import type { Alignments } from './alignments';
-import { CLASS_KEYS, UNROUTED } from './link';
+import { CLASS_KEYS, NETWORK, UNROUTED } from './link';
 import type { ClassKey } from './link';
 import { ROUTE_CLASSES } from './router';
 
@@ -142,6 +142,9 @@ export function gradeHistograms(al: Alignments): GradeHistogram[] {
   const a = new Vec3d();
   const b = new Vec3d();
   for (let k = 0; k < al.count; k++) {
+    // The paths' grades are the terrain's own (D-066: a path rides the ground),
+    // not a profile's achievement — they are no defect, and stay out of the roads' report.
+    if (al.network[k] === NETWORK.Path) continue;
     const over = new Map<number, number>();
     for (let i = al.offsets[k]! + 1; i < al.offsets[k + 1]!; i++) {
       const c = al.cls[i]!;
@@ -250,14 +253,18 @@ export function formationFidelity(
   const links = new PointHash(FIDELITY.junctionNear, R);
   const p = new Vec3d();
   for (let k = 0; k < al.count; k++)
-    for (let i = al.offsets[k]!; i < al.offsets[k + 1]!; i++)
-      if (al.structure[i] === STRUCTURE.Corridor && al.cls[i] !== UNROUTED)
-        links.add(alignedPoint(al, k, i, p), k);
+    // A path edits nothing (D-066): there is no surface to hold to its design.
+    if (al.network[k] !== NETWORK.Path)
+      for (let i = al.offsets[k]!; i < al.offsets[k + 1]!; i++)
+        if (al.structure[i] === STRUCTURE.Corridor && al.cls[i] !== UNROUTED)
+          links.add(alignedPoint(al, k, i, p), k);
   const a = new Vec3d();
   const b = new Vec3d();
   const d = new Vec3d();
   const hits: FidelityHit[] = [];
   for (let k = 0; k < al.count; k++) {
+    // As above: a path's surface is the ground it follows, never an edit's to check.
+    if (al.network[k] === NETWORK.Path) continue;
     let best: FidelityHit | null = null;
     let stretch = 0;
     const flush = () => {

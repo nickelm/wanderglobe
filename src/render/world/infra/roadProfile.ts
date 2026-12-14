@@ -103,6 +103,38 @@ export const ROAD_PROFILES: Readonly<Record<RoadSurface, RoadProfile>> = {
     grit: 0,
     setts: null,
   },
+  // The paths' marks (WP-2.6, P-016): a footpath is worn earth walked by feet, not carts —
+  // no ruts, no median, a bare line with grass at its ragged edge and the middle trodden
+  // paler; a trail is the same, so faint the paint carries it (the profile barely differs
+  // from the ground). Neither has potholes.
+  [RoadSurface.Footpath]: {
+    track: null,
+    rutHalf: 0.1,
+    rutShade: 1,
+    rutWall: 0,
+    median: 0,
+    crown: 0.03,
+    verge: 0.3,
+    grassVerge: 0.55,
+    potholes: 0,
+    packed: 1.16,
+    grit: 0.04,
+    setts: null,
+  },
+  [RoadSurface.Trail]: {
+    track: null,
+    rutHalf: 0.06,
+    rutShade: 1,
+    rutWall: 0,
+    median: 0,
+    crown: 0,
+    verge: 0.15,
+    grassVerge: 0.35,
+    potholes: 0,
+    packed: 1.08,
+    grit: 0,
+    setts: null,
+  },
 };
 
 /** The profiles in surface-code order, for the shader's selection by code. */
@@ -110,6 +142,8 @@ export const PROFILE_TABLE: readonly RoadProfile[] = [
   ROAD_PROFILES[RoadSurface.Paved],
   ROAD_PROFILES[RoadSurface.Gravel],
   ROAD_PROFILES[RoadSurface.Dirt],
+  ROAD_PROFILES[RoadSurface.Footpath],
+  ROAD_PROFILES[RoadSurface.Trail],
 ];
 
 /** The profile fades out between these distances from the camera (m): beyond, roads are as before. */

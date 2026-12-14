@@ -11,6 +11,8 @@
  * close), ROWS=1 (a line per link), SAVE=path (writes the record with
  * v8.serialize, for `ALIGNMENTS=path` in tools/render.preview.ts), LOAD=path
  * (measures a saved record instead of aligning: no GPU, no tiles),
+ * PATHS=1 (aligns the footpaths and game trails with the roads, WP-2.6 part C:
+ * they ride the record, D-582, and edit no ground — the corridors stay the roads'),
  * ALIGN_TUNING='{"greed":1.5,"spacing":{"local":40}}', PLANS=path (also writes every link's plan,
  * the routed line and the ground along it, for tools/profile.preview.ts), ROUTER_GROUND=1 (the
  * profile reads the router's level-5 ground, as generator 27 did, not the drawn ground at the
@@ -58,7 +60,7 @@ import {
   regroundPlan,
   renderDetailNoise,
 } from '../src/world/networks/fineGround';
-import { taskRivers } from '../src/world/networks/riverCrossings';
+import { CROSSING_TUNING, taskRivers } from '../src/world/networks/riverCrossings';
 import { Vec3d } from '../src/core/vec3d';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { RIVER_SEGMENT_FIELDS, RiverIndex } from '../src/world/riverIndex';
@@ -83,7 +85,7 @@ it('aligns the network of a world', async () => {
   const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed: env.SEED ?? '1983' });
   const params = { ...DEFAULT_PLANET_PARAMS, seed: built.seed };
   const R = params.radius;
-  let tasks = linkTasks(built.graph, R);
+  let tasks = linkTasks(built.graph, R, { paths: env.PATHS === '1' });
   if (env.NEAR) {
     const [lat, lon, km] = env.NEAR.split(',').map(Number) as [number, number, number];
     const c = latLonToDirection(lat * DEG, lon * DEG);
@@ -292,6 +294,41 @@ it('aligns the network of a world', async () => {
       `${corridors.length} corridors indexed in ${(performance.now() - t0).toFixed(0)} ms, ${missing} lookups off the tiles`,
   );
   console.log('points per class', Object.fromEntries(classes));
+  if (env.PATHS === '1') {
+    let roadLinks = 0;
+    let pathLinks = 0;
+    for (const n of al.network) {
+      if (n === NETWORK.Road) roadLinks++;
+      else pathLinks++;
+    }
+    const pathCauseways = causeways(al).filter(([k]) => al.network[k] === NETWORK.Path).length;
+    console.log(
+      `networks: ${roadLinks} road links, ${pathLinks} path links riding the record (D-582), ` +
+        `${pathCauseways} causeways on them (0: a path edits no ground)`,
+    );
+    // The paths' crossings (WP-2.6 part D): each a ford under the ford width, a
+    // footbridge over it, or a trail's bare wade, at its own place.
+    for (let c = 0; c < al.crossingLink.length; c++) {
+      const k = al.crossingLink[c]!;
+      if (al.network[k] !== NETWORK.Path) continue;
+      const o = c * CROSSING_FIELDS;
+      const width = al.crossings[o + 5]!;
+      const p = new Vec3d(al.crossings[o + 1]!, al.crossings[o + 2]!, al.crossings[o + 3]!);
+      const lat = (Math.asin(p.y) / DEG).toFixed(4);
+      const lon = (Math.atan2(p.x, p.z) / DEG).toFixed(4);
+      const foot = al.cls[al.offsets[k]!] === CLASS_KEYS.indexOf('footpath');
+      const kind = !foot
+        ? 'wade (a trail)'
+        : width > CROSSING_TUNING.fordWidth
+          ? 'footbridge'
+          : 'ford';
+      console.log(
+        `path crossing ${c}: ${kind}, ${width.toFixed(0)} m wide, at ${lat}, ${lon}, ` +
+          `water ${(al.crossings[o + 7]! - al.crossings[o + 9]!).toFixed(0)} m, ` +
+          `deck ${al.crossings[o + 7]!.toFixed(0)} m`,
+      );
+    }
+  }
   const m = matchBridges(al, { road: built.graph.bridges });
   {
     // The structures (D-102): tunnels, stone bridges over valleys, rope bridges, causeways,
@@ -303,6 +340,8 @@ it('aligns the network of a world', async () => {
       const o = c * CROSSING_FIELDS;
       // The class at the crossing: the nearest point of its link along the line.
       const k = al.crossingLink[c]!;
+      // A path's crossing is a ford or a footbridge, never a road bridge (WP-2.6).
+      if (al.network[k] === NETWORK.Path) continue;
       const p = new Vec3d(al.crossings[o + 1]!, al.crossings[o + 2]!, al.crossings[o + 3]!);
       let best = al.offsets[k]!;
       let bestD = Infinity;

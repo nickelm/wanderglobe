@@ -37,7 +37,8 @@ import type { RoadNetwork, WorldGraph } from '../../../world/graph/graph';
 import { STRUCTURE } from '../../../world/networks/alignment';
 import { alignedPoint, linksByLine } from '../../../world/networks/alignments';
 import type { Alignments } from '../../../world/networks/alignments';
-import { NETWORK } from '../../../world/networks/link';
+import { CLASS_KEYS, NETWORK } from '../../../world/networks/link';
+import { FORMATION_HALF_WIDTH } from '../../../world/networks/pieces';
 import { causewayFill, roadCode, segmentFill } from './causeways';
 import { profileKeepsOff } from './roadProfile';
 import type { CoverClass } from './roadProfile';
@@ -193,7 +194,30 @@ export interface Clearing {
    * to the road profile (`profileKeepsOff`) instead of the whole clearing.
    */
   road?: { half: number; surface: RoadSurface };
+  /**
+   * A path's thinning band (WP-2.6, P-016): trees stand wholly outside `r`, and between `r`
+   * and `to` m of the line every tree of hash above `share` is removed — thinned, not
+   * cleared, so a path through woods keeps its cover. `thinnedTree` decides by the
+   * direction's own hash, so the same tree always keeps or goes.
+   */
+  thin?: { to: number; share: number };
 }
+
+/**
+ * The marks' clearings (WP-2.6, P-016): what stands beside a path. Trees keep wholly
+ * `clear` m beyond the path's edge and are thinned out to `to` m of its center, each by
+ * `share`; the ground cover keeps off the path by its profile (`profileKeepsOff`), so the
+ * walked line is bare and grass grows at its ragged edge. Tuning values.
+ */
+export const PATH_CLEARING = {
+  footpath: { clear: 0.35, thin: { to: 2.2, share: 0.7 } },
+  trail: { clear: 0.2, thin: { to: 1.2, share: 0.45 } },
+} as const;
+
+/** A paint chord skips stored points while it stays this close to them (m). */
+const PATH_CHORD = 0.25;
+/** Longest paint segment a run of stored points merges into (m). */
+const PATH_CHORD_MAX = 120;
 
 /** Clearings indexed by level-CLEARING_LEVEL tile, for tree placement. */
 export const CLEARING_LEVEL = 6;
@@ -226,6 +250,12 @@ export function mouthClearings(
 
 export class InfraScene {
   readonly segments: RiverSegments;
+  /**
+   * The paths' paint segments (WP-2.6): the record's footpaths and trails, thinned runs of
+   * their stored points, off their footbridges' spans. The roads' `segments` stay the
+   * roads' alone, so their tables and paint are unchanged by the paths beside them.
+   */
+  readonly pathSegments: RiverSegments;
   /**
    * The terrain's openings: the tunnels' mouths (`tunnelMouthSegments`, plugs 0 to twice the
    * tunnels' count less one), then the sites added (`addSites`), each its own plug.
@@ -391,6 +421,69 @@ export class InfraScene {
       }
     };
     addRoads(graph.roads);
+    // The paths' marks (WP-2.6): the record's path links, off their footbridges' spans, as
+    // merged paint segments — a chord skips stored points while it keeps within PATH_CHORD m
+    // of them, so a contouring path costs the fragment shader a fraction of its points —
+    // and as clearings, so the walked line is bare of cover and the trees beside it thin.
+    const pathSegs: number[] = [];
+    const pathCodes: number[] = [];
+    {
+      const aligned = alignments ? linksByLine(alignments, NETWORK.Path) : null;
+      const foot = CLASS_KEYS.indexOf('footpath');
+      const pa = new Vec3d();
+      const pb = new Vec3d();
+      const pc = new Vec3d();
+      const nrm = new Vec3d();
+      for (const k of aligned?.values() ?? []) {
+        const o = alignments!.offsets[k]!;
+        const e = alignments!.offsets[k + 1]!;
+        const isFoot = alignments!.cls[o]! === foot;
+        const surface = isFoot ? RoadSurface.Footpath : RoadSurface.Trail;
+        const half = isFoot ? FORMATION_HALF_WIDTH.footpath : FORMATION_HALF_WIDTH.trail;
+        const tune = isFoot ? PATH_CLEARING.footpath : PATH_CLEARING.trail;
+        const corridor = (q: number) => alignments!.structure[q] === STRUCTURE.Corridor;
+        let i = o;
+        while (i + 1 < e) {
+          if (!corridor(i) || !corridor(i + 1)) {
+            i++;
+            continue;
+          }
+          // The run's chord, extended while the next point keeps within PATH_CHORD of the
+          // plane through it and the chord stays shorter than PATH_CHORD_MAX.
+          alignedPoint(alignments!, k, i, pa);
+          let j = i + 1;
+          for (;;) {
+            if (j + 1 >= e || !corridor(j) || !corridor(j + 1)) break;
+            alignedPoint(alignments!, k, j, pb);
+            alignedPoint(alignments!, k, j + 1, pc);
+            nrm.copy(pa).cross(pb);
+            const dev = Math.asin(Math.min(1, Math.abs(pc.dot(nrm) / nrm.length()))) * radius;
+            const len = Math.acos(Math.max(-1, Math.min(1, pa.dot(pc)))) * radius;
+            if (dev > PATH_CHORD || len > PATH_CHORD_MAX) break;
+            j++;
+          }
+          alignedPoint(alignments!, k, j, pb);
+          pathSegs.push(pa.x, pa.y, pa.z, pb.x, pb.y, pb.z, 2 * half, 2 * half);
+          pathCodes.push(roadCode(surface));
+          // `paved` like a road's clearing (Niklas, 2026-12-14: the grass carpet grew over
+          // a ford): the carpet and the buildings heed only the built works' clearings.
+          this.clear(
+            pa.clone(),
+            pb.clone(),
+            half + tune.clear,
+            true,
+            { half, surface },
+            { to: tune.thin.to, share: tune.thin.share },
+          );
+          i = j;
+        }
+      }
+    }
+    this.pathSegments = {
+      count: pathSegs.length / 8,
+      data: Float64Array.from(pathSegs),
+      codes: Uint8Array.from(pathCodes),
+    };
     // Tunnel portals: no trees, cover or buildings on the portal, over its headwall, or on
     // the cutting the re-cut opened before it (D-471).
     this.openings = tunnelMouthSegments(tunnels, radius);
@@ -502,9 +595,17 @@ export class InfraScene {
     return plugs;
   }
 
-  private clear(a: Vec3d, b: Vec3d, r: number, paved: boolean, road?: Clearing['road']): void {
+  private clear(
+    a: Vec3d,
+    b: Vec3d,
+    r: number,
+    paved: boolean,
+    road?: Clearing['road'],
+    thin?: Clearing['thin'],
+  ): void {
     const keys = new Set<string>();
-    const reach = r / this.radius;
+    // The thin band reaches beyond the clearing proper: index by whichever is wider.
+    const reach = Math.max(r, thin?.to ?? 0) / this.radius;
     for (const p of [a, b, a.clone().add(b).normalize()]) {
       const { east, north } = localFrame(p);
       for (let k = -1; k < 8; k++) {
@@ -521,7 +622,7 @@ export class InfraScene {
     for (const key of keys) {
       let l = this.clearings.get(key);
       if (!l) this.clearings.set(key, (l = []));
-      l.push(road ? { a, b, r, paved, road } : { a, b, r, paved });
+      l.push(road || thin ? { a, b, r, paved, road, thin } : { a, b, r, paved });
     }
   }
 
@@ -587,6 +688,28 @@ export class InfraScene {
     for (const c of list) {
       if (pavedOnly && !c.paved) continue;
       if (this.keepsOff(c, d, extra, cover)) return true;
+    }
+    return false;
+  }
+
+  /**
+   * Whether a path thins a tree out at `d` (WP-2.6, P-016): within a path's thin band but
+   * outside its full clearing, every tree whose hash lies below the band's share goes —
+   * thinned, not cleared, so woods keep their cover over a walked line. The hash is of the
+   * direction's own lattice cell, so neighbors decide in clumps and the same tree always
+   * keeps or goes, however often the tiles rebuild.
+   */
+  thinnedTree(d: Readonly<Vec3d>): boolean {
+    const list = this.clearings.get(tileKeyString(tileForDirection(d, CLEARING_LEVEL)));
+    if (!list) return false;
+    // The direction quantized to cells a few meters across: neighbors decide together,
+    // as pockets — a thinned path shows gaps, not a picket line.
+    const q = 1 << 20;
+    const h = blockHash(Math.round(d.x * q), Math.round(d.y * q), Math.round(d.z * q));
+    for (const c of list) {
+      if (!c.thin) continue;
+      const u2 = this.clearingDistance2(c, d);
+      if (u2 >= c.r * c.r && u2 < c.thin.to * c.thin.to && h < c.thin.share) return true;
     }
     return false;
   }

@@ -14,8 +14,11 @@
 import { causeways } from '../../../world/networks/alignments';
 import type { Alignments } from '../../../world/networks/alignments';
 
-/** Road surfaces (`RoadSurface`) a code holds below the fill. */
-export const SURFACE_CODES = 3;
+/**
+ * Road surfaces (`RoadSurface`) a code holds below the fill: the roads' three, and the
+ * paths' two marks (WP-2.6), which never carry a fill — a path edits no ground (D-066).
+ */
+export const SURFACE_CODES = 5;
 /** Meters of fill per step of a code. */
 export const FILL_STEP = 2;
 /** Most fill steps a code holds (30 m, beyond ARCH_FILL). */
