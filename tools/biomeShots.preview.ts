@@ -906,7 +906,10 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
           ? 11
           : shot === 'vista'
             ? pickTime(v.eye, day, v.head, [12, 30], 120)
-            : pickTime(v.eye, day, v.head, [25, 50], 135);
+            : forestBiome
+              ? // Under a closed canopy a low sun leaves the floor black: a high one.
+                pickTime(v.eye, day, v.head, [40, 60], 135)
+              : pickTime(v.eye, day, v.head, [25, 50], 135);
       const sun = sunAt(v.eye, day, hr);
       const heading = (((v.head / DEG) % 360) + 360) % 360;
       const fovH = (2 * Math.atan(Math.tan((fov * DEG) / 2) * (SHOT_WIDTH / SHOT_HEIGHT))) / DEG;

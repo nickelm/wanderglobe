@@ -673,12 +673,12 @@
       "fovHorizontal": 88.9,
       "day": 145,
       "date": "8 Jul",
-      "localTime": "16:30",
-      "localHours": 16.5,
+      "localTime": "15:30",
+      "localHours": 15.5,
       "sun": {
-        "azimuth": 265.8,
-        "elevation": 30.9,
-        "relative": 134.1
+        "azimuth": 252.5,
+        "elevation": 39.6,
+        "relative": 120.8
       },
       "weather": "fair",
       "clouds": "fair-weather cumulus, a little cirrus (0.3)",
@@ -829,12 +829,12 @@
       "fovHorizontal": 88.9,
       "day": 145,
       "date": "8 Jul",
-      "localTime": "07:15",
-      "localHours": 7.25,
+      "localTime": "09:45",
+      "localHours": 9.75,
       "sun": {
-        "azimuth": 78,
-        "elevation": 26.4,
-        "relative": 171.4
+        "azimuth": 94.9,
+        "elevation": 58.9,
+        "relative": 171.7
       },
       "weather": "fair",
       "clouds": "fair-weather cumulus, a little cirrus (0.3)",
@@ -1319,12 +1319,12 @@
       "fovHorizontal": 88.9,
       "day": 328,
       "date": "6 Jan",
-      "localTime": "09:30",
-      "localHours": 9.5,
+      "localTime": "10:30",
+      "localHours": 10.5,
       "sun": {
-        "azimuth": 122.6,
-        "elevation": 48,
-        "relative": 148.7
+        "azimuth": 135.2,
+        "elevation": 59.8,
+        "relative": 136.1
       },
       "weather": "fair",
       "clouds": "fair-weather cumulus, a little cirrus (0.3)",
@@ -1402,12 +1402,12 @@
       "fovHorizontal": 88.9,
       "day": 328,
       "date": "6 Jan",
-      "localTime": "09:15",
-      "localHours": 9.25,
+      "localTime": "10:00",
+      "localHours": 10,
       "sun": {
-        "azimuth": 113.9,
-        "elevation": 48.1,
-        "relative": 113.9
+        "azimuth": 118.8,
+        "elevation": 58.1,
+        "relative": 118.8
       },
       "weather": "fair",
       "clouds": "fair-weather cumulus, a little cirrus (0.3)",
@@ -1648,12 +1648,12 @@
       "fovHorizontal": 88.9,
       "day": 145,
       "date": "8 Jul",
-      "localTime": "07:45",
-      "localHours": 7.75,
+      "localTime": "08:45",
+      "localHours": 8.75,
       "sun": {
-        "azimuth": 67.7,
-        "elevation": 26.1,
-        "relative": 67.7
+        "azimuth": 65.1,
+        "elevation": 39.9,
+        "relative": 65.1
       },
       "weather": "fair",
       "clouds": "fair-weather cumulus, a little cirrus (0.3)",
