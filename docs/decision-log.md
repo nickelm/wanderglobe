@@ -3324,7 +3324,7 @@ The fade: 0 within 10 m of a pin and full at 40 m for great and cart roads; 0 wi
 
 **Decided** 2026-12-14 (Niklas: "Yes. Signing off. They look good."). Holds as recommended: (a), each remainder fixed where it belongs (the router, WP-2.98's retaining walls, the profile's bridges and WP-2.96 to WP-2.97's seams).
 
-### D-572 · 2026-12-14 · open · The organic shoulders' figures, and the mouths' cones left plain
+### D-572 · 2026-12-14 · holds · The organic shoulders' figures, and the mouths' cones left plain
 
 **Question.** D-492 and P-042 give the organic shapes in ranges (radii 1.5 to 4 m, runs ±25% over 40 to 80 m, a warp of 1 to 3 m over 10 to 25 m, the formation's edge ±0.3 m). Which figures, which form, and on which operators?
 
@@ -3338,7 +3338,9 @@ The fade: 0 within 10 m of a pin and full at 40 m for great and cart roads; 0 wi
 
 **Recommendation.** (a) with (f) before WP-2.94b, so its spike check starts from WP-2.93b's portals; `gorge2`'s crease to WP-2.96's seams; (e) if the stripes on the fills read as wrong on the G14; the cost brought back in D-566's CPU runs and a cached nearest point per segment (D-518's follow-up); the rock-specific radii and runs come with WP-2.95.
 
-### D-573 · 2026-12-14 · open · A road's age: the draw per link and what it does
+**Decided** 2026-12-14 (Niklas: "I am signing off on this." and "I like the 30m at the mouths."). Holds: (a) as built, one-sided, with (f) the organic shape faded to plain over the last 30 m before a mouth's cone, built first in WP-2.94b before its settle pass; the rest as recommended.
+
+### D-573 · 2026-12-14 · holds · A road's age: the draw per link and what it does
 
 **Question.** D-508 has a road's age from its class and a seeded draw until the history exists. Which ranges, drawn how, and what does age change before the settle pass (WP-2.94b) and the vegetation (WP-2.95)?
 
@@ -3348,7 +3350,9 @@ The fade: 0 within 10 m of a pin and full at 40 m for great and cart roads; 0 wi
 
 **Recommendation.** (a); (c) with WP-2.95, which brings the rock and cover per bank.
 
-### D-574 · 2026-12-14 · open · The earthworks' shiver: the morph's move on edited ground
+**Decided** 2026-12-14 (Niklas: "I am signing off on this."). Holds as recommended: (a), with (c) in WP-2.95.
+
+### D-574 · 2026-12-14 · holds · The earthworks' shiver: the morph's move on edited ground
 
 **Question** (Niklas, 2026-12-14, the known gap). Cuts, fills and banks move subtly up and down as the camera moves and turns. Why, and what fixes it?
 
@@ -3360,7 +3364,9 @@ The fade: 0 within 10 m of a pin and full at 40 m for great and cart roads; 0 wi
 
 **Recommendation.** (a) with (c), in a small package before WP-2.97, judged by `tools/editsMorph.preview.ts` (the move over the error it is placed for) and the bench paths' cost.
 
-### D-575 · 2026-12-14 · open · WP-2.94 split, and where the spike check's portals belong
+**Decided** 2026-12-14 (Niklas: "We tackle the shiver sometime later; it still happens."). Holds as the diagnosis; the fix, (a) with (c), is deferred to a later package, not yet scheduled; the known gap stays open.
+
+### D-575 · 2026-12-14 · holds · WP-2.94 split, and where the spike check's portals belong
 
 **Question.** WP-2.94 asks for the analytic shapes, the settle pass on the GPU with baked residual pages, and the spike check at zero on the four seeds. Is it one package, and can the settle pass reach zero spikes?
 
@@ -3369,6 +3375,8 @@ The fade: 0 within 10 m of a pin and full at 40 m for great and cart roads; 0 wi
 **Options.** (a) WP-2.94b's spike check at zero away from the portals, the portals' to WP-2.96 and WP-2.97 (seams from the final surface, the box retired). (b) Zero everywhere in WP-2.94b, which then reaches into the portals' seams.
 
 **Recommendation.** (a).
+
+**Decided** 2026-12-14 (Niklas: "I am signing off on this."). Holds as recommended: (a).
 
 ### D-556 · 2026-12-12 · holds · The forest lattices: spacing, jitter, one lattice over the face
 

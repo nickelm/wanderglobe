@@ -1613,7 +1613,11 @@ Handed over 2026-12-14 on `claude/vigilant-bohr-26kl2c` (generator 28, unchanged
 - **Not verified.** No browser run and no Windows run; timings are lavapipe's. The edits report runs the CPU twin; the GPU twin is held to it by the GPU test's corridors and the renders. The morph measure is the CPU twin's at fixed places, not a frame's.
 - **Decisions.** D-572 (the shapes' figures, one-sided, the mouths left plain; (f) the fade before a mouth recommended), D-573 (a road's age), D-574 (the shiver), D-575 (the split; the portals' spikes to WP-2.96 and WP-2.97). D-576 reserved, unused.
 
+Signed off 2026-12-14 (Niklas: "I am signing off on this."). D-572 to D-575 hold: the shapes as built, with the 30 m fade to plain before a mouth's cone taken first in WP-2.94b; the shiver deferred. Niklas found `junction0` on seed 1983 pathologically bad (switchbacks everywhere, tunnels that do not help, very steep roads) and asked for a radically different design there later; and the ramp round a tunnel mouth still not stitched to the ground around it (both known gaps in `TODO.md`).
+
 ### WP-2.94b The settle pass and the edit pages
+
+First, before the settle pass (D-572 (f), Niklas 2026-12-14): the organic shape faded to plain over the last 30 m of a road before a mouth's cone, so the portals' steps and spikes return to WP-2.93b's; its own commit and edits report.
 
 Depends on WP-2.94a. D-492, D-500, D-521: the settle pass on the GPU (a 1 m raster round every earthwork deeper than 1 m: 20 iterations of thermal settling to the material's repose and 5 of diffusion on fresh fill, more on an old road by its age, the formation and the protected channels masked and held), its difference from the stack stored as the edit pages' residual (int8 decimeters, D-500) and read by the detail kernel, its CPU twin and `HeightService` within a centimeter; the stack and its pages stored with the world (D-521); `GENERATOR_VERSION` bumps. **Done when:** the benchmark cuttings and embankments from the road and from 300 m before and after; the spike check at zero on the four seeds away from the portals (the portals' to WP-2.96 and WP-2.97, D-575); the settle pass's time (at most 8 s a world) and the pages' size (within D-500's budget); `npm run check` passes.
 
