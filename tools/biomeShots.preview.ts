@@ -833,7 +833,9 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
             ? latticeHeadings(p)
             : Array.from({ length: 24 }, (_, a) => (a / 24) * 2 * Math.PI);
           for (const hd of headings) {
-            if (Math.abs(groundAt(offsetPoint(p, hd, 300, 0, R)) - g) > 90) continue;
+            // Level enough to walk; under the trees, level enough to see down the lane.
+            if (Math.abs(groundAt(offsetPoint(p, hd, 300, 0, R)) - g) > (forestBiome ? 30 : 90))
+              continue;
             let sky = -Infinity;
             for (const s of [40, 80, 150, 300, 600, 1000, 1600, 2500, 4000]) {
               const q = groundAt(offsetPoint(p, hd, s, 0, R));

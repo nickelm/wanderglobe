@@ -56,7 +56,7 @@ Angles in degrees, heading clockwise from north, pitch positive up, field of vie
 | `temperate-forest-vista` | Temperate deciduous forest | vista | the Stin Waste | 29.0860 | -96.9828 | 573 | 45 | 220° | -1.5° | 38° (78°) | day 145 (8 Jul), 07:30 | 80° / 30° (141°) | fair: fair-weather cumulus, a little cirrus (0.3) |
 | `temperate-forest-walk` | Temperate deciduous forest | walk | the Stin Waste | 29.0862 | -96.9831 | 573 | 2.7 | 267° | -10.0° | 45° (89°) | day 145 (8 Jul), 07:15 | 78° / 26° (171°) | fair: fair-weather cumulus, a little cirrus (0.3) |
 | `temperate-rainforest-vista` | Temperate rainforest | vista | the Wurn Forest | 35.9479 | -178.1409 | 634 | 45 | 270° | -1.8° | 38° (78°) | day 145 (8 Jul), 11:00 | 133° / 71° (138°) | overcast: overcast deck about 900 m over the ground, no sun on the ground |
-| `temperate-rainforest-walk` | Temperate rainforest | walk | the Wurn Forest | 35.9480 | -178.1406 | 634 | 2.7 | 180° | -10.0° | 45° (89°) | day 145 (8 Jul), 11:00 | 133° / 71° (48°) | overcast: overcast deck about 900 m over the ground, no sun on the ground |
+| `temperate-rainforest-walk` | Temperate rainforest | walk | the Wurn Forest | 35.9480 | -178.1406 | 634 | 2.7 | 271° | -6.8° | 45° (89°) | day 145 (8 Jul), 11:00 | 133° / 71° (139°) | overcast: overcast deck about 900 m over the ground, no sun on the ground |
 | `cold-desert-vista` | Cold desert and steppe | vista | the Gromigrio Waste | 33.2087 | 77.9437 | 635 | 30 | 140° | -3.1° | 38° (78°) | day 145 (8 Jul), 16:30 | 278° / 30° (138°) | clear: clear sky, a little cirrus (0.3) |
 | `cold-desert-walk` | Cold desert and steppe | walk | the Gromigrio Waste | 33.3136 | 79.1016 | 32 | 2.7 | 183° | -3.2° | 45° (89°) | day 145 (8 Jul), 07:15 | 80° / 27° (103°) | clear: clear sky, a little cirrus (0.3) |
 | `hot-desert-vista` | Hot desert (sand sea) | vista | the Ganem Waste | 21.6223 | 131.9507 | 523 | 30 | 160° | -2.4° | 38° (78°) | day 145 (8 Jul), 16:30 | 285° / 28° (125°) | clear: clear sky, a little cirrus (0.3) |
@@ -68,11 +68,11 @@ Angles in degrees, heading clockwise from north, pitch positive up, field of vie
 | `tropical-seasonal-forest-vista` | Tropical seasonal (monsoon) forest | vista | the Dyav Wilds | -1.3323 | -43.6467 | 500 | 45 | 40° | -1.5° | 38° (78°) | day 328 (6 Jan), 17:00 | 248° / 14° (153°) | fair: fair-weather cumulus, a little cirrus (0.3) |
 | `tropical-seasonal-forest-walk` | Tropical seasonal (monsoon) forest | walk | the Dyav Wilds | -1.3318 | -43.6462 | 500 | 2.7 | 271° | -10.0° | 45° (89°) | day 328 (6 Jan), 09:30 | 123° / 48° (149°) | fair: fair-weather cumulus, a little cirrus (0.3) |
 | `tropical-rainforest-vista` | Tropical rainforest | vista | the Zuzur Wilds | -8.4473 | 158.0047 | 441 | 45 | 70° | -2.5° | 38° (78°) | day 328 (6 Jan), 17:15 | 249° / 14° (179°) | fair: fair-weather cumulus, a little cirrus (0.3) |
-| `tropical-rainforest-walk` | Tropical rainforest | walk | the Zuzur Wilds | -8.4471 | 158.0043 | 441 | 2.7 | 360° | -10.0° | 45° (89°) | day 328 (6 Jan), 09:15 | 114° / 48° (114°) | fair: fair-weather cumulus, a little cirrus (0.3) |
+| `tropical-rainforest-walk` | Tropical rainforest | walk | the Zuzur Wilds | -8.4471 | 158.0043 | 441 | 2.7 | 180° | -0.8° | 45° (89°) | day 328 (6 Jan), 16:15 | 250° / 27° (70°) | fair: fair-weather cumulus, a little cirrus (0.3) |
 | `alpine-meadow-vista` | Alpine meadow | vista | the Tuzmok Barrens | 18.9015 | -55.1546 | 3736 | 30 | 100° | -7.7° | 38° (78°) | day 145 (8 Jul), 17:30 | 289° / 14° (171°) | fair: fair-weather cumulus, a little cirrus (0.3) |
 | `alpine-meadow-walk` | Alpine meadow | walk | the Tuzmok Barrens | 18.9015 | -55.1546 | 3736 | 2.7 | 90° | -10.0° | 45° (89°) | day 145 (8 Jul), 16:30 | 286° / 27° (164°) | fair: fair-weather cumulus, a little cirrus (0.3) |
 | `cloud-forest-vista` | Cloud forest | vista | the Nabuk Forest | -12.0239 | 153.4455 | 1597 | 45 | 230° | -1.7° | 38° (78°) | day 328 (6 Jan), 11:00 | 127° / 73° (103°) | overcast: overcast deck about 900 m over the ground, no sun on the ground |
-| `cloud-forest-walk` | Cloud forest | walk | the Nabuk Forest | -11.9778 | 153.4450 | 1638 | 2.7 | 180° | -10.0° | 45° (89°) | day 328 (6 Jan), 11:00 | 127° / 73° (53°) | fog: fog over the ground under a low deck |
+| `cloud-forest-walk` | Cloud forest | walk | the Nabuk Forest | -11.9778 | 153.4450 | 1638 | 2.7 | 96° | -5.5° | 45° (89°) | day 328 (6 Jan), 11:00 | 127° / 73° (31°) | fog: fog over the ground under a low deck |
 | `mangrove-vista` | Mangrove | vista | the Lilabio Marshes | 4.9463 | 79.2343 | 3 | 45 | 200° | -1.5° | 38° (78°) | day 145 (8 Jul), 06:45 | 68° / 12° (132°) | fair: fair-weather cumulus, a little cirrus (0.3) |
 | `mangrove-walk` | Mangrove | walk | the Lilabio Marshes | 4.9464 | 79.2341 | 2 | 2.7 | 0° | -7.8° | 45° (89°) | day 145 (8 Jul), 07:45 | 68° / 26° (68°) | fair: fair-weather cumulus, a little cirrus (0.3) |
 | `rocky-desert-vista` | Rocky desert | vista | the Prista Waste | 12.8920 | -61.7463 | 560 | 30 | 260° | -1.5° | 38° (78°) | day 145 (8 Jul), 06:45 | 70° / 15° (170°) | clear: clear sky, a little cirrus (0.3) |
@@ -149,7 +149,7 @@ Angles in degrees, heading clockwise from north, pitch positive up, field of vie
 *Intended look and mood:* Towering dark conifers over a floor of moss and ferns, wet and dim, with mist on the slopes and fast streams under fallen trunks. The mood is ancient and hushed, a green cathedral that swallows sound.
 
 - `temperate-rainforest-vista` (vista): the highest ground of a stand 100% pure within 10 km; 100% of the land ahead to 14 km is the biome, 668 m of relief, water in view.
-- `temperate-rainforest-walk` (walk): no road through pure temperate rainforest suits the shot: under the trees in the stand, facing down a lane between the trunks, the most open level one (skyline -6.0°).
+- `temperate-rainforest-walk` (walk): no road through pure temperate rainforest suits the shot: under the trees in the stand, facing down a lane between the trunks, the most open level one (skyline 0.7°).
 - *Needs content that does not exist yet* (biome paint-over): giant conifers taller than the temperate kit; moss-covered trunks, hanging lichen, fern carpets.
 
 ### Cold desert and steppe
@@ -209,7 +209,7 @@ Angles in degrees, heading clockwise from north, pitch positive up, field of vie
 *Intended look and mood:* A dense, layered jungle of emergent giants, buttressed trunks, palms, lianas and broad leaves, steaming after rain along brown rivers. It is overwhelming, loud and mysterious, the place for lost temples and hidden waterfalls.
 
 - `tropical-rainforest-vista` (vista): the highest ground of a stand 96% pure within 10 km; 96% of the land ahead to 14 km is the biome, 386 m of relief, water in view.
-- `tropical-rainforest-walk` (walk): no road through pure tropical rainforest suits the shot: under the trees in the stand, facing down a lane between the trunks, the most open level one (skyline -3.5°).
+- `tropical-rainforest-walk` (walk): no road through pure tropical rainforest suits the shot: under the trees in the stand, facing down a lane between the trunks, the most open level one (skyline 6.7°).
 - *Needs content that does not exist yet* (biome paint-over): tropical tree kit (emergents, buttress roots, palms, lianas); jungle understory.
 
 ### Alpine meadow
@@ -229,7 +229,7 @@ Angles in degrees, heading clockwise from north, pitch positive up, field of vie
 *Intended look and mood:* Steep tropical mountainsides wrapped in drifting cloud, the trees gnarled and draped in moss and epiphytes, with tree ferns and waterfalls in every ravine. It feels dreamlike and secret, the green, dripping realm between the jungle and the peaks.
 
 - `cloud-forest-vista` (vista): the highest ground of a stand 100% pure within 10 km; 100% of the land ahead to 14 km is the biome, 858 m of relief, water in view.
-- `cloud-forest-walk` (walk): no road through pure cloud forest suits the shot: under the trees in the stand, facing down a lane between the trunks, the most open level one (skyline -4.7°).
+- `cloud-forest-walk` (walk): no road through pure cloud forest suits the shot: under the trees in the stand, facing down a lane between the trunks, the most open level one (skyline 2.0°).
 - *Needs content that does not exist yet* (biome paint-over): tree ferns, moss-draped gnarled trees, epiphytes; cloud that stands on the slopes in fair weather.
 
 ### Mangrove

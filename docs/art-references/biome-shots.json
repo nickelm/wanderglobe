@@ -898,8 +898,8 @@
       "lon": -178.14065,
       "groundElevation": 634,
       "cameraHeight": 2.7,
-      "heading": 180,
-      "pitch": -10,
+      "heading": 271.1,
+      "pitch": -6.8,
       "fov": 45,
       "fovHorizontal": 88.9,
       "day": 145,
@@ -909,11 +909,11 @@
       "sun": {
         "azimuth": 132.5,
         "elevation": 71,
-        "relative": 47.5
+        "relative": 138.6
       },
       "weather": "overcast",
       "clouds": "overcast deck about 900 m over the ground, no sun on the ground",
-      "reason": "no road through pure temperate rainforest suits the shot: under the trees in the stand, facing down a lane between the trunks, the most open level one (skyline -6.0°)",
+      "reason": "no road through pure temperate rainforest suits the shot: under the trees in the stand, facing down a lane between the trunks, the most open level one (skyline 0.7°)",
       "look": "Towering dark conifers over a floor of moss and ferns, wet and dim, with mist on the slopes and fast streams under fallen trunks. The mood is ancient and hushed, a green cathedral that swallows sound.",
       "missing": [
         "giant conifers taller than the temperate kit",
@@ -923,8 +923,8 @@
       "pose": {
         "lat": 0.6274115256286106,
         "lon": -3.1091408169872414,
-        "heading": -3.1415926535897567,
-        "pitch": -0.17453292519943295,
+        "heading": -1.551741052489289,
+        "pitch": -0.11793647965281571,
         "height": 2.7,
         "fov": 0.7853981633974483
       }
@@ -1386,22 +1386,22 @@
       "lon": 158.00426,
       "groundElevation": 441,
       "cameraHeight": 2.7,
-      "heading": 360,
-      "pitch": -10,
+      "heading": 180,
+      "pitch": -0.8,
       "fov": 45,
       "fovHorizontal": 88.9,
       "day": 328,
       "date": "6 Jan",
-      "localTime": "09:15",
-      "localHours": 9.25,
+      "localTime": "16:15",
+      "localHours": 16.25,
       "sun": {
-        "azimuth": 113.8,
-        "elevation": 48.1,
-        "relative": 113.8
+        "azimuth": 249.5,
+        "elevation": 27.4,
+        "relative": 69.5
       },
       "weather": "fair",
       "clouds": "fair-weather cumulus, a little cirrus (0.3)",
-      "reason": "no road through pure tropical rainforest suits the shot: under the trees in the stand, facing down a lane between the trunks, the most open level one (skyline -3.5°)",
+      "reason": "no road through pure tropical rainforest suits the shot: under the trees in the stand, facing down a lane between the trunks, the most open level one (skyline 6.7°)",
       "look": "A dense, layered jungle of emergent giants, buttressed trunks, palms, lianas and broad leaves, steaming after rain along brown rivers. It is overwhelming, loud and mysterious, the place for lost temples and hidden waterfalls.",
       "missing": [
         "tropical tree kit (emergents, buttress roots, palms, lianas)",
@@ -1411,8 +1411,8 @@
       "pose": {
         "lat": -0.1474293652913868,
         "lon": 2.757694490192345,
-        "heading": -4.068250996915367e-12,
-        "pitch": -0.17453292519943295,
+        "heading": -3.141592653585477,
+        "pitch": -0.013645722635322821,
         "height": 2.7,
         "fov": 0.7853981633974483
       }
@@ -1548,8 +1548,8 @@
       "lon": 153.445,
       "groundElevation": 1638,
       "cameraHeight": 2.7,
-      "heading": 180,
-      "pitch": -10,
+      "heading": 95.9,
+      "pitch": -5.5,
       "fov": 45,
       "fovHorizontal": 88.9,
       "day": 328,
@@ -1559,11 +1559,11 @@
       "sun": {
         "azimuth": 127.2,
         "elevation": 72.5,
-        "relative": 52.8
+        "relative": 31.3
       },
       "weather": "fog",
       "clouds": "fog over the ground under a low deck",
-      "reason": "no road through pure cloud forest suits the shot: under the trees in the stand, facing down a lane between the trunks, the most open level one (skyline -4.7°)",
+      "reason": "no road through pure cloud forest suits the shot: under the trees in the stand, facing down a lane between the trunks, the most open level one (skyline 2.0°)",
       "look": "Steep tropical mountainsides wrapped in drifting cloud, the trees gnarled and draped in moss and epiphytes, with tree ferns and waterfalls in every ravine. It feels dreamlike and secret, the green, dripping realm between the jungle and the peaks.",
       "missing": [
         "tree ferns, moss-draped gnarled trees, epiphytes",
@@ -1573,8 +1573,8 @@
       "pose": {
         "lat": -0.20905108988680232,
         "lon": 2.678120490192345,
-        "heading": 3.141592653588974,
-        "pitch": -0.17453292519943295,
+        "heading": 1.6741471332195321,
+        "pitch": -0.09548181572545059,
         "height": 2.7,
         "fov": 0.7853981633974483
       }
