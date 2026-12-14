@@ -289,13 +289,20 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
     };
   };
   /** The quarter hour between 06:00 and 18:00 nearest the wanted light. */
-  const pickTime = (d: Readonly<Vec3d>, day: number, heading: number, el: [number, number], off: number) => {
+  const pickTime = (
+    d: Readonly<Vec3d>,
+    day: number,
+    heading: number,
+    el: [number, number],
+    off: number,
+  ) => {
     let best = { hr: 12, miss: Infinity };
     for (let q = 6 * 4; q <= 18 * 4; q++) {
       const hr = q / 4;
       const s = sunAt(d, day, hr);
       const rel = Math.abs(((s.azimuth - heading / DEG + 540) % 360) - 180);
-      const elMiss = s.elevation < el[0] ? el[0] - s.elevation : s.elevation > el[1] ? s.elevation - el[1] : 0;
+      const elMiss =
+        s.elevation < el[0] ? el[0] - s.elevation : s.elevation > el[1] ? s.elevation - el[1] : 0;
       const miss = 3 * elMiss + Math.abs(rel - off) + (s.elevation < 3 ? 1000 : 0);
       if (miss < best.miss) best = { hr, miss };
     }
@@ -304,7 +311,10 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
   const dateOf = (day: number) => {
     const doy = modY(epochDay + day);
     const m = Math.min(11, Math.floor((doy / yearDays) * 12));
-    const dom = Math.floor((doy / yearDays) * 365 - [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334][m]!) + 1;
+    const dom =
+      Math.floor(
+        (doy / yearDays) * 365 - [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334][m]!,
+      ) + 1;
     return `${dom} ${MONTHS[m]}`;
   };
 
@@ -340,8 +350,7 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
       continue;
     }
     const avoided = avoid.get(e.slug) ?? [];
-    const okSite = (d: Readonly<Vec3d>) =>
-      offSeams(d) && avoided.every((a) => dist(a, d) > 25_000);
+    const okSite = (d: Readonly<Vec3d>) => offSeams(d) && avoided.every((a) => dist(a, d) > 25_000);
     // Beach: a tile cover. Its candidates are low coastal cells, kept once a bake sample
     // within 1 km of them is beach.
     const cells =
@@ -366,7 +375,9 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
     const atypical = (c: number) =>
       Math.abs(Math.max(0, h[c]!) - Math.max(0, typH)) / 600 +
       Math.abs(Math.abs(cellCenterDirection(n, c).y) - typLat) / Math.sin(15 * DEG);
-    console.log(`${e.slug}: typical ground ${typH.toFixed(0)} m, latitude ${(Math.asin(typLat) / DEG).toFixed(0)}°`);
+    console.log(
+      `${e.slug}: typical ground ${typH.toFixed(0)} m, latitude ${(Math.asin(typLat) / DEG).toFixed(0)}°`,
+    );
     const stride = Math.max(1, Math.floor(cells.length / 6000));
     const scored: { c: number; d: Vec3d; p: number; relief: number; water: number; typ: number }[] =
       [];
@@ -411,12 +422,21 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
       const z = zones?.zone[cellOf(d)];
       return z !== undefined && zones?.records[z] ? zones.records[z].name : null;
     };
-    const forestBiome = (global.finish.forest[scored[0]!.c]! / 255) > 0.6;
+    const forestBiome = global.finish.forest[scored[0]!.c]! / 255 > 0.6;
 
     // ---- The vista.
-    let vista: { eye: Vec3d; ground: number; head: number; pitch: number; why: string } | null = null;
+    let vista: { eye: Vec3d; ground: number; head: number; pitch: number; why: string } | null =
+      null;
     let beachAim: Vec3d[] | null = null;
-    for (const cand of scored.slice(0, 12)) {
+    // A beach's candidates are many and mostly sandless: it tries more of them, flattest first.
+    const vistaPool =
+      e.kind === 'cover'
+        ? scored
+            .slice()
+            .sort((a, b) => a.relief - b.relief)
+            .slice(0, 120)
+        : scored.slice(0, 12);
+    for (const cand of vistaPool) {
       // The highest cell within 3 km that is still the biome, then the bake's highest sample
       // within 600 m of it.
       let top = cand.d;
@@ -447,8 +467,14 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
       if (!Number.isFinite(eyeG) || eyeG <= 0 || !outsideCores(eye) || !okSite(eye)) continue;
       const lift = forestBiome ? VISTA_HEIGHT_FOREST : VISTA_HEIGHT;
       const eyeAlt = eyeG + lift;
-      let best: { head: number; score: number; pitch: number; share: number; relief: number; water: number } | null =
-        null;
+      let best: {
+        head: number;
+        score: number;
+        pitch: number;
+        share: number;
+        relief: number;
+        water: number;
+      } | null = null;
       for (let a = 0; a < 36; a++) {
         const head = (a / 36) * 2 * Math.PI;
         let same = 0;
@@ -520,7 +546,8 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
     }
 
     // ---- The walk: a road through pure ground near the best candidates.
-    let walk: { eye: Vec3d; ground: number; head: number; pitch: number; why: string } | null = null;
+    let walk: { eye: Vec3d; ground: number; head: number; pitch: number; why: string } | null =
+      null;
     // Near the vista first (one place per biome), then the purest typical stands.
     const home = vista ? vista.eye : scored[0]!.d;
     const pool = scored
@@ -562,13 +589,17 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
         await load([r.p, ...ringOf(r.p, [300, 1000], 8)]);
         const g = groundAt(r.p);
         if (!Number.isFinite(g) || g <= 0) continue;
-        if (e.kind === 'cover' && ![r.p, ...ringOf(r.p, [100, 250, 500], 8)].some((q) => coverAt(q) === TileCover.Beach))
+        if (
+          e.kind === 'cover' &&
+          ![r.p, ...ringOf(r.p, [100, 250, 500], 8)].some((q) => coverAt(q) === TileCover.Beach)
+        )
           continue;
         const { east, north } = localFrame(r.p);
         const along = Math.atan2(r.tan.dot(east), r.tan.dot(north));
         // The more level way along the road, and a pitch that follows its grade.
         const rise = (hd: number) => groundAt(offsetPoint(r.p, hd, 150, 0, R)) - g;
-        const head = Math.abs(rise(along)) <= Math.abs(rise(along + Math.PI)) ? along : along + Math.PI;
+        const head =
+          Math.abs(rise(along)) <= Math.abs(rise(along + Math.PI)) ? along : along + Math.PI;
         const grade = Math.atan2(rise(head), 150);
         walk = {
           eye: r.p,
@@ -584,7 +615,7 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
     };
     const openWalk = async (anchor: Vec3d) => {
       {
-        const pts = [anchor, ...ringOf(anchor, [400, 900, 1500, 2200], 12)];
+        const pts = [anchor, ...ringOf(anchor, [400, 900, 1500, 2200, 3000, 4000], 12)];
         await load(pts);
         let found: { eye: Vec3d; ground: number; head: number; pitch: number; why: string } | null =
           null;
@@ -600,7 +631,11 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
             // A shore of sea ice: land within 150 m of the sea, looking out over it.
             const seaward = [...Array(16).keys()]
               .map((k) => (k / 16) * 2 * Math.PI)
-              .filter((a) => groundAt(offsetPoint(p, a, 300, 0, R)) <= 0 && matches(e, cellOf(offsetPoint(p, a, 3000, 0, R))));
+              .filter(
+                (a) =>
+                  groundAt(offsetPoint(p, a, 300, 0, R)) <= 0 &&
+                  matches(e, cellOf(offsetPoint(p, a, 3000, 0, R))),
+              );
             if (seaward.length === 0) continue;
             found = {
               eye: p,
@@ -621,7 +656,7 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
             const rise = Math.abs(groundAt(offsetPoint(p, hd, 300, 0, R)) - g);
             if (rise < least) [least, head] = [rise, hd];
           }
-          if (least > 60) continue;
+          if (least > 90) continue;
           found = {
             eye: p,
             ground: g,
@@ -641,13 +676,17 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
     for (const a of farAnchors) if (!walk) await roadWalk(a);
     for (const a of farAnchors) if (!walk) await openWalk(a);
     if (!vista && !walk) {
-      noLocation.set(e.slug, `No frame found in seed ${seedName}: the stands are too small or broken by water.`);
+      noLocation.set(
+        e.slug,
+        `No frame found in seed ${seedName}: the stands are too small or broken by water.`,
+      );
       continue;
     }
     const push = (shot: 'vista' | 'walk', v: NonNullable<typeof vista>) => {
       const p = ll(v.eye);
       const day = summerDayFor(p.lat >= 0);
-      const height = shot === 'vista' ? (forestBiome ? VISTA_HEIGHT_FOREST : VISTA_HEIGHT) : WALK_HEIGHT;
+      const height =
+        shot === 'vista' ? (forestBiome ? VISTA_HEIGHT_FOREST : VISTA_HEIGHT) : WALK_HEIGHT;
       const fov = shot === 'vista' ? VISTA_FOV : WALK_FOV;
       const hr =
         e.weather[shot] === 'overcast' || e.weather[shot] === 'fog'
@@ -717,8 +756,8 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
     notes: [
       'Angles in degrees; heading clockwise from north; pitch positive up; fov vertical (fovHorizontal at 2560 × 1080).',
       'groundElevation: the level-6 bake (about 48 m samples) under the eye, meters above sea level; cameraHeight: meters over the drawn ground.',
-      'day: days after the world start (the renders\' clock); the hemisphere\'s summer. localTime: local solar time at the shot.',
-      'sun.relative: the angle between the sun\'s azimuth and the heading (180 = sun straight behind).',
+      "day: days after the world start (the renders' clock); the hemisphere's summer. localTime: local solar time at the shot.",
+      "sun.relative: the angle between the sun's azimuth and the heading (180 = sun straight behind).",
       'pose: the same eye in radians, read by VIEWS=biomeshots in tools/render.preview.ts.',
     ],
     biomes: BIOME_CATALOG.map(({ weather: _w, ...e }) => ({
@@ -803,7 +842,7 @@ function writeTable(f: ShotFile, file: string): void {
     md.push(
       b.missing.length
         ? `- *Needs content that does not exist yet* (biome paint-over): ${b.missing.join('; ')}.`
-        : '- *Style paint-over:* the renderer has the biome\'s content.',
+        : "- *Style paint-over:* the renderer has the biome's content.",
     );
     md.push('');
   }
