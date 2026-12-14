@@ -232,7 +232,7 @@ export const BIOME_CATALOG: BiomeEntry[] = [
     source:
       'src/world/biomes.ts (tropical mountains in cloud); visual-style Cloud forest shades; P-045',
     look: 'Steep tropical mountainsides wrapped in drifting cloud, the trees gnarled and draped in moss and epiphytes, with tree ferns and waterfalls in every ravine. It feels dreamlike and secret, the green, dripping realm between the jungle and the peaks.',
-    weather: { vista: 'fog', walk: 'fog' },
+    weather: { vista: 'overcast', walk: 'fog' },
     missing: [
       'tree ferns, moss-draped gnarled trees, epiphytes',
       'cloud that stands on the slopes in fair weather',
@@ -294,7 +294,7 @@ export const BIOME_CATALOG: BiomeEntry[] = [
       'Gray-beige shades on coasts by a cold current; the fog itself is only the weather preset, not tied to the biome.',
     source: 'src/world/biomes.ts (cold currents, fog); visual-style Fog desert shades',
     look: 'A pale, gray-beige coastal desert where a cold sea sends banks of fog over bare dunes and gravel, and lichens and odd succulents live on the mist. It is eerie and muted, a coast of shipwrecks, bleached bones and sudden silence.',
-    weather: { vista: 'fog', walk: 'fog' },
+    weather: { vista: 'overcast', walk: 'fog' },
     missing: [
       'a standing fog bank from the cold sea in fair weather',
       'fog-fed succulents and lichen fields',
