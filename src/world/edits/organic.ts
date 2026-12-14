@@ -8,10 +8,15 @@
  *
  * - **The edge** widens by 0 to `edge` m along the station (never narrows, so the road keeps its
  *   width: P-042's ±0.3 m, one-sided).
- * - **The outline** is warped by ±`warp` m along the station, eased in over `3 × warp` m from the
- *   edge, so the catch line wanders while the formation's edge stays put.
- * - **The banks' runs** vary by ±`runNoise` of the run along the station (P-042: ±25% over 40 to
- *   80 m), so a cutting is steeper in places and gentler in others.
+ * - **The outline** is pushed out by 0 to `warp` m along the station, eased in over `3 × warp` m
+ *   from the edge, so the catch line wanders while the formation's edge stays put.
+ * - **The banks' runs** lengthen by 0 to `runNoise` of the run along the station (P-042's ±25% over
+ *   40 to 80 m, one-sided), so a cutting is gentler in places.
+ *
+ * Every variation is one-sided so that no bank is ever steeper than its run (D-572): a steeper
+ * bank sharpens the creases where it meets the ground or another bank past the spike check's
+ * floor (D-512), which the first build, with two-sided variations, did at 107 of seed 1983's 257
+ * windows.
  * - **The formation's corner** (a fill's crest at the road, a cut's foot) rounds over `round` m.
  * - **The toe and the crest** (where a bank meets the ground) round by P-042's smooth max and min,
  *   radius `toe` and `crest` (m of height), eased toward twice the bank's height there (2hk /
@@ -32,10 +37,10 @@ export interface ShoulderShape {
   toe: number;
   /** The formation's corner rounded over this many m. */
   round: number;
-  /** ± share of the runs along the station, over `runWave` m. */
+  /** The runs lengthened by 0 to this share along the station, over `runWave` m. */
   runNoise: number;
   runWave: number;
-  /** ± m of warp on the shoulder's outline, over `warpWave` m. */
+  /** The shoulder's outline pushed out by 0 to this many m, over `warpWave` m. */
   warp: number;
   warpWave: number;
   /** The formation's edge widened by 0 to this many m, over `edgeWave` m. */
@@ -195,9 +200,11 @@ export function organicShoulder(
   if (!(x > 0)) return z;
   const warp = rec[at + 5]!;
   const w =
-    warp * organicNoise(s, rec[at + 6]!, rec[at + 10]!) * smoothstep(0, ORGANIC.warpRamp * warp, x);
-  const b = softCorner(x + w, rec[at + 2]!);
-  const n = 1 + rec[at + 3]! * organicNoise(s, rec[at + 4]!, rec[at + 9]!);
+    warp *
+    (0.5 + 0.5 * organicNoise(s, rec[at + 6]!, rec[at + 10]!)) *
+    smoothstep(0, ORGANIC.warpRamp * warp, x);
+  const b = softCorner(x - w, rec[at + 2]!);
+  const n = 1 + rec[at + 3]! * (0.5 + 0.5 * organicNoise(s, rec[at + 4]!, rec[at + 9]!));
   const down = b / (fill * n);
   const up = b / (cut * n);
   return smin(smax(e, z - down, ease(rec[at + 1]!, down)), z + up, ease(rec[at]!, up));

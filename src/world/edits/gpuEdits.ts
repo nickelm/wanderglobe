@@ -245,9 +245,9 @@ fn eOrganic(a: u32, fill: f32, cut: f32, sd: f32, s: f32, z: f32, e: f32) -> f32
   let x = sd - jf(a + 7u) * (0.5 + 0.5 * eNoise(s, jf(a + 8u), jf(a + 11u)));
   if (!(x > 0.0)) { return z; }
   let warp = jf(a + 5u);
-  let w = warp * eNoise(s, jf(a + 6u), jf(a + 10u)) * eSmooth(0.0, ${f(ORGANIC.warpRamp)} * warp, x);
-  let b = eSoft(x + w, jf(a + 2u));
-  let n = 1.0 + jf(a + 3u) * eNoise(s, jf(a + 4u), jf(a + 9u));
+  let w = warp * (0.5 + 0.5 * eNoise(s, jf(a + 6u), jf(a + 10u))) * eSmooth(0.0, ${f(ORGANIC.warpRamp)} * warp, x);
+  let b = eSoft(x - w, jf(a + 2u));
+  let n = 1.0 + jf(a + 3u) * (0.5 + 0.5 * eNoise(s, jf(a + 4u), jf(a + 9u)));
   let down = b / (fill * n);
   let up = b / (cut * n);
   let lo = eSmax(e, z - down, eEase(jf(a + 1u), down));
