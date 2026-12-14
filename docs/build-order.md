@@ -1693,6 +1693,8 @@ Part 3 handed over 2026-12-14 on `claude/vigilant-bohr-26kl2c` (generator 29, un
 - **Not verified.** No browser run and no G14 run: the app's bake at load is untested in a browser, and its time there is an extrapolation. No pages stored (part 4). The study's windows and the edits report read the CPU twin's surfaces; the app's GPU pass is tested against them on one synthetic patch only.
 - **Decisions.** D-580 (open): the settle pass's time at load.
 
+Part 3 signed off 2026-12-14 (D-580 holds): measured on the G14 at 128.8 s for seed 1983, the pass is off by default in the app (`?settle=1`). Part 4 is parked until WP-2.95; the package stays open with it.
+
 ### WP-2.95 Carving by ground and rock exposure
 
 Depends on WP-2.94 and WP-2.74. D-493 and D-496: the cut face, benches, berm at the rockhead, foot and fill slope from the rock column (P-042's carving table); the exposure channel at 2 m so a narrow bank reads at every level; the rocks' `faceDeg` and `talus` in the shader's rock threshold (natural ground too, judged on both); fill as made ground; trees, the canopy shell and the cover reading the edited slope and the disturbance channel; the banks' tone (`docs/visual-style.md`'s lighter fill and darker cut). **Done when:** a cutting in each rock kind of the benchmark sites, from the road, at walking height and from 300 m, under noon and a low sun; the material check at zero texels at every level drawn; the natural ground's rock before and after on the `saga` and `summit` paths; `npm run check` passes.

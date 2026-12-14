@@ -1176,7 +1176,12 @@ async function main(): Promise<void> {
     };
     /** The river index, the sited wonders and the tile synthesizer of a global world. The
      * tectonic world lends its climate maps' prevailing wind to the tree line's shelter. */
-    const terrainOf = (global: GlobalWorld, params: PlanetParams, gw: GraphWorld, tectonic: World) => {
+    const terrainOf = (
+      global: GlobalWorld,
+      params: PlanetParams,
+      gw: GraphWorld,
+      tectonic: World,
+    ) => {
       const riverIndex = new RiverIndex(global.finish.rivers, {
         height: global.height,
         radius: params.radius,
@@ -1323,7 +1328,7 @@ async function main(): Promise<void> {
     /**
      * The settle pass (WP-2.94b part 3, D-578): the residual over the world's banks, baked on the
      * GPU at load and set on the edits before the terrain reads them; not stored (part 4 stores
-     * it). `?settle=0` leaves it out; a failure leaves the banks as the stack draws them.
+     * it). Off by default (D-580, Niklas 2026-12-14: 129 s on the G14); `?settle=1` runs it; a failure leaves the banks as the stack draws them.
      */
     const settleWorld = async (
       edits: TerrainEdits,
@@ -1331,7 +1336,7 @@ async function main(): Promise<void> {
       alignments: Alignments | null,
       params: PlanetParams,
     ): Promise<void> => {
-      if (!alignments || query.get('settle') === '0') return;
+      if (!alignments || query.get('settle') !== '1') return;
       const R = params.radius;
       const t0 = performance.now();
       let kernel: SettleKernel | null = null;

@@ -3430,7 +3430,7 @@ The fade: 0 within 10 m of a pin and full at 40 m for great and cart roads; 0 wi
 
 **Decided** 2026-12-14 (Niklas: "Signed off. Let's proceed. I am going with your recommendations."). Holds as recommended: (a) until worlds are shared, recorded in `docs/world-design.md`; (b) if a shared world comes.
 
-### D-580 · 2026-12-14 · open · The settle pass's time at load
+### D-580 · 2026-12-14 · holds · The settle pass's time at load
 
 **Question.** D-577 (a) builds part 3's settle pass on the GPU at load, at most 8 s a world by the lavapipe extrapolation (P-042). As built it takes several times that. What does the world pay, and where?
 
@@ -3439,6 +3439,8 @@ The fade: 0 within 10 m of a pin and full at 40 m for great and cart roads; 0 wi
 **Options.** (a) Pay it at load until part 4 stores the pages with the world: once per world on the generating machine, then read from the cache (D-521), as the alignment is. The app bakes today before the terrain shows (`?settle=0` leaves it out). (b) Bake progressively round the camera after the world shows: the blocks within a few kilometers first, the rest in the background, the tiles rebuilt as their blocks arrive. Load pays nothing; a bank far off stays sharp until it settles. (c) Cut the work: the bank blocks from each link's own half-width and depth rather than the widest (the selection reaches about twice the banks the pass frees), and a coarse first look that drops a block whose 3 m vertices the edits move by less than 5 cm. About 2 to 3 times less, still over 8 s. (d) Fewer iterations or a 2 m raster: a quarter of the nodes, coarser creases. (e) The 8 s measured on the G14 itself before any of these: the extrapolation's factor is the least certain number here.
 
 **Recommendation.** (e) first: Niklas loads seed 1983 on the G14 (the console's `Settle:` line gives the time). If it is over 8 s, (a) with (c): store the pages in part 4 so the pass runs once per world, and make it cheaper there. (b) only if a load-time pass must stay.
+
+**Decided** 2026-12-14 (Niklas, on the G14: seed 1983 settled 2,728,589 bank blocks in 12,218 patches, 24.5 MB coded, in 128.8 s of a 147.9 s load; "I am happy to go with your recommendation and then proceed."). (e) measured: 129 s, sixteen times the 8 s budget. The pass is off by default in the app (`?settle=1` runs it); the tools keep it on (`SETTLE=0` leaves it out). Part 4, the pages stored with the world, is parked until WP-2.95 brings the rock, when the settle pass is judged again with options (b) to (d).
 
 ### D-556 · 2026-12-12 · holds · The forest lattices: spacing, jitter, one lattice over the face
 
