@@ -168,7 +168,9 @@
       "renderer": "Golden grass shades, acacia trees and landmark acacias, groves at base 0.30, red-clay and ochre roads.",
       "source": "src/world/biomes.ts; visual-style Tree Kit (acacia), Savanna shades",
       "look": "Golden grass plains dotted with flat-topped acacias and lone great trees, under towering afternoon clouds, with inselbergs on the horizon. It feels open, warm and alive, a land of herds, watering holes and long golden evenings.",
-      "missing": [],
+      "missing": [
+        "flat-topped trees scattered over the grass (the renderer has rare singles only)"
+      ],
       "shots": [
         "savanna-vista",
         "savanna-walk"
@@ -275,7 +277,9 @@
       "renderer": "Bare faceted rock and stony plains in the rocky desert shades, rock paint by lithology with desert varnish and rust, sparse scrub.",
       "source": "src/world/biomes.ts; visual-style Layered rock, Rock in the paint",
       "look": "Stony plains of brown and rust gravel under bare, faceted ranges, with dry washes, boulder fields and heat haze. It is stark and sunlit, a land that shows its bones and rewards whoever knows its springs.",
-      "missing": [],
+      "missing": [
+        "faceted bare-rock ranges and boulder fields (its relief draws as smooth ochre slopes)"
+      ],
       "shots": [
         "rocky-desert-vista",
         "rocky-desert-walk"
@@ -343,7 +347,9 @@
       "renderer": "Wetland shades with dark pools, the marsh tile cover with reeds and sedge, groves at base 0.30.",
       "source": "src/world/biomes.ts (flat, wet, low); visual-style Wetlands and Marsh",
       "look": "Flat green fen and reed beds threaded by slow channels and dark pools reflecting the sky, with willows and alders on the drier islands. It is still and soft, alive with birds, and turns eerie in mist.",
-      "missing": [],
+      "missing": [
+        "reed beds, pools and channels that read at eye height (the marsh cover draws as meadow with sedge)"
+      ],
       "shots": [
         "wetland-vista",
         "wetland-walk"
@@ -1201,7 +1207,9 @@
       "clouds": "fair-weather cumulus, a little cirrus (0.3)",
       "reason": "the highest ground of a stand 100% pure within 10 km; 100% of the land ahead to 14 km is the biome, 444 m of relief, water in view",
       "look": "Golden grass plains dotted with flat-topped acacias and lone great trees, under towering afternoon clouds, with inselbergs on the horizon. It feels open, warm and alive, a land of herds, watering holes and long golden evenings.",
-      "missing": [],
+      "missing": [
+        "flat-topped trees scattered over the grass (the renderer has rare singles only)"
+      ],
       "render": "renders/savanna-vista.png",
       "pose": {
         "lat": -0.16605159037729897,
@@ -1240,7 +1248,9 @@
       "clouds": "fair-weather cumulus, a little cirrus (0.3)",
       "reason": "no road through pure savanna suits the shot: on open ground in the stand, facing its most open level heading (skyline -1.7°)",
       "look": "Golden grass plains dotted with flat-topped acacias and lone great trees, under towering afternoon clouds, with inselbergs on the horizon. It feels open, warm and alive, a land of herds, watering holes and long golden evenings.",
-      "missing": [],
+      "missing": [
+        "flat-topped trees scattered over the grass (the renderer has rare singles only)"
+      ],
       "render": "renders/savanna-walk.png",
       "pose": {
         "lat": -0.15665121051926353,
@@ -1691,7 +1701,9 @@
       "clouds": "clear sky, a little cirrus (0.3)",
       "reason": "the highest ground of a stand 85% pure within 10 km; 96% of the land ahead to 14 km is the biome, 603 m of relief, water in view",
       "look": "Stony plains of brown and rust gravel under bare, faceted ranges, with dry washes, boulder fields and heat haze. It is stark and sunlit, a land that shows its bones and rewards whoever knows its springs.",
-      "missing": [],
+      "missing": [
+        "faceted bare-rock ranges and boulder fields (its relief draws as smooth ochre slopes)"
+      ],
       "render": "renders/rocky-desert-vista.png",
       "pose": {
         "lat": 0.22500801557705113,
@@ -1730,7 +1742,9 @@
       "clouds": "clear sky, a little cirrus (0.3)",
       "reason": "no road through pure rocky desert suits the shot: on open ground in the stand, facing its most open level heading (skyline -4.7°)",
       "look": "Stony plains of brown and rust gravel under bare, faceted ranges, with dry washes, boulder fields and heat haze. It is stark and sunlit, a land that shows its bones and rewards whoever knows its springs.",
-      "missing": [],
+      "missing": [
+        "faceted bare-rock ranges and boulder fields (its relief draws as smooth ochre slopes)"
+      ],
       "render": "renders/rocky-desert-walk.png",
       "pose": {
         "lat": 0.22500801557705113,
@@ -2013,7 +2027,9 @@
       "clouds": "fair-weather cumulus, a little cirrus (0.3)",
       "reason": "the highest ground of a stand 97% pure within 10 km; 100% of the land ahead to 14 km is the biome, 15 m of relief, water in view, its marsh ahead",
       "look": "Flat green fen and reed beds threaded by slow channels and dark pools reflecting the sky, with willows and alders on the drier islands. It is still and soft, alive with birds, and turns eerie in mist.",
-      "missing": [],
+      "missing": [
+        "reed beds, pools and channels that read at eye height (the marsh cover draws as meadow with sedge)"
+      ],
       "render": "renders/wetland-vista.png",
       "pose": {
         "lat": -0.1493329185567268,
@@ -2052,7 +2068,9 @@
       "clouds": "fair-weather cumulus, a little cirrus (0.3)",
       "reason": "no road through pure wetland suits the shot: on open ground in the stand, facing its most open level heading (skyline -0.2°), its marsh round the eye",
       "look": "Flat green fen and reed beds threaded by slow channels and dark pools reflecting the sky, with willows and alders on the drier islands. It is still and soft, alive with birds, and turns eerie in mist.",
-      "missing": [],
+      "missing": [
+        "reed beds, pools and channels that read at eye height (the marsh cover draws as meadow with sedge)"
+      ],
       "render": "renders/wetland-walk.png",
       "pose": {
         "lat": -0.15452832326947166,

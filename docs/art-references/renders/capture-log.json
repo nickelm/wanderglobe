@@ -22,12 +22,12 @@
   {
     "id": "taiga-vista",
     "ok": true,
-    "seconds": 196
+    "seconds": 283
   },
   {
     "id": "taiga-walk",
     "ok": true,
-    "seconds": 196
+    "seconds": 283
   },
   {
     "id": "temperate-grassland-vista",
@@ -37,7 +37,7 @@
   {
     "id": "temperate-grassland-walk",
     "ok": true,
-    "seconds": 484
+    "seconds": 474
   },
   {
     "id": "temperate-forest-vista",
@@ -47,7 +47,7 @@
   {
     "id": "temperate-forest-walk",
     "ok": true,
-    "seconds": 327
+    "seconds": 474
   },
   {
     "id": "temperate-rainforest-vista",
@@ -57,7 +57,7 @@
   {
     "id": "temperate-rainforest-walk",
     "ok": true,
-    "seconds": 441
+    "seconds": 517
   },
   {
     "id": "cold-desert-vista",
@@ -87,17 +87,17 @@
   {
     "id": "shrubland-walk",
     "ok": true,
-    "seconds": 264
+    "seconds": 517
   },
   {
     "id": "savanna-vista",
     "ok": true,
-    "seconds": 324
+    "seconds": 478
   },
   {
     "id": "savanna-walk",
     "ok": true,
-    "seconds": 324
+    "seconds": 478
   },
   {
     "id": "tropical-seasonal-forest-vista",
@@ -107,7 +107,7 @@
   {
     "id": "tropical-seasonal-forest-walk",
     "ok": true,
-    "seconds": 396
+    "seconds": 602
   },
   {
     "id": "tropical-rainforest-vista",
@@ -116,8 +116,9 @@
   },
   {
     "id": "tropical-rainforest-walk",
-    "ok": true,
-    "seconds": 395
+    "ok": false,
+    "seconds": 602,
+    "log": " Test Files  1 failed (1)\n      Tests  1 failed (1)\n⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯\n FAIL  tools/render.preview.ts > renders preview views\nTestTimeoutError: Test timed out in 600000ms.\n    2484|   if (!gpu) throw new Error('No WebGPU adapter (Dawn) available');"
   },
   {
     "id": "alpine-meadow-vista",
@@ -132,7 +133,7 @@
   {
     "id": "cloud-forest-vista",
     "ok": true,
-    "seconds": 346
+    "seconds": 371
   },
   {
     "id": "cloud-forest-walk",
@@ -152,22 +153,22 @@
   {
     "id": "rocky-desert-vista",
     "ok": true,
-    "seconds": 146
+    "seconds": 371
   },
   {
     "id": "rocky-desert-walk",
     "ok": true,
-    "seconds": 146
+    "seconds": 259
   },
   {
     "id": "red-rock-desert-vista",
     "ok": true,
-    "seconds": 146
+    "seconds": 259
   },
   {
     "id": "red-rock-desert-walk",
     "ok": true,
-    "seconds": 146
+    "seconds": 338
   },
   {
     "id": "fog-desert-vista",
@@ -187,17 +188,17 @@
   {
     "id": "moorland-walk",
     "ok": true,
-    "seconds": 243
+    "seconds": 338
   },
   {
     "id": "wetland-vista",
     "ok": true,
-    "seconds": 316
+    "seconds": 208
   },
   {
     "id": "wetland-walk",
     "ok": true,
-    "seconds": 316
+    "seconds": 208
   },
   {
     "id": "beach-vista",

@@ -190,7 +190,7 @@ Angles in degrees, heading clockwise from north, pitch positive up, field of vie
 
 - `savanna-vista` (vista): the highest ground of a stand 100% pure within 10 km; 100% of the land ahead to 14 km is the biome, 444 m of relief, water in view.
 - `savanna-walk` (walk): no road through pure savanna suits the shot: on open ground in the stand, facing its most open level heading (skyline -1.7°).
-- *Style paint-over:* the renderer has the biome's content.
+- *Needs content that does not exist yet* (biome paint-over): flat-topped trees scattered over the grass (the renderer has rare singles only).
 
 ### Tropical seasonal (monsoon) forest
 
@@ -250,7 +250,7 @@ Angles in degrees, heading clockwise from north, pitch positive up, field of vie
 
 - `rocky-desert-vista` (vista): the highest ground of a stand 85% pure within 10 km; 96% of the land ahead to 14 km is the biome, 603 m of relief, water in view.
 - `rocky-desert-walk` (walk): no road through pure rocky desert suits the shot: on open ground in the stand, facing its most open level heading (skyline -4.7°).
-- *Style paint-over:* the renderer has the biome's content.
+- *Needs content that does not exist yet* (biome paint-over): faceted bare-rock ranges and boulder fields (its relief draws as smooth ochre slopes).
 
 ### Red rock desert
 
@@ -290,7 +290,7 @@ Angles in degrees, heading clockwise from north, pitch positive up, field of vie
 
 - `wetland-vista` (vista): the highest ground of a stand 97% pure within 10 km; 100% of the land ahead to 14 km is the biome, 15 m of relief, water in view, its marsh ahead.
 - `wetland-walk` (walk): no road through pure wetland suits the shot: on open ground in the stand, facing its most open level heading (skyline -0.2°), its marsh round the eye.
-- *Style paint-over:* the renderer has the biome's content.
+- *Needs content that does not exist yet* (biome paint-over): reed beds, pools and channels that read at eye height (the marsh cover draws as meadow with sedge).
 
 ### Beach (tile cover)
 

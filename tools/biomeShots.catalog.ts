@@ -184,7 +184,7 @@ export const BIOME_CATALOG: BiomeEntry[] = [
     source: 'src/world/biomes.ts; visual-style Tree Kit (acacia), Savanna shades',
     look: 'Golden grass plains dotted with flat-topped acacias and lone great trees, under towering afternoon clouds, with inselbergs on the horizon. It feels open, warm and alive, a land of herds, watering holes and long golden evenings.',
     weather: { vista: 'fair', walk: 'fair' },
-    missing: [],
+    missing: ['flat-topped trees scattered over the grass (the renderer has rare singles only)'],
   },
   {
     slug: 'tropical-seasonal-forest',
@@ -273,7 +273,9 @@ export const BIOME_CATALOG: BiomeEntry[] = [
     source: 'src/world/biomes.ts; visual-style Layered rock, Rock in the paint',
     look: 'Stony plains of brown and rust gravel under bare, faceted ranges, with dry washes, boulder fields and heat haze. It is stark and sunlit, a land that shows its bones and rewards whoever knows its springs.',
     weather: { vista: 'clear', walk: 'clear' },
-    missing: [],
+    missing: [
+      'faceted bare-rock ranges and boulder fields (its relief draws as smooth ochre slopes)',
+    ],
   },
   {
     slug: 'red-rock-desert',
@@ -332,7 +334,9 @@ export const BIOME_CATALOG: BiomeEntry[] = [
     source: 'src/world/biomes.ts (flat, wet, low); visual-style Wetlands and Marsh',
     look: 'Flat green fen and reed beds threaded by slow channels and dark pools reflecting the sky, with willows and alders on the drier islands. It is still and soft, alive with birds, and turns eerie in mist.',
     weather: { vista: 'fair', walk: 'fair' },
-    missing: [],
+    missing: [
+      'reed beds, pools and channels that read at eye height (the marsh cover draws as meadow with sedge)',
+    ],
   },
   {
     slug: 'beach',
