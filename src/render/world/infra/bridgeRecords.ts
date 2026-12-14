@@ -21,7 +21,7 @@ import {
   structureRuns,
 } from '../../../world/networks/alignments';
 import type { Alignments, NetworkBridges } from '../../../world/networks/alignments';
-import { CLASS_KEYS, CROSSING_FIELDS, UNROUTED } from '../../../world/networks/link';
+import { CLASS_KEYS, CROSSING_FIELDS, NETWORK, UNROUTED } from '../../../world/networks/link';
 import { FORMATION_HALF_WIDTH } from '../../../world/networks/pieces';
 import { BRIDGE_KIND_NAMES, BridgeKind } from '../../../world/graph/graph';
 import { archCount } from '../../../world/graph/bridges';
@@ -89,6 +89,10 @@ export function bridgeRecords(al: Alignments, nb: NetworkBridges | null = null):
   const main = CLASS_KEYS.indexOf('main');
   for (let c = 0; c < al.crossingLink.length; c++) {
     const k = al.crossingLink[c]!;
+    // A path's footbridge is not a road bridge (WP-2.6, D-066): the record
+    // carries it, but the road kit does not draw it — its model comes with
+    // the paths' marks.
+    if (al.network[k] === NETWORK.Path) continue;
     const o = c * CROSSING_FIELDS;
     p.set(al.crossings[o + 1]!, al.crossings[o + 2]!, al.crossings[o + 3]!);
     // The run of bridge points nearest the crossing.
