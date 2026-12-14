@@ -1309,7 +1309,7 @@ async function main(): Promise<void> {
       const edits = terrainEditsFor({
         radius: params.radius,
         channels: riverIndex,
-        corridors: alignments ? alignmentCorridors(alignments) : [],
+        corridors: alignments ? alignmentCorridors(alignments, params.seed) : [],
         mouths: alignments ? mouthTerraform(alignments) : [],
         bores: alignments ? boreHolds(tunnelRecords(alignments)) : undefined,
         interiors: alignments
@@ -1363,7 +1363,7 @@ async function main(): Promise<void> {
       editsView?.dispose();
       editsView =
         editsDebugWanted && alignments
-          ? new EditsDebugView(globe, alignments, params.radius)
+          ? new EditsDebugView(globe, alignments, params.radius, params.seed)
           : null;
       globe.bridges.setAlignments(alignments, {
         road: gw.graph.bridges,

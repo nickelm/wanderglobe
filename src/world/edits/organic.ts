@@ -1,0 +1,235 @@
+/**
+ * Organic earthworks (P-042's _Organic forms_, D-492, WP-2.94a): the figures that make a road's
+ * banks read as soil rather than a model, and a road's age (D-508). The stack (stack.ts) draws
+ * the shapes analytically from an operator's `Shoulder.organic`; this module holds the figures,
+ * the wave both twins evaluate, and the draw of a road's age and its phases.
+ *
+ * Beside a corridor's formation, at the offset x beyond its edge and the station s:
+ *
+ * - **The edge** widens by 0 to `edge` m along the station (never narrows, so the road keeps its
+ *   width: P-042's ±0.3 m, one-sided).
+ * - **The outline** is warped by ±`warp` m along the station, eased in over `3 × warp` m from the
+ *   edge, so the catch line wanders while the formation's edge stays put.
+ * - **The banks' runs** vary by ±`runNoise` of the run along the station (P-042: ±25% over 40 to
+ *   80 m), so a cutting is steeper in places and gentler in others.
+ * - **The formation's corner** (a fill's crest at the road, a cut's foot) rounds over `round` m.
+ * - **The toe and the crest** (where a bank meets the ground) round by P-042's smooth max and min,
+ *   radius `toe` and `crest` (m of height), eased toward twice the bank's height there (2hk /
+ *   (2h + k)), so the rounding never reaches the road.
+ *
+ * An old road's earthworks are softer (D-492, D-508): its radii grow by `1 + 2 · age`, its runs by
+ * `1 + AGE.run · age`. The settle pass, the vegetation on old banks and the rock's own runs are
+ * WP-2.94b's and WP-2.95's.
+ */
+import { rng } from '../../core/rng';
+import type { WorldSeed } from '../../core/rng';
+
+/** The organic shape of one operator's shoulder, as its record carries it (stack.ts). */
+export interface ShoulderShape {
+  /** Smooth-min radius at a cut's crest (m of height). */
+  crest: number;
+  /** Smooth-max radius at a fill's toe (m of height). */
+  toe: number;
+  /** The formation's corner rounded over this many m. */
+  round: number;
+  /** ± share of the runs along the station, over `runWave` m. */
+  runNoise: number;
+  runWave: number;
+  /** ± m of warp on the shoulder's outline, over `warpWave` m. */
+  warp: number;
+  warpWave: number;
+  /** The formation's edge widened by 0 to this many m, over `edgeWave` m. */
+  edge: number;
+  edgeWave: number;
+  /** Phases (cycles) of the runs', the outline's and the edge's waves. */
+  phase: readonly [number, number, number];
+}
+
+/** The figures (tuning values; P-042's _Organic forms_, D-572). */
+export const ORGANIC = {
+  crest: 2,
+  toe: 2.5,
+  round: 1,
+  runNoise: 0.25,
+  /** The runs' wavelength is drawn per road between these (m). */
+  runWave: [40, 80] as const,
+  /** The outline's warp and its wavelength are drawn per road between these (m). */
+  warp: [1, 3] as const,
+  warpWave: [10, 25] as const,
+  edge: 0.3,
+  edgeWave: 12,
+  /** The outline's warp eases in over this many times its amplitude from the edge. */
+  warpRamp: 3,
+  /** The second octave's wavelength (a share of the first) and its weight. */
+  octave: 0.37,
+  octaveWeight: 0.35,
+} as const;
+
+/** What age does (D-492, D-573): radii × (1 + `radius` · age), runs × (1 + `run` · age). */
+export const AGE = {
+  radius: 2,
+  run: 0.4,
+  /** A road's age is drawn per class between these (D-508: great roads old, tracks of any age). */
+  byPriority: {
+    4: [0.5, 1],
+    2: [0.3, 0.9],
+    1: [0.2, 0.8],
+  } as Readonly<Record<number, readonly [number, number]>>,
+  /** Every other class: any age. */
+  other: [0, 1] as const,
+};
+
+/**
+ * The wave both twins evaluate (no `sin`, so float32 and float64 agree to their rounding): a
+ * triangle of period 1 through −1 and 1, eased by t · (3 − t²) / 2, smooth (C¹) everywhere.
+ */
+export function wave(x: number): number {
+  const u = x - Math.floor(x);
+  const t = 1 - 4 * Math.abs(u - 0.5);
+  return t * (1.5 - 0.5 * t * t);
+}
+
+/** Two octaves of `wave` at station `s` (m), wavelength `len` (m) and phase `phase` (cycles): ±1. */
+export function organicNoise(s: number, len: number, phase: number): number {
+  const a = wave(s / len + phase);
+  const b = wave(s / (len * ORGANIC.octave) + 3 * phase + 0.5);
+  return (1 - ORGANIC.octaveWeight) * a + ORGANIC.octaveWeight * b;
+}
+
+/** C¹ rounding of the corner at 0 over `r` m: x²/(2r) below r, x − r/2 beyond. */
+export function softCorner(x: number, r: number): number {
+  if (!(r > 0)) return x;
+  return x < r ? (x * x) / (2 * r) : x - r / 2;
+}
+
+/** A road's organic draw: its age and its waves' phases and wavelengths. */
+export interface RoadOrganic {
+  age: number;
+  phase: readonly [number, number, number];
+  runWave: number;
+  warp: number;
+  warpWave: number;
+}
+
+/**
+ * The organic draw of every link (D-508, D-573): `rng(seed, 'edits').fork('age')`, one sub-stream
+ * per link, the age from the link's class (its corridor priority) and the waves' phases and
+ * wavelengths. A pure function of the seed, the link and its class.
+ */
+export function roadOrganic(seed: WorldSeed, link: number, priority: number): RoadOrganic {
+  const r = rng(seed, 'edits').fork('age').fork(String(link));
+  const [a0, a1] = AGE.byPriority[priority] ?? AGE.other;
+  const age = a0 + (a1 - a0) * r.nextFloat();
+  const phase = [r.nextFloat(), r.nextFloat(), r.nextFloat()] as const;
+  const lerp = (x: readonly [number, number], u: number) => x[0] + (x[1] - x[0]) * u;
+  return {
+    age,
+    phase,
+    runWave: lerp(ORGANIC.runWave, r.nextFloat()),
+    warp: lerp(ORGANIC.warp, r.nextFloat()),
+    warpWave: lerp(ORGANIC.warpWave, r.nextFloat()),
+  };
+}
+
+/** A road's shoulder shape from its draw: the figures, the radii grown by its age. */
+export function shoulderShape(o: RoadOrganic): ShoulderShape {
+  const soft = 1 + AGE.radius * o.age;
+  return {
+    crest: ORGANIC.crest * soft,
+    toe: ORGANIC.toe * soft,
+    round: ORGANIC.round * soft,
+    runNoise: ORGANIC.runNoise,
+    runWave: o.runWave,
+    warp: o.warp,
+    warpWave: o.warpWave,
+    edge: ORGANIC.edge,
+    edgeWave: ORGANIC.edgeWave,
+    phase: o.phase,
+  };
+}
+
+/** Values of a shape in an operator's record (stack.ts, OP_HEAD): see `shapeRecord`. */
+export const SHAPE_WORDS = 12;
+
+/**
+ * A shape as its record's values: crest, toe, round, run noise, run wavelength, warp, warp
+ * wavelength, edge, edge wavelength, and the three phases; all zero for no shape (the run
+ * wavelength 0 marks it).
+ */
+export function shapeRecord(sh: ShoulderShape | undefined): number[] {
+  if (!sh) return new Array<number>(SHAPE_WORDS).fill(0);
+  return [
+    sh.crest,
+    sh.toe,
+    sh.round,
+    sh.runNoise,
+    sh.runWave,
+    sh.warp,
+    sh.warpWave,
+    sh.edge,
+    sh.edgeWave,
+    sh.phase[0],
+    sh.phase[1],
+    sh.phase[2],
+  ];
+}
+
+/**
+ * The organic target of a profile's shoulder from the shape's record at `rec[at]` (both twins:
+ * stack.ts's `targetOf`, gpuEdits.ts's `eTarget`): beyond the widened edge, the bank's offset
+ * warped and rounded, the runs varied, the toe and the crest smoothed. `sd` is the signed
+ * distance from the formation's edge (m, > 0 beside it), `s` the station, `z` the design, `e` the
+ * ground so far, `fill` and `cut` the runs.
+ */
+export function organicShoulder(
+  rec: ArrayLike<number>,
+  at: number,
+  fill: number,
+  cut: number,
+  sd: number,
+  s: number,
+  z: number,
+  e: number,
+): number {
+  const x = sd - rec[at + 7]! * (0.5 + 0.5 * organicNoise(s, rec[at + 8]!, rec[at + 11]!));
+  if (!(x > 0)) return z;
+  const warp = rec[at + 5]!;
+  const w =
+    warp * organicNoise(s, rec[at + 6]!, rec[at + 10]!) * smoothstep(0, ORGANIC.warpRamp * warp, x);
+  const b = softCorner(x + w, rec[at + 2]!);
+  const n = 1 + rec[at + 3]! * organicNoise(s, rec[at + 4]!, rec[at + 9]!);
+  const down = b / (fill * n);
+  const up = b / (cut * n);
+  return smin(smax(e, z - down, ease(rec[at + 1]!, down)), z + up, ease(rec[at]!, up));
+}
+
+/** A smooth radius `k` eased toward a bank `h` m high: 2hk / (2h + k), never more than 2h, so
+ * the rounding (at most a quarter of the radius) never reaches halfway to the road. */
+function ease(k: number, h: number): number {
+  return k > 0 ? (2 * h * k) / (2 * h + k) : 0;
+}
+
+function smoothstep(a: number, b: number, x: number): number {
+  if (b <= a) return x < a ? 0 : 1;
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+}
+
+function smax(a: number, b: number, k: number): number {
+  if (k <= 0) return Math.max(a, b);
+  const q = Math.max(k - Math.abs(a - b), 0);
+  return Math.max(a, b) + (q * q) / (4 * k);
+}
+
+function smin(a: number, b: number, k: number): number {
+  return -smax(-a, -b, k);
+}
+
+/**
+ * How much farther than its plain banks an organic shoulder can reach (m): the runs' share of the
+ * bank's width `bank` (m), the edge, the warp, half the corner's rounding and the toe's run.
+ */
+export function organicReach(sh: ShoulderShape, bank: number, fill: number): number {
+  const n = 1 + sh.runNoise;
+  return bank * (n - 1) + sh.edge + sh.warp + sh.round / 2 + sh.toe * fill * n;
+}

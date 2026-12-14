@@ -99,7 +99,7 @@ it('times the edited tiles', async () => {
   const edits = terrainEditsFor({
     radius: R,
     channels: riverIndex,
-    corridors: alignmentCorridors(al),
+    corridors: alignmentCorridors(al, params.seed),
     mouths: mouthTerraform(al),
     bores: boreHolds(records),
     interiors: tunnelInteriors(records, R),

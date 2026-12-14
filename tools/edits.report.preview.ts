@@ -136,12 +136,12 @@ it(
     });
     const records = tunnelRecords(al);
     // The corridors alone, to tell a step the corridors make from one the later edits make.
-    const corridorsOnly = terrainEditsFor({ radius: R, corridors: alignmentCorridors(al) });
+    const corridorsOnly = terrainEditsFor({ radius: R, corridors: alignmentCorridors(al, params.seed) });
     const holes = tunnelMouthSegments(records, R);
     const edits = terrainEditsFor({
       radius: R,
       channels: riverIndex,
-      corridors: alignmentCorridors(al),
+      corridors: alignmentCorridors(al, params.seed),
       mouths: mouthTerraform(al),
       bores: boreHolds(records),
       interiors: tunnelInteriors(records, R),

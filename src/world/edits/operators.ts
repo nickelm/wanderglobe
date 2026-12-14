@@ -11,6 +11,7 @@ import type { BoreHoldEdit } from './boreHold';
 import type { CorridorEdit } from './corridor';
 import { TERRAFORM } from './mouth';
 import type { MouthEdit } from './mouth';
+import { AGE, organicReach, shoulderShape } from './organic';
 import type { PadEdit } from './pad';
 import { LAYER } from './stack';
 import type { EditOperator } from './stack';
@@ -32,11 +33,28 @@ const MOUTH_PRIORITY = 8;
  * keeps its weight `CATCH_EXTEND` m further (D-519). A mouth's cone keeps the old fade: its
  * hillside belongs to the mouth's terraform (layer 3), which grades it to the portal. Both are
  * beds (D-569): within the half-width the design holds over every other corridor's reach.
+ *
+ * A road's corridor with an organic draw (`c.organic`, D-492, D-573, WP-2.94a) takes the organic
+ * shoulder (organic.ts): its runs lengthened by its age, its banks rounded, varied and warped,
+ * its reach grown by as much as they can carry the banks further. A mouth's cone keeps the plain
+ * banks (D-572): its face and the cutting box are fitted to them until the seams (WP-2.96).
  */
 export function corridorOperator(c: CorridorEdit, ref: number): EditOperator {
   const n = c.elevation.length;
-  const fade = Math.min(c.fade, c.reach - c.halfWidth);
   const mouth = c.priority >= MOUTH_PRIORITY;
+  const draw = mouth ? undefined : c.organic;
+  const organic = draw && shoulderShape(draw);
+  const age = draw?.age ?? 0;
+  const older = 1 + AGE.run * age;
+  const fillRun = c.fillRun * older;
+  const cutRun = c.cutRun * older;
+  // The banks' share of the reach (the aligner's: the deepest bank's width, the fade and 2 m),
+  // grown by the age's runs and the organic shape's reach.
+  const fade0 = Math.min(c.fade, c.reach - c.halfWidth);
+  const bank = Math.max(0, c.reach - c.halfWidth - fade0 - 2);
+  const grow = organic ? bank * (older - 1) + organicReach(organic, bank * older, fillRun) : 0;
+  const reach = c.reach + grow;
+  const fade = Math.min(c.fade, reach - c.halfWidth);
   return {
     layer: LAYER.formation,
     priority: c.priority,
@@ -48,13 +66,15 @@ export function corridorOperator(c: CorridorEdit, ref: number): EditOperator {
     },
     target: { kind: 'profile', z: c.elevation, extend: c.extend },
     blend: 'set',
-    falloff: { inner: c.reach - fade - c.halfWidth, outer: c.reach - c.halfWidth },
+    falloff: { inner: reach - fade - c.halfWidth, outer: reach - c.halfWidth },
     shoulder: {
-      fillRun: c.fillRun,
-      cutRun: c.cutRun,
+      fillRun,
+      cutRun,
       catchExtend: mouth ? 0 : CATCH_EXTEND,
       catchFade: Math.max(fade, 1),
+      ...(organic ? { organic } : {}),
     },
+    ...(draw ? { age } : {}),
     cover: 'edge',
     // Its design holds within its half-width over every other corridor's reach (D-569); a mouth's
     // cone holds on past its apex to the portal's face, where its design runs on.

@@ -93,7 +93,7 @@ it('walks the longest tunnel end to end', { timeout: 3_600_000 }, async () => {
   const edits = terrainEditsFor({
     radius: R,
     channels: rivers,
-    corridors: alignmentCorridors(al),
+    corridors: alignmentCorridors(al, params.seed),
     mouths: mouthTerraform(al),
     bores: boreHolds(records),
     interiors: tunnelInteriors(records, R),

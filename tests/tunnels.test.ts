@@ -68,7 +68,7 @@ const LONG: SampleRoad = {
 
 /** The edited terrain's height (m) at a unit direction: the ground under the corridor edits. */
 function editedHeight(al: Alignments, road: SampleRoad, d: Vec3d, x: number, y: number): number {
-  const corridors = alignmentCorridors(al);
+  const corridors = alignmentCorridors(al, null);
   const seg = corridorSegments(corridors);
   const ids: number[][] = corridors.map(() => []);
   for (let s = 0; s < seg.length / CORRIDOR_SEGMENT_FIELDS; s++)
@@ -581,7 +581,7 @@ describe('mouth corridors', () => {
       reach: 40,
       priority: CLASS_PRIORITY.main,
     };
-    const all = alignmentCorridors(al);
+    const all = alignmentCorridors(al, null);
     const ground = (corridors: typeof all) => {
       const edits = terrainEditsFor({ radius: R, corridors: [...corridors, neighbor] });
       const at = (k: number) => {
@@ -620,7 +620,7 @@ describe('mouths facing each other', () => {
     expect(mouths[1]!.approach).toBeLessThan(gap / 2 + 10);
     expect(mouths[2]!.approach).toBeLessThan(gap / 2 + 10);
     expect(mouths[0]!.approach).toBe(MOUTH.approach);
-    const edits = terrainEditsFor({ radius: R, corridors: alignmentCorridors(al) });
+    const edits = terrainEditsFor({ radius: R, corridors: alignmentCorridors(al, null) });
     for (const t of recs)
       for (const [face, dir] of [
         [t.portals[0], 1],

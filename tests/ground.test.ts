@@ -31,7 +31,7 @@ import { walkTunnel } from './helpers/tunnelWalk';
 
 /** The terrain of a sample road: its ground under the corridor edits, as the one height function. */
 function surfaceOf(al: Alignments, road: SampleRoad): (d: Readonly<Vec3d>) => number {
-  const corridors = alignmentCorridors(al);
+  const corridors = alignmentCorridors(al, null);
   const seg = corridorSegments(corridors);
   const ids: number[][] = corridors.map(() => []);
   for (let s = 0; s < seg.length / CORRIDOR_SEGMENT_FIELDS; s++)

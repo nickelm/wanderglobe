@@ -144,7 +144,7 @@ export async function benchScene(gpu: GpuContext, o: BenchSceneOptions): Promise
     edits: terrainEditsFor({
       radius: params.radius,
       channels: riverIndex,
-      corridors: alignments ? alignmentCorridors(alignments) : [],
+      corridors: alignments ? alignmentCorridors(alignments, params.seed) : [],
       mouths: alignments ? mouthTerraform(alignments) : [],
       bores: alignments ? boreHolds(tunnelRecords(alignments)) : undefined,
       interiors: alignments ? tunnelInteriors(tunnelRecords(alignments), params.radius) : undefined,

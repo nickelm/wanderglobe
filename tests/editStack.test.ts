@@ -223,7 +223,7 @@ describe('the edit stack reproduces the old edit kinds (WP-2.92)', () => {
   it("a road's mouth cones over its corridor, with the grade run on past the apex", () => {
     for (const sample of [STRAIGHT, WINDING]) {
       const al = sampleAlignments(sample);
-      const corridors = alignmentCorridors(al);
+      const corridors = alignmentCorridors(al, null);
       const [s, l] = both({ radius: R, corridors });
       const r = worstOver(
         s,
@@ -298,7 +298,7 @@ describe('the edit stack reproduces the old edit kinds (WP-2.92)', () => {
       const al = sampleAlignments(sample);
       const mouths = mouthTerraform(al);
       expect(mouths.length).toBe(2);
-      for (const corridors of [[], alignmentCorridors(al)]) {
+      for (const corridors of [[], alignmentCorridors(al, null)]) {
         const [s, l] = both({ radius: R, mouths, corridors });
         const r = worstOver(
           s,
@@ -377,7 +377,7 @@ describe('the edit stack reproduces the old edit kinds (WP-2.92)', () => {
       const al = sampleAlignments(sample);
       const o = {
         radius: R,
-        corridors: alignmentCorridors(al),
+        corridors: alignmentCorridors(al, null),
         mouths: mouthTerraform(al),
         bores: boreHolds(tunnelRecords(al)),
       };

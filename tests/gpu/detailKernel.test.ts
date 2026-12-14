@@ -54,7 +54,13 @@ import { decodeStrata, TileSynthesizer } from '../../src/world/gpu/tileSynth';
 import { bedSlopeTable } from '../../src/world/geology/layeredRock';
 import type { TileData } from '../../src/world/gpu/tileSynth';
 import { TilePagePool, TileSamplePool } from '../../src/world/gpu/tilePages';
-import { corridorOperator, LAYER, offsetPoint, TerrainEdits } from '../../src/world/edits';
+import {
+  corridorOperator,
+  LAYER,
+  offsetPoint,
+  roadOrganic,
+  TerrainEdits,
+} from '../../src/world/edits';
 import type { EditOperator } from '../../src/world/edits';
 import type { ChannelSource } from '../../src/world/edits';
 import type { BoreHoldEdit } from '../../src/world/edits/boreHold';
@@ -581,6 +587,53 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
     expect(moved).toBeGreaterThan(100);
     console.log(
       `beds: ${moved} vertices moved, the largest difference ${(worst * 1000).toFixed(2)} mm`,
+    );
+  });
+
+  it('writes the organic shoulders as the CPU twin: rounded, varied, warped, aged (WP-2.94a)', async () => {
+    const top = peak();
+    const [data] = await load([tileForDirection(top, 6)]);
+    const line = (heading: number, across: number, len: number, dz: number) => {
+      const a = offsetPoint(top, heading, -len / 2, across, R);
+      const b = offsetPoint(top, heading, len / 2, across, R);
+      return {
+        points: Float64Array.from([a.x, a.y, a.z, b.x, b.y, b.z]),
+        elevation: Float64Array.from([dataHeight(data!, a) + dz, dataHeight(data!, b) + dz]),
+      };
+    };
+    const banks = { fillRun: 1.5, cutRun: 1, fade: 10 };
+    // A cutting of a young track and an embankment of an old main road, near the peak.
+    const plain = [
+      { ...line(0.7, 0, 900, -9), ...banks, halfWidth: 4, reach: 40, priority: 0 },
+      { ...line(0.7 + 1.4, 60, 900, 7), ...banks, halfWidth: 3, reach: 35, priority: 4 },
+    ];
+    const organic = plain.map((c, i) => ({
+      ...c,
+      organic: { ...roadOrganic(1983, i, c.priority), age: i === 0 ? 0 : 1 },
+    }));
+    const edits = new TerrainEdits({ radius: R, corridors: organic });
+    const flat = new TerrainEdits({ radius: R, corridors: plain });
+    let worst = 0;
+    let moved = 0;
+    for (const l of [9, 10, 11, 12]) {
+      const t = tileForDirection(offsetPoint(top, 0.7, 20, 8, R), l);
+      const { cpu, slot, m } = await both(t, data!, 0, null, edits, null);
+      worst = Math.max(worst, compare(t, cpu, slot));
+      const opts: MeshOptions = {
+        radius: R,
+        reliefScale: params.reliefScale,
+        mode: 'biome',
+        detail,
+        lakeShore: true,
+      };
+      const before = buildTileMesh(t, { data: data!, parentData: null }, { ...opts, edits: flat });
+      for (let v = 0; v < CUT_VERTICES; v++)
+        if (Math.abs(m.height[v]! - before.height[v]!) > 0.1) moved++;
+    }
+    // The organic shapes moved the banks, and the GPU follows the CPU there.
+    expect(moved).toBeGreaterThan(100);
+    console.log(
+      `organic: ${moved} vertices moved, the largest difference ${(worst * 1000).toFixed(2)} mm`,
     );
   });
 

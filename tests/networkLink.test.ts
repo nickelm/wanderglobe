@@ -111,7 +111,7 @@ describe('links', () => {
     expect(al.offsets[1]! - al.offsets[0]!).toBe(n);
     for (const i of [0, n >> 1, n - 1])
       expect(alignedPoint(al, 0, al.offsets[0]! + i).distanceTo(at(i)) * R).toBeLessThan(0.05);
-    const corridors = alignmentCorridors(al);
+    const corridors = alignmentCorridors(al, null);
     expect(corridors.length).toBeGreaterThan(0);
     const edits = new TerrainEdits({ radius: R, corridors });
     // On the formation, the edited ground is the design elevation.
@@ -194,7 +194,7 @@ describe('structures', () => {
       expect(site.arches).toBe(archCount(site.span));
     }
     // No corridor edit is built on the arches.
-    const edits = new TerrainEdits({ radius: R, corridors: alignmentCorridors(al) });
+    const edits = new TerrainEdits({ radius: R, corridors: alignmentCorridors(al, null) });
     const mid = sites[0]!;
     const i = (mid.i0 + mid.i1) >> 1;
     const q = alignedPoint(al, 0, i);
@@ -238,7 +238,7 @@ describe('rivers', () => {
     const al = packAlignments([link], R, { ms: 0, tiles: 0 });
     expect(al.crossings.length).toBe(CROSSING_FIELDS);
     expect(al.crossingLink[0]).toBe(0);
-    const edits = new TerrainEdits({ radius: R, corridors: alignmentCorridors(al) });
+    const edits = new TerrainEdits({ radius: R, corridors: alignmentCorridors(al, null) });
     const p = new Vec3d(al.crossings[1]!, al.crossings[2]!, al.crossings[3]!);
     // The ground under the bridge is the ground, not a formation at deck height.
     expect(edits.apply(p, 50)).toBe(50);

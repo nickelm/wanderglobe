@@ -74,6 +74,8 @@ import { Vec3d } from '../../core/vec3d';
 import { channelHold, channelsForTile } from './channels';
 import type { ChannelSource } from './channels';
 import { localFrame } from './frame';
+import { organicShoulder, SHAPE_WORDS, shapeRecord } from './organic';
+import type { ShoulderShape } from './organic';
 
 /** The five layers, in the order the stack applies them. */
 export const LAYER = { landform: 1, formation: 2, grading: 3, hold: 4, protection: 5 } as const;
@@ -166,6 +168,9 @@ export interface Shoulder {
   catchExtend?: number;
   /** The fade past the catch line's extension (m). */
   catchFade?: number;
+  /** The organic shape (organic.ts, D-492, WP-2.94a): rounded crests and toes, runs varying
+   * along the station, a warped outline and a widened edge; none keeps the plain banks. */
+  organic?: ShoulderShape;
 }
 
 export interface EditOperator {
@@ -190,6 +195,8 @@ export interface EditOperator {
    * formation's reach (the beds' hold, D-569), easing out past its free ends; `runOn`: past its
    * ends too, where its design runs on (a mouth's cone to the portal's face). */
   bed?: boolean | 'runOn';
+  /** 0 fresh to 1 old (D-508): what made the shoulder's shape (organic.ts); not in the record. */
+  age?: number;
 }
 
 /**
@@ -248,13 +255,18 @@ export const COVER_CODE = { none: 0, edge: 1, weight: 2 } as const;
  * An operator's header (OP_HEAD values): footprint, blend, priority, count (segments or ring
  * corners), falloff inner, outer, curve (0 smooth, 1 smoother), k, target kind, fill run,
  * cut run (0: no shoulder), the catch's outer edge, its fade, the ramp's from, to and length
- * (length 0: none), cover, bed (1: the beds' hold, D-569; 2: run on past the ends); then OP_PARAMS target values: plane z, tilt along, tilt across /
+ * (length 0: none), cover, bed (1: the beds' hold, D-569; 2: run on past the ends), and the
+ * shoulder's organic shape (SHAPE_WORDS values, organic.ts's `shapeRecord`: crest, toe, round,
+ * run noise, run wavelength, warp, warp wavelength, edge, edge wavelength, three phases; the run
+ * wavelength 0 for none); then OP_PARAMS target values: plane z, tilt along, tilt across /
  * offset delta / cone z, flat, across, along, back, ahead; then, for the footprints other
  * than splines, OP_GEOMETRY values: the center (unit direction), the frame's along and
  * across unit tangents, four shape values (polygon: corner radius; disc: radius, radius
  * along; capsule: length, radius), then the polygon's ring.
  */
-export const OP_HEAD = 18;
+export const OP_HEAD = 18 + SHAPE_WORDS;
+/** Where an operator's organic shape starts in its record (WP-2.94a). */
+export const OP_SHAPE = 18;
 export const OP_PARAMS = 6;
 export const OP_GEOMETRY = 13;
 
@@ -457,6 +469,7 @@ export class EditStack {
       op.ramp?.length ?? 0,
       COVER_CODE[op.cover ?? 'none'],
       op.bed === 'runOn' ? 2 : op.bed ? 1 : 0,
+      ...shapeRecord(sh?.organic),
     ];
     const params = [0, 0, 0, 0, 0, 0];
     if (t.kind === 'plane') params.splice(0, 3, t.z, t.tilt?.[0] ?? 0, t.tilt?.[1] ?? 0);
@@ -908,9 +921,13 @@ export class EditStack {
     const tk = ops[o + 8]!;
     const fill = ops[o + 9]!;
     const cut = ops[o + 10]!;
+    const organic = ops[o + OP_SHAPE + 4]! > 0;
     const targetOf = (g: Near): number => {
       if (tk === TARGET_CODE.profile) {
-        if (g.sd > 0 && fill > 0) return Math.min(Math.max(e, g.z - g.sd / fill), g.z + g.sd / cut);
+        if (g.sd > 0 && fill > 0) {
+          if (organic) return organicShoulder(ops, o + OP_SHAPE, fill, cut, g.sd, g.s, g.z, e);
+          return Math.min(Math.max(e, g.z - g.sd / fill), g.z + g.sd / cut);
+        }
         return g.z;
       }
       return tk === TARGET_CODE.offset ? e + ops[o + OP_HEAD]! : base;
@@ -1322,4 +1339,14 @@ export function validateOperator(op: EditOperator): void {
       op.priority >= BED.top)
   )
     throw new Error('edit stack: a bed is a formation spline with a profile below BED.top');
+  const sh = op.shoulder?.organic;
+  if (
+    sh &&
+    (op.footprint.kind !== 'spline' ||
+      op.target.kind !== 'profile' ||
+      !(sh.runWave > 0 && sh.warpWave > 0 && sh.edgeWave > 0) ||
+      !(sh.crest >= 0 && sh.toe >= 0 && sh.round >= 0 && sh.warp >= 0 && sh.edge >= 0) ||
+      !(sh.runNoise >= 0 && sh.runNoise < 1))
+  )
+    throw new Error("edit stack: an organic shoulder is a profile spline's, with positive waves");
 }

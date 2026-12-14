@@ -20,6 +20,7 @@
  */
 import { Vec3d } from '../../core/vec3d';
 import type { EditSurfaces } from '../edits/checks';
+import type { WorldSeed } from '../../core/rng';
 import type { CorridorEdit } from '../edits/corridor';
 import { OPENING, OPENING_FIELDS } from '../edits/openings';
 import type { Openings } from '../edits/openings';
@@ -96,8 +97,9 @@ export class EditsDebug {
   constructor(
     al: Alignments,
     private readonly radius: number,
+    seed: WorldSeed | null,
   ) {
-    this.corridors = alignmentCorridors(al);
+    this.corridors = alignmentCorridors(al, seed);
     const records = tunnelRecords(al);
     this.openings = tunnelMouthSegments(records, radius);
     this.holds = boreHolds(records);

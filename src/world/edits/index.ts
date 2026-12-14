@@ -36,6 +36,17 @@ export {
   PAD_PRIORITY,
   padOperator,
 } from './operators';
+export {
+  AGE,
+  ORGANIC,
+  organicNoise,
+  organicShoulder,
+  roadOrganic,
+  shapeRecord,
+  shoulderShape,
+  wave,
+} from './organic';
+export type { RoadOrganic, ShoulderShape } from './organic';
 export type { EditFn, TerrainEditsOptions, TileEditLists } from './terrainEdits';
 export { EDITS_FLAT_WGSL, EDITS_WGSL, packAnchorEdits } from './gpuEdits';
 export type { AnchorEdits, PackFilter } from './gpuEdits';

@@ -52,7 +52,7 @@ it('marches the ray against the raw and the edited ground', async () => {
   const edits = terrainEditsFor({
     radius: params.radius,
     channels: riverIndex,
-    corridors: alignmentCorridors(al),
+    corridors: alignmentCorridors(al, params.seed),
     mouths: mouthTerraform(al),
     bores: boreHolds(tunnelRecords(al)),
     interiors: tunnelInteriors(tunnelRecords(al), params.radius),

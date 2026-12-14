@@ -279,7 +279,7 @@ it('aligns the network of a world', async () => {
   }
   if (env.ROWS === '1') console.log(rows.join('\n'));
   const t0 = performance.now();
-  const corridors = alignmentCorridors(al);
+  const corridors = alignmentCorridors(al, params.seed);
   new TerrainEdits({ radius: R, corridors });
   console.log(
     `seed ${built.seed}: ${s.links} links, ${s.km.toFixed(0)} km in ${(al.ms / 1000).toFixed(1)} s ` +

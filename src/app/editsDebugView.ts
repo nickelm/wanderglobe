@@ -4,6 +4,7 @@
  * (spikes and steps on a 1 m raster, `edits/checks.ts`), drawn by the world view's debug layer.
  * It refreshes when the eye has moved `refresh` m or the ground it read was not yet resident.
  */
+import type { WorldSeed } from '../core/rng';
 import { Vec3d } from '../core/vec3d';
 import {
   continuitySteps,
@@ -39,8 +40,9 @@ export class EditsDebugView {
     private readonly scene: WorldScene,
     al: Alignments,
     private readonly radius: number,
+    seed: WorldSeed,
   ) {
-    this.debug = new EditsDebug(al, radius);
+    this.debug = new EditsDebug(al, radius, seed);
     this.holes = tunnelMouthSegments(tunnelRecords(al), radius);
   }
 

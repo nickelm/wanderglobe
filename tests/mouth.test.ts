@@ -17,7 +17,7 @@ import type { SampleRoad } from './helpers/tunnelSample';
 
 /** The terrain of a sample road, as the one height function composes it: corridors, then the mouths. */
 function surfaceOf(al: Alignments, road: SampleRoad, withMouths = true) {
-  const corridors = alignmentCorridors(al);
+  const corridors = alignmentCorridors(al, null);
   const seg = corridorSegments(corridors);
   const ids: number[][] = corridors.map(() => []);
   for (let s = 0; s < seg.length / CORRIDOR_SEGMENT_FIELDS; s++)
@@ -111,7 +111,7 @@ describe('the mouths’ terraform (D-475)', () => {
   it('reads through the one height function (terrainEditsFor, D-111)', () => {
     const edits2 = terrainEditsFor({
       radius: R,
-      corridors: alignmentCorridors(al),
+      corridors: alignmentCorridors(al, null),
       mouths: mouthTerraform(al),
     });
     for (const [x, y] of [
@@ -178,7 +178,7 @@ describe('the mouth meets the graded floor at the face (WP-2.91, D-511)', () => 
   const t = tunnelRecords(al)[0]!;
   const edits = terrainEditsFor({
     radius: R,
-    corridors: alignmentCorridors(al),
+    corridors: alignmentCorridors(al, null),
     mouths: mouthTerraform(al),
   });
   const ground = (d: Readonly<Vec3d>) => {

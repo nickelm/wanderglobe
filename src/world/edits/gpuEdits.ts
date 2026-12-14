@@ -47,9 +47,11 @@ import {
   OP_GEOMETRY,
   OP_HEAD,
   OP_PARAMS,
+  OP_SHAPE,
   SEG_FIELDS,
   TARGET_CODE,
 } from './stack';
+import { ORGANIC } from './organic';
 import type { TerrainEdits, TileEditLists } from './terrainEdits';
 import { NO_SURFACE, RIVER_SEGMENT_FIELDS } from '../riverIndex';
 
@@ -220,10 +222,44 @@ fn eGate(p: vec3f, r: u32, g: ESeg, widen: f32) -> f32 {
   }
   return w;
 }
+// The organic shoulder (organic.ts, WP-2.94a): its wave, two octaves of it, the rounded corner.
+fn eWave(x: f32) -> f32 {
+  let t = 1.0 - 4.0 * abs(x - floor(x) - 0.5);
+  return t * (1.5 - 0.5 * t * t);
+}
+fn eNoise(s: f32, len: f32, phase: f32) -> f32 {
+  return ${f(1 - ORGANIC.octaveWeight)} * eWave(s / len + phase) +
+    ${f(ORGANIC.octaveWeight)} * eWave(s / (len * ${f(ORGANIC.octave)}) + 3.0 * phase + 0.5);
+}
+fn eEase(k: f32, h: f32) -> f32 {
+  if (!(k > 0.0)) { return 0.0; }
+  return 2.0 * h * k / (2.0 * h + k);
+}
+fn eSoft(x: f32, r: f32) -> f32 {
+  if (!(r > 0.0)) { return x; }
+  if (x < r) { return x * x / (2.0 * r); }
+  return x - r / 2.0;
+}
+// organic.ts's organicShoulder over the shape at a = o + OP_SHAPE.
+fn eOrganic(a: u32, fill: f32, cut: f32, sd: f32, s: f32, z: f32, e: f32) -> f32 {
+  let x = sd - jf(a + 7u) * (0.5 + 0.5 * eNoise(s, jf(a + 8u), jf(a + 11u)));
+  if (!(x > 0.0)) { return z; }
+  let warp = jf(a + 5u);
+  let w = warp * eNoise(s, jf(a + 6u), jf(a + 10u)) * eSmooth(0.0, ${f(ORGANIC.warpRamp)} * warp, x);
+  let b = eSoft(x + w, jf(a + 2u));
+  let n = 1.0 + jf(a + 3u) * eNoise(s, jf(a + 4u), jf(a + 9u));
+  let down = b / (fill * n);
+  let up = b / (cut * n);
+  let lo = eSmax(e, z - down, eEase(jf(a + 1u), down));
+  return -eSmax(-lo, -(z + up), eEase(jf(a), up));
+}
 // A candidate's target (EditStack.spline's targetOf).
 fn eTarget(g: ESeg, tk: f32, fill: f32, cut: f32, e: f32, base: f32, o: u32) -> f32 {
   if (tk == ${f(TARGET_CODE.profile)}) {
-    if (g.sd > 0.0 && fill > 0.0) { return min(max(e, g.z - g.sd / fill), g.z + g.sd / cut); }
+    if (g.sd > 0.0 && fill > 0.0) {
+      if (jf(o + ${OP_SHAPE + 4}u) > 0.0) { return eOrganic(o + ${OP_SHAPE}u, fill, cut, g.sd, g.s, g.z, e); }
+      return min(max(e, g.z - g.sd / fill), g.z + g.sd / cut);
+    }
     return g.z;
   }
   if (tk == ${f(TARGET_CODE.offset)}) { return e + jf(o + ${OP_HEAD}u); }

@@ -499,7 +499,9 @@ interface SeamSite {
   heading?: number;
   depth?: number;
 }
-const SEAM_ANGLES = ['road', 'above', 'side', 'back'] as const;
+const SEAM_ANGLES = ['road', 'above', 'side', 'back', 'far', 'farBack'] as const;
+/** The seam angles drawn unless SEAM_ANGLES names others (`far` and `farBack`, WP-2.94a, on request). */
+const SEAM_DEFAULT_ANGLES = ['road', 'above', 'side', 'back'] as const;
 type SeamAngle = (typeof SEAM_ANGLES)[number];
 
 /**
@@ -522,7 +524,7 @@ function seamViews(seed: string): PreviewView[] {
     .filter((s) => words.length === 0 || words.includes(s.name))
     .sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind))
     .slice(0, Number(process.env.SEAMS_MAX ?? 6));
-  const angles = (process.env.SEAM_ANGLES ?? SEAM_ANGLES.join(','))
+  const angles = (process.env.SEAM_ANGLES ?? SEAM_DEFAULT_ANGLES.join(','))
     .split(',')
     .filter((a): a is SeamAngle => (SEAM_ANGLES as readonly string[]).includes(a));
   const times = (process.env.SEAM_TIMES ?? 'noon,low').split(',');
@@ -2883,7 +2885,7 @@ it('renders preview views', async () => {
         : terrainEditsFor({
             radius: params.radius,
             channels: riverIndex,
-            corridors: alignments ? alignmentCorridors(alignments) : [],
+            corridors: alignments ? alignmentCorridors(alignments, params.seed) : [],
             // MOUTHS=0 leaves the mouths' terraform out, for comparison (WP-2.89).
             mouths: alignments && process.env.MOUTHS !== '0' ? mouthTerraform(alignments) : [],
             // BORES=0 leaves the bores' rock holds out, for comparison (WP-2.89).
@@ -3856,7 +3858,7 @@ it('renders preview views', async () => {
   // The edits' debug lines (DEBUG=edits, WP-2.91) over the analytic final surface.
   const editsDebug =
     process.env.DEBUG === 'edits' && alignments && scene.terrain.edits
-      ? new EditsDebug(alignments, params.radius)
+      ? new EditsDebug(alignments, params.radius, params.seed)
       : null;
   const editsTwin =
     editsDebug && scene.terrain.edits ? new EditsTwin(synth, scene.terrain.edits, params) : null;
@@ -3923,6 +3925,10 @@ it('renders preview views', async () => {
     } else if (angle === 'above') {
       eyeDir = at(out, 42);
       alt = target.length() - R + 42;
+    } else if (angle === 'far' || angle === 'farBack') {
+      // From 300 m out along the road, either way (WP-2.94a), 60 m over the site.
+      eyeDir = at(angle === 'far' ? out : out.clone().scale(-1), 300);
+      alt = Math.max(target.length() - R + 60, (await editedGround(eyeDir)) + 20);
     } else if (angle === 'side') {
       eyeDir = at(side, 30);
       alt = Math.max((await editedGround(eyeDir)) + 1.7, floor + 1.7);

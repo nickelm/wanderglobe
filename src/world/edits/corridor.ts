@@ -24,6 +24,7 @@
  * (500 m: 6 cm on the 500 km planet).
  */
 import type { Vec3d } from '../../core/vec3d';
+import type { RoadOrganic } from './organic';
 
 export interface CorridorEdit {
   /** Centerline, unit directions, xyz interleaved (at least two points). */
@@ -48,6 +49,11 @@ export interface CorridorEdit {
    * end's elevation, level.
    */
   extend?: readonly [number, number];
+  /**
+   * The road's organic draw (organic.ts's `roadOrganic`, D-492, D-508, WP-2.94a): its age and its
+   * waves. Absent: the plain banks (and a mouth's cone always keeps them).
+   */
+  organic?: RoadOrganic;
 }
 
 /** Defaults for a corridor's banks: fill 1 : 1.5, cut 1 : 1, fading out over 10 m. */

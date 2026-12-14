@@ -7,8 +7,10 @@
  * link's first point on the sphere): within a few hundred kilometers float32
  * keeps them to centimeters, at half the bytes.
  */
+import type { WorldSeed } from '../../core/rng';
 import { Vec3d } from '../../core/vec3d';
 import { CORRIDOR_BANKS } from '../edits/corridor';
+import { roadOrganic } from '../edits/organic';
 import type { CorridorEdit } from '../edits/corridor';
 import { TERRAFORM } from '../edits/mouth';
 import type { MouthEdit } from '../edits/mouth';
@@ -312,9 +314,11 @@ export function floorGradeIn(al: Alignments, m: TunnelMouth): number {
  * The corridor edits of every link: one per run of points carried on
  * the ground in one class, its banks reaching as far as its deepest cut or
  * fill needs, and one at each tunnel's mouth (`MOUTH`). Unrouted pieces, bridges,
- * arches and tunnels get none.
+ * arches and tunnels get none. Each road's corridor carries its organic draw from the world's
+ * `seed` (its age and its banks' waves, `roadOrganic`, D-508, WP-2.94a), one per link and class;
+ * a null seed keeps the plain banks (the tests of other things).
  */
-export function alignmentCorridors(al: Alignments): CorridorEdit[] {
+export function alignmentCorridors(al: Alignments, seed: WorldSeed | null): CorridorEdit[] {
   const out: CorridorEdit[] = [];
   const p = new Vec3d();
   const run = Math.max(CORRIDOR_BANKS.fillRun, CORRIDOR_BANKS.cutRun);
@@ -353,6 +357,7 @@ export function alignmentCorridors(al: Alignments): CorridorEdit[] {
           ...CORRIDOR_BANKS,
           reach: halfWidth + deep * run + CORRIDOR_BANKS.fade + 2,
           priority: CLASS_PRIORITY[key],
+          ...(seed === null ? {} : { organic: roadOrganic(seed, k, CLASS_PRIORITY[key]) }),
         });
       }
       i = j;

@@ -91,7 +91,7 @@ it('measures the drawn cover over every bore', async () => {
   const edits = terrainEditsFor({
     radius: R,
     channels: riverIndex,
-    corridors: alignmentCorridors(al),
+    corridors: alignmentCorridors(al, params.seed),
     mouths: mouthTerraform(al),
     bores: boreHolds(tunnelRecords(al)),
     interiors: tunnelInteriors(tunnelRecords(al), R),

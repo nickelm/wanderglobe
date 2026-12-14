@@ -151,7 +151,7 @@ function figures(t: TunnelRecord, key = 7): { tris: number; chunks: number; flam
 
 /** The stand-in terrain: the hill under the road's corridor edits, flat-shaded triangles. */
 function terrainMesh(al: Alignments, origin: Vec3d, material: MeshBasicNodeMaterial): Mesh {
-  const corridors = alignmentCorridors(al);
+  const corridors = alignmentCorridors(al, null);
   const seg = corridorSegments(corridors);
   const ids: number[][] = corridors.map(() => []);
   for (let s = 0; s < seg.length / CORRIDOR_SEGMENT_FIELDS; s++)
