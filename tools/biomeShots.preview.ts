@@ -33,7 +33,7 @@ import {
   VERNAL_EQUINOX_DAY,
   withLocalTime,
 } from '../src/core/calendar';
-import { directionToCubeFace } from '../src/core/coords';
+import { cubeFaceUvToDirection, directionToCubeFace } from '../src/core/coords';
 import type { CubeFace } from '../src/core/coords';
 import { CubeGrid } from '../src/core/cubeGrid';
 import { tileKey, tileKeyString, TILE_BORDER, TILE_STRIDE, TILE_TEXELS } from '../src/core/tiles';
@@ -50,6 +50,7 @@ import { DEFAULT_GLOBAL_RESOLUTION, DEFAULT_PLANET_PARAMS } from '../src/world/p
 import { RiverIndex } from '../src/world/riverIndex';
 import { cellCenterDirection } from '../src/world/rivers';
 import { buildWorld } from '../src/world/worldBuild';
+import { CROWN_SPACING } from '../src/render/world/forest/forestLayer';
 import { InfraScene } from '../src/render/world/infra/infraScene';
 import { testGpu } from '../tests/gpu/device';
 import { BIOME_CATALOG, NOT_SHOT } from './biomeShots.catalog';
@@ -685,7 +686,11 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
         await load(pts.flatMap((q) => [q, ...ringOf(q, [90, 1000, 2500, 4000], 8)]));
         let found: { eye: Vec3d; ground: number; head: number; pitch: number; why: string } | null =
           null;
-        for (const p of pts) {
+        for (const p0 of pts) {
+          // Under the trees, the eye stands on a corner of the crown lattice (forestLayer.ts:
+          // trunks keep to the middle half of each 11 m cell of the face's coordinates), at
+          // least about 3.9 m from any trunk, facing along a lane between the rows.
+          const p = forestBiome ? latticeCorner(p0) : p0;
           if (!okSite(p) || !outsideCores(p)) continue;
           if (e.kind === 'sea' ? false : !matches(e, cellOf(p))) {
             if (e.kind !== 'sea' && e.kind !== 'cover') continue;
@@ -719,8 +724,10 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
           // curvature's drop counted), among headings level enough to walk (90 m in 300 m),
           // the biome ahead preferred. The pitch puts that skyline a third down the frame.
           let best: { head: number; sky: number; score: number } | null = null;
-          for (let a = 0; a < 24; a++) {
-            const hd = (a / 24) * 2 * Math.PI;
+          const headings = forestBiome
+            ? latticeHeadings(p)
+            : Array.from({ length: 24 }, (_, a) => (a / 24) * 2 * Math.PI);
+          for (const hd of headings) {
             if (Math.abs(groundAt(offsetPoint(p, hd, 300, 0, R)) - g) > 90) continue;
             let sky = -Infinity;
             for (const s of [40, 80, 150, 300, 600, 1000, 1600, 2500, 4000]) {
@@ -740,7 +747,7 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
             ground: g,
             head: best.head,
             pitch: Math.max(-10 * DEG, Math.min(6 * DEG, best.sky - (WALK_FOV / 6) * DEG)),
-            why: `no road crosses pure ${e.name.toLowerCase()}: ${forestBiome ? 'under the trees' : 'on open ground'} in the stand, facing its most open level heading (skyline ${(best.sky / DEG).toFixed(1)}°)`,
+            why: `no road crosses pure ${e.name.toLowerCase()}: ${forestBiome ? 'under the trees' : 'on open ground'} in the stand, facing ${forestBiome ? 'down a lane between the trunks, the most open level one' : 'its most open level heading'} (skyline ${(best.sky / DEG).toFixed(1)}°)`,
           };
           break;
         }
@@ -856,6 +863,36 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
   writeTable(file, join(out, 'biome-shots.md'));
   console.log(`${shots.length} shots written to ${jsonFile}`);
 
+  /** The crown lattice's coordinate per face unit: cells of CROWN_SPACING m. */
+  function latticeScale() {
+    return ((Math.PI / 2) * R) / CROWN_SPACING;
+  }
+  /** The nearest corner of the crown lattice's cells to d. */
+  function latticeCorner(d: Readonly<Vec3d>): Vec3d {
+    const uv = directionToCubeFace(d);
+    const k = latticeScale();
+    const out = new Vec3d();
+    cubeFaceUvToDirection(
+      uv.face as CubeFace,
+      Math.round(uv.u * k) / k,
+      Math.round(uv.v * k) / k,
+      out,
+    );
+    return out.normalize();
+  }
+  /** The headings (rad) of the lattice's four lanes through d: ±u and ±v of its face. */
+  function latticeHeadings(d: Readonly<Vec3d>): number[] {
+    const uv = directionToCubeFace(d);
+    const { east, north } = localFrame(d);
+    const at = (du: number, dv: number) => {
+      const q = new Vec3d();
+      cubeFaceUvToDirection(uv.face as CubeFace, uv.u + du, uv.v + dv, q);
+      const to = q.normalize().sub(d);
+      return Math.atan2(to.dot(east), to.dot(north));
+    };
+    const e = 1e-5;
+    return [at(e, 0), at(-e, 0), at(0, e), at(0, -e)];
+  }
   function ringOf(c: Readonly<Vec3d>, rs: number[], k = 16) {
     return rs.flatMap((r) =>
       Array.from({ length: k }, (_, i) => offsetPoint(c, (i / k) * 2 * Math.PI, r, 0, R)),
