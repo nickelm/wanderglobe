@@ -209,6 +209,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - WP-2.108, D-559, P-044: the mountain forest's valley floors (WP-2.108, next; reserved 2026-12-12 by `wp-2.107-forest-floors`).
 - P-045: `wp-2.108-mountain-forest-valley`, the tropical species kit — palm and rainforest trees and their stand picks (a parked proposal; reserved 2026-12-13).
 - WP-2.109, D-567, D-568: `wp-2.108-mountain-forest-valley`, the lowland forest pattern — the riparian nourishment gradient and the road rows removed (reserved 2026-12-13).
+- WP-2.94a, WP-2.94b, D-572 to D-576: `claude/vigilant-bohr-26kl2c`, organic earthworks and the settle pass (WP-2.94, D-492, D-508; the split if it needs one) and the earthworks' shiver, 2026-12-14.
 
 ## Known Gaps
 
