@@ -132,6 +132,15 @@ const CLOUDS: Record<string, string> = {
   fog: 'fog over the ground under a low deck',
 };
 
+/** Biomes too dry for the forest layer's rows along roads (forestLayer.ts, moisture < 0.12). */
+const ARID_BIOMES = new Set<number>([
+  Biome.ColdDesert,
+  Biome.HotDesert,
+  Biome.RockyDesert,
+  Biome.RedRockDesert,
+  Biome.FogDesert,
+]);
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
@@ -487,6 +496,10 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
             .slice(0, 120)
         : scored.slice(0, 12);
     type Vista = { eye: Vec3d; ground: number; head: number; pitch: number; why: string };
+    // A biome whose look rests on a tile cover (wetland: marsh) wants it in view: every
+    // shot first looks for it and falls back to the plain search where none is seen.
+    let wantCover = e.cover !== undefined;
+    const covered = (q: Readonly<Vec3d>) => e.cover !== undefined && coverAt(q) === e.cover;
     const tryVista = async (cand: (typeof scored)[number]): Promise<Vista | null> => {
       let beachAim: Vec3d[] | null = null;
       // The highest cell within 3 km that is still the biome, then the bake's highest sample
@@ -547,6 +560,7 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
         let hi = -Infinity;
         let blocked = 0;
         let wooded = 0;
+        let cov = 0;
         const angles: number[] = [];
         for (const s of [500, 1000, 2000, 3500, 5000, 7000, 9000, 12000, 14000])
           for (const side of [-0.35, 0, 0.35]) {
@@ -560,6 +574,7 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
               hi = Math.max(hi, g);
               if (wetAt(q)) water++;
               if (densityAt(q) >= 0.5) wooded++;
+              if (covered(q)) cov++;
               // The curvature's drop, so far ground sits lower.
               const ang = Math.atan2(g - eyeAlt - (s * s) / (2 * R), s);
               if (side === 0) angles.push(ang);
@@ -575,7 +590,8 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
           (wfrac > 0.02 && wfrac < 0.5 ? 0.5 : 0) -
           blocked * 0.6 -
           (e.kind === 'biome' ? Math.max(0, wfrac - 0.5) * 2 : 0) +
-          (forestBiome ? (3 * wooded) / 27 : 0) -
+          (forestBiome ? (3 * wooded) / 27 : 0) +
+          (wantCover ? (6 * cov) / 27 : 0) -
           // Open biomes are seen in the open: copses yes, a wall of woods no.
           (!forestBiome && land ? 3 * Math.max(0, wooded / land - 0.25) : 0);
         // Pitch: down toward the ground 2 to 7 km out, the horizon kept in the upper third.
@@ -583,6 +599,7 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
         const down = mid.length ? mid.reduce((x, y) => x + y, 0) / mid.length : -3 * DEG;
         const pitch = Math.max(-12 * DEG, Math.min(-1.5 * DEG, 0.6 * down));
         if (forestBiome && wooded < 0.5 * land) continue;
+        if (wantCover && cov < 2) continue;
         if (!best || score > best.score) best = { head, score, pitch, share, relief, water: wfrac };
       }
       if (beachAim && best) {
@@ -609,11 +626,16 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
           `the highest ground of a stand ${(100 * cand.p).toFixed(0)}% ${e.kind === 'cover' ? 'coastal' : 'pure'} within 10 km; ` +
           `${(100 * best.share).toFixed(0)}% of the land ahead to 14 km is the biome, ` +
           `${best.relief.toFixed(0)} m of relief` +
-          (best.water > 0.02 ? ', water in view' : ''),
+          (best.water > 0.02 ? ', water in view' : '') +
+          (wantCover ? ', its marsh ahead' : ''),
       };
     };
-    for (const cand of vistaPool) {
-      vista = await settled(() => tryVista(cand));
+    for (const pass of wantCover ? [true, false] : [false]) {
+      wantCover = pass;
+      for (const cand of vistaPool) {
+        vista = await settled(() => tryVista(cand));
+        if (vista) break;
+      }
       if (vista) break;
     }
 
@@ -650,20 +672,34 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
     // 500 m runs. An avenue is not the open biome's look, so a walk keeps its view free of them.
     const cSeed = canopySeed(params.seed);
     const rowsAhead = (p: Readonly<Vec3d>, head: number) => {
+      const { east, north } = localFrame(p);
+      // In view: within 700 m and 45° of the heading, or beside the eye.
+      const inView = (q: Readonly<Vec3d>) => {
+        const m = dist(q, p);
+        if (m > 700) return false;
+        if (m < 60) return true;
+        const v = q.clone().sub(p);
+        const off = Math.atan2(v.dot(east), v.dot(north)) - head;
+        return Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < 45 * DEG;
+      };
       const keys = new Set<string>();
       for (let m = -100; m <= 800; m += 100)
         keys.add(tileKeyString(tileForDirection(offsetPoint(p, head, m, 0, R), ROAD_TILE_LEVEL)));
       for (const key of keys)
         for (const st of infra.roadsInTile(key)) {
-          if (Math.min(dist(st.a, p), dist(st.b, p)) > 900) continue;
           const len = st.a.distanceTo(st.b) * R;
-          for (
-            let run = Math.floor(st.along / ROW_RUN);
-            run <= Math.floor((st.along + len) / ROW_RUN);
-            run++
-          )
+          const steps = Math.max(1, Math.ceil(len / 25));
+          for (let k = 0; k <= steps; k++) {
+            const q = st.a
+              .clone()
+              .scale(1 - k / steps)
+              .addScaled(st.b, k / steps)
+              .normalize();
+            if (!inView(q)) continue;
+            const run = Math.floor((st.along + (k / steps) * len) / ROW_RUN);
             if (hashBits(cellHash(st.road, run, 0, cSeed ^ SEED_ROW), 0) < ROW_SHARE[st.roadClass]!)
               return true;
+          }
         }
       return false;
     };
@@ -696,6 +732,7 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
           ![r.p, ...ringOf(r.p, [100, 250, 500], 8)].some((q) => coverAt(q) === TileCover.Beach)
         )
           continue;
+        if (wantCover && ![r.p, ...ringOf(r.p, [50, 100, 200], 8)].some(covered)) continue;
         const { east, north } = localFrame(r.p);
         const along = Math.atan2(r.tan.dot(east), r.tan.dot(north));
         // The more level way along the road, and a pitch that follows its grade.
@@ -703,7 +740,8 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
         const head =
           Math.abs(rise(along)) <= Math.abs(rise(along + Math.PI)) ? along : along + Math.PI;
         const grade = Math.atan2(rise(head), 150);
-        if (rowsAhead(r.p, head)) continue;
+        // The layer plants no rows in arid land (moisture under 0.12): the deserts keep their roads.
+        if (!ARID_BIOMES.has(e.code ?? -1) && rowsAhead(r.p, head)) continue;
         return {
           eye: r.p,
           ground: g,
@@ -735,6 +773,7 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
           const g = groundAt(p);
           if (!Number.isFinite(g) || g <= 0 || wetAt(p)) continue;
           if (e.kind === 'cover' && coverAt(p) !== TileCover.Beach) continue;
+          if (wantCover && ![p, ...ringOf(p, [40, 80, 150, 300], 8)].some(covered)) continue;
           if (e.kind === 'sea') {
             // A shore of sea ice: land within 150 m of the sea, looking out over it.
             const seaward = [...Array(16).keys()]
@@ -775,7 +814,12 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
             let same = 0;
             for (const s of [500, 1500, 3000])
               if (e.kind !== 'biome' || matches(e, cellOf(offsetPoint(p, hd, s, 0, R)))) same++;
-            const score = -sky / DEG + 2 * same;
+            let cov = 0;
+            if (wantCover)
+              for (const s of [30, 60, 100, 150, 250, 400])
+                for (const side of [-0.3, 0, 0.3])
+                  if (covered(offsetPoint(p, hd + side, s, 0, R))) cov++;
+            const score = -sky / DEG + 2 * same + cov;
             if (!best || score > best.score) best = { head: hd, sky, score };
           }
           if (!best) continue;
@@ -784,7 +828,7 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
             ground: g,
             head: best.head,
             pitch: Math.max(-10 * DEG, Math.min(6 * DEG, best.sky - (WALK_FOV / 6) * DEG)),
-            why: `no road crosses pure ${e.name.toLowerCase()}: ${forestBiome ? 'under the trees' : 'on open ground'} in the stand, facing ${forestBiome ? 'down a lane between the trunks, the most open level one' : 'its most open level heading'} (skyline ${(best.sky / DEG).toFixed(1)}°)`,
+            why: `no road through pure ${e.name.toLowerCase()} suits the shot: ${forestBiome ? 'under the trees' : 'on open ground'} in the stand, facing ${forestBiome ? 'down a lane between the trunks, the most open level one' : 'its most open level heading'} (skyline ${(best.sky / DEG).toFixed(1)}°)`,
           };
           break;
         }
@@ -801,8 +845,16 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
       [farAnchors, roadWalk],
       [farAnchors, openWalk],
     ];
-    for (const [list, f] of tries)
-      for (const a of list) if (!walk) walk = await settled(() => f(a));
+    for (const pass of e.cover !== undefined ? [true, false] : [false]) {
+      wantCover = pass;
+      for (const [list, f] of tries)
+        for (const a of list) if (!walk) walk = await settled(() => f(a));
+      const w = walk as Walk | null;
+      if (w && pass) {
+        w.why += ', its marsh round the eye';
+        break;
+      }
+    }
     if (!vista && !walk) {
       noLocation.set(
         e.slug,

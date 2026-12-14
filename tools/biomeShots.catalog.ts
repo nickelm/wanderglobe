@@ -35,6 +35,8 @@ export interface BiomeEntry {
   coastal?: boolean;
   /** Its look rests on its landforms (ranges, mesas): the vista weights relief over typicality. */
   relief?: boolean;
+  /** A tile cover its look rests on (the wetland's marsh): the shots look for it first. */
+  cover?: number;
   /** Weather for the vista and the walk (presets of src/world/weather/presets.ts). */
   weather: { vista: WeatherPreset; walk: WeatherPreset };
   /** Content the shots need that the renderer does not have (empty: a style paint-over). */
@@ -320,6 +322,7 @@ export const BIOME_CATALOG: BiomeEntry[] = [
   },
   {
     slug: 'wetland',
+    cover: TileCover.Marsh,
     name: 'Wetland',
     code: Biome.Wetland,
     kind: 'biome',

@@ -82,9 +82,9 @@ Angles in degrees, heading clockwise from north, pitch positive up, field of vie
 | `fog-desert-vista` | Fog desert | vista | the Bist Waste | 22.3457 | -165.6703 | 847 | 30 | 140° | -3.4° | 38° (78°) | day 145 (8 Jul), 11:00 | 88° / 76° (52°) | overcast: overcast deck about 900 m over the ground, no sun on the ground |
 | `fog-desert-walk` | Fog desert | walk | the Bist Waste | 22.3457 | -165.6703 | 847 | 2.7 | 210° | -10.0° | 45° (89°) | day 145 (8 Jul), 11:00 | 88° / 76° (122°) | fog: fog over the ground under a low deck |
 | `moorland-vista` | Moorland and heath | vista | the Gurtern Heath | -46.7195 | -174.7272 | 630 | 30 | 190° | -2.3° | 38° (78°) | day 328 (6 Jan), 11:00 | 31° / 63° (159°) | overcast: overcast deck about 900 m over the ground, no sun on the ground |
-| `moorland-walk` | Moorland and heath | walk | the Gurtern Heath | -46.4655 | -175.9201 | 290 | 2.7 | 174° | -3.9° | 45° (89°) | day 328 (6 Jan), 11:00 | 32° / 63° (143°) | overcast: overcast deck about 900 m over the ground, no sun on the ground |
-| `wetland-vista` | Wetland | vista | the Rorpysen Wilds | 11.1409 | -41.6145 | 39 | 30 | 110° | -1.5° | 38° (78°) | day 145 (8 Jul), 16:15 | 289° / 28° (179°) | fair: fair-weather cumulus, a little cirrus (0.3) |
-| `wetland-walk` | Wetland | walk | the Rorpysen Wilds | 11.1409 | -41.6145 | 39 | 2.7 | 120° | -7.9° | 45° (89°) | day 145 (8 Jul), 16:00 | 289° / 32° (169°) | fair: fair-weather cumulus, a little cirrus (0.3) |
+| `moorland-walk` | Moorland and heath | walk | the Gurtern Heath | -46.3780 | -175.9326 | 327 | 2.7 | 174° | -6.3° | 45° (89°) | day 328 (6 Jan), 11:00 | 32° / 63° (143°) | overcast: overcast deck about 900 m over the ground, no sun on the ground |
+| `wetland-vista` | Wetland | vista | the Bozeaki Jungle | -8.5562 | 118.9572 | 9 | 30 | 230° | -1.5° | 38° (78°) | day 328 (6 Jan), 07:30 | 111° / 24° (120°) | fair: fair-weather cumulus, a little cirrus (0.3) |
+| `wetland-walk` | Wetland | walk | the Bozeaki Jungle | -8.8538 | 119.1312 | 3 | 2.7 | 240° | -7.7° | 45° (89°) | day 328 (6 Jan), 07:45 | 110° / 28° (130°) | fair: fair-weather cumulus, a little cirrus (0.3) |
 | `beach-vista` | Beach (tile cover) | vista | the Sono Waste | 17.7427 | -97.1372 | 9 | 30 | 149° | -5.7° | 38° (78°) | day 145 (8 Jul), 16:30 | 286° / 27° (137°) | fair: fair-weather cumulus, a little cirrus (0.3) |
 | `beach-walk` | Beach (tile cover) | walk | the Sono Waste | 17.7426 | -97.0891 | 0 | 2.7 | 135° | -7.9° | 45° (89°) | day 145 (8 Jul), 15:00 | 284° / 48° (149°) | fair: fair-weather cumulus, a little cirrus (0.3) |
 | `sea-ice-vista` | Sea ice | vista | the Naqash Highlands | -73.2212 | 130.0101 | 254 | 30 | 180° | -2.4° | 38° (78°) | day 328 (6 Jan), 08:30 | 60° / 32° (120°) | clear: clear sky, a little cirrus (0.3) |
@@ -99,7 +99,7 @@ Angles in degrees, heading clockwise from north, pitch positive up, field of vie
 *Intended look and mood:* A clean white plain of firn under a deep sky, its drifts shaped by the wind and its steeper slopes breaking into glacier-blue ice round dark rock outcrops. The mood is vast, silent and cold: the edge of the world, where travel itself is the challenge.
 
 - `ice-sheet-vista` (vista): the highest ground of a stand 100% pure within 10 km; 100% of the land ahead to 14 km is the biome, 1794 m of relief, water in view.
-- `ice-sheet-walk` (walk): no road crosses pure ice sheet: on open ground in the stand, facing its most open level heading (skyline -8.4°).
+- `ice-sheet-walk` (walk): no road through pure ice sheet suits the shot: on open ground in the stand, facing its most open level heading (skyline -8.4°).
 - *Needs content that does not exist yet* (biome paint-over): crevasses, ice cliffs and seracs at the sheet edge.
 
 ### Tundra
@@ -109,7 +109,7 @@ Angles in degrees, heading clockwise from north, pitch positive up, field of vie
 *Intended look and mood:* Low, open ground in olive, khaki and tawny tones, covered in tussocks and lichen, with lingering snow in the hollows and a rare stunted tree. It is wide, windswept and melancholy, a land where every cairn and shelter matters.
 
 - `tundra-vista` (vista): the highest ground of a stand 100% pure within 10 km; 100% of the land ahead to 14 km is the biome, 621 m of relief, water in view.
-- `tundra-walk` (walk): no road crosses pure tundra: on open ground in the stand, facing its most open level heading (skyline -2.9°).
+- `tundra-walk` (walk): no road through pure tundra suits the shot: on open ground in the stand, facing its most open level heading (skyline -2.9°).
 - *Style paint-over:* the renderer has the biome's content.
 
 ### Taiga (boreal forest)
@@ -119,7 +119,7 @@ Angles in degrees, heading clockwise from north, pitch positive up, field of vie
 *Intended look and mood:* Endless dark firs and pines in drooping tiers, broken by birch stands, bogs and lakes, the skyline stepping where one stand gives way to the next. It feels deep, quiet and a little ominous, the forest of trappers, wolves and long roads between lodges.
 
 - `taiga-vista` (vista): the highest ground of a stand 100% pure within 10 km; 100% of the land ahead to 14 km is the biome, 405 m of relief, water in view.
-- `taiga-walk` (walk): no road crosses pure taiga (boreal forest): under the trees in the stand, facing down a lane between the trunks, the most open level one (skyline 0.8°).
+- `taiga-walk` (walk): no road through pure taiga (boreal forest) suits the shot: under the trees in the stand, facing down a lane between the trunks, the most open level one (skyline 0.8°).
 - *Style paint-over:* the renderer has the biome's content.
 
 ### Temperate grassland
@@ -139,7 +139,7 @@ Angles in degrees, heading clockwise from north, pitch positive up, field of vie
 *Intended look and mood:* A mosaic of rounded oak, beech-like broadleaf and birch crowns in many greens, opening into sunny glades, with ferns, logs and mushrooms at the edges. It is the storybook forest: friendly by day, with paths that invite exploration and a hint of mystery deeper in.
 
 - `temperate-forest-vista` (vista): the highest ground of a stand 76% pure within 10 km; 85% of the land ahead to 14 km is the biome, 961 m of relief.
-- `temperate-forest-walk` (walk): no road crosses pure temperate deciduous forest: under the trees in the stand, facing down a lane between the trunks, the most open level one (skyline -3.6°).
+- `temperate-forest-walk` (walk): no road through pure temperate deciduous forest suits the shot: under the trees in the stand, facing down a lane between the trunks, the most open level one (skyline -3.6°).
 - *Style paint-over:* the renderer has the biome's content.
 
 ### Temperate rainforest
@@ -149,7 +149,7 @@ Angles in degrees, heading clockwise from north, pitch positive up, field of vie
 *Intended look and mood:* Towering dark conifers over a floor of moss and ferns, wet and dim, with mist on the slopes and fast streams under fallen trunks. The mood is ancient and hushed, a green cathedral that swallows sound.
 
 - `temperate-rainforest-vista` (vista): the highest ground of a stand 100% pure within 10 km; 100% of the land ahead to 14 km is the biome, 668 m of relief, water in view.
-- `temperate-rainforest-walk` (walk): no road crosses pure temperate rainforest: under the trees in the stand, facing down a lane between the trunks, the most open level one (skyline -6.0°).
+- `temperate-rainforest-walk` (walk): no road through pure temperate rainforest suits the shot: under the trees in the stand, facing down a lane between the trunks, the most open level one (skyline -6.0°).
 - *Needs content that does not exist yet* (biome paint-over): giant conifers taller than the temperate kit; moss-covered trunks, hanging lichen, fern carpets.
 
 ### Cold desert and steppe
@@ -169,7 +169,7 @@ Angles in degrees, heading clockwise from north, pitch positive up, field of vie
 *Intended look and mood:* An orange and gold sand sea of crescent dunes with sharp crests and long shadows, broken by rock islands and the occasional palm oasis. It is harsh and majestic, beautiful from afar and dangerous to cross.
 
 - `hot-desert-vista` (vista): the highest ground of a stand 96% pure within 10 km; 88% of the land ahead to 14 km is the biome, 508 m of relief, water in view.
-- `hot-desert-walk` (walk): no road crosses pure hot desert (sand sea): on open ground in the stand, facing its most open level heading (skyline -5.3°).
+- `hot-desert-walk` (walk): no road through pure hot desert (sand sea) suits the shot: on open ground in the stand, facing its most open level heading (skyline -5.3°).
 - *Needs content that does not exist yet* (biome paint-over): dune relief (crescent dunes, sharp crests); palm oases.
 
 ### Mediterranean scrub (shrubland)
@@ -199,7 +199,7 @@ Angles in degrees, heading clockwise from north, pitch positive up, field of vie
 *Intended look and mood:* A lighter, broken tropical forest of broad crowns, teak-like trees and bamboo thickets, lush green after the rains and dusty gold in the dry season. It is humid and lively, with temple ruins and river villages under the trees.
 
 - `tropical-seasonal-forest-vista` (vista): the highest ground of a stand 100% pure within 10 km; 100% of the land ahead to 14 km is the biome, 952 m of relief.
-- `tropical-seasonal-forest-walk` (walk): no road crosses pure tropical seasonal (monsoon) forest: under the trees in the stand, facing down a lane between the trunks, the most open level one (skyline -3.9°).
+- `tropical-seasonal-forest-walk` (walk): no road through pure tropical seasonal (monsoon) forest suits the shot: under the trees in the stand, facing down a lane between the trunks, the most open level one (skyline -3.9°).
 - *Needs content that does not exist yet* (biome paint-over): tropical tree kit (broad flat crowns, bamboo, palms).
 
 ### Tropical rainforest
@@ -209,7 +209,7 @@ Angles in degrees, heading clockwise from north, pitch positive up, field of vie
 *Intended look and mood:* A dense, layered jungle of emergent giants, buttressed trunks, palms, lianas and broad leaves, steaming after rain along brown rivers. It is overwhelming, loud and mysterious, the place for lost temples and hidden waterfalls.
 
 - `tropical-rainforest-vista` (vista): the highest ground of a stand 96% pure within 10 km; 96% of the land ahead to 14 km is the biome, 386 m of relief, water in view.
-- `tropical-rainforest-walk` (walk): no road crosses pure tropical rainforest: under the trees in the stand, facing down a lane between the trunks, the most open level one (skyline -3.5°).
+- `tropical-rainforest-walk` (walk): no road through pure tropical rainforest suits the shot: under the trees in the stand, facing down a lane between the trunks, the most open level one (skyline -3.5°).
 - *Needs content that does not exist yet* (biome paint-over): tropical tree kit (emergents, buttress roots, palms, lianas); jungle understory.
 
 ### Alpine meadow
@@ -219,7 +219,7 @@ Angles in degrees, heading clockwise from north, pitch positive up, field of vie
 *Intended look and mood:* Bright green high pastures scattered with flowers and boulders, below gray crags, snowfields and sharp peaks, with the last firs in the valleys beneath. It is airy, majestic and refreshing, the reward at the top of a long climb.
 
 - `alpine-meadow-vista` (vista): the highest ground of a stand 100% pure within 10 km; 100% of the land ahead to 14 km is the biome, 1133 m of relief, water in view.
-- `alpine-meadow-walk` (walk): no road crosses pure alpine meadow: on open ground in the stand, facing its most open level heading (skyline -10.0°).
+- `alpine-meadow-walk` (walk): no road through pure alpine meadow suits the shot: on open ground in the stand, facing its most open level heading (skyline -10.0°).
 - *Style paint-over:* the renderer has the biome's content.
 
 ### Cloud forest
@@ -229,7 +229,7 @@ Angles in degrees, heading clockwise from north, pitch positive up, field of vie
 *Intended look and mood:* Steep tropical mountainsides wrapped in drifting cloud, the trees gnarled and draped in moss and epiphytes, with tree ferns and waterfalls in every ravine. It feels dreamlike and secret, the green, dripping realm between the jungle and the peaks.
 
 - `cloud-forest-vista` (vista): the highest ground of a stand 100% pure within 10 km; 100% of the land ahead to 14 km is the biome, 858 m of relief, water in view.
-- `cloud-forest-walk` (walk): no road crosses pure cloud forest: under the trees in the stand, facing down a lane between the trunks, the most open level one (skyline -4.7°).
+- `cloud-forest-walk` (walk): no road through pure cloud forest suits the shot: under the trees in the stand, facing down a lane between the trunks, the most open level one (skyline -4.7°).
 - *Needs content that does not exist yet* (biome paint-over): tree ferns, moss-draped gnarled trees, epiphytes; cloud that stands on the slopes in fair weather.
 
 ### Mangrove
@@ -239,7 +239,7 @@ Angles in degrees, heading clockwise from north, pitch positive up, field of vie
 *Intended look and mood:* Dense, glossy-green thickets standing on arching stilt roots in shallow, tea-colored tidal water, threaded by channels and mudflats. It is close, humid and tangled, a maze where boats and hidden things move slowly.
 
 - `mangrove-vista` (vista): the highest ground of a stand 100% pure within 10 km; 100% of the land ahead to 14 km is the biome, 1 m of relief, water in view.
-- `mangrove-walk` (walk): no road crosses pure mangrove: under the trees in the stand, facing down a lane between the trunks, the most open level one (skyline -0.2°).
+- `mangrove-walk` (walk): no road through pure mangrove suits the shot: under the trees in the stand, facing down a lane between the trunks, the most open level one (skyline -0.2°).
 - *Needs content that does not exist yet* (biome paint-over): mangrove trees on stilt roots standing in tidal water; mudflats and tidal channels.
 
 ### Rocky desert
@@ -249,7 +249,7 @@ Angles in degrees, heading clockwise from north, pitch positive up, field of vie
 *Intended look and mood:* Stony plains of brown and rust gravel under bare, faceted ranges, with dry washes, boulder fields and heat haze. It is stark and sunlit, a land that shows its bones and rewards whoever knows its springs.
 
 - `rocky-desert-vista` (vista): the highest ground of a stand 85% pure within 10 km; 96% of the land ahead to 14 km is the biome, 603 m of relief, water in view.
-- `rocky-desert-walk` (walk): no road crosses pure rocky desert: on open ground in the stand, facing its most open level heading (skyline -4.7°).
+- `rocky-desert-walk` (walk): no road through pure rocky desert suits the shot: on open ground in the stand, facing its most open level heading (skyline -4.7°).
 - *Style paint-over:* the renderer has the biome's content.
 
 ### Red rock desert
@@ -259,7 +259,7 @@ Angles in degrees, heading clockwise from north, pitch positive up, field of vie
 *Intended look and mood:* Sienna and burnt-orange mesas and buttes stepped in ledges, standing over red scree and pale sage flats under a deep blue sky. It feels epic and timeless, a land of canyons, cliff dwellings and long views.
 
 - `red-rock-desert-vista` (vista): the highest ground of a stand 88% pure within 10 km; 96% of the land ahead to 14 km is the biome, 1074 m of relief.
-- `red-rock-desert-walk` (walk): no road crosses pure red rock desert: on open ground in the stand, facing its most open level heading (skyline -7.9°).
+- `red-rock-desert-walk` (walk): no road through pure red rock desert suits the shot: on open ground in the stand, facing its most open level heading (skyline -7.9°).
 - *Needs content that does not exist yet* (biome paint-over): arches, hoodoos and slot canyons.
 
 ### Fog desert
@@ -269,7 +269,7 @@ Angles in degrees, heading clockwise from north, pitch positive up, field of vie
 *Intended look and mood:* A pale, gray-beige coastal desert where a cold sea sends banks of fog over bare dunes and gravel, and lichens and odd succulents live on the mist. It is eerie and muted, a coast of shipwrecks, bleached bones and sudden silence.
 
 - `fog-desert-vista` (vista): the highest ground of a stand 98% pure within 10 km; 100% of the land ahead to 14 km is the biome, 909 m of relief, water in view.
-- `fog-desert-walk` (walk): no road crosses pure fog desert: on open ground in the stand, facing its most open level heading (skyline -9.5°).
+- `fog-desert-walk` (walk): no road through pure fog desert suits the shot: on open ground in the stand, facing its most open level heading (skyline -9.5°).
 - *Needs content that does not exist yet* (biome paint-over): a standing fog bank from the cold sea in fair weather; fog-fed succulents and lichen fields.
 
 ### Moorland and heath
@@ -288,8 +288,8 @@ Angles in degrees, heading clockwise from north, pitch positive up, field of vie
 
 *Intended look and mood:* Flat green fen and reed beds threaded by slow channels and dark pools reflecting the sky, with willows and alders on the drier islands. It is still and soft, alive with birds, and turns eerie in mist.
 
-- `wetland-vista` (vista): the highest ground of a stand 66% pure within 10 km; 90% of the land ahead to 14 km is the biome, 36 m of relief, water in view.
-- `wetland-walk` (walk): no road crosses pure wetland: on open ground in the stand, facing its most open level heading (skyline -0.4°).
+- `wetland-vista` (vista): the highest ground of a stand 97% pure within 10 km; 100% of the land ahead to 14 km is the biome, 15 m of relief, water in view, its marsh ahead.
+- `wetland-walk` (walk): no road through pure wetland suits the shot: on open ground in the stand, facing its most open level heading (skyline -0.2°), its marsh round the eye.
 - *Style paint-over:* the renderer has the biome's content.
 
 ### Beach (tile cover)
@@ -299,7 +299,7 @@ Angles in degrees, heading clockwise from north, pitch positive up, field of vie
 *Intended look and mood:* Warm sand coves between rocky headlands, with turquoise shallows over a pale shelf and a line of surf on the reef. It is bright, calm and welcoming, the place for a fishing village or a first glimpse of the sea.
 
 - `beach-vista` (vista): the highest ground of a stand 100% coastal within 10 km; 100% of the land ahead to 14 km is the biome, 4 m of relief, water in view.
-- `beach-walk` (walk): no road crosses pure beach (tile cover): on open ground in the stand, facing its most open level heading (skyline -0.4°).
+- `beach-walk` (walk): no road through pure beach (tile cover) suits the shot: on open ground in the stand, facing its most open level heading (skyline -0.4°).
 - *Needs content that does not exist yet* (biome paint-over): palms on tropical coasts (P-045).
 
 ### Sea ice
