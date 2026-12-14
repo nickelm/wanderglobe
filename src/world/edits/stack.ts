@@ -257,10 +257,11 @@ export const COVER_CODE = { none: 0, edge: 1, weight: 2 } as const;
  * cut run (0: no shoulder), the catch's outer edge, its fade, the ramp's from, to and length
  * (length 0: none), cover, bed (1: the beds' hold, D-569; 2: run on past the ends), and the
  * shoulder's organic shape (SHAPE_WORDS values, organic.ts's `shapeRecord`: crest, toe, round,
- * run noise, run wavelength, warp, warp wavelength, edge, edge wavelength, three phases; the run
- * wavelength 0 for none); then OP_PARAMS target values: plane z, tilt along, tilt across /
- * offset delta / cone z, flat, across, along, back, ahead; then, for the footprints other
- * than splines, OP_GEOMETRY values: the center (unit direction), the frame's along and
+ * run noise, run wavelength, warp, warp wavelength, edge, edge wavelength, three phases, the age's
+ * run factor, the plain ends' stations and the fade before a mouth; the run wavelength 0 for
+ * none); then OP_PARAMS target values: plane z, tilt along, tilt across / offset delta / cone z,
+ * flat, across, along, back, ahead; then, for the footprints other than splines, OP_GEOMETRY
+ * values: the center (unit direction), the frame's along and
  * across unit tangents, four shape values (polygon: corner radius; disc: radius, radius
  * along; capsule: length, radius), then the polygon's ring.
  */
@@ -1346,7 +1347,8 @@ export function validateOperator(op: EditOperator): void {
       op.target.kind !== 'profile' ||
       !(sh.runWave > 0 && sh.warpWave > 0 && sh.edgeWave > 0) ||
       !(sh.crest >= 0 && sh.toe >= 0 && sh.round >= 0 && sh.warp >= 0 && sh.edge >= 0) ||
-      !(sh.runNoise >= 0 && sh.runNoise < 1))
+      !(sh.runNoise >= 0 && sh.runNoise < 1) ||
+      !((sh.older ?? 1) >= 1))
   )
     throw new Error("edit stack: an organic shoulder is a profile spline's, with positive waves");
 }

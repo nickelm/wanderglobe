@@ -3378,6 +3378,20 @@ The fade: 0 within 10 m of a pin and full at 40 m for great and cart roads; 0 wi
 
 **Decided** 2026-12-14 (Niklas: "I am signing off on this."). Holds as recommended: (a).
 
+## Decisions on WP-2.94b, the settle pass and the edit pages
+
+### D-576 · 2026-12-14 · open · The fade before a mouth: where the bank is plain, and what fades
+
+**Question.** D-572 (f) fades a road's organic shape to the plain bank over the last 30 m before a mouth's cone. Where does the plain stretch begin, and what fades with the shape: the age's longer runs (D-573), the reach the shape grew?
+
+**What the code does** (WP-2.94b part 1, `edits/organic.ts`'s `shapeAmount`). The road corridor a cone continues (the cone's apex its first point, a road leaving a tunnel, or its last, a road entering one; all 230 cones of seed 1983 and 190 of seed 7 are found) carries the stations to which and from which its shape is plain: the cone's length plus its reach, so the cone's footprint past its free end is covered; the shape comes back by a smoothstep over the next 30 m. Every variation (the edge, the warp, the corner, the runs' waves, the crest's and the toe's radii) and the age's run factor scale by that amount, so where it is 0 the bank is WP-2.93b's plain bank exactly (its reach still the grown one); where two cones cover a short road it is plain throughout. The reach keeps its growth. Four record words more, 16 in all.
+
+**Measured** (the edits report on the four seeds, `tools/out/wp294b/fade/edits/`, against WP-2.93b's and WP-2.94a's). Seed 1983's step at `portal229` is gone (1 → 0); the slits along the cutting boxes at level 12 and the steep faces drawn as soil come back near WP-2.93b's (seed 1983: slits 4,705 → 3,459 → 4,625 m, soil 18,709 → 50,696 → 25,708 m²). The portals' steps and spikes do not return to WP-2.93b's: steps 0 → 8 → 8 on seed 4, 64 → 129 → 123 on seed 7; spikes at portals 444 → 462 → 463, 315 → 293 → 294, 50 → 50 → 47 and 255 → 265 → 294. Seed 4's steps stand 10 m from `portal46`'s face, in the plain stretch, where another leg's grown reach (link 17's road 60, its free end 83 m off) reaches the cone; seed 7's on link 714 are two legs' banks meeting 57 to 60 m off the road, one of them organic at full strength. The windows reach 70 m from the face, past the fade, so their spikes follow the organic banks beyond it.
+
+**Options.** (a) As built. (b) Plain from the cone's end only (the fade over the cone's reach past its end). (c) The shape's variations alone, the age's runs kept (a step where the aged road meets the cone's runs, as WP-2.94a had). (d) The reach's growth faded too: tried, by the medial blend's mean station, and it stepped where a spline's branches blend (the mean station moves 1.5 m in a centimeter): 515, 217 and 281 steps on seeds 1983, 4 and 7 (`tools/out/wp294b/fade/reach-edits/`); taken out. Faded by the nearest station instead it would step at the medial lines. (e) A longer plain stretch (to the window's 70 m).
+
+**Recommendation.** (a); the remaining steps at seed 4's `portal46` and seed 7's link 714 are legs meeting in plan, the router's (D-571 (1)), and the portals' spikes WP-2.96's and WP-2.97's (D-575).
+
 ### D-556 · 2026-12-12 · holds · The forest lattices: spacing, jitter, one lattice over the face
 
 **Question** (P-041, WP-2.107; Niklas, 2026-12-12: the forest floors must be navigable once the trees block — fewer trees, not only fewer trunks). How far apart do the trunks stand, and what guarantees a lane between them?

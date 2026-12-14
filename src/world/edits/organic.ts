@@ -25,6 +25,11 @@
  * An old road's earthworks are softer (D-492, D-508): its radii grow by `1 + 2 · age`, its runs by
  * `1 + AGE.run · age`. The settle pass, the vegetation on old banks and the rock's own runs are
  * WP-2.94b's and WP-2.95's.
+ *
+ * **Before a mouth** (D-572 (f), WP-2.94b) the shape fades to the plain bank: a road's corridor
+ * that ends at a tunnel mouth's cone keeps the plain banks (its age's runs too) over the cone and
+ * its reach, and takes the shape back over the next `ORGANIC.mouthFade` m, a station ramp in the
+ * record (`plainTo`, `plainFrom`), so a portal's seams meet the banks they were fitted to.
  */
 import { rng } from '../../core/rng';
 import type { WorldSeed } from '../../core/rng';
@@ -48,6 +53,13 @@ export interface ShoulderShape {
   edgeWave: number;
   /** Phases (cycles) of the runs', the outline's and the edge's waves. */
   phase: readonly [number, number, number];
+  /** The runs' lengthening by age (1 + AGE.run · age), already in the operator's runs: the fade
+   * before a mouth takes it back out. 1 by default. */
+  older?: number;
+  /** The shape is plain up to this station and from `plainFrom` on, fading in over
+   * `ORGANIC.mouthFade` m beyond each (a mouth's cone at that end, D-572 (f)); none by default. */
+  plainTo?: number;
+  plainFrom?: number;
 }
 
 /** The figures (tuning values; P-042's _Organic forms_, D-572). */
@@ -68,6 +80,10 @@ export const ORGANIC = {
   /** The second octave's wavelength (a share of the first) and its weight. */
   octave: 0.37,
   octaveWeight: 0.35,
+  /** Before a mouth's cone the shape fades to plain over this many m (D-572 (f)). */
+  mouthFade: 30,
+  /** A station far beyond any road's: no plain end (float32 holds it to the meter). */
+  noEnd: 1e7,
 } as const;
 
 /** What age does (D-492, D-573): radii × (1 + `radius` · age), runs × (1 + `run` · age). */
@@ -150,15 +166,17 @@ export function shoulderShape(o: RoadOrganic): ShoulderShape {
     edge: ORGANIC.edge,
     edgeWave: ORGANIC.edgeWave,
     phase: o.phase,
+    older: 1 + AGE.run * o.age,
   };
 }
 
 /** Values of a shape in an operator's record (stack.ts, OP_HEAD): see `shapeRecord`. */
-export const SHAPE_WORDS = 12;
+export const SHAPE_WORDS = 16;
 
 /**
  * A shape as its record's values: crest, toe, round, run noise, run wavelength, warp, warp
- * wavelength, edge, edge wavelength, and the three phases; all zero for no shape (the run
+ * wavelength, edge, edge wavelength, the three phases, the age's run factor, the stations to
+ * which and from which it is plain, and the fade's length; all zero for no shape (the run
  * wavelength 0 marks it).
  */
 export function shapeRecord(sh: ShoulderShape | undefined): number[] {
@@ -176,7 +194,23 @@ export function shapeRecord(sh: ShoulderShape | undefined): number[] {
     sh.phase[0],
     sh.phase[1],
     sh.phase[2],
+    sh.older ?? 1,
+    sh.plainTo ?? -ORGANIC.noEnd,
+    sh.plainFrom ?? ORGANIC.noEnd,
+    ORGANIC.mouthFade,
   ];
+}
+
+/**
+ * How much of the shape acts at station `s` from the record at `rec[at]` (D-572 (f)): 0 up to the
+ * station `plainTo` and from `plainFrom` on, 1 a fade's length beyond each.
+ */
+export function shapeAmount(rec: ArrayLike<number>, at: number, s: number): number {
+  const fade = rec[at + 15]!;
+  return (
+    smoothstep(rec[at + 13]!, rec[at + 13]! + fade, s) *
+    (1 - smoothstep(rec[at + 14]! - fade, rec[at + 14]!, s))
+  );
 }
 
 /**
@@ -184,7 +218,8 @@ export function shapeRecord(sh: ShoulderShape | undefined): number[] {
  * stack.ts's `targetOf`, gpuEdits.ts's `eTarget`): beyond the widened edge, the bank's offset
  * warped and rounded, the runs varied, the toe and the crest smoothed. `sd` is the signed
  * distance from the formation's edge (m, > 0 beside it), `s` the station, `z` the design, `e` the
- * ground so far, `fill` and `cut` the runs.
+ * ground so far, `fill` and `cut` the runs (the age's lengthening in them). Every variation, and
+ * the age's runs, scale by `shapeAmount`, so where it is 0 this is the plain bank exactly.
  */
 export function organicShoulder(
   rec: ArrayLike<number>,
@@ -196,18 +231,23 @@ export function organicShoulder(
   z: number,
   e: number,
 ): number {
-  const x = sd - rec[at + 7]! * (0.5 + 0.5 * organicNoise(s, rec[at + 8]!, rec[at + 11]!));
+  const a = shapeAmount(rec, at, s);
+  const x = sd - a * rec[at + 7]! * (0.5 + 0.5 * organicNoise(s, rec[at + 8]!, rec[at + 11]!));
   if (!(x > 0)) return z;
-  const warp = rec[at + 5]!;
+  const warp = a * rec[at + 5]!;
   const w =
     warp *
     (0.5 + 0.5 * organicNoise(s, rec[at + 6]!, rec[at + 10]!)) *
     smoothstep(0, ORGANIC.warpRamp * warp, x);
-  const b = softCorner(x - w, rec[at + 2]!);
-  const n = 1 + rec[at + 3]! * (0.5 + 0.5 * organicNoise(s, rec[at + 4]!, rec[at + 9]!));
+  const b = softCorner(x - w, a * rec[at + 2]!);
+  // The age's runs, taken back out where the shape fades: × (1 + (older − 1) a) / older.
+  const older = rec[at + 12]!;
+  const n =
+    ((1 + (older - 1) * a) / older) *
+    (1 + a * rec[at + 3]! * (0.5 + 0.5 * organicNoise(s, rec[at + 4]!, rec[at + 9]!)));
   const down = b / (fill * n);
   const up = b / (cut * n);
-  return smin(smax(e, z - down, ease(rec[at + 1]!, down)), z + up, ease(rec[at]!, up));
+  return smin(smax(e, z - down, ease(a * rec[at + 1]!, down)), z + up, ease(a * rec[at]!, up));
 }
 
 /** A smooth radius `k` eased toward a bank `h` m high: 2hk / (2h + k), never more than 2h, so

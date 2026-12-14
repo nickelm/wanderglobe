@@ -54,6 +54,12 @@ export interface CorridorEdit {
    * waves. Absent: the plain banks (and a mouth's cone always keeps them).
    */
   organic?: RoadOrganic;
+  /**
+   * Where a tunnel mouth's cone meets this road (D-572 (f), WP-2.94b): its organic shape is plain
+   * up to the first station and from the second on (m along the corridor from its first point,
+   * chord × R), fading in over `ORGANIC.mouthFade` m beyond each. Absent: no mouth at either end.
+   */
+  plain?: readonly [number, number];
 }
 
 /** Defaults for a corridor's banks: fill 1 : 1.5, cut 1 : 1, fading out over 10 m. */

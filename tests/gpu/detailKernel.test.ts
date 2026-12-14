@@ -58,6 +58,7 @@ import {
   corridorOperator,
   LAYER,
   offsetPoint,
+  ORGANIC,
   roadOrganic,
   TerrainEdits,
 } from '../../src/world/edits';
@@ -634,6 +635,36 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
     expect(moved).toBeGreaterThan(100);
     console.log(
       `organic: ${moved} vertices moved, the largest difference ${(worst * 1000).toFixed(2)} mm`,
+    );
+    // The fade to plain before a mouth (D-572 (f), WP-2.94b): the cutting plain to station 460 and
+    // the embankment from station 470, fading over the 30 m beyond, through the tiles above.
+    const faded = new TerrainEdits({
+      radius: R,
+      corridors: [
+        { ...organic[0]!, plain: [460, ORGANIC.noEnd] as const },
+        { ...organic[1]!, plain: [-ORGANIC.noEnd, 470] as const },
+      ],
+    });
+    let fadeWorst = 0;
+    let differs = 0;
+    for (const l of [10, 11, 12]) {
+      const t = tileForDirection(offsetPoint(top, 0.7, 20, 8, R), l);
+      const { cpu, slot, m } = await both(t, data!, 0, null, faded, null);
+      fadeWorst = Math.max(fadeWorst, compare(t, cpu, slot));
+      const opts: MeshOptions = {
+        radius: R,
+        reliefScale: params.reliefScale,
+        mode: 'biome',
+        detail,
+        lakeShore: true,
+      };
+      const full = buildTileMesh(t, { data: data!, parentData: null }, { ...opts, edits });
+      for (let v = 0; v < CUT_VERTICES; v++)
+        if (Math.abs(m.height[v]! - full.height[v]!) > 0.1) differs++;
+    }
+    expect(differs).toBeGreaterThan(50);
+    console.log(
+      `organic fade: ${differs} vertices plainer, the largest difference ${(fadeWorst * 1000).toFixed(2)} mm`,
     );
   });
 

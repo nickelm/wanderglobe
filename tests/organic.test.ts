@@ -141,6 +141,31 @@ describe('organic shoulders', () => {
         expect(at(organic, x, side * y)).toBeCloseTo(hill(x, side * y), 6);
   });
 
+  it('fades to the plain bank before a mouth (D-572 (f))', () => {
+    // A cone at each end: plain to station 300 (x = −300) and from station 900 (x = 300).
+    const faded = new TerrainEdits({
+      radius: R,
+      corridors: [road(200, { organic: draw, plain: [300, 900] })],
+    });
+    let plainOff = 0;
+    let middleOff = 0;
+    let step = 0;
+    for (const y of [-40, -25, -12, -6, 6, 12, 25, 40]) {
+      for (let x = -590; x <= 590; x += 5) {
+        const d = Math.abs(at(faded, x, y) - at(plain, x, y));
+        if (Math.abs(x) >= 302) plainOff = Math.max(plainOff, d);
+        if (Math.abs(x) <= 268)
+          middleOff = Math.max(middleOff, Math.abs(at(faded, x, y) - at(organic, x, y)));
+      }
+      for (let x = -340; x < -230; x += 0.05)
+        step = Math.max(step, Math.abs(at(faded, x + 0.05, y) - at(faded, x, y)));
+    }
+    // The plain bank exactly over the cones, the organic one past the fade, no step between.
+    expect(plainOff).toBeLessThan(1e-6);
+    expect(middleOff).toBeLessThan(1e-6);
+    expect(step).toBeLessThan(0.1);
+  });
+
   it('rejects a malformed shape', () => {
     const op = corridorOperator(road(200, { organic: draw }), 0);
     const bad = {

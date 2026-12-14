@@ -10,7 +10,7 @@
 import type { WorldSeed } from '../../core/rng';
 import { Vec3d } from '../../core/vec3d';
 import { CORRIDOR_BANKS } from '../edits/corridor';
-import { roadOrganic } from '../edits/organic';
+import { ORGANIC, roadOrganic } from '../edits/organic';
 import type { CorridorEdit } from '../edits/corridor';
 import { TERRAFORM } from '../edits/mouth';
 import type { MouthEdit } from '../edits/mouth';
@@ -322,6 +322,16 @@ export function alignmentCorridors(al: Alignments, seed: WorldSeed | null): Corr
   const out: CorridorEdit[] = [];
   const p = new Vec3d();
   const run = Math.max(CORRIDOR_BANKS.fillRun, CORRIDOR_BANKS.cutRun);
+  // The mouths' cones, and how far along the road each one acts from its apex: its length and
+  // its reach past its end (D-572 (f)), keyed by the link and the apex's point.
+  const cones: CorridorEdit[] = [];
+  const coneAt = new Map<string, number>();
+  for (const m of tunnelMouths(al)) {
+    const c = mouthCorridor(al, m);
+    if (!c) continue;
+    cones.push(c);
+    coneAt.set(`${m.link}:${m.apex}:${m.out}`, polylineLength(c.points, al.radius) + c.reach);
+  }
   for (let k = 0; k < al.count; k++) {
     const end = al.offsets[k + 1]!;
     let i = al.offsets[k]!;
@@ -350,6 +360,16 @@ export function alignmentCorridors(al: Alignments, seed: WorldSeed | null): Corr
         }
         const key = CLASS_KEYS[c]!;
         const halfWidth = FORMATION_HALF_WIDTH[key];
+        // A mouth's cone at either end: the road's shape plain over the cone (D-572 (f)).
+        const head = coneAt.get(`${k}:${i}:1`);
+        const tail = coneAt.get(`${k}:${last}:-1`);
+        const plain: [number, number] | null =
+          head === undefined && tail === undefined
+            ? null
+            : [
+                head ?? -ORGANIC.noEnd,
+                tail === undefined ? ORGANIC.noEnd : polylineLength(points, al.radius) - tail,
+              ];
         out.push({
           points,
           elevation,
@@ -358,16 +378,27 @@ export function alignmentCorridors(al: Alignments, seed: WorldSeed | null): Corr
           reach: halfWidth + deep * run + CORRIDOR_BANKS.fade + 2,
           priority: CLASS_PRIORITY[key],
           ...(seed === null ? {} : { organic: roadOrganic(seed, k, CLASS_PRIORITY[key]) }),
+          ...(plain ? { plain } : {}),
         });
       }
       i = j;
     }
   }
-  for (const m of tunnelMouths(al)) {
-    const c = mouthCorridor(al, m);
-    if (c) out.push(c);
-  }
+  out.push(...cones);
   return out;
+}
+
+/** A polyline of unit directions' length (m): its chords × R, as the stack measures stations. */
+function polylineLength(points: Float64Array, R: number): number {
+  let s = 0;
+  for (let i = 3; i < points.length; i += 3)
+    s +=
+      Math.hypot(
+        points[i]! - points[i - 3]!,
+        points[i + 1]! - points[i - 2]!,
+        points[i + 2]! - points[i - 1]!,
+      ) * R;
+  return s;
 }
 
 /**

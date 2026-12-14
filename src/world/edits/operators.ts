@@ -37,13 +37,14 @@ const MOUTH_PRIORITY = 8;
  * A road's corridor with an organic draw (`c.organic`, D-492, D-573, WP-2.94a) takes the organic
  * shoulder (organic.ts): its runs lengthened by its age, its banks rounded, varied and warped,
  * its reach grown by as much as they can carry the banks further. A mouth's cone keeps the plain
- * banks (D-572): its face and the cutting box are fitted to them until the seams (WP-2.96).
+ * banks (D-572): its face and the cutting box are fitted to them until the seams (WP-2.96); and a
+ * road's shape, its age's runs included, fades to plain before one (`c.plain`, D-572 (f)).
  */
 export function corridorOperator(c: CorridorEdit, ref: number): EditOperator {
   const n = c.elevation.length;
   const mouth = c.priority >= MOUTH_PRIORITY;
   const draw = mouth ? undefined : c.organic;
-  const organic = draw && shoulderShape(draw);
+  const shape = draw && shoulderShape(draw);
   const age = draw?.age ?? 0;
   const older = 1 + AGE.run * age;
   const fillRun = c.fillRun * older;
@@ -52,9 +53,13 @@ export function corridorOperator(c: CorridorEdit, ref: number): EditOperator {
   // grown by the age's runs and the organic shape's reach.
   const fade0 = Math.min(c.fade, c.reach - c.halfWidth);
   const bank = Math.max(0, c.reach - c.halfWidth - fade0 - 2);
-  const grow = organic ? bank * (older - 1) + organicReach(organic, bank * older, fillRun) : 0;
+  const grow = shape ? bank * (older - 1) + organicReach(shape, bank * older, fillRun) : 0;
   const reach = c.reach + grow;
   const fade = Math.min(c.fade, reach - c.halfWidth);
+  const organic = shape && {
+    ...shape,
+    ...(c.plain ? { plainTo: c.plain[0], plainFrom: c.plain[1] } : {}),
+  };
   return {
     layer: LAYER.formation,
     priority: c.priority,

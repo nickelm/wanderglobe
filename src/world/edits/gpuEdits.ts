@@ -240,18 +240,26 @@ fn eSoft(x: f32, r: f32) -> f32 {
   if (x < r) { return x * x / (2.0 * r); }
   return x - r / 2.0;
 }
+// How much of the shape acts at station s (organic.ts's shapeAmount: plain before a mouth).
+fn eShapeAmount(a: u32, s: f32) -> f32 {
+  let fade = jf(a + 15u);
+  return eSmooth(jf(a + 13u), jf(a + 13u) + fade, s) * (1.0 - eSmooth(jf(a + 14u) - fade, jf(a + 14u), s));
+}
 // organic.ts's organicShoulder over the shape at a = o + OP_SHAPE.
 fn eOrganic(a: u32, fill: f32, cut: f32, sd: f32, s: f32, z: f32, e: f32) -> f32 {
-  let x = sd - jf(a + 7u) * (0.5 + 0.5 * eNoise(s, jf(a + 8u), jf(a + 11u)));
+  let k = eShapeAmount(a, s);
+  let x = sd - k * jf(a + 7u) * (0.5 + 0.5 * eNoise(s, jf(a + 8u), jf(a + 11u)));
   if (!(x > 0.0)) { return z; }
-  let warp = jf(a + 5u);
+  let warp = k * jf(a + 5u);
   let w = warp * (0.5 + 0.5 * eNoise(s, jf(a + 6u), jf(a + 10u))) * eSmooth(0.0, ${f(ORGANIC.warpRamp)} * warp, x);
-  let b = eSoft(x - w, jf(a + 2u));
-  let n = 1.0 + jf(a + 3u) * (0.5 + 0.5 * eNoise(s, jf(a + 4u), jf(a + 9u)));
+  let b = eSoft(x - w, k * jf(a + 2u));
+  let older = jf(a + 12u);
+  let n = ((1.0 + (older - 1.0) * k) / older) *
+    (1.0 + k * jf(a + 3u) * (0.5 + 0.5 * eNoise(s, jf(a + 4u), jf(a + 9u))));
   let down = b / (fill * n);
   let up = b / (cut * n);
-  let lo = eSmax(e, z - down, eEase(jf(a + 1u), down));
-  return -eSmax(-lo, -(z + up), eEase(jf(a), up));
+  let lo = eSmax(e, z - down, eEase(k * jf(a + 1u), down));
+  return -eSmax(-lo, -(z + up), eEase(k * jf(a), up));
 }
 // A candidate's target (EditStack.spline's targetOf).
 fn eTarget(g: ESeg, tk: f32, fill: f32, cut: f32, e: f32, base: f32, o: u32) -> f32 {
