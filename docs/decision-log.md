@@ -3318,6 +3318,50 @@ The fade: 0 within 10 m of a pin and full at 40 m for great and cart roads; 0 wi
 
 **Decided** 2026-12-14 (Niklas: "Yes. Signing off. They look good."). Holds as recommended: (a), each remainder fixed where it belongs (the router, WP-2.98's retaining walls, the profile's bridges and WP-2.96 to WP-2.97's seams).
 
+### D-572 · 2026-12-14 · open · The organic shoulders' figures, and the mouths' cones left plain
+
+**Question.** D-492 and P-042 give the organic shapes in ranges (radii 1.5 to 4 m, runs ±25% over 40 to 80 m, a warp of 1 to 3 m over 10 to 25 m, the formation's edge ±0.3 m). Which figures, which form, and on which operators?
+
+**What the code does** (WP-2.94a, `edits/organic.ts`, `ORGANIC`). On every road corridor, from its link's draw (D-573): the toe's smooth max 2.5 m and the crest's smooth min 2 m of height, each eased toward twice the bank's height there (2hk / (2h + k), so the rounding never reaches halfway to the road and the radius is smooth in the offset; a plain `min` made a kink, measured as sharp as the plain bank); the formation's own corner rounded over 1 m (x²/2r); the runs ±25%, wavelength 40 to 80 m drawn per link; the outline warped ±1 to 3 m, wavelength 10 to 25 m drawn per link, eased in over three times the warp from the edge, so the bank's slope never falls below half its run's; the edge widened by 0 to 0.3 m over 12 m, never narrowed (P-042's ±0.3 m would bury the road ribbon's edge where it narrows). The waves are two octaves (0.65 and 0.35, the second at 0.37 of the wavelength) of a triangle eased by t(3 − t²)/2, no `sin`, so the twins agree in float32 (GPU test: 1.95 mm at levels 9 to 12). The reach grows by the runs' share of the bank, the edge, the warp, half the corner and the toe's run, so the falloff never truncates a bank. A mouth's cone keeps its plain banks: its face, the cutting box and the gaps the report measures are fitted to them until WP-2.96's seams.
+
+**Cost** (`tools/edits.cost.preview.ts`, back to back, lavapipe): edited tiles on the GPU 453 → 535, 457 → 657, 398 → 569 and 509 → 677 ms on seeds 1983, 4, 27 and 7 (+18 to +44%; without edits unchanged), in the CPU twin 17.9 → 20.0, 19.2 → 22.4, 16.1 → 18.7 and 19.8 → 23.2 s (+12 to +17%): the wider reach brings more segments into the walk, and every candidate's target evaluates five waves.
+
+**Options.** (a) As built. (b) The same with the reach not grown (the catch's 20 m, D-519, holds a bank off the ground anyway): cheaper, the toes of the deepest banks cut short by the falloff's fade. (c) Radii doubled (P-042's 4 m for soil): softer, the banks wider still. (d) The waves' wavelengths longer (warp 20 to 40 m): fewer of the levels 9 and 10 miss (D-574).
+
+**Recommendation.** (a), with the cost brought back in D-566's CPU runs and a cached nearest point per segment (D-518's follow-up); the rock-specific radii and runs come with WP-2.95.
+
+### D-573 · 2026-12-14 · open · A road's age: the draw per link and what it does
+
+**Question.** D-508 has a road's age from its class and a seeded draw until the history exists. Which ranges, drawn how, and what does age change before the settle pass (WP-2.94b) and the vegetation (WP-2.95)?
+
+**What the code does** (WP-2.94a). `roadOrganic(seed, link, priority)` draws from `rng(seed, 'edits').fork('age').fork(link)` the age, the three waves' phases and the runs' and warp's wavelengths and the warp; the age by the corridor's class: main roads 0.5 to 1, local roads 0.3 to 0.9, mountain roads 0.2 to 0.8, tracks, footpaths and trails 0 to 1 ("great roads old, tracks of any age"). Age widens the radii by 1 + 2 · age (P-042) and lengthens both runs by 1 + 0.4 · age (P-042's "lowers the shoulder's slope toward the cover's repose", before the cover's repose is known: 1 : 1.5 fill becomes at most 1 : 2.1). `alignmentCorridors` takes the world's seed for the draw (a null seed keeps the plain banks, as the tests of other things use). Nothing is stored: the draw is made at load.
+
+**Options.** (a) As built. (b) The age per corridor run rather than per link (a link's pieces of different classes age apart). (c) Runs lengthened toward the cover's repose from the lithology (WP-2.95's table) now.
+
+**Recommendation.** (a); (c) with WP-2.95, which brings the rock and cover per bank.
+
+### D-574 · 2026-12-14 · open · The earthworks' shiver: the morph's move on edited ground
+
+**Question** (Niklas, 2026-12-14, the known gap). Cuts, fills and banks move subtly up and down as the camera moves and turns. Why, and what fixes it?
+
+**Diagnosis.** The CDLOD morph (`lodCut.ts`): a leaf of level L draws mix(parent, own, μ), and μ follows its parent's screen-space error from 2 to 4 pixels. The error is `reliefError`, the larger of 0.05 × the vertex spacing and a twentieth of the data's own error (D-144) — the unedited data's: the edits are not in it. So the morph is placed for ground that moves a twentieth of a spacing, and on the earthworks it moves several spacings' worth of their creases. Measured (`tools/editsMorph.preview.ts`, seed 1983, the CPU twin's |drawn(L) − drawn(L − 1)| at fixed places on a 1 m raster round four sites, where the edits move the ground): at level 12 the edited ground's 95th percentile moves 0.69 to 2.95 m (natural ground beside it 0.04 to 0.30 m; the assumed error 0.15 m), at level 11 1.6 to 6.7 m (0.15 to 1.2; 0.3), at level 10 2.8 to 11.2 m (0.6 to 3.9; 0.6), at most 15 to 21 m on `switchback0`'s legs. A move 5 to 20 times the assumed error spreads over the same 2 to 4 pixels of error growth, so the banks visibly rise and sink as the distance changes. Turning adds to it: a node out of view counts half its error (`OFFSCREEN_SSE`), so leaves at the screen's edges change their morph targets as the view turns and morph at 3 per second. Float32 is not it (the GPU and CPU twins agree within 2 mm, and a shared vertex has the same bits from every tile), nor the normals alone (they follow the heights' morph).
+
+**WP-2.94a's effect.** Neither better nor worse: the 95th percentiles change by −17 to +12% (the rounded toes and crests lower the finest levels' moves at `switchback0` and `junction621`, the warp's 10 to 25 m waves raise level 11 and 12 at `junction0` and `gorge0` a little), and the edited area grows by 20 to 30%.
+
+**Options.** (a) The edits' error in the node error: the detail kernel already computes each vertex's own and parent height; it reduces the largest move over the tile's edited vertices into the tile's summary, and the selection takes the larger of it (scaled) and the data's, so an edited tile refines until its morph moves a few pixels. Costs more tiles near roads (to be measured on the bench paths). (b) A fixed floor for tiles with edit pieces (e.g. half the spacing): simpler, coarser, refines tiles whose edits are flat. (c) The morph's target ignores the off-screen factor for leaves within the view's margin (the turning part only). (d) Leave it to WP-2.97's stitched patches: they replace the morph only at the openings.
+
+**Recommendation.** (a) with (c), in a small package before WP-2.97, judged by `tools/editsMorph.preview.ts` (the move over the error it is placed for) and the bench paths' cost.
+
+### D-575 · 2026-12-14 · open · WP-2.94 split, and where the spike check's portals belong
+
+**Question.** WP-2.94 asks for the analytic shapes, the settle pass on the GPU with baked residual pages, and the spike check at zero on the four seeds. Is it one package, and can the settle pass reach zero spikes?
+
+**What was done.** Split before it started (the build order): WP-2.94a the analytic shapes and the age (no page, nothing stored), WP-2.94b the settle pass, the pages, the stack stored with them (D-521) and the version bump. The spikes the report counts are mostly at portals (seed 1983: 444 of 480 before WP-2.94a), where the cutting box's slits and the mouths' cones meet the ground; the settle pass holds the formation and the cones, so it cannot remove them.
+
+**Options.** (a) WP-2.94b's spike check at zero away from the portals, the portals' to WP-2.96 and WP-2.97 (seams from the final surface, the box retired). (b) Zero everywhere in WP-2.94b, which then reaches into the portals' seams.
+
+**Recommendation.** (a).
+
 ### D-556 · 2026-12-12 · holds · The forest lattices: spacing, jitter, one lattice over the face
 
 **Question** (P-041, WP-2.107; Niklas, 2026-12-12: the forest floors must be navigable once the trees block — fewer trees, not only fewer trunks). How far apart do the trunks stand, and what guarantees a lane between them?
