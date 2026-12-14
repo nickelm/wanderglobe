@@ -27,7 +27,7 @@
   {
     "id": "taiga-walk",
     "ok": true,
-    "seconds": 268
+    "seconds": 277
   },
   {
     "id": "temperate-grassland-vista",
@@ -47,7 +47,7 @@
   {
     "id": "temperate-forest-walk",
     "ok": true,
-    "seconds": 474
+    "seconds": 328
   },
   {
     "id": "temperate-rainforest-vista",
@@ -107,7 +107,7 @@
   {
     "id": "tropical-seasonal-forest-walk",
     "ok": true,
-    "seconds": 602
+    "seconds": 391
   },
   {
     "id": "tropical-rainforest-vista",
@@ -117,7 +117,7 @@
   {
     "id": "tropical-rainforest-walk",
     "ok": true,
-    "seconds": 414
+    "seconds": 350
   },
   {
     "id": "alpine-meadow-vista",
@@ -147,7 +147,7 @@
   {
     "id": "mangrove-walk",
     "ok": true,
-    "seconds": 311
+    "seconds": 287
   },
   {
     "id": "rocky-desert-vista",
