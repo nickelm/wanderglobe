@@ -570,9 +570,10 @@ function camViews(): PreviewView[] {
     fov: fov * DEG,
   };
   const base = { dLat: 0, dLon: 0, altitude: 0, tilt: 0, heading: 0, detail: true };
+  const day = Number(process.env.DAY ?? 0);
   return [
-    { name: 'cam-noon', ...base, weather: 'clear', localTime: 12, pose },
-    { name: 'cam-low', ...base, weather: 'clear', sunElevation: 8 * DEG, sunSide: true, pose },
+    { name: 'cam-noon', ...base, weather: 'clear', localTime: 12, day, pose },
+    { name: 'cam-low', ...base, weather: 'clear', sunElevation: 8 * DEG, sunSide: true, day, pose },
   ];
 }
 
