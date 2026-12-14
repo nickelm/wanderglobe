@@ -3392,6 +3392,34 @@ The fade: 0 within 10 m of a pin and full at 40 m for great and cart roads; 0 wi
 
 **Recommendation.** (a); the remaining steps at seed 4's `portal46` and seed 7's link 714 are legs meeting in plan, the router's (D-571 (1)), and the portals' spikes WP-2.96's and WP-2.97's (D-575).
 
+### D-577 · 2026-12-14 · open · The rest of WP-2.94b in parts
+
+**Question.** The rest of WP-2.94b is the settle pass on the GPU, the residual pages read by three twins, the stack and pages stored with the world, and a version bump. Is it one sitting, and can it be built as written?
+
+**What was found** (WP-2.93a's alignment records; `tools/settle.preview.ts`). Earthworks deeper than 1 m run 6,456 to 7,818 km a world (of 17,868 to 22,915 km of road on the four seeds); a 1 m raster round them, the formation and 10 m included, is 278 to 325 km², 135 to 156 km² of banks alone. Dense at a byte a cell the banks alone are 135 to 156 MB, against D-500's 40 MB for everything an edit bakes. The stack costs about 5 μs a vertex on lavapipe through the detail kernel (`tools/edits.cost.preview.ts`, about 20 ms a level-12 tile with edits), so evaluating it once on 300 million cells takes about 25 minutes on lavapipe and, on a GPU 50 to 100 times faster, 15 to 30 s, before the iterations and their halos: over P-042's 8 s. The work itself is a new GPU stage over the world, a sparse page format, three readers, the world cache's stack and pages and the app's build stage.
+
+**Options.** (a) Parts within WP-2.94b's block, each handed over alone: (1) the fade (built); (2) the settle pass's figures and its CPU reference, studied (built as a study); (3) the GPU pass and the pages read by the detail kernel, its CPU twin and `HeightService`, built at load; (4) the stack and pages stored with the world (D-521), the version bump, the app's build stage. (b) Parts 3 and 4 together, as the block writes them. (c) Parts 3 and 4 as new work packages (ids to reserve).
+
+**Recommendation.** (a), parts 3 and 4 after D-578 and D-579.
+
+### D-578 · 2026-12-14 · open · The settle pass's figures, and the pages' budget
+
+**Question.** P-042: 20 iterations of thermal settling to the material's repose and 5 of diffusion on fresh fill, on a 1 m raster round every earthwork deeper than 1 m, the formation and the channels held, stored as int8 decimeters within D-500's 40 MB and at most 8 s a world. Which repose before WP-2.95 gives each bank its rock, where does the pass stop, and how do the pages fit?
+
+**What the study does** (`tools/settle.preview.ts`, the CPU twin, 27 and 28 windows of 140 m round the benchmark sites that are not portals on seeds 1983 and 7; `tools/out/wp294b/settle/`). One repose for every bank, 1 : 1.5; the free cells those within 10 m of an earthwork deeper than 1 m that the edits moved by more than 5 cm (widened by 2 m), less the formation (the stack's cover over 0.99), the protected channels and the openings; Jacobi thermal steps over eight neighbors, only between free cells, a quarter of the largest excess moved and shared by the excess; diffusion κ = 0.2 on fresh fill. About half the free cells carry a non-zero decimeter (0.51 and 0.49; the cut banks at 1 : 1 all settle toward 1 : 1.5), the worst residual 15 and 24 m where legs meet (`switchback0`, past int8's 12.7 m), so 16 × 16 blocks hold 1.26 to 1.28 bytes a m² of free ground: 186 and 170 MB a world. Settled to the held cells' edge, the spikes rise (23 → 42 and 25 → 62 over the windows): the pass makes a crease where it stops. Eased in over 6 m from the held cells (`RAMP=6`) they fall (23 → 15, 25 → 20), the worst residual 7.6 and 13.4 m, the pages 183 and 168 MB.
+
+**Options.** (a) As studied, eased over 6 m, with D-500's budget raised to about 200 MB a world. (b) The repose from each bank's own run until WP-2.95 (only the creases, the corners and the waves settle; far sparser pages, a smaller cost, the cut banks staying 1 : 1). (c) A 2 m raster (a quarter of the cells, the cost and the pages; finer creases unsettled). (d) The pages compressed in storage (the residual is smooth: a delta and a run-length code, or a 4-bit step where it is small), keeping 1 m. (e) The settle pass dropped for the organic shapes already built (WP-2.94a), the softness of an old road left to WP-2.95's cover.
+
+**Recommendation.** (b) with (d): the pass settles what the analytic shapes leave sharp and moves no bank off its design run until WP-2.95 knows its rock; measured again with the study before part 3 is built, the time judged on the G14.
+
+### D-579 · 2026-12-14 · open · A GPU bake and the same world on every machine
+
+**Question.** Rule 5: the same seed gives the same world on every machine. The settle pass runs on the GPU and is stored as int8 decimeters; float32 arithmetic differs between adapters (fused multiply-adds, the order of the operations), and a residual near half a decimeter can round either way.
+
+**Options.** (a) Accept a decimeter's difference at a cell between machines (the world is stored where it was baked, and no world is shared between machines yet). (b) The pass in fixed point (heights in millimeters as i32, the transfers in integers), its input the stack's heights rounded to the millimeter: the same bits wherever the inputs agree, which the GPU twin's own heights (within 2 mm of the CPU's) still do not guarantee. (c) The pass on the CPU in the worker pool: exact, far over 8 s at 1 m.
+
+**Recommendation.** (a) until worlds are shared, recorded in `docs/world-design.md` as the one place a world's stored ground may differ between machines; (b) if a shared world comes.
+
 ### D-556 · 2026-12-12 · holds · The forest lattices: spacing, jitter, one lattice over the face
 
 **Question** (P-041, WP-2.107; Niklas, 2026-12-12: the forest floors must be navigable once the trees block — fewer trees, not only fewer trunks). How far apart do the trunks stand, and what guarantees a lane between them?
