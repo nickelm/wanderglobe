@@ -52,7 +52,7 @@ Angles in degrees, heading clockwise from north, pitch positive up, field of vie
 | `taiga-vista` | Taiga (boreal forest) | vista | the Livend Taiga | 53.6938 | -132.0743 | 264 | 45 | 130° | -2.2° | 38° (78°) | day 145 (8 Jul), 16:30 | 266° / 31° (136°) | fair: fair-weather cumulus, a little cirrus (0.3) |
 | `taiga-walk` | Taiga (boreal forest) | walk | the Livend Taiga | 53.6936 | -132.0751 | 264 | 2.7 | 132° | -8.7° | 45° (89°) | day 145 (8 Jul), 16:30 | 266° / 31° (134°) | fair: fair-weather cumulus, a little cirrus (0.3) |
 | `temperate-grassland-vista` | Temperate grassland | vista | the Akubil Downs | 41.4540 | 122.5657 | 700 | 30 | 320° | -3.1° | 38° (78°) | day 145 (8 Jul), 06:45 | 80° / 23° (120°) | fair: fair-weather cumulus, a little cirrus (0.3) |
-| `temperate-grassland-walk` | Temperate grassland | walk | the Akubil Downs | 41.5755 | 121.9512 | 306 | 2.7 | 251° | -3.4° | 45° (89°) | day 145 (8 Jul), 09:15 | 106° / 51° (144°) | fair: fair-weather cumulus, a little cirrus (0.3) |
+| `temperate-grassland-walk` | Temperate grassland | walk | the Shaylmuq Sands | 38.5554 | 116.9824 | 470 | 2.7 | 330° | -8.0° | 45° (89°) | day 145 (8 Jul), 09:00 | 100° / 48° (130°) | fair: fair-weather cumulus, a little cirrus (0.3) |
 | `temperate-forest-vista` | Temperate deciduous forest | vista | the Stin Waste | 29.0860 | -96.9828 | 573 | 45 | 220° | -1.5° | 38° (78°) | day 145 (8 Jul), 07:30 | 80° / 30° (141°) | fair: fair-weather cumulus, a little cirrus (0.3) |
 | `temperate-forest-walk` | Temperate deciduous forest | walk | the Stin Waste | 29.0862 | -96.9831 | 573 | 2.7 | 267° | -10.0° | 45° (89°) | day 145 (8 Jul), 07:15 | 78° / 26° (171°) | fair: fair-weather cumulus, a little cirrus (0.3) |
 | `temperate-rainforest-vista` | Temperate rainforest | vista | the Wurn Forest | 35.9479 | -178.1409 | 634 | 45 | 270° | -1.8° | 38° (78°) | day 145 (8 Jul), 11:00 | 133° / 71° (138°) | overcast: overcast deck about 900 m over the ground, no sun on the ground |
@@ -62,9 +62,9 @@ Angles in degrees, heading clockwise from north, pitch positive up, field of vie
 | `hot-desert-vista` | Hot desert (sand sea) | vista | the Ganem Waste | 21.6223 | 131.9507 | 523 | 30 | 160° | -2.4° | 38° (78°) | day 145 (8 Jul), 16:30 | 285° / 28° (125°) | clear: clear sky, a little cirrus (0.3) |
 | `hot-desert-walk` | Hot desert (sand sea) | walk | the Ganem Waste | 21.6223 | 131.9507 | 523 | 2.7 | 225° | -10.0° | 45° (89°) | day 145 (8 Jul), 09:00 | 81° / 48° (145°) | clear: clear sky, a little cirrus (0.3) |
 | `shrubland-vista` | Mediterranean scrub (shrubland) | vista | the Tongiur Downs | 42.5215 | 85.1480 | 420 | 30 | 180° | -1.8° | 38° (78°) | day 145 (8 Jul), 18:00 | 287° / 15° (107°) | clear: clear sky, a little cirrus (0.3) |
-| `shrubland-walk` | Mediterranean scrub (shrubland) | walk | the Tongiur Downs | 41.7435 | 85.3857 | 169 | 2.7 | 87° | -1.0° | 45° (89°) | day 145 (8 Jul), 14:45 | 254° / 51° (167°) | clear: clear sky, a little cirrus (0.3) |
+| `shrubland-walk` | Mediterranean scrub (shrubland) | walk | the Rosvi Downs | 36.6041 | 89.2545 | 465 | 2.7 | 143° | -1.5° | 45° (89°) | day 145 (8 Jul), 16:45 | 278° / 28° (135°) | clear: clear sky, a little cirrus (0.3) |
 | `savanna-vista` | Savanna | vista | the Dybyavav Wilds | -9.5141 | -32.7523 | 481 | 30 | 230° | -2.4° | 38° (78°) | day 328 (6 Jan), 07:30 | 110° / 24° (120°) | fair: fair-weather cumulus, a little cirrus (0.3) |
-| `savanna-walk` | Savanna | walk | the Nebya Plains | -10.1000 | -33.6295 | 65 | 2.7 | 314° | -3.8° | 45° (89°) | day 328 (6 Jan), 07:45 | 110° / 28° (156°) | fair: fair-weather cumulus, a little cirrus (0.3) |
+| `savanna-walk` | Savanna | walk | the Ulaykol Veld | -8.9755 | 133.6183 | 243 | 2.7 | 120° | -9.2° | 45° (89°) | day 328 (6 Jan), 16:15 | 250° / 28° (130°) | fair: fair-weather cumulus, a little cirrus (0.3) |
 | `tropical-seasonal-forest-vista` | Tropical seasonal (monsoon) forest | vista | the Dyav Wilds | -1.3323 | -43.6467 | 500 | 45 | 40° | -1.5° | 38° (78°) | day 328 (6 Jan), 17:00 | 248° / 14° (153°) | fair: fair-weather cumulus, a little cirrus (0.3) |
 | `tropical-seasonal-forest-walk` | Tropical seasonal (monsoon) forest | walk | the Dyav Wilds | -1.3318 | -43.6462 | 500 | 2.7 | 271° | -10.0° | 45° (89°) | day 328 (6 Jan), 09:30 | 123° / 48° (149°) | fair: fair-weather cumulus, a little cirrus (0.3) |
 | `tropical-rainforest-vista` | Tropical rainforest | vista | the Zuzur Wilds | -8.4473 | 158.0047 | 441 | 45 | 70° | -2.5° | 38° (78°) | day 328 (6 Jan), 17:15 | 249° / 14° (179°) | fair: fair-weather cumulus, a little cirrus (0.3) |
@@ -129,7 +129,7 @@ Angles in degrees, heading clockwise from north, pitch positive up, field of vie
 *Intended look and mood:* Rolling green and gold downs under a big sky, with copses, hedged fields, lone landmark oaks and dirt roads winding between villages. This is the cozy heartland: bright, pastoral and inviting, the country an adventurer starts from.
 
 - `temperate-grassland-vista` (vista): the highest ground of a stand 97% pure within 10 km; 100% of the land ahead to 14 km is the biome, 461 m of relief, water in view.
-- `temperate-grassland-walk` (walk): on a local road (dirt) through ground 100% the biome within 2.5 km, facing along it on its more level side.
+- `temperate-grassland-walk` (walk): no road through pure temperate grassland suits the shot: on open ground in the stand, facing its most open level heading (skyline -0.5°).
 - *Style paint-over:* the renderer has the biome's content.
 
 ### Temperate deciduous forest
@@ -179,7 +179,7 @@ Angles in degrees, heading clockwise from north, pitch positive up, field of vie
 *Intended look and mood:* Sun-baked hills of sage-green and olive scrub over pale rock, with dark cypress-like spires, gnarled groves and terraced slopes above a bright sea. It is warm, fragrant and relaxed, the land of vineyards, shrines and whitewashed villages.
 
 - `shrubland-vista` (vista): the highest ground of a stand 95% pure within 10 km; 100% of the land ahead to 14 km is the biome, 411 m of relief, water in view.
-- `shrubland-walk` (walk): on a main road (gravel) through ground 100% the biome within 2.5 km, facing along it on its more level side.
+- `shrubland-walk` (walk): on a local road (dirt) through ground 86% the biome within 2.5 km, facing along it on its more level side.
 - *Needs content that does not exist yet* (biome paint-over): cypress, olive and umbrella-pine silhouettes.
 
 ### Savanna
@@ -189,7 +189,7 @@ Angles in degrees, heading clockwise from north, pitch positive up, field of vie
 *Intended look and mood:* Golden grass plains dotted with flat-topped acacias and lone great trees, under towering afternoon clouds, with inselbergs on the horizon. It feels open, warm and alive, a land of herds, watering holes and long golden evenings.
 
 - `savanna-vista` (vista): the highest ground of a stand 100% pure within 10 km; 100% of the land ahead to 14 km is the biome, 444 m of relief, water in view.
-- `savanna-walk` (walk): on a local road (dirt) through ground 100% the biome within 2.5 km, facing along it on its more level side.
+- `savanna-walk` (walk): no road through pure savanna suits the shot: on open ground in the stand, facing its most open level heading (skyline -1.7°).
 - *Style paint-over:* the renderer has the biome's content.
 
 ### Tropical seasonal (monsoon) forest

@@ -64,6 +64,7 @@ import {
   SEED_ROW,
 } from '../src/render/world/forest/forestLayer';
 import { ROAD_TILE_LEVEL } from '../src/render/world/infra/infraScene';
+import { habitabilityAt } from '../src/render/common/habitabilityTexture';
 import { canopySeed, cellHash, hashBits } from '../src/world/canopy';
 import { InfraScene } from '../src/render/world/infra/infraScene';
 import { testGpu } from '../tests/gpu/device';
@@ -212,6 +213,12 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
     (_, i) => new Vec3d(st.points[i * 3]!, st.points[i * 3 + 1]!, st.points[i * 3 + 2]!),
   );
   const awayFromFields = (d: Readonly<Vec3d>) => allSettlements.every((c) => dist(c, d) > 2500);
+  /**
+   * Off the farmland the terrain paints wherever the graph's habitability passes about 0.3
+   * (landShading.ts, farmCover), near a settlement or not.
+   */
+  const unfarmed = (d: Readonly<Vec3d>) =>
+    habitabilityAt(infra.habitability, infra.habitabilityResolution, d) < 0.25;
   /** Off the cube faces' edges by at least 8 km (the tiles' seams). */
   const offSeams = (d: Readonly<Vec3d>) => {
     const uv = directionToCubeFace(d);
@@ -740,6 +747,7 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
         // Through the open biomes it runs in the open, away from the fields round settlements:
         // no wood within 150 m of it.
         if (!forestBiome && !awayFromFields(r.p)) continue;
+        if (!forestBiome && ![r.p, ...ringOf(r.p, [300, 700], 8)].every(unfarmed)) continue;
         if (!forestBiome && Math.max(...ringOf(r.p, [40, 80, 150], 8).map(densityAt)) > 0.4)
           continue;
         if (
@@ -811,6 +819,12 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
           const dens = densityAt(p);
           // In the forest biomes the walk goes under the trees; elsewhere it keeps to the open.
           if (forestBiome ? closed(p, [25, 50, 90]) < 0.6 : dens > 0.25) continue;
+          if (
+            !forestBiome &&
+            e.kind === 'biome' &&
+            ![p, ...ringOf(p, [300, 700], 8)].every(unfarmed)
+          )
+            continue;
           // The most open heading: the lowest skyline of the bake's ground within 4 km (the
           // curvature's drop counted), among headings level enough to walk (90 m in 300 m),
           // the biome ahead preferred. The pitch puts that skyline a third down the frame.
