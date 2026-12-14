@@ -282,8 +282,11 @@ export function clearingNoiseNode(p: V3, seed: U): F {
     .add(valueNoiseNode(p, CLEARING.cells[1], seeded(s, 0x9e37)).mul(CLEARING.weights[1])) as F;
 }
 
-/** `forestCover`: the map's density roughened at its edge, through the clearings and the steep ground (D-296, D-297, D-299). */
-export function forestCoverNode(p: V3, forest0: F, slope: F, seed: U): F {
+/** `forestCover`: the map's density roughened at its edge, through the clearings and the steep ground (D-296, D-297, D-299). `steepCut`
+ * false drops the steep term, for the ground's forest floor (WP-2.108, D-559): the canopy's
+ * sheet opens on steep ground, the litter under the trees does not — the map's own density
+ * already thins past the kernel's forest slope, so cliffs stay bare of floor on their own. */
+export function forestCoverNode(p: V3, forest0: F, slope: F, seed: U, steepCut = true): F {
   const bell = forest0.mul(float(1).sub(min(forest0, 1))).mul(4);
   const forest = clamp(
     forest0.add(
@@ -297,7 +300,7 @@ export function forestCoverNode(p: V3, forest0: F, slope: F, seed: U): F {
     .mul(CLEARING.dense - CLEARING.sparse)
     .add(CLEARING.sparse);
   const gap = smoothstep(t0, t0.add(CLEARING.width), n);
-  const steep = smoothstep(STEEP.from, STEEP.to, slope.add(n.mul(STEEP.spots)));
+  const steep = steepCut ? smoothstep(STEEP.from, STEEP.to, slope.add(n.mul(STEEP.spots))) : float(0);
   return max(forest.mul(float(1).sub(steep)).sub(gap.mul(CLEARING.depth)), 0).mul(
     select(forest0.greaterThan(0), float(1), float(0)),
   ) as F;
