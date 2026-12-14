@@ -26,7 +26,12 @@ import type { World } from './pipeline';
 import type { WeatherPreset } from './weather/presets';
 
 /**
- * Bump whenever generation output changes, so cached worlds are regenerated. 28: the
+ * Bump whenever generation output changes, so cached worlds are regenerated. 29: the
+ * riverside groves' corridor gate generalizes into a grove-likelihood gradient in
+ * every marginal biome — the dry country and the arid lands, wetland, moorland,
+ * tundra and alpine — the woods rising with nourishment from the bank out to the
+ * green belt's edge (WP-2.109, D-568, amending D-303); no stored map changes, the
+ * tiles synthesize the woods on demand, and a saved world keeps its record. 28: the
  * valley rule reads the valley floor's own warmth (WP-2.108, D-559), so the floors of
  * line-straddling mountain cells carry forest — the stored forest map changes; the
  * tree line's flank shift gains the prevailing wind's lee shelter, which the tiles
@@ -59,7 +64,7 @@ import type { WeatherPreset } from './weather/presets';
  * both a branch (D-457) and WP-2.87 on main (the named relief), so worlds cached at either
  * 19 regenerate.
  */
-export const GENERATOR_VERSION = 28;
+export const GENERATOR_VERSION = 29;
 
 /** The database, its version and its object stores (tools/browser/page.mjs opens the same). */
 export const DB_NAME = 'wanderglobe-worlds';

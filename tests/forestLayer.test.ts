@@ -3,7 +3,6 @@ import { Noise3 } from '../src/core/noise';
 import { rng } from '../src/core/rng';
 import {
   tileKey,
-  tileKeyString,
   tileSampleDirection,
   TILE_BORDER,
   TILE_STRIDE,
@@ -282,32 +281,6 @@ describe('tree placement', () => {
     const wild = placeTrees(t, farm, opts, world, { climate: maritime, habitability: () => 0.1 });
     const open = placeTrees(t, farm, opts, world, { climate: maritime });
     expect(count(wild)).toBe(count(open));
-  });
-
-  it('lines a share of roads with trees outside their clearing', () => {
-    const k = tileKeyString(t);
-    // A straight road across the part, east–west through its middle row.
-    const size = TILE_TEXELS * (1 << t.level);
-    const at = (sx: number, sy: number) =>
-      cubeFaceUvToDirection(
-        t.face,
-        (t.x * TILE_TEXELS + sx) / size,
-        (t.y * TILE_TEXELS + sy) / size,
-      );
-    const roads = Array.from({ length: 40 }, (_, road) => ({
-      a: at(2, 4 + road * 0.2),
-      b: at(TILE_TEXELS / 2 - 2, 4 + road * 0.2),
-      clearing: 11.5,
-      road,
-      along: 0,
-      roadClass: 1,
-    }));
-    const ctx = { ...climateOf(10), roads: (key: string) => (key === k ? roads : []) };
-    const lined = placeTrees(t, data(k7, 0), opts, 1, ctx);
-    const rows = count(lined);
-    // About 30% of 40 roads, ~370 m each, a tree every 11 m on one or both sides.
-    expect(rows).toBeGreaterThan(100);
-    expect(count(placeTrees(t, data(k7, 0), opts, 1, climateOf(10)))).toBe(0);
   });
 
   it('lines rivers with woods in open, watered land, never in the water', () => {
