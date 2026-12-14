@@ -465,11 +465,13 @@ export class InfraScene {
           alignedPoint(alignments!, k, j, pb);
           pathSegs.push(pa.x, pa.y, pa.z, pb.x, pb.y, pb.z, 2 * half, 2 * half);
           pathCodes.push(roadCode(surface));
+          // `paved` like a road's clearing (Niklas, 2026-12-14: the grass carpet grew over
+          // a ford): the carpet and the buildings heed only the built works' clearings.
           this.clear(
             pa.clone(),
             pb.clone(),
             half + tune.clear,
-            false,
+            true,
             { half, surface },
             { to: tune.thin.to, share: tune.thin.share },
           );

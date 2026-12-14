@@ -718,6 +718,10 @@ describe('the marks (WP-2.6 part D: paint, clearings, footbridges and fords)', (
     expect(scene.isClear(alignedPoint(al, 0, mid), false)).toBe(true);
     expect(scene.isClear(acrossAt(mid, 0.5), false, 0, 'tall')).toBe(true);
     expect(scene.isClear(acrossAt(mid, 0.3), false, 0, 'grass')).toBe(true);
+    // The carpet's tester heeds only the built works' clearings (Niklas, 2026-12-14:
+    // the grass carpet grew over a ford) — a path's is one, so it keeps off too.
+    expect(scene.isClear(alignedPoint(al, 0, mid), true)).toBe(true);
+    expect(scene.isClear(acrossAt(mid, 0.5), true, 0, 'grass')).toBe(true);
     // Tall cover stands again beyond the clearing (half 0.75 + 0.35 clear).
     expect(scene.isClear(acrossAt(mid, 1.5), false, 0, 'tall')).toBe(false);
     expect(scene.isClear(acrossAt(mid, 3), false)).toBe(false);
