@@ -377,7 +377,10 @@ it(
       worldBytes,
       settleMs,
     };
-    writeFileSync(join(outDir, `settle-${seed}${env.TAG ?? ''}.json`), JSON.stringify({ summary, rows }, null, 2));
+    writeFileSync(
+      join(outDir, `settle-${seed}${env.TAG ?? ''}.json`),
+      JSON.stringify({ summary, rows }, null, 2),
+    );
     const keys = Object.keys(rows[0] ?? {});
     const md = [
       `# The settle pass's study, seed ${seed}`,
