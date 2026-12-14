@@ -7,6 +7,10 @@
  * link meeting there) and the first coarse-cell center after each
  * `pieceLength` m of the polyline, so pieces are 12–20 km long. Classes map
  * from the network: roads keep their class and fall back to the mountain road.
+ * With `paths`, the graph's footpaths and game trails join the list (WP-2.6),
+ * each a two-point link of its own class with no fallback — a path follows the
+ * ground or is not drawn — in the same curve order, so they share the roads'
+ * tiles.
  *
  * Tasks are ordered along a space-filling curve, so consecutive tasks share
  * tiles (the stage's tile cache); results are stored in task order.
@@ -14,9 +18,9 @@
 import { directionToCubeFace } from '../../core/coords';
 import { Vec3d } from '../../core/vec3d';
 import type { RoadNetwork, WorldGraph } from '../graph/graph';
-import { RoadClass } from '../graph/graph';
+import { PathClass, RoadClass } from '../graph/graph';
 import type { ClassKey, LinkTask, Network } from './link';
-import { NETWORK } from './link';
+import { LINK_TUNING, NETWORK } from './link';
 
 /** Classes a road falls back to where its own finds no route: a pass road keeps its rank but climbs in hairpins. */
 const ROAD_FALLBACK: Partial<Record<ClassKey, readonly ClassKey[]>> = {
@@ -29,7 +33,17 @@ export const TASK_TUNING = {
   pieceLength: 12_000,
 };
 
-function anchorsOf(net: RoadNetwork, k: number, radius: number): Float64Array {
+/** A path link's route class, by its PathClass code. */
+const PATH_CLS: Record<number, ClassKey> = {
+  [PathClass.Footpath]: 'footpath',
+  [PathClass.Trail]: 'trail',
+};
+
+function anchorsOf(
+  net: Pick<RoadNetwork, 'count' | 'offsets' | 'points'>,
+  k: number,
+  radius: number,
+): Float64Array {
   const out: number[] = [];
   const p0 = net.offsets[k]!;
   const p1 = net.offsets[k + 1]!;
@@ -71,17 +85,35 @@ function hilbert(x: number, y: number, order: number): number {
   return d;
 }
 
-/** The tasks for the graph's roads, in curve order. */
-export function linkTasks(graph: WorldGraph, radius: number): LinkTask[] {
+/** The tasks for the graph's roads, in curve order; with `paths`, its footpaths and game trails too. */
+export function linkTasks(
+  graph: WorldGraph,
+  radius: number,
+  opts?: { paths?: boolean },
+): LinkTask[] {
   const tasks: Omit<LinkTask, 'id'>[] = [];
   const add = (
-    net: RoadNetwork,
+    net: Pick<RoadNetwork, 'count' | 'offsets' | 'points'>,
     network: Network,
     cls: (k: number) => ClassKey,
     fallback: (k: number) => readonly ClassKey[],
+    minM = 0,
   ) => {
     for (let k = 0; k < net.count; k++) {
       if (net.offsets[k + 1]! - net.offsets[k]! < 2) continue;
+      // A path shorter than a couple of plan steps (a mill spur to the bank it
+      // sits on, a lane to a point round the corner) is topology the map can
+      // draw but the aligner cannot walk: there is nothing to route.
+      if (minM > 0) {
+        const a = net.offsets[k]! * 3;
+        const chord =
+          Math.hypot(
+            net.points[a]! - net.points[a + 3]!,
+            net.points[a + 1]! - net.points[a + 4]!,
+            net.points[a + 2]! - net.points[a + 5]!,
+          ) * radius;
+        if (chord < minM) continue;
+      }
       tasks.push({
         network,
         line: k,
@@ -98,6 +130,14 @@ export function linkTasks(graph: WorldGraph, radius: number): LinkTask[] {
     (k) => roadCls(graph.roads.roadClass[k]!),
     (k) => ROAD_FALLBACK[roadCls(graph.roads.roadClass[k]!)]!,
   );
+  if (opts?.paths)
+    add(
+      graph.paths,
+      NETWORK.Path,
+      (k) => PATH_CLS[graph.paths.pathClass[k]!]!,
+      () => [],
+      2.5 * LINK_TUNING.step,
+    );
   const ORDER = 10;
   const key = (t: Omit<LinkTask, 'id'>) => {
     const m = (t.anchors.length / 3) >> 1;

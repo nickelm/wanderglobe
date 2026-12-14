@@ -18,7 +18,7 @@ import {
 import type { TileKey } from '../../core/tiles';
 import { Vec3d } from '../../core/vec3d';
 import type { LinkTask } from './link';
-import { bandFor } from './link';
+import { bandForTask } from './link';
 import { gnomonic } from './pieces';
 
 export const ALIGN_LEVEL = 5;
@@ -37,7 +37,7 @@ export function taskTiles(task: LinkTask, radius: number): TileKey[] {
     a.set(task.anchors[i]!, task.anchors[i + 1]!, task.anchors[i + 2]!);
     b.set(task.anchors[i + 3]!, task.anchors[i + 4]!, task.anchors[i + 5]!);
     const chord = a.distanceTo(b) * radius;
-    const band = bandFor(chord);
+    const band = bandForTask(task, chord);
     const frame = gnomonic(new Vec3d(a.x + b.x, a.y + b.y, a.z + b.z).normalize(), radius);
     const pa = frame.toPlane(a);
     const pb = frame.toPlane(b);

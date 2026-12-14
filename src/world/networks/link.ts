@@ -104,16 +104,29 @@ export const ROUTE_SPACING: Record<ClassKey, number> = {
   trail: 10,
 };
 
-/** Networks a link comes from. */
-export const NETWORK = { Road: 0 } as const;
+/** Networks a link comes from: the roads, and the paths (WP-2.6). */
+export const NETWORK = { Road: 0, Path: 1 } as const;
 export type Network = (typeof NETWORK)[keyof typeof NETWORK];
 
 export const LINK_TUNING = {
   /** Plan sample step (m). */
   step: 10,
-  /** Search band half-width: at least `bandMin` m, else this share of the piece's chord. */
-  bandMin: 1500,
-  bandShare: 0.3,
+  /**
+   * Search band half-width by class: at least `min` m, else `share` of the
+   * piece's chord. The band is the alignment's cost driver (the router
+   * precomputes the whole bounds box), so the roads keep the wide corridor
+   * their cheapest line needs, and the paths (WP-2.6, P-016), which hug the
+   * ground rather than search a corridor for the cheapest line, take a
+   * narrow one.
+   */
+  band: {
+    main: { min: 1500, share: 0.3 },
+    local: { min: 1500, share: 0.3 },
+    mountainRoad: { min: 1500, share: 0.3 },
+    track: { min: 1500, share: 0.3 },
+    footpath: { min: 150, share: 0.06 },
+    trail: { min: 250, share: 0.03 },
+  } as Record<ClassKey, { min: number; share: number }>,
   /** Router budget per piece (expansions). */
   maxExpansions: 3_000_000,
   /** Around each anchor, ground of any steepness may be cut or filled (m). */
@@ -124,9 +137,17 @@ export const LINK_TUNING = {
   tolerance: { plan: 1, profile: 0.25 },
 };
 
-/** The band half-width (m) for a piece of chord `chord` m. */
-export function bandFor(chord: number): number {
-  return Math.max(LINK_TUNING.bandMin, LINK_TUNING.bandShare * chord);
+/** The band half-width (m) for a piece of chord `chord` m, by class. */
+export function bandFor(cls: ClassKey, chord: number): number {
+  const b = LINK_TUNING.band[cls];
+  return Math.max(b.min, b.share * chord);
+}
+
+/** The widest band a piece of `task` may search: its own class's or a fallback's. */
+export function bandForTask(task: Pick<LinkTask, 'cls' | 'fallback'>, chord: number): number {
+  let band = bandFor(task.cls, chord);
+  for (const k of task.fallback) band = Math.max(band, bandFor(k, chord));
+  return band;
 }
 
 export interface LinkTask {
@@ -174,13 +195,27 @@ export const WANDER_TUNING: Record<
   local: { amp: 50, wave: 600, long: 250, longWave: 3500 },
   mountainRoad: { amp: 8, wave: 500, long: 0, longWave: 1 },
   track: { amp: 25, wave: 450, long: 40, longWave: 1500 },
-  // The footpath's and the trail's own wander is WP-2.6's (and P-043's wobble, D-541).
-  footpath: { amp: 0, wave: 1, long: 0, longWave: 1 },
-  trail: { amp: 0, wave: 1, long: 0, longWave: 1 },
+  // The paths' own wobble (WP-2.6, P-043's winding lane, D-541): a few meters
+  // either side, inside the footpath's 3 m radius of curvature by the roads'
+  // rule — amp × (2π / wavelength)², both octaves, under a fifth of 1 / minRadius.
+  footpath: { amp: 3, wave: 90, long: 6, longWave: 240 },
+  trail: { amp: 2.5, wave: 70, long: 5, longWave: 200 },
 };
 /** Where the wander fades: within this of a link's ends and of a river crossing (m), and on side slopes steeper than `slope`. */
 export const WANDER_FADE = {
-  ends: 400,
+  /**
+   * By class: a road holds its ends 400 m out, meeting its junctions squarely;
+   * a path meets a settlement, a lane or a trailhead within 25 m (WP-2.6) — a
+   * walker's line, not a road's approach.
+   */
+  ends: {
+    main: 400,
+    local: 400,
+    mountainRoad: 400,
+    track: 400,
+    footpath: 25,
+    trail: 25,
+  } as Record<ClassKey, number>,
   crossing: 450,
   slope: 0.08,
   smooth: 250,
@@ -192,8 +227,19 @@ export const WANDER_FADE = {
 
 /** Ground costs per meter on top of 1. */
 export const GROUND_TUNING = {
-  /** At full forest density. */
-  forest: 0.25,
+  /**
+   * At full forest density, by class (P-016): a footpath avoids the dense
+   * canopy and keeps to the edges, a trail does not mind it, the roads pay
+   * to cut a way through.
+   */
+  forest: {
+    main: 0.25,
+    local: 0.25,
+    mountainRoad: 0.25,
+    track: 0.25,
+    footpath: 1.5,
+    trail: 0.05,
+  } as Record<ClassKey, number>,
   /** Open water (lakes, the sea) and river channels, per meter. */
   water: 60,
   /** The seeded field's share: 0..`field` on top. */
@@ -334,42 +380,45 @@ export function planLink(
     // The ground's costs and the rivers in the piece's plane (the frame routePiece uses).
     const mid = new Vec3d(a.x + b.x, a.y + b.y, a.z + b.z).normalize();
     const frame = gnomonic(mid, radius);
-    const band = bandFor(chord);
+    const band = bandForTask(task, chord);
     const rivers =
       G.rivers && G.rivers.ids.length
         ? new PlaneRivers(G.rivers, frame, mid, 0.5 * chord + band + 2000, radius)
         : null;
     const at = new Vec3d();
-    const factor =
-      G.cover || G.field || rivers
-        ? (x: number, y: number) => {
-            frame.toSphere(x, y, at);
-            let f = 1;
-            if (G.cover) {
-              const c = G.cover(at);
-              if (c & COVER_WATER) return 1 + GROUND_TUNING.water;
-              f += GROUND_TUNING.forest * coverForest(c);
-            }
-            if (rivers?.inside(x, y)) return 1 + GROUND_TUNING.water;
-            if (G.field) f += GROUND_TUNING.field * G.field(at);
-            return f;
-          }
-        : undefined;
-    const extra = rivers
-      ? (x0: number, y0: number, x1: number, y1: number) => {
-          const c = rivers.crossing(x0, y0, x1, y1);
-          return c ? crossingCost(c) : 0;
-        }
-      : undefined;
     let r: ReturnType<typeof routePiece> = null;
     let code = CLASS_KEYS.indexOf(task.cls);
     let isForced = false;
     for (let c = 0; c <= classes.length && !r; c++) {
       const key = classes[Math.min(c, classes.length - 1)]!;
+      // The ground's costs and the crossings, by the class at hand: the
+      // canopy a footpath shuns (`GROUND_TUNING`), the stream it wades on
+      // stepping stones or crosses on a footbridge (riverCrossings.ts, P-016).
+      const factor =
+        G.cover || G.field || rivers
+          ? (x: number, y: number) => {
+              frame.toSphere(x, y, at);
+              let f = 1;
+              if (G.cover) {
+                const cov = G.cover(at);
+                if (cov & COVER_WATER) return 1 + GROUND_TUNING.water;
+                f += GROUND_TUNING.forest[key]! * coverForest(cov);
+              }
+              if (rivers?.inside(x, y)) return 1 + GROUND_TUNING.water;
+              if (G.field) f += GROUND_TUNING.field * G.field(at);
+              return f;
+            }
+          : undefined;
+      const extra = rivers
+        ? (x0: number, y0: number, x1: number, y1: number) => {
+            const cr = rivers.crossing(x0, y0, x1, y1);
+            return cr ? crossingCost(key, cr) : 0;
+          }
+        : undefined;
       r = routePiece(a, b, height, radius, {
         cls: ROUTE_CLASSES[key],
         spacing: ROUTE_SPACING[key],
-        band: bandFor(chord),
+        band: bandFor(key, chord),
         maxExpansions: LINK_TUNING.maxExpansions,
         relax: LINK_TUNING.relax,
         greed: LINK_TUNING.greed,
@@ -749,6 +798,79 @@ export function profileLink(
 }
 
 /**
+ * The stored form of a planned footpath or game trail (WP-2.6): a path edits no
+ * ground (D-066), so there is no profile to design — its design is the ground it
+ * follows, thinned for storage like any link. The one structure a path makes is
+ * a footpath's footbridge over a stream wider than the ford width
+ * (`CROSSING_TUNING.fordWidth`, P-016): its span keeps the Bridge code the
+ * record's bridges use and the deck the plan gave it. A footpath wades the
+ * narrower streams on stepping stones and a trail wades them all; every
+ * crossing stays in the record — its width tells a ford from a footbridge.
+ */
+export function pathLink(plan: LinkPlan, radius: number): AlignedLink {
+  const t0 = performance.now();
+  const n = plan.s.length;
+  const points: Vec3d[] = [];
+  for (let i = 0; i < n; i++)
+    points.push(new Vec3d(plan.points[i * 3]!, plan.points[i * 3 + 1]!, plan.points[i * 3 + 2]!));
+  // The first sample always carries the link's own class (unrouted pieces keep
+  // it at their start anchor), so a footpath's bridges are told from a trail's fords.
+  const isFootpath = plan.cls[0] === CLASS_KEYS.indexOf('footpath');
+  const design = Array.from(plan.ground);
+  const bridge = new Uint8Array(n);
+  const crossings: number[] = [];
+  for (const c of plan.crossings) {
+    crossings.push(...c.record);
+    if (isFootpath && c.record[5]! > CROSSING_TUNING.fordWidth)
+      for (let k = c.lo; k <= c.hi; k++) {
+        design[k] = Math.max(design[k]!, c.deck);
+        bridge[k] = 1;
+      }
+  }
+  const structure = Array.from(bridge, (b): Structure =>
+    b ? STRUCTURE.Bridge : STRUCTURE.Corridor,
+  );
+  const profileMs = performance.now() - t0;
+  // Thin for storage, as a road's profile is.
+  const keep = thin(
+    points,
+    Array.from(plan.s),
+    design,
+    (i) => structure[i] !== structure[i - 1] || plan.cls[i] !== plan.cls[i - 1],
+    radius,
+  );
+  const m = keep.length;
+  const out: AlignedLink = {
+    id: plan.id,
+    network: plan.network,
+    line: plan.line,
+    points: new Float64Array(m * 3),
+    design: new Float32Array(m),
+    ground: new Float32Array(m),
+    structure: new Uint8Array(m),
+    cls: new Uint8Array(m),
+    fellBack: plan.fellBack,
+    forced: plan.forcedPieces,
+    unrouted: plan.unrouted,
+    violations: plan.violations,
+    expansions: plan.expansions,
+    length: plan.s[n - 1]!,
+    crossings: sortCrossings(crossings),
+    profileMs,
+  };
+  keep.forEach((i, k) => {
+    out.points[k * 3] = points[i]!.x;
+    out.points[k * 3 + 1] = points[i]!.y;
+    out.points[k * 3 + 2] = points[i]!.z;
+    out.design[k] = design[i]!;
+    out.ground[k] = plan.ground[i]!;
+    out.structure[k] = structure[i]!;
+    out.cls[k] = plan.cls[i]!;
+  });
+  return out;
+}
+
+/**
  * Indices of the samples kept (see the module comment): both ends, every `hard`
  * index and the one before it, and as few others as the tolerances allow.
  */
@@ -997,7 +1119,7 @@ function wander(
     const tw = c === UNROUTED ? null : WANDER_TUNING[CLASS_KEYS[c]!];
     const w = tw ? tw.amp + tw.long : 0;
     if (w === 0) continue;
-    let m = smooth(0, WANDER_FADE.ends, Math.min(s[i]!, total - s[i]!));
+    let m = smooth(0, WANDER_FADE.ends[CLASS_KEYS[c]!]!, Math.min(s[i]!, total - s[i]!));
     // Only on nearly straight routed line: off below `curve[0]` × the widest shift.
     m *= smooth(WANDER_FADE.curve[0] * w, WANDER_FADE.curve[1] * w, tightest[i]!);
     for (const cr of crossings)
