@@ -649,20 +649,32 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
           const dens = densityAt(p);
           // In the forest biomes the walk goes under the trees; elsewhere it keeps to the open.
           if (forestBiome ? dens < 0.5 : dens > 0.25) continue;
-          let head = 0;
-          let least = Infinity;
-          for (let a = 0; a < 16; a++) {
-            const hd = (a / 16) * 2 * Math.PI;
-            const rise = Math.abs(groundAt(offsetPoint(p, hd, 300, 0, R)) - g);
-            if (rise < least) [least, head] = [rise, hd];
+          // The most open heading: the lowest skyline of the bake's ground within 4 km (the
+          // curvature's drop counted), among headings level enough to walk (90 m in 300 m),
+          // the biome ahead preferred. The pitch puts that skyline a third down the frame.
+          let best: { head: number; sky: number; score: number } | null = null;
+          for (let a = 0; a < 24; a++) {
+            const hd = (a / 24) * 2 * Math.PI;
+            if (Math.abs(groundAt(offsetPoint(p, hd, 300, 0, R)) - g) > 90) continue;
+            let sky = -Infinity;
+            for (const s of [40, 80, 150, 300, 600, 1000, 1600, 2500, 4000]) {
+              const q = groundAt(offsetPoint(p, hd, s, 0, R));
+              if (Number.isFinite(q))
+                sky = Math.max(sky, Math.atan2(q - g - WALK_HEIGHT - (s * s) / (2 * R), s));
+            }
+            let same = 0;
+            for (const s of [500, 1500, 3000])
+              if (e.kind !== 'biome' || matches(e, cellOf(offsetPoint(p, hd, s, 0, R)))) same++;
+            const score = -sky / DEG + 2 * same;
+            if (!best || score > best.score) best = { head: hd, sky, score };
           }
-          if (least > 90) continue;
+          if (!best) continue;
           found = {
             eye: p,
             ground: g,
-            head,
-            pitch: -3 * DEG,
-            why: `no road crosses pure ${e.name.toLowerCase()}: ${forestBiome ? 'under the trees' : 'on open ground'} in the stand, facing its most level heading`,
+            head: best.head,
+            pitch: Math.max(-10 * DEG, Math.min(6 * DEG, best.sky - (WALK_FOV / 6) * DEG)),
+            why: `no road crosses pure ${e.name.toLowerCase()}: ${forestBiome ? 'under the trees' : 'on open ground'} in the stand, facing its most open level heading (skyline ${(best.sky / DEG).toFixed(1)}°)`,
           };
           break;
         }
