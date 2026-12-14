@@ -182,6 +182,12 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
   }
   const dist = (a: Readonly<Vec3d>, b: Readonly<Vec3d>) => Math.acos(Math.min(1, a.dot(b))) * R;
   const outsideCores = (d: Readonly<Vec3d>) => cores.every((s) => dist(s.c, d) > s.r);
+  // Every settlement, hamlets too: their fields paint the open ground round them.
+  const allSettlements = Array.from(
+    { length: st.population.length },
+    (_, i) => new Vec3d(st.points[i * 3]!, st.points[i * 3 + 1]!, st.points[i * 3 + 2]!),
+  );
+  const awayFromFields = (d: Readonly<Vec3d>) => allSettlements.every((c) => dist(c, d) > 2500);
   /** Off the cube faces' edges by at least 8 km (the tiles' seams). */
   const offSeams = (d: Readonly<Vec3d>) => {
     const uv = directionToCubeFace(d);
@@ -553,7 +559,9 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
           (wfrac > 0.02 && wfrac < 0.5 ? 0.5 : 0) -
           blocked * 0.6 -
           (e.kind === 'biome' ? Math.max(0, wfrac - 0.5) * 2 : 0) +
-          (forestBiome ? (3 * wooded) / 27 : 0);
+          (forestBiome ? (3 * wooded) / 27 : 0) -
+          // Open biomes are seen in the open: copses yes, a wall of woods no.
+          (!forestBiome && land ? 3 * Math.max(0, wooded / land - 0.25) : 0);
         // Pitch: down toward the ground 2 to 7 km out, the horizon kept in the upper third.
         const mid = angles.slice(2, 6).filter(Number.isFinite);
         const down = mid.length ? mid.reduce((x, y) => x + y, 0) / mid.length : -3 * DEG;
@@ -641,7 +649,9 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
         // Through the forest biomes the road runs between trees: closed woods 30 to 200 m round it.
         if (forestBiome && Math.min(...ringOf(r.p, [30, 60, 120, 200], 8).map(densityAt)) < 0.6)
           continue;
-        // Through the open biomes it runs in the open: no wood within 150 m of it.
+        // Through the open biomes it runs in the open, away from the fields round settlements:
+        // no wood within 150 m of it.
+        if (!forestBiome && !awayFromFields(r.p)) continue;
         if (!forestBiome && Math.max(...ringOf(r.p, [40, 80, 150], 8).map(densityAt)) > 0.4)
           continue;
         if (

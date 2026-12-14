@@ -52,7 +52,7 @@ Angles in degrees, heading clockwise from north, pitch positive up, field of vie
 | `taiga-vista` | Taiga (boreal forest) | vista | the Livend Taiga | 53.9444 | -132.6275 | 414 | 45 | 140° | -2.5° | 38° (78°) | day 145 (8 Jul), 16:30 | 266° / 31° (126°) | fair: fair-weather cumulus, a little cirrus (0.3) |
 | `taiga-walk` | Taiga (boreal forest) | walk | the Livend Taiga | 53.7955 | -132.7730 | 293 | 2.7 | 150° | -8.0° | 45° (89°) | day 145 (8 Jul), 17:15 | 275° / 24° (125°) | fair: fair-weather cumulus, a little cirrus (0.3) |
 | `temperate-grassland-vista` | Temperate grassland | vista | the Akubil Downs | 41.4540 | 122.5657 | 700 | 30 | 320° | -3.1° | 38° (78°) | day 145 (8 Jul), 06:45 | 80° / 23° (120°) | fair: fair-weather cumulus, a little cirrus (0.3) |
-| `temperate-grassland-walk` | Temperate grassland | walk | the Akubil Downs | 41.6783 | 122.4264 | 452 | 2.7 | 255° | -4.4° | 45° (89°) | day 145 (8 Jul), 09:15 | 107° / 50° (148°) | fair: fair-weather cumulus, a little cirrus (0.3) |
+| `temperate-grassland-walk` | Temperate grassland | walk | the Akubil Downs | 41.5755 | 121.9512 | 306 | 2.7 | 251° | -3.4° | 45° (89°) | day 145 (8 Jul), 09:15 | 106° / 51° (144°) | fair: fair-weather cumulus, a little cirrus (0.3) |
 | `temperate-forest-vista` | Temperate deciduous forest | vista | the Stin Waste | 29.0860 | -96.9828 | 573 | 45 | 220° | -1.5° | 38° (78°) | day 145 (8 Jul), 07:30 | 80° / 30° (141°) | fair: fair-weather cumulus, a little cirrus (0.3) |
 | `temperate-forest-walk` | Temperate deciduous forest | walk | the Stin Waste | 29.0860 | -96.9828 | 573 | 2.7 | 315° | -10.0° | 45° (89°) | day 145 (8 Jul), 09:00 | 89° / 49° (134°) | fair: fair-weather cumulus, a little cirrus (0.3) |
 | `temperate-rainforest-vista` | Temperate rainforest | vista | the Wurn Forest | 35.9479 | -178.1409 | 634 | 45 | 270° | -1.8° | 38° (78°) | day 145 (8 Jul), 11:00 | 133° / 71° (138°) | overcast: overcast deck about 900 m over the ground, no sun on the ground |
@@ -62,9 +62,9 @@ Angles in degrees, heading clockwise from north, pitch positive up, field of vie
 | `hot-desert-vista` | Hot desert (sand sea) | vista | the Ganem Waste | 21.6223 | 131.9507 | 523 | 30 | 160° | -2.4° | 38° (78°) | day 145 (8 Jul), 16:30 | 285° / 28° (125°) | clear: clear sky, a little cirrus (0.3) |
 | `hot-desert-walk` | Hot desert (sand sea) | walk | the Ganem Waste | 21.6223 | 131.9507 | 523 | 2.7 | 225° | -10.0° | 45° (89°) | day 145 (8 Jul), 09:00 | 81° / 48° (145°) | clear: clear sky, a little cirrus (0.3) |
 | `shrubland-vista` | Mediterranean scrub (shrubland) | vista | the Tongiur Downs | 42.5215 | 85.1480 | 420 | 30 | 180° | -1.8° | 38° (78°) | day 145 (8 Jul), 18:00 | 287° / 15° (107°) | clear: clear sky, a little cirrus (0.3) |
-| `shrubland-walk` | Mediterranean scrub (shrubland) | walk | the Tongiur Downs | 41.7363 | 85.2099 | 173 | 2.7 | 267° | -1.7° | 45° (89°) | day 145 (8 Jul), 09:15 | 107° / 50° (160°) | clear: clear sky, a little cirrus (0.3) |
-| `savanna-vista` | Savanna | vista | the Dybyavav Wilds | -9.5141 | -32.7523 | 481 | 30 | 220° | -2.1° | 38° (78°) | day 328 (6 Jan), 07:30 | 110° / 24° (110°) | fair: fair-weather cumulus, a little cirrus (0.3) |
-| `savanna-walk` | Savanna | walk | the Nebya Plains | -10.2155 | -33.5085 | 94 | 2.7 | 134° | -2.2° | 45° (89°) | day 328 (6 Jan), 16:15 | 250° / 28° (116°) | fair: fair-weather cumulus, a little cirrus (0.3) |
+| `shrubland-walk` | Mediterranean scrub (shrubland) | walk | the Tongiur Downs | 41.7435 | 85.3857 | 169 | 2.7 | 87° | -1.0° | 45° (89°) | day 145 (8 Jul), 14:45 | 254° / 51° (167°) | clear: clear sky, a little cirrus (0.3) |
+| `savanna-vista` | Savanna | vista | the Dybyavav Wilds | -9.5141 | -32.7523 | 481 | 30 | 230° | -2.4° | 38° (78°) | day 328 (6 Jan), 07:30 | 110° / 24° (120°) | fair: fair-weather cumulus, a little cirrus (0.3) |
+| `savanna-walk` | Savanna | walk | the Nebya Plains | -10.1000 | -33.6295 | 65 | 2.7 | 314° | -3.8° | 45° (89°) | day 328 (6 Jan), 07:45 | 110° / 28° (156°) | fair: fair-weather cumulus, a little cirrus (0.3) |
 | `tropical-seasonal-forest-vista` | Tropical seasonal (monsoon) forest | vista | the Dyav Wilds | -1.3323 | -43.6467 | 500 | 45 | 40° | -1.5° | 38° (78°) | day 328 (6 Jan), 17:00 | 248° / 14° (153°) | fair: fair-weather cumulus, a little cirrus (0.3) |
 | `tropical-seasonal-forest-walk` | Tropical seasonal (monsoon) forest | walk | the Dyav Wilds | -1.3323 | -43.6467 | 500 | 2.7 | 270° | -10.0° | 45° (89°) | day 328 (6 Jan), 09:30 | 123° / 48° (147°) | fair: fair-weather cumulus, a little cirrus (0.3) |
 | `tropical-rainforest-vista` | Tropical rainforest | vista | the Zuzur Wilds | -8.4473 | 158.0047 | 441 | 45 | 70° | -2.5° | 38° (78°) | day 328 (6 Jan), 17:15 | 249° / 14° (179°) | fair: fair-weather cumulus, a little cirrus (0.3) |
@@ -82,7 +82,7 @@ Angles in degrees, heading clockwise from north, pitch positive up, field of vie
 | `fog-desert-vista` | Fog desert | vista | the Bist Waste | 22.3457 | -165.6703 | 847 | 30 | 140° | -3.4° | 38° (78°) | day 145 (8 Jul), 11:00 | 88° / 76° (52°) | fog: fog over the ground under a low deck |
 | `fog-desert-walk` | Fog desert | walk | the Bist Waste | 22.3457 | -165.6703 | 847 | 2.7 | 210° | -10.0° | 45° (89°) | day 145 (8 Jul), 11:00 | 88° / 76° (122°) | fog: fog over the ground under a low deck |
 | `moorland-vista` | Moorland and heath | vista | the Gurtern Heath | -46.7195 | -174.7272 | 630 | 30 | 190° | -2.3° | 38° (78°) | day 328 (6 Jan), 11:00 | 31° / 63° (159°) | overcast: overcast deck about 900 m over the ground, no sun on the ground |
-| `moorland-walk` | Moorland and heath | walk | the Gurtern Heath | -46.8153 | -175.8698 | 267 | 2.7 | 174° | -2.8° | 45° (89°) | day 328 (6 Jan), 11:00 | 31° / 63° (143°) | overcast: overcast deck about 900 m over the ground, no sun on the ground |
+| `moorland-walk` | Moorland and heath | walk | the Gurtern Heath | -46.4655 | -175.9201 | 290 | 2.7 | 174° | -3.9° | 45° (89°) | day 328 (6 Jan), 11:00 | 32° / 63° (143°) | overcast: overcast deck about 900 m over the ground, no sun on the ground |
 | `wetland-vista` | Wetland | vista | the Rorpysen Wilds | 11.1409 | -41.6145 | 39 | 30 | 110° | -1.5° | 38° (78°) | day 145 (8 Jul), 16:15 | 289° / 28° (179°) | fair: fair-weather cumulus, a little cirrus (0.3) |
 | `wetland-walk` | Wetland | walk | the Rorpysen Wilds | 11.1409 | -41.6145 | 39 | 2.7 | 120° | -7.9° | 45° (89°) | day 145 (8 Jul), 16:00 | 289° / 32° (169°) | fair: fair-weather cumulus, a little cirrus (0.3) |
 | `beach-vista` | Beach (tile cover) | vista | the Sono Waste | 17.7427 | -97.1372 | 9 | 30 | 149° | -5.7° | 38° (78°) | day 145 (8 Jul), 16:30 | 286° / 27° (137°) | fair: fair-weather cumulus, a little cirrus (0.3) |
@@ -188,7 +188,7 @@ Angles in degrees, heading clockwise from north, pitch positive up, field of vie
 
 *Intended look and mood:* Golden grass plains dotted with flat-topped acacias and lone great trees, under towering afternoon clouds, with inselbergs on the horizon. It feels open, warm and alive, a land of herds, watering holes and long golden evenings.
 
-- `savanna-vista` (vista): the highest ground of a stand 100% pure within 10 km; 100% of the land ahead to 14 km is the biome, 448 m of relief, water in view.
+- `savanna-vista` (vista): the highest ground of a stand 100% pure within 10 km; 100% of the land ahead to 14 km is the biome, 444 m of relief, water in view.
 - `savanna-walk` (walk): on a local road (dirt) through ground 100% the biome within 2.5 km, facing along it on its more level side.
 - *Style paint-over:* the renderer has the biome's content.
 
