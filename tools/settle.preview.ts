@@ -569,7 +569,14 @@ async function leanStudy(): Promise<void> {
   const samples = Number(env.SAMPLES ?? 40);
   const bankKeys = [...bank].sort((x, y) => x - y);
   const pick = rng(params.seed, 'settle-study-samples');
-  const sampled: { key: number; free: number; nonzero: number; coded: number; dense: number; kept: number }[] = [];
+  const sampled: {
+    key: number;
+    free: number;
+    nonzero: number;
+    coded: number;
+    dense: number;
+    kept: number;
+  }[] = [];
   for (let k = 0; k < Math.min(samples, bankKeys.length); k++) {
     const key = pick.pick(bankKeys);
     const { face, bx, by } = blockOf(key);
@@ -597,7 +604,8 @@ async function leanStudy(): Promise<void> {
     const cbx = Math.floor((uv.u * SETTLE.cells) / B);
     const cby = Math.floor((uv.v * SETTLE.cells) / B);
     const ownBlocks: [number, number][] = [];
-    for (let y = -own; y <= own; y++) for (let x = -own; x <= own; x++) ownBlocks.push([cbx + x, cby + y]);
+    for (let y = -own; y <= own; y++)
+      for (let x = -own; x <= own; x++) ownBlocks.push([cbx + x, cby + y]);
     const { p, st } = await evaluate(uv.face, ownBlocks, c, own);
     // The window: the own blocks, n × n nodes.
     const n = (2 * own + 1) * B;
@@ -661,7 +669,17 @@ async function leanStudy(): Promise<void> {
   const threshold = Math.max(EDIT_CHECKS.creaseFloor, quantile(baseAll, EDIT_CHECKS.baseQuantile));
 
   const rows: Record<string, number | string>[] = [];
-  const tot = { candidates: 0, free: 0, nonzero: 0, blocks: 0, dense: 0, nibble: 0, coded: 0, before: 0, after: 0 };
+  const tot = {
+    candidates: 0,
+    free: 0,
+    nonzero: 0,
+    blocks: 0,
+    dense: 0,
+    nibble: 0,
+    coded: 0,
+    before: 0,
+    after: 0,
+  };
   const hist = [0, 0, 0, 0, 0, 0, 0, 0];
   const edges = [1, 2, 3, 6, 11, 21, 51, 128];
   const magsAll: number[] = [];
@@ -736,7 +754,10 @@ async function leanStudy(): Promise<void> {
     evalMs,
     settleMs,
   };
-  writeFileSync(join(outDir, `lean-${seed}${env.TAG ?? ''}.json`), JSON.stringify({ summary, rows }, null, 2));
+  writeFileSync(
+    join(outDir, `lean-${seed}${env.TAG ?? ''}.json`),
+    JSON.stringify({ summary, rows }, null, 2),
+  );
   const keys = Object.keys(rows[0] ?? {});
   const mb = (x: number) => (x / 1e6).toFixed(1);
   const md = [

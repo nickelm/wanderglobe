@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { directionToCubeFace } from '../src/core/coords';
 import { Vec3d } from '../src/core/vec3d';
+import { tileForDirection } from '../src/core/tiles';
+import { offsetPoint, TerrainEdits } from '../src/world/edits';
 import {
   decodeBlock,
   decodePages,
@@ -120,7 +122,8 @@ describe('the settle pass', () => {
       (i, _j, b) => b - (i < x0 ? 2 : 8), // a cut with a 6 m step at x0
     );
     // Hold a stripe.
-    for (let k = 0; k < p.count * BLOCK_NODES; k++) if (nodeIJ(p, k)[1] === 21000 * 16 + 5) p.held[k] = 1;
+    for (let k = 0; k < p.count * BLOCK_NODES; k++)
+      if (nodeIJ(p, k)[1] === 21000 * 16 + 5) p.held[k] = 1;
     const s = settlePatch(p);
     let top = 0;
     let lo = 0;
@@ -145,7 +148,7 @@ describe('the settle pass', () => {
     }
   });
 
-  it("gives an own block the same residual whatever patch it is settled in", () => {
+  it('gives an own block the same residual whatever patch it is settled in', () => {
     // A bank two blocks wide along x, a 7 m step across it: settled as one block's patch and as
     // the middle of a long patch, the shared block keeps the same decimeters.
     const bank = (_x: number, y: number) => y === 22000 || y === 22001;
@@ -163,7 +166,8 @@ describe('the settle pass', () => {
     const long: [number, number][] = [];
     for (let x = 21996; x <= 22012; x++) long.push([x, 22000], [x, 22001]);
     const many = setUp(long);
-    const slotOf = (p: SettlePatch) => [...p.bx].findIndex((x, s) => x === 22004 && p.by[s] === 22000);
+    const slotOf = (p: SettlePatch) =>
+      [...p.bx].findIndex((x, s) => x === 22004 && p.by[s] === 22000);
     const a = slotOf(one.p);
     const b = slotOf(many.p);
     let nonzero = 0;
@@ -219,7 +223,8 @@ describe('the residual pages', () => {
     expect(pages.count).toBe(39); // the zero block is not kept
     const back = decodePages(encodePages(pages));
     expect(back.count).toBe(pages.count);
-    for (const [k, q] of pages.blocks) expect(Array.from(back.blocks.get(k)!)).toEqual(Array.from(q));
+    for (const [k, q] of pages.blocks)
+      expect(Array.from(back.blocks.get(k)!)).toEqual(Array.from(q));
     const sz = pages.sizes();
     expect(sz.coded).toBeLessThan(sz.dense);
   });
@@ -250,7 +255,8 @@ describe('the residual pages', () => {
       for (let p = 0; p < probes; p++) {
         const at = 2 + 3 * h;
         if (w[at] === 0xffffffff) return -1;
-        if (w[at] === (bx | (by << 16)) >>> 0 && w[at + 1] === face) return w[at + 2]! - RESIDUAL_AT;
+        if (w[at] === (bx | (by << 16)) >>> 0 && w[at + 1] === face)
+          return w[at + 2]! - RESIDUAL_AT;
         h = (h + 1) & (size - 1);
       }
       return -1;
@@ -263,5 +269,50 @@ describe('the residual pages', () => {
     }
     expect(find(0, 1, 1)).toBe(-1);
     expect(Array.from(residualWords(null))).toEqual([0, 0]);
+  });
+});
+
+describe('the residual in the one height function', () => {
+  it('adds the pages where the edits reach, in apply and forTile alike', () => {
+    const center = rasterDir(4, 30000 * 16 + 8, 31000 * 16 + 8);
+    const a = offsetPoint(center, 0.3, -200, 0, R);
+    const b = offsetPoint(center, 0.3, 200, 0, R);
+    const road = {
+      points: Float64Array.from([a.x, a.y, a.z, b.x, b.y, b.z]),
+      elevation: Float64Array.from([90, 94]),
+      halfWidth: 4,
+      fillRun: 1.5,
+      cutRun: 1,
+      reach: 40,
+      fade: 10,
+      priority: 1,
+    };
+    const plain = new TerrainEdits({ radius: R, corridors: [road] });
+    const edits = new TerrainEdits({ radius: R, corridors: [road] });
+    const pages = new ResidualPages();
+    const q = new Int8Array(BLOCK_NODES);
+    for (let k = 0; k < BLOCK_NODES; k++) q[k] = (k % 23) - 11;
+    for (let y = -2; y <= 2; y++)
+      for (let x = -2; x <= 2; x++) pages.set(4, 30000 + x, 31000 + y, q);
+    edits.setResidual(pages);
+    const t = tileForDirection(center, 12);
+    const tile = edits.forTile(t)!;
+    let moved = 0;
+    for (let k = 0; k < 200; k++) {
+      const d = rasterDir(
+        4,
+        30000 * 16 - 20 + (k % 20) * 3.3,
+        31000 * 16 - 20 + Math.floor(k / 20) * 4.1,
+      );
+      const r = pages.sample(d);
+      const h = 80 + (k % 7);
+      expect(edits.apply(d, h)).toBeCloseTo(plain.apply(d, h) + r, 9);
+      if (tileForDirection(d, 12).x === t.x && tileForDirection(d, 12).y === t.y)
+        expect(tile(d, h)).toBeCloseTo(plain.forTile(t)!(d, h) + r, 9);
+      if (Math.abs(r) > 0.05) moved++;
+    }
+    expect(moved).toBeGreaterThan(100);
+    // Under the sea, nothing.
+    expect(edits.apply(center, -5)).toBe(plain.apply(center, -5));
   });
 });

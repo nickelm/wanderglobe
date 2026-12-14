@@ -166,7 +166,7 @@ export function decodeBlock(bytes: Uint8Array): Int8Array {
     } else if (c === 14) {
       const lo = next();
       const hi = next();
-      prev = ((hi << 4) | lo) << 24 >> 24;
+      prev = (((hi << 4) | lo) << 24) >> 24;
       q[SCAN[k++]!] = prev;
     } else {
       while (k < BLOCK_NODES) q[SCAN[k++]!] = prev;
@@ -226,7 +226,9 @@ const RESIDUAL_HEAD = 2;
 
 /** The table's hash of a block (both sides compute it the same way, in u32). */
 export function residualHash(face: number, bx: number, by: number): number {
-  return (Math.imul(bx, 0x9e3779b1) ^ Math.imul(by, 0x85ebca77) ^ Math.imul(face + 1, 0xc2b2ae3d)) >>> 0;
+  return (
+    (Math.imul(bx, 0x9e3779b1) ^ Math.imul(by, 0x85ebca77) ^ Math.imul(face + 1, 0xc2b2ae3d)) >>> 0
+  );
 }
 
 /**

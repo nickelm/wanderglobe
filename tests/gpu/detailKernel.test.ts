@@ -66,7 +66,14 @@ import {
 } from '../../src/world/edits';
 import type { EditOperator } from '../../src/world/edits';
 import type { ChannelSource } from '../../src/world/edits';
-import { BLOCK_NODES, nodeIJ, patchBlocks, ResidualPages, SETTLE, settlePatch } from '../../src/world/edits';
+import {
+  BLOCK_NODES,
+  nodeIJ,
+  patchBlocks,
+  ResidualPages,
+  SETTLE,
+  settlePatch,
+} from '../../src/world/edits';
 import type { BoreHoldEdit } from '../../src/world/edits/boreHold';
 import { TERRAFORM } from '../../src/world/edits/mouth';
 import type { MouthEdit } from '../../src/world/edits/mouth';
@@ -1034,12 +1041,22 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
       const without = buildTileMesh(
         t,
         { data: data!, parentData: null },
-        { radius: R, reliefScale: params.reliefScale, mode: 'biome', detail, lakeShore: true, edits: plain },
+        {
+          radius: R,
+          reliefScale: params.reliefScale,
+          mode: 'biome',
+          detail,
+          lakeShore: true,
+          edits: plain,
+        },
       );
-      for (let v = 0; v < CUT_VERTICES; v++) if (Math.abs(m.height[v]! - without.height[v]!) > 0.5) moved++;
+      for (let v = 0; v < CUT_VERTICES; v++)
+        if (Math.abs(m.height[v]! - without.height[v]!) > 0.5) moved++;
     }
     expect(moved).toBeGreaterThan(100);
-    console.log(`residual: the largest height difference ${(worst * 1000).toFixed(2)} mm, ${moved} vertices moved`);
+    console.log(
+      `residual: the largest height difference ${(worst * 1000).toFixed(2)} mm, ${moved} vertices moved`,
+    );
   });
 
   it('settles a patch on the GPU as the CPU reference, from the surfaces the CPU draws (WP-2.94b)', async () => {
@@ -1055,7 +1072,11 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
       octaves: (level: number) => renderDetailOctaves(level, R).length,
     };
     const kernel = new SettleKernel(g!.grid.gpu, opts, 2);
-    await synth!.synthesize([{ key: d6, page: null, cpu: false, samples: 0 }], null, kernel.samples);
+    await synth!.synthesize(
+      [{ key: d6, page: null, cpu: false, samples: 0 }],
+      null,
+      kernel.samples,
+    );
     const uv: CubeFaceUv = { face: 0, u: 0, v: 0 };
     directionToCubeFace(top, uv);
     const B = SETTLE.block;
@@ -1082,14 +1103,27 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
     // The inputs: at the nodes on the finest level's vertices, the CPU mesh's unedited heights and
     // the detail kernel's edited ones (bit for bit: the same WGSL on the same job's data), and the
     // CPU's edited ones (the detail kernel's own bound against them).
-    const meshes = new Map<string, { kernel: Float64Array; edited: Float32Array; base: Float32Array }>();
+    const meshes = new Map<
+      string,
+      { kernel: Float64Array; edited: Float32Array; base: Float32Array }
+    >();
     const meshOf = async (t: TileKey) => {
       const k = tileKeyString(t);
       let e = meshes.get(k);
       if (!e) {
-        const o = { radius: R, reliefScale: params.reliefScale, mode: 'biome' as const, detail, lakeShore: true };
+        const o = {
+          radius: R,
+          reliefScale: params.reliefScale,
+          mode: 'biome' as const,
+          detail,
+          lakeShore: true,
+        };
         const { slot, m } = await both(t, data!, 0, null, edits, null);
-        e = { kernel: slot, edited: m.height, base: buildTileMesh(t, { data: data!, parentData: null }, o).height };
+        e = {
+          kernel: slot,
+          edited: m.height,
+          base: buildTileMesh(t, { data: data!, parentData: null }, o).height,
+        };
         meshes.set(k, e);
       }
       return e;
@@ -1105,7 +1139,12 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
       if (i % 3 !== 0 || j % 3 !== 0) continue;
       const gx = i / 3;
       const gy = j / 3;
-      const t = tileKey(uv.face, 12, Math.floor(gx / TILE_SEGMENTS), Math.floor(gy / TILE_SEGMENTS));
+      const t = tileKey(
+        uv.face,
+        12,
+        Math.floor(gx / TILE_SEGMENTS),
+        Math.floor(gy / TILE_SEGMENTS),
+      );
       const v = (gy - t.y * TILE_SEGMENTS) * CUT_EDGE + gx - t.x * TILE_SEGMENTS;
       const m = await meshOf(t);
       worstBase = Math.max(worstBase, Math.abs(run.base![k]! - m.base[v]!));
@@ -1138,7 +1177,9 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
       if (d > 0) differ++;
       worstQ = Math.max(worstQ, d);
     }
-    console.log(`settle steps: ${nonzero} non-zero decimeters, ${differ} differ (at most ${worstQ})`);
+    console.log(
+      `settle steps: ${nonzero} non-zero decimeters, ${differ} differ (at most ${worstQ})`,
+    );
     expect(nonzero).toBeGreaterThan(500);
     expect(worstQ).toBeLessThanOrEqual(1);
     expect(differ).toBeLessThan(nonzero * 0.01 + 1);

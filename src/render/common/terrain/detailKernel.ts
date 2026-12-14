@@ -1399,7 +1399,8 @@ export function permWords(
   permutation: Readonly<Uint8Array>,
   pages: ResidualPages | null,
 ): Uint32Array {
-  if (permutation.length !== RESIDUAL_AT) throw new Error('The residual follows a 512-entry permutation');
+  if (permutation.length !== RESIDUAL_AT)
+    throw new Error('The residual follows a 512-entry permutation');
   const res = residualWords(pages);
   const out = new Uint32Array(permutation.length + res.length);
   out.set(permutation, 0);

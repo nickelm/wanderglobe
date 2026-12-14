@@ -57,16 +57,32 @@ export function settleBlocks(
         Math.abs(al.design[i - 1]! - al.ground[i - 1]!),
       );
       if (!(d > SETTLE.deep)) continue;
-      a.set(ox + al.offset[i * 3 - 3]!, oy + al.offset[i * 3 - 2]!, oz + al.offset[i * 3 - 1]!).normalize();
-      b.set(ox + al.offset[i * 3]!, oy + al.offset[i * 3 + 1]!, oz + al.offset[i * 3 + 2]!).normalize();
+      a.set(
+        ox + al.offset[i * 3 - 3]!,
+        oy + al.offset[i * 3 - 2]!,
+        oz + al.offset[i * 3 - 1]!,
+      ).normalize();
+      b.set(
+        ox + al.offset[i * 3]!,
+        oy + al.offset[i * 3 + 1]!,
+        oz + al.offset[i * 3 + 2]!,
+      ).normalize();
       markNear(bank, a, b, bankReach(d), radius, p);
     }
   }
   if (openings) {
     const F = openings.fields ?? OPENING_FIELDS;
     for (let i = 0; i < openings.count; i++) {
-      a.set(openings.data[i * F]!, openings.data[i * F + 1]!, openings.data[i * F + 2]!).normalize();
-      b.set(openings.data[i * F + 3]!, openings.data[i * F + 4]!, openings.data[i * F + 5]!).normalize();
+      a.set(
+        openings.data[i * F]!,
+        openings.data[i * F + 1]!,
+        openings.data[i * F + 2]!,
+      ).normalize();
+      b.set(
+        openings.data[i * F + 3]!,
+        openings.data[i * F + 4]!,
+        openings.data[i * F + 5]!,
+      ).normalize();
       markNear(opened, a, b, OPEN_REACH, radius, p);
     }
   }
@@ -104,7 +120,10 @@ function markNear(
       rasterDir(face, bx * B + B / 2, by * B + B / 2, c);
       const t =
         ab2 > 0
-          ? Math.max(0, Math.min(1, ((c.x - a.x) * abx + (c.y - a.y) * aby + (c.z - a.z) * abz) / ab2))
+          ? Math.max(
+              0,
+              Math.min(1, ((c.x - a.x) * abx + (c.y - a.y) * aby + (c.z - a.z) * abz) / ab2),
+            )
           : 0;
       const dx = c.x - a.x - t * abx;
       const dy = c.y - a.y - t * aby;

@@ -1650,6 +1650,49 @@ Part 1 handed over 2026-12-14 on `claude/vigilant-bohr-26kl2c` (generator 28, un
 
 Part 1 (the fade) and part 2 (the settle study) signed off 2026-12-14 (Niklas: "Signed off. Let's proceed. I am going with your recommendations."); D-576 to D-579 hold. Parts 3 and 4 follow (D-577), part 3 from the lean settle pass of D-578 (b) with compressed pages (d).
 
+Part 3 handed over 2026-12-14 on `claude/vigilant-bohr-26kl2c` (generator 29, unchanged: the residual is baked at load, not stored).
+
+- **Measured first** (`tools/settle.preview.ts`, the lean pass on the CPU twin, `tools/out/wp294b/part3/study/`). 27 or 28 windows of 9 × 9 blocks round each seed's benchmark sites that are not portals, and 300 random bank blocks a seed for the world's pages (the benchmark sites are the deepest banks; their density per bank block overstates the world's by 2 to 3 times):
+
+  |                                                        | 1983             | 4                | 27               | 7                 |
+  | ------------------------------------------------------ | ---------------- | ---------------- | ---------------- | ----------------- |
+  | bank blocks a world (km²)                              | 2.74 M (701)     | 2.77 M (709)     | 2.89 M (739)     | 2.43 M (623)      |
+  | random bank blocks with a free node, with a page       | 209, 77          | 197, 56          | 188, 45          | 214, 66           |
+  | pages a world, dense                                   | 185.5 MB         | 136.5 MB         | 114.2 MB         | 141.4 MB          |
+  | pages a world, coded (± one standard error)            | 34.7 ± 4.2       | 23.8 ± 3.4       | 25.0 ± 4.1       | 29.2 ± 3.8        |
+  | windows: non-zero decimeters of the free nodes         | 17.0%            | 18.0%            | 12.4%            | 19.0%             |
+  | windows: residual median, 95th, 99th (dm); worst       | 1, 9, 22; 4.11 m | 1, 9, 17; 4.65 m | 2, 8, 14; 2.67 m | 2, 24, 42; 7.00 m |
+  | windows: spikes before → after (the study's threshold) | 21 → 14          | 0 → 0            | 25 → 14          | 20 → 20           |
+
+  Dense pages are 6.6 times the coded ones: the code takes the residual's runs of zeros and its small steps (`encodeBlock`). Coded, the residual alone is 24 to 35 MB a world, under D-500's 40 MB but most of it, so the gate held and the GPU pass was built. None clamps at ±12.7 m. The spikes in the windows fall or hold.
+
+- **Built.**
+  - `src/world/edits/settle.ts`: the raster (3 · 2^18 nodes per face edge, a level-12 vertex on every third node, blocks of 16 × 16), the figures (`SETTLE`), the patches (`patchBlocks`: the own blocks, the candidate blocks of 3 rings round them and the blocks touching those, so a block's residual is the same in any patch) and the CPU reference (`settlePatch`, float32 as the GPU stores it). The lean pass: each bank's own run as its repose (1 : 1.5 raised, 1 : 1 cut), 20 thermal steps in gather form, 5 of diffusion on fresh fill, eased in over 6 nodes, int8 decimeters.
+  - `src/world/networks/settleBlocks.ts`: the bank blocks from the record (within a bank's longest run of a stretch deeper than 1 m) and the blocks openings hold (30 m round each opening's segment).
+  - `src/world/edits/residual.ts`: the pages (only blocks with a non-zero decimeter), their bilinear sample, the sizes dense, 4-bit and coded (`encodeBlock`, a serpentine scan of nibble deltas, runs of zeros and escapes; `encodePages`, `decodePages`, exact), and the hash table the detail kernel reads (`residualWords`, `RESIDUAL_WGSL`).
+  - `src/render/common/terrain/settleKernel.ts`: the pass on the GPU, from the detail kernel's own WGSL and jobs at level 12 (its input is the drawn surface bit for bit), the steps one entry point each over one buffer's planes; `bakeResidual` groups the bank blocks in patches of a level-9 tile and synthesizes the data tiles into its own pool. The formation and the channels' hold are asked only where a node may be free.
+  - Readers: `TerrainEdits.apply` and `forTile` add the residual wherever the stack edits ground over the sea (so `HeightService`, the CPU meshes and the tools' twin); the detail kernel reads it at the vertex, its parent and every stencil sample (`resAt`, in both walks), the pages appended to its `perm` buffer after the noise's permutation (no ninth binding). Within 2 mm of each other.
+  - The app (`src/app/main.ts`): the pass runs after the alignment and before the terrain shows, pipelines compiled asynchronously (D-565); `?settle=0` leaves it out; a failure leaves the banks as the stack draws them; the console's `Settle:` line gives its time and pages.
+  - Tools: `tools/settleBake.ts` (the residual round some places, for the tools), the edits report and the render preview bake round their windows and seams (`SETTLE=0` leaves it out), `tools/settleBake.preview.ts` times the pass over a sample of a world's patches and extrapolates.
+  - Tests: `tests/settle.test.ts` (the raster, a bank on its run unmoved, a step settled with its edge and held nodes kept, the same residual in any patch, determinism, the codec, the hash table, the residual in `apply` and `forTile`); `tests/gpu/detailKernel.test.ts` (the detail kernel with a residual as the CPU twin within 1.95 mm over levels 8 to 12; the settle pass's inputs the detail kernel's to the bit, the base within 0.98 mm of the CPU, and its steps the CPU reference's decimeter for decimeter).
+- **Edits report** (`tools/edits.report.preview.ts`, the residual baked round every window; part 1's `tools/out/wp294b/fade/edits/` → `tools/out/wp294b/part3/edits/`):
+
+  |                                                             | 1983                | 4                   | 27                  | 7                       |
+  | ----------------------------------------------------------- | ------------------- | ------------------- | ------------------- | ----------------------- |
+  | spikes elsewhere (the target: 0)                            | 23 → 17             | 27 → 24             | 23 → 13             | 25 → 20                 |
+  | spikes at portals                                           | 463 → 457           | 294 → 286           | 47 → 43             | 294 → 292               |
+  | steps (worst, m)                                            | 0 → 0               | 8 (0.59) → 8 (0.59) | 1 (0.32) → 1 (0.30) | 123 (0.72) → 115 (0.68) |
+  | steep drawn as soil at level 12 (m²)                        | 25,708 → 25,695     | 25,814 → 25,749     | 11,022 → 10,979     | 20,468 → 20,811         |
+  | road > 1 m off, mouths (m); channels raised, bores breached | 504; 0, 0 unchanged | 178; 0, 0 unchanged | 134; 0, 0 unchanged | 42; 0, 0 unchanged      |
+
+  The spikes away from the portals fall on every seed but do **not** reach zero; seed 7's steps (two legs' banks meeting, part 1) fall from 123 to 115, and its steep ground drawn as soil rises by 343 m², the settled creases' faces: the creases the lean pass leaves are where two banks meet steeper than either's run (a switchback's legs, a junction's corners), and the repose of each bank's own run lets them stand. The portals' are WP-2.96's and WP-2.97's (D-575).
+
+- **Time.** On lavapipe the pass costs 0.48 to 0.61 ms a block evaluated, nearly all on the GPU; seed 1983 evaluates 4.45 million blocks with their halo (1.14 billion nodes), so 2,100 to 2,700 s on lavapipe and, at D-577's 50 to 100 times on a GPU, **about 21 to 54 s a world, over the 8 s** (D-580). Extrapolated from the bakes round the edits reports' windows (59,240, 83,057, 29,074 and 61,725 blocks evaluated on seeds 1983, 4, 27 and 7, the CPU shared with other runs) by the world's evaluated blocks (`tools/settleBake.preview.ts`'s count).
+- **Renders** (`tools/out/wp294b/part3/`, `index.md`, `sheet.png`): `gorge0`, `gorge8` and `switchback1` from the road, from 300 m and from 300 m behind, at noon, `SETTLE=0` against the pass.
+- **Check.** `npm run check`: see the hand-over.
+- **Not verified.** No browser run and no G14 run: the app's bake at load is untested in a browser, and its time there is an extrapolation. No pages stored (part 4). The study's windows and the edits report read the CPU twin's surfaces; the app's GPU pass is tested against them on one synthetic patch only.
+- **Decisions.** D-580 (open): the settle pass's time at load.
+
 ### WP-2.95 Carving by ground and rock exposure
 
 Depends on WP-2.94 and WP-2.74. D-493 and D-496: the cut face, benches, berm at the rockhead, foot and fill slope from the rock column (P-042's carving table); the exposure channel at 2 m so a narrow bank reads at every level; the rocks' `faceDeg` and `talus` in the shader's rock threshold (natural ground too, judged on both); fill as made ground; trees, the canopy shell and the cover reading the edited slope and the disturbance channel; the banks' tone (`docs/visual-style.md`'s lighter fill and darker cut). **Done when:** a cutting in each rock kind of the benchmark sites, from the road, at walking height and from 300 m, under noon and a low sun; the material check at zero texels at every level drawn; the natural ground's rock before and after on the `saga` and `summit` paths; `npm run check` passes.

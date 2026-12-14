@@ -155,7 +155,8 @@ export function patchBlocks(
   const slot = new Map<number, number>();
   const bx: number[] = [];
   const by: number[] = [];
-  const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < RASTER_BLOCKS && y < RASTER_BLOCKS;
+  const inside = (x: number, y: number) =>
+    x >= 0 && y >= 0 && x < RASTER_BLOCKS && y < RASTER_BLOCKS;
   const add = (x: number, y: number) => {
     if (!inside(x, y)) return false;
     const k = y * RASTER_BLOCKS + x;
@@ -211,7 +212,8 @@ export function patchBlocks(
     const ci = x * SETTLE.block + SETTLE.block / 2;
     const cj = y * SETTLE.block + SETTLE.block / 2;
     rasterDir(face, ci, cj, a);
-    const len = (di: number, dj: number) => rasterDir(face, ci + di, cj + dj, b).distanceTo(a) * radius;
+    const len = (di: number, dj: number) =>
+      rasterDir(face, ci + di, cj + dj, b).distanceTo(a) * radius;
     p.lens.set([len(1, 0), len(0, 1), len(1, 1), len(-1, 1)], s * 4);
   }
   return p;
@@ -240,7 +242,10 @@ export function nodeAt(p: SettlePatch, k: number, dx: number, dy: number): numbe
 export function nodeIJ(p: SettlePatch, k: number): [number, number] {
   const s = (k / BLOCK_NODES) | 0;
   const r = k - s * BLOCK_NODES;
-  return [p.bx[s]! * SETTLE.block + (r % SETTLE.block), p.by[s]! * SETTLE.block + ((r / SETTLE.block) | 0)];
+  return [
+    p.bx[s]! * SETTLE.block + (r % SETTLE.block),
+    p.by[s]! * SETTLE.block + ((r / SETTLE.block) | 0),
+  ];
 }
 
 /** Whether node (i, j) lies within the face's held rim. */
@@ -274,7 +279,8 @@ export function settlePatch(p: SettlePatch, f: SettleFigures = SETTLE): Settled 
   const N = p.count * BLOCK_NODES;
   // Neighbor indices, once.
   const nb = new Int32Array(N * 8);
-  for (let k = 0; k < N; k++) NEIGHBORS.forEach(([dx, dy], q) => (nb[k * 8 + q] = nodeAt(p, k, dx, dy)));
+  for (let k = 0; k < N; k++)
+    NEIGHBORS.forEach(([dx, dy], q) => (nb[k * 8 + q] = nodeAt(p, k, dx, dy)));
   // 1. The free nodes.
   const deep = new Uint8Array(N);
   for (let k = 0; k < N; k++) if (Math.abs(p.final[k]! - p.base[k]!) > f.deep) deep[k] = 1;

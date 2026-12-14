@@ -169,7 +169,8 @@ export class TerrainEdits {
     const { pieces, channels } = lists;
     const res = this.residualPages;
     if (res)
-      return (dir, h) => (h <= 0 ? h : this.stack.evaluate(pieces, channels, dir, h) + res.sample(dir));
+      return (dir, h) =>
+        h <= 0 ? h : this.stack.evaluate(pieces, channels, dir, h) + res.sample(dir);
     return (dir, h) => (h <= 0 ? h : this.stack.evaluate(pieces, channels, dir, h));
   }
 

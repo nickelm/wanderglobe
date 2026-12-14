@@ -24,7 +24,12 @@ import { TileSynthesizer } from '../src/world/gpu/tileSynth';
 import { alignmentCorridors, mouthTerraform } from '../src/world/networks/alignments';
 import type { Alignments } from '../src/world/networks/alignments';
 import { settleBlocks } from '../src/world/networks/settleBlocks';
-import { boreHolds, tunnelInteriors, tunnelMouthSegments, tunnelRecords } from '../src/world/networks/tunnels';
+import {
+  boreHolds,
+  tunnelInteriors,
+  tunnelMouthSegments,
+  tunnelRecords,
+} from '../src/world/networks/tunnels';
 import { DEFAULT_GLOBAL_RESOLUTION, DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { RiverIndex } from '../src/world/riverIndex';
 import { buildWorld } from '../src/world/worldBuild';
@@ -109,10 +114,13 @@ it(
       }
       e.push([bx, by]);
       tiles8.add((face * 256 + Math.floor(by / per8)) * 256 + Math.floor(bx / per8));
-      data6.add(tileKeyString(tileKey(face as CubeFace, 6, Math.floor(bx / per6), Math.floor(by / per6))));
+      data6.add(
+        tileKeyString(tileKey(face as CubeFace, 6, Math.floor(bx / per6), Math.floor(by / per6))),
+      );
     }
     let worldEvaluated = 0;
-    for (const [k, own] of patches) worldEvaluated += patchBlocks(faceOf.get(k)!, own, () => false, R).count;
+    for (const [k, own] of patches)
+      worldEvaluated += patchBlocks(faceOf.get(k)!, own, () => false, R).count;
 
     // A seeded sample of whole patches, baked.
     const want = Number(env.PATCHES ?? 24);
@@ -131,12 +139,21 @@ it(
     const first = keys.find((k) => chosen.has(k))!;
     const [fx, fy] = patches.get(first)![0]!;
     const warm = blockKeyOf(faceOf.get(first)!, fx, fy);
-    await settleAround(synth, edits, al, holes, params, null, 0, () => {}, (key) => key === warm);
+    await settleAround(
+      synth,
+      edits,
+      al,
+      holes,
+      params,
+      null,
+      0,
+      () => {},
+      (key) => key === warm,
+    );
     const sampleKeys = new Set<number>();
     for (const k of chosen) {
       const face = faceOf.get(k)!;
-      for (const [bx, by] of patches.get(k)!)
-        sampleKeys.add(blockKeyOf(face, bx, by));
+      for (const [bx, by] of patches.get(k)!) sampleKeys.add(blockKeyOf(face, bx, by));
     }
     const out = await settleAround(
       synth,
@@ -188,14 +205,20 @@ it(
         `${s.keptBlocks} kept (${bytes} B coded); GPU ${(s.gpuMs / 1000).toFixed(1)} s, synthesis ${(s.synthMs / 1000).toFixed(1)} s, CPU ${(s.cpuMs / 1000).toFixed(1)} s`,
     );
     say(
-      `here: ${(gpuPerBlock).toFixed(2)} ms per evaluated block on the GPU, ${synthPerTile.toFixed(0)} ms per data tile, ` +
+      `here: ${gpuPerBlock.toFixed(2)} ms per evaluated block on the GPU, ${synthPerTile.toFixed(0)} ms per data tile, ` +
         `${cpuPerJob.toFixed(1)} ms per job (${s.jobs}) on the CPU; input ${(s.inputMs / 1000).toFixed(1)} s, steps ${(s.stepsMs / 1000).toFixed(1)} s; the world ${(worldGpu / 1000).toFixed(0)} s GPU + ${(worldSynth / 1000).toFixed(0)} s synthesis + ${(worldCpu / 1000).toFixed(1)} s CPU`,
     );
     say(
       `on a GPU ${factorLo}–${factorHi}× this adapter (D-577): ${(summary.onGpuLo / 1000).toFixed(1)}–${(summary.onGpuHi / 1000).toFixed(1)} s a world (the CPU's share not scaled)`,
     );
-    writeFileSync(join(outDir, `bake-${seed}${env.TAG ?? ''}.json`), JSON.stringify(summary, null, 2));
-    writeFileSync(join(outDir, `bake-${seed}${env.TAG ?? ''}.md`), `# The settle pass's cost, seed ${seed}\n\n` + lines.map((l) => `- ${l}`).join('\n') + '\n');
+    writeFileSync(
+      join(outDir, `bake-${seed}${env.TAG ?? ''}.json`),
+      JSON.stringify(summary, null, 2),
+    );
+    writeFileSync(
+      join(outDir, `bake-${seed}${env.TAG ?? ''}.md`),
+      `# The settle pass's cost, seed ${seed}\n\n` + lines.map((l) => `- ${l}`).join('\n') + '\n',
+    );
   },
   6 * 3600_000,
 );

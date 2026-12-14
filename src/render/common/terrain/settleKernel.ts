@@ -23,7 +23,13 @@
 import { CubeFace, cubeFaceUvToDirection } from '../../../core/coords';
 import { tileKey, tileKeyString } from '../../../core/tiles';
 import type { TileKey } from '../../../core/tiles';
-import { BLOCK_NODES, blockOf, patchBlocks, RASTER_BLOCKS, SETTLE } from '../../../world/edits/settle';
+import {
+  BLOCK_NODES,
+  blockOf,
+  patchBlocks,
+  RASTER_BLOCKS,
+  SETTLE,
+} from '../../../world/edits/settle';
 import type { SettlePatch } from '../../../world/edits/settle';
 import { ResidualPages } from '../../../world/edits/residual';
 import { EDIT_LISTS_WGSL, EDITS_WGSL } from '../../../world/edits/gpuEdits';
@@ -342,7 +348,16 @@ fn quantize(@builtin(global_invocation_id) gid: vec3u, @builtin(num_workgroups) 
 `;
 
 /** The steps' entry points, in their order. */
-const STEP_ENTRIES = ['masks', 'nearX', 'freeNodes', 'thermalOut', 'thermalIn', 'diffuse', 'depth', 'quantize'];
+const STEP_ENTRIES = [
+  'masks',
+  'nearX',
+  'freeNodes',
+  'thermalOut',
+  'thermalIn',
+  'diffuse',
+  'depth',
+  'quantize',
+];
 
 /** A job of the input pass: the level-8 tile's detail job and the patch's blocks in it. */
 export interface SettleGroup {
@@ -376,7 +391,8 @@ export class SettleKernel {
   ) {
     this.input = pipelines?.input ?? gpu.kernel(inputWgsl(opts.radius));
     this.steps =
-      pipelines?.steps ?? Object.fromEntries(STEP_ENTRIES.map((e) => [e, gpu.kernel(STEPS_WGSL, e)]));
+      pipelines?.steps ??
+      Object.fromEntries(STEP_ENTRIES.map((e) => [e, gpu.kernel(STEPS_WGSL, e)]));
     this.perm = gpu.storageFrom(permWords(opts.detail.permutation, null), 'settle.perm');
     this.samples = new TileSamplePool(gpu, sampleCapacity);
   }
@@ -385,7 +401,11 @@ export class SettleKernel {
    * The kernel with its pipelines created asynchronously: a blocking compile of the edits' WGSL
    * during loading stalled Chrome's GPU process on Windows (D-565).
    */
-  static async create(gpu: GpuContext, opts: DetailOptions, sampleCapacity = 16): Promise<SettleKernel> {
+  static async create(
+    gpu: GpuContext,
+    opts: DetailOptions,
+    sampleCapacity = 16,
+  ): Promise<SettleKernel> {
     const make = (code: string, entryPoint: string) =>
       gpu.device.createComputePipelineAsync({
         label: `settle.${entryPoint}`,
@@ -405,7 +425,14 @@ export class SettleKernel {
   /** The input pass's job for the level-8 tile `t8`, its data in sample pool entry `slot`. */
   job(t8: TileKey, data: TileKey, slot: number): Uint32Array {
     const lists = this.opts.edits?.tileLists(t8) ?? null;
-    const words = detailJob(t8, { dataKey: data, dataSlot: slot, parentPage: null }, 0, this.opts, lists, null);
+    const words = detailJob(
+      t8,
+      { dataKey: data, dataSlot: slot, parentPage: null },
+      0,
+      this.opts,
+      lists,
+      null,
+    );
     // The finest level's render detail (H_OCTAVES).
     words[11] = this.opts.octaves(SURFACE_LEVEL);
     return words;
@@ -577,7 +604,10 @@ export async function bakeResidual(
   };
   const R = kernel.opts.radius;
   // The patches: own blocks by level-9 tile, ordered by their level-6 tile.
-  const patches = new Map<string, { face: number; size: number; px: number; py: number; own: [number, number][] }>();
+  const patches = new Map<
+    string,
+    { face: number; size: number; px: number; py: number; own: [number, number][] }
+  >();
   for (const key of o.bank) {
     if (o.only && !o.only(key)) continue;
     const { face, bx, by } = blockOf(key);
@@ -620,7 +650,10 @@ export async function bakeResidual(
   );
   // The data tiles resident in the kernel's pool (least recently used out first).
   const resident = new Map<string, number>();
-  const free = Array.from({ length: kernel.samples.capacity }, (_, i) => kernel.samples.capacity - 1 - i);
+  const free = Array.from(
+    { length: kernel.samples.capacity },
+    (_, i) => kernel.samples.capacity - 1 - i,
+  );
   const dataSlot = async (t6: TileKey): Promise<number> => {
     const k = tileKeyString(t6);
     const s = resident.get(k);
@@ -636,7 +669,11 @@ export async function bakeResidual(
       slot = os;
     }
     const ts = performance.now();
-    await synth.synthesize([{ key: t6, page: null, cpu: false, samples: slot }], null, kernel.samples);
+    await synth.synthesize(
+      [{ key: t6, page: null, cpu: false, samples: slot }],
+      null,
+      kernel.samples,
+    );
     stats.synthMs += performance.now() - ts;
     stats.dataTiles++;
     resident.set(k, slot);
@@ -684,7 +721,14 @@ export async function bakeResidual(
     stats.gpuMs += performance.now() - tg;
     for (let s = 0; s < p.count; s++) {
       if (!p.own[s]) continue;
-      if (pages.set(e.face, p.bx[s]!, p.by[s]!, run.q.subarray(s * BLOCK_NODES, (s + 1) * BLOCK_NODES)))
+      if (
+        pages.set(
+          e.face,
+          p.bx[s]!,
+          p.by[s]!,
+          run.q.subarray(s * BLOCK_NODES, (s + 1) * BLOCK_NODES),
+        )
+      )
         stats.keptBlocks++;
     }
     stats.patches++;
