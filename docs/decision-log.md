@@ -3276,7 +3276,7 @@ The fade: 0 within 10 m of a pin and full at 40 m for great and cart roads; 0 wi
 
 ## Decisions on WP-2.93b, a road holds its own design where corridors meet
 
-### D-569 · 2026-12-14 · open · The beds' hold: where in the stack a road holds its own design
+### D-569 · 2026-12-14 · holds · The beds' hold: where in the stack a road holds its own design
 
 **Question.** D-563 (b) asks that within a corridor's own half-width its design take priority over any other corridor's reach, so a road never sits off its design for another road's bank. Where in the stack's order (P-042, Rule 12: landform, formations, grading, holds, protection) does that hold stand, and how far does it reach?
 
@@ -3288,7 +3288,9 @@ The fade: 0 within 10 m of a pin and full at 40 m for great and cart roads; 0 wi
 
 **Recommendation.** (a).
 
-### D-570 · 2026-12-14 · open · Where two beds overlap: the higher class wins, one class by nearness
+**Decided** 2026-12-14 (Niklas: "Yes. Signing off. They look good."). Holds as recommended: (a), the hold at the end of the formations, below the pads.
+
+### D-570 · 2026-12-14 · holds · Where two beds overlap: the higher class wins, one class by nearness
 
 **Question.** Where two road beds themselves overlap — at a junction, or where two corridors' legs lie side by side in plan — no surface serves both designs. Which continuous, deterministic rule resolves them?
 
@@ -3298,7 +3300,9 @@ The fade: 0 within 10 m of a pin and full at 40 m for great and cart roads; 0 wi
 
 **Recommendation.** (a); (c) is the cleaner fix for the junctions that remain and belongs to the profile.
 
-### D-571 · 2026-12-14 · open · What the beds leave: overlapping legs, walls between roads, roads over a cutting
+**Decided** 2026-12-14 (Niklas: "Yes. Signing off. They look good."). Holds as recommended: (a), the higher priority wins, then nearness within one priority; (c), a junction designed to one height at its node, stays the long-term fix.
+
+### D-571 · 2026-12-14 · holds · What the beds leave: overlapping legs, walls between roads, roads over a cutting
 
 **Question.** The beds hold each road to its design where corridors meet; three kinds of site remain where holding the design is not enough. Where are they fixed?
 
@@ -3311,6 +3315,8 @@ The fade: 0 within 10 m of a pin and full at 40 m for great and cart roads; 0 wi
 **Options.** (a) Each where it belongs: (1) the router parts a link's legs in plan (the known gap since WP-2.92); (2) the walls become retaining walls in WP-2.98's contact seams; (3) the profile gives a road crossing a mouth's cutting a bridge over it (a structure like a stream's), and WP-2.96/2.97's seams from the final surface retire the cutting box and its slits. (b) The bed's fade widened with the gap it turns, as D-518's band is (up to the operator's reach): gentler walls, but the wider bed takes the neighbor's half-width off its design again. (c) The beds within one corridor too, for (1): a leg holds its design against its own other leg, with D-570's nearness between them.
 
 **Recommendation.** (a): every site is a plan or a structure the stack cannot make honest; (b) gives back what D-569 bought.
+
+**Decided** 2026-12-14 (Niklas: "Yes. Signing off. They look good."). Holds as recommended: (a), each remainder fixed where it belongs (the router, WP-2.98's retaining walls, the profile's bridges and WP-2.96 to WP-2.97's seams).
 
 ### D-556 · 2026-12-12 · holds · The forest lattices: spacing, jitter, one lattice over the face
 

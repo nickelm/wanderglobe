@@ -1570,6 +1570,8 @@ Depends on WP-2.93a. D-563 (b): within a corridor's own half-width its design ha
 - **Not verified.** No browser run and no Windows run; timings are lavapipe's. The edits report runs the CPU twin; the GPU twin is held to it by the GPU test's four corridors and the renders, not over the four seeds.
 - **Decisions.** D-569 (the hold at the end of the formations, below the pads), D-570 (overlapping beds by priority, then nearness), D-571 (what the beds leave: overlapping legs to the router, the walls to WP-2.98's retaining walls, a road over a mouth's cutting to a bridge and WP-2.96/2.97's seams).
 
+Signed off 2026-12-14 (Niklas, on the G14: "They look good."); D-569 to D-571 hold as recommended. At sign-off he noted the earthworks shiver as the view moves, a known gap in `TODO.md`.
+
 ### WP-2.94 Organic earthworks and the settle pass
 
 Depends on WP-2.93. D-492: smooth crests and toes, runs varying along the station, shoulder and outline noise, and the settle pass on the GPU (thermal settling to the material's repose, diffusion on fresh fill, the formation held), stored as the edit pages' residual and read by both twins; the operators' age (D-508). **Done when:** the benchmark cuttings and embankments from the road and from 300 m before and after; the spike check at zero on the four seeds; the settle pass's time (at most 8 s a world) and the pages' size (within D-500's budget); `npm run check` passes.
