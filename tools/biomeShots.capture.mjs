@@ -11,16 +11,24 @@
  *
  * Each batch runs `tools/render.preview.ts` with VIEWS=biomeshots and BIOME_SHOTS_ONLY; the
  * world comes from the tools' disk cache after the first run. Prints a line per shot (ok, or
- * failed with the log's tail) and writes renders/capture-log.json.
+ * failed with the log's tail) and updates renders/capture-log.json, shot by shot.
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const jsonFile = process.env.BIOME_SHOTS ?? join(root, 'docs', 'art-references', 'biome-shots.json');
+const jsonFile =
+  process.env.BIOME_SHOTS ?? join(root, 'docs', 'art-references', 'biome-shots.json');
 const list = JSON.parse(readFileSync(jsonFile, 'utf8'));
 const outDir = process.env.OUT ?? join(root, 'docs', 'art-references', 'renders');
 mkdirSync(outDir, { recursive: true });
@@ -65,11 +73,22 @@ for (let i = 0; i < shots.length; i += batch) {
           .filter((l) => /error|fail|skipped/i.test(l))
           .slice(-6)
           .join('\n');
-    results.push({ id, ok, seconds: Math.round((Date.now() - t0) / 1000), ...(ok ? {} : { log: tail }) });
+    results.push({
+      id,
+      ok,
+      seconds: Math.round((Date.now() - t0) / 1000),
+      ...(ok ? {} : { log: tail }),
+    });
     console.log(`${ok ? 'ok    ' : 'FAILED'} ${id}${ok ? '' : `\n${tail}`}`);
   }
 }
-writeFileSync(join(outDir, 'capture-log.json'), `${JSON.stringify(results, null, 2)}\n`);
+// The log keeps every shot's latest result: a run of a few shots updates theirs alone.
+const logFile = join(outDir, 'capture-log.json');
+const merged = new Map(
+  (existsSync(logFile) ? JSON.parse(readFileSync(logFile, 'utf8')) : []).map((r) => [r.id, r]),
+);
+for (const r of results) merged.set(r.id, r);
+writeFileSync(logFile, `${JSON.stringify([...merged.values()], null, 2)}\n`);
 const failed = results.filter((r) => !r.ok);
 console.log(`${results.length - failed.length} of ${results.length} shots rendered into ${outDir}`);
 process.exitCode = failed.length ? 1 : 0;
