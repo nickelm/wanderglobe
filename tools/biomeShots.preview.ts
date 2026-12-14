@@ -36,7 +36,14 @@ import {
 import { cubeFaceUvToDirection, directionToCubeFace } from '../src/core/coords';
 import type { CubeFace } from '../src/core/coords';
 import { CubeGrid } from '../src/core/cubeGrid';
-import { tileKey, tileKeyString, TILE_BORDER, TILE_STRIDE, TILE_TEXELS } from '../src/core/tiles';
+import {
+  tileForDirection,
+  tileKey,
+  tileKeyString,
+  TILE_BORDER,
+  TILE_STRIDE,
+  TILE_TEXELS,
+} from '../src/core/tiles';
 import type { TileKey } from '../src/core/tiles';
 import { DAY, DEG, HOUR } from '../src/core/units';
 import { Vec3d } from '../src/core/vec3d';
@@ -50,7 +57,14 @@ import { DEFAULT_GLOBAL_RESOLUTION, DEFAULT_PLANET_PARAMS } from '../src/world/p
 import { RiverIndex } from '../src/world/riverIndex';
 import { cellCenterDirection } from '../src/world/rivers';
 import { buildWorld } from '../src/world/worldBuild';
-import { CROWN_SPACING } from '../src/render/world/forest/forestLayer';
+import {
+  CROWN_SPACING,
+  ROW_RUN,
+  ROW_SHARE,
+  SEED_ROW,
+} from '../src/render/world/forest/forestLayer';
+import { ROAD_TILE_LEVEL } from '../src/render/world/infra/infraScene';
+import { canopySeed, cellHash, hashBits } from '../src/world/canopy';
 import { InfraScene } from '../src/render/world/infra/infraScene';
 import { testGpu } from '../tests/gpu/device';
 import { BIOME_CATALOG, NOT_SHOT } from './biomeShots.catalog';
@@ -632,6 +646,27 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
     }
     const roadNear = (d: Readonly<Vec3d>, within: number) =>
       roadPts.filter((r) => dist(r.p, d) < within);
+    // The forest layer's rows of trees along roads (forestLayer.ts): a share of each road's
+    // 500 m runs. An avenue is not the open biome's look, so a walk keeps its view free of them.
+    const cSeed = canopySeed(params.seed);
+    const rowsAhead = (p: Readonly<Vec3d>, head: number) => {
+      const keys = new Set<string>();
+      for (let m = -100; m <= 800; m += 100)
+        keys.add(tileKeyString(tileForDirection(offsetPoint(p, head, m, 0, R), ROAD_TILE_LEVEL)));
+      for (const key of keys)
+        for (const st of infra.roadsInTile(key)) {
+          if (Math.min(dist(st.a, p), dist(st.b, p)) > 900) continue;
+          const len = st.a.distanceTo(st.b) * R;
+          for (
+            let run = Math.floor(st.along / ROW_RUN);
+            run <= Math.floor((st.along + len) / ROW_RUN);
+            run++
+          )
+            if (hashBits(cellHash(st.road, run, 0, cSeed ^ SEED_ROW), 0) < ROW_SHARE[st.roadClass]!)
+              return true;
+        }
+      return false;
+    };
     type Walk = { eye: Vec3d; ground: number; head: number; pitch: number; why: string };
     const roadWalk = async (anchor: Vec3d): Promise<Walk | null> => {
       if (e.kind === 'sea') return null;
@@ -668,6 +703,7 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
         const head =
           Math.abs(rise(along)) <= Math.abs(rise(along + Math.PI)) ? along : along + Math.PI;
         const grade = Math.atan2(rise(head), 150);
+        if (rowsAhead(r.p, head)) continue;
         return {
           eye: r.p,
           ground: g,
