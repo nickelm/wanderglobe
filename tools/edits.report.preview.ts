@@ -9,7 +9,8 @@
  *   `window` is scanned wherever it stands, WP-2.93a),
  *   OUT (tools/out/wp291/<TAG>), TAG (a label for the report), MOUTHS (the most mouths scanned,
  *   by the record's order; all by default), HALF (a window's half-width, 70 m), SKIP
- *   (fidelity,channels: leave those world-wide passes out, for a quick run).
+ *   (fidelity,channels: leave those world-wide passes out, for a quick run), SETTLE=0 (the windows
+ *   without the settle pass's residual, WP-2.94b part 3; with it by default, baked round them).
  *
  * Over the whole world:
  * - grades: per class, the length at each grade on the ground and in tunnels (the design);
@@ -85,6 +86,7 @@ import { buildWorld } from '../src/world/worldBuild';
 import { GENERATOR_VERSION } from '../src/world/worldStore';
 import { testGpu } from '../tests/gpu/device';
 import { EditsTwin, squareAround } from './editsTwin';
+import { settleAround } from './settleBake';
 import { previewWorld } from './previewWorld';
 
 const env = process.env;
@@ -230,6 +232,23 @@ it(
           });
     }
     say(`${wins.length} windows of ${2 * half} m (${lap()} s)`);
+    // The settle pass's residual round the windows (WP-2.94b part 3); SETTLE=0 leaves it out.
+    let settled: Record<string, number> | null = null;
+    if (env.SETTLE !== '0') {
+      const { pages, stats } = await settleAround(
+        synth,
+        edits,
+        al,
+        holes,
+        params,
+        wins.map((w) => w.center),
+        half + 40,
+        say,
+      );
+      const sz = pages.sizes();
+      settled = { ...stats, bytesDense: sz.dense, bytesCoded: sz.coded };
+      say(`settled (${lap()} s)`);
+    }
 
     // The scans, then the seed's threshold from the base's own slope breaks.
     const scans: WindowScan[] = [];
@@ -427,6 +446,7 @@ it(
       tag,
       generator: GENERATOR_VERSION,
       record: env.ALIGNMENTS,
+      settled,
       links: al.count,
       bores: records.length,
       windows: results.length,
@@ -489,7 +509,10 @@ it(
     md.push(
       `Generator ${GENERATOR_VERSION}; record \`${env.ALIGNMENTS}\`: ${al.count} links, ${records.length} bores. ` +
         `${results.length} windows of ${2 * half} m (${portals.length} portals with a cutting, the rest benchmark sites). ` +
-        `Written by \`tools/edits.report.preview.ts\` (WP-2.91).`,
+        `Written by \`tools/edits.report.preview.ts\` (WP-2.91). ` +
+        (settled
+          ? `The settle pass's residual (WP-2.94b part 3) round the windows: ${settled.ownBlocks} bank blocks, ${settled.keptBlocks} kept, ${settled.bytesCoded} B coded.`
+          : 'Without the settle pass (SETTLE=0).'),
       '',
     );
     md.push('## Summary', '', '| check | measure | value |', '| --- | --- | --- |');

@@ -222,6 +222,7 @@ import {
   tunnelFloor,
   tunnelFrame,
   tunnelInteriors,
+  tunnelMouthSegments,
   tunnelPoint,
   tunnelRecords,
 } from '../src/world/networks/tunnels';
@@ -230,6 +231,7 @@ import { EditsDebug } from '../src/world/networks/editsDebug';
 import type { DebugMark } from '../src/world/networks/editsDebug';
 import type { TunnelRecord } from '../src/world/networks/tunnels';
 import { EditsTwin, squareAround } from './editsTwin';
+import { settleAround } from './settleBake';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { RiverIndex } from '../src/world/riverIndex';
 import { testGpu } from '../tests/gpu/device';
@@ -2954,15 +2956,8 @@ it('renders preview views', async () => {
       (at(x0, y0 + 1) * (1 - tx) + at(x0 + 1, y0 + 1) * tx) * ty
     );
   };
-  scene.terrain.setWorld({
-    synth,
-    seed: params.seed,
-    radius: params.radius,
-    reliefScale: params.reliefScale,
-    rivers: riverIndex,
-    infra,
-    // EDITS=0 leaves the corridors and protected channels out, for comparison.
-    edits:
+  // EDITS=0 leaves the corridors and protected channels out, for comparison.
+  const terrainEdits =
       process.env.EDITS === '0'
         ? undefined
         : terrainEditsFor({
@@ -2979,7 +2974,31 @@ it('renders preview views', async () => {
             interiors: alignments
               ? tunnelInteriors(tunnelRecords(alignments), params.radius)
               : undefined,
-          }),
+          });
+  // The settle pass's residual (WP-2.94b part 3) round the seams' sites, SETTLE_HALF m (1500)
+  // each way, as the app bakes it over the world; SETTLE=0 leaves it out (the before frames).
+  const seamCenters = views
+    .filter((v) => v.seam)
+    .map((v) => latLonToDirection(v.seam!.site.lat * DEG, v.seam!.site.lon * DEG));
+  if (terrainEdits && alignments && process.env.SETTLE !== '0' && seamCenters.length > 0)
+    await settleAround(
+      synth,
+      terrainEdits,
+      alignments,
+      tunnelMouthSegments(tunnelRecords(alignments), params.radius),
+      params,
+      seamCenters,
+      Number(process.env.SETTLE_HALF ?? 1500),
+      (line) => console.log(line),
+    );
+  scene.terrain.setWorld({
+    synth,
+    seed: params.seed,
+    radius: params.radius,
+    reliefScale: params.reliefScale,
+    rivers: riverIndex,
+    infra,
+    edits: terrainEdits,
     // ZONES=0 leaves the zones' palette shift out.
     zoneShift:
       process.env.ZONES !== '0' && global.finish.zones

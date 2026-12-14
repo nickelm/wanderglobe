@@ -13,6 +13,10 @@
  * 4. holds: the bores' rock hold (`boreHold.ts`, D-476), a pure raise;
  * 5. protection: the carved river channels (`channels.ts`), last, so no edit raises one.
  *
+ * Then the settle pass's residual (`residual.ts`, WP-2.94b), where it is set (`setResidual`):
+ * added to the edited height wherever the stack lists an operator, bilinearly between the 1 m
+ * raster's nodes, by every reader alike.
+ *
  * Only land is edited: a height at or below sea level is returned unchanged. Every function
  * here is pure in (dir, h), so every tile level, the geomorph target, trees, buildings, the
  * camera and the ground anything moving reads agree without exchanging data. The operators
@@ -29,6 +33,7 @@ import type { GroundInteriors } from './ground';
 import type { MouthEdit } from './mouth';
 import { validateMouth } from './mouth';
 import type { PadEdit } from './pad';
+import type { ResidualPages } from './residual';
 import { validateBoreHold } from './boreHold';
 import type { BoreHoldEdit } from './boreHold';
 import { boreHoldOperator, corridorOperator, mouthOperator, padOperator } from './operators';
@@ -72,6 +77,9 @@ export class TerrainEdits {
   readonly pads: readonly PadEdit[];
   /** The baked operators (stack.ts). */
   readonly stack: EditStack;
+  private residualPages: ResidualPages | null = null;
+  /** Bumped by every `setResidual`, so a GPU twin knows when to upload the pages again. */
+  residualVersion = 0;
   private readonly counts: {
     pads: number;
     corridors: number;
@@ -125,12 +133,24 @@ export class TerrainEdits {
     return this.counts.mouths;
   }
 
+  /** The settle pass's residual pages, or null (WP-2.94b). */
+  get residual(): ResidualPages | null {
+    return this.residualPages;
+  }
+
+  /** Sets the settle pass's residual (null: none); every reader adds it from now on. */
+  setResidual(pages: ResidualPages | null): void {
+    this.residualPages = pages && pages.count > 0 ? pages : null;
+    this.residualVersion++;
+  }
+
   /** The edited height at unit direction `dir`, given the unedited height `h` there. */
   apply(dir: Readonly<Vec3d>, h: number): number {
     if (h <= 0) return h;
     const pieces = this.stack.piecesAt(dir);
     if (pieces.length === 0) return h;
-    return this.stack.evaluate(pieces, this.pointChannels(pieces, dir), dir, h);
+    const e = this.stack.evaluate(pieces, this.pointChannels(pieces, dir), dir, h);
+    return this.residualPages ? e + this.residualPages.sample(dir) : e;
   }
 
   /** How much of the ground at `dir` is bare formation: 1 on a pad or a corridor's formation. */
@@ -147,6 +167,9 @@ export class TerrainEdits {
     const lists = this.tileLists(t);
     if (!lists) return null;
     const { pieces, channels } = lists;
+    const res = this.residualPages;
+    if (res)
+      return (dir, h) => (h <= 0 ? h : this.stack.evaluate(pieces, channels, dir, h) + res.sample(dir));
     return (dir, h) => (h <= 0 ? h : this.stack.evaluate(pieces, channels, dir, h));
   }
 

@@ -51,6 +51,8 @@ import {
 } from '../../../world/edits';
 import type { PackFilter } from '../../../world/edits';
 import { anchorWork, EDIT_LISTS_WGSL } from '../../../world/edits/gpuEdits';
+import { RESIDUAL_AT, RESIDUAL_WGSL, residualWords } from '../../../world/edits/residual';
+import type { ResidualPages } from '../../../world/edits/residual';
 import type { TerrainEdits, TileEditLists } from '../../../world/edits';
 import type { GpuContext } from '../../../world/gpu/gpuContext';
 import { WORKGROUP_SIZE } from '../../../world/gpu/gpuContext';
@@ -110,7 +112,7 @@ export function anchorCell(g: number, level: number): number {
   return Math.min(ANCHOR_CELLS - 1, c);
 }
 
-const HEADER = /* wgsl */ `
+export const DETAIL_HEADER_WGSL = /* wgsl */ `
 const H_FACE = 0u;
 const H_LEVEL = 1u;
 const H_X = 2u;
@@ -138,7 +140,7 @@ const ANCHOR_WORDS = ${ANCHOR_WORDS}u;
 const MAX_OCT = ${MAX_DETAIL_OCTAVES}u;
 `;
 
-const COMMON = /* wgsl */ `
+export const DETAIL_COMMON_WGSL = /* wgsl */ `
 const TEXELS: i32 = ${TILE_TEXELS};
 const SEGS: i32 = ${TILE_SEGMENTS};
 const EDGE: i32 = ${CUT_EDGE};
@@ -210,14 +212,15 @@ fn tallyVertex() {
 
 /** The edits at a vertex and the displayed surface round it, in the walk of EDITS_WGSL. */
 const GRADED_WGSL = /* wgsl */ `
-fn graded(p: vec3f, h: f32, a: u32) -> f32 {
-  if (job[H_EDITS] == 0u) { return h; }
-  return editHeight(p, h, editsOf(a));
+// The edited height with the settle pass's residual r at the point (residual.ts, WP-2.94b).
+fn graded(p: vec3f, h: f32, a: u32, r: f32) -> f32 {
+  if (job[H_EDITS] == 0u || h <= 0.0) { return h; }
+  return editHeight(p, h, editsOf(a)) + r;
 }
 // The displayed surface at data point q, offset pa (m) from anchor a: the data, the render
 // detail at the amplitude given and the edits (the smooth normal's stencil; WP-2.42).
-fn drawnAt(q: vec2f, pa: vec3f, relief: f32, octaves: u32, a: u32) -> f32 {
-  let h = graded(pa, detailed(bil(q.x, q.y), relief, octaves, a, pa), a);
+fn drawnAt(q: vec2f, pa: vec3f, relief: f32, octaves: u32, a: u32, r: f32) -> f32 {
+  let h = graded(pa, detailed(bil(q.x, q.y), relief, octaves, a, pa), a, r);
   return max(max(0.0, h), lakeAt(q.x, q.y));
 }
 `;
@@ -227,7 +230,8 @@ fn drawnAt(q: vec2f, pa: vec3f, relief: f32, octaves: u32, a: u32) -> f32 {
  * `editHeight` call at each point the edits are asked: the vertex, its parent, the slope's
  * four neighbors, the normals' four or eight.
  */
-const SURFACE_WGSL = /* wgsl */ `  let h = graded(p, detailed(h0, relief, job[H_OCTAVES], a, p), a);
+const SURFACE_WGSL = /* wgsl */ `  let rv = resAt(c.x, c.y, c.z, n);
+  let h = graded(p, detailed(h0, relief, job[H_OCTAVES], a, p), a, rv);
   let lake = lakeAt(xy.x, xy.y);
   let shown = max(max(0.0, h), lake);
   let even = (i & 1) == 0 && (j & 1) == 0;
@@ -240,9 +244,9 @@ const SURFACE_WGSL = /* wgsl */ `  let h = graded(p, detailed(h0, relief, job[H_
       let qi = u32((ji(H_X) & 1) * (SEGS / 2) + i / 2);
       let qj = u32((ji(H_Y) & 1) * (SEGS / 2) + j / 2);
       let e = pages[job[H_PARENT_PAGE] * PAGE_EDGE * PAGE_EDGE * 2u + (qj * PAGE_EDGE + qi) * 2u];
-      parentShown = max(max(0.0, graded(p, bitcast<f32>(e.x), a)), bitcast<f32>(e.y));
+      parentShown = max(max(0.0, graded(p, bitcast<f32>(e.x), a, rv)), bitcast<f32>(e.y));
     } else {
-      let hp = graded(p, detailed(h0, relief, job[H_PARENT_OCTAVES], a, p), a);
+      let hp = graded(p, detailed(h0, relief, job[H_PARENT_OCTAVES], a, p), a, rv);
       parentShown = max(max(0.0, hp), lake);
     }
   }
@@ -279,6 +283,7 @@ const SURFACE_WGSL = /* wgsl */ `  let h = graded(p, detailed(h0, relief, job[H_
     var g = r;
     if (job[H_EDITS] != 0u) {
       g = editHeight(cutLocalNear(face, gxs + ox, gys + oy, ns, auv, atn), r, editsOf(ja));
+      if (r > 0.0) { g += resAt(face, gxs + ox, gys + oy, ns); }
     }
     flats[k] = max(max(0.0, g), lakeAt(q.x, q.y));
   }
@@ -311,7 +316,7 @@ const SURFACE_WGSL = /* wgsl */ `  let h = graded(p, detailed(h0, relief, job[H_
           let ox = select(select(0, 2, k == 1), -2, k == 0);
           let oy = select(select(0, 2, k == 3), -2, k == 2);
           let off = tu * (f32(ox) * du) + tv * (f32(oy) * dv);
-          let hk = graded(cutLocalNear(face, gxs + ox, gys + oy, ns, auv, atn), bitcast<f32>(e.x) + dot(ps, off), ja);
+          let hk = graded(cutLocalNear(face, gxs + ox, gys + oy, ns, auv, atn), bitcast<f32>(e.x) + dot(ps, off), ja, resAt(face, gxs + ox, gys + oy, ns));
           he[k] = max(max(0.0, hk), bitcast<f32>(e.y));
         }
         nParent = normalize(up - (tu * ((he[1] - he[0]) / (4.0 * du)) + tv * ((he[3] - he[2]) / (4.0 * dv))));
@@ -324,7 +329,7 @@ const SURFACE_WGSL = /* wgsl */ `  let h = graded(p, detailed(h0, relief, job[H_
       let ox = select(select(0, d, k == 1), -d, k == 0);
       let oy = select(select(0, d, k == 3), -d, k == 2);
       let q = vec2f(xy.x + f32(ox) * scale, xy.y + f32(oy) * scale);
-      hs[k] = drawnAt(q, cutLocalNear(face, gxs + ox, gys + oy, ns, auv, atn), relief, octaves, ja);
+      hs[k] = drawnAt(q, cutLocalNear(face, gxs + ox, gys + oy, ns, auv, atn), relief, octaves, ja, resAt(face, gxs + ox, gys + oy, ns));
     }
     let g = tu * ((hs[1] - hs[0]) / (2.0 * f32(d) * du)) + tv * ((hs[3] - hs[2]) / (2.0 * f32(d) * dv));
     let nn = normalize(up - g);
@@ -425,9 +430,16 @@ const FLAT_SURFACE_WGSL = /* wgsl */ `
         }
       }
     }
-    // The one call: the edited height (graded, editHeight) or the cover (editCover).
+    // The one call: the edited height (graded, editHeight) or the cover (editCover), and the
+    // settle pass's residual at the query's point (the vertex's, or the stencil's sample).
     var res = hin;
-    if (asked && edits && (cover || !(hin <= 0.0))) { res = editWalk(pt, hin, editsOf(an), cover); }
+    if (asked && edits && (cover || !(hin <= 0.0))) {
+      res = editWalk(pt, hin, editsOf(an), cover);
+      if (!cover) {
+        if (q < 2u) { res += resAt(c.x, c.y, c.z, n); }
+        else { res += resAt(face, gxs + ox, gys + oy, ns); }
+      }
+    }
     let m = vec4<bool>(k == 0, k == 1, k == 2, k == 3);
     if (q == 0u) { hOwn = res; }
     else if (q == 1u) { hPar = res; }
@@ -498,58 +510,11 @@ fn stencilLake(xy: vec2f, scale: f32, k: i32, d: i32) -> f32 {
   return lakeAt(xy.x + f32(ox) * scale, xy.y + f32(oy) * scale);
 }
 `;
-function mainWgsl(
-  radius: number,
-  reliefScale: number,
-  n: number,
-  zoned: boolean,
-  zonesEnd: number,
-  bedAt: number,
-  tally: boolean,
-  flat = false,
-  cover = true,
-): string {
-  return /* wgsl */ `${HEADER}
-// The tables: the palette to 256, the zones' shifts to ZONES_END, the bed slopes from BED_AT (0: none).
-const ZONES_END = ${zonesEnd}u;
-const BED_AT = ${bedAt}u;
-${bedSlopeWgsl('tables', 'BED_AT', radius)}
-@group(0) @binding(0) var<storage, read> samples: array<vec4u>;
-@group(0) @binding(1) var<storage, read> pages: array<vec4u>;
-@group(0) @binding(2) var<storage, read> job: array<u32>;
-// Per biome: the open ground's sRGB color and whether it is farmable; then per zone its shift.
-@group(0) @binding(3) var<storage, read> tables: array<vec4f>;
-// Per global cell: zone id | edge distance << 16.
-@group(0) @binding(4) var<storage, read> zoneCells: array<u32>;
-@group(0) @binding(5) var<storage, read> perm: array<u32>;
-@group(0) @binding(6) var<storage, read_write> out: array<u32>;
-@group(0) @binding(7) var<storage, read_write> summary: array<atomic<u32>, ${SUMMARY_WORDS}>;
-${COMMON}
-${tally ? TALLY_WGSL : 'fn eTally(n: u32) {}'}
-${cutStoreWgsl()}
-${CUT_NORMALS_STORE_WGSL}
-${NOISE_WGSL}
-${CUT_CANON_WGSL}
-${CUT_DIR_WGSL}
-${ORGANIC_EDGE_WGSL}
-${cutLocalNearWgsl(radius)}
-${EDIT_LISTS_WGSL}
-${flat ? EDITS_FLAT_WGSL : EDITS_WGSL}
-${colorWgsl(reliefScale)}
-const NO_LAKE: f32 = ${NO_LAKE};
-const LAKE_DRY: f32 = ${f(LAKE_DRY)};
-const SHORE_CLAMP: f32 = ${f(SHORE_CLAMP)};
-const MARSH: u32 = ${TileCover.Marsh}u;
-const SEA_ICE: u32 = ${Biome.SeaIce}u;
-const SAND: vec3f = ${v3(WATER_BIOME_DRY_COLORS.sand)};
-const ROCK: vec3f = ${v3(WATER_BIOME_DRY_COLORS.rock)};
-const ZONED: bool = ${zoned};
-const ZONE_N: u32 = ${n}u;
-const NO_ZONE: u32 = ${NO_ZONE}u;
-const EDGE_CELLS: f32 = ${f(ZONE_TUNING.edgeCells)};
-const PAGE_EDGE: u32 = ${PAGE_EDGE}u;
-const ANCHOR_CELLS: i32 = ${ANCHOR_CELLS};
-
+/**
+ * The data's height (Catmull-Rom through the samples) in the detail kernel's WGSL and in the
+ * settle pass's (settleKernel.ts): both bind \`samples\` and \`job\` alike.
+ */
+export const DETAIL_DATA_WGSL = /* wgsl */ `
 // Catmull-Rom weights of the four samples round a fraction t (catmullRom).
 fn catmullRom(t: f32) -> vec4f {
   let t2 = t * t;
@@ -592,7 +557,130 @@ fn bil(fx: f32, fy: f32) -> f32 {
   }
   return base + sum;
 }
-// The lake level: the highest of the 2 × 2 samples from the floor (lakeLevel).
+`;
+
+/**
+ * The settle raster's coordinate (settle.ts, 3 · 2^18 nodes per face edge) of lattice coordinate
+ * g of n per edge (a power of two up to 2^20): g · 3 · 2^18 / n, exact in float32.
+ */
+export const RASTER_OF_WGSL = /* wgsl */ `
+fn rasterOf(g: i32, n: i32) -> f32 {
+  let e = 18 - i32(firstTrailingBit(u32(n)));
+  return f32(g) * (3.0 * bitcast<f32>(u32(127 + e) << 23u));
+}
+`;
+
+/**
+ * The anchors of a job, their edit lists and the render detail, in the detail kernel's WGSL and
+ * in the settle pass's (settleKernel.ts).
+ */
+export const DETAIL_ANCHOR_WGSL = /* wgsl */ `
+// The anchor record (its word in \`job\`) of a canonical vertex: the lattice cell holding it.
+fn anchorCellOf(g: i32, level: i32) -> i32 {
+  var c = 0;
+  if (level >= 2) { c = g >> u32(level - 2); } else { c = g << u32(2 - level); }
+  return min(ANCHOR_CELLS - 1, c);
+}
+fn anchorOf(face: i32, gx: i32, gy: i32, level: i32) -> u32 {
+  let cx = anchorCellOf(gx, level);
+  let cy = anchorCellOf(gy, level);
+  var k = 0u;
+  if (face == ji(H_FACE)) {
+    k = u32((cy - ji(H_GRID_Y)) * ji(H_GRID_NX) + cx - ji(H_GRID_X));
+  } else {
+    for (var e = 0u; e < job[H_EXTRA_COUNT]; e++) {
+      let r = job[H_EXTRAS] + e * 4u;
+      if (ji(r) == face && ji(r + 1u) == cx && ji(r + 2u) == cy) { k = job[r + 3u]; }
+    }
+  }
+  return job[H_ANCHORS] + k * ANCHOR_WORDS;
+}
+fn anchorUv(a: u32) -> vec2f { return vec2f(jf(a + 1u), jf(a + 2u)); }
+// The anchor's tangents, packed in float32 of the float64 value (D-432).
+fn anchorTan(a: u32) -> vec2f { return vec2f(jf(a + 3u), jf(a + 4u)); }
+fn editsOf(a: u32) -> EditLists {
+  let o = a + 5u + 3u * MAX_OCT;
+  return EditLists(
+    job[o], job[o + 1u], job[o + 2u], job[o + 3u], job[o + 4u], job[o + 5u], job[o + 6u],
+    job[o + 7u], job[o + 8u], job[o + 9u],
+  );
+}
+
+// The render detail (surfaceSampler): octaves of λ = 100 m halving, amplitude following the
+// relief of the data, from the anchor's share of the argument plus the vertex's offset.
+fn detailed(h: f32, relief: f32, octaves: u32, a: u32, p: vec3f) -> f32 {
+  if (octaves == 0u || h <= 0.0) { return h; }
+  var d = 0.0;
+  var lambda = 100.0;
+  for (var k = 0u; k < octaves; k++) {
+    let base = vec3f(jf(a + 5u + 3u * k), jf(a + 6u + 3u * k), jf(a + 7u + 3u * k));
+    d += 0.12 * (0.5 + relief) * (lambda / 100.0) * noise3(base + p / lambda, 0u);
+    lambda *= 0.5;
+  }
+  return h + d;
+}
+`;
+
+function mainWgsl(
+  radius: number,
+  reliefScale: number,
+  n: number,
+  zoned: boolean,
+  zonesEnd: number,
+  bedAt: number,
+  tally: boolean,
+  flat = false,
+  cover = true,
+): string {
+  return /* wgsl */ `${DETAIL_HEADER_WGSL}
+// The tables: the palette to 256, the zones' shifts to ZONES_END, the bed slopes from BED_AT (0: none).
+const ZONES_END = ${zonesEnd}u;
+const BED_AT = ${bedAt}u;
+${bedSlopeWgsl('tables', 'BED_AT', radius)}
+@group(0) @binding(0) var<storage, read> samples: array<vec4u>;
+@group(0) @binding(1) var<storage, read> pages: array<vec4u>;
+@group(0) @binding(2) var<storage, read> job: array<u32>;
+// Per biome: the open ground's sRGB color and whether it is farmable; then per zone its shift.
+@group(0) @binding(3) var<storage, read> tables: array<vec4f>;
+// Per global cell: zone id | edge distance << 16.
+@group(0) @binding(4) var<storage, read> zoneCells: array<u32>;
+@group(0) @binding(5) var<storage, read> perm: array<u32>;
+@group(0) @binding(6) var<storage, read_write> out: array<u32>;
+@group(0) @binding(7) var<storage, read_write> summary: array<atomic<u32>, ${SUMMARY_WORDS}>;
+${DETAIL_COMMON_WGSL}
+${tally ? TALLY_WGSL : 'fn eTally(n: u32) {}'}
+${cutStoreWgsl()}
+${CUT_NORMALS_STORE_WGSL}
+${NOISE_WGSL}
+${CUT_CANON_WGSL}
+${CUT_DIR_WGSL}
+${ORGANIC_EDGE_WGSL}
+${cutLocalNearWgsl(radius)}
+${EDIT_LISTS_WGSL}
+${flat ? EDITS_FLAT_WGSL : EDITS_WGSL}
+${RESIDUAL_WGSL}
+${RASTER_OF_WGSL}
+// The settle pass's residual at lattice point (gx, gy) of n on \`face\`, where the job has edits.
+fn resAt(face: i32, gx: i32, gy: i32, n: i32) -> f32 {
+  if (job[H_EDITS] == 0u) { return 0.0; }
+  return residualAt(face, rasterOf(gx, n), rasterOf(gy, n));
+}
+${colorWgsl(reliefScale)}
+const NO_LAKE: f32 = ${NO_LAKE};
+const LAKE_DRY: f32 = ${f(LAKE_DRY)};
+const SHORE_CLAMP: f32 = ${f(SHORE_CLAMP)};
+const MARSH: u32 = ${TileCover.Marsh}u;
+const SEA_ICE: u32 = ${Biome.SeaIce}u;
+const SAND: vec3f = ${v3(WATER_BIOME_DRY_COLORS.sand)};
+const ROCK: vec3f = ${v3(WATER_BIOME_DRY_COLORS.rock)};
+const ZONED: bool = ${zoned};
+const ZONE_N: u32 = ${n}u;
+const NO_ZONE: u32 = ${NO_ZONE}u;
+const EDGE_CELLS: f32 = ${f(ZONE_TUNING.edgeCells)};
+const PAGE_EDGE: u32 = ${PAGE_EDGE}u;
+const ANCHOR_CELLS: i32 = ${ANCHOR_CELLS};
+
+${DETAIL_DATA_WGSL}// The lake level: the highest of the 2 × 2 samples from the floor (lakeLevel).
 fn lakeAt(fx: f32, fy: f32) -> f32 {
   let x0 = i32(min(f32(TEXELS + BORDER - 1), max(f32(-BORDER), floor(fx))));
   let y0 = i32(min(f32(TEXELS + BORDER - 1), max(f32(-BORDER), floor(fy))));
@@ -697,51 +785,7 @@ fn depthAt(fx: f32, fy: f32) -> f32 {
   return select(-LAKE_DRY, l - bil(fx, fy), l > NO_LAKE * 0.5);
 }
 
-// The anchor record (its word in \`job\`) of a canonical vertex: the lattice cell holding it.
-fn anchorCellOf(g: i32, level: i32) -> i32 {
-  var c = 0;
-  if (level >= 2) { c = g >> u32(level - 2); } else { c = g << u32(2 - level); }
-  return min(ANCHOR_CELLS - 1, c);
-}
-fn anchorOf(face: i32, gx: i32, gy: i32, level: i32) -> u32 {
-  let cx = anchorCellOf(gx, level);
-  let cy = anchorCellOf(gy, level);
-  var k = 0u;
-  if (face == ji(H_FACE)) {
-    k = u32((cy - ji(H_GRID_Y)) * ji(H_GRID_NX) + cx - ji(H_GRID_X));
-  } else {
-    for (var e = 0u; e < job[H_EXTRA_COUNT]; e++) {
-      let r = job[H_EXTRAS] + e * 4u;
-      if (ji(r) == face && ji(r + 1u) == cx && ji(r + 2u) == cy) { k = job[r + 3u]; }
-    }
-  }
-  return job[H_ANCHORS] + k * ANCHOR_WORDS;
-}
-fn anchorUv(a: u32) -> vec2f { return vec2f(jf(a + 1u), jf(a + 2u)); }
-// The anchor's tangents, packed in float32 of the float64 value (D-432).
-fn anchorTan(a: u32) -> vec2f { return vec2f(jf(a + 3u), jf(a + 4u)); }
-fn editsOf(a: u32) -> EditLists {
-  let o = a + 5u + 3u * MAX_OCT;
-  return EditLists(
-    job[o], job[o + 1u], job[o + 2u], job[o + 3u], job[o + 4u], job[o + 5u], job[o + 6u],
-    job[o + 7u], job[o + 8u], job[o + 9u],
-  );
-}
-
-// The render detail (surfaceSampler): octaves of λ = 100 m halving, amplitude following the
-// relief of the data, from the anchor's share of the argument plus the vertex's offset.
-fn detailed(h: f32, relief: f32, octaves: u32, a: u32, p: vec3f) -> f32 {
-  if (octaves == 0u || h <= 0.0) { return h; }
-  var d = 0.0;
-  var lambda = 100.0;
-  for (var k = 0u; k < octaves; k++) {
-    let base = vec3f(jf(a + 5u + 3u * k), jf(a + 6u + 3u * k), jf(a + 7u + 3u * k));
-    d += 0.12 * (0.5 + relief) * (lambda / 100.0) * noise3(base + p / lambda, 0u);
-    lambda *= 0.5;
-  }
-  return h + d;
-}
-${flat ? STENCIL_LAKE_WGSL : GRADED_WGSL}
+${DETAIL_ANCHOR_WGSL}${flat ? STENCIL_LAKE_WGSL : GRADED_WGSL}
 
 // The zone's palette shift in global cell c (makeZoneShift).
 fn zoneShiftCell(rgb: vec3f, c: u32) -> vec3f {
@@ -891,11 +935,11 @@ ${!cover ? '' : flat ? '  if (job[H_EDITS] != 0u && forest > 0.0) { forest *= 1.
 }
 
 /** The second pass: the canopy shell's edge density, the least forest round each vertex. */
-const EDGE_WGSL = /* wgsl */ `${HEADER}
+const EDGE_WGSL = /* wgsl */ `${DETAIL_HEADER_WGSL}
 @group(0) @binding(0) var<storage, read> samples: array<vec4u>;
 @group(0) @binding(1) var<storage, read> job: array<u32>;
 @group(0) @binding(2) var<storage, read_write> out: array<u32>;
-${COMMON}
+${DETAIL_COMMON_WGSL}
 
 // The shell's density at grid vertex (i, j): the forest, 0 in a clearing.
 fn shellForest(i: i32, j: i32) -> f32 {
@@ -1350,6 +1394,19 @@ function kernelSources(opts: DetailOptions): {
   return { main, tables, cells };
 }
 
+/** The detail kernel's `perm` buffer: the noise's permutation, then the residual (RESIDUAL_AT). */
+export function permWords(
+  permutation: Readonly<Uint8Array>,
+  pages: ResidualPages | null,
+): Uint32Array {
+  if (permutation.length !== RESIDUAL_AT) throw new Error('The residual follows a 512-entry permutation');
+  const res = residualWords(pages);
+  const out = new Uint32Array(permutation.length + res.length);
+  out.set(permutation, 0);
+  out.set(res, permutation.length);
+  return out;
+}
+
 /** The main pass's WGSL for `opts` (tools and tests: what the browser compiles). */
 export function detailKernelWgsl(opts: DetailOptions): { main: string; edge: string } {
   return { main: kernelSources(opts).main, edge: EDGE_WGSL };
@@ -1370,7 +1427,10 @@ export class TileDetailKernel {
   private readonly edge: GPUComputePipeline;
   private readonly tables: GPUBuffer;
   private readonly zoneCells: GPUBuffer;
-  private readonly perm: GPUBuffer;
+  /** The noise's permutation, then the settle pass's residual (`permWords`). */
+  private perm: GPUBuffer;
+  /** The edits' residual version the perm buffer holds (`TerrainEdits.residualVersion`). */
+  private residualVersion = -1;
   private readonly logged: ProbeLog = {
     firstJob: false,
     firstEdits: false,
@@ -1435,7 +1495,21 @@ export class TileDetailKernel {
     this.zoneCells = src.cells
       ? gpu.storageFrom(src.cells, 'tiles.detailZoneCells')
       : gpu.storage(4, 'tiles.detailZoneCells');
-    this.perm = gpu.storageFrom(Uint32Array.from(opts.detail.permutation), 'tiles.detailPerm');
+    this.perm = gpu.storage(4, 'tiles.detailPerm');
+    this.syncResidual();
+  }
+
+  /** Uploads the edits' residual pages with the permutation when they changed (WP-2.94b). */
+  private syncResidual(): void {
+    const edits = this.opts.edits ?? null;
+    const version = edits?.residualVersion ?? 0;
+    if (version === this.residualVersion) return;
+    this.residualVersion = version;
+    this.perm.destroy();
+    this.perm = this.gpu.storageFrom(
+      permWords(this.opts.detail.permutation, edits?.residual ?? null),
+      'tiles.detailPerm',
+    );
   }
 
   /**
@@ -1453,6 +1527,7 @@ export class TileDetailKernel {
     if (src.dataSlot < 0 || src.dataSlot >= this.samples.capacity)
       throw new RangeError(`Sample pool entry ${src.dataSlot}`);
     const lists = this.opts.edits?.tileLists(t) ?? null;
+    this.syncResidual();
     const { words, work } = detailJobWork(t, src, outBase, this.opts, lists, lanes);
     const ranges = dispatchRanges(work, this.opts.dispatchWork ?? DISPATCH_WORK);
     words[21] = ranges[0]![0];

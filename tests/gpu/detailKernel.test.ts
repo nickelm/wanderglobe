@@ -17,6 +17,7 @@ import {
   neighborTile,
   parentTile,
   tileForDirection,
+  tileKey,
   tileKeyString,
   TILE_BORDER,
   TILE_STRIDE,
@@ -46,6 +47,7 @@ import {
   unpackCutNormals,
   unpackCutVertex,
 } from '../../src/render/common/terrain/cutGrid';
+import { SettleKernel } from '../../src/render/common/terrain/settleKernel';
 import { makeZoneShift } from '../../src/render/common/zoneLook';
 import { TILE_SEGMENTS, vertexSpacing } from '../../src/render/common/terrain/quadtree';
 import { finishWorld } from '../../src/world/finishWorld';
@@ -64,6 +66,7 @@ import {
 } from '../../src/world/edits';
 import type { EditOperator } from '../../src/world/edits';
 import type { ChannelSource } from '../../src/world/edits';
+import { BLOCK_NODES, nodeIJ, patchBlocks, ResidualPages, SETTLE, settlePatch } from '../../src/world/edits';
 import type { BoreHoldEdit } from '../../src/world/edits/boreHold';
 import { TERRAFORM } from '../../src/world/edits/mouth';
 import type { MouthEdit } from '../../src/world/edits/mouth';
@@ -993,6 +996,152 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
     );
     expect(flatDifference(plain, empty)).toBe('');
     expect(flatDifference(plain, probed)).not.toBe('');
+  });
+
+  /** Residual pages over (2·r + 1)² blocks round `center`: a smooth wave of ±`amp` decimeters. */
+  function waveResidual(center: Vec3d, r: number, amp: number): ResidualPages {
+    const uv: CubeFaceUv = { face: 0, u: 0, v: 0 };
+    directionToCubeFace(center, uv);
+    const B = SETTLE.block;
+    const cbx = Math.floor((uv.u * SETTLE.cells) / B);
+    const cby = Math.floor((uv.v * SETTLE.cells) / B);
+    const out = new ResidualPages();
+    for (let by = cby - r; by <= cby + r; by++)
+      for (let bx = cbx - r; bx <= cbx + r; bx++) {
+        const q = new Int8Array(BLOCK_NODES);
+        for (let k = 0; k < BLOCK_NODES; k++) {
+          const i = bx * B + (k % B);
+          const j = by * B + Math.floor(k / B);
+          q[k] = Math.round(amp * Math.sin(i / 9) * Math.cos(j / 7));
+        }
+        out.set(uv.face, bx, by, q);
+      }
+    return out;
+  }
+
+  it("adds the settle pass's residual as the CPU twin does (WP-2.94b)", async () => {
+    const top = peak();
+    const d6 = tileForDirection(top, 6);
+    const [data] = await load([d6]);
+    const edits = editsAround(data!, top);
+    const plain = editsAround(data!, top);
+    edits.setResidual(waveResidual(top, 24, 20));
+    let worst = 0;
+    let moved = 0;
+    for (const t of [8, 10, 11, 12].map((l) => tileForDirection(top, l))) {
+      const { cpu, slot, normals, m } = await both(t, data!, 0, null, edits, clearing(top));
+      worst = Math.max(worst, compare(t, cpu, slot, normals));
+      const without = buildTileMesh(
+        t,
+        { data: data!, parentData: null },
+        { radius: R, reliefScale: params.reliefScale, mode: 'biome', detail, lakeShore: true, edits: plain },
+      );
+      for (let v = 0; v < CUT_VERTICES; v++) if (Math.abs(m.height[v]! - without.height[v]!) > 0.5) moved++;
+    }
+    expect(moved).toBeGreaterThan(100);
+    console.log(`residual: the largest height difference ${(worst * 1000).toFixed(2)} mm, ${moved} vertices moved`);
+  });
+
+  it('settles a patch on the GPU as the CPU reference, from the surfaces the CPU draws (WP-2.94b)', async () => {
+    const top = peak();
+    const d6 = tileForDirection(top, 6);
+    const [data] = await load([d6]);
+    const edits = editsAround(data!, top);
+    const opts = {
+      radius: R,
+      reliefScale: params.reliefScale,
+      detail,
+      edits,
+      octaves: (level: number) => renderDetailOctaves(level, R).length,
+    };
+    const kernel = new SettleKernel(g!.grid.gpu, opts, 2);
+    await synth!.synthesize([{ key: d6, page: null, cpu: false, samples: 0 }], null, kernel.samples);
+    const uv: CubeFaceUv = { face: 0, u: 0, v: 0 };
+    directionToCubeFace(top, uv);
+    const B = SETTLE.block;
+    const cbx = Math.floor((uv.u * SETTLE.cells) / B);
+    const cby = Math.floor((uv.v * SETTLE.cells) / B);
+    const own: [number, number][] = [];
+    for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) own.push([cbx + x, cby + y]);
+    const p = patchBlocks(uv.face, own, () => true, R);
+    const per8 = SETTLE.cells / 256 / B;
+    const by8 = new Map<string, { t8: TileKey; items: number[] }>();
+    for (let s = 0; s < p.count; s++) {
+      const t8 = tileKey(uv.face, 8, Math.floor(p.bx[s]! / per8), Math.floor(p.by[s]! / per8));
+      const k = tileKeyString(t8);
+      if (!by8.has(k)) by8.set(k, { t8, items: [] });
+      by8.get(k)!.items.push(s, p.bx[s]!, p.by[s]!, p.candidate[s] ? 2 : 0);
+    }
+    const groups = [...by8.values()].map((e) => ({
+      job: kernel.job(e.t8, d6, 0),
+      items: Uint32Array.from(e.items),
+    }));
+    const run = await kernel.run(p, groups, true);
+    kernel.dispose();
+
+    // The inputs: at the nodes on the finest level's vertices, the CPU mesh's unedited heights and
+    // the detail kernel's edited ones (bit for bit: the same WGSL on the same job's data), and the
+    // CPU's edited ones (the detail kernel's own bound against them).
+    const meshes = new Map<string, { kernel: Float64Array; edited: Float32Array; base: Float32Array }>();
+    const meshOf = async (t: TileKey) => {
+      const k = tileKeyString(t);
+      let e = meshes.get(k);
+      if (!e) {
+        const o = { radius: R, reliefScale: params.reliefScale, mode: 'biome' as const, detail, lakeShore: true };
+        const { slot, m } = await both(t, data!, 0, null, edits, null);
+        e = { kernel: slot, edited: m.height, base: buildTileMesh(t, { data: data!, parentData: null }, o).height };
+        meshes.set(k, e);
+      }
+      return e;
+    };
+    let worstBase = 0;
+    let worstKernel = 0;
+    let worstFinal = 0;
+    let compared = 0;
+    let held = 0;
+    for (let k = 0; k < p.count * BLOCK_NODES; k++) {
+      const [i, j] = nodeIJ(p, k);
+      if (run.held![k]) held++;
+      if (i % 3 !== 0 || j % 3 !== 0) continue;
+      const gx = i / 3;
+      const gy = j / 3;
+      const t = tileKey(uv.face, 12, Math.floor(gx / TILE_SEGMENTS), Math.floor(gy / TILE_SEGMENTS));
+      const v = (gy - t.y * TILE_SEGMENTS) * CUT_EDGE + gx - t.x * TILE_SEGMENTS;
+      const m = await meshOf(t);
+      worstBase = Math.max(worstBase, Math.abs(run.base![k]! - m.base[v]!));
+      worstKernel = Math.max(worstKernel, Math.abs(run.final![k]! - m.kernel[v * CUT_VALUES]!));
+      worstFinal = Math.max(worstFinal, Math.abs(run.final![k]! - m.edited[v]!));
+      compared++;
+    }
+    console.log(
+      `settle inputs: ${compared} nodes in ${meshes.size} tiles; base within ${(worstBase * 1000).toFixed(2)} mm of the CPU, ` +
+        `final within ${(worstKernel * 1000).toFixed(2)} mm of the detail kernel and ${(worstFinal * 1000).toFixed(2)} mm of the CPU; ${held} held`,
+    );
+    expect(worstBase).toBeLessThan(BOUND);
+    expect(worstKernel).toBe(0);
+    // At 9 km, under 70 m of fill, the detail kernel's level-12 vertices stand up to 2.5 cm off the
+    // CPU's (float32 at that height); the settle pass reads the kernel's surface, not the CPU's.
+    expect(worstFinal).toBeLessThan(0.05);
+    expect(held).toBeGreaterThan(1000);
+
+    // The steps: the CPU reference on the GPU's inputs gives the same decimeters, but for rounding.
+    p.base.set(run.base!);
+    p.final.set(run.final!);
+    p.held.set(run.held!);
+    const st = settlePatch(p);
+    let nonzero = 0;
+    let differ = 0;
+    let worstQ = 0;
+    for (let k = 0; k < p.count * BLOCK_NODES; k++) {
+      if (st.q[k] !== 0) nonzero++;
+      const d = Math.abs(st.q[k]! - run.q[k]!);
+      if (d > 0) differ++;
+      worstQ = Math.max(worstQ, d);
+    }
+    console.log(`settle steps: ${nonzero} non-zero decimeters, ${differ} differ (at most ${worstQ})`);
+    expect(nonzero).toBeGreaterThan(500);
+    expect(worstQ).toBeLessThanOrEqual(1);
+    expect(differ).toBeLessThan(nonzero * 0.01 + 1);
   });
 
   it('gives vertices two tiles share the same bits', async () => {

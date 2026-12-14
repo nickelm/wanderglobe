@@ -1,5 +1,8 @@
 /**
- * The settle pass's study (WP-2.94b, D-492, D-500; D-577): a CPU reference of P-042's settle pass
+ * The settle pass's study (WP-2.94b, D-492, D-500; D-577). By default the lean study of part 3
+ * (`leanStudy` below: the pass as built in `edits/settle.ts`, on the raster's lattice, with the
+ * pages' compression; OUT tools/out/wp294b/part3/study, OWN the window's half-width in blocks, 4,
+ * LIMIT the first so many sites); `LEAN=0` the part-2 study as signed off, described here: a CPU reference of P-042's settle pass
  * on the benchmark sites' windows, to size the edit pages and judge the pass before it is built
  * on the GPU. Nothing here is stored or read by the app.
  *
@@ -36,7 +39,9 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { deserialize } from 'node:v8';
 import { it } from 'vitest';
-import { latLonToDirection } from '../src/core/coords';
+import { directionToCubeFace, latLonToDirection } from '../src/core/coords';
+import type { CubeFaceUv } from '../src/core/coords';
+import { rng } from '../src/core/rng';
 import { Vec3d } from '../src/core/vec3d';
 import { COARSE_RESOLUTION } from '../src/world/coarsePass';
 import { channelHold, terrainEditsFor } from '../src/world/edits';
@@ -49,6 +54,20 @@ import {
   spikeHits,
 } from '../src/world/edits/checks';
 import type { WindowScan } from '../src/world/edits/checks';
+import { ResidualPages } from '../src/world/edits/residual';
+import {
+  BLOCK_NODES,
+  blockKey,
+  blockOf,
+  nodeIJ,
+  onFaceRim,
+  patchBlocks,
+  RASTER_BLOCKS,
+  rasterDir,
+  SETTLE,
+  settlePatch,
+} from '../src/world/edits/settle';
+import { settleBlocks } from '../src/world/networks/settleBlocks';
 import { TileSynthesizer } from '../src/world/gpu/tileSynth';
 import { STRUCTURE } from '../src/world/networks/alignment';
 import { alignmentCorridors, mouthTerraform } from '../src/world/networks/alignments';
@@ -184,6 +203,7 @@ function dilate(mask: Uint8Array, n: number, r: number): Uint8Array {
 it(
   'studies the settle pass on the benchmark windows',
   async () => {
+    if (env.LEAN !== '0') return leanStudy();
     if (!env.ALIGNMENTS) throw new Error('ALIGNMENTS=path to a saved record is required');
     const seed = env.SEED ?? '1983';
     const outDir = env.OUT ?? join(import.meta.dirname!, 'out', 'wp294b', 'settle');
@@ -399,3 +419,368 @@ it(
   },
   4 * 3600_000,
 );
+
+/** The raster's lattice as a check window: `n` × `n` nodes from node (i0, j0) of `face`. */
+class LatticeWindow {
+  readonly step = 1;
+  constructor(
+    readonly face: number,
+    readonly i0: number,
+    readonly j0: number,
+    readonly n: number,
+  ) {}
+
+  dir(i: number, j: number, out = new Vec3d()): Vec3d {
+    return rasterDir(this.face, this.i0 + i, this.j0 + j, out);
+  }
+}
+
+/**
+ * The lean study (WP-2.94b part 3, D-578 (b) and (d)): the settle pass as built (`edits/settle.ts`,
+ * the repose of each bank's own run) on the raster's lattice, in patches of 9 × 9 blocks round each
+ * benchmark site that is not a portal with their halo, the CPU twin's surfaces at every node; the
+ * pages before and after compression, the residual's distribution, the spikes before and after.
+ */
+async function leanStudy(): Promise<void> {
+  if (!env.ALIGNMENTS) throw new Error('ALIGNMENTS=path to a saved record is required');
+  const seed = env.SEED ?? '1983';
+  const outDir = env.OUT ?? join(import.meta.dirname!, 'out', 'wp294b', 'part3', 'study');
+  const own = Number(env.OWN ?? 4);
+  mkdirSync(outDir, { recursive: true });
+  const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed });
+  const params = { ...DEFAULT_PLANET_PARAMS, seed: built.seed };
+  const R = params.radius;
+  const gpu = await testGpu();
+  if (!gpu) throw new Error('No WebGPU adapter');
+  const { world, global } = await previewWorld(
+    gpu,
+    params,
+    COARSE_RESOLUTION,
+    Number(env.GRES ?? DEFAULT_GLOBAL_RESOLUTION),
+  );
+  const al = deserialize(readFileSync(env.ALIGNMENTS)) as Alignments;
+  const riverIndex = new RiverIndex(global.finish.rivers, {
+    height: global.height,
+    radius: R,
+    lakeDepth: global.finish.drainage.lakeDepth,
+    channels: global.finish.channels,
+  });
+  const records = tunnelRecords(al);
+  const holes = tunnelMouthSegments(records, R);
+  const edits = terrainEditsFor({
+    radius: R,
+    channels: riverIndex,
+    corridors: alignmentCorridors(al, params.seed),
+    mouths: mouthTerraform(al),
+    bores: boreHolds(records),
+    interiors: tunnelInteriors(records, R),
+  });
+  const synth = new TileSynthesizer(global.grid, {
+    seed: params.seed,
+    reliefScale: params.reliefScale,
+    radius: R,
+    biome: global.finish.biome,
+    lakeDepth: global.finish.drainage.lakeDepth,
+    height: global.height,
+    forest: global.finish.forest,
+    treeline: global.finish.treeline,
+    windEast: world.maps.windEast,
+    windNorth: world.maps.windNorth,
+    lithology: global.finish.lithology,
+    geology: global.geology,
+    province: global.finish.province,
+    basinCell: global.finish.drainage.basinCell,
+    basinLevel: global.finish.drainage.basinLevel,
+    index: riverIndex,
+  });
+  const twin = new EditsTwin(synth, edits, params);
+
+  // The world's blocks: on banks, held by openings, and with their halo (what a world's pass evaluates).
+  const t0 = performance.now();
+  const { bank, opened } = settleBlocks(al, R, holes);
+  const selectMs = performance.now() - t0;
+  const evaluated = new Set<number>();
+  for (const key of bank) {
+    const { face, bx, by } = blockOf(key);
+    for (let dy = -SETTLE.halo; dy <= SETTLE.halo; dy++)
+      for (let dx = -SETTLE.halo; dx <= SETTLE.halo; dx++) {
+        const x = bx + dx;
+        const y = by + dy;
+        if (x >= 0 && y >= 0 && x < RASTER_BLOCKS && y < RASTER_BLOCKS)
+          evaluated.add(blockKey(face, x, y));
+      }
+  }
+
+  const sitesFile = env.SITES ?? join(import.meta.dirname!, 'bench', 'edits.json');
+  const sites: Site[] = [];
+  const all = JSON.parse(readFileSync(sitesFile, 'utf8')) as {
+    seeds: Record<string, { sites: Site[] }>;
+  };
+  for (const s of all.seeds[seed]?.sites ?? [])
+    if (
+      ['junction', 'switchback', 'shortBore', 'rock', 'window'].includes(s.kind) ||
+      ((s.kind === 'cutting' || s.kind === 'gorge') && s.bench)
+    )
+      sites.push(s);
+  const limit = Number(env.LIMIT ?? sites.length);
+
+  interface Win {
+    site: Site;
+    scan: WindowScan;
+    settled: Float64Array;
+    pages: ResidualPages;
+    stats: Record<string, number>;
+    mags: number[];
+  }
+  const wins: Win[] = [];
+  const d = new Vec3d();
+  const uv: CubeFaceUv = { face: 0, u: 0, v: 0 };
+  const B = SETTLE.block;
+  let evalMs = 0;
+  let settleMs = 0;
+  // The surfaces of a patch at every node, and the pass over it.
+  const evaluate = async (face: number, ownBlocks: [number, number][], c: Vec3d, size: number) => {
+    const p = patchBlocks(face, ownBlocks, (x, y) => bank.has(blockKey(face, x, y)), R);
+    await twin.load(squareAround(c, (size + SETTLE.halo + 2) * B * 1.5, R, 24));
+    const te = performance.now();
+    for (let k = 0; k < p.count * BLOCK_NODES; k++) {
+      const [i, j] = nodeIJ(p, k);
+      rasterDir(p.face, i, j, d);
+      const base = twin.base(d);
+      p.base[k] = base;
+      p.final[k] = edits.apply(d, base);
+      const sk = (k / BLOCK_NODES) | 0;
+      if (onFaceRim(i, j) || opened.has(blockKey(p.face, p.bx[sk]!, p.by[sk]!))) p.held[k] = 1;
+      else if (edits.cover(d) > SETTLE.cover) p.held[k] = 1;
+      else {
+        const ids = edits.stack.channelLister(edits.stack.tileAt(d))();
+        if (ids.length > 0 && channelHold(riverIndex.segments, ids, d, R) > 0) p.held[k] = 1;
+      }
+    }
+    evalMs += performance.now() - te;
+    const ts = performance.now();
+    const st = settlePatch(p);
+    settleMs += performance.now() - ts;
+    return { p, st };
+  };
+
+  // Random bank blocks, for the world's pages: an unbiased sample of what a bank block keeps (the
+  // benchmark sites are the deepest banks, so their density overstates the world's).
+  const samples = Number(env.SAMPLES ?? 40);
+  const bankKeys = [...bank].sort((x, y) => x - y);
+  const pick = rng(params.seed, 'settle-study-samples');
+  const sampled: { key: number; free: number; nonzero: number; coded: number; dense: number; kept: number }[] = [];
+  for (let k = 0; k < Math.min(samples, bankKeys.length); k++) {
+    const key = pick.pick(bankKeys);
+    const { face, bx, by } = blockOf(key);
+    const c = rasterDir(face, bx * B + B / 2, by * B + B / 2, new Vec3d());
+    const { p, st } = await evaluate(face, [[bx, by]], c, 0);
+    const pages = new ResidualPages();
+    let free = 0;
+    let nonzero = 0;
+    for (let sk = 0; sk < p.count; sk++) {
+      if (!p.own[sk]) continue;
+      const q = st.q.subarray(sk * BLOCK_NODES, (sk + 1) * BLOCK_NODES);
+      pages.set(p.face, p.bx[sk]!, p.by[sk]!, q);
+      for (let r = 0; r < BLOCK_NODES; r++) {
+        if (st.free[sk * BLOCK_NODES + r]) free++;
+        if (q[r] !== 0) nonzero++;
+      }
+    }
+    const sz = pages.sizes();
+    sampled.push({ key, free, nonzero, coded: sz.coded, dense: sz.dense, kept: sz.blocks });
+  }
+
+  for (const s of sites.slice(0, limit)) {
+    const c = latLonToDirection(s.lat * DEG, s.lon * DEG);
+    directionToCubeFace(c, uv);
+    const cbx = Math.floor((uv.u * SETTLE.cells) / B);
+    const cby = Math.floor((uv.v * SETTLE.cells) / B);
+    const ownBlocks: [number, number][] = [];
+    for (let y = -own; y <= own; y++) for (let x = -own; x <= own; x++) ownBlocks.push([cbx + x, cby + y]);
+    const { p, st } = await evaluate(uv.face, ownBlocks, c, own);
+    // The window: the own blocks, n × n nodes.
+    const n = (2 * own + 1) * B;
+    const w = new LatticeWindow(p.face, (cbx - own) * B, (cby - own) * B, n);
+    const base = new Float64Array(n * n);
+    const final = new Float64Array(n * n);
+    const settled = new Float64Array(n * n);
+    const moved = new Uint8Array(n * n);
+    const hole = new Uint8Array(n * n);
+    const holed = openingHoles(holes, c, 200, R);
+    const pages = new ResidualPages();
+    let free = 0;
+    let nonzero = 0;
+    let clamped = 0;
+    let worst = 0;
+    const mags: number[] = [];
+    for (let sk = 0; sk < p.count; sk++) {
+      if (!p.own[sk]) continue;
+      const ox = (p.bx[sk]! - (cbx - own)) * B;
+      const oy = (p.by[sk]! - (cby - own)) * B;
+      const q = st.q.subarray(sk * BLOCK_NODES, (sk + 1) * BLOCK_NODES);
+      pages.set(p.face, p.bx[sk]!, p.by[sk]!, q);
+      for (let r = 0; r < BLOCK_NODES; r++) {
+        const k = sk * BLOCK_NODES + r;
+        const wk = (oy + Math.floor(r / B)) * n + ox + (r % B);
+        base[wk] = p.base[k]!;
+        final[wk] = p.final[k]!;
+        settled[wk] = p.final[k]! + q[r]! * SETTLE.quantum;
+        if (Math.abs(final[wk]! - base[wk]!) > EDIT_CHECKS.moved) moved[wk] = 1;
+        w.dir(ox + (r % B), oy + Math.floor(r / B), d);
+        if (holed(d, final[wk]!)) hole[wk] = 1;
+        if (st.free[k]) free++;
+        if (q[r] !== 0) {
+          nonzero++;
+          mags.push(Math.abs(q[r]!));
+        }
+        if (Math.abs(q[r]!) === 127) clamped++;
+        worst = Math.max(worst, Math.abs(st.residual[k]!));
+      }
+    }
+    const scan: WindowScan = {
+      window: w as unknown as RasterWindow,
+      base,
+      final,
+      edited: dilateSquare(moved, n, EDIT_CHECKS.margin),
+      hidden: dilateSquare(hole, n, 2),
+    };
+    let candidates = 0;
+    for (let sk = 0; sk < p.count; sk++) if (p.own[sk] && p.candidate[sk]) candidates++;
+    wins.push({
+      site: s,
+      scan,
+      settled,
+      pages,
+      mags,
+      stats: { candidates, free, nonzero, clamped, worst },
+    });
+  }
+  const baseAll: number[] = [];
+  for (const w of wins) for (const b of baseBreaks(w.scan)) baseAll.push(b);
+  const threshold = Math.max(EDIT_CHECKS.creaseFloor, quantile(baseAll, EDIT_CHECKS.baseQuantile));
+
+  const rows: Record<string, number | string>[] = [];
+  const tot = { candidates: 0, free: 0, nonzero: 0, blocks: 0, dense: 0, nibble: 0, coded: 0, before: 0, after: 0 };
+  const hist = [0, 0, 0, 0, 0, 0, 0, 0];
+  const edges = [1, 2, 3, 6, 11, 21, 51, 128];
+  const magsAll: number[] = [];
+  let worstAll = 0;
+  let clampedAll = 0;
+  for (const w of wins) {
+    const sz = w.pages.sizes();
+    const before = spikeHits(w.scan, threshold).length;
+    const after = spikeHits({ ...w.scan, final: w.settled }, threshold).length;
+    for (const m of w.mags) {
+      magsAll.push(m);
+      hist[edges.findIndex((e) => m < e)]!++;
+    }
+    worstAll = Math.max(worstAll, w.stats.worst!);
+    clampedAll += w.stats.clamped!;
+    tot.candidates += w.stats.candidates!;
+    tot.free += w.stats.free!;
+    tot.nonzero += w.stats.nonzero!;
+    tot.blocks += sz.blocks;
+    tot.dense += sz.dense;
+    tot.nibble += sz.nibble;
+    tot.coded += sz.coded;
+    tot.before += before;
+    tot.after += after;
+    rows.push({
+      site: w.site.name,
+      kind: w.site.kind,
+      bankBlocks: w.stats.candidates!,
+      free: w.stats.free!,
+      nonzero: w.stats.nonzero!,
+      worst: Math.round(w.stats.worst! * 100) / 100,
+      blocks: sz.blocks,
+      dense: sz.dense,
+      coded: sz.coded,
+      spikesBefore: before,
+      spikesAfter: after,
+    });
+  }
+  const perBank = (x: number) => (tot.candidates > 0 ? x / tot.candidates : 0);
+  const worldOut = {
+    bankBlocks: bank.size,
+    bankKm2: (bank.size * BLOCK_NODES) / 1e6,
+    evaluatedBlocks: evaluated.size,
+    evaluatedNodes: evaluated.size * BLOCK_NODES,
+    openedBlocks: opened.size,
+    dense: perBank(tot.dense) * bank.size,
+    nibble: perBank(tot.nibble) * bank.size,
+    coded: perBank(tot.coded) * bank.size,
+    selectMs,
+    samples: sampled.length,
+    sampledWithFree: sampled.filter((x) => x.free > 0).length,
+    sampledKept: sampled.filter((x) => x.kept > 0).length,
+    sampleCoded: mean(sampled.map((x) => x.coded)) * bank.size,
+    sampleCodedSe: stderr(sampled.map((x) => x.coded)) * bank.size,
+    sampleDense: mean(sampled.map((x) => x.dense)) * bank.size,
+    sampleFreeNodes: mean(sampled.map((x) => x.free)) * bank.size,
+  };
+  const summary = {
+    seed,
+    figures: SETTLE,
+    threshold,
+    windows: wins.length,
+    ...tot,
+    clamped: clampedAll,
+    worst: worstAll,
+    p50: quantile(magsAll, 0.5),
+    p95: quantile(magsAll, 0.95),
+    p99: quantile(magsAll, 0.99),
+    histogram: Object.fromEntries(edges.map((e, i) => [`<${e}`, hist[i]])),
+    world: worldOut,
+    sampled,
+    evalMs,
+    settleMs,
+  };
+  writeFileSync(join(outDir, `lean-${seed}${env.TAG ?? ''}.json`), JSON.stringify({ summary, rows }, null, 2));
+  const keys = Object.keys(rows[0] ?? {});
+  const mb = (x: number) => (x / 1e6).toFixed(1);
+  const md = [
+    `# The lean settle pass's study, seed ${seed}`,
+    '',
+    `Written by \`tools/settle.preview.ts\` (WP-2.94b part 3, D-578 (b) and (d)). Record \`${env.ALIGNMENTS}\`. ${wins.length} windows of ${2 * own + 1} × ${2 * own + 1} blocks (${(2 * own + 1) * B} m) round the benchmark sites that are not portals, on the raster's lattice (${SETTLE.cells} nodes per face edge), each with ${SETTLE.halo} rings of halo; the repose of each bank's run (fill 1 : ${(1 / SETTLE.fillTan).toFixed(1)}, cut 1 : ${(1 / SETTLE.cutTan).toFixed(1)}), ${SETTLE.thermal} thermal and ${SETTLE.diffuse} diffusion iterations, eased in over ${SETTLE.ramp} nodes from the free nodes' edge; the spike threshold ${threshold.toFixed(2)}.`,
+    '',
+    `**Windows.** Bank blocks ${tot.candidates}, free nodes ${tot.free}, non-zero decimeters ${tot.nonzero} (${((100 * tot.nonzero) / Math.max(1, tot.free)).toFixed(1)}% of the free); blocks kept ${tot.blocks} of ${tot.candidates} (${((100 * tot.blocks) / Math.max(1, tot.candidates)).toFixed(1)}%). Pages ${tot.dense} B dense, ${tot.nibble} B with 4 bits where small, ${tot.coded} B coded. Spikes ${tot.before} → ${tot.after}.`,
+    '',
+    `**Residual** (|decimeters| of the non-zero nodes): median ${summary.p50}, 95th percentile ${summary.p95}, 99th ${summary.p99}; worst ${worstAll.toFixed(2)} m; clamped at ±12.7 m ${clampedAll}. Histogram: ${edges.map((e, i) => `<${e}: ${hist[i]}`).join(', ')}.`,
+    '',
+    `**World.** Bank blocks ${bank.size} (${worldOut.bankKm2.toFixed(1)} km²), evaluated with their halo ${evaluated.size} (${(worldOut.evaluatedNodes / 1e6).toFixed(0)} M nodes), held by openings ${opened.size}; selected in ${(selectMs / 1000).toFixed(1)} s. Pages at the windows' density per bank block: ${mb(worldOut.dense)} MB dense, ${mb(worldOut.nibble)} MB with 4 bits where small, ${mb(worldOut.coded)} MB coded.`,
+    '',
+    `**World, by ${worldOut.samples} random bank blocks** (the benchmark sites are the deepest banks; a random block is the unbiased figure): ${worldOut.sampledWithFree} had free nodes, ${worldOut.sampledKept} kept a page. Pages ${mb(worldOut.sampleDense)} MB dense, **${mb(worldOut.sampleCoded)} ± ${mb(worldOut.sampleCodedSe)} MB coded** (one standard error); free nodes about ${(worldOut.sampleFreeNodes / 1e6).toFixed(0)} M.`,
+    '',
+    `The CPU twin's surfaces took ${(evalMs / 1000).toFixed(0)} s, the pass ${(settleMs / 1000).toFixed(1)} s on the CPU.`,
+    '',
+    `| ${keys.join(' | ')} |`,
+    `| ${keys.map(() => '---').join(' | ')} |`,
+    ...rows.map((r) => `| ${keys.map((k) => r[k]).join(' | ')} |`),
+    '',
+  ].join('\n');
+  writeFileSync(join(outDir, `lean-${seed}${env.TAG ?? ''}.md`), md);
+  console.log(md);
+}
+
+function mean(xs: number[]): number {
+  return xs.length > 0 ? xs.reduce((a, b) => a + b, 0) / xs.length : 0;
+}
+
+/** The standard error of the mean. */
+function stderr(xs: number[]): number {
+  if (xs.length < 2) return 0;
+  const m = mean(xs);
+  return Math.sqrt(xs.reduce((a, b) => a + (b - m) ** 2, 0) / (xs.length - 1) / xs.length);
+}
+
+function dilateSquare(mask: Uint8Array, n: number, r: number): Uint8Array {
+  const out = new Uint8Array(n * n);
+  for (let j = 0; j < n; j++)
+    for (let i = 0; i < n; i++) {
+      if (!mask[j * n + i]) continue;
+      for (let y = Math.max(0, j - r); y <= Math.min(n - 1, j + r); y++)
+        out.fill(1, y * n + Math.max(0, i - r), y * n + Math.min(n - 1, i + r) + 1);
+    }
+  return out;
+}

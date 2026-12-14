@@ -76,7 +76,7 @@ import {
   showWebGpuRequired,
   softwareAdapterNotice,
 } from '../render/common/webgpuSupport';
-import { RENDER_DETAIL } from '../render/common/terrain/tileMesh';
+import { RENDER_DETAIL, renderDetailOctaves } from '../render/common/terrain/tileMesh';
 import { parseDetailProbes } from '../render/common/terrain/detailKernel';
 import type { TileViewMode } from '../render/common/terrain/tileMesh';
 import { DEFAULT_LOD } from '../render/common/terrain/quadtree';
@@ -137,7 +137,17 @@ import { linkTasks } from '../world/networks/tasks';
 import { taskRivers } from '../world/networks/riverCrossings';
 import { groundCover } from '../world/networks/tileHeights';
 import { globalMapSampler, HeightService, LayeredGround, terrainEditsFor } from '../world/edits';
-import { tunnelInteriors, tunnelRecords, boreHolds } from '../world/networks/tunnels';
+import type { TerrainEdits } from '../world/edits';
+import { settleBlocks } from '../world/networks/settleBlocks';
+import { bakeResidual, SettleKernel } from '../render/common/terrain/settleKernel';
+import { Noise3 } from '../core/noise';
+import { rng } from '../core/rng';
+import {
+  tunnelInteriors,
+  tunnelMouthSegments,
+  tunnelRecords,
+  boreHolds,
+} from '../world/networks/tunnels';
 import { buildWeatherClimate, meanGround } from '../world/weather/climate';
 import { WeatherGrid } from '../world/weather/grid';
 import { WEATHER_PRESETS } from '../world/weather/presets';
@@ -1290,6 +1300,64 @@ async function main(): Promise<void> {
         pool.dispose();
       }
     };
+    /**
+     * The one height function's edits: the aligned corridors, the mouths' terraform (D-475) and
+     * the bores' rock holds (WP-2.89) over the global grid, river channels last; and the ground's
+     * layers, the tunnels' interiors under it (D-111).
+     */
+    const editsOf = (
+      params: PlanetParams,
+      terrain: ReturnType<typeof terrainOf>,
+      alignments: Alignments | null,
+    ): TerrainEdits =>
+      terrainEditsFor({
+        radius: params.radius,
+        channels: terrain.riverIndex,
+        corridors: alignments ? alignmentCorridors(alignments, params.seed) : [],
+        mouths: alignments ? mouthTerraform(alignments) : [],
+        bores: alignments ? boreHolds(tunnelRecords(alignments)) : undefined,
+        interiors: alignments
+          ? tunnelInteriors(tunnelRecords(alignments), params.radius)
+          : undefined,
+      });
+    /**
+     * The settle pass (WP-2.94b part 3, D-578): the residual over the world's banks, baked on the
+     * GPU at load and set on the edits before the terrain reads them; not stored (part 4 stores
+     * it). `?settle=0` leaves it out; a failure leaves the banks as the stack draws them.
+     */
+    const settleWorld = async (
+      edits: TerrainEdits,
+      terrain: ReturnType<typeof terrainOf>,
+      alignments: Alignments | null,
+      params: PlanetParams,
+    ): Promise<void> => {
+      if (!alignments || query.get('settle') === '0') return;
+      const R = params.radius;
+      const t0 = performance.now();
+      let kernel: SettleKernel | null = null;
+      try {
+        const records = tunnelRecords(alignments);
+        const { bank, opened } = settleBlocks(alignments, R, tunnelMouthSegments(records, R));
+        kernel = await SettleKernel.create(terrain.synth.gpu, {
+          radius: R,
+          reliefScale: params.reliefScale,
+          detail: new Noise3(rng(params.seed, 'render-detail')),
+          edits,
+          octaves: (level) => renderDetailOctaves(level, R).length,
+        });
+        const { pages, stats } = await bakeResidual(kernel, terrain.synth, { bank, opened });
+        edits.setResidual(pages);
+        const sz = pages.sizes();
+        console.info(
+          `Settle: ${stats.ownBlocks} bank blocks in ${stats.patches} patches, ${stats.keptBlocks} kept ` +
+            `(${(sz.coded / 1e6).toFixed(1)} MB coded) in ${((performance.now() - t0) / 1000).toFixed(1)} s`,
+        );
+      } catch (err) {
+        console.warn('The settle pass failed: the banks stay as the edits draw them', err);
+      } finally {
+        kernel?.dispose();
+      }
+    };
     const showGlobal = (
       world: World,
       global: GlobalWorld,
@@ -1297,6 +1365,7 @@ async function main(): Promise<void> {
       gw: GraphWorld,
       alignments: Alignments | null,
       terrain: ReturnType<typeof terrainOf> = terrainOf(global, params, gw, world),
+      settled: TerrainEdits = editsOf(params, terrain, alignments),
     ) => {
       const old = globalWorld;
       const oldSynth = synth;
@@ -1308,19 +1377,8 @@ async function main(): Promise<void> {
         radius: params.radius,
         height: (d) => heights?.height(d) ?? 0,
       };
-      // The one height function: the aligned corridors, the mouths' terraform (D-475)
-      // and the bores' rock holds (WP-2.89) over the global grid, river channels last;
-      // and the ground's layers, the tunnels' interiors under it (D-111).
-      const edits = terrainEditsFor({
-        radius: params.radius,
-        channels: riverIndex,
-        corridors: alignments ? alignmentCorridors(alignments, params.seed) : [],
-        mouths: alignments ? mouthTerraform(alignments) : [],
-        bores: alignments ? boreHolds(tunnelRecords(alignments)) : undefined,
-        interiors: alignments
-          ? tunnelInteriors(tunnelRecords(alignments), params.radius)
-          : undefined,
-      });
+      // The one height function (`editsOf`), its residual settled at load (`settleWorld`).
+      const edits = settled;
       heights = new HeightService(params.radius, global.height, global.n, edits);
       // The walker on the layered ground over its surface, its center kept off the walls.
       const ground = new LayeredGround(edits.layers, (d) => walker.groundAt(d), WALKER_INSET);
@@ -1548,8 +1606,13 @@ async function main(): Promise<void> {
         if (current) buildScreen.done(1, 'stored with the world');
         const alignments = current ?? (await alignNetworks(graphWorld, params, terrain, 1));
         if (token !== generation) return;
+        const edits = editsOf(params, terrain, alignments);
+        const settle0 = performance.now();
+        await settleWorld(edits, terrain, alignments, params);
+        laps.push({ stage: 'settle the banks (GPU)', ms: performance.now() - settle0 });
+        if (token !== generation) return;
         timed('scenes: terrain, settlements, roads, map', () =>
-          showGlobal(stored.tectonic, restored, params, graphWorld, alignments, terrain),
+          showGlobal(stored.tectonic, restored, params, graphWorld, alignments, terrain, edits),
         );
         buildScreen.finish();
         const wall = performance.now() - t0;
@@ -1615,8 +1678,16 @@ async function main(): Promise<void> {
         global.grid.dispose();
         return;
       }
+      const edits = editsOf(params, terrain, alignments);
+      const settle0 = performance.now();
+      await settleWorld(edits, terrain, alignments, params);
+      laps.push({ stage: 'settle the banks (GPU)', ms: performance.now() - settle0 });
+      if (token !== generation) {
+        global.grid.dispose();
+        return;
+      }
       timed('scenes: terrain, settlements, roads, map', () =>
-        showGlobal(world, global, params, map, alignments, terrain),
+        showGlobal(world, global, params, map, alignments, terrain, edits),
       );
       buildScreen.finish();
       const wall = performance.now() - t0;

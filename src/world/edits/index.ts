@@ -79,3 +79,26 @@ export {
 export type { OpeningKind, Openings, OpeningSite, Shaft, SlopeMouth } from './openings';
 export { GROUND, GroundLayers, LayeredGround, NO_INTERIORS } from './ground';
 export type { BoreInterior, CuttingInterior, GroundColumn, GroundInteriors } from './ground';
+export {
+  BLOCK_NODES,
+  blockKey,
+  blockOf,
+  nodeAt,
+  nodeIJ,
+  onFaceRim,
+  patchBlocks,
+  quantize,
+  RASTER_BLOCKS,
+  rasterDir,
+  SETTLE,
+  settlePatch,
+} from './settle';
+export type { SettleFigures, SettlePatch, Settled } from './settle';
+export {
+  decodePages,
+  encodePages,
+  RESIDUAL_AT,
+  RESIDUAL_WGSL,
+  ResidualPages,
+  residualWords,
+} from './residual';

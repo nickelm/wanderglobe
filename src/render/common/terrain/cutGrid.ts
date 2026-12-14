@@ -608,3 +608,28 @@ fn cutLocalNear(face: i32, gx: i32, gy: i32, n: i32, a: vec2f, ta: vec2f) -> vec
   let dtv = tdv * (1.0 + tva * tva) / (1.0 - tva * tdv);
   ${cutLocalTailWgsl(radius)}
 }`;
+
+/**
+ * `cutLocalNear` for a node (i, j) of a lattice of `n` per face edge that need not be a power of
+ * two (the settle pass's raster, settle.ts: 3 · 2^18), whose quotient i / n float32 does not hold
+ * exactly: the offset from the anchor at node (ia, ja) is taken from the integers' difference,
+ * exact, before it is divided (D-432's precision kept for the raster).
+ */
+export const cutLocalRasterWgsl = (radius: number) => `
+fn cutLocalRaster(face: i32, i: i32, j: i32, n: i32, ia: i32, ja: i32, ta: vec2f) -> vec3f {
+  ${faceArrays()}
+  let q = 0.78539816339744830962;
+  let u = f32(i) / f32(n);
+  let v = f32(j) / f32(n);
+  let tu = tan(q * (2.0 * u - 1.0));
+  let tv = tan(q * (2.0 * v - 1.0));
+  let tua = ta.x;
+  let tva = ta.y;
+  let du = 2.0 * q * (f32(i - ia) / f32(n));
+  let dv = 2.0 * q * (f32(j - ja) / f32(n));
+  let tdu = du * (1.0 + du * du / 3.0);
+  let tdv = dv * (1.0 + dv * dv / 3.0);
+  let dtu = tdu * (1.0 + tua * tua) / (1.0 - tua * tdu);
+  let dtv = tdv * (1.0 + tva * tva) / (1.0 - tva * tdv);
+  ${cutLocalTailWgsl(radius)}
+}`;
