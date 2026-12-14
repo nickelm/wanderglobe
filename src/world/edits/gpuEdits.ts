@@ -20,7 +20,7 @@
  * center relative to the anchor and a radius, m: beyond it the kernel skips it), followed, for a spline, by
  * the segments that can reach the anchor's cell (SEG_WORDS each: a and b relative to the anchor
  * (m), zA, zB, the half-widths, the stations, the neighbors' unit directions, the grades past
- * the ends; the header's count is the segments packed) and their runs (RUN_WORDS each per
+ * the ends, the carving at a and at b (WP-2.95a); the header's count is the segments packed) and their runs (RUN_WORDS each per
  * RUN_SEGMENTS segments: a sphere round their chords and their widest half-width), and for the
  * other footprints by their geometry (OP_GEOMETRY values, the center relative to the anchor,
  * then the polygon's ring); and the protected channel segments, CHANNEL_WORDS each: a and b
@@ -48,15 +48,19 @@ import {
   OP_HEAD,
   OP_PARAMS,
   OP_SHAPE,
+  SEG_CARVE,
   SEG_FIELDS,
   TARGET_CODE,
 } from './stack';
+import { CARVE_WGSL, CARVE_WORDS } from './carving';
 import { ORGANIC } from './organic';
 import type { TerrainEdits, TileEditLists } from './terrainEdits';
 import { NO_SURFACE, RIVER_SEGMENT_FIELDS } from '../riverIndex';
 
+/** Where a packed segment's carving starts (at a, then at b; CARVE_WORDS each, WP-2.95a). */
+export const SEG_WORD_CARVE = 20;
 /** Floats per spline segment record. */
-export const SEG_WORDS = 20;
+export const SEG_WORDS = SEG_WORD_CARVE + 2 * CARVE_WORDS;
 /**
  * Segments per run (WP-2.92a): a spline's packed segments are grouped in runs of this many,
  * each with a bounding sphere, so the kernel skips at once the runs that cannot reach a vertex
@@ -176,7 +180,7 @@ fn eFalloff(o: u32, sd: f32) -> f32 {
 }
 // An operator's target, weight and cover; a bed's weight and its weight in the beds' mean (D-569).
 struct EOut { t: f32, w: f32, c: f32, b: f32, n: f32 };
-struct ESeg { sd: f32, z: f32, s: f32, hw: f32, overB: f32, overA: f32 };
+struct ESeg { sd: f32, z: f32, s: f32, hw: f32, overB: f32, overA: f32, t: f32 };
 fn eSegSd(p: vec3f, r: u32) -> f32 {
   let n = eNearest(p, eVec(r), eVec(r + 3u));
   return n.x - (jf(r + 8u) + (jf(r + 9u) - jf(r + 8u)) * n.y);
@@ -203,7 +207,7 @@ fn eSeg(p: vec3f, r: u32) -> ESeg {
     s += (raw - 1.0) * len;
   }
   let hw = jf(r + 8u) + (jf(r + 9u) - jf(r + 8u)) * t;
-  return ESeg(d - hw, z, s, hw, (raw - 1.0) * len, -raw * len);
+  return ESeg(d - hw, z, s, hw, (raw - 1.0) * len, -raw * len, t);
 }
 // The gate (D-518): a vertex two segments share is counted once.
 fn eGate(p: vec3f, r: u32, g: ESeg, widen: f32) -> f32 {
@@ -245,8 +249,15 @@ fn eShapeAmount(a: u32, s: f32) -> f32 {
   let fade = jf(a + 15u);
   return eSmooth(jf(a + 13u), jf(a + 13u) + fade, s) * (1.0 - eSmooth(jf(a + 14u) - fade, jf(a + 14u), s));
 }
-// organic.ts's organicShoulder over the shape at a = o + OP_SHAPE.
-fn eOrganic(a: u32, fill: f32, cut: f32, sd: f32, s: f32, z: f32, e: f32) -> f32 {
+${CARVE_WGSL}
+// The carving at the nearest point of the segment at r (WP-2.95a), word w.
+fn eCarve(r: u32, t: f32, w: u32) -> f32 {
+  let c = r + ${SEG_WORD_CARVE}u + w;
+  return jf(c) + (jf(c + ${CARVE_WORDS}u) - jf(c)) * t;
+}
+// organic.ts's organicShoulder over the shape at a = o + OP_SHAPE; the carving from the
+// segment at r where it carries one.
+fn eOrganic(a: u32, fill: f32, cut: f32, sd: f32, s: f32, z: f32, e: f32, r: u32, t: f32) -> f32 {
   let k = eShapeAmount(a, s);
   let x = sd - k * jf(a + 7u) * (0.5 + 0.5 * eNoise(s, jf(a + 8u), jf(a + 11u)));
   if (!(x > 0.0)) { return z; }
@@ -256,16 +267,29 @@ fn eOrganic(a: u32, fill: f32, cut: f32, sd: f32, s: f32, z: f32, e: f32) -> f32
   let older = jf(a + 12u);
   let n = ((1.0 + (older - 1.0) * k) / older) *
     (1.0 + k * jf(a + 3u) * (0.5 + 0.5 * eNoise(s, jf(a + 4u), jf(a + 9u))));
+  if (jf(r + ${SEG_WORD_CARVE}u) > 0.0) {
+    let N = n * older;
+    let pf = fill / older;
+    let pc = cut / older;
+    let fr = pf + (eCarve(r, t, 2u) - pf) * k;
+    let rr = pc + (eCarve(r, t, 0u) - pc) * k;
+    let cr = pc + (eCarve(r, t, 1u) - pc) * k;
+    let cdown = b / (fr * N);
+    let cup = eCutRise(b / N, e - k * eCarve(r, t, 3u) - z, rr, cr, k * eCarve(r, t, 4u), k * eCarve(r, t, 5u));
+    let crest = k * jf(a) * (eCarve(r, t, 6u) / ${f(ORGANIC.crest)});
+    let clo = eSmax(e, z - cdown, eEase(k * jf(a + 1u), cdown));
+    return -eSmax(-clo, -(z + cup), eEase(crest, cup));
+  }
   let down = b / (fill * n);
   let up = b / (cut * n);
   let lo = eSmax(e, z - down, eEase(k * jf(a + 1u), down));
   return -eSmax(-lo, -(z + up), eEase(k * jf(a), up));
 }
 // A candidate's target (EditStack.spline's targetOf).
-fn eTarget(g: ESeg, tk: f32, fill: f32, cut: f32, e: f32, base: f32, o: u32) -> f32 {
+fn eTarget(g: ESeg, tk: f32, fill: f32, cut: f32, e: f32, base: f32, o: u32, r: u32) -> f32 {
   if (tk == ${f(TARGET_CODE.profile)}) {
     if (g.sd > 0.0 && fill > 0.0) {
-      if (jf(o + ${OP_SHAPE + 4}u) > 0.0) { return eOrganic(o + ${OP_SHAPE}u, fill, cut, g.sd, g.s, g.z, e); }
+      if (jf(o + ${OP_SHAPE + 4}u) > 0.0) { return eOrganic(o + ${OP_SHAPE}u, fill, cut, g.sd, g.s, g.z, e, r, g.t); }
       return min(max(e, g.z - g.sd / fill), g.z + g.sd / cut);
     }
     return g.z;
@@ -402,7 +426,7 @@ fn eSpline(p: vec3f, e: f32, base: f32, o: u32) -> EOut {
     let w = (1.0 - eSmooth(0.0, 1.0, (g.sd - sdMin) / wide)) * max(${f(MEDIAL.floor)}, eGate(p, r, g, -1.0));
     if (w <= 0.0) { continue; }
     w0 += w;
-    t0 += w * eTarget(g, tk, fill, cut, e, base, o);
+    t0 += w * eTarget(g, tk, fill, cut, e, base, o, r);
   }
   }
   if (!(w0 > 0.0)) { return EOut(0.0, 0.0, 0.0, 0.0, 0.0); }
@@ -423,7 +447,7 @@ fn eSpline(p: vec3f, e: f32, base: f32, o: u32) -> EOut {
     let r = s0 + k * E_SEG;
     if (eSegSd(p, r) >= sdMin + band + ${f(MEDIAL.spreadMax)}) { continue; }
     let g = eSeg(p, r);
-    let t = eTarget(g, tk, fill, cut, e, base, o);
+    let t = eTarget(g, tk, fill, cut, e, base, o, r);
     let own = band + min(${f(MEDIAL.spread)} * abs(t - t0), ${f(MEDIAL.spreadMax)});
     if (g.sd >= sdMin + own) { continue; }
     let w = (1.0 - eSmooth(0.0, 1.0, (g.sd - sdMin) / own)) * max(${f(MEDIAL.floor)}, eGate(p, r, g, own - band));
@@ -685,7 +709,7 @@ fn eSpline(p: vec3f, e: f32, base: f32, o: u32) -> EOut {
           let w = (1.0 - eSmooth(0.0, 1.0, (g.sd - sdMin) / wide)) * max(${f(MEDIAL.floor)}, eGate(p, r, g, -1.0));
           if (!(w <= 0.0)) {
             w0 += w;
-            t0 += w * eTarget(g, tk, fill, cut, e, base, o);
+            t0 += w * eTarget(g, tk, fill, cut, e, base, o, r);
           }
         }
       }
@@ -708,7 +732,7 @@ fn eSpline(p: vec3f, e: f32, base: f32, o: u32) -> EOut {
       let r = s0 + k * E_SEG;
       if (!(eSegSd(p, r) >= sdMin + band + ${f(MEDIAL.spreadMax)})) {
         let g = eSeg(p, r);
-        let t = eTarget(g, tk, fill, cut, e, base, o);
+        let t = eTarget(g, tk, fill, cut, e, base, o, r);
         let own = band + min(${f(MEDIAL.spread)} * abs(t - t0), ${f(MEDIAL.spreadMax)});
         if (!(g.sd >= sdMin + own)) {
           let w = (1.0 - eSmooth(0.0, 1.0, (g.sd - sdMin) / own)) * max(${f(MEDIAL.floor)}, eGate(p, r, g, own - band));
@@ -1034,6 +1058,7 @@ export function packAnchorEdits(
             rel(seg[q]!, seg[q + 1]!, seg[q + 2]!, a);
             rel(seg[q + 3]!, seg[q + 4]!, seg[q + 5]!, a);
             for (let k = 6; k <= 19; k++) out.push(seg[q + k]!);
+            for (let k = 0; k < 2 * CARVE_WORDS; k++) out.push(seg[q + SEG_CARVE + k]!);
           }
           // The runs (WP-2.92a): every RUN_SEGMENTS packed segments, the sphere round their
           // ends (each chord lies within it) and their widest half-width.

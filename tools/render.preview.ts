@@ -10,7 +10,7 @@
  *          the standing views of P-022 on a meadow, a forest floor, a local dirt road, a main gravel road
  *          and setts near a town; `rocks` WP-2.42's granite ridge and sandstone cliff from ROCKS,
  *          tools/rocks.preview.ts's file), W × H image size (1024 × 576),
- *        EX exaggeration (1, the world view's true scale), EDITS=0 leaves the terrain edits out (files get -unedited),
+ *        EX exaggeration (1, the world view's true scale), EDITS=0 leaves the terrain edits out (files get -unedited), CARVE=0 keeps the plain banks (no carving by the ground, WP-2.95a), SETTLE=1 bakes the settle pass round the seams (off by default),
  *        PERF=n times n more frames per view once loaded: ms per frame until the GPU is
  *          done, CPU in scene.render and its parts, terrain loop lengths, draw statistics
  *          (on a software adapter only the ratios mean anything),
@@ -521,7 +521,8 @@ function seamViews(seed: string): PreviewView[] {
     seeds: Record<string, { sites: SeamSite[] }>;
   };
   const words = (process.env.SEAMS ?? '').split(',').filter(Boolean);
-  const order = ['portal', 'cutting', 'gorge', 'abutment', 'switchback', 'junction'];
+  // `rock`: the deepest cutting in each rock kind (WP-2.95a's carving).
+  const order = ['portal', 'cutting', 'gorge', 'abutment', 'switchback', 'junction', 'rock'];
   const sites = (all.seeds[seed]?.sites ?? [])
     .filter((s) => order.includes(s.kind))
     .filter((s) => words.length === 0 || words.includes(s.name))
@@ -3021,29 +3022,37 @@ it('renders preview views', async () => {
   };
   // EDITS=0 leaves the corridors and protected channels out, for comparison.
   const terrainEdits =
-      process.env.EDITS === '0'
-        ? undefined
-        : terrainEditsFor({
-            radius: params.radius,
-            channels: riverIndex,
-            corridors: alignments ? alignmentCorridors(alignments, params.seed) : [],
-            // MOUTHS=0 leaves the mouths' terraform out, for comparison (WP-2.89).
-            mouths: alignments && process.env.MOUTHS !== '0' ? mouthTerraform(alignments) : [],
-            // BORES=0 leaves the bores' rock holds out, for comparison (WP-2.89).
-            bores:
-              alignments && process.env.BORES !== '0'
-                ? boreHolds(tunnelRecords(alignments))
-                : undefined,
-            interiors: alignments
-              ? tunnelInteriors(tunnelRecords(alignments), params.radius)
+    process.env.EDITS === '0'
+      ? undefined
+      : terrainEditsFor({
+          radius: params.radius,
+          channels: riverIndex,
+          // The roads' banks carved by the ground (WP-2.95a); CARVE=0 keeps the plain runs.
+          corridors: alignments
+            ? alignmentCorridors(
+                alignments,
+                params.seed,
+                process.env.CARVE === '0' ? null : (global.geology ?? null),
+              )
+            : [],
+          // MOUTHS=0 leaves the mouths' terraform out, for comparison (WP-2.89).
+          mouths: alignments && process.env.MOUTHS !== '0' ? mouthTerraform(alignments) : [],
+          // BORES=0 leaves the bores' rock holds out, for comparison (WP-2.89).
+          bores:
+            alignments && process.env.BORES !== '0'
+              ? boreHolds(tunnelRecords(alignments))
               : undefined,
-          });
+          interiors: alignments
+            ? tunnelInteriors(tunnelRecords(alignments), params.radius)
+            : undefined,
+        });
   // The settle pass's residual (WP-2.94b part 3) round the seams' sites, SETTLE_HALF m (1500)
-  // each way, as the app bakes it over the world; SETTLE=0 leaves it out (the before frames).
+  // each way, as the app bakes it with ?settle=1; SETTLE=1 only (off by default as in the app,
+  // D-580; its repose would lay the carved rock faces back, WP-2.95a, D-588).
   const seamCenters = views
     .filter((v) => v.seam)
     .map((v) => latLonToDirection(v.seam!.site.lat * DEG, v.seam!.site.lon * DEG));
-  if (terrainEdits && alignments && process.env.SETTLE !== '0' && seamCenters.length > 0)
+  if (terrainEdits && alignments && process.env.SETTLE === '1' && seamCenters.length > 0)
     await settleAround(
       synth,
       terrainEdits,

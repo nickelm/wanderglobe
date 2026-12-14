@@ -1309,17 +1309,25 @@ async function main(): Promise<void> {
     /**
      * The one height function's edits: the aligned corridors, the mouths' terraform (D-475) and
      * the bores' rock holds (WP-2.89) over the global grid, river channels last; and the ground's
-     * layers, the tunnels' interiors under it (D-111).
+     * layers, the tunnels' interiors under it (D-111). The roads' banks are carved by the ground
+     * from the geology record (WP-2.95a); `?carve=0` keeps the plain runs.
      */
     const editsOf = (
       params: PlanetParams,
       terrain: ReturnType<typeof terrainOf>,
       alignments: Alignments | null,
+      geology: GlobalWorld['geology'],
     ): TerrainEdits =>
       terrainEditsFor({
         radius: params.radius,
         channels: terrain.riverIndex,
-        corridors: alignments ? alignmentCorridors(alignments, params.seed) : [],
+        corridors: alignments
+          ? alignmentCorridors(
+              alignments,
+              params.seed,
+              query.get('carve') === '0' ? null : (geology ?? null),
+            )
+          : [],
         mouths: alignments ? mouthTerraform(alignments) : [],
         bores: alignments ? boreHolds(tunnelRecords(alignments)) : undefined,
         interiors: alignments
@@ -1371,7 +1379,7 @@ async function main(): Promise<void> {
       gw: GraphWorld,
       alignments: Alignments | null,
       terrain: ReturnType<typeof terrainOf> = terrainOf(global, params, gw, world),
-      settled: TerrainEdits = editsOf(params, terrain, alignments),
+      settled: TerrainEdits = editsOf(params, terrain, alignments, global.geology),
     ) => {
       const old = globalWorld;
       const oldSynth = synth;
@@ -1612,7 +1620,7 @@ async function main(): Promise<void> {
         if (current) buildScreen.done(1, 'stored with the world');
         const alignments = current ?? (await alignNetworks(graphWorld, params, terrain, 1));
         if (token !== generation) return;
-        const edits = editsOf(params, terrain, alignments);
+        const edits = editsOf(params, terrain, alignments, restored.geology);
         const settle0 = performance.now();
         await settleWorld(edits, terrain, alignments, params);
         laps.push({ stage: 'settle the banks (GPU)', ms: performance.now() - settle0 });
@@ -1684,7 +1692,7 @@ async function main(): Promise<void> {
         global.grid.dispose();
         return;
       }
-      const edits = editsOf(params, terrain, alignments);
+      const edits = editsOf(params, terrain, alignments, global.geology);
       const settle0 = performance.now();
       await settleWorld(edits, terrain, alignments, params);
       laps.push({ stage: 'settle the banks (GPU)', ms: performance.now() - settle0 });

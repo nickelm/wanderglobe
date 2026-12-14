@@ -9,7 +9,9 @@
  */
 import type { WorldSeed } from '../../core/rng';
 import { Vec3d } from '../../core/vec3d';
+import { CARVE, Carver, CARVE_WORDS } from '../edits/carving';
 import { CORRIDOR_BANKS } from '../edits/corridor';
+import type { GeologyRecord } from '../geology/record';
 import { ORGANIC, roadOrganic } from '../edits/organic';
 import type { CorridorEdit } from '../edits/corridor';
 import { TERRAFORM } from '../edits/mouth';
@@ -316,11 +318,18 @@ export function floorGradeIn(al: Alignments, m: TunnelMouth): number {
  * fill needs, and one at each tunnel's mouth (`MOUTH`). Unrouted pieces, bridges,
  * arches and tunnels get none. Each road's corridor carries its organic draw from the world's
  * `seed` (its age and its banks' waves, `roadOrganic`, D-508, WP-2.94a), one per link and class;
- * a null seed keeps the plain banks (the tests of other things).
+ * a null seed keeps the plain banks (the tests of other things). With the world's `geology` (and a
+ * seed) each road's banks are carved by the ground at each point (carving.ts, WP-2.95a), its
+ * reach from the gentlest run and widest berm and benches it carries.
  */
-export function alignmentCorridors(al: Alignments, seed: WorldSeed | null): CorridorEdit[] {
+export function alignmentCorridors(
+  al: Alignments,
+  seed: WorldSeed | null,
+  geology: GeologyRecord | null = null,
+): CorridorEdit[] {
   const out: CorridorEdit[] = [];
   const p = new Vec3d();
+  const carver = seed !== null && geology ? new Carver(geology) : null;
   const run = Math.max(CORRIDOR_BANKS.fillRun, CORRIDOR_BANKS.cutRun);
   // The mouths' cones, and how far along the road each one acts from its apex: its length and
   // its reach past its end (D-572 (f)), keyed by the link and the apex's point.
@@ -356,10 +365,25 @@ export function alignmentCorridors(al: Alignments, seed: WorldSeed | null): Corr
         const n = last - i + 1;
         const points = new Float64Array(n * 3);
         const elevation = new Float64Array(n);
+        const carve = carver ? new Float64Array(n * CARVE_WORDS) : null;
+        // The banks' widest run per m of depth, and the widest berm, for the reach.
+        let bankRun = run;
+        let berm = 0;
         for (let q = 0; q < n; q++) {
           alignedPoint(al, k, i + q, p);
           points.set([p.x, p.y, p.z], q * 3);
           elevation[q] = al.design[i + q]!;
+          if (carve) {
+            const c = q * CARVE_WORDS;
+            carver!.carve(p, al.ground[i + q]!, al.design[i + q]!, carve, c);
+            bankRun = Math.max(
+              bankRun,
+              carve[c + 1]!,
+              carve[c + 2]!,
+              carve[c]! + carve[c + 5]! / CARVE.benchEvery,
+            );
+            berm = Math.max(berm, carve[c + 4]!);
+          }
         }
         const key = CLASS_KEYS[c]!;
         const halfWidth = FORMATION_HALF_WIDTH[key];
@@ -378,10 +402,11 @@ export function alignmentCorridors(al: Alignments, seed: WorldSeed | null): Corr
           elevation,
           halfWidth,
           ...CORRIDOR_BANKS,
-          reach: halfWidth + deep * run + CORRIDOR_BANKS.fade + 2,
+          reach: halfWidth + deep * bankRun + berm + CORRIDOR_BANKS.fade + 2,
           priority: CLASS_PRIORITY[key],
           ...(seed === null ? {} : { organic: roadOrganic(seed, k, CLASS_PRIORITY[key]) }),
           ...(plain ? { plain } : {}),
+          ...(carve ? { carve } : {}),
         });
       }
       i = j;

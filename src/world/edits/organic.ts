@@ -33,6 +33,7 @@
  */
 import { rng } from '../../core/rng';
 import type { WorldSeed } from '../../core/rng';
+import { cutRise } from './carving';
 
 /** The organic shape of one operator's shoulder, as its record carries it (stack.ts). */
 export interface ShoulderShape {
@@ -220,6 +221,11 @@ export function shapeAmount(rec: ArrayLike<number>, at: number, s: number): numb
  * distance from the formation's edge (m, > 0 beside it), `s` the station, `z` the design, `e` the
  * ground so far, `fill` and `cut` the runs (the age's lengthening in them). Every variation, and
  * the age's runs, scale by `shapeAmount`, so where it is 0 this is the plain bank exactly.
+ *
+ * With `carve` (the carving's words at the point, carving.ts, WP-2.95a) the banks are the ground's:
+ * the fill at its run, the cut through the cover to the rockhead, a berm, the rock face with its
+ * benches, the crest rounded by the ground's radius; each blended from the plain bank by the same
+ * amount, so the fade before a mouth hands over to the plain bank as before.
  */
 export function organicShoulder(
   rec: ArrayLike<number>,
@@ -230,6 +236,7 @@ export function organicShoulder(
   s: number,
   z: number,
   e: number,
+  carve: ArrayLike<number> | null = null,
 ): number {
   const a = shapeAmount(rec, at, s);
   const x = sd - a * rec[at + 7]! * (0.5 + 0.5 * organicNoise(s, rec[at + 8]!, rec[at + 11]!));
@@ -245,6 +252,20 @@ export function organicShoulder(
   const n =
     ((1 + (older - 1) * a) / older) *
     (1 + a * rec[at + 3]! * (0.5 + 0.5 * organicNoise(s, rec[at + 4]!, rec[at + 9]!)));
+  if (carve) {
+    // The plain runs (the operator's, its age taken out) blended toward the ground's; the age
+    // and the noise scale them alike: N = n · older.
+    const N = n * older;
+    const plainFill = fill / older;
+    const plainCut = cut / older;
+    const fr = plainFill + (carve[2]! - plainFill) * a;
+    const rr = plainCut + (carve[0]! - plainCut) * a;
+    const cr = plainCut + (carve[1]! - plainCut) * a;
+    const down = b / (fr * N);
+    const up = cutRise(b / N, e - a * carve[3]! - z, rr, cr, a * carve[4]!, a * carve[5]!);
+    const crest = a * rec[at]! * (carve[6]! / ORGANIC.crest);
+    return smin(smax(e, z - down, ease(a * rec[at + 1]!, down)), z + up, ease(crest, up));
+  }
   const down = b / (fill * n);
   const up = b / (cut * n);
   return smin(smax(e, z - down, ease(a * rec[at + 1]!, down)), z + up, ease(a * rec[at]!, up));

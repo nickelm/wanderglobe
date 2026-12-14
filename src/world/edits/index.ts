@@ -47,6 +47,18 @@ export {
   wave,
 } from './organic';
 export type { RoadOrganic, ShoulderShape } from './organic';
+export {
+  CARVE,
+  CARVE_WORDS,
+  Carver,
+  CARVING,
+  cutRise,
+  plainCarve,
+  rockRise,
+  rockRiseInverse,
+  runOf,
+} from './carving';
+export type { CarveKind } from './carving';
 export type { EditFn, TerrainEditsOptions, TileEditLists } from './terrainEdits';
 export { EDITS_FLAT_WGSL, EDITS_WGSL, packAnchorEdits } from './gpuEdits';
 export type { AnchorEdits, PackFilter } from './gpuEdits';

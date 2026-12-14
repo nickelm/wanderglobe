@@ -9,8 +9,9 @@
  *   `window` is scanned wherever it stands, WP-2.93a),
  *   OUT (tools/out/wp291/<TAG>), TAG (a label for the report), MOUTHS (the most mouths scanned,
  *   by the record's order; all by default), HALF (a window's half-width, 70 m), SKIP
- *   (fidelity,channels: leave those world-wide passes out, for a quick run), SETTLE=0 (the windows
- *   without the settle pass's residual, WP-2.94b part 3; with it by default, baked round them).
+ *   (fidelity,channels: leave those world-wide passes out, for a quick run), SETTLE=1 (the windows
+ *   with the settle pass's residual baked round them, WP-2.94b part 3; off by default as in the
+ *   app since WP-2.95a), CARVE=0 (the plain banks: no carving by the ground, WP-2.95a).
  *
  * Over the whole world:
  * - grades: per class, the length at each grade on the ground and in tunnels (the design);
@@ -138,12 +139,17 @@ it(
     });
     const records = tunnelRecords(al);
     // The corridors alone, to tell a step the corridors make from one the later edits make.
-    const corridorsOnly = terrainEditsFor({ radius: R, corridors: alignmentCorridors(al, params.seed) });
+    // The roads' banks carved by the ground (WP-2.95a); CARVE=0 keeps the plain runs.
+    const geology = env.CARVE === '0' ? null : (global.geology ?? null);
+    const corridorsOnly = terrainEditsFor({
+      radius: R,
+      corridors: alignmentCorridors(al, params.seed, geology),
+    });
     const holes = tunnelMouthSegments(records, R);
     const edits = terrainEditsFor({
       radius: R,
       channels: riverIndex,
-      corridors: alignmentCorridors(al, params.seed),
+      corridors: alignmentCorridors(al, params.seed, geology),
       mouths: mouthTerraform(al),
       bores: boreHolds(records),
       interiors: tunnelInteriors(records, R),
@@ -232,9 +238,11 @@ it(
           });
     }
     say(`${wins.length} windows of ${2 * half} m (${lap()} s)`);
-    // The settle pass's residual round the windows (WP-2.94b part 3); SETTLE=0 leaves it out.
+    // The settle pass's residual round the windows (WP-2.94b part 3), with SETTLE=1 only: off by
+    // default as in the app (D-580), and its repose is the plain banks', which would lay the
+    // carved rock faces back (WP-2.95a, D-588).
     let settled: Record<string, number> | null = null;
-    if (env.SETTLE !== '0') {
+    if (env.SETTLE === '1') {
       const { pages, stats } = await settleAround(
         synth,
         edits,
@@ -287,6 +295,8 @@ it(
       causes: Record<StepCause, number>;
       steep9: number;
       missed9: number;
+      missed10: number;
+      missed11: number;
       steep12: number;
       missed12: number;
       gaps?: Gaps;
@@ -323,6 +333,9 @@ it(
       const cont = continuitySteps(scan, twin);
       const m9 = steepMissed(scan, twin, vertexSpacing(9, R));
       const m12 = steepMissed(scan, twin, vertexSpacing(12, R));
+      // Levels 10 and 11 too (WP-2.95a): the material check at every level drawn near a road.
+      const m10 = steepMissed(scan, twin, vertexSpacing(10, R));
+      const m11 = steepMissed(scan, twin, vertexSpacing(11, R));
       for (const s of spikes) mark(s.dir, 'spike', s.slopeBreak, w.name);
       for (const s of cont.steps.slice(0, 50)) mark(s.dir, 'step', s.jump, w.name);
       const causes: Record<StepCause, number> = { medial: 0, reach: 0, corridors: 0, holds: 0 };
@@ -365,6 +378,8 @@ it(
         spikeCauses,
         steep9: m9.steep,
         missed9: m9.missed,
+        missed10: m10.missed,
+        missed11: m11.missed,
         steep12: m12.steep,
         missed12: m12.missed,
       };
@@ -465,6 +480,8 @@ it(
       stepsHolds: sum((r) => r.causes.holds),
       steepArea: Math.round(sum((r) => r.steep12)),
       missed9: Math.round(sum((r) => r.missed9)),
+      missed10: Math.round(sum((r) => r.missed10)),
+      missed11: Math.round(sum((r) => r.missed11)),
       missed12: Math.round(sum((r) => r.missed12)),
       channelsChecked: channels.checked,
       channelViolations: channels.violations,
@@ -512,7 +529,7 @@ it(
         `Written by \`tools/edits.report.preview.ts\` (WP-2.91). ` +
         (settled
           ? `The settle pass's residual (WP-2.94b part 3) round the windows: ${settled.ownBlocks} bank blocks, ${settled.keptBlocks} kept, ${settled.bytesCoded} B coded.`
-          : 'Without the settle pass (SETTLE=0).'),
+          : 'Without the settle pass (as the app; SETTLE=1 bakes it).'),
       '',
     );
     md.push('## Summary', '', '| check | measure | value |', '| --- | --- | --- |');
@@ -547,7 +564,7 @@ it(
       `| cover | stations under ${BORE_HOLD.margin} m of rock over the crown, breached, of ${summary.coverStations} | ${summary.coverThin}, ${summary.coverBreached} |`,
     );
     md.push(
-      `| material | edited area past the rock threshold (m²); drawn as soil at level 9, at level 12 (m²) | ${summary.steepArea}; ${summary.missed9}, ${summary.missed12} |`,
+      `| material | edited area past the rock threshold (m²); drawn as soil at levels 9, 10, 11 and 12 (m², a texel of the 1 m raster each) | ${summary.steepArea}; ${summary.missed9}, ${summary.missed10}, ${summary.missed11}, ${summary.missed12} |`,
     );
     for (const L of [12, 11, 9]) {
       const g = summary.gaps[L]!;

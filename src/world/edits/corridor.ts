@@ -60,6 +60,13 @@ export interface CorridorEdit {
    * chord × R), fading in over `ORGANIC.mouthFade` m beyond each. Absent: no mouth at either end.
    */
   plain?: readonly [number, number];
+  /**
+   * The carving by the ground per point (carving.ts's `Carver`, CARVE_WORDS each, WP-2.95a): the
+   * banks' runs, rockhead, berm, benches and crest from the rock and cover the road passes
+   * through. Only a road with an organic draw takes it (its shape fades it to the plain bank
+   * before a mouth); absent, the plain runs above.
+   */
+  carve?: Float64Array;
 }
 
 /** Defaults for a corridor's banks: fill 1 : 1.5, cut 1 : 1, fading out over 10 m. */

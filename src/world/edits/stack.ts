@@ -74,6 +74,7 @@ import { Vec3d } from '../../core/vec3d';
 import { channelHold, channelsForTile } from './channels';
 import type { ChannelSource } from './channels';
 import { localFrame } from './frame';
+import { CARVE_WORDS } from './carving';
 import { organicShoulder, SHAPE_WORDS, shapeRecord } from './organic';
 import type { ShoulderShape } from './organic';
 
@@ -92,6 +93,12 @@ export type Footprint =
       station?: Float64Array;
       /** Longest chord (m, SPLINE_MAX_SEGMENT by default): longer ones are split. */
       maxSegment?: number;
+      /**
+       * The carving by the ground per point (carving.ts, CARVE_WORDS each, WP-2.95a): the runs,
+       * the rockhead, the berm, the benches and the crest the organic shoulder takes; none keeps
+       * the operator's own runs.
+       */
+      carve?: Float64Array;
     }
   /** A polygon in the frame of `center` turned to `heading` (radians clockwise from north): ring
    * of (along, across) pairs in meters, across positive to the right; corners rounded outward. */
@@ -274,9 +281,12 @@ export const OP_GEOMETRY = 13;
 /**
  * Values per spline segment: a.xyz, b.xyz (unit directions), zA, zB, half-widths at a and b,
  * stations at a and b, the previous segment's and the next one's unit chord directions (0
- * where none), the profile's grades past a (first segment) and past b (last), the operator.
+ * where none), the profile's grades past a (first segment) and past b (last), the operator, two
+ * spare values; then the carving at a and at b (CARVE_WORDS each from `SEG_CARVE`, carving.ts;
+ * all zero for none, WP-2.95a).
  */
-export const SEG_FIELDS = 23;
+export const SEG_CARVE = 23;
+export const SEG_FIELDS = SEG_CARVE + 2 * CARVE_WORDS;
 
 function smoothstep(a: number, b: number, x: number): number {
   if (b <= a) return x < a ? 0 : 1;
@@ -387,6 +397,8 @@ export class EditStack {
   private readonly pieceCap: Float64Array;
   private readonly index = new Map<string, Int32Array>();
   readonly channels: ChannelSource | null;
+  /** The carving of one candidate (CARVE_WORDS), interpolated along its segment. */
+  private readonly carveScratch = new Float64Array(CARVE_WORDS);
 
   constructor(radius: number, operators: readonly EditOperator[], channels: ChannelSource | null) {
     this.radius = radius;
@@ -557,11 +569,24 @@ export class EditStack {
     if (f.points.length !== n * 3 || n < 2) throw new Error(`edit stack: a spline of ${n} points`);
     if (t.kind === 'profile' && t.z.length !== n)
       throw new Error('edit stack: a profile per point');
+    if (f.carve && f.carve.length !== n * CARVE_WORDS)
+      throw new Error('edit stack: a carving per point');
     // Split long chords (they sag L² / 8R under the sphere), interpolating every value.
     const pts: Vec3d[] = [];
     const z: number[] = [];
     const hw: number[] = [];
     const st: number[] = [];
+    const cv: number[][] = [];
+    const carveAt = (i: number, q: number): number[] => {
+      const out = new Array<number>(CARVE_WORDS).fill(0);
+      if (!f.carve) return out;
+      for (let w = 0; w < CARVE_WORDS; w++) {
+        const c1 = f.carve[i * CARVE_WORDS + w]!;
+        const c0 = i > 0 ? f.carve[(i - 1) * CARVE_WORDS + w]! : c1;
+        out[w] = c0 + (c1 - c0) * q;
+      }
+      return out;
+    };
     const a = new Vec3d();
     const b = new Vec3d();
     let s = 0;
@@ -586,6 +611,7 @@ export class EditStack {
           z.push(z0 + (zi - z0) * q);
           hw.push(f.halfWidth[i - 1]! + (f.halfWidth[i]! - f.halfWidth[i - 1]!) * q);
           st.push(s0 + (s1 - s0) * q);
+          cv.push(carveAt(i, q));
         }
         s += len;
       }
@@ -593,6 +619,7 @@ export class EditStack {
       z.push(zi);
       hw.push(f.halfWidth[i]!);
       st.push(f.station ? f.station[i]! : s);
+      cv.push(carveAt(i, 1));
       a.copy(b);
     }
     const m = pts.length - 1;
@@ -633,6 +660,8 @@ export class EditStack {
         id,
         0,
         0,
+        ...cv[i]!,
+        ...cv[i + 1]!,
       );
       const c = p.clone().add(q).normalize();
       const half = (p.distanceTo(q) * R) / 2;
@@ -923,10 +952,29 @@ export class EditStack {
     const fill = ops[o + 9]!;
     const cut = ops[o + 10]!;
     const organic = ops[o + OP_SHAPE + 4]! > 0;
+    const carve = this.carveScratch;
     const targetOf = (g: Near): number => {
       if (tk === TARGET_CODE.profile) {
         if (g.sd > 0 && fill > 0) {
-          if (organic) return organicShoulder(ops, o + OP_SHAPE, fill, cut, g.sd, g.s, g.z, e);
+          if (organic) {
+            // The carving by the ground (WP-2.95a), interpolated along the segment.
+            const c = g.o + SEG_CARVE;
+            const carved = seg[c]! > 0;
+            if (carved)
+              for (let w = 0; w < CARVE_WORDS; w++)
+                carve[w] = seg[c + w]! + (seg[c + CARVE_WORDS + w]! - seg[c + w]!) * g.t;
+            return organicShoulder(
+              ops,
+              o + OP_SHAPE,
+              fill,
+              cut,
+              g.sd,
+              g.s,
+              g.z,
+              e,
+              carved ? carve : null,
+            );
+          }
           return Math.min(Math.max(e, g.z - g.sd / fill), g.z + g.sd / cut);
         }
         return g.z;
@@ -1180,6 +1228,9 @@ interface Near {
   z: number;
   s: number;
   hw: number;
+  /** Where along the segment the nearest point lies (0 at a, 1 at b), and the segment's record. */
+  t: number;
+  o: number;
   /** The point past b (+) or before a (+) along the segment's chord (m). */
   overB: number;
   overA: number;
@@ -1216,7 +1267,7 @@ export function splineNear(seg: Float64Array, s: number, dir: Readonly<Vec3d>, R
     st += (raw - 1) * len;
   }
   const hw = seg[o + 8]! + (seg[o + 9]! - seg[o + 8]!) * t;
-  return { sd: d - hw, z, s: st, hw, overB: (raw - 1) * len, overA: -raw * len };
+  return { sd: d - hw, z, s: st, hw, t, o, overB: (raw - 1) * len, overA: -raw * len };
 }
 
 /**

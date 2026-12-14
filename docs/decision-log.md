@@ -3520,3 +3520,57 @@ Niklas, 2026-12-13, at WP-2.108's sign-off: the road tree rows go entirely (the 
 **Why.** On demand would save the minutes only to spend them at the first map view — and twice, once for the map and once for the world view — with a per-world cache to keep anyway. Eager keeps one code path and one record.
 
 **Measured** (seed 1983, `tools/pathsAlign.preview.ts`). The seed holds 6,814 path links (4,579 footpath, 2,235 trail) over 22,649 km; routing them all plans at about 12.9 ms/km for footpaths and 10.0 ms/km for trails — near 4.2 min on one core, less spread over the workers — and stores about 22 MB (20.8 pts/km footpath, 34.6–47.5 trail; 206k and 440k points). Every sampled link routed cleanly: no forced pieces, none unrouted, none falling back to the chord, no tight geometry (73 links, 285 km). The roads' own plans are byte-identical before and after the class-keyed change (`plans-*.v8`, SHA-256). Crossings are priced against the river index only — the drawn rivers, `minDischarge` 20, roughly 18 m and wider — so a ford enters the record only there; the headwater streams below the index's cut are waded without a record, and the marks layer should draw them so.
+
+## Decisions on WP-2.95a, carving by the ground
+
+WP-2.95 split in two (D-585): WP-2.95a carves a road's banks by its ground in the edit stack; WP-2.95b paints what the banks expose. D-585 to D-589 are open.
+
+### D-585 · 2026-12-14 · open · WP-2.95 split: the carving first, the exposure after
+
+**Question.** WP-2.95 as written carves the banks by their rock (P-042's table, D-496), bakes an exposure channel, gives each rock its own threshold in the shading (D-493), paints fill as made ground, lets the vegetation read the edited slope, and tones the banks. Is that one package?
+
+**What the code has.** The carving lives in the edit stack and both its twins (a geometry change, tested against the CPU within the stack's centimeter); the exposure lives in the terrain's fragment stage, which has no input to spare (eight storage buffers, WebGPU's limit, and the paths' marks already ride the roads' pair, WP-2.6), so it needs a design of its own (D-589) before it is built.
+
+**Options.** (a) Two packages: WP-2.95a the carving by the ground in the stack (the table, the berm, the benches, the alignments' rock read, the tools' switches, the material check at levels 9 to 12 as the baseline); WP-2.95b the exposure channel, the per-rock threshold, made ground, the vegetation on the edited slope and the banks' tone. (b) One package, as written. (c) Three, the vegetation on the edited slope its own.
+
+**Recommendation.** (a), as built and handed over: each half is reviewable in one sitting, and the carving's renders show what the exposure must paint.
+
+### D-586 · 2026-12-14 · open · The carving's figures, and where the rock is read
+
+**Question.** P-042's carving table gives each rock kind its cut face, its fill and its dressing in words; D-496 adds a berm where a cut passes from a cover into bedrock and weathered edges on hard rock. Which figures, and which rock does a bank read?
+
+**What the code does** (`src/world/edits/carving.ts`, `CARVING`; tests in `tests/carving.test.ts` and `tests/gpu/detailKernel.test.ts`). Each organic road point asks the rock function (P-040) once, at the centerline: the cover at the surface and its depth (a cover under 0.25 m counts as none), the bedrock at the middle of the cut below the rockhead (under the surface where the cut does not reach it). Seven values a point, interpolated along each segment in both twins: the rock face's run (granite and gneiss 65°, quartzite 70°, basalt 75°, conglomerate 75°, tuff 78°, marble and sandstone 80°, limestone 82°, dolomite 84°, slate 58°, schist 52°, shale 45°, serpentine 40°, evaporite 35°), the cover's run (alluvium, till and ash fall 1 : 1.75, loess 80°, dune sand 1 : 2.75), the fill's (hard rock broken 1 : 1.3, bedded 1 : 1.4, soft rock 1 : 1.5 to 1.6, earth 1 : 2, sand 1 : 3), the rockhead's depth, a 1.5 m berm at the rockhead (no wider than the rock face under it is high, so the bank is continuous as the rockhead reaches the cut), benches 2.5 m wide every 9 m of height in the four hard massive rocks (rising 1 in 10 across, so the bank's height rises strictly and the rockhead's place on the face is continuous), and the crest's radius (0.5 m in bedded rock, 0.75 in hard rock, 1 to 1.5 in soft, 2 to 4 in earth and sand). Every run, the rock's included, lengthens with the road's age as the plain banks' do (× 1 + 0.4 · age, D-573), so an old cutting leans back. The carving rides the organic shape (WP-2.94a) and fades to the plain banks with it before a mouth (D-576). No stored output changes: the carving is a function of the record and the seed at load, so `GENERATOR_VERSION` stays 30.
+
+**Options.** (a) As built. (b) The rock read on each side, at each bank's own middle height (seven more values a point; a cutting whose two banks stand in different rock shows it, which the centerline read misses on a sidelong road). (c) The steepest faces held to about 70° until WP-2.95b paints them: the mesh's vertices (several meters apart at the finest level drawn) draw a 9 m face of 80° as a slope near 1 : 1 at a distance, and its steepness reads only in the shading. (d) Retaining walls, timber cribbing and dry stone where a fill or a cover cut is too long for its ground (D-496's dressing), as props, in a later package.
+
+**Recommendation.** (a) now, (b) when WP-2.95b's exposure reads the rock at the bank anyway (one column per side is then free), (d) with the props of phase 2's later packages; not (c), since the faces' figures are the table's and the shading is the place to make them read.
+
+### D-587 · 2026-12-14 · open · The spike check's crease floor against rock faces
+
+**Question.** D-512 holds the spike check's floor at 2 m/m, twice the steepest crease a plain bank draws, and recommends lowering it as the forms soften. A rock face of 65 to 84° breaks the 1 m raster's second difference by several meters a meter at its toe, its benches and its crest, by design. What does the check count?
+
+**What the code does.** The floor is unchanged; the edits report (`tools/edits.report.preview.ts`) counts the carved faces' creases as spikes, so its spike count rises with the carving (measured below in WP-2.95a's hand-over, `docs/build-order.md`).
+
+**Options.** (a) The floor per bank from its carving: the check reads the stack's carve values at the sample and takes the steepest designed crease there as its floor. (b) Two counts, spikes on rock faces and spikes elsewhere, the second held to D-512's floor. (c) The floor raised for every bank to the steepest face's crease (the check goes blind to the plain banks' defects).
+
+**Recommendation.** (a): the check keeps its meaning everywhere, and the floor follows the design as D-512 intended. Until then the report's spike counts before and after WP-2.95a are read as the faces' creases, not defects.
+
+### D-588 · 2026-12-14 · open · The settle pass with the carving
+
+**Question.** D-578 (b) settles to each bank's own run until WP-2.95 knows its rock; D-580 turned the pass off in the app (129 s for seed 1983 on the G14) and parked its storage until WP-2.95 brings the rock, when the pass is judged again. Would a repose by rock make it earn its cost?
+
+**What the code does.** The pass's repose is still the plain banks' (`SETTLE.cutTan` 1 : 1, `fillTan` 1 : 1.5), so it would lay a carved face of 65 to 84° back toward 1 : 1. WP-2.95a makes the tools run it only with `SETTLE=1` (they ran it unless `SETTLE=0`), as the app runs it only with `?settle=1`; the pass itself is untouched.
+
+**Assessment.** No. A repose by rock — each bank settling to its carving's run, the faces held, the covers at theirs — would leave nearly every carved bank where the stack put it, so the pass would only round what the analytic shapes leave sharp: corners where legs meet, the creases at a switchback, the waves. The organic shoulder (WP-2.94a) and the carving's crests already round most of that. The cost would not fall: it is the bank blocks' count and the input pass at every node (D-580), not the moves, and the carving's gentler covers and fills widen the banks, so the blocks grow. The pages would shrink (fewer cells move), but the pages were within budget already (24.5 MB coded).
+
+**Options.** (a) Keep the pass off and parked; drop it when WP-2.95b's exposure is in, unless its renders show creases the shading cannot carry. (b) Teach it the carving (repose from the carve values) and keep it as an opt-in tool for studying creases. (c) Rebuild it as a local pass round the junctions and switchbacks only (the few places it earns its keep), a fraction of the blocks.
+
+**Recommendation.** (a), with (c) as the fallback if the junctions' creases show once the banks are painted.
+
+### D-589 · 2026-12-14 · open · The exposure channel's form, for WP-2.95b
+
+**Question.** D-493 and P-042 want a bank's rock to show by the slope at the edit's own resolution at every level drawn, through a baked exposure channel. The terrain's fragment stage sits on WebGPU's eight storage buffers and has no texture or varying to spare for a new world-wide input. What form does the channel take?
+
+**Options.** (a) Baked pages: the exposure (rock or not, and the rock's kind) on a 2 m raster round every bank, stored with the world like the settle pass's pages, read through a page table (a new binding pair; an estimate of 90 to 175 MB a world raw and a bake of tens of seconds on the G14, by the settle pass's block counts). (b) A layer of each tile: the detail kernel writes the exposure beside the heights at the tile's build, and the material samples it like the tile's other maps (a texture per tile, no world-wide store; a binding freed by packing two of the tile's maps into one). (c) Analytic in the shading: the road tables the fragment stage already reads carry each segment's carve values, and the shading's distance to the road gives the offset into the bank, from which the bank's design slope and rock follow exactly, at every level, with no bake and no new binding.
+
+**Recommendation.** (c) for the banks, since it reads at every level exactly and costs nothing at load; (b) if the junctions and the fills' interplay need the true edited slope rather than each bank's design. (a) only if neither fits the shading's budget.

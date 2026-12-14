@@ -68,6 +68,8 @@ export function corridorOperator(c: CorridorEdit, ref: number): EditOperator {
       kind: 'spline',
       points: c.points,
       halfWidth: new Float64Array(n).fill(c.halfWidth),
+      // The ground's carving rides the organic shape (WP-2.95a).
+      ...(draw && c.carve ? { carve: c.carve } : {}),
     },
     target: { kind: 'profile', z: c.elevation, extend: c.extend },
     blend: 'set',

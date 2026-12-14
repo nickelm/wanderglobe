@@ -57,13 +57,18 @@ import { bedSlopeTable } from '../../src/world/geology/layeredRock';
 import type { TileData } from '../../src/world/gpu/tileSynth';
 import { TilePagePool, TileSamplePool } from '../../src/world/gpu/tilePages';
 import {
+  CARVE,
+  CARVE_WORDS,
+  CARVING,
   corridorOperator,
   LAYER,
   offsetPoint,
   ORGANIC,
   roadOrganic,
+  runOf,
   TerrainEdits,
 } from '../../src/world/edits';
+import { RockKind } from '../../src/world/geology/rocks';
 import type { EditOperator } from '../../src/world/edits';
 import type { ChannelSource } from '../../src/world/edits';
 import {
@@ -675,6 +680,63 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
     expect(differs).toBeGreaterThan(50);
     console.log(
       `organic fade: ${differs} vertices plainer, the largest difference ${(fadeWorst * 1000).toFixed(2)} mm`,
+    );
+  });
+
+  it('writes the carving by the ground as the CPU twin: rock faces, benches, a berm (WP-2.95a)', async () => {
+    const top = peak();
+    const [data] = await load([tileForDirection(top, 6)]);
+    const line = (heading: number, across: number, len: number, dz: number) => {
+      const a = offsetPoint(top, heading, -len / 2, across, R);
+      const b = offsetPoint(top, heading, len / 2, across, R);
+      return {
+        points: Float64Array.from([a.x, a.y, a.z, b.x, b.y, b.z]),
+        elevation: Float64Array.from([dataHeight(data!, a) + dz, dataHeight(data!, b) + dz]),
+      };
+    };
+    const banks = { fillRun: 1.5, cutRun: 1, fade: 10 };
+    // Granite with its benches at one end, limestone under 3 m of till at the other.
+    const carve = new Float64Array(2 * CARVE_WORDS);
+    const gr = CARVING[RockKind.Granite]!;
+    const li = CARVING[RockKind.Limestone]!;
+    const ti = CARVING[RockKind.Till]!;
+    carve.set([runOf(gr.faceDeg), runOf(gr.faceDeg), gr.fillRun, 0, 0, gr.bench, gr.crest], 0);
+    carve.set(
+      [runOf(li.faceDeg), runOf(ti.faceDeg), ti.fillRun, 3, CARVE.berm, li.bench, ti.crest],
+      CARVE_WORDS,
+    );
+    const plain = [
+      { ...line(0.7, 0, 900, -18), ...banks, halfWidth: 4, reach: 80, priority: 2 },
+      { ...line(0.7 + 1.4, 60, 900, 7), ...banks, halfWidth: 3, reach: 60, priority: 4 },
+    ];
+    const organic = plain.map((c, i) => ({
+      ...c,
+      organic: { ...roadOrganic(1983, i, c.priority), age: i === 0 ? 0.2 : 0.8 },
+    }));
+    const carved = organic.map((c) => ({ ...c, carve }));
+    const edits = new TerrainEdits({ radius: R, corridors: carved });
+    const flat = new TerrainEdits({ radius: R, corridors: organic });
+    let worst = 0;
+    let moved = 0;
+    for (const lv of [9, 10, 11, 12]) {
+      const tk = tileForDirection(offsetPoint(top, 0.7, 20, 8, R), lv);
+      const { cpu, slot, m } = await both(tk, data!, 0, null, edits, null);
+      worst = Math.max(worst, compare(tk, cpu, slot));
+      const opts: MeshOptions = {
+        radius: R,
+        reliefScale: params.reliefScale,
+        mode: 'biome',
+        detail,
+        lakeShore: true,
+      };
+      const before = buildTileMesh(tk, { data: data!, parentData: null }, { ...opts, edits: flat });
+      for (let v = 0; v < CUT_VERTICES; v++)
+        if (Math.abs(m.height[v]! - before.height[v]!) > 0.1) moved++;
+    }
+    // The carving moved the banks, and the GPU follows the CPU there.
+    expect(moved).toBeGreaterThan(100);
+    console.log(
+      `carving: ${moved} vertices moved, the largest difference ${(worst * 1000).toFixed(2)} mm`,
     );
   });
 

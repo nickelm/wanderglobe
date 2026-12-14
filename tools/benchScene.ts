@@ -147,7 +147,14 @@ export async function benchScene(gpu: GpuContext, o: BenchSceneOptions): Promise
     edits: terrainEditsFor({
       radius: params.radius,
       channels: riverIndex,
-      corridors: alignments ? alignmentCorridors(alignments, params.seed) : [],
+      // The roads' banks carved by the ground (WP-2.95a); CARVE=0 keeps the plain runs.
+      corridors: alignments
+        ? alignmentCorridors(
+            alignments,
+            params.seed,
+            process.env.CARVE === '0' ? null : (global.geology ?? null),
+          )
+        : [],
       mouths: alignments ? mouthTerraform(alignments) : [],
       bores: alignments ? boreHolds(tunnelRecords(alignments)) : undefined,
       interiors: alignments ? tunnelInteriors(tunnelRecords(alignments), params.radius) : undefined,
