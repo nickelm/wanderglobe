@@ -18,6 +18,7 @@ import type { TileKey } from '../../core/tiles';
 import type { RiverIndex } from '../riverIndex';
 import { NO_SURFACE, RIVER_SEGMENT_FIELDS } from '../riverIndex';
 import type { gnomonic } from './pieces';
+import type { ClassKey } from './link';
 
 /** Values per river segment sent to a worker: a.xyz, b.xyz, widthA, widthB, surfaceA, surfaceB. */
 export const TASK_RIVER_FIELDS = 10;
@@ -47,6 +48,18 @@ export const CROSSING_TUNING = {
     footpath: 1.5,
     trail: 1,
   },
+  /**
+   * The paths' crossings (WP-2.6, P-016): a footpath wades a stream up to
+   * `fordWidth` m wide on stepping stones and crosses a wider one on a
+   * footbridge, which costs `pathBase` plus `pathPerMeter` of span; a trail
+   * wades anything. A wading crossing still prefers the square, narrow
+   * reaches a bridge does (`wadePerMeter` of span), so paths cross where the
+   * water is easy, not where the line happens to run.
+   */
+  fordWidth: 24,
+  pathBase: 120,
+  pathPerMeter: 12,
+  wadePerMeter: 3,
 };
 
 /** The river segments within reach of `keys` (level-5 tiles), for a task's worker. */
@@ -195,9 +208,17 @@ export function spanOf(width: number, sin: number): number {
   return width / Math.max(sin, 1 / T.maxSkew) + 2 * T.abutments;
 }
 
-/** The cost of crossing (as meters of road). */
-export function crossingCost(c: PlaneCrossing): number {
-  return CROSSING_TUNING.base + CROSSING_TUNING.perMeter * c.span;
+/** The cost of crossing (as meters of route), by the class crossing. */
+export function crossingCost(cls: ClassKey, c: PlaneCrossing): number {
+  const T = CROSSING_TUNING;
+  if (cls === 'footpath') {
+    // Stepping stones over a narrow stream, a footbridge over a wide one.
+    return c.width <= T.fordWidth
+      ? T.wadePerMeter * c.span + 30
+      : T.pathBase + T.pathPerMeter * c.span;
+  }
+  if (cls === 'trail') return T.wadePerMeter * c.span + 15;
+  return T.base + T.perMeter * c.span;
 }
 
 /** The water surface of task river `i` at `u` along it (m), or null where it has none. */

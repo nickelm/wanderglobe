@@ -18,6 +18,7 @@ import { labelLandmasses, landmassStats, referenceSlope } from '../landmasses';
 import { hamletStart, roadStart, settlementSlice } from './graph';
 import type { SaltFlatSite, WorldGraph } from './graph';
 import { buildTracks } from './tracks';
+import { buildPaths } from './paths';
 import { CapWalker, forestDensity, steepestDescent } from './input';
 import type { GraphContext, WorldGraphInput } from './input';
 import { crossingNearness, crossingScores, crossingSites } from './crossings';
@@ -111,6 +112,10 @@ export function buildWorldGraphWithContext(input: WorldGraphInput): GraphBuild {
     input.seed ?? 0,
   );
   lap('urban extents');
+  // Footpaths and trails grow from the settlements, the network and the
+  // drainage (WP-2.6): after the urban extents, whose area sizes the mill spurs.
+  const { paths, mills } = buildPaths(ctx, settlements, roads.network, tracks, cost, urban);
+  lap('paths');
   const geo: { saltFlats?: SaltFlatSite[] } = {};
   const features = extractFeatures(
     {
@@ -134,6 +139,8 @@ export function buildWorldGraphWithContext(input: WorldGraphInput): GraphBuild {
     habitability,
     roads: roads.network,
     tracks,
+    paths,
+    mills,
     bridges: roads.bridges,
     crossings,
     routes,

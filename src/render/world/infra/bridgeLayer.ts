@@ -1,9 +1,9 @@
 /**
  * Bridges near the camera: the alignment tier's
- * structures (`bridgeRecords`), assembled from the bridge kit (`bridgeKit.ts`)
- * when they come within `range`, one merged mesh each, lit like the buildings.
- * Hidden above `maxAltitude` and while the terrain is exaggerated (structures
- * keep their true heights).
+ * structures (`bridgeRecords`) and the paths' fords (`fordRecords`, WP-2.6), assembled
+ * from the bridge kit (`bridgeKit.ts`) when they come within `range`, one merged mesh
+ * each, lit like the buildings. Hidden above `maxAltitude` and while the terrain is
+ * exaggerated (structures keep their true heights).
  */
 import {
   BufferAttribute,
@@ -31,8 +31,8 @@ import type { Alignments, NetworkBridges } from '../../../world/networks/alignme
 import type { PlanetLighting } from '../lighting/planetLighting';
 import type { TerrainRenderer } from '../terrain/terrainRenderer';
 import { assembleBridge } from './bridgeKit';
-import { bridgeRecords } from './bridgeRecords';
-import type { BridgeRecord } from './bridgeRecords';
+import { bridgeRecords, fordRecords } from './bridgeRecords';
+import type { BridgeRecord, FordRecord } from './bridgeRecords';
 import { castShadows } from '../lighting/objectShadow';
 
 type V3 = Node<'vec3'>;
@@ -52,7 +52,7 @@ export class BridgeLayer {
   /** Structures built per frame at most. */
   buildPerFrame = 4;
   readonly stats = { records: 0, drawn: 0, triangles: 0 };
-  private records: BridgeRecord[] = [];
+  private records: (BridgeRecord | FordRecord)[] = [];
   private radius = 1;
   private readonly built = new Map<number, Built>();
   private readonly material: MeshBasicNodeMaterial;
@@ -94,7 +94,9 @@ export class BridgeLayer {
   /** The world's structures; null clears them. */
   setAlignments(al: Alignments | null, nb: NetworkBridges | null = null): void {
     this.clear();
-    this.records = al ? bridgeRecords(al, nb) : [];
+    // The paths' fords ride the same layer (WP-2.6): the stones' line is assembled by
+    // the kit like any structure's, its style 'ford'.
+    this.records = al ? [...bridgeRecords(al, nb), ...fordRecords(al)] : [];
     this.radius = al?.radius ?? 1;
     this.stats.records = this.records.length;
   }
@@ -148,7 +150,7 @@ export class BridgeLayer {
     this.stats.triangles = tris;
   }
 
-  private build(r: BridgeRecord): Built {
+  private build(r: BridgeRecord | FordRecord): Built {
     const g = assembleBridge(r.line, this.radius);
     const geo = new BufferGeometry();
     geo.setAttribute('position', new BufferAttribute(g.position, 3));

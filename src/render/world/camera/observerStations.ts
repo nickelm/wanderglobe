@@ -13,7 +13,7 @@ import { FeatureKind, WONDER_KIND_NAMES } from '../../../world/graph/graph';
 import type { FeatureList } from '../../../world/graph/graph';
 import { alignedPoint } from '../../../world/networks/alignments';
 import type { Alignments } from '../../../world/networks/alignments';
-import { CLASS_KEYS } from '../../../world/networks/link';
+import { CLASS_KEYS, NETWORK } from '../../../world/networks/link';
 
 export type StationKind = 'road' | 'wonder';
 
@@ -58,6 +58,9 @@ export function roadStations(al: Alignments, radius: number, count = 8): Observe
   const a = new Vec3d();
   const b = new Vec3d();
   for (let k = 0; k < al.count; k++) {
+    // The roads' stations: a path's stored points crowd far denser than a road's
+    // (WP-2.6), and would crowd the picks out of every winding road.
+    if (al.network[k] === NETWORK.Path) continue;
     const o = al.offsets[k]!;
     const e = al.offsets[k + 1]!;
     let j = o;

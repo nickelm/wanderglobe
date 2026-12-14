@@ -125,6 +125,7 @@ import {
 } from '../infra/roadShading';
 import { PROFILE_RANGE, PROFILE_REACH } from '../infra/roadProfile';
 import { TunnelTables } from '../infra/tunnelTables';
+import { PathTables } from '../infra/pathTables';
 import { segmentAttribute } from '../infra/roadShading';
 import { OPENING, OPENING_KIND } from '../../../world/edits/openings';
 import { bumpNormal, exaggeratedNormal } from './facets';
@@ -571,6 +572,18 @@ export class TerrainRenderer {
   readonly canopy = new CanopyStyle();
   private rivers: RiverTables | null = null;
   private roads: RiverTables | null = null;
+  /**
+   * The paths' paint tables (WP-2.6): the marks ride the roads' machinery but their own
+   * lists, so the roads' paint is untouched by them and a ford's streak can show
+   * through the water, which the roads' `isDry` gate would close.
+   */
+  private paths: RiverTables | null = null;
+  /**
+   * The paths' marks merged after the roads' and the openings' segments in the same two
+   * buffers (WP-2.6): the fragment stage has no storage-buffer pair to spare, so one
+   * shading reads the roads' range and the paths' own range of the same lists.
+   */
+  private pathAll: PathTables | null = null;
   /** The road tables with the tunnels' mouths after them, when the world has tunnels. */
   private tunnels: TunnelTables | null = null;
   private lights: LightTables | null = null;
@@ -947,7 +960,15 @@ export class TerrainRenderer {
     const rivers = new RiverShading(this.rivers, radius, this.riverStyle);
     const riverStart = inputs.riverStart;
     const riverCount = inputs.riverCount;
-    const roads = new RoadShading(this.tunnels ?? this.roads, radius, this.roadStyle);
+    // One shading over the road tables with the paths' marks appended (WP-2.6): the
+    // terrain's fragment stage has no storage-buffer pair to spare (eight is WebGPU's
+    // limit and the terrain sits on it), so the marks ride the roads' two buffers —
+    // the roads' and the openings' loops never reach them.
+    const roads = new RoadShading(
+      this.pathAll ?? this.tunnels ?? this.roads,
+      radius,
+      this.roadStyle,
+    );
     const lights = new LightShading(this.lights, radius);
     if (!holes)
       this.shellMaterial = canopyShellMaterial({
@@ -966,6 +987,8 @@ export class TerrainRenderer {
       });
     const roadStart = inputs.roadStart;
     const roadCount = inputs.roadCount;
+    const pathStart = inputs.pathStart;
+    const pathCount = inputs.pathCount;
     const tunnelStart = inputs.tunnelStart;
     const tunnelCount = inputs.tunnelCount;
     const lightStart = inputs.lightStart;
@@ -1151,6 +1174,16 @@ export class TerrainRenderer {
       const paved = roads
         .coverage(planet, roadStart, roadCount, footprint, isDry, causeway, near)
         .toVar();
+      // The paths' marks (WP-2.6): their own coverage, ungated — a ford's streak shows
+      // through the water below full strength, where the roads' isDry gate would close it.
+      // The path whose edge is nearest, for its profile.
+      const pathNear = { id: int(-1).toVar(), gap: float(1e9).toVar() };
+      const pathed = roads
+        .coverage(planet, pathStart, pathCount, footprint, undefined, undefined, pathNear)
+        .toVar();
+      // Whose profile a fragment takes: the nearer edge's, a path's worn streak beside a
+      // road's formation. Beyond the profile's reach both gaps stay large and neither runs.
+      const pathWin = select(pathNear.gap.lessThan(near.gap), float(1), float(0)).toVar();
       // The road profile near the camera (WP-2.30, P-022): ruts, a median, a crown, the packed
       // track, worn and grass verges, potholes, puddles after rain and setts, on the road whose
       // edge is nearest; faded out by PROFILE_RANGE, beyond which roads are drawn as before.
@@ -1166,29 +1199,35 @@ export class TerrainRenderer {
         this.roadStyle.profile
           .greaterThan(0)
           .and(isDry)
-          .and(near.gap.lessThan(PROFILE_REACH))
+          .and(min(near.gap, pathNear.gap).lessThan(PROFILE_REACH))
           .and(distance.lessThan(PROFILE_RANGE[1])),
         () => {
-          const frame = roads.frame(positionWorld, radial, this.roadEye, near.id);
-          const o = roadProfile({
-            ...frame,
-            up: radial,
-            wrapped,
-            footprint,
-            distance,
-            wetness: this.land.wetness,
-          });
-          prof.on.assign(
-            float(1)
-              .sub(smoothstep(PROFILE_RANGE[0], PROFILE_RANGE[1], distance))
-              .mul(this.roadStyle.profile)
-              .mul(this.roadStyle.enabled),
-          );
-          prof.road.assign(o.road);
-          prof.grass.assign(o.grass);
-          prof.shade.assign(o.shade);
-          prof.gradient.assign(o.gradient);
-          prof.water.assign(o.water);
+          // The nearer edge's profile: a path's worn streak where the path is the nearer,
+          // the road's formation where the road is.
+          const draw = (frame: ReturnType<typeof roads.frame>) => {
+            const o = roadProfile({
+              ...frame,
+              up: radial,
+              wrapped,
+              footprint,
+              distance,
+              wetness: this.land.wetness,
+            });
+            prof.on.assign(
+              float(1)
+                .sub(smoothstep(PROFILE_RANGE[0], PROFILE_RANGE[1], distance))
+                .mul(this.roadStyle.profile)
+                .mul(this.roadStyle.enabled),
+            );
+            prof.road.assign(o.road);
+            prof.grass.assign(o.grass);
+            prof.shade.assign(o.shade);
+            prof.gradient.assign(o.gradient);
+            prof.water.assign(o.water);
+          };
+          If(pathNear.gap.lessThan(near.gap), () =>
+            draw(roads.frame(positionWorld, radial, this.roadEye, pathNear.id)),
+          ).Else(() => draw(roads.frame(positionWorld, radial, this.roadEye, near.id)));
         },
       );
       const faced = causeway.face.mul(float(1).sub(snow)).mul(float(1).sub(canopy)).toVar();
@@ -1383,6 +1422,21 @@ export class TerrainRenderer {
         paint.gradient.mul(roadPaint) as typeof normal,
       );
       const roadRadiance = L.shadeDiffuse(roadAlbedo, roadNormal, positionWorld, at).toVar();
+      // The paths' paint (WP-2.6, P-016): worn earth — the soil of the ground a path crosses,
+      // trodden bare and a touch darker; a trail's streak is the same tone at a lower cover
+      // (the broken gate in its coverage), not another color. The profile's shade and tilt
+      // apply where the path is the nearer edge, and the ground's painted ramp with them.
+      const pathCode = pathed.w;
+      const pathAlbedo = this.land.wet(
+        soil
+          .mul(mix(float(0.92), float(0.97), step(3.5, pathCode)))
+          .mul(mix(float(1), prof.shade, prof.on.mul(pathWin)))
+          .mul(paint.albedo) as unknown as typeof normal,
+      );
+      const pathNormal = normalize(
+        normal.sub(prof.gradient.mul(prof.on.mul(pathWin))),
+      ) as typeof normal;
+      const pathRadiance = L.shadeDiffuse(pathAlbedo, pathNormal, positionWorld, at).toVar();
       // Puddles after rain: wet mud under a mirror of the sky, with the sun's glint.
       If(prof.water.mul(prof.on).greaterThan(0), () => {
         const v = normalize(positionWorld).negate();
@@ -1414,9 +1468,14 @@ export class TerrainRenderer {
         .mul(this.land.enabled)
         .mul(running);
       const surface = mix(banked, foam, max(falls, white));
-      // The road's share: the profile's near the camera, the plain coverage beyond.
-      const roadCover = mix(paved.x, prof.road, prof.on);
-      const withRoads = mix(surface, roadRadiance, roadCover.mul(dry));
+      // The road's share: the profile's near the camera, the plain coverage beyond. The
+      // paths' share goes under the roads' and over the water, softened — at a ford the
+      // worn streak shows through the stream, a pale line to follow across (WP-2.6).
+      const roadCover = mix(paved.x, prof.road, prof.on.mul(float(1).sub(pathWin)));
+      const pathCover = mix(pathed.x, prof.road, prof.on.mul(pathWin));
+      const wade = max(river, standing);
+      const withPaths = mix(surface, pathRadiance, pathCover.mul(mix(float(1), float(0.45), wade)));
+      const withRoads = mix(withPaths, roadRadiance, roadCover.mul(dry));
       // The dark shoulders along wide concrete: yards read from the air.
       const shoulderRadiance = L.shadeDiffuse(
         this.land.wet(vec3(0.045, 0.042, 0.038) as unknown as typeof normal),
@@ -1733,9 +1792,23 @@ export class TerrainRenderer {
     this.roads = world?.infra
       ? new RiverTables(world.infra, world.radius, { coarseMinWidth: 0, coarseCap: 300 })
       : null;
+    // The paths' marks (WP-2.6): their own lists, and no coarse chords — a mark has faded
+    // out long before the levels that draw them (PATH_FADE), so the far tiles carry
+    // nothing. The marks then ride the road tables' two buffers, after the roads' and
+    // the openings' segments: the fragment stage has no storage-buffer pair to spare.
+    this.paths =
+      world?.infra && world.infra.pathSegments.count > 0
+        ? new RiverTables({ segments: world.infra.pathSegments }, world.radius, {
+            coarseMinWidth: 30,
+          })
+        : null;
     const mouths = world?.infra?.openings;
     this.tunnels =
       mouths && mouths.count > 0 ? new TunnelTables(this.roads, mouths, world.radius) : null;
+    this.pathAll =
+      this.paths && this.roads
+        ? new PathTables(this.paths, this.tunnels ?? this.roads)
+        : null;
     this.collarStreak.clear();
     this.lights = world?.infra
       ? new LightTables(
@@ -2037,6 +2110,9 @@ export class TerrainRenderer {
     const road = this.roads?.rangeFor(t);
     mesh.userData.roadStart = road?.start ?? 0;
     mesh.userData.roadCount = road?.count ?? 0;
+    const path = this.pathAll?.rangeFor(t);
+    mesh.userData.pathStart = path?.start ?? 0;
+    mesh.userData.pathCount = path?.count ?? 0;
     const tunnel = this.tunnels?.rangeFor(t);
     mesh.userData.tunnelStart = tunnel?.start ?? 0;
     mesh.userData.tunnelCount = tunnel?.count ?? 0;
@@ -2836,6 +2912,7 @@ export class TerrainRenderer {
           ...range(this.roads?.rangeFor(t)),
           ...range(this.tunnels?.rangeFor(t)),
           ...range(this.lights?.rangeFor(t)),
+          ...range(this.pathAll?.rangeFor(t)),
         ],
       },
       SLOT_BYTES,
@@ -2855,8 +2932,8 @@ export class TerrainRenderer {
     const tables = this.tunnels;
     for (const l of leaves) {
       const e = this.slots.peek(l.tile);
-      // ranges: river, road, tunnel (start, count), light; the tunnel count is the sixth. Only a
-      // leaf whose list holds an open opening pays for the discard (WP-2.35a).
+      // ranges: river, road, tunnel (start, count), light, path; the tunnel count is the
+      // sixth. Only a leaf whose list holds an open opening pays for the discard (WP-2.35a).
       if (
         e &&
         tables &&
@@ -2870,7 +2947,7 @@ export class TerrainRenderer {
     const n = this.writeInstances(plain, this.cutTerrain, c.buffers);
     const m = this.writeInstances(mouths, this.cutMouth, c.mouthBuffers);
     this.stats.mouthLeaves = m;
-    // The lists' lengths (ranges: river, road, tunnel, light as start and count).
+    // The lists' lengths (ranges: river, road, tunnel, light, path as start and count).
     const s = this.stats.lists;
     s.riverMax = s.roadMax = s.lightMax = s.riverMean = s.roadMean = s.lightMean = 0;
     let counted = 0;

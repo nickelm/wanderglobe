@@ -24,7 +24,7 @@ import { FORMATION_HALF_WIDTH } from './pieces';
 import { ROAD_KINDS, ROUTE_CLASSES } from './router';
 
 /** Version of the stored record and the stage that made it: a stored record of another is aligned anew. */
-export const ALIGNMENT_VERSION = 8;
+export const ALIGNMENT_VERSION = 9;
 
 export interface Alignments {
   version: number;
@@ -333,6 +333,9 @@ export function alignmentCorridors(al: Alignments, seed: WorldSeed | null): Corr
     coneAt.set(`${m.link}:${m.apex}:${m.out}`, polylineLength(c.points, al.radius) + c.reach);
   }
   for (let k = 0; k < al.count; k++) {
+    // A path edits no ground (D-066): its links ride the record (D-582, eager) but
+    // never the edit stack — the marks and the map read them, the terrain does not.
+    if (al.network[k] === NETWORK.Path) continue;
     const end = al.offsets[k + 1]!;
     let i = al.offsets[k]!;
     while (i < end) {

@@ -20,6 +20,10 @@
  *   sag in a catenary (a twelfth of the span, less where the ground under it is
  *   close), vertical hangers between them, and a stone gate of two pylons at each
  *   end; no piers.
+ * - **Ford** (`placeFord`, WP-2.6): a footpath's stepping stones across a waded
+ *   stream — flat stones a stride apart on the bed, each turned and scaled by its
+ *   index's own hash. Not a `BridgeKind` (the world names no ford); the paths'
+ *   records carry it (`fordRecords`).
  *
  * A new kind is a style here (its deck width and its placer) with its specs in
  * `src/data/models/`, and a `BridgeKind` the world names. Parts are placed by an
@@ -50,8 +54,8 @@ export function kitModel(id: string): BuiltModel {
 /** Spacing (m) of the samples the deck line is interpolated from. */
 export const DECK_STEP = 10;
 
-/** The bridge kinds (`BRIDGE_KIND_NAMES`), each a style of the kit. */
-export type BridgeStyle = 'stone' | 'timber' | 'rope';
+/** The bridge kinds (`BRIDGE_KIND_NAMES`), each a style of the kit, and the paths' ford. */
+export type BridgeStyle = 'stone' | 'timber' | 'rope' | 'ford';
 
 export interface BridgeLine {
   /** Unit directions along the deck centerline, at least two. */
@@ -691,11 +695,60 @@ export interface BridgeKitStyle {
   place: (path: DeckPath, line: BridgeLine) => Placement[];
 }
 
+/**
+ * A ford's stones (WP-2.6, P-016): a stride apart, their line riding `rise` m above
+ * the water (the record bakes it into the stones' deck, `fordRecords`), so the water
+ * breaks over their tops. Tuning values.
+ */
+export const FORD = {
+  stride: 0.8,
+  rise: 0.06,
+  /** Each stone's scale between these, by its own index's hash. */
+  scale: [0.75, 1.15] as const,
+};
+
+/** A small hash of `i` and `salt` in [0, 1): the stones' jitters, index-seeded, no stream. */
+const fordHash = (i: number, salt: number): number => {
+  let x = Math.imul(i + 1, 0x9e3779b1) ^ salt;
+  x = Math.imul(x ^ (x >>> 15), 0x85ebca6b);
+  return ((x >>> 0) % 4096) / 4096;
+};
+
+/**
+ * A footpath's ford: flat stones along the crossing's line — the water's surface a
+ * touch above the bed, from the record — a stride apart, each turned a little and
+ * scaled by its own index's hash, so the water breaks over their tops and the same
+ * ford stands whatever rebuilds it. A trail fords with nothing (P-016); its mark is
+ * the streak through the water.
+ */
+function placeFord(path: DeckPath): Placement[] {
+  const out: Placement[] = [];
+  const L = path.length;
+  const n = Math.max(1, Math.round(L / FORD.stride));
+  for (let i = 0; i <= n; i++) {
+    const s = (L * i) / n;
+    const { u, fh, r } = path.frame(s);
+    const turn = (fordHash(i, 0x51) - 0.5) * 0.7;
+    const scale = FORD.scale[0] + (FORD.scale[1] - FORD.scale[0]) * fordHash(i, 0xa7);
+    const cos = Math.cos(turn);
+    const sin = Math.sin(turn);
+    out.push({
+      model: 'bridge-step-stone',
+      at: path.point(s),
+      x: fh.clone().scale(cos).addScaled(r, sin).scale(scale),
+      y: u.clone().scale(scale),
+      z: r.clone().scale(cos).addScaled(fh, -sin).scale(scale),
+    });
+  }
+  return out;
+}
+
 /** The kit's kinds: a new kind is an entry here and its specs in `src/data/models/`. */
 export const BRIDGE_KIT: Record<BridgeStyle, BridgeKitStyle> = {
   stone: { width: STONE.width, place: placeStone },
   timber: { width: TIMBER.width, place: placeTimber },
   rope: { width: ROPE.width, place: placeRope },
+  ford: { width: () => 1, place: placeFord },
 };
 
 /** The kit parts of a structure, in the planet frame (m from the planet's center). */

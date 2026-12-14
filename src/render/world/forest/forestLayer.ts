@@ -1490,13 +1490,13 @@ export class ForestLayer {
    */
   setInfrastructure(scene: InfraScene | null): void {
     // A planned town clears trees where it builds, and its roads; its woods and parks keep
-    // theirs. Unplanned towns clear their cores as before.
+    // theirs. Unplanned towns clear their cores as before. A path thins the trees in its
+    // band (WP-2.6): the ones its hash picks go, the rest stand in the cover over the line.
     this.clearings = scene
       ? (d, extra = 0) => {
           const built = this.cityBuilt?.(d) ?? null;
-          return built === null
-            ? scene.isClear(d, false, extra)
-            : built || scene.isClear(d, true, extra);
+          if (built !== null) return built || scene.isClear(d, true, extra);
+          return scene.isClear(d, false, extra) || scene.thinnedTree(d);
         }
       : undefined;
     this.habitability = scene

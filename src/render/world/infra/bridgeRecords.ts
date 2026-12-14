@@ -3,10 +3,15 @@
  *
  * - one per river crossing (the run of `Bridge` points around it), of the kind
  *   `crossingKind` gives: a matched network bridge's, rope over a local road's
- *   deep gorge, else the kind rule's for its span and its road's class;
+ *   deep gorge, else the kind rule's for its span and its road's class — and a
+ *   footpath's footbridge over a stream wider than the ford width (WP-2.6, P-016)
+ *   is the rope style at a walk's width, flagged `foot`, with no name of its own;
  * - one per valley bridge (`archSites`: runs of `Arches` points), stone arches or
  *   rope, cut into pieces of at most `ARCH_PIECE` m so each can be culled and built
  *   on its own, every piece carrying its site's span, height, arches and name.
+ *
+ * The paths' fords (`fordRecords`, WP-2.6) ride the same kit from the bridge layer:
+ * a footpath's stepping stones across a stream it wades, drawn by the 'ford' style.
  *
  * Each run takes its neighbors on the ground at both ends, so the deck meets the
  * formation. A line carries its bridge's arches and span and whether it crosses a
@@ -21,10 +26,12 @@ import {
   structureRuns,
 } from '../../../world/networks/alignments';
 import type { Alignments, NetworkBridges } from '../../../world/networks/alignments';
-import { CLASS_KEYS, CROSSING_FIELDS, UNROUTED } from '../../../world/networks/link';
+import { CLASS_KEYS, CROSSING_FIELDS, NETWORK, UNROUTED } from '../../../world/networks/link';
 import { FORMATION_HALF_WIDTH } from '../../../world/networks/pieces';
+import { CROSSING_TUNING } from '../../../world/networks/riverCrossings';
 import { BRIDGE_KIND_NAMES, BridgeKind } from '../../../world/graph/graph';
 import { archCount } from '../../../world/graph/bridges';
+import { FORD } from './bridgeKit';
 import type { BridgeLine, BridgeStyle } from './bridgeKit';
 
 /** Longest piece of a valley bridge built as one mesh (m). */
@@ -48,6 +55,12 @@ export interface BridgeRecord {
   arches: number;
   /** Its name, where it has one (network bridges and valley bridges given names). */
   name: string;
+  /**
+   * A footpath's footbridge (WP-2.6): drawn by the kit as a rope bridge at a walk's width,
+   * but no road's structure — no name, no place in the roads' list (the paths' places come
+   * with their own, part F).
+   */
+  foot?: boolean;
 }
 
 function lineOf(al: Alignments, k: number, i0: number, i1: number, style: BridgeStyle): BridgeLine {
@@ -104,6 +117,31 @@ export function bridgeRecords(al: Alignments, nb: NetworkBridges | null = null):
       }
     }
     if (!best) continue;
+    // A path's crossing is a footpath's footbridge (WP-2.6, P-016): a rope bridge at a
+    // walk's width — the kit's plank deck, hand ropes and gates — never a road's structure.
+    // A trail wades every stream and a footpath the narrow ones (the fords, `fordRecords`),
+    // so only a footbridge leaves a Bridge run to find here.
+    if (al.network[k] === NETWORK.Path) {
+      const span = al.crossings[o + 6]!;
+      const line = {
+        ...lineOf(al, k, best[0], best[1], styleOf(BridgeKind.Rope)),
+        span,
+        river: true,
+      };
+      out.push({
+        line,
+        crossing: c,
+        site: -1,
+        kind: BridgeKind.Rope,
+        span,
+        height: al.crossings[o + 9]!,
+        arches: 0,
+        name: '',
+        foot: true,
+        ...measure(line, R),
+      });
+      continue;
+    }
     const kind = crossingKind(al, c, al.cls[Math.min(best[1], best[0] + 1)] === main, nb);
     const span = al.crossings[o + 6]!;
     const b = nb ? al.crossingBridge[c]! : -1;
@@ -151,5 +189,97 @@ export function bridgeRecords(al: Alignments, nb: NetworkBridges | null = null):
       }
     }
   });
+  return out;
+}
+
+/** A stream narrower than this (m) needs no stones: the path hops it. */
+const FORD_MIN_WIDTH = 1.2;
+/** Step of the stones' chord across (m); the deck path resamples it anyway. */
+const FORD_CHORD = 1;
+
+/** A footpath's ford (WP-2.6, P-016): stepping stones along a waded crossing's line. */
+export interface FordRecord {
+  /** The stones' line: style 'ford', its deck the water's surface at the crossing. */
+  line: BridgeLine;
+  center: Vec3d;
+  /** Length of the stones' line (m). */
+  length: number;
+  /** The stream's width where the path crosses (m). */
+  span: number;
+}
+
+/**
+ * The paths' fords: every crossing a footpath wades — a stream up to the ford width
+ * (`CROSSING_TUNING.fordWidth`; wider, it takes a footbridge in `bridgeRecords`) and at
+ * least `FORD_MIN_WIDTH` m wide, so a hop stays a hop. A trail wades with nothing
+ * (P-016). The stones' line is a chord across the crossing — the record's own point
+ * along the path's direction there, out to the stream's width and a step beyond: the
+ * stored points are thinned too far apart to follow, and a ford crosses straight. Its
+ * deck is the water's surface (the crossing's deck less its height over the water)
+ * plus the stones' rise, so the water breaks over their tops; at the water's edge the
+ * bank stands at the water's own height, so the chord meets the ground at both ends.
+ */
+export function fordRecords(al: Alignments): FordRecord[] {
+  const R = al.radius;
+  const out: FordRecord[] = [];
+  const foot = CLASS_KEYS.indexOf('footpath');
+  const p = new Vec3d();
+  const q = new Vec3d();
+  const a = new Vec3d();
+  const b = new Vec3d();
+  for (let c = 0; c < al.crossingLink.length; c++) {
+    const k = al.crossingLink[c]!;
+    if (al.network[k] !== NETWORK.Path) continue;
+    const o = c * CROSSING_FIELDS;
+    const width = al.crossings[o + 5]!;
+    if (al.cls[al.offsets[k]!] !== foot) continue;
+    if (width < FORD_MIN_WIDTH || width > CROSSING_TUNING.fordWidth) continue;
+    p.set(al.crossings[o + 1]!, al.crossings[o + 2]!, al.crossings[o + 3]!);
+    // The path's nearest stored point, for the chord's bearing: the record's own
+    // points are thinned too far apart to trace the crossing with.
+    const e = al.offsets[k + 1]!;
+    let near = al.offsets[k]!;
+    let bestD = Infinity;
+    for (let i = al.offsets[k]!; i < e; i++) {
+      alignedPoint(al, k, i, q);
+      const d = q.distanceTo(p);
+      if (d < bestD) {
+        bestD = d;
+        near = i;
+      }
+    }
+    alignedPoint(al, k, Math.max(al.offsets[k]!, near - 1), a);
+    alignedPoint(al, k, Math.min(e - 1, near + 1), b);
+    const t = b.sub(a);
+    if (t.length() < 1e-12) continue;
+    t.normalize();
+    // The water's surface at the crossing: the record's deck less its height over the
+    // water (`crossingDeck` writes both), so the stones break the water, not the bed.
+    const surface = al.crossings[o + 7]! - al.crossings[o + 9]!;
+    const half = width / 2 + 1.2;
+    const points: Vec3d[] = [];
+    const deck: number[] = [];
+    const ground: number[] = [];
+    for (let u = -half; u <= half + 1e-9; u += FORD_CHORD) {
+      points.push(
+        p
+          .clone()
+          .addScaled(t, u / R)
+          .normalize(),
+      );
+      deck.push(surface + FORD.rise);
+      ground.push(surface);
+    }
+    const line: BridgeLine = {
+      points,
+      deck,
+      ground,
+      width: 2 * FORMATION_HALF_WIDTH.footpath,
+      style: 'ford',
+      span: width,
+      river: true,
+    };
+    out.push({ line, span: width, ...measure(line, R) });
+  }
   return out;
 }

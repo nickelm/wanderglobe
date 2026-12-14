@@ -202,11 +202,19 @@ export const ROAD_WIDTH: readonly number[] = [8, 5];
 /**
  * Road surfaces. Between towns (`RoadNetwork.surface`, set with the class) main roads are
  * packed gravel and local roads dirt, both in the color of the soil they cross; `Paved` is
- * cobbles, laid by the renderer on the stretches near towns and cities.
+ * cobbles, laid by the renderer on the stretches near towns and cities. `Footpath` and
+ * `Trail` (WP-2.6) are no road's: a path's mark in the terrain shader carries its class as
+ * its surface, worn earth for a footpath and a faint, broken streak for a trail.
  */
-export const RoadSurface = { Paved: 0, Gravel: 1, Dirt: 2 } as const;
+export const RoadSurface = { Paved: 0, Gravel: 1, Dirt: 2, Footpath: 3, Trail: 4 } as const;
 export type RoadSurface = (typeof RoadSurface)[keyof typeof RoadSurface];
-export const ROAD_SURFACE_NAMES: readonly string[] = ['paved', 'gravel', 'dirt'];
+export const ROAD_SURFACE_NAMES: readonly string[] = [
+  'paved',
+  'gravel',
+  'dirt',
+  'footpath',
+  'trail',
+];
 
 /**
  * A road network as polylines through coarse-cell centers. Polylines meet at
@@ -232,6 +240,38 @@ export interface RoadNetwork {
   traffic: Float32Array;
   /** Route (index into `WorldGraph.routes`) each polyline belongs to, or −1. */
   route: Int32Array;
+}
+
+/**
+ * Kinds of path (D-066): the footpath, walked earth a person made, and the game
+ * trail, the track animals keep. Both edit no terrain: they are surface marks.
+ */
+export const PathClass = { Footpath: 0, Trail: 1 } as const;
+export type PathClass = (typeof PathClass)[keyof typeof PathClass];
+export const PATH_CLASS_NAMES: readonly string[] = ['footpath', 'game trail'];
+
+/**
+ * The path network (paths.ts): footpaths and game trails as two-point
+ * polylines, like the tracks — topology until aligned, so its points are its
+ * ends and need not be cell centers.
+ */
+export interface PathNetwork {
+  count: number;
+  /** Point range of link k: always exactly [2k, 2k + 2). */
+  offsets: Uint32Array;
+  cells: Int32Array;
+  points: Float64Array;
+  /** PathClass per link. */
+  pathClass: Uint8Array;
+}
+
+/** Mill sites (D-581): where a settlement's plan would put its mill. */
+export interface MillSites {
+  count: number;
+  /** Unit direction of each site, xyz interleaved. */
+  points: Float64Array;
+  /** The settlement each mill serves. */
+  settlement: Int32Array;
 }
 
 /** Kinds of route: named pass and coast roads. */
@@ -537,6 +577,19 @@ export interface WorldGraph {
    * points need not be cell centers.
    */
   tracks: RoadNetwork;
+  /**
+   * Footpaths and game trails (paths.ts, WP-2.6, D-066): two-point polylines,
+   * topology only, for the fine routing to align where the player walks and
+   * the map's closest band to draw. They edit no terrain (D-066); their
+   * crossings are fords and footbridges, decided when they are aligned.
+   */
+  paths: PathNetwork;
+  /**
+   * Mill sites (D-581): the streamside spot each spur ends at, one per
+   * settlement on a stream (two for a city), where the plan's own rule
+   * would place its mill.
+   */
+  mills: MillSites;
   bridges: BridgeList;
   /** Crossing sites on the rivers that need bridges. */
   crossings: CrossingList;
@@ -626,6 +679,13 @@ export function graphBuffers(g: WorldGraph): ArrayBuffer[] {
   out.push(g.habitability.buffer);
   out.push(...roadBuffers(g.roads), ...bridgeBuffers(g.bridges), ...featureBuffers(g.features));
   out.push(...roadBuffers(g.tracks));
+  out.push(
+    g.paths.offsets.buffer,
+    g.paths.cells.buffer,
+    g.paths.points.buffer,
+    g.paths.pathClass.buffer,
+  );
+  out.push(g.mills.points.buffer, g.mills.settlement.buffer);
   const cr = g.crossings;
   out.push(cr.cells.buffer, cr.points.buffer, cr.score.buffer, cr.riverWidth.buffer);
   const rt = g.routes;

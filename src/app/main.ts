@@ -1234,7 +1234,8 @@ async function main(): Promise<void> {
         buildScreen.done(phase, 'skipped (align=0): coarse roads, no corridors');
         return null;
       }
-      const tasks = linkTasks(gw.graph, params.radius);
+      // The paths route eagerly with the roads (D-582): one stage, one record.
+      const tasks = linkTasks(gw.graph, params.radius, { paths: true });
       // ?alignWorkers=n sets the pool's size, for measuring (WP-1.5); the default caps it at 8 (D-085).
       const wanted = Math.floor(Number(query.get('alignWorkers')));
       const pool =
@@ -1280,10 +1281,10 @@ async function main(): Promise<void> {
           profile: (plan, tiles) => pool.profile(plan, tiles),
           onProgress: (f, done, total) =>
             status(
-              `aligning roads: ${done} of ${total} links`,
+              `aligning roads and paths: ${done} of ${total} links`,
               f,
               phase,
-              `aligning ${total} roads`,
+              `aligning ${total} roads and paths`,
             ),
           cancelled: () => token !== generation,
         });

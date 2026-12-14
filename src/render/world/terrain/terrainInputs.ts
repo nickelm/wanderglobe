@@ -103,6 +103,9 @@ export interface TerrainInputs {
   riverCount: F;
   roadStart: F;
   roadCount: F;
+  /** The tile's path list (WP-2.6): the marks' own tables, beside the roads'. */
+  pathStart: F;
+  pathCount: F;
   tunnelStart: F;
   tunnelCount: F;
   lightStart: F;
@@ -182,6 +185,8 @@ export function meshInputs(prefix: string): TerrainInputs {
     riverCount: objectUniform('riverCount') as F,
     roadStart: objectUniform('roadStart') as F,
     roadCount: objectUniform('roadCount') as F,
+    pathStart: objectUniform('pathStart') as F,
+    pathCount: objectUniform('pathCount') as F,
     tunnelStart: objectUniform('tunnelStart') as F,
     tunnelCount: objectUniform('tunnelCount') as F,
     lightStart: objectUniform('lightStart') as F,
@@ -190,7 +195,7 @@ export function meshInputs(prefix: string): TerrainInputs {
 }
 
 /** vec4s per instance in the shared grid's instance buffer (`packInstance`). */
-export const INSTANCE_VEC4S = 6;
+export const INSTANCE_VEC4S = 7;
 /** vec4s per face in the frame buffer: anchor (u, v), anchor − eye, wave origin. */
 export const FRAME_VEC4S = 3;
 
@@ -267,6 +272,7 @@ export function cutInputs(
   const meta = inst(1);
   const ranges = inst(4);
   const ranges2 = inst(5);
+  const ranges3 = inst(6);
   const flat = <T extends Node>(n: T, name: string) =>
     varying(n, `${prefix}${name}`).setInterpolation(InterpolationSamplingType.FLAT) as unknown as T;
   const face = int(key.x);
@@ -329,6 +335,8 @@ export function cutInputs(
   ) as V4;
   const rangesA = flat(ranges, 'RangesA');
   const rangesB = flat(ranges2, 'RangesB');
+  // The paths' list (WP-2.6) rides a third flat vec4; its zw stays spare.
+  const rangesC = flat(ranges3, 'RangesC');
   // The strata word (CUT_STRATA; WP-2.74): s as a signed fixed point in 23 bits, the code above.
   const strataWord = (v: I) => word(v, CUT_STRATA);
   const strataS = (w: Node<'uint'>) => {
@@ -446,6 +454,8 @@ export function cutInputs(
     riverCount: rangesA.y as F,
     roadStart: rangesA.z as F,
     roadCount: rangesA.w as F,
+    pathStart: rangesC.x as F,
+    pathCount: rangesC.y as F,
     tunnelStart: rangesB.x as F,
     tunnelCount: rangesB.y as F,
     lightStart: rangesB.z as F,
