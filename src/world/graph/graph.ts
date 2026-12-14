@@ -202,11 +202,19 @@ export const ROAD_WIDTH: readonly number[] = [8, 5];
 /**
  * Road surfaces. Between towns (`RoadNetwork.surface`, set with the class) main roads are
  * packed gravel and local roads dirt, both in the color of the soil they cross; `Paved` is
- * cobbles, laid by the renderer on the stretches near towns and cities.
+ * cobbles, laid by the renderer on the stretches near towns and cities. `Footpath` and
+ * `Trail` (WP-2.6) are no road's: a path's mark in the terrain shader carries its class as
+ * its surface, worn earth for a footpath and a faint, broken streak for a trail.
  */
-export const RoadSurface = { Paved: 0, Gravel: 1, Dirt: 2 } as const;
+export const RoadSurface = { Paved: 0, Gravel: 1, Dirt: 2, Footpath: 3, Trail: 4 } as const;
 export type RoadSurface = (typeof RoadSurface)[keyof typeof RoadSurface];
-export const ROAD_SURFACE_NAMES: readonly string[] = ['paved', 'gravel', 'dirt'];
+export const ROAD_SURFACE_NAMES: readonly string[] = [
+  'paved',
+  'gravel',
+  'dirt',
+  'footpath',
+  'trail',
+];
 
 /**
  * A road network as polylines through coarse-cell centers. Polylines meet at

@@ -60,7 +60,7 @@ import {
   regroundPlan,
   renderDetailNoise,
 } from '../src/world/networks/fineGround';
-import { taskRivers } from '../src/world/networks/riverCrossings';
+import { CROSSING_TUNING, taskRivers } from '../src/world/networks/riverCrossings';
 import { Vec3d } from '../src/core/vec3d';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { RIVER_SEGMENT_FIELDS, RiverIndex } from '../src/world/riverIndex';
@@ -306,6 +306,28 @@ it('aligns the network of a world', async () => {
       `networks: ${roadLinks} road links, ${pathLinks} path links riding the record (D-582), ` +
         `${pathCauseways} causeways on them (0: a path edits no ground)`,
     );
+    // The paths' crossings (WP-2.6 part D): each a ford under the ford width, a
+    // footbridge over it, or a trail's bare wade, at its own place.
+    for (let c = 0; c < al.crossingLink.length; c++) {
+      const k = al.crossingLink[c]!;
+      if (al.network[k] !== NETWORK.Path) continue;
+      const o = c * CROSSING_FIELDS;
+      const width = al.crossings[o + 5]!;
+      const p = new Vec3d(al.crossings[o + 1]!, al.crossings[o + 2]!, al.crossings[o + 3]!);
+      const lat = (Math.asin(p.y) / DEG).toFixed(4);
+      const lon = (Math.atan2(p.x, p.z) / DEG).toFixed(4);
+      const foot = al.cls[al.offsets[k]!] === CLASS_KEYS.indexOf('footpath');
+      const kind = !foot
+        ? 'wade (a trail)'
+        : width > CROSSING_TUNING.fordWidth
+          ? 'footbridge'
+          : 'ford';
+      console.log(
+        `path crossing ${c}: ${kind}, ${width.toFixed(0)} m wide, at ${lat}, ${lon}, ` +
+          `water ${(al.crossings[o + 7]! - al.crossings[o + 9]!).toFixed(0)} m, ` +
+          `deck ${al.crossings[o + 7]!.toFixed(0)} m`,
+      );
+    }
   }
   const m = matchBridges(al, { road: built.graph.bridges });
   {

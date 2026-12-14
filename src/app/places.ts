@@ -424,7 +424,7 @@ function bridgePlaces(w: PlaceWorld): { kind: PlaceKind; place: Omit<Place, 'kin
   }
   const chosen = [
     ...[...pieces].sort((a, b) => a[0] - b[0]).map(([, l]) => l[Math.floor((l.length - 1) / 2)]!),
-    ...records.filter((r) => r.crossing >= 0),
+    ...records.filter((r) => r.crossing >= 0 && !r.foot),
   ];
   return chosen.map((r) => {
     const v = bridgeView(r, R);

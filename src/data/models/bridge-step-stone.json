@@ -1,0 +1,18 @@
+{
+  "name": "Stepping stone (0.72 m along x, its top at y = 0.12)",
+  "class": "building",
+  "ground": false,
+  "groups": {
+    "stone": "stone"
+  },
+  "parts": [
+    {
+      "type": "blob",
+      "group": "stone",
+      "center": [0, 0.02, 0],
+      "radius": [0.36, 0.1, 0.25],
+      "jitter": 0.28,
+      "seed": 61
+    }
+  ]
+}
