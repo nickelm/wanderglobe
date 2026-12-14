@@ -1,0 +1,75 @@
+/**
+ * Renders the biome reference shots of docs/art-references/biome-shots.json headless (three's
+ * WebGPURenderer on Dawn; on a machine without a GPU, lavapipe: `apt-get install -y
+ * mesa-vulkan-drivers`) at 2560 × 1080, with the world's seed, each shot's day, local time and
+ * weather fixed by the JSON and no UI, into docs/art-references/renders/<biome>-<shot>.png.
+ *
+ *   node tools/biomeShots.capture.mjs [id-or-word …]
+ *   env: W, H (2560 × 1080), MSAA (4, as the app; 0 for none), BATCH (shots per renderer run,
+ *        2: a failure loses at most one biome), OUT (docs/art-references/renders), any other
+ *        switch of tools/render.preview.ts (QUALITY, POST=0, …) passes through.
+ *
+ * Each batch runs `tools/render.preview.ts` with VIEWS=biomeshots and BIOME_SHOTS_ONLY; the
+ * world comes from the tools' disk cache after the first run. Prints a line per shot (ok, or
+ * failed with the log's tail) and writes renders/capture-log.json.
+ */
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const jsonFile = process.env.BIOME_SHOTS ?? join(root, 'docs', 'art-references', 'biome-shots.json');
+const list = JSON.parse(readFileSync(jsonFile, 'utf8'));
+const outDir = process.env.OUT ?? join(root, 'docs', 'art-references', 'renders');
+mkdirSync(outDir, { recursive: true });
+const words = process.argv.slice(2);
+const shots = list.shots.filter((s) => words.length === 0 || words.some((w) => s.id.includes(w)));
+const batch = Number(process.env.BATCH ?? 2);
+const scratch = mkdtempSync(join(tmpdir(), 'biome-shots-'));
+const results = [];
+
+for (let i = 0; i < shots.length; i += batch) {
+  const ids = shots.slice(i, i + batch).map((s) => s.id);
+  const t0 = Date.now();
+  const run = spawnSync(
+    'npx',
+    ['vitest', 'run', 'tools/render.preview.ts', '--config', 'vitest.tools.config.ts'],
+    {
+      cwd: root,
+      encoding: 'utf8',
+      maxBuffer: 256 * 1024 * 1024,
+      env: {
+        ...process.env,
+        SEED: list.seed,
+        VIEWS: 'biomeshots',
+        BIOME_SHOTS: jsonFile,
+        BIOME_SHOTS_ONLY: ids.join(','),
+        W: process.env.W ?? String(list.width),
+        H: process.env.H ?? String(list.height),
+        MSAA: process.env.MSAA ?? '4',
+        OUT: scratch,
+      },
+    },
+  );
+  const log = `${run.stdout ?? ''}\n${run.stderr ?? ''}`;
+  for (const id of ids) {
+    const made = join(scratch, `render-${list.seed}-${id}.png`);
+    const ok = existsSync(made);
+    if (ok) renameSync(made, join(outDir, `${id}.png`));
+    const tail = ok
+      ? ''
+      : log
+          .split('\n')
+          .filter((l) => /error|fail|skipped/i.test(l))
+          .slice(-6)
+          .join('\n');
+    results.push({ id, ok, seconds: Math.round((Date.now() - t0) / 1000), ...(ok ? {} : { log: tail }) });
+    console.log(`${ok ? 'ok    ' : 'FAILED'} ${id}${ok ? '' : `\n${tail}`}`);
+  }
+}
+writeFileSync(join(outDir, 'capture-log.json'), `${JSON.stringify(results, null, 2)}\n`);
+const failed = results.filter((r) => !r.ok);
+console.log(`${results.length - failed.length} of ${results.length} shots rendered into ${outDir}`);
+process.exitCode = failed.length ? 1 : 0;
