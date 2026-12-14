@@ -850,6 +850,8 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
               for (const s of [30, 60, 100, 150, 250, 400])
                 for (const side of [-0.3, 0, 0.3])
                   if (covered(offsetPoint(p, hd + side, s, 0, R))) cov++;
+            // Under the trees a skyline over the horizon is a bank in the face.
+            if (forestBiome && sky > 2 * DEG) continue;
             const score = -sky / DEG + 2 * same + cov;
             if (!best || score > best.score) best = { head: hd, sky, score };
           }
