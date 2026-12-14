@@ -3382,7 +3382,7 @@ The fade: 0 within 10 m of a pin and full at 40 m for great and cart roads; 0 wi
 
 ## Decisions on WP-2.94b, the settle pass and the edit pages
 
-### D-576 · 2026-12-14 · open · The fade before a mouth: where the bank is plain, and what fades
+### D-576 · 2026-12-14 · holds · The fade before a mouth: where the bank is plain, and what fades
 
 **Question.** D-572 (f) fades a road's organic shape to the plain bank over the last 30 m before a mouth's cone. Where does the plain stretch begin, and what fades with the shape: the age's longer runs (D-573), the reach the shape grew?
 
@@ -3394,7 +3394,9 @@ The fade: 0 within 10 m of a pin and full at 40 m for great and cart roads; 0 wi
 
 **Recommendation.** (a); the remaining steps at seed 4's `portal46` and seed 7's link 714 are legs meeting in plan, the router's (D-571 (1)), and the portals' spikes WP-2.96's and WP-2.97's (D-575).
 
-### D-577 · 2026-12-14 · open · The rest of WP-2.94b in parts
+**Decided** 2026-12-14 (Niklas: "Signed off. Let's proceed. I am going with your recommendations."). Holds as recommended: (a).
+
+### D-577 · 2026-12-14 · holds · The rest of WP-2.94b in parts
 
 **Question.** The rest of WP-2.94b is the settle pass on the GPU, the residual pages read by three twins, the stack and pages stored with the world, and a version bump. Is it one sitting, and can it be built as written?
 
@@ -3404,7 +3406,9 @@ The fade: 0 within 10 m of a pin and full at 40 m for great and cart roads; 0 wi
 
 **Recommendation.** (a), parts 3 and 4 after D-578 and D-579.
 
-### D-578 · 2026-12-14 · open · The settle pass's figures, and the pages' budget
+**Decided** 2026-12-14 (Niklas: "Signed off. Let's proceed. I am going with your recommendations."). Holds as recommended: (a), parts 3 and 4 within WP-2.94b, each handed over alone.
+
+### D-578 · 2026-12-14 · holds · The settle pass's figures, and the pages' budget
 
 **Question.** P-042: 20 iterations of thermal settling to the material's repose and 5 of diffusion on fresh fill, on a 1 m raster round every earthwork deeper than 1 m, the formation and the channels held, stored as int8 decimeters within D-500's 40 MB and at most 8 s a world. Which repose before WP-2.95 gives each bank its rock, where does the pass stop, and how do the pages fit?
 
@@ -3414,13 +3418,17 @@ The fade: 0 within 10 m of a pin and full at 40 m for great and cart roads; 0 wi
 
 **Recommendation.** (b) with (d): the pass settles what the analytic shapes leave sharp and moves no bank off its design run until WP-2.95 knows its rock; measured again with the study before part 3 is built, the time judged on the G14.
 
-### D-579 · 2026-12-14 · open · A GPU bake and the same world on every machine
+**Decided** 2026-12-14 (Niklas: "Signed off. Let's proceed. I am going with your recommendations."). Holds as recommended: (b) with (d), measured again with the study before part 3 is built; the time judged on the G14; D-500's budget revisited with the compressed figures.
+
+### D-579 · 2026-12-14 · holds · A GPU bake and the same world on every machine
 
 **Question.** Rule 5: the same seed gives the same world on every machine. The settle pass runs on the GPU and is stored as int8 decimeters; float32 arithmetic differs between adapters (fused multiply-adds, the order of the operations), and a residual near half a decimeter can round either way.
 
 **Options.** (a) Accept a decimeter's difference at a cell between machines (the world is stored where it was baked, and no world is shared between machines yet). (b) The pass in fixed point (heights in millimeters as i32, the transfers in integers), its input the stack's heights rounded to the millimeter: the same bits wherever the inputs agree, which the GPU twin's own heights (within 2 mm of the CPU's) still do not guarantee. (c) The pass on the CPU in the worker pool: exact, far over 8 s at 1 m.
 
 **Recommendation.** (a) until worlds are shared, recorded in `docs/world-design.md` as the one place a world's stored ground may differ between machines; (b) if a shared world comes.
+
+**Decided** 2026-12-14 (Niklas: "Signed off. Let's proceed. I am going with your recommendations."). Holds as recommended: (a) until worlds are shared, recorded in `docs/world-design.md`; (b) if a shared world comes.
 
 ### D-556 · 2026-12-12 · holds · The forest lattices: spacing, jitter, one lattice over the face
 
