@@ -1964,20 +1964,33 @@ ${
     if (h > 0.0 && biomeOut <= ${Biome.SeaIce}u) { biomeOut = ${Biome.Savanna}u; }
   }
   if (h > 0.0 && fertile > 0.0) {
-    // Dry biomes turn green; the corridor's inner part is wooded in clumps. The gate is
-    // aridity or a dry-country cell biome (P-038, D-303): savanna always, and since WP-2.60
-    // grassland and shrubland too, so the gallery runs the dry country's rivers. The groves
-    // keep the tree line's cut and stay out of lakes.
+    // The green paint along the dry country's rivers (P-038, D-303): the gate is aridity
+    // or a dry-country cell biome — savanna always, and since WP-2.60 grassland and
+    // shrubland too — and it turns the corridor green.
     let dry = smoothstep(0.3, 0.7, masks.x)
       + select(0.0, 1.0, biomeOut == ${Biome.Savanna}u)
       + select(0.0, 1.0, biomeOut == ${Biome.TemperateGrassland}u)
       + select(0.0, 1.0, biomeOut == ${Biome.Shrubland}u);
     if (dry > 0.0 && fertile > 0.5) {
       biomeOut = ${Biome.TemperateGrassland}u;
+    }
+    // The grove-likelihood gradient (WP-2.109, D-568, amending D-303): in every marginal
+    // biome — the dry country above, whatever the biome where aridity alone rules, and the
+    // open and sparse woods: wetland, moorland, tundra and alpine, where the tree line
+    // still allows trees — the riverside woods rise with nourishment, a gradient of the
+    // corridor's fertility from the bank out to the belt's edge rather than a gate at the
+    // corridor's inner half: groved in clumps by their own noise, thinned by the river's
+    // own cover, kept under the tree line and out of the lakes.
+    let marginal = dry
+      + select(0.0, 1.0, biomeOut == ${Biome.Wetland}u)
+      + select(0.0, 1.0, biomeOut == ${Biome.Moorland}u)
+      + select(0.0, 1.0, biomeOut == ${Biome.Tundra}u)
+      + select(0.0, 1.0, biomeOut == ${Biome.Alpine}u);
+    if (marginal > 0.0) {
       let groves = smoothstep(0.1, 0.4, noise3(d * (R / 450.0) + vec3f(1.0, 9.0, 4.0), 0u));
       forest = max(
         forest,
-        0.6 * groves * smoothstep(0.6, 1.0, fertile) * (1.0 - riverCover) * tlCut
+        0.6 * groves * smoothstep(0.05, 0.9, fertile) * (1.0 - riverCover) * tlCut
           * select(1.0, 0.0, h < lakeLevel),
       );
     }
