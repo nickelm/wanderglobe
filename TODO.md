@@ -213,6 +213,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - WP-2.83 to WP-2.84: `wp-2.83-interiors`, the tunnels' interiors — the floors' kit layers, the interior dressing, and the observer's underground collision riding along (Niklas, 2026-12-10, after the WP-2.82 handover), 2026-12-10.
 - WP-2.94b, D-576: `claude/vigilant-bohr-26kl2c`, the settle pass and the edit pages (WP-2.94b, D-492), 2026-12-14.
 - D-577 to D-580: `claude/vigilant-bohr-26kl2c`, the settle pass and the edit pages (WP-2.94b) and the 30 m fade before a mouth, 2026-12-14.
+- D-581, D-582: `wp-2.6-footpaths`, the footpaths' missing destinations — dens, springs, shrines, farmsteads — deferred to phase 3 as director-controlled nudges (Niklas, 2026-12-14), 2026-12-14.
 
 ## Known Gaps
 
