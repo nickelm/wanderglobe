@@ -3274,6 +3274,44 @@ The fade: 0 within 10 m of a pin and full at 40 m for great and cart roads; 0 wi
 
 **Decided** 2026-12-13 (Niklas: "Yes, please go ahead. Signing off and merging, proceed!"). Holds as recommended: (a), the same runs in the CPU twin, in a small package before WP-2.97.
 
+## Decisions on WP-2.93b, a road holds its own design where corridors meet
+
+### D-569 · 2026-12-14 · open · The beds' hold: where in the stack a road holds its own design
+
+**Question.** D-563 (b) asks that within a corridor's own half-width its design take priority over any other corridor's reach, so a road never sits off its design for another road's bank. Where in the stack's order (P-042, Rule 12: landform, formations, grading, holds, protection) does that hold stand, and how far does it reach?
+
+**Today** (WP-2.93b, `stack.ts`, `BED`; the figures are tuning values). Every corridor and mouth cone is a **bed** (`EditOperator.bed`, word 17 of its record). Once the formations below the pads' priority (16, `BED.top`) are painted, the beds paint over that ground by priority as the formations do: a bed's weight is 1 within its half-width beside its spline, easing to 0 over 3 m beyond it (`BED.fade`) and over 3 m past a road's free end, where the road goes on as a bore, a bridge or another corridor; a mouth's cone holds on past its apex to the face (`bed: 'runOn'`; with the free end's fade, a main road crossing 24 m over seed 27's portal 40 showed through at the face, 9.2 m off the floor). Its target is the operator's own (its design within the half-width, its banks beyond). The pads still paint over the beds, and the grading, the bores' holds and the channels' protection follow as before: no channel is raised and no bore's cover breached on the four seeds. Where one corridor acts alone, or within one corridor's own branches (D-518's medial blend), the beds change nothing (a test holds a winding road to its old surface within 10⁻⁹ m). The beds are carried through the formations' walk as one affine map of the ground, in the CPU twin, the walk and the flat walk alike, so the walk stays one pass, no operator's reach grows, and WP-2.92a's culling and work bound stand unchanged; the cost of the edited tiles is within the machine's drift (GPU −15 to +6%, CPU twin −11 to +4% on the four seeds, `tools/edits.cost.preview.ts`).
+
+**Measured** (`tools/edits.report.preview.ts`, WP-2.93a's records; road more than 1 m off its design, m of centerline, before → after): at junctions 6,936 → 611, 7,002 → 1,082, 4,374 → 1,539 and 4,836 → 1,799 on seeds 1983, 4, 27 and 7 (WP-2.93's 2,223, 2,708, 2,523 and 2,944 before WP-2.93a); at mouths 1,680 → 502, 390 → 176, 294 → 130, 614 → 34; elsewhere 9,759 → 3,354, 10,292 → 1,741, 4,595 → 2,080, 11,883 → 3,160. The price: where a bed meets another road's bank or bed at a different height the ground turns over its 3 m fade, steeper than a bank (spikes 441 → 480, 322 → 346, 55 → 66, 266 → 283), and what remains is D-571's.
+
+**Options.** (a) As built: the beds at the end of the formations, below the pads. (b) The beds as an operator of layer 4 (the holds), after the grading: the mouths' terraform could no longer cut a neighbor's bed, but layer 4 combines by min and max on its input, and a bed's set would meet the bores' raise there (a road over a bore must give way to its cover). (c) A bed's design over another's banks only at its own priority or above (no hold over a higher class's bank): the junction stretches of a minor road stay off where a major road's bank reaches.
+
+**Recommendation.** (a).
+
+### D-570 · 2026-12-14 · open · Where two beds overlap: the higher class wins, one class by nearness
+
+**Question.** Where two road beds themselves overlap — at a junction, or where two corridors' legs lie side by side in plan — no surface serves both designs. Which continuous, deterministic rule resolves them?
+
+**Today** (WP-2.93b). The beds paint by priority, as the formations do (D-511): a higher class's bed takes the ground over within its half-width and hands it back over its 3 m fade, so at a crossing the major road keeps its design and the minor road meets it over 3 m; beds of one priority are averaged, each weighted by its bed weight times (1 m ÷ (1 m + its distance from the centerline))² (`BED.near`), so each road holds its own design on its own centerline and the two meet about midway between them. A mouth's cone (priority 8) wins over every road. Continuous everywhere (tests: 10 m between two crossing designs passes in at most 0.1 m a centimeter). It keeps WP-2.91's rule that the higher rank's elevation stands where both formations cover the ground (`tests/terrainEdits.test.ts`).
+
+**Options.** (a) As built: priority, then nearness. (b) Nearness alone, every class alike: both roads give way equally at a junction of a main and a local road. (c) The design difference resolved in the profile instead: a junction's links designed to the same height at their shared node (the router and the profile, outside this package).
+
+**Recommendation.** (a); (c) is the cleaner fix for the junctions that remain and belongs to the profile.
+
+### D-571 · 2026-12-14 · open · What the beds leave: overlapping legs, walls between roads, roads over a cutting
+
+**Question.** The beds hold each road to its design where corridors meet; three kinds of site remain where holding the design is not enough. Where are they fixed?
+
+**Today** (WP-2.93b, the four seeds' edits reports and renders).
+
+1. **One corridor's legs overlapping in plan** (D-518's medial blend, untouched): seed 1983's `switchback0` (link 596, legs 2.7 m apart in plan and 36 m in height) keeps the worst mouth (35.8 m) and seed 4's and 27's worst stretches (31.7 m, 24 m) are the same kind; seed 7's link 124 likewise. The beds do not act within one corridor.
+2. **Walls between roads side by side at different heights**: two corridors whose beds lie within a few meters of each other, as at seed 1983's `junction621` (link 621 beside its neighbor, both on bridges over a stream), each now hold their own surface, and the ground between turns over the 3 m fade, a wall drawn as rock where the banks were a smear (spikes +5 to +20% a seed).
+3. **A road crossing over a mouth's cutting**: where a road passes over a mouth's cutting well above its floor (seed 27's portals 40 and 41 under main road 696, seed 1983's portals 87 and 89 on link 596), the road's bed now holds its design across the cutting's sides, so the cutting box's edges leave a slit (worst at level 12: 2.37 → 11.68 m on seed 27, 2.4 → 7.96 m on seed 1983; 3.67 → 1.62 m on seed 4, unchanged on seed 7). The face sits on its floor (`bed: 'runOn'`, D-569).
+
+**Options.** (a) Each where it belongs: (1) the router parts a link's legs in plan (the known gap since WP-2.92); (2) the walls become retaining walls in WP-2.98's contact seams; (3) the profile gives a road crossing a mouth's cutting a bridge over it (a structure like a stream's), and WP-2.96/2.97's seams from the final surface retire the cutting box and its slits. (b) The bed's fade widened with the gap it turns, as D-518's band is (up to the operator's reach): gentler walls, but the wider bed takes the neighbor's half-width off its design again. (c) The beds within one corridor too, for (1): a leg holds its design against its own other leg, with D-570's nearness between them.
+
+**Recommendation.** (a): every site is a plan or a structure the stack cannot make honest; (b) gives back what D-569 bought.
+
 ### D-556 · 2026-12-12 · holds · The forest lattices: spacing, jitter, one lattice over the face
 
 **Question** (P-041, WP-2.107; Niklas, 2026-12-12: the forest floors must be navigable once the trees block — fewer trees, not only fewer trunks). How far apart do the trunks stand, and what guarantees a lane between them?
