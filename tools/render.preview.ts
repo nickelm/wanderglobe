@@ -279,7 +279,7 @@ import { WeatherView } from '../src/world/weather/frame';
 import { applyPreset, WEATHER_PRESETS } from '../src/world/weather/presets';
 import type { WeatherPreset } from '../src/world/weather/presets';
 import { findCheckTargets } from './checkViews';
-import { canopySeed, hedgeShare, regionalTerm } from '../src/world/canopy';
+import { canopySeed, cellHash, hashBits, hedgeShare, regionalTerm } from '../src/world/canopy';
 import { ROAD_TILE_LEVEL } from '../src/render/world/infra/infraScene';
 import { habitabilityAt } from '../src/render/common/habitabilityTexture';
 import { earthElevation, LAPSE_RATE } from '../src/world/climate';
@@ -818,6 +818,33 @@ function valleyViews(seed: string): PreviewView[] {
             },
           ]),
     ]);
+}
+
+/**
+ * The riparian groves' scenes for a seed, from tools/riparianGroves.preview.ts's file
+ * (RIPARIANS): a dry-country river from its bank and from 2 km (WP-2.109, D-568),
+ * at the day of its hemisphere's summer.
+ */
+function riparianViews(seed: string): PreviewView[] {
+  const file =
+    process.env.RIPARIANS ?? join(import.meta.dirname, 'out', 'wp2109', 'riparian-views.json');
+  const list = JSON.parse(readFileSync(file, 'utf8')) as {
+    seed: string;
+    kind: string;
+    day?: number;
+    pose: { lat: number; lon: number; heading: number; pitch: number; altitude?: number; height?: number };
+  }[];
+  const base = { dLat: 0, dLon: 0, altitude: 0, tilt: 0, heading: 0, detail: true };
+  return list
+    .filter((v) => v.seed === seed)
+    .map((v) => ({
+      name: `riparian-${v.kind}`,
+      ...base,
+      localTime: 11,
+      weather: 'clear' as const,
+      day: v.day,
+      pose: v.pose,
+    }));
 }
 
 /**
@@ -2545,6 +2572,10 @@ it('renders preview views', async () => {
     // floor, the wall above it and the range from on high, at 11:00 in clear air and with
     // the sun 8° up to the side (`-low`).
     ...(!map && wanted.split(',').includes('valley') ? valleyViews(env('SEED', '1983')) : []),
+    // VIEWS=riparian: WP-2.109's dry-country river (tools/riparianGroves.preview.ts lays it
+    // out in RIPARIANS, default tools/out/wp2109/riparian-views.json): from the bank at
+    // walking height and from 2 km, at 11:00 in clear air at its hemisphere's summer.
+    ...(!map && wanted.split(',').includes('riparian') ? riparianViews(env('SEED', '1983')) : []),
     // VIEWS=portal: the nth tunnel portals (PORTAL=n or a list, default 0) from the road, as
     // the app's Places jump frames them; it needs ALIGNMENTS.
     ...(!map && wanted.split(',').includes('portal') && process.env.PORTAL_DIST
@@ -3490,9 +3521,13 @@ it('renders preview views', async () => {
   }
   // A rural road through open country — none of its trees planted along it since
   // WP-2.109 (D-567) — 4–60 km from the hedgerow target, the farmland target or the
-  // check-1 town: wet, not savanna, away from towns.
+  // check-1 town: wet, not savanna, away from towns. The road is chosen by the removed
+  // rows' own road hash (share 0.2 and 0.3 by class, seed 0x4ac215, kept here as
+  // literals so this view keeps framing the road the avenue view framed, and the
+  // before frames from `main` pair with these).
   for (const from of [targets.hedges, targets.farmland, checks.mixed]) {
     if (!from || targets.roadopen) continue;
+    const cseed = canopySeed(params.seed);
     const seen = new Set<string>();
     const rp = built.graph.roads.points;
     for (let p = 0; p < rp.length / 3 && !targets.roadopen; p++) {
@@ -3503,6 +3538,7 @@ it('renders preview views', async () => {
       if (seen.has(key)) continue;
       seen.add(key);
       for (const st of infra.roadsInTile(key)) {
+        const h = cellHash(st.road, 0, 0, cseed ^ 0x4ac215);
         const mid = st.a.clone().add(st.b).normalize();
         const uvm = directionToCubeFace(mid);
         const cellm =
@@ -3510,7 +3546,7 @@ it('renders preview views', async () => {
           Math.min(n - 1, Math.floor(uvm.v * n)) * n +
           Math.min(n - 1, Math.floor(uvm.u * n));
         if (
-          st.a.distanceTo(st.b) * params.radius > 120 &&
+          hashBits(h, 0) < (st.roadClass ? 0.3 : 0.2) &&
           scene.climate.sampleAt(mid)[2]! > 0.3 &&
           global.finish.biome[cellm] !== Biome.Savanna &&
           global.finish.forest[cellm]! < 40 &&

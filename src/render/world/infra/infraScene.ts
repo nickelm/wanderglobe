@@ -105,6 +105,8 @@ export interface RoadStretch {
   /** Unit directions of its ends. */
   a: Vec3d;
   b: Vec3d;
+  /** The road's index, the same for all its stretches. */
+  road: number;
   /** Road class (RoadClass: 0 main, 1 local). */
   roadClass: number;
 }
@@ -285,6 +287,7 @@ export class InfraScene {
       for (const s of cobbleSites) if (mid.distanceTo(s.c) < s.r) return true;
       return false;
     };
+    let roadIndex = 0;
     // Aligned links replace the coarse polylines they align.
     const aligned = alignments ? linksByLine(alignments, NETWORK.Road) : null;
     const faced = alignments ? causewayFill(alignments) : null;
@@ -303,6 +306,7 @@ export class InfraScene {
       for (let k = 0; k < r.count; k++) {
         const w = ROAD_WIDTH[r.roadClass[k]!]!;
         const surface = r.surface[k]! as RoadSurface;
+        const road = roadIndex++;
         const link = aligned?.get(k);
         let sm: number[][];
         // Segment i → i + 1 is drawn on the ground unless a bridge or tunnel carries it, its
@@ -356,6 +360,7 @@ export class InfraScene {
           const stretch: RoadStretch = {
             a: va,
             b: vb,
+            road,
             roadClass: r.roadClass[k]!,
           };
           // The tiles the road reaches: along it, and 40 m to either side, so a stretch
