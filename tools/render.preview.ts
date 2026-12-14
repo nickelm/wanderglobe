@@ -88,6 +88,8 @@
  *          VIEWS=walkin walks into it (WP-2.36a): the walker WALKIN m inside the entry face
  *          (-7,3,15,40,100,200; negative in the cutting) facing in, and at 60 m facing back out
  *          (render-<seed>-walkin*.png); SUN_EL and WEATHER set the hour and the weather,
+ *        VIEWS=biomeshots the biome reference shots of docs/art-references/biome-shots.json
+ *          (BIOME_SHOTS, BIOME_SHOTS_ONLY; tools/biomeShots.capture.mjs renders them at 2560 × 1080),
  *        VIEWS=cam with CAM=lat,lon,altitude,heading,pitch,fov (degrees and m, the app's `cam=`
  *          as its free camera copies a view) frames that eye at noon and with the sun 8° up to
  *          the side (render-<seed>-cam-noon.png, -cam-low.png; WP-2.93),
@@ -834,7 +836,14 @@ function riparianViews(seed: string): PreviewView[] {
     seed: string;
     kind: string;
     day?: number;
-    pose: { lat: number; lon: number; heading: number; pitch: number; altitude?: number; height?: number };
+    pose: {
+      lat: number;
+      lon: number;
+      heading: number;
+      pitch: number;
+      altitude?: number;
+      height?: number;
+    };
   }[];
   const base = { dLat: 0, dLon: 0, altitude: 0, tilt: 0, heading: 0, detail: true };
   return list
@@ -846,6 +855,56 @@ function riparianViews(seed: string): PreviewView[] {
       weather: 'clear' as const,
       day: v.day,
       pose: v.pose,
+    }));
+}
+
+/**
+ * The biome reference shots (docs/art-references/biome-shots.json, BIOME_SHOTS; laid out by
+ * tools/biomeShots.preview.ts): each shot's eye at its height over the drawn ground, its time
+ * local to the shot (the view's `at` puts the clock's longitude there), its weather, cirrus
+ * 0.3, the trees and buildings drawn. BIOME_SHOTS_ONLY=a,b keeps the shots whose ids hold one
+ * of those words. Files render-<seed>-<biome>-<shot>.png; tools/biomeShots.capture.mjs
+ * renames them.
+ */
+function biomeShotViews(seed: string): PreviewView[] {
+  const file =
+    process.env.BIOME_SHOTS ??
+    join(import.meta.dirname, '..', 'docs', 'art-references', 'biome-shots.json');
+  const list = JSON.parse(readFileSync(file, 'utf8')) as {
+    seed: string;
+    shots: {
+      id: string;
+      day: number;
+      localHours: number;
+      weather: WeatherPreset;
+      pose: {
+        lat: number;
+        lon: number;
+        heading: number;
+        pitch: number;
+        height: number;
+        fov: number;
+      };
+    }[];
+  };
+  if (list.seed !== seed) return [];
+  const only = process.env.BIOME_SHOTS_ONLY?.split(',');
+  return list.shots
+    .filter((s) => !only || only.some((w) => s.id.includes(w)))
+    .map((s) => ({
+      name: s.id,
+      dLat: 0,
+      dLon: 0,
+      altitude: 0,
+      tilt: 0,
+      heading: 0,
+      detail: true,
+      at: { lat: s.pose.lat, lon: s.pose.lon },
+      day: s.day,
+      localTime: s.localHours,
+      weather: s.weather,
+      cirrus: 0.3,
+      pose: s.pose,
     }));
 }
 
@@ -2578,6 +2637,10 @@ it('renders preview views', async () => {
     // out in RIPARIANS, default tools/out/wp2109/riparian-views.json): from the bank at
     // walking height and from 2 km, at 11:00 in clear air at its hemisphere's summer.
     ...(!map && wanted.split(',').includes('riparian') ? riparianViews(env('SEED', '1983')) : []),
+    // VIEWS=biomeshots: the biome reference shots of docs/art-references (BIOME_SHOTS).
+    ...(!map && wanted.split(',').includes('biomeshots')
+      ? biomeShotViews(env('SEED', '1983'))
+      : []),
     // VIEWS=portal: the nth tunnel portals (PORTAL=n or a list, default 0) from the road, as
     // the app's Places jump frames them; it needs ALIGNMENTS.
     ...(!map && wanted.split(',').includes('portal') && process.env.PORTAL_DIST
