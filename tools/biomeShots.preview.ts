@@ -503,16 +503,20 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
     const tryVista = async (cand: (typeof scored)[number]): Promise<Vista | null> => {
       let beachAim: Vec3d[] | null = null;
       // The highest cell within 3 km that is still the biome, then the bake's highest sample
-      // within 600 m of it.
+      // within 600 m of it. A forest biome's eye stays on wooded ground: its highest ground
+      // often stands above the treeline, bare.
+      const ring = [750, 1500, 2250, 3000].flatMap((r) =>
+        Array.from({ length: 16 }, (_, k) => offsetPoint(cand.d, (k / 16) * 2 * Math.PI, r, 0, R)),
+      );
+      if (forestBiome) await load([cand.d, ...ring]);
+      const woodedAt = (q: Readonly<Vec3d>) => !forestBiome || densityAt(q) >= 0.5;
       let top = cand.d;
-      let topH = h[cand.c]!;
-      for (const r of [750, 1500, 2250, 3000])
-        for (let k = 0; k < 16; k++) {
-          const q = offsetPoint(cand.d, (k / 16) * 2 * Math.PI, r, 0, R);
-          const c = cellOf(q);
-          if (matches(e, c) || (e.kind !== 'biome' && isLand(c)))
-            if (h[c]! > topH && isLand(c)) [top, topH] = [q, h[c]!];
-        }
+      let topH = woodedAt(cand.d) ? h[cand.c]! : -Infinity;
+      for (const q of ring) {
+        const c = cellOf(q);
+        if (matches(e, c) || (e.kind !== 'biome' && isLand(c)))
+          if (h[c]! > topH && isLand(c) && woodedAt(q)) [top, topH] = [q, h[c]!];
+      }
       if (e.kind === 'cover') {
         // A beach wants a headland: a rise over the coast within 1.5 km.
         await load([cand.d, ...ringOf(cand.d, [500, 1000, 1500], 16)]);
@@ -527,7 +531,8 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
       let eyeG = groundAt(top);
       for (const q of ringOf(top, [150, 300, 450, 600], 12)) {
         const g = groundAt(q);
-        if (g > eyeG && (e.kind === 'cover' || matches(e, cellOf(q)))) [eye, eyeG] = [q, g];
+        if (g > eyeG && (e.kind === 'cover' || matches(e, cellOf(q))) && woodedAt(q))
+          [eye, eyeG] = [q, g];
       }
       if (!Number.isFinite(eyeG) || eyeG <= 0 || !outsideCores(eye) || !okSite(eye)) return null;
       const lift = forestBiome ? VISTA_HEIGHT_FOREST : VISTA_HEIGHT;
@@ -560,6 +565,8 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
         let hi = -Infinity;
         let blocked = 0;
         let wooded = 0;
+        let woodedNear = 0;
+        let landNear = 0;
         let cov = 0;
         const angles: number[] = [];
         for (const s of [500, 1000, 2000, 3500, 5000, 7000, 9000, 12000, 14000])
@@ -567,13 +574,19 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
             const q = offsetPoint(eye, head + side, s, 0, R);
             const c = cellOf(q);
             const g = groundAt(q);
-            if (e.kind === 'sea' ? h[c]! <= 0 : isLand(c)) land++;
+            if (e.kind === 'sea' ? h[c]! <= 0 : isLand(c)) {
+              land++;
+              if (s <= 3500) landNear++;
+            }
             if (matches(e, c)) same++;
             if (Number.isFinite(g)) {
               lo = Math.min(lo, Math.max(0, g));
               hi = Math.max(hi, g);
               if (wetAt(q)) water++;
-              if (densityAt(q) >= 0.5) wooded++;
+              if (densityAt(q) >= 0.5) {
+                wooded++;
+                if (s <= 3500) woodedNear++;
+              }
               if (covered(q)) cov++;
               // The curvature's drop, so far ground sits lower.
               const ang = Math.atan2(g - eyeAlt - (s * s) / (2 * R), s);
@@ -598,7 +611,9 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
         const mid = angles.slice(2, 6).filter(Number.isFinite);
         const down = mid.length ? mid.reduce((x, y) => x + y, 0) / mid.length : -3 * DEG;
         const pitch = Math.max(-12 * DEG, Math.min(-1.5 * DEG, 0.6 * down));
-        if (forestBiome && wooded < 0.5 * land) continue;
+        // A forest biome's vista looks over its forest, not past bare hills above the treeline
+        // toward woods on the horizon: the near ground (to 3.5 km) is mostly wooded too.
+        if (forestBiome && (wooded < 0.5 * land || woodedNear < 0.6 * landNear)) continue;
         if (wantCover && cov < 2) continue;
         if (!best || score > best.score) best = { head, score, pitch, share, relief, water: wfrac };
       }
