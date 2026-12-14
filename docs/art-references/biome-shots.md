@@ -49,11 +49,11 @@ Angles in degrees, heading clockwise from north, pitch positive up, field of vie
 | `ice-sheet-walk` | Ice sheet | walk | the Grek Uplands | -69.4794 | -178.9547 | 2477 | 2.7 | 0° | -10.0° | 45° (89°) | day 328 (6 Jan), 06:45 | 88° / 25° (88°) | fair: fair-weather cumulus, a little cirrus (0.3) |
 | `tundra-vista` | Tundra | vista | the Mirlond Barrens | -68.9005 | -141.5919 | 525 | 30 | 260° | -1.5° | 38° (78°) | day 328 (6 Jan), 11:00 | 19° / 42° (119°) | fair: fair-weather cumulus, a little cirrus (0.3) |
 | `tundra-walk` | Tundra | walk | the Mirlond Barrens | -68.9005 | -141.5919 | 525 | 2.7 | 180° | -10.0° | 45° (89°) | day 328 (6 Jan), 14:30 | 314° / 38° (134°) | fair: fair-weather cumulus, a little cirrus (0.3) |
-| `taiga-vista` | Taiga (boreal forest) | vista | the Livend Taiga | 54.5289 | -128.2029 | 421 | 45 | 90° | -3.1° | 38° (78°) | day 145 (8 Jul), 18:00 | 283° / 18° (167°) | fair: fair-weather cumulus, a little cirrus (0.3) |
-| `taiga-walk` | Taiga (boreal forest) | walk | the Livend Taiga | 53.9383 | -128.7324 | 141 | 2.7 | 210° | -9.3° | 45° (89°) | day 145 (8 Jul), 06:45 | 85° / 24° (125°) | fair: fair-weather cumulus, a little cirrus (0.3) |
+| `taiga-vista` | Taiga (boreal forest) | vista | the Livend Taiga | 53.9444 | -132.6275 | 414 | 45 | 120° | -2.1° | 38° (78°) | day 145 (8 Jul), 16:30 | 266° / 31° (146°) | fair: fair-weather cumulus, a little cirrus (0.3) |
+| `taiga-walk` | Taiga (boreal forest) | walk | the Livend Taiga | 53.7955 | -132.7730 | 293 | 2.7 | 150° | -8.0° | 45° (89°) | day 145 (8 Jul), 17:15 | 275° / 24° (125°) | fair: fair-weather cumulus, a little cirrus (0.3) |
 | `temperate-grassland-vista` | Temperate grassland | vista | the Akubil Downs | 41.4540 | 122.5657 | 700 | 30 | 320° | -3.1° | 38° (78°) | day 145 (8 Jul), 06:45 | 80° / 23° (120°) | fair: fair-weather cumulus, a little cirrus (0.3) |
 | `temperate-grassland-walk` | Temperate grassland | walk | the Akubil Downs | 41.6783 | 122.4264 | 452 | 2.7 | 255° | -4.4° | 45° (89°) | day 145 (8 Jul), 09:15 | 107° / 50° (148°) | fair: fair-weather cumulus, a little cirrus (0.3) |
-| `temperate-forest-vista` | Temperate deciduous forest | vista | the Stin Waste | 29.0860 | -96.9828 | 573 | 45 | 300° | -3.7° | 38° (78°) | day 145 (8 Jul), 06:15 | 72° / 14° (132°) | fair: fair-weather cumulus, a little cirrus (0.3) |
+| `temperate-forest-vista` | Temperate deciduous forest | vista | the Stin Waste | 29.0860 | -96.9828 | 573 | 45 | 220° | -1.5° | 38° (78°) | day 145 (8 Jul), 07:30 | 80° / 30° (141°) | fair: fair-weather cumulus, a little cirrus (0.3) |
 | `temperate-forest-walk` | Temperate deciduous forest | walk | the Stin Waste | 29.0860 | -96.9828 | 573 | 2.7 | 315° | -10.0° | 45° (89°) | day 145 (8 Jul), 09:00 | 89° / 49° (134°) | fair: fair-weather cumulus, a little cirrus (0.3) |
 | `temperate-rainforest-vista` | Temperate rainforest | vista | the Wurn Forest | 35.9479 | -178.1409 | 634 | 45 | 270° | -1.8° | 38° (78°) | day 145 (8 Jul), 11:00 | 133° / 71° (138°) | overcast: overcast deck about 900 m over the ground, no sun on the ground |
 | `temperate-rainforest-walk` | Temperate rainforest | walk | the Ruth Forest | 35.9387 | -176.8359 | 628 | 2.7 | 180° | -1.5° | 45° (89°) | day 145 (8 Jul), 11:00 | 133° / 71° (48°) | overcast: overcast deck about 900 m over the ground, no sun on the ground |
@@ -67,14 +67,14 @@ Angles in degrees, heading clockwise from north, pitch positive up, field of vie
 | `savanna-walk` | Savanna | walk | the Nebya Plains | -10.2155 | -33.5085 | 94 | 2.7 | 134° | -2.2° | 45° (89°) | day 328 (6 Jan), 16:15 | 250° / 28° (116°) | fair: fair-weather cumulus, a little cirrus (0.3) |
 | `tropical-seasonal-forest-vista` | Tropical seasonal (monsoon) forest | vista | the Dyav Wilds | -1.3323 | -43.6467 | 500 | 45 | 40° | -1.5° | 38° (78°) | day 328 (6 Jan), 17:00 | 248° / 14° (153°) | fair: fair-weather cumulus, a little cirrus (0.3) |
 | `tropical-seasonal-forest-walk` | Tropical seasonal (monsoon) forest | walk | the Dyav Wilds | -1.3127 | -43.2422 | 648 | 2.7 | 180° | -2.4° | 45° (89°) | day 328 (6 Jan), 16:00 | 246° / 28° (66°) | fair: fair-weather cumulus, a little cirrus (0.3) |
-| `tropical-rainforest-vista` | Tropical rainforest | vista | the Zuzur Wilds | -8.4473 | 158.0047 | 441 | 45 | 10° | -2.6° | 38° (78°) | day 328 (6 Jan), 16:15 | 250° / 27° (121°) | fair: fair-weather cumulus, a little cirrus (0.3) |
+| `tropical-rainforest-vista` | Tropical rainforest | vista | the Zuzur Wilds | -8.4473 | 158.0047 | 441 | 45 | 70° | -2.5° | 38° (78°) | day 328 (6 Jan), 17:15 | 249° / 14° (179°) | fair: fair-weather cumulus, a little cirrus (0.3) |
 | `tropical-rainforest-walk` | Tropical rainforest | walk | the Zuzur Wilds | -8.4473 | 158.0047 | 441 | 2.7 | 60° | -10.0° | 45° (89°) | day 328 (6 Jan), 16:15 | 250° / 27° (171°) | fair: fair-weather cumulus, a little cirrus (0.3) |
 | `alpine-meadow-vista` | Alpine meadow | vista | the Tuzmok Barrens | 18.9015 | -55.1546 | 3736 | 45 | 100° | -7.9° | 38° (78°) | day 145 (8 Jul), 17:30 | 289° / 14° (171°) | fair: fair-weather cumulus, a little cirrus (0.3) |
 | `alpine-meadow-walk` | Alpine meadow | walk | the Zhori Highlands | 20.2224 | -54.0079 | 2654 | 2.7 | 319° | -4.8° | 45° (89°) | day 145 (8 Jul), 09:00 | 79° / 48° (120°) | fair: fair-weather cumulus, a little cirrus (0.3) |
 | `cloud-forest-vista` | Cloud forest | vista | the Nabuk Forest | -12.0239 | 153.4455 | 1597 | 45 | 230° | -1.7° | 38° (78°) | day 328 (6 Jan), 11:00 | 127° / 73° (103°) | fog: fog over the ground under a low deck |
-| `cloud-forest-walk` | Cloud forest | walk | the Nabuk Forest | -12.0239 | 153.4455 | 1597 | 2.7 | 210° | -10.0° | 45° (89°) | day 328 (6 Jan), 11:00 | 127° / 73° (83°) | fog: fog over the ground under a low deck |
-| `mangrove-vista` | Mangrove | vista | the Lilabio Marshes | 5.4120 | 79.1446 | 3 | 45 | 350° | -1.5° | 38° (78°) | day 145 (8 Jul), 07:00 | 69° / 16° (79°) | fair: fair-weather cumulus, a little cirrus (0.3) |
-| `mangrove-walk` | Mangrove | walk | the Lilabio Marshes | 5.4349 | 79.1845 | 2 | 2.7 | 330° | -7.7° | 45° (89°) | day 145 (8 Jul), 07:45 | 68° / 26° (98°) | fair: fair-weather cumulus, a little cirrus (0.3) |
+| `cloud-forest-walk` | Cloud forest | walk | the Nabuk Forest | -11.9780 | 153.4455 | 1638 | 2.7 | 180° | -10.0° | 45° (89°) | day 328 (6 Jan), 11:00 | 127° / 73° (53°) | fog: fog over the ground under a low deck |
+| `mangrove-vista` | Mangrove | vista | the Lilabio Marshes | 5.4120 | 79.1446 | 3 | 45 | 220° | -1.5° | 38° (78°) | day 145 (8 Jul), 07:00 | 69° / 16° (152°) | fair: fair-weather cumulus, a little cirrus (0.3) |
+| `mangrove-walk` | Mangrove | walk | the Lilabio Marshes | 4.9221 | 79.1894 | 2 | 2.7 | 30° | -7.8° | 45° (89°) | day 145 (8 Jul), 16:15 | 292° / 26° (98°) | fair: fair-weather cumulus, a little cirrus (0.3) |
 | `rocky-desert-vista` | Rocky desert | vista | the Bataraq Sands | 19.1464 | 97.7039 | 384 | 30 | 220° | -1.5° | 38° (78°) | day 145 (8 Jul), 07:30 | 74° / 27° (146°) | clear: clear sky, a little cirrus (0.3) |
 | `rocky-desert-walk` | Rocky desert | walk | the Bataraq Sands | 19.1464 | 97.7039 | 384 | 2.7 | 300° | -9.9° | 45° (89°) | day 145 (8 Jul), 07:45 | 75° / 31° (135°) | clear: clear sky, a little cirrus (0.3) |
 | `red-rock-desert-vista` | Red rock desert | vista | the Aruttoq Sands | -31.8839 | 138.4230 | 626 | 30 | 300° | -1.5° | 38° (78°) | day 328 (6 Jan), 07:30 | 99° / 30° (159°) | clear: clear sky, a little cirrus (0.3) |
@@ -118,8 +118,8 @@ Angles in degrees, heading clockwise from north, pitch positive up, field of vie
 
 *Intended look and mood:* Endless dark firs and pines in drooping tiers, broken by birch stands, bogs and lakes, the skyline stepping where one stand gives way to the next. It feels deep, quiet and a little ominous, the forest of trappers, wolves and long roads between lodges.
 
-- `taiga-vista` (vista): the highest ground of a stand 100% pure within 10 km; 100% of the land ahead to 14 km is the biome, 1015 m of relief.
-- `taiga-walk` (walk): no road crosses pure taiga (boreal forest): under the trees in the stand, facing its most open level heading (skyline -1.8°).
+- `taiga-vista` (vista): the highest ground of a stand 100% pure within 10 km; 100% of the land ahead to 14 km is the biome, 422 m of relief.
+- `taiga-walk` (walk): no road crosses pure taiga (boreal forest): under the trees in the stand, facing its most open level heading (skyline -0.5°).
 - *Style paint-over:* the renderer has the biome's content.
 
 ### Temperate grassland
@@ -138,7 +138,7 @@ Angles in degrees, heading clockwise from north, pitch positive up, field of vie
 
 *Intended look and mood:* A mosaic of rounded oak, beech-like broadleaf and birch crowns in many greens, opening into sunny glades, with ferns, logs and mushrooms at the edges. It is the storybook forest: friendly by day, with paths that invite exploration and a hint of mystery deeper in.
 
-- `temperate-forest-vista` (vista): the highest ground of a stand 76% pure within 10 km; 100% of the land ahead to 14 km is the biome, 527 m of relief, water in view.
+- `temperate-forest-vista` (vista): the highest ground of a stand 76% pure within 10 km; 85% of the land ahead to 14 km is the biome, 961 m of relief.
 - `temperate-forest-walk` (walk): no road crosses pure temperate deciduous forest: under the trees in the stand, facing its most open level heading (skyline -5.7°).
 - *Style paint-over:* the renderer has the biome's content.
 
@@ -208,7 +208,7 @@ Angles in degrees, heading clockwise from north, pitch positive up, field of vie
 
 *Intended look and mood:* A dense, layered jungle of emergent giants, buttressed trunks, palms, lianas and broad leaves, steaming after rain along brown rivers. It is overwhelming, loud and mysterious, the place for lost temples and hidden waterfalls.
 
-- `tropical-rainforest-vista` (vista): the highest ground of a stand 96% pure within 10 km; 100% of the land ahead to 14 km is the biome, 347 m of relief, water in view.
+- `tropical-rainforest-vista` (vista): the highest ground of a stand 96% pure within 10 km; 96% of the land ahead to 14 km is the biome, 386 m of relief, water in view.
 - `tropical-rainforest-walk` (walk): no road crosses pure tropical rainforest: under the trees in the stand, facing its most open level heading (skyline -4.2°).
 - *Needs content that does not exist yet* (biome paint-over): tropical tree kit (emergents, buttress roots, palms, lianas); jungle understory.
 
@@ -229,7 +229,7 @@ Angles in degrees, heading clockwise from north, pitch positive up, field of vie
 *Intended look and mood:* Steep tropical mountainsides wrapped in drifting cloud, the trees gnarled and draped in moss and epiphytes, with tree ferns and waterfalls in every ravine. It feels dreamlike and secret, the green, dripping realm between the jungle and the peaks.
 
 - `cloud-forest-vista` (vista): the highest ground of a stand 100% pure within 10 km; 100% of the land ahead to 14 km is the biome, 858 m of relief, water in view.
-- `cloud-forest-walk` (walk): no road crosses pure cloud forest: under the trees in the stand, facing its most open level heading (skyline -3.2°).
+- `cloud-forest-walk` (walk): no road crosses pure cloud forest: under the trees in the stand, facing its most open level heading (skyline -4.7°).
 - *Needs content that does not exist yet* (biome paint-over): tree ferns, moss-draped gnarled trees, epiphytes; cloud that stands on the slopes in fair weather.
 
 ### Mangrove
@@ -238,8 +238,8 @@ Angles in degrees, heading clockwise from north, pitch positive up, field of vie
 
 *Intended look and mood:* Dense, glossy-green thickets standing on arching stilt roots in shallow, tea-colored tidal water, threaded by channels and mudflats. It is close, humid and tangled, a maze where boats and hidden things move slowly.
 
-- `mangrove-vista` (vista): the highest ground of a stand 100% pure within 10 km; 94% of the land ahead to 14 km is the biome, 6 m of relief, water in view.
-- `mangrove-walk` (walk): no road crosses pure mangrove: under the trees in the stand, facing its most open level heading (skyline -0.2°).
+- `mangrove-vista` (vista): the highest ground of a stand 100% pure within 10 km; 100% of the land ahead to 14 km is the biome, 1 m of relief, water in view.
+- `mangrove-walk` (walk): no road crosses pure mangrove: under the trees in the stand, facing its most open level heading (skyline -0.3°).
 - *Needs content that does not exist yet* (biome paint-over): mangrove trees on stilt roots standing in tidal water; mudflats and tidal channels.
 
 ### Rocky desert

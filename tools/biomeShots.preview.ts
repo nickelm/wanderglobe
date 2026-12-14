@@ -391,14 +391,22 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
       let lo = Infinity;
       let hi = -Infinity;
       let water = 0;
+      let fsum = 0;
+      let fland = 0;
       for (const r of [2000, 5000, 9000])
         for (let k = 0; k < 12; k++) {
           const q = cellOf(offsetPoint(d, (k / 12) * 2 * Math.PI, r, 0, R));
           lo = Math.min(lo, Math.max(0, h[q]!));
           hi = Math.max(hi, h[q]!);
           if (h[q]! <= 0 || lake[q]! > 0) water++;
+          if (isLand(q)) {
+            fsum += global.finish.forest[q]! / 255;
+            fland++;
+          }
         }
       const p = 0.6 * near.share + 0.4 * far.share;
+      // Forest biomes want closed forest round them, not a thin stand of the class.
+      if (e.forest && fsum / Math.max(1, fland) < 0.6) continue;
       // Coastal biomes (fog desert, mangrove) want the sea in reach.
       if (e.coastal && water === 0) continue;
       scored.push({ c, d, p, relief: hi - lo, water: water / 36, typ: atypical(c) });
@@ -422,7 +430,10 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
       const z = zones?.zone[cellOf(d)];
       return z !== undefined && zones?.records[z] ? zones.records[z].name : null;
     };
-    const forestBiome = global.finish.forest[scored[0]!.c]! / 255 > 0.6;
+    const forestBiome = e.forest === true;
+    /** The bake's forest density at q and round it (m), the least of them. */
+    const closed = (q: Readonly<Vec3d>, rs: number[]) =>
+      Math.min(densityAt(q), ...ringOf(q, rs, 8).map(densityAt));
 
     // ---- The vista.
     let vista: { eye: Vec3d; ground: number; head: number; pitch: number; why: string } | null =
@@ -483,6 +494,7 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
         let lo = Infinity;
         let hi = -Infinity;
         let blocked = 0;
+        let wooded = 0;
         const angles: number[] = [];
         for (const s of [500, 1000, 2000, 3500, 5000, 7000, 9000, 12000, 14000])
           for (const side of [-0.35, 0, 0.35]) {
@@ -495,6 +507,7 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
               lo = Math.min(lo, Math.max(0, g));
               hi = Math.max(hi, g);
               if (wetAt(q)) water++;
+              if (densityAt(q) >= 0.5) wooded++;
               // The curvature's drop, so far ground sits lower.
               const ang = Math.atan2(g - eyeAlt - (s * s) / (2 * R), s);
               if (side === 0) angles.push(ang);
@@ -509,11 +522,13 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
           Math.min(relief, 1000) / 800 +
           (wfrac > 0.02 && wfrac < 0.5 ? 0.5 : 0) -
           blocked * 0.6 -
-          (e.kind === 'biome' ? Math.max(0, wfrac - 0.5) * 2 : 0);
+          (e.kind === 'biome' ? Math.max(0, wfrac - 0.5) * 2 : 0) +
+          (forestBiome ? (3 * wooded) / 27 : 0);
         // Pitch: down toward the ground 2 to 7 km out, the horizon kept in the upper third.
         const mid = angles.slice(2, 6).filter(Number.isFinite);
         const down = mid.length ? mid.reduce((x, y) => x + y, 0) / mid.length : -3 * DEG;
         const pitch = Math.max(-12 * DEG, Math.min(-1.5 * DEG, 0.6 * down));
+        if (forestBiome && wooded < 0.5 * land) continue;
         if (!best || score > best.score) best = { head, score, pitch, share, relief, water: wfrac };
       }
       if (beachAim && best) {
@@ -589,6 +604,8 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
         await load([r.p, ...ringOf(r.p, [300, 1000], 8)]);
         const g = groundAt(r.p);
         if (!Number.isFinite(g) || g <= 0) continue;
+        // Through the forest biomes the road runs between trees: woods on both sides.
+        if (forestBiome && Math.min(...ringOf(r.p, [45, 90], 8).map(densityAt)) < 0.5) continue;
         if (
           e.kind === 'cover' &&
           ![r.p, ...ringOf(r.p, [100, 250, 500], 8)].some((q) => coverAt(q) === TileCover.Beach)
@@ -648,7 +665,7 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
           }
           const dens = densityAt(p);
           // In the forest biomes the walk goes under the trees; elsewhere it keeps to the open.
-          if (forestBiome ? dens < 0.5 : dens > 0.25) continue;
+          if (forestBiome ? closed(p, [25, 50, 90]) < 0.6 : dens > 0.25) continue;
           // The most open heading: the lowest skyline of the bake's ground within 4 km (the
           // curvature's drop counted), among headings level enough to walk (90 m in 300 m),
           // the biome ahead preferred. The pitch puts that skyline a third down the frame.

@@ -29,6 +29,8 @@ export interface BiomeEntry {
   source: string;
   /** Two sentences: the intended look and mood. */
   look: string;
+  /** A forest biome: its places stand in closed forest (the forest map, not only the class). */
+  forest?: boolean;
   /** The biome lives on coasts: its places keep the sea in reach. */
   coastal?: boolean;
   /** Weather for the vista and the walk (presets of src/world/weather/presets.ts). */
@@ -71,6 +73,7 @@ export const BIOME_CATALOG: BiomeEntry[] = [
   },
   {
     slug: 'taiga',
+    forest: true,
     name: 'Taiga (boreal forest)',
     code: Biome.Taiga,
     kind: 'biome',
@@ -90,13 +93,15 @@ export const BIOME_CATALOG: BiomeEntry[] = [
     status: 'implemented',
     renderer:
       'The grass carpet, rolling hill country, copses and groves (base 0.30, D-301), farmland fields, hedgerows and road rows.',
-    source: 'src/world/biomes.ts; visual-style Hill country, Grass carpet, Lines and singles; P-038',
+    source:
+      'src/world/biomes.ts; visual-style Hill country, Grass carpet, Lines and singles; P-038',
     look: 'Rolling green and gold downs under a big sky, with copses, hedged fields, lone landmark oaks and dirt roads winding between villages. This is the cozy heartland: bright, pastoral and inviting, the country an adventurer starts from.',
     weather: { vista: 'fair', walk: 'fair' },
     missing: [],
   },
   {
     slug: 'temperate-forest',
+    forest: true,
     name: 'Temperate deciduous forest',
     code: Biome.TemperateForest,
     kind: 'biome',
@@ -110,6 +115,7 @@ export const BIOME_CATALOG: BiomeEntry[] = [
   },
   {
     slug: 'temperate-rainforest',
+    forest: true,
     name: 'Temperate rainforest',
     code: Biome.TemperateRainforest,
     kind: 'biome',
@@ -178,6 +184,7 @@ export const BIOME_CATALOG: BiomeEntry[] = [
   },
   {
     slug: 'tropical-seasonal-forest',
+    forest: true,
     name: 'Tropical seasonal (monsoon) forest',
     code: Biome.TropicalSeasonalForest,
     kind: 'biome',
@@ -190,6 +197,7 @@ export const BIOME_CATALOG: BiomeEntry[] = [
   },
   {
     slug: 'tropical-rainforest',
+    forest: true,
     name: 'Tropical rainforest',
     code: Biome.TropicalRainforest,
     kind: 'biome',
@@ -215,12 +223,14 @@ export const BIOME_CATALOG: BiomeEntry[] = [
   },
   {
     slug: 'cloud-forest',
+    forest: true,
     name: 'Cloud forest',
     code: Biome.CloudForest,
     kind: 'biome',
     status: 'partial',
     renderer: `Cloud-forest shades on tropical mountains; ${temperateKit}; no tree ferns, epiphytes or standing cloud of its own.`,
-    source: 'src/world/biomes.ts (tropical mountains in cloud); visual-style Cloud forest shades; P-045',
+    source:
+      'src/world/biomes.ts (tropical mountains in cloud); visual-style Cloud forest shades; P-045',
     look: 'Steep tropical mountainsides wrapped in drifting cloud, the trees gnarled and draped in moss and epiphytes, with tree ferns and waterfalls in every ravine. It feels dreamlike and secret, the green, dripping realm between the jungle and the peaks.',
     weather: { vista: 'fog', walk: 'fog' },
     missing: [
@@ -230,6 +240,7 @@ export const BIOME_CATALOG: BiomeEntry[] = [
   },
   {
     slug: 'mangrove',
+    forest: true,
     coastal: true,
     name: 'Mangrove',
     code: Biome.Mangrove,
@@ -237,10 +248,14 @@ export const BIOME_CATALOG: BiomeEntry[] = [
     status: 'partial',
     renderer:
       'Mangrove shades on warm, low, wet coasts and the forest density; no stilt roots, and trees never stand in water (visual-style Natural banks).',
-    source: 'src/world/biomes.ts; visual-style Wetlands (warm, low coasts grow mangroves); P-045 (stilt roots)',
+    source:
+      'src/world/biomes.ts; visual-style Wetlands (warm, low coasts grow mangroves); P-045 (stilt roots)',
     look: 'Dense, glossy-green thickets standing on arching stilt roots in shallow, tea-colored tidal water, threaded by channels and mudflats. It is close, humid and tangled, a maze where boats and hidden things move slowly.',
     weather: { vista: 'fair', walk: 'fair' },
-    missing: ['mangrove trees on stilt roots standing in tidal water', 'mudflats and tidal channels'],
+    missing: [
+      'mangrove trees on stilt roots standing in tidal water',
+      'mudflats and tidal channels',
+    ],
   },
   {
     slug: 'rocky-desert',
@@ -280,7 +295,10 @@ export const BIOME_CATALOG: BiomeEntry[] = [
     source: 'src/world/biomes.ts (cold currents, fog); visual-style Fog desert shades',
     look: 'A pale, gray-beige coastal desert where a cold sea sends banks of fog over bare dunes and gravel, and lichens and odd succulents live on the mist. It is eerie and muted, a coast of shipwrecks, bleached bones and sudden silence.',
     weather: { vista: 'fog', walk: 'fog' },
-    missing: ['a standing fog bank from the cold sea in fair weather', 'fog-fed succulents and lichen fields'],
+    missing: [
+      'a standing fog bank from the cold sea in fair weather',
+      'fog-fed succulents and lichen fields',
+    ],
   },
   {
     slug: 'moorland',
@@ -290,7 +308,8 @@ export const BIOME_CATALOG: BiomeEntry[] = [
     status: 'implemented',
     renderer:
       'Heather and peat shades, the low heather carpet, sparse trees (base 0.12), granite tors where the rock allows.',
-    source: 'src/world/biomes.ts (acidic rock, wet, cool); visual-style Moorland shades, Grass carpet',
+    source:
+      'src/world/biomes.ts (acidic rock, wet, cool); visual-style Moorland shades, Grass carpet',
     look: 'Rolling uplands of purple heather and brown peat under low, moving clouds, with granite tors, standing stones and dark tarns. It is wild, brooding and romantic, beautiful in a rain-washed way.',
     weather: { vista: 'overcast', walk: 'overcast' },
     missing: [],
@@ -340,7 +359,8 @@ export const BIOME_CATALOG: BiomeEntry[] = [
     code: null,
     kind: 'scar',
     status: 'planned',
-    renderer: 'None: a scar of shard corruption in the present (D-207, P-031), from the history simulation (phase 3) and zone recipes.',
+    renderer:
+      'None: a scar of shard corruption in the present (D-207, P-031), from the history simulation (phase 3) and zone recipes.',
     source: 'docs/design.md Section 5; D-207; P-031',
     look: 'Desert sand fused into fields of glassy, glinting crust round a shard of the sundered god, with elemental spawns roaming the glare. It should feel scorched, wrong and dangerous, a high-level place that the land itself warns against.',
     weather: { vista: 'clear', walk: 'clear' },
