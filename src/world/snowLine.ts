@@ -26,7 +26,9 @@
  *
  * The tree line takes the same shift scaled by `TREE_LINE.share`, and thins over a wider band
  * (`TREE_LINE.band` m) ragged by a finer noise (`TREE_LINE.rag`), so the forest gives way in
- * scattered, shrinking stands (krummholz) rather than at a contour. Biome stays the climate's
+ * scattered, shrinking stands (krummholz) rather than at a contour. The tile kernel adds the
+ * prevailing wind's shelter to its flank shift (`treeLineShelter`, WP-2.108, D-559): the line
+ * creeps up the lee flank and drops on the windward one. Biome stays the climate's
  * (Rule 13): the shift is the climate's own variation with exposure, and no landform reads it.
  */
 import { cellHash, hashBits } from './canopy';
@@ -70,6 +72,27 @@ export const TREE_LINE = {
    */
   slope: [0.1, 0.25],
   uplift: [500, 1000],
+  /**
+   * The wind's shelter (WP-2.108, D-559), in meters of Earth-like elevation at full
+   * alignment on a wind past the second speed: the line creeps up a lee flank, which the
+   * prevailing wind crosses over and descends — a range's inner, sheltered country, as
+   * the Alps' inner valleys — and drops on the flank that faces the wind, whose trees
+   * the wind batters and whose snow lies late. It grows with the wind's speed over the
+   * first speed to the second, in the climate stage's prevailing-wind field's own
+   * relative scale (`prevailingWind`: its belts run 0.5 to 1, the calms between them
+   * near 0; 0.15 and 0.7 read as about 1.5 and 7 m/s), and rides the same slope and
+   * uplift ramps, and the floor's compression, as the sun's exposure.
+   */
+  wind: { meters: 240, speed: [0.15, 0.7] },
+  /**
+   * The subalpine thinning (WP-2.108, D-559): how far below the line (physical m) the
+   * forest keeps thinning from its full base, where the band above ends it. Real
+   * subalpine country opens over a few hundred meters — larch and stone-pine parkland,
+   * scattered stands on the way to the krummholz — rather than holding its base to a
+   * narrow band and stopping dead. On gentle or low ground the line keeps the narrow
+   * contour band of before, as with the rest of the shape.
+   */
+  thinning: 250,
 } as const;
 
 /**
@@ -181,9 +204,49 @@ export function snowLineShift(
 }
 
 /**
- * The tile kernel's twin (WGSL): `snowLineShift(p, up, g)` in °C, and `treeLineShift(p, up, g)`
- * in physical meters (the tree line's share of the shift over the lapse rate, plus its rag), for
- * a world's canopy seed. Needs nothing else of the kernel.
+ * The wind's share of the tree line's shift (physical m) at a place (WP-2.108, D-559):
+ * the prevailing surface wind's east and north components in the local frame, in the
+ * climate stage's prevailing-wind field's own relative scale (0..1), and the surface's
+ * gradient (m/m) as `snowLineExposure` reads it. Positive on a lee flank, which the
+ * wind crosses over and descends — the sheltered inner country, where the line stands
+ * higher — and negative on a windward flank, whose face the wind blows up and whose
+ * line drops. It grows with the wind's speed (`TREE_LINE.wind.speed`); a calm leaves
+ * the line where the sun alone puts it.
+ */
+export function treeLineShelter(
+  up: readonly [number, number, number],
+  g: readonly [number, number, number],
+  windEast: number,
+  windNorth: number,
+): number {
+  // The gradient across the ground.
+  const gu = g[0] * up[0] + g[1] * up[1] + g[2] * up[2];
+  const gx = g[0] - up[0] * gu;
+  const gy = g[1] - up[1] * gu;
+  const gz = g[2] - up[2] * gu;
+  const s = Math.hypot(gx, gy, gz);
+  if (s < 1e-9) return 0;
+  // The wind across the ground, from its east and north components in the local frame
+  // (the east tangent, the north tangent — toward the pole, not the equator).
+  const el = Math.max(Math.hypot(up[2], up[0]), 1e-9);
+  const nl = Math.max(Math.hypot(-up[0] * up[1], 1 - up[1] * up[1], -up[2] * up[1]), 1e-9);
+  const wx = (windEast * up[2]) / el + (windNorth * -up[0] * up[1]) / nl;
+  const wy = (windNorth * (1 - up[1] * up[1])) / nl;
+  const wz = (windEast * -up[0]) / el + (windNorth * -up[2] * up[1]) / nl;
+  const speed = Math.hypot(wx, wy, wz);
+  if (speed < 1e-9) return 0;
+  // Uphill against the wind: the windward flank's uphill points with the wind, the lee
+  // flank's against it, so the lee takes the line higher.
+  const facing = (gx * wx + gy * wy + gz * wz) / (s * speed);
+  const ramp = smooth(TREE_LINE.wind.speed[0], TREE_LINE.wind.speed[1], speed);
+  return -TREE_LINE.wind.meters * facing * ramp;
+}
+
+/**
+ * The tile kernel's twin (WGSL): `snowLineShift(p, up, g)` in °C, and
+ * `treeLineShift(p, up, g, wind)` in physical meters (the tree line's share of the shift
+ * over the lapse rate, plus its rag, plus the wind's shelter), for a world's canopy seed.
+ * Needs nothing else of the kernel.
  */
 export function snowLineWgsl(canopySeed: number): string {
   const f = (x: number) => (Number.isInteger(x) ? `${x}.0` : `${x}`);
@@ -233,23 +296,48 @@ fn snowLineShift(p: vec3f, up: vec3f, g: vec3f) -> f32 {
 ${octaves}
   return ${f(SNOW_LINE.exposureC)} * snowLineExposure(up, g) + ${f(SNOW_LINE.noiseC)} * n / ${f(total)};
 }
-fn treeLineShift(p: vec3f, up: vec3f, g: vec3f) -> f32 {
+fn treeLineShelter(up: vec3f, g: vec3f, wind: vec2f) -> f32 {
+  let gt = g - up * dot(g, up);
+  let s = length(gt);
+  if (s < 1e-9) { return 0.0; }
+  let east = vec3f(up.z, 0.0, -up.x) / max(length(vec2f(up.z, up.x)), 1e-9);
+  let north = vec3f(-up.x * up.y, 1.0 - up.y * up.y, -up.z * up.y)
+    / max(length(vec3f(-up.x * up.y, 1.0 - up.y * up.y, -up.z * up.y)), 1e-9);
+  let w = wind.x * east + wind.y * north;
+  let speed = length(w);
+  if (speed < 1e-9) { return 0.0; }
+  // Uphill against the wind: the windward flank's uphill points with the wind, the lee
+  // flank's against it, so the lee takes the line higher (WP-2.108, D-559).
+  let facing = dot(gt, w / speed) / s;
+  let ramp = smoothstep(${f(TREE_LINE.wind.speed[0])}, ${f(TREE_LINE.wind.speed[1])}, speed);
+  return -${f(TREE_LINE.wind.meters)} * facing * ramp;
+}
+fn treeLineShift(p: vec3f, up: vec3f, g: vec3f, wind: vec2f) -> f32 {
   let rag = slValueNoise(p, ${f(TREE_LINE.rag.cell)}, ${(canopySeed ^ SEED_TREE_RAG) >>> 0}u);
-  return ${f(TREE_LINE.share / LAPSE_RATE)} * snowLineShift(p, up, g) + ${f(TREE_LINE.rag.meters)} * rag;
+  return ${f(TREE_LINE.share / LAPSE_RATE)} * snowLineShift(p, up, g) + ${f(TREE_LINE.rag.meters)} * rag
+    + treeLineShelter(up, g, wind);
 }
 `;
 }
 
-/** The tree line's shift (physical m) at a place: the CPU twin of the kernel's `treeLineShift`. */
+/**
+ * The tree line's shift (physical m) at a place: the CPU twin of the kernel's
+ * `treeLineShift`, the wind's east and north components in the local frame (the
+ * climate stage's prevailing-wind field's relative scale, 0..1) beside the
+ * surface's gradient.
+ */
 export function treeLineShift(
   p: readonly [number, number, number],
   up: readonly [number, number, number],
   g: readonly [number, number, number],
+  windEast: number,
+  windNorth: number,
   canopySeed: number,
 ): number {
   const rag = valueNoise(p[0], p[1], p[2], TREE_LINE.rag.cell, (canopySeed ^ SEED_TREE_RAG) >>> 0);
   return (
     (TREE_LINE.share / LAPSE_RATE) * snowLineShift(p, up, g, canopySeed) +
-    TREE_LINE.rag.meters * rag
+    TREE_LINE.rag.meters * rag +
+    treeLineShelter(up, g, windEast, windNorth)
   );
 }

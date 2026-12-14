@@ -48,7 +48,7 @@ it('measures the shadow bake', async () => {
   const gres = Number(env('GRES', String(DEFAULT_GLOBAL_RESOLUTION)));
   const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed });
   const params = { ...DEFAULT_PLANET_PARAMS, seed: built.seed };
-  const { global } = await previewWorld(gpu, params, COARSE_RESOLUTION, gres);
+  const { world, global } = await previewWorld(gpu, params, COARSE_RESOLUTION, gres);
   const n = global.n;
   const R = params.radius;
 
@@ -80,6 +80,9 @@ it('measures the shadow bake', async () => {
     height: global.height,
     forest: global.finish.forest,
     treeline: global.finish.treeline,
+    // The prevailing wind of the climate stage, for the tree line's lee shelter (WP-2.108, D-559).
+    windEast: world.maps.windEast,
+    windNorth: world.maps.windNorth,
     lithology: global.finish.lithology,
     geology: global.geology,
     province: global.finish.province,

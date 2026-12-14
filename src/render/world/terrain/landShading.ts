@@ -1303,12 +1303,16 @@ export class LandShading {
         tropical,
       ).mul(noise.mul(0.18).add(1));
       // The forest's cover as the trees and the shell read it: clearings and steep ground
-      // open it (WP-2.50, D-296, D-297).
+      // open it (WP-2.50, D-296, D-297). The floor's own cover drops the steep cut (WP-2.108,
+      // D-559, from Niklas's review: the wind-protected woods stood on bright alpine ground):
+      // the litter follows the trees on the mountains' flanks too, where the shell's drape
+      // still opens; the map's density thins past the kernel's forest slope on its own.
       const cover0 = forestCoverNode(
         (i.fieldPoint ?? i.up.mul(this.radius)) as V3,
         i.forest,
         length(i.slope) as F,
         this.fieldSeed as unknown as Node<'uint'>,
+        false,
       );
       const canopy = smoothstep(
         this.forestThreshold.sub(0.03),

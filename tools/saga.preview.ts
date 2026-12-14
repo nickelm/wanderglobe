@@ -150,6 +150,9 @@ it('lays out the painted saga benchmark scene', async () => {
       height: global.height,
       forest: global.finish.forest,
       treeline: global.finish.treeline,
+      // The prevailing wind of the climate stage, for the tree line's lee shelter (WP-2.108, D-559).
+      windEast: world.maps.windEast,
+      windNorth: world.maps.windNorth,
       valleyFloor: global.finish.display.valleyFloor,
       lithology: global.finish.lithology,
       geology: global.geology,

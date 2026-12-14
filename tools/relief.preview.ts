@@ -297,6 +297,9 @@ it('relief at a point', { timeout: 1_800_000 }, async () => {
     height: global.height,
     forest: global.finish.forest,
     treeline: global.finish.treeline,
+    // The prevailing wind of the climate stage, for the tree line's lee shelter (WP-2.108, D-559).
+    windEast: world.maps.windEast,
+    windNorth: world.maps.windNorth,
     lithology: global.finish.lithology,
     geology: global.geology,
     province: global.finish.province,

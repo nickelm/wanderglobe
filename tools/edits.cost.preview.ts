@@ -81,7 +81,7 @@ it('times the edited tiles', async () => {
   const R = params.radius;
   const gpu = await testGpu();
   if (!gpu) throw new Error('No WebGPU adapter');
-  const { global } = await previewWorld(
+  const { world, global } = await previewWorld(
     gpu,
     params,
     COARSE_RESOLUTION,
@@ -132,6 +132,9 @@ it('times the edited tiles', async () => {
     height: global.height,
     forest: global.finish.forest,
     treeline: global.finish.treeline,
+    // The prevailing wind of the climate stage, for the tree line's lee shelter (WP-2.108, D-559).
+    windEast: world.maps.windEast,
+    windNorth: world.maps.windNorth,
     lithology: global.finish.lithology,
     geology: global.geology,
     province: global.finish.province,

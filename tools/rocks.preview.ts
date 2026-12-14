@@ -112,7 +112,7 @@ it('finds a granite ridge, a sandstone cliff or a beach and lays out their views
     const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed: seedName });
     const params = { ...DEFAULT_PLANET_PARAMS, seed: built.seed };
     const R = params.radius;
-    const { global } = await previewWorld(gpu, params, COARSE_RESOLUTION, gres);
+    const { world, global } = await previewWorld(gpu, params, COARSE_RESOLUTION, gres);
     const n = global.n;
     const lith = global.finish.lithology!;
     const prov = global.finish.province!;
@@ -182,6 +182,9 @@ it('finds a granite ridge, a sandstone cliff or a beach and lays out their views
       height: h,
       forest: global.finish.forest,
       treeline: global.finish.treeline,
+      // The prevailing wind of the climate stage, for the tree line's lee shelter (WP-2.108, D-559).
+      windEast: world.maps.windEast,
+      windNorth: world.maps.windNorth,
       lithology: lith,
       geology: global.geology,
       province: prov,

@@ -26,12 +26,14 @@ import type { World } from './pipeline';
 import type { WeatherPreset } from './weather/presets';
 
 /**
-/**
  * Bump whenever generation output changes, so cached worlds are regenerated. 28: the
+ * valley rule reads the valley floor's own warmth (WP-2.108, D-559), so the floors of
+ * line-straddling mountain cells carry forest — the stored forest map changes; the
+ * tree line's flank shift gains the prevailing wind's lee shelter, which the tiles
+ * synthesize on demand and no stored map carries. Also 28 (WP-2.93a, D-554): the
  * profile and the structures read the drawn ground at the plan's points, the level-6 data
- * tiles with the render detail's default octaves, not the router's level-5 relief (WP-2.93a,
- * D-554), so roads are aligned anew; the router's plan and the physical world are
- * unchanged. 27: the roads'
+ * tiles with the render detail's default octaves, not the router's level-5 relief, so
+ * roads are aligned anew; the router's plan and the physical world are unchanged. 27: the roads'
  * vertical profile optimized per class, no short tunnels and gorges below them (WP-2.93,
  * D-503, D-504), so roads are aligned anew; the router's plan and the physical world are
  * unchanged. 26: the merge

@@ -625,6 +625,16 @@ export interface TileSynthOptions {
   /** Treeline height per global cell (physical m). */
   treeline: Float32Array;
   /**
+   * The climate stage's prevailing surface wind, east and north components in each
+   * tectonic cell's local frame, in the field's own relative scale (0..1, its belts
+   * run 0.5 to 1), on the tectonic grid (`world.maps.windEast` and `windNorth`). The
+   * tree line's flank shift reads it for the lee shelter (WP-2.108, D-559); each
+   * global cell takes the wind of the tectonic cell its center falls in.
+   * Absent: the line follows the sun alone, as before.
+   */
+  windEast?: Float32Array;
+  windNorth?: Float32Array;
+  /**
    * The valley floor per display cell (physical m; `finish.display.valleyFloor`), as the
    * renderer's climate texture has it. Below its floor a height's Earth-like elevation is
    * compressed by reliefScale, so the tree line's shift (Earth m) moves it by reliefScale per
@@ -1022,7 +1032,7 @@ export class TileSynthesizer {
   readonly tuning: typeof TILE_SYNTH_TUNING;
   private readonly pipeline: GPUComputePipeline;
   private readonly perm: GPUBuffer;
-  /** Per global cell: packed material, and the lake level's f32 bits (WebGPU allows 8 storage buffers). */
+  /** Per global cell, five words: packed material, and the lake level's f32 bits. */
   private readonly material: GPUBuffer;
   /** Per global cell: landform masks, four unorm8 (landformMasks.ts). */
   private readonly masks: GPUBuffer;
@@ -1066,7 +1076,7 @@ export class TileSynthesizer {
     } else {
       this.perm = gpu.storageFrom(perm, 'tiles.perm');
     }
-    // Per cell: biome | lake << 16 | forest << 24, then two half floats: the lake
+    // Per cell, five words: biome | lake << 16 | forest << 24, then two half floats: the lake
     // surface (the Priority-Flood fill level, terrain + depth) and the treeline.
     // Half floats give about 1 m at these heights: lake levels are flat per lake and
     // lakes are at least 3 m deep, so that is enough.
@@ -1074,6 +1084,9 @@ export class TileSynthesizer {
     // carry its crust's level like a lake, so the shore code below shapes them.
     // Bit 19: the cell's tree line lies on or under its valley floor, where heights are
     // compressed by reliefScale (WP-2.80, D-371).
+    // Word 4: the prevailing wind, east and north half floats in the field's relative
+    // scale (0..1), for the tree line's lee shelter (WP-2.108, D-559); zero without
+    // the wind maps.
     const floor = opts.valleyFloor;
     const dn = floor ? Math.round(Math.sqrt(floor.length / 6)) : 0;
     const k = floor ? grid.n / dn : 0;
@@ -1101,16 +1114,38 @@ export class TileSynthesizer {
         })
       : null;
     this.stampGates = gates;
-    const packed = new Uint32Array(grid.cellCount * 4);
+    // The prevailing wind per global cell (WP-2.108, D-559), as east and north half
+    // floats in the field's relative scale (0..1) in word 4: each global cell reads the
+    // tectonic cell its center falls in, the same box mapping the valley floor's
+    // display grid uses the other way. Without wind maps the words stay zero and the
+    // lee shelter falls away.
+    const windEast = opts.windEast;
+    const windNorth = opts.windNorth;
+    const wn =
+      windEast && windNorth && windEast.length === windNorth.length
+        ? Math.round(Math.sqrt(windEast.length / 6))
+        : 0;
+    const windReady = wn >= 2 && 6 * wn * wn === windEast?.length;
+    const packed = new Uint32Array(grid.cellCount * 5);
     for (let c = 0; c < grid.cellCount; c++) {
+      if (windReady) {
+        const n = grid.n;
+        const face = Math.floor(c / (n * n));
+        const j = Math.floor((c % (n * n)) / n);
+        const i = c % n;
+        const t =
+          (face * wn + Math.floor(((j + 0.5) * wn) / n)) * wn +
+          Math.floor(((i + 0.5) * wn) / n);
+        packed[c * 5 + 4] = toHalf(windEast![t]!) | (toHalf(windNorth![t]!) << 16);
+      }
       if (gates) {
-        packed[c * 4 + 2] = gates[c * 2]!;
-        packed[c * 4 + 3] = gates[c * 2 + 1]!;
+        packed[c * 5 + 2] = gates[c * 2]!;
+        packed[c * 5 + 3] = gates[c * 2 + 1]!;
       }
       const depth = opts.lakeDepth[c]!;
       const basin = opts.basinCell?.[c] ?? 0;
       const playa = basin === BasinCell.Playa;
-      packed[c * 4] =
+      packed[c * 5] =
         opts.biome[c]! |
         (treelineLow(c) ? 1 << 19 : 0) |
         (depth > 0 || playa ? 1 << 16 : 0) |
@@ -1119,7 +1154,7 @@ export class TileSynthesizer {
         (opts.forest[c]! << 24);
       const level =
         depth > 0 ? opts.height[c]! + depth : playa ? opts.basinLevel![c]! : NO_LAKE_HALF;
-      packed[c * 4 + 1] = toHalf(level) | (toHalf(Math.max(-60_000, opts.treeline[c]!)) << 16);
+      packed[c * 5 + 1] = toHalf(level) | (toHalf(Math.max(-60_000, opts.treeline[c]!)) << 16);
     }
     this.material = gpu.storageFrom(packed, 'tiles.globalMaterial');
     this.masks = buildLandformMasks(
@@ -1137,7 +1172,10 @@ struct Tile { face: i32, level: i32, x: i32, y: i32, segStart: u32, segCount: u3
 @group(0) @binding(0) var<storage, read> perm: array<u32>;
 @group(0) @binding(1) var<storage, read> gHeight: array<f32>;
 @group(0) @binding(2) var<storage, read> gUplift: array<f32>;
-@group(0) @binding(3) var<storage, read> gMaterial: array<vec4u>;
+@group(0) @binding(3) var<storage, read> gMaterial: array<u32>;
+/** Word w (0..4) of global cell c: material 0, level | treeline 1, stamp gates 2-3,
+ * the prevailing wind (east | north half floats) 4 (WP-2.108, D-559). */
+fn matWord(c: i32, w: i32) -> u32 { return gMaterial[c * 5 + w]; }
 @group(0) @binding(4) var<storage, read> segs: array<f32>;
 @group(0) @binding(5) var<storage, read> tiles: array<Tile>;
 // Per sample: height and lake level (f32 bits), material, strata (encodeStrata).
@@ -1175,7 +1213,7 @@ fn lakeLevelAt(d: vec3f) -> f32 {
     var c = c0;
     if (k >= 0) { c = neighbor(c0, k); }
     if (c < 0) { continue; }
-    let l = unpack2x16float(gMaterial[c].y).x;
+    let l = unpack2x16float(matWord(c, 1)).x;
     if (l > NO_LAKE_HALF * 0.5 && l > level && dot(cellDir(c), d) > reach) { level = l; }
   }
   return level;
@@ -1194,10 +1232,10 @@ fn lakeFraction(d: vec3f) -> f32 {
   let j0 = i32(floor(fj));
   let tx = fi - floor(fi);
   let ty = fj - floor(fj);
-  let a = f32((gMaterial[wrapCellSafe(face, i0, j0)].x >> 16u) & 1u);
-  let b = f32((gMaterial[wrapCellSafe(face, i0 + 1, j0)].x >> 16u) & 1u);
-  let c = f32((gMaterial[wrapCellSafe(face, i0, j0 + 1)].x >> 16u) & 1u);
-  let e = f32((gMaterial[wrapCellSafe(face, i0 + 1, j0 + 1)].x >> 16u) & 1u);
+  let a = f32((matWord(wrapCellSafe(face, i0, j0), 0) >> 16u) & 1u);
+  let b = f32((matWord(wrapCellSafe(face, i0 + 1, j0), 0) >> 16u) & 1u);
+  let c = f32((matWord(wrapCellSafe(face, i0, j0 + 1), 0) >> 16u) & 1u);
+  let e = f32((matWord(wrapCellSafe(face, i0 + 1, j0 + 1), 0) >> 16u) & 1u);
   let bilinear = mix(mix(a, b, tx), mix(c, e, tx), ty);
   let bridge = max(a * e * (1.0 - 0.7 * abs(tx - ty)), b * c * (1.0 - 0.7 * abs(tx + ty - 1.0)));
   return max(bilinear, bridge);
@@ -1215,9 +1253,9 @@ fn landBiomeNear(d: vec3f) -> u32 {
   var bestDot = -2.0;
   for (var k = 0; k < 25; k++) {
     let c = wrapCellSafe(face, i0 + k % 5 - 2, j0 + k / 5 - 2);
-    let b = gMaterial[c].x & 0xffu;
+    let b = matWord(c, 0) & 0xffu;
     let dd = dot(cellDir(c), d);
-    if (b > ${Biome.SeaIce}u && ((gMaterial[c].x >> 16u) & 1u) == 0u && dd > bestDot) {
+    if (b > ${Biome.SeaIce}u && ((matWord(c, 0) >> 16u) & 1u) == 0u && dd > bestDot) {
       best = b;
       bestDot = dd;
     }
@@ -1303,7 +1341,7 @@ ${
   stamps
     ? `${landformStampsWgsl(stampLayout(opts.seed, grid.n, R))}
 // The stamps' gates (words 2 and 3 of the global material) and a kettle's anchor (WP-2.63).
-fn stampGate(c: i32) -> vec2u { return gMaterial[c].zw; }
+fn stampGate(c: i32) -> vec2u { return vec2u(matWord(c, 2), matWord(c, 3)); }
 // The anchor is the ground the tiles draw at the center, as near as a function of the center
 // alone gets it: the global grid's height, the detail's octaves down to ${f(t.stampAnchorWavelength)} m and the hill
 // country's swells, at full calm. A pond's level must be the same in every sample and tile; the
@@ -1429,9 +1467,13 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     jf *= 2.7;
     ja *= 0.55;
   }
-  let jitCell = gMaterial[dirCell(normalize(d + 1.4 * cellAngle * jit))];
-  let mat = jitCell.x;
-  let treeline = unpack2x16float(jitCell.y).y;
+  let jitIndex = dirCell(normalize(d + 1.4 * cellAngle * jit));
+  let mat = matWord(jitIndex, 0);
+  let treeline = unpack2x16float(matWord(jitIndex, 1)).y;
+  // The prevailing wind at the jittered cell (WP-2.108, D-559): east and north in the
+  // field's relative scale (0..1) in the local frame, for the tree line's lee shelter
+  // below.
+  let wind = unpack2x16float(matWord(jitIndex, 4));
   let sampleSpacing = R * 2.0 * QUARTER_PI / denom;
   var riverCover = 0.0;
   var forest = 0.0;
@@ -1667,7 +1709,7 @@ ${
       * smoothstep(1.0, 12.0, base)
       * (1.0 - mrFold) * (1.0 - clamp((lakeLevel - base) / 2.0, 0.0, 1.0))
       * ${f(t.landformStamps)} * (1.0 - smoothstep(${f(t.stampUplift[0])}, ${f(t.stampUplift[1])}, up));
-    let lsNear = gMaterial[dirCell(d)].w >> 24u;
+    let lsNear = matWord(dirCell(d), 3) >> 24u;
     var lsFall = vec3f(0.0);
     if (lsCalm > 0.0 && lsNear != 0u) {
       let rise = stampRises(d, sampleSpacing, lsNear);
@@ -1772,8 +1814,10 @@ ${
     forest = f32((mat >> 24u) & 0xffu) / 255.0;
 ${
   t.treelineShape > 0
-    ? `    // The tree line moves with the slope's exposure and the snow line's noise, ragged, and
-    // thins over a wider band: scattered, shrinking stands rather than a contour (WP-2.80).
+    ? `    // The tree line moves with the slope's exposure and the snow line's noise, ragged;
+    // the prevailing wind's shelter adds to it — the line creeps up the lee flank and
+    // drops on the windward one (WP-2.108, D-559) — and thins over a wider band:
+    // scattered, shrinking stands rather than a contour (WP-2.80).
     // Under the valley floor a meter of Earth-like elevation is reliefScale of a physical one.
     let tlRate = select(1.0, RELIEF, ((mat >> 19u) & 1u) == 1u);
     // Exposure from the global slope alone: the gullies' octaves stop where a tile cannot
@@ -1784,9 +1828,13 @@ ${
     // moves the forest's edge by kilometers (WP-2.80 follow-up, treeLineShape in snowLine.ts).
     let tlShape = smoothstep(${f(TREE_LINE.slope[0])}, ${f(TREE_LINE.slope[1])}, slope)
       * smoothstep(${f(TREE_LINE.uplift[0])}, ${f(TREE_LINE.uplift[1])}, up);
-    let tl = treeline + tlShape * tlRate * treeLineShift(d * R, d, grad);
+    let tl = treeline + tlShape * tlRate * treeLineShift(d * R, d, grad, wind);
     let tlBand = mix(${f(t.treelineBand)}, ${f(TREE_LINE.band)}, tlShape);
-    tlCut = smoothstep(tl + tlBand, tl - tlBand, h);
+    // The subalpine thinning (WP-2.108, D-559): below the line the forest opens over
+    // TREE_LINE.thinning m — parkland, scattered stands — instead of holding its base
+    // to the band and stopping dead; above the line the band's scatter ends it.
+    let tlBelow = mix(${f(t.treelineBand)}, ${f(TREE_LINE.thinning)}, tlShape);
+    tlCut = smoothstep(tl + tlBand, tl - tlBelow, h);
     forest *= tlCut;`
     : `    tlCut = smoothstep(treeline + ${f(t.treelineBand)}, treeline - ${f(t.treelineBand)}, h);
     forest *= tlCut;`
