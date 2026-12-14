@@ -75,10 +75,10 @@ Angles in degrees, heading clockwise from north, pitch positive up, field of vie
 | `cloud-forest-walk` | Cloud forest | walk | the Nabuk Forest | -11.9778 | 153.4450 | 1638 | 2.7 | 180° | -10.0° | 45° (89°) | day 328 (6 Jan), 11:00 | 127° / 73° (53°) | fog: fog over the ground under a low deck |
 | `mangrove-vista` | Mangrove | vista | the Lilabio Marshes | 5.4120 | 79.1446 | 3 | 45 | 220° | -1.5° | 38° (78°) | day 145 (8 Jul), 07:00 | 69° / 16° (152°) | fair: fair-weather cumulus, a little cirrus (0.3) |
 | `mangrove-walk` | Mangrove | walk | the Lilabio Marshes | 4.9222 | 79.1900 | 2 | 2.7 | 0° | -7.7° | 45° (89°) | day 145 (8 Jul), 07:45 | 68° / 26° (68°) | fair: fair-weather cumulus, a little cirrus (0.3) |
-| `rocky-desert-vista` | Rocky desert | vista | the Bataraq Sands | 19.1464 | 97.7039 | 384 | 30 | 220° | -1.5° | 38° (78°) | day 145 (8 Jul), 07:30 | 74° / 27° (146°) | clear: clear sky, a little cirrus (0.3) |
-| `rocky-desert-walk` | Rocky desert | walk | the Bataraq Sands | 19.1464 | 97.7039 | 384 | 2.7 | 300° | -9.9° | 45° (89°) | day 145 (8 Jul), 07:45 | 75° / 31° (135°) | clear: clear sky, a little cirrus (0.3) |
-| `red-rock-desert-vista` | Red rock desert | vista | the Aruttoq Sands | -31.8839 | 138.4230 | 626 | 30 | 300° | -1.5° | 38° (78°) | day 328 (6 Jan), 07:30 | 99° / 30° (159°) | clear: clear sky, a little cirrus (0.3) |
-| `red-rock-desert-walk` | Red rock desert | walk | the Aruttoq Sands | -31.8839 | 138.4230 | 626 | 2.7 | 60° | -9.2° | 45° (89°) | day 328 (6 Jan), 15:00 | 272° / 49° (148°) | clear: clear sky, a little cirrus (0.3) |
+| `rocky-desert-vista` | Rocky desert | vista | the Prista Waste | 12.8920 | -61.7463 | 560 | 30 | 260° | -1.5° | 38° (78°) | day 145 (8 Jul), 06:45 | 70° / 15° (170°) | clear: clear sky, a little cirrus (0.3) |
+| `rocky-desert-walk` | Rocky desert | walk | the Prista Waste | 12.8920 | -61.7463 | 560 | 2.7 | 165° | -10.0° | 45° (89°) | day 145 (8 Jul), 14:45 | 289° / 50° (124°) | clear: clear sky, a little cirrus (0.3) |
+| `red-rock-desert-vista` | Red rock desert | vista | the Ginyaz Waste | 25.2675 | -59.8984 | 1524 | 30 | 300° | -4.5° | 38° (78°) | day 145 (8 Jul), 06:15 | 71° / 13° (131°) | clear: clear sky, a little cirrus (0.3) |
+| `red-rock-desert-walk` | Red rock desert | walk | the Ginyaz Waste | 25.2675 | -59.8984 | 1524 | 2.7 | 255° | -10.0° | 45° (89°) | day 145 (8 Jul), 09:00 | 85° / 49° (171°) | clear: clear sky, a little cirrus (0.3) |
 | `fog-desert-vista` | Fog desert | vista | the Bist Waste | 22.3457 | -165.6703 | 847 | 30 | 140° | -3.4° | 38° (78°) | day 145 (8 Jul), 11:00 | 88° / 76° (52°) | overcast: overcast deck about 900 m over the ground, no sun on the ground |
 | `fog-desert-walk` | Fog desert | walk | the Bist Waste | 22.3457 | -165.6703 | 847 | 2.7 | 210° | -10.0° | 45° (89°) | day 145 (8 Jul), 11:00 | 88° / 76° (122°) | fog: fog over the ground under a low deck |
 | `moorland-vista` | Moorland and heath | vista | the Gurtern Heath | -46.7195 | -174.7272 | 630 | 30 | 190° | -2.3° | 38° (78°) | day 328 (6 Jan), 11:00 | 31° / 63° (159°) | overcast: overcast deck about 900 m over the ground, no sun on the ground |
@@ -248,8 +248,8 @@ Angles in degrees, heading clockwise from north, pitch positive up, field of vie
 
 *Intended look and mood:* Stony plains of brown and rust gravel under bare, faceted ranges, with dry washes, boulder fields and heat haze. It is stark and sunlit, a land that shows its bones and rewards whoever knows its springs.
 
-- `rocky-desert-vista` (vista): the highest ground of a stand 96% pure within 10 km; 100% of the land ahead to 14 km is the biome, 298 m of relief.
-- `rocky-desert-walk` (walk): no road crosses pure rocky desert: on open ground in the stand, facing its most open level heading (skyline -2.4°).
+- `rocky-desert-vista` (vista): the highest ground of a stand 85% pure within 10 km; 96% of the land ahead to 14 km is the biome, 603 m of relief, water in view.
+- `rocky-desert-walk` (walk): no road crosses pure rocky desert: on open ground in the stand, facing its most open level heading (skyline -4.7°).
 - *Style paint-over:* the renderer has the biome's content.
 
 ### Red rock desert
@@ -258,8 +258,8 @@ Angles in degrees, heading clockwise from north, pitch positive up, field of vie
 
 *Intended look and mood:* Sienna and burnt-orange mesas and buttes stepped in ledges, standing over red scree and pale sage flats under a deep blue sky. It feels epic and timeless, a land of canyons, cliff dwellings and long views.
 
-- `red-rock-desert-vista` (vista): the highest ground of a stand 100% pure within 10 km; 100% of the land ahead to 14 km is the biome, 286 m of relief.
-- `red-rock-desert-walk` (walk): no road crosses pure red rock desert: on open ground in the stand, facing its most open level heading (skyline -1.7°).
+- `red-rock-desert-vista` (vista): the highest ground of a stand 88% pure within 10 km; 96% of the land ahead to 14 km is the biome, 1074 m of relief.
+- `red-rock-desert-walk` (walk): no road crosses pure red rock desert: on open ground in the stand, facing its most open level heading (skyline -7.9°).
 - *Needs content that does not exist yet* (biome paint-over): arches, hoodoos and slot canyons.
 
 ### Fog desert

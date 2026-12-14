@@ -33,6 +33,8 @@ export interface BiomeEntry {
   forest?: boolean;
   /** The biome lives on coasts: its places keep the sea in reach. */
   coastal?: boolean;
+  /** Its look rests on its landforms (ranges, mesas): the vista weights relief over typicality. */
+  relief?: boolean;
   /** Weather for the vista and the walk (presets of src/world/weather/presets.ts). */
   weather: { vista: WeatherPreset; walk: WeatherPreset };
   /** Content the shots need that the renderer does not have (empty: a style paint-over). */
@@ -259,6 +261,7 @@ export const BIOME_CATALOG: BiomeEntry[] = [
   },
   {
     slug: 'rocky-desert',
+    relief: true,
     name: 'Rocky desert',
     code: Biome.RockyDesert,
     kind: 'biome',
@@ -272,6 +275,7 @@ export const BIOME_CATALOG: BiomeEntry[] = [
   },
   {
     slug: 'red-rock-desert',
+    relief: true,
     name: 'Red rock desert',
     code: Biome.RedRockDesert,
     kind: 'biome',

@@ -437,11 +437,12 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
       scored.push({ c, d, p, relief: hi - lo, water: water / 36, typ: atypical(c) });
     }
     // Vista candidates: purity first, then relief and some water in reach.
+    // Biomes whose look rests on their landforms count relief to 1.2 km and typicality less.
     const vistaScore = (s: (typeof scored)[number]) =>
       3 * s.p +
-      Math.min(s.relief, 700) / 700 +
+      (e.relief ? Math.min(s.relief, 1200) / 400 : Math.min(s.relief, 700) / 700) +
       (s.water > 0 && s.water < 0.5 ? 0.3 : 0) -
-      Math.min(2, s.typ);
+      Math.min(2, s.typ) * (e.relief ? 0.25 : 1);
     scored.sort((a, b) => vistaScore(b) - vistaScore(a));
     console.log(`${e.slug}: ${cells.length} cells, ${scored.length} pure candidates`);
     if (scored.length === 0) {
