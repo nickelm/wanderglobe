@@ -213,7 +213,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - WP-2.83 to WP-2.84: `wp-2.83-interiors`, the tunnels' interiors — the floors' kit layers, the interior dressing, and the observer's underground collision riding along (Niklas, 2026-12-10, after the WP-2.82 handover), 2026-12-10.
 - WP-2.94b, D-580: `claude/vigilant-bohr-26kl2c`, the settle pass and the edit pages, parts 3 and 4 (WP-2.94b, D-577), 2026-12-14.
 - D-583, D-584: `wp-2.6-map`, the paths' crossings' water off the carved ground (open decision) and the paths on the map, 2026-12-14.
-- WP-2.95a, WP-2.95b, D-583 to D-587: `claude/vigilant-bohr-26kl2c`, carving by ground and rock exposure (WP-2.95, D-493, D-496; the split if it needs one), 2026-12-14.
+- WP-2.95a, WP-2.95b, D-585 to D-589: `claude/vigilant-bohr-26kl2c`, carving by ground and rock exposure (WP-2.95, D-493, D-496; the split if it needs one), 2026-12-14.
 
 ## Known Gaps
 
