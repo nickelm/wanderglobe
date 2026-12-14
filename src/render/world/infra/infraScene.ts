@@ -100,17 +100,11 @@ export type SiteKind = 'town' | 'industry';
 /** Tile level of the road index (the trees' tiles). */
 export const ROAD_TILE_LEVEL = 9;
 
-/** A stretch of road for placing tree rows along it. */
+/** A stretch of road, as the preview's road views place their poses along it. */
 export interface RoadStretch {
   /** Unit directions of its ends. */
   a: Vec3d;
   b: Vec3d;
-  /** Half the road's width plus its tree clearing (m): rows stand just outside. */
-  clearing: number;
-  /** The road's index, the same for all its stretches. */
-  road: number;
-  /** Distance (m) along the road to `a`. */
-  along: number;
   /** Road class (RoadClass: 0 main, 1 local). */
   roadClass: number;
 }
@@ -291,7 +285,6 @@ export class InfraScene {
       for (const s of cobbleSites) if (mid.distanceTo(s.c) < s.r) return true;
       return false;
     };
-    let roadIndex = 0;
     // Aligned links replace the coarse polylines they align.
     const aligned = alignments ? linksByLine(alignments, NETWORK.Road) : null;
     const faced = alignments ? causewayFill(alignments) : null;
@@ -310,8 +303,6 @@ export class InfraScene {
       for (let k = 0; k < r.count; k++) {
         const w = ROAD_WIDTH[r.roadClass[k]!]!;
         const surface = r.surface[k]! as RoadSurface;
-        const road = roadIndex++;
-        let along = 0;
         const link = aligned?.get(k);
         let sm: number[][];
         // Segment i → i + 1 is drawn on the ground unless a bridge or tunnel carries it, its
@@ -357,10 +348,7 @@ export class InfraScene {
           const va = new Vec3d(a[0]!, a[1]!, a[2]!);
           const vb = new Vec3d(b[0]!, b[1]!, b[2]!);
           const length = va.distanceTo(vb) * radius;
-          if (!onGround(i)) {
-            along += length;
-            continue;
-          }
+          if (!onGround(i)) continue;
           segs.push(a[0]!, a[1]!, a[2]!, b[0]!, b[1]!, b[2]!, w, w);
           const drawn = cobbled(va, vb) ? RoadSurface.Paved : surface;
           codes.push(roadCode(drawn, fill(i)));
@@ -368,14 +356,10 @@ export class InfraScene {
           const stretch: RoadStretch = {
             a: va,
             b: vb,
-            clearing: w / 2 + ROAD_CLEARING,
-            road,
-            along,
             roadClass: r.roadClass[k]!,
           };
-          along += length;
-          // The tiles the road and its rows reach: along it, and 40 m to either side, since a
-          // road on a tile's edge has a row in the tile next door.
+          // The tiles the road reaches: along it, and 40 m to either side, so a stretch
+          // whose road runs along a tile's edge is found from the tile next door too.
           const keys = new Set<string>();
           const steps = Math.max(1, Math.ceil(length / 300));
           const across = va.clone().cross(vb.clone().sub(va)).normalize();

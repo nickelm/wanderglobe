@@ -10,12 +10,12 @@
  * village over open ground into closed forest) and the forest views' eyes (`FORESTS`,
  * default tools/out/wp250/forest-views.json from tools/forestViews.preview.ts: a floor deep
  * in closed forest, an edge, a hilltop vista). The placement is the wild one, as in
- * tools/treeViews.preview.ts: no clearings and no road rows (towns and roads clear trees in
+ * tools/treeViews.preview.ts: no clearings (towns and roads clear trees in
  * the app), river woods included, so counts near a village are an upper bound.
  *
  * A placement's variant marks its loop: `crown` trees stand on the closed forest's lattice
  * (the interior, no trunk of their own in the placement record), `whole` trees in its edge
- * belts and everywhere else — the fringe, open land, groves, road rows and river woods.
+ * belts and everywhere else — the fringe, open land, groves and river woods.
  * Within the mesh band every tree draws its whole model, trunk and crown (D-283), so every
  * tall tree near the walker blocks once collision lands; gaps are measured over all of
  * them, and the two variants' gaps are reported apart (the closed forest's lattice, and
@@ -49,7 +49,6 @@ import {
   OPEN_SPACING,
   placeTrees,
   riverStretches,
-  ROW_SPACING,
   TREE_SPLIT,
   TREE_TILE_LEVEL,
   treeDataTile,
@@ -327,7 +326,6 @@ it('measures the forest floors the walker navigates', async () => {
     crownSpacing,
     openSpacing,
     groveNear: GROVE.near,
-    rowSpacing: ROW_SPACING,
     gallerySpacing: GALLERY_SPACING,
     half: HALF,
     margin: MARGIN,

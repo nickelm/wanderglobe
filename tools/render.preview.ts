@@ -279,8 +279,7 @@ import { WeatherView } from '../src/world/weather/frame';
 import { applyPreset, WEATHER_PRESETS } from '../src/world/weather/presets';
 import type { WeatherPreset } from '../src/world/weather/presets';
 import { findCheckTargets } from './checkViews';
-import { canopySeed, cellHash, hashBits, hedgeShare, regionalTerm } from '../src/world/canopy';
-import { ROW_SHARE, SEED_ROW } from '../src/render/world/forest/forestLayer';
+import { canopySeed, hedgeShare, regionalTerm } from '../src/world/canopy';
 import { ROAD_TILE_LEVEL } from '../src/render/world/infra/infraScene';
 import { habitabilityAt } from '../src/render/common/habitabilityTexture';
 import { earthElevation, LAPSE_RATE } from '../src/world/climate';
@@ -327,7 +326,7 @@ export interface PreviewView {
     | 'beach'
     | 'ocean'
     | 'hedges'
-    | 'roadrow'
+    | 'roadopen'
     | 'gallery'
     | 'scrubcoast'
     | 'meadow'
@@ -1492,15 +1491,16 @@ export const PREVIEW_VIEWS: PreviewView[] = [
     name: v.name!,
   })),
   {
-    // 120 m over a rural road with a row of trees, looking down at it.
-    name: 'roadrow',
+    // 120 m over a rural road through open country (no trees planted along it since
+    // WP-2.109, D-567), looking down at it.
+    name: 'roadopen',
     dLat: 0,
     dLon: 0,
     altitude: 0,
     tilt: 0,
     heading: 0,
     localTime: 15,
-    target: 'roadrow',
+    target: 'roadopen',
     observerBack: 200,
     eyeHeight: 120,
     pitch: -30 * DEG,
@@ -3212,7 +3212,7 @@ it('renders preview views', async () => {
     ...cityTargets(built, global, params.radius, views),
     ocean: null,
     hedges: null,
-    roadrow: null,
+    roadopen: null,
     gallery: null,
     scrubcoast: null,
     meadow: null,
@@ -3488,14 +3488,14 @@ it('renders preview views', async () => {
       }
     }
   }
-  // A rural road with a row of trees, 4–60 km from the hedgerow target,
-  // the farmland target or the check-1 town: wet, not savanna, away from towns.
+  // A rural road through open country — none of its trees planted along it since
+  // WP-2.109 (D-567) — 4–60 km from the hedgerow target, the farmland target or the
+  // check-1 town: wet, not savanna, away from towns.
   for (const from of [targets.hedges, targets.farmland, checks.mixed]) {
-    if (!from || targets.roadrow) continue;
-    const cseed = canopySeed(params.seed);
+    if (!from || targets.roadopen) continue;
     const seen = new Set<string>();
     const rp = built.graph.roads.points;
-    for (let p = 0; p < rp.length / 3 && !targets.roadrow; p++) {
+    for (let p = 0; p < rp.length / 3 && !targets.roadopen; p++) {
       const pd = new Vec3d(rp[p * 3]!, rp[p * 3 + 1]!, rp[p * 3 + 2]!).normalize();
       const km = (Math.acos(Math.min(1, pd.dot(from))) * params.radius) / 1000;
       if (km < 4 || km > 60) continue;
@@ -3503,7 +3503,6 @@ it('renders preview views', async () => {
       if (seen.has(key)) continue;
       seen.add(key);
       for (const st of infra.roadsInTile(key)) {
-        const h = cellHash(st.road, 0, 0, cseed ^ SEED_ROW);
         const mid = st.a.clone().add(st.b).normalize();
         const uvm = directionToCubeFace(mid);
         const cellm =
@@ -3511,13 +3510,13 @@ it('renders preview views', async () => {
           Math.min(n - 1, Math.floor(uvm.v * n)) * n +
           Math.min(n - 1, Math.floor(uvm.u * n));
         if (
-          hashBits(h, 0) < ROW_SHARE[st.roadClass]! &&
+          st.a.distanceTo(st.b) * params.radius > 120 &&
           scene.climate.sampleAt(mid)[2]! > 0.3 &&
           global.finish.biome[cellm] !== Biome.Savanna &&
           global.finish.forest[cellm]! < 40 &&
           infra.sitesNear(mid, 2000).length === 0
         ) {
-          targets.roadrow = mid;
+          targets.roadopen = mid;
           break;
         }
       }

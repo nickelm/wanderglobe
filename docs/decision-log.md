@@ -3345,6 +3345,8 @@ The fade: 0 within 10 m of a pin and full at 40 m for great and cart roads; 0 wi
 - **Radii** — the kit's trunks are 0.45–0.75 m in radius (birch the thinner, firs 0.5 at the top and 0.75 at the flared foot); the walker's radius is WP-2.33's to set. A 3 m nominal gap leaves about 1.5 m clear at the worst warp; the lattice's 5.5 m leaves lanes of about 4 m.
 - **The tiers** — impostors (about 170 m–2.6 km, crests to 5 km) are one quad per tree from the whole models' baked views: a picture of a trunk, nothing to collide with; the canopy shell (2–12 km) is the terrain lifted by the canopy height. A tree is always a mesh tree before it is close enough to block, so the collision records near the walker read the mesh band's placements alone.
 
+**Amended** 2026-12-14 (WP-2.109, D-567): the road rows are gone — trees no longer plant along roads at all, the avenue look to return later as a settlement feature if wanted — so the deliberate clusters and lines are the groves, the river gallery, the hedges and the landmarks; the lattices' guarantees stand as measured.
+
 ### D-558 · 2026-12-13 · holds · The forest's density is runtime-tunable
 
 **Question** (Niklas, 2026-12-13, reviewing WP-2.107: "I am not 100% sure about the new density… is there any way to be able to tune this freely in some parameter rather than strictly like this?"). Does the crown lattice stay a fixed 11 m, and what does tuning look like?
@@ -3370,6 +3372,12 @@ The fade: 0 within 10 m of a pin and full at 40 m for great and cart roads; 0 wi
 ## Decisions on WP-2.109, the lowland forest pattern
 
 Niklas, 2026-12-13, at WP-2.108's sign-off: the road tree rows go entirely (the avenue look may return later as a settlement feature if wanted), and the river corridors' `fertile` gate generalizes into a grove-likelihood gradient in every marginal biome, woods rising with nourishment from the riparian belt outward (amending D-303). D-567 and D-568 hold.
+
+### D-567 · 2026-12-14 · holds · No trees along the roads
+
+**Decision** (WP-2.109, from the WP-2.108 session). The forest layer's road rows are removed entirely, not retuned: the `ROW_*` constants and the run-and-share placement are gone from `src/render/world/forest/forestLayer.ts`, and with them the `TreeContext`'s road stretches (the river gallery, the hedges and the landmarks stand unchanged; roads still clear the trees that stand near them, as before). `RoadStretch` in `src/render/world/infra/infraScene.ts` shrinks to its ends and its class, and the preview's road view becomes `roadopen`, a rural road through open country. WP-2.18's impostor scope drops its rows with them. The avenue look — poplars along a road — may return later as a settlement feature, placed by the settlement generator rather than the world's forest.
+
+**Why.** The rows were the last of the earlier project's roadside planting, read as a modern feature rather than a fantasy one; the marginal country's woods now come from the world itself — hedgerows on fields, galleries along water — and a road's edges stay open. This also simplifies the collision floor WP-2.33 builds on (D-557 amended): its deliberate clusters and lines are the groves, the river gallery, the hedges and the landmarks.
 
 ### D-568 · 2026-12-14 · holds · The grove-likelihood gradient: riverside woods in every marginal biome
 

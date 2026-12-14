@@ -456,7 +456,7 @@ P-017, package 8: patches with character, color patches, clustered scatter, moss
 
 ### WP-2.18 Impostors for lines and singles
 
-P-017, package 9, narrowed by D-285: WP-2.50 built the atlas (D-278) and draws every tree's impostor to 2.6 km and the crests' to 5 km. What remains: hedgerows, tree rows, riverside woods and landmark trees out to 4 km in the crests' manner, from the same atlas.
+P-017, package 9, narrowed by D-285 (and the road rows gone since WP-2.109, D-567): WP-2.50 built the atlas (D-278) and draws every tree's impostor to 2.6 km and the crests' to 5 km. What remains: hedgerows, riverside woods and landmark trees out to 4 km in the crests' manner, from the same atlas.
 
 **Done when:** hedgerows and landmark trees read at 4 km in the `range` and summit views with no popping at the cross-fade.
 
