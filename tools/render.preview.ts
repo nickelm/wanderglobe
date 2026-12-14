@@ -202,7 +202,7 @@ import {
   TileSynthesizer,
   tileSettlements,
 } from '../src/world/gpu/tileSynth';
-import { alignmentCorridors, mouthTerraform } from '../src/world/networks/alignments';
+import { alignedPoint, alignmentCorridors, mouthTerraform } from '../src/world/networks/alignments';
 import { bridgeRecords } from '../src/render/world/infra/bridgeRecords';
 import { placeRegistry, placesOf, PORTAL_VIEW, portalView, viewPose } from '../src/app/places';
 import type { Place, PlaceKind } from '../src/app/places';
@@ -4053,6 +4053,47 @@ it('renders preview views', async () => {
     return scene.terrain.edits ? scene.terrain.edits.apply(d, b) : b;
   };
   /** A seam's eye (WP-2.91): see `PreviewView.seam`. */
+  /**
+   * The point `m` m along a seam site's link from its nearest point to `c`, the way `out` points
+   * (WP-2.95a); null without the link.
+   */
+  const alongRoad = (site: SeamSite, c: Vec3d, out: Vec3d, m: number): Vec3d | null => {
+    if (!alignments || site.link === undefined || site.link >= alignments.count) return null;
+    const k = site.link;
+    const i0 = alignments.offsets[k]!;
+    const i1 = alignments.offsets[k + 1]!;
+    if (i1 - i0 < 2) return null;
+    const R = params.radius;
+    const q = new Vec3d();
+    let best = i0;
+    let bestD = Infinity;
+    for (let i = i0; i < i1; i++) {
+      const d = alignedPoint(alignments, k, i, q).distanceTo(c);
+      if (d < bestD) {
+        bestD = d;
+        best = i;
+      }
+    }
+    if (bestD * R > 60) return null;
+    // The way along the link that `out` points.
+    const nb = alignedPoint(alignments, k, Math.min(best + 1, i1 - 1), new Vec3d());
+    const pb = alignedPoint(alignments, k, Math.max(best - 1, i0), new Vec3d());
+    const dir = nb.clone().sub(pb).dot(out) >= 0 ? 1 : -1;
+    let left = m;
+    let a = alignedPoint(alignments, k, best, new Vec3d());
+    for (let i = best + dir; i >= i0 && i < i1; i += dir) {
+      const b = alignedPoint(alignments, k, i, new Vec3d());
+      const seg = a.distanceTo(b) * R;
+      if (seg >= left)
+        return a
+          .clone()
+          .addScaled(b.clone().sub(a), left / seg)
+          .normalize();
+      left -= seg;
+      a = b;
+    }
+    return a;
+  };
   const seamPose = async (
     site: SeamSite,
     angle: SeamAngle,
@@ -4098,7 +4139,12 @@ it('renders preview views', async () => {
     let alt: number;
     let look = target;
     if (angle === 'road') {
-      eyeDir = at(out, 30);
+      // On the road itself, 30 m back along its line (WP-2.95a): a straight line out of a
+      // winding road climbs its bank, which a carved face fills. SEAM_ROAD=line as before.
+      eyeDir =
+        (site.kind !== 'portal' && process.env.SEAM_ROAD !== 'line'
+          ? alongRoad(site, c, out, 30)
+          : null) ?? at(out, 30);
       alt = (await editedGround(eyeDir)) + 1.7;
     } else if (angle === 'above') {
       eyeDir = at(out, 42);

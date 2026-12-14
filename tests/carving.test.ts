@@ -103,6 +103,41 @@ describe('the rock face', () => {
     // On a bench the rock face reaches a rockhead 10 times as far per m (its rise of 1 in 10).
     expect(worstH).toBeLessThan(0.08);
   });
+
+  it('keeps a cover steeper than its rock continuous (loess over shale)', () => {
+    // Found by the edits report on seed 1983's loess site: with the rock's line taken as a
+    // minimum, a steep cover handed the bank back to the gentler rock above the rockhead, an
+    // 8.9 m step where the rockhead reached the cut.
+    const rockRun = runOf(45);
+    const coverRun = runOf(80);
+    let worstB = 0;
+    for (const hr of [0.5, 3, 11])
+      for (let b = 0; b < 30; b += 0.01)
+        worstB = Math.max(
+          worstB,
+          Math.abs(
+            cutRise(b + 0.01, hr, rockRun, coverRun, 1.5, 0) -
+              cutRise(b, hr, rockRun, coverRun, 1.5, 0),
+          ),
+        );
+    expect(worstB).toBeLessThan(0.01 / coverRun + 1e-6);
+    let worstH = 0;
+    for (const b of [0.2, 2, 8])
+      for (let h = -3; h < 20; h += 0.01)
+        worstH = Math.max(
+          worstH,
+          Math.abs(
+            cutRise(b, h + 0.01, rockRun, coverRun, 1.5, 0) -
+              cutRise(b, h, rockRun, coverRun, 1.5, 0),
+          ),
+        );
+    // As the rockhead rises the bank above it moves out by the rock face and the berm, at the
+    // cover's slope: Lipschitz, no step.
+    expect(worstH).toBeLessThan(0.01 * (1 + (rockRun + 1) / coverRun) + 1e-6);
+    // Above the rockhead the cover stands at its own run, never the rock's.
+    const top = rockRiseInverse(3, rockRun, 0);
+    expect(cutRise(top + 1.5 + 1, 3, rockRun, coverRun, 1.5, 0)).toBeCloseTo(3 + 1 / coverRun, 6);
+  });
 });
 
 /** A hillside rising 0.1 m/m to +y, the road along x across it, 12 m into the hill. */

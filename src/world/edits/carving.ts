@@ -231,8 +231,11 @@ export function cutRise(
   if (!(hr > 0)) return b / coverRun;
   const rock = rockRise(b, rockRun, bench);
   const top = rockRiseInverse(hr, rockRun, bench);
+  // The rock face to the rockhead, then the berm and the cover above, piecewise: a cover steeper
+  // than its rock (loess over shale) must not let the rock's line take over above the rockhead.
   // The berm no wider than the rock face is high, so a cut that just reaches the rockhead has none.
-  return Math.min(rock, hr + Math.max(0, b - top - Math.min(berm, hr)) / coverRun);
+  if (b <= top) return rock;
+  return hr + Math.max(0, b - top - Math.min(berm, hr)) / coverRun;
 }
 
 /** The WGSL twin of `rockRise`, `rockRiseInverse` and `cutRise` (gpuEdits.ts includes it). */
@@ -257,7 +260,8 @@ fn eRockRiseInverse(h: f32, run: f32, bench: f32) -> f32 {
 fn eCutRise(b: f32, hr: f32, rockRun: f32, coverRun: f32, berm: f32, bench: f32) -> f32 {
   if (!(hr > 0.0)) { return b / coverRun; }
   let top = eRockRiseInverse(hr, rockRun, bench);
-  return min(eRockRise(b, rockRun, bench), hr + max(0.0, b - top - min(berm, hr)) / coverRun);
+  if (b <= top) { return eRockRise(b, rockRun, bench); }
+  return hr + max(0.0, b - top - min(berm, hr)) / coverRun;
 }
 `;
 
