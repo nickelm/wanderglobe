@@ -1,6 +1,6 @@
 # Biome reference shots
 
-Reference shots for biome and style paint-overs, one place per biome in the world of seed 1983, generated 2026-12-14 by `tools/biomeShots.preview.ts` from the catalog in `tools/biomeShots.catalog.ts`. The poses live in `biome-shots.json`; `node tools/biomeShots.capture.mjs` renders them at 2560 × 1080 into `renders/<biome>-<shot>.png`.
+Reference shots for biome and style paint-overs, one place per biome in the world of seed 1983, generated 2026-12-14 by `tools/biomeShots.preview.ts` from the catalog in `tools/biomeShots.catalog.ts`. The poses live in `biome-shots.json`; `node tools/biomeShots.capture.mjs` renders them at 2560 × 1080 into `renders/<biome>-<shot>.png`. The renders are not committed (`.gitignore`): they are reproducible from this JSON and the capture script, so run it after a fresh clone. `gemini-prompts.md` holds the paint-over prompts per shot, and `concept/` the paint-overs (`concept/index.json`, filed by `node tools/concept.import.mjs`).
 
 ## Biomes
 

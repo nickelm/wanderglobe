@@ -9,3 +9,6 @@ docs/visual-style.md
 # Written by tools/biomeShots.preview.ts; regenerated, not edited.
 docs/art-references/biome-shots.json
 docs/art-references/biome-shots.md
+# Written by tools/geminiPrompts.mjs and tools/concept.import.mjs.
+docs/art-references/gemini-prompts.md
+docs/art-references/concept/index.json
