@@ -1,0 +1,10 @@
+{
+  "$comment": "The art loop's gate figures (WP-2.110a, P-046 Section 4; D-605, decided 2026-12-15). Locked: the loop's iterations never edit this file; the supervisor rejects any diff that touches it.",
+  "regression": {
+    "meanDeltaE100WithoutConcept": 2,
+    "movedFromConceptDeltaE100": 1
+  },
+  "shadows": {
+    "darkestDecileLightness100Drop": 3
+  }
+}
