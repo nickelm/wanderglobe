@@ -3937,7 +3937,7 @@ WP-2.96 split in two (D-613, open): WP-2.96a builds the cutters and traces the s
 
 WP-2.96b was built whole, not split: WP-2.96c and D-622 were reserved and not used. D-618 to D-621 are open with recommendations.
 
-### D-618 · 2026-12-15 · open · The trace's cost in the world's build
+### D-618 · 2026-12-15 · holds · The trace's cost in the world's build
 
 **Question.** D-615 (a) traces every portal's seam in the world's build. What does it cost a load, and does it need more than the alignment pool?
 
@@ -3947,7 +3947,9 @@ WP-2.96b was built whole, not split: WP-2.96c and D-622 were reserved and not us
 
 **Recommendation.** (a): under a minute on this machine even on three workers, 5.4 s on the reference laptop, and only on a world's first build; (b) only if it costs more than 15 s there, which it does not.
 
-### D-619 · 2026-12-15 · open · The lining built from the seam: its stone ends on the seam
+**Decided** 2026-12-15 (Niklas, signing off WP-2.96b). Holds as recommended. The G14 traced seed 1983's 214 portals in 5.4 s on 8 workers.
+
+### D-619 · 2026-12-15 · holds · The lining built from the seam: its stone ends on the seam
 
 **Question.** D-616 (a) builds the lining from the seam. Where does its dressed stone end inside the bore, and how does it meet the hill?
 
@@ -3957,7 +3959,9 @@ WP-2.96b was built whole, not split: WP-2.96c and D-622 were reserved and not us
 
 **Recommendation.** (a) for WP-2.97 to stitch against, judged on the screenshot set (`tools/out/wp296b/`); (b) if the diagonal edge reads poorly from inside, which changes only the soffit and keeps every seam vertex where it is.
 
-### D-620 · 2026-12-15 · open · The discard reaches past the seam's hole
+**Decided** 2026-12-15 (Niklas, signing off WP-2.96b). Holds as recommended.
+
+### D-620 · 2026-12-15 · holds · The discard reaches past the seam's hole
 
 **Question.** D-616 keeps the discard until WP-2.97, cut to the seam's hole. How far into the hill does it reach now?
 
@@ -3967,7 +3971,9 @@ WP-2.96b was built whole, not split: WP-2.96c and D-622 were reserved and not us
 
 **Recommendation.** (a): the discard only ever removes ground inside the bore's own profile, where no true ground is; WP-2.97 retires it for the stitched patches.
 
-### D-621 · 2026-12-15 · open · The frozen contract's pinned version and the seams' generator bump
+**Decided** 2026-12-15 (Niklas, signing off WP-2.96b). Holds as recommended.
+
+### D-621 · 2026-12-15 · holds · The frozen contract's pinned version and the seams' generator bump
 
 **Question.** WP-2.110d pinned the contract with phase 3 at generator 30 (P-046, D-601): `tests/contract.test.ts` fails when `GENERATOR_VERSION` moves, and the pin moves only by a commit that names Niklas's approval. WP-2.96b bumps the generator to 31 because the world's record now stores the seams. Does the pin move?
 
@@ -3976,3 +3982,5 @@ WP-2.96b was built whole, not split: WP-2.96c and D-622 were reserved and not us
 **Options.** (a) Move `PINNED_VERSION` to 31 with the digests unchanged, in the commit that names his approval. (b) Let the pin follow the digests: the version case passes whenever the digests still match, so a bump that leaves the contract alone needs no approval (the test changes its rule, which itself wants the approval). (c) Store the seams under their own version beside the world's record instead of bumping the generator: the cached worlds would trace their seams at the next load without being built again, and the contract's pin would not move; the generator bump would then mean only what moves the world layer.
 
 **Recommendation.** (a) at the sign-off, as the contract asks; (c) is worth weighing for later stored records of the renderer's, so that the generator's version tracks the world layer alone.
+
+**Decided** 2026-12-15 (Niklas, signing off WP-2.96b). Holds as recommended. `PINNED_VERSION` moves to 31 with the digests unchanged in the sign-off commit.

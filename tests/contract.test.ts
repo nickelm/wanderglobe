@@ -90,7 +90,7 @@ type FrozenInput = Pick<
 >;
 
 /** The generator version the digests were taken at (WP-2.110d). */
-const PINNED_VERSION = 30;
+const PINNED_VERSION = 31;
 
 /**
  * The pinned digests, taken 2026-12-15 at `PINNED_VERSION`. They move only
