@@ -1835,13 +1835,16 @@ From the WP-2.108 session (Niklas, 2026-12-13; D-567 and D-568 reserved). Two ch
 
 ### WP-2.110 The art convergence loop (parallel track)
 
-From P-046 (Niklas, 2026-12-14 and 2026-12-15; D-595 to D-609). An autonomous loop moves the rendered biomes toward the accepted concept paint-overs of `docs/art-references/concept/`, in small tuning changes it may make on its own and content changes it drafts for Niklas's approval, while the main line closes phase 2 and builds phase 3. It is the one package that runs beside the main line's package in flight (D-595). The runner is OpenCode in a terminal on Niklas's computer, with GLM-5.3 served by the university cluster's API, or a second Claude Code session (D-596, D-608). The loop works only on its own local branches in worktrees and never pushes; Niklas merges a reviewed branch himself (D-609). Four parts:
+From P-046 (Niklas, 2026-12-14 and 2026-12-15; D-595 to D-609). An autonomous loop moves the rendered biomes toward the accepted concept paint-overs of `docs/art-references/concept/`, in small tuning changes it may make on its own and content changes it drafts for Niklas's approval, while the main line closes phase 2 and builds phase 3. It is the one package that runs beside the main line's package in flight (D-595). The runner is OpenCode in a terminal on Niklas's computer, with GLM-5.3 served by the university cluster's API, or a second Claude Code session (D-596, D-608). The loop works only on its own local branches in worktrees and never pushes; Niklas merges a reviewed branch himself (D-609). Five parts:
 
-- **WP-2.110a The loop's infrastructure.** Built by a supervised session and signed off like any package; the loop never builds its own gates. The parts:
+- **WP-2.110a The loop's measurement.** Built by a supervised session and signed off like any package; the loop never builds its own gates (the split is D-623). The parts:
   - the capture extended with depth, the sky mask and the frame's parameters;
   - the concept alignment step;
   - the metrics per depth band in OKLab (`tools/artloop/metrics/`);
-  - the comparison sheets;
+  - the comparison sheets.
+
+  **Done when:** the capture writes each shot's linear depth, its sky mask and its frame's parameters alongside the still, so the still and its metrics come from the same run (P-046, Section 1); the metrics of a synthetic pair land within their tests' tolerances; a concept whose frame has drifted is marked by the alignment step and kept for the sheets but not the metrics; a sheet shows a real before, after and concept with the band metrics and a regression grid. `npm run check` passes.
+- **WP-2.110e The loop's runner.** Follows the measurement side. The parts:
   - the gates runner, with the interleaved frame-time runs, the budgets of D-605, the invariants and the regression set of D-606 (`docs/art-loop/gates.json`);
   - the path check against P-046's scope lists;
   - the queue, journal, taste and performance-log formats (`docs/art-loop/`);
@@ -1858,8 +1861,8 @@ From P-046 (Niklas, 2026-12-14 and 2026-12-15; D-595 to D-609). An autonomous lo
 
 **Depends on:**
 
-- **Infrastructure (WP-2.110a):** the shots and the capture (done, 2026-12-14), and the cluster's API key (Niklas has it). Moving the loop onto the cluster later needs compute access (P-046, Section 7).
-- **Pilot (WP-2.110b):** WP-2.110a and WP-2.110d signed off; the strict concepts of `temperate-grassland-vista`, `temperate-grassland-walk`, `alpine-meadow-vista`, `ice-sheet-walk` and `ice-sheet-vista` accepted, and D-605 and D-606 decided (both done 2026-12-15).
+- **Infrastructure (WP-2.110a and WP-2.110e):** the shots and the capture (done, 2026-12-14), and the cluster's API key (Niklas has it). Moving the loop onto the cluster later needs compute access (P-046, Section 7).
+- **Pilot (WP-2.110b):** WP-2.110a, WP-2.110e and WP-2.110d signed off; the strict concepts of `temperate-grassland-vista`, `temperate-grassland-walk`, `alpine-meadow-vista`, `ice-sheet-walk` and `ice-sheet-vista` accepted, and D-605 and D-606 decided (both done 2026-12-15).
 - **Content tasks (in WP-2.110c):** Niklas's approval each. Where a task takes up a package's scope, the package's id and text come with it: P-045's tropical kit, WP-2.15's landform stamps for dunes.
 - **The color script (WP-2.57):** a tuning result lands in the color script's defaults once WP-2.57 exists, and in a table per biome that WP-2.57 takes over until then.
 - **Locks:** the main line's package in flight locks its paths in the queue's `locks`. While a terrain package of phase 2 is open (WP-2.95b to WP-2.104, WP-2.99), its shading files are off limits to the loop.

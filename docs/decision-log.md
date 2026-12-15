@@ -3932,3 +3932,19 @@ WP-2.96 split in two (D-613, open): WP-2.96a builds the cutters and traces the s
 **Recommendation.** (a) in WP-2.96b, judged on the screenshot set; (b) and (c) only if the lining's top reads poorly from above.
 
 **Decided** 2026-12-15 (Niklas, signing off WP-2.96a: "I accept your recommendations for the decisions."). Holds as recommended: (a), the lining built from the seam in WP-2.96b, the headwall at the face as dressing; (b) and (c) only if the lining's top reads poorly from above.
+
+## Decisions on WP-2.110a, the art loop's measurement
+
+WP-2.110a splits in two (D-623): the measurement side keeps WP-2.110a with D-623 to D-627; the runner side takes WP-2.110e with D-628 to D-632, reserved 2026-12-15 and built once the measurement side lands.
+
+### D-623 · 2026-12-15 · holds · WP-2.110a splits: the measurement first, the runner as WP-2.110e
+
+**Question.** WP-2.110a as written builds the loop's whole infrastructure: the capture with depth, the sky mask and the frame's parameters; the alignment; the metrics; the sheets; the gates runner; the state formats; the supervisor; the OpenCode configuration and the serving recipe. Is that one review sitting?
+
+**What the code has.** The process splits a package too large for one review sitting before it starts (`CLAUDE.md`, Development Process); WP-2.96's split (D-613) is the precedent. The measurement side is pure reading of images — unit-testable on synthetic pairs, reviewed on its tests, its metrics on a known pair and its sheets — while the runner side needs Niklas's computer, the cluster's API key and the loop's account, and reviews on the dress rehearsal.
+
+**Options.** (a) Split: WP-2.110a keeps the capture, the alignment, the metrics and the sheets with D-623 to D-627; the gates runner, the path check, the state formats, the supervisor and the configuration become WP-2.110e with D-628 to D-632. (b) One package, built in two halves and signed off once.
+
+**Recommendation.** (a): two small sittings, two sign-offs, and the measurement side can be verified — a hand-made tuning change measured and sheeted — without any of the runner side's accounts.
+
+**Decided** 2026-12-15 (Niklas, in chat: "Split then. Let's go!"). Holds as recommended.
