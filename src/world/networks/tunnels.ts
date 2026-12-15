@@ -39,7 +39,7 @@ import { onLine } from '../edits/ground';
 import type { BoreInterior, CuttingInterior, GroundInteriors } from '../edits/ground';
 import type { BoreHoldEdit } from '../edits/boreHold';
 import { archProfile, ChordCutter, CUTTER } from '../edits/cutters';
-import { SEAM, seamFromTrace, traceSeam } from '../edits/seams';
+import { SEAM, seamFromTrace, seamPoint, traceSeam } from '../edits/seams';
 import type { Seam, SeamHeight, SeamStart, SeamTrace } from '../edits/seams';
 
 /** The tunnels' proportions and spacings (m). */
@@ -67,6 +67,12 @@ export const TUNNEL = {
   /** The terrain opens this far into the hill from each portal face, in this many chords. */
   open: 15,
   chords: 3,
+  /**
+   * Where a mouth has a seam (WP-2.96b), its openings into the hill reach this far (m) past the
+   * seam's furthest vertex from the face, and at least `holeLeast` m.
+   */
+  holePast: 1,
+  holeLeast: 2,
   /** The opening is this much larger than the bore all round. */
   holeMargin: OPENING.margin,
   /** The sett apron before each portal, over which the terrain opens above the floor (m). */
@@ -439,7 +445,11 @@ export function mouthPlug(index: number, end: 0 | 1): number {
  * `bore`); then chords from just inside the face `TUNNEL.open` m into the hill in
  * `TUNNEL.chords` pieces, so they bend with a winding bore, each the bore's arched passage.
  */
-export function tunnelMouthSegments(records: readonly TunnelRecord[], R: number): Openings {
+export function tunnelMouthSegments(
+  records: readonly TunnelRecord[],
+  R: number,
+  holes?: ArrayLike<number>,
+): Openings {
   const out = new OpeningList();
   for (const [index, t] of records.entries()) {
     for (const [face, dir] of [
@@ -447,8 +457,14 @@ export function tunnelMouthSegments(records: readonly TunnelRecord[], R: number)
       [t.portals[1], -1],
     ] as const) {
       const plug = mouthPlug(index, dir === 1 ? 0 : 1);
-      // Never past the other mouth's face.
-      const reach = Math.min(TUNNEL.open, Math.max(1, t.length));
+      // Cut to the seam's hole where the mouth has one (WP-2.96b): its reach into the hill
+      // and `TUNNEL.holePast` more; `TUNNEL.open` without. Never past the other mouth's face.
+      const hole = holes?.[plug];
+      const open =
+        hole !== undefined && Number.isFinite(hole)
+          ? Math.max(TUNNEL.holeLeast, hole + TUNNEL.holePast)
+          : TUNNEL.open;
+      const reach = Math.min(open, Math.max(1, t.length));
       const n = Math.max(1, Math.round((TUNNEL.chords * reach) / TUNNEL.open));
       const d = reach / n;
       const ap = t.approaches[dir === 1 ? 0 : 1];
@@ -499,7 +515,11 @@ export function tunnelMouthSegments(records: readonly TunnelRecord[], R: number)
  * along its design line between its faces, its apron (or a short overlap with its cutting) past
  * each face, each cutting's paved floor, and the mouths' openings.
  */
-export function tunnelInteriors(records: readonly TunnelRecord[], R: number): GroundInteriors {
+export function tunnelInteriors(
+  records: readonly TunnelRecord[],
+  R: number,
+  holes?: ArrayLike<number>,
+): GroundInteriors {
   /** A bore's floor runs this far (m) into the cutting before a face, so the two overlap. */
   const overlap = 0.5;
   const bores: BoreInterior[] = records.map((t) => ({
@@ -525,7 +545,7 @@ export function tunnelInteriors(records: readonly TunnelRecord[], R: number): Gr
         pave: TUNNEL.pave,
       })),
   );
-  return { bores, cuttings, openings: tunnelMouthSegments(records, R) };
+  return { bores, cuttings, openings: tunnelMouthSegments(records, R, holes) };
 }
 
 /**
@@ -599,6 +619,22 @@ export function boreCutter(
   R: number,
   reach = BORE_CUTTER_REACH,
 ): ChordCutter {
+  const { stations, closed } = boreCutterStations(t, end, reach);
+  const floor = stations.map((s) => tunnelPoint(t, s, R));
+  return new ChordCutter(floor, archProfile(t.halfWidth, TUNNEL.spring), closed);
+}
+
+/**
+ * The arc lengths of a mouth's cutter's stations (`boreCutter`), from the face inward: its
+ * chord `i` runs from station `i` to station `i + 1`, so a cutter's station `sigma`
+ * (`ChordCutter.locate`) is arc length `cutterArc(stations, sigma)`. `closed` when the cutter
+ * reaches the other face (capped there).
+ */
+export function boreCutterStations(
+  t: TunnelRecord,
+  end: 0 | 1,
+  reach = BORE_CUTTER_REACH,
+): { stations: number[]; closed: boolean } {
   const face = t.portals[end];
   const dir = end === 0 ? 1 : -1;
   const other = t.portals[end === 0 ? 1 : 0];
@@ -616,12 +652,25 @@ export function boreCutter(
     const n = Math.max(1, Math.ceil(Math.abs(b - a) / CUTTER.chord));
     for (let m = 1; m <= n; m++) stations.push(a + ((b - a) * m) / n);
   }
-  const floor = stations.map((s) => tunnelPoint(t, s, R));
-  return new ChordCutter(
-    floor,
-    archProfile(t.halfWidth, TUNNEL.spring),
-    span >= Math.abs(other - face) - 1e-6,
-  );
+  return { stations, closed: span >= Math.abs(other - face) - 1e-6 };
+}
+
+/** Arc length (m) at a cutter's station `sigma` (`boreCutterStations`), extrapolated past its ends. */
+export function cutterArc(stations: readonly number[], sigma: number): number {
+  const n = stations.length - 1;
+  const i = Math.min(n - 1, Math.max(0, Math.floor(sigma)));
+  return stations[i]! + (stations[i + 1]! - stations[i]!) * (sigma - i);
+}
+
+/** A cutter's station (`cutterArc`'s inverse) at arc length `s`, extrapolated past its ends. */
+export function cutterStation(stations: readonly number[], s: number): number {
+  const n = stations.length - 1;
+  const dir = stations[n]! >= stations[0]! ? 1 : -1;
+  let i = 0;
+  while (i < n - 1 && (s - stations[i + 1]!) * dir > 0) i++;
+  const a = stations[i]!;
+  const b = stations[i + 1]!;
+  return i + (s - a) / (b - a);
 }
 
 /** How far into the hill a mouth's cutter reaches (m): past any hole a mouth's surface leaves. */
@@ -659,4 +708,42 @@ export function portalSeam(
     cutter,
     start,
   };
+}
+
+/**
+ * How far portal `end`'s seam reaches into the hill (m along the bore from the face): its
+ * furthest vertex, found in the bore's cutter (`ChordCutter.locate`). WP-2.96b cuts the
+ * mouth's openings (the discard) to it and builds the lining to it.
+ */
+export function portalSeamReach(t: TunnelRecord, end: 0 | 1, R: number, seam: Seam): number {
+  const { stations } = boreCutterStations(t, end);
+  const cutter = boreCutter(t, end, R);
+  const face = t.portals[end];
+  const dir = end === 0 ? 1 : -1;
+  const p = new Vec3d();
+  let reach = 0;
+  for (let k = 0; k < seam.vertices.length / 3; k++) {
+    const { sigma } = cutter.locate(seamPoint(seam, k, p));
+    reach = Math.max(reach, (cutterArc(stations, sigma) - face) * dir);
+  }
+  return reach;
+}
+
+/**
+ * Every portal's hole reach (`portalSeamReach`), by portal (`mouthPlug`): NaN where a portal has
+ * no seam. `seams` are the world's (`bakeSeams`), each keyed by its id, the portal.
+ */
+export function seamHoles(
+  records: readonly TunnelRecord[],
+  R: number,
+  seams: readonly Seam[],
+): Float64Array {
+  const out = new Float64Array(2 * records.length).fill(NaN);
+  for (const seam of seams) {
+    if (seam.owner.kind !== 'tunnel' || seam.kind !== 'opening') continue;
+    const t = records[seam.owner.ref];
+    if (!t || seam.id < 0 || seam.id >= out.length) continue;
+    out[seam.id] = portalSeamReach(t, (seam.id & 1) as 0 | 1, R, seam);
+  }
+  return out;
 }

@@ -210,6 +210,25 @@ export class ChordCutter implements Cutter {
    * (p − F(t)) · n(t), found by the Illinois method to a tenth of a micrometer.
    */
   private sweep(i: number, p: Readonly<Vec3d>, g0: number, g1: number): number {
+    const t = this.sweepT(i, p, g0, g1);
+    return this.sectionAt(i, p, t, this.normalAt(i, t));
+  }
+
+  /** The section's normal of chord `i` at parameter `t`: the joints' miters, turned between them. */
+  private normalAt(i: number, t: number, out = new Vec3d()): Vec3d {
+    const n = this.a.length;
+    if (t <= 0 && i === 0) return out.copy(this.m[0]!);
+    if (t >= 1 && i === n - 1) return out.copy(this.m[n]!);
+    const c = Math.min(1, Math.max(0, t));
+    return out
+      .copy(this.m[i]!)
+      .scale(1 - c)
+      .addScaled(this.m[i + 1]!, c)
+      .normalize();
+  }
+
+  /** The root t of (p − F(t)) · n(t) on chord `i` between its joints (`sweep`). */
+  private sweepT(i: number, p: Readonly<Vec3d>, g0: number, g1: number): number {
     const A = this.a[i]!;
     const ab = this.ab[i]!;
     const m0 = this.m[i]!;
@@ -252,7 +271,69 @@ export class ChordCutter implements Cutter {
         side = -1;
       }
     }
-    return this.sectionAt(i, p, t, normal(t));
+    return t;
+  }
+
+  /**
+   * Where `p` lies in the sweep (WP-2.96b): its station `sigma` (the chord's index plus its
+   * parameter along it, below 0 before the face and past the chords' count beyond the last
+   * joint) and its offset `u` right and `v` up in that station's plumb section, from the slab
+   * whose section is nearest `p` — the coordinates `pointAt` takes back. `d` is the section's
+   * signed distance there (the profile's, without the caps).
+   */
+  locate(p: Readonly<Vec3d>): { sigma: number; u: number; v: number; d: number } {
+    const n = this.a.length;
+    const past = (k: number) => {
+      const J = this.j[k]!;
+      const M = this.m[k]!;
+      return (p.x - J.x) * M.x + (p.y - J.y) * M.y + (p.z - J.z) * M.z;
+    };
+    let best: { sigma: number; u: number; v: number; d: number } | null = null;
+    for (let i = 0; i < n; i++) {
+      const s0 = past(i);
+      const s1 = past(i + 1);
+      const inSlab = (s0 >= 0 || i === 0) && (s1 < 0 || i === n - 1);
+      if (!inSlab) continue;
+      let t: number;
+      if (s0 < 0) t = s0 / Math.max(1e-12, this.ab[0]!.dot(this.m[0]!));
+      else if (s1 >= 0) t = 1 + s1 / Math.max(1e-12, this.ab[i]!.dot(this.m[n]!));
+      else t = this.sweepT(i, p, s0, s1);
+      const { u, v } = this.sectionCoords(i, p, t);
+      const d = profileSdf(this.profile, u, v);
+      if (!best || Math.abs(d) < Math.abs(best.d)) best = { sigma: i + t, u, v, d };
+    }
+    return best ?? { sigma: 0, u: 0, v: 0, d: Infinity };
+  }
+
+  /** The planet-centered point at station `sigma`, `u` m right and `v` m up in its section. */
+  pointAt(sigma: number, u: number, v: number, out = new Vec3d()): Vec3d {
+    const n = this.a.length;
+    const i = Math.min(n - 1, Math.max(0, Math.floor(sigma)));
+    const t = sigma - i;
+    const F = this.a[i]!.clone().addScaled(this.ab[i]!, t);
+    const up = F.clone().normalize();
+    const r = this.normalAt(i, t).cross(up).normalize();
+    return out.copy(F).addScaled(r, u).addScaled(up, v);
+  }
+
+  /** Station `sigma`'s section frame: its right and up (`pointAt`'s axes) and its normal along. */
+  frameAt(sigma: number): { r: Vec3d; up: Vec3d; n: Vec3d } {
+    const n = this.a.length;
+    const i = Math.min(n - 1, Math.max(0, Math.floor(sigma)));
+    const t = sigma - i;
+    const F = this.a[i]!.clone().addScaled(this.ab[i]!, t);
+    const up = F.clone().normalize();
+    const nn = this.normalAt(i, t);
+    return { r: nn.clone().cross(up).normalize(), up, n: nn };
+  }
+
+  /** (u, v) of `p` in chord `i`'s section at parameter `t`. */
+  private sectionCoords(i: number, p: Readonly<Vec3d>, t: number): { u: number; v: number } {
+    const F = this.a[i]!.clone().addScaled(this.ab[i]!, t);
+    const up = F.clone().normalize();
+    const r = this.normalAt(i, t).cross(up).normalize();
+    const q = new Vec3d(p.x - F.x, p.y - F.y, p.z - F.z);
+    return { u: q.dot(r), v: q.dot(up) };
   }
 
   sdf(p: Readonly<Vec3d>): number {
