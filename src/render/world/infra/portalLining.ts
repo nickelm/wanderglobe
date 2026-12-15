@@ -56,6 +56,17 @@ export const LINING = {
   blend: 2.5,
   /** A seam vertex this close to the profile (m) lies on the tube, not on the face's cap. */
   onTube: 0.002,
+  /**
+   * The extrados covers the tube this far (m) past the terrain's opening into the hill
+   * (`mouthOpenReach`), so the lining always covers the hole's edge (WP-2.97a, D-635).
+   */
+  coverPast: 0.5,
+  /**
+   * Past the throat's blend the extrados stands this much further out (m), clear of the rough
+   * rings' jitter, swell and margin (up to about 0.9 m out of the nominal profile, `roughRing`):
+   * an extrados inside the rough rock would show through it from the bore.
+   */
+  roughClear: 0.75,
 } as const;
 
 /** The profile's parameter λ (m) and its inverse, on the cutter's arched profile. */
@@ -297,6 +308,13 @@ function seamDistance(m: SeamMouth, lam: number, g: number): number {
 /**
  * The lining's surfaces of mouth `m` of `t`, the first rough ring standing at `ring` (its
  * nominal profile, (u, v) per vertex as `boreProfile` gives it) `depth` m in from the face.
+ *
+ * With `cover` (WP-2.97a, D-635) the extrados no longer ends on the seam: it covers the whole tube
+ * from the face `cover` m into the hill, at its full thickness (further out past the throat's
+ * blend, `LINING.roughClear`, clear of the rough rings), so past the seam it runs on under the
+ * hill — the true ground stands over it there, and where a coarser level's drawn ground sags below
+ * the seam the stone shows instead of the throat's rock or the bore behind it. Without, it covers
+ * the patch alone and thins to the seam (WP-2.96b).
  */
 export function liningSurfaces(
   t: TunnelRecord,
@@ -304,6 +322,7 @@ export function liningSurfaces(
   R: number,
   ring: readonly (readonly [number, number])[],
   depth: number,
+  cover?: number,
 ): LiningSurfaces {
   const face = t.portals[m.end];
   const dir = m.end === 0 ? 1 : -1;
@@ -375,7 +394,12 @@ export function liningSurfaces(
       v = pr.v * (1 - w) + pv * w;
     }
     if (out === 'extrados') {
-      const tau = Math.min(LINING.thickness, seamDistance(m, lam, g));
+      let tau: number;
+      if (cover === undefined) tau = Math.min(LINING.thickness, seamDistance(m, lam, g));
+      else {
+        const c = Math.min(1, Math.max(0, (g - (depth - LINING.blend)) / LINING.blend));
+        tau = LINING.thickness + LINING.roughClear * c * c * (3 - 2 * c);
+      }
       p = p.clone().addScaled(n, tau);
     }
     return {
@@ -393,7 +417,19 @@ export function liningSurfaces(
   const extrados: LiningVertex[][] = [];
   for (const tri of regionTriangles(patch, sorted)) {
     soffit.push(tri.map(([l, g]) => lift(l, g, 'soffit')));
-    extrados.push(tri.map(([l, g]) => lift(l, g, 'extrados')));
+    if (cover === undefined) extrados.push(tri.map(([l, g]) => lift(l, g, 'extrados')));
+  }
+  if (cover !== undefined) {
+    // The whole tube to `cover`, in its own even columns; its far end stays open, out in the hill.
+    const shell: Poly = [
+      [lam0, 0],
+      [lam1, 0],
+      [lam1, cover],
+      [lam0, cover],
+    ];
+    const across = Array.from({ length: cols + 1 }, (_, k) => lam0 + ((lam1 - lam0) * k) / cols);
+    for (const tri of regionTriangles([shell], across))
+      extrados.push(tri.map(([l, g]) => lift(l, g, 'extrados')));
   }
   // The throat's rock: the tube from the face to the ring, less the patch.
   const rect: Poly = [

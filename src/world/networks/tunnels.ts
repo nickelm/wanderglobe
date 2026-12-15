@@ -74,6 +74,11 @@ export const TUNNEL = {
    * there and could close the view through it (D-620).
    */
   holePast: 1,
+  /**
+   * The bore's openings' arch stands this far (m) under the arch's margin (`OPENING.margin`),
+   * halfway into a seamed lining's thickness rather than on its extrados (WP-2.97a, D-635).
+   */
+  archInset: 0.15,
   /** The opening is this much larger than the bore all round. */
   holeMargin: OPENING.margin,
   /** The sett apron before each portal, over which the terrain opens above the floor (m). */
@@ -440,6 +445,21 @@ export function mouthPlug(index: number, end: 0 | 1): number {
 }
 
 /**
+ * How far (m) the terrain opens into the hill from a portal's face (`tunnelMouthSegments`): to
+ * the seam's hole where the mouth has one (WP-2.96b, `hole` its reach, `seamHoles`) and
+ * `TUNNEL.holePast` more, never less than `TUNNEL.open`, which a mouth without one keeps
+ * (D-620); never past the other mouth's face. A seamed lining's extrados covers this far and a
+ * little more (WP-2.97a, D-635).
+ */
+export function mouthOpenReach(t: TunnelRecord, hole: number | undefined): number {
+  const open =
+    hole !== undefined && Number.isFinite(hole)
+      ? Math.max(TUNNEL.open, hole + TUNNEL.holePast)
+      : TUNNEL.open;
+  return Math.min(open, Math.max(1, t.length));
+}
+
+/**
  * The openings at each mouth (`world/edits/openings.ts`), plugged by `mouthPlug`: over the walled
  * cutting before the face, boxes between its walls from just over the floor to well over them
  * (kind `cutting`), or, with no cutting, over the apron up to the springing (a box of kind
@@ -458,15 +478,7 @@ export function tunnelMouthSegments(
       [t.portals[1], -1],
     ] as const) {
       const plug = mouthPlug(index, dir === 1 ? 0 : 1);
-      // Cut to the seam's hole where the mouth has one (WP-2.96b): its reach into the hill
-      // and `TUNNEL.holePast` more, never less than `TUNNEL.open`, which a mouth without one
-      // keeps (D-620). Never past the other mouth's face.
-      const hole = holes?.[plug];
-      const open =
-        hole !== undefined && Number.isFinite(hole)
-          ? Math.max(TUNNEL.open, hole + TUNNEL.holePast)
-          : TUNNEL.open;
-      const reach = Math.min(open, Math.max(1, t.length));
+      const reach = mouthOpenReach(t, holes?.[plug]);
       const n = Math.max(1, Math.round((TUNNEL.chords * reach) / TUNNEL.open));
       const d = reach / n;
       const ap = t.approaches[dir === 1 ? 0 : 1];
@@ -505,7 +517,16 @@ export function tunnelMouthSegments(
         // the lining the rough walls stand at it exactly (the rings' jitter fades in from
         // zero), and a wider discard opens a rim past them, on the raw hill's backfaces —
         // the sky showing through the mouth's edge (D-456).
-        out.push(OPENING_KIND.bore, a, b, t.halfWidth - OPENING.margin, TUNNEL.spring, plug);
+        // Its arch stands `TUNNEL.archInset` m under the lining's extrados, inside the lining's
+        // thickness, so the lining always covers the hole's edge (WP-2.97a).
+        out.push(
+          OPENING_KIND.bore,
+          a,
+          b,
+          t.halfWidth - OPENING.margin,
+          TUNNEL.spring - TUNNEL.archInset,
+          plug,
+        );
       }
     }
   }
