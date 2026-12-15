@@ -3957,12 +3957,12 @@ WP-2.96b was built whole, not split: WP-2.96c, D-621 and D-622 were reserved and
 
 **Recommendation.** (a) for WP-2.97 to stitch against, judged on the screenshot set (`tools/out/wp296b/`); (b) if the diagonal edge reads poorly from inside, which changes only the soffit and keeps every seam vertex where it is.
 
-### D-620 · 2026-12-15 · open · The discard cut to the seam's hole
+### D-620 · 2026-12-15 · open · The discard reaches past the seam's hole
 
-**Question.** D-616 keeps the discard until WP-2.97 and cuts it to the seam's hole. How far does it reach now?
+**Question.** D-616 keeps the discard until WP-2.97, cut to the seam's hole. How far into the hill does it reach now?
 
-**What the code does** (`tunnelMouthSegments`, `tunnelInteriors` in `networks/tunnels.ts`). At a mouth with a seam, the openings into the hill run from the face to the hole's reach (`portalSeamReach`, the furthest seam vertex along the bore) and 1 m more (`TUNNEL.holePast`), at least 2 m (`holeLeast`), in as many chords as before for their length, in the terrain shader's discard and the walker's ground layers alike (`TerrainEdits.setInteriors`, `InfraScene.setTunnelHoles`); a mouth without one keeps the 15 m of D-456. Most holes reach 5 to 13 m, so the discard shortens; where the ground over a bore is shallow it lengthens (the most 22 m on seed 1983, 49.5 m on seed 4), which the kit's 15 m left as a band of undiscarded ground inside the bore.
+**What the code does** (`tunnelMouthSegments`, `tunnelInteriors` in `networks/tunnels.ts`). At a mouth with a seam, the openings into the hill run from the face to the hole's reach (`portalSeamReach`, the furthest seam vertex along the bore) and 1 m more (`TUNNEL.holePast`), but never less than the 15 m of D-456 (`TUNNEL.open`), in as many chords as before for their length, in the terrain shader's discard and the walker's ground layers alike (`TerrainEdits.setInteriors`, `InfraScene.setTunnelHoles`); a mouth without a seam keeps the 15 m. So the discard lengthens only where a hole reaches past 14 m, under shallow ground (at most 22.4 m on seed 1983, 50.7 m on seed 4), where the kit's 15 m left a band of drawn ground inside the bore. The first build cut every seamed mouth to its hole and 1 m more, at least 2 m: from seed 1983's portal 0 the far mouth, 250 m down the bore, showed a gray wall where the sky had been (`tools/out/wp296b/render-short/`). Past the hole the true ground stands over the crown, but a coarser level's drawn ground, several meters off at level 9 (D-616), still sags into the bore there, and the discard is what kept it out of the view.
 
-**Options.** (a) As built. (b) Capped at the kit's 15 m: the deep holes would again show the drawn ground through the lining's soffit.
+**Options.** (a) As built: the hole and a meter, never less than 15 m. (b) Cut to the hole and a meter alone, as first built: the shorter discard is truer to the seam, and the far mouths close until WP-2.97's patches draw the seam at every level. (c) Capped at 15 m as before: the deep holes again show the drawn ground through the lining's soffit.
 
-**Recommendation.** (a): the discard is where the hole is; WP-2.97 retires it for the stitched patches.
+**Recommendation.** (a): the discard only ever removes ground inside the bore's own profile, where no true ground is; WP-2.97 retires it for the stitched patches.

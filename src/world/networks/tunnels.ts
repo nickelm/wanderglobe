@@ -69,10 +69,11 @@ export const TUNNEL = {
   chords: 3,
   /**
    * Where a mouth has a seam (WP-2.96b), its openings into the hill reach this far (m) past the
-   * seam's furthest vertex from the face, and at least `holeLeast` m.
+   * seam's furthest vertex from the face, and never less than `open`: past the hole the true
+   * ground stands over the crown, but a coarser level's drawn ground still sags into the bore
+   * there and would close the view through it (D-620).
    */
   holePast: 1,
-  holeLeast: 2,
   /** The opening is this much larger than the bore all round. */
   holeMargin: OPENING.margin,
   /** The sett apron before each portal, over which the terrain opens above the floor (m). */
@@ -458,11 +459,12 @@ export function tunnelMouthSegments(
     ] as const) {
       const plug = mouthPlug(index, dir === 1 ? 0 : 1);
       // Cut to the seam's hole where the mouth has one (WP-2.96b): its reach into the hill
-      // and `TUNNEL.holePast` more; `TUNNEL.open` without. Never past the other mouth's face.
+      // and `TUNNEL.holePast` more, never less than `TUNNEL.open`, which a mouth without one
+      // keeps (D-620). Never past the other mouth's face.
       const hole = holes?.[plug];
       const open =
         hole !== undefined && Number.isFinite(hole)
-          ? Math.max(TUNNEL.holeLeast, hole + TUNNEL.holePast)
+          ? Math.max(TUNNEL.open, hole + TUNNEL.holePast)
           : TUNNEL.open;
       const reach = Math.min(open, Math.max(1, t.length));
       const n = Math.max(1, Math.round((TUNNEL.chords * reach) / TUNNEL.open));
