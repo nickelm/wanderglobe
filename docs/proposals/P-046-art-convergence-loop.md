@@ -89,7 +89,7 @@ The sections below specify it.
 - `acceptance`: the criteria Niklas will judge, in words, with the metrics to watch;
 - `budget`: iterations and GPU hours;
 - `status`: `draft`, `approved`, `in-progress`, `in-review`, `merged`, `rejected`, `blocked` or `parked`;
-- `history`: the journal entries and pull requests it produced.
+- `history`: the journal entries and branches it produced.
 
 **Tuning tasks** come from strict pairs. Examples:
 
@@ -118,13 +118,13 @@ The queue holds a `locks` list: the paths the main line's package in flight is c
 ### 3. The iteration
 
 1. **Pick.** Take the next task by order with status `approved`, `tuning` before `content`, unless a task names a dependency.
-2. **Branch.** Create `artloop/T-nnn-slug` from the current `main` in its own git worktree. Never push to `main`; the token cannot (Section 7).
+2. **Branch.** Create a local branch `artloop/T-nnn-slug` from the current `main` in its own git worktree. The loop never pushes, to `main` or anywhere else (D-609).
 3. **Change.** Edit only the task's paths. Update `docs/visual-style.md` in the same commit where a stated value changes (Rule 11).
-4. **Render.** Capture the task's shots, then the fixed regression set (Section 4), before and after, on the same node in the same job.
+4. **Render.** Capture the task's shots, then the fixed regression set (Section 4), before and after, on the same machine in one sitting.
 5. **Measure.** Compute the metrics below for every rendered shot that has an aligned, accepted concept.
 6. **Check.** Run `npm run check`, the GPU tests, the terrain benchmark with `CHECKS=1`, the edits report and the contract test (WP-2.110d). Then run the performance gate (Section 4).
 7. **Record.** Write a journal entry and append the performance log.
-8. **Hand over.** Open a pull request to `main`, or, without network access to GitHub, write a review bundle: a folder with the sheets, the journal entry and a patch.
+8. **Hand over.** Mark the branch ready for review in the queue (`in-review`), with its sheets and journal entry committed on it. Niklas reviews the branch where it lies, merges it into `main` and pushes `main` himself (D-609).
 
 **Metrics against the concept, per depth band.** Bands from the render's depth:
 
@@ -155,7 +155,7 @@ The metrics guide the agent. They are advisory and never the acceptance criterio
 - the shot's id and the band metrics before and after, the change highlighted;
 - for the regression set, a grid of before and after thumbnails with each shot's mean ΔE.
 
-The sheets live on the task's branch under `docs/art-loop/review/T-nnn/`, linked from the pull request's description. Where a task offers alternatives (two grades, say), the sheet shows them as A and B for a pairwise choice (Section 6).
+The sheets live on the task's branch under `docs/art-loop/review/T-nnn/`, and the merge leaves them out (D-608). Where a task offers alternatives (two grades, say), the sheet shows them as A and B for a pairwise choice (Section 6).
 
 **The journal.** `docs/art-loop/journal/<date>.md`, one entry per iteration, gives:
 
@@ -170,11 +170,11 @@ The journal is how a restarted agent, or another agent, resumes.
 
 Every gate is hard: a change that fails one is rejected automatically, the branch is kept for the journal, and the task's iteration count rises. The figures below are the proposal's; D-605 asks Niklas to confirm them before the pilot.
 
-- **Frame time.** On a cluster GPU, absolute frame times say little about the G14, so the gate is relative:
-  - **Runs:** the terrain benchmark on the walk, glide, gorge, summit, ramble and saga paths, five interleaved runs of `main` and of the branch on the same node in the same job.
+- **Frame time.** The loop runs on Niklas's own computer (D-608), which is in daily use, so the gate is relative:
+  - **Runs:** the terrain benchmark on the walk, glide, gorge, summit, ramble and saga paths, five interleaved runs of `main` and of the branch on the same machine in one sitting. A sitting whose repeats spread by more than 3% is discarded and run again later, so a busy or hot machine cannot pass or fail a change.
   - **Pass rule:** the branch passes if the bootstrap 95% interval of the GPU median's change lies under +2% on every path and under +3% on the p95.
   - **Cumulative limit:** across merged changes, the loop's total may not exceed +5% on any path without Niklas's approval.
-  - **Absolute check:** Niklas's weekly G14 browser run (`npm run bench`) checks against P-037's targets (p50 at most 14 ms, p95 at most 16.7 ms); a failure there pauses the loop.
+  - **Absolute check:** a weekly browser run on the G14 (`npm run bench`) checks against P-037's targets (p50 at most 14 ms, p95 at most 16.7 ms); a failure there pauses the loop. If the loop's computer is the G14, the supervisor runs it itself on an idle night.
 - **Draw calls, triangles, GPU memory.**
   - Tuning tasks: no more draw calls and no more triangles; GPU memory at most +8 MB.
   - Content tasks: each approved task carries its own budget. The class budgets of `src/render/common/models/spec.ts` hold.
@@ -248,7 +248,7 @@ Tuning never moves the contract. A content task that changes the fine height (du
 
 Niklas reviews a few times a day. He does three things:
 
-- **Pull requests.** He approves and merges, or rejects, from the comparison sheets.
+- **Branches.** He merges a branch marked for review, or rejects it, from its comparison sheets.
 - **Content tasks.** He approves drafted tasks in the queue, or parks them.
 - **Pairwise choices.** He picks between alternatives the loop offers.
 
@@ -257,7 +257,7 @@ Niklas reviews a few times a day. He does three things:
 - shows the sheet;
 - takes the verdict, a reason and the minutes spent;
 - appends them to `docs/art-loop/taste.jsonl`;
-- merges or closes the pull request.
+- merges the branch into `main`, or marks it rejected and leaves it for the journal.
 
 The equivalent edits by hand are allowed. Each record holds the task, the shots, the parameters before and after, the verdict or the pairwise choice, and the reason.
 
@@ -266,38 +266,60 @@ The equivalent edits by hand are allowed. Each record holds the task, the shots,
 - **Briefing.** The loop regenerates `docs/art-loop/taste.md` from the record: a digest of what Niklas accepted and rejected, by theme (shadows, air, greens, snow). Every new task reads it before it plans.
 - **Later model.** Once enough pairwise choices exist, a Bradley–Terry fit over the parameters can rank alternatives before they reach him.
 
-**Backpressure.** At most three pull requests wait for review at a time. When the limit is reached the loop drafts tasks and studies the journal but opens no more.
+**Backpressure.** At most three branches wait for review at a time. When the limit is reached the loop drafts tasks and studies the journal but opens no more.
 
 ### 7. Running it
 
-- **The supervisor.** `tools/artloop/supervise.sh`, a Slurm job script:
-  - Starts the serving job and the agent job.
-  - On a run's end or the signal before its time limit (`--signal=B:USR1@600`), the agent finishes its step and commits its journal; the supervisor resubmits itself with `sbatch --dependency=afterany`.
+Niklas runs the loop in a spare terminal on his own computer (D-608). Only the model runs on the cluster: GLM-5.3 behind the cluster's OpenAI-compatible API, which his API key reaches. Everything else runs locally:
+
+- the agent;
+- the renders, the metrics and the gates;
+- the branches.
+
+- **The supervisor.** `node tools/artloop/supervise.mjs`, a small script in the terminal:
+  - Starts the agent, and starts it again when it exits or crashes.
   - Each start reads `queue.json` and the newest journal entry and resumes the task in progress in its worktree.
-  - State lives only in the repository and the worktrees, so a lost job loses at most one step.
-- **The model.** GLM-5.3 served by vLLM or SGLang behind an OpenAI-compatible endpoint on a GPU node, with tool calling enabled through the model's tool-call parser. The model's size decides the node (several GPUs with tensor parallelism and an FP8 checkpoint, by estimate); WP-2.110a measures throughput and context length.
+  - State lives only in the repository and the worktrees, so a crash or a reboot loses at most one step.
+  - It honors `docs/art-loop/PAUSED` and the stop conditions below, and it pauses itself on request (`supervise.mjs pause`) when Niklas needs the GPU.
+- **The model.** GLM-5.3 at the cluster's endpoint, with tool calling. WP-2.110a checks four things before the loop depends on them:
+  - that the endpoint passes tools through to the model;
+  - the context length it serves;
+  - its throughput;
+  - any limit on concurrent requests.
 - **The agent.** OpenCode, configured in `docs/art-loop/opencode.json`:
-  - the provider as an OpenAI-compatible endpoint with the cluster's base URL and the served model's name;
-  - permissions that allow file edits only inside the worktree and shell commands from an allowlist (node, npm, npx vitest, git without push to `main`, the capture and metric scripts);
+  - the provider as an OpenAI-compatible endpoint with the cluster's base URL and the model's name, the key read from an environment variable and never committed;
+  - permissions that allow file edits only inside the worktree;
+  - shell commands from an allowlist (node, npm, npx vitest, git without `push`, the capture and metric scripts);
   - `docs/art-loop/LOOP.md` as its instructions.
 
-  The fallback is a second Claude Code session given the same `LOOP.md` and the same tools. The exact OpenCode keys are checked against its documentation at setup, since its configuration format changes.
+  The fallback is a second Claude Code session given the same `LOOP.md` and the same tools. The exact OpenCode keys, and whether it runs natively on Windows or in WSL, are checked against its documentation at setup.
 
-- **Rendering.** The headless renders and the terrain benchmark run on a cluster GPU node through Dawn (Node's `webgpu`) on Vulkan, in the same job as the agent or as a separate render job:
+- **Rendering.** The headless renders and the terrain benchmark run on the computer's GPU through Dawn (Node's `webgpu`), as the tools already do on Windows:
   - **Outputs:** renders, depth and metrics go to the worktree's `tools/out/artloop/` (ignored by git).
   - **Commits:** only the sheets, the journal, the performance log and the queue are committed.
-  - **Fallback:** if the cluster's GPUs cannot run Dawn, renders fall back to lavapipe on CPU nodes, slow but deterministic, and the performance gate then waits for a GPU run (D-608).
-  - **The G14:** Niklas's machine runs only the weekly browser benchmark and any review in the app.
-- **The sandbox.**
-  - **Credentials:** a fine-grained GitHub token for this repository only, with contents and pull requests write. A ruleset on `main` keeps the token's identity from pushing there (D-609).
-  - **Network:** the cluster's package mirrors and GitHub only.
-  - **Files:** the agent's processes run in a container or user namespace that mounts only the worktrees and the npm cache.
-  - **Rules:** the university's rules on running autonomous agents, on serving models and on outbound network access from cluster nodes must be checked before the first run, and the loop's account and purpose registered as they require.
+- **The worktrees.** In a folder outside Dropbox (`C:\artloop\`, say), so sync neither slows the renders nor races the agent's writes. Each has its own `node_modules`, or a link to one installed once.
+- **The sandbox.** On Niklas's computer the agent runs with the rights of the account that starts it, his git credentials and files included, unless the setup prevents it:
+  - **Account:** run the loop under a separate Windows account, or in a WSL distribution, that has no GitHub credentials and sees only the worktrees. This is stronger than any permission list of the agent's own.
+  - **Credentials:** none but the cluster's API key. The loop never pushes, so it needs no GitHub token (D-609).
+  - **Network:** the cluster's endpoint and the npm registry only, where the account or a firewall rule can enforce it.
+  - **Rules:** the university's rules on the API's use by an unattended agent are checked before the first run.
 - **Stop conditions.**
   - **Per task:** at most 8 iterations and 6 GPU hours, then `blocked` and a note to Niklas.
-  - **Escalation:** three rejected pull requests on one task block it.
+  - **Escalation:** three rejected branches on one task block it.
   - **Pause:** three gate failures in a row across tasks, or one failed weekly G14 run, pause the loop until Niklas resumes it. The supervisor writes `docs/art-loop/PAUSED` with the reason.
   - **Idle:** with no approved task, the loop drafts at most three new ones and stops.
+
+**Moving the loop onto the cluster later.** The API key reaches the model only; running the agent and the renders on the cluster needs compute access as well. Ask the cluster's administrators for:
+
+- a login (SSH or a web shell) and a project account on the scheduler;
+- GPU nodes whose NVIDIA driver exposes Vulkan to headless processes (Dawn needs it), or containers (Apptainer) allowed with the GPU passed through;
+- jobs long enough for a task (6 hours or more), and permission to chain them so a supervisor can resubmit itself;
+- Node.js 22 on the nodes or in a container;
+- storage of a few tens of gigabytes for the worktrees, the world caches and the renders;
+- outbound network from the compute nodes to the model's endpoint and the npm registry;
+- the rules for running an unattended agent there.
+
+With those, the supervisor becomes a job script that resubmits itself before its time limit. The rest of this section stays as it is.
 
 ### 8. Pilot (WP-2.110b)
 
@@ -309,32 +331,26 @@ One week with three tuning tasks on strict pairs, once their concepts are accept
 | T-002 | `alpine-meadow-vista`                   | Move the high pasture from olive-brown to the concept's green in the near and middle bands without lifting the snow; warm the lit faces of cloud tops.                                                  |
 | T-003 | `ice-sheet-walk` and `-vista`           | Give snow its blue-violet shadow side and pale rose-gold lit side; add a sun-side glow to the sky.                                                                                                      |
 
-Before the pilot Niklas accepts the strict concepts of those shots. All are `candidate` today.
+Niklas accepted all 66 concepts on 2026-12-15, those of the pilot's shots among them.
 
 Measured over the week:
 
 - **Merged changes per day:** useful changes, as Niklas judges them.
 - **Review minutes per day:** from the taste record.
 - **Gate failures and blocked tasks:** counts.
-- **GPU hours:** spent.
+- **GPU hours and model tokens:** spent.
 - **The cumulative frame-time change:** from the performance log.
 
 At the week's end Niklas decides whether to continue with the open model, switch the loop to Claude Code, or stop. A useful bar: at least one merged change a day for at most 20 minutes of review a day.
 
 ### Open questions
 
-1. **Metric thresholds and gate margins** (D-605): the regression ΔE of 2, the frame-time margins of 2%, 3% and 5%, the memory and generation-time allowances, the bound on a content task's height change, and the floor on the darkest decile.
-2. **The regression set's size** (D-606): every vista (22 shots, about 25 minutes on a GPU by estimate), every shot (44), or one shot per biome plus P-037's saga stills and the forest and valley views.
-3. **How often to regenerate concepts** (D-607): concepts painted over today's renders carry today's errors. Options:
-   - per biome after a number of merged changes there;
-   - monthly;
-   - only when the gap to a concept stops shrinking.
-4. **Where the renders and the performance runs happen, and how the sheets reach Niklas** (D-608).
-5. **The loop's GitHub identity and the protection of `main`** (D-609): a ruleset that blocks the loop would also block today's direct reservation pushes unless the sessions' identity bypasses it.
-6. **Concept drift and alignment:** what counts as an aligned concept (the horizon within how many pixels), and whether a misaligned strict concept should be painted again or warped.
-7. **Content tasks and the world layer:** whether a content task may bump `GENERATOR_VERSION` during phase 3, when the historian's cached worlds would regenerate.
-8. **WP-2.57's color script:** whether the loop's per-biome tables should wait for it, or whether the color script should be built first as a content task, so the tuning has its final home.
+Decided on 2026-12-15 (D-605 to D-609): the gates' figures, the regression set, repainting concepts, the loop on Niklas's computer with the model on the cluster, and local branches that the loop never pushes. Still open:
+
+1. **Concept drift and alignment:** what counts as an aligned concept (the horizon within how many pixels), and whether a misaligned strict concept should be painted again or warped.
+2. **Content tasks and the world layer:** whether a content task may bump `GENERATOR_VERSION` during phase 3, when the historian's cached worlds would regenerate.
+3. **WP-2.57's color script:** whether the loop's per-biome tables should wait for it, or whether the color script should be built first as a content task, so the tuning has its final home.
 
 ## Decision
 
-Niklas, 2026-12-14: the loop as specified, a parallel track beside phase 3 (D-595 to D-604). Open: D-605 to D-609.
+Niklas, 2026-12-14: the loop as specified, a parallel track beside phase 3 (D-595 to D-604). Niklas, 2026-12-15: D-605 to D-607 as recommended; D-608, the loop runs in a terminal on his own computer with the model on the cluster's API; D-609, the loop works on its own local branches and never pushes.
