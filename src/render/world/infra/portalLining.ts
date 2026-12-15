@@ -316,22 +316,30 @@ export function liningSurfaces(
       lam0 = Math.min(lam0, l);
       lam1 = Math.max(lam1, l);
     }
-  // The ring's vertices by λ, for the throat's rock to meet.
-  const ringLam = ring.map(([u, v]) => P.of(u, v));
+  // The cutter's sections face into the hill, so at the exit its right is the kit's left: `mir`
+  // turns the cutter's offsets into the kit's (the ring's, the shader's) and back.
+  const mid = face + dir * Math.min(1, depth / 2);
+  const mir =
+    m.cutter.frameAt(cutterStation(m.stations, mid)).r.dot(tunnelFrame(t, mid).r) < 0 ? -1 : 1;
+  // The ring's vertices in the cutter's offsets, in order round the profile, and by λ, for the
+  // throat's rock to meet.
+  const ringC = ring.map(([u, v]): [number, number] => [mir * u, v]);
+  if (mir < 0) ringC.reverse();
+  const ringLam = ringC.map(([u, v]) => P.of(u, v));
   const polyAt = (lam: number): [number, number] => {
-    for (let k = 0; k + 1 < ring.length; k++) {
+    for (let k = 0; k + 1 < ringC.length; k++) {
       const a = ringLam[k]!;
       const b = ringLam[k + 1]!;
       if (lam >= a - 1e-9 && lam <= b + 1e-9) {
         const f = b - a > 1e-9 ? (lam - a) / (b - a) : 0;
         return [
-          ring[k]![0] + (ring[k + 1]![0] - ring[k]![0]) * f,
-          ring[k]![1] + (ring[k + 1]![1] - ring[k]![1]) * f,
+          ringC[k]![0] + (ringC[k + 1]![0] - ringC[k]![0]) * f,
+          ringC[k]![1] + (ringC[k + 1]![1] - ringC[k]![1]) * f,
         ];
       }
     }
-    const last = ring.at(-1)!;
-    return lam < ringLam[0]! ? [ring[0]![0], ring[0]![1]] : [last[0], last[1]];
+    const last = ringC.at(-1)!;
+    return lam < ringLam[0]! ? [ringC[0]![0], ringC[0]![1]] : [last[0], last[1]];
   };
   const patch = patchPolys(m);
   // The columns: every vertex's λ, the ring's, the tube's floor line, and every half meter.
@@ -361,7 +369,7 @@ export function liningSurfaces(
     if (w > 0) {
       const [pu, pv] = polyAt(lam);
       const { r } = tunnelFrame(t, s);
-      const kit = tunnelPoint(t, s, R, pv).addScaled(r, pu);
+      const kit = tunnelPoint(t, s, R, pv).addScaled(r, mir * pu);
       p = exact.scale(1 - w).addScaled(kit, w);
       u = pr.u * (1 - w) + pu * w;
       v = pr.v * (1 - w) + pv * w;
@@ -375,7 +383,7 @@ export function liningSurfaces(
       // The soffit and the rock face into the bore; the extrados out of it.
       n: out === 'extrados' ? n : n.clone().scale(-1),
       s,
-      u,
+      u: mir * u,
       v,
       lam,
       g,

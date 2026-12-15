@@ -132,6 +132,16 @@ describe('a mouth built from its seam', () => {
         for (const tri of L.soffit)
           for (const v of tri) expect(Math.abs(m.cutter.sdf(v.p))).toBeLessThan(0.01);
         for (const tri of L.rock) for (const v of tri) expect(v.g).toBeLessThan(m.depth + 1e-6);
+        // Every vertex stands where its offsets in the bore's frame say (the kit's frame: at the
+        // exit the cutter's right is the kit's left), within the chords' sag on a winding bore
+        // (8 m chords on a curve of about 60 m), and the rock ends on the first ring.
+        for (const tri of [...L.soffit, ...L.rock])
+          for (const v of tri) {
+            const { r } = tunnelFrame(t, v.s);
+            const want = tunnelPoint(t, v.s, R, v.v).addScaled(r, v.u);
+            expect(v.p.distanceTo(want)).toBeLessThan(0.2);
+            if (v.g > m.depth - 1e-6) expect(v.p.distanceTo(want)).toBeLessThan(1e-3);
+          }
       }
 
       // The rough rings start at the seamed mouths' first rings; without seams, as before.
@@ -160,9 +170,14 @@ describe('a mouth built from its seam', () => {
         }
         return far;
       };
-      const cut = furthest(tunnelMouthSegments([t], R, holes));
-      expect(cut).toBeCloseTo(Math.max(TUNNEL.holeLeast, holes[0]! + TUNNEL.holePast), 1);
+      // A hole shorter than the kit's discard keeps it (D-620); a deep one, under a gentle
+      // slope, carries it a meter past the hole.
+      expect(furthest(tunnelMouthSegments([t], R, holes))).toBeCloseTo(TUNNEL.open, 1);
       expect(furthest(tunnelMouthSegments([t], R))).toBeCloseTo(TUNNEL.open, 1);
+      const deep = portalSeam(t, 0, 0, R, rampAt(t, 0, 0.25))!;
+      const far = seamHoles([t], R, [deep.seam]);
+      expect(far[0]).toBeGreaterThan(TUNNEL.open);
+      expect(furthest(tunnelMouthSegments([t], R, far))).toBeCloseTo(far[0]! + TUNNEL.holePast, 1);
     });
 
   it('leaves a tunnel too short for its throats to the kit', () => {
