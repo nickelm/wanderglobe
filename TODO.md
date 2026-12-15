@@ -216,6 +216,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - D-583, D-584: `wp-2.6-map`, the paths' crossings' water off the carved ground (open decision) and the paths on the map, 2026-12-14.
 - D-590 to D-594: `claude/vigilant-bohr-26kl2c`, rock exposure, made ground and the banks' tone (WP-2.95b, D-589), 2026-12-15.
 - P-046, WP-2.110, D-595 to D-609: `claude/inspiring-cori-4eo8l2`, the art convergence loop: an autonomous rendering track toward the accepted concept paint-overs, parallel to phase 3 (Niklas, 2026-12-14), 2026-12-15.
+- D-610 to D-612: `peak-icons`, the globe's peak icons smaller and off the rim, and what else the globe carries (the WP-2.87 gap), 2026-12-15.
 
 ## Known Gaps
 
