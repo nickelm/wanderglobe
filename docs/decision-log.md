@@ -3617,7 +3617,7 @@ WP-2.95 split in two (D-585): WP-2.95a carves a road's banks by its ground in th
 
 **Decided** 2026-12-15 (the same word: "turn them off by default and we can add them if necessary later"): nothing new on the globe for now — (a) stays unwritten until he asks, (b) stays the spare-hour follow-up if the oceans read flat at full-globe zoom, and (c), (d) and (e) wait as before.
 
-### D-612 · 2026-12-15 · open · The map's roads hidden by the relief
+### D-612 · 2026-12-15 · holds · The map's roads hidden by the relief
 
 **Question.** Niklas (2026-12-15, at the peak icons pass): "the roads on the map are good, but they seem to be disregarding Z-values (you can see them through the mountains even if they should be occluded). Any way to make them hidden by terrain, or would that cause too much trouble seeing them?" The overlay layer's materials tested no depth by design ("there is no depth test, so relief and glyphs never hide a line"), so a road drew through any mountain between it and the camera — while the visual style's Roads paragraph already promised the opposite: "draped on the relief below the glyphs, so a building cluster or a mountain covers the road it stands on."
 
@@ -3628,3 +3628,5 @@ WP-2.95 split in two (D-585): WP-2.95a carves a road's banks by its ground in th
 **Options.** (a) As built: occluded roads, tracks and bridges, an always-visible pointer and labels. (b) A debug-window toggle for the occlusion, if he wants both looks at hand. (c) A milder treatment — occlusion only below some altitude — if long stretches vanish behind exaggerated ridges.
 
 **Recommendation.** (a): his worry was "too much trouble seeing them" — with the test exact, a road hides only behind ground that truly stands before it, and the roads on the near side of every hill keep whole; the frames answer it.
+
+**Decided** 2026-12-15 (Niklas, with the package's sign-off: "Signing off, all works!"): (a) holds as built — the roads, tracks and bridge marks stay occluded by the relief, the view's mark and the labels always readable; no toggle was asked for.
