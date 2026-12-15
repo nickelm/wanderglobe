@@ -67,6 +67,7 @@ export class TunnelTables implements SegmentBuffers {
   private changedLo = Infinity;
   private changedHi = -Infinity;
   private readonly samples = new Map<number, Vec3d[]>();
+  private readonly cuts = new Map<number, { ends: readonly Vec3d[]; face: boolean }>();
 
   constructor(
     roads: SegmentBuffers | null,
@@ -204,6 +205,27 @@ export class TunnelTables implements SegmentBuffers {
       );
     }
     this.samples.set(plug, s);
+    return s;
+  }
+
+  /**
+   * Where the drawn surface is read for cutting box `i` (`OPENING_KIND.cutting`): its two ends
+   * (unit directions), and whether it is its plug's first, the box at the face (WP-2.97a).
+   */
+  cuttingSamples(i: number): { ends: readonly Vec3d[]; face: boolean } {
+    let s = this.cuts.get(i);
+    if (s) return s;
+    const o = this.openings;
+    const f = i * (o.fields ?? OPENING_FIELDS);
+    const ends = [
+      new Vec3d(o.data[f]!, o.data[f + 1]!, o.data[f + 2]!).normalize(),
+      new Vec3d(o.data[f + 3]!, o.data[f + 4]!, o.data[f + 5]!).normalize(),
+    ];
+    const first = (this.plugs.get(o.plug[i]!) ?? []).find(
+      (j) => o.kind[j] === OPENING_KIND.cutting,
+    );
+    s = { ends, face: first === i };
+    this.cuts.set(i, s);
     return s;
   }
 

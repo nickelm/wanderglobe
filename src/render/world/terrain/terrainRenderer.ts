@@ -65,6 +65,7 @@ import {
   varyingProperty,
   vec3,
   vec4,
+  frontFacing,
 } from 'three/tsl';
 import { placeCameraRelative } from '../../common/cameraRelative';
 import { BuildScheduler, layerLease } from '../../common/buildScheduler';
@@ -366,6 +367,11 @@ const DRIFT_RANGE = 8000;
 const LIGHTS_NEAR: [number, number] = [2_000, 6_000];
 /** The pre-pass's push of the depth twin away from the camera, as a share of its distance. */
 export const PREPASS_PUSH = 1e-5;
+/**
+ * The albedo (linear) a mouth tile's back faces take (WP-2.97a, D-637): the dark earth of a cut,
+ * lit by the sky and a fifth of the sun.
+ */
+export const MOUTH_BACK: [number, number, number] = [0.075, 0.06, 0.048];
 /** And as a share of the vertex's distance from its tile's origin: float32 rounding there. */
 export const PREPASS_ROUNDING = 1e-5;
 /**
@@ -519,17 +525,29 @@ export class TerrainRenderer {
 
   set singleSided(on: boolean) {
     this.oneSided = on;
-    const side = on ? FrontSide : DoubleSide;
-    for (const m of [
-      this.material,
-      this.depthMaterial,
-      this.mouthMaterial,
-      this.mouthDepthMaterial,
-    ]) {
+    for (const [m, holes] of [
+      [this.material, false],
+      [this.depthMaterial, false],
+      [this.mouthMaterial, true],
+      [this.mouthDepthMaterial, true],
+    ] as const) {
       if (!m) continue;
-      m.side = side;
+      m.side = this.sideFor(holes);
       m.needsUpdate = true;
     }
+  }
+
+  /**
+   * Whether the tiles with openings draw their back faces (WP-2.97a, D-637): a discard's edge in a
+   * bank standing over the paving, or a coarser level's ground cut by a cutting's box, opens a slot
+   * onto the hill's inside; drawn, its back faces read as the dark earth of a cut instead of the
+   * sky beyond (`?mouthBacks=0` leaves them out). Read when the material is built.
+   */
+  mouthBacks = true;
+
+  /** The side a terrain material draws: both on the tiles with openings while `mouthBacks`. */
+  private sideFor(holes: boolean): typeof FrontSide | typeof DoubleSide {
+    return this.oneSided && !(holes && this.mouthBacks) ? FrontSide : DoubleSide;
   }
 
   private oneSided = true;
@@ -540,6 +558,11 @@ export class TerrainRenderer {
    * built (with each world).
    */
   mouthHoles = true;
+  /**
+   * Whether every cutting box opens with its plug, as before WP-2.97a (`?cutBoxes=1`), instead of
+   * only the face's and those over a coarser level's hump (D-637).
+   */
+  cuttingBoxesAlways = false;
   /** The plugs whose interiors are drawn, by the layer that draws them (`setPlugged`). */
   private readonly plugged = new Map<string, ReadonlySet<number>>();
   /**
@@ -943,7 +966,7 @@ export class TerrainRenderer {
     const inputs = inputsFor('vTerrain');
     // Unlit material: the color node computes radiance itself.
     // Every tile triangle and skirt faces out (buildTileIndex), so it can draw single-sided.
-    const material = new MeshBasicNodeMaterial({ side: this.oneSided ? FrontSide : DoubleSide });
+    const material = new MeshBasicNodeMaterial({ side: this.sideFor(holes) });
     // Exaggeration and geomorphing in the vertex shader (see TileMeshData):
     // changing the exaggeration is a uniform update, not a rebuild.
     const exaggeration = this.exaggerationUniform;
@@ -1007,7 +1030,7 @@ export class TerrainRenderer {
     })();
     // The pre-pass: the same surface, depth only, pushed PREPASS_PUSH of its distance
     // away from the camera so the shaded pass passes the depth test on it and nowhere behind.
-    const depth = new MeshBasicNodeMaterial({ side: this.oneSided ? FrontSide : DoubleSide });
+    const depth = new MeshBasicNodeMaterial({ side: this.sideFor(holes) });
     depth.colorWrite = false;
     // Pushed back further where the triangle is seen edge-on (PREPASS_SLOPE): positive is away
     // from the camera, and three flips the sign for the reversed depth buffer.
@@ -1591,6 +1614,12 @@ export class TerrainRenderer {
           ),
         );
       });
+      // A mouth tile's back faces, seen only through its openings' edges (WP-2.97a, D-637): the
+      // dark earth of a cut, not the sky behind the hill.
+      if (holes && this.mouthBacks)
+        lit.assign(
+          select(frontFacing, lit, vec3(...MOUTH_BACK).mul(at.sky.add(at.sunlight.mul(0.2)))),
+        );
       return L.applyAerial(lit, apInscatter, apTransmittance);
     })();
     return material;
@@ -1722,8 +1751,25 @@ export class TerrainRenderer {
           this.openPlugs.add(plug);
         } else st.collar++;
       }
-      for (const i of ids)
-        tables.setOpen(i, on && (accurate || tables.openings.kind[i] === OPENING_KIND.cutting));
+      for (const i of ids) {
+        if (tables.openings.kind[i] !== OPENING_KIND.cutting) {
+          tables.setOpen(i, on && accurate);
+          continue;
+        }
+        // A cutting's box past the face only over a coarser level's hump (WP-2.97a, D-637).
+        let open = on;
+        if (open && !this.cuttingBoxesAlways) {
+          const cut = tables.cuttingSamples(i);
+          if (!cut.face) {
+            byKey ??= new Map(
+              drawn.map((d) => [tileKeyString(d.tile), this.geomorph ? d.morph : 1]),
+            );
+            const map = byKey;
+            open = cut.ends.some((d) => this.drawnError(d, map) >= OPENING.cuttingCoarse);
+          }
+        }
+        tables.setOpen(i, open);
+      }
     }
     // The shading reads the paths' merged copy where the world has paths (WP-2.6): the
     // openings' half-widths go there, and that buffer is the one uploaded.

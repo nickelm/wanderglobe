@@ -55,6 +55,13 @@ export const OPENING = {
   collarStay: 2,
   /** The updates an open opening may hold beyond `collarStay` before it closes again. */
   collarFrames: 10,
+  /**
+   * A cutting's box past the face opens only where the drawn surface's error at its ends reaches
+   * this (m, WP-2.97a, D-637): the finest level draws the cutting's banks, and a box there cuts
+   * the bank's drawn foot into a slot onto the terrain's backfaces; a coarser level's chords
+   * hump over the road, and the box clears them. The box at the face always opens.
+   */
+  cuttingCoarse: 0.25,
 } as const;
 
 /** Values per opening in `Openings.data`. */

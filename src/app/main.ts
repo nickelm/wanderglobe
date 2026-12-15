@@ -477,6 +477,10 @@ async function main(): Promise<void> {
   globe.terrain.prepass = query.get('prepass') !== '0';
   // ?holes=0: the terrain without the tunnel mouths' discard, to measure what it costs.
   globe.terrain.mouthHoles = query.get('holes') !== '0';
+  // ?cutBoxes=1: every cutting box before a portal opens with its plug, as before WP-2.97a (D-637).
+  globe.terrain.cuttingBoxesAlways = query.get('cutBoxes') === '1';
+  // ?mouthBacks=0: the tiles with openings drawn single-sided, as before WP-2.97a (D-637).
+  globe.terrain.mouthBacks = query.get('mouthBacks') !== '0';
   if (query.has('prepassPush')) globe.terrain.prepassPush.value = Number(query.get('prepassPush'));
   // ?prepassSlope=, ?prepassUnits=: the pre-pass's depth bias by slope and constant (D-236);
   // 0 and 0 draw it without, as before.

@@ -538,20 +538,18 @@ function joinViews(): PreviewView[] {
     .split(',')
     .filter((a): a is JoinAngle => (JOIN_ANGLES as readonly string[]).includes(a));
   return (process.env.PORTAL ?? '0').split(',').flatMap((n) =>
-    angles.map(
-      (angle): PreviewView => ({
-        name: `join${Number(n)}-${angle}`,
-        dLat: 0,
-        dLon: 0,
-        altitude: 0,
-        tilt: 0,
-        heading: 0,
-        localTime: Number(process.env.JOIN_TIME ?? '14'),
-        weather: 'clear',
-        detail: true,
-        join: { portal: Number(n), angle },
-      }),
-    ),
+    angles.map((angle): PreviewView => ({
+      name: `join${Number(n)}-${angle}`,
+      dLat: 0,
+      dLon: 0,
+      altitude: 0,
+      tilt: 0,
+      heading: 0,
+      localTime: Number(process.env.JOIN_TIME ?? '14'),
+      weather: 'clear',
+      detail: true,
+      join: { portal: Number(n), angle },
+    })),
   );
 }
 
@@ -2983,6 +2981,10 @@ it('renders preview views', async () => {
   if (process.env.NODE_ERROR) scene.terrain.lod.dataErrorScale = Number(process.env.NODE_ERROR);
   // MAX_LEVEL=6: the selection's deepest level (12 since WP-2.14c), as in the benchmark.
   if (process.env.MAX_LEVEL) scene.terrain.lod.maxLevel = Number(process.env.MAX_LEVEL);
+  // CUT_BOXES=1: every cutting box before a portal opens with its plug, as before WP-2.97a.
+  scene.terrain.cuttingBoxesAlways = process.env.CUT_BOXES === '1';
+  // MOUTH_BACKS=0: the tiles with openings single-sided, as before WP-2.97a.
+  scene.terrain.mouthBacks = process.env.MOUTH_BACKS !== '0';
   // SYNTH='{"gullies":0}': numbers of the tile kernel's tuning (TILE_SYNTH_TUNING), before the
   // scene's synthesizer is made (WP-2.40's diagnosis switches its components off one by one).
   if (process.env.SYNTH) Object.assign(TILE_SYNTH_TUNING, JSON.parse(process.env.SYNTH));
@@ -5710,10 +5712,7 @@ it('renders preview views', async () => {
       // re-renders, so the pass may leave the frame holding codes.
       if (depthPass) {
         const side = await depthPass.capture();
-        writeFileSync(
-          file.replace(/\.png$/, '-depth.png'),
-          encodePng(width, height, side.depth),
-        );
+        writeFileSync(file.replace(/\.png$/, '-depth.png'), encodePng(width, height, side.depth));
         writeFileSync(file.replace(/\.png$/, '-sky.png'), encodePng(width, height, side.sky));
       }
       if (scene.objectShadows.on.value > 0)
