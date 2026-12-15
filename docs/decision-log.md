@@ -3935,7 +3935,7 @@ WP-2.96 split in two (D-613, open): WP-2.96a builds the cutters and traces the s
 
 ## Decisions on WP-2.96b, the seams stored and the portal built from them
 
-WP-2.96b was built whole, not split: WP-2.96c, D-621 and D-622 were reserved and not used. D-618 to D-620 are open with recommendations.
+WP-2.96b was built whole, not split: WP-2.96c and D-622 were reserved and not used. D-618 to D-621 are open with recommendations.
 
 ### D-618 · 2026-12-15 · open · The trace's cost in the world's build
 
@@ -3966,3 +3966,13 @@ WP-2.96b was built whole, not split: WP-2.96c, D-621 and D-622 were reserved and
 **Options.** (a) As built: the hole and a meter, never less than 15 m. (b) Cut to the hole and a meter alone, as first built: the shorter discard is truer to the seam, at the risk of the coarse ground showing inside the bore past it until WP-2.97's patches draw the seam at every level. (c) Capped at 15 m as before: the deep holes again show the drawn ground through the lining's soffit.
 
 **Recommendation.** (a): the discard only ever removes ground inside the bore's own profile, where no true ground is; WP-2.97 retires it for the stitched patches.
+
+### D-621 · 2026-12-15 · open · The frozen contract's pinned version and the seams' generator bump
+
+**Question.** WP-2.110d pinned the contract with phase 3 at generator 30 (P-046, D-601): `tests/contract.test.ts` fails when `GENERATOR_VERSION` moves, and the pin moves only by a commit that names Niklas's approval. WP-2.96b bumps the generator to 31 because the world's record now stores the seams. Does the pin move?
+
+**What the code does.** `GENERATOR_VERSION` is 31 and `PINNED_VERSION` stays 30, so the contract's first case (_pins the generator version the digests were taken at_) fails; its other five cases pass at 31 — the coarse fields, the graph and the 10,000 sampled heights of seeds 1983, 4 and 7 give the pinned digests unchanged, since the seams change nothing the historian or the director reads (they are the renderer's and the walker's, read beside the graph and the height function).
+
+**Options.** (a) Move `PINNED_VERSION` to 31 with the digests unchanged, in the commit that names his approval. (b) Let the pin follow the digests: the version case passes whenever the digests still match, so a bump that leaves the contract alone needs no approval (the test changes its rule, which itself wants the approval). (c) Store the seams under their own version beside the world's record instead of bumping the generator: the cached worlds would trace their seams at the next load without being built again, and the contract's pin would not move; the generator bump would then mean only what moves the world layer.
+
+**Recommendation.** (a) at the sign-off, as the contract asks; (c) is worth weighing for later stored records of the renderer's, so that the generator's version tracks the world layer alone.
