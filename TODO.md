@@ -219,6 +219,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - WP-2.83 to WP-2.84: `wp-2.83-interiors`, the tunnels' interiors — the floors' kit layers, the interior dressing, and the observer's underground collision riding along (Niklas, 2026-12-10, after the WP-2.82 handover), 2026-12-10.
 - D-583, D-584: `wp-2.6-map`, the paths' crossings' water off the carved ground (open decision) and the paths on the map, 2026-12-14.
 - WP-2.96a, WP-2.96b, D-613 to D-617: `claude/vigilant-bohr-26kl2c`, volumetric cutters and seam curves (WP-2.96, D-498; the split if it needs one), 2026-12-15.
+- WP-2.110d: `wp-2.110d-contract`, the frozen data contract with phase 3 (P-046, D-601) — the graph's and the input's interfaces frozen, and `tests/contract.test.ts` with the digests, 2026-12-15.
 
 ## Known Gaps
 
