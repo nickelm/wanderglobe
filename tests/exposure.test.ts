@@ -86,7 +86,7 @@ describe('the banks’ exposure', () => {
     for (let y = 4.5; y < 40; y += 0.25) {
       const truth = (at(10, y + 0.1) - at(10, y - 0.1)) / 0.2;
       const e = exp(y);
-      if (truth > 1) {
+      if (truth > 1 && at(10, y) < 199.5) {
         onFace++;
         expect(e.cut).toBeGreaterThan(0.9);
         expect(e.rock).toBeGreaterThan(0.5);
@@ -135,6 +135,32 @@ describe('the banks’ exposure', () => {
     }
     expect(rock).toBeGreaterThan(2);
     expect(cover).toBeGreaterThan(4);
+  });
+
+  it('follows a sidelong cut to its true crest and its rockhead', () => {
+    const c = road(RockKind.Basalt, 180, 12);
+    const edits = new TerrainEdits({ radius: R, corridors: [c] });
+    const ex = roadExposure(N, [c], R);
+    const seg = new Float32Array(EXPOSURE_SEGMENT_WORDS);
+    // The ground rises 0.3 across the road; the alignment knows its centerline's 200 m only.
+    packSegment(ex, 30, new Float64Array(N).fill(200), seg, 0);
+    const ground = (y: number) => 200 + 0.3 * y;
+    const at = (y: number) => edits.apply(frame.toSphere(10, y), ground(y));
+    let n = 0;
+    let close = 0;
+    for (let y = 5; y < 70; y += 0.5) {
+      const truth = Math.abs(at(y + 0.25) - at(y - 0.25)) / 0.5;
+      const e = exposureAt(seg, 0, ex.records, 0, y, 0.5, at(y));
+      if (ground(y) - at(y) < 0.5) continue;
+      n++;
+      if (Math.abs(e.steep - truth) < 0.1 * truth + 0.02) close++;
+      // The rock face below the rockhead (the ground less the 12 m of cover), the cover above.
+      const hr = ground(y) - 12 - 180;
+      if (at(y) - 180 < hr - 1) expect(e.rock).toBeGreaterThan(0.5);
+      if (at(y) - 180 > hr + 1) expect(e.rock).toBeLessThan(0.5);
+    }
+    expect(n).toBeGreaterThan(60);
+    expect(close / n).toBeGreaterThan(0.9);
   });
 
   it('stays off the formation', () => {

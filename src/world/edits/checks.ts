@@ -424,7 +424,7 @@ export function steepMissed(
   /** Of `missed`: on cuts (final under the base) and on fills. */
   missedCut: number;
   missedFill: number;
-  /** The area drawn as rock (by the exposure) whose raster slope is under its threshold. */
+  /** The area the exposure alone draws as rock (its face, or its slope) under the threshold. */
   over: number;
 } {
   const w = scan.window;
@@ -480,10 +480,11 @@ export function steepMissed(
         w.dir(i, j, q);
         th = shading.bare(q, scan.final[k]!);
         const ex = shading.exposure(q, lerp(hs));
-        drawn = Math.max(drawn, ex.steep);
         rockFace = ex.rock >= 0.5;
         made = ex.fill >= 0.5;
-        if ((rockFace || drawn >= th) && slope < th) over += st * st;
+        // The exposure's own overreach: rock or a slope past the threshold that only it draws.
+        if ((rockFace || (ex.steep >= th && drawn < th)) && slope < th) over += st * st;
+        drawn = Math.max(drawn, ex.steep);
       }
       if (slope < th) continue;
       steep += st * st;

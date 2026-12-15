@@ -15,7 +15,11 @@ import type { RiverRange, RiverTables } from '../../common/water/riverTables';
 import type { TileKey } from '../../../core/tiles';
 import { CARVE_WGSL } from '../../../world/edits/carving';
 import { ORGANIC } from '../../../world/edits/organic';
-import { EXPOSURE_RECORD_WORDS, EXPOSURE_SEGMENT_WORDS } from '../../../world/edits/exposure';
+import {
+  EXPOSURE,
+  EXPOSURE_RECORD_WORDS,
+  EXPOSURE_SEGMENT_WORDS,
+} from '../../../world/edits/exposure';
 import type { SegmentBuffers } from './tunnelTables';
 
 /** Where the exposure block lies in the segment buffer (vec4 indices) and how far it reaches. */
@@ -145,4 +149,34 @@ fn exShoulder(s0: vec4f, s1: vec4f, s2: vec4f, s3: vec4f, fill: f32, cut: f32, s
   return -exSmax(-lo, -(z + up), exEase(k * s0.x, up));
 }`,
   [smooth, smax, noise, ease, soft, cutRise] as never,
+);
+
+/**
+ * The ground's cross slope beside the road (D-590), the twin of exposure.ts's `crossSlope` with
+ * the bank's height `exShoulder` under the plane through the centerline's ground `g`: the `k`
+ * whose plane makes the bank's height at `sd` the drawn height `h`, nearest zero, a margin on
+ * where the face does not move with the ground. `hw` is the corridor's half-width.
+ */
+export const EXPOSURE_CROSS = wgslFn(
+  /* wgsl */ `
+fn exCross(s0: vec4f, s1: vec4f, s2: vec4f, s3: vec4f, fill: f32, cut: f32, sd: f32, s: f32, z: f32, g: f32, carved: f32, c0: vec4f, c1: vec4f, hw: f32, h: f32) -> f32 {
+  let x = sd + hw;
+  let tol = ${f(EXPOSURE.tolerance)};
+  let f0 = exShoulder(s0, s1, s2, s3, fill, cut, sd, s, z, g, carved, c0, c1) - h;
+  if (abs(f0) <= tol || x <= 0.0) { return 0.0; }
+  let up = f0 < 0.0;
+  var a = select(-${f(EXPOSURE.slopeSpan)}, 0.0, up);
+  var b = select(0.0, ${f(EXPOSURE.slopeSpan)}, up);
+  for (var i = 0; i < ${EXPOSURE.steps}; i++) {
+    let m = 0.5 * (a + b);
+    let v = exShoulder(s0, s1, s2, s3, fill, cut, sd, s, z, g + m * x, carved, c0, c1) - h;
+    let toB = select(v > tol, v >= -tol, up);
+    if (toB) { b = m; } else { a = m; }
+  }
+  let k = select(a, b, up);
+  let k2 = k + select(-${f(EXPOSURE.margin)}, ${f(EXPOSURE.margin)}, up) / x;
+  let v2 = exShoulder(s0, s1, s2, s3, fill, cut, sd, s, z, g + k2 * x, carved, c0, c1) - h;
+  return select(k, k2, abs(v2) <= tol);
+}`,
+  [EXPOSURE_SHOULDER] as never,
 );

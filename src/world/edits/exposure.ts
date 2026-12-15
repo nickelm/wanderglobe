@@ -16,11 +16,12 @@
  * edits report's material check reads it.
  *
  * **The ground the bank meets.** The shading does not know the unedited ground at the fragment.
- * It stands in the ground at the road's centerline (the alignment's), or the drawn height a
- * meter on (`EXPOSURE.margin`) where that is higher on a cut (lower on a fill), so a bank on a
- * sidelong road climbs to its crest where the drawn surface shows it. Where the ground falls away
- * from a cut faster than the stand-in, a band past the true crest takes the bank's material, as
- * wide as the margin's height times the bank's run (D-590).
+ * It takes the ground as a plane across the road through the centerline's ground (the
+ * alignment's), its cross slope the one under which the bank's height at the pixel is the drawn
+ * height (`crossSlope`, bisection), so a sidelong road's uphill cut climbs to its crest and its
+ * rockhead with the ground, and a pixel past a crest where the ground falls away is the ground
+ * itself. Where a face's height does not move with the ground over it, the plane stands
+ * `EXPOSURE.margin` past the drawn height (D-590).
  *
  * **The rock threshold by rock** (P-042's _Per-rock thresholds_, D-591): the shading's bare
  * threshold, 0.52 (about 27°) where no rock is known, becomes 0.52 · √talus for the rock at the
@@ -33,12 +34,21 @@ import { CARVE_WORDS } from './carving';
 import type { CorridorEdit } from './corridor';
 import { corridorOperator } from './operators';
 import { organicShoulder, ORGANIC, AGE, SHAPE_WORDS, shapeRecord } from './organic';
-import { ROCK_KIND_COUNT, ROCK_PROFILES } from '../geology/rocks';
+import { ROCK_KIND_COUNT, ROCK_PROFILES, RockKind } from '../geology/rocks';
 
 /** The exposure's figures (tuning values; D-590). */
 export const EXPOSURE = {
-  /** The drawn height over the bank this much stands in for the ground a cut meets (m). */
+  /**
+   * Where the bank's shape does not depend on the ground above it, the plane stands this much
+   * past the drawn height at the pixel (m), so the face keeps its slope up to its true crest.
+   */
   margin: 1,
+  /** The cross slope's bisection: its span (±), steps and height tolerance (m). */
+  slopeSpan: 2,
+  steps: 10,
+  tolerance: 0.05,
+  /** A bank's slope counts from this far off the ground it meets, in full from the second (m). */
+  ground: [0.02, 0.2] as const,
   /** The bank's slope by central differences this far either side of the fragment (m). */
   delta: 0.25,
   /** A bank counts as cut or fill once it stands this far over or under the design (m). */
@@ -74,7 +84,7 @@ export function rockBare(kind: number): number {
 
 /** The slope (tan) by which a rock's face is whole, its bands in full (D-591). */
 export function rockFaceFull(kind: number): number {
-  const p = ROCK_PROFILES[kind];
+  const p = kind === RockKind.None ? undefined : ROCK_PROFILES[kind];
   if (!p) return 1.2;
   return Math.min(1.2, 0.9 * Math.tan((p.faceDeg * Math.PI) / 180));
 }
@@ -229,6 +239,33 @@ function smoothstep(a: number, b: number, x: number): number {
 }
 
 /**
+ * The ground's cross slope beside the road (D-590): the `k` for which `f(k)` (the bank's height
+ * at the pixel under the plane of slope `k` through the centerline's ground, less the drawn
+ * height) is zero, nearest zero where many are (a face whose shape does not depend on the ground
+ * above its crest), by bisection over ±`EXPOSURE.slopeSpan`. `f` rises with `k`. `x` is the
+ * pixel's distance from the centerline (m).
+ */
+export function crossSlope(f: (k: number) => number, x: number): number {
+  const tol = EXPOSURE.tolerance;
+  const f0 = f(0);
+  if (Math.abs(f0) <= tol || x <= 0) return 0;
+  let a = f0 < 0 ? 0 : -EXPOSURE.slopeSpan;
+  let b = f0 < 0 ? EXPOSURE.slopeSpan : 0;
+  for (let i = 0; i < EXPOSURE.steps; i++) {
+    const m = (a + b) / 2;
+    const v = f(m);
+    // Toward zero: on rising ground the least k that reaches the drawn height, on falling the
+    // greatest that comes down to it.
+    if (f0 < 0 ? v >= -tol : v > tol) b = m;
+    else a = m;
+  }
+  const k = f0 < 0 ? b : a;
+  // A face whose height does not move with the ground over it: the plane a margin on.
+  const k2 = k + (f0 < 0 ? EXPOSURE.margin : -EXPOSURE.margin) / x;
+  return Math.abs(f(k2)) <= tol ? k2 : k;
+}
+
+/**
  * The exposure at a point `d` m from the road segment's centerline, `t` along it (0..1), whose
  * drawn height is `h` (m), from the segment's block values `seg` at `so` and its corridor's
  * record `rec` at `ro` (`packSegment`, `corridorRecord`). The CPU twin of
@@ -264,20 +301,26 @@ export function exposureAt(
     }
   const fill = rec[F]!;
   const cut = rec[F + 1]!;
-  // The ground the bank meets: the centerline's, or the drawn surface a margin on.
-  const above = h > z;
-  const e = above ? Math.max(g, h + EXPOSURE.margin) : Math.min(g, h - EXPOSURE.margin);
-  const T = (x: number) => organicShoulder(rec, ro, fill, cut, x, s, z, e, carve);
+  // The ground the bank meets (D-590): a plane across the road through the centerline's ground,
+  // its cross slope `k` the one under which the bank's height at the pixel is the drawn one.
+  const x = sd + halfWidth;
+  const T = (at: number, kk: number) =>
+    organicShoulder(rec, ro, fill, cut, at, s, z, g + kk * (at + halfWidth), carve);
+  const k = crossSlope((kk) => T(sd, kk) - h, x);
+  const e = g + k * x;
   const D = EXPOSURE.delta;
-  const lo = T(Math.max(sd - D, 1e-4));
-  const hi = T(sd + D);
-  const mid = T(sd);
-  const steep = (Math.abs(hi - lo) / (sd + D - Math.max(sd - D, 1e-4))) * weight;
-  const rise = (mid - z) * weight;
-  const cutW = smoothstep(EXPOSURE.rise[0], EXPOSURE.rise[1], rise);
-  const fillW = smoothstep(EXPOSURE.rise[0], EXPOSURE.rise[1], -rise);
-  // The rock face: under the rockhead (the ground less the cover at the road), as the stack
-  // carves it with the shape's full amount.
+  const a0 = Math.max(sd - D, 1e-4);
+  const lo = T(a0, k);
+  const hi = T(sd + D, k);
+  const mid = T(sd, k);
+  // Cut or fill by how far the bank stands from the ground it meets; the slope is the bank's
+  // only where it stands off the ground (past a crest or a toe the plane is no bank's).
+  const depth = (e - mid) * weight;
+  const on = smoothstep(EXPOSURE.ground[0], EXPOSURE.ground[1], Math.abs(depth));
+  const steep = (Math.abs(hi - lo) / (sd + D - a0)) * weight * on;
+  const cutW = smoothstep(EXPOSURE.rise[0], EXPOSURE.rise[1], depth);
+  const fillW = smoothstep(EXPOSURE.rise[0], EXPOSURE.rise[1], -depth);
+  // The rock face: under the rockhead (the ground less the cover), as the stack carves it.
   let rock = 0;
   let rubble = 0;
   if (carve) {

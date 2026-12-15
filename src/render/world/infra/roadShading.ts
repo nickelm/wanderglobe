@@ -85,7 +85,7 @@ import {
 import type { RoadProfile } from './roadProfile';
 import { OPENING } from '../../../world/edits/openings';
 import type { SegmentBuffers } from './tunnelTables';
-import { EXPOSURE_SHOULDER } from './exposureTables';
+import { EXPOSURE_CROSS, EXPOSURE_SHOULDER } from './exposureTables';
 import type { ExposureLayout } from './exposureTables';
 import { EXPOSURE } from '../../../world/edits/exposure';
 
@@ -334,15 +334,30 @@ export class RoadShading {
           const st = mix(v1.x, v1.y, t).toVar();
           const c0 = mix(v(2), v(4), t).toVar();
           const c1 = mix(v(3), v(5), t).toVar();
-          const e = select(
-            height.greaterThan(z),
-            max(g, height.add(EXPOSURE.margin)),
-            min(g, height.sub(EXPOSURE.margin)),
-          ).toVar();
           const s0 = r(0).toVar();
           const s1 = r(1).toVar();
           const s2 = r(2).toVar();
           const s3 = r(3).toVar();
+          // The ground the bank meets: a plane across the road through the centerline's
+          // ground, its cross slope the one that gives the drawn height (D-590).
+          const k = EXPOSURE_CROSS(
+            s0,
+            s1,
+            s2,
+            s3,
+            r4.x,
+            r4.y,
+            sd,
+            st,
+            z,
+            g,
+            r5.y,
+            c0,
+            c1,
+            r4.z,
+            height,
+          ) as unknown as F;
+          const e = g.add(k.mul(sd.add(r4.z))).toVar();
           const T = (x: F) =>
             EXPOSURE_SHOULDER(
               s0,
@@ -354,7 +369,7 @@ export class RoadShading {
               x,
               st,
               z,
-              e,
+              g.add(k.mul(x.add(r4.z))),
               r5.y,
               c0,
               c1,
@@ -364,11 +379,14 @@ export class RoadShading {
           const lo = T(x0 as F);
           const hi = T(sd.add(D) as F);
           const mid = T(sd as F);
-          out.steep.assign(abs(hi.sub(lo)).div(sd.add(D).sub(x0)).mul(weight));
-          const rise = mid.sub(z).mul(weight).toVar();
+
+          // Cut or fill by how far the bank stands from the ground it meets.
+          const depth = e.sub(mid).mul(weight).toVar();
+          const on = smoothstep(EXPOSURE.ground[0], EXPOSURE.ground[1], abs(depth));
+          out.steep.assign(abs(hi.sub(lo)).div(sd.add(D).sub(x0)).mul(weight).mul(on));
           const [r0, r1] = EXPOSURE.rise;
-          out.cut.assign(smoothstep(r0, r1, rise));
-          out.fill.assign(smoothstep(r0, r1, rise.negate()));
+          out.cut.assign(smoothstep(r0, r1, depth));
+          out.fill.assign(smoothstep(r0, r1, depth.negate()));
           If(r5.y.greaterThan(0), () => {
             const hr = e.sub(c0.w).sub(z);
             out.rock.assign(
