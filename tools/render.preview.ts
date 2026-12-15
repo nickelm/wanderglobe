@@ -231,6 +231,7 @@ import {
   tunnelMouthSegments,
   tunnelPoint,
   tunnelRecords,
+  TUNNEL,
   seamHoles,
 } from '../src/world/networks/tunnels';
 import type { Alignments } from '../src/world/networks/alignments';
@@ -426,6 +427,14 @@ export interface PreviewView {
    */
   seam?: { site: SeamSite; angle: SeamAngle };
   /**
+   * A mouth's join with the ground (WP-2.97a, VIEWS=joins): tunnel portal `portal` (PORTAL, even
+   * an entry, odd an exit) from `angle` — `road`, on the road 30 m out at walking height; `edge`
+   * and `edgeLeft`, at walking height a meter past the paving's right or left edge 9 m out,
+   * looking along the join to the face's foot; `above`, from 30 m over the floor 22 m out and
+   * 16 m aside, looking down at the face's foot.
+   */
+  join?: { portal: number; angle: JoinAngle };
+  /**
    * The walker in tunnel BORE on the layered ground (WP-2.35b), through the chase camera: `at`
    * the entry (in its cutting, `back` m before the face) or halfway through, the camera at
    * `zoom` and orbited by `yaw` and `pitch` (rad).
@@ -515,6 +524,36 @@ const SEAM_ANGLES = ['road', 'above', 'side', 'back', 'far', 'farBack', 'inside'
 /** The seam angles drawn unless SEAM_ANGLES names others (`far` and `farBack`, WP-2.94a, on request). */
 const SEAM_DEFAULT_ANGLES = ['road', 'above', 'side', 'back'] as const;
 type SeamAngle = (typeof SEAM_ANGLES)[number];
+/** The angles of VIEWS=joins (WP-2.97a; JOIN_ANGLES names a subset). */
+const JOIN_ANGLES = ['road', 'edge', 'edgeLeft', 'above'] as const;
+type JoinAngle = (typeof JOIN_ANGLES)[number];
+
+/**
+ * A mouth's join with the ground (WP-2.97a, VIEWS=joins): each portal of PORTAL (default 0)
+ * from each of JOIN_ANGLES (road, edge, edgeLeft, above) at JOIN_TIME local hours (14); files
+ * render-<seed>-join<n>-<angle>.png. MAX_LEVEL caps the drawn level, for the coarser ground.
+ */
+function joinViews(): PreviewView[] {
+  const angles = (process.env.JOIN_ANGLES ?? JOIN_ANGLES.join(','))
+    .split(',')
+    .filter((a): a is JoinAngle => (JOIN_ANGLES as readonly string[]).includes(a));
+  return (process.env.PORTAL ?? '0').split(',').flatMap((n) =>
+    angles.map(
+      (angle): PreviewView => ({
+        name: `join${Number(n)}-${angle}`,
+        dLat: 0,
+        dLon: 0,
+        altitude: 0,
+        tilt: 0,
+        heading: 0,
+        localTime: Number(process.env.JOIN_TIME ?? '14'),
+        weather: 'clear',
+        detail: true,
+        join: { portal: Number(n), angle },
+      }),
+    ),
+  );
+}
 
 /**
  * The edits' screenshot set (WP-2.91, VIEWS=seams): every portal, every cutting deeper than 5 m
@@ -2678,6 +2717,8 @@ it('renders preview views', async () => {
     ...(!map && wanted.split(',').includes('cam') ? camViews() : []),
     // VIEWS=seams: the edits' screenshot set (WP-2.91).
     ...(!map && wanted.split(',').includes('seams') ? seamViews(String(seed)) : []),
+    // VIEWS=joins: the mouths' joins with the ground (WP-2.97a).
+    ...(!map && wanted.split(',').includes('joins') ? joinViews() : []),
     // VIEWS=sites: WP-2.35a's sample openings, each from SITE_DIST m.
     ...(!map && wanted.split(',').includes('sites')
       ? (['slope', 'shaft'] as const).flatMap((kind) =>
@@ -4244,6 +4285,62 @@ it('renders preview views', async () => {
       altitude: pose.altitude,
     };
   };
+  const joinPose = async (
+    portal: number,
+    angle: JoinAngle,
+  ): Promise<PreviewView['pose'] | null> => {
+    const R = params.radius;
+    const t = alignments ? tunnelRecords(alignments)[portal >> 1] : undefined;
+    if (!t) return null;
+    const end = (portal & 1) as 0 | 1;
+    const face = t.portals[end];
+    const floor = tunnelFloor(t, face);
+    const { u, f } = tunnelFrame(t, face);
+    // Out of the mouth along the road, and to its right as one looks in.
+    const out = f.clone().scale(end === 0 ? -1 : 1);
+    const right = u.clone().cross(out).normalize();
+    const ap = t.approaches[end];
+    const half = ap ? ap.halfWidth : t.halfWidth + TUNNEL.apronSide;
+    const base = tunnelPoint(t, face, R).normalize();
+    const at = (along: number, side: number) =>
+      base
+        .clone()
+        .addScaled(out, along / R)
+        .addScaled(right, side / R)
+        .normalize();
+    let eyeDir: Vec3d;
+    let alt: number;
+    let look: Vec3d;
+    if (angle === 'road') {
+      eyeDir = at(30, 0);
+      alt = (await editedGround(eyeDir)) + 1.7;
+      look = tunnelPoint(t, face, R, 2.5);
+    } else if (angle === 'edge' || angle === 'edgeLeft') {
+      const sgn = angle === 'edge' ? 1 : -1;
+      eyeDir = at(9, sgn * (half + 1));
+      alt = Math.max((await editedGround(eyeDir)) + 1.7, floor + 1.7);
+      look = at(0, sgn * half)
+        .clone()
+        .scale(R + floor + 0.3);
+    } else {
+      eyeDir = at(22, 16);
+      alt = floor + 30;
+      look = tunnelPoint(t, face, R, 1);
+    }
+    const pose = viewPose(eyeDir.clone().scale(R + alt), look, R);
+    console.log(
+      `join${portal}-${angle}: tunnel ${portal >> 1} end ${end}, ${ap ? 'cutting' : 'apron'} half ${half.toFixed(2)} m; ` +
+        `lat ${(pose.lat / DEG).toFixed(5)} lon ${(pose.lon / DEG).toFixed(5)} heading ${(pose.heading / DEG).toFixed(2)} ` +
+        `pitch ${(pose.pitch / DEG).toFixed(2)} altitude ${pose.altitude.toFixed(2)}`,
+    );
+    return {
+      lat: pose.lat,
+      lon: pose.lon,
+      heading: pose.heading,
+      pitch: pose.pitch,
+      altitude: pose.altitude,
+    };
+  };
   const openingPose = async (
     o: NonNullable<PreviewView['opening']>,
   ): Promise<PreviewView['pose'] | null> => {
@@ -4431,6 +4528,15 @@ it('renders preview views', async () => {
       const pose = await seamPose(v.seam.site, v.seam.angle);
       if (!pose) {
         console.log(`${v.name}: no portal near ${v.seam.site.name} in this record; skipped`);
+        continue;
+      }
+      v.pose = pose;
+    }
+    // A mouth's join with the ground (WP-2.97a).
+    if (v.join) {
+      const pose = await joinPose(v.join.portal, v.join.angle);
+      if (!pose) {
+        console.log(`${v.name}: no portal ${v.join.portal} in this record; skipped`);
         continue;
       }
       v.pose = pose;
