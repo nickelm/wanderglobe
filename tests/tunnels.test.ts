@@ -13,6 +13,7 @@ import {
   buildTunnelChunk,
   chunksNear,
   dressingParts,
+  PAVING,
   PORTAL_DEPTH,
   portalPlacement,
   roughRing,
@@ -160,8 +161,9 @@ describe('the bore', () => {
           expect(p.length() - R - tunnelFloor(t, s)).toBeCloseTo(0, 1);
         }
         // Inside the profile's rough envelope.
-        // The jambs stand a meter into the ground (on its grade).
-        expect(h).toBeGreaterThan(-1.6);
+        // The jambs stand a meter into the ground (on its grade), the paving's skirts
+        // `PAVING.skirt` m under the floor (WP-2.97a).
+        expect(h).toBeGreaterThan(-PAVING.skirt - 0.6);
         // Under the portal's cornice, 8.8 m up.
         expect(h).toBeLessThan(8.9);
       }
@@ -181,7 +183,7 @@ describe('the bore', () => {
     expect(boreRings(short).lining).toBe(8);
   });
 
-  it('holds its first rings in each lining\'s chord frame, just outside the opening (D-463)', () => {
+  it("holds its first rings in each lining's chord frame, just outside the opening (D-463)", () => {
     // The throat: the lining is a straight tube on its middle station's frame while the
     // bore curves, so the rock's first ring runs in that frame, THROAT.margin outside
     // the spec's opening — no window at the lining's rim, no face coinciding with the
@@ -295,8 +297,16 @@ describe('the bore', () => {
       rock++;
       const at = (a: ArrayLike<number>) =>
         [a[v * 3], a[v * 3 + 1]!, a[v * 3 + 2]!].map((x) => x.toFixed(4)).join();
-      seen(normals, [g.position[v * 3], g.position[v * 3 + 1], g.position[v * 3 + 2]].join(), at(g.normal));
-      seen(colors, [g.position[v * 3], g.position[v * 3 + 1], g.position[v * 3 + 2]].join(), at(g.color));
+      seen(
+        normals,
+        [g.position[v * 3], g.position[v * 3 + 1], g.position[v * 3 + 2]].join(),
+        at(g.normal),
+      );
+      seen(
+        colors,
+        [g.position[v * 3], g.position[v * 3 + 1], g.position[v * 3 + 2]].join(),
+        at(g.color),
+      );
     }
     expect(rock).toBeGreaterThan(100);
     for (const [p, ns] of normals) expect(ns.size, `at ${p}`).toBe(1);
@@ -446,8 +456,7 @@ describe('torches', () => {
         expect(Math.abs(u)).toBeGreaterThan(t.halfWidth - 1.3);
         expect(Math.abs(u)).toBeLessThan(t.halfWidth + 0.5);
         const over = foot.length() - R - tunnelFloor(t, s);
-        const throat =
-          s < t.portals[0] + 14 || s > t.portals[1] - 14;
+        const throat = s < t.portals[0] + 14 || s > t.portals[1] - 14;
         expect(Math.abs(over - TUNNEL.torchHeight)).toBeLessThan(throat ? 0.15 : 0.05);
       }
     }
@@ -482,7 +491,7 @@ describe('the mouths in the terrain', () => {
       at((k + 2) * 8 + 3).distanceTo(tunnelPoint(t, t.portals[0] + TUNNEL.open, R)),
     ).toBeLessThan(0.05);
     expect(mouths.data[k * 8 + 6]).toBe(t.halfWidth - OPENING.margin);
-    expect(mouths.data[k * 8 + 7]).toBe(TUNNEL.spring);
+    expect(mouths.data[k * 8 + 7]).toBe(TUNNEL.spring - TUNNEL.archInset);
   });
 
   it('ride in the road buffers after the roads, listed for the tiles near them', () => {
