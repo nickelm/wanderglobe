@@ -30,8 +30,3 @@ tools/out/
 # tools/concept.import.mjs converts them into concept/
 docs/art-references/renders/
 docs/art-references/concept/inbox/
-
-# The art loop's sheets and per-shot measurements (P-046, D-608): reproducible from the
-# captures with tools/artloop/measure.preview.ts, too large to review in a diff; the gates
-# (docs/art-loop/gates.json) and the journal are committed
-docs/art-loop/review/

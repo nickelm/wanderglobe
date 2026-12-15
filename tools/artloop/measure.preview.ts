@@ -3,16 +3,20 @@
  * stills with their depth and sky sidecars (tools/biomeShots.capture.mjs, DEPTHPASS=1),
  * measures the bands' metrics (tools/artloop/metrics/), compares a second capture and the
  * shot's concept, checks D-605's regression figures from docs/art-loop/gates.json, and
- * writes one JSON per shot and (SHEET=1) the comparison WebP sheets of P-046's review
- * layout, under docs/art-loop/review/TASK/, which the merge leaves out (D-608).
+ * writes one JSON per shot under tools/out/artloop/TASK/ (P-046, Section 7) and, with
+ * SHEET=1, the comparison WebP sheets of P-046's review layout under
+ * docs/art-loop/review/TASK/, committed on the task's branch and left out of the merge
+ * (D-608).
  *
  *   npx vitest run --config vitest.tools.config.ts tools/artloop/measure.preview.ts
  *   env: BEFORE (a capture dir; required) holding each shot's <id>.png, <id>-depth.png,
  *        <id>-sky.png and <id>-frame.json;
  *        AFTER (a second capture dir; the change before to after, and the gates);
  *        SHOTS (ids or words; default every shot with a depth sidecar in BEFORE);
- *        CONCEPT (default docs/art-references/concept), TASK (the sheets' title and OUT's
- *        subfolder, a task id T-nnn), OUT (default docs/art-loop/review/TASK),
+ *        CONCEPT (default docs/art-references/concept), TASK (a task id T-nnn: the sheets'
+ *        title and both outputs' subfolder), OUT (default tools/out/artloop/TASK, the
+ *        per-shot JSONs, gitignored), REVIEW (default docs/art-loop/review/TASK, the WebP
+ *        sheets — committed on the task's branch, left out of the merge, D-608),
  *        SHEET=1 (the WebP sheets; needs Playwright's Chromium), GRID=1 (the regression
  *        grid over the AFTER shots).
  */
@@ -70,8 +74,13 @@ it(
     const afterDir = env('AFTER') || null;
     const words = env('SHOTS').split(',').filter(Boolean);
     const task = env('TASK', 'measure');
-    const outDir = env('OUT') || join(root, 'docs', 'art-loop', 'review', task);
+    // The metrics' JSONs go to tools/out/artloop (P-046, Section 7; gitignored there); the
+    // sheets go under docs/art-loop/review, committed on the task's branch and left out of
+    // the merge (D-608).
+    const outDir = env('OUT') || join(root, 'tools', 'out', 'artloop', task);
+    const reviewDir = env('REVIEW') || join(root, 'docs', 'art-loop', 'review', task);
     mkdirSync(outDir, { recursive: true });
+    mkdirSync(reviewDir, { recursive: true });
     const conceptDir = env('CONCEPT') || join(root, 'docs', 'art-references', 'concept');
     const gates = JSON.parse(
       readFileSync(join(root, 'docs', 'art-loop', 'gates.json'), 'utf8'),
@@ -246,7 +255,7 @@ it(
             shadow,
           });
           writeFileSync(
-            join(outDir, `${id}.webp`),
+            join(reviewDir, `${id}.webp`),
             await encodeWebp(page, composed.rgb, composed.width, composed.height),
           );
         }
@@ -281,7 +290,7 @@ it(
         );
         if (page)
           writeFileSync(
-            join(outDir, 'grid.webp'),
+            join(reviewDir, 'grid.webp'),
             await encodeWebp(page, composed.rgb, composed.width, composed.height),
           );
       }
