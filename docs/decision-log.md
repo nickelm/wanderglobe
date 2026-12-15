@@ -3587,7 +3587,7 @@ WP-2.95 split in two (D-585): WP-2.95a carves a road's banks by its ground in th
 
 WP-2.95b paints what WP-2.95a's banks expose (D-589 (c)). D-590 to D-593 are open, 2026-12-15.
 
-### D-590 · 2026-12-15 · open · The exposure's stand-in for the ground beside the road
+### D-590 · 2026-12-15 · holds · The exposure's stand-in for the ground beside the road
 
 **Question.** D-589 (c) computes a bank's slope, cut or fill and rock face in the shading from the road's own design: the pixel's distance from the road gives its offset into the bank, and the bank's shape follows from the carve values and the corridor's shoulder record. But the shoulder's shape depends on the unedited ground at the pixel (where the bank meets it), which the fragment stage does not have: it has the drawn, edited height. What stands in for it?
 
@@ -3597,7 +3597,9 @@ WP-2.95b paints what WP-2.95a's banks expose (D-589 (c)). D-590 to D-593 are ope
 
 **Recommendation.** (a) now; (c) if the renders on a GPU show cuts through spurs as soil, since it needs no binding; (b) only if the junctions, where two corridors' banks blend, need the true slope. The cost: three evaluations of the shoulder per bank pixel, fourteen on a cover cut (the fit's eleven), unmeasured on the G14.
 
-### D-591 · 2026-12-15 · open · The rock threshold by rock
+**Decided** 2026-12-15 (Niklas, signing off WP-2.95b). Holds as recommended: (a), the plane through the centerline's ground; (c), the ground per side, if a GPU shows cuts through spurs as soil; (b) only for the junctions.
+
+### D-591 · 2026-12-15 · holds · The rock threshold by rock
 
 **Question.** D-493 and P-042 want the rocks' `faceDeg` and `talus` in the shader's rock threshold, on natural ground too. The shading turned ground to rock from one slope for every rock (0.52, about 27°, to a face at 1.2). By how much should the rock move it?
 
@@ -3607,7 +3609,9 @@ WP-2.95b paints what WP-2.95a's banks expose (D-589 (c)). D-590 to D-593 are ope
 
 **Recommendation.** (a): the `saga` and `summit` frames before and after show the hills' rock moved a little, not re-mapped; (b) if Niklas wants the rock kinds to read from afar.
 
-### D-592 · 2026-12-15 · open · The vegetation on the banks
+**Decided** 2026-12-15 (Niklas, signing off WP-2.95b). Holds as recommended: (a), the threshold from the rock's square-rooted talus.
+
+### D-592 · 2026-12-15 · holds · The vegetation on the banks
 
 **Question.** WP-2.95a's renders showed trees on a cut's crest leaning over the face, since the trees read the unedited ground. How far do the banks clear the trees, the canopy shell and the ground cover?
 
@@ -3617,7 +3621,9 @@ WP-2.95b paints what WP-2.95a's banks expose (D-589 (c)). D-590 to D-593 are ope
 
 **Recommendation.** (a) now, (b) with D-590 (c) when the ground beside the road is carried per side, (c) with the game's later scenery.
 
-### D-593 · 2026-12-15 · open · Each bank its own rock (D-586 (b))
+**Decided** 2026-12-15 (Niklas, signing off WP-2.95b). Holds as recommended: (a), the clearing 4 m past the crest or toe now; (b), per side, with D-590 (c).
+
+### D-593 · 2026-12-15 · holds · Each bank its own rock (D-586 (b))
 
 **Question.** D-586 (b) holds: each bank reads its own rock, with WP-2.95b, if the exposure reads the rock at the bank anyway. Does it?
 
@@ -3626,6 +3632,8 @@ WP-2.95b paints what WP-2.95a's banks expose (D-589 (c)). D-590 to D-593 are ope
 **Options.** (a) Build it as D-586 (b) says: the `Carver` reads each side at its own bank's middle height, seven more values a point and side (the organic spline segment's words from 37 to 51, the GPU's 34 to 48; the exposure block from 24 to 40 floats a segment), the shape and the exposure each side's. (b) Defer it to a package of its own after WP-2.96, with D-590 (c), since both carry values per side. (c) Leave it: the colors are each side's already, and the shapes differ only where a contact runs along the road.
 
 **Recommendation.** (b): it doubles the carving's per-point store for a case the benchmark sites do not show (none of the nine rock sites has two rocks across its cut), and it goes best with D-590 (c)'s per-side ground.
+
+**Decided** 2026-12-15 (Niklas, signing off WP-2.95b). Holds as recommended: (b), each bank's own rock deferred to a package of its own with D-590 (c).
 
 ## Decisions on P-046, the art convergence loop
 

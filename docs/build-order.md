@@ -1741,6 +1741,8 @@ Handed over 2026-12-15 on `claude/vigilant-bohr-26kl2c` (generator 30, unchanged
 - **Left out.** D-586 (b), each bank its own rock (D-593: the colors are each side's already; deferred); the grass carpet and buildings keep to the paved clearings; the canopy shell's own road clearance (`roads.clearance`) is not widened, the shell reading the bank clearings through its lanes' `isClear` only.
 - **Decisions.** D-590 (the ground beside the road), D-591 (the threshold by rock), D-592 (the banks' clearings), D-593 (each bank its own rock), all open with recommendations.
 
+**Signed off** 2026-12-15 (Niklas): as built; D-590 to D-593 hold as recommended. D-594 was reserved and not used. The material check's remainder (the volcanic and glacial sites at their thresholds, the switchbacks' overlapping banks) stays a known gap with D-590's follow-up; WP-2.96 follows.
+
 ### WP-2.96 Volumetric cutters and seam curves
 
 Depends on WP-2.92 and WP-2.93. D-498: the bores' cutters from their records (the swept arch, sampled as D-260's chords), the sample sites' and the caves' cutters (D-113, for WP-2.37); the hole region and the seam curve per opening from the final surface (marching squares at 0.25 m, bisection to 1 mm, simplification to 0.5 m and 2 cm); the `Seam` record and its storage; the portal and the bore's first ring built from the seam. The discard stays in this package, cut to the seam's hole. **Done when:** every portal of the four seeds has a closed seam whose vertices lie within 1 cm of the surface and of the cutter's zero set; the portals from the screenshot set with the kit on the seam; `npm run check` passes.
