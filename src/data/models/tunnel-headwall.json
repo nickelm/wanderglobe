@@ -1,0 +1,173 @@
+{
+  "name": "Tunnel headwall: the portal's carved face as dressing at a mouth built from its seam (WP-2.96b, D-616 (a)) — pilasters, a voussoir ring, keystone, imposts and cornice on a wall 1.6 m deep, its opening 5 cm inside the bore's all round so the lining behind it never meets its faces, its jambs a meter into the ground (real size for a bore 11 m wide: x across, y up, z into the hill, centered)",
+  "class": "building",
+  "scheme": "masonry",
+  "ground": false,
+  "groups": {
+    "wall": "stone",
+    "ring": "patch",
+    "trim": "stone-light"
+  },
+  "parts": [
+    {
+      "type": "box",
+      "group": "wall",
+      "center": [6.975, 3.65, 0],
+      "size": [3.05, 9.3, 1.6]
+    },
+    {
+      "type": "box",
+      "group": "wall",
+      "center": [-6.975, 3.65, 0],
+      "size": [3.05, 9.3, 1.6]
+    },
+    {
+      "type": "loft",
+      "group": "wall",
+      "sides": 4,
+      "stations": [
+        {
+          "x": -5.5,
+          "y": 6.6278,
+          "w": 0.8,
+          "h": 1.6722,
+          "square": 1
+        },
+        {
+          "x": -4.7631,
+          "y": 6.9281,
+          "w": 0.8,
+          "h": 1.3719,
+          "square": 1
+        },
+        {
+          "x": -2.75,
+          "y": 7.3695,
+          "w": 0.8,
+          "h": 0.9305,
+          "square": 1
+        },
+        {
+          "x": 0.0,
+          "y": 7.55,
+          "w": 0.8,
+          "h": 0.75,
+          "square": 1
+        },
+        {
+          "x": 2.75,
+          "y": 7.3695,
+          "w": 0.8,
+          "h": 0.9305,
+          "square": 1
+        },
+        {
+          "x": 4.7631,
+          "y": 6.9281,
+          "w": 0.8,
+          "h": 1.3719,
+          "square": 1
+        },
+        {
+          "x": 5.5,
+          "y": 6.6278,
+          "w": 0.8,
+          "h": 1.6722,
+          "square": 1
+        }
+      ]
+    },
+    {
+      "type": "loft",
+      "group": "ring",
+      "sides": 4,
+      "stations": [
+        {
+          "x": -5.5,
+          "y": 4.0528,
+          "w": 1.05,
+          "h": 0.9028,
+          "square": 1
+        },
+        {
+          "x": -4.7631,
+          "y": 5.0531,
+          "w": 1.05,
+          "h": 0.5031,
+          "square": 1
+        },
+        {
+          "x": -2.75,
+          "y": 6.0069,
+          "w": 1.05,
+          "h": 0.432,
+          "square": 1
+        },
+        {
+          "x": 0.0,
+          "y": 6.375,
+          "w": 1.05,
+          "h": 0.425,
+          "square": 1
+        },
+        {
+          "x": 2.75,
+          "y": 6.0069,
+          "w": 1.05,
+          "h": 0.432,
+          "square": 1
+        },
+        {
+          "x": 4.7631,
+          "y": 5.0531,
+          "w": 1.05,
+          "h": 0.5031,
+          "square": 1
+        },
+        {
+          "x": 5.5,
+          "y": 4.0528,
+          "w": 1.05,
+          "h": 0.9028,
+          "square": 1
+        }
+      ]
+    },
+    {
+      "type": "box",
+      "group": "trim",
+      "center": [0, 6.5, 0],
+      "size": [0.9, 1.4, 2.3]
+    },
+    {
+      "type": "box",
+      "group": "trim",
+      "center": [0, 8.55, 0],
+      "size": [17.8, 0.5, 2.4]
+    },
+    {
+      "type": "box",
+      "group": "trim",
+      "center": [5.95, 3.0, 0],
+      "size": [1.3, 0.4, 2.2]
+    },
+    {
+      "type": "box",
+      "group": "trim",
+      "center": [-5.95, 3.0, 0],
+      "size": [1.3, 0.4, 2.2]
+    },
+    {
+      "type": "box",
+      "group": "wall",
+      "center": [8.0, 3.65, 0],
+      "size": [1.0, 9.3, 2.2]
+    },
+    {
+      "type": "box",
+      "group": "wall",
+      "center": [-8.0, 3.65, 0],
+      "size": [1.0, 9.3, 2.2]
+    }
+  ]
+}

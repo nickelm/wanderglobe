@@ -76,7 +76,13 @@ import {
 import { placeCameraRelative } from '../../common/cameraRelative';
 import { modelSurface } from '../../common/models/threeModel';
 import { soften } from '../../common/models/softForms';
-import { kitFloor, kitRock, materialTone, MATERIAL_KIT_READY, TUNNEL_GROWTH } from '../../common/models/materialPaint';
+import {
+  kitFloor,
+  kitRock,
+  materialTone,
+  MATERIAL_KIT_READY,
+  TUNNEL_GROWTH,
+} from '../../common/models/materialPaint';
 import { pixelFootprint } from '../forest/forestPaint';
 import { ROCK_LOOK } from '../ground/coverPaint';
 import { MATERIAL } from '../../../workers/materialKit';
@@ -86,7 +92,17 @@ import { linePlanes } from '../../../world/edits/ground';
 import type { Alignments } from '../../../world/networks/alignments';
 import type { PlanetLighting, RampClass } from '../lighting/planetLighting';
 import type { TerrainRenderer } from '../terrain/terrainRenderer';
-import { buildTunnelChunk, chunksNear, portalTorches, tunnelChunks, tunnelKey } from './tunnelKit';
+import {
+  boreRings,
+  buildTunnelChunk,
+  chunksNear,
+  portalTorches,
+  seamedMouths,
+  tunnelChunks,
+  tunnelKey,
+} from './tunnelKit';
+import type { SeamMouth } from './portalLining';
+import type { Seam } from '../../../world/edits/seams';
 import type { TunnelChunk } from './tunnelKit';
 import {
   crownHeight,
@@ -157,11 +173,7 @@ export const MAX_BOXES = INTERIOR_BOXES;
  * vertex stage pass `vertex`, which drops the objects' shadow map (a depth comparison cannot be
  * emitted there, WP-2.82).
  */
-export function mouthLight(
-  L: PlanetLighting,
-  rel: V3,
-  vertex = false,
-): { opening: V3; sun: V3 } {
+export function mouthLight(L: PlanetLighting, rel: V3, vertex = false): { opening: V3; sun: V3 } {
   const at = vertex ? L.atVertex(rel) : L.at(rel);
   return {
     opening: L.shadeDiffuse(vec3(1) as V3, at.up, rel, at).mul(INDOOR.aperture) as V3,
@@ -312,11 +324,23 @@ export class TunnelLayer {
     this.recessMaterial = recessMaterial(lighting);
   }
 
-  /** The world's tunnels; null clears them. */
-  setAlignments(al: Alignments | null, seed: WorldSeed = 0): void {
+  /** Each tunnel's mouths built from their seams (WP-2.96b), or the portal kit's (null). */
+  private seamed: [SeamMouth | null, SeamMouth | null][] = [];
+
+  /**
+   * The world's tunnels; null clears them. With the world's `seams` (`bakeSeams`, WP-2.96b) a
+   * mouth's lining is built from its seam, the headwall at its face as dressing (D-616 (a)).
+   */
+  setAlignments(al: Alignments | null, seed: WorldSeed = 0, seams: readonly Seam[] = []): void {
     this.clear();
     this.records = al ? tunnelRecords(al) : [];
     this.radius = al?.radius ?? 1;
+    const byPortal = new Map(
+      seams.filter((m) => m.owner.kind === 'tunnel' && m.kind === 'opening').map((m) => [m.id, m]),
+    );
+    this.seamed = this.records.map((t, i) =>
+      byPortal.size > 0 ? seamedMouths(t, i, this.radius, byPortal) : [null, null],
+    );
     this.planes = [];
     this.layouts = [];
     this.samplers = [];
@@ -325,7 +349,9 @@ export class TunnelLayer {
     this.nearTunnels = [];
     this.inside = null;
     this.keys = this.records.map((t) => tunnelKey(seed, t));
-    this.chunks = this.records.flatMap((t, i) => tunnelChunks(t, i, this.radius));
+    this.chunks = this.records.flatMap((t, i) =>
+      tunnelChunks(t, i, this.radius, boreRings(t, this.seamed[i]!)),
+    );
     this.stats.tunnels = this.records.length;
     this.stats.chunks = this.chunks.length;
   }
@@ -423,9 +449,7 @@ export class TunnelLayer {
         .toVar();
       If(
         MATERIAL_KIT_READY.greaterThan(0.5).and(
-          frame.w
-            .equal(float(MATERIAL.bore))
-            .or(frame.w.equal(float(MATERIAL.rock))),
+          frame.w.equal(float(MATERIAL.bore)).or(frame.w.equal(float(MATERIAL.rock))),
         ),
         () => {
           // The bore's own rock at its place in the bore's frame, and a rock part among it
@@ -447,7 +471,10 @@ export class TunnelLayer {
           // where the light comes in, moss above it on faces that hold it.
           const daylit = smoothstep(0.05, 0.7, open);
           const lichen = k.lichen.mul(daylit).mul(0.75);
-          const moss = k.moss.mul(daylit).mul(smoothstep(0.2, 0.8, nb.z)).mul(0.5);
+          const moss = k.moss
+            .mul(daylit)
+            .mul(smoothstep(0.2, 0.8, nb.z))
+            .mul(0.5);
           grown.assign(max(lichen, moss).mul(TUNNEL_GROWTH));
           const [l0, l1, l2] = ROCK_LOOK.lichenColors;
           growth.assign(
@@ -658,10 +685,7 @@ export class TunnelLayer {
       const t = this.records[index]!;
       if (Math.abs(place.lateral) > t.halfWidth + 0.5) continue;
       if (place.height < -1.5 || place.height > crownHeight(t.halfWidth) + 1.5) continue;
-      const atFace = Math.min(
-        Math.abs(place.s - t.portals[0]),
-        Math.abs(place.s - t.portals[1]),
-      );
+      const atFace = Math.min(Math.abs(place.s - t.portals[0]), Math.abs(place.s - t.portals[1]));
       if (atFace <= INDOOR.shelter) forced.push(mouthPlug(index, 0), mouthPlug(index, 1));
     }
     // And the force outlasts the test by a few frames (INSIDE_GRACE): a bend or a mouth's
@@ -879,7 +903,13 @@ export class TunnelLayer {
   /** Builds chunk `c`'s meshes (exposed for previews and tests). */
   build(c: TunnelChunk): Built {
     const t = this.records[c.tunnel]!;
-    const g = buildTunnelChunk(t, c, this.radius, this.keys[c.tunnel] ?? 0);
+    const g = buildTunnelChunk(
+      t,
+      c,
+      this.radius,
+      this.keys[c.tunnel] ?? 0,
+      this.seamed[c.tunnel] ?? [null, null],
+    );
     // The material rides the frame normal and the kit's face coordinates the sight, so the
     // mesh keeps within the renderer's eight vertex buffers (WP-2.82).
     const frame = new Float32Array(g.material.length * 4);

@@ -43,6 +43,7 @@ import { kitModel, mergeParts } from './bridgeKit';
 import type { Placement } from './bridgeKit';
 import { MATERIAL } from '../../../workers/materialKit';
 import {
+  profileHeight,
   torchLayout,
   TUNNEL,
   tunnelFrame,
@@ -50,6 +51,9 @@ import {
 } from '../../../world/networks/tunnels';
 import type { TorchLayout, TunnelRecord } from '../../../world/networks/tunnels';
 import { bakePortalLight } from './tunnelLight';
+import { liningSurfaces, seamMouth } from './portalLining';
+import type { LiningVertex, SeamMouth } from './portalLining';
+import type { Seam } from '../../../world/edits/seams';
 
 /** The portal spec's opening is this wide at half (m); narrower bores scale it across. */
 export const PORTAL_HALF_WIDTH = 5.5;
@@ -77,6 +81,8 @@ export const TUNNEL_COLORS = {
   earth: '#7A6A52',
   /** The aprons before the portals: setts, as the bridge decks'. */
   setts: '#958B7C',
+  /** A seamed mouth's lining (WP-2.96b): dressed stone, as the headwall's. */
+  lining: '#9D9486',
   /** The flame: its foot and its tip. */
   flame: ['#FFE2A0', '#FF8A2A'] as const,
 };
@@ -101,25 +107,85 @@ export interface TunnelChunk {
 
 /** A bore's linings and rough rings: the rings' arc lengths from lining to lining. */
 export interface BoreRings {
-  /** Depth of each mouth's lining (m). */
+  /** Depth of a mouth's lining of the portal kit (m; less in a short tunnel). */
   lining: number;
+  /**
+   * Each mouth's (entry, exit) depth to its first rough ring (m): `lining` at a portal of the
+   * kit, the seam's reach and `LINING.ringPast` at a mouth built from its seam (WP-2.96b).
+   */
+  linings: [number, number];
+  /** The mouths built from their seams (`seamMouth`), or null for the portal kit's. */
+  mouths: [SeamMouth | null, SeamMouth | null];
   /** Arc lengths of the rough bore's rings; empty when the linings meet. */
   s: number[];
 }
 
-/** The rough bore's rings between the linings, overlapping each by half a meter. */
-export function boreRings(t: TunnelRecord): BoreRings {
+/** The mouths of no seam: both the portal kit's. */
+const KIT_MOUTHS: [null, null] = [null, null];
+
+/**
+ * The rough bore's rings between the linings, overlapping a portal kit's lining by half a meter
+ * and starting at a seamed mouth's first ring (WP-2.96b). A tunnel too short for its seamed
+ * mouths' throats and a ring between them keeps the portal kit at both (`seamedMouths`).
+ */
+export function boreRings(
+  t: TunnelRecord,
+  mouths: readonly [SeamMouth | null, SeamMouth | null] = KIT_MOUTHS,
+): BoreRings {
   const lining = Math.min(PORTAL_DEPTH, t.length / 2);
-  if (t.length <= 2 * PORTAL_DEPTH) return { lining, s: [] };
-  const a = t.portals[0] + lining - 0.5;
-  const b = t.portals[1] - lining + 0.5;
+  const own: [SeamMouth | null, SeamMouth | null] = [mouths[0], mouths[1]];
+  const linings: [number, number] = [own[0]?.depth ?? lining, own[1]?.depth ?? lining];
+  if (!own[0] && !own[1]) {
+    if (t.length <= 2 * PORTAL_DEPTH) return { lining, linings, mouths: own, s: [] };
+    const a = t.portals[0] + lining - 0.5;
+    const b = t.portals[1] - lining + 0.5;
+    const n = Math.max(1, Math.ceil((b - a) / TUNNEL.ring));
+    return {
+      lining,
+      linings,
+      mouths: own,
+      s: Array.from({ length: n + 1 }, (_, k) => a + ((b - a) * k) / n),
+    };
+  }
+  const a = t.portals[0] + linings[0] - (own[0] ? 0 : 0.5);
+  const b = t.portals[1] - linings[1] + (own[1] ? 0 : 0.5);
   const n = Math.max(1, Math.ceil((b - a) / TUNNEL.ring));
-  return { lining, s: Array.from({ length: n + 1 }, (_, k) => a + ((b - a) * k) / n) };
+  return {
+    lining,
+    linings,
+    mouths: own,
+    s: Array.from({ length: n + 1 }, (_, k) => a + ((b - a) * k) / n),
+  };
+}
+
+/**
+ * Tunnel `t`'s (number `index`) mouths built from the world's seams (WP-2.96b, D-616 (a)), by
+ * portal (`seams` keyed by `mouthPlug`); a mouth without a seam, or both of a tunnel too short to
+ * hold their throats and a ring of rough bore between them, keep the portal kit.
+ */
+export function seamedMouths(
+  t: TunnelRecord,
+  index: number,
+  R: number,
+  seams: ReadonlyMap<number, Seam>,
+): [SeamMouth | null, SeamMouth | null] {
+  const own = ([0, 1] as const).map((end) => {
+    const seam = seams.get(2 * index + end);
+    return seam ? seamMouth(t, end, R, seam) : null;
+  }) as [SeamMouth | null, SeamMouth | null];
+  const kit = Math.min(PORTAL_DEPTH, t.length / 2);
+  const need = (own[0]?.depth ?? kit) + (own[1]?.depth ?? kit) + TUNNEL.ring;
+  return need < t.length ? own : [null, null];
 }
 
 /** The chunks of tunnel `t` (number `index` in its list): rings in runs of about `TUNNEL.chunk` m. */
-export function tunnelChunks(t: TunnelRecord, index: number, R: number): TunnelChunk[] {
-  const { s } = boreRings(t);
+export function tunnelChunks(
+  t: TunnelRecord,
+  index: number,
+  R: number,
+  bore: BoreRings = boreRings(t),
+): TunnelChunk[] {
+  const { s } = bore;
   const out: TunnelChunk[] = [];
   const rings = Math.max(0, s.length - 1);
   const per = Math.max(1, Math.round(TUNNEL.chunk / TUNNEL.ring));
@@ -303,7 +369,12 @@ class Sink {
       n: [Vec3d, Vec3d, Vec3d];
       c?: [[number, number, number], [number, number, number], [number, number, number]];
     },
-    part?: { material: number; uv?: readonly (readonly [number, number])[] },
+    part?: {
+      material: number;
+      uv?: readonly (readonly [number, number])[];
+      /** The part's smooth normals per vertex (a seamed lining's, WP-2.96b); the face's without. */
+      n?: readonly [Vec3d, Vec3d, Vec3d];
+    },
   ): void {
     const e1 = p[1].clone().sub(p[0]);
     const e2 = p[2].clone().sub(p[0]);
@@ -321,7 +392,7 @@ class Sink {
       this.position.push(p[i]!.x - this.origin.x, p[i]!.y - this.origin.y, p[i]!.z - this.origin.z);
       // The smooth normal in both frames (D-424): the nominal arch's on the bore's rock,
       // the face's own on a flat part; a kit part's comes with its builder's payload.
-      const sn = rock ? rock.n[i]! : n;
+      const sn = rock ? rock.n[i]! : (part?.n?.[i] ?? n);
       this.normal.push(sn.x, sn.y, sn.z);
       this.color.push(...(rock?.c?.[i] ?? color));
       this.bore.push(...q[i]!);
@@ -425,7 +496,7 @@ function wallTorch(
   const reach = (side > 0 ? wall.right : wall.left) - 0.03;
   // Against the rock's own wall in its blended frame (D-463): under a lining the wall
   // runs in the lining's chord frame, and the bracket follows it.
-  const place = throatPlace(t, s, R, throatFrames(t, rings.lining, R));
+  const place = throatPlace(t, s, R, throatFrames(t, rings, R));
   const plate = place.at(side * reach, v, 0);
   const x = place.x.clone().scale(-side);
   const bracket: Placement = {
@@ -451,6 +522,31 @@ export function portalTorches(
     [s, -u, PORTAL_TORCH_HEIGHT],
     [s, u, PORTAL_TORCH_HEIGHT],
   ];
+}
+
+/** The headwall's depth (m) at a mouth built from its seam: the `tunnel-headwall` spec's, real size. */
+export const HEADWALL_DEPTH = 1.6;
+
+/**
+ * A seamed mouth's headwall (WP-2.96b, D-616 (a)): the portal's face as dressing, from the face
+ * `HEADWALL_DEPTH` m into the hill, its opening scaled across to the bore as the portal's.
+ */
+export function headwallPlacement(
+  t: TunnelRecord,
+  face: number,
+  dir: number,
+  R: number,
+): Placement {
+  const a = tunnelPoint(t, face, R);
+  const b = tunnelPoint(t, face + dir * HEADWALL_DEPTH, R);
+  const { u, r } = tunnelFrame(t, face + (dir * HEADWALL_DEPTH) / 2);
+  return {
+    model: 'tunnel-headwall',
+    at: a.clone().add(b).scale(0.5),
+    x: r.scale(t.halfWidth / PORTAL_HALF_WIDTH),
+    y: u,
+    z: b.sub(a).scale(1 / HEADWALL_DEPTH),
+  };
 }
 
 /** The portal's placement at the face at arc length `face`, its lining `depth` m inward `dir`. */
@@ -508,6 +604,8 @@ interface ThroatFrame {
    * the lining's back at full depth.
    */
   rim: number;
+  /** Whether the rock follows the chord: a portal kit's straight lining; not a seamed mouth's. */
+  held: boolean;
 }
 
 /** The chord frame of the mouth at `face`, running inward `dir`, its lining `lining` m deep. */
@@ -531,15 +629,22 @@ function throatFrame(
     // into the hill, which is against the arc at an exit.
     z: b.clone().sub(a).normalize().scale(dir),
     rim: face + dir * 1.025 * lining,
+    held: true,
   };
 }
 
-/** Both mouths' chord frames, for the rings and the fittings that meet them. */
-function throatFrames(t: TunnelRecord, lining: number, R: number): [ThroatFrame, ThroatFrame] {
-  return [
-    throatFrame(t, t.portals[0], 1, lining, R),
-    throatFrame(t, t.portals[1], -1, lining, R),
+/**
+ * Both mouths' chord frames, for the rings and the fittings that meet them; a mouth built from
+ * its seam (WP-2.96b) holds none: its lining is the bore's own sweep, not a straight tube.
+ */
+function throatFrames(t: TunnelRecord, rings: BoreRings, R: number): [ThroatFrame, ThroatFrame] {
+  const frames: [ThroatFrame, ThroatFrame] = [
+    throatFrame(t, t.portals[0], 1, rings.lining, R),
+    throatFrame(t, t.portals[1], -1, rings.lining, R),
   ];
+  frames[0].held = !rings.mouths[0];
+  frames[1].held = !rings.mouths[1];
+  return frames;
 }
 
 /**
@@ -557,11 +662,11 @@ export function throatWeights(
     const c = Math.min(1, Math.max(0, (past - THROAT.hold) / THROAT.blend));
     return 1 - c * c * (3 - 2 * c);
   };
-  const de = s - entry.rim;
-  const dx = exit.rim - s;
+  const de = entry.held ? s - entry.rim : Infinity;
+  const dx = exit.held ? exit.rim - s : Infinity;
   return {
-    we: step(de),
-    wx: step(dx),
+    we: entry.held ? step(de) : 0,
+    wx: exit.held ? step(dx) : 0,
     margin: THROAT.margin * Math.min(1, Math.max(0, 1 - Math.min(de, dx) / 2)),
   };
 }
@@ -614,11 +719,15 @@ function throatPlace(
     .clone()
     .addScaled(e.z, s - e.sMid)
     .scale(ce)
-    .add(x.mid.clone().addScaled(x.z, s - x.sMid).scale(cx))
+    .add(
+      x.mid
+        .clone()
+        .addScaled(x.z, s - x.sMid)
+        .scale(cx),
+    )
     .addScaled(tunnelPoint(t, s, R, 0), ct);
   return {
-    at: (uu, v, ds) =>
-      base.clone().addScaled(right, uu).addScaled(up, v).addScaled(along, ds),
+    at: (uu, v, ds) => base.clone().addScaled(right, uu).addScaled(up, v).addScaled(along, ds),
     x: right,
     y: up,
     z: along,
@@ -653,8 +762,8 @@ export function dressingParts(
   R: number,
 ): { place: Placement; s: number }[] {
   const out: { place: Placement; s: number }[] = [];
-  const a = Math.max(c.s0, t.portals[0] + rings.lining + DRESSING.inset);
-  const b = Math.min(c.s1, t.portals[1] - rings.lining - DRESSING.inset);
+  const a = Math.max(c.s0, t.portals[0] + rings.linings[0] + DRESSING.inset);
+  const b = Math.min(c.s1, t.portals[1] - rings.linings[1] - DRESSING.inset);
   if (b - a < 8) return out;
   const spacing = t.main ? DRESSING.mainSpacing : DRESSING.localSpacing;
   for (let k = Math.ceil((a - spacing) / spacing); k * spacing < b; k++) {
@@ -703,9 +812,18 @@ function dressingCluster(
     place: {
       model: 'cover-boulder',
       at: at(t, s, side * reach, 0, R),
-      x: f.clone().scale(cy * scale).addScaled(r, side * sn * scale),
-      y: u.clone().scale(scale).addScaled(r, side * roll),
-      z: r.clone().scale(side * cy * scale).addScaled(f, -sn * scale),
+      x: f
+        .clone()
+        .scale(cy * scale)
+        .addScaled(r, side * sn * scale),
+      y: u
+        .clone()
+        .scale(scale)
+        .addScaled(r, side * roll),
+      z: r
+        .clone()
+        .scale(side * cy * scale)
+        .addScaled(f, -sn * scale),
     },
     s,
   });
@@ -720,9 +838,15 @@ function dressingCluster(
       place: {
         model: 'cover-stone',
         at: at(t, ss, uu, 0, R),
-        x: f.clone().scale(Math.cos(ya) * st).addScaled(r, Math.sin(ya) * st),
+        x: f
+          .clone()
+          .scale(Math.cos(ya) * st)
+          .addScaled(r, Math.sin(ya) * st),
         y: u.clone().scale(st),
-        z: r.clone().scale(Math.cos(ya) * st).addScaled(f, -Math.sin(ya) * st),
+        z: r
+          .clone()
+          .scale(Math.cos(ya) * st)
+          .addScaled(f, -Math.sin(ya) * st),
       },
       s: ss,
     });
@@ -787,10 +911,11 @@ export function buildTunnelChunk(
   c: TunnelChunk,
   R: number,
   key: number,
+  mouths: readonly [SeamMouth | null, SeamMouth | null] = KIT_MOUTHS,
 ): TunnelGeometry {
   const origin = tunnelDirection0(t, c.s0, R);
   const sink = new Sink(origin);
-  const rings = boreRings(t);
+  const rings = boreRings(t, mouths);
   const S = rings.s;
   const n = S.length - 1;
   const B = t.halfWidth;
@@ -828,7 +953,7 @@ export function buildTunnelChunk(
   // true curve past the rim (the throat, D-463).
   if (n > 0) {
     const prof = boreProfile(B);
-    const frames = throatFrames(t, rings.lining, R);
+    const frames = throatFrames(t, rings, R);
     const ringPts: { p: Vec3d[]; q: [number, number, number][]; n: Vec3d[] }[] = [];
     for (let k = c.r0; k <= c.r1; k++) {
       const s = S[k]!;
@@ -847,8 +972,7 @@ export function buildTunnelChunk(
         // The nominal arch's smooth normal, into the bore (D-379's curved crease):
         // boreProfile's outward one negated, in the ring's own frame.
         n: prof.map(
-          ([, , nu, nv]) =>
-            place.x.clone().scale(-nu).addScaled(place.y, -nv).normalize() as Vec3d,
+          ([, , nu, nv]) => place.x.clone().scale(-nu).addScaled(place.y, -nv).normalize() as Vec3d,
         ),
       });
     }
@@ -870,9 +994,11 @@ export function buildTunnelChunk(
         ): [number, number, number] => {
           const base = rock[Math.floor(hash(key, kk >> 1, (jj >> 1) + 200) * rock.length)]!;
           const sw = sooted(q[0], q[1], q[2]);
-          return base.map(
-            (x, i) => x * (1 - 0.75 * sw) + soot[i]! * 0.75 * sw,
-          ) as [number, number, number];
+          return base.map((x, i) => x * (1 - 0.75 * sw) + soot[i]! * 0.75 * sw) as [
+            number,
+            number,
+            number,
+          ];
         };
         const quad = (i0: number, i1: number, i2: number) => {
           const pts = [A, A, Bq, Bq];
@@ -884,9 +1010,11 @@ export function buildTunnelChunk(
             [number, number, number],
             [number, number, number],
           ];
-          const C = [i0, i1, i2].map((i, m) =>
-            patchAt(ring[i]!, idx[i]!, Q[m]!),
-          ) as [[number, number, number], [number, number, number], [number, number, number]];
+          const C = [i0, i1, i2].map((i, m) => patchAt(ring[i]!, idx[i]!, Q[m]!)) as [
+            [number, number, number],
+            [number, number, number],
+            [number, number, number],
+          ];
           const N = [i0, i1, i2].map((i) => pts[i]!.n[idx[i]!]!) as [Vec3d, Vec3d, Vec3d];
           sink.tri(P, Q, C[0]!, inside, fr, { n: N, c: C });
         };
@@ -916,6 +1044,73 @@ export function buildTunnelChunk(
         undefined,
         flat(floorMat, [Q[0]!, Q[2]!, Q[3]!]),
       );
+    }
+  }
+
+  // The mouths built from their seams (WP-2.96b, D-616 (a)): over the patch of the tube that
+  // stands over the ground, the lining's soffit (the cutter's own surface) and its extrados (the
+  // dressed stone the hill opens onto, meeting the ground on the seam's vertices, under the sky);
+  // from the seam to the first rough ring, the throat's rock.
+  const liningColor = linear(TUNNEL_COLORS.lining);
+  for (const m of rings.mouths) {
+    if (!m || !(m.end === 0 ? c.entry : c.exit)) continue;
+    const face = t.portals[m.end];
+    const dir = m.end === 0 ? 1 : -1;
+    const ring = boreProfile(B).map(([u, v]) => [u, v] as [number, number]);
+    const L = liningSurfaces(t, m, R, ring, rings.linings[m.end]);
+    const tri3 =
+      <T>(f: (v: LiningVertex) => T) =>
+      (tri: LiningVertex[]) =>
+        [f(tri[0]!), f(tri[1]!), f(tri[2]!)] as [T, T, T];
+    const dressed = (tri: LiningVertex[], outdoor: boolean) => {
+      const P = tri3((v) => v.p)(tri);
+      // Under the sky the extrados reads as outside the face, so it takes the world's light.
+      const Q = tri3((v): [number, number, number] => [
+        outdoor ? face - dir * 0.05 : v.s,
+        v.u,
+        v.v,
+      ])(tri);
+      const sm = (tri[0]!.s + tri[1]!.s + tri[2]!.s) / 3;
+      sink.tri(
+        P,
+        Q,
+        liningColor,
+        tunnelPoint(t, sm, R, TUNNEL.spring * 0.6),
+        tunnelFrame(t, sm),
+        undefined,
+        {
+          material: MATERIAL.stone,
+          uv: tri3((v): [number, number] => [v.lam, v.g])(tri),
+          n: tri3((v) => v.n)(tri),
+        },
+      );
+    };
+    for (const tri of L.soffit) dressed(tri, false);
+    for (const tri of L.extrados) dressed(tri, true);
+    for (const tri of L.rock) {
+      const P = tri3((v) => v.p)(tri);
+      const Q = tri3((v): [number, number, number] => [v.s, v.u, v.v])(tri);
+      // Rock in patches about two rings by two profile vertices, as the rings', with their soot.
+      const C = tri3((v): [number, number, number] => {
+        const base =
+          rock[
+            Math.floor(
+              hash(key, Math.floor(v.g / 6) + 500 * (m.end + 1), Math.floor(v.lam / 2.2) + 300) *
+                rock.length,
+            )
+          ]!;
+        const sw = sooted(v.s, v.u, v.v);
+        return base.map((x, i) => x * (1 - 0.75 * sw) + soot[i]! * 0.75 * sw) as [
+          number,
+          number,
+          number,
+        ];
+      })(tri);
+      const sm = (tri[0]!.s + tri[1]!.s + tri[2]!.s) / 3;
+      sink.tri(P, Q, C[0], tunnelPoint(t, sm, R, TUNNEL.spring * 0.6), tunnelFrame(t, sm), {
+        n: tri3((v) => v.n)(tri),
+        c: C,
+      });
     }
   }
 
@@ -1061,7 +1256,14 @@ export function buildTunnelChunk(
   }
 
   // Placed parts: torches in this chunk, and the portals with their torches.
-  const parts: { place: Placement; s: number; flame?: Vec3d; k: number }[] = [];
+  const parts: {
+    place: Placement;
+    s: number;
+    flame?: Vec3d;
+    k: number;
+    /** A seamed mouth's headwall: its face and inward way; outside the bore's profile it is under the sky. */
+    face?: { s: number; dir: number };
+  }[] = [];
   for (let k = 0; k < torches.count; k++) {
     const s = torchS(k);
     const mine = (s >= c.s0 || c.entry) && (s < c.s1 || c.exit);
@@ -1071,17 +1273,25 @@ export function buildTunnelChunk(
   }
   // The bore's dressing (WP-2.83, D-442): rubble in the verge, hashed per site.
   for (const d of dressingParts(t, key, rings, c, R)) parts.push({ ...d, k: 0 });
-  const mouths: [number, number, boolean][] = [
+  const faces: [number, number, boolean][] = [
     [t.portals[0], 1, c.entry],
     [t.portals[1], -1, c.exit],
   ];
-  mouths.forEach(([face, dir, mine], m) => {
+  faces.forEach(([face, dir, mine], m) => {
     if (!mine) return;
-    parts.push({
-      place: portalPlacement(t, face, dir, rings.lining, R),
-      s: face + (dir * rings.lining) / 2,
-      k: 0,
-    });
+    if (rings.mouths[m])
+      parts.push({
+        place: headwallPlacement(t, face, dir, R),
+        s: face + (dir * HEADWALL_DEPTH) / 2,
+        k: 0,
+        face: { s: face, dir },
+      });
+    else
+      parts.push({
+        place: portalPlacement(t, face, dir, rings.lining, R),
+        s: face + (dir * rings.lining) / 2,
+        k: 0,
+      });
     const { u, f } = tunnelFrame(t, face);
     const out = f.clone().scale(-dir);
     portalTorches(t, face, dir).forEach(([s, uu, v], i) => {
@@ -1119,11 +1329,7 @@ export function buildTunnelChunk(
       // exactly as every placed model does (`modelSurface`, threeModel.ts) — the builder's
       // smooth normal in both frames, the patch color with its occlusion — inside the
       // bore's light.
-      const sn = new Vec3d(
-        placed.soft[v * 4]!,
-        placed.soft[v * 4 + 1]!,
-        placed.soft[v * 4 + 2]!,
-      );
+      const sn = new Vec3d(placed.soft[v * 4]!, placed.soft[v * 4 + 1]!, placed.soft[v * 4 + 2]!);
       const w = placed.soft[v * 4 + 3]!;
       sink.position.push(
         placed.position[v * 3]!,
@@ -1136,7 +1342,15 @@ export function buildTunnelChunk(
         placed.tint[v * 3 + 1]! * w,
         placed.tint[v * 3 + 2]! * w,
       );
-      sink.bore.push(sAt + d.dot(fr.f), d.dot(fr.r), d.dot(fr.u));
+      const bs = sAt + d.dot(fr.f);
+      const bu = d.dot(fr.r);
+      const bv = d.dot(fr.u);
+      // A seamed mouth's headwall outside the bore's opening stands under the sky (WP-2.96b): it
+      // reads as outside the face, so its back and top take the world's light, not the bore's.
+      const open =
+        p.face !== undefined &&
+        (Math.abs(bu) > t.halfWidth + 0.02 || bv > profileHeight(t.halfWidth, bu) + 0.02);
+      sink.bore.push(open ? p.face!.s - p.face!.dir * 0.05 : bs, bu, bv);
       sink.boreNormal.push(sn.dot(fr.f), sn.dot(fr.r), sn.dot(fr.u));
       sink.material.push(placed.paint[v * 3 + 2]!);
       sink.uv.push(placed.paint[v * 3]!, placed.paint[v * 3 + 1]!);
