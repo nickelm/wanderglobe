@@ -71,7 +71,7 @@ export const TUNNEL = {
    * Where a mouth has a seam (WP-2.96b), its openings into the hill reach this far (m) past the
    * seam's furthest vertex from the face, and never less than `open`: past the hole the true
    * ground stands over the crown, but a coarser level's drawn ground still sags into the bore
-   * there and would close the view through it (D-620).
+   * there and could close the view through it (D-620).
    */
   holePast: 1,
   /** The opening is this much larger than the bore all round. */
