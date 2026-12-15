@@ -20,8 +20,12 @@
  * alignment's), its cross slope the one under which the bank's height at the pixel is the drawn
  * height (`crossSlope`, bisection), so a sidelong road's uphill cut climbs to its crest and its
  * rockhead with the ground, and a pixel past a crest where the ground falls away is the ground
- * itself. Where a face's height does not move with the ground over it, the plane stands
- * `EXPOSURE.margin` past the drawn height (D-590).
+ * itself. The fit runs only on a cut through a cover, the one bank whose shape moves with the
+ * ground over it (its rockhead); elsewhere the face is the design's whatever the ground, and
+ * the plane stands `EXPOSURE.margin` past the drawn height (on a fill, under it), since at the
+ * coarser levels the drawn height is the mesh's interpolation and a fit would chase its error.
+ * The price: past a crest where the ground falls away, a band of the bank's width at the
+ * margin's height takes the bank's material (D-590).
  *
  * **The rock threshold by rock** (P-042's _Per-rock thresholds_, D-591): the shading's bare
  * threshold, 0.52 (about 27°) where no rock is known, becomes 0.52 · √talus for the rock at the
@@ -306,7 +310,13 @@ export function exposureAt(
   const x = sd + halfWidth;
   const T = (at: number, kk: number) =>
     organicShoulder(rec, ro, fill, cut, at, s, z, g + kk * (at + halfWidth), carve);
-  const k = crossSlope((kk) => T(sd, kk) - h, x);
+  // Only a cut through a cover moves with the ground over it (its rockhead); elsewhere the face
+  // is the design's whatever the ground, and the drawn height a margin on stands for the ground
+  // (the fit would chase the coarse levels' interpolated heights instead).
+  const covered = carve !== null && carve[3]! > 0 && h > z;
+  const k = covered
+    ? crossSlope((kk) => T(sd, kk) - h, x)
+    : ((h > z ? Math.max(g, h + EXPOSURE.margin) : Math.min(g, h - EXPOSURE.margin)) - g) / x;
   const e = g + k * x;
   const D = EXPOSURE.delta;
   const a0 = Math.max(sd - D, 1e-4);

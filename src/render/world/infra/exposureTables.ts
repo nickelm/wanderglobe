@@ -155,12 +155,17 @@ fn exShoulder(s0: vec4f, s1: vec4f, s2: vec4f, s3: vec4f, fill: f32, cut: f32, s
  * The ground's cross slope beside the road (D-590), the twin of exposure.ts's `crossSlope` with
  * the bank's height `exShoulder` under the plane through the centerline's ground `g`: the `k`
  * whose plane makes the bank's height at `sd` the drawn height `h`, nearest zero, a margin on
- * where the face does not move with the ground. `hw` is the corridor's half-width.
+ * where the face does not move with the ground; off a cut through a cover, the drawn height a
+ * margin on. `hw` is the corridor's half-width.
  */
 export const EXPOSURE_CROSS = wgslFn(
   /* wgsl */ `
 fn exCross(s0: vec4f, s1: vec4f, s2: vec4f, s3: vec4f, fill: f32, cut: f32, sd: f32, s: f32, z: f32, g: f32, carved: f32, c0: vec4f, c1: vec4f, hw: f32, h: f32) -> f32 {
   let x = sd + hw;
+  if (!(carved > 0.0 && c0.w > 0.0 && h > z)) {
+    let e = select(min(g, h - ${f(EXPOSURE.margin)}), max(g, h + ${f(EXPOSURE.margin)}), h > z);
+    return (e - g) / max(x, 1e-3);
+  }
   let tol = ${f(EXPOSURE.tolerance)};
   let f0 = exShoulder(s0, s1, s2, s3, fill, cut, sd, s, z, g, carved, c0, c1) - h;
   if (abs(f0) <= tol || x <= 0.0) { return 0.0; }
