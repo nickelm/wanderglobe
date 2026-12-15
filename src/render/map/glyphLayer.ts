@@ -15,6 +15,8 @@
  *   the paper finish, from the relief's uniforms.
  * - **Bands.** Each mesh's opacity is its band's fade factor, so glyphs fade in and
  *   out with the Continent and Region bands.
+ * - **The rim.** Each glyph also fades out before the globe's rim, by its own height,
+ *   so none stands past the silhouette.
  */
 import {
   BufferAttribute,
@@ -28,8 +30,6 @@ import {
 } from 'three/webgpu';
 import type { Node, UniformNode } from 'three/webgpu';
 import {
-  acos,
-  atan,
   attribute,
   cos,
   cross,
@@ -41,6 +41,7 @@ import {
   normalize,
   sin,
   smoothstep,
+  sqrt,
   step,
   uniform,
   varying,
@@ -84,8 +85,8 @@ export const GLYPH_COLORS: Record<GlyphKind, [number, number]> = {
 const LIFT = 150;
 /** A glyph's height as a share of its width, for the rim fade's margin (the tallest kind's). */
 const RIM_HEIGHT_SHARE = 0.85;
-/** The band, in radians, over which a glyph fades out before the globe's rim. */
-const RIM_FADE = 0.05;
+/** How close to the silhouette line a glyph's top may come, as a share of the radius, before the glyph is gone. */
+const RIM_BAND = 0.02;
 /** View-space light: from the screen's upper left, toward the viewer (as the hillshade). */
 const LIGHT = (() => {
   const v = [-1, 1, 0.8];
@@ -176,20 +177,25 @@ export class GlyphLayer {
     const lit = daylightNode(albedo.mul(shade), mu, u.nightStrength as F, u.twilightStrength as F);
     m.colorNode = paperFinish(lit, u.finish as F);
     // Fade out toward the globe's rim, each glyph by its own height, so none
-    // stands past the silhouette: fully drawn while its angle from the camera's
-    // direction stays under the horizon's own less its angular height, zero a
-    // few degrees before it (the peak icons pass, D-610).
-    const margin = atan(
-      ip.w
-        .mul(u.exaggeration)
-        .add(is.x.mul(RIM_HEIGHT_SHARE))
-        .div(float(this.radius)),
+    // stands past the silhouette: the sightline from the camera through the
+    // glyph's top is measured against the planet's own — while it passes
+    // inside the sphere the glyph draws whole, and it is gone by the time the
+    // sightline reaches the silhouette line (the peak icons pass, D-610).
+    const top = float(this.radius)
+      .add(ip.w.mul(u.exaggeration))
+      .add(is.x.mul(RIM_HEIGHT_SHARE))
+      .add(LIFT);
+    const camDist = float(this.radius).div(this.horizonCos);
+    const cosPhi = dot(dir, this.eyeDir);
+    const sinPhi = sqrt(float(1).sub(cosPhi.mul(cosPhi)));
+    const toTop = sqrt(
+      camDist
+        .mul(camDist)
+        .add(top.mul(top))
+        .sub(camDist.mul(top).mul(cosPhi).mul(2)),
     );
-    const phi = acos(dot(dir, this.eyeDir));
-    const theta = acos(this.horizonCos);
-    const rim = float(1).sub(
-      smoothstep(theta.sub(margin).sub(RIM_FADE), theta.sub(margin), phi),
-    );
+    const skim = camDist.mul(top).mul(sinPhi).div(toTop).div(float(this.radius));
+    const rim = float(1).sub(smoothstep(float(1).sub(RIM_BAND), float(1), skim));
     m.opacityNode = u.bandFade[band].mul(varying(rim));
     this.materials.set(key, m);
     return m;
