@@ -387,7 +387,7 @@ The map always shows night and weather. They are stylized, not physical.
 - **Forests.** Pattern fill everywhere, plus sparse, oversized forest tokens (clumps of three to seven stylized trees, each token about 2 to 5 km across) in the Region band only. Individual trees never appear.
 - **Other landforms.** Dune glyphs in sand deserts: crescents with their horns downwind.
 - **Natural wonders.** Each chosen wonder has a glyph of its own kind (a tepui, a falls, a cluster of towers, a caldera), larger than the mountain glyphs around it and drawn on top of them, with a small star mark, from the Continent band down.
-- **Sizes and bands.** Glyphs have a Continent set and a Region set, each fading with its band. Continent mountains are 30–50 km across (peaks up to 60 km), Region mountains 10–17 km (peaks up to 22 km), wider than their spacing so chains overlap into massifs, so a glyph stays roughly the same size in pixels within its band.
+- **Sizes and bands.** Glyphs have a Continent set and a Region set, each fading with its band. Continent mountains are 15–25 km across (peaks up to 30 km), Region mountains 10–17 km (peaks up to 22 km), wider than their spacing so chains overlap into massifs, so a glyph stays roughly the same size in pixels within its band. Glyphs fade out over the last degrees before the globe's rim, each by its own height, so none stands past the silhouette (D-610).
 - **Shading and color.** Flat shading from face normals, lit from the screen's upper left like the hillshade, then the map's night tint and paper finish. Rock `#8C8379` with snow `#F1F3F2`, mounds `#A99B73`, trees `#4E6A48`, dunes `#D8BD8C` with a `#C4A473` slip face.
 
 ## Settlements and Infrastructure

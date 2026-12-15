@@ -3584,3 +3584,31 @@ WP-2.95 split in two (D-585): WP-2.95a carves a road's banks by its ground in th
 **Recommendation.** (c) for the banks, since it reads at every level exactly and costs nothing at load; (b) if the junctions and the fills' interplay need the true edited slope rather than each bank's design. (a) only if neither fits the shading's budget.
 
 **Decided** 2026-12-15 (Niklas, signing off WP-2.95a after checking it on the G14: "It looks good."). Holds as recommended: (c), the exposure computed in the shading from the road tables carrying the carve values; (b) if the true edited slope is needed.
+
+### D-610 · 2026-12-15 · open · The globe's peak icons smaller, sparser and off the rim
+
+**Question.** The map's Continent-band glyphs, which follow the named relief of the final world (WP-2.87), read large and dense at the continent band, and some stand past the globe's rim (Niklas, 2026-12-11: "I am concerned about how the globe looks. I don't necessarily love it."; 2026-12-15, choosing this pass: "make them smaller and more subtle"). What sizes, what density, and what keeps a glyph inside the silhouette?
+
+**What the code does** (`src/render/map/glyphLayout.ts`, `glyphLayer.ts`; tests in `tests/glyphs.test.ts`). The Continent set narrows by about 40%: mountains 15–25 km across (24–40 before), peaks 22–30 km (35–48), mounds 14 km (22), dunes 12 km (18). The ridge spacing, 13 km, stays under the narrowest width, so chains still overlap into massifs; the range fill needs taller ground (0.55 of the 600–3,000 m reference, 0.45 before) at 34 km spacing (50 before); the peak gate rides the band's peak label gate (importance 0.58, so every peak the Continent band names keeps its glyph; 0.55 before). Each glyph now fades out before the globe's rim, each by its own height: fully drawn while its angle from the camera's direction stays under the horizon's own less its angular height (its terrain height × the relief's exaggeration plus 85% of its width, over the planet's radius), reaching zero 0.05 rad short of it, so no glyph stands past the silhouette. The Region set is untouched. The visual style's sizes sentence had kept the numbers before the last shrink (30–50 km written, 24–40 in the code); it states the code's now.
+
+**Measured** (seed 1983, `SCENE=map`): the before and after pairs in `tools/out/peakicons-before/` and `tools/out/peakicons-after/` — the `continent` view for size and density, its left and right edges for the rim, `cities` for the settlement glyphs beside the smaller mountains, `region` as the untouched control.
+
+**Options.** (a) As built: smaller and sparser, the rim fade by each glyph's own height, the Region set untouched. (b) Smaller still, with the chains no longer overlapping, the massif look given up for air between glyphs. (c) The tone quieted as well — the Continent set's shade range narrowed — beyond the size and the density.
+
+**Recommendation.** (a) as the first cut: the size and the density carry "smaller and more subtle", and the rim fade answers the silhouette directly; (c) as a follow-up if the renders still read loud.
+
+### D-611 · 2026-12-15 · open · What else the globe carries: icons, textures and models
+
+**Question.** Niklas (2026-12-15, at the peak icons pass): "Also consider other icons and textures and 3D models to put on the world globe." Beyond the relief, glyphs, labels, night and weather the map's globe view already draws, what else should it carry?
+
+**What the map has** (visual-style Part II; `src/render/map/`): painted relief with the hillshade; biome patterns (forest stipple, dune ripples, the field grid, tussocks, reeds, cracked ice, rock hatching, the salt crust, karst dots, mineral banding); depth-tinted water with printed coastal lines; the graticule; city glyphs with urban fills; main roads from the Continent band; night with settlement lights; seasonal snow and sea ice; weather clouds; geographic glyphs for mountains, hills, forests and dunes; labels for all of it, the chosen wonders included.
+
+**Options**, in the style's own language (abstract, exaggerate, label):
+
+- (a) **The wonders' glyphs**, which the style already promises and the code does not draw: "a tepui, a falls, a cluster of towers, a caldera", larger than the mountain glyphs around them, with a small star mark, from the Continent band down (visual-style, Natural wonders). Each world chooses few of them, they are its own landmarks, and the models come in the same low-poly language as `glyphGeometry.ts` — a small package.
+- (b) **Ocean life at the Globe band**: a faint wave stipple or swell lines on the open sea, so the oceans at full-globe zoom are not flat color — texture, not information; the style keeps weather as the sea's moving mark.
+- (c) **Volcano glyphs** on volcanic peaks, a distinct model where the geology knows them — the fact is not in the world graph today, so the physical layer would have to expose it first.
+- (d) **A Globe set of glyphs**, so the full globe itself carries 3D marks — against the style's band table, where the Globe band draws continents, oceans, terminator and weather and leaves the glyphs to the Continent band down; the full globe reads by its painted relief.
+- (e) **Game marks** (routes, quests, parties) in the saturated colors the geography leaves free — phase 5's, when there is a game to mark.
+
+**Recommendation.** (a): it is promised by the style, missing from the code, and it answers "other icons and 3D models" with what each world already chose; (b) as a spare-hour follow-up if the oceans read flat once the peak icons pass lands; (c) waits on a fact the graph would have to add; (d) and (e) stay as the style has them.
