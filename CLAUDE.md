@@ -185,7 +185,7 @@ Niklas checks in a few times a day, reviews, gives feedback and signs off each p
 
 - Run `npm run check` before declaring a task complete; `npm run build` before a release.
 - A visual change is judged from the headless renders (`tools/render.preview.ts`, `tools/models.preview.ts`, `tools/effects.preview.ts`) read as PNGs, and from the browser (`npm run dev`); say what the user should see and how to check it.
-- Determinism tests compare a run against itself; threshold tests use fixed seeds. A change to a pipeline stage that alters output bumps `GENERATOR_VERSION` in `src/world/worldStore.ts` so cached worlds regenerate.
+- Determinism tests compare a run against itself; threshold tests use fixed seeds. A change to a pipeline stage that alters output bumps `GENERATOR_VERSION` in `src/world/worldStore.ts` so cached worlds regenerate. The coarse fields, the graph and the sampled heights are pinned by `tests/contract.test.ts` (P-046, D-601, WP-2.110d); their digests move only by a commit that names Niklas's approval.
 - No known test failures (WP-1.9, 2026-11-28): `tests/gpu/mapSoak.test.ts` sets a cache budget it fills, and `tests/gpu/effectsScene.test.ts` has 120 s for a loaded machine. CI has no GPU and skips the GPU tests.
 - Prefer small, reviewable commits with descriptive messages. U.S. English in documents and comments.
 

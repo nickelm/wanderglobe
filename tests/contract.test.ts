@@ -1,0 +1,241 @@
+/**
+ * The frozen data contract with phase 3 (P-046, D-601, WP-2.110d). What the
+ * historian and the director read is pinned here for seeds 1983, 4 and 7:
+ * the coarse fields of `WorldGraphInput` (height, biome, discharge, lake
+ * depth, receivers, uplift), the `WorldGraph`, and the one height function
+ * (`HeightService`, with `LayeredGround` for execution) sampled on a fixed
+ * set of 10,000 directions.
+ *
+ * The types freeze through the named fields below: the fixtures read through
+ * `FrozenInput` and `FrozenGraph`, so renaming or removing a field, in the
+ * interfaces of `src/world/graph/graph.ts`, `input.ts` or the height
+ * function's exports, fails this file's compilation. The values freeze
+ * through the digests at `PINNED_VERSION`: they move only by a commit that
+ * names Niklas's approval of the contract change (P-046, D-601), and a change
+ * that moves the world layer also bumps `GENERATOR_VERSION` (CLAUDE.md,
+ * Working Rules). A mismatch prints the digest actually computed, which
+ * helps write that commit; it does not make the change anyone's to make
+ * silently.
+ */
+import { createHash } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+import { Vec3d } from '../src/core/vec3d';
+import { COARSE_RESOLUTION } from '../src/world/coarsePass';
+import {
+  GroundLayers,
+  HeightService,
+  LayeredGround,
+  NO_INTERIORS,
+  terrainEditsFor,
+} from '../src/world/edits';
+import type { WorldGraph } from '../src/world/graph/graph';
+import type { WorldGraphInput } from '../src/world/graph/input';
+import { graphFingerprint } from './helpers/syntheticWorld';
+import { buildWorld } from '../src/world/worldBuild';
+import type { BuiltWorld } from '../src/world/worldBuild';
+import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
+import { GENERATOR_VERSION } from '../src/world/worldStore';
+
+/** The seeds the contract is pinned at (P-046, D-601). */
+const SEEDS = [1983, 4, 7] as const;
+const R = DEFAULT_PLANET_PARAMS.radius;
+
+/**
+ * The fields of the graph the contract names. The graph's digest walks
+ * whatever the graph carries, and this list names what it may carry: a field
+ * arriving or leaving is a contract change, and the list is renamed in the
+ * approval's commit together with the digests.
+ */
+const GRAPH_FIELDS = [
+  'resolution',
+  'radius',
+  'nodes',
+  'settlements',
+  'habitability',
+  'roads',
+  'tracks',
+  'paths',
+  'mills',
+  'bridges',
+  'crossings',
+  'routes',
+  'urban',
+  'features',
+  'lanes',
+  'straits',
+  'nodeDistance',
+  'saltFlats',
+  'wonders',
+] as const;
+
+/** The frozen graph, as the fixtures read it: a rename or removal fails compilation. */
+type FrozenGraph = Pick<WorldGraph, (typeof GRAPH_FIELDS)[number]>;
+
+/** The frozen input, as the fixtures read it: a rename or removal fails compilation. */
+type FrozenInput = Pick<
+  WorldGraphInput,
+  | 'grid'
+  | 'height'
+  | 'biome'
+  | 'discharge'
+  | 'lakeDepth'
+  | 'reliefScale'
+  | 'radius'
+  | 'receiver'
+  | 'uplift'
+  | 'seed'
+  | 'basinCell'
+  | 'province'
+  | 'lithology'
+>;
+
+/** The generator version the digests were taken at (WP-2.110d). */
+const PINNED_VERSION = 30;
+
+/**
+ * The pinned digests, taken 2026-12-15 at `PINNED_VERSION`. They move only
+ * by a commit that names Niklas's approval (P-046, D-601).
+ */
+const DIGESTS: Record<(typeof SEEDS)[number], { fields: string; graph: string; heights: string }> = {
+  1983: {
+    fields: 'f88d91fc1add249c99c00ec914db0a4a6f817129d1e680e1ba8bdc2aad91a07a',
+    graph: '61352bfc33f645ccb1257045d330cfcd3e36c44ba8cddfc553050e39793e984b',
+    heights: 'fa12fd25f2f76dac5f0344f8ff97598a4cdd98829f6c4ab9b647e6b4841109aa',
+  },
+  4: {
+    fields: 'e0052ccb87ff047546fb937eb603964ce1d037c26b081b23bbd28c3146164406',
+    graph: 'c9035f2a3121f69c0dade667ede841cced45ae9591a0c613be87fda8a66f7e45',
+    heights: 'f1f64043b39d3d48bcdd478806c1d4b7f3898530e5e897ecac26f4624510a73a',
+  },
+  7: {
+    fields: '31278284b0c307b24b99f009cc988ac9145a436b41f2c5cbd685cf99d0a016c8',
+    graph: '68bb7b3e094090351a6ae318abae9acf23b2e343667a4e61304524ab19dc5255',
+    heights: '5565ff22eb62b35defdcbb762773b62e5e30755ae5599457748c784aac8653e5',
+  },
+};
+
+/** The fixed sample set: 10,000 unit directions spread by the golden-angle spiral. */
+const SAMPLES: Readonly<Vec3d>[] = (() => {
+  const golden = Math.PI * (3 - Math.sqrt(5));
+  const dirs: Vec3d[] = [];
+  for (let i = 0; i < 10_000; i++) {
+    const y = 1 - (2 * (i + 0.5)) / 10_000;
+    const r = Math.sqrt(Math.max(0, 1 - y * y));
+    const phi = i * golden;
+    dirs.push(new Vec3d(r * Math.cos(phi), y, r * Math.sin(phi)));
+  }
+  return dirs;
+})();
+
+/** The production coarse worlds, at the default grid and parameters: a
+ * smaller grid would pin a different world than the one phase 3 reads. */
+const worlds = new Map(
+  SEEDS.map((seed) => [seed, buildWorld({ ...DEFAULT_PLANET_PARAMS, seed })] as [number, BuiltWorld]),
+);
+
+/** A typed array's raw bytes, exact (not element-coerced). */
+function bytesOf(a: Float32Array | Float64Array | Int32Array | Uint8Array): Buffer {
+  return Buffer.from(a.buffer, a.byteOffset, a.byteLength);
+}
+
+/** The digest of the six coarse fields, exactly as the builder read them. */
+function fieldsDigest(input: FrozenInput): string {
+  const h = createHash('sha256');
+  const feed = (name: string, a: Float32Array | Int32Array | Uint8Array | undefined) => {
+    h.update(name).update(':');
+    h.update(a ? `${a.length};` : 'absent;');
+    if (a) h.update(bytesOf(a));
+  };
+  feed('height', input.height);
+  feed('biome', input.biome);
+  feed('discharge', input.discharge);
+  feed('lakeDepth', input.lakeDepth);
+  feed('uplift', input.uplift);
+  feed('receiver', input.receiver);
+  return h.digest('hex');
+}
+
+/** The digest of the graph, over the canonical fingerprint (timings excluded). */
+function graphDigest(g: WorldGraph): string {
+  return createHash('sha256').update(graphFingerprint(g), 'utf8').digest('hex');
+}
+
+/** The one height function over a coarse world, as a caller assembles it. */
+function oneHeight(w: BuiltWorld): HeightService {
+  const edits = terrainEditsFor({ radius: R });
+  return new HeightService(R, w.world.maps.height, w.world.info.resolution, edits);
+}
+
+/** The digest of the one height function on the fixed sample set. */
+function heightsDigest(w: BuiltWorld): string {
+  const service = oneHeight(w);
+  const values = new Float64Array(SAMPLES.length);
+  for (let i = 0; i < SAMPLES.length; i++) values[i] = service.height(SAMPLES[i]!);
+  return createHash('sha256').update(bytesOf(values)).digest('hex');
+}
+
+describe('the frozen data contract with phase 3 (WP-2.110d)', () => {
+  it('pins the generator version the digests were taken at', () => {
+    expect(
+      GENERATOR_VERSION,
+      'a bump retakes the digests: update DIGESTS in the approval commit',
+    ).toBe(PINNED_VERSION);
+  });
+
+  it('reads the input through the frozen fields', () => {
+    for (const seed of SEEDS) {
+      const input: FrozenInput = worlds.get(seed)!.build.ctx;
+      const cells = input.grid.cellCount;
+      expect(input.height.length, `seed ${seed}`).toBe(cells);
+      expect(input.biome.length).toBe(cells);
+      expect(input.discharge.length).toBe(cells);
+      expect(input.lakeDepth.length).toBe(cells);
+      expect(input.uplift?.length, `seed ${seed}: uplift is part of the contract`).toBe(cells);
+      expect(input.receiver?.length, `seed ${seed}: receivers are part of the contract`).toBe(cells);
+    }
+  });
+
+  it('reads the graph through the frozen fields', () => {
+    const g: FrozenGraph = worlds.get(1983)!.graph;
+    expect(g.resolution).toBe(COARSE_RESOLUTION);
+    expect(g.radius).toBe(R);
+    expect(g.wonders.length).toBeGreaterThan(0);
+  });
+
+  it('names every field the graph carries', () => {
+    const g = worlds.get(1983)!.graph;
+    const live = Object.keys(g)
+      .filter((k) => k !== 'timings')
+      .sort();
+    expect(
+      live,
+      'a field the contract does not name: adding or removing one is a contract change; rename GRAPH_FIELDS in the approval commit',
+    ).toEqual([...GRAPH_FIELDS].sort());
+  });
+
+  it('reads the one ground function through its export', () => {
+    const service = oneHeight(worlds.get(1983)!);
+    const ground = new LayeredGround(new GroundLayers(R, NO_INTERIORS), (d) => service.height(d));
+    const d = SAMPLES[5_000]!;
+    expect(ground.floor(d, Infinity)).toBe(service.height(d));
+  });
+
+  it('holds the coarse fields, the graph and the sampled heights', () => {
+    for (const seed of SEEDS) {
+      const w = worlds.get(seed)!;
+      const pinned = DIGESTS[seed];
+      expect(
+        fieldsDigest(w.build.ctx),
+        `seed ${seed}: the coarse fields moved; the contract changes only by a commit that names Niklas's approval (P-046, D-601)`,
+      ).toBe(pinned.fields);
+      expect(
+        graphDigest(w.graph),
+        `seed ${seed}: the graph moved; the contract changes only by a commit that names Niklas's approval (P-046, D-601)`,
+      ).toBe(pinned.graph);
+      expect(
+        heightsDigest(w),
+        `seed ${seed}: the height function moved; the contract changes only by a commit that names Niklas's approval (P-046, D-601)`,
+      ).toBe(pinned.heights);
+    }
+  }, 30_000);
+});
