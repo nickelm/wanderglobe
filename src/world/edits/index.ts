@@ -114,3 +114,27 @@ export {
   ResidualPages,
   residualWords,
 } from './residual';
+export {
+  archProfile,
+  ChordCutter,
+  CUTTER,
+  FieldCutter,
+  floorPoints,
+  profileSdf,
+  ShaftCutter,
+  slopeCutter,
+} from './cutters';
+export type { ArchProfile, CaveField, Cutter, FieldCapsule, FieldEllipsoid } from './cutters';
+export {
+  decodeSeams,
+  encodeSeams,
+  SEAM,
+  SEAM_KINDS,
+  SEAM_OWNERS,
+  seamEdgeStray,
+  seamFromTrace,
+  seamLoops,
+  seamPoint,
+  traceSeam,
+} from './seams';
+export type { Seam, SeamHeight, SeamKind, SeamOwnerKind, SeamStart, SeamTrace } from './seams';
