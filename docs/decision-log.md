@@ -3626,3 +3626,203 @@ WP-2.95b paints what WP-2.95a's banks expose (D-589 (c)). D-590 to D-593 are ope
 **Options.** (a) Build it as D-586 (b) says: the `Carver` reads each side at its own bank's middle height, seven more values a point and side (the organic spline segment's words from 37 to 51, the GPU's 34 to 48; the exposure block from 24 to 40 floats a segment), the shape and the exposure each side's. (b) Defer it to a package of its own after WP-2.96, with D-590 (c), since both carry values per side. (c) Leave it: the colors are each side's already, and the shapes differ only where a contact runs along the road.
 
 **Recommendation.** (b): it doubles the carving's per-point store for a case the benchmark sites do not show (none of the nine rock sites has two rocks across its cut), and it goes best with D-590 (c)'s per-side ground.
+
+## Decisions on P-046, the art convergence loop
+
+Niklas specified the loop on 2026-12-14 (P-046); D-595 to D-604 record his specification, D-605 to D-609 the questions it leaves, each with a recommendation.
+
+### D-595 · 2026-12-14 · holds · The art convergence loop is a parallel track
+
+**Decision** (Niklas, 2026-12-14). An autonomous loop, WP-2.110, moves the rendered biomes toward the accepted concept paint-overs while the main line closes phase 2 and builds phase 3. It is the one exception to "one package in flight" (`CLAUDE.md`, Development Process): the main line keeps its single package, and the loop runs beside it. The loop works on task branches `artloop/T-nnn-slug` in their own git worktrees and never pushes to `main`. It hands over each change as a pull request to `main` or a review bundle, which amends D-051's "no pull requests" for this track only. Niklas's merge of a pull request is its sign-off. WP-2.110a (the infrastructure) and WP-2.110d (the data contract) are ordinary packages, built and signed off before the loop runs.
+
+**Why.** The paint-overs show gaps that small tuning changes can close, and that work does not touch phase 3. Running it beside phase 3 uses idle hardware and keeps the main line on the history.
+
+_Amended 2026-12-15 by D-609:_ the loop hands over local branches, which Niklas merges and pushes; it opens no pull requests, so D-051 stands unchanged.
+
+### D-596 · 2026-12-14 · holds · The loop is agent-agnostic
+
+**Decision** (Niklas, 2026-12-14). The loop's state lives in the repository: the queue, the journal, the taste record, the performance log and its instructions (`docs/art-loop/LOOP.md`). Any runner that reads them can resume it. The primary runner is OpenCode with GLM-5.3, served by vLLM or SGLang behind an OpenAI-compatible endpoint on the university's GPU cluster; the fallback is a second Claude Code session with the same instructions.
+
+**Why.** A replaceable runner lets the pilot compare an open model with Claude Code on the same tasks, and a lost cluster job loses no state.
+
+_Amended 2026-12-15 by D-608:_ the model runs on the cluster behind its API; the agent and everything else run on Niklas's computer.
+
+### D-597 · 2026-12-14 · holds · The loop's inputs, and its two kinds of task
+
+**Decision** (Niklas, 2026-12-14). The inputs:
+
+- **Shots:** the shots of `docs/art-references/biome-shots.json`, rendered by the capture script; the renders are never committed.
+- **Concepts:** only concepts with status `accepted` in `docs/art-references/concept/index.json`.
+- **Style:** the style of `docs/design.md`, Section 3, and P-037, with the originality rules.
+
+The tasks live in a committed queue (`docs/art-loop/queue.json`), each with a goal, its shots, acceptance criteria and a status. There are two kinds:
+
+- **Tuning tasks** from strict pairs: grades per biome and depth band, fog and aerial-perspective curves, the sky's gradient, the shadow's lift and tint, the sun's glow, tints by slope and curvature, bloom. The loop creates and runs them on its own.
+- **Content tasks** from dressed and biome pairs: vegetation, ground cover, landforms and materials. The loop may draft them; they start only once Niklas approves them.
+
+Scar concepts feed no task until the scars exist (P-031.3).
+
+**Why.** Tuning is cheap to review and safe to automate; content is costly, touches the world layer and needs a design decision each time.
+
+### D-598 · 2026-12-14 · holds · Metrics advise; Niklas accepts
+
+**Decision** (Niklas, 2026-12-14). Each change is measured against its concepts per depth band (near, middle, far, horizon, sky) in a perceptual color space:
+
+- palette distance;
+- value range and contrast;
+- saturation and hue shift with distance;
+- fog density;
+- edge softness.
+
+Each affected shot gets a comparison sheet: before, after and concept side by side. The metrics guide the agent and never accept a change on their own. The loop cannot edit the metrics, the gates or the regression set; Niklas accepts from the sheets.
+
+**Why.** A metric an agent can see and change becomes the target. Gemini's concepts are targets of color, value and air, not pixel for pixel (P-046, _What the code has today_).
+
+### D-599 · 2026-12-14 · holds · Hard gates reject automatically
+
+**Decision** (Niklas, 2026-12-14). A change that fails any gate is rejected without review. The gates:
+
+- frame time on the benchmark paths against the 60 fps budget;
+- draw calls, triangles, GPU memory and generation time per tile, each with a budget and an allowed regression margin;
+- every terrain invariant: zero seam gaps, the grade limits, the spike, continuity and folding checks;
+- the determinism tests;
+- no regression beyond a threshold on a fixed regression set covering every biome.
+
+Each iteration logs its performance (`docs/art-loop/perf.csv`) so trends show over weeks. The figures are D-605's.
+
+**Why.** Niklas's review time goes to taste, never to catching a broken ground or a lost frame.
+
+### D-600 · 2026-12-14 · holds · The loop's scope, by path
+
+**Decision** (Niklas, 2026-12-14). The loop may change only rendering, shading, materials, vegetation and terrain-dressing code and data. P-046, Section 5, lists the paths for tuning tasks and the further paths an approved content task may name. It never touches the history (`src/history/`), the director and the game (`src/game/`), the app, the workers, the world graph, the edit stack, the settlements or the generation stages that phase 3 reads, nor the project's documents of record. The supervisor rejects a diff outside the task's paths.
+
+**Why.** The loop and phase 3 then cannot collide, and a weaker model cannot drift into code it does not understand.
+
+### D-601 · 2026-12-14 · holds · The data contract with phase 3 is frozen
+
+**Decision** (Niklas, 2026-12-14). What the historian and the director read is frozen, and any change to it needs Niklas's approval:
+
+- the coarse fields of `WorldGraphInput` (heights, rivers through discharge and receivers, biomes, lakes, uplift);
+- the `WorldGraph` (roads, tracks, paths, bridges, crossings, settlement sites, mills, routes, features, wonders);
+- the one height function.
+
+Geology enters through the graph when phase 3 needs it (Rule 9), as such a change. WP-2.110d freezes the types and adds a contract test with digests of the fields, the graph and sampled heights for three seeds.
+
+**Why.** Phase 3 builds on the world's facts. A tuning loop must never move them, and a content loop may move them only on purpose.
+
+### D-602 · 2026-12-14 · holds · Review, and a record of taste
+
+**Decision** (Niklas, 2026-12-14). Niklas reviews a few times a day: he approves or rejects pull requests from the sheets, approves content tasks, and picks between alternatives the loop offers. Every decision is stored with its reason in `docs/art-loop/taste.jsonl`, and a digest (`taste.md`) is regenerated from it. Later tasks read the digest before they plan.
+
+**Why.** The record turns a few minutes of review into a growing statement of the look that the loop can consult, and it outlives any one runner.
+
+### D-603 · 2026-12-14 · holds · Running the loop
+
+**Decision** (Niklas, 2026-12-14). The loop runs as follows:
+
+- **Supervisor:** a supervisor script on the cluster restarts the agent across job limits and resumes from the queue and the journal in the repository.
+- **Endpoint:** the model is served behind an OpenAI-compatible endpoint (vLLM or SGLang), with an OpenCode configuration committed with the loop.
+- **Rendering:** headless rendering runs on a cluster GPU node through Dawn (WebGPU; there is no WebGL path, Rule 7).
+- **Sandbox:** the agent holds no credential but a repository-scoped token, has restricted network access, and can reach nothing outside its worktrees.
+- **Stop conditions:** budgets of iterations and time per task; escalation to Niklas after repeated failures; a pause after several gate failures in a row.
+- **University rules:** the rules on running autonomous agents on the cluster are checked before the first run.
+
+The figures and the sheets' route are in P-046 and D-605, D-608.
+
+**Why.** Weeks of unattended running need restarts that lose nothing and limits that stop a loop from burning hours on a task it cannot do.
+
+_Amended 2026-12-15 by D-608 and D-609:_ the supervisor and the rendering run on Niklas's computer, the model on the cluster's API; the sandbox is a separate account without GitHub credentials, and the loop holds no repository token.
+
+### D-604 · 2026-12-14 · holds · The pilot
+
+**Decision** (Niklas, 2026-12-14). WP-2.110b runs for one week with two or three tuning tasks on the temperate grassland, alpine meadow and snow shots (P-046, Section 8), once their strict concepts are accepted. It measures useful merged changes per day against Niklas's review time. Afterwards Niklas decides whether the loop continues with the open model, moves to Claude Code, or stops.
+
+**Why.** A week on cheap, well-understood tasks shows whether the open model's output is worth the review it costs, before the loop takes on content.
+
+### D-605 · 2026-12-14 · holds · The gates' figures and the metrics' thresholds
+
+**Question.** Which figures make the gates of D-599 and the advice of D-598 concrete?
+
+**What the code does.** P-037's budgets hold at the G14 reference (GPU p50 at most 14 ms, p95 at most 16.7 ms, 60 fps on every benchmark path; 30 fps over forest on the integrated GPU). Lavapipe's timings spread about 17% between identical runs, so they cannot gate. No metric of the loop exists yet.
+
+**Recommendation.**
+
+- **Frame time:** relative on the cluster's GPU, by five interleaved runs of `main` and the branch. A change passes if the bootstrap 95% interval of its GPU median's change lies under +2% on every path and under +3% at the p95. The loop's merged changes stay under +5% in total on any path without Niklas's approval. A weekly G14 run checks the absolute budget.
+- **Tuning tasks:** no more draw calls or triangles; at most +8 MB of GPU memory; at most +2% on the tile time; no change to the coarse pass.
+- **Content tasks:** a budget of their own in each approved task, within the model class budgets.
+- **Regression set:**
+  - a shot without a concept fails at a mean ΔE (OKLab, ×100) over 2 in any band;
+  - a shot with an accepted concept fails if the change moves it away from its concept by more than 1 ΔE in any band.
+- **Height:** a content task keeps the graph's digests and moves no sampled height by more than 0.5 m outside its own footprint.
+- **Shadows:** the darkest decile's lightness in a shot stays at or above its concept's minus 3.
+
+**Why.** Each figure can be tightened after the pilot. The interleaved runs and the interval rule keep the cluster's noise from rejecting good changes or passing bad ones.
+
+**Decided** 2026-12-15 (Niklas: "D-605 - ok"). Holds as recommended. On Niklas's computer (D-608) the frame-time runs are interleaved in one sitting, and a sitting whose repeats spread by more than 3% is discarded and run again.
+
+### D-606 · 2026-12-14 · holds · The size of the regression set
+
+**Question.** Which shots does every iteration render to catch regressions outside its task?
+
+**What the code does.** 44 shots exist; on lavapipe each takes 143 to 484 s at 2560 × 1080 (266 s on average), and on a GPU a small fraction of that. P-037's saga stills and the forest and valley views (WP-2.50, WP-2.108) are further fixed scenes.
+
+**Options.**
+
+- **(a)** The 22 vistas.
+- **(b)** All 44 shots.
+- **(c)** One shot per biome, the one with an accepted concept or else the vista, plus the saga stills.
+
+**Recommendation.** (c) at 1280 × 540 for every iteration, and (b) at full size before a pull request is opened. Iterations stay fast, and nothing reaches review untested on every shot.
+
+**Decided** 2026-12-15 (Niklas: "D-606 - ok"). Holds as recommended: one shot per biome and the saga stills at 1280 × 540 every iteration, all 44 shots at full size before a branch goes to review.
+
+### D-607 · 2026-12-14 · holds · How often concepts are painted again
+
+**Question.** Concepts painted over today's renders keep today's errors: shapes the renderer later fixes and detail Gemini invents. When should a shot's concepts be painted again over newer renders?
+
+**Options.**
+
+- **(a)** Monthly, for every shot.
+- **(b)** Per biome, after five merged changes there.
+- **(c)** When a shot's distance to its concept has stopped shrinking over three changes.
+
+**Recommendation.** (b) and (c) together, the loop drafting a "repaint" item for Niklas when either holds. Old concepts stay in the index, marked `superseded` in their notes, so the record of targets is kept.
+
+**Decided** 2026-12-15 (Niklas: "D-607 - ok"). Holds as recommended: the loop drafts a repaint item per biome after five merged changes there, or when a shot's gap to its concept stops shrinking over three changes; old concepts stay, marked `superseded`.
+
+### D-608 · 2026-12-14 · holds · Where the loop renders, and how sheets reach Niklas
+
+**Question.** Do the renders and the performance runs happen on the cluster or on Niklas's machine, and how do the comparison sheets reach him?
+
+**What the code does.** The headless renders run through Dawn's Node bindings on any Vulkan device, lavapipe included. The browser benchmark runs in Chromium on the G14.
+
+**Recommendation.**
+
+- **On the cluster:** renders, metrics and the relative frame-time gate on a GPU node, in the loop's own job.
+- **On the G14:** the absolute check, weekly, by Niklas.
+- **Sheets:** committed as WebP on the task's branch under `docs/art-loop/review/T-nnn/` and linked from the pull request. The merge leaves them out, so `main` does not grow with every iteration.
+- **Fallback:** if the cluster's GPUs cannot run Dawn, the renders fall back to lavapipe on CPU nodes, and the frame-time gate waits for a GPU run.
+
+**Decided** 2026-12-15 (Niklas: "maybe in an ideal world, but likely it will be in a spare terminal on my own computer"). The loop runs in a terminal on Niklas's own computer:
+
+- **On the cluster:** only the model, GLM-5.3 behind the cluster's OpenAI-compatible API, which his API key reaches.
+- **Locally:** the agent, the supervisor, the renders, the metrics, every gate and the branches, in worktrees outside Dropbox.
+- **Sheets:** committed on the task's branch and opened from disk.
+- **Absolute check:** the weekly G14 run stands; if the loop's computer is the G14, the supervisor runs it on an idle night.
+
+Moving the loop onto the cluster later needs compute access beyond the API key; P-046, Section 7, lists what to ask the cluster's administrators for. Amends D-596 and D-603.
+
+### D-609 · 2026-12-14 · holds · The loop's GitHub identity and the protection of `main`
+
+**Question.** The loop must never push to `main`. A ruleset on `main` enforces that, but today the sessions push id reservations to `main` directly (D-133), and Niklas merges there.
+
+**Recommendation.** The loop uses its own identity: a machine user or a GitHub App, with a fine-grained token for this repository, contents and pull requests write. A ruleset on `main` blocks that identity alone: Niklas and the Claude Code sessions are in its bypass list, so reservations go on as before. The loop never reserves `D`, `P` or `WP` ids; it numbers its tasks `T-nnn` in its own queue and asks Niklas for anything that needs a decision.
+
+**Decided** 2026-12-15 (Niklas: "I will run it on its own branch, no?"). Yes, and more simply than recommended:
+
+- **Branches:** the loop works on its own local branches (`artloop/T-nnn-slug`) in worktrees and never pushes, to `main` or anywhere else.
+- **No GitHub identity:** it holds no GitHub token and no identity, and needs no ruleset on `main`.
+- **Review:** Niklas reviews a branch where it lies, merges it into `main` and pushes `main` himself, as at any sign-off.
+- **Account:** it runs under an account without his GitHub credentials (P-046, Section 7), so a misbehaving agent cannot push with them.
+
+The hand-over is therefore a local branch, not a pull request; this amends D-595, and D-051 stands unchanged.
