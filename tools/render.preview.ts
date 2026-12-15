@@ -2809,6 +2809,7 @@ it('renders preview views', async () => {
       width,
       height,
       views,
+      alignments,
     });
     return;
   }
@@ -5767,6 +5768,8 @@ async function renderMap(
     width: number;
     height: number;
     views: PreviewView[];
+    /** The aligned record (ALIGNMENTS): its paths draw on the map (WP-2.6 part E). */
+    alignments: Alignments | null;
   },
 ): Promise<void> {
   const { world, global, built, params } = o;
@@ -5876,6 +5879,8 @@ async function renderMap(
     scene.setWorld(displayWorld);
     scene.setValleyFloor(global.finish.display.valleyFloor ?? null);
     scene.setGraph(built.graph);
+    // The paths on the map from the same record the world view draws (WP-2.6 part E).
+    if (o.alignments) scene.setAlignments(o.alignments);
     // Labels: the same fonts as the app, read from node_modules.
     if (process.env.LABELS !== '0') scene.setLabelFonts(labelAtlas());
     scene.setTerrainWorld({

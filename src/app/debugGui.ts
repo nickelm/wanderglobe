@@ -123,6 +123,8 @@ export interface MapGuiParams {
   /** Settlements and infrastructure. */
   towns: boolean;
   roads: boolean;
+  /** Footpaths and game trails (WP-2.6). */
+  paths: boolean;
   sites: boolean;
 }
 
@@ -480,6 +482,7 @@ export class DebugGui {
     const infraLayers: [keyof MapGuiParams, string][] = [
       ['towns', 'Towns (urban fill, glyphs)'],
       ['roads', 'Roads and route names'],
+      ['paths', 'Paths (footpaths, trails)'],
       ['sites', 'Bridges'],
     ];
     for (const [key, name] of infraLayers) infra.add(map, key).name(name).onChange(apply);

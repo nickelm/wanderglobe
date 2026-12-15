@@ -35,8 +35,18 @@ describe('the road profiles', () => {
     expect(setts.setts).toEqual([0.15, 0.25]);
     // Potholes on dirt more than on gravel.
     expect(dirt.potholes).toBeGreaterThan(gravel.potholes);
+    // The paths' rows (WP-2.6 part D): walked earth, no ruts, median or potholes.
+    const foot = ROAD_PROFILES[RoadSurface.Footpath];
+    const trail = ROAD_PROFILES[RoadSurface.Trail];
+    for (const p of [foot, trail]) {
+      expect(p.track).toBeNull();
+      expect(p.median).toBe(0);
+      expect(p.potholes).toBe(0);
+      expect(p.setts).toBeNull();
+    }
+    expect(foot.packed).toBeGreaterThan(trail.packed);
     // The table is in surface-code order, and the shader looks far enough out for every verge.
-    expect(PROFILE_TABLE.map((p) => p)).toEqual([setts, gravel, dirt]);
+    expect(PROFILE_TABLE.map((p) => p)).toEqual([setts, gravel, dirt, foot, trail]);
     for (const p of PROFILE_TABLE) expect(p.verge + p.grassVerge).toBeLessThan(PROFILE_REACH);
     // Nothing changes beyond 3 km.
     expect(PROFILE_RANGE[1]).toBeLessThanOrEqual(3000);

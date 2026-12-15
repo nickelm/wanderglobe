@@ -53,7 +53,10 @@ import { hereMark } from './overlays/mapOverlayModel';
 import { Biome } from '../../world/biomes';
 import { buildInfraOverlays, INFRA_LAYERS } from './infra/infraModel';
 import type { InfraLayer } from './infra/infraModel';
+import { buildPathOverlays } from './infra/pathModel';
+import type { PathLayer } from './infra/pathModel';
 import { layoutCityGlyphs } from './infra/cityGlyphs';
+import type { Alignments } from '../../world/networks/alignments';
 import { SETTLEMENT_GLYPHS } from './glyphLayout';
 
 export interface WorldMapSceneOptions {
@@ -83,6 +86,8 @@ export class WorldMapScene {
    */
   readonly infraLines: MapOverlayLayer<InfraLayer>;
   readonly infraSites: MapOverlayLayer<InfraLayer>;
+  /** The paths (WP-2.6 part E): under the roads and the tracks, Region band alone. */
+  readonly paths: MapOverlayLayer<PathLayer>;
   /** The view's mark (WP-2.88): where the free camera, the walker or the chase camera is. */
   readonly here: MapOverlayLayer<'here'>;
   /** The view's place and heading as last set (`setHere`), for redrawing on a new world. */
@@ -163,10 +168,15 @@ export class WorldMapScene {
         twilightStrength: this.relief.twilightStrength,
       },
     };
-    // Roads draw before the glyphs and night lights; symbols after them.
+    // Roads draw before the glyphs and night lights; symbols after them. The
+    // paths draw under the roads: the smallest routes lie under every other.
     this.infraLines = new MapOverlayLayer<InfraLayer>(options.radius, infraUniforms, {
       layers: INFRA_LAYERS.filter((l) => l !== 'sites'),
       renderOrder: -10,
+    });
+    this.paths = new MapOverlayLayer<PathLayer>(options.radius, infraUniforms, {
+      layers: ['paths'],
+      renderOrder: -12,
     });
     this.infraSites = new MapOverlayLayer<InfraLayer>(options.radius, infraUniforms, {
       layers: ['sites'],
@@ -200,6 +210,7 @@ export class WorldMapScene {
       this.relief.group,
       this.glyphs.group,
       this.lights.group,
+      this.paths.group,
       this.infraLines.group,
       this.infraSites.group,
       this.here.group,
@@ -325,6 +336,19 @@ export class WorldMapScene {
   }
 
   /**
+   * The paths' aligned lines (WP-2.6 part E), from the eager record (D-582):
+   * drawn under the roads and the tracks once the world they drape on is in,
+   * in the Region band alone. Null drops them.
+   */
+  setAlignments(al: Alignments | null): void {
+    this.pendingPaths = al;
+    this.pathsDirty = true;
+  }
+
+  private pendingPaths: Alignments | null = null;
+  private pathsDirty = false;
+
+  /**
    * The view's place on the map (WP-2.88): a pointer at unit direction `dir`, turned to
    * `heading` (rad clockwise from north), redrawn when it moves; null removes it. The app
    * passes the free camera's, the walker's or the chase camera's ground position each frame.
@@ -369,10 +393,13 @@ export class WorldMapScene {
     );
   }
 
-  /** Shows or hides roads or site symbols; route names go with roads. */
-  setInfraVisible(layer: InfraLayer, on: boolean): void {
-    this.infraLines.visible[layer] = on;
-    this.infraSites.visible[layer] = on;
+  /** Shows or hides roads, paths or site symbols; route names go with roads. */
+  setInfraVisible(layer: InfraLayer | PathLayer, on: boolean): void {
+    if (layer === 'paths') this.paths.visible.paths = on;
+    else {
+      this.infraLines.visible[layer] = on;
+      this.infraSites.visible[layer] = on;
+    }
     this.updateHiddenLabels();
   }
 
@@ -416,6 +443,8 @@ export class WorldMapScene {
       this.world = this.pendingWorld.world;
       this.pendingWorld = null;
       this.hereDirty = true;
+      // The paths drape on the world's heights; a new world re-drapes them.
+      this.pathsDirty = true;
     }
     if (this.pendingFloor) {
       this.relief.climate.setValleyFloor(this.pendingFloor.floor);
@@ -453,6 +482,23 @@ export class WorldMapScene {
         this.infraLines.setOverlays(null, () => 0);
         this.infraSites.setOverlays(null, () => 0);
         this.labels.setLabels(null);
+      }
+    }
+    if (this.pathsDirty) {
+      // The paths drape on the world's heights, so they wait for the world; the
+      // record itself arrives when the alignment stage ends.
+      const w = this.world;
+      const al = this.pendingPaths;
+      if (al && w && w.info.resolution === this.grid.n) {
+        this.pathsDirty = false;
+        const grid = this.grid;
+        const dir = new Vec3d();
+        const dry = (p: Readonly<[number, number, number]>) =>
+          Math.max(0, w.maps.height[grid.cellOfDirection(dir.set(p[0], p[1], p[2]))]!);
+        this.paths.setOverlays(buildPathOverlays(al), dry);
+      } else if (!al) {
+        this.pathsDirty = false;
+        this.paths.setOverlays(null, () => 0);
       }
     }
     cpu.lap('world');
@@ -534,6 +580,7 @@ export class WorldMapScene {
       continent: this.bands.fade('continent'),
       region: this.bands.fade('region'),
     };
+    this.paths.update(o.eye, cssPixelAngle, o.range * cssPixelAngle, fades, o.up);
     this.infraLines.update(o.eye, cssPixelAngle, o.range * cssPixelAngle, fades, o.up);
     cpu.lap('infra lines');
     this.infraSites.update(o.eye, cssPixelAngle, o.range * cssPixelAngle, fades, o.up);
@@ -639,6 +686,7 @@ export class WorldMapScene {
     this.inputEnabled = false;
     this.globe.dispose();
     this.relief.dispose();
+    this.paths.dispose();
     this.infraLines.dispose();
     this.infraSites.dispose();
     this.here.dispose();
