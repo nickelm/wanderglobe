@@ -168,6 +168,21 @@ describe('a seam', () => {
     expect(d!.frame[1].distanceTo(north)).toBeLessThan(1e-15);
   });
 
+  it('keeps its spacing up a steep face', () => {
+    // The hill rising 5 : 1 behind the face: crossings 0.25 m apart in plan stand 1.25 m apart.
+    const steep: SeamHeight = (d) => FLOOR + 5 * Math.max(0, plan(d).y);
+    const c = bore();
+    const tr = traceSeam(c, steep, { dir: at(0, 0.2), axis: new Vec3d(0, 1, 0) }, R)!;
+    expect(tr.closed).toBe(true);
+    const loop = tr.loops[0]!;
+    for (let k = 0; k < loop.length; k++) {
+      expect(loop[k]!.distanceTo(loop[(k + 1) % loop.length]!)).toBeLessThanOrEqual(
+        SEAM.spacing + 1e-6,
+      );
+      expect(Math.abs(c.sdf(loop[k]!))).toBeLessThan(1.5e-3);
+    }
+  });
+
   it('finds no hole where the hill stands over the crown at the face', () => {
     const cliff: SeamHeight = () => FLOOR + 20;
     expect(traceSeam(bore(), cliff, { dir: at(0, 0.5), axis: new Vec3d(0, 1, 0) }, R)).toBeNull();
