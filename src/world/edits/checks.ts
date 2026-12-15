@@ -52,6 +52,19 @@ export const EDIT_CHECKS = {
   rockSlope: 0.52,
 } as const;
 
+/**
+ * How the shading decides a point's material, for the material check (WP-2.95b): the bare rock
+ * threshold at a point (tan; by its rock, D-591) and the banks' exposure there, given the level's
+ * drawn height (world/edits/exposure.ts's `ExposureField`).
+ */
+export interface MaterialShading {
+  bare(dir: Readonly<Vec3d>, height: number): number;
+  exposure(
+    dir: Readonly<Vec3d>,
+    drawnHeight: number,
+  ): { steep: number; rock: number; fill: number };
+}
+
 /** The two surfaces a check compares: before and after the edits (physical m). */
 export interface EditSurfaces {
   base(dir: Readonly<Vec3d>): number;
@@ -225,6 +238,11 @@ export function spikeHits(
   scan: WindowScan,
   threshold: number,
   cell: number = EDIT_CHECKS.cell,
+  /**
+   * The designed crease's floor per sample (m/m, row by row; D-587 (a), WP-2.95b): a sample
+   * breaking no more than its bank's own floor is a crease the carving draws, not a spike.
+   */
+  floor?: Float64Array,
 ): SpikeHit[] {
   const w = scan.window;
   const n = w.n;
@@ -238,6 +256,7 @@ export function spikeHits(
     for (let i = 0; i < n; i++) {
       const k = j * n + i;
       if (!scan.edited[k] || scan.hidden[k] || fb[k]! <= threshold || bb[k]! > threshold) continue;
+      if (floor && fb[k]! <= floor[k]!) continue;
       const c = Math.floor(j / per) * cells + Math.floor(i / per);
       if (best[c]! < 0 || fb[k]! > fb[best[c]!]!) best[c] = k;
     }
@@ -397,7 +416,17 @@ export function steepMissed(
   s: EditSurfaces,
   spacing: number,
   rock: number = EDIT_CHECKS.rockSlope,
-): { steep: number; missed: number; hits: Vec3d[] } {
+  shading?: MaterialShading,
+): {
+  steep: number;
+  missed: number;
+  hits: Vec3d[];
+  /** Of `missed`: on cuts (final under the base) and on fills. */
+  missedCut: number;
+  missedFill: number;
+  /** The area drawn as rock (by the exposure) whose raster slope is under its threshold. */
+  over: number;
+} {
   const w = scan.window;
   const n = w.n;
   const st = w.step;
@@ -406,6 +435,7 @@ export function steepMissed(
   const m = Math.ceil(half / spacing);
   const L = 2 * m + 1;
   const vs = new Float64Array(L * L);
+  const hs = new Float64Array(L * L);
   const e = spacing / 4;
   const d = new Vec3d();
   for (let b = 0; b < L; b++)
@@ -415,10 +445,15 @@ export function steepMissed(
       const gx = s.final(w.at(x + e, y, d)) - s.final(w.at(x - e, y, d));
       const gy = s.final(w.at(x, y + e, d)) - s.final(w.at(x, y - e, d));
       vs[b * L + a] = Math.hypot(gx, gy) / (2 * e);
+      if (shading) hs[b * L + a] = s.final(w.at(x, y, d));
     }
   let steep = 0;
   let missed = 0;
+  let missedCut = 0;
+  let missedFill = 0;
+  let over = 0;
   const hits: Vec3d[] = [];
+  const q = new Vec3d();
   for (let j = 1; j + 1 < n; j++)
     for (let i = 1; i + 1 < n; i++) {
       const k = j * n + i;
@@ -427,22 +462,40 @@ export function steepMissed(
       if (Math.abs(scan.final[k]! - scan.base[k]!) <= EDIT_CHECKS.moved) continue;
       const gx = (scan.final[k + 1]! - scan.final[k - 1]!) / (2 * st);
       const gy = (scan.final[k + n]! - scan.final[k - n]!) / (2 * st);
-      if (Math.hypot(gx, gy) < rock) continue;
-      steep += st * st;
+      const slope = Math.hypot(gx, gy);
       const fx = w.offset(i) / spacing + m;
       const fy = w.offset(j) / spacing + m;
       const a0 = Math.floor(fx);
       const b0 = Math.floor(fy);
       const tx = fx - a0;
       const ty = fy - b0;
-      const v = (a: number, b: number) => vs[b * L + a]!;
-      const drawn =
-        (v(a0, b0) * (1 - tx) + v(a0 + 1, b0) * tx) * (1 - ty) +
-        (v(a0, b0 + 1) * (1 - tx) + v(a0 + 1, b0 + 1) * tx) * ty;
-      if (drawn < rock) {
+      const lerp = (arr: Float64Array) =>
+        (arr[b0 * L + a0]! * (1 - tx) + arr[b0 * L + a0 + 1]! * tx) * (1 - ty) +
+        (arr[(b0 + 1) * L + a0]! * (1 - tx) + arr[(b0 + 1) * L + a0 + 1]! * tx) * ty;
+      let drawn = lerp(vs);
+      let th = rock;
+      let rockFace = false;
+      let made = false;
+      if (shading) {
+        w.dir(i, j, q);
+        th = shading.bare(q, scan.final[k]!);
+        const ex = shading.exposure(q, lerp(hs));
+        drawn = Math.max(drawn, ex.steep);
+        rockFace = ex.rock >= 0.5;
+        made = ex.fill >= 0.5;
+        if ((rockFace || drawn >= th) && slope < th) over += st * st;
+      }
+      if (slope < th) continue;
+      steep += st * st;
+      const isFill = scan.final[k]! > scan.base[k]!;
+      // A cut is drawn right as rock; a fill as made ground (P-042: never the bedrock).
+      const right = isFill ? made || drawn >= th : rockFace || drawn >= th;
+      if (!right) {
         missed += st * st;
+        if (isFill) missedFill += st * st;
+        else missedCut += st * st;
         if (hits.length < 2000 && (i + j) % 4 === 0) hits.push(w.dir(i, j));
       }
     }
-  return { steep, missed, hits };
+  return { steep, missed, hits, missedCut, missedFill, over };
 }

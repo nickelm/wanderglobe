@@ -11,7 +11,9 @@
  *   by the record's order; all by default), HALF (a window's half-width, 70 m), SKIP
  *   (fidelity,channels: leave those world-wide passes out, for a quick run), SETTLE=1 (the windows
  *   with the settle pass's residual baked round them, WP-2.94b part 3; off by default as in the
- *   app since WP-2.95a), CARVE=0 (the plain banks: no carving by the ground, WP-2.95a).
+ *   app since WP-2.95a), CARVE=0 (the plain banks: no carving by the ground, WP-2.95a),
+ *   EXPOSURE=0 (the material check without the banks' exposure and the rock threshold by rock,
+ *   and the spike check without the banks' crease floor: as before WP-2.95b).
  *
  * Over the whole world:
  * - grades: per class, the length at each grade on the ground and in tunnels (the design);
@@ -23,8 +25,12 @@
  * (tools/editsTwin.ts: the level-6 data, the render detail, the edits):
  * - spikes on a 1 m raster inside the edited area plus 20 m (`edits/checks.ts`; D-512);
  * - continuity on 0.25 m rows 1 m apart;
- * - the material check at levels 9 and 12 (the faces past the rock threshold that the level's
- *   vertex slope paints as soil);
+ * - the material check at levels 9 to 12 (the faces past the rock threshold that the level paints
+ *   as soil: by its vertex slope alone, and since WP-2.95b as the shading decides, with the banks'
+ *   exposure and the threshold by rock; a fill counts as drawn right where the exposure finds it
+ *   made ground);
+ * - since WP-2.95b, the spikes over each bank's designed crease floor (D-587 (a)) beside the raw
+ *   count;
  * - the gap measure at each mouth with a cutting, levels 12, 11 and 9: the ground against the
  *   floor at the face (P-042's gap 1), the slits along the cutting box's edges (gap 2), and the
  *   ground at the passage's edges against its walls, each a vertical ray probe just outside
@@ -84,6 +90,9 @@ import { vertexSpacing } from '../src/render/common/terrain/quadtree';
 import { DEFAULT_GLOBAL_RESOLUTION, DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { RiverIndex } from '../src/world/riverIndex';
 import { buildWorld } from '../src/world/worldBuild';
+import { ExposureField, rockBare, roadExposure } from '../src/world/edits/exposure';
+import { newRockSample, RockFunction } from '../src/world/geology/rockAt';
+import { InfraScene } from '../src/render/world/infra/infraScene';
 import { GENERATOR_VERSION } from '../src/world/worldStore';
 import { testGpu } from '../tests/gpu/device';
 import { EditsTwin, squareAround } from './editsTwin';
@@ -154,6 +163,26 @@ it(
       bores: boreHolds(records),
       interiors: tunnelInteriors(records, R),
     });
+    // The banks' exposure as the shading reads it (WP-2.95b), and the rock threshold by rock.
+    const exposed = env.EXPOSURE !== '0';
+    const infra = new InfraScene(built.graph, R, al);
+    infra.setExposure(roadExposure(al.design.length, edits.corridors, R));
+    const field = new ExposureField(
+      infra.segments.data,
+      infra.exposure!.segments,
+      infra.exposure!.records,
+      R,
+    );
+    const rockFn = global.geology ? new RockFunction(global.geology) : null;
+    const rockSample = newRockSample();
+    const shading = {
+      bare: (d: Readonly<Vec3d>, h: number) => {
+        if (!rockFn) return EDIT_CHECKS.rockSlope;
+        rockFn.sample(d, h - 0.05, rockSample);
+        return rockBare(rockSample.bedrock);
+      },
+      exposure: (d: Readonly<Vec3d>, h: number) => field.at(d, h),
+    };
     const t0 = performance.now();
     const lap = () => ((performance.now() - t0) / 1000).toFixed(0);
     say(`seed ${seed}, ${tag}: ${al.count} links, ${records.length} bores (${lap()} s)`);
@@ -299,6 +328,13 @@ it(
       missed11: number;
       steep12: number;
       missed12: number;
+      /** As the shading decides (WP-2.95b): per level 9 to 12, missed on cuts and fills, over. */
+      shaded: Record<
+        number,
+        { steep: number; missed: number; cut: number; fill: number; over: number }
+      >;
+      /** Spikes before the banks' crease floor (D-587). */
+      rawSpikes: number;
       gaps?: Gaps;
     }
     interface Gaps {
@@ -329,7 +365,35 @@ it(
       });
     for (const [i, w] of wins.entries()) {
       const scan = scans[i]!;
-      const spikes = spikeHits(scan, threshold);
+      field.focus(w.center, half * 1.5 + 200);
+      const rawSpikes = spikeHits(scan, threshold).length;
+      // Each bank's designed crease floor (D-587 (a)), per sample.
+      let floors: Float64Array | undefined;
+      if (exposed) {
+        floors = new Float64Array(scan.window.n * scan.window.n);
+        const q = new Vec3d();
+        for (let jj = 0; jj < scan.window.n; jj++)
+          for (let ii = 0; ii < scan.window.n; ii++) {
+            const kk = jj * scan.window.n + ii;
+            floors[kk] = scan.edited[kk]
+              ? field.creaseFloor(scan.window.dir(ii, jj, q), threshold)
+              : threshold;
+          }
+      }
+      const spikes = spikeHits(scan, threshold, EDIT_CHECKS.cell, floors);
+      const shaded: WinResult['shaded'] = {};
+      if (exposed)
+        for (const L of [9, 10, 11, 12]) {
+          const m = steepMissed(scan, twin, vertexSpacing(L, R), EDIT_CHECKS.rockSlope, shading);
+          shaded[L] = {
+            steep: m.steep,
+            missed: m.missed,
+            cut: m.missedCut,
+            fill: m.missedFill,
+            over: m.over,
+          };
+          if (L === 9) for (const d of m.hits.slice(0, 40)) mark(d, 'material-shaded', 9, w.name);
+        }
       const cont = continuitySteps(scan, twin);
       const m9 = steepMissed(scan, twin, vertexSpacing(9, R));
       const m12 = steepMissed(scan, twin, vertexSpacing(12, R));
@@ -382,6 +446,8 @@ it(
         missed11: m11.missed,
         steep12: m12.steep,
         missed12: m12.missed,
+        shaded,
+        rawSpikes,
       };
       if (w.tunnel !== undefined) res.gaps = gapProbe(records[w.tunnel]!, w.end!, twin, R);
       results.push(res);
@@ -483,6 +549,22 @@ it(
       missed10: Math.round(sum((r) => r.missed10)),
       missed11: Math.round(sum((r) => r.missed11)),
       missed12: Math.round(sum((r) => r.missed12)),
+      rawSpikes: sum((r) => r.rawSpikes),
+      shaded: Object.fromEntries(
+        [9, 10, 11, 12].map((L) => [
+          L,
+          {
+            steep: Math.round(sum((r) => r.shaded[L]?.steep ?? 0)),
+            missed: Math.round(sum((r) => r.shaded[L]?.missed ?? 0)),
+            cut: Math.round(sum((r) => r.shaded[L]?.cut ?? 0)),
+            fill: Math.round(sum((r) => r.shaded[L]?.fill ?? 0)),
+            over: Math.round(sum((r) => r.shaded[L]?.over ?? 0)),
+          },
+        ]),
+      ) as Record<
+        number,
+        { steep: number; missed: number; cut: number; fill: number; over: number }
+      >,
       channelsChecked: channels.checked,
       channelViolations: channels.violations,
       channelWorst: r2(channels.worst),
@@ -566,6 +648,15 @@ it(
     md.push(
       `| material | edited area past the rock threshold (m²); drawn as soil at levels 9, 10, 11 and 12 (m², a texel of the 1 m raster each) | ${summary.steepArea}; ${summary.missed9}, ${summary.missed10}, ${summary.missed11}, ${summary.missed12} |`,
     );
+    if (exposed) {
+      const S = summary.shaded;
+      md.push(
+        `| spikes | before the banks' crease floor (D-587 (a)) | ${summary.rawSpikes} |`,
+        `| material, shaded | edited area past its rock's threshold (m², level 12); drawn wrong at levels 9, 10, 11, 12 as the shading decides (the exposure, the threshold by rock; m²) | ${S[12]!.steep}; ${S[9]!.missed}, ${S[10]!.missed}, ${S[11]!.missed}, ${S[12]!.missed} |`,
+        `| material, shaded | of them on cuts / on fills at levels 9, 10, 11, 12 (m²) | ${[9, 10, 11, 12].map((L) => `${S[L]!.cut} / ${S[L]!.fill}`).join(', ')} |`,
+        `| material, shaded | drawn as rock under its threshold (the exposure's overreach) at levels 9, 10, 11, 12 (m²) | ${[9, 10, 11, 12].map((L) => S[L]!.over).join(', ')} |`,
+      );
+    }
     for (const L of [12, 11, 9]) {
       const g = summary.gaps[L]!;
       md.push(
