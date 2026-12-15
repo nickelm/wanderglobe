@@ -192,6 +192,28 @@ describe('the band metrics', () => {
     expect(fog!.samples).toBe(16);
   });
 
+  it('fits the fog from the nearest ground band when the near band is empty', () => {
+    // A vista: the nearest ground sits past 50 m, so the middle band is the clear reference
+    // and only what lies beyond it is fitted.
+    const gray = 128;
+    const farDepth = 5000;
+    const sigma = -Math.log(BYTE_LINEAR[gray]!) / farDepth;
+    const f = frame(
+      [
+        { rows: 1, color: [255, 255, 255], depth: 500 },
+        { rows: 2, color: [gray, gray, gray], depth: farDepth },
+        { rows: 1, color: [0, 0, 0], depth: 20_000 },
+      ],
+      8,
+    );
+    const m = measure(f.rgb, f.depth, f.sky, f.width, f.height).metrics;
+    expect(m.bands.near!.pixels).toBe(0);
+    expect(m.bands.middle!.fog).toBeNull();
+    expect(m.bands.far!.fog).not.toBeNull();
+    expect(m.bands.far!.fog!.extinction).toBeCloseTo(sigma, 6);
+    expect(m.nearColor![0]).toBeCloseTo(1, 5);
+  });
+
   it('slopes the chroma across the ground bands and wraps the hue shifts', () => {
     const rows: [number, [number, number, number]][] = [
       [10, [200, 40, 30]],

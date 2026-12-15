@@ -68,9 +68,12 @@ export async function encodeWebp(
   height: number,
   targetBytes = 400_000,
 ): Promise<Uint8Array> {
-  let b64 = '';
-  for (let i = 0; i < rgb.length; i += 0x8000)
-    b64 += String.fromCharCode(...rgb.subarray(i, i + 0x8000));
+  let b64: string;
+  {
+    // A real base64 of the bytes: the page decodes it with atob.
+    const buf = Buffer.from(rgb.buffer, rgb.byteOffset, rgb.byteLength);
+    b64 = buf.toString('base64');
+  }
   const out = await page.evaluate(
     async ({ b64, width, height, targetBytes }) => {
       const raw = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));

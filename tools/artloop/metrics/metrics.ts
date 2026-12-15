@@ -80,7 +80,7 @@ export interface ShotMetrics {
   chromaSlope: number | null;
   /** Hue's wrapped change (rad) between consecutive ground bands that both hold pixels. */
   hueShift: Record<string, number>;
-  /** The near band's mean linear color (the fog's clear reference), or null without one. */
+  /** The fog's clear reference: the nearest ground band's mean linear color, or null without ground. */
   nearColor: [number, number, number] | null;
   /** The fog's target: the horizon band's mean linear color, else the far band's. */
   horizonColor: [number, number, number];
@@ -201,7 +201,10 @@ export function measure(
     });
     samples[band] = s;
   });
-  const nearColor = stats.near.pixels ? stats.near.meanLinear : null;
+  // The fog's clear reference: the nearest ground band with pixels — the near band on a
+  // walk shot; on a vista the nearest ground sits past 50 m and the middle band holds it.
+  const reference = GROUND_BANDS.find((b) => stats[b]!.pixels > 0) ?? null;
+  const nearColor = reference ? stats[reference]!.meanLinear : null;
   const horizonColor: [number, number, number] = stats.horizon.pixels
     ? stats.horizon.meanLinear
     : stats.far.pixels
@@ -210,7 +213,9 @@ export function measure(
   // The fog fit: each sampled ground pixel's share of its clear reference against its
   // depth, through an exponential extinction toward the horizon color.
   GROUND_BANDS.forEach((band) => {
-    if (!nearColor) return;
+    // The reference band itself is the clear color, not a fade: fit only what lies beyond it.
+    if (!reference || !nearColor || BANDS.indexOf(band) <= BANDS.indexOf(reference)) return;
+    const clear = nearColor;
     const idx = picked[BANDS.indexOf(band)]!;
     const sigmas: number[] = [];
     for (const i of idx) {
@@ -218,7 +223,7 @@ export function measure(
       let t = 0;
       let ch = 0;
       for (let c = 0; c < 3; c++) {
-        const den = nearColor[c] - horizonColor[c];
+        const den = clear[c] - horizonColor[c];
         if (Math.abs(den) < 0.01) continue;
         const num = image.linear[i * 3 + c]! - horizonColor[c];
         t += Math.min(1, Math.max(0.02, num / den));
