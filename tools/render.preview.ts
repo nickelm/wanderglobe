@@ -253,6 +253,7 @@ import { encodePng } from './png';
 import { ImageChecks } from './bench/imageChecks';
 import { composeSheet } from './sheet';
 import { previewWorld } from './previewWorld';
+import { makeDepthPass } from './artloop/depth';
 import { buildWorld } from '../src/world/worldBuild';
 import {
   BRIDGE_KIND_NAMES,
@@ -2874,6 +2875,18 @@ it('renders preview views', async () => {
     input: false,
   });
   scene.resize(width, height);
+  // WP-2.110a (P-046, Section 1): DEPTHPASS=1 writes each still's depth and sky mask beside
+  // it — the art loop's measurement — the same frame drawn once more by tools/artloop/depth.ts
+  // with every material's color replaced by its packed view depth.
+  const depthPass = process.env.DEPTHPASS
+    ? makeDepthPass(
+        head.renderer,
+        scene.scene,
+        scene.camera,
+        () => head.readRgb(),
+        () => gpu.finish(),
+      )
+    : null;
   if (process.env.GRASS) {
     if (!GRASS_MODES.includes(process.env.GRASS as GrassMode))
       throw new RangeError(`GRASS must be one of ${GRASS_MODES.join(', ')}`);
@@ -5586,6 +5599,17 @@ it('renders preview views', async () => {
       const tag = shot ? `-${shot}` : '';
       file = join(outDir, `render-${seed}-${v.name}${unedited}${tag}.png`);
       writeFileSync(file, encodePng(width, height, rgb));
+      // WP-2.110a: the still's depth and sky mask beside it, so a shot's image and its
+      // measurement come from one run. The still is already on disk and the next read
+      // re-renders, so the pass may leave the frame holding codes.
+      if (depthPass) {
+        const side = await depthPass.capture();
+        writeFileSync(
+          file.replace(/\.png$/, '-depth.png'),
+          encodePng(width, height, side.depth),
+        );
+        writeFileSync(file.replace(/\.png$/, '-sky.png'), encodePng(width, height, side.sky));
+      }
       if (scene.objectShadows.on.value > 0)
         console.log(`  ${v.name}${tag}: object shadows ${scene.objectShadows.stats.draws} draws`);
       if (process.env.SWIM === '1' && scene.objectShadows.on.value > 0) {

@@ -6,8 +6,10 @@
  *
  *   node tools/biomeShots.capture.mjs [id-or-word …]
  *   env: W, H (2560 × 1080), MSAA (4, as the app; 0 for none), BATCH (shots per renderer run,
- *        2: a failure loses at most one biome), OUT (docs/art-references/renders), any other
- *        switch of tools/render.preview.ts (QUALITY, POST=0, …) passes through.
+ *        2: a failure loses at most one biome), OUT (docs/art-references/renders), DEPTHPASS
+ *        (1 by default: <id>-depth.png, <id>-sky.png and <id>-frame.json beside each still,
+ *        the art loop's measurement, WP-2.110a; 0 for stills alone), any other switch of
+ *        tools/render.preview.ts (QUALITY, POST=0, …) passes through.
  *
  * Each batch runs `tools/render.preview.ts` with VIEWS=biomeshots and BIOME_SHOTS_ONLY; the
  * world comes from the tools' disk cache after the first run. Prints a line per shot (ok, or
@@ -41,9 +43,11 @@ const results = [];
 for (let i = 0; i < shots.length; i += batch) {
   const ids = shots.slice(i, i + batch).map((s) => s.id);
   const t0 = Date.now();
+  // Node itself runs vitest's CLI entry: spawning `npx` needs a shell on Windows (it is a
+  // .cmd shim), which current Node refuses without one, and the refusal was silent.
   const run = spawnSync(
-    'npx',
-    ['vitest', 'run', 'tools/render.preview.ts', '--config', 'vitest.tools.config.ts'],
+    process.execPath,
+    ['node_modules/vitest/vitest.mjs', 'run', 'tools/render.preview.ts', '--config', 'vitest.tools.config.ts'],
     {
       cwd: root,
       encoding: 'utf8',
@@ -58,14 +62,45 @@ for (let i = 0; i < shots.length; i += batch) {
         H: process.env.H ?? String(list.height),
         MSAA: process.env.MSAA ?? '4',
         OUT: scratch,
+        DEPTHPASS: process.env.DEPTHPASS ?? '1',
       },
     },
   );
-  const log = `${run.stdout ?? ''}\n${run.stderr ?? ''}`;
+  const log = `${run.stdout ?? ''}\n${run.stderr ?? ''}${run.error ? `\n${run.error}` : ''}`;
   for (const id of ids) {
     const made = join(scratch, `render-${list.seed}-${id}.png`);
     const ok = existsSync(made);
     if (ok) renameSync(made, join(outDir, `${id}.png`));
+    // WP-2.110a: the still's depth and sky mask land beside it, and the frame's parameters
+    // from the shot's own record (P-046, Section 1), so image and metrics come from one run.
+    let depth = false;
+    const dep = join(scratch, `render-${list.seed}-${id}-depth.png`);
+    if (existsSync(dep)) {
+      renameSync(dep, join(outDir, `${id}-depth.png`));
+      depth = true;
+    }
+    const sky = join(scratch, `render-${list.seed}-${id}-sky.png`);
+    if (existsSync(sky)) renameSync(sky, join(outDir, `${id}-sky.png`));
+    if (ok && depth) {
+      const shot = shots.find((s) => s.id === id);
+      writeFileSync(
+        join(outDir, `${id}-frame.json`),
+        `${JSON.stringify(
+          {
+            ...shot,
+            capture: {
+              width: process.env.W ? Number(process.env.W) : list.width,
+              height: process.env.H ? Number(process.env.H) : list.height,
+              msaa: Number(process.env.MSAA ?? 4),
+              quality: process.env.QUALITY ?? null,
+              date: new Date().toISOString().slice(0, 10),
+            },
+          },
+          null,
+          2,
+        )}\n`,
+      );
+    }
     const tail = ok
       ? ''
       : log
@@ -76,10 +111,13 @@ for (let i = 0; i < shots.length; i += batch) {
     results.push({
       id,
       ok,
+      ...(depth ? { depth: true } : {}),
       seconds: Math.round((Date.now() - t0) / 1000),
       ...(ok ? {} : { log: tail }),
     });
-    console.log(`${ok ? 'ok    ' : 'FAILED'} ${id}${ok ? '' : `\n${tail}`}`);
+    console.log(
+      `${ok ? (depth ? 'ok+depth' : 'ok    ') : 'FAILED'} ${id}${ok ? '' : `\n${tail}`}`,
+    );
   }
 }
 // The log keeps every shot's latest result: a run of a few shots updates theirs alone.
