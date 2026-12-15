@@ -510,7 +510,7 @@ interface SeamSite {
   heading?: number;
   depth?: number;
 }
-const SEAM_ANGLES = ['road', 'above', 'side', 'back', 'far', 'farBack', 'inside'] as const;
+const SEAM_ANGLES = ['road', 'above', 'side', 'back', 'far', 'farBack', 'inside', 'mouth'] as const;
 /** The seam angles drawn unless SEAM_ANGLES names others (`far` and `farBack`, WP-2.94a, on request). */
 const SEAM_DEFAULT_ANGLES = ['road', 'above', 'side', 'back'] as const;
 type SeamAngle = (typeof SEAM_ANGLES)[number];
@@ -519,7 +519,7 @@ type SeamAngle = (typeof SEAM_ANGLES)[number];
  * The edits' screenshot set (WP-2.91, VIEWS=seams): every portal, every cutting deeper than 5 m
  * and every gorge (WP-2.93),
  * every abutment, (WP-2.92) every switchback and (WP-2.93b) every junction of the seed's benchmark sites (SEAM_SITES, default tools/bench/edits.json),
- * each from SEAM_ANGLES (road, above, side, back; inside, from 16 m into a bore, WP-2.96b) at noon and with the sun 8° up to the side
+ * each from SEAM_ANGLES (road, above, side, back; inside, from 16 m into a bore, and mouth, 4 m before the face at walking height, WP-2.96b) at noon and with the sun 8° up to the side
  * (SEAM_TIMES=noon,low). SEAMS=a,b keeps the sites of those names (portal6, cutting0, arches-a), and
  * SEAMS_MAX (default 6) caps the sites, portals first: on lavapipe a frame takes minutes.
  */
@@ -4201,6 +4201,12 @@ it('renders preview views', async () => {
     } else if (angle === 'side') {
       eyeDir = at(side, 30);
       alt = Math.max((await editedGround(eyeDir)) + 1.7, floor + 1.7);
+    } else if (angle === 'mouth' && site.kind === 'portal') {
+      // At walking height 4 m before the face, looking into the bore (WP-2.96b).
+      eyeDir = at(out, 4);
+      alt = floor + 1.7;
+      const deep = at(out, -12);
+      look = deep.clone().scale(R + floor + 1.7);
     } else if (angle === 'inside' && site.kind === 'portal') {
       // From inside the bore, 16 m in from the face (past a seamed mouth's lining and its
       // first rough ring, WP-2.96b), looking out toward the road 40 m out.
