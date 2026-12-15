@@ -38,6 +38,9 @@ import type { Openings } from '../edits/openings';
 import { onLine } from '../edits/ground';
 import type { BoreInterior, CuttingInterior, GroundInteriors } from '../edits/ground';
 import type { BoreHoldEdit } from '../edits/boreHold';
+import { archProfile, ChordCutter, CUTTER } from '../edits/cutters';
+import { SEAM, seamFromTrace, traceSeam } from '../edits/seams';
+import type { Seam, SeamHeight, SeamStart, SeamTrace } from '../edits/seams';
 
 /** The tunnels' proportions and spacings (m). */
 export const TUNNEL = {
@@ -581,4 +584,79 @@ export function tunnelPlace(
   const axis = tunnelPoint(t, s, R);
   const side = p.clone().sub(axis).dot(tunnelFrame(t, s).r) >= 0 ? 1 : -1;
   return { s, lateral: side * best.lateral, height: r - R - floor };
+}
+
+/**
+ * A bore's cutter at one mouth (WP-2.96a, D-498): its profile (the kit's, `profileHeight`, its
+ * floor `CUTTER.below` m under the design) swept from the face of portal `end` (0 the entry, 1
+ * the exit) `reach` m into the hill or to the other face, sampled as D-260's chords — stations
+ * at the record's own points and no more than `CUTTER.chord` m apart, on the kit's floor line
+ * (`tunnelPoint`) — capped at the face and open beyond, unless it reaches the other face.
+ */
+export function boreCutter(
+  t: TunnelRecord,
+  end: 0 | 1,
+  R: number,
+  reach = BORE_CUTTER_REACH,
+): ChordCutter {
+  const face = t.portals[end];
+  const dir = end === 0 ? 1 : -1;
+  const other = t.portals[end === 0 ? 1 : 0];
+  const span = Math.min(reach, Math.abs(other - face));
+  const far = face + dir * span;
+  // The record's own points between the face and the cutter's end, then chords of at most 8 m.
+  const knots = [face];
+  const inner = t.s.filter((s) => (s - face) * dir > 1e-6 && (far - s) * dir > 1e-6);
+  if (dir < 0) inner.reverse();
+  knots.push(...inner, far);
+  const stations: number[] = [face];
+  for (let k = 0; k + 1 < knots.length; k++) {
+    const a = knots[k]!;
+    const b = knots[k + 1]!;
+    const n = Math.max(1, Math.ceil(Math.abs(b - a) / CUTTER.chord));
+    for (let m = 1; m <= n; m++) stations.push(a + ((b - a) * m) / n);
+  }
+  const floor = stations.map((s) => tunnelPoint(t, s, R));
+  return new ChordCutter(
+    floor,
+    archProfile(t.halfWidth, TUNNEL.spring),
+    span >= Math.abs(other - face) - 1e-6,
+  );
+}
+
+/** How far into the hill a mouth's cutter reaches (m): past any hole a mouth's surface leaves. */
+export const BORE_CUTTER_REACH = 80;
+
+/**
+ * Where portal `end`'s seam is traced from: the bore's axis half a meter in from the face, on the
+ * floor's plan, the raster's first axis into the hill.
+ */
+export function portalSeamStart(t: TunnelRecord, end: 0 | 1): SeamStart {
+  const face = t.portals[end];
+  const dir = end === 0 ? 1 : -1;
+  const { f } = tunnelFrame(t, face);
+  return { dir: tunnelDirection(t, face + dir * 0.5), axis: f.scale(dir) };
+}
+
+/** A portal's traced seam and its record (WP-2.96a): `null` when no hole opens at the mouth. */
+export function portalSeam(
+  t: TunnelRecord,
+  index: number,
+  end: 0 | 1,
+  R: number,
+  height: SeamHeight,
+): { trace: SeamTrace; seam: Seam; cutter: ChordCutter; start: SeamStart } | null {
+  const cutter = boreCutter(t, end, R);
+  const start = portalSeamStart(t, end);
+  const trace = traceSeam(cutter, height, start, R);
+  if (!trace) return null;
+  return {
+    trace,
+    seam: seamFromTrace(trace, mouthPlug(index, end), { kind: 'tunnel', ref: index }, 'opening', [
+      SEAM.levels[0],
+      SEAM.levels[1],
+    ]),
+    cutter,
+    start,
+  };
 }

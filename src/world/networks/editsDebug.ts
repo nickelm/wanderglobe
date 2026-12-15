@@ -9,7 +9,9 @@
  *   a station whose bank never meets it before the fade begins is marked (P-042's defect 3,
  *   the forced fade).
  * - **Seams**: the openings' volumes where the ground is discarded today (the cutting's boxes
- *   and the passages at each portal, D-260), as wireframes.
+ *   and the passages at each portal, D-260), as wireframes; and the seam curves where the
+ *   openings' cutters meet the final surface (WP-2.96a, `seamDebugLines`), as lines with their
+ *   vertices dotted.
  * - **Classes**: the colors of the corridors (main orange, local yellow, mountain road
  *   magenta, track tan, a tunnel mouth's cone red), the bores' holds green, the mouths'
  *   terraform blue.
@@ -30,6 +32,8 @@ import type { MouthEdit } from '../edits/mouth';
 import { alignmentCorridors, mouthTerraform } from './alignments';
 import type { Alignments } from './alignments';
 import { boreHolds, tunnelMouthSegments, tunnelRecords } from './tunnels';
+import { seamLoops, seamPoint } from '../edits/seams';
+import type { Seam } from '../edits/seams';
 
 /** Line segments relative to an anchor: positions xyz per vertex, two per segment, colors rgb. */
 export interface DebugLines {
@@ -51,6 +55,8 @@ export const EDITS_DEBUG_COLORS: {
   byPriority: Record<number, RGB>;
   catch: RGB;
   seam: RGB;
+  /** A seam curve (WP-2.96a). */
+  curve: RGB;
   hold: RGB;
   mouth: RGB;
   marks: Record<DebugMark['kind'], RGB>;
@@ -65,6 +71,7 @@ export const EDITS_DEBUG_COLORS: {
   },
   catch: [0.1, 0.95, 1],
   seam: [1, 1, 1],
+  curve: [1, 0.1, 0.85],
   hold: [0.2, 0.9, 0.3],
   mouth: [0.3, 0.45, 1],
   marks: {
@@ -308,4 +315,42 @@ export class EditsDebug {
     }
     return { anchor, positions: Float32Array.from(pos), colors: Float32Array.from(col) };
   }
+}
+
+/**
+ * The seam curves of `seams` within `range` m of `at` (WP-2.96a): each loop's edges, lifted
+ * `lift` m off the surface so the ground does not hide them, and a tick `tick` m tall at every
+ * vertex (P-042's debug view: seams as lines with their vertices dotted).
+ */
+export function seamDebugLines(
+  seams: readonly Seam[],
+  at: Readonly<Vec3d>,
+  range: number,
+  R: number,
+  lift = 0.03,
+  tick = 0.12,
+): DebugLines {
+  const anchor = at.clone().normalize().scale(R);
+  const pos: number[] = [];
+  const col: number[] = [];
+  const c = EDITS_DEBUG_COLORS.curve;
+  const push = (p: Readonly<Vec3d>) => {
+    pos.push(p.x - anchor.x, p.y - anchor.y, p.z - anchor.z);
+    col.push(c[0], c[1], c[2]);
+  };
+  const up = (p: Vec3d, h: number) => p.clone().addScaled(p.clone().normalize(), h);
+  for (const s of seams) {
+    if (s.anchor.distanceTo(anchor) > range) continue;
+    for (const [i0, i1] of seamLoops(s)) {
+      for (let k = i0; k < i1; k++) {
+        const p = up(seamPoint(s, k), lift);
+        const q = up(seamPoint(s, k + 1 < i1 ? k + 1 : i0), lift);
+        push(p);
+        push(q);
+        push(p);
+        push(up(p, tick));
+      }
+    }
+  }
+  return { anchor, positions: Float32Array.from(pos), colors: Float32Array.from(col) };
 }

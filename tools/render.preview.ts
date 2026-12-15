@@ -75,6 +75,9 @@
  *          hours (11), PLACE_WALK=1 also from the walk's start at 2 m facing the place; files
  *          render-<seed>-place-<kind><n>[-walk].png; the highest summit from the level-6 tiles
  *          (WP-2.85),
+ *        SEAMS_FILE=path draws the seams tools/seams.preview.ts stored (seams-<seed>.bin) round
+ *          the site of each VIEWS=seams view (or a view posed before the portal and place poses) as
+ *          lines with their vertices ticked, faint through what hides them (WP-2.96a),
  *        VIEWS=portal frames tunnel portals from the road as the app's Places jump does
  *          (PORTAL=n or a list, default 0; even n a tunnel's entry, odd its exit; PORTAL_TIME
  *          local hours, 14), with ALIGNMENTS=path; files render-<seed>-portal<n>.png;
@@ -230,7 +233,8 @@ import {
   tunnelRecords,
 } from '../src/world/networks/tunnels';
 import type { Alignments } from '../src/world/networks/alignments';
-import { EditsDebug } from '../src/world/networks/editsDebug';
+import { EditsDebug, seamDebugLines } from '../src/world/networks/editsDebug';
+import { decodeSeams } from '../src/world/edits/seams';
 import type { DebugMark } from '../src/world/networks/editsDebug';
 import type { TunnelRecord } from '../src/world/networks/tunnels';
 import { EditsTwin, squareAround } from './editsTwin';
@@ -4053,6 +4057,15 @@ it('renders preview views', async () => {
         }
       ).marks.map((m) => ({ dir: latLonToDirection(m.lat * DEG, m.lon * DEG), kind: m.kind }))
     : [];
+  // SEAMS_FILE (WP-2.96a): the seams tools/seams.preview.ts stored, drawn round each view.
+  const seamsDrawn = process.env.SEAMS_FILE
+    ? (() => {
+        const b = readFileSync(process.env.SEAMS_FILE);
+        return decodeSeams(
+          b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer,
+        );
+      })()
+    : null;
   /** The ground with the edits (m), from the finest bake. */
   const editedGround = async (d: Vec3d): Promise<number> => {
     const b = await bakedGround(d);
@@ -4379,6 +4392,15 @@ it('renders preview views', async () => {
       const range = Number(process.env.DEBUG_RANGE ?? 300);
       await editsTwin!.load(squareAround(at, range, params.radius));
       scene.debugLines.set(editsDebug.lines(at, range, editsTwin!, reportMarks));
+    }
+    // SEAMS_FILE (WP-2.96a): the seams within DEBUG_RANGE (300 m) of the view's site, lifted
+    // 3 cm, with faint lines through what hides them (a seam behind a portal's headwall).
+    if (seamsDrawn && v.pose) {
+      const at = v.seam
+        ? latLonToDirection(v.seam.site.lat * DEG, v.seam.site.lon * DEG)
+        : latLonToDirection(v.pose.lat, v.pose.lon);
+      const range = Number(process.env.DEBUG_RANGE ?? 300);
+      scene.debugLines.set({ ...seamDebugLines(seamsDrawn, at, range, params.radius), xray: true });
     }
     // An opening from a distance (WP-2.35a): a fixed eye looking at it.
     if (v.opening) {

@@ -19,13 +19,25 @@ export interface DebugLineSet {
   anchor: Vec3d;
   positions: Float32Array;
   colors: Float32Array;
+  /**
+   * Also draw the lines faintly through what stands in front of them (WP-2.96a: a seam behind a
+   * portal's headwall).
+   */
+  xray?: boolean;
 }
 
 export class DebugLineLayer {
   readonly group = new Group();
   private lines: LineSegments | null = null;
+  private ghost: LineSegments | null = null;
   private anchor = new Vec3d();
   private readonly material = new LineBasicNodeMaterial({ vertexColors: true });
+  private readonly ghostMaterial = new LineBasicNodeMaterial({
+    vertexColors: true,
+    depthTest: false,
+    transparent: true,
+    opacity: 0.35,
+  });
 
   constructor() {
     this.group.name = 'debug-lines';
@@ -39,6 +51,10 @@ export class DebugLineLayer {
       this.lines.geometry.dispose();
       this.lines = null;
     }
+    if (this.ghost) {
+      this.group.remove(this.ghost);
+      this.ghost = null;
+    }
     if (!set || set.positions.length === 0) return;
     const g = new BufferGeometry();
     g.setAttribute('position', new Float32BufferAttribute(set.positions, 3));
@@ -48,6 +64,12 @@ export class DebugLineLayer {
     this.lines.renderOrder = 10;
     this.anchor.copy(set.anchor);
     this.group.add(this.lines);
+    if (set.xray) {
+      this.ghost = new LineSegments(g, this.ghostMaterial);
+      this.ghost.frustumCulled = false;
+      this.ghost.renderOrder = 11;
+      this.group.add(this.ghost);
+    }
   }
 
   /** Whether anything is drawn. */
@@ -58,10 +80,12 @@ export class DebugLineLayer {
   /** Places the lines relative to the eye (call each frame). */
   update(eye: Readonly<Vec3d>): void {
     if (this.lines) placeCameraRelative(this.lines, this.anchor, eye);
+    if (this.ghost) placeCameraRelative(this.ghost, this.anchor, eye);
   }
 
   dispose(): void {
     this.set(null);
     this.material.dispose();
+    this.ghostMaterial.dispose();
   }
 }
