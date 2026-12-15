@@ -583,6 +583,46 @@ export class RockPaint {
   }
 
   /**
+   * The rock kind (`RockKind`) at a pixel, as `sample` finds its unit (the column's unit at the
+   * depth −s moved by the detail noise, or an intrusion's rock); −1 where the record knows none.
+   * For the rock threshold by rock (WP-2.95b, D-591).
+   */
+  kindAt(strata: Node<'vec2'>, noise: F): F {
+    const P = ROCK_PAINT;
+    const entry = (k: Node<'int'>) =>
+      textureLoad(this.table, ivec2(k.mod(TABLE_WIDTH), k.div(TABLE_WIDTH))) as unknown as V4;
+    const kind = float(-1).toVar();
+    const code = floor(strata.y.add(0.5)).toVar();
+    If(code.greaterThan(0.5).and(this.enabled.greaterThan(0.5)), () => {
+      If(code.greaterThanEqual(STRATA_INTRUSION), () => {
+        kind.assign(code.sub(STRATA_INTRUSION));
+      }).Else(() => {
+        const domain = int(code).sub(1).toVar();
+        const col = entry(domain.add(DOMAINS_AT)).toVar();
+        const start = int(col.x).toVar();
+        const count = int(col.y).toVar();
+        If(count.greaterThan(0), () => {
+          const z = strata.x.negate().add(noise.mul(P.strike)).toVar();
+          const q = int(0).toVar();
+          Loop(MAX_COLUMN_UNITS, ({ i: k }) => {
+            If(int(k).greaterThanEqual(count.sub(1)), () => {
+              Break();
+            });
+            const u = entry(start.add(k).mul(UNIT_ENTRIES).add(UNITS_AT));
+            If(z.lessThan(u.x.add(u.y)), () => {
+              Break();
+            });
+            q.assign(int(k).add(1));
+          });
+          const u = entry(start.add(q).mul(UNIT_ENTRIES).add(UNITS_AT));
+          kind.assign(floor(u.w.div(TINTS)));
+        });
+      });
+    });
+    return kind as unknown as F;
+  }
+
+  /**
    * The rock's albedo (linear) at a pixel, whether it is layered (0..1: the paint's material),
    * and whether the record knows it (0 where the code is none; the caller keeps its own there).
    */

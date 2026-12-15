@@ -85,6 +85,9 @@ import {
 import type { RoadProfile } from './roadProfile';
 import { OPENING } from '../../../world/edits/openings';
 import type { SegmentBuffers } from './tunnelTables';
+import { EXPOSURE_SHOULDER } from './exposureTables';
+import type { ExposureLayout } from './exposureTables';
+import { EXPOSURE } from '../../../world/edits/exposure';
 
 /**
  * One storage attribute per segment table, shared by every material that reads it, so the
@@ -166,6 +169,8 @@ export class RoadShading {
     tables: SegmentBuffers | null,
     private readonly radius: number,
     readonly style = new RoadStyle(),
+    /** Where the banks' exposure lies in the segments (WP-2.95b), if they carry it. */
+    private readonly layout: ExposureLayout | null = null,
   ) {
     const segs = tables?.segments ?? new Float32Array(8);
     const lists = tables?.lists ?? new Uint32Array(1);
@@ -278,6 +283,112 @@ export class RoadShading {
         surface,
       );
     })() as V4;
+  }
+
+  /**
+   * The banks' exposure at a planet-centered position whose drawn height is `height` (m), from
+   * the road segment `id` whose edge is nearest (`coverage`'s `near`): the CPU twin is
+   * world/edits/exposure.ts's `exposureAt`. The bank's slope across (tan, at the edit's own
+   * resolution whatever the level drawn), how surely the point lies on a cut and on a fill, on a
+   * cut's rock face under the rockhead, whether a fill is of broken rock, and the road's age; all
+   * zero off the banks and where the tables carry no exposure.
+   */
+  exposure(
+    planetPosition: V3,
+    id: Node<'int'>,
+    height: F,
+  ): { steep: F; cut: F; fill: F; rock: F; rubble: F; age: F } {
+    const out = {
+      steep: float(0).toVar(),
+      cut: float(0).toVar(),
+      fill: float(0).toVar(),
+      rock: float(0).toVar(),
+      rubble: float(0).toVar(),
+      age: float(0).toVar(),
+    };
+    const L = this.layout;
+    if (!L) return out as unknown as { steep: F; cut: F; fill: F; rock: F; rubble: F; age: F };
+    If(id.greaterThanEqual(0).and(id.lessThan(L.fine)), () => {
+      const base = int(L.segAt).add(id.mul(6)).toVar();
+      const v = (k: number) => this.segments.element(base.add(k));
+      const v1 = v(1).toVar();
+      If(v1.w.greaterThan(0.5), () => {
+        const p = normalize(planetPosition);
+        const a = this.segments.element(id.mul(2));
+        const b = this.segments.element(id.mul(2).add(1));
+        const ab = b.xyz.sub(a.xyz);
+        const t = clamp(dot(p.sub(a.xyz), ab).div(max(dot(ab, ab), 1e-20)), 0, 1).toVar();
+        const d = length(p.sub(a.xyz.add(ab.mul(t)))).mul(this.radius);
+        const rb = int(L.recAt)
+          .add(int(v1.z.sub(1).add(0.5)).mul(6))
+          .toVar();
+        const r = (k: number) => this.segments.element(rb.add(k));
+        const r4 = r(4).toVar();
+        const r5 = r(5).toVar();
+        const sd = d.sub(r4.z).toVar();
+        If(sd.greaterThan(0).and(sd.lessThan(r5.x)), () => {
+          const weight = float(1).sub(smoothstep(r4.w, r5.x, sd));
+          const v0 = v(0);
+          const z = mix(v0.x, v0.y, t).toVar();
+          const g = mix(v0.z, v0.w, t);
+          const st = mix(v1.x, v1.y, t).toVar();
+          const c0 = mix(v(2), v(4), t).toVar();
+          const c1 = mix(v(3), v(5), t).toVar();
+          const e = select(
+            height.greaterThan(z),
+            max(g, height.add(EXPOSURE.margin)),
+            min(g, height.sub(EXPOSURE.margin)),
+          ).toVar();
+          const s0 = r(0).toVar();
+          const s1 = r(1).toVar();
+          const s2 = r(2).toVar();
+          const s3 = r(3).toVar();
+          const T = (x: F) =>
+            EXPOSURE_SHOULDER(
+              s0,
+              s1,
+              s2,
+              s3,
+              r4.x,
+              r4.y,
+              x,
+              st,
+              z,
+              e,
+              r5.y,
+              c0,
+              c1,
+            ) as unknown as F;
+          const D = EXPOSURE.delta;
+          const x0 = max(sd.sub(D), 1e-4);
+          const lo = T(x0 as F);
+          const hi = T(sd.add(D) as F);
+          const mid = T(sd as F);
+          out.steep.assign(abs(hi.sub(lo)).div(sd.add(D).sub(x0)).mul(weight));
+          const rise = mid.sub(z).mul(weight).toVar();
+          const [r0, r1] = EXPOSURE.rise;
+          out.cut.assign(smoothstep(r0, r1, rise));
+          out.fill.assign(smoothstep(r0, r1, rise.negate()));
+          If(r5.y.greaterThan(0), () => {
+            const hr = e.sub(c0.w).sub(z);
+            out.rock.assign(
+              select(
+                hr.greaterThan(0),
+                out.cut.mul(
+                  float(1).sub(
+                    smoothstep(hr.sub(EXPOSURE.rockhead), hr.add(EXPOSURE.rockhead), mid.sub(z)),
+                  ),
+                ),
+                float(0),
+              ),
+            );
+            out.rubble.assign(select(c0.w.greaterThan(0), float(0), float(1)));
+          });
+          out.age.assign(clamp(r5.z, 0, 1));
+        });
+      });
+    });
+    return out as unknown as { steep: F; cut: F; fill: F; rock: F; rubble: F; age: F };
   }
 
   /**

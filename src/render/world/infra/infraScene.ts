@@ -157,6 +157,15 @@ export const PORTAL_CLEARING = 7;
 /** ...from the approach to this far into the hill, over the portal's headwall (m). */
 export const PORTAL_CLEARING_DEPTH = 16;
 import { localFrame, offsetPoint } from '../../../world/edits/frame';
+import {
+  bankReach,
+  EXPOSURE,
+  EXPOSURE_RECORD_WORDS,
+  EXPOSURE_SEGMENT_WORDS,
+  packSegment,
+  RECORD_FILL,
+} from '../../../world/edits/exposure';
+import type { RoadExposure } from '../../../world/edits/exposure';
 import { builtUpRadius } from '../../../world/graph/urban';
 
 export { localFrame, offsetPoint };
@@ -251,6 +260,16 @@ export function mouthClearings(
 export class InfraScene {
   readonly segments: RiverSegments;
   /**
+   * The banks' exposure (WP-2.95b, D-589 (c)): per road segment of `segments`,
+   * EXPOSURE_SEGMENT_WORDS values (`packSegment`, all zero where the road has no aligned
+   * corridor), and the corridors' records (EXPOSURE_RECORD_WORDS each); null without an exposure.
+   */
+  exposure: { segments: Float32Array; records: Float32Array } | null = null;
+  /** The road segments' ends and the alignment's point at each one's first end (−1 for none). */
+  private readonly segEnds: readonly number[];
+  private readonly segPoint: readonly number[];
+  private readonly alignments: Alignments | null;
+  /**
    * The paths' paint segments (WP-2.6): the record's footpaths and trails, thinned runs of
    * their stored points, off their footbridges' spans. The roads' `segments` stay the
    * roads' alone, so their tables and paint are unchanged by the paths beside them.
@@ -293,10 +312,14 @@ export class InfraScene {
     readonly radius: number,
     alignments: Alignments | null = null,
   ) {
+    this.alignments = alignments;
     this.habitability = graph.habitability;
     this.habitabilityResolution = graph.resolution;
     const segs: number[] = [];
     const codes: number[] = [];
+    // The alignment's point at each road segment's first end (−1 off the alignments), for the
+    // banks' exposure.
+    const segPoint: number[] = [];
     // Cobbles near towns and cities (Niklas, 2026-11-30): a stretch whose middle lies within
     // COBBLE_RANGE of a town's or city's center is paved, whatever its road's surface beyond.
     const cobbleSites: { c: Vec3d; r: number }[] = [];
@@ -343,8 +366,10 @@ export class InfraScene {
         // banks faced in stone on a causeway.
         let onGround = (_i: number) => true;
         let fill = (_i: number) => 0;
+        let pointOf = (_i: number) => -1;
         if (link !== undefined && alignments) {
           const o = alignments.offsets[link]!;
+          pointOf = (i) => o + i;
           const n = alignments.offsets[link + 1]! - o;
           const p = new Vec3d();
           sm = [];
@@ -384,6 +409,7 @@ export class InfraScene {
           const length = va.distanceTo(vb) * radius;
           if (!onGround(i)) continue;
           segs.push(a[0]!, a[1]!, a[2]!, b[0]!, b[1]!, b[2]!, w, w);
+          segPoint.push(pointOf(i));
           const drawn = cobbled(va, vb) ? RoadSurface.Paved : surface;
           codes.push(roadCode(drawn, fill(i)));
           this.clear(va, vb, w / 2 + ROAD_CLEARING, true, { half: w / 2, surface: drawn });
@@ -503,6 +529,8 @@ export class InfraScene {
       data: Float64Array.from(segs),
       codes: Uint8Array.from(codes),
     };
+    this.segEnds = segs;
+    this.segPoint = segPoint;
 
     const s = graph.settlements;
     const bearings = mainRoadBearings(graph);
@@ -593,6 +621,48 @@ export class InfraScene {
     }
     this.openings = list.build();
     return plugs;
+  }
+
+  /**
+   * Sets the exposure block of the road segments (WP-2.95b), once, before the terrain and the
+   * layers read the scene; and the banks' clearings: trees, the
+   * canopy shell and the cover keep off each bank and `EXPOSURE.crown` m beyond its crest or toe
+   * (no tree leans over a cut), from the bank's reach at the segment's ends (`bankReach`).
+   */
+  setExposure(ex: RoadExposure | null): void {
+    const al = this.alignments;
+    if (this.exposure || !ex || !al) return;
+    const segs = this.segEnds;
+    const segPoint = this.segPoint;
+    const n = segPoint.length;
+    const out = new Float32Array(n * EXPOSURE_SEGMENT_WORDS);
+    const W = EXPOSURE_SEGMENT_WORDS;
+    for (let k = 0; k < n; k++) {
+      const p = segPoint[k]!;
+      if (p < 0 || !packSegment(ex, p, al.ground, out, k * W)) continue;
+      const o = k * W;
+      const rec = ex.records;
+      const ro = (out[o + 6]! - 1) * EXPOSURE_RECORD_WORDS;
+      const older = rec[ro + 12]!;
+      const carved = rec[ro + RECORD_FILL + 5]! > 0;
+      const reach = (end: 0 | 1) =>
+        bankReach(
+          out[o + end]!,
+          out[o + 2 + end]!,
+          carved ? out : null,
+          o + 8 + end * 8,
+          older > 0 ? older : 1,
+          rec[ro + RECORD_FILL]! / (older > 0 ? older : 1),
+          rec[ro + RECORD_FILL + 1]! / (older > 0 ? older : 1),
+        );
+      const bank = Math.max(reach(0), reach(1));
+      if (bank <= 0) continue;
+      const s = k * 8;
+      const a = new Vec3d(segs[s]!, segs[s + 1]!, segs[s + 2]!);
+      const b = new Vec3d(segs[s + 3]!, segs[s + 4]!, segs[s + 5]!);
+      this.clear(a, b, rec[ro + RECORD_FILL + 2]! + bank + EXPOSURE.crown, false);
+    }
+    this.exposure = { segments: out, records: ex.records };
   }
 
   private clear(

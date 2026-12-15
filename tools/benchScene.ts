@@ -5,6 +5,7 @@
  * clock and a weather preset. It mirrors the setup of tools/render.preview.ts without that
  * tool's switches; folding the two into one module is a follow-up.
  */
+import { roadExposure } from '../src/world/edits/exposure';
 import { RENDER_DETAIL } from '../src/render/common/terrain/tileMesh';
 import { defaultEpoch, seasonPhase, sunDirection, withLocalTime } from '../src/core/calendar';
 import type { WorldCalendar } from '../src/core/calendar';
@@ -137,6 +138,24 @@ export async function benchScene(gpu: GpuContext, o: BenchSceneOptions): Promise
   if (process.env.DETAIL_LEVEL) RENDER_DETAIL.finestLevel = Number(process.env.DETAIL_LEVEL);
   // MAX_LEVEL=9: the selection's deepest level (12 since WP-2.14c).
   if (process.env.MAX_LEVEL) scene.terrain.lod.maxLevel = Number(process.env.MAX_LEVEL);
+  const edits = terrainEditsFor({
+    radius: params.radius,
+    channels: riverIndex,
+    // The roads' banks carved by the ground (WP-2.95a); CARVE=0 keeps the plain runs.
+    corridors: alignments
+      ? alignmentCorridors(
+          alignments,
+          params.seed,
+          process.env.CARVE === '0' ? null : (global.geology ?? null),
+        )
+      : [],
+    mouths: alignments ? mouthTerraform(alignments) : [],
+    bores: alignments ? boreHolds(tunnelRecords(alignments)) : undefined,
+    interiors: alignments ? tunnelInteriors(tunnelRecords(alignments), params.radius) : undefined,
+  });
+  // The banks' exposure (WP-2.95b); EXPOSURE=0 leaves it out, for comparison.
+  if (alignments && process.env.EXPOSURE !== '0')
+    infra.setExposure(roadExposure(alignments.design.length, edits.corridors, params.radius));
   scene.terrain.setWorld({
     synth,
     seed: params.seed,
@@ -144,21 +163,7 @@ export async function benchScene(gpu: GpuContext, o: BenchSceneOptions): Promise
     reliefScale: params.reliefScale,
     rivers: riverIndex,
     infra,
-    edits: terrainEditsFor({
-      radius: params.radius,
-      channels: riverIndex,
-      // The roads' banks carved by the ground (WP-2.95a); CARVE=0 keeps the plain runs.
-      corridors: alignments
-        ? alignmentCorridors(
-            alignments,
-            params.seed,
-            process.env.CARVE === '0' ? null : (global.geology ?? null),
-          )
-        : [],
-      mouths: alignments ? mouthTerraform(alignments) : [],
-      bores: alignments ? boreHolds(tunnelRecords(alignments)) : undefined,
-      interiors: alignments ? tunnelInteriors(tunnelRecords(alignments), params.radius) : undefined,
-    }),
+    edits,
     zoneShift: global.finish.zones ? makeZoneShift(global.finish.zones, global.n) : undefined,
   });
   scene.setInfrastructure(infra);

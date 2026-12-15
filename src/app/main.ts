@@ -139,6 +139,7 @@ import { groundCover } from '../world/networks/tileHeights';
 import { globalMapSampler, HeightService, LayeredGround, terrainEditsFor } from '../world/edits';
 import type { TerrainEdits } from '../world/edits';
 import { settleBlocks } from '../world/networks/settleBlocks';
+import { roadExposure } from '../world/edits/exposure';
 import { bakeResidual, SettleKernel } from '../render/common/terrain/settleKernel';
 import { Noise3 } from '../core/noise';
 import { rng } from '../core/rng';
@@ -1386,6 +1387,9 @@ async function main(): Promise<void> {
       const { riverIndex } = terrain;
       synth = terrain.synth;
       const infra = new InfraScene(gw.graph, params.radius, alignments);
+      // The banks' exposure from the corridors the edits carve (WP-2.95b, D-589 (c)).
+      if (alignments)
+        infra.setExposure(roadExposure(alignments.design.length, settled.corridors, params.radius));
       benchWorld = {
         graph: gw.graph,
         radius: params.radius,

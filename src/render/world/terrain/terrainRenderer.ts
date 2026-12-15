@@ -125,6 +125,7 @@ import {
 } from '../infra/roadShading';
 import { PROFILE_RANGE, PROFILE_REACH } from '../infra/roadProfile';
 import { TunnelTables } from '../infra/tunnelTables';
+import { ExposedRoads } from '../infra/exposureTables';
 import { PathTables } from '../infra/pathTables';
 import { segmentAttribute } from '../infra/roadShading';
 import { OPENING, OPENING_KIND } from '../../../world/edits/openings';
@@ -572,6 +573,8 @@ export class TerrainRenderer {
   readonly canopy = new CanopyStyle();
   private rivers: RiverTables | null = null;
   private roads: RiverTables | null = null;
+  /** The roads' segments with the banks' exposure after them (WP-2.95b), where the world has it. */
+  private exposed: ExposedRoads | null = null;
   /**
    * The paths' paint tables (WP-2.6): the marks ride the roads' machinery but their own
    * lists, so the roads' paint is untouched by them and a ford's streak can show
@@ -965,9 +968,10 @@ export class TerrainRenderer {
     // limit and the terrain sits on it), so the marks ride the roads' two buffers —
     // the roads' and the openings' loops never reach them.
     const roads = new RoadShading(
-      this.pathAll ?? this.tunnels ?? this.roads,
+      this.pathAll ?? this.tunnels ?? this.exposed ?? this.roads,
       radius,
       this.roadStyle,
+      this.exposed?.layout ?? null,
     );
     const lights = new LightShading(this.lights, radius);
     if (!holes)
@@ -1100,6 +1104,23 @@ export class TerrainRenderer {
         .div(max(dot(normal, radial), 0.05))
         .div(max(exaggeration, 1e-3))
         .toVar();
+      // Causeways' fill banks, faced in dressed stone (D-102), found with the roads.
+      const causeway = {
+        normal,
+        up: radial,
+        steep: facetSteep,
+        face: float(0).toVar(),
+        along: float(0).toVar(),
+      };
+      // The road whose edge is nearest, for the profile.
+      const near = { id: int(-1).toVar(), gap: float(1e9).toVar() };
+      const paved = roads
+        .coverage(planet, roadStart, roadCount, footprint, isDry, causeway, near)
+        .toVar();
+      // The banks' exposure (WP-2.95b, D-589 (c)): the nearest road's bank, from its design,
+      // at the edit's own resolution whatever the level drawn; before the surface, which reads
+      // it.
+      const exposure = roads.exposure(planet, near.id, rawHeight);
       // The surface's fields, from the land shading unless the benchmark skips it (a plain
       // green meadow then).
       const ground = {
@@ -1132,6 +1153,7 @@ export class TerrainRenderer {
           settled: this.habitability.sample(radial),
           fieldPoint: normalize(planet).mul(radius),
           distance,
+          exposure,
         });
         ground.albedo.assign(g.albedo);
         ground.snow.assign(g.snow);
@@ -1161,19 +1183,6 @@ export class TerrainRenderer {
       // Micro-facets on bare dry land near a low camera: water,
       // towns and the canopy keep the smooth normal, and roads draw over them.
       // Roads and pavement over dry land and rivers (a road over a river reads as a bridge).
-      // Causeways' fill banks, faced in dressed stone (D-102), found with the roads.
-      const causeway = {
-        normal,
-        up: radial,
-        steep: facetSteep,
-        face: float(0).toVar(),
-        along: float(0).toVar(),
-      };
-      // The road whose edge is nearest, for the profile.
-      const near = { id: int(-1).toVar(), gap: float(1e9).toVar() };
-      const paved = roads
-        .coverage(planet, roadStart, roadCount, footprint, isDry, causeway, near)
-        .toVar();
       // The paths' marks (WP-2.6): their own coverage, ungated — a ford's streak shows
       // through the water below full strength, where the roads' isDry gate would close it.
       // The path whose edge is nearest, for its profile.
@@ -1802,13 +1811,18 @@ export class TerrainRenderer {
             coarseMinWidth: 30,
           })
         : null;
+    // The banks' exposure rides after the roads' own segments (D-589 (c)): the openings and
+    // the paths come after it.
+    this.exposed =
+      this.roads && world?.infra?.exposure
+        ? new ExposedRoads(this.roads, world.infra.exposure)
+        : null;
+    const roadBase = this.exposed ?? this.roads;
     const mouths = world?.infra?.openings;
     this.tunnels =
-      mouths && mouths.count > 0 ? new TunnelTables(this.roads, mouths, world.radius) : null;
+      mouths && mouths.count > 0 ? new TunnelTables(roadBase, mouths, world.radius) : null;
     this.pathAll =
-      this.paths && this.roads
-        ? new PathTables(this.paths, this.tunnels ?? this.roads)
-        : null;
+      this.paths && roadBase ? new PathTables(this.paths, this.tunnels ?? roadBase) : null;
     this.collarStreak.clear();
     this.lights = world?.infra
       ? new LightTables(

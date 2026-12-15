@@ -39,7 +39,7 @@
  * terrain tilts its normal over drifts (`driftField`). Rock's edge steps through a ring of
  * scree the same way.
  */
-import { Color, Vector2 } from 'three/webgpu';
+import { Color, Vector2, Vector4 } from 'three/webgpu';
 import type { Node } from 'three/webgpu';
 import {
   abs,
@@ -57,6 +57,7 @@ import {
   fract,
   fwidth,
   If,
+  int,
   length,
   log2,
   max,
@@ -69,10 +70,17 @@ import {
   sqrt,
   uint,
   uniform,
+  uniformArray,
   vec2,
   vec3,
 } from 'three/tsl';
 import { LAPSE_RATE } from '../../../world/climate';
+import {
+  EXPOSURE,
+  ROCK_BARE,
+  ROCK_BARE_TABLE,
+  ROCK_FACE_TABLE,
+} from '../../../world/edits/exposure';
 import { CONIFER_T, FIELD_CELL, SEED_CROP } from '../../../world/canopy';
 import {
   cellHashNode,
@@ -128,6 +136,12 @@ export interface LandInputs {
   strata?: Node<'vec2'>;
   /** Where rock codes meet (`TerrainInputs.contact`; WP-2.88): the other code, the code interpolated. */
   contact?: Node<'vec2'>;
+  /**
+   * The banks' exposure beside a road (`RoadShading.exposure`, WP-2.95b): the bank's own slope
+   * (tan), how surely the pixel is on a cut, on a fill and on a cut's rock face, whether a fill
+   * is broken rock, and the road's age. Absent off the terrain (the grass carpet's roots).
+   */
+  exposure?: { steep: F; cut: F; fill: F; rock: F; rubble: F; age: F };
 }
 
 /** What `LandShading.snowDepth` reads at a point of the drawn surface (WP-2.45). */
@@ -519,6 +533,16 @@ export class LandShading {
   readonly rockColor = uniform(new Color(0.13, 0.12, 0.105));
   /** Rock by the geological record, banded along the beds (WP-2.74). */
   readonly rockPaint = new RockPaint();
+  /**
+   * Per `RockKind` (WP-2.95b, D-591): the bare rock threshold (tan, 0.52 · √talus) and the slope
+   * by which its face is whole (0.9 · tan faceDeg, at most 1.2); world/edits/exposure.ts.
+   */
+  private readonly rockKinds = uniformArray(
+    ROCK_BARE_TABLE.map((b, k) => new Vector4(b, ROCK_FACE_TABLE[k]!, 0, 0)),
+    'vec4',
+  );
+  /** 0 keeps the plain thresholds (0.52 and ROCK_FACE.steep) for every rock (`OFF=rockKinds`). */
+  readonly byRock = uniform(1);
   readonly snowColor = uniform(new Color(0.82, 0.85, 0.9));
   /** Bare glacier ice (WP-2.44, D-247): blue, plainly not snow. */
   readonly iceColor = uniform(new Color(0.36, 0.55, 0.68));
@@ -793,12 +817,14 @@ export class LandShading {
     edge: CoverEdge = PLAIN_EDGE,
     icy: F = float(0) as F,
     soil: F = float(0) as F,
+    bare: F | number = ROCK_BARE,
   ): F {
     // The ice sheet buries all but its cliffs (WP-2.44, D-247): rock from about 40°. Where plants
-    // can grow, soil holds a little steeper (`ROCK_FACE.soilLift`, D-447).
+    // can grow, soil holds a little steeper (`ROCK_FACE.soilLift`, D-447). The bare threshold is
+    // the rock's own (WP-2.95b, D-591: 0.52 · √talus, 0.52 where no rock is known).
     const lift = max(vegetated.mul(0.45), icy.mul(ICE_ROCK_LIFT)).add(soil.mul(ROCK_FACE.soilLift));
     const x = this.rockDecision(steep, noise).add(edge.rag) as F;
-    return this.softEdge(x, lift.add(0.52) as F, SOFT_EDGE.thinRock, edge);
+    return this.softEdge(x, lift.add(bare) as F, SOFT_EDGE.thinRock, edge);
   }
 
   /**
@@ -1252,7 +1278,12 @@ export class LandShading {
     // Detail: ±12% brightness from smooth noise in space.
     const shadeMul = vec3(noise.mul(0.12).add(1)) as V3;
     a = a.mul(shadeMul) as V3;
-    const steep = length(i.slope).toVar();
+    // The steepness the covers read: the drawn surface's, or a road's bank where the bank is
+    // steeper than its triangles draw it (WP-2.95b, D-589 (c)).
+    const ex = i.exposure;
+    const steep = (ex ? max(length(i.slope), ex.steep) : length(i.slope)).toVar();
+    // Fresh banks (WP-2.95b): how much of a cut or a fill shows its own ground.
+    const bank = (ex ? max(ex.cut, ex.fill) : float(0)).toVar();
 
     // The field's crop and the heading of its rows, for the micro-facets' furrows.
     let farmed: F = float(0);
@@ -1309,8 +1340,9 @@ export class LandShading {
       // still opens; the map's density thins past the kernel's forest slope on its own.
       const cover0 = forestCoverNode(
         (i.fieldPoint ?? i.up.mul(this.radius)) as V3,
-        i.forest,
-        length(i.slope) as F,
+        // No forest floor on a road's banks (the trees keep off them, WP-2.95b).
+        i.forest.mul(float(1).sub(bank)) as F,
+        steep as unknown as F,
         this.fieldSeed as unknown as Node<'uint'>,
         false,
       );
@@ -1479,11 +1511,28 @@ export class LandShading {
     const grow = smoothstep(ROCK_FACE.grow.moisture[0], ROCK_FACE.grow.moisture[1], moisture)
       .mul(smoothstep(ROCK_FACE.grow.mean[0], ROCK_FACE.grow.mean[1], annualMean))
       .toVar();
+    // The rock threshold by rock (WP-2.95b, D-591): the pixel's rock kind (its unit in the
+    // column, as the paint finds it) gives its bare threshold and the slope by which its face is
+    // whole; only where the ground is steep enough for any rock to show.
+    const bare = float(ROCK_BARE).toVar();
+    const faceFull = float(ROCK_FACE.steep[1]).toVar();
+    if (i.strata) {
+      const strata = i.strata;
+      const least = Math.min(...ROCK_BARE_TABLE) - 0.25;
+      If(this.byRock.greaterThan(0.5).and(steep.greaterThan(least)), () => {
+        const k = this.rockPaint.kindAt(strata, noise as unknown as F).toVar();
+        If(k.greaterThan(-0.5), () => {
+          const r = this.rockKinds.element(int(k.add(0.5))) as unknown as V4;
+          bare.assign(r.x);
+          faceFull.assign(r.y);
+        });
+      });
+    }
     // Dry land keeps little regolith: its faces begin on gentler slopes.
     const arid = i.landform ? i.landform.x : smoothstep(0.32, 0.14, moisture);
     const face = smoothstep(
-      ROCK_FACE.steep[0],
-      ROCK_FACE.steep[1],
+      min(float(ROCK_FACE.steep[0]), faceFull.mul(0.5)),
+      faceFull,
       steep.add(noise.mul(ROCK_FACE.noise)).add(smoothstep(0.3, 0.8, arid).mul(ROCK_FACE.arid)),
     ).toVar();
     const patches = grow
@@ -1501,8 +1550,13 @@ export class LandShading {
         ),
         icy as unknown as F,
         grow as unknown as F,
-      ).mul(float(1).sub(patches)),
-      knobRock,
+        bare as unknown as F,
+      )
+        .mul(float(1).sub(patches))
+        // A fill of the cover's soil is made ground, never rock (P-042).
+        .mul(ex ? float(1).sub(ex.fill.mul(float(1).sub(ex.rubble))) : float(1)),
+      // A cut's face under its rockhead is bare rock, whatever the climate (WP-2.95b).
+      max(knobRock, ex ? ex.rock : float(0)),
     ).toVar();
     // The ice sheet's bare ice, and its tone: darker in the hollows, grayer when steeper.
     const ice = icy.mul(float(1).sub(rock)).toVar();
@@ -1564,7 +1618,24 @@ export class LandShading {
     const rockLum = max(dot(rockAlbedo, vec3(0.2126, 0.7152, 0.0722)), 0.02);
     const groundLum = dot(a, vec3(0.2126, 0.7152, 0.0722));
     a = mix(a, rockAlbedo.mul(groundLum.div(rockLum)).mul(ROCK_TALUS.lift), talus) as V3;
+    if (ex) {
+      // Made ground (WP-2.95b, P-042): a fill of broken rock takes the rock's hue at the
+      // ground's brightness, as scree does; a fill of the cover's soil keeps the ground's own.
+      a = mix(
+        a,
+        rockAlbedo.mul(groundLum.div(rockLum)),
+        ex.fill.mul(ex.rubble).mul(EXPOSURE.rubble).mul(float(1).sub(rock)),
+      ) as V3;
+    }
     a = mix(a, rockAlbedo.mul(rockTone), rock) as V3;
+    if (ex) {
+      // The banks' tone (docs/visual-style.md): fill a little lighter, cut a little darker than
+      // the ground beside them, fading as the road ages.
+      const fresh = float(1).sub(ex.age.mul(1 - EXPOSURE.toneAge));
+      a = a.mul(
+        float(1).add(ex.fill.mul(EXPOSURE.fillTone).sub(ex.cut.mul(EXPOSURE.cutTone)).mul(fresh)),
+      ) as V3;
+    }
     // Bare ice is its own material, glacier blue (WP-2.44): it shows where the firn will not
     // lie, on the ice sheet's steeper slopes, and never as a grayed snow.
     a = mix(a, this.iceColor.mul(softHollow.mul(softGray)), ice) as V3;

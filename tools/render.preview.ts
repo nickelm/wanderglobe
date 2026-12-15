@@ -135,6 +135,7 @@
  * Output: tools/out/render-<seed>-<view>.png, or render-<seed>-map-<view>[-<cvd>].png
  * (gitignored).
  */
+import { roadExposure } from '../src/world/edits/exposure';
 import { RENDER_DETAIL } from '../src/render/common/terrain/tileMesh';
 import { prepareTrials, switchOff, switchOn } from '../src/app/bench/benchStats';
 import { parseForestPaint, setForestPaint } from '../src/render/world/forest/forestPaint';
@@ -3052,6 +3053,11 @@ it('renders preview views', async () => {
   const seamCenters = views
     .filter((v) => v.seam)
     .map((v) => latLonToDirection(v.seam!.site.lat * DEG, v.seam!.site.lon * DEG));
+  // The banks' exposure (WP-2.95b, D-589 (c)); EXPOSURE=0 leaves it out, for comparison.
+  if (terrainEdits && alignments && process.env.EXPOSURE !== '0')
+    infra.setExposure(
+      roadExposure(alignments.design.length, terrainEdits.corridors, params.radius),
+    );
   if (terrainEdits && alignments && process.env.SETTLE === '1' && seamCenters.length > 0)
     await settleAround(
       synth,
