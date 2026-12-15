@@ -43,9 +43,11 @@ const results = [];
 for (let i = 0; i < shots.length; i += batch) {
   const ids = shots.slice(i, i + batch).map((s) => s.id);
   const t0 = Date.now();
+  // Node itself runs vitest's CLI entry: spawning `npx` needs a shell on Windows (it is a
+  // .cmd shim), which current Node refuses without one, and the refusal was silent.
   const run = spawnSync(
-    'npx',
-    ['vitest', 'run', 'tools/render.preview.ts', '--config', 'vitest.tools.config.ts'],
+    process.execPath,
+    ['node_modules/vitest/vitest.mjs', 'run', 'tools/render.preview.ts', '--config', 'vitest.tools.config.ts'],
     {
       cwd: root,
       encoding: 'utf8',
@@ -64,7 +66,7 @@ for (let i = 0; i < shots.length; i += batch) {
       },
     },
   );
-  const log = `${run.stdout ?? ''}\n${run.stderr ?? ''}`;
+  const log = `${run.stdout ?? ''}\n${run.stderr ?? ''}${run.error ? `\n${run.error}` : ''}`;
   for (const id of ids) {
     const made = join(scratch, `render-${list.seed}-${id}.png`);
     const ok = existsSync(made);
