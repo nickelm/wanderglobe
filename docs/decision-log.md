@@ -3948,3 +3948,43 @@ WP-2.110a splits in two (D-623): the measurement side keeps WP-2.110a with D-623
 **Recommendation.** (a): two small sittings, two sign-offs, and the measurement side can be verified — a hand-made tuning change measured and sheeted — without any of the runner side's accounts.
 
 **Decided** 2026-12-15 (Niklas, in chat: "Split then. Let's go!"). Holds as recommended.
+
+### D-624 · 2026-12-15 · open · The capture's sidecars: the depth code, the sky mask and the frame
+
+**Question.** P-046, Section 1, has the capture carry "its linear depth, for the depth bands; a sky mask; the frame's parameters". What format, and how does depth survive a renderer whose output transform sits after every material?
+
+**What the code does** (`tools/artloop/depth.ts`, the still write of `tools/render.preview.ts`, `tools/biomeShots.capture.mjs`). Beside each still `<id>.png`, with `DEPTHPASS=1` (the capture's default): `<id>-depth.png`, whose RGB packs the view depth as a 24-bit linear code against DEPTH_FAR = 4,000,000 m, and `<id>-sky.png`, 255 for the sky and 0 for the ground; `<id>-frame.json`, the shot's own record plus the capture's size, MSAA, quality and date. The depth pass draws the frame once more through the scene with `scene.overrideMaterial`, which replaces each material whole but grafts its `positionNode`, so displaced grass and exaggerated terrain land where the still shows them, and restores every node per object. Because r187 composes the frame's tone curve and the sRGB output encode after all materials (the renderer's output transform, `NodeMaterial`'s `getOutput` hook), the pass renders its one frame with `renderer.toneMapping = NoToneMapping` and `renderer.outputColorSpace = LinearSRGBColorSpace`, both saved and restored: the packed bytes reach the canvas unchanged, and `depthCode` is a plain integer read with no sRGB step anywhere. `tests/gpu/depthCapture.test.ts` pins the exact packed bytes at six distances under AgX, the sentinel, the mask and the full restore (2/2 on the GPU).
+
+**Options.** (a) As built: one extra frame per shot, the code packed in the image, the sky by a second pass and the frame's parameters as JSON. (b) A depth texture written as float EXR: a new codec for little gain, and the canvas readback is already byte-exact without one. (c) Reading depth from the GPU buffers directly: Dawn's readbacks come back as RGBA8 canvases here, so the packing is the honest route.
+
+**Recommendation.** (a), as built. The format is locked with the metrics: the loop's iterations never edit `tools/artloop/metrics/` or the capture.
+
+### D-625 · 2026-12-15 · open · The bands' metrics in OKLab, and how two images' bands compare
+
+**Question.** Which figures does the loop measure per band, and what makes "before and after differ" and "after sits at its concept" concrete?
+
+**What the code does** (`tools/artloop/metrics/`, locked: the loop's iterations never edit it). Bands from the depth and the mask (P-046, Section 3): near 0–50 m, middle 50 m–1 km, far 1–10 km, horizon past 10 km, sky by the mask. Per band: the mean color, whose ΔE is the gate's mean figure; the color distribution, compared by sliced Wasserstein-1 over 16 fixed Fibonacci-sphere projections at 256 quantile levels, band sampling capped at 8,192 pixels by a deterministic stride; lightness's 5/50/95 percentiles and RMS contrast; the chroma and hue of the mean; the fog extinction fitted per band as c(d) = c₀·e^(−σd) + c_h·(1−e^(−σd)) in linear light, σ the median of −ln t / d over the band's sampled pixels, the clear reference the nearest ground band with pixels (the near band on a walk, the middle on a vista) and the target the horizon band's mean, else the far band's; edge softness as the lightness gradient's energy and the Laplacian's variance over the band's interior. Across the ground bands: the chroma slope per decade of mean depth (least squares) and the wrapped hue shifts between consecutive bands. The whole frame's darkest decile mean lightness stands for D-605's shadow figure. All color work is forward-only OKLab from sRGB bytes.
+
+**Options.** (a) As built. (b) Perceptual ΔE2000 between the means: heavier, and the gate's linearity in OKLab units is easier to reason about at ×100. (c) The palette distance against a k-means of the band instead of sliced Wasserstein: an extra tuning knob the loop would then tune.
+
+**Recommendation.** (a), as built. The figures are the ones P-046, Section 3, names; the sampling and the projections are fixed so a comparison never depends on a seed.
+
+### D-626 · 2026-12-15 · open · The concept alignment's figures
+
+**Question.** How close must a concept's frame sit to the still's before it can serve as a metric target (P-046, Section 1: a concept that fails stays usable for review sheets but gives no metrics)?
+
+**What the code does** (`tools/artloop/metrics/alignment.ts`). The concept is decoded at the still's size; the still's horizon row is the median, over its columns, of the first ground row of its sky mask; the concept's is its strongest horizontal edge row (gradient energy per row, smoothed, the argmax); the edge maps are block means at about 320 columns, compared by Pearson correlation over the best integer shift, at most 32 px, which is applied to the concept's horizon before the offsets compare. A concept that fails alignment is drawn on the sheet and named not aligned, and the gates fall back to D-605's without-concept rule.
+
+**Options.** (a) The horizon within 2% of the height (21 px at 1080) after the shift, and the edge maps' correlation at least 0.5. (b) No horizon figure, the correlation alone: a paint-over may redraw the horizon's line entirely, and the depth bands would then compare different ground. (c) A cross-correlation sub-pixel shift: more machinery than a 2560-wide frame needs.
+
+**Recommendation.** (a). The rehearsal's strict concept of temperate-grassland-vista passes it (the horizon matched within a row after the shift, the correlation 1.0); a stricter figure can only come from watching the first live iterations reject concepts that look fine.
+
+### D-627 · 2026-12-15 · open · The comparison sheets: what one shows, and where they live
+
+**Question.** What does the review of one iteration look at, and how do the sheets reach Niklas without `main` growing every iteration (D-608)?
+
+**What the code does** (`tools/artloop/sheet.ts`, `tools/artloop/measure.preview.ts`). One WebP per shot, in the contact sheets' pixel font: before, after and the aligned concept side by side; per band two chips of the means, the pixel count, the ΔE of the change and of the after against the concept, the sliced Wasserstein, the lightness percentiles, RMS contrast, chroma, fog extinction and edge figures (all ΔE and Wasserstein figures ×100, D-605's convention), the failed gates marked in the margin; the chroma slope, the hue shifts, the shadow line and the alignment verdict. A regression grid lays before and after thumbnails per shot with each shot's worst band. The measure runner writes the per-shot JSONs under `tools/out/artloop/T-nnn/` (P-046, Section 7, gitignored) and the sheets under `docs/art-loop/review/T-nnn/`, committed on the task's branch and left out of the merge (D-608). `docs/art-loop/gates.json` carries D-605's figures as data and is locked with the metrics.
+
+**Options.** (a) As built. (b) The sheets as HTML with linked crops: lighter to skim, but another format for the loop to render and the journal to reference.
+
+**Recommendation.** (a), as built; the rehearsal's T-001 sheet and grid are committed on this branch as the proof.
