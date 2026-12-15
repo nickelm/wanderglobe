@@ -3949,7 +3949,7 @@ WP-2.110a splits in two (D-623): the measurement side keeps WP-2.110a with D-623
 
 **Decided** 2026-12-15 (Niklas, in chat: "Split then. Let's go!"). Holds as recommended.
 
-### D-624 · 2026-12-15 · open · The capture's sidecars: the depth code, the sky mask and the frame
+### D-624 · 2026-12-15 · holds · The capture's sidecars: the depth code, the sky mask and the frame
 
 **Question.** P-046, Section 1, has the capture carry "its linear depth, for the depth bands; a sky mask; the frame's parameters". What format, and how does depth survive a renderer whose output transform sits after every material?
 
@@ -3959,7 +3959,9 @@ WP-2.110a splits in two (D-623): the measurement side keeps WP-2.110a with D-623
 
 **Recommendation.** (a), as built. The format is locked with the metrics: the loop's iterations never edit `tools/artloop/metrics/` or the capture.
 
-### D-625 · 2026-12-15 · open · The bands' metrics in OKLab, and how two images' bands compare
+**Decided** 2026-12-15 (Niklas, signing off WP-2.110a: "Signing off."). Holds as built.
+
+### D-625 · 2026-12-15 · holds · The bands' metrics in OKLab, and how two images' bands compare
 
 **Question.** Which figures does the loop measure per band, and what makes "before and after differ" and "after sits at its concept" concrete?
 
@@ -3969,7 +3971,9 @@ WP-2.110a splits in two (D-623): the measurement side keeps WP-2.110a with D-623
 
 **Recommendation.** (a), as built. The figures are the ones P-046, Section 3, names; the sampling and the projections are fixed so a comparison never depends on a seed.
 
-### D-626 · 2026-12-15 · open · The concept alignment's figures
+**Decided** 2026-12-15 (Niklas, signing off WP-2.110a: "Signing off."). Holds as built.
+
+### D-626 · 2026-12-15 · holds · The concept alignment's figures
 
 **Question.** How close must a concept's frame sit to the still's before it can serve as a metric target (P-046, Section 1: a concept that fails stays usable for review sheets but gives no metrics)?
 
@@ -3979,7 +3983,9 @@ WP-2.110a splits in two (D-623): the measurement side keeps WP-2.110a with D-623
 
 **Recommendation.** (a). The rehearsal's strict concept of temperate-grassland-vista passes it (the horizon matched within a row after the shift, the correlation 1.0); a stricter figure can only come from watching the first live iterations reject concepts that look fine.
 
-### D-627 · 2026-12-15 · open · The comparison sheets: what one shows, and where they live
+**Decided** 2026-12-15 (Niklas, signing off WP-2.110a: "Signing off."). Holds as recommended: the horizon within 2% of the height after the shift, the edge maps' correlation at least 0.5.
+
+### D-627 · 2026-12-15 · holds · The comparison sheets: what one shows, and where they live
 
 **Question.** What does the review of one iteration look at, and how do the sheets reach Niklas without `main` growing every iteration (D-608)?
 
@@ -3988,3 +3994,5 @@ WP-2.110a splits in two (D-623): the measurement side keeps WP-2.110a with D-623
 **Options.** (a) As built. (b) The sheets as HTML with linked crops: lighter to skim, but another format for the loop to render and the journal to reference.
 
 **Recommendation.** (a), as built; the rehearsal's T-001 sheet and grid are committed on this branch as the proof.
+
+**Decided** 2026-12-15 (Niklas, signing off WP-2.110a: "Signing off."). Holds as built.
