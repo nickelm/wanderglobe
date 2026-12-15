@@ -19,8 +19,10 @@
  * - **Casing.** Every line and mark first draws a pale casing (`CASING_COLOR`) around
  *   its whole shape, teeth included, in a pass of its own, so casings never cover a
  *   neighbor's ink at joints.
- * - **Visibility.** Shapes fade beyond the horizon and with their zoom bands; there
- *   is no depth test, so relief and glyphs never hide a line. One mesh per layer
+ * - **Visibility.** Shapes fade beyond the horizon and with their zoom bands; an
+ *   occluded layer (the roads and sites, D-612) also tests the globe's depth, so the
+ *   relief hides a road behind a mountain, while the drape's lift keeps each shape
+ *   above its own hillside; the rest draw always. One mesh per layer
  *   and pass, so layers toggle by visibility.
  * - **Reuse**. The class takes its own layer names, so the map's roads and
  *   site symbols (infra/) draw with it too: lines may have a colored
@@ -278,6 +280,8 @@ export interface LayerOptions<L extends string> {
   layers: readonly L[];
   /** Render order of the first layer's casing (default 20, above the glyphs). */
   renderOrder?: number;
+  /** Whether shapes test the globe's depth, so the relief hides them (D-612). */
+  occluded?: boolean;
 }
 
 export class MapOverlayLayer<L extends string = OverlayLayer> {
@@ -296,6 +300,8 @@ export class MapOverlayLayer<L extends string = OverlayLayer> {
   private readonly materials: MeshBasicNodeMaterial[];
   private readonly layers: readonly L[];
   private readonly baseOrder: number;
+  /** Whether shapes test the globe's depth, so the relief hides them (D-612). */
+  private readonly occluded: boolean;
 
   constructor(
     private readonly radius: number,
@@ -304,6 +310,7 @@ export class MapOverlayLayer<L extends string = OverlayLayer> {
   ) {
     this.layers = options.layers;
     this.baseOrder = options.renderOrder ?? 20;
+    this.occluded = options.occluded ?? false;
     this.visible = Object.fromEntries(this.layers.map((l) => [l, true])) as Record<L, boolean>;
     this.materials = [
       this.segmentMaterial(true),
@@ -331,7 +338,7 @@ export class MapOverlayLayer<L extends string = OverlayLayer> {
   private segmentMaterial(casingPass: boolean): MeshBasicNodeMaterial {
     const m = new MeshBasicNodeMaterial({
       transparent: true,
-      depthTest: false,
+      depthTest: this.occluded,
       depthWrite: false,
       side: DoubleSide,
     });
@@ -440,7 +447,7 @@ export class MapOverlayLayer<L extends string = OverlayLayer> {
   private markMaterial(casingPass: boolean): MeshBasicNodeMaterial {
     const m = new MeshBasicNodeMaterial({
       transparent: true,
-      depthTest: false,
+      depthTest: this.occluded,
       depthWrite: false,
       side: DoubleSide,
     });

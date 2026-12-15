@@ -96,8 +96,8 @@ export class WorldMapScene {
   readonly lights: MapLights;
   /** Mountains, hills, forest tokens and dunes. */
   readonly glyphs: GlyphLayer;
-  /** GUI toggle for the glyphs. */
-  showGlyphs = true;
+  /** GUI toggle for the glyphs; off by default since D-610's sign-off (2026-12-15). */
+  showGlyphs = false;
   /** Names on the map; drawn once fonts are set. */
   readonly labels = new LabelLayer();
   /** GUI toggle for the labels. */
@@ -163,14 +163,17 @@ export class WorldMapScene {
         twilightStrength: this.relief.twilightStrength,
       },
     };
-    // Roads draw before the glyphs and night lights; symbols after them.
+    // Roads draw before the glyphs and night lights; symbols after them. Both are
+    // ground truth: they test the globe's depth, so the relief hides them (D-612).
     this.infraLines = new MapOverlayLayer<InfraLayer>(options.radius, infraUniforms, {
       layers: INFRA_LAYERS.filter((l) => l !== 'sites'),
       renderOrder: -10,
+      occluded: true,
     });
     this.infraSites = new MapOverlayLayer<InfraLayer>(options.radius, infraUniforms, {
       layers: ['sites'],
       renderOrder: 12,
+      occluded: true,
     });
     // Over everything the map draws but its names.
     this.here = new MapOverlayLayer<'here'>(options.radius, infraUniforms, {

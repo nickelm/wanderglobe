@@ -474,7 +474,7 @@ export class DebugGui {
     f.add(map, 'graticule').name('Graticule').onChange(apply);
     f.add(map, 'distanceRings').name('Distance rings (click; Esc)').onChange(apply);
     f.add(map, 'finish', 0, 3, 0.05).name('Paper finish').onChange(apply);
-    f.add(map, 'glyphs').name('Glyphs (mountains, forests)').onChange(apply);
+    f.add(map, 'glyphs').name('Glyphs (relief, settlements)').onChange(apply);
     f.add(map, 'labels').name('Labels').onChange(apply);
     const infra = f.addFolder('Settlements and infrastructure');
     const infraLayers: [keyof MapGuiParams, string][] = [

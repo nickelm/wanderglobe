@@ -71,18 +71,20 @@ const FILL_MIN_TALL_REGION = 0.3;
 /** Per-band spacing (m) and base width (m) of each glyph kind. */
 export const GLYPH_TUNING = {
   continent: {
-    ridgeSpacing: 22e3,
-    // 20% smaller than, with a sparse fill on the taller ground only
-    // so ranges read as chains and massifs rather than one mass.
-    mountainWidth: [24e3, 40e3],
-    fillSpacing: 50e3,
-    fillMinTall: 0.45,
-    peakWidth: [35e3, 48e3],
-    peakMinImportance: 0.55,
-    hillSpacing: 40e3,
-    hillWidth: 22e3,
-    duneSpacing: 45e3,
-    duneWidth: 18e3,
+    // A spare hand at the globe's scale (the peak icons pass, D-610): glyphs
+    // about 40% narrower than before, chains still overlapping into massifs
+    // (the spacing under the narrowest width), the fill on the taller ground
+    // only, and the peak gate riding the band's peak label gate.
+    ridgeSpacing: 13e3,
+    mountainWidth: [15e3, 25e3],
+    fillSpacing: 34e3,
+    fillMinTall: 0.55,
+    peakWidth: [22e3, 30e3],
+    peakMinImportance: 0.58,
+    hillSpacing: 28e3,
+    hillWidth: 14e3,
+    duneSpacing: 32e3,
+    duneWidth: 12e3,
   },
   region: {
     ridgeSpacing: 6.5e3,
