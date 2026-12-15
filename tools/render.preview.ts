@@ -231,10 +231,13 @@ import {
   tunnelMouthSegments,
   tunnelPoint,
   tunnelRecords,
+  seamHoles,
 } from '../src/world/networks/tunnels';
 import type { Alignments } from '../src/world/networks/alignments';
 import { EditsDebug, seamDebugLines } from '../src/world/networks/editsDebug';
 import { decodeSeams } from '../src/world/edits/seams';
+import type { Seam } from '../src/world/edits/seams';
+import { previewSeams } from './previewSeams';
 import type { DebugMark } from '../src/world/networks/editsDebug';
 import type { TunnelRecord } from '../src/world/networks/tunnels';
 import { EditsTwin, squareAround } from './editsTwin';
@@ -507,7 +510,7 @@ interface SeamSite {
   heading?: number;
   depth?: number;
 }
-const SEAM_ANGLES = ['road', 'above', 'side', 'back', 'far', 'farBack'] as const;
+const SEAM_ANGLES = ['road', 'above', 'side', 'back', 'far', 'farBack', 'inside'] as const;
 /** The seam angles drawn unless SEAM_ANGLES names others (`far` and `farBack`, WP-2.94a, on request). */
 const SEAM_DEFAULT_ANGLES = ['road', 'above', 'side', 'back'] as const;
 type SeamAngle = (typeof SEAM_ANGLES)[number];
@@ -516,7 +519,7 @@ type SeamAngle = (typeof SEAM_ANGLES)[number];
  * The edits' screenshot set (WP-2.91, VIEWS=seams): every portal, every cutting deeper than 5 m
  * and every gorge (WP-2.93),
  * every abutment, (WP-2.92) every switchback and (WP-2.93b) every junction of the seed's benchmark sites (SEAM_SITES, default tools/bench/edits.json),
- * each from SEAM_ANGLES (road, above, side, back) at noon and with the sun 8° up to the side
+ * each from SEAM_ANGLES (road, above, side, back; inside, from 16 m into a bore, WP-2.96b) at noon and with the sun 8° up to the side
  * (SEAM_TIMES=noon,low). SEAMS=a,b keeps the sites of those names (portal6, cutting0, arches-a), and
  * SEAMS_MAX (default 6) caps the sites, portals first: on lavapipe a frame takes minutes.
  */
@@ -3051,6 +3054,29 @@ it('renders preview views', async () => {
             ? tunnelInteriors(tunnelRecords(alignments), params.radius)
             : undefined,
         });
+  // The portals' seams (WP-2.96b), traced by the world's stage on these edits and cached on disk
+  // (tools/previewSeams.ts): the mouths' openings cut to them and their linings built from them,
+  // as the app does. SEAM_KIT=0 keeps the portal kit and the openings of `TUNNEL.open`.
+  let worldSeams: Seam[] = [];
+  if (terrainEdits && alignments && process.env.SEAM_KIT !== '0') {
+    const records = tunnelRecords(alignments);
+    worldSeams = (
+      await previewSeams({
+        params,
+        tectonicN: tres,
+        globalN: gres,
+        alignments,
+        edits: terrainEdits,
+        channels: riverIndex,
+        synth,
+        carved: process.env.CARVE !== '0',
+        log: (line) => console.log(line),
+      })
+    ).seams;
+    const holes = seamHoles(records, params.radius, worldSeams);
+    terrainEdits.setInteriors(tunnelInteriors(records, params.radius, holes));
+    infra.setTunnelHoles(holes);
+  }
   // The settle pass's residual (WP-2.94b part 3) round the seams' sites, SETTLE_HALF m (1500)
   // each way, as the app bakes it with ?settle=1; SETTLE=1 only (off by default as in the app,
   // D-580; its repose would lay the carved rock faces back, WP-2.95a, D-588).
@@ -3104,7 +3130,7 @@ it('renders preview views', async () => {
   });
   // The bridge kit and the carved tunnels along the alignments.
   if (alignments) scene.bridges.setAlignments(alignments, { road: built.graph.bridges });
-  if (alignments) scene.tunnels.setAlignments(alignments, params.seed);
+  if (alignments) scene.tunnels.setAlignments(alignments, params.seed, worldSeams);
   scene.terrainReady = true;
   // OFF and TRY as in the terrain benchmark: layers off, trials on (src/app/bench/benchStats.ts).
   switchOff(scene, process.env.OFF);
@@ -4175,6 +4201,13 @@ it('renders preview views', async () => {
     } else if (angle === 'side') {
       eyeDir = at(side, 30);
       alt = Math.max((await editedGround(eyeDir)) + 1.7, floor + 1.7);
+    } else if (angle === 'inside' && site.kind === 'portal') {
+      // From inside the bore, 16 m in from the face (past a seamed mouth's lining and its
+      // first rough ring, WP-2.96b), looking out toward the road 40 m out.
+      eyeDir = at(out, -16);
+      alt = floor + 1.7;
+      const far = at(out, 40);
+      look = far.clone().scale(R + (await editedGround(far)) + 1.5);
     } else {
       // Back out of the portal, or along the cut: from just before the face (the cutting's
       // deepest point) toward the road 40 m out.
