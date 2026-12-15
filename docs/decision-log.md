@@ -3834,3 +3834,47 @@ Moving the loop onto the cluster later needs compute access beyond the API key; 
 - **Account:** it runs under an account without his GitHub credentials (P-046, Section 7), so a misbehaving agent cannot push with them.
 
 The hand-over is therefore a local branch, not a pull request; this amends D-595, and D-051 stands unchanged.
+
+## Decisions on WP-2.96a, cutters and seams
+
+WP-2.96 split in two (D-613, open): WP-2.96a builds the cutters and traces the seams, measured on the four seeds; WP-2.96b bakes and stores them with the world and builds the portal and the bore's first ring from them. D-613 to D-616 are open with recommendations; D-617 was reserved and not used.
+
+### D-613 · 2026-12-15 · open · WP-2.96 split: the seams first, the portal built from them after
+
+**Question.** WP-2.96 as written makes the cutters (bores, sample sites, caves), traces the hole and the seam per opening from the final surface, defines the `Seam` record and its storage, builds the portal and the bore's first ring from the seam, and cuts the discard to the seam's hole. Is that one package?
+
+**What the code has.** The seam is a pure function of a cutter and the final surface; tracing it needs only the CPU twin of the drawn ground, which the tools have (`tools/editsTwin.ts`). Storing it with the world needs the trace in the world's build, where the level-6 data tiles round every portal must be synthesized first (the alignment stage does so for the roads' profile, `networks/fineGround.ts`), and a `GENERATOR_VERSION` bump. Building the portal from it changes the tunnel kit (`render/world/infra/tunnelKit.ts`: the portal block, the lining, the throat's rings, D-463) and the mouths' discard (`tunnelMouthSegments`, `RoadShading.openingHole`).
+
+**Options.** (a) Two packages: WP-2.96a the cutters, the trace, the record and its encoding, the seams of every portal of the four seeds measured against the done-when's first clause, the seams in the debug lines of the render preview; WP-2.96b the trace in the world's build and the seams stored with the world, the portal and the bore's first ring built from the seam, the discard cut to the seam's hole, the screenshot set with the kit on the seam. (b) One package, as written. (c) Three: the storage on its own.
+
+**Recommendation.** (a), as built and handed over: WP-2.96a changes nothing the app draws or stores, so it is reviewed on its measurements and its debug renders; WP-2.96b is the visible change, reviewed on the renders and in the browser.
+
+### D-614 · 2026-12-15 · open · The bore's cutter: its profile, its floor and its sweep
+
+**Question.** D-498 makes a bore's cutter "the swept arch profile along the bore line", sampled as D-260's chords. Which profile, where is its floor, and how are the chords joined?
+
+**What the code does** (`edits/cutters.ts`, `networks/tunnels.ts`'s `boreCutter`). The profile is the bore's own (`profileHeight`: the half-width at the floor, walls 3.2 m to the springing, an arch rising at most 2.8 m), the lining's opening and the width the passage discard keeps to today (its chords hold half the bore less the 0.3 m margin, which the shader grows back), with no margin of its own. Its floor stands `OPENING.below`, 1 m, under the design, so the cutting's paved floor never lies on the cutter's boundary and the seam's sill is the face's line across the floor. The chords are the record's own points and stations no more than 8 m apart on the kit's floor line (`tunnelPoint`), from the face up to 80 m in (or to the other face), capped at the face and open beyond. Each section is plumb, as the kit's rings stand: the profile's height along the radial up at the floor point, its offset along the section's level right. At a joint the section is the miter's, and along a chord it turns from one joint's to the next.
+
+**Options.** (a) As built. (b) D-260's chords as the discard has them, each a straight prism overlapping its neighbors by 2%: a wedge opens on a bend's outside. (c) Straight prisms mitered at the joints: the first build; where a graded floor turns, the two prisms' floors meet the miter at different heights, and nine portals of seed 1983 had seam vertices up to 9 cm off the cutter (the bisection found the step, not a zero). (d) The lining's straight chord frame for its first 10 m (D-463's throat), the swept arch beyond: the hole would follow the portal block the kit places today.
+
+**Recommendation.** (a): continuous, exact on its zero set (the profile's distance solved to a micrometer), and the kit's own section; (d) belongs to WP-2.96b's question of what the portal is built from (D-616), where the lining should follow the seam rather than the seam the lining.
+
+### D-615 · 2026-12-15 · open · The surface a seam is taken from, and where it is traced
+
+**Question.** P-042 takes the seam from "the final surface (after the stack, the settle pass and the render detail, through the CPU twin)". Which surface, and where is the trace run for storage?
+
+**What the code does.** The tools trace it on the drawn ground's CPU twin at level 12 (`tools/editsTwin.ts`: the level-6 data tiles, the render detail's octaves as the finest level draws them, the edits as the app builds them, the banks carved by the ground), without the settle pass's residual, which the app leaves off (D-580). The trace takes its height function from the caller (`traceSeam`), so any surface serves. On this machine (lavapipe for the data tiles, the trace on the CPU) a portal takes a median 0.3 to 0.4 s a seed and at most 2.3 s (seed 4), 3,200 to 3,600 evaluations of the surface and the cutter at the median; a seam stores in about 1.4 kB (90 kB for seed 27's 62 portals, 320 kB for seed 1983's 230, 367 kB for seed 4's 254).
+
+**Options.** (a) WP-2.96b traces every portal in the world's build, after the alignment, from the level-6 data tiles round each portal (synthesized as the alignment stage synthesizes the profile's, then read in a worker through `drawnGroundSampler` and the edits), and stores the seams with the world's record (`encodeSeams`; `GENERATOR_VERSION` bumps); a change to the stack, the render detail or the alignment retraces them. (b) Trace at load in the app, as the settle pass bakes (D-578): no storage, about a minute of a cold load on this machine's CPU for 230 portals, and the data tiles round every portal at load. (c) Trace per portal when its tile is first drawn: no cost up front, but the seam would not exist for the checks of a world (D-501).
+
+**Recommendation.** (a): P-042's offline generation (D-490) and D-500's baked records; the seams are small, and the checks of every world (WP-2.99) read them.
+
+### D-616 · 2026-12-15 · open · What the portal is built from: the hole runs about 9 m over the lining
+
+**Question.** P-042: "the portal's rim and the bore's first ring end on the seam's vertices". What does the measured seam ask of the portal?
+
+**What the measurements show** (`tools/seams.preview.ts`, `tools/out/wp296/seams/`). Every hole starts at the face: the seam's sill is the face's line across the floor, at the floor. Behind it the mouth's cone rises 1 : 1, so the hole runs up the walls and over the arch to where the slope clears the crown: a median 8.7 to 8.8 m into the hill on each of the four seeds (most 18.4 m on seed 1983, 49.5 m on seed 4 where a bore runs under shallow ground), 60 to 69 m² of hillside inside the bore's profile at the median. The kit's portal (`tunnel-portal`) is a headwall at the face and a block 10 m deep, its top drawn where the discard opens the hill; the seam lies along that block's top and sides, hidden from the road behind the headwall. Today's drawn ground stands off the seam's vertices by a median 0.44 to 0.47 m at level 12 and 5.4 to 7.2 m at level 9 across the four seeds (the worst 8.8 m at level 12 on seed 1983 and 22.5 m at level 9 on seed 4, at steep faces), the gap WP-2.97's patches close.
+
+**Options.** (a) The lining is built from the seam: its soffit is the cutter's own surface, so the bore's first ring is the seam itself, and the lining's outer face (the dressed stone the hill opens onto) runs from the face to the seam's back; the headwall stays at the face as dressing (D-499). (b) The face moved in to where the hill clears the crown, the cutting carried on as an open cut with retaining walls to it: the hole shrinks to the arch's own outline, at the cost of walls D-456 took out. (c) The cone steepened behind the face so the hill clears the crown sooner: the stack changes for every portal.
+
+**Recommendation.** (a) in WP-2.96b, judged on the screenshot set; (b) and (c) only if the lining's top reads poorly from above.
