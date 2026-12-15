@@ -221,3 +221,23 @@ export class TunnelTables implements SegmentBuffers {
     );
   }
 }
+
+/**
+ * Takes the span of `tables` changed since the last call (`takeChanges`) and writes it into
+ * `bound`, the buffers the terrain's shading reads: `tables` itself, or, in a world with paths,
+ * their merged copy (`PathTables`, WP-2.6), which holds `tables`' segments first, at the same
+ * offsets. Returns the span to upload from `bound`, or null. Without the copy the openings'
+ * half-widths stayed in a buffer nothing read, and no mouth ever opened in a world with paths.
+ */
+export function takeOpenings(
+  tables: TunnelTables,
+  bound: SegmentBuffers,
+): { start: number; count: number } | null {
+  const changed = tables.takeChanges();
+  if (changed && bound !== tables)
+    bound.segments.set(
+      tables.segments.subarray(changed.start, changed.start + changed.count),
+      changed.start,
+    );
+  return changed;
+}

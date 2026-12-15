@@ -9,7 +9,8 @@ import {
   tunnelMouthSegments,
   tunnelRecords,
 } from '../src/world/networks/tunnels';
-import { TunnelTables } from '../src/render/world/infra/tunnelTables';
+import { takeOpenings, TunnelTables } from '../src/render/world/infra/tunnelTables';
+import { PathTables } from '../src/render/world/infra/pathTables';
 import { localFrame } from '../src/world/edits/frame';
 import {
   headingAxis,
@@ -199,6 +200,49 @@ describe("the openings' state in the terrain's tables", () => {
     for (const i of ids) tables.setOpen(i, false);
     expect(tables.anyOpen(exitTile)).toBe(false);
     expect(tables.segments[(tables.first + ids[0]!) * 8 + 3]).toBe(0);
+  });
+
+  it('opens the mouths in the buffer the shading reads, in a world with paths too', () => {
+    // WP-2.6 merged the paths' marks after the openings into a copy of the tables' buffers,
+    // which the terrain's shading reads; the opened half-widths stayed in the tables' own
+    // buffer, and in a world with paths no mouth opened on the GPU (WP-2.96b, seed 1983).
+    const tables = new TunnelTables(roads, mouths, R);
+    const paths = new RiverTables(
+      {
+        segments: {
+          count: 1,
+          data: Float64Array.from([
+            CENTER.x,
+            CENTER.y,
+            CENTER.z,
+            CENTER.x,
+            CENTER.y,
+            CENTER.z,
+            2,
+            2,
+          ]),
+        },
+      },
+      R,
+    );
+    const merged = new PathTables(paths, tables);
+    const tail = merged.segments.slice(tables.segments.length);
+    const ids = tables.plugs.get(mouthPlug(0, 0))!;
+    for (const i of ids) tables.setOpen(i, true);
+    const span = takeOpenings(tables, merged)!;
+    expect(span.start).toBe((tables.first + Math.min(...ids)) * 8);
+    for (const i of ids) {
+      const w = (tables.first + i) * 8 + 3;
+      expect(merged.segments[w]).toBeGreaterThan(0);
+      expect(merged.segments[w]).toBe(tables.segments[w]);
+    }
+    expect(merged.segments.slice(tables.segments.length)).toEqual(tail);
+    for (const i of ids) tables.setOpen(i, false);
+    takeOpenings(tables, merged);
+    for (const i of ids) expect(merged.segments[(tables.first + i) * 8 + 3]).toBe(0);
+    // Without paths the tables are their own buffer.
+    for (const i of ids) tables.setOpen(i, true);
+    expect(takeOpenings(tables, tables)).toEqual(span);
   });
 
   it("samples a plug's openings into the hill, not its cutting", () => {

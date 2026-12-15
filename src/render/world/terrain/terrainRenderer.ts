@@ -124,7 +124,7 @@ import {
   ruralSpeckle,
 } from '../infra/roadShading';
 import { PROFILE_RANGE, PROFILE_REACH } from '../infra/roadProfile';
-import { TunnelTables } from '../infra/tunnelTables';
+import { takeOpenings, TunnelTables } from '../infra/tunnelTables';
 import { ExposedRoads } from '../infra/exposureTables';
 import { PathTables } from '../infra/pathTables';
 import { segmentAttribute } from '../infra/roadShading';
@@ -1725,9 +1725,12 @@ export class TerrainRenderer {
       for (const i of ids)
         tables.setOpen(i, on && (accurate || tables.openings.kind[i] === OPENING_KIND.cutting));
     }
-    const changed = tables.takeChanges();
+    // The shading reads the paths' merged copy where the world has paths (WP-2.6): the
+    // openings' half-widths go there, and that buffer is the one uploaded.
+    const bound = this.pathAll ?? tables;
+    const changed = takeOpenings(tables, bound);
     if (changed) {
-      const attr = segmentAttribute(tables);
+      const attr = segmentAttribute(bound);
       attr.clearUpdateRanges();
       attr.addUpdateRange(changed.start, changed.count);
       attr.needsUpdate = true;
