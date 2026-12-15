@@ -11,7 +11,8 @@
  * its raster edge to `SEAM.bisect` (1 mm) and placed on the surface. Each edge between two
  * crossings is checked at its middle against the true contour, found along the edge's normal,
  * and split where it strays more than `SEAM.refine`, so a corner (the face's sill meeting the
- * wall) is kept, not cut. Then the loop is simplified: a vertex is dropped while the edge that
+ * wall) is kept, not cut, or where it is longer than `SEAM.spacing`, as two crossings either side
+ * of a steep face are. Then the loop is simplified: a vertex is dropped while the edge that
  * replaces it is no longer than `SEAM.spacing` (0.5 m) and stays within `SEAM.simplify` of the
  * vertices it replaces; refinement and simplification together keep every edge within
  * `SEAM.deviation` (2 cm) of the contour. Every vertex kept is a bisected crossing: on the
@@ -277,13 +278,16 @@ function edgeStray(r: SurfaceRaster, a: Crossing, b: Crossing): { d: number; c: 
   return { d: segmentDistance(c.p, a.p, b.p), c };
 }
 
-/** Splits a closed loop's edges where their middles stray past `SEAM.refine`; returns the insertions. */
+/**
+ * Splits a closed loop's edges where their middles stray past `SEAM.refine`, or where they are
+ * longer than `SEAM.spacing` (a crossing on each side of a steep face); returns the insertions.
+ */
 function refineLoop(r: SurfaceRaster, loop: Crossing[]): number {
   let added = 0;
   const out: Crossing[] = [];
   const split = (a: Crossing, b: Crossing, depth: number) => {
     const s = depth < 10 ? edgeStray(r, a, b) : null;
-    if (s && s.d > SEAM.refine) {
+    if (s && (s.d > SEAM.refine || a.p.distanceTo(b.p) > SEAM.spacing)) {
       added++;
       split(a, s.c, depth + 1);
       out.push(s.c);
