@@ -330,7 +330,7 @@ export function seamDebugLines(
   lift = 0.03,
   tick = 0.12,
 ): DebugLines {
-  const anchor = at.clone().normalize().scale(R);
+  const dir = at.clone().normalize();
   const pos: number[] = [];
   const col: number[] = [];
   const c = EDITS_DEBUG_COLORS.curve;
@@ -339,8 +339,10 @@ export function seamDebugLines(
     col.push(c[0], c[1], c[2]);
   };
   const up = (p: Vec3d, h: number) => p.clone().addScaled(p.clone().normalize(), h);
-  for (const s of seams) {
-    if (s.anchor.distanceTo(anchor) > range) continue;
+  // The lines' anchor: the first seam's in range, near them all (float32 offsets, Rule 4).
+  const near = seams.filter((s) => s.anchor.clone().normalize().distanceTo(dir) * R <= range);
+  const anchor = near[0]?.anchor.clone() ?? dir.clone().scale(R);
+  for (const s of near) {
     for (const [i0, i1] of seamLoops(s)) {
       for (let k = i0; k < i1; k++) {
         const p = up(seamPoint(s, k), lift);

@@ -21,6 +21,7 @@ import {
 import type { SeamHeight } from '../src/world/edits/seams';
 import { archHeight } from '../src/world/edits/openings';
 import { localFrame } from '../src/world/edits/frame';
+import { seamDebugLines } from '../src/world/networks/editsDebug';
 
 const R = 500_000;
 /** Unit direction `x` m east and `y` m north of lat 0, lon 0 (+Z). */
@@ -181,6 +182,17 @@ describe('a seam', () => {
       );
       expect(Math.abs(c.sdf(loop[k]!))).toBeLessThan(1.5e-3);
     }
+  });
+
+  it('draws as debug lines round a point high over the datum', () => {
+    const c = bore();
+    const start = { dir: at(0, 0.5), axis: new Vec3d(0, 1, 0) };
+    const seam = seamFromTrace(traceSeam(c, ramp, start, R)!, 0, { kind: 'tunnel', ref: 0 });
+    const lines = seamDebugLines([seam], at(0, 50), 300, R);
+    // Two segments a vertex (its edge and its tick), near the anchor.
+    expect(lines.positions.length).toBe((seam.vertices.length / 3) * 4 * 3);
+    for (const x of lines.positions) expect(Math.abs(x)).toBeLessThan(20);
+    expect(seamDebugLines([seam], at(0, 400), 300, R).positions.length).toBe(0);
   });
 
   it('finds no hole where the hill stands over the crown at the face', () => {
