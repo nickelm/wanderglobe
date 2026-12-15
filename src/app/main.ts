@@ -1857,7 +1857,7 @@ async function main(): Promise<void> {
     graticule: false,
     distanceRings: true,
     finish: 1,
-    glyphs: true,
+    glyphs: false,
     labels: true,
     towns: true,
     roads: true,
