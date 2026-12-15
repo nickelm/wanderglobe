@@ -1,5 +1,5 @@
 {
-  "name": "Tunnel headwall: the portal's carved face as dressing at a mouth built from its seam (WP-2.96b, D-616 (a)) — pilasters, a voussoir ring, keystone, imposts and cornice on a wall 1.6 m deep, its opening 5 cm inside the bore's all round so the lining behind it never meets its faces, its jambs a meter into the ground (real size for a bore 11 m wide: x across, y up, z into the hill, centered)",
+  "name": "Tunnel headwall: the portal's carved face as dressing at a mouth built from its seam (WP-2.96b, D-616 (a)) — pilasters, a voussoir ring, keystone, imposts and cornice on a wall 1.6 m deep, its opening 5 cm inside the bore's all round so the lining behind it never meets its faces, its jambs and pilasters 5 m into the ground, so the drawn ground cuts them at every level where it sags beside the face (WP-2.97a) (real size for a bore 11 m wide: x across, y up, z into the hill, centered)",
   "class": "building",
   "scheme": "masonry",
   "ground": false,
@@ -12,14 +12,14 @@
     {
       "type": "box",
       "group": "wall",
-      "center": [6.975, 3.65, 0],
-      "size": [3.05, 9.3, 1.6]
+      "center": [6.975, 1.65, 0],
+      "size": [3.05, 13.3, 1.6]
     },
     {
       "type": "box",
       "group": "wall",
-      "center": [-6.975, 3.65, 0],
-      "size": [3.05, 9.3, 1.6]
+      "center": [-6.975, 1.65, 0],
+      "size": [3.05, 13.3, 1.6]
     },
     {
       "type": "loft",
@@ -160,14 +160,14 @@
     {
       "type": "box",
       "group": "wall",
-      "center": [8.0, 3.65, 0],
-      "size": [1.0, 9.3, 2.2]
+      "center": [8.0, 1.65, 0],
+      "size": [1.0, 13.3, 2.2]
     },
     {
       "type": "box",
       "group": "wall",
-      "center": [-8.0, 3.65, 0],
-      "size": [1.0, 9.3, 2.2]
+      "center": [-8.0, 1.65, 0],
+      "size": [1.0, 13.3, 2.2]
     }
   ]
 }

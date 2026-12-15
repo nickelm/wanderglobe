@@ -43,15 +43,16 @@ import { kitModel, mergeParts } from './bridgeKit';
 import type { Placement } from './bridgeKit';
 import { MATERIAL } from '../../../workers/materialKit';
 import {
+  mouthOpenReach,
   profileHeight,
   torchLayout,
   TUNNEL,
   tunnelFrame,
   tunnelPoint,
 } from '../../../world/networks/tunnels';
-import type { TorchLayout, TunnelRecord } from '../../../world/networks/tunnels';
+import type { MouthApproach, TorchLayout, TunnelRecord } from '../../../world/networks/tunnels';
 import { bakePortalLight } from './tunnelLight';
-import { liningSurfaces, seamMouth } from './portalLining';
+import { LINING, liningSurfaces, seamMouth } from './portalLining';
 import type { LiningVertex, SeamMouth } from './portalLining';
 import type { Seam } from '../../../world/edits/seams';
 
@@ -83,6 +84,8 @@ export const TUNNEL_COLORS = {
   setts: '#958B7C',
   /** A seamed mouth's lining (WP-2.96b): dressed stone, as the headwall's. */
   lining: '#9D9486',
+  /** The paving's kerbs and skirts before a portal (WP-2.97a): dressed stone. */
+  kerb: '#8F877B',
   /** The flame: its foot and its tip. */
   flame: ['#FFE2A0', '#FF8A2A'] as const,
 };
@@ -546,6 +549,42 @@ export function headwallPlacement(
     x: r.scale(t.halfWidth / PORTAL_HALF_WIDTH),
     y: u,
     z: b.sub(a).scale(1 / HEADWALL_DEPTH),
+  };
+}
+
+/**
+ * The wing walls beside a seamed mouth's headwall (WP-2.97a, D-636): spec `tunnel-wingwall`, its
+ * inner end `WING.tuck` m inside the headwall's side at the face, splayed `WING.splay` off the road
+ * out of the hill, toward `side` (+1 right, −1 left, as the bore's frame has it).
+ */
+export const WING = {
+  /** The headwall's half-width (m) at full width, the spec's outer pilaster's edge. */
+  headwall: 8.5,
+  tuck: 0.4,
+  splay: 30 * (Math.PI / 180),
+} as const;
+
+/** A wing wall's placement (`WING`) at the face at arc length `face`, the bore inward `dir`. */
+export function wingWallPlacement(
+  t: TunnelRecord,
+  face: number,
+  dir: number,
+  side: 1 | -1,
+  R: number,
+): Placement {
+  const { u, f, r } = tunnelFrame(t, face);
+  const half = (WING.headwall * t.halfWidth) / PORTAL_HALF_WIDTH - WING.tuck;
+  const out = f.clone().scale(-dir);
+  const x = out
+    .scale(Math.cos(WING.splay))
+    .addScaled(r, side * Math.sin(WING.splay))
+    .normalize();
+  return {
+    model: 'tunnel-wingwall',
+    at: tunnelPoint(t, face, R).addScaled(r, side * half),
+    x,
+    y: u.clone(),
+    z: u.clone().cross(x).normalize(),
   };
 }
 
@@ -1057,7 +1096,9 @@ export function buildTunnelChunk(
     const face = t.portals[m.end];
     const dir = m.end === 0 ? 1 : -1;
     const ring = boreProfile(B).map(([u, v]) => [u, v] as [number, number]);
-    const L = liningSurfaces(t, m, R, ring, rings.linings[m.end]);
+    // The extrados covers the terrain's whole opening into the hill (WP-2.97a, D-635).
+    const cover = Math.min(t.length, mouthOpenReach(t, m.reach) + LINING.coverPast);
+    const L = liningSurfaces(t, m, R, ring, rings.linings[m.end], cover);
     const tri3 =
       <T>(f: (v: LiningVertex) => T) =>
       (tri: LiningVertex[]) =>
@@ -1155,103 +1196,18 @@ export function buildTunnelChunk(
   if (c.exit) floorRun(n > 0 ? S[n]! - 0.5 : mid, t.portals[1]);
   // Before each portal: with a cutting, its paved floor on the carved formation (setts
   // over the apron, the road's own floor beyond — its banks are the terrain's own carve,
-  // D-456); without, the apron.
+  // D-456); without, the apron. Both edged by a kerb and skirted into the ground (WP-2.97a).
   const setts = linear(TUNNEL_COLORS.setts);
+  const kerbColor = linear(TUNNEL_COLORS.kerb);
   for (const [face, dir, mine, ap] of [
     [t.portals[0], 1, c.entry, t.approaches[0]],
     [t.portals[1], -1, c.exit, t.approaches[1]],
   ] as const) {
     if (!mine) continue;
-    if (!ap) {
-      const a = face - dir * APRON;
-      const fr = tunnelFrame(t, face);
-      const W = B + APRON_SIDE;
-      const P = [
-        at(t, a, -W, 0.05, R),
-        at(t, a, W, 0.05, R),
-        at(t, face, W, 0.05, R),
-        at(t, face, -W, 0.05, R),
-      ];
-      const Q: [number, number, number][] = [
-        [a, -W, 0.05],
-        [a, W, 0.05],
-        [face, W, 0.05],
-        [face, -W, 0.05],
-      ];
-      const above = tunnelPoint(t, face, R, 3);
-      sink.tri(
-        [P[0]!, P[1]!, P[2]!],
-        [Q[0]!, Q[1]!, Q[2]!],
-        setts,
-        above,
-        fr,
-        undefined,
-        flat(MATERIAL.sett, [Q[0]!, Q[1]!, Q[2]!]),
-      );
-      sink.tri(
-        [P[0]!, P[2]!, P[3]!],
-        [Q[0]!, Q[2]!, Q[3]!],
-        setts,
-        above,
-        fr,
-        undefined,
-        flat(MATERIAL.sett, [Q[0]!, Q[2]!, Q[3]!]),
-      );
-      continue;
-    }
-    const H = ap.halfWidth;
-    /** Up, outward along the road and right at sample `q`. */
-    const frameAt = (q: number) => {
-      const n = ap.points.length;
-      const u = ap.points[q]!.clone();
-      const f =
-        q + 1 < n
-          ? ap.points[q + 1]!.clone().sub(ap.points[q]!)
-          : ap.points[q]!.clone().sub(ap.points[q - 1]!);
-      f.addScaled(u, -f.dot(u)).normalize();
-      // Right as the bore's frame has it (along increasing arc length): the entry's road out
-      // runs against it.
-      return { u, f, r: f.clone().cross(u).normalize().scale(-dir) };
-    };
-    const P = (q: number, lateral: number, v: number) => {
-      const { r } = frameAt(q);
-      return ap.points[q]!.clone()
-        .scale(R + ap.floor[q]! + v)
-        .addScaled(r, lateral);
-    };
-    for (let q = 0; q + 1 < ap.points.length; q++) {
-      const s0 = face - dir * ap.d[q]!;
-      const s1 = face - dir * ap.d[q + 1]!;
-      const fr = tunnelFrame(t, face);
-      const inApron = ap.d[q]! < APRON - 1e-6;
-      const color = inApron ? setts : linear(t.main ? TUNNEL_COLORS.gravel : TUNNEL_COLORS.earth);
-      const mat = inApron ? MATERIAL.sett : floorMat;
-      const quad = [P(q, -H, 0.05), P(q, H, 0.05), P(q + 1, H, 0.05), P(q + 1, -H, 0.05)];
-      const Q: [number, number, number][] = [
-        [s0, -H, 0.05],
-        [s0, H, 0.05],
-        [s1, H, 0.05],
-        [s1, -H, 0.05],
-      ];
-      const above = P(q, 0, 3);
-      sink.tri(
-        [quad[0]!, quad[1]!, quad[2]!],
-        [Q[0]!, Q[1]!, Q[2]!],
-        color,
-        above,
-        fr,
-        undefined,
-        flat(mat, [Q[0]!, Q[1]!, Q[2]!]),
-      );
-      sink.tri(
-        [quad[0]!, quad[2]!, quad[3]!],
-        [Q[0]!, Q[2]!, Q[3]!],
-        color,
-        above,
-        fr,
-        undefined,
-        flat(mat, [Q[0]!, Q[2]!, Q[3]!]),
-      );
+    for (const q of pavedFloor(t, face, dir, ap, R, floorMat)) {
+      const color =
+        q.material === MATERIAL.sett ? setts : q.material === floorMat ? floorColor : kerbColor;
+      sink.tri(q.p, q.q, color, q.inside, q.frame, undefined, { material: q.material, uv: q.uv });
     }
   }
 
@@ -1279,14 +1235,21 @@ export function buildTunnelChunk(
   ];
   faces.forEach(([face, dir, mine], m) => {
     if (!mine) return;
-    if (rings.mouths[m])
+    if (rings.mouths[m]) {
       parts.push({
         place: headwallPlacement(t, face, dir, R),
         s: face + (dir * HEADWALL_DEPTH) / 2,
         k: 0,
         face: { s: face, dir },
       });
-    else
+      for (const side of [-1, 1] as const)
+        parts.push({
+          place: wingWallPlacement(t, face, dir, side, R),
+          s: face,
+          k: 0,
+          face: { s: face, dir },
+        });
+    } else
       parts.push({
         place: portalPlacement(t, face, dir, rings.lining, R),
         s: face + (dir * rings.lining) / 2,
@@ -1389,6 +1352,215 @@ export function buildTunnelChunk(
     },
     radius,
   };
+}
+
+/**
+ * The paved floor's edges before a portal (WP-2.97a, D-634): a kerb along each edge, its inner
+ * face just inside the discard box's side (`tunnelMouthSegments`: the throat's half-width over a
+ * cutting, the bore's over an apron), so the slot the box cuts in a bank standing over the paving
+ * lies behind the kerb; and from the paving's outer edge a skirt down under the floor, battered
+ * outward, and across the paving's outer end, so wherever the drawn ground sags below the paving
+ * the stone runs on into it and no gap opens under the edge.
+ */
+export const PAVING = {
+  /** The kerb: this wide and this high over the paving (m). */
+  kerbWidth: 0.35,
+  kerbHeight: 0.25,
+  /** The kerb's inner face stands this far inside the discard box's side (m). */
+  kerbInside: 0.1,
+  /** The skirt reaches this far under the floor (m), and outward this share of its depth. */
+  skirt: 3,
+  batter: 0.15,
+} as const;
+
+/** A triangle of the paved floor (`pavedFloor`), as `Sink.tri` takes it. */
+export interface PavedTri {
+  p: [Vec3d, Vec3d, Vec3d];
+  q: [[number, number, number], [number, number, number], [number, number, number]];
+  material: number;
+  uv: [number, number][];
+  /** A point its face turns toward, and the bore's frame at its place. */
+  inside: Vec3d;
+  frame: { u: Vec3d; f: Vec3d; r: Vec3d };
+}
+
+/** A station of the paved floor before a portal (`pavedStations`). */
+export interface PavedStation {
+  /** Its distance from the face along the road, and its arc length (outside the face). */
+  d: number;
+  s: number;
+  /** Its point `u` m right (as the bore's frame has it) and `v` m over the floor (planet frame). */
+  at: (u: number, v: number) => Vec3d;
+}
+
+/**
+ * The stations of the paved floor before the face at arc length `face` (the bore inward `dir`),
+ * from the face out: over the cutting `ap`, its samples, or with none the apron's two ends; and
+ * the paving's half-width.
+ */
+export function pavedStations(
+  t: TunnelRecord,
+  face: number,
+  dir: number,
+  ap: MouthApproach | null,
+  R: number,
+): { stations: PavedStation[]; halfWidth: number } {
+  const st: PavedStation[] = [];
+  if (!ap) {
+    for (const d of [0, APRON]) {
+      const s = face - dir * d;
+      st.push({ d, s, at: (u, v) => at(t, s, u, v, R) });
+    }
+    return { stations: st, halfWidth: t.halfWidth + APRON_SIDE };
+  }
+  const n = ap.points.length;
+  for (let q = 0; q < n; q++) {
+    const u = ap.points[q]!.clone();
+    const f =
+      q + 1 < n
+        ? ap.points[q + 1]!.clone().sub(ap.points[q]!)
+        : ap.points[q]!.clone().sub(ap.points[q - 1]!);
+    f.addScaled(u, -f.dot(u)).normalize();
+    // Right as the bore's frame has it (along increasing arc length): the entry's road out
+    // runs against it.
+    const r = f.clone().cross(u).normalize().scale(-dir);
+    const base = ap.points[q]!;
+    const floor = ap.floor[q]!;
+    st.push({
+      d: ap.d[q]!,
+      s: face - dir * ap.d[q]!,
+      at: (uu, v) =>
+        base
+          .clone()
+          .scale(R + floor + v)
+          .addScaled(r, uu),
+    });
+  }
+  return { stations: st, halfWidth: ap.halfWidth };
+}
+
+/**
+ * The paved floor before the face at arc length `face` (the bore inward `dir`): over the cutting
+ * `ap` its road, or with none the apron, `TUNNEL.pave` m over the floor, edged by kerbs and
+ * skirted into the ground (`PAVING`). The road's paving is setts over the apron's `APRON` m and
+ * `roadMat` beyond; the kerbs and skirts dressed stone.
+ */
+export function pavedFloor(
+  t: TunnelRecord,
+  face: number,
+  dir: number,
+  ap: MouthApproach | null,
+  R: number,
+  roadMat: number,
+): PavedTri[] {
+  const pave = TUNNEL.pave;
+  const B = t.halfWidth;
+  const { stations: st, halfWidth: H } = pavedStations(t, face, dir, ap, R);
+  const box = ap ? B + TUNNEL.holeMargin : B;
+  const w = PAVING.kerbWidth;
+  const K = pave + PAVING.kerbHeight;
+  const k = Math.max(0.5, Math.min(H - w, box - PAVING.kerbInside));
+  const verge = k + w < H - 1e-3;
+  const D = PAVING.skirt;
+  const foot = H + PAVING.batter * D;
+  const stone = MATERIAL.stone;
+  const fr = tunnelFrame(t, face);
+  const out: PavedTri[] = [];
+  const quad = (
+    a: (typeof st)[number],
+    b: (typeof st)[number],
+    u0: number,
+    v0: number,
+    u1: number,
+    v1: number,
+    material: number,
+    toward: [number, number],
+    flat: boolean,
+  ) => {
+    const corners: [number, number, number, number][] = [
+      [0, u0, v0, 0],
+      [0, u1, v1, 0],
+      [1, u1, v1, 0],
+      [1, u0, v0, 0],
+    ];
+    const P = corners.map(([e, u, v]) => (e ? b : a).at(u, v));
+    const Q = corners.map(([e, u, v]): [number, number, number] => [(e ? b : a).s, u, v]);
+    const UV = Q.map(([s, u, v]): [number, number] => [s, flat ? u : v]);
+    const inside = a.at(toward[0], toward[1]).add(b.at(toward[0], toward[1])).scale(0.5);
+    for (const [i, j, m] of [
+      [0, 1, 2],
+      [0, 2, 3],
+    ] as const)
+      out.push({
+        p: [P[i]!, P[j]!, P[m]!],
+        q: [Q[i]!, Q[j]!, Q[m]!],
+        material,
+        uv: [UV[i]!, UV[j]!, UV[m]!],
+        inside,
+        frame: fr,
+      });
+  };
+  for (let q = 0; q + 1 < st.length; q++) {
+    const a = st[q]!;
+    const b = st[q + 1]!;
+    const road = !ap || a.d < APRON - 1e-6 ? MATERIAL.sett : roadMat;
+    quad(a, b, -k, pave, k, pave, road, [0, 3], true);
+    for (const side of [-1, 1]) {
+      // Kerb's inner face, its top, then (where the paving runs on past it) its outer face and
+      // the verge; then the skirt down into the ground.
+      quad(a, b, side * k, pave, side * k, K, stone, [0, K], false);
+      quad(a, b, side * k, K, side * (k + w), K, stone, [side * k, K + 3], true);
+      let top = K;
+      if (verge) {
+        quad(a, b, side * (k + w), K, side * (k + w), pave, stone, [side * (H + 3), K], false);
+        quad(a, b, side * (k + w), pave, side * H, pave, road, [side * H, pave + 3], true);
+        top = pave;
+      }
+      quad(a, b, side * H, top, side * foot, -D, stone, [side * (H + 3), top + 1], false);
+    }
+  }
+  // Across the outer end, the skirt and the kerbs' ends, facing out along the road; across the
+  // face, under the headwall, the skirt alone, closing the space under the paving there.
+  const last = st[st.length - 1]!;
+  const prev = st[st.length - 2]!;
+  const beyond = last.at(0, 0).scale(2).sub(prev.at(0, 0));
+  const cap = (pts: [number, number][], at = last, toward = beyond) => {
+    const P = pts.map(([u, v]) => at.at(u, v));
+    const Q = pts.map(([u, v]): [number, number, number] => [at.s, u, v]);
+    for (let i = 1; i + 1 < pts.length; i++)
+      out.push({
+        p: [P[0]!, P[i]!, P[i + 1]!],
+        q: [Q[0]!, Q[i]!, Q[i + 1]!],
+        material: stone,
+        uv: [Q[0]!, Q[i]!, Q[i + 1]!].map(([, u, v]): [number, number] => [u, v]),
+        inside: toward,
+        frame: fr,
+      });
+  };
+  cap(
+    [
+      [-foot, -D],
+      [foot, -D],
+      [H, pave],
+      [-H, pave],
+    ],
+    st[0]!,
+    st[1]!.at(0, 0),
+  );
+  cap([
+    [-foot, -D],
+    [foot, -D],
+    [H, verge ? pave : K],
+    [-H, verge ? pave : K],
+  ]);
+  for (const side of [-1, 1])
+    cap([
+      [side * k, pave],
+      [side * (k + w), pave],
+      [side * (k + w), K],
+      [side * k, K],
+    ]);
+  return out;
 }
 
 /** The chunk's origin: the axis at arc length `s` on the sphere (m, planet frame). */
