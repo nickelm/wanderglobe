@@ -18,6 +18,10 @@ import {
 } from '../src/world/worldStore';
 import type { SaveRecord, StoredWorld } from '../src/world/worldStore';
 import type { FinishResult } from '../src/world/finishWorld';
+import { Vec3d } from '../src/core/vec3d';
+import { decodeSeams, encodeSeams } from '../src/world/edits/seams';
+import type { Seam } from '../src/world/edits/seams';
+import { SEAM_BAKE } from '../src/world/networks/seamBake';
 
 describe('worldKey', () => {
   it('changes with any parameter or resolution, and not otherwise', () => {
@@ -65,6 +69,17 @@ describe('WorldStore', () => {
       timings: [],
     } satisfies FinishResult;
     const key = worldKey(DEFAULT_PLANET_PARAMS, 8, n);
+    const anchor = new Vec3d(0.1, 0.2, 1).normalize().scale(6.4e6);
+    const seam: Seam = {
+      id: 5,
+      kind: 'opening',
+      owner: { kind: 'tunnel', ref: 2 },
+      closed: true,
+      levels: [8, 12],
+      anchor,
+      frame: [new Vec3d(1, 0, 0), new Vec3d(0, 1, 0), new Vec3d(0, 0, 1)],
+      vertices: Float32Array.from([0, 0, 0, 1.5, 0.25, -0.125, 3, 1, 2]),
+    };
     const rec: StoredWorld = {
       key,
       version: GENERATOR_VERSION,
@@ -76,6 +91,8 @@ describe('WorldStore', () => {
         uplift: new Float32Array(cells),
         finish,
       },
+      // The tunnels' seams (WP-2.96b), stored with the world as their record's bytes.
+      seams: { version: SEAM_BAKE.version, alignment: 8, buffer: encodeSeams([seam]) },
     };
     await store.save(rec);
     const back = await store.load(key);
@@ -84,6 +101,11 @@ describe('WorldStore', () => {
     expect(back!.global.height[5]).toBe(7);
     expect(back!.global.finish.biome[0]).toBe(3);
     expect(back!.tectonic.maps.height).toEqual(tectonic.maps.height);
+    expect(back!.seams!.alignment).toBe(8);
+    const [again] = decodeSeams(back!.seams!.buffer);
+    expect(again!.anchor).toEqual(seam.anchor);
+    expect(Array.from(again!.vertices)).toEqual(Array.from(seam.vertices));
+    expect(again!.owner).toEqual(seam.owner);
     expect(await store.keys()).toContain(key);
     expect(await store.load('missing')).toBeNull();
     await store.clear();

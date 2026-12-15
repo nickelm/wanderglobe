@@ -1,12 +1,13 @@
 /**
  * A pool of alignment workers: one per core but one, at most
- * eight. `plan` and `profile` hand a link's two steps (WP-2.93a) to the least busy worker;
- * `dispose` ends them all.
+ * eight. `plan` and `profile` hand a link's two steps (WP-2.93a) to the least busy worker,
+ * and `seams` a task of the portals' seams (WP-2.96b); `dispose` ends them all.
  */
 import type { WorldSeed } from '../core/rng';
 import { planBuffers } from '../world/networks/fineGround';
 import type { AlignedLink, LinkPlan, LinkTask } from '../world/networks/link';
 import type { TaskRivers } from '../world/networks/riverCrossings';
+import type { SeamTask, SeamTaskResult } from '../world/networks/seamBake';
 import type { TileGround } from '../world/networks/tileHeights';
 import type { AlignRequest, AlignResponse } from './alignment.worker';
 
@@ -23,7 +24,7 @@ interface Slot {
 export const ALIGN_POOL_MAX = 8;
 
 type Waiting = {
-  resolve: (r: LinkPlan | AlignedLink) => void;
+  resolve: (r: LinkPlan | AlignedLink | SeamTaskResult) => void;
   reject: (e: Error) => void;
   slot: Slot;
 };
@@ -60,7 +61,8 @@ export class AlignmentPool {
         if ('error' in e.data) w.reject(new Error(e.data.error));
         else {
           this.missing += e.data.missing;
-          if ('link' in e.data) {
+          if ('seams' in e.data) w.resolve(e.data.seams);
+          else if ('link' in e.data) {
             const l = e.data.link;
             const ms = (l.groundMs ?? 0) + (l.profileMs ?? 0);
             this.groundMs += l.groundMs ?? 0;
@@ -114,6 +116,11 @@ export class AlignmentPool {
       (id) => ({ kind: 'profile', id, plan, radius: this.radius, seed: this.seed, tiles }),
       planBuffers(plan),
     );
+  }
+
+  /** Traces a task of portals' seams (WP-2.96b); its tiles are copied. */
+  seams(task: SeamTask): Promise<SeamTaskResult> {
+    return this.send((id) => ({ kind: 'seams', id, task }));
   }
 
   dispose(): void {

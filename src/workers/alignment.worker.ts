@@ -1,7 +1,8 @@
 /**
  * Alignment worker: plans one link of the network tier at a time over the level-5 tile
  * heights sent with it, then designs a plan's profile over the drawn ground at its points,
- * from the data tiles sent with it (WP-2.93a), and transfers the results.
+ * from the data tiles sent with it (WP-2.93a), and transfers the results. After the roads it
+ * traces the portals' seams, a task at a time (`traceSeamTask`, WP-2.96b).
  */
 import type { WorldSeed } from '../core/rng';
 import type { Noise3 } from '../core/noise';
@@ -14,6 +15,8 @@ import {
 import { groundField, planLink, profileLink } from '../world/networks/link';
 import type { AlignedLink, LinkPlan, LinkTask } from '../world/networks/link';
 import type { TaskRivers } from '../world/networks/riverCrossings';
+import { traceSeamTask } from '../world/networks/seamBake';
+import type { SeamTask, SeamTaskResult } from '../world/networks/seamBake';
 import { tileHeightSampler } from '../world/networks/tileHeights';
 import type { TileGround } from '../world/networks/tileHeights';
 
@@ -34,8 +37,10 @@ export type AlignRequest =
       radius: number;
       seed: WorldSeed;
       tiles: [string, Float32Array][];
-    };
+    }
+  | { kind: 'seams'; id: number; task: SeamTask };
 export type AlignResponse =
+  | { id: number; seams: SeamTaskResult; missing: number }
   | { id: number; plan: LinkPlan; missing: number }
   | { id: number; link: AlignedLink; missing: number }
   | { id: number; error: string };
@@ -51,6 +56,11 @@ let detail: { seed: WorldSeed; noise: Noise3 } | null = null;
 ctx.onmessage = (e) => {
   const m = e.data;
   try {
+    if (m.kind === 'seams') {
+      const seams = traceSeamTask(m.task);
+      ctx.postMessage({ id: m.id, seams, missing: seams.missing }, [seams.seams]);
+      return;
+    }
     if (m.kind === 'plan') {
       const { id, task, radius, seed, tiles, rivers } = m;
       if (!field || field.seed !== seed || field.radius !== radius)

@@ -148,7 +148,12 @@ import {
   tunnelMouthSegments,
   tunnelRecords,
   boreHolds,
+  seamHoles,
 } from '../world/networks/tunnels';
+import { bakeSeams, SEAM_BAKE, SeamBakeCancelled } from '../world/networks/seamBake';
+import type { SeamBakeStats, StoredSeams } from '../world/networks/seamBake';
+import { decodeSeams, encodeSeams } from '../world/edits/seams';
+import type { Seam } from '../world/edits/seams';
 import { buildWeatherClimate, meanGround } from '../world/weather/climate';
 import { WeatherGrid } from '../world/weather/grid';
 import { WEATHER_PRESETS } from '../world/weather/presets';
@@ -1093,6 +1098,26 @@ async function main(): Promise<void> {
           },
         ]
       : [];
+  /** The last seam trace's figures, for the report (WP-2.96b). */
+  let seamStats: (SeamBakeStats & { workers: number }) | null = null;
+  const seamPhase = (): TimingPhase[] =>
+    seamStats
+      ? [
+          {
+            phase: `Tunnel seams (${seamStats.workers} workers, ${seamStats.seams} of ${seamStats.portals} portals)`,
+            stages: [
+              { stage: 'data tiles round the portals (GPU)', ms: seamStats.synthMs },
+              {
+                stage: 'tracing in the workers, not overlapped',
+                ms: Math.max(0, seamStats.ms - seamStats.synthMs),
+              },
+              { stage: 'tracing in the workers (summed over the pool)', ms: seamStats.workerMs },
+              { stage: 'slowest portal', ms: seamStats.slowestMs },
+            ],
+            totalMs: seamStats.ms,
+          },
+        ]
+      : [];
   void navigator.storage?.persist?.().catch(() => false);
 
   /**
@@ -1373,6 +1398,84 @@ async function main(): Promise<void> {
         kernel?.dispose();
       }
     };
+    /**
+     * The tunnel portals' seams (WP-2.96b, D-615 (a)): stored with the world, or traced on the
+     * final surface after the roads by a worker pool (`bakeSeams`), before the settle pass, which
+     * they do not read (D-580); then the mouths' openings are cut to them (`seamHoles`) in the
+     * edits' ground. `?carve=0` traces them again and does not store them.
+     */
+    const seamsOf = async (
+      stored: StoredSeams | undefined,
+      alignments: Alignments | null,
+      params: PlanetParams,
+      terrain: ReturnType<typeof terrainOf>,
+      edits: TerrainEdits,
+      phase: number,
+    ): Promise<{ seams: Seam[]; store: StoredSeams | null }> => {
+      seamStats = null;
+      if (!alignments) {
+        buildScreen.done(phase, 'no roads aligned: no tunnels');
+        return { seams: [], store: null };
+      }
+      const R = params.radius;
+      const records = tunnelRecords(alignments);
+      const plain = query.get('carve') === '0';
+      let seams: Seam[];
+      let store: StoredSeams | null = null;
+      if (
+        !plain &&
+        stored?.version === SEAM_BAKE.version &&
+        stored.alignment === alignments.version
+      ) {
+        seams = decodeSeams(stored.buffer);
+        buildScreen.done(phase, `${seams.length} stored with the world`);
+      } else {
+        const pool = new AlignmentPool(R, params.seed);
+        try {
+          const got = await bakeSeams({
+            records,
+            radius: R,
+            seed: params.seed,
+            edits,
+            mouths: mouthTerraform(alignments),
+            bores: boreHolds(records),
+            channels: terrain.riverIndex,
+            synthesize: async (keys) => {
+              const byKey = new Map(
+                (await terrain.synth.generate(keys)).map((t) => [tileKeyString(t.key), t.height]),
+              );
+              return keys.map((k) => byKey.get(tileKeyString(k))!);
+            },
+            trace: (task) => pool.seams(task),
+            workers: pool.size,
+            onProgress: (f, done, total) =>
+              status(`tracing the tunnels' seams: ${done} of ${total} portals`, f, phase),
+            cancelled: () => token !== generation,
+          });
+          seams = got.seams;
+          seamStats = { ...got.stats, workers: pool.size };
+          console.info(
+            `Seams: ${got.stats.seams} of ${got.stats.portals} portals in ${(got.stats.ms / 1000).toFixed(1)} s on ` +
+              `${pool.size} workers (${(got.stats.workerMs / 1000).toFixed(1)} s summed, ${got.stats.dataTiles} data tiles, ` +
+              `${got.stats.missing} ground lookups outside them)`,
+          );
+          buildScreen.done(
+            phase,
+            `${seams.length} of ${got.stats.portals} portals in ${(got.stats.ms / 1000).toFixed(1)} s`,
+          );
+          if (!plain)
+            store = {
+              version: SEAM_BAKE.version,
+              alignment: alignments.version,
+              buffer: encodeSeams(seams),
+            };
+        } finally {
+          pool.dispose();
+        }
+      }
+      edits.setInteriors(tunnelInteriors(records, R, seamHoles(records, R, seams)));
+      return { seams, store };
+    };
     const showGlobal = (
       world: World,
       global: GlobalWorld,
@@ -1381,12 +1484,18 @@ async function main(): Promise<void> {
       alignments: Alignments | null,
       terrain: ReturnType<typeof terrainOf> = terrainOf(global, params, gw, world),
       settled: TerrainEdits = editsOf(params, terrain, alignments, global.geology),
+      seams: readonly Seam[] = [],
     ) => {
       const old = globalWorld;
       const oldSynth = synth;
       const { riverIndex } = terrain;
       synth = terrain.synth;
-      const infra = new InfraScene(gw.graph, params.radius, alignments);
+      const infra = new InfraScene(
+        gw.graph,
+        params.radius,
+        alignments,
+        alignments ? seamHoles(tunnelRecords(alignments), params.radius, seams) : undefined,
+      );
       // The banks' exposure from the corridors the edits carve (WP-2.95b, D-589 (c)).
       if (alignments)
         infra.setExposure(roadExposure(alignments.design.length, settled.corridors, params.radius));
@@ -1440,7 +1549,7 @@ async function main(): Promise<void> {
           (i) => gw.graph.settlements.population[i]! >= CITY_POPULATION,
         ),
       );
-      globe.tunnels.setAlignments(alignments, params.seed);
+      globe.tunnels.setAlignments(alignments, params.seed, seams);
       editsView?.dispose();
       editsView =
         editsDebugWanted && alignments
@@ -1589,6 +1698,7 @@ async function main(): Promise<void> {
       'Planet and its graph',
       `Terrain at ${globalN}²: detail, erosion, rivers`,
       'Roads',
+      'Tunnel seams',
     ]);
     /** The main thread's work between the phases, for the timing report. */
     const laps: StageTiming[] = [];
@@ -1610,7 +1720,7 @@ async function main(): Promise<void> {
       if (token !== generation) return;
       if (stored?.map) {
         const graphWorld = stored.map;
-        buildScreen.begin(`World ${worldParams.seed}`, ['Stored world', 'Roads']);
+        buildScreen.begin(`World ${worldParams.seed}`, ['Stored world', 'Roads', 'Tunnel seams']);
         buildScreen.done(0, "loaded from the browser's world cache");
         timed('show the coarse world', () => showTectonic(stored.tectonic));
         const restored = timed('restore the global maps', () =>
@@ -1625,24 +1735,48 @@ async function main(): Promise<void> {
         const alignments = current ?? (await alignNetworks(graphWorld, params, terrain, 1));
         if (token !== generation) return;
         const edits = editsOf(params, terrain, alignments, restored.geology);
+        const seams0 = performance.now();
+        const sealed = await seamsOf(
+          current ? stored.seams : undefined,
+          alignments,
+          params,
+          terrain,
+          edits,
+          2,
+        );
+        laps.push({ stage: 'tunnel seams (stored or traced)', ms: performance.now() - seams0 });
+        if (token !== generation) return;
         const settle0 = performance.now();
         await settleWorld(edits, terrain, alignments, params);
         laps.push({ stage: 'settle the banks (GPU)', ms: performance.now() - settle0 });
         if (token !== generation) return;
         timed('scenes: terrain, settlements, roads, map', () =>
-          showGlobal(stored.tectonic, restored, params, graphWorld, alignments, terrain, edits),
+          showGlobal(
+            stored.tectonic,
+            restored,
+            params,
+            graphWorld,
+            alignments,
+            terrain,
+            edits,
+            sealed.seams,
+          ),
         );
         buildScreen.finish();
         const wall = performance.now() - t0;
         gui.status.generation = `cached (${(wall / 1000).toFixed(1)} s)`;
-        const aligned = current ? [] : alignmentPhase(alignments);
+        const aligned = [...(current ? [] : alignmentPhase(alignments)), ...seamPhase()];
         recordTimings(
           `World ${worldParams.seed}: loaded from the cache in ${(wall / 1000).toFixed(1)} s`,
           [mainThreadPhase('Loading on the main thread', laps, wall, aligned), ...aligned],
         );
-        if (!current && alignments)
+        if ((!current && alignments) || (sealed.store && sealed.store !== stored.seams))
           store
-            .save({ ...stored, alignments })
+            .save({
+              ...stored,
+              alignments: alignments ?? undefined,
+              seams: sealed.store ?? undefined,
+            })
             .catch((err: unknown) => console.warn('Could not cache the alignments', err));
         return;
       }
@@ -1697,6 +1831,12 @@ async function main(): Promise<void> {
         return;
       }
       const edits = editsOf(params, terrain, alignments, global.geology);
+      // 4. The tunnel portals' seams on the final surface (WP-2.96b).
+      const sealed = await seamsOf(undefined, alignments, params, terrain, edits, 3);
+      if (token !== generation) {
+        global.grid.dispose();
+        return;
+      }
       const settle0 = performance.now();
       await settleWorld(edits, terrain, alignments, params);
       laps.push({ stage: 'settle the banks (GPU)', ms: performance.now() - settle0 });
@@ -1705,7 +1845,7 @@ async function main(): Promise<void> {
         return;
       }
       timed('scenes: terrain, settlements, roads, map', () =>
-        showGlobal(world, global, params, map, alignments, terrain, edits),
+        showGlobal(world, global, params, map, alignments, terrain, edits, sealed.seams),
       );
       buildScreen.finish();
       const wall = performance.now() - t0;
@@ -1714,12 +1854,13 @@ async function main(): Promise<void> {
         coarsePhase(map.timings),
         globalPhase(global.timings, global.finish.timings, global.n),
         ...alignmentPhase(alignments),
+        ...seamPhase(),
       ];
       recordTimings(`World ${worldParams.seed}: generated in ${(wall / 1000).toFixed(1)} s`, [
         ...phases,
         mainThreadPhase('Main thread between the phases', laps, wall, phases),
       ]);
-      // 4. Cache it, so this world loads instantly next time.
+      // 5. Cache it, so this world loads instantly next time.
       store
         .save({
           key,
@@ -1734,6 +1875,7 @@ async function main(): Promise<void> {
             finish: global.finish,
           },
           alignments: alignments ?? undefined,
+          seams: sealed.store ?? undefined,
         })
         .catch((err: unknown) => console.warn('Could not cache the world', err));
     } catch (err) {
@@ -1742,7 +1884,8 @@ async function main(): Promise<void> {
       if (
         err instanceof GenerationCancelled ||
         err instanceof GlobalPassCancelled ||
-        err instanceof AlignmentCancelled
+        err instanceof AlignmentCancelled ||
+        err instanceof SeamBakeCancelled
       ) {
         gui.status.generation = 'cancelled';
         start.setStatus('Generation cancelled.');

@@ -72,8 +72,11 @@ export interface TerrainEditsOptions {
 
 export class TerrainEdits {
   readonly radius: number;
-  /** The layered ground's interiors and openings (ground.ts, D-111). */
-  readonly layers: GroundLayers;
+  /** The layered ground's interiors and openings (ground.ts, D-111); `setInteriors` replaces them. */
+  get layers(): GroundLayers {
+    return this.groundLayers;
+  }
+  private groundLayers: GroundLayers;
   readonly pads: readonly PadEdit[];
   /** The baked operators (stack.ts). */
   readonly stack: EditStack;
@@ -93,7 +96,7 @@ export class TerrainEdits {
 
   constructor(opts: TerrainEditsOptions) {
     this.radius = opts.radius;
-    this.layers = new GroundLayers(opts.radius, opts.interiors ?? NO_INTERIORS);
+    this.groundLayers = new GroundLayers(opts.radius, opts.interiors ?? NO_INTERIORS);
     this.pads = opts.pads ?? [];
     const corridors = opts.corridors ?? [];
     this.corridors = corridors;
@@ -117,6 +120,14 @@ export class TerrainEdits {
       bores: bores.length,
       other: opts.operators?.length ?? 0,
     };
+  }
+
+  /**
+   * The layered ground's interiors and openings replaced (WP-2.96b: the mouths' openings cut to
+   * their seams, which are traced from these edits' heights); no height changes.
+   */
+  setInteriors(interiors: GroundInteriors): void {
+    this.groundLayers = new GroundLayers(this.radius, interiors);
   }
 
   /** Number of edit records (pads, corridors, mouths, bores and other operators). */

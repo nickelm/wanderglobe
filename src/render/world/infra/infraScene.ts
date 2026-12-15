@@ -311,6 +311,8 @@ export class InfraScene {
     graph: WorldGraph,
     readonly radius: number,
     alignments: Alignments | null = null,
+    /** Each portal's hole reach (`seamHoles`, WP-2.96b): its openings are cut to it. */
+    holes?: ArrayLike<number>,
   ) {
     this.alignments = alignments;
     this.habitability = graph.habitability;
@@ -512,7 +514,7 @@ export class InfraScene {
     };
     // Tunnel portals: no trees, cover or buildings on the portal, over its headwall, or on
     // the cutting the re-cut opened before it (D-471).
-    this.openings = tunnelMouthSegments(tunnels, radius);
+    this.openings = tunnelMouthSegments(tunnels, radius, holes);
     this.nextPlug = 2 * tunnels.length;
     for (const t of tunnels) {
       for (const end of [0, 1] as const) {
@@ -588,6 +590,17 @@ export class InfraScene {
     this.lights = Float32Array.from(lights);
     this.townInfo = Float32Array.from(info);
     this.outlines = Float32Array.from(outlines.length ? outlines : [0]);
+  }
+
+  /**
+   * Cuts the tunnels' mouths' openings to their seams' holes (`seamHoles`, WP-2.96b), keeping the
+   * sites added; before the terrain takes the world.
+   */
+  setTunnelHoles(holes: ArrayLike<number>): void {
+    const tunnels = this.alignments ? tunnelRecords(this.alignments) : [];
+    const list = new OpeningList().append(tunnelMouthSegments(tunnels, this.radius, holes));
+    for (const { site, plug } of this.openingSites) siteOpenings(site, this.radius, plug, list);
+    this.openings = list.build();
   }
 
   /**

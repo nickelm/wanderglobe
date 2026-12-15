@@ -20,13 +20,17 @@
 import { hashString64 } from '../core/rng';
 import type { GraphWorld } from './worldBuild';
 import type { Alignments } from './networks/alignments';
+import type { StoredSeams } from './networks/seamBake';
 import type { FinishResult } from './finishWorld';
 import type { PlanetParams } from './params';
 import type { World } from './pipeline';
 import type { WeatherPreset } from './weather/presets';
 
 /**
- * Bump whenever generation output changes, so cached worlds are regenerated. 30: the
+ * Bump whenever generation output changes, so cached worlds are regenerated. 31: the
+ * portals' seams traced in the world's build after the alignment and stored with the world
+ * (WP-2.96b, D-615 (a)): the record gains `seams`; the physical world, the graph and the
+ * roads are unchanged. 30: the
  * world graph grows footpaths and game trails and the mill sites their spurs
  * end at (WP-2.6, D-066, D-581): the stored graph record changes; the physical
  * maps and every other stage's output are unchanged. 29: the
@@ -67,7 +71,7 @@ import type { WeatherPreset } from './weather/presets';
  * both a branch (D-457) and WP-2.87 on main (the named relief), so worlds cached at either
  * 19 regenerate.
  */
-export const GENERATOR_VERSION = 30;
+export const GENERATOR_VERSION = 31;
 
 /** The database, its version and its object stores (tools/browser/page.mjs opens the same). */
 export const DB_NAME = 'wanderglobe-worlds';
@@ -90,6 +94,11 @@ export interface StoredWorld {
   };
   /** Roads aligned on the eroded world; absent if skipped (?align=0). */
   alignments?: Alignments;
+  /**
+   * The tunnel portals' seams traced on the aligned roads' final surface (WP-2.96b,
+   * `encodeSeams`); absent with no alignments, or until traced.
+   */
+  seams?: StoredSeams;
 }
 
 /** Cache key for a world: parameters (sorted), resolutions and generator version. */

@@ -3932,3 +3932,37 @@ WP-2.96 split in two (D-613, open): WP-2.96a builds the cutters and traces the s
 **Recommendation.** (a) in WP-2.96b, judged on the screenshot set; (b) and (c) only if the lining's top reads poorly from above.
 
 **Decided** 2026-12-15 (Niklas, signing off WP-2.96a: "I accept your recommendations for the decisions."). Holds as recommended: (a), the lining built from the seam in WP-2.96b, the headwall at the face as dressing; (b) and (c) only if the lining's top reads poorly from above.
+
+## Decisions on WP-2.96b, the seams stored and the portal built from them
+
+WP-2.96b was built whole, not split: WP-2.96c, D-621 and D-622 were reserved and not used. D-618 to D-620 are open with recommendations.
+
+### D-618 · 2026-12-15 · open · The trace's cost in the world's build
+
+**Question.** D-615 (a) traces every portal's seam in the world's build. What does it cost a load, and does it need more than the alignment pool?
+
+**What the code does.** After the alignment and before the settle pass (`seamsOf` in `src/app/main.ts`, `bakeSeams` in `src/world/networks/seamBake.ts`), on a world's first build or when its roads are aligned again, the stage synthesizes the level-6 data tiles round the portals on the GPU (shared by tasks of up to six portals), and the alignment pool's workers trace them, each task carrying only the edits and channels that reach its tiles; the seams are stored with the world's record, so a cached load decodes them (a few milliseconds) and traces nothing. The build screen shows the step as _Tunnel seams_ and the timing report as its own phase. Measured on the cloud container's CPU with lavapipe for the tiles (`tools/seamStore.preview.ts`, `tools/out/wp296b/store/`): seed 1983's 230 portals take 71 s summed over the tasks, which the pool's dispatch makes 24 s on three workers and 11 s on seven, plus 3.5 s of data tiles; the slowest task 2.6 s and the slowest portal 0.7 s; nearly all the time is the edit stack's evaluation at the trace's 3,200 to 3,600 points a portal (about 80 µs a point; the ground and the cutter are 5 and 2.5 µs). The reference laptop (D-077) runs the pool at 8 workers (`ALIGN_POOL_MAX`) on faster cores: about 5 to 10 s at a first build, not measured. The other seeds are in the handover.
+
+**Options.** (a) As built: the trace on the pool at the first build, stored. (b) Traced in the background after the world opens, the portals nearest the player first, each mouth keeping the kit until its seam comes; no wait at all, but a mouth changes its look once while the player may be watching, and the world's checks (WP-2.99) wait for the bake. (c) The surface the trace reads baked once per portal on the GPU (the detail kernel's own heights on a 0.25 m raster round the mouth) and the trace run on that raster: the cost falls to the tiles' synthesis, at the price of a second path for the trace's surface that must agree with the CPU's within its millimeter.
+
+**Recommendation.** (a): under a minute on this machine even on three workers, about 5 to 10 s on the reference laptop, and only on a world's first build; measure it in the browser on the G14 (the debug panel's _Build timings_), and take (b) if it costs more than 15 s there.
+
+### D-619 · 2026-12-15 · open · The lining built from the seam: its stone ends on the seam
+
+**Question.** D-616 (a) builds the lining from the seam. Where does its dressed stone end inside the bore, and how does it meet the hill?
+
+**What the code does** (`src/render/world/infra/portalLining.ts`, `tunnelKit.ts`). A mouth with a seam is built without the kit's 10 m block. Every seam vertex on the bore's walls or arch (within 2 mm of the cutter, and not on its floor a meter under the road) is placed in the tube's own coordinates — λ round the profile, g the arc in from the face — and the runs of such vertices, closed along the face, bound the patch of the tube the hill leaves open. The **soffit** is the cutter's surface over that patch, dressed stone (`#9D9486`, the stone layer) on a scanline mesh of 0.5 m columns and 1 m rows with every seam vertex a corner; the **extrados** is the same patch 0.3 m outward, the offset the lesser of 0.3 m and the distance to the seam, so it meets the hill on the seam's vertices and is lit as outdoors (its points carry an arc length outside the face). The rest of the tube from the face to the first rough ring, 3 m past the hole's reach, is the **throat's rock** in the bore's patches and soot, blending over its last 2.5 m to the ring's jittered polygon and the kit's frame. A new spec, `tunnel-headwall`, stands at the face as dressing: the kit portal's face, 1.6 m deep, its opening 5 cm inside the bore's. So inside the bore the stone's edge runs along the seam, diagonally up the walls from the face's foot to where the hill clears the crown, and the rock takes over below and behind it. A tunnel too short for both throats and a ring between them keeps the kit at both mouths (none on the four seeds). Seed 1983: 230 linings, about 5,100 triangles a mouth, 12 s to build them all on this CPU (the renderer builds only the chunks within 2.5 km).
+
+**Options.** (a) As built: the stone ends on the seam inside and out. (b) The soffit's stone carried on under the hill to a straight ring at the hole's reach, so from inside the lining reads as an arch of one depth and the stone's edge on the hill still follows the seam: the extrados unchanged, the soffit's patch the whole tube to that ring. (c) The kit's block kept behind the headwall and only its top trimmed to the seam: the least change from today, but the block's sides stand where the seam does not, the gap D-616 measured.
+
+**Recommendation.** (a) for WP-2.97 to stitch against, judged on the screenshot set (`tools/out/wp296b/`); (b) if the diagonal edge reads poorly from inside, which changes only the soffit and keeps every seam vertex where it is.
+
+### D-620 · 2026-12-15 · open · The discard cut to the seam's hole
+
+**Question.** D-616 keeps the discard until WP-2.97 and cuts it to the seam's hole. How far does it reach now?
+
+**What the code does** (`tunnelMouthSegments`, `tunnelInteriors` in `networks/tunnels.ts`). At a mouth with a seam, the openings into the hill run from the face to the hole's reach (`portalSeamReach`, the furthest seam vertex along the bore) and 1 m more (`TUNNEL.holePast`), at least 2 m (`holeLeast`), in as many chords as before for their length, in the terrain shader's discard and the walker's ground layers alike (`TerrainEdits.setInteriors`, `InfraScene.setTunnelHoles`); a mouth without one keeps the 15 m of D-456. Most holes reach 5 to 13 m, so the discard shortens; where the ground over a bore is shallow it lengthens (the most 22 m on seed 1983, 49.5 m on seed 4), which the kit's 15 m left as a band of undiscarded ground inside the bore.
+
+**Options.** (a) As built. (b) Capped at the kit's 15 m: the deep holes would again show the drawn ground through the lining's soffit.
+
+**Recommendation.** (a): the discard is where the hole is; WP-2.97 retires it for the stitched patches.
