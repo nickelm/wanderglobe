@@ -1773,6 +1773,8 @@ Handed over 2026-12-15 on `claude/vigilant-bohr-26kl2c` (generator 30, unchanged
 - **Left out** (WP-2.96b): the trace in the world's build and the seams stored with the world (D-615); the portal and the bore's first ring built from the seam and the discard cut to the seam's hole (D-616); the screenshot set with the kit on the seam; the app's `?debug=edits` does not draw seams.
 - **Decisions.** D-613 (the split), D-614 (the bore's cutter), D-615 (the surface and where it is traced), D-616 (what the portal is built from), all open with recommendations. D-617 was reserved and not used.
 
+**Signed off** 2026-12-15 (Niklas): as built; D-613 to D-616 hold as recommended. D-617 was reserved and not used. WP-2.96b follows.
+
 ### WP-2.96b Seams stored, the portal built from the seam
 
 Depends on WP-2.96a. D-613, D-615, D-616: the trace in the world's build after the alignment, the seams stored with the world (`GENERATOR_VERSION` bumps); the portal and the bore's first ring built from the seam; the discard stays, cut to the seam's hole. **Done when:** the seams of the four seeds stored and read back unchanged; the portals from the screenshot set with the kit on the seam; `npm run check` passes.

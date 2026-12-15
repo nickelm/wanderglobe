@@ -3885,7 +3885,7 @@ The hand-over is therefore a local branch, not a pull request; this amends D-595
 
 WP-2.96 split in two (D-613, open): WP-2.96a builds the cutters and traces the seams, measured on the four seeds; WP-2.96b bakes and stores them with the world and builds the portal and the bore's first ring from them. D-613 to D-616 are open with recommendations; D-617 was reserved and not used.
 
-### D-613 · 2026-12-15 · open · WP-2.96 split: the seams first, the portal built from them after
+### D-613 · 2026-12-15 · holds · WP-2.96 split: the seams first, the portal built from them after
 
 **Question.** WP-2.96 as written makes the cutters (bores, sample sites, caves), traces the hole and the seam per opening from the final surface, defines the `Seam` record and its storage, builds the portal and the bore's first ring from the seam, and cuts the discard to the seam's hole. Is that one package?
 
@@ -3895,7 +3895,9 @@ WP-2.96 split in two (D-613, open): WP-2.96a builds the cutters and traces the s
 
 **Recommendation.** (a), as built and handed over: WP-2.96a changes nothing the app draws or stores, so it is reviewed on its measurements and its debug renders; WP-2.96b is the visible change, reviewed on the renders and in the browser.
 
-### D-614 · 2026-12-15 · open · The bore's cutter: its profile, its floor and its sweep
+**Decided** 2026-12-15 (Niklas, signing off WP-2.96a: "I accept your recommendations for the decisions."). Holds as recommended: (a), the split as built.
+
+### D-614 · 2026-12-15 · holds · The bore's cutter: its profile, its floor and its sweep
 
 **Question.** D-498 makes a bore's cutter "the swept arch profile along the bore line", sampled as D-260's chords. Which profile, where is its floor, and how are the chords joined?
 
@@ -3905,7 +3907,9 @@ WP-2.96 split in two (D-613, open): WP-2.96a builds the cutters and traces the s
 
 **Recommendation.** (a): continuous, exact on its zero set (the profile's distance solved to a micrometer), and the kit's own section; (d) belongs to WP-2.96b's question of what the portal is built from (D-616), where the lining should follow the seam rather than the seam the lining.
 
-### D-615 · 2026-12-15 · open · The surface a seam is taken from, and where it is traced
+**Decided** 2026-12-15 (Niklas, signing off WP-2.96a: "I accept your recommendations for the decisions."). Holds as recommended: (a), the continuous plumb sweep as built.
+
+### D-615 · 2026-12-15 · holds · The surface a seam is taken from, and where it is traced
 
 **Question.** P-042 takes the seam from "the final surface (after the stack, the settle pass and the render detail, through the CPU twin)". Which surface, and where is the trace run for storage?
 
@@ -3915,7 +3919,9 @@ WP-2.96 split in two (D-613, open): WP-2.96a builds the cutters and traces the s
 
 **Recommendation.** (a): P-042's offline generation (D-490) and D-500's baked records; the seams are small, and the checks of every world (WP-2.99) read them.
 
-### D-616 · 2026-12-15 · open · What the portal is built from: the hole runs about 9 m over the lining
+**Decided** 2026-12-15 (Niklas, signing off WP-2.96a: "I accept your recommendations for the decisions."). Holds as recommended: (a), the seams traced in the world's build and stored with the world (WP-2.96b, with a generator bump).
+
+### D-616 · 2026-12-15 · holds · What the portal is built from: the hole runs about 9 m over the lining
 
 **Question.** P-042: "the portal's rim and the bore's first ring end on the seam's vertices". What does the measured seam ask of the portal?
 
@@ -3924,3 +3930,5 @@ WP-2.96 split in two (D-613, open): WP-2.96a builds the cutters and traces the s
 **Options.** (a) The lining is built from the seam: its soffit is the cutter's own surface, so the bore's first ring is the seam itself, and the lining's outer face (the dressed stone the hill opens onto) runs from the face to the seam's back; the headwall stays at the face as dressing (D-499). (b) The face moved in to where the hill clears the crown, the cutting carried on as an open cut with retaining walls to it: the hole shrinks to the arch's own outline, at the cost of walls D-456 took out. (c) The cone steepened behind the face so the hill clears the crown sooner: the stack changes for every portal.
 
 **Recommendation.** (a) in WP-2.96b, judged on the screenshot set; (b) and (c) only if the lining's top reads poorly from above.
+
+**Decided** 2026-12-15 (Niklas, signing off WP-2.96a: "I accept your recommendations for the decisions."). Holds as recommended: (a), the lining built from the seam in WP-2.96b, the headwall at the face as dressing; (b) and (c) only if the lining's top reads poorly from above.
