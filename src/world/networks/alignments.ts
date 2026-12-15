@@ -407,6 +407,7 @@ export function alignmentCorridors(
           ...(seed === null ? {} : { organic: roadOrganic(seed, k, CLASS_PRIORITY[key]) }),
           ...(plain ? { plain } : {}),
           ...(carve ? { carve } : {}),
+          source: { link: k, first: i },
         });
       }
       i = j;

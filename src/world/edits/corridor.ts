@@ -67,6 +67,12 @@ export interface CorridorEdit {
    * before a mouth); absent, the plain runs above.
    */
   carve?: Float64Array;
+  /**
+   * The alignment's points the corridor came from (`alignmentCorridors`): its link and the
+   * record's index of its first point, so the exposure (exposure.ts, WP-2.95b) finds a drawn
+   * road segment's corridor. Absent on corridors of no link's run (a mouth's cone, a test's).
+   */
+  source?: { link: number; first: number };
 }
 
 /** Defaults for a corridor's banks: fill 1 : 1.5, cut 1 : 1, fading out over 10 m. */

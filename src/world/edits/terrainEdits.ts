@@ -88,11 +88,15 @@ export class TerrainEdits {
     other: number;
   };
 
+  /** The road corridors the stack was built from (the banks' exposure reads them, WP-2.95b). */
+  readonly corridors: readonly CorridorEdit[];
+
   constructor(opts: TerrainEditsOptions) {
     this.radius = opts.radius;
     this.layers = new GroundLayers(opts.radius, opts.interiors ?? NO_INTERIORS);
     this.pads = opts.pads ?? [];
     const corridors = opts.corridors ?? [];
+    this.corridors = corridors;
     const mouths = opts.mouths ?? [];
     const bores = opts.bores ?? [];
     corridors.forEach((c, i) => validateCorridor(c, i));
