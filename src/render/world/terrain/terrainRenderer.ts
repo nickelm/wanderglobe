@@ -369,9 +369,9 @@ const LIGHTS_NEAR: [number, number] = [2_000, 6_000];
 export const PREPASS_PUSH = 1e-5;
 /**
  * The albedo (linear) a mouth tile's back faces take (WP-2.97a, D-637): the dark earth of a cut,
- * lit by the sky and a fifth of the sun.
+ * lit by the sky and a third of the sun.
  */
-export const MOUTH_BACK: [number, number, number] = [0.075, 0.06, 0.048];
+export const MOUTH_BACK: [number, number, number] = [0.14, 0.11, 0.08];
 /** And as a share of the vertex's distance from its tile's origin: float32 rounding there. */
 export const PREPASS_ROUNDING = 1e-5;
 /**
@@ -1618,7 +1618,7 @@ export class TerrainRenderer {
       // dark earth of a cut, not the sky behind the hill.
       if (holes && this.mouthBacks)
         lit.assign(
-          select(frontFacing, lit, vec3(...MOUTH_BACK).mul(at.sky.add(at.sunlight.mul(0.2)))),
+          select(frontFacing, lit, vec3(...MOUTH_BACK).mul(at.sky.add(at.sunlight.mul(0.35)))),
         );
       return L.applyAerial(lit, apInscatter, apTransmittance);
     })();

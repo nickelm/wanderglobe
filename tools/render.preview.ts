@@ -2985,6 +2985,8 @@ it('renders preview views', async () => {
   scene.terrain.cuttingBoxesAlways = process.env.CUT_BOXES === '1';
   // MOUTH_BACKS=0: the tiles with openings single-sided, as before WP-2.97a.
   scene.terrain.mouthBacks = process.env.MOUTH_BACKS !== '0';
+  if (process.env.SINGLE_SIDED === '0') scene.terrain.singleSided = false;
+  if (process.env.HOLES === '0') scene.terrain.mouthHoles = false;
   // SYNTH='{"gullies":0}': numbers of the tile kernel's tuning (TILE_SYNTH_TUNING), before the
   // scene's synthesizer is made (WP-2.40's diagnosis switches its components off one by one).
   if (process.env.SYNTH) Object.assign(TILE_SYNTH_TUNING, JSON.parse(process.env.SYNTH));
