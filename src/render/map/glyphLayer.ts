@@ -15,6 +15,8 @@
  *   the paper finish, from the relief's uniforms.
  * - **Bands.** Each mesh's opacity is its band's fade factor, so glyphs fade in and
  *   out with the Continent and Region bands.
+ * - **The rim.** Each glyph also fades out before the globe's rim, by its own height,
+ *   so none stands past the silhouette.
  */
 import {
   BufferAttribute,
@@ -24,8 +26,9 @@ import {
   InstancedBufferGeometry,
   Mesh,
   MeshBasicNodeMaterial,
+  Vector3,
 } from 'three/webgpu';
-import type { Node, UniformNode, Vector3 } from 'three/webgpu';
+import type { Node, UniformNode } from 'three/webgpu';
 import {
   attribute,
   cos,
@@ -37,7 +40,10 @@ import {
   normalFlat,
   normalize,
   sin,
+  smoothstep,
+  sqrt,
   step,
+  uniform,
   varying,
   vec3,
 } from 'three/tsl';
@@ -77,6 +83,10 @@ export const GLYPH_COLORS: Record<GlyphKind, [number, number]> = {
 };
 /** Lift above the terrain under the glyph's center (m), so its base does not sink. */
 const LIFT = 150;
+/** A glyph's height as a share of its width, for the rim fade's margin (the tallest kind's). */
+const RIM_HEIGHT_SHARE = 0.85;
+/** How close to the silhouette line a glyph's top may come, as a share of the radius, before the glyph is gone. */
+const RIM_BAND = 0.02;
 /** View-space light: from the screen's upper left, toward the viewer (as the hillshade). */
 const LIGHT = (() => {
   const v = [-1, 1, 0.8];
@@ -117,6 +127,9 @@ export class GlyphLayer {
   private readonly materials = new Map<string, MeshBasicNodeMaterial>();
   private readonly models = new Map<GlyphKind, GlyphModel>();
   private meshes: Mesh[] = [];
+  /** The camera's unit direction in the planet frame, and the horizon's cosine; per frame. */
+  private readonly eyeDir = uniform(new Vector3(0, 1, 0));
+  private readonly horizonCos = uniform(1);
   /** Glyph kinds hidden by a GUI toggle (settlement glyphs go with the towns toggle). */
   readonly hidden = new Set<GlyphKind>();
 
@@ -163,7 +176,27 @@ export class GlyphLayer {
     const mu = dot(varying(dir), u.sunDirection) as F;
     const lit = daylightNode(albedo.mul(shade), mu, u.nightStrength as F, u.twilightStrength as F);
     m.colorNode = paperFinish(lit, u.finish as F);
-    m.opacityNode = u.bandFade[band];
+    // Fade out toward the globe's rim, each glyph by its own height, so none
+    // stands past the silhouette: the sightline from the camera through the
+    // glyph's top is measured against the planet's own — while it passes
+    // inside the sphere the glyph draws whole, and it is gone by the time the
+    // sightline reaches the silhouette line (the peak icons pass, D-610).
+    const top = float(this.radius)
+      .add(ip.w.mul(u.exaggeration))
+      .add(is.x.mul(RIM_HEIGHT_SHARE))
+      .add(LIFT);
+    const camDist = float(this.radius).div(this.horizonCos);
+    const cosPhi = dot(dir, this.eyeDir);
+    const sinPhi = sqrt(float(1).sub(cosPhi.mul(cosPhi)));
+    const toTop = sqrt(
+      camDist
+        .mul(camDist)
+        .add(top.mul(top))
+        .sub(camDist.mul(top).mul(cosPhi).mul(2)),
+    );
+    const skim = camDist.mul(top).mul(sinPhi).div(toTop).div(float(this.radius));
+    const rim = float(1).sub(smoothstep(float(1).sub(RIM_BAND), float(1), skim));
+    m.opacityNode = u.bandFade[band].mul(varying(rim));
     this.materials.set(key, m);
     return m;
   }
@@ -203,6 +236,9 @@ export class GlyphLayer {
   /** Places the glyphs camera-relative and hides bands that have faded out. */
   update(eye: Readonly<Vec3d>, fade: Record<GlyphBand, number>): void {
     placePlanetCentered(this.group, eye);
+    const d = Math.hypot(eye.x, eye.y, eye.z);
+    this.eyeDir.value.set(eye.x / d, eye.y / d, eye.z / d);
+    this.horizonCos.value = this.radius / d;
     for (const mesh of this.meshes) {
       const band = (mesh.material as MeshBasicNodeMaterial).name as GlyphBand;
       mesh.visible = fade[band] > 0.001 && !this.hidden.has(mesh.userData.kind as GlyphKind);

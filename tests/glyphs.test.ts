@@ -71,6 +71,17 @@ describe('glyph layout', () => {
     }
   });
 
+  it('keeps the Continent set spare and its chains overlapping (the peak icons pass, D-610)', () => {
+    const c = GLYPH_TUNING.continent;
+    // Chains overlap into massifs: the ridge spacing under the narrowest width.
+    expect(c.ridgeSpacing).toBeLessThanOrEqual(c.mountainWidth[0]);
+    expect(c.mountainWidth[1]).toBeLessThanOrEqual(25e3);
+    expect(c.peakWidth[1]).toBeLessThanOrEqual(30e3);
+    // The peak gate rides the band's peak label gate, so a labeled peak has its glyph.
+    expect(c.peakMinImportance).toBeGreaterThanOrEqual(0.58);
+    expect(c.fillMinTall).toBeGreaterThanOrEqual(0.55);
+  });
+
   it('puts forest tokens in the Region band only, with 3 to 7 trees each', () => {
     expect(get('forest', 'continent').count).toBe(0);
     const f = get('forest', 'region');
