@@ -3523,9 +3523,9 @@ Niklas, 2026-12-13, at WP-2.108's sign-off: the road tree rows go entirely (the 
 
 ## Decisions on WP-2.95a, carving by the ground
 
-WP-2.95 split in two (D-585): WP-2.95a carves a road's banks by its ground in the edit stack; WP-2.95b paints what the banks expose. D-585 to D-589 are open.
+WP-2.95 split in two (D-585): WP-2.95a carves a road's banks by its ground in the edit stack; WP-2.95b paints what the banks expose. D-585 to D-589 hold, decided 2026-12-15 at WP-2.95a’s sign-off.
 
-### D-585 · 2026-12-14 · open · WP-2.95 split: the carving first, the exposure after
+### D-585 · 2026-12-14 · holds · WP-2.95 split: the carving first, the exposure after
 
 **Question.** WP-2.95 as written carves the banks by their rock (P-042's table, D-496), bakes an exposure channel, gives each rock its own threshold in the shading (D-493), paints fill as made ground, lets the vegetation read the edited slope, and tones the banks. Is that one package?
 
@@ -3535,7 +3535,9 @@ WP-2.95 split in two (D-585): WP-2.95a carves a road's banks by its ground in th
 
 **Recommendation.** (a), as built and handed over: each half is reviewable in one sitting, and the carving's renders show what the exposure must paint.
 
-### D-586 · 2026-12-14 · open · The carving's figures, and where the rock is read
+**Decided** 2026-12-15 (Niklas, signing off WP-2.95a after checking it on the G14: "It looks good."). Holds as recommended: (a), the split as built.
+
+### D-586 · 2026-12-14 · holds · The carving's figures, and where the rock is read
 
 **Question.** P-042's carving table gives each rock kind its cut face, its fill and its dressing in words; D-496 adds a berm where a cut passes from a cover into bedrock and weathered edges on hard rock. Which figures, and which rock does a bank read?
 
@@ -3545,7 +3547,9 @@ WP-2.95 split in two (D-585): WP-2.95a carves a road's banks by its ground in th
 
 **Recommendation.** (a) now, (b) when WP-2.95b's exposure reads the rock at the bank anyway (one column per side is then free), (d) with the props of phase 2's later packages; not (c), since the faces' figures are the table's and the shading is the place to make them read.
 
-### D-587 · 2026-12-14 · open · The spike check's crease floor against rock faces
+**Decided** 2026-12-15 (Niklas, signing off WP-2.95a after checking it on the G14: "It looks good."). Holds as recommended: (a), the figures as built with the rock read at the centerline; (b), each bank its own rock, comes with WP-2.95b.
+
+### D-587 · 2026-12-14 · holds · The spike check's crease floor against rock faces
 
 **Question.** D-512 holds the spike check's floor at 2 m/m, twice the steepest crease a plain bank draws, and recommends lowering it as the forms soften. A rock face of 65 to 84° breaks the 1 m raster's second difference by several meters a meter at its toe, its benches and its crest, by design. What does the check count?
 
@@ -3555,7 +3559,9 @@ WP-2.95 split in two (D-585): WP-2.95a carves a road's banks by its ground in th
 
 **Recommendation.** (a): the check keeps its meaning everywhere, and the floor follows the design as D-512 intended. Until then the report's spike counts before and after WP-2.95a are read as the faces' creases, not defects.
 
-### D-588 · 2026-12-14 · open · The settle pass with the carving
+**Decided** 2026-12-15 (Niklas, signing off WP-2.95a after checking it on the G14: "It looks good."). Holds as recommended: (a), a floor per bank from its carving; until it is built, the faces’ creases count as spikes in the report.
+
+### D-588 · 2026-12-14 · holds · The settle pass with the carving
 
 **Question.** D-578 (b) settles to each bank's own run until WP-2.95 knows its rock; D-580 turned the pass off in the app (129 s for seed 1983 on the G14) and parked its storage until WP-2.95 brings the rock, when the pass is judged again. Would a repose by rock make it earn its cost?
 
@@ -3567,10 +3573,14 @@ WP-2.95 split in two (D-585): WP-2.95a carves a road's banks by its ground in th
 
 **Recommendation.** (a), with (c) as the fallback if the junctions' creases show once the banks are painted.
 
-### D-589 · 2026-12-14 · open · The exposure channel's form, for WP-2.95b
+**Decided** 2026-12-15 (Niklas, signing off WP-2.95a after checking it on the G14: "It looks good."). Holds as recommended: (a), the settle pass stays off and parked; (c), a local pass at the junctions, is the fallback if their creases show once the banks are painted.
+
+### D-589 · 2026-12-14 · holds · The exposure channel's form, for WP-2.95b
 
 **Question.** D-493 and P-042 want a bank's rock to show by the slope at the edit's own resolution at every level drawn, through a baked exposure channel. The terrain's fragment stage sits on WebGPU's eight storage buffers and has no texture or varying to spare for a new world-wide input. What form does the channel take?
 
 **Options.** (a) Baked pages: the exposure (rock or not, and the rock's kind) on a 2 m raster round every bank, stored with the world like the settle pass's pages, read through a page table (a new binding pair; an estimate of 90 to 175 MB a world raw and a bake of tens of seconds on the G14, by the settle pass's block counts). (b) A layer of each tile: the detail kernel writes the exposure beside the heights at the tile's build, and the material samples it like the tile's other maps (a texture per tile, no world-wide store; a binding freed by packing two of the tile's maps into one). (c) Analytic in the shading: the road tables the fragment stage already reads carry each segment's carve values, and the shading's distance to the road gives the offset into the bank, from which the bank's design slope and rock follow exactly, at every level, with no bake and no new binding.
 
 **Recommendation.** (c) for the banks, since it reads at every level exactly and costs nothing at load; (b) if the junctions and the fills' interplay need the true edited slope rather than each bank's design. (a) only if neither fits the shading's budget.
+
+**Decided** 2026-12-15 (Niklas, signing off WP-2.95a after checking it on the G14: "It looks good."). Holds as recommended: (c), the exposure computed in the shading from the road tables carrying the carve values; (b) if the true edited slope is needed.

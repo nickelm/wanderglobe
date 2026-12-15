@@ -1724,6 +1724,8 @@ Handed over 2026-12-14 on `claude/vigilant-bohr-26kl2c` (generator 30, unchanged
 - **Not verified.** The carving in the browser on a GPU (the GPU twin's test passes on lavapipe, 3.9 mm at most); the edits report on seeds 4, 7 and 27; the load's cost of the rock reads (one rock-function sample per road point at the corridors' build, not timed); the natural ground's rock on the `saga` and `summit` paths, which moved with the rock threshold to WP-2.95b.
 - **Decisions.** D-585 (the split), D-586 (the figures), D-587 (the spike floor), D-588 (the settle pass), D-589 (the exposure's form), all open with recommendations.
 
+**Signed off** 2026-12-15 (Niklas, after checking it on the G14: "It looks good."): as built; D-585 to D-589 hold as recommended. The four 0.54 m steps in the marble cutting stay a known gap; WP-2.95b follows.
+
 ### WP-2.95b Rock exposure, made ground and the banks' tone
 
 Depends on WP-2.95a. D-493, D-589: the exposure channel (the steepest slope of the edited surface within each 2 m texel, so a narrow bank reads as rock at every level); the rocks' `faceDeg` and `talus` in the shader's rock threshold (natural ground too, judged on both); fill as made ground; trees, the canopy shell and the cover reading the edited slope and the disturbance channel; the banks' tone (`docs/visual-style.md`'s lighter fill and darker cut). **Done when:** the material check at zero texels at every level drawn; the natural ground's rock before and after on the `saga` and `summit` paths; the cuttings of WP-2.95a again, with the rock threshold and the banks' tone; `npm run check` passes.
