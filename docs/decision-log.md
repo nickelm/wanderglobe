@@ -4048,3 +4048,55 @@ WP-2.110a splits in two (D-623): the measurement side keeps WP-2.110a with D-623
 **Recommendation.** (a), as built; the rehearsal's T-001 sheet and grid are committed on this branch as the proof.
 
 **Decided** 2026-12-15 (Niklas, signing off WP-2.110a: "Signing off."). Holds as built.
+
+## Decisions on WP-2.97a, the openings overlapped
+
+D-633 records Niklas's split of WP-2.97 (2026-12-15). D-634 to D-637 are open with recommendations.
+
+### D-633 · 2026-12-15 · holds · The joins at a mouth overlapped before they are stitched
+
+**Question.** WP-2.97 as planned (D-499, D-506, D-509) joins the drawn ground to a mouth's seam by stitched patches per seam and per level. Is that the first step, or can the joins be hidden more cheaply?
+
+**Decision** (Niklas, 2026-12-15). WP-2.97 splits. WP-2.97a hides every join between the drawn ground and a portal's fixed geometry by overlap at every level: skirts on the paving's edges, wing walls and footings from model specs in the headwall's style, the terrain's discard kept inside the lining, and the blue strip along a cutting road's edges found and closed. WP-2.97b, the stitched patches as planned, follows only if the overlap, once reviewed, leaves gaps that matter.
+
+**Rationale.** Overlap is a few model pieces and a shading rule, and it covers most of the gap the eye sees at the levels the player is near; the patches are a new mesh path per seam and level. The review of the overlap shows where, if anywhere, the patches are still needed.
+
+### D-634 · 2026-12-15 · open · The paving's kerbs and skirts
+
+**Question.** The sett apron and the cutting's paved floor (the "square plane" Niklas saw) lay on the drawn ground with bare edges: where a level's facets sag under them, their edge stands in the air and the sky shows under it. How does the paving meet the ground?
+
+**What the code does** (`pavedFloor` and `PAVING` in `src/render/world/infra/tunnelKit.ts`). The floor from the face to the cutting's or the apron's outer end is one mesh at the kit's stations: a center strip (setts on the apron, the road's color beyond) to a kerb on each side, 0.35 m wide and 0.25 m high, its inner face 0.1 m inside the cutting box's side, so the box's slot ends against stone; past the kerb a verge to the floor's half-width, and from there a skirt falling 3 m under the floor with a batter of 0.15, round the outer end too; the face end is capped. Measured on the four seeds against the drawn ground of levels 12 to 9 (`tools/joins.preview.ts`; the figures in WP-2.97a's handover): at levels 12 and 11 the skirt's foot lies under the drawn ground everywhere but at three portals of the four seeds, where the true ground falls away beside the mouth; at level 10 it leaves a gap at up to four portals a seed, at level 9 at 3 to 58.
+
+**Options.** (a) As built: kerbs and a 3 m skirt. (b) A deeper skirt (4 to 5 m): closes most of level 9's gaps at the price of more of the skirt seen where a bank falls away beside the cutting. (c) No kerb, the skirt alone: the box's slot then shows along the road's edge at the coarse levels.
+
+**Recommendation.** (a); (b) if the review sees gaps at level 9 from the distances where level 9 is drawn round a mouth (several hundred meters), where a gap of a meter is a few pixels.
+
+### D-635 · 2026-12-15 · open · The hole the terrain opens kept inside the lining (D-620 revisited)
+
+**Question.** D-620 lets the discard reach the seam's hole and 1 m more, at least 15 m. The lining's extrados ended on the seam, thinning to nothing there, so where a level's drawn ground sags under the seam the discard's edge and the lining's back met nowhere: the dark crescent over some linings from above. Where does the lining's back end, and how far does the hole reach?
+
+**What the code does** (`liningSurfaces` in `portalLining.ts`, `mouthOpenReach` and `TUNNEL.archInset` in `networks/tunnels.ts`). The discard's reach is D-620's, unchanged (`mouthOpenReach`, shared by the openings and the kit). The extrados now covers the whole tube from the face to that reach and 0.5 m more (`LINING.coverPast`), not just the seam's patch, its offset rising to the throat rock's clearance (0.75 m, `LINING.roughClear`) over the throat's blend so the rough rock's jitter never pokes through it; it is drawn on every side of the bore, the parts under the hill hidden by the hill. The bore's openings hold their arch 0.15 m under the margin's (`archInset`), so the discard's arched edge falls inside the lining's thickness. `tests/joins.test.ts` checks on sample tunnels that every point of the opening lies inside the extrados.
+
+**Options.** (a) As built: D-620's reach, the lining's back over all of it. (b) D-620's option (b), the hole cut to the seam and 1 m: with the back covering the hole either reach is hidden, and the shorter one discards less; the coarse ground sagging into the bore past the seam is then covered by the back only to the seam's reach. (c) The back ending on the seam as before: the crescent stays.
+
+**Recommendation.** (a): the back costs a few hundred triangles a mouth and makes the discard's extent invisible from outside at every level.
+
+### D-636 · 2026-12-15 · open · Wing walls and the headwall's footings
+
+**Question.** The headwall's sides and feet stand on the drawn ground; where a coarser level sags beside or under them, the sky shows past their ends. What covers them?
+
+**What the code does** (`src/data/models/tunnel-wingwall.json`, `tunnel-headwall.json`, `wingWallPlacement` and `WING` in `tunnelKit.ts`). A new spec, `tunnel-wingwall`, in the headwall's masonry: a wall 0.45 m thick and 6 m long falling from 6 m to 3.1 m high with a coping and an end pier, its foot 5 m under the floor; one stands at each side of every seamed portal, against the headwall's outer pilaster (tucked 0.4 m into it), splayed 30° out from the face, lit as the outdoors. The headwall's jambs and pilasters reach 5 m under the floor (a meter before). On the four seeds the footings meet the drawn ground at every sample at levels 12 and 11, and at 99.7 to 99.9% at level 10.
+
+**Options.** (a) As built. (b) Wing walls only where the drawn ground at a level falls more than a figure below the headwall's corner, so most mouths keep their bare face; another rule per level, and a mouth would change its look as its level changes. (c) Return walls along the cutting's banks to the cut's end: more masonry, and the cuttings' banks are the ground's own by D-456.
+
+**Recommendation.** (a), judged on the renders (`tools/out/wp297a/`): the wings read as a portal's ordinary masonry and hide the corners at every level.
+
+### D-637 · 2026-12-15 · open · The blue strip: the cutting's boxes shut at the finest level, and the mouths' back faces as earth
+
+**Question.** A blue strip ran along the cutting road's edges (Niklas, 2026-12-15). What is it, and how is it closed?
+
+**What the code does.** The cause: the cutting's discard box (D-456) is as wide as the throat, half the bore plus 0.3 m (4.3 m on a local road), while the paving is 4.5 m from the axis and the finest level's 3 m facets carry the banks' foot inside 4.3 m; so the box cut the drawn bank into a vertical slot over the paving's edge, and the terrain, drawn one-sided, showed the sky (the dark blue under the horizon) through it. At coarser levels the box cut wedges out of the hill's flank the same way. Now (`updateOpenings` in `terrainRenderer.ts`, `OPENING.cuttingCoarse`): a cutting's box past the face opens only where the drawn ground's error at its ends reaches 0.25 m, which the finest level's does not, so at level 12 only the face's box opens and the banks stand whole on the paving; at coarser levels, where the chords hump over the road, the boxes open as before. The kerb hides a slot up to 0.25 m. The tiles drawn with openings draw their back faces too (`mouthBacks`), shaded as the dark earth of a cut (`MOUTH_BACK`, albedo 0.14, 0.11, 0.08, lit by the sky and a third of the sun), so any slot left shows earth instead of sky where the view through it meets the hill's underside. Where a coarser level's ground humps over the paving and the view looks down and outward through the box's hole, it passes over the kerb and the skirt into the space under the hump, where no surface is, and still meets the sky's color below the horizon: on seed 1983's portal 46 from 30 m above at level 10 the strip is a third smaller than before (2,059 pixels against 3,075 of 518,400) but not gone; only geometry standing in that space at that level, which the stitched patches are, closes it. `?cutBoxes=1` opens every box as before; `?mouthBacks=0` leaves the back faces out (both also in the render preview: `CUT_BOXES=1`, `MOUTH_BACKS=0`).
+
+**Options.** (a) As built. (b) Every box kept open and only the back faces drawn: the slots stay, dark instead of blue. (c) The box narrowed to the paving's inner kerb at the finest level: the slot moves behind the kerb, but the box's width is what clears the throat's airspace at the coarse levels (D-456). (d) The boxes past the face shut at every level: no slot and no strip anywhere, but at the coarse levels, several hundred meters off, the drawn hill humps over the cutting's road and buries the paving short of the portal, as before WP-2.83a.
+
+**Recommendation.** (a). At level 12 the slot is gone except over the face's box, where the kerb covers all but a few at most 0.6 to 0.8 m high; at levels 11 to 9 the slots are earth-colored where the view meets the hill's underside, up to several meters high where a coarse level's hill humps over the road, and a strip of the sky's color remains where the view passes under the hump; both only the stitched patches (WP-2.97b) remove, or (d) at the price of the buried road.
