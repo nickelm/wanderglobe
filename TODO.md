@@ -215,6 +215,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - WP-2.83 to WP-2.84: `wp-2.83-interiors`, the tunnels' interiors — the floors' kit layers, the interior dressing, and the observer's underground collision riding along (Niklas, 2026-12-10, after the WP-2.82 handover), 2026-12-10.
 - D-583, D-584: `wp-2.6-map`, the paths' crossings' water off the carved ground (open decision) and the paths on the map, 2026-12-14.
 - D-590 to D-594: `claude/vigilant-bohr-26kl2c`, rock exposure, made ground and the banks' tone (WP-2.95b, D-589), 2026-12-15.
+- P-046, WP-2.110, D-595 to D-609: `claude/inspiring-cori-4eo8l2`, the art convergence loop: an autonomous rendering track toward the accepted concept paint-overs, parallel to phase 3 (Niklas, 2026-12-14), 2026-12-15.
 
 ## Known Gaps
 
