@@ -3584,3 +3584,45 @@ WP-2.95 split in two (D-585): WP-2.95a carves a road's banks by its ground in th
 **Recommendation.** (c) for the banks, since it reads at every level exactly and costs nothing at load; (b) if the junctions and the fills' interplay need the true edited slope rather than each bank's design. (a) only if neither fits the shading's budget.
 
 **Decided** 2026-12-15 (Niklas, signing off WP-2.95a after checking it on the G14: "It looks good."). Holds as recommended: (c), the exposure computed in the shading from the road tables carrying the carve values; (b) if the true edited slope is needed.
+
+WP-2.95b paints what WP-2.95a's banks expose (D-589 (c)). D-590 to D-593 are open, 2026-12-15.
+
+### D-590 · 2026-12-15 · open · The exposure's stand-in for the ground beside the road
+
+**Question.** D-589 (c) computes a bank's slope, cut or fill and rock face in the shading from the road's own design: the pixel's distance from the road gives its offset into the bank, and the bank's shape follows from the carve values and the corridor's shoulder record. But the shoulder's shape depends on the unedited ground at the pixel (where the bank meets it), which the fragment stage does not have: it has the drawn, edited height. What stands in for it?
+
+**What the code does.** `src/world/edits/exposure.ts` and its WGSL twin in `exposureTables.ts` take the ground beside the road as a plane across it through the centerline's unedited ground (the alignment's own ground per point, interpolated along the segment). On a cut through a cover, the one bank whose shape moves with the ground over it (the rockhead is the ground less the cover), the plane's cross slope is fit so that the bank's height at the pixel is the drawn height (`crossSlope`: ten bisection steps over ±2, a 5 cm tolerance, the slope nearest zero where several fit, and 1 m past the drawn height where that fits as well). Elsewhere the face is the design's whatever the ground, and the plane passes 1 m over the drawn height on a cut (under it on a fill, `EXPOSURE.margin`), or through the centerline's ground where that is further. Cut or fill go by the bank's depth under that ground, and the slope counts only where the bank stands 2 to 20 cm off it. On level ground and on a uniformly sidelong road the twin gives the stack's own slope (`tests/exposure.test.ts`: a granite cut, a fill, a cover over basalt on ground rising 0.3 across the road, within 10% on 90% of its bank). Measured on the benchmark sites (WP-2.95b's handover): the soil left on steep edited ground falls by 85% at every level; the fit everywhere did worse at level 9 (8,540 m² against 5,272), because there the drawn height is the mesh's interpolation and the fit chases its error. What it cannot see: ground that is not a plane across the road (a cut through a spur, a hollow beside it; most of what remains at `rock-volcanic`), a cover cut standing within a few hundredths of its threshold (`rock-glacial`'s till at 0.38 to 0.44 against 0.40), and, past a crest where the ground falls away, a band of the bank's width at the margin's height that takes the bank's material (the report's `over`, about 30,000 m² of the 185,000 m² of steep edited ground, with the rock faces' benches, which are rock but level).
+
+**Options.** (a) As built: the plane through the centerline's ground, fit to the drawn height on cover cuts, a margin over it elsewhere. (b) D-589's fallback: a layer of each tile written by the detail kernel beside the heights, the true edited slope and the bank's class per vertex (the kernel knows the unedited height), read in the shading as the tile's other maps; a binding freed by packing two maps. (c) The ground beside the road carried per point and side: the alignment's corridor build samples the unedited ground at the two banks' crests or toes (two more values a point, near at hand where `Carver` reads the rock) and the shading interpolates across the bank, with the fit only past them.
+
+**Recommendation.** (a) now; (c) if the renders on a GPU show cuts through spurs as soil, since it needs no binding; (b) only if the junctions, where two corridors' banks blend, need the true slope. The cost: three evaluations of the shoulder per bank pixel, fourteen on a cover cut (the fit's eleven), unmeasured on the G14.
+
+### D-591 · 2026-12-15 · open · The rock threshold by rock
+
+**Question.** D-493 and P-042 want the rocks' `faceDeg` and `talus` in the shader's rock threshold, on natural ground too. The shading turned ground to rock from one slope for every rock (0.52, about 27°, to a face at 1.2). By how much should the rock move it?
+
+**What the code does.** Where the pixel's rock is known (the strata word's unit, `RockPaint.kindAt`; the sea floor and worlds without a record keep the old figures) the slope at which rock begins is 0.52 · √talus (`ROCK_PROFILES`' talus, 1 for no rock), and the face is whole at the lesser of 1.2 and 0.9 · tan faceDeg (`rockBare`, `rockFaceFull` in `exposure.ts`). So the hard rocks (granite, quartzite, limestone, basalt, talus 1.5 to 1.6) bare from about 0.64 (33°) where they bared from 0.52 (27°), and keep the face at 1.2; schist, slate and tuff sit near the old figures; shale and alluvium (talus 0.6) bare from 0.40 (22°) and are a face by 0.63, evaporite and dune sand from 0.37 to 0.39, till and ash fall from 0.44 to 0.47 with the face by 0.76. The vegetation's patches and the snow keep their own rules. `byRock` (a uniform) switches it off.
+
+**Options.** (a) The square root of talus, as built (γ = 0.5): about 5° either way. (b) The talus itself (γ = 1): shale's slopes bare from about 17°, hard rock's from 40°: a stronger reading of the geology, much more rock on shale hills and much less on granite. (c) Only the banks read their rock; natural ground keeps the one threshold (γ = 0 off the banks).
+
+**Recommendation.** (a): the `saga` and `summit` frames before and after show the hills' rock moved a little, not re-mapped; (b) if Niklas wants the rock kinds to read from afar.
+
+### D-592 · 2026-12-15 · open · The vegetation on the banks
+
+**Question.** WP-2.95a's renders showed trees on a cut's crest leaning over the face, since the trees read the unedited ground. How far do the banks clear the trees, the canopy shell and the ground cover?
+
+**What the code does.** `InfraScene.setExposure` adds a clearing (unpaved, as a road's own) along every carved segment out to the corridor's half-width, its bank's reach (the larger of the two ends': the face's or the fill's run to the ground, the crest's rounding and the shoulder's warp) and 4 m past the crest (`EXPOSURE.crown`). The mesh trees and impostors (`forestLayer`), the canopy shell's lanes (`isClear`) and the ground cover (`clearTester`) read it; the grass carpet and the buildings keep to the paved clearings. In the shading the forest floor's cover fades by the bank's exposure, so the bank is not drawn as forest floor. The clearing is the larger end's, so on a sidelong road the downhill side is cleared as far as the uphill one.
+
+**Options.** (a) As built: a clearing to the crest and 4 m. (b) Per side: the clearing as two half-widths, each its own bank's reach (a second capsule a segment, or the clearing test reading the side). (c) Trees allowed on fills older than a few decades (the corridor's age) and on cover cuts' upper slopes, thinned rather than cleared.
+
+**Recommendation.** (a) now, (b) with D-590 (c) when the ground beside the road is carried per side, (c) with the game's later scenery.
+
+### D-593 · 2026-12-15 · open · Each bank its own rock (D-586 (b))
+
+**Question.** D-586 (b) holds: each bank reads its own rock, with WP-2.95b, if the exposure reads the rock at the bank anyway. Does it?
+
+**What the code does.** No: the exposure needs no rock read of its own. The face's color comes from the rock paint, which already reads the geological record at the drawn surface per pixel, so a cutting whose banks stand in two rocks shows two colors today. What the centerline read still decides for both banks is the shape (the run, the benches, the berm and the rockhead) and so where the rock face ends and the cover begins.
+
+**Options.** (a) Build it as D-586 (b) says: the `Carver` reads each side at its own bank's middle height, seven more values a point and side (the organic spline segment's words from 37 to 51, the GPU's 34 to 48; the exposure block from 24 to 40 floats a segment), the shape and the exposure each side's. (b) Defer it to a package of its own after WP-2.96, with D-590 (c), since both carry values per side. (c) Leave it: the colors are each side's already, and the shapes differ only where a contact runs along the road.
+
+**Recommendation.** (b): it doubles the carving's per-point store for a case the benchmark sites do not show (none of the nine rock sites has two rocks across its cut), and it goes best with D-590 (c)'s per-side ground.
