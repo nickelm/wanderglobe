@@ -194,8 +194,10 @@ export class CloudLayer implements WeatherField {
   readonly time = uniform(0);
   /** Multiplies the prevailing winds that carry the clouds. */
   readonly windScale = uniform(1);
-  /** How much sunlight the thickest cloud blocks. */
-  readonly shadowStrength = uniform(0.94);
+  /** How much sunlight the thickest heap blocks. */
+  readonly shadowStrength = uniform(0.75);
+  /** How much sunlight a closed deck blocks: deeper than a heap's, and pinned so by the volumetrics test. */
+  readonly deckStrength = uniform(0.94);
   /** 1 while cloud can be near the camera: the shadow reads nothing otherwise. Set by `update`. */
   readonly cloudy = uniform(0);
   /**
@@ -444,7 +446,8 @@ export class CloudLayer implements WeatherField {
         const density = mix(heaps, deck, column.deck);
         const depth = density.mul(column.thickness).mul(HEAP_SHADOW).mul(min(slant, 2.5));
         const under = smoothstep(level.add(150), level.sub(150), height).toVar();
-        const shade = float(1).sub(exp(depth.negate())).mul(this.shadowStrength).mul(under);
+        const strength = mix(this.shadowStrength, this.deckStrength, column.deck);
+        const shade = float(1).sub(exp(depth.negate())).mul(strength).mul(under);
         // How closed and how deep: 0.4 under a deck of 1 km, 1 under a storm tower.
         const overcast = column.cover
           .mul(column.fill)
