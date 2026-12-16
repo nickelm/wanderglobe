@@ -4267,7 +4267,7 @@ the rest as it stands.
 
 ## Decisions on WP-2.101b, the baked pages and the moved materials
 
-### D-654 · 2026-12-16 · open · The forest cleared under a bridge's footprint
+### D-654 · 2026-12-16 · holds · The forest cleared under a bridge's footprint
 
 **Question.** Niklas (2026-12-16, at WP-2.101a's sign-off): at seed 1983's `arches-a` (lat 1.846, lon 131.642) tree foliage grows inside the stone arches and pokes out through the span. The forest is cleared along a road's line and its clearing, but a bridge carries no clearing of its own: the trees below a valley bridge grow from the valley floor up to and through its piers and deck. What should keep them off?
 
@@ -4277,7 +4277,9 @@ the rest as it stands.
 
 **Recommendation.** (a). It is the practical fix (CLAUDE.md, _Practical first_): one rule, no heights to test per tree, and a bridge reads as the work it is — a valley bridge stands in its own cleared strip as the roads do. (b) is the refinement if a high viaduct over a forest looks bare: it keeps the trees whose crowns cannot reach the deck.
 
-### D-655 · 2026-12-16 · open · The octave fade by the smallest stretch: judged on renders, not built
+**Decided** 2026-12-16 (Niklas, signing off WP-2.101b: "I tried it. All looks good, trees are not there in the roadway. … Signing off; please proceed! Excellent work."). Holds as recommended.
+
+### D-655 · 2026-12-16 · holds · The octave fade by the smallest stretch: judged on renders, not built
 
 **Question.** D-648 (holds) recommends dividing the render detail's octave fade by the smallest stretch only if a pinch at its bound visibly shimmers in renders from the road. Does it?
 
@@ -4287,7 +4289,9 @@ the rest as it stands.
 
 **Recommendation.** (b): nothing shimmers in the stills, and the review place _A pinch at its bound, at walking height_ (`?deform=pinch&deformAt=1.8375,131.6690`) lets Niklas walk over it; build (a) only if the ground crawls there.
 
-### D-656 · 2026-12-16 · open · What layer 0 still leaves where it was
+**Decided** 2026-12-16 (Niklas, signing off WP-2.101b: "I tried it. All looks good, trees are not there in the roadway. … Signing off; please proceed! Excellent work."). Holds as recommended. Niklas walked the pinch at its bound and raised nothing.
+
+### D-656 · 2026-12-16 · holds · What layer 0 still leaves where it was
 
 **Question.** D-646 (holds) moves the materials, forest, strata and zones and the runtime readers with WP-2.101b, the lake left where it was. Building it showed a few more places where the ground is read at the drawn point. Which of them should move, and when?
 
@@ -4297,7 +4301,9 @@ the rest as it stands.
 
 **Recommendation.** (a) now, (b) with WP-2.103, where the moved ground first reaches a world; judge it then from 2 to 8 km on the bench sites.
 
-### D-657 · 2026-12-16 · open · How a baked page travels to the GPU
+**Decided** 2026-12-16 (Niklas, signing off WP-2.101b: "I tried it. All looks good, trees are not there in the roadway. … Signing off; please proceed! Excellent work."). Holds as recommended.
+
+### D-657 · 2026-12-16 · holds · How a baked page travels to the GPU
 
 **Question.** D-544 asks for baked displacement pages for the fields no brush draws (a river's meander, a valley's sway). Where do the pages live on the GPU?
 
@@ -4306,3 +4312,5 @@ the rest as it stands.
 **Options.** (a) As built: one list, one code path, one check; the cost is the copy per anchor. (b) A page pool on the GPU (a storage buffer of pages indexed by the records), copied once per page. (c) Pages as textures, the bilinear read in hardware.
 
 **Recommendation.** (a) until a producer bakes pages over more than a few kilometers or many anchors (WP-2.106's river valleys); then (b), which keeps the WGSL's read the same.
+
+**Decided** 2026-12-16 (Niklas, signing off WP-2.101b: "I tried it. All looks good, trees are not there in the roadway. … Signing off; please proceed! Excellent work."). Holds as recommended. The G14 on mains power (15 builds, medians, levels 8 / 10 / 12): an edited tile without records 1.49 / 1.23 / 1.24 ms in one run and 1.16 / 1.07 / 1.08 ms in the next, so the run-to-run noise (up to 25%) is larger than the 3% bound; with the stress set over the tile 2.53 / 1.47 / 1.46 ms against that run's 1.16 / 1.07 / 1.08, the worst case of every brush over one tile. No pre-layer-0 baseline was run on the G14; the bound stays unresolved and is judged again when WP-2.103 puts records into worlds.

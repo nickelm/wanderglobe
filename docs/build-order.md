@@ -1921,6 +1921,8 @@ Depends on WP-2.101a. D-544, D-646, D-648: the baked displacement pages for gene
 
 **Review places** (seed 1983, L in the world view or `?seed=1983&goto=review:n`): the stone arches from the road and from afar; a push at its bound from 300 m and a pinch at walking height, both after loading with the `?deform=` switch their line names.
 
+**Signed off** 2026-12-16 (Niklas: "I tried it. All looks good, trees are not there in the roadway. … Signing off; please proceed! Excellent work."): D-654 to D-657 hold; the G14's cost runs are in D-657. The grey shape along the arches in the headless renders does not show in the app. Two notes went to TODO's _Known Gaps_: why `arches-a` is a valley bridge at all, and the rivers' rework (parked for the water discussion).
+
 ### WP-2.102 Detail-preserving strict edits
 
 Depends on WP-2.92. D-535, D-546: the low and high bands per kernel component at each operator's cutoff, detail retention `κ` per operator in both twins, `κ = 0` in pinned cores; Poisson blending for the settle residual's raster. **Done when:** the benchmark cuttings, a road's running surface and the town pad before and after; the high-band energy on formations equal to `κ` times the ground's beside them; the planar-core and zero-gap checks unchanged; `npm run check` passes.
