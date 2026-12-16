@@ -307,7 +307,7 @@ describe('the router on the drawn ground (WP-2.112)', () => {
       },
       synthesizeGround: (ks) =>
         Promise.resolve(ks.map(() => ({ height: new Float32Array(1), cover: new Uint8Array(1) }))),
-      profile: (plan, tiles) => {
+      profile: (_plan, tiles) => {
         expect(tiles.every(([, t]) => t.cover === undefined)).toBe(true);
         return Promise.resolve(alignLink(road, ridge, R));
       },
