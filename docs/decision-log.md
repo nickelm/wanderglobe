@@ -4037,6 +4037,8 @@ WP-2.110a splits in two (D-623): the measurement side keeps WP-2.110a with D-623
 
 **Decided** 2026-12-15 (Niklas, signing off WP-2.110a: "Signing off."). Holds as recommended: the horizon within 2% of the height after the shift, the edge maps' correlation at least 0.5.
 
+_Measured 2026-12-16 (D-651's sample)._ The figures cannot be satisfied on hazy or flat-water scenes: each still fails its own horizon check — its strongest edge row 187 px (moorland), 37 px (beach) and 255 px (cloud-forest) from its mask-median horizon against the 21 px gate — so alignment certifies fidelity only where the skyline is flat, and the correlation floors at 0.44–0.46 on the flat-water shots (reproduced twice on beach; the miss lives in the ground region, the sky correlating at 0.72). Parked for the per-zone era, when concept-judged targets on these shots become load-bearing: the horizon against the still's own skyline envelope (the mask's p10–p90 band plus a margin) instead of its median, the still-fails-itself control as the acceptance test, and a texture line in the paint-over prompts (the ground's speckle, the water's sparkle) against the correlation floor. The diagnostic that measured this (`tools/artloop/alignDiag.preview.ts`, replicating the locked steps and drawing the rows they crown) lives on the art loop's branch. alignment.ts's header names D-624 for the figures — stale; the figures are this entry's, and the one-line fix to the locked file goes with the revision when it comes.
+
 ### D-627 · 2026-12-15 · holds · The comparison sheets: what one shows, and where they live
 
 **Question.** What does the review of one iteration look at, and how do the sheets reach Niklas without `main` growing every iteration (D-608)?
@@ -4315,7 +4317,7 @@ the rest as it stands.
 
 **Decided** 2026-12-16 (Niklas, signing off WP-2.101b: "I tried it. All looks good, trees are not there in the roadway. … Signing off; please proceed! Excellent work."). Holds as recommended. The G14 on mains power (15 builds, medians, levels 8 / 10 / 12): an edited tile without records 1.49 / 1.23 / 1.24 ms in one run and 1.16 / 1.07 / 1.08 ms in the next, so the run-to-run noise (up to 25%) is larger than the 3% bound; with the stress set over the tile 2.53 / 1.47 / 1.46 ms against that run's 1.16 / 1.07 / 1.08, the worst case of every brush over one tile. No pre-layer-0 baseline was run on the G14; the bound stays unresolved and is judged again when WP-2.103 puts records into worlds.
 
-### D-651 · 2026-12-16 · open · The twelve drifted paint-overs: a sample re-paint decides the re-pass
+### D-651 · 2026-12-16 · holds · The twelve drifted paint-overs: a sample re-paint decides the re-pass
 
 **Question.** Twelve of the 22 regression paint-overs sit too far off their shots to be measured against (D-650). Does a fresh paint-over over a freshly rendered still hold alignment, and does the full re-pass of the twelve follow?
 
@@ -4324,6 +4326,8 @@ the rest as it stands.
 **Options.** (a) The sample: paint the three (the strict sections of the regenerated `gemini-prompts.md`, on the branch worktree), import through `concept.import.mjs`, measure alignment; if all three align, the full re-pass of the twelve follows, and if they hold their offsets, the prompt needs per-shot notes. (b) The full re-pass at once. (c) Leave the twelve on the without-concept rule until per-zone tuning needs their concepts.
 
 **Recommendation.** (a): the three cover both failure modes and cost an hour of painting; their measured alignment closes this entry.
+
+**Decided** 2026-12-16 (Niklas, choosing the change-size rule): the sample ran — three fresh paints over fresh full-size stills, imported and measured — and the paints hold the frame while the horizon figure cannot. Each still fails its own check: its strongest edge row sits 187 px (moorland), 37 px (beach) and 255 px (cloud-forest) from its own mask-median horizon, against the 21 px gate, so no faithful paint can pass on hazy or flat-water scenes; the paints crown the scenes' visual boundaries (beach's sea horizon at 5 px, both moorland generations crowning the same row), and the one painter-side signal is the new moorland paint's smoothed heath (edge correlation 0.300 against the old paint's 0.666 — a texture line in the prompt recovers it when paints are next made). The flat-water correlation floor reproduced exactly (0.45 twice, the miss entirely in the ground region). The D-650 drift figures were half-size pixels — the regression ran at 1280 × 540 — and full-size stills double them exactly; fresh sky masks are byte-identical across renders, and the color stills differ only by zero-mean grain (band ΔE below 0.001 against gates of 1–3), so the stills never moved. The twelve stay on the without-concept rule (D-650); the horizon figure's revision is parked in D-626 for the per-zone era, with the diagnostic that settled it (`tools/artloop/alignDiag.preview.ts`, its overlay sheets on the task's branch).
 
 ### D-652 · 2026-12-16 · holds · WP-2.110e is a thin, local, single-machine runner
 

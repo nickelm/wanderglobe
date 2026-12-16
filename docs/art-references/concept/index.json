@@ -730,6 +730,83 @@
       "source": "wetland-walk--strict.jpeg",
       "width": 2560,
       "height": 1080
+    },
+    {
+      "shot": "beach-vista",
+      "variant": "biome",
+      "file": "beach-vista--biome--2.webp",
+      "date": "2026-12-16",
+      "status": "accepted",
+      "notes": "",
+      "source": "beach-vista--biome.jpeg",
+      "width": 2560,
+      "height": 1080
+    },
+    {
+      "shot": "beach-vista",
+      "variant": "dressed",
+      "file": "beach-vista--dressed--2.webp",
+      "date": "2026-12-16",
+      "status": "accepted",
+      "notes": "",
+      "source": "beach-vista--dressed.jpeg",
+      "width": 2560,
+      "height": 1080
+    },
+    {
+      "shot": "beach-vista",
+      "variant": "strict",
+      "file": "beach-vista--strict--2.webp",
+      "date": "2026-12-16",
+      "status": "accepted",
+      "notes": "",
+      "source": "beach-vista--strict.jpeg",
+      "width": 2560,
+      "height": 1080
+    },
+    {
+      "shot": "cloud-forest-vista",
+      "variant": "biome",
+      "file": "cloud-forest-vista--biome--2.webp",
+      "date": "2026-12-16",
+      "status": "accepted",
+      "notes": "",
+      "source": "cloud-forest-vista--biome.jpeg",
+      "width": 2560,
+      "height": 1080
+    },
+    {
+      "shot": "cloud-forest-vista",
+      "variant": "strict",
+      "file": "cloud-forest-vista--strict--2.webp",
+      "date": "2026-12-16",
+      "status": "accepted",
+      "notes": "",
+      "source": "cloud-forest-vista--strict.jpeg",
+      "width": 2560,
+      "height": 1080
+    },
+    {
+      "shot": "moorland-vista",
+      "variant": "dressed",
+      "file": "moorland-vista--dressed--2.webp",
+      "date": "2026-12-16",
+      "status": "accepted",
+      "notes": "",
+      "source": "moorland-vista--dressed.jpeg",
+      "width": 2560,
+      "height": 1080
+    },
+    {
+      "shot": "moorland-vista",
+      "variant": "strict",
+      "file": "moorland-vista--strict--2.webp",
+      "date": "2026-12-16",
+      "status": "accepted",
+      "notes": "",
+      "source": "moorland-vista--strict.jpeg",
+      "width": 2560,
+      "height": 1080
     }
   ]
 }
