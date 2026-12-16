@@ -1,4 +1,50 @@
 {
   "description": "The review places (D-643): sites a package's handover asks to look at, listed in the Places panel (L) as `Review: <package> \u2014 <name>` for the world of their seed, newest package first, and reached by ?goto=review:n. One entry per site: seed, package, date, name, look (what to look at) and one pose: eye (lat, lon, height over the drawn ground, heading, pitch; degrees and m), cam (the free camera's cam=: lat,lon,altitude,heading,pitch,fov) or place (another place as ?goto= names it). See src/app/reviewPlaces.ts.",
-  "places": []
+  "places": [
+    {
+      "seed": "4",
+      "package": "WP-2.112",
+      "date": "2026-12-16",
+      "name": "arches-a: the valley without its arches",
+      "look": "Seed 4's benchmark valley bridge, 2.6 km of arches 200 m high on link 17, is gone: routed over the drawn ground, the road keeps to the valley side, with 614 m of arches 45 m high left where it crosses a side valley.",
+      "cam": "-22.60,76.5615,4000,0,-25,50",
+      "view": "cam-noon"
+    },
+    {
+      "seed": "7",
+      "package": "WP-2.112",
+      "date": "2026-12-16",
+      "name": "arches-a: the road on the ground",
+      "look": "Seed 7's 5.3 km of arches 152 m high on link 474 are gone; the road follows the ground with a few short arches under 130 m.",
+      "cam": "-35.37,166.2037,2300,0,-12,50",
+      "view": "cam-noon"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.112",
+      "date": "2026-12-16",
+      "name": "link 259: a long viaduct on a forced climb (D-670)",
+      "look": "New: 9.7 km of arches up to 173 m high on a mountain road whose forced line climbs faster than the class and a bore can hold; the profile rides high at its grade toward the bore. Open in D-670: how the router should price a sustained over-grade climb.",
+      "cam": "-26.84,100.092,1900,0,-12,50",
+      "view": "cam-noon"
+    },
+    {
+      "seed": "4",
+      "package": "WP-2.112",
+      "date": "2026-12-16",
+      "name": "link 30: arches at the foot of a steep climb (D-670)",
+      "look": "New: 1.9 km of arches 46 m high on a great road climbing 9.2% over 4.3 km where its class holds 8%; the design keeps 8% from the foot, so it stands on arches below and cuts above.",
+      "cam": "-10.43,73.0058,2500,0,-12,50",
+      "view": "cam-noon"
+    },
+    {
+      "seed": "27",
+      "package": "WP-2.112",
+      "date": "2026-12-16",
+      "name": "arches-a: still under the hanging lake (D-670)",
+      "look": "Unchanged: the crossing takes a drawn lake's level of 1,012 m where the hillside falls from 930 to 570 m, so the deck stands on the lake and 3.4 km of arches run down the slope. Routing on the drawn ground does not move the line; the lake is for the water discussion.",
+      "cam": "-4.423,146.3093,1431,243.7,-13.1,50",
+      "view": "cam-noon"
+    }
+  ]
 }
