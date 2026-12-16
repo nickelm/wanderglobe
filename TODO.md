@@ -234,6 +234,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - D-583, D-584: `wp-2.6-map`, the paths' crossings' water off the carved ground (open decision) and the paths on the map, 2026-12-14.
 - WP-2.110e, D-628 to D-632: `wp-2.110e-runner`, the art loop's runner side — the gates runner, the path check, the queue, journal, taste and performance-log formats, the supervisor, the loop's configuration and account (WP-2.110, P-046, D-595 to D-609; starts when the measurement side lands), 2026-12-15.
 - D-669 to D-671: `claude/vigilant-bohr-26kl2c`, routing on the drawn ground (WP-2.112), 2026-12-16.
+- D-672 to D-674: `claude/vigilant-bohr-26kl2c`, the objects' shadows at every tier of the quality governor (superseding D-361), 2026-12-16.
 
 ## Known Gaps
 
