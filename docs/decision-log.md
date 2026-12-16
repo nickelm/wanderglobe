@@ -4159,7 +4159,7 @@ D-638 records the split of WP-2.98 and Niklas's direction of 2026-12-16. D-639 t
 
 **Decided** 2026-12-16 (Niklas, signing off WP-2.98a: "Agree with your recommendations. The bridges look great. I see no problems anymore."). Holds as recommended.
 
-### D-642 · 2026-12-16 · open · The tab that hangs on close: what the page lets go of when it closes
+### D-642 · 2026-12-16 · holds · The tab that hangs on close: what the page lets go of when it closes
 
 **Question.** Since about 2026-12-14 the tab hangs when Niklas closes it (Windows, Chrome, an RTX GPU, `npm run dev`, seed 1983 at `?goto=tunnel:0`), and only closing the browser ends it. What holds the close up, and what should the page do when it closes?
 
@@ -4170,3 +4170,5 @@ D-638 records the split of WP-2.98 and Niklas's direction of 2026-12-16. D-639 t
 **Options.** (a) As built, and Niklas on the laptop: when the tab hangs, Chrome's task manager (Shift+Esc) names the process at full load — the tab (its main thread), the GPU process, or a dedicated worker — and `chrome://crashes` and the console's last lines (`?dev`, Preserve log) say what ran. (b) If it is the tab: a performance recording of the minute before the close, to find the task that does not end. (c) If it is the GPU process: the same at `?detail=0` and at `?align=0`, to tell the detail kernel and the roads' work from the rest.
 
 **Recommendation.** (a), then (b) or (c) by what the task manager shows.
+
+**Decided** 2026-12-16 (Niklas, on the G14: "the tab closes cleanly now"). Holds as recommended.
