@@ -223,6 +223,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - WP-2.83 to WP-2.84: `wp-2.83-interiors`, the tunnels' interiors — the floors' kit layers, the interior dressing, and the observer's underground collision riding along (Niklas, 2026-12-10, after the WP-2.82 handover), 2026-12-10.
 - D-583, D-584: `wp-2.6-map`, the paths' crossings' water off the carved ground (open decision) and the paths on the map, 2026-12-14.
 - WP-2.110e, D-628 to D-632: `wp-2.110e-runner`, the art loop's runner side — the gates runner, the path check, the queue, journal, taste and performance-log formats, the supervisor, the loop's configuration and account (WP-2.110, P-046, D-595 to D-609; starts when the measurement side lands), 2026-12-15.
+- WP-2.98a, WP-2.98b, D-638 to D-642: `claude/vigilant-bohr-26kl2c`, the contact seams overlapped before they are stitched — abutments, piers, retaining walls, steps and foundations (WP-2.98, after WP-2.97a's approach), and the tab that hangs on close, 2026-12-16.
 
 ## Known Gaps
 
