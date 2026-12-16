@@ -17,7 +17,9 @@
  * the routed line and the ground along it, for tools/profile.preview.ts), ROUTER_GROUND=1 (the
  * profile reads the router's level-5 ground, as generator 27 did, not the drawn ground at the
  * plan's points, WP-2.93a), PROFILE_DETAIL=0 (the profile reads the level-6 data without the
- * render detail, for D-560's comparison).
+ * render detail, for D-560's comparison), ROUTER_DETAIL=0 (the roads route over the level-6 data
+ * without the render detail, D-667's variant), ROUTER_LEVEL5=1 (the roads route over the level-5
+ * relief, as generator 32 did, WP-2.112).
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { deserialize, serialize } from 'node:v8';
@@ -58,9 +60,11 @@ import { groundCover, tileHeightSampler } from '../src/world/networks/tileHeight
 import {
   drawnGroundSampler,
   drawnLakeSampler,
+  drawnRouterGround,
   drawnTileOf,
   regroundPlan,
   renderDetailNoise,
+  ROUTER_GROUND,
 } from '../src/world/networks/fineGround';
 import { CROSSING_TUNING, taskRivers } from '../src/world/networks/riverCrossings';
 import { Vec3d } from '../src/core/vec3d';
@@ -74,6 +78,9 @@ import { COARSE_RESOLUTION } from '../src/world/coarsePass';
 import { tileTuningFromEnv } from './tileTuning';
 
 const env = process.env;
+// WP-2.112's study (D-667): the roads' router ground.
+if (env.ROUTER_DETAIL === '0') ROUTER_GROUND.detail = false;
+if (env.ROUTER_LEVEL5 === '1' || env.ROUTER_GROUND === '1') ROUTER_GROUND.drawn = false;
 // ALIGN_TUNING='{"greed":1.5,"spacing":{"local":40}}' overrides LINK_TUNING and ROUTE_SPACING.
 if (env.GROUND_TUNING) Object.assign(GROUND_TUNING, JSON.parse(env.GROUND_TUNING));
 if (env.ALIGN_TUNING) {
@@ -170,12 +177,16 @@ it('aligns the network of a world', async () => {
       rivers: env.RIVERS === '0' ? undefined : (keys) => taskRivers(rivers, keys, R),
       plan: (task, tiles, rivers) => {
         const t0 = performance.now();
-        const ground = tileHeightSampler(new Map(tiles));
+        // A road over the drawn ground of its bands' data tiles (WP-2.112), a path over level 5.
+        const ground =
+          ROUTER_GROUND.drawn && task.network === NETWORK.Road
+            ? drawnRouterGround(new Map(tiles), R, detail)
+            : tileHeightSampler(new Map(tiles));
         const plan = planLink(
           task,
           {
             height: ground.height,
-            cover: ground.cover,
+            cover: env.GROUND === '0' ? undefined : ground.cover,
             rivers: rivers ?? undefined,
             field: env.GROUND === '0' ? undefined : field,
             seed: env.WANDER === '0' ? undefined : params.seed,

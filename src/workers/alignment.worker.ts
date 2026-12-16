@@ -1,6 +1,7 @@
 /**
- * Alignment worker: plans one link of the network tier at a time over the level-5 tile
- * heights sent with it, then designs a plan's profile over the drawn ground at its points,
+ * Alignment worker: plans one link of the network tier at a time over the ground sent with it
+ * (a road's over the drawn ground of the data tiles under its search bands, WP-2.112; a path's
+ * over the level-5 tile heights), then designs a plan's profile over the drawn ground at its points,
  * from the data tiles sent with it (WP-2.93a), and transfers the results. After the roads it
  * traces the portals' seams, a task at a time (`traceSeamTask`, WP-2.96b).
  */
@@ -9,11 +10,12 @@ import type { Noise3 } from '../core/noise';
 import {
   drawnGroundSampler,
   drawnLakeSampler,
+  drawnRouterGround,
   planBuffers,
   regroundPlan,
   renderDetailNoise,
 } from '../world/networks/fineGround';
-import { groundField, planLink, profileLink } from '../world/networks/link';
+import { groundField, NETWORK, planLink, profileLink } from '../world/networks/link';
 import type { DrawnTile } from '../world/networks/fineGround';
 import type { AlignedLink, LinkPlan, LinkTask } from '../world/networks/link';
 import type { TaskRivers } from '../world/networks/riverCrossings';
@@ -29,7 +31,12 @@ export type AlignRequest =
       task: LinkTask;
       radius: number;
       seed: WorldSeed;
-      tiles: [string, TileGround][];
+      /** A road's data tiles (`DrawnTile`, with cover), or a path's level-5 tiles. */
+      tiles: [string, TileGround | DrawnTile][];
+      /** The tiles are the data tiles: the road routes over the drawn ground (WP-2.112). */
+      drawn: boolean;
+      /** The router's ground with the render detail (`ROUTER_GROUND.detail`). */
+      detail: boolean;
       rivers: TaskRivers | null;
     }
   | {
@@ -67,7 +74,11 @@ ctx.onmessage = (e) => {
       const { id, task, radius, seed, tiles, rivers } = m;
       if (!field || field.seed !== seed || field.radius !== radius)
         field = { seed, radius, at: groundField(seed, radius) };
-      const ground = tileHeightSampler(new Map(tiles));
+      if (!detail || detail.seed !== seed) detail = { seed, noise: renderDetailNoise(seed) };
+      const ground =
+        m.drawn && task.network === NETWORK.Road
+          ? drawnRouterGround(new Map(tiles), radius, detail.noise, m.detail)
+          : tileHeightSampler(new Map(tiles));
       const plan = planLink(
         task,
         {

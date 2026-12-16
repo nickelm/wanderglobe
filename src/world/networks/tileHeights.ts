@@ -25,13 +25,13 @@ export const ALIGN_LEVEL = 5;
 /** Step (m) of the walk around a band's border, and its margin outside it. */
 const EDGE_STEP = 150;
 
-/** The level-ALIGN_LEVEL tiles under the search bands of `task`'s pieces. */
-export function taskTiles(task: LinkTask, radius: number): TileKey[] {
+/** The level-`level` tiles under the search bands of `task`'s pieces (ALIGN_LEVEL by default). */
+export function taskTiles(task: LinkTask, radius: number, level = ALIGN_LEVEL): TileKey[] {
   const keys = new Map<string, TileKey>();
   const a = new Vec3d();
   const b = new Vec3d();
   const at = new Vec3d();
-  // Samples well under a tile's width (24 km) apart, so none is skipped.
+  // Samples well under a tile's width (24 km at level 5, 12 km at 6) apart, so none is skipped.
   const STEP = 2000;
   for (let i = 0; i + 3 < task.anchors.length; i += 3) {
     a.set(task.anchors[i]!, task.anchors[i + 1]!, task.anchors[i + 2]!);
@@ -48,7 +48,7 @@ export function taskTiles(task: LinkTask, radius: number): TileKey[] {
     const nAcross = Math.ceil((2 * band) / STEP);
     const add = (t: number, c: number) => {
       frame.toSphere(pa[0] + ux * t - uy * c, pa[1] + uy * t + ux * c, at);
-      const k = tileForDirection(at, ALIGN_LEVEL);
+      const k = tileForDirection(at, level);
       keys.set(tileKeyString(k), k);
     };
     for (let p = 0; p <= nAlong; p++) {

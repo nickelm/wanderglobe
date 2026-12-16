@@ -4,7 +4,7 @@
  * and `seams` a task of the portals' seams (WP-2.96b); `dispose` ends them all.
  */
 import type { WorldSeed } from '../core/rng';
-import { planBuffers } from '../world/networks/fineGround';
+import { planBuffers, ROUTER_GROUND } from '../world/networks/fineGround';
 import type { DrawnTile } from '../world/networks/fineGround';
 import type { AlignedLink, LinkPlan, LinkTask } from '../world/networks/link';
 import type { TaskRivers } from '../world/networks/riverCrossings';
@@ -103,10 +103,13 @@ export class AlignmentPool {
     });
   }
 
-  /** Plans a task over the router's tiles (copied: they stay in the stage's cache). */
+  /**
+   * Plans a task over the router's tiles (copied: they stay in the stage's cache): a road's
+   * the data tiles under its bands (WP-2.112), a path's the level-5 tiles.
+   */
   plan(
     task: LinkTask,
-    tiles: [string, TileGround][],
+    tiles: [string, TileGround | DrawnTile][],
     rivers: TaskRivers | null,
   ): Promise<LinkPlan> {
     return this.send((id) => ({
@@ -116,6 +119,8 @@ export class AlignmentPool {
       radius: this.radius,
       seed: this.seed,
       tiles,
+      drawn: ROUTER_GROUND.drawn,
+      detail: ROUTER_GROUND.detail,
       rivers,
     }));
   }

@@ -19,7 +19,7 @@ import { tileKeyString } from '../../core/tiles';
 import type { TileKey } from '../../core/tiles';
 import type { Alignments } from './alignments';
 import { packAlignments } from './alignments';
-import { planGroundTiles } from './fineGround';
+import { planGroundTiles, PROFILE_GROUND_LEVEL, profileTile, ROUTER_GROUND } from './fineGround';
 import type { DrawnTile } from './fineGround';
 import { NETWORK, pathLink } from './link';
 import type { AlignedLink, LinkPlan, LinkTask } from './link';
@@ -67,17 +67,23 @@ export interface AlignmentBuildInOne extends AlignmentBuildCommon {
  * synthesized in between.
  */
 export interface AlignmentBuildInTwo extends AlignmentBuildCommon {
-  /** Plans one task on one worker. */
+  /**
+   * Plans one task on one worker: a road over the data tiles under its search bands (WP-2.112,
+   * `drawnRouterGround`), a path over the router's level-5 tiles.
+   */
   plan: (
     task: LinkTask,
-    tiles: [string, TileGround][],
+    tiles: [string, TileGround | DrawnTile][],
     rivers: TaskRivers | null,
   ) => Promise<LinkPlan>;
-  /** The data tiles' heights and lakes (level PROFILE_GROUND_LEVEL, `drawnTileOf`), in order. */
+  /**
+   * The data tiles' heights, lakes and cover bytes (level PROFILE_GROUND_LEVEL, `drawnTileOf`
+   * with the materials), in order.
+   */
   synthesizeGround: (keys: TileKey[]) => Promise<DrawnTile[]>;
   /** Designs a plan's profile on one worker over the data tiles under its points. */
   profile: (plan: LinkPlan, tiles: [string, DrawnTile][]) => Promise<AlignedLink>;
-  /** Data tiles kept between tasks (272 KB each). */
+  /** Data tiles kept between tasks (about 350 KB each with their cover). */
   cacheGroundTiles?: number;
 }
 
@@ -162,7 +168,7 @@ export async function buildAlignments(o: AlignmentBuildOptions): Promise<Alignme
   const routed = tileCache(o.synthesize, o.cacheTiles ?? 192, batch, gpu);
   const two = 'plan' in o ? o : null;
   const drawn = two
-    ? tileCache(two.synthesizeGround, two.cacheGroundTiles ?? 128, batch, gpu)
+    ? tileCache(two.synthesizeGround, two.cacheGroundTiles ?? 384, batch, gpu)
     : null;
 
   const lengths = o.tasks.map(taskLength);
@@ -177,8 +183,11 @@ export async function buildAlignments(o: AlignmentBuildOptions): Promise<Alignme
       if (o.cancelled?.()) throw new AlignmentCancelled();
       const i = next++;
       const task = o.tasks[i]!;
-      const keys = taskTiles(task, o.radius);
-      const tiles = await routed.ensure(keys);
+      // A road routes over the drawn ground (WP-2.112): the data tiles under its search
+      // bands, which the profile's tiles then come from; a path over the level-5 relief.
+      const onDrawn = !!drawn && ROUTER_GROUND.drawn && task.network === NETWORK.Road;
+      const keys = taskTiles(task, o.radius, onDrawn ? PROFILE_GROUND_LEVEL : undefined);
+      const tiles = onDrawn && drawn ? await drawn.ensure(keys) : await routed.ensure(keys);
       if (o.cancelled?.()) throw new AlignmentCancelled();
       const rivers = o.rivers ? o.rivers(keys) : null;
       let link: AlignedLink;
@@ -191,9 +200,13 @@ export async function buildAlignments(o: AlignmentBuildOptions): Promise<Alignme
         else {
           const ground = await drawn.ensure(planGroundTiles(plan.points));
           if (o.cancelled?.()) throw new AlignmentCancelled();
-          link = await two.profile(plan, ground);
+          link = await two.profile(
+            plan,
+            ground.map(([k, t]): [string, DrawnTile] => [k, profileTile(t)]),
+          );
         }
-      } else link = await (o as AlignmentBuildInOne).run(task, tiles, rivers);
+      } else
+        link = await (o as AlignmentBuildInOne).run(task, tiles as [string, TileGround][], rivers);
       results.push(link);
       doneLength += lengths[i]!;
       o.onProgress?.(doneLength / totalLength, results.length, o.tasks.length);

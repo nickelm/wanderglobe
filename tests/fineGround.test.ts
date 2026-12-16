@@ -27,13 +27,16 @@ import type { TileData } from '../src/world/gpu/tileSynth';
 import { buildAlignments } from '../src/world/networks/build';
 import {
   drawnGroundSampler,
+  drawnRouterGround,
   drawnTileOf,
   NO_LAKE_BELOW,
   planGroundTiles,
   PROFILE_GROUND_LEVEL,
+  profileTile,
   regroundPlan,
   renderDetailNoise,
 } from '../src/world/networks/fineGround';
+import { ALIGN_LEVEL, groundCover } from '../src/world/networks/tileHeights';
 import { alignLink, crossingDeck, NETWORK, planLink } from '../src/world/networks/link';
 import { CROSSING_TUNING } from '../src/world/networks/riverCrossings';
 import { channelDepth } from '../src/world/riverIndex';
@@ -259,5 +262,57 @@ describe('the stage in two steps', () => {
     expect(Array.from(al.line)).toEqual([0, 1, 2]);
     expect(al.groundTiles).toBe(ground);
     expect(ground).toBeGreaterThan(0);
+  });
+});
+
+describe('the router on the drawn ground (WP-2.112)', () => {
+  it('reads the drawn ground with or without the detail, and the same tiles’ cover', () => {
+    const noise = renderDetailNoise(1983);
+    const d = latLonToDirection(10.01 * DEG, 20.02 * DEG);
+    const k = tileForDirection(d, PROFILE_GROUND_LEVEL);
+    const t = fakeData(k);
+    t.material[0] = 0; // one sample of open water in the border, the rest forest-free land
+    const drawn = new Map([[tileKeyString(k), drawnTileOf(t)]]);
+    expect(drawn.get(tileKeyString(k))!.cover).toEqual(groundCover(t.material));
+    expect(profileTile(drawn.get(tileKeyString(k))!).cover).toBeUndefined();
+    const heights = new Map([[tileKeyString(k), t.height]]);
+    const withDetail = drawnRouterGround(drawn, R, noise, true);
+    const without = drawnRouterGround(drawn, R, noise, false);
+    expect(withDetail.height(d)).toBe(drawnGroundSampler(heights, R, noise).height(d));
+    expect(without.height(d)).toBe(drawnGroundSampler(heights, R, noise, []).height(d));
+    expect(withDetail.height(d)).not.toBe(without.height(d));
+    expect(withDetail.cover(d)).toBe(groundCover(new Uint32Array([8]))[0]);
+    expect(withDetail.missing()).toBe(0);
+    withDetail.height(latLonToDirection(-40 * DEG, 100 * DEG));
+    expect(withDetail.missing()).toBe(1);
+  });
+
+  it('routes a road over the data tiles under its bands and a path over level 5', async () => {
+    const road = task([-9000, -3000], 0);
+    const path: LinkTask = {
+      ...task([-6000, 0], 1),
+      network: NETWORK.Path,
+      cls: 'footpath',
+      fallback: [],
+    };
+    const levels = new Map<number, number[]>();
+    await buildAlignments({
+      tasks: [road, path],
+      radius: R,
+      workers: 1,
+      synthesize: (ks) => Promise.resolve(ks.map(() => ({ height: new Float32Array(1) }))),
+      plan: (tk, tiles) => {
+        levels.set(tk.id, [...new Set(tiles.map(([s]) => Number(s.split('/')[1])))]);
+        return Promise.resolve(planLink(tk, ridge, R));
+      },
+      synthesizeGround: (ks) =>
+        Promise.resolve(ks.map(() => ({ height: new Float32Array(1), cover: new Uint8Array(1) }))),
+      profile: (plan, tiles) => {
+        expect(tiles.every(([, t]) => t.cover === undefined)).toBe(true);
+        return Promise.resolve(alignLink(road, ridge, R));
+      },
+    });
+    expect(levels.get(0)).toEqual([PROFILE_GROUND_LEVEL]);
+    expect(levels.get(1)).toEqual([ALIGN_LEVEL]);
   });
 });

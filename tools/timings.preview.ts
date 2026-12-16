@@ -22,13 +22,15 @@ import { finishWorld } from '../src/world/finishWorld';
 import { buildGlobalWorld } from '../src/world/globalPipeline';
 import { TileSynthesizer, tileSettlements } from '../src/world/gpu/tileSynth';
 import { buildAlignments } from '../src/world/networks/build';
-import { groundField, planLink, profileLink } from '../src/world/networks/link';
+import { groundField, NETWORK, planLink, profileLink } from '../src/world/networks/link';
 import {
   drawnGroundSampler,
   drawnLakeSampler,
+  drawnRouterGround,
   drawnTileOf,
   regroundPlan,
   renderDetailNoise,
+  ROUTER_GROUND,
 } from '../src/world/networks/fineGround';
 import { taskRivers } from '../src/world/networks/riverCrossings';
 import { linkTasks } from '../src/world/networks/tasks';
@@ -119,7 +121,11 @@ async function timeBuild(
       },
       rivers: (keys) => taskRivers(index, keys, R),
       plan: (task, tiles, rivers) => {
-        const ground = tileHeightSampler(new Map(tiles));
+        // A road routes over the drawn ground of its bands' data tiles (WP-2.112).
+        const ground =
+          ROUTER_GROUND.drawn && task.network === NETWORK.Road
+            ? drawnRouterGround(new Map(tiles), R, detail)
+            : tileHeightSampler(new Map(tiles));
         return Promise.resolve(
           planLink(
             task,
@@ -134,7 +140,7 @@ async function timeBuild(
           ),
         );
       },
-      // The profile's ground (WP-2.93a): the data tiles under the plan's points.
+      // The roads' ground: the data tiles under the bands (WP-2.112) and the plan's points (WP-2.93a).
       synthesizeGround: async (keys) => {
         const s0 = performance.now();
         const out = (await synth.generate(keys)).map(drawnTileOf);
@@ -151,8 +157,8 @@ async function timeBuild(
     phases.push({
       phase: 'Roads',
       stages: [
-        { stage: 'tile synthesis', ms: synthMs },
-        { stage: 'profile ground: data tiles', ms: groundSynthMs },
+        { stage: 'level-5 tiles', ms: synthMs },
+        { stage: 'data tiles: routing and profile', ms: groundSynthMs },
         { stage: 'routing (one core)', ms: total - synthMs - groundSynthMs },
       ],
       note: 'inline on one core; the app runs a pool of workers',

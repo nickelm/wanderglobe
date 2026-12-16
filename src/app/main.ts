@@ -1081,9 +1081,12 @@ async function main(): Promise<void> {
           {
             phase: `Roads (${alignWorkers} workers)`,
             stages: [
-              { stage: 'tile synthesis (GPU, one call at a time)', ms: alignService.synthMs },
               {
-                stage: 'profile ground: data tiles (GPU, same chain)',
+                stage: "paths' level-5 tiles (GPU, one call at a time)",
+                ms: alignService.synthMs,
+              },
+              {
+                stage: "roads' data tiles: routing and profile (GPU, same chain)",
                 ms: alignService.groundSynthMs,
               },
               { stage: 'river lookups (main thread)', ms: alignService.riversMs },
@@ -1259,7 +1262,10 @@ async function main(): Promise<void> {
       });
       return { riverIndex, synth: tiles, wonders };
     };
-    /** Every road aligned over level-5 tiles by a worker pool; ?align=0 skips it. */
+    /**
+     * Every road aligned over the drawn ground of the level-6 data tiles (WP-2.112), every path
+     * over level-5 tiles, by a worker pool; ?align=0 skips it.
+     */
     const alignNetworks = async (
       gw: GraphWorld,
       params: PlanetParams,
@@ -1305,7 +1311,8 @@ async function main(): Promise<void> {
             return r;
           },
           plan: (task, tiles, rivers) => pool.plan(task, tiles, rivers),
-          // The profile's ground: the data tiles under the plan's points (WP-2.93a).
+          // The roads' ground: the data tiles under a road's search bands, which it routes over
+          // (WP-2.112), and under the plan's points, which the profile reads (WP-2.93a).
           synthesizeGround: async (keys) => {
             const s0 = performance.now();
             const byKey = new Map(

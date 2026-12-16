@@ -30,6 +30,7 @@ import { drawnBaseHeightAt, drawnDetailOctaves } from '../tileSurface';
 import type { TileHeights } from '../tileSurface';
 import type { LinkPlan } from './link';
 import { crossingDeck } from './link';
+import { groundCover, tileHeightSampler } from './tileHeights';
 
 /**
  * The level of the data tiles the profile's ground reads: the finest baked, `MAX_BAKED_LEVEL`
@@ -104,6 +105,11 @@ export interface DrawnTile {
   height: Float32Array;
   /** TILE_STRIDE² lake levels (m), the synthesizer's NO_LAKE where none; absent on a dry tile. */
   lake?: Float32Array;
+  /**
+   * TILE_STRIDE² cover bytes (`groundCover`), for the router (WP-2.112); the profile's trip
+   * leaves them behind (`profileTile`).
+   */
+  cover?: Uint8Array;
 }
 
 /**
@@ -112,11 +118,59 @@ export interface DrawnTile {
  */
 export const NO_LAKE_BELOW = -1e29;
 
-/** A synthesized data tile for the profile's trip: its heights, and its lakes where it has one. */
-export function drawnTileOf(t: { height: Float32Array; lake: Float32Array }): DrawnTile {
-  return t.lake.some((l) => l > NO_LAKE_BELOW)
+/**
+ * A synthesized data tile for the profile's trip: its heights, and its lakes where it has one;
+ * with its packed materials, also the router's cover bytes (WP-2.112).
+ */
+export function drawnTileOf(t: {
+  height: Float32Array;
+  lake: Float32Array;
+  material?: Uint32Array;
+}): DrawnTile {
+  const out: DrawnTile = t.lake.some((l) => l > NO_LAKE_BELOW)
     ? { height: t.height, lake: t.lake }
     : { height: t.height };
+  if (t.material) out.cover = groundCover(t.material);
+  return out;
+}
+
+/** A data tile as the profile's trip carries it: the router's cover bytes left behind. */
+export function profileTile(t: DrawnTile): DrawnTile {
+  return t.lake ? { height: t.height, lake: t.lake } : { height: t.height };
+}
+
+/**
+ * The router's ground (WP-2.112, D-667): the roads choose their line over the drawn ground
+ * before the edits, the level-6 data tiles under the search bands, so the plan's ground is the
+ * profile's. `detail` false reads the data alone, without the render detail's octaves (the
+ * study's variant, D-669); the tools switch it, the app keeps the default.
+ */
+export const ROUTER_GROUND = { drawn: true, detail: true };
+
+/**
+ * The router's ground over data tiles by key string: the drawn ground's height (with the render
+ * detail when `detail`), the cover byte of the nearest sample of the same tiles, and the
+ * lookups outside them.
+ */
+export function drawnRouterGround(
+  tiles: ReadonlyMap<string, DrawnTile>,
+  radius: number,
+  noise: Noise3,
+  detail = ROUTER_GROUND.detail,
+): {
+  height: (d: Readonly<Vec3d>) => number;
+  cover: (d: Readonly<Vec3d>) => number;
+  missing: () => number;
+} {
+  const heights = new Map<string, Float32Array>();
+  for (const [k, t] of tiles) heights.set(k, t.height);
+  const ground = drawnGroundSampler(heights, radius, noise, detail ? undefined : []);
+  const cover = tileHeightSampler(tiles, PROFILE_GROUND_LEVEL);
+  return {
+    height: ground.height,
+    cover: cover.cover,
+    missing: () => ground.missing() + cover.missing(),
+  };
 }
 
 /**
