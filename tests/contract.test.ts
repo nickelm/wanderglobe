@@ -89,30 +89,31 @@ type FrozenInput = Pick<
   | 'lithology'
 >;
 
-/** The generator version the digests were taken at (WP-2.110d). */
-const PINNED_VERSION = 31;
+/** The generator version the digests were taken at (WP-2.110d; 32 at WP-2.111, D-668, the digests unchanged). */
+const PINNED_VERSION = 32;
 
 /**
  * The pinned digests, taken 2026-12-15 at `PINNED_VERSION`. They move only
  * by a commit that names Niklas's approval (P-046, D-601).
  */
-const DIGESTS: Record<(typeof SEEDS)[number], { fields: string; graph: string; heights: string }> = {
-  1983: {
-    fields: 'f88d91fc1add249c99c00ec914db0a4a6f817129d1e680e1ba8bdc2aad91a07a',
-    graph: '61352bfc33f645ccb1257045d330cfcd3e36c44ba8cddfc553050e39793e984b',
-    heights: 'fa12fd25f2f76dac5f0344f8ff97598a4cdd98829f6c4ab9b647e6b4841109aa',
-  },
-  4: {
-    fields: 'e0052ccb87ff047546fb937eb603964ce1d037c26b081b23bbd28c3146164406',
-    graph: 'c9035f2a3121f69c0dade667ede841cced45ae9591a0c613be87fda8a66f7e45',
-    heights: 'f1f64043b39d3d48bcdd478806c1d4b7f3898530e5e897ecac26f4624510a73a',
-  },
-  7: {
-    fields: '31278284b0c307b24b99f009cc988ac9145a436b41f2c5cbd685cf99d0a016c8',
-    graph: '68bb7b3e094090351a6ae318abae9acf23b2e343667a4e61304524ab19dc5255',
-    heights: '5565ff22eb62b35defdcbb762773b62e5e30755ae5599457748c784aac8653e5',
-  },
-};
+const DIGESTS: Record<(typeof SEEDS)[number], { fields: string; graph: string; heights: string }> =
+  {
+    1983: {
+      fields: 'f88d91fc1add249c99c00ec914db0a4a6f817129d1e680e1ba8bdc2aad91a07a',
+      graph: '61352bfc33f645ccb1257045d330cfcd3e36c44ba8cddfc553050e39793e984b',
+      heights: 'fa12fd25f2f76dac5f0344f8ff97598a4cdd98829f6c4ab9b647e6b4841109aa',
+    },
+    4: {
+      fields: 'e0052ccb87ff047546fb937eb603964ce1d037c26b081b23bbd28c3146164406',
+      graph: 'c9035f2a3121f69c0dade667ede841cced45ae9591a0c613be87fda8a66f7e45',
+      heights: 'f1f64043b39d3d48bcdd478806c1d4b7f3898530e5e897ecac26f4624510a73a',
+    },
+    7: {
+      fields: '31278284b0c307b24b99f009cc988ac9145a436b41f2c5cbd685cf99d0a016c8',
+      graph: '68bb7b3e094090351a6ae318abae9acf23b2e343667a4e61304524ab19dc5255',
+      heights: '5565ff22eb62b35defdcbb762773b62e5e30755ae5599457748c784aac8653e5',
+    },
+  };
 
 /** The fixed sample set: 10,000 unit directions spread by the golden-angle spiral. */
 const SAMPLES: Readonly<Vec3d>[] = (() => {
@@ -130,7 +131,9 @@ const SAMPLES: Readonly<Vec3d>[] = (() => {
 /** The production coarse worlds, at the default grid and parameters: a
  * smaller grid would pin a different world than the one phase 3 reads. */
 const worlds = new Map(
-  SEEDS.map((seed) => [seed, buildWorld({ ...DEFAULT_PLANET_PARAMS, seed })] as [number, BuiltWorld]),
+  SEEDS.map(
+    (seed) => [seed, buildWorld({ ...DEFAULT_PLANET_PARAMS, seed })] as [number, BuiltWorld],
+  ),
 );
 
 /** A typed array's raw bytes, exact (not element-coerced). */
@@ -191,7 +194,9 @@ describe('the frozen data contract with phase 3 (WP-2.110d)', () => {
       expect(input.discharge.length).toBe(cells);
       expect(input.lakeDepth.length).toBe(cells);
       expect(input.uplift?.length, `seed ${seed}: uplift is part of the contract`).toBe(cells);
-      expect(input.receiver?.length, `seed ${seed}: receivers are part of the contract`).toBe(cells);
+      expect(input.receiver?.length, `seed ${seed}: receivers are part of the contract`).toBe(
+        cells,
+      );
     }
   });
 
