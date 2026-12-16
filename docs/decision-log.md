@@ -4464,6 +4464,53 @@ Of the four seeds' 174, 180, 174 and 177 road crossings, 51, 64, 69 and 49 decks
 
 **Decided** 2026-12-16 (Niklas, at WP-2.111's sign-off). Holds as recommended: `PINNED_VERSION` 32 with the digests unchanged (ee7ac38).
 
+### D-669 · 2026-12-16 · open · The roads route over the drawn ground's level-6 data, without the render detail
+
+**Question.** D-667 (WP-2.112): the router chooses a road's line over the drawn ground instead of the level-5 relief. With the render detail's octaves (100 and 50 m, a few meters) or over the level-6 data alone? And the paths?
+
+**What the code does** (generator 33). A road's plan step takes the data tiles under its search bands (`taskTiles` at level 6, synthesized with their cover bytes on the stage's data-tile cache, now 384 tiles) and routes over `drawnRouterGround`: the level-6 data through Catmull-Rom, the drawn ground before the edits without the detail (`ROUTER_GROUND.detail` false), and the cover byte of the nearest sample of the same tiles, so a lake the data tiles draw is water to the router. The profile's data tiles come from the same cache (a subset), the cover left behind; the profile still reads the drawn ground with the detail at the plan's points. The paths stay on the level-5 relief (their code and the footpath work untouched; their tiles are a cache of their own).
+
+**Measured** (seeds 1983, 4, 7 and 27 aligned through the whole stage on lavapipe, roads only, the before generator 32's records of WP-2.111; `tools/valleyBridges.preview.ts` with `BEFORE=`; `tools/out/wp2112/`):
+
+| seed 1983 / 4 / 7 / 27 | generator 32 (level 5) | (a) data and detail | (b) data alone (built) |
+| --- | --- | --- | --- |
+| valley bridges | 75 / 142 / 103 / 31 | 49 / 45 / 43 / 34 | 37 / 57 / 65 / 36 |
+| their km | 7.0 / 15.5 / 19.6 / 6.9 | 6.2 / 6.3 / 16.2 / 7.7 | 12.5 / 11.7 / 14.8 / 11.4 |
+| of them unwarranted (D-660's measure) | 6 / 11 / 9 / 2 | 22 / 17 / 15 / 7 | 8 / 28 / 24 / 7 |
+| tunnels | 115 / 132 / 91 / 30 | 33 / 64 / 32 / 28 | 44 / 69 / 55 / 19 |
+| their km | 25.3 / 36.0 / 19.9 / 4.8 | 14.6 / 17.7 / 10.5 / 6.2 | 10.9 / 29.7 / 16.5 / 4.2 |
+| causeway km | 325 / 373 / 331 / 319 | 107 / 128 / 119 / 100 | 103 / 150 / 139 / 104 |
+| km cut or filled over 30 m | 2.1 / 3.9 / 2.8 / 1.7 | 0.3 / 0.9 / 0.7 / 0.8 | 0.6 / 0.6 / 1.3 / 0.3 |
+| pieces by a fallback class; forced | 6, 3 / 11, 3 / 9, 3 / 2, 0 | 9, 3 / 19, 10 / 13, 4 / 4, 0 | 10, 3 / 16, 6 / 9, 5 / 4, 0 |
+| road km | 21,621 / 21,536 / 17,928 / 22,939 | 21,793 / 21,673 / 18,078 / 23,095 | 21,771 / 21,750 / 18,115 / 23,112 |
+| routing and profile on one core (s, two runs sharing four cores) | — | 704 / 829 / 652 / 746 | 239 / 266 / 226 / 240 |
+
+The stage alone on lavapipe (seed 1983, roads only, one core, `tools/out/wp2112/timing/`): 404.7 s before, 527.7 s after (×1.30); the GPU's tiles 327.9 s before (1,261 level-5 and 2,080 data tiles) and 312.6 s after (3,393 data tiles: the bands' replace the level-5 ones, the profile's are among them); the routing and the profile 77 s before and 215 s after, the router about 3.6 times its CPU (the rougher ground's searches and more of them, 10 pieces by a fallback class against 6), the profile's ground 22.6 s against 16.1 s. Not measured on the G14, whose 61.3 s stage also routes the paths (about 6,500 of its 7,344 links, unchanged). Every road's line changes (all 850, 815, 753 and 895 links). Both variants cut the earthworks the profile must answer with by about two thirds (causeways) and the tunnels by half or more, and halve the valley bridges, since the router now sees the valleys and spurs it threads; neither raises a road on the ground past its class's grade. The detail costs the router about three times the CPU of the data alone (five Catmull-Rom reads and two noise octaves per lattice node against one read; 3.5 µs against 0.6 µs a lookup) and leaves more pieces forced (17 against 14), for fewer bridge km (36 against 50) and about as many unwarranted bridges (61 against 67, against 28 before). The data alone draws two long valley bridges the detail does not, seed 1983's link 259 (9.7 km, 173 m high, on a forced climb, D-670) and seed 27's link 206 (1.8 km); both have seed 7's link 483 (6.0 km). Seed 7's `arches-a` (link 474, 5.3 km and 152 m high) is gone in both, its road on the ground with a few short arches under 130 m; seed 4's `arches-a` (link 17, 2.6 km and 200 m high) is gone in both, the data alone leaving 614 m of arches 45 m high in its place.
+
+**Options.** (a) The drawn ground with the render detail: the plan's ground is the profile's to the bit; about three times the router's CPU. (b) The level-6 data alone (built): the plan's ground is the profile's within the detail's few meters; the router's cost about that of the level-5 relief per lookup, the stage's GPU work about the same tiles as before (the band's data tiles replace the level-5 tiles, the profile's are among them). (c) Back to the level-5 relief (D-667's (c)).
+
+**Recommendation.** (b): the quality of (a) and (b) is of a kind, both carry D-670's arches, and (a)'s routing cost is the larger part of the stage on a slow machine. The paths to follow the roads onto the data tiles with the footpath work, not here.
+
+### D-670 · 2026-12-16 · open · Valley bridges on climbs steeper than the class, and seed 27's hanging lake
+
+**Question.** WP-2.112 leaves more valley bridges that D-660's measure calls unwarranted (28 before; 67 with the data alone, 61 with the detail), and a few long ones: seed 1983's link 259 (9.7 km, 173 m high), seed 7's link 483 (6.0 km, 146 m), seed 4's link 30 (1.9 km, 46 m). What are they, and what is done about them?
+
+**Found.** They are not decks (the deck-lifted ones are the 22 of D-666 on roads through drawn lakes, unchanged in kind). Each sits at the foot of a climb whose ground rises faster than the class's grade over several kilometers: the router accepts moves up to 2.2 times the class's grade at a cut-and-fill price per move (`maxOver`, `STEEP_WEIGHT`), which it pays locally, but the profile holds the class's grade (and 25% in a bore) over the whole climb, so the deficit of a sustained 1% over grade grows to tens of meters over a few kilometers: the profile splits it between fill at the foot and cut at the top, and the fill past 25 m is arches. Seed 4's link 30, a great road (8%), climbs 395 m over 4.3 km on the plan's ground (9.2%); the design runs at 8% from 46 m over the foot to a cut at the top. Seed 1983's link 259 is a forced piece whose line on the drawn ground is 3 km shorter than on the level-5 relief, so its open approach rides high to meet a bore at 25% that must still climb 650 m. The plans' ground over the class's grade on a 1 km window is not more than before (49 against 54 km on seed 1983, 73 against 86 on seed 4, the forced pieces aside); before, the same deficit more often went into bores, as the level-5 relief misplaced the ground the profile met. Seed 27's `arches-a` (link 693) stands as before: its crossing at 194 km takes a drawn lake's level of 1,012 m where the ground falls from 930 to 570 m past it (the lake's channel stands 140 m over the hillside, a lake spilled down a slope on the data tiles), so `crossingDeck` lifts the deck onto it (D-666) and the arches run down the slope; routing on the drawn ground does not move the line.
+
+**Options.** (a) The router prices a move's excess grade by the run of excess before it (a deficit carried along the search's state, or a second pass over the routed line that re-routes the stretches whose sustained grade the profile cannot hold): the cause, a router package. (b) The profile prefers a bore to fill past the class's deepest fill on a climb (the deficit taken as cut, which the tunnels absorb): fewer arches, more and longer bores. (c) Accept them as the roads' price for climbs the land does not allow, with seed 27's lake for the water discussion: a crossing takes a drawn lake's level only where the lake's surface stands within a few meters of the lowest drawn ground round the span.
+
+**Recommendation.** (a) as its own package after this one, with `junction0` (Known Gaps), and (c)'s lake rule with the water discussion.
+
+### D-671 · 2026-12-16 · open · The frozen contract's pinned version at generator 33
+
+**Question.** WP-2.112 bumps `GENERATOR_VERSION` to 33 (every road's plan, profile and structures change, and the seams with them). `tests/contract.test.ts` pins its digests at 32 (D-668) and fails its version case on a bump. Does the pin move?
+
+**What the code does.** `PINNED_VERSION` stays 32, so the contract's first case (_pins the generator version the digests were taken at_) fails; its other five pass at 33 with the digests unchanged: the alignment record is not part of the contract (the graph's roads and bridges are planning facts on the grid, Rule 9, and the contract's height function reads no edits).
+
+**Options.** (a) `PINNED_VERSION` 33 with the digests unchanged, in a commit that names the approval (D-621, D-668). (b) D-621's (c): a version of the alignment record of its own, so a change to the roads alone leaves the generator's version, and the contract, where they are.
+
+**Recommendation.** (a) at the sign-off; (b) before the next package that changes only the roads (D-670's (a)).
+
 ### D-672 · 2026-12-16 · holds · The objects' shadows at every tier of the quality governor
 
 **Question** (Niklas, 2026-12-16, at WP-2.111's sign-off): the trees' and objects' shadows seemed gone in the app. **Found** (a diagnosis on `main` at ba24c14): no commit removed them; the headless renders draw them as before WP-2.82, and D-422's vertex light has one caller, the tunnel's mouth light. D-361 turned the objects' shadow map off at the quality governor's first step down, while the panel's _Object shadows_ stayed ticked. On 2026-12-08 the G14's walk took 14.9 ms and the governor stayed on its top tier; since 2026-12-09 the paths' worlds carry three times the mesh trees and more grass (D-413: the walk 26.0 ms, the saga 35.8 ms), so heavy views such as dense forest step the governor down, and a stepped level needs 10 s of headroom to climb back. The benchmarks pin the governor off and kept drawing the shadows.
