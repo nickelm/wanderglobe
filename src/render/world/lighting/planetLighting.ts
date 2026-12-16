@@ -126,10 +126,11 @@ export const RAMP = {
 } as const satisfies Record<string, RampClass>;
 
 /**
- * The shadow side's tint until the color script (WP-2.57) sets one per zone: P-037's example
- * script's `shadowTint`, a muted blue (sRGB). D-336.
+ * The shadow side's tint until the color script (WP-2.57) sets one per zone: a muted cool
+ * green (sRGB), the hue the concept paint-overs give the shadow side (T-001, the art loop,
+ * 2026-12-16; was P-037's example script's muted blue, D-336).
  */
-export const SHADOW_TINT = '#4E6A92';
+export const SHADOW_TINT = '#4E7A62';
 
 const asFloat = (x: number | Node<'float'>): Node<'float'> =>
   (typeof x === 'number' ? float(x) : x) as Node<'float'>;
