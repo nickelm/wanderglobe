@@ -2,17 +2,20 @@ import { describe, expect, it } from 'vitest';
 import { Vec3d } from '../src/core/vec3d';
 import { offsetPoint } from '../src/world/edits/frame';
 import {
+  bakePage,
   BRUSH_LIMITS,
   brushBounds,
   DEFORM,
   DeformField,
   greatestMove,
+  pageOperator,
   recordCheck,
   withinLimits,
 } from '../src/world/edits/deform';
 import type { DeformOperator, DeformPin } from '../src/world/edits/deform';
 import { foldingCheck } from '../src/world/edits/checks';
-import { deformStressSet } from '../src/world/edits/deformStress';
+import { deformStressSet, stressPage } from '../src/world/edits/deformStress';
+import { localFrame } from '../src/world/edits/frame';
 
 const R = 500_000;
 const C = new Vec3d(0.3, 0.5, 0.8).normalize();
@@ -179,5 +182,83 @@ describe('deformation brushes (WP-2.101a)', () => {
     const fold = foldingCheck(field, { step: 2 });
     expect(fold.triangles).toBeGreaterThan(10_000);
     expect(fold.folds).toBe(0);
+  });
+});
+
+describe('baked deformation pages (WP-2.101b)', () => {
+  const { east, north } = localFrame(C);
+  /** The direction `e` m east and `n` m north of C on its tangent plane, as a page reads it. */
+  const pt = (e: number, n: number) => {
+    const up = Math.sqrt(R * R - e * e - n * n) - R;
+    return C.clone().scale(R).addScaled(east, e).addScaled(north, n).addScaled(C, up).normalize();
+  };
+
+  it('bakes a flow and inverts it: the source of where ground flowed to is where it stood', () => {
+    // A uniform shift of 10 m east inside a bump: the ground at y flows to Φ(y).
+    const v = (e: number, n: number): [number, number] => {
+      const r2 = (e * e + n * n) / 300 ** 2;
+      return r2 >= 1 ? [0, 0] : [10 * (1 - r2) ** 2, 0];
+    };
+    const page = bakePage(C, 320, v, { spacing: 8 });
+    expect(page.residual).toBeLessThan(1e-3);
+    expect(page.maxMove).toBeGreaterThan(8);
+    expect(page.maxMove).toBeLessThan(10.01);
+    const f = new DeformField(R, [pageOperator(page)]);
+    // Flow a point by small Euler steps and read its source back.
+    for (const [e0, n0] of [
+      [0, 0],
+      [-100, 40],
+      [150, -120],
+    ] as const) {
+      let e = e0;
+      let n = n0;
+      for (let k = 0; k < 4000; k++) {
+        const [a, b] = v(e, n);
+        e += a / 4000;
+        n += b / 4000;
+      }
+      const s = f.source(pt(e, n));
+      // Bilinear at 8 m between the nodes: within a few centimeters.
+      expect(dist(s, pt(e0, n0))).toBeLessThan(0.05);
+    }
+    // Off the grid nothing moves.
+    expect(dist(f.source(pt(400, 0)), pt(400, 0))).toBeLessThan(1e-9);
+  });
+
+  it('refuses a page whose field does not end inside it', () => {
+    expect(() => bakePage(C, 100, () => [1, 0])).toThrow(/border/);
+  });
+
+  it('checks a page on a raster, and finds one that folds', () => {
+    const good = new DeformField(R, [pageOperator(stressPage(C))]);
+    const [r] = recordCheck(good);
+    expect(r!.brush).toBe('page');
+    expect(r!.ok, r!.problem).toBe(true);
+    expect(greatestMove(good.ops[0]!)).toBeGreaterThan(15);
+    expect(greatestMove(good.ops[0]!)).toBeLessThanOrEqual(DEFORM.maxMove);
+    // A shear too steep for its width: the flow overturns the ground.
+    const steep = bakePage(
+      C,
+      200,
+      (e, n) => {
+        const r2 = (e * e + n * n) / 180 ** 2;
+        return r2 >= 1 ? [0, 0] : [40 * (1 - r2) ** 2 * Math.sin(n / 8), 0];
+      },
+      { iterations: 50 },
+    );
+    const bad = new DeformField(R, [pageOperator(steep)]);
+    expect(recordCheck(bad, 2)[0]!.ok).toBe(false);
+    expect(foldingCheck(bad, { step: 2 }).outside).toBeGreaterThan(0);
+  });
+
+  it('keeps the stress set with its page from folding', () => {
+    const set = deformStressSet(C, R);
+    expect(set.ops.some((o) => o.brush === 'page')).toBe(true);
+    const field = new DeformField(R, set.ops, set.pins);
+    const page = recordCheck(field).find((r) => r.brush === 'page')!;
+    expect(page.folds, page.problem).toBe(false);
+    const fold = foldingCheck(field, { step: 4 });
+    expect(fold.folds).toBe(0);
+    expect(fold.jMin).toBeGreaterThan(0.25);
   });
 });

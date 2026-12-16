@@ -68,16 +68,46 @@ export const BRUSH_CODE: Record<DeformBrush, number> = {
   twist: 5,
 };
 
-/** Where a brush acts: along a line (spline or capsule) or round a center (disc). */
+/** A record's kind: one of the five brushes, or a baked page of a general field (WP-2.101b). */
+export type DeformKind = DeformBrush | 'page';
+/** A baked page's code in the records (after the brushes'). */
+export const PAGE_CODE = 6;
+
+/**
+ * A baked displacement page (D-544, WP-2.101b): a general field that has no closed form (a
+ * composition, a valley bent with its river), sampled on a square grid of `n` × `n` nodes
+ * `spacing` m apart in the tangent plane at `center`, its coordinates `e = (P − C)·E` and
+ * `n = (P − C)·N` of the planet point `P` (m) against the center `C` and its frame (east, north).
+ * Each node holds the move `d = φ(x) − x` (m, east then north), read bilinearly; nothing moves
+ * outside the grid, and `bakePage` makes the border's moves zero.
+ */
+export interface DeformPage {
+  center: Vec3d;
+  /** The frame's east and north at the center (unit). */
+  east: Vec3d;
+  north: Vec3d;
+  spacing: number;
+  /** Nodes per side (the grid spans `(n − 1) · spacing` m, centered). */
+  n: number;
+  /** Per node (row-major from the south-west), the move east then north (m). */
+  move: Float32Array;
+  /** The greatest move (m) and the inversion's greatest residual (m) where it was baked. */
+  maxMove: number;
+  residual: number;
+}
+
+/** Where a brush acts: along a line (spline or capsule) or round a center (disc); a page's grid. */
 export type DeformFootprint =
   /** A polyline of unit directions (x, y, z per point), its segments at most `DEFORM.maxSegment` m. */
   | { kind: 'spline'; points: Float64Array }
   | { kind: 'capsule'; a: Readonly<Vec3d>; b: Readonly<Vec3d> }
   /** A disc; with `axis` (a unit tangent at the center), pinch and swell act across that axis. */
-  | { kind: 'disc'; center: Readonly<Vec3d>; axis?: Readonly<Vec3d> };
+  | { kind: 'disc'; center: Readonly<Vec3d>; axis?: Readonly<Vec3d> }
+  /** A baked page (brush `page`): its reach and amount are the page's half-span and greatest move. */
+  | { kind: 'page'; page: DeformPage };
 
 export interface DeformOperator {
-  brush: DeformBrush;
+  brush: DeformKind;
   footprint: DeformFootprint;
   /** How far the move reaches (m): from the line for push and pull, the disc's radius otherwise. */
   reach: number;
@@ -247,14 +277,17 @@ export const BRUSH_LIMITS: Record<DeformBrush, number> = (() => {
   return out;
 })();
 
-/** A record's dimensionless amount (`brushBounds`'s `x`). */
+/** A record's dimensionless amount (`brushBounds`'s `x`); 0 for a page. */
 export function dimensionless(op: DeformOperator): number {
+  if (op.brush === 'page') return 0;
   return op.brush === 'push' || op.brush === 'pull' ? op.amount / op.reach : op.amount;
 }
 
 /** The greatest move a record makes (m). */
 export function greatestMove(op: DeformOperator): number {
   switch (op.brush) {
+    case 'page':
+      return op.footprint.kind === 'page' ? op.footprint.page.maxMove : 0;
     case 'push':
     case 'pull':
       return Math.abs(op.amount);
@@ -283,7 +316,7 @@ export const DEFORM_HEAD = 10;
 export const DEFORM_SEG = 6;
 /** Floats per pin: kind (1 capsule, 2 disc), a, b (b = a for a disc), radius, fade. */
 export const DEFORM_PIN = 9;
-export const DEFORM_FOOT = { line: 1, disc: 2, axis: 3 } as const;
+export const DEFORM_FOOT = { line: 1, disc: 2, axis: 3, page: 4 } as const;
 
 function tangentOf(v: Vec3d, up: Readonly<Vec3d>): Vec3d {
   return v.addScaled(up, -v.dot(up));
@@ -518,6 +551,10 @@ export function level6Under(t: TileKey): TileKey[] {
 /** A record's baked form: the header and its geometry (unit directions). */
 function bakeRecord(op: DeformOperator, R: number): Float64Array {
   const f = op.footprint;
+  if (f.kind === 'page' || op.brush === 'page') {
+    if (f.kind !== 'page' || op.brush !== 'page') throw new Error('deform: a page needs a page');
+    return bakePageRecord(f.page, R);
+  }
   if (!(op.reach > 0)) throw new Error('deform: a record needs a reach');
   if (op.brush !== 'twist' && !(op.amount > 0))
     throw new Error(`deform: ${op.brush} needs a positive amount`);
@@ -618,6 +655,7 @@ export function recordMove(rec: Float64Array, P: Readonly<Vec3d>, R: number, d: 
   const foot = rec[1]!;
   const reach = rec[2]!;
   const amount = rec[3]!;
+  if (foot === DEFORM_FOOT.page) return pageMove(rec, P, R, d);
   const plen = Math.hypot(P.x, P.y, P.z);
   const ux = P.x / plen;
   const uy = P.y / plen;
@@ -728,12 +766,239 @@ function footVector(
   return footOut;
 }
 
+// ---- Baked pages (WP-2.101b) -----------------------------------------------------------------
+
+/** The baked pages' figures (D-544): 8 to 16 m nodes, the flow in small steps, the inversion. */
+export const PAGE = {
+  /** The node spacing a page takes unless told (m). */
+  spacing: 12,
+  /** Integration steps of the flow over its unit time (RK4). */
+  steps: 16,
+  /** The inversion: fixed-point iterations, their relaxation and the tolerance (m). */
+  iterations: 200,
+  relax: 0.6,
+  tolerance: 1e-4,
+  /** A border node may move at most this much (m): the page ends where its field does. */
+  border: 1e-3,
+};
+
+/** A velocity field in a page's tangent frame: (e, n) m → (ve, vn) m per unit time. */
+export type PageVelocity = (e: number, n: number) => readonly [number, number];
+
+/**
+ * Bakes a general field into a page (D-544, WP-2.101b): the ground at `y` flows along `velocity`
+ * for one unit of time in `PAGE.steps` small steps (RK4), so it is drawn at `Φ(y)`; the page holds
+ * the drawn-to-source map `φ = Φ⁻¹`, found at each node `x` by the relaxed fixed-point iteration
+ * `y ← y + ω (x − Φ(y))`, which converges while `∇Φ` keeps within D-545's bounds. The field must
+ * vanish at the page's border (`PAGE.border`); a page whose border moves throws. `half` is the
+ * half-span (m) of the square grid round `center`.
+ */
+export function bakePage(
+  center: Readonly<Vec3d>,
+  half: number,
+  velocity: PageVelocity,
+  opts: { spacing?: number; steps?: number; iterations?: number; relax?: number } = {},
+): DeformPage {
+  const spacing = opts.spacing ?? PAGE.spacing;
+  const steps = opts.steps ?? PAGE.steps;
+  const iterations = opts.iterations ?? PAGE.iterations;
+  const relax = opts.relax ?? PAGE.relax;
+  const n = 2 * Math.ceil(half / spacing) + 1;
+  const h0 = ((n - 1) / 2) * spacing;
+  const c = center.clone().normalize();
+  const { east, north } = localFrame(c);
+  const flow = (e: number, nn: number): [number, number] => {
+    let x = e;
+    let y = nn;
+    const dt = 1 / steps;
+    for (let k = 0; k < steps; k++) {
+      const [a0, b0] = velocity(x, y);
+      const [a1, b1] = velocity(x + (dt / 2) * a0, y + (dt / 2) * b0);
+      const [a2, b2] = velocity(x + (dt / 2) * a1, y + (dt / 2) * b1);
+      const [a3, b3] = velocity(x + dt * a2, y + dt * b2);
+      x += (dt / 6) * (a0 + 2 * a1 + 2 * a2 + a3);
+      y += (dt / 6) * (b0 + 2 * b1 + 2 * b2 + b3);
+    }
+    return [x, y];
+  };
+  const move = new Float32Array(2 * n * n);
+  let maxMove = 0;
+  let residual = 0;
+  let border = 0;
+  for (let j = 0; j < n; j++)
+    for (let i = 0; i < n; i++) {
+      const xe = -h0 + i * spacing;
+      const xn = -h0 + j * spacing;
+      let ye = xe;
+      let yn = xn;
+      let r = Infinity;
+      for (let it = 0; it < iterations; it++) {
+        const [fe, fn] = flow(ye, yn);
+        const re = xe - fe;
+        const rn = xn - fn;
+        r = Math.hypot(re, rn);
+        if (r < PAGE.tolerance) break;
+        ye += relax * re;
+        yn += relax * rn;
+      }
+      const de = ye - xe;
+      const dn = yn - xn;
+      move[2 * (j * n + i)] = de;
+      move[2 * (j * n + i) + 1] = dn;
+      const m = Math.hypot(de, dn);
+      maxMove = Math.max(maxMove, m);
+      residual = Math.max(residual, r);
+      if (i === 0 || j === 0 || i === n - 1 || j === n - 1) border = Math.max(border, m);
+    }
+  if (border > PAGE.border)
+    throw new Error(
+      `deform: a page's border moves ${border.toFixed(3)} m; its field must end inside`,
+    );
+  return { center: c, east, north, spacing, n, move, maxMove, residual };
+}
+
+/** The operator of a baked page, to list with the brushes (its priority among theirs). */
+export function pageOperator(page: DeformPage, priority = 0, ref = 0): DeformOperator {
+  const half = ((page.n - 1) / 2) * page.spacing;
+  return {
+    brush: 'page',
+    footprint: { kind: 'page', page },
+    reach: half,
+    amount: page.maxMove,
+    priority,
+    source: { kind: 'page', ref },
+  };
+}
+
+/**
+ * A page's record: the header (brush `PAGE_CODE`, foot `page`, half-span, spacing, nodes per side,
+ * the groups of six that follow, the bounding sphere), then its frame (east, north) and its nodes'
+ * moves, padded to a group of six.
+ */
+function bakePageRecord(page: DeformPage, R: number): Float64Array {
+  const n = page.n;
+  const half = ((n - 1) / 2) * page.spacing;
+  const words = 6 + 2 * n * n;
+  const groups = Math.ceil(words / DEFORM_SEG);
+  const out = new Float64Array(DEFORM_HEAD + groups * DEFORM_SEG);
+  const c = page.center;
+  out.set([PAGE_CODE, DEFORM_FOOT.page, half, page.spacing, n, groups, c.x, c.y, c.z], 0);
+  out[9] = half * Math.SQRT2 + 1;
+  void R;
+  const e = page.east;
+  const no = page.north;
+  out.set([e.x, e.y, e.z, no.x, no.y, no.z], DEFORM_HEAD);
+  for (let k = 0; k < 2 * n * n; k++) out[DEFORM_HEAD + 6 + k] = page.move[k]!;
+  return out;
+}
+
+/** A page's move at planet point `P` (m): its nodes bilinear, 0 off the grid. `DEFORM_WGSL`'s twin. */
+function pageMove(rec: Float64Array, P: Readonly<Vec3d>, R: number, d: Vec3d): Vec3d {
+  const half = rec[2]!;
+  const s = rec[3]!;
+  const n = rec[4]!;
+  const vx = P.x - rec[6]! * R;
+  const vy = P.y - rec[7]! * R;
+  const vz = P.z - rec[8]! * R;
+  const o = DEFORM_HEAD;
+  const fx = (vx * rec[o]! + vy * rec[o + 1]! + vz * rec[o + 2]! + half) / s;
+  const fy = (vx * rec[o + 3]! + vy * rec[o + 4]! + vz * rec[o + 5]! + half) / s;
+  if (!(fx >= 0 && fy >= 0 && fx <= n - 1 && fy <= n - 1)) return d.set(0, 0, 0);
+  const x0 = Math.min(n - 2, Math.floor(fx));
+  const y0 = Math.min(n - 2, Math.floor(fy));
+  const tx = fx - x0;
+  const ty = fy - y0;
+  const at = (i: number, j: number, k: number) => rec[o + 6 + 2 * (j * n + i) + k]!;
+  const lerp2 = (k: number) =>
+    (1 - ty) * ((1 - tx) * at(x0, y0, k) + tx * at(x0 + 1, y0, k)) +
+    ty * ((1 - tx) * at(x0, y0 + 1, k) + tx * at(x0 + 1, y0 + 1, k));
+  const de = lerp2(0);
+  const dn = lerp2(1);
+  return d.set(
+    de * rec[o]! + dn * rec[o + 3]!,
+    de * rec[o + 1]! + dn * rec[o + 4]!,
+    de * rec[o + 2]! + dn * rec[o + 5]!,
+  );
+}
+
+/**
+ * The record check of a page: no closed form, so its own map on a raster `step` m apart over the
+ * grid (the determinant and singular values by central differences), widened by the pins as a
+ * brush's are.
+ */
+function pageCheck(field: DeformField, index: number, step: number): RecordReport {
+  const R = field.radius;
+  const rec = field.records[index]!;
+  const op = field.ops[index]!;
+  const half = rec[2]!;
+  const o = DEFORM_HEAD;
+  const E = new Vec3d(rec[o]!, rec[o + 1]!, rec[o + 2]!);
+  const N = new Vec3d(rec[o + 3]!, rec[o + 4]!, rec[o + 5]!);
+  const C = new Vec3d(rec[6]!, rec[7]!, rec[8]!);
+  const U = C.clone();
+  const point = (e: number, n: number, out: Vec3d) => {
+    const up = Math.sqrt(Math.max(0, R * R - e * e - n * n)) - R;
+    return out.copy(C).scale(R).addScaled(E, e).addScaled(N, n).addScaled(U, up);
+  };
+  const P = new Vec3d();
+  const d = new Vec3d();
+  const src = (e: number, n: number): [number, number] => {
+    point(e, n, P);
+    pageMove(rec, P, R, d);
+    return [e + d.dot(E), n + d.dot(N)];
+  };
+  const b: BrushBounds = { sMin: Infinity, sMax: -Infinity, jMin: Infinity, jMax: -Infinity };
+  let worstAt = C.clone();
+  const h = Math.min(0.25, step / 8);
+  const m = Math.ceil(half / step);
+  for (let j = -m; j <= m; j++)
+    for (let i = -m; i <= m; i++) {
+      const e = Math.max(-half + h, Math.min(half - h, i * step));
+      const n = Math.max(-half + h, Math.min(half - h, j * step));
+      const [ae, an] = src(e + h, n);
+      const [be, bn] = src(e - h, n);
+      const [ce, cn] = src(e, n + h);
+      const [de, dn] = src(e, n - h);
+      const a = (ae - be) / (2 * h);
+      const bq = (ce - de) / (2 * h);
+      const cq = (an - bn) / (2 * h);
+      const dq = (cn - dn) / (2 * h);
+      const det = a * dq - bq * cq;
+      const [s0, s1] = singular2(a, bq, cq, dq);
+      b.sMin = Math.min(b.sMin, s0);
+      b.sMax = Math.max(b.sMax, s1);
+      b.jMax = Math.max(b.jMax, det);
+      if (det < b.jMin) {
+        b.jMin = det;
+        worstAt = point(e, n, new Vec3d()).normalize();
+      }
+    }
+  const move = greatestMove(op);
+  let eps = 0;
+  for (const p of field.pinsNear(C, rec[9]! / R)) eps += (move * 1.5) / field.pins[p]!.fade;
+  const dj = (2 * b.sMax + eps) * eps;
+  const bounds: BrushBounds = {
+    sMin: b.sMin - eps,
+    sMax: b.sMax + eps,
+    jMin: b.jMin - dj,
+    jMax: b.jMax + dj,
+  };
+  const folds = bounds.jMin <= 0 || bounds.sMin <= 0;
+  let problem = '';
+  if (folds) problem = `folds: det ${bounds.jMin.toFixed(3)}`;
+  else if (!withinLimits(bounds))
+    problem = `outside D-545: det ${bounds.jMin.toFixed(3)}..${bounds.jMax.toFixed(3)}, σ ${bounds.sMin.toFixed(3)}..${bounds.sMax.toFixed(3)}`;
+  else if (move > DEFORM.maxMove + 1e-9)
+    problem = `moves ${move.toFixed(1)} m (> ${DEFORM.maxMove})`;
+  return { index, brush: 'page', bounds, folds, ok: problem === '', problem, worstAt };
+}
+
 // ---- Checks --------------------------------------------------------------------------------
 
 /** What `recordCheck` finds of one record. */
 export interface RecordReport {
   index: number;
-  brush: DeformBrush;
+  brush: DeformKind;
   /** The bounds: closed form, widened by the pins' fades, and a spline's joints from a raster. */
   bounds: BrushBounds;
   /** The determinant goes to zero or below: the map folds. */
@@ -757,6 +1022,7 @@ export function recordCheck(field: DeformField, step = 2): RecordReport[] {
   const R = field.radius;
   return field.ops.map((op, index): RecordReport => {
     const rec = field.records[index]!;
+    if (op.brush === 'page') return pageCheck(field, index, step);
     const x = dimensionless(op);
     const b = brushBounds(op.brush, Math.abs(x));
     const move = greatestMove(op);
@@ -903,6 +1169,11 @@ export function packDeform(
     rel(rec[6]!, rec[7]!, rec[8]!);
     out.push(rec[9]!);
     const n = rec[5]!;
+    if (rec[1] === DEFORM_FOOT.page) {
+      // A page's frame and nodes are not positions: as baked.
+      for (let i = DEFORM_HEAD; i < DEFORM_HEAD + n * DEFORM_SEG; i++) out.push(rec[i]!);
+      continue;
+    }
     for (let s = 0; s < n; s++) {
       const o = DEFORM_HEAD + s * DEFORM_SEG;
       rel(rec[o]!, rec[o + 1]!, rec[o + 2]!);
@@ -964,6 +1235,25 @@ fn dRecord(p: vec3f, up: vec3f, o: u32) -> vec3f {
   let reach = jf(o + 2u);
   let amount = jf(o + 3u);
   let g0 = o + D_HEAD;
+  if (foot == ${DEFORM_FOOT.page}u) {
+    // A baked page (WP-2.101b): its nodes bilinear in its frame, nothing off the grid.
+    let E = dV3(g0);
+    let N = dV3(g0 + 3u);
+    let n = jf(o + 4u);
+    let fx = (dot(p - c, E) + reach) / amount;
+    let fy = (dot(p - c, N) + reach) / amount;
+    if (!(fx >= 0.0 && fy >= 0.0 && fx <= n - 1.0 && fy <= n - 1.0)) { return vec3f(0.0); }
+    let x0 = min(n - 2.0, floor(fx));
+    let y0 = min(n - 2.0, floor(fy));
+    let tx = fx - x0;
+    let ty = fy - y0;
+    let nu = u32(n);
+    let k00 = g0 + 6u + 2u * (u32(y0) * nu + u32(x0));
+    let k01 = k00 + 2u * nu;
+    let mv = (1.0 - ty) * ((1.0 - tx) * vec2f(jf(k00), jf(k00 + 1u)) + tx * vec2f(jf(k00 + 2u), jf(k00 + 3u)))
+      + ty * ((1.0 - tx) * vec2f(jf(k01), jf(k01 + 1u)) + tx * vec2f(jf(k01 + 2u), jf(k01 + 3u)));
+    return mv.x * E + mv.y * N;
+  }
   if (foot == 1u) {
     let blend = jf(o + 4u);
     let n = u32(jf(o + 5u));
