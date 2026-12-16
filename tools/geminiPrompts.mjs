@@ -452,7 +452,7 @@ const SHOTS = {
   'temperate-grassland-vista': {
     scene:
       'the rolling green hills, the conifer wood at the middle left, the brown patches of bare earth and the lake on the horizon at the left',
-    note: 'The very dark, blue-black blotches on the hills are cloud shadows that the renderer draws far too dark: paint them as soft, cool green shadows only somewhat darker than the lit grass, with the same outlines, not as water, holes or woods. The brown patches are bare earth: keep them as earth, not roads or paths.',
+    note: 'The very dark, blue-black blotches on the hills are the lee of the hills themselves at the low sun - terrain shadow, not cloud shadow - drawn deeper than the concept wants: paint them as soft, cool green shadows only somewhat darker than the lit grass, with the same outlines, not as water, holes or woods. The brown patches are bare earth: keep them as earth, not roads or paths.',
   },
   'temperate-grassland-walk': {
     scene: 'the open grass with its tufts and hummocks, the wood line and the broken cloud',
@@ -752,7 +752,8 @@ function prompt(s, variant) {
   if (variant === 'strict') {
     parts.push(
       'Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, ' +
-        `${FORBID_TAIL}.`,
+        `${FORBID_TAIL}. ` +
+        'The horizon and the skyline of every hill, range, shore and waterline stay exactly where the screenshot has them, to the pixel: no mountain, hill, ridge or cloud bank may be added over them or cut from them, none may be moved, raised or lowered, and clouds are painted only in the open sky well above the horizon line.',
     );
   } else if (variant === 'dressed') {
     parts.push(

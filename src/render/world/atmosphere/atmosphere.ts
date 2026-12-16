@@ -136,8 +136,11 @@ export interface Medium {
 /**
  * In-scattered light per unit sun illuminance times this is in the scene's
  * display units, which are π times photometric radiance (see the file comment).
+ * π is the amount consistent with the sky drawn; the art loop's tuning of
+ * T-001, the painted grassland's brighter morning, raised it to 1.6 π, then
+ * 2 π.
  */
-export const IN_SCATTER_SCALE = Math.PI;
+export const IN_SCATTER_SCALE = 2 * Math.PI;
 
 /** A linearly filtered, clamped half-float RGBA texture for a LUT. */
 function lutTexture(width: number, height: number): DataTexture {

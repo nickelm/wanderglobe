@@ -14,6 +14,8 @@ import {
   paintedRampCpu,
   PlanetLighting,
   RAMP,
+  SHADOW_TINT,
+  tintOfLuminanceOne,
 } from '../../src/render/world/lighting/planetLighting';
 import { testGpu } from './device';
 import { headlessRenderer } from './renderer';
@@ -111,12 +113,16 @@ describe.skipIf(!gpu)('the painted light (TSL on Dawn)', () => {
     expect(luma(painted.lit[1]!)).toBeLessThan(luma(painted.lit[0]!));
     // Just past the terminator: sunlight today none, painted a little.
     expect(luma(painted.lit[2]!)).toBeGreaterThan(luma(today.lit[2]!) * 1.02);
-    // In the mountain's shadow the luminance is kept and the light turns toward the tint
-    // (blue over red rises).
+    // In the mountain's shadow the luminance is kept and the light turns toward the shadow
+    // tint, whatever hue it holds (the loop's muted green since 2026-12-16; was blue).
+    const tint = tintOfLuminanceOne(SHADOW_TINT);
+    const dot = (a: number[], b: number[]) => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
     for (let k = 0; k < normals.length; k++) {
       expect(luma(painted.shade[k]!)).toBeCloseTo(luma(today.shade[k]!), 4);
-      const blue = (c: number[]) => c[2]! / c[0]!;
-      expect(blue(painted.shade[k]!)).toBeGreaterThan(blue(today.shade[k]!));
+      const s = luma(today.shade[k]!);
+      const toward = tint.map((t, i) => t * s - today.shade[k]![i]!);
+      const step = painted.shade[k]!.map((c, i) => c - today.shade[k]![i]!);
+      expect(dot(step, toward)).toBeGreaterThan(0);
     }
     lighting.atmosphere.dispose();
     head.dispose();

@@ -126,10 +126,11 @@ export const RAMP = {
 } as const satisfies Record<string, RampClass>;
 
 /**
- * The shadow side's tint until the color script (WP-2.57) sets one per zone: P-037's example
- * script's `shadowTint`, a muted blue (sRGB). D-336.
+ * The shadow side's tint until the color script (WP-2.57) sets one per zone: a muted cool
+ * green (sRGB), the hue the concept paint-overs give the shadow side (T-001, the art loop,
+ * 2026-12-16; was P-037's example script's muted blue, D-336).
  */
-export const SHADOW_TINT = '#4E6A92';
+export const SHADOW_TINT = '#4E7A62';
 
 const asFloat = (x: number | Node<'float'>): Node<'float'> =>
   (typeof x === 'number' ? float(x) : x) as Node<'float'>;
@@ -254,6 +255,12 @@ export const LOW_SUN_FILL = Math.PI / 2;
 export const LOW_SUN_EXPOSURE = 1.7;
 /** Saturation of the sky's light around sunset (`skyVibrance`). */
 export const SUNSET_VIBRANCE = 1.9;
+/**
+ * The sky's saturation at every elevation, times the sunset curve (`skyVibrance`): 1
+ * leaves the computed sky. The art loop's first tuning iteration (T-001) softened the
+ * painted grassland's morning sky to 0.7.
+ */
+export const SKY_VIBRANCE = 0.7;
 /** How far a surface's color fades to its luminance under the night's light, 0..1. */
 export const NIGHT_DESATURATION = 0.75;
 
@@ -297,12 +304,14 @@ export class PlanetLighting {
    * Multiplies the atmosphere's sky light on surfaces. 1 is the sky's
    * irradiance with multiple scattering, taken as the surface's radiance
    * without the factor π of the display units (atmosphere.ts), so π is the
-   * amount consistent with the sky drawn. 2 keeps shadows deeper than that
+   * amount consistent with the sky drawn. 2 kept shadows deeper than that
    * (ground a mountain or a cloud shades is about 4 stops under ground facing
    * a low sun, and blue) without crushing them: at 1, shaded fields and
-   * forest at sunset fell to display black under a bright sky.
+   * forest at sunset fell to display black under a bright sky. The art loop's
+   * tuning of T-001 lifted the fill to 2.5, then 2.6, toward the painted
+   * grassland's lighter shadows.
    */
-  readonly skyLight = uniform(2);
+  readonly skyLight = uniform(2.6);
   /**
    * The sky's light under a low sun, as a multiple of `skyLight` (`skyFillGain`):
    * with `skyLight` 2 it reaches the consistent amount, π.
@@ -441,7 +450,8 @@ export class PlanetLighting {
       this.lowSunExposure,
       distance - this.radius,
     );
-    this.atmosphere.vibrance.value = skyVibrance(this.sunElevation, this.sunsetVibrance);
+    this.atmosphere.vibrance.value =
+      SKY_VIBRANCE * skyVibrance(this.sunElevation, this.sunsetVibrance);
     // The ground in view reaches some 11° around the planet from 20 km up: the moon lights
     // parts of it while it is still below the camera's horizon.
     this.moonIlluminance.value =
