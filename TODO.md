@@ -230,6 +230,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - D-583, D-584: `wp-2.6-map`, the paths' crossings' water off the carved ground (open decision) and the paths on the map, 2026-12-14.
 - WP-2.110e, D-628 to D-632: `wp-2.110e-runner`, the art loop's runner side — the gates runner, the path check, the queue, journal, taste and performance-log formats, the supervisor, the loop's configuration and account (WP-2.110, P-046, D-595 to D-609; starts when the measurement side lands), 2026-12-15.
 - D-660 to D-665: `claude/vigilant-bohr-26kl2c`, the detail-preserving strict edits (WP-2.102, P-043) and why seed 1983's `arches-a` is a valley bridge, 2026-12-16.
+- WP-2.111 to WP-2.112, D-666 to D-671: `claude/vigilant-bohr-26kl2c`, planning on the drawn ground — routing, bridge decks and tunnels (D-660, widened), 2026-12-16.
 
 ## Known Gaps
 
