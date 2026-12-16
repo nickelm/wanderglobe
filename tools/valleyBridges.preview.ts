@@ -8,7 +8,11 @@
  *
  *   DIR=dir (align-<seed>.bin and plans-<seed>.bin in it), SEEDS=1983,4,7,27,
  *   SITE=seed:lat,lon (draws the longest valley bridge within 3 km of it, its ground, design and deck, and the
- *   profile with the ground's deck, into OUT/profile.png), OUT=tools/out/wp2102/arches-a
+ *   profile with the ground's deck, into OUT/profile.png; where none stands, the road nearest it,
+ *   LINK=k to name it; WINDOW=a,b the stretch in km along the link), OUT=tools/out/wp2102/arches-a,
+ *   BEFORE=dir (compares DIR's records with the ones in BEFORE, WP-2.111: valley bridges, river
+ *   bridges and tunnels per seed, the valley bridges gone and new, into OUT/compare.md and
+ *   OUT/compare.json)
  *
  * A valley bridge is "unwarranted" by a simple measure: between the points where the design
  * meets the ground on either side, the ground never falls below the straight line joining them
@@ -23,8 +27,9 @@ import { it } from 'vitest';
 import { latLonToDirection } from '../src/core/coords';
 import { DEG } from '../src/core/units';
 import { Vec3d } from '../src/core/vec3d';
+import { BridgeKind } from '../src/world/graph/graph';
 import { STRUCTURE } from '../src/world/networks/alignment';
-import { alignedPoint, archSites } from '../src/world/networks/alignments';
+import { alignedPoint, archSites, structureRuns } from '../src/world/networks/alignments';
 import type { Alignments, ArchSite } from '../src/world/networks/alignments';
 import { CLASS_KEYS, crossingDeck, profileLink } from '../src/world/networks/link';
 import type { AlignedLink, LinkPlan } from '../src/world/networks/link';
@@ -49,6 +54,29 @@ function groundDecks(plan: LinkPlan): LinkPlan {
       record[7] = deck;
       return { ...c, deck, record };
     }),
+  };
+}
+
+/** A stand-in site of no span at the point of `al` nearest `at` (on link `link`, if given). */
+function nearestPoint(al: Alignments, at: Readonly<Vec3d>, link?: string): ArchSite {
+  let best = { k: 0, i: 0, d: Infinity };
+  const p = new Vec3d();
+  for (let k = 0; k < al.count; k++) {
+    if (link !== undefined && k !== Number(link)) continue;
+    for (let i = al.offsets[k]!; i < al.offsets[k + 1]!; i++) {
+      const d = alignedPoint(al, k, i, p).distanceTo(at);
+      if (d < best.d) best = { k, i, d };
+    }
+  }
+  return {
+    link: best.k,
+    i0: best.i,
+    i1: best.i,
+    span: 0,
+    height: 0,
+    kind: BridgeKind.Stone,
+    arches: 0,
+    center: alignedPoint(al, best.k, best.i, new Vec3d()),
   };
 }
 
@@ -207,9 +235,12 @@ it('draws the profile at a site', () => {
   const plans = deserialize(readFileSync(join(DIR, `plans-${seed}.bin`))) as LinkPlan[];
   const at = latLonToDirection(lat * DEG, lon * DEG);
   // The longest valley bridge within 3 km of the point (the one a review names by its middle).
-  const site = archSites(al)
-    .filter((x) => x.center.distanceTo(at) * al.radius < 3000)
-    .sort((x, y) => y.span - x.span)[0]!;
+  // Where none stands there (WP-2.111's after), the road's point nearest the site in its stead,
+  // and LINK=k names the road where several pass.
+  const site =
+    archSites(al)
+      .filter((x) => x.center.distanceTo(at) * al.radius < 3000)
+      .sort((x, y) => y.span - x.span)[0] ?? nearestPoint(al, at, env.LINK);
   const k = site.link;
   const plan = plans[k]!;
   const alt = profileLink(groundDecks(plan), al.radius);
@@ -218,8 +249,10 @@ it('draws the profile at a site', () => {
   const o = al.offsets[k]!;
   const w = warrant(al, site);
   // The plan's arc length of the site's ends: the record's points are the plan's, thinned.
-  const s0 = s[site.i0 - o]! - 1200;
-  const s1 = s[site.i1 - o]! + 1200;
+  // WINDOW=a,b (km along the link) sets the stretch drawn instead.
+  const win = env.WINDOW?.split(',').map((x) => Number(x) * 1000);
+  const s0 = win ? win[0]! : s[site.i0 - o]! - 1200;
+  const s1 = win ? win[1]! : s[site.i1 - o]! + 1200;
   const W = 1800;
   const H = 700;
   const rgb = new Uint8Array(W * H * 3).fill(24);
@@ -378,4 +411,114 @@ it('draws the profile at a site', () => {
   };
   writeFileSync(join(OUT, 'profile.json'), JSON.stringify(report, null, 2));
   console.log(JSON.stringify(report, null, 2));
+});
+
+/** A record's runs of `kind` as [link, from s, to s, length] (m along the link). */
+function runsOf(al: Alignments, kind: number): { link: number; a: number; b: number }[] {
+  const out: { link: number; a: number; b: number }[] = [];
+  for (let k = 0; k < al.count; k++) {
+    const runs = structureRuns(al, k, kind);
+    if (!runs.length) continue;
+    const s = arcOf(al, k);
+    const o = al.offsets[k]!;
+    for (const [i0, i1] of runs) out.push({ link: k, a: s[i0 - o]!, b: s[i1 - o]! });
+  }
+  return out;
+}
+
+it('compares two records (WP-2.111)', () => {
+  if (!env.BEFORE) return;
+  const lines: string[] = ['# Valley bridges, river bridges and tunnels, before and after', ''];
+  lines.push(
+    '| seed | valley bridges | km | ≥ 300 m | unwarranted | river bridges | tunnels | km | valley bridges gone | of them ≥ 300 m | new | new unwarranted | tunnels gone | new tunnels | links changed |',
+  );
+  lines.push('|' + ' --- |'.repeat(15));
+  const json: Record<string, unknown> = {};
+  const deg = (v: Vec3d) => [
+    Number((Math.asin(v.y) / DEG).toFixed(4)),
+    Number((Math.atan2(v.x, v.z) / DEG).toFixed(4)),
+  ];
+  for (const seed of SEEDS) {
+    let before: Alignments;
+    let after: Alignments;
+    try {
+      before = deserialize(readFileSync(join(env.BEFORE, `align-${seed}.bin`))) as Alignments;
+      after = deserialize(readFileSync(join(DIR, `align-${seed}.bin`))) as Alignments;
+    } catch {
+      lines.push(`| ${seed} | (no record) |`);
+      continue;
+    }
+    if (before.count !== after.count) throw new Error(`seed ${seed}: links differ`);
+    const count = (al: Alignments) => {
+      const sites = archSites(al);
+      const tunnels = runsOf(al, STRUCTURE.Tunnel);
+      return {
+        sites,
+        km: sites.reduce((t, x) => t + x.span, 0) / 1000,
+        long: sites.filter((x) => x.span >= 300).length,
+        loose: sites.filter((x) => !warrant(al, x).warranted),
+        river: runsOf(al, STRUCTURE.Bridge).length,
+        tunnels,
+        tunnelKm: tunnels.reduce((t, x) => t + x.b - x.a, 0) / 1000,
+      };
+    };
+    const b = count(before);
+    const a = count(after);
+    // A site of one record is matched where a site of the other, on the same link, lies
+    // within its extent (the points of a link's record move where its profile changed).
+    const extent = (al: Alignments, st: ArchSite) => {
+      const s = arcOf(al, st.link);
+      const o = al.offsets[st.link]!;
+      return [s[st.i0 - o]!, s[st.i1 - o]!] as const;
+    };
+    const unmatched = (from: Alignments, list: ArchSite[], to: Alignments, other: ArchSite[]) =>
+      list.filter((st) => {
+        const [x0, x1] = extent(from, st);
+        return !other.some((o) => {
+          if (o.link !== st.link) return false;
+          const [y0, y1] = extent(to, o);
+          return y1 > x0 && y0 < x1;
+        });
+      });
+    const gone = unmatched(before, b.sites, after, a.sites);
+    const fresh = unmatched(after, a.sites, before, b.sites);
+    const freshLoose = fresh.filter((st) => !warrant(after, st).warranted);
+    const runGone = (x: typeof b.tunnels, y: typeof b.tunnels) =>
+      x.filter((t) => !y.some((u) => u.link === t.link && u.b > t.a && u.a < t.b));
+    const tunnelsGone = runGone(b.tunnels, a.tunnels);
+    const tunnelsNew = runGone(a.tunnels, b.tunnels);
+    let changed = 0;
+    for (let k = 0; k < after.count; k++) {
+      const o0 = before.offsets[k]!;
+      const o1 = after.offsets[k]!;
+      const n = before.offsets[k + 1]! - o0;
+      let same = n === after.offsets[k + 1]! - o1;
+      for (let i = 0; same && i < n; i++)
+        same =
+          before.design[o0 + i] === after.design[o1 + i] &&
+          before.structure[o0 + i] === after.structure[o1 + i];
+      if (!same) changed++;
+    }
+    lines.push(
+      `| ${seed} | ${b.sites.length} → ${a.sites.length} | ${b.km.toFixed(1)} → ${a.km.toFixed(1)} | ${b.long} → ${a.long} | ${b.loose.length} → ${a.loose.length} | ${b.river} → ${a.river} | ${b.tunnels.length} → ${a.tunnels.length} | ${b.tunnelKm.toFixed(2)} → ${a.tunnelKm.toFixed(2)} | ${gone.length} | ${gone.filter((x) => x.span >= 300).length} | ${fresh.length} | ${freshLoose.length} | ${tunnelsGone.length} | ${tunnelsNew.length} | ${changed} of ${after.count} |`,
+    );
+    console.log(lines[lines.length - 1]);
+    const site = (al: Alignments, st: ArchSite) => ({
+      link: st.link,
+      span: Math.round(st.span),
+      height: Math.round(st.height),
+      center: deg(st.center),
+      warranted: warrant(al, st).warranted,
+    });
+    json[seed] = {
+      gone: gone.sort((x, y) => y.span - x.span).map((st) => site(before, st)),
+      new: fresh.sort((x, y) => y.span - x.span).map((st) => site(after, st)),
+      tunnelsGone: tunnelsGone.map((t) => ({ link: t.link, length: Math.round(t.b - t.a) })),
+      tunnelsNew: tunnelsNew.map((t) => ({ link: t.link, length: Math.round(t.b - t.a) })),
+    };
+  }
+  mkdirSync(OUT, { recursive: true });
+  writeFileSync(join(OUT, 'compare.md'), lines.join('\n') + '\n');
+  writeFileSync(join(OUT, 'compare.json'), JSON.stringify(json, null, 2));
+  console.log(lines.join('\n'));
 });
