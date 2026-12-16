@@ -1933,6 +1933,12 @@ Depends on WP-2.92. D-535, D-546: the low and high bands per kernel component at
 
 **Review places** (seed 1983, L in the world view or `?seed=1983&goto=review:n`, best with `&detailLevel=12`): the three cuttings from their roads, the town pad on a slope from its road, and the arches of `arches-a` from the side (D-660).
 
+**Signed off** 2026-12-16 (Niklas): WP-2.102a and D-660 to D-663 as recommended; the fine relief on the banks "excellent". D-660 widened: the drawn ground sets routing, bridges and tunnels across the map (WP-2.111, next). A known gap: the strong contrast of some basalt cuttings.
+
+### WP-2.111 Plan on the drawn ground
+
+D-660, widened at WP-2.102a's sign-off. The road alignment, the bridge decks and the tunnels read the drawn ground (the one height function's unedited ground at render detail) wherever they now read the coarse grid or the river index's surface: a river crossing's deck from the drawn banks and water where the index's surface stands above the drawn valley, valley bridges and tunnels chosen against the drawn ground, across the whole map. The river surfaces themselves stay for the water discussion. **Done when:** seed 1983's `arches-a` has no arches; the deck-lifted valley bridges of seeds 1983, 4, 7 and 27 (D-660's count) are gone and no new unwarranted ones appear; tunnels and bridges audited for other coarse reads; `GENERATOR_VERSION` bumps; renders and review places of the bridges that changed.
+
 ### WP-2.103 The mass-conserving push and berms
 
 Depends on WP-2.101 and WP-2.94. D-534, D-547: the snowplow mode (the pushed thickness times the inverse map's Jacobian), the strict formation's residual cut added per station, the downhill bank on side slopes, bulking by the rock the cut passes, berms settled to repose in the settle pass; the volume-balance check. **Done when:** the volume balance within 2% for every push on the four seeds; berms in three rock kinds from the road and from 300 m; the settle pass within its 8 s; `npm run check` passes.

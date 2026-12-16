@@ -4333,7 +4333,7 @@ the rest as it stands.
 
 **Decided** 2026-12-16 (Niklas, at the T-001 hand-over: "I don't think the runner will be realistic, except on this laptop"): the runner is thin and local, built for the one machine the loop lives on — its GPU, its warm world caches, Dawn's quirks — and hand-supervised: it mechanizes the hand-driven flow, it does not autonomously drive it. The cluster's API, the separate account, the supervisor and the serving recipe are dropped; the build order's WP-2.110e narrows with this entry. The agent-agnostic, repo-state shape (D-596) holds — the runner is a convenience on one machine, not a supervisor above the loop. Holds as decided.
 
-### D-660 · 2026-12-16 · open · Why seed 1983's `arches-a` is a valley bridge: a river deck set from the coarse water
+### D-660 · 2026-12-16 · holds · Why seed 1983's `arches-a` is a valley bridge: a river deck set from the coarse water
 
 **Question.** Seed 1983's `arches-a` (the edits' benchmark site at lat 1.846, lon 131.642; link 176, a great road) is a stone valley bridge 3,408 m long and 161 m high over ground that climbs steadily at about 4%. Why did the alignment choose it, and what should change? (A note in TODO's _Known Gaps_ since WP-2.101b.)
 
@@ -4354,7 +4354,9 @@ Of 451 valley bridges, 122 are unwarranted and 122 deck-lifted, 113 both: nearly
 
 **Recommendation.** (a) now, as a small package after WP-2.102: about a quarter of the valley bridges go, the deep valleys keep theirs, and nothing downstream reads the river's surface at a crossing but the deck. (b) stays with the water discussion; when it lands, (a)'s clamp becomes a no-op.
 
-### D-661 · 2026-12-16 · open · WP-2.102 splits: the bands and `κ` first, Poisson blending with the berms
+**Decided** 2026-12-16 (Niklas, at WP-2.102a's sign-off). Holds as recommended, and widened: the drawn ground, not the coarse grid or the river index's surface, sets the routing, the bridges and the tunnels across the whole map, not only at `arches-a`. WP-2.111 builds it.
+
+### D-661 · 2026-12-16 · holds · WP-2.102 splits: the bands and `κ` first, Poisson blending with the berms
 
 **Question.** WP-2.102 has two parts of different kinds: the band split with detail retention `κ` in both twins (D-535, D-546 (a)), and Poisson blending for the settle residual's raster (D-546 (b)). Is it one package?
 
@@ -4364,7 +4366,9 @@ Of 451 valley bridges, 122 are unwarranted and 122 deck-lifted, 113 both: nearly
 
 **Recommendation.** (a), as built on `claude/vigilant-bohr-26kl2c`: the first part is reviewable on its own and changes no stored output; the blending has nothing to act on while the settle pass is off.
 
-### D-662 · 2026-12-16 · open · One cutoff for the high band, and only the render detail carries it
+**Decided** 2026-12-16 (Niklas, at WP-2.102a's sign-off). Holds as recommended.
+
+### D-662 · 2026-12-16 · holds · One cutoff for the high band, and only the render detail carries it
 
 **Question.** D-546 (holds) splits the bands per kernel component at a cutoff of about four times each operator's half-width. What does the code take?
 
@@ -4374,7 +4378,9 @@ Of 451 valley bridges, 122 are unwarranted and 122 deck-lifted, 113 both: nearly
 
 **Recommendation.** (a); build (b) only if a wide operator (a great road's 7 m formation half-width, a pad) shows its detail at the wrong scale in play. With the render detail as gentle as it is, the retention is a few millimeters at the default detail and a centimeter at level 12: the package changes how the strict edits treat the ground, not how the roads look today. Its look comes with WP-2.104's undulation and ruts, which read the same `κ`.
 
-### D-663 · 2026-12-16 · open · `κ` kept off the portals' seams by each road's span
+**Decided** 2026-12-16 (Niklas, at WP-2.102a's sign-off). Holds as recommended.
+
+### D-663 · 2026-12-16 · holds · `κ` kept off the portals' seams by each road's span
 
 **Question.** D-535 (holds) sets `κ = 0` in every pinned core, the portals' seams among them, and the seams are stored with the world (WP-2.96b), traced on the final surface. A road's retention fades in from its own ends, past its mouth's cone; does that keep every seam where it was?
 
@@ -4383,3 +4389,5 @@ Of 451 valley bridges, 122 are unwarranted and 122 deck-lifted, 113 both: nearly
 **Options.** (a) As built: the pin in the corridors' data, so both twins and every reader agree without a new term. (b) A pin field in both twins: the high band faded to 0 within some 40 to 80 m of every mouth's apex, read from the grading layer's cones, with the cones' tile lists grown by the field's reach; exact wherever a road runs, at a pass over the grading list per point. (c) Trace the seams with no high band: they stay as stored, but stand up to 10 mm off the drawn ground where another road's bank passes.
 
 **Recommendation.** (a); (b) only if a later producer (WP-2.104's undulation, WP-2.103's push) needs pins that are not stations of a road.
+
+**Decided** 2026-12-16 (Niklas, at WP-2.102a's sign-off). Holds as recommended.
