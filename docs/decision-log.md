@@ -4108,3 +4108,45 @@ D-633 records Niklas's split of WP-2.97 (2026-12-15). D-634 to D-637 are open wi
 **Recommendation.** (a). At level 12 the slot is gone except over the face's box, where the kerb covers all but a few at most 0.6 to 0.8 m high; at levels 11 to 9 the slots are earth-colored where the view meets the hill's underside, up to several meters high where a coarse level's hill humps over the road, and a strip of the sky's color remains where the view passes under the hump; both only the stitched patches (WP-2.97b) remove, or (d) at the price of the buried road.
 
 **Decided** 2026-12-16 (Niklas, signing off WP-2.97a: "I am signing off on it; awesome!"). Holds as recommended.
+
+## Decisions on WP-2.98a, the contact seams overlapped
+
+D-638 records the split of WP-2.98 and Niklas's direction of 2026-12-16. D-639 to D-641 are the package's own choices. All four are open with recommendations.
+
+### D-638 · 2026-12-16 · open · The contact seams overlapped before they are stitched
+
+**Question.** WP-2.98 as planned stitches the fixed meshes that meet the drawn ground without a hole (bridge abutments and piers, retaining walls, footpath steps, foundations) to it, with planar pads under settlements (D-507). Is that the first step, or can the joins be hidden more cheaply, as WP-2.97a hid the portals'?
+
+**Direction** (Niklas, 2026-12-16, with the "Practical first" working rule in `CLAUDE.md`): prefer the practical fix, overlap, and keep the exact one as the fallback.
+
+**What the code does.** WP-2.98 splits like WP-2.97 (D-633). WP-2.98a hides the joins by overlap: every footing and plinth reaches under the lowest drawn ground of its footprint far enough to stay under the coarser levels' facets (D-639, D-640). WP-2.98b, the stitched seams and pads of D-505 and D-507, is parked and returns only if WP-2.98a's review shows gaps that matter.
+
+**Recommendation.** Hold the split. On the four seeds the overlap leaves no gap at levels 12 to 10 and four of about 29,000 parts with one at level 9 (WP-2.98a's handover); stitching would add a mesh path per footprint and level for those.
+
+### D-639 · 2026-12-16 · open · Bridge footings on the drawn ground under each footprint
+
+**Question.** The bridge kit stood each pier and abutment on the alignment record's ground interpolated along the line. The record's points at a bridge are up to 410 m apart, so over a valley a pier between two points stood on a straight line between their grounds: up to 120 m over the true ground on seed 7 and 25 m on seed 1983, and 15% of the pier stacks and 4% of the bents of the four seeds stood in the air at every level. Rope landings stood where the gate fell, up to 50 m in the air where a rope bridge meets a trestle or arches over a gorge. What do the footings stand on, and how deep do they go?
+
+**What the code does** (`FOOTING`, `DeckPath.under` and the rope gates in `src/render/world/infra/bridgeKit.ts`; `groundFor` in `bridgeLayer.ts`). The bridge layer builds a structure only once the data tiles under its line are in (every 10 m along it and 15 m to each side; until then it counts as pending), and hands the kit the drawn ground's finest surface (`surfaceSampler` at the finest tile level, as the city layer's ground). Each footing stands on the lowest ground under its footprint (a 3 × 3 grid of samples over the pier's lowest tier, an abutment's or a crib's base, a bent's two posts) and reaches under it: a stone pier and its cutwater 12 m (3 m before), an abutment 5 m (2 m), a crib and a bent's posts 4 m (1.5 m). Under each rope landing stands a block of the abutment's masonry, 4.4 by 5.1 m, from 15 m under the lowest ground of the landing's footprint up to its foot (12 triangles a landing, the only new geometry); on level ground it is buried. Without a sampler the kit reads the line's samples as before.
+
+**Options.** (a) As built. (b) The masonry under a landing only where the finest level's ground falls under the landing's foot: no buried blocks, but a landing at a gorge's lip floats at the coarser levels, whose facets sag round the lip (the landings' gaps of 3 to 12 m at levels 10 and 9 in the first build). (c) Footings fitted per level (WP-2.98b's stitching): exact, and a mesh per bridge and level.
+
+**Recommendation.** (a). The part of a footing under the ground is never seen, so the depth costs nothing; the figures are the smallest that close the four seeds' gaps down to level 9 but one pier (11 m, seed 7) and one landing (0.45 m).
+
+### D-640 · 2026-12-16 · open · The settlements' plinths reach under the coarser levels (D-507 revisited)
+
+**Question.** A building's plinth went 12 m under the lowest ground under it at the kit level, 4 m in boxes and 1.5 m in prisms; the lowest ground was read at the footprint's corners and center, a tower's and gatehouse's at the spec's nominal size (smaller than the models' own feet: 6.4 against 4 m for a square tower, 9.5 against 7 m for a gatehouse), and the arena and the temple's tower stood on their center. On slopes and over gullies the coarser levels' facets fell under those feet: on the four seeds up to 225 buildings, 16 kit landmarks and 22 wall sections showed a gap at level 9, the worst 25 m. D-507 chose planar pads under the settlements' buildings to make the seam exact. How do the feet meet the ground?
+
+**What the code does** (`PLINTH`, `outlineGround`, `footGround` and `modelFoot` in `src/render/world/city/cityMesh.ts`). Every outline is sampled every 3 m (`FOOT_STEP`); a tower, gatehouse or kit landmark samples the models' own feet (`modelFoot`, the radius of the spec's lowest vertices); the arena samples its oval and rim, the temple's tower its corners; a box without a plinth band draws its walls down to the plinth's depth (the same triangles). The plinths reach 24 m under the lowest ground at the kit level, 20 m in boxes and prisms (`PLINTH = [0, 24, 20, 20]`), deep enough for level 9. No new triangles. D-507's pads are not built: the ground under a building keeps its own shape, and the overlap hides the seam instead of making it exact.
+
+**Options.** (a) As built. (b) D-507's pads (a `set` operator per building in the edit stack): exact seams at every level, the ground flattened under every footprint, a bigger edit stack and a regeneration (`GENERATOR_VERSION`, the contract's digests). (c) Shallower plinths (the first build's 20, 8 and 4 m) with the gaps of levels 10 and 9 (37 and 83 kit buildings).
+
+**Recommendation.** (a); D-507 holds for WP-2.98b if the review asks for exact seams.
+
+### D-641 · 2026-12-16 · open · What WP-2.98a leaves
+
+**Question.** The brief names more contact seams than the code has. Which are left, and why?
+
+**What the code has.** (1) Retaining walls do not exist as geometry: the beds' walls (D-571) are terrain, and no fixed mesh meets the ground there; the road banks' toes are terrain too, inside the one height function, so they have no seam. (2) Footpath steps are a structure class (D-505), not geometry; town stairs are painted in the ground's shader. (3) Wing walls and riprap where a bank bends at an abutment are not built: the deeper footings and the abutments' measured gaps (none at levels 12 to 9) did not ask for them. (4) The structure layer's works-yard buildings (instanced, sunk 1.5 m at their center) are not measured. (5) The settlements' prisms beyond 2 km stand on levels 8 and coarser, which the measurement does not reach. (6) At level 9 one pier of seed 7 (11 m) and two kit or box buildings of seeds 4 and 27 (5 and 6 m) keep a gap.
+
+**Recommendation.** Leave (1) to (3) until a retaining wall, step kit or riprap is built (each gets the same overlap then); measure (4) and (5) in WP-2.99's validation; accept (6), drawn only from about a kilometer out.
