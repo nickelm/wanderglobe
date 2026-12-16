@@ -4061,7 +4061,7 @@ D-633 records Niklas's split of WP-2.97 (2026-12-15). D-634 to D-637 are open wi
 
 **Rationale.** Overlap is a few model pieces and a shading rule, and it covers most of the gap the eye sees at the levels the player is near; the patches are a new mesh path per seam and level. The review of the overlap shows where, if anywhere, the patches are still needed.
 
-### D-634 · 2026-12-15 · open · The paving's kerbs and skirts
+### D-634 · 2026-12-15 · holds · The paving's kerbs and skirts
 
 **Question.** The sett apron and the cutting's paved floor (the "square plane" Niklas saw) lay on the drawn ground with bare edges: where a level's facets sag under them, their edge stands in the air and the sky shows under it. How does the paving meet the ground?
 
@@ -4071,7 +4071,9 @@ D-633 records Niklas's split of WP-2.97 (2026-12-15). D-634 to D-637 are open wi
 
 **Recommendation.** (a); (b) if the review sees gaps at level 9 from the distances where level 9 is drawn round a mouth (several hundred meters), where a gap of a meter is a few pixels.
 
-### D-635 · 2026-12-15 · open · The hole the terrain opens kept inside the lining (D-620 revisited)
+**Decided** 2026-12-16 (Niklas, signing off WP-2.97a: "I am signing off on it; awesome!"). Holds as recommended.
+
+### D-635 · 2026-12-15 · holds · The hole the terrain opens kept inside the lining (D-620 revisited)
 
 **Question.** D-620 lets the discard reach the seam's hole and 1 m more, at least 15 m. The lining's extrados ended on the seam, thinning to nothing there, so where a level's drawn ground sags under the seam the discard's edge and the lining's back met nowhere: the dark crescent over some linings from above. Where does the lining's back end, and how far does the hole reach?
 
@@ -4081,7 +4083,9 @@ D-633 records Niklas's split of WP-2.97 (2026-12-15). D-634 to D-637 are open wi
 
 **Recommendation.** (a): the back costs a few hundred triangles a mouth and makes the discard's extent invisible from outside at every level.
 
-### D-636 · 2026-12-15 · open · Wing walls and the headwall's footings
+**Decided** 2026-12-16 (Niklas, signing off WP-2.97a: "I am signing off on it; awesome!"). Holds as recommended.
+
+### D-636 · 2026-12-15 · holds · Wing walls and the headwall's footings
 
 **Question.** The headwall's sides and feet stand on the drawn ground; where a coarser level sags beside or under them, the sky shows past their ends. What covers them?
 
@@ -4091,7 +4095,9 @@ D-633 records Niklas's split of WP-2.97 (2026-12-15). D-634 to D-637 are open wi
 
 **Recommendation.** (a), judged on the renders (`tools/out/wp297a/`): the wings read as a portal's ordinary masonry and hide the corners at every level.
 
-### D-637 · 2026-12-15 · open · The blue strip: the cutting's boxes shut at the finest level, and the mouths' back faces as earth
+**Decided** 2026-12-16 (Niklas, signing off WP-2.97a: "I am signing off on it; awesome!"). Holds as recommended.
+
+### D-637 · 2026-12-15 · holds · The blue strip: the cutting's boxes shut at the finest level, and the mouths' back faces as earth
 
 **Question.** A blue strip ran along the cutting road's edges (Niklas, 2026-12-15). What is it, and how is it closed?
 
@@ -4100,3 +4106,5 @@ D-633 records Niklas's split of WP-2.97 (2026-12-15). D-634 to D-637 are open wi
 **Options.** (a) As built. (b) Every box kept open and only the back faces drawn: the slots stay, dark instead of blue. (c) The box narrowed to the paving's inner kerb at the finest level: the slot moves behind the kerb, but the box's width is what clears the throat's airspace at the coarse levels (D-456). (d) The boxes past the face shut at every level: no slot and no strip anywhere, but at the coarse levels, several hundred meters off, the drawn hill humps over the cutting's road and buries the paving short of the portal, as before WP-2.83a.
 
 **Recommendation.** (a). At level 12 the slot is gone except over the face's box, where the kerb covers all but a few at most 0.6 to 0.8 m high; at levels 11 to 9 the slots are earth-colored where the view meets the hill's underside, up to several meters high where a coarse level's hill humps over the road, and a strip of the sky's color remains where the view passes under the hump; both only the stitched patches (WP-2.97b) remove, or (d) at the price of the buried road.
+
+**Decided** 2026-12-16 (Niklas, signing off WP-2.97a: "I am signing off on it; awesome!"). Holds as recommended.
