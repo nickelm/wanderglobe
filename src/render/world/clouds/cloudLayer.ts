@@ -161,8 +161,8 @@ export const SHELL_FULL = 50_000;
  * Extinction of the cloud as its shadow counts it (1/m, at full density): of
  * heaps, whose shadows keep some light and a soft edge, and of a closed deck.
  */
-const HEAP_SHADOW = 0.0009;
-const DECK_SHADOW = 0.002;
+const HEAP_SHADOW = 0.0017;
+const DECK_SHADOW = 0.0036;
 /** The share of a cloud's noise range over which its shadow deepens (the cloud's own is EDGE). */
 const SHADOW_EDGE = 0.75;
 /**
