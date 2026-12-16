@@ -162,9 +162,9 @@ it('counts the valley bridges and their causes', () => {
   lines.push(
     '| seed | valley bridges | ' +
       BIN_NAMES.join(' | ') +
-      ' | unwarranted | deck-lifted | of them ≥ 300 m | of them unwarranted | crossings with water > 10 m over the floor |',
+      ' | unwarranted | deck-lifted | of them ≥ 300 m | of them unwarranted | of them on a road over a drawn lake | crossings with water > 10 m over the floor |',
   );
-  lines.push('|' + ' --- |'.repeat(BIN_NAMES.length + 7));
+  lines.push('|' + ' --- |'.repeat(BIN_NAMES.length + 8));
   for (const seed of SEEDS) {
     let al: Alignments;
     let plans: LinkPlan[];
@@ -183,6 +183,7 @@ it('counts the valley bridges and their causes', () => {
     let lifted = 0;
     let liftedLong = 0;
     let both = 0;
+    let lake = 0;
     const loose = new Set<ArchSite>();
     let highWater = 0;
     const byLink = new Map<number, ArchSite[]>();
@@ -222,11 +223,12 @@ it('counts the valley bridges and their causes', () => {
           lifted++;
           if (st.span >= 300) liftedLong++;
           if (loose.has(st)) both++;
+          if (plan.crossings.some((c) => c.lake != null)) lake++;
         }
       }
     }
     lines.push(
-      `| ${seed} | ${sites.length} | ${bins.join(' | ')} | ${unwarranted} | ${lifted} | ${liftedLong} | ${both} | ${highWater} |`,
+      `| ${seed} | ${sites.length} | ${bins.join(' | ')} | ${unwarranted} | ${lifted} | ${liftedLong} | ${both} | ${lake} | ${highWater} |`,
     );
     console.log(lines[lines.length - 1]);
   }
