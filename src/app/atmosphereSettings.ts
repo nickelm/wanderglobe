@@ -94,7 +94,7 @@ export function governorStatus(
   if (!p.autoQuality) return 'manual';
   const g = governed(p, level);
   if (level <= 0) return `full (${g.quality})`;
-  return `step ${level}: volumetrics ${g.quality}, no object shadows${level >= 2 ? `, particles ×${GOVERNED_DENSITY}` : ''}`;
+  return `step ${level}: volumetrics ${g.quality}${level >= 2 ? `, particles ×${GOVERNED_DENSITY}` : ''}`;
 }
 
 /**
@@ -130,8 +130,9 @@ export function applyAtmosphere(
   scene.lightning.enabled = p.lightning;
   scene.shadows.enabled = p.shadows;
   scene.shadows.softness.value = p.shadowSoftness;
-  // The objects' shadows on the governor's top tier alone (D-361).
-  scene.objectShadows.enabled = p.objectShadows && (!p.autoQuality || level <= 0);
+  // The objects' shadows at every tier of the governor (D-672, superseding D-361): about
+  // 1 ms on the G14, less than the volumetrics' step.
+  scene.objectShadows.enabled = p.objectShadows;
   scene.terrain.land.sparkle.value = p.sparkle;
   scene.lighting.painted.value = p.paintedLight ? 1 : 0;
   scene.lighting.atmosphere.haze.value = p.haze;

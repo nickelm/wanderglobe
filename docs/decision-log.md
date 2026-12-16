@@ -1365,11 +1365,13 @@ So: every terrain face takes the smooth normal (D-226); there are no cragginess 
 
 **Decided** 2026-12-08 (Niklas, at WP-2.78's review): keep.
 
-### D-361 · 2026-12-07 · holds · The objects' shadows on the governor's top tier
+### D-361 · 2026-12-07 · superseded · The objects' shadows on the governor's top tier
 
 **Question** (D-337: "off below the quality governor's top tier if it costs too much"). **Today** (WP-2.78, `atmosphereSettings.ts`). On by default; the quality governor's first step down turns the map off together with lowering the volumetric quality one level (`governed` keeps both steps' order), and the step back up turns it on. With the automatic quality off (the benchmarks pin it so), the panel's choice stands. **Options.** (a) As built: off from the first step. (b) Its own step before the volumetrics' (three steps). (c) Kept at every step. **Recommendation.** (a) until the G14 measures it; (b) if the map costs under the volumetrics' first step.
 
 **Decided** 2026-12-08 (Niklas): as built ("good").
+
+**Superseded** 2026-12-16 by D-672: the governor's first step turned the shadows off silently in the heavier views since 2026-12-09.
 
 ### D-362 · 2026-12-07 · holds · What casts the objects' shadows
 
@@ -4461,3 +4463,9 @@ Of the four seeds' 174, 180, 174 and 177 road crossings, 51, 64, 69 and 49 decks
 **Recommendation.** (a) at the sign-off; (b) worth deciding before WP-2.112, which moves every road and would bump the generator again for the record alone.
 
 **Decided** 2026-12-16 (Niklas, at WP-2.111's sign-off). Holds as recommended: `PINNED_VERSION` 32 with the digests unchanged (ee7ac38).
+
+### D-672 · 2026-12-16 · holds · The objects' shadows at every tier of the quality governor
+
+**Question** (Niklas, 2026-12-16, at WP-2.111's sign-off): the trees' and objects' shadows seemed gone in the app. **Found** (a diagnosis on `main` at ba24c14): no commit removed them; the headless renders draw them as before WP-2.82, and D-422's vertex light has one caller, the tunnel's mouth light. D-361 turned the objects' shadow map off at the quality governor's first step down, while the panel's _Object shadows_ stayed ticked. On 2026-12-08 the G14's walk took 14.9 ms and the governor stayed on its top tier; since 2026-12-09 the paths' worlds carry three times the mesh trees and more grass (D-413: the walk 26.0 ms, the saga 35.8 ms), so heavy views such as dense forest step the governor down, and a stepped level needs 10 s of headroom to climb back. The benchmarks pin the governor off and kept drawing the shadows.
+
+**Decided** 2026-12-16 (Niklas: "Keep shadows always"), D-361's option (c): the objects' shadows stay on at every tier of the governor, about 0.6 to 1.0 ms on the G14 as measured 2026-12-08 (D-364's 1.0 ms budget), and the governor's other levers (the volumetrics, the particles, the render scale) carry the load. Not measured on the heavier paths since; the pass draws more casters in dense forest. `governorStatus` no longer names the shadows.
