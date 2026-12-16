@@ -47,7 +47,9 @@ import {
   DETAIL_HEADER_WGSL,
   detailJob,
   permWords,
+  warpWgsl,
 } from './detailKernel';
+import { deformWgsl } from '../../../world/edits/deform';
 import type { DetailOptions } from './detailKernel';
 
 /** The planes of a patch's node buffer, N words each. */
@@ -95,6 +97,8 @@ ${NOISE_WGSL}
 ${cutLocalRasterWgsl(radius)}
 ${EDIT_LISTS_WGSL}
 ${EDITS_WGSL}
+${deformWgsl(radius)}
+${warpWgsl(radius)}
 const ANCHOR_CELLS: i32 = ${ANCHOR_CELLS};
 ${DETAIL_DATA_WGSL}
 ${DETAIL_ANCHOR_WGSL}
@@ -120,7 +124,10 @@ fn main(@builtin(global_invocation_id) gid: vec3u, @builtin(num_workgroups) nwg:
   // The node in the job's tile samples (256 per level-8 tile), then in the data's.
   let sx = f32(i - ji(H_X) * ANCHOR_NODES) * ${f(256 / ANCHOR_NODES)};
   let sy = f32(j - ji(H_Y) * ANCHOR_NODES) * ${f(256 / ANCHOR_NODES)};
-  let xy = dataXY(sx, sy);
+  // Layer 0 (WP-2.101b): the base is the drawn ground before the strict layers, the data and
+  // the render detail read where the ground came from, as the detail kernel draws it.
+  let wv = warpAtF(p, a, f32(ji(H_X) * TEXELS) + sx, f32(ji(H_Y) * TEXELS) + sy, dataXY(sx, sy));
+  let xy = wv.q;
   let h0 = bil(xy.x, xy.y);
   var relief = 0.0;
   if (h0 > 0.0 && job[H_OCTAVES] > 0u) {
@@ -131,7 +138,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u, @builtin(num_workgroups) nwg:
     relief = across + along;
     if (onU && onV) { relief = 0.0; } else if (onU) { relief = 2.0 * along; } else if (onV) { relief = 2.0 * across; }
   }
-  let base = detailed(h0, relief, job[H_OCTAVES], a, p);
+  let base = detailed(h0, relief, job[H_OCTAVES], a, p + wv.m);
   var fin = base;
   let flags = items[it + 3u];
   var held = (flags & 1u) != 0u || i < MARGIN || j < MARGIN || i > CELLS - MARGIN || j > CELLS - MARGIN;

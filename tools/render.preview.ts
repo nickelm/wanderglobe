@@ -93,6 +93,9 @@
  *          (render-<seed>-walkin*.png); SUN_EL and WEATHER set the hour and the weather,
  *        VIEWS=biomeshots the biome reference shots of docs/art-references/biome-shots.json
  *          (BIOME_SHOTS, BIOME_SHOTS_ONLY; tools/biomeShots.capture.mjs renders them at 2560 × 1080),
+ *        VIEWS=deform frames layer 0's sample records over a real tile (WP-2.101b; DEFORM=stress|push|
+ *          pinch|page or 0, DEFORM_AT=lat,lon, DEFORM_HEADING, DEFORM_VIEWS=road,near,300,top,
+ *          DEFORM_TIMES; render-<seed>-deform-<kind>-<view>-<time>.png),
  *        REVIEW=<package> writes each view rendered as a review place of the app's Places list
  *          into src/data/reviewPlaces.json (REVIEW_FILE, REVIEW_NAMES, REVIEW_DATE; D-643,
  *          src/app/reviewPlaces.ts), from the eye the frame was drawn from,
@@ -270,6 +273,9 @@ import {
 import { recordsOf } from '../src/render/world/city/cityLayer';
 import type { WorldSeed } from '../src/core/rng';
 import { localFrame } from '../src/world/edits/frame';
+import type { DeformOperator, DeformPin } from '../src/world/edits/deform';
+import { DEFORM_SAMPLES, deformSample } from '../src/world/edits/deformStress';
+import type { DeformSample } from '../src/world/edits/deformStress';
 import { settlementInput, settlementWorld } from '../src/world/settlements/fromGraph';
 import type { SettlementWorld } from '../src/world/settlements/fromGraph';
 import { SettlementFrame } from '../src/world/settlements/frame';
@@ -432,6 +438,12 @@ export interface PreviewView {
    * side 30 m out, and looking back out of the portal or along the cut.
    */
   seam?: { site: SeamSite; angle: SeamAngle };
+  /**
+   * A view of layer 0's records (WP-2.101b, VIEWS=deform with DEFORM and DEFORM_AT): from `back` m
+   * out along DEFORM_HEADING, `height` m over the drawn ground there, looking at the records'
+   * center (`down` looks straight down from `height` m over it).
+   */
+  deform?: { back: number; height: number; down?: boolean };
   /**
    * A mouth's join with the ground (WP-2.97a, VIEWS=joins): tunnel portal `portal` (PORTAL, even
    * an entry, odd an exit) from `angle` — `road`, on the road 30 m out at walking height; `edge`
@@ -669,6 +681,59 @@ function seamViews(seed: string): PreviewView[] {
       })),
     ),
   );
+}
+
+/**
+ * Layer 0 over a real tile (WP-2.101b, VIEWS=deform): DEFORM names the records (`stress`, the
+ * stress set of every brush at its bounds with its page and river pin; `push`, one push at its
+ * bound along a 600 m line, a bank moved 30 m; `pinch`, one pinch at its bound across an axis;
+ * `page`, the stress set's page alone; unset or 0, none, for the before frames), DEFORM_AT=lat,lon
+ * (deg) their center and DEFORM_HEADING (deg) the line's heading and the way the eye looks. The
+ * views (DEFORM_VIEWS, default road,300,top): `road`, at walking height 120 m out; `300`, from
+ * 300 m up 300 m out; `top`, straight down from 700 m; `near`, at walking height 40 m out; each
+ * at noon and with the sun 8° up to the side (DEFORM_TIMES=noon,low).
+ */
+function deformViews(): PreviewView[] {
+  const poses: Record<string, PreviewView['deform']> = {
+    road: { back: 120, height: 1.7 },
+    near: { back: 40, height: 1.7 },
+    300: { back: 300, height: 300 },
+    top: { back: 0, height: 700, down: true },
+  };
+  const names = (process.env.DEFORM_VIEWS ?? 'road,300,top').split(',').filter((n) => poses[n]);
+  const times = (process.env.DEFORM_TIMES ?? 'noon,low').split(',');
+  return names.flatMap((n) =>
+    times.map((time): PreviewView => ({
+      name: `deform-${process.env.DEFORM || 'none'}-${n}-${time}`,
+      dLat: 0,
+      dLon: 0,
+      altitude: 0,
+      tilt: 0,
+      heading: 0,
+      weather: 'clear',
+      detail: true,
+      deform: poses[n],
+      ...(time === 'low' ? { sunElevation: 8 * DEG, sunSide: true } : { localTime: 12 }),
+    })),
+  );
+}
+
+/** DEFORM_AT as a direction, or null. */
+function deformCenter(): Vec3d | null {
+  const v = (process.env.DEFORM_AT ?? '').split(',').map(Number);
+  return v.length === 2 && v.every(Number.isFinite)
+    ? latLonToDirection(v[0]! * DEG, v[1]! * DEG)
+    : null;
+}
+
+/** The records DEFORM names round DEFORM_AT (WP-2.101b, `deformSample`), or none. */
+function deformRecords(R: number): { deform?: DeformOperator[]; pins?: DeformPin[] } {
+  const kind = process.env.DEFORM ?? '';
+  const c = deformCenter();
+  if (!kind || kind === '0' || !c) return {};
+  if (!(DEFORM_SAMPLES as readonly string[]).includes(kind))
+    throw new Error(`DEFORM=${kind}: one of ${DEFORM_SAMPLES.join(', ')}`);
+  return deformSample(kind as DeformSample, c, R, Number(process.env.DEFORM_HEADING ?? 0) * DEG);
 }
 
 /**
@@ -2822,6 +2887,8 @@ it('renders preview views', async () => {
     ...(!map && wanted.split(',').includes('cam') ? camViews() : []),
     // VIEWS=seams: the edits' screenshot set (WP-2.91).
     ...(!map && wanted.split(',').includes('seams') ? seamViews(String(seed)) : []),
+    // VIEWS=deform: layer 0's records over a real tile (WP-2.101b; DEFORM, DEFORM_AT).
+    ...(!map && wanted.split(',').includes('deform') ? deformViews() : []),
     // VIEWS=joins: the mouths' joins with the ground (WP-2.97a).
     ...(!map && wanted.split(',').includes('joins') ? joinViews() : []),
     // VIEWS=sites: WP-2.35a's sample openings, each from SITE_DIST m.
@@ -3219,6 +3286,8 @@ it('renders preview views', async () => {
           interiors: alignments
             ? tunnelInteriors(tunnelRecords(alignments), params.radius)
             : undefined,
+          // DEFORM (WP-2.101b): layer 0's records round DEFORM_AT.
+          ...deformRecords(params.radius),
         });
   // The portals' seams (WP-2.96b), traced by the world's stage on these edits and cached on disk
   // (tools/previewSeams.ts): the mouths' openings cut to them and their linings built from them,
@@ -4262,7 +4331,8 @@ it('renders preview views', async () => {
     : null;
   /** The ground with the edits (m), from the finest bake. */
   const editedGround = async (d: Vec3d): Promise<number> => {
-    const b = await bakedGround(d);
+    // The unedited ground where layer 0 moved it from (WP-2.101b), then the strict layers.
+    const b = await bakedGround(scene.terrain.edits ? scene.terrain.edits.source(d) : d);
     return scene.terrain.edits ? scene.terrain.edits.apply(d, b) : b;
   };
   /** A seam's eye (WP-2.91): see `PreviewView.seam`. */
@@ -4652,6 +4722,30 @@ it('renders preview views', async () => {
         continue;
       }
       v.pose = pose;
+    }
+    // Layer 0's records over a real tile (WP-2.101b).
+    if (v.deform) {
+      const c = deformCenter();
+      if (!c) {
+        console.log(`${v.name}: VIEWS=deform needs DEFORM_AT=lat,lon; skipped`);
+        continue;
+      }
+      const R = params.radius;
+      const heading = Number(process.env.DEFORM_HEADING ?? 0) * DEG;
+      const ground = await editedGround(c);
+      const target = c.clone().scale(R + ground);
+      const eyeDir = v.deform.down
+        ? offsetPoint(c, heading, -1, 0, R)
+        : offsetPoint(c, heading, -v.deform.back, 0, R);
+      const eye = eyeDir.clone().scale(R + (await editedGround(eyeDir)) + v.deform.height);
+      const pose = viewPose(eye, target, R);
+      v.pose = {
+        lat: pose.lat,
+        lon: pose.lon,
+        heading: pose.heading,
+        pitch: pose.pitch,
+        altitude: pose.altitude,
+      };
     }
     // A mouth's join with the ground (WP-2.97a).
     if (v.join) {

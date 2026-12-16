@@ -589,6 +589,33 @@ export function tileWarp(
 }
 
 /**
+ * Layer 0 for the readers that sample a tile's data themselves (the trees, the ground cover;
+ * WP-2.101b, D-646): tile `t`'s sample (sx, sy) moved to where its ground came from, in `t`'s
+ * sample coordinates (`tileWarp`'s step at the sample's direction); null where no record reaches
+ * the tile, so an undeformed tile pays nothing.
+ */
+export function sampleWarp(
+  t: TileKey,
+  opts: MeshOptions,
+): ((sx: number, sy: number) => readonly [number, number]) | null {
+  const warp = tileWarp(t, opts);
+  if (!warp) return null;
+  const size = TILE_TEXELS * (1 << t.level);
+  const dir = new Vec3d();
+  const w: SampleWarp = { dx: 0, dy: 0, dir: new Vec3d() };
+  return (sx, sy) => {
+    cubeFaceUvToDirection(
+      t.face,
+      (t.x * TILE_TEXELS + sx) / size,
+      (t.y * TILE_TEXELS + sy) / size,
+      dir,
+    );
+    warp(sx, sy, dir, w);
+    return [sx + w.dx, sy + w.dy];
+  };
+}
+
+/**
  * Surface height (physical m) of `level`'s surface at tile `t`'s sample coordinates; with
  * `relief`, the render detail's amplitude given rather than taken at the point (the smooth
  * normal's stencil takes it at its vertex, as the detail kernel does; WP-2.42). `relief(sx, sy)`
@@ -1033,6 +1060,11 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
     out[o + 1] = ny / len;
     out[o + 2] = nz / len;
   };
+  // Layer 0 moves the materials, the forest, the strata and the zones with the ground (WP-2.101b,
+  // D-646): each is read where the ground came from, as the detail kernel reads them at its
+  // warped point; the lake stays (a pin holds every lake).
+  const matWarp = tileWarp(t, opts);
+  const mw: SampleWarp = { dx: 0, dy: 0, dir: new Vec3d() };
   for (let j = 0; j < V; j++) {
     for (let i = 0; i < V; i++) {
       const v = j * V + i;
@@ -1094,18 +1126,22 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
         }
       }
       const edge = i === 0 || j === 0 || i === TILE_SEGMENTS || j === TILE_SEGMENTS;
-      const fx = dox + sx * dscale;
-      const fy = doy + sy * dscale;
+      if (matWarp) matWarp(sx, sy, upDir, mw);
+      const wx = matWarp ? mw.dx : 0;
+      const wy = matWarp ? mw.dy : 0;
+      const fx = dox + (sx + wx) * dscale;
+      const fy = doy + (sy + wy) * dscale;
       const look = organicMaterialAt(sources.data, t, sx, sy, fx, fy);
       let rgb = colorFor(opts.mode, hOwn[v]!, look, t.level, edge, opts.reliefScale);
       // The zone's shift blended between the four cells round the vertex's integer face
-      // coordinates (D-132, WP-2.44), as the GPU takes it.
+      // coordinates (D-132, WP-2.44), as the GPU takes it; under layer 0 the nearest sample to
+      // where the ground came from.
       if (opts.zoneShift && opts.mode === 'biome' && hOwn[v]! > 0)
         rgb = opts.zoneShift.blend(
           rgb,
           t.face,
-          t.x * TILE_TEXELS + sx,
-          t.y * TILE_TEXELS + sy,
+          t.x * TILE_TEXELS + sx + Math.floor(wx + 0.5),
+          t.y * TILE_TEXELS + sy + Math.floor(wy + 0.5),
           TILE_TEXELS * (1 << t.level),
         );
       color[v * 3] = srgbToLinear(rgb[0]);

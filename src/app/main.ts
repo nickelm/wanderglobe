@@ -139,6 +139,10 @@ import { groundCover } from '../world/networks/tileHeights';
 import { globalMapSampler, HeightService, LayeredGround, terrainEditsFor } from '../world/edits';
 import type { TerrainEdits } from '../world/edits';
 import { settleBlocks } from '../world/networks/settleBlocks';
+import { layerZeroCheck, layerZeroLine } from '../world/edits/checks';
+import type { DeformOperator, DeformPin } from '../world/edits/deform';
+import { DEFORM_SAMPLES, deformSample } from '../world/edits/deformStress';
+import type { DeformSample } from '../world/edits/deformStress';
 import { roadExposure } from '../world/edits/exposure';
 import { bakeResidual, SettleKernel } from '../render/common/terrain/settleKernel';
 import { Noise3 } from '../core/noise';
@@ -1338,6 +1342,22 @@ async function main(): Promise<void> {
       }
     };
     /**
+     * `?deform=stress|push|pinch|page&deformAt=lat,lon[&deformHeading=deg]` (WP-2.101b): layer 0's
+     * sample records over the world's ground, for review; no world makes records of its own yet.
+     */
+    const deformQuery = (R: number): { deform?: DeformOperator[]; pins?: DeformPin[] } => {
+      const kind = query.get('deform');
+      const at = (query.get('deformAt') ?? '').split(',').map(Number);
+      if (!kind || !(DEFORM_SAMPLES as readonly string[]).includes(kind)) return {};
+      if (at.length !== 2 || !at.every(Number.isFinite)) return {};
+      return deformSample(
+        kind as DeformSample,
+        latLonToDirection(at[0]! * DEG, at[1]! * DEG),
+        R,
+        Number(query.get('deformHeading') ?? 0) * DEG,
+      );
+    };
+    /**
      * The one height function's edits: the aligned corridors, the mouths' terraform (D-475) and
      * the bores' rock holds (WP-2.89) over the global grid, river channels last; and the ground's
      * layers, the tunnels' interiors under it (D-111). The roads' banks are carved by the ground
@@ -1348,8 +1368,8 @@ async function main(): Promise<void> {
       terrain: ReturnType<typeof terrainOf>,
       alignments: Alignments | null,
       geology: GlobalWorld['geology'],
-    ): TerrainEdits =>
-      terrainEditsFor({
+    ): TerrainEdits => {
+      const edits = terrainEditsFor({
         radius: params.radius,
         channels: terrain.riverIndex,
         corridors: alignments
@@ -1364,7 +1384,14 @@ async function main(): Promise<void> {
         interiors: alignments
           ? tunnelInteriors(tunnelRecords(alignments), params.radius)
           : undefined,
+        ...deformQuery(params.radius),
       });
+      // Layer 0 among the build's checks (WP-2.101b, D-501): its records' bounds and the folding
+      // check; no world has a record yet, so this reports zero at no cost.
+      const layer0 = layerZeroCheck(edits.deform);
+      if (layer0.records > 0 || query.has('dev')) console.info(layerZeroLine(layer0));
+      return edits;
+    };
     /**
      * The settle pass (WP-2.94b part 3, D-578): the residual over the world's banks, baked on the
      * GPU at load and set on the edits before the terrain reads them; not stored (part 4 stores

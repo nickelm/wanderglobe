@@ -128,6 +128,7 @@ import {
   forestDensityAt,
   lakeSampler,
   mapSample,
+  sampleWarp,
   surfaceSampler,
 } from '../../common/terrain/tileMesh';
 import { WARMEST_PHASE } from '../../common/seasons';
@@ -435,13 +436,21 @@ export function* treePlacer(
   const d = new Vec3d();
   const climate = new Float32Array(4);
   const reach = INTERIOR_REACH / sampleM;
+  // Layer 0 (WP-2.101b, D-646): the forest, the bake's heights and the biome where the ground
+  // came from, so the trees go with a pushed bank; the trees stand on the drawn ground (`ground`).
+  const moved = sampleWarp(t, opts);
+  const dataAt = (sx: number, sy: number) => {
+    if (!moved) return mapSample(t, data.key, sx, sy);
+    const [mx, my] = moved(sx, sy);
+    return mapSample(t, data.key, mx, my);
+  };
   const density = (sx: number, sy: number) => {
-    const [fx, fy] = mapSample(t, data.key, sx, sy);
+    const [fx, fy] = dataAt(sx, sy);
     return forestAt(data, fx, fy);
   };
   /** The bake's raw height, bilinear, at sample (sx, sy). */
   const heightAt = (sx: number, sy: number) => {
-    const [fx, fy] = mapSample(t, data.key, sx, sy);
+    const [fx, fy] = dataAt(sx, sy);
     return bakeHeightAt(data, fx, fy);
   };
   const crestStep = CREST_REACH / sampleM;
@@ -465,7 +474,7 @@ export function* treePlacer(
 
   /** The biome at the data sample nearest (sx, sy). */
   const biomeAt = (sx: number, sy: number): number => {
-    const [fx, fy] = mapSample(t, data.key, sx, sy);
+    const [fx, fy] = dataAt(sx, sy);
     const x = Math.min(TILE_TEXELS + TILE_BORDER, Math.max(-TILE_BORDER, Math.round(fx)));
     const y = Math.min(TILE_TEXELS + TILE_BORDER, Math.max(-TILE_BORDER, Math.round(fy)));
     return data.material[(y + TILE_BORDER) * TILE_STRIDE + x + TILE_BORDER]! & 0xff;

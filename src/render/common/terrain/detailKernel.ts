@@ -638,18 +638,22 @@ fn detailed(h: f32, relief: f32, octaves: u32, a: u32, p: vec3f) -> f32 {
  * point `q` of tile sample (gxs, gys) stepped by the face projection's linear term (tileMesh.ts,
  * `tileWarp`, the same arithmetic).
  */
-function warpWgsl(radius: number): string {
+export function warpWgsl(radius: number): string {
   return /* wgsl */ `
 struct Warp { m: vec3f, q: vec2f }
 fn warpAt(pp: vec3f, a: u32, gxs: i32, gys: i32, q: vec2f) -> Warp {
+  return warpAtF(pp, a, f32(gxs), f32(gys), q);
+}
+// The same at a fractional tile sample (the settle pass's raster nodes; WP-2.101b).
+fn warpAtF(pp: vec3f, a: u32, gxs: f32, gys: f32, q: vec2f) -> Warp {
   let m = dWarp(pp, job[a + 5u + 3u * MAX_OCT + 10u]);
   if (all(m == vec3f(0.0))) { return Warp(m, q); }
   ${faceArrays()}
   let face = ji(H_FACE);
   let ns = f32(TEXELS << u32(ji(H_LEVEL)));
   let QP = 0.78539816339744830962;
-  let wu = tan(QP * (2.0 * f32(gxs) - ns) / ns);
-  let wv = tan(QP * (2.0 * f32(gys) - ns) / ns);
+  let wu = tan(QP * (2.0 * gxs - ns) / ns);
+  let wv = tan(QP * (2.0 * gys - ns) / ns);
   let len = sqrt(1.0 + wu * wu + wv * wv);
   let mn = dot(m, N[face]);
   let k = 0.5 * ns * jf(H_SCALE);
@@ -921,10 +925,12 @@ ${flat ? FLAT_SURFACE_WGSL : SURFACE_WGSL}
   // The open ground's color in the biome view, the forest and the landform masks. Below the
   // finest bake the color, the masks and the farmland take a warped sample's material, so their
   // edges wander through the samples' squares (organicEdge.ts, D-245); the forest's density is
-  // bilinear between the unwarped samples, as the trees read it (D-300).
-  var look = mat;
+  // bilinear between the unwarped samples, as the trees read it (D-300). Layer 0 moves them all
+  // with the ground (WP-2.101b, D-646): they are read where the ground came from (xw), the zones
+  // a whole sample away at most; the lake stays (a pin holds every lake).
+  var look = materialAt(xw.x, xw.y);
   if (level > ${WARP_DATA_LEVEL}) {
-    let q = organicSample(face, level, ji(H_X) * TEXELS + sx, ji(H_Y) * TEXELS + sy, xy);
+    let q = organicSample(face, level, ji(H_X) * TEXELS + sx, ji(H_Y) * TEXELS + sy, xw);
     look = sampleAt(q.x, q.y).z;
   }
   let biome = look & 0xffu;
@@ -934,8 +940,9 @@ ${flat ? FLAT_SURFACE_WGSL : SURFACE_WGSL}
   if (h > 0.0) {
     rgb = tables[biome].xyz;
     if (biome <= SEA_ICE) { rgb = select(ROCK, SAND, h < 4.0); }
-    rgb = zoneShift(rgb, sx, sy);
-    forest = forestBil(xy.x, xy.y);
+    let zs = floor((xw - xy) / scale + vec2f(0.5));
+    rgb = zoneShift(rgb, sx + i32(zs.x), sy + i32(zs.y));
+    forest = forestBil(xw.x, xw.y);
     farm = tables[biome].w;
   }
   // No canopy on a road's bed or a pad; it thins over their margins.
@@ -958,14 +965,15 @@ ${!cover ? '' : flat ? '  if (job[H_EDITS] != 0u && forest > 0.0) { forest *= 1.
   ));
   storeNormals(job[H_OUT] + u32(v) * ${CUT_VERTEX_WORDS}u, nOwn, nParent);
   // The strata: the bed plane's rise per data sample from the domain's dip and folds.
-  let near = strataNear(xy.x, xy.y);
+  let near = strataNear(xw.x, xw.y);
   var bedG = vec2f(0.0);
   if (BED_AT > 0u && near > 0u && near < ${STRATA_INTRUSION}u) {
-    let dv0 = cutDir(c.x, c.y, c.z, n);
+    // Where the ground came from (layer 0), as the CPU twin's strataAt reads its direction.
+    let dv0 = normalize(cutDir(c.x, c.y, c.z, n) + wv.m / ${radius.toFixed(1)});
     let k = near - 1u;
     bedG = vec2f(bedSlope(k, dv0, tu) * du, bedSlope(k, dv0, tv) * dv) / scale;
   }
-  out[job[H_OUT] + u32(v) * ${CUT_VERTEX_WORDS}u + ${CUT_STRATA}u] = strataAt(xy.x, xy.y, h, near, bedG);
+  out[job[H_OUT] + u32(v) * ${CUT_VERTEX_WORDS}u + ${CUT_STRATA}u] = strataAt(xw.x, xw.y, h, near, bedG);
 
   bitsMin(0u, shown);
   bitsMax(1u, shown);

@@ -52,6 +52,7 @@ import {
   baseBreaks,
   continuitySteps,
   EDIT_CHECKS,
+  layerZeroCheck,
   quantile,
   RasterWindow,
   scanWindow,
@@ -644,6 +645,11 @@ it(
     );
     md.push(
       `| cover | stations under ${BORE_HOLD.margin} m of rock over the crown, breached, of ${summary.coverStations} | ${summary.coverThin}, ${summary.coverBreached} |`,
+    );
+    // Layer 0 (WP-2.101b, D-501): the world's deformation records and the folding check.
+    const layer0 = layerZeroCheck(edits.deform);
+    md.push(
+      `| folding | deformation records; folding triangles of the composed map; records outside D-545 | ${layer0.records}; ${layer0.fold?.folds ?? 0}; ${layer0.failing.length} |`,
     );
     md.push(
       `| material | edited area past the rock threshold (m²); drawn as soil at levels 9, 10, 11 and 12 (m², a texel of the 1 m raster each) | ${summary.steepArea}; ${summary.missed9}, ${summary.missed10}, ${summary.missed11}, ${summary.missed12} |`,

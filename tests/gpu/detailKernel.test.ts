@@ -550,7 +550,7 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
     console.log(`edits: the largest height difference ${(worst * 1000).toFixed(2)} mm`);
   });
 
-  it('writes layer 0 as the CPU twin: the five brushes at their bounds, a pin (WP-2.101a)', async () => {
+  it('writes layer 0 as the CPU twin: the five brushes at their bounds, a page, a pin, the materials (WP-2.101a, WP-2.101b)', async () => {
     const top = peak();
     const d6 = tileForDirection(top, 6);
     const p5 = parentTile(d6)!;
@@ -573,6 +573,7 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
     const plain = new TerrainEdits({ radius: R, pads: [padEdit] });
     let worst = 0;
     let moved = 0;
+    let recolored = 0;
     for (const t of [d6, ...[8, 10, 11, 12].map((l) => tileForDirection(top, l))]) {
       const parent = t.level === 6 ? { data: parentData!, page: 0 } : null;
       const { cpu, slot, m, normals } = await both(t, data!, 0, parent, warped, null);
@@ -586,12 +587,20 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
         edits: plain,
       };
       const before = buildTileMesh(t, { data: data!, parentData: parent?.data ?? null }, opts);
-      for (let v = 0; v < CUT_VERTICES; v++)
+      for (let v = 0; v < CUT_VERTICES; v++) {
         if (Math.abs(m.height[v]! - before.height[v]!) > 0.1) moved++;
+        // The materials move with the ground (WP-2.101b): the color or the forest of a vertex.
+        if (
+          Math.abs(m.forest[v]! - before.forest[v]!) > 0.01 ||
+          Math.abs(m.color[v * 3]! - before.color[v * 3]!) > 0.01
+        )
+          recolored++;
+      }
     }
     expect(moved).toBeGreaterThan(500);
+    expect(recolored).toBeGreaterThan(0);
     console.log(
-      `layer 0: ${moved} vertices moved over 10 cm, the largest height difference ${(worst * 1000).toFixed(2)} mm`,
+      `layer 0: ${moved} vertices moved over 10 cm, ${recolored} took another color or forest, the largest height difference ${(worst * 1000).toFixed(2)} mm`,
     );
   }, 300_000);
 

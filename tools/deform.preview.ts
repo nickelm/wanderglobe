@@ -1,8 +1,9 @@
 /**
  * The deformation brushes on a sample hill (WP-2.101a, P-043): a sheet of panels, each 1 km
  * square seen from above — the hill unedited, then under each of the five brushes at their
- * bounds (push along an S-bend, pull along a capsule, pinch across an axis, swell, twist), the
- * stress set with its river pin, and a deliberately folding push beyond its bound. Each panel
+ * bounds (push along an S-bend, pull along a capsule, pinch across an axis, swell, twist), a
+ * baked page of a general field (WP-2.101b), the stress set with its page and river pin, and a
+ * deliberately folding push beyond its bound. Each panel
  * draws the hill's hillshade and 10 m contours where the drawn ground came from (`h(φ(x))`), a
  * 50 m grid of the source coordinates (the moves made visible), the brushes' footprints in
  * orange and the pins in blue; a red pixel marks a triangle of the folding check that folds.
@@ -26,9 +27,9 @@ import { rng } from '../src/core/rng';
 import { PLANET_RADIUS } from '../src/core/units';
 import { Vec3d } from '../src/core/vec3d';
 import { foldingCheck } from '../src/world/edits/checks';
-import { DeformField, recordCheck } from '../src/world/edits/deform';
+import { DeformField, pageOperator, recordCheck } from '../src/world/edits/deform';
 import type { DeformOperator, DeformPin } from '../src/world/edits/deform';
-import { atLimit, deformStressSet } from '../src/world/edits/deformStress';
+import { atLimit, deformStressSet, stressPage } from '../src/world/edits/deformStress';
 import { localFrame, offsetPoint } from '../src/world/edits/frame';
 import { encodePng } from './png';
 
@@ -108,7 +109,9 @@ const panels: Panel[] = [
   },
   { name: 'swell', ops: [atLimit('swell', { kind: 'disc', center: at(0, 0) }, 380, 0)], pins: [] },
   { name: 'twist', ops: [atLimit('twist', { kind: 'disc', center: at(0, 0) }, 400, 0)], pins: [] },
-  { name: 'stress set + pin', ops: stress.ops, pins: stress.pins },
+  // A baked page of a general field (WP-2.101b): the stress set's, alone.
+  { name: 'page (general field)', ops: [pageOperator(stressPage(center))], pins: [] },
+  { name: 'stress set + page + pin', ops: stress.ops, pins: stress.pins },
   { name: 'fold (beyond bound)', ops: [folding], pins: [] },
 ];
 
@@ -141,6 +144,15 @@ function footprintMask(ops: DeformOperator[], pins: DeformPin[], e: number, n: n
     if (f.kind === 'disc') {
       const [cx, cy] = local(new Vec3d().copy(f.center));
       if (Math.abs(Math.hypot(e - cx, n - cy) - op.reach) < 1.2 * px) return 1;
+    }
+    if (f.kind === 'page') {
+      // The page's square (its own frame, near enough the panel's at the center).
+      const [cx, cy] = local(f.page.center);
+      const h = op.reach;
+      const u = Math.abs(e - cx);
+      const v = Math.abs(n - cy);
+      if ((Math.abs(u - h) < 1.2 * px && v <= h) || (Math.abs(v - h) < 1.2 * px && u <= h))
+        return 1;
     }
   }
   return 0;
