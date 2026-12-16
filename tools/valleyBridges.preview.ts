@@ -12,7 +12,9 @@
  *   LINK=k to name it; WINDOW=a,b the stretch in km along the link), OUT=tools/out/wp2102/arches-a,
  *   BEFORE=dir (compares DIR's records with the ones in BEFORE, WP-2.111: valley bridges, river
  *   bridges and tunnels per seed, the valley bridges gone and new, into OUT/compare.md and
- *   OUT/compare.json)
+ *   OUT/compare.json), REDECK=dir (writes align-<seed>.bin and plans-<seed>.bin into dir from DIR's
+ *   plans with their decks set again by today's `crossingDeck` over their own drawn ground, as
+ *   `regroundPlan` sets them: the after of a change to the decks alone, without the GPU)
  *
  * A valley bridge is "unwarranted" by a simple measure: between the points where the design
  * meets the ground on either side, the ground never falls below the straight line joining them
@@ -22,14 +24,19 @@
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { deserialize } from 'node:v8';
+import { deserialize, serialize } from 'node:v8';
 import { it } from 'vitest';
 import { latLonToDirection } from '../src/core/coords';
 import { DEG } from '../src/core/units';
 import { Vec3d } from '../src/core/vec3d';
 import { BridgeKind } from '../src/world/graph/graph';
 import { STRUCTURE } from '../src/world/networks/alignment';
-import { alignedPoint, archSites, structureRuns } from '../src/world/networks/alignments';
+import {
+  alignedPoint,
+  archSites,
+  packAlignments,
+  structureRuns,
+} from '../src/world/networks/alignments';
 import type { Alignments, ArchSite } from '../src/world/networks/alignments';
 import { CLASS_KEYS, crossingDeck, profileLink } from '../src/world/networks/link';
 import type { AlignedLink, LinkPlan } from '../src/world/networks/link';
@@ -430,9 +437,9 @@ it('compares two records (WP-2.111)', () => {
   if (!env.BEFORE) return;
   const lines: string[] = ['# Valley bridges, river bridges and tunnels, before and after', ''];
   lines.push(
-    '| seed | valley bridges | km | ≥ 300 m | unwarranted | river bridges | tunnels | km | valley bridges gone | of them ≥ 300 m | new | new unwarranted | tunnels gone | new tunnels | links changed |',
+    '| seed | valley bridges | km | ≥ 300 m | unwarranted | river bridges | tunnels | km | valley bridges gone | of them ≥ 300 m | new | new unwarranted | tunnels gone | new tunnels | links changed | tunnels on them |',
   );
-  lines.push('|' + ' --- |'.repeat(15));
+  lines.push('|' + ' --- |'.repeat(16));
   const json: Record<string, unknown> = {};
   const deg = (v: Vec3d) => [
     Number((Math.asin(v.y) / DEG).toFixed(4)),
@@ -487,7 +494,7 @@ it('compares two records (WP-2.111)', () => {
       x.filter((t) => !y.some((u) => u.link === t.link && u.b > t.a && u.a < t.b));
     const tunnelsGone = runGone(b.tunnels, a.tunnels);
     const tunnelsNew = runGone(a.tunnels, b.tunnels);
-    let changed = 0;
+    const changedLinks = new Set<number>();
     for (let k = 0; k < after.count; k++) {
       const o0 = before.offsets[k]!;
       const o1 = after.offsets[k]!;
@@ -497,10 +504,12 @@ it('compares two records (WP-2.111)', () => {
         same =
           before.design[o0 + i] === after.design[o1 + i] &&
           before.structure[o0 + i] === after.structure[o1 + i];
-      if (!same) changed++;
+      if (!same) changedLinks.add(k);
     }
+    const changed = changedLinks.size;
+    const tunnelsTouched = b.tunnels.filter((t) => changedLinks.has(t.link)).length;
     lines.push(
-      `| ${seed} | ${b.sites.length} → ${a.sites.length} | ${b.km.toFixed(1)} → ${a.km.toFixed(1)} | ${b.long} → ${a.long} | ${b.loose.length} → ${a.loose.length} | ${b.river} → ${a.river} | ${b.tunnels.length} → ${a.tunnels.length} | ${b.tunnelKm.toFixed(2)} → ${a.tunnelKm.toFixed(2)} | ${gone.length} | ${gone.filter((x) => x.span >= 300).length} | ${fresh.length} | ${freshLoose.length} | ${tunnelsGone.length} | ${tunnelsNew.length} | ${changed} of ${after.count} |`,
+      `| ${seed} | ${b.sites.length} → ${a.sites.length} | ${b.km.toFixed(1)} → ${a.km.toFixed(1)} | ${b.long} → ${a.long} | ${b.loose.length} → ${a.loose.length} | ${b.river} → ${a.river} | ${b.tunnels.length} → ${a.tunnels.length} | ${b.tunnelKm.toFixed(2)} → ${a.tunnelKm.toFixed(2)} | ${gone.length} | ${gone.filter((x) => x.span >= 300).length} | ${fresh.length} | ${freshLoose.length} | ${tunnelsGone.length} | ${tunnelsNew.length} | ${changed} of ${after.count} | ${tunnelsTouched} |`,
     );
     console.log(lines[lines.length - 1]);
     const site = (al: Alignments, st: ArchSite) => ({
@@ -521,4 +530,40 @@ it('compares two records (WP-2.111)', () => {
   writeFileSync(join(OUT, 'compare.md'), lines.join('\n') + '\n');
   writeFileSync(join(OUT, 'compare.json'), JSON.stringify(json, null, 2));
   console.log(lines.join('\n'));
+});
+
+it('designs the plans again with their decks set again (WP-2.111)', () => {
+  if (!env.REDECK) return;
+  mkdirSync(env.REDECK, { recursive: true });
+  for (const seed of SEEDS) {
+    const al = deserialize(readFileSync(join(DIR, `align-${seed}.bin`))) as Alignments;
+    const plans = deserialize(readFileSync(join(DIR, `plans-${seed}.bin`))) as LinkPlan[];
+    // `regroundPlan` over the plan's own ground: the ground stays, the decks are set again.
+    const again = plans.map((plan) => ({
+      ...plan,
+      crossings: plan.crossings.map((c) => {
+        if (c.clearance === undefined) return c;
+        const { deck, surface } = crossingDeck(
+          plan.ground,
+          c.lo,
+          c.hi,
+          c.water ?? null,
+          c.clearance,
+          c.record[5],
+        );
+        const record = c.record.slice();
+        record[7] = deck;
+        record[9] = deck - surface;
+        return { ...c, deck, record };
+      }),
+    }));
+    const links = again.map((plan) => profileLink(plan, al.radius));
+    const out = packAlignments(links, al.radius, { ms: 0, tiles: 0, groundTiles: 0 });
+    // The network bridges matched by the crossings' places, which a change of decks keeps.
+    if (out.crossingBridge.length === al.crossingBridge.length)
+      out.crossingBridge.set(al.crossingBridge);
+    writeFileSync(join(env.REDECK, `align-${seed}.bin`), serialize(out));
+    writeFileSync(join(env.REDECK, `plans-${seed}.bin`), serialize(again));
+    console.log(`seed ${seed}: ${links.length} links designed again → ${env.REDECK}`);
+  }
 });
