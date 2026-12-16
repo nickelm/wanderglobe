@@ -1,0 +1,74 @@
+{
+  "description": "The review places (D-643): sites a package's handover asks to look at, listed in the Places panel (L) as `Review: <package> — <name>` for the world of their seed, newest package first, and reached by ?goto=review:n. One entry per site: seed, package, date, name, look (what to look at) and one pose: eye (lat, lon, height over the drawn ground, heading, pitch; degrees and m), cam (the free camera's cam=: lat,lon,altitude,heading,pitch,fov) or place (another place as ?goto= names it). See src/app/reviewPlaces.ts.",
+  "places": [
+    {
+      "seed": "1983",
+      "package": "WP-2.97a",
+      "date": "2026-12-15",
+      "name": "tunnel 0's entry (portal 0)",
+      "look": "the mouth's join with the ground: the wing walls at the face's corners, the kerbs along the road, no sliver of sky at the headwall's feet",
+      "place": "tunnel:0"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.97a",
+      "date": "2026-12-15",
+      "name": "tunnel 23's entry (portal 46), the blue wedge",
+      "look": "the blue line along the paving is gone at the finest level; fly up and back until the level-10 tiles draw it: the large wedge from above has shrunk to a strip where the view passes under a hump of the coarse ground (D-637)",
+      "place": "tunnel:46"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.97a",
+      "date": "2026-12-15",
+      "name": "portal 23 (tunnel 11's exit)",
+      "look": "another mouth's join with the ground, for comparison: no sky through the cutting box's slots",
+      "place": "tunnel:23"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.98a",
+      "date": "2026-12-16",
+      "name": "rope bridge landing on a stone pier",
+      "look": "the rope bridge on its trestle (bench site rope-a): the landing that hung in the air over the trestle now stands on a stone pier down to the ground; from the road it shows through the bents",
+      "eye": {
+        "lat": 26.320286,
+        "lon": -62.830167,
+        "height": 1.7,
+        "heading": 38.39,
+        "pitch": 4.06
+      },
+      "view": "seam-rope-a-road-noon"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.98a",
+      "date": "2026-12-16",
+      "name": "stone arches over a valley",
+      "look": "the abutment of 3.4 km of stone arches 161 m high (bench site arches-a): its deeper footing meets the ground as before, no gap at the abutment",
+      "eye": {
+        "lat": 1.844882,
+        "lon": 131.644903,
+        "height": 1.7,
+        "heading": 295.38,
+        "pitch": 1.46
+      },
+      "view": "seam-arches-a-road-noon"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.98a",
+      "date": "2026-12-16",
+      "name": "the town on a slope (settlement 54)",
+      "look": "a town with 296 m of relief within 1 km, from its road 60 m outside the core at walking height: the plinths meet the ground, no house floats over a gully",
+      "eye": {
+        "lat": 26.783525,
+        "lon": -58.73298,
+        "height": 1.7,
+        "heading": 52.93,
+        "pitch": 2
+      },
+      "view": "slopetown-road"
+    }
+  ]
+}

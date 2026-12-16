@@ -28,6 +28,14 @@
  *   plateaus, deserts, forests, wetlands, rivers, straits, salt flats), from `FEATURE_VIEW`
  *   out on the side whose ground is lowest, looking at the feature's anchor.
  * - **Cities and towns**: from `TOWN_VIEW` urban radii out, looking at the center.
+ * - **Review places** (D-643): the sites a package's handover asks the reviewer to look at, from
+ *   `src/data/reviewPlaces.json` (`reviewPlaces.ts`): only the world's seed's (`PlaceWorld.seed`),
+ *   newest package first, labeled `Review: WP-2.98a — <name>`, each from its own eye (over the
+ *   ground, or a fixed `cam=`) or from another place's (`tunnel:46`). `?goto=review:n` jumps to
+ *   the nth. A package adds its sites by an entry each: by hand, from the free camera's P (the
+ *   `cam=` it copies), or with the render preview's `REVIEW=<package>`, which writes the eye of
+ *   every view it renders into the file (`REVIEW_NAMES` and `REVIEW_LOOK` give the names and
+ *   lines; see tools/render.preview.ts); the entries are then edited to say what to look at.
  *
  * The landscape spots of `tools/landscapeSpots.ts` are not here: they are found by a tool
  * from the tiles, not from what the app holds. Pure: no three.js.
@@ -56,8 +64,13 @@ import type { LandformKind, LandformSite, Summit } from '../world/geology/landfo
 import { STRUCTURE } from '../world/networks/alignment';
 import { alignedPoint } from '../world/networks/alignments';
 import type { Alignments, NetworkBridges } from '../world/networks/alignments';
+import type { WorldSeed } from '../core/rng';
+import reviewData from '../data/reviewPlaces.json';
+import { reviewEntriesFor, reviewLabel, reviewPose } from './reviewPlaces';
+import type { ReviewFile } from './reviewPlaces';
 
 export const PLACE_KINDS = [
+  'review',
   'tunnel',
   'valley',
   'stone',
@@ -76,6 +89,7 @@ export const PLACE_KINDS = [
 export type PlaceKind = (typeof PLACE_KINDS)[number];
 
 export const PLACE_LABELS: Record<PlaceKind, string> = {
+  review: 'review place',
   tunnel: 'tunnel portal',
   valley: 'valley bridge',
   stone: 'stone bridge',
@@ -137,6 +151,10 @@ export interface Place {
 /** What the places are collected from. */
 export interface PlaceWorld {
   radius: number;
+  /** The world's seed: the review places of other worlds are left out. */
+  seed?: WorldSeed;
+  /** The review places' file (`src/data/reviewPlaces.json` by default; tests give their own). */
+  reviews?: ReviewFile;
   alignments: Alignments | null;
   /** The network bridges the alignment's crossings match, for their kinds and names. */
   bridges?: NetworkBridges | null;
@@ -629,11 +647,52 @@ const landformSource = (kind: PlaceKind): PlaceSource => ({
   },
 });
 
+/**
+ * The review places of the world's seed (D-643, `reviewPlaces.ts`), newest package first: each
+ * from its own eye or, naming another place (`tunnel:46`), from that place's view and walk.
+ */
+const reviewSource: PlaceSource = {
+  kind: 'review',
+  collect: (w) => {
+    const entries = reviewEntriesFor(w.reviews ?? (reviewData as ReviewFile), w.seed);
+    if (entries.length === 0) return [];
+    // The other kinds' places, for the entries that name one (collected once, on demand).
+    let others: Place[] | null = null;
+    const out: (Omit<Place, 'kind' | 'label'> & { label: string })[] = [];
+    for (const e of entries) {
+      const pose = reviewPose(e);
+      let place: Omit<Place, 'kind' | 'label'> | null = null;
+      if (pose) {
+        place = {
+          name: '',
+          description: e.look,
+          position: pose.spot.clone(),
+          view: {
+            spot: pose.spot.clone(),
+            heading: pose.heading,
+            pitch: pose.pitch,
+            height: pose.height,
+            ...(pose.altitude !== undefined ? { altitude: pose.altitude } : {}),
+          },
+          walk: { spot: pose.spot.clone(), heading: pose.heading },
+        };
+      } else if (e.place) {
+        others ??= placeRegistry({ ...w, reviews: { places: [] } });
+        const p = resolveGoto(e.place, others);
+        if (p) place = { ...p, name: '', description: e.look };
+      }
+      if (place) out.push({ ...place, label: reviewLabel(e) });
+    }
+    return out;
+  },
+};
+
 /** The kinds whose places are checked on the tiles after start (the summit and the landforms). */
 export const SIGHT_KINDS: readonly PlaceKind[] = ['summit', 'cuesta', 'hogback', 'mesa', 'butte'];
 
 /** The kinds of place, in the lists' order: a new kind is an entry here. */
 export const PLACE_SOURCES: readonly PlaceSource[] = [
+  reviewSource,
   portalSource,
   bridgeSource('valley'),
   bridgeSource('stone'),

@@ -93,6 +93,9 @@
  *          (render-<seed>-walkin*.png); SUN_EL and WEATHER set the hour and the weather,
  *        VIEWS=biomeshots the biome reference shots of docs/art-references/biome-shots.json
  *          (BIOME_SHOTS, BIOME_SHOTS_ONLY; tools/biomeShots.capture.mjs renders them at 2560 × 1080),
+ *        REVIEW=<package> writes each view rendered as a review place of the app's Places list
+ *          into src/data/reviewPlaces.json (REVIEW_FILE, REVIEW_NAMES, REVIEW_DATE; D-643,
+ *          src/app/reviewPlaces.ts), from the eye the frame was drawn from,
  *        VIEWS=cam with CAM=lat,lon,altitude,heading,pitch,fov (degrees and m, the app's `cam=`
  *          as its free camera copies a view) frames that eye at noon and with the sun 8° up to
  *          the side (render-<seed>-cam-noon.png, -cam-low.png; WP-2.93),
@@ -209,6 +212,8 @@ import {
 import { alignedPoint, alignmentCorridors, mouthTerraform } from '../src/world/networks/alignments';
 import { bridgeRecords } from '../src/render/world/infra/bridgeRecords';
 import { placeRegistry, placesOf, PORTAL_VIEW, portalView, viewPose } from '../src/app/places';
+import { appendReviewPlace, camOf, eyeOf } from '../src/app/reviewPlaces';
+import type { ReviewEntry, ReviewFile } from '../src/app/reviewPlaces';
 import type { Place, PlaceKind } from '../src/app/places';
 import {
   findLandformSites,
@@ -509,6 +514,54 @@ export interface PreviewView {
     /** The field of view (rad); the observer's default without it. */
     fov?: number;
   };
+}
+
+/**
+ * REVIEW=<package> (D-643): each view rendered becomes a review place of the app's Places list,
+ * written into REVIEW_FILE (default src/data/reviewPlaces.json) from the eye the frame was drawn
+ * from: over the drawn ground (`eye`) where the observer stood on it, else its `cam=`.
+ * REVIEW_NAMES='{"<view>":["<name>","<what to look at>"]}' names them (else the view's name and
+ * a line to edit); REVIEW_DATE the date (today's). An entry of the same seed, package and name
+ * is replaced.
+ */
+function writeReviewPlace(
+  seed: string,
+  view: string,
+  ob: {
+    pose: {
+      lat: number;
+      lon: number;
+      altitude: number;
+      heading: number;
+      pitch: number;
+      fov: number;
+    };
+    spot: Vec3d;
+    collide: boolean;
+    groundHeight: number | null;
+    height: number;
+  },
+): void {
+  const file =
+    process.env.REVIEW_FILE ?? join(import.meta.dirname, '..', 'src', 'data', 'reviewPlaces.json');
+  const names = JSON.parse(process.env.REVIEW_NAMES ?? '{}') as Record<string, [string, string]>;
+  const [name, look] = names[view] ?? [view, `the render preview's view ${view}`];
+  const p = ob.pose;
+  const onGround = ob.collide && ob.groundHeight !== null;
+  const entry: ReviewEntry = {
+    seed,
+    package: process.env.REVIEW!,
+    date: process.env.REVIEW_DATE ?? new Date().toISOString().slice(0, 10),
+    name,
+    look,
+    ...(onGround
+      ? { eye: eyeOf(ob.spot, p.heading, p.pitch, ob.height) }
+      : { cam: camOf(p.lat, p.lon, p.altitude, p.heading, p.pitch, p.fov) }),
+    view,
+  };
+  const before = JSON.parse(readFileSync(file, 'utf8')) as ReviewFile;
+  writeFileSync(file, JSON.stringify(appendReviewPlace(before, entry), null, 2) + '\n');
+  console.log(`  ${view}: review place "${name}" (${process.env.REVIEW}) → ${file}`);
 }
 
 /** A site of tools/bench/edits.json (tools/edits.sites.preview.ts's `EditSite`), as the seams read it. */
@@ -3110,7 +3163,8 @@ it('renders preview views', async () => {
     const landforms = await landformsOnTiles(synth, found2, params.radius);
     placesCache = placeRegistry({
       radius: params.radius,
-      alignments: null,
+      seed: params.seed,
+      alignments,
       graph: null,
       heightAt: globalMapSampler(global.height, global.n),
       summit,
@@ -5773,6 +5827,7 @@ it('renders preview views', async () => {
       const tag = shot ? `-${shot}` : '';
       file = join(outDir, `render-${seed}-${v.name}${unedited}${tag}.png`);
       writeFileSync(file, encodePng(width, height, rgb));
+      if (process.env.REVIEW) writeReviewPlace(String(seed), v.name, scene.observer);
       // WP-2.110a: the still's depth and sky mask beside it, so a shot's image and its
       // measurement come from one run. The still is already on disk and the next read
       // re-renders, so the pass may leave the frame holding codes.
