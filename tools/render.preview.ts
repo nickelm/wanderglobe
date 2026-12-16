@@ -349,7 +349,8 @@ export interface PreviewView {
     | 'gravel'
     | 'setts'
     | 'lane'
-    | 'walltown';
+    | 'walltown'
+    | 'townslope';
   /**
    * With a target: face this far clockwise of the sun's azimuth (rad; 0 looks into
    * the sun, π puts it behind), standing back from the target along that heading.
@@ -520,7 +521,28 @@ interface SeamSite {
   heading?: number;
   depth?: number;
 }
-const SEAM_ANGLES = ['road', 'above', 'side', 'back', 'far', 'farBack', 'inside', 'mouth'] as const;
+const SEAM_ANGLES = [
+  'road',
+  'above',
+  'above30',
+  'side',
+  'back',
+  'far',
+  'farBack',
+  'inside',
+  'mouth',
+] as const;
+
+/** The seed's `town-slope` site of tools/bench/edits.json (WP-2.98a), or null. */
+function benchTownSlope(seed: string): Vec3d | null {
+  const all = JSON.parse(
+    readFileSync(join(import.meta.dirname, 'bench', 'edits.json'), 'utf8'),
+  ) as {
+    seeds: Record<string, { sites: SeamSite[] }>;
+  };
+  const site = all.seeds[seed]?.sites.find((s) => s.name === 'town-slope');
+  return site ? latLonToDirection(site.lat * DEG, site.lon * DEG) : null;
+}
 /** The seam angles drawn unless SEAM_ANGLES names others (`far` and `farBack`, WP-2.94a, on request). */
 const SEAM_DEFAULT_ANGLES = ['road', 'above', 'side', 'back'] as const;
 type SeamAngle = (typeof SEAM_ANGLES)[number];
@@ -1893,6 +1915,38 @@ export const PREVIEW_VIEWS: PreviewView[] = [
     gate: { back: 2000, aim: 'center' },
     eyeHeight: 90,
     pitch: -2 * DEG,
+  },
+  {
+    // A town on a slope (WP-2.98a, the edits' benchmark `town-slope`): from its road 60 m outside
+    // its core's ring at walking height, and from 300 m out along it, 60 m up.
+    name: 'slopetown-road',
+    weather: 'clear',
+    dLat: 0,
+    dLon: 0,
+    altitude: 0,
+    tilt: 0,
+    heading: 0,
+    localTime: 15,
+    target: 'townslope',
+    detail: true,
+    gate: { back: 60, aim: 'center' },
+    eyeHeight: 1.7,
+    pitch: 2 * DEG,
+  },
+  {
+    name: 'slopetown-far',
+    weather: 'clear',
+    dLat: 0,
+    dLon: 0,
+    altitude: 0,
+    tilt: 0,
+    heading: 0,
+    localTime: 15,
+    target: 'townslope',
+    detail: true,
+    gate: { back: 300, aim: 'center' },
+    eyeHeight: 60,
+    pitch: -8 * DEG,
   },
   {
     name: 'walltown-road',
@@ -3426,6 +3480,8 @@ it('renders preview views', async () => {
     town: townTarget(sp),
     // A walled town (WP-2.39): the town nearest 3,000 people among those the plan walls.
     walltown: wallTownTarget(sp, globalMapSampler(global.height, global.n), params.radius),
+    // The edits' benchmark town on a slope (WP-2.98a; tools/bench/edits.json's `town-slope`).
+    townslope: benchTownSlope(String(seed)),
     // The settlement report views.
     ...cityTargets(built, global, params.radius, views),
     ocean: null,
@@ -4249,6 +4305,13 @@ it('renders preview views', async () => {
           ? alongRoad(site, c, out, 30)
           : null) ?? at(out, 30);
       alt = (await editedGround(eyeDir)) + 1.7;
+    } else if (angle === 'above30') {
+      // From 30 m over the site 22 m out and 16 m aside (WP-2.98a, as the joins' `above`).
+      eyeDir = at(out, 22)
+        .clone()
+        .addScaled(side, 16 / R)
+        .normalize();
+      alt = target.length() - R + 30;
     } else if (angle === 'above') {
       eyeDir = at(out, 42);
       alt = target.length() - R + 42;
@@ -5098,7 +5161,8 @@ it('renders preview views', async () => {
         (scene.forest.group.visible ? scene.forest.stats.pending : 0) +
         (scene.structures.group.visible ? scene.structures.stats.pending : 0) +
         (scene.cities.group.visible ? scene.cities.stats.pending : 0) +
-        (scene.groundCover.group.visible ? scene.groundCover.stats.pending : 0);
+        (scene.groundCover.group.visible ? scene.groundCover.stats.pending : 0) +
+        (scene.bridges.group.visible ? (scene.bridges.stats.pending ?? 0) : 0);
       stable = s.pending === 0 && treesPending === 0 && sig === last ? stable + 1 : 0;
       last = sig;
     }
