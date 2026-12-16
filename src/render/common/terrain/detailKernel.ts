@@ -51,6 +51,7 @@ import {
 } from '../../../world/edits';
 import type { PackFilter } from '../../../world/edits';
 import { anchorWork, EDIT_LISTS_WGSL } from '../../../world/edits/gpuEdits';
+import { DEFORM, deformWgsl, packDeform } from '../../../world/edits/deform';
 import { RESIDUAL_AT, RESIDUAL_WGSL, residualWords } from '../../../world/edits/residual';
 import type { ResidualPages } from '../../../world/edits/residual';
 import type { TerrainEdits, TileEditLists } from '../../../world/edits';
@@ -67,6 +68,7 @@ import {
   canonicalPoint as canonical,
   CUT_CANON_WGSL,
   CUT_DIR_WGSL,
+  faceArrays,
   CUT_NORMALS_STORE_WGSL,
   seamDirection,
   CUT_EDGE,
@@ -89,7 +91,9 @@ export const ANCHOR_CELLS = 256;
 /** The most render-detail octaves an anchor carries (λ = 100 m down to 6.25 m). */
 export const MAX_DETAIL_OCTAVES = 5;
 /** Words per anchor record: face, u, v, the anchor's two tangents (D-432), the octaves' bases, the edit lists. */
-const ANCHOR_WORDS = 5 + 3 * MAX_DETAIL_OCTAVES + 10;
+// The anchor's face and cell, its tangents, the octaves' arguments, its ten edit-list words and
+// its deformation list's word (0: none; WP-2.101a).
+const ANCHOR_WORDS = 5 + 3 * MAX_DETAIL_OCTAVES + 10 + 1;
 /** Words of a job's header (see `detailJob`). */
 const HEADER_WORDS = 32;
 /** Words of the clearings' mask, a bit per grid vertex. */
@@ -218,9 +222,11 @@ fn graded(p: vec3f, h: f32, a: u32, r: f32) -> f32 {
   return editHeight(p, h, editsOf(a)) + r;
 }
 // The displayed surface at data point q, offset pa (m) from anchor a: the data, the render
-// detail at the amplitude given and the edits (the smooth normal's stencil; WP-2.42).
-fn drawnAt(q: vec2f, pa: vec3f, relief: f32, octaves: u32, a: u32, r: f32) -> f32 {
-  let h = graded(pa, detailed(bil(q.x, q.y), relief, octaves, a, pa), a, r);
+// detail at the amplitude given and the edits (the smooth normal's stencil; WP-2.42). The data
+// and the render detail read where layer 0 moved the ground from (w: warpAt), the edits and
+// the lake where it is drawn.
+fn drawnAt(q: vec2f, pa: vec3f, w: Warp, relief: f32, octaves: u32, a: u32, r: f32) -> f32 {
+  let h = graded(pa, detailed(bil(w.q.x, w.q.y), relief, octaves, a, pa + w.m), a, r);
   return max(max(0.0, h), lakeAt(q.x, q.y));
 }
 `;
@@ -231,7 +237,7 @@ fn drawnAt(q: vec2f, pa: vec3f, relief: f32, octaves: u32, a: u32, r: f32) -> f3
  * four neighbors, the normals' four or eight.
  */
 const SURFACE_WGSL = /* wgsl */ `  let rv = resAt(c.x, c.y, c.z, n);
-  let h = graded(p, detailed(h0, relief, job[H_OCTAVES], a, p), a, rv);
+  let h = graded(p, detailed(h0, relief, job[H_OCTAVES], a, pm), a, rv);
   let lake = lakeAt(xy.x, xy.y);
   let shown = max(max(0.0, h), lake);
   let even = (i & 1) == 0 && (j & 1) == 0;
@@ -246,7 +252,7 @@ const SURFACE_WGSL = /* wgsl */ `  let rv = resAt(c.x, c.y, c.z, n);
       let e = pages[job[H_PARENT_PAGE] * PAGE_EDGE * PAGE_EDGE * 2u + (qj * PAGE_EDGE + qi) * 2u];
       parentShown = max(max(0.0, graded(p, bitcast<f32>(e.x), a, rv)), bitcast<f32>(e.y));
     } else {
-      let hp = graded(p, detailed(h0, relief, job[H_PARENT_OCTAVES], a, p), a, rv);
+      let hp = graded(p, detailed(h0, relief, job[H_PARENT_OCTAVES], a, pm), a, rv);
       parentShown = max(max(0.0, hp), lake);
     }
   }
@@ -278,11 +284,13 @@ const SURFACE_WGSL = /* wgsl */ `  let rv = resAt(c.x, c.y, c.z, n);
     let ox = select(select(0, 1, k == 1), -1, k == 0);
     let oy = select(select(0, 1, k == 3), -1, k == 2);
     let q = vec2f(xy.x + f32(ox) * scale, xy.y + f32(oy) * scale);
-    let r = bil(q.x, q.y);
+    let pk = cutLocalNear(face, gxs + ox, gys + oy, ns, auv, atn);
+    let wk = warpAt(pk, ja, gxs + ox, gys + oy, q);
+    let r = bil(wk.q.x, wk.q.y);
     raw[k] = r;
     var g = r;
     if (job[H_EDITS] != 0u) {
-      g = editHeight(cutLocalNear(face, gxs + ox, gys + oy, ns, auv, atn), r, editsOf(ja));
+      g = editHeight(pk, r, editsOf(ja));
       if (r > 0.0) { g += resAt(face, gxs + ox, gys + oy, ns); }
     }
     flats[k] = max(max(0.0, g), lakeAt(q.x, q.y));
@@ -329,7 +337,8 @@ const SURFACE_WGSL = /* wgsl */ `  let rv = resAt(c.x, c.y, c.z, n);
       let ox = select(select(0, d, k == 1), -d, k == 0);
       let oy = select(select(0, d, k == 3), -d, k == 2);
       let q = vec2f(xy.x + f32(ox) * scale, xy.y + f32(oy) * scale);
-      hs[k] = drawnAt(q, cutLocalNear(face, gxs + ox, gys + oy, ns, auv, atn), relief, octaves, ja, resAt(face, gxs + ox, gys + oy, ns));
+      let pk = cutLocalNear(face, gxs + ox, gys + oy, ns, auv, atn);
+      hs[k] = drawnAt(q, pk, warpAt(pk, ja, gxs + ox, gys + oy, q), relief, octaves, ja, resAt(face, gxs + ox, gys + oy, ns));
     }
     let g = tu * ((hs[1] - hs[0]) / (2.0 * f32(d) * du)) + tv * ((hs[3] - hs[2]) / (2.0 * f32(d) * dv));
     let nn = normalize(up - g);
@@ -401,12 +410,12 @@ const FLAT_SURFACE_WGSL = /* wgsl */ `
     let ox = select(select(0, d, k == 1), -d, k == 0);
     let oy = select(select(0, d, k == 3), -d, k == 2);
     if (q == 0u) {
-      hin = detailed(h0, relief, job[H_OCTAVES], a, p);
+      hin = detailed(h0, relief, job[H_OCTAVES], a, pm);
     } else if (q == 1u) {
       asked = even && mode != ${PARENT_OWN}u;
       if (asked) {
         if (mode == ${PARENT_FROM_PAGE}u) { hin = bitcast<f32>(pe.x); }
-        else { hin = detailed(h0, relief, job[H_PARENT_OCTAVES], a, p); }
+        else { hin = detailed(h0, relief, job[H_PARENT_OCTAVES], a, pm); }
       }
     } else if (cover) {
       asked = edits && hOwn > 0.0 && forestBil(xy.x, xy.y) > 0.0;
@@ -414,10 +423,12 @@ const FLAT_SURFACE_WGSL = /* wgsl */ `
       an = ja;
       pt = cutLocalNear(face, gxs + ox, gys + oy, ns, auv, atn);
       let at = vec2f(xy.x + f32(ox) * scale, xy.y + f32(oy) * scale);
+      // Layer 0: the data and the render detail where the ground came from (warpAt).
+      let wk = warpAt(pt, ja, gxs + ox, gys + oy, at);
       if (grp == 0u) {
-        hin = bil(at.x, at.y);
+        hin = bil(wk.q.x, wk.q.y);
       } else if (grp == 1u) {
-        hin = detailed(bil(at.x, at.y), relief, job[H_OCTAVES], ja, pt);
+        hin = detailed(bil(wk.q.x, wk.q.y), relief, job[H_OCTAVES], ja, pt + wk.m);
       } else {
         asked = even && mode != ${PARENT_OWN}u && (mode != ${PARENT_FROM_PAGE}u || edits);
         if (asked) {
@@ -425,7 +436,7 @@ const FLAT_SURFACE_WGSL = /* wgsl */ `
             let off = tu * (f32(ox) * du) + tv * (f32(oy) * dv);
             hin = bitcast<f32>(pe.x) + dot(ps, off);
           } else {
-            hin = detailed(bil(at.x, at.y), relief, job[H_PARENT_OCTAVES], ja, pt);
+            hin = detailed(bil(wk.q.x, wk.q.y), relief, job[H_PARENT_OCTAVES], ja, pt + wk.m);
           }
         }
       }
@@ -621,6 +632,34 @@ fn detailed(h: f32, relief: f32, octaves: u32, a: u32, p: vec3f) -> f32 {
 }
 `;
 
+/**
+ * Layer 0 at a vertex or a stencil's sample (WP-2.101a, D-645): `warpAt(pp, a, gxs, gys, q)` is
+ * the move `m` (m) at offset `pp` from anchor `a` (its deformation list, `dWarp`) and the data
+ * point `q` of tile sample (gxs, gys) stepped by the face projection's linear term (tileMesh.ts,
+ * `tileWarp`, the same arithmetic).
+ */
+function warpWgsl(radius: number): string {
+  return /* wgsl */ `
+struct Warp { m: vec3f, q: vec2f }
+fn warpAt(pp: vec3f, a: u32, gxs: i32, gys: i32, q: vec2f) -> Warp {
+  let m = dWarp(pp, job[a + 5u + 3u * MAX_OCT + 10u]);
+  if (all(m == vec3f(0.0))) { return Warp(m, q); }
+  ${faceArrays()}
+  let face = ji(H_FACE);
+  let ns = f32(TEXELS << u32(ji(H_LEVEL)));
+  let QP = 0.78539816339744830962;
+  let wu = tan(QP * (2.0 * f32(gxs) - ns) / ns);
+  let wv = tan(QP * (2.0 * f32(gys) - ns) / ns);
+  let len = sqrt(1.0 + wu * wu + wv * wv);
+  let mn = dot(m, N[face]);
+  let k = 0.5 * ns * jf(H_SCALE);
+  let dx = len * (dot(m, U[face]) - wu * mn) / ${radius.toFixed(1)} / (QP * (1.0 + wu * wu)) * k;
+  let dy = len * (dot(m, V[face]) - wv * mn) / ${radius.toFixed(1)} / (QP * (1.0 + wv * wv)) * k;
+  return Warp(m, q + vec2f(dx, dy));
+}
+`;
+}
+
 function mainWgsl(
   radius: number,
   reliefScale: number,
@@ -656,6 +695,8 @@ ${CUT_CANON_WGSL}
 ${CUT_DIR_WGSL}
 ${ORGANIC_EDGE_WGSL}
 ${cutLocalNearWgsl(radius)}
+${deformWgsl(radius)}
+${warpWgsl(radius)}
 ${EDIT_LISTS_WGSL}
 ${flat ? EDITS_FLAT_WGSL : EDITS_WGSL}
 ${RESIDUAL_WGSL}
@@ -835,13 +876,17 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   let c = cutCanon(face, ji(H_X) * SEGS + i, ji(H_Y) * SEGS + j, n);
   let a = anchorOf(c.x, c.y, c.z, level);
   let p = cutLocalNear(c.x, c.y, c.z, n, anchorUv(a), anchorTan(a));
+  // Layer 0 (WP-2.101a): the data and the render detail read where the ground came from.
+  let wv = warpAt(p, a, ji(H_X) * TEXELS + sx, ji(H_Y) * TEXELS + sy, xy);
+  let xw = wv.q;
+  let pm = p + wv.m;
 
   // The surface: the data, the render detail and the edits, of the tile and of its parent.
-  let h0 = bil(xy.x, xy.y);
+  let h0 = bil(xw.x, xw.y);
   var relief = 0.0;
   if (h0 > 0.0 && max(job[H_OCTAVES], job[H_PARENT_OCTAVES]) > 0u) {
-    let across = abs(bil(xy.x + 1.0, xy.y) - bil(xy.x - 1.0, xy.y));
-    let along = abs(bil(xy.x, xy.y + 1.0) - bil(xy.x, xy.y - 1.0));
+    let across = abs(bil(xw.x + 1.0, xw.y) - bil(xw.x - 1.0, xw.y));
+    let along = abs(bil(xw.x, xw.y + 1.0) - bil(xw.x, xw.y - 1.0));
     // On a cube face's edge the relief comes from the samples along it alone.
     let ns = TEXELS << u32(level);
     let gxs = ji(H_X) * TEXELS + sx;
@@ -1219,10 +1264,26 @@ export function detailJobWork(
         )
       : null;
 
+  // Layer 0 per anchor (WP-2.101a): the records and pins that can reach its cell's samples, and
+  // the points the records before them moved there.
+  const field = opts.edits?.deform ?? null;
+  const warps: (number[] | null)[] = anchors.map((a) =>
+    field && lists?.warps?.length
+      ? packDeform(field, lists.warps, lists.pins ?? [], a.dir, cellReach + 4 * DEFORM.maxMove)
+      : null,
+  );
+
   const extrasAt = HEADER_WORDS;
   const anchorsAt = extrasAt + extras.length;
   const editsAt = anchorsAt + anchors.length * ANCHOR_WORDS;
-  const lanesAt = editsAt + (edits?.data.length ?? 0);
+  const deformAt = editsAt + (edits?.data.length ?? 0);
+  const deformAts: number[] = [];
+  let deformEnd = deformAt;
+  for (const w of warps) {
+    deformAts.push(w && w[3]! > 0 ? deformEnd : 0);
+    if (w && w[3]! > 0) deformEnd += w.length;
+  }
+  const lanesAt = deformEnd;
   const words = new Uint32Array(lanesAt + (lanes ? LANE_WORDS : 0));
   const fl = new Float32Array(words.buffer);
   const it = new Int32Array(words.buffer);
@@ -1288,6 +1349,10 @@ export function detailJobWork(
       );
   });
   if (edits) fl.set(edits.data, editsAt);
+  warps.forEach((w, k) => {
+    words[anchorsAt + k * ANCHOR_WORDS + 5 + 3 * MAX_DETAIL_OCTAVES + 10] = deformAts[k]!;
+    if (deformAts[k]) fl.set(w!, deformAts[k]!);
+  });
   if (lanes) words.set(lanes, lanesAt);
   words[21] = 0;
   words[22] = CUT_VERTICES;

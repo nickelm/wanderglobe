@@ -61,6 +61,7 @@ import {
   CARVE_WORDS,
   CARVING,
   corridorOperator,
+  deformStressSet,
   LAYER,
   offsetPoint,
   ORGANIC,
@@ -548,6 +549,51 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
     expect(edited).toBeGreaterThan(100);
     console.log(`edits: the largest height difference ${(worst * 1000).toFixed(2)} mm`);
   });
+
+  it('writes layer 0 as the CPU twin: the five brushes at their bounds, a pin (WP-2.101a)', async () => {
+    const top = peak();
+    const d6 = tileForDirection(top, 6);
+    const p5 = parentTile(d6)!;
+    const [data, parentData] = await load([d6, p5]);
+    await synth!.synthesize([{ key: p5, page: 0, cpu: false }], pages);
+    const { ops, pins } = deformStressSet(top, R);
+    // The brushes with a pad among them (the strict layers act where the ground is drawn).
+    const pad = offsetPoint(top, 1.0, 60, -40, R);
+    const padEdit = {
+      center: pad,
+      heading: 0.4,
+      along0: -20,
+      along1: 20,
+      across0: -10,
+      across1: 12,
+      elevation: dataHeight(data!, pad) - 2,
+      margin: 12,
+    };
+    const warped = new TerrainEdits({ radius: R, deform: ops, pins, pads: [padEdit] });
+    const plain = new TerrainEdits({ radius: R, pads: [padEdit] });
+    let worst = 0;
+    let moved = 0;
+    for (const t of [d6, ...[8, 10, 11, 12].map((l) => tileForDirection(top, l))]) {
+      const parent = t.level === 6 ? { data: parentData!, page: 0 } : null;
+      const { cpu, slot, m, normals } = await both(t, data!, 0, parent, warped, null);
+      worst = Math.max(worst, compare(t, cpu, slot, normals));
+      const opts: MeshOptions = {
+        radius: R,
+        reliefScale: params.reliefScale,
+        mode: 'biome',
+        detail,
+        lakeShore: true,
+        edits: plain,
+      };
+      const before = buildTileMesh(t, { data: data!, parentData: parent?.data ?? null }, opts);
+      for (let v = 0; v < CUT_VERTICES; v++)
+        if (Math.abs(m.height[v]! - before.height[v]!) > 0.1) moved++;
+    }
+    expect(moved).toBeGreaterThan(500);
+    console.log(
+      `layer 0: ${moved} vertices moved over 10 cm, the largest height difference ${(worst * 1000).toFixed(2)} mm`,
+    );
+  }, 300_000);
 
   it("writes the beds' hold as the CPU twin: banks over beds, overlapping beds, a free end (WP-2.93b)", async () => {
     const top = peak();
