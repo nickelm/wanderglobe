@@ -27,6 +27,8 @@ import type { TileData } from '../src/world/gpu/tileSynth';
 import { buildAlignments } from '../src/world/networks/build';
 import {
   drawnGroundSampler,
+  drawnTileOf,
+  NO_LAKE_BELOW,
   planGroundTiles,
   PROFILE_GROUND_LEVEL,
   regroundPlan,
@@ -200,6 +202,34 @@ describe('the plan read again', () => {
     // With no width (the router's plan), the index's surface is read as before.
     expect(crossingDeck([422, 422], 0, 1, 578, 5).deck).toBe(583);
   });
+
+  it('keeps a crossing over a drawn lake above the lake (WP-2.111, D-666)', () => {
+    // Seed 27's arches-a: the river runs into a lake drawn at 1012 m over an 871 m bed. The
+    // held water would sit on the bed; the lake's level, where it stands over the span, wins.
+    const record = new Array(10).fill(0);
+    record[5] = 10;
+    const crossing = { lo: 10, hi: 14, deck: 0, water: 1012, clearance: 5, record };
+    const lake = () => 1012;
+    const over = regroundPlan({ ...plan, crossings: [crossing] }, () => 871, lake);
+    expect(over.crossings[0]!.lake).toBe(1012);
+    expect(over.crossings[0]!.deck).toBe(1017);
+    // A lake level under the drawn ground there is not over the span.
+    const under = regroundPlan({ ...plan, crossings: [crossing] }, () => 1100, lake);
+    expect(under.crossings[0]!.lake).toBeNull();
+    expect(crossingDeck([871, 871], 0, 1, 1012, 5, { width: 10, lake: null }).deck).toBe(
+      871 + channelDepth(10) + CROSSING_TUNING.waterSlack + 5,
+    );
+  });
+
+  it('reads the synthesizer’s lakes, and none on a dry tile', () => {
+    expect(NO_LAKE).toBeLessThan(NO_LAKE_BELOW);
+    const height = new Float32Array(TILE_STRIDE * TILE_STRIDE);
+    const dry = drawnTileOf({ height, lake: new Float32Array(height.length).fill(NO_LAKE) });
+    expect(dry.lake).toBeUndefined();
+    const wet = new Float32Array(height.length).fill(NO_LAKE);
+    wet[TILE_STRIDE * 40 + 40] = 300;
+    expect(drawnTileOf({ height, lake: wet }).lake).toBe(wet);
+  });
 });
 
 describe('the stage in two steps', () => {
@@ -218,7 +248,7 @@ describe('the stage in two steps', () => {
       synthesizeGround: (ks) => {
         ground += ks.length;
         expect(ks.every((k) => k.level === PROFILE_GROUND_LEVEL)).toBe(true);
-        return Promise.resolve(ks.map(() => new Float32Array(1)));
+        return Promise.resolve(ks.map(() => ({ height: new Float32Array(1) })));
       },
       profile: (plan, tiles) => {
         const have = new Set(tiles.map(([s]) => s));

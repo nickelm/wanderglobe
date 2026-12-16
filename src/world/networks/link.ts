@@ -314,6 +314,8 @@ export interface PlannedCrossing {
    */
   water?: number | null;
   clearance?: number;
+  /** The level of a lake drawn over the span (m), or null; set by `regroundPlan` (WP-2.111). */
+  lake?: number | null;
   /** The record's fields (CROSSING_FIELDS). */
   record: number[];
 }
@@ -618,10 +620,11 @@ export function planLink(
  * lowest ground there, where the river has none) plus `clearance`, or 1 m over the higher
  * bank, whichever is higher; and the surface it stands over.
  *
- * With the river's `width`, `ground` is the drawn ground (WP-2.111, D-666): the river index's
- * surface follows the global grid and can stand far above the drawn valley (D-660, 156 m at
- * seed 1983's `arches-a`), so the water is taken as at most the lowest drawn ground under the
- * span plus the carved channel's depth (`channelDepth`) and `CROSSING_TUNING.waterSlack`.
+ * With `drawn` (the river's width, and the level of a lake drawn over the span or null),
+ * `ground` is the drawn ground (WP-2.111, D-666): the river index's surface follows the global
+ * grid and can stand far above the drawn valley (D-660, 156 m at seed 1983's `arches-a`), so the
+ * water is taken as at most the lowest drawn ground under the span plus the carved channel's
+ * depth (`channelDepth`) and `CROSSING_TUNING.waterSlack`, and at least the drawn lake's level.
  * Where the river draws in its channel the index's surface lies within that and stands.
  */
 export function crossingDeck(
@@ -630,16 +633,17 @@ export function crossingDeck(
   hi: number,
   water: number | null,
   clearance: number,
-  width?: number,
+  drawn?: { width: number; lake: number | null },
 ): { deck: number; surface: number } {
   const banks = Math.max(ground[lo]!, ground[hi]!);
   let floor = Infinity;
   for (let k = lo; k <= hi; k++) floor = Math.min(floor, ground[k]!);
-  const drawn =
-    water !== null && width !== undefined
-      ? Math.min(water, floor + channelDepth(width) + CROSSING_TUNING.waterSlack)
-      : water;
-  const surface = drawn ?? floor;
+  let surface = water ?? floor;
+  if (drawn) {
+    if (water !== null)
+      surface = Math.min(water, floor + channelDepth(drawn.width) + CROSSING_TUNING.waterSlack);
+    if (drawn.lake !== null) surface = Math.max(surface, drawn.lake);
+  }
   return { deck: Math.max(surface + clearance, banks + 1), surface };
 }
 

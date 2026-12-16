@@ -492,7 +492,7 @@ describe('the eager record (WP-2.6 part C, D-582: the paths ride the stored alig
       plan: async () => plan,
       synthesizeGround: async (keys) => {
         groundTiles += keys.length;
-        return keys.map(() => new Float32Array());
+        return keys.map(() => ({ height: new Float32Array() }));
       },
       profile: async () => {
         throw new Error('a path takes no profile trip');

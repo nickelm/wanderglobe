@@ -57,6 +57,8 @@ import { linkTasks } from '../src/world/networks/tasks';
 import { groundCover, tileHeightSampler } from '../src/world/networks/tileHeights';
 import {
   drawnGroundSampler,
+  drawnLakeSampler,
+  drawnTileOf,
   regroundPlan,
   renderDetailNoise,
 } from '../src/world/networks/fineGround';
@@ -186,9 +188,9 @@ it('aligns the network of a world', async () => {
       },
       // The profile's ground (WP-2.93a): the data tiles under the plan's points.
       synthesizeGround: async (keys) => {
-        if (env.ROUTER_GROUND === '1') return keys.map(() => new Float32Array(0));
+        if (env.ROUTER_GROUND === '1') return keys.map(() => ({ height: new Float32Array(0) }));
         const t0 = performance.now();
-        const out = (await synth.generate(keys)).map((t) => t.height);
+        const out = (await synth.generate(keys)).map(drawnTileOf);
         groundSynthMs += performance.now() - t0;
         return out;
       },
@@ -199,13 +201,13 @@ it('aligns the network of a world', async () => {
         let groundMs = 0;
         if (env.ROUTER_GROUND !== '1') {
           const ground = drawnGroundSampler(
-            new Map(tiles),
+            new Map(tiles.map(([k, t]) => [k, t.height])),
             R,
             detail,
             // PROFILE_DETAIL=0: the level-6 data alone, without the render detail (D-560).
             env.PROFILE_DETAIL === '0' ? [] : undefined,
           );
-          plan = regroundPlan(planIn, ground.height);
+          plan = regroundPlan(planIn, ground.height, drawnLakeSampler(new Map(tiles)));
           groundMs = performance.now() - t0;
           missing += ground.missing();
         }

@@ -13,8 +13,9 @@
  *   BEFORE=dir (compares DIR's records with the ones in BEFORE, WP-2.111: valley bridges, river
  *   bridges and tunnels per seed, the valley bridges gone and new, into OUT/compare.md and
  *   OUT/compare.json), REDECK=dir (writes align-<seed>.bin and plans-<seed>.bin into dir from DIR's
- *   plans with their decks set again by today's `crossingDeck` over their own drawn ground, as
- *   `regroundPlan` sets them: the after of a change to the decks alone, without the GPU)
+ *   plans with their decks set again by today's `crossingDeck` over their own drawn ground and
+ *   the lake each plan's crossing recorded, as `regroundPlan` sets them: the after of a change to
+ *   the decks alone, without the GPU; plans saved before generator 32 record no lake)
  *
  * A valley bridge is "unwarranted" by a simple measure: between the points where the design
  * meets the ground on either side, the ground never falls below the straight line joining them
@@ -550,7 +551,7 @@ it('designs the plans again with their decks set again (WP-2.111)', () => {
           c.hi,
           c.water ?? null,
           c.clearance,
-          c.record[5],
+          { width: c.record[5]!, lake: c.lake ?? null },
         );
         const record = c.record.slice();
         record[7] = deck;

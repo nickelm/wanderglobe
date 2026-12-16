@@ -16,7 +16,14 @@ import type { CubeFaceUv } from '../../core/coords';
 import { Noise3 } from '../../core/noise';
 import { rng } from '../../core/rng';
 import type { WorldSeed } from '../../core/rng';
-import { tileForDirection, tileKey, tileKeyString } from '../../core/tiles';
+import {
+  TILE_BORDER,
+  TILE_STRIDE,
+  TILE_TEXELS,
+  tileForDirection,
+  tileKey,
+  tileKeyString,
+} from '../../core/tiles';
 import type { TileKey } from '../../core/tiles';
 import { Vec3d } from '../../core/vec3d';
 import { drawnBaseHeightAt, drawnDetailOctaves } from '../tileSurface';
@@ -89,12 +96,66 @@ export function drawnGroundSampler(
 }
 
 /**
+ * A data tile as the profile's trip carries it: its heights (TILE_STRIDE²), and its lakes' levels
+ * where a lake is drawn on it (WP-2.111): the drawn surface stands at a lake's level over its
+ * bed, so a crossing's water is the lake's where one stands over the span.
+ */
+export interface DrawnTile {
+  height: Float32Array;
+  /** TILE_STRIDE² lake levels (m), the synthesizer's NO_LAKE where none; absent on a dry tile. */
+  lake?: Float32Array;
+}
+
+/**
+ * Lake levels at or under this are the synthesizer's NO_LAKE (−1e30, `tileSynth.ts`; a test
+ * holds them apart): the worker reads them without loading the synthesizer.
+ */
+export const NO_LAKE_BELOW = -1e29;
+
+/** A synthesized data tile for the profile's trip: its heights, and its lakes where it has one. */
+export function drawnTileOf(t: { height: Float32Array; lake: Float32Array }): DrawnTile {
+  return t.lake.some((l) => l > NO_LAKE_BELOW)
+    ? { height: t.height, lake: t.lake }
+    : { height: t.height };
+}
+
+/**
+ * The drawn lake's level (m) at a unit direction from data tiles by key string, or null where
+ * no lake is drawn: the highest of the four samples round the point, as the meshes flatten a
+ * lake at its level (`lakeLevel` in `tileMesh.ts`).
+ */
+export function drawnLakeSampler(
+  tiles: ReadonlyMap<string, DrawnTile>,
+): (d: Readonly<Vec3d>) => number | null {
+  const uv: CubeFaceUv = { face: 0, u: 0, v: 0 };
+  const size = 1 << PROFILE_GROUND_LEVEL;
+  const n = TILE_TEXELS * size;
+  return (d) => {
+    directionToCubeFace(d, uv);
+    const x = Math.min(size - 1, Math.max(0, Math.floor(uv.u * size)));
+    const y = Math.min(size - 1, Math.max(0, Math.floor(uv.v * size)));
+    const lake = tiles.get(tileKeyString(tileKey(uv.face, PROFILE_GROUND_LEVEL, x, y)))?.lake;
+    if (!lake) return null;
+    const hi = TILE_TEXELS + TILE_BORDER;
+    const fx = Math.min(hi - 1, Math.max(-TILE_BORDER, Math.floor(uv.u * n - x * TILE_TEXELS)));
+    const fy = Math.min(hi - 1, Math.max(-TILE_BORDER, Math.floor(uv.v * n - y * TILE_TEXELS)));
+    const i = (fy + TILE_BORDER) * TILE_STRIDE + fx + TILE_BORDER;
+    const l = Math.max(lake[i]!, lake[i + 1]!, lake[i + TILE_STRIDE]!, lake[i + TILE_STRIDE + 1]!);
+    return l > NO_LAKE_BELOW ? l : null;
+  };
+}
+
+/**
  * The plan with its ground read again from `height` at every point, and its crossings'
  * decks set again over that ground (the river's surface and the class's clearance kept, the
- * water held to the drawn bed under the span, D-660, D-666). The line, the classes and the
- * spans are the router's, untouched.
+ * water held to the drawn bed under the span, D-660, D-666, or a lake's level where `lake`
+ * draws one over it). The line, the classes and the spans are the router's, untouched.
  */
-export function regroundPlan(plan: LinkPlan, height: (d: Readonly<Vec3d>) => number): LinkPlan {
+export function regroundPlan(
+  plan: LinkPlan,
+  height: (d: Readonly<Vec3d>) => number,
+  lake: ((d: Readonly<Vec3d>) => number | null) | null = null,
+): LinkPlan {
   const n = plan.s.length;
   const ground = new Float64Array(n);
   const d = new Vec3d();
@@ -105,11 +166,23 @@ export function regroundPlan(plan: LinkPlan, height: (d: Readonly<Vec3d>) => num
   const crossings = plan.crossings.map((c) => {
     if (c.clearance === undefined) return c;
     const width = c.record[5]!;
-    const { deck, surface } = crossingDeck(ground, c.lo, c.hi, c.water ?? null, c.clearance, width);
+    // A lake drawn over the span: its level, the highest over the span's points where it
+    // stands over the drawn ground.
+    let drawnLake: number | null = null;
+    if (lake)
+      for (let k = c.lo; k <= c.hi; k++) {
+        d.set(plan.points[k * 3]!, plan.points[k * 3 + 1]!, plan.points[k * 3 + 2]!);
+        const l = lake(d);
+        if (l !== null && l > ground[k]! && (drawnLake === null || l > drawnLake)) drawnLake = l;
+      }
+    const { deck, surface } = crossingDeck(ground, c.lo, c.hi, c.water ?? null, c.clearance, {
+      width,
+      lake: drawnLake,
+    });
     const record = c.record.slice();
     record[7] = deck;
     record[9] = deck - surface;
-    return { ...c, deck, record };
+    return { ...c, deck, lake: drawnLake, record };
   });
   return { ...plan, ground, crossings };
 }

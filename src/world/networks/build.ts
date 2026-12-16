@@ -20,6 +20,7 @@ import type { TileKey } from '../../core/tiles';
 import type { Alignments } from './alignments';
 import { packAlignments } from './alignments';
 import { planGroundTiles } from './fineGround';
+import type { DrawnTile } from './fineGround';
 import { NETWORK, pathLink } from './link';
 import type { AlignedLink, LinkPlan, LinkTask } from './link';
 import type { TaskRivers } from './riverCrossings';
@@ -72,10 +73,10 @@ export interface AlignmentBuildInTwo extends AlignmentBuildCommon {
     tiles: [string, TileGround][],
     rivers: TaskRivers | null,
   ) => Promise<LinkPlan>;
-  /** The data tiles' heights (level PROFILE_GROUND_LEVEL), in order. */
-  synthesizeGround: (keys: TileKey[]) => Promise<Float32Array[]>;
+  /** The data tiles' heights and lakes (level PROFILE_GROUND_LEVEL, `drawnTileOf`), in order. */
+  synthesizeGround: (keys: TileKey[]) => Promise<DrawnTile[]>;
   /** Designs a plan's profile on one worker over the data tiles under its points. */
-  profile: (plan: LinkPlan, tiles: [string, Float32Array][]) => Promise<AlignedLink>;
+  profile: (plan: LinkPlan, tiles: [string, DrawnTile][]) => Promise<AlignedLink>;
   /** Data tiles kept between tasks (272 KB each). */
   cacheGroundTiles?: number;
 }

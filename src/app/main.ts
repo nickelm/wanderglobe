@@ -135,6 +135,7 @@ import type { Alignments } from '../world/networks/alignments';
 import { AlignmentCancelled, buildAlignments } from '../world/networks/build';
 import { linkTasks } from '../world/networks/tasks';
 import { taskRivers } from '../world/networks/riverCrossings';
+import { drawnTileOf } from '../world/networks/fineGround';
 import { groundCover } from '../world/networks/tileHeights';
 import { globalMapSampler, HeightService, LayeredGround, terrainEditsFor } from '../world/edits';
 import type { TerrainEdits } from '../world/edits';
@@ -1308,7 +1309,10 @@ async function main(): Promise<void> {
           synthesizeGround: async (keys) => {
             const s0 = performance.now();
             const byKey = new Map(
-              (await terrain.synth.generate(keys)).map((t) => [tileKeyString(t.key), t.height]),
+              (await terrain.synth.generate(keys)).map((t) => [
+                tileKeyString(t.key),
+                drawnTileOf(t),
+              ]),
             );
             alignService.groundSynthMs += performance.now() - s0;
             return keys.map((k) => byKey.get(tileKeyString(k))!);

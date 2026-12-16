@@ -8,11 +8,13 @@ import type { WorldSeed } from '../core/rng';
 import type { Noise3 } from '../core/noise';
 import {
   drawnGroundSampler,
+  drawnLakeSampler,
   planBuffers,
   regroundPlan,
   renderDetailNoise,
 } from '../world/networks/fineGround';
 import { groundField, planLink, profileLink } from '../world/networks/link';
+import type { DrawnTile } from '../world/networks/fineGround';
 import type { AlignedLink, LinkPlan, LinkTask } from '../world/networks/link';
 import type { TaskRivers } from '../world/networks/riverCrossings';
 import { traceSeamTask } from '../world/networks/seamBake';
@@ -36,7 +38,7 @@ export type AlignRequest =
       plan: LinkPlan;
       radius: number;
       seed: WorldSeed;
-      tiles: [string, Float32Array][];
+      tiles: [string, DrawnTile][];
     }
   | { kind: 'seams'; id: number; task: SeamTask };
 export type AlignResponse =
@@ -83,8 +85,12 @@ ctx.onmessage = (e) => {
     const { id, plan, radius, seed, tiles } = m;
     if (!detail || detail.seed !== seed) detail = { seed, noise: renderDetailNoise(seed) };
     const t0 = performance.now();
-    const ground = drawnGroundSampler(new Map(tiles), radius, detail.noise);
-    const grounded = regroundPlan(plan, ground.height);
+    const ground = drawnGroundSampler(
+      new Map(tiles.map(([k, t]) => [k, t.height])),
+      radius,
+      detail.noise,
+    );
+    const grounded = regroundPlan(plan, ground.height, drawnLakeSampler(new Map(tiles)));
     const groundMs = performance.now() - t0;
     const link = { ...profileLink(grounded, radius), groundMs };
     ctx.postMessage({ id, link, missing: ground.missing() }, [

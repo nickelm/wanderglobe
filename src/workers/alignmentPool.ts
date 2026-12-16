@@ -5,6 +5,7 @@
  */
 import type { WorldSeed } from '../core/rng';
 import { planBuffers } from '../world/networks/fineGround';
+import type { DrawnTile } from '../world/networks/fineGround';
 import type { AlignedLink, LinkPlan, LinkTask } from '../world/networks/link';
 import type { TaskRivers } from '../world/networks/riverCrossings';
 import type { SeamTask, SeamTaskResult } from '../world/networks/seamBake';
@@ -120,7 +121,7 @@ export class AlignmentPool {
   }
 
   /** Designs a plan's profile over the drawn ground of its data tiles (the plan is transferred). */
-  profile(plan: LinkPlan, tiles: [string, Float32Array][]): Promise<AlignedLink> {
+  profile(plan: LinkPlan, tiles: [string, DrawnTile][]): Promise<AlignedLink> {
     return this.send(
       (id) => ({ kind: 'profile', id, plan, radius: this.radius, seed: this.seed, tiles }),
       planBuffers(plan),

@@ -25,6 +25,8 @@ import { buildAlignments } from '../src/world/networks/build';
 import { groundField, planLink, profileLink } from '../src/world/networks/link';
 import {
   drawnGroundSampler,
+  drawnLakeSampler,
+  drawnTileOf,
   regroundPlan,
   renderDetailNoise,
 } from '../src/world/networks/fineGround';
@@ -135,13 +137,14 @@ async function timeBuild(
       // The profile's ground (WP-2.93a): the data tiles under the plan's points.
       synthesizeGround: async (keys) => {
         const s0 = performance.now();
-        const out = (await synth.generate(keys)).map((t) => t.height);
+        const out = (await synth.generate(keys)).map(drawnTileOf);
         groundSynthMs += performance.now() - s0;
         return out;
       },
       profile: (plan, tiles) => {
-        const ground = drawnGroundSampler(new Map(tiles), R, detail);
-        return Promise.resolve(profileLink(regroundPlan(plan, ground.height), R));
+        const ground = drawnGroundSampler(new Map(tiles.map(([k, t]) => [k, t.height])), R, detail);
+        const lake = drawnLakeSampler(new Map(tiles));
+        return Promise.resolve(profileLink(regroundPlan(plan, ground.height, lake), R));
       },
     });
     const total = performance.now() - t0;
