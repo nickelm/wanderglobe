@@ -1879,6 +1879,8 @@ Handed over 2026-12-16 on `claude/vigilant-bohr-26kl2c` (generator 31, unchanged
 - **Not verified.** The app in a browser (Niklas's command block in the handover); the morph between levels (the measurement is at morph 1); dusk and night; the walker against the deeper footings (they are not in the ground layers, as before); a bridge's later appearance after a jump, in play.
 - **Decisions.** D-638 (the split, Niklas's direction), D-639 (the bridge footings), D-640 (the plinths; D-507 revisited), D-641 (what is left), all open with recommendations.
 
+**Signed off** 2026-12-16 (Niklas: "Agree with your recommendations. The bridges look great. I see no problems anymore."): D-638 to D-641 hold; WP-2.98b stays parked as likely not needed. Collision with bridges, ramps and retaining walls is left for later (TODO, _Known Gaps_).
+
 ### WP-2.98b Stitched contact seams
 
 Depends on WP-2.98a and its review (D-638: built only if the overlap leaves gaps that matter). The plan of WP-2.98 before the split: contact seams without a hole stitched to the drawn ground — bridge abutments and piers (P-036's option 4), retaining walls' toes, footpath steps on their treads (D-505), and foundations by planar pads or stitching (D-507); the planar-core check. **Done when:** every abutment and retaining wall of the benchmark sites passes the zero-gap check; a town on a slope from its road and from 300 m; `npm run check` passes. Parked 2026-12-16 at the split.

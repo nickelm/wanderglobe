@@ -4113,7 +4113,7 @@ D-633 records Niklas's split of WP-2.97 (2026-12-15). D-634 to D-637 are open wi
 
 D-638 records the split of WP-2.98 and Niklas's direction of 2026-12-16. D-639 to D-641 are the package's own choices. All four are open with recommendations. D-642, which follows, is the page-close fix's, drawn from the same reservation.
 
-### D-638 · 2026-12-16 · open · The contact seams overlapped before they are stitched
+### D-638 · 2026-12-16 · holds · The contact seams overlapped before they are stitched
 
 **Question.** WP-2.98 as planned stitches the fixed meshes that meet the drawn ground without a hole (bridge abutments and piers, retaining walls, footpath steps, foundations) to it, with planar pads under settlements (D-507). Is that the first step, or can the joins be hidden more cheaply, as WP-2.97a hid the portals'?
 
@@ -4123,7 +4123,9 @@ D-638 records the split of WP-2.98 and Niklas's direction of 2026-12-16. D-639 t
 
 **Recommendation.** Hold the split. On the four seeds the overlap leaves no gap at levels 12 to 10 and four of about 29,000 parts with one at level 9 (WP-2.98a's handover); stitching would add a mesh path per footprint and level for those.
 
-### D-639 · 2026-12-16 · open · Bridge footings on the drawn ground under each footprint
+**Decided** 2026-12-16 (Niklas, signing off WP-2.98a: "Agree with your recommendations. The bridges look great. I see no problems anymore."). Holds as recommended. WP-2.98b stays parked: "Exact stitching can be parked; it is likely not needed."
+
+### D-639 · 2026-12-16 · holds · Bridge footings on the drawn ground under each footprint
 
 **Question.** The bridge kit stood each pier and abutment on the alignment record's ground interpolated along the line. The record's points at a bridge are up to 410 m apart, so over a valley a pier between two points stood on a straight line between their grounds: up to 120 m over the true ground on seed 7 and 25 m on seed 1983, and 15% of the pier stacks and 4% of the bents of the four seeds stood in the air at every level. Rope landings stood where the gate fell, up to 50 m in the air where a rope bridge meets a trestle or arches over a gorge. What do the footings stand on, and how deep do they go?
 
@@ -4133,7 +4135,9 @@ D-638 records the split of WP-2.98 and Niklas's direction of 2026-12-16. D-639 t
 
 **Recommendation.** (a). The part of a footing under the ground is never seen, so the depth costs nothing; the figures are the smallest that close the four seeds' gaps down to level 9 but one pier (11 m, seed 7) and one landing (0.45 m).
 
-### D-640 · 2026-12-16 · open · The settlements' plinths reach under the coarser levels (D-507 revisited)
+**Decided** 2026-12-16 (Niklas, signing off WP-2.98a: "Agree with your recommendations. The bridges look great. I see no problems anymore."). Holds as recommended.
+
+### D-640 · 2026-12-16 · holds · The settlements' plinths reach under the coarser levels (D-507 revisited)
 
 **Question.** A building's plinth went 12 m under the lowest ground under it at the kit level, 4 m in boxes and 1.5 m in prisms; the lowest ground was read at the footprint's corners and center, a tower's and gatehouse's at the spec's nominal size (smaller than the models' own feet: 6.4 against 4 m for a square tower, 9.5 against 7 m for a gatehouse), and the arena and the temple's tower stood on their center. On slopes and over gullies the coarser levels' facets fell under those feet: on the four seeds up to 225 buildings, 16 kit landmarks and 22 wall sections showed a gap at level 9, the worst 25 m. D-507 chose planar pads under the settlements' buildings to make the seam exact. How do the feet meet the ground?
 
@@ -4143,13 +4147,17 @@ D-638 records the split of WP-2.98 and Niklas's direction of 2026-12-16. D-639 t
 
 **Recommendation.** (a); D-507 holds for WP-2.98b if the review asks for exact seams.
 
-### D-641 · 2026-12-16 · open · What WP-2.98a leaves
+**Decided** 2026-12-16 (Niklas, signing off WP-2.98a: "Agree with your recommendations. The bridges look great. I see no problems anymore."). Holds as recommended.
+
+### D-641 · 2026-12-16 · holds · What WP-2.98a leaves
 
 **Question.** The brief names more contact seams than the code has. Which are left, and why?
 
 **What the code has.** (1) Retaining walls do not exist as geometry: the beds' walls (D-571) are terrain, and no fixed mesh meets the ground there; the road banks' toes are terrain too, inside the one height function, so they have no seam. (2) Footpath steps are a structure class (D-505), not geometry; town stairs are painted in the ground's shader. (3) Wing walls and riprap where a bank bends at an abutment are not built: the deeper footings and the abutments' measured gaps (none at levels 12 to 9) did not ask for them. (4) The structure layer's works-yard buildings (instanced, sunk 1.5 m at their center) are not measured. (5) The settlements' prisms beyond 2 km stand on levels 8 and coarser, which the measurement does not reach. (6) At level 9 one pier of seed 7 (11 m) and two kit or box buildings of seeds 4 and 27 (5 and 6 m) keep a gap.
 
 **Recommendation.** Leave (1) to (3) until a retaining wall, step kit or riprap is built (each gets the same overlap then); measure (4) and (5) in WP-2.99's validation; accept (6), drawn only from about a kilometer out.
+
+**Decided** 2026-12-16 (Niklas, signing off WP-2.98a: "Agree with your recommendations. The bridges look great. I see no problems anymore."). Holds as recommended.
 
 ### D-642 · 2026-12-16 · open · The tab that hangs on close: what the page lets go of when it closes
 
