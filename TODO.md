@@ -234,10 +234,10 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - D-583, D-584: `wp-2.6-map`, the paths' crossings' water off the carved ground (open decision) and the paths on the map, 2026-12-14.
 - WP-2.110e, D-628 to D-632: `wp-2.110e-runner`, the art loop's runner side — the gates runner, the path check, the queue, journal, taste and performance-log formats, the supervisor, the loop's configuration and account (WP-2.110, P-046, D-595 to D-609; starts when the measurement side lands), 2026-12-15.
 - D-669 to D-671: `claude/vigilant-bohr-26kl2c`, routing on the drawn ground (WP-2.112), 2026-12-16.
+- D-673, D-674: `claude/vigilant-bohr-26kl2c`, spare, 2026-12-16.
 
 ## Known Gaps
 
-- [ ] **Tree and object shadows missing?** (Niklas, 2026-12-16, at WP-2.111's sign-off): the trees' and objects' shadows seem gone in the app, perhaps since about 2026-12-09; not noticed when they went. Under investigation.
 - [ ] **Strong contrast in basalt cuttings** (Niklas, 2026-12-16, at WP-2.102a's sign-off): some cuts into basalt show a very strong contrast between the ground and the rock face; it could be subtler, with moss, a blend at the cut's edge or similar. Later, as its own package.
 - [ ] **Rivers to be reworked** (Niklas, 2026-12-16): the carving and the sizes (big rivers and small streams) need rework; parked for the water discussion before phase 3.
 - [ ] **The saga stills are not measurable by the art loop** (D-650, 2026-12-16): `tools/saga.preview.ts` writes no depth or sky sidecars, and the measure runner reads only shots with a depth sidecar — the "plus saga stills" of D-605 waits on the saga tool writing them (WP-2.110e takes it up).
