@@ -307,10 +307,10 @@ export class PlanetLighting {
    * (ground a mountain or a cloud shades is about 4 stops under ground facing
    * a low sun, and blue) without crushing them: at 1, shaded fields and
    * forest at sunset fell to display black under a bright sky. The art loop's
-   * first tuning iteration (T-001) lifts the fill to 2.5 toward the painted
+   * tuning of T-001 lifted the fill to 2.5, then 2.6, toward the painted
    * grassland's lighter shadows.
    */
-  readonly skyLight = uniform(2.5);
+  readonly skyLight = uniform(2.6);
   /**
    * The sky's light under a low sun, as a multiple of `skyLight` (`skyFillGain`):
    * with `skyLight` 2 it reaches the consistent amount, π.
