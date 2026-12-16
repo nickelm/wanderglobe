@@ -4182,3 +4182,53 @@ D-638 records the split of WP-2.98 and Niklas's direction of 2026-12-16. D-639 t
 **Options.** (a) As built: entries kept in the file across packages, the list growing, the old ones left as a record (the list is grouped by kind and ordered newest first). (b) The same, with a package's entries removed at its sign-off, so the list holds only what waits for review. (c) A list fetched from the branch at run time: not possible on a static site without a server (Rule 8).
 
 **Recommendation.** (b): the list stays short and says what is waiting; the build order's handover keeps the record of where each package looked, and a site worth keeping becomes a benchmark site or a landscape spot instead.
+
+### D-644 · 2026-12-16 · open · WP-2.101 in two parts
+
+**Question.** WP-2.101 as written holds the analytic brushes, the baked displacement pages for general fields, the warp of the kernel's whole input (heights, materials, the octave fade), the height service, the pins, the forward map and the folding check: too much to review in one sitting (Development Process). Where does it split?
+
+**Today.** Built on `claude/vigilant-bohr-26kl2c` as WP-2.101a: the five brushes as analytic records with closed-form bounds (`src/world/edits/deform.ts`; `BRUSH_LIMITS`, the largest amount of each within D-545), pins (capsules and discs faded by a smoothstep), the composition in priority order, the forward map by Newton's method, layer 0 in `TerrainEdits` (`deform`, `pins`, `tileLists`' `warps` and `pins`, `warpFor`) and in `HeightService` (the unedited ground read at `φ(x)`), the warp of the tile surface's heights and render detail in the detail kernel and its CPU twin (D-645, D-646), the record check (`recordCheck`) and the folding check on the composed map (`foldingCheck`, `checks.ts`), the stress set (`deformStress.ts`), `tools/deform.preview.ts` and `tools/deform.cost.preview.ts`. Nothing in a generated world makes a record yet (the director's set pieces are WP-2.104, the organic roads WP-2.103), so no world's output moves: the contract digests and `GENERATOR_VERSION` (31) stay.
+
+**Options.** (a) One package, as written. (b) WP-2.101a as built; WP-2.101b the baked pages for general fields, the materials, forest, lake, strata and zones read at the moved position, the runtime readers, the octave fade (D-648) and the folding check as one of the build's checks (D-501), before WP-2.103 needs them. (c) (b) without WP-2.101b: the baked pages wait for the first package that needs a general field (WP-2.106's rivers).
+
+**Recommendation.** (b): every piece WP-2.103 and WP-2.104 lean on is in WP-2.101a; WP-2.101b brings the material and the general fields before the organic roads move real ground.
+
+### D-645 · 2026-12-16 · open · How the tiles warp: a linear step to the data, 40 m per record
+
+**Question.** The detail kernel reads its data tile by sample coordinates on the cube face; a move is a vector in meters. How does a sample find where its ground came from, the same in float32 on the GPU and float64 on the CPU?
+
+**Today (WP-2.101a).** Per sample, the move `m` of the records that reach the anchor's cell (`packDeform`, relative to the anchor so float32 holds millimeters; `dWarp` in WGSL, `DeformField.move` on the CPU) becomes a step in the face's sample coordinates by the projection's linear term: `Δw = |(1, wu, wv)|·(m·U − w·(m·N)) / R` of the face's tangent coordinate `w = tan(π/4·s)`, `Δs = Δw / (π/4·(1 + w²))`, half a face edge of samples per unit of `s` (`tileWarp` in `tileMesh.ts`, `warpAt` in `detailKernel.ts`, the same arithmetic); the remainder is the second-order term, under a millimeter for 40 m. The render detail takes the moved point. A record moves at most `DEFORM.maxMove` (40 m), within the level-6 data tile's border of two 48 m samples, so no read leaves the data; a spline's direction is the weighted mean of its segments' within a blend of a quarter of the reach (and at least four times the move), so its bend cannot fold within the closed-form bound. The twins agree within 0.98 mm on the stress set at levels 6 to 12 (`tests/gpu/detailKernel.test.ts`, _layer 0_), the float32 rounding of the heights as without it.
+
+**Options.** (a) As built. (b) The exact projection on the GPU: `atan` of a float32 face coordinate is a quarter sample off at level 14. (c) Larger moves through a wider border or the baked pages (WP-2.101b).
+
+**Recommendation.** (a); a move over 40 m is a composition of records or a page.
+
+### D-646 · 2026-12-16 · open · What layer 0 moves in WP-2.101a
+
+**Question.** D-531 has the tile kernel read every band and the tile's materials at the moved position. What does WP-2.101a move?
+
+**Today.** The heights in both twins (the data, the relief that sets the render detail's amplitude, the render detail itself; the vertex, the slope's and the normals' stencils) and the height service. The strict layers 1 to 5 act where the ground is drawn (D-539). Not moved: the materials (biome color, landform masks, farmland), the forest density, the lake level, the strata and the zones; the parent's page at levels 6 and coarser (the page kernel's surface, unedited); the runtime readers that sample the data themselves (trees, ground cover, grass) and the settle pass's raster. Where a brush moves ground, these stay where they were: a pushed bank keeps the color of the ground it now covers.
+
+**Options.** (a) Move them with WP-2.101b, in both twins and the forest layer's readers. (b) Move only the materials and the forest; leave the lake (pins keep the brushes off water) and the strata (their bed planes are already a function of the drawn height).
+
+**Recommendation.** (a), with the lake left as in (b): a pin holds every lake.
+
+### D-647 · 2026-12-16 · open · Rule 12 restated for layer 0 (proposed text)
+
+**Question.** D-531 amends Rule 12 for layer 0; `CLAUDE.md` is Niklas's to change. The proposed text, to replace Rule 12's first two sentences:
+
+> **One ground function, in layers** (D-111, P-042, P-043). Every change to the terrain surface beyond the tile kernel's own synthesis is an operator of the one edit stack (`src/world/edits/stack.ts`). Layer 0 moves the ground sideways: a deformation `φ(x) = x + d(x)` from the five brushes (`edits/deform.ts`), analytic records whose Jacobians stay within D-545's bounds and never fold, pinned off rivers, lakes, wonders and strict cores; the unedited ground drawn at `x` is the ground at `φ(x)`, its height and render detail read there by the kernel, its CPU twin and `HeightService`. The strict layers then act at `x`: a footprint as a signed distance (spline, polygon, disc, capsule), a target, a blend, a falloff and, for a road, a shoulder whose bank is held until it meets the ground. Operators apply in six layers — deformation, landform, formations painted by priority, grading, holds, protection — and commute within a layer. The stack is a pure function of direction and the unedited height at that direction, or for layer 0 at the direction its displacement names, …
+
+the rest as it stands.
+
+**Recommendation.** Adopt it at WP-2.101a's sign-off.
+
+### D-648 · 2026-12-16 · open · The octave fade by the smallest stretch
+
+**Question.** D-545 divides the kernel's octave fade by the smallest stretch, so a compression of up to 2.5 does not alias the render detail. WP-2.101a reads the render detail at the moved point without it.
+
+**Today.** Not built: the octaves' amplitudes are unchanged under a brush, so where a pinch at its bound compresses the ground by 2.5 the finest octave's 6.25 m wavelength becomes 2.5 m on the ground, under the 3 m vertex spacing of level 12.
+
+**Options.** (a) Build it with WP-2.101b: the smallest singular value per sample from the records' closed forms, the fade divided by it in both twins. (b) Leave it out: the finest octave is centimeters to decimeters high, and the compressed ground is rare.
+
+**Recommendation.** (a), judged first on renders of a pinch at its bound from the road; if nothing shimmers, (b).
