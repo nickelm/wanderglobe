@@ -30,7 +30,8 @@ const entry = (over: Partial<ReviewEntry>): ReviewEntry => ({
 describe('review places (D-643)', () => {
   it('holds the committed file to its form', () => {
     const file = committed as ReviewFile;
-    expect(file.places.length).toBeGreaterThan(0);
+    // Empty between packages: a package's entries go at its sign-off (D-643).
+    expect(Array.isArray(file.places)).toBe(true);
     for (const e of file.places) expect(reviewEntryProblem(e), JSON.stringify(e)).toBe('');
   });
 

@@ -4173,7 +4173,7 @@ D-638 records the split of WP-2.98 and Niklas's direction of 2026-12-16. D-639 t
 
 **Decided** 2026-12-16 (Niklas, on the G14: "the tab closes cleanly now"). Holds as recommended.
 
-### D-643 · 2026-12-16 · open · Review places in the app's places list
+### D-643 · 2026-12-16 · holds · Review places in the app's places list
 
 **Question.** Niklas (2026-12-16): "Perhaps you should add the test locations for me to see to the list of places so I can easily jump where you want me to go without reloading the world." A handover today gives URLs with `?seed=&lat=&lon=` (or `cam=`), each of which reloads the world. How should a package hand over the places it asks him to look at?
 
@@ -4183,7 +4183,9 @@ D-638 records the split of WP-2.98 and Niklas's direction of 2026-12-16. D-639 t
 
 **Recommendation.** (b): the list stays short and says what is waiting; the build order's handover keeps the record of where each package looked, and a site worth keeping becomes a benchmark site or a landscape spot instead.
 
-### D-644 · 2026-12-16 · open · WP-2.101 in two parts
+**Decided** 2026-12-16 (Niklas, signing off WP-2.101a: "I checked all the places. All looks good. … Signing off, thanks!"). Holds as recommended. The review places of WP-2.97a and WP-2.98a are removed at this sign-off.
+
+### D-644 · 2026-12-16 · holds · WP-2.101 in two parts
 
 **Question.** WP-2.101 as written holds the analytic brushes, the baked displacement pages for general fields, the warp of the kernel's whole input (heights, materials, the octave fade), the height service, the pins, the forward map and the folding check: too much to review in one sitting (Development Process). Where does it split?
 
@@ -4193,7 +4195,9 @@ D-638 records the split of WP-2.98 and Niklas's direction of 2026-12-16. D-639 t
 
 **Recommendation.** (b): every piece WP-2.103 and WP-2.104 lean on is in WP-2.101a; WP-2.101b brings the material and the general fields before the organic roads move real ground.
 
-### D-645 · 2026-12-16 · open · How the tiles warp: a linear step to the data, 40 m per record
+**Decided** 2026-12-16 (Niklas, signing off WP-2.101a: "I checked all the places. All looks good. … Signing off, thanks!"). Holds as recommended. The cost on the G14 (on battery, 15 runs, medians; the stress set over the tile against the edits alone): 2.48 → 2.79 ms at level 8, 1.75 → 1.63 at level 10, 2.31 → 3.42 at level 12. That is the worst case of every brush over one tile, not the 3% bound for a tile without records, which stays unmeasured on a real GPU; WP-2.101b measures both on mains power.
+
+### D-645 · 2026-12-16 · holds · How the tiles warp: a linear step to the data, 40 m per record
 
 **Question.** The detail kernel reads its data tile by sample coordinates on the cube face; a move is a vector in meters. How does a sample find where its ground came from, the same in float32 on the GPU and float64 on the CPU?
 
@@ -4203,7 +4207,9 @@ D-638 records the split of WP-2.98 and Niklas's direction of 2026-12-16. D-639 t
 
 **Recommendation.** (a); a move over 40 m is a composition of records or a page.
 
-### D-646 · 2026-12-16 · open · What layer 0 moves in WP-2.101a
+**Decided** 2026-12-16 (Niklas, signing off WP-2.101a: "I checked all the places. All looks good. … Signing off, thanks!"). Holds as recommended.
+
+### D-646 · 2026-12-16 · holds · What layer 0 moves in WP-2.101a
 
 **Question.** D-531 has the tile kernel read every band and the tile's materials at the moved position. What does WP-2.101a move?
 
@@ -4213,7 +4219,9 @@ D-638 records the split of WP-2.98 and Niklas's direction of 2026-12-16. D-639 t
 
 **Recommendation.** (a), with the lake left as in (b): a pin holds every lake.
 
-### D-647 · 2026-12-16 · open · Rule 12 restated for layer 0 (proposed text)
+**Decided** 2026-12-16 (Niklas, signing off WP-2.101a: "I checked all the places. All looks good. … Signing off, thanks!"). Holds as recommended.
+
+### D-647 · 2026-12-16 · holds · Rule 12 restated for layer 0 (proposed text)
 
 **Question.** D-531 amends Rule 12 for layer 0; `CLAUDE.md` is Niklas's to change. The proposed text, to replace Rule 12's first two sentences:
 
@@ -4223,7 +4231,9 @@ the rest as it stands.
 
 **Recommendation.** Adopt it at WP-2.101a's sign-off.
 
-### D-648 · 2026-12-16 · open · The octave fade by the smallest stretch
+**Decided** 2026-12-16 (Niklas, signing off WP-2.101a: "I checked all the places. All looks good. … Signing off, thanks!"). Holds as recommended. Rule 12 in `CLAUDE.md` restated as proposed in the same commit.
+
+### D-648 · 2026-12-16 · holds · The octave fade by the smallest stretch
 
 **Question.** D-545 divides the kernel's octave fade by the smallest stretch, so a compression of up to 2.5 does not alias the render detail. WP-2.101a reads the render detail at the moved point without it.
 
@@ -4232,3 +4242,5 @@ the rest as it stands.
 **Options.** (a) Build it with WP-2.101b: the smallest singular value per sample from the records' closed forms, the fade divided by it in both twins. (b) Leave it out: the finest octave is centimeters to decimeters high, and the compressed ground is rare.
 
 **Recommendation.** (a), judged first on renders of a pinch at its bound from the road; if nothing shimmers, (b).
+
+**Decided** 2026-12-16 (Niklas, signing off WP-2.101a: "I checked all the places. All looks good. … Signing off, thanks!"). Holds as recommended.

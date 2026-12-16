@@ -1909,7 +1909,9 @@ The five brushes as analytic records with their closed-form bounds and the large
 
 **Review places** (D-643). The app's Places list (L in the world view) now opens with the review places of the current seed, `?goto=review:n` jumps to one, and `src/data/reviewPlaces.json` holds them. A package adds its sites when it hands over: by hand (an `eye` with latitude, longitude, height over the drawn ground, heading and pitch; a `cam` from the free camera's P; or a `place` naming another place, such as `tunnel:46`), or from the render preview with `REVIEW=WP-2.nn` (and `REVIEW_NAMES='{"view":["name","what to look at"]}'`, `REVIEW_DATE`, `REVIEW_FILE`), which writes the eye of each view it renders. WP-2.101a adds none: there is nothing in a world to look at yet.
 
-#### WP-2.101b Baked deformation pages and the moved materials
+#**Signed off** 2026-12-16 (Niklas: "I checked all the places. All looks good."): D-643 to D-648 hold; Rule 12 restated (D-647); the G14's cost run (on battery) is in D-644. The stone arches' trees are a known gap (TODO).
+
+### WP-2.101b Baked deformation pages and the moved materials
 
 Depends on WP-2.101a. D-544, D-646, D-648: the baked displacement pages for general fields (integration in small steps, inversion by fixed-point iteration) in `gpuEdits.ts` and `tileSynth.ts`; the materials, forest, strata and zones read at the moved position in both twins, and the trees', cover's and grass's readers; the octave fade divided by the smallest stretch; the folding check as one of the build's checks (D-501). **Done when:** a pushed bank carries its own color and forest from the road and from 300 m; the twins within 1 cm on warped samples with the materials; the folding check at zero on the four seeds; `npm run check` passes.
 
