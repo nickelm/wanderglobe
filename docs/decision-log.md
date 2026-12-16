@@ -4400,7 +4400,7 @@ Of 451 valley bridges, 122 are unwarranted and 122 deck-lifted, 113 both: nearly
 
 D-666 to D-671 and WP-2.112 were reserved for this package on 2026-12-16 (`claude/vigilant-bohr-26kl2c`).
 
-### D-666 · 2026-12-16 · open · A road crossing's water held to the drawn bed, and the audit of the planners' heights
+### D-666 · 2026-12-16 · holds · A road crossing's water held to the drawn bed, and the audit of the planners' heights
 
 **Question.** D-660, widened at WP-2.102a's sign-off: the drawn ground (the one height function's unedited ground at render detail) sets the routing, the bridges and the tunnels across the map. Which readers in the planners read anything else, and how does a road's river crossing take its water from the drawn ground while the river surfaces themselves stay for the water discussion?
 
@@ -4436,7 +4436,9 @@ Of the four seeds' 174, 180, 174 and 177 road crossings, 51, 64, 69 and 49 decks
 
 **Recommendation.** (a): it moves only the crossings where the index and the drawn ground disagree, keeps every ordinary deck as it was, and becomes a no-op when (c) lands. The lake's level belongs to (a) and to (b) alike, since a lake is what the tiles draw there; leaving it out would set 31 decks on lake beds under the water.
 
-### D-667 · 2026-12-16 · open · WP-2.111 splits: the decks now, the router on the drawn ground as WP-2.112
+**Decided** 2026-12-16 (Niklas, at WP-2.111's sign-off). Holds as recommended. The G14's alignment of seed 1983 at generator 32: 7,344 links, 45,061 km in 61.3 s on 8 workers (764 river crossings); the seams 214 of 214 portals in 7.0 s; the world in 120.4 s.
+
+### D-667 · 2026-12-16 · holds · WP-2.111 splits: the decks now, the router on the drawn ground as WP-2.112
 
 **Question.** D-660's widening asks for the routing, the bridges and the tunnels to read the drawn ground. The audit (D-666) finds one coarse read left in the planners: the router itself, which chooses the plan over the level-5 tiles' relief (96 m samples, bilinear, no render detail; `tileHeights.ts`), with the wander's side slopes and the cover bytes from the same tiles. Is it part of this package?
 
@@ -4446,7 +4448,9 @@ Of the four seeds' 174, 180, 174 and 177 road crossings, 51, 64, 69 and 49 decks
 
 **Recommendation.** (a), with (b) measured against it inside WP-2.112 before the detail is kept: the router's grade bound on short edges is where the render detail could hurt (a 2 m octave over a 25 m edge is 8%), so the study decides between the drawn ground with and without the detail on the four seeds' fallbacks, forced pieces and stage time. The bench paths' re-layout (`tools/bench.paths.preview.ts`) belongs to WP-2.112, which moves every road; WP-2.111 moves only the roads round the lifted decks.
 
-### D-668 · 2026-12-16 · open · The frozen contract's pinned version at generator 32
+**Decided** 2026-12-16 (Niklas, at WP-2.111's sign-off). Holds as recommended: WP-2.112 next.
+
+### D-668 · 2026-12-16 · holds · The frozen contract's pinned version at generator 32
 
 **Question.** WP-2.111 bumps `GENERATOR_VERSION` to 32 (the decks and the structures they lifted change, so cached worlds must align again). `tests/contract.test.ts` pins the contract with phase 3 at 31 (D-621) and fails its version case on any bump; the pin moves only by a commit that names Niklas's approval (P-046, D-601). Does it move?
 
@@ -4455,3 +4459,5 @@ Of the four seeds' 174, 180, 174 and 177 road crossings, 51, 64, 69 and 49 decks
 **Options.** (a) Move `PINNED_VERSION` to 32 with the digests unchanged, in the commit that names the approval, as D-621 did. (b) D-621's (c) for later: a version of the alignment record of its own, so a change to the roads alone leaves the generator's version, and the contract's pin, where they are.
 
 **Recommendation.** (a) at the sign-off; (b) worth deciding before WP-2.112, which moves every road and would bump the generator again for the record alone.
+
+**Decided** 2026-12-16 (Niklas, at WP-2.111's sign-off). Holds as recommended: `PINNED_VERSION` 32 with the digests unchanged (ee7ac38).
