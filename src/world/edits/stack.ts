@@ -336,6 +336,9 @@ export interface StackLists {
   pieces: Int32Array;
   /** Protected channel segments (the river index's), listed on first need. */
   channels: () => readonly number[];
+  /** Layer 0's deformation records and pins that reach the tile (deform.ts), where any does. */
+  warps?: Int32Array;
+  pins?: Int32Array;
 }
 
 /** One operator's evaluation: its target, weight and what it lays bare; for a bed (D-569), the

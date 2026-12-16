@@ -138,3 +138,21 @@ export {
   traceSeam,
 } from './seams';
 export type { Seam, SeamHeight, SeamKind, SeamOwnerKind, SeamStart, SeamTrace } from './seams';
+export {
+  BRUSH_LIMITS,
+  brushBounds,
+  DEFORM,
+  DeformField,
+  deformWgsl,
+  greatestMove,
+  packDeform,
+  recordCheck,
+} from './deform';
+export type {
+  DeformBrush,
+  DeformFootprint,
+  DeformOperator,
+  DeformPin,
+  RecordReport,
+} from './deform';
+export { atLimit, deformStressSet } from './deformStress';

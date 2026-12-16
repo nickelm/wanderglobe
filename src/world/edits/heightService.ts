@@ -22,8 +22,11 @@ export class HeightService {
     this.sample = globalMapSampler(height, n);
   }
 
-  /** Height (m above the sea; below zero on the sea floor) at a unit direction. */
+  /**
+   * Height (m above the sea; below zero on the sea floor) at a unit direction: the grid read
+   * where layer 0's deformation moved the ground from (`TerrainEdits.source`), then the edits.
+   */
   height(dir: Readonly<Vec3d>): number {
-    return this.edits.apply(dir, this.sample(dir));
+    return this.edits.apply(dir, this.sample(this.edits.deform ? this.edits.source(dir) : dir));
   }
 }

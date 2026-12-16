@@ -24,9 +24,16 @@
  *   threshold is the shader's bare one (0.52, about 27°), without the climate's lift: the
  *   check counts the faces at risk, the lift deciding which of them show green.
  *
+ * - **Folding** (WP-2.101a, P-043, D-533): the deformation operators' composed map on a raster
+ *   over each record's reach, every triangle's affine map from where it is drawn to where its
+ *   ground came from; a fold is a determinant at or under zero (`foldingCheck`), and the
+ *   records' own bounds come from `recordCheck` (deform.ts).
+ *
  * Pure: no three.js.
  */
 import { Vec3d } from '../../core/vec3d';
+import { DEFORM, singular2 } from './deform';
+import type { DeformField } from './deform';
 import { localFrame } from './frame';
 
 /** The checks' figures (tuning values; P-042's table). */
@@ -500,3 +507,157 @@ export function steepMissed(
     }
   return { steep, missed, hits, missedCut, missedFill, over };
 }
+
+/** What the folding check finds (P-043, _No folding_, WP-2.101a). */
+export interface FoldReport {
+  /** The records checked and the triangles of their rasters. */
+  records: number;
+  triangles: number;
+  /** Triangles whose source is turned over or flat (determinant ≤ 0): the ground drawn twice. */
+  folds: number;
+  /** Triangles outside D-545's bounds (determinant or singular values), folds included. */
+  outside: number;
+  /** The least determinant, where (unit direction) and which record's raster found it. */
+  worst: { det: number; at: Vec3d | null; record: number };
+  /** The extremes over every triangle. */
+  jMin: number;
+  jMax: number;
+  sMin: number;
+  sMax: number;
+}
+
+/**
+ * The folding check on the composed map (P-043; D-533): on a raster `step` m apart over each
+ * record's bounding cap (in the tangent plane at its center), the source of every node through
+ * every record and pin, and per triangle the affine map from the drawn triangle to its source:
+ * its determinant and singular values. A fold is a determinant at or under 0 (`foldTolerance`
+ * for rounding). Records whose caps nobody lists are not checked: none moves the ground there.
+ */
+export function foldingCheck(
+  field: DeformField,
+  opts: { step?: number; records?: readonly number[] } = {},
+): FoldReport {
+  const R = field.radius;
+  const step = opts.step ?? 2;
+  const out: FoldReport = {
+    records: 0,
+    triangles: 0,
+    folds: 0,
+    outside: 0,
+    worst: { det: Infinity, at: null, record: -1 },
+    jMin: Infinity,
+    jMax: -Infinity,
+    sMin: Infinity,
+    sMax: -Infinity,
+  };
+  const all = field.records.map((_, i) => i);
+  const pins = field.pins.map((_, i) => i);
+  const move = new Vec3d();
+  for (const r of opts.records ?? all) {
+    const rec = field.records[r]!;
+    out.records++;
+    const c = new Vec3d(rec[6]!, rec[7]!, rec[8]!);
+    const { east, north } = localFrame(c);
+    const half = rec[9]!;
+    const n = Math.max(2, Math.ceil((2 * half) / step));
+    const s = (2 * half) / n;
+    const se = new Float64Array((n + 1) * (n + 1));
+    const sn = new Float64Array((n + 1) * (n + 1));
+    const X = new Vec3d();
+    for (let j = 0; j <= n; j++)
+      for (let i = 0; i <= n; i++) {
+        const e = -half + i * s;
+        const nn = -half + j * s;
+        X.copy(c)
+          .addScaled(east, e / R)
+          .addScaled(north, nn / R)
+          .normalize()
+          .scale(R);
+        field.move(X, move, all, pins);
+        const S = X.add(move);
+        // The source projected on the tangent plane at the center (gnomonic), m.
+        const k = R / S.dot(c);
+        const q = j * (n + 1) + i;
+        se[q] =
+          (S.x * k - c.x * R) * east.x +
+          (S.y * k - c.y * R) * east.y +
+          (S.z * k - c.z * R) * east.z;
+        sn[q] =
+          (S.x * k - c.x * R) * north.x +
+          (S.y * k - c.y * R) * north.y +
+          (S.z * k - c.z * R) * north.z;
+      }
+    // The drawn nodes, projected the same way.
+    const dpos = (i: number, j: number): [number, number] => {
+      const e = -half + i * s;
+      const nn = -half + j * s;
+      const d = c
+        .clone()
+        .addScaled(east, e / R)
+        .addScaled(north, nn / R)
+        .normalize();
+      const k = 1 / d.dot(c);
+      const v = d.scale(k).sub(c).scale(R);
+      return [v.dot(east), v.dot(north)];
+    };
+    const tri = (i0: number, j0: number, i1: number, j1: number, i2: number, j2: number) => {
+      const [a0, b0] = dpos(i0, j0);
+      const [a1, b1] = dpos(i1, j1);
+      const [a2, b2] = dpos(i2, j2);
+      const q0 = j0 * (n + 1) + i0;
+      const q1 = j1 * (n + 1) + i1;
+      const q2 = j2 * (n + 1) + i2;
+      // J · [d1 − d0, d2 − d0] = [s1 − s0, s2 − s0].
+      const da = a1 - a0;
+      const db = b1 - b0;
+      const dc = a2 - a0;
+      const dd = b2 - b0;
+      const dDet = da * dd - dc * db;
+      const sa = se[q1]! - se[q0]!;
+      const sb = sn[q1]! - sn[q0]!;
+      const sc = se[q2]! - se[q0]!;
+      const sd = sn[q2]! - sn[q0]!;
+      // J = S · D⁻¹.
+      const i00 = dd / dDet;
+      const i01 = -dc / dDet;
+      const i10 = -db / dDet;
+      const i11 = da / dDet;
+      const j00 = sa * i00 + sc * i10;
+      const j01 = sa * i01 + sc * i11;
+      const j10 = sb * i00 + sd * i10;
+      const j11 = sb * i01 + sd * i11;
+      const det = j00 * j11 - j01 * j10;
+      const [s0, s1] = singular2(j00, j01, j10, j11);
+      out.triangles++;
+      out.jMin = Math.min(out.jMin, det);
+      out.jMax = Math.max(out.jMax, det);
+      out.sMin = Math.min(out.sMin, s0);
+      out.sMax = Math.max(out.sMax, s1);
+      if (det <= FOLD_TOLERANCE) out.folds++;
+      if (det < DEFORM.jMin || det > DEFORM.jMax || s0 < DEFORM.sMin || s1 > DEFORM.sMax)
+        out.outside++;
+      if (det < out.worst.det) {
+        const ci = (i0 + i1 + i2) / 3;
+        const cj = (j0 + j1 + j2) / 3;
+        out.worst = {
+          det,
+          at: c
+            .clone()
+            .addScaled(east, (-half + ci * s) / R)
+            .addScaled(north, (-half + cj * s) / R)
+            .normalize(),
+          record: r,
+        };
+      }
+    };
+    for (let j = 0; j < n; j++)
+      for (let i = 0; i < n; i++) {
+        tri(i, j, i + 1, j, i + 1, j + 1);
+        tri(i, j, i + 1, j + 1, i, j + 1);
+      }
+  }
+  return out;
+}
+
+/** A determinant at or under this is a fold (rounding of the float64 raster). */
+export const FOLD_TOLERANCE = 1e-9;
