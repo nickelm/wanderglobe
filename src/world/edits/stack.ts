@@ -204,6 +204,37 @@ export interface EditOperator {
   bed?: boolean | 'runOn';
   /** 0 fresh to 1 old (D-508): what made the shoulder's shape (organic.ts); not in the record. */
   age?: number;
+  /** A profile spline's detail retention (`Retention`, P-043, D-535, WP-2.102); none keeps 0. */
+  retain?: Retention;
+}
+
+/**
+ * Detail retention (P-043's _Detail-preserving strict edits_, D-535, D-546, WP-2.102): a profile
+ * spline keeps `κ` of the unedited ground's high band `H` on its target, `h′ = (1 − w) h + w (T + κ H)`,
+ * its target's ground read as the ground so far less that `κ H`, so a bank meets the drawn ground
+ * at its catch line and `κ = 0` is the edit as before to the bit. `κ` is `surface` on the
+ * formation and `bank` beyond its edge (handing over across `DETAIL.edge` m), and fades to 0 at
+ * the stations `from` and `to` (the corridor's pinned ends: a portal's cone, an abutment, a
+ * junction) over `fade[0]` to `fade[1]` m inward.
+ */
+export interface Retention {
+  surface: number;
+  bank: number;
+  from: number;
+  to: number;
+  fade: readonly [number, number];
+}
+
+/**
+ * The high band the strict edits keep (D-546, D-662): the render detail's octaves weighted by
+ * `1 − 2^(−(cutoff / λ)²)` (a Gaussian low-pass's complement, at half power at `cutoff`), one
+ * cutoff for every operator; `edge` the hand-over from the surface's `κ` to the bank's (m).
+ */
+export const DETAIL = { cutoff: 20, edge: 2 };
+
+/** An octave of wavelength `lambda` (m)'s share of the high band at `cutoff` (m). */
+export function highBandWeight(lambda: number, cutoff = DETAIL.cutoff): number {
+  return 1 - 2 ** -((cutoff / lambda) * (cutoff / lambda));
 }
 
 /**
@@ -266,15 +297,20 @@ export const COVER_CODE = { none: 0, edge: 1, weight: 2 } as const;
  * shoulder's organic shape (SHAPE_WORDS values, organic.ts's `shapeRecord`: crest, toe, round,
  * run noise, run wavelength, warp, warp wavelength, edge, edge wavelength, three phases, the age's
  * run factor, the plain ends' stations and the fade before a mouth; the run wavelength 0 for
- * none); then OP_PARAMS target values: plane z, tilt along, tilt across / offset delta / cone z,
+ * none), and its detail retention (six values at OP_DETAIL, `retentionAt`); then OP_PARAMS target values: plane z, tilt along, tilt across / offset delta / cone z,
  * flat, across, along, back, ahead; then, for the footprints other than splines, OP_GEOMETRY
  * values: the center (unit direction), the frame's along and
  * across unit tangents, four shape values (polygon: corner radius; disc: radius, radius
  * along; capsule: length, radius), then the polygon's ring.
  */
-export const OP_HEAD = 18 + SHAPE_WORDS;
+export const OP_HEAD = 18 + SHAPE_WORDS + 6;
 /** Where an operator's organic shape starts in its record (WP-2.94a). */
 export const OP_SHAPE = 18;
+/**
+ * Where its detail retention starts (WP-2.102, `Retention`): the surface's and the bank's `κ`,
+ * the pinned stations from and to, the fade's inner and outer distance (all 0 for none).
+ */
+export const OP_DETAIL = 18 + SHAPE_WORDS;
 export const OP_PARAMS = 6;
 export const OP_GEOMETRY = 13;
 
@@ -309,6 +345,21 @@ export function smax(a: number, b: number, k: number): number {
 
 export function smin(a: number, b: number, k: number): number {
   return -smax(-a, -b, k);
+}
+
+/**
+ * The `κ` of the operator at `ops[o]` at signed distance `sd` from its formation's edge and
+ * station `s` (`Retention`; both twins: gpuEdits.ts's `eKappa`).
+ */
+export function retentionAt(ops: ArrayLike<number>, o: number, sd: number, s: number): number {
+  const a = o + OP_DETAIL;
+  const surface = ops[a]!;
+  const bank = ops[a + 1]!;
+  if (surface === 0 && bank === 0) return 0;
+  const k = surface + (bank - surface) * smoothstep(0, DETAIL.edge, sd);
+  const inner = ops[a + 4]!;
+  const outer = ops[a + 5]!;
+  return k * smoothstep(inner, outer, s - ops[a + 2]!) * smoothstep(inner, outer, ops[a + 3]! - s);
 }
 
 /** The ground after one operator of weight `w` and target `t` over `e`. */
@@ -402,6 +453,8 @@ export class EditStack {
   readonly channels: ChannelSource | null;
   /** The carving of one candidate (CARVE_WORDS), interpolated along its segment. */
   private readonly carveScratch = new Float64Array(CARVE_WORDS);
+  /** The high band of the ground at the point being evaluated (`evaluate`'s `hi`). */
+  private hiBand = 0;
 
   constructor(radius: number, operators: readonly EditOperator[], channels: ChannelSource | null) {
     this.radius = radius;
@@ -486,6 +539,16 @@ export class EditStack {
       COVER_CODE[op.cover ?? 'none'],
       op.bed === 'runOn' ? 2 : op.bed ? 1 : 0,
       ...shapeRecord(sh?.organic),
+      ...(op.retain
+        ? [
+            op.retain.surface,
+            op.retain.bank,
+            op.retain.from,
+            op.retain.to,
+            op.retain.fade[0],
+            op.retain.fade[1],
+          ]
+        : [0, 0, 0, 0, 0, 0]),
     ];
     const params = [0, 0, 0, 0, 0, 0];
     if (t.kind === 'plane') params.splice(0, 3, t.z, t.tilt?.[0] ?? 0, t.tilt?.[1] ?? 0);
@@ -755,15 +818,20 @@ export class EditStack {
 
   /**
    * The edited height at `dir` over the base height `h`, from the pieces `pieces` (in stack
-   * order) and the protected channel segments `channels` lists.
+   * order) and the protected channel segments `channels` lists; `hi` is the high band of `h` at
+   * `DETAIL.cutoff` (the render detail's share, tileSurface.ts's `renderDetailBands`), which the
+   * profile splines keep `κ` of (`Retention`); 0 where the ground carries none (the height
+   * service's grid).
    */
   evaluate(
     pieces: Int32Array,
     channels: () => readonly number[],
     dir: Readonly<Vec3d>,
     h: number,
+    hi = 0,
   ): number {
     if (h <= 0) return h;
+    this.hiBand = hi;
     let e = h;
     let i = 0;
     const n = pieces.length;
@@ -789,6 +857,7 @@ export class EditStack {
 
   /** How much of the ground at `dir` is bare formation: 1 on a pad or a road's bed. */
   cover(pieces: Int32Array, dir: Readonly<Vec3d>): number {
+    this.hiBand = 0;
     let c = 0;
     for (let i = 0; i < pieces.length;) {
       const op = this.pieceOp[pieces[i]!]!;
@@ -956,8 +1025,13 @@ export class EditStack {
     const cut = ops[o + 10]!;
     const organic = ops[o + OP_SHAPE + 4]! > 0;
     const carve = this.carveScratch;
+    const hiBand = this.hiBand;
     const targetOf = (g: Near): number => {
       if (tk === TARGET_CODE.profile) {
+        // Detail retention (WP-2.102): the target over the ground so far less the detail it
+        // keeps, k = κ H, and k on top; k = 0 leaves the arithmetic as it was.
+        const k = hiBand !== 0 ? retentionAt(ops, o, g.sd, g.s) * hiBand : 0;
+        const eg = e - k;
         if (g.sd > 0 && fill > 0) {
           if (organic) {
             // The carving by the ground (WP-2.95a), interpolated along the segment.
@@ -966,21 +1040,23 @@ export class EditStack {
             if (carved)
               for (let w = 0; w < CARVE_WORDS; w++)
                 carve[w] = seg[c + w]! + (seg[c + CARVE_WORDS + w]! - seg[c + w]!) * g.t;
-            return organicShoulder(
-              ops,
-              o + OP_SHAPE,
-              fill,
-              cut,
-              g.sd,
-              g.s,
-              g.z,
-              e,
-              carved ? carve : null,
+            return (
+              organicShoulder(
+                ops,
+                o + OP_SHAPE,
+                fill,
+                cut,
+                g.sd,
+                g.s,
+                g.z,
+                eg,
+                carved ? carve : null,
+              ) + k
             );
           }
-          return Math.min(Math.max(e, g.z - g.sd / fill), g.z + g.sd / cut);
+          return Math.min(Math.max(eg, g.z - g.sd / fill), g.z + g.sd / cut) + k;
         }
-        return g.z;
+        return g.z + k;
       }
       return tk === TARGET_CODE.offset ? e + ops[o + OP_HEAD]! : base;
     };

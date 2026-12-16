@@ -86,12 +86,18 @@ export class EditsTwin implements EditSurfaces {
     }
     directionToCubeFace(dir, this.uv);
     const n = TILE_TEXELS * (1 << TWIN_LEVEL);
-    return s(this.uv.u * n - t.x * TILE_TEXELS, this.uv.v * n - t.y * TILE_TEXELS, dir);
+    const h = s(this.uv.u * n - t.x * TILE_TEXELS, this.uv.v * n - t.y * TILE_TEXELS, dir);
+    this.lastHigh = s.high();
+    return h;
   }
+
+  /** The high band of the last base read (`base`), which the roads keep `κ` of (WP-2.102). */
+  lastHigh = 0;
 
   /** The final surface: the base through the one height function's edits. */
   final(dir: Readonly<Vec3d>): number {
-    return this.edits.apply(dir, this.base(dir));
+    const h = this.base(dir);
+    return this.edits.apply(dir, h, this.lastHigh);
   }
 
   /** The surface level `level`'s mesh draws at morph 1, with the edits (physical m; sea at 0). */

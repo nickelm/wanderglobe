@@ -68,6 +68,19 @@ export interface CorridorEdit {
    */
   carve?: Float64Array;
   /**
+   * The ground's detail the road keeps (P-043, D-535, D-541, WP-2.102; stack.ts's `Retention`): `κ`
+   * on its running surface and on its banks, faded to 0 at its pinned ends' stations (m along the
+   * corridor from its first point, chord × R) over the fade's inner to outer distance. Absent:
+   * none (a mouth's cone, the tests of other things).
+   */
+  retain?: {
+    surface: number;
+    bank: number;
+    from: number;
+    to: number;
+    fade: readonly [number, number];
+  };
+  /**
    * The alignment's points the corridor came from (`alignmentCorridors`): its link and the
    * record's index of its first point, so the exposure (exposure.ts, WP-2.95b) finds a drawn
    * road segment's corridor. Absent on corridors of no link's run (a mouth's cone, a test's).

@@ -195,7 +195,11 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
 
   /** Edits round `center`: two corridors (a cutting and a fill), a pad, a protected channel
    * and a tunnel mouth's terraform (D-475). */
-  function editsAround(data: TileData, center: Vec3d): TerrainEdits {
+  function editsAround(
+    data: TileData,
+    center: Vec3d,
+    retain?: { surface: number; bank: number; from: number; to: number; fade: [number, number] },
+  ): TerrainEdits {
     const line = (heading: number, len: number, dz0: number, dz1: number) => {
       const a = offsetPoint(center, heading, -len / 2, 0, R);
       const b = offsetPoint(center, heading, len / 2, 0, R);
@@ -252,8 +256,26 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
     return new TerrainEdits({
       radius: R,
       corridors: [
-        { ...cut, halfWidth: 4, fillRun: 1.5, cutRun: 1, reach: 40, fade: 10, priority: 1 },
-        { ...fill, halfWidth: 3, fillRun: 1.5, cutRun: 1, reach: 35, fade: 10, priority: 2 },
+        {
+          ...cut,
+          halfWidth: 4,
+          fillRun: 1.5,
+          cutRun: 1,
+          reach: 40,
+          fade: 10,
+          priority: 1,
+          ...(retain ? { retain } : {}),
+        },
+        {
+          ...fill,
+          halfWidth: 3,
+          fillRun: 1.5,
+          cutRun: 1,
+          reach: 35,
+          fade: 10,
+          priority: 2,
+          ...(retain ? { retain: { ...retain, surface: 0.6 } } : {}),
+        },
         // A short corridor of the fill's priority across it, running on at a grade past both
         // ends (WP-2.91: the corridors of one priority averaged, `extend`).
         {
@@ -548,6 +570,53 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
     }
     expect(edited).toBeGreaterThan(100);
     console.log(`edits: the largest height difference ${(worst * 1000).toFixed(2)} mm`);
+  });
+
+  it("keeps the ground's high band on the formations as the CPU twin (WP-2.102)", async () => {
+    const top = peak();
+    const d6 = tileForDirection(top, 6);
+    const [data] = await load([d6]);
+    const retain = {
+      surface: 0.15,
+      bank: 1,
+      from: 0,
+      to: 1400,
+      fade: [10, 40] as [number, number],
+    };
+    const kept = editsAround(data!, top, retain);
+    const plain = editsAround(data!, top);
+    const before = RENDER_DETAIL.finestLevel;
+    RENDER_DETAIL.finestLevel = MAX_TILE_LEVEL;
+    try {
+      let worst = 0;
+      let moved = 0;
+      for (const level of [9, 11, MAX_TILE_LEVEL]) {
+        const t = tileForDirection(top, level);
+        const { cpu, slot, m, normals } = await both(t, data!, 0, null, kept, null);
+        worst = Math.max(worst, compare(t, cpu, slot, normals));
+        const was = buildTileMesh(
+          t,
+          { data: data!, parentData: null },
+          {
+            radius: R,
+            reliefScale: params.reliefScale,
+            mode: 'biome',
+            detail,
+            lakeShore: true,
+            edits: plain,
+          },
+        );
+        for (let v = 0; v < CUT_VERTICES; v++)
+          if (Math.abs(m.height[v]! - was.height[v]!) > 0.01) moved++;
+      }
+      // The retention moved the formations' surface, and the twins agree on it.
+      expect(moved).toBeGreaterThan(50);
+      console.log(
+        `retention: ${moved} vertices moved, the largest height difference ${(worst * 1000).toFixed(2)} mm`,
+      );
+    } finally {
+      RENDER_DETAIL.finestLevel = before;
+    }
   });
 
   it('writes layer 0 as the CPU twin: the five brushes at their bounds, a page, a pin, the materials (WP-2.101a, WP-2.101b)', async () => {

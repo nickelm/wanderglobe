@@ -335,7 +335,9 @@ export function alignmentCorridors(
   // its reach past its end (D-572 (f)), keyed by the link and the apex's point.
   const cones: CorridorEdit[] = [];
   const coneAt = new Map<string, number>();
+  const apexes: Vec3d[] = [];
   for (const m of tunnelMouths(al)) {
+    apexes.push(alignedPoint(al, m.link, m.apex));
     const c = mouthCorridor(al, m);
     if (!c) continue;
     cones.push(c);
@@ -397,12 +399,28 @@ export function alignmentCorridors(
                 head ?? -ORGANIC.noEnd,
                 tail === undefined ? ORGANIC.noEnd : polylineLength(points, al.radius) - tail,
               ];
+        // The ground's detail it keeps (WP-2.102), faded in from its pinned ends: the run's ends
+        // (an abutment, a link's end), a mouth's cone with the portal's seam beyond it, and
+        // clear of every other portal its banks pass (`retentionSpan`, MOUTH_PIN).
+        const length = polylineLength(points, al.radius);
+        const kept = ROAD_RETENTION[key];
+        const reach = halfWidth + deep * bankRun + berm + CORRIDOR_BANKS.fade + 2;
+        const [from, to] = retentionSpan(
+          points,
+          reach,
+          head === undefined ? 0 : head + MOUTH_PIN,
+          tail === undefined ? length : length - tail - MOUTH_PIN,
+          apexes,
+          al.radius,
+        );
+        const retain = { surface: kept.surface, bank: kept.bank, from, to, fade: kept.fade };
         out.push({
           points,
           elevation,
           halfWidth,
+          retain,
           ...CORRIDOR_BANKS,
-          reach: halfWidth + deep * bankRun + berm + CORRIDOR_BANKS.fade + 2,
+          reach,
           priority: CLASS_PRIORITY[key],
           ...(seed === null ? {} : { organic: roadOrganic(seed, k, CLASS_PRIORITY[key]) }),
           ...(plain ? { plain } : {}),
@@ -416,6 +434,103 @@ export function alignmentCorridors(
   out.push(...cones);
   return out;
 }
+
+/**
+ * How far past a mouth's cone, and round any portal a road's banks pass, a road keeps none of the
+ * ground's detail (m, WP-2.102): beyond the reach of a portal's seam into the hill (18.4 m at
+ * most on seed 1983, WP-2.96a), so `κ` is 0 over every seam and the stored seams, traced on the
+ * final surface, meet it as before (D-663).
+ */
+export const MOUTH_PIN = 25;
+
+/**
+ * The stretch of a road corridor that keeps the ground's detail (WP-2.102): [from, to] (m along
+ * it), narrowed to its longer side of every tunnel mouth whose apex its banks come within
+ * `MOUTH_PIN` m of, the apex's station ± (`MOUTH_PIN` + `reach`) left out, so no road's retained
+ * detail reaches a portal's seam — its own, which `from` and `to` already keep clear, or another
+ * road's passing by (D-663).
+ */
+export function retentionSpan(
+  points: Float64Array,
+  reach: number,
+  from: number,
+  to: number,
+  apexes: readonly Vec3d[],
+  R: number,
+): [number, number] {
+  const n = points.length / 3;
+  if (n < 2 || apexes.length === 0) return [from, to];
+  // A bounding cap of the corridor, to skip the far mouths at once.
+  const c = new Vec3d();
+  for (let i = 0; i < n; i++) {
+    c.x += points[i * 3]!;
+    c.y += points[i * 3 + 1]!;
+    c.z += points[i * 3 + 2]!;
+  }
+  c.normalize();
+  let span = 0;
+  for (let i = 0; i < n; i++)
+    span = Math.max(
+      span,
+      Math.hypot(points[i * 3]! - c.x, points[i * 3 + 1]! - c.y, points[i * 3 + 2]! - c.z),
+    );
+  const near = (reach + MOUTH_PIN) / R;
+  let lo = from;
+  let hi = to;
+  for (const q of apexes) {
+    if (q.distanceTo(c) > span + near) continue;
+    let best = Infinity;
+    let station = 0;
+    let s = 0;
+    for (let i = 1; i < n; i++) {
+      const ax = points[i * 3 - 3]!;
+      const ay = points[i * 3 - 2]!;
+      const az = points[i * 3 - 1]!;
+      const ux = points[i * 3]! - ax;
+      const uy = points[i * 3 + 1]! - ay;
+      const uz = points[i * 3 + 2]! - az;
+      const len2 = ux * ux + uy * uy + uz * uz;
+      const t =
+        len2 > 0
+          ? Math.min(1, Math.max(0, ((q.x - ax) * ux + (q.y - ay) * uy + (q.z - az) * uz) / len2))
+          : 0;
+      const d = Math.hypot(ax + t * ux - q.x, ay + t * uy - q.y, az + t * uz - q.z);
+      const len = Math.sqrt(len2) * R;
+      if (d < best) {
+        best = d;
+        station = s + t * len;
+      }
+      s += len;
+    }
+    if (best > near) continue;
+    const a = station - MOUTH_PIN - reach;
+    const b = station + MOUTH_PIN + reach;
+    // Keep the longer side of the hole.
+    if (Math.min(hi, a) - lo >= hi - Math.max(lo, b)) hi = Math.min(hi, a);
+    else lo = Math.max(lo, b);
+  }
+  return [lo, hi];
+}
+
+/**
+ * The ground's detail a road keeps (P-043, D-535, D-541, WP-2.102): `κ` on its running surface by
+ * class (D-541's table: a great road 0.05, a cart road 0.15, a track 0.3, a footpath 0.6), 1 on its
+ * banks (D-535: organic earthworks take the ground's own detail), faded to 0 within the first of
+ * the fade's distances (m) of a pinned end and full from the second (D-541's 10 to 40 m on great
+ * and cart roads, 5 to 20 m on tracks and footpaths). A path edits no ground, so the footpath's
+ * and the trail's figures stand for D-541 only.
+ */
+export const ROAD_RETENTION: Record<
+  ClassKey,
+  { surface: number; bank: number; fade: readonly [number, number] }
+> = {
+  main: { surface: 0.05, bank: 1, fade: [10, 40] },
+  local: { surface: 0.15, bank: 1, fade: [10, 40] },
+  mountainRoad: { surface: 0.15, bank: 1, fade: [10, 40] },
+  track: { surface: 0.3, bank: 1, fade: [5, 20] },
+  footpath: { surface: 0.6, bank: 1, fade: [5, 20] },
+  trail: { surface: 1, bank: 1, fade: [5, 20] },
+};
 
 /** A polyline of unit directions' length (m): its chords × R, as the stack measures stations. */
 function polylineLength(points: Float64Array, R: number): number {

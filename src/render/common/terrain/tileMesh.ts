@@ -50,7 +50,8 @@ import {
   STRATA_INTRUSION,
 } from '../../../world/gpu/tileSynth';
 import { bedSlopeAt } from '../../../world/geology/layeredRock';
-import { dataHeight, detailOctaves, renderDetail } from '../../../world/tileSurface';
+import { dataHeight, detailOctaves, renderDetailBands } from '../../../world/tileSurface';
+import type { DetailBands } from '../../../world/tileSurface';
 import { BIOME_COLORS, FARMABLE_BIOMES, HEIGHT_RAMP, hsl, ramp, srgbToLinear } from '../palette';
 import type { Rgb } from '../palette';
 import type { TerrainEdits } from '../../../world/edits';
@@ -673,28 +674,36 @@ export function surfaceSampler(
     const onV = gy === 0 || gy === n;
     return onU && onV ? 0 : onU ? 2 * along : onV ? 2 * across : across + along;
   };
+  // The render detail and its high band at the last point `surface` read (WP-2.102).
+  const bands: DetailBands = { detail: 0, high: 0 };
   const surface = (sx: number, sy: number, dir: Readonly<Vec3d>, relief?: number): number => {
     // Amplitude follows the local relief of the baked surface.
     const r = relief ?? (lambdas.length > 0 ? reliefAt(sx, sy) : 0);
     const ws = warpAt(sx, sy, dir);
     const h = dataHeight(src, ox + (sx + ws.dx) * scale, oy + (sy + ws.dy) * scale);
+    bands.high = 0;
     if (lambdas.length === 0 || h <= 0) return h;
-    return h + renderDetail(ws.dir, r, lambdas, R, opts.detail);
+    return h + renderDetailBands(ws.dir, r, lambdas, R, opts.detail, bands).detail;
   };
   const out = grade
-    ? (sx: number, sy: number, dir: Readonly<Vec3d>, relief?: number) =>
-        grade(dir, surface(sx, sy, dir, relief))
+    ? (sx: number, sy: number, dir: Readonly<Vec3d>, relief?: number) => {
+        const h = surface(sx, sy, dir, relief);
+        return grade(dir, h, bands.high);
+      }
     : surface;
-  return Object.assign(out, { relief: reliefAt });
+  return Object.assign(out, { relief: reliefAt, high: () => bands.high });
 }
 
-/** A surface's height at tile sample coordinates (`surfaceSampler`). */
+/**
+ * A surface's height at tile sample coordinates (`surfaceSampler`); `high()` is the high band of
+ * the unedited height at the last point read, which the edits keep `κ` of (WP-2.102).
+ */
 export type SurfaceSampler = ((
   sx: number,
   sy: number,
   dir: Readonly<Vec3d>,
   relief?: number,
-) => number) & { relief: (sx: number, sy: number) => number };
+) => number) & { relief: (sx: number, sy: number) => number; high: () => number };
 
 /**
  * The surface a tile's mesh draws at morph 1 under a direction (displayed height before

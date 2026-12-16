@@ -51,6 +51,7 @@ import {
 } from '../../../world/edits';
 import type { PackFilter } from '../../../world/edits';
 import { anchorWork, EDIT_LISTS_WGSL } from '../../../world/edits/gpuEdits';
+import { DETAIL } from '../../../world/edits/stack';
 import { DEFORM, deformWgsl, packDeform } from '../../../world/edits/deform';
 import { RESIDUAL_AT, RESIDUAL_WGSL, residualWords } from '../../../world/edits/residual';
 import type { ResidualPages } from '../../../world/edits/residual';
@@ -142,6 +143,8 @@ const H_BASE = 21u;
 const H_END = 22u;
 const ANCHOR_WORDS = ${ANCHOR_WORDS}u;
 const MAX_OCT = ${MAX_DETAIL_OCTAVES}u;
+// The cutoff of the high band the edits keep (m, stack.ts's DETAIL.cutoff, WP-2.102).
+const HIGH_CUTOFF = ${DETAIL.cutoff.toFixed(1)};
 `;
 
 export const DETAIL_COMMON_WGSL = /* wgsl */ `
@@ -216,10 +219,12 @@ fn tallyVertex() {
 
 /** The edits at a vertex and the displayed surface round it, in the walk of EDITS_WGSL. */
 const GRADED_WGSL = /* wgsl */ `
-// The edited height with the settle pass's residual r at the point (residual.ts, WP-2.94b).
-fn graded(p: vec3f, h: f32, a: u32, r: f32) -> f32 {
+// The edited height with the settle pass's residual r at the point (residual.ts, WP-2.94b), of
+// the unedited height hv.x whose high band is hv.y (detailed, WP-2.102).
+fn graded(p: vec3f, hv: vec2f, a: u32, r: f32) -> f32 {
+  let h = hv.x;
   if (job[H_EDITS] == 0u || h <= 0.0) { return h; }
-  return editHeight(p, h, editsOf(a)) + r;
+  return editHeight(p, h, hv.y, editsOf(a)) + r;
 }
 // The displayed surface at data point q, offset pa (m) from anchor a: the data, the render
 // detail at the amplitude given and the edits (the smooth normal's stencil; WP-2.42). The data
@@ -250,7 +255,7 @@ const SURFACE_WGSL = /* wgsl */ `  let rv = resAt(c.x, c.y, c.z, n);
       let qi = u32((ji(H_X) & 1) * (SEGS / 2) + i / 2);
       let qj = u32((ji(H_Y) & 1) * (SEGS / 2) + j / 2);
       let e = pages[job[H_PARENT_PAGE] * PAGE_EDGE * PAGE_EDGE * 2u + (qj * PAGE_EDGE + qi) * 2u];
-      parentShown = max(max(0.0, graded(p, bitcast<f32>(e.x), a, rv)), bitcast<f32>(e.y));
+      parentShown = max(max(0.0, graded(p, vec2f(bitcast<f32>(e.x), 0.0), a, rv)), bitcast<f32>(e.y));
     } else {
       let hp = graded(p, detailed(h0, relief, job[H_PARENT_OCTAVES], a, pm), a, rv);
       parentShown = max(max(0.0, hp), lake);
@@ -290,7 +295,7 @@ const SURFACE_WGSL = /* wgsl */ `  let rv = resAt(c.x, c.y, c.z, n);
     raw[k] = r;
     var g = r;
     if (job[H_EDITS] != 0u) {
-      g = editHeight(pk, r, editsOf(ja));
+      g = editHeight(pk, r, 0.0, editsOf(ja));
       if (r > 0.0) { g += resAt(face, gxs + ox, gys + oy, ns); }
     }
     flats[k] = max(max(0.0, g), lakeAt(q.x, q.y));
@@ -324,7 +329,7 @@ const SURFACE_WGSL = /* wgsl */ `  let rv = resAt(c.x, c.y, c.z, n);
           let ox = select(select(0, 2, k == 1), -2, k == 0);
           let oy = select(select(0, 2, k == 3), -2, k == 2);
           let off = tu * (f32(ox) * du) + tv * (f32(oy) * dv);
-          let hk = graded(cutLocalNear(face, gxs + ox, gys + oy, ns, auv, atn), bitcast<f32>(e.x) + dot(ps, off), ja, resAt(face, gxs + ox, gys + oy, ns));
+          let hk = graded(cutLocalNear(face, gxs + ox, gys + oy, ns, auv, atn), vec2f(bitcast<f32>(e.x) + dot(ps, off), 0.0), ja, resAt(face, gxs + ox, gys + oy, ns));
           he[k] = max(max(0.0, hk), bitcast<f32>(e.y));
         }
         nParent = normalize(up - (tu * ((he[1] - he[0]) / (4.0 * du)) + tv * ((he[3] - he[2]) / (4.0 * dv))));
@@ -401,6 +406,7 @@ const FLAT_SURFACE_WGSL = /* wgsl */ `
     var pt = p;
     var an = a;
     var hin = 0.0;
+    var hiq = 0.0;
     var asked = true;
     let cover = q == 14u;
     // The stencil's neighbor k of the queries 2 to 13, one or two samples away.
@@ -410,12 +416,18 @@ const FLAT_SURFACE_WGSL = /* wgsl */ `
     let ox = select(select(0, d, k == 1), -d, k == 0);
     let oy = select(select(0, d, k == 3), -d, k == 2);
     if (q == 0u) {
-      hin = detailed(h0, relief, job[H_OCTAVES], a, pm);
+      let dv = detailed(h0, relief, job[H_OCTAVES], a, pm);
+      hin = dv.x;
+      hiq = dv.y;
     } else if (q == 1u) {
       asked = even && mode != ${PARENT_OWN}u;
       if (asked) {
         if (mode == ${PARENT_FROM_PAGE}u) { hin = bitcast<f32>(pe.x); }
-        else { hin = detailed(h0, relief, job[H_PARENT_OCTAVES], a, pm); }
+        else {
+          let dv = detailed(h0, relief, job[H_PARENT_OCTAVES], a, pm);
+          hin = dv.x;
+          hiq = dv.y;
+        }
       }
     } else if (cover) {
       asked = edits && hOwn > 0.0 && forestBil(xy.x, xy.y) > 0.0;
@@ -428,7 +440,9 @@ const FLAT_SURFACE_WGSL = /* wgsl */ `
       if (grp == 0u) {
         hin = bil(wk.q.x, wk.q.y);
       } else if (grp == 1u) {
-        hin = detailed(bil(wk.q.x, wk.q.y), relief, job[H_OCTAVES], ja, pt + wk.m);
+        let dv = detailed(bil(wk.q.x, wk.q.y), relief, job[H_OCTAVES], ja, pt + wk.m);
+        hin = dv.x;
+        hiq = dv.y;
       } else {
         asked = even && mode != ${PARENT_OWN}u && (mode != ${PARENT_FROM_PAGE}u || edits);
         if (asked) {
@@ -436,7 +450,9 @@ const FLAT_SURFACE_WGSL = /* wgsl */ `
             let off = tu * (f32(ox) * du) + tv * (f32(oy) * dv);
             hin = bitcast<f32>(pe.x) + dot(ps, off);
           } else {
-            hin = detailed(bil(wk.q.x, wk.q.y), relief, job[H_PARENT_OCTAVES], ja, pt + wk.m);
+            let dv = detailed(bil(wk.q.x, wk.q.y), relief, job[H_PARENT_OCTAVES], ja, pt + wk.m);
+            hin = dv.x;
+            hiq = dv.y;
           }
         }
       }
@@ -445,7 +461,7 @@ const FLAT_SURFACE_WGSL = /* wgsl */ `
     // settle pass's residual at the query's point (the vertex's, or the stencil's sample).
     var res = hin;
     if (asked && edits && (cover || !(hin <= 0.0))) {
-      res = editWalk(pt, hin, editsOf(an), cover);
+      res = editWalk(pt, hin, hiq, editsOf(an), cover);
       if (!cover) {
         if (q < 2u) { res += resAt(c.x, c.y, c.z, n); }
         else { res += resAt(face, gxs + ox, gys + oy, ns); }
@@ -618,17 +634,23 @@ fn editsOf(a: u32) -> EditLists {
 }
 
 // The render detail (surfaceSampler): octaves of λ = 100 m halving, amplitude following the
-// relief of the data, from the anchor's share of the argument plus the vertex's offset.
-fn detailed(h: f32, relief: f32, octaves: u32, a: u32, p: vec3f) -> f32 {
-  if (octaves == 0u || h <= 0.0) { return h; }
+// relief of the data, from the anchor's share of the argument plus the vertex's offset; with the
+// high band the edits keep κ of, each octave by its share at the cutoff (stack.ts's
+// highBandWeight, WP-2.102): (h + detail, high band).
+fn detailed(h: f32, relief: f32, octaves: u32, a: u32, p: vec3f) -> vec2f {
+  if (octaves == 0u || h <= 0.0) { return vec2f(h, 0.0); }
   var d = 0.0;
+  var hi = 0.0;
   var lambda = 100.0;
   for (var k = 0u; k < octaves; k++) {
     let base = vec3f(jf(a + 5u + 3u * k), jf(a + 6u + 3u * k), jf(a + 7u + 3u * k));
-    d += 0.12 * (0.5 + relief) * (lambda / 100.0) * noise3(base + p / lambda, 0u);
+    let term = 0.12 * (0.5 + relief) * (lambda / 100.0) * noise3(base + p / lambda, 0u);
+    d += term;
+    let c = HIGH_CUTOFF / lambda;
+    hi += (1.0 - exp2(-c * c)) * term;
     lambda *= 0.5;
   }
-  return h + d;
+  return vec2f(h + d, hi);
 }
 `;
 

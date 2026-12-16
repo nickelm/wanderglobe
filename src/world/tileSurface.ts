@@ -12,6 +12,7 @@ import type { Noise3 } from '../core/noise';
 import { TILE_BORDER, TILE_STRIDE, TILE_TEXELS } from '../core/tiles';
 import type { TileKey } from '../core/tiles';
 import type { Vec3d } from '../core/vec3d';
+import { highBandWeight } from './edits/stack';
 
 /** A data tile's heights: TILE_STRIDE² physical heights (m), border included. */
 export interface TileHeights {
@@ -102,6 +103,40 @@ export function renderDetail(
     detail += 0.12 * (0.5 + relief) * (lambda / 100) * noise.noise(dir.x * f, dir.y * f, dir.z * f);
   }
   return detail;
+}
+
+/** The render detail at a point and its high band (`renderDetailBands`). */
+export interface DetailBands {
+  /** The render detail (m), as `renderDetail` gives it. */
+  detail: number;
+  /** Its share above the edits' cutoff (m): what a strict edit keeps `κ` of (WP-2.102). */
+  high: number;
+}
+
+/**
+ * The render detail and its high band at `DETAIL.cutoff` (the edit stack's, D-546, WP-2.102):
+ * each octave weighted by `highBandWeight`, as the detail kernel's `detailed` sums them.
+ */
+export function renderDetailBands(
+  dir: Readonly<Vec3d>,
+  relief: number,
+  lambdas: readonly number[],
+  radius: number,
+  noise: Noise3,
+  out: DetailBands = { detail: 0, high: 0 },
+): DetailBands {
+  let detail = 0;
+  let high = 0;
+  for (const lambda of lambdas) {
+    const f = radius / lambda;
+    const term =
+      0.12 * (0.5 + relief) * (lambda / 100) * noise.noise(dir.x * f, dir.y * f, dir.z * f);
+    detail += term;
+    high += highBandWeight(lambda) * term;
+  }
+  out.detail = detail;
+  out.high = high;
+  return out;
 }
 
 /**

@@ -45,6 +45,8 @@ import {
   LAYER,
   MEDIAL,
   OP_GEOMETRY,
+  DETAIL,
+  OP_DETAIL,
   OP_HEAD,
   OP_PARAMS,
   OP_SHAPE,
@@ -120,6 +122,17 @@ fn eSmooth(a: f32, b: f32, x: f32) -> f32 {
   if (b <= a) { return select(1.0, 0.0, x < a); }
   let t = clamp((x - a) / (b - a), 0.0, 1.0);
   return t * t * (3.0 - 2.0 * t);
+}
+// The high band of the ground at the point the edits are asked at (editHeight's hi, WP-2.102).
+var<private> eHi: f32 = 0.0;
+// The operator's detail retention at signed distance sd and station s (stack.ts's retentionAt).
+fn eKappa(o: u32, sd: f32, s: f32) -> f32 {
+  let a = o + ${OP_DETAIL}u;
+  let surface = jf(a);
+  let bank = jf(a + 1u);
+  if (surface == 0.0 && bank == 0.0) { return 0.0; }
+  let k = surface + (bank - surface) * eSmooth(0.0, ${f(DETAIL.edge)}, sd);
+  return k * eSmooth(jf(a + 4u), jf(a + 5u), s - jf(a + 2u)) * eSmooth(jf(a + 4u), jf(a + 5u), jf(a + 3u) - s);
 }
 // How much of a candidate lies beside its spline (the beds' hold, EditStack's beside).
 fn eBeside(r: u32, overB: f32, overA: f32) -> f32 {
@@ -286,13 +299,18 @@ fn eOrganic(a: u32, fill: f32, cut: f32, sd: f32, s: f32, z: f32, e: f32, r: u32
   return -eSmax(-lo, -(z + up), eEase(k * jf(a), up));
 }
 // A candidate's target (EditStack.spline's targetOf).
+// Detail retention (WP-2.102): the target over the ground so far less the detail it keeps,
+// k = κ H, and k on top.
 fn eTarget(g: ESeg, tk: f32, fill: f32, cut: f32, e: f32, base: f32, o: u32, r: u32) -> f32 {
   if (tk == ${f(TARGET_CODE.profile)}) {
+    var k = 0.0;
+    if (eHi != 0.0) { k = eKappa(o, g.sd, g.s) * eHi; }
+    let eg = e - k;
     if (g.sd > 0.0 && fill > 0.0) {
-      if (jf(o + ${OP_SHAPE + 4}u) > 0.0) { return eOrganic(o + ${OP_SHAPE}u, fill, cut, g.sd, g.s, g.z, e, r, g.t); }
-      return min(max(e, g.z - g.sd / fill), g.z + g.sd / cut);
+      if (jf(o + ${OP_SHAPE + 4}u) > 0.0) { return eOrganic(o + ${OP_SHAPE}u, fill, cut, g.sd, g.s, g.z, eg, r, g.t) + k; }
+      return min(max(eg, g.z - g.sd / fill), g.z + g.sd / cut) + k;
     }
-    return g.z;
+    return g.z + k;
   }
   if (tk == ${f(TARGET_CODE.offset)}) { return e + jf(o + ${OP_HEAD}u); }
   return base;
@@ -602,8 +620,9 @@ fn eHold(p: vec3f, at: u32, count: u32) -> f32 {
   return hold;
 }
 // The edited height (EditStack.evaluate): the five layers, protection last.
-fn editHeight(p: vec3f, h: f32, e: EditLists) -> f32 {
+fn editHeight(p: vec3f, h: f32, hi: f32, e: EditLists) -> f32 {
   if (h <= 0.0) { return h; }
+  eHi = hi;
   var res = h;
   if (e.nudges > 0u) { res = eMinMax(p, res, h, e.nudgeAt, e.nudges); }
   if (e.forms > 0u) { res = ePaint(p, res, h, e.formAt, e.forms); }
@@ -626,6 +645,7 @@ fn eCoverOf(p: vec3f, at: u32, count: u32) -> f32 {
 }
 // How much of the ground is bare formation (EditStack.cover): 1 on a pad or a road's bed.
 fn editCover(p: vec3f, e: EditLists) -> f32 {
+  eHi = 0.0;
   var c = eCoverOf(p, e.nudgeAt, e.nudges);
   c = max(c, eCoverOf(p, e.formAt, e.forms));
   c = max(c, eCoverOf(p, e.gradeAt, e.grades));
@@ -813,7 +833,8 @@ fn eHold(p: vec3f, at: u32, count: u32) -> f32 {
 // ground is bare formation (EditStack.cover): the four layers in one loop round one \`eOp\`,
 // layer 2 painted by priority with the beds' hold (ePaint), the others min-max (eMinMax), then
 // protection.
-fn editWalk(p: vec3f, h: f32, e: EditLists, cover: bool) -> f32 {
+fn editWalk(p: vec3f, h: f32, hi: f32, e: EditLists, cover: bool) -> f32 {
+  eHi = select(hi, 0.0, cover);
   var res = h;
   var c = 0.0;
   for (var layer = 0u; layer < 4u; layer++) {
@@ -920,14 +941,15 @@ fn editWalk(p: vec3f, h: f32, e: EditLists, cover: bool) -> f32 {
  * which the walk calls once per operator header, spline segment, ring corner and channel
  * segment it visits (empty but for the counts of WP-2.92a: detailKernel.ts, `DetailOptions.tally`).
  * Positions are in meters relative to the anchor; `at` and the counts come from the anchor's
- * `AnchorEdits`, offset by the chunk's start in `job`. It defines `editHeight(p, h, lists)`
- * and `editCover(p, lists)`.
+ * `AnchorEdits`, offset by the chunk's start in `job`. It defines `editHeight(p, h, hi, lists)`
+ * (`hi` the high band of h, which the profile splines keep `κ` of, WP-2.102) and
+ * `editCover(p, lists)`.
  */
 export const EDITS_WGSL = EDIT_HELPERS_WGSL + EDIT_WALK_WGSL;
 
 /**
  * The same edits as EDITS_WGSL in the flat walk (D-565 (b), `?detailWgsl=flat`): it defines
- * `editWalk(p, h, lists, cover)` instead, the edited height of ground h > 0 or, with `cover`,
+ * `editWalk(p, h, hi, lists, cover)` instead, the edited height of ground h > 0 or, with `cover`,
  * the cover, so the kernel can call it from one site. The same bits on lavapipe
  * (tests/gpu/detailKernel.test.ts).
  */

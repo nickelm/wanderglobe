@@ -82,6 +82,8 @@ export function corridorOperator(c: CorridorEdit, ref: number): EditOperator {
       ...(organic ? { organic } : {}),
     },
     ...(draw ? { age } : {}),
+    // The ground's detail on the road and its banks (WP-2.102); a mouth's cone keeps none.
+    ...(!mouth && c.retain ? { retain: c.retain } : {}),
     cover: 'edge',
     // Its design holds within its half-width over every other corridor's reach (D-569); a mouth's
     // cone holds on past its apex to the portal's face, where its design runs on.

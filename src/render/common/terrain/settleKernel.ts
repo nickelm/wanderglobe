@@ -138,13 +138,14 @@ fn main(@builtin(global_invocation_id) gid: vec3u, @builtin(num_workgroups) nwg:
     relief = across + along;
     if (onU && onV) { relief = 0.0; } else if (onU) { relief = 2.0 * along; } else if (onV) { relief = 2.0 * across; }
   }
-  let base = detailed(h0, relief, job[H_OCTAVES], a, p + wv.m);
+  let bv = detailed(h0, relief, job[H_OCTAVES], a, p + wv.m);
+  let base = bv.x;
   var fin = base;
   let flags = items[it + 3u];
   var held = (flags & 1u) != 0u || i < MARGIN || j < MARGIN || i > CELLS - MARGIN || j > CELLS - MARGIN;
   if (job[H_EDITS] != 0u) {
     let e = editsOf(a);
-    if (base > 0.0) { fin = editHeight(p, base, e); }
+    if (base > 0.0) { fin = editHeight(p, base, bv.y, e); }
     // The formation and the channels' hold matter only where a node may be free: a candidate's,
     // moved (the held plane is left 0 elsewhere).
     let may = (flags & 2u) != 0u && abs(fin - base) > ${f(SETTLE.moved)};
