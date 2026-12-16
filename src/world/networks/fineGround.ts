@@ -30,7 +30,7 @@ import { drawnBaseHeightAt, drawnDetailOctaves } from '../tileSurface';
 import type { TileHeights } from '../tileSurface';
 import type { LinkPlan } from './link';
 import { crossingDeck } from './link';
-import { groundCover, tileHeightSampler } from './tileHeights';
+import { groundCover } from './tileHeights';
 
 /**
  * The level of the data tiles the profile's ground reads: the finest baked, `MAX_BAKED_LEVEL`
@@ -140,12 +140,14 @@ export function profileTile(t: DrawnTile): DrawnTile {
 }
 
 /**
- * The router's ground (WP-2.112, D-667): the roads choose their line over the drawn ground
- * before the edits, the level-6 data tiles under the search bands, so the plan's ground is the
- * profile's. `detail` false reads the data alone, without the render detail's octaves (the
- * study's variant, D-669); the tools switch it, the app keeps the default.
+ * The router's ground (WP-2.112, D-667, D-669): the roads choose their line over the drawn
+ * ground's data before the edits, the level-6 data tiles under the search bands through
+ * Catmull-Rom, without the render detail's octaves (`detail` false: with them the four seeds'
+ * unwarranted valley bridges were more and the routing slower, D-669's study), so the plan's
+ * ground is the profile's within the detail's few meters. The tools switch both; the app keeps
+ * the defaults.
  */
-export const ROUTER_GROUND = { drawn: true, detail: true };
+export const ROUTER_GROUND = { drawn: true, detail: false };
 
 /**
  * The router's ground over data tiles by key string: the drawn ground's height (with the render
@@ -165,12 +167,31 @@ export function drawnRouterGround(
   const heights = new Map<string, Float32Array>();
   for (const [k, t] of tiles) heights.set(k, t.height);
   const ground = drawnGroundSampler(heights, radius, noise, detail ? undefined : []);
-  const cover = tileHeightSampler(tiles, PROFILE_GROUND_LEVEL);
-  return {
-    height: ground.height,
-    cover: cover.cover,
-    missing: () => ground.missing() + cover.missing(),
+  // The cover byte of the nearest sample, as `tileHeightSampler` reads it, with the last tile
+  // kept (the router asks it at every node, as it asks the height).
+  let missing = 0;
+  const uv: CubeFaceUv = { face: 0, u: 0, v: 0 };
+  const size = 1 << PROFILE_GROUND_LEVEL;
+  const n = TILE_TEXELS * size;
+  let last: { face: number; x: number; y: number; cover: Uint8Array | null } | null = null;
+  const cover = (d: Readonly<Vec3d>): number => {
+    directionToCubeFace(d, uv);
+    const x = Math.min(size - 1, Math.max(0, Math.floor(uv.u * size)));
+    const y = Math.min(size - 1, Math.max(0, Math.floor(uv.v * size)));
+    if (!last || last.face !== uv.face || last.x !== x || last.y !== y) {
+      const t = tiles.get(tileKeyString(tileKey(uv.face, PROFILE_GROUND_LEVEL, x, y)));
+      if (!t) {
+        missing++;
+        return 0;
+      }
+      last = { face: uv.face, x, y, cover: t.cover ?? null };
+    }
+    if (!last.cover) return 0;
+    const fx = Math.min(TILE_TEXELS + 1, Math.max(-1, uv.u * n - x * TILE_TEXELS)) + TILE_BORDER;
+    const fy = Math.min(TILE_TEXELS + 1, Math.max(-1, uv.v * n - y * TILE_TEXELS)) + TILE_BORDER;
+    return last.cover[Math.round(fy) * TILE_STRIDE + Math.round(fx)]!;
   };
+  return { height: ground.height, cover, missing: () => ground.missing() + missing };
 }
 
 /**

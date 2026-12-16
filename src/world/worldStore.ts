@@ -27,7 +27,10 @@ import type { World } from './pipeline';
 import type { WeatherPreset } from './weather/presets';
 
 /**
- * Bump whenever generation output changes, so cached worlds are regenerated. 32: a road's
+ * Bump whenever generation output changes, so cached worlds are regenerated. 33: the roads
+ * route over the drawn ground, the level-6 data tiles under their search bands without the
+ * render detail (WP-2.112, D-669): every road's plan, profile and structures and the seams
+ * change; the paths, the physical world and the graph are unchanged. 32: a road's
  * river crossing sets its deck over the drawn ground with the water held to the drawn bed
  * under the span (WP-2.111, D-660, D-666): the decks, the arches and embankments they lifted
  * and the seams change; the physical world and the graph are unchanged. 31: the
@@ -74,7 +77,7 @@ import type { WeatherPreset } from './weather/presets';
  * both a branch (D-457) and WP-2.87 on main (the named relief), so worlds cached at either
  * 19 regenerate.
  */
-export const GENERATOR_VERSION = 32;
+export const GENERATOR_VERSION = 33;
 
 /** The database, its version and its object stores (tools/browser/page.mjs opens the same). */
 export const DB_NAME = 'wanderglobe-worlds';

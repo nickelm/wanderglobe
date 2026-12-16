@@ -17,8 +17,8 @@
  * the routed line and the ground along it, for tools/profile.preview.ts), ROUTER_GROUND=1 (the
  * profile reads the router's level-5 ground, as generator 27 did, not the drawn ground at the
  * plan's points, WP-2.93a), PROFILE_DETAIL=0 (the profile reads the level-6 data without the
- * render detail, for D-560's comparison), ROUTER_DETAIL=0 (the roads route over the level-6 data
- * without the render detail, D-667's variant), ROUTER_LEVEL5=1 (the roads route over the level-5
+ * render detail, for D-560's comparison), ROUTER_DETAIL=1 (the roads route over the level-6 data
+ * with the render detail, D-667's variant; 0, the default, without it, D-669), ROUTER_LEVEL5=1 (the roads route over the level-5
  * relief, as generator 32 did, WP-2.112).
  */
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -79,7 +79,7 @@ import { tileTuningFromEnv } from './tileTuning';
 
 const env = process.env;
 // WP-2.112's study (D-667): the roads' router ground.
-if (env.ROUTER_DETAIL === '0') ROUTER_GROUND.detail = false;
+if (env.ROUTER_DETAIL) ROUTER_GROUND.detail = env.ROUTER_DETAIL === '1';
 if (env.ROUTER_LEVEL5 === '1' || env.ROUTER_GROUND === '1') ROUTER_GROUND.drawn = false;
 // ALIGN_TUNING='{"greed":1.5,"spacing":{"local":40}}' overrides LINK_TUNING and ROUTE_SPACING.
 if (env.GROUND_TUNING) Object.assign(GROUND_TUNING, JSON.parse(env.GROUND_TUNING));
