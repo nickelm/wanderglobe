@@ -12,6 +12,7 @@ import {
   BRIDGE_KIT,
   catenaryDrop,
   DeckPath,
+  FOOTING,
   placeBridge,
   ROPE,
   ropeSag,
@@ -150,14 +151,18 @@ describe('stone arches', () => {
   it('stands piers on the ground under each, and joins valley pieces at one pier', () => {
     const l = valley(300, 60);
     const path = new DeckPath(l, R);
-    // Each pier's lowest segment reaches 3 m into the ground under it.
+    // Each pier's lowest segment reaches FOOTING.pier into the lowest ground under its footprint
+    // along the line (WP-2.98a: the line's samples here; the bridge layer gives the drawn ground).
     const lowest = new Map<number, number>();
     for (const p of placeBridge(l, R).filter((q) => q.model === 'bridge-pier')) {
       const s = Math.round(p.at.clone().normalize().distanceTo(l.points[0]!) * (R + 200) * 10);
       lowest.set(s, Math.min(lowest.get(s) ?? Infinity, heightOf(p.at)));
     }
     expect(lowest.size).toBe(archLayout(path, l).bays.length - 1);
-    for (const [s, bottom] of lowest) expect(bottom).toBeCloseTo(path.groundAt(s / 10) - 3, 1);
+    for (const [s, bottom] of lowest) {
+      expect(bottom).toBeLessThanOrEqual(path.groundAt(s / 10) - FOOTING.pier + 0.05);
+      expect(bottom).toBeGreaterThanOrEqual(path.groundAt(s / 10) - FOOTING.pier - 3);
+    }
     // The first half of a valley, cut in the air: a pier at its end, an abutment at its start.
     const half = line(
       150,
@@ -241,10 +246,17 @@ describe('rope bridges', () => {
     const s2 = ropeSag(new DeckPath(shallow, R), sA, sB);
     expect(s2).toBeLessThan((sB - sA) / 12);
     expect(s2).toBeGreaterThanOrEqual((sB - sA) / 24 - 1e-9);
-    // The deck: planks about 2 m wide hanging to the sag, ropes and hangers, gates, no piers.
+    // The deck: planks about 2 m wide hanging to the sag, ropes and hangers, gates, no piers but
+    // the masonry under each landing that reaches its footing (WP-2.98a).
     const parts = placeBridge(deep, R);
     const models = new Set(parts.map((p) => p.model));
-    expect([...models].sort()).toEqual(['bridge-deck-rope', 'bridge-rope', 'bridge-rope-gate']);
+    expect([...models].sort()).toEqual([
+      'bridge-abutment',
+      'bridge-deck-rope',
+      'bridge-rope',
+      'bridge-rope-gate',
+    ]);
+    expect(parts.filter((p) => p.model === 'bridge-abutment').length).toBe(2);
     expect(parts.filter((p) => p.model === 'bridge-rope-gate').length).toBe(2);
     const low = Math.min(
       ...parts.filter((p) => p.model === 'bridge-deck-rope').map((p) => heightOf(p.at)),

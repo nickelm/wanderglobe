@@ -77,8 +77,52 @@ import type { TownWall } from '../../../world/settlements/types';
 export const Lod = { None: 0, Prism: 1, Box: 2, Kit: 3 } as const;
 export type Lod = (typeof Lod)[keyof typeof Lod];
 
-/** Plinth depth below the lowest ground by level (m). */
-const PLINTH = [0, 12, 4, 1.5];
+/**
+ * Plinth depth below the lowest ground by level (m): the overlap that keeps a foot under the
+ * coarser levels' facets drawn at each level's distances, out to level 9 (WP-2.98a, D-640: 12, 4
+ * and 1.5 m before; the plinths' faces are the same triangles, only longer, and the part under
+ * the ground is never seen).
+ */
+export const PLINTH = [0, 24, 20, 20];
+/**
+ * Spacing (m) of the ground's samples along a foot's edges (WP-2.98a, D-640): the finest level's
+ * vertex spacing, so a hollow between two corners (a stream's channel, a cut's toe) is found.
+ */
+export const FOOT_STEP = 3;
+
+/**
+ * The lowest and highest ground under a closed outline (local x, y pairs), sampled at its
+ * corners and every FOOT_STEP m along its edges; null until loaded.
+ */
+function outlineGround(g: GroundAt, cs: readonly number[]): [number, number] | null {
+  let lo = Infinity;
+  let hi = -Infinity;
+  const n = cs.length / 2;
+  for (let i = 0; i < n; i++) {
+    const ax = cs[i * 2]!;
+    const ay = cs[i * 2 + 1]!;
+    const bx = cs[((i + 1) % n) * 2]!;
+    const by = cs[((i + 1) % n) * 2 + 1]!;
+    const k = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / FOOT_STEP));
+    for (let j = 0; j < k; j++) {
+      const h = g(ax + ((bx - ax) * j) / k, ay + ((by - ay) * j) / k);
+      if (h === null) return null;
+      lo = Math.min(lo, h);
+      hi = Math.max(hi, h);
+    }
+  }
+  return [lo, hi];
+}
+
+/** A circle of `r` m round (x, y) as an outline of 16 corners. */
+function circle(x: number, y: number, r: number): number[] {
+  const out: number[] = [];
+  for (let k = 0; k < 16; k++) {
+    const a = (k / 16) * 2 * Math.PI;
+    out.push(x + r * Math.cos(a), y + r * Math.sin(a));
+  }
+  return out;
+}
 const EAVE = 0.6;
 
 /** Ruin states: whole, damaged (blackened, the roof broken), ruined (a mound of rubble). */
@@ -388,14 +432,10 @@ const dim = (c: readonly [number, number, number], k: number) =>
 export type GroundAt = (x: number, y: number) => number | null;
 
 function footprintGround(g: GroundAt, cs: number[], x: number, y: number): [number, number] | null {
-  let lo = Infinity;
-  let hi = -Infinity;
-  for (let i = 0; i < cs.length; i += 2) {
-    const h = g(cs[i]!, cs[i + 1]!);
-    if (h === null) return null;
-    lo = Math.min(lo, h);
-    hi = Math.max(hi, h);
-  }
+  // The corners, every FOOT_STEP m along the walls (WP-2.98a), and the center.
+  const edge = outlineGround(g, cs);
+  if (edge === null) return null;
+  const [lo, hi] = edge;
   const hc = g(x, y);
   if (hc === null) return null;
   return [Math.min(lo, hc), Math.max(hi, hc)];
@@ -454,15 +494,16 @@ export function writeBuilding(
     rise *= 0.3;
   }
   const windows = WINDOWS.has(kind) ? 1 : 0;
-  // Plinth band (below the floor) in a darker shade, then the walls.
-  if (floor > 0.3 || lod === Lod.Kit)
-    w.box(cs, base, 0, dim(wall, 0.72), dim(wall, 0.72), hi, 0, hash, false);
+  // Plinth band (below the floor) in a darker shade, then the walls; where a box on level ground
+  // has no band, its walls reach the plinth's depth themselves (WP-2.98a), no triangle more.
+  const band = floor > 0.3 || lod === Lod.Kit;
+  if (band) w.box(cs, base, 0, dim(wall, 0.72), dim(wall, 0.72), hi, 0, hash, false);
   const flatTop = roof === Roof.Flat || rise <= 0.05;
   w.material = mats.wall;
   // The soft forms' gradient (WP-2.55b, D-380): walls and gables lighten toward the eaves and
   // the ridge, a roof toward its ridge.
   w.gradeRise = [0, height + (flatTop ? 0 : rise)];
-  w.box(cs, 0, height, wall, roofColor, hi, windows, hash, flatTop, mats.roof);
+  w.box(cs, band ? 0 : base, height, wall, roofColor, hi, windows, hash, flatTop, mats.roof);
   if (!flatTop) {
     // Pitched roofs over eaves: ridge along the length axis.
     const c = Math.cos(angle);
@@ -559,6 +600,26 @@ function kitModel(id: string): BuiltModel {
   let m = builtModels.get(id);
   if (!m) builtModels.set(id, (m = buildModel(modelSpec(id), { noAo: true })));
   return m;
+}
+
+const footReach = new Map<string, number>();
+/**
+ * How far (m, model units) a kit model's foot reaches from its origin: its vertices within 5 cm
+ * of its lowest (WP-2.98a). A model's `size` is its body's, and a square tower's corners, a
+ * gatehouse's flanking towers or a keep's turret stand past it.
+ */
+function modelFoot(id: string): number {
+  let r = footReach.get(id);
+  if (r === undefined) {
+    const p = kitModel(id).position;
+    let y0 = Infinity;
+    for (let i = 1; i < p.length; i += 3) y0 = Math.min(y0, p[i]!);
+    r = 0;
+    for (let i = 0; i < p.length; i += 3)
+      if (p[i + 1]! < y0 + 0.05) r = Math.max(r, Math.hypot(p[i]!, p[i + 2]!));
+    footReach.set(id, r);
+  }
+  return r;
 }
 
 /**
@@ -708,20 +769,18 @@ export function writeWallSection(
       const t1 = lo + (span * (k + 1)) / bays;
       const g0 = gs[k]!;
       const g1 = gs[k + 1]!;
-      // The deepest the ground falls under the sheared foot: the middle and both faces.
+      // The deepest the ground falls under the sheared foot: along the middle and both faces
+      // every FOOT_STEP m (WP-2.98a; the middle and the faces' ends before).
       let dip = 0;
-      const tm = (t0 + t1) / 2;
-      for (const [u, v] of [
-        [tm, 0],
-        [tm, half],
-        [tm, -half],
-        [t0, half],
-        [t1, -half],
-      ] as const) {
-        const g = ground(ax + fx * u + rx * v, ay + fy * u + ry * v);
-        if (g === null) return false;
-        const line = g0 + ((g1 - g0) * (u - t0)) / Math.max(1e-6, t1 - t0);
-        dip = Math.max(dip, line - g);
+      const steps = Math.max(2, Math.ceil((t1 - t0) / FOOT_STEP));
+      for (let j = 0; j <= steps; j++) {
+        const u = t0 + ((t1 - t0) * j) / steps;
+        for (const v of [0, half, -half]) {
+          const g = ground(ax + fx * u + rx * v, ay + fy * u + ry * v);
+          if (g === null) return false;
+          const line = g0 + ((g1 - g0) * (u - t0)) / Math.max(1e-6, t1 - t0);
+          dip = Math.max(dip, line - g);
+        }
       }
       const sink = dip + PLINTH[lod]!;
       const len = t1 - t0;
@@ -772,18 +831,18 @@ function modelNormalY(p: Float32Array, o: number): number {
   return ny / (Math.hypot(nx, ny, nz) || 1);
 }
 
-/** A model's foot over the lowest ground round (x, y) within `r` m, or null until loaded. */
+/**
+ * A model's foot over the lowest ground round (x, y) within `r` m, or null until loaded: the
+ * center and rings at `r` and half of it, every FOOT_STEP m round the outer one at most
+ * (WP-2.98a; eight points at `r` before).
+ */
 function footGround(ground: GroundAt, x: number, y: number, r: number): [number, number] | null {
   const h0 = ground(x, y);
   if (h0 === null) return null;
-  let lo = h0;
-  for (let k = 0; k < 8; k++) {
-    const a = (k / 8) * 2 * Math.PI;
-    const h = ground(x + r * Math.cos(a), y + r * Math.sin(a));
-    if (h === null) return null;
-    lo = Math.min(lo, h);
-  }
-  return [h0, lo];
+  const outer = outlineGround(ground, circle(x, y, r * 1.1));
+  const inner = outlineGround(ground, circle(x, y, r * 0.5));
+  if (!outer || !inner) return null;
+  return [h0, Math.min(h0, outer[0], inner[0])];
 }
 
 /** One of a wall's towers (WP-2.39): round or square by the wall's shape, plainer for prisms. */
@@ -796,11 +855,12 @@ export function writeWallTower(
 ): boolean {
   const t = wall.towers[ti]!;
   const kit = WALL_KIT.towers[wall.shape === TowerShape.Square ? 1 : 0]!;
-  const g = footGround(ground, t.x, t.y, t.size);
+  const scale = t.size / kit.size;
+  const id = lod === Lod.Prism ? kit.far : kit.near;
+  const g = footGround(ground, t.x, t.y, Math.max(t.size, modelFoot(id) * scale));
   if (!g) return false;
   const [h0, lo] = g;
-  const scale = t.size / kit.size;
-  const m = kitModel(lod === Lod.Prism ? kit.far : kit.near);
+  const m = kitModel(id);
   writeModel(w, m, t.x, t.y, t.angle, scale, h0, h0 - lo + PLINTH[lod]!, true);
   return true;
 }
@@ -814,11 +874,11 @@ export function writeWallGate(
   ground: GroundAt,
 ): boolean {
   const gate = wall.gates[gi]!;
-  const g = footGround(ground, gate.x, gate.y, gate.halfLength);
-  if (!g) return false;
-  const [h0, lo] = g;
   const scale = gate.halfLength / WALL_KIT.gateHalf;
   const id = WALL_KIT.gates[wall.shape === TowerShape.Square ? 1 : 0]!;
+  const g = footGround(ground, gate.x, gate.y, Math.max(gate.halfLength, modelFoot(id) * scale));
+  if (!g) return false;
+  const [h0, lo] = g;
   writeModel(w, kitModel(id), gate.x, gate.y, gate.angle, scale, h0, h0 - lo + PLINTH[lod]!, true);
   return true;
 }
@@ -838,14 +898,10 @@ export function writeLandmark(
   const kit = LANDMARK_MODELS[l.kind];
   if (kit) {
     // Its foot over the lowest ground under it, the model scaled to the landmark's size.
-    let lo = h0;
-    for (let k = 0; k < 4; k++) {
-      const a = (k / 4) * 2 * Math.PI + Math.PI / 4;
-      const h = ground(l.x + l.size * Math.cos(a), l.y + l.size * Math.sin(a));
-      if (h === null) return false;
-      lo = Math.min(lo, h);
-    }
     const scale = l.size / kit.size;
+    const g = footGround(ground, l.x, l.y, Math.max(l.size, modelFoot(kit.id) * scale));
+    if (!g) return false;
+    const lo = g[1];
     // Turned by a hash of its place, so a row of kilns or mills does not repeat.
     const angle = ((((l.x * 12.9898 + l.y * 78.233) % 1) + 1) % 1) * 2 * Math.PI;
     writeModel(w, kitModel(kit.id), l.x, l.y, angle, scale, h0, h0 - lo + PLINTH[lod]!);
@@ -867,35 +923,30 @@ export function writeLandmark(
         return [l.x + u * Math.cos(a) - v * Math.sin(a), l.y + u * Math.sin(a) + v * Math.cos(a)];
       };
       const top = l.height;
+      // The stands' foot under the lowest ground round the oval and its rim (WP-2.98a: the
+      // center's ground before, so on a slope the downhill side stood in the air).
+      const outline: number[] = [];
+      for (let k = 0; k < sides; k++) outline.push(...ring(k, 1));
+      const rim: number[] = [];
+      for (let k = 0; k < sides; k++) rim.push(...ring(k, 0.72));
+      const go = outlineGround(ground, outline);
+      const gr = outlineGround(ground, rim);
+      if (!go || !gr) return false;
+      const foot = Math.min(0, go[0] - h0, gr[0] - h0) - PLINTH[lod]!;
       for (let k = 0; k < sides; k++) {
         const [ax, ay] = ring(k, 1);
         const [bx, by] = ring(k + 1, 1);
         const [cx, cy] = ring(k + 1, 0.72);
         const [dx, dy] = ring(k, 0.72);
         // Outer wall, the stands sloping in to the rim, and the rim's inner face.
-        w.quad(
-          [bx, by, -PLINTH[lod]!],
-          [ax, ay, -PLINTH[lod]!],
-          [ax, ay, top],
-          [bx, by, top],
-          stone,
-          h0,
-          [
-            [0, 0, 1, 0.3],
-            [1, 0, 1, 0.3],
-            [1, top, 1, 0.3],
-            [0, top, 1, 0.3],
-          ],
-        );
+        w.quad([bx, by, foot], [ax, ay, foot], [ax, ay, top], [bx, by, top], stone, h0, [
+          [0, 0, 1, 0.3],
+          [1, 0, 1, 0.3],
+          [1, top, 1, 0.3],
+          [0, top, 1, 0.3],
+        ]);
         w.quad([ax, ay, top], [dx, dy, 2.5], [cx, cy, 2.5], [bx, by, top], seat, h0);
-        w.quad(
-          [dx, dy, -PLINTH[lod]!],
-          [cx, cy, -PLINTH[lod]!],
-          [cx, cy, 2.5],
-          [dx, dy, 2.5],
-          stone,
-          h0,
-        );
+        w.quad([dx, dy, foot], [cx, cy, foot], [cx, cy, 2.5], [dx, dy, 2.5], stone, h0);
       }
       return true;
     }
@@ -918,8 +969,12 @@ export function writeLandmark(
       const ts = l.kind === LandmarkKind.GreatTemple ? 5 : 3.5;
       const hb = ground(tx, ty);
       if (hb === null) return false;
+      // Its foot under the lowest ground round it (WP-2.98a: its center's before).
+      const tc = corners(tx, ty, a, ts, ts);
+      const tg = outlineGround(ground, tc);
+      if (!tg) return false;
       const stone = srgb(0xd0c6b2);
-      w.box(corners(tx, ty, a, ts, ts), -PLINTH[lod]!, th, stone, stone, hb, 1, 0.5);
+      w.box(tc, Math.min(0, tg[0] - hb) - PLINTH[lod]!, th, stone, stone, hb, 1, 0.5);
       // A spire over a temple's tower, a lantern roof over a hall's.
       const roof = srgb(l.kind === LandmarkKind.Hall ? 0x6e7275 : 0x5e6a62);
       const cs = corners(tx, ty, a, ts * 1.1, ts * 1.1);

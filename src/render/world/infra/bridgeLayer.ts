@@ -26,11 +26,16 @@ import {
 import { placeCameraRelative } from '../../common/cameraRelative';
 import { materialTone } from '../../common/models/materialPaint';
 import { soften } from '../../common/models/softForms';
+import { directionToCubeFace } from '../../../core/coords';
+import type { CubeFaceUv } from '../../../core/coords';
+import { MAX_TILE_LEVEL, TILE_TEXELS, tileForDirection, tileKeyString } from '../../../core/tiles';
 import { Vec3d } from '../../../core/vec3d';
+import { dataTileFor, surfaceSampler } from '../../common/terrain/tileMesh';
 import type { Alignments, NetworkBridges } from '../../../world/networks/alignments';
 import type { PlanetLighting } from '../lighting/planetLighting';
 import type { TerrainRenderer } from '../terrain/terrainRenderer';
 import { assembleBridge } from './bridgeKit';
+import type { BridgeLine } from './bridgeKit';
 import { bridgeRecords, fordRecords } from './bridgeRecords';
 import type { BridgeRecord, FordRecord } from './bridgeRecords';
 import { castShadows } from '../lighting/objectShadow';
@@ -51,7 +56,8 @@ export class BridgeLayer {
   maxAltitude = 15_000;
   /** Structures built per frame at most. */
   buildPerFrame = 4;
-  readonly stats = { records: 0, drawn: 0, triangles: 0 };
+  /** `pending`: near structures not yet built (the build budget, or their ground still loading). */
+  readonly stats = { records: 0, drawn: 0, triangles: 0, pending: 0 };
   private records: (BridgeRecord | FordRecord)[] = [];
   private radius = 1;
   private readonly built = new Map<number, Built>();
@@ -123,12 +129,18 @@ export class BridgeLayer {
     let built = 0;
     let drawn = 0;
     let tris = 0;
+    let pending = 0;
     for (const i of this.near) {
       let b = this.built.get(i);
       if (!b) {
+        pending++;
         if (built >= this.buildPerFrame) continue;
+        // The footings reach under the drawn ground (WP-2.98a): built once its data is in.
+        const ground = this.groundFor(this.records[i]!.line);
+        if (!ground) continue;
+        pending--;
         built++;
-        b = this.build(this.records[i]!);
+        b = this.build(this.records[i]!, ground);
         this.built.set(i, b);
       }
       b.lastUsed = this.frame;
@@ -148,10 +160,70 @@ export class BridgeLayer {
     }
     this.stats.drawn = drawn;
     this.stats.triangles = tris;
+    this.stats.pending = pending;
   }
 
-  private build(r: BridgeRecord | FordRecord): Built {
-    const g = assembleBridge(r.line, this.radius);
+  /**
+   * The drawn ground at the finest level under a structure's line (the city layer's surface,
+   * edits included), or null while a data tile under it is still loading (it is requested).
+   * The line is probed every 10 m and 15 m to either side, so every footprint's tiles are in.
+   */
+  private groundFor(line: BridgeLine): BridgeLine['groundAt'] | null {
+    const opts = this.terrain.meshOptions();
+    if (!opts) return null;
+    const samplers = new Map<
+      string,
+      ((sx: number, sy: number, d: Readonly<Vec3d>) => number) | null
+    >();
+    const uv: CubeFaceUv = { face: 0, u: 0, v: 0 };
+    const sample = (d: Readonly<Vec3d>): number | null => {
+      const t = tileForDirection(d, MAX_TILE_LEVEL);
+      const key = tileKeyString(t);
+      let s = samplers.get(key);
+      if (s === undefined) {
+        const data = this.terrain.dataTile(dataTileFor(t));
+        if (!data) {
+          this.terrain.requestDataTile(dataTileFor(t), 1);
+          s = null;
+        } else s = surfaceSampler(t, t.level, data, opts);
+        samplers.set(key, s);
+      }
+      if (!s) return null;
+      directionToCubeFace(d, uv);
+      const size = TILE_TEXELS * (1 << t.level);
+      return s(uv.u * size - t.x * TILE_TEXELS, uv.v * size - t.y * TILE_TEXELS, d);
+    };
+    const R = this.radius;
+    const p = line.points;
+    let ready = true;
+    for (let i = 0; i < p.length; i++) {
+      const a = p[i]!;
+      const b = p[Math.min(i + 1, p.length - 1)]!;
+      const n = Math.max(1, Math.ceil((a.distanceTo(b) * R) / 10));
+      const side = b.clone().sub(a).cross(a).normalize();
+      if (!Number.isFinite(side.x)) side.set(0, 0, 0);
+      for (let k = 0; k < (i + 1 < p.length ? n : 1); k++) {
+        const c = a
+          .clone()
+          .scale(1 - k / n)
+          .addScaled(b, k / n);
+        for (const o of [-15, 0, 15])
+          if (
+            sample(
+              c
+                .clone()
+                .addScaled(side, o / R)
+                .normalize(),
+            ) === null
+          )
+            ready = false;
+      }
+    }
+    return ready ? sample : null;
+  }
+
+  private build(r: BridgeRecord | FordRecord, groundAt: BridgeLine['groundAt']): Built {
+    const g = assembleBridge({ ...r.line, groundAt }, this.radius);
     const geo = new BufferGeometry();
     geo.setAttribute('position', new BufferAttribute(g.position, 3));
     geo.setAttribute('normal', new BufferAttribute(g.normal, 3));

@@ -73,7 +73,32 @@ export interface BridgeLine {
   span?: number;
   /** Over a river: the arcade spans `span` in the middle, and piers carry cutwaters. */
   river?: boolean;
+  /**
+   * The drawn ground (m) under a unit direction, the one height function's at the finest level
+   * (the bridge layer's, WP-2.98a), or null where it is not loaded. The record's points lie up
+   * to hundreds of meters apart over a valley, so the line's own `ground` misses the ground
+   * under a pier between them; with it each footing reaches under the lowest ground of its own
+   * footprint (`FOOTING`). Absent: the line's samples, as before.
+   */
+  groundAt?: (d: Readonly<Vec3d>) => number | null;
 }
+
+/**
+ * How far each footing reaches under the lowest drawn ground of its footprint (m; WP-2.98a,
+ * D-639): enough to stay under the coarser levels' facets drawn round a bridge out to a kilometer
+ * (level 9), the overlap that hides the join instead of matching it. The part under the ground is
+ * never seen, so a deeper footing costs no triangles and shows nowhere the ground does not fall.
+ */
+export const FOOTING = {
+  /** A stone pier's lowest tier and its cutwater (3 m before). */
+  pier: 12,
+  /** A stone abutment's foot (2 m before). */
+  abutment: 5,
+  /** A timber crib's and a bent's posts' feet (1.5 m before). */
+  timber: 4,
+  /** The masonry under a rope bridge's landing (none before: the landing stood on its own foot). */
+  landing: 15,
+};
 
 /**
  * A kit part in the planet frame: the model's origin at `at` and its x, y and z axes
@@ -115,11 +140,13 @@ export class DeckPath {
   readonly deck: number[] = [];
   readonly ground: number[] = [];
   readonly length: number;
+  private readonly sampler: BridgeLine['groundAt'];
 
   constructor(
     line: BridgeLine,
     readonly R: number,
   ) {
+    this.sampler = line.groundAt;
     for (let i = 0; i + 1 < line.points.length; i++) {
       const a = line.points[i]!;
       const b = line.points[i + 1]!;
@@ -182,6 +209,32 @@ export class DeckPath {
     for (let i = 0; i < this.s.length; i++)
       if (this.s[i]! > s0 && this.s[i]! < s1) g = Math.min(g, this.ground[i]!);
     return g;
+  }
+
+  /**
+   * The lowest ground (m) under a footprint at arc length `s`: `along` m either way along the
+   * line and `across` m either side of `lateral` m to its right, at its corners, edges' middles
+   * and center, from the drawn ground where the line carries it (`groundAt`), else the line's
+   * samples at `s` (and its ends, as `lowest`, when `along` reaches past `s`).
+   */
+  under(s: number, along: number, across: number, lateral = 0): number {
+    const fallback = along > 0 ? this.lowest(s - along, s + along) : this.groundAt(s);
+    if (!this.sampler) return fallback;
+    const { u, fh, r } = this.frame(s);
+    const c = u.clone().scale(this.R);
+    let lo = Infinity;
+    for (const a of [-1, 0, 1])
+      for (const b of [-1, 0, 1]) {
+        const d = c
+          .clone()
+          .addScaled(fh, a * along)
+          .addScaled(r, lateral + b * across)
+          .normalize();
+        const g = this.sampler(d);
+        if (g === null) return Math.min(fallback, lo);
+        lo = Math.min(lo, g);
+      }
+    return lo;
   }
 
   /** Unit direction at arc length `s`. */
@@ -425,8 +478,9 @@ export function placeStone(path: DeckPath, line: BridgeLine): Placement[] {
   if (!river && !grounded(path, lay.end))
     piers.push({ s: lay.end, tiers: bays[bays.length - 1]!.tiers });
   for (const { s, tiers } of piers) {
-    const g = path.groundAt(s);
-    const bottom = river ? Math.min(g - 3, floor) : g - 3;
+    // The lowest ground under the pier's lowest tier, its cutwaters' reach included.
+    const g = path.under(s, thick(tiers - 1) * 0.57, (depth(tiers - 1) + STONE.pierProud) * 0.57);
+    const bottom = river ? Math.min(g - FOOTING.pier, floor) : g - FOOTING.pier;
     const deck = path.deckAt(s);
     const top = deck - STONE.slab;
     if (top - bottom < 0.5) continue;
@@ -461,7 +515,8 @@ export function placeStone(path: DeckPath, line: BridgeLine): Placement[] {
     ends.push([Math.min(lay.end - lay.pier / 2, L - Math.min(STONE.abutment, L / 4)), L]);
   for (const [s0, s1] of ends) {
     if (s1 - s0 < 0.5) continue;
-    const bottom = Math.min(path.groundAt(s0), path.groundAt(s1)) - 2;
+    const bottom =
+      path.under((s0 + s1) / 2, (s1 - s0) / 2, (W + STONE.pierProud) / 2) - FOOTING.abutment;
     const drop = (path.deckAt(s0) + path.deckAt(s1)) / 2 - bottom;
     if (drop <= STONE.slab) continue;
     out.push(along(path, 'bridge-abutment', s0, s1, drop, drop - STONE.slab, W + STONE.pierProud));
@@ -523,14 +578,15 @@ export function placeTimber(path: DeckPath, line: BridgeLine): Placement[] {
       // A log crib under the deck's end.
       const s0 = k === 0 ? 0 : L - 3;
       const s1 = k === 0 ? 3 : L;
-      const bottom = Math.min(path.groundAt(s0), path.groundAt(s1)) - 1.5;
+      const bottom = path.under((s0 + s1) / 2, (s1 - s0) / 2, (W + 0.6) / 2) - FOOTING.timber;
       const drop = (path.deckAt(s0) + path.deckAt(s1)) / 2 - bottom;
       if (drop > TIMBER.slab)
         out.push(along(path, 'bridge-crib', s0, s1, drop, drop - TIMBER.slab, W + 0.6));
     } else {
       const top = deck - TIMBER.slab;
-      const g = path.groundAt(s);
-      const bottom = river ? Math.min(g - 1.5, floor) : g - 1.5;
+      // The lower of the ground under the two posts.
+      const g = Math.min(path.under(s, 0, 0.3, -half), path.under(s, 0, 0.3, half));
+      const bottom = river ? Math.min(g - FOOTING.timber, floor) : g - FOOTING.timber;
       const h = top - bottom;
       if (h > 0.5) {
         // Two posts under a cap; per story an X of braces, and a girt between stories.
@@ -598,6 +654,9 @@ export const ROPE = {
   handrail: 1.1,
   handRadius: 0.06,
   hangerRadius: 0.03,
+  /** The landing's foot under the deck (m) and its half-sizes along and across the line, the spec's. */
+  landing: 3.2,
+  landingHalf: [2.25, 2.6] as const,
   /** Longest deck segment (m); a hanger stands at every joint. */
   segment: 3,
 };
@@ -681,10 +740,24 @@ export function placeRope(path: DeckPath): Placement[] {
       }
     }
   }
-  // The gates: a stone landing and two pylons at each end, square to the line.
+  // The gates: a stone landing and two pylons at each end, square to the line; where the ground
+  // under a landing falls below its foot (a gate at a gorge's lip, or where the rope bridge meets
+  // a trestle or arches in the air), a stone pier under it to the ground (WP-2.98a, D-639).
   for (const s of [sA, sB]) {
     const { u, fh, r } = path.frame(s);
     out.push({ model: 'bridge-rope-gate', at: path.point(s), x: fh, y: u, z: r });
+    const foot = path.deckAt(s) - ROPE.landing;
+    const g = path.under(s, ROPE.landingHalf[0], ROPE.landingHalf[1]) - FOOTING.landing;
+    if (foot - g > 0.05) {
+      const [a, b] = ROPE.landingHalf;
+      out.push({
+        model: 'bridge-abutment',
+        at: path.dir(s).scale(path.R + g),
+        x: fh.clone().scale(2 * a - 0.1),
+        y: u.clone().scale(foot - g + 0.1),
+        z: r.clone().scale(2 * b - 0.1),
+      });
+    }
   }
   return out;
 }
