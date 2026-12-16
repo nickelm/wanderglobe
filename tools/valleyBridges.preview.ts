@@ -257,7 +257,7 @@ it('draws the profile at a site', () => {
   const w = warrant(al, site);
   // The plan's arc length of the site's ends: the record's points are the plan's, thinned.
   // WINDOW=a,b (km along the link) sets the stretch drawn instead.
-  const win = env.WINDOW?.split(',').map((x) => Number(x) * 1000);
+  const win = env.WINDOW ? env.WINDOW.split(',').map((x) => Number(x) * 1000) : null;
   const s0 = win ? win[0]! : s[site.i0 - o]! - 1200;
   const s1 = win ? win[1]! : s[site.i1 - o]! + 1200;
   const W = 1800;
@@ -402,6 +402,7 @@ it('draws the profile at a site', () => {
     span: site.span,
     height: site.height,
     center: [la, lo],
+    window: [s0 / 1000, s1 / 1000],
     chordDepth: w.depth,
     chordGrade: w.grade,
     warranted: w.warranted,
