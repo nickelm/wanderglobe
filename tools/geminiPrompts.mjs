@@ -452,7 +452,7 @@ const SHOTS = {
   'temperate-grassland-vista': {
     scene:
       'the rolling green hills, the conifer wood at the middle left, the brown patches of bare earth and the lake on the horizon at the left',
-    note: 'The very dark, blue-black blotches on the hills are cloud shadows that the renderer draws far too dark: paint them as soft, cool green shadows only somewhat darker than the lit grass, with the same outlines, not as water, holes or woods. The brown patches are bare earth: keep them as earth, not roads or paths.',
+    note: 'The very dark, blue-black blotches on the hills are the lee of the hills themselves at the low sun - terrain shadow, not cloud shadow - drawn deeper than the concept wants: paint them as soft, cool green shadows only somewhat darker than the lit grass, with the same outlines, not as water, holes or woods. The brown patches are bare earth: keep them as earth, not roads or paths.',
   },
   'temperate-grassland-walk': {
     scene: 'the open grass with its tufts and hummocks, the wood line and the broken cloud',

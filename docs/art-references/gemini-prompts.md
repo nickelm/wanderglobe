@@ -473,7 +473,7 @@ No text, no logos.
 - Biome: Temperate grassland (implemented), vista
 - Light: 06:45, sun 23° up, behind the camera and to the right; fair
 - Variants: strict, dressed
-- Watch for: The very dark, blue-black blotches on the hills are cloud shadows that the renderer draws far too dark: paint them as soft, cool green shadows only somewhat darker than the lit grass, with the same outlines, not as water, holes or woods. The brown patches are bare earth: keep them as earth, not roads or paths.
+- Watch for: The very dark, blue-black blotches on the hills are the lee of the hills themselves at the low sun - terrain shadow, not cloud shadow - drawn deeper than the concept wants: paint them as soft, cool green shadows only somewhat darker than the lit grass, with the same outlines, not as water, holes or woods. The brown patches are bare earth: keep them as earth, not roads or paths.
 
 #### temperate-grassland-vista · strict
 
@@ -488,7 +488,7 @@ Restyle only the surfaces, the light, the color and the atmosphere. Add nothing:
 
 Restyle: Paint the grass as rolling downs in fresh green (#8DB255, #7FA34A), warming to gold-green (#A3C266) on the sunlit crests, in long strokes that follow the contours of the hills. Paint woods and copses as rounded, dark-green painted clumps, bare earth in warm brown (#8A7458), and stones and tufts as small, simple dabs.
 
-The very dark, blue-black blotches on the hills are cloud shadows that the renderer draws far too dark: paint them as soft, cool green shadows only somewhat darker than the lit grass, with the same outlines, not as water, holes or woods. The brown patches are bare earth: keep them as earth, not roads or paths.
+The very dark, blue-black blotches on the hills are the lee of the hills themselves at the low sun - terrain shadow, not cloud shadow - drawn deeper than the concept wants: paint them as soft, cool green shadows only somewhat darker than the lit grass, with the same outlines, not as water, holes or woods. The brown patches are bare earth: keep them as earth, not roads or paths.
 
 Light: early morning (06:45 local time), the sun fairly low, about 23° above the horizon in the east, behind the camera and to the right, out of frame. Keep this sun direction and time of day exactly: the lit faces are those turned toward the viewer and to the right, and shadows fall away from the camera and to the left. Warm, golden light with long shadows; fair-weather cumulus and a few cirrus streaks, the clouds kept roughly where they are.
 
@@ -514,7 +514,7 @@ Restyle: Paint the grass as rolling downs in fresh green (#8DB255, #7FA34A), war
 
 Ground details: wildflowers in small scattered dabs (buttercup yellow, white clover, a few red poppies), seed-head tufts, and a few small gray stones half sunk in the grass; small, sparse and lying on the existing ground.
 
-The very dark, blue-black blotches on the hills are cloud shadows that the renderer draws far too dark: paint them as soft, cool green shadows only somewhat darker than the lit grass, with the same outlines, not as water, holes or woods. The brown patches are bare earth: keep them as earth, not roads or paths.
+The very dark, blue-black blotches on the hills are the lee of the hills themselves at the low sun - terrain shadow, not cloud shadow - drawn deeper than the concept wants: paint them as soft, cool green shadows only somewhat darker than the lit grass, with the same outlines, not as water, holes or woods. The brown patches are bare earth: keep them as earth, not roads or paths.
 
 Light: early morning (06:45 local time), the sun fairly low, about 23° above the horizon in the east, behind the camera and to the right, out of frame. Keep this sun direction and time of day exactly: the lit faces are those turned toward the viewer and to the right, and shadows fall away from the camera and to the left. Warm, golden light with long shadows; fair-weather cumulus and a few cirrus streaks, the clouds kept roughly where they are.
 
