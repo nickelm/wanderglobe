@@ -29,6 +29,7 @@ import {
   forestDensityAt,
   mapSample,
   organicMaterialAt,
+  sampleWarp,
   SHORE_CLAMP,
 } from '../../common/terrain/tileMesh';
 import type { MeshOptions } from '../../common/terrain/tileMesh';
@@ -103,6 +104,11 @@ export function groundFacts(
   const sx = cuv.u * size - t.x * TILE_TEXELS;
   const sy = cuv.v * size - t.y * TILE_TEXELS;
   const [fx, fy] = mapSample(t, tile.data.key, sx, sy);
+  // Layer 0 (WP-2.101b, D-646): the data where the ground came from (`mx`, `my`), so the grass's
+  // color, forest and landform go with a pushed bank; the lake stays (`fx`, `fy`, returned).
+  const moved = sampleWarp(t, opts);
+  const [msx, msy] = moved ? moved(sx, sy) : [sx, sy];
+  const [mx, my] = moved ? mapSample(t, tile.data.key, msx, msy) : [fx, fy];
   // The slope as the finest tiles' vertices take it: the data's graded height a sample of
   // their level each way, without the render detail (tileMesh.ts), so rock and snow fall
   // where the terrain draws them.
@@ -116,7 +122,7 @@ export function groundFacts(
       (dk.y * TILE_TEXELS + y) / span,
       out,
     );
-    const raw = dataHeight(tile.data, x, y);
+    const raw = dataHeight(tile.data, x + mx - fx, y + my - fy);
     return graded ? graded(out, raw) : raw;
   };
   const gu = at(fx + step, fy, e1) - at(fx - step, fy, e0);
@@ -132,15 +138,15 @@ export function groundFacts(
   slope[k * 4] = tu.x * sU + tv.x * sV;
   slope[k * 4 + 1] = tu.y * sU + tv.y * sV;
   slope[k * 4 + 2] = tu.z * sU + tv.z * sV;
-  const mat = organicMaterialAt(tile.data, t, Math.round(sx), Math.round(sy), fx, fy);
+  const mat = organicMaterialAt(tile.data, t, Math.round(sx), Math.round(sy), mx, my);
   let rgb = colorFor('biome', h, mat, t.level, false, opts.reliefScale);
   // The zone's shift, as the vertices take it (tileMesh.ts).
   if (opts.zoneShift)
     rgb = opts.zoneShift.blend(
       rgb,
       t.face,
-      t.x * TILE_TEXELS + Math.round(sx),
-      t.y * TILE_TEXELS + Math.round(sy),
+      t.x * TILE_TEXELS + Math.round(msx),
+      t.y * TILE_TEXELS + Math.round(msy),
       size,
     );
   color.set(
@@ -148,7 +154,7 @@ export function groundFacts(
       srgbToLinear(rgb[0]),
       srgbToLinear(rgb[1]),
       srgbToLinear(rgb[2]),
-      forestDensityAt(tile.data, fx, fy),
+      forestDensityAt(tile.data, mx, my),
     ],
     k * 4,
   );

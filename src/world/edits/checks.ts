@@ -27,13 +27,14 @@
  * - **Folding** (WP-2.101a, P-043, D-533): the deformation operators' composed map on a raster
  *   over each record's reach, every triangle's affine map from where it is drawn to where its
  *   ground came from; a fold is a determinant at or under zero (`foldingCheck`), and the
- *   records' own bounds come from `recordCheck` (deform.ts).
+ *   records' own bounds come from `recordCheck` (deform.ts). Since WP-2.101b one of the build's
+ *   checks (D-501): `layerZeroCheck` runs both on a world's records when its edits are built.
  *
  * Pure: no three.js.
  */
 import { Vec3d } from '../../core/vec3d';
-import { DEFORM, singular2 } from './deform';
-import type { DeformField } from './deform';
+import { DEFORM, recordCheck, singular2 } from './deform';
+import type { DeformField, RecordReport } from './deform';
 import { localFrame } from './frame';
 
 /** The checks' figures (tuning values; P-042's table). */
@@ -661,3 +662,39 @@ export function foldingCheck(
 
 /** A determinant at or under this is a fold (rounding of the float64 raster). */
 export const FOLD_TOLERANCE = 1e-9;
+
+/** What the build's check of layer 0 finds (WP-2.101b, D-501): the records and the folds. */
+export interface LayerZeroReport {
+  /** The world's deformation records (brushes and pages). */
+  records: number;
+  /** The records outside D-545's bounds or `DEFORM.maxMove`, by `recordCheck`. */
+  failing: RecordReport[];
+  /** The folding check on the composed map, or null without records. */
+  fold: FoldReport | null;
+  /** How long the two took (ms). */
+  ms: number;
+}
+
+/**
+ * Layer 0 among the build's checks (WP-2.101b, D-501): the record check and the folding check of
+ * a world's deformation records on a `step` m raster. A world without records (every world
+ * today: nothing makes one before WP-2.103) costs nothing and reports zero.
+ */
+export function layerZeroCheck(field: DeformField | null, step = 2): LayerZeroReport {
+  if (!field || field.count === 0) return { records: 0, failing: [], fold: null, ms: 0 };
+  const t0 = performance.now();
+  const failing = recordCheck(field, step).filter((r) => !r.ok);
+  const fold = foldingCheck(field, { step });
+  return { records: field.count, failing, fold, ms: performance.now() - t0 };
+}
+
+/** A line for the log and the debug panel: the records, the folds and the worst determinant. */
+export function layerZeroLine(r: LayerZeroReport): string {
+  if (r.records === 0) return 'Layer 0: no deformation records; nothing folds';
+  const f = r.fold!;
+  return (
+    `Layer 0: ${r.records} records, ${f.folds} folding of ${f.triangles} triangles ` +
+    `(det ${f.jMin.toFixed(2)}..${f.jMax.toFixed(2)}), ${r.failing.length} records outside D-545 ` +
+    `in ${(r.ms / 1000).toFixed(1)} s`
+  );
+}

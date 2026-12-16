@@ -4276,3 +4276,33 @@ the rest as it stands.
 **Options.** (a) As built: the whole footprint, every height, for the bridges that stand on the ground; the rope bridges below 45 m. (b) Clear only where the deck runs under the tallest tree's height (some 35 m) over the ground, so a high viaduct keeps a forest below it whose crowns stay under the deck; the piers would still need their own clearings. (c) A clearing only round each pier and abutment, leaving the forest between them.
 
 **Recommendation.** (a). It is the practical fix (CLAUDE.md, _Practical first_): one rule, no heights to test per tree, and a bridge reads as the work it is — a valley bridge stands in its own cleared strip as the roads do. (b) is the refinement if a high viaduct over a forest looks bare: it keeps the trees whose crowns cannot reach the deck.
+
+### D-655 · 2026-12-16 · open · The octave fade by the smallest stretch: judged on renders, not built
+
+**Question.** D-648 (holds) recommends dividing the render detail's octave fade by the smallest stretch only if a pinch at its bound visibly shimmers in renders from the road. Does it?
+
+**Today.** Not built; the octaves' amplitudes are unchanged under a brush. Rendered on `claude/vigilant-bohr-26kl2c` (`VIEWS=deform DEFORM=pinch`, seed 1983, at walking height 40 m from the pinch's center and from 120 m, at noon and with the sun 8° up; `tools/out/wp2101b/deform/` by the arches' road at lat 1.83240, lon 131.66845 and `tools/out/wp2101b/pinch-hill/` on the meadow slope at lat 1.8375, lon 131.6690, each beside the same frames with no records): the pinched ground shows no speckle, no stair and no moiré against the unpinched frames; the sand and grass take their light as smoothly, and the frames differ by the ground and cover moved (13,629 pixels at noon on the slope). The finest octave pressed to 2.5 m is a few centimeters high and the vertex spacing of level 12 (3 m) and the shading's smooth normals filter it. A still cannot show crawl in motion.
+
+**Options.** (a) Build it as D-648's (a): the smallest singular value per sample from the records' closed forms, the fade divided by it in both twins. (b) Leave it out, as D-648's (b), and look at the review place in motion.
+
+**Recommendation.** (b): nothing shimmers in the stills, and the review place _A pinch at its bound, at walking height_ (`?deform=pinch&deformAt=1.8375,131.6690`) lets Niklas walk over it; build (a) only if the ground crawls there.
+
+### D-656 · 2026-12-16 · open · What layer 0 still leaves where it was
+
+**Question.** D-646 (holds) moves the materials, forest, strata and zones and the runtime readers with WP-2.101b, the lake left where it was. Building it showed a few more places where the ground is read at the drawn point. Which of them should move, and when?
+
+**Today.** Built on `claude/vigilant-bohr-26kl2c`: the detail kernel and its CPU twin read each vertex's material (through the organic edge's warp), forest density, strata (`strataNear`, `strataAt`), zone shift and the cut direction's input at the moved point; the trees (`forestLayer.ts`), the ground cover (`groundCoverLayer.ts`) and the grass carpet's facts (`groundRoots.ts`: material, zone, forest and the slope) read their maps at the moved point through `sampleWarp`; the settle pass's input raster reads its heights there (`warpAtF` in `settleKernel.ts`). The twins agree within 0.98 mm on the stress set, 20,216 vertices taking another color or forest than without layer 0 (`tests/gpu/detailKernel.test.ts`, _layer 0_). Left at the drawn point: (1) the lake's level and the pool test, as D-646 chose (a pin holds every lake); (2) the tiles of level 6 and coarser, which the mesh kernel writes from the pages without any edits, so beyond about 8 km a deformed hillside is drawn where it was until its finer tiles load (the geomorph hides the change as it hides the edits'); (3) the ring of samples beyond a tile's edge, read only by the normals' stencils, unmoved in both twins alike; (4) the baked strata of levels up to `MAX_BAKED_LEVEL` read from the CPU's `sampleStrata`; (5) the canopy shell's clearing bits and the map's relief, both read from the level-6 data.
+
+**Options.** (a) Leave them: none is visible within the 40 m a record moves except from afar, and (2) is shared with every strict edit. (b) Move (2) and (5) when a producer moves real ground (WP-2.103's organic roads, WP-2.104's set pieces): the page kernel would read the records as the detail kernel does. (c) Move them all now.
+
+**Recommendation.** (a) now, (b) with WP-2.103, where the moved ground first reaches a world; judge it then from 2 to 8 km on the bench sites.
+
+### D-657 · 2026-12-16 · open · How a baked page travels to the GPU
+
+**Question.** D-544 asks for baked displacement pages for the fields no brush draws (a river's meander, a valley's sway). Where do the pages live on the GPU?
+
+**Today.** Built on `claude/vigilant-bohr-26kl2c`: a page is one more record of the deformation list (foot `page`, `PAGE_CODE`), its header, frame and nodes' moves packed after the brushes' records into each anchor's slice of the job buffer (`packDeform`) and read by the same WGSL (`dRecord`, bilinear between the nodes); nothing in `tileSynth.ts` or a separate pool. A page is baked on the CPU (`bakePage`: a velocity field, 16 RK4 steps, the inverse by the relaxed fixed-point iteration, 12 m nodes; a field of 960 m holds 81 × 81 nodes, 51 KB as float32 per anchor that reaches it). It moves at most `DEFORM.maxMove` (40 m) like a record, its border must stay within a millimeter, and its check takes the Jacobian by differences over the grid (`pageCheck`). Tests: `tests/deform.test.ts`, _baked deformation pages_.
+
+**Options.** (a) As built: one list, one code path, one check; the cost is the copy per anchor. (b) A page pool on the GPU (a storage buffer of pages indexed by the records), copied once per page. (c) Pages as textures, the bilinear read in hardware.
+
+**Recommendation.** (a) until a producer bakes pages over more than a few kilometers or many anchors (WP-2.106's river valleys); then (b), which keeps the WGSL's read the same.

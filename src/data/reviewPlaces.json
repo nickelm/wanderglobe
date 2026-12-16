@@ -18,6 +18,29 @@
       "look": "the arches stand clear of the crowns along their whole length, the forest closes in beside them",
       "cam": "1.831620,131.672870,374.64,-64.62,-11.32,45.0",
       "view": "seam-arches-a-far-noon"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.101b",
+      "date": "2026-12-16",
+      "name": "A push at its bound, from 300 m",
+      "look": "load with ?deform=push&deformAt=1.83240,131.66845: the forest edge, the ground colors and the trees bend together across the 600 m line",
+      "cam": "1.798023,131.668450,573.79,-0.00,-43.65,45.0",
+      "view": "deform-push-300-noon"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.101b",
+      "date": "2026-12-16",
+      "name": "A pinch at its bound, at walking height",
+      "look": "load with ?deform=pinch&deformAt=1.8375,131.6690 and walk about: the meadow slope ahead is pressed together 2.5 times across the pinch's axis; look for shimmer or crawling in the ground's fine relief as you move (D-655)",
+      "eye": {
+        "lat": 1.83714,
+        "lon": 131.669,
+        "height": 1.7,
+        "heading": 0,
+        "pitch": -3
+      }
     }
   ]
 }

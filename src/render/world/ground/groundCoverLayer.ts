@@ -99,6 +99,7 @@ import {
   mapSample,
   materialAt,
   organicMaterialAt,
+  sampleWarp,
   surfaceSampler,
 } from '../../common/terrain/tileMesh';
 import type { MeshOptions } from '../../common/terrain/tileMesh';
@@ -353,6 +354,7 @@ export function* coverPlacer(
 
   // The mesh's vertices over the chunk (the same samples and heights as tileMesh.ts).
   const ground = surfaceSampler(t, t.level, data, opts);
+  const moved = sampleWarp(t, opts);
   const lake = lakeSampler(t, data);
   const q0 = Math.floor(x0 / step);
   const r0 = Math.floor(y0 / step);
@@ -503,7 +505,9 @@ export function* coverPlacer(
       if (h <= 0) continue;
       const level = lake(cx, cy);
       if (level > NO_LAKE / 2 && level > h) continue;
-      const [fx, fy] = mapSample(t, data.key, cx, cy);
+      // Where the ground came from (layer 0, WP-2.101b): the cover goes with a pushed bank.
+      const [mx, my] = moved ? moved(cx, cy) : [cx, cy];
+      const [fx, fy] = mapSample(t, data.key, mx, my);
       // The material as the ground draws it: warped below the finest bake (D-245).
       const mat = organicMaterialAt(data, t, sx, sy, fx, fy);
       const cover = mat & 0xff;

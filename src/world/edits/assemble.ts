@@ -8,6 +8,7 @@ import type { ChannelSource } from './channels';
 import type { BoreHoldEdit } from './boreHold';
 import type { CorridorEdit } from './corridor';
 import type { GroundInteriors } from './ground';
+import type { DeformOperator, DeformPin } from './deform';
 import type { MouthEdit } from './mouth';
 import { TerrainEdits } from './terrainEdits';
 
@@ -27,6 +28,12 @@ export function terrainEditsFor(o: {
   bores?: readonly BoreHoldEdit[];
   /** The tunnels' interiors and openings for the layered ground (`tunnelInteriors`). */
   interiors?: GroundInteriors;
+  /**
+   * Layer 0 (P-043): deformation records and their pins. No world makes them yet (WP-2.103's
+   * organic roads and WP-2.104's set pieces will); the tools pass the stress set.
+   */
+  deform?: readonly DeformOperator[];
+  pins?: readonly DeformPin[];
 }): TerrainEdits {
   return new TerrainEdits({
     radius: o.radius,
@@ -36,5 +43,6 @@ export function terrainEditsFor(o: {
     bores: o.bores ?? [],
     channels: o.channels ?? null,
     interiors: o.interiors,
+    ...(o.deform?.length ? { deform: o.deform, pins: o.pins ?? [] } : {}),
   });
 }
