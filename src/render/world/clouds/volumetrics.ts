@@ -288,12 +288,12 @@ export const CLOUD_LIGHT = {
    */
   shadow: 4,
   /** Gain of the directly lit term. */
-  direct: 1.0,
+  direct: 1.15,
   /**
    * Light scattered more than once, as two further terms that reach deeper into the cloud:
    * their gains, and their attenuation relative to the direct term's.
    */
-  multiple: 1.5,
+  multiple: 2.2,
   multipleAttenuation: 0.5,
   deep: 0.12,
   deepAttenuation: 0.03,
