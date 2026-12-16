@@ -146,6 +146,7 @@ Phase 2's packages in the run order of D-091 (the later ones in the polish block
 
 Open entries in `docs/decision-log.md`, each with what the code does today and a recommendation.
 
+- [ ] **D-654** the forest cleared under a bridge's footprint (WP-2.101b, 2026-12-16): recommended, keep as built — every bridge but a ford clears the trees along its line, as wide as its widest part plus 5 m, the ground cover left; a rope bridge only below 45 m.
 - [ ] **D-650** what the regression set says about the loop's global levers (2026-12-16): the pilot's levers moved the temperate grassland's sky 10.4 from `main` (ΔE ×100), and every biome is judged by the same global change; run the set on the parked T-001 candidate when the loop resumes and read the per-biome movements before more global change (recommended).
 - [ ] **D-413** the frame time since WP-2.55: recommended, the new bench paths as the baseline and the cost split by layer on the G14 (Niklas runs it at a later review).
 - [ ] **D-422** the vertex stages' light without the objects' shadow map (WP-2.82): recommended, keep as built; it restores the pre-WP-2.78 light at the tunnels' mouths.
@@ -232,7 +233,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 
 ## Known Gaps
 
-- [ ] **Trees in the stone arches** (Niklas, 2026-12-16, at WP-2.101a's sign-off): at seed 1983's `arches-a` (lat 1.846, lon 131.642) tree foliage grows inside the bridge and pokes out through the span; the forest is not cleared under a valley bridge's footprint.
+- [x] **Trees in the stone arches** (Niklas, 2026-12-16, at WP-2.101a's sign-off): at seed 1983's `arches-a` (lat 1.846, lon 131.642) tree foliage grew inside the bridge and poked out through the span. Fixed on `claude/vigilant-bohr-26kl2c` with WP-2.101b: every bridge clears the trees along its footprint (D-654, open); waiting for review.
 - [ ] **No collision with structures** (Niklas, 2026-12-16, at WP-2.98a's sign-off): the walker passes through bridges, the mouths' ramps and paving, kerbs and (when built) retaining walls; none is in the ground layers. Later, as its own package.
 - [ ] **The settle pass leaves creases where banks meet steeper than their runs** (WP-2.94b part 3, 2026-12-14): the spikes away from the portals fall (23 → 17, 27 → 24, 23 → 13, 25 → 20 on seeds 1983, 4, 27 and 7) but not to zero; the lean pass (D-578 (b)) lets a bank stand at its own run, so the creases where two legs meet stay until WP-2.95 gives each bank its rock and repose. WP-2.95a carved the banks by their rock; a repose by rock would not earn the pass its cost (D-588 holds).
 - [ ] **Four steps of 0.54 m in the marble cutting at seed 1983's `rock-schist` site** (WP-2.95a, 2026-12-14): with the carving the edits report finds four continuity steps there, classed as within one corridor (the same operator and station on both sides), none without it. Not yet traced; the suspicion is the medial blend's candidate cut-off (`MEDIAL.spreadMax`), whose targets an 80° face pulls further apart than a 1 : 1 bank did.

@@ -697,6 +697,42 @@ describe('the marks (WP-2.6 part D: paint, clearings, footbridges and fords)', (
     }
   });
 
+  it('clears the trees under a valley bridge, but not the cover (WP-2.101b, D-654)', () => {
+    // The road over 200 m of arches: points 8 to 12, the deck 40 m over the ground.
+    const link = roadLink();
+    for (let i = 8; i <= 12; i++) {
+      link.structure[i] = STRUCTURE.Arches;
+      link.design[i] = 240;
+    }
+    const al = packAlignments([link], R, { ms: 0, tiles: 0 });
+    const scene = new InfraScene(w.graph, R, al);
+    const bridges = bridgeRecords(al);
+    expect(bridges.length).toBeGreaterThan(0);
+    expect(bridges[0]!.line.style).toBe('stone');
+    const o = al.offsets[0]!;
+    const under = alignedPoint(al, 0, o + 10);
+    const across = (m: number) =>
+      under
+        .clone()
+        .addScaled(
+          under
+            .clone()
+            .cross(alignedPoint(al, 0, o + 11))
+            .normalize(),
+          m / R,
+        )
+        .normalize();
+    // No tree on the deck's line, by its piers' pilasters or a crown's reach beyond...
+    expect(scene.isClear(under, false)).toBe(true);
+    expect(scene.isClear(across(8), false)).toBe(true);
+    expect(scene.isClear(across(-8), false)).toBe(true);
+    // ...trees again beyond it, and the cover grows under the arches; buildings ignore it.
+    expect(scene.isClear(across(20), false)).toBe(false);
+    expect(scene.isClear(under, false, 0, 'tall')).toBe(false);
+    expect(scene.isClear(under, false, 0, 'grass')).toBe(false);
+    expect(scene.isClear(under, true)).toBe(false);
+  });
+
   it('clears the walked line bare and thins the woods beside it', () => {
     const al = packAlignments([pathLink(markPlan('footpath', false), R)], R, { ms: 0, tiles: 0 });
     const scene = new InfraScene(w.graph, R, al);

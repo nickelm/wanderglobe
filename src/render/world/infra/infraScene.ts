@@ -39,6 +39,8 @@ import { alignedPoint, linksByLine } from '../../../world/networks/alignments';
 import type { Alignments } from '../../../world/networks/alignments';
 import { CLASS_KEYS, NETWORK } from '../../../world/networks/link';
 import { FORMATION_HALF_WIDTH } from '../../../world/networks/pieces';
+import { BRIDGE_KIT, STONE } from './bridgeKit';
+import { bridgeRecords } from './bridgeRecords';
 import { causewayFill, roadCode, segmentFill } from './causeways';
 import { profileKeepsOff } from './roadProfile';
 import type { CoverClass } from './roadProfile';
@@ -210,7 +212,23 @@ export interface Clearing {
    * direction's own hash, so the same tree always keeps or goes.
    */
   thin?: { to: number; share: number };
+  /**
+   * A bridge's footprint (WP-2.101b): trees keep off it, the ground cover does not (`keepsOff`
+   * with a cover class lets it stand), so grass grows between the piers.
+   */
+  under?: boolean;
 }
+
+/**
+ * Trees keep this far (m) beyond a bridge's widest masonry or timber, their crowns' reach
+ * (WP-2.101b, D-654): the forest is cleared under the kit's footprint, as along a road.
+ */
+export const BRIDGE_CLEARING = 5;
+/**
+ * A rope bridge has nothing under its deck: trees keep off it only where its deck stands
+ * less than this (m) over the ground, the tallest crown and a margin. Tuning value.
+ */
+export const ROPE_CLEARING_HEIGHT = 45;
 
 /**
  * The marks' clearings (WP-2.6, P-016): what stands beside a path. Trees keep wholly
@@ -512,6 +530,38 @@ export class InfraScene {
       data: Float64Array.from(pathSegs),
       codes: Uint8Array.from(pathCodes),
     };
+    // The bridges' footprints (WP-2.101b, D-654): the road's and path's clearings stop at a
+    // bridge, and the forest grew inside a valley bridge's arcades and poked out over its deck.
+    // Trees keep off every bridge's widest part, its lower tiers' set-offs and its piers'
+    // pilasters, plus a crown's reach; a rope bridge's only where its deck hangs low.
+    if (alignments)
+      for (const rec of bridgeRecords(alignments)) {
+        const line = rec.line;
+        if (line.style === 'ford') continue;
+        const W = BRIDGE_KIT[line.style].width(line.width);
+        const widest =
+          line.style === 'stone'
+            ? W * (1 + STONE.setOff * (STONE.maxTiers - 1)) + STONE.pierProud
+            : W;
+        const r = widest / 2 + BRIDGE_CLEARING;
+        for (let i = 0; i + 1 < line.points.length; i++) {
+          if (
+            line.style === 'rope' &&
+            Math.min(line.deck[i]! - line.ground[i]!, line.deck[i + 1]! - line.ground[i + 1]!) >
+              ROPE_CLEARING_HEIGHT
+          )
+            continue;
+          this.clear(
+            line.points[i]!.clone(),
+            line.points[i + 1]!.clone(),
+            r,
+            false,
+            undefined,
+            undefined,
+            true,
+          );
+        }
+      }
     // Tunnel portals: no trees, cover or buildings on the portal, over its headwall, or on
     // the cutting the re-cut opened before it (D-471).
     this.openings = tunnelMouthSegments(tunnels, radius, holes);
@@ -685,6 +735,7 @@ export class InfraScene {
     paved: boolean,
     road?: Clearing['road'],
     thin?: Clearing['thin'],
+    under?: boolean,
   ): void {
     const keys = new Set<string>();
     // The thin band reaches beyond the clearing proper: index by whichever is wider.
@@ -705,7 +756,7 @@ export class InfraScene {
     for (const key of keys) {
       let l = this.clearings.get(key);
       if (!l) this.clearings.set(key, (l = []));
-      l.push(road || thin ? { a, b, r, paved, road, thin } : { a, b, r, paved });
+      l.push(road || thin || under ? { a, b, r, paved, road, thin, under } : { a, b, r, paved });
     }
   }
 
@@ -840,6 +891,7 @@ export class InfraScene {
 
   /** Whether clearing `c` keeps `d` clear (of `cover` by the road profile where it is a road's). */
   private keepsOff(c: Clearing, d: Readonly<Vec3d>, extra: number, cover?: CoverClass): boolean {
+    if (cover && c.under) return false;
     if (!cover || !c.road) return this.inClearing(c, d, extra);
     // Nothing the profile lets stand lies beyond the clearing: test that first.
     if (!this.inClearing(c, d, extra)) return false;

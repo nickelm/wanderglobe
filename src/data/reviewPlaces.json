@@ -1,4 +1,23 @@
 {
   "description": "The review places (D-643): sites a package's handover asks to look at, listed in the Places panel (L) as `Review: <package> — <name>` for the world of their seed, newest package first, and reached by ?goto=review:n. One entry per site: seed, package, date, name, look (what to look at) and one pose: eye (lat, lon, height over the drawn ground, heading, pitch; degrees and m), cam (the free camera's cam=: lat,lon,altitude,heading,pitch,fov) or place (another place as ?goto= names it). See src/app/reviewPlaces.ts.",
-  "places": []
+  "places": [
+    {
+      "seed": "1983",
+      "package": "WP-2.101b",
+      "date": "2026-12-16",
+      "name": "Stone arches from the road",
+      "look": "no trees stand inside the arches or poke through the deck; the ground cover still runs under them",
+      "cam": "1.844882,131.644903,312.48,-64.62,4.11,45.0",
+      "view": "seam-arches-a-road-noon"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.101b",
+      "date": "2026-12-16",
+      "name": "Stone arches from afar",
+      "look": "the arches stand clear of the crowns along their whole length, the forest closes in beside them",
+      "cam": "1.831620,131.672870,374.64,-64.62,-11.32,45.0",
+      "view": "seam-arches-a-far-noon"
+    }
+  ]
 }

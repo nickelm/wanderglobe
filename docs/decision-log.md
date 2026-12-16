@@ -4264,3 +4264,15 @@ the rest as it stands.
 **Options.** (a) Run the regression set on the parked candidate when the loop resumes — an hour or two of captures against `main`'s — and read the per-biome movements as the map of what the global levers may touch. (b) Import and align concepts biome by biome first, so every regression shot is judged against its own target. (c) Amend D-605's thresholds for global levers.
 
 **Recommendation.** (a): the set is built, the candidate is parked, and its verdict is the missing measurement. If a biome's concept wants a different sky, that is the loop working: the levers then go per-biome or wait for that biome's tuning task.
+
+## Decisions on WP-2.101b, the baked pages and the moved materials
+
+### D-654 · 2026-12-16 · open · The forest cleared under a bridge's footprint
+
+**Question.** Niklas (2026-12-16, at WP-2.101a's sign-off): at seed 1983's `arches-a` (lat 1.846, lon 131.642) tree foliage grows inside the stone arches and pokes out through the span. The forest is cleared along a road's line and its clearing, but a bridge carries no clearing of its own: the trees below a valley bridge grow from the valley floor up to and through its piers and deck. What should keep them off?
+
+**Today.** Built on `claude/vigilant-bohr-26kl2c`: every bridge of the alignment record but a ford adds clearings along its line (`infraScene.ts`, after the paths and before the portals' aprons), capsules on each pair of the line's points, as wide as the bridge's widest part — the deck's kit width, and for a stone bridge its lowest tier's set-off and the piers' proud faces (`BRIDGE_KIT`, `STONE.setOff`, `STONE.maxTiers`, `STONE.pierProud`) — plus 5 m (`BRIDGE_CLEARING`). The clearings take the trees, mesh and impostor, and the canopy shell's lanes (which read the same capsules); they are marked `under`, so the ground cover and the grass carpet still grow beneath the bridge, and they are not paved. A rope bridge clears only where its deck runs less than 45 m over the ground (`ROPE_CLEARING_HEIGHT`): a rope bridge across a deep gorge leaves the gorge's forest standing, as crowns far below a swaying deck do not touch it. Timber and stone bridges clear their whole length, since their trestles and piers stand in the forest at every span. Test: `tests/paths.test.ts`, _clears the trees under a valley bridge, but not the cover_.
+
+**Options.** (a) As built: the whole footprint, every height, for the bridges that stand on the ground; the rope bridges below 45 m. (b) Clear only where the deck runs under the tallest tree's height (some 35 m) over the ground, so a high viaduct keeps a forest below it whose crowns stay under the deck; the piers would still need their own clearings. (c) A clearing only round each pier and abutment, leaving the forest between them.
+
+**Recommendation.** (a). It is the practical fix (CLAUDE.md, _Practical first_): one rule, no heights to test per tree, and a bridge reads as the work it is — a valley bridge stands in its own cleared strip as the roads do. (b) is the refinement if a high viaduct over a forest looks bare: it keeps the trees whose crowns cannot reach the deck.
