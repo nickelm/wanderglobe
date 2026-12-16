@@ -752,7 +752,8 @@ function prompt(s, variant) {
   if (variant === 'strict') {
     parts.push(
       'Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, ' +
-        `${FORBID_TAIL}.`,
+        `${FORBID_TAIL}. ` +
+        'The horizon and the skyline of every hill, range, shore and waterline stay exactly where the screenshot has them, to the pixel: no mountain, hill, ridge or cloud bank may be added over them or cut from them, none may be moved, raised or lowered, and clouds are painted only in the open sky well above the horizon line.',
     );
   } else if (variant === 'dressed') {
     parts.push(
