@@ -1596,6 +1596,7 @@ async function main(): Promise<void> {
       );
       const placeWorld = {
         radius: params.radius,
+        seed: params.seed,
         alignments,
         bridges: alignments
           ? {

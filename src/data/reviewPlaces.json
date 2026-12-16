@@ -1,0 +1,4 @@
+{
+  "description": "The review places (D-643): sites a package's handover asks to look at, listed in the Places panel (L) as `Review: <package> — <name>` for the world of their seed, newest package first, and reached by ?goto=review:n. One entry per site: seed, package, date, name, look (what to look at) and one pose: eye (lat, lon, height over the drawn ground, heading, pitch; degrees and m), cam (the free camera's cam=: lat,lon,altitude,heading,pitch,fov) or place (another place as ?goto= names it). See src/app/reviewPlaces.ts.",
+  "places": []
+}

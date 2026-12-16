@@ -4159,7 +4159,7 @@ D-638 records the split of WP-2.98 and Niklas's direction of 2026-12-16. D-639 t
 
 **Decided** 2026-12-16 (Niklas, signing off WP-2.98a: "Agree with your recommendations. The bridges look great. I see no problems anymore."). Holds as recommended.
 
-### D-642 · 2026-12-16 · open · The tab that hangs on close: what the page lets go of when it closes
+### D-642 · 2026-12-16 · holds · The tab that hangs on close: what the page lets go of when it closes
 
 **Question.** Since about 2026-12-14 the tab hangs when Niklas closes it (Windows, Chrome, an RTX GPU, `npm run dev`, seed 1983 at `?goto=tunnel:0`), and only closing the browser ends it. What holds the close up, and what should the page do when it closes?
 
@@ -4170,6 +4170,80 @@ D-638 records the split of WP-2.98 and Niklas's direction of 2026-12-16. D-639 t
 **Options.** (a) As built, and Niklas on the laptop: when the tab hangs, Chrome's task manager (Shift+Esc) names the process at full load — the tab (its main thread), the GPU process, or a dedicated worker — and `chrome://crashes` and the console's last lines (`?dev`, Preserve log) say what ran. (b) If it is the tab: a performance recording of the minute before the close, to find the task that does not end. (c) If it is the GPU process: the same at `?detail=0` and at `?align=0`, to tell the detail kernel and the roads' work from the rest.
 
 **Recommendation.** (a), then (b) or (c) by what the task manager shows.
+
+**Decided** 2026-12-16 (Niklas, on the G14: "the tab closes cleanly now"). Holds as recommended.
+
+### D-643 · 2026-12-16 · holds · Review places in the app's places list
+
+**Question.** Niklas (2026-12-16): "Perhaps you should add the test locations for me to see to the list of places so I can easily jump where you want me to go without reloading the world." A handover today gives URLs with `?seed=&lat=&lon=` (or `cam=`), each of which reloads the world. How should a package hand over the places it asks him to look at?
+
+**Today.** Built on `claude/vigilant-bohr-26kl2c`: a place kind `review` (`src/app/places.ts`, `src/app/reviewPlaces.ts`), first in the Places panel (L in the world view) and in the start screen's list. Its places come from a committed file, `src/data/reviewPlaces.json`: one entry per site with the world's seed, the package, the date, a short name, a line saying what to look at, and one pose — `eye` (latitude, longitude, height over the drawn ground, heading, pitch: the free camera stands there with collision on, so it keeps its height over the road the edits draw), `cam` (the free camera's `cam=`, the eye fixed above the sea with collision off, for a cutting or a bore) or `place` (another place as `?goto=` names it, `tunnel:46`, its pose under the review's name). Only the current world's seed's entries are listed, newest package first, labeled `Review: WP-2.98a — rope bridge landing on a stone pier` with the line beneath; `?goto=review:n` jumps to the nth as for the other kinds. Seeded with WP-2.98a's three sites (the rope bridge's landing, the stone arches' abutment, the town on a slope; from the render preview's `seam-rope-a-road`, `seam-arches-a-road` and `slopetown-road`, posed on the world without its alignment record, so the eye stands where those views stood, 1.7 m over the drawn ground) and WP-2.97a's portals (tunnel 0's entry, portal 0; tunnel 23's entry, portal 46, the blue wedge; and portal 23) as references to the tunnel places. A package appends its sites by hand, from the free camera's P (`cam=`), or with the render preview's `REVIEW=<package>` (`REVIEW_NAMES`, `REVIEW_DATE`, `REVIEW_FILE`), which writes the eye of each view it renders into the file. Tests: `tests/reviewPlaces.test.ts`.
+
+**Options.** (a) As built: entries kept in the file across packages, the list growing, the old ones left as a record (the list is grouped by kind and ordered newest first). (b) The same, with a package's entries removed at its sign-off, so the list holds only what waits for review. (c) A list fetched from the branch at run time: not possible on a static site without a server (Rule 8).
+
+**Recommendation.** (b): the list stays short and says what is waiting; the build order's handover keeps the record of where each package looked, and a site worth keeping becomes a benchmark site or a landscape spot instead.
+
+**Decided** 2026-12-16 (Niklas, signing off WP-2.101a: "I checked all the places. All looks good. … Signing off, thanks!"). Holds as recommended. The review places of WP-2.97a and WP-2.98a are removed at this sign-off.
+
+### D-644 · 2026-12-16 · holds · WP-2.101 in two parts
+
+**Question.** WP-2.101 as written holds the analytic brushes, the baked displacement pages for general fields, the warp of the kernel's whole input (heights, materials, the octave fade), the height service, the pins, the forward map and the folding check: too much to review in one sitting (Development Process). Where does it split?
+
+**Today.** Built on `claude/vigilant-bohr-26kl2c` as WP-2.101a: the five brushes as analytic records with closed-form bounds (`src/world/edits/deform.ts`; `BRUSH_LIMITS`, the largest amount of each within D-545), pins (capsules and discs faded by a smoothstep), the composition in priority order, the forward map by Newton's method, layer 0 in `TerrainEdits` (`deform`, `pins`, `tileLists`' `warps` and `pins`, `warpFor`) and in `HeightService` (the unedited ground read at `φ(x)`), the warp of the tile surface's heights and render detail in the detail kernel and its CPU twin (D-645, D-646), the record check (`recordCheck`) and the folding check on the composed map (`foldingCheck`, `checks.ts`), the stress set (`deformStress.ts`), `tools/deform.preview.ts` and `tools/deform.cost.preview.ts`. Nothing in a generated world makes a record yet (the director's set pieces are WP-2.104, the organic roads WP-2.103), so no world's output moves: the contract digests and `GENERATOR_VERSION` (31) stay.
+
+**Options.** (a) One package, as written. (b) WP-2.101a as built; WP-2.101b the baked pages for general fields, the materials, forest, lake, strata and zones read at the moved position, the runtime readers, the octave fade (D-648) and the folding check as one of the build's checks (D-501), before WP-2.103 needs them. (c) (b) without WP-2.101b: the baked pages wait for the first package that needs a general field (WP-2.106's rivers).
+
+**Recommendation.** (b): every piece WP-2.103 and WP-2.104 lean on is in WP-2.101a; WP-2.101b brings the material and the general fields before the organic roads move real ground.
+
+**Decided** 2026-12-16 (Niklas, signing off WP-2.101a: "I checked all the places. All looks good. … Signing off, thanks!"). Holds as recommended. The cost on the G14 (on battery, 15 runs, medians; the stress set over the tile against the edits alone): 2.48 → 2.79 ms at level 8, 1.75 → 1.63 at level 10, 2.31 → 3.42 at level 12. That is the worst case of every brush over one tile, not the 3% bound for a tile without records, which stays unmeasured on a real GPU; WP-2.101b measures both on mains power.
+
+### D-645 · 2026-12-16 · holds · How the tiles warp: a linear step to the data, 40 m per record
+
+**Question.** The detail kernel reads its data tile by sample coordinates on the cube face; a move is a vector in meters. How does a sample find where its ground came from, the same in float32 on the GPU and float64 on the CPU?
+
+**Today (WP-2.101a).** Per sample, the move `m` of the records that reach the anchor's cell (`packDeform`, relative to the anchor so float32 holds millimeters; `dWarp` in WGSL, `DeformField.move` on the CPU) becomes a step in the face's sample coordinates by the projection's linear term: `Δw = |(1, wu, wv)|·(m·U − w·(m·N)) / R` of the face's tangent coordinate `w = tan(π/4·s)`, `Δs = Δw / (π/4·(1 + w²))`, half a face edge of samples per unit of `s` (`tileWarp` in `tileMesh.ts`, `warpAt` in `detailKernel.ts`, the same arithmetic); the remainder is the second-order term, under a millimeter for 40 m. The render detail takes the moved point. A record moves at most `DEFORM.maxMove` (40 m), within the level-6 data tile's border of two 48 m samples, so no read leaves the data; a spline's direction is the weighted mean of its segments' within a blend of a quarter of the reach (and at least four times the move), so its bend cannot fold within the closed-form bound. The twins agree within 0.98 mm on the stress set at levels 6 to 12 (`tests/gpu/detailKernel.test.ts`, _layer 0_), the float32 rounding of the heights as without it.
+
+**Options.** (a) As built. (b) The exact projection on the GPU: `atan` of a float32 face coordinate is a quarter sample off at level 14. (c) Larger moves through a wider border or the baked pages (WP-2.101b).
+
+**Recommendation.** (a); a move over 40 m is a composition of records or a page.
+
+**Decided** 2026-12-16 (Niklas, signing off WP-2.101a: "I checked all the places. All looks good. … Signing off, thanks!"). Holds as recommended.
+
+### D-646 · 2026-12-16 · holds · What layer 0 moves in WP-2.101a
+
+**Question.** D-531 has the tile kernel read every band and the tile's materials at the moved position. What does WP-2.101a move?
+
+**Today.** The heights in both twins (the data, the relief that sets the render detail's amplitude, the render detail itself; the vertex, the slope's and the normals' stencils) and the height service. The strict layers 1 to 5 act where the ground is drawn (D-539). Not moved: the materials (biome color, landform masks, farmland), the forest density, the lake level, the strata and the zones; the parent's page at levels 6 and coarser (the page kernel's surface, unedited); the runtime readers that sample the data themselves (trees, ground cover, grass) and the settle pass's raster. Where a brush moves ground, these stay where they were: a pushed bank keeps the color of the ground it now covers.
+
+**Options.** (a) Move them with WP-2.101b, in both twins and the forest layer's readers. (b) Move only the materials and the forest; leave the lake (pins keep the brushes off water) and the strata (their bed planes are already a function of the drawn height).
+
+**Recommendation.** (a), with the lake left as in (b): a pin holds every lake.
+
+**Decided** 2026-12-16 (Niklas, signing off WP-2.101a: "I checked all the places. All looks good. … Signing off, thanks!"). Holds as recommended.
+
+### D-647 · 2026-12-16 · holds · Rule 12 restated for layer 0 (proposed text)
+
+**Question.** D-531 amends Rule 12 for layer 0; `CLAUDE.md` is Niklas's to change. The proposed text, to replace Rule 12's first two sentences:
+
+> **One ground function, in layers** (D-111, P-042, P-043). Every change to the terrain surface beyond the tile kernel's own synthesis is an operator of the one edit stack (`src/world/edits/stack.ts`). Layer 0 moves the ground sideways: a deformation `φ(x) = x + d(x)` from the five brushes (`edits/deform.ts`), analytic records whose Jacobians stay within D-545's bounds and never fold, pinned off rivers, lakes, wonders and strict cores; the unedited ground drawn at `x` is the ground at `φ(x)`, its height and render detail read there by the kernel, its CPU twin and `HeightService`. The strict layers then act at `x`: a footprint as a signed distance (spline, polygon, disc, capsule), a target, a blend, a falloff and, for a road, a shoulder whose bank is held until it meets the ground. Operators apply in six layers — deformation, landform, formations painted by priority, grading, holds, protection — and commute within a layer. The stack is a pure function of direction and the unedited height at that direction, or for layer 0 at the direction its displacement names, …
+
+the rest as it stands.
+
+**Recommendation.** Adopt it at WP-2.101a's sign-off.
+
+**Decided** 2026-12-16 (Niklas, signing off WP-2.101a: "I checked all the places. All looks good. … Signing off, thanks!"). Holds as recommended. Rule 12 in `CLAUDE.md` restated as proposed in the same commit.
+
+### D-648 · 2026-12-16 · holds · The octave fade by the smallest stretch
+
+**Question.** D-545 divides the kernel's octave fade by the smallest stretch, so a compression of up to 2.5 does not alias the render detail. WP-2.101a reads the render detail at the moved point without it.
+
+**Today.** Not built: the octaves' amplitudes are unchanged under a brush, so where a pinch at its bound compresses the ground by 2.5 the finest octave's 6.25 m wavelength becomes 2.5 m on the ground, under the 3 m vertex spacing of level 12.
+
+**Options.** (a) Build it with WP-2.101b: the smallest singular value per sample from the records' closed forms, the fade divided by it in both twins. (b) Leave it out: the finest octave is centimeters to decimeters high, and the compressed ground is rare.
+
+**Recommendation.** (a), judged first on renders of a pinch at its bound from the road; if nothing shimmers, (b).
+
+**Decided** 2026-12-16 (Niklas, signing off WP-2.101a: "I checked all the places. All looks good. … Signing off, thanks!"). Holds as recommended.
 
 ### D-649 · 2026-12-16 · holds · The art loop's first hand-driven tuning run: T-001's sky and shadow levers
 

@@ -13,6 +13,11 @@
  * 4. holds: the bores' rock hold (`boreHold.ts`, D-476), a pure raise;
  * 5. protection: the carved river channels (`channels.ts`), last, so no edit raises one.
  *
+ * Before them, layer 0 (P-043, WP-2.101a): the deformation operators (`deform.ts`), which move
+ * the ground sideways. Where they act, the unedited height is read at the moved direction
+ * (`source`): `h′(x) = strict(x, h(φ(x)))`. A reader of the unedited ground asks `source(dir)`
+ * first (the height service does; the tiles' twins read their data at the moved position).
+ *
  * Then the settle pass's residual (`residual.ts`, WP-2.94b), where it is set (`setResidual`):
  * added to the edited height wherever the stack lists an operator, bilinearly between the 1 m
  * raster's nodes, by every reader alike.
@@ -24,7 +29,9 @@
  * pieces that reach a tile, so other tiles cost nothing and build byte-identical meshes.
  */
 import type { TileKey } from '../../core/tiles';
-import type { Vec3d } from '../../core/vec3d';
+import { Vec3d } from '../../core/vec3d';
+import { DeformField } from './deform';
+import type { DeformOperator, DeformPin } from './deform';
 import type { ChannelSource } from './channels';
 import { validateCorridor } from './corridor';
 import type { CorridorEdit } from './corridor';
@@ -61,6 +68,9 @@ export interface TerrainEditsOptions {
   bores?: readonly BoreHoldEdit[];
   /** Operators of no kind above (the director's nudges, later): added to the stack as given. */
   operators?: readonly EditOperator[];
+  /** Layer 0: the deformation operators (P-043, WP-2.101a) and the pins where none moves the ground. */
+  deform?: readonly DeformOperator[];
+  pins?: readonly DeformPin[];
   /** The river index whose carved channels stay last; none protects nothing. */
   channels?: ChannelSource | null;
   /**
@@ -93,6 +103,8 @@ export class TerrainEdits {
 
   /** The road corridors the stack was built from (the banks' exposure reads them, WP-2.95b). */
   readonly corridors: readonly CorridorEdit[];
+  /** Layer 0: the deformation operators baked (deform.ts), or null where there are none. */
+  readonly deform: DeformField | null;
 
   constructor(opts: TerrainEditsOptions) {
     this.radius = opts.radius;
@@ -113,12 +125,16 @@ export class TerrainEdits {
       ...(opts.operators ?? []),
     ];
     this.stack = new EditStack(opts.radius, ops, opts.channels ?? null);
+    this.deform =
+      opts.deform && opts.deform.length > 0
+        ? new DeformField(opts.radius, opts.deform, opts.pins ?? [])
+        : null;
     this.counts = {
       pads: this.pads.length,
       corridors: corridors.length,
       mouths: mouths.length,
       bores: bores.length,
-      other: opts.operators?.length ?? 0,
+      other: (opts.operators?.length ?? 0) + (this.deform?.count ?? 0),
     };
   }
 
@@ -159,6 +175,14 @@ export class TerrainEdits {
     this.residualVersion++;
   }
 
+  /**
+   * Layer 0's map `φ` (P-043): the unit direction whose unedited ground is drawn at `dir` (`dir`
+   * itself where no deformation reaches). Readers of the unedited ground read it there.
+   */
+  source(dir: Readonly<Vec3d>, out = new Vec3d()): Vec3d {
+    return this.deform ? this.deform.source(dir, out) : out.copy(dir);
+  }
+
   /** The edited height at unit direction `dir`, given the unedited height `h` there. */
   apply(dir: Readonly<Vec3d>, h: number): number {
     if (h <= 0) return h;
@@ -189,11 +213,33 @@ export class TerrainEdits {
     return (dir, h) => (h <= 0 ? h : this.stack.evaluate(pieces, channels, dir, h));
   }
 
-  /** What `forTile(t)` applies, as lists (null where it is null), for the GPU twin. */
+  /**
+   * What `forTile(t)` applies, as lists (null where it is null), for the GPU twin; with the
+   * deformation records and pins that reach the tile (`warps`, `pins`), where any does.
+   */
   tileLists(t: TileKey): TileEditLists | null {
     const pieces = this.stack.piecesForTile(t);
-    if (pieces.length === 0) return null;
-    return { pieces, channels: this.stack.channelLister(t) };
+    const warps = this.deform?.forTile(t);
+    if (pieces.length === 0 && !warps?.length) return null;
+    const lists: TileEditLists = { pieces, channels: this.stack.channelLister(t) };
+    if (warps?.length) {
+      lists.warps = warps;
+      lists.pins = this.deform!.pinsForTile(t);
+    }
+    return lists;
+  }
+
+  /**
+   * The move (m, planet frame) at planet point `X` (m) through the records and pins listed for a
+   * tile (`tileLists`), or null where none reaches it: the tiles' CPU twin of the GPU's `dWarp`.
+   */
+  warpFor(t: TileKey): ((X: Readonly<Vec3d>, out: Vec3d) => Vec3d) | null {
+    const field = this.deform;
+    if (!field) return null;
+    const warps = field.forTile(t);
+    if (warps.length === 0) return null;
+    const pins = field.pinsForTile(t);
+    return (X, out) => field.move(X, out, warps, pins);
   }
 
   /** The channels near a point query, by its level-6 tile's lister (cached per tile). */

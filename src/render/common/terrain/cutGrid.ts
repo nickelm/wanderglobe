@@ -503,7 +503,8 @@ export function cutLocalNear(
 // that evaluate the surface at its vertices (detailKernel.ts).
 const f = (x: number) => (Number.isInteger(x) ? `${x}.0` : String(x));
 const v3 = (c: { x: number; y: number; z: number }) => `vec3f(${f(c.x)}, ${f(c.y)}, ${f(c.z)})`;
-const faceArrays = () => `
+/** The cube faces' frames as WGSL arrays N, U, V (declared inside a function). */
+export const faceArrays = () => `
   var N = array<vec3f, 6>(${CUBE_FACES.map((c) => v3(c.normal)).join(', ')});
   var U = array<vec3f, 6>(${CUBE_FACES.map((c) => v3(c.uAxis)).join(', ')});
   var V = array<vec3f, 6>(${CUBE_FACES.map((c) => v3(c.vAxis)).join(', ')});`;

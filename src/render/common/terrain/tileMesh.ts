@@ -27,7 +27,7 @@
  */
 import type { ZoneShift } from '../zoneLook';
 import { seamDirection } from './cutGrid';
-import { cubeFaceUvToDirection, directionToCubeFace } from '../../../core/coords';
+import { CUBE_FACES, cubeFaceUvToDirection, directionToCubeFace } from '../../../core/coords';
 import type { CubeFaceUv } from '../../../core/coords';
 import type { Noise3 } from '../../../core/noise';
 import {
@@ -539,6 +539,55 @@ export function lakeSampler(t: TileKey, src: TileData): (sx: number, sy: number)
   return (sx, sy) => lakeLevel(src, ox + sx * scale, oy + sy * scale);
 }
 
+/** Layer 0's move at a tile sample (`tileWarp`): the data's step in tile samples and the moved direction. */
+export interface SampleWarp {
+  dx: number;
+  dy: number;
+  dir: Vec3d;
+}
+
+/**
+ * Layer 0 of the edit stack at tile `t`'s samples (P-043, WP-2.101a, D-645): at sample (sx, sy)
+ * of direction `dir`, the move `m` of the deformation records that reach the tile (the drawn
+ * ground there is the unedited ground at `dir·R + m`), as a step in the tile's sample
+ * coordinates and the moved direction; null where no record reaches the tile. The step is the
+ * face projection's linear term at the sample — `Δw = |(1, wu, wv)|·(m·U − w·(m·N)) / R` of the
+ * face's tangent coordinate `w = tan(π/4·s)`, then `Δs = Δw / (π/4·(1 + w²))` and half a face
+ * edge of samples per unit of `s` — the arithmetic of the detail kernel's `warpAt`, whose
+ * remainder is the second-order term, under a millimeter for a move of `DEFORM.maxMove`.
+ */
+export function tileWarp(
+  t: TileKey,
+  opts: MeshOptions,
+): ((sx: number, sy: number, dir: Readonly<Vec3d>, out: SampleWarp) => SampleWarp) | null {
+  const move = opts.edits?.warpFor(t) ?? null;
+  if (!move) return null;
+  const R = opts.radius;
+  const ns = TILE_TEXELS * (1 << t.level);
+  const f = CUBE_FACES[t.face]!;
+  const X = new Vec3d();
+  const m = new Vec3d();
+  const QP = Math.PI / 4;
+  return (sx, sy, dir, out) => {
+    move(X.copy(dir).scale(R), m);
+    if (m.x === 0 && m.y === 0 && m.z === 0) {
+      out.dx = 0;
+      out.dy = 0;
+      out.dir.copy(dir);
+      return out;
+    }
+    const wu = Math.tan((QP * (2 * (t.x * TILE_TEXELS + sx) - ns)) / ns);
+    const wv = Math.tan((QP * (2 * (t.y * TILE_TEXELS + sy) - ns)) / ns);
+    const len = Math.hypot(1, wu, wv);
+    const mn = m.dot(f.normal);
+    const k = 0.5 * ns;
+    out.dx = ((len * (m.dot(f.uAxis) - wu * mn)) / R / (QP * (1 + wu * wu))) * k;
+    out.dy = ((len * (m.dot(f.vAxis) - wv * mn)) / R / (QP * (1 + wv * wv))) * k;
+    out.dir.copy(X).add(m).normalize();
+    return out;
+  };
+}
+
 /**
  * Surface height (physical m) of `level`'s surface at tile `t`'s sample coordinates; with
  * `relief`, the render detail's amplitude given rather than taken at the point (the smooth
@@ -556,11 +605,34 @@ export function surfaceSampler(
   const lambdas = renderDetailOctaves(level, opts.radius);
   const R = opts.radius;
   const grade = opts.edits?.forTile(t) ?? null;
+  // Layer 0 (WP-2.101a): the data and the render detail read where the ground came from; the
+  // parent's page (a coarser surface at or above the finest bake) stays unmoved, as the kernel
+  // reads it.
+  const warp = level === t.level || t.level > MAX_BAKED_LEVEL ? tileWarp(t, opts) : null;
+  const w: SampleWarp = { dx: 0, dy: 0, dir: new Vec3d() };
+  const wDir = new Vec3d();
+  const warpAt = (sx: number, sy: number, dir?: Readonly<Vec3d>): SampleWarp => {
+    if (!warp) {
+      w.dx = w.dy = 0;
+      if (dir) w.dir.copy(dir);
+      return w;
+    }
+    const d =
+      dir ??
+      cubeFaceUvToDirection(
+        t.face,
+        (t.x * TILE_TEXELS + sx) / (TILE_TEXELS * (1 << t.level)),
+        (t.y * TILE_TEXELS + sy) / (TILE_TEXELS * (1 << t.level)),
+        wDir,
+      );
+    return warp(sx, sy, d, w);
+  };
   // Samples per face edge at t's level: a sample at 0 or n lies on the cube face's edge.
   const n = TILE_TEXELS * (1 << t.level);
   const reliefAt = (sx: number, sy: number): number => {
-    const fx = ox + sx * scale;
-    const fy = oy + sy * scale;
+    const ws = warpAt(sx, sy);
+    const fx = ox + (sx + ws.dx) * scale;
+    const fy = oy + (sy + ws.dy) * scale;
     if (dataHeight(src, fx, fy) <= 0) return 0;
     const across = Math.abs(dataHeight(src, fx + 1, fy) - dataHeight(src, fx - 1, fy));
     const along = Math.abs(dataHeight(src, fx, fy + 1) - dataHeight(src, fx, fy - 1));
@@ -575,11 +647,12 @@ export function surfaceSampler(
     return onU && onV ? 0 : onU ? 2 * along : onV ? 2 * across : across + along;
   };
   const surface = (sx: number, sy: number, dir: Readonly<Vec3d>, relief?: number): number => {
-    const h = dataHeight(src, ox + sx * scale, oy + sy * scale);
-    if (lambdas.length === 0 || h <= 0) return h;
     // Amplitude follows the local relief of the baked surface.
-    const r = relief ?? reliefAt(sx, sy);
-    return h + renderDetail(dir, r, lambdas, R, opts.detail);
+    const r = relief ?? (lambdas.length > 0 ? reliefAt(sx, sy) : 0);
+    const ws = warpAt(sx, sy, dir);
+    const h = dataHeight(src, ox + (sx + ws.dx) * scale, oy + (sy + ws.dy) * scale);
+    if (lambdas.length === 0 || h <= 0) return h;
+    return h + renderDetail(ws.dir, r, lambdas, R, opts.detail);
   };
   const out = grade
     ? (sx: number, sy: number, dir: Readonly<Vec3d>, relief?: number) =>
@@ -851,8 +924,20 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
   // out; it is a few meters at most.
   const [dox, doy] = mapSample(t, sources.data.key, 0, 0);
   const dscale = 2 ** (sources.data.key.level - t.level);
-  const raw = (sx: number, sy: number) =>
-    dataHeight(sources.data, dox + sx * dscale, doy + sy * dscale);
+  // The data where the ground came from (layer 0, `tileWarp`), as the kernel's slope reads it.
+  const rawWarp = tileWarp(t, opts);
+  const rawW: SampleWarp = { dx: 0, dy: 0, dir: new Vec3d() };
+  const rawDir = new Vec3d();
+  const raw = rawWarp
+    ? (sx: number, sy: number) => {
+        rawWarp(sx, sy, dirAt(sx, sy, rawDir), rawW);
+        return dataHeight(
+          sources.data,
+          dox + (sx + rawW.dx) * dscale,
+          doy + (sy + rawW.dy) * dscale,
+        );
+      }
+    : (sx: number, sy: number) => dataHeight(sources.data, dox + sx * dscale, doy + sy * dscale);
   const grade = opts.edits?.forTile(t) ?? null;
   const gradeDir = new Vec3d();
   const graded = grade
