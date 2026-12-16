@@ -29,7 +29,15 @@ type Waiting = {
   slot: Slot;
 };
 
+/** The pools whose workers are running, for `AlignmentPool.disposeAll`. */
+const live = new Set<AlignmentPool>();
+
 export class AlignmentPool {
+  /** Ends every pool's workers (the page closing, D-642). */
+  static disposeAll(): void {
+    for (const pool of [...live]) pool.dispose();
+  }
+
   readonly size: number;
   private readonly slots: Slot[] = [];
   private readonly waiting = new Map<number, Waiting>();
@@ -48,6 +56,7 @@ export class AlignmentPool {
     size = Math.max(1, Math.min(ALIGN_POOL_MAX, (navigator.hardwareConcurrency || 4) - 1)),
   ) {
     this.size = size;
+    live.add(this);
     for (let i = 0; i < size; i++) {
       const worker = new Worker(new URL('./alignment.worker.ts', import.meta.url), {
         type: 'module',
@@ -124,6 +133,7 @@ export class AlignmentPool {
   }
 
   dispose(): void {
+    live.delete(this);
     for (const s of this.slots) s.worker.terminate();
     for (const w of this.waiting.values()) w.reject(new Error('alignment pool disposed'));
     this.waiting.clear();

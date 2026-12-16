@@ -142,6 +142,7 @@ function complete(tx: IDBTransaction): Promise<void> {
 
 export class WorldStore {
   private db: Promise<IDBDatabase> | null = null;
+  private closed = false;
 
   /** `factory` defaults to the global indexedDB; tests pass fake-indexeddb. */
   constructor(private readonly factory: IDBFactory = indexedDB) {}
@@ -158,8 +159,14 @@ export class WorldStore {
     return rec && rec.version === GENERATOR_VERSION ? rec : null;
   }
 
+  /**
+   * Writes `world` (some 100 MB with its seams). Nothing once the store is closed: a write
+   * begun as the page closes would only hold its shutdown up (D-642).
+   */
   async save(world: StoredWorld): Promise<void> {
+    if (this.closed) return;
     const db = await this.open();
+    if (this.closed) return;
     const tx = db.transaction(STORE, 'readwrite');
     tx.objectStore(STORE).put(world);
     await complete(tx);
@@ -173,6 +180,15 @@ export class WorldStore {
   async delete(key: string): Promise<void> {
     const db = await this.open();
     await request(db.transaction(STORE, 'readwrite').objectStore(STORE).delete(key));
+  }
+
+  /**
+   * Closes the database for the page's end (D-642): no write starts after this, and the
+   * connection closes once the transactions under way finish. Not awaited.
+   */
+  close(): void {
+    this.closed = true;
+    void this.db?.then((db) => db.close()).catch(() => undefined);
   }
 
   /** Empties the world cache; the saves stay. */

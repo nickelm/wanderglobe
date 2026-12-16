@@ -111,6 +111,19 @@ describe('WorldStore', () => {
     await store.clear();
     expect(await store.load(key)).toBeNull();
   });
+
+  it('writes nothing once closed for the page closing (D-642)', async () => {
+    const factory = new IDBFactory();
+    const store = new WorldStore(factory);
+    const tectonic = generateWorld(DEFAULT_PLANET_PARAMS, { resolution: 8 });
+    const rec = (key: string) =>
+      ({ key, version: GENERATOR_VERSION, savedAt: 1, tectonic }) as unknown as StoredWorld;
+    await store.save(rec('before'));
+    store.close();
+    await store.save(rec('after'));
+    // A store opened afresh sees the first world only.
+    expect(await new WorldStore(factory).keys()).toEqual(['before']);
+  });
 });
 
 describe('SaveStore', () => {

@@ -4111,7 +4111,7 @@ D-633 records Niklas's split of WP-2.97 (2026-12-15). D-634 to D-637 are open wi
 
 ## Decisions on WP-2.98a, the contact seams overlapped
 
-D-638 records the split of WP-2.98 and Niklas's direction of 2026-12-16. D-639 to D-641 are the package's own choices. All four are open with recommendations.
+D-638 records the split of WP-2.98 and Niklas's direction of 2026-12-16. D-639 to D-641 are the package's own choices. All four are open with recommendations. D-642, which follows, is the page-close fix's, drawn from the same reservation.
 
 ### D-638 · 2026-12-16 · open · The contact seams overlapped before they are stitched
 
@@ -4150,3 +4150,15 @@ D-638 records the split of WP-2.98 and Niklas's direction of 2026-12-16. D-639 t
 **What the code has.** (1) Retaining walls do not exist as geometry: the beds' walls (D-571) are terrain, and no fixed mesh meets the ground there; the road banks' toes are terrain too, inside the one height function, so they have no seam. (2) Footpath steps are a structure class (D-505), not geometry; town stairs are painted in the ground's shader. (3) Wing walls and riprap where a bank bends at an abutment are not built: the deeper footings and the abutments' measured gaps (none at levels 12 to 9) did not ask for them. (4) The structure layer's works-yard buildings (instanced, sunk 1.5 m at their center) are not measured. (5) The settlements' prisms beyond 2 km stand on levels 8 and coarser, which the measurement does not reach. (6) At level 9 one pier of seed 7 (11 m) and two kit or box buildings of seeds 4 and 27 (5 and 6 m) keep a gap.
 
 **Recommendation.** Leave (1) to (3) until a retaining wall, step kit or riprap is built (each gets the same overlap then); measure (4) and (5) in WP-2.99's validation; accept (6), drawn only from about a kilometer out.
+
+### D-642 · 2026-12-16 · open · The tab that hangs on close: what the page lets go of when it closes
+
+**Question.** Since about 2026-12-14 the tab hangs when Niklas closes it (Windows, Chrome, an RTX GPU, `npm run dev`, seed 1983 at `?goto=tunnel:0`), and only closing the browser ends it. What holds the close up, and what should the page do when it closes?
+
+**Today.** Not reproduced. In Playwright's Chromium on lavapipe (`npm run dev`, seed 1983 with its roads and its stored seams, at tunnel 0), the page closes in 10 to 100 ms once the world shows, in the map, at a town and at the tunnel. What was found: in the dev server the page has a `beforeunload` listener (Vite's client), and Chromium then waits for the page's main thread to finish the task it is in before it closes the tab. Closed 45 s into the load, during the main thread's 70 s of building the scenes, the page took 33 s to close. A plain page with a worker in an endless loop, a looping sound or a 20 s `visibilitychange` handler closed within half a second. So a hang that lasts is the main thread busy without end (or blocked on the GPU process) at the moment of the close; the ambience's loops play on their own audio thread, so the wind going on while the tab hangs fits it. Nothing in the code reviewed loops without end on the main thread (the portal linings' loops, the seams' decode, the stack, the walker's interiors), and the audio and the unload handler are unchanged since the import. Until 2026-12-16 the page's `pagehide` closed the audio and nothing else.
+
+**Built.** `src/app/pageClose.ts`: on a `pagehide` that does not keep the page in the back-forward cache, the steps run once, in order and synchronously, and nothing is awaited — the frame loop stops (`setAnimationLoop(null)`), the build in progress is cancelled (its token, the worldgen worker, every alignment pool's workers: `AlignmentPool.disposeAll`), the audio closes (`close()` not awaited, as before) and the world cache closes (`WorldStore.close`: no world of some 100 MB is written once the page closes). Tests: `tests/pageClose.test.ts`, `tests/worldStore.test.ts`.
+
+**Options.** (a) As built, and Niklas on the laptop: when the tab hangs, Chrome's task manager (Shift+Esc) names the process at full load — the tab (its main thread), the GPU process, or a dedicated worker — and `chrome://crashes` and the console's last lines (`?dev`, Preserve log) say what ran. (b) If it is the tab: a performance recording of the minute before the close, to find the task that does not end. (c) If it is the GPU process: the same at `?detail=0` and at `?align=0`, to tell the detail kernel and the roads' work from the rest.
+
+**Recommendation.** (a), then (b) or (c) by what the task manager shows.

@@ -216,6 +216,7 @@ import { StartScreen } from './startScreen';
 import type { SaveSummary } from './startScreen';
 import { Walker, WalkerFigure, WALKER_INSET, WALKER_RIG } from './walker';
 import { weatherLine } from './weatherLine';
+import { onPageClose } from './pageClose';
 
 declare global {
   interface Window {
@@ -2143,9 +2144,21 @@ async function main(): Promise<void> {
     holdAudio();
     governor.hold(performance.now());
   });
-  window.addEventListener('pagehide', (e) => {
-    if (!e.persisted) audio.dispose();
-  });
+  // The page closing (D-642): let go of everything at once and wait for nothing — the frame
+  // loop, the build in progress and its workers, the audio, the world cache.
+  onPageClose(window, [
+    ['frame loop', () => renderer.setAnimationLoop(null)],
+    [
+      'build',
+      () => {
+        generation++;
+        worldgen.dispose();
+        AlignmentPool.disposeAll();
+      },
+    ],
+    ['audio', () => audio.dispose()],
+    ['world cache', () => store.close()],
+  ]);
   gui.addPlaces(() => panel.toggle());
   gui.addSelfTests(
     GPU_SELF_TESTS.map((t) => t.name),
