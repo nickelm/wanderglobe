@@ -5,7 +5,7 @@
  * step). Writes tools/out/artloop/shadow-sample.json; reads nothing else.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
 import { decodePng } from '../png';
 import { decodeImage, withPage } from './webp';
 
@@ -77,6 +77,6 @@ test('samples the shadow hue from the concept and two tinted captures', async ()
       for (const [box, x0, y0, x1, y1] of boxes) out[name][box] = core(rgb, x0, y0, x1, y1);
     }
     writeFileSync('tools/out/artloop/shadow-sample.json', JSON.stringify(out, null, 1));
-    expect(true).toBe(true);
+    expect(Object.keys(out).sort()).toEqual(['concept', 'iter5Blue', 'iter8Green']);
   });
 });
