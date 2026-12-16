@@ -32,7 +32,9 @@ import {
   regroundPlan,
   renderDetailNoise,
 } from '../src/world/networks/fineGround';
-import { alignLink, NETWORK, planLink } from '../src/world/networks/link';
+import { alignLink, crossingDeck, NETWORK, planLink } from '../src/world/networks/link';
+import { CROSSING_TUNING } from '../src/world/networks/riverCrossings';
+import { channelDepth } from '../src/world/riverIndex';
 import type { LinkPlan, LinkTask } from '../src/world/networks/link';
 import { gnomonic } from '../src/world/networks/pieces';
 import { drawnDetailOctaves } from '../src/world/tileSurface';
@@ -176,6 +178,27 @@ describe('the plan read again', () => {
     );
     expect(high.crossings[0]!.deck).toBe(51);
     expect(high.crossings[0]!.record[9]).toBe(11);
+  });
+
+  it('holds a river’s water to the drawn bed under the span (WP-2.111, D-666)', () => {
+    // A 10 m river (record field 5) whose index surface stands 156 m over the drawn valley,
+    // as at seed 1983's arches-a (D-660): the water is the bed plus the channel's depth plus
+    // the slack, and the deck the class's clearance over that, not over the index's surface.
+    const record = new Array(10).fill(0);
+    record[5] = 10;
+    const crossing = { lo: 10, hi: 14, deck: 0, water: 578, clearance: 5, record };
+    const valley = regroundPlan({ ...plan, crossings: [crossing] }, () => 422);
+    const water = 422 + channelDepth(10) + CROSSING_TUNING.waterSlack;
+    expect(valley.crossings[0]!.deck).toBeCloseTo(water + 5, 9);
+    expect(valley.crossings[0]!.record[7]).toBeCloseTo(water + 5, 9);
+    expect(valley.crossings[0]!.record[9]).toBeCloseTo(5, 9);
+    // The index's surface is kept for the record, and where it lies within the drawn channel
+    // it stands unchanged.
+    expect(valley.crossings[0]!.water).toBe(578);
+    const drawn = regroundPlan({ ...plan, crossings: [{ ...crossing, water: 422.5 }] }, () => 422);
+    expect(drawn.crossings[0]!.deck).toBe(427.5);
+    // With no width (the router's plan), the index's surface is read as before.
+    expect(crossingDeck([422, 422], 0, 1, 578, 5).deck).toBe(583);
   });
 });
 

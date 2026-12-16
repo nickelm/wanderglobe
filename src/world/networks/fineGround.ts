@@ -90,8 +90,9 @@ export function drawnGroundSampler(
 
 /**
  * The plan with its ground read again from `height` at every point, and its crossings'
- * decks set again over that ground (the river's surface and the class's clearance kept).
- * The line, the classes and the spans are the router's, untouched.
+ * decks set again over that ground (the river's surface and the class's clearance kept, the
+ * water held to the drawn bed under the span, D-660, D-666). The line, the classes and the
+ * spans are the router's, untouched.
  */
 export function regroundPlan(plan: LinkPlan, height: (d: Readonly<Vec3d>) => number): LinkPlan {
   const n = plan.s.length;
@@ -103,7 +104,8 @@ export function regroundPlan(plan: LinkPlan, height: (d: Readonly<Vec3d>) => num
   }
   const crossings = plan.crossings.map((c) => {
     if (c.clearance === undefined) return c;
-    const { deck, surface } = crossingDeck(ground, c.lo, c.hi, c.water ?? null, c.clearance);
+    const width = c.record[5]!;
+    const { deck, surface } = crossingDeck(ground, c.lo, c.hi, c.water ?? null, c.clearance, width);
     const record = c.record.slice();
     record[7] = deck;
     record[9] = deck - surface;

@@ -63,6 +63,7 @@ import { crossingCost, CROSSING_TUNING, PlaneRivers, riverSurface, spanOf } from
 import { TASK_RIVER_FIELDS } from './riverCrossings';
 import type { TaskRivers } from './riverCrossings';
 import { COVER_WATER, coverForest } from './tileHeights';
+import { channelDepth } from '../riverIndex';
 import { ROAD_KINDS, ROUTE_CLASSES } from './router';
 import type { RoadKindFigures } from './router';
 
@@ -299,12 +300,16 @@ export interface PlannedCrossing {
   /** The plan's samples the deck spans, from the one before to the one after. */
   lo: number;
   hi: number;
-  /** Deck elevation (m): the water plus the class's clearance, or the banks', whichever is higher. */
+  /**
+   * Deck elevation (m): the water plus the class's clearance, or the banks', whichever is higher;
+   * over the drawn ground, the water no higher than the drawn bed allows (`crossingDeck`).
+   */
   deck: number;
   /**
-   * The river's surface at the crossing (m), or null where the river has none (the lowest
+   * The river index's surface at the crossing (m), or null where the river has none (the lowest
    * ground under the deck stands in), and the class's clearance over it (m): the deck is
-   * set again from these when the profile's ground is read again (`regroundPlan`, WP-2.93a).
+   * set again from these when the profile's ground is read again (`regroundPlan`, WP-2.93a),
+   * the water held to the drawn bed there (WP-2.111).
    * Absent on plans saved before generator 28.
    */
   water?: number | null;
@@ -612,6 +617,12 @@ export function planLink(
  * A crossing's deck over `ground`'s samples `lo` to `hi`: the river's surface `water` (or the
  * lowest ground there, where the river has none) plus `clearance`, or 1 m over the higher
  * bank, whichever is higher; and the surface it stands over.
+ *
+ * With the river's `width`, `ground` is the drawn ground (WP-2.111, D-666): the river index's
+ * surface follows the global grid and can stand far above the drawn valley (D-660, 156 m at
+ * seed 1983's `arches-a`), so the water is taken as at most the lowest drawn ground under the
+ * span plus the carved channel's depth (`channelDepth`) and `CROSSING_TUNING.waterSlack`.
+ * Where the river draws in its channel the index's surface lies within that and stands.
  */
 export function crossingDeck(
   ground: ArrayLike<number>,
@@ -619,11 +630,16 @@ export function crossingDeck(
   hi: number,
   water: number | null,
   clearance: number,
+  width?: number,
 ): { deck: number; surface: number } {
   const banks = Math.max(ground[lo]!, ground[hi]!);
   let floor = Infinity;
   for (let k = lo; k <= hi; k++) floor = Math.min(floor, ground[k]!);
-  const surface = water ?? floor;
+  const drawn =
+    water !== null && width !== undefined
+      ? Math.min(water, floor + channelDepth(width) + CROSSING_TUNING.waterSlack)
+      : water;
+  const surface = drawn ?? floor;
   return { deck: Math.max(surface + clearance, banks + 1), surface };
 }
 

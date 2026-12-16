@@ -18,7 +18,7 @@
 import { directionToCubeFace } from '../../core/coords';
 import type { CubeFaceUv } from '../../core/coords';
 import { Vec3d } from '../../core/vec3d';
-import { NO_SURFACE, RIVER_SEGMENT_FIELDS } from '../riverIndex';
+import { channelDepth, NO_SURFACE, RIVER_SEGMENT_FIELDS } from '../riverIndex';
 import type { RiverIndex } from '../riverIndex';
 
 export interface RiverInvariantOptions {
@@ -105,7 +105,7 @@ export function riverInvariants(
     b.set(d[o + 3]!, d[o + 4]!, d[o + 5]!);
     return Math.acos(Math.min(1, a.dot(b))) * R;
   };
-  const bed = (s: number, end: 0 | 1) => d[s * F + 8 + end]! - (1 + 0.02 * d[s * F + 6 + end]!);
+  const bed = (s: number, end: 0 | 1) => d[s * F + 8 + end]! - channelDepth(d[s * F + 6 + end]!);
   for (let k = 0; k < nLines; k++) {
     const s0 = lines[k]!;
     const s1 = lines[k + 1]!;

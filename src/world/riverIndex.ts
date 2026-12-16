@@ -57,6 +57,18 @@ const FIELDS = 12;
 export const NO_SURFACE = 1e9;
 
 /**
+ * The depth (m) of a river's carved channel at its middle under its water surface: `base` plus
+ * `perWidth` of its width. The tile kernel carves the bed to this (`carveRivers`), and a road's
+ * crossing reads it to set the water over the drawn bed (WP-2.111, D-666).
+ */
+export const CHANNEL_DEPTH = { base: 1, perWidth: 0.02 } as const;
+
+/** The carved channel's depth (m) under the surface of a river `width` m wide. */
+export function channelDepth(width: number): number {
+  return CHANNEL_DEPTH.base + CHANNEL_DEPTH.perWidth * width;
+}
+
+/**
  * Water surface profiles. Each river's surface comes from the
  * global grid's heights at the cells it drains through (the lake level in a
  * lake, sea level at the mouth), `drop` m below them, and never rises

@@ -85,7 +85,7 @@ import {
   STRATA_INTRUSION,
   packLayeredRock,
 } from '../geology/layeredRock';
-import { PROFILE_TUNING } from '../riverIndex';
+import { CHANNEL_DEPTH, PROFILE_TUNING } from '../riverIndex';
 import { MICRO_RELIEF, microBand, microReliefWgsl } from './microRelief';
 import { buildStampGates, stampLayout } from '../graph/landforms';
 import { landformStampsWgsl } from './landformStamps';
@@ -1134,8 +1134,7 @@ export class TileSynthesizer {
         const j = Math.floor((c % (n * n)) / n);
         const i = c % n;
         const t =
-          (face * wn + Math.floor(((j + 0.5) * wn) / n)) * wn +
-          Math.floor(((i + 0.5) * wn) / n);
+          (face * wn + Math.floor(((j + 0.5) * wn) / n)) * wn + Math.floor(((i + 0.5) * wn) / n);
         packed[c * 5 + 4] = toHalf(windEast![t]!) | (toHalf(windNorth![t]!) << 16);
       }
       if (gates) {
@@ -1409,7 +1408,7 @@ fn carveRivers(d: vec3f, h: f32, tile: Tile, stepped: f32) -> f32 {
     let smoothSurf = mix(sA, segs[o + 9u], tt);
     let surf = mix(smoothSurf, mix(segs[o + 10u], segs[o + 11u], tt), stepped);
     let half = 0.5 * w;
-    let depth = 1.0 + 0.02 * w;
+    let depth = ${f(CHANNEL_DEPTH.base)} + ${f(CHANNEL_DEPTH.perWidth)} * w;
     var c = 0.0;
     if (dist < half) {
       let x = dist / half;

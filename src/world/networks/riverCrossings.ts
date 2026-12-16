@@ -11,7 +11,8 @@
  * - **Records.** After a link is assembled, each crossing its routed pieces
  *   made is found again on the final plan: where, at what angle, how wide, and
  *   the deck's elevation, the water surface plus a clearance by class or the
- *   banks' height, whichever is higher.
+ *   banks' height, whichever is higher; over the drawn ground the water is held
+ *   to the drawn bed under the span (WP-2.111, D-666).
  */
 import { Vec3d } from '../../core/vec3d';
 import type { TileKey } from '../../core/tiles';
@@ -39,6 +40,11 @@ export const CROSSING_TUNING = {
   maxSkew: 4,
   /** Bucket size of the plane index (m). */
   cell: 250,
+  /**
+   * Over the drawn ground, a crossing's water stands at most this far (m) over the drawn bed
+   * plus the carved channel's depth (`crossingDeck`, WP-2.111, D-666).
+   */
+  waterSlack: 1,
   /** Height of the deck over the water by class (m). */
   clearance: {
     main: 5,
