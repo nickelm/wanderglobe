@@ -62,6 +62,7 @@ import {
   CARVING,
   corridorOperator,
   deformStressSet,
+  globalMapSampler,
   LAYER,
   offsetPoint,
   ORGANIC,
@@ -363,6 +364,7 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
         detail,
         zones: zoneShift!.table,
         edits,
+        anchorGround: globalMapSampler(g!.height, g!.n),
         octaves: (level) => renderDetailOctaves(level, R).length,
         geology: g!.geology,
         wgsl,
@@ -1109,6 +1111,7 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
         detail,
         zones: zoneShift!.table,
         edits,
+        anchorGround: globalMapSampler(g!.height, g!.n),
         octaves: (level) => renderDetailOctaves(level, R).length,
         geology: g!.geology,
         tally: true,
@@ -1150,6 +1153,7 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
       reliefScale: params.reliefScale,
       detail,
       zones: zoneShift!.table,
+      anchorGround: globalMapSampler(g!.height, g!.n),
       octaves: (level: number) => renderDetailOctaves(level, R).length,
       geology: g!.geology,
       log: (line: string) => lines.push(line),
@@ -1255,6 +1259,7 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
       reliefScale: params.reliefScale,
       detail,
       edits,
+      anchorGround: globalMapSampler(g!.height, g!.n),
       octaves: (level: number) => renderDetailOctaves(level, R).length,
     };
     const kernel = new SettleKernel(g!.grid.gpu, opts, 2);
@@ -1344,9 +1349,9 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
     );
     expect(worstBase).toBeLessThan(BOUND);
     expect(worstKernel).toBe(0);
-    // At 9 km, under 70 m of fill, the detail kernel's level-12 vertices stand up to 2.5 cm off the
-    // CPU's (float32 at that height); the settle pass reads the kernel's surface, not the CPU's.
-    expect(worstFinal).toBeLessThan(0.05);
+    // The edited heights keep the centimeter at every altitude: the walk runs in meters
+    // relative to the anchor's ground and adds the ground back once (D-675).
+    expect(worstFinal).toBeLessThan(BOUND);
     expect(held).toBeGreaterThan(1000);
 
     // The steps: the CPU reference on the GPU's inputs gives the same decimeters, but for rounding.
