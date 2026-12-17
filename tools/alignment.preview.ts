@@ -115,6 +115,9 @@ it('aligns the network of a world', async () => {
   let groundSampleMs = 0;
   let groundSynthMs = 0;
   let slowest = { ms: 0, id: -1 };
+  // D-670's deficit check (WP-2.112b): road pieces over the limit, and of them routed again within it.
+  let deficitPieces = 0;
+  let rerouted = 0;
   const planMs = new Map<number, number>();
   const byTask = new Map(tasks.map((t) => [t.id, t]));
   const detail = renderDetailNoise(params.seed);
@@ -195,6 +198,8 @@ it('aligns the network of a world', async () => {
         );
         missing += ground.missing();
         planMs.set(plan.id, performance.now() - t0);
+        deficitPieces += plan.deficitPieces ?? 0;
+        rerouted += plan.rerouted ?? 0;
         return Promise.resolve(plan);
       },
       // The profile's ground (WP-2.93a): the data tiles under the plan's points.
@@ -251,6 +256,12 @@ it('aligns the network of a world', async () => {
   if (env.PLANS) writeFileSync(env.PLANS, serialize(plans.sort((x, y) => x.id - y.id)));
   if (!env.LOAD) {
     console.log(`profile and structures: ${(profileMs / 1000).toFixed(2)} s on one core`);
+    let routeMs = 0;
+    for (const ms of planMs.values()) routeMs += ms;
+    console.log(
+      `routing: ${(routeMs / 1000).toFixed(2)} s on one core; ${deficitPieces} road pieces over ` +
+        `the deficit limit, ${rerouted} of them routed again within it`,
+    );
     // The profile's ground (WP-2.93a): its data tiles on the GPU, its sampling in the workers;
     // the pool's share of the ground and the profile, max(total / 8, the slowest link).
     const total = groundSampleMs + profileMs;

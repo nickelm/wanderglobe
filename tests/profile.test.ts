@@ -7,10 +7,10 @@ import { describe, expect, it } from 'vitest';
 import { OPENING } from '../src/world/edits/openings';
 import { BORE_RISE, BORE_SPRING, crownHeight, STRUCTURE } from '../src/world/networks/alignment';
 import { causeways } from '../src/world/networks/alignments';
-import { CLASS_KEYS, NETWORK, profileLink } from '../src/world/networks/link';
+import { CLASS_KEYS, NETWORK, pieceDeficit, profileLink } from '../src/world/networks/link';
 import type { LinkPlan } from '../src/world/networks/link';
 import { FORMATION_HALF_WIDTH } from '../src/world/networks/pieces';
-import { optimizeProfile } from '../src/world/networks/profile';
+import { linkProfile, optimizeProfile, PROFILE } from '../src/world/networks/profile';
 import { ROAD_KINDS, ROUTE_CLASSES } from '../src/world/networks/router';
 import type { RoadKind } from '../src/world/networks/router';
 import {
@@ -254,5 +254,65 @@ describe('a planned link’s profile (profileLink)', () => {
     profileLink({ ...plan, ground: plan.ground.map((g) => g + 50) }, R);
     const b = profileLink(plan, R);
     expect(Array.from(b.design)).toEqual(Array.from(a.design));
+  });
+});
+
+describe('a bore’s change designs the whole held climb again (WP-2.112b, D-670)', () => {
+  // A cart road over 12 km: 2 km of flat, then a climb at 16% for 9 km, steeper than the
+  // class's 12%, which the profile meets with fill at the foot and a bore at the top.
+  const n = 1201;
+  const s = Array.from({ length: n }, (_, i) => i * 10);
+  const ground = s.map((x) => (x < 2000 ? 0 : (Math.min(x, 11000) - 2000) * 0.16));
+  const problem = {
+    ground,
+    s,
+    grade: s.map(() => ROUTE_CLASSES.local.maxGrade * 0.99),
+    figures: s.map(() => ROAD_KINDS.cart),
+    tunnelCut: s.map(() => 30),
+    crown: s.map(() => 6),
+    startZ: ground[0],
+    endZ: ground[n - 1],
+  };
+  const design = (window: number) => {
+    const before = PROFILE.window;
+    PROFILE.window = window;
+    try {
+      return linkProfile(problem);
+    } finally {
+      PROFILE.window = before;
+    }
+  };
+
+  it('comes within a few meters of the whole link designed again, its fill with it', () => {
+    const grown = design(3000);
+    const whole = design(0);
+    let diff = 0;
+    let fill = 0;
+    for (let i = 0; i < n; i++) {
+      diff = Math.max(diff, Math.abs(grown.design[i]! - whole.design[i]!));
+      if (!grown.tunnel[i]) fill = Math.max(fill, grown.design[i]! - ground[i]!);
+    }
+    // A fixed 3 km window held 252 m of the first design's fill at the foot.
+    expect(diff).toBeLessThan(10);
+    expect(fill).toBeLessThan(140);
+  });
+});
+
+describe('a routed piece’s deficit (WP-2.112b, D-670)', () => {
+  // A straight piece 3 km long: flat, a ramp at 15% over 1 km, flat again.
+  const plane: [number, number][] = [
+    [0, 0],
+    [1200, 0],
+    [3000, 0],
+  ];
+  const ramp = (x: number) => Math.min(150, Math.max(0, (x - 1000) * 0.15));
+  const height = (d: Readonly<{ x: number; y: number; z: number }>) =>
+    ramp(frame.toPlane(d as never)[0]);
+
+  it('is what the ground climbs past the grade, either way along the piece', () => {
+    expect(pieceDeficit({ plane, frame }, height, 0.12)).toBeCloseTo(30, 0);
+    const back = plane.slice().reverse() as [number, number][];
+    expect(pieceDeficit({ plane: back, frame }, height, 0.12)).toBeCloseTo(30, 0);
+    expect(pieceDeficit({ plane, frame }, height, 0.15)).toBeLessThan(0.5);
   });
 });

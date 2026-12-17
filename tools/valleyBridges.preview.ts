@@ -10,7 +10,7 @@
  *   SITE=seed:lat,lon (draws the longest valley bridge within 3 km of it, its ground, design and deck, and the
  *   profile with the ground's deck, into OUT/profile.png; where none stands, the road nearest it,
  *   LINK=k to name it; WINDOW=a,b the stretch in km along the link), OUT=tools/out/wp2102/arches-a,
- *   BEFORE=dir (compares DIR's records with the ones in BEFORE, WP-2.111: valley bridges, river
+ *   LIST=1 (each unwarranted site with its measure, WP-2.112b), BEFORE=dir (compares DIR's records with the ones in BEFORE, WP-2.111: valley bridges, river
  *   bridges and tunnels per seed, the valley bridges gone and new, into OUT/compare.md and
  *   OUT/compare.json), REDECK=dir (writes align-<seed>.bin and plans-<seed>.bin into dir from DIR's
  *   plans with their decks set again by today's `crossingDeck` over their own drawn ground and
@@ -124,7 +124,7 @@ function arcOf(al: Alignments, k: number): number[] {
 function warrant(
   al: Alignments,
   site: ArchSite,
-): { depth: number; grade: number; length: number; warranted: boolean } {
+): { depth: number; grade: number; length: number; deficit: number; warranted: boolean } {
   const s = arcOf(al, site.link);
   const o = al.offsets[site.link]!;
   const n = al.offsets[site.link + 1]! - o;
@@ -146,10 +146,28 @@ function warrant(
   const grade = Math.abs(g1 - g0) / length;
   const key = CLASS_KEYS[al.cls[Math.min(site.i1, site.i0 + 1)]!];
   const max = key ? ROUTE_CLASSES[key].maxGrade : 0.1;
+  // The deficit at the class's grade (D-670) over the stretch and 2 km either side: the most by
+  // which the ground between two of its points climbs or falls more than the grade allows.
+  let k0 = l0;
+  let k1 = l1;
+  while (k0 > 0 && s[l0]! - s[k0]! < 2000) k0--;
+  while (k1 < n - 1 && s[k1]! - s[l1]! < 2000) k1++;
+  let deficit = 0;
+  let lowUp = Infinity;
+  let highDown = -Infinity;
+  for (let l = k0; l <= k1; l++) {
+    const z = al.ground[o + l]!;
+    const up = z - max * s[l]!;
+    const down = z + max * s[l]!;
+    deficit = Math.max(deficit, up - lowUp, highDown - down);
+    lowUp = Math.min(lowUp, up);
+    highDown = Math.max(highDown, down);
+  }
   return {
     depth,
     grade,
     length,
+    deficit,
     warranted: depth >= Math.max(ARCH_FILL, length / 50) || grade > max,
   };
 }
@@ -185,6 +203,7 @@ it('counts the valley bridges and their causes', () => {
     let both = 0;
     let lake = 0;
     const loose = new Set<ArchSite>();
+    const liftedSites = new Set<ArchSite>();
     let highWater = 0;
     const byLink = new Map<number, ArchSite[]>();
     for (const st of sites) {
@@ -220,6 +239,7 @@ it('counts the valley bridges and their causes', () => {
         const b = sOf[st.i1 - o]!;
         const kept = runs.some((r) => altS[r.i1]! > a && altS[r.i0]! < b);
         if (!kept) {
+          liftedSites.add(st);
           lifted++;
           if (st.span >= 300) liftedLong++;
           if (loose.has(st)) both++;
@@ -230,6 +250,18 @@ it('counts the valley bridges and their causes', () => {
     lines.push(
       `| ${seed} | ${sites.length} | ${bins.join(' | ')} | ${unwarranted} | ${lifted} | ${liftedLong} | ${both} | ${lake} | ${highWater} |`,
     );
+    // LIST=1 (WP-2.112b): each unwarranted site, its measure and whether a deck lifted it.
+    if (env.LIST === '1')
+      for (const st of loose) {
+        const w = warrant(al, st);
+        const deck = liftedSites.has(st) ? ', deck-lifted' : '';
+        console.log(
+          `  seed ${seed} link ${st.link}: ${st.span.toFixed(0)} m, ${st.height.toFixed(0)} m high; ` +
+            `the ground ${w.depth.toFixed(0)} m below the chord of ${w.length.toFixed(0)} m at ` +
+            `${(w.grade * 100).toFixed(1)}%, class ${CLASS_KEYS[al.cls[Math.min(st.i1, st.i0 + 1)]!]}, ` +
+            `${w.deficit.toFixed(0)} m of deficit at its grade within 2 km${deck}`,
+        );
+      }
     console.log(lines[lines.length - 1]);
   }
   mkdirSync(OUT, { recursive: true });

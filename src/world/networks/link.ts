@@ -56,6 +56,7 @@ import {
 import type { EarthworkLimits, Structure } from './alignment';
 import { linkProfile } from './profile';
 import { gnomonic, routePiece } from './pieces';
+import type { RoutedPiece } from './pieces';
 import { Noise3 } from '../../core/noise';
 import { rng } from '../../core/rng';
 import type { WorldSeed } from '../../core/rng';
@@ -136,6 +137,13 @@ export const LINK_TUNING = {
   greed: 1.5,
   /** Thinning tolerances (m). */
   tolerance: { plan: 1, profile: 0.25 },
+  /**
+   * The deficit check on a road's routed piece (D-670, WP-2.112b): a piece whose corner line
+   * holds more than `limit` m of deficit at its class's grade (`pieceDeficit`, read every
+   * `step` m) is routed again with the class's `maxOver` at `maxOver`, then by the next class
+   * in its fallback list; the first route stands if none comes within the limit.
+   */
+  deficit: { limit: 25, maxOver: 1.5, step: 10 },
 };
 
 /** The band half-width (m) for a piece of chord `chord` m, by class. */
@@ -341,9 +349,56 @@ export interface LinkPlan {
   crossings: PlannedCrossing[];
   fellBack: number;
   forcedPieces: number;
+  /**
+   * Road pieces whose first route held more deficit than `LINK_TUNING.deficit.limit`, and of
+   * them those a stricter search or a fallback class routed within it (D-670).
+   */
+  deficitPieces?: number;
+  rerouted?: number;
   unrouted: number;
   violations: number;
   expansions: number;
+}
+
+/**
+ * The deficit of a routed piece's corner line at grade `g` (m/m), over `height` read every
+ * `step` m along it (D-670): the most by which the ground between two points of the line climbs
+ * (or falls) more than the grade allows over the length between them. A profile held to the
+ * grade must take it as fill below and cut above; past ARCH_FILL the fill is arches.
+ */
+export function pieceDeficit(
+  piece: Pick<RoutedPiece, 'plane' | 'frame'>,
+  height: (d: Readonly<Vec3d>) => number,
+  g: number,
+  step = LINK_TUNING.deficit.step,
+): number {
+  let best = 0;
+  let lowUp = Infinity;
+  let highDown = -Infinity;
+  let s = 0;
+  const at = new Vec3d();
+  const { plane, frame } = piece;
+  const visit = (x: number, y: number, sk: number) => {
+    const z = height(frame.toSphere(x, y, at));
+    const up = z - g * sk;
+    const down = z + g * sk;
+    best = Math.max(best, up - lowUp, highDown - down);
+    lowUp = Math.min(lowUp, up);
+    highDown = Math.max(highDown, down);
+  };
+  if (plane.length) visit(plane[0]![0], plane[0]![1], 0);
+  for (let i = 1; i < plane.length; i++) {
+    const [x0, y0] = plane[i - 1]!;
+    const [x1, y1] = plane[i]!;
+    const L = Math.hypot(x1 - x0, y1 - y0);
+    const n = Math.max(1, Math.ceil(L / step));
+    for (let k = 1; k <= n; k++) {
+      const t = k / n;
+      visit(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, s + L * t);
+    }
+    s += L;
+  }
+  return best;
 }
 
 /** Aligns link `task` over `ground` (or a height function) on a planet of `radius` m. */
@@ -375,6 +430,8 @@ export function planLink(
   let fellBack = 0;
   let unrouted = 0;
   let forced = 0;
+  let deficitRoutes = 0;
+  let deficitPieces = 0;
   let expansions = 0;
   for (let p = 0; p + 1 < anchors.length; p++) {
     const a = anchors[p]!;
@@ -396,7 +453,13 @@ export function planLink(
     let r: ReturnType<typeof routePiece> = null;
     let code = CLASS_KEYS.indexOf(task.cls);
     let isForced = false;
+    // The first route found whose line holds more deficit than the limit (D-670): it stands if
+    // neither a stricter search nor a fallback class comes within the limit. A road's only;
+    // a path follows the ground.
+    const checked = task.network === NETWORK.Road;
+    let first: { r: RoutedPiece; c: number } | null = null;
     for (let c = 0; c <= classes.length && !r; c++) {
+      if (c === classes.length && first) break;
       const key = classes[Math.min(c, classes.length - 1)]!;
       // The ground's costs and the crossings, by the class at hand: the
       // canopy a footpath shuns (`GROUND_TUNING`), the stream it wades on
@@ -422,23 +485,53 @@ export function planLink(
             return cr ? crossingCost(key, cr) : 0;
           }
         : undefined;
-      r = routePiece(a, b, height, radius, {
-        cls: ROUTE_CLASSES[key],
-        spacing: ROUTE_SPACING[key],
-        band: bandFor(key, chord),
-        maxExpansions: LINK_TUNING.maxExpansions,
-        relax: LINK_TUNING.relax,
-        greed: LINK_TUNING.greed,
-        anyGrade: c === classes.length,
-        factor,
-        extra,
-      });
+      const routeAs = (cls: (typeof ROUTE_CLASSES)[ClassKey]) =>
+        routePiece(a, b, height, radius, {
+          cls,
+          spacing: ROUTE_SPACING[key],
+          band: bandFor(key, chord),
+          maxExpansions: LINK_TUNING.maxExpansions,
+          relax: LINK_TUNING.relax,
+          greed: LINK_TUNING.greed,
+          anyGrade: c === classes.length,
+          factor,
+          extra,
+        });
+      r = routeAs(ROUTE_CLASSES[key]);
+      if (r && checked && c < classes.length) {
+        const { limit, maxOver } = LINK_TUNING.deficit;
+        const g = ROUTE_CLASSES[key].maxGrade * GRADE_HOLD;
+        if (pieceDeficit(r, height, g) > limit) {
+          expansions += r.expansions;
+          if (!first) deficitPieces++;
+          first ??= { r, c };
+          const again =
+            maxOver < ROUTE_CLASSES[key].maxOver
+              ? routeAs({ ...ROUTE_CLASSES[key], maxOver })
+              : null;
+          if (again) expansions += again.expansions;
+          r = again && pieceDeficit(again, height, g) <= limit ? again : null;
+          if (r) {
+            code = CLASS_KEYS.indexOf(key);
+            if (c > 0) fellBack++;
+            deficitRoutes++;
+          }
+          continue;
+        }
+      }
       if (!r) continue;
       expansions += r.expansions;
       code = CLASS_KEYS.indexOf(key);
       isForced = c === classes.length;
       if (isForced) forced++;
       else if (c > 0) fellBack++;
+      if (first) deficitRoutes++;
+    }
+    if (!r && first) {
+      // Nothing came within the limit: the first route stands.
+      r = first.r;
+      code = CLASS_KEYS.indexOf(classes[first.c]!);
+      if (first.c > 0) fellBack++;
     }
     if (r && rivers)
       for (let i = 1; i < r.plane.length; i++) {
@@ -609,6 +702,8 @@ export function planLink(
     crossings,
     fellBack,
     forcedPieces: forced,
+    deficitPieces,
+    rerouted: deficitRoutes,
     unrouted,
     violations,
     expansions,

@@ -60,6 +60,13 @@ export const PROFILE = {
    * the whole of a link's Newton steps for every pass (0: the whole link every time).
    */
   window: 3000,
+  /**
+   * The window grows over the stretch the last design held (D-670, WP-2.112b): past its
+   * `window` m it reaches on while the design runs at its grade bound or stands more than this
+   * (m) off the ground, so a bore's change reaches the whole climb whose fill or cut it moves,
+   * not the 3 km round it.
+   */
+  held: 10,
 };
 
 /** What the profile asks of a point: its class's figures and its grade bound. */
@@ -404,21 +411,31 @@ export function linkProfile(p: LinkProfileProblem): LinkProfile {
   let grade: number[] = [];
   let solved: Uint8Array | null = null;
   const solve = (m: Uint8Array) => {
+    const bound = grade;
     grade = Array.from(p.grade, (g, i) => (m[i] ? Math.max(g, TUNNEL_GRADE) : g));
     // The stretches to design: the whole link the first time, then the windows round the
     // points whose bore changed since the last design (PROFILE.window).
     const spans: [number, number][] = [];
+    // The last design holds segment j (j to j + 1) where it runs at the segment's bound, or
+    // either end stands off the ground (PROFILE.held): the bound in force at that design.
+    const held = (j: number) =>
+      Math.abs(design[j + 1]! - design[j]!) >=
+        (1 - 1e-3) * Math.min(bound[j]!, bound[j + 1]!) * (s[j + 1]! - s[j]!) ||
+      Math.abs(design[j]! - ground[j]!) > PROFILE.held ||
+      Math.abs(design[j + 1]! - ground[j + 1]!) > PROFILE.held;
     if (!solved || !PROFILE.window) spans.push([0, n - 1]);
     else
       for (let i = 0; i < n; i++) {
         if (m[i] === solved[i]) continue;
         let a = i;
         let b = i;
-        while (a > 0 && s[i]! - s[a]! < PROFILE.window) a--;
-        while (b < n - 1 && s[b]! - s[i]! < PROFILE.window) b++;
+        while (a > 0 && (s[i]! - s[a]! < PROFILE.window || held(a - 1))) a--;
+        while (b < n - 1 && (s[b]! - s[i]! < PROFILE.window || held(b))) b++;
         const last = spans[spans.length - 1];
-        if (last && a <= last[1]) last[1] = Math.max(last[1], b);
-        else spans.push([a, b]);
+        if (last && a <= last[1]) {
+          last[0] = Math.min(last[0], a);
+          last[1] = Math.max(last[1], b);
+        } else spans.push([a, b]);
       }
     // A window whose held ends the bound cannot join (a bore opened on a long climb) would
     // break it: the whole link then.
