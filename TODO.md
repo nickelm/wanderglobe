@@ -238,6 +238,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 
 ## Known Gaps
 
+- [ ] **Many more footpaths** (Niklas, 2026-12-17, at WP-2.112's handover): footpaths should crisscross the landscape, far denser than today's (a twentieth of P-016's target in the settled lowlands), without long waits at generation. A proposal to come: the topology eager in the graph and the capillaries' geometry lazily per region near the player (the zone tier), a path edits no ground.
 - [ ] **Strong contrast in basalt cuttings** (Niklas, 2026-12-16, at WP-2.102a's sign-off): some cuts into basalt show a very strong contrast between the ground and the rock face; it could be subtler, with moss, a blend at the cut's edge or similar. Later, as its own package.
 - [ ] **Rivers to be reworked** (Niklas, 2026-12-16): the carving and the sizes (big rivers and small streams) need rework; parked for the water discussion before phase 3.
 - [ ] **The saga stills are not measurable by the art loop** (D-650, 2026-12-16): `tools/saga.preview.ts` writes no depth or sky sidecars, and the measure runner reads only shots with a depth sidecar — the "plus saga stills" of D-605 waits on the saga tool writing them (WP-2.110e takes it up).

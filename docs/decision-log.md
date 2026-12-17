@@ -4472,24 +4472,26 @@ Of the four seeds' 174, 180, 174 and 177 road crossings, 51, 64, 69 and 49 decks
 
 **Measured** (seeds 1983, 4, 7 and 27 aligned through the whole stage on lavapipe, roads only, the before generator 32's records of WP-2.111; `tools/valleyBridges.preview.ts` with `BEFORE=`; `tools/out/wp2112/`):
 
-| seed 1983 / 4 / 7 / 27 | generator 32 (level 5) | (a) data and detail | (b) data alone (built) |
-| --- | --- | --- | --- |
-| valley bridges | 75 / 142 / 103 / 31 | 49 / 45 / 43 / 34 | 37 / 57 / 65 / 36 |
-| their km | 7.0 / 15.5 / 19.6 / 6.9 | 6.2 / 6.3 / 16.2 / 7.7 | 12.5 / 11.7 / 14.8 / 11.4 |
-| of them unwarranted (D-660's measure) | 6 / 11 / 9 / 2 | 22 / 17 / 15 / 7 | 8 / 28 / 24 / 7 |
-| tunnels | 115 / 132 / 91 / 30 | 33 / 64 / 32 / 28 | 44 / 69 / 55 / 19 |
-| their km | 25.3 / 36.0 / 19.9 / 4.8 | 14.6 / 17.7 / 10.5 / 6.2 | 10.9 / 29.7 / 16.5 / 4.2 |
-| causeway km | 325 / 373 / 331 / 319 | 107 / 128 / 119 / 100 | 103 / 150 / 139 / 104 |
-| km cut or filled over 30 m | 2.1 / 3.9 / 2.8 / 1.7 | 0.3 / 0.9 / 0.7 / 0.8 | 0.6 / 0.6 / 1.3 / 0.3 |
-| pieces by a fallback class; forced | 6, 3 / 11, 3 / 9, 3 / 2, 0 | 9, 3 / 19, 10 / 13, 4 / 4, 0 | 10, 3 / 16, 6 / 9, 5 / 4, 0 |
-| road km | 21,621 / 21,536 / 17,928 / 22,939 | 21,793 / 21,673 / 18,078 / 23,095 | 21,771 / 21,750 / 18,115 / 23,112 |
-| routing and profile on one core (s, two runs sharing four cores) | — | 704 / 829 / 652 / 746 | 239 / 266 / 226 / 240 |
+| seed 1983 / 4 / 7 / 27                                           | generator 32 (level 5)            | (a) data and detail               | (b) data alone (built)            |
+| ---------------------------------------------------------------- | --------------------------------- | --------------------------------- | --------------------------------- |
+| valley bridges                                                   | 75 / 142 / 103 / 31               | 49 / 45 / 43 / 34                 | 37 / 57 / 65 / 36                 |
+| their km                                                         | 7.0 / 15.5 / 19.6 / 6.9           | 6.2 / 6.3 / 16.2 / 7.7            | 12.5 / 11.7 / 14.8 / 11.4         |
+| of them unwarranted (D-660's measure)                            | 6 / 11 / 9 / 2                    | 22 / 17 / 15 / 7                  | 8 / 28 / 24 / 7                   |
+| tunnels                                                          | 115 / 132 / 91 / 30               | 33 / 64 / 32 / 28                 | 44 / 69 / 55 / 19                 |
+| their km                                                         | 25.3 / 36.0 / 19.9 / 4.8          | 14.6 / 17.7 / 10.5 / 6.2          | 10.9 / 29.7 / 16.5 / 4.2          |
+| causeway km                                                      | 325 / 373 / 331 / 319             | 107 / 128 / 119 / 100             | 103 / 150 / 139 / 104             |
+| km cut or filled over 30 m                                       | 2.1 / 3.9 / 2.8 / 1.7             | 0.3 / 0.9 / 0.7 / 0.8             | 0.6 / 0.6 / 1.3 / 0.3             |
+| pieces by a fallback class; forced                               | 6, 3 / 11, 3 / 9, 3 / 2, 0        | 9, 3 / 19, 10 / 13, 4 / 4, 0      | 10, 3 / 16, 6 / 9, 5 / 4, 0       |
+| road km                                                          | 21,621 / 21,536 / 17,928 / 22,939 | 21,793 / 21,673 / 18,078 / 23,095 | 21,771 / 21,750 / 18,115 / 23,112 |
+| routing and profile on one core (s, two runs sharing four cores) | —                                 | 704 / 829 / 652 / 746             | 239 / 266 / 226 / 240             |
 
 The stage alone on lavapipe (seed 1983, roads only, one core, `tools/out/wp2112/timing/`): 404.7 s before, 527.7 s after (×1.30); the GPU's tiles 327.9 s before (1,261 level-5 and 2,080 data tiles) and 312.6 s after (3,393 data tiles: the bands' replace the level-5 ones, the profile's are among them); the routing and the profile 77 s before and 215 s after, the router about 3.6 times its CPU (the rougher ground's searches and more of them, 10 pieces by a fallback class against 6), the profile's ground 22.6 s against 16.1 s. Not measured on the G14, whose 61.3 s stage also routes the paths (about 6,500 of its 7,344 links, unchanged). Every road's line changes (all 850, 815, 753 and 895 links). Both variants cut the earthworks the profile must answer with by about two thirds (causeways) and the tunnels by half or more, and halve the valley bridges, since the router now sees the valleys and spurs it threads; neither raises a road on the ground past its class's grade. The detail costs the router about three times the CPU of the data alone (five Catmull-Rom reads and two noise octaves per lattice node against one read; 3.5 µs against 0.6 µs a lookup) and leaves more pieces forced (17 against 14), for fewer bridge km (36 against 50) and about as many unwarranted bridges (61 against 67, against 28 before). The data alone draws two long valley bridges the detail does not, seed 1983's link 259 (9.7 km, 173 m high, on a forced climb, D-670) and seed 27's link 206 (1.8 km); both have seed 7's link 483 (6.0 km). Seed 7's `arches-a` (link 474, 5.3 km and 152 m high) is gone in both, its road on the ground with a few short arches under 130 m; seed 4's `arches-a` (link 17, 2.6 km and 200 m high) is gone in both, the data alone leaving 614 m of arches 45 m high in its place.
 
 **Options.** (a) The drawn ground with the render detail: the plan's ground is the profile's to the bit; about three times the router's CPU. (b) The level-6 data alone (built): the plan's ground is the profile's within the detail's few meters; the router's cost about that of the level-5 relief per lookup, the stage's GPU work about the same tiles as before (the band's data tiles replace the level-5 tiles, the profile's are among them). (c) Back to the level-5 relief (D-667's (c)).
 
 **Recommendation.** (b): the quality of (a) and (b) is of a kind, both carry D-670's arches, and (a)'s routing cost is the larger part of the stage on a slow machine. The paths to follow the roads onto the data tiles with the footpath work, not here.
+
+_Measured 2026-12-17 on the G14 (Niklas), seed 1983 at generator 33:_ the alignment 7,344 links, 45,204 km in 65.0 s on 8 workers against 61.3 s at generator 32 (WP-2.111), +6%; the roads' data tiles 19.4 s, routing not overlapped 19.1 s, the paths' level-5 tiles 16.8 s; the seams 80 of 80 portals in 3.5 s; the world in 119.7 s against 120.4 s.
 
 ### D-670 · 2026-12-16 · open · Valley bridges on climbs steeper than the class, and seed 27's hanging lake
 
