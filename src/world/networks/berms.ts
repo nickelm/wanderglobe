@@ -50,6 +50,9 @@ export const BERM = {
   sideSlope: 0.1,
   /** The highest berm (m); more spoil widens its top. */
   hMax: 6,
+  /** The widest top's half-width (m): spoil beyond a berm this wide is hauled to the fills
+   * (counted as kept by the road, not drawn). */
+  topMax: 12,
   /** The steepest repose of spoil (tan 35°, D-547). */
   reposeCap: Math.tan((35 * Math.PI) / 180),
   /** The gentlest flank relative to the ground (m/m): spoil on a slope steeper than its repose
@@ -73,6 +76,9 @@ export const BERM = {
   maxBank: 60,
   /** The berm keeps off the inside of a bend whose radius is under its outer edge × this. */
   bend: 1.6,
+  /** The sharpest turn of a berm's centerline between two of its points (rad): a berm is cut
+   * where it would turn more or double back. */
+  turn: (30 * Math.PI) / 180,
 } as const;
 
 /**
@@ -353,14 +359,16 @@ export function corridorBerms(
       const T = new Float64Array(n);
       const tan = new Float64Array(n);
       const off = new Float64Array(n);
-      const shape = (i: number, area: number) => {
+      const shape = (i: number, raw: number) => {
+        // The running sums leave a rounding's worth below zero where there is no spoil.
+        const area = Math.max(0, raw);
         const tn = Math.max(BERM.tanMin, tanS[i]! - slope[i]!);
         // The least top: the crest's rounding (`moundArea`'s closed form holds from it on).
         let h = Math.sqrt((area * tn) / (2 * BERM_SHAPE.round + MOUND_FLANKS));
         let t = (BERM_SHAPE.round * h) / tn;
         if (h > BERM.hMax) {
           h = BERM.hMax;
-          t = (area - (MOUND_FLANKS * h * h) / tn) / (2 * h);
+          t = Math.min(BERM.topMax, (area - (MOUND_FLANKS * h * h) / tn) / (2 * h));
         }
         H[i] = h;
         T[i] = t;
@@ -395,89 +403,144 @@ export function corridorBerms(
         const outer = off[i]! + T[i]! + ((1 + BERM_SHAPE.round) * H[i]!) / tan[i]!;
         if (outer * BERM.bend > rho) A[i] = 0;
       }
-      // Runs of enough spoil, each with one point of none at either end.
-      let i = 0;
-      while (i < n) {
-        if (!(A[i]! >= BERM.minArea)) {
-          i++;
-          continue;
+      // Runs of enough spoil, each with one point of none at either end. A run whose centerline
+      // turns sharply or doubles back (the offset of a tight bend's inside, a berm's width
+      // changing fast) is cut there and laid out again (BERM.turn).
+      const side_: BermEdit[] = [];
+      let sideCast = 0;
+      for (let pass = 0; pass < 6; pass++) {
+        side_.length = 0;
+        sideCast = 0;
+        let cut = false;
+        let i = 0;
+        while (i < n) {
+          if (!(A[i]! >= BERM.minArea)) {
+            i++;
+            continue;
+          }
+          let j = i;
+          while (j < n && A[j]! >= BERM.minArea) j++;
+          const a = Math.max(0, i - 1);
+          const b = Math.min(n - 1, j);
+          if (st[b]! - st[a]! >= BERM.minRun && b - a >= 2) {
+            const m = b - a + 1;
+            const points = new Float64Array(m * 3);
+            const height = new Float64Array(m);
+            const top = new Float64Array(m);
+            const tanOut = new Float64Array(m);
+            const area = new Float64Array(m);
+            // The berm's centerline, then its sections on it: the road's spoil per m of road, over
+            // the berm's length per m of road there.
+            for (let k = 0; k < m; k++) {
+              // The ends stand where their neighbor does, so a berm's foot does not kink in.
+              const e = a + k;
+              const o = off[k === 0 ? a + 1 : k === m - 1 ? b - 1 : e]!;
+              q.copy(pts[e]!)
+                .addScaled(left[e]!, (sign * o) / R)
+                .normalize();
+              points.set([q.x, q.y, q.z], k * 3);
+            }
+            let sharp = false;
+            for (let k = 1; k + 1 < m; k++) {
+              const e = a + k;
+              p.set(points[k * 3 - 3]!, points[k * 3 - 2]!, points[k * 3 - 1]!);
+              q.set(points[k * 3]!, points[k * 3 + 1]!, points[k * 3 + 2]!);
+              r.set(points[k * 3 + 3]!, points[k * 3 + 4]!, points[k * 3 + 5]!);
+              const d1 = q.clone().sub(p);
+              const d2 = r.clone().sub(q);
+              const u = pts[e + 1]!.clone().sub(pts[e - 1]!);
+              const back = d1.dot(u) <= 0 || d2.dot(u) <= 0;
+              const l = d1.length() * d2.length();
+              if (back || (l > 0 && d1.dot(d2) < Math.cos(BERM.turn) * l)) {
+                A[e] = 0;
+                if (back) {
+                  A[e - 1] = 0;
+                  A[e + 1] = 0;
+                }
+                sharp = true;
+              }
+            }
+            if (sharp) {
+              cut = true;
+              i = j;
+              continue;
+            }
+            const bs = new Float64Array(m);
+            for (let k = 1; k < m; k++) {
+              r.set(points[k * 3]!, points[k * 3 + 1]!, points[k * 3 + 2]!);
+              p.set(points[(k - 1) * 3]!, points[(k - 1) * 3 + 1]!, points[(k - 1) * 3 + 2]!);
+              bs[k] = bs[k - 1]! + r.distanceTo(p) * R;
+            }
+            let spoilOf = 0;
+            const rockVol = new Map<number, number>();
+            for (let k = 0; k < m; k++) {
+              const e = a + k;
+              const k0 = Math.max(0, k - 1);
+              const k1 = Math.min(m - 1, k + 1);
+              const ratio =
+                bs[k1]! > bs[k0]!
+                  ? Math.min(2, Math.max(0.5, (st[a + k1]! - st[a + k0]!) / (bs[k1]! - bs[k0]!)))
+                  : 1;
+              const spoilHere = e === a || e === b ? 0 : A[e]!;
+              shape(e, spoilHere * ratio);
+              // Its ends fall at the repose too: no point higher than the repose times its
+              // distance along the berm to the nearer end (the rest stays with the road).
+              const cap = tan[e]! * Math.min(bs[k]!, bs[m - 1]! - bs[k]!);
+              if (H[e]! > cap)
+                shape(e, moundArea(cap, (BERM_SHAPE.round * cap) / tan[e]!, tan[e]!));
+              height[k] = spoilHere > 0 ? H[e]! : 0;
+              top[k] = spoilHere > 0 ? T[e]! : 0;
+              tanOut[k] = tan[k === 0 ? a + 1 : k === m - 1 ? b - 1 : e]!;
+              area[k] = spoilHere > 0 ? moundArea(height[k]!, top[k]!, tanOut[k]!) : 0;
+              const ds = (st[a + k1]! - st[a + k0]!) / 2;
+              spoilOf += spoilHere * ds;
+              rockVol.set(rockOf[e]!, (rockVol.get(rockOf[e]!) ?? 0) + spoilHere * ds);
+            }
+            // What its records draw: each segment's sections (interpolated as the stack does) by
+            // Simpson's rule over eight steps, on its length.
+            let volume = 0;
+            for (let k = 0; k + 1 < m; k++) {
+              let sum = 0;
+              for (let u = 0; u <= 8; u++) {
+                const f = u / 8;
+                const w = u === 0 || u === 8 ? 1 : u % 2 === 1 ? 4 : 2;
+                sum +=
+                  w *
+                  moundArea(
+                    height[k]! + (height[k + 1]! - height[k]!) * f,
+                    top[k]! + (top[k + 1]! - top[k]!) * f,
+                    tanOut[k]! + (tanOut[k + 1]! - tanOut[k]!) * f,
+                  );
+              }
+              volume += ((bs[k + 1]! - bs[k]!) * sum) / 24;
+            }
+            let reach = 0;
+            for (let k = 0; k < m; k++)
+              if (height[k]! > 0)
+                reach = Math.max(reach, ((1 + BERM_SHAPE.round) * height[k]!) / tanOut[k]!);
+            let rock = RockKind.None as number;
+            let best = -1;
+            for (const [kind, v] of rockVol) if (v > best) [best, rock] = [v, kind];
+            side_.push({
+              points,
+              height,
+              top,
+              tan: tanOut,
+              area,
+              reach: reach + 0.5,
+              volume,
+              spoil: spoilOf,
+              rock,
+              source: { link: c.source.link, first: c.source.first + a, side: sign as 1 | -1 },
+            });
+            sideCast += volume;
+          }
+          i = j;
         }
-        let j = i;
-        while (j < n && A[j]! >= BERM.minArea) j++;
-        const a = Math.max(0, i - 1);
-        const b = Math.min(n - 1, j);
-        if (st[b]! - st[a]! >= BERM.minRun && b - a >= 2) {
-          const m = b - a + 1;
-          const points = new Float64Array(m * 3);
-          const height = new Float64Array(m);
-          const top = new Float64Array(m);
-          const tanOut = new Float64Array(m);
-          const area = new Float64Array(m);
-          // The berm's centerline, then its sections on it: the road's spoil per m of road, over
-          // the berm's length per m of road there.
-          for (let k = 0; k < m; k++) {
-            const e = a + k;
-            q.copy(pts[e]!)
-              .addScaled(left[e]!, (sign * off[e]!) / R)
-              .normalize();
-            points.set([q.x, q.y, q.z], k * 3);
-          }
-          const bs = new Float64Array(m);
-          for (let k = 1; k < m; k++) {
-            r.set(points[k * 3]!, points[k * 3 + 1]!, points[k * 3 + 2]!);
-            p.set(points[(k - 1) * 3]!, points[(k - 1) * 3 + 1]!, points[(k - 1) * 3 + 2]!);
-            bs[k] = bs[k - 1]! + r.distanceTo(p) * R;
-          }
-          let spoilOf = 0;
-          const rockVol = new Map<number, number>();
-          for (let k = 0; k < m; k++) {
-            const e = a + k;
-            const k0 = Math.max(0, k - 1);
-            const k1 = Math.min(m - 1, k + 1);
-            const ratio = bs[k1]! > bs[k0]! ? (st[a + k1]! - st[a + k0]!) / (bs[k1]! - bs[k0]!) : 1;
-            const spoilHere = e === a || e === b ? 0 : A[e]!;
-            shape(e, spoilHere * ratio);
-            height[k] = spoilHere > 0 ? H[e]! : 0;
-            top[k] = spoilHere > 0 ? T[e]! : 0;
-            tanOut[k] = tan[e]!;
-            area[k] = spoilHere > 0 ? moundArea(height[k]!, top[k]!, tanOut[k]!) : 0;
-            const ds = (st[a + k1]! - st[a + k0]!) / 2;
-            spoilOf += spoilHere * ds;
-            rockVol.set(rockOf[e]!, (rockVol.get(rockOf[e]!) ?? 0) + spoilHere * ds);
-          }
-          // What its records draw: each segment's sections by Simpson's rule, on its length.
-          let volume = 0;
-          for (let k = 0; k + 1 < m; k++) {
-            const mid = moundArea(
-              (height[k]! + height[k + 1]!) / 2,
-              (top[k]! + top[k + 1]!) / 2,
-              (tanOut[k]! + tanOut[k + 1]!) / 2,
-            );
-            volume += ((bs[k + 1]! - bs[k]!) * (area[k]! + 4 * mid + area[k + 1]!)) / 6;
-          }
-          let reach = 0;
-          for (let k = 0; k < m; k++)
-            if (height[k]! > 0)
-              reach = Math.max(reach, ((1 + BERM_SHAPE.round) * height[k]!) / tanOut[k]!);
-          let rock = RockKind.None as number;
-          let best = -1;
-          for (const [kind, v] of rockVol) if (v > best) [best, rock] = [v, kind];
-          berms.push({
-            points,
-            height,
-            top,
-            tan: tanOut,
-            area,
-            reach: reach + 0.5,
-            volume,
-            spoil: spoilOf,
-            rock,
-            source: { link: c.source.link, first: c.source.first + a, side: sign as 1 | -1 },
-          });
-          runCast += volume;
-        }
-        i = j;
+        if (!cut) break;
       }
+      berms.push(...side_);
+      runCast += sideCast;
     }
     stats.cast += runCast;
     stats.kept += Math.max(0, runSpoil - runCast);
@@ -499,14 +562,15 @@ export function alignmentBerms(
 
 /**
  * The volume balance of one berm (P-043, D-547): the raise its edit draws, integrated over a
- * `step` m raster of its footprint on level ground (the stack's own evaluation of its records,
+ * raster of its footprint on level ground (at most `largest` m, a sixth of its narrowest half-width
+ * for a narrow one; the stack's own evaluation of its records,
  * the CPU twin's), against the spoil it was given. `ratio` is drawn / given.
  */
 export function bermBalance(
   b: BermEdit,
   radius: number,
-  step = 1,
-): { drawn: number; given: number; ratio: number; cells: number } {
+  largest = 1,
+): { drawn: number; given: number; ratio: number; cells: number; step: number } {
   const edits = new TerrainEdits({ radius, berms: [b] });
   const n = b.height.length;
   const mid = new Vec3d(
@@ -523,7 +587,14 @@ export function bermBalance(
   }
   // The cells within each segment's reach, once each.
   let wide = 0;
-  for (let i = 0; i < n; i++) wide = Math.max(wide, b.top[i]!);
+  let narrow = Infinity;
+  for (let i = 0; i < n; i++) {
+    wide = Math.max(wide, b.top[i]!);
+    if (b.height[i]! > 0)
+      narrow = Math.min(narrow, b.top[i]! + ((1 + BERM_SHAPE.round) * b.height[i]!) / b.tan[i]!);
+  }
+  // The raster: `largest` m, finer for a narrow berm (a sixth of its narrowest half-width).
+  const step = Math.min(largest, Math.max(0.25, narrow / 6));
   const far = wide + b.reach + 2 * step;
   const cells = new Set<string>();
   for (let i = 0; i + 1 < n; i++) {
@@ -556,7 +627,13 @@ export function bermBalance(
     const k = 1 + (px * px + py * py) / (radius * radius);
     drawn += (edits.apply(d, base) - base) * step * step * Math.pow(k, -1.5);
   }
-  return { drawn, given: b.volume, ratio: b.volume > 0 ? drawn / b.volume : 1, cells: cells.size };
+  return {
+    drawn,
+    given: b.volume,
+    ratio: b.volume > 0 ? drawn / b.volume : 1,
+    cells: cells.size,
+    step,
+  };
 }
 
 /** One line of what the bake found, for the console and the tools. */

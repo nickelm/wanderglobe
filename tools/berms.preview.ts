@@ -6,12 +6,13 @@
  *
  * Env: SEEDS (1983,4,7,27), ALIGN_DIR (tools/out/wp2103/after: align-<seed>.bin, records of
  *   generator 35 with the ground beside the roads), GRES, STEP (2: the balance's raster, m),
- *   SURFACE_STEP (3: the final surface's raster, m; 0 skips it), OUT (tools/out/wp2103),
+ *   SURFACE_STEP (3: the final surface's raster, m; 0 skips it), SURFACE_EVERY
+ *   (25: every how manyth berm the final surface measures), OUT (tools/out/wp2103),
  *   VIEWS_SEED (1983: the seed whose berms get review views).
  *
  * Measured per berm:
  * - **the balance** (`bermBalance`): its raise drawn by the stack's CPU twin on level ground,
- *   integrated over a STEP m raster of its footprint, against the volume its records hold;
+ *   integrated over a raster of at most STEP m (finer for a narrow berm) of its footprint, against the volume its records hold;
  *   D-547's bound is 2%;
  * - **the bake's share**: its volume against the spoil of its road's stations (its tapered ends
  *   leave a share with the road);
@@ -80,6 +81,7 @@ it('measures the berms', async () => {
   const outDir = env.OUT ?? join(import.meta.dirname!, 'out', 'wp2103');
   const step = Number(env.STEP ?? 2);
   const surfaceStep = Number(env.SURFACE_STEP ?? 3);
+  const surfaceEvery = Number(env.SURFACE_EVERY ?? 25);
   const viewsSeed = env.VIEWS_SEED ?? '1983';
   mkdirSync(outDir, { recursive: true });
   const gpu = await testGpu();
@@ -119,7 +121,7 @@ it('measures the berms', async () => {
     }
     const over = ratios.filter((r) => Math.abs(r - 1) > 0.02).length;
     say(
-      `\nBalance (drawn / held, ${step} m raster): ${berms.length} berms, median ${pct(ratios, 0.5).toFixed(4)}, ` +
+      `\nBalance (drawn / held, a raster of at most ${step} m): ${berms.length} berms, median ${pct(ratios, 0.5).toFixed(4)}, ` +
         `5% ${pct(ratios, 0.05).toFixed(4)}, 95% ${pct(ratios, 0.95).toFixed(4)}, worst ${worst.ratio.toFixed(4)} ` +
         `(berm ${worst.at}), ${over} beyond 2%; in ${((performance.now() - t0) / 1000).toFixed(1)} s`,
     );
@@ -188,7 +190,8 @@ it('measures the berms', async () => {
       const ground = globalMapSampler(global.height, global.n);
       const kept: number[] = [];
       const d = new Vec3d();
-      for (const b of berms) {
+      for (let bi = 0; bi < berms.length; bi += surfaceEvery) {
+        const b = berms[bi]!;
         const n = b.height.length;
         const mid = new Vec3d(
           b.points[Math.floor(n / 2) * 3]!,
@@ -237,7 +240,7 @@ it('measures the berms', async () => {
         kept.push(b.volume > 0 ? v / b.volume : 1);
       }
       say(
-        `On the final surface (the grid's ground, every edit, ${surfaceStep} m): kept median ${pct(kept, 0.5).toFixed(3)}, ` +
+        `On the final surface (the grid's ground, every edit, ${surfaceStep} m, every ${surfaceEvery}th berm): kept median ${pct(kept, 0.5).toFixed(3)}, ` +
           `10% ${pct(kept, 0.1).toFixed(3)}, 90% ${pct(kept, 0.9).toFixed(3)}; ${kept.filter((k) => k < 0.9).length} keep under 90% ` +
           `(rivers, lakes, the sea, other roads); in ${((performance.now() - t1) / 1000).toFixed(1)} s`,
       );
