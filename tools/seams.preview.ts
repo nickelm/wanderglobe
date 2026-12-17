@@ -10,7 +10,8 @@
  *
  * Env: SEEDS (1983,4,7,27), ALIGN_DIR (tools/out/wp293a/after: align-<seed>.v8, WP-2.93a's
  *   records, as WP-2.95's reports read), GRES, OUT (tools/out/wp296/seams), PORTALS (a list of
- *   portal numbers, 2 × tunnel + end; all by default), CARVE=0 (the plain banks).
+ *   portal numbers, 2 × tunnel + end; all by default), CARVE=0 (the plain banks), BERMS=0 (no
+ *   berms, WP-2.103).
  *
  * Measured per portal, after the storage round trip (float32 offsets in the anchor's frame):
  * - the surface: |height of the vertex − the final surface under it| (m);
@@ -44,6 +45,7 @@ import type { Seam } from '../src/world/edits/seams';
 import { TileSynthesizer } from '../src/world/gpu/tileSynth';
 import { alignmentCorridors, mouthTerraform } from '../src/world/networks/alignments';
 import type { Alignments } from '../src/world/networks/alignments';
+import { alignmentBerms } from '../src/world/networks/berms';
 import {
   boreHolds,
   portalSeam,
@@ -128,10 +130,13 @@ it(
       const records = tunnelRecords(al);
       const geology = env.CARVE === '0' ? null : (global.geology ?? null);
       // The one height function as the app builds it (src/app/main.ts, `editsOf`).
+      const corridors = alignmentCorridors(al, params.seed, geology);
       const edits = terrainEditsFor({
         radius: R,
         channels: riverIndex,
-        corridors: alignmentCorridors(al, params.seed, geology),
+        corridors,
+        // The roads' berms (WP-2.103); BERMS=0 leaves them out.
+        berms: env.BERMS === '0' ? [] : alignmentBerms(al, corridors, geology).berms,
         mouths: mouthTerraform(al),
         bores: boreHolds(records),
         interiors: tunnelInteriors(records, R),

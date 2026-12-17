@@ -99,6 +99,8 @@
  *        REVIEW=<package> writes each view rendered as a review place of the app's Places list
  *          into src/data/reviewPlaces.json (REVIEW_FILE, REVIEW_NAMES, REVIEW_DATE; D-643,
  *          src/app/reviewPlaces.ts), from the eye the frame was drawn from,
+ *        VIEWS=berms frames the berms' review views of BERM_VIEWS (tools/berms.preview.ts, WP-2.103),
+ *          BERMS=0 leaves the roads' berms out,
  *        VIEWS=cam with CAM=lat,lon,altitude,heading,pitch,fov (degrees and m, the app's `cam=`
  *          as its free camera copies a view) frames that eye at noon and with the sun 8° up to
  *          the side (render-<seed>-cam-noon.png, -cam-low.png; WP-2.93),
@@ -252,6 +254,7 @@ import type { TunnelRecord } from '../src/world/networks/tunnels';
 import { EditsTwin, squareAround } from './editsTwin';
 import { settleAround } from './settleBake';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
+import { alignmentBerms } from '../src/world/networks/berms';
 import { RiverIndex } from '../src/world/riverIndex';
 import { testGpu } from '../tests/gpu/device';
 import { headlessRenderer } from '../tests/gpu/renderer';
@@ -767,6 +770,52 @@ function camViews(): PreviewView[] {
     { name: 'cam-noon', ...base, weather: 'clear', localTime: 12, day, pose },
     { name: 'cam-low', ...base, weather: 'clear', sunElevation: 8 * DEG, sunSide: true, day, pose },
   ];
+}
+
+/**
+ * The berms' views (WP-2.103, VIEWS=berms): BERM_VIEWS (default tools/out/wp2103/berm-views.json,
+ * written by tools/berms.preview.ts) lists named poses per seed as the free camera's `cam=`
+ * writes them; each at noon and with the sun 8° up to the side (render-<seed>-<name>-noon.png,
+ * -low.png). BERM_ONLY=a,b renders the names holding one of those words.
+ */
+function bermViews(seed: string): PreviewView[] {
+  const file =
+    process.env.BERM_VIEWS ?? join(import.meta.dirname, 'out', 'wp2103', 'berm-views.json');
+  const all = JSON.parse(readFileSync(file, 'utf8')) as {
+    seed: string;
+    name: string;
+    cam: [number, number, number, number, number, number];
+  }[];
+  const only = (process.env.BERM_ONLY ?? '').split(',').filter(Boolean);
+  const base = { dLat: 0, dLon: 0, altitude: 0, tilt: 0, heading: 0, detail: true };
+  const day = Number(process.env.DAY ?? 0);
+  const out: PreviewView[] = [];
+  for (const v of all) {
+    if (v.seed !== seed) continue;
+    if (only.length > 0 && !only.some((w) => v.name.includes(w))) continue;
+    const [lat, lon, altitude, heading, pitch, fov] = v.cam;
+    const pose = {
+      lat: lat * DEG,
+      lon: lon * DEG,
+      altitude,
+      heading: heading * DEG,
+      pitch: pitch * DEG,
+      fov: fov * DEG,
+    };
+    out.push(
+      { name: `${v.name}-noon`, ...base, weather: 'clear', localTime: 12, day, pose },
+      {
+        name: `${v.name}-low`,
+        ...base,
+        weather: 'clear',
+        sunElevation: 8 * DEG,
+        sunSide: true,
+        day,
+        pose,
+      },
+    );
+  }
+  return out;
 }
 
 /**
@@ -2885,6 +2934,8 @@ it('renders preview views', async () => {
       : []),
     // VIEWS=cam: the app's copied view (CAM, as `cam=`), at noon and under a low sun (WP-2.93).
     ...(!map && wanted.split(',').includes('cam') ? camViews() : []),
+    // VIEWS=berms: the berms' review views (WP-2.103; BERM_VIEWS, BERM_ONLY).
+    ...(!map && wanted.split(',').includes('berms') ? bermViews(String(seed)) : []),
     // VIEWS=seams: the edits' screenshot set (WP-2.91).
     ...(!map && wanted.split(',').includes('seams') ? seamViews(String(seed)) : []),
     // VIEWS=deform: layer 0's records over a real tile (WP-2.101b; DEFORM, DEFORM_AT).
@@ -3261,6 +3312,13 @@ it('renders preview views', async () => {
       (at(x0, y0 + 1) * (1 - tx) + at(x0 + 1, y0 + 1) * tx) * ty
     );
   };
+  const previewCorridors = alignments
+    ? alignmentCorridors(
+        alignments,
+        params.seed,
+        process.env.CARVE === '0' ? null : (global.geology ?? null),
+      )
+    : [];
   // EDITS=0 leaves the corridors and protected channels out, for comparison.
   const terrainEdits =
     process.env.EDITS === '0'
@@ -3269,13 +3327,16 @@ it('renders preview views', async () => {
           radius: params.radius,
           channels: riverIndex,
           // The roads' banks carved by the ground (WP-2.95a); CARVE=0 keeps the plain runs.
-          corridors: alignments
-            ? alignmentCorridors(
-                alignments,
-                params.seed,
-                process.env.CARVE === '0' ? null : (global.geology ?? null),
-              )
-            : [],
+          corridors: previewCorridors,
+          // The roads' berms (WP-2.103); BERMS=0 leaves them out.
+          berms:
+            alignments && process.env.BERMS !== '0'
+              ? alignmentBerms(
+                  alignments,
+                  previewCorridors,
+                  process.env.CARVE === '0' ? null : (global.geology ?? null),
+                ).berms
+              : [],
           // MOUTHS=0 leaves the mouths' terraform out, for comparison (WP-2.89).
           mouths: alignments && process.env.MOUTHS !== '0' ? mouthTerraform(alignments) : [],
           // BORES=0 leaves the bores' rock holds out, for comparison (WP-2.89).

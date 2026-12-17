@@ -10,7 +10,9 @@
  * Env: ALIGNMENTS (required: a record of tools/alignment.preview.ts, SAVE), SEED (1983), GRES,
  *   SITES (tools/bench/edits.json), LEVELS (7,9,11,12), SITE_KINDS (portal,switchback,junction,
  *   cutting), PER_KIND (3: sites of each kind), REPS (5: timed builds per tile and setting),
- *   OUT (tools/out/wp292), TAG (a label: before, after).
+ *   OUT (tools/out/wp292), TAG (a label: before, after), CARVE=0 (the plain banks), BERMS=0
+ *   (without the third setting: the edits with the roads' berms, WP-2.103, timed beside the
+ *   others in the same run).
  *
  * Output: OUT/edits-cost-<seed>-<TAG>.json and a table on the log.
  */
@@ -29,6 +31,7 @@ import { TileSynthesizer } from '../src/world/gpu/tileSynth';
 import { TilePagePool, TileSamplePool } from '../src/world/gpu/tilePages';
 import { alignmentCorridors, mouthTerraform } from '../src/world/networks/alignments';
 import type { Alignments } from '../src/world/networks/alignments';
+import { alignmentBerms, bermLine } from '../src/world/networks/berms';
 import { boreHolds, tunnelInteriors, tunnelRecords } from '../src/world/networks/tunnels';
 import { DEFAULT_GLOBAL_RESOLUTION, DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { RiverIndex } from '../src/world/riverIndex';
@@ -96,16 +99,28 @@ it('times the edited tiles', async () => {
   });
   const records = tunnelRecords(al);
   const t0 = performance.now();
-  const edits = terrainEditsFor({
+  // The banks carved by the ground as the app has them (CARVE=0: the plain runs).
+  const geology = env.CARVE === '0' ? null : (global.geology ?? null);
+  const corridors = alignmentCorridors(al, params.seed, geology);
+  const parts = {
     radius: R,
     channels: riverIndex,
-    corridors: alignmentCorridors(al, params.seed),
+    corridors,
     mouths: mouthTerraform(al),
     bores: boreHolds(records),
     interiors: tunnelInteriors(records, R),
-  });
+  };
+  const edits = terrainEditsFor(parts);
   const assembly = performance.now() - t0;
   say(`seed ${seed}, ${tag}: edits assembled in ${assembly.toFixed(0)} ms`);
+  // The same edits with the roads' berms (WP-2.103), timed beside them in the same run; BERMS=0
+  // leaves the third setting out.
+  const t1 = performance.now();
+  const berms = env.BERMS === '0' ? null : alignmentBerms(al, corridors, geology);
+  const bermEdits = berms ? terrainEditsFor({ ...parts, berms: berms.berms }) : null;
+  const bermMs = performance.now() - t1;
+  if (berms)
+    say(`${bermLine(berms.stats)}; the edits with them assembled in ${bermMs.toFixed(0)} ms`);
 
   const sitesFile = env.SITES ?? join(import.meta.dirname!, 'bench', 'edits.json');
   const file = JSON.parse(readFileSync(sitesFile, 'utf8')) as {
@@ -159,6 +174,9 @@ it('times the edited tiles', async () => {
     edits,
   });
   const plain = new TileDetailKernel(global.grid.gpu, samples, pages, kernelOpts);
+  const withBerms = bermEdits
+    ? new TileDetailKernel(global.grid.gpu, samples, pages, { ...kernelOpts, edits: bermEdits })
+    : null;
   const out = global.grid.gpu.storage(SLOT_BYTES, 'cost.slot');
 
   interface Row {
@@ -166,6 +184,10 @@ it('times the edited tiles', async () => {
     tile: string;
     level: number;
     edited: boolean;
+    /** Whether a berm reaches the tile, and the times with the berms (0 without BERMS). */
+    bermed: boolean;
+    gpuBerms: number;
+    cpuBerms: number;
     gpuEdits: number;
     gpuPlain: number;
     cpuEdits: number;
@@ -222,20 +244,37 @@ it('times the edited tiles', async () => {
       tile: tileKeyString(key),
       level: key.level,
       edited,
+      bermed: false,
       gpuEdits: await time(withEdits),
+      gpuBerms: withBerms ? await time(withBerms) : 0,
       gpuPlain: await time(plain),
       cpuEdits: cpu({ ...meshOpts, edits }),
+      cpuBerms: bermEdits ? cpu({ ...meshOpts, edits: bermEdits }) : 0,
       cpuPlain: cpu(meshOpts),
     };
+    if (bermEdits) {
+      // A berm reaches the tile where its lists hold a landform operator.
+      const lists = bermEdits.tileLists(key);
+      row.bermed =
+        lists !== null &&
+        Array.from(lists.pieces).some(
+          (p) => bermEdits.stack.opLayer[bermEdits.stack.pieceOp[p]!]! === 1,
+        );
+    }
     rows.push(row);
     say(
-      `${site} ${row.tile} L${row.level}${edited ? '' : ' (no edits)'}: GPU ${row.gpuEdits.toFixed(1)} / ${row.gpuPlain.toFixed(1)} ms, CPU ${row.cpuEdits.toFixed(1)} / ${row.cpuPlain.toFixed(1)} ms`,
+      `${site} ${row.tile} L${row.level}${edited ? '' : ' (no edits)'}${row.bermed ? ' (berms)' : ''}: ` +
+        `GPU ${row.gpuEdits.toFixed(1)} / ${row.gpuPlain.toFixed(1)} ms` +
+        (withBerms ? `, with the berms ${row.gpuBerms.toFixed(1)} ms` : '') +
+        `, CPU ${row.cpuEdits.toFixed(1)} / ${row.cpuPlain.toFixed(1)} ms` +
+        (bermEdits ? `, with the berms ${row.cpuBerms.toFixed(1)} ms` : ''),
     );
   }
   void loaded;
   out.destroy();
   withEdits.dispose();
   plain.dispose();
+  withBerms?.dispose();
 
   const ed = rows.filter((r) => r.edited);
   const sum = (f: (r: Row) => number) => ed.reduce((s, r) => s + f(r), 0);
@@ -246,6 +285,12 @@ it('times the edited tiles', async () => {
     tiles: rows.length,
     edited: ed.length,
     assemblyMs: Math.round(assembly),
+    bermed: ed.filter((r) => r.bermed).length,
+    bermAssemblyMs: Math.round(bermMs),
+    gpuBermsMs: sum((r) => r.gpuBerms),
+    cpuBermsMs: sum((r) => r.cpuBerms),
+    gpuEditsBermedMs: ed.filter((r) => r.bermed).reduce((s, r) => s + r.gpuEdits, 0),
+    gpuBermsBermedMs: ed.filter((r) => r.bermed).reduce((s, r) => s + r.gpuBerms, 0),
     gpuEditsMs: sum((r) => r.gpuEdits),
     gpuPlainMs: sum((r) => r.gpuPlain),
     cpuEditsMs: sum((r) => r.cpuEdits),
