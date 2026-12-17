@@ -295,8 +295,9 @@ async function main(): Promise<void> {
     return;
   }
   const query = new URLSearchParams(location.search);
-  // The organic roads' parts (WP-2.104a, D-724): `?organic=0` switches them all off,
-  // `?roadWobble=0`, `?roadUndulation=0`, `?roadCamber=0` and `?roadWidth=0` one each.
+  // The organic roads' parts (WP-2.104a, D-726): `?organic=0` switches them all off and
+  // `organic=1` all on, `?roadWobble=1` (off by default), `?roadUndulation=0`, `?roadCamber=0`
+  // and `?roadWidth=0` one each.
   const organic = organicSwitches((k) =>
     query.get(k === 'all' ? 'organic' : 'road' + k[0]!.toUpperCase() + k.slice(1)),
   );
@@ -1807,7 +1808,7 @@ async function main(): Promise<void> {
         );
         const current =
           stored.alignments?.version === ALIGNMENT_VERSION &&
-          (stored.alignments.wobble ?? true) === organic.wobble
+          (stored.alignments.wobble ?? false) === organic.wobble
             ? stored.alignments
             : undefined;
         if (current) buildScreen.done(1, 'stored with the world');

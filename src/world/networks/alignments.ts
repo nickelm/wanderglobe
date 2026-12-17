@@ -31,10 +31,10 @@ import type { OrganicSwitches } from './organicRoads';
  * Version of the stored record and the stage that made it: a stored record of another is aligned
  * anew. 11: the record carries the ground's rise across each road point (`side`, WP-2.103a), from
  * which the roads' berms are baked at load; the plans, profiles and structures are unchanged.
- * 12: the roads' plans wobble within their class's radius, pinned at their ends and structures
- * (WP-2.104a, D-724), and the record says whether (`wobble`).
+ * A record says whether its roads' plans wobble (`wobble`, WP-2.104a, D-726: off by default,
+ * `?roadWobble=1`); absent, they do not, so a record of version 11 without it is the default's.
  */
-export const ALIGNMENT_VERSION = 12;
+export const ALIGNMENT_VERSION = 11;
 
 export interface Alignments {
   version: number;
@@ -56,8 +56,8 @@ export interface Alignments {
    */
   side?: Float32Array;
   /**
-   * Whether the roads' plans wobble (WP-2.104a, D-724): the app aligns a stored record anew when
-   * its wobble differs from the one asked (`?roadWobble=0`); absent before alignment version 12.
+   * Whether the roads' plans wobble (WP-2.104a, D-726): the app aligns a stored record anew when
+   * its wobble differs from the one asked (`?roadWobble=1`); absent, they do not.
    */
   wobble?: boolean;
   structure: Uint8Array;

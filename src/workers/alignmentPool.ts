@@ -52,7 +52,7 @@ export class AlignmentPool {
   /** The slowest link's ground and profile (ms). */
   slowestMs = 0;
 
-  /** Whether the roads' plans wobble (WP-2.104a, `ORGANIC_SWITCHES.wobble`; `?roadWobble=0`). */
+  /** Whether the roads' plans wobble (WP-2.104a, `ORGANIC_SWITCHES.wobble`, off by default; `?roadWobble=1`). */
   wobble = ORGANIC_SWITCHES.wobble;
 
   constructor(

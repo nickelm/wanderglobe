@@ -114,9 +114,13 @@ export interface OrganicSwitches {
   width: boolean;
 }
 
-/** The defaults (WP-2.104a; each measured alone, D-724). */
+/**
+ * The defaults (WP-2.104a, D-726): the surface on (its edited tiles within P-043's 3%); the
+ * wobble off, its stored points making an edited tile about 2% dearer on the GPU and 5% on the
+ * CPU twin, at and over the bound (`?roadWobble=1`, `ROAD_WOBBLE=1`).
+ */
 export const ORGANIC_SWITCHES: Readonly<OrganicSwitches> = {
-  wobble: true,
+  wobble: false,
   undulation: true,
   camber: true,
   width: true,

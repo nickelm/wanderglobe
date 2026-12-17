@@ -229,7 +229,7 @@ it('aligns the network of a world', async () => {
             // PROFILE_DETAIL=0: the level-6 data alone, without the render detail (D-560).
             env.PROFILE_DETAIL === '0' ? [] : undefined,
           );
-          // The organic roads' wobble (WP-2.104a): ROAD_WOBBLE=0 or ORGANIC=0 keeps the plan.
+          // The organic roads' wobble (WP-2.104a, off by default, D-726): ROAD_WOBBLE=1 moves the plan.
           const got = organicProfile(
             planIn,
             ground.height,
@@ -640,6 +640,7 @@ it('aligns the network of a world', async () => {
     console.log(`densest 2 km: ${best} points at ${at[0].toFixed(4)}, ${at[1].toFixed(4)}`);
   }
   if (env.SAVE) {
+    if (organic.wobble) al.wobble = true;
     writeFileSync(env.SAVE, serialize(al));
     console.log(`saved ${env.SAVE}`);
   }
