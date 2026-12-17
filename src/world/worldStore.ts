@@ -27,10 +27,7 @@ import type { World } from './pipeline';
 import type { WeatherPreset } from './weather/presets';
 
 /**
- * Bump whenever generation output changes, so cached worlds are regenerated. 35: the alignment
- * records carry the ground's rise across each road point (`side`, WP-2.103), from which the
- * roads' berms are baked at load; the plans, profiles, structures and seams are unchanged.
- * 34: a road piece
+ * Bump whenever generation output changes, so cached worlds are regenerated. 34: a road piece
  * whose routed line holds more than 25 m of deficit at its class's grade is routed again,
  * stricter or by its fallback class, and a bore's change designs the profile again over the
  * whole stretch the last design held at its bound or off the ground (WP-2.112b, D-670): the
@@ -84,7 +81,7 @@ import type { WeatherPreset } from './weather/presets';
  * both a branch (D-457) and WP-2.87 on main (the named relief), so worlds cached at either
  * 19 regenerate.
  */
-export const GENERATOR_VERSION = 35;
+export const GENERATOR_VERSION = 34;
 
 /** The database, its version and its object stores (tools/browser/page.mjs opens the same). */
 export const DB_NAME = 'wanderglobe-worlds';

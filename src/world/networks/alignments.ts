@@ -25,7 +25,11 @@ import { archCount, bridgeKind } from '../graph/bridges';
 import { FORMATION_HALF_WIDTH } from './pieces';
 import { ROAD_KINDS, ROUTE_CLASSES } from './router';
 
-/** Version of the stored record and the stage that made it: a stored record of another is aligned anew. */
+/**
+ * Version of the stored record and the stage that made it: a stored record of another is aligned
+ * anew. 11: the record carries the ground's rise across each road point (`side`, WP-2.103a), from
+ * which the roads' berms are baked at load; the plans, profiles and structures are unchanged.
+ */
 export const ALIGNMENT_VERSION = 11;
 
 export interface Alignments {
