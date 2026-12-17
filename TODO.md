@@ -235,6 +235,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - WP-2.110e, D-628 to D-632: `wp-2.110e-runner`, the art loop's runner side — the gates runner, the path check, the queue, journal, taste and performance-log formats, the supervisor, the loop's configuration and account (WP-2.110, P-046, D-595 to D-609; starts when the measurement side lands), 2026-12-15.
 - D-669 to D-671: `claude/vigilant-bohr-26kl2c`, routing on the drawn ground (WP-2.112), 2026-12-16.
 - D-672 to D-674: `claude/vigilant-bohr-26kl2c`, the objects' shadows at every tier of the quality governor (superseding D-361), 2026-12-16.
+- WP-2.113, D-675 to D-678: `wp-2.113-kernel-level12`, the detail kernel's level-12 agreement with its CPU twin on a high peak under edits (the 2.5 cm known gap, found 2026-12-14), 2026-12-17.
 
 ## Known Gaps
 
