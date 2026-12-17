@@ -151,6 +151,7 @@ Phase 2's packages in the run order of D-091 (the later ones in the polish block
 
 Open entries in `docs/decision-log.md`, each with what the code does today and a recommendation.
 
+- [ ] **P-047, D-676 to D-689** the engine–game split (2026-12-17, `docs/proposals/engine-game-split.md`): one repository with npm workspaces, `packages/wanderglobe` (the world engine) and `apps/nornir` (the game); Nornir imports Wanderglobe, never the reverse, enforced by lint in CI; the exports map as the public API; the data contract as `wanderglobe/contract`; WP-2.114 moves files only and must reproduce every test, digest, render and terrain check. Recommended throughout; open within it: the controller as a reference body (D-683), the art tools' side (D-686), the art loop's branches (D-687), and where "the gameplay slice" sits (no such package on `main`). On acceptance, WP-2.114 goes to the top of the build order.
 - [ ] **D-651** the twelve drifted paint-overs: a sample re-paint decides the re-pass (2026-12-16): twelve of the 22 regression paint-overs fail alignment (nine horizon shifts of 24–241 px at half size, three correlation misses at 0.44–0.46); the strict prompt pins the skyline to the pixel (branch, `456022d`; the regenerated `gemini-prompts.md` is on the branch worktree) and fresh baseline stills of moorland, beach and cloud-forest stand in `docs/art-references/renders/`. Paint the three, import, measure (recommended).
 - [x] **D-650** the regression set on the parked T-001 candidate: ten of 22 judged by concept, every band toward but the shrubland horizon (away 3.7) and the rainforest near floor; the twelve without an aligned concept fail by rule mismatch. Decided 2026-12-16: holds — the global levers are broadly safe; the residuals name the per-zone work.
 - [ ] **D-413** the frame time since WP-2.55: recommended, the new bench paths as the baseline and the cost split by layer on the G14 (Niklas runs it at a later review).
@@ -235,7 +236,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - WP-2.110e, D-628 to D-632: `wp-2.110e-runner`, the art loop's runner side — the gates runner, the path check, the queue, journal, taste and performance-log formats, the supervisor, the loop's configuration and account (WP-2.110, P-046, D-595 to D-609; starts when the measurement side lands), 2026-12-15.
 - D-669 to D-671: `claude/vigilant-bohr-26kl2c`, routing on the drawn ground (WP-2.112), 2026-12-16.
 - D-672 to D-674: `claude/vigilant-bohr-26kl2c`, the objects' shadows at every tier of the quality governor (superseding D-361), 2026-12-16.
-- P-047, D-676 to D-692, WP-2.114 to WP-2.117: `claude/brave-albattani-ixres7`, the engine–game split (`docs/proposals/engine-game-split.md`: a monorepo of `packages/wanderglobe` and `apps/saga`), 2026-12-17.
+- P-047, D-676 to D-692, WP-2.114 to WP-2.117: `claude/brave-albattani-ixres7`, the engine–game split (`docs/proposals/engine-game-split.md`: a monorepo of `packages/wanderglobe` and `apps/nornir`), 2026-12-17.
 
 ## Known Gaps
 
