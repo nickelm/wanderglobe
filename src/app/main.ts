@@ -135,6 +135,9 @@ import { nameArches } from '../world/names';
 import { ORGANIC_SWITCHES, organicSwitches } from '../world/networks/organicRoads';
 import type { Alignments } from '../world/networks/alignments';
 import { alignmentBerms, bermLine, bermsWanted } from '../world/networks/berms';
+import type { BermEdit } from '../world/networks/berms';
+import { checkLines, editsChecks, WORLD_CHECKS } from '../world/networks/worldChecks';
+import type { CheckRow } from '../world/networks/worldChecks';
 import { AlignmentCancelled, buildAlignments } from '../world/networks/build';
 import { linkTasks } from '../world/networks/tasks';
 import { taskRivers } from '../world/networks/riverCrossings';
@@ -1061,6 +1064,10 @@ async function main(): Promise<void> {
     start.setStatus('Generation cancelled: generate again, or load a save.');
   };
   buildScreen.onCancel = cancelBuild;
+  /** The last build's checks (WP-2.99), for the debug panel's Build checks. */
+  let lastChecks: { title: string; text: string } | null = null;
+  /** The berms of the last edits built (`?berms=1`), for the checks. */
+  let lastBerms: readonly BermEdit[] | null = null;
   /** The last build's stage timings, for the debug panel's Build timings (?dev). */
   let lastTimings: { title: string; text: string } | null = null;
   const recordTimings = (title: string, phases: TimingPhase[]) => {
@@ -1410,6 +1417,7 @@ async function main(): Promise<void> {
             )
           : null;
       if (berms) console.info(bermLine(berms.stats));
+      lastBerms = berms?.berms ?? null;
       const edits = terrainEditsFor({
         radius: params.radius,
         channels: terrain.riverIndex,
@@ -1422,11 +1430,65 @@ async function main(): Promise<void> {
           : undefined,
         ...deformQuery(params.radius),
       });
-      // Layer 0 among the build's checks (WP-2.101b, D-501): its records' bounds and the folding
-      // check; no world has a record yet, so this reports zero at no cost.
-      const layer0 = layerZeroCheck(edits.deform);
-      if (layer0.records > 0 || query.has('dev')) console.info(layerZeroLine(layer0));
+      // Layer 0's line (WP-2.101b); its check is one of the build's checks (`checkWorld`).
+      if (edits.deform && edits.deform.count > 0)
+        console.info(layerZeroLine(layerZeroCheck(edits.deform)));
       return edits;
+    };
+    /**
+     * The build's cheap checks (WP-2.99, P-042's stage 8, D-501), its last stage: the record's
+     * (grades, the seams) in a worker of their own while the main thread runs the edits' (the
+     * channels, the bores' cover, layer 0, a sample of the berms' balance). A failure never stops
+     * the build (D-510): the report goes to the console with `?dev` and to the debug panel's
+     * _Build checks_. `?checks=0` leaves them out.
+     */
+    const checkWorld = (
+      params: PlanetParams,
+      terrain: ReturnType<typeof terrainOf>,
+      alignments: Alignments | null,
+      edits: TerrainEdits,
+      seams: readonly Seam[],
+      height: Float32Array,
+      n: number,
+    ): void => {
+      lastChecks = null;
+      const wanted = query.get('checks');
+      if (!alignments || (wanted === null ? !WORLD_CHECKS.enabled : wanted === '0')) return;
+      const t0 = performance.now();
+      const pool = new AlignmentPool(params.radius, params.seed, 1);
+      const fromWorker = pool.checks({
+        alignments,
+        seams: seams.length > 0 ? encodeSeams(seams) : null,
+      });
+      const handOff = performance.now() - t0;
+      let main: CheckRow[] = [];
+      try {
+        main = editsChecks({
+          alignments,
+          edits,
+          channels: terrain.riverIndex.segments,
+          base: globalMapSampler(height, n),
+          deform: edits.deform,
+          berms: lastBerms,
+        });
+      } catch (err) {
+        console.warn('The edits’ checks failed to run', err);
+      }
+      const mainMs = performance.now() - t0;
+      const title = `World ${params.seed}: checks`;
+      void fromWorker
+        .then((rows) => {
+          const all = [...rows, ...main];
+          const lines = checkLines(all);
+          lines.push(
+            `  (main thread ${mainMs.toFixed(0)} ms, of it the hand-off to the worker ${handOff.toFixed(0)} ms; ` +
+              `all done ${(performance.now() - t0).toFixed(0)} ms after the stage began)`,
+          );
+          lastChecks = { title, text: lines.join('\n') };
+          if (query.has('dev')) console.info(`${title}\n${lastChecks.text}`);
+        })
+        .catch((err: unknown) => console.warn('The record’s checks failed to run', err))
+        .finally(() => pool.dispose());
     };
     /**
      * The settle pass (WP-2.94b part 3, D-578): the residual over the world's banks, baked on the
@@ -1842,6 +1904,9 @@ async function main(): Promise<void> {
             sealed.seams,
           ),
         );
+        timed("checks: the edits' here, the record's in a worker", () =>
+          checkWorld(params, terrain, alignments, edits, sealed.seams, restored.height, restored.n),
+        );
         buildScreen.finish();
         const wall = performance.now() - t0;
         gui.status.generation = `cached (${(wall / 1000).toFixed(1)} s)`;
@@ -1927,6 +1992,9 @@ async function main(): Promise<void> {
       timed('scenes: terrain, settlements, roads, map', () =>
         showGlobal(world, global, params, map, alignments, terrain, edits, sealed.seams),
       );
+      timed("checks: the edits' here, the record's in a worker", () =>
+        checkWorld(params, terrain, alignments, edits, sealed.seams, global.height, global.n),
+      );
       buildScreen.finish();
       const wall = performance.now() - t0;
       gui.status.generation = `done in ${(wall / 1000).toFixed(1)} s`;
@@ -2007,6 +2075,10 @@ async function main(): Promise<void> {
     timings: () => {
       if (lastTimings) buildScreen.report(lastTimings.title, lastTimings.text);
       else gui.status.generation = 'no build timed yet';
+    },
+    checks: () => {
+      if (lastChecks) buildScreen.report(lastChecks.title, lastChecks.text);
+      else gui.status.generation = 'no build checked yet (?checks=0, or still running)';
     },
     viewChanged: (v) => {
       storeFollow(v.cameraFollow);

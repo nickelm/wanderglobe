@@ -250,6 +250,8 @@ export interface DebugGuiCallbacks {
   cancel(): void;
   /** Shows the last build's stage timings on the build screen. */
   timings(): void;
+  /** Shows the last build's checks (WP-2.99, D-501) on the build screen. */
+  checks(): void;
   viewChanged(view: ViewGuiParams): void;
   shapeChanged(view: ViewGuiParams): void;
   /** The view mode changed from the panel. */
@@ -325,6 +327,7 @@ export class DebugGui {
     w.add({ cancel: () => callbacks.cancel() }, 'cancel').name('Cancel generation');
     w.add({ clear: () => callbacks.clearCache() }, 'clear').name('Clear world cache');
     w.add({ timings: () => callbacks.timings() }, 'timings').name('Build timings');
+    w.add({ checks: () => callbacks.checks() }, 'checks').name('Build checks');
     w.add(world, 'resolution', [...RESOLUTIONS])
       .name('Tectonic cells per face')
       .onFinishChange(regen);

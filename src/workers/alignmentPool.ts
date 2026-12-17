@@ -1,7 +1,8 @@
 /**
  * A pool of alignment workers: one per core but one, at most
  * eight. `plan` and `profile` hand a link's two steps (WP-2.93a) to the least busy worker,
- * and `seams` a task of the portals' seams (WP-2.96b); `dispose` ends them all.
+ * `seams` a task of the portals' seams (WP-2.96b) and `checks` the record's cheap checks (WP-2.99);
+ * `dispose` ends them all.
  */
 import { ORGANIC_SWITCHES } from '../world/networks/organicRoads';
 import type { WorldSeed } from '../core/rng';
@@ -11,6 +12,7 @@ import type { AlignedLink, LinkPlan, LinkTask } from '../world/networks/link';
 import type { TaskRivers } from '../world/networks/riverCrossings';
 import type { SeamTask, SeamTaskResult } from '../world/networks/seamBake';
 import type { TileGround } from '../world/networks/tileHeights';
+import type { CheckRow, RecordChecksInput } from '../world/networks/worldChecks';
 import type { AlignRequest, AlignResponse } from './alignment.worker';
 
 interface Slot {
@@ -26,7 +28,7 @@ interface Slot {
 export const ALIGN_POOL_MAX = 8;
 
 type Waiting = {
-  resolve: (r: LinkPlan | AlignedLink | SeamTaskResult) => void;
+  resolve: (r: LinkPlan | AlignedLink | SeamTaskResult | CheckRow[]) => void;
   reject: (e: Error) => void;
   slot: Slot;
 };
@@ -75,7 +77,8 @@ export class AlignmentPool {
         if ('error' in e.data) w.reject(new Error(e.data.error));
         else {
           this.missing += e.data.missing;
-          if ('seams' in e.data) w.resolve(e.data.seams);
+          if ('checks' in e.data) w.resolve(e.data.checks);
+          else if ('seams' in e.data) w.resolve(e.data.seams);
           else if ('link' in e.data) {
             const l = e.data.link;
             const ms = (l.groundMs ?? 0) + (l.profileMs ?? 0);
@@ -148,6 +151,11 @@ export class AlignmentPool {
   /** Traces a task of portals' seams (WP-2.96b); its tiles are copied. */
   seams(task: SeamTask): Promise<SeamTaskResult> {
     return this.send((id) => ({ kind: 'seams', id, task }));
+  }
+
+  /** Runs the record's cheap checks (WP-2.99); the record and the seams are copied. */
+  checks(input: RecordChecksInput): Promise<CheckRow[]> {
+    return this.send((id) => ({ kind: 'checks', id, input }));
   }
 
   dispose(): void {

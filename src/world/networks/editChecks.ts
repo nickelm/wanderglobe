@@ -326,10 +326,10 @@ export interface ChannelHit {
 }
 
 /**
- * The channels' check: along every carved river segment an edit reaches (by the level-8 tile
- * of its middle), every `step` m on the centerline and at half the protected zone to either
- * side, the final height against the base where the protection holds fully. A raise over
- * `bound` m is a violation.
+ * The channels' check: along every carved river segment an edit reaches (by the tile of level
+ * `level` of its middle: 8 for the tools, a finer one for the build's quick check, WP-2.99), every
+ * `step` m on the centerline and at half the protected zone to either side, the final height
+ * against the base where the protection holds fully. A raise over `bound` m is a violation.
  */
 export function channelRaises(
   edits: TerrainEdits,
@@ -337,6 +337,7 @@ export function channelRaises(
   base: (dir: Readonly<Vec3d>) => number,
   step = 2,
   bound = 0.01,
+  level = 8,
 ): { checked: number; violations: number; worst: number; hits: ChannelHit[] } {
   const R = edits.radius;
   const F = segments.fields ?? RIVER_SEGMENT_FIELDS;
@@ -357,7 +358,7 @@ export function channelRaises(
     a.set(data[o]!, data[o + 1]!, data[o + 2]!);
     b.set(data[o + 3]!, data[o + 4]!, data[o + 5]!);
     m.copy(a).add(b).normalize();
-    const t = tileForDirection(m, 8);
+    const t = tileForDirection(m, level);
     const key = tileKeyString(t);
     let near = reaches.get(key);
     if (near === undefined) reaches.set(key, (near = edits.tileLists(t) !== null));

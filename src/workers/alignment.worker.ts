@@ -3,7 +3,8 @@
  * (a road's over the drawn ground of the data tiles under its search bands, WP-2.112; a path's
  * over the level-5 tile heights), then designs a plan's profile over the drawn ground at its points,
  * from the data tiles sent with it (WP-2.93a), and transfers the results. After the roads it
- * traces the portals' seams, a task at a time (`traceSeamTask`, WP-2.96b).
+ * traces the portals' seams, a task at a time (`traceSeamTask`, WP-2.96b), and last runs the
+ * record's cheap checks (`recordChecks`, WP-2.99).
  */
 import type { WorldSeed } from '../core/rng';
 import type { Noise3 } from '../core/noise';
@@ -24,6 +25,8 @@ import { traceSeamTask } from '../world/networks/seamBake';
 import type { SeamTask, SeamTaskResult } from '../world/networks/seamBake';
 import { tileHeightSampler } from '../world/networks/tileHeights';
 import type { TileGround } from '../world/networks/tileHeights';
+import { recordChecks } from '../world/networks/worldChecks';
+import type { CheckRow, RecordChecksInput } from '../world/networks/worldChecks';
 
 export type AlignRequest =
   | {
@@ -50,8 +53,10 @@ export type AlignRequest =
       /** The roads' plans wobble (WP-2.104a, organicRoads.ts). */
       wobble: boolean;
     }
-  | { kind: 'seams'; id: number; task: SeamTask };
+  | { kind: 'seams'; id: number; task: SeamTask }
+  | { kind: 'checks'; id: number; input: RecordChecksInput };
 export type AlignResponse =
+  | { id: number; checks: CheckRow[]; missing: number }
   | { id: number; seams: SeamTaskResult; missing: number }
   | { id: number; plan: LinkPlan; missing: number }
   | { id: number; link: AlignedLink; missing: number }
@@ -68,6 +73,10 @@ let detail: { seed: WorldSeed; noise: Noise3 } | null = null;
 ctx.onmessage = (e) => {
   const m = e.data;
   try {
+    if (m.kind === 'checks') {
+      ctx.postMessage({ id: m.id, checks: recordChecks(m.input), missing: 0 });
+      return;
+    }
     if (m.kind === 'seams') {
       const seams = traceSeamTask(m.task);
       ctx.postMessage({ id: m.id, seams, missing: seams.missing }, [seams.seams]);

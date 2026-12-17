@@ -8,7 +8,9 @@
  *
  * Env: SEED (1983), TECT (128, the coarse grid), GRES (512, the global grid: the app's
  * default), ALIGN=1 (also align the roads: inline on one core, where the app runs a pool of
- * workers, so its time is an upper bound), RUNS (1; with more, each stage's median).
+ * workers, so its time is an upper bound; then, as the app's last steps, the edits' assembly,
+ * the portals' seams traced inline and the build's cheap checks, WP-2.99), RUNS (1; with more,
+ * each stage's median), SAVE=path (the record of the last run, v8, for the other tools).
  *
  * Differences from the app: the coarse pass and the worker's finish stage run on Node's
  * main thread, not in a browser worker, and the GPU is Dawn's adapter, not the browser's.
@@ -16,6 +18,15 @@
  */
 import { linkSides, softHeight } from '../src/world/networks/sides';
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { serialize } from 'node:v8';
+import { tileKeyString } from '../src/core/tiles';
+import { terrainEditsFor } from '../src/world/edits';
+import { globalMapSampler } from '../src/world/edits/samplers';
+import { encodeSeams } from '../src/world/edits/seams';
+import { alignmentCorridors, mouthTerraform } from '../src/world/networks/alignments';
+import { bakeSeams, traceSeamTask } from '../src/world/networks/seamBake';
+import { boreHolds, tunnelInteriors, tunnelRecords } from '../src/world/networks/tunnels';
+import { checkLines, editsChecks, recordChecks } from '../src/world/networks/worldChecks';
 import { cpus, platform, release, totalmem } from 'node:os';
 import { join } from 'node:path';
 import { it } from 'vitest';
@@ -107,7 +118,7 @@ async function timeBuild(
     let groundSynthMs = 0;
     const detail = renderDetailNoise(params.seed);
     t0 = performance.now();
-    await buildAlignments({
+    const al = await buildAlignments({
       tasks: linkTasks(built.graph, R),
       radius: R,
       workers: 1,
@@ -167,6 +178,80 @@ async function timeBuild(
       ],
       note: 'inline on one core; the app runs a pool of workers',
     });
+    if (env.SAVE) writeFileSync(env.SAVE, serialize(al));
+    // The app's steps after the roads (src/app/main.ts): the edits, the seams, the checks.
+    const lap = () => {
+      const t = performance.now() - t0;
+      t0 = performance.now();
+      return t;
+    };
+    t0 = performance.now();
+    const records = tunnelRecords(al);
+    const corridors = alignmentCorridors(al, params.seed, global.geology ?? null);
+    const edits = terrainEditsFor({
+      radius: R,
+      channels: index,
+      corridors,
+      mouths: mouthTerraform(al),
+      bores: boreHolds(records),
+      interiors: tunnelInteriors(records, R),
+    });
+    const editsMs = lap();
+    let seamSynthMs = 0;
+    const { seams } = await bakeSeams({
+      records,
+      radius: R,
+      seed: params.seed,
+      edits,
+      mouths: mouthTerraform(al),
+      bores: boreHolds(records),
+      channels: index,
+      synthesize: async (keys) => {
+        const s0 = performance.now();
+        const byKey = new Map(
+          (await synth.generate(keys)).map((t) => [tileKeyString(t.key), t.height]),
+        );
+        seamSynthMs += performance.now() - s0;
+        return keys.map((k) => byKey.get(tileKeyString(k))!);
+      },
+      trace: (task) => Promise.resolve(traceSeamTask(task)),
+      workers: 1,
+    });
+    const seamsMs = lap();
+    const recordRows = recordChecks({ alignments: al, seams: encodeSeams(seams) });
+    const recordMs = lap();
+    const editRows = editsChecks({
+      alignments: al,
+      edits,
+      channels: index.segments,
+      base: globalMapSampler(global.height, global.n),
+      deform: edits.deform,
+    });
+    const editChecksMs = lap();
+    console.log(checkLines([...recordRows, ...editRows]).join('\n'));
+    phases.push(
+      {
+        phase: 'Edits',
+        stages: [
+          { stage: "corridors, mouths, holds, channels: the stack's assembly", ms: editsMs },
+        ],
+      },
+      {
+        phase: 'Tunnel seams',
+        stages: [
+          { stage: 'data tiles round the portals (GPU)', ms: seamSynthMs },
+          { stage: 'tracing (one core)', ms: seamsMs - seamSynthMs },
+        ],
+        note: 'inline on one core; the app runs a pool of workers',
+      },
+      {
+        phase: 'Checks',
+        stages: [
+          { stage: "the record's: grades, seams (a worker in the app)", ms: recordMs },
+          { stage: "the edits': channels, cover, layer 0 (main thread)", ms: editChecksMs },
+        ],
+      },
+    );
     synth.dispose();
   }
   global.grid.dispose();
