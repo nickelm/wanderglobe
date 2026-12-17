@@ -26,7 +26,7 @@ import { FORMATION_HALF_WIDTH } from './pieces';
 import { ROAD_KINDS, ROUTE_CLASSES } from './router';
 
 /** Version of the stored record and the stage that made it: a stored record of another is aligned anew. */
-export const ALIGNMENT_VERSION = 10;
+export const ALIGNMENT_VERSION = 11;
 
 export interface Alignments {
   version: number;

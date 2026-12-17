@@ -1,0 +1,137 @@
+/**
+ * The paths on the world map (WP-2.6 part E, visual-style Part II,
+ * Settlements and Infrastructure): footpaths and game trails drawn under the
+ * tracks, in the Region band alone.
+ *
+ * - **Data.** The eager alignment record (D-582): the same routed lines the
+ *   world view draws — a path on the map goes where the path on the ground
+ *   goes, fords and all, not the two-point chord the graph keeps.
+ * - **Generalization.** Each line is simplified (Ramer–Douglas–Peucker over
+ *   the unit sphere) to `PATH_SIMPLIFY` of error, half a pixel at the floor on
+ *   a full screen, so the layer draws tens of thousands of segments — the
+ *   tracks' own count — where the record holds hundreds of thousands of
+ *   points.
+ * - **Style.** Part II's smallest routes, under the tracks: a footpath a fine
+ *   dash in walked-earth brown, a game trail a fainter, sparser dash in the
+ *   track's khaki. Neither carries a casing or a name.
+ */
+import { CLASS_KEYS, NETWORK } from '../../../world/networks/link';
+import type { Alignments } from '../../../world/networks/alignments';
+import { PathClass } from '../../../world/graph/graph';
+import { densify } from '../overlays/mapOverlayModel';
+import type { LineStyle, MapOverlays, OverlayLine } from '../overlays/mapOverlayModel';
+import type { ZoomBand } from '../zoomBands';
+
+/** The map's path layer, under the roads and the tracks. */
+export type PathLayer = 'paths';
+export const PATH_LAYERS: readonly PathLayer[] = ['paths'];
+export type PathOverlays = MapOverlays<PathLayer>;
+
+/** The paths draw in the Region band alone (P-016: the closest band). */
+const REGION: readonly ZoomBand[] = ['region'];
+
+/**
+ * Simplification error (m). The map's finest view is the floor, about 185 m to
+ * the pixel on a full screen, so 100 m is half a pixel there and a quarter at
+ * the Region band's ceiling.
+ */
+export const PATH_SIMPLIFY = 100;
+
+/** Ink and dash (CSS px) by PathClass: the footpath, then the game trail. */
+export const PATH_STYLES: readonly LineStyle[] = [
+  {
+    color: 0x8c7860,
+    width: 0.85,
+    casing: 0,
+    casingOpacity: 0,
+    dash: 6,
+    duty: 0.6,
+    roundEnds: false,
+    teeth: null,
+  },
+  {
+    color: 0x9c8a6a,
+    width: 0.65,
+    casing: 0,
+    casingOpacity: 0,
+    dash: 5,
+    duty: 0.4,
+    roundEnds: false,
+    teeth: null,
+  },
+];
+
+type Dir = [number, number, number];
+
+/** Perpendicular distance of `p` from the chord `a`–`b`, in meters on `radius`. */
+function chordError(p: Dir, a: Dir, b: Dir, radius: number): number {
+  const ab: Dir = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+  const len = Math.hypot(ab[0], ab[1], ab[2]) || 1;
+  const ap: Dir = [p[0] - a[0], p[1] - a[1], p[2] - a[2]];
+  const along = (ap[0] * ab[0] + ap[1] * ab[1] + ap[2] * ab[2]) / len;
+  const d: Dir = [
+    ap[0] - (along / len) * ab[0],
+    ap[1] - (along / len) * ab[1],
+    ap[2] - (along / len) * ab[2],
+  ];
+  return Math.hypot(d[0], d[1], d[2]) * radius;
+}
+
+/**
+ * Ramer–Douglas–Peucker over unit directions, keeping the ends: the indices
+ * that stay, in order. A path link holds at most a few hundred points, so the
+ * recursion is shallow.
+ */
+function simplifyRange(pts: Dir[], radius: number, tol: number, lo: number, hi: number): number[] {
+  if (hi - lo < 2) return hi === lo ? [lo] : [lo, hi];
+  let worst = -1;
+  let err = -1;
+  for (let i = lo + 1; i < hi; i++) {
+    const e = chordError(pts[i]!, pts[lo]!, pts[hi]!, radius);
+    if (e > err) {
+      err = e;
+      worst = i;
+    }
+  }
+  if (err <= tol) return [lo, hi];
+  const left = simplifyRange(pts, radius, tol, lo, worst);
+  const right = simplifyRange(pts, radius, tol, worst, hi);
+  return [...left, ...right.slice(1)];
+}
+
+/** The record's class keys of the two path classes (CLASS_KEYS indices). */
+const FOOT = CLASS_KEYS.indexOf('footpath');
+const TRAIL = CLASS_KEYS.indexOf('trail');
+
+/** The paths of an alignment record as map lines, trails under footpaths. */
+export function buildPathOverlays(al: Alignments): PathOverlays {
+  const byClass: OverlayLine<PathLayer>[][] = [[], []];
+  for (let k = 0; k < al.count; k++) {
+    if (al.network[k] !== NETWORK.Path) continue;
+    const key = al.cls[al.offsets[k]!]!;
+    const cls = key === TRAIL ? PathClass.Trail : key === FOOT ? PathClass.Footpath : -1;
+    if (cls < 0) continue;
+    const from = al.offsets[k]!;
+    const to = al.offsets[k + 1]!;
+    if (to - from < 2) continue;
+    const pts: Dir[] = [];
+    for (let i = from; i < to; i++) {
+      const x = al.origin[k * 3]! + al.offset[i * 3]!;
+      const y = al.origin[k * 3 + 1]! + al.offset[i * 3 + 1]!;
+      const z = al.origin[k * 3 + 2]! + al.offset[i * 3 + 2]!;
+      const l = Math.hypot(x, y, z) || 1;
+      pts.push([x / l, y / l, z / l]);
+    }
+    const kept = simplifyRange(pts, al.radius, PATH_SIMPLIFY, 0, pts.length - 1);
+    const flat: number[] = [];
+    for (const i of kept) flat.push(pts[i]![0], pts[i]![1], pts[i]![2]);
+    if (flat.length < 6) continue;
+    byClass[cls]!.push({
+      layer: 'paths',
+      points: densify(Float64Array.from(flat)),
+      style: PATH_STYLES[cls]!,
+      bands: REGION,
+    });
+  }
+  return { lines: [...byClass[1]!, ...byClass[0]!], marks: [] };
+}

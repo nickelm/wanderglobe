@@ -53,6 +53,7 @@ import { GRASS_MODES } from '../render/world/ground/grassLayer';
 import type { GrassMode } from '../render/world/ground/grassLayer';
 import { WorldMapScene } from '../render/map/mapScene';
 import { INFRA_LAYERS } from '../render/map/infra/infraModel';
+import { PATH_LAYERS } from '../render/map/infra/pathModel';
 import { buildFontAtlas } from '../render/map/labels/fontAtlas';
 import { fetchLabelFonts } from '../render/map/labels/fonts';
 import { InfraScene } from '../render/world/infra/infraScene';
@@ -1727,6 +1728,8 @@ async function main(): Promise<void> {
       globe.globe.setWorld(display);
       map.setWorld(display);
       map.setGraph(gw.graph);
+      // The paths' own lines on the map (WP-2.6 part E), from the eager record.
+      map.setAlignments(alignments);
       start.setSpot(
         picked
           ? { lat: Math.asin(picked.y) / DEG, lon: Math.atan2(picked.x, picked.z) / DEG }
@@ -2067,6 +2070,7 @@ async function main(): Promise<void> {
     labels: true,
     towns: true,
     roads: true,
+    paths: true,
     sites: true,
   };
   gui.addMapControls(mapParams, (m) => {
@@ -2088,7 +2092,7 @@ async function main(): Promise<void> {
     map.showGlyphs = m.glyphs;
     map.showLabels = m.labels;
     map.showTowns = m.towns;
-    for (const layer of INFRA_LAYERS) map.setInfraVisible(layer, m[layer]);
+    for (const layer of [...INFRA_LAYERS, ...PATH_LAYERS]) map.setInfraVisible(layer, m[layer]);
     relief.finish.value = m.finish;
   });
   const lighting = globe.lighting;
