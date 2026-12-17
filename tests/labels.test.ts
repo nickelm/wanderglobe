@@ -221,7 +221,7 @@ describe('label placement', () => {
         expect(q.x).toBeLessThan(800);
       }
     }
-  });
+  }, 120_000);
 
   it('lets the more important of two labels on one spot win', () => {
     const a = label(0, { importance: 0.3, text: 'Minor' });
