@@ -255,7 +255,6 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - D-669 to D-671: `claude/vigilant-bohr-26kl2c`, routing on the drawn ground (WP-2.112), 2026-12-16.
 - D-672 to D-674: `claude/vigilant-bohr-26kl2c`, the objects' shadows at every tier of the quality governor (superseding D-361), 2026-12-16.
 - D-690 to D-692, WP-2.117: `claude/brave-albattani-ixres7`, spares for the engine–game split's follow-ups (P-047; WP-2.115 and WP-2.116 are named in it), 2026-12-17.
-- P-048, D-693 to D-722, WP-2.118 to WP-2.134: `claude/exciting-clarke-txb3jo`, Nornir's gameplay slice (`docs/proposals/gameplay-slice.md`: the playable challenge in `apps/nornir` that closes phase 2), 2026-12-17.
 
 ## Known Gaps
 
