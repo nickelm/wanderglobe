@@ -68,11 +68,18 @@ export function corridorOperator(c: CorridorEdit, ref: number): EditOperator {
     footprint: {
       kind: 'spline',
       points: c.points,
-      halfWidth: new Float64Array(n).fill(c.halfWidth),
+      halfWidth: c.surface?.halfWidth ?? new Float64Array(n).fill(c.halfWidth),
       // The ground's carving rides the organic shape (WP-2.95a).
       ...(draw && c.carve ? { carve: c.carve } : {}),
+      // The organic road's surface (WP-2.104a): crossfall, crown, the undulation's scale.
+      ...(c.surface ? { section: c.surface.section } : {}),
     },
-    target: { kind: 'profile', z: c.elevation, extend: c.extend },
+    target: {
+      kind: 'profile',
+      z: c.elevation,
+      extend: c.extend,
+      ...(c.surface ? { waves: c.surface.waves } : {}),
+    },
     blend: 'set',
     falloff: { inner: reach - fade - c.halfWidth, outer: reach - c.halfWidth },
     shoulder: {

@@ -301,3 +301,41 @@ export function organicReach(sh: ShoulderShape, bank: number, fill: number): num
   const n = 1 + sh.runNoise;
   return bank * (n - 1) + sh.edge + sh.warp + sh.round / 2 + sh.toe * fill * n;
 }
+
+/**
+ * The organic road's surface (WP-2.104a, P-043's _Organic roads_, networks/organicRoads.ts):
+ * per point of a road's spline, SECTION_WORDS values — the crossfall (m/m, + rising to the
+ * left), the crown (m over the edges at the centerline) and the undulation's scale (0 to 1:
+ * the pin field and the grade's headroom) — and per operator the undulation's two waves in the
+ * target's parameters (`UNDULATION_PARAMS`: per wave its frequency 1/λ (1/m), its phase
+ * (cycles) and its amplitude (m)). Both twins evaluate them by these functions (stack.ts's
+ * `targetOf`, gpuEdits.ts's `eTarget`).
+ */
+export const SECTION_WORDS = 3;
+/** The undulation's waves in a profile target's parameters (OP_PARAMS): 1/λ, phase, amplitude. */
+export const UNDULATION_WAVES = 2;
+export const UNDULATION_PARAMS = 3 * UNDULATION_WAVES;
+/** `wave`'s steepest slope and sharpest curvature per unit amplitude and frequency. */
+export const WAVE_SLOPE = 6;
+export const WAVE_CURVE = 48;
+
+/** The undulation (m) at station `s` from the waves at `p[at]` (UNDULATION_PARAMS values). */
+export function undulationAt(p: ArrayLike<number>, at: number, s: number): number {
+  let u = 0;
+  for (let j = 0; j < UNDULATION_WAVES; j++) {
+    const a = p[at + 3 * j + 2]!;
+    if (a !== 0) u += a * wave(s * p[at + 3 * j]! + p[at + 3 * j + 1]!);
+  }
+  return u;
+}
+
+/**
+ * The section's lift (m) over the design at the signed offset `x` (m, + left) across a formation
+ * of half-width `hw`: the crossfall `c` times the offset held to the formation, and the crown `k`
+ * falling to the edges as a parabola (0 at and past them).
+ */
+export function sectionLift(x: number, hw: number, c: number, k: number): number {
+  const xc = Math.max(-hw, Math.min(hw, x));
+  const q = hw > 0 ? xc / hw : 0;
+  return c * xc + k * (1 - q * q);
+}

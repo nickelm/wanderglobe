@@ -62,17 +62,23 @@ import {
   OP_SHAPE,
   SEG_CARVE,
   SEG_FIELDS,
+  SEG_SECTION,
   TARGET_CODE,
 } from './stack';
 import { CARVE_WGSL, CARVE_WORDS } from './carving';
-import { ORGANIC } from './organic';
+import { ORGANIC, SECTION_WORDS, UNDULATION_WAVES } from './organic';
 import type { TerrainEdits, TileEditLists } from './terrainEdits';
 import { NO_SURFACE, RIVER_SEGMENT_FIELDS } from '../riverIndex';
 
 /** Where a packed segment's carving starts (at a, then at b; CARVE_WORDS each, WP-2.95a). */
 export const SEG_WORD_CARVE = 20;
+/**
+ * Where a packed segment's organic surface starts (WP-2.104a): the chord's plane's normal, then
+ * the section at a and at b (SECTION_WORDS each).
+ */
+export const SEG_WORD_SECTION = SEG_WORD_CARVE + 2 * CARVE_WORDS;
 /** Floats per spline segment record. */
-export const SEG_WORDS = SEG_WORD_CARVE + 2 * CARVE_WORDS;
+export const SEG_WORDS = SEG_WORD_SECTION + 3 + 2 * SECTION_WORDS;
 /**
  * Segments per run (WP-2.92a): a spline's packed segments are grouped in runs of this many,
  * each with a bounding sphere, so the kernel skips at once the runs that cannot reach a vertex
@@ -308,11 +314,40 @@ fn eOrganic(a: u32, fill: f32, cut: f32, sd: f32, s: f32, z: f32, e: f32, r: u32
   let lo = eSmax(e, z - down, eEase(k * jf(a + 1u), down));
   return -eSmax(-lo, -(z + up), eEase(k * jf(a), up));
 }
+// The organic road's lift at p (stack.ts's withSection, organic.ts's sectionLift and
+// undulationAt, WP-2.104a): the section at the offset across, the undulation times its scale.
+fn eLift(p: vec3f, g: ESeg, o: u32, r: u32) -> f32 {
+  let q = r + ${SEG_WORD_SECTION}u;
+  let nrm = eVec(q);
+  if (all(nrm == vec3f(0.0))) { return 0.0; }
+  let a = q + 3u;
+  let b = a + ${SECTION_WORDS}u;
+  let c = jf(a) + (jf(b) - jf(a)) * g.t;
+  let kc = jf(a + 1u) + (jf(b + 1u) - jf(a + 1u)) * g.t;
+  let m = jf(a + 2u) + (jf(b + 2u) - jf(a + 2u)) * g.t;
+  let x = clamp(dot(p - eVec(r), nrm), -g.hw, g.hw);
+  var xq = 0.0;
+  if (g.hw > 0.0) { xq = x / g.hw; }
+  var lift = c * x + kc * (1.0 - xq * xq);
+  if (m != 0.0) {
+    var u = 0.0;
+    for (var j = 0u; j < ${UNDULATION_WAVES}u; j++) {
+      let w = o + ${OP_HEAD}u + 3u * j;
+      let amp = jf(w + 2u);
+      if (amp != 0.0) { u += amp * eWave(g.s * jf(w) + jf(w + 1u)); }
+    }
+    lift += m * u;
+  }
+  return lift;
+}
 // A candidate's target (EditStack.spline's targetOf).
 // Detail retention (WP-2.102): the target over the ground so far less the detail it keeps,
 // k = κ H, and k on top.
-fn eTarget(g: ESeg, tk: f32, fill: f32, cut: f32, e: f32, base: f32, o: u32, r: u32) -> f32 {
+fn eTarget(p: vec3f, gIn: ESeg, tk: f32, fill: f32, cut: f32, e: f32, base: f32, o: u32, r: u32) -> f32 {
+  var g = gIn;
   if (tk == ${f(TARGET_CODE.profile)}) {
+    // The organic road's surface (stack.ts's withSection, WP-2.104a).
+    g.z += eLift(p, g, o, r);
     var k = 0.0;
     if (eHi != 0.0) { k = eKappa(o, g.sd, g.s) * eHi; }
     let eg = e - k;
@@ -461,7 +496,7 @@ fn eSpline(p: vec3f, e: f32, base: f32, o: u32) -> EOut {
     let w = (1.0 - eSmooth(0.0, 1.0, (g.sd - sdMin) / wide)) * max(${f(MEDIAL.floor)}, eGate(p, r, g, -1.0));
     if (w <= 0.0) { continue; }
     w0 += w;
-    t0 += w * eTarget(g, tk, fill, cut, e, base, o, r);
+    t0 += w * eTarget(p, g, tk, fill, cut, e, base, o, r);
   }
   }
   if (!(w0 > 0.0)) { return EOut(0.0, 0.0, 0.0, 0.0, 0.0); }
@@ -482,7 +517,7 @@ fn eSpline(p: vec3f, e: f32, base: f32, o: u32) -> EOut {
     let r = s0 + k * E_SEG;
     if (eSegSd(p, r) >= sdMin + band + ${f(MEDIAL.spreadMax)}) { continue; }
     let g = eSeg(p, r);
-    let t = eTarget(g, tk, fill, cut, e, base, o, r);
+    let t = eTarget(p, g, tk, fill, cut, e, base, o, r);
     let own = band + min(${f(MEDIAL.spread)} * abs(t - t0), ${f(MEDIAL.spreadMax)});
     if (g.sd >= sdMin + own) { continue; }
     let w = (1.0 - eSmooth(0.0, 1.0, (g.sd - sdMin) / own)) * max(${f(MEDIAL.floor)}, eGate(p, r, g, own - band));
@@ -751,7 +786,7 @@ fn eSpline(p: vec3f, e: f32, base: f32, o: u32) -> EOut {
           let w = (1.0 - eSmooth(0.0, 1.0, (g.sd - sdMin) / wide)) * max(${f(MEDIAL.floor)}, eGate(p, r, g, -1.0));
           if (!(w <= 0.0)) {
             w0 += w;
-            t0 += w * eTarget(g, tk, fill, cut, e, base, o, r);
+            t0 += w * eTarget(p, g, tk, fill, cut, e, base, o, r);
           }
         }
       }
@@ -774,7 +809,7 @@ fn eSpline(p: vec3f, e: f32, base: f32, o: u32) -> EOut {
       let r = s0 + k * E_SEG;
       if (!(eSegSd(p, r) >= sdMin + band + ${f(MEDIAL.spreadMax)})) {
         let g = eSeg(p, r);
-        let t = eTarget(g, tk, fill, cut, e, base, o, r);
+        let t = eTarget(p, g, tk, fill, cut, e, base, o, r);
         let own = band + min(${f(MEDIAL.spread)} * abs(t - t0), ${f(MEDIAL.spreadMax)});
         if (!(g.sd >= sdMin + own)) {
           let w = (1.0 - eSmooth(0.0, 1.0, (g.sd - sdMin) / own)) * max(${f(MEDIAL.floor)}, eGate(p, r, g, own - band));
@@ -1122,6 +1157,7 @@ export function packAnchorEdits(
             out.push(seg[q + 6]! - z0, seg[q + 7]! - z0);
             for (let k = 8; k <= 19; k++) out.push(seg[q + k]!);
             for (let k = 0; k < 2 * CARVE_WORDS; k++) out.push(seg[q + SEG_CARVE + k]!);
+            for (let k = 0; k < 3 + 2 * SECTION_WORDS; k++) out.push(seg[q + SEG_SECTION + k]!);
           }
           // The runs (WP-2.92a): every RUN_SEGMENTS packed segments, the sphere round their
           // ends (each chord lies within it) and their widest half-width.

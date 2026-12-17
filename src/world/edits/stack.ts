@@ -75,7 +75,15 @@ import { channelHold, channelsForTile } from './channels';
 import type { ChannelSource } from './channels';
 import { localFrame } from './frame';
 import { CARVE_WORDS } from './carving';
-import { organicShoulder, SHAPE_WORDS, shapeRecord } from './organic';
+import {
+  organicShoulder,
+  sectionLift,
+  SECTION_WORDS,
+  SHAPE_WORDS,
+  shapeRecord,
+  undulationAt,
+  UNDULATION_PARAMS,
+} from './organic';
 import type { ShoulderShape } from './organic';
 
 /** The five layers, in the order the stack applies them. */
@@ -99,6 +107,11 @@ export type Footprint =
        * the operator's own runs.
        */
       carve?: Float64Array;
+      /**
+       * The organic road's surface per point (organic.ts, SECTION_WORDS each, WP-2.104a): the
+       * crossfall, the crown and the undulation's scale; none keeps the formation level.
+       */
+      section?: Float64Array;
     }
   /** A polygon in the frame of `center` turned to `heading` (radians clockwise from north): ring
    * of (along, across) pairs in meters, across positive to the right; corners rounded outward. */
@@ -124,7 +137,13 @@ export type Footprint =
 /** A target height. */
 export type Target =
   /** A design height per spline point, run on at `extend` (m/m outward) past the first and last. */
-  | { kind: 'profile'; z: Float64Array; extend?: readonly [number, number] }
+  | {
+      kind: 'profile';
+      z: Float64Array;
+      extend?: readonly [number, number];
+      /** The undulation's waves (organic.ts's UNDULATION_PARAMS values, WP-2.104a). */
+      waves?: readonly number[];
+    }
   /** A plane through the footprint's center at `z`, rising `tilt` m/m along its frame (along, across). */
   | { kind: 'plane'; z: number; tilt?: readonly [number, number] }
   /** The ground so far, moved by `delta` m. */
@@ -384,7 +403,13 @@ export const OP_GEOMETRY = 13;
  * all zero for none, WP-2.95a).
  */
 export const SEG_CARVE = 23;
-export const SEG_FIELDS = SEG_CARVE + 2 * CARVE_WORDS;
+/**
+ * Then the organic road's surface (WP-2.104a): the chord's plane's unit normal (a × b, to the
+ * left of a → b), and the section at a and at b (SECTION_WORDS each, organic.ts); all zero for
+ * none.
+ */
+export const SEG_SECTION = SEG_CARVE + 2 * CARVE_WORDS;
+export const SEG_FIELDS = SEG_SECTION + 3 + 2 * SECTION_WORDS;
 
 function smoothstep(a: number, b: number, x: number): number {
   if (b <= a) return x < a ? 0 : 1;
@@ -617,6 +642,8 @@ export class EditStack {
     else if (t.kind === 'offset') params[0] = t.delta;
     else if (t.kind === 'cone')
       params.splice(0, 6, t.z, t.flat, t.across, t.along, t.back, t.ahead);
+    else if (t.kind === 'profile' && t.waves)
+      params.splice(0, UNDULATION_PARAMS, ...t.waves.slice(0, UNDULATION_PARAMS));
     ops.push(...head, ...params);
     if (f.kind === 'spline') {
       if (t.kind !== 'profile' && t.kind !== 'offset' && t.kind !== 'base' && t.kind !== 'mound')
@@ -700,12 +727,25 @@ export class EditStack {
     if (perPoint && perPoint.length !== n) throw new Error(`edit stack: a ${t.kind} per point`);
     if (f.carve && f.carve.length !== n * CARVE_WORDS)
       throw new Error('edit stack: a carving per point');
+    if (f.section && f.section.length !== n * SECTION_WORDS)
+      throw new Error('edit stack: a section per point');
     // Split long chords (they sag L² / 8R under the sphere), interpolating every value.
     const pts: Vec3d[] = [];
     const z: number[] = [];
     const hw: number[] = [];
     const st: number[] = [];
     const cv: number[][] = [];
+    const sc: number[][] = [];
+    const sectionAt = (i: number, q: number): number[] => {
+      const out = new Array<number>(SECTION_WORDS).fill(0);
+      if (!f.section) return out;
+      for (let w = 0; w < SECTION_WORDS; w++) {
+        const c1 = f.section[i * SECTION_WORDS + w]!;
+        const c0 = i > 0 ? f.section[(i - 1) * SECTION_WORDS + w]! : c1;
+        out[w] = c0 + (c1 - c0) * q;
+      }
+      return out;
+    };
     const carveAt = (i: number, q: number): number[] => {
       const out = new Array<number>(CARVE_WORDS).fill(0);
       if (!f.carve) return out;
@@ -741,6 +781,7 @@ export class EditStack {
           hw.push(f.halfWidth[i - 1]! + (f.halfWidth[i]! - f.halfWidth[i - 1]!) * q);
           st.push(s0 + (s1 - s0) * q);
           cv.push(carveAt(i, q));
+          sc.push(sectionAt(i, q));
         }
         s += len;
       }
@@ -749,6 +790,7 @@ export class EditStack {
       hw.push(f.halfWidth[i]!);
       st.push(f.station ? f.station[i]! : s);
       cv.push(carveAt(i, 1));
+      sc.push(sectionAt(i, 1));
       a.copy(b);
     }
     const m = pts.length - 1;
@@ -765,6 +807,8 @@ export class EditStack {
       const next = i + 1 < m ? dirs[i + 1]! : null;
       pieceOp.push(id);
       pieceSeg.push(seg.length / SEG_FIELDS);
+      // The chord's plane's normal, for the section's offset across (none without a section).
+      const nrm = f.section ? p.clone().cross(q).normalize() : null;
       seg.push(
         p.x,
         p.y,
@@ -791,6 +835,11 @@ export class EditStack {
         0,
         ...cv[i]!,
         ...cv[i + 1]!,
+        nrm?.x ?? 0,
+        nrm?.y ?? 0,
+        nrm?.z ?? 0,
+        ...sc[i]!,
+        ...sc[i + 1]!,
       );
       const c = p.clone().add(q).normalize();
       const half = (p.distanceTo(q) * R) / 2;
@@ -1089,8 +1138,11 @@ export class EditStack {
     const organic = ops[o + OP_SHAPE + 4]! > 0;
     const carve = this.carveScratch;
     const hiBand = this.hiBand;
-    const targetOf = (g: Near): number => {
+    const targetOf = (gIn: Near): number => {
       if (tk === TARGET_CODE.profile) {
+        // The organic road's surface (WP-2.104a): the design lifted by the undulation and the
+        // section at the offset across; the banks start from the lifted edge.
+        const g = withSection(ops, o, seg, gIn, dir, R);
         // Detail retention (WP-2.102): the target over the ground so far less the detail it
         // keeps, k = κ H, and k on top; k = 0 leaves the arithmetic as it was.
         const k = hiBand !== 0 ? retentionAt(ops, o, g.sd, g.s) * hiBand : 0;
@@ -1123,9 +1175,9 @@ export class EditStack {
       }
       if (tk === TARGET_CODE.mound) {
         // A berm (WP-2.103): its flanks' tangent in the carving's first word.
-        const c = g.o + SEG_CARVE;
-        const tan = seg[c]! + (seg[c + CARVE_WORDS]! - seg[c]!) * g.t;
-        return e + moundAt(g.z, g.sd, tan);
+        const c = gIn.o + SEG_CARVE;
+        const tan = seg[c]! + (seg[c + CARVE_WORDS]! - seg[c]!) * gIn.t;
+        return e + moundAt(gIn.z, gIn.sd, tan);
       }
       return tk === TARGET_CODE.offset ? e + ops[o + OP_HEAD]! : base;
     };
@@ -1367,6 +1419,37 @@ export class EditStack {
 const EMPTY = new Int32Array(0);
 
 /** The weight of the falloff at signed distance `sd`. */
+/**
+ * A profile's candidate with the organic road's surface (WP-2.104a, organic.ts): its design
+ * lifted by the undulation (the operator's waves at OP_HEAD times the segment's scale) and by the
+ * section's lift at the offset across (`sectionLift`; at the edge for a point beside the
+ * formation, so the banks start from the lifted edge). The segment's section all zero and no
+ * waves: the candidate as it is.
+ */
+export function withSection(
+  ops: ArrayLike<number>,
+  o: number,
+  seg: Float64Array,
+  g: Near,
+  dir: Readonly<Vec3d>,
+  R: number,
+): Near {
+  const q = g.o + SEG_SECTION;
+  const nx = seg[q]!;
+  const ny = seg[q + 1]!;
+  const nz = seg[q + 2]!;
+  if (nx === 0 && ny === 0 && nz === 0) return g;
+  const a = q + 3;
+  const b = a + SECTION_WORDS;
+  const c = seg[a]! + (seg[b]! - seg[a]!) * g.t;
+  const k = seg[a + 1]! + (seg[b + 1]! - seg[a + 1]!) * g.t;
+  const m = seg[a + 2]! + (seg[b + 2]! - seg[a + 2]!) * g.t;
+  // The offset across: the distance from the chord's plane through the planet's center.
+  const x = (dir.x * nx + dir.y * ny + dir.z * nz) * R;
+  const lift = sectionLift(x, g.hw, c, k) + (m !== 0 ? m * undulationAt(ops, o + OP_HEAD, g.s) : 0);
+  return lift === 0 ? g : { ...g, z: g.z + lift };
+}
+
 function falloff(ops: Float64Array, o: number, sd: number): number {
   const inner = ops[o + 4]!;
   const outer = ops[o + 5]!;

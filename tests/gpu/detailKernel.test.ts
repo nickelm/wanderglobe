@@ -86,6 +86,7 @@ import type { BoreHoldEdit } from '../../src/world/edits/boreHold';
 import { TERRAFORM } from '../../src/world/edits/mouth';
 import type { MouthEdit } from '../../src/world/edits/mouth';
 import { DEFAULT_PLANET_PARAMS } from '../../src/world/params';
+import { roadSection } from '../../src/world/networks/organicRoads';
 import { generateWorld } from '../../src/world/pipeline';
 import { RIVER_SEGMENT_FIELDS, RiverIndex } from '../../src/world/riverIndex';
 import { testGpu } from './device';
@@ -809,6 +810,88 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
       `organic fade: ${differs} vertices plainer, the largest difference ${(fadeWorst * 1000).toFixed(2)} mm`,
     );
   }, 240_000);
+
+  it("writes the organic road's surface as the CPU twin: crossfall, crown, width, undulation (WP-2.104a)", async () => {
+    const top = peak();
+    const [data] = await load([tileForDirection(top, 6)]);
+    // Two roads near the peak bending through 12 points: a great road with its crown banked in
+    // its bend and a cart road out-sloped, both undulating, their widths varying.
+    const bend = (heading: number, across: number, len: number, dz: number, turn: number) => {
+      const n = 12;
+      const pts: number[] = [];
+      const z: number[] = [];
+      for (let i = 0; i < n; i++) {
+        const f = i / (n - 1) - 0.5;
+        const q = offsetPoint(top, heading, f * len, across + turn * f * f * len, R);
+        pts.push(q.x, q.y, q.z);
+        z.push(dataHeight(data!, q) + dz);
+      }
+      return { points: Float64Array.from(pts), elevation: Float64Array.from(z) };
+    };
+    const banks = { fillRun: 1.5, cutRun: 1, fade: 10 };
+    const plain = [
+      { ...bend(0.7, 0, 900, -3, 0.3), ...banks, halfWidth: 7, reach: 40, priority: 4 },
+      { ...bend(0.7 + 1.4, 60, 900, 2, -0.2), ...banks, halfWidth: 4.5, reach: 35, priority: 2 },
+    ];
+    const keys = ['main', 'local'] as const;
+    const surfaced = plain.map((c, i) => {
+      const n = c.elevation.length;
+      const station = new Float64Array(n);
+      for (let j = 1; j < n; j++)
+        station[j] =
+          station[j - 1]! +
+          Math.hypot(
+            c.points[j * 3]! - c.points[j * 3 - 3]!,
+            c.points[j * 3 + 1]! - c.points[j * 3 - 2]!,
+            c.points[j * 3 + 2]! - c.points[j * 3 - 1]!,
+          ) *
+            R;
+      const surface = roadSection(
+        {
+          key: keys[i]!,
+          points: c.points,
+          station,
+          design: c.elevation,
+          ground: c.elevation,
+          side: null,
+          first: 0,
+          span: [0, station[n - 1]!],
+          fade: [10, 40],
+          halfWidth: c.halfWidth,
+          seed: 1983,
+          link: i,
+          switches: { camber: true, width: true, undulation: true },
+        },
+        R,
+      )!;
+      // A stronger crossfall and undulation than the classes', so the twins differ where they could.
+      for (let j = 0; j < n; j++) surface.section[j * 3] = (i === 0 ? 0.04 : -0.04) * Math.sin(j);
+      return { ...c, surface };
+    });
+    const edits = new TerrainEdits({ radius: R, corridors: surfaced });
+    const flat = new TerrainEdits({ radius: R, corridors: plain });
+    let worst = 0;
+    let moved = 0;
+    for (const l of [9, 10, 11, 12]) {
+      const t = tileForDirection(offsetPoint(top, 0.7, 20, 8, R), l);
+      const { cpu, slot, m } = await both(t, data!, 0, null, edits, null);
+      worst = Math.max(worst, compare(t, cpu, slot));
+      const opts: MeshOptions = {
+        radius: R,
+        reliefScale: params.reliefScale,
+        mode: 'biome',
+        detail,
+        lakeShore: true,
+      };
+      const before = buildTileMesh(t, { data: data!, parentData: null }, { ...opts, edits: flat });
+      for (let v = 0; v < CUT_VERTICES; v++)
+        if (Math.abs(m.height[v]! - before.height[v]!) > 0.02) moved++;
+    }
+    expect(moved).toBeGreaterThan(100);
+    console.log(
+      `organic surface: ${moved} vertices moved, the largest difference ${(worst * 1000).toFixed(2)} mm`,
+    );
+  }, 300_000);
 
   it('writes the carving by the ground as the CPU twin: rock faces, benches, a berm (WP-2.95a)', async () => {
     const top = peak();

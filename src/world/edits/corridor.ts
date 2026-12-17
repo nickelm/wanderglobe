@@ -81,6 +81,17 @@ export interface CorridorEdit {
     fade: readonly [number, number];
   };
   /**
+   * The organic road's surface (WP-2.104a, networks/organicRoads.ts's `roadSection`): the
+   * half-width per point, the section per point (organic.ts's SECTION_WORDS: crossfall, crown,
+   * the undulation's scale) and the undulation's waves. Absent: the formation level and of one
+   * width.
+   */
+  surface?: {
+    halfWidth: Float64Array;
+    section: Float64Array;
+    waves: readonly number[];
+  };
+  /**
    * The alignment's points the corridor came from (`alignmentCorridors`): its link and the
    * record's index of its first point, so the exposure (exposure.ts, WP-2.95b) finds a drawn
    * road segment's corridor. Absent on corridors of no link's run (a mouth's cone, a test's).
