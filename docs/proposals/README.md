@@ -73,4 +73,4 @@ Ids are `P-nnn` and never reused. File names are `P-nnn-slug.md`.
 | P-044 | [The mountain-forest valley: the rule reads the floor](P-044-mountain-forest-valley.md)                  | done (WP-2.108)           | 2           | Niklas          |
 | P-045 | [A palm and rainforest species kit](P-045-tropical-species-kit.md)                                       | parked                    | 2, later    | Niklas          |
 | P-046 | [The art convergence loop](P-046-art-convergence-loop.md)                                                | in build order (WP-2.110) | 2, beside 3 | Niklas          |
-| P-047 | [The engine–game split: Wanderglobe and Nornir](engine-game-split.md)                                    | open                      | before 3    | Niklas          |
+| P-047 | [The engine–game split: Wanderglobe and Nornir](engine-game-split.md)                                    | in build order (WP-2.114) | before 3    | Niklas          |

@@ -4,6 +4,8 @@ The live list. Detail lives in `docs/build-order.md` (packages) and `docs/decisi
 
 ## Now: Phase 2, Walkable World
 
+**Next: WP-2.114, the engine–game split** (P-047, accepted 2026-12-17; `docs/build-order.md`, at its top): moves only, into `packages/wanderglobe` and `apps/nornir`. It runs alone, with no other session in the tree, once the art loop and the branches in flight are on `main`; Nornir's gameplay slice (P-048) follows it.
+
 Phase 1, Foundation, closed on 2026-11-28 (D-092); its packages are in `docs/build-order.md`.
 
 **The order to phase 3** (D-387, Niklas, 2026-12-08): the bushes' incidence tuned down (a WP-2.79 follow-up, D-388); then the geology core, WP-2.68, WP-2.69, WP-2.70, WP-2.81 (coasts, D-409), WP-2.71, WP-2.85 (places), WP-2.74 and WP-2.87 (named features on the final world, D-427); then P-039's micro-terrain, WP-2.61 to WP-2.63, P-042's terrain edits and stitching, WP-2.91 to WP-2.98, P-043's deformation brushes, WP-2.101 to WP-2.104 (D-549), and WP-2.99 (D-502, 2026-12-11), and WP-2.64 (D-399, 2026-12-09), WP-2.60 more forest, its valley fix WP-2.108 (D-559, done) and its pattern follow-up WP-2.109 (D-567, D-568), WP-2.6 footpaths and game trails (D-066, A and B signed off 2026-12-14, the marks, clearings, map band and places in build; the missing destinations — dens, springs, shrines, farmsteads — deferred to phase 3 as director controls, D-581), WP-2.65 streams and WP-2.66 interest validation (D-416, 2026-12-09); then a discussion of water; then phase 3. Every other open package below (status `later`) and the tunnels' fix move to the later polish block (`docs/build-order.md`, _Phase 2 polish_), which runs after phase 3 opens. Before phase 4: WP-2.5, WP-2.7, WP-2.8, WP-2.57, WP-2.66 and WP-2.77, which phase 4 reads.
@@ -151,7 +153,7 @@ Phase 2's packages in the run order of D-091 (the later ones in the polish block
 
 Open entries in `docs/decision-log.md`, each with what the code does today and a recommendation.
 
-- [ ] **P-047, D-676 to D-689** the engine–game split (2026-12-17, `docs/proposals/engine-game-split.md`): one repository with npm workspaces, `packages/wanderglobe` (the world engine) and `apps/nornir` (the game); Nornir imports Wanderglobe, never the reverse, enforced by lint in CI; the exports map as the public API; the data contract as `wanderglobe/contract`; WP-2.114 moves files only and must reproduce every test, digest, render and terrain check. Recommended throughout; open within it: the controller as a reference body (D-683), the art tools' side (D-686), the art loop's branches (D-687), and where "the gameplay slice" sits (no such package on `main`). On acceptance, WP-2.114 goes to the top of the build order.
+- [x] **P-047, D-676 to D-689** the engine–game split into `packages/wanderglobe` and `apps/nornir`: accepted 2026-12-17 (Niklas: "Your suggestions are good"); all hold as recommended. WP-2.114 waits at the top of the build order and runs alone, after the art loop lands, before the gameplay slice (P-048). The repository stays, with its history (D-688).
 - [ ] **D-651** the twelve drifted paint-overs: a sample re-paint decides the re-pass (2026-12-16): twelve of the 22 regression paint-overs fail alignment (nine horizon shifts of 24–241 px at half size, three correlation misses at 0.44–0.46); the strict prompt pins the skyline to the pixel (branch, `456022d`; the regenerated `gemini-prompts.md` is on the branch worktree) and fresh baseline stills of moorland, beach and cloud-forest stand in `docs/art-references/renders/`. Paint the three, import, measure (recommended).
 - [x] **D-650** the regression set on the parked T-001 candidate: ten of 22 judged by concept, every band toward but the shrubland horizon (away 3.7) and the rainforest near floor; the twelve without an aligned concept fail by rule mismatch. Decided 2026-12-16: holds — the global levers are broadly safe; the residuals name the per-zone work.
 - [ ] **D-413** the frame time since WP-2.55: recommended, the new bench paths as the baseline and the cost split by layer on the G14 (Niklas runs it at a later review).
@@ -236,7 +238,8 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - WP-2.110e, D-628 to D-632: `wp-2.110e-runner`, the art loop's runner side — the gates runner, the path check, the queue, journal, taste and performance-log formats, the supervisor, the loop's configuration and account (WP-2.110, P-046, D-595 to D-609; starts when the measurement side lands), 2026-12-15.
 - D-669 to D-671: `claude/vigilant-bohr-26kl2c`, routing on the drawn ground (WP-2.112), 2026-12-16.
 - D-672 to D-674: `claude/vigilant-bohr-26kl2c`, the objects' shadows at every tier of the quality governor (superseding D-361), 2026-12-16.
-- P-047, D-676 to D-692, WP-2.114 to WP-2.117: `claude/brave-albattani-ixres7`, the engine–game split (`docs/proposals/engine-game-split.md`: a monorepo of `packages/wanderglobe` and `apps/nornir`), 2026-12-17.
+- D-690 to D-692, WP-2.117: `claude/brave-albattani-ixres7`, spares for the engine–game split's follow-ups (P-047; WP-2.115 and WP-2.116 are named in it), 2026-12-17.
+- P-048, D-693 to D-722, WP-2.118 to WP-2.134: `claude/exciting-clarke-txb3jo`, Nornir's gameplay slice (`docs/proposals/gameplay-slice.md`: the playable challenge in `apps/nornir` that closes phase 2), 2026-12-17.
 
 ## Known Gaps
 

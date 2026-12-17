@@ -1,6 +1,6 @@
 # P-047: The engine–game split
 
-Status: open
+Status: in build order (WP-2.114)
 Date: 2026-12-17
 Origin: Niklas, 2026-12-17
 Phase: before phase 3 (WP-2.114 and its follow-ups)
@@ -223,10 +223,16 @@ Not now. Once the API settles, Wanderglobe can leave for its own repository and 
 5. **Saves.** `worldStore.ts` holds the cache and the saves in one database. WP-2.114 moves it whole into Wanderglobe; a follow-up (WP-2.116) moves `SaveStore` and `SaveRecord` into Nornir, with Wanderglobe's database opening a store a game names. The database keeps its name, so no save is lost. (D-685)
 6. **`docs/design.md`.** Move it whole to Nornir (recommended: `world-design.md` already describes the engine as built), or split its world sections (3, 4, 14) into Wanderglobe's documents? (D-681)
 7. **One `CLAUDE.md` or three.** Claude Code reads a `CLAUDE.md` in each directory it works in. One root file (recommended for now) keeps the process in one place; a file per workspace would carry each side's rules and commands. (D-681)
-8. **The gameplay slice.** The request places WP-2.114 "before the gameplay slice", but no package or proposal of that name exists on `main` or on any branch on GitHub. This proposal puts WP-2.114 in a section of its own at the top of the build order, above phase 1, ahead of everything that remains; if the slice is in flight in another session, say where it sits.
+8. **The gameplay slice.** Answered 2026-12-17: it is P-048 (`docs/proposals/gameplay-slice.md`, reserved by another session), the playable challenge in `apps/nornir` that closes phase 2, and it runs after WP-2.114. It belongs in Nornir, with one caveat: what it needs of the world (the body API of WP-2.115, collision with structures, a layer for animated figures, world events) is built as Wanderglobe packages, by the test above, and Nornir only uses it.
 9. **Names that stay.** The repository, the npm workspace root, the Pages path `/wanderglobe/`, the IndexedDB database `wanderglobe-worlds` and the window title keep the engine's name; only the documents and the app's visible title name Nornir. Renaming the database would drop every cached world and save. Should the site move to a `nornir` path once Nornir has a playable slice? (D-689)
 10. **The package's id.** WP-2.114 takes a phase-2 id because phase 2 is current, though it is neither a phase-2 feature nor a phase-3 one. A phase-free id would break the `WP-<phase>.<n>` rule; I recommend keeping the phase-2 id.
 
 ## Decision
 
-Open. The decisions D-676 to D-689 record each part with a recommendation; they turn to `holds` when Niklas accepts this proposal, and WP-2.114 then enters the build order at its top.
+Accepted 2026-12-17 (Niklas: "Your suggestions are good"; "Fine to have walker and ground controller as debug in engine"). D-676 to D-689 hold as recommended. In answer to Niklas's questions the same day:
+
+- **When.** Not yet. The proposal lands on `main` alone; WP-2.114 waits at the top of the build order.
+- **Alone.** WP-2.114 renames almost every path in the tree, so it runs with no other session working: the art loop (merging to `main` soon), `claude/vigilant-bohr-26kl2c`, `wp-2.6-map` and any other branch in flight land or are parked first, and the slice's session (P-048) starts its code after the split.
+- **The repository.** It stays: `nickelm/wanderglobe` holds both workspaces with its whole history, and the split is into packages, not repositories (D-688). If the repositories ever part, this one stays the engine's, with its name and history, and Nornir leaves for a new repository by `git filter-repo`, which keeps every Nornir file's log.
+- **The walker and the ground controller** stay in the engine as its reference body for debugging and tools (D-683).
+- **The slice** is Nornir's (open question 8).
