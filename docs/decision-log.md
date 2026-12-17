@@ -4473,3 +4473,107 @@ Of the four seeds' 174, 180, 174 and 177 road crossings, 51, 64, 69 and 49 decks
 **Rationale.** D-144's trick one dimension over. The walk's numbers stay within the local relief at any altitude (a few hundred metres against the coarse grid's bilinear, an ulp of 0.03 mm there), and the one rounding at the full magnitude is the exit add, half an ulp. Measured: the settle test's worst kernel-versus-CPU on the peak falls from 30.3 mm to 5.9 mm, inside the centimeter; the flat walk writes the same bits, the shared bits hold, every other agreement test is unchanged. No `GENERATOR_VERSION` bump: pages, cuts and slots are synthesized per session, no stored world byte changes (as WP-2.86).
 
 **Bounds.** The margin is 40% because the anchor's ground is the coarse grid's, up to about 2 km from the records' heights on the steepest peaks. A finer zero — a data page read at one fixed level — is the fallback if a world ever needs it; not built.
+
+## Decisions on P-048, Nornir's gameplay slice
+
+Niklas's brief of 2026-12-17 and the proposal written from it (`docs/proposals/gameplay-slice.md`). The choices the brief made hold; the mechanisms and numbers the proposal recommends are open until the packages' sign-offs.
+
+### D-693 · 2026-12-17 · holds · Nornir's gameplay slice closes phase 2
+
+**Decision** (Niklas, 2026-12-17). Phase 2 closes with a thin playable slice of the game, built in the game's own package on top of the engine, after the engine–game split (P-047, WP-2.114 to WP-2.117) and before phase 3: something playable and challenging that keeps the project fun while phase 3 starts, built only from pieces the full game needs anyway, so no effort is thrown away, and that surfaces terrain problems as gameplay problems. **The names** (Niklas, 2026-12-17): the game is Nornir in all documentation, and its package is `apps/nornir`; Wanderglobe remains the name of the world engine (`packages/wanderglobe` after the split). P-047 named the game's package `apps/saga`; this decision renames it. The packages are WP-2.118 to WP-2.132.
+
+### D-694 · 2026-12-17 · holds · The challenge: a visible peak before nightfall
+
+**Decision** (Niklas, 2026-12-17). The player starts in the cozy start village and must reach a peak visible on the horizon before nightfall, with wolves along the way. Steep ground cannot be climbed directly, so the player reads the land and finds the paths, trails and passes up. Reaching the peak is success; nightfall or death is failure, with a respawn at the village. The challenge is generated for any seed: the start village from the start-selection rules (`docs/design.md`, Section 8), the goal peak chosen for being visible from the village and reachable by a walkable route. No levels, loot or inventory in the slice.
+
+### D-695 · 2026-12-17 · open · How the challenge is chosen
+
+**Question.** Which village, which peak, and what if a seed offers none? **Recommendation.** From `rng(seed, "nornir-challenge")`, ties by graph index. The village: a village or hamlet in a temperate or mild biome, mean slope under 12° within 1 km, a river within 2 km, scored for coziness times its best peak's score. The peak: a named peak or a local maximum with 150 m of prominence, visible (line of sight from the village's central place at 1.7 m to 20 m under the top, at least 1° over the local horizon, and on the skyline: a ray 0.2° over the top meets no ground within 50 km), reachable on the walkability field, and a challenge (4–15 km away, 500–2,000 m of climb, the beeline crossing unwalkable ground, a route at least 1.3 times the beeline). Fallback: the bands widen twice, then the highest reachable point visible from the coziest village; every seed has a challenge (Rule 10), and the generator reports which rule fired. The rules are the first draft of phase 4's start selection, which replaces them with the same inputs (P-007, P-027.5).
+
+### D-696 · 2026-12-17 · open · The clock, success and failure
+
+**Question.** How does "before nightfall" fit a world whose time runs at one second a second (D-159, open)? **Recommendation.** Keep 1× and choose the attempt's start: the route's estimated time (Tobler's hiking function on its grades, scaled to the run speed) times 1.6 plus five minutes, clamped to 25–60 real minutes before nightfall, the sun 6° under the horizon at the summit. Success: the feet within 15 m horizontally and 5 m vertically of the drawn summit. Failure: nightfall or death; the player wakes in the village at the next day's start time, so weather and wolves differ, and the exploration memory, the attempt count and the best time stay. This does not decide D-159.
+
+### D-697 · 2026-12-17 · holds · The character: a Quaternius humanoid on the universal rig
+
+**Decision** (Niklas, 2026-12-17). Nornir's character is a Quaternius humanoid on the universal rig, with the animation proposal's first milestone: a locomotion blend tree, jump, idle, a basic attack, a hit and a death. The animation proposal (P-020 _Character and creature animation_, on `claude/sharp-ride-ewbj3d`, never merged) recommended a toy rig with converted clips; its ids collide with `main`'s P-020 and D-091 to D-097, so it renumbers when it lands (D-133), and its rig section should then reflect this choice.
+
+### D-698 · 2026-12-17 · open · Assets in the game, code in the engine
+
+**Question.** D-014 says models are built in code from JSON specs, with no hand-modeled assets; the brief's character is a CC0 mesh with clips. **Recommendation.** D-014 keeps holding for the engine. Nornir may ship CC0 assets loaded at run time (`GLTFLoader`, `AnimationMixer`), each listed in `apps/nornir/assets/PROVENANCE.md` with its source, version and the license text read from the creator's page; no asset whose license forbids redistributing the raw files (P-020's reason to exclude Mixamo). Whether generated peoples later need generated bodies is P-048's open question 3.
+
+### D-699 · 2026-12-17 · holds · Controls of the reference games, with A and D strafing
+
+**Decision** (Niklas, 2026-12-17). Controls and camera follow `docs/proposals/wow-style-controls.md`, with A and D strafing (D-090's default); the free camera stays for debugging (WP-2.22, D-097).
+
+### D-700 · 2026-12-17 · open · How a body moves on slopes
+
+**Question.** The controller refuses climbs over 50° on a 0.6 m probe and never slides; the challenge needs steep ground to be a readable "no". **Recommendation.** D-090's speeds (walk 2.5, run 9, swim 4 m/s) applied in Nornir ahead of WP-2.24; the slope over the capsule's footprint (three samples across 1 m); climb to 40°, stand to 46°, slide above it down the fall line at `g (sin θ − μ cos θ)`, capped at 8 m/s with 20% steering; a 0.35 m step only onto climbable ground; a 1.2 m jump only from climbable ground. The walkability field (D-704) takes the same limits as parameters. The figures are tuning values that WP-2.132 checks against seed 1983's upland.
+
+### D-701 · 2026-12-17 · open · Fall damage: the engine reports, the game rules
+
+**Recommendation.** The engine's play queries report a fall's drop (from the arc's highest point) and its impact speed; Nornir deals no damage under 5 m and all of the health at 22 m, linear between; water deeper than 1.5 m catches a fall; a slide that goes airborne counts from where it left the ground.
+
+### D-702 · 2026-12-17 · open · Swimming at a basic level
+
+**Recommendation.** Surface swimming where the water is deeper than 1.1 m, at D-090's 4 m/s, with no breath, no diving and no currents; out at a bank up to 0.6 m high. WP-2.26 keeps the full package.
+
+### D-703 · 2026-12-17 · open · The engine's play queries and obstacles
+
+**Question.** A game needs to ask the world where a body can stand, what blocks it and how far it fell; the engine answers only heights and line of sight, and the trees' placement lives in the renderer. **Recommendation.** Two engine packages. WP-2.118: one headless interface over the layered ground and the height service (floor and ceiling under a capsule, slope and fall line over a footprint, water depth, the drop report, line of sight), each answer with the level it was read at. WP-2.119: capsule overlap and sweep against obstacle records round named bodies (trees of the mesh band, D-557; rocks of the props; buildings' colliders; walls; bridge decks and railings), the tree and rock placement rules moved from the renderer into a headless module both read. This pulls forward WP-2.33's collision classes and records, with its CPU–GPU agreement test, and leaves its rendering in the polish block.
+
+### D-704 · 2026-12-17 · open · The walkability field
+
+**Recommendation.** A grid at 4 m over a region (40 × 40 km for a challenge) from the drawn ground, with slope classes under the limits a game passes, water depth and obstacles; a reachability query and routes by A* with Tobler's cost; built in a worker and cached with the world. It serves the challenge generator, the pacing director, the wolves' chases and the paths' walkability check, and later the director's travel times (phase 4).
+
+### D-705 · 2026-12-17 · open · Paths up the slopes
+
+**Question.** Footpaths, goat paths and game trails are far too sparse on steep ground, and nothing checks that a path is walkable on the drawn ground. **Recommendation.** In `src/world/graph/paths.ts`: footpaths from each settlement to the summits, shoulders and viewpoints over a landmark within 8 km and over saddles between neighboring valleys; trails that keep going above the tree line where they lead to a saddle or summit (amending P-016's fade there) and become goat paths on rock and scree, a variant of the trail with grades to 45% and 1 m switchbacks, not a sixth class (D-495 stands); every stored point checked against D-700's limits on the drawn ground, re-routed or reported. Mountain density within 10 km of a settlement rises from P-016's 0.15 to about 0.4 km/km², and every named peak within 15 km of a village gets a walkable route to its top or a shoulder 100 m under it. The targets are graph facts that exist, so D-581's deferral of the missing destinations stands. `GENERATOR_VERSION` and `ALIGNMENT_VERSION` bump; the contract's graph digest moves by an approval commit (WP-2.110d). Desire paths worn by phase 3's population are a later option (P-048, option C2).
+
+### D-706 · 2026-12-17 · holds · Combat in the slice: tab-target, minimal, replaceable
+
+**Decision** (Niklas, 2026-12-17). Simple tab-target, stick-and-face combat as D-054 decided: target selection, facing and range rules, an auto-attack, two or three abilities, health and a simple resource bar; deliberately minimal and replaceable by phase 5's P-003 and P-004. One mob type, wolves in small packs, and a minimal director.
+
+### D-707 · 2026-12-17 · open · The slice's combat rules and numbers
+
+**Recommendation.** Tab cycles hostiles in a 90° cone to 40 m, nearest first; click selects, Escape clears; attacks need the front 180° and 3.5 m between the capsules' surfaces; an auto-attack every 2.4 s; a 1.5 s global cooldown; vigor, 100 at most and 10 a second back; three abilities: _Strike_ (35 vigor, weapon damage plus 60%), _Hamstring cut_ (25 vigor, half speed for 8 s), _Second wind_ (45 s cooldown, 30% of the health over 6 s); 200 health, 2% a second back after 6 s without damage. Vigor over rage because it never punishes the player for avoiding a fight, and a race against the clock rewards avoiding fights.
+
+### D-708 · 2026-12-17 · open · Wolves and their pack
+
+**Recommendation.** Packs of two to four, 70 health each, a bite every 1.8 s for 9 to 13. Rest and wander within 30 m of home; aggro at 18 m by day and 26 m after sunset with line of sight; a howl brings the pack within 25 m; chase at 9.5 m/s, routed on the walkability field when blocked; members spread round the target; flee under 20% and return after 20 s if the pack still fights; leash at 60 m from the chase's start or 100 m from home, then reset. Wolves move on the same controller with a 45° climb limit, so ground they cannot climb is a refuge. A death topples and fades; no body stays (Rule 15).
+
+### D-709 · 2026-12-17 · open · How the wolf moves
+
+**Recommendation.** A CC0 quadruped with clips (walk, run, bite, hit, death), from Quaternius's animal packs if one fits, through the same import path as the character; P-020's procedural gait engine stays the long-term answer for generated body plans and is not built for one wolf.
+
+### D-710 · 2026-12-17 · open · The pacing director, the seed of the full director
+
+**Question.** Section 7's director arranges the world at generation; who shapes the rhythm of play? **Recommendation.** A runtime pacing director after Left 4 Dead's (build-up, peak, relax): it reads the time since the last fight, the health share, the damage of the last 30 s, the progress along the route and the daylight left, and keeps an intensity from 0 to 1. It spawns one pack at a time out of sight 120–250 m ahead on walkable ground, only 90 s after a fight, at 60% health or more, at low intensity and beyond 1.5 km from the village; it holds back under 40% health; size and rate rise with the climb and toward dusk; at most three packs and twelve wolves; packs far behind despawn. Seeded by `rng(seed, "nornir-director").fork(attempt)`, `Math.random` banned in its folder (Rule 5). It is documented as the seed of the full director: the half of Section 7's role that paces play, with the interface P-014's encounter designer plugs into.
+
+### D-711 · 2026-12-17 · open · Exploration memory
+
+**Recommendation.** Three states: explored (walked within 25 m), seen recently (in view within 20 minutes of play) and unknown; an older sighting fades to a dim "seen" and never reverts to unknown. Sparse chunks per level-6 tile: explored at 24 m, the last sighting's age at 96 m; the viewshed in a worker every 2 s, 360 rays to 6 km. The map shows paths only where walked or seen within 300 m. The memory belongs to the character, a provisional answer to Section 17's question on knowledge after a jump.
+
+### D-712 · 2026-12-17 · open · Nornir's save
+
+**Recommendation.** `SaveRecord` (WP-1.4) gains a versioned `game` field: position, heading, health, vigor, world time, the challenge's state, the exploration chunks compressed with `CompressionStream`, and the director's clocks. No save in a fight; an autosave every 60 s and at success and failure. Wolves are not saved; a loaded game begins with 60 s of quiet.
+
+### D-713 · 2026-12-17 · open · The slice's interface
+
+**Question.** D-049 deferred the game's interface to phase 5. **Recommendation.** Bring forward four elements only, in the manuscript style of the originality rules in `docs/design.md` (not on `main` yet): a compass ribbon (the goal's direction, the sun's place, a dusk gauge in the last five minutes), health and vigor bars, a target frame and the map. EB Garamond. No countdown until the last five minutes: the sky is the timer. The debug panels keep the shell's style.
+
+### D-714 · 2026-12-17 · open · The slice's performance budgets
+
+**Decision on the target** (Niklas, 2026-12-17): 60 frames a second in the browser with the character, several wolf packs and vegetation collision. **Recommendation on the budgets.** On the G14 in Chromium along the test route: character 0.4 ms, 12 wolves 1.0 ms, obstacle records 0.3 ms amortized, animation of 13 actors 1.0 ms CPU and 0.5 ms GPU, combat and director 0.1 ms, exploration 0.1 ms (its viewshed in a worker), interface 0.3 ms, actors' draws 1.0 ms GPU, assets under 10 MB; the quality governor's target at 16.7 ms in Nornir instead of 33 ms. The browser bench gains a `nornir` path.
+
+### D-715 · 2026-12-17 · open · The trouble log: terrain problems as gameplay problems
+
+**Recommendation.** The development build logs stuck movement (forward held 3 s for under 0.5 m), a slide starting on a path, a block where the ground draws walkable, a fall through and a lift over 0.5 m, each with a place and a `?goto=` link, exported to the review places, so gameplay's findings reach the terrain packages in the form they already read. Expected first finds: road cut banks steeper than the slide limit that wall a road off from its slopes, and path marks on unwalkable micro-relief.
+
+### D-716 · 2026-12-17 · open · Whether combat later feels more action-oriented
+
+**Question** (the brief). Should later combat feel more action-oriented? **Recommendation.** Keep the rules tab-target (Section 13, D-054) and put feel into timing, hit-stop, the animation and telegraphed wolf lunges that a sidestep can avoid for reduced damage; reopen after WP-2.132's playtest with what it shows.
+
+### D-717 · 2026-12-17 · open · The slice's run order
+
+**Recommendation.** WP-2.118 to WP-2.132 in id order: the engine's play queries and obstacles first, then the character, controls and movement so the slice is fun from its third package, then the walkability field and the paths, which the challenge needs, then the challenge, combat, wolves, the director, exploration, saves and the interface, and the closing playtest. One package in flight at a time; phase 3 opens at WP-2.132's sign-off.

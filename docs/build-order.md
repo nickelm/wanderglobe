@@ -146,6 +146,8 @@ On 2026-12-12 P-043's packages (terrain deformation brushes, D-530 to D-549) joi
 
 On 2026-12-14 P-046's art convergence loop (WP-2.110, D-595 to D-609) joined as a parallel track: it runs beside the main line rather than in this order, and its part WP-2.110d, the data contract with phase 3, is done before phase 3 opens (its section follows WP-2.109 below).
 
+On 2026-12-17 P-048's gameplay slice (WP-2.118 to WP-2.132, D-693 to D-717) joined this order (D-693, D-717): Nornir, the game, gets a thin playable challenge in `apps/nornir` (reach a peak on the horizon before nightfall, with wolves on the way) built only from pieces the game needs anyway. Its packages run after the engine–game split (P-047, WP-2.114 to WP-2.117), and phase 3 opens when WP-2.132 is signed off; WP-2.124 (paths up the slopes) also needs WP-2.6's parts E and F. Four of the packages are the engine's (WP-2.118, WP-2.119, WP-2.123, WP-2.124); WP-2.119 pulls forward WP-2.33's collision classes and records (not its rendering), and WP-2.122 applies D-090's speeds ahead of WP-2.24 (their section follows WP-2.110 below).
+
 Every other open package of the run order below, and the tunnels' fix in `TODO.md`'s _Known Gaps_, moves to the **later polish** block (_Phase 2 polish_, below phase 2's packages), keeping its id, its text and its relative order. None of them is an input of phase 3. Some are inputs of phase 4 and are to be done before phase 4 opens: WP-2.5 (the zone tier; P-031.3 needs it and the director's zones and level bands rest on its zone record), WP-2.7 and WP-2.8 (phase 4 places dioramas by zone brief on the kit and the ambient placement stage), WP-2.57 (the color script, which the director's brief overrides from phase 4, D-288), WP-2.66 (the director's nudges of stamps, recorded for phase 4) and WP-2.77 (the geological record the director reads). WP-2.74 was to follow WP-2.53 (D-319's recommendation); WP-2.53 is narrowed to smooth road profiles (D-327), which the rock paint does not need. The list below is the run order of D-091 as it stood on 2026-12-08.
 
 1. WP-2.1 Railways out
@@ -2011,6 +2013,100 @@ From P-046 (Niklas, 2026-12-14 and 2026-12-15; D-595 to D-609). An autonomous lo
 - **The color script (WP-2.57):** a tuning result lands in the color script's defaults once WP-2.57 exists, and in a table per biome that WP-2.57 takes over until then.
 - **Locks:** the main line's package in flight locks its paths in the queue's `locks`. While a terrain package of phase 2 is open (WP-2.95b to WP-2.104, WP-2.99), its shading files are off limits to the loop.
 - **Phase 3:** none of its packages depends on WP-2.110 but WP-2.110d. Phase 3 never waits for the loop, and the loop never touches phase 3's code (D-600).
+
+### Nornir's gameplay slice (P-048)
+
+From P-048 (`docs/proposals/gameplay-slice.md`, Niklas, 2026-12-17; D-693 to D-717). A thin playable challenge in `apps/nornir`: the player starts in the cozy start village and must reach a peak visible on the horizon before nightfall, with wolves on the way; steep ground cannot be climbed, so the player reads the land for paths, trails and passes. Success at the summit; failure at nightfall or death, with a respawn at the village. Generated for any seed. Built only from pieces the game needs anyway, and meant to surface terrain problems as gameplay problems. No levels, loot or inventory. Engine paths below name the modules as they stand in `src/` today; after the split (P-047) they sit under `packages/wanderglobe/src/`. Every package ends with `npm run check` passing; every package that draws something hands over renders or browser frames with a sentence on what to look at.
+
+### WP-2.118 The play queries: ground, water, slope and drop
+
+Engine. One headless interface over the layered ground (`src/world/edits/ground.ts`) and the height service: the floor and ceiling under a capsule; the slope and fall line over a footprint (three samples across 1 m); the water's depth from the river index and the sea; the drop report of a fall (the arc's highest point, the landing height, the impact speed); `lineOfSight`. Each answer carries the level it was read at (render detail where the tiles are resident, the height service's best level elsewhere). D-703.
+
+**Done when:** the queries agree with the drawn ground within D-079's centimeter where the tiles are resident (a GPU test on seed 1983's walk path and a gorge); a test shows the slope over a footprint ignores a 0.3 m hummock that a 0.6 m probe reads as 50°; a scripted fall reports its drop within 1 cm; the interface is exported from the engine's public surface (P-047) and no Nornir module reaches past it.
+
+### WP-2.119 Obstacles near a body: trees, rocks and structures
+
+Engine. Capsule queries (overlap and sweep) against obstacle records rebuilt round the bodies a game names: trees from the mesh band's placement (D-557), rocks from the props' placement, buildings from `src/world/settlements/colliders.ts`, the walls' bays, towers and gates (WP-2.39), bridge decks as floors and their railings as blockers. The tree and rock placement rules move from `src/render/world/forest/forestLayer.ts` and the props layer into a headless module under `src/world/` that the renderer and the records both read. The package opens with an audit of what bridges, walls and tunnel mouths give a body today. This pulls forward WP-2.33's collision classes (none, step, block) and CPU records, not its rendering. D-703.
+
+**Done when:** a test shows the CPU records and the drawn placement agree on every tree and rock within 200 m on three forest views and one rocky slope (WP-2.33's agreement test, brought forward); a body cannot pass through a trunk, a building, a wall or a railing, and walks across a bridge deck; the render of `VIEWS=forestviews` is byte-identical before and after the placement's move; records round 13 bodies cost under 0.3 ms a frame amortized in the browser on the G14.
+
+### WP-2.120 Nornir's character: the model, the rig and the first animation milestone
+
+Nornir. A Quaternius humanoid (Universal Base Characters) on the Universal Animation Library's rig, loaded with `GLTFLoader`, placed camera-relative (Rule 4). The first milestone of the animation proposal (P-020 on `claude/sharp-ride-ewbj3d`, renumbered when it lands): a locomotion blend tree over speed and direction with footfall-synced phases (idle, walk, run, sidestep, backpedal), jump (takeoff, rise, fall, land scaled by impact speed), idle with a fidget, a basic attack, a hit flinch and a death; a simple swim stroke. Every asset listed with source, version and license text in `apps/nornir/assets/PROVENANCE.md`, the license read from the creator's page. Clocks on real time, never world time. D-697, D-698.
+
+**Done when:** the provenance file names a CC0 license read from the source for every file; the character walks, runs, sidesteps, backpedals, jumps and lands on seed 1983 without foot skating visible at the chase camera's default distance; the blend between walk and run never skips a foot; headless renders or browser frames of each clip on flat ground and on a 30° slope; the actor costs under 0.2 ms CPU in the browser.
+
+### WP-2.121 Controls and camera
+
+Nornir. The controls of `docs/proposals/wow-style-controls.md`, with A and D strafing (D-090's default), on the input layer of WP-2.20 as it moves with the split: movement, turning, the chase camera's orbit, turn and zoom, autorun, jump, and the new combat bindings (Tab, a click on a target, Escape, the ability keys 1 to 3). The free camera (F9) stays for debugging. D-699.
+
+**Done when:** every binding of `wow-style-controls.md` that the slice uses works in the browser and in `tests/input.test.ts`'s successor; a left click on a wolf selects it and a drag does not; F9 detaches and returns without a jump (WP-2.22's criterion); switching windows mid-movement leaves no stuck keys (WP-2.20's criterion).
+
+### WP-2.122 Movement: slopes, slides, steps, jumps, swimming and falls
+
+Nornir, on WP-2.118 and WP-2.119. The controller of WP-2.21 grows: D-090's speeds (walk 2.5, run 9, swim 4 m/s); climb up to 40° over the footprint, stand to 46°, slide above it down the fall line (capped at 8 m/s, 20% steering); a 0.35 m step only onto climbable ground; a 1.2 m jump only from climbable ground; collisions with the obstacles; surface swimming above 1.1 m of water with climb-out at a bank up to 0.6 m; fall damage from the engine's drop report (none under 5 m, lethal at 22 m, water deeper than 1.5 m catches). The trouble log in the development build: stuck, a slide that starts on a path, a block where the ground draws walkable, a fall through, a lift over 0.5 m; each with a `?goto=` link, exported to the review places. D-700, D-701, D-702, D-715.
+
+**Done when:** tests on synthetic ground show the three slope bands, the step rule against a staircase of boulders, the jump rule against a wall, the slide's speed cap and the fall curve; the character crosses a river and a lake and climbs out on a bank without sticking (WP-2.26's criterion); a walk of 10 minutes off-road on seed 1983 in the browser with its trouble log handed over as review places.
+
+### WP-2.123 The walkability field and the reachability query
+
+Engine, on WP-2.118 and WP-2.119. For a region, a grid at 4 m from the drawn ground: each cell's slope class under the movement rules (the limits are parameters the game passes), water depth and obstacles. A reachability query and a route between two points (A* over the slope classes with Tobler's cost), built in a worker and cached with the world. D-704.
+
+**Done when:** on seeds 1983, 4, 7 and 27, a 40 × 40 km region builds in a worker within a minute on the G14 and its cache reloads in under a second; a test on synthetic ground finds a switchback route up a slope whose fall line is too steep; the field's slope classes agree with the controller's on 1,000 sampled cells; a report of each seed's upland share by slope class, so D-700's numbers can be judged.
+
+### WP-2.124 Paths up the slopes
+
+Engine, on WP-2.123 and WP-2.6's parts E and F. `src/world/graph/paths.ts` grows footpaths from each settlement to the summits, shoulders and viewpoints over a landmark within 8 km and over saddles between neighboring valleys; trails keep going above the tree line where they lead to a saddle or summit, and become goat paths on rock and scree (a variant of the trail: narrow, broken, grades to 45%, switchbacks at a 1 m radius); the router switchbacks where the slope exceeds the class's grade, and every stored point is checked against the body's limits on the drawn ground, re-routed where it fails and reported where it still fails. Density targets in mountain country rise to about 0.4 km/km² within 10 km of a settlement. `GENERATOR_VERSION` and `ALIGNMENT_VERSION` bump; the contract's graph digest moves by an approval commit (WP-2.110d). D-705.
+
+**Done when:** on the four seeds every named peak within 15 km of a village has a walkable route to its top or to a shoulder 100 m under it, and the report lists any that do not with the reason; route densities by context against P-016's table and D-705's mountain target; no stored path point is unwalkable under D-700's limits on the drawn ground, or it is listed; low renders show goat paths zigzagging up a scree slope and a footpath reaching a shoulder; the paths' routing time on the G14 against D-582's figures.
+
+### WP-2.125 The challenge: the village, the peak and nightfall
+
+Nornir, on WP-2.123 and WP-2.124. The challenge generator (`rng(seed, "nornir-challenge")`): the start village by Section 8's rules, the goal peak by visibility (line of sight, 1° over the local horizon, on the skyline), reachability and difficulty (4–15 km, 500–2,000 m of climb, the beeline blocked, a detour factor of at least 1.3), with the fallback chain so every seed has a challenge; the summit cairn; the clock (the start time from the route's Tobler estimate × 1.6 + 5 min, clamped to 25–60 min; nightfall at the sun 6° under the horizon); success within 15 m and 5 m of the top; failure at nightfall or death; the respawn at the village at the next day's start. Writes and freezes `apps/nornir/bench/route-1983.json` with its five checkpoints. D-695, D-696.
+
+**Done when:** the generator yields a challenge on 20 seeds, reports which rule fired on each, and gives the same challenge twice for the same seed; the frozen route on seed 1983 with frames from its five checkpoints; a scripted walk of the route reaches the summit before nightfall at the run speed, and a scripted beeline fails; success, nightfall and death each end the attempt as specified in the browser.
+
+### WP-2.126 Combat, minimal
+
+Nornir. Headless rules under `apps/nornir/src/game/combat/` with their numbers in one table: Tab targeting in a 90° cone to 40 m, click selection, Escape; the front 180° and 3.5 m of reach; an auto-attack every 2.4 s; a 1.5 s global cooldown; vigor (100, 10 a second); _Strike_, _Hamstring cut_ and _Second wind_; the player's 200 health and its regeneration out of combat; death. The animation layer reads the rules' events (D-054's rule: the rules lead, the animation follows). A training dummy in the village until the wolves arrive. D-706, D-707.
+
+**Done when:** Node tests cover targeting order, the facing and range refusals with their reasons, the cooldowns, vigor and every ability; in the browser the character fights the dummy with each ability, and every refusal shows its reason; the rules import nothing of the renderer (D-083, lint).
+
+### WP-2.127 Wolves
+
+Nornir, on WP-2.119, WP-2.122 and WP-2.126. A CC0 quadruped with walk, run, bite, hit and death clips (or P-020's procedural gait if no clip set fits, D-709); packs of two to four with the states of P-048, section 6 (rest and wander, aggro with line of sight, the howl and the pack's assist, chase at 9.5 m/s with routing on the walkability field when blocked, bites with the pack spread round the target, flee under 20%, leash and reset); wolves on the controller with a 45° climb limit; a death that topples and fades. D-708, D-709.
+
+**Done when:** Node tests of each state and transition on synthetic ground, among them a chase that ends at a ledge the wolves cannot climb; in the browser a pack of two is a fair fight and a pack of four a dangerous one for a player with full health (three fights each, the outcomes handed over); 12 wolves cost under 1 ms of main-thread time on the G14.
+
+### WP-2.128 The pacing director
+
+Nornir, on WP-2.125 and WP-2.127. The runtime director of P-048, section 7: intensity from damage and time; spawns out of sight 120–250 m ahead on the route on walkable ground, at least 90 s after a fight, at 60% health or more, never within 1.5 km of the village; held back under 40% health and at high intensity; pack size and rate rising with the climb and toward dusk; at most three packs and twelve wolves; despawn behind. Seeded by `rng(seed, "nornir-director").fork(attempt)`, `Math.random` banned in its folder (lint). Documented in the proposal as the seed of the full director. D-710.
+
+**Done when:** a headless run of a scripted player along the test route gives about one encounter every three to five minutes and none in the first three, with the histogram handed over; the same inputs replay the same spawns; no spawn is in the player's line of sight at the moment it happens (a test over 100 scripted attempts).
+
+### WP-2.129 Exploration memory and the map
+
+Nornir, with the map's overlay through the engine's overlay layer (`src/render/map/overlays/`). The sparse chunks per level-6 tile (explored at 24 m, the last sighting's age at 96 m), the viewshed in a worker every 2 s (360 rays to 6 km), the three states and the fade of old sightings; the map (M) and the HUD's inset drawing explored, seen recently and unknown, with paths shown only where walked or seen within 300 m. D-711.
+
+**Done when:** tests of the chunk store, the states and the fade; after the test route, the map shows the walked corridor, the seen slopes and the unknown beyond, in a frame handed over; the viewshed's worker keeps the main thread under 0.1 ms; the memory of a 30-minute attempt stays under 1 MB.
+
+### WP-2.130 Saving and loading
+
+Nornir, extending the engine's `SaveRecord` (WP-1.4) with a versioned `game` field: position, heading, health, vigor, world time, the challenge's state, the exploration chunks (compressed), the director's clocks. No save in a fight; autosave every 60 s and at success and failure; a load starts with 60 s of quiet. A save of an older version loads or says why it cannot. D-712.
+
+**Done when:** a game saved mid-climb, with the browser's cache cleared, reloads at the same spot, time, health and map (WP-1.4's criterion grown); `tests/worldStore.test.ts`'s successor covers the field and its versioning; saving is refused in a fight with a reason.
+
+### WP-2.131 The interface
+
+Nornir. Four elements in the manuscript style of the originality rules in `docs/design.md`: the compass ribbon (the goal's direction, the sun's place, a dusk gauge in the last five minutes), health and vigor bars, the target frame and the map's frame. EB Garamond. The debug panels keep the shell's style. D-713.
+
+**Done when:** frames of the four elements in daylight, at dusk and in a fight, checked against the originality rules; the interface costs under 0.3 ms a frame and writes the DOM only on change; nothing in it resembles a reference game's layout closely enough to fail the originality rules.
+
+### WP-2.132 The slice closes: the test route, the budgets and a playtest
+
+Both. The `nornir` path of the browser bench along the frozen route, with three packs pinned by a debug switch; the quality governor's target at 16.7 ms in Nornir; the headless scripted walk of the route in CI; the playtest of P-048, section 10 (the route alone, with the director, with three packs), its times, deaths, encounters, frame times and trouble log; D-700's numbers checked against the walkability field and the playtest. D-714, D-716.
+
+**Done when:** 60 frames a second on the G14 in Chromium along the route with the character, 12 wolves and vegetation collision, the table of P-048, section 9, filled in; the scripted walk passes in CI; the playtest's report with its trouble log as review places; Niklas plays it and signs off, and phase 3 opens.
 
 ## Phase 2 polish — later
 
