@@ -56,6 +56,7 @@ import {
 } from '../src/world/networks/link';
 import type { LinkPlan } from '../src/world/networks/link';
 import { linkTasks } from '../src/world/networks/tasks';
+import { linkSides, softHeight } from '../src/world/networks/sides';
 import { groundCover, tileHeightSampler } from '../src/world/networks/tileHeights';
 import {
   drawnGroundSampler,
@@ -112,6 +113,7 @@ it('aligns the network of a world', async () => {
   let alignMs = 0;
   let missing = 0;
   let profileMs = 0;
+  let sidesMs = 0;
   let groundSampleMs = 0;
   let groundSynthMs = 0;
   let slowest = { ms: 0, id: -1 };
@@ -228,7 +230,20 @@ it('aligns the network of a world', async () => {
           missing += ground.missing();
         }
         if (env.PLANS) plans.push(plan);
-        const link = profileLink(plan, R);
+        const profiled = profileLink(plan, R);
+        // The ground beside the road (WP-2.103), as the workers read it.
+        const s0 = performance.now();
+        const link = {
+          ...profiled,
+          sides: linkSides(
+            profiled,
+            softHeight(
+              drawnGroundSampler(new Map(tiles.map(([k, t]) => [k, t.height])), R, detail),
+            ),
+            R,
+          ),
+        };
+        sidesMs += performance.now() - s0;
         profileMs += link.profileMs ?? 0;
         groundSampleMs += groundMs;
         const linkMs = groundMs + (link.profileMs ?? 0);
@@ -256,6 +271,9 @@ it('aligns the network of a world', async () => {
   if (env.PLANS) writeFileSync(env.PLANS, serialize(plans.sort((x, y) => x.id - y.id)));
   if (!env.LOAD) {
     console.log(`profile and structures: ${(profileMs / 1000).toFixed(2)} s on one core`);
+    console.log(
+      `the ground beside the roads (WP-2.103): ${(sidesMs / 1000).toFixed(2)} s on one core`,
+    );
     let routeMs = 0;
     for (const ms of planMs.values()) routeMs += ms;
     console.log(

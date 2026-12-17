@@ -7,6 +7,7 @@
  */
 import type { WorldSeed } from '../core/rng';
 import type { Noise3 } from '../core/noise';
+import { linkSides, softHeight } from '../world/networks/sides';
 import {
   drawnGroundSampler,
   drawnLakeSampler,
@@ -103,8 +104,18 @@ ctx.onmessage = (e) => {
     );
     const grounded = regroundPlan(plan, ground.height, drawnLakeSampler(new Map(tiles)));
     const groundMs = performance.now() - t0;
-    const link = { ...profileLink(grounded, radius), groundMs };
+    const profiled = profileLink(grounded, radius);
+    // The ground beside the road (WP-2.103): a second sampler, so its reads off the tiles are
+    // dropped and not counted with the profile's.
+    const beside = drawnGroundSampler(
+      new Map(tiles.map(([k, t]) => [k, t.height])),
+      radius,
+      detail.noise,
+    );
+    const sides = linkSides(profiled, softHeight(beside), radius);
+    const link = { ...profiled, groundMs, sides };
     ctx.postMessage({ id, link, missing: ground.missing() }, [
+      link.sides.buffer,
       link.points.buffer,
       link.design.buffer,
       link.ground.buffer,

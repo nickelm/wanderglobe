@@ -47,6 +47,7 @@ import type { Vec3d } from '../../core/vec3d';
 import { CHANNEL_PROTECTION } from './channels';
 import {
   BED,
+  BERM_SHAPE,
   BLEND_CODE,
   CATCH,
   COVER_CODE,
@@ -322,7 +323,14 @@ fn eTarget(g: ESeg, tk: f32, fill: f32, cut: f32, e: f32, base: f32, o: u32, r: 
     return g.z + k;
   }
   if (tk == ${f(TARGET_CODE.offset)}) { return e + jf(o + ${OP_HEAD}u); }
+  if (tk == ${f(TARGET_CODE.mound)}) { return e + eMound(g.z, g.sd, eCarve(r, g.t, 0u)); }
   return base;
+}
+// A berm's raise (stack.ts's moundAt, WP-2.103): height h, signed distance sd, flanks' tangent.
+fn eMound(h: f32, sd: f32, tan: f32) -> f32 {
+  if (!(h > 0.0) || !(tan > 0.0)) { return 0.0; }
+  let k = ${f(BERM_SHAPE.round)} * h;
+  return eSmax(0.0, -eSmax(-h, -(h - sd * tan), k), k);
 }
 `;
 
@@ -505,6 +513,7 @@ fn eSpline(p: vec3f, e: f32, base: f32, o: u32) -> EOut {
   let cc = jf(o + 16u);
   if (cc == ${f(COVER_CODE.edge)}) { cover = 1.0 - eSmooth(0.0, max(2.0, 0.5 * shw / sw), sdMin); }
   else if (cc == ${f(COVER_CODE.weight)}) { cover = weight; }
+  else if (cc == ${f(COVER_CODE.mound)}) { cover = weight * ${f(BERM_SHAPE.bare[2])} * eSmooth(${f(BERM_SHAPE.bare[0])}, ${f(BERM_SHAPE.bare[1])}, goal - e); }
   return eBedOut(goal, weight, cover, bed, sdMin, sb, sw, shw);
 }
 // The signed distance from (x, y) to the polygon of n corners at \`at\`.
@@ -799,6 +808,7 @@ fn eSpline(p: vec3f, e: f32, base: f32, o: u32) -> EOut {
   let cc = jf(o + 16u);
   if (cc == ${f(COVER_CODE.edge)}) { cover = 1.0 - eSmooth(0.0, max(2.0, 0.5 * shw / sw), sdMin); }
   else if (cc == ${f(COVER_CODE.weight)}) { cover = weight; }
+  else if (cc == ${f(COVER_CODE.mound)}) { cover = weight * ${f(BERM_SHAPE.bare[2])} * eSmooth(${f(BERM_SHAPE.bare[0])}, ${f(BERM_SHAPE.bare[1])}, goal - e); }
   return eBedOut(goal, weight, cover, bed, sdMin, sb, sw, shw);
 }
 // The signed distance from (x, y) to the polygon of n corners at \`at\`.
@@ -1106,8 +1116,10 @@ export function packAnchorEdits(
             const q = s * SEG_FIELDS;
             rel(seg[q]!, seg[q + 1]!, seg[q + 2]!, a);
             rel(seg[q + 3]!, seg[q + 4]!, seg[q + 5]!, a);
-            // The design heights zA and zB relative to the anchor's ground (D-675).
-            out.push(seg[q + 6]! - z, seg[q + 7]! - z);
+            // The design heights zA and zB relative to the anchor's ground (D-675); a berm's
+            // heights are its raise, relative already (WP-2.103).
+            const z0 = ops[o + 8]! === TARGET_CODE.mound ? 0 : z;
+            out.push(seg[q + 6]! - z0, seg[q + 7]! - z0);
             for (let k = 8; k <= 19; k++) out.push(seg[q + k]!);
             for (let k = 0; k < 2 * CARVE_WORDS; k++) out.push(seg[q + SEG_CARVE + k]!);
           }

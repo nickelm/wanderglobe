@@ -43,7 +43,14 @@ import type { PadEdit } from './pad';
 import type { ResidualPages } from './residual';
 import { validateBoreHold } from './boreHold';
 import type { BoreHoldEdit } from './boreHold';
-import { boreHoldOperator, corridorOperator, mouthOperator, padOperator } from './operators';
+import {
+  bermOperator,
+  boreHoldOperator,
+  corridorOperator,
+  mouthOperator,
+  padOperator,
+} from './operators';
+import type { BermShape } from './operators';
 import { EDIT_MIN_LEVEL, EditStack, SPLINE_MAX_SEGMENT } from './stack';
 import type { EditOperator, StackLists } from './stack';
 
@@ -70,6 +77,11 @@ export interface TerrainEditsOptions {
   mouths?: readonly MouthEdit[];
   /** The bores' rock holds (WP-2.89): rock held over every tunnel's tube. */
   bores?: readonly BoreHoldEdit[];
+  /**
+   * The roads' berms (WP-2.103, networks/berms.ts's `corridorBerms`): the spoil of their cuts,
+   * cast beside them as mounds in the landform layer.
+   */
+  berms?: readonly BermShape[];
   /** Operators of no kind above (the director's nudges, later): added to the stack as given. */
   operators?: readonly EditOperator[];
   /** Layer 0: the deformation operators (P-043, WP-2.101a) and the pins where none moves the ground. */
@@ -102,6 +114,7 @@ export class TerrainEdits {
     corridors: number;
     mouths: number;
     bores: number;
+    berms: number;
     other: number;
   };
 
@@ -126,6 +139,7 @@ export class TerrainEdits {
       ...this.pads.map((p, i) => padOperator(p, i)),
       ...mouths.map((m, i) => mouthOperator(m, i)),
       ...bores.map((b, i) => boreHoldOperator(b, i)),
+      ...(opts.berms ?? []).map((b, i) => bermOperator(b, i)),
       ...(opts.operators ?? []),
     ];
     this.stack = new EditStack(opts.radius, ops, opts.channels ?? null);
@@ -138,6 +152,7 @@ export class TerrainEdits {
       corridors: corridors.length,
       mouths: mouths.length,
       bores: bores.length,
+      berms: opts.berms?.length ?? 0,
       other: (opts.operators?.length ?? 0) + (this.deform?.count ?? 0),
     };
   }
@@ -153,7 +168,7 @@ export class TerrainEdits {
   /** Number of edit records (pads, corridors, mouths, bores and other operators). */
   get count(): number {
     const c = this.counts;
-    return c.pads + c.corridors + c.mouths + c.bores + c.other;
+    return c.pads + c.corridors + c.mouths + c.bores + c.berms + c.other;
   }
 
   get padCount(): number {

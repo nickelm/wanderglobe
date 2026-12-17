@@ -14,6 +14,7 @@
  * main thread, not in a browser worker, and the GPU is Dawn's adapter, not the browser's.
  * Nothing is cached: every run generates.
  */
+import { linkSides, softHeight } from '../src/world/networks/sides';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { cpus, platform, release, totalmem } from 'node:os';
 import { join } from 'node:path';
@@ -150,7 +151,10 @@ async function timeBuild(
       profile: (plan, tiles) => {
         const ground = drawnGroundSampler(new Map(tiles.map(([k, t]) => [k, t.height])), R, detail);
         const lake = drawnLakeSampler(new Map(tiles));
-        return Promise.resolve(profileLink(regroundPlan(plan, ground.height, lake), R));
+        const link = profileLink(regroundPlan(plan, ground.height, lake), R);
+        // The ground beside the road (WP-2.103), as the workers read it.
+        const beside = drawnGroundSampler(new Map(tiles.map(([k, t]) => [k, t.height])), R, detail);
+        return Promise.resolve({ ...link, sides: linkSides(link, softHeight(beside), R) });
       },
     });
     const total = performance.now() - t0;

@@ -6,7 +6,7 @@
  *
  * | layer          | operators today                                   | within the layer          |
  * | -------------- | ------------------------------------------------- | ------------------------- |
- * | 1 landform     | none yet (the director's nudges, D-045)           | min, max, add             |
+ * | 1 landform     | the roads' berms (WP-2.103, `mound`)              | min, max, add             |
  * | 2 formations   | road corridors, the mouths' cones, pads           | painted by priority       |
  * | 3 grading      | the mouths' terraform (D-475)                     | min, max, add             |
  * | 4 holds        | the bores' rock hold (D-476)                      | min, max, add             |
@@ -144,7 +144,14 @@ export type Target =
       along: number;
       back: number;
       ahead: number;
-    };
+    }
+  /**
+   * A berm (WP-2.103, D-720): the ground so far raised by a mound of height `z` per spline point,
+   * flat over the spline's half-width and falling at its flanks by the tangent per point carried
+   * in the carving's first word, its crest and toe rounded (`moundAt`); a spline in the landform
+   * layer, blended by `add`.
+   */
+  | { kind: 'mound'; z: Float64Array };
 
 export type Blend = 'set' | 'add' | 'max' | 'min' | 'smax' | 'smin';
 
@@ -185,7 +192,17 @@ export interface EditOperator {
   /** Within the formations, higher priorities paint over lower ones. */
   priority: number;
   source: {
-    kind: 'road' | 'mouth' | 'gorge' | 'pad' | 'bench' | 'hold' | 'terraform' | 'nudge' | 'wonder';
+    kind:
+      | 'road'
+      | 'mouth'
+      | 'gorge'
+      | 'pad'
+      | 'bench'
+      | 'hold'
+      | 'terraform'
+      | 'nudge'
+      | 'wonder'
+      | 'berm';
     ref: number;
   };
   footprint: Footprint;
@@ -196,8 +213,9 @@ export interface EditOperator {
   falloff: Falloff;
   ramp?: Ramp;
   shoulder?: Shoulder;
-  /** What the operator lays bare (`cover`): the formation's edge (`edge`), or its weight (`weight`). */
-  cover?: 'edge' | 'weight';
+  /** What the operator lays bare (`cover`): the formation's edge (`edge`), or its weight
+   * (`weight`), or a berm's raise (`mound`, WP-2.103: fresh spoil carries no trees). */
+  cover?: 'edge' | 'weight' | 'mound';
   /** A formation spline with a profile: its design holds within its half-width over every other
    * formation's reach (the beds' hold, D-569), easing out past its free ends; `runOn`: past its
    * ends too, where its design runs on (a mouth's cone to the portal's face). */
@@ -286,8 +304,52 @@ export const SPLINE_MAX_SEGMENT = 500;
 /** Codes in the records (the GPU twin reads the same). */
 export const FOOTPRINT_CODE = { spline: 0, polygon: 1, disc: 2, capsule: 3 } as const;
 export const BLEND_CODE = { set: 0, add: 1, max: 2, min: 3, smax: 4, smin: 5 } as const;
-export const TARGET_CODE = { profile: 0, plane: 1, offset: 2, base: 3, cone: 4 } as const;
-export const COVER_CODE = { none: 0, edge: 1, weight: 2 } as const;
+export const TARGET_CODE = { profile: 0, plane: 1, offset: 2, base: 3, cone: 4, mound: 5 } as const;
+export const COVER_CODE = { none: 0, edge: 1, weight: 2, mound: 3 } as const;
+
+/**
+ * A berm's shape (WP-2.103, D-720): its crest and toe rounded by P-042's smooth min and max over
+ * `round` × its height, so its cross-section is its height times a fixed profile of
+ * `sd · tan / height`; its raise lays the ground bare (`cover: 'mound'`) from `bare[0]` to
+ * `bare[1]` m, to `bare[2]` at most (under 0.99, so the settle pass never holds it as a formation).
+ */
+export const BERM_SHAPE = { round: 0.35, bare: [0.3, 1.5, 0.9] as const };
+
+/**
+ * A berm's raise (m) at signed distance `sd` from its top's edge (negative on the top), its
+ * height `h` and its flanks' tangent `tan` (both twins: gpuEdits.ts's `eMound`).
+ */
+export function moundAt(h: number, sd: number, tan: number): number {
+  if (!(h > 0) || !(tan > 0)) return 0;
+  const k = BERM_SHAPE.round * h;
+  return smax(0, smin(h, h - sd * tan, k), k);
+}
+
+/**
+ * The cross-section of a berm of height `h`, top half-width `t` and flanks' tangent `tan` (m²),
+ * where `t` is at least `round · h / tan` (the crest's rounding within the top): the top, the two
+ * flanks and their roundings in closed form, `2 h t + MOUND_FLANKS · h² / tan`.
+ */
+export function moundArea(h: number, t: number, tan: number): number {
+  return 2 * h * t + (MOUND_FLANKS * h * h) / tan;
+}
+
+/**
+ * The flanks' share of a berm's section, `2 ∫ (f(y) − [y < 0]) dy` over y = sd·tan/h from
+ * −round on, with f = `moundAt(1, y, 1)` (a constant of the shape: the flanks' triangle, 1,
+ * less the crest's rounding plus the toe's).
+ */
+export const MOUND_FLANKS = (() => {
+  const c = BERM_SHAPE.round;
+  const n = 20000;
+  const hi = 1 + 2 * c;
+  let sum = 0;
+  for (let i = 0; i < n; i++) {
+    const y = -c + ((i + 0.5) / n) * (hi + c);
+    sum += moundAt(1, y, 1) - (y < 0 ? 1 : 0);
+  }
+  return 2 * sum * ((hi + c) / n);
+})();
 
 /**
  * An operator's header (OP_HEAD values): footprint, blend, priority, count (segments or ring
@@ -557,11 +619,12 @@ export class EditStack {
       params.splice(0, 6, t.z, t.flat, t.across, t.along, t.back, t.ahead);
     ops.push(...head, ...params);
     if (f.kind === 'spline') {
-      if (t.kind !== 'profile' && t.kind !== 'offset' && t.kind !== 'base')
-        throw new Error('edit stack: a spline takes a profile, an offset or the base');
+      if (t.kind !== 'profile' && t.kind !== 'offset' && t.kind !== 'base' && t.kind !== 'mound')
+        throw new Error('edit stack: a spline takes a profile, an offset, the base or a mound');
       return this.recordSpline(f, t, seg, id, pieceOp, pieceSeg, caps, far, band);
     }
-    if (t.kind === 'profile') throw new Error('edit stack: a profile needs a spline');
+    if (t.kind === 'profile' || t.kind === 'mound')
+      throw new Error(`edit stack: a ${t.kind} needs a spline`);
     // The frame: the center, the along and across tangents, the shape.
     let center: Vec3d;
     let u: Vec3d;
@@ -621,7 +684,7 @@ export class EditStack {
 
   private recordSpline(
     f: Extract<Footprint, { kind: 'spline' }>,
-    t: Extract<Target, { kind: 'profile' | 'offset' | 'base' }>,
+    t: Extract<Target, { kind: 'profile' | 'offset' | 'base' | 'mound' }>,
     seg: number[],
     id: number,
     pieceOp: number[],
@@ -633,8 +696,8 @@ export class EditStack {
     const R = this.radius;
     const n = f.halfWidth.length;
     if (f.points.length !== n * 3 || n < 2) throw new Error(`edit stack: a spline of ${n} points`);
-    if (t.kind === 'profile' && t.z.length !== n)
-      throw new Error('edit stack: a profile per point');
+    const perPoint = t.kind === 'profile' || t.kind === 'mound' ? t.z : null;
+    if (perPoint && perPoint.length !== n) throw new Error(`edit stack: a ${t.kind} per point`);
     if (f.carve && f.carve.length !== n * CARVE_WORDS)
       throw new Error('edit stack: a carving per point');
     // Split long chords (they sag L² / 8R under the sphere), interpolating every value.
@@ -658,11 +721,11 @@ export class EditStack {
     let s = 0;
     for (let i = 0; i < n; i++) {
       b.set(f.points[i * 3]!, f.points[i * 3 + 1]!, f.points[i * 3 + 2]!);
-      const zi = t.kind === 'profile' ? t.z[i]! : 0;
+      const zi = perPoint ? perPoint[i]! : 0;
       if (i > 0) {
         const len = a.distanceTo(b) * R;
         const parts = Math.ceil(len / (f.maxSegment ?? SPLINE_MAX_SEGMENT));
-        const z0 = t.kind === 'profile' ? t.z[i - 1]! : 0;
+        const z0 = perPoint ? perPoint[i - 1]! : 0;
         const s0 = f.station ? f.station[i - 1]! : s;
         const s1 = f.station ? f.station[i]! : s + len;
         for (let k = 1; k < parts; k++) {
@@ -1058,6 +1121,12 @@ export class EditStack {
         }
         return g.z + k;
       }
+      if (tk === TARGET_CODE.mound) {
+        // A berm (WP-2.103): its flanks' tangent in the carving's first word.
+        const c = g.o + SEG_CARVE;
+        const tan = seg[c]! + (seg[c + CARVE_WORDS]! - seg[c]!) * g.t;
+        return e + moundAt(g.z, g.sd, tan);
+      }
       return tk === TARGET_CODE.offset ? e + ops[o + OP_HEAD]! : base;
     };
     // Pass 2: the mean target of the candidates within the widest band, weighted by their
@@ -1140,6 +1209,11 @@ export class EditStack {
       const hw = shw / sw;
       cover = 1 - smoothstep(0, Math.max(2, 0.5 * hw), sdMin);
     } else if (cc === COVER_CODE.weight) cover = weight;
+    else if (cc === COVER_CODE.mound)
+      cover =
+        weight *
+        BERM_SHAPE.bare[2] *
+        smoothstep(BERM_SHAPE.bare[0], BERM_SHAPE.bare[1], target - e);
     if (!bed) return { target, weight, cover, bed: 0, near: 0 };
     // The beds' hold (D-569): within the half-width beside the spline, easing out over BED.fade.
     const b = weight * (1 - smoothstep(0, BED.fade, sdMin)) * (sb / sw);
@@ -1458,6 +1532,16 @@ function polygonDistance(
 export function validateOperator(op: EditOperator): void {
   if (!(op.falloff.outer >= op.falloff.inner)) throw new Error('edit stack: falloff outer < inner');
   if (op.layer === LAYER.protection) throw new Error('edit stack: protection is the channels');
+  if (
+    (op.target.kind === 'mound' || op.cover === 'mound') &&
+    (op.target.kind !== 'mound' ||
+      op.cover !== 'mound' ||
+      op.layer !== LAYER.landform ||
+      op.blend !== 'add' ||
+      op.footprint.kind !== 'spline' ||
+      !op.footprint.carve)
+  )
+    throw new Error("edit stack: a mound is a landform spline's, added, its flanks in its carving");
   if (op.blend === 'set' && op.layer !== LAYER.formation && op.layer !== LAYER.landform)
     throw new Error('edit stack: set paints only in the formations and the landform');
   if (op.shoulder && (!(op.shoulder.fillRun > 0) || !(op.shoulder.cutRun > 0)))

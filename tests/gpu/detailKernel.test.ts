@@ -60,6 +60,7 @@ import {
   CARVE,
   CARVE_WORDS,
   CARVING,
+  bermOperator,
   corridorOperator,
   deformStressSet,
   globalMapSampler,
@@ -948,6 +949,23 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
         falloff: { inner: 0, outer: 25, curve: 'smoother' },
         cover: 'weight',
       },
+      // Layer 1: a berm (WP-2.103) along a bend, its height, top and flanks varying, crossing
+      // the hairpin's first leg.
+      bermOperator(
+        {
+          points: Float64Array.from(
+            [-420, -360, -300, -240, -180, -120].flatMap((a) => {
+              const q = at(a, -60 + 0.002 * (a + 300) * (a + 300));
+              return [q.x, q.y, q.z];
+            }),
+          ),
+          height: Float64Array.from([0, 3, 6, 5, 2, 0]),
+          top: Float64Array.from([0, 3, 12, 8, 1.5, 0]),
+          tan: Float64Array.from([0.7, 0.7, 0.5, 0.36, 0.2, 0.2]),
+          reach: (1.35 * 6) / 0.2 + 1,
+        },
+        7,
+      ),
       // Layer 3: a disc graded down to the base where the formations raised it.
       {
         layer: LAYER.grading,
@@ -984,6 +1002,7 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
       at(-150, -150),
       at(50, -320),
       at(-200, 12),
+      at(-300, -60),
     ]) {
       const h = dataHeight(data!, p);
       expect(Math.abs(edits.apply(p.clone().normalize(), h) - h)).toBeGreaterThan(0.5);

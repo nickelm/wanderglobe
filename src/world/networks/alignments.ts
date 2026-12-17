@@ -26,7 +26,7 @@ import { FORMATION_HALF_WIDTH } from './pieces';
 import { ROAD_KINDS, ROUTE_CLASSES } from './router';
 
 /** Version of the stored record and the stage that made it: a stored record of another is aligned anew. */
-export const ALIGNMENT_VERSION = 9;
+export const ALIGNMENT_VERSION = 10;
 
 export interface Alignments {
   version: number;
@@ -42,6 +42,11 @@ export interface Alignments {
   offset: Float32Array;
   design: Float32Array;
   ground: Float32Array;
+  /**
+   * Per point: the ground's rise across the road, left then right (m/m outward, `linkSides`,
+   * WP-2.103), for the berms' bake; absent before alignment version 10.
+   */
+  side?: Float32Array;
   structure: Uint8Array;
   cls: Uint8Array;
   /** Per link: pieces routed by a fallback class, by the last resort, and left on their chord. */
@@ -89,6 +94,7 @@ export function packAlignments(
     offset: new Float32Array(n * 3),
     design: new Float32Array(n),
     ground: new Float32Array(n),
+    side: new Float32Array(n * 2),
     structure: new Uint8Array(n),
     cls: new Uint8Array(n),
     fellBack: new Uint16Array(count),
@@ -122,6 +128,10 @@ export function packAlignments(
       al.offset[o * 3 + 2] = l.points[i * 3 + 2]! * radius - oz;
       al.design[o] = l.design[i]!;
       al.ground[o] = l.ground[i]!;
+      if (l.sides) {
+        al.side![o * 2] = l.sides[i * 2]!;
+        al.side![o * 2 + 1] = l.sides[i * 2 + 1]!;
+      }
       al.structure[o] = l.structure[i]!;
       al.cls[o] = l.cls[i]!;
     }

@@ -132,6 +132,7 @@ import {
 } from '../world/networks/alignments';
 import { nameArches } from '../world/names';
 import type { Alignments } from '../world/networks/alignments';
+import { alignmentBerms, bermLine } from '../world/networks/berms';
 import { AlignmentCancelled, buildAlignments } from '../world/networks/build';
 import { linkTasks } from '../world/networks/tasks';
 import { taskRivers } from '../world/networks/riverCrossings';
@@ -1380,16 +1381,29 @@ async function main(): Promise<void> {
       alignments: Alignments | null,
       geology: GlobalWorld['geology'],
     ): TerrainEdits => {
+      const corridors = alignments
+        ? alignmentCorridors(
+            alignments,
+            params.seed,
+            query.get('carve') === '0' ? null : (geology ?? null),
+          )
+        : [];
+      // The roads' berms (WP-2.103): the spoil of their cuts cast beside them; `?berms=0` leaves
+      // them out, for comparison and to measure their cost.
+      const berms =
+        alignments && query.get('berms') !== '0'
+          ? alignmentBerms(
+              alignments,
+              corridors,
+              query.get('carve') === '0' ? null : (geology ?? null),
+            )
+          : null;
+      if (berms) console.info(bermLine(berms.stats));
       const edits = terrainEditsFor({
         radius: params.radius,
         channels: terrain.riverIndex,
-        corridors: alignments
-          ? alignmentCorridors(
-              alignments,
-              params.seed,
-              query.get('carve') === '0' ? null : (geology ?? null),
-            )
-          : [],
+        corridors,
+        berms: berms?.berms,
         mouths: alignments ? mouthTerraform(alignments) : [],
         bores: alignments ? boreHolds(tunnelRecords(alignments)) : undefined,
         interiors: alignments

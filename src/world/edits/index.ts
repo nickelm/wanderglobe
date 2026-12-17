@@ -29,6 +29,7 @@ export type {
   Target,
 } from './stack';
 export {
+  bermOperator,
   boreHoldOperator,
   CATCH_EXTEND,
   corridorOperator,
@@ -36,6 +37,7 @@ export {
   PAD_PRIORITY,
   padOperator,
 } from './operators';
+export type { BermShape } from './operators';
 export {
   AGE,
   ORGANIC,

@@ -301,6 +301,11 @@ export interface AlignedLink {
   profileMs?: number;
   /** Time reading the profile's ground at the plan's points took (ms; WP-2.93a). */
   groundMs?: number;
+  /**
+   * The ground's rise across the road at each point, left then right (m/m outward; `linkSides`,
+   * WP-2.103), for the berms' bake; absent before generator 35.
+   */
+  sides?: Float32Array;
 }
 
 /** A river crossing found on a link's plan: its deck and the record it stores (CROSSING_FIELDS). */

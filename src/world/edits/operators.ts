@@ -13,6 +13,7 @@ import { TERRAFORM } from './mouth';
 import type { MouthEdit } from './mouth';
 import { AGE, organicReach, shoulderShape } from './organic';
 import type { PadEdit } from './pad';
+import { CARVE_WORDS } from './carving';
 import { LAYER } from './stack';
 import type { EditOperator } from './stack';
 
@@ -183,5 +184,35 @@ export function padOperator(p: PadEdit, ref: number): EditOperator {
     blend: 'set',
     falloff: { inner: 0, outer: p.margin, curve: 'smoother' },
     cover: 'weight',
+  };
+}
+
+/** What `bermOperator` reads of a berm (networks/berms.ts's `BermEdit`). */
+export interface BermShape {
+  points: Float64Array;
+  height: Float64Array;
+  top: Float64Array;
+  tan: Float64Array;
+  reach: number;
+}
+
+/**
+ * A road's berm (WP-2.103, D-720): a landform spline of its top's half-width, the ground so far
+ * raised by its mound (`add`, so berms that meet sum), its flanks' tangent in the carving's first
+ * word, its raise laying the ground bare; its weight 1 to its flanks' reach, where the mound ends.
+ */
+export function bermOperator(b: BermShape, ref: number): EditOperator {
+  const n = b.height.length;
+  const carve = new Float64Array(n * CARVE_WORDS);
+  for (let i = 0; i < n; i++) carve[i * CARVE_WORDS] = b.tan[i]!;
+  return {
+    layer: LAYER.landform,
+    priority: 0,
+    source: { kind: 'berm', ref },
+    footprint: { kind: 'spline', points: b.points, halfWidth: b.top, carve },
+    target: { kind: 'mound', z: b.height },
+    blend: 'add',
+    falloff: { inner: b.reach, outer: b.reach + 0.01 },
+    cover: 'mound',
   };
 }
