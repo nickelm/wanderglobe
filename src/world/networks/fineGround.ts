@@ -319,14 +319,14 @@ export function organicProfile(
   let most = 0;
   for (let i = 0; i < off.length; i++) most = Math.max(most, Math.abs(off[i]!));
   let again = false;
-  // The profile's bores and arches pin the wobble too (on the moved plan's stations, which the
-  // wobble changes by centimeters per kilometer: the fades are tens of meters).
+  // The profile's bores and arches pin the wobble too: the structure is per plan point, and the
+  // wobble keeps the points, so their runs are taken on the unmoved plan's stations, as the pins.
   const st = structure.value;
   if (st && st.some((c) => c === STRUCTURE.Tunnel || c === STRUCTURE.Arches)) {
     const bores = st.map((c) => (c === STRUCTURE.Tunnel ? 1 : 0));
     const arches = st.map((c) => (c === STRUCTURE.Arches ? 1 : 0));
-    const more = [...maskRuns(moved.s, bores, RAMP), ...maskRuns(moved.s, arches, 0)];
-    const pin2 = pinField(moved.s, plan.cls, classOfCode, [...runs, ...more]);
+    const more = [...maskRuns(plan.s, bores, RAMP), ...maskRuns(plan.s, arches, 0)];
+    const pin2 = pinField(plan.s, plan.cls, classOfCode, [...runs, ...more]);
     let differs = false;
     for (let i = 0; i < off.length && !differs; i++)
       if (Math.abs(off[i]! * (1 - pin2[i]! / Math.max(pin[i]!, 1e-9))) > 0.01) differs = true;
