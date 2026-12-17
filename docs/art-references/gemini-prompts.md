@@ -54,7 +54,7 @@ Repaint this game screenshot as painterly fantasy concept art. It shows an ice s
 
 Keep the exact aspect ratio (a wide 2560 × 1080 frame, 64:27), the framing, the camera position, height and angle, and the horizon line exactly where they are. Keep every landform, forest, tree, body of water, road and structure in its place, size and outline: the undulating snow plain in the foreground and the snowy mountain range on the horizon.
 
-Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs.
+Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs. The horizon and the skyline of every hill, range, shore and waterline stay exactly where the screenshot has them, to the pixel: no mountain, hill, ridge or cloud bank may be added over them or cut from them, none may be moved, raised or lowered, and clouds are painted only in the open sky well above the horizon line.
 
 Restyle: Paint the snow as clean white firn shaped into soft, wind-carved drifts with long, flat strokes; on the side away from the sun it turns blue-gray and ice blue (#A9D3E6), and the steepest icy slopes show glacier blue (#CFE6F0). Paint any exposed rock as dark gray-brown (#6E665E) outcrops with snow on their ledges. Give the snow a faint sparkle where the sun strikes it.
 
@@ -131,7 +131,7 @@ Repaint this game screenshot as painterly fantasy concept art. It shows an ice s
 
 Keep the exact aspect ratio (a wide 2560 × 1080 frame, 64:27), the framing, the camera position, height and angle, and the horizon line exactly where they are. Keep every landform, forest, tree, body of water, road and structure in its place, size and outline: the snow slope, the mountain range at the right and the smooth snow close to the camera.
 
-Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs.
+Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs. The horizon and the skyline of every hill, range, shore and waterline stay exactly where the screenshot has them, to the pixel: no mountain, hill, ridge or cloud bank may be added over them or cut from them, none may be moved, raised or lowered, and clouds are painted only in the open sky well above the horizon line.
 
 Restyle: Paint the snow as clean white firn shaped into soft, wind-carved drifts with long, flat strokes; on the side away from the sun it turns blue-gray and ice blue (#A9D3E6), and the steepest icy slopes show glacier blue (#CFE6F0). Paint any exposed rock as dark gray-brown (#6E665E) outcrops with snow on their ledges. Give the snow a faint sparkle where the sun strikes it.
 
@@ -209,7 +209,7 @@ Repaint this game screenshot as painterly fantasy concept art. It shows open tun
 
 Keep the exact aspect ratio (a wide 2560 × 1080 frame, 64:27), the framing, the camera position, height and angle, and the horizon line exactly where they are. Keep every landform, forest, tree, body of water, road and structure in its place, size and outline: the flat, open plain, the long band of cloud shadow across it, the distant snowy range at the center and the clouds.
 
-Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs.
+Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs. The horizon and the skyline of every hill, range, shore and waterline stay exactly where the screenshot has them, to the pixel: no mountain, hill, ridge or cloud bank may be added over them or cut from them, none may be moved, raised or lowered, and clouds are painted only in the open sky well above the horizon line.
 
 Restyle: Paint the ground as low, open tundra in olive (#9A9A70), khaki (#8A8A62) and tawny (#B0A27A), laid in short, dabbed strokes that read as tussocks and lichen mats. Paint lingering snow, wherever the screenshot shows white, as clean white with blue-gray shade; the few bushes as small, dark-green rounded clumps; the boulders as gray, simple blocks with lichen-pale tops.
 
@@ -266,7 +266,7 @@ Repaint this game screenshot as painterly fantasy concept art. It shows open tun
 
 Keep the exact aspect ratio (a wide 2560 × 1080 frame, 64:27), the framing, the camera position, height and angle, and the horizon line exactly where they are. Keep every landform, forest, tree, body of water, road and structure in its place, size and outline: the tussock ground, the few green bushes and the gray boulders.
 
-Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs.
+Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs. The horizon and the skyline of every hill, range, shore and waterline stay exactly where the screenshot has them, to the pixel: no mountain, hill, ridge or cloud bank may be added over them or cut from them, none may be moved, raised or lowered, and clouds are painted only in the open sky well above the horizon line.
 
 Restyle: Paint the ground as low, open tundra in olive (#9A9A70), khaki (#8A8A62) and tawny (#B0A27A), laid in short, dabbed strokes that read as tussocks and lichen mats. Paint lingering snow, wherever the screenshot shows white, as clean white with blue-gray shade; the few bushes as small, dark-green rounded clumps; the boulders as gray, simple blocks with lichen-pale tops.
 
@@ -320,7 +320,7 @@ Repaint this game screenshot as painterly fantasy concept art. It shows boreal f
 
 Keep the exact aspect ratio (a wide 2560 × 1080 frame, 64:27), the framing, the camera position, height and angle, and the horizon line exactly where they are. Keep every landform, forest, tree, body of water, road and structure in its place, size and outline: the spruce forest in the foreground, the bare olive hilltops and the sea at the right.
 
-Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs.
+Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs. The horizon and the skyline of every hill, range, shore and waterline stay exactly where the screenshot has them, to the pixel: no mountain, hill, ridge or cloud bank may be added over them or cut from them, none may be moved, raised or lowered, and clouds are painted only in the open sky well above the horizon line.
 
 Restyle: Paint the conifers as dark firs and spruces (#2C5236, #355E3E): narrow spires of drooping tiers, each tier a simple, dark painted clump with a warm amber rim on its sun side and cool blue-green shade beneath. Paint bare hilltops in olive and dull ochre, the ground under the trees in dark moss green and needle brown, and any water in cool slate blue that mirrors the sky.
 
@@ -402,7 +402,7 @@ Repaint this game screenshot as painterly fantasy concept art. It shows boreal f
 
 Keep the exact aspect ratio (a wide 2560 × 1080 frame, 64:27), the framing, the camera position, height and angle, and the horizon line exactly where they are. Keep every landform, forest, tree, body of water, road and structure in its place, size and outline: the lane through the forest and the large spruce whose lower branches fill the left third of the frame.
 
-Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs.
+Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs. The horizon and the skyline of every hill, range, shore and waterline stay exactly where the screenshot has them, to the pixel: no mountain, hill, ridge or cloud bank may be added over them or cut from them, none may be moved, raised or lowered, and clouds are painted only in the open sky well above the horizon line.
 
 Restyle: Paint the conifers as dark firs and spruces (#2C5236, #355E3E): narrow spires of drooping tiers, each tier a simple, dark painted clump with a warm amber rim on its sun side and cool blue-green shade beneath. Paint bare hilltops in olive and dull ochre, the ground under the trees in dark moss green and needle brown, and any water in cool slate blue that mirrors the sky.
 
@@ -473,7 +473,7 @@ No text, no logos.
 - Biome: Temperate grassland (implemented), vista
 - Light: 06:45, sun 23° up, behind the camera and to the right; fair
 - Variants: strict, dressed
-- Watch for: The very dark, blue-black blotches on the hills are cloud shadows that the renderer draws far too dark: paint them as soft, cool green shadows only somewhat darker than the lit grass, with the same outlines, not as water, holes or woods. The brown patches are bare earth: keep them as earth, not roads or paths.
+- Watch for: The very dark, blue-black blotches on the hills are the lee of the hills themselves at the low sun - terrain shadow, not cloud shadow - drawn deeper than the concept wants: paint them as soft, cool green shadows only somewhat darker than the lit grass, with the same outlines, not as water, holes or woods. The brown patches are bare earth: keep them as earth, not roads or paths.
 
 #### temperate-grassland-vista · strict
 
@@ -484,11 +484,11 @@ Repaint this game screenshot as painterly fantasy concept art. It shows temperat
 
 Keep the exact aspect ratio (a wide 2560 × 1080 frame, 64:27), the framing, the camera position, height and angle, and the horizon line exactly where they are. Keep every landform, forest, tree, body of water, road and structure in its place, size and outline: the rolling green hills, the conifer wood at the middle left, the brown patches of bare earth and the lake on the horizon at the left.
 
-Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs.
+Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs. The horizon and the skyline of every hill, range, shore and waterline stay exactly where the screenshot has them, to the pixel: no mountain, hill, ridge or cloud bank may be added over them or cut from them, none may be moved, raised or lowered, and clouds are painted only in the open sky well above the horizon line.
 
 Restyle: Paint the grass as rolling downs in fresh green (#8DB255, #7FA34A), warming to gold-green (#A3C266) on the sunlit crests, in long strokes that follow the contours of the hills. Paint woods and copses as rounded, dark-green painted clumps, bare earth in warm brown (#8A7458), and stones and tufts as small, simple dabs.
 
-The very dark, blue-black blotches on the hills are cloud shadows that the renderer draws far too dark: paint them as soft, cool green shadows only somewhat darker than the lit grass, with the same outlines, not as water, holes or woods. The brown patches are bare earth: keep them as earth, not roads or paths.
+The very dark, blue-black blotches on the hills are the lee of the hills themselves at the low sun - terrain shadow, not cloud shadow - drawn deeper than the concept wants: paint them as soft, cool green shadows only somewhat darker than the lit grass, with the same outlines, not as water, holes or woods. The brown patches are bare earth: keep them as earth, not roads or paths.
 
 Light: early morning (06:45 local time), the sun fairly low, about 23° above the horizon in the east, behind the camera and to the right, out of frame. Keep this sun direction and time of day exactly: the lit faces are those turned toward the viewer and to the right, and shadows fall away from the camera and to the left. Warm, golden light with long shadows; fair-weather cumulus and a few cirrus streaks, the clouds kept roughly where they are.
 
@@ -514,7 +514,7 @@ Restyle: Paint the grass as rolling downs in fresh green (#8DB255, #7FA34A), war
 
 Ground details: wildflowers in small scattered dabs (buttercup yellow, white clover, a few red poppies), seed-head tufts, and a few small gray stones half sunk in the grass; small, sparse and lying on the existing ground.
 
-The very dark, blue-black blotches on the hills are cloud shadows that the renderer draws far too dark: paint them as soft, cool green shadows only somewhat darker than the lit grass, with the same outlines, not as water, holes or woods. The brown patches are bare earth: keep them as earth, not roads or paths.
+The very dark, blue-black blotches on the hills are the lee of the hills themselves at the low sun - terrain shadow, not cloud shadow - drawn deeper than the concept wants: paint them as soft, cool green shadows only somewhat darker than the lit grass, with the same outlines, not as water, holes or woods. The brown patches are bare earth: keep them as earth, not roads or paths.
 
 Light: early morning (06:45 local time), the sun fairly low, about 23° above the horizon in the east, behind the camera and to the right, out of frame. Keep this sun direction and time of day exactly: the lit faces are those turned toward the viewer and to the right, and shadows fall away from the camera and to the left. Warm, golden light with long shadows; fair-weather cumulus and a few cirrus streaks, the clouds kept roughly where they are.
 
@@ -541,7 +541,7 @@ Repaint this game screenshot as painterly fantasy concept art. It shows temperat
 
 Keep the exact aspect ratio (a wide 2560 × 1080 frame, 64:27), the framing, the camera position, height and angle, and the horizon line exactly where they are. Keep every landform, forest, tree, body of water, road and structure in its place, size and outline: the open grass with its tufts and hummocks, the wood line and the broken cloud.
 
-Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs.
+Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs. The horizon and the skyline of every hill, range, shore and waterline stay exactly where the screenshot has them, to the pixel: no mountain, hill, ridge or cloud bank may be added over them or cut from them, none may be moved, raised or lowered, and clouds are painted only in the open sky well above the horizon line.
 
 Restyle: Paint the grass as rolling downs in fresh green (#8DB255, #7FA34A), warming to gold-green (#A3C266) on the sunlit crests, in long strokes that follow the contours of the hills. Paint woods and copses as rounded, dark-green painted clumps, bare earth in warm brown (#8A7458), and stones and tufts as small, simple dabs.
 
@@ -594,7 +594,7 @@ Repaint this game screenshot as painterly fantasy concept art. It shows temperat
 
 Keep the exact aspect ratio (a wide 2560 × 1080 frame, 64:27), the framing, the camera position, height and angle, and the horizon line exactly where they are. Keep every landform, forest, tree, body of water, road and structure in its place, size and outline: the unbroken broadleaf canopy and the pale, flat distance on the horizon.
 
-Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs.
+Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs. The horizon and the skyline of every hill, range, shore and waterline stay exactly where the screenshot has them, to the pixel: no mountain, hill, ridge or cloud bank may be added over them or cut from them, none may be moved, raised or lowered, and clouds are painted only in the open sky well above the horizon line.
 
 Restyle: Paint the canopy as a mosaic of rounded broadleaf crowns in many greens (#3F7A35, #4E8C3F, #5E9C48), each crown a soft painted clump, warm yellow-green where the sun strikes it and cool blue-green in shade, with lighter yellow-green birch crowns among them. Paint trunks gray-brown with vertical bark strokes, birch trunks chalk white with dark marks, and the ground in leaf-litter browns and moss green.
 
@@ -648,7 +648,7 @@ Repaint this game screenshot as painterly fantasy concept art. It shows temperat
 
 Keep the exact aspect ratio (a wide 2560 × 1080 frame, 64:27), the framing, the camera position, height and angle, and the horizon line exactly where they are. Keep every landform, forest, tree, body of water, road and structure in its place, size and outline: the broadleaf and birch trunks and the lane between them.
 
-Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs.
+Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs. The horizon and the skyline of every hill, range, shore and waterline stay exactly where the screenshot has them, to the pixel: no mountain, hill, ridge or cloud bank may be added over them or cut from them, none may be moved, raised or lowered, and clouds are painted only in the open sky well above the horizon line.
 
 Restyle: Paint the canopy as a mosaic of rounded broadleaf crowns in many greens (#3F7A35, #4E8C3F, #5E9C48), each crown a soft painted clump, warm yellow-green where the sun strikes it and cool blue-green in shade, with lighter yellow-green birch crowns among them. Paint trunks gray-brown with vertical bark strokes, birch trunks chalk white with dark marks, and the ground in leaf-litter browns and moss green.
 
@@ -705,7 +705,7 @@ Repaint this game screenshot as painterly fantasy concept art. It shows temperat
 
 Keep the exact aspect ratio (a wide 2560 × 1080 frame, 64:27), the framing, the camera position, height and angle, and the horizon line exactly where they are. Keep every landform, forest, tree, body of water, road and structure in its place, size and outline: the forested ridges and the meadow clearing at the right.
 
-Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs.
+Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs. The horizon and the skyline of every hill, range, shore and waterline stay exactly where the screenshot has them, to the pixel: no mountain, hill, ridge or cloud bank may be added over them or cut from them, none may be moved, raised or lowered, and clouds are painted only in the open sky well above the horizon line.
 
 Restyle: Paint the forest in deep, wet greens (#22593A, #2E6B44): conifer crowns as tall, dark, ragged spires, trunks dark red-brown and damp, the ground in moss green. Everything looks wet: a soft, cool sheen on damp surfaces and thin mist pooling in the hollows.
 
@@ -758,7 +758,7 @@ Repaint this game screenshot as painterly fantasy concept art. It shows temperat
 
 Keep the exact aspect ratio (a wide 2560 × 1080 frame, 64:27), the framing, the camera position, height and angle, and the horizon line exactly where they are. Keep every landform, forest, tree, body of water, road and structure in its place, size and outline: the dark trunks and the level lane between them.
 
-Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs.
+Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs. The horizon and the skyline of every hill, range, shore and waterline stay exactly where the screenshot has them, to the pixel: no mountain, hill, ridge or cloud bank may be added over them or cut from them, none may be moved, raised or lowered, and clouds are painted only in the open sky well above the horizon line.
 
 Restyle: Paint the forest in deep, wet greens (#22593A, #2E6B44): conifer crowns as tall, dark, ragged spires, trunks dark red-brown and damp, the ground in moss green. Everything looks wet: a soft, cool sheen on damp surfaces and thin mist pooling in the hollows.
 
@@ -812,7 +812,7 @@ Repaint this game screenshot as painterly fantasy concept art. It shows cold des
 
 Keep the exact aspect ratio (a wide 2560 × 1080 frame, 64:27), the framing, the camera position, height and angle, and the horizon line exactly where they are. Keep every landform, forest, tree, body of water, road and structure in its place, size and outline: the pale plain, the darker gravel patches in the foreground and at the far right, the scattered stones and the water along the left horizon.
 
-Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs.
+Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs. The horizon and the skyline of every hill, range, shore and waterline stay exactly where the screenshot has them, to the pixel: no mountain, hill, ridge or cloud bank may be added over them or cut from them, none may be moved, raised or lowered, and clouds are painted only in the open sky well above the horizon line.
 
 Restyle: Paint the plain as dry, dun-colored steppe (#B7A77C, #A39468) in short, dry strokes; gravel as darker brown-gray ground with simple pebbles; sparse sage scrub as small, gray-green rounded clumps; any distant water as a pale blue sheet.
 
@@ -870,7 +870,7 @@ Repaint this game screenshot as painterly fantasy concept art. It shows cold des
 
 Keep the exact aspect ratio (a wide 2560 × 1080 frame, 64:27), the framing, the camera position, height and angle, and the horizon line exactly where they are. Keep every landform, forest, tree, body of water, road and structure in its place, size and outline: the dirt road with its ruts and grassy median, and the plain on both sides.
 
-Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs.
+Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs. The horizon and the skyline of every hill, range, shore and waterline stay exactly where the screenshot has them, to the pixel: no mountain, hill, ridge or cloud bank may be added over them or cut from them, none may be moved, raised or lowered, and clouds are painted only in the open sky well above the horizon line.
 
 Restyle: Paint the plain as dry, dun-colored steppe (#B7A77C, #A39468) in short, dry strokes; gravel as darker brown-gray ground with simple pebbles; sparse sage scrub as small, gray-green rounded clumps; any distant water as a pale blue sheet.
 
@@ -928,7 +928,7 @@ Repaint this game screenshot as painterly fantasy concept art. It shows hot sand
 
 Keep the exact aspect ratio (a wide 2560 × 1080 frame, 64:27), the framing, the camera position, height and angle, and the horizon line exactly where they are. Keep every landform, forest, tree, body of water, road and structure in its place, size and outline: the rolling sand slopes, the scattered stones and scrub, the pale gray-blue lake on the horizon at the right and the reddish land beyond it.
 
-Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs.
+Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs. The horizon and the skyline of every hill, range, shore and waterline stay exactly where the screenshot has them, to the pixel: no mountain, hill, ridge or cloud bank may be added over them or cut from them, none may be moved, raised or lowered, and clouds are painted only in the open sky well above the horizon line.
 
 Restyle: Paint the sand in orange and gold (#E3A35A, #D98C45, #EDB873), smooth and wind-polished, with fine ripple strokes that follow the slopes and violet-blue shade on the sides away from the sun. Paint the scrub as small, dusty olive tufts, the stones as warm brown and rust pebbles, and any distant water as a pale, hazy blue.
 
@@ -1009,7 +1009,7 @@ Repaint this game screenshot as painterly fantasy concept art. It shows hot sand
 
 Keep the exact aspect ratio (a wide 2560 × 1080 frame, 64:27), the framing, the camera position, height and angle, and the horizon line exactly where they are. Keep every landform, forest, tree, body of water, road and structure in its place, size and outline: the level sand plain, the scrub clumps, the stones and the dark-green strip on the horizon.
 
-Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs.
+Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs. The horizon and the skyline of every hill, range, shore and waterline stay exactly where the screenshot has them, to the pixel: no mountain, hill, ridge or cloud bank may be added over them or cut from them, none may be moved, raised or lowered, and clouds are painted only in the open sky well above the horizon line.
 
 Restyle: Paint the sand in orange and gold (#E3A35A, #D98C45, #EDB873), smooth and wind-polished, with fine ripple strokes that follow the slopes and violet-blue shade on the sides away from the sun. Paint the scrub as small, dusty olive tufts, the stones as warm brown and rust pebbles, and any distant water as a pale, hazy blue.
 
@@ -1084,7 +1084,7 @@ Repaint this game screenshot as painterly fantasy concept art. It shows warm Med
 
 Keep the exact aspect ratio (a wide 2560 × 1080 frame, 64:27), the framing, the camera position, height and angle, and the horizon line exactly where they are. Keep every landform, forest, tree, body of water, road and structure in its place, size and outline: the scrub-covered slopes, the grove of round trees at the right, the three small red-roofed houses in the middle distance and the road at the left.
 
-Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs.
+Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs. The horizon and the skyline of every hill, range, shore and waterline stay exactly where the screenshot has them, to the pixel: no mountain, hill, ridge or cloud bank may be added over them or cut from them, none may be moved, raised or lowered, and clouds are painted only in the open sky well above the horizon line.
 
 Restyle: Paint the slopes in sage green and olive (#8A9A5B, #9FA86A, #7C8B50): scrub as rounded, dabbed clumps over pale cream and ochre rock and dry earth; trees as dark olive-green rounded clumps; any houses whitewashed with terracotta roofs; any road in red earth (#A4583A).
 
@@ -1137,7 +1137,7 @@ Repaint this game screenshot as painterly fantasy concept art. It shows warm Med
 
 Keep the exact aspect ratio (a wide 2560 × 1080 frame, 64:27), the framing, the camera position, height and angle, and the horizon line exactly where they are. Keep every landform, forest, tree, body of water, road and structure in its place, size and outline: the red dirt road, the dry ground, the shrub clumps and the wood line.
 
-Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs.
+Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs. The horizon and the skyline of every hill, range, shore and waterline stay exactly where the screenshot has them, to the pixel: no mountain, hill, ridge or cloud bank may be added over them or cut from them, none may be moved, raised or lowered, and clouds are painted only in the open sky well above the horizon line.
 
 Restyle: Paint the slopes in sage green and olive (#8A9A5B, #9FA86A, #7C8B50): scrub as rounded, dabbed clumps over pale cream and ochre rock and dry earth; trees as dark olive-green rounded clumps; any houses whitewashed with terracotta roofs; any road in red earth (#A4583A).
 
@@ -1190,7 +1190,7 @@ Repaint this game screenshot as painterly fantasy concept art. It shows savanna,
 
 Keep the exact aspect ratio (a wide 2560 × 1080 frame, 64:27), the framing, the camera position, height and angle, and the horizon line exactly where they are. Keep every landform, forest, tree, body of water, road and structure in its place, size and outline: the grassland, the long band of gallery woodland across the middle ground and the clouds.
 
-Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs.
+Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs. The horizon and the skyline of every hill, range, shore and waterline stay exactly where the screenshot has them, to the pixel: no mountain, hill, ridge or cloud bank may be added over them or cut from them, none may be moved, raised or lowered, and clouds are painted only in the open sky well above the horizon line.
 
 Restyle: Paint the grass golden (#C9B458, #B8A24A, #D6C46A) in long, upright strokes that catch the light, with olive green in the damp hollows. Paint the woodland as rounded, dark-green crowns with warm rims, and far hills and ranges in dusty rose-red stepping into the haze.
 
@@ -1267,7 +1267,7 @@ Repaint this game screenshot as painterly fantasy concept art. It shows savanna,
 
 Keep the exact aspect ratio (a wide 2560 × 1080 frame, 64:27), the framing, the camera position, height and angle, and the horizon line exactly where they are. Keep every landform, forest, tree, body of water, road and structure in its place, size and outline: the grass tufts, the wood at the right and the red range in the distance.
 
-Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs.
+Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs. The horizon and the skyline of every hill, range, shore and waterline stay exactly where the screenshot has them, to the pixel: no mountain, hill, ridge or cloud bank may be added over them or cut from them, none may be moved, raised or lowered, and clouds are painted only in the open sky well above the horizon line.
 
 Restyle: Paint the grass golden (#C9B458, #B8A24A, #D6C46A) in long, upright strokes that catch the light, with olive green in the damp hollows. Paint the woodland as rounded, dark-green crowns with warm rims, and far hills and ranges in dusty rose-red stepping into the haze.
 
@@ -1344,7 +1344,7 @@ Repaint this game screenshot as painterly fantasy concept art. It shows tropical
 
 Keep the exact aspect ratio (a wide 2560 × 1080 frame, 64:27), the framing, the camera position, height and angle, and the horizon line exactly where they are. Keep every landform, forest, tree, body of water, road and structure in its place, size and outline: the close, rounded canopy rising to the right.
 
-Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs.
+Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs. The horizon and the skyline of every hill, range, shore and waterline stay exactly where the screenshot has them, to the pixel: no mountain, hill, ridge or cloud bank may be added over them or cut from them, none may be moved, raised or lowered, and clouds are painted only in the open sky well above the horizon line.
 
 Restyle: Paint the forest in lush, warm greens (#4E8F3A, #6FA04A), with touches of dry-season gold in a few crowns; crowns as broad, rounded painted clumps; trunks pale gray-brown with vertical bark strokes; the floor in ochre leaf litter and green.
 
@@ -1397,7 +1397,7 @@ Repaint this game screenshot as painterly fantasy concept art. It shows tropical
 
 Keep the exact aspect ratio (a wide 2560 × 1080 frame, 64:27), the framing, the camera position, height and angle, and the horizon line exactly where they are. Keep every landform, forest, tree, body of water, road and structure in its place, size and outline: the massive trunks and the lane between them.
 
-Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs.
+Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs. The horizon and the skyline of every hill, range, shore and waterline stay exactly where the screenshot has them, to the pixel: no mountain, hill, ridge or cloud bank may be added over them or cut from them, none may be moved, raised or lowered, and clouds are painted only in the open sky well above the horizon line.
 
 Restyle: Paint the forest in lush, warm greens (#4E8F3A, #6FA04A), with touches of dry-season gold in a few crowns; crowns as broad, rounded painted clumps; trunks pale gray-brown with vertical bark strokes; the floor in ochre leaf litter and green.
 
@@ -1451,7 +1451,7 @@ Repaint this game screenshot as painterly fantasy concept art. It shows tropical
 
 Keep the exact aspect ratio (a wide 2560 × 1080 frame, 64:27), the framing, the camera position, height and angle, and the horizon line exactly where they are. Keep every landform, forest, tree, body of water, road and structure in its place, size and outline: the canopy, the forest edge with its bare trunks and the clearing below it in the foreground, and the sea haze at the left.
 
-Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs.
+Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs. The horizon and the skyline of every hill, range, shore and waterline stay exactly where the screenshot has them, to the pixel: no mountain, hill, ridge or cloud bank may be added over them or cut from them, none may be moved, raised or lowered, and clouds are painted only in the open sky well above the horizon line.
 
 Restyle: Paint the jungle in deep, saturated greens (#1F7A3A, #2A8C45, #3FA052): crowns as rounded, overlapping painted clumps that lean into one another, trunks red-brown and damp, the floor dark green and shadowed. Humid air softens everything beyond the middle distance.
 
@@ -1509,7 +1509,7 @@ Repaint this game screenshot as painterly fantasy concept art. It shows tropical
 
 Keep the exact aspect ratio (a wide 2560 × 1080 frame, 64:27), the framing, the camera position, height and angle, and the horizon line exactly where they are. Keep every landform, forest, tree, body of water, road and structure in its place, size and outline: the woods at the camera, the open glade and the forest edge beyond it.
 
-Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs.
+Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs. The horizon and the skyline of every hill, range, shore and waterline stay exactly where the screenshot has them, to the pixel: no mountain, hill, ridge or cloud bank may be added over them or cut from them, none may be moved, raised or lowered, and clouds are painted only in the open sky well above the horizon line.
 
 Restyle: Paint the jungle in deep, saturated greens (#1F7A3A, #2A8C45, #3FA052): crowns as rounded, overlapping painted clumps that lean into one another, trunks red-brown and damp, the floor dark green and shadowed. Humid air softens everything beyond the middle distance.
 
@@ -1565,7 +1565,7 @@ Repaint this game screenshot as painterly fantasy concept art. It shows alpine m
 
 Keep the exact aspect ratio (a wide 2560 × 1080 frame, 64:27), the framing, the camera position, height and angle, and the horizon line exactly where they are. Keep every landform, forest, tree, body of water, road and structure in its place, size and outline: the meadows, the snowfields, the peaks and the gully with its stream.
 
-Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs.
+Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs. The horizon and the skyline of every hill, range, shore and waterline stay exactly where the screenshot has them, to the pixel: no mountain, hill, ridge or cloud bank may be added over them or cut from them, none may be moved, raised or lowered, and clouds are painted only in the open sky well above the horizon line.
 
 Restyle: Paint the high pastures bright green (#7DAA5A, #96BC6E), fresher than the dull olive of the screenshot, in short strokes along the contours; crags and rock in gray (#6E665E) with sharp, simple planes; snowfields clean white with blue-gray shade; any streams as narrow ribbons of blue-white water.
 
@@ -1622,7 +1622,7 @@ Repaint this game screenshot as painterly fantasy concept art. It shows alpine m
 
 Keep the exact aspect ratio (a wide 2560 × 1080 frame, 64:27), the framing, the camera position, height and angle, and the horizon line exactly where they are. Keep every landform, forest, tree, body of water, road and structure in its place, size and outline: the snow slope at the right, the dark rock on the snow and the meadow valley.
 
-Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs.
+Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs. The horizon and the skyline of every hill, range, shore and waterline stay exactly where the screenshot has them, to the pixel: no mountain, hill, ridge or cloud bank may be added over them or cut from them, none may be moved, raised or lowered, and clouds are painted only in the open sky well above the horizon line.
 
 Restyle: Paint the high pastures bright green (#7DAA5A, #96BC6E), fresher than the dull olive of the screenshot, in short strokes along the contours; crags and rock in gray (#6E665E) with sharp, simple planes; snowfields clean white with blue-gray shade; any streams as narrow ribbons of blue-white water.
 
@@ -1675,7 +1675,7 @@ Repaint this game screenshot as painterly fantasy concept art. It shows tropical
 
 Keep the exact aspect ratio (a wide 2560 × 1080 frame, 64:27), the framing, the camera position, height and angle, and the horizon line exactly where they are. Keep every landform, forest, tree, body of water, road and structure in its place, size and outline: the forested slopes under the haze and the pale-green lakes.
 
-Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs.
+Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs. The horizon and the skyline of every hill, range, shore and waterline stay exactly where the screenshot has them, to the pixel: no mountain, hill, ridge or cloud bank may be added over them or cut from them, none may be moved, raised or lowered, and clouds are painted only in the open sky well above the horizon line.
 
 Restyle: Paint the forest in soft, moist greens (#3E8C5A, #5BA37A), crowns as rounded clumps that blur into the haze; any lakes as pale jade water; the air thick with moisture, so every plane of distance fades quickly to pale gray-green.
 
@@ -1728,7 +1728,7 @@ Repaint this game screenshot as painterly fantasy concept art. It shows tropical
 
 Keep the exact aspect ratio (a wide 2560 × 1080 frame, 64:27), the framing, the camera position, height and angle, and the horizon line exactly where they are. Keep every landform, forest, tree, body of water, road and structure in its place, size and outline: the trunks in the fog and the mossy floor.
 
-Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs.
+Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs. The horizon and the skyline of every hill, range, shore and waterline stay exactly where the screenshot has them, to the pixel: no mountain, hill, ridge or cloud bank may be added over them or cut from them, none may be moved, raised or lowered, and clouds are painted only in the open sky well above the horizon line.
 
 Restyle: Paint the forest in soft, moist greens (#3E8C5A, #5BA37A), crowns as rounded clumps that blur into the haze; any lakes as pale jade water; the air thick with moisture, so every plane of distance fades quickly to pale gray-green.
 
@@ -1782,7 +1782,7 @@ Repaint this game screenshot as painterly fantasy concept art. It shows mangrove
 
 Keep the exact aspect ratio (a wide 2560 × 1080 frame, 64:27), the framing, the camera position, height and angle, and the horizon line exactly where they are. Keep every landform, forest, tree, body of water, road and structure in its place, size and outline: the low, continuous canopy and the flat clearing at the left bounded by trunks.
 
-Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs.
+Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs. The horizon and the skyline of every hill, range, shore and waterline stay exactly where the screenshot has them, to the pixel: no mountain, hill, ridge or cloud bank may be added over them or cut from them, none may be moved, raised or lowered, and clouds are painted only in the open sky well above the horizon line.
 
 Restyle: Paint the thicket as glossy, dark-green crowns (#2F6E4A, #3E7F55), rounded and dense, with a cool sheen on the leaves; trunks dark red-brown.
 
@@ -1837,7 +1837,7 @@ Repaint this game screenshot as painterly fantasy concept art. It shows mangrove
 
 Keep the exact aspect ratio (a wide 2560 × 1080 frame, 64:27), the framing, the camera position, height and angle, and the horizon line exactly where they are. Keep every landform, forest, tree, body of water, road and structure in its place, size and outline: the trunks and the sunlit floor between them.
 
-Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs.
+Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs. The horizon and the skyline of every hill, range, shore and waterline stay exactly where the screenshot has them, to the pixel: no mountain, hill, ridge or cloud bank may be added over them or cut from them, none may be moved, raised or lowered, and clouds are painted only in the open sky well above the horizon line.
 
 Restyle: Paint the thicket as glossy, dark-green crowns (#2F6E4A, #3E7F55), rounded and dense, with a cool sheen on the leaves; trunks dark red-brown.
 
@@ -1890,7 +1890,7 @@ Repaint this game screenshot as painterly fantasy concept art. It shows rocky de
 
 Keep the exact aspect ratio (a wide 2560 × 1080 frame, 64:27), the framing, the camera position, height and angle, and the horizon line exactly where they are. Keep every landform, forest, tree, body of water, road and structure in its place, size and outline: the smooth slopes, the stones and the pale knob at the top right.
 
-Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs.
+Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs. The horizon and the skyline of every hill, range, shore and waterline stay exactly where the screenshot has them, to the pixel: no mountain, hill, ridge or cloud bank may be added over them or cut from them, none may be moved, raised or lowered, and clouds are painted only in the open sky well above the horizon line.
 
 Restyle: Paint the ground as brown and rust gravel (#B9825A, #A0694A, #C99A70) in short, angular strokes; stones and boulders as simple, warm-brown blocks with violet-blue shade; slopes in dry ochre; a light heat haze over the far ground.
 
@@ -1968,7 +1968,7 @@ Repaint this game screenshot as painterly fantasy concept art. It shows rocky de
 
 Keep the exact aspect ratio (a wide 2560 × 1080 frame, 64:27), the framing, the camera position, height and angle, and the horizon line exactly where they are. Keep every landform, forest, tree, body of water, road and structure in its place, size and outline: the stony plain with its boulders and scrub, the bright water on the horizon and the hills at the left.
 
-Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs.
+Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs. The horizon and the skyline of every hill, range, shore and waterline stay exactly where the screenshot has them, to the pixel: no mountain, hill, ridge or cloud bank may be added over them or cut from them, none may be moved, raised or lowered, and clouds are painted only in the open sky well above the horizon line.
 
 Restyle: Paint the ground as brown and rust gravel (#B9825A, #A0694A, #C99A70) in short, angular strokes; stones and boulders as simple, warm-brown blocks with violet-blue shade; slopes in dry ochre; a light heat haze over the far ground.
 
@@ -2051,7 +2051,7 @@ Repaint this game screenshot as painterly fantasy concept art. It shows red-rock
 
 Keep the exact aspect ratio (a wide 2560 × 1080 frame, 64:27), the framing, the camera position, height and angle, and the horizon line exactly where they are. Keep every landform, forest, tree, body of water, road and structure in its place, size and outline: the sienna ridge in the foreground, the banded ledge at the left and the red-striped flats.
 
-Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs.
+Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs. The horizon and the skyline of every hill, range, shore and waterline stay exactly where the screenshot has them, to the pixel: no mountain, hill, ridge or cloud bank may be added over them or cut from them, none may be moved, raised or lowered, and clouds are painted only in the open sky well above the horizon line.
 
 Restyle: Paint the rock in sienna and burnt orange (#A85E36, #B46A3C, #C98552), never salmon or pink. Lay ledges and bands as horizontal strata in cream, rust and deep red with flat, horizontal strokes; paint the flats in red earth, striped as in the screenshot, shadows in deep violet-blue, and snow on any far range clean white.
 
@@ -2128,7 +2128,7 @@ Repaint this game screenshot as painterly fantasy concept art. It shows red-rock
 
 Keep the exact aspect ratio (a wide 2560 × 1080 frame, 64:27), the framing, the camera position, height and angle, and the horizon line exactly where they are. Keep every landform, forest, tree, body of water, road and structure in its place, size and outline: the rust plain, the boulders, the banded red country and the snow-capped range.
 
-Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs.
+Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs. The horizon and the skyline of every hill, range, shore and waterline stay exactly where the screenshot has them, to the pixel: no mountain, hill, ridge or cloud bank may be added over them or cut from them, none may be moved, raised or lowered, and clouds are painted only in the open sky well above the horizon line.
 
 Restyle: Paint the rock in sienna and burnt orange (#A85E36, #B46A3C, #C98552), never salmon or pink. Lay ledges and bands as horizontal strata in cream, rust and deep red with flat, horizontal strokes; paint the flats in red earth, striped as in the screenshot, shadows in deep violet-blue, and snow on any far range clean white.
 
@@ -2205,7 +2205,7 @@ Repaint this game screenshot as painterly fantasy concept art. It shows coastal 
 
 Keep the exact aspect ratio (a wide 2560 × 1080 frame, 64:27), the framing, the camera position, height and angle, and the horizon line exactly where they are. Keep every landform, forest, tree, body of water, road and structure in its place, size and outline: the gray-beige slope and the red stones.
 
-Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs.
+Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs. The horizon and the skyline of every hill, range, shore and waterline stay exactly where the screenshot has them, to the pixel: no mountain, hill, ridge or cloud bank may be added over them or cut from them, none may be moved, raised or lowered, and clouds are painted only in the open sky well above the horizon line.
 
 Restyle: Paint the ground as pale gray-beige sand and gravel (#C8B9A0, #B5A58C), stones in muted red-brown, everything softened by the damp, gray air.
 
@@ -2258,7 +2258,7 @@ Repaint this game screenshot as painterly fantasy concept art. It shows coastal 
 
 Keep the exact aspect ratio (a wide 2560 × 1080 frame, 64:27), the framing, the camera position, height and angle, and the horizon line exactly where they are. Keep every landform, forest, tree, body of water, road and structure in its place, size and outline: the pale sand, the stones and the rock at the right in the fog.
 
-Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs.
+Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs. The horizon and the skyline of every hill, range, shore and waterline stay exactly where the screenshot has them, to the pixel: no mountain, hill, ridge or cloud bank may be added over them or cut from them, none may be moved, raised or lowered, and clouds are painted only in the open sky well above the horizon line.
 
 Restyle: Paint the ground as pale gray-beige sand and gravel (#C8B9A0, #B5A58C), stones in muted red-brown, everything softened by the damp, gray air.
 
@@ -2311,7 +2311,7 @@ Repaint this game screenshot as painterly fantasy concept art. It shows heather 
 
 Keep the exact aspect ratio (a wide 2560 × 1080 frame, 64:27), the framing, the camera position, height and angle, and the horizon line exactly where they are. Keep every landform, forest, tree, body of water, road and structure in its place, size and outline: the open heather moor, the haze and the one lone conifer.
 
-Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs.
+Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs. The horizon and the skyline of every hill, range, shore and waterline stay exactly where the screenshot has them, to the pixel: no mountain, hill, ridge or cloud bank may be added over them or cut from them, none may be moved, raised or lowered, and clouds are painted only in the open sky well above the horizon line.
 
 Restyle: Paint the moor as rolling heather in muted purple (#8A6A7A, #9C7F8C) over brown peat (#7A6248, #4A3B2E), in short, dabbed strokes; the lone conifer as a dark, wind-bent silhouette; any track in dark peat brown; the air rain-washed and cool.
 
@@ -2364,7 +2364,7 @@ Repaint this game screenshot as painterly fantasy concept art. It shows heather 
 
 Keep the exact aspect ratio (a wide 2560 × 1080 frame, 64:27), the framing, the camera position, height and angle, and the horizon line exactly where they are. Keep every landform, forest, tree, body of water, road and structure in its place, size and outline: the dirt track across the heather and the one conifer.
 
-Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs.
+Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs. The horizon and the skyline of every hill, range, shore and waterline stay exactly where the screenshot has them, to the pixel: no mountain, hill, ridge or cloud bank may be added over them or cut from them, none may be moved, raised or lowered, and clouds are painted only in the open sky well above the horizon line.
 
 Restyle: Paint the moor as rolling heather in muted purple (#8A6A7A, #9C7F8C) over brown peat (#7A6248, #4A3B2E), in short, dabbed strokes; the lone conifer as a dark, wind-bent silhouette; any track in dark peat brown; the air rain-washed and cool.
 
@@ -2418,7 +2418,7 @@ Repaint this game screenshot as painterly fantasy concept art. It shows wetland 
 
 Keep the exact aspect ratio (a wide 2560 × 1080 frame, 64:27), the framing, the camera position, height and angle, and the horizon line exactly where they are. Keep every landform, forest, tree, body of water, road and structure in its place, size and outline: the flat green ground, the shrubs and the wood edges.
 
-Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs.
+Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs. The horizon and the skyline of every hill, range, shore and waterline stay exactly where the screenshot has them, to the pixel: no mountain, hill, ridge or cloud bank may be added over them or cut from them, none may be moved, raised or lowered, and clouds are painted only in the open sky well above the horizon line.
 
 Restyle: Paint the flat ground as wet fen in damp greens (#5E8A55, #6E9A60), with darker, soaked patches in the low places; the shrubs and trees as rounded, soft clumps; the air moist and still.
 
@@ -2522,7 +2522,7 @@ Repaint this game screenshot as painterly fantasy concept art. It shows wetland 
 
 Keep the exact aspect ratio (a wide 2560 × 1080 frame, 64:27), the framing, the camera position, height and angle, and the horizon line exactly where they are. Keep every landform, forest, tree, body of water, road and structure in its place, size and outline: the flat green ground, the shrubs and the wood edges.
 
-Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs.
+Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs. The horizon and the skyline of every hill, range, shore and waterline stay exactly where the screenshot has them, to the pixel: no mountain, hill, ridge or cloud bank may be added over them or cut from them, none may be moved, raised or lowered, and clouds are painted only in the open sky well above the horizon line.
 
 Restyle: Paint the flat ground as wet fen in damp greens (#5E8A55, #6E9A60), with darker, soaked patches in the low places; the shrubs and trees as rounded, soft clumps; the air moist and still.
 
@@ -2626,7 +2626,7 @@ Repaint this game screenshot as painterly fantasy concept art. It shows a tropic
 
 Keep the exact aspect ratio (a wide 2560 × 1080 frame, 64:27), the framing, the camera position, height and angle, and the horizon line exactly where they are. Keep every landform, forest, tree, body of water, road and structure in its place, size and outline: the coast, the sand spits, the turquoise lagoon and the sea.
 
-Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs.
+Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs. The horizon and the skyline of every hill, range, shore and waterline stay exactly where the screenshot has them, to the pixel: no mountain, hill, ridge or cloud bank may be added over them or cut from them, none may be moved, raised or lowered, and clouds are painted only in the open sky well above the horizon line.
 
 Restyle: Paint the sand in warm, pale gold (#C9B48A, #B9A276) rather than orange; the water turquoise over the pale shelf, deepening to sea blue beyond; the surf as soft white strokes; far land and headlands in dusty ochre.
 
@@ -2710,7 +2710,7 @@ Repaint this game screenshot as painterly fantasy concept art. It shows a tropic
 
 Keep the exact aspect ratio (a wide 2560 × 1080 frame, 64:27), the framing, the camera position, height and angle, and the horizon line exactly where they are. Keep every landform, forest, tree, body of water, road and structure in its place, size and outline: the sand, the shallow water at the lower left and the sea.
 
-Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs.
+Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs. The horizon and the skyline of every hill, range, shore and waterline stay exactly where the screenshot has them, to the pixel: no mountain, hill, ridge or cloud bank may be added over them or cut from them, none may be moved, raised or lowered, and clouds are painted only in the open sky well above the horizon line.
 
 Restyle: Paint the sand in warm, pale gold (#C9B48A, #B9A276) rather than orange; the water turquoise over the pale shelf, deepening to sea blue beyond; the surf as soft white strokes; far land and headlands in dusty ochre.
 
@@ -2794,7 +2794,7 @@ Repaint this game screenshot as painterly fantasy concept art. It shows a polar 
 
 Keep the exact aspect ratio (a wide 2560 × 1080 frame, 64:27), the framing, the camera position, height and angle, and the horizon line exactly where they are. Keep every landform, forest, tree, body of water, road and structure in its place, size and outline: the snowy mountain at the left, the white, snow-covered land, the open water with its tan islands at the right and the shore in the foreground.
 
-Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs.
+Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs. The horizon and the skyline of every hill, range, shore and waterline stay exactly where the screenshot has them, to the pixel: no mountain, hill, ridge or cloud bank may be added over them or cut from them, none may be moved, raised or lowered, and clouds are painted only in the open sky well above the horizon line.
 
 Restyle: Paint snow and snow-covered land clean white with blue-gray shade; bare ground in tan and dun; open water as cold, dark slate blue with a few white glints; far mountains in white and gray rock.
 
@@ -2851,7 +2851,7 @@ Repaint this game screenshot as painterly fantasy concept art. It shows a polar 
 
 Keep the exact aspect ratio (a wide 2560 × 1080 frame, 64:27), the framing, the camera position, height and angle, and the horizon line exactly where they are. Keep every landform, forest, tree, body of water, road and structure in its place, size and outline: the snowy shore in the foreground, the dark band of open sea and the land beyond it.
 
-Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs.
+Restyle only the surfaces, the light, the color and the atmosphere. Add nothing: no paths, tracks, footprints, channels, streams, rocks, boulders, trees or buildings that are not in the screenshot, and no people, animals, boats, banners or signs. The horizon and the skyline of every hill, range, shore and waterline stay exactly where the screenshot has them, to the pixel: no mountain, hill, ridge or cloud bank may be added over them or cut from them, none may be moved, raised or lowered, and clouds are painted only in the open sky well above the horizon line.
 
 Restyle: Paint snow and snow-covered land clean white with blue-gray shade; bare ground in tan and dun; open water as cold, dark slate blue with a few white glints; far mountains in white and gray rock.
 

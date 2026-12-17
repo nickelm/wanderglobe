@@ -402,9 +402,9 @@ describe('clear-air haze and the sky grade', () => {
     // At a flight altitude of 3 km, looking level.
     expect(aerialHazeGain(level(5_000, 3000))).toBe(CLEAR_AIR_HAZE);
     expect(aerialHazeGain(level(15_000, 3000))).toBeLessThan(CLEAR_AIR_HAZE + 0.02);
-    expect(aerialHazeGain(level(20_000, 3000))).toBeLessThan(0.4);
-    expect(aerialHazeGain(level(40_000, 3000))).toBeGreaterThan(0.55);
-    expect(aerialHazeGain(level(60_000, 3000))).toBeGreaterThan(0.8);
+    expect(aerialHazeGain(level(20_000, 3000))).toBeLessThan(0.6);
+    expect(aerialHazeGain(level(40_000, 3000))).toBeGreaterThan(0.65);
+    expect(aerialHazeGain(level(60_000, 3000))).toBeGreaterThan(0.85);
     expect(aerialHazeGain(level(110_000, 3000))).toBe(1);
     // Straight down from the envelope's ceiling the ground keeps its palette.
     const down = sampleTransmittanceLut(

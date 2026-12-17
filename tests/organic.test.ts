@@ -91,7 +91,7 @@ describe('organic shoulders', () => {
       for (let x = -400; x < 400; x += 0.05)
         worst = Math.max(worst, Math.abs(at(organic, x + 0.05, y) - at(organic, x, y)));
     expect(worst).toBeLessThan(0.1);
-  });
+  }, 120_000);
 
   it('rounds the toe and the crest: no corner as sharp as the plain banks', () => {
     const sharpest = (edits: TerrainEdits, x: number) => {

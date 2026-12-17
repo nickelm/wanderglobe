@@ -4474,13 +4474,97 @@ Of the four seeds' 174, 180, 174 and 177 road crossings, 51, 64, 69 and 49 decks
 
 **Bounds.** The margin is 40% because the anchor's ground is the coarse grid's, up to about 2 km from the records' heights on the steepest peaks. A finer zero — a data page read at one fixed level — is the fallback if a world ever needs it; not built.
 
+### D-676 · 2026-12-17 · holds · One repository, two workspaces: the engine Wanderglobe and the game Nornir
+
+**Question** (Niklas, 2026-12-17; P-047). Should the repository split into a world engine and a game before phase 3, and how? **Today.** One package; the layering of `eslint.config.js` keeps `core` and `world` below `history` and `game`, and about 95% of the code is engine. **Options.** (a) One package with stricter lint; (b) two repositories now, the engine on npm; (c) one repository with two workspaces, `packages/wanderglobe` (the world engine) and `apps/nornir` (the game, Nornir). **Recommendation.** (c): the boundary becomes a package boundary that tools enforce, while a change across it stays one commit. The test for a borderline case: would a different game set on this same world need it? If yes, Wanderglobe. Carried out as WP-2.114 at the top of the build order, moves only (D-682).
+
+**Decided** 2026-12-17 (Niklas, 2026-12-17, on P-047: "Your suggestions are good."). Holds as recommended. WP-2.114 runs alone, with no other session working in the tree, after the art loop and the branches in flight have landed on `main`, and before Nornir's gameplay slice (P-048).
+
+### D-677 · 2026-12-17 · holds · npm workspaces, not pnpm
+
+**Question** (P-047, Section 1). Which workspace tool? **Options.** (a) npm workspaces; (b) pnpm. **Recommendation.** (a): the project, its lock file and CI already use npm, the commands keep their names, and one hoisted `node_modules` suits the Dropbox folder on Windows; pnpm's hard-linked store and junctions do not, and its strictness about undeclared imports is what the lint rule of D-678 enforces anyway.
+
+**Decided** 2026-12-17 (Niklas, 2026-12-17, on P-047: "Your suggestions are good."). Holds as recommended.
+
+### D-678 · 2026-12-17 · holds · Nornir imports Wanderglobe, never the reverse; lint enforces it in CI
+
+**Question** (P-047, Section 3). How is the dependency rule enforced? **Today.** The layering rules live in `eslint.config.js` and `tests/layering.test.ts`; CI runs the type check, the tests and the build, but not the lint. **Recommendation.** `no-restricted-imports` in `packages/wanderglobe/**` forbids `nornir` and any path into `apps/` (the hoisted root `node_modules` would otherwise resolve it); Nornir's history and game stay headless and import of Wanderglobe only `wanderglobe/contract`, `wanderglobe/edits` and `wanderglobe/core`, with `Math.random` banned in the history and the director (Rule 5); the layering test gains cases at the new paths; and `deploy.yml` runs `npm run lint` on every branch. No separate dependency checker. Becomes Rule 16 in `CLAUDE.md`.
+
+**Decided** 2026-12-17 (Niklas, 2026-12-17, on P-047: "Your suggestions are good."). Holds as recommended.
+
+### D-679 · 2026-12-17 · holds · The exports map is Wanderglobe's public API
+
+**Question** (P-047, Section 2). What may Nornir import, and where is it written down? **Recommendation.** Wanderglobe ships TypeScript source behind an `exports` map: `contract`, `core`, `world`, `edits`, `render`, `dev`, `reference`, and a transitional `internal/*` that keeps today's shell working unchanged. `packages/wanderglobe/README.md` documents each entry, what exists and what is to build: the world queries (a `WorldQuery` façade over the one height function), collision (`KinematicBody`), the edit API with the historian's writer, the rendering hooks (an `EntityLayer` for rigid and skinned meshes in the world's light, fog and shadows) and events (`WorldEvents`: the day's phases, weather, thunder, tiles ready). A test records the count of Nornir's internal imports and fails if it rises; follow-ups bring it to zero.
+
+**Decided** 2026-12-17 (Niklas, 2026-12-17, on P-047: "Your suggestions are good."). Holds as recommended.
+
+### D-680 · 2026-12-17 · holds · The data contract becomes the package's `contract` entry
+
+**Question** (P-047, Section 4). How does the contract of WP-2.110d (D-601) sit at the package boundary? **Recommendation.** `wanderglobe/contract` re-exports `WorldGraph`, `WorldGraphInput`, `HeightService`, `LayeredGround` and `lineOfSight`; `tests/contract.test.ts` moves into the package and imports only from that entry; a snapshot of the entry's export names joins the frozen types and the digests (seeds 1983, 4 and 7, `GENERATOR_VERSION` 32). A change to the types, the surface or the digests needs Niklas's approval named in the commit, as D-601 has it. The historian's writer's record types join the contract when they exist.
+
+**Decided** 2026-12-17 (Niklas, 2026-12-17, on P-047: "Your suggestions are good."). Holds as recommended.
+
+### D-681 · 2026-12-17 · holds · The documents by side, one build order and one decision log
+
+**Question** (P-047, Section 5). Which documents go with which side? **Recommendation.** At the root: `docs/build-order.md`, `docs/decision-log.md`, `TODO.md`, `CLAUDE.md`, `README.md`, `docs/archive/` and the proposals' index with one id sequence. To Nornir: `docs/design.md` (whole) and the game's proposals (P-002 to P-015, P-019 to P-021, P-027, P-030, P-031). To Wanderglobe: `world-design.md`, `visual-style.md`, `art-references/`, `art-loop/` and the engine's proposals (P-001, P-016 to P-018, P-022, P-025, P-026, P-028, P-029, P-032 to P-047), the index marking those with packages on both sides. Entries already in this log keep their paths as written; a note at its top points to P-047's map. Open within it: whether `design.md`'s world sections split off, and whether each workspace gets a `CLAUDE.md` of its own (recommended: not yet).
+
+**Decided** 2026-12-17 (Niklas, 2026-12-17, on P-047: "Your suggestions are good."). Holds as recommended: `design.md` moves whole, and one root `CLAUDE.md` for now.
+
+### D-682 · 2026-12-17 · holds · The split moves files and changes no behavior
+
+**Question** (P-047, Section 5a). What may WP-2.114 change, and how is "nothing changed" shown? **Recommendation.** Files move with `git mv` in commits that hold only renames, so history follows every file; import paths and configs change in later commits; `GENERATOR_VERSION` and the contract's digests stay. A baseline taken twice on `main` and an after on the same machine compare the tests' counts per file, the digests, the maps and renders byte for byte (or within the baseline's own spread, named), the terrain checks' counts on every bench path, the build's output files and the smoke test. Frame times are not compared.
+
+**Decided** 2026-12-17 (Niklas, 2026-12-17, on P-047: "Your suggestions are good."). Holds as recommended.
+
+### D-683 · 2026-12-17 · holds · The ground controller and the walker: a reference body in the engine, cut later
+
+**Question** (P-047, Section 1). `src/game/character/controller.ts` is world physics (the sweep against the layered ground, steps, slopes, falls) plus game tuning (`CHARACTER_TUNING`), and engine tools and tests use it with the walker (`tools/render.preview.ts`, `tunnelWalk`, `spawnGround`, `tests/ground.test.ts`). Which side takes it? **Options.** (a) In WP-2.114, the controller, the walker and `figure-walker.json` move whole into Wanderglobe as a reference body and mannequin; WP-2.115 then cuts a `KinematicBody` (engine) from a `CharacterController` (Nornir, with the tuning). (b) Cut the class inside WP-2.114. **Recommendation.** (a): the engine's tools keep a body without importing the game, and WP-2.114 stays a package of moves.
+
+**Decided** 2026-12-17 (Niklas, on P-047: "Fine to have walker and ground controller as debug in engine"). Holds as recommended, (a).
+
+### D-684 · 2026-12-17 · holds · Nornir owns the site; the engine's explorer modules live in Wanderglobe
+
+**Question** (P-047, Section 1). Where do the app shell, the dev pages and the browser tools go? **Recommendation.** `apps/nornir/` builds the site as today: `index.html`, `viewer.html` and `effects.html` at `/wanderglobe/`, the same URLs. The shell's interface (start and build screens, HUD, time controls, touch, input, debug panel) goes to Nornir; the explorer's parts (the browser bench, free camera, places, overlays, atmosphere settings) and the viewer and sandbox code go to `wanderglobe/dev`; the weather audio to Wanderglobe. Open within it: a later Wanderglobe explorer page, so the engine's browser benchmark runs without the game (recommended after WP-2.115).
+
+**Decided** 2026-12-17 (Niklas, 2026-12-17, on P-047: "Your suggestions are good."). Holds as recommended; the Wanderglobe explorer page waits for WP-2.115.
+
+### D-685 · 2026-12-17 · holds · Saves move to Nornir after the split; the world cache stays
+
+**Question** (P-047, open question 5). `src/world/worldStore.ts` holds the world cache and the saves in one IndexedDB database. **Recommendation.** WP-2.114 moves it whole into Wanderglobe; WP-2.116 moves `SaveStore` and `SaveRecord` into Nornir, with Wanderglobe's database opening a store a game names. The database keeps the name `wanderglobe-worlds`, so no cached world or save is lost.
+
+**Decided** 2026-12-17 (Niklas, 2026-12-17, on P-047: "Your suggestions are good."). Holds as recommended.
+
+### D-686 · 2026-12-17 · holds · The art pipeline and the biome-shot tools go with Wanderglobe
+
+**Question** (P-047, open question 1). The biome shots, the prompts, the concept import, `tools/artloop/` and `docs/art-references/` tune the engine's renderer, but the paint-overs encode an art direction a different game might not share. **Options.** (a) All in Wanderglobe; (b) the tools in Wanderglobe, the concepts and gates as Nornir's art direction on a path given to the tools; (c) a third workspace for the art tools. **Recommendation.** (a) now; (b) the day a second look exists. P-046, Section 5's allowed paths move to the new locations in WP-2.114's own commit.
+
+**Decided** 2026-12-17 (Niklas, 2026-12-17, on P-047: "Your suggestions are good."). Holds as recommended, (a).
+
+### D-687 · 2026-12-17 · holds · The art loop's branches in flight cross the split by merge, or not at all
+
+**Question** (P-047, open question 2). The loop's branches live on Niklas's laptop, unpushed (P-046); how do they survive the moves? **Options.** (a) Merge, park or drop each before WP-2.114 starts; (b) after the split, merge `main` into the branch with `merge.renameLimit=10000` and `merge.directoryRenames=true`, which carries its edits and new files into the moved paths because every move is a pure rename, then rewrite its task file's `paths` with a prefix-map script committed in WP-2.114; (c) rebase. **Recommendation.** (a) for anything near done; (b) for the rest. Niklas lists the live branches before the package starts.
+
+**Decided** 2026-12-17 (Niklas, on P-047: "I am merging the art loop to main soon"). Holds, (a): the art loop lands on `main` before WP-2.114 starts; a loop branch still alive then crosses by (b).
+
+### D-688 · 2026-12-17 · holds · Wanderglobe stays in this repository until its API settles
+
+**Question** (P-047, Section 6). When does Wanderglobe become its own npm package and repository? **Recommendation.** Not now. Later, by `git filter-repo --subdirectory-filter packages/wanderglobe` to keep history, shipping built JavaScript with declarations under semantic versions, once the internal surface is at zero, the contract has gone some weeks unchanged, the README covers every entry, and a second consumer exists or is planned.
+
+**Decided** 2026-12-17 (Niklas, on P-047, asking whether the repository stays: "I would be somewhat sad to lose the wanderglobe history"). Holds: not now. The `wanderglobe` repository on GitHub stays as it is and holds both workspaces, with its whole history; the split is into packages, not repositories. If the repositories ever part, the recommendation is that this one stays the engine's, name and history included, and Nornir leaves for a new repository by `git filter-repo --subdirectory-filter apps/nornir`, which keeps every Nornir file's own log. Nothing is lost either way: the filter copies the history, it does not take it away.
+
+### D-689 · 2026-12-17 · holds · Names: Nornir in the documents, Wanderglobe where data and links depend on it
+
+**Question** (Niklas, 2026-12-17: the game is Nornir, in `apps/nornir`, in all documentation; Wanderglobe stays the engine). What else is renamed? **Recommendation.** The documents and the app's visible title name Nornir; the repository, the Pages path `/wanderglobe/`, the IndexedDB database and the workspace root keep the engine's name, because renaming them breaks links and drops every cached world and save. The painted saga (P-037), the `saga` bench path and `tools/saga.preview.ts` keep their names. Open: whether the site moves to a Nornir path once a playable slice exists.
+
+**Decided** 2026-12-17 (Niklas, 2026-12-17, on P-047: "Your suggestions are good."). Holds as recommended; the site's path is decided when Nornir has a playable slice.
+
 ## Decisions on P-048, Nornir's gameplay slice
 
 Niklas's brief of 2026-12-17 and the proposal written from it (`docs/proposals/gameplay-slice.md`). The choices the brief made hold; the mechanisms and numbers the proposal recommends are open until the packages' sign-offs.
 
 ### D-693 · 2026-12-17 · holds · Nornir's gameplay slice closes phase 2
 
-**Decision** (Niklas, 2026-12-17). Phase 2 closes with a thin playable slice of the game, built in the game's own package on top of the engine, after the engine–game split (P-047, WP-2.114 to WP-2.117) and before phase 3: something playable and challenging that keeps the project fun while phase 3 starts, built only from pieces the full game needs anyway, so no effort is thrown away, and that surfaces terrain problems as gameplay problems. **The names** (Niklas, 2026-12-17): the game is Nornir in all documentation, and its package is `apps/nornir`; Wanderglobe remains the name of the world engine (`packages/wanderglobe` after the split). P-047 named the game's package `apps/saga`; this decision renames it. The packages are WP-2.118 to WP-2.132.
+**Decision** (Niklas, 2026-12-17). Phase 2 closes with a thin playable slice of the game, built in the game's own package on top of the engine, after the engine–game split (P-047: WP-2.114 and WP-2.115, the saves' WP-2.116 before WP-2.130) and before phase 3: something playable and challenging that keeps the project fun while phase 3 starts, built only from pieces the full game needs anyway, so no effort is thrown away, and that surfaces terrain problems as gameplay problems. The names are P-047's D-689: the game is Nornir, in `apps/nornir`, on the world engine Wanderglobe (`packages/wanderglobe`). The packages are WP-2.118 to WP-2.132.
 
 ### D-694 · 2026-12-17 · holds · The challenge: a visible peak before nightfall
 
@@ -4500,7 +4584,7 @@ Niklas's brief of 2026-12-17 and the proposal written from it (`docs/proposals/g
 
 ### D-698 · 2026-12-17 · open · Assets in the game, code in the engine
 
-**Question.** D-014 says models are built in code from JSON specs, with no hand-modeled assets; the brief's character is a CC0 mesh with clips. **Recommendation.** D-014 keeps holding for the engine. Nornir may ship CC0 assets loaded at run time (`GLTFLoader`, `AnimationMixer`), each listed in `apps/nornir/assets/PROVENANCE.md` with its source, version and the license text read from the creator's page; no asset whose license forbids redistributing the raw files (P-020's reason to exclude Mixamo). Whether generated peoples later need generated bodies is P-048's open question 3.
+**Question.** D-014 says models are built in code from JSON specs, with no hand-modeled assets; the brief's character is a CC0 mesh with clips. **Recommendation.** D-014 keeps holding for the engine. Nornir may ship CC0 assets loaded at run time (`GLTFLoader`, `AnimationMixer`) and drawn through the engine's `EntityLayer` (P-047), each listed in `apps/nornir/assets/PROVENANCE.md` with its source, version and the license text read from the creator's page; no asset whose license forbids redistributing the raw files (P-020's reason to exclude Mixamo). Whether generated peoples later need generated bodies is P-048's open question 3.
 
 ### D-699 · 2026-12-17 · holds · Controls of the reference games, with A and D strafing
 
@@ -4512,15 +4596,15 @@ Niklas's brief of 2026-12-17 and the proposal written from it (`docs/proposals/g
 
 ### D-701 · 2026-12-17 · open · Fall damage: the engine reports, the game rules
 
-**Recommendation.** The engine's play queries report a fall's drop (from the arc's highest point) and its impact speed; Nornir deals no damage under 5 m and all of the health at 22 m, linear between; water deeper than 1.5 m catches a fall; a slide that goes airborne counts from where it left the ground.
+**Recommendation.** `KinematicBody` reports the height of a fall when it lands (P-047, WP-2.115), with its impact speed; Nornir deals no damage under 5 m and all of the health at 22 m, linear between; water deeper than 1.5 m catches a fall; a slide that goes airborne counts from where it left the ground.
 
 ### D-702 · 2026-12-17 · open · Swimming at a basic level
 
 **Recommendation.** Surface swimming where the water is deeper than 1.1 m, at D-090's 4 m/s, with no breath, no diving and no currents; out at a bank up to 0.6 m high. WP-2.26 keeps the full package.
 
-### D-703 · 2026-12-17 · open · The engine's play queries and obstacles
+### D-703 · 2026-12-17 · open · The engine's world queries, events, collision and entity layer
 
-**Question.** A game needs to ask the world where a body can stand, what blocks it and how far it fell; the engine answers only heights and line of sight, and the trees' placement lives in the renderer. **Recommendation.** Two engine packages. WP-2.118: one headless interface over the layered ground and the height service (floor and ceiling under a capsule, slope and fall line over a footprint, water depth, the drop report, line of sight), each answer with the level it was read at. WP-2.119: capsule overlap and sweep against obstacle records round named bodies (trees of the mesh band, D-557; rocks of the props; buildings' colliders; walls; bridge decks and railings), the tree and rock placement rules moved from the renderer into a headless module both read. This pulls forward WP-2.33's collision classes and records, with its CPU–GPU agreement test, and leaves its rendering in the polish block.
+**Question.** A game needs to ask the world where a body can stand and what blocks it, to hear when dusk comes, and to draw skinned figures in the world's light; P-047's Section 2 lists these as engine pieces still to build (`WorldQuery`, collision against trees, rocks and structures, `EntityLayer`, `WorldEvents`), and its open question 8 gives them to the slice as engine packages. The trees' placement lives in the renderer. **Recommendation.** Three engine pieces on WP-2.115's `KinematicBody`, which reports the fall. WP-2.118: `WorldQuery` (slope, normal and fall line over a footprint, surface type, water depth, walkability for a body's height and radius, raycasts) and `WorldEvents` (the day's phases at a sun angle a game names, weather, thunder, tiles ready), each answer with the level it was read at. WP-2.119: capsule overlap and sweep against obstacle records round named bodies (trees of the mesh band, D-557; rocks of the props; buildings' colliders; walls; bridge decks, the mouths' ramps and paving; railings and kerbs), read by `KinematicBody` and `WorldQuery`, the tree and rock placement rules moved from the renderer into a headless module both read; it closes the known gap _No collision with structures_. WP-2.120's engine part: the `EntityLayer` (a skinned material path, the bone upload, culling by distance). This pulls forward WP-2.33's collision classes and records, with its CPU–GPU agreement test, and leaves its rendering in the polish block.
 
 ### D-704 · 2026-12-17 · open · The walkability field
 
@@ -4556,7 +4640,7 @@ Niklas's brief of 2026-12-17 and the proposal written from it (`docs/proposals/g
 
 ### D-712 · 2026-12-17 · open · Nornir's save
 
-**Recommendation.** `SaveRecord` (WP-1.4) gains a versioned `game` field: position, heading, health, vigor, world time, the challenge's state, the exploration chunks compressed with `CompressionStream`, and the director's clocks. No save in a fight; an autosave every 60 s and at success and failure. Wolves are not saved; a loaded game begins with 60 s of quiet.
+**Recommendation.** Nornir's `SaveRecord` (WP-1.4, moved out of the world store by WP-2.116, D-685) gains a versioned `game` field: position, heading, health, vigor, world time, the challenge's state, the exploration chunks compressed with `CompressionStream`, and the director's clocks. No save in a fight; an autosave every 60 s and at success and failure. Wolves are not saved; a loaded game begins with 60 s of quiet.
 
 ### D-713 · 2026-12-17 · open · The slice's interface
 
@@ -4576,4 +4660,4 @@ Niklas's brief of 2026-12-17 and the proposal written from it (`docs/proposals/g
 
 ### D-717 · 2026-12-17 · open · The slice's run order
 
-**Recommendation.** WP-2.118 to WP-2.132 in id order: the engine's play queries and obstacles first, then the character, controls and movement so the slice is fun from its third package, then the walkability field and the paths, which the challenge needs, then the challenge, combat, wolves, the director, exploration, saves and the interface, and the closing playtest. One package in flight at a time; phase 3 opens at WP-2.132's sign-off.
+**Recommendation.** WP-2.118 to WP-2.132 in id order, after P-047's WP-2.114 and WP-2.115, with WP-2.116 before WP-2.130: the engine's world queries, events and collision first, then the character, controls and movement so the slice is fun from its third package, then the walkability field and the paths, which the challenge needs, then the challenge, combat, wolves, the director, exploration, saves and the interface, and the closing playtest. One package in flight at a time; phase 3 opens at WP-2.132's sign-off.

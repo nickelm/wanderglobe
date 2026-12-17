@@ -12,6 +12,7 @@ import {
   nightness,
   PlanetLighting,
   skyFillGain,
+  SKY_VIBRANCE,
   skyVibrance,
   SUNSET_VIBRANCE,
   TWILIGHT_STOPS,
@@ -138,10 +139,11 @@ describe("sky light and sky grade by the sun's height", () => {
     for (let e = -14; e >= -17.75; e -= 0.25) {
       expect(skyFillGain(e * DEG)).toBeLessThanOrEqual(skyFillGain((e + 0.25) * DEG));
     }
-    // With the default sky light the low sun's fill is the amount consistent with the sky.
+    // With the default sky light (2.6 since the art loop's T-001 lifted it from 2) the low
+    // sun's fill is 1.3 times the amount consistent with the sky.
     const lighting = new PlanetLighting();
     lighting.update(EYE, at(2), at(30, 120));
-    expect(lighting.skyFill.value).toBeCloseTo(Math.PI, 6);
+    expect(lighting.skyFill.value).toBeCloseTo(1.3 * Math.PI, 6);
     lighting.update(EYE, at(50), at(30, 120));
     expect(lighting.skyFill.value).toBe(lighting.skyLight.value);
     // The knob scales both.
@@ -166,12 +168,13 @@ describe("sky light and sky grade by the sun's height", () => {
     expect(skyVibrance(5 * DEG, 1)).toBe(1);
     const lighting = new PlanetLighting();
     lighting.update(EYE, at(40), at(30, 120));
-    expect(lighting.atmosphere.vibrance.value).toBe(1);
+    // The day sky sits at the loop's softened vibrance (T-001's SKY_VIBRANCE).
+    expect(lighting.atmosphere.vibrance.value).toBe(SKY_VIBRANCE);
     lighting.update(EYE, at(1), at(30, 120));
-    expect(lighting.atmosphere.vibrance.value).toBeCloseTo(SUNSET_VIBRANCE, 9);
+    expect(lighting.atmosphere.vibrance.value).toBeCloseTo(SKY_VIBRANCE * SUNSET_VIBRANCE, 9);
     lighting.sunsetVibrance = 1;
     lighting.update(EYE, at(1), at(30, 120));
-    expect(lighting.atmosphere.vibrance.value).toBe(1);
+    expect(lighting.atmosphere.vibrance.value).toBe(SKY_VIBRANCE);
   });
 });
 

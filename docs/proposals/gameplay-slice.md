@@ -5,7 +5,7 @@ Date: 2026-12-17
 Origin: Niklas, 2026-12-17 (the brief of this proposal; the game's name the same day)
 Phase: 2 (its close), with parts that carry into 3, 4 and 5
 
-**Names.** Nornir is the game; Wanderglobe is the world engine it runs on. The game's package is `apps/nornir`, and the engine's is `packages/wanderglobe` once the engine–game split lands (P-047, `docs/proposals/engine-game-split.md`, WP-2.114 to WP-2.117; that proposal still names the game's package `apps/saga`, and Niklas renamed it on 2026-12-17, D-693). Paths below name the engine's modules as they stand in `src/` today; after the split they sit under `packages/wanderglobe/src/`.
+**Names.** Nornir is the game; Wanderglobe is the world engine it runs on. The game's package is `apps/nornir`, and the engine's is `packages/wanderglobe` once the engine–game split lands (P-047, `docs/proposals/engine-game-split.md`, accepted 2026-12-17; the names are its D-689). This is a game proposal, so WP-2.114 moves it to `apps/nornir/docs/proposals/` with `design.md` (D-681). Paths below name the engine's modules as they stand in `src/` today; after the split they sit under `packages/wanderglobe/src/`.
 
 ## Question
 
@@ -21,14 +21,16 @@ The brief's answer is a challenge. The player starts in the cozy starting villag
 
 An audit of `main` on 2026-12-17.
 
+- **The split** (P-047, accepted 2026-12-17). WP-2.114 moves the files and changes no behavior; the engine keeps today's controller and walker as its reference body (D-683). WP-2.115 cuts the controller into the engine's `KinematicBody` (a capsule moved by a displacement, returning its contacts, whether it stands, and the height of a fall when it lands) and Nornir's character rules; WP-2.116 moves the saves into Nornir (D-685). P-047's Section 2 lists what the engine must still build for a game: a `WorldQuery` façade over the one height function (slope and normal, surface type, water depth, walkability for a body of given height and radius, raycasts against the ground, trees, rocks and structures); collision against trees, rocks and structures, as a package of its own; an `EntityLayer` that draws a game's skinned, animated meshes in the world's light, fog and shadows; and `WorldEvents` for the day's phases, weather, thunder and tiles ready. Its open question 8 assigns them to the slice, built as engine packages that Nornir only uses.
+
 - **A walker on a kinematic controller.** `src/game/character/controller.ts` (WP-2.21) is a headless capsule on the one ground function (Rule 12): walk 1.6 m/s, run 5.5 m/s, backpedal at 55%, a step of 0.35 m, a climb refused above 50° over 0.6 m ahead, wading to 0.6 m, a jump to 1.5 m with 20% air control, falls, ceilings and tunnel floors through `LayeredGround` (D-111). It refuses a steep move; it never slides. It has no notion of damage, so a fall reports nothing.
 - **Controls and cameras.** The input layer (WP-2.20, `src/app/input/`) binds D-090's scheme: W and S move, A and D sidestep, Q, E and the arrows turn, left drag orbits, right drag turns, both buttons run, Shift toggles run, Space jumps. The chase camera (WP-2.21) and the free camera on F9 (WP-2.22, D-097) exist. Nothing binds Tab, a target or an ability.
 - **The figure.** `figure-walker.json`, a rigid toy of about 112 triangles that bobs 3 cm; no skeleton, no clips (`TODO.md`: "the walker needs a skeleton", 2026-12-08). The animation proposal, P-020 _Character and creature animation_ with D-091 to D-097, sits on `claude/sharp-ride-ewbj3d` and never reached `main`; its ids collide with `main`'s P-020 (flight paths) and D-091 to D-097, so it renumbers when it lands (D-133). It recommends a toy rig and clips converted to JSON. This brief chooses a Quaternius humanoid on its universal rig instead (D-697); the animation proposal's rig section should reflect that when it is renumbered.
-- **What blocks a body.** Only the ground. Trees, rocks, buildings, walls and bridge railings are drawn and walked through. D-557 fixes the floor WP-2.33 builds on (every tree within 200 m draws whole and is a blocker; the lattices guarantee lanes of about 4 m; trunks 0.45–0.75 m in radius), and WP-2.107 made the forest floors navigable (done 2026-12-13). The collision classes (none, step, block) and the CPU records near the walker belong to WP-2.33, which sits in the polish block. The tree placement lives in the renderer (`src/render/world/forest/forestLayer.ts`), out of reach of headless code. Buildings have colliders (`src/world/settlements/colliders.ts`, an oriented box per building), used by line of sight and nothing else.
+- **What blocks a body.** Only the ground. Trees, rocks, buildings, walls and bridge railings are drawn and walked through. D-557 fixes the floor WP-2.33 builds on (every tree within 200 m draws whole and is a blocker; the lattices guarantee lanes of about 4 m; trunks 0.45–0.75 m in radius), and WP-2.107 made the forest floors navigable (done 2026-12-13). The collision classes (none, step, block) and the CPU records near the walker belong to WP-2.33, which sits in the polish block. The tree placement lives in the renderer (`src/render/world/forest/forestLayer.ts`), out of reach of headless code. Buildings have colliders (`src/world/settlements/colliders.ts`, an oriented box per building), used by line of sight and nothing else. `TODO.md`'s known gap _No collision with structures_ (Niklas, 2026-12-16) adds bridges, the tunnel mouths' ramps, paving and kerbs.
 - **World queries.** The height function and `HeightService` (`src/world/edits/heightService.ts`), the layered ground (`ground.ts`), `lineOfSight` (`lineOfSight.ts`), water through the river index. No query answers "can a body stand here", "which way does it slide", or "is there a walkable route from A to B".
 - **Paths.** WP-2.6 grows footpaths from settlements to neighbors, lanes and mills, and trails from the water toward divides (`src/world/graph/paths.ts`), routed by the alignment engine with the class's grade (footpath 25%, trail 35%, P-016) and drawn as marks (parts A to D signed off 2026-12-14; E and F in build). Trails fade above the tree line (P-016), and the destinations that do not exist yet wait for phase 3 (D-581). Seed 1983 holds 22,649 km of path links (D-582). On the ground they are sparse where the slice needs them most: up steep slopes toward ridges, shoulders and summits. No path is checked against what a body can climb on the drawn ground, whose micro-relief (P-039) and edits (P-042) are steeper than the router's lattice.
 - **Places.** The graph has settlements with their plans' places (WP-2.4), named peaks and the world's highest summit (WP-2.85, WP-2.87), saddles and divides as the trails' roots. Nothing chooses a start: `docs/design.md`, Section 8, states the start-selection rules (mild climate, gentle slopes, a river, a small settlement, a dramatic landmark on the horizon), and phase 4 implements them.
-- **Time, sky and saves.** World time runs at 1× by default, one world second a real second (`TIME_RATES`, D-159 open), with long twilight on the small planet (D-087). The save record (WP-1.4, `SaveRecord` in `src/world/worldStore.ts`) holds the seed, parameters, generator version, position, heading and world time.
+- **Time, sky and saves.** World time runs at 1× by default, one world second a real second (`TIME_RATES`, D-159 open), with long twilight on the small planet (D-087). The save record (WP-1.4, `SaveRecord` in `src/world/worldStore.ts`, Nornir's from WP-2.116) holds the seed, parameters, generator version, position, heading and world time.
 - **Interface.** The development shell's panels (D-049 deferred the game's interface to phase 5), the orientation HUD with a compass and the moving map inset (WP-2.100, `src/app/hud.ts`), and the illustrated world map (`src/render/map/`) with a generic overlay layer. The originality rules for the game's interface, which the brief cites in `docs/design.md`, are not on `main` yet; WP-2.131 follows them once they land.
 - **Frame time.** The quality governor targets 33 ms (`renderScale.ts`); the G14's browser bench gave about 15.7 ms of GPU time on the walk path at 2880 × 1800 (WP-2.55b's sign-off, 2026-12-08).
 
@@ -89,32 +91,36 @@ The score favors the skyline's angular size, prominence, a named peak and a rout
 
 **The model** (D-697). A humanoid from Quaternius's Universal Base Characters on the rig of the Universal Animation Library (CC0, to verify against the creator's pages in WP-2.120, as P-020 asks of every source). The animation proposal's first milestone, on that rig: a locomotion blend tree over speed and direction (idle, walk, run, sidestep, backpedal, with footfall-synced phases), jump (takeoff, rise, fall, land scaled by impact speed), idle with a fidget, one basic attack, a hit flinch and a death. Swimming uses a simple stroke clip; foot IK, look-at and the rest of P-020's procedural layers come later.
 
-**Assets in the game** (D-698). The engine stays generated in code (D-014). Nornir may ship CC0 assets loaded at run time with three's `GLTFLoader` and `AnimationMixer`, each file listed in `apps/nornir/assets/PROVENANCE.md` with its source, version and license text. For 13 actors the mixer's cost fits the budget (section 9); the batched path of P-020 is for crowds.
+**Assets in the game** (D-698). The engine stays generated in code (D-014). Nornir may ship CC0 assets loaded at run time with three's `GLTFLoader` and `AnimationMixer` and drawn through the engine's `EntityLayer` (section 4), each file listed in `apps/nornir/assets/PROVENANCE.md` with its source, version and license text. For 13 actors the mixer's cost fits the budget (section 9); the batched path of P-020 is for crowds.
 
 ### 3. Movement
 
-The controller of WP-2.21 moves into Nornir with the split and grows (D-700, D-701, D-702):
+Nornir's `CharacterController`, cut from today's controller by WP-2.115 and moving on the engine's `KinematicBody`, grows (D-700, D-701, D-702):
 
-| Rule   | Recommendation                                                                                                                                                                                          | Why                                                                                                                |
-| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| Speeds | D-090's figures: walk 2.5, run 9, swim 4 m/s; backpedal 55%                                                                                                                                             | Decided in D-090 and never applied (WP-2.24 waits in the polish block); the challenge's timing needs the real ones |
-| Climb  | up to 40°, measured over the capsule's footprint (three samples across 1 m)                                                                                                                             | A 0.6 m probe reads micro-relief as cliffs and cliffs as steps                                                     |
-| Stand  | 40° to 46°: the body holds but cannot climb                                                                                                                                                             | Hysteresis, so the edge of a slope does not flicker between walking and sliding                                    |
-| Slide  | above 46°: down the fall line at `g (sin θ − μ cos θ)`, capped at 8 m/s, with 20% steering                                                                                                              | The slide is the readable "no"; it also makes scree runs a fast way down                                           |
-| Step   | 0.35 m, only onto ground that is itself climbable                                                                                                                                                       | A staircase of boulders up a cliff stays a cliff                                                                   |
-| Jump   | 1.2 m, only from climbable ground; landing on slide ground slides                                                                                                                                       | Jumping must not climb walls, the reference games' old exploit                                                     |
-| Fall   | the engine reports the drop (from the arc's highest point) and the impact speed; Nornir deals no damage under 5 m and all of the health at 22 m, linear between; water deeper than 1.5 m catches a fall | The engine reports, the game rules                                                                                 |
-| Swim   | surface only, above 1.1 m of water; no breath, no currents; out at a bank up to 0.6 m high                                                                                                              | Basic, as the brief asks                                                                                           |
+| Rule   | Recommendation                                                                                                                                                                                                     | Why                                                                                                                |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| Speeds | D-090's figures: walk 2.5, run 9, swim 4 m/s; backpedal 55%                                                                                                                                                        | Decided in D-090 and never applied (WP-2.24 waits in the polish block); the challenge's timing needs the real ones |
+| Climb  | up to 40°, measured over the capsule's footprint (three samples across 1 m)                                                                                                                                        | A 0.6 m probe reads micro-relief as cliffs and cliffs as steps                                                     |
+| Stand  | 40° to 46°: the body holds but cannot climb                                                                                                                                                                        | Hysteresis, so the edge of a slope does not flicker between walking and sliding                                    |
+| Slide  | above 46°: down the fall line at `g (sin θ − μ cos θ)`, capped at 8 m/s, with 20% steering                                                                                                                         | The slide is the readable "no"; it also makes scree runs a fast way down                                           |
+| Step   | 0.35 m, only onto ground that is itself climbable                                                                                                                                                                  | A staircase of boulders up a cliff stays a cliff                                                                   |
+| Jump   | 1.2 m, only from climbable ground; landing on slide ground slides                                                                                                                                                  | Jumping must not climb walls, the reference games' old exploit                                                     |
+| Fall   | `KinematicBody` reports the height of a fall when it lands (WP-2.115) and its impact speed; Nornir deals no damage under 5 m and all of the health at 22 m, linear between; water deeper than 1.5 m catches a fall | The engine reports, the game rules                                                                                 |
+| Swim   | surface only, above 1.1 m of water; no breath, no currents; out at a bank up to 0.6 m high                                                                                                                         | Basic, as the brief asks                                                                                           |
 
 The numbers are tuning values for feel; WP-2.132 checks them against the test route and the walkability field, which must use the same limits.
 
-**The trouble log** (D-715). In the development build, Nornir logs what a player would call a bug in the land: stuck (forward held for 3 s without 0.5 m of progress), a slide that starts on a path, a block where the ground ahead draws walkable, a fall through, a correction of more than 0.5 m by the "never under the ground" lift. Each entry carries the place and a `?goto=` link, and exports to the review places (`src/data/reviewPlaces.json`), so the terrain packages receive gameplay's findings in the form they already read.
+**The trouble log** (D-715). In the development build, Nornir logs what a player would call a bug in the land: stuck (forward held for 3 s without 0.5 m of progress), a slide that starts on a path, a block where the ground ahead draws walkable, a fall through, a correction of more than 0.5 m by the "never under the ground" lift. Each entry carries the place and a `?goto=` link, and exports to the review places (`reviewPlaces.json`, in `wanderglobe/dev` after the split), so the terrain packages receive gameplay's findings in the form they already read.
 
 ### 4. What the engine adds
 
-**The play queries** (WP-2.118, D-703). One headless interface over the layered ground and the height service: the floor and ceiling under a capsule, the slope and fall line over a footprint, the water's depth, the drop report of a fall, and `lineOfSight`, all on the drawn ground at render detail where its tiles are resident and on the height service's best level elsewhere, with the level reported so the game knows how good its answer is.
+The slice builds the four engine pieces P-047 lists for a game, behind its exports map, and builds on `KinematicBody` (WP-2.115).
 
-**Obstacles near a body** (WP-2.119, D-703). Capsule-against-obstacle queries (overlap and sweep) for the bodies the game names, over CPU records rebuilt around each body as it moves: trees from the mesh band's placement (D-557), rocks from the props' placement, buildings from their colliders, the walls' bays and towers, bridge decks as floors and their railings as blockers. The tree and rock placement rules move from the renderer into a headless module that both read, so the collision and the drawing cannot disagree; WP-2.33's agreement test (the CPU and the GPU agree on every step and block item) comes with them. This pulls forward the collision classes and records of WP-2.33, not its rendering. The package opens with an audit of what bridges and walls give a body today.
+**`WorldQuery` and `WorldEvents`** (WP-2.118, D-703). P-047's façade over the one height function, headless: slope and normal over a footprint, the fall line, surface type, water depth, walkability for a body of given height and radius, and raycasts against the ground (the obstacles join in WP-2.119); each answer on the drawn ground at render detail where its tiles are resident and on the height service's best level elsewhere, with the level reported so the game knows how good its answer is. `WorldEvents` emits the day's phases (the challenge's dusk among them), weather changes, thunder and tiles ready round a point.
+
+**Collision with trees, rocks and structures** (WP-2.119, D-703). P-047's "package of its own", which also closes the known gap _No collision with structures_. Capsule-against-obstacle queries (overlap and sweep) for the bodies the game names, over CPU records rebuilt around each body as it moves, read by `KinematicBody`'s sweep and `WorldQuery`'s raycasts: trees from the mesh band's placement (D-557), rocks from the props' placement, buildings from their colliders, the walls' bays and towers, bridge decks, the mouths' ramps and paving as floors, railings and kerbs as blockers. The tree and rock placement rules move from the renderer into a headless module that both read, so the collision and the drawing cannot disagree; WP-2.33's agreement test (the CPU and the GPU agree on every step and block item) comes with them. This pulls forward the collision classes and records of WP-2.33, not its rendering. The package opens with an audit of what bridges and walls give a body today.
+
+**The `EntityLayer`** (the engine's part of WP-2.120, D-697). P-047's hook for a game's meshes: a skinned material path, the bone upload and culling by distance, inside the world's lighting, fog, atmosphere and shadows, placed camera-relative (Rule 4). Nornir brings the models, the state machine and the clips.
 
 **The walkability field** (WP-2.123, D-704). For a region (the challenge's is about 40 × 40 km round the village), a grid at 4 m sampled from the drawn ground, with each cell's slope class under the movement rules, water depth, and the obstacles' blocked cells. A query answers reachability and a route between two points (A* with the slope classes and Tobler's cost), built in a worker and cached with the world. It is the challenge generator's check, the pacing director's map for spawns and wolves' chases, the test of every path's walkability, and later the director's measure of travel times in phase 4.
 
@@ -141,7 +147,7 @@ Tab-target and stick-and-face, as D-054 decided (D-706), deliberately minimal an
 
 ### 6. Wolves
 
-One mob type in packs of two to four (D-708). The rules are headless; each wolf moves on the same controller and play queries as the player, with a climb limit of 45° (wolves are surer-footed, and a ledge they cannot reach is still a refuge).
+One mob type in packs of two to four (D-708). The rules are headless; each wolf moves on a `KinematicBody` with `WorldQuery`, as the player does, with a climb limit of 45° (wolves are surer-footed, and a ledge they cannot reach is still a refuge).
 
 | State           | Behavior                                                                                                                                                         |
 | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -178,7 +184,7 @@ It draws from `rng(seed, "nornir-director").fork(attempt)`, so with the same inp
 
 A sighting older than 20 minutes stays known and fades to a dimmer "seen" tone; nothing reverts to unknown. Storage is sparse, in chunks of one level-6 tile (about 12 km on the 500 km planet): a bitmap at 24 m for explored and a byte per 96 m cell for the last sighting's age, about 48 KB per chunk touched. A worker casts the viewshed every 2 s from the eye: 360 rays to 6 km over the height service. The map draws the three states over the engine's map through its overlay layer; paths appear on it only where walked or seen within 300 m, so the map is the player's knowledge and not the world's. The memory belongs to the character, a provisional answer to Section 17's "knowledge after a jump".
 
-**Saving and loading** (D-712). `SaveRecord` gains a versioned `game` field: the character's position, heading, health and vigor, the world time, the challenge (village, peak, attempt, start time, status, best time), the exploration chunks (compressed with the browser's `CompressionStream`), and the director's clocks. No save during a fight; an autosave every 60 s and at success and failure. Wolves are not saved: a loaded game starts with 60 s of quiet and the director rebuilds the encounters.
+**Saving and loading** (D-712). Nornir's `SaveRecord`, moved out of the world store by WP-2.116 (D-685), gains a versioned `game` field: the character's position, heading, health and vigor, the world time, the challenge (village, peak, attempt, start time, status, best time), the exploration chunks (compressed with the browser's `CompressionStream`), and the director's clocks. No save during a fight; an autosave every 60 s and at success and failure. Wolves are not saved: a loaded game starts with 60 s of quiet and the director rebuilds the encounters.
 
 **The interface** (D-713). Four elements in the manuscript style of the originality rules (`docs/design.md`, once they land): a compass ribbon across the top with the goal's direction and the sun's place; health and vigor bars; a target frame with the wolf's name and health; and the map (M). EB Garamond, already a dependency, sets the text. D-049's deferral to phase 5 ends for these four elements only; the debug panels keep the shell's style.
 
@@ -186,18 +192,18 @@ A sighting older than 20 minutes stays known and fades to a dimmer "seen" tone; 
 
 **The target** (D-714). 60 frames a second (16.7 ms) in Chromium on the reference laptop (the G14, D-077), on the test route, with the character, three wolf packs (12 wolves) and vegetation collision on. The quality governor's target in Nornir moves from 33 ms to 16.7 ms, trading render scale for frame rate.
 
-| Item                                                                       | Budget per frame (main thread unless noted)             |
-| -------------------------------------------------------------------------- | ------------------------------------------------------- |
-| Character: controller, play queries, collision (two fixed steps of 120 Hz) | 0.4 ms                                                  |
-| Wolves: AI, controllers and collision, 12 bodies                           | 1.0 ms                                                  |
-| Obstacle records round the bodies, rebuilt as they move                    | 0.3 ms amortized                                        |
-| Animation: 13 skinned actors (mixer and skinning)                          | 1.0 ms CPU, 0.5 ms GPU                                  |
-| Combat rules and the pacing director                                       | 0.1 ms                                                  |
-| Exploration memory (the viewshed runs in a worker)                         | 0.1 ms                                                  |
-| Interface (DOM writes only on change)                                      | 0.3 ms                                                  |
-| Actors' draws                                                              | 1.0 ms GPU                                              |
-| Nornir's own assets (character, wolf, clips)                               | under 10 MB                                             |
-| The walkability field of a challenge region                                | built in a worker at world build, cached; no frame cost |
+| Item                                                                                      | Budget per frame (main thread unless noted)             |
+| ----------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| Character: controller, `KinematicBody`, queries and collision (two fixed steps of 120 Hz) | 0.4 ms                                                  |
+| Wolves: AI, controllers and collision, 12 bodies                                          | 1.0 ms                                                  |
+| Obstacle records round the bodies, rebuilt as they move                                   | 0.3 ms amortized                                        |
+| Animation: 13 skinned actors (mixer and skinning)                                         | 1.0 ms CPU, 0.5 ms GPU                                  |
+| Combat rules and the pacing director                                                      | 0.1 ms                                                  |
+| Exploration memory (the viewshed runs in a worker)                                        | 0.1 ms                                                  |
+| Interface (DOM writes only on change)                                                     | 0.3 ms                                                  |
+| Actors' draws                                                                             | 1.0 ms GPU                                              |
+| Nornir's own assets (character, wolf, clips)                                              | under 10 MB                                             |
+| The walkability field of a challenge region                                               | built in a worker at world build, cached; no frame cost |
 
 Everything else stays the world's budget as the bench measures it today. The browser bench (`npm run bench`) gains a `nornir` path along the test route with three packs pinned by a debug switch.
 
@@ -215,25 +221,25 @@ The playtest of WP-2.132 walks the route three times: once with the director off
 
 ### 11. The work packages
 
-Fifteen packages, WP-2.118 to WP-2.132, after the split's WP-2.114 to WP-2.117 and before phase 3 (D-693, D-717). Four are the engine's, eleven Nornir's. The run order alternates so that each review sees something new; the character comes early so the slice is fun from the third package.
+Fifteen packages, WP-2.118 to WP-2.132, after the split's WP-2.114 and WP-2.115 and before phase 3, with WP-2.130 after WP-2.116 (D-693, D-717). Four are the engine's, one (WP-2.120) opens with an engine part, ten are Nornir's. The run order alternates so that each review sees something new; the character comes early so the slice is fun from the third package.
 
-| Package  | Title                                                                    | Where                                        |
-| -------- | ------------------------------------------------------------------------ | -------------------------------------------- |
-| WP-2.118 | The play queries: ground, water, slope and drop                          | engine                                       |
-| WP-2.119 | Obstacles near a body: trees, rocks and structures                       | engine                                       |
-| WP-2.120 | Nornir's character: the model, the rig and the first animation milestone | Nornir                                       |
-| WP-2.121 | Controls and camera                                                      | Nornir                                       |
-| WP-2.122 | Movement: slopes, slides, steps, jumps, swimming and falls               | Nornir                                       |
-| WP-2.123 | The walkability field and the reachability query                         | engine                                       |
-| WP-2.124 | Paths up the slopes                                                      | engine                                       |
-| WP-2.125 | The challenge: the village, the peak and nightfall                       | Nornir                                       |
-| WP-2.126 | Combat, minimal                                                          | Nornir                                       |
-| WP-2.127 | Wolves                                                                   | Nornir                                       |
-| WP-2.128 | The pacing director                                                      | Nornir                                       |
-| WP-2.129 | Exploration memory and the map                                           | Nornir, with the map's overlay in the engine |
-| WP-2.130 | Saving and loading                                                       | Nornir                                       |
-| WP-2.131 | The interface                                                            | Nornir                                       |
-| WP-2.132 | The slice closes: the test route, the budgets and a playtest             | both                                         |
+| Package  | Title                                                                                          | Where                                        |
+| -------- | ---------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| WP-2.118 | `WorldQuery` and `WorldEvents`                                                                 | engine                                       |
+| WP-2.119 | Collision with trees, rocks and structures                                                     | engine                                       |
+| WP-2.120 | The `EntityLayer` and Nornir's character: the model, the rig and the first animation milestone | engine, then Nornir                          |
+| WP-2.121 | Controls and camera                                                                            | Nornir                                       |
+| WP-2.122 | Movement: slopes, slides, steps, jumps, swimming and falls                                     | Nornir                                       |
+| WP-2.123 | The walkability field and the reachability query                                               | engine                                       |
+| WP-2.124 | Paths up the slopes                                                                            | engine                                       |
+| WP-2.125 | The challenge: the village, the peak and nightfall                                             | Nornir                                       |
+| WP-2.126 | Combat, minimal                                                                                | Nornir                                       |
+| WP-2.127 | Wolves                                                                                         | Nornir                                       |
+| WP-2.128 | The pacing director                                                                            | Nornir                                       |
+| WP-2.129 | Exploration memory and the map                                                                 | Nornir, with the map's overlay in the engine |
+| WP-2.130 | Saving and loading                                                                             | Nornir                                       |
+| WP-2.131 | The interface                                                                                  | Nornir                                       |
+| WP-2.132 | The slice closes: the test route, the budgets and a playtest                                   | both                                         |
 
 Their scopes and _done when_ are in `docs/build-order.md`.
 
@@ -243,8 +249,8 @@ Their scopes and _done when_ are in `docs/build-order.md`.
 
 - the denser paths;
 - the walkability field;
-- the play queries;
-- the obstacles' headless placement.
+- `WorldQuery`, `WorldEvents` and the `EntityLayer`;
+- collision with trees, rocks and structures, and their headless placement.
 
 Phase 3 needs none of the slice to start, and none of its packages depends on it.
 
@@ -280,4 +286,4 @@ Phase 3 needs none of the slice to start, and none of its packages depends on it
 
 ## Decision
 
-Niklas, 2026-12-17 (the brief): the slice, its challenge, the character on Quaternius's universal rig with the first animation milestone, the controls of `wow-style-controls.md` with A and D strafing, minimal tab-target combat, one mob in packs, a minimal director, exploration memory, saves and a minimal interface; no levels, loot or inventory; 60 frames a second; the game's name Nornir in `apps/nornir` (D-693, D-694, D-697, D-699, D-706). The mechanisms and numbers above are recommendations, open until signed off: D-695, D-696, D-698, D-700 to D-705, D-707 to D-717. The packages are in the build order.
+Niklas, 2026-12-17 (the brief): the slice, its challenge, the character on Quaternius's universal rig with the first animation milestone, the controls of `wow-style-controls.md` with A and D strafing, minimal tab-target combat, one mob in packs, a minimal director, exploration memory, saves and a minimal interface; no levels, loot or inventory; 60 frames a second; the game Nornir in `apps/nornir` (the names are P-047's D-689; the slice's decisions D-693, D-694, D-697, D-699, D-706). The mechanisms and numbers above are recommendations, open until signed off: D-695, D-696, D-698, D-700 to D-705, D-707 to D-717. The packages are in the build order.
