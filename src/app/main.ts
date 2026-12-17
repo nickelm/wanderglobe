@@ -1876,7 +1876,9 @@ async function main(): Promise<void> {
         if (current) buildScreen.done(1, 'stored with the world');
         const alignments = current ?? (await alignNetworks(graphWorld, params, terrain, 1));
         if (token !== generation) return;
-        const edits = editsOf(params, terrain, alignments, restored.geology);
+        const edits = timed("edits: the stack's assembly", () =>
+          editsOf(params, terrain, alignments, restored.geology),
+        );
         const seams0 = performance.now();
         const sealed = await seamsOf(
           current ? stored.seams : undefined,
@@ -1975,7 +1977,9 @@ async function main(): Promise<void> {
         global.grid.dispose();
         return;
       }
-      const edits = editsOf(params, terrain, alignments, global.geology);
+      const edits = timed("edits: the stack's assembly", () =>
+        editsOf(params, terrain, alignments, global.geology),
+      );
       // 4. The tunnel portals' seams on the final surface (WP-2.96b).
       const sealed = await seamsOf(undefined, alignments, params, terrain, edits, 3);
       if (token !== generation) {
