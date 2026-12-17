@@ -4782,7 +4782,7 @@ Niklas's brief of 2026-12-17 and the proposal written from it (`docs/proposals/g
 
 **Recommendation.** WP-2.118 to WP-2.132 in id order, after P-047's WP-2.114 and WP-2.115, with WP-2.116 before WP-2.130: the engine's world queries, events and collision first, then the character, controls and movement so the slice is fun from its third package, then the walkability field and the paths, which the challenge needs, then the challenge, combat, wolves, the director, exploration, saves and the interface, and the closing playtest. One package in flight at a time; phase 3 opens at WP-2.132's sign-off.
 
-### D-718 · 2026-12-17 · open · WP-2.103 split: the berms first, the push with the set pieces
+### D-718 · 2026-12-17 · holds · WP-2.103 split: the berms first, the push with the set pieces
 
 **Question.** WP-2.103 names five parts: the snowplow push (the pushed thickness times the inverse map's Jacobian), the strict formation's residual cut per station, the downhill bank on side slopes, bulking by rock, and berms settled to repose in the settle pass, with the volume-balance check and, if it fits, WP-2.102b's Poisson blending. Built whole it is two packages: the berms need a measure of the cut and a shape in both twins; the push needs a producer of layer-0 records in real worlds, which today has none.
 
@@ -4792,7 +4792,9 @@ Niklas's brief of 2026-12-17 and the proposal written from it (`docs/proposals/g
 
 **Recommendation.** (a). At D-545's bounds a push of `d` raises a levee of at most `0.25 d` (the Jacobian within `[1 − 6.75x, 1 + 2.25x]`, `x ≤ 0.111`), centimeters for the bank pushes WP-2.104 plans; the berms carry the cut's volume, which is the visible part. WP-2.102b stays its own package, built with WP-2.103b (the settle pass is off by default, so the blending has nothing to act on).
 
-### D-719 · 2026-12-17 · open · The residual cut measured from the side-hill section
+**Decided** 2026-12-17 (Niklas, at WP-2.103a's sign-off: "Sign off, park berms"). Holds as recommended; WP-2.103b is parked.
+
+### D-719 · 2026-12-17 · holds · The residual cut measured from the side-hill section
 
 **Question.** P-043 asks for "the strict formation's residual cut added per station". From what is the cut measured, at load, without a raster of every road?
 
@@ -4802,7 +4804,9 @@ Niklas's brief of 2026-12-17 and the proposal written from it (`docs/proposals/g
 
 **Recommendation.** (a). The section is what a road engineer uses for quantities; the error is where the ground across a road is not a plane over 20 m, which the smoothing along 40 m averages.
 
-### D-720 · 2026-12-17 · open · The berm's form and where it goes
+**Decided** 2026-12-17 (Niklas, at WP-2.103a's sign-off: "Sign off, park berms"). Holds as recommended.
+
+### D-720 · 2026-12-17 · holds · The berm's form and where it goes
 
 **Question.** D-547 places berms (downhill bank on slopes over 10%, split on gentler ground; bulking 1.3 to 1.6 rock, 1.1 to 1.25 cover; repose 0.6 × talus capped at 35°). What shape, how high, and where are they kept out?
 
@@ -4812,7 +4816,9 @@ Niklas's brief of 2026-12-17 and the proposal written from it (`docs/proposals/g
 
 **Recommendation.** (a), judged from the renders and in play; `topMax` and `hMax` are the knobs if the berms read too large or too many.
 
-### D-721 · 2026-12-17 · open · The berms' cost and switches
+**Decided** 2026-12-17 (Niklas, at WP-2.103a's sign-off: "Sign off, park berms"). Holds as recommended, the tuning left for when the berms return.
+
+### D-721 · 2026-12-17 · holds · The berms' cost and switches
 
 **Question.** Niklas (2026-12-17): treat the cost as a gate — the frame-time edit cost against D-657's 3% bound, generation and alignment time before and after on one machine, the cost off the per-frame path where possible, and a switch for each part.
 
@@ -4822,10 +4828,14 @@ Niklas's brief of 2026-12-17 and the proposal written from it (`docs/proposals/g
 
 **Recommendation.** (a) now; (b) in WP-2.103b, gated on the same measure; (e) only if the G14 shows the tile builds do not reach the frame time in play.
 
-### D-722 · 2026-12-17 · open · D-656's readers with the berms
+**Decided** 2026-12-17 (Niklas, at WP-2.103a's sign-off: "Sign off, park berms"). Holds: the berms off by default, `?berms=1` and `BERMS=1` to see them. Option (b), the berms folded into each road corridor's record, is the path back, measured against the same 3% bound.
+
+### D-722 · 2026-12-17 · holds · D-656's readers with the berms
 
 **Question.** D-656 (holds) moves the tiles of level 6 and coarser and the canopy shell's clearing bits to the deformed ground "when a producer moves real ground (WP-2.103's organic roads, WP-2.104's set pieces)". WP-2.103a puts berms into worlds: do they move now?
 
 **Today.** The berms are a vertical term of layer 1 like every strict edit, no layer-0 record: the level-6-and-coarser tiles (written from pages without edits), the canopy shell's clearing bits and the map's relief do not draw them, as they draw no cutting or embankment, and the geomorph hides the change at the level where the edits begin. No world has a layer-0 record yet; D-656's list is unchanged.
 
 **Recommendation.** Leave D-656's readers where they are with WP-2.103a and move them with WP-2.103b and WP-2.104, which make the first records that move ground sideways, as D-656 says.
+
+**Decided** 2026-12-17 (Niklas, at WP-2.103a's sign-off: "Sign off, park berms"). Holds as recommended.
