@@ -258,7 +258,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 
 ## Known Gaps
 
-- [ ] **The alignment's time on the G14** (2026-12-17, at WP-2.112b's sign-off): seed 1983's alignment 96.1 s at generator 34 against 61.3 s at 32 and 65.0 s at 33; the world 150.3 s. Lavapipe measured the stage ×1.11, the G14 ×1.48: routing not overlapped doubled (19.1 → 39.0 s). To profile and bring down (D-673).
+- [ ] **The alignment's time on the G14** (2026-12-17, at WP-2.112b's sign-off): seed 1983's alignment 96.1 s at generator 34 against 61.3 s at 32 and 65.0 s at 33; the world 150.3 s. Lavapipe measured the stage ×1.11, the G14 ×1.48: routing not overlapped doubled (19.1 → 39.0 s). Niklas (2026-12-17): the laptop was running a test pass at the same time, which may be the cause; no big changes on this measurement. Measure again on a quiet machine before acting (D-673).
 - [ ] **A loading screen while the ground settles after a teleport** (Niklas, 2026-12-17): a small settle is fine; a long one should show the loading screen and freeze the game's time for the character. A future improvement, as needed.
 - [ ] **An indicator while terrain pages in** (Niklas, 2026-12-17): a small visual sign whenever tiles are still generating or settling, the view drawn as normal.
 - [ ] **Many more footpaths** (Niklas, 2026-12-17, at WP-2.112's handover): footpaths should crisscross the landscape, far denser than today's (a twentieth of P-016's target in the settled lowlands), without long waits at generation. A proposal to come: the topology eager in the graph and the capillaries' geometry lazily per region near the player (the zone tier), a path edits no ground.
