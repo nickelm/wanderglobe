@@ -62,6 +62,8 @@ export const BERM = {
   gap: 1.5,
   /** Spoil (m² per m of road) below which no berm is made. */
   minArea: 1.5,
+  /** The lowest berm (m): a lower one is left with the road. */
+  minHeight: 0.3,
   /** The shortest berm (m along the road). */
   minRun: 40,
   /** The spoil, the toe and the repose are averaged over ± this along the road (m). */
@@ -79,6 +81,10 @@ export const BERM = {
   /** The sharpest turn of a berm's centerline between two of its points (rad): a berm is cut
    * where it would turn more or double back. */
   turn: (30 * Math.PI) / 180,
+  /** How fast a berm's footprint may widen or narrow along it (m of half-width per m): its ends
+   * and its changes of width at most this steep, so a point's round end never reaches past a
+   * narrower neighbour. */
+  spread: 0.5,
 } as const;
 
 /**
@@ -500,18 +506,38 @@ export function corridorBerms(
                   : 1;
               const spoilHere = e === a || e === b ? 0 : A[e]!;
               shape(e, spoilHere * ratio);
-              // Its ends fall at the repose too: no point higher than the repose times its
-              // distance along the berm to the nearer end (the rest stays with the road).
-              const cap = tan[e]! * Math.min(bs[k]!, bs[m - 1]! - bs[k]!);
-              if (H[e]! > cap)
-                shape(e, moundArea(cap, (BERM_SHAPE.round * cap) / tan[e]!, tan[e]!));
               height[k] = spoilHere > 0 ? H[e]! : 0;
               top[k] = spoilHere > 0 ? T[e]! : 0;
               tanOut[k] = tan[k === 0 ? a + 1 : k === m - 1 ? b - 1 : e]!;
-              area[k] = spoilHere > 0 ? moundArea(height[k]!, top[k]!, tanOut[k]!) : 0;
               const ds = (st[a + k1]! - st[a + k0]!) / 2;
               spoilOf += spoilHere * ds;
               rockVol.set(rockOf[e]!, (rockVol.get(rockOf[e]!) ?? 0) + spoilHere * ds);
+            }
+            // Its footprint widens and narrows gently (BERM.spread m of half-width per m along,
+            // from nothing at its ends), so its ends fall gentler than the repose and no point's
+            // round end reaches past a narrower neighbour; the rest stays with the road.
+            const W = new Float64Array(m);
+            for (let k = 0; k < m; k++)
+              W[k] =
+                height[k]! > 0 ? top[k]! + ((1 + BERM_SHAPE.round) * height[k]!) / tanOut[k]! : 0;
+            for (let k = 1; k < m; k++)
+              W[k] = Math.min(W[k]!, W[k - 1]! + BERM.spread * (bs[k]! - bs[k - 1]!));
+            for (let k = m - 2; k >= 0; k--)
+              W[k] = Math.min(W[k]!, W[k + 1]! + BERM.spread * (bs[k + 1]! - bs[k]!));
+            for (let k = 0; k < m; k++) {
+              const h = height[k]!;
+              const tn = tanOut[k]!;
+              if (h > 0 && top[k]! + ((1 + BERM_SHAPE.round) * h) / tn > W[k]! + 1e-9) {
+                let hh = h;
+                let tt = W[k]! - ((1 + BERM_SHAPE.round) * h) / tn;
+                if (tt < (BERM_SHAPE.round * h) / tn) {
+                  hh = (W[k]! * tn) / (1 + 2 * BERM_SHAPE.round);
+                  tt = (BERM_SHAPE.round * hh) / tn;
+                }
+                height[k] = hh;
+                top[k] = tt;
+              }
+              area[k] = height[k]! > 0 ? moundArea(height[k]!, top[k]!, tn) : 0;
             }
             // What its records draw: each segment's sections (interpolated as the stack does) by
             // Simpson's rule over eight steps, on its length.
@@ -530,6 +556,11 @@ export function corridorBerms(
                   );
               }
               volume += ((bs[k + 1]! - bs[k]!) * sum) / 24;
+            }
+            // Too low to see: left with the road.
+            if (Math.max(...height) < BERM.minHeight) {
+              i = j;
+              continue;
             }
             let reach = 0;
             for (let k = 0; k < m; k++)

@@ -7,7 +7,8 @@
  * Env: SEEDS (1983,4,7,27), ALIGN_DIR (tools/out/wp2103/after: align-<seed>.bin, records of
  *   generator 35 with the ground beside the roads), GRES, STEP (2: the balance's raster, m),
  *   SURFACE_STEP (3: the final surface's raster, m; 0 skips it), SURFACE_EVERY
- *   (25: every how manyth berm the final surface measures), OUT (tools/out/wp2103),
+ *   (25: every how manyth berm the final surface measures), BALANCE_EVERY (1: the same for the
+ *   balance), OUT (tools/out/wp2103),
  *   VIEWS_SEED (1983: the seed whose berms get review views).
  *
  * Measured per berm:
@@ -30,7 +31,16 @@ import { deserialize } from 'node:v8';
 import { it } from 'vitest';
 import { Vec3d } from '../src/core/vec3d';
 import { COARSE_RESOLUTION } from '../src/world/coarsePass';
+import { tileForDirection, tileKeyString } from '../src/core/tiles';
+import type { TileKey } from '../src/core/tiles';
 import { globalMapSampler, terrainEditsFor } from '../src/world/edits';
+import { TileSynthesizer, tileSettlements } from '../src/world/gpu/tileSynth';
+import {
+  drawnGroundSampler,
+  PROFILE_GROUND_LEVEL,
+  renderDetailNoise,
+} from '../src/world/networks/fineGround';
+import { tileTuningFromEnv } from './tileTuning';
 import { localFrame } from '../src/world/edits/frame';
 import { RockKind, ROCK_KIND_NAMES } from '../src/world/geology/rocks';
 import { alignedPoint, alignmentCorridors, mouthTerraform } from '../src/world/networks/alignments';
@@ -82,6 +92,7 @@ it('measures the berms', async () => {
   const step = Number(env.STEP ?? 2);
   const surfaceStep = Number(env.SURFACE_STEP ?? 3);
   const surfaceEvery = Number(env.SURFACE_EVERY ?? 25);
+  const balanceEvery = Number(env.BALANCE_EVERY ?? 1);
   const viewsSeed = env.VIEWS_SEED ?? '1983';
   mkdirSync(outDir, { recursive: true });
   const gpu = await testGpu();
@@ -97,7 +108,7 @@ it('measures the berms', async () => {
     const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed });
     const params = { ...DEFAULT_PLANET_PARAMS, seed: built.seed };
     const R = params.radius;
-    const { global } = await previewWorld(
+    const { world, global } = await previewWorld(
       gpu,
       params,
       COARSE_RESOLUTION,
@@ -114,14 +125,16 @@ it('measures the berms', async () => {
     const t0 = performance.now();
     const ratios: number[] = [];
     let worst = { ratio: 1, at: -1 };
-    for (let i = 0; i < berms.length; i++) {
+    const ratioOf = new Float64Array(berms.length).fill(NaN);
+    for (let i = 0; i < berms.length; i += balanceEvery) {
       const r = bermBalance(berms[i]!, R, step).ratio;
       ratios.push(r);
+      ratioOf[i] = r;
       if (Math.abs(r - 1) > Math.abs(worst.ratio - 1)) worst = { ratio: r, at: i };
     }
     const over = ratios.filter((r) => Math.abs(r - 1) > 0.02).length;
     say(
-      `\nBalance (drawn / held, a raster of at most ${step} m): ${berms.length} berms, median ${pct(ratios, 0.5).toFixed(4)}, ` +
+      `\nBalance (drawn / held, a raster of at most ${step} m): ${ratios.length} of ${berms.length} berms, median ${pct(ratios, 0.5).toFixed(4)}, ` +
         `5% ${pct(ratios, 0.05).toFixed(4)}, 95% ${pct(ratios, 0.95).toFixed(4)}, worst ${worst.ratio.toFixed(4)} ` +
         `(berm ${worst.at}), ${over} beyond 2%; in ${((performance.now() - t0) / 1000).toFixed(1)} s`,
     );
@@ -187,9 +200,12 @@ it('measures the berms', async () => {
       };
       const without = terrainEditsFor(parts);
       const withB = terrainEditsFor({ ...parts, berms });
-      const ground = globalMapSampler(global.height, global.n);
+      // The drawn ground (the level-6 data tiles with the render detail, the profile's ground):
+      // the berms were shaped on it, so a coarser ground would bury them in other banks.
       const kept: number[] = [];
       const d = new Vec3d();
+      const sampled: { b: BermEdit; dirs: Float64Array; cell: number }[] = [];
+      const keys = new Map<string, TileKey>();
       for (let bi = 0; bi < berms.length; bi += surfaceEvery) {
         const b = berms[bi]!;
         const n = b.height.length;
@@ -230,17 +246,56 @@ it('measures the berms', async () => {
               if (Math.hypot(px - t * ex, py - t * ey) <= far) cells.add(`${x},${y}`);
             }
         }
-        let v = 0;
+        const dirs = new Float64Array(cells.size * 3);
+        let k = 0;
         for (const c of cells) {
           const [x, y] = c.split(',').map(Number) as [number, number];
           frame.toSphere((x + 0.5) * surfaceStep, (y + 0.5) * surfaceStep, d);
-          const g = ground(d);
-          v += (withB.apply(d, g) - without.apply(d, g)) * surfaceStep * surfaceStep;
+          dirs.set([d.x, d.y, d.z], k++ * 3);
+          const key = tileForDirection(d, PROFILE_GROUND_LEVEL);
+          keys.set(tileKeyString(key), key);
+        }
+        sampled.push({ b, dirs, cell: surfaceStep * surfaceStep });
+      }
+      const synth = new TileSynthesizer(global.grid, {
+        seed: params.seed,
+        reliefScale: params.reliefScale,
+        radius: R,
+        biome: global.finish.biome,
+        lakeDepth: global.finish.drainage.lakeDepth,
+        height: global.height,
+        forest: global.finish.forest,
+        treeline: global.finish.treeline,
+        windEast: world.maps.windEast,
+        windNorth: world.maps.windNorth,
+        lithology: global.finish.lithology,
+        geology: global.geology,
+        province: global.finish.province,
+        basinCell: global.finish.drainage.basinCell,
+        basinLevel: global.finish.drainage.basinLevel,
+        index: riverIndex,
+        settlements: tileSettlements(built.graph.settlements),
+        tuning: tileTuningFromEnv(),
+      });
+      const tiles = new Map<string, Float32Array>();
+      const list = [...keys.values()];
+      for (let i = 0; i < list.length; i += 32) {
+        const batch = list.slice(i, i + 32);
+        const data = await synth.generate(batch);
+        batch.forEach((key, j) => tiles.set(tileKeyString(key), data[j]!.height));
+      }
+      const ground = drawnGroundSampler(tiles, R, renderDetailNoise(params.seed));
+      for (const { b, dirs, cell } of sampled) {
+        let v = 0;
+        for (let k = 0; k < dirs.length; k += 3) {
+          d.set(dirs[k]!, dirs[k + 1]!, dirs[k + 2]!);
+          const g = ground.height(d);
+          v += (withB.apply(d, g) - without.apply(d, g)) * cell;
         }
         kept.push(b.volume > 0 ? v / b.volume : 1);
       }
       say(
-        `On the final surface (the grid's ground, every edit, ${surfaceStep} m, every ${surfaceEvery}th berm): kept median ${pct(kept, 0.5).toFixed(3)}, ` +
+        `On the final surface (the drawn ground, ${keys.size} data tiles, every edit, ${surfaceStep} m, every ${surfaceEvery}th berm): kept median ${pct(kept, 0.5).toFixed(3)}, ` +
           `10% ${pct(kept, 0.1).toFixed(3)}, 90% ${pct(kept, 0.9).toFixed(3)}; ${kept.filter((k) => k < 0.9).length} keep under 90% ` +
           `(rivers, lakes, the sea, other roads); in ${((performance.now() - t1) / 1000).toFixed(1)} s`,
       );
@@ -261,7 +316,7 @@ it('measures the berms', async () => {
             spoil: Math.round(b.spoil),
             height: +hs[i]!.toFixed(2),
             length: Math.round(lens[i]!),
-            balance: +ratios[i]!.toFixed(5),
+            balance: Number.isNaN(ratioOf[i]!) ? null : +ratioOf[i]!.toFixed(5),
           })),
         },
         null,
