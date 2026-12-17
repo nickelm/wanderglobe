@@ -3127,6 +3127,8 @@ The fade: 0 within 10 m of a pin and full at 40 m for great and cart roads; 0 wi
 
 **Decided** 2026-12-12 (Niklas: "ok"). Holds as recommended.
 
+**Since** (WP-2.99, 2026-12-17). WP-2.101 to WP-2.104a ran before WP-2.99 as recommended; WP-2.103b (the berms' visible pass) and WP-2.104b are parked (Niklas, 2026-12-16: "Sign off, park berms"), and the berms (`?berms=1`) and the road's wobble ship off by default. WP-2.99's checks take P-043's as they exist: layer 0's folding check (`layerZeroCheck`) in every build, and the berms' volume balance only when the berms are on (`BERMS=1` in `tools/worldChecks.preview.ts`, `?berms=1` in the app).
+
 ### D-550 · 2026-12-12 · holds · The vertical profile's solver and weights
 
 **Question.** P-042 gives the profile's form (cut and fill costs to the power 1.5, a curvature weight per class, the grade bound and the vertical curve as constraints) but not its weights or its solver. Which, so that the classes of D-503 read as they should?
@@ -4909,3 +4911,35 @@ Niklas's brief of 2026-12-17 and the proposal written from it (`docs/proposals/g
 **Options.** (a) The bore's bound held by `GRADE_HOLD` too (one line in `profile.ts`), with the next package that bumps `GENERATOR_VERSION` (the bores' profiles change by centimeters; the contract's digests move). (b) The check's tunnel threshold widened by the chord's share (25.2%). (c) Leave it: the report names it.
 
 **Recommendation.** (a) with the next generator bump; until then the check stays at P-042's 25% and names the links.
+
+### D-733 · 2026-12-17 · open · P-042's budgets: the generation's added time and the storage
+
+**Question** (WP-2.99). P-042 allows its stages about 22 s of a cold build (the reference laptop, 139.5 s then) and at most 40 MB a world added to IndexedDB (D-500). Where does the code stand?
+
+**Measured.** _Time_, a cold build of seed 1983 on lavapipe (`tools/timings.preview.ts` with `ALIGN=1`, the roads inline on one core; `tools/out/wp2099/timings-1983-512-lavapipe.md`): 851.8 s, of it the planet 5.0 s, the terrain 157.8 s (erosion 150.5 s), the roads 668.2 s (the data tiles on the GPU 386.9 s, the routing 281.3 s), the edits' assembly 2.5 s, the seams 16.8 s on one core (the tiles 0.7 s), the checks 1.5 s. P-042's own stages: the profile and structures with their ground 20.5 s on one core, 2.6 s as the pool's share of eight workers (WP-2.103a's log of the same record; the ground beside the roads, P-043's, 6.1 s on one core); the edits 2.5 s; the seams 16.8 s on one core; the checks 1.5 s: about 8.6 s with the app's pool, 41 s on one core. The profile's data tiles are no longer apart from the router's: since WP-2.112 the roads route over the same level-6 tiles and the plan lies inside its bands, so the stage's counter holds them together. On the G14 (Niklas's build of 2026-12-17 at generator 34, with a test pass running beside it): the profile's ground 3.1 s and the profile and structures 11.1 s summed over eight workers (about 1.8 s of the pool, the slowest link 1.1 s), the seams 4.6 s; the edits' assembly and the checks were not apart in that report (the scenes' 26.9 s held the edits), and have their own laps from this package (`edits: the stack's assembly`, `checks: …`). Settled banks: off (D-580), so P-042's 8 s settle and its stored residual cost nothing. _Storage_ (the alignment record as v8 writes it, which IndexedDB's structured clone matches within a few bytes a field): 9.65, 9.76, 8.22 and 10.35 MB on seeds 1983, 4, 7 and 27 against 5.71, 5.71, 4.85 and 6.12 MB before P-042's stages (WP-2.91's records of 2026-12-11), +3.4 to 4.2 MB, of it the ground beside the roads (`side`, P-043's berms) 2.2 to 2.8 MB; the seams 14 to 133 kB; nothing else stored (the residual waits for D-521). The stored world itself, the maps and the graph, is about 67 MB.
+
+**Options.** (a) Within both: the added time about 9 to 10 s on the G14 by the figures above against 22 s, the storage about 4.4 MB at most against 40 MB; the G14's cold build with this package's laps confirms the time (the hand-over's command block). (b) Count WP-2.112b's slower routing (the alignment 65.0 → 96.1 s on the G14, a known gap) against P-042: it is D-660's and D-670's, not P-042's stages.
+
+**Recommendation.** (a), confirmed by the G14's run; (b) stays with its own known gap.
+
+### D-732 · 2026-12-17 · open · P-042's checks on the four benchmark seeds, and whether P-042 closes
+
+**Question** (WP-2.99). P-042 closes "if the checks pass". On generator 34's records of seeds 1983, 4, 7 and 27 (the defaults: the berms and the road's wobble off, the settle pass off, D-580), which of _Invariants and checks_ pass, and why do the others fail?
+
+**Measured** (the build's checks, `tools/worldChecks.preview.ts`; the full set, `tools/edits.report.preview.ts` with windows round every mouth and the benchmark sites, and `tools/seams.preview.ts`; `tools/out/wp2099/`). Seeds 1983 / 4 / 7 / 27:
+
+- **Watertight openings: pass.** Every portal of every bore has a closed seam of finite loops: 78/78, 98/98, 58/58, 10/10.
+- **Zero gaps: not applicable as written.** The bitwise seam was for stitched openings, which are parked (WP-2.97b, WP-2.98b: the overlap was enough). The overlap's own measure, the drawn ground off the seam at level 12, is worst 8.66 / 5.55 / 2.41 / 0.62 m (portals 31, 40, 47, 6), median 0.35 to 0.43 m, and 10 to 22 m at level 9; the skirts, wing walls and footings of WP-2.97a cover them, which the renders and the review places show.
+- **Grades: fail, by centimeters.** The open is 0 m over on 1983, 4 and 7, and 13 m at 14.05% on seed 27's link 445. The tunnels run over 25% for 128 / 192 / 30 / 20 m, the steepest 25.07 to 25.15%: the bore's bound is not held under its maximum as the open classes' are (D-731).
+- **Spikes: fail.** 122 / 113 / 102 / 7 clusters over 2 m/m, of them 111 / 108 / 97 / 1 within a mouth's window, every one but one a crease (D-587 (a)'s designed breaks, where a carved face or a mouth's cut meets the ground) and not a step. The one other is seed 1983's portal 47 on link 596 (45.9 m/m, 46 m), where two corridors' banks meet a hairpin's legs. The worst creases are 17.9 m/m at link 596's portals 35 to 49 (1983), 25.7 m/m at gorge 6 (4), 27.6 m/m at gorge 1, a limestone face (7), and 9.0 m/m at junction 1 (27). P-042's "0 per world" predates the carving by rock (WP-2.95a), which makes faces on purpose.
+- **Continuity: fail on seed 1983 only.** There are 25 steps up to 0.44 m, every one between two corridors at portal 47 (the same site); 0 on 4, 7 and 27.
+- **Channels: pass.** Nothing is raised: 0 of 2.85, 2.88, 2.66 and 2.88 million samples at 2 m, and 0 of about 50,000 in the build's sample.
+- **Materials: fail.** Soil or vegetation is drawn on edited ground past its rock's threshold over 5,689 / 6,479 / 3,435 / 2,483 m² at level 12 (and more at the coarser levels), against P-042's 0 texels. This is the shading's exposure and threshold by rock (WP-2.95b) at the edges of cuts, mostly on cuts.
+- **Cover: pass on the axis, by a decimeter off it.** The build's check finds no record point on a bore's axis under 8 m of rock clear of the faces' ramps (least 8.00, 8.00, 8.00 and 16.69 m). The report's stations, which include the crown's sides, find 6 / 1 / 3 / 0 at 7.9 m and none breached: the hold (D-520) keeps the axis at the margin exactly, and the sides sit 0.1 m under it.
+- **Folding: pass.** No world has a layer-0 record yet (WP-2.104b is parked).
+- **Berms' balance: off by default.** With `BERMS=1`, every berm balances within 2% (WP-2.103a: worst 1.0062, 1.0062, 0.9935, 0.9910).
+- **Known gaps, not P-042's checks.** These show in the screenshot set: seed 27's hanging lake (D-670 (c), 3.4 km of arches on link 693) and the low runs of arches (D-674).
+
+**Options.** (a) Close P-042 with the failures above as known gaps, each with its owner. The tunnels' grade goes to D-731 with the next generator bump. The creases are designed (D-587); "0 spikes" is restated as "0 steps, creases only at carved faces and mouths". Portal 47's tear on seed 1983 gets its own small package (two corridors' banks at a hairpin's mouth, as `portal63` on seed 4 was, D-550). The materials go to the bank tone's follow-up. The gaps stay covered by the overlap. (b) Keep P-042 open until each check passes as written. That needs the parked stitching (WP-2.97b) for the zero gaps and a change to the carving's design for the spikes. (c) Close it and change P-042's table to the thresholds the code holds.
+
+**Recommendation.** (a): every failure has a known cause and none is a new defect; P-042's status changes only on Niklas's word. Until then the proposal stays "in build order".

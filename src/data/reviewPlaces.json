@@ -1,4 +1,104 @@
 {
-  "description": "The review places (D-643): sites a package's handover asks to look at, listed in the Places panel (L) as `Review: <package> \u2014 <name>` for the world of their seed, newest package first, and reached by ?goto=review:n. One entry per site: seed, package, date, name, look (what to look at) and one pose: eye (lat, lon, height over the drawn ground, heading, pitch; degrees and m), cam (the free camera's cam=: lat,lon,altitude,heading,pitch,fov) or place (another place as ?goto= names it). See src/app/reviewPlaces.ts.",
-  "places": []
+  "description": "The review places (D-643): sites a package's handover asks to look at, listed in the Places panel (L) as `Review: <package> — <name>` for the world of their seed, newest package first, and reached by ?goto=review:n. One entry per site: seed, package, date, name, look (what to look at) and one pose: eye (lat, lon, height over the drawn ground, heading, pitch; degrees and m), cam (the free camera's cam=: lat,lon,altitude,heading,pitch,fov) or place (another place as ?goto= names it). See src/app/reviewPlaces.ts.",
+  "places": [
+    {
+      "seed": "1983",
+      "package": "WP-2.99",
+      "date": "2026-12-17",
+      "name": "Portal 31 from its road: the drawn ground furthest off a seam",
+      "look": "The drawn ground stands up to 8.66 m off the seam at level 12 (17.4 m at level 9) on this steep face: whether the skirts and wing walls (WP-2.97a) hide it, from the road and with the free camera. The render's eye stands behind a snow bank higher than the road, the mouth sunk below it.",
+      "cam": "-48.503420,-170.568602,3754.07,145.21,-4.29,45.0",
+      "view": "seam-portal31-road-noon"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.99",
+      "date": "2026-12-17",
+      "name": "Portal 31 from 45° above",
+      "look": "The same steep face from above: how far the drawn ground stands off the mouth and its wing walls.",
+      "cam": "-48.502290,-170.569787,3793.81,145.21,-44.79,45.0",
+      "view": "seam-portal31-above-noon"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.99",
+      "date": "2026-12-17",
+      "name": "Portal 47 on link 596, from its road: a tear between corridors",
+      "look": "Seed 1983's every continuity step (25 jumps up to 0.44 m, two corridors' banks) and its one spike not a designed crease (45.9 m/m, 46 m over the unedited ground) gather at this mountain road's mouth: look for a step or a wall in the bank.",
+      "cam": "-51.245932,-165.054832,1842.78,52.76,-5.94,45.0",
+      "view": "seam-portal47-road-noon"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.99",
+      "date": "2026-12-17",
+      "name": "Portal 47 from 45° above",
+      "look": "The same mouth from above: where link 596's hairpin legs and the mouth's cut meet.",
+      "cam": "-51.246765,-165.056581,1881.65,52.76,-44.90,45.0",
+      "view": "seam-portal47-above-noon"
+    },
+    {
+      "seed": "27",
+      "package": "WP-2.99",
+      "date": "2026-12-17",
+      "name": "Portal 0 from its road",
+      "look": "A carved crease at the mouth's cut (3.8 m/m over 8 samples) and the level-9 gap at the face (8.9 m): from the road, then fly out with the free camera.",
+      "cam": "-22.196778,80.792337,785.04,161.28,6.29,45.0",
+      "view": "seam-portal0-road-noon"
+    },
+    {
+      "seed": "27",
+      "package": "WP-2.99",
+      "date": "2026-12-17",
+      "name": "The hanging lake's arches, link 693, from the road",
+      "look": "D-670 (c): 3.4 km of arches up to 146 m high carry the road through a lake drawn at 1,012 m over a floor at 871 m; the one valley bridge of a kilometer or more left on the four seeds. The preview camera lands under the deck, between the piers and their timber bracing; climb with the free camera to see the run.",
+      "cam": "-4.753765,146.088858,874.53,0.03,-4.51,45.0",
+      "view": "seam-arches-a-road-noon"
+    },
+    {
+      "seed": "27",
+      "package": "WP-2.99",
+      "date": "2026-12-17",
+      "name": "Junction 1 of link 271: the seed's sharpest crease",
+      "look": "The spike check's worst cluster (a break of 9 m/m, 9.7 m over the unedited ground) where two corridors' banks meet at a junction: a crease by design or a fold.",
+      "cam": "38.690480,-98.740809,1475.24,17.51,-3.46,45.0",
+      "view": "seam-junction1-road-noon"
+    },
+    {
+      "seed": "7",
+      "package": "WP-2.99",
+      "date": "2026-12-17",
+      "name": "Portal 47 on link 714, from its road",
+      "look": "Seed 7's worst mouth by every gap measure: the drawn ground up to 2.4 m off the seam at level 12 (20 m at level 9), the passage's wall uncovered by 12.5 m and the paving's hang 3.2 m at level 12 — whether the skirts, wing walls and lining (WP-2.97a) close them. The render shows a slab of the drawn ground standing into the bore a few meters in, the passage's uncovered wall.",
+      "cam": "-10.394408,-150.188074,1911.25,123.64,7.77,45.0",
+      "view": "seam-portal47-road-noon"
+    },
+    {
+      "seed": "7",
+      "package": "WP-2.99",
+      "date": "2026-12-17",
+      "name": "Portal 47 from 45° above",
+      "look": "The same mouth from above, where the overlap pieces meet the slope.",
+      "cam": "-10.393647,-150.189238,1957.36,123.64,-44.89,45.0",
+      "view": "seam-portal47-above-noon"
+    },
+    {
+      "seed": "7",
+      "package": "WP-2.99",
+      "date": "2026-12-17",
+      "name": "Gorge 1 on link 25 (limestone), from the road",
+      "look": "The seed's sharpest crease: a limestone cut's near-vertical face (27.6 m/m on the 1 m raster, D-587's designed creases): a face by design, or a wall to soften.",
+      "cam": "26.688368,128.971444,1504.36,-128.91,-7.58,45.0",
+      "view": "seam-gorge1-road-noon"
+    },
+    {
+      "seed": "7",
+      "package": "WP-2.99",
+      "date": "2026-12-17",
+      "name": "Gorge 1 from 45° above",
+      "look": "The same limestone cut from above: its faces against the slope round it.",
+      "cam": "26.690614,128.971102,1542.60,-152.69,-44.92,45.0",
+      "view": "seam-gorge1-above-noon"
+    }
+  ]
 }
