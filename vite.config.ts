@@ -78,7 +78,11 @@ export default defineConfig(({ command, isPreview }) => ({
   test: {
     environment: 'node',
     include: ['tests/**/*.test.ts'],
-    // Grid-wide CPU tests share the machine with the Dawn GPU tests; 5 s is too tight.
-    testTimeout: 30_000,
+    // Grid-wide CPU tests share the machine with the Dawn GPU tests; 5 s was too
+    // tight, and 30 s starved a different marginal heavyweight on each of five
+    // loaded full-suite runs (2026-12-17: the detail kernel, organic, the scrub,
+    // labels). The known heavyweights keep their per-test ceilings (120-300 s);
+    // the default doubles to close the class. Niklas, 2026-12-17.
+    testTimeout: 60_000,
   },
 }));
