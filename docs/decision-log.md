@@ -4461,3 +4461,15 @@ Of the four seeds' 174, 180, 174 and 177 road crossings, 51, 64, 69 and 49 decks
 **Recommendation.** (a) at the sign-off; (b) worth deciding before WP-2.112, which moves every road and would bump the generator again for the record alone.
 
 **Decided** 2026-12-16 (Niklas, at WP-2.111's sign-off). Holds as recommended: `PINNED_VERSION` 32 with the digests unchanged (ee7ac38).
+
+### D-675 · 2026-12-17 · holds · The edits' heights relative to the anchor's ground (WP-2.113)
+
+**Question.** The settle pass's GPU test found (2026-12-14) the detail kernel's level-12 vertices standing up to 2.5 cm off the CPU twin on a ~9 km peak under 70 m of edits — 30.3 mm by 2026-12-17, the stack having grown — over D-079's centimeter, while the unedited surface holds 0.98 mm at the same height. What gathers the drift, and what fixes it?
+
+**What the code does.** Nothing logical: the same edits at the lowest dry land agree to 0.02 mm, so the divergence is float32's rounding scaled by altitude alone. At 9 km a float32's ulp is about a millimetre, and the edit walk is a long chain of such roundings — every operator's target lerps and banks, the medial passes' means, the blends — on absolute heights, where the CPU twin evaluates the same records in float64. The unedited surface survives the same height because its chain is short.
+
+**Decision.** The packed records' elevations — a spline segment's design heights, a plane's or a cone's z; an offset's delta and the carving's figures are relative already — are packed relative to the anchor's **ground**, the global height field's bilinear at the anchor (`globalMapSampler`, passed as `DetailOptions.anchorGround`): a function of the anchor alone, so every tile that shares one packs the same bits, as D-144's position anchoring does. The anchor record carries the ground as `g0`, and `editHeight` (and the flat walk's `editWalk`) subtracts it at entry — exact where the ground and the anchor's ground lie within a factor of two, which covers every vertex an anchor serves — runs the whole stack in those meters, and adds it back once at the return. A job with edits throws without the ground, so the drift cannot return silently.
+
+**Rationale.** D-144's trick one dimension over. The walk's numbers stay within the local relief at any altitude (a few hundred metres against the coarse grid's bilinear, an ulp of 0.03 mm there), and the one rounding at the full magnitude is the exit add, half an ulp. Measured: the settle test's worst kernel-versus-CPU on the peak falls from 30.3 mm to 5.9 mm, inside the centimeter; the flat walk writes the same bits, the shared bits hold, every other agreement test is unchanged. No `GENERATOR_VERSION` bump: pages, cuts and slots are synthesized per session, no stored world byte changes (as WP-2.86).
+
+**Bounds.** The margin is 40% because the anchor's ground is the coarse grid's, up to about 2 km from the records' heights on the steepest peaks. A finer zero — a data page read at one fixed level — is the fallback if a world ever needs it; not built.
