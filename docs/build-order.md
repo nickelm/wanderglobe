@@ -4,6 +4,18 @@ The roadmap of `docs/design.md`, Section 15, as a sequence of phases, with the c
 
 Package ids are `WP-<phase>.<n>`. Decisions are `D-nnn` in `docs/decision-log.md`; proposals are `P-nnn` in `docs/proposals/`.
 
+## Now: the engine–game split — next
+
+### WP-2.114 The engine–game split: Wanderglobe and Nornir
+
+From P-047 (`docs/proposals/engine-game-split.md`, D-676 to D-689, accepted 2026-12-17). It runs first among what remains, before Nornir's gameplay slice (P-048), and **alone**: no other session works in the tree while it runs, and the art loop and every branch in flight land on `main` or are parked before it starts (D-676, D-687).
+
+- **Scope.** One repository with npm workspaces (D-677): `packages/wanderglobe`, the world engine, and `apps/nornir`, the game. Files move by `git mv` in commits of renames only, then the imports, the configs and the documents follow (D-682). The engine keeps the walker and the ground controller as its reference body (D-683); Nornir owns the site at the same URLs (D-684); the saves stay in the world store until WP-2.116 (D-685). Wanderglobe's exports map and `packages/wanderglobe/README.md` give the public API (D-679); the data contract becomes `wanderglobe/contract` (D-680); lint forbids Wanderglobe to import Nornir and runs in CI (D-678); the documents go by side (D-681); P-046's allowed paths move to the new locations in the same change (D-686).
+- **Files.** Every file's path; `package.json` and the lock file, `tsconfig`, `eslint.config.js`, the Vite and Vitest configs, `.github/workflows/deploy.yml`, `.prettierignore`, `.gitignore`; `CLAUDE.md`, `README.md`, the two packages' READMEs, P-046.
+- **Done when.** A baseline taken twice on `main` and an after on the same machine agree: every test file passes or skips with the same counts; the contract's digests and `GENERATOR_VERSION` (32) are unchanged; the maps and headless renders are byte-identical, or within the baseline's own spread and named; the terrain checks' counts are equal on every bench path; the build lists the same files; the smoke test passes. `npm run lint` passes in CI with the boundary rules, and a deliberate import of Nornir from Wanderglobe fails it.
+
+Follow-ups, each its own package when its time comes: WP-2.115 cuts the controller into Wanderglobe's `KinematicBody` and Nornir's character rules (D-683); WP-2.116 moves the saves into Nornir (D-685).
+
 ## Phase 1: Foundation — done
 
 Clean up the extracted globe; establish the repository structure, seeds, saving and loading, and the documentation process.
