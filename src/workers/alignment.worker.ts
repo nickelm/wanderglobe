@@ -12,11 +12,11 @@ import {
   drawnGroundSampler,
   drawnLakeSampler,
   drawnRouterGround,
+  organicProfile,
   planBuffers,
-  regroundPlan,
   renderDetailNoise,
 } from '../world/networks/fineGround';
-import { groundField, NETWORK, planLink, profileLink } from '../world/networks/link';
+import { groundField, NETWORK, planLink } from '../world/networks/link';
 import type { DrawnTile } from '../world/networks/fineGround';
 import type { AlignedLink, LinkPlan, LinkTask } from '../world/networks/link';
 import type { TaskRivers } from '../world/networks/riverCrossings';
@@ -47,6 +47,8 @@ export type AlignRequest =
       radius: number;
       seed: WorldSeed;
       tiles: [string, DrawnTile][];
+      /** The roads' plans wobble (WP-2.104a, organicRoads.ts). */
+      wobble: boolean;
     }
   | { kind: 'seams'; id: number; task: SeamTask };
 export type AlignResponse =
@@ -102,9 +104,17 @@ ctx.onmessage = (e) => {
       radius,
       detail.noise,
     );
-    const grounded = regroundPlan(plan, ground.height, drawnLakeSampler(new Map(tiles)));
-    const groundMs = performance.now() - t0;
-    const profiled = profileLink(grounded, radius);
+    // The wobble moves the plan's points, the ground is read at them and the profile designed
+    // (WP-2.104a); the profile's time is its own, the rest is the ground's.
+    const { link: profiled } = organicProfile(
+      plan,
+      ground.height,
+      drawnLakeSampler(new Map(tiles)),
+      radius,
+      seed,
+      { wobble: m.wobble },
+    );
+    const groundMs = performance.now() - t0 - (profiled.profileMs ?? 0);
     // The ground beside the road (WP-2.103): a second sampler, so its reads off the tiles are
     // dropped and not counted with the profile's.
     const beside = drawnGroundSampler(

@@ -28,8 +28,18 @@ import type { TileKey } from '../../core/tiles';
 import { Vec3d } from '../../core/vec3d';
 import { drawnBaseHeightAt, drawnDetailOctaves } from '../tileSurface';
 import type { TileHeights } from '../tileSurface';
-import type { LinkPlan } from './link';
-import { crossingDeck } from './link';
+import type { AlignedLink, LinkPlan } from './link';
+import { classOfCode, crossingDeck, NETWORK, profileLink } from './link';
+import { STRUCTURE } from './alignment';
+import {
+  applyOffsets,
+  maskRuns,
+  pinField,
+  planPins,
+  RAMP,
+  wobbleOffsets,
+} from './organicRoads';
+import type { OrganicSwitches } from './organicRoads';
 import { groundCover } from './tileHeights';
 
 /**
@@ -267,4 +277,73 @@ export function planBuffers(plan: LinkPlan): ArrayBuffer[] {
   return [plan.points, plan.s, plan.ground, plan.cls, plan.forced].map(
     (a) => a.buffer as ArrayBuffer,
   );
+}
+
+/** What `organicProfile` reports besides the link: whether it designed the profile twice. */
+export interface OrganicProfileStats {
+  /** The wobble's pins grew by the profile's structures and the profile was designed again. */
+  again: boolean;
+  /** The most the wobble moved a point (m). */
+  most: number;
+}
+
+/**
+ * A plan's profile with the organic roads (WP-2.104a, organicRoads.ts): the wobble moves the
+ * plan's points sideways, pinned at its ends and its crossings, the ground is read again at the
+ * moved points and the profile designed over it. Where the profile puts a
+ * bore (with its mouth's ramp) or arches within reach of the wobble, the wobble is drawn again
+ * pinned there too and the profile designed once more, so no portal or abutment moves. With the
+ * wobble off, the plan's ground is read again as before.
+ */
+export function organicProfile(
+  plan: LinkPlan,
+  height: (d: Readonly<Vec3d>) => number,
+  lake: ((d: Readonly<Vec3d>) => number | null) | null,
+  radius: number,
+  seed: WorldSeed,
+  switches: Pick<OrganicSwitches, 'wobble'>,
+  stats: OrganicProfileStats | null = null,
+): { plan: LinkPlan; link: AlignedLink } {
+  const structure = { value: null as Uint8Array | null };
+  const organic = { structure };
+  const road = plan.network === NETWORK.Road;
+  if (!switches.wobble || !road || plan.s.length < 3) {
+    const grounded = regroundPlan(plan, height, lake);
+    return { plan: grounded, link: profileLink(grounded, radius, null, organic) };
+  }
+  const runs = planPins(plan.s, plan.crossings);
+  const pin = pinField(plan.s, plan.cls, classOfCode, runs);
+  const off = wobbleOffsets(plan, seed, radius, classOfCode, pin);
+  let moved = regroundPlan(applyOffsets(plan, off, radius), height, lake);
+  let link = profileLink(moved, radius, null, organic);
+  let most = 0;
+  for (let i = 0; i < off.length; i++) most = Math.max(most, Math.abs(off[i]!));
+  let again = false;
+  // The profile's bores and arches pin the wobble too (on the moved plan's stations, which the
+  // wobble changes by centimeters per kilometer: the fades are tens of meters).
+  const st = structure.value;
+  if (st && st.some((c) => c === STRUCTURE.Tunnel || c === STRUCTURE.Arches)) {
+    const bores = st.map((c) => (c === STRUCTURE.Tunnel ? 1 : 0));
+    const arches = st.map((c) => (c === STRUCTURE.Arches ? 1 : 0));
+    const more = [...maskRuns(moved.s, bores, RAMP), ...maskRuns(moved.s, arches, 0)];
+    const pin2 = pinField(moved.s, plan.cls, classOfCode, [...runs, ...more]);
+    let differs = false;
+    for (let i = 0; i < off.length && !differs; i++)
+      if (Math.abs(off[i]! * (1 - pin2[i]! / Math.max(pin[i]!, 1e-9))) > 0.01) differs = true;
+    if (differs) {
+      const p2 = new Float64Array(pin.length);
+      for (let i = 0; i < p2.length; i++) p2[i] = Math.min(pin[i]!, pin2[i]!);
+      const off2 = wobbleOffsets(plan, seed, radius, classOfCode, p2);
+      moved = regroundPlan(applyOffsets(plan, off2, radius), height, lake);
+      link = profileLink(moved, radius, null, organic);
+      again = true;
+      most = 0;
+      for (let i = 0; i < off2.length; i++) most = Math.max(most, Math.abs(off2[i]!));
+    }
+  }
+  if (stats) {
+    stats.again = again;
+    stats.most = most;
+  }
+  return { plan: moved, link };
 }

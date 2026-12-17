@@ -768,6 +768,17 @@ export interface LegacyProfile {
   openShortBores: (structure: Structure[], s: readonly number[]) => void;
 }
 
+/** What the organic roads ask of a link's profile (WP-2.104a, organicRoads.ts). */
+export interface ProfileOrganic {
+  /** Receives the structure per plan point (before thinning), for the wobble's pins. */
+  structure?: { value: Uint8Array | null };
+}
+
+/** A class code's key, or null for an unrouted piece. */
+export function classOfCode(c: number): ClassKey | null {
+  return c === UNROUTED ? null : (CLASS_KEYS[c] ?? null);
+}
+
 /**
  * The profile, the bridges and the structures of a planned link (P-042's stages 2 and 3),
  * thinned for storage. Pure: a function of the plan alone (and of `legacy`, the old
@@ -777,6 +788,7 @@ export function profileLink(
   plan: LinkPlan,
   radius: number,
   legacy: LegacyProfile | null = null,
+  organic: ProfileOrganic | null = null,
 ): AlignedLink {
   const t0 = performance.now();
   const n = plan.s.length;
@@ -877,6 +889,7 @@ export function profileLink(
     // Tunnels a short, deep cutting would part are one.
     joinTunnels(structure, s, design, ground);
   }
+  if (organic?.structure) organic.structure.value = Uint8Array.from(structure);
   const profileMs = performance.now() - t0;
   // 4. Thin for storage.
   const keep = thin(

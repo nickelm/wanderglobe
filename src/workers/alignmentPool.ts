@@ -3,6 +3,7 @@
  * eight. `plan` and `profile` hand a link's two steps (WP-2.93a) to the least busy worker,
  * and `seams` a task of the portals' seams (WP-2.96b); `dispose` ends them all.
  */
+import { ORGANIC_SWITCHES } from '../world/networks/organicRoads';
 import type { WorldSeed } from '../core/rng';
 import { planBuffers, ROUTER_GROUND } from '../world/networks/fineGround';
 import type { DrawnTile } from '../world/networks/fineGround';
@@ -50,6 +51,9 @@ export class AlignmentPool {
   profileMs = 0;
   /** The slowest link's ground and profile (ms). */
   slowestMs = 0;
+
+  /** Whether the roads' plans wobble (WP-2.104a, `ORGANIC_SWITCHES.wobble`; `?roadWobble=0`). */
+  wobble = ORGANIC_SWITCHES.wobble;
 
   constructor(
     readonly radius: number,
@@ -128,7 +132,15 @@ export class AlignmentPool {
   /** Designs a plan's profile over the drawn ground of its data tiles (the plan is transferred). */
   profile(plan: LinkPlan, tiles: [string, DrawnTile][]): Promise<AlignedLink> {
     return this.send(
-      (id) => ({ kind: 'profile', id, plan, radius: this.radius, seed: this.seed, tiles }),
+      (id) => ({
+        kind: 'profile',
+        id,
+        plan,
+        radius: this.radius,
+        seed: this.seed,
+        tiles,
+        wobble: this.wobble,
+      }),
       planBuffers(plan),
     );
   }
