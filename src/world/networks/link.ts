@@ -922,6 +922,16 @@ export function profileLink(
  * narrower streams on stepping stones and a trail wades them all; every
  * crossing stays in the record — its width tells a ford from a footbridge.
  */
+
+/**
+ * The highest a rope footbridge's deck stands over the banks it anchors to (m). The
+ * plan's deck comes from the crossing's priced water, which can sit far above the
+ * carved channel where the river's two-point profile disagrees with the ground
+ * (D-583); a rope bridge's ends are posts on the banks, so its deck is held to this
+ * over the highest ground it spans whatever the water says.
+ */
+export const FOOTBRIDGE_LIFT = 2;
+
 export function pathLink(plan: LinkPlan, radius: number): AlignedLink {
   const t0 = performance.now();
   const n = plan.s.length;
@@ -936,11 +946,15 @@ export function pathLink(plan: LinkPlan, radius: number): AlignedLink {
   const crossings: number[] = [];
   for (const c of plan.crossings) {
     crossings.push(...c.record);
-    if (isFootpath && c.record[5]! > CROSSING_TUNING.fordWidth)
+    if (isFootpath && c.record[5]! > CROSSING_TUNING.fordWidth) {
+      let banks = -Infinity;
+      for (let k = c.lo; k <= c.hi; k++) banks = Math.max(banks, plan.ground[k]!);
+      const deck = Math.min(c.deck, banks + FOOTBRIDGE_LIFT);
       for (let k = c.lo; k <= c.hi; k++) {
-        design[k] = Math.max(design[k]!, c.deck);
+        design[k] = Math.max(design[k]!, deck);
         bridge[k] = 1;
       }
+    }
   }
   const structure = Array.from(bridge, (b): Structure =>
     b ? STRUCTURE.Bridge : STRUCTURE.Corridor,
