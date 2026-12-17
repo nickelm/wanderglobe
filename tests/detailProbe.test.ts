@@ -68,6 +68,7 @@ describe('the detail kernel’s probes (D-565)', () => {
       edits,
       lists,
       [c],
+      [500],
       3000,
       true,
       filter ?? {

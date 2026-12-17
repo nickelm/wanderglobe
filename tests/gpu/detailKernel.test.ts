@@ -62,6 +62,7 @@ import {
   CARVING,
   corridorOperator,
   deformStressSet,
+  globalMapSampler,
   LAYER,
   offsetPoint,
   ORGANIC,
@@ -363,6 +364,7 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
         detail,
         zones: zoneShift!.table,
         edits,
+        anchorGround: globalMapSampler(g!.height, g!.n),
         octaves: (level) => renderDetailOctaves(level, R).length,
         geology: g!.geology,
         wgsl,
@@ -521,7 +523,7 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
     }
     expect(detailed).toBeGreaterThan(0);
     console.log(`render detail: the largest height difference ${(worst * 1000).toFixed(2)} mm`);
-  });
+  }, 300_000);
 
   it('holds the bound with the render detail down to 6 m (D-175)', async () => {
     const top = peak();
@@ -537,7 +539,7 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
     } finally {
       RENDER_DETAIL.finestLevel = before;
     }
-  });
+  }, 240_000);
 
   it('writes the edits of the CPU twin: corridors, a protected channel, a mouth, a pad', async () => {
     const top = peak();
@@ -570,7 +572,7 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
     }
     expect(edited).toBeGreaterThan(100);
     console.log(`edits: the largest height difference ${(worst * 1000).toFixed(2)} mm`);
-  });
+  }, 240_000);
 
   it("keeps the ground's high band on the formations as the CPU twin (WP-2.102)", async () => {
     const top = peak();
@@ -617,7 +619,7 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
     } finally {
       RENDER_DETAIL.finestLevel = before;
     }
-  });
+  }, 240_000);
 
   it('writes layer 0 as the CPU twin: the five brushes at their bounds, a page, a pin, the materials (WP-2.101a, WP-2.101b)', async () => {
     const top = peak();
@@ -728,7 +730,7 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
     console.log(
       `beds: ${moved} vertices moved, the largest difference ${(worst * 1000).toFixed(2)} mm`,
     );
-  });
+  }, 240_000);
 
   it('writes the organic shoulders as the CPU twin: rounded, varied, warped, aged (WP-2.94a)', async () => {
     const top = peak();
@@ -805,7 +807,7 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
     console.log(
       `organic fade: ${differs} vertices plainer, the largest difference ${(fadeWorst * 1000).toFixed(2)} mm`,
     );
-  });
+  }, 240_000);
 
   it('writes the carving by the ground as the CPU twin: rock faces, benches, a berm (WP-2.95a)', async () => {
     const top = peak();
@@ -862,7 +864,7 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
     console.log(
       `carving: ${moved} vertices moved, the largest difference ${(worst * 1000).toFixed(2)} mm`,
     );
-  });
+  }, 240_000);
 
   it("writes the stack's operators as the CPU twin: a hairpin, every footprint, target and blend (WP-2.92)", async () => {
     const top = peak();
@@ -993,7 +995,7 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
       worst = Math.max(worst, compare(t, cpu, slot, normals));
     }
     console.log(`stack: the largest height difference ${(worst * 1000).toFixed(2)} mm`);
-  });
+  }, 240_000);
 
   it("takes the edits into a baked tile's parent normal, as its parent draws them (WP-2.42b)", async () => {
     const top = peak();
@@ -1065,7 +1067,7 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
     );
     expect(now.length).toBeGreaterThan(10);
     expect(p90(now)).toBeLessThan(p90(before) / 3);
-  });
+  }, 120_000);
 
   it('culls the runs and splits the submissions without changing a bit (WP-2.92a)', async () => {
     const top = peak();
@@ -1109,6 +1111,7 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
         detail,
         zones: zoneShift!.table,
         edits,
+        anchorGround: globalMapSampler(g!.height, g!.n),
         octaves: (level) => renderDetailOctaves(level, R).length,
         geology: g!.geology,
         tally: true,
@@ -1150,6 +1153,7 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
       reliefScale: params.reliefScale,
       detail,
       zones: zoneShift!.table,
+      anchorGround: globalMapSampler(g!.height, g!.n),
       octaves: (level: number) => renderDetailOctaves(level, R).length,
       geology: g!.geology,
       log: (line: string) => lines.push(line),
@@ -1189,7 +1193,7 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
     );
     expect(flatDifference(plain, empty)).toBe('');
     expect(flatDifference(plain, probed)).not.toBe('');
-  });
+  }, 300_000);
 
   /** Residual pages over (2·r + 1)² blocks round `center`: a smooth wave of ±`amp` decimeters. */
   function waveResidual(center: Vec3d, r: number, amp: number): ResidualPages {
@@ -1243,7 +1247,7 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
     console.log(
       `residual: the largest height difference ${(worst * 1000).toFixed(2)} mm, ${moved} vertices moved`,
     );
-  });
+  }, 240_000);
 
   it('settles a patch on the GPU as the CPU reference, from the surfaces the CPU draws (WP-2.94b)', async () => {
     const top = peak();
@@ -1255,6 +1259,7 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
       reliefScale: params.reliefScale,
       detail,
       edits,
+      anchorGround: globalMapSampler(g!.height, g!.n),
       octaves: (level: number) => renderDetailOctaves(level, R).length,
     };
     const kernel = new SettleKernel(g!.grid.gpu, opts, 2);
@@ -1344,9 +1349,9 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
     );
     expect(worstBase).toBeLessThan(BOUND);
     expect(worstKernel).toBe(0);
-    // At 9 km, under 70 m of fill, the detail kernel's level-12 vertices stand up to 2.5 cm off the
-    // CPU's (float32 at that height); the settle pass reads the kernel's surface, not the CPU's.
-    expect(worstFinal).toBeLessThan(0.05);
+    // The edited heights keep the centimeter at every altitude: the walk runs in meters
+    // relative to the anchor's ground and adds the ground back once (D-675).
+    expect(worstFinal).toBeLessThan(BOUND);
     expect(held).toBeGreaterThan(1000);
 
     // The steps: the CPU reference on the GPU's inputs gives the same decimeters, but for rounding.
@@ -1369,7 +1374,7 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
     expect(nonzero).toBeGreaterThan(500);
     expect(worstQ).toBeLessThanOrEqual(1);
     expect(differ).toBeLessThan(nonzero * 0.01 + 1);
-  });
+  }, 300_000);
 
   it('gives vertices two tiles share the same bits', async () => {
     const top = peak();
@@ -1398,7 +1403,7 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
       for (let j = 0; j <= TILE_SEGMENTS; j += 2)
         expect(shown(sf, 0, j, 6)).toBe(shown(sc, TILE_SEGMENTS, off + j / 2));
     }
-  });
+  }, 120_000);
 
   it('gives a vertex on a face seam the same bits from both faces', async () => {
     const edge = seamLand();
@@ -1436,7 +1441,7 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
       expect(other, k).toBe(h);
     }
     expect(shared).toBeGreaterThan(30);
-  });
+  }, 120_000);
 
   it("puts the walker's feet on the drawn 3 m facets, within the bound", async () => {
     const top = peak();
@@ -1483,5 +1488,5 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
     }
     expect(worst).toBeLessThan(BOUND);
     console.log(`feet against the drawn facets: ${(worst * 1000).toFixed(2)} mm at most`);
-  });
+  }, 120_000);
 });

@@ -73,7 +73,7 @@ describe('the detail kernel’s edit work (WP-2.92a)', () => {
   const t = tileForDirection(c, 7);
   const lists = edits.tileLists(t)!;
   const anchor = offsetPoint(c, 0, 500, -200, R);
-  const packed = packAnchorEdits(edits, lists, [anchor], 3000);
+  const packed = packAnchorEdits(edits, lists, [anchor], [500], 3000);
   const e: AnchorEdits = packed.anchors[0]!;
   const d = packed.data;
 
@@ -139,7 +139,7 @@ describe('the detail kernel’s edit work (WP-2.92a)', () => {
   });
 
   it('walks every run without culling', () => {
-    const plain = packAnchorEdits(edits, lists, [anchor], 3000, false);
+    const plain = packAnchorEdits(edits, lists, [anchor], [500], 3000, false);
     const pd = plain.data;
     const o = plain.anchors[0]!.formAt;
     const n = pd[o + 3]!;

@@ -24,7 +24,7 @@ import { rng } from '../src/core/rng';
 import { tileForDirection, tileKeyString } from '../src/core/tiles';
 import type { TileKey } from '../src/core/tiles';
 import { COARSE_RESOLUTION } from '../src/world/coarsePass';
-import { terrainEditsFor } from '../src/world/edits';
+import { globalMapSampler, terrainEditsFor } from '../src/world/edits';
 import { TileSynthesizer } from '../src/world/gpu/tileSynth';
 import { TilePagePool, TileSamplePool } from '../src/world/gpu/tilePages';
 import { alignmentCorridors, mouthTerraform } from '../src/world/networks/alignments';
@@ -152,6 +152,7 @@ it('times the edited tiles', async () => {
     detail,
     octaves,
     geology: global.geology,
+    anchorGround: globalMapSampler(global.height, global.n),
   };
   const withEdits = new TileDetailKernel(global.grid.gpu, samples, pages, {
     ...kernelOpts,
