@@ -99,6 +99,24 @@
       "look": "The same limestone cut from above: its faces against the slope round it.",
       "cam": "26.690614,128.971102,1542.60,-152.69,-44.92,45.0",
       "view": "seam-gorge1-above-noon"
+    },
+    {
+      "seed": "4",
+      "package": "WP-2.99",
+      "date": "2026-12-17",
+      "name": "Portal 40 on link 17, from its road",
+      "look": "Seed 4's mouth with the drawn ground furthest off its seam at level 12 (5.55 m; 10.2 m at level 9) and a crease of 14.6 m/m beside it: whether the skirts and wing walls (WP-2.97a) hide it. The render shows the apron torn at the left wing wall, shards of ground and a dark gap before the mouth, the road beyond under snow.",
+      "cam": "-17.688796,75.150902,5134.30,-23.44,-11.74,45.0",
+      "view": "seam-portal40-road-noon"
+    },
+    {
+      "seed": "4",
+      "package": "WP-2.99",
+      "date": "2026-12-17",
+      "name": "Gorge 6 on link 17, from the road",
+      "look": "The seed's sharpest crease (25.7 m/m, 86 m under the unedited ground over 21 samples): a cut face by design, or a wall to soften.",
+      "cam": "-17.398126,74.914813,5507.57,127.86,-1.23,45.0",
+      "view": "seam-gorge6-road-noon"
     }
   ]
 }
