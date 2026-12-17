@@ -328,7 +328,7 @@ fn eLift(p: vec3f, g: ESeg, o: u32, r: u32) -> f32 {
   let x = clamp(dot(p - eVec(r), nrm), -g.hw, g.hw);
   var xq = 0.0;
   if (g.hw > 0.0) { xq = x / g.hw; }
-  var lift = c * x + kc * (1.0 - xq * xq);
+  var lift = c * x - kc * xq * xq;
   if (m != 0.0) {
     var u = 0.0;
     for (var j = 0u; j < ${UNDULATION_WAVES}u; j++) {

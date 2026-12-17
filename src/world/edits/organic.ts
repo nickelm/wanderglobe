@@ -331,11 +331,12 @@ export function undulationAt(p: ArrayLike<number>, at: number, s: number): numbe
 
 /**
  * The section's lift (m) over the design at the signed offset `x` (m, + left) across a formation
- * of half-width `hw`: the crossfall `c` times the offset held to the formation, and the crown `k`
- * falling to the edges as a parabola (0 at and past them).
+ * of half-width `hw`: the crossfall `c` times the offset held to the formation, and the crown, the
+ * edges `k` below the centerline as a parabola (and `k` below past them): the centerline keeps
+ * the design, so the crown's fade at a pin adds nothing to the road's grade.
  */
 export function sectionLift(x: number, hw: number, c: number, k: number): number {
   const xc = Math.max(-hw, Math.min(hw, x));
   const q = hw > 0 ? xc / hw : 0;
-  return c * xc + k * (1 - q * q);
+  return c * xc - k * q * q;
 }

@@ -35,6 +35,7 @@ import { gradeHistograms } from '../src/world/networks/editChecks';
 import type { AlignedLink, LinkPlan } from '../src/world/networks/link';
 import { organicProfile } from '../src/world/networks/fineGround';
 import { organicSwitchesFromEnv } from '../src/world/networks/organicRoads';
+import { ROUTE_CLASSES } from '../src/world/networks/router';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
 
 const env = process.env;
@@ -90,7 +91,12 @@ interface Run {
 }
 
 /** The ground stretches of a record's roads of one class, resampled every STEP m. */
+/** The surface's lift on the centerline at a record point and a fraction toward the next. */
+type Lift = (q: number, f: number) => number;
+const LIFTS = new WeakMap<Alignments, Lift>();
+
 function runsOf(al: Alignments): Run[] {
+  const lift = LIFTS.get(al);
   const out: Run[] = [];
   const R = al.radius;
   const a = new Vec3d();
@@ -123,7 +129,9 @@ function runsOf(al: Alignments): Run[] {
               (a.y + (b.y - a.y) * f) * R,
               (a.z + (b.z - a.z) * f) * R,
             );
-            zs.push(al.design[q]! + (al.design[q + 1]! - al.design[q]!) * f);
+            zs.push(
+              al.design[q]! + (al.design[q + 1]! - al.design[q]!) * f + (lift ? lift(q, f) : 0),
+            );
             carry = t + STEP - L;
           }
           if (carry < 0) carry = 0;
@@ -143,20 +151,22 @@ function runsOf(al: Alignments): Run[] {
 }
 
 /**
- * The record with the organic surface's lift on its centerline added to the design (the
- * undulation and a great road's crown, as the edit writes them, WP-2.104a): the measures of the
- * road as drawn. LIFT=0 measures the stored design alone.
+ * The organic surface's lift on the centerline (the undulation, WP-2.104a, as the edit writes
+ * it: the crown and the crossfall leave the centerline at the design) registered for `al`'s runs,
+ * evaluated at every sample between the stored points. LIFT=0 measures the stored design alone.
  */
 function lifted(al: Alignments, seed: string): Alignments {
   if (env.LIFT === '0') return al;
-  const design = Float32Array.from(al.design);
   const sw = organicSwitchesFromEnv(env);
-  let moved = 0;
-  for (const c of alignmentCorridors(al, seed, null, sw)) {
-    if (!c.surface || !c.source) continue;
-    const n = c.elevation.length;
+  const n = al.offsets[al.count]!;
+  const corr = new Int32Array(n).fill(-1);
+  const local = new Int32Array(n);
+  const station = new Float64Array(n);
+  const cs = alignmentCorridors(al, seed, null, sw);
+  cs.forEach((c, ci) => {
+    if (!c.surface || !c.source) return;
     let st = 0;
-    for (let q = 0; q < n; q++) {
+    for (let q = 0; q < c.elevation.length; q++) {
       if (q > 0)
         st +=
           Math.hypot(
@@ -164,16 +174,42 @@ function lifted(al: Alignments, seed: string): Alignments {
             c.points[q * 3 + 1]! - c.points[q * 3 - 2]!,
             c.points[q * 3 + 2]! - c.points[q * 3 - 1]!,
           ) * al.radius;
-      const w = q * SECTION_WORDS;
-      const lift =
-        c.surface.section[w + 1]! +
-        c.surface.section[w + 2]! * undulationAt(c.surface.waves, 0, st);
-      design[c.source.first + q] = al.design[c.source.first + q]! + lift;
-      moved = Math.max(moved, Math.abs(lift));
+      corr[c.source.first + q] = ci;
+      local[c.source.first + q] = q;
+      station[c.source.first + q] = st;
+    }
+  });
+  let most = 0;
+  const lift: Lift = (q, f) => {
+    const ci = corr[q]!;
+    if (ci < 0 || corr[q + 1] !== ci) return 0;
+    const sf = cs[ci]!.surface!;
+    const a = local[q]! * SECTION_WORDS + 2;
+    const m = sf.section[a]! + (sf.section[a + SECTION_WORDS]! - sf.section[a]!) * f;
+    if (m === 0) return 0;
+    const v = m * undulationAt(sf.waves, 0, station[q]! + (station[q + 1]! - station[q]!) * f);
+    most = Math.max(most, Math.abs(v));
+    return v;
+  };
+  LIFTS.set(al, lift);
+  queueMicrotask(() => console.log(`the undulation on the centerline: up to ${most.toFixed(2)} m`));
+  return al;
+}
+
+/** Per class: the drawn road's steepest grade over 10 m on its open runs, and the km past it. */
+function runGrades(al: Alignments) {
+  const acc: Record<string, { steepest: number; over: number; km: number }> = {};
+  for (const run of runsOf(al)) {
+    const e = (acc[run.key] ??= { steepest: 0, over: 0, km: 0 });
+    const bound = ROUTE_CLASSES[run.key as keyof typeof ROUTE_CLASSES].maxGrade;
+    for (let i = 2; i < run.z.length; i += 2) {
+      const g = Math.abs(run.z[i]! - run.z[i - 2]!) / (2 * STEP);
+      e.steepest = Math.max(e.steepest, g);
+      if (g > bound + 1e-4) e.over += 2 * STEP;
+      e.km += (2 * STEP) / 1000;
     }
   }
-  console.log(`the surface's lift added to the design: up to ${moved.toFixed(2)} m`);
-  return { ...al, design };
+  return acc;
 }
 
 /** The bands' energy (RMS, m) of the lateral deviation and of the design, per class. */
@@ -391,7 +427,12 @@ function report(al: Alignments, label: string, say: (s: string) => void) {
     say(
       `  ${h.cls.padEnd(13)} grade on the ground: steepest ${(h.steepestOpen * 100).toFixed(2)}% (bound ${(h.maxGrade * 100).toFixed(0)}%), ${(h.overOpen / 1000).toFixed(3)} km past it`,
     );
-  return { stats: st, spectra: sp, grades: gr, points: al.offsets[al.count] };
+  const rg = runGrades(al);
+  for (const [k, v] of Object.entries(rg))
+    say(
+      `  ${k.padEnd(13)} grade of the drawn centerline (5 m samples, over 10 m): steepest ${(v.steepest * 100).toFixed(2)}% (bound ${(ROUTE_CLASSES[k as keyof typeof ROUTE_CLASSES].maxGrade * 100).toFixed(0)}%), ${(v.over / 1000).toFixed(3)} km past it of ${v.km.toFixed(0)}`,
+    );
+  return { stats: st, spectra: sp, grades: gr, runGrades: rg, points: al.offsets[al.count] };
 }
 
 it('measures the organic roads', () => {
