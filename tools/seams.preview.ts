@@ -44,6 +44,7 @@ import {
 import type { Seam } from '../src/world/edits/seams';
 import { TileSynthesizer } from '../src/world/gpu/tileSynth';
 import { alignmentCorridors, mouthTerraform } from '../src/world/networks/alignments';
+import { organicSwitchesFromEnv } from '../src/world/networks/organicRoads';
 import type { Alignments } from '../src/world/networks/alignments';
 import { alignmentBerms, bermsWanted } from '../src/world/networks/berms';
 import {
@@ -130,7 +131,7 @@ it(
       const records = tunnelRecords(al);
       const geology = env.CARVE === '0' ? null : (global.geology ?? null);
       // The one height function as the app builds it (src/app/main.ts, `editsOf`).
-      const corridors = alignmentCorridors(al, params.seed, geology);
+      const corridors = alignmentCorridors(al, params.seed, geology, organicSwitchesFromEnv(env));
       const edits = terrainEditsFor({
         radius: R,
         channels: riverIndex,

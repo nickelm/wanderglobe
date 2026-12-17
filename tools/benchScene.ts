@@ -20,6 +20,7 @@ import { WorldScene } from '../src/render/world/worldScene';
 import { COARSE_RESOLUTION } from '../src/world/coarsePass';
 import { globalMapSampler, terrainEditsFor } from '../src/world/edits';
 import { alignmentCorridors, mouthTerraform } from '../src/world/networks/alignments';
+import { organicSwitchesFromEnv } from '../src/world/networks/organicRoads';
 import type { Alignments } from '../src/world/networks/alignments';
 import { boreHolds, tunnelInteriors, tunnelRecords } from '../src/world/networks/tunnels';
 import type { GlobalWorld } from '../src/world/globalPipeline';
@@ -147,6 +148,7 @@ export async function benchScene(gpu: GpuContext, o: BenchSceneOptions): Promise
           alignments,
           params.seed,
           process.env.CARVE === '0' ? null : (global.geology ?? null),
+          organicSwitchesFromEnv(process.env),
         )
       : [],
     mouths: alignments ? mouthTerraform(alignments) : [],

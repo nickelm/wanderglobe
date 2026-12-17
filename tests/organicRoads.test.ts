@@ -26,7 +26,7 @@ function straight(n: number, step: number, cls: string) {
   const s = new Float64Array(n);
   const lat = 40 * DEG;
   for (let i = 0; i < n; i++) {
-    const d = latLonToDirection(lat, (10 * DEG) + (i * step) / (R * Math.cos(lat)));
+    const d = latLonToDirection(lat, 10 * DEG + (i * step) / (R * Math.cos(lat)));
     points.set([d.x, d.y, d.z], i * 3);
     s[i] = i * step;
   }
@@ -81,9 +81,7 @@ describe('organic roads (WP-2.104a)', () => {
       // The pin's fade adds a little bend of its own over its tens of meters.
       expect(bend).toBeLessThanOrEqual(1.5 * budget);
       // The same seed gives the same offsets; another line its own.
-      expect(Array.from(wobbleOffsets(plan, '1983', R, classOfCode, pin))).toEqual(
-        Array.from(off),
-      );
+      expect(Array.from(wobbleOffsets(plan, '1983', R, classOfCode, pin))).toEqual(Array.from(off));
       const other = wobbleOffsets({ ...plan, line: 8 }, '1983', R, classOfCode, pin);
       expect(Array.from(other)).not.toEqual(Array.from(off));
       // The moved plan keeps its points' count, and its length within a meter per km.

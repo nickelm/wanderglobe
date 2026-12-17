@@ -195,7 +195,6 @@ function spectra(al: Alignments) {
   );
 }
 
-
 /** Per sample of a run: the lateral deviation (m) in each band, and the design's. */
 function bandsOf(run: Run): { plan: Float64Array[]; prof: Float64Array[] } {
   const n = run.z.length;
@@ -293,7 +292,13 @@ function smoothWindows(before: Alignments, after: Alignments) {
       const alo = at - W / 2;
       const ahi = at + W / 2;
       if (alo < edge || ahi + edge > m) continue;
-      const e = (acc[run.key] ??= { n: 0, b: [0, 0, 0], a: [0, 0, 0], bz: [0, 0, 0], az: [0, 0, 0] });
+      const e = (acc[run.key] ??= {
+        n: 0,
+        b: [0, 0, 0],
+        a: [0, 0, 0],
+        bz: [0, 0, 0],
+        az: [0, 0, 0],
+      });
       e.n++;
       for (let k = 0; k < 3; k++) {
         e.b[k]! += rms(bb.plan[k]!, lo, hi);
@@ -320,7 +325,9 @@ function smoothWindows(before: Alignments, after: Alignments) {
 
 function windowsReport(before: Alignments, after: Alignments, say: (s: string) => void) {
   const w = smoothWindows(before, after);
-  say('The before\'s smooth stretches (2 km windows, 20–300 m lateral RMS under 0.3 m), RMS by band 20–60 / 60–300 / 300–1000 m:');
+  say(
+    "The before's smooth stretches (2 km windows, 20–300 m lateral RMS under 0.3 m), RMS by band 20–60 / 60–300 / 300–1000 m:",
+  );
   const f = (x: number[]) => x.map((v) => v.toFixed(3)).join(' / ');
   for (const [k, v] of Object.entries(w))
     say(
@@ -429,5 +436,8 @@ it('measures the organic roads', () => {
     result.profileMs = { before: tBefore, after: tAfter, again };
   }
   writeFileSync(join(outDir, `organic-${seed}-${tag}.md`), lines.join('\n') + '\n');
-  writeFileSync(join(outDir, `organic-${seed}-${tag}.json`), JSON.stringify(result, null, 2) + '\n');
+  writeFileSync(
+    join(outDir, `organic-${seed}-${tag}.json`),
+    JSON.stringify(result, null, 2) + '\n',
+  );
 }, 3_600_000);

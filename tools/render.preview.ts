@@ -216,6 +216,7 @@ import {
   tileSettlements,
 } from '../src/world/gpu/tileSynth';
 import { alignedPoint, alignmentCorridors, mouthTerraform } from '../src/world/networks/alignments';
+import { organicSwitchesFromEnv } from '../src/world/networks/organicRoads';
 import { bridgeRecords } from '../src/render/world/infra/bridgeRecords';
 import { placeRegistry, placesOf, PORTAL_VIEW, portalView, viewPose } from '../src/app/places';
 import { appendReviewPlace, camOf, eyeOf } from '../src/app/reviewPlaces';
@@ -3319,6 +3320,8 @@ it('renders preview views', async () => {
         alignments,
         params.seed,
         process.env.CARVE === '0' ? null : (global.geology ?? null),
+        // The organic roads' surface (WP-2.104a): ORGANIC=0, ROAD_UNDULATION, ROAD_CAMBER, ROAD_WIDTH.
+        organicSwitchesFromEnv(process.env),
       )
     : [];
   // EDITS=0 leaves the corridors and protected channels out, for comparison.

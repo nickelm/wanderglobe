@@ -186,11 +186,7 @@ export interface Sines {
   weight: number[];
 }
 
-export function drawSines(
-  seed: WorldSeed,
-  stream: string,
-  band: readonly [number, number],
-): Sines {
+export function drawSines(seed: WorldSeed, stream: string, band: readonly [number, number]): Sines {
   const r = rng(seed, 'alignment').fork('organic').fork(stream);
   const k: number[] = [];
   const phase: number[] = [];
@@ -370,7 +366,11 @@ export function applyOffsets<T extends WobblePlan & { s: Float64Array; points: F
     }
     const i0 = Math.max(0, i - 1);
     const i1 = Math.min(n - 1, i + 1);
-    t.set(P[i1 * 3]! - P[i0 * 3]!, P[i1 * 3 + 1]! - P[i0 * 3 + 1]!, P[i1 * 3 + 2]! - P[i0 * 3 + 2]!);
+    t.set(
+      P[i1 * 3]! - P[i0 * 3]!,
+      P[i1 * 3 + 1]! - P[i0 * 3 + 1]!,
+      P[i1 * 3 + 2]! - P[i0 * 3 + 2]!,
+    );
     left.copy(p).cross(t);
     const l = left.length();
     if (!(l > 0)) {
@@ -539,7 +539,9 @@ export function roadSection(inp: SectionInput, radius: number): RoadSection | nu
       const m = o.camber.min + (o.camber.max - o.camber.min) * (0.5 + 0.5 * sinesAt(mag, s));
       // A great road keeps level across off its bends, its crown draining it.
       raw[i] =
-        o.camber.max === 0 ? bank * -turn * o.camber.bank : d * ((1 - bank) * m + bank * o.camber.bank);
+        o.camber.max === 0
+          ? bank * -turn * o.camber.bank
+          : d * ((1 - bank) * m + bank * o.camber.bank);
     }
     // Smoothed over the neighbors within 25 m, so a stored point's bend does not jerk it.
     for (let i = 0; i < n; i++) {
@@ -567,7 +569,10 @@ export function roadSection(inp: SectionInput, radius: number): RoadSection | nu
     for (let j = 0; j < UNDULATION_WAVES; j++) {
       const f = w.k[j]! / (2 * Math.PI);
       // Its share of the amplitude, its curvature a·WAVE_CURVE·f² within half the vertical curve.
-      const a = Math.min(o.undulation.amp * w.weight[j]!, UNDULATION_CURVE / (K * WAVE_CURVE * f * f));
+      const a = Math.min(
+        o.undulation.amp * w.weight[j]!,
+        UNDULATION_CURVE / (K * WAVE_CURVE * f * f),
+      );
       waves[3 * j] = f;
       waves[3 * j + 1] = w.phase[j]! / (2 * Math.PI);
       waves[3 * j + 2] = a;
@@ -595,7 +600,8 @@ export function roadSection(inp: SectionInput, radius: number): RoadSection | nu
       for (let i = 0; i + 1 < n; i++) {
         if (!(L[i]! > 0)) continue;
         const room = G - Math.abs(inp.design[i + 1]! - inp.design[i]!) / L[i]!;
-        const need = Math.max(m[i]!, m[i + 1]!) * slope + (Math.abs(m[i + 1]! - m[i]!) / L[i]!) * amp;
+        const need =
+          Math.max(m[i]!, m[i + 1]!) * slope + (Math.abs(m[i + 1]! - m[i]!) / L[i]!) * amp;
         if (need <= room + 1e-12) continue;
         over = true;
         const f = room > 0 ? room / need : 0;
@@ -605,7 +611,7 @@ export function roadSection(inp: SectionInput, radius: number): RoadSection | nu
       if (!over) break;
     }
     // Whatever is still over keeps none, until nothing is (m only falls, so this ends).
-    for (let left = true; left; ) {
+    for (let left = true; left;) {
       left = false;
       for (let i = 0; i + 1 < n; i++) {
         if (!(L[i]! > 0) || (m[i] === 0 && m[i + 1] === 0)) continue;

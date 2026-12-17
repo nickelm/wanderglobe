@@ -31,14 +31,7 @@ import type { TileHeights } from '../tileSurface';
 import type { AlignedLink, LinkPlan } from './link';
 import { classOfCode, crossingDeck, NETWORK, profileLink } from './link';
 import { STRUCTURE } from './alignment';
-import {
-  applyOffsets,
-  maskRuns,
-  pinField,
-  planPins,
-  RAMP,
-  wobbleOffsets,
-} from './organicRoads';
+import { applyOffsets, maskRuns, pinField, planPins, RAMP, wobbleOffsets } from './organicRoads';
 import type { OrganicSwitches } from './organicRoads';
 import { groundCover } from './tileHeights';
 
