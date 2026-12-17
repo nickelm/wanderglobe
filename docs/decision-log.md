@@ -4889,3 +4889,23 @@ Niklas's brief of 2026-12-17 and the proposal written from it (`docs/proposals/g
 **Recommendation.** (a); (c) with (b) of D-726 when the wobble goes on by default.
 
 **Decided** 2026-12-17 (Niklas, at WP-2.104a's sign-off: "It all looks great."). Holds as recommended.
+
+### D-730 · 2026-12-17 · open · The build's cheap checks: which, where, at what cost
+
+**Question** (WP-2.99, P-042's stage 8, D-501, D-510). Which of P-042's checks run in every build the app makes or loads, where do they run, and what may they cost?
+
+**What the code does** (`src/world/networks/worldChecks.ts`, `src/app/main.ts`'s `checkWorld`). The build's last stage, after the scenes and before the build screen closes: the **record's checks** (`recordChecks`: the length of road on the ground over its class's maximum, the length in tunnels over 25%, every portal of every bore with a seam that is closed and of finite loops of three or more vertices) run in a worker of their own (`alignment.worker.ts`, `kind: 'checks'`), the record and the seams copied to it; the **edits' checks** (`editsChecks`: no raise over 1 cm inside a protected channel, sampled every 20 m along every carved segment in a level-12 tile an edit reaches; the bores' hold, 8 m of rock over the crown at every record point on a bore's axis clear of the faces' 60 m ramps; layer 0's record and folding checks; with `?berms=1` the balance of 200 berms evenly through the list within 2%) on the main thread, where the edits live. A failure never stops the build (D-510); the report, a row per check with its measure, value, threshold and its own cost, goes to the debug panel's _Build checks_ and, with `?dev`, to the console; `?checks=0` leaves the stage out (`WORLD_CHECKS.enabled`). The spikes, continuity, materials and the faces' gaps read the drawn tiles and stay in the tools (`tools/edits.report.preview.ts`, `tools/seams.preview.ts`), as P-042's table places them. **Cost** on the tools' machine (a 4-thread Xeon at 2.3 GHz, Node; `tools/worldChecks.preview.ts` on the four seeds and the cold build's `Checks` phase, `tools/timings.preview.ts`): the record's 60 to 100 ms, the edits' 1.4 to 1.6 s, of it the channels' sample 1.37 to 1.58 s (46,000 to 58,000 samples of the edits at about 27 µs each), the cover 5 to 41 ms and layer 0 nothing (no world has a record). The channels' check every 4 m in level-8 tiles, as first written, took 19 to 22 s (1.35 to 1.46 million samples); level 12 and 14 tiles at 4 m still 5 s. The world's output does not change: a cold build of seed 1983 on this branch writes generator 34's record bit for bit.
+
+**Options.** (a) As built: about 1.5 s of the main thread at the end of the build screen, within P-042's 3 s for stage 8. (b) The channels' sample left to the tools (the stack's protection, applied last, holds it by construction): the build's checks then cost about 0.1 s. (c) The channels' check moved to the worker with an excerpt of the edits round the rivers, as the seams' tasks carry theirs (`seamBake.ts`), off the main thread at the excerpt's assembly.
+
+**Recommendation.** (a); (c) if the second shows as a hitch at the end of the build on the G14, (b) if the excerpt costs more than it saves.
+
+### D-731 · 2026-12-17 · open · The tunnels' grade over 25% in the stored record
+
+**Question.** The build's grade check finds the stored record steeper than P-042's 25% in tunnels on every benchmark seed: 128 m on seed 1983 (links 259 and 780), 192 m on seed 4 (link 17), 30 m on seed 7 (link 714) and 20 m on seed 27 (link 190), the steepest 25.07 to 25.15%; and 13 m at 14.05% on the ground on seed 27's link 445 (a mountain road, 14%). Why, and what is done?
+
+**Found.** The profile holds every class's bound a little under its maximum (`GRADE_HOLD`, D-552), because the record keeps fewer points than the plan and its chords across a bend are shorter than the plan's arc; a bore's bound is `TUNNEL_GRADE` itself (`linkProfile`, `Math.max(g, TUNNEL_GRADE)`), so a thinned bore's chords on a curve run up to 0.6% over it: segments of 18 to 30 m on curving bores, 4 to 5 cm more rise than 25% allows. Seed 27's 13 m is a hairpin's chord at the class's held bound, 0.002% past the check's float32 slack. Nothing in play shows it.
+
+**Options.** (a) The bore's bound held by `GRADE_HOLD` too (one line in `profile.ts`), with the next package that bumps `GENERATOR_VERSION` (the bores' profiles change by centimeters; the contract's digests move). (b) The check's tunnel threshold widened by the chord's share (25.2%). (c) Leave it: the report names it.
+
+**Recommendation.** (a) with the next generator bump; until then the check stays at P-042's 25% and names the links.
