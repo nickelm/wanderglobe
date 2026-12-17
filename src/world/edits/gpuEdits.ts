@@ -314,7 +314,7 @@ fn eOrganic(a: u32, fill: f32, cut: f32, sd: f32, s: f32, z: f32, e: f32, r: u32
   let lo = eSmax(e, z - down, eEase(k * jf(a + 1u), down));
   return -eSmax(-lo, -(z + up), eEase(k * jf(a), up));
 }
-// The organic road's lift at p (stack.ts's withSection, organic.ts's sectionLift and
+// The organic road's lift at p (stack.ts's sectionLiftAt, organic.ts's sectionLift and
 // undulationAt, WP-2.104a): the section at the offset across, the undulation times its scale.
 fn eLift(p: vec3f, g: ESeg, o: u32, r: u32) -> f32 {
   let q = r + ${SEG_WORD_SECTION}u;
@@ -343,11 +343,12 @@ fn eLift(p: vec3f, g: ESeg, o: u32, r: u32) -> f32 {
 // A candidate's target (EditStack.spline's targetOf).
 // Detail retention (WP-2.102): the target over the ground so far less the detail it keeps,
 // k = κ H, and k on top.
-fn eTarget(p: vec3f, gIn: ESeg, tk: f32, fill: f32, cut: f32, e: f32, base: f32, o: u32, r: u32) -> f32 {
+fn eTarget(p: vec3f, gIn: ESeg, tk: f32, fill: f32, cut: f32, e: f32, base: f32, o: u32, r: u32, lift: bool) -> f32 {
   var g = gIn;
   if (tk == ${f(TARGET_CODE.profile)}) {
-    // The organic road's surface (stack.ts's withSection, WP-2.104a).
-    g.z += eLift(p, g, o, r);
+    // The organic road's surface (stack.ts's sectionLiftAt, WP-2.104a); the blend's mean
+    // (pass 2) reads the candidates without it.
+    if (lift) { g.z += eLift(p, g, o, r); }
     var k = 0.0;
     if (eHi != 0.0) { k = eKappa(o, g.sd, g.s) * eHi; }
     let eg = e - k;
@@ -496,7 +497,7 @@ fn eSpline(p: vec3f, e: f32, base: f32, o: u32) -> EOut {
     let w = (1.0 - eSmooth(0.0, 1.0, (g.sd - sdMin) / wide)) * max(${f(MEDIAL.floor)}, eGate(p, r, g, -1.0));
     if (w <= 0.0) { continue; }
     w0 += w;
-    t0 += w * eTarget(p, g, tk, fill, cut, e, base, o, r);
+    t0 += w * eTarget(p, g, tk, fill, cut, e, base, o, r, false);
   }
   }
   if (!(w0 > 0.0)) { return EOut(0.0, 0.0, 0.0, 0.0, 0.0); }
@@ -517,7 +518,7 @@ fn eSpline(p: vec3f, e: f32, base: f32, o: u32) -> EOut {
     let r = s0 + k * E_SEG;
     if (eSegSd(p, r) >= sdMin + band + ${f(MEDIAL.spreadMax)}) { continue; }
     let g = eSeg(p, r);
-    let t = eTarget(p, g, tk, fill, cut, e, base, o, r);
+    let t = eTarget(p, g, tk, fill, cut, e, base, o, r, true);
     let own = band + min(${f(MEDIAL.spread)} * abs(t - t0), ${f(MEDIAL.spreadMax)});
     if (g.sd >= sdMin + own) { continue; }
     let w = (1.0 - eSmooth(0.0, 1.0, (g.sd - sdMin) / own)) * max(${f(MEDIAL.floor)}, eGate(p, r, g, own - band));
@@ -786,7 +787,7 @@ fn eSpline(p: vec3f, e: f32, base: f32, o: u32) -> EOut {
           let w = (1.0 - eSmooth(0.0, 1.0, (g.sd - sdMin) / wide)) * max(${f(MEDIAL.floor)}, eGate(p, r, g, -1.0));
           if (!(w <= 0.0)) {
             w0 += w;
-            t0 += w * eTarget(p, g, tk, fill, cut, e, base, o, r);
+            t0 += w * eTarget(p, g, tk, fill, cut, e, base, o, r, false);
           }
         }
       }
@@ -809,7 +810,7 @@ fn eSpline(p: vec3f, e: f32, base: f32, o: u32) -> EOut {
       let r = s0 + k * E_SEG;
       if (!(eSegSd(p, r) >= sdMin + band + ${f(MEDIAL.spreadMax)})) {
         let g = eSeg(p, r);
-        let t = eTarget(p, g, tk, fill, cut, e, base, o, r);
+        let t = eTarget(p, g, tk, fill, cut, e, base, o, r, true);
         let own = band + min(${f(MEDIAL.spread)} * abs(t - t0), ${f(MEDIAL.spreadMax)});
         if (!(g.sd >= sdMin + own)) {
           let w = (1.0 - eSmooth(0.0, 1.0, (g.sd - sdMin) / own)) * max(${f(MEDIAL.floor)}, eGate(p, r, g, own - band));

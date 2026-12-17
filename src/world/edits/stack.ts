@@ -1138,11 +1138,14 @@ export class EditStack {
     const organic = ops[o + OP_SHAPE + 4]! > 0;
     const carve = this.carveScratch;
     const hiBand = this.hiBand;
-    const targetOf = (gIn: Near): number => {
+    // `lift`: the organic road's surface (WP-2.104a), the design lifted by the undulation and the
+    // section at the offset across, the banks starting from the lifted edge. The medial blend's
+    // mean (pass 2) reads the candidates without it: it only widens their bands, and the lift is
+    // a few decimeters (WP-2.104a's cost, D-726).
+    const targetOf = (gIn: Near, lift: boolean): number => {
       if (tk === TARGET_CODE.profile) {
-        // The organic road's surface (WP-2.104a): the design lifted by the undulation and the
-        // section at the offset across; the banks start from the lifted edge.
-        const g = withSection(ops, o, seg, gIn, dir, R);
+        const dz = lift ? sectionLiftAt(ops, o, seg, gIn, dir, R) : 0;
+        const g = dz === 0 ? gIn : { ...gIn, z: gIn.z + dz };
         // Detail retention (WP-2.102): the target over the ground so far less the detail it
         // keeps, k = κ H, and k on top; k = 0 leaves the arithmetic as it was.
         const k = hiBand !== 0 ? retentionAt(ops, o, g.sd, g.s) * hiBand : 0;
@@ -1196,7 +1199,7 @@ export class EditStack {
         Math.max(MEDIAL.floor, gate(seg, s, dir, R, g, -1));
       if (w <= 0) continue;
       w0 += w;
-      t0 += w * targetOf(g);
+      t0 += w * targetOf(g, false);
     }
     if (!(w0 > 0)) return NONE;
     t0 /= w0;
@@ -1212,7 +1215,7 @@ export class EditStack {
       const s = this.pieceSeg[pieces[i]!]!;
       if (segmentSd(seg, s, dir, R) >= sdMin + band + MEDIAL.spreadMax) continue;
       const g = splineNear(seg, s, dir, R);
-      const t = targetOf(g);
+      const t = targetOf(g, true);
       const own = band + Math.min(MEDIAL.spread * Math.abs(t - t0), MEDIAL.spreadMax);
       if (g.sd >= sdMin + own) continue;
       const w =
@@ -1420,25 +1423,24 @@ const EMPTY = new Int32Array(0);
 
 /** The weight of the falloff at signed distance `sd`. */
 /**
- * A profile's candidate with the organic road's surface (WP-2.104a, organic.ts): its design
- * lifted by the undulation (the operator's waves at OP_HEAD times the segment's scale) and by the
- * section's lift at the offset across (`sectionLift`; at the edge for a point beside the
- * formation, so the banks start from the lifted edge). The segment's section all zero and no
- * waves: the candidate as it is.
+ * The organic road's lift (m) over a profile's candidate (WP-2.104a, organic.ts): the undulation
+ * (the operator's waves at OP_HEAD times the segment's scale) and the section's lift at the
+ * offset across (`sectionLift`; at the edge for a point beside the formation, so the banks start
+ * from the lifted edge). 0 where the segment's section is all zero.
  */
-export function withSection(
+export function sectionLiftAt(
   ops: ArrayLike<number>,
   o: number,
   seg: Float64Array,
   g: Near,
   dir: Readonly<Vec3d>,
   R: number,
-): Near {
+): number {
   const q = g.o + SEG_SECTION;
   const nx = seg[q]!;
   const ny = seg[q + 1]!;
   const nz = seg[q + 2]!;
-  if (nx === 0 && ny === 0 && nz === 0) return g;
+  if (nx === 0 && ny === 0 && nz === 0) return 0;
   const a = q + 3;
   const b = a + SECTION_WORDS;
   const c = seg[a]! + (seg[b]! - seg[a]!) * g.t;
@@ -1446,8 +1448,7 @@ export function withSection(
   const m = seg[a + 2]! + (seg[b + 2]! - seg[a + 2]!) * g.t;
   // The offset across: the distance from the chord's plane through the planet's center.
   const x = (dir.x * nx + dir.y * ny + dir.z * nz) * R;
-  const lift = sectionLift(x, g.hw, c, k) + (m !== 0 ? m * undulationAt(ops, o + OP_HEAD, g.s) : 0);
-  return lift === 0 ? g : { ...g, z: g.z + lift };
+  return sectionLift(x, g.hw, c, k) + (m !== 0 ? m * undulationAt(ops, o + OP_HEAD, g.s) : 0);
 }
 
 function falloff(ops: Float64Array, o: number, sd: number): number {

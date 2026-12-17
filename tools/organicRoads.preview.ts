@@ -22,7 +22,13 @@ import { deserialize, serialize } from 'node:v8';
 import { it } from 'vitest';
 import { Vec3d } from '../src/core/vec3d';
 import { STRUCTURE } from '../src/world/networks/alignment';
-import { alignedPoint, alignmentStats, packAlignments } from '../src/world/networks/alignments';
+import {
+  alignedPoint,
+  alignmentCorridors,
+  alignmentStats,
+  packAlignments,
+} from '../src/world/networks/alignments';
+import { SECTION_WORDS, undulationAt } from '../src/world/edits/organic';
 import type { Alignments } from '../src/world/networks/alignments';
 import { CLASS_KEYS, NETWORK, profileLink, UNROUTED } from '../src/world/networks/link';
 import { gradeHistograms } from '../src/world/networks/editChecks';
@@ -134,6 +140,40 @@ function runsOf(al: Alignments): Run[] {
     }
   }
   return out;
+}
+
+/**
+ * The record with the organic surface's lift on its centerline added to the design (the
+ * undulation and a great road's crown, as the edit writes them, WP-2.104a): the measures of the
+ * road as drawn. LIFT=0 measures the stored design alone.
+ */
+function lifted(al: Alignments, seed: string): Alignments {
+  if (env.LIFT === '0') return al;
+  const design = Float32Array.from(al.design);
+  const sw = organicSwitchesFromEnv(env);
+  let moved = 0;
+  for (const c of alignmentCorridors(al, seed, null, sw)) {
+    if (!c.surface || !c.source) continue;
+    const n = c.elevation.length;
+    let st = 0;
+    for (let q = 0; q < n; q++) {
+      if (q > 0)
+        st +=
+          Math.hypot(
+            c.points[q * 3]! - c.points[q * 3 - 3]!,
+            c.points[q * 3 + 1]! - c.points[q * 3 - 2]!,
+            c.points[q * 3 + 2]! - c.points[q * 3 - 1]!,
+          ) * al.radius;
+      const w = q * SECTION_WORDS;
+      const lift =
+        c.surface.section[w + 1]! +
+        c.surface.section[w + 2]! * undulationAt(c.surface.waves, 0, st);
+      design[c.source.first + q] = al.design[c.source.first + q]! + lift;
+      moved = Math.max(moved, Math.abs(lift));
+    }
+  }
+  console.log(`the surface's lift added to the design: up to ${moved.toFixed(2)} m`);
+  return { ...al, design };
 }
 
 /** The bands' energy (RMS, m) of the lateral deviation and of the design, per class. */
@@ -369,7 +409,7 @@ it('measures the organic roads', () => {
     say(`# Organic roads: seed ${seed}, records`);
     result.before = report(deserialize(readFileSync(env.BEFORE)) as Alignments, 'before', say);
     const b = deserialize(readFileSync(env.BEFORE)) as Alignments;
-    const a = deserialize(readFileSync(env.AFTER)) as Alignments;
+    const a = lifted(deserialize(readFileSync(env.AFTER)) as Alignments, seed);
     result.after = report(a, 'after', say);
     result.windows = windowsReport(b, a, say);
   } else {

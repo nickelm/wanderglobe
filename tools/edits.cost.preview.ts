@@ -273,19 +273,68 @@ it('times the edited tiles', async () => {
       }
       return median(ts);
     };
+    // The organic pair timed in turns, each rep's first alternating, so neither gains from
+    // the other's warm caches (the second of two settings timed one after the other ran about
+    // 8% faster on lavapipe).
+    const pairGpu = async (a: TileDetailKernel, b: TileDetailKernel) => {
+      for (const k of [a, b, a, b]) await k.build(key, src, out, 0);
+      const ta: number[] = [];
+      const tb: number[] = [];
+      for (let r = 0; r < 2 * reps; r++) {
+        for (const [k, ts] of r % 2 === 0
+          ? ([
+              [a, ta],
+              [b, tb],
+            ] as const)
+          : ([
+              [b, tb],
+              [a, ta],
+            ] as const)) {
+          const t = performance.now();
+          await k.build(key, src, out, 0);
+          ts.push(performance.now() - t);
+        }
+      }
+      return [median(ta), median(tb)] as const;
+    };
+    const pairCpu = (a: MeshOptions, b: MeshOptions) => {
+      for (const o of [a, b]) buildTileMesh(key, { data, parentData: null }, o);
+      const ta: number[] = [];
+      const tb: number[] = [];
+      for (let r = 0; r < Math.max(2, reps); r++) {
+        for (const [o, ts] of r % 2 === 0
+          ? ([
+              [a, ta],
+              [b, tb],
+            ] as const)
+          : ([
+              [b, tb],
+              [a, ta],
+            ] as const)) {
+          const t = performance.now();
+          buildTileMesh(key, { data, parentData: null }, o);
+          ts.push(performance.now() - t);
+        }
+      }
+      return [median(ta), median(tb)] as const;
+    };
+    const gpuPair = withFlat ? await pairGpu(withEdits, withFlat) : null;
+    const cpuPair = flatEdits
+      ? pairCpu({ ...meshOpts, edits }, { ...meshOpts, edits: flatEdits })
+      : null;
     const row: Row = {
       site,
       tile: tileKeyString(key),
       level: key.level,
       edited,
       bermed: false,
-      gpuEdits: await time(withEdits),
+      gpuEdits: gpuPair ? gpuPair[0] : await time(withEdits),
       gpuBerms: withBerms ? await time(withBerms) : 0,
-      gpuFlat: withFlat ? await time(withFlat) : 0,
+      gpuFlat: gpuPair ? gpuPair[1] : 0,
       gpuPlain: await time(plain),
-      cpuEdits: cpu({ ...meshOpts, edits }),
+      cpuEdits: cpuPair ? cpuPair[0] : cpu({ ...meshOpts, edits }),
       cpuBerms: bermEdits ? cpu({ ...meshOpts, edits: bermEdits }) : 0,
-      cpuFlat: flatEdits ? cpu({ ...meshOpts, edits: flatEdits }) : 0,
+      cpuFlat: cpuPair ? cpuPair[1] : 0,
       cpuPlain: cpu(meshOpts),
     };
     if (bermEdits) {
