@@ -789,6 +789,11 @@ describe('the marks (WP-2.6 part D: paint, clearings, footbridges and fords)', (
     const f = fords[0]!;
     expect(f.span).toBe(8);
     expect(f.line.style).toBe('ford');
+    // The chord's grounds are the walked line's own round the crossing — the
+    // fixture's 200 + 30 sin(i/8) at i = 50, interpolated along it — not
+    // far-flung samples from eight stored points out on the link.
+    const walked = 200 + 30 * Math.sin(50 / 8);
+    for (const g of f.line.ground) expect(Math.abs(g - walked)).toBeLessThan(2.5);
     // The stones ride the water (200) plus their rise across the channel, and
     // the walked ground where that stands above the water — bank to bank.
     for (let i = 0; i < f.line.deck.length; i++)
@@ -817,7 +822,12 @@ describe('the marks (WP-2.6 part D: paint, clearings, footbridges and fords)', (
     const fords = fordRecords(al);
     expect(fords).toHaveLength(1);
     const f = fords[0]!;
-    for (const g of f.line.ground) expect(g).toBeLessThan(300);
+    // The chord's grounds are the walked line's own round the crossing — the
+    // fixture's 200 + 30 sin(i/8) at i = 50, interpolated along it — not
+    // far-flung samples from eight stored points out on the link, so the stones
+    // lie on the path the walker wades.
+    const walked = 200 + 30 * Math.sin(50 / 8);
+    for (const g of f.line.ground) expect(Math.abs(g - walked)).toBeLessThan(2.5);
     let bank = -Infinity;
     for (const g of f.line.ground) bank = Math.max(bank, g);
     for (const d of f.line.deck) expect(d).toBeCloseTo(bank + FORD.wade + FORD.rise, 3);

@@ -238,7 +238,7 @@ export function fordRecords(al: Alignments): FordRecord[] {
     if (al.cls[al.offsets[k]!] !== foot) continue;
     if (width < FORD_MIN_WIDTH || width > CROSSING_TUNING.fordWidth) continue;
     p.set(al.crossings[o + 1]!, al.crossings[o + 2]!, al.crossings[o + 3]!);
-    // The path's nearest stored point, for the chord's bearing: the record's own
+    // The path's nearest stored point, for the chord's direction: the record's own
     // points are thinned too far apart to trace the crossing with.
     const e = al.offsets[k + 1]!;
     let near = al.offsets[k]!;
@@ -258,14 +258,13 @@ export function fordRecords(al: Alignments): FordRecord[] {
     t.normalize();
     // The stored points either side of the crossing, as (meters along the chord
     // from the crossing point, stored ground), in the link's own order: the
-    // chord's samples take the walked line's heights from them. The crossing's
-    // own point is a unit direction, the stored points meters — the crossing
-    // point scaled by `R` puts both in meters for the projection.
-    const pm = new Vec3d(p.x * R, p.y * R, p.z * R);
+    // chord's samples take the walked line's heights from them. Both the
+    // crossing's own point and the stored points are unit directions, so their
+    // difference projected on the chord and scaled by `R` is meters along it.
     const offs: Array<[number, number]> = [];
     for (let i = Math.max(al.offsets[k]!, near - 8); i <= Math.min(e - 1, near + 8); i++) {
       alignedPoint(al, k, i, q);
-      offs.push([q.sub(pm).dot(t), al.ground[i]!]);
+      offs.push([q.sub(p).dot(t) * R, al.ground[i]!]);
     }
     const groundAt = (u: number): number => {
       if (u <= offs[0]![0]!) return offs[0]![1]!;
