@@ -46,7 +46,8 @@
  *
  * Off by night (the sun under `MIN_SUN_ELEVATION`), with the camera high over the ground
  * (`MAX_ALTITUDE`), without tiles, and while `enabled` is false (the URL's `?shadows=off`, the
- * debug panel, the governor's lower tiers and `OFF=shadows` in the benchmarks).
+ * debug panel and `OFF=shadows` in the benchmarks); the quality governor leaves it on at every
+ * tier (D-672).
  */
 import {
   DepthTexture,

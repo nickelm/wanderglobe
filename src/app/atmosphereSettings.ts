@@ -10,9 +10,10 @@
  * automatic quality is on, each of the governor's steps down takes one thing
  * away, soft things first (`governed`):
  *
- *   1. the volumetric quality one level under the panel's choice, and the objects' shadow
- *      map off (WP-2.78, D-361: it draws on the top tier alone),
+ *   1. the volumetric quality one level under the panel's choice,
  *   2. half the particles.
+ *
+ * The objects' shadow map stays on at every tier (D-672, superseding D-361's step).
  *
  * A change of volumetric quality, bloom or grading makes the pipeline build
  * new shader variants, so `applyAtmosphere` then asks the particles and the
