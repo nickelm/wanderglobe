@@ -4840,7 +4840,7 @@ Niklas's brief of 2026-12-17 and the proposal written from it (`docs/proposals/g
 
 **Decided** 2026-12-17 (Niklas, at WP-2.103a's sign-off: "Sign off, park berms"). Holds as recommended.
 
-### D-724 · 2026-12-17 · open · WP-2.104 split: the organic roads first, the bank push and ruts with WP-2.103b
+### D-724 · 2026-12-17 · holds · WP-2.104 split: the organic roads first, the bank push and ruts with WP-2.103b
 
 **Question.** WP-2.104 names the wobble after `fitPlan`, the undulation in the profile's target, camber, width and ruts as targets with the ruts and the crown in the shader from the same function, the bank push in the shoulders, the pin field from the structure records with its fade, and age where D-543 decides. The bank push is layer 0's snowplow, which WP-2.103b holds and which is parked (D-718); ruts as height targets are a few centimeters across a few decimeters, under the finest mesh's 2 m; the shader's crown and ruts read the road's own noise today. Built whole it is two packages.
 
@@ -4850,7 +4850,9 @@ Niklas's brief of 2026-12-17 and the proposal written from it (`docs/proposals/g
 
 **Recommendation.** (a), with (b) folded into WP-2.104b: the shading reads the geometry's normals today, so the crossfall and the crown already show in the light; the shared function matters once the ruts are drawn from it.
 
-### D-725 · 2026-12-17 · open · Where the organic terms live: the wobble in the plan, the surface in the corridor's record
+**Decided** 2026-12-17 (Niklas, at WP-2.104a's sign-off: "It all looks great."). Holds as recommended; WP-2.104b is parked with WP-2.103b.
+
+### D-725 · 2026-12-17 · holds · Where the organic terms live: the wobble in the plan, the surface in the corridor's record
 
 **Question.** D-536 amends D-494: the plan and the profile take the wobble and the undulation. Where does each term go so the two twins agree, the stitching stays exact and the cost stays off the frame?
 
@@ -4860,7 +4862,9 @@ Niklas's brief of 2026-12-17 and the proposal written from it (`docs/proposals/g
 
 **Recommendation.** (a); (b) as the way to bring the wobble back by default if the G14 shows its stored points too dear (D-726).
 
-### D-726 · 2026-12-17 · open · The organic roads' cost and switches
+**Decided** 2026-12-17 (Niklas, at WP-2.104a's sign-off: "It all looks great."). Holds as recommended.
+
+### D-726 · 2026-12-17 · holds · The organic roads' cost and switches
 
 **Question.** Niklas (2026-12-17): the cost is a gate — an edited tile's synthesis against P-043's 3% (D-534), the world's load and the alignment stage before and after on one machine, the work off the frame, a switch for each part, and a part over the bound shipped off by default.
 
@@ -4872,7 +4876,9 @@ Niklas's brief of 2026-12-17 and the proposal written from it (`docs/proposals/g
 
 **Recommendation.** (a) now; (b) if the G14 shows the edited tiles within the bound with it, else (c) in WP-2.104b; (e) if the load's main-thread time matters on the G14.
 
-### D-727 · 2026-12-17 · open · What the wobble changes in a world, and the versions
+**Decided** 2026-12-17 (Niklas, at WP-2.104a's sign-off: "It all looks great."). Holds as recommended: the surface on, the wobble off by default (`?roadWobble=1`).
+
+### D-727 · 2026-12-17 · holds · What the wobble changes in a world, and the versions
 
 **Question.** The wobble moves every road's stored line by up to 1.5 m (a great road's 0.5 m mostly thinned away): what else moves with it, and do `GENERATOR_VERSION` (34) and `ALIGNMENT_VERSION` (11) bump?
 
@@ -4881,3 +4887,5 @@ Niklas's brief of 2026-12-17 and the proposal written from it (`docs/proposals/g
 **Options.** (a) As built. (b) Bump `GENERATOR_VERSION` to 35 for the drawn roads' change (every cached world regenerates whole, the contract's version case fails until Niklas moves the pin). (c) Bump `ALIGNMENT_VERSION` too when the wobble goes on by default.
 
 **Recommendation.** (a); (c) with (b) of D-726 when the wobble goes on by default.
+
+**Decided** 2026-12-17 (Niklas, at WP-2.104a's sign-off: "It all looks great."). Holds as recommended.
