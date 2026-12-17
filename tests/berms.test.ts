@@ -126,6 +126,58 @@ describe('the berms', () => {
     expect(berms.length).toBeGreaterThan(0);
     for (const b of berms) expect(Math.abs(bermBalance(b, R, 0.5).ratio - 1)).toBeLessThan(0.02);
   });
+  it('round a hairpin: no berm turns sharply or doubles back, each in balance, its ends at repose', () => {
+    // In along −y at x = 30, round a half circle of 30 m about the origin, out along +y at −30.
+    const pts: [number, number][] = [];
+    for (let y = 300; y > 0; y -= 10) pts.push([30, y]);
+    for (let a = 0; a <= Math.PI + 1e-9; a += Math.PI / 12)
+      pts.push([30 * Math.cos(a), -30 * Math.sin(a)]);
+    for (let y = 10; y <= 300; y += 10) pts.push([-30, y]);
+    const n = pts.length;
+    const corridor: CorridorEdit = {
+      points: Float64Array.from(
+        pts.flatMap(([x, y]) => {
+          const q = frame.toSphere(x, y);
+          return [q.x, q.y, q.z];
+        }),
+      ),
+      elevation: new Float64Array(n).fill(100),
+      halfWidth: 4,
+      ...CORRIDOR_BANKS,
+      reach: 60,
+      priority: 2,
+      source: { link: 0, first: 0 },
+    };
+    const al = {
+      radius: R,
+      ground: new Float32Array(n).fill(106),
+      side: new Float32Array(n * 2),
+    } as unknown as Alignments;
+    const { berms } = corridorBerms([corridor], al, null, []);
+    expect(berms.length).toBeGreaterThan(0);
+    for (const b of berms) {
+      const m = b.height.length;
+      const xy = Array.from({ length: m }, (_, i) =>
+        frame.toPlane({
+          x: b.points[i * 3]!,
+          y: b.points[i * 3 + 1]!,
+          z: b.points[i * 3 + 2]!,
+        } as never),
+      );
+      let along = 0;
+      const s = [0];
+      for (let i = 1; i < m; i++)
+        s.push((along += Math.hypot(xy[i]![0] - xy[i - 1]![0], xy[i]![1] - xy[i - 1]![1])));
+      for (let i = 1; i + 1 < m; i++) {
+        const [ax, ay] = [xy[i]![0] - xy[i - 1]![0], xy[i]![1] - xy[i - 1]![1]];
+        const [bx, by] = [xy[i + 1]![0] - xy[i]![0], xy[i + 1]![1] - xy[i]![1]];
+        const cos = (ax * bx + ay * by) / Math.hypot(ax, ay) / Math.hypot(bx, by);
+        expect(cos).toBeGreaterThan(Math.cos(BERM.turn) - 1e-9);
+        expect(b.height[i]!).toBeLessThanOrEqual(b.tan[i]! * Math.min(s[i]!, along - s[i]!) + 1e-6);
+      }
+      expect(Math.abs(bermBalance(b, R, 0.5).ratio - 1)).toBeLessThan(0.02);
+    }
+  });
   it('kept clear of a tunnel mouth', () => {
     const { corridor, al } = sideHill(0.4, 3);
     const apex = frame.toSphere(0, 0);

@@ -237,6 +237,11 @@ function maxAlong(v: Float64Array, s: Float64Array, half: number): Float64Array 
   return out;
 }
 
+/** Beyond a corridor's bounding sphere, the farthest a berm's footprint reaches plus its
+ * clearance (m): the bank's longest run, the gap, the widest top and flanks, and BERM.portalClear
+ * with its taper, with room. */
+const NEAR_MOUTH = 1000;
+
 function smooth01(a: number, b: number, x: number): number {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
@@ -347,6 +352,12 @@ export function corridorBerms(
       runSpoil += (spoil[0]![i]! + spoil[1]![i]!) * ds;
     }
     const tanS = smoothAlong(repose, st, BERM.smooth);
+    // The mouths near enough to matter: within the corridor's bounding sphere and a berm's
+    // widest reach beyond it.
+    const centre = pts[n >> 1]!;
+    let span = 0;
+    for (let i = 0; i < n; i++) span = Math.max(span, pts[i]!.distanceTo(centre) * R);
+    const near = apexes.filter((a) => a.distanceTo(centre) * R < span + NEAR_MOUTH);
     let runCast = 0;
     for (let side = 0; side < 2; side++) {
       const sign = side === 0 ? 1 : -1;
@@ -381,7 +392,7 @@ export function corridorBerms(
       for (let i = 0; i < n; i++) {
         let keep = smooth01(0, BERM.taper, st[i]!) * smooth01(0, BERM.taper, total - st[i]!);
         const width = off[i]! + T[i]! + ((1 + BERM_SHAPE.round) * H[i]!) / tan[i]!;
-        for (const a of apexes) {
+        for (const a of near) {
           const d = pts[i]!.distanceTo(a) * R - width;
           if (d < BERM.portalClear + BERM.taper)
             keep *= smooth01(BERM.portalClear, BERM.portalClear + BERM.taper, d);
@@ -408,6 +419,8 @@ export function corridorBerms(
       // changing fast) is cut there and laid out again (BERM.turn).
       const side_: BermEdit[] = [];
       let sideCast = 0;
+      // A run laid out whole is not laid out again in the next pass (its spoil is unchanged).
+      const laid = new Map<number, BermEdit>();
       for (let pass = 0; pass < 6; pass++) {
         side_.length = 0;
         sideCast = 0;
@@ -422,7 +435,11 @@ export function corridorBerms(
           while (j < n && A[j]! >= BERM.minArea) j++;
           const a = Math.max(0, i - 1);
           const b = Math.min(n - 1, j);
-          if (st[b]! - st[a]! >= BERM.minRun && b - a >= 2) {
+          const before = laid.get(a * (n + 1) + b);
+          if (before) {
+            side_.push(before);
+            sideCast += before.volume;
+          } else if (st[b]! - st[a]! >= BERM.minRun && b - a >= 2) {
             const m = b - a + 1;
             const points = new Float64Array(m * 3);
             const height = new Float64Array(m);
@@ -521,7 +538,7 @@ export function corridorBerms(
             let rock = RockKind.None as number;
             let best = -1;
             for (const [kind, v] of rockVol) if (v > best) [best, rock] = [v, kind];
-            side_.push({
+            const berm: BermEdit = {
               points,
               height,
               top,
@@ -532,7 +549,9 @@ export function corridorBerms(
               spoil: spoilOf,
               rock,
               source: { link: c.source.link, first: c.source.first + a, side: sign as 1 | -1 },
-            });
+            };
+            laid.set(a * (n + 1) + b, berm);
+            side_.push(berm);
             sideCast += volume;
           }
           i = j;
