@@ -89,8 +89,8 @@ type FrozenInput = Pick<
   | 'lithology'
 >;
 
-/** The generator version the digests were taken at (WP-2.110d; 32 at WP-2.111, D-668, the digests unchanged). */
-const PINNED_VERSION = 32;
+/** The generator version the digests were taken at (WP-2.110d; 32 at WP-2.111, D-668, 34 at WP-2.112b, D-671, the digests unchanged). */
+const PINNED_VERSION = 34;
 
 /**
  * The pinned digests, taken 2026-12-15 at `PINNED_VERSION`. They move only
