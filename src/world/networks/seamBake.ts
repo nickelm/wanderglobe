@@ -165,7 +165,7 @@ export function portalTraceTiles(t: TunnelRecord, end: 0 | 1, R: number): TileKe
 /**
  * The edits' excerpt for tiles `keys` (level `STACK_INDEX_LEVEL`): the corridors, mouths and
  * bores whose pieces reach any of them, by their indices in the lists `edits` was built from
- * (`mouths` and `bores` those lists), each list in its own order.
+ * (`mouths` and `bores` those lists), each list in its own order; the roads' berms left out.
  */
 export function editsExcerpt(
   edits: TerrainEdits,
@@ -184,6 +184,9 @@ export function editsExcerpt(
       if (src.kind === 'road' || src.kind === 'mouth') roads.add(src.ref);
       else if (src.kind === 'terraform') cones.add(src.ref);
       else if (src.kind === 'hold') holds.add(src.ref);
+      // The roads' berms keep 45 m off every apex (berms.ts's `portalClear`), past any seam's
+      // reach, so the seams are traced without them, the same with the berms on or off.
+      else if (src.kind === 'berm') continue;
       else throw new Error(`editsExcerpt: an operator of kind ${src.kind} has no list here`);
     }
   }
