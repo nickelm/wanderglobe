@@ -4464,7 +4464,7 @@ Of the four seeds' 174, 180, 174 and 177 road crossings, 51, 64, 69 and 49 decks
 
 **Decided** 2026-12-16 (Niklas, at WP-2.111's sign-off). Holds as recommended: `PINNED_VERSION` 32 with the digests unchanged (ee7ac38).
 
-### D-669 · 2026-12-16 · open · The roads route over the drawn ground's level-6 data, without the render detail
+### D-669 · 2026-12-16 · holds · The roads route over the drawn ground's level-6 data, without the render detail
 
 **Question.** D-667 (WP-2.112): the router chooses a road's line over the drawn ground instead of the level-5 relief. With the render detail's octaves (100 and 50 m, a few meters) or over the level-6 data alone? And the paths?
 
@@ -4493,7 +4493,9 @@ The stage alone on lavapipe (seed 1983, roads only, one core, `tools/out/wp2112/
 
 _Measured 2026-12-17 on the G14 (Niklas), seed 1983 at generator 33:_ the alignment 7,344 links, 45,204 km in 65.0 s on 8 workers against 61.3 s at generator 32 (WP-2.111), +6%; the roads' data tiles 19.4 s, routing not overlapped 19.1 s, the paths' level-5 tiles 16.8 s; the seams 80 of 80 portals in 3.5 s; the world in 119.7 s against 120.4 s.
 
-### D-670 · 2026-12-16 · open · Valley bridges on climbs steeper than the class, and seed 27's hanging lake
+**Decided** 2026-12-17 (Niklas, at the sign-off of WP-2.112 and WP-2.112b: "It looks great. Accept your decisions."). Holds as recommended.
+
+### D-670 · 2026-12-16 · holds · Valley bridges on climbs steeper than the class, and seed 27's hanging lake
 
 **Question.** WP-2.112 leaves more valley bridges that D-660's measure calls unwarranted (28 before; 67 with the data alone, 61 with the detail), and a few long ones: seed 1983's link 259 (9.7 km, 173 m high), seed 7's link 483 (6.0 km, 146 m), seed 4's link 30 (1.9 km, 46 m). What are they, and what is done about them?
 
@@ -4524,7 +4526,9 @@ _Amended 2026-12-17_ (WP-2.112b, generator 34; Niklas, 2026-12-17: "Build fixes 
 
 The three links: seed 1983's link 259 (the forced piece, its route unchanged by the check) keeps its 33.8 km, its arches from 10.0 km and 173 m high to one run of 537 m and 46 m, its bores from 2.6 to 4.4 km; seed 4's link 30 goes by the mountain class over its climb, 159.7 → 151.9 km, its arches from 2.9 km (1.9 km and 46 m high in one run) to two of 25 m, its bores from 2.8 to 0.2 km; seed 7's link 483 goes by the mountain class from its anchor, 76.4 → 68.4 km, its 6.0 km of arches 146 m high gone with none left. Seed 27's link 206 (1.8 km of arches) is gone the same way (68.3 → 58.4 km); its link 693, the hanging lake (3.4 km, 146 m high, deck-lifted), is the one viaduct of a kilometer or more left on the four seeds, for (c). No road on the ground is steeper than its class's maximum. **Cost** (seed 1983 on lavapipe, before and after side by side from the cache, one core each): the routing 372.1 → 450.8 s (×1.21), the profile and structures 10.2 → 10.0 s, the ground and profile 18.7 → 18.3 s, the stage 619.6 → 689.8 s (×1.11); the routing and profile together ×1.21. **Seams** (seed 1983): 78 portals of 39 tunnels, all closed with every vertex within 1 cm of the surface and the cutter (2 µm and 9 µm at worst); the drawn ground of level 12 at the seams' vertices a median 0.41 m off (0.44 at generator 33), 8.66 m at the worst portal (portal 31, a steep face; the next 2.65 m; 2.05 m at generator 33). The unwarranted bridges left are D-674's, the fallback class's part D-673's.
 
-### D-671 · 2026-12-16 · open · The frozen contract's pinned version at generator 33
+**Decided** 2026-12-17 (Niklas, at the sign-off of WP-2.112 and WP-2.112b: "It looks great. Accept your decisions."). Holds as recommended.
+
+### D-671 · 2026-12-16 · holds · The frozen contract's pinned version at generator 33
 
 **Question.** WP-2.112 bumps `GENERATOR_VERSION` to 33 (every road's plan, profile and structures change, and the seams with them). `tests/contract.test.ts` pins its digests at 32 (D-668) and fails its version case on a bump. Does the pin move?
 
@@ -4536,13 +4540,15 @@ The three links: seed 1983's link 259 (the forced piece, its route unchanged by 
 
 _Amended 2026-12-17_ (WP-2.112b): generator 34, which changes only the roads again; the version case fails at 34 against the pin of 32, the other five cases pass with the digests unchanged. (a) would pin 34.
 
+**Decided** 2026-12-17 (Niklas, at the sign-off of WP-2.112 and WP-2.112b: "It looks great. Accept your decisions."). Holds as recommended. `PINNED_VERSION` 34 with the digests unchanged.
+
 ### D-672 · 2026-12-16 · holds · The objects' shadows at every tier of the quality governor
 
 **Question** (Niklas, 2026-12-16, at WP-2.111's sign-off): the trees' and objects' shadows seemed gone in the app. **Found** (a diagnosis on `main` at ba24c14): no commit removed them; the headless renders draw them as before WP-2.82, and D-422's vertex light has one caller, the tunnel's mouth light. D-361 turned the objects' shadow map off at the quality governor's first step down, while the panel's _Object shadows_ stayed ticked. On 2026-12-08 the G14's walk took 14.9 ms and the governor stayed on its top tier; since 2026-12-09 the paths' worlds carry three times the mesh trees and more grass (D-413: the walk 26.0 ms, the saga 35.8 ms), so heavy views such as dense forest step the governor down, and a stepped level needs 10 s of headroom to climb back. The benchmarks pin the governor off and kept drawing the shadows.
 
 **Decided** 2026-12-16 (Niklas: "Keep shadows always"), D-361's option (c): the objects' shadows stay on at every tier of the governor, about 0.6 to 1.0 ms on the G14 as measured 2026-12-08 (D-364's 1.0 ms budget), and the governor's other levers (the volumetrics, the particles, the render scale) carry the load. Not measured on the heavier paths since; the pass draws more casters in dense forest. `governorStatus` no longer names the shadows.
 
-### D-673 · 2026-12-17 · open · A road piece the deficit check sends to its fallback class
+### D-673 · 2026-12-17 · holds · A road piece the deficit check sends to its fallback class
 
 **Question.** WP-2.112b's deficit check (D-670's amendment) routes a road piece again where its first line holds more than 25 m of deficit at its class's grade: with `maxOver` 1.5, then by the next class of its fallback list. Most of the pieces it replaces go to the fallback class, which for a great road and a cart road is the mountain class (14%, curves down to 12 m), so more of the great roads run as mountain roads over their climbs. Is that the right answer, and are the check's figures?
 
@@ -4552,7 +4558,11 @@ _Amended 2026-12-17_ (WP-2.112b): generator 34, which changes only the roads aga
 
 **Recommendation.** (a): the mountain class is what the fallback list is for, and the climbs are the land's; (c) if the great roads' switchbacks read wrong in play.
 
-### D-674 · 2026-12-17 · open · The arches D-660's measure still calls unwarranted at generator 34
+**Decided** 2026-12-17 (Niklas, at the sign-off of WP-2.112 and WP-2.112b: "It looks great. Accept your decisions."). Holds as recommended.
+
+_Measured 2026-12-17 on the G14 (Niklas), seed 1983 at generator 34:_ the alignment 7,344 links, 45,099 km in 96.1 s on 8 workers against 65.0 s at generator 33 (+48%, where lavapipe measured the stage ×1.11): routing not overlapped 39.0 s (19.1), the roads' data tiles 25.9 s (19.4), the paths' level-5 tiles 18.9 s (16.8), the river lookups 12.3 s (9.7), the profile in the workers 11.1 s (7.0); the seams 78 of 78 portals in 4.6 s; the world in 150.3 s against 119.7 s. A known gap.
+
+### D-674 · 2026-12-17 · holds · The arches D-660's measure still calls unwarranted at generator 34
 
 **Question.** WP-2.112b's done-when asks for the unwarranted valley bridges back to generator 32's 28 on the four seeds, or explained. Generator 34 has 45 (9, 15, 19 and 2; 67 at generator 33). What are they?
 
@@ -4561,6 +4571,8 @@ _Amended 2026-12-17_ (WP-2.112b): generator 34, which changes only the roads aga
 **Options.** (a) Accept them as embankments on arches at the class's grade, and read D-660's measure with the deficit beside it. (b) The check on the fitted plan instead of the corner line, or a lower limit (15 m): more pieces routed again, more of them by the fallback class. (c) D-673's (c), the sustained excess priced in the search.
 
 **Recommendation.** (a) now; (b) or (c) if they read badly in play, with `junction0` (Known Gaps).
+
+**Decided** 2026-12-17 (Niklas, at the sign-off of WP-2.112 and WP-2.112b: "It looks great. Accept your decisions."). Holds as recommended.
 
 ### D-675 · 2026-12-17 · holds · The edits' heights relative to the anchor's ground (WP-2.113)
 
