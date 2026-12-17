@@ -56,6 +56,7 @@ import {
 } from '../src/world/networks/link';
 import type { LinkPlan } from '../src/world/networks/link';
 import { linkTasks } from '../src/world/networks/tasks';
+import { organicSwitchesFromEnv } from '../src/world/networks/organicRoads';
 import { linkSides, softHeight } from '../src/world/networks/sides';
 import { groundCover, tileHeightSampler } from '../src/world/networks/tileHeights';
 import {
@@ -63,7 +64,7 @@ import {
   drawnLakeSampler,
   drawnRouterGround,
   drawnTileOf,
-  regroundPlan,
+  organicProfile,
   renderDetailNoise,
   ROUTER_GROUND,
 } from '../src/world/networks/fineGround';
@@ -123,6 +124,8 @@ it('aligns the network of a world', async () => {
   const planMs = new Map<number, number>();
   const byTask = new Map(tasks.map((t) => [t.id, t]));
   const detail = renderDetailNoise(params.seed);
+  const organic = organicSwitchesFromEnv(env);
+  console.log(`organic roads (WP-2.104a): wobble ${organic.wobble ? 'on' : 'off'}`);
   const plans: LinkPlan[] = [];
   const rows: string[] = [];
   let index = null as RiverIndex | null;
@@ -217,6 +220,7 @@ it('aligns the network of a world', async () => {
         // ROUTER_GROUND=1: the profile reads the router's level-5 ground, as generator 27 did.
         let plan = planIn;
         let groundMs = 0;
+        let organicLink: ReturnType<typeof profileLink> | null = null;
         if (env.ROUTER_GROUND !== '1') {
           const ground = drawnGroundSampler(
             new Map(tiles.map(([k, t]) => [k, t.height])),
@@ -225,12 +229,22 @@ it('aligns the network of a world', async () => {
             // PROFILE_DETAIL=0: the level-6 data alone, without the render detail (D-560).
             env.PROFILE_DETAIL === '0' ? [] : undefined,
           );
-          plan = regroundPlan(planIn, ground.height, drawnLakeSampler(new Map(tiles)));
-          groundMs = performance.now() - t0;
+          // The organic roads' wobble (WP-2.104a): ROAD_WOBBLE=0 or ORGANIC=0 keeps the plan.
+          const got = organicProfile(
+            planIn,
+            ground.height,
+            drawnLakeSampler(new Map(tiles)),
+            R,
+            params.seed,
+            organic,
+          );
+          plan = got.plan;
+          organicLink = got.link;
+          groundMs = performance.now() - t0 - (got.link.profileMs ?? 0);
           missing += ground.missing();
         }
         if (env.PLANS) plans.push(plan);
-        const profiled = profileLink(plan, R);
+        const profiled = organicLink ?? profileLink(plan, R);
         // The ground beside the road (WP-2.103), as the workers read it.
         const s0 = performance.now();
         const link = {

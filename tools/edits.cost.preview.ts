@@ -12,7 +12,10 @@
  *   cutting), PER_KIND (3: sites of each kind), REPS (5: timed builds per tile and setting),
  *   OUT (tools/out/wp292), TAG (a label: before, after), CARVE=0 (the plain banks), BERMS=0
  *   (without the third setting: the edits with the roads' berms, WP-2.103, timed beside the
- *   others in the same run).
+ *   others in the same run), ORGANIC_COST=0 (without the fourth: the edits with the organic
+ *   roads' surface switched off, WP-2.104a, from BASE, a second record, by default ALIGNMENTS,
+ *   timed beside the others in the same run); ORGANIC, ROAD_UNDULATION, ROAD_CAMBER, ROAD_WIDTH
+ *   set the first setting's organic switches.
  *
  * Output: OUT/edits-cost-<seed>-<TAG>.json and a table on the log.
  */
@@ -32,6 +35,7 @@ import { TilePagePool, TileSamplePool } from '../src/world/gpu/tilePages';
 import { alignmentCorridors, mouthTerraform } from '../src/world/networks/alignments';
 import type { Alignments } from '../src/world/networks/alignments';
 import { alignmentBerms, bermLine } from '../src/world/networks/berms';
+import { organicSwitchesFromEnv } from '../src/world/networks/organicRoads';
 import { boreHolds, tunnelInteriors, tunnelRecords } from '../src/world/networks/tunnels';
 import { DEFAULT_GLOBAL_RESOLUTION, DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { RiverIndex } from '../src/world/riverIndex';
@@ -101,7 +105,8 @@ it('times the edited tiles', async () => {
   const t0 = performance.now();
   // The banks carved by the ground as the app has them (CARVE=0: the plain runs).
   const geology = env.CARVE === '0' ? null : (global.geology ?? null);
-  const corridors = alignmentCorridors(al, params.seed, geology);
+  const organic = organicSwitchesFromEnv(env);
+  const corridors = alignmentCorridors(al, params.seed, geology, organic);
   const parts = {
     radius: R,
     channels: riverIndex,
@@ -121,6 +126,29 @@ it('times the edited tiles', async () => {
   const bermMs = performance.now() - t1;
   if (berms)
     say(`${bermLine(berms.stats)}; the edits with them assembled in ${bermMs.toFixed(0)} ms`);
+  // The same tiles with the organic roads' surface off (WP-2.104a), from BASE's record (the
+  // plans before the wobble) or this one; ORGANIC_COST=0 leaves the fourth setting out.
+  const t2 = performance.now();
+  const base = env.BASE ? (deserialize(readFileSync(env.BASE)) as Alignments) : al;
+  const flatEdits =
+    env.ORGANIC_COST === '0'
+      ? null
+      : terrainEditsFor({
+          ...parts,
+          corridors: alignmentCorridors(base, params.seed, geology, {
+            undulation: false,
+            camber: false,
+            width: false,
+          }),
+          mouths: mouthTerraform(base),
+          bores: boreHolds(tunnelRecords(base)),
+          interiors: tunnelInteriors(tunnelRecords(base), R),
+        });
+  const flatMs = performance.now() - t2;
+  if (flatEdits)
+    say(
+      `organic ${JSON.stringify(organic)}; the edits without the surface${env.BASE ? ' from BASE' : ''} assembled in ${flatMs.toFixed(0)} ms`,
+    );
 
   const sitesFile = env.SITES ?? join(import.meta.dirname!, 'bench', 'edits.json');
   const file = JSON.parse(readFileSync(sitesFile, 'utf8')) as {
@@ -177,6 +205,9 @@ it('times the edited tiles', async () => {
   const withBerms = bermEdits
     ? new TileDetailKernel(global.grid.gpu, samples, pages, { ...kernelOpts, edits: bermEdits })
     : null;
+  const withFlat = flatEdits
+    ? new TileDetailKernel(global.grid.gpu, samples, pages, { ...kernelOpts, edits: flatEdits })
+    : null;
   const out = global.grid.gpu.storage(SLOT_BYTES, 'cost.slot');
 
   interface Row {
@@ -189,6 +220,9 @@ it('times the edited tiles', async () => {
     gpuBerms: number;
     cpuBerms: number;
     gpuEdits: number;
+    /** The times with the organic surface off (0 without ORGANIC_COST). */
+    gpuFlat: number;
+    cpuFlat: number;
     gpuPlain: number;
     cpuEdits: number;
     cpuPlain: number;
@@ -247,9 +281,11 @@ it('times the edited tiles', async () => {
       bermed: false,
       gpuEdits: await time(withEdits),
       gpuBerms: withBerms ? await time(withBerms) : 0,
+      gpuFlat: withFlat ? await time(withFlat) : 0,
       gpuPlain: await time(plain),
       cpuEdits: cpu({ ...meshOpts, edits }),
       cpuBerms: bermEdits ? cpu({ ...meshOpts, edits: bermEdits }) : 0,
+      cpuFlat: flatEdits ? cpu({ ...meshOpts, edits: flatEdits }) : 0,
       cpuPlain: cpu(meshOpts),
     };
     if (bermEdits) {
@@ -266,8 +302,10 @@ it('times the edited tiles', async () => {
       `${site} ${row.tile} L${row.level}${edited ? '' : ' (no edits)'}${row.bermed ? ' (berms)' : ''}: ` +
         `GPU ${row.gpuEdits.toFixed(1)} / ${row.gpuPlain.toFixed(1)} ms` +
         (withBerms ? `, with the berms ${row.gpuBerms.toFixed(1)} ms` : '') +
+        (withFlat ? `, organic off ${row.gpuFlat.toFixed(1)} ms` : '') +
         `, CPU ${row.cpuEdits.toFixed(1)} / ${row.cpuPlain.toFixed(1)} ms` +
-        (bermEdits ? `, with the berms ${row.cpuBerms.toFixed(1)} ms` : ''),
+        (bermEdits ? `, with the berms ${row.cpuBerms.toFixed(1)} ms` : '') +
+        (flatEdits ? `, organic off ${row.cpuFlat.toFixed(1)} ms` : ''),
     );
   }
   void loaded;
@@ -275,6 +313,7 @@ it('times the edited tiles', async () => {
   withEdits.dispose();
   plain.dispose();
   withBerms?.dispose();
+  withFlat?.dispose();
 
   const ed = rows.filter((r) => r.edited);
   const sum = (f: (r: Row) => number) => ed.reduce((s, r) => s + f(r), 0);
@@ -291,6 +330,9 @@ it('times the edited tiles', async () => {
     cpuBermsMs: sum((r) => r.cpuBerms),
     gpuEditsBermedMs: ed.filter((r) => r.bermed).reduce((s, r) => s + r.gpuEdits, 0),
     gpuBermsBermedMs: ed.filter((r) => r.bermed).reduce((s, r) => s + r.gpuBerms, 0),
+    flatAssemblyMs: Math.round(flatMs),
+    gpuFlatMs: sum((r) => r.gpuFlat),
+    cpuFlatMs: sum((r) => r.cpuFlat),
     gpuEditsMs: sum((r) => r.gpuEdits),
     gpuPlainMs: sum((r) => r.gpuPlain),
     cpuEditsMs: sum((r) => r.cpuEdits),
@@ -304,6 +346,8 @@ it('times the edited tiles', async () => {
             tiles: at.length,
             gpuEdits: at.reduce((s, r) => s + r.gpuEdits, 0),
             gpuPlain: at.reduce((s, r) => s + r.gpuPlain, 0),
+            gpuFlat: at.reduce((s, r) => s + r.gpuFlat, 0),
+            cpuFlat: at.reduce((s, r) => s + r.cpuFlat, 0),
             cpuEdits: at.reduce((s, r) => s + r.cpuEdits, 0),
             cpuPlain: at.reduce((s, r) => s + r.cpuPlain, 0),
           },
@@ -312,7 +356,10 @@ it('times the edited tiles', async () => {
     ),
   };
   say(
-    `edited tiles ${ed.length} of ${rows.length}: GPU ${summary.gpuEditsMs.toFixed(0)} ms with edits, ${summary.gpuPlainMs.toFixed(0)} ms without; CPU ${summary.cpuEditsMs.toFixed(0)} / ${summary.cpuPlainMs.toFixed(0)} ms`,
+    `edited tiles ${ed.length} of ${rows.length}: GPU ${summary.gpuEditsMs.toFixed(0)} ms with edits, ${summary.gpuPlainMs.toFixed(0)} ms without; CPU ${summary.cpuEditsMs.toFixed(0)} / ${summary.cpuPlainMs.toFixed(0)} ms` +
+      (flatEdits
+        ? `; organic off GPU ${summary.gpuFlatMs.toFixed(0)} ms, CPU ${summary.cpuFlatMs.toFixed(0)} ms`
+        : ''),
   );
   writeFileSync(
     join(outDir, `edits-cost-${seed}-${tag}.json`),

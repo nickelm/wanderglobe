@@ -132,6 +132,7 @@ import {
   mouthTerraform,
 } from '../world/networks/alignments';
 import { nameArches } from '../world/names';
+import { ORGANIC_SWITCHES, organicSwitches } from '../world/networks/organicRoads';
 import type { Alignments } from '../world/networks/alignments';
 import { alignmentBerms, bermLine, bermsWanted } from '../world/networks/berms';
 import { AlignmentCancelled, buildAlignments } from '../world/networks/build';
@@ -294,6 +295,11 @@ async function main(): Promise<void> {
     return;
   }
   const query = new URLSearchParams(location.search);
+  // The organic roads' parts (WP-2.104a, D-724): `?organic=0` switches them all off,
+  // `?roadWobble=0`, `?roadUndulation=0`, `?roadCamber=0` and `?roadWidth=0` one each.
+  const organic = organicSwitches((k) =>
+    query.get(k === 'all' ? 'organic' : 'road' + k[0]!.toUpperCase() + k.slice(1)),
+  );
   // A software adapter cannot generate the world (the tab hangs and eats memory): the app
   // does not start on one unasked.
   void logAdapters(probe.adapter);
@@ -1286,6 +1292,7 @@ async function main(): Promise<void> {
         wanted >= 1
           ? new AlignmentPool(params.radius, params.seed, Math.min(wanted, 64))
           : new AlignmentPool(params.radius, params.seed);
+      pool.wobble = organic.wobble;
       alignWorkers = pool.size;
       alignService.synthMs = 0;
       alignService.groundSynthMs = 0;
@@ -1339,6 +1346,7 @@ async function main(): Promise<void> {
         alignService.groundMs = pool.groundMs;
         alignService.profileMs = pool.profileMs;
         alignService.slowestMs = pool.slowestMs;
+        al.wobble = pool.wobble;
         const m = matchBridges(al, { road: gw.graph.bridges });
         const s = alignmentStats(al);
         console.info(
@@ -1387,6 +1395,7 @@ async function main(): Promise<void> {
             alignments,
             params.seed,
             query.get('carve') === '0' ? null : (geology ?? null),
+            organic,
           )
         : [];
       // The roads' berms (WP-2.103): the spoil of their cuts cast beside them; off by default
@@ -1477,7 +1486,12 @@ async function main(): Promise<void> {
       }
       const R = params.radius;
       const records = tunnelRecords(alignments);
-      const plain = query.get('carve') === '0';
+      // The stored seams were traced on the default edits: other organic switches trace anew.
+      const plain =
+        query.get('carve') === '0' ||
+        (['undulation', 'camber', 'width'] as const).some(
+          (k) => organic[k] !== ORGANIC_SWITCHES[k],
+        );
       let seams: Seam[];
       let store: StoredSeams | null = null;
       if (
@@ -1792,7 +1806,10 @@ async function main(): Promise<void> {
           terrainOf(restored, params, graphWorld, stored.tectonic),
         );
         const current =
-          stored.alignments?.version === ALIGNMENT_VERSION ? stored.alignments : undefined;
+          stored.alignments?.version === ALIGNMENT_VERSION &&
+          (stored.alignments.wobble ?? true) === organic.wobble
+            ? stored.alignments
+            : undefined;
         if (current) buildScreen.done(1, 'stored with the world');
         const alignments = current ?? (await alignNetworks(graphWorld, params, terrain, 1));
         if (token !== generation) return;
