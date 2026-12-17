@@ -164,6 +164,7 @@ export async function benchScene(gpu: GpuContext, o: BenchSceneOptions): Promise
     rivers: riverIndex,
     infra,
     edits,
+    anchorGround: globalMapSampler(global.height, global.n),
     zoneShift: global.finish.zones ? makeZoneShift(global.finish.zones, global.n) : undefined,
   });
   scene.setInfrastructure(infra);

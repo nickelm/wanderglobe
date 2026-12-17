@@ -17,7 +17,7 @@ import { rng } from '../src/core/rng';
 import { tileKey, tileKeyString } from '../src/core/tiles';
 import type { CubeFace } from '../src/core/coords';
 import { COARSE_RESOLUTION } from '../src/world/coarsePass';
-import { terrainEditsFor } from '../src/world/edits';
+import { terrainEditsFor, globalMapSampler } from '../src/world/edits';
 import { blockOf, patchBlocks, SETTLE } from '../src/world/edits/settle';
 import { encodePages } from '../src/world/edits/residual';
 import { TileSynthesizer } from '../src/world/gpu/tileSynth';
@@ -145,6 +145,7 @@ it(
       al,
       holes,
       params,
+      globalMapSampler(global.height, global.n),
       null,
       0,
       () => {},
@@ -161,6 +162,7 @@ it(
       al,
       holes,
       params,
+      globalMapSampler(global.height, global.n),
       null,
       0,
       say,

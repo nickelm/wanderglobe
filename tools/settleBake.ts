@@ -30,6 +30,8 @@ export async function settleAround(
   al: Alignments,
   openings: Openings | null,
   params: { seed: WorldSeed; radius: number; reliefScale: number },
+  /** The ground at an anchor (m, the global height field's bilinear): the edits' heights' zero (D-675). */
+  ground: (d: Readonly<Vec3d>) => number,
   centers: readonly Readonly<Vec3d>[] | null,
   half: number,
   log: (line: string) => void = () => {},
@@ -58,6 +60,7 @@ export async function settleAround(
     reliefScale: params.reliefScale,
     detail: new Noise3(rng(params.seed, 'render-detail')),
     edits,
+    anchorGround: ground,
     octaves: (level) => renderDetailOctaves(level, R).length,
   });
   try {

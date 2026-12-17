@@ -28,7 +28,7 @@ import { rng } from '../src/core/rng';
 import { neighborTile, tileForDirection, tileKey, tileKeyString } from '../src/core/tiles';
 import type { TileKey } from '../src/core/tiles';
 import { COARSE_RESOLUTION } from '../src/world/coarsePass';
-import { terrainEditsFor } from '../src/world/edits';
+import { globalMapSampler, terrainEditsFor } from '../src/world/edits';
 import { TileSynthesizer } from '../src/world/gpu/tileSynth';
 import { TilePagePool, TileSamplePool } from '../src/world/gpu/tilePages';
 import { alignmentCorridors, mouthTerraform } from '../src/world/networks/alignments';
@@ -150,6 +150,7 @@ it('counts the detail kernel’s edit work per job', async () => {
       octaves: (level: number) => renderDetailOctaves(level, R).length,
       geology: global.geology,
       edits,
+      anchorGround: globalMapSampler(global.height, global.n),
     };
 
     // The tiles: round the sites, and every edited tile of levels 5 and 6.

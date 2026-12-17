@@ -279,6 +279,7 @@ it(
         al,
         holes,
         params,
+        globalMapSampler(global.height, global.n),
         wins.map((w) => w.center),
         half + 40,
         say,
