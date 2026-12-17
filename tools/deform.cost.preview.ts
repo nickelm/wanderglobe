@@ -21,7 +21,7 @@ import { Noise3 } from '../src/core/noise';
 import { rng } from '../src/core/rng';
 import { tileForDirection, tileKeyString } from '../src/core/tiles';
 import type { Vec3d } from '../src/core/vec3d';
-import { offsetPoint, TerrainEdits } from '../src/world/edits';
+import { offsetPoint, globalMapSampler, TerrainEdits } from '../src/world/edits';
 import type { TerrainEditsOptions } from '../src/world/edits';
 import { finishWorld } from '../src/world/finishWorld';
 import { buildGlobalWorld } from '../src/world/globalPipeline';
@@ -157,6 +157,7 @@ it('times the detail kernel on edited tiles', async () => {
       reliefScale: params.reliefScale,
       detail,
       edits,
+      anchorGround: globalMapSampler(g.height, g.n),
       octaves: (level) => renderDetailOctaves(level, R).length,
       geology: g.geology,
     });

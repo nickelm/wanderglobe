@@ -12,6 +12,7 @@ import { Fn, float, instanceIndex, instancedArray, uniform, vec3, vec4 } from 't
 import { DEG, PLANET_RADIUS } from '../../src/core/units';
 import { Vec3d } from '../../src/core/vec3d';
 import { SKY_MARCH_STEPS_COARSE } from '../../src/render/world/atmosphere/skyView';
+import { IN_SCATTER_SCALE } from '../../src/render/world/atmosphere/atmosphere';
 import {
   OVERCAST_GAIN,
   OVERCAST_TINT,
@@ -128,12 +129,14 @@ describe.skipIf(!gpu)('water under cloud (TSL on Dawn)', () => {
     expect(open[2]!).toBeGreaterThan(1.15 * open[0]!);
 
     // Under a thin closed deck, the sun hidden: the mirror image of a gray sky as bright as
-    // the light on the ground under it (the clear sky's times OVERCAST_GAIN). Fresnel's share
-    // at 85°, and a few percent on top from the water's own body.
+    // the light on the ground under it — the clear sky's irradiance-consistent radiance, the
+    // drawn sky's times π over the in-scatter scale (the art loop's T-001 lifted that to 2π)
+    // — times OVERCAST_GAIN. Fresnel's share at 85°, and a few percent on top from the
+    // water's own body.
     overcast.value = 0.35;
     sunThrough.value = 0;
     const fresnel = 0.02 + 0.98 * (1 - Math.cos(incidence)) ** 5;
-    const deck = even * OVERCAST_GAIN[0];
+    const deck = ((even * Math.PI) / IN_SCATTER_SCALE) * OVERCAST_GAIN[0];
     const under = await seen();
     console.log(
       `  water at 85° under a thin deck: ${under.map((x) => x.toFixed(4)).join(', ')}; ` +

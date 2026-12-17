@@ -92,9 +92,9 @@ export const ANCHOR_CELLS = 256;
 /** The most render-detail octaves an anchor carries (λ = 100 m down to 6.25 m). */
 export const MAX_DETAIL_OCTAVES = 5;
 /** Words per anchor record: face, u, v, the anchor's two tangents (D-432), the octaves' bases, the edit lists. */
-// The anchor's face and cell, its tangents, the octaves' arguments, its ten edit-list words and
-// its deformation list's word (0: none; WP-2.101a).
-const ANCHOR_WORDS = 5 + 3 * MAX_DETAIL_OCTAVES + 10 + 1;
+// The anchor's face and cell, its tangents, the octaves' arguments, its ten edit-list words,
+// its ground g0 (D-675) and its deformation list's word (0: none; WP-2.101a).
+const ANCHOR_WORDS = 5 + 3 * MAX_DETAIL_OCTAVES + 10 + 2;
 /** Words of a job's header (see `detailJob`). */
 const HEADER_WORDS = 32;
 /** Words of the clearings' mask, a bit per grid vertex. */
@@ -629,7 +629,7 @@ fn editsOf(a: u32) -> EditLists {
   let o = a + 5u + 3u * MAX_OCT;
   return EditLists(
     job[o], job[o + 1u], job[o + 2u], job[o + 3u], job[o + 4u], job[o + 5u], job[o + 6u],
-    job[o + 7u], job[o + 8u], job[o + 9u],
+    job[o + 7u], job[o + 8u], job[o + 9u], jf(o + 10u),
   );
 }
 
@@ -668,7 +668,7 @@ fn warpAt(pp: vec3f, a: u32, gxs: i32, gys: i32, q: vec2f) -> Warp {
 }
 // The same at a fractional tile sample (the settle pass's raster nodes; WP-2.101b).
 fn warpAtF(pp: vec3f, a: u32, gxs: f32, gys: f32, q: vec2f) -> Warp {
-  let m = dWarp(pp, job[a + 5u + 3u * MAX_OCT + 10u]);
+  let m = dWarp(pp, job[a + 5u + 3u * MAX_OCT + 11u]);
   if (all(m == vec3f(0.0))) { return Warp(m, q); }
   ${faceArrays()}
   let face = ji(H_FACE);
@@ -1113,6 +1113,13 @@ export interface DetailOptions {
   detail: Noise3;
   zones?: ZoneTable | null;
   edits?: TerrainEdits | null;
+  /**
+   * The ground at an anchor (m), the global height field's bilinear at the anchor's direction
+   * (`globalMapSampler(height, n)`): the zero the packed records' elevations are relative to,
+   * so the walk's arithmetic stays small at any altitude (D-675). A function of the anchor
+   * alone, so every tile that shares one packs the same bits. A job with edits throws without it.
+   */
+  anchorGround?: ((dir: Readonly<Vec3d>) => number) | null;
   /** Render-detail octaves at a level (tileMesh.ts, `renderDetailOctaves`). */
   octaves: (level: number) => number;
   /** The geological record whose bed slopes the strata read (`strataAt`); level beds without. */
@@ -1280,14 +1287,22 @@ export function detailJobWork(
   // The edits per anchor: whatever can reach its cell (half a diagonal, about 2.2 km) and a sample.
   const cellReach =
     ((Math.PI / 2) * R) / ANCHOR_CELLS + (4 * ((Math.PI / 2) * R)) / (TILE_TEXELS << L);
-  // The probes (D-565) pack the lists with fewer pieces, or empty.
+  // The probes (D-565) pack the lists with fewer pieces, or empty. The records' elevations are
+  // packed relative to the anchor's ground (D-675), the global height field at the anchor: a
+  // function of the anchor alone, so every tile that shares one packs the same bits.
   const filter = probeFilter(opts.probes ?? []);
+  if (lists && opts.edits && !opts.anchorGround)
+    throw new Error('DetailOptions.anchorGround is required to pack edits (D-675)');
+  const grounds = anchors.map((a) =>
+    opts.anchorGround ? Math.fround(opts.anchorGround(a.dir)) : 0,
+  );
   const edits =
     lists && opts.edits
       ? packAnchorEdits(
           opts.edits,
           lists,
           anchors.map((a) => a.dir),
+          grounds,
           cellReach,
           opts.cull ?? true,
           filter ?? { keep: () => false, channels: false },
@@ -1377,10 +1392,13 @@ export function detailJobWork(
         ],
         lo,
       );
+    // The anchor's ground (D-675): the zero its records' elevations are packed at, and the
+    // float32 the walk adds back at its return.
+    fl[lo + 10] = grounds[k]!;
   });
   if (edits) fl.set(edits.data, editsAt);
   warps.forEach((w, k) => {
-    words[anchorsAt + k * ANCHOR_WORDS + 5 + 3 * MAX_DETAIL_OCTAVES + 10] = deformAts[k]!;
+    words[anchorsAt + k * ANCHOR_WORDS + 5 + 3 * MAX_DETAIL_OCTAVES + 11] = deformAts[k]!;
     if (deformAts[k]) fl.set(w!, deformAts[k]!);
   });
   if (lanes) words.set(lanes, lanesAt);

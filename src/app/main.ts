@@ -1562,6 +1562,7 @@ async function main(): Promise<void> {
         rivers: riverIndex,
         infra,
         edits,
+        anchorGround: globalMapSampler(global.height, global.n),
         zoneShift: global.finish.zones ? makeZoneShift(global.finish.zones, global.n) : undefined,
       });
       globe.shadows.setHeights(global.height, global.n);

@@ -355,6 +355,12 @@ export interface TerrainWorld {
   infra?: InfraScene;
   /** Terrain edits: road corridors graded in; none when absent. */
   edits?: TerrainEdits;
+  /**
+   * The ground at an anchor (m), the global height field's bilinear (`globalMapSampler`): the
+   * zero the detail kernel packs the edits' elevations at, so its walk stays small at any
+   * altitude (D-675). Required whenever `edits` is set.
+   */
+  anchorGround?: (d: Readonly<Vec3d>) => number;
   /** The zones' palette shift; none when absent. */
   zoneShift?: ZoneShift;
 }
@@ -1957,6 +1963,7 @@ export class TerrainRenderer {
           detail: this.detail,
           zones: zoneTable,
           edits: world.edits ?? null,
+          anchorGround: world.anchorGround ?? null,
           octaves: (level) => renderDetailOctaves(level, R).length,
           geology: world.synth.geology,
           dispatchWork: this.detailWork ?? undefined,

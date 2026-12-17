@@ -457,9 +457,10 @@ export function skyScattering(
 /**
  * The share of the in-scattered light that aerial perspective shows in thin,
  * clear air (atmosphere.ts, `haze`): 1/π is the haze of the look from before
- * which kept the ground's palette.
+ * which kept the ground's palette; the art loop's tuning of T-001, the painted
+ * grassland's paler distance, raised it to 0.5.
  */
-export const CLEAR_AIR_HAZE = 0.32;
+export const CLEAR_AIR_HAZE = 0.5;
 /**
  * Opacity (1 − transmittance in blue) of the air between the camera and a
  * surface up to which aerial perspective shows only `haze` of the

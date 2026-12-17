@@ -3330,6 +3330,7 @@ it('renders preview views', async () => {
       alignments,
       tunnelMouthSegments(tunnelRecords(alignments), params.radius),
       params,
+      globalMapSampler(global.height, global.n),
       seamCenters,
       Number(process.env.SETTLE_HALF ?? 1500),
       (line) => console.log(line),
@@ -3342,6 +3343,7 @@ it('renders preview views', async () => {
     rivers: riverIndex,
     infra,
     edits: terrainEdits,
+    anchorGround: globalMapSampler(global.height, global.n),
     // ZONES=0 leaves the zones' palette shift out.
     zoneShift:
       process.env.ZONES !== '0' && global.finish.zones

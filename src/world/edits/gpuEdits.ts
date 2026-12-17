@@ -14,6 +14,15 @@
  * that shares a vertex computes it from the same numbers and gets the same bits: a piece that
  * one tile lists and another does not lies out of reach of the vertex and adds nothing.
  *
+ * **Heights** (D-675) get the same anchoring one dimension over. In absolute meters at 9 km a
+ * float32 rounds at a millimetre, and the walk's long chain of blends and banks gathers
+ * centimetres off the CPU's float64 reference, where the unedited surface, a short chain,
+ * stays within one. So every elevation a record carries — a spline segment's design heights,
+ * a plane's or a cone's z — is packed relative to the anchor's **ground**, the global height
+ * field at the anchor (`DetailOptions.anchorGround`, a function of the anchor alone, so the
+ * shared bits hold), the anchor record carries it as `g0`, and `editHeight` runs the whole
+ * stack in those meters, adding the ground back once at its return: the one rounding there.
+ *
  * **Layout.** One float32 chunk per job; per anchor, five lists (`AnchorEdits` gives their
  * offsets in the chunk and their counts): the operators of layers 1 to 4 in stack order, each
  * an operator's record of stack.ts (OP_HEAD and OP_PARAMS values), its bounding sphere (the
@@ -619,20 +628,24 @@ fn eHold(p: vec3f, at: u32, count: u32) -> f32 {
   }
   return hold;
 }
-// The edited height (EditStack.evaluate): the five layers, protection last.
+// The edited height (EditStack.evaluate): the five layers, protection last. The ground and
+// the records' heights are relative to the anchor's ground e.g0 (D-675): the walk's numbers
+// stay small at any altitude, and the one add at the end is its only rounding there.
 fn editHeight(p: vec3f, h: f32, hi: f32, e: EditLists) -> f32 {
   if (h <= 0.0) { return h; }
   eHi = hi;
-  var res = h;
-  if (e.nudges > 0u) { res = eMinMax(p, res, h, e.nudgeAt, e.nudges); }
-  if (e.forms > 0u) { res = ePaint(p, res, h, e.formAt, e.forms); }
-  if (e.grades > 0u) { res = eMinMax(p, res, h, e.gradeAt, e.grades); }
-  if (e.holds > 0u) { res = eMinMax(p, res, h, e.holdAt, e.holds); }
-  if (res > h && e.channels > 0u) {
+  let g0 = e.g0;
+  let base = h - g0;
+  var res = base;
+  if (e.nudges > 0u) { res = eMinMax(p, res, base, e.nudgeAt, e.nudges); }
+  if (e.forms > 0u) { res = ePaint(p, res, base, e.formAt, e.forms); }
+  if (e.grades > 0u) { res = eMinMax(p, res, base, e.gradeAt, e.grades); }
+  if (e.holds > 0u) { res = eMinMax(p, res, base, e.holdAt, e.holds); }
+  if (res > base && e.channels > 0u) {
     let hold = eHold(p, e.channelAt, e.channels);
-    if (hold > 0.0) { res -= hold * (res - h); }
+    if (hold > 0.0) { res -= hold * (res - base); }
   }
-  return res;
+  return res + g0;
 }
 fn eCoverOf(p: vec3f, at: u32, count: u32) -> f32 {
   var c = 0.0;
@@ -835,7 +848,12 @@ fn eHold(p: vec3f, at: u32, count: u32) -> f32 {
 // protection.
 fn editWalk(p: vec3f, h: f32, hi: f32, e: EditLists, cover: bool) -> f32 {
   eHi = select(hi, 0.0, cover);
-  var res = h;
+  // The ground and the records' heights relative to the anchor's ground e.g0 (D-675), as
+  // editHeight: the walk's numbers stay small at any altitude, and the one add at the end is
+  // its only rounding there.
+  let g0 = e.g0;
+  let ground = h - g0;
+  var res = ground;
   var c = 0.0;
   for (var layer = 0u; layer < 4u; layer++) {
     var at = e.nudgeAt;
@@ -885,7 +903,7 @@ fn editWalk(p: vec3f, h: f32, hi: f32, e: EditLists, cover: bool) -> f32 {
       }
       if (!cover || jf(o + 16u) != ${f(COVER_CODE.none)}) {
         var eIn = input;
-        var base = h;
+        var base = ground;
         if (paint) { eIn = start; }
         if (cover) { eIn = 0.0; base = 0.0; }
         let out = eOp(p, eIn, base, o);
@@ -927,11 +945,11 @@ fn editWalk(p: vec3f, h: f32, hi: f32, e: EditLists, cover: bool) -> f32 {
     }
   }
   if (cover) { return c; }
-  if (res > h && e.channels > 0u) {
+  if (res > ground && e.channels > 0u) {
     let hold = eHold(p, e.channelAt, e.channels);
-    if (hold > 0.0) { res -= hold * (res - h); }
+    if (hold > 0.0) { res -= hold * (res - ground); }
   }
-  return res;
+  return res + g0;
 }
 `;
 
@@ -955,9 +973,9 @@ export const EDITS_WGSL = EDIT_HELPERS_WGSL + EDIT_WALK_WGSL;
  */
 export const EDITS_FLAT_WGSL = EDIT_HELPERS_WGSL + EDIT_FLAT_WGSL;
 
-/** WGSL of the struct `editHeight` and `editCover` take: one anchor's lists, offsets in `job`. */
+/** WGSL of the struct `editHeight` and `editCover` take: one anchor's lists, offsets in `job`, and its ground `g0` (D-675). */
 export const EDIT_LISTS_WGSL = /* wgsl */ `
-struct EditLists { nudgeAt: u32, nudges: u32, formAt: u32, forms: u32, gradeAt: u32, grades: u32, holdAt: u32, holds: u32, channelAt: u32, channels: u32 };
+struct EditLists { nudgeAt: u32, nudges: u32, formAt: u32, forms: u32, gradeAt: u32, grades: u32, holdAt: u32, holds: u32, channelAt: u32, channels: u32, g0: f32 };
 `;
 
 /** Distance (m) from unit direction `c` to the chord a–b of unit directions. */
@@ -985,7 +1003,9 @@ function chordDistance(
 /**
  * Packs the edits of `lists` (one tile's) for each anchor (unit directions) into one float
  * chunk: each piece that can reach a point within `reach` m of the anchor, positions relative
- * to the anchor in meters, subtracted in float64. Returns the chunk and each anchor's offsets.
+ * to the anchor in meters, subtracted in float64, and its elevations relative to the anchor's
+ * ground `h0` (D-675), the same float32 the anchor record's `g0` carries, so the walk's
+ * numbers stay small at any altitude. Returns the chunk and each anchor's offsets.
  * `cull` false gives every run an endless radius, so the kernel walks every segment (the
  * reference the culling is tested against; WP-2.92a). `only` leaves pieces out, for the
  * detail kernel's probes (`?detailProbe`, D-565): the operators it does not `keep` (by
@@ -995,6 +1015,7 @@ export function packAnchorEdits(
   edits: TerrainEdits,
   lists: TileEditLists,
   anchors: readonly Readonly<Vec3d>[],
+  h0: readonly number[],
   reach: number,
   cull = true,
   only: PackFilter = {},
@@ -1019,7 +1040,9 @@ export function packAnchorEdits(
     groups.push({ op, from: i, to: j });
     i = j;
   }
-  const result = anchors.map((a): AnchorEdits => {
+  const result = anchors.map((a, k): AnchorEdits => {
+    // The anchor's ground, the zero its records' elevations are packed at (D-675).
+    const z = h0[k]!;
     const at: number[] = [0, 0, 0, 0];
     const count: number[] = [0, 0, 0, 0];
     for (let layer = LAYER.landform; layer <= LAYER.hold; layer++) {
@@ -1030,6 +1053,10 @@ export function packAnchorEdits(
         if (only.keep && !only.keep(ops[o]!, layer)) continue;
         const far = stack.opReach[g.op]! + reach;
         const head = Array.from(ops.subarray(o, o + OP_HEAD + OP_PARAMS));
+        // A plane's or a cone's z is an elevation; an offset's delta and a profile's design
+        // heights (its segments') are relative already (D-675).
+        if (ops[o + 8]! === TARGET_CODE.plane || ops[o + 8]! === TARGET_CODE.cone)
+          head[OP_HEAD] = head[OP_HEAD]! - z;
         if (ops[o] === FOOTPRINT_CODE.spline) {
           const near: number[] = [];
           for (let k = g.from; k < g.to; k++) {
@@ -1079,7 +1106,9 @@ export function packAnchorEdits(
             const q = s * SEG_FIELDS;
             rel(seg[q]!, seg[q + 1]!, seg[q + 2]!, a);
             rel(seg[q + 3]!, seg[q + 4]!, seg[q + 5]!, a);
-            for (let k = 6; k <= 19; k++) out.push(seg[q + k]!);
+            // The design heights zA and zB relative to the anchor's ground (D-675).
+            out.push(seg[q + 6]! - z, seg[q + 7]! - z);
+            for (let k = 8; k <= 19; k++) out.push(seg[q + k]!);
             for (let k = 0; k < 2 * CARVE_WORDS; k++) out.push(seg[q + SEG_CARVE + k]!);
           }
           // The runs (WP-2.92a): every RUN_SEGMENTS packed segments, the sphere round their

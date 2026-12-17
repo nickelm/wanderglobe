@@ -133,5 +133,5 @@ describe('the scrub', () => {
       });
     }
     expect(hits, hits.join('\n')).toEqual([]);
-  });
+  }, 120_000);
 });

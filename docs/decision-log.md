@@ -4561,3 +4561,203 @@ _Amended 2026-12-17_ (WP-2.112b): generator 34, which changes only the roads aga
 **Options.** (a) Accept them as embankments on arches at the class's grade, and read D-660's measure with the deficit beside it. (b) The check on the fitted plan instead of the corner line, or a lower limit (15 m): more pieces routed again, more of them by the fallback class. (c) D-673's (c), the sustained excess priced in the search.
 
 **Recommendation.** (a) now; (b) or (c) if they read badly in play, with `junction0` (Known Gaps).
+
+### D-675 · 2026-12-17 · holds · The edits' heights relative to the anchor's ground (WP-2.113)
+
+**Question.** The settle pass's GPU test found (2026-12-14) the detail kernel's level-12 vertices standing up to 2.5 cm off the CPU twin on a ~9 km peak under 70 m of edits — 30.3 mm by 2026-12-17, the stack having grown — over D-079's centimeter, while the unedited surface holds 0.98 mm at the same height. What gathers the drift, and what fixes it?
+
+**What the code does.** Nothing logical: the same edits at the lowest dry land agree to 0.02 mm, so the divergence is float32's rounding scaled by altitude alone. At 9 km a float32's ulp is about a millimetre, and the edit walk is a long chain of such roundings — every operator's target lerps and banks, the medial passes' means, the blends — on absolute heights, where the CPU twin evaluates the same records in float64. The unedited surface survives the same height because its chain is short.
+
+**Decision.** The packed records' elevations — a spline segment's design heights, a plane's or a cone's z; an offset's delta and the carving's figures are relative already — are packed relative to the anchor's **ground**, the global height field's bilinear at the anchor (`globalMapSampler`, passed as `DetailOptions.anchorGround`): a function of the anchor alone, so every tile that shares one packs the same bits, as D-144's position anchoring does. The anchor record carries the ground as `g0`, and `editHeight` (and the flat walk's `editWalk`) subtracts it at entry — exact where the ground and the anchor's ground lie within a factor of two, which covers every vertex an anchor serves — runs the whole stack in those meters, and adds it back once at the return. A job with edits throws without the ground, so the drift cannot return silently.
+
+**Rationale.** D-144's trick one dimension over. The walk's numbers stay within the local relief at any altitude (a few hundred metres against the coarse grid's bilinear, an ulp of 0.03 mm there), and the one rounding at the full magnitude is the exit add, half an ulp. Measured: the settle test's worst kernel-versus-CPU on the peak falls from 30.3 mm to 5.9 mm, inside the centimeter; the flat walk writes the same bits, the shared bits hold, every other agreement test is unchanged. No `GENERATOR_VERSION` bump: pages, cuts and slots are synthesized per session, no stored world byte changes (as WP-2.86).
+
+**Bounds.** The margin is 40% because the anchor's ground is the coarse grid's, up to about 2 km from the records' heights on the steepest peaks. A finer zero — a data page read at one fixed level — is the fallback if a world ever needs it; not built.
+
+### D-676 · 2026-12-17 · holds · One repository, two workspaces: the engine Wanderglobe and the game Nornir
+
+**Question** (Niklas, 2026-12-17; P-047). Should the repository split into a world engine and a game before phase 3, and how? **Today.** One package; the layering of `eslint.config.js` keeps `core` and `world` below `history` and `game`, and about 95% of the code is engine. **Options.** (a) One package with stricter lint; (b) two repositories now, the engine on npm; (c) one repository with two workspaces, `packages/wanderglobe` (the world engine) and `apps/nornir` (the game, Nornir). **Recommendation.** (c): the boundary becomes a package boundary that tools enforce, while a change across it stays one commit. The test for a borderline case: would a different game set on this same world need it? If yes, Wanderglobe. Carried out as WP-2.114 at the top of the build order, moves only (D-682).
+
+**Decided** 2026-12-17 (Niklas, 2026-12-17, on P-047: "Your suggestions are good."). Holds as recommended. WP-2.114 runs alone, with no other session working in the tree, after the art loop and the branches in flight have landed on `main`, and before Nornir's gameplay slice (P-048).
+
+### D-677 · 2026-12-17 · holds · npm workspaces, not pnpm
+
+**Question** (P-047, Section 1). Which workspace tool? **Options.** (a) npm workspaces; (b) pnpm. **Recommendation.** (a): the project, its lock file and CI already use npm, the commands keep their names, and one hoisted `node_modules` suits the Dropbox folder on Windows; pnpm's hard-linked store and junctions do not, and its strictness about undeclared imports is what the lint rule of D-678 enforces anyway.
+
+**Decided** 2026-12-17 (Niklas, 2026-12-17, on P-047: "Your suggestions are good."). Holds as recommended.
+
+### D-678 · 2026-12-17 · holds · Nornir imports Wanderglobe, never the reverse; lint enforces it in CI
+
+**Question** (P-047, Section 3). How is the dependency rule enforced? **Today.** The layering rules live in `eslint.config.js` and `tests/layering.test.ts`; CI runs the type check, the tests and the build, but not the lint. **Recommendation.** `no-restricted-imports` in `packages/wanderglobe/**` forbids `nornir` and any path into `apps/` (the hoisted root `node_modules` would otherwise resolve it); Nornir's history and game stay headless and import of Wanderglobe only `wanderglobe/contract`, `wanderglobe/edits` and `wanderglobe/core`, with `Math.random` banned in the history and the director (Rule 5); the layering test gains cases at the new paths; and `deploy.yml` runs `npm run lint` on every branch. No separate dependency checker. Becomes Rule 16 in `CLAUDE.md`.
+
+**Decided** 2026-12-17 (Niklas, 2026-12-17, on P-047: "Your suggestions are good."). Holds as recommended.
+
+### D-679 · 2026-12-17 · holds · The exports map is Wanderglobe's public API
+
+**Question** (P-047, Section 2). What may Nornir import, and where is it written down? **Recommendation.** Wanderglobe ships TypeScript source behind an `exports` map: `contract`, `core`, `world`, `edits`, `render`, `dev`, `reference`, and a transitional `internal/*` that keeps today's shell working unchanged. `packages/wanderglobe/README.md` documents each entry, what exists and what is to build: the world queries (a `WorldQuery` façade over the one height function), collision (`KinematicBody`), the edit API with the historian's writer, the rendering hooks (an `EntityLayer` for rigid and skinned meshes in the world's light, fog and shadows) and events (`WorldEvents`: the day's phases, weather, thunder, tiles ready). A test records the count of Nornir's internal imports and fails if it rises; follow-ups bring it to zero.
+
+**Decided** 2026-12-17 (Niklas, 2026-12-17, on P-047: "Your suggestions are good."). Holds as recommended.
+
+### D-680 · 2026-12-17 · holds · The data contract becomes the package's `contract` entry
+
+**Question** (P-047, Section 4). How does the contract of WP-2.110d (D-601) sit at the package boundary? **Recommendation.** `wanderglobe/contract` re-exports `WorldGraph`, `WorldGraphInput`, `HeightService`, `LayeredGround` and `lineOfSight`; `tests/contract.test.ts` moves into the package and imports only from that entry; a snapshot of the entry's export names joins the frozen types and the digests (seeds 1983, 4 and 7, `GENERATOR_VERSION` 32). A change to the types, the surface or the digests needs Niklas's approval named in the commit, as D-601 has it. The historian's writer's record types join the contract when they exist.
+
+**Decided** 2026-12-17 (Niklas, 2026-12-17, on P-047: "Your suggestions are good."). Holds as recommended.
+
+### D-681 · 2026-12-17 · holds · The documents by side, one build order and one decision log
+
+**Question** (P-047, Section 5). Which documents go with which side? **Recommendation.** At the root: `docs/build-order.md`, `docs/decision-log.md`, `TODO.md`, `CLAUDE.md`, `README.md`, `docs/archive/` and the proposals' index with one id sequence. To Nornir: `docs/design.md` (whole) and the game's proposals (P-002 to P-015, P-019 to P-021, P-027, P-030, P-031). To Wanderglobe: `world-design.md`, `visual-style.md`, `art-references/`, `art-loop/` and the engine's proposals (P-001, P-016 to P-018, P-022, P-025, P-026, P-028, P-029, P-032 to P-047), the index marking those with packages on both sides. Entries already in this log keep their paths as written; a note at its top points to P-047's map. Open within it: whether `design.md`'s world sections split off, and whether each workspace gets a `CLAUDE.md` of its own (recommended: not yet).
+
+**Decided** 2026-12-17 (Niklas, 2026-12-17, on P-047: "Your suggestions are good."). Holds as recommended: `design.md` moves whole, and one root `CLAUDE.md` for now.
+
+### D-682 · 2026-12-17 · holds · The split moves files and changes no behavior
+
+**Question** (P-047, Section 5a). What may WP-2.114 change, and how is "nothing changed" shown? **Recommendation.** Files move with `git mv` in commits that hold only renames, so history follows every file; import paths and configs change in later commits; `GENERATOR_VERSION` and the contract's digests stay. A baseline taken twice on `main` and an after on the same machine compare the tests' counts per file, the digests, the maps and renders byte for byte (or within the baseline's own spread, named), the terrain checks' counts on every bench path, the build's output files and the smoke test. Frame times are not compared.
+
+**Decided** 2026-12-17 (Niklas, 2026-12-17, on P-047: "Your suggestions are good."). Holds as recommended.
+
+### D-683 · 2026-12-17 · holds · The ground controller and the walker: a reference body in the engine, cut later
+
+**Question** (P-047, Section 1). `src/game/character/controller.ts` is world physics (the sweep against the layered ground, steps, slopes, falls) plus game tuning (`CHARACTER_TUNING`), and engine tools and tests use it with the walker (`tools/render.preview.ts`, `tunnelWalk`, `spawnGround`, `tests/ground.test.ts`). Which side takes it? **Options.** (a) In WP-2.114, the controller, the walker and `figure-walker.json` move whole into Wanderglobe as a reference body and mannequin; WP-2.115 then cuts a `KinematicBody` (engine) from a `CharacterController` (Nornir, with the tuning). (b) Cut the class inside WP-2.114. **Recommendation.** (a): the engine's tools keep a body without importing the game, and WP-2.114 stays a package of moves.
+
+**Decided** 2026-12-17 (Niklas, on P-047: "Fine to have walker and ground controller as debug in engine"). Holds as recommended, (a).
+
+### D-684 · 2026-12-17 · holds · Nornir owns the site; the engine's explorer modules live in Wanderglobe
+
+**Question** (P-047, Section 1). Where do the app shell, the dev pages and the browser tools go? **Recommendation.** `apps/nornir/` builds the site as today: `index.html`, `viewer.html` and `effects.html` at `/wanderglobe/`, the same URLs. The shell's interface (start and build screens, HUD, time controls, touch, input, debug panel) goes to Nornir; the explorer's parts (the browser bench, free camera, places, overlays, atmosphere settings) and the viewer and sandbox code go to `wanderglobe/dev`; the weather audio to Wanderglobe. Open within it: a later Wanderglobe explorer page, so the engine's browser benchmark runs without the game (recommended after WP-2.115).
+
+**Decided** 2026-12-17 (Niklas, 2026-12-17, on P-047: "Your suggestions are good."). Holds as recommended; the Wanderglobe explorer page waits for WP-2.115.
+
+### D-685 · 2026-12-17 · holds · Saves move to Nornir after the split; the world cache stays
+
+**Question** (P-047, open question 5). `src/world/worldStore.ts` holds the world cache and the saves in one IndexedDB database. **Recommendation.** WP-2.114 moves it whole into Wanderglobe; WP-2.116 moves `SaveStore` and `SaveRecord` into Nornir, with Wanderglobe's database opening a store a game names. The database keeps the name `wanderglobe-worlds`, so no cached world or save is lost.
+
+**Decided** 2026-12-17 (Niklas, 2026-12-17, on P-047: "Your suggestions are good."). Holds as recommended.
+
+### D-686 · 2026-12-17 · holds · The art pipeline and the biome-shot tools go with Wanderglobe
+
+**Question** (P-047, open question 1). The biome shots, the prompts, the concept import, `tools/artloop/` and `docs/art-references/` tune the engine's renderer, but the paint-overs encode an art direction a different game might not share. **Options.** (a) All in Wanderglobe; (b) the tools in Wanderglobe, the concepts and gates as Nornir's art direction on a path given to the tools; (c) a third workspace for the art tools. **Recommendation.** (a) now; (b) the day a second look exists. P-046, Section 5's allowed paths move to the new locations in WP-2.114's own commit.
+
+**Decided** 2026-12-17 (Niklas, 2026-12-17, on P-047: "Your suggestions are good."). Holds as recommended, (a).
+
+### D-687 · 2026-12-17 · holds · The art loop's branches in flight cross the split by merge, or not at all
+
+**Question** (P-047, open question 2). The loop's branches live on Niklas's laptop, unpushed (P-046); how do they survive the moves? **Options.** (a) Merge, park or drop each before WP-2.114 starts; (b) after the split, merge `main` into the branch with `merge.renameLimit=10000` and `merge.directoryRenames=true`, which carries its edits and new files into the moved paths because every move is a pure rename, then rewrite its task file's `paths` with a prefix-map script committed in WP-2.114; (c) rebase. **Recommendation.** (a) for anything near done; (b) for the rest. Niklas lists the live branches before the package starts.
+
+**Decided** 2026-12-17 (Niklas, on P-047: "I am merging the art loop to main soon"). Holds, (a): the art loop lands on `main` before WP-2.114 starts; a loop branch still alive then crosses by (b).
+
+### D-688 · 2026-12-17 · holds · Wanderglobe stays in this repository until its API settles
+
+**Question** (P-047, Section 6). When does Wanderglobe become its own npm package and repository? **Recommendation.** Not now. Later, by `git filter-repo --subdirectory-filter packages/wanderglobe` to keep history, shipping built JavaScript with declarations under semantic versions, once the internal surface is at zero, the contract has gone some weeks unchanged, the README covers every entry, and a second consumer exists or is planned.
+
+**Decided** 2026-12-17 (Niklas, on P-047, asking whether the repository stays: "I would be somewhat sad to lose the wanderglobe history"). Holds: not now. The `wanderglobe` repository on GitHub stays as it is and holds both workspaces, with its whole history; the split is into packages, not repositories. If the repositories ever part, the recommendation is that this one stays the engine's, name and history included, and Nornir leaves for a new repository by `git filter-repo --subdirectory-filter apps/nornir`, which keeps every Nornir file's own log. Nothing is lost either way: the filter copies the history, it does not take it away.
+
+### D-689 · 2026-12-17 · holds · Names: Nornir in the documents, Wanderglobe where data and links depend on it
+
+**Question** (Niklas, 2026-12-17: the game is Nornir, in `apps/nornir`, in all documentation; Wanderglobe stays the engine). What else is renamed? **Recommendation.** The documents and the app's visible title name Nornir; the repository, the Pages path `/wanderglobe/`, the IndexedDB database and the workspace root keep the engine's name, because renaming them breaks links and drops every cached world and save. The painted saga (P-037), the `saga` bench path and `tools/saga.preview.ts` keep their names. Open: whether the site moves to a Nornir path once a playable slice exists.
+
+**Decided** 2026-12-17 (Niklas, 2026-12-17, on P-047: "Your suggestions are good."). Holds as recommended; the site's path is decided when Nornir has a playable slice.
+
+## Decisions on P-048, Nornir's gameplay slice
+
+Niklas's brief of 2026-12-17 and the proposal written from it (`docs/proposals/gameplay-slice.md`). The choices the brief made hold; the mechanisms and numbers the proposal recommends are open until the packages' sign-offs.
+
+### D-693 · 2026-12-17 · holds · Nornir's gameplay slice closes phase 2
+
+**Decision** (Niklas, 2026-12-17). Phase 2 closes with a thin playable slice of the game, built in the game's own package on top of the engine, after the engine–game split (P-047: WP-2.114 and WP-2.115, the saves' WP-2.116 before WP-2.130) and before phase 3: something playable and challenging that keeps the project fun while phase 3 starts, built only from pieces the full game needs anyway, so no effort is thrown away, and that surfaces terrain problems as gameplay problems. The names are P-047's D-689: the game is Nornir, in `apps/nornir`, on the world engine Wanderglobe (`packages/wanderglobe`). The packages are WP-2.118 to WP-2.132.
+
+### D-694 · 2026-12-17 · holds · The challenge: a visible peak before nightfall
+
+**Decision** (Niklas, 2026-12-17). The player starts in the cozy start village and must reach a peak visible on the horizon before nightfall, with wolves along the way. Steep ground cannot be climbed directly, so the player reads the land and finds the paths, trails and passes up. Reaching the peak is success; nightfall or death is failure, with a respawn at the village. The challenge is generated for any seed: the start village from the start-selection rules (`docs/design.md`, Section 8), the goal peak chosen for being visible from the village and reachable by a walkable route. No levels, loot or inventory in the slice.
+
+### D-695 · 2026-12-17 · open · How the challenge is chosen
+
+**Question.** Which village, which peak, and what if a seed offers none? **Recommendation.** From `rng(seed, "nornir-challenge")`, ties by graph index. The village: a village or hamlet in a temperate or mild biome, mean slope under 12° within 1 km, a river within 2 km, scored for coziness times its best peak's score. The peak: a named peak or a local maximum with 150 m of prominence, visible (line of sight from the village's central place at 1.7 m to 20 m under the top, at least 1° over the local horizon, and on the skyline: a ray 0.2° over the top meets no ground within 50 km), reachable on the walkability field, and a challenge (4–15 km away, 500–2,000 m of climb, the beeline crossing unwalkable ground, a route at least 1.3 times the beeline). Fallback: the bands widen twice, then the highest reachable point visible from the coziest village; every seed has a challenge (Rule 10), and the generator reports which rule fired. The rules are the first draft of phase 4's start selection, which replaces them with the same inputs (P-007, P-027.5).
+
+### D-696 · 2026-12-17 · open · The clock, success and failure
+
+**Question.** How does "before nightfall" fit a world whose time runs at one second a second (D-159, open)? **Recommendation.** Keep 1× and choose the attempt's start: the route's estimated time (Tobler's hiking function on its grades, scaled to the run speed) times 1.6 plus five minutes, clamped to 25–60 real minutes before nightfall, the sun 6° under the horizon at the summit. Success: the feet within 15 m horizontally and 5 m vertically of the drawn summit. Failure: nightfall or death; the player wakes in the village at the next day's start time, so weather and wolves differ, and the exploration memory, the attempt count and the best time stay. This does not decide D-159.
+
+### D-697 · 2026-12-17 · holds · The character: a Quaternius humanoid on the universal rig
+
+**Decision** (Niklas, 2026-12-17). Nornir's character is a Quaternius humanoid on the universal rig, with the animation proposal's first milestone: a locomotion blend tree, jump, idle, a basic attack, a hit and a death. The animation proposal (P-020 _Character and creature animation_, on `claude/sharp-ride-ewbj3d`, never merged) recommended a toy rig with converted clips; its ids collide with `main`'s P-020 and D-091 to D-097, so it renumbers when it lands (D-133), and its rig section should then reflect this choice.
+
+### D-698 · 2026-12-17 · open · Assets in the game, code in the engine
+
+**Question.** D-014 says models are built in code from JSON specs, with no hand-modeled assets; the brief's character is a CC0 mesh with clips. **Recommendation.** D-014 keeps holding for the engine. Nornir may ship CC0 assets loaded at run time (`GLTFLoader`, `AnimationMixer`) and drawn through the engine's `EntityLayer` (P-047), each listed in `apps/nornir/assets/PROVENANCE.md` with its source, version and the license text read from the creator's page; no asset whose license forbids redistributing the raw files (P-020's reason to exclude Mixamo). Whether generated peoples later need generated bodies is P-048's open question 3.
+
+### D-699 · 2026-12-17 · holds · Controls of the reference games, with A and D strafing
+
+**Decision** (Niklas, 2026-12-17). Controls and camera follow `docs/proposals/wow-style-controls.md`, with A and D strafing (D-090's default); the free camera stays for debugging (WP-2.22, D-097).
+
+### D-700 · 2026-12-17 · open · How a body moves on slopes
+
+**Question.** The controller refuses climbs over 50° on a 0.6 m probe and never slides; the challenge needs steep ground to be a readable "no". **Recommendation.** D-090's speeds (walk 2.5, run 9, swim 4 m/s) applied in Nornir ahead of WP-2.24; the slope over the capsule's footprint (three samples across 1 m); climb to 40°, stand to 46°, slide above it down the fall line at `g (sin θ − μ cos θ)`, capped at 8 m/s with 20% steering; a 0.35 m step only onto climbable ground; a 1.2 m jump only from climbable ground. The walkability field (D-704) takes the same limits as parameters. The figures are tuning values that WP-2.132 checks against seed 1983's upland.
+
+### D-701 · 2026-12-17 · open · Fall damage: the engine reports, the game rules
+
+**Recommendation.** `KinematicBody` reports the height of a fall when it lands (P-047, WP-2.115), with its impact speed; Nornir deals no damage under 5 m and all of the health at 22 m, linear between; water deeper than 1.5 m catches a fall; a slide that goes airborne counts from where it left the ground.
+
+### D-702 · 2026-12-17 · open · Swimming at a basic level
+
+**Recommendation.** Surface swimming where the water is deeper than 1.1 m, at D-090's 4 m/s, with no breath, no diving and no currents; out at a bank up to 0.6 m high. WP-2.26 keeps the full package.
+
+### D-703 · 2026-12-17 · open · The engine's world queries, events, collision and entity layer
+
+**Question.** A game needs to ask the world where a body can stand and what blocks it, to hear when dusk comes, and to draw skinned figures in the world's light; P-047's Section 2 lists these as engine pieces still to build (`WorldQuery`, collision against trees, rocks and structures, `EntityLayer`, `WorldEvents`), and its open question 8 gives them to the slice as engine packages. The trees' placement lives in the renderer. **Recommendation.** Three engine pieces on WP-2.115's `KinematicBody`, which reports the fall. WP-2.118: `WorldQuery` (slope, normal and fall line over a footprint, surface type, water depth, walkability for a body's height and radius, raycasts) and `WorldEvents` (the day's phases at a sun angle a game names, weather, thunder, tiles ready), each answer with the level it was read at. WP-2.119: capsule overlap and sweep against obstacle records round named bodies (trees of the mesh band, D-557; rocks of the props; buildings' colliders; walls; bridge decks, the mouths' ramps and paving; railings and kerbs), read by `KinematicBody` and `WorldQuery`, the tree and rock placement rules moved from the renderer into a headless module both read; it closes the known gap _No collision with structures_. WP-2.120's engine part: the `EntityLayer` (a skinned material path, the bone upload, culling by distance). This pulls forward WP-2.33's collision classes and records, with its CPU–GPU agreement test, and leaves its rendering in the polish block.
+
+### D-704 · 2026-12-17 · open · The walkability field
+
+**Recommendation.** A grid at 4 m over a region (40 × 40 km for a challenge) from the drawn ground, with slope classes under the limits a game passes, water depth and obstacles; a reachability query and routes by A* with Tobler's cost; built in a worker and cached with the world. It serves the challenge generator, the pacing director, the wolves' chases and the paths' walkability check, and later the director's travel times (phase 4).
+
+### D-705 · 2026-12-17 · open · Paths up the slopes
+
+**Question.** Footpaths, goat paths and game trails are far too sparse on steep ground, and nothing checks that a path is walkable on the drawn ground. **Recommendation.** In `src/world/graph/paths.ts`: footpaths from each settlement to the summits, shoulders and viewpoints over a landmark within 8 km and over saddles between neighboring valleys; trails that keep going above the tree line where they lead to a saddle or summit (amending P-016's fade there) and become goat paths on rock and scree, a variant of the trail with grades to 45% and 1 m switchbacks, not a sixth class (D-495 stands); every stored point checked against D-700's limits on the drawn ground, re-routed or reported. Mountain density within 10 km of a settlement rises from P-016's 0.15 to about 0.4 km/km², and every named peak within 15 km of a village gets a walkable route to its top or a shoulder 100 m under it. The targets are graph facts that exist, so D-581's deferral of the missing destinations stands. `GENERATOR_VERSION` and `ALIGNMENT_VERSION` bump; the contract's graph digest moves by an approval commit (WP-2.110d). Desire paths worn by phase 3's population are a later option (P-048, option C2).
+
+### D-706 · 2026-12-17 · holds · Combat in the slice: tab-target, minimal, replaceable
+
+**Decision** (Niklas, 2026-12-17). Simple tab-target, stick-and-face combat as D-054 decided: target selection, facing and range rules, an auto-attack, two or three abilities, health and a simple resource bar; deliberately minimal and replaceable by phase 5's P-003 and P-004. One mob type, wolves in small packs, and a minimal director.
+
+### D-707 · 2026-12-17 · open · The slice's combat rules and numbers
+
+**Recommendation.** Tab cycles hostiles in a 90° cone to 40 m, nearest first; click selects, Escape clears; attacks need the front 180° and 3.5 m between the capsules' surfaces; an auto-attack every 2.4 s; a 1.5 s global cooldown; vigor, 100 at most and 10 a second back; three abilities: _Strike_ (35 vigor, weapon damage plus 60%), _Hamstring cut_ (25 vigor, half speed for 8 s), _Second wind_ (45 s cooldown, 30% of the health over 6 s); 200 health, 2% a second back after 6 s without damage. Vigor over rage because it never punishes the player for avoiding a fight, and a race against the clock rewards avoiding fights.
+
+### D-708 · 2026-12-17 · open · Wolves and their pack
+
+**Recommendation.** Packs of two to four, 70 health each, a bite every 1.8 s for 9 to 13. Rest and wander within 30 m of home; aggro at 18 m by day and 26 m after sunset with line of sight; a howl brings the pack within 25 m; chase at 9.5 m/s, routed on the walkability field when blocked; members spread round the target; flee under 20% and return after 20 s if the pack still fights; leash at 60 m from the chase's start or 100 m from home, then reset. Wolves move on the same controller with a 45° climb limit, so ground they cannot climb is a refuge. A death topples and fades; no body stays (Rule 15).
+
+### D-709 · 2026-12-17 · open · How the wolf moves
+
+**Recommendation.** A CC0 quadruped with clips (walk, run, bite, hit, death), from Quaternius's animal packs if one fits, through the same import path as the character; P-020's procedural gait engine stays the long-term answer for generated body plans and is not built for one wolf.
+
+### D-710 · 2026-12-17 · open · The pacing director, the seed of the full director
+
+**Question.** Section 7's director arranges the world at generation; who shapes the rhythm of play? **Recommendation.** A runtime pacing director after Left 4 Dead's (build-up, peak, relax): it reads the time since the last fight, the health share, the damage of the last 30 s, the progress along the route and the daylight left, and keeps an intensity from 0 to 1. It spawns one pack at a time out of sight 120–250 m ahead on walkable ground, only 90 s after a fight, at 60% health or more, at low intensity and beyond 1.5 km from the village; it holds back under 40% health; size and rate rise with the climb and toward dusk; at most three packs and twelve wolves; packs far behind despawn. Seeded by `rng(seed, "nornir-director").fork(attempt)`, `Math.random` banned in its folder (Rule 5). It is documented as the seed of the full director: the half of Section 7's role that paces play, with the interface P-014's encounter designer plugs into.
+
+### D-711 · 2026-12-17 · open · Exploration memory
+
+**Recommendation.** Three states: explored (walked within 25 m), seen recently (in view within 20 minutes of play) and unknown; an older sighting fades to a dim "seen" and never reverts to unknown. Sparse chunks per level-6 tile: explored at 24 m, the last sighting's age at 96 m; the viewshed in a worker every 2 s, 360 rays to 6 km. The map shows paths only where walked or seen within 300 m. The memory belongs to the character, a provisional answer to Section 17's question on knowledge after a jump.
+
+### D-712 · 2026-12-17 · open · Nornir's save
+
+**Recommendation.** Nornir's `SaveRecord` (WP-1.4, moved out of the world store by WP-2.116, D-685) gains a versioned `game` field: position, heading, health, vigor, world time, the challenge's state, the exploration chunks compressed with `CompressionStream`, and the director's clocks. No save in a fight; an autosave every 60 s and at success and failure. Wolves are not saved; a loaded game begins with 60 s of quiet.
+
+### D-713 · 2026-12-17 · open · The slice's interface
+
+**Question.** D-049 deferred the game's interface to phase 5. **Recommendation.** Bring forward four elements only, in the manuscript style of the originality rules in `docs/design.md` (not on `main` yet): a compass ribbon (the goal's direction, the sun's place, a dusk gauge in the last five minutes), health and vigor bars, a target frame and the map. EB Garamond. No countdown until the last five minutes: the sky is the timer. The debug panels keep the shell's style.
+
+### D-714 · 2026-12-17 · open · The slice's performance budgets
+
+**Decision on the target** (Niklas, 2026-12-17): 60 frames a second in the browser with the character, several wolf packs and vegetation collision. **Recommendation on the budgets.** On the G14 in Chromium along the test route: character 0.4 ms, 12 wolves 1.0 ms, obstacle records 0.3 ms amortized, animation of 13 actors 1.0 ms CPU and 0.5 ms GPU, combat and director 0.1 ms, exploration 0.1 ms (its viewshed in a worker), interface 0.3 ms, actors' draws 1.0 ms GPU, assets under 10 MB; the quality governor's target at 16.7 ms in Nornir instead of 33 ms. The browser bench gains a `nornir` path.
+
+### D-715 · 2026-12-17 · open · The trouble log: terrain problems as gameplay problems
+
+**Recommendation.** The development build logs stuck movement (forward held 3 s for under 0.5 m), a slide starting on a path, a block where the ground draws walkable, a fall through and a lift over 0.5 m, each with a place and a `?goto=` link, exported to the review places, so gameplay's findings reach the terrain packages in the form they already read. Expected first finds: road cut banks steeper than the slide limit that wall a road off from its slopes, and path marks on unwalkable micro-relief.
+
+### D-716 · 2026-12-17 · open · Whether combat later feels more action-oriented
+
+**Question** (the brief). Should later combat feel more action-oriented? **Recommendation.** Keep the rules tab-target (Section 13, D-054) and put feel into timing, hit-stop, the animation and telegraphed wolf lunges that a sidestep can avoid for reduced damage; reopen after WP-2.132's playtest with what it shows.
+
+### D-717 · 2026-12-17 · open · The slice's run order
+
+**Recommendation.** WP-2.118 to WP-2.132 in id order, after P-047's WP-2.114 and WP-2.115, with WP-2.116 before WP-2.130: the engine's world queries, events and collision first, then the character, controls and movement so the slice is fun from its third package, then the walkability field and the paths, which the challenge needs, then the challenge, combat, wolves, the director, exploration, saves and the interface, and the closing playtest. One package in flight at a time; phase 3 opens at WP-2.132's sign-off.
