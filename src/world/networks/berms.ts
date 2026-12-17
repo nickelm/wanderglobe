@@ -88,6 +88,18 @@ export const BERM = {
 } as const;
 
 /**
+ * Whether a world draws its roads' berms by default (D-721): off, since they make an edited
+ * tile's synthesis about 30% dearer against P-043's 3% (D-534); `?berms=1` in the app and
+ * `BERMS=1` in the tools turn them on, `0` off.
+ */
+export const BERMS_BY_DEFAULT = false;
+
+/** The berms' switch read from a URL or env value (`'1'` on, `'0'` off, else the default). */
+export function bermsWanted(flag: string | null | undefined): boolean {
+  return flag === '1' ? true : flag === '0' ? false : BERMS_BY_DEFAULT;
+}
+
+/**
  * Bulking (D-547): how much more room broken rock takes than rock in place, by `RockKind`. Hard
  * crystalline rock 1.5 to 1.6, the clean bedded rocks 1.45 to 1.5, the crumbling and soft ones
  * 1.3 to 1.4; the covers 1.1 (dune sand) to 1.25 (till).
@@ -691,6 +703,6 @@ export function bermLine(s: BermStats): string {
   const k = (v: number) => `${(v / 1e3).toFixed(0)}k m³`;
   return (
     `Berms: ${s.berms} from the roads' cuts in ${s.ms.toFixed(0)} ms; cut ${k(s.cut)}, fill ${k(s.fill)}, ` +
-    `spoil ${k(s.spoil)} bulked, ${k(s.cast)} cast and ${k(s.kept)} kept by the road (ends, mouths, bends)`
+    `spoil ${k(s.spoil)} bulked, ${k(s.cast)} cast and ${k(s.kept)} left with the road (hauled to its fills: the ends, mouths, bends, the widest tops)`
   );
 }

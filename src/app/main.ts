@@ -133,7 +133,7 @@ import {
 } from '../world/networks/alignments';
 import { nameArches } from '../world/names';
 import type { Alignments } from '../world/networks/alignments';
-import { alignmentBerms, bermLine } from '../world/networks/berms';
+import { alignmentBerms, bermLine, bermsWanted } from '../world/networks/berms';
 import { AlignmentCancelled, buildAlignments } from '../world/networks/build';
 import { linkTasks } from '../world/networks/tasks';
 import { taskRivers } from '../world/networks/riverCrossings';
@@ -1389,10 +1389,10 @@ async function main(): Promise<void> {
             query.get('carve') === '0' ? null : (geology ?? null),
           )
         : [];
-      // The roads' berms (WP-2.103): the spoil of their cuts cast beside them; `?berms=0` leaves
-      // them out, for comparison and to measure their cost.
+      // The roads' berms (WP-2.103): the spoil of their cuts cast beside them; off by default
+      // for their cost (D-721), `?berms=1` draws them.
       const berms =
-        alignments && query.get('berms') !== '0'
+        alignments && bermsWanted(query.get('berms'))
           ? alignmentBerms(
               alignments,
               corridors,

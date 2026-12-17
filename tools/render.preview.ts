@@ -100,7 +100,8 @@
  *          into src/data/reviewPlaces.json (REVIEW_FILE, REVIEW_NAMES, REVIEW_DATE; D-643,
  *          src/app/reviewPlaces.ts), from the eye the frame was drawn from,
  *        VIEWS=berms frames the berms' review views of BERM_VIEWS (tools/berms.preview.ts, WP-2.103),
- *          BERMS=0 leaves the roads' berms out,
+ *          and draws them (BERMS=1 draws the roads' berms in any view, BERMS=0 leaves them out;
+ *          off by default, D-721),
  *        VIEWS=cam with CAM=lat,lon,altitude,heading,pitch,fov (degrees and m, the app's `cam=`
  *          as its free camera copies a view) frames that eye at noon and with the sun 8° up to
  *          the side (render-<seed>-cam-noon.png, -cam-low.png; WP-2.93),
@@ -254,7 +255,7 @@ import type { TunnelRecord } from '../src/world/networks/tunnels';
 import { EditsTwin, squareAround } from './editsTwin';
 import { settleAround } from './settleBake';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
-import { alignmentBerms } from '../src/world/networks/berms';
+import { alignmentBerms, bermsWanted } from '../src/world/networks/berms';
 import { RiverIndex } from '../src/world/riverIndex';
 import { testGpu } from '../tests/gpu/device';
 import { headlessRenderer } from '../tests/gpu/renderer';
@@ -3329,9 +3330,11 @@ it('renders preview views', async () => {
           channels: riverIndex,
           // The roads' banks carved by the ground (WP-2.95a); CARVE=0 keeps the plain runs.
           corridors: previewCorridors,
-          // The roads' berms (WP-2.103); BERMS=0 leaves them out.
+          // The roads' berms (WP-2.103): off by default (D-721); BERMS=1 or VIEWS=berms draws them.
           berms:
-            alignments && process.env.BERMS !== '0'
+            alignments &&
+            (bermsWanted(process.env.BERMS) ||
+              (process.env.BERMS !== '0' && wanted.split(',').includes('berms')))
               ? alignmentBerms(
                   alignments,
                   previewCorridors,
