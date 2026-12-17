@@ -45,7 +45,7 @@ import { localFrame } from '../src/world/edits/frame';
 import { RockKind, ROCK_KIND_NAMES } from '../src/world/geology/rocks';
 import { alignedPoint, alignmentCorridors, mouthTerraform } from '../src/world/networks/alignments';
 import type { Alignments } from '../src/world/networks/alignments';
-import { alignmentBerms, bermBalance, bermLine } from '../src/world/networks/berms';
+import { alignmentBerms, BERM, bermBalance, bermLine } from '../src/world/networks/berms';
 import type { BermEdit } from '../src/world/networks/berms';
 import { gnomonic } from '../src/world/networks/pieces';
 import { boreHolds, tunnelInteriors, tunnelRecords } from '../src/world/networks/tunnels';
@@ -323,12 +323,17 @@ it('measures the berms', async () => {
         1,
       ),
     );
-    // The review views: the largest berm of each rock family, from its road and from 300 m.
+    // The review views: per rock family, the largest berm cast down a side slope (its ground
+    // falling over BERM.sideSlope at its middle, 2 to 4.5 m high), from its road and from 300 m.
     if (seed === viewsSeed) {
       const best = new Map<string, BermEdit>();
       for (const b of berms) {
         const f = FAMILY(b.rock);
-        if (Math.max(...b.height) < 2) continue;
+        const top = Math.max(...b.height);
+        if (top < 2 || top > 4.5) continue;
+        const mid = b.source.first + Math.floor(b.height.length / 2);
+        const fall = al.side![mid * 2 + (b.source.side === 1 ? 0 : 1)]!;
+        if (!(fall < -BERM.sideSlope)) continue;
         const cur = best.get(f);
         if (!cur || b.volume > cur.volume) best.set(f, b);
       }
@@ -348,8 +353,8 @@ it('measures the berms', async () => {
         const eyeAt = Math.max(al.offsets[link]!, road - steps);
         const eye = alignedPoint(al, link, eyeAt);
         const [elat, elon] = latLon(eye);
-        // Toward the berm's side by 25°.
-        const toward = (heading + b.source.side * -25 + 360) % 360;
+        // From 60 m back along the road, toward the berm's side by 35°, down the slope.
+        const toward = (heading + b.source.side * -35 + 360) % 360;
         views.push({
           seed,
           name: `berm-${family}-road`,
@@ -358,17 +363,18 @@ it('measures the berms', async () => {
             +elon.toFixed(6),
             +(al.design[eyeAt]! + 1.8).toFixed(1),
             +toward.toFixed(1),
-            -6,
+            -10,
             60,
           ],
           look: `The ${ROCK_KIND_NAMES[b.rock]} berm from its road (${(b.volume / 1e3).toFixed(1)}k m³, up to ${Math.max(...b.height).toFixed(1)} m)`,
         });
-        // From 300 m: across the road from the berm, 170 m up, looking at its middle.
+        // From 300 m: downhill of the berm, 250 m out and 170 m up, looking back at its middle
+        // and the road above it.
         const bm = new Vec3d(b.points[k * 3]!, b.points[k * 3 + 1]!, b.points[k * 3 + 2]!);
         const left = at.clone().cross(t).normalize();
         const from = bm
           .clone()
-          .addScaled(left, (-b.source.side * 250) / R)
+          .addScaled(left, (b.source.side * 250) / R)
           .normalize();
         const [alat, alon] = latLon(from);
         const g = Math.max(globalMapSampler(global.height, global.n)(from), 0);
