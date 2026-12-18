@@ -58,6 +58,7 @@ import { CROSSING_TUNING, crossingCost } from '../src/world/networks/riverCrossi
 import { FORMATION_HALF_WIDTH, gnomonic } from '../src/world/networks/pieces';
 import { linkTasks } from '../src/world/networks/tasks';
 import type { TileGround } from '../src/world/networks/tileHeights';
+import { markPlan } from './helpers/pathSample';
 import { bridgeRecords, fordRecords } from '../src/render/world/infra/bridgeRecords';
 import { FORD } from '../src/render/world/infra/bridgeKit';
 import { FILL_STEP, SURFACE_CODES, roadCode } from '../src/render/world/infra/causeways';
@@ -592,65 +593,6 @@ describe('the marks (WP-2.6 part D: paint, clearings, footbridges and fords)', (
   // A small real graph — settlements and roads of their own, far from the sample
   // frame — so the InfraScene runs as it does in the renderer.
   const w = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed: 7 }, { grid: new CubeGrid(64) });
-
-  /**
-   * A path plan over 1 km of rolling ground, 30 m off the road's line, crossing a
-   * stream midway: `wide` over the ford width takes a footbridge, under it a ford.
-   * `bogusWater` prices the ford's water far above the walked line (D-583).
-   */
-  const markPlan = (cls: 'footpath' | 'trail', wide: boolean, bogusWater?: number): LinkPlan => {
-    const N = 101;
-    const points = new Float64Array(N * 3);
-    const s = new Float64Array(N);
-    const ground = new Float64Array(N);
-    for (let i = 0; i < N; i++) {
-      const d = at(-500 + i * 10, 30 + 3 * Math.sin(i / 25));
-      points.set([d.x, d.y, d.z], i * 3);
-      s[i] = i * 10;
-      ground[i] = 200 + 30 * Math.sin(i / 8);
-    }
-    // The crossing's own point: where the path crosses, midway.
-    const p = at(0, 30 + 3 * Math.sin(2));
-    return {
-      id: 1,
-      network: NETWORK.Path,
-      line: 4,
-      points,
-      s,
-      ground,
-      cls: Uint8Array.from({ length: N }, () => CLASS_KEYS.indexOf(cls)),
-      forced: new Uint8Array(N),
-      crossings: [
-        {
-          lo: 44,
-          hi: 56,
-          // Wide: 30 m, a footbridge at deck 260 over water 250. Narrow: 8 m, a
-          // ford, the water at 200 — deck 211, 11 m over it. A bogus water sits
-          // far above the walked line with no depth under it.
-          deck: wide ? 260 : (bogusWater ?? 211),
-          water: wide ? 250 : (bogusWater ?? 200),
-          clearance: 1.5,
-          record: [
-            500,
-            p.x,
-            p.y,
-            p.z,
-            7,
-            wide ? 30 : 8,
-            wide ? 60 : 16,
-            wide ? 260 : (bogusWater ?? 211),
-            1,
-            wide ? 10 : bogusWater !== undefined ? 0 : 11,
-          ],
-        },
-      ],
-      fellBack: 0,
-      forcedPieces: 0,
-      unrouted: 0,
-      violations: 0,
-      expansions: 0,
-    };
-  };
 
   /** The same ground's local road, 30 m away: the marks must not touch its paint. */
   const roadLink = (): AlignedLink => {

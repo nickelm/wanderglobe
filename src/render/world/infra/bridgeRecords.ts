@@ -57,8 +57,8 @@ export interface BridgeRecord {
   name: string;
   /**
    * A footpath's footbridge (WP-2.6): drawn by the kit as a rope bridge at a walk's width,
-   * but no road's structure — no name, no place in the roads' list (the paths' places come
-   * with their own, part F).
+   * but no road's structure — no name, no place among the roads' bridges; the Places list
+   * holds it as a `footbridge`, framed from its path (part F).
    */
   foot?: boolean;
 }

@@ -14,6 +14,10 @@
  * - **Bridges**: valley bridges (stone arches over dry valleys, one per site), stone, rope
  *   (over a river or a gorge) and timber bridges, seen from the side at a distance that
  *   grows with the span, a little above the deck and looking at its middle.
+ * - **Footbridges and fords** (WP-2.6 part F): the footpaths' rope footbridges and the fords'
+ *   stepping stones, one place per crossing in the record's crossing order, each seen from the
+ *   path `FOOT_VIEW.back` m short of the crossing's near end (its first point in the link's
+ *   order), `FOOT_VIEW.eye` m over the ground, looking along the crossing at its middle.
  * - **Natural wonders**: the graph's chosen wonders, from their observer stations
  *   (`wonderStations`).
  * - **The highest summit** (WP-2.85): the world's highest named peak (`namedSummit`, WP-2.87),
@@ -43,8 +47,9 @@
 import { DEG } from '../core/units';
 import { Vec3d } from '../core/vec3d';
 import type { ObserverPose } from '../render/world/camera/observerCamera';
-import { bridgeRecords } from '../render/world/infra/bridgeRecords';
+import { bridgeRecords, fordRecords } from '../render/world/infra/bridgeRecords';
 import type { BridgeRecord } from '../render/world/infra/bridgeRecords';
+import type { BridgeLine } from '../render/world/infra/bridgeKit';
 import { tunnelFrame, tunnelPoint, tunnelRecords } from '../world/networks/tunnels';
 import type { TunnelRecord } from '../world/networks/tunnels';
 import { headingTo, wonderStations } from '../render/world/camera/observerStations';
@@ -76,6 +81,8 @@ export const PLACE_KINDS = [
   'stone',
   'rope',
   'timber',
+  'footbridge',
+  'ford',
   'wonder',
   'summit',
   'cuesta',
@@ -95,6 +102,8 @@ export const PLACE_LABELS: Record<PlaceKind, string> = {
   stone: 'stone bridge',
   rope: 'rope bridge',
   timber: 'timber bridge',
+  footbridge: 'footbridge',
+  ford: 'ford',
   wonder: 'natural wonder',
   summit: 'highest summit',
   cuesta: 'cuesta',
@@ -113,6 +122,12 @@ export const PLACE_LABELS: Record<PlaceKind, string> = {
 export const PORTAL_VIEW = { back: 40, least: 15, cone: 20 * DEG, height: 4.5, aim: 3 };
 /** How a bridge is framed: from the side at its span times `share`, within `min`..`max` m, `rise` of that over the deck. */
 export const BRIDGE_VIEW = { share: 0.9, min: 60, max: 700, rise: 0.2 };
+/**
+ * How a footbridge or a ford is framed (WP-2.6 part F): from the path `back` m short of the
+ * crossing's near end, `eye` m over the ground (walking height), looking along it at its middle,
+ * the pitch within ±`pitch` rad.
+ */
+export const FOOT_VIEW = { back: 10, eye: 1.7, pitch: 15 * DEG };
 /** The field of view a jump sets (rad). */
 export const PLACE_FOV = 50 * DEG;
 
@@ -300,6 +315,33 @@ export function bridgeView(rec: BridgeRecord, R: number): { eye: Vec3d; target: 
   return { eye: eyeDir.scale(R + z + d * BRIDGE_VIEW.rise), target };
 }
 
+/**
+ * A footbridge or a ford seen from its path (`FOOT_VIEW`): the eye `back` m out beyond the
+ * line's first point, straight back along the crossing's chord, `eye` m over that point's
+ * ground; the target the middle of the line at its deck.
+ */
+export function footView(line: BridgeLine, R: number): { eye: Vec3d; target: Vec3d } {
+  const pts = line.points;
+  const n = pts.length;
+  const a = pts[0]!;
+  const along = pts[n - 1]!.clone().sub(a);
+  along.addScaled(a, -along.dot(a));
+  if (along.length() < 1e-12) along.copy(localFrame(a).north);
+  along.normalize();
+  const eyeDir = a
+    .clone()
+    .addScaled(along, -FOOT_VIEW.back / R)
+    .normalize();
+  const m = Math.floor((n - 1) / 2);
+  const b = pts[Math.min(n - 1, m + 1)]!;
+  const mid = pts[m]!.clone().add(b).normalize();
+  const z = (line.deck[m]! + line.deck[Math.min(n - 1, m + 1)]!) / 2;
+  return {
+    eye: eyeDir.scale(R + line.ground[0]! + FOOT_VIEW.eye),
+    target: mid.scale(R + z),
+  };
+}
+
 /** The free camera's pose for an eye looking at a target (planet frame, m). */
 export function viewPose(
   eye: Readonly<Vec3d>,
@@ -478,6 +520,64 @@ const bridgeSource = (kind: PlaceKind): PlaceSource => ({
       .filter((b) => b.kind === kind)
       .map((b) => b.place),
 });
+
+/** A crossing's place from its path (`footView`): walking height, looking along it. */
+function footPlace(
+  line: BridgeLine,
+  R: number,
+  description: string,
+): Omit<Place, 'kind' | 'label'> {
+  const v = footView(line, R);
+  const view = lookFrom(v.eye, v.target, R, FOOT_VIEW.eye);
+  view.pitch = Math.max(-FOOT_VIEW.pitch, Math.min(FOOT_VIEW.pitch, view.pitch));
+  return {
+    name: '',
+    description,
+    position: v.target.clone().normalize(),
+    view,
+    walk: walkFacing(v.eye, v.target),
+  };
+}
+
+/**
+ * The footpaths' rope footbridges (WP-2.6 part F): the bridge records flagged `foot`, in the
+ * record's crossing order, each from its path at walking height.
+ */
+const footbridgeSource: PlaceSource = {
+  kind: 'footbridge',
+  collect: (w) => {
+    const al = w.alignments;
+    if (!al) return [];
+    return bridgeRecords(al)
+      .filter((r) => r.foot)
+      .map((r) =>
+        footPlace(
+          r.line,
+          al.radius,
+          `a rope footbridge on a footpath over a river, ${Math.round(r.span)} m`,
+        ),
+      );
+  },
+};
+
+/**
+ * The footpaths' fords (WP-2.6 part F): the stepping stones of `fordRecords`, in the record's
+ * crossing order, each from its path at walking height, looking across the stream.
+ */
+const fordSource: PlaceSource = {
+  kind: 'ford',
+  collect: (w) => {
+    const al = w.alignments;
+    if (!al) return [];
+    return fordRecords(al).map((f) =>
+      footPlace(
+        f.line,
+        al.radius,
+        `stepping stones where a footpath wades a stream ${Math.round(f.span)} m wide`,
+      ),
+    );
+  },
+};
 
 const wonderSource: PlaceSource = {
   kind: 'wonder',
@@ -698,6 +798,8 @@ export const PLACE_SOURCES: readonly PlaceSource[] = [
   bridgeSource('stone'),
   bridgeSource('rope'),
   bridgeSource('timber'),
+  footbridgeSource,
+  fordSource,
   wonderSource,
   summitSource,
   landformSource('cuesta'),

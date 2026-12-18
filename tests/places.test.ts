@@ -8,6 +8,8 @@ import { headingTo } from '../src/render/world/camera/observerStations';
 import { tunnelFloor, tunnelPoint, tunnelRecords } from '../src/world/networks/tunnels';
 import {
   bridgeView,
+  FOOT_VIEW,
+  footView,
   nearestPlace,
   PLACE_KINDS,
   PLACE_SOURCES,
@@ -22,6 +24,10 @@ import type { Place } from '../src/app/places';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { buildWorld } from '../src/world/worldBuild';
 import { R, sampleAlignments, STRAIGHT, WINDING } from './helpers/tunnelSample';
+import { markPlan } from './helpers/pathSample';
+import { packAlignments } from '../src/world/networks/alignments';
+import { pathLink } from '../src/world/networks/link';
+import { bridgeRecords, fordRecords } from '../src/render/world/infra/bridgeRecords';
 
 /** The angle (rad) between two compass headings. */
 const turn = (a: number, b: number) => Math.abs(((a - b + 3 * Math.PI) % (2 * Math.PI)) - Math.PI);
@@ -155,5 +161,88 @@ describe('place poses', () => {
     const along = t.points.at(-1)!.clone().sub(t.points[0]!).normalize();
     const look = far.target.clone().sub(far.eye).normalize();
     expect(Math.abs(look.dot(along))).toBeLessThan(0.1);
+  });
+});
+
+describe('footbridges and fords (WP-2.6 part F)', () => {
+  // The sample path of the paths' tests: two footpaths over a wide stream (footbridges), one
+  // over a narrow one (a ford) and a trail that wades with nothing.
+  const PR = PLANET_RADIUS;
+  const al = packAlignments(
+    [
+      pathLink({ ...markPlan('footpath', true), id: 1 }, PR),
+      pathLink({ ...markPlan('footpath', false), id: 2 }, PR),
+      pathLink({ ...markPlan('footpath', true), id: 3 }, PR),
+      pathLink({ ...markPlan('trail', true), id: 4 }, PR),
+    ],
+    PR,
+    { ms: 0, tiles: 0 },
+  );
+  const places = placeRegistry({ radius: PR, alignments: al, graph: null });
+
+  it('lists every footbridge and ford once, in the record’s crossing order, apart from the bridges', () => {
+    const feet = placesOf(places, 'footbridge');
+    const fords = placesOf(places, 'ford');
+    expect(feet).toHaveLength(2);
+    expect(fords).toHaveLength(1);
+    // A footbridge is no road's rope bridge.
+    expect(placesOf(places, 'rope')).toHaveLength(0);
+    // In the records' order, which is the crossings'.
+    const recs = bridgeRecords(al).filter((r) => r.foot);
+    expect(recs.map((r) => r.crossing)).toEqual(
+      [...recs.map((r) => r.crossing)].sort((a, b) => a - b),
+    );
+    feet.forEach((p, i) => {
+      const v = footView(recs[i]!.line, PR);
+      expect(p.position.distanceTo(v.target.clone().normalize())).toBeLessThan(1e-12);
+    });
+    expect(
+      fords[0]!.position.distanceTo(
+        footView(fordRecords(al)[0]!.line, PR).target.clone().normalize(),
+      ),
+    ).toBeLessThan(1e-12);
+    // The same record, the same list.
+    const again = placeRegistry({ radius: PR, alignments: al, graph: null });
+    expect(again.map((p) => p.label)).toEqual(places.map((p) => p.label));
+    expect(feet.map((p) => p.label)).toEqual(['footbridge 0', 'footbridge 1']);
+    expect(resolveGoto('footbridge:1', places)).toBe(feet[1]);
+    expect(resolveGoto('ford', places)).toBe(fords[0]);
+  });
+
+  it('frames each from its path at walking height, looking along the crossing', () => {
+    const lines = [
+      ...bridgeRecords(al)
+        .filter((r) => r.foot)
+        .map((r) => r.line),
+      ...fordRecords(al).map((f) => f.line),
+    ];
+    const list = [...placesOf(places, 'footbridge'), ...placesOf(places, 'ford')];
+    list.forEach((p, i) => {
+      expectInFront(p, PR);
+      const line = lines[i]!;
+      const { eye, target } = footView(line, PR);
+      // The eye stands `back` m short of the crossing's first point, at walking height.
+      const first = line.points[0]!;
+      expect(eye.clone().normalize().distanceTo(first) * PR).toBeCloseTo(FOOT_VIEW.back, 1);
+      expect(eye.length() - PR - line.ground[0]!).toBeCloseTo(FOOT_VIEW.eye, 6);
+      expect(p.view.height).toBe(FOOT_VIEW.eye);
+      expect(Math.abs(p.view.pitch)).toBeLessThanOrEqual(FOOT_VIEW.pitch + 1e-12);
+      // Looking along the crossing: the far end ahead, within a few degrees of the view.
+      expect(
+        turn(p.view.heading, headingTo(p.view.spot, line.points.at(-1)!)),
+        p.label,
+      ).toBeLessThan(5 * DEG);
+      // The near end lies between the eye and the target.
+      const e = eye.clone().normalize();
+      expect(e.distanceTo(first)).toBeLessThan(e.distanceTo(target.clone().normalize()));
+      // A walk starts at the eye, facing the crossing.
+      expect(p.walk.spot.distanceTo(p.view.spot)).toBeLessThan(1e-12);
+    });
+  });
+
+  it('holds none without a record', () => {
+    const none = placeRegistry({ radius: PR, alignments: null, graph: null });
+    expect(placesOf(none, 'footbridge')).toHaveLength(0);
+    expect(placesOf(none, 'ford')).toHaveLength(0);
   });
 });
