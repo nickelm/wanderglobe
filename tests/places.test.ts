@@ -27,7 +27,7 @@ import { buildWorld } from '../src/world/worldBuild';
 import { R, sampleAlignments, STRAIGHT, WINDING } from './helpers/tunnelSample';
 import { markPlan } from './helpers/pathSample';
 import { alignedPoint, packAlignments } from '../src/world/networks/alignments';
-import { pathLink } from '../src/world/networks/link';
+import { CROSSING_FIELDS, pathLink } from '../src/world/networks/link';
 import { bridgeRecords, fordRecords } from '../src/render/world/infra/bridgeRecords';
 
 /** The angle (rad) between two compass headings. */
@@ -194,12 +194,12 @@ describe('footbridges and fords (WP-2.6 part F)', () => {
       [...recs.map((r) => r.crossing)].sort((a, b) => a - b),
     );
     feet.forEach((p, i) => {
-      const v = footView(al, recs[i]!.line, al.crossingLink[recs[i]!.crossing]!);
+      const v = footView(al, recs[i]!.line, recs[i]!.crossing);
       expect(p.position.distanceTo(v.target.clone().normalize())).toBeLessThan(1e-12);
     });
     expect(
       fords[0]!.position.distanceTo(
-        footView(al, fordRecords(al)[0]!.line, al.crossingLink[fordRecords(al)[0]!.crossing]!)
+        footView(al, fordRecords(al)[0]!.line, fordRecords(al)[0]!.crossing)
           .target.clone()
           .normalize(),
       ),
@@ -224,7 +224,7 @@ describe('footbridges and fords (WP-2.6 part F)', () => {
       expectInFront(p, PR);
       const { line, c } = crossings[i]!;
       const k = al.crossingLink[c]!;
-      const { eye, target } = footView(al, line, k);
+      const { eye, target, height } = footView(al, line, c);
       // The eye stands on the path's stored line (the painted chords), `footBack` m back
       // along it from the crossing's first point (more for a wider crossing; the sample
       // path runs nearly straight, so the chord measures it), at walking height over the
@@ -246,11 +246,19 @@ describe('footbridges and fords (WP-2.6 part F)', () => {
         }
       }
       expect(off, p.label).toBeLessThan(0.01);
-      expect(eye.length() - PR - ground).toBeCloseTo(FOOT_VIEW.eye, 3);
+      expect(eye.length() - PR - ground).toBeCloseTo(height, 3);
+      // Walking height, raised over the crossing's water where it stands above the eye's
+      // ground, by at most `lift`.
+      const o9 = c * CROSSING_FIELDS;
+      const water = al.crossings[o9 + 7]! - al.crossings[o9 + 9]!;
+      expect(height).toBeCloseTo(
+        FOOT_VIEW.eye + Math.max(0, Math.min(FOOT_VIEW.lift, water - ground)),
+        3,
+      );
       expect(e.distanceTo(first) * PR).toBeGreaterThan(footBack(line) * 0.97);
       expect(e.distanceTo(first) * PR).toBeLessThan(footBack(line) + 1e-6);
       expect(footBack(line)).toBeCloseTo(FOOT_VIEW.back + FOOT_VIEW.share * line.span!, 9);
-      expect(p.view.height).toBe(FOOT_VIEW.eye);
+      expect(p.view.height).toBe(height);
       expect(Math.abs(p.view.pitch)).toBeLessThanOrEqual(FOOT_VIEW.pitch + 1e-12);
       // Looking along the crossing: the far end ahead, within a few degrees of the view.
       expect(

@@ -67,6 +67,7 @@ import type { WorldGraph } from '../world/graph/graph';
 import { ROCK_KIND_NAMES } from '../world/geology/rocks';
 import type { LandformKind, LandformSite, Summit } from '../world/geology/landformSites';
 import { STRUCTURE } from '../world/networks/alignment';
+import { CROSSING_FIELDS } from '../world/networks/link';
 import { alignedPoint } from '../world/networks/alignments';
 import type { Alignments, NetworkBridges } from '../world/networks/alignments';
 import type { WorldSeed } from '../core/rng';
@@ -126,9 +127,11 @@ export const BRIDGE_VIEW = { share: 0.9, min: 60, max: 700, rise: 0.2 };
  * How a footbridge or a ford is framed (WP-2.6 part F): from the path `back` m plus `share` of
  * the crossing's span short of its near end — the drawn water can run up to twice the priced
  * width (D-583), so a fixed step back can stand in it — `eye` m over the ground (walking
- * height), looking along it at its middle, the pitch within ±`pitch` rad.
+ * height), raised by at most `lift` m where the crossing's water stands over that ground (the
+ * drawn river can reach under the eye, D-583: the eye stays `eye` m over its surface), looking
+ * along it at its middle, the pitch within ±`pitch` rad.
  */
-export const FOOT_VIEW = { back: 10, share: 0.5, eye: 1.7, pitch: 15 * DEG };
+export const FOOT_VIEW = { back: 10, share: 0.5, eye: 1.7, lift: 4, pitch: 15 * DEG };
 /** The field of view a jump sets (rad). */
 export const PLACE_FOV = 50 * DEG;
 
@@ -325,15 +328,17 @@ export function footBack(line: BridgeLine): number {
  * A footbridge or a ford seen from its path (`FOOT_VIEW`): the eye `footBack` m out beyond the
  * line's first point along the path link `k`'s stored points (backward in the link's order, the
  * line running forward) — the chords the marks paint and the clearings thin along, so the eye
- * stands on the trodden line — `eye` m over the stored ground there; where the link ends first,
- * its first point. The target is the middle of the line at its deck.
+ * stands on the trodden line — `height` m over the stored ground there (`FOOT_VIEW.eye`, lifted
+ * over the crossing's water by at most `lift`); where the link ends first, its first point. The
+ * target is the middle of the line at its deck.
  */
 export function footView(
   al: Alignments,
   line: BridgeLine,
-  k: number,
-): { eye: Vec3d; target: Vec3d } {
+  crossing: number,
+): { eye: Vec3d; target: Vec3d; height: number } {
   const R = al.radius;
+  const k = al.crossingLink[crossing]!;
   const pts = line.points;
   const n = pts.length;
   const a = pts[0]!;
@@ -381,9 +386,14 @@ export function footView(
   const b = pts[Math.min(n - 1, m + 1)]!;
   const mid = pts[m]!.clone().add(b).normalize();
   const z = (line.deck[m]! + line.deck[Math.min(n - 1, m + 1)]!) / 2;
+  // Over the crossing's water where it reaches the eye's ground, by at most `lift`.
+  const c = crossing * CROSSING_FIELDS;
+  const water = al.crossings[c + 7]! - al.crossings[c + 9]!;
+  const height = FOOT_VIEW.eye + Math.max(0, Math.min(FOOT_VIEW.lift, water - eyeGround));
   return {
-    eye: eyeDir.clone().scale(R + eyeGround + FOOT_VIEW.eye),
+    eye: eyeDir.clone().scale(R + eyeGround + height),
     target: mid.scale(R + z),
+    height,
   };
 }
 
@@ -574,8 +584,8 @@ function footPlace(
   description: string,
 ): Omit<Place, 'kind' | 'label'> {
   const R = al.radius;
-  const v = footView(al, line, al.crossingLink[crossing]!);
-  const view = lookFrom(v.eye, v.target, R, FOOT_VIEW.eye);
+  const v = footView(al, line, crossing);
+  const view = lookFrom(v.eye, v.target, R, v.height);
   view.pitch = Math.max(-FOOT_VIEW.pitch, Math.min(FOOT_VIEW.pitch, view.pitch));
   return {
     name: '',
