@@ -1995,6 +1995,8 @@ D-738 (b). Where a road's later leg passes beside and above a tunnel mouth (seed
 
 **Contract.** `tests/contract.test.ts` fails only its version pin (36 against `PINNED_VERSION` 35); the digests do not move. Decisions: D-742 to D-745.
 
+**Signed off** 2026-12-18 (Niklas, "Merge off, move on"). Merged with the walls off by default (D-745): `?retainingWalls=1` and `RETAINING_WALLS=1` build them; `GENERATOR_VERSION` stays 35 and the contract's pin does not move. Seed 4's portal 38 is a known gap for the routing (D-744).
+
 ### WP-2.100 Orientation: the moving map, the compass and the view's numbers
 
 From Niklas's WP-2.60 review (2026-12-12): a togglable HUD in both the walk and the free camera. A compass strip and readouts — heading, latitude, longitude, altitude, the camera's pitch — the view copied to the clipboard for reports (lat, lon, dir, alt, the eye's planet-centered position, the world seed, the URL), and a moving map: a small north-up inset of the map scene centered on the camera. `src/app/hud.ts`, the `hud` action (H) and `copyView` in the walk's context too (`src/app/input/`), the inset render in `main.ts`'s frame loop, the map scene's render in an inset mode. **Done when:** the heading reads true at known places (a test), the inset follows both cameras, the copy block carries every number, the walk's added cost with the inset measured on the G14, `npm run check` passes.

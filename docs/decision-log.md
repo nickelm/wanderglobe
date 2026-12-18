@@ -5004,7 +5004,7 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 
 **Decided** 2026-12-18 (Niklas, at WP-2.133's sign-off). Holds as recommended.
 
-### D-742 · 2026-12-18 · open · The retaining walls over the tunnel mouths: where they stand
+### D-742 · 2026-12-18 · holds · The retaining walls over the tunnel mouths: where they stand
 
 **Question** (WP-2.134, D-738 (b)). Where does a retaining wall stand, found from the records on every world rather than placed per seed?
 
@@ -5014,7 +5014,9 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 
 **Recommendation.** As built, the thresholds tuning values. A wall shorter than 4 m or lower than 10 m is no wall: the beds' banks draw that.
 
-### D-743 · 2026-12-18 · open · The ground under a retaining wall: two holds, the step inside the stone
+**Decided** 2026-12-18 (Niklas, "Merge off, move on"). Holds as recommended, for the walls when they are on (D-745).
+
+### D-743 · 2026-12-18 · holds · The ground under a retaining wall: two holds, the step inside the stone
 
 **Question** (WP-2.134). A road's bed over a mouth's cut makes a step of 10 to 30 m in less than the finest level's 3 m facets. How does the ground meet the wall without a sliver of cliff before it or a slope into the road?
 
@@ -5022,7 +5024,9 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 
 **Recommendation.** As built. Exact stitching of the wall's toe stays with WP-2.98b (parked).
 
-### D-744 · 2026-12-18 · open · Seed 4's portal 38: what the wall leaves
+**Decided** 2026-12-18 (Niklas, "Merge off, move on"). Holds as recommended, for the walls when they are on (D-745).
+
+### D-744 · 2026-12-18 · holds · Seed 4's portal 38: what the wall leaves
 
 **Question** (WP-2.134). D-738 found three things at seed 4's portal 38 (40 at generator 34): the bed's cliff of 20 m beside the left wing wall and along the face line, the shards before the left wing wall, and a dark gap. Which does the wall fix?
 
@@ -5032,13 +5036,17 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 
 **Recommendation.** (c) now, (a) with the next record change: an arch over the approach is what such a crossing is built as, and it closes the road.
 
-### D-745 · 2026-12-18 · open · The retaining walls' cost and switch
+**Decided** 2026-12-18 (Niklas, "Merge off, move on"). (c): seed 4's portal 38 is a known gap, to be fixed by the routing with the next record change, (a) an arch over the approach or (b) a hairpin's legs kept apart.
+
+### D-745 · 2026-12-18 · holds · The retaining walls' cost and switch
 
 **Question** (WP-2.134; Niklas, 2026-12-18: wary of the cost). Are the walls on by default?
 
 **Measured** (`tools/edits.cost.preview.ts`, seed 1983, before and after in turns, twice, on lavapipe). Over the 48 edited benchmark tiles the detail kernel is unchanged within noise (929 ms before, 926 ms after, the means); on the 4 tiles that hold a wall it is 9% dearer and the CPU twin 24% (with the line kept every meter, 11% and 52%: hence `RETAIN.spacing`, 4 m). The finder adds 40 to 260 ms to the edits' assembly at load.
 
 **Recommendation.** On by default (`RETAIN.enabled`); `?retainingWalls=0` in the app and `RETAINING_WALLS=0` in the tools build none, and the app then traces its seams anew. The walls have no collision yet: a walker on the lower ground passes into the stone (a known gap, with the character's collision against structures).
+
+**Decided** 2026-12-18 (Niklas, "Merge off, move on"). Off by default, against the recommendation: the walls read as dark monoliths and leave portal 38's shards. `RETAIN.enabled` is false; `?retainingWalls=1` in the app and `RETAINING_WALLS=1` in the tools build them, and the app then traces its seams anew. With the walls off the default output is generator 35's, so `GENERATOR_VERSION` stays 35 and the contract's pin does not move.
 
 ### D-748 · 2026-12-18 · holds · The run order to the engine–game split
 
