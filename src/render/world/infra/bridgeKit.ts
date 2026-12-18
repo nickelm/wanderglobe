@@ -81,6 +81,22 @@ export interface BridgeLine {
    * footprint (`FOOTING`). Absent: the line's samples, as before.
    */
   groundAt?: (d: Readonly<Vec3d>) => number | null;
+  /**
+   * The drawn water at a unit direction (a ford's, WP-2.135): `level` the water's surface (m) —
+   * the drawn ground under a river, which the terrain paints as water, or a lake's level where
+   * it stands over the ground — and `edge` the signed distance (m) to the drawn water's edge,
+   * negative inside; null where the ground is not loaded. Absent: the line's own deck.
+   */
+  waterAt?: (d: Readonly<Vec3d>) => { level: number; edge: number } | null;
+  /** The jitters of a ford's stones in [0, 1), a seeded stream per crossing (the bridge layer's). */
+  random?: () => number;
+  /**
+   * The way a ford's stones cross (a unit tangent at the line's middle): square across the
+   * drawn river there (the bridge layer's), so they wade the stream, not along it, where the
+   * record's chord — the path's stored points either side, often far apart — runs with the bank.
+   * Absent: the line's own direction.
+   */
+  across?: Vec3d;
 }
 
 /**
@@ -201,6 +217,15 @@ export class DeckPath {
   }
   groundAt(s: number): number {
     return this.lerp(this.ground, s);
+  }
+
+  /**
+   * The drawn ground (m) at arc length `s` where the line carries it (`groundAt`), else the
+   * line's own sample (WP-2.135): the record's ground is the level-5 relief, which the drawn
+   * surface can stand meters above.
+   */
+  drawnAt(s: number): number {
+    return (this.sampler && this.sampler(this.dir(s))) ?? this.groundAt(s);
   }
 
   /** Lowest ground (m) between arc lengths s0 and s1, samples and both ends. */
@@ -659,6 +684,17 @@ export const ROPE = {
   landingHalf: [2.25, 2.6] as const,
   /** Longest deck segment (m); a hanger stands at every joint. */
   segment: 3,
+  /**
+   * The least the deck stands over the drawn ground anywhere between the gates (m), and over
+   * the highest drawn ground under a gate's landing (m): where the line's deck would come
+   * closer, the whole rope is raised (WP-2.135, D-754). A path's footbridge holds its deck at
+   * the record's banks plus `FOOTBRIDGE_LIFT`, the level-5 relief the drawn surface can stand
+   * meters above, and its least sag then hung the planks under the ground.
+   */
+  floor: 0.5,
+  step: 0.4,
+  /** Spacing of the drawn ground's samples under the deck (m). */
+  probe: 2,
 };
 
 /**
@@ -683,11 +719,15 @@ export function catenaryDrop(x: number, span: number, sag: number): number {
  * The rope deck's sag (m) between arc lengths sA and sB: `sag` of the span, less where
  * the ground would come within `clearance` of it, never under `minSag`.
  */
-export function ropeSag(path: DeckPath, sA: number, sB: number): number {
+export function ropeSag(
+  path: DeckPath,
+  sA: number,
+  sB: number,
+  dA = path.deckAt(sA),
+  dB = path.deckAt(sB),
+): number {
   const span = sB - sA;
   let sag = ROPE.sag * span;
-  const dA = path.deckAt(sA);
-  const dB = path.deckAt(sB);
   for (let i = 0; i < path.s.length; i++) {
     const s = path.s[i]!;
     if (s <= sA || s >= sB) continue;
@@ -699,18 +739,54 @@ export function ropeSag(path: DeckPath, sA: number, sB: number): number {
   return Math.max(ROPE.minSag * span, sag);
 }
 
-/** The rope style: stone gates, a sagging plank deck, hand ropes and hangers. */
-export function placeRope(path: DeckPath): Placement[] {
-  const out: Placement[] = [];
-  const W = ROPE.width();
+/** A rope deck's hang: the gates' arc lengths, their deck heights (m) and the sag (m). */
+export interface RopeHang {
+  sA: number;
+  sB: number;
+  dA: number;
+  dB: number;
+  sag: number;
+}
+
+/**
+ * Where the rope style hangs its deck (WP-2.135, D-754): the gates `ROPE.gate` m in from the
+ * line's ends at the line's deck, raised to stand `ROPE.step` over the highest drawn ground under
+ * each landing; the sag of `ropeSag`; then the whole rope raised by what the catenary would lack
+ * of `ROPE.floor` over the drawn ground under it, probed every `ROPE.probe` m. Without a drawn
+ * ground (`groundAt`) the line's samples stand in for it, so a deck the line already holds clear
+ * keeps its old hang.
+ */
+export function ropeHang(path: DeckPath): RopeHang {
   const L = path.length;
   const sA = Math.min(ROPE.gate, L * 0.1);
   const sB = L - sA;
   const span = sB - sA;
-  const sag = ropeSag(path, sA, sB);
+  const landing = (s: number) => {
+    const h = ROPE.landingHalf[0];
+    return Math.max(path.drawnAt(Math.max(0, s - h)), path.drawnAt(s), path.drawnAt(Math.min(L, s + h)));
+  };
+  let dA = Math.max(path.deckAt(sA), landing(sA) + ROPE.step);
+  let dB = Math.max(path.deckAt(sB), landing(sB) + ROPE.step);
+  const sag = ropeSag(path, sA, sB, dA, dB);
+  let lift = 0;
+  const n = Math.max(4, Math.ceil(span / ROPE.probe));
+  for (let i = 1; i < n; i++) {
+    const x = (span * i) / n;
+    const e = dA + ((dB - dA) * i) / n - catenaryDrop(x, span, sag);
+    lift = Math.max(lift, path.drawnAt(sA + x) + ROPE.floor - e);
+  }
+  dA += lift;
+  dB += lift;
+  return { sA, sB, dA, dB, sag };
+}
+
+/** The rope style: stone gates, a sagging plank deck, hand ropes and hangers. */
+export function placeRope(path: DeckPath): Placement[] {
+  const out: Placement[] = [];
+  const W = ROPE.width();
+  const { sA, sB, dA, dB, sag } = ropeHang(path);
+  const span = sB - sA;
   const n = Math.max(4, Math.ceil(span / ROPE.segment));
-  const dA = path.deckAt(sA);
-  const dB = path.deckAt(sB);
   const deck: Vec3d[] = [];
   for (let i = 0; i <= n; i++) {
     const s = sA + (span * i) / n;
@@ -743,10 +819,13 @@ export function placeRope(path: DeckPath): Placement[] {
   // The gates: a stone landing and two pylons at each end, square to the line; where the ground
   // under a landing falls below its foot (a gate at a gorge's lip, or where the rope bridge meets
   // a trestle or arches in the air), a stone pier under it to the ground (WP-2.98a, D-639).
-  for (const s of [sA, sB]) {
+  for (const [s, d] of [
+    [sA, dA],
+    [sB, dB],
+  ] as const) {
     const { u, fh, r } = path.frame(s);
-    out.push({ model: 'bridge-rope-gate', at: path.point(s), x: fh, y: u, z: r });
-    const foot = path.deckAt(s) - ROPE.landing;
+    out.push({ model: 'bridge-rope-gate', at: path.dir(s).scale(path.R + d), x: fh, y: u, z: r });
+    const foot = d - ROPE.landing;
     const g = path.under(s, ROPE.landingHalf[0], ROPE.landingHalf[1]) - FOOTING.landing;
     if (foot - g > 0.05) {
       const [a, b] = ROPE.landingHalf;
@@ -769,24 +848,42 @@ export interface BridgeKitStyle {
 }
 
 /**
- * A ford's stones (WP-2.6, P-016): a stride apart, their line riding `rise` m above
- * the water (the record bakes it into the stones' deck, `fordRecords`), so the water
- * breaks over their tops. Tuning values.
+ * A ford's stones (WP-2.6, P-016; WP-2.135, D-755): across the drawn water from bank to bank on
+ * a meandering line, their tops `rise` m over the water. Tuning values.
  */
 export const FORD = {
+  /** The mean step between stones (m); each step is drawn between `step` times it. */
   stride: 0.8,
-  rise: 0.06,
+  step: [0.7, 1.35] as const,
+  /** The stones' tops over the water (m): the record bakes it into the stones' deck, `fordRecords`. */
+  rise: 0.05,
   /**
    * The highest water a ford's stones are trusted to break over the walked line (m):
    * past this the record's surface has lost the channel (D-583) and the stones lie
    * on the walked line itself, a wade's depth under whatever water is there.
    */
   wade: 0.6,
-  /** Each stone's scale between these, by its own index's hash. */
-  scale: [0.75, 1.15] as const,
+  /** Each stone's scale between these, its plan's aspect within `aspect`, its height within `tall`. */
+  scale: [0.75, 1.2] as const,
+  aspect: [0.8, 1.2] as const,
+  tall: [1, 1.5] as const,
+  /** The model's top over its origin (m, `bridge-step-stone`'s spec). */
+  top: 0.12,
+  /** The line's meander across the chord: amplitude (m) and wavelength (m), each drawn between. */
+  meander: [0.45, 0.95] as const,
+  wavelength: [3.5, 8] as const,
+  /** Each stone's own scatter off the meander (m, either way). */
+  scatter: 0.15,
+  /** How far along the chord the drawn water is looked for (m), and the probe's step (m). */
+  reach: 60,
+  probe: 0.5,
+  /** Dry gaps shorter than this (m) inside the water do not end it (a bar, a ragged bank). */
+  gap: 1.5,
+  /** The stones reach this far past each edge of the drawn water (m): onto the bank's lip. */
+  margin: 0.3,
 };
 
-/** A small hash of `i` and `salt` in [0, 1): the stones' jitters, index-seeded, no stream. */
+/** A small hash of `i` and `salt` in [0, 1): the stand-in jitter where a line has no `random`. */
 const fordHash = (i: number, salt: number): number => {
   let x = Math.imul(i + 1, 0x9e3779b1) ^ salt;
   x = Math.imul(x ^ (x >>> 15), 0x85ebca6b);
@@ -794,30 +891,121 @@ const fordHash = (i: number, salt: number): number => {
 };
 
 /**
- * A footpath's ford: flat stones along the crossing's line — the water's surface a
- * touch above the bed, from the record — a stride apart, each turned a little and
- * scaled by its own index's hash, so the water breaks over their tops and the same
- * ford stands whatever rebuilds it. A trail fords with nothing (P-016); its mark is
- * the streak through the water.
+ * Where the drawn water crosses a ford's chord: the run of wet probes (`waterAt`'s edge below 0)
+ * nearest the chord's middle, out to `FORD.reach` either way, dry gaps under `FORD.gap` bridged;
+ * in m along the chord from its middle, or null where the chord meets no drawn water.
  */
-function placeFord(path: DeckPath): Placement[] {
+export function fordWater(
+  wetAt: (x: number) => boolean,
+  reach = FORD.reach,
+): { from: number; to: number } | null {
+  const step = FORD.probe;
+  let seed: number | null = null;
+  for (let k = 0; k * step <= reach && seed === null; k++)
+    for (const x of k === 0 ? [0] : [-k * step, k * step])
+      if (wetAt(x)) {
+        seed = x;
+        break;
+      }
+  if (seed === null) return null;
+  const grow = (dir: number) => {
+    let edge = seed!;
+    let dry = 0;
+    for (let x = seed! + dir * step; Math.abs(x) <= reach; x += dir * step) {
+      if (wetAt(x)) {
+        edge = x;
+        dry = 0;
+      } else if ((dry += step) > FORD.gap) break;
+    }
+    return edge;
+  };
+  return { from: grow(-1), to: grow(1) };
+}
+
+/**
+ * A footpath's ford: flat stones from the drawn water's edge on one bank to the other's, on a
+ * line that meanders across the chord — a seeded swing of its own amplitude and wavelength, each
+ * stone scattered off it, a varied stride, each stone turned, scaled and stretched — so no two
+ * fords lay the same line. Each stone's top stands `FORD.rise` over the water the world draws
+ * under it (`waterAt`'s level: the river drawn on its carved bed, a lake or a pool at its level)
+ * and its base sinks into the bed. Without the drawn water (tests, tools) the stones keep to the
+ * line's length and its deck (the record's water plus `rise`). The jitters come from the line's
+ * `random` (the bridge layer's `rng(seed, 'ford-stones')` per crossing), else an index hash, so
+ * the same ford stands whatever rebuilds it. A trail fords with nothing (P-016).
+ */
+function placeFord(path: DeckPath, line: BridgeLine): Placement[] {
   const out: Placement[] = [];
+  const R = path.R;
   const L = path.length;
-  const n = Math.max(1, Math.round(L / FORD.stride));
-  for (let i = 0; i <= n; i++) {
-    const s = (L * i) / n;
-    const { u, fh, r } = path.frame(s);
-    const turn = (fordHash(i, 0x51) - 0.5) * 0.7;
-    const scale = FORD.scale[0] + (FORD.scale[1] - FORD.scale[0]) * fordHash(i, 0xa7);
+  let k = 0;
+  const random = line.random ?? (() => fordHash(k++, 0x51a7));
+  const between = (r: readonly [number, number] | readonly number[]) =>
+    r[0]! + (r[1]! - r[0]!) * random();
+  const mid = path.dir(L / 2);
+  const frame = path.frame(L / 2);
+  let fh = frame.fh;
+  if (line.across) {
+    const a = line.across.clone().addScaled(mid, -line.across.dot(mid));
+    if (a.length() > 1e-9) fh = a.normalize().scale(a.dot(frame.fh) < 0 ? -1 : 1);
+  }
+  const r = fh.clone().cross(mid).normalize();
+  const along = (x: number, side = 0) =>
+    mid
+      .clone()
+      .scale(R)
+      .addScaled(fh, x)
+      .addScaled(r, side)
+      .normalize();
+  const water = line.waterAt;
+  let from = -L / 2;
+  let to = L / 2;
+  if (water) {
+    const run = fordWater((x) => (water(along(x))?.edge ?? 1) < 0, Math.max(FORD.reach, L));
+    if (run) {
+      from = run.from - FORD.margin;
+      to = run.to + FORD.margin;
+    }
+  }
+  const amp = between(FORD.meander);
+  const lambda = between(FORD.wavelength);
+  const phase = 2 * Math.PI * random();
+  const span = Math.max(to - from, 1e-6);
+  let x = from + 0.25 * FORD.stride * random();
+  for (;;) {
+    // The swing eases toward the chord at both banks, where the stones meet the path.
+    const t = Math.min(1, Math.max(0, (x - from) / span));
+    const ease = 0.35 + 0.65 * Math.sin(Math.PI * t);
+    const side =
+      amp * ease * Math.sin((2 * Math.PI * (x - from)) / lambda + phase) +
+      FORD.scatter * (2 * random() - 1);
+    const d = along(x, side);
+    const u = d.clone();
+    const level = water?.(d)?.level ?? path.deckAt(Math.min(L, Math.max(0, x + L / 2))) - FORD.rise;
+    const scale = between(FORD.scale);
+    const aspect = between(FORD.aspect);
+    const tall = between(FORD.tall);
+    const turn = 2 * Math.PI * random();
+    const fx = fh.clone().addScaled(u, -fh.dot(u)).normalize();
+    const rx = fx.clone().cross(u).normalize();
     const cos = Math.cos(turn);
     const sin = Math.sin(turn);
     out.push({
       model: 'bridge-step-stone',
-      at: path.point(s),
-      x: fh.clone().scale(cos).addScaled(r, sin).scale(scale),
-      y: u.clone().scale(scale),
-      z: r.clone().scale(cos).addScaled(fh, -sin).scale(scale),
+      at: d.clone().scale(R + level + FORD.rise - FORD.top * scale * tall),
+      x: fx
+        .clone()
+        .scale(cos)
+        .addScaled(rx, sin)
+        .scale(scale * aspect),
+      y: u.clone().scale(scale * tall),
+      z: rx
+        .clone()
+        .scale(cos)
+        .addScaled(fx, -sin)
+        .scale(scale / aspect),
     });
+    if (x >= to) break;
+    x = Math.min(to, x + FORD.stride * between(FORD.step));
   }
   return out;
 }

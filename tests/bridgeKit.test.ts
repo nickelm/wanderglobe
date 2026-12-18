@@ -13,8 +13,11 @@ import {
   catenaryDrop,
   DeckPath,
   FOOTING,
+  FORD,
+  fordWater,
   placeBridge,
   ROPE,
+  ropeHang,
   ropeSag,
   STONE,
   TIMBER,
@@ -520,4 +523,95 @@ describe('records', () => {
       names: ['Brann Bridge'],
     };
   }
+});
+
+describe('the path crossings’ flaws (WP-2.135)', () => {
+  it('raises a rope deck the drawn ground would bury, and leaves a clear one hung as before', () => {
+    // The record's deck 2 m over a level-5 ground of 50 m; the drawn ground stands at 51.5 m.
+    const low = line(80, 'rope', () => 52, () => 50, { width: 4 });
+    const drawn = (d: Readonly<Vec3d>) => 51.5 + 0.02 * Math.abs(frame.toPlane(d)[0]);
+    const lifted = new DeckPath({ ...low, groundAt: drawn }, R);
+    const hang = ropeHang(lifted);
+    const span = hang.sB - hang.sA;
+    for (let i = 0; i <= 40; i++) {
+      const s = hang.sA + (span * i) / 40;
+      const e =
+        hang.dA + ((hang.dB - hang.dA) * i) / 40 - catenaryDrop((span * i) / 40, span, hang.sag);
+      expect(e - drawn(lifted.dir(s))).toBeGreaterThanOrEqual(ROPE.floor - 0.05);
+    }
+    expect(hang.dA - drawn(lifted.dir(hang.sA))).toBeGreaterThanOrEqual(ROPE.step - 1e-6);
+    // Every plank of the kit's deck over the drawn ground too.
+    for (const p of placeBridge({ ...low, groundAt: drawn }, R))
+      if (p.model === 'bridge-deck-rope')
+        expect(p.at.length() - R - drawn(p.at.clone().normalize())).toBeGreaterThan(0);
+    // A gorge's deck far over its ground keeps the line's own hang.
+    const deep = line(130, 'rope', () => 100, (x) => (Math.abs(x) > 60 ? 99.5 : 30), { width: 9 });
+    const path = new DeckPath(deep, R);
+    const h = ropeHang(path);
+    expect(h.dA).toBeCloseTo(path.deckAt(h.sA), 9);
+    expect(h.sag).toBeCloseTo(ropeSag(path, h.sA, h.sB), 9);
+  });
+
+  it('finds the drawn water along a ford’s chord, bridging a short dry gap', () => {
+    const wet = (x: number) => (x > -9 && x < -2) || (x > -1 && x < 6);
+    const run = fordWater(wet)!;
+    expect(run.from).toBeCloseTo(-8.5, 6);
+    expect(run.to).toBeCloseTo(5.5, 6);
+    expect(fordWater(() => false)).toBeNull();
+    // Water off the crossing's point is still found, the nearest run.
+    const off = fordWater((x) => x > 12 && x < 20)!;
+    expect(off.from).toBeGreaterThan(12);
+    expect(off.to).toBeLessThan(20);
+  });
+
+  it('lays a ford’s stones across the drawn water on a seeded meander, at the water', () => {
+    // A chord of 14 m over a stream the world draws from x = −9 to 7 m, its bed sloping.
+    const chord = line(14, 'ford', () => 200.06, () => 200, { width: 2.8, river: true, span: 12 });
+    const bed = (d: Readonly<Vec3d>) => 199 + 0.05 * frame.toPlane(d)[0];
+    const waterAt = (d: Readonly<Vec3d>) => {
+      const x = frame.toPlane(d)[0];
+      return { level: bed(d), edge: x > -9 && x < 7 ? -1 : 1 };
+    };
+    const lay = (seed: number) => {
+      let s = seed;
+      const random = () => {
+        s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+        return s / 2 ** 32;
+      };
+      return placeBridge({ ...chord, waterAt, random }, R).filter(
+        (p) => p.model === 'bridge-step-stone',
+      );
+    };
+    const stones = lay(7);
+    const xs = stones.map((p) => frame.toPlane(p.at.clone().normalize()));
+    // Bank to bank: from the water's edge on one side to the other's.
+    expect(Math.min(...xs.map((v) => v[0]))).toBeLessThan(-8.5);
+    expect(Math.max(...xs.map((v) => v[0]))).toBeGreaterThan(6.5);
+    // Not a straight line: the stones swing across the chord, and the strides vary.
+    expect(Math.max(...xs.map((v) => Math.abs(v[1])))).toBeGreaterThan(0.3);
+    const strides = xs.slice(1).map((v, i) => v[0] - xs[i]![0]);
+    expect(Math.max(...strides) - Math.min(...strides)).toBeGreaterThan(0.2);
+    // Each top `rise` over the water under it, its base in the bed.
+    for (const p of stones) {
+      const d = p.at.clone().normalize();
+      const top = p.at.length() + FORD.top * p.y.length() - R;
+      expect(top - bed(d)).toBeCloseTo(FORD.rise, 3);
+      expect(p.at.length() - R).toBeLessThan(bed(d));
+    }
+    // Given the way across (square to the river), the stones wade that way, not along the chord.
+    const north = frame.toSphere(0, 1).sub(frame.toSphere(0, 0)).normalize();
+    const square = placeBridge(
+      {
+        ...chord,
+        across: north,
+        waterAt: (d) => ({ level: bed(d), edge: Math.abs(frame.toPlane(d)[1]) < 5 ? -1 : 1 }),
+      },
+      R,
+    ).filter((p) => p.model === 'bridge-step-stone');
+    const ys = square.map((p) => frame.toPlane(p.at.clone().normalize())[1]);
+    expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(9.5);
+    // The same stream lays the same ford; another lays another.
+    expect(lay(7).map((p) => p.at.x)).toEqual(stones.map((p) => p.at.x));
+    expect(lay(8).map((p) => p.at.x)).not.toEqual(stones.map((p) => p.at.x));
+  });
 });
