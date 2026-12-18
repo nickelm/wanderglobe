@@ -68,7 +68,7 @@ Ids are `P-nnn` and never reused. File names are `P-nnn-slug.md`.
 | P-039 | [Micro-terrain: a notable feature every few seconds](P-039-micro-terrain.md)                             | prioritized                           | 2, 4        | Niklas          |
 | P-040 | [Geology: rock with a history](P-040-geology.md)                                                         | prioritized                           | 2–4, 6, 7   | Niklas          |
 | P-041 | [Dense crowns, fewer trunks](P-041-dense-crowns-fewer-trunks.md)                                         | in build order (WP-2.107)             | 2           | Niklas          |
-| P-042 | [Terrain edits and stitching](P-042-terrain-edits-and-stitching.md)                                      | in build order                        | 2–4, 6      | Niklas          |
+| P-042 | [Terrain edits and stitching](P-042-terrain-edits-and-stitching.md)                                      | done (2026-12-18)                     | 2–4, 6      | Niklas          |
 | P-043 | [Terrain deformation brushes](P-043-terrain-deformation-brushes.md)                                      | in build order                        | 2, 4, later | Niklas          |
 | P-044 | [The mountain-forest valley: the rule reads the floor](P-044-mountain-forest-valley.md)                  | done (WP-2.108)                       | 2           | Niklas          |
 | P-045 | [A palm and rainforest species kit](P-045-tropical-species-kit.md)                                       | parked                                | 2, later    | Niklas          |

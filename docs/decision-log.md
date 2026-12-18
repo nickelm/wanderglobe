@@ -4892,7 +4892,7 @@ Niklas's brief of 2026-12-17 and the proposal written from it (`docs/proposals/g
 
 **Decided** 2026-12-17 (Niklas, at WP-2.104a's sign-off: "It all looks great."). Holds as recommended.
 
-### D-730 · 2026-12-17 · open · The build's cheap checks: which, where, at what cost
+### D-730 · 2026-12-17 · holds · The build's cheap checks: which, where, at what cost
 
 **Question** (WP-2.99, P-042's stage 8, D-501, D-510). Which of P-042's checks run in every build the app makes or loads, where do they run, and what may they cost?
 
@@ -4902,7 +4902,9 @@ Niklas's brief of 2026-12-17 and the proposal written from it (`docs/proposals/g
 
 **Recommendation.** (a); (c) if the second shows as a hitch at the end of the build on the G14, (b) if the excerpt costs more than it saves.
 
-### D-731 · 2026-12-17 · open · The tunnels' grade over 25% in the stored record
+**Decided** 2026-12-18 (Niklas, at WP-2.99's sign-off: "Close P-042, fix mouths"). Holds as recommended.
+
+### D-731 · 2026-12-17 · holds · The tunnels' grade over 25% in the stored record
 
 **Question.** The build's grade check finds the stored record steeper than P-042's 25% in tunnels on every benchmark seed: 128 m on seed 1983 (links 259 and 780), 192 m on seed 4 (link 17), 30 m on seed 7 (link 714) and 20 m on seed 27 (link 190), the steepest 25.07 to 25.15%; and 13 m at 14.05% on the ground on seed 27's link 445 (a mountain road, 14%). Why, and what is done?
 
@@ -4912,7 +4914,9 @@ Niklas's brief of 2026-12-17 and the proposal written from it (`docs/proposals/g
 
 **Recommendation.** (a) with the next generator bump; until then the check stays at P-042's 25% and names the links.
 
-### D-733 · 2026-12-17 · open · P-042's budgets: the generation's added time and the storage
+**Decided** 2026-12-18 (Niklas, at WP-2.99's sign-off: "Close P-042, fix mouths"). Holds as recommended: built with the mouths' package, WP-2.133, at its generator bump.
+
+### D-733 · 2026-12-17 · holds · P-042's budgets: the generation's added time and the storage
 
 **Question** (WP-2.99). P-042 allows its stages about 22 s of a cold build (the reference laptop, 139.5 s then) and at most 40 MB a world added to IndexedDB (D-500). Where does the code stand?
 
@@ -4922,7 +4926,9 @@ Niklas's brief of 2026-12-17 and the proposal written from it (`docs/proposals/g
 
 **Recommendation.** (a), confirmed by the G14's run; (b) stays with its own known gap.
 
-### D-732 · 2026-12-17 · open · P-042's checks on the four benchmark seeds, and whether P-042 closes
+**Decided** 2026-12-18 (Niklas, at WP-2.99's sign-off: "Close P-042, fix mouths"). Holds as recommended, the G14's cold build still to confirm.
+
+### D-732 · 2026-12-17 · holds · P-042's checks on the four benchmark seeds, and whether P-042 closes
 
 **Question** (WP-2.99). P-042 closes "if the checks pass". On generator 34's records of seeds 1983, 4, 7 and 27 (the defaults: the berms and the road's wobble off, the settle pass off, D-580), which of _Invariants and checks_ pass, and why do the others fail?
 
@@ -4943,3 +4949,5 @@ Niklas's brief of 2026-12-17 and the proposal written from it (`docs/proposals/g
 **Options.** (a) Close P-042 with the failures above as known gaps, each with its owner. The tunnels' grade goes to D-731 with the next generator bump. The creases are designed (D-587); "0 spikes" is restated as "0 steps, creases only at carved faces and mouths". Portal 47's tear on seed 1983 gets its own small package (two corridors' banks at a hairpin's mouth, as `portal63` on seed 4 was, D-550). The materials go to the bank tone's follow-up. The gaps stay covered by the overlap. (b) Keep P-042 open until each check passes as written. That needs the parked stitching (WP-2.97b) for the zero gaps and a change to the carving's design for the spikes. (c) Close it and change P-042's table to the thresholds the code holds.
 
 **Recommendation.** (a): every failure has a known cause and none is a new defect; P-042's status changes only on Niklas's word. Until then the proposal stays "in build order".
+
+**Decided** 2026-12-18 (Niklas, at WP-2.99's sign-off: "Close P-042, fix mouths"). Holds as recommended: P-042 closes with the failures as known gaps, the spike check restated as creases only at carved faces and mouths; the three torn mouths (seed 1983 portal 47, seed 4 portal 40, seed 7 portal 47) go to WP-2.133.

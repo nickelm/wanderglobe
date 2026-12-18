@@ -1,6 +1,6 @@
 # P-042: Terrain edits and stitching
 
-Status: in build order (D-490 to D-511 hold, 2026-12-11; WP-2.91 to WP-2.99)
+Status: done (2026-12-18, WP-2.99 signed off, D-732: closed with its failing checks as known gaps; D-490 to D-511 hold, 2026-12-11; WP-2.91 to WP-2.99)
 Date: 2026-12-11
 Origin: Niklas, 2026-12-11
 Phase: 2 (before phase 3: the edit stack, the roads' classes and profiles, the cutters and the stitching), 3 (the history sets a road's age and builders), 4 (the director's nudges are operators, D-045), 6 (dungeon entrances are cutters)
