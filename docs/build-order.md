@@ -2035,6 +2035,8 @@ From Niklas's sign-off of WP-2.6 (2026-12-18, "Sign off but fix the flaws"): at 
 
 **Cost.** Not measured on a GPU. The page and detail kernels add a min and a max over four samples to each lake read; the shader adds a slope from the smoothed normal per fragment; a ford probes the drawn water up to a few hundred times once at build, a rope bridge about 40 samples more.
 
+**Signed off** 2026-12-18 (Niklas, "Sign off WP-2.135"): as built; D-753 to D-755 hold as recommended (the marsh's water bounded at its source with the next generator bump; the rope lifted over the drawn ground; the stones square across the stream). D-756 to D-758 stay unused.
+
 ### WP-2.100 Orientation: the moving map, the compass and the view's numbers
 
 From Niklas's WP-2.60 review (2026-12-12): a togglable HUD in both the walk and the free camera. A compass strip and readouts — heading, latitude, longitude, altitude, the camera's pitch — the view copied to the clipboard for reports (lat, lon, dir, alt, the eye's planet-centered position, the world seed, the URL), and a moving map: a small north-up inset of the map scene centered on the camera. `src/app/hud.ts`, the `hud` action (H) and `copyView` in the walk's context too (`src/app/input/`), the inset render in `main.ts`'s frame loop, the map scene's render in an inset mode. **Done when:** the heading reads true at known places (a test), the inset follows both cameras, the copy block carries every number, the walk's added cost with the inset measured on the G14, `npm run check` passes.

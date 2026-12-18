@@ -5070,7 +5070,7 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 
 **Decided** 2026-12-18 (Niklas: "Yes. Let's reorder as you suggest."). Holds as recommended.
 
-### D-753 · 2026-12-18 · open · Perched water: the lake level between samples and the natural banks on slopes
+### D-753 · 2026-12-18 · holds · Perched water: the lake level between samples and the natural banks on slopes
 
 **Question** (WP-2.135; Niklas, 2026-12-18, at footbridge 0 on seed 1983: "a weird lake above the sea level, almost like a pool … a water block above ground"). Where does water drawn above the ground beside it come from, and how is it bounded?
 
@@ -5080,7 +5080,9 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 
 **Open.** The tile kernel's marsh branch (`tileSynth.ts`) sets a fringe sample's water to the table with a floor of the ground plus 0.4 m and no lower bound on the river branch, so a marsh still writes standing water a sample above its neighbors; the cap hides it. **Recommendation.** Keep the cap (the practical fix) and bound the marsh's water at the source with the next change that bumps `GENERATOR_VERSION` (the kernel's output feeds the alignments, so it moves the contract); settle the 0.3 m and the 3–7% thresholds from the renders.
 
-### D-754 · 2026-12-18 · open · A rope bridge's hang over the drawn ground
+**Decided** 2026-12-18 (Niklas, "Sign off WP-2.135"; "Accept your recommendations as decisions"). Holds as recommended.
+
+### D-754 · 2026-12-18 · holds · A rope bridge's hang over the drawn ground
 
 **Question** (WP-2.135; Niklas, 2026-12-18: "The bridge for footbridge 34 is under the ground"). How is a rope bridge kept over the ground the world draws?
 
@@ -5090,7 +5092,9 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 
 **Recommendation.** Keep it. The cost: where the banks are uneven a gate can stand up to 2.6 m over its landing's lower side (footbridge 34), which the landing's masonry block fills; if that reads badly, flatten the sag before lifting (a 24th of the span where the ground is close) rather than raise the gate.
 
-### D-755 · 2026-12-18 · open · Fords across the drawn water
+**Decided** 2026-12-18 (Niklas, "Sign off WP-2.135"; "Accept your recommendations as decisions"). Holds as recommended.
+
+### D-755 · 2026-12-18 · holds · Fords across the drawn water
 
 **Question** (WP-2.135; Niklas, 2026-12-18: the stones "do not cover the full distance … weirdly straight … meander across the wading spot organically … the rocks are currently flying; they should be at water level"). Where and how does a ford lay its stones?
 
@@ -5099,6 +5103,8 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 **What the code does now.** The bridge layer (`fordLine`) gives the kit the water the world draws — the river painted by the shader's natural banks on the drawn ground, or a lake's level — and a direction square across the river nearest the crossing's middle; `placeFord` finds the run of drawn water nearest the middle along it (`fordWater`, bridging dry gaps of 1.5 m), lays stones from 0.3 m onto one bank to 0.3 m onto the other on a line meandering 0.45 to 0.95 m on a 3.5 to 8 m wavelength, easing to the path at the banks, each stone scattered, turned, scaled and stretched, all from `rng(seed, 'ford-stones')` forked by the crossing, and sets each top 5 cm over the water under it with its base in the bed. Seed 1983: short 49 → 0, high 73 → 0, straight 87 → 0 (ford 73: 34 stones over the drawn water's 25 m, tops 5 cm over it); seed 4: 45 → 0, 56 → 0, 63 → 0 (ford 4: 14 stones over 8.5 m). The stones are wet, dark stone (`stone-wet`, `#5A544C`), 0.72 to 1.08 m long, so they read against the bright water though only 5 cm proud. The path's mark stops at the water rather than showing through it at 45%. A render-side stream: the world's other streams are untouched.
 
 **Recommendation.** Keep it, and settle the meander's numbers and the stones' 5 cm from the renders. Where the path crosses the river on a slant, square-across stones meet the path's mark on the near bank and land a few meters along the far one from it (ford 4); the alternative is to lay them from where the mark enters the water to where it leaves. The record's chord stays as it is (the places list and the clearing read it); with D-583's fix the record could carry the drawn crossing itself.
+
+**Decided** 2026-12-18 (Niklas, "Sign off WP-2.135"; "Accept your recommendations as decisions"). Holds as recommended.
 
 ### D-759 · 2026-12-18 · holds · The art loop's second hand-driven arc: T-004's scattered cumulus under the coverage gate
 

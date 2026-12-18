@@ -2,51 +2,6 @@
   "description": "The review places (D-643): sites a package's handover asks to look at, listed in the Places panel (L) as `Review: <package> — <name>` for the world of their seed, newest package first, and reached by ?goto=review:n. One entry per site: seed, package, date, name, look (what to look at) and one pose: eye (lat, lon, height over the drawn ground, heading, pitch; degrees and m), cam (the free camera's cam=: lat,lon,altitude,heading,pitch,fov) or place (another place as ?goto= names it). See src/app/reviewPlaces.ts.",
   "places": [
     {
-      "seed": "1983",
-      "package": "WP-2.135",
-      "date": "2026-12-18",
-      "name": "footbridge 0 over a reedy river",
-      "look": "Footbridge 0 from its path (WP-2.135, D-753): the sheet of water that stood over the meadow left of the river, painted up the valley side by the river's natural banks and spread by a pool's level over its dry neighbors, is gone; the river keeps to its channel with ragged banks. The rope's deck now shows over the grass between its gates (D-754). The near landing still stands in the drawn river, wider than the record's (D-583).",
-      "eye": {
-        "lat": 8.079892,
-        "lon": 67.807668,
-        "height": 5.7,
-        "heading": 92.32,
-        "pitch": -2.89
-      },
-      "view": "place-footbridge0"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-2.135",
-      "date": "2026-12-18",
-      "name": "footbridge 34 through conifers",
-      "look": "Footbridge 34 (crossing 505) from back along its path: its gate and stone landing stand over the ground at the end of the trodden line, where the deck had hung 2.5 m under the drawn ground (WP-2.135, D-754). The gate stands tall on its landing's lower side, filled by the masonry block.",
-      "eye": {
-        "lat": -53.765362,
-        "lon": 178.586902,
-        "height": 1.7,
-        "heading": 224.3,
-        "pitch": 0.17
-      },
-      "view": "place-footbridge34"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-2.135",
-      "date": "2026-12-18",
-      "name": "ford 73 below a hamlet",
-      "look": "Ford 73 toward the hamlet (WP-2.135, D-755): the stepping stones cross the drawn river from bank to bank on a gently swinging line, their tops just over the water, where they had stood up to 2.9 m in the air along the record's straight chord; the path's mark stops at the water's edge.",
-      "eye": {
-        "lat": -9.140183,
-        "lon": -42.847152,
-        "height": 5.7,
-        "heading": 20.91,
-        "pitch": -12.96
-      },
-      "view": "place-ford73"
-    },
-    {
       "seed": "4",
       "package": "WP-2.6",
       "date": "2026-12-18",
@@ -60,21 +15,6 @@
         "pitch": -0.33
       },
       "view": "place-footbridge7"
-    },
-    {
-      "seed": "4",
-      "package": "WP-2.135",
-      "date": "2026-12-18",
-      "name": "ford 4 by a village",
-      "look": "Ford 4 (WP-2.135, D-755): the stones now cross the stream square to its flow, bank to bank, their tops a few centimeters over the water, where before they ran along the river and stood 1.3 m over it; the path's mark no longer shows through the water. The path crosses on a slant, so the stones' far end lands a few meters from where its mark leaves the water (D-755).",
-      "eye": {
-        "lat": -3.14296,
-        "lon": 75.844736,
-        "height": 5.7,
-        "heading": 241.74,
-        "pitch": -9.17
-      },
-      "view": "place-ford4"
     }
   ]
 }
