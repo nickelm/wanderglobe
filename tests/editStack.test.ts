@@ -22,7 +22,7 @@ import {
 import type { ChannelSource, CorridorEdit, EditOperator, PadEdit } from '../src/world/edits';
 import { BORE_HOLD } from '../src/world/edits/boreHold';
 import type { BoreHoldEdit } from '../src/world/edits/boreHold';
-import { corridorOperator } from '../src/world/edits/operators';
+import { boreHoldOperator, corridorOperator } from '../src/world/edits/operators';
 import { alignmentCorridors, mouthTerraform } from '../src/world/networks/alignments';
 import { boreHolds, tunnelRecords } from '../src/world/networks/tunnels';
 import { RIVER_SEGMENT_FIELDS } from '../src/world/riverIndex';
@@ -164,7 +164,9 @@ function both(o: ConstructorParameters<typeof LegacyEdits>[0]): [TerrainEdits, L
     const op = corridorOperator(c, i);
     return { ...op, shoulder: { ...op.shoulder!, catchExtend: 0 }, bed: false };
   });
-  return [new TerrainEdits({ ...o, corridors: [], operators }), new LegacyEdits(o)];
+  // The rock hold alone, as the old kind was: the bores' roof (D-737) is new with WP-2.133.
+  for (const [i, b] of (o.bores ?? []).entries()) operators.push(boreHoldOperator(b, i));
+  return [new TerrainEdits({ ...o, corridors: [], bores: [], operators }), new LegacyEdits(o)];
 }
 
 describe('the edit stack reproduces the old edit kinds (WP-2.92)', () => {
