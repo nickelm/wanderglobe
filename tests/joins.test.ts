@@ -102,6 +102,8 @@ describe('the paved floor before a face (D-634)', () => {
   for (const [name, road] of [
     ['straight', STRAIGHT],
     ['winding', WINDING],
+    // A cart road's cutting is as wide as the throat: no verge, a kerb across its outer end.
+    ['winding cart road', { ...WINDING, cls: 'local' }],
   ] as const)
     it(`is kerbed inside the box and skirted into the ground (${name})`, () => {
       const t = tunnelRecords(sampleAlignments(road))[0]!;
@@ -146,6 +148,37 @@ describe('the paved floor before a face (D-634)', () => {
         // The box's side falls within the kerb's width: the slot a box cuts in a bank standing
         // over the paving lies behind the kerb's inner face, under its top.
         expect(Math.max(...kerb.map(([, u]) => Math.abs(u)))).toBeGreaterThan(box);
+        // Where no verge runs on past the kerbs (a cutting as wide as the throat), the outer end's
+        // kerb runs across the paving, a block like the side kerbs (WP-2.133): a top over the
+        // road's middle and an inner face a kerb's width in.
+        const k = Math.max(
+          0.5,
+          Math.min(H - PAVING.kerbWidth, box - PAVING.kerbInside),
+        );
+        if (k + PAVING.kerbWidth >= H - 1e-3) {
+          const prev = stations[stations.length - 2]!.s;
+          const K = TUNNEL.pave + PAVING.kerbHeight;
+          const top = tris.filter(
+            (tri) =>
+              tri.q.every(([, , v]) => Math.abs(v - K) < 1e-6) &&
+              tri.q.some(([s]) => Math.abs(s - outer) < 1e-6) &&
+              tri.q.some(([s]) => Math.abs(s - outer) > 1e-3) &&
+              tri.q.some(([, u]) => u < 0) &&
+              tri.q.some(([, u]) => u > 0),
+          );
+          expect(top.length).toBeGreaterThan(0);
+          const innerS = top.flatMap((tri) => tri.q.map(([s]) => s)).find(
+            (s) => Math.abs(s - outer) > 1e-3,
+          )!;
+          expect(Math.abs(innerS - outer)).toBeLessThanOrEqual(Math.abs(prev - outer) + 1e-6);
+          const face = tris.filter(
+            (tri) =>
+              tri.q.every(([s]) => Math.abs(s - innerS) < 1e-6) &&
+              tri.q.some(([, , v]) => Math.abs(v - K) < 1e-6) &&
+              tri.q.some(([, , v]) => Math.abs(v - TUNNEL.pave) < 1e-6),
+          );
+          expect(face.length).toBe(2);
+        }
       }
     });
 });

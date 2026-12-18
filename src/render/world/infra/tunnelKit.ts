@@ -1560,6 +1560,34 @@ export function pavedFloor(
       [side * (k + w), K],
       [side * k, K],
     ]);
+  if (!verge) {
+    // Where no verge runs on past the kerbs (a cutting's paving), the outer end's face stands to
+    // the kerbs' height across the whole paving: the front kerb. It is a block like the side
+    // kerbs (WP-2.133, Niklas 2026-12-18): its top and its inner face `w` m in from the end,
+    // between the side kerbs' inner faces.
+    const f = Math.min(1, w / Math.max(1e-6, Math.abs(last.d - prev.d)));
+    const inner: PavedStation = {
+      d: last.d + (prev.d - last.d) * f,
+      s: last.s + (prev.s - last.s) * f,
+      at: (u, v) =>
+        last
+          .at(u, v)
+          .scale(1 - f)
+          .addScaled(prev.at(u, v), f),
+    };
+    quad(inner, last, -k, K, k, K, stone, [0, K + 3], true);
+    const back = inner.at(0, K).scale(2).sub(last.at(0, K));
+    cap(
+      [
+        [-k, pave],
+        [k, pave],
+        [k, K],
+        [-k, K],
+      ],
+      inner,
+      back,
+    );
+  }
   return out;
 }
 
