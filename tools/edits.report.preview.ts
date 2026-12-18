@@ -8,7 +8,8 @@
  *   SITES (tools/bench/edits.json: the benchmark sites' windows, besides every mouth; a site of kind
  *   `window` is scanned wherever it stands, WP-2.93a),
  *   OUT (tools/out/wp291/<TAG>), TAG (a label for the report), MOUTHS (the most mouths scanned,
- *   by the record's order; all by default), HALF (a window's half-width, 70 m), SKIP
+ *   by the record's order; all by default), ONLY (the windows of those names: portal47,cutting0),
+ *   HALF (a window's half-width, 70 m), SKIP
  *   (fidelity,channels: leave those world-wide passes out, for a quick run), SETTLE=1 (the windows
  *   with the settle pass's residual baked round them, WP-2.94b part 3; off by default as in the
  *   app since WP-2.95a), CARVE=0 (the plain banks: no carving by the ground, WP-2.95a),
@@ -267,6 +268,9 @@ it(
             link: s.link ?? -1,
           });
     }
+    // ONLY=a,b keeps the windows of those names (portal47, a site's name), for a quick look.
+    const only = (env.ONLY ?? '').split(',').filter(Boolean);
+    if (only.length > 0) wins.splice(0, wins.length, ...wins.filter((w) => only.includes(w.name)));
     say(`${wins.length} windows of ${2 * half} m (${lap()} s)`);
     // The settle pass's residual round the windows (WP-2.94b part 3), with SETTLE=1 only: off by
     // default as in the app (D-580), and its repose is the plain banks', which would lay the
