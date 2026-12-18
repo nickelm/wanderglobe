@@ -1,0 +1,17 @@
+{
+  "name": "Retaining wall's coping (WP-2.134, D-742): a low parapet of lighter stone along the wall's face, 0.5 m over its top and 0.7 m deep, overhanging the face by 0.1 m (real size but x: 1 along the wall centered, y up from the wall's top, z from the face back toward the road)",
+  "class": "building",
+  "scheme": "masonry",
+  "ground": false,
+  "groups": {
+    "trim": "stone-light"
+  },
+  "parts": [
+    {
+      "type": "box",
+      "group": "trim",
+      "center": [0, 0.25, -0.25],
+      "size": [1, 0.5, 0.7]
+    }
+  ]
+}

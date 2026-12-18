@@ -1,0 +1,17 @@
+{
+  "name": "Retaining wall's body over a tunnel mouth (WP-2.134, D-742): a block of dressed stone, its flagged top at the upper road's edge and its face on the cut, sheared along the wall a segment at a time (unit size: x 1 along the wall centered, y from −1 at its base to 0 at its top, z from 0 at the road's side to 1 at its face)",
+  "class": "building",
+  "scheme": "masonry",
+  "ground": false,
+  "groups": {
+    "wall": "stone"
+  },
+  "parts": [
+    {
+      "type": "box",
+      "group": "wall",
+      "center": [0, -0.5, 0.5],
+      "size": [1, 1, 1]
+    }
+  ]
+}

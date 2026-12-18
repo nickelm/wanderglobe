@@ -3,7 +3,8 @@
  * structures (`bridgeRecords`) and the paths' fords (`fordRecords`, WP-2.6), assembled
  * from the bridge kit (`bridgeKit.ts`) when they come within `range`, one merged mesh
  * each, lit like the buildings. Hidden above `maxAltitude` and while the terrain is
- * exaggerated (structures keep their true heights).
+ * exaggerated (structures keep their true heights). The retaining walls over the tunnel
+ * mouths (WP-2.134, `retainingWalls.ts`) ride the same layer: the terrain's edits carry them.
  */
 import {
   BufferAttribute,
@@ -35,10 +36,12 @@ import type { Alignments, NetworkBridges } from '../../../world/networks/alignme
 import type { PlanetLighting } from '../lighting/planetLighting';
 import type { TerrainRenderer } from '../terrain/terrainRenderer';
 import { assembleBridge } from './bridgeKit';
-import type { BridgeLine } from './bridgeKit';
+import type { BridgeGeometry, BridgeLine } from './bridgeKit';
 import { bridgeRecords, fordRecords } from './bridgeRecords';
 import type { BridgeRecord, FordRecord } from './bridgeRecords';
 import { castShadows } from '../lighting/objectShadow';
+import type { RetainingWall } from '../../../world/edits/retaining';
+import { assembleRetainingWall, retainingWallExtent } from './retainingWalls';
 
 type V3 = Node<'vec3'>;
 
@@ -59,6 +62,14 @@ export class BridgeLayer {
   /** `pending`: near structures not yet built (the build budget, or their ground still loading). */
   readonly stats = { records: 0, drawn: 0, triangles: 0, pending: 0 };
   private records: (BridgeRecord | FordRecord)[] = [];
+  /**
+   * The retaining walls over the tunnel mouths (WP-2.134): the terrain's edits' own (their
+   * holds are in the stack), drawn with the bridges' stone; keyed −1 − index in `built`.
+   */
+  private walls: { wall: RetainingWall; center: Vec3d; length: number }[] = [];
+  private wallsOf: readonly RetainingWall[] | null = null;
+  private wallRadius = 1;
+
   private radius = 1;
   private readonly built = new Map<number, Built>();
   private readonly material: MeshBasicNodeMaterial;
@@ -109,9 +120,10 @@ export class BridgeLayer {
 
   update(eye: Readonly<Vec3d>, heightAboveGround: number): void {
     this.frame++;
+    this.syncWalls();
     const show =
       this.enabled &&
-      this.records.length > 0 &&
+      (this.records.length > 0 || this.walls.length > 0) &&
       heightAboveGround < this.maxAltitude &&
       this.terrain.exaggerationUniform.value === 1;
     this.group.visible = show;
@@ -125,6 +137,10 @@ export class BridgeLayer {
       this.records.forEach((r, i) => {
         if (r.center.dot(radial) >= Math.cos(Math.acos(cos) + r.length / 2 / R)) this.near.push(i);
       });
+      this.walls.forEach((w, j) => {
+        if (w.center.dot(radial) >= Math.cos(Math.acos(cos) + w.length / 2 / this.wallRadius))
+          this.near.push(-1 - j);
+      });
     }
     let built = 0;
     let drawn = 0;
@@ -132,6 +148,16 @@ export class BridgeLayer {
     let pending = 0;
     for (const i of this.near) {
       let b = this.built.get(i);
+      if (!b && i < 0) {
+        // A wall carries its own levels: built at once, within the frame's budget.
+        if (built >= this.buildPerFrame) {
+          pending++;
+          continue;
+        }
+        built++;
+        b = this.mesh(assembleRetainingWall(this.walls[-1 - i]!.wall, this.wallRadius));
+        this.built.set(i, b);
+      }
       if (!b) {
         pending++;
         if (built >= this.buildPerFrame) continue;
@@ -222,8 +248,27 @@ export class BridgeLayer {
     return ready ? sample : null;
   }
 
+  /** The walls of the terrain's current edits, when they change (a new world, a new build). */
+  private syncWalls(): void {
+    const walls = this.terrain.meshOptions()?.edits?.walls ?? null;
+    if (walls === this.wallsOf) return;
+    this.wallsOf = walls;
+    for (const [i, b] of this.built)
+      if (i < 0) {
+        this.group.remove(b.mesh);
+        b.mesh.geometry.dispose();
+        this.built.delete(i);
+      }
+    const R = (this.wallRadius = this.terrain.meshOptions()?.radius ?? this.radius);
+    this.walls = (walls ?? []).map((wall) => ({ wall, ...retainingWallExtent(wall, R) }));
+    this.near = [];
+  }
+
   private build(r: BridgeRecord | FordRecord, groundAt: BridgeLine['groundAt']): Built {
-    const g = assembleBridge({ ...r.line, groundAt }, this.radius);
+    return this.mesh(assembleBridge({ ...r.line, groundAt }, this.radius));
+  }
+
+  private mesh(g: BridgeGeometry): Built {
     const geo = new BufferGeometry();
     geo.setAttribute('position', new BufferAttribute(g.position, 3));
     geo.setAttribute('normal', new BufferAttribute(g.normal, 3));
