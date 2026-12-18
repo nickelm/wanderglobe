@@ -5092,6 +5092,8 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 
 **Recommendation.** (a) now, one command per folder; (b) as the standing structural option if index-write failures keep recurring. The tree's placement is Niklas's call.
 
-### D-761 · 2026-12-18 · open · Footpaths and the fields
+### D-761 · 2026-12-18 · holds · Footpaths and the fields
 
 **Question** (Niklas, 2026-12-18, accepting D-313: "Could we get footpaths depending on the field structure?"). How do the paths of WP-2.6 and the fields of WP-2.64 shape each other? **Today.** The paths are routed in the world's record (WP-2.6 parts A and B, `src/world/graph/paths.ts`) on the ground alone; the fields are a Voronoi pattern of crop colors read per pixel, and nothing ties the two. **Options.** (a) The paths follow the fields: inside farmland the paths' router prices a field's interior above its edges, so footpaths run along headlands and boundaries; a routing change, a generator bump and a new record on every seed (an alignment with paths takes about 19 minutes a seed on lavapipe). (b) The fields follow the paths: the paths stay as routed, and a field cell that a path crosses is split along the path, so the path becomes a field edge, with a wall or hedge beside it and a gate or stile where a boundary meets it; the record does not change. (c) Both, (b) first. **Recommendation.** (b) in WP-2.64a and WP-2.64c (practical first): it is how old paths become boundaries, it keeps the record and its cost, and a player reads the same rule, the path runs between the fields. (a) as a later package if paths still cut across fields in play.
+
+**Decided** 2026-12-18 (Niklas, "Accept D-761 b"). (b): the fields split along the paths, in WP-2.64a and WP-2.64c; (a) a later package if paths still cut across fields in play.
