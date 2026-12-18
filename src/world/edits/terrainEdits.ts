@@ -46,6 +46,7 @@ import type { BoreHoldEdit } from './boreHold';
 import {
   bermOperator,
   boreHoldOperator,
+  boreRoofOperator,
   corridorOperator,
   mouthOperator,
   padOperator,
@@ -139,6 +140,8 @@ export class TerrainEdits {
       ...this.pads.map((p, i) => padOperator(p, i)),
       ...mouths.map((m, i) => mouthOperator(m, i)),
       ...bores.map((b, i) => boreHoldOperator(b, i)),
+      // The bores' roofs (WP-2.133, D-737): the passage held under rock from a few meters in.
+      ...bores.map((b, i) => boreRoofOperator(b, i)),
       ...(opts.berms ?? []).map((b, i) => bermOperator(b, i)),
       ...(opts.operators ?? []),
     ];

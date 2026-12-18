@@ -40,6 +40,30 @@ export const BORE_HOLD = {
   alongFade: 60,
 };
 
+/**
+ * The bore's roof (WP-2.133, D-737): the least the ground keeps over a bore's passage from a few
+ * meters in from each face, where the rock hold (`BORE_HOLD`) has barely begun its 60 m ramp. A
+ * road's bank beside the mouth (a hairpin's other leg cutting up the slope, the approach's own
+ * cut running on past the face) could take the hill down through the passage there, the ground
+ * standing into the bore past the openings' reach and the passage's wall bare outside. Over the
+ * passage and `side` m beyond its walls the ground is raised (`max`) to the floor's design plus
+ * the crown and `cover`, fading laterally over `fade` m and ramping in over `ramp` m from `start` m
+ * in from each face, so the face, its headwall and the cutting before it are untouched.
+ */
+export const BORE_ROOF = {
+  /** Rock held over the crown (m): over the lining's extrados. */
+  cover: 2,
+  /** The roof's core reaches this far past the passage's walls (m). */
+  side: 2,
+  /** Lateral fade beyond the core (m). */
+  fade: 10,
+  /** The roof starts this far in from each face (m) and ramps in over `ramp` m from there, full
+   * just inside the openings' least reach (`TUNNEL.open`, 15 m), so the face, its sill and the
+   * hole's seam are left to the mouth and the drawn ground off the seams stays as it was. */
+  start: 6,
+  ramp: 8,
+};
+
 /** Longest bore segment (m): longer ones are split, as the corridors' are. */
 export const BORE_MAX_SEGMENT = 250;
 

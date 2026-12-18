@@ -1,6 +1,6 @@
 export { CHANNEL_PROTECTION, channelHold, channelsForTile } from './channels';
 export type { ChannelSource } from './channels';
-export { BORE_HOLD, boreSegments } from './boreHold';
+export { BORE_HOLD, BORE_ROOF, boreSegments } from './boreHold';
 export type { BoreHoldEdit } from './boreHold';
 export { CORRIDOR_BANKS, corridorAt, corridorSegments } from './corridor';
 export type { CorridorEdit } from './corridor';
@@ -31,6 +31,7 @@ export type {
 export {
   bermOperator,
   boreHoldOperator,
+  boreRoofOperator,
   CATCH_EXTEND,
   corridorOperator,
   mouthOperator,

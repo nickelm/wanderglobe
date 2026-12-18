@@ -6,7 +6,7 @@
  * from the defects the stack answers (the medial lines, D-518; the forced fades, D-519).
  * The river channels' protection is the stack's own last layer (`EditStack.channels`).
  */
-import { BORE_HOLD } from './boreHold';
+import { BORE_HOLD, BORE_ROOF } from './boreHold';
 import type { BoreHoldEdit } from './boreHold';
 import type { CorridorEdit } from './corridor';
 import { TERRAFORM } from './mouth';
@@ -161,6 +161,40 @@ export function boreHoldOperator(b: BoreHoldEdit, ref: number): EditOperator {
 
 /** The bores' chords are split finer than the roads' (boreHold.ts, `BORE_MAX_SEGMENT`). */
 const BORE_HOLD_SEGMENT = 250;
+
+/**
+ * A bore's roof (WP-2.133, D-737): the floor's design plus the crown and `BORE_ROOF.cover`,
+ * raised to (`max`) over the passage and `BORE_ROOF.side` m past its walls, fading laterally over
+ * `BORE_ROOF.fade` m and ramping in over `BORE_ROOF.ramp` m from `BORE_ROOF.start` m in from each
+ * face; the rock hold's
+ * source, so the seams' excerpt carries it with its bore.
+ */
+export function boreRoofOperator(b: BoreHoldEdit, ref: number): EditOperator {
+  const n = b.elevation.length;
+  const cap = new Float64Array(n);
+  for (let i = 0; i < n; i++) cap[i] = b.elevation[i]! + b.crown + BORE_ROOF.cover;
+  const core = b.halfWidth + BORE_ROOF.side;
+  return {
+    layer: LAYER.hold,
+    priority: 0,
+    source: { kind: 'hold', ref },
+    footprint: {
+      kind: 'spline',
+      points: b.points,
+      halfWidth: new Float64Array(n).fill(core),
+      station: b.s,
+      maxSegment: BORE_HOLD_SEGMENT,
+    },
+    target: { kind: 'profile', z: cap },
+    blend: 'max',
+    falloff: { inner: 0, outer: BORE_ROOF.fade },
+    ramp: {
+      from: b.portals[0] + BORE_ROOF.start,
+      to: b.portals[1] - BORE_ROOF.start,
+      length: BORE_ROOF.ramp,
+    },
+  };
+}
 
 /**
  * A pad (level ground a game asks for): a rectangle in its heading's frame, set to its
