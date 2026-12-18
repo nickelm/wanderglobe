@@ -5136,7 +5136,7 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 
 **Decided** 2026-12-18 (Niklas, "Accept D-761 b"). (b): the fields split along the paths, in WP-2.64a and WP-2.64c; (a) a later package if paths still cut across fields in play.
 
-### D-762 · 2026-12-18 · open · The ridges as a lift of the finest drawn level, not an operator of the edit stack
+### D-762 · 2026-12-18 · holds · The ridges as a lift of the finest drawn level, not an operator of the edit stack
 
 **Question** (WP-2.64a). The package asks for ridge-and-furrow "as geometry in the meso band and an analytic normal beyond level 12", and Rule 12 puts every change to the terrain surface beyond the kernel's own synthesis into the one edit stack. The meso band (levels 13 and 14, WP-2.32) is not built: the finest drawn level is 12, vertices 3 m apart. Where do the ridges live, and what agrees with what?
 
@@ -5146,7 +5146,9 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 
 **Recommendation.** (c). Half a meter of ridge does not change where a road, a tree or a line of sight goes, and the walker already stands on the facets rather than on `HeightService`; the operator earns its cost only when the meso band can draw what it computes.
 
-### D-763 · 2026-12-18 · open · The field systems: traditions per interim style, varied by the ground
+**Decided** 2026-12-18 (Niklas, after the G14: "Approve your recommendations. Sign off on what you showed me."). Holds as recommended.
+
+### D-763 · 2026-12-18 · holds · The field systems: traditions per interim style, varied by the ground
 
 **Question** (WP-2.64a, P-039 section 5, D-313 (a)). Which field system and boundary does a settlement take, until the history's cultures choose (Rule 14)?
 
@@ -5156,7 +5158,9 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 
 **Recommendation.** (a), its tradition table the attribute the history takes over in phase 3; the thresholds are tuning values for Niklas to look at in the per-seed lists.
 
-### D-764 · 2026-12-18 · open · The fields split along the lines: which lines, how close, how many
+**Decided** 2026-12-18 (Niklas, after the G14: "Approve your recommendations. Sign off on what you showed me."). Holds as recommended.
+
+### D-764 · 2026-12-18 · holds · The fields split along the lines: which lines, how close, how many
 
 **Question** (D-761 (b) in WP-2.64a). A furlong cell crossed by a path is split along it. Which lines split, how near the ridges come, and what of a cell many lines cross?
 
@@ -5166,7 +5170,9 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 
 **Recommendation.** (a). The walls and hedges along these lines are WP-2.64c's (D-761).
 
-### D-765 · 2026-12-18 · open · The furlong table: its reach and its place on the GPU
+**Decided** 2026-12-18 (Niklas, after the G14: "Approve your recommendations. Sign off on what you showed me."). Holds as recommended.
+
+### D-765 · 2026-12-18 · holds · The furlong table: its reach and its place on the GPU
 
 **Question** (WP-2.64a, P-039 section 7). How far do the ridges reach, and where does the GPU keep them?
 
@@ -5175,6 +5181,8 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 **Options.** (a) As built. (b) Its own buffer, the device asking for more storage buffers where the adapter has them (the app asks already; the test device does not), with a fallback without ridges on adapters at 8. (c) A longer reach (more records and CPU).
 
 **Recommendation.** (a): the sharing is one more range in a buffer that is bound anyway, and a reach of 2.4 km covers the package's view from a kilometer. A binding budget for the terrain's fragment stage is worth a line in P-039 section 7: the next layer that needs one will meet the same wall.
+
+**Decided** 2026-12-18 (Niklas, after the G14: "Approve your recommendations. Sign off on what you showed me."). Holds as recommended.
 
 ### D-773 · 2026-12-18 · holds · The art loop's third hand-driven arc: T-003's snow two-tone under the painted ramp
 
