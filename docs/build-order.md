@@ -1974,6 +1974,12 @@ The seam's drawn ground is no worse anywhere. Seed 1983's slit of 4.30 m is at p
 
 **Contract.** `tests/contract.test.ts` fails only its version pin (35 against `PINNED_VERSION` 34). Its digests (the coarse fields, the graph and the sampled heights) do not move. The pin moves with Niklas's approval, in its own commit. `npm run check` (typecheck, lint, 211 test files with the GPU tests on lavapipe): 1505 of 1506 pass; the one failure is that pin. `tests/editStack.test.ts`'s comparison with the old rock hold now builds the rock hold alone, since the roof is new. Not verified: the app in a browser, the G14's build time with the new hold, and the D-736 fix at seed 1983's mouth on the new record's exact geometry (the portal moved 10 m; the window is clean there too). Decisions: D-736 to D-739.
 
+**Signed off** 2026-12-18 (Niklas): D-736, D-737 and D-739 as recommended, D-738 (b); the contract pinned at 35. The G14 built seed 1983 in 136.5 s, its alignment in 77.6 s.
+
+### WP-2.134 A retaining wall over a tunnel mouth
+
+D-738 (b). Where a road's later leg passes beside and above a tunnel mouth (seed 4 portal 40: 26 to 28 m over the floor, its edge a few meters from the throat), its bed makes a cliff the terrain cannot draw and the face's cutting box tears. A retaining wall from the tunnel kit holds the upper road's edge, generated from the records for every such site, not per seed; the ground behind it as a hold. **Done when:** seed 4 portal 40 from the road and from above, before and after; the sites found on the four seeds listed and rendered; WP-2.99's checks with no new failure; the edited-tile cost within 3%; `npm run check` passes.
+
 ### WP-2.100 Orientation: the moving map, the compass and the view's numbers
 
 From Niklas's WP-2.60 review (2026-12-12): a togglable HUD in both the walk and the free camera. A compass strip and readouts — heading, latitude, longitude, altitude, the camera's pitch — the view copied to the clipboard for reports (lat, lon, dir, alt, the eye's planet-centered position, the world seed, the URL), and a moving map: a small north-up inset of the map scene centered on the camera. `src/app/hud.ts`, the `hud` action (H) and `copyView` in the walk's context too (`src/app/input/`), the inset render in `main.ts`'s frame loop, the map scene's render in an inset mode. **Done when:** the heading reads true at known places (a test), the inset follows both cameras, the copy block carries every number, the walk's added cost with the inset measured on the G14, `npm run check` passes.

@@ -4930,6 +4930,8 @@ Niklas's brief of 2026-12-17 and the proposal written from it (`docs/proposals/g
 
 **Decided** 2026-12-18 (Niklas, at WP-2.99's sign-off: "Close P-042, fix mouths"). Holds as recommended, the G14's cold build still to confirm.
 
+_Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world in 136.5 s; the alignment 77.6 s on 8 workers (65.0 s at generator 33, 96.1 s at 34 with a test pass running); the seams 76 of 76 portals in 3.8 s; the edits' assembly 1.14 s and the checks 0.77 s on the main thread.
+
 ### D-732 · 2026-12-17 · holds · P-042's checks on the four benchmark seeds, and whether P-042 closes
 
 **Question** (WP-2.99). P-042 closes "if the checks pass". On generator 34's records of seeds 1983, 4, 7 and 27 (the defaults: the berms and the road's wobble off, the settle pass off, D-580), which of _Invariants and checks_ pass, and why do the others fail?
@@ -4954,7 +4956,7 @@ Niklas's brief of 2026-12-17 and the proposal written from it (`docs/proposals/g
 
 **Decided** 2026-12-18 (Niklas, at WP-2.99's sign-off: "Close P-042, fix mouths"). Holds as recommended: P-042 closes with the failures as known gaps, the spike check restated as creases only at carved faces and mouths; the three torn mouths (seed 1983 portal 47, seed 4 portal 40, seed 7 portal 47) go to WP-2.133.
 
-### D-736 · 2026-12-18 · open · A road's catch hold at a free end beside a hairpin's other leg
+### D-736 · 2026-12-18 · holds · A road's catch hold at a free end beside a hairpin's other leg
 
 **Question** (WP-2.133, D-732). Seed 1983's portal 47 (link 596) carries the seed's one spike that is not a crease (45.9 m/m, 46 m over the unedited ground) and all 25 of its continuity steps: a wall in the bank beside the mouth. Why, and what is the general fix?
 
@@ -4964,7 +4966,9 @@ Niklas's brief of 2026-12-17 and the proposal written from it (`docs/proposals/g
 
 **Recommendation.** Keep (a) and (b). A bank that never catches still reaches 20 m past its reach (D-519); only how it lets go changes.
 
-### D-737 · 2026-12-18 · open · The ground over a bore's first meters: the bores' roof
+**Decided** 2026-12-18 (Niklas, at WP-2.133's sign-off). Holds as recommended.
+
+### D-737 · 2026-12-18 · holds · The ground over a bore's first meters: the bores' roof
 
 **Question** (WP-2.133, D-732). Seed 7's portal 47: a slab of the drawn ground stands into the bore a few meters in, the passage's wall uncovered by 12.5 m. Why, and what is the general fix?
 
@@ -4976,7 +4980,9 @@ Niklas's brief of 2026-12-17 and the proposal written from it (`docs/proposals/g
 
 **Recommendation.** Keep it. The roof is the hill a real mouth keeps; the rock hold's 8 m stays as it was past the faces' ramps. If the CPU twin's cost matters (the height service, the seams' tracing), the roof can join the rock hold's record as a second cap of the same spline.
 
-### D-738 · 2026-12-18 · open · Seed 4's portal 40: a hairpin's upper leg beside the mouth
+**Decided** 2026-12-18 (Niklas, at WP-2.133's sign-off). Holds as recommended.
+
+### D-738 · 2026-12-18 · holds · Seed 4's portal 40: a hairpin's upper leg beside the mouth
 
 **Question** (WP-2.133, D-732). Seed 4's portal 40 (link 17): the apron torn at the left wing wall, shards of ground and a dark gap. Why, and what is the general fix?
 
@@ -4986,10 +4992,14 @@ Niklas's brief of 2026-12-17 and the proposal written from it (`docs/proposals/g
 
 **Recommendation.** (b) as a small package, with (d) until then: it is the standard fix, it hides the cliff wherever two legs meet at a mouth, and it changes no record.
 
-### D-739 · 2026-12-18 · open · The paving's front kerb as a block
+**Decided** 2026-12-18 (Niklas, at WP-2.133's sign-off). Option (b): a retaining wall from the tunnel kit, built as WP-2.134.
+
+### D-739 · 2026-12-18 · holds · The paving's front kerb as a block
 
 **Question** (Niklas, 2026-12-18). The front kerb of a tunnel ramp, where the ramp begins, is a single double-sided polygon; the rest of the kerb is a block. Can it be a block too?
 
 **Built** (`pavedFloor`, `infra/tunnelKit.ts`). Where the cutting is as wide as the throat and the paving has no verge, the outer end's cap rising across the whole width is the front kerb. It now has the side kerbs' width (0.35 m) as a top and an inner face, of the same stone and height, so it reads as a block from every side. `tests/joins.test.ts` checks the top and the inner face on a winding cart road.
 
 **Recommendation.** As built.
+
+**Decided** 2026-12-18 (Niklas, at WP-2.133's sign-off). Holds as recommended.
