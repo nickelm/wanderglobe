@@ -43,7 +43,7 @@ export function seamsCacheFile(
 ): string {
   return join(
     CACHE_DIR,
-    `${worldKey(params, tectonicN, globalN)}-seams-${alignmentDigest(al)}-v${SEAM_BAKE.version}${carved ? '' : '-plain'}${RETAIN.enabled ? '' : '-nowalls'}.bin`,
+    `${worldKey(params, tectonicN, globalN)}-seams-${alignmentDigest(al)}-v${SEAM_BAKE.version}${carved ? '' : '-plain'}${RETAIN.enabled ? '-walls' : ''}.bin`,
   );
 }
 

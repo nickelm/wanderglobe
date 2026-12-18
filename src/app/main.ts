@@ -1424,8 +1424,8 @@ async function main(): Promise<void> {
           : null;
       if (berms) console.info(bermLine(berms.stats));
       lastBerms = berms?.berms ?? null;
-      // The retaining walls over the mouths (WP-2.134): `?retainingWalls=0` builds none.
-      RETAIN.enabled = query.get('retainingWalls') !== '0';
+      // The retaining walls over the mouths (WP-2.134, off by default, D-745): `?retainingWalls=1` builds them.
+      RETAIN.enabled = query.get('retainingWalls') === '1';
       const edits = terrainEditsFor({
         radius: params.radius,
         channels: terrain.riverIndex,
@@ -1560,7 +1560,7 @@ async function main(): Promise<void> {
       // The stored seams were traced on the default edits: other organic switches trace anew.
       const plain =
         query.get('carve') === '0' ||
-        !RETAIN.enabled ||
+        RETAIN.enabled ||
         (['undulation', 'camber', 'width'] as const).some(
           (k) => organic[k] !== ORGANIC_SWITCHES[k],
         );

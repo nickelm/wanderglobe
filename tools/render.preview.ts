@@ -2792,8 +2792,8 @@ function drawStats(scene: WorldScene): string {
 }
 
 const env = (k: string, d: string) => process.env[k] ?? d;
-// The retaining walls over the mouths (WP-2.134): RETAINING_WALLS=0 builds none.
-RETAIN.enabled = process.env.RETAINING_WALLS !== '0';
+// The retaining walls over the mouths (WP-2.134, off by default, D-745): RETAINING_WALLS=1 builds them.
+RETAIN.enabled = process.env.RETAINING_WALLS === '1';
 
 it('renders preview views', async () => {
   const gpu = await testGpu();

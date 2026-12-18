@@ -36,8 +36,9 @@ import type { EditOperator } from './stack';
 
 /** The finder's and the wall's proportions (m). */
 export const RETAIN = {
-  /** Whether worlds build their walls (`?retainingWalls=0`, `RETAINING_WALLS=0` in the tools). */
-  enabled: true,
+  /** Whether worlds build their walls: off by default until the walls read as masonry and clear
+   *  every approach (D-745; `?retainingWalls=1`, `RETAINING_WALLS=1` in the tools). */
+  enabled: false,
   /** A road's samples within this far (plan, m) of a mouth's face are read. */
   near: 60,
   /** The samples along a road's centerline (m). */

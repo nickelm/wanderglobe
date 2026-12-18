@@ -39,8 +39,8 @@ import { testGpu } from '../tests/gpu/device';
 import { previewWorld } from './previewWorld';
 
 const env = process.env;
-// The retaining walls over the mouths (WP-2.134): RETAINING_WALLS=0 builds none.
-RETAIN.enabled = env.RETAINING_WALLS !== '0';
+// The retaining walls over the mouths (WP-2.134, off by default, D-745): RETAINING_WALLS=1 builds them.
+RETAIN.enabled = env.RETAINING_WALLS === '1';
 
 it('runs the build’s cheap checks on the benchmark seeds', async () => {
   const seeds = (env.SEEDS ?? '1983,4,7,27').split(',');
