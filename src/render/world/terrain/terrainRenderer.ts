@@ -1096,12 +1096,19 @@ export class TerrainRenderer {
       const bed = inputs.color;
       // Rivers draw on land only: skip their loop out at sea.
       const offshore = rawHeight.lessThan(heightWidth.negate());
+      // The ground's rise per meter, from the smooth normal: the rivers' natural banks keep to
+      // level ground (WP-2.135).
+      const upness = max(dot(normal, radial), 0.05);
+      const groundSteep = sqrt(max(float(1).sub(upness.mul(upness)), 0))
+        .div(upness)
+        .div(max(exaggeration, 1e-3));
       const riverCover = rivers.coverage(
         planet,
         riverStart,
         riverCount,
         footprint,
         offshore.not().and(this.parts.rivers.greaterThan(0.5)),
+        groundSteep,
       );
       const river = riverCover.x;
       const dry = step(0.5, rawHeight).mul(step(lakeDepth, 0)).mul(this.land.enabled).toVar();
@@ -1507,12 +1514,12 @@ export class TerrainRenderer {
         .mul(running);
       const surface = mix(banked, foam, max(falls, white));
       // The road's share: the profile's near the camera, the plain coverage beyond. The
-      // paths' share goes under the roads' and over the water, softened — at a ford the
-      // worn streak shows through the stream, a pale line to follow across (WP-2.6).
+      // paths' share goes under the roads' and stops at the water (WP-2.135): trodden earth
+      // is not drawn over a stream or a lake — a ford's stones mark the way across.
       const roadCover = mix(paved.x, prof.road, prof.on.mul(float(1).sub(pathWin)));
       const pathCover = mix(pathed.x, prof.road, prof.on.mul(pathWin));
-      const wade = max(river, standing);
-      const withPaths = mix(surface, pathRadiance, pathCover.mul(mix(float(1), float(0.45), wade)));
+      const wade = clamp(max(river, standing), 0, 1);
+      const withPaths = mix(surface, pathRadiance, pathCover.mul(float(1).sub(wade)));
       const withRoads = mix(withPaths, roadRadiance, roadCover.mul(dry));
       // The dark shoulders along wide concrete: yards read from the air.
       const shoulderRadiance = L.shadeDiffuse(

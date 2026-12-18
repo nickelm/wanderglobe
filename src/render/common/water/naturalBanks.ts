@@ -28,7 +28,19 @@ export const NATURAL_BANKS = {
   roughWavelength: 3,
   fine: 0.18,
   fineWavelength: 1,
+  /**
+   * The banks keep to level ground (WP-2.135, D-753): over a slope between these (m/m) the
+   * wander, swell and ragged edge fade to none and the drawn water is the carved channel's.
+   */
+  levelSlope: [0.03, 0.07] as const,
 };
+
+/** The natural banks' share on ground rising `steep` m per m (`NATURAL_BANKS.levelSlope`). */
+export function bankLevel(steep: number): number {
+  const [a, b] = NATURAL_BANKS.levelSlope;
+  const t = Math.min(1, Math.max(0, (steep - a) / (b - a)));
+  return 1 - t * t * (3 - 2 * t);
+}
 
 function permute(x: number): number {
   return ((x * 34 + 1) * x) % 289;
@@ -82,15 +94,18 @@ export function naturalBank(
   y: number,
   z: number,
   half: number,
+  level = 1,
 ): { offset: number; swell: number; rough: number } {
   const N = NATURAL_BANKS;
+  if (level <= 0) return { offset: 0, swell: 1, rough: 0 };
   const wander =
     bandNoise(x, y, z, half * N.wanderWavelength, 0) * 0.75 +
     bandNoise(x, y, z, half * (N.wanderWavelength / 2.3), 12) * 0.35;
   return {
-    offset: Math.min(half * N.wander, N.wanderMax) * wander,
-    swell: 1 + N.swell * bandNoise(x, y, z, half * N.swellWavelength, 3),
+    offset: level * Math.min(half * N.wander, N.wanderMax) * wander,
+    swell: 1 + level * N.swell * bandNoise(x, y, z, half * N.swellWavelength, 3),
     rough:
+      level *
       half *
       (bandNoise(x, y, z, half * N.roughWavelength, 6) * N.rough +
         bandNoise(x, y, z, half * N.fineWavelength, 9) * N.fine),
@@ -108,7 +123,9 @@ export interface WaterStretch {
  * Signed distance (m) from unit direction `p` at ground height `h` to the
  * nearest drawn river water among `stretches`: negative inside. The lesser of
  * the natural banks and the smooth ones, since a distant river is drawn smooth
- * (with `smooth` false, the natural banks alone, as the shader draws them close up).
+ * (with `smooth` false, the natural banks alone, as the shader draws them close up). With the
+ * ground's slope `steep` (m/m) the banks keep to level ground as the shader's do (`bankLevel`,
+ * WP-2.135); without it they swing in full, the widest the water can reach (the trees' margin).
  * The nearest river is chosen as the shader does, by the distance to its bank.
  */
 export function waterDistance(
@@ -117,6 +134,7 @@ export function waterDistance(
   h: number,
   radius: number,
   smooth = true,
+  steep?: number,
 ): number {
   let best = Infinity;
   let signed = 0;
@@ -152,7 +170,7 @@ export function waterDistance(
     0.6 * (Math.min(half * N.wander, N.wanderMax) * 1.1 + half * (N.swell + N.rough + N.fine));
   if (smooth && best > reach + 1) return best;
   const r = radius + h;
-  const bank = naturalBank(p.x * r, p.y * r, p.z * r, half);
+  const bank = naturalBank(p.x * r, p.y * r, p.z * r, half, steep === undefined ? 1 : bankLevel(steep));
   const natural = Math.abs(signed - bank.offset) - bank.rough - half * bank.swell;
   return smooth ? Math.min(best, natural) : natural;
 }
