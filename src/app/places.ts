@@ -16,7 +16,7 @@
  *   grows with the span, a little above the deck and looking at its middle.
  * - **Footbridges and fords** (WP-2.6 part F): the footpaths' rope footbridges and the fords'
  *   stepping stones, one place per crossing in the record's crossing order, each seen from the
- *   path `FOOT_VIEW.back` m short of the crossing's near end (its first point in the link's
+ *   path `footBack` m back along it from the crossing's near end (its first point in the link's
  *   order), `FOOT_VIEW.eye` m over the ground, looking along the crossing at its middle.
  * - **Natural wonders**: the graph's chosen wonders, from their observer stations
  *   (`wonderStations`).
@@ -123,11 +123,12 @@ export const PORTAL_VIEW = { back: 40, least: 15, cone: 20 * DEG, height: 4.5, a
 /** How a bridge is framed: from the side at its span times `share`, within `min`..`max` m, `rise` of that over the deck. */
 export const BRIDGE_VIEW = { share: 0.9, min: 60, max: 700, rise: 0.2 };
 /**
- * How a footbridge or a ford is framed (WP-2.6 part F): from the path `back` m short of the
- * crossing's near end, `eye` m over the ground (walking height), looking along it at its middle,
- * the pitch within ±`pitch` rad.
+ * How a footbridge or a ford is framed (WP-2.6 part F): from the path `back` m plus `share` of
+ * the crossing's span short of its near end — the drawn water can run up to twice the priced
+ * width (D-583), so a fixed step back can stand in it — `eye` m over the ground (walking
+ * height), looking along it at its middle, the pitch within ±`pitch` rad.
  */
-export const FOOT_VIEW = { back: 10, eye: 1.7, pitch: 15 * DEG };
+export const FOOT_VIEW = { back: 10, share: 0.5, eye: 1.7, pitch: 15 * DEG };
 /** The field of view a jump sets (rad). */
 export const PLACE_FOV = 50 * DEG;
 
@@ -315,29 +316,73 @@ export function bridgeView(rec: BridgeRecord, R: number): { eye: Vec3d; target: 
   return { eye: eyeDir.scale(R + z + d * BRIDGE_VIEW.rise), target };
 }
 
+/** How far (m) a footbridge's or a ford's eye stands short of its near end (`FOOT_VIEW`). */
+export function footBack(line: BridgeLine): number {
+  return FOOT_VIEW.back + FOOT_VIEW.share * (line.span ?? 0);
+}
+
 /**
- * A footbridge or a ford seen from its path (`FOOT_VIEW`): the eye `back` m out beyond the
- * line's first point, straight back along the crossing's chord, `eye` m over that point's
- * ground; the target the middle of the line at its deck.
+ * A footbridge or a ford seen from its path (`FOOT_VIEW`): the eye `footBack` m out beyond the
+ * line's first point along the path link `k`'s stored points (backward in the link's order, the
+ * line running forward) — the chords the marks paint and the clearings thin along, so the eye
+ * stands on the trodden line — `eye` m over the stored ground there; where the link ends first,
+ * its first point. The target is the middle of the line at its deck.
  */
-export function footView(line: BridgeLine, R: number): { eye: Vec3d; target: Vec3d } {
+export function footView(
+  al: Alignments,
+  line: BridgeLine,
+  k: number,
+): { eye: Vec3d; target: Vec3d } {
+  const R = al.radius;
   const pts = line.points;
   const n = pts.length;
   const a = pts[0]!;
   const along = pts[n - 1]!.clone().sub(a);
-  along.addScaled(a, -along.dot(a));
-  if (along.length() < 1e-12) along.copy(localFrame(a).north);
-  along.normalize();
-  const eyeDir = a
-    .clone()
-    .addScaled(along, -FOOT_VIEW.back / R)
-    .normalize();
+  const o = al.offsets[k]!;
+  const e = al.offsets[k + 1]!;
+  // The stored point nearest the line's start, then back to the first one behind it.
+  let j = o;
+  let best = Infinity;
+  const q = new Vec3d();
+  for (let i = o; i < e; i++) {
+    const d = alignedPoint(al, k, i, q).distanceTo(a);
+    if (d < best) {
+      best = d;
+      j = i;
+    }
+  }
+  while (j > o && alignedPoint(al, k, j, q).sub(a).dot(along) > -1e-12) j--;
+  // Walk back from the line's start along the stored points.
+  let from = a.clone();
+  let fromGround = line.ground[0]!;
+  let left = footBack(line);
+  let eyeDir = from.clone();
+  let eyeGround = fromGround;
+  for (let i = j; i >= o; i--) {
+    const to = alignedPoint(al, k, i);
+    const d = to.distanceTo(from) * R;
+    if (d >= left && d > 0) {
+      const t = left / d;
+      eyeDir = from
+        .clone()
+        .scale(1 - t)
+        .addScaled(to, t)
+        .normalize();
+      eyeGround = fromGround + (al.ground[i]! - fromGround) * t;
+      break;
+    }
+    left -= d;
+    from = to;
+    fromGround = al.ground[i]!;
+    eyeDir = to;
+    eyeGround = fromGround;
+  }
   const m = Math.floor((n - 1) / 2);
   const b = pts[Math.min(n - 1, m + 1)]!;
   const mid = pts[m]!.clone().add(b).normalize();
   const z = (line.deck[m]! + line.deck[Math.min(n - 1, m + 1)]!) / 2;
   return {
-    eye: eyeDir.scale(R + line.ground[0]! + FOOT_VIEW.eye),
+    eye: eyeDir.clone().scale(R + eyeGround + FOOT_VIEW.eye),
     target: mid.scale(R + z),
   };
 }
@@ -521,13 +566,15 @@ const bridgeSource = (kind: PlaceKind): PlaceSource => ({
       .map((b) => b.place),
 });
 
-/** A crossing's place from its path (`footView`): walking height, looking along it. */
+/** A path crossing's place (`footView`): from its path at walking height, looking along it. */
 function footPlace(
+  al: Alignments,
   line: BridgeLine,
-  R: number,
+  crossing: number,
   description: string,
 ): Omit<Place, 'kind' | 'label'> {
-  const v = footView(line, R);
+  const R = al.radius;
+  const v = footView(al, line, al.crossingLink[crossing]!);
   const view = lookFrom(v.eye, v.target, R, FOOT_VIEW.eye);
   view.pitch = Math.max(-FOOT_VIEW.pitch, Math.min(FOOT_VIEW.pitch, view.pitch));
   return {
@@ -552,8 +599,9 @@ const footbridgeSource: PlaceSource = {
       .filter((r) => r.foot)
       .map((r) =>
         footPlace(
+          al,
           r.line,
-          al.radius,
+          r.crossing,
           `a rope footbridge on a footpath over a river, ${Math.round(r.span)} m`,
         ),
       );
@@ -571,8 +619,9 @@ const fordSource: PlaceSource = {
     if (!al) return [];
     return fordRecords(al).map((f) =>
       footPlace(
+        al,
         f.line,
-        al.radius,
+        f.crossing,
         `stepping stones where a footpath wades a stream ${Math.round(f.span)} m wide`,
       ),
     );

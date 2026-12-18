@@ -9,6 +9,7 @@ import { tunnelFloor, tunnelPoint, tunnelRecords } from '../src/world/networks/t
 import {
   bridgeView,
   FOOT_VIEW,
+  footBack,
   footView,
   nearestPlace,
   PLACE_KINDS,
@@ -25,7 +26,7 @@ import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { buildWorld } from '../src/world/worldBuild';
 import { R, sampleAlignments, STRAIGHT, WINDING } from './helpers/tunnelSample';
 import { markPlan } from './helpers/pathSample';
-import { packAlignments } from '../src/world/networks/alignments';
+import { alignedPoint, packAlignments } from '../src/world/networks/alignments';
 import { pathLink } from '../src/world/networks/link';
 import { bridgeRecords, fordRecords } from '../src/render/world/infra/bridgeRecords';
 
@@ -193,12 +194,14 @@ describe('footbridges and fords (WP-2.6 part F)', () => {
       [...recs.map((r) => r.crossing)].sort((a, b) => a - b),
     );
     feet.forEach((p, i) => {
-      const v = footView(recs[i]!.line, PR);
+      const v = footView(al, recs[i]!.line, al.crossingLink[recs[i]!.crossing]!);
       expect(p.position.distanceTo(v.target.clone().normalize())).toBeLessThan(1e-12);
     });
     expect(
       fords[0]!.position.distanceTo(
-        footView(fordRecords(al)[0]!.line, PR).target.clone().normalize(),
+        footView(al, fordRecords(al)[0]!.line, al.crossingLink[fordRecords(al)[0]!.crossing]!)
+          .target.clone()
+          .normalize(),
       ),
     ).toBeLessThan(1e-12);
     // The same record, the same list.
@@ -210,21 +213,43 @@ describe('footbridges and fords (WP-2.6 part F)', () => {
   });
 
   it('frames each from its path at walking height, looking along the crossing', () => {
-    const lines = [
+    const crossings = [
       ...bridgeRecords(al)
         .filter((r) => r.foot)
-        .map((r) => r.line),
-      ...fordRecords(al).map((f) => f.line),
+        .map((r) => ({ line: r.line, c: r.crossing })),
+      ...fordRecords(al).map((f) => ({ line: f.line, c: f.crossing })),
     ];
     const list = [...placesOf(places, 'footbridge'), ...placesOf(places, 'ford')];
     list.forEach((p, i) => {
       expectInFront(p, PR);
-      const line = lines[i]!;
-      const { eye, target } = footView(line, PR);
-      // The eye stands `back` m short of the crossing's first point, at walking height.
+      const { line, c } = crossings[i]!;
+      const k = al.crossingLink[c]!;
+      const { eye, target } = footView(al, line, k);
+      // The eye stands on the path's stored line (the painted chords), `footBack` m back
+      // along it from the crossing's first point (more for a wider crossing; the sample
+      // path runs nearly straight, so the chord measures it), at walking height over the
+      // stored ground there.
       const first = line.points[0]!;
-      expect(eye.clone().normalize().distanceTo(first) * PR).toBeCloseTo(FOOT_VIEW.back, 1);
-      expect(eye.length() - PR - line.ground[0]!).toBeCloseTo(FOOT_VIEW.eye, 6);
+      const e = eye.clone().normalize();
+      const o = al.offsets[k]!;
+      let off = Infinity;
+      let ground = NaN;
+      for (let j = o; j + 1 < al.offsets[k + 1]!; j++) {
+        const a = alignedPoint(al, k, j);
+        const b = alignedPoint(al, k, j + 1);
+        const ab = b.clone().sub(a);
+        const t = Math.max(0, Math.min(1, e.clone().sub(a).dot(ab) / ab.dot(ab)));
+        const d = a.clone().addScaled(ab, t).distanceTo(e) * PR;
+        if (d < off) {
+          off = d;
+          ground = al.ground[j]! + (al.ground[j + 1]! - al.ground[j]!) * t;
+        }
+      }
+      expect(off, p.label).toBeLessThan(0.01);
+      expect(eye.length() - PR - ground).toBeCloseTo(FOOT_VIEW.eye, 3);
+      expect(e.distanceTo(first) * PR).toBeGreaterThan(footBack(line) * 0.97);
+      expect(e.distanceTo(first) * PR).toBeLessThan(footBack(line) + 1e-6);
+      expect(footBack(line)).toBeCloseTo(FOOT_VIEW.back + FOOT_VIEW.share * line.span!, 9);
       expect(p.view.height).toBe(FOOT_VIEW.eye);
       expect(Math.abs(p.view.pitch)).toBeLessThanOrEqual(FOOT_VIEW.pitch + 1e-12);
       // Looking along the crossing: the far end ahead, within a few degrees of the view.
@@ -233,7 +258,6 @@ describe('footbridges and fords (WP-2.6 part F)', () => {
         p.label,
       ).toBeLessThan(5 * DEG);
       // The near end lies between the eye and the target.
-      const e = eye.clone().normalize();
       expect(e.distanceTo(first)).toBeLessThan(e.distanceTo(target.clone().normalize()));
       // A walk starts at the eye, facing the crossing.
       expect(p.walk.spot.distanceTo(p.view.spot)).toBeLessThan(1e-12);

@@ -206,6 +206,8 @@ export interface FordRecord {
   length: number;
   /** The stream's width where the path crosses (m). */
   span: number;
+  /** The river crossing it wades (the record's index). */
+  crossing: number;
 }
 
 /**
@@ -306,7 +308,7 @@ export function fordRecords(al: Alignments): FordRecord[] {
       span: width,
       river: true,
     };
-    out.push({ line, span: width, ...measure(line, R) });
+    out.push({ line, span: width, crossing: c, ...measure(line, R) });
   }
   return out;
 }
