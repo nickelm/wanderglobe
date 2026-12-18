@@ -150,8 +150,10 @@ import {
   LayeredGround,
   RETAIN,
   terrainEditsFor,
+  WONDER_SITE_RADIUS,
 } from '../world/edits';
-import type { TerrainEdits } from '../world/edits';
+import type { TerraceFlight, TerrainEdits } from '../world/edits';
+import { planWorldTerraces, terraceAvoid, terraceLine, TERRACE_PLAN } from '../world/farmland';
 import { settleBlocks } from '../world/networks/settleBlocks';
 import { layerZeroCheck, layerZeroLine } from '../world/edits/checks';
 import type { DeformOperator, DeformPin } from '../world/edits/deform';
@@ -1394,6 +1396,39 @@ async function main(): Promise<void> {
       );
     };
     /**
+     * The terraces' flights (WP-2.64b): the terraced settlements' fields stepped along the contour,
+     * planned on the level-6 data tiles round them; `?terraces=0` plans none.
+     */
+    const terracesOf = async (
+      gw: GraphWorld,
+      tectonic: World,
+      params: PlanetParams,
+      terrain: ReturnType<typeof terrainOf>,
+      alignments: Alignments | null,
+    ): Promise<TerraceFlight[]> => {
+      TERRACE_PLAN.enabled = query.get('terraces') !== '0';
+      if (!TERRACE_PLAN.enabled) return [];
+      try {
+        const plan = await planWorldTerraces({
+          graph: gw.graph,
+          maps: { ...tectonic.maps, resolution: tectonic.info.resolution },
+          radius: params.radius,
+          seed: params.seed,
+          synthesize: async (keys) => (await terrain.synth.generate(keys)).map(drawnTileOf),
+          rivers: terrain.riverIndex.segments,
+          avoid: terraceAvoid(
+            alignments ? mouthTerraform(alignments) : [],
+            terrain.wonders.map((w) => ({ dir: w.dir, radius: WONDER_SITE_RADIUS[w.kind] ?? 0 })),
+          ),
+        });
+        console.info(terraceLine(plan));
+        return plan.flights;
+      } catch (err) {
+        console.warn('The terraces could not be planned: the slopes stay as they are', err);
+        return [];
+      }
+    };
+    /**
      * The one height function's edits: the aligned corridors, the mouths' terraform (D-475) and
      * the bores' rock holds (WP-2.89) over the global grid, river channels last; and the ground's
      * layers, the tunnels' interiors under it (D-111). The roads' banks are carved by the ground
@@ -1404,6 +1439,7 @@ async function main(): Promise<void> {
       terrain: ReturnType<typeof terrainOf>,
       alignments: Alignments | null,
       geology: GlobalWorld['geology'],
+      terraces: readonly TerraceFlight[] = [],
     ): TerrainEdits => {
       const corridors = alignments
         ? alignmentCorridors(
@@ -1432,6 +1468,7 @@ async function main(): Promise<void> {
         channels: terrain.riverIndex,
         corridors,
         berms: berms?.berms,
+        terraces,
         mouths: alignments ? mouthTerraform(alignments) : [],
         bores: alignments ? boreHolds(tunnelRecords(alignments)) : undefined,
         interiors: alignments
@@ -1562,6 +1599,8 @@ async function main(): Promise<void> {
       const plain =
         query.get('carve') === '0' ||
         RETAIN.enabled ||
+        // The stored seams were traced over the terraces (WP-2.64b): without them, trace anew.
+        !TERRACE_PLAN.enabled ||
         (['undulation', 'camber', 'width'] as const).some(
           (k) => organic[k] !== ORGANIC_SWITCHES[k],
         );
@@ -1896,8 +1935,12 @@ async function main(): Promise<void> {
         if (current) buildScreen.done(1, 'stored with the world');
         const alignments = current ?? (await alignNetworks(graphWorld, params, terrain, 1));
         if (token !== generation) return;
+        const terraces0 = performance.now();
+        const terraces = await terracesOf(graphWorld, stored.tectonic, params, terrain, alignments);
+        laps.push({ stage: 'terraces (data tiles and plan)', ms: performance.now() - terraces0 });
+        if (token !== generation) return;
         const edits = timed("edits: the stack's assembly", () =>
-          editsOf(params, terrain, alignments, restored.geology),
+          editsOf(params, terrain, alignments, restored.geology, terraces),
         );
         const seams0 = performance.now();
         const sealed = await seamsOf(
@@ -1997,8 +2040,15 @@ async function main(): Promise<void> {
         global.grid.dispose();
         return;
       }
+      const terraces0 = performance.now();
+      const terraces = await terracesOf(map, world, params, terrain, alignments);
+      laps.push({ stage: 'terraces (data tiles and plan)', ms: performance.now() - terraces0 });
+      if (token !== generation) {
+        global.grid.dispose();
+        return;
+      }
       const edits = timed("edits: the stack's assembly", () =>
-        editsOf(params, terrain, alignments, global.geology),
+        editsOf(params, terrain, alignments, global.geology, terraces),
       );
       // 4. The tunnel portals' seams on the final surface (WP-2.96b).
       const sealed = await seamsOf(undefined, alignments, params, terrain, edits, 3);

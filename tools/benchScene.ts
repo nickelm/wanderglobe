@@ -19,7 +19,9 @@ import { InfraScene } from '../src/render/world/infra/infraScene';
 import { farmlandOf } from '../src/render/world/terrain/furlongTable';
 import { WorldScene } from '../src/render/world/worldScene';
 import { COARSE_RESOLUTION } from '../src/world/coarsePass';
-import { globalMapSampler, terrainEditsFor } from '../src/world/edits';
+import { globalMapSampler, terrainEditsFor, WONDER_SITE_RADIUS } from '../src/world/edits';
+import { planWorldTerraces, terraceAvoid, terraceLine, TERRACE_PLAN } from '../src/world/farmland';
+import { drawnTileOf } from '../src/world/networks/fineGround';
 import { alignmentCorridors, mouthTerraform } from '../src/world/networks/alignments';
 import { organicSwitchesFromEnv } from '../src/world/networks/organicRoads';
 import type { Alignments } from '../src/world/networks/alignments';
@@ -140,9 +142,25 @@ export async function benchScene(gpu: GpuContext, o: BenchSceneOptions): Promise
   if (process.env.DETAIL_LEVEL) RENDER_DETAIL.finestLevel = Number(process.env.DETAIL_LEVEL);
   // MAX_LEVEL=9: the selection's deepest level (12 since WP-2.14c).
   if (process.env.MAX_LEVEL) scene.terrain.lod.maxLevel = Number(process.env.MAX_LEVEL);
+  // The terraces (WP-2.64b), as the app plans them; TERRACES=0 plans none.
+  TERRACE_PLAN.enabled = process.env.TERRACES !== '0';
+  const terraces = await planWorldTerraces({
+    graph: built.graph,
+    maps: { ...built.world.maps, resolution: built.world.info.resolution },
+    radius: params.radius,
+    seed: params.seed,
+    synthesize: async (keys) => (await synth.generate(keys)).map(drawnTileOf),
+    rivers: riverIndex.segments,
+    avoid: terraceAvoid(
+      alignments ? mouthTerraform(alignments) : [],
+      wonders.map((w) => ({ dir: w.dir, radius: WONDER_SITE_RADIUS[w.kind] ?? 0 })),
+    ),
+  });
+  console.log(terraceLine(terraces));
   const edits = terrainEditsFor({
     radius: params.radius,
     channels: riverIndex,
+    terraces: terraces.flights,
     // The roads' banks carved by the ground (WP-2.95a); CARVE=0 keeps the plain runs.
     corridors: alignments
       ? alignmentCorridors(

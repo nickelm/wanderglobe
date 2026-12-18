@@ -7,7 +7,8 @@
  *
  * Env: SEEDS (1983,4,7,27), ALIGN_DIR (align-<seed>.v8 records; tools/out/wp2099/records),
  *   SEAMS_DIR (seams-<seed>.bin; tools/out/wp2099/seams), GRES, OUT (tools/out/wp2099/checks),
- *   BERMS=1 (the berms drawn and their balance checked, D-721; every berm with BERMS_ALL=1).
+ *   BERMS=1 (the berms drawn and their balance checked, D-721; every berm with BERMS_ALL=1),
+ *   TERRACES=0 (without the terraces, WP-2.64b: planned on the level-6 data tiles by default).
  *
  * Output: OUT/checks-<seed>.md and OUT/checks.json (every seed's rows), and the table on the
  * console.
@@ -17,7 +18,11 @@ import { join } from 'node:path';
 import { deserialize } from 'node:v8';
 import { it } from 'vitest';
 import { COARSE_RESOLUTION } from '../src/world/coarsePass';
-import { RETAIN, terrainEditsFor } from '../src/world/edits';
+import { RETAIN, terrainEditsFor, WONDER_SITE_RADIUS } from '../src/world/edits';
+import { planWorldTerraces, terraceAvoid, terraceLine, TERRACE_PLAN } from '../src/world/farmland';
+import { TileSynthesizer } from '../src/world/gpu/tileSynth';
+import { drawnTileOf } from '../src/world/networks/fineGround';
+import { sitedWonders, wonderWet } from '../src/render/common/terrain/tileWonders';
 import { globalMapSampler } from '../src/world/edits/samplers';
 import { alignmentCorridors, mouthTerraform } from '../src/world/networks/alignments';
 import type { Alignments } from '../src/world/networks/alignments';
@@ -57,7 +62,7 @@ it('runs the build’s cheap checks on the benchmark seeds', async () => {
     const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed });
     const params = { ...DEFAULT_PLANET_PARAMS, seed: built.seed };
     const R = params.radius;
-    const { global } = await previewWorld(
+    const { world, global } = await previewWorld(
       gpu,
       params,
       COARSE_RESOLUTION,
@@ -83,11 +88,52 @@ it('runs the build’s cheap checks on the benchmark seeds', async () => {
     const geology = global.geology ?? null;
     const corridors = alignmentCorridors(al, params.seed, geology, organicSwitchesFromEnv(env));
     const berms = bermsWanted(env.BERMS) ? alignmentBerms(al, corridors, geology).berms : null;
+    // The terraces (WP-2.64b), as the app plans them; TERRACES=0 plans none.
+    TERRACE_PLAN.enabled = env.TERRACES !== '0';
+    const synth = new TileSynthesizer(global.grid, {
+      seed: params.seed,
+      reliefScale: params.reliefScale,
+      radius: R,
+      biome: global.finish.biome,
+      lakeDepth: global.finish.drainage.lakeDepth,
+      height: global.height,
+      forest: global.finish.forest,
+      treeline: global.finish.treeline,
+      windEast: world.maps.windEast,
+      windNorth: world.maps.windNorth,
+      valleyFloor: global.finish.display.valleyFloor,
+      lithology: global.finish.lithology,
+      geology: global.geology,
+      province: global.finish.province,
+      basinCell: global.finish.drainage.basinCell,
+      basinLevel: global.finish.drainage.basinLevel,
+      index: riverIndex,
+    });
+    const wonders = sitedWonders(
+      built.graph,
+      R,
+      globalMapSampler(global.height, global.n),
+      wonderWet(global),
+    );
+    const terraces = await planWorldTerraces({
+      graph: built.graph,
+      maps: { ...built.world.maps, resolution: built.world.info.resolution },
+      radius: R,
+      seed: params.seed,
+      synthesize: async (keys) => (await synth.generate(keys)).map(drawnTileOf),
+      rivers: riverIndex.segments,
+      avoid: terraceAvoid(
+        mouthTerraform(al),
+        wonders.map((w) => ({ dir: w.dir, radius: WONDER_SITE_RADIUS[w.kind] ?? 0 })),
+      ),
+    });
+    console.log(terraceLine(terraces));
     const edits = terrainEditsFor({
       radius: R,
       channels: riverIndex,
       corridors,
       berms: berms ?? undefined,
+      terraces: terraces.flights,
       mouths: mouthTerraform(al),
       bores: boreHolds(records),
       interiors: tunnelInteriors(records, R),
@@ -115,6 +161,7 @@ it('runs the build’s cheap checks on the benchmark seeds', async () => {
       `Generator ${GENERATOR_VERSION}; record \`${join(alignDir, `align-${seed}.v8`)}\`` +
         (seams ? `, seams \`${seamFile}\`` : ', no seams') +
         (berms ? `; berms drawn (${berms.length})` : '') +
+        `; ${terraceLine(terraces)}` +
         `. Written by \`tools/worldChecks.preview.ts\` (WP-2.99).`,
       '',
       '| check | measure | value | threshold | pass | ms |',

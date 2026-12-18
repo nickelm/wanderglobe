@@ -27,7 +27,11 @@ import type { World } from './pipeline';
 import type { WeatherPreset } from './weather/presets';
 
 /**
- * Bump whenever generation output changes, so cached worlds are regenerated. The retaining walls
+ * Bump whenever generation output changes, so cached worlds are regenerated. 36: the terraces
+ * (WP-2.64b, D-766): the terraced settlements' fields stepped along the contour, an operator of
+ * the edit stack's landform layer planned at load on the level-6 data tiles; the one height
+ * function changes round them, so the seams stored with a world are traced anew. The physical
+ * world, the graph and the roads' record are unchanged. The retaining walls
  * over the tunnel mouths (WP-2.134, D-742) are off by default (D-745) and leave 35's output as it
  * was; `?retainingWalls=1` traces the seams anew. 35: a bore's grade
  * bound held under TUNNEL_GRADE by GRADE_HOLD (WP-2.133, D-731), and a corridor's catch hold
@@ -87,7 +91,7 @@ import type { WeatherPreset } from './weather/presets';
  * both a branch (D-457) and WP-2.87 on main (the named relief), so worlds cached at either
  * 19 regenerate.
  */
-export const GENERATOR_VERSION = 35;
+export const GENERATOR_VERSION = 36;
 
 /** The database, its version and its object stores (tools/browser/page.mjs opens the same). */
 export const DB_NAME = 'wanderglobe-worlds';

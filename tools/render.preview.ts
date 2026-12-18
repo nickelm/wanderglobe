@@ -302,8 +302,11 @@ import {
   shaftAt,
   slopeMouthAt,
   terrainEditsFor,
+  WONDER_SITE_RADIUS,
 } from '../src/world/edits';
 import type { OpeningSite } from '../src/world/edits';
+import { planWorldTerraces, terraceAvoid, terraceLine, TERRACE_PLAN } from '../src/world/farmland';
+import { drawnTileOf } from '../src/world/networks/fineGround';
 import { WeatherModel } from '../src/world/weather/model';
 import { buildWeatherClimate, meanGround } from '../src/world/weather/climate';
 import { WeatherGrid } from '../src/world/weather/grid';
@@ -780,7 +783,8 @@ function camViews(): PreviewView[] {
  * The berms' views (WP-2.103, VIEWS=berms): BERM_VIEWS (default tools/out/wp2103/berm-views.json,
  * written by tools/berms.preview.ts) lists named poses per seed as the free camera's `cam=`
  * writes them; each at noon and with the sun 8° up to the side (render-<seed>-<name>-noon.png,
- * -low.png). BERM_ONLY=a,b renders the names holding one of those words.
+ * -low.png). BERM_ONLY=a,b renders the names holding one of those words; BERM_SUN=low (or noon)
+ * renders that light alone.
  */
 function bermViews(seed: string): PreviewView[] {
   const file =
@@ -819,7 +823,9 @@ function bermViews(seed: string): PreviewView[] {
       },
     );
   }
-  return out;
+  // BERM_SUN=low or noon keeps that light alone (WP-2.64b's views at a low sun).
+  const sun = process.env.BERM_SUN;
+  return sun ? out.filter((v) => v.name.endsWith(`-${sun}`)) : out;
 }
 
 /**
@@ -3328,6 +3334,21 @@ it('renders preview views', async () => {
         organicSwitchesFromEnv(process.env),
       )
     : [];
+  // The terraces (WP-2.64b), planned on the level-6 data tiles; TERRACES=0 plans none.
+  TERRACE_PLAN.enabled = process.env.TERRACES !== '0';
+  const terracePlan = await planWorldTerraces({
+    graph: built.graph,
+    maps: { ...built.world.maps, resolution: built.world.info.resolution },
+    radius: params.radius,
+    seed: params.seed,
+    synthesize: async (keys) => (await synth.generate(keys)).map(drawnTileOf),
+    rivers: riverIndex.segments,
+    avoid: terraceAvoid(
+      alignments ? mouthTerraform(alignments) : [],
+      wonders.map((w) => ({ dir: w.dir, radius: WONDER_SITE_RADIUS[w.kind] ?? 0 })),
+    ),
+  });
+  console.log(terraceLine(terracePlan));
   // EDITS=0 leaves the corridors and protected channels out, for comparison.
   const terrainEdits =
     process.env.EDITS === '0'
@@ -3348,6 +3369,7 @@ it('renders preview views', async () => {
                   process.env.CARVE === '0' ? null : (global.geology ?? null),
                 ).berms
               : [],
+          terraces: terracePlan.flights,
           // MOUTHS=0 leaves the mouths' terraform out, for comparison (WP-2.89).
           mouths: alignments && process.env.MOUTHS !== '0' ? mouthTerraform(alignments) : [],
           // BORES=0 leaves the bores' rock holds out, for comparison (WP-2.89).
