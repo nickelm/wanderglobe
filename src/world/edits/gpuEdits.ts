@@ -372,6 +372,18 @@ fn eMound(h: f32, sd: f32, tan: f32) -> f32 {
 
 /** A polygon, disc or capsule operator, and any operator (`eOp`): both walks share them. */
 const EDIT_SHAPE_WGSL = /* wgsl */ `
+// Terraces (terrace.ts's terraceHeight, WP-2.64b): the low ground e − hi cut into steps of
+// step from z0 (anchor-relative, D-675), the riser over the last share riser of each.
+fn eTerrace(e: f32, hi: f32, z0: f32, step: f32, riser: f32, keep: f32) -> f32 {
+  let u = (e - hi - z0) / step;
+  let k = floor(u);
+  let fr = u - k;
+  let a = 1.0 - riser;
+  var t = 0.0;
+  if (fr > a) { t = min(1.0, (fr - a) / riser); }
+  let ramp = t * t * (3.0 - 2.0 * t);
+  return z0 + step * (k + ramp + a * 0.5) + keep * hi;
+}
 // A polygon, disc or capsule operator (EditStack.shape).
 fn eShape(p: vec3f, e: f32, base: f32, o: u32) -> EOut {
   let g = o + E_HEAD;
@@ -414,6 +426,8 @@ fn eShape(p: vec3f, e: f32, base: f32, o: u32) -> EOut {
     }
     let slope = jf(q + 2u) + (jf(q + 3u) - jf(q + 2u)) * keep;
     goal = jf(q) + max(0.0, r - jf(q + 1u)) * slope + max(0.0, -x) * jf(q + 4u) + max(0.0, x) * jf(q + 5u);
+  } else if (tk == ${f(TARGET_CODE.terrace)}) {
+    goal = eTerrace(e, eHi, jf(q), jf(q + 1u), jf(q + 2u), jf(q + 4u));
   }
   return EOut(goal, w, select(0.0, w, jf(o + 16u) == ${f(COVER_CODE.weight)}), 0.0, 0.0);
 }
@@ -1109,7 +1123,13 @@ export function packAnchorEdits(
         const head = Array.from(ops.subarray(o, o + OP_HEAD + OP_PARAMS));
         // A plane's or a cone's z is an elevation; an offset's delta and a profile's design
         // heights (its segments') are relative already (D-675).
-        if (ops[o + 8]! === TARGET_CODE.plane || ops[o + 8]! === TARGET_CODE.cone)
+        // A terrace's datum likewise (WP-2.64b): its steps are periodic in it, so only the
+        // difference from the ground so far counts, and both are packed at the anchor's ground.
+        if (
+          ops[o + 8]! === TARGET_CODE.plane ||
+          ops[o + 8]! === TARGET_CODE.cone ||
+          ops[o + 8]! === TARGET_CODE.terrace
+        )
           head[OP_HEAD] = head[OP_HEAD]! - z;
         if (ops[o] === FOOTPRINT_CODE.spline) {
           const near: number[] = [];

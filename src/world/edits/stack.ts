@@ -6,7 +6,7 @@
  *
  * | layer          | operators today                                   | within the layer          |
  * | -------------- | ------------------------------------------------- | ------------------------- |
- * | 1 landform     | the roads' berms (WP-2.103, `mound`)              | min, max, add             |
+ * | 1 landform     | the roads' berms (WP-2.103, `mound`), terraces    | min, max, add             |
  * | 2 formations   | road corridors, the mouths' cones, pads           | painted by priority       |
  * | 3 grading      | the mouths' terraform (D-475)                     | min, max, add             |
  * | 4 holds        | the bores' rock hold (D-476)                      | min, max, add             |
@@ -85,6 +85,7 @@ import {
   UNDULATION_PARAMS,
 } from './organic';
 import type { ShoulderShape } from './organic';
+import { terraceHeight } from './terrace';
 
 /** The five layers, in the order the stack applies them. */
 export const LAYER = { landform: 1, formation: 2, grading: 3, hold: 4, protection: 5 } as const;
@@ -170,7 +171,13 @@ export type Target =
    * in the carving's first word, its crest and toe rounded (`moundAt`); a spline in the landform
    * layer, blended by `add`.
    */
-  | { kind: 'mound'; z: Float64Array };
+  | { kind: 'mound'; z: Float64Array }
+  /**
+   * Terraces (WP-2.64b, terrace.ts): the low ground so far cut into steps of `step` m from `z0`,
+   * each riser over the last `riser` of its step, the treads keeping `keep` of the high band;
+   * `stone` marks stone-faced risers (WP-2.64c reads it; the height does not).
+   */
+  | { kind: 'terrace'; z0: number; step: number; riser: number; stone: boolean; keep: number };
 
 export type Blend = 'set' | 'add' | 'max' | 'min' | 'smax' | 'smin';
 
@@ -222,7 +229,8 @@ export interface EditOperator {
       | 'nudge'
       | 'wonder'
       | 'berm'
-      | 'wall';
+      | 'wall'
+      | 'terrace';
     ref: number;
   };
   footprint: Footprint;
@@ -332,7 +340,15 @@ export const SPLINE_MAX_SEGMENT = 500;
 /** Codes in the records (the GPU twin reads the same). */
 export const FOOTPRINT_CODE = { spline: 0, polygon: 1, disc: 2, capsule: 3 } as const;
 export const BLEND_CODE = { set: 0, add: 1, max: 2, min: 3, smax: 4, smin: 5 } as const;
-export const TARGET_CODE = { profile: 0, plane: 1, offset: 2, base: 3, cone: 4, mound: 5 } as const;
+export const TARGET_CODE = {
+  profile: 0,
+  plane: 1,
+  offset: 2,
+  base: 3,
+  cone: 4,
+  mound: 5,
+  terrace: 6,
+} as const;
 export const COVER_CODE = { none: 0, edge: 1, weight: 2, mound: 3 } as const;
 
 /**
@@ -651,6 +667,8 @@ export class EditStack {
     else if (t.kind === 'offset') params[0] = t.delta;
     else if (t.kind === 'cone')
       params.splice(0, 6, t.z, t.flat, t.across, t.along, t.back, t.ahead);
+    else if (t.kind === 'terrace')
+      params.splice(0, 5, t.z0, t.step, t.riser, t.stone ? 1 : 0, t.keep);
     else if (t.kind === 'profile' && t.waves)
       params.splice(0, UNDULATION_PARAMS, ...t.waves.slice(0, UNDULATION_PARAMS));
     ops.push(...head, ...params);
@@ -1373,6 +1391,9 @@ export class EditStack {
       case TARGET_CODE.base:
         target = base;
         break;
+      case TARGET_CODE.terrace:
+        target = terraceHeight(e, this.hiBand, ops[p]!, ops[p + 1]!, ops[p + 2]!, ops[p + 4]!);
+        break;
       default: {
         // The cone: about the disc's center, along its axis.
         if (fp !== FOOTPRINT_CODE.disc) {
@@ -1634,6 +1655,15 @@ export function validateOperator(op: EditOperator): void {
       !op.footprint.carve)
   )
     throw new Error("edit stack: a mound is a landform spline's, added, its flanks in its carving");
+  if (
+    op.target.kind === 'terrace' &&
+    (op.layer !== LAYER.landform ||
+      op.blend !== 'add' ||
+      op.footprint.kind === 'spline' ||
+      !(op.target.step > 0) ||
+      !(op.target.riser > 0 && op.target.riser < 1))
+  )
+    throw new Error('edit stack: terraces are a landform shape, added, with a step and a riser share');
   if (op.blend === 'set' && op.layer !== LAYER.formation && op.layer !== LAYER.landform)
     throw new Error('edit stack: set paints only in the formations and the landform');
   if (op.shoulder && (!(op.shoulder.fillRun > 0) || !(op.shoulder.cutRun > 0)))

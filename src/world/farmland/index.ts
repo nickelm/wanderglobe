@@ -167,3 +167,4 @@ export class FarmlandWorld implements FarmlandContext {
     return this.lineBuckets.near(d).map((id) => this.lines[id]!);
   }
 }
+export * from './terraces';

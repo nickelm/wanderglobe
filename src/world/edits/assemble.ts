@@ -12,6 +12,7 @@ import type { DeformOperator, DeformPin } from './deform';
 import type { MouthEdit } from './mouth';
 import type { BermShape } from './operators';
 import type { RetainingWall } from './retaining';
+import type { TerraceFlight } from './terrace';
 import { TerrainEdits } from './terrainEdits';
 
 /**
@@ -38,6 +39,8 @@ export function terrainEditsFor(o: {
   pins?: readonly DeformPin[];
   /** The roads' berms (WP-2.103), from `corridorBerms`. */
   berms?: readonly BermShape[];
+  /** The terraces' flights (WP-2.64b), from farmland/terraces.ts's `planTerraces`. */
+  terraces?: readonly TerraceFlight[];
   /**
    * The retaining walls over the mouths (WP-2.134): found from the corridors and bores when
    * absent (`RETAIN.enabled`); an excerpt passes its own.
@@ -53,6 +56,7 @@ export function terrainEditsFor(o: {
     channels: o.channels ?? null,
     interiors: o.interiors,
     berms: o.berms ?? [],
+    terraces: o.terraces ?? [],
     ...(o.walls ? { walls: o.walls } : {}),
     ...(o.deform?.length ? { deform: o.deform, pins: o.pins ?? [] } : {}),
   });

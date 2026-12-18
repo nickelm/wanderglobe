@@ -6,7 +6,8 @@
  * finest tile data with its render detail, or the global grid where no tile is loaded) and
  * returns the edited height: the stack's operators in their five layers —
  *
- * 1. landform nudges (none yet; the director's, D-045);
+ * 1. landform: the roads' berms (WP-2.103) and the terraces round the terraced settlements
+ *    (`terrace.ts`, WP-2.64b), added to the ground; later the director's nudges (D-045);
  * 2. formations, painted by priority: the road corridors (`corridor.ts`), the tunnel mouths'
  *    cones (priority 8) and pads (priority 16, `pad.ts`);
  * 3. grading: the mouths' terraform (`mouth.ts`, D-475), a pure cut;
@@ -53,6 +54,8 @@ import {
   padOperator,
 } from './operators';
 import type { BermShape } from './operators';
+import { terraceOperator } from './terrace';
+import type { TerraceFlight } from './terrace';
 import { findRetainingWalls, RETAIN, wallCandidates, wallOperators } from './retaining';
 import type { RetainingWall } from './retaining';
 import { EDIT_MIN_LEVEL, EditStack, SPLINE_MAX_SEGMENT } from './stack';
@@ -95,6 +98,11 @@ export interface TerrainEditsOptions {
    * excerpt passes its own (the seams' tasks), and `[]` builds none.
    */
   walls?: readonly RetainingWall[];
+  /**
+   * The terraces' flights (WP-2.64b, farmland/terraces.ts's `planTerraces`): steps along the
+   * contour in the landform layer, under the roads and the channels.
+   */
+  terraces?: readonly TerraceFlight[];
   /** Operators of no kind above (the director's nudges, later): added to the stack as given. */
   operators?: readonly EditOperator[];
   /** Layer 0: the deformation operators (P-043, WP-2.101a) and the pins where none moves the ground. */
@@ -128,6 +136,7 @@ export class TerrainEdits {
     mouths: number;
     bores: number;
     berms: number;
+    terraces: number;
     other: number;
   };
 
@@ -163,6 +172,7 @@ export class TerrainEdits {
       // The bores' roofs (WP-2.133, D-737): the passage held under rock from a few meters in.
       ...bores.map((b, i) => boreRoofOperator(b, i)),
       ...(opts.berms ?? []).map((b, i) => bermOperator(b, i)),
+      ...(opts.terraces ?? []).map((f, i) => terraceOperator(f, i)),
       // The retaining walls' holds (WP-2.134): the road's level and the cut's under each wall.
       ...walls.flatMap((w, i) => wallOperators(w, i, opts.radius)),
       ...(opts.operators ?? []),
@@ -178,6 +188,7 @@ export class TerrainEdits {
       mouths: mouths.length,
       bores: bores.length,
       berms: opts.berms?.length ?? 0,
+      terraces: opts.terraces?.length ?? 0,
       other: (opts.operators?.length ?? 0) + (this.deform?.count ?? 0) + walls.length,
     };
   }
@@ -235,7 +246,7 @@ export class TerrainEdits {
   /** Number of edit records (pads, corridors, mouths, bores and other operators). */
   get count(): number {
     const c = this.counts;
-    return c.pads + c.corridors + c.mouths + c.bores + c.berms + c.other;
+    return c.pads + c.corridors + c.mouths + c.bores + c.berms + c.terraces + c.other;
   }
 
   get padCount(): number {
@@ -244,6 +255,11 @@ export class TerrainEdits {
 
   get corridorCount(): number {
     return this.counts.corridors;
+  }
+
+  /** The terraces' flights in the stack (WP-2.64b). */
+  get terraceCount(): number {
+    return this.counts.terraces;
   }
 
   get mouthCount(): number {

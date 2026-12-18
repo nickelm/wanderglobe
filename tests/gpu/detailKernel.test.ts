@@ -68,9 +68,11 @@ import {
   offsetPoint,
   ORGANIC,
   roadOrganic,
+  riserShare,
   runOf,
   TerrainEdits,
 } from '../../src/world/edits';
+import type { TerraceFlight } from '../../src/world/edits';
 import { RockKind } from '../../src/world/geology/rocks';
 import type { EditOperator } from '../../src/world/edits';
 import type { ChannelSource } from '../../src/world/edits';
@@ -142,6 +144,24 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
     let best = 0;
     for (let c = 0; c < g!.height.length; c++)
       if (g!.height[c]! > g!.height[best]! && g!.finish.drainage.lakeDepth[c]! <= 0) best = c;
+    return cellDir(best, n);
+  }
+  /** A dry hillside at a terraced village's height (500 to 1500 m), the steepest such cell. */
+  function hillside(): Vec3d {
+    const n = g!.n;
+    let best = -1;
+    let bestSlope = 0;
+    for (let c = 0; c < g!.height.length; c++) {
+      const h = g!.height[c]!;
+      if (h < 500 || h > 1500 || g!.finish.drainage.lakeDepth[c]! > 0) continue;
+      const i = c % n;
+      if (i === 0 || i === n - 1) continue;
+      const slope = Math.abs(g!.height[c + 1]! - g!.height[c - 1]!);
+      if (slope > bestSlope) {
+        bestSlope = slope;
+        best = c;
+      }
+    }
     return cellDir(best, n);
   }
   function cellDir(c: number, n: number): Vec3d {
@@ -617,6 +637,100 @@ describe.skipIf(!gpu)('the GPU detail kernel (GPU)', async () => {
       expect(moved).toBeGreaterThan(50);
       console.log(
         `retention: ${moved} vertices moved, the largest height difference ${(worst * 1000).toFixed(2)} mm`,
+      );
+    } finally {
+      RENDER_DETAIL.finestLevel = before;
+    }
+  }, 240_000);
+
+  it('writes the terraces as the CPU twin: grassy and stone-faced flights, a road over them (WP-2.64b)', async () => {
+    const top = hillside();
+    const d6 = tileForDirection(top, 6);
+    const [data] = await load([d6]);
+    const at = (along: number, across: number) => offsetPoint(top, 0.6, along, across, R);
+    // Two neighboring flights sharing an edge (one settlement's steps) and a stone-faced one apart.
+    const flight = (
+      c: Vec3d,
+      ring: number[],
+      step: number,
+      z0: number,
+      stone: boolean,
+      slope: number,
+    ): TerraceFlight => ({
+      center: c,
+      ring: Float64Array.from(ring),
+      z0,
+      step,
+      riser: riserShare(slope, stone),
+      stone,
+      settlement: 0,
+      slope,
+    });
+    const terraces = [
+      flight(at(0, 0), [-120, -100, 0, -130, 20, 0, 0, 120, -130, 90], 2.5, 0.7, false, 0.2),
+      flight(at(0, 0), [0, -130, 140, -90, 150, 60, 0, 120, 20, 0], 2.5, 0.7, false, 0.3),
+      flight(at(-150, 250), [-80, -70, 90, -60, 70, 80, -90, 60], 3.2, 1.9, true, 0.25),
+    ];
+    // A road across the first two flights: its design holds over the steps.
+    const z0 = dataHeight(data!, top);
+    const pts = [at(-200, -40), at(0, 10), at(200, 30)];
+    const road = corridorOperator(
+      {
+        points: Float64Array.from(pts.flatMap((p) => [p.x, p.y, p.z])),
+        elevation: Float64Array.from([z0 - 25, z0 - 5, z0 + 15]),
+        halfWidth: 3,
+        fillRun: 1.5,
+        cutRun: 1,
+        reach: 30,
+        fade: 8,
+        priority: 2,
+      },
+      0,
+    );
+    const edits = new TerrainEdits({ radius: R, terraces, operators: [road] });
+    const bare = new TerrainEdits({ radius: R, operators: [road] });
+    expect(edits.terraceCount).toBe(3);
+    const before = RENDER_DETAIL.finestLevel;
+    RENDER_DETAIL.finestLevel = MAX_TILE_LEVEL;
+    try {
+      let worst = 0;
+      let moved = 0;
+      let over = 0;
+      let all = 0;
+      for (const [level, p] of [
+        [9, top],
+        [11, top],
+        [MAX_TILE_LEVEL, at(-60, -40)],
+        [MAX_TILE_LEVEL, at(-150, 250)],
+        [MAX_TILE_LEVEL, at(0, 60)],
+      ] as const) {
+        const t = tileForDirection(p, level);
+        const { cpu, slot, m, normals } = await both(t, data!, 0, null, edits, null);
+        compare(t, cpu, slot, normals);
+        for (let v = 0; v < CUT_VERTICES; v++) {
+          const d = Math.abs(slot[v * CUT_VALUES]! - cpu[v * CUT_VALUES]!);
+          worst = Math.max(worst, d);
+          if (d > 1e-3) over++;
+          all++;
+        }
+        const was = buildTileMesh(
+          t,
+          { data: data!, parentData: null },
+          { radius: R, reliefScale: params.reliefScale, mode: 'biome', detail, lakeShore: true, edits: bare },
+        );
+        for (let v = 0; v < CUT_VERTICES; v++)
+          if (Math.abs(m.height[v]! - was.height[v]!) > 0.2) moved++;
+      }
+      // The steps moved the ground, and the twins agree on it: within the other edits' bound
+      // everywhere (compare), and within a millimeter but on the risers' steepest vertices, where
+      // the steps multiply the unedited ground's own difference between the twins (a few tenths
+      // of a millimeter at 1 km) by the riser's gain, 1.5 / riser (D-766).
+      expect(moved).toBeGreaterThan(500);
+      expect(worst).toBeLessThan(BOUND);
+      expect(over / all).toBeLessThan(0.01);
+      console.log(
+        `terraces: ${moved} vertices moved, the largest height difference ${(worst * 1000).toFixed(3)} mm, ` +
+          `${over} of ${all} vertices over a millimeter`,
       );
     } finally {
       RENDER_DETAIL.finestLevel = before;
