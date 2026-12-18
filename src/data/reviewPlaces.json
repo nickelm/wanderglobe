@@ -1,4 +1,59 @@
 {
-  "description": "The review places (D-643): sites a package's handover asks to look at, listed in the Places panel (L) as `Review: <package> \u2014 <name>` for the world of their seed, newest package first, and reached by ?goto=review:n. One entry per site: seed, package, date, name, look (what to look at) and one pose: eye (lat, lon, height over the drawn ground, heading, pitch; degrees and m), cam (the free camera's cam=: lat,lon,altitude,heading,pitch,fov) or place (another place as ?goto= names it). See src/app/reviewPlaces.ts.",
-  "places": []
+  "description": "The review places (D-643): sites a package's handover asks to look at, listed in the Places panel (L) as `Review: <package> — <name>` for the world of their seed, newest package first, and reached by ?goto=review:n. One entry per site: seed, package, date, name, look (what to look at) and one pose: eye (lat, lon, height over the drawn ground, heading, pitch; degrees and m), cam (the free camera's cam=: lat,lon,altitude,heading,pitch,fov) or place (another place as ?goto= names it). See src/app/reviewPlaces.ts.",
+  "places": [
+    {
+      "seed": "1983",
+      "package": "WP-2.133",
+      "date": "2026-12-18",
+      "name": "Portal 41 on link 596 from its road (portal 47 before generator 35)",
+      "look": "The mouth where the hairpin's two corridors tore the bank (D-736): the bank beside it should run as one slope, no wall and no step. The bore's grade bound moved the portal 10 m.",
+      "cam": "-51.245239,-165.053375,1846.30,52.76,-5.94,45.00",
+      "view": "portal41-road-noon"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.133",
+      "date": "2026-12-18",
+      "name": "The bank beside portal 41, from the hairpin",
+      "look": "Where WP-2.99's render showed a wall in the bank (45.9 m/m): a smooth fill bank now.",
+      "cam": "-51.249500,-165.046500,1860.00,110.00,-22.00,60.00",
+      "view": "portal47-wall-noon"
+    },
+    {
+      "seed": "4",
+      "package": "WP-2.133",
+      "date": "2026-12-18",
+      "name": "Portal 38 from its road (portal 40 before generator 35): still torn",
+      "look": "Not fixed (D-738): the hairpin's upper leg stands 26 to 28 m over the floor a few meters beside the left wing wall; look at the shards and the dark gap before the mouth, and which of D-738's options reads best.",
+      "cam": "-17.688796,75.150902,5134.30,-23.44,-11.74,45.00",
+      "view": "portal40-road-noon"
+    },
+    {
+      "seed": "4",
+      "package": "WP-2.133",
+      "date": "2026-12-18",
+      "name": "Portal 38 from above",
+      "look": "The upper leg's band past the mouth's left side and the cliff its bed makes along the face line.",
+      "cam": "-17.689000,75.150400,5170.00,-20.00,-45.00,45.00",
+      "view": "portal40-above-noon"
+    },
+    {
+      "seed": "7",
+      "package": "WP-2.133",
+      "date": "2026-12-18",
+      "name": "Portal 49 from its road (portal 47 before generator 35)",
+      "look": "The slab of ground that stood into the bore a few meters in is gone (the bores' roof, D-737): the passage should read clear to the far mouth.",
+      "cam": "-10.394408,-150.188074,1911.25,123.64,7.77,45.00",
+      "view": "portal47-road-noon"
+    },
+    {
+      "seed": "7",
+      "package": "WP-2.133",
+      "date": "2026-12-18",
+      "name": "The ramp's front kerb, close up",
+      "look": "The kerb across the ramp's outer end is a block now, with a top and an inner face like the side kerbs (D-739).",
+      "cam": "-10.393880,-150.188900,1910.30,123.50,-18.00,60.00",
+      "view": "curb-near-noon"
+    }
+  ]
 }

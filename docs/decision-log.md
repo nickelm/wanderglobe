@@ -4916,6 +4916,8 @@ Niklas's brief of 2026-12-17 and the proposal written from it (`docs/proposals/g
 
 **Decided** 2026-12-18 (Niklas, at WP-2.99's sign-off: "Close P-042, fix mouths"). Holds as recommended: built with the mouths' package, WP-2.133, at its generator bump.
 
+**Built** 2026-12-18 (WP-2.133, generator 35): `GRADE_HOLD` moved to `alignment.ts` beside `TUNNEL_GRADE`, and `linkProfile` holds a bore's bound at `TUNNEL_GRADE × GRADE_HOLD`. Seed 1983's new record: 0 m of tunnel over 25%, the steepest 24.89%.
+
 ### D-733 · 2026-12-17 · holds · P-042's budgets: the generation's added time and the storage
 
 **Question** (WP-2.99). P-042 allows its stages about 22 s of a cold build (the reference laptop, 139.5 s then) and at most 40 MB a world added to IndexedDB (D-500). Where does the code stand?
@@ -4951,3 +4953,43 @@ Niklas's brief of 2026-12-17 and the proposal written from it (`docs/proposals/g
 **Recommendation.** (a): every failure has a known cause and none is a new defect; P-042's status changes only on Niklas's word. Until then the proposal stays "in build order".
 
 **Decided** 2026-12-18 (Niklas, at WP-2.99's sign-off: "Close P-042, fix mouths"). Holds as recommended: P-042 closes with the failures as known gaps, the spike check restated as creases only at carved faces and mouths; the three torn mouths (seed 1983 portal 47, seed 4 portal 40, seed 7 portal 47) go to WP-2.133.
+
+### D-736 · 2026-12-18 · open · A road's catch hold at a free end beside a hairpin's other leg
+
+**Question** (WP-2.133, D-732). Seed 1983's portal 47 (link 596) carries the seed's one spike that is not a crease (45.9 m/m, 46 m over the unedited ground) and all 25 of its continuity steps: a wall in the bank beside the mouth. Why, and what is the general fix?
+
+**Found** (`tools/mouthProbe.preview.ts`, `WHY=1`). The corridor that starts at the portal's face is a fill whose bank never meets a hillside steeper than it, so the catch hold (D-519, no forced fade) keeps some 54 m of fill out to 66 m from the road. The link hairpins there: beside that bank runs the same road 95 m further on. The free end at the portal let the hold go by its first segment's half-plane, so a point beside the other leg counted as "past the end", and that release was cut off by `endHold`'s 1 m step at the end's reach plus `CATCH.endMax`: the bank fell 50 m within 1.25 m. The catch's own edge did the same where the gap was large, its fade the corridor's fade whatever the height it let go.
+
+**Built** (`edits/stack.ts`, `edits/gpuEdits.ts`, both twins). (a) A free end has its say only where it is the spline's nearest point: its release eases out as the distance past the end's half-width less the spline's nearest distance grows from 0 to 10 m (`CATCH.endBeside`), so a point beside another leg keeps that leg's hold. (b) At the catch's edge the hold lets go over the gap it holds (at least the corridor's fade, at most `CATCH.endMax`, 20 m), as at a free end. At the mouth the wall becomes a bank of about 4.4 m/m over the hairpin's leg, and on generator 34's record the edits report finds no step and no spike there but two creases; on generator 35's record seed 1983 has one continuity step (0.30 m, at a mouth the new record brought, the same with the old edit code) and no spike but creases. The detail kernel's twin agrees within the centimeter (`tests/gpu/detailKernel.test.ts`).
+
+**Recommendation.** Keep (a) and (b). A bank that never catches still reaches 20 m past its reach (D-519); only how it lets go changes.
+
+### D-737 · 2026-12-18 · open · The ground over a bore's first meters: the bores' roof
+
+**Question** (WP-2.133, D-732). Seed 7's portal 47: a slab of the drawn ground stands into the bore a few meters in, the passage's wall uncovered by 12.5 m. Why, and what is the general fix?
+
+**Found.** The hairpin's lower leg passes over the bore's first 25 m, its bank cutting up through the hill, and the approach's cone and road cut on past the face. The bores' rock hold (D-476, D-520) ramps in over 60 m from each face, so over the first meters it holds almost nothing: the final ground lay under the floor on the axis to about 15 m in and under the crown on one side to 22 m, past the openings' reach of 15 m, so the drawn ground stood inside the passage.
+
+**Built** (`edits/boreHold.ts`, `BORE_ROOF`; `boreRoofOperator` in `edits/operators.ts`, a layer-4 hold with the bores' rock holds). The least ground over a passage: the crown plus 2 m, over the bore's half-width plus 2 m and fading over 10 m beyond, ramped in along the station from 6 m inside each face over 8 m, so it holds in full just inside the openings' reach and leaves the face, its sill and its seam to the mouth's own edits (the face's drawn ground off its seam no worse, the numbers in the handover). It raises only (`max`), and a road cut over a bore's first meters now stands on 2 m of roof. At the mouth (portal 49 on generator 35) the render's slab is gone and the passage's uncovered wall at level 12 falls from 12.47 to 6.65 m; the faces' drawn ground off their seams is no worse on any seed.
+
+**Cost** (seed 1983's benchmark tiles, before and after in turns). The detail kernel's edited tiles take +0.5%. The CPU twin's mesh build takes about 8% more, from the extra hold spline beside each bore. A roof cut to each face's first 70 m was tried: on a winding bore, the far piece came nearer an entry than the bore's own first meters and capped its face, so the roof stays one spline.
+
+**Recommendation.** Keep it. The roof is the hill a real mouth keeps; the rock hold's 8 m stays as it was past the faces' ramps. If the CPU twin's cost matters (the height service, the seams' tracing), the roof can join the rock hold's record as a second cap of the same spline.
+
+### D-738 · 2026-12-18 · open · Seed 4's portal 40: a hairpin's upper leg beside the mouth
+
+**Question** (WP-2.133, D-732). Seed 4's portal 40 (link 17): the apron torn at the left wing wall, shards of ground and a dark gap. Why, and what is the general fix?
+
+**Found** (`tools/mouthProbe.preview.ts`, `GRID=`). Link 17's next leg (road 61 in the stack, priority 2) runs past the mouth's left side some 26 to 28 m above the floor, its edge a few meters from the throat. Its bed holds its design (D-569) and hands over within 3 m of its edge, so beside the left wing wall and along the face line the final ground stands as a cliff of 20 m in 3 m. Level 12's facets cannot draw that: where they lean over the throat the face's cutting box (from the floor to the cut's depth, 30 m here, plus 2.5 m) discards them, and what is left reads as shards of ground with the cut's dark back faces and a gap before the mouth. D-736 and D-737 do not change it (the render is the same but for the ground over the bore).
+
+**Options.** (a) The aligner keeps a hairpin's legs apart by their height difference over a bank's run where one of them enters a bore (a record change, a generator bump). (b) A retaining wall from the kit where a road's bed stands over a mouth's throat by more than the wing wall's height (practical first: a cover piece, a render change only). (c) A mouth's cone holds over lower beds for a clearance round its throat, the upper road's edge cut back there (the road's surface would run down the bank). (d) Leave it a known gap: one mouth on the four benchmark seeds.
+
+**Recommendation.** (b) as a small package, with (d) until then: it is the standard fix, it hides the cliff wherever two legs meet at a mouth, and it changes no record.
+
+### D-739 · 2026-12-18 · open · The paving's front kerb as a block
+
+**Question** (Niklas, 2026-12-18). The front kerb of a tunnel ramp, where the ramp begins, is a single double-sided polygon; the rest of the kerb is a block. Can it be a block too?
+
+**Built** (`pavedFloor`, `infra/tunnelKit.ts`). Where the cutting is as wide as the throat and the paving has no verge, the outer end's cap rising across the whole width is the front kerb. It now has the side kerbs' width (0.35 m) as a top and an inner face, of the same stone and height, so it reads as a block from every side. `tests/joins.test.ts` checks the top and the inner face on a winding cart road.
+
+**Recommendation.** As built.
