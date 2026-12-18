@@ -29,7 +29,7 @@ import { rng } from '../src/core/rng';
 import { tileForDirection, tileKeyString } from '../src/core/tiles';
 import type { TileKey } from '../src/core/tiles';
 import { COARSE_RESOLUTION } from '../src/world/coarsePass';
-import { globalMapSampler, terrainEditsFor } from '../src/world/edits';
+import { globalMapSampler, RETAIN, terrainEditsFor } from '../src/world/edits';
 import { TileSynthesizer } from '../src/world/gpu/tileSynth';
 import { TilePagePool, TileSamplePool } from '../src/world/gpu/tilePages';
 import { alignmentCorridors, mouthTerraform } from '../src/world/networks/alignments';
@@ -53,6 +53,8 @@ import { testGpu } from '../tests/gpu/device';
 import { previewWorld } from './previewWorld';
 
 const env = process.env;
+// The retaining walls over the mouths (WP-2.134): RETAINING_WALLS=0 builds none.
+RETAIN.enabled = env.RETAINING_WALLS !== '0';
 const DEG = Math.PI / 180;
 
 interface Site {

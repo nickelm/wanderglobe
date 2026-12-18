@@ -297,6 +297,7 @@ import { sitedWonders, tileWonders, wonderWet } from '../src/render/common/terra
 import {
   globalMapSampler,
   LayeredGround,
+  RETAIN,
   shaftAt,
   slopeMouthAt,
   terrainEditsFor,
@@ -2791,6 +2792,8 @@ function drawStats(scene: WorldScene): string {
 }
 
 const env = (k: string, d: string) => process.env[k] ?? d;
+// The retaining walls over the mouths (WP-2.134): RETAINING_WALLS=0 builds none.
+RETAIN.enabled = process.env.RETAINING_WALLS !== '0';
 
 it('renders preview views', async () => {
   const gpu = await testGpu();

@@ -143,7 +143,13 @@ import { linkTasks } from '../world/networks/tasks';
 import { taskRivers } from '../world/networks/riverCrossings';
 import { drawnTileOf } from '../world/networks/fineGround';
 import { groundCover } from '../world/networks/tileHeights';
-import { globalMapSampler, HeightService, LayeredGround, terrainEditsFor } from '../world/edits';
+import {
+  globalMapSampler,
+  HeightService,
+  LayeredGround,
+  RETAIN,
+  terrainEditsFor,
+} from '../world/edits';
 import type { TerrainEdits } from '../world/edits';
 import { settleBlocks } from '../world/networks/settleBlocks';
 import { layerZeroCheck, layerZeroLine } from '../world/edits/checks';
@@ -1418,6 +1424,8 @@ async function main(): Promise<void> {
           : null;
       if (berms) console.info(bermLine(berms.stats));
       lastBerms = berms?.berms ?? null;
+      // The retaining walls over the mouths (WP-2.134): `?retainingWalls=0` builds none.
+      RETAIN.enabled = query.get('retainingWalls') !== '0';
       const edits = terrainEditsFor({
         radius: params.radius,
         channels: terrain.riverIndex,
@@ -1552,6 +1560,7 @@ async function main(): Promise<void> {
       // The stored seams were traced on the default edits: other organic switches trace anew.
       const plain =
         query.get('carve') === '0' ||
+        !RETAIN.enabled ||
         (['undulation', 'camber', 'width'] as const).some(
           (k) => organic[k] !== ORGANIC_SWITCHES[k],
         );

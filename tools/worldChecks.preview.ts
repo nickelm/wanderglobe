@@ -17,7 +17,7 @@ import { join } from 'node:path';
 import { deserialize } from 'node:v8';
 import { it } from 'vitest';
 import { COARSE_RESOLUTION } from '../src/world/coarsePass';
-import { terrainEditsFor } from '../src/world/edits';
+import { RETAIN, terrainEditsFor } from '../src/world/edits';
 import { globalMapSampler } from '../src/world/edits/samplers';
 import { alignmentCorridors, mouthTerraform } from '../src/world/networks/alignments';
 import type { Alignments } from '../src/world/networks/alignments';
@@ -39,6 +39,8 @@ import { testGpu } from '../tests/gpu/device';
 import { previewWorld } from './previewWorld';
 
 const env = process.env;
+// The retaining walls over the mouths (WP-2.134): RETAINING_WALLS=0 builds none.
+RETAIN.enabled = env.RETAINING_WALLS !== '0';
 
 it('runs the build’s cheap checks on the benchmark seeds', async () => {
   const seeds = (env.SEEDS ?? '1983,4,7,27').split(',');

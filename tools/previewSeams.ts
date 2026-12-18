@@ -4,7 +4,7 @@
  * inline by `traceSeamTask`, as the app's workers run them) on the edits the caller built, and
  * stored as the app stores them (`encodeSeams`). The key is the world's (`worldKey`, so a
  * `GENERATOR_VERSION` bump retraces), the alignment record's digest, the seams' record version
- * and whether the banks are carved.
+ * and whether the banks are carved and the retaining walls built (WP-2.134).
  */
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -13,6 +13,7 @@ import { join } from 'node:path';
 import { serialize } from 'node:v8';
 import { tileKeyString } from '../src/core/tiles';
 import type { ChannelSource } from '../src/world/edits/channels';
+import { RETAIN } from '../src/world/edits/retaining';
 import { decodeSeams, encodeSeams } from '../src/world/edits/seams';
 import type { Seam } from '../src/world/edits/seams';
 import type { TerrainEdits } from '../src/world/edits/terrainEdits';
@@ -42,7 +43,7 @@ export function seamsCacheFile(
 ): string {
   return join(
     CACHE_DIR,
-    `${worldKey(params, tectonicN, globalN)}-seams-${alignmentDigest(al)}-v${SEAM_BAKE.version}${carved ? '' : '-plain'}.bin`,
+    `${worldKey(params, tectonicN, globalN)}-seams-${alignmentDigest(al)}-v${SEAM_BAKE.version}${carved ? '' : '-plain'}${RETAIN.enabled ? '' : '-nowalls'}.bin`,
   );
 }
 
