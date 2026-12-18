@@ -5003,3 +5003,9 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 **Recommendation.** As built.
 
 **Decided** 2026-12-18 (Niklas, at WP-2.133's sign-off). Holds as recommended.
+
+### D-748 · 2026-12-18 · holds · The run order to the engine–game split
+
+**Question** (Niklas, 2026-12-18): how close is phase 2's main track to the split (P-047) and the gameplay slice (P-048), with several packages parked? **Today** (D-387 as amended): WP-2.134, WP-2.64, WP-2.6 part F, WP-2.65 streams, WP-2.66 interest validation and a discussion of water before the split. **Recommendation.** WP-2.65 overlaps the rivers' rework parked for the discussion of water (Niklas, 2026-12-16), so streams built now may be built twice; WP-2.66 is read first by the director in phase 4. Move both, and the discussion of water with WP-2.65 folded into it, to after the slice; before the split: WP-2.134, WP-2.64 and WP-2.6 part F, then the art loop and the branches in flight on `main`.
+
+**Decided** 2026-12-18 (Niklas: "Yes. Let's reorder as you suggest."). Holds as recommended.
