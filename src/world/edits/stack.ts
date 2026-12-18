@@ -302,6 +302,14 @@ export const CATCH = {
   /** At a free end the hold gives way over the gap it holds (m), at least the fade and at most
    * this, so the bank it drops is never a cliff. */
   endMax: 20,
+  /**
+   * A free end has its say only where it is the spline's nearest point, or nearly (WP-2.133,
+   * D-736): its say eases out as the point's distance from the end (less the half-width there)
+   * exceeds its nearest distance from the spline by 0 to this many m. Past a hairpin's end, beside
+   * the spline's other leg, the end's chord no longer lets go of a bank that leg still holds;
+   * under `endMax` less the widest half-width, so the end's say is gone before its 1 m cutoff.
+   */
+  endBeside: 10,
 };
 
 /**
@@ -1238,19 +1246,15 @@ export class EditStack {
     // held · (target − ground), which grows from 0 as the gap does, so it never steps.
     if (catchOuter > outer && tk === TARGET_CODE.profile && fill > 0 && sdMin > 0) {
       const catchFade = ops[o + 12]!;
+      // The gap the hold keeps; the bank it lets go at the catch's edge or a free end eases out
+      // over as many m (at least the fade, at most CATCH.endMax), so it is never a cliff (WP-2.133:
+      // at the catch's edge as at the ends, where a fill never meets a hillside steeper than it).
+      const gap = Math.abs(target - e);
+      const run = Math.max(catchFade, Math.min(CATCH.endMax, gap));
       const held =
-        smoothstep(CATCH.lo, CATCH.hi, Math.abs(target - e)) *
-        (1 - smoothstep(catchOuter - catchFade, catchOuter, sdMin)) *
-        this.endHold(
-          seg,
-          pieces,
-          i0,
-          i1,
-          dir,
-          catchFade,
-          Math.max(catchFade, Math.min(CATCH.endMax, Math.abs(target - e))),
-          Math.max(outer, catchOuter),
-        );
+        smoothstep(CATCH.lo, CATCH.hi, gap) *
+        (1 - smoothstep(catchOuter - run, catchOuter, sdMin)) *
+        this.endHold(seg, pieces, i0, i1, dir, catchFade, run, Math.max(outer, catchOuter), sdMin);
       weight = Math.max(weight, held);
     }
     const rampLen = ops[o + 15]!;
@@ -1282,7 +1286,8 @@ export class EditStack {
    * `fade` m past either end along its chord, easing in over `run` m back from there (the gap the
    * hold keeps, so the bank it lets go is never a cliff); the end counts only within `far` +
    * `CATCH.endMax` m (and a meter) of its point, so an end out of reach, which another tile may
-   * not list, has no say.
+   * not list, has no say, and only where it is the spline's nearest point, or nearly (`sdMin`, the
+   * point's nearest signed distance; `CATCH.endBeside`, WP-2.133).
    */
   private endHold(
     seg: Float64Array,
@@ -1293,6 +1298,7 @@ export class EditStack {
     fade: number,
     run: number,
     far: number,
+    sdMin: number,
   ): number {
     const R = this.radius;
     let hold = 1;
@@ -1306,9 +1312,9 @@ export class EditStack {
       const uz = seg[o + 5]! - seg[o + 2]!;
       const len = Math.hypot(ux, uy, uz);
       if (!(len > 0)) continue;
-      for (const [free, at, sign] of [
-        [free0, 0, -1],
-        [free1, 3, 1],
+      for (const [free, at, sign, hw] of [
+        [free0, 0, -1, 8],
+        [free1, 3, 1, 9],
       ] as const) {
         if (!free) continue;
         const px = dir.x - seg[o + at]!;
@@ -1319,7 +1325,8 @@ export class EditStack {
         hold *=
           1 -
           smoothstep(fade - run, fade, over) *
-            (1 - smoothstep(far + CATCH.endMax, far + CATCH.endMax + 1, dist));
+            (1 - smoothstep(far + CATCH.endMax, far + CATCH.endMax + 1, dist)) *
+            (1 - smoothstep(0, CATCH.endBeside, dist - seg[o + hw]! - sdMin));
       }
     }
     return hold;

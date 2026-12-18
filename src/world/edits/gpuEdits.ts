@@ -429,7 +429,7 @@ fn eOp(p: vec3f, e: f32, base: f32, o: u32) -> EOut {
 /** The walk over the lists: loops over the runs and segments, an `eOp` per layer. */
 const EDIT_WALK_WGSL = /* wgsl */ `
 // How much of a catch's hold the spline's free ends leave (EditStack.endHold).
-fn eEndHold(p: vec3f, o: u32, fade: f32, run: f32, far: f32) -> f32 {
+fn eEndHold(p: vec3f, o: u32, fade: f32, run: f32, far: f32, sdMin: f32) -> f32 {
   let near = far + ${f(CATCH.endMax)};
   var hold = 1.0;
   let n = u32(jf(o + 3u));
@@ -448,11 +448,13 @@ fn eEndHold(p: vec3f, o: u32, fade: f32, run: f32, far: f32) -> f32 {
     if (!(len > 0.0)) { continue; }
     if (free0) {
       let q = p - eVec(r);
-      hold *= 1.0 - eSmooth(fade - run, fade, -dot(q, u) / len) * (1.0 - eSmooth(near, near + 1.0, length(q)));
+      hold *= 1.0 - eSmooth(fade - run, fade, -dot(q, u) / len) * (1.0 - eSmooth(near, near + 1.0, length(q))) *
+        (1.0 - eSmooth(0.0, ${f(CATCH.endBeside)}, length(q) - jf(r + 8u) - sdMin));
     }
     if (free1) {
       let q = p - eVec(r + 3u);
-      hold *= 1.0 - eSmooth(fade - run, fade, dot(q, u) / len) * (1.0 - eSmooth(near, near + 1.0, length(q)));
+      hold *= 1.0 - eSmooth(fade - run, fade, dot(q, u) / len) * (1.0 - eSmooth(near, near + 1.0, length(q))) *
+        (1.0 - eSmooth(0.0, ${f(CATCH.endBeside)}, length(q) - jf(r + 9u) - sdMin));
     }
   }
   }
@@ -535,9 +537,11 @@ fn eSpline(p: vec3f, e: f32, base: f32, o: u32) -> EOut {
   var weight = eFalloff(o, sdMin);
   if (catchOuter > outer && tk == ${f(TARGET_CODE.profile)} && fill > 0.0 && sdMin > 0.0) {
     let catchFade = jf(o + 12u);
-    let held = eSmooth(${f(CATCH.lo)}, ${f(CATCH.hi)}, abs(goal - e)) *
-      (1.0 - eSmooth(catchOuter - catchFade, catchOuter, sdMin)) *
-      eEndHold(p, o, catchFade, max(catchFade, min(${f(CATCH.endMax)}, abs(goal - e))), max(outer, catchOuter));
+    let gap = abs(goal - e);
+    let run = max(catchFade, min(${f(CATCH.endMax)}, gap));
+    let held = eSmooth(${f(CATCH.lo)}, ${f(CATCH.hi)}, gap) *
+      (1.0 - eSmooth(catchOuter - run, catchOuter, sdMin)) *
+      eEndHold(p, o, catchFade, run, max(outer, catchOuter), sdMin);
     weight = max(weight, held);
   }
   let rampLen = jf(o + 15u);
@@ -724,7 +728,7 @@ fn editCover(p: vec3f, e: EditLists) -> f32 {
  */
 const EDIT_FLAT_WGSL = /* wgsl */ `
 // How much of a catch's hold the spline's free ends leave (EditStack.endHold).
-fn eEndHold(p: vec3f, o: u32, fade: f32, run: f32, far: f32) -> f32 {
+fn eEndHold(p: vec3f, o: u32, fade: f32, run: f32, far: f32, sdMin: f32) -> f32 {
   let near = far + ${f(CATCH.endMax)};
   var hold = 1.0;
   let n = u32(jf(o + 3u));
@@ -742,11 +746,13 @@ fn eEndHold(p: vec3f, o: u32, fade: f32, run: f32, far: f32) -> f32 {
       if ((free0 || free1) && len > 0.0) {
         if (free0) {
           let q = p - eVec(r);
-          hold *= 1.0 - eSmooth(fade - run, fade, -dot(q, u) / len) * (1.0 - eSmooth(near, near + 1.0, length(q)));
+          hold *= 1.0 - eSmooth(fade - run, fade, -dot(q, u) / len) * (1.0 - eSmooth(near, near + 1.0, length(q))) *
+            (1.0 - eSmooth(0.0, ${f(CATCH.endBeside)}, length(q) - jf(r + 8u) - sdMin));
         }
         if (free1) {
           let q = p - eVec(r + 3u);
-          hold *= 1.0 - eSmooth(fade - run, fade, dot(q, u) / len) * (1.0 - eSmooth(near, near + 1.0, length(q)));
+          hold *= 1.0 - eSmooth(fade - run, fade, dot(q, u) / len) * (1.0 - eSmooth(near, near + 1.0, length(q))) *
+            (1.0 - eSmooth(0.0, ${f(CATCH.endBeside)}, length(q) - jf(r + 9u) - sdMin));
         }
       }
     }
@@ -830,9 +836,11 @@ fn eSpline(p: vec3f, e: f32, base: f32, o: u32) -> EOut {
   var weight = eFalloff(o, sdMin);
   if (catchOuter > outer && tk == ${f(TARGET_CODE.profile)} && fill > 0.0 && sdMin > 0.0) {
     let catchFade = jf(o + 12u);
-    let held = eSmooth(${f(CATCH.lo)}, ${f(CATCH.hi)}, abs(goal - e)) *
-      (1.0 - eSmooth(catchOuter - catchFade, catchOuter, sdMin)) *
-      eEndHold(p, o, catchFade, max(catchFade, min(${f(CATCH.endMax)}, abs(goal - e))), max(outer, catchOuter));
+    let gap = abs(goal - e);
+    let run = max(catchFade, min(${f(CATCH.endMax)}, gap));
+    let held = eSmooth(${f(CATCH.lo)}, ${f(CATCH.hi)}, gap) *
+      (1.0 - eSmooth(catchOuter - run, catchOuter, sdMin)) *
+      eEndHold(p, o, catchFade, run, max(outer, catchOuter), sdMin);
     weight = max(weight, held);
   }
   let rampLen = jf(o + 15u);
