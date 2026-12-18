@@ -263,6 +263,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - WP-2.110e, D-628 to D-632: `wp-2.110e-runner`, the art loop's runner side — the gates runner, the path check, the queue, journal, taste and performance-log formats, the supervisor, the loop's configuration and account (WP-2.110, P-046, D-595 to D-609; starts when the measurement side lands), 2026-12-15.
 - D-690 to D-692, WP-2.117: `claude/brave-albattani-ixres7`, spares for the engine–game split's follow-ups (P-047; WP-2.115 and WP-2.116 are named in it), 2026-12-17.
 - WP-2.135, D-753 to D-758: `claude/vigilant-bohr-26kl2c`, the flaws at the path crossings' places (a footbridge under the ground, a perched water body, the fords' stones), 2026-12-18.
+- D-761 to D-772: `claude/vigilant-bohr-26kl2c`, fields and boundaries (WP-2.64a field systems and ridge-and-furrow, WP-2.64b terraces, WP-2.64c the wall kit and paths along the fields), 2026-12-18.
 
 ## Known Gaps
 
