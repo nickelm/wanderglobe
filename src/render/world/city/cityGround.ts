@@ -30,6 +30,7 @@ import {
   select,
   storage,
   uint,
+  uintBitsToFloat,
   vec3,
   vec4,
 } from 'three/tsl';
@@ -92,14 +93,29 @@ export interface TownSurface {
   grass: F;
 }
 
+/**
+ * Words of the town ground's buffer lent to another ground table, as floats (the terrain's
+ * fragment stage is at WebGPU's default of 8 storage buffers, so a new table shares this one).
+ */
+export interface GroundTail {
+  /** The tail as floats, written on the CPU. */
+  readonly floats: Float32Array;
+  /** Uploads the tail. */
+  touch(): void;
+  /** Vec4 `i` of the tail on the GPU (inlined). */
+  vec4(i: Node<'int'>): Node<'vec4'>;
+}
+
 export class CityGround {
   /**
    * One u32 buffer (the terrain's fragment stage is at WebGPU's default of 8 storage
    * buffers): per light record its plan slot + 1; per plan slot (i0 + BIAS, j0 + BIAS,
    * chunks across, table base); per plan slot CHUNKS_PER_PLAN field slots + 1 (0: none);
-   * then the fields.
+   * then the fields; then, where asked, a tail lent to another ground table (`GroundTail`).
    */
   readonly attr: StorageBufferAttribute;
+  /** The words after the town's tables, lent to another table (the furlongs, WP-2.64a). */
+  readonly tail: GroundTail | null;
   private readonly data;
   private readonly words: Uint32Array;
   private readonly plansAt: number;
@@ -110,14 +126,29 @@ export class CityGround {
   constructor(
     private readonly lightCount: number,
     private readonly radius: number,
+    tailVec4s = 0,
   ) {
     this.plansAt = Math.max(1, lightCount);
     this.chunksAt = this.plansAt + PLAN_SLOTS * PLAN_WORDS;
     this.masksAt = this.chunksAt + PLAN_SLOTS * CHUNKS_PER_PLAN;
     this.fieldsAt = this.masksAt + PLAN_SLOTS * MASK_WORDS;
-    this.words = new Uint32Array(this.fieldsAt + FIELD_SLOTS * FIELD_WORDS);
+    const tailAt = this.fieldsAt + FIELD_SLOTS * FIELD_WORDS;
+    this.words = new Uint32Array(tailAt + tailVec4s * 4);
     this.attr = new StorageBufferAttribute(this.words, 1);
     this.data = storage(this.attr, 'uint', this.words.length).toReadOnly();
+    const data = this.data;
+    const word = (i: I) => uintBitsToFloat(data.element(i)) as unknown as F;
+    this.tail =
+      tailVec4s > 0
+        ? {
+            floats: new Float32Array(this.words.buffer, tailAt * 4, tailVec4s * 4),
+            touch: () => this.touch(tailAt, tailVec4s * 4),
+            vec4: (i: I) => {
+              const at = int(tailAt).add(i.mul(4)).toVar();
+              return vec4(word(at), word(at.add(1)), word(at.add(2)), word(at.add(3))) as V4;
+            },
+          }
+        : null;
   }
 
   private touch(start: number, count: number): void {

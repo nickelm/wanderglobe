@@ -126,6 +126,10 @@ export interface LiftPoint {
   wrapped: V3;
   roadStart: F;
   roadCount: F;
+  /** The level the point's vertex is drawn at: the tile's, or its parent's while it morphs. */
+  level: Node<'int'>;
+  /** The vertex's raw height (m, before the sea and lakes flatten it; the tile's own vertices). */
+  raw: F;
 }
 
 /** A lift of the drawn surface along the up (m), a function of its point alone. */
@@ -421,6 +425,8 @@ export function cutInputs(
           wrapped: origin.add(at.sub(rel)) as V3,
           roadStart: ranges.z as F,
           roadCount: ranges.w as F,
+          level: (parent ? level.sub(1) : level) as Node<'int'>,
+          raw: (parent ? height : datum(v, CUT_LAYOUT.surface)) as F,
         });
       const ownLift = liftAt(vid, ownGround as V3, own.dir, here(CUT_LAYOUT.shown), 0);
       // The parent's lifts only while the vertex morphs; the same sums as the unlifted heights'.

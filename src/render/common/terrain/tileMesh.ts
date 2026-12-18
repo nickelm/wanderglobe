@@ -34,6 +34,7 @@ import {
   parentTile,
   tileKey,
   tileSampleDirection,
+  MAX_TILE_LEVEL,
   TILE_BORDER,
   TILE_STRIDE,
   TILE_TEXELS,
@@ -201,6 +202,12 @@ export interface MeshOptions {
    */
   crownSpacing?: number;
   openSpacing?: number;
+  /**
+   * The lift of the finest level's dry vertices (m, displayed height before exaggeration) that
+   * the terrain's vertex stage adds there: the open field's ridge-and-furrow (WP-2.64a,
+   * `FurlongTable.liftAt`). `facetSampler` adds it, so the walker and the cover stand on it.
+   */
+  finestLift?: ((d: Readonly<Vec3d>) => number) | null;
 }
 
 /**
@@ -723,13 +730,17 @@ export function facetSampler(
   const lake = lakeSampler(t, data);
   const n = TILE_SEGMENTS * (1 << t.level);
   const cache = new Map<number, number>();
+  const lift = t.level === MAX_TILE_LEVEL ? (opts.finestLift ?? null) : null;
   const d = new Vec3d();
   const vertex = (i: number, j: number): number => {
     const k = j * V + i;
     let h = cache.get(k);
     if (h === undefined) {
       seamDirection(t.face, t.x * TILE_SEGMENTS + i, t.y * TILE_SEGMENTS + j, n, d);
-      h = displayHeight(own(i * STEP, j * STEP, d), lake(i * STEP, j * STEP));
+      const ground = own(i * STEP, j * STEP, d);
+      h = displayHeight(ground, lake(i * STEP, j * STEP));
+      // The finest level's lift on dry land (WP-2.64a), as the vertex stage adds it.
+      if (lift && ground > 0.5 && h <= ground + 0.01) h += lift(d);
       cache.set(k, h);
     }
     return h;

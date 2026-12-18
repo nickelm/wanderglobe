@@ -330,6 +330,8 @@ export const BENCH_LAYERS: Record<string, (s: WorldScene) => void> = {
   lights: (s) => (s.terrain.parts.lights.value = 0),
   surface: (s) => (s.terrain.parts.surface.value = 0),
   shine: (s) => (s.terrain.parts.shine.value = 0),
+  // WP-2.64a's ridge-and-furrow: the open field's furlongs lifted and shaded (a uniform).
+  furlongs: (s) => (s.terrain.parts.furlongs.value = 0),
   // The terrain's depth pre-pass (off by default since D-099) and single-sided drawing.
   prepass: (s) => (s.terrain.prepass = false),
   singleSided: (s) => (s.terrain.singleSided = false),

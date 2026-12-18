@@ -82,7 +82,14 @@ describe('the benchmark layer switch', () => {
     const s = {
       terrain: {
         landMaterial: { visible: true },
-        parts: { rivers: u(), lights: u(), surface: u(), shine: u(), lightReach: u() },
+        parts: {
+          rivers: u(),
+          lights: u(),
+          surface: u(),
+          shine: u(),
+          lightReach: u(),
+          furlongs: u(),
+        },
         terrainLast: false,
         prepass: true,
         singleSided: true,
@@ -132,6 +139,8 @@ describe('the benchmark layer switch', () => {
     expect(s.terrain.land.rockPaint.banding.value).toBe(0);
     // WP-2.48's light loop without its reach test.
     expect(s.terrain.parts.lightReach.value).toBe(0);
+    // WP-2.64a's ridge-and-furrow.
+    expect(s.terrain.parts.furlongs.value).toBe(0);
     expect(s.terrain.roadStyle.profile.value).toBe(0);
     expect([s.terrain.prepass, s.terrain.singleSided]).toEqual([false, false]);
     // WP-2.42c's switches: the ground's and the shell's terms, the deepest level, the volumetrics.
