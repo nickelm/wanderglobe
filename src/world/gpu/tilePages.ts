@@ -17,7 +17,8 @@
  * A page entry is eight 32-bit words:
  *   0 height    f32, raw height at the vertex (m; negative under the sea)
  *   1 lake      f32, lake level (m): the highest of the 2 × 2 samples from the
- *               vertex, or NO_LAKE (as `lakeSampler` on the CPU)
+ *               vertex, capped at their lowest shown surface plus LAKE_SPILL (WP-2.135),
+ *               or NO_LAKE (as `lakeSampler` on the CPU)
  *   2 material  u32, the vertex's sample's packed material (tileSynth.ts)
  *   3 inner     f32, forest edge density: the least density at the vertex and
  *               its eight grid neighbors (`forestInner`)
@@ -66,6 +67,46 @@ const PAGE_MAIN_BYTES = PAGE_ENTRIES * PAGE_WORDS * 4;
 export const SUMMARY_FLOATS = 12;
 /** Signed lake depth for vertices with no lake near (m), as `LAKE_DRY` in tileMesh.ts. */
 const LAKE_DRY = 50;
+/**
+ * The most a lake's drawn level stands over the shown surface of any of the 2 × 2 samples it is
+ * drawn between (m; WP-2.135, D-753): the level is the highest of the four, but no higher than
+ * the lowest of their own surfaces (the sea flat at 0, a lake at its level, else the ground) by
+ * this. Without the cap a sample's level spread over the whole cell toward a dry neighbor
+ * standing meters lower — a marsh's fringe or a lake's reach whose table lay above the ground
+ * beside it drew a flat sheet of water ending in a wall: a pool perched above the ground.
+ */
+export const LAKE_SPILL = 0.3;
+
+/**
+ * The lake level drawn between the 2 × 2 samples from index `i00` of `data` (its height and lake
+ * arrays): the highest of their levels, capped at the lowest of their shown surfaces plus
+ * `LAKE_SPILL` (WP-2.135). NO_LAKE where none of the four has a level.
+ */
+export function capSpill(data: Pick<TileData, 'height' | 'lake'>, i00: number): number {
+  const h = data.height;
+  const l = data.lake;
+  const i10 = i00 + 1;
+  const i01 = i00 + TILE_STRIDE;
+  const i11 = i01 + 1;
+  const level = Math.max(l[i00]!, l[i10]!, l[i01]!, l[i11]!);
+  const shown = (i: number) => Math.max(0, h[i]!, l[i]!);
+  // In float32, as the kernels add it, so the CPU's level matches theirs bit for bit.
+  const rim = Math.min(shown(i00), shown(i10), shown(i01), shown(i11));
+  return Math.min(level, Math.fround(rim + Math.fround(LAKE_SPILL)));
+}
+
+/**
+ * The same in WGSL: each argument a sample's (height, lake level) as raw bits, the first two
+ * words of its slot. Shared by the page kernel and the detail kernel.
+ */
+export const SPILL_WGSL = /* wgsl */ `
+fn shownBits(s: vec2u) -> f32 { return max(max(0.0, bitcast<f32>(s.x)), bitcast<f32>(s.y)); }
+fn spillCap(a: vec2u, b: vec2u, c: vec2u, d: vec2u) -> f32 {
+  let level = max(max(bitcast<f32>(a.y), bitcast<f32>(b.y)), max(bitcast<f32>(c.y), bitcast<f32>(d.y)));
+  let rim = min(min(shownBits(a), shownBits(b)), min(shownBits(c), shownBits(d)));
+  return min(level, rim + ${String(LAKE_SPILL)});
+}
+`;
 /** Largest coast distance kept (m), as `SHORE_CLAMP` in tileMesh.ts. */
 const SHORE_CLAMP = 5000;
 
@@ -113,7 +154,7 @@ const f = (x: number) => (Number.isInteger(x) ? `${x}.0` : String(x));
 
 const JOB_WORDS = 8;
 
-const pageWgsl = (radius: number) => /* wgsl */ `${FACE_WGSL}
+const pageWgsl = (radius: number) => /* wgsl */ `${FACE_WGSL}${SPILL_WGSL}
 ${TILE_SAMPLE_DIR_WGSL}
 struct Job { face: i32, level: i32, x: i32, y: i32, slot: u32, page: u32, pad0: u32, pad1: u32 };
 @group(0) @binding(0) var<storage, read> samples: array<vec4u>;
@@ -146,12 +187,13 @@ fn sampleAt(x: i32, y: i32) -> vec4u {
 }
 // The raw height at a sample, clamped into the border (bilinear at whole samples on the CPU).
 fn raw(x: i32, y: i32) -> f32 { return bitcast<f32>(sampleAt(x, y).x); }
-// The lake level at a sample: the highest of the 2 × 2 from it (lakeLevel on the CPU).
+// The lake level at a sample: the highest of the 2 × 2 from it, no higher than the lowest of
+// their shown surfaces by LAKE_SPILL (lakeLevel on the CPU, WP-2.135).
 fn lake(x: i32, y: i32) -> f32 {
   let x0 = clamp(x, -BORDER, TEXELS + BORDER - 1);
   let y0 = clamp(y, -BORDER, TEXELS + BORDER - 1);
-  return max(max(bitcast<f32>(sampleAt(x0, y0).y), bitcast<f32>(sampleAt(x0 + 1, y0).y)),
-    max(bitcast<f32>(sampleAt(x0, y0 + 1).y), bitcast<f32>(sampleAt(x0 + 1, y0 + 1).y)));
+  return spillCap(sampleAt(x0, y0).xy, sampleAt(x0 + 1, y0).xy, sampleAt(x0, y0 + 1).xy,
+    sampleAt(x0 + 1, y0 + 1).xy);
 }
 // The displayed height: the sea flat at 0, lakes at their level.
 fn flat(x: i32, y: i32) -> f32 { return max(max(0.0, raw(x, y)), lake(x, y)); }
@@ -348,7 +390,7 @@ export function dataTileError(data: TileData): number {
   const vertex = (i: number, j: number) => {
     const x = i * PAGE_STEP;
     const y = j * PAGE_STEP;
-    const lake = Math.max(l[at(x, y)]!, l[at(x + 1, y)]!, l[at(x, y + 1)]!, l[at(x + 1, y + 1)]!);
+    const lake = capSpill(data, at(x, y));
     return Math.max(0, h[at(x, y)]!, lake);
   };
   let error = 0;

@@ -42,6 +42,7 @@ import type { TileKey } from '../../../core/tiles';
 import { Vec3d } from '../../../core/vec3d';
 import { Biome, TileCover } from '../../../world/biomes';
 import type { TileData } from '../../../world/gpu/tileSynth';
+import { capSpill } from '../../../world/gpu/tilePages';
 import {
   decodeStrata,
   encodeStrata,
@@ -256,16 +257,16 @@ export const LAKE_DRY = 50;
 
 /**
  * Lake level at fractional sample coordinates: the highest level among the
- * four surrounding samples (levels are flat per lake), or NO_LAKE.
+ * four surrounding samples (levels are flat per lake), or NO_LAKE — capped at the lowest of
+ * the four samples' own shown surfaces plus `LAKE_SPILL` (WP-2.135, D-753), so no sample's
+ * level spreads as a perched sheet over a neighbor's lower ground.
  */
 function lakeLevel(data: TileData, fx: number, fy: number): number {
   const lo = -TILE_BORDER;
   const hi = TILE_TEXELS + TILE_BORDER;
   const x0 = Math.min(hi - 1, Math.max(lo, Math.floor(fx)));
   const y0 = Math.min(hi - 1, Math.max(lo, Math.floor(fy)));
-  const i00 = (y0 + TILE_BORDER) * TILE_STRIDE + x0 + TILE_BORDER;
-  const l = data.lake;
-  return Math.max(l[i00]!, l[i00 + 1]!, l[i00 + TILE_STRIDE]!, l[i00 + TILE_STRIDE + 1]!);
+  return capSpill(data, (y0 + TILE_BORDER) * TILE_STRIDE + x0 + TILE_BORDER);
 }
 
 /** Displayed height before exaggeration: the sea flat at 0, lakes flat at their level. */

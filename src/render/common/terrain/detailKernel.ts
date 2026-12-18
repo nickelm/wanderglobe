@@ -59,7 +59,7 @@ import type { TerrainEdits, TileEditLists } from '../../../world/edits';
 import type { GpuContext } from '../../../world/gpu/gpuContext';
 import { WORKGROUP_SIZE } from '../../../world/gpu/gpuContext';
 import { NOISE_WGSL } from '../../../world/gpu/noiseWgsl';
-import { PAGE_EDGE, SAMPLE_TILE_BYTES } from '../../../world/gpu/tilePages';
+import { PAGE_EDGE, SAMPLE_TILE_BYTES, SPILL_WGSL } from '../../../world/gpu/tilePages';
 import type { TilePagePool, TileSamplePool } from '../../../world/gpu/tilePages';
 import { NO_LAKE, STRATA_INTRUSION, STRATA_WGSL } from '../../../world/gpu/tileSynth';
 import { bedSlopeTable, bedSlopeWgsl } from '../../../world/geology/layeredRock';
@@ -747,12 +747,13 @@ const EDGE_CELLS: f32 = ${f(ZONE_TUNING.edgeCells)};
 const PAGE_EDGE: u32 = ${PAGE_EDGE}u;
 const ANCHOR_CELLS: i32 = ${ANCHOR_CELLS};
 
-${DETAIL_DATA_WGSL}// The lake level: the highest of the 2 × 2 samples from the floor (lakeLevel).
+${DETAIL_DATA_WGSL}${SPILL_WGSL}// The lake level: the highest of the 2 × 2 samples from the floor, no higher than the lowest
+// of their shown surfaces by LAKE_SPILL (lakeLevel, WP-2.135).
 fn lakeAt(fx: f32, fy: f32) -> f32 {
   let x0 = i32(min(f32(TEXELS + BORDER - 1), max(f32(-BORDER), floor(fx))));
   let y0 = i32(min(f32(TEXELS + BORDER - 1), max(f32(-BORDER), floor(fy))));
-  return max(max(bitcast<f32>(sampleAt(x0, y0).y), bitcast<f32>(sampleAt(x0 + 1, y0).y)),
-    max(bitcast<f32>(sampleAt(x0, y0 + 1).y), bitcast<f32>(sampleAt(x0 + 1, y0 + 1).y)));
+  return spillCap(sampleAt(x0, y0).xy, sampleAt(x0 + 1, y0).xy, sampleAt(x0, y0 + 1).xy,
+    sampleAt(x0 + 1, y0 + 1).xy);
 }
 // The material of the nearest sample inside the tile (materialAt).
 fn materialAt(fx: f32, fy: f32) -> u32 {
