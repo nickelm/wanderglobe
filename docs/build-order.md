@@ -334,6 +334,8 @@ Router classes `footpath` and `trail` with ground preference, wander and reuse; 
 - **Seen and left open (D-583):** the drawn water runs wider than the crossing at most of these sites — the footbridges' ends and pylons stand in it (seed 1983's footbridge 0, seed 4's footbridge 7) — and at ford 73 the stones lie along the walked line up the far beach, above the drawn water, rather than through the stream.
 - **Not verified:** the browser — the panel's two new filters, a jump and `?goto=footbridge:n` in the app; the app's own record is assumed to number its crossings as the tool's full record does (the same tasks in the same order), which is why the review places carry eyes, not `place:` references. The renders were drawn on lavapipe, about two minutes a frame.
 
+**Signed off** 2026-12-18 (Niklas, "Sign off but fix the flaws"): part F as built, D-749 and D-750 hold; D-751 and D-752 stay unused. The flaws seen at its places (footbridge 34's bridge under the ground, a perched water body by footbridge 0, the fords' stones short, straight and floating) go to WP-2.135.
+
 ### WP-2.7 The diorama grammar and kit
 
 The spec schema under `src/data/dioramas/` and its validator; the part placement solver in a diorama's frame; models for six kinds (woodland cottage, last shelter, cairn camp, grotto, standing stones, ruined watchtower) under the style guide's budgets; a preview tool that renders each kind in each state. D-070, D-073, D-074.
