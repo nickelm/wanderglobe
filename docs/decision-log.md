@@ -5004,6 +5004,42 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 
 **Decided** 2026-12-18 (Niklas, at WP-2.133's sign-off). Holds as recommended.
 
+### D-742 · 2026-12-18 · open · The retaining walls over the tunnel mouths: where they stand
+
+**Question** (WP-2.134, D-738 (b)). Where does a retaining wall stand, found from the records on every world rather than placed per seed?
+
+**Built** (`src/world/edits/retaining.ts`, `findRetainingWalls`). The finder reads the stack of the roads within reach of a face, the mouths' cones and terraforms and the bores' holds (without the walls), over the drawn ground the alignment read under each road (`CorridorEdit.ground`, from the record). Along every road (not a mouth's cone) every meter within 60 m of a face, where the road stands at least 5 m over that face's floor, it reads each edge at the road's design and the ground 4 m beyond it (past the beds' 3 m hand-over). A wall stands along an edge that is within 2 m of the design and 10 m or more over the ground beyond, for at least 4 m (gaps of 3 samples bridged), and runs on while the drop is 5 m. A return stands across the road where its own centerline is cut 10 m under its design: a formation's end that the mouth's grading took away. No stone stands within a mouth's throat (1 m past its half-width, 60 m out) or over a cutting's formation. Where the body stands over a bore, its foot stays over the bores' roof (D-737) and its base 0.8 m over the crown. The finder runs as the edits are assembled, in 40 to 260 ms a world (the four seeds, Node; `tools/retainingWalls.preview.ts`).
+
+**Found** (generator 36's edits on generator 35's records): seed 1983, 8 walls at portals 26 and 27 (link 596), 7 to 36 m long and 8 to 28 m high, two of them returns; seed 4, 7 walls at portals 38 and 39 (link 17), 7 to 11 m long and 5 to 30 m high, two returns; seed 7, one wall of 84 m and 27 m at portal 45 (link 714); seed 27, none. Every site is a hairpin's other leg or a road's own approach standing over a mouth's cut.
+
+**Recommendation.** As built, the thresholds tuning values. A wall shorter than 4 m or lower than 10 m is no wall: the beds' banks draw that.
+
+### D-743 · 2026-12-18 · open · The ground under a retaining wall: two holds, the step inside the stone
+
+**Question** (WP-2.134). A road's bed over a mouth's cut makes a step of 10 to 30 m in less than the finest level's 3 m facets. How does the ground meet the wall without a sliver of cliff before it or a slope into the road?
+
+**Built** (`wallOperators`). Two hold splines of layer 4 per wall, read by both twins as any operator (no new kind in the kernel): the road's level held (`max`) from 0.3 m over the road to 2.9 m out, and the cut's level (`min`, the ground the finder read 4 m out, held over a bore's roof) from 3.1 to 5.8 m out. The step stands 3 m out, in the middle of a body 6 m deep, so the facets across it lie under the stone's flagged top or behind its face. The stone (`infra/retainingWalls.ts`, specs `tunnel-retaining` and `tunnel-retaining-coping`) stands from 0.3 m over the road to the face, its top 12 cm over the road's edge and its base 3 m under the cut's level. The seams' excerpt carries the walls with the tiles they reach, so the seams are traced on the same ground (generator 36).
+
+**Recommendation.** As built. Exact stitching of the wall's toe stays with WP-2.98b (parked).
+
+### D-744 · 2026-12-18 · open · Seed 4's portal 38: what the wall leaves
+
+**Question** (WP-2.134). D-738 found three things at seed 4's portal 38 (40 at generator 34): the bed's cliff of 20 m beside the left wing wall and along the face line, the shards before the left wing wall, and a dark gap. Which does the wall fix?
+
+**Found** (`tools/mouthProbe.preview.ts`, the finder's samples). Link 17's next leg runs back over the bore 25 to 36 m above it and crosses in front of the face over the approach. The mouth's terraform and cone cut the upper road's formation away in front of the face for about 30 m: the upper road is broken there, its two ends standing over the cutting. The walls stand along the road's edges over the bore and across both cut ends (returns), so the cliff over the headwall is now a stone face. The shards before the left wing wall lie inside the mouth's throat, where no stone may stand, and stay as they were.
+
+**Options.** (a) Where a road crosses over a mouth's cutting, the aligner carries it on an arch over the approach (a record change, a generator bump). (b) The aligner keeps a hairpin's legs apart by their height over a bank's run where one of them enters a bore (D-738 (a)). (c) Leave the shards and the break as a known gap: one mouth on the four seeds.
+
+**Recommendation.** (c) now, (a) with the next record change: an arch over the approach is what such a crossing is built as, and it closes the road.
+
+### D-745 · 2026-12-18 · open · The retaining walls' cost and switch
+
+**Question** (WP-2.134; Niklas, 2026-12-18: wary of the cost). Are the walls on by default?
+
+**Measured** (`tools/edits.cost.preview.ts`, seed 1983, before and after in turns, twice, on lavapipe). Over the 48 edited benchmark tiles the detail kernel is unchanged within noise (929 ms before, 926 ms after, the means); on the 4 tiles that hold a wall it is 9% dearer and the CPU twin 24% (with the line kept every meter, 11% and 52%: hence `RETAIN.spacing`, 4 m). The finder adds 40 to 260 ms to the edits' assembly at load.
+
+**Recommendation.** On by default (`RETAIN.enabled`); `?retainingWalls=0` in the app and `RETAINING_WALLS=0` in the tools build none, and the app then traces its seams anew. The walls have no collision yet: a walker on the lower ground passes into the stone (a known gap, with the character's collision against structures).
+
 ### D-748 · 2026-12-18 · holds · The run order to the engine–game split
 
 **Question** (Niklas, 2026-12-18): how close is phase 2's main track to the split (P-047) and the gameplay slice (P-048), with several packages parked? **Today** (D-387 as amended): WP-2.134, WP-2.64, WP-2.6 part F, WP-2.65 streams, WP-2.66 interest validation and a discussion of water before the split. **Recommendation.** WP-2.65 overlaps the rivers' rework parked for the discussion of water (Niklas, 2026-12-16), so streams built now may be built twice; WP-2.66 is read first by the director in phase 4. Move both, and the discussion of water with WP-2.65 folded into it, to after the slice; before the split: WP-2.134, WP-2.64 and WP-2.6 part F, then the art loop and the branches in flight on `main`.

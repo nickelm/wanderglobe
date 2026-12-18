@@ -54,7 +54,7 @@ function pose(p: Vec3d, alt: number, w: Vec3d, pitch: number, fov: number): numb
   ];
 }
 
-/** The wall's face pose (from the cut, 28 m out, 3 m up) and the pose above it. */
+/** The wall's face pose (from the cut, 22 m out, 5 m up) and the pose above it. */
 function views(w: RetainingWall, R: number): { face: number[]; above: number[] } {
   const n = w.top.length;
   const m = Math.floor(n / 2);
@@ -66,14 +66,14 @@ function views(w: RetainingWall, R: number): { face: number[]; above: number[] }
   }
   o.addScaled(p, -o.dot(p)).normalize();
   // Stand out on the cut, look back at the face's middle.
-  const standOff = RETAIN.thickness + 28;
+  const standOff = RETAIN.thickness + 16;
   const top = w.top[m]!;
   const foot = w.foot[m]!;
   const eye = p
     .clone()
     .addScaled(o, standOff / R)
     .normalize();
-  const eyeAlt = foot + 3;
+  const eyeAlt = foot + 5;
   const look = o.clone().scale(-1);
   const pitch = (Math.atan2((top + foot) / 2 - eyeAlt, standOff - RETAIN.thickness) / DEG) * 0.6;
   const face = pose(eye, eyeAlt, look, pitch, 50);
